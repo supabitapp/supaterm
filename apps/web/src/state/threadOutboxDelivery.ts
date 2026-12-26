@@ -5,10 +5,17 @@ import { type EnvironmentId, type ThreadId, MessageId } from "@supaterm/contract
 import {
   createThreadOutboxManager,
   ThreadOutboxManagerError,
+  ThreadOutboxIssue,
+  deliveryNotice,
   shouldRetryThreadOutboxDelivery,
   threadOutboxRetryDelayMs,
 } from "@supaterm/client-runtime/thread-outbox";
 
+export class OutboxCommandError extends Schema.TaggedError<OutboxCommandError>()(
+  "OutboxCommandError",
+  { issue: ThreadOutboxIssue },
+) {}
+const isCommandError = Schema.is(OutboxCommandError);
 const isManagerError = Schema.is(ThreadOutboxManagerError);
 
 export interface ThreadOutboxEntry<Payload> {
@@ -22,6 +29,7 @@ export interface ThreadOutboxEntry<Payload> {
   readonly attempted: boolean;
   readonly attempts: number;
   readonly retryAt: number;
+  readonly issue?: ThreadOutboxIssue | undefined;
   readonly error: string | null;
   readonly paused: boolean;
   readonly pauseUntil: number;
@@ -202,10 +210,18 @@ export function createBrowserThreadOutbox<Payload>(options: {
     change: (entry: ThreadOutboxEntry<Payload>) => ThreadOutboxEntry<Payload> | null,
   ) {
     return withChangeableEntry(id, async (live) => {
+      if (live.issue === "unconfirmed") return false;
       const next = change(live);
       if (next === null) await remove(id);
       else if (!(await save(next))) return false;
       return true;
+    });
+  }
+
+  function retryUnconfirmed(id: string) {
+    return withChangeableEntry(id, async (live) => {
+      if (live.issue !== "unconfirmed") return false;
+      return save({ ...live, status: "pending", issue: undefined, error: null });
     });
   }
 
@@ -322,18 +338,26 @@ export function createBrowserThreadOutbox<Payload>(options: {
               if (!(await save(current))) throw new Error("The pending message was removed.");
             });
           } catch (error) {
-            const retry = (options.shouldRetry ?? shouldRetryThreadOutboxDelivery)(error);
+            const issue = isCommandError(error) ? error.issue : undefined;
+            const retry = issue
+              ? issue !== "unconfirmed"
+              : (options.shouldRetry ?? shouldRetryThreadOutboxDelivery)(error);
             current = {
               ...current,
               status: retry ? "pending" : "failed",
               retryAt: retry ? options.now() + threadOutboxRetryDelayMs(current.attempts) : 0,
-              error: error instanceof Error ? error.message : String(error),
+              issue,
+              error: issue
+                ? deliveryNotice[issue].detail
+                : error instanceof Error
+                  ? error.message
+                  : String(error),
             };
             await save(current);
             return { next: retry ? current.retryAt : null };
           }
           // Record acknowledgement before cleanup, so failed deletion can never resend the turn.
-          await save({ ...current, status: "delivered", error: null });
+          await save({ ...current, status: "delivered", issue: undefined, error: null });
         } finally {
           sending.delete(current.id);
           notify();
@@ -386,6 +410,7 @@ export function createBrowserThreadOutbox<Payload>(options: {
     enqueueMany,
     edit,
     editWithFollowing,
+    retryUnconfirmed,
     pause,
     cancel,
     cancelWithFollowing,

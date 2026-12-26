@@ -8,6 +8,8 @@ import { useNavigate } from "@tanstack/react-router";
 import { replaceComposerContextReferences } from "@supaterm/shared/composerContextReferences";
 import { settlePromise, squashAtomCommandFailure } from "@supaterm/client-runtime/state/runtime";
 
+import { deliveryNotice, SLOW_MESSAGE_DELAY_MS } from "@supaterm/client-runtime/thread-outbox";
+import { useDelayedStatus } from "../../hooks/useDelayedStatus";
 import { cn, newThreadId } from "../../lib/utils";
 import {
   DraftId,
@@ -32,15 +34,26 @@ import { AnimatedHeight } from "../AnimatedHeight";
 import { useDiscardExits } from "./useDiscardExits";
 
 const STATUS_HEADERS = {
+  unconfirmed: {
+    icon: <CircleAlertIcon />,
+    label: deliveryNotice.unconfirmed.label,
+    variant: "default",
+  },
+  interrupted: {
+    icon: <RotateCwIcon />,
+    label: deliveryNotice.interrupted.label,
+    variant: "default",
+  },
+  slow: { icon: <Spinner />, label: deliveryNotice.slow.label, variant: "default" },
   failed: {
     icon: <CircleAlertIcon className="text-error" />,
     label: msg("Not sent"),
     variant: "error",
   },
   editing: { icon: <PencilIcon />, label: msg("Paused while editing"), variant: "default" },
-  offline: { icon: <Clock3Icon />, label: msg("Sends once connected"), variant: "default" },
+  offline: { icon: <Clock3Icon />, label: deliveryNotice.offline.label, variant: "default" },
   sending: { icon: <Spinner />, label: msg("Sending…"), variant: "default" },
-  retrying: { icon: <RotateCwIcon />, label: msg("Retrying shortly"), variant: "default" },
+  retrying: { icon: <RotateCwIcon />, label: deliveryNotice.timeout.label, variant: "default" },
   waiting: { icon: <Clock3Icon />, label: msg("Waiting to send"), variant: "default" },
 } satisfies Record<
   ThreadOutboxStatus,
@@ -82,7 +95,12 @@ export function ThreadOutboxControl({
     deliverable,
     isSending: webThreadOutbox.isSending,
   });
-  const header = STATUS_HEADERS[status];
+  const slow = useDelayedStatus(
+    actionable[0]?.id ?? "",
+    status === "sending" ? true : null,
+    SLOW_MESSAGE_DELAY_MS,
+  );
+  const header = STATUS_HEADERS[status === "sending" && slow ? "slow" : status];
   const open = useThreadOutboxVisibility(
     scope,
     exits.items.length > 0,
@@ -136,7 +154,13 @@ export function ThreadOutboxControl({
             <ComposerBanner.Children render={<ol ref={outboxListRef} />}>
               {exits.items.map((entry) => {
                 const isEditing = props.editingMessageId === entry.id;
-                const deliveryError = webThreadOutbox.isSending(entry.id) ? null : entry.error;
+                const deliveryError = webThreadOutbox.isSending(entry.id)
+                  ? slow && entry.id === actionable[0]?.id
+                    ? m(deliveryNotice.slow.detail)
+                    : null
+                  : entry.issue
+                    ? m(deliveryNotice[entry.issue].detail)
+                    : entry.error;
                 return (
                   <ComposerBanner.Row
                     render={<li />}
@@ -186,6 +210,10 @@ export function ThreadOutboxControl({
                           disabled={busy}
                           onClick={() => {
                             void act(async () => {
+                              if (entry.issue === "unconfirmed") {
+                                await webThreadOutbox.retryUnconfirmed(entry.id);
+                                return;
+                              }
                               const threadRef = await replaceThreadOutboxTurn(entry, entry.payload);
                               if (threadRef)
                                 void navigate({
@@ -280,5 +308,7 @@ function canCancelEntry(entry: PendingThreadTurn) {
 }
 
 function canEditEntry(entry: PendingThreadTurn) {
-  return canChangeEntry(entry) && entry.payload.voice === undefined;
+  return (
+    canChangeEntry(entry) && entry.issue !== "unconfirmed" && entry.payload.voice === undefined
+  );
 }

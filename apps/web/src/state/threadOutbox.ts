@@ -1,8 +1,13 @@
 import {
   resolveThreadOutboxDispatchStep,
+  threadOutboxCommandIssue,
   shouldRetryThreadOutboxDelivery,
 } from "@supaterm/client-runtime/thread-outbox";
-import { createBrowserThreadOutbox, type ThreadOutboxEntry } from "./threadOutboxDelivery";
+import {
+  OutboxCommandError,
+  createBrowserThreadOutbox,
+  type ThreadOutboxEntry,
+} from "./threadOutboxDelivery";
 import { isDirectUploadConnection } from "@supaterm/client-runtime/connection";
 import { scopedThreadKey, scopeThreadRef } from "@supaterm/client-runtime/environment";
 import type { StartThreadTurnInput } from "@supaterm/client-runtime/operations";
@@ -66,9 +71,17 @@ export type PendingThreadTurn = ThreadOutboxEntry<OutboxTurn>;
 async function command<A, E, Input>(
   operation: import("@supaterm/client-runtime/state/runtime").AtomCommand<Input, A, E>,
   input: Input,
+  stage?: "start-turn",
 ) {
   const result = await runAtomCommand(appAtomRegistry, operation, input, { reportFailure: false });
-  if (result._tag === "Failure") throw squashAtomCommandFailure(result);
+  if (result._tag === "Failure") {
+    const error = squashAtomCommandFailure(result);
+    const issue = threadOutboxCommandIssue(result, error);
+    if (issue && (issue !== "unconfirmed" || stage === "start-turn")) {
+      throw new OutboxCommandError({ issue });
+    }
+    throw error;
+  }
   return result.value;
 }
 
@@ -369,18 +382,22 @@ export const webThreadOutbox = createBrowserThreadOutbox<OutboxTurn>({
     if (!appAtomRegistry.get(environmentServerConfigsAtom).has(environmentId))
       throw new Error("Environment is not connected.");
     const { context: _, ...message } = payload.input.message;
-    await command(startComposerTurn, {
-      ...target,
-      input: {
-        ...payload.input,
-        message: {
-          ...message,
-          attachments,
-          ...(context ? { context } : {}),
+    await command(
+      startComposerTurn,
+      {
+        ...target,
+        input: {
+          ...payload.input,
+          message: {
+            ...message,
+            attachments,
+            ...(context ? { context } : {}),
+          },
+          resendAfterSocketLoss: false,
         },
-        resendAfterSocketLoss: false,
       },
-    });
+      "start-turn",
+    );
     if (payload.linkPullRequestUrl)
       await linkCheckoutPullRequest(payload, payload.linkPullRequestUrl);
     if (payload.draftId) {

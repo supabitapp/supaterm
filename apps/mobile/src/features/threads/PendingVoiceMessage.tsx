@@ -64,11 +64,25 @@ function discard(message: QueuedThreadMessage, m: M, leaveThread: () => void) {
     );
   const confirm = (onConfirm: () => Promise<boolean>, onCancel?: () => void) =>
     Dialog.confirm({
-      title: m(msg("Discard voice message?")),
-      message: message.creation
-        ? m(msg("The recording and this unsent thread will be deleted."))
-        : m(msg("The recording will be deleted.")),
-      confirmText: m(msg({ context: "verb, deletes the voice recording" })`Discard`),
+      title: message.voice ? m(msg("Discard voice message?")) : m(msg("Remove from queue?")),
+      message: message.unconfirmed
+        ? !message.creation
+          ? m(
+              msg(
+                "This removes the local copy. The server may already have received your message.",
+              ),
+            )
+          : m(
+              msg(
+                "This removes the local copy and any queued replies. The server may already have received your message.",
+              ),
+            )
+        : message.creation
+          ? m(msg("The recording and this unsent thread will be deleted."))
+          : m(msg("The recording will be deleted.")),
+      confirmText: message.voice
+        ? m(msg({ context: "verb, deletes the voice recording" })`Discard`)
+        : m(msg("Remove from queue")),
       destructive: true,
       ...(onCancel ? { onCancel } : {}),
       onConfirm: () => {
@@ -128,10 +142,10 @@ export function PendingMessageActions(props: {
           <SymbolView name="arrow.clockwise" size={14} tintColor={props.iconColor} />
         </Pressable>
       ) : null}
-      {message.voice ? (
+      {message.voice || message.unconfirmed ? (
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={gt`Discard voice message`}
+          accessibilityLabel={message.voice ? gt`Discard voice message` : gt`Remove from queue`}
           hitSlop={8}
           className="size-7 items-center justify-center"
           onPress={() =>

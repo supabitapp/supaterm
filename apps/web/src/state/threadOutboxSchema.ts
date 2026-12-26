@@ -21,6 +21,7 @@ import {
 } from "@supaterm/contracts/speech";
 import * as Schema from "effect/Schema";
 
+import { ThreadOutboxIssue } from "@supaterm/client-runtime/thread-outbox";
 import { AudioDestination } from "../speech/audioDestination";
 
 const CreateThread = Schema.Struct({
@@ -135,6 +136,7 @@ export const StoredOutboxEntry = Schema.Struct({
   attempted: Schema.Boolean,
   attempts: Schema.Number,
   retryAt: Schema.Number,
+  issue: Schema.optional(ThreadOutboxIssue),
   error: Schema.NullOr(Schema.String),
   paused: Schema.Boolean,
   pauseUntil: Schema.Number,

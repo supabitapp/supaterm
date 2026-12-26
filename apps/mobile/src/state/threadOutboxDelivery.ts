@@ -1,3 +1,8 @@
+import {
+  deliveryNotice,
+  threadOutboxCommandIssue,
+  type ThreadOutboxIssue,
+} from "@supaterm/client-runtime/thread-outbox";
 import { logDiagnostic } from "../lib/diagnosticLog";
 import { sourceControlClients } from "@supaterm/client-runtime/source-control-clients";
 import { trimMessageText } from "@supaterm/shared/messageText";
@@ -93,7 +98,12 @@ import {
   type ThreadOutboxCommandStage,
   type ThreadOutboxFailureAction,
 } from "./thread-outbox-model";
-import { environmentThreadShells, threadEnvironment, threadFamilies } from "./threads";
+import {
+  environmentThreadDetails,
+  environmentThreadShells,
+  threadEnvironment,
+  threadFamilies,
+} from "./threads";
 import {
   appendComposerDraftAttachments,
   applyComposerDraftContent,
@@ -112,6 +122,7 @@ import {
   dispatchingQueuedMessageIdsAtom,
   editingQueuedMessageIdsAtom,
   retryingQueuedMessageIdsAtom,
+  type QueuedMessageRetry,
   threadOutboxShellStatusesAtom,
   transcribingQueuedMessageIdsAtom,
 } from "./use-thread-outbox";
@@ -150,14 +161,10 @@ function isOrdinaryThreadOutboxTransportFailure(error: unknown): boolean {
 function logThreadOutboxDeliveryFailure(input: {
   readonly stage: ThreadOutboxCommandStage;
   readonly error: unknown;
-  readonly interrupted: boolean;
+  readonly action: ThreadOutboxFailureAction | "hold";
   readonly context: Record<string, unknown>;
-}): ThreadOutboxFailureAction {
-  const action = resolveThreadOutboxFailureAction({
-    stage: input.stage,
-    error: input.error,
-    interrupted: input.interrupted,
-  });
+}) {
+  const { action } = input;
   if (action === "restore") logDiagnostic("message.failed");
   const details = { ...input.context, stage: input.stage, action };
   if (action === "retry" && !isRpcClientDecodeDefect(input.error)) {
@@ -165,7 +172,6 @@ function logThreadOutboxDeliveryFailure(input: {
   } else {
     console.warn("[thread-outbox] queued message delivery failed", details);
   }
-  return action;
 }
 
 function logThreadOutboxUploadFailure(queuedMessage: QueuedThreadMessage, error: unknown): void {
@@ -182,14 +188,17 @@ function logThreadOutboxUploadFailure(queuedMessage: QueuedThreadMessage, error:
   }
 }
 
-function setQueuedMessageRetrying(queuedMessageId: MessageId, retrying: boolean): void {
+function setQueuedMessageRetrying(
+  queuedMessageId: MessageId,
+  retrying: QueuedMessageRetry | false,
+): void {
   const { [queuedMessageId]: current, ...others } = appAtomRegistry.get(
     retryingQueuedMessageIdsAtom,
   );
-  if ((current === true) === retrying) return;
+  if ((current ?? false) === retrying) return;
   appAtomRegistry.set(
     retryingQueuedMessageIdsAtom,
-    retrying ? { ...others, [queuedMessageId]: true } : others,
+    retrying ? { ...others, [queuedMessageId]: retrying } : others,
   );
 }
 
@@ -292,7 +301,9 @@ class OutboxDeliveryStepError extends Schema.TaggedError<OutboxDeliveryStepError
 }
 
 /** The head was not handled; back off and try it again. */
-export class DeliveryRetry extends Schema.TaggedError<DeliveryRetry>()("DeliveryRetry", {}) {}
+export class DeliveryRetry extends Schema.TaggedError<DeliveryRetry>()("DeliveryRetry", {
+  reason: Schema.optional(Schema.Literals(["interrupted", "timeout"])),
+}) {}
 
 const retryDelivery = Effect.fail(new DeliveryRetry());
 
@@ -743,13 +754,14 @@ const preserveUploadedAttachmentsForEditor = Effect.fn(
 export const holdQueuedMessage = Effect.fn("ThreadOutbox.holdQueuedMessage")(function* (
   queuedMessage: QueuedThreadMessage,
   failure: string,
+  unconfirmed = false,
 ) {
   if (!(yield* confirmQueued(queuedMessage))) return;
   const revision = threadOutboxRevision(queuedMessage.messageId);
   if (!isQueuedMessagePayloadCurrent(queuedMessage, revision)) return;
   yield* storage("hold", queuedMessage.messageId, () =>
     updateThreadOutboxMessage(
-      { ...queuedMessage, failure },
+      { ...queuedMessage, failure, ...(unconfirmed ? { unconfirmed: true as const } : {}) },
       revision,
       () => !isEditingQueuedMessage(queuedMessage.messageId),
     ),
@@ -842,9 +854,17 @@ const deliveryInputsAtom = Atom.make((get) => {
       operableEnvironments.add(environmentId);
     }
   }
+  const queuedMessagesByThreadKey = get(threadOutboxManager.queuedMessagesByThreadKeyAtom);
+  const confirmed = new Set<MessageId>();
+  for (const [head] of Object.values(queuedMessagesByThreadKey)) {
+    if (!head?.unconfirmed) continue;
+    const messages = get(environmentThreadDetails.threadAtom(head))?.projection.messages;
+    if (messages?.some((message) => message.id === head.messageId)) confirmed.add(head.messageId);
+  }
   return {
+    confirmed,
     editingQueuedMessageIds: get(editingQueuedMessageIdsAtom),
-    queuedMessagesByThreadKey: get(threadOutboxManager.queuedMessagesByThreadKeyAtom),
+    queuedMessagesByThreadKey,
     voiceTranscription: get(queuedVoiceTranscriptionInputsAtom),
     shellStatuses: get(threadOutboxShellStatusesAtom),
     threads: get(environmentThreadShells.threadShellsAtom),
@@ -901,7 +921,8 @@ function reportCommandFailure(
   stage: ThreadOutboxCommandStage,
   m: M,
 ): {
-  readonly action: "retry" | "restore";
+  readonly action: ThreadOutboxFailureAction | "hold";
+  readonly issue: ThreadOutboxIssue | undefined;
   readonly message: string;
   readonly blockedByBackgroundWork: boolean;
 } | null {
@@ -909,10 +930,21 @@ function reportCommandFailure(
     return null;
   }
   const error = Cause.squash(commandResult.cause);
-  const action = logThreadOutboxDeliveryFailure({
+  const issue = stage === "start-turn" ? threadOutboxCommandIssue(commandResult, error) : undefined;
+  const action =
+    issue === "unconfirmed"
+      ? "hold"
+      : issue
+        ? "retry"
+        : resolveThreadOutboxFailureAction({
+            stage,
+            error,
+            interrupted: Cause.hasInterruptsOnly(commandResult.cause),
+          });
+  logThreadOutboxDeliveryFailure({
     stage,
     error,
-    interrupted: Cause.hasInterruptsOnly(commandResult.cause),
+    action,
     context: {
       environmentId: queuedMessage.environmentId,
       threadId: queuedMessage.threadId,
@@ -922,6 +954,7 @@ function reportCommandFailure(
   });
   return {
     action,
+    issue,
     message: error instanceof Error ? error.message : m(msg("The message could not be sent.")),
     blockedByBackgroundWork: isBackgroundWorkRefusal(error),
   };
@@ -984,13 +1017,13 @@ export function createThreadOutboxDelivery(): {
 
   const retryNotBefore = (messageId: MessageId): number => retries.get(messageId)?.notBefore ?? 0;
 
-  const scheduleRetry = (messageId: MessageId): void => {
+  const scheduleRetry = (messageId: MessageId, reason: QueuedMessageRetry = true): void => {
     if (disposed) return;
     const attempt = (retries.get(messageId)?.attempt ?? 0) + 1;
     const retryMs = threadOutboxRetryDelayMs(attempt);
     logDiagnostic("message.retry", { attempt, retryMs });
     retries.set(messageId, { attempt, notBefore: Date.now() + retryMs });
-    setQueuedMessageRetrying(messageId, true);
+    setQueuedMessageRetrying(messageId, reason);
   };
 
   const clearRetry = (messageId: MessageId): void => {
@@ -1039,6 +1072,23 @@ export function createThreadOutboxDelivery(): {
     });
     blockedRecoveries.set(queuedMessage.messageId, { message: queuedMessage, unsubscribe });
   });
+
+  const handleTurnFailure = (
+    message: QueuedThreadMessage,
+    result: AsyncResult.Failure<unknown, unknown>,
+    m: M,
+  ) => {
+    const failure = reportCommandFailure(message, result, "start-turn", m);
+    if (failure?.issue === "unconfirmed")
+      return holdQueuedMessage(message, deliveryNotice.unconfirmed.detail, true);
+    if (failure?.action === "restore")
+      return restoreQueuedMessage(
+        message,
+        failure.message,
+        !message.creation && failure.blockedByBackgroundWork,
+      );
+    return Effect.fail(new DeliveryRetry({ reason: failure?.issue }));
+  };
 
   const sendQueuedMessage = Effect.fn("ThreadOutbox.sendQueuedMessage")(function* (
     queuedMessage: QueuedThreadMessage,
@@ -1177,17 +1227,9 @@ export function createThreadOutboxDelivery(): {
         resendAfterSocketLoss: false,
       },
     });
-    if (AsyncResult.isFailure(deliveryResult) && !hasAccess()) return;
-    const failure = reportCommandFailure(queuedMessage, deliveryResult, "start-turn", m);
-    if (failure?.action === "retry") {
-      return yield* retryDelivery;
-    }
-    if (failure?.action === "restore") {
-      return yield* restoreQueuedMessage(
-        persistedMessage,
-        failure.message,
-        failure.blockedByBackgroundWork,
-      );
+    if (AsyncResult.isFailure(deliveryResult)) {
+      if (!hasAccess()) return;
+      return yield* handleTurnFailure(persistedMessage, deliveryResult, m);
     }
     acknowledgedExistingThreadMessageIds.add(persistedMessage.messageId);
     const outcome = yield* completeQueuedMessageDelivery(
@@ -1315,7 +1357,7 @@ export function createThreadOutboxDelivery(): {
     if (!hasAccess()) return;
     let workspace = creation;
     const launched = launchedCreations.get(persistedMessage.messageId);
-    if (launched?.revision === deliveryRevision) {
+    if (launched && (launched.revision === deliveryRevision || persistedMessage.unconfirmed)) {
       workspace = launched.workspace;
     } else if (creation.pullRequestReference) {
       const checkout = yield* deliveryCommand(gitEnvironment.preparePullRequestThread, {
@@ -1329,7 +1371,7 @@ export function createThreadOutboxDelivery(): {
         yield* preserveUploadedAttachmentsForEditor(queuedMessage, persistedMessage);
         return;
       }
-      const failure = reportCommandFailure(queuedMessage, checkout, "start-turn", m);
+      const failure = reportCommandFailure(queuedMessage, checkout, "branch-resolution", m);
       if (failure?.action === "retry") return yield* retryDelivery;
       if (failure?.action === "restore")
         return yield* restoreQueuedMessage(persistedMessage, failure.message);
@@ -1388,13 +1430,9 @@ export function createThreadOutboxDelivery(): {
         m,
       ),
     });
-    if (AsyncResult.isFailure(deliveryResult) && !hasAccess()) return;
-    const failure = reportCommandFailure(queuedMessage, deliveryResult, "start-turn", m);
-    if (failure?.action === "retry") {
-      return yield* retryDelivery;
-    }
-    if (failure?.action === "restore") {
-      return yield* restoreQueuedMessage(persistedMessage, failure.message);
+    if (AsyncResult.isFailure(deliveryResult)) {
+      if (!hasAccess()) return;
+      return yield* handleTurnFailure(persistedMessage, deliveryResult, m);
     }
     recordPendingThreadCreationOutcome({ kind: "delivered", message: persistedMessage });
     const outcome = yield* completeQueuedMessageDelivery(
@@ -1431,8 +1469,9 @@ export function createThreadOutboxDelivery(): {
     }
     const messageId = nextQueuedMessage.messageId;
     if (
-      nextQueuedMessage.creation === undefined &&
-      acknowledgedExistingThreadMessageIds.has(messageId)
+      inputs.confirmed.has(messageId) ||
+      (nextQueuedMessage.creation === undefined &&
+        acknowledgedExistingThreadMessageIds.has(messageId))
     ) {
       if (retryNotBefore(messageId) > Date.now()) {
         return { _tag: "Wait", until: retryNotBefore(messageId) };
@@ -1528,7 +1567,8 @@ export function createThreadOutboxDelivery(): {
     }
     const resendLaunch =
       creation !== undefined &&
-      launchedCreations.get(messageId)?.revision === threadOutboxRevision(messageId);
+      (nextQueuedMessage.unconfirmed === true ||
+        launchedCreations.get(messageId)?.revision === threadOutboxRevision(messageId));
     const deliveryAction = resolveThreadOutboxDeliveryAction({
       isCreation: creation !== undefined,
       // A resend goes through the same gates as the first launch.
@@ -1695,21 +1735,23 @@ export function createThreadOutboxDelivery(): {
         // its wait on a shared upload stops early.
         logDiagnostic("message.sending");
         beginDispatchingQueuedMessage(step.messageId);
-        const sent = yield* step.run.pipe(
-          Effect.as(true),
-          Effect.catchTags({ DeliveryRetry: () => Effect.succeed(false) }),
+        const retry = yield* step.run.pipe(
+          Effect.as(null),
+          Effect.catchTags({
+            DeliveryRetry: ({ reason }) => Effect.succeed(reason ?? (true as const)),
+          }),
           // A send that throws backs off like any failure, not straight back into the send.
           Effect.catchDefect((error) =>
             Effect.logWarning("[thread-outbox] queued message delivery threw", {
               messageId: step.messageId,
               error,
-            }).pipe(Effect.as(false)),
+            }).pipe(Effect.as(true as const)),
           ),
           Effect.ensuring(Effect.sync(() => finishDispatchingQueuedMessage(step.messageId))),
           Effect.uninterruptible,
         );
-        if (sent) clearRetry(step.messageId);
-        else scheduleRetry(step.messageId);
+        if (retry === null) clearRetry(step.messageId);
+        else scheduleRetry(step.messageId, retry);
       }),
     );
 

@@ -380,6 +380,9 @@ import {
   type GroupedThreadFeedRow,
   type ThreadFeedRow,
 } from "./pending-thread-feed";
+import { deliveryNotice, SLOW_MESSAGE_DELAY_MS } from "@supaterm/client-runtime/thread-outbox";
+import { useDelayedStatus } from "../../lib/useDelayedStatus";
+import { PendingMessageNotice } from "./PendingMessageNotice";
 import { PendingMessageActions, PendingVoiceMessageBody } from "./PendingVoiceMessage";
 import type { QueuedThreadMessage } from "../../state/thread-outbox-model";
 import {
@@ -2389,6 +2392,7 @@ function renderFeedEntry(
     readonly setupFoldRowId: string | null;
     readonly onOpenSetupDetails: () => void;
     readonly pendingFoldMessageId: string | null;
+    readonly slowMessageId: MessageId | null;
     readonly formatMessageTime: (input: string) => string;
     readonly copiedRowId: string | null;
     readonly motionEnabled: boolean;
@@ -3148,7 +3152,11 @@ function renderFeedEntry(
                 !entry.acknowledged &&
                 entry.id !== props.pendingFoldMessageId
                   ? entry.pendingMessage.failure !== undefined
-                    ? props.resolve(msg("Not sent"))
+                    ? props.resolve(
+                        entry.pendingMessage.unconfirmed
+                          ? deliveryNotice.unconfirmed.label
+                          : msg("Not sent"),
+                      )
                     : props.resolve(msg({ context: "message not yet sent" })`Pending`)
                   : props.formatMessageTime(message.createdAt)}
               </Text>
@@ -3160,6 +3168,7 @@ function renderFeedEntry(
               {props.onEditPendingMessage !== null &&
               entry.pendingMessage &&
               !entry.pendingMessage.voice &&
+              !entry.pendingMessage.unconfirmed &&
               !entry.acknowledged &&
               entry.pendingMessage.messageId !== props.dispatchingMessageId ? (
                 <Pressable
@@ -3212,6 +3221,17 @@ function renderFeedEntry(
                 />
               ) : null}
             </View>
+          ) : null}
+          {bubbleBodyVisible &&
+          entry.pendingMessage &&
+          !entry.acknowledged &&
+          !entry.pendingMessage.failure &&
+          !entry.pendingMessage.voice &&
+          (entry.id !== props.dispatchingMessageId || entry.id === props.slowMessageId) ? (
+            <PendingMessageNotice
+              message={entry.pendingMessage}
+              slow={entry.id === props.slowMessageId}
+            />
           ) : null}
           {bubbleBodyVisible &&
           entry.pendingMessage?.failure !== undefined &&
@@ -4659,6 +4679,11 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
   const setupAnchorContent =
     worktreeSetupCard ?? (props.preparingWorktree ? <WorktreePreparingHeader /> : null);
   const [appendPendingTurn] = useState(createPendingTurnAppender);
+  const slowMessageId = useDelayedStatus(
+    props.dispatchingMessageId ?? "",
+    props.dispatchingMessageId,
+    SLOW_MESSAGE_DELAY_MS,
+  );
   // Keep these derivations separate so React Compiler can reuse extraData. A fresh
   // extraData makes LegendList recheck fixed sizes for every row, including offscreen ones.
   const listFeed = useMemo(
@@ -4668,11 +4693,13 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
         {
           zen: props.toolCallVisibility === "zen",
           dispatchingMessageId: props.dispatchingMessageId,
+          slow: slowMessageId !== null,
         },
         messages,
       ),
     [
       appendPendingTurn,
+      slowMessageId,
       presentedFeed,
       props.toolCallVisibility,
       props.dispatchingMessageId,
@@ -4784,6 +4811,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
   const listExtraData = {
     appearance: listAppearanceData,
     pendingFoldMessageId,
+    slowMessageId,
     setupAnchorId: presentedFeed[setupAnchorIndex]?.id,
     setupFoldRowId,
     gapRowsKey,
@@ -5421,6 +5449,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
             environmentId: props.environmentId,
             dispatchingMessageId: props.dispatchingMessageId,
             pendingFoldMessageId,
+            slowMessageId,
             setupFoldRowId,
             worktreeSetup: props.worktreeSetup,
             onOpenSetupDetails: openSetupDetails,

@@ -940,7 +940,7 @@ function useNewTaskFlowValue(
   };
   const beginEditingPendingTask = (messageId: string): boolean => {
     const message = findQueuedPendingTask(messageId);
-    if (!message?.creation || !holdEditingQueuedMessage(message.messageId)) {
+    if (!message?.creation || message.unconfirmed || !holdEditingQueuedMessage(message.messageId)) {
       return false;
     }
     const draftKey = pendingTaskDraftKey(message.messageId);

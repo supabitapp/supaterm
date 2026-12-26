@@ -85,6 +85,7 @@ const QueuedThreadMessageSchema = Schema.Struct({
   creation: Schema.optional(QueuedThreadCreationSchema),
   voice: Schema.optional(QueuedVoiceRecordingSchema),
   failure: Schema.optional(Schema.String),
+  unconfirmed: Schema.optionalKey(Schema.Literal(true)),
   createdAt: IsoDateTime,
 });
 
@@ -142,6 +143,7 @@ export interface QueuedThreadMessage {
    * queue until they retry or discard it.
    */
   readonly failure?: string;
+  readonly unconfirmed?: true;
   readonly createdAt: string;
 }
 

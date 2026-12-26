@@ -1,3 +1,4 @@
+import { deliveryNotice } from "@supaterm/client-runtime/thread-outbox";
 import type { MessageId, RunId } from "@supaterm/contracts/baseSchemas";
 import { isCompactionCommandMessage } from "@supaterm/contracts/orchestrationV2";
 import { threadHasCaughtUpTo } from "@supaterm/client-runtime/state/threads";
@@ -213,7 +214,11 @@ export function createPendingTurnAppender() {
   let activity: Extract<ThreadFeedEntry, { readonly type: "thinking" }> | null = null;
   return (
     feed: ReadonlyArray<PendingThreadFeedEntry>,
-    options: { readonly zen: boolean; readonly dispatchingMessageId: MessageId | null },
+    options: {
+      readonly zen: boolean;
+      readonly dispatchingMessageId: MessageId | null;
+      readonly slow?: boolean;
+    },
     resolve: MessageResolver = mSource,
   ): ReadonlyArray<PendingThreadFeedEntry | PendingFoldFeedEntry> => {
     const last = feed.at(-1);
@@ -237,7 +242,9 @@ export function createPendingTurnAppender() {
     ) {
       return feed;
     }
-    const label = last.acknowledged ? resolve(msg("Starting…")) : resolve(msg("Sending…"));
+    const label = last.acknowledged
+      ? resolve(msg("Starting…"))
+      : resolve(options.slow ? deliveryNotice.slow.label : msg("Sending…"));
     if (activity?.createdAt !== last.createdAt || activity.label !== label) {
       activity = {
         type: "thinking",

@@ -1,3 +1,4 @@
+import type { QueuedMessageRetry } from "./use-thread-outbox";
 import type { EnvironmentShellStatus } from "@supaterm/client-runtime/state/shell";
 import type { EnvironmentId, MessageId, ProjectId } from "@supaterm/contracts/baseSchemas";
 
@@ -122,7 +123,7 @@ export interface ThreadOutboxSendGate {
   readonly connectedEnvironmentIds: ReadonlySet<EnvironmentId>;
   readonly operableEnvironmentIds: ReadonlySet<EnvironmentId>;
   readonly shellStatuses: ReadonlyMap<EnvironmentId, EnvironmentShellStatus>;
-  readonly retryingMessageIds: Readonly<Partial<Record<MessageId, true>>>;
+  readonly retryingMessageIds: Readonly<Partial<Record<MessageId, QueuedMessageRetry>>>;
   readonly heldMessageIds: Readonly<Partial<Record<MessageId, "editing" | "paused" | "deleting">>>;
 }
 
@@ -135,7 +136,7 @@ export function isQueuedCreationSending(
   return (
     isQueuedThreadCreationSendable(message) &&
     message.failure === undefined &&
-    gate.retryingMessageIds[message.messageId] !== true &&
+    gate.retryingMessageIds[message.messageId] === undefined &&
     gate.heldMessageIds[message.messageId] === undefined &&
     gate.operableEnvironmentIds.has(environmentId) &&
     resolveThreadOutboxDeliveryAction({

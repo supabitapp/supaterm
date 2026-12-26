@@ -41,10 +41,12 @@ export const transcribingQueuedMessageIdsAtom = Atom.make<
   Readonly<Partial<Record<MessageId, true>>>
 >({}).pipe(Atom.keepAlive, Atom.withLabel("mobile:thread-outbox:transcribing-message-ids"));
 
+export type QueuedMessageRetry = true | "interrupted" | "timeout";
+
 /** Messages waiting out a retry backoff, which can repeat for as long as the failure lasts. */
-export const retryingQueuedMessageIdsAtom = Atom.make<Readonly<Partial<Record<MessageId, true>>>>(
-  {},
-).pipe(Atom.keepAlive, Atom.withLabel("mobile:thread-outbox:retrying-message-ids"));
+export const retryingQueuedMessageIdsAtom = Atom.make<
+  Readonly<Partial<Record<MessageId, QueuedMessageRetry>>>
+>({}).pipe(Atom.keepAlive, Atom.withLabel("mobile:thread-outbox:retrying-message-ids"));
 
 export function holdEditingQueuedMessage(messageId: MessageId): boolean {
   const current = appAtomRegistry.get(editingQueuedMessageIdsAtom);
