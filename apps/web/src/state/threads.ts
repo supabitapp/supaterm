@@ -11,6 +11,7 @@ import {
   createEnvironmentThreadStateAtoms,
   startIdleThreadPageSaver,
   createOptimisticMessagePins,
+  withOptimisticQueueMove,
   createRunningThreadKeepAliveAtom,
   createOlderDoneThreadAtoms,
 } from "@supaterm/client-runtime/state/threads";
@@ -55,12 +56,17 @@ const environmentThreads = createEnvironmentThreadStateAtoms(
 );
 export const environmentThreadStateAtom = environmentThreads.stateAtom;
 const messagePins = createOptimisticMessagePins(environmentThreads.stateAtom);
+export const environmentThreadDetails = createEnvironmentThreadDetailAtoms(messagePins.stateAtom);
 export const threadEnvironment = {
   ...directThreadEnvironment,
+  reorderQueuedRun: withOptimisticQueueMove(
+    directThreadEnvironment.reorderQueuedRun,
+    environmentThreadDetails.stateAtom,
+    environmentShell.commandHistoryAtom,
+  ),
   pinMessage: messagePins.wrap(directThreadEnvironment.pinMessage, true),
   unpinMessage: messagePins.wrap(directThreadEnvironment.unpinMessage, false),
 };
-export const environmentThreadDetails = createEnvironmentThreadDetailAtoms(messagePins.stateAtom);
 export const childThreadApprovalsAtom = createChildThreadApprovalsAtom({
   childThreadInputsAtom: environmentThreadShells.childThreadInputsAtom,
   pendingRequestsAtom: environmentThreadDetails.pendingRequestsAtom,

@@ -1,7 +1,10 @@
 import { RegistryContext } from "@effect/atom-react";
+import type { ThreadQueueWorkflowState } from "@supaterm/client-runtime/state/thread-workflows";
 import type { EnvironmentThreadState } from "@supaterm/client-runtime/state/threads";
 import { RunId } from "@supaterm/contracts/baseSchemas";
 import * as Option from "effect/Option";
+import * as Effect from "effect/Effect";
+import { runAtomCommand } from "@supaterm/client-runtime/state/runtime";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import type * as Atom from "effect/reactivity/Atom";
 import * as AtomRegistry from "effect/reactivity/AtomRegistry";
@@ -18,7 +21,17 @@ const state = vi.hoisted(() => ({
 
 vi.mock(import("@supaterm/client-runtime/state/thread-workflows"), async (importOriginal) => ({
   ...(await importOriginal()),
-  deriveThreadQueueWorkflowState: (() => state.workflow) as never,
+  deriveThreadQueueWorkflowState: (() => {
+    const workflow = state.workflow as ThreadQueueWorkflowState;
+    return {
+      ...workflow,
+      queuedRuns: workflow.queuedRuns.map((entry) => ({
+        ...entry,
+        message: { text: entry.text, createdAt: makeThreadProjectionFixture().thread.createdAt },
+        messageId: entry.run.userMessageId,
+      })),
+    };
+  }) as never,
 }));
 
 vi.mock(import("../../state/entities"), async (importOriginal) => ({
@@ -43,21 +56,20 @@ vi.mock(import("../../state/query"), async (importOriginal) => ({
 }));
 
 // The thread detail atoms are real, fed by one state atom the test writes.
-vi.mock(import("../../state/threads"), async (importOriginal) => {
-  const { createEnvironmentThreadDetailAtoms, EMPTY_ENVIRONMENT_THREAD_STATE } =
-    await import("@supaterm/client-runtime/state/threads");
+vi.mock(import("@supaterm/client-runtime/state/threads"), async (importOriginal) => {
+  const original = await importOriginal();
   const { AsyncResult, Atom } = await import("effect/reactivity");
   const Option = await import("effect/Option");
   const { makeThreadProjectionFixture } = await import("../../test-fixtures");
   state.threadState = Atom.make<AsyncResult.AsyncResult<EnvironmentThreadState>>(
     AsyncResult.success({
-      ...EMPTY_ENVIRONMENT_THREAD_STATE,
+      ...original.EMPTY_ENVIRONMENT_THREAD_STATE,
       data: Option.some(makeThreadProjectionFixture()),
     }),
   ).pipe(Atom.keepAlive);
   return {
-    ...(await importOriginal()),
-    environmentThreadDetails: createEnvironmentThreadDetailAtoms(() => state.threadState),
+    ...original,
+    createEnvironmentThreadStateAtoms: () => ({ stateAtom: () => state.threadState }),
   };
 });
 
@@ -65,6 +77,13 @@ vi.mock(import("../../state/use-atom-command"), async (importOriginal) => ({
   ...(await importOriginal()),
   useAtomCommand: ((command: unknown) => async (input: unknown) => {
     state.commands.push({ command, input });
+    if (command === threadEnvironment.reorderQueuedRun) {
+      return runAtomCommand(
+        registry,
+        threadEnvironment.reorderQueuedRun,
+        input as Parameters<typeof threadEnvironment.reorderQueuedRun.run>[1],
+      );
+    }
     return state.commandResult;
   }) as never,
 }));
@@ -80,12 +99,36 @@ import { EMPTY_ENVIRONMENT_THREAD_STATE } from "@supaterm/client-runtime/state/t
 
 import { act, fakeTimers, render as renderUi } from "../../../test/render";
 import { threadEnvironment } from "../../state/threads";
+import { directThreadEnvironment } from "../../state/threadCommands";
 import { makeStreamingTimelineFixture, makeThreadProjectionFixture } from "../../test-fixtures";
 import { SharedTooltipProvider } from "../ui/shared-tooltip";
 import { pressTwice } from "~/test/inlineConfirm";
-import { QueuedRunsControl, type QueuedRunsControlHandle } from "./QueuedRunsControl";
+import { QueuedRunsControl as Queue, type QueuedRunsControlHandle } from "./QueuedRunsControl";
+
+const registry = AtomRegistry.make();
+
+function QueuedRunsControl(props: ComponentProps<typeof Queue>) {
+  return (
+    <RegistryContext value={registry}>
+      <Queue {...props} />
+    </RegistryContext>
+  );
+}
+
+function publishThread(sequence = 0) {
+  registry.set(
+    state.threadState,
+    AsyncResult.success({
+      ...EMPTY_ENVIRONMENT_THREAD_STATE,
+      sequence,
+      data: Option.some(makeThreadProjectionFixture()),
+    }),
+  );
+}
 
 function setup() {
+  registry.reset();
+  publishThread();
   state.workflow = null;
   state.commands = [];
   state.commandResult = undefined;
@@ -283,7 +326,7 @@ describe("QueuedRunsControl discard", () => {
     });
 
     state.workflow = queue("second");
-    await screen.rerender(<QueuedRunsControl {...baseProps} ref={ref} onDiscard={onDiscard} />);
+    await act(publishThread);
     expect(rows(screen.container)).toEqual([
       ["first", "exiting"],
       ["second", "shown"],
@@ -318,7 +361,7 @@ describe("QueuedRunsControl discard", () => {
     await exits.finish(0);
 
     state.workflow = queue();
-    await screen.rerender(<QueuedRunsControl {...baseProps} />);
+    await act(publishThread);
     await act(async () => cancelled.resolve({ _tag: "Failure" }));
     expect(rows(screen.container)).toEqual([["only", "exiting"]]);
 
@@ -335,6 +378,7 @@ describe("QueuedRunsControl editLatest", () => {
   });
 
   it("edits the newest queued message", async () => {
+    setup();
     state.workflow = {
       activeRun: { id: "run:active" },
       canPromoteToSteer: true,
@@ -359,6 +403,7 @@ describe("QueuedRunsControl editLatest", () => {
   });
 
   it("leaves the key alone when nothing is queued", async () => {
+    setup();
     state.workflow = {
       activeRun: null,
       canPromoteToSteer: false,
@@ -423,17 +468,12 @@ it("does not re-render while assistant text streams into the thread", async () =
       }),
     });
   };
-  const registry = AtomRegistry.make();
-  await using stack = new AsyncDisposableStack();
-  stack.defer(() => registry.dispose());
   registry.set(state.threadState, thread("Hel"));
   let renders = 0;
   await using _screen = await renderUi(
-    <RegistryContext.Provider value={registry}>
-      <Profiler id="queue" onRender={() => (renders += 1)}>
-        <QueuedRunsControl {...baseProps} />
-      </Profiler>
-    </RegistryContext.Provider>,
+    <Profiler id="queue" onRender={() => (renders += 1)}>
+      <QueuedRunsControl {...baseProps} />
+    </Profiler>,
   );
   await expect.element(page.getByText("Run the tests next", { exact: true })).toBeVisible();
   const settled = renders;
@@ -443,6 +483,9 @@ it("does not re-render while assistant text streams into the thread", async () =
   expect(renders).toBe(settled);
 
   await act(() => registry.set(state.threadState, thread("Hello there", true)));
+  expect(renders).toBe(settled);
+  state.workflow = { queuedRuns: [] };
+  await act(publishThread);
   expect(renders).toBeGreaterThan(settled);
 });
 
@@ -482,7 +525,10 @@ it("keeps the send shortcut without sending while editing the first queued messa
   expect(state.commands).toHaveLength(1);
   const moveDown = page.getByRole("button", { name: "Move down" });
   await expect.element(moveDown).toBeEnabled();
-  state.commandResult = { _tag: "Success" };
+  const reply = Promise.withResolvers<{ sequence: number }>();
+  using reorder = vi
+    .spyOn(directThreadEnvironment.reorderQueuedRun, "run")
+    .mockReturnValue(Effect.promise(() => reply.promise));
   await moveDown.click();
   expect(state.commands.at(-1)).toEqual({
     command: threadEnvironment.reorderQueuedRun,
@@ -491,6 +537,19 @@ it("keeps the send shortcut without sending while editing the first queued messa
       input: { threadId: "thread:test", runId: firstRunId, beforeRunId: null },
     },
   });
+  expect(reorder).toHaveBeenCalledTimes(1);
+  expect(screen.container.querySelector("li p")?.textContent).toBe("Second follow up");
+  await act(() => reply.resolve({ sequence: 2 }));
+  await screen.rerender(<QueuedRunsControl key="remounted" {...baseProps} ref={ref} />);
+  expect(screen.container.querySelector("li p")?.textContent).toBe("Second follow up");
+  await expect.element(page.getByRole("button", { name: "Send now" }).first()).toBeDisabled();
+  expect(ref.current?.steerNext(false)).toBe(true);
+  expect(state.commands).toHaveLength(2);
+  await act(() => publishThread(3));
+  await act(async () => {
+    expect(ref.current?.steerNext(false)).toBe(true);
+  });
+  expect(state.commands.at(-1)?.input).toMatchObject({ input: { queuedRunId: firstRunId } });
   await screen.rerender(<QueuedRunsControl {...baseProps} canOperateThread={false} />);
   await expect.element(moveDown).not.toBeInTheDocument();
 });

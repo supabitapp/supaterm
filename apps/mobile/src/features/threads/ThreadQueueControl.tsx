@@ -81,6 +81,8 @@ export function ThreadQueueSheet({ route }: StaticScreenProps<QueueTarget>) {
   const [footerHeight, setFooterHeight] = useState(0);
   const theme = useUniwindTheme();
   const workflow = useThreadQueueWorkflow(target);
+  const movingAtom = environmentThreadDetails.queueMovingAtom(target);
+  const moving = useAtomValue(movingAtom);
   const threadShell = useQuietThreadShell(target);
   const workspaceMissing = useMissingWorkspace(threadShell) !== null;
   const threadKey = scopedThreadKey(target.environmentId, target.threadId);
@@ -138,6 +140,7 @@ export function ThreadQueueSheet({ route }: StaticScreenProps<QueueTarget>) {
   const act = async (runId: RunId, action: QueueMessageAction) => {
     if (
       !readEnvironmentScope(target.environmentId, AuthOrchestrationOperateScope) ||
+      appAtomRegistry.get(movingAtom) ||
       busyRef.current
     )
       return;
@@ -291,7 +294,7 @@ export function ThreadQueueSheet({ route }: StaticScreenProps<QueueTarget>) {
         const movesCommandFirst = isSlashCommand(sentText) && parseGoalCommand(sentText) === null;
         const controls = resolveThreadQueueRowControls({
           canOperate,
-          busy: resuming || busyRunId !== null,
+          busy: moving || resuming || busyRunId !== null,
           canPromoteToSteer:
             !workspaceMissing &&
             (workflow?.canPromoteToSteer ?? false) &&
@@ -370,11 +373,12 @@ export function ThreadQueueSheet({ route }: StaticScreenProps<QueueTarget>) {
               tone="primary"
               fullWidth
               loading={resuming}
-              disabled={!canOperate || workspaceMissing || resuming || busyRunId !== null}
+              disabled={!canOperate || workspaceMissing || moving || resuming || busyRunId !== null}
               onPress={async () => {
                 if (
                   !readEnvironmentScope(target.environmentId, AuthOrchestrationOperateScope) ||
                   workspaceMissing ||
+                  appAtomRegistry.get(movingAtom) ||
                   busyRef.current
                 )
                   return;

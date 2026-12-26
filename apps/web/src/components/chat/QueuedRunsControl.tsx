@@ -1,3 +1,4 @@
+import { RegistryContext, useAtomValue } from "@effect/atom-react";
 import { scopeThreadRef } from "@supaterm/client-runtime/environment";
 import { errorDisplayMessage, thrownErrorMessage } from "@supaterm/client-runtime/errors";
 import {
@@ -6,7 +7,7 @@ import {
   squashAtomCommandFailure,
 } from "@supaterm/client-runtime/state/runtime";
 import {
-  deriveThreadQueueWorkflowState,
+  type QueuedThreadRun,
   QUEUED_MESSAGE_ALREADY_NEXT,
   queuedRunMoves,
 } from "@supaterm/client-runtime/state/thread-workflows";
@@ -36,12 +37,19 @@ import {
   XIcon,
 } from "@supaterm/icons";
 import * as DateTime from "effect/DateTime";
-import { useId, useImperativeHandle, useRef, useState, type ReactNode, type Ref } from "react";
+import {
+  useContext,
+  useId,
+  useImperativeHandle,
+  useRef,
+  useState,
+  type ReactNode,
+  type Ref,
+} from "react";
 
 import { useAssetUrls } from "../../assets/assetUrls";
 import { AnimatedHeight } from "../AnimatedHeight";
-import { threadEnvironment } from "../../state/threads";
-import { useQuietThreadProjection } from "../../state/entities";
+import { environmentThreadDetails, threadEnvironment } from "../../state/threads";
 import { useThreadTitle } from "../../state/threadTitles";
 import { messageSenderReference, threadReferenceRef } from "@supaterm/client-runtime/thread-origin";
 import { useAtomCommand } from "../../state/use-atom-command";
@@ -79,11 +87,8 @@ export interface QueuedRunsControlHandle {
   editLatest: (repeat: boolean) => boolean;
 }
 
-type ThreadQueueProjection = Parameters<typeof deriveThreadQueueWorkflowState>[0];
-
-function queuedImageResources(projection: ThreadQueueProjection | undefined) {
-  if (!projection) return [];
-  return deriveThreadQueueWorkflowState(projection).queuedRuns.flatMap(({ attachments }) =>
+function queuedImageResources(queued: ReadonlyArray<QueuedThreadRun>) {
+  return queued.flatMap(({ attachments }) =>
     attachments.flatMap((attachment) =>
       isImageAttachment(attachment)
         ? [{ _tag: "attachment" as const, attachmentId: attachment.id }]
@@ -122,9 +127,16 @@ export function QueuedRunsControl({
   const steerShortcutKeyParts = props.steerShortcut
     ? formatShortcutKeyParts(props.steerShortcut)
     : null;
-  const projection = useQuietThreadProjection(
-    scopeThreadRef(props.environmentId, props.threadId),
-  )?.projection;
+  const registry = useContext(RegistryContext);
+  const target = scopeThreadRef(props.environmentId, props.threadId);
+  const workflow = useAtomValue(
+    environmentThreadDetails.queueWorkflowAtom(target, {
+      deferredSteering: props.deferredSteering,
+    }),
+  );
+  const movingAtom = environmentThreadDetails.queueMovingAtom(target);
+  const moving = useAtomValue(movingAtom);
+  const queued = workflow?.queuedRuns ?? [];
   const promote = useAtomCommand(threadEnvironment.promoteQueuedRun);
   const resume = useAtomCommand(threadEnvironment.resumeThreadQueue);
   const cancel = useAtomCommand(threadEnvironment.cancelQueuedRun);
@@ -132,20 +144,13 @@ export function QueuedRunsControl({
   const [showAll, setShowAll] = useState(false);
   const queueListId = useId();
   const [busyRunId, setBusyRunId] = useState<RunId | null>(null);
+  const busy = moving || busyRunId !== null;
   const steerInFlightRef = useRef(false);
-  const queuedImageAttachmentResources = queuedImageResources(projection);
+  const queuedImageAttachmentResources = queuedImageResources(queued);
   const queuedImageAttachmentUrls = useAssetUrls(
     props.environmentId,
     queuedImageAttachmentResources,
   );
-  const workflow = projection
-    ? deriveThreadQueueWorkflowState(
-        projection,
-        { deferredSteering: props.deferredSteering },
-        messages,
-      )
-    : null;
-  const queued = workflow?.queuedRuns ?? [];
   const activeRun = workflow?.activeRun ?? null;
   const canSendRun = (startsOwnTurn: boolean, stopBlocksPromotion = false) =>
     !props.workspaceMissing &&
@@ -159,22 +164,14 @@ export function QueuedRunsControl({
       return url && resource ? [[resource.attachmentId, url] as const] : [];
     }),
   );
-  const items = queued.map(
-    (
-      { run, text, attachments, context, message, startsOwnTurn, stopBlocksPromotion },
-      serverIndex,
-    ) => ({
-      serverIndex,
-      message,
-      runId: run.id,
-      messageId: run.userMessageId,
-      startsOwnTurn,
-      stopBlocksPromotion,
-      text,
-      // A guest's message keeps the guest's words; the owner can cancel it, not rewrite it.
-      editable: context?.guest === undefined,
-      attachments,
-      thumbnails: attachments.filter(isImageAttachment).map<ChatImageAttachment>((attachment) => {
+  const items = queued.map((entry) => ({
+    ...entry,
+    text: entry.message ? entry.text : messages(msg("Queued message")),
+    // A guest's message keeps the guest's words; the owner can cancel it, not rewrite it.
+    editable: entry.context?.guest === undefined,
+    thumbnails: entry.attachments
+      .filter(isImageAttachment)
+      .map<ChatImageAttachment>((attachment) => {
         const previewUrl = queuedImageUrlById.get(attachment.id);
         return {
           ...attachment,
@@ -182,14 +179,16 @@ export function QueuedRunsControl({
           ...(previewUrl ? { previewUrl } : {}),
         };
       }),
-    }),
-  );
+  }));
 
   const sendQueuedMessage = async (queuedRunId: RunId) => {
-    const startsOwnTurn = queued.some(
-      (entry) => entry.run.id === queuedRunId && entry.startsOwnTurn,
-    );
-    if (!canSendRun(startsOwnTurn) || steerInFlightRef.current) return;
+    const entry = queued.find(({ run }) => run.id === queuedRunId);
+    if (
+      !entry ||
+      !canSendRun(entry.startsOwnTurn, entry.stopBlocksPromotion) ||
+      steerInFlightRef.current
+    )
+      return;
     steerInFlightRef.current = true;
     setBusyRunId(queuedRunId);
     const result = workflow?.canSendNow
@@ -232,32 +231,34 @@ export function QueuedRunsControl({
   const { listRef: queueListRef, ...exits } = useDiscardExits(
     items,
     visibleItems,
-    (item) => item.runId,
+    (item) => item.run.id,
   );
   const { actionable } = exits;
 
   useImperativeHandle(ref, () => ({
     steerNext(repeat) {
+      if (registry.get(movingAtom)) return true;
       const next = actionable[0];
       if (!next) return false;
       // Keep the chord whenever a queued head exists, even if blocked or being edited,
       // so it cannot fall through to submit the composer draft or insert a line break.
       if (
-        next.runId === props.editingRunId ||
+        next.run.id === props.editingRunId ||
         !canSendRun(next.startsOwnTurn, next.stopBlocksPromotion)
       ) {
         return true;
       }
-      if (!repeat && busyRunId === null) void sendQueuedMessage(next.runId);
+      if (!repeat && !busy) void sendQueuedMessage(next.run.id);
       return true;
     },
     editLatest(repeat) {
+      if (registry.get(movingAtom)) return true;
       const latest = actionable.at(-1);
       if (!latest || !latest.editable || props.editBlockedReason !== null) return false;
-      if (!repeat && busyRunId === null && props.isSavingEdit !== true) {
+      if (!repeat && !busy && props.isSavingEdit !== true) {
         setShowAll(true);
         props.onEditQueuedRun({
-          runId: latest.runId,
+          runId: latest.run.id,
           messageId: latest.messageId,
           text: latest.text,
           attachments: latest.attachments,
@@ -271,12 +272,10 @@ export function QueuedRunsControl({
 
   const move = async (runId: RunId, beforeRunId: RunId | null, expand: boolean) => {
     if (expand) setShowAll(true);
-    setBusyRunId(runId);
     const result = await reorder({
       environmentId: props.environmentId,
       input: { threadId: props.threadId, runId, beforeRunId },
     });
-    setBusyRunId(null);
     if (result._tag === "Failure" && !isAtomCommandInterrupted(result)) {
       toastManager.add({
         type: "error",
@@ -333,7 +332,7 @@ export function QueuedRunsControl({
                     replaceComposerContextReferences(item.text, (reference) => reference.label),
                   ),
                 );
-            const isEditing = item.runId === props.editingRunId;
+            const isEditing = item.run.id === props.editingRunId;
             // The server decides on the agent's text, and a goal command can stop the turn.
             const sentText = {
               text: item.message?.text ?? item.text,
@@ -343,12 +342,12 @@ export function QueuedRunsControl({
               isSlashCommand(sentText) && parseGoalCommand(sentText) === null;
             return (
               <li
-                key={item.runId}
+                key={item.run.id}
                 aria-label={gt`Queued message ${{ position: position + 1 }} of ${{ total: actionable.length }}, not sent`}
                 aria-posinset={position + 1}
                 aria-setsize={actionable.length}
                 aria-current={isEditing ? "true" : undefined}
-                {...exits.presence(item.runId)}
+                {...exits.presence(item.run.id)}
                 className="group/queued grid w-full origin-top-right grid-cols-1 grid-rows-[1fr] transition-[grid-template-rows,margin-bottom,opacity,scale,translate] duration-200 ease-drawer motion-reduce:transition-none starting:translate-y-1 starting:opacity-0 data-ending-style:pointer-events-none data-ending-style:-mb-3 data-ending-style:grid-rows-[0fr] data-ending-style:overflow-clip data-ending-style:scale-[0.97] data-ending-style:opacity-0"
               >
                 <QueuedMessage
@@ -361,9 +360,9 @@ export function QueuedRunsControl({
                   onOpenThread={props.onOpenThread}
                   onImageExpand={props.onImageExpand}
                 >
-                  {props.canOperateThread && queued.length > 1 && !isEditing ? (
+                  {props.canOperateThread && actionable.length > 1 && !isEditing ? (
                     <span className="flex opacity-0 transition-opacity duration-200 pointer-coarse:opacity-100 focus-within:opacity-100 group-hover/queued:opacity-100">
-                      {queuedRunMoves(queued, item.serverIndex, messages).map(
+                      {queuedRunMoves(actionable, position, messages).map(
                         ({ id, title, beforeRunId }) => (
                           <SharedTooltipTrigger
                             key={id}
@@ -372,11 +371,13 @@ export function QueuedRunsControl({
                                 size="icon-xs"
                                 variant="ghost-muted"
                                 aria-label={title}
-                                disabled={busyRunId !== null || beforeRunId === undefined}
+                                disabled={
+                                  busy || props.isSavingEdit === true || beforeRunId === undefined
+                                }
                                 onClick={() => {
                                   if (beforeRunId === undefined) return;
                                   void move(
-                                    item.runId,
+                                    item.run.id,
                                     beforeRunId,
                                     id === "moveDown" && lastCollapsedRow,
                                   );
@@ -412,8 +413,8 @@ export function QueuedRunsControl({
                         <Button
                           size="xs"
                           variant="ghost-muted"
-                          disabled={busyRunId !== null}
-                          onClick={() => void sendQueuedMessage(item.runId)}
+                          disabled={busy}
+                          onClick={() => void sendQueuedMessage(item.run.id)}
                         >
                           <ArrowUpIcon />
                           <T>Send now</T>
@@ -472,13 +473,13 @@ export function QueuedRunsControl({
                           aria-label={gt`Edit queued message`}
                           disabled={
                             !item.editable ||
-                            busyRunId !== null ||
+                            busy ||
                             props.isSavingEdit === true ||
                             props.editBlockedReason !== null
                           }
                           onClick={() =>
                             props.onEditQueuedRun({
-                              runId: item.runId,
+                              runId: item.run.id,
                               messageId: item.messageId,
                               text: item.text,
                               attachments: item.attachments,
@@ -491,14 +492,14 @@ export function QueuedRunsControl({
                       <InlineConfirmButton
                         size="icon-xs"
                         variant="ghost-muted"
-                        disabled={busyRunId !== null}
+                        disabled={busy}
                         icon={<XIcon className="size-3.5" />}
                         label={gt`Remove queued message`}
                         confirmLabel={gt`Confirm remove`}
                         tooltip={gt`Remove from queue`}
                         confirmTooltip={gt`Click again to remove from the queue and discard the message`}
                         onConfirm={() =>
-                          props.onDiscard(exits.discard(item, () => cancelRun(item.runId)))
+                          props.onDiscard(exits.discard(item, () => cancelRun(item.run.id)))
                         }
                       />
                     </>
@@ -542,7 +543,7 @@ export function QueuedRunsControl({
   );
 }
 
-type QueuedRunMessage = NonNullable<ThreadQueueProjection["messages"][number]>;
+type QueuedRunMessage = NonNullable<QueuedThreadRun["message"]>;
 
 function QueuedMessageText({ text }: { readonly text: string }) {
   const parts: ReactNode[] = [];

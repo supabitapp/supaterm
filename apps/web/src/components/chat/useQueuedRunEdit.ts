@@ -618,6 +618,10 @@ export function useQueuedRunEdit(input: {
     },
   ) => {
     if (editing === null || isSaving) return;
+    const steer =
+      submission?.submissionIntent === "alternate" && submission.dispatchMode === "steer";
+    if (steer && appAtomRegistry.get(environmentThreadDetails.queueMovingAtom(routeThreadRef)))
+      return;
     const newAttachments = [...content.images, ...content.files];
     if (
       editing.existingAttachments.length + newAttachments.length >
@@ -710,7 +714,7 @@ export function useQueuedRunEdit(input: {
     }
     // A plain submit means "Update queued message"; only the opposite-action shortcut or
     // modifier-click asks to steer, as it does for a new follow-up.
-    if (submission?.submissionIntent === "alternate" && submission.dispatchMode === "steer") {
+    if (steer) {
       await steerSavedRun(editing);
     }
   };

@@ -85,6 +85,7 @@ vi.mock("../../state/threads", async () => {
     },
     environmentThreadDetails: {
       statusAtom: () => Atom.make("ready"),
+      queueMovingAtom: () => Atom.make(false),
       quietThreadAtom: (ref: ScopedThreadRef) =>
         Atom.make((get) => {
           const runs = get(mocks.threadRuns(key(ref)));
