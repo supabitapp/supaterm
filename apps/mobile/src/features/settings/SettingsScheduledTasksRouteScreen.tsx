@@ -1778,6 +1778,7 @@ function EnvironmentTasks({
               <ThemedSwitch
                 accessibilityLabel={gt`${{ label: gt`Task enabled` }}, ${{ value: task.title }}`}
                 value={task.enabled}
+                style={{ alignSelf: "center" }}
                 disabled={toggleDisabled}
                 onValueChange={(enabled) => void act(task, { enabled })}
               />
