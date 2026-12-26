@@ -1,5 +1,10 @@
 import { useAtomValue } from "@effect/atom-react";
 import { scopedThreadKey } from "@supaterm/client-runtime/environment";
+import {
+  browserZoomAtom,
+  browserZoomFactor,
+  type BrowserAdjustment,
+} from "@supaterm/client-runtime/state/preview";
 import { settlePromise } from "@supaterm/client-runtime/state/runtime";
 import { AuthOrchestrationOperateScope } from "@supaterm/contracts/auth";
 import {
@@ -13,12 +18,7 @@ import type {
   DesktopPreviewScreenshotArtifact,
   PreviewAnnotationPayload,
 } from "@supaterm/contracts/ipc";
-import {
-  FILL_PREVIEW_VIEWPORT,
-  DEFAULT_PREVIEW_ZOOM_FACTOR,
-  PREVIEW_ZOOM_LEVELS,
-  type PreviewAdjustInput,
-} from "@supaterm/contracts/preview";
+import { FILL_PREVIEW_VIEWPORT } from "@supaterm/contracts/preview";
 import {
   previewStreamDownloadUrl,
   type PreviewStreamControl,
@@ -444,12 +444,17 @@ export function PreviewView({
     else if (previewBridge && runtimeTabId) void previewBridge.stopLoading(runtimeTabId);
   };
 
-  const adjustServerTab = async (change: Omit<PreviewAdjustInput, "threadId" | "tabId">) => {
-    if (!tabId) return;
-    const result = await adjust({
-      environmentId: threadRef.environmentId,
-      input: { threadId: threadRef.threadId, tabId, ...change },
-    });
+  const browserTarget = {
+    environmentId: threadRef.environmentId,
+    serverEpoch: previewState.serverEpoch,
+    tab: snapshot,
+  };
+  const serverZoomFactor = browserZoomFactor(
+    useAtomValue(browserZoomAtom(browserTarget)),
+    snapshot,
+  );
+  const adjustServerTab = async (change: BrowserAdjustment) => {
+    const result = await adjust({ ...browserTarget, change });
     if (result._tag === "Failure") {
       const error = squashAtomCommandFailure(result);
       toastManager.add({
@@ -459,22 +464,7 @@ export function PreviewView({
       });
       return;
     }
-    updatePreviewServerSnapshot(threadRef, result.value);
-  };
-
-  const serverZoomFactor = snapshot?.zoomFactor ?? DEFAULT_PREVIEW_ZOOM_FACTOR;
-  const stepServerZoom = (direction: -1 | 0 | 1) => {
-    const index = PREVIEW_ZOOM_LEVELS.indexOf(serverZoomFactor);
-    const next =
-      direction === 0
-        ? DEFAULT_PREVIEW_ZOOM_FACTOR
-        : PREVIEW_ZOOM_LEVELS[
-            Math.min(
-              Math.max((index < 0 ? 7 : index) + direction, 0),
-              PREVIEW_ZOOM_LEVELS.length - 1,
-            )
-          ]!;
-    if (next !== serverZoomFactor) void adjustServerTab({ zoomFactor: next });
+    if (result.value) updatePreviewServerSnapshot(threadRef, result.value);
   };
 
   const canFindInPage =
@@ -499,17 +489,17 @@ export function PreviewView({
   };
 
   const handleZoomIn = () => {
-    if (serverOwnsRendering) stepServerZoom(1);
+    if (serverOwnsRendering) void adjustServerTab("zoomIn");
     else if (previewBridge && runtimeTabId) void previewBridge.zoomIn(runtimeTabId);
   };
 
   const handleZoomOut = () => {
-    if (serverOwnsRendering) stepServerZoom(-1);
+    if (serverOwnsRendering) void adjustServerTab("zoomOut");
     else if (previewBridge && runtimeTabId) void previewBridge.zoomOut(runtimeTabId);
   };
 
   const handleResetZoom = () => {
-    if (serverOwnsRendering) stepServerZoom(0);
+    if (serverOwnsRendering) void adjustServerTab("resetZoom");
     else if (previewBridge && runtimeTabId) void previewBridge.resetZoom(runtimeTabId);
   };
 

@@ -1,11 +1,15 @@
 import * as Dialog from "../../components/ui/Dialog";
-import { useAtomValue } from "@effect/atom-react";
+import { useAtomSet, useAtomValue } from "@effect/atom-react";
 import type { MenuAction } from "@react-native-menu/menu";
+import { scopedThreadKey } from "@supaterm/client-runtime/environment";
+import {
+  browserZoomAtom,
+  browserZoomFactor,
+  type BrowserAdjustment,
+} from "@supaterm/client-runtime/state/preview";
 import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
 import {
-  DEFAULT_PREVIEW_ZOOM_FACTOR,
   FILL_PREVIEW_VIEWPORT,
-  PREVIEW_ZOOM_LEVELS,
   type PreviewAdjustInput,
   type PreviewSessionSnapshot,
   type PreviewViewportSetting,
@@ -15,7 +19,7 @@ import { PREVIEW_VIEWPORT_PRESETS } from "@supaterm/shared/previewViewport";
 import { ControlPill } from "../../components/ui/ControlPill";
 import { Menu } from "../../components/ui/Menu";
 import { useEnvironmentPreviewTunnelOff } from "../../state/entities";
-import { previewEnvironment } from "../../state/preview";
+import { previewEnvironment, serverBrowserTabsAtom } from "../../state/preview";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { browserTabUrl, loopbackUrlForDevice } from "./browserTabs";
 import { useOpenLocalPreview } from "./useOpenLocalPreview";
@@ -53,12 +57,14 @@ const VIEWPORTS = [
 
 export function BrowserTabMenu({
   environmentId,
+  serverEpoch,
   tab,
   streaming,
   onPaste,
   onReleaseControl,
 }: {
   readonly environmentId: EnvironmentId;
+  readonly serverEpoch: string | null;
   readonly tab: PreviewSessionSnapshot;
   readonly streaming: boolean;
   readonly onPaste?: () => void;
@@ -73,13 +79,12 @@ export function BrowserTabMenu({
   const close = useAtomCommand(previewEnvironment.close, "browser tab close");
   const canClose = useAtomValue(previewEnvironment.close.permissionAtom(environmentId));
   const target = { threadId: tab.threadId as PreviewAdjustInput["threadId"], tabId: tab.tabId };
+  const setClosing = useAtomSet(
+    serverBrowserTabsAtom(scopedThreadKey({ environmentId, threadId: target.threadId })),
+  );
   const colorScheme = tab.colorScheme ?? "system";
-  const zoomFactor = tab.zoomFactor ?? DEFAULT_PREVIEW_ZOOM_FACTOR;
-  const zoomIndex = PREVIEW_ZOOM_LEVELS.indexOf(zoomFactor);
-  const zoomTo = (step: -1 | 1) =>
-    PREVIEW_ZOOM_LEVELS[
-      Math.min(Math.max((zoomIndex < 0 ? 7 : zoomIndex) + step, 0), PREVIEW_ZOOM_LEVELS.length - 1)
-    ]!;
+  const browserTarget = { environmentId, serverEpoch, tab };
+  const zoomFactor = browserZoomFactor(useAtomValue(browserZoomAtom(browserTarget)), tab);
   const viewportId =
     tab.viewport === undefined || tab.viewport._tag === "fill"
       ? "fill"
@@ -149,17 +154,20 @@ export function BrowserTabMenu({
     closeAction,
   ];
 
-  const run = async (change: Omit<PreviewAdjustInput, "threadId" | "tabId">) => {
-    const result = await adjust({ environmentId, input: { ...target, ...change } });
+  const run = async (change: BrowserAdjustment) => {
+    const result = await adjust({ ...browserTarget, change });
     if (result._tag === "Failure")
       Dialog.alert(resolveMessage(msg("Could not change this browser tab")));
   };
 
   const onAction = (id: string) => {
     if (id === "close") {
+      setClosing({ tabId: tab.tabId, closing: true });
       void close({ environmentId, input: target }).then((result) => {
-        if (result._tag === "Failure")
+        if (result._tag === "Failure") {
+          setClosing({ tabId: tab.tabId, closing: false });
           Dialog.alert(resolveMessage(msg("Could not close this browser tab")));
+        }
       });
       return;
     }
@@ -169,9 +177,9 @@ export function BrowserTabMenu({
     if (id === "paste") return onPaste?.();
     if (id === "release-control") return onReleaseControl?.();
     if (id === "hard-reload") return void run({ hardReload: true });
-    if (id === "zoom:in") return void run({ zoomFactor: zoomTo(1) });
-    if (id === "zoom:out") return void run({ zoomFactor: zoomTo(-1) });
-    if (id === "zoom:reset") return void run({ zoomFactor: DEFAULT_PREVIEW_ZOOM_FACTOR });
+    if (id === "zoom:in") return void run("zoomIn");
+    if (id === "zoom:out") return void run("zoomOut");
+    if (id === "zoom:reset") return void run("resetZoom");
     if (id === "clear:cookies") return void run({ clear: "cookies" });
     if (id === "clear:cache") return void run({ clear: "cache" });
     if (id.startsWith("appearance:")) {

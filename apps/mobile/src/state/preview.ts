@@ -1,5 +1,6 @@
 import { useAtomValue } from "@effect/atom-react";
 import { parseScopedThreadKey, scopedThreadKey } from "@supaterm/client-runtime/environment";
+import { createServerBrowserTabsAtom } from "@supaterm/client-runtime/preview/browser-tabs";
 import { PREVIEW_STREAM_BASE_PATH } from "@supaterm/client-runtime/preview/server-browser-stream";
 import { createPreviewEnvironmentAtoms } from "@supaterm/client-runtime/state/preview";
 import {
@@ -71,8 +72,6 @@ function applyEvent(current: ThreadPreviewTabs, event: PreviewEvent): ThreadPrev
   return { ...current, serverEpoch: event.serverEpoch, revision: event.revision, sessions };
 }
 
-const PREVIEW_TABS_IDLE_TTL_MS = 5 * 60_000;
-
 const threadPreviewTabsAtom = Atom.family((threadKey: string) => {
   const ref = parseScopedThreadKey(threadKey);
   if (ref === null) return emptyTabsAtom;
@@ -134,34 +133,13 @@ const threadPreviewTabsAtom = Atom.family((threadKey: string) => {
       });
     }
     return state;
-  }).pipe(
-    Atom.setIdleTTL(PREVIEW_TABS_IDLE_TTL_MS),
-    Atom.withLabel(`mobile-preview-tabs:${threadKey}`),
-  );
+  }).pipe(Atom.setIdleTTL(0), Atom.withLabel(`mobile-preview-tabs:${threadKey}`));
 });
 
-interface ServerBrowserTabs {
-  readonly tabs: ReadonlyArray<PreviewSessionSnapshot>;
-  readonly loaded: boolean;
-}
-
-const sameServerBrowserTabs = (previous: ServerBrowserTabs, next: ServerBrowserTabs) =>
-  previous.loaded === next.loaded &&
-  previous.tabs.length === next.tabs.length &&
-  previous.tabs.every((tab, index) => tab === next.tabs[index]);
-
-// A list or event that leaves the thread's server tabs as they were notifies no one, so the
-// thread screen does not re-render each time it reads the list again.
 export const serverBrowserTabsAtom = Atom.family((threadKey: string) =>
-  Atom.make((get): ServerBrowserTabs => {
-    const tabs = get(threadPreviewTabsAtom(threadKey));
-    return {
-      tabs: tabs.sessions.filter((session) => session.runtime === "server"),
-      loaded: tabs.listed,
-    };
-  }).pipe(Atom.withEquality(sameServerBrowserTabs), Atom.setIdleTTL(1_000)),
+  createServerBrowserTabsAtom(threadPreviewTabsAtom(threadKey)),
 );
-const emptyServerBrowserTabsAtom = Atom.make<ServerBrowserTabs>({ tabs: [], loaded: false });
+const emptyServerBrowserTabsAtom = createServerBrowserTabsAtom(emptyTabsAtom);
 const serverBrowserTabCountAtom = Atom.family((threadKey: string) =>
   Atom.make((get) => get(serverBrowserTabsAtom(threadKey)).tabs.length),
 );
@@ -171,7 +149,7 @@ export function useThreadServerBrowserTabs(input: {
   readonly environmentId: EnvironmentId;
   readonly threadId: ThreadId;
   readonly enabled: boolean;
-}): ServerBrowserTabs {
+}) {
   return useAtomValue(
     input.enabled
       ? serverBrowserTabsAtom(
