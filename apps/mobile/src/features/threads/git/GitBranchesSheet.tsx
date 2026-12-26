@@ -4,6 +4,7 @@ import { sanitizeNewRefName } from "@supaterm/shared/git";
 import { useNavigation, type StaticScreenProps } from "@react-navigation/native";
 import { useState } from "react";
 
+import * as Dialog from "../../../components/ui/Dialog";
 import { SheetHeader } from "../../../components/ui/SheetHeader";
 import { FitSheet } from "../../../components/ui/FitSheet";
 import { ListActionRow } from "../../../components/ui/ListActionRow";
@@ -32,7 +33,11 @@ export function GitBranchesSheet(_props: GitBranchesSheetProps) {
   const { selectedThreadCwd } = useSelectedThreadWorktree();
   useRefreshBranchesOnFocus(selectedThread?.environmentId, selectedThreadCwd);
   const gitState = useSelectedThreadGitState();
-  const gitActions = useSelectedThreadGitActions();
+  const gitActions = useSelectedThreadGitActions(undefined, (error) => {
+    if (!navigation.isFocused()) return false;
+    Dialog.alert(error.title, error.description);
+    return true;
+  });
   const { canChangeThreadBranch } = gitActions;
 
   const gitStatus = useEnvironmentQuery(
@@ -44,7 +49,6 @@ export function GitBranchesSheet(_props: GitBranchesSheetProps) {
       : null,
   );
 
-  const currentWorktreePath = selectedThreadCwd;
   const branchPages = usePaginatedBranches({
     environmentId: selectedThread?.environmentId ?? null,
     cwd: selectedThreadCwd,
@@ -63,7 +67,11 @@ export function GitBranchesSheet(_props: GitBranchesSheetProps) {
   const busy = gitState.gitOperationLabel !== null;
   const currentBranch = resolveCheckoutBranch(
     gitStatus.data,
-    availableBranches.find((branch) => branch.current)?.name ?? selectedThread?.branch ?? null,
+    availableBranches.find((branch) => branch.current)?.name ??
+      availableBranches.find(
+        (branch) => branch.worktreePath !== null && branch.worktreePath === selectedThreadCwd,
+      )?.name ??
+      null,
   );
 
   const [newBranchName, setNewBranchName] = useState("");
@@ -72,16 +80,6 @@ export function GitBranchesSheet(_props: GitBranchesSheetProps) {
     worktreeBaseBranchOverride ?? currentBranch ?? selectedThread?.branch ?? "main";
   const baseBranch = trimAsciiWhitespace(worktreeBaseBranch);
   const [worktreeBranchName, setWorktreeBranchName] = useState("");
-
-  const isThisCheckout = (branch: (typeof availableBranches)[number]) =>
-    branch.current || branch.worktreePath === currentWorktreePath;
-  const disabledExistingBranchNames: Array<string> = [];
-  for (const branch of availableBranches) {
-    if (branch.worktreePath !== null && !isThisCheckout(branch)) {
-      disabledExistingBranchNames.push(branch.name);
-    }
-  }
-  const disabledExistingBranches = new Set(disabledExistingBranchNames);
 
   return (
     <FitSheet
@@ -100,6 +98,8 @@ export function GitBranchesSheet(_props: GitBranchesSheetProps) {
         <ListActionRow
           icon="plus"
           label={gt`Create & checkout`}
+          loading={Boolean(gitState.creatingBranch)}
+          description={gitState.creatingBranch ?? undefined}
           disabled={!canChangeThreadBranch || busy || newBranchName.trim().length === 0}
           onPress={() => {
             const branch = sanitizeNewRefName(newBranchName);
@@ -107,7 +107,7 @@ export function GitBranchesSheet(_props: GitBranchesSheetProps) {
             void gitActions.onCreateSelectedThreadBranch(branch).then((result) => {
               if (result === null || !navigation.isFocused()) return;
               setNewBranchName("");
-              navigation.goBack();
+              if (!result.threadUpdateFailed) navigation.goBack();
             });
           }}
         />
@@ -165,25 +165,31 @@ export function GitBranchesSheet(_props: GitBranchesSheetProps) {
         }
       >
         {availableBranches.map((branch) => {
-          const disabled = disabledExistingBranches.has(branch.name);
-          const subtitle = branch.worktreePath
-            ? isThisCheckout(branch)
-              ? gt`Checked out in this thread`
-              : gt`Checked out in another worktree`
-            : branch.isDefault
-              ? gt`Default branch`
-              : gt`Local branch`;
+          const switching = gitState.switchingBranch === branch.name;
+          const current = branch.name === currentBranch;
+          const occupied =
+            branch.worktreePath !== null && branch.worktreePath !== selectedThreadCwd && !current;
+          const subtitle = current
+            ? gt`Checked out in this thread`
+            : occupied
+              ? gt`Checked out in another worktree`
+              : branch.isDefault
+                ? gt`Default branch`
+                : gt`Local branch`;
 
           return (
             <ListChoiceRow
               key={branch.name}
               label={branch.name}
-              description={subtitle}
-              selected={branch.current}
-              disabled={!canChangeThreadBranch || busy || disabled}
+              description={switching ? gt`Switching branch` : subtitle}
+              descriptionInLabel={switching}
+              loading={switching}
+              selected={current}
+              disabled={!canChangeThreadBranch || busy || occupied}
               onPress={() => {
                 void gitActions.onCheckoutSelectedThreadBranch(branch.name).then((result) => {
-                  if (result === null || !navigation.isFocused()) return;
+                  if (result === null || result.threadUpdateFailed || !navigation.isFocused())
+                    return;
                   navigation.goBack();
                 });
               }}

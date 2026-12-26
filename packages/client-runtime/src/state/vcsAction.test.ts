@@ -336,7 +336,7 @@ describe("vcsActionState", () => {
     const second = manager.track(
       registry,
       target,
-      { operation: "switch_ref", label: "Switching branch" },
+      { operation: "switch_ref", label: "Switching branch", requestedBranch: "release" },
       () => secondAction,
     );
     const secondActionId = registry.get(manager.stateAtom(target)).actionId;
@@ -347,6 +347,7 @@ describe("vcsActionState", () => {
       actionId: secondActionId,
       isRunning: true,
       operation: "switch_ref",
+      requestedBranch: "release",
     });
     expect(secondActionId).not.toBe(firstActionId);
 
@@ -356,6 +357,7 @@ describe("vcsActionState", () => {
     expect(registry.get(manager.stateAtom(target))).toMatchObject({
       actionId: secondActionId,
       error: "switch failed",
+      requestedBranch: null,
       isRunning: false,
       operation: "switch_ref",
     });

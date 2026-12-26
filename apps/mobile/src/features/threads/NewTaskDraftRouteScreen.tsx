@@ -227,6 +227,15 @@ export function NewTaskDraftRouteScreen({ route }: StaticScreenProps<NewTaskDraf
             <Text className="text-foreground">
               {waitingForShareProject ? gt`Connecting to environment` : <T>Switching branch...</T>}
             </Text>
+            {!waitingForShareProject && initialProjectRef.branch ? (
+              <Text
+                className="mt-1 px-4 text-foreground-muted"
+                numberOfLines={1}
+                ellipsizeMode="middle"
+              >
+                {initialProjectRef.branch}
+              </Text>
+            ) : null}
           </View>
         </ThreadScreenFallback>
       ) : (

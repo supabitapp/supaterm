@@ -264,10 +264,10 @@ export function NewTaskBranchPickerRouteScreen() {
   const route = useRoute();
   const readRefs = useAtomCommand(vcsEnvironment.readRefs, { reportFailure: false });
   const switchRef = useAtomCommand(vcsEnvironment.switchRef, { reportFailure: false });
-  const [switchingBranchName, setSwitchingBranchName] = useState<string | null>(null);
+  const [switchingBranch, setSwitchingBranch] = useState<VcsRef | null>(null);
   const [checkedOut, setCheckedOut] = useState(false);
   // The native-stack guard covers sheet swipe dismissal as well as back actions.
-  usePreventRemove(switchingBranchName !== null, () => undefined);
+  usePreventRemove(switchingBranch !== null, () => undefined);
   const removalBlocked =
     usePreventRemoveContext().preventedRoutes[route.key]?.preventRemove === true;
   // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- native-stack refuses goBack until it commits the lifted prevent-remove state
@@ -307,7 +307,7 @@ export function NewTaskBranchPickerRouteScreen() {
 
     const checkoutAndSelect = async () => {
       if (!selectedProject) return;
-      setSwitchingBranchName(branch.name);
+      setSwitchingBranch(branch);
       const result = await checkoutNewTaskBranch({
         branch,
         project: selectedProject,
@@ -334,7 +334,7 @@ export function NewTaskBranchPickerRouteScreen() {
 
     await checkoutAndSelect().finally(() => {
       selectingBranchNameRef.current = null;
-      setSwitchingBranchName(null);
+      setSwitchingBranch(null);
     });
   };
 
@@ -358,7 +358,7 @@ export function NewTaskBranchPickerRouteScreen() {
       hasMore={branchState.data?.nextCursor !== null && branchState.data?.nextCursor !== undefined}
       onRefresh={refreshBranches}
       onLoadMore={branchState.loadNext}
-      selectionDisabled={switchingBranchName !== null}
+      switchingBranch={switchingBranch}
       onSelect={selectBranch}
       worktree={
         flow.workspaceMode === "worktree"
@@ -555,7 +555,7 @@ export function BranchPickerScreen(props: {
   readonly hasMore: boolean;
   readonly onRefresh: () => void;
   readonly onLoadMore: () => void;
-  readonly selectionDisabled?: boolean;
+  readonly switchingBranch?: VcsRef | null;
   readonly onSelect: (branch: VcsRef) => void;
   readonly worktree?: {
     readonly startFromOrigin: boolean;
@@ -586,19 +586,30 @@ export function BranchPickerScreen(props: {
     paddingTop: 16,
   };
 
-  const renderBranch = ({ item, index }: { readonly item: VcsRef; readonly index: number }) => (
-    <SelectionRow
-      icon="arrow.triangle.branch"
-      disabled={props.selectionDisabled ?? false}
-      isFirst={index === 0}
-      isLast={index === props.branches.length - 1}
-      onPress={() => props.onSelect(item)}
-      selected={selectedBranchName === item.name}
-      subtitle={branchBadgeLabel({ branch: item, project: props.project }, messages) ?? undefined}
-      title={item.name}
-      titleEllipsizeMode="middle"
-    />
-  );
+  const renderBranch = ({ item, index }: { readonly item: VcsRef; readonly index: number }) => {
+    const switching =
+      !props.worktree &&
+      props.switchingBranch?.name === item.name &&
+      props.switchingBranch.isRemote === item.isRemote;
+    return (
+      <SelectionRow
+        icon="arrow.triangle.branch"
+        disabled={Boolean(props.switchingBranch)}
+        loading={switching}
+        isFirst={index === 0}
+        isLast={index === props.branches.length - 1}
+        onPress={() => props.onSelect(item)}
+        selected={selectedBranchName === item.name}
+        subtitle={
+          switching
+            ? gt`Switching branch`
+            : (branchBadgeLabel({ branch: item, project: props.project }, messages) ?? undefined)
+        }
+        title={item.name}
+        titleEllipsizeMode="middle"
+      />
+    );
+  };
 
   const branchListHeader = props.worktree ? (
     <View className="mb-3">
@@ -653,6 +664,7 @@ export function BranchPickerScreen(props: {
         contentInsetAdjustmentBehavior="automatic"
         contentContainerStyle={branchListContentStyle}
         data={props.branches}
+        extraData={props.switchingBranch}
         keyboardDismissMode={Platform.OS === "ios" ? "interactive" : "on-drag"}
         keyboardShouldPersistTaps="handled"
         keyExtractor={(branch) =>

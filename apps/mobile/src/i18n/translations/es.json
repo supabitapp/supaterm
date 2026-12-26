@@ -4990,6 +4990,7 @@
   "b1b8ae88be7ecccd": ["Fusionar #", ["number"], " con ", ["kind", "select", { "fastForward": "fast-forward", "merge": "merge", "other": [["method"]], "rebase": "rebase", "squash": "squash" }], " cuando se cumplan sus requisitos. Puede ocurrir de inmediato."],
   "b1be806dc7b23b2f": "No se pudo cargar esta issue",
   "b1c9b9106ce7b55e": "Creando rama",
+  "b0abd70239c8183d": "Se cambió de rama. No se pudo actualizar el hilo.",
   "b1da843da12c2933": ["Falló la última ejecución: ", ["error"]],
   "b1db077cc27e4b9b": "Ejecución completada",
   "b1e3fc9c84f8a50b": ["Supaterm en ", ["host"], " devolvió un error"],

@@ -4836,6 +4836,7 @@
   "b1b8ae88be7ecccd": ["Merga #", ["number"], " med ", ["kind", "select", { "fastForward": "fast-forward", "merge": "merge", "other": [["method"]], "rebase": "rebase", "squash": "squash" }], " när kraven är uppfyllda. Det kan ske direkt."],
   "b1be806dc7b23b2f": "Kunde inte läsa in det här ärendet",
   "b1c9b9106ce7b55e": "Skapar gren",
+  "b0abd70239c8183d": "Grenen har bytts. Det gick inte att uppdatera tråden.",
   "b1da843da12c2933": ["Senaste körningen misslyckades: ", ["error"]],
   "b1db077cc27e4b9b": "Körningen är klar",
   "b1e3fc9c84f8a50b": ["Supaterm på ", ["host"], " returnerade ett fel"],

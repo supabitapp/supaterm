@@ -15,6 +15,7 @@ export function SelectionRow(props: {
   readonly leading?: ReactNode;
   readonly onPress: () => void;
   readonly disabled?: boolean;
+  readonly loading?: boolean;
   readonly selected: boolean;
   /** "checkbox" when several rows can be selected at once. */
   readonly role?: "radio" | "checkbox";
@@ -54,6 +55,7 @@ export function SelectionRow(props: {
         selected={props.selected}
         separated={!props.isFirst}
         disabled={props.disabled}
+        loading={props.loading}
         onPress={props.onPress}
       />
     </View>

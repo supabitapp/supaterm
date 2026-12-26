@@ -49,6 +49,10 @@ export function useSelectedThreadGitState(repository?: GitRepositoryTarget) {
 
   return {
     gitOperationLabel: vcsActionLabelText(gitActionState, messages),
+    switchingBranch:
+      gitActionState.operation === "switch_ref" ? gitActionState.requestedBranch : null,
+    creatingBranch:
+      gitActionState.operation === "create_ref" ? gitActionState.requestedBranch : null,
     sourceControlDiscovery,
     selectedThreadBranches,
   };

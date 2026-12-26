@@ -4966,6 +4966,7 @@
   "b1b8ae88be7ecccd": ["Mesclar #", ["number"], " usando ", ["kind", "select", { "fastForward": "fast-forward", "merge": "merge", "other": [["method"]], "rebase": "rebase", "squash": "squash" }], " quando os requisitos forem atendidos. Isso pode acontecer imediatamente."],
   "b1be806dc7b23b2f": "Não foi possível carregar esta issue",
   "b1c9b9106ce7b55e": "Criando branch",
+  "b0abd70239c8183d": "Branch alterada. Não foi possível atualizar a thread.",
   "b1da843da12c2933": ["A última execução falhou: ", ["error"]],
   "b1db077cc27e4b9b": "Execução concluída",
   "b1e3fc9c84f8a50b": ["O Supaterm em ", ["host"], " retornou um erro"],
