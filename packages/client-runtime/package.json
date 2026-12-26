@@ -207,6 +207,7 @@
     "./work-log/user-input": "./src/work-log/userInput.ts",
     "./work-log/item-detail": "./src/work-log/itemDetail.ts",
     "./work-log/run-folds": "./src/work-log/runFolds.ts",
+    "./work-log/answer-updates": "./src/work-log/answerUpdates.ts",
     "./work-log/presentation": "./src/work-log/presentation.ts",
     "./work-log/tool-presentation": "./src/work-log/toolPresentation.ts",
     "./work-log/command-label": "./src/work-log/commandLabel.ts",

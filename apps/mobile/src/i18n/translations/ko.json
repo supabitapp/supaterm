@@ -995,6 +995,7 @@
   "2a97245638df3df5": [["status", "select", { "completed": "HTML 페이지 렌더링 완료", "declined": "HTML 페이지 렌더링 거부됨", "failed": "HTML 페이지 렌더링 실패", "inProgress": "HTML 페이지 렌더링 중", "other": "HTML 페이지 렌더링 중", "stopped": "HTML 페이지 렌더링 중지됨" }]],
   "2a9e02e3cc09dd32": [["count", "plural", { "other": ["프로젝트 ", ["count"], "개를 읽음"] }]],
   "2aa7bc5b038bc9b2": "실시간 받아쓰기를 마칠 수 없습니다.",
+  "88ccbecdba23e145": [["count", "plural", { "one": [["count"], "개의 업데이트"], "other": [["count"], "개의 업데이트"] }]],
   "2ac326714c36ea39": "중지",
   "2ae162803828606a": "상태",
   "2afa39d723d2310b": "업데이트 다운로드 중…",

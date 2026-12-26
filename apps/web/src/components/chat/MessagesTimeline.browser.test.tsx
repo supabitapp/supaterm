@@ -392,9 +392,10 @@ describe("MessagesTimeline work rows", () => {
       message("Run the checks.", {}, "earlier-prompt"),
       message("Previous result.\n\n".repeat(36), { role: "assistant" }, "earlier-reply"),
       message("Start another run.", { runId }, "prompt"),
-      ...Array.from({ length: 12 }, (_, i) =>
-        message(`Checking ${i}.`, { role: "assistant", runId }, `check-${i}`),
-      ),
+      ...Array.from({ length: 12 }, (_, i) => ({
+        ...message(`Checking ${i}.`, { role: "assistant", runId }, `check-${i}`),
+        projectedItem: v2Item("assistant_message", { delivery: "async", runId }),
+      })),
       work("question", {
         runId,
         label: "Input requested",
@@ -519,7 +520,10 @@ describe("MessagesTimeline work rows", () => {
       ...Array.from({ length: 12 }, (_, index) =>
         message(`Earlier context ${index}`, {}, `context-${index}`),
       ),
-      message("Progress details\n\n".repeat(50), { role: "assistant", runId }, "progress"),
+      {
+        ...message("Progress details\n\n".repeat(50), { role: "assistant", runId }, "progress"),
+        projectedItem: v2Item("assistant_message", { phase: "commentary", runId }),
+      },
       work("work-step", { runId, label: "Ran check", tone: "tool" }),
       work("work-test", { runId, label: "Ran tests", tone: "tool" }),
       message("Done", { role: "assistant", runId }, "final"),

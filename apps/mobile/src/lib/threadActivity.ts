@@ -1,3 +1,13 @@
+import {
+  answerWakeTargets,
+  createAnswerEntryReader,
+  isInteractiveUpdate,
+  discloseAnswerUpdates,
+  foldAnswerUpdates,
+  updateRunId,
+  type AnswerEntry,
+  type AnswerFold,
+} from "@supaterm/client-runtime/work-log/answer-updates";
 import { isSteerIntent } from "@supaterm/client-runtime/user-message";
 import { formatDuration } from "@supaterm/shared/orchestrationTimingCopy";
 import { agentRequestIsLogRow } from "@supaterm/client-runtime/agent-request";
@@ -30,7 +40,6 @@ import {
 import {
   isLiveSubagentTurnItem,
   countLiveSubagentTurnItems,
-  createSubagentWakeMatcher,
   waitingOnSubagentsLabel,
 } from "@supaterm/client-runtime/state/subagentRuntime";
 import { extractToolActivityPresentation } from "@supaterm/client-runtime/work-log/tool-presentation";
@@ -313,6 +322,8 @@ type ThreadFeedEntryContent =
     }
   | {
       readonly type: "run-fold";
+      readonly update?: boolean;
+      readonly updates?: AnswerFold["updates"];
       readonly deferredWorkItemIds?: ReadonlyArray<string>;
       readonly workingSince?: string;
       readonly agents?: { readonly active: number; readonly total: number };
@@ -1404,14 +1415,42 @@ export function threadFeedActivityIsVisible(
   );
 }
 
-interface ThreadFeedRunFold {
-  readonly deferredWorkItemIds?: ReadonlyArray<string>;
-  readonly runId: RunId;
-  readonly createdAt: string;
-  readonly hiddenEntryIds: ReadonlySet<string>;
-  readonly historyEndOrdinal: number | undefined;
-  readonly label: string;
-}
+const answerEntry = createAnswerEntryReader((entry: ThreadFeedEntry): AnswerEntry => {
+  const base = {
+    id: entry.id,
+    runId: feedEntryRunId(entry),
+    createdAt: entry.createdAt,
+    historyEndOrdinal: feedEntryHistoryEndOrdinal(entry),
+  };
+  if (entry.type === "message") {
+    const { message } = entry;
+    return {
+      ...base,
+      prompt: message.role === "user",
+      steer: isSteerMessage(message),
+      commentary: assistantPhase(message) === "commentary",
+      ...(message.role === "assistant" && { reply: message }),
+      keep: message.attachments.length > 0 || isAsyncFeedMessage(message),
+    };
+  }
+  if (entry.type !== "activity-group") return base;
+  const items = entry.activities.map((activity) => activity.projectedItem.item);
+  return {
+    ...base,
+    items,
+    questionAnswer: entry.activities.some(
+      ({ workEntry }) => workEntry.questionAnswer !== undefined,
+    ),
+    work:
+      !staysOutOfFold(entry) &&
+      !isContextCompactionActivityGroup(entry) &&
+      entry.activities.every((activity) => activity.lifecycleStatus !== "inProgress"),
+    keep: entry.activities.some(
+      ({ workEntry, status, projectedItem: { item } }) =>
+        status === "failure" || workEntry.questionAnswer !== undefined || isInteractiveUpdate(item),
+    ),
+  };
+});
 
 export function failedFeedRunIds(
   feed: ReadonlyArray<ThreadFeedEntry>,
@@ -1463,10 +1502,16 @@ export function threadFeedEntryMatchesSource(
 export function messageFoldRunId(
   feed: ReadonlyArray<ThreadFeedEntry>,
   entryId: string,
-  presented: ReadonlyArray<{ readonly type: string; readonly runId?: RunId | null }>,
+  presented: ReadonlyArray<{
+    readonly type: string;
+    readonly runId?: RunId | null;
+    readonly updates?: AnswerFold["updates"];
+  }>,
   latestRun: ThreadFeedLatestRun | null = null,
 ): RunId | null {
   let runlessKey: RunId | null = null;
+  const parent = presented.find((row) => row.updates?.some((update) => update.replyId === entryId));
+  if (parent?.runId) return parent.runId;
   const lastSteerIdByRunId = new Map<RunId, string>();
   const { wakeTargetByRunId } = groupFeedEntriesByRun(feed, separateSubagentWakeRunIds(latestRun));
   const foldKey = (runId: RunId) =>
@@ -1581,6 +1626,7 @@ function separateSubagentWakeRunIds(latestRun: ThreadFeedLatestRun | null): Read
 function groupFeedEntriesByRun(
   feed: ReadonlyArray<ThreadFeedEntry>,
   separateWakeRunIds: ReadonlySet<RunId> = new Set(),
+  wakeTargets = answerWakeTargets(feed.map(answerEntry)),
 ): {
   groupsByRunId: Map<RunId, FeedRunGroup>;
   runlessKey: RunId | null;
@@ -1605,7 +1651,6 @@ function groupFeedEntriesByRun(
   let pendingUserBoundary: string | null = null;
   const wakeTargetByRunId = new Map<RunId, RunId>();
   const wakeEntryIds = new Set<string>();
-  const wakes = createSubagentWakeMatcher();
   let previousKey: RunId | null = null;
   for (const [index, entry] of feed.entries()) {
     if (entry.type === "message" && entry.message.role === "user") {
@@ -1633,7 +1678,9 @@ function groupFeedEntriesByRun(
       previousKey !== ownRunId &&
       !separateWakeRunIds.has(ownRunId) &&
       entry.type === "activity-group" &&
-      wakes.matches(entry.activities[0]?.projectedItem.item, previousKey)
+      !wakeTargetByRunId.has(ownRunId) &&
+      wakeTargets.get(ownRunId) === previousKey &&
+      entry.activities[0]?.projectedItem.item.type === "notification"
     ) {
       wakeTargetByRunId.set(ownRunId, previousKey);
       wakeEntryIds.add(entry.id);
@@ -1643,12 +1690,6 @@ function groupFeedEntriesByRun(
         ? responseKey
         : ownRunId;
     const runId = wakeTargetByRunId.get(resolvedRunId) ?? resolvedRunId;
-    if (
-      entry.type === "activity-group" &&
-      entry.activities[0]?.projectedItem.item.type === "subagent"
-    ) {
-      for (const activity of entry.activities) wakes.record(activity.projectedItem.item, runId);
-    }
     previousKey = runId;
     let group = groupsByRunId.get(runId);
     if (!group) {
@@ -1746,13 +1787,15 @@ function deriveThreadFeedRunFolds(
   resolve: MessageResolver,
   retainedAnswerIds: ReadonlySet<string>,
   foldAgents: boolean,
-): ReadonlyMap<string, ThreadFeedRunFold> {
+  wakeTargets: Map<RunId, RunId>,
+): Map<string, AnswerFold> {
   const { groupsByRunId, runlessKey, wakeEntryIds } = groupFeedEntriesByRun(
     feed,
     separateSubagentWakeRunIds(latestRun),
+    wakeTargets,
   );
   const activeRunId = inProgressRunId(latestRun);
-  const foldsByAnchorId = new Map<string, ThreadFeedRunFold>();
+  const foldsByAnchorId = new Map<string, AnswerFold>();
   for (const [runId, group] of groupsByRunId) {
     const hasItem = (matches: (item: OrchestrationV2TurnItem) => boolean) =>
       group.entries.some(
@@ -1896,6 +1939,7 @@ function deriveThreadFeedRunFolds(
       );
       foldsByAnchorId.set(firstHiddenEntry.id, {
         ...(deferredWorkItemIds.length > 0 ? { deferredWorkItemIds } : {}),
+        entryIds: new Set(segment.entries.map((entry) => entry.id)),
         runId: segment.runId,
         createdAt: firstHiddenEntry.createdAt,
         historyEndOrdinal: lastHiddenEntry && feedEntryHistoryEndOrdinal(lastHiddenEntry),
@@ -1925,6 +1969,7 @@ function deriveThreadFeedRunFolds(
     const hiddenEntryIds = new Set([entry.id]);
     if (owner) earlierWork.set(owner, hiddenEntryIds);
     foldsByAnchorId.set(entry.id, {
+      entryIds: hiddenEntryIds,
       runId: RunId.make(`deferred-work:${entry.id}`),
       createdAt: entry.createdAt,
       historyEndOrdinal: feedEntryHistoryEndOrdinal(entry),
@@ -2001,6 +2046,7 @@ function latestRunsEqual(left: ThreadFeedLatestRun | null, right: ThreadFeedLate
 /** Rows a fold leaves in view; the live fold skips them too, so settling keeps its place. */
 function staysOutOfFold(entry: ThreadFeedEntry): boolean {
   return (
+    (entry.type === "message" && entry.message.attachments.length > 0) ||
     entry.type === "html-render" ||
     entry.type === "sent-message" ||
     entry.type === "mcp-app" ||
@@ -2446,9 +2492,11 @@ export function deriveThreadFeedPresentation(
   const failedRunIds = failedFeedRunIds(feed, latestRun);
   const zen = toolCallVisibility === "zen";
   const answering = isWorking && latestRun?.turnEnded !== true;
+  const wakeTargets = answerWakeTargets(feed.map(answerEntry));
   const { groupsByRunId, runlessKey } = groupFeedEntriesByRun(
     start === 0 ? feed : feed.slice(start),
     separateSubagentWakeRunIds(latestRun),
+    wakeTargets,
   );
   const foldRetainedAssistantIds = deriveFeedFoldRetainedAssistantIds(groupsByRunId);
   const zenAnswerIds = zen
@@ -2537,7 +2585,7 @@ export function deriveThreadFeedPresentation(
     }
   }
   const foldsByAnchorId = zen
-    ? new Map<string, ThreadFeedRunFold>()
+    ? new Map<string, AnswerFold>()
     : deriveThreadFeedRunFolds(
         sourceFeed,
         latestRun,
@@ -2545,13 +2593,24 @@ export function deriveThreadFeedPresentation(
         resolve,
         new Set([...finalAnswerIds(sourceFeed), ...foldRetainedAssistantIds]),
         display.hasSubagents === true,
+        wakeTargets,
       );
+  foldAnswerUpdates(
+    sourceFeed.map(answerEntry),
+    wakeTargets,
+    foldsByAnchorId,
+    activeRunId,
+    activeWorkStartedAt,
+    resolve,
+    zen,
+  );
   const collapsedEntryIds = new Set<string>();
-  for (const fold of foldsByAnchorId.values()) {
-    if (!expandedRunIds.has(fold.runId)) {
-      for (const entryId of fold.hiddenEntryIds) collapsedEntryIds.add(entryId);
-    }
-  }
+  const updateLines = discloseAnswerUpdates(
+    foldsByAnchorId,
+    zen ? undefined : expandedRunIds,
+    collapsedEntryIds,
+  );
+  if (zen && revealedMessageId) collapsedEntryIds.delete(revealedMessageId);
   // The working run's fold row shows its live timer where "Worked for" lands once it settles.
   // Runless work folds under its prompt's key once it settles, so the live row takes that key.
   const runlessPrompt =
@@ -2565,6 +2624,7 @@ export function deriveThreadFeedPresentation(
     isWorking &&
     activeWorkStartedAt !== null &&
     liveRunId !== null &&
+    ![...foldsByAnchorId.values()].some((fold) => fold.workingSince) &&
     !compactionCommandRunIds.has(liveRunId)
       ? liveRunFoldRow(liveRunId, activeWorkStartedAt, resolve)
       : null;
@@ -2576,7 +2636,7 @@ export function deriveThreadFeedPresentation(
     if (liveFold) foldIds.add(liveFold.runId);
     const byFold = new Map<RunId, ThreadFeedActivity[]>();
     for (const [runId, group] of groupsByRunId) {
-      let fold: ThreadFeedRunFold | undefined;
+      let fold: AnswerFold | undefined;
       for (const entry of group.entries) {
         fold = foldsByAnchorId.get(entry.id) ?? fold;
         if (!isAgentGroup(entry)) continue;
@@ -2645,7 +2705,7 @@ export function deriveThreadFeedPresentation(
       activeTailGroup.id === entry.id &&
       entry.runId === activeRunId;
     const fold = foldsByAnchorId.get(entry.id);
-    if (fold) {
+    if (fold && !zen) {
       const expanded = expandedRunIds.has(fold.runId);
       const agents = agentsByRun.get(fold.runId);
       const historyEndOrdinal = expanded
@@ -2655,6 +2715,8 @@ export function deriveThreadFeedPresentation(
       if (
         !row ||
         row.runId !== fold.runId ||
+        row.updates !== fold.updates ||
+        row.workingSince !== fold.workingSince ||
         row.createdAt !== fold.createdAt ||
         row.historyEndOrdinal !== historyEndOrdinal ||
         row.label !== fold.label ||
@@ -2671,12 +2733,29 @@ export function deriveThreadFeedPresentation(
           historyEndOrdinal,
           runId: fold.runId,
           label: fold.label,
+          ...(fold.updates && { updates: fold.updates }),
+          ...(fold.workingSince && { workingSince: fold.workingSince }),
           ...(agents && { agents: agents.counts }),
           expanded,
         };
         runFoldRowsCache.set(entry, row);
       }
       result.push(row);
+    }
+    const update = updateLines.get(entry.id);
+    if (update && !zen) {
+      const runId = updateRunId(update.replyId);
+      const expanded = expandedRunIds.has(runId);
+      result.push({
+        type: "run-fold",
+        id: `run-fold:${runId}`,
+        runId,
+        update: true,
+        label: update.headline,
+        createdAt: update.createdAt,
+        expanded,
+        historyEndOrdinal: expanded ? feedEntryHistoryEndOrdinal(entry) : update.historyEndOrdinal,
+      });
     }
     if (
       (entry.type === "message" &&

@@ -1,3 +1,4 @@
+import { workingForLabel } from "@supaterm/client-runtime/work-log/answer-updates";
 import { projectPanelPath } from "@supaterm/client-runtime/project-entry-path";
 import { hasThreadLinks } from "@supaterm/shared/threadLinks";
 import { AuthFilesystemReadScope } from "@supaterm/contracts/auth";
@@ -31,7 +32,6 @@ import {
 } from "@supaterm/client-runtime/secret-request";
 import { perfProbe, type PerfProbe } from "../development/perf-probe-hooks";
 import { codexArtifactTemplatePresentationLabel } from "@supaterm/shared/codexArtifactTemplatesCopy";
-import { formatDuration } from "@supaterm/shared/orchestrationTimingCopy";
 import * as Atom from "effect/reactivity/Atom";
 import { CollapsibleUserMessageBody } from "./CollapsibleUserMessageBody";
 import { toServerClock } from "@supaterm/client-runtime/clock";
@@ -330,7 +330,7 @@ import {
   threadFeedEntryMatchesSource,
 } from "../../lib/threadActivity";
 import {
-  expandRunFold,
+  expandMessageFold,
   INITIAL_RUN_FOLDS,
   runFoldsAfterLatestRunChange,
   toggleRunFold,
@@ -2159,7 +2159,7 @@ function RunFoldButton({
         className="min-w-0 flex-1 flex-row items-center gap-2"
         style={{
           minHeight: Math.max(
-            entry.agents ? 44 : TURN_FOLD_HEIGHT - 3.5,
+            entry.agents || entry.updates ? 44 : TURN_FOLD_HEIGHT - 3.5,
             rowSizing.estimatedRowHeight,
           ),
         }}
@@ -2168,6 +2168,7 @@ function RunFoldButton({
           <RunFoldWorking
             environmentId={environmentId}
             startedAt={entry.workingSince}
+            suffix={entry.updates && entry.label ? ` · ${entry.label}` : ""}
             rowSizing={rowSizing}
           />
         ) : (
@@ -2229,23 +2230,22 @@ function compactionLabel(
 }
 
 function RunFoldWorking(props: {
+  suffix?: string;
   environmentId: EnvironmentId;
   startedAt: string;
   rowSizing: ReturnType<typeof deriveThreadWorkLogSizing>;
 }) {
-  const gt = useGT();
   const messages = useMessages();
   const nowMs = toServerClock(props.environmentId, useVisibleSecondClock(true));
-  const seconds = Math.floor((nowMs - Date.parse(props.startedAt)) / 1_000);
+  const elapsedMs = nowMs - Date.parse(props.startedAt);
   return (
     <Text
       key={props.rowSizing.textSizeKey}
       numberOfLines={1}
       className="shrink font-supaterm-medium text-sm tabular-nums text-foreground-muted"
     >
-      {gt`Working for ${{
-        duration: seconds > 0 ? formatDuration(seconds * 1_000, messages) : gt`${{ seconds: 0 }}s`,
-      }}`}
+      {workingForLabel(elapsedMs, messages)}
+      {props.suffix}
     </Text>
   );
 }
@@ -2446,8 +2446,31 @@ function renderFeedEntry(
   }
 
   if (entry.type === "run-fold") {
+    if (entry.update) {
+      return (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityState={{ expanded: entry.expanded }}
+          onPress={() => props.onToggleTurnFold(entry.runId)}
+          className="min-h-[44px] flex-row items-center gap-2 px-2 active:opacity-70"
+        >
+          <Text className="text-xs tabular-nums text-foreground-muted">
+            {props.formatMessageTime(entry.createdAt)}
+          </Text>
+          <Text numberOfLines={1} className="min-w-0 shrink text-sm text-foreground-muted">
+            {entry.label}
+          </Text>
+          <ThreadDisclosureChevron
+            expanded={entry.expanded}
+            collapsedDirection="right"
+            size={14}
+            tintColor={iconSubtleColor}
+          />
+        </Pressable>
+      );
+    }
     const active = !entry.expanded && entry.agents?.active;
-    const count = !entry.expanded && (active || entry.agents?.total);
+    const count = !entry.expanded && (active || (!entry.updates && entry.agents?.total));
     const agentsLabel = entry.agentsOnly
       ? entry.label
       : !count
@@ -2461,7 +2484,7 @@ function renderFeedEntry(
             );
     return (
       <View className="mb-1 flex-row items-center border-b border-border-subtle px-2">
-        {entry.agentsOnly ? null : entry.workingSince && !entry.agents ? (
+        {entry.agentsOnly ? null : entry.workingSince && !entry.agents && !entry.updates ? (
           <View className="min-h-11 min-w-0 flex-1 flex-row items-center">
             <RunFoldWorking
               environmentId={props.environmentId}
@@ -5136,7 +5159,9 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
           setInteractionState((current) => ({
             ...current,
             revealedMessageId: messageId,
-            runFolds: runId ? expandRunFold(current.runFolds, runId) : current.runFolds,
+            runFolds: runId
+              ? expandMessageFold(current.runFolds, runId, messageId)
+              : current.runFolds,
           }));
         },
         loadEarlier: (messageId) => props.historyControls?.onLoadEarlier(messageId),
@@ -5180,7 +5205,9 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
     }
     switch (entry.type) {
       case "run-fold":
-        if (entry.agents || entry.agentsOnly || entry.deferredWorkItemIds?.length) return undefined;
+        if (entry.update) return 44;
+        if (entry.agents || entry.agentsOnly || entry.updates || entry.deferredWorkItemIds?.length)
+          return undefined;
         return resolveThreadFeedFixedItemSize(entry.type);
       case "work-toggle":
         return entry.thought || entry.streamingThoughtItemId ? undefined : WORK_GROUP_TOGGLE_HEIGHT;

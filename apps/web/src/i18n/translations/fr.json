@@ -1075,6 +1075,8 @@
   "08a665e9d68c0120": "Impossible de se connecter à la transcription en direct.",
   "e5dd1bc7e06d05c5": "Impossible d’envoyer l’audio du microphone.",
   "2aa7bc5b038bc9b2": "Impossible de terminer la transcription en direct.",
+  "db44555e00604086": ["Au travail depuis ", ["duration"]],
+  "88ccbecdba23e145": [["count", "plural", { "one": [["count"], " mise à jour"], "other": [["count"], " mises à jour"] }]],
   "35bce3e0c031e2f9": "Échec du compactage du contexte",
   "e6f8df86f9a695b1": "Compactage du contexte arrêté",
   "9993eae2878cea04": "Compactage du contexte",

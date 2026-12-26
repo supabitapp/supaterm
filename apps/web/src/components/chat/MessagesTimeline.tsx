@@ -1,3 +1,6 @@
+import { workingForLabel } from "@supaterm/client-runtime/work-log/answer-updates";
+import { toServerClock } from "@supaterm/client-runtime/clock";
+import { tickTextContent } from "~/lib/tickTextContent";
 import { McpServerIconsProvider } from "./McpServerIconsContext";
 import type { ProviderMentionSkill } from "@supaterm/client-runtime/providerSkills";
 import type { SideThreadOpenIntent } from "@supaterm/client-runtime/side-thread";
@@ -7,7 +10,7 @@ import type { ToolCallDiffTarget } from "../../diffPanelStore";
 import { AudioPreviewUnmountContext } from "../files/AudioPreview";
 import { createTimelineMinimapPosition, TimelineMinimap } from "./TimelineMinimap";
 import {
-  expandRunFold,
+  expandMessageFold,
   INITIAL_RUN_FOLDS,
   runFoldsAfterLatestRunChange,
   toggleRunFold,
@@ -599,9 +602,6 @@ const ConversationTimeline = memo(function ConversationTimeline({
   const rememberedWorkGroupIds = expandedWorkGroupIds(workGroupDisclosures);
   const citationThreadRef = parseScopedThreadKey(routeThreadKey);
   const openPullRequest = useOpenPrLink(citationThreadRef ?? undefined);
-  const expandCitedRun = (runId: RunId) => {
-    setRunFolds((folds) => expandRunFold(folds, runId));
-  };
   const [minimapStripMap] = useState(() => new Map<string, HTMLSpanElement>());
   const disclosureSettleRef = useRef<{
     readonly cancel: () => void;
@@ -733,11 +733,25 @@ const ConversationTimeline = memo(function ConversationTimeline({
   const findFoldRunIds = findActive ? timelineTurnFoldRunIdsByEntryId(foldLookupInput, m) : null;
   const activeFindRunId =
     findActive && activeFindMatch ? findFoldRunIds?.get(activeFindMatch.entryId) : undefined;
-  const [expandedFindRunId, setExpandedFindRunId] = useState<RunId | undefined>();
-  if (expandedFindRunId !== activeFindRunId) {
-    setExpandedFindRunId(activeFindRunId);
-    if (activeFindRunId) {
-      setRunFolds((folds) => expandRunFold(folds, activeFindRunId));
+  const findActivation =
+    activeFindRunId && activeFindMatch
+      ? JSON.stringify([
+          listIdentityKey,
+          activeFindRunId,
+          activeFindMatch.entryId,
+          findNavigationId,
+        ])
+      : null;
+  const [expandedFindActivation, setExpandedFindActivation] = useState<string | null>(null);
+  if (expandedFindActivation !== findActivation) {
+    setExpandedFindActivation(findActivation);
+    if (activeFindRunId && activeFindMatch) {
+      paintedRunFolds = expandMessageFold(
+        paintedRunFolds,
+        activeFindRunId,
+        activeFindMatch.entryId,
+      );
+      setRunFolds(paintedRunFolds);
     }
   }
   // A cited response folded inside a turn opens its fold once per activation;
@@ -767,7 +781,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
     );
     setCitationExpandedFor(citationRequest.key);
     if (citedRunId) {
-      setRunFolds((folds) => expandRunFold(folds, citedRunId));
+      setRunFolds((folds) => expandMessageFold(folds, citedRunId, citedEntry.id));
     }
     const citedAttempt = citedEntry.attempt;
     if (citedAttempt?.status === "superseded") {
@@ -776,9 +790,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
       );
     }
   }
-  const { expandedRunIds } = activeFindRunId
-    ? expandRunFold(paintedRunFolds, activeFindRunId)
-    : paintedRunFolds;
+  const { expandedRunIds } = paintedRunFolds;
 
   const activeFindAttemptId = activeFindMatch
     ? timelineEntries.find((entry) => entry.id === activeFindMatch.entryId)?.attempt?.id
@@ -1549,7 +1561,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
         );
         if (!entry) return;
         const runId = turnFoldRunIdOf(entry.id);
-        if (runId) expandCitedRun(runId);
+        if (runId) setRunFolds((folds) => expandMessageFold(folds, runId, entry.id));
         const attemptId = entry.attempt?.id;
         if (attemptId) {
           setExpandedAttemptIds((previous) =>
@@ -2273,11 +2285,33 @@ function WorkHistorySkeleton() {
 }
 
 function TurnFoldTimelineRow({ row }: { row: Extract<TimelineRow, { kind: "turn-fold" }> }) {
+  const m = useMessages();
+  const since = row.workingSince ? Date.parse(row.workingSince) : null;
   const ctx = use(TimelineRowCtx);
   const { loading, error, toggle } = useDeferredWorkLoading(row, () =>
     ctx.onToggleTurnFold(row.runId),
   );
 
+  if (row.updateReplyId) {
+    return (
+      <button
+        type="button"
+        aria-expanded={row.expanded}
+        onClick={toggle}
+        className="flex min-h-8 w-full min-w-0 cursor-pointer touch-manipulation items-center gap-2 rounded-md px-1 text-start text-sm text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/70 pointer-coarse:min-h-11"
+      >
+        <TimelineRowTimestamp
+          createdAt={row.createdAt}
+          timestampFormat={ctx.timestampFormat}
+          alwaysVisible
+        />
+        <span dir="auto" className="min-w-0 truncate">
+          {row.label}
+        </span>
+        <DisclosureChevron size="sm" open={row.expanded} />
+      </button>
+    );
+  }
   return (
     <div className="group/timeline-row border-b border-border/60 pb-2 pe-0.5 pt-1">
       <div className="relative flex items-center gap-1">
@@ -2286,7 +2320,22 @@ function TurnFoldTimelineRow({ row }: { row: Extract<TimelineRow, { kind: "turn-
           loading={loading}
           onToggle={toggle}
           agents={row.agents}
-          label={error ? `${row.label} · ${error}` : row.label}
+          label={
+            <>
+              {since !== null && (
+                <span
+                  ref={tickTextContent(
+                    (now) =>
+                      workingForLabel(toServerClock(ctx.activeThreadEnvironmentId, now) - since, m),
+                    true,
+                  )}
+                />
+              )}
+              {since !== null && row.label && " · "}
+              {row.label}
+              {error && ` · ${error}`}
+            </>
+          }
         />
         <TimelineRowTimestamp
           createdAt={row.createdAt}

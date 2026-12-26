@@ -1114,6 +1114,7 @@
   "2a97245638df3df5": [["status", "select", { "completed": "Page HTML rendue", "declined": "Refus de rendre une page HTML", "failed": "Impossible de rendre une page HTML", "inProgress": "Rendu d’une page HTML", "other": "Rendu d’une page HTML", "stopped": "Arrêt du rendu d’une page HTML" }]],
   "2a9e02e3cc09dd32": [["count", "plural", { "one": [["count"], " projet lu"], "other": [["count"], " projets lus"] }]],
   "2aa7bc5b038bc9b2": "Impossible de terminer la transcription en direct.",
+  "88ccbecdba23e145": [["count", "plural", { "one": [["count"], " mise à jour"], "other": [["count"], " mises à jour"] }]],
   "2ac326714c36ea39": "Arrêter",
   "2ae162803828606a": "Statut",
   "2afa39d723d2310b": "Téléchargement de la mise à jour…",

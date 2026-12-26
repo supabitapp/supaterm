@@ -1,3 +1,4 @@
+import { updateRunId } from "@supaterm/client-runtime/work-log/answer-updates";
 import {
   ContextHandoffId,
   EnvironmentId,
@@ -556,10 +557,13 @@ it("folds settled subagent wakes into the response that launched them", () => {
   }
   const collapsed = deriveThreadFeedPresentation(feed, latestRun("completed"), new Set());
   expect(collapsed.find((entry) => entry.id === "run-fold:run-1")).toMatchObject({
-    label: "Worked for 4s",
+    label: "Worked for 4s · 2 updates · 2 subagents",
   });
   expect(messageFoldRunId(feed, "ack-a", collapsed, latestRun("completed"))).toBe(runId);
-  const expanded = rowIds("completed", new Set([runId]));
+  const expanded = rowIds(
+    "completed",
+    new Set([runId, updateRunId("launched"), updateRunId("ack-a")]),
+  );
   for (const shown of ["launched", "ack-a", "wake-a", "wake-b", "final"]) {
     expect(expanded.some((id) => id.includes(shown))).toBe(true);
   }
@@ -1667,7 +1671,8 @@ describe("buildThreadFeed", () => {
       );
       expect(foldRunId, String(runless)).toBe(runless ? "runless:message-user" : runId);
       expect(ids(new Set())).not.toContain("message-middle");
-      expect(ids(new Set([foldRunId!]))).toContain("message-middle");
+      expect(ids(new Set([foldRunId!]))).toContain("run-fold:update:message-middle");
+      expect(ids(new Set([foldRunId!, updateRunId("message-middle")]))).toContain("message-middle");
     }
     expect(
       messageFoldRunId(buildThreadFeed([projected(userMessage(), 0)]), "message-user", []),
@@ -1760,14 +1765,27 @@ describe("buildThreadFeed", () => {
     expect(collapsed[1]).toMatchObject({
       type: "run-fold",
       createdAt: "2026-06-20T00:00:01.500Z",
-      label: "Worked for 2s",
+      label: "Worked for 2s · 2 updates",
     });
 
-    const expanded = deriveThreadFeedPresentation(feed, latestRun, new Set([runId]));
+    const summaries = deriveThreadFeedPresentation(feed, latestRun, new Set([runId]));
+    expect(summaries.map((row) => row.id)).toEqual([
+      "message-user",
+      "run-fold:run-1",
+      "run-fold:update:message-opening",
+      "run-fold:update:message-middle",
+      "message-assistant",
+    ]);
+    const expanded = deriveThreadFeedPresentation(
+      feed,
+      latestRun,
+      new Set([runId, updateRunId("message-middle")]),
+    );
     expect(expanded.map((entry) => entry.type)).toEqual([
       "message",
       "run-fold",
-      "message",
+      "run-fold",
+      "run-fold",
       "activity-group",
       "message",
       "message",
@@ -1787,7 +1805,7 @@ describe("buildThreadFeed", () => {
         (entry) => entry.type === "activity-group",
       ),
     ).toBe(true);
-    expect(expanded[4]).toMatchObject({ message: { id: middle.messageId, text: middle.text } });
+    expect(expanded[5]).toMatchObject({ message: { id: middle.messageId, text: middle.text } });
 
     const active = deriveThreadFeedPresentation(
       feed,
@@ -1796,8 +1814,6 @@ describe("buildThreadFeed", () => {
     );
     expect(active.filter((entry) => entry.type === "message").map((entry) => entry.id)).toEqual([
       "message-user",
-      "message-opening",
-      "message-middle",
       "message-assistant",
     ]);
   });
@@ -1944,13 +1960,16 @@ describe("buildThreadFeed", () => {
       deriveThreadFeedPresentation(feed, null, new Set()),
     );
     expect(
-      deriveThreadFeedPresentation(feed, null, new Set([foldRunId!])).map((entry) =>
-        entry.type === "message" ? entry.id : entry.type,
-      ),
+      deriveThreadFeedPresentation(
+        feed,
+        null,
+        new Set([foldRunId!, updateRunId("message-progress")]),
+      ).map((entry) => (entry.type === "message" ? entry.id : entry.type)),
     ).toEqual([
       "message-user",
       "run-fold",
       "message-steer",
+      "run-fold",
       "run-fold",
       "activity-group",
       "message-progress",
@@ -1964,9 +1983,11 @@ describe("buildThreadFeed", () => {
         revealedMessageId: null,
       });
     const hiddenToolsFoldRunId = messageFoldRunId(feed, "message-progress", hideAll(new Set()));
-    expect(hideAll(new Set([hiddenToolsFoldRunId!])).map((entry) => entry.id)).toContain(
-      "message-progress",
-    );
+    expect(
+      hideAll(new Set([hiddenToolsFoldRunId!, updateRunId("message-progress")])).map(
+        (entry) => entry.id,
+      ),
+    ).toContain("message-progress");
   });
 
   it("folds subagents while keeping created-thread and fork cards visible", () => {
@@ -2625,8 +2646,8 @@ describe("buildThreadFeed", () => {
       [user, confirmed, passed, final].map((item, index) => projected(item, index)),
     );
     expect(
-      deriveThreadFeedPresentation(continued, null, new Set()).some(
-        (row) => row.type === "message" && row.message.id === answer.messageId,
+      deriveThreadFeedPresentation(continued, null, new Set([runId])).some(
+        (row) => row.type === "run-fold" && row.runId === updateRunId(answer.messageId),
       ),
     ).toBe(true);
   });
@@ -3015,8 +3036,8 @@ describe("buildThreadFeed", () => {
       );
 
     const turn = [user, step, passed, failed, final];
-    expect(rows(turn, "hideSuccessful")).toEqual(["user", "fold", "step", "failed", "final"]);
-    expect(rows(turn, "hideAll")).toEqual(["user", "fold", "step", "final"]);
+    expect(rows(turn, "hideSuccessful")).toEqual(["user", "fold", "fold", "failed", "final"]);
+    expect(rows(turn, "hideAll")).toEqual(["user", "fold", "fold", "final"]);
     expect(rows(turn, "zen")).toEqual(["user", "final"]);
     expect(rows(turn, "zen", null, step.messageId)).toEqual(["user", "step", "final"]);
     const [steer, answer] = [say("steer", 2, true, true), say("answer", 3)];
@@ -3043,8 +3064,8 @@ describe("buildThreadFeed", () => {
       [user, confirmed, passed, final].map((item, index) => projected(item, index)),
     );
     expect(
-      deriveThreadFeedPresentation(continued, null, new Set()).some(
-        (row) => row.type === "message" && row.message.id === answer.messageId,
+      deriveThreadFeedPresentation(continued, null, new Set([runId])).some(
+        (row) => row.type === "run-fold" && row.runId === updateRunId(answer.messageId),
       ),
     ).toBe(true);
     expect(rows([user, confirmed, passed, final], "zen")).toEqual(["user", "answer", "final"]);

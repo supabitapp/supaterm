@@ -1,3 +1,4 @@
+import { updateRunId } from "./answerUpdates.ts";
 import type { RunId } from "@supaterm/contracts/baseSchemas";
 import type { OrchestrationV2RunStatus } from "@supaterm/contracts/orchestrationV2";
 
@@ -17,9 +18,13 @@ export const INITIAL_RUN_FOLDS: RunFolds = {
   autoExpandedRunId: null,
 };
 
-export function expandRunFold(folds: RunFolds, runId: RunId): RunFolds {
+function expandRunFold(folds: RunFolds, runId: RunId): RunFolds {
   if (folds.expandedRunIds.has(runId)) return folds;
   return { ...folds, expandedRunIds: new Set(folds.expandedRunIds).add(runId) };
+}
+
+export function expandMessageFold(folds: RunFolds, runId: RunId, entryId: string): RunFolds {
+  return expandRunFold(expandRunFold(folds, runId), updateRunId(entryId));
 }
 
 function collapseRunFold(folds: RunFolds, runId: RunId): RunFolds {

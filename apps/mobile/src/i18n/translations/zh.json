@@ -968,6 +968,7 @@
   "2a97245638df3df5": [["status", "select", { "completed": "已渲染 HTML 页面", "declined": "已拒绝渲染 HTML 页面", "failed": "渲染 HTML 页面失败", "inProgress": "正在渲染 HTML 页面", "other": "正在渲染 HTML 页面", "stopped": "已停止渲染 HTML 页面" }]],
   "2a9e02e3cc09dd32": [["count", "plural", { "other": ["已读取 ", ["count"], " 个项目"] }]],
   "2aa7bc5b038bc9b2": "无法完成实时转写。",
+  "88ccbecdba23e145": [["count", "plural", { "one": [["count"], "条更新"], "other": [["count"], "条更新"] }]],
   "2ac326714c36ea39": "停止",
   "2ae162803828606a": "状态",
   "2afa39d723d2310b": "正在下载更新…",

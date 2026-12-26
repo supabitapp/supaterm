@@ -1063,6 +1063,7 @@
   "2a97245638df3df5": [["status", "select", { "completed": "Renderade en HTML-sida", "declined": "Avböjde att rendera en HTML-sida", "failed": "Kunde inte rendera en HTML-sida", "inProgress": "Renderar en HTML-sida", "other": "Renderar en HTML-sida", "stopped": "Slutade rendera en HTML-sida" }]],
   "2a9e02e3cc09dd32": [["count", "plural", { "one": ["Läste ", ["count"], " projekt"], "other": ["Läste ", ["count"], " projekt"] }]],
   "2aa7bc5b038bc9b2": "Kunde inte slutföra livetranskriberingen.",
+  "88ccbecdba23e145": [["count", "plural", { "one": [["count"], " uppdatering"], "other": [["count"], " uppdateringar"] }]],
   "2ac326714c36ea39": "Stoppa",
   "2ae162803828606a": "Status",
   "2afa39d723d2310b": "Laddar ned uppdatering…",

@@ -1120,6 +1120,7 @@
   ],
   "2a9e02e3cc09dd32": [["count", "plural", { "one": [["count"], " Projekt gelesen"], "other": [["count"], " Projekte gelesen"] }]],
   "2aa7bc5b038bc9b2": "Die Live-Transkription konnte nicht abgeschlossen werden.",
+  "88ccbecdba23e145": [["count", "plural", { "one": [["count"], " Aktualisierung"], "other": [["count"], " Aktualisierungen"] }]],
   "2ac326714c36ea39": "Stoppen",
   "2ae162803828606a": "Status",
   "2afa39d723d2310b": "Update wird heruntergeladen…",

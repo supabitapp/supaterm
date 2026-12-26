@@ -1,3 +1,4 @@
+import { isSubstantiveReply } from "@supaterm/shared/turnFoldReplies";
 import type { ScopedThreadRef } from "@supaterm/contracts/environment";
 import type {
   OrchestrationV2ConversationMessage,
@@ -286,14 +287,15 @@ function sameMessageStructure(
 function sameProjectionArray<T>(
   previous: ReadonlyArray<T>,
   next: ReadonlyArray<T>,
-  same: (previous: T, next: T) => boolean,
+  same: (previous: T, next: T, index: number) => boolean,
 ): boolean {
   if (previous === next) return true;
   if (previous.length !== next.length) return false;
   const replacedIndex = getProjectionArrayReplacementIndex(previous, next);
-  if (replacedIndex !== undefined) return same(previous[replacedIndex]!, next[replacedIndex]!);
+  if (replacedIndex !== undefined)
+    return same(previous[replacedIndex]!, next[replacedIndex]!, replacedIndex);
   for (let index = 0; index < previous.length; index += 1) {
-    if (!same(previous[index]!, next[index]!)) return false;
+    if (!same(previous[index]!, next[index]!, index)) return false;
   }
   return true;
 }
@@ -309,47 +311,42 @@ function sameVisibleTurnItemStructure(before: VisibleTurnItem, after: VisibleTur
   );
 }
 
-/** Whether `next` only streams more text into assistant messages that were already streaming. */
-function sameApartFromStreamedAssistantText(
-  previous: OrchestrationV2ThreadProjection["visibleTurnItems"],
-  next: OrchestrationV2ThreadProjection["visibleTurnItems"],
-): boolean {
-  return sameProjectionArray(
-    previous,
-    next,
-    (before, after) =>
-      before === after ||
-      (before.item.type === "assistant_message" &&
-        before.item.streaming &&
-        after.item.type === "assistant_message" &&
-        after.item.streaming &&
-        // An empty message can be absent from the feed until its first visible text.
-        isBlankText(before.item.text) === isBlankText(after.item.text) &&
-        sameVisibleTurnItemStructure(before, after)),
-  );
+function followsReply(items: readonly VisibleTurnItem[], index: number) {
+  for (let cursor = index - 1; cursor >= 0; cursor--) {
+    const item = items[cursor]!.item;
+    if (item.type === "user_message") return false;
+    if (item.type === "assistant_message" && item.delivery !== "async") return true;
+  }
+  return false;
 }
 
-/**
- * Whether `next` only streams more text into assistant messages or reasoning items
- * that were already streaming.
- */
 function sameApartFromStreamedTurnText(
-  previous: OrchestrationV2ThreadProjection["visibleTurnItems"],
-  next: OrchestrationV2ThreadProjection["visibleTurnItems"],
+  previous: readonly VisibleTurnItem[],
+  next: readonly VisibleTurnItem[],
+  includeReasoning: boolean,
 ): boolean {
-  return sameProjectionArray(
-    previous,
-    next,
-    (before, after) =>
-      before === after ||
-      ((before.item.type === "assistant_message" || before.item.type === "reasoning") &&
-        before.item.streaming &&
-        after.item.type === before.item.type &&
-        after.item.streaming &&
-        // An empty item stays absent or non-expandable until its first visible text.
-        isBlankText(before.item.text) === isBlankText(after.item.text) &&
-        sameVisibleTurnItemStructure(before, after)),
-  );
+  return sameProjectionArray(previous, next, (before, after, index) => {
+    if (before === after) return true;
+    const left = before.item;
+    const right = after.item;
+    if (
+      (left.type !== "assistant_message" && !(includeReasoning && left.type === "reasoning")) ||
+      right.type !== left.type ||
+      !left.streaming ||
+      !right.streaming ||
+      isBlankText(left.text) !== isBlankText(right.text)
+    )
+      return false;
+    if (
+      left.type === "assistant_message" &&
+      left.delivery !== "async" &&
+      left.phase !== "commentary" &&
+      isSubstantiveReply(left) !== isSubstantiveReply(right) &&
+      followsReply(next, index)
+    )
+      return false;
+    return sameVisibleTurnItemStructure(before, after);
+  });
 }
 
 /**
@@ -568,7 +565,7 @@ export function makeTimelineVisibleTurnItemsSelector() {
   let lastSeen = EMPTY_VISIBLE_TURN_ITEMS;
   let previous = EMPTY_VISIBLE_TURN_ITEMS;
   return (next: OrchestrationV2ThreadProjection["visibleTurnItems"]) => {
-    if (!sameApartFromStreamedAssistantText(lastSeen, next)) previous = next;
+    if (!sameApartFromStreamedTurnText(lastSeen, next, false)) previous = next;
     lastSeen = next;
     return previous;
   };
@@ -984,7 +981,7 @@ export function createEnvironmentThreadDetailAtoms<E>(
     let previous = EMPTY_VISIBLE_TURN_ITEMS;
     return Atom.make((get) => {
       const next = get(visibleTurnItemsAtomFamily(key));
-      if (!sameApartFromStreamedTurnText(lastSeen, next)) previous = next;
+      if (!sameApartFromStreamedTurnText(lastSeen, next, true)) previous = next;
       lastSeen = next;
       return previous;
     }).pipe(

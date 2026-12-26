@@ -1027,6 +1027,7 @@
   "2a97245638df3df5": [["status", "select", { "completed": "Rendered an HTML page", "declined": "Declined to render an HTML page", "failed": "Failed to render an HTML page", "inProgress": "Rendering an HTML page", "other": "Rendering an HTML page", "stopped": "Stopped rendering an HTML page" }]],
   "2a9e02e3cc09dd32": [["count", "plural", { "one": ["Read ", ["count"], " project"], "other": ["Read ", ["count"], " projects"] }]],
   "2aa7bc5b038bc9b2": "Could not finish live transcription.",
+  "88ccbecdba23e145": [["count", "plural", { "one": [["count"], " update"], "other": [["count"], " updates"] }]],
   "2ac326714c36ea39": "Stop",
   "2ae162803828606a": "Status",
   "2afa39d723d2310b": "Downloading update…",

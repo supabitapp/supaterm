@@ -1,6 +1,5 @@
 import * as Arr from "effect/Array";
 import * as DateTime from "effect/DateTime";
-import type { NodeId, RunId, ThreadId } from "@supaterm/contracts/baseSchemas";
 import type { ModelSelection } from "@supaterm/contracts/modelSelection";
 import {
   type OrchestrationV2AppThread,
@@ -118,35 +117,6 @@ export function countLiveSubagentTurnItems(items: Iterable<OrchestrationV2TurnIt
     count += 1;
   }
   return count;
-}
-
-export function createSubagentWakeMatcher() {
-  const tasks = new Map<NodeId, RunId>();
-  const threads = new Map<ThreadId, RunId>();
-  return {
-    record(item: OrchestrationV2TurnItem, runId: RunId) {
-      if (item.type !== "subagent") return;
-      tasks.set(item.subagentId, runId);
-      if (item.childThreadId != null) threads.set(item.childThreadId, runId);
-    },
-    matches(item: OrchestrationV2TurnItem | undefined, runId: RunId) {
-      if (
-        item?.type !== "notification" ||
-        item.outcome === "updated" ||
-        item.outcome === "unknown"
-      ) {
-        return false;
-      }
-      const { source } = item;
-      if (source.kind === "delegated_task") {
-        return source.taskIds.length > 0 && source.taskIds.every((id) => tasks.get(id) === runId);
-      }
-      return (
-        source.kind === "subagent" &&
-        (item.sourceRunId ?? (source.childThreadId && threads.get(source.childThreadId))) === runId
-      );
-    },
-  };
 }
 
 export function waitingOnSubagentsLabel(count: number, resolve: M = mSource): string {

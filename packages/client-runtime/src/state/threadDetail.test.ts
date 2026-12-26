@@ -685,37 +685,54 @@ describe("timelineVisibleTurnItemsAtom", () => {
     registry.dispose();
   });
 
-  it("follows a streaming reply's first visible text", () => {
-    const stateAtom = Atom.make(
-      AsyncResult.success({
-        ...EMPTY_ENVIRONMENT_THREAD_STATE,
-        data: Option.some<OrchestrationV2ThreadProjection>(withItem({ ...assistant, text: "" })),
-      }),
-    );
-    const details = createEnvironmentThreadDetailAtoms(() => stateAtom);
-    const timelineAtom = details.timelineVisibleTurnItemsAtom(ref);
-    const registry = AtomRegistry.make();
-    registry.mount(timelineAtom);
-    const push = (text: string) =>
-      registry.set(
-        stateAtom,
+  it.each(["timelineVisibleTurnItemsAtom", "isolatedTimelineVisibleTurnItemsAtom"] as const)(
+    "updates %s when an answer starts and when it replaces a prior reply",
+    (name) => {
+      const earlier = forkReply(1);
+      const projection = (text: string) => {
+        const current = withItem({ ...assistant, text, updatedAt: later }, later);
+        return {
+          ...current,
+          visibleTurnItems: [earlier, { ...current.visibleTurnItems[0]!, position: 1 }],
+        };
+      };
+      const stateAtom = Atom.make(
         AsyncResult.success({
           ...EMPTY_ENVIRONMENT_THREAD_STATE,
-          data: Option.some(withItem({ ...assistant, text, updatedAt: later }, later)),
+          data: Option.some<OrchestrationV2ThreadProjection>(projection("")),
         }),
       );
-    const blank = registry.get(timelineAtom);
+      const details = createEnvironmentThreadDetailAtoms(() => stateAtom);
+      const timelineAtom = details[name](ref);
+      const registry = AtomRegistry.make();
+      registry.mount(timelineAtom);
+      const push = (text: string) =>
+        registry.set(
+          stateAtom,
+          AsyncResult.success({
+            ...EMPTY_ENVIRONMENT_THREAD_STATE,
+            data: Option.some(projection(text)),
+          }),
+        );
+      const blank = registry.get(timelineAtom);
 
-    push(" \t\n");
-    expect(registry.get(timelineAtom)).toBe(blank);
+      push(" \t\n");
+      expect(registry.get(timelineAtom)).toBe(blank);
 
-    push("\u00a0\ufeff");
-    expect(registry.get(timelineAtom)).toBe(blank);
+      push("\u00a0\ufeff");
+      expect(registry.get(timelineAtom)).toBe(blank);
 
-    push("\nHi");
-    expect(registry.get(timelineAtom)[0]?.item).toMatchObject({ text: "\nHi" });
-    registry.dispose();
-  });
+      push("\nHi");
+      expect(registry.get(timelineAtom)[1]?.item).toMatchObject({ text: "\nHi" });
+      const report = "The build passed. ".repeat(10);
+      push(report);
+      const substantive = registry.get(timelineAtom);
+      expect(substantive[1]?.item).toMatchObject({ text: report });
+      push(report + "More detail.");
+      expect(registry.get(timelineAtom)).toBe(substantive);
+      registry.dispose();
+    },
+  );
 
   it.each(["\0", "\b", "\x1b"])(
     "treats ASCII control character %j as non-blank like String.prototype.trim",

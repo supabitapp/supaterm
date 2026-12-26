@@ -1105,6 +1105,7 @@
   ],
   "2a9e02e3cc09dd32": [["count", "plural", { "one": ["Leyó ", ["count"], " proyecto"], "other": ["Leyó ", ["count"], " proyectos"] }]],
   "2aa7bc5b038bc9b2": "No se pudo terminar la transcripción en directo.",
+  "88ccbecdba23e145": [["count", "plural", { "one": [["count"], " actualización"], "other": [["count"], " actualizaciones"] }]],
   "2ac326714c36ea39": "Detener",
   "2ae162803828606a": "Estado",
   "2afa39d723d2310b": "Descargando la actualización…",

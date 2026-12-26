@@ -1,3 +1,4 @@
+import { updateRunId } from "@supaterm/client-runtime/work-log/answer-updates";
 import {
   ThreadId,
   CheckpointRef,
@@ -2016,7 +2017,7 @@ describe("deriveMessagesTimelineRows", () => {
           },
         },
       ],
-      expandedRunIds: new Set(["turn-1" as never]),
+      expandedRunIds: new Set([RunId.make("turn-1"), updateRunId("assistant-thought-entry")]),
       isWorking: false,
       activeTurnStartedAt: null,
       turnDiffSummaries: [],
@@ -2631,7 +2632,7 @@ describe("v2 run and attempt history", () => {
     );
     expect(foldRow?.runId).toBe("turn-1");
     expect(foldRow?.expanded).toBe(false);
-    expect(foldRow?.label).toBe("Worked for 22s");
+    expect(foldRow?.label).toBe("Worked for 22s · 1 update");
     expect(collapsedRows.map((row) => row.id)).toEqual([
       "user-entry",
       "turn-fold:turn-1",
@@ -2650,7 +2651,7 @@ describe("v2 run and attempt history", () => {
     expect(expandedRows.map((row) => row.id)).toEqual([
       "user-entry",
       "turn-fold:turn-1",
-      "assistant-thought-entry",
+      "turn-fold:update:assistant-thought-entry",
       "work-toggle:work-entry-1",
       "thread-created-entry",
       "assistant-final-entry",
@@ -2725,6 +2726,113 @@ describe("v2 run and attempt history", () => {
       }).map((row) => row.id);
     const summary =
       "Closed #25391, #24213, and #16016 as fixed, plus #16252 since it no longer occurs, each with a reason comment; #25623 was already closed, and #25632 is now updated with main merged in at 0a511f7.";
+
+    it("keeps the current answer through a short stream and opens its own work once replaced", () => {
+      const first = [
+        message("request", "user", "Review the rollout", 0),
+        tool("inspect", 1),
+        message(
+          "report",
+          "assistant",
+          "## **Rollout** completed. Details follow.\n\n" + summary,
+          2,
+        ),
+      ];
+      const next = message("new", "assistant", "", 3);
+      if (next.kind !== "message") throw new Error("Expected a reply");
+      const input = (text: string) => ({
+        timelineEntries: [
+          ...first,
+          { ...next, message: { ...next.message, text, streaming: true } },
+        ],
+        runningRunId: runId,
+        activeTurnStartedAt: at(0),
+        isWorking: true,
+        turnDiffSummaries: [],
+        supportsConversationRollback: false,
+      });
+      const partial = deriveMessagesTimelineRowsWithState(input("The latest results"));
+      expect(partial.rows.map((row) => row.id)).toContain("report");
+      const ready = deriveMessagesTimelineRowsWithState(input(summary), partial);
+      expect(ready.rows.map((row) => row.id)).not.toContain("report");
+      const opened = deriveMessagesTimelineRows({
+        ...input(summary),
+        expandedRunIds: new Set([runId]),
+      });
+      expect(
+        opened.find((row) => row.kind === "turn-fold" && row.updateReplyId === "report"),
+      ).toMatchObject({ label: "Rollout completed.", createdAt: at(2) });
+      expect(opened.map((row) => row.id)).not.toContain("inspect");
+      const expanded = deriveMessagesTimelineRows({
+        ...input(summary),
+        expandedRunIds: new Set([runId, updateRunId("report")]),
+      });
+      expect(expanded.map((row) => row.id)).toEqual(
+        expect.arrayContaining(["report", "inspect", "new"]),
+      );
+    });
+
+    it("only lets a background command replace the answer for an unambiguous launch", () => {
+      const previousRun = RunId.make("prior");
+      const wakeRun = RunId.make("wake");
+      const changeRun = (entry: TimelineEntry, id: RunId): TimelineEntry => {
+        if (entry.kind !== "message") throw new Error("Expected a message");
+        return { ...entry, message: { ...entry.message, runId: id } };
+      };
+      const launch = (id: RunId): TimelineEntry => ({
+        kind: "work",
+        id: "launch-" + id,
+        createdAt: at(1),
+        entry: {
+          id: "launch-" + id,
+          createdAt: at(1),
+          runId: id,
+          tone: "tool",
+          label: "Run checks",
+          itemType: "command_execution",
+          projectedItem: {
+            item: { type: "command_execution", input: "make check", runId: id },
+          } as never,
+        },
+      });
+      const result = (sourceRunId?: RunId): TimelineEntry => ({
+        kind: "work",
+        id: "completion",
+        createdAt: at(3),
+        entry: {
+          id: "completion",
+          createdAt: at(3),
+          runId: wakeRun,
+          tone: "info",
+          label: "Completed",
+          itemType: "notification",
+          projectedItem: {
+            item: {
+              type: "notification",
+              outcome: "completed",
+              source: { kind: "command" },
+              summary: 'Command "make check" finished',
+              sourceRunId,
+              runId: wakeRun,
+            },
+          } as never,
+        },
+      });
+      const current = [
+        message("current", "user", "Run checks", 0),
+        launch(runId),
+        message("direct", "assistant", summary, 2),
+      ];
+      const completion = changeRun(message("result", "assistant", summary.repeat(2), 4), wakeRun);
+      expect(rowIds([...current, result(), completion])).not.toContain("direct");
+      expect(rowIds([...current, result(previousRun), completion])).toContain("direct");
+      const previous = [
+        changeRun(message("prior", "user", "Check the first project", 0), previousRun),
+        launch(previousRun),
+      ];
+      expect(rowIds([...previous, ...current, result(), completion])).toContain("direct");
+      expect(rowIds([...previous, ...current, result(runId), completion])).not.toContain("direct");
+    });
 
     it("keeps the answer before a sign-off that only housekeeping tools separate", () => {
       const entries = [
@@ -2818,7 +2926,7 @@ describe("v2 run and attempt history", () => {
     expect(rows(turn, "hideSuccessful")).toEqual([
       "user",
       "turn-fold:turn-1",
-      "step",
+      "turn-fold:update:step",
       "failed",
       "final",
     ]);
@@ -4482,7 +4590,7 @@ describe("linked timeline resources", () => {
     });
     expect(expanded.map((row) => row.id)).toEqual([
       "turn-fold:resource-run",
-      "intro",
+      "turn-fold:update:intro",
       "created",
       "created-2",
       "final",
@@ -4692,7 +4800,7 @@ it.each([false, true])(
       expect(ids).not.toContain("wake-b");
       expect(ids).toContain("summary");
       expect(rows.find((row) => row.id === "turn-fold:initial")).toMatchObject({
-        label: "Worked for 14s",
+        label: "Worked for 14s · 2 updates · 2 subagents",
       });
       const intervening = answer("question", "other", 30);
       const separated = present([
