@@ -47,7 +47,7 @@ jobs:
             /*/*/package.json
 
       - name: Setup Node and seed the PR cache on main
-        uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
+        uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
         with:
           install_args: --locked node
 
@@ -478,7 +478,7 @@ jobs:
           cargo fmt --manifest-path native/iroh-guest/Cargo.toml -- --check
 
       - name: Cache Rust test builds
-        uses: jdx/mr-boxington-action@3f106fb3da31d787c9c05b5b3fdb3f9b4ffca0b6 # v1.10.0
+        uses: jdx/mr-boxington-action@b150db08a5c8bee93ac1dd6a04088a542b425718 # v1.10.1
         env:
           CACHE_PREFIX: rust-tests-${{ runner.os }}-${{ runner.arch }}-${{ env.MBX_VERSION }}-${{ steps.rust.outputs.cachekey }}
         with:
