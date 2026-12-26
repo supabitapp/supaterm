@@ -5797,6 +5797,7 @@
   "e737c118a8c08369": "正在接收对象",
   "e742d2efbebae9a4": "无法显示设备画面，请重新连接后重试。",
   "e74b637152a098bd": [["term", "select", { "cr": "关联 change request", "mr": "关联 MR", "other": "关联 PR" }]],
+  "8e4f4a8e430c7ff1": "无法从队列中移除该消息",
   "e75032bff0f9f3e0": "引用 issue 或 change request",
   "e7588632064e0364": "已复制",
   "e76a38e390ab5ba8": "已结束",

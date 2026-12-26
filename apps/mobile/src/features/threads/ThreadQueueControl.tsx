@@ -126,7 +126,7 @@ export function ThreadQueueSheet({ route }: StaticScreenProps<QueueTarget>) {
   }, [contentHeight, insets.top, navigation, sheetHeight, windowHeight]);
 
   const hadQueuedRuns = useRef(queuedRuns.length > 0);
-  // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- pops the navigator once the server-side queue empties after it had runs
+  // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- pops the navigator once the visible queue empties after it had runs
   useEffect(() => {
     if (queuedRuns.length > 0) {
       hadQueuedRuns.current = true;
@@ -207,16 +207,18 @@ export function ThreadQueueSheet({ route }: StaticScreenProps<QueueTarget>) {
               : null;
     busyRef.current = false;
     setBusyRunId(null);
-    if (action !== "remove" && result?._tag === "Failure" && !isAtomCommandInterrupted(result)) {
+    if (result?._tag === "Failure" && !isAtomCommandInterrupted(result)) {
       const error = squashAtomCommandFailure(result);
       if (isQueuedMessageAlreadyNext(error)) {
         setAlreadyNextRunId(runId);
         return;
       }
       Dialog.alert(
-        beforeRunId !== undefined
-          ? m(msg("Could not save the queued message"))
-          : m(msg("Could not send queued message")),
+        action === "remove"
+          ? m(msg("Could not remove the queued message"))
+          : beforeRunId !== undefined
+            ? m(msg("Could not save the queued message"))
+            : m(msg("Could not send queued message")),
         errorDisplayMessage(error, m) ?? m(msg("Try again.")),
       );
     }

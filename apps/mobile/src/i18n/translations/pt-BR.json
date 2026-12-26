@@ -6564,6 +6564,7 @@
   "e737c118a8c08369": "Recebendo objetos",
   "e742d2efbebae9a4": "Não foi possível exibir o stream do dispositivo. Reconecte para tentar novamente.",
   "e74b637152a098bd": [["term", "select", { "cr": "Vincular solicitação de alteração", "mr": "Vincular merge request", "other": "Vincular pull request" }]],
+  "8e4f4a8e430c7ff1": "Não foi possível remover a mensagem da fila",
   "e75032bff0f9f3e0": "Referenciar uma issue ou solicitação de alteração",
   "e7588632064e0364": "Copiado",
   "e76a38e390ab5ba8": "encerrada",

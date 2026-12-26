@@ -6598,6 +6598,7 @@
   "e737c118a8c08369": "Recibiendo objetos",
   "e742d2efbebae9a4": "No se pudo mostrar la transmisión del dispositivo. Vuelve a conectar para intentarlo de nuevo.",
   "e74b637152a098bd": [["term", "select", { "cr": "Vincular solicitud de cambios", "mr": "Vincular merge request", "other": "Vincular pull request" }]],
+  "8e4f4a8e430c7ff1": "No se pudo quitar el mensaje de la cola",
   "e75032bff0f9f3e0": "Hacer referencia a una issue o solicitud de cambios",
   "e7588632064e0364": "Copiado",
   "e76a38e390ab5ba8": "finalizada",
