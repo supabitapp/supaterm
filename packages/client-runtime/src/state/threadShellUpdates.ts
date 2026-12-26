@@ -2,6 +2,10 @@ import {
   isOrchestrationV2RunNotYetRunning,
   isOrchestrationV2RunUnsettled,
 } from "@supaterm/contracts/orchestrationV2";
+import {
+  backgroundWorkHoldsCompletion,
+  isWatchTaskId,
+} from "@supaterm/shared/orchestrationV2PendingBackgroundWork";
 import * as DateTime from "effect/DateTime";
 
 import type {
@@ -53,6 +57,17 @@ export const settle: ThreadShellUpdate = (thread, now, accepted) =>
         snoozedAt: null,
         snoozedUntil: null,
       };
+
+export const previewMarkDone: ThreadShellUpdate = (thread, now, accepted) => {
+  if (!accepted && thread.pendingBackgroundTasks?.length) {
+    const sessionTasks = thread.pendingBackgroundTasks.filter(
+      (task) =>
+        !isWatchTaskId(task.taskId) && !(task.kind === "subagent" && task.nativeItemId != null),
+    );
+    if (backgroundWorkHoldsCompletion(sessionTasks)) return thread;
+  }
+  return settle(thread, now, accepted);
+};
 
 export const unsettle =
   (input: Pick<ReopenThreadInput, "reason" | "restoreReopenedAt">): ThreadShellUpdate =>

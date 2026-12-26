@@ -13,7 +13,7 @@ import * as AsyncResult from "effect/reactivity/AsyncResult";
 
 import { readEnvironmentScope, readEnvironmentScopeDenied } from "./session";
 import { useAtomCommand } from "./use-atom-command";
-import { msg, useMessages } from "gt-react";
+import { type M, msg, useMessages } from "gt-react";
 
 const ORCHESTRATION_OPERATE_DENIED_MESSAGE = msg(
   "This connection cannot change threads or projects.",
@@ -32,6 +32,13 @@ export function threadTriagePermitted(environmentId: EnvironmentId): boolean {
   return !readEnvironmentScopeDenied(environmentId, AuthOrchestrationOperateScope);
 }
 
+export function orchestrationOperateDenied(m: M) {
+  return new EnvironmentAuthorizationError({
+    requiredScope: AuthOrchestrationOperateScope,
+    message: m(ORCHESTRATION_OPERATE_DENIED_MESSAGE),
+  });
+}
+
 /** `permitted` runs on every call, like the default operate check it replaces. */
 export function useOrchestrationCommand<W extends { readonly environmentId: EnvironmentId }, A, E>(
   command: AtomCommand<W, A, E>,
@@ -42,14 +49,7 @@ export function useOrchestrationCommand<W extends { readonly environmentId: Envi
   const run = useAtomCommand(command, options);
   return async (value: W): Promise<AtomCommandResult<A, E | EnvironmentAuthorizationError>> => {
     if (!permitted(value.environmentId)) {
-      return AsyncResult.failure(
-        Cause.fail(
-          new EnvironmentAuthorizationError({
-            requiredScope: AuthOrchestrationOperateScope,
-            message: m(ORCHESTRATION_OPERATE_DENIED_MESSAGE),
-          }),
-        ),
-      );
+      return AsyncResult.failure(Cause.fail(orchestrationOperateDenied(m)));
     }
     return run(value);
   };

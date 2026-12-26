@@ -1,3 +1,4 @@
+import type { EnvironmentAuthorizationError } from "@supaterm/contracts/auth";
 import { bumpMcpGatewayRevision } from "./mcpGatewayRevision.ts";
 import {
   CommandId,
@@ -36,6 +37,7 @@ import {
 import { waitForTitleRegenerationOutcome } from "./threadTitleRegeneration.ts";
 import {
   type InterruptThreadTurnInput,
+  type MarkThreadDoneInput,
   type UpdateThreadMetadataInput,
   archiveThread,
   closeGuestShare,
@@ -284,7 +286,15 @@ export function createThreadEnvironmentAtoms<R, E>(
     promoteSideChat: threadCommand("promote-side-chat", promoteSideChat),
     archive: threadCommand("archive", archiveThread),
     unarchive: threadCommand("unarchive", unarchiveThread),
-    markDone: threadCommand("mark-done", markThreadDone),
+    markDone: threadCommand(
+      "mark-done",
+      ({
+        beforeDispatch,
+        ...input
+      }: MarkThreadDoneInput & {
+        readonly beforeDispatch?: Effect.Effect<void, EnvironmentAuthorizationError>;
+      }) => Effect.andThen(beforeDispatch ?? Effect.void, markThreadDone(input)),
+    ),
     reopen: threadCommand("reopen", reopenThread),
     snooze: threadCommand("snooze", snoozeThread),
     unsnooze: threadCommand("unsnooze", unsnoozeThread),
@@ -490,7 +500,7 @@ export function createThreadEnvironmentAtoms<R, E>(
     // Queued inside the optimistic update, so it stays shown until the queued entry replaces it.
     markDone: optimistic.wrap(
       optimistic.queueWhenOffline(commands.markDone, () => ({ type: "markDone" as const })),
-      () => ThreadShellUpdates.settle,
+      () => ThreadShellUpdates.previewMarkDone,
     ),
     reopen: optimistic.cancelQueued(
       optimistic.wrap(commands.reopen, ThreadShellUpdates.unsettle),
