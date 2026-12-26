@@ -6,6 +6,7 @@ import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 import * as Atom from "effect/reactivity/Atom";
 
+import { runBrowserAdjustment } from "./browserZoom.ts";
 import type { EnvironmentRegistry } from "../connection/registry.ts";
 import {
   createAtomCommandScheduler,
@@ -13,6 +14,8 @@ import {
   createEnvironmentRpcQueryAtomFamily,
   createEnvironmentRpcSubscriptionAtomFamily,
 } from "./runtime.ts";
+
+export { browserZoomAtom, browserZoomFactor, type BrowserAdjustment } from "./browserZoom.ts";
 
 const idleHtmlPreviewTheme = Atom.make(null);
 const isHtmlPreviewColor = Schema.is(HtmlPreviewColor);
@@ -32,6 +35,10 @@ export function createPreviewEnvironmentAtoms<R, E>(
     key: ({ environmentId, input }: { environmentId: string; input: { threadId: string } }) =>
       JSON.stringify([environmentId, input.threadId]),
   };
+  const adjust = createEnvironmentRpcCommand(runtime, {
+    label: "environment-data:preview:adjust",
+    tag: WS_METHODS.previewAdjust,
+  });
   return {
     htmlPreviewTheme: (ref: ScopedThreadRef | null, theme: HtmlRenderTheme) =>
       ref === null
@@ -81,12 +88,10 @@ export function createPreviewEnvironmentAtoms<R, E>(
       scheduler: lifecycleScheduler,
       concurrency: lifecycleConcurrency,
     }),
-    adjust: createEnvironmentRpcCommand(runtime, {
-      label: "environment-data:preview:adjust",
-      tag: WS_METHODS.previewAdjust,
-      scheduler: lifecycleScheduler,
-      concurrency: lifecycleConcurrency,
-    }),
+    adjust: {
+      ...adjust,
+      run: runBrowserAdjustment(adjust, lifecycleScheduler, lifecycleConcurrency),
+    },
     close: createEnvironmentRpcCommand(runtime, {
       label: "environment-data:preview:close",
       tag: WS_METHODS.previewClose,

@@ -153,6 +153,7 @@ function BrowserPreviewScreen({
                 <BrowserTabMenu
                   environmentId={environmentId}
                   tab={tab}
+                  serverEpoch={browser.serverEpoch}
                   streaming={streaming}
                   onPaste={ready ? () => streamRef.current?.paste() : undefined}
                   onReleaseControl={ready ? () => command({ type: "releaseControl" }) : undefined}
