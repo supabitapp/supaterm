@@ -5,7 +5,7 @@ import { ENVIRONMENT_MACHINE_SYMBOLS } from "./environmentMachineSymbols";
 
 export { ENVIRONMENT_MACHINE_SYMBOLS };
 
-const ENVIRONMENT_MACHINE_KIND_LABELS: Record<EnvironmentMachineKind, string | Msg> = {
+export const ENVIRONMENT_MACHINE_KIND_LABELS: Record<EnvironmentMachineKind, string | Msg> = {
   server: msg({ context: "machine type" })`Server`,
   cloud: msg("Cloud VM"),
   linux: msg("Linux/WSL"),

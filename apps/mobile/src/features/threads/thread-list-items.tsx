@@ -91,7 +91,11 @@ import { ENVIRONMENT_MACHINE_SYMBOLS } from "../../components/environmentMachine
 import { SymbolView, type AppSymbolName } from "../../components/ui/AppSymbol";
 import { AppText as Text } from "../../components/ui/AppText";
 import { Menu } from "../../components/ui/Menu";
-import { EnvironmentMachineSymbol } from "../../components/EnvironmentMachineSymbol";
+import {
+  ENVIRONMENT_MACHINE_KIND_LABELS,
+  EnvironmentMachineSymbol,
+} from "../../components/EnvironmentMachineSymbol";
+import type { MessageResolver } from "../../i18n/messages";
 import { ThreadGroupIcon, ThreadGroupTint } from "./ThreadGroupEditSheet";
 import { ProjectFavicon } from "../../components/ProjectFavicon";
 import { ProviderInstanceIcon, providerInstanceNameLabel } from "../../components/ProviderIcon";
@@ -272,6 +276,18 @@ const ONE_LINE_ROW_CLASS_NAME = "min-h-[44px] justify-center android:min-h-[48px
 
 const isOneLineLayout = (layout: SidebarRowLayout) =>
   layout.middle.length === 0 && layout.bottom.length === 0;
+
+function compactMachineLabel(
+  layout: SidebarRowLayout,
+  row: Pick<ThreadRowItemContent, "environmentLabel" | "environmentMachine">,
+  resolve: MessageResolver,
+) {
+  if (layout !== COMPACT_THREAD_ROW_LAYOUT) return null;
+  if (row.environmentLabel) return row.environmentLabel;
+  return row.environmentMachine
+    ? resolve(ENVIRONMENT_MACHINE_KIND_LABELS[row.environmentMachine])
+    : null;
+}
 
 export type ThreadRowStatusValue =
   | { readonly kind: "woke"; readonly onDismiss: () => void }
@@ -1134,7 +1150,13 @@ export const ThreadListPendingRow = memo(function ThreadListPendingRow(props: {
     />
   );
 
-  const accessibilityLabel = `${pendingTask.title}, ${pendingLabel}`;
+  const accessibilityLabel = [
+    pendingTask.title,
+    pendingLabel,
+    compactMachineLabel(rowLayout, props, m),
+  ]
+    .filter(Boolean)
+    .join(", ");
   const renderRow = (close: () => void, swipe: ThreadSwipeAccessibility) => (
     <Menu
       {...swipe}
@@ -1434,7 +1456,7 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
   const layout = variant === "slim" ? COMPACT_THREAD_ROW_LAYOUT : props.rowLayout;
   const rowAccessibilityLabel = [
     baseAccessibilityLabel,
-    layout === COMPACT_THREAD_ROW_LAYOUT && props.environmentLabel,
+    compactMachineLabel(layout, props, m),
     hostPressure?.title,
   ]
     .filter(Boolean)
@@ -2468,7 +2490,7 @@ export interface ThreadRowItemContent {
 export function threadRowItemNode(
   token: SidebarRowToken,
   content: ThreadRowItemContent,
-  layout?: SidebarRowLayout,
+  compact = false,
 ): ReactNode {
   const { metrics, tone, project, pr, agents } = content;
   switch (token.id) {
@@ -2496,7 +2518,7 @@ export function threadRowItemNode(
               fallbackProjects={content.projectIconFallbacks ?? []}
             />
           </View>
-          {layout === COMPACT_THREAD_ROW_LAYOUT && content.environmentMachine ? (
+          {compact && content.environmentMachine ? (
             <View
               className="absolute rounded-full bg-screen p-px"
               style={{
@@ -2697,7 +2719,7 @@ export function ThreadRowLines(props: {
         ? status
         : token.id === "projectIcon" && props.projectIconReplacement !== undefined
           ? props.projectIconReplacement
-          : threadRowItemNode(token, content, layout);
+          : threadRowItemNode(token, content, layout === COMPACT_THREAD_ROW_LAYOUT);
     nodes.set(token, node);
     return node;
   };
