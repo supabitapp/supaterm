@@ -5,7 +5,6 @@ import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
-import * as Predicate from "effect/Predicate";
 import * as Schema from "effect/Schema";
 import * as HttpClient from "effect/http/HttpClient";
 import * as HttpClientError from "effect/http/HttpClientError";
@@ -98,22 +97,7 @@ const decodeShellSnapshotResponse = (
 > => {
   if (response.status === 200) {
     return response.json.pipe(
-      Effect.flatMap((json): Effect.Effect<ShellHttpAnswer, Schema.SchemaError> => {
-        if (isShellResumable(json)) return Effect.succeed(json);
-        const projectIdentities =
-          Predicate.isObject(json) && typeof json.projectIdentities === "string"
-            ? json.projectIdentities
-            : undefined;
-        return decodeShellSnapshotDeferringPullRequests(json).pipe(
-          Effect.map((snapshot) => ({
-            ...snapshot,
-            ...(projectIdentities === undefined ? {} : { projectIdentities }),
-            ...(Predicate.isObject(json) && typeof json.shellSyncGeneration === "string"
-              ? { shellSyncGeneration: json.shellSyncGeneration }
-              : {}),
-          })),
-        );
-      }),
+      Effect.filterOrElse(isShellResumable, decodeShellSnapshotDeferringPullRequests),
     );
   }
 

@@ -7,14 +7,16 @@ import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as SubscriptionRef from "effect/SubscriptionRef";
+import type * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import * as FetchHttpClient from "effect/http/FetchHttpClient";
 
 import * as EnvironmentRegistry from "../connection/registry.ts";
-import { prepareBackgroundHttp } from "../connection/resolver.ts";
+import { type BearerRoute, prepareBackgroundHttp } from "../connection/resolver.ts";
 import { connectionRouteId, connectionRouteKind, usableRoutes } from "../connection/routes.ts";
 import { ConnectionTargetStore } from "../platform/persistence.ts";
 import { EnvironmentShells } from "./environmentShells.ts";
 import { EnvironmentThreads } from "./environmentThreads.ts";
+import { backgroundPageSavedAtom } from "./idleThreadPages.ts";
 
 export const BACKGROUND_REFRESH_INTERVAL_MINUTES = 30;
 
@@ -50,7 +52,7 @@ function changedConversations(
 }
 
 export const refreshInBackground = Effect.fn("ClientState.refreshInBackground")(
-  function* (resumeRelay: Effect.Effect<void>) {
+  function* (atoms: AtomRegistry.AtomRegistry, resumeRelay: Effect.Effect<void>) {
     const ensureRelay = yield* Effect.cached(resumeRelay);
     const registry = yield* EnvironmentRegistry.EnvironmentRegistry;
     const shells = yield* EnvironmentShells;
@@ -77,18 +79,17 @@ export const refreshInBackground = Effect.fn("ClientState.refreshInBackground")(
             SubscriptionRef.getUnsafe(registry.entries).get(environmentId) === entry;
           const preferred = lastRoutes.get(environmentId);
           const routes = usableRoutes(entry)
-            .filter((route) => route.target._tag === "BearerConnectionTarget")
+            .filter((route): route is BearerRoute => route.target._tag === "BearerConnectionTarget")
             .sort(
               (a, b) =>
                 Number(connectionRouteId(b.target) === preferred) -
                 Number(connectionRouteId(a.target) === preferred),
             );
           for (const route of routes.slice(0, 2)) {
-            const { target, profile } = route;
-            if (!current() || target._tag !== "BearerConnectionTarget") return;
+            if (!current()) return;
             const relay = connectionRouteKind(route) === "relay";
             if (relay) yield* ensureRelay;
-            const prepared = yield* prepareBackgroundHttp({ target, profile }).pipe(
+            const prepared = yield* prepareBackgroundHttp(route).pipe(
               Effect.timeoutOption(relay ? "9 seconds" : "3 seconds"),
               Effect.orElseSucceed(() => Option.none()),
             );
@@ -105,11 +106,13 @@ export const refreshInBackground = Effect.fn("ClientState.refreshInBackground")(
             )) {
               if (!current() || !remainingPages) return;
               remainingPages--;
-              const saved = yield* threads.saveLatestPage(
-                { environmentId, threadId: row.id },
-                connection,
-              );
-              if (saved === "saved") summary.savedPages++;
+              const ref = { environmentId, threadId: row.id };
+              const saved = yield* threads.saveLatestPage(ref, connection);
+              if (saved === "saved") {
+                summary.savedPages++;
+                if (row.latestRunId)
+                  atoms.set(backgroundPageSavedAtom, { ref, runId: row.latestRunId });
+              }
             }
             return;
           }

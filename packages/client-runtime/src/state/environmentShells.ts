@@ -1240,7 +1240,7 @@ export const makeEnvironmentShellSync = Effect.fn("EnvironmentShellState.make")(
     )
       return;
     const links = loadPullRequests && (yield* loadPullRequests);
-    const snapshot = links
+    const filled = links
       ? {
           ...loaded,
           threads: loaded.threads.map((row) => {
@@ -1249,6 +1249,9 @@ export const makeEnvironmentShellSync = Effect.fn("EnvironmentShellState.make")(
           }),
         }
       : loaded;
+    const snapshot = reuseUnchangedThreadShells(previous ?? null, filled, {
+      keepPendingLinks: false,
+    });
     const committed = yield* snapshotWriteLock.withPermit(
       Effect.gen(function* () {
         if (

@@ -13,6 +13,7 @@ import {
   BearerConnectionCredential,
   BearerConnectionProfile,
   type ConnectionCatalogEntry,
+  type ConnectionRoute,
   SshConnectionProfile,
 } from "./catalog.ts";
 import * as ConnectionCredentialStore from "./credentialStore.ts";
@@ -109,8 +110,10 @@ const makePrimaryBroker = Effect.fn("clientRuntime.connection.broker.makePrimary
   });
 });
 
+export type BearerRoute = ConnectionRoute & { readonly target: BearerConnectionTarget };
+
 const readBearer = Effect.fnUntraced(function* (
-  entry: Pick<ConnectionCatalogEntry, "profile"> & { readonly target: BearerConnectionTarget },
+  entry: BearerRoute,
   credentials: ConnectionCredentialStore.ConnectionCredentialStore["Service"],
 ) {
   const target = entry.target;
@@ -131,13 +134,8 @@ const readBearer = Effect.fnUntraced(function* (
       actual: profile.environmentId,
     });
   }
-  const credential = yield* credentials.get(credentialConnectionId(target.connectionId)).pipe(
-    Effect.flatMap(
-      Option.match({
-        onNone: () => Effect.fail(credentialMissingError(target.connectionId)),
-        onSome: Effect.succeed,
-      }),
-    ),
+  const credential = Option.getOrNull(
+    yield* credentials.get(credentialConnectionId(target.connectionId)),
   );
   if (!isBearerCredential(credential)) {
     return yield* credentialMissingError(target.connectionId);
@@ -146,9 +144,7 @@ const readBearer = Effect.fnUntraced(function* (
 });
 
 export const prepareBackgroundHttp = Effect.fn("ConnectionResolver.prepareBackgroundHttp")(
-  function* (
-    entry: Pick<ConnectionCatalogEntry, "profile"> & { readonly target: BearerConnectionTarget },
-  ) {
+  function* (entry: BearerRoute) {
     const { target } = entry;
     const credentials = yield* ConnectionCredentialStore.ConnectionCredentialStore;
     const { profile, credential } = yield* readBearer(entry, credentials);

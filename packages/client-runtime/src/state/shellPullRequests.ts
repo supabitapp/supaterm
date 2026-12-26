@@ -86,8 +86,7 @@ export const decodeShellSnapshotDeferringPullRequests = Effect.fnUntraced(functi
   json: unknown,
 ) {
   const rawLinks = detachPullRequests(json);
-  const { projectIdentities: _projectIdentities, ...snapshot } =
-    yield* decodeShellSnapshotJson(json);
+  const snapshot = yield* decodeShellSnapshotJson(json);
   return rawLinks.some((links) => links !== undefined)
     ? deferPullRequests(snapshot, rawLinks)
     : snapshot;

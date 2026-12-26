@@ -48,6 +48,7 @@ TaskManager.defineTask(name, async ({ error }) => {
     if (controller.signal.aborted) return Success;
     const result = await Effect.runPromise(
       refreshInBackground(
+        appAtomRegistry,
         Effect.promise(async () => {
           relayStarted = true;
           await relay?.setBackgroundRefresh(true);

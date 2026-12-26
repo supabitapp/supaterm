@@ -5,7 +5,11 @@ import * as Atom from "effect/reactivity/Atom";
 import * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import { describe, expect, it, vi } from "vite-plus/test";
 
-import { startIdleThreadPageSaver, threadsThatWentIdle } from "./idleThreadPages.ts";
+import {
+  backgroundPageSavedAtom,
+  startIdleThreadPageSaver,
+  threadsThatWentIdle,
+} from "./idleThreadPages.ts";
 
 const environmentId = EnvironmentId.make("environment-1");
 const now = "2026-06-01T01:00:00.000Z";
@@ -136,6 +140,29 @@ describe("threadsThatWentIdle", () => {
     expect(saved).toEqual([]);
     registry.set(threadsAtom, rows("idle", "connected"));
     expect(saved).toEqual(["b"]);
+    stop();
+    registry.dispose();
+  });
+
+  it("drops only the run saved in the background before reconnecting", () => {
+    const registry = AtomRegistry.make();
+    const rows = (state: "working" | "idle", connectionPhase: "connecting" | "connected") =>
+      ["a", "b"].map((id) => ({ ...thread(id, state), connectionPhase }));
+    const threadsAtom = Atom.make(rows("working", "connected"));
+    const save = vi.fn(async () => AsyncResult.success("saved" as const));
+    const stop = startIdleThreadPageSaver({ registry, threadsAtom, save });
+    registry.set(threadsAtom, rows("idle", "connecting"));
+    const saved = {
+      ref: { environmentId, threadId: ThreadId.make("a") },
+      runId: RunId.make("run-1"),
+    };
+    registry.set(backgroundPageSavedAtom, saved);
+    registry.set(backgroundPageSavedAtom, {
+      ref: { environmentId, threadId: ThreadId.make("b") },
+      runId: RunId.make("older"),
+    });
+    registry.set(threadsAtom, rows("idle", "connected"));
+    expect(save).toHaveBeenCalledExactlyOnceWith({ environmentId, threadId: "b" });
     stop();
     registry.dispose();
   });

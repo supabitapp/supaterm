@@ -1,7 +1,7 @@
-import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import type { EnvironmentId, RunId } from "@supaterm/contracts/baseSchemas";
 import type { ScopedThreadRef } from "@supaterm/contracts/environment";
 import { isOrchestrationV2RunUnsettled } from "@supaterm/contracts/orchestrationV2";
-import type * as Atom from "effect/reactivity/Atom";
+import * as Atom from "effect/reactivity/Atom";
 import type * as AtomRegistry from "effect/reactivity/AtomRegistry";
 
 import { threadKey } from "./entities.ts";
@@ -13,6 +13,11 @@ import { effectiveSnoozed } from "./threadSnooze.ts";
 
 const MAX_CONCURRENT_HOSTS = 8;
 const RETRY_DELAY_MS = 2_000;
+
+export const backgroundPageSavedAtom = Atom.make<{
+  readonly ref: ScopedThreadRef;
+  readonly runId: RunId;
+} | null>(null);
 
 interface PendingPage {
   readonly ref: ScopedThreadRef;
@@ -150,7 +155,13 @@ export function startIdleThreadPageSaver(input: {
     drain();
   };
   const unsubscribe = input.registry.subscribe(input.threadsAtom, update, { immediate: true });
+  const unsubscribeSaved = input.registry.subscribe(backgroundPageSavedAtom, (saved) => {
+    if (!saved) return;
+    const key = threadKey(saved.ref);
+    if (seen.get(key)?.runId === saved.runId) remove(key);
+  });
   return () => {
+    unsubscribeSaved();
     unsubscribe();
     for (const key of pending.keys()) remove(key);
   };
