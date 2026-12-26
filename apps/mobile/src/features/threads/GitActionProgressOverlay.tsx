@@ -1,5 +1,6 @@
 import { tryOpenExternalUrl } from "../../lib/openExternalUrl";
 import Animated, { FadeIn, FadeOut } from "react-native-reanimated";
+import { Button } from "../../components/ui/Button";
 import { Toast } from "../../components/ui/Toast";
 import { useBarInset } from "../../components/ui/useBarInset";
 import { MOBILE_MOTION } from "../../lib/designTokens";
@@ -52,12 +53,12 @@ export function GitActionProgressOverlay(props: {
         }
         busy={progress.phase === "running"}
         action={
-          progress.prUrl
-            ? {
-                label: gt({ context: "verb, opens the pull request" })`View`,
-                onPress: handlePress,
-              }
-            : undefined
+          progress.prUrl ? (
+            <Button
+              label={gt({ context: "verb, opens the pull request" })`View`}
+              onPress={handlePress}
+            />
+          ) : undefined
         }
       />
     </Animated.View>

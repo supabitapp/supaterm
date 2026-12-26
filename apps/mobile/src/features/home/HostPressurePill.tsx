@@ -17,7 +17,6 @@ import {
 import { isAtomCommandInterrupted } from "@supaterm/client-runtime/state/runtime";
 import type { EnvironmentId, RunId } from "@supaterm/contracts/baseSchemas";
 import {
-  HOST_PRESSURE_KINDS,
   hostPressureRanking,
   type HostPressure,
   type HostPressureAgent,
@@ -62,10 +61,6 @@ type Strained = {
 // Leaving the warning for another screen collapses it, as opening a thread does.
 const CollapseWarning = createContext<() => void>(() => {});
 
-/**
- * One pill however many machines are strained. It expands in place to explain and offer hide
- * options; swiping it away hides it until the problem clears.
- */
 export function HostPressurePill(props: {
   readonly onOpenThread: OpenThread;
   readonly onCollapsedHeightChange: (height: number | null) => void;
@@ -73,12 +68,13 @@ export function HostPressurePill(props: {
   readonly fallback: ReactNode;
 }) {
   const m = useMessages();
+  const { height } = useWindowDimensions();
   const configs = useServerConfigs();
   const presentations = useAtomValue(environmentPresentations.presentationsAtom);
   const preferences = useAtomValue(mobilePreferencesAtom);
   const savePreferences = useAtomCommand(saveMobilePreferences);
   const now = useNowMinuteMs();
-  const [expanded, setExpanded] = useState(false);
+  const [showDetails, setShowDetails] = useState(false);
   const dismissals = AsyncResult.isSuccess(preferences)
     ? (preferences.value.hostPressureDismissals ?? [])
     : null;
@@ -105,12 +101,23 @@ export function HostPressurePill(props: {
         });
   if (strained.length === 0) return props.fallback;
   const only = strained.length === 1 ? strained[0]! : null;
-  const title = m(
-    only === null ? hostPressureSummary(strained) : hostPressureTitle(only.kinds[0]!, only.label),
-  );
+  const summary = hostPressureSummary(strained);
+  const title = m(summary.title);
+  const description =
+    summary.kinds.length > 1
+      ? summary.kinds
+          .slice(only ? 1 : 0)
+          .map((kind) => m(hostPressureTitle(kind, null)))
+          .join(" · ")
+      : undefined;
+  const hasDetails =
+    only === null ||
+    only.pressure.heaviestAgents.length > 0 ||
+    only.kinds.some((kind) => hostPressureExplanation(kind, only.pressure, formatBytes) !== null);
+  const expanded = hasDetails && showDetails;
   const canHideUntilClear = canHideHostPressureUntilClear(strained);
   const hide = (choice: HostPressureHide) => {
-    setExpanded(false);
+    setShowDetails(false);
     void savePreferences({
       transform: (current) => ({
         hostPressureDismissals: hideHostPressure(
@@ -122,68 +129,46 @@ export function HostPressurePill(props: {
       }),
     });
   };
+  const openThread: OpenThread = (target) => {
+    setShowDetails(false);
+    props.onOpenThread(target);
+  };
   return (
     <SwipeableNotice
-      label={title}
+      label={description ? `${title} · ${description}` : title}
       wide
       onDismiss={() => hide(canHideUntilClear ? "untilClear" : "hour")}
       key={strained.map((entry) => `${entry.environmentId}:${entry.kinds.join()}`).join(" ")}
     >
       <Toast
         message={title}
-        description={
-          expanded
-            ? only?.kinds
-                .slice(1)
-                .map((kind) => m(hostPressureTitle(kind, null)))
-                .join(" · ")
-            : undefined
-        }
+        description={description}
         tone="warning"
-        singleLine={!expanded}
+        variant={hasDetails ? "card" : "capsule"}
+        action={<DismissMenu canHideUntilClear={canHideUntilClear} onHide={hide} />}
         expanded={expanded}
-        onExpandedChange={setExpanded}
+        onExpandedChange={hasDetails ? setShowDetails : undefined}
         onCollapsedHeightChange={expanded ? undefined : props.onCollapsedHeightChange}
       >
-        <CollapseWarning value={() => setExpanded(false)}>
-          <Details
-            strained={strained}
-            canHideUntilClear={canHideUntilClear}
-            onHide={hide}
-            onOpenThread={(target) => {
-              setExpanded(false);
-              props.onOpenThread(target);
-            }}
-          />
+        <CollapseWarning value={() => setShowDetails(false)}>
+          <ScrollView
+            alwaysBounceVertical={false}
+            style={{ maxHeight: height * 0.45 }}
+            contentContainerClassName="ml-[20px] gap-3 pl-3"
+          >
+            {only === null ? (
+              <MachinesDetails
+                kinds={summary.kinds}
+                strained={strained}
+                onOpenThread={openThread}
+              />
+            ) : (
+              <SingleMachineDetails entry={only} onOpenThread={openThread} />
+            )}
+          </ScrollView>
         </CollapseWarning>
       </Toast>
     </SwipeableNotice>
-  );
-}
-
-function Details(props: {
-  readonly strained: ReadonlyArray<Strained>;
-  readonly canHideUntilClear: boolean;
-  readonly onHide: (choice: HostPressureHide) => void;
-  readonly onOpenThread: OpenThread;
-}) {
-  const { height } = useWindowDimensions();
-  const only = props.strained.length === 1 ? props.strained[0]! : null;
-  return (
-    <View>
-      <ScrollView
-        alwaysBounceVertical={false}
-        style={{ maxHeight: height * 0.45 }}
-        contentContainerClassName="ml-[20px] gap-3 pl-3"
-      >
-        {only === null ? (
-          <MachinesDetails strained={props.strained} onOpenThread={props.onOpenThread} />
-        ) : (
-          <SingleMachineDetails entry={only} onOpenThread={props.onOpenThread} />
-        )}
-      </ScrollView>
-      <DismissMenu canHideUntilClear={props.canHideUntilClear} onHide={props.onHide} />
-    </View>
   );
 }
 
@@ -192,34 +177,35 @@ function DismissMenu(props: {
   readonly onHide: (choice: HostPressureHide) => void;
 }) {
   const gt = useGT();
-  const label = gt`Dismiss notice`;
-  const choices: ReadonlyArray<{ readonly id: HostPressureHide; readonly title: string }> = [
-    ...(props.canHideUntilClear ? [{ id: "untilClear" as const, title: gt`Until it clears` }] : []),
-    { id: "hour", title: gt`For 1 hour` },
-    { id: "tomorrow", title: gt`Until tomorrow` },
-  ];
+  const label = gt`Dismiss`;
+  const choices = [
+    ...(props.canHideUntilClear
+      ? [{ id: "untilClear" as const, title: gt`Until it clears`, image: "checkmark.circle" }]
+      : []),
+    { id: "hour", title: gt`For 1 hour`, image: "clock" },
+    { id: "tomorrow", title: gt`Until tomorrow`, image: "calendar.badge.clock" },
+  ] as const;
   return (
-    <View className="mt-2 border-t border-border pt-1">
-      <Menu
-        accessible
-        accessibilityRole="button"
-        accessibilityLabel={label}
-        actions={[...choices]}
-        onPressAction={({ nativeEvent }) => {
-          const choice = choices.find(({ id }) => id === nativeEvent.event);
-          if (choice) props.onHide(choice.id);
-        }}
-      >
-        <View className="min-h-[44px] flex-row items-center gap-3">
-          <View className="w-[20px] items-center">
-            <SymbolView name="clock" size={16} tintColorClassName="accent-foreground-muted" />
-          </View>
-          <AppText textRole="footnote" className="text-foreground-muted">
+    <Menu
+      accessible
+      accessibilityRole="button"
+      title={gt`Dismiss notice`}
+      accessibilityLabel={label}
+      actions={[...choices]}
+      onPressAction={({ nativeEvent }) => {
+        const choice = choices.find(({ id }) => id === nativeEvent.event);
+        if (choice) props.onHide(choice.id);
+      }}
+    >
+      <View className="min-h-[44px] justify-center android:min-h-[48px]">
+        <View className="flex-row items-center justify-center gap-1.5 rounded-full bg-secondary px-3 py-2">
+          <SymbolView name="clock" size={15} tintColorClassName="accent-secondary-foreground" />
+          <AppText textRole="label" className="font-supaterm-medium text-secondary-foreground">
             {label}
           </AppText>
         </View>
-      </Menu>
-    </View>
+      </View>
+    </Menu>
   );
 }
 
@@ -248,13 +234,12 @@ function SingleMachineDetails(props: {
 }
 
 function MachinesDetails(props: {
+  readonly kinds: ReadonlyArray<HostPressureKind>;
   readonly strained: ReadonlyArray<Strained>;
   readonly onOpenThread: OpenThread;
 }) {
   const m = useMessages();
-  const kinds = HOST_PRESSURE_KINDS.filter((kind) =>
-    props.strained.some((entry) => entry.kinds.includes(kind)),
-  );
+  const { kinds } = props;
   return (
     <>
       {kinds.map((kind) => {
