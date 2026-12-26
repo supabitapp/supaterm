@@ -4690,6 +4690,7 @@
   "b1b8ae88be7ecccd": ["Merge #", ["number"], " using ", ["kind", "select", { "fastForward": "fast-forward", "merge": "merge", "other": [["method"]], "rebase": "rebase", "squash": "squash" }], " when its requirements are met. This may happen immediately."],
   "b1be806dc7b23b2f": "Couldn't load this issue",
   "b1c9b9106ce7b55e": "Creating branch",
+  "b0abd70239c8183d": "Branch switched. Thread update failed.",
   "b1da843da12c2933": ["Last run failed: ", ["error"]],
   "b1db077cc27e4b9b": "Run completed",
   "b1e3fc9c84f8a50b": ["Supaterm on ", ["host"], " returned an error"],

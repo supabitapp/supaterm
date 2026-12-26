@@ -376,7 +376,7 @@ export function useThreadGitMenuDefinition(props: ThreadGitMenuProps): AppBarMen
               title: compactBranchLabel(model.currentBranchLabel),
               icon: "point.topleft.down.curvedto.point.bottomright.up",
               disabled: true,
-              subtitle: compactMenuStatus(props.gitStatus, messages),
+              subtitle: props.gitOperationLabel ?? compactMenuStatus(props.gitStatus, messages),
               onPress: () => {},
             },
           ]),

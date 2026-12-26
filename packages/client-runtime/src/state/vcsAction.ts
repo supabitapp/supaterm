@@ -53,6 +53,7 @@ export interface VcsActionState {
   readonly isRunning: boolean;
   readonly cancel?: (() => void) | undefined;
   readonly operation: VcsActionOperation | null;
+  readonly requestedBranch: string | null;
   readonly actionId: string | null;
   readonly action: GitStackedAction | null;
   readonly currentLabel: string | null;
@@ -77,6 +78,7 @@ export interface ResolvedVcsActionTarget {
 export interface BeginVcsActionInput {
   readonly operation: VcsActionOperation;
   readonly label: string;
+  readonly requestedBranch?: string;
   readonly actionId?: string;
 }
 
@@ -159,6 +161,7 @@ export type VcsActionExecutionError = typeof VcsActionExecutionError.Type;
 export const EMPTY_VCS_ACTION_STATE = Object.freeze<VcsActionState>({
   isRunning: false,
   operation: null,
+  requestedBranch: null,
   actionId: null,
   action: null,
   currentLabel: null,
@@ -223,6 +226,7 @@ export function beginVcsActionState(
     ...EMPTY_VCS_ACTION_STATE,
     isRunning: true,
     operation: input.operation,
+    requestedBranch: input.requestedBranch ?? null,
     actionId,
     currentLabel: input.label,
     currentPhaseLabel: input.label,

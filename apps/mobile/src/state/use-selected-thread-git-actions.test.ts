@@ -198,6 +198,7 @@ describe("thread Git mutation permissions", () => {
     ).not.toBeNull();
     expect(await actions.onCreateSelectedThreadBranch("feature/api")).toEqual({
       refName: "feature/api",
+      threadUpdateFailed: false,
     });
     expect(
       await actions.onCreateSelectedThreadWorktree({ baseBranch: "main", newBranch: "feature" }),
@@ -208,6 +209,20 @@ describe("thread Git mutation permissions", () => {
     expect(state.thread.branch).toBe("main");
     expect(state.metadataRequests).toEqual([]);
     expect(state.results.map((result) => result.type)).toEqual(["success"]);
+  });
+
+  it("keeps the checkout when thread permission is lost after Git switches branches", async () => {
+    state.scopes.add(AuthOrchestrationOperateScope);
+    state.afterGitAction = () => state.scopes.delete(AuthOrchestrationOperateScope);
+    const result =
+      await useSelectedThreadGitActions().onCheckoutSelectedThreadBranch("feature/task");
+    expect(result).toEqual({ refName: "feature/task", threadUpdateFailed: true });
+    expect(state.branch).toBe("feature/task");
+    expect(state.thread.branch).toBe("main");
+    expect(state.statusRefreshes).toBe(1);
+    expect(state.results).toMatchObject([
+      { type: "error", title: "Branch switched. Thread update failed." },
+    ]);
   });
 
   it.each(["create", "checkout", "worktree"] as const)(
@@ -228,7 +243,7 @@ describe("thread Git mutation permissions", () => {
       expect(result).toEqual(
         operation === "worktree"
           ? { worktree: { path: "/repo-worktree", refName: "feature/task" } }
-          : { refName: "feature/task" },
+          : { refName: "feature/task", threadUpdateFailed: false },
       );
       expect(state.thread.branch).toBe("feature/task");
       expect(state.metadataRequests).toHaveLength(1);

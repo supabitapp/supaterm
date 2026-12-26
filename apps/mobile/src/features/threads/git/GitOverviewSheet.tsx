@@ -387,6 +387,7 @@ function GitOverviewSheetContent(props: GitOverviewSheetProps) {
   // Background refreshes also report pending; using that query flag would stick the RefreshControl spinner.
   const [isRefreshing, setIsRefreshing] = useState(false);
   const handleRefresh = async () => {
+    if (busy) return;
     setIsRefreshing(true);
     await gitActions.refreshSelectedThreadGitStatus().finally(() => setIsRefreshing(false));
   };
@@ -566,7 +567,7 @@ function GitOverviewSheetContent(props: GitOverviewSheetProps) {
     <SheetPane surface={isInspector ? "screen" : "sheet"}>
       <AppBar
         title={currentBranchLabel}
-        subtitle={currentStatusSummary}
+        subtitle={gitOperationLabel ?? currentStatusSummary}
         hideBottomBorder={!isInspector}
         onClose={isInspector ? undefined : () => navigation.goBack()}
         refresh={refresh}
