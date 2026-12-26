@@ -173,6 +173,7 @@ export class PeerLinkThreadReadError extends Schema.TaggedError<PeerLinkThreadRe
       /** The linked environment runs a version that does not serve its threads to a link. */
       "incompatible",
     ]),
+    serverError: Schema.optionalKey(Schema.Literal(true)),
     /** What this environment calls the linked one, when it still has the link. */
     label: Schema.NullOr(Schema.String),
     message: Schema.String,

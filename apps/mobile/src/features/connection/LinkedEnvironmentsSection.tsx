@@ -20,6 +20,7 @@ import { AppActivityIndicator } from "../../components/ui/AppActivityIndicator";
 import { SymbolView } from "../../components/ui/AppSymbol";
 import { AppText as Text } from "../../components/ui/AppText";
 import * as Dialog from "../../components/ui/Dialog";
+import { IconButton } from "../../components/ui/IconButton";
 import { ListRowSeparator } from "../../components/ui/ListSection";
 import { useNowMinuteMs } from "../../lib/clock";
 import type { EnvironmentPresentation } from "../../state/environments";
@@ -165,10 +166,14 @@ function LinkedEnvironmentRow(props: {
     }
   };
   const reachable = health.kind === "reachable";
-  const healthy = reachable && health.expiresInDays === null;
-  const status = peerLinkHealthText(health, messages);
+  const offline = health.kind === "unreachable";
+  const inline = offline || (reachable && health.expiresInDays === null);
+  const status = offline
+    ? gt({ context: "connection status" })`Offline`
+    : peerLinkHealthText(health, messages);
   const access = linkAccessLabel(link.access, messages);
-  const addresses = healthy ? "" : peerLinkAddresses(link).join(", ");
+  const addresses = peerLinkAddresses(link).join(", ");
+  const diagnostics = offline ? [health.detail, addresses].filter(Boolean).join("\n") : "";
   const forgetLabel = gt({ context: "verb, removes a linked environment" })`Forget`;
   return (
     <View className="py-1">
@@ -192,9 +197,15 @@ function LinkedEnvironmentRow(props: {
               <Text textRole="footnote" className="text-foreground-muted">
                 {access}
               </Text>
-              {healthy ? (
+              {inline ? (
                 <View className="max-w-full flex-row items-center gap-1.5">
-                  <View className="size-2 rounded-full bg-emerald-500" />
+                  <View
+                    className={
+                      offline
+                        ? "size-2 rounded-full border border-foreground-muted"
+                        : "size-2 rounded-full bg-emerald-500"
+                    }
+                  />
                   <Text textRole="footnote" className="shrink text-foreground-muted">
                     {status}
                   </Text>
@@ -203,6 +214,14 @@ function LinkedEnvironmentRow(props: {
             </View>
           </View>
         </View>
+        {diagnostics ? (
+          <IconButton
+            accessibilityLabel={gt`Show connection details for ${{ title: label }}`}
+            icon="info.circle"
+            tintColorClassName="accent-icon-muted"
+            onPress={() => Dialog.alert(label, diagnostics)}
+          />
+        ) : null}
         {canUnlink ? (
           <Pressable
             accessibilityRole="button"
@@ -238,7 +257,7 @@ function LinkedEnvironmentRow(props: {
           </Pressable>
         ) : null}
       </View>
-      {!healthy ? (
+      {!inline ? (
         <View className="gap-0.5 pl-11 pr-4 pt-0.5">
           <View
             className="flex-row items-start gap-1.5"

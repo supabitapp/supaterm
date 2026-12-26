@@ -191,21 +191,41 @@ function FailureCard(props: {
   readonly onRetry: () => void;
 }) {
   const gt = useGT();
+  const { failure, stale } = props;
+  const reconnecting = failure.reconnecting;
+  const detail = [failure.detail, stale && gt`Showing what was read before.`]
+    .filter(Boolean)
+    .join(" ");
   return (
     <View
       accessibilityLiveRegion="polite"
-      className="gap-1 rounded-2xl border border-danger-border bg-danger px-3.5 py-3"
+      className={
+        reconnecting
+          ? "gap-1"
+          : "gap-1 rounded-2xl border border-danger-border bg-danger px-3.5 py-3"
+      }
     >
-      <Text className="font-supaterm-medium text-sm text-danger-foreground">
-        {props.failure.title}
+      <Text
+        className={
+          reconnecting
+            ? "text-sm text-foreground-muted"
+            : "font-supaterm-medium text-sm text-danger-foreground"
+        }
+      >
+        {failure.title}
       </Text>
-      <Text className="text-sm text-danger-foreground">
-        {props.failure.detail}
-        {props.stale ? ` ${gt`Showing what was read before.`}` : ""}
-      </Text>
-      {props.failure.retryable ? (
+      {detail ? (
+        <Text
+          className={
+            reconnecting ? "text-sm text-foreground-muted" : "text-sm text-danger-foreground"
+          }
+        >
+          {detail}
+        </Text>
+      ) : null}
+      {failure.retryable ? (
         <View className="mt-2 self-start">
-          <Button size="compact" tone="secondary" label={gt`Try again`} onPress={props.onRetry} />
+          <Button tone="secondary" label={gt`Try again`} onPress={props.onRetry} />
         </View>
       ) : null}
     </View>
@@ -427,14 +447,11 @@ export function LinkedThreadView(props: {
                   {gt`Connecting to ${{ label }}…`}
                 </Text>
               ) : connectState.phase === "unreachable" ? (
-                <View
-                  accessibilityLiveRegion="polite"
-                  className="gap-1 rounded-2xl border border-danger-border bg-danger px-3.5 py-3"
-                >
-                  <Text className="font-supaterm-medium text-sm text-danger-foreground">
+                <View accessibilityLiveRegion="polite" className="gap-1 px-2">
+                  <Text className="font-supaterm-medium text-sm text-foreground-secondary">
                     {gt`${{ label: connectState.label }} is not reachable from this device`}
                   </Text>
-                  <Text className="text-sm text-danger-foreground">
+                  <Text className="text-sm text-foreground-muted">
                     <T>
                       Join a network it is on, such as its Tailscale network, and try again. You can
                       keep reading here.

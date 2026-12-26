@@ -79,7 +79,12 @@ function sameConnection(
   left: EnvironmentConnectionPresentation,
   right: EnvironmentConnectionPresentation,
 ): boolean {
-  return left.phase === right.phase && left.error === right.error && left.traceId === right.traceId;
+  return (
+    left.phase === right.phase &&
+    left.isError === right.isError &&
+    left.error === right.error &&
+    left.traceId === right.traceId
+  );
 }
 
 function sameRouteIds(left: ReadonlyArray<string>, right: ReadonlyArray<string>): boolean {
@@ -132,7 +137,7 @@ export function createEnvironmentPresentationAtoms<E>(input: {
       // The supervisor never publishes this placeholder; an enabled one starts out connecting.
       const connection: EnvironmentConnectionPresentation =
         entry.unsupportedReason !== undefined
-          ? { phase: "unsupported", error: entry.unsupportedReason, traceId: null }
+          ? { phase: "unsupported", isError: true, error: entry.unsupportedReason, traceId: null }
           : state === AVAILABLE_CONNECTION_STATE && entry.enabled
             ? { phase: "connecting", error: null, traceId: null }
             : presentConnectionState(state);

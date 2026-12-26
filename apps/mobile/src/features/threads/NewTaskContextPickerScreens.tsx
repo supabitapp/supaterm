@@ -81,9 +81,11 @@ function EnvironmentPickerRow(props: {
   const { diagnosis, state } = useConnectionDiagnosis(props.environmentId, presentation);
   const { onReconnectEnvironment } = useRemoteConnections();
   const connection = presentation?.connection;
-  const status =
-    diagnosis?.headline ??
-    (connection ? environmentStatusText({ ...connection, error: null }, messages) : gt`Offline`);
+  const status = diagnosis?.isError
+    ? diagnosis.headline
+    : connection
+      ? environmentStatusText({ ...connection, error: null }, messages)
+      : gt`Offline`;
   return (
     <View className="bg-grouped-card">
       <View className="flex-row items-center">

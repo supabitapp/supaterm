@@ -58,6 +58,13 @@ function resolveMissingShellEmptyState(
         loading: false,
       };
     case "unavailable":
+      if (phase.reason === "offline") {
+        return {
+          title: resolve(msg("You are offline")),
+          detail: resolve(msg("Enabled environments reconnect automatically.")),
+          loading: false,
+        };
+      }
       return {
         title:
           phase.reason === "unsupported"

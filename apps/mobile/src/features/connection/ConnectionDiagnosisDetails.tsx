@@ -59,13 +59,18 @@ export function ConnectionDiagnosisDetails(props: {
   const { diagnosis } = props;
   return (
     <View className="gap-3">
+      {!diagnosis.isError ? (
+        <Text className="text-sm text-foreground">{diagnosis.headline}</Text>
+      ) : null}
       <View className="gap-0.5">
         {diagnosis.hops.map((hop) => (
           <Text
             key={hop.hop}
             className={cn(
               "text-sm",
-              hop.result === "failed" ? "text-danger-foreground" : "text-foreground-muted",
+              diagnosis.isError && hop.result === "failed"
+                ? "text-danger-foreground"
+                : "text-foreground-muted",
             )}
           >
             {`${HOP_MARK[hop.result]}  ${hop.label}${

@@ -512,19 +512,20 @@ function LinkPairingWait(props: {
   const notice = linkPairingNotice(props.pairing, props.machine, m);
   const disabledTarget =
     props.pairing.kind === "unavailable" && props.pairing.reason === "disabled";
+  const warning = props.pairing.kind === "unavailable" && props.pairing.reason === "failed";
   return (
     <View className="gap-2">
       <View
         accessibilityLiveRegion="polite"
         className={
-          props.pairing.kind === "unavailable"
+          warning
             ? "gap-1 rounded-xl border border-warning-border bg-warning p-3"
             : "gap-1 rounded-xl border border-border p-3"
         }
       >
         <Text
           className={
-            props.pairing.kind === "unavailable"
+            warning
               ? "font-supaterm-bold text-sm text-warning-foreground"
               : "font-supaterm-bold text-sm text-foreground"
           }
@@ -534,7 +535,7 @@ function LinkPairingWait(props: {
         {notice.detail === null ? null : (
           <Text
             className={
-              props.pairing.kind === "unavailable"
+              warning
                 ? "font-sans text-xs leading-snug text-warning-foreground"
                 : "font-sans text-xs leading-snug text-foreground-muted"
             }

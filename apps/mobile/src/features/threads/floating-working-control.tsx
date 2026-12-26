@@ -21,6 +21,7 @@ import { SymbolView } from "../../components/ui/AppSymbol";
 import { ControlPill } from "../../components/ui/ControlPill";
 import { NATIVE_LIQUID_GLASS_SUPPORTED } from "../../native/native-glass";
 import { BrowserPreviewButton } from "../browser/browser-preview-button";
+import { ConnectionStatusDot } from "../connection/ConnectionStatusDot";
 import { DevicePreviewButton } from "../devices/device-preview-button";
 import type { FloatingStatusAction, FloatingWorkingStatus } from "./floating-working-status";
 import { ShimmeringWorkContent } from "./thread-work-log";
@@ -511,7 +512,7 @@ function FloatingStatusLabel(props: {
         onLayout={props.onLayout}
         onPress={props.status.onPress}
       >
-        <View className="h-2 w-2 rounded-full bg-red-500" />
+        <ConnectionStatusDot state={props.status.state} pulse={false} size={8} />
         <Text
           className="max-w-[260px] shrink font-supaterm-medium text-xs text-foreground"
           numberOfLines={1}

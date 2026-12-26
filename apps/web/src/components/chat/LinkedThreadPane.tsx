@@ -125,7 +125,7 @@ export function LinkedThread(props: {
         <AlertTitle>{gt`Connecting to ${{ label }}…`}</AlertTitle>
       </Alert>
     ) : connectState.phase === "unreachable" ? (
-      <Alert variant="warning">
+      <Alert role="status">
         <PlugIcon />
         <AlertTitle>
           {gt`${{ label: connectState.label }} is not reachable from this device`}
@@ -161,13 +161,29 @@ export function LinkedThread(props: {
     </Button>
   );
   const failure = error === null ? null : linkedThreadFailure(error, { via, label }, messages);
-  const retryAction = failure?.retryable ? (
-    <AlertAction>
-      <Button size="sm" variant="outline" onClick={retry}>
-        <T>Try again</T>
-      </Button>
-    </AlertAction>
-  ) : null;
+  const stale = projection !== null;
+  const reconnecting = failure?.reconnecting;
+  const readNotice =
+    failure === null ? null : (
+      <Alert
+        variant={reconnecting ? "default" : stale ? "warning" : "error"}
+        role={reconnecting ? "status" : "alert"}
+      >
+        <AlertTitle>{failure.title}</AlertTitle>
+        {failure.detail || stale ? (
+          <AlertDescription>
+            {failure.detail} {stale ? <T>Showing what was read before.</T> : null}
+          </AlertDescription>
+        ) : null}
+        {failure.retryable ? (
+          <AlertAction>
+            <Button size="sm" variant="outline" onClick={retry}>
+              <T>Try again</T>
+            </Button>
+          </AlertAction>
+        ) : null}
+      </Alert>
+    );
   // A file or visual lives on the linked environment, which this client has no way to ask.
   const renderHtmlRender = useStableCallback(() => (
     <p className="chat-content-lane text-xs text-muted-foreground">
@@ -200,18 +216,12 @@ export function LinkedThread(props: {
       {projection === null ? (
         <>
           <div className="min-h-0 flex-1 overflow-y-auto p-3">
-            {failure === null ? (
+            {readNotice ?? (
               <p className="text-sm text-muted-foreground">
                 <T>
                   Reading from <Var>{label}</Var>…
                 </T>
               </p>
-            ) : (
-              <Alert variant="error">
-                <AlertTitle>{failure.title}</AlertTitle>
-                <AlertDescription>{failure.detail}</AlertDescription>
-                {retryAction}
-              </Alert>
             )}
           </div>
           <LinkedThreadComposer
@@ -236,17 +246,7 @@ export function LinkedThread(props: {
         >
           {() => (
             <>
-              {failure === null ? null : (
-                <div className="shrink-0 px-3 pb-2">
-                  <Alert variant="warning">
-                    <AlertTitle>{failure.title}</AlertTitle>
-                    <AlertDescription>
-                      {failure.detail} <T>Showing what was read before.</T>
-                    </AlertDescription>
-                    {retryAction}
-                  </Alert>
-                </div>
-              )}
+              {readNotice && <div className="shrink-0 px-3 pb-2">{readNotice}</div>}
               <LinkedThreadComposer
                 label={label}
                 via={via}

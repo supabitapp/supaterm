@@ -67,12 +67,7 @@ function noticeDetail(
   error: string | null,
   resolve: MessageResolver,
 ): string {
-  if (error) {
-    return phase === "reconnecting"
-      ? resolve(msg`The app will keep retrying automatically. ${{ error }}`)
-      : error;
-  }
-
+  if (error) return error;
   switch (phase) {
     case "offline":
       return resolve(OFFLINE_DETAIL[resource]);
@@ -100,6 +95,7 @@ export function EnvironmentConnectionNotice(props: {
   const isRetrying =
     props.connection.phase === "connecting" || props.connection.phase === "reconnecting";
 
+  const showError = !isRetrying || props.connection.isError;
   return (
     <View className="flex-1 items-center justify-center px-8">
       <View className="max-w-[320px] items-center gap-3">
@@ -121,10 +117,10 @@ export function EnvironmentConnectionNotice(props: {
           {noticeDetail(
             props.connection.phase,
             props.resourceName,
-            connectionErrorText(props.connection, m),
+            showError ? connectionErrorText(props.connection, m) : null,
             m,
           )}
-          {props.connection.traceId ? (
+          {showError && props.connection.traceId ? (
             <ConnectionTraceId traceId={props.connection.traceId} />
           ) : null}
         </Text>

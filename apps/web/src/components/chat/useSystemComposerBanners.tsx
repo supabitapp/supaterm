@@ -1,7 +1,10 @@
 import { useOwnerWindow } from "../../lib/ownerWindow";
 import { useStableCallback } from "../../hooks/useStableCallback";
 import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
-import { type EnvironmentConnectionPresentation } from "@supaterm/client-runtime/connection";
+import {
+  connectionStatusTitle,
+  type EnvironmentConnectionPresentation,
+} from "@supaterm/client-runtime/connection";
 import { useAtomValue } from "@effect/atom-react";
 import { useState } from "react";
 import { useNavigate, useRouter } from "@tanstack/react-router";
@@ -200,15 +203,21 @@ export function useSystemComposerBanners(input: SystemComposerBannersInput) {
     const suppressUnavailableBanner =
       environmentReconnecting && (updateRunning || !reconnectWarningGraceElapsed);
     if (activeEnvironmentUnavailableState && unavailableConnection && !suppressUnavailableBanner) {
+      const unsupported = unavailableConnection.phase === "unsupported";
       items.push({
         id: `environment-unavailable:${activeEnvironmentUnavailableState.environmentId}`,
-        variant: unavailableConnection.phase === "error" ? "error" : "warning",
+        variant: unsupported ? "warning" : unavailableConnection.isError ? "error" : "default",
         group: "environment",
         icon: <CloudOffIcon />,
-        title: environmentReconnecting
-          ? gt`${{ environment: activeEnvironmentUnavailableState.label }} is reconnecting`
-          : gt`${{ environment: activeEnvironmentUnavailableState.label }} is offline`,
-        description: activeEnvironment ? (
+        title:
+          unsupported || unavailableConnection.phase === "error"
+            ? connectionStatusTitle(unavailableConnection, messages)
+            : environmentReconnecting
+              ? gt`${{ environment: activeEnvironmentUnavailableState.label }} is reconnecting`
+              : gt`${{ environment: activeEnvironmentUnavailableState.label }} is offline`,
+        description: unsupported ? (
+          gt`Update the client and server to compatible versions.`
+        ) : activeEnvironment ? (
           <ConnectionDiagnosisHeadline environment={activeEnvironment} />
         ) : undefined,
         actions: (

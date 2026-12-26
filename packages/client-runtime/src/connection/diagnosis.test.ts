@@ -6,6 +6,7 @@ import {
 } from "@supaterm/contracts/environmentHttp";
 import type { RelayTunnelFailure } from "@supaterm/shared/relay/protocol";
 
+import { presentConnectionState } from "./presentation.ts";
 import { connectionDiagnosisText, presentConnectionDiagnosis } from "./diagnosis.ts";
 import { credentialMissingError, mapRemoteEnvironmentError } from "./errors.ts";
 import {
@@ -49,7 +50,7 @@ it("locates an offline host beyond the reachable relay", () => {
     4,
   );
   expect(diagnose({ ...state, phase: "offline", retryAt: null })?.retryAttempt).toBeNull();
-  expect(diagnosis?.headline).toBe("Mac mini is offline");
+  expect(diagnosis).toMatchObject({ headline: "Mac mini is offline", isError: false });
   expect(diagnosis?.hops.map(({ hop, result }) => `${hop}:${result}`)).toEqual([
     "device:ok",
     "relay:ok",
@@ -61,7 +62,10 @@ it("locates an offline host beyond the reachable relay", () => {
 
 it("reports an unreachable relay at the relay", () => {
   const diagnosis = diagnose(backoff(relayFailure("relay-unreachable")), "direct");
-  expect(diagnosis?.headline).toBe("This device can't reach the relay");
+  expect(diagnosis).toMatchObject({
+    headline: "This device can't reach the relay",
+    isError: false,
+  });
   expect(diagnosis?.hops[1]).toMatchObject({ hop: "relay", result: "failed" });
   expect(diagnosis?.hops[2]?.result).toBe("unchecked");
 });
@@ -89,8 +93,16 @@ it("locates a host authentication rejection after the working relay path", () =>
     }),
     "relay",
   );
-  const diagnosis = diagnose(backoff(failure));
-  expect(diagnosis?.headline).toBe("Supaterm on Mac mini did not accept this device");
+  const diagnosis = diagnose({
+    ...backoff(failure),
+    phase: "blocked",
+    network: "offline",
+    retryAt: null,
+  });
+  expect(diagnosis).toMatchObject({
+    headline: "Supaterm on Mac mini did not accept this device",
+    isError: true,
+  });
   expect(diagnosis?.hops.map((hop) => hop.result)).toEqual(["ok", "ok", "ok", "failed"]);
   expect(diagnosis?.facts).toContainEqual(["Trace ID", "trace-1"]);
 });
@@ -104,9 +116,19 @@ it("says the host returned an error when it answered with an internal error", ()
     }),
     "direct",
   );
-  const diagnosis = diagnose(backoff(failure), "direct");
-  expect(diagnosis?.headline).toBe("Supaterm on Mac mini returned an error");
+  const state = backoff(failure);
+  expect(presentConnectionState(state)).toMatchObject({
+    phase: "reconnecting",
+    isError: true,
+    traceId: "trace-500",
+  });
+  const diagnosis = diagnose(state, "direct");
+  expect(diagnosis).toMatchObject({
+    headline: "Supaterm on Mac mini returned an error",
+    isError: true,
+  });
   expect(diagnosis?.facts).toContainEqual(["HTTP status", "500"]);
+  expect(diagnose({ ...state, network: "offline" })?.isError).toBe(false);
 });
 
 it("locates missing saved credentials on this device", () => {
@@ -116,7 +138,7 @@ it("locates missing saved credentials on this device", () => {
 
 it("reports this device offline before an earlier host failure", () => {
   const state = { ...backoff(relayFailure("host-offline")), network: "offline" as const };
-  expect(diagnose(state)?.headline).toBe("This device is offline");
+  expect(diagnose(state)).toMatchObject({ headline: "This device is offline", isError: false });
 });
 
 it("directs protocol incompatibility to a host update", () => {
@@ -185,7 +207,7 @@ it.each([
   },
 ])("names why the host refused this device: $headline", ({ error, headline }) => {
   const diagnosis = diagnose(backoff(mapRemoteEnvironmentError(error, "direct")), "direct");
-  expect(diagnosis?.headline).toBe(headline);
+  expect(diagnosis).toMatchObject({ headline, isError: true });
   expect(diagnosis?.hops.at(-1)).toMatchObject({ hop: "server", result: "failed" });
   expect(diagnosis?.steps.join(" ")).not.toContain("Make sure Supaterm is running");
 });

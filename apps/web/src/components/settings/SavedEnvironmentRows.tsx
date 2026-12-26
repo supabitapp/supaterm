@@ -27,7 +27,7 @@ import { RenameEnvironmentDialog } from "./RenameEnvironmentDialog";
 import { EnvironmentRoutesList } from "./EnvironmentRoutesList";
 import {
   ConnectionDiagnosisPanel,
-  ConnectionDiagnosisSummary,
+  ConnectionDetailsToggle,
   useConnectionDiagnosis,
 } from "./ConnectionDiagnosisDetails";
 import { EnvironmentRow, environmentTransportLabel } from "./EnvironmentRow";
@@ -68,7 +68,7 @@ type SavedBackendListRowProps = {
 
 export function savedBackendStatus(environment: EnvironmentPresentation): {
   readonly text: string | Msg;
-  readonly tone: "muted" | "warning" | "error";
+  readonly tone: "muted" | "error";
 } {
   if (!environment.entry.enabled && environment.connection.phase !== "unsupported")
     return { text: msg({ context: "environment switched off" })`Off`, tone: "muted" };
@@ -77,9 +77,9 @@ export function savedBackendStatus(environment: EnvironmentPresentation): {
     case "connected":
       return { text: msg("Connected"), tone: "muted" };
     case "connecting":
-      return { text: msg("Connecting"), tone: "warning" };
+      return { text: msg("Connecting"), tone: "muted" };
     case "reconnecting":
-      return { text: msg("Reconnecting"), tone: "warning" };
+      return { text: msg("Reconnecting"), tone: "muted" };
     case "unsupported":
       return { text: msg("Client not supported"), tone: "muted" };
     case "error":
@@ -197,6 +197,7 @@ export function SavedBackendListRow({
     relayOnly,
   } = useConnectionDiagnosis(environment);
   const diagnosis = resumingServerUpdate ? null : currentDiagnosis;
+  if (isConnected && diagnosisOpen) setDiagnosisOpen(false);
   const prepared = usePreparedConnection(environmentId);
   const connectedTarget =
     enabled && isConnected && prepared._tag === "Some" ? prepared.value.target : null;
@@ -244,7 +245,6 @@ export function SavedBackendListRow({
               className={cn(
                 "text-xs font-normal",
                 !resumingServerUpdate && status.tone === "error" && "text-destructive",
-                !resumingServerUpdate && status.tone === "warning" && "text-warning-foreground",
               )}
             >
               {resumingServerUpdate ? gt`Restarting` : messages(status.text)}
@@ -277,6 +277,12 @@ export function SavedBackendListRow({
               transport
             )}
           </span>
+          {diagnosis ? (
+            <ConnectionDetailsToggle
+              expanded={diagnosisOpen}
+              onToggle={() => setDiagnosisOpen((open) => !open)}
+            />
+          ) : null}
           {enabled && versionMismatch ? (
             <span className="max-w-full truncate font-mono text-2xs">{serverVersion}</span>
           ) : null}
@@ -284,14 +290,8 @@ export function SavedBackendListRow({
       }
       below={
         <>
-          {diagnosis ? (
-            <ConnectionDiagnosisSummary
-              diagnosis={diagnosis}
-              retryAt={connectionState.phase === "backoff" ? connectionState.retryAt : null}
-              attempt={connectionState.attempt}
-              expanded={diagnosisOpen}
-              onToggle={() => setDiagnosisOpen((open) => !open)}
-            />
+          {diagnosis?.isError ? (
+            <p className="text-xs text-destructive">{diagnosis.headline}</p>
           ) : null}
           {serverUpdateState.status !== "idle" ? (
             <div className="mt-1 max-w-md">
@@ -317,6 +317,7 @@ export function SavedBackendListRow({
             <ConnectionDiagnosisPanel
               hostLabel={environment.label}
               diagnosis={diagnosis}
+              retryAt={connectionState.phase === "backoff" ? connectionState.retryAt : null}
               onRetry={() => void retryNow(environmentId)}
               onAddRoute={relayOnly ? () => onAddRoute(environment) : null}
             />

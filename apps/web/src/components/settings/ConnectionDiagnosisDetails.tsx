@@ -60,7 +60,8 @@ export function ConnectionDiagnosisHeadline({
 }: {
   readonly environment: EnvironmentPresentation;
 }) {
-  return useConnectionDiagnosis(environment).diagnosis?.headline ?? null;
+  const { diagnosis } = useConnectionDiagnosis(environment);
+  return diagnosis?.isError ? diagnosis.headline : null;
 }
 
 const HOP_MARK = { ok: "✓", failed: "✕", unchecked: "–" } as const;
@@ -82,51 +83,29 @@ function RetryCountdownTicker({ retryAt }: { readonly retryAt: number }) {
   return <>{seconds > 0 ? gt`retrying in ${{ seconds }}s` : gt`retrying`}</>;
 }
 
-/** The collapsed failure: the full headline, then the retry state and a Details toggle. */
-export function ConnectionDiagnosisSummary({
-  diagnosis,
-  retryAt,
-  attempt,
+export function ConnectionDetailsToggle({
   expanded,
   onToggle,
 }: {
-  readonly diagnosis: ConnectionDiagnosis;
-  readonly retryAt: number | null;
-  readonly attempt: number;
   readonly expanded: boolean;
   readonly onToggle: () => void;
 }) {
   return (
-    <div className="text-xs">
-      <p className="text-destructive">{diagnosis.headline}</p>
-      <p className="flex flex-wrap items-center gap-1 text-muted-foreground">
-        {retryAt !== null ? <RetryCountdown retryAt={retryAt} /> : null}
-        {retryAt !== null && attempt > 0 ? <span aria-hidden>·</span> : null}
-        {attempt > 0 ? (
-          <span>
-            <T>
-              attempt <Var>{attempt}</Var>
-            </T>
-          </span>
-        ) : null}
-        {retryAt !== null || attempt > 0 ? <span aria-hidden>·</span> : null}
-        <button
-          type="button"
-          aria-expanded={expanded}
-          onClick={onToggle}
-          className="inline-flex items-center gap-0.5 rounded-sm outline-none hover:text-foreground focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring"
-        >
-          <T>Details</T>
-          <ChevronRightIcon
-            aria-hidden
-            className={cn(
-              "size-3 transition-transform duration-150 motion-reduce:transition-none",
-              expanded && "rotate-90",
-            )}
-          />
-        </button>
-      </p>
-    </div>
+    <button
+      type="button"
+      aria-expanded={expanded}
+      onClick={onToggle}
+      className="inline-flex items-center gap-0.5 rounded-sm outline-none hover:text-foreground focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring"
+    >
+      <T>Details</T>
+      <ChevronRightIcon
+        aria-hidden
+        className={cn(
+          "size-3 transition-transform duration-150 motion-reduce:transition-none",
+          expanded && "rotate-90",
+        )}
+      />
+    </button>
   );
 }
 
@@ -134,11 +113,13 @@ export function ConnectionDiagnosisSummary({
 export function ConnectionDiagnosisPanel({
   hostLabel,
   diagnosis,
+  retryAt,
   onRetry,
   onAddRoute,
 }: {
   readonly hostLabel: string;
   readonly diagnosis: ConnectionDiagnosis;
+  readonly retryAt: number | null;
   readonly onRetry: () => void;
   readonly onAddRoute: (() => void) | null;
 }) {
@@ -161,13 +142,31 @@ export function ConnectionDiagnosisPanel({
   });
   return (
     <div className="mt-2 grid gap-3 border-t border-border/50 pt-2 text-xs">
+      <div className="grid gap-0.5 text-muted-foreground empty:hidden">
+        {!diagnosis.isError ? <p className="text-foreground">{diagnosis.headline}</p> : null}
+        {diagnosis.retryAttempt !== null ? (
+          <p>
+            <T>
+              attempt <Var>{diagnosis.retryAttempt}</Var>
+            </T>
+            {retryAt !== null ? (
+              <span>
+                {" "}
+                · <RetryCountdown retryAt={retryAt} />
+              </span>
+            ) : null}
+          </p>
+        ) : null}
+      </div>
       <ol className="grid gap-0.5">
         {diagnosis.hops.map((hop) => (
           <li
             key={hop.hop}
             className={cn(
               "flex gap-2",
-              hop.result === "failed" ? "text-destructive" : "text-muted-foreground",
+              diagnosis.isError && hop.result === "failed"
+                ? "text-destructive"
+                : "text-muted-foreground",
             )}
           >
             <span aria-hidden className="w-3 text-center">
