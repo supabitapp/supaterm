@@ -297,6 +297,7 @@ vi.mock("../components/ui/NativePresentation", () => ({
 vi.mock("../components/ui/Menu", () => ({
   Menu: ({ children }: { children?: ReactNode }) => children,
 }));
+vi.mock("../features/threads/PendingMessageNotice", () => ({ PendingMessageNotice: () => null }));
 vi.mock("../features/threads/PendingVoiceMessage", () => ({
   PendingMessageActions: () => null,
   PendingVoiceMessageBody: () => null,
