@@ -231,7 +231,6 @@ export function createPendingTurnAppender() {
       last.pendingMessage.failure !== undefined ||
       // A recording still turning into text says so in its own bubble.
       last.pendingMessage.voice !== undefined ||
-      // Offline or between retries nothing is sending it; it keeps its "Pending" line.
       (!last.acknowledged && last.pendingMessage.messageId !== options.dispatchingMessageId) ||
       isCompactionCommandMessage(last.message) ||
       feed.some(

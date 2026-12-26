@@ -1184,7 +1184,12 @@ function ThreadDetailBody(
       return null;
     }
     if (props.creationState?.kind === "preparing") {
-      if (props.worktreeSetup || preparingWorktreeInFeed) return null;
+      if (
+        props.worktreeSetup ||
+        preparingWorktreeInFeed ||
+        props.queuedMessages.some((message) => message.creation !== undefined)
+      )
+        return null;
       return {
         kind: "preparing",
         label: pendingThreadCreationLabel(

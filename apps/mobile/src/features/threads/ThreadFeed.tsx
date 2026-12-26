@@ -225,6 +225,7 @@ import { inlineFilePreviewKind, isPdfFile } from "../../lib/filePreview";
 import { ThreadInlineFilePreview } from "./ThreadInlineFilePreview";
 import {
   flattenThemeColor,
+  themeColorContrastRatio,
   themeColorWithAlpha,
   themeColorWithContrast,
 } from "../../lib/mobileTheme";
@@ -2391,7 +2392,7 @@ function renderFeedEntry(
     /** The fold row of the turn the worktree setup handed off to. */
     readonly setupFoldRowId: string | null;
     readonly onOpenSetupDetails: () => void;
-    readonly pendingFoldMessageId: string | null;
+    readonly pendingActivityMessageId: string | undefined;
     readonly slowMessageId: MessageId | null;
     readonly formatMessageTime: (input: string) => string;
     readonly copiedRowId: string | null;
@@ -2893,6 +2894,13 @@ function renderFeedEntry(
           !(standaloneMedia && isMediaAttachment(attachment)) &&
           (isImageAttachment(attachment) || !inlineAttachmentIds.has(attachment.id)),
       );
+      const pending = entry.acknowledged ? undefined : entry.pendingMessage;
+      const dispatching = pending?.messageId === props.dispatchingMessageId;
+      const waiting = dispatching ? undefined : pending;
+      const bubbleColor =
+        waiting && themeColorContrastRatio(styles.nativeTextStyle.color, props.screenColor) >= 4.5
+          ? props.screenColor
+          : userBubbleColor;
       const pendingAttachments = entry.pendingMessage?.attachments ?? [];
       const pendingMedia = standaloneMedia ? pendingAttachments.filter(isMediaAttachment) : [];
       const pendingBubbleAttachments = standaloneMedia
@@ -2975,7 +2983,7 @@ function renderFeedEntry(
             <View
               className="min-w-0 rounded-[20px]"
               style={{
-                backgroundColor: userBubbleColor,
+                backgroundColor: bubbleColor,
                 maxWidth: props.duoColumns ? "85%" : props.userBubbleMaxWidth,
                 ...(!bubbleBodyVisible
                   ? null
@@ -2986,6 +2994,13 @@ function renderFeedEntry(
                       : null),
               }}
             >
+              {waiting ? (
+                <View
+                  pointerEvents="none"
+                  className="absolute inset-0 rounded-[20px] border border-dashed opacity-35"
+                  style={{ borderColor: styles.nativeTextStyle.color }}
+                />
+              ) : null}
               {presentation.attribution === "guest" ? <GuestBubbleTint /> : null}
               {foldRowId !== null ? (
                 <AgentMessageFoldHeader
@@ -3098,7 +3113,7 @@ function renderFeedEntry(
                         onToggle={() =>
                           props.onToggleUserMessage(`message:${message.id}`, entry.id)
                         }
-                        bubbleColor={userBubbleColor}
+                        bubbleColor={bubbleColor}
                       >
                         <UserMessageContent
                           text={renderedText}
@@ -3122,7 +3137,7 @@ function renderFeedEntry(
           ) : null}
           {bubbleBodyVisible ? null : collapsedProblem}
           {modelSwitchNote}
-          {bubbleBodyVisible ? (
+          {bubbleBodyVisible && !(dispatching && pending?.voice) ? (
             <View className="mt-1 flex-row items-center justify-end gap-1 pr-0.5">
               {foldRowId !== null && senderRef ? (
                 <OpenSenderThreadButton
@@ -3142,45 +3157,37 @@ function renderFeedEntry(
                   ·
                 </Text>
               ) : null}
-              <Text
-                className={cn(
-                  "font-supaterm-medium text-xs tabular-nums text-foreground-secondary",
-                  entry.pendingMessage?.failure !== undefined && "text-danger-foreground",
-                )}
-              >
-                {entry.pendingMessage &&
-                !entry.acknowledged &&
-                entry.id !== props.pendingFoldMessageId
-                  ? entry.pendingMessage.failure !== undefined
+              {waiting && waiting.failure === undefined ? (
+                <PendingMessageNotice message={waiting} />
+              ) : (
+                <Text
+                  className={cn(
+                    "shrink text-right font-supaterm-medium text-xs tabular-nums text-foreground-secondary",
+                    pending?.failure !== undefined && "text-danger-foreground",
+                  )}
+                >
+                  {pending?.failure !== undefined
                     ? props.resolve(
-                        entry.pendingMessage.unconfirmed
-                          ? deliveryNotice.unconfirmed.label
-                          : msg("Not sent"),
+                        pending.unconfirmed ? deliveryNotice.unconfirmed.label : msg("Not sent"),
                       )
-                    : props.resolve(msg({ context: "message not yet sent" })`Pending`)
-                  : props.formatMessageTime(message.createdAt)}
-              </Text>
-              {entry.pendingMessage &&
-              !entry.acknowledged &&
-              entry.pendingMessage.messageId !== props.dispatchingMessageId ? (
-                <PendingMessageActions message={entry.pendingMessage} iconColor={iconSubtleColor} />
+                    : dispatching && entry.id !== props.pendingActivityMessageId
+                      ? props.resolve(
+                          entry.id === props.slowMessageId
+                            ? deliveryNotice.slow.label
+                            : msg("Sending…"),
+                        )
+                      : props.formatMessageTime(message.createdAt)}
+                </Text>
+              )}
+              {waiting ? (
+                <PendingMessageActions message={waiting} iconColor={iconSubtleColor} />
               ) : null}
-              {props.onEditPendingMessage !== null &&
-              entry.pendingMessage &&
-              !entry.pendingMessage.voice &&
-              !entry.pendingMessage.unconfirmed &&
-              !entry.acknowledged &&
-              entry.pendingMessage.messageId !== props.dispatchingMessageId ? (
+              {props.onEditPendingMessage && waiting && !waiting.voice && !waiting.unconfirmed ? (
                 <Pressable
                   accessibilityRole="button"
                   accessibilityLabel={props.resolve(msg("Edit pending message"))}
-                  hitSlop={8}
-                  className="size-7 items-center justify-center"
-                  onPress={() => {
-                    if (entry.pendingMessage && props.onEditPendingMessage) {
-                      props.onEditPendingMessage(entry.pendingMessage);
-                    }
-                  }}
+                  className="size-[44px] items-center justify-center android:size-[48px] active:opacity-70"
+                  onPress={() => props.onEditPendingMessage?.(waiting)}
                 >
                   <SymbolView name="pencil" size={14} tintColor={iconSubtleColor} />
                 </Pressable>
@@ -3222,22 +3229,9 @@ function renderFeedEntry(
               ) : null}
             </View>
           ) : null}
-          {bubbleBodyVisible &&
-          entry.pendingMessage &&
-          !entry.acknowledged &&
-          !entry.pendingMessage.failure &&
-          !entry.pendingMessage.voice &&
-          (entry.id !== props.dispatchingMessageId || entry.id === props.slowMessageId) ? (
-            <PendingMessageNotice
-              message={entry.pendingMessage}
-              slow={entry.id === props.slowMessageId}
-            />
-          ) : null}
-          {bubbleBodyVisible &&
-          entry.pendingMessage?.failure !== undefined &&
-          !entry.acknowledged ? (
+          {bubbleBodyVisible && pending?.failure !== undefined ? (
             <Text className="max-w-[85%] pr-0.5 text-right text-xs text-danger-foreground">
-              {props.resolve(entry.pendingMessage.failure)}
+              {props.resolve(pending.failure)}
             </Text>
           ) : null}
         </Animated.View>
@@ -4706,8 +4700,8 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
       messages,
     ],
   );
-  const pendingFoldMessageId =
-    listFeed.findLast((entry) => entry.type === "pending-fold")?.messageId ?? null;
+  const pendingActivityMessageId =
+    listFeed.length > presentedFeed.length ? presentedFeed.at(-1)?.id : undefined;
   const [groupFeed] = useState(createThreadFeedGrouping);
   const groupedFeed = useMemo(
     () =>
@@ -4810,7 +4804,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
   const historyLoading = props.historyControls?.loading ?? false;
   const listExtraData = {
     appearance: listAppearanceData,
-    pendingFoldMessageId,
+    pendingActivityMessageId,
     slowMessageId,
     setupAnchorId: presentedFeed[setupAnchorIndex]?.id,
     setupFoldRowId,
@@ -5448,7 +5442,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
             formatMessageTime,
             environmentId: props.environmentId,
             dispatchingMessageId: props.dispatchingMessageId,
-            pendingFoldMessageId,
+            pendingActivityMessageId,
             slowMessageId,
             setupFoldRowId,
             worktreeSetup: props.worktreeSetup,

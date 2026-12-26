@@ -1853,7 +1853,7 @@ function ThreadRouteContent(
         selectedThreadQueueCount={composer.selectedThreadQueueCount}
         sendsAwaitingRun={composer.sendsAwaitingRun}
         queuedMessages={
-          selectedThreadCreation && selectedThreadCreation.outcome?.kind !== "delivered"
+          selectedThreadCreation?.outcome === null
             ? [selectedThreadCreation.message, ...composer.selectedThreadQueuedMessages]
             : composer.selectedThreadQueuedMessages
         }
