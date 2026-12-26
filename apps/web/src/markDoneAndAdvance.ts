@@ -1,6 +1,7 @@
 import type { ScopedThreadRef } from "@supaterm/contracts/environment";
 
-type MarkDoneAndAdvance = (threadRef: ScopedThreadRef) => void;
+type MarkDoneOptions = { readonly stopRunning?: boolean };
+type MarkDoneAndAdvance = (threadRef: ScopedThreadRef, options?: MarkDoneOptions) => void;
 
 let registeredMarkDoneAndAdvance: MarkDoneAndAdvance | null = null;
 
@@ -14,9 +15,9 @@ export function registerMarkDoneAndAdvance(handler: MarkDoneAndAdvance): () => v
 /**
  * Returns false when no sidebar is mounted, so the caller marks done in place.
  */
-export function markDoneAndAdvance(threadRef: ScopedThreadRef): boolean {
+export function markDoneAndAdvance(threadRef: ScopedThreadRef, options?: MarkDoneOptions): boolean {
   if (!registeredMarkDoneAndAdvance) return false;
-  registeredMarkDoneAndAdvance(threadRef);
+  registeredMarkDoneAndAdvance(threadRef, options);
   return true;
 }
 

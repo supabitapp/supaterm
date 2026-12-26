@@ -25,6 +25,7 @@ import { EnvironmentId, ThreadId } from "@supaterm/contracts/baseSchemas";
 import type { ScopedThreadRef } from "@supaterm/contracts/environment";
 import { resolveWorktreeCleanup } from "@supaterm/shared/projectSettings";
 import * as Cause from "effect/Cause";
+import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { useRouter } from "@tanstack/react-router";
@@ -78,7 +79,11 @@ import * as ThreadUndo from "@supaterm/client-runtime/state/thread-undo";
 import { showThreadUndoNotice } from "./showThreadUndoNotice";
 import { threadDeleteConfirmation } from "../lib/threadDeleteConfirmation";
 import { useAtomCommand } from "../state/use-atom-command";
-import { threadTriagePermitted, useOrchestrationCommand } from "../state/use-orchestration-command";
+import {
+  orchestrationOperateDenied,
+  threadTriagePermitted,
+  useOrchestrationCommand,
+} from "../state/use-orchestration-command";
 import { useAtomQueryRunner } from "../state/use-atom-query-runner";
 import { closeBackgroundPane, isThreadShownInSplit, useChatPaneStore } from "../chatPanes/store";
 import { msg, type M, getMessages, useMessages, part, plural } from "gt-react";
@@ -973,14 +978,18 @@ export function useThreadActions() {
     opts: { readonly stopRunning?: boolean | undefined } = {},
   ) => {
     const shell = readThreadShell(target);
-    if (
+    const checkScripts =
       shell?.worktreePath &&
       appAtomRegistry.get(environmentPresentations.presentationAtom(target.environmentId))
         ?.connection.phase === "connected"
-    ) {
-      await ensureProjectScriptsApproved(scopeProjectRef(target.environmentId, shell.projectId));
-    }
-    if (opts.stopRunning && threadRuntimeBlocksDone(shell?.runtime)) {
+        ? () => ensureProjectScriptsApproved(scopeProjectRef(target.environmentId, shell.projectId))
+        : null;
+    const stopFirst = opts.stopRunning && threadRuntimeBlocksDone(shell?.runtime);
+    if (stopFirst) {
+      if (checkScripts) {
+        const checked = await settlePromise(checkScripts);
+        if (checked._tag === "Failure") return checked;
+      }
       const stopped = await interruptThreadTurn({
         environmentId: target.environmentId,
         input: { threadId: target.threadId },
@@ -1001,9 +1010,17 @@ export function useThreadActions() {
     ThreadUndo.invalidate("pin", scopedThreadKey(target));
     ThreadUndo.invalidate("snooze", scopedThreadKey(target));
     const action = ThreadUndo.begin("mark-done", scopedThreadKey(target));
+    const beforeDispatch =
+      checkScripts && !stopFirst
+        ? Effect.andThen(Effect.promise(checkScripts), () =>
+            threadTriagePermitted(target.environmentId)
+              ? Effect.void
+              : Effect.fail(orchestrationOperateDenied(m)),
+          )
+        : Effect.void;
     const result = await markThreadDoneMutation({
       environmentId: target.environmentId,
-      input: { threadId: target.threadId },
+      input: { threadId: target.threadId, beforeDispatch },
     });
     if (result._tag !== "Success") {
       action.finish();

@@ -197,7 +197,7 @@ import { useSidebarThreadNavigation } from "../hooks/useSidebarThreadNavigation"
 import { environmentPresentations } from "../state/presentation";
 import { primaryServerKeybindingsAtom } from "../state/server";
 import { environmentProjects, projectIconFallbacksByKeyAtom } from "../state/projects";
-import { threadEnvironment } from "../state/threads";
+import { environmentThreadShells, threadEnvironment } from "../state/threads";
 import { useOlderDoneShelf, useOlderDoneShelfGrowth } from "../state/olderDoneShelf";
 import { threadTriagePermitted, useOrchestrationCommand } from "../state/use-orchestration-command";
 import {
@@ -417,7 +417,7 @@ const sortDone = createMemoizedDoneThreadSorter<EnvironmentThreadShell>();
 type SidebarOptimisticDrop = {
   readonly key: string;
   readonly sourceSection: SidebarSection;
-  readonly section: "pinned" | "active" | "done";
+  readonly section: "pinned" | "active";
   readonly occurredAt: string;
   readonly clearsSnooze: boolean;
   /** Full destination order for pinned and placed Active drops. */
@@ -848,12 +848,7 @@ function partitionSidebarThreads(input: SidebarThreadPartitionInput) {
       const grouped = optimisticDrop.group
         ? { ...projected, group: optimisticDrop.group.to }
         : projected;
-      (optimisticDrop.section === "pinned"
-        ? pinned
-        : optimisticDrop.section === "done"
-          ? done
-          : active
-      ).push(
+      (optimisticDrop.section === "pinned" ? pinned : active).push(
         optimisticDrop.clearsSnooze
           ? grouped
           : { ...grouped, snoozedAt: thread.snoozedAt, snoozedUntil: thread.snoozedUntil },
@@ -945,8 +940,6 @@ function isOptimisticDropReleased(input: {
   )
     return false;
   if (optimisticDrop.order === null) {
-    // Marking done also emits unpin/unsnooze events. Wait for the entire move
-    // before releasing the projected fields and sort timestamps.
     return (
       canonicalSection === optimisticDrop.section &&
       thread.pinnedAt == null &&
@@ -1938,49 +1931,73 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     };
   };
 
+  const parkThread = async (
+    threadRef: ScopedThreadRef,
+    action:
+      | { kind: "mark-done"; stopRunning?: boolean | undefined }
+      | { kind: "snooze"; snoozedUntil: string },
+    coParkingKeys?: ReadonlySet<string>,
+  ) => {
+    const threadKey = scopedThreadKey(threadRef);
+    const inFlight =
+      action.kind === "mark-done"
+        ? markingDoneThreadKeysRef.current
+        : snoozingThreadKeysRef.current;
+    if (inFlight.has(threadKey)) return null;
+    inFlight.add(threadKey);
+    const location = router.latestLocation;
+    const navigate =
+      location.pathname === router.state.location.pathname
+        ? planForwardNavigation(threadKey, coParkingKeys)
+        : null;
+    if (navigate) departRouteThread(threadKey);
+    let advanced = false;
+    const advance = (thread: EnvironmentThreadShell | null) => {
+      if (
+        !navigate ||
+        advanced ||
+        router.latestLocation !== location ||
+        !shouldNavigateAfterThreadPark({
+          threadKey,
+          currentThreadKey: readRouteThreadKey(router),
+          action: action.kind,
+          now: new Date().toISOString(),
+          thread,
+        })
+      )
+        return;
+      advanced = true;
+      navigate();
+    };
+    const unsubscribe = navigate
+      ? appAtomRegistry.subscribe(environmentThreadShells.threadShellAtom(threadRef), advance)
+      : null;
+    const result = await (
+      action.kind === "mark-done"
+        ? markThreadDone(threadRef, action)
+        : snoozeThread(threadRef, action.snoozedUntil)
+    ).finally(() => {
+      unsubscribe?.();
+      inFlight.delete(threadKey);
+    });
+    if (navigate && !advanced) {
+      if (result._tag === "Success") advance(readThreadShell(threadRef));
+      if (!advanced) stayOnRouteThread(threadKey);
+    }
+    return result;
+  };
+
   const attemptMarkDone = (
     threadRef: ScopedThreadRef,
     opts: { coMarkingDoneKeys?: ReadonlySet<string>; stopRunning?: boolean } = {},
   ) => {
-    void (async () => {
-      const threadKey = scopedThreadKey(threadRef);
-      if (markingDoneThreadKeysRef.current.has(threadKey)) return;
-      markingDoneThreadKeysRef.current.add(threadKey);
-      const navigateAfterMarkDone = planForwardNavigation(threadKey, opts.coMarkingDoneKeys);
-      if (navigateAfterMarkDone) departRouteThread(threadKey);
-      const result = await markThreadDone(threadRef, { stopRunning: opts.stopRunning });
-      markingDoneThreadKeysRef.current.delete(threadKey);
-      if (result._tag === "Failure") {
-        // Never navigate away from a thread that was not marked done.
-        stayOnRouteThread(threadKey);
-        if (!isAtomCommandInterrupted(result)) {
-          const error = squashAtomCommandFailure(result);
-          toastManager.add(
-            stackedThreadToast({
-              type: "error",
-              title: gt`Failed to mark thread as Done`,
-              description: thrownErrorMessage(error, messages) ?? gt`An error occurred.`,
-            }),
-          );
-        }
-        return;
-      }
-      // Only move forward if the user is still on the done thread —
-      // a navigation made during the await wins over ours.
-      if (
-        shouldNavigateAfterThreadPark({
-          threadKey,
-          currentThreadKey: readRouteThreadKey(router),
-          action: "mark-done",
-          now: new Date().toISOString(),
-          thread: readThreadShell(threadRef),
-        })
-      ) {
-        navigateAfterMarkDone?.();
-      } else {
-        stayOnRouteThread(threadKey);
-      }
-    })();
+    void parkThread(
+      threadRef,
+      { kind: "mark-done", stopRunning: opts.stopRunning },
+      opts.coMarkingDoneKeys,
+    ).then((result) => {
+      if (result) toastThreadActionFailure(gt`Failed to mark thread as Done`, result, messages);
+    });
   };
   const attemptMarkDoneStable = useStableCallback(attemptMarkDone);
   // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- registers this sidebar's settle handler in the module-level markDoneAndAdvance registry
@@ -2696,7 +2713,6 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     const { plan, target, thread: activeThread, group } = planned;
     const activeKey = threadShellKey(activeThread);
     const threadRef = scopeThreadRef(activeThread.environmentId, activeThread.id);
-    if (plan.kind === "mark-done" && markingDoneThreadKeysRef.current.has(activeKey)) return;
     const assignments =
       plan.kind === "pin"
         ? [
@@ -2717,23 +2733,22 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
       )
     )
       return;
-    const drop = {
+    if (plan.kind === "mark-done") {
+      attemptMarkDone(threadRef);
+      return;
+    }
+    const drop: SidebarOptimisticDrop = {
       key: activeKey,
       sourceSection: planned.source,
-      section: target.section,
+      section: target.section === "pinned" ? "pinned" : "active",
       occurredAt: new Date().toISOString(),
-      clearsSnooze:
-        plan.kind === "pin" ||
-        plan.kind === "mark-done" ||
-        (plan.kind === "move-active" && plan.unsnooze),
+      clearsSnooze: plan.kind === "pin" || (plan.kind === "move-active" && plan.unsnooze),
       order:
-        plan.kind === "mark-done"
-          ? null
-          : plan.kind !== "none"
-            ? plan.order
-            : target.section === "pinned"
-              ? target.pinnedOrder
-              : target.activeOrder,
+        plan.kind !== "none"
+          ? plan.order
+          : target.section === "pinned"
+            ? target.pinnedOrder
+            : target.activeOrder,
       // Stored keys, not sort keys: an unpinned row gaining its implied key is not a foreign write.
       keysAtDrop:
         target.section === "active"
@@ -2769,28 +2784,6 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
         return false;
       };
       switch (plan.kind) {
-        case "mark-done": {
-          markingDoneThreadKeysRef.current.add(activeKey);
-          const navigateAfterMarkDone = planForwardNavigation(activeKey);
-          if (navigateAfterMarkDone) departRouteThread(activeKey);
-          const done = await run(
-            markThreadDone(threadRef),
-            gt`Failed to mark thread as Done`,
-          ).finally(() => markingDoneThreadKeysRef.current.delete(activeKey));
-          if (
-            done &&
-            shouldNavigateAfterThreadPark({
-              threadKey: activeKey,
-              currentThreadKey: readRouteThreadKey(router),
-              action: "mark-done",
-              now: new Date().toISOString(),
-              thread: readThreadShell(threadRef),
-            })
-          )
-            navigateAfterMarkDone?.();
-          else stayOnRouteThread(activeKey);
-          return;
-        }
         case "move-active":
           if (plan.unpin && !(await run(unpinThread(threadRef), gt`Failed to unpin thread`)))
             return;
@@ -2848,62 +2841,13 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
       }
     })();
   };
-  const performSnooze = async (
-    threadRef: ScopedThreadRef,
-    preset: Pick<SnoozePreset, "snoozedUntil">,
-    opts: { coSnoozingKeys?: ReadonlySet<string> } = {},
-  ) => {
-    const threadKey = scopedThreadKey(threadRef);
-    if (snoozingThreadKeysRef.current.has(threadKey)) {
-      return { status: "skipped" } as const;
-    }
-    snoozingThreadKeysRef.current.add(threadKey);
-    // Snoozing the open thread moves you forward, same as marking done —
-    // both park the thread you're done with for now.
-    const navigateAfterSnooze = planForwardNavigation(threadKey, opts.coSnoozingKeys);
-    if (navigateAfterSnooze) departRouteThread(threadKey);
-    const result = await snoozeThread(threadRef, preset.snoozedUntil);
-    snoozingThreadKeysRef.current.delete(threadKey);
-    if (result._tag === "Failure") {
-      stayOnRouteThread(threadKey);
-      return isAtomCommandInterrupted(result)
-        ? ({ status: "interrupted" } as const)
-        : ({ status: "failure", error: squashAtomCommandFailure(result) } as const);
-    }
-    if (
-      shouldNavigateAfterThreadPark({
-        threadKey,
-        currentThreadKey: readRouteThreadKey(router),
-        action: "snooze",
-        now: new Date().toISOString(),
-        thread: readThreadShell(threadRef),
-      })
-    ) {
-      navigateAfterSnooze?.();
-    } else {
-      stayOnRouteThread(threadKey);
-    }
-    return { status: "success" } as const;
-  };
   const attemptSnooze = useStableCallback(
-    (
-      threadRef: ScopedThreadRef,
-      preset: Pick<SnoozePreset, "snoozedUntil">,
-      opts: { coSnoozingKeys?: ReadonlySet<string> } = {},
-    ) => {
-      void (async () => {
-        const outcome = await performSnooze(threadRef, preset, opts);
-        if (outcome.status === "failure") {
-          toastManager.add(
-            stackedThreadToast({
-              type: "error",
-              title: gt`Failed to snooze thread`,
-              description: thrownErrorMessage(outcome.error, messages) ?? gt`An error occurred.`,
-            }),
-          );
-          return;
-        }
-      })();
+    (threadRef: ScopedThreadRef, preset: Pick<SnoozePreset, "snoozedUntil">) => {
+      void parkThread(threadRef, { kind: "snooze", snoozedUntil: preset.snoozedUntil }).then(
+        (result) => {
+          if (result) toastThreadActionFailure(gt`Failed to snooze thread`, result, messages);
+        },
+      );
     },
   );
   // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- registers this sidebar's snooze handler in the module-level snoozeAndAdvance registry
@@ -2917,17 +2861,18 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     const coSnoozingKeys = new Set(selectedThreads.map(threadShellKey));
     clearSelection();
     const outcomes = await Promise.all(
-      selectedThreads.map(async (thread) => {
-        const threadRef = scopeThreadRef(thread.environmentId, thread.id);
-        const outcome = await performSnooze(threadRef, preset, { coSnoozingKeys });
-        return { outcome, threadRef };
-      }),
+      selectedThreads.map((thread) =>
+        parkThread(
+          scopeThreadRef(thread.environmentId, thread.id),
+          { kind: "snooze", snoozedUntil: preset.snoozedUntil },
+          coSnoozingKeys,
+        ),
+      ),
     );
-    const snoozedThreadRefs = outcomes.flatMap(({ outcome, threadRef }) =>
-      outcome.status === "success" ? [threadRef] : [],
-    );
-    const failures = outcomes.flatMap(({ outcome }) =>
-      outcome.status === "failure" ? [outcome.error] : [],
+    const failures = outcomes.flatMap((result) =>
+      result?._tag === "Failure" && !isAtomCommandInterrupted(result)
+        ? [squashAtomCommandFailure(result)]
+        : [],
     );
 
     if (failures.length > 0) {
@@ -2935,10 +2880,9 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
       toastManager.add(
         stackedThreadToast({
           type: "error",
-          title:
-            snoozedThreadRefs.length > 0
-              ? gt`${plural({ count: failures.length }, { one: part`Failed to snooze ${{ count: failures.length }} thread`, other: part`Failed to snooze ${{ count: failures.length }} threads` })}`
-              : gt`Failed to snooze threads`,
+          title: outcomes.some((result) => result?._tag === "Success")
+            ? gt`${plural({ count: failures.length }, { one: part`Failed to snooze ${{ count: failures.length }} thread`, other: part`Failed to snooze ${{ count: failures.length }} threads` })}`
+            : gt`Failed to snooze threads`,
           description: thrownErrorMessage(firstError, messages) ?? gt`An error occurred.`,
         }),
       );

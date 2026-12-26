@@ -514,6 +514,45 @@ describe("remote thread lifecycle commands", () => {
     ),
   );
 
+  it.effect("shows Done during script approval and keeps a later reopen behind it", () =>
+    Effect.gen(function* () {
+      const h = yield* makeHarness();
+      const checking = yield* Deferred.make<void>();
+      const checked = yield* Deferred.make<void>();
+      const done = yield* Effect.forkChild(
+        h.commands.markDone.run(h.registry, {
+          environmentId: ENVIRONMENT_ID,
+          input: {
+            threadId: THREAD_ID,
+            beforeDispatch: Deferred.succeed(checking, undefined).pipe(
+              Effect.andThen(Deferred.await(checked)),
+            ),
+          },
+        }),
+      );
+      yield* Deferred.await(checking);
+      expect(h.registry.get(h.visibleAtom)?.threads[0]?.doneOverride).toBe("done");
+      expect(yield* Queue.size(h.requests)).toBe(0);
+      const reopen = yield* Effect.forkChild(
+        h.commands.reopen.run(h.registry, {
+          environmentId: ENVIRONMENT_ID,
+          input: { threadId: THREAD_ID, reason: "user" },
+        }),
+        { startImmediately: true },
+      );
+      yield* Deferred.succeed(checked, undefined);
+      const first = yield* Queue.take(h.requests);
+      expect(first.command.type).toBe("thread.mark-done");
+      yield* Deferred.succeed(first.reply, { sequence: 2 });
+      yield* Fiber.join(done);
+      const second = yield* Queue.take(h.requests);
+      expect(second.command.type).toBe("thread.reopen");
+      yield* Deferred.succeed(second.reply, { sequence: 3 });
+      yield* Fiber.join(reopen);
+      expect(h.registry.get(h.visibleAtom)?.threads[0]?.doneOverride).toBe("active");
+    }),
+  );
+
   it.effect("keeps the preview after acknowledgement until the matching shell update arrives", () =>
     Effect.gen(function* () {
       const h = yield* makeHarness();
@@ -581,7 +620,14 @@ describe("remote thread lifecycle commands", () => {
     }),
   );
 
-  it.effect("keeps an active activity visible while marking done is pending", () =>
+  it.effect.each([
+    ["an active run", { activityRunStatus: "running" }],
+    [
+      "an awaited command",
+      { pendingBackgroundTasks: [{ taskId: "tests", kind: "command", awaited: true }] },
+    ],
+    ["a native subagent", { pendingBackgroundTasks: [{ taskId: "review", kind: "subagent" }] }],
+  ] as const)("keeps %s visible while marking done is pending", ([, work]) =>
     Effect.gen(function* () {
       const h = yield* makeHarness();
       const active = {
@@ -590,7 +636,7 @@ describe("remote thread lifecycle commands", () => {
           {
             ...SNAPSHOT.threads[0]!,
             status: "idle" as const,
-            activityRunStatus: "running" as const,
+            ...work,
           },
         ],
       };

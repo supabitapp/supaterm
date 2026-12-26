@@ -232,16 +232,14 @@ export function useThreadActionMenu(input: {
         return;
       }
       case "mark-done":
-        if (!fromPopout && markDoneAndAdvance(threadRef)) return;
+      case "stop-and-mark-done": {
+        const options = { stopRunning: action === "stop-and-mark-done" };
+        if (!fromPopout && markDoneAndAdvance(threadRef, options)) return;
         await reportFailure(m(msg("Failed to mark thread as Done")), () =>
-          markThreadDone(threadRef),
+          markThreadDone(threadRef, options),
         );
         return;
-      case "stop-and-mark-done":
-        await reportFailure(m(msg("Failed to mark thread as Done")), () =>
-          markThreadDone(threadRef, { stopRunning: true }),
-        );
-        return;
+      }
       case "reopen":
         await reportFailure(m(msg("Failed to reopen thread")), () => reopenThread(threadRef));
         return;
