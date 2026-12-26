@@ -27,7 +27,7 @@ export function ThreadBrowserFloat(props: {
   readonly onOpen: (tabId: string) => void;
 }) {
   // Read here rather than by the thread screen, so a list read re-renders only the float.
-  const { tabs, loaded } = useThreadServerBrowserTabs(props);
+  const { tabs, allTabs, loaded } = useThreadServerBrowserTabs(props);
   const [tabId, setTabId] = useState<string | null>(null);
   // The reveal requests already seen, so only a tab revealed after the first
   // list pops the player.
@@ -35,10 +35,10 @@ export function ThreadBrowserFloat(props: {
     readonly tabs: ReadonlyArray<PreviewSessionSnapshot>;
     readonly reveals: ReadonlyMap<string, string | undefined>;
   } | null>(null);
-  if (loaded && seen?.tabs !== tabs) {
+  if (loaded && seen?.tabs !== allTabs) {
     setSeen({
-      tabs,
-      reveals: new Map(tabs.map((tab) => [tab.tabId, tab.revealRequest?.id])),
+      tabs: allTabs,
+      reveals: new Map(allTabs.map((tab) => [tab.tabId, tab.revealRequest?.id])),
     });
     const previous = seen?.reveals;
     const opened =

@@ -68,6 +68,7 @@
     "./handoff": "./src/handoff.ts",
     "./device/stream": "./src/device/stream.ts",
     "./device/hub-access": "./src/device/hubAccess.ts",
+    "./preview/browser-tabs": "./src/preview/browserTabs.ts",
     "./preview/epub-location": "./src/preview/epubLocation.ts",
     "./preview/server-browser-stream": "./src/preview/serverBrowserStream.ts",
     "./preview/floating-browser": "./src/preview/floatingBrowser.ts",

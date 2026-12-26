@@ -1,6 +1,7 @@
 import * as Dialog from "../../components/ui/Dialog";
-import { useAtomValue } from "@effect/atom-react";
+import { useAtomSet, useAtomValue } from "@effect/atom-react";
 import type { MenuAction } from "@react-native-menu/menu";
+import { scopedThreadKey } from "@supaterm/client-runtime/environment";
 import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
 import {
   DEFAULT_PREVIEW_ZOOM_FACTOR,
@@ -15,7 +16,7 @@ import { PREVIEW_VIEWPORT_PRESETS } from "@supaterm/shared/previewViewport";
 import { ControlPill } from "../../components/ui/ControlPill";
 import { Menu } from "../../components/ui/Menu";
 import { useEnvironmentPreviewTunnelOff } from "../../state/entities";
-import { previewEnvironment } from "../../state/preview";
+import { previewEnvironment, serverBrowserTabsAtom } from "../../state/preview";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { browserTabUrl, loopbackUrlForDevice } from "./browserTabs";
 import { useOpenLocalPreview } from "./useOpenLocalPreview";
@@ -73,6 +74,9 @@ export function BrowserTabMenu({
   const close = useAtomCommand(previewEnvironment.close, "browser tab close");
   const canClose = useAtomValue(previewEnvironment.close.permissionAtom(environmentId));
   const target = { threadId: tab.threadId as PreviewAdjustInput["threadId"], tabId: tab.tabId };
+  const setClosing = useAtomSet(
+    serverBrowserTabsAtom(scopedThreadKey({ environmentId, threadId: target.threadId })),
+  );
   const colorScheme = tab.colorScheme ?? "system";
   const zoomFactor = tab.zoomFactor ?? DEFAULT_PREVIEW_ZOOM_FACTOR;
   const zoomIndex = PREVIEW_ZOOM_LEVELS.indexOf(zoomFactor);
@@ -157,9 +161,12 @@ export function BrowserTabMenu({
 
   const onAction = (id: string) => {
     if (id === "close") {
+      setClosing({ tabId: tab.tabId, closing: true });
       void close({ environmentId, input: target }).then((result) => {
-        if (result._tag === "Failure")
+        if (result._tag === "Failure") {
+          setClosing({ tabId: tab.tabId, closing: false });
           Dialog.alert(resolveMessage(msg("Could not close this browser tab")));
+        }
       });
       return;
     }
