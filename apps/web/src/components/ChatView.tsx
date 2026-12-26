@@ -1236,7 +1236,9 @@ function ChatViewContent(props: ChatViewProps) {
     serverProjection?.runs.some((run) => run.status === "queued" && run.queueHeld === true) ===
       true;
   const resumableRunId = isServerThread ? (serverRunState?.resumableRunId ?? null) : null;
+  const queueMoving = useAtomValue(environmentThreadDetails.queueMovingAtom(routeThreadRef));
   const canResume =
+    !queueMoving &&
     serverProjection !== null &&
     canResumeThread(serverProjection, resumableRunId, hasHeldQueuedRuns);
   // A workflow coordinator's thread opens with its script; the plan that replaces it lives on
@@ -2388,7 +2390,8 @@ function ChatViewContent(props: ChatViewProps) {
     queuedRunEdit.outbox.isEditing ? queuedRunEdit.outbox.cancelEdit() : queuedRunEdit.cancelEdit();
   const cancelQueuedMessageEditStable = useStableCallback(cancelQueuedMessageEdit);
   const steerNextQueuedMessage = (repeat = false) =>
-    routeKind !== "draft" && queuedRunsControlRef.current?.steerNext(repeat) === true;
+    routeKind !== "draft" &&
+    (queueMoving || queuedRunsControlRef.current?.steerNext(repeat) === true);
   const steerNextQueuedMessageStable = useStableCallback(steerNextQueuedMessage);
   const {
     shortcuts: terminalShortcuts,
@@ -4799,7 +4802,9 @@ function ChatViewContent(props: ChatViewProps) {
                               onRestoreEditingQueuedAttachment={
                                 queuedRunEdit.restoreEditingAttachment
                               }
-                              canMoveEditingQueuedMessageToStash={queuedRunEdit.canMoveEditToStash}
+                              canMoveEditingQueuedMessageToStash={
+                                !queueMoving && queuedRunEdit.canMoveEditToStash
+                              }
                               onMoveEditingQueuedMessageToStash={queuedRunEdit.removeEditedRun}
                               onEditLatestQueuedMessage={editLatestQueuedMessageStable}
                               onCancelQueuedMessageEdit={cancelQueuedMessageEditStable}

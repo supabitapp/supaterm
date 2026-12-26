@@ -40,6 +40,7 @@ import {
   resolveLatestForkTarget,
   sameThreadStructure,
 } from "./threadDetail.ts";
+import { withOptimisticQueueMove } from "./threadQueueMoves.ts";
 import { withOptimisticQueueRemoval } from "./threadQueueRemovals.ts";
 import { runAtomCommand } from "./runtime.ts";
 import { deriveThreadStructureRuntime } from "./threadExecution.ts";
@@ -1036,6 +1037,39 @@ describe("derived thread state through a streamed message", () => {
         for (const task of tasks.splice(0)) task();
       },
       queue: () => registry.get(queue),
+      moving: () => registry.get(details.queueMovingAtom(ref)),
+      move: (runId: RunId, beforeRunId: RunId | null, reply: Promise<{ sequence: number }>) =>
+        runAtomCommand(
+          registry,
+          withOptimisticQueueMove(
+            {
+              label: "move queued run",
+              run: () => Effect.tryPromise({ try: () => reply, catch: () => "rejected" as const }),
+            },
+            details.stateAtom,
+            () => Atom.make(undefined),
+          ),
+          {
+            environmentId: ref.environmentId,
+            input: { threadId: ref.threadId, runId, beforeRunId },
+          },
+          { reportFailure: false },
+        ),
+      snapshot: (
+        runs: ReadonlyArray<OrchestrationV2Run>,
+        sequence: number,
+        messages = initial.messages,
+      ) => {
+        projection = { ...initial, runs, messages };
+        registry.set(
+          stateAtom,
+          AsyncResult.success({
+            ...EMPTY_ENVIRONMENT_THREAD_STATE,
+            sequence,
+            data: Option.some(projection),
+          }),
+        );
+      },
       count: () => registry.get(details.queuedCountAtom(ref)),
       cancel: (reply: Promise<{ sequence: number }>) =>
         runAtomCommand(
@@ -1086,6 +1120,84 @@ describe("derived thread state through a streamed message", () => {
 
     thread.apply(messageUpdated({ ...queuedMessage, text: "Then run lint", updatedAt: later }));
     expect(thread.queue()?.queuedRuns.map((queued) => queued.text)).toEqual(["Then run lint"]);
+  });
+
+  const second = {
+    ...queuedRun,
+    id: RunId.make("second"),
+    ordinal: 3,
+    userMessageId: MessageId.make("second"),
+  };
+  const third = {
+    ...queuedRun,
+    id: RunId.make("third"),
+    ordinal: 4,
+    userMessageId: MessageId.make("third"),
+  };
+
+  it("holds one queued move through a remount until the thread reaches its receipt", async () => {
+    using thread = setup();
+    thread.snapshot([queuedRun, second], 1);
+    const reply = Promise.withResolvers<{ sequence: number }>();
+    const move = thread.move(second.id, queuedRun.id, reply.promise);
+    const order = () => thread.queue()?.queuedRuns.map(({ run }) => run.id);
+    expect(order()).toEqual([second.id, queuedRun.id]);
+    expect(thread.moving()).toBe(true);
+    reply.resolve({ sequence: 4 });
+    await move;
+    thread.leave();
+    const automatic = {
+      ...third,
+      id: RunId.make("automatic"),
+      userMessageId: MessageId.make("automatic"),
+    };
+    thread.snapshot([automatic, queuedRun, second, third], 3, [
+      { ...queuedMessage, text: "Updated" },
+      {
+        ...queuedMessage,
+        id: automatic.userMessageId,
+        notification: { source: { kind: "monitor" }, outcome: "updated", summary: "Changed" },
+      },
+    ]);
+    expect(order()).toEqual([second.id, queuedRun.id, third.id]);
+    expect(thread.queue()?.queuedRuns[1]?.text).toBe("Updated");
+    expect((await thread.move(second.id, null, Promise.resolve({ sequence: 5 })))._tag).toBe(
+      "Failure",
+    );
+    expect(thread.moving()).toBe(true);
+    thread.snapshot([queuedRun, second, third], 5);
+    expect(order()).toEqual([queuedRun.id, second.id, third.id]);
+    expect(thread.moving()).toBe(false);
+  });
+
+  it("follows disappearing queue entries through rejection, early events and history rewind", async () => {
+    using thread = setup();
+    const order = () => thread.queue()?.queuedRuns.map(({ run }) => run.id);
+    thread.snapshot([queuedRun, second, third], 1);
+    const reply = Promise.withResolvers<{ sequence: number }>();
+    const move = thread.move(third.id, queuedRun.id, reply.promise);
+    expect(order()).toEqual([third.id, queuedRun.id, second.id]);
+    thread.snapshot([second, third], 2);
+    expect(order()).toEqual([second.id, third.id]);
+    reply.reject(new Error("Rejected"));
+    expect((await move)._tag).toBe("Failure");
+    expect(thread.moving()).toBe(false);
+
+    const eventsFirst = Promise.withResolvers<{ sequence: number }>();
+    const append = thread.move(second.id, null, eventsFirst.promise);
+    expect(order()).toEqual([third.id, second.id]);
+    thread.snapshot([third], 4);
+    expect(order()).toEqual([third.id]);
+    expect(thread.moving()).toBe(true);
+    eventsFirst.resolve({ sequence: 3 });
+    await append;
+    expect(thread.moving()).toBe(false);
+
+    thread.snapshot([second, third], 5);
+    await thread.move(second.id, null, Promise.resolve({ sequence: 8 }));
+    thread.snapshot([second, third], 1);
+    expect(order()).toEqual([second.id, third.id]);
+    expect(thread.moving()).toBe(false);
   });
 
   it("keeps an accepted removal hidden while the queue projection catches up", async () => {

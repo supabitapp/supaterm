@@ -330,6 +330,12 @@ export function useThreadComposerState(input: { readonly workspaceMissing?: bool
       ? EMPTY_QUEUE_WORKFLOW_ATOM
       : environmentThreadDetails.queueWorkflowAtom(selectedThreadRef, { deferredSteering }),
   );
+  const moving =
+    useAtomValue(
+      selectedThreadRef === null
+        ? EMPTY_QUEUE_WORKFLOW_ATOM
+        : environmentThreadDetails.queueMovingAtom(selectedThreadRef),
+    ) === true;
   const queuedRunEdit = useQueuedRunEdit(selectedThreadKey);
   const composerDraftKey =
     selectedThreadKey === null
@@ -1012,7 +1018,7 @@ export function useThreadComposerState(input: { readonly workspaceMissing?: bool
     canSteerActiveTurn,
     queueHeld,
     resumableRunId,
-    canResume,
+    canResume: canResume && !moving,
     queuedRunEdit,
     isSavingQueuedEdit,
     cancelQueuedRunEdit,

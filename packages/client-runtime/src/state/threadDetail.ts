@@ -8,6 +8,7 @@ import * as Option from "effect/Option";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Atom from "effect/reactivity/Atom";
 import type * as AtomRegistry from "effect/reactivity/AtomRegistry";
+import { applyQueueMove, pendingQueueMoveAtom, queueMovingAtom } from "./threadQueueMoves.ts";
 import { queueStateAtom } from "./threadQueueRemovals.ts";
 import { runAtomCommand } from "./runtime.ts";
 import type { createThreadEnvironmentAtoms } from "./threadCommands.ts";
@@ -1031,8 +1032,11 @@ export function createEnvironmentThreadDetailAtoms<E>(
     const select = makeQueueWorkflowSelector({
       deferredSteering: key.slice(separator + 1) === "deferred-steering",
     });
-    return Atom.make((get) =>
+    const workflow = Atom.make((get) =>
       select(get(queueState(thread)), get(quietThreadAtomFamily(thread))),
+    );
+    return Atom.make((get) =>
+      applyQueueMove(get(workflow), get(pendingQueueMoveAtom(thread))),
     ).pipe(Atom.setIdleTTL(0), Atom.withLabel(`environment-thread-queue:${key}`));
   });
   // Read from the structure, which holds through streamed text.
@@ -1149,6 +1153,7 @@ export function createEnvironmentThreadDetailAtoms<E>(
     updatedAtAtom: (ref: ScopedThreadRef) => updatedAtAtomFamily(threadKey(ref)),
     lastVisitedAtAtom: (ref: ScopedThreadRef) => lastVisitedAtAtomFamily(threadKey(ref)),
     pendingRequestsAtom: (ref: ScopedThreadRef) => pendingRequestsAtomFamily(threadKey(ref)),
+    queueMovingAtom: (ref: ScopedThreadRef) => queueMovingAtom(threadKey(ref)),
     queueWorkflowAtom: (ref: ScopedThreadRef, options?: { readonly deferredSteering?: boolean }) =>
       queueWorkflowAtomFamily(
         `${threadKey(ref)}\u0000${options?.deferredSteering === true ? "deferred-steering" : ""}`,

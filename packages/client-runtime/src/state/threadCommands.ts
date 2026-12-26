@@ -34,6 +34,7 @@ import {
   environmentConnectionAtom,
   provideAtomRuntime,
 } from "./runtime.ts";
+import { unlessQueueMoving } from "./threadQueueMoves.ts";
 import { waitForTitleRegenerationOutcome } from "./threadTitleRegeneration.ts";
 import {
   type InterruptThreadTurnInput,
@@ -278,6 +279,25 @@ export function createThreadEnvironmentAtoms<R, E>(
     label: "environment-data:commands:thread:set-user-input-auto-dismiss",
     tag: ORCHESTRATION_V2_WS_METHODS.dispatchCommand,
   });
+  function reportLostReply<Input, A, CE>({ label, run }: AtomCommand<Target<Input>, A, CE>) {
+    return {
+      label,
+      run: (registry: AtomRegistry.AtomRegistry, target: Target<Input>) =>
+        run(registry, target).pipe(
+          Effect.catchCauseIf(
+            (cause) => isLostTransportCause(cause),
+            () =>
+              Effect.fail(
+                new EnvironmentRpcUnavailableError({
+                  environmentId: target.environmentId,
+                  outcomeUnknown: true,
+                  ...translatableMessage(msg("The connection dropped before this finished.")),
+                }),
+              ),
+          ),
+        ),
+    };
+  }
   const sent = {
     armTitleRegeneration: threadCommand("regenerate-title", armTitleRegeneration),
 
@@ -345,10 +365,10 @@ export function createThreadEnvironmentAtoms<R, E>(
           JSON.stringify([environmentId, input.sourceThreadId, input.targetThreadId]),
       },
     }),
-    resumeThreadQueue: threadCommand("resume-queue", resumeThreadQueue),
-    promoteQueuedRun: threadCommand("promote-queued-run", promoteQueuedRun),
-    cancelQueuedRun: threadCommand("cancel-queued-run", cancelQueuedRun),
-    reorderQueuedRun: threadCommand("reorder-queued-run", reorderQueuedRun),
+    resumeThreadQueue: unlessQueueMoving(threadCommand("resume-queue", resumeThreadQueue)),
+    promoteQueuedRun: unlessQueueMoving(threadCommand("promote-queued-run", promoteQueuedRun)),
+    cancelQueuedRun: unlessQueueMoving(threadCommand("cancel-queued-run", cancelQueuedRun)),
+    reorderQueuedRun: reportLostReply(threadCommand("reorder-queued-run", reorderQueuedRun)),
     retryWorkspacePreparation: threadCommand(
       "retry-workspace-preparation",
       retryWorkspacePreparation,
@@ -418,10 +438,6 @@ export function createThreadEnvironmentAtoms<R, E>(
   };
   const optimistic = createOptimisticThreadLifecycle(runtime, snapshotAtom);
   const creation = createOptimisticThreadCreation(optimistic.snapshotAtom);
-  /**
-   * Shows `update` before the reply. A dropped connection interrupts the request, and callers say
-   * nothing about an interrupt. Here the row goes back, so it fails with a reason.
-   */
   const early = <
     Input extends { readonly threadId: ThreadId },
     A extends { readonly sequence: number },
@@ -429,26 +445,7 @@ export function createThreadEnvironmentAtoms<R, E>(
   >(
     command: AtomCommand<Target<Input>, A, CE>,
     update: (input: Input) => ThreadCommandQueue.ThreadShellUpdate,
-  ) => {
-    const { label, run } = optimistic.wrap(command, update);
-    return {
-      label,
-      run: (registry: AtomRegistry.AtomRegistry, target: Target<Input>) =>
-        run(registry, target).pipe(
-          Effect.catchCauseIf(
-            (cause) => isLostTransportCause(cause),
-            () =>
-              Effect.fail(
-                new EnvironmentRpcUnavailableError({
-                  environmentId: target.environmentId,
-                  outcomeUnknown: true,
-                  ...translatableMessage(msg("The connection dropped before this finished.")),
-                }),
-              ),
-          ),
-        ),
-    };
-  };
+  ) => reportLostReply(optimistic.wrap(command, update));
   const disconnectedAtom = Atom.family((environmentId: EnvironmentId) =>
     Atom.make((get) => {
       const connection = AsyncResult.getOrElse(

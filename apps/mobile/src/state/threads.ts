@@ -5,6 +5,7 @@ import {
   createEnvironmentThreadShellAtoms,
   createEnvironmentThreadStateAtoms,
   createOptimisticMessagePins,
+  withOptimisticQueueMove,
   withOptimisticQueueRemoval,
   startIdleThreadPageSaver,
   createOlderDoneThreadAtoms,
@@ -65,6 +66,11 @@ export const environmentThreadDetails = createEnvironmentThreadDetailAtoms(
 );
 export const threadEnvironment = {
   ...directThreadEnvironment,
+  reorderQueuedRun: withOptimisticQueueMove(
+    directThreadEnvironment.reorderQueuedRun,
+    environmentThreadDetails.stateAtom,
+    environmentShell.commandHistoryAtom,
+  ),
   cancelQueuedRun: withOptimisticQueueRemoval(
     directThreadEnvironment.cancelQueuedRun,
     environmentThreadDetails.stateAtom,

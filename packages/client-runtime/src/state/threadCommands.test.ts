@@ -55,6 +55,8 @@ import {
   getShellArrayReplacementIndex,
   type ShellStreamEvent,
 } from "./shellReducer.ts";
+import { createEnvironmentThreadDetailAtoms } from "./threadDetail.ts";
+import { withOptimisticQueueMove } from "./threadQueueMoves.ts";
 import { createThreadEnvironmentAtoms } from "./threadCommands.ts";
 import * as ThreadHistoryController from "./threadHistoryController.ts";
 import { createOptimisticMessagePins } from "./threadMessagePins.ts";
@@ -387,6 +389,51 @@ describe("interrupt turn", () => {
     }),
   );
 });
+
+it.effect(
+  "blocks conflicting queue commands until history rewinds and reports interrupted moves without retrying",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* makeHarness();
+      const state = Atom.make(
+        AsyncResult.success({ ...EMPTY_ENVIRONMENT_THREAD_STATE, data: Option.some(v2Projection) }),
+      );
+      const details = createEnvironmentThreadDetailAtoms(() => state);
+      const ref = { environmentId: ENVIRONMENT_ID, threadId: THREAD_ID };
+      const move = withOptimisticQueueMove(
+        h.commands.reorderQueuedRun,
+        details.stateAtom,
+        h.history,
+      );
+      const target = {
+        environmentId: ENVIRONMENT_ID,
+        input: { threadId: THREAD_ID, runId: RunId.make("moving"), beforeRunId: null },
+      };
+      const start = () =>
+        Effect.forkChild(Effect.exit(move.run(h.registry, target)), { startImmediately: true });
+      const first = yield* start();
+      const request = yield* Queue.take(h.requests);
+      expect(request.command).toMatchObject({ type: "queued-run.reorder", ...target.input });
+      yield* Deferred.succeed(request.reply, { sequence: 12 });
+      yield* Fiber.join(first);
+      h.registry.set(h.history(ENVIRONMENT_ID), { synchronizedSession: {} as RpcSession });
+      expect(h.registry.get(details.queueMovingAtom(ref))).toBe(true);
+      const blocked = yield* Effect.exit(h.commands.resumeThreadQueue.run(h.registry, target));
+      expect(Exit.isFailure(blocked) && Cause.hasInterruptsOnly(blocked.cause)).toBe(true);
+      h.registry.set(h.history(ENVIRONMENT_ID), {
+        rewind: { generation: 2, session: undefined, bootstrap: false },
+      });
+      expect(h.registry.get(details.queueMovingAtom(ref))).toBe(false);
+      const second = yield* start();
+      yield* Deferred.interrupt((yield* Queue.take(h.requests)).reply);
+      const exit = yield* Fiber.join(second);
+      expect(Exit.isFailure(exit) && Cause.squash(exit.cause)).toMatchObject({
+        outcomeUnknown: true,
+      });
+      expect(h.registry.get(details.queueMovingAtom(ref))).toBe(false);
+      expect(yield* Queue.size(h.requests)).toBe(0);
+    }),
+);
 
 describe("remote thread lifecycle commands", () => {
   const actions = [
