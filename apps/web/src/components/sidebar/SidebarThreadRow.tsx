@@ -4,6 +4,7 @@ import {
   SidebarThreadHostPressureIcon,
 } from "./SidebarThreadHostPressure";
 import {
+  COMPACT_THREAD_ROW_LAYOUT,
   resolveSidebarRowLines,
   SIDEBAR_RESTING_ROW_CLASS_NAME,
   SIDEBAR_ROW_ACTION_CLASS_NAME,
@@ -906,6 +907,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
     : formatModelSlugName(thread.modelSelection.model);
 
   const isRemote = thread.environmentId !== props.currentEnvironmentId;
+  const showMachineBadge = isRemote && (isParked || props.layout === COMPACT_THREAD_ROW_LAYOUT);
   const showsScratchMachine = !checkoutThread.branch && props.scratchMachineLabel !== null;
 
   const projectIconFallbacks = props.projectIconFallbacks ?? [];
@@ -1431,7 +1433,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
     props.showProjectIcon && props.project ? (
       <span
         className={cn(
-          "flex",
+          "relative flex",
           !emphasized &&
             (isParked || status === "offline"
               ? "opacity-50 grayscale group-focus-within/sidebar-row:opacity-100 group-focus-within/sidebar-row:grayscale-0 group-hover/sidebar-row:opacity-100 group-hover/sidebar-row:grayscale-0"
@@ -1443,6 +1445,13 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
           fallbackProjects={projectIconFallbacks}
           className="size-4"
         />
+        {showMachineBadge ? (
+          <EnvironmentMachineIcon
+            aria-hidden
+            kind={props.environmentMachine}
+            className="pointer-events-none absolute -right-1 -bottom-1.5 size-3 rounded-full bg-sidebar p-px text-sidebar-foreground"
+          />
+        ) : null}
       </span>
     ) : null;
   const draftButton = hasUnsentDraft ? (
@@ -1602,6 +1611,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
             data-sidebar-row={threadKey}
             data-sidebar-parent={props.navigationParent}
             aria-label={accessibility.label}
+            aria-description={showMachineBadge ? (props.environmentLabel ?? undefined) : undefined}
             aria-current={accessibility.current}
             data-testid={isParked ? "sidebar-row-slim" : "sidebar-row"}
             aria-busy={isPendingCreation || isRegeneratingTitle || undefined}
