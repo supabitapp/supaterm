@@ -64,7 +64,10 @@ import {
   pullRequestReviewFreshness,
 } from "@supaterm/client-runtime/pull-request-reviewers";
 import { canReactPullRequestComment } from "@supaterm/client-runtime/pull-request-reactions";
-import { PullRequestResolveThreadButton } from "./PullRequestResolveThreadButton";
+import {
+  PullRequestResolveThreadButton,
+  useResolvingCommentIds,
+} from "./PullRequestResolveThreadButton";
 import {
   PullRequestActorAvatar,
   PullRequestDiffStat,
@@ -256,6 +259,7 @@ function ConversationCard({
   showPath = true,
   reply = false,
   resolveButton = null,
+  editorRef,
 }: {
   event: PullRequestTimelineEvent;
   editable: PullRequestComment | null;
@@ -266,6 +270,7 @@ function ConversationCard({
   /** A reply goes with its conversation, from the card that heads it. */
   reply?: boolean;
   resolveButton?: ReactNode;
+  editorRef?: React.RefCallback<HTMLDivElement>;
 }) {
   const m = useMessages();
   const gt = useGT();
@@ -366,7 +371,7 @@ function ConversationCard({
         </div>
       </div>
       {editing && editable !== null ? (
-        <div className="px-2 pb-2 pt-3">
+        <div ref={editorRef} className="px-2 pb-2 pt-3">
           <PullRequestMarkdownEditor
             value={editable.body}
             cwd={cwd}
@@ -542,6 +547,12 @@ function ReviewThreadEvent({
         )) ||
         (!thread.isResolved && !dismissed)),
   );
+  const [editors, setEditors] = useState(0);
+  const editorRef = (node: HTMLDivElement | null) => {
+    if (!node) return;
+    setEditors((count) => count + 1);
+    return () => setEditors((count) => count - 1);
+  };
   const replyCount = thread.replies.length + thread.moreReplies;
 
   return (
@@ -621,12 +632,14 @@ function ReviewThreadEvent({
             onOpen={onOpen}
             reactions={reactions}
             showPath={false}
+            editorRef={editorRef}
             resolveButton={
               <PullRequestResolveThreadButton
                 environmentId={reactions.environmentId}
                 reference={reactions.reference}
                 detail={detail}
                 thread={thread}
+                editing={editors > 0}
                 onRefresh={reactions.onRefresh}
               />
             }
@@ -642,6 +655,7 @@ function ReviewThreadEvent({
                   onOpen={onOpen}
                   reactions={reactions}
                   showPath={false}
+                  editorRef={editorRef}
                   reply
                 />
               ))}
@@ -964,11 +978,15 @@ export function PullRequestTimelineTab({
     completionScope: pullRequestCompletionScope(detail, environmentId, reference),
     onRefresh,
   };
+  const resolvingComments = useResolvingCommentIds(environmentId, reference, detail);
   const editable = new Map(
     events
       .flatMap((event) => [event, ...(event.thread?.replies ?? [])])
       .flatMap((event) => (event.comment ? [event.comment] : []))
-      .filter((comment) => canEditPullRequestComment(detail, comment))
+      .filter(
+        (comment) =>
+          !resolvingComments.has(comment.id) && canEditPullRequestComment(detail, comment),
+      )
       .map((comment) => [comment.id, comment] as const),
   );
   // Each order has its own position: the same offset would land on other events.

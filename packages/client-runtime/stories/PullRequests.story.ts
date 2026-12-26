@@ -606,6 +606,83 @@ describe("Spec: Pull Requests Mutations, Optimistic State, Persistence, and Scop
       },
     );
 
+    it.effect(
+      "keeps review and overview resolutions independent across refresh and refusal",
+      () => {
+        const thread = { side: "right", isOutdated: false, comments: [], line: null } as const;
+        const review = { ...thread, id: "review", path: "file.ts", isResolved: false };
+        const overview = { ...thread, id: "overview", path: null, isResolved: true };
+        const shown = {
+          reviewThreads: [{ isResolved: true }],
+          overviewThreads: [{ isResolved: false }],
+        };
+        return Story.make({ name: "pr-conversation-resolution", hosts: [ORIGIN_HOST] })(
+          ...connectOrigin({
+            refreshStream: "silent",
+            gateMutations: true,
+            reviewThreads: [review],
+            overviewThreads: [overview],
+          }),
+          PullRequests.openClient(),
+          PullRequests.mount(ORIGIN_HOST, [
+            { kind: "activity", as: "activity", input: ACTION_REFERENCE },
+          ]),
+          PullRequests.mutate(
+            ORIGIN_HOST,
+            "setThreadResolution",
+            { ...ACTION_REFERENCE, threadId: review.id, resolved: true },
+            { fork: "resolve" },
+          ),
+          PullRequests.awaitHostGate(ORIGIN_HOST, "mutation"),
+          PullRequests.mutate(
+            ORIGIN_HOST,
+            "setThreadResolution",
+            { ...ACTION_REFERENCE, threadId: overview.id, resolved: false },
+            { fork: "unresolve", startImmediately: true },
+          ),
+          PullRequests.expectAtom("activity", shown),
+          PullRequests.configureHost(ORIGIN_HOST, {
+            reviewThreads: [{ ...review, commentCount: 2 }],
+          }),
+          PullRequests.refreshAtom("activity", { execute: true }),
+          PullRequests.expectAtom("activity", {
+            ...shown,
+            reviewThreads: [{ isResolved: true, commentCount: 2 }],
+          }),
+          PullRequests.releaseHostGate(ORIGIN_HOST, "mutation"),
+          PullRequests.joinFork(["resolve", "unresolve"]),
+          PullRequests.expectAtom("activity", shown),
+          PullRequests.configureHost(ORIGIN_HOST, {
+            gateMutations: true,
+            failMutation: new PullRequestOperationError({
+              operation: "setThreadResolution",
+              detail: "Refused",
+            }),
+            reviewThreads: [{ ...review, isResolved: true, commentCount: 3 }],
+            overviewThreads: [{ ...overview, isResolved: false }],
+          }),
+          PullRequests.mutate(
+            ORIGIN_HOST,
+            "setThreadResolution",
+            { ...ACTION_REFERENCE, threadId: review.id, resolved: false },
+            { fork: "refused" },
+          ),
+          PullRequests.awaitHostGate(ORIGIN_HOST, "mutation"),
+          PullRequests.refreshAtom("activity", { execute: true }),
+          PullRequests.expectAtom("activity", {
+            reviewThreads: [{ isResolved: false, commentCount: 3 }],
+          }),
+          PullRequests.releaseHostGate(ORIGIN_HOST, "mutation"),
+          PullRequests.joinFork("refused"),
+          PullRequests.expectLastResult("failure"),
+          PullRequests.expectAtom("activity", {
+            ...shown,
+            reviewThreads: [{ isResolved: true, commentCount: 3 }],
+          }),
+        );
+      },
+    );
+
     it.effect("keeps optimistic closed state in checks panel while re-read remains pending", () =>
       Story.make({
         name: "pr-optimistic-checks-panel",
