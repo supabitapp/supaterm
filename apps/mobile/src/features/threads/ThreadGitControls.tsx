@@ -392,7 +392,7 @@ export function useThreadGitMenuDefinition(props: ThreadGitMenuProps): AppBarMen
       ...(!repositoriesOnly && !linkedPrPlan.quickActionDuplicatesLinkedPr
         ? [
             {
-              id: "git-quick-action",
+              id: `git-quick-action:${model.quickAction.action ?? model.quickAction.kind}`,
               title: model.quickAction.label,
               icon: model.quickActionIcon,
               disabled: model.quickAction.disabled,

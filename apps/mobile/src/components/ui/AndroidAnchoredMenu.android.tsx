@@ -163,7 +163,7 @@ export function AndroidAnchoredMenu(props: AndroidAnchoredMenuProps) {
   const { scale, menuWidth: desiredMenuWidth, menuItemHeight } = useAndroidControlSizing();
   const [anchor, setAnchor] = useState<AnchorSnapshot | null>(null);
   const [closing, setClosing] = useState(false);
-  const [path, setPath] = useState<readonly MenuAction[]>([]);
+  const [path, setPath] = useState<readonly string[]>([]);
   const [overlay, setOverlay] = useState<OverlayFrame | null>(null);
   const windowHinge = use(WindowHingeContext);
   const anchorRef = useRef<ViewInstance>(null);
@@ -216,10 +216,22 @@ export function AndroidAnchoredMenu(props: AndroidAnchoredMenuProps) {
     return () => subscription.remove();
   }, [anchor, close, submenuDepth]);
 
-  const parent = path[path.length - 1] ?? null;
-  const levelActions = (parent?.subactions ?? props.actions).filter(
-    (action) => !(action.attributes?.hidden ?? false),
-  );
+  let parent: MenuAction | null = null;
+  let items = props.actions;
+  for (const key of path) {
+    const submenu = items.find((item) => (item.id ?? item.title) === key);
+    if (
+      !submenu?.subactions?.length ||
+      submenu.attributes?.hidden ||
+      submenu.attributes?.disabled
+    ) {
+      reset();
+      break;
+    }
+    parent = submenu;
+    items = submenu.subactions;
+  }
+  const levelActions = items.filter((action) => !(action.attributes?.hidden ?? false));
 
   const local =
     anchor === null || overlay === null
@@ -260,7 +272,7 @@ export function AndroidAnchoredMenu(props: AndroidAnchoredMenuProps) {
   const onPressItem = useCallback(
     (action: MenuAction) => {
       if ((action.subactions?.length ?? 0) > 0) {
-        setPath((current) => [...current, action]);
+        setPath((current) => [...current, action.id ?? action.title]);
         return;
       }
       close();
