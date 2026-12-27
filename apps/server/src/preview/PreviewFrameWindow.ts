@@ -3,6 +3,15 @@ const STALE_AFTER_MS = 2_000;
 export const FRAME_INTERVAL_MS = 33;
 const FRAMES_TO_SWITCH = 2;
 const FRAMES_TO_RAISE_QUALITY = 8;
+export const MAX_VIDEO_BITRATE = 4_000_000;
+// Chromium's encoders ignore anything lower.
+const MIN_VIDEO_BITRATE = 500_000;
+// A smaller frame's transfer time is lost in ack jitter.
+const MIN_RATE_SAMPLE_BYTES = 8_000;
+const RATE_SAMPLE_WEIGHT = 0.35;
+const LINK_SHARE_FOR_VIDEO = 0.8;
+// A reconfigured encoder spends bits settling, so the bitrate only follows a clear change.
+const BITRATE_CHANGE_TO_FOLLOW = 0.3;
 const FULL_FRAME_LEVEL = -1;
 export const MOTION_PROFILES = [
   { scale: 0.5, quality: 50 },
@@ -23,6 +32,8 @@ export const makePreviewFrameWindow = () => {
   let motionLevel = 0;
   let slowFrames = 0;
   let spareFrames = 0;
+  let linkBitsPerSecond = 0;
+  let bitrate = MAX_VIDEO_BITRATE;
   const inFlight: Array<
     | { readonly sentAt: number; readonly kind: "probe" }
     | {
@@ -30,6 +41,7 @@ export const makePreviewFrameWindow = () => {
         readonly kind: "frame";
         readonly level: number;
         readonly probed: boolean;
+        readonly bytes: number;
       }
   > = [];
 
@@ -51,6 +63,23 @@ export const makePreviewFrameWindow = () => {
     }
   };
 
+  const measureLink = (bytes: number, transfer: number) => {
+    const sample = (bytes * 8_000) / transfer;
+    linkBitsPerSecond =
+      linkBitsPerSecond === 0
+        ? sample
+        : linkBitsPerSecond * (1 - RATE_SAMPLE_WEIGHT) + sample * RATE_SAMPLE_WEIGHT;
+    const fitting = Math.min(
+      MAX_VIDEO_BITRATE,
+      Math.max(MIN_VIDEO_BITRATE, linkBitsPerSecond * LINK_SHARE_FOR_VIDEO),
+    );
+    // Either limit is always followed, or a bitrate just short of it could never reach it.
+    const atLimit = fitting === MAX_VIDEO_BITRATE || fitting === MIN_VIDEO_BITRATE;
+    if (atLimit || Math.abs(fitting - bitrate) > bitrate * BITRATE_CHANGE_TO_FOLLOW) {
+      bitrate = fitting;
+    }
+  };
+
   const forgetStale = (now: number) => {
     if (now - lastAckAt <= STALE_AFTER_MS) return;
     pipelineLevel = undefined;
@@ -63,6 +92,8 @@ export const makePreviewFrameWindow = () => {
   return {
     fast: () => pipelineLevel !== undefined,
     motionLevel: () => motionLevel,
+    /** Video bitrate the link carries in real time, estimated from frame transfer times. */
+    bitrate: () => bitrate,
     canSend: (now: number) => {
       forgetStale(now);
       if (inFlight.length === 0) return true;
@@ -71,7 +102,7 @@ export const makePreviewFrameWindow = () => {
       const frames = inFlight.filter((sent) => sent.kind === "frame");
       return frames.length < MAX_FRAMES_IN_FLIGHT && frames.every((frame) => frame.level >= level);
     },
-    beginFrame: (now: number, level: number | null) => {
+    beginFrame: (now: number, level: number | null, bytes: number) => {
       const probe = inFlight.length === 0;
       if (probe) inFlight.push({ sentAt: now, kind: "probe" });
       inFlight.push({
@@ -79,6 +110,7 @@ export const makePreviewFrameWindow = () => {
         kind: "frame",
         level: level ?? FULL_FRAME_LEVEL,
         probed: probe,
+        bytes,
       });
       return probe;
     },
@@ -93,6 +125,9 @@ export const makePreviewFrameWindow = () => {
         return "probe" as const;
       }
       const transfer = roundTrip - latency;
+      if (acked.probed && acked.bytes >= MIN_RATE_SAMPLE_BYTES && transfer > 0) {
+        measureLink(acked.bytes, transfer);
+      }
       if (acked.level === motionLevel) adjustQuality(transfer, acked.probed);
       // One frame does not decide: a late ack is not a slow link, and an empty message
       // whose ack was held up until its image arrived makes a slow link look fast.

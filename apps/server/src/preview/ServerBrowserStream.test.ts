@@ -34,7 +34,7 @@ import * as ServerEnvironment from "../environment/ServerEnvironment.ts";
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
 import * as ManagedPolicy from "../policy/ManagedPolicy.ts";
 import * as PreviewBrowserHost from "./PreviewBrowserHost.ts";
-import { PreviewVideoEncoderError } from "./PreviewVideoEncoder.ts";
+import { type PreviewVideoEncode, PreviewVideoEncoderError } from "./PreviewVideoEncoder.ts";
 import * as ServerBrowser from "./ServerBrowser.ts";
 import { routeLayer } from "./ServerBrowserStream.ts";
 
@@ -368,6 +368,7 @@ it.effect("encodes only frames it sends, and sends images when encoding is slow 
       data: new Uint8Array([0xff, id]),
       ack: Effect.void,
     });
+    let motionLevel: () => number | null = () => 0;
     const opened = yield* Deferred.make<string>();
     const encoding = yield* Queue.unbounded<number>();
     const encoded = yield* Queue.unbounded<void>();
@@ -379,25 +380,30 @@ it.effect("encodes only frames it sends, and sends images when encoding is slow 
       openVideoEncoder: (codec) =>
         Deferred.succeed(opened, codec).pipe(
           Effect.as(
-            Option.some((jpeg: Uint8Array) =>
+            Option.some<PreviewVideoEncode>((jpeg, options) =>
               Queue.offer(encoding, jpeg[1]!).pipe(
                 Effect.andThen(Queue.take(encoded)),
                 Effect.andThen(
                   jpeg[1] === 5
                     ? new PreviewVideoEncoderError({ cause: "crashed" })
-                    : Effect.succeed(new Uint8Array([1, jpeg[1]!])),
+                    : Effect.succeed({
+                        data: new Uint8Array([options.keyFrame ? 1 : 0, jpeg[1]!]),
+                        moved: jpeg[1] === 4,
+                      }),
                 ),
               ),
             ),
           ),
         ),
-      attachViewer: () =>
-        Effect.succeed({
+      attachViewer: (input) => {
+        motionLevel = input.motionLevel;
+        return Effect.succeed({
           output,
           setPaused: () => Effect.void,
           setFrameCap: () => Effect.void,
           input: () => Effect.void,
-        }),
+        });
+      },
     });
     const services = yield* Layer.build(
       HttpRouter.serve(
@@ -436,10 +442,33 @@ it.effect("encodes only frames it sends, and sends images when encoding is slow 
     // Frames 2 and 3 arrive while 1 encodes, so 2 is dropped before it reaches the encoder.
     yield* Queue.offerAll(output, [frame(2), frame(3)]);
     yield* Queue.offer(encoded, undefined);
+    // The first picture goes as a keyframe.
     expect(yield* Queue.take(received)).toEqual([1, 1]);
     expect(yield* Queue.take(encoding)).toBe(3);
     yield* Queue.offer(encoded, undefined);
-    expect(yield* Queue.take(received)).toEqual([1, 3]);
+    expect(yield* Queue.take(received)).toEqual([0, 3]);
+
+    // Video keeps the page's size. A picture that motion left coarse is sent again as a
+    // keyframe once nothing has moved for a while.
+    expect(motionLevel()).toBeNull();
+    yield* Queue.offer(output, frame(4));
+    expect(yield* Queue.take(encoding)).toBe(4);
+    yield* Queue.offer(encoded, undefined);
+    expect(yield* Queue.take(received)).toEqual([0, 4]);
+    yield* TestClock.adjust("200 millis");
+    expect(yield* Queue.take(encoding)).toBe(4);
+    yield* Queue.offer(encoded, undefined);
+    expect(yield* Queue.take(received)).toEqual([1, 4]);
+
+    // A host too slow to encode the full size goes back to smaller pictures.
+    for (const id of [7, 8, 9]) {
+      yield* Queue.offer(output, frame(id));
+      expect(yield* Queue.take(encoding)).toBe(id);
+      yield* TestClock.adjust("40 millis");
+      yield* Queue.offer(encoded, undefined);
+      expect(yield* Queue.take(received)).toEqual([0, id]);
+    }
+    expect(motionLevel()).toBe(0);
 
     // Motion that encodes slower than it arrives goes on as images until the page settles.
     for (const id of [10, 11, 12]) {
@@ -447,7 +476,7 @@ it.effect("encodes only frames it sends, and sends images when encoding is slow 
       expect(yield* Queue.take(encoding)).toBe(id);
       yield* TestClock.adjust("40 millis");
       yield* Queue.offer(encoded, undefined);
-      expect(yield* Queue.take(received)).toEqual([1, id]);
+      expect(yield* Queue.take(received)).toEqual([0, id]);
     }
     yield* Queue.offer(output, frame(13, 0));
     expect(yield* Queue.take(received)).toEqual([0xff, 13]);
