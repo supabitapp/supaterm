@@ -338,6 +338,7 @@ function ThreadListSection(props: {
   readonly pane: "screen" | "sidebar";
   /** For a label that recedes behind the rows under it. */
   readonly quiet?: boolean;
+  readonly shelf?: boolean;
   readonly expanded: boolean;
   readonly disabled?: boolean;
   readonly onToggle: () => void;
@@ -353,6 +354,7 @@ function ThreadListSection(props: {
       accessibilityState={{ disabled: props.disabled, expanded: props.expanded }}
       className={cn(
         "min-h-[44px] flex-row items-center gap-2 android:min-h-[48px]",
+        props.shelf && "pt-3",
         sidebarPane ? THREAD_LIST_SIDEBAR_INSET_CLASS_NAME : THREAD_LIST_SCREEN_INSET_CLASS_NAME,
         sidebarPane && "ios:pr-[10px]",
       )}
@@ -454,6 +456,7 @@ function ThreadListShelfHeader(
       label={label}
       count={props.count}
       pane={props.pane}
+      shelf
       quiet={props.kind !== "active"}
       expanded={props.expanded}
       disabled={props.disabled}
@@ -545,62 +548,63 @@ export const ThreadListGroupHeader = memo(function ThreadListGroupHeader(props: 
   );
 });
 
-const GROUP_RAIL_ELBOW_WIDTH = 8;
-const GROUP_RAIL_RADIUS = 4;
+const GROUP_RAIL_OVERHANG = 24;
+const GROUP_RAIL_RADIUS = 5;
+const SELECTION_CHECKBOX_SIZE = 22;
 
-function ThreadGroupRail(props: {
-  readonly end: boolean;
+interface ThreadGroupRailStyle {
   readonly active: boolean;
   readonly sidebarPane: boolean;
-  readonly projectIconSize: number;
-}) {
+}
+
+function ThreadGroupRail(
+  props: ThreadGroupRailStyle & {
+    readonly metrics: ThreadRowMetrics;
+    readonly segment: "heading" | "through" | "branch" | "end";
+    readonly first?: boolean;
+    readonly last?: boolean;
+  },
+) {
   const color = props.sidebarPane ? "border-drawer-foreground" : "border-foreground";
   const opacity =
     useControlTheme().colorScheme === "dark"
       ? { idle: 0.2, active: 0.4 }
       : THREAD_LIST_GROUP_RAIL_LIGHT_OPACITY;
+  const heading = props.segment === "heading";
+  const overhang = props.first ? GROUP_RAIL_OVERHANG : 0;
+  const elbowHeight = overhang + (props.metrics.titleLineHeight + 1) / 2;
   return (
     <View
       pointerEvents="none"
       importantForAccessibility="no-hide-descendants"
       accessibilityElementsHidden
-      className={props.sidebarPane ? undefined : THREAD_LIST_GROUP_INSETS.railClassName}
+      className={cn(
+        "absolute w-[12px]",
+        heading ? "mt-[10px]" : "left-0",
+        heading && !props.sidebarPane && THREAD_LIST_GROUP_INSETS.railClassName,
+      )}
       style={{
-        position: "absolute",
-        ...(props.sidebarPane ? { left: THREAD_LIST_SIDEBAR_ROW_STYLE.paddingHorizontal } : {}),
-        marginLeft: (props.projectIconSize - 1) / 2,
-        top: 0,
-        bottom: 0,
-        width: GROUP_RAIL_ELBOW_WIDTH,
+        ...(heading && props.sidebarPane
+          ? { left: THREAD_LIST_SIDEBAR_ROW_STYLE.paddingHorizontal }
+          : {}),
+        marginLeft: (props.metrics.projectIconSize - 1) / 2,
+        top: heading ? "50%" : -overhang,
+        bottom: props.last ? -GROUP_RAIL_OVERHANG : 0,
         opacity: props.active ? opacity.active : opacity.idle,
       }}
     >
-      {props.end ? null : (
+      {props.segment !== "end" ? (
         <View
-          className={color}
-          style={{
-            position: "absolute",
-            left: 0,
-            top: "50%",
-            marginTop: -GROUP_RAIL_RADIUS,
-            bottom: 0,
-            borderLeftWidth: 1,
-          }}
+          className={cn("absolute bottom-0 left-0 border-l", color)}
+          style={{ top: props.segment === "branch" ? elbowHeight - GROUP_RAIL_RADIUS : 0 }}
         />
-      )}
-      <View
-        className={color}
-        style={{
-          position: "absolute",
-          left: 0,
-          top: 0,
-          width: GROUP_RAIL_ELBOW_WIDTH,
-          height: "50%",
-          borderLeftWidth: 1,
-          borderBottomWidth: 1,
-          borderBottomLeftRadius: GROUP_RAIL_RADIUS,
-        }}
-      />
+      ) : null}
+      {props.segment === "branch" || props.segment === "end" ? (
+        <View
+          className={cn("border-b border-l", color)}
+          style={{ height: elbowHeight, borderBottomLeftRadius: GROUP_RAIL_RADIUS }}
+        />
+      ) : null}
     </View>
   );
 }
@@ -633,8 +637,7 @@ export const ThreadListThreadGroupHeader = memo(function ThreadListThreadGroupHe
   const gt = useGT();
   const { heading } = props;
   const navigation = useNavigation();
-  const { fontScale } = useWindowDimensions();
-  const projectIconSize = useScaledTextRole("body").fontSize * 1.25 * fontScale;
+  const metrics = useThreadRowMetrics();
   const [customSnoozeOpen, setCustomSnoozeOpen] = useState(false);
   const sidebarPane = props.pane === "sidebar";
   const mutedText = sidebarPane ? "text-drawer-foreground-muted" : "text-foreground-muted";
@@ -642,6 +645,7 @@ export const ThreadListThreadGroupHeader = memo(function ThreadListThreadGroupHe
   const standsOut =
     heading.active ||
     (heading.status !== null && heading.status !== "working" && heading.status !== "waiting");
+  const showsMembers = !heading.collapsed || heading.active;
   const countLabel = `${heading.count}${heading.partial ? "+" : ""}`;
   const pullRequestLabel = `${heading.pullRequestCount}${heading.partial ? "+" : ""}`;
   const done = heading.section === "done";
@@ -760,7 +764,7 @@ export const ThreadListThreadGroupHeader = memo(function ThreadListThreadGroupHe
   return (
     <View
       className={cn(
-        "mt-1 flex-row items-center",
+        "flex-row items-center",
         !sidebarPane && THREAD_LIST_GROUP_INSETS.headingClassName,
       )}
       style={{
@@ -769,10 +773,14 @@ export const ThreadListThreadGroupHeader = memo(function ThreadListThreadGroupHe
       }}
     >
       {heading.group.icon && heading.group.icon.kind !== "emoji" ? (
-        <ThreadGroupTint
-          color={heading.group.icon.color}
-          heading
-          end={heading.collapsed && !heading.active}
+        <ThreadGroupTint color={heading.group.icon.color} heading end={!showsMembers} />
+      ) : null}
+      {showsMembers ? (
+        <ThreadGroupRail
+          segment="heading"
+          active={heading.active}
+          sidebarPane={sidebarPane}
+          metrics={metrics}
         />
       ) : null}
       <Menu
@@ -793,7 +801,7 @@ export const ThreadListThreadGroupHeader = memo(function ThreadListThreadGroupHe
           onPress={() => props.onToggle(heading)}
           style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}
         >
-          <View style={{ width: projectIconSize, alignItems: "center" }}>
+          <View style={{ width: metrics.projectIconSize, alignItems: "center" }}>
             <SymbolView
               name="chevron.down"
               size={12}
@@ -802,7 +810,9 @@ export const ThreadListThreadGroupHeader = memo(function ThreadListThreadGroupHe
               style={{ transform: [{ rotate: heading.collapsed ? "-90deg" : "0deg" }] }}
             />
           </View>
-          {heading.group.icon ? <ThreadGroupIcon icon={heading.group.icon} size={18} /> : null}
+          {heading.group.icon ? (
+            <ThreadGroupIcon icon={heading.group.icon} size={metrics.projectIconSize} />
+          ) : null}
           <Text
             className={cn(
               "min-w-0 flex-1 text-sm font-supaterm-medium",
@@ -2136,7 +2146,7 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
     selectionMode &&
     (rowItemContent.project !== null || keepsIconSpace) &&
     VISIBLE_ROW_LINES.some((line) => layout[line].some((token) => token.id === "projectIcon"));
-  const checkboxSize = replacesProjectIcon ? Math.round(projectIconSize) : 22;
+  const checkboxSize = replacesProjectIcon ? Math.round(projectIconSize) : SELECTION_CHECKBOX_SIZE;
   const selectionCheckbox = selectionMode ? (
     <View
       pointerEvents="none"
@@ -2195,7 +2205,13 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
     <ThreadRowLines
       content={rowItemContent}
       layout={layout}
+      groupRail={
+        grouped
+          ? { active: props.groupActive === true, sidebarPane, end: props.groupEnd === true }
+          : undefined
+      }
       projectIconReplacement={replacesProjectIcon ? selectionCheckbox : undefined}
+      titleLeading={grouped && !replacesProjectIcon ? selectionCheckbox : null}
       error={
         showsError
           ? {
@@ -2253,22 +2269,14 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
   const dimmedCardContent = (
     <View style={syncDimmed ? SYNC_DIMMED_STYLE : undefined}>{cardContent}</View>
   );
-  const groupedCardContent = grouped ? (
-    <View className="pl-2" style={{ marginLeft: metrics.projectIconSize }}>
-      {dimmedCardContent}
-    </View>
-  ) : (
-    dimmedCardContent
-  );
-
   const selectableCardContent =
-    selectionMode && !replacesProjectIcon ? (
+    selectionMode && !grouped && !replacesProjectIcon ? (
       <View className="flex-row items-start gap-3">
         {selectionCheckbox}
-        <View className="min-w-0 flex-1">{groupedCardContent}</View>
+        <View className="min-w-0 flex-1">{dimmedCardContent}</View>
       </View>
     ) : (
-      groupedCardContent
+      dimmedCardContent
     );
 
   const selectionHint = multiSelected ? gt`Deselects this thread.` : gt`Selects this thread.`;
@@ -2326,14 +2334,6 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
     >
       {props.groupColor ? (
         <ThreadGroupTint color={props.groupColor} end={props.groupEnd === true} />
-      ) : null}
-      {grouped ? (
-        <ThreadGroupRail
-          end={props.groupEnd === true}
-          active={props.groupActive === true}
-          sidebarPane={sidebarPane}
-          projectIconSize={projectIconSize}
-        />
       ) : null}
       {sidebarPane ? (
         selectableCardContent
@@ -2673,6 +2673,8 @@ const VISIBLE_ROW_LINES = ["top", "middle", "bottom"] as const;
 export function ThreadRowLines(props: {
   readonly content: ThreadRowItemContent;
   readonly layout: SidebarRowLayout;
+  readonly groupRail?: (ThreadGroupRailStyle & { readonly end: boolean }) | undefined;
+  readonly titleLeading?: ReactNode;
   /** Replaces the project icon in place (e.g. multi-select checkbox without shifting titles). */
   readonly projectIconReplacement?: ReactNode;
   /** A failed run's error, shown on the line under the title. */
@@ -2682,7 +2684,7 @@ export function ThreadRowLines(props: {
   readonly topTrailing?: ReactNode;
   readonly belowTitle?: ReactNode;
 }) {
-  const { content, layout } = props;
+  const { content, layout, groupRail } = props;
   const { metrics } = content;
   const status = props.status ?? null;
   const nodes = new Map<SidebarRowToken, ReactNode>();
@@ -2724,14 +2726,19 @@ export function ThreadRowLines(props: {
   );
   const trailing = slotTime ? itemNode(slotTime) : timeShown ? null : status;
   // Lines under the title start where the title text does.
-  const titleTextInset = layout[titleLine]
-    .slice(
-      0,
-      layout[titleLine].findIndex((token) => token.id === "title"),
-    )
-    .some((token) => token.id === "projectIcon" && (content.project || content.keepsIconSpace))
-    ? metrics.projectIconSize + 8
-    : 0;
+  const titleTextInset = props.titleLeading
+    ? SELECTION_CHECKBOX_SIZE + 8
+    : layout[titleLine]
+          .slice(
+            0,
+            layout[titleLine].findIndex((token) => token.id === "title"),
+          )
+          .some(
+            (token) => token.id === "projectIcon" && (content.project || content.keepsIconSpace),
+          )
+      ? metrics.projectIconSize + 8
+      : 0;
+  const lastLine = lines.bottom ? "bottom" : lines.middle ? "middle" : "top";
   const renderItems = (tokens: ReadonlyArray<SidebarRowToken>, onTitleLine: boolean) =>
     tokens.map((token) => {
       const node = itemNode(token);
@@ -2757,22 +2764,37 @@ export function ThreadRowLines(props: {
     });
   return (
     <>
-      {(["top", "middle", "bottom"] as const).map((line) => {
+      {VISIBLE_ROW_LINES.map((line, index) => {
         const tokens = lines[line];
         if (tokens === null) return null;
         const isTitleLine = line === titleLine;
         const shown =
           line === "top" && slotTime ? tokens.filter((token) => token !== slotTime) : tokens;
         return (
-          <View key={line}>
+          <View key={line} style={groupRail ? { paddingLeft: metrics.projectIconSize } : undefined}>
+            {groupRail && (!groupRail.end || index <= VISIBLE_ROW_LINES.indexOf(titleLine)) ? (
+              <ThreadGroupRail
+                active={groupRail.active}
+                sidebarPane={groupRail.sidebarPane}
+                metrics={metrics}
+                first={line === "top"}
+                last={line === lastLine}
+                segment={isTitleLine ? (groupRail.end ? "end" : "branch") : "through"}
+              />
+            ) : null}
             <View
-              className={cn("flex-row gap-2", isTitleLine ? "items-start" : "mt-1 items-center")}
+              className={cn(
+                "flex-row gap-2",
+                groupRail && "ml-2",
+                isTitleLine ? "items-start" : "mt-1 items-center",
+              )}
               style={{
                 // A kept line holds one line of metadata even when it has nothing to show.
                 minHeight: isTitleLine ? metrics.titleLineHeight : metrics.metadataLineHeight,
                 paddingLeft: isTitleLine ? 0 : titleTextInset,
               }}
             >
+              {isTitleLine ? props.titleLeading : null}
               {line === errorLine && props.error ? (
                 <>
                   <Text className={cn("flex-1 text-xs", props.error.className)} numberOfLines={1}>
@@ -2797,7 +2819,10 @@ export function ThreadRowLines(props: {
               ) : null}
             </View>
             {isTitleLine && props.belowTitle ? (
-              <View className="mt-1" style={{ paddingLeft: titleTextInset }}>
+              <View
+                className={cn("mt-1", groupRail && "ml-2")}
+                style={{ paddingLeft: titleTextInset }}
+              >
                 {props.belowTitle}
               </View>
             ) : null}
