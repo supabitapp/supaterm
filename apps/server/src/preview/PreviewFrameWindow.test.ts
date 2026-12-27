@@ -8,6 +8,7 @@ interface Link {
   readonly latencyMs: number;
   readonly transferMs: number;
   readonly motion?: boolean;
+  readonly frameBytes?: number;
   /** Every nth ack arrives this much later. */
   readonly lateAck?: { readonly every: number; readonly ms: number };
 }
@@ -39,7 +40,8 @@ const makeLink = (link: Link) => {
   };
   const send = () => {
     sent += 1;
-    if (window.beginFrame(now, link.motion ? window.motionLevel() : null)) write(true);
+    const level = link.motion ? window.motionLevel() : null;
+    if (window.beginFrame(now, level, link.frameBytes ?? 0)) write(true);
     write(false);
   };
   const deliverAcks = () => {
@@ -50,6 +52,7 @@ const makeLink = (link: Link) => {
   };
   return {
     motionLevel: window.motionLevel,
+    bitrate: window.bitrate,
     // `replyBacklog` is the most images a reply written at any moment would have waited
     // behind; one frame at a time, as before pipelining, makes it 1.
     stream: (ms: number) => {
@@ -154,4 +157,16 @@ it("still measures a motion frame that takes longer than the idle timeout to arr
   const link = makeLink({ latencyMs: 80, transferMs: 2_500, motion: true });
   link.stream(20_000);
   expect(link.motionLevel()).toBeGreaterThan(0);
+});
+
+it("fits video to what the link carries, and gives it back the full rate on a faster link", () => {
+  // 40 kB in 128 ms is 2.5 Mbit/s; video takes four fifths of it.
+  const link = makeLink({ latencyMs: 60, transferMs: 128, frameBytes: 40_000 });
+  expect(link.bitrate()).toBe(4_000_000);
+  link.stream(5_000);
+  expect(link.bitrate()).toBe(2_000_000);
+  link.idle(400);
+  link.change({ latencyMs: 60, transferMs: 20, frameBytes: 40_000 });
+  link.stream(1_000);
+  expect(link.bitrate()).toBe(4_000_000);
 });

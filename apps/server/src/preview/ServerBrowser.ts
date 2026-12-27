@@ -345,7 +345,8 @@ export class ServerBrowser extends Context.Service<
       readonly quality: number;
       readonly canOperate: boolean;
       readonly paused?: boolean;
-      readonly motionLevel: () => number;
+      /** Null keeps the screencast at full size. */
+      readonly motionLevel: () => number | null;
       readonly relayed: () => boolean;
     }) => Effect.Effect<
       ServerBrowserViewer,
@@ -4221,7 +4222,8 @@ const make = Effect.gen(function* () {
       while (recentFrames[0]! < arrivedAt - SCREENCAST_MOTION_WINDOW_MS) recentFrames.shift();
       if (recentFrames.length >= SCREENCAST_MOTION_FRAMES) {
         const typing = arrivedAt - tab.typedAt <= SCREENCAST_MOTION_WINDOW_MS;
-        const level = typing ? 0 : input.motionLevel();
+        const motion = input.motionLevel();
+        const level = motion === null ? null : typing ? 0 : motion;
         if (requestedLevel !== level) {
           stillNeeded = true;
           void startScreencast(level);
