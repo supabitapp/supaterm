@@ -5,66 +5,27 @@
   "description": "Compare Supaterm and T3 Code on remote access, thread sharing, usage data, and desktop tools.",
   "intro": "Supaterm is a fork of T3 Code. Both let you run agents like Claude Code and Codex on your own machines, review diffs, and approve work from your phone.",
   "upstreamDocs": "https://github.com/pingdotgg/t3code/blob/fa0ad82bbc8b50dcec93f6699048fa50f9033769/docs/user/",
-  "sections": [
+  "differences": [
     {
-      "title": "Supaterm adds",
-      "items": [
-        {
-          "title": "Encrypted Relay",
-          "text": "Pair your phone with a QR code or four words. The connection is end-to-end encrypted, with no Supaterm account to create.",
-          "sources": ["/docs/remote-access"]
-        },
-        {
-          "title": "Codex Micro",
-          "text": "Follow six threads on a macro keyboard. Each key lights up with its thread’s status. Press it to open the conversation.",
-          "sources": ["/docs/codex-micro"]
-        },
-        {
-          "title": "SidePulse",
-          "text": "See when an agent needs you without switching windows. SidePulse Pro shows the most urgent thread status on its LEDs.",
-          "sources": ["/docs/sidepulse"]
-        }
-      ]
+      "topic": "Thread links (Labs)",
+      "supaterm": "Open a thread on several devices with a view-only link or one that lets you control the agent.",
+      "docs": "/docs/share-links",
+      "upstream": "Share a thread with one guest. You approve or dismiss each message they suggest.",
+      "source": "guest-links.md"
     },
     {
-      "title": "What changes",
-      "items": [
-        {
-          "title": "Thread links",
-          "text": "Supaterm links let you view or control a thread across devices. T3 Code guests can suggest messages for your approval. Both features are in Labs.",
-          "sources": ["/docs/share-links", "guest-links.md"]
-        },
-        {
-          "title": "Usage data",
-          "text": "Supaterm collects no product usage data. T3 Code defaults to Minimal, which excludes prompts, replies, and file contents. You can turn it off.",
-          "sources": ["/docs/telemetry", "telemetry.md"]
-        },
-        {
-          "title": "Grok Build",
-          "text": "Supaterm runs the Grok CLI and keeps Cursor as a separate provider. T3 Code runs Grok Build through the bundled Cursor SDK.",
-          "sources": ["/docs/install#providers", "providers-grok.md"]
-        }
-      ]
+      "topic": "Usage data",
+      "supaterm": "Supaterm collects no product usage data.",
+      "docs": "/docs/telemetry",
+      "upstream": "Minimal telemetry is on by default. It excludes prompts, replies, and file contents. You can turn it off.",
+      "source": "telemetry.md"
     },
     {
-      "title": "Only in T3 Code",
-      "items": [
-        {
-          "title": "T3 Connect",
-          "text": "Sign in on a new device to see all the machines on your account. Both apps also let you pair directly over a local network.",
-          "sources": ["remote-access.md"]
-        },
-        {
-          "title": "SnapShots",
-          "text": "Press a shortcut to attach a desktop window to your draft. You can include the app’s text and controls when available.",
-          "sources": ["snap-shot.md"]
-        },
-        {
-          "title": "Custom frontends",
-          "text": "Load your own build of the interface in the desktop app. You can try an agent’s changes while your servers and agents keep running.",
-          "sources": ["custom-frontends.md"]
-        }
-      ]
+      "topic": "Grok Build",
+      "supaterm": "Run Grok Build through the Grok CLI. Cursor is a separate provider.",
+      "docs": "/docs/install#providers",
+      "upstream": "Run Grok Build through the bundled Cursor SDK.",
+      "source": "providers-grok.md"
     }
   ]
 }

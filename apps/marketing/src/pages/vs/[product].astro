@@ -1,6 +1,9 @@
 ---
-import { boltGlyphSvg } from "@supaterm/brand/svg";
-import { ArrowRight, ArrowUpRight, iconSvgElements } from "@supaterm/icons/nodes";
+import { ArrowDown, ArrowRight, ArrowUpRight, Expand, Lock, iconSvgElements } from "@supaterm/icons/nodes";
+import { Image } from "astro:assets";
+import desktop from "../../assets/app-desktop.webp";
+import keyboard from "../../assets/device-codex-micro.webp";
+import sidePulse from "../../assets/device-sidepulse.webp";
 import comparison from "../../data/comparison.json";
 import Layout from "../../layouts/Layout.astro";
 import { SITE_COLORS } from "../../lib/site";
@@ -9,8 +12,29 @@ export function getStaticPaths() {
   return [{ params: { product: comparison.slug } }];
 }
 
-const { product, date, description, intro, sections, upstreamDocs } = comparison;
+const { product, date, description, intro, differences, upstreamDocs } = comparison;
 const comparedOn = new Date(date).toLocaleDateString("en-US", { dateStyle: "long", timeZone: "UTC" });
+const additions = [
+  {
+    title: "Encrypted Relay",
+    href: "/docs/remote-access",
+    text: "Pair your phone with a QR code or four words. The connection is end-to-end encrypted, with no Supaterm account to create.",
+  },
+  {
+    title: "Codex Micro",
+    href: "/docs/codex-micro",
+    text: "Follow six threads on a macro keyboard. Each key lights up with its thread’s status. Press it to open the conversation.",
+    image: keyboard,
+    alt: "Six agent keys lit up in different colors on a Codex Micro keyboard",
+  },
+  {
+    title: "SidePulse",
+    href: "/docs/sidepulse",
+    text: "See when an agent needs you without switching windows. The LEDs on SidePulse Pro show the most urgent status across your threads.",
+    image: sidePulse,
+    alt: "SidePulse Pro glowing cyan in a MacBook Pro’s SD card slot",
+  },
+];
 ---
 
 <Layout colors={SITE_COLORS} title={`Supaterm vs ${product}`} description={description}>
@@ -18,68 +42,114 @@ const comparedOn = new Date(date).toLocaleDateString("en-US", { dateStyle: "long
     <header>
       <div class="section-head">
         <div class="eyebrow">Compared <time datetime={date}>{comparedOn}</time></div>
-        <h1 class="display">Supaterm <span>vs</span> {product}</h1>
+        <h1 class="display">Supaterm <span>vs {product}</span></h1>
         <p>{intro}</p>
+        <div class="actions">
+          <a class="btn btn-primary" href="/download">Download Supaterm</a>
+          <a class="btn btn-ghost" href="#changes">
+            Compare
+            <svg width="14" height="14" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true" set:html={iconSvgElements(ArrowDown)} />
+          </a>
+        </div>
       </div>
-      <div class="fork" aria-hidden="true">
-        <div class="dot-grid"></div>
-        <svg viewBox="0 0 400 160" fill="var(--bg)" stroke="currentColor" stroke-width="2">
-          <path d="M0 116H400" />
-          <path class="branch" d="M112 116C174 116 158 44 220 44H310" fill="none" />
-          {[40, 112, 184, 256, 328].map((x) => <circle cx={x} cy="116" r="6" />)}
-          <circle class="branch" cx="240" cy="44" r="6" />
-          <foreignObject x="310" y="16" width="56" height="56" stroke="none">
-            <div class="bolt" set:html={boltGlyphSvg("currentColor", 0.1)} />
-          </foreignObject>
-        </svg>
-      </div>
+      <a class="preview" href={desktop.src} aria-label="View the Supaterm desktop screenshot at full size">
+        <div class="dot-grid" aria-hidden="true"></div>
+        <img
+          src={desktop.src}
+          alt="Supaterm with a coding agent explaining a React fix alongside its pull request"
+          width={desktop.width}
+          height={desktop.height}
+          fetchpriority="high"
+        />
+        <span>
+          <svg width="16" height="16" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true" set:html={iconSvgElements(Expand)} />
+        </span>
+      </a>
     </header>
 
-    <div class="columns">
-      {sections.map((section) => (
-        <section style={{ "--rows": section.items.length + 1 }}>
-          <h2 class="display">{section.title}</h2>
-          {section.items.map((item) => (
-            <article>
-              <h3>{item.title}</h3>
-              <p>{item.text}</p>
-              <div class="sources">
-                {item.sources.map((source) => {
-                  const local = source.startsWith("/");
-                  const name = local ? "Supaterm" : product;
-                  const label = item.sources.length === 1 ? "Read the docs" : name;
-                  return (
-                    <a href={local ? source : upstreamDocs + source} aria-label={`${label} for ${item.title}`}>
-                      {label}
-                      <svg width="14" height="14" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true" set:html={iconSvgElements(local ? ArrowRight : ArrowUpRight)} />
-                    </a>
-                  );
-                })}
-              </div>
-            </article>
-          ))}
-        </section>
-      ))}
-    </div>
+    <section>
+      <h2 class="display">What Supaterm adds</h2>
+      <div class="additions">
+        {additions.map((item) => (
+          <article>
+            <div class="visual">
+              {item.image ? (
+                <Image
+                  src={item.image}
+                  alt={item.alt}
+                  widths={[480, 800, item.image.width]}
+                  sizes="(max-width: 820px) min(620px, 100vw - 40px), min(380px, 33vw)"
+                  quality={88}
+                  loading="lazy"
+                />
+              ) : (
+                <svg class="relay" viewBox="0 0 360 200" role="img" aria-label="An encrypted connection between your phone and computer">
+                  <g fill="var(--bg)" stroke="var(--fg-dim)" stroke-width="1.5">
+                    <rect x="34" y="52" width="52" height="96" rx="10" />
+                    <path d="M54 59h12M53 141h14" stroke-linecap="round" />
+                    <rect x="222" y="63" width="106" height="68" rx="6" />
+                    <path d="M214 132h122q0 6-8 6H222q-8 0-8-6Z" />
+                  </g>
+                  {["var(--warn)", "var(--accent)", "var(--fg-muted)"].map((color, row) => (
+                    <g transform={`translate(0 ${84 + row * 15})`} fill={color}>
+                      <circle cx="45" r="2.5" />
+                      <circle cx="236" r="2.5" />
+                      <path d="M53 0h20M245 0h54" stroke="var(--fg-dim)" stroke-width="3" stroke-linecap="round" />
+                    </g>
+                  ))}
+                  <path d="M87 100h134" stroke="var(--warn)" stroke-dasharray="3 5" stroke-linecap="round" />
+                  <circle cx="154" cy="100" r="21" fill="var(--bg)" stroke="var(--warn)" />
+                  <svg x="143" y="89" width="22" height="22" viewBox="0 0 24 24" fill="var(--warn)" set:html={iconSvgElements(Lock)} />
+                </svg>
+              )}
+            </div>
+            <h3>
+              <a href={item.href}>
+                {item.title}
+                <svg width="16" height="16" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true" set:html={iconSvgElements(ArrowRight)} />
+              </a>
+            </h3>
+            <p>{item.text}</p>
+          </article>
+        ))}
+      </div>
+    </section>
 
-    <div class="actions">
-      <a class="btn btn-primary btn-lg" href="/download">Download Supaterm</a>
-      <a class="btn btn-ghost btn-lg" href="/features">Explore features</a>
-    </div>
+    <section id="changes">
+      <h2 class="display"><a class="title-link" href="#changes">What changes</a></h2>
+      {differences.map((row) => (
+        <article class="difference">
+          <h3>{row.topic}</h3>
+          <div>
+            <a href={row.docs} aria-label={`Supaterm docs for ${row.topic}`}>
+              Supaterm
+              <svg width="14" height="14" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true" set:html={iconSvgElements(ArrowRight)} />
+            </a>
+            <p>{row.supaterm}</p>
+          </div>
+          <div>
+            <a href={upstreamDocs + row.source} aria-label={`${product} docs for ${row.topic}`}>
+              {product}
+              <svg width="14" height="14" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true" set:html={iconSvgElements(ArrowUpRight)} />
+            </a>
+            <p>{row.upstream}</p>
+          </div>
+        </article>
+      ))}
+    </section>
   </div>
 </Layout>
 
 <style>
   .comparison {
-    padding-block: 72px 96px;
+    padding-block: clamp(48px, 6vw, 88px) 96px;
   }
 
   header {
-    display: flex;
+    display: grid;
+    grid-template-columns: 1fr 1.45fr;
     align-items: center;
-    justify-content: space-between;
-    gap: 32px;
-    margin-bottom: 64px;
+    gap: clamp(32px, 5vw, 72px);
   }
 
   .section-head {
@@ -87,11 +157,12 @@ const comparedOn = new Date(date).toLocaleDateString("en-US", { dateStyle: "long
   }
 
   .section-head h1 {
-    font-size: clamp(32px, 5vw, 64px);
+    font-size: clamp(52px, 5vw, 76px);
   }
 
   h1 span {
-    color: var(--fg-dim);
+    display: block;
+    color: var(--fg-muted);
   }
 
   p {
@@ -99,119 +170,170 @@ const comparedOn = new Date(date).toLocaleDateString("en-US", { dateStyle: "long
     text-wrap: pretty;
   }
 
-  .fork {
+  .actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-top: 28px;
+  }
+
+  .preview {
     --dot-size: 3px;
-    --grid-fade: radial-gradient(ellipse, black 20%, transparent 72%);
+    --grid-fade: radial-gradient(ellipse, black 48%, transparent 72%);
     position: relative;
-    flex: 0 0 36%;
-    color: var(--fg-dim);
+    cursor: zoom-in;
   }
 
   .dot-grid {
-    inset: -40% -24px;
+    inset: -22% -12%;
   }
 
-  .fork > svg {
+  .preview img {
     position: relative;
-    mask-image: linear-gradient(to right, transparent, black 16% 86%, transparent);
+    width: 100%;
+    height: auto;
+    border-radius: 12px;
+    box-shadow: 0 0 0 1px var(--border-strong), 0 24px 54px -20px rgb(0 0 0 / 60%);
   }
 
-  .branch,
-  .bolt {
-    color: var(--warn);
+  .preview span {
+    position: absolute;
+    bottom: 12px;
+    right: 12px;
+    padding: 9px;
+    border-radius: 8px;
+    background: var(--surface);
+    border: 1px solid var(--border-strong);
   }
 
-  .bolt {
-    filter: drop-shadow(0 0 8px color-mix(in srgb, var(--warn) 45%, transparent));
-  }
-
-  .columns {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 20px;
+  .preview:is(:hover, :focus-visible) span {
+    background: var(--fg);
+    color: var(--bg);
   }
 
   section {
-    display: grid;
-    grid-row: span var(--rows);
-    grid-template-rows: subgrid;
-    gap: 12px;
+    margin-top: clamp(64px, 7vw, 96px);
+    scroll-margin-top: 88px;
   }
 
   h2 {
-    font-size: 26px;
-    margin-bottom: 10px;
+    font-size: clamp(30px, 3vw, 40px);
+    margin-bottom: 32px;
   }
 
-  article {
-    display: flex;
-    flex-direction: column;
-    padding: 22px 24px 10px;
-    background: var(--surface);
-    border: 1px solid var(--border);
+  .additions,
+  .difference {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 28px;
+  }
+
+  .visual {
+    aspect-ratio: 1.5;
+    background: var(--sidebar);
     border-radius: 12px;
-    font-size: 15px;
+    overflow: hidden;
+    border: 1px solid var(--border);
+    margin-bottom: 16px;
+  }
+
+  .visual img,
+  .relay {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  .relay {
+    background: radial-gradient(ellipse at 43% 50%, color-mix(in srgb, var(--warn) 12%, transparent), transparent 68%);
   }
 
   h3 {
-    margin-bottom: 6px;
-    font-size: 17px;
+    font-size: 20px;
     font-weight: 550;
-    letter-spacing: -0.015em;
+    letter-spacing: -0.02em;
   }
 
-  .sources {
-    display: flex;
-    gap: 18px;
-    margin-top: auto;
-    padding-top: 8px;
-  }
-
-  .sources a {
+  article a {
     display: inline-flex;
-    gap: 6px;
     align-items: center;
-    min-height: 44px;
-    font-size: 13px;
-    color: var(--fg-muted);
+    gap: 8px;
   }
 
-  .sources a:hover {
-    color: var(--fg);
+  article a:hover {
     text-decoration: underline;
-    text-underline-offset: 3px;
+    text-underline-offset: 4px;
   }
 
-  .actions {
-    display: flex;
-    justify-content: center;
-    flex-wrap: wrap;
-    gap: 12px;
-    margin-top: 56px;
+  article a svg {
+    color: var(--fg-dim);
   }
 
-  @media (max-width: 860px) {
+  article p {
+    margin-top: 6px;
+    font-size: 16px;
+  }
+
+  .difference {
+    grid-template-columns: 0.65fr 1fr 1fr;
+    gap: 48px;
+    border-top: 1px solid var(--border);
+    padding-block: 24px;
+  }
+
+  .difference a {
+    font-size: 15px;
+    font-weight: 550;
+  }
+
+  @media (max-width: 900px) {
+    .actions {
+      gap: 8px;
+    }
+
+    .actions .btn {
+      padding-inline: 12px;
+    }
+  }
+
+  @media (max-width: 820px) {
     .comparison {
       max-width: 660px;
-      padding: 48px 20px 64px;
+      padding: 44px 20px 64px;
     }
 
-    header {
-      margin-bottom: 40px;
-    }
-
-    .fork {
-      display: none;
-    }
-
-    .columns {
+    header,
+    .additions,
+    .difference {
       grid-template-columns: 1fr;
-      gap: 40px;
     }
 
-    section {
-      grid-row: auto;
-      grid-template-rows: auto;
+    .section-head h1 {
+      font-size: clamp(32px, 9.6vw, 56px);
+    }
+
+    h1 span {
+      display: inline;
+    }
+
+    .dot-grid {
+      inset-block: -32px;
+    }
+
+    .additions {
+      gap: 36px;
+    }
+
+    article a {
+      min-height: 44px;
+    }
+
+    article p {
+      margin-top: 0;
+    }
+
+    .difference {
+      gap: 12px;
     }
   }
 </style>
