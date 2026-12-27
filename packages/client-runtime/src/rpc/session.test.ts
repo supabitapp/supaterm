@@ -1,5 +1,6 @@
 import { EnvironmentId } from "@supaterm/contracts/baseSchemas";
 import { ORCHESTRATION_PROTOCOL_VERSION } from "@supaterm/contracts/environment";
+import { DEFAULT_IROH_RELAY_URLS } from "@supaterm/contracts/relay";
 import { WS_METHODS } from "@supaterm/contracts/rpc";
 import {
   ServerConfig,
@@ -147,7 +148,7 @@ describe("RpcSessionFactory", () => {
         expect(yield* Queue.take(updates)).toEqual(config);
         const advertisement = {
           relayEndpoint: `https://${"11".repeat(16)}.${"22".repeat(16)}.relay.supaterm.alt/`,
-          relayUrl: "wss://custom.example.test",
+          irohRelayUrls: DEFAULT_IROH_RELAY_URLS,
         };
         yield* publishConfigEvents(socket, [
           { version: 1, type: "relayAdvertisementUpdated", payload: advertisement },
@@ -162,7 +163,7 @@ describe("RpcSessionFactory", () => {
         ]);
         const withdrawn = yield* Queue.take(updates);
         expect(withdrawn.environment).not.toHaveProperty("relayEndpoint");
-        expect(withdrawn.environment).not.toHaveProperty("relayUrl");
+        expect(withdrawn.environment).not.toHaveProperty("irohRelayUrls");
         expect(yield* session.subscribeServerConfig({}).pipe(Stream.runHead)).toMatchObject({
           _tag: "Some",
           value: { type: "snapshot", config: withdrawn },

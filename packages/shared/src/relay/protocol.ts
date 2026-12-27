@@ -1,5 +1,4 @@
 import { ed25519 } from "@noble/curves/ed25519.js";
-import { sha256 } from "@noble/hashes/sha2.js";
 import { bytesToHex, hexToBytes } from "@noble/hashes/utils.js";
 import * as Schema from "effect/Schema";
 
@@ -23,7 +22,6 @@ export const decodeBase64 = (value: string): Uint8Array<ArrayBuffer> => {
   );
 };
 export const relayPublicKey = (secret: Uint8Array) => ed25519.getPublicKey(secret);
-export const relayEndpointId = (publicKey: Uint8Array) => bytesToHex(sha256(publicKey));
 export const relayHttpBaseUrl = (publicKey: Uint8Array) => {
   const hex = bytesToHex(publicKey);
   return `https://${hex.slice(0, 32)}.${hex.slice(32)}${suffix}/`;

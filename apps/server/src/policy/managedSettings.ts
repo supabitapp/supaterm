@@ -43,7 +43,7 @@ const ENVIRONMENT_OVERRIDDEN_KEYS: ReadonlySet<string> = new Set(["observability
  * Settings of features this build no longer has. A deployed policy may still manage one, and
  * rejecting the file over it would stop every server it covers, so its entries are skipped.
  */
-const RETIRED_KEYS: ReadonlySet<string> = new Set(["tailnet"]);
+const RETIRED_KEYS: ReadonlySet<string> = new Set(["tailnet", "publicRelayUrl"]);
 
 /**
  * Settings another one overrides when it is set: `worktreeCleanup`, also per project, wins over

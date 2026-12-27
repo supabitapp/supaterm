@@ -2,12 +2,6 @@ import * as Schema from "effect/Schema";
 
 import { ForwardCompatibleOptional } from "./baseSchemas.ts";
 
-/**
- * Clients through v26.12 save how to reach a relay host only when it also names the WebSocket
- * relay they fell back to. Hosts keep naming it for them, and nothing here reads it.
- */
-export const RETIRED_RELAY_URL = "wss://relay.supaterm.com";
-
 export const DEFAULT_IROH_RELAY_URLS: IrohRelayUrls = [
   "https://iroh.supaterm.com/",
   "https://iroh-us.supaterm.com/",
@@ -108,14 +102,12 @@ export type RelayHostState = typeof RelayHostState.Type;
 export const RelayHostStatus = Schema.Struct({
   state: RelayHostState,
   relayEndpoint: Schema.optionalKey(Schema.String),
-  relayUrl: Schema.optionalKey(Schema.String),
   irohRelayUrls: ForwardCompatibleOptional(IrohRelayUrls),
 });
 export type RelayHostStatus = typeof RelayHostStatus.Type;
 
 export const RelayConnectionInfo = Schema.Struct({
   relayEndpoint: Schema.String,
-  relayUrl: Schema.optionalKey(Schema.String),
   irohRelayUrls: ForwardCompatibleOptional(IrohRelayUrls),
 });
 export type RelayConnectionInfo = typeof RelayConnectionInfo.Type;
@@ -124,14 +116,12 @@ type RelayAdvertisementFields = Partial<RelayConnectionInfo>;
 
 export function relayAdvertisementFrom({
   relayEndpoint,
-  relayUrl,
   irohRelayUrls,
 }: RelayAdvertisementFields): RelayConnectionInfo | null {
   return relayEndpoint === undefined
     ? null
     : {
         relayEndpoint,
-        ...(relayUrl === undefined ? {} : { relayUrl }),
         ...(irohRelayUrls === undefined ? {} : { irohRelayUrls }),
       };
 }
@@ -140,7 +130,7 @@ export function withRelayAdvertisement<T extends RelayAdvertisementFields>(
   value: T,
   advertisement: RelayConnectionInfo | null,
 ) {
-  const { relayEndpoint: _endpoint, relayUrl: _url, irohRelayUrls: _iroh, ...rest } = value;
+  const { relayEndpoint: _endpoint, irohRelayUrls: _iroh, ...rest } = value;
   return { ...rest, ...advertisement };
 }
 

@@ -11,7 +11,6 @@ import {
   connectionRoutes,
   isLearned,
   pendingRouteOrder,
-  relayPathIsDirect,
   usableRoutes,
   connectionRouteLatencyLabel,
   type ConnectionRouteLatency,
@@ -268,7 +267,7 @@ function RouteRow(props: {
       : environmentSession.routeLatencyAtoms(route, props.inUse).latencyAtom,
   );
   const latency = props.unused ? "" : connectionRouteLatencyLabel(measured, messages);
-  const direct = relayPathIsDirect(via);
+  const direct = via === "direct";
   const detail =
     address === null
       ? isLearned(route)

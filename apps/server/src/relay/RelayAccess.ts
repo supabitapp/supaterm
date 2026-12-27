@@ -1,7 +1,6 @@
 import {
   effectiveIrohRelayUrls,
   RelayPreparationError,
-  RETIRED_RELAY_URL,
   type IrohRelayUrls,
   type RelayConnectionInfo,
   type RelayHostStatus,
@@ -59,7 +58,6 @@ const advertisementOf = (host: HostState) =>
     ? null
     : {
         relayEndpoint: host.reach.address,
-        relayUrl: RETIRED_RELAY_URL,
         irohRelayUrls: host.reach.relayUrls,
       };
 

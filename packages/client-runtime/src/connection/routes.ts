@@ -17,8 +17,11 @@ import {
   type RelayConnectionInfo,
 } from "@supaterm/contracts/relay";
 import type { ServerConfig, ServerIrohEndpoints } from "@supaterm/contracts/server";
-import type { RelayVia } from "@supaterm/shared/relay/loopbackPool";
-import { canonicalRelayAddress, isRelayAddress } from "@supaterm/shared/relay/protocol";
+import {
+  canonicalRelayAddress,
+  isRelayAddress,
+  relayAddressOf,
+} from "@supaterm/shared/relay/protocol";
 import * as Equal from "effect/Equal";
 import * as Option from "effect/Option";
 
@@ -402,9 +405,6 @@ export function connectionRouteLabelText(route: ConnectionRoute, resolve: M = mS
   }
 }
 
-/** Whether a relay route's doorway has left its relay for a direct path. */
-export const relayPathIsDirect = (via: RelayVia | undefined) => via === "direct";
-
 export function connectionRouteAddress(route: ConnectionRoute): string | null {
   if (route.target._tag === "SshConnectionTarget") {
     const profile = Option.getOrNull(route.profile);
@@ -431,14 +431,8 @@ export type ConnectionRouteAdvertisements = ReturnType<typeof advertisedConnecti
 
 function validatedRelayAdvertisement(value: RelayConnectionInfo | null | undefined) {
   if (value === undefined || value === null) return value;
-  try {
-    const relayEndpoint = canonicalRelayAddress(value.relayEndpoint);
-    return relayEndpoint === null
-      ? undefined
-      : { relayEndpoint, irohRelayUrls: value.irohRelayUrls };
-  } catch {
-    return undefined;
-  }
+  const relayEndpoint = relayAddressOf(value.relayEndpoint);
+  return relayEndpoint === null ? undefined : { relayEndpoint, irohRelayUrls: value.irohRelayUrls };
 }
 
 type ValidatedRelayAdvertisement = ReturnType<typeof validatedRelayAdvertisement>;
@@ -448,20 +442,12 @@ export function advertisedIrohRelayUrls(
   httpBaseUrl: string,
   descriptor: Pick<ExecutionEnvironmentDescriptor, "relayEndpoint" | "irohRelayUrls">,
 ): IrohRelayUrls | undefined {
-  const identity = relayIdentity(httpBaseUrl);
+  const identity = relayAddressOf(httpBaseUrl);
   const relay = validatedRelayAdvertisement(relayAdvertisementFrom(descriptor));
   return identity !== null && relay?.relayEndpoint === identity ? relay.irohRelayUrls : undefined;
 }
 
 const advertisedRouteKey = (url: string) => canonicalRelayAddress(url) ?? url.replace(/\/+$/, "");
-
-function relayIdentity(address: string): string | null {
-  try {
-    return canonicalRelayAddress(address);
-  } catch {
-    return null;
-  }
-}
 
 export function mergeLearnedRoutes(input: {
   readonly entry: ConnectionCatalogEntry;
@@ -583,13 +569,13 @@ function withIrohRoute(
 ): ConnectionRoute {
   const profile = Option.getOrNull(route.profile);
   if (profile?._tag !== "BearerConnectionProfile") return route;
-  const identity = relayIdentity(profile.httpBaseUrl);
+  const identity = relayAddressOf(profile.httpBaseUrl);
   if (identity === null) return route;
   const saved = profile.iroh;
   const relayUrls =
     (relay?.relayEndpoint === identity ? relay.irohRelayUrls : undefined) ?? saved?.relayUrls;
   if (relayUrls === undefined) return route;
-  const own = endpoints && relayIdentity(endpoints.address) === identity ? endpoints : undefined;
+  const own = endpoints && relayAddressOf(endpoints.address) === identity ? endpoints : undefined;
   const directAddrs =
     endpoints === undefined
       ? (saved?.directAddrs ?? [])
@@ -676,7 +662,7 @@ export function credentialAllowsAddress(credential: ConnectionRoute, httpBaseUrl
     return false;
   }
   if (isLocalLoopbackHost(url.hostname)) return true;
-  if (connectionRouteKind(credential) === "relay") return relayIdentity(url.href) !== null;
+  if (connectionRouteKind(credential) === "relay") return isRelayAddress(url.href);
   if (url.protocol !== "http:") return true;
   return plainHttpAllowed(
     [credential],
@@ -694,7 +680,9 @@ export function usableRoutes(entry: ConnectionCatalogEntry): ReadonlyArray<Conne
 /** The relay host a relay route's tunnel reaches, or null for any other route. */
 export function relayRouteIdentity(route: ConnectionRoute): string | null {
   const address = routeHttpBaseUrl(route);
-  return address === null || connectionRouteKind(route) !== "relay" ? null : relayIdentity(address);
+  return address === null || connectionRouteKind(route) !== "relay"
+    ? null
+    : relayAddressOf(address);
 }
 
 export interface ReportedEndpoint {

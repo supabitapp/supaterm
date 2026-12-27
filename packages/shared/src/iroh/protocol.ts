@@ -1,7 +1,8 @@
+import { sha256 } from "@noble/hashes/sha2.js";
 import { bytesToHex } from "@noble/hashes/utils.js";
 import { IrohJoinFailure } from "@supaterm/contracts/relay";
 import * as Schema from "effect/Schema";
-import { parseRelayAddress, relayEndpointId } from "../relay/protocol.ts";
+import { parseRelayAddress } from "../relay/protocol.ts";
 
 export const IROH_HELPER_PROTOCOL_VERSION = 1;
 
@@ -155,7 +156,8 @@ export function relayStableLoopbackPort(address: string): number | undefined {
   try {
     const publicKey = parseRelayAddress(address);
     if (publicKey === null) return undefined;
-    return 40000 + (Number.parseInt(relayEndpointId(publicKey).slice(0, 4), 16) % 20000);
+    const digest = sha256(publicKey);
+    return 40000 + (new DataView(digest.buffer, digest.byteOffset).getUint16(0) % 20000);
   } catch {
     return undefined;
   }

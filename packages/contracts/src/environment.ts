@@ -284,7 +284,6 @@ export const ExecutionEnvironmentDescriptor = Schema.Struct({
   /** Highest migration this server's database holds; absent on older servers. */
   databaseMigration: Schema.optionalKey(Schema.Int),
   relayEndpoint: Schema.optionalKey(Schema.String),
-  relayUrl: Schema.optionalKey(Schema.String),
   /** The relays this host is reached through. */
   irohRelayUrls: ForwardCompatibleOptional(IrohRelayUrls),
   alwaysOn: Schema.optionalKey(Schema.Boolean),

@@ -36,6 +36,7 @@ import {
   PullRequestSubscribeRefreshesInput,
   PullRequestSummary,
 } from "@supaterm/contracts/pullRequest";
+import { DEFAULT_IROH_RELAY_URLS } from "@supaterm/contracts/relay";
 import { CALM_HOST_PRESSURE } from "@supaterm/contracts/resourceTelemetry";
 import { ReviewDiffPreviewInput, ReviewDiffPreviewResult } from "@supaterm/contracts/review";
 import { WS_METHODS } from "@supaterm/contracts/rpc";
@@ -697,7 +698,7 @@ const measureClientStreamAcks = Effect.fn("WireEfficiency.measureClientStreamAck
         const pressure = { ...CALM_HOST_PRESSURE, cpu: "elevated" as const };
         const advertisement = {
           relayEndpoint: `https://${"11".repeat(16)}.${"22".repeat(16)}.relay.supaterm.alt/`,
-          relayUrl: "wss://custom.example.test",
+          irohRelayUrls: DEFAULT_IROH_RELAY_URLS,
         };
         socket.sendChunk(configRequest.id, [
           { version: 1, type: "relayAdvertisementUpdated", payload: advertisement },

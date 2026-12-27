@@ -56,7 +56,7 @@ import {
 import type { ProjectEntry } from "@supaterm/contracts/project";
 import { ProviderDriverKind, ProviderInstanceId } from "@supaterm/contracts/providerInstance";
 import { PullRequestDiffResult, type PullRequestDiffInput } from "@supaterm/contracts/pullRequest";
-import type { RelayConnectionInfo } from "@supaterm/contracts/relay";
+import { DEFAULT_IROH_RELAY_URLS, type RelayConnectionInfo } from "@supaterm/contracts/relay";
 import {
   CALM_HOST_PRESSURE,
   type HostPressure,
@@ -1341,7 +1341,7 @@ const runModeBenchmark = Effect.fn("wireBench.runModeBenchmark")(function* (
       );
       const relay = {
         relayEndpoint: `https://${"11".repeat(16)}.${"22".repeat(16)}.relay.supaterm.alt/`,
-        relayUrl: "wss://relay.example.test",
+        irohRelayUrls: DEFAULT_IROH_RELAY_URLS,
       };
       yield* Queue.offerAll(advertisements, [relay, relay, null]);
       const relayUpdates = yield* collectUntil(

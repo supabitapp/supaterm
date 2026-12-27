@@ -26,7 +26,6 @@ import {
   connectionRouteKind,
   connectionRouteLabelText,
   connectionRoutes,
-  relayPathIsDirect,
   isLearned,
   pendingRouteOrder,
   usableRoutes,
@@ -249,7 +248,7 @@ function SortableRouteRow({
               <T>In use</T>
             </span>
           ) : null}
-          {relayPathIsDirect(transport) ? (
+          {transport === "direct" ? (
             <Tooltip>
               <TooltipTrigger
                 render={<span className="text-2xs font-normal text-muted-foreground" />}

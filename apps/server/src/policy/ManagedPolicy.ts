@@ -10,7 +10,6 @@ import {
   ManagedPolicyDocument,
   type ManagedPolicySummary,
 } from "@supaterm/contracts/managedPolicy";
-import { RETIRED_RELAY_URL } from "@supaterm/contracts/relay";
 import * as Config from "effect/Config";
 import * as Context from "effect/Context";
 import * as Digest from "effect/crypto/Digest";
@@ -122,27 +121,6 @@ const withRenamedPromptSuggestions = (document: ManagedPolicyDocument): ManagedP
   };
 };
 
-/**
- * The WebSocket relay is gone, and with it the setting that named one. A policy that kept its
- * organization on its own and names no replacement turns the relay off, since the alternative
- * would move those machines onto Supaterm's.
- */
-const withRetiredRelayUrl = (document: ManagedPolicyDocument): ManagedPolicyDocument => {
-  const retired = document.settings?.publicRelayUrl;
-  if (retired === undefined) return document;
-  const { publicRelayUrl: _retired, ...settings } = document.settings ?? {};
-  const relays = settings.irohRelayUrls?.value;
-  const movedToOwn = Array.isArray(relays) && relays.length > 0;
-  const wasDefault = String(retired.value).trim().replace(/\/+$/, "") === RETIRED_RELAY_URL;
-  return {
-    ...document,
-    settings,
-    ...(retired.locked && !wasDefault && !movedToOwn
-      ? { limits: { ...document.limits, relay: false } }
-      : {}),
-  };
-};
-
 const withoutRetiredIdleTimeout = (document: ManagedPolicyDocument): ManagedPolicyDocument => {
   if (document.settings === undefined) return document;
   const settings = { ...document.settings };
@@ -179,7 +157,6 @@ export const fromDocument = Effect.fn("ManagedPolicy.fromDocument")(function* (
   const document = Function.pipe(
     input,
     withRetiredSettings,
-    withRetiredRelayUrl,
     withRenamedPromptSuggestions,
     withoutRetiredIdleTimeout,
   );

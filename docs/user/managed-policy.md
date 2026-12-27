@@ -144,7 +144,7 @@ When `maxRuntimeMode` is set, users cannot modify provider launch settings (bina
 }
 ```
 
-The older `ws://` and `wss://` relays are gone. A policy that locks `publicRelayUrl` to its own relay and sets no `irohRelayUrls` still loads, but the Encrypted Relay stays off, so its machines never move to Supaterm's relays.
+Supaterm ignores `publicRelayUrl` in older policies. If your organization requires private relays, lock `irohRelayUrls` before upgrading or set `limits.relay` to `false`. Otherwise, machines with the Encrypted Relay enabled and no configured relay list use Supaterm's relays.
 
 Built-in Tailscale is gone. A policy that still manages `tailnet.*` settings loads, those entries are skipped, and the rest of the policy applies.
 

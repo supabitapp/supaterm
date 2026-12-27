@@ -104,11 +104,6 @@ app. A build without it has no relay.
 - **The advertisement does not follow the connection.** A host names its address and relays for as
   long as the relay is on, also while it reconnects or moves to another of its relays. A client that
   saw the address go would drop its route.
-- **Hosts still name the retired WebSocket relay.** Clients through v26.12 save how to reach a relay
-  host only when its descriptor carries `relayUrl`, so hosts send a constant that nothing else reads
-  ([`RETIRED_RELAY_URL`](../../packages/contracts/src/relay.ts)). A managed policy that pinned its
-  own WebSocket relay and names no `irohRelayUrls` turns the relay off: it promised those machines
-  would never move onto Supaterm's.
 - **The relay token is public.** Every endpoint sends [`RELAY_TOKEN`](../../native/iroh/src/node.rs)
   to each relay it uses. Supaterm's relays require it to keep unrelated apps off them. Anyone can
   copy it, so it authenticates nobody.

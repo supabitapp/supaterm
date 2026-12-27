@@ -13,7 +13,6 @@ import {
   directAddressKind,
   connectionRouteAddress,
   connectionRouteKind,
-  relayPathIsDirect,
   relayRouteIdentity,
   routeForTarget,
   connectionRouteLabelText,
@@ -270,7 +269,7 @@ export function relayPathLabel(
   const path =
     via === undefined
       ? connectionRouteLabelText(route, resolve)
-      : relayPathIsDirect(via)
+      : via === "direct"
         ? resolve(msg({ context: "route connects straight to the host" })`Direct`)
         : resolve(msg({ context: "connection goes through a relay server" })`Relayed`);
   const ip = transport?.peerIp;

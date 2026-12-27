@@ -7,7 +7,6 @@ import {
   normalizeIrohRelayUrls,
   relayAdvertisementFrom,
   publishesIrohHomeRelay,
-  RETIRED_RELAY_URL,
   withRelayAdvertisement,
 } from "./relay.ts";
 
@@ -58,7 +57,7 @@ it.each([
 });
 
 it("replaces the whole relay advertisement, or drops it", () => {
-  const before = { relayEndpoint: "https://a.b.relay.supaterm.alt/", relayUrl: RETIRED_RELAY_URL };
+  const before = { relayEndpoint: "https://a.b.relay.supaterm.alt/" };
   const after = { ...before, irohRelayUrls: DEFAULT_IROH_RELAY_URLS };
   expect(relayAdvertisementFrom(after)).toEqual(after);
   expect(withRelayAdvertisement({ id: "env", ...after }, before)).toEqual({ id: "env", ...before });

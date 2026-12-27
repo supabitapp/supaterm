@@ -106,8 +106,6 @@ describe("ConnectionCatalogDocument", () => {
     expect(decodeCatalogDocument(stored(previous)).profiles).toEqual([previous]);
     expect(decodeCatalogDocument(stored(marked)).profiles).toEqual([marked]);
     const other = stored(marked);
-    other.profiles[0].relayUrl = "wss://relay.example";
-    other.profiles[0].directTunnelUrls = ["ws://192.168.1.20:3773"];
     other.profiles[0].addedByANewerVersion = { any: "shape" };
     expect(decodeCatalogDocument(other).profiles).toEqual([marked]);
     const reshaped = stored(marked);
