@@ -1,0 +1,108 @@
+---
+import { Pause, Play, RefreshCw } from "@supaterm/icons/nodes";
+import Icon from "./Icon.astro";
+
+interface Props {
+  id: string;
+  width: number;
+  height: number;
+  caption: string;
+}
+const { id, width, height, caption } = Astro.props;
+const src = `/comparison/${id}`;
+---
+
+<figure data-recording>
+  <video
+    aria-label={caption}
+    width={width}
+    height={height}
+    src={`${src}.mp4`}
+    poster={`${src}.jpg`}
+    preload="none"
+    muted
+    playsinline
+    controls
+  ></video>
+  <figcaption>
+    <span>{caption}</span>
+    <button type="button" hidden>
+      <span data-play><Icon node={Play} />Play</span>
+      <span data-pause><Icon node={Pause} />Pause</span>
+      <span data-replay><Icon node={RefreshCw} />Replay</span>
+    </button>
+  </figcaption>
+</figure>
+
+<script>
+  const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+  const observer = new IntersectionObserver((entries) => {
+    for (const entry of entries) {
+      const video = entry.target;
+      if (!(video instanceof HTMLVideoElement)) continue;
+      if (entry.intersectionRatio < 0.2) {
+        video.pause();
+      } else if (entry.intersectionRatio >= 0.65 && !video.played.length && !reducedMotion.matches) {
+        void video.play().catch(() => {});
+      }
+    }
+  }, { threshold: [0.2, 0.65] });
+
+  for (const figure of document.querySelectorAll("[data-recording]")) {
+    const video = figure.querySelector("video")!;
+    const button = figure.querySelector("button")!;
+    video.controls = false;
+    button.hidden = false;
+    const update = () => {
+      button.dataset.state = video.ended ? "replay" : video.paused ? "play" : "pause";
+    };
+    const toggle = () => {
+      if (video.controls) return;
+      if (video.paused) {
+        void video.play().catch((error: unknown) => {
+          if (error instanceof DOMException && error.name === "AbortError") return;
+          video.controls = true;
+          button.hidden = true;
+        });
+      } else {
+        video.pause();
+      }
+    };
+    button.addEventListener("click", toggle);
+    video.addEventListener("click", toggle);
+    video.addEventListener("play", update);
+    video.addEventListener("pause", update);
+    video.addEventListener("ended", update);
+    update();
+    observer.observe(video);
+  }
+</script>
+
+<style>
+  figure { min-width: 0; width: 100%; }
+  video {
+    width: 100%;
+    height: auto;
+    display: block;
+    border: 1px solid var(--border-strong);
+    border-radius: 16px;
+    background: var(--sidebar);
+    box-shadow: 0 14px 42px #0002;
+    cursor: pointer;
+  }
+  figcaption {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin: 6px 4px 0;
+    font-size: 14px;
+    color: var(--fg-muted);
+  }
+  button { color: var(--fg); font-size: inherit; min-height: 44px; }
+  button:hover { color: var(--accent); }
+  button span { display: none; align-items: center; gap: 6px; }
+  button[data-state=play] [data-play],
+  button[data-state=pause] [data-pause],
+  button[data-state=replay] [data-replay] { display: flex; }
+</style>

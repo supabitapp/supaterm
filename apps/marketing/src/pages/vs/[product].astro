@@ -1,0 +1,96 @@
+---
+import { CloudOff, Keyboard, Lock, ShieldCheck } from "@supaterm/icons/nodes";
+import Icon from "../../components/comparison/Icon.astro";
+import Recording from "../../components/comparison/Recording.astro";
+import comparison from "../../data/comparison.json";
+import Layout from "../../layouts/Layout.astro";
+import { SITE_COLORS } from "../../lib/site";
+
+export function getStaticPaths() {
+  return [{ params: { product: comparison.slug } }];
+}
+
+const { product, date, description } = comparison;
+const title = `How Supaterm differs from ${product}`;
+const updatedOn = new Date(date).toLocaleDateString("en-US", { dateStyle: "long", timeZone: "UTC" });
+const topics = [
+  { id: "pairing", copy: comparison.pairing, icon: Lock, width: 960, height: 1050 },
+  { id: "privacy", copy: comparison.privacy, icon: ShieldCheck, width: 1074, height: 574 },
+  { id: "offline", copy: comparison.offline, icon: CloudOff, width: 1212, height: 496 },
+  { id: "keyboard", copy: comparison.keyboard, icon: Keyboard, width: 1060, height: 594 },
+];
+---
+
+<Layout
+  colors={SITE_COLORS}
+  title={title}
+  description={description}
+  socialImage={{ path: "/og-comparison.png", alt: `${title} · Device pairing and Codex Micro settings` }}
+>
+  <div class="container comparison">
+    <header>
+      <div class="eyebrow">Updated <time datetime={date}>{updatedOn}</time></div>
+      <h1 class="display">{title}</h1>
+      <nav aria-label="Comparison topics">
+        {topics.map(({ id, copy, icon }) => (
+          <a href={`#${id}`}><Icon node={icon} size={18} />{copy.topic}</a>
+        ))}
+      </nav>
+    </header>
+    {topics.map(({ id, copy, width, height }) => (
+      <section id={id} aria-labelledby={`${id}-title`}>
+        <div class="copy">
+          <h2 class="display" id={`${id}-title`}>{copy.title}</h2>
+          <p>{copy.text}</p>
+        </div>
+        <Recording id={id} width={width} height={height} caption={copy.caption} />
+      </section>
+    ))}
+    <div class="download"><a class="btn btn-primary btn-lg" href="/download">Download Supaterm</a></div>
+  </div>
+</Layout>
+
+<style>
+  .comparison {
+    max-width: 1144px;
+  }
+
+  header { text-align: center; padding: clamp(40px, 4vw, 56px) 0 26px; }
+  h1 { font-size: clamp(32px, 5vw, 68px); text-wrap: balance; margin: 18px 0; }
+  p { color: var(--fg-muted); font-size: 18px; text-wrap: pretty; }
+  nav, nav a { display: flex; align-items: center; }
+  nav { justify-content: center; flex-wrap: wrap; margin-top: 20px; gap: 0 28px; }
+  nav a { min-height: 44px; gap: 8px; color: var(--fg-muted); }
+  nav a:hover { color: var(--fg); }
+  nav a :global(svg) { color: var(--accent); }
+  section {
+    display: grid;
+    grid-template-columns: 0.85fr 1.15fr;
+    gap: clamp(32px, 6vw, 92px);
+    align-items: center;
+    padding-block: clamp(40px, 4vw, 60px);
+    border-top: 1px solid var(--border);
+    scroll-margin-top: 65px;
+  }
+  .eyebrow { color: var(--fg-muted); }
+  h2 { font-size: clamp(34px, 3.6vw, 52px); text-wrap: balance; margin-bottom: 20px; }
+  .download { text-align: center; padding: 0 0 74px; }
+
+  @media (min-width: 801px) {
+    #pairing :global(figure) {
+      width: min(100%, 460px);
+      justify-self: center;
+    }
+  }
+  @media (max-width: 800px) {
+    .comparison { max-width: 600px; padding-inline: 20px; }
+    section { grid-template-columns: minmax(0, 1fr); gap: 20px; padding-block: 40px; }
+    header { padding-bottom: 20px; }
+    p { font-size: 16px; }
+    h2 { margin-bottom: 16px; }
+    nav { gap: 0 18px; margin-top: 20px; font-size: 14px; }
+  }
+  @media (max-width: 480px) {
+    nav { display: grid; grid-template-columns: repeat(2, max-content); column-gap: 28px; }
+  }
+</style>

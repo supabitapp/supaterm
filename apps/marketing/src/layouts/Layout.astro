@@ -1,6 +1,7 @@
 ---
 import { iconSvgElements, StarFilled } from "@supaterm/icons/nodes";
 import FloatingB from "../components/FloatingB.astro";
+import comparison from "../data/comparison.json";
 import { Image } from "astro:assets";
 // The footer shows the app icon: Icon Composer's render on the macOS 824/1024 grid.
 import appIcon from "../assets/app-icon.webp";
@@ -12,13 +13,14 @@ interface Props {
   title?: string;
   description: string;
   pageClass?: string;
+  socialImage?: { path: string; alt: string };
   colors?: Record<`--${string}`, string>;
 }
 
-const { title = "Supaterm", description, pageClass, colors } = Astro.props;
+const { title = "Supaterm", description, pageClass, colors, socialImage } = Astro.props;
 
-const socialImageAlt = `Supaterm. ${TAGLINE.join(" ")}`;
-const socialImageUrl = new URL("/og.jpg", Astro.site);
+const socialImageAlt = socialImage?.alt ?? `Supaterm. ${TAGLINE.join(" ")}`;
+const socialImageUrl = new URL(socialImage?.path ?? "/og.jpg", Astro.site);
 const canonicalUrl = new URL(Astro.url.pathname, Astro.site);
 ---
 
@@ -113,6 +115,7 @@ const canonicalUrl = new URL(Astro.url.pathname, Astro.site);
           <div class="footer-links">
             <a href={GITHUB_REPOSITORY_URL} target="_blank" rel="noopener noreferrer">GitHub</a>
             <a href="/features">Features</a>
+            <a href={`/vs/${comparison.slug}`}>Coming from {comparison.product}?</a>
             <a href="/docs">Docs</a>
             <a href="/download">Download</a>
             <a href="/terms-of-service">Terms</a>
@@ -163,7 +166,10 @@ const canonicalUrl = new URL(Astro.url.pathname, Astro.site);
 
   html {
     color-scheme: dark;
-    scroll-behavior: smooth;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    html { scroll-behavior: smooth; }
   }
 
   body {
@@ -632,6 +638,7 @@ const canonicalUrl = new URL(Astro.url.pathname, Astro.site);
 
   .footer-links a {
     font-size: 13px;
+    text-wrap: balance;
     color: var(--fg-dim);
     transition: color 0.2s ease;
   }
@@ -670,7 +677,7 @@ const canonicalUrl = new URL(Astro.url.pathname, Astro.site);
     }
   }
 
-  @media (max-width: 420px) {
+  @media (max-width: 490px) {
     .nav-inner {
       gap: 12px;
     }
@@ -691,8 +698,18 @@ const canonicalUrl = new URL(Astro.url.pathname, Astro.site);
     }
   }
 
-  @media (max-width: 359px) {
+  @media (max-width: 430px) {
     .nav-stars span {
+      display: none;
+    }
+  }
+
+  @media (max-width: 380px) {
+    .nav-link {
+      padding: 7px 3px;
+    }
+
+    .nav-stars {
       display: none;
     }
   }

@@ -1,0 +1,30 @@
+{
+  "product": "T3 Code",
+  "slug": "t3-code",
+  "date": "2026-12-27",
+  "description": "See how Supaterm pairs devices without an account, keeps usage private, queues messages offline and lights up Codex Micro keys.",
+  "pairing": {
+    "topic": "Remote access",
+    "title": "Pair without an account",
+    "text": "Pair your phone over Encrypted Relay with a QR code or four words. Traffic is encrypted end to end.",
+    "caption": "Read-only access for an iPad"
+  },
+  "privacy": {
+    "topic": "Privacy",
+    "title": "No usage tracking",
+    "text": "Supaterm doesn’t report which provider you use or how many tokens you spend.",
+    "caption": "Supaterm’s telemetry policy"
+  },
+  "offline": {
+    "topic": "Offline",
+    "title": "Queue messages offline",
+    "text": "On desktop, web and mobile, Supaterm saves messages and attachments until you reconnect.",
+    "caption": "Offline queue"
+  },
+  "keyboard": {
+    "topic": "Keyboard",
+    "title": "Codex Micro",
+    "text": "A blue key means the agent is working. An orange key means it needs your input. Press the key to open its thread.",
+    "caption": "Six agent keys with sample activity"
+  }
+}
