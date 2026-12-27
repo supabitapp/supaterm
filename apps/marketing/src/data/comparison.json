@@ -2,15 +2,16 @@
   "product": "T3 Code",
   "slug": "t3-code",
   "date": "2026-12-27",
-  "description": "Compare Supaterm and T3 Code with five interactive demos covering thread grouping, encrypted pairing, product telemetry, offline work and keyboard lights.",
+  "description": "Compare Supaterm and T3 Code with five Supaterm recordings covering thread grouping, encrypted pairing, product telemetry, offline work and keyboard lights.",
   "upstreamDocs": "https://github.com/pingdotgg/t3code/blob/c577f01949761a1c1d3b49a9544f58fede185c61/docs/user/",
   "grouping": {
     "topic": "Threads",
     "title": "By status or by project?",
-    "text": "See which agents need you, then group those threads by project. Working threads stay together so you can keep an eye on them.",
+    "text": "Open Thread list options and choose Project to group threads by project. Choose None to put them back in one “Needs you” list. Working threads stay together.",
     "docs": "thread-sidebar",
     "other": "T3 Code offers project grouping in Labs. In Supaterm, you can also group threads by date or machine.",
-    "source": "thread-sidebar.md"
+    "source": "thread-sidebar.md",
+    "caption": "Grouping threads by project"
   },
   "pairing": {
     "topic": "Remote access",
@@ -18,15 +19,17 @@
     "text": "Pair your phone with your computer using four words or a QR code. The connection is encrypted end to end, even when it passes through our relay.",
     "docs": "remote-access",
     "other": "T3 Connect uses an account to find your machines automatically. Both apps also support direct connections over a local network.",
-    "source": "remote-access.md"
+    "source": "remote-access.md",
+    "caption": "Choosing read-only access for an iPad"
   },
   "privacy": {
     "topic": "Privacy",
     "title": "No product telemetry.",
-    "text": "Supaterm collects no usage events or tracking IDs. Your phone keeps its diagnostic logs and crash reports on the device.",
+    "text": "Supaterm doesn’t track how you use the app. Mobile crash reports stay on your phone. You can send server diagnostics to your own receiver.",
     "docs": "telemetry",
     "other": "T3 Code defaults to Minimal telemetry. You can turn it off. Usage events exclude prompts, replies and file contents.",
-    "source": "telemetry.md"
+    "source": "telemetry.md",
+    "caption": "Reading the telemetry docs in Files"
   },
   "offline": {
     "topic": "Offline",
@@ -34,13 +37,15 @@
     "text": "Queue a new task or a follow-up without a signal. Messages and attachments survive a restart and go out when you reconnect.",
     "docs": "composer#queue-messages-offline",
     "other": "T3 Code supports offline queuing on mobile. Supaterm extends it to your laptop and browser.",
-    "source": "composer.md"
+    "source": "composer.md",
+    "caption": "Queuing a message while disconnected"
   },
   "keyboard": {
     "topic": "Keyboard",
     "title": "Six keys for six threads.",
     "text": "With Codex Micro, each key lights up with a thread’s status. Press a key to open that conversation in Supaterm on your desktop.",
     "docs": "codex-micro",
-    "other": "We found no built-in Codex Micro controls in T3 Code. The keyboard is sold separately."
+    "other": "We found no built-in Codex Micro controls in T3 Code. The keyboard is sold separately.",
+    "caption": "Codex Micro settings with sample thread activity"
   }
 }
