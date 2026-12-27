@@ -2,30 +2,75 @@
   "product": "T3 Code",
   "slug": "t3-code",
   "date": "2026-12-26",
-  "description": "Compare Supaterm and T3 Code on remote access, thread sharing, usage data, and desktop tools.",
-  "intro": "Supaterm is a fork of T3 Code. Both let you run agents like Claude Code and Codex on your own machines, review diffs, and approve work from your phone.",
+  "description": "Compare how Supaterm and T3 Code share threads, connect your devices, handle usage data, and run Grok Build.",
+  "intro": "Supaterm is a fork of T3 Code. Both run coding agents on your machines. Pick a topic to see where they differ.",
   "upstreamDocs": "https://github.com/pingdotgg/t3code/blob/fa0ad82bbc8b50dcec93f6699048fa50f9033769/docs/user/",
-  "differences": [
-    {
-      "topic": "Thread links (Labs)",
-      "supaterm": "Open a thread on several devices with a view-only link or one that lets you control the agent.",
+  "sharing": {
+    "topic": "Thread links",
+    "supaterm": {
+      "title": "Choose what the link allows",
+      "text": "In Labs, create a view-only link to follow a thread on several devices. A control link also lets anyone with the link send messages and stop the agent.",
       "docs": "/docs/share-links",
-      "upstream": "Share a thread with one guest. You approve or dismiss each message they suggest.",
-      "source": "guest-links.md"
+      "from": "Thread link",
+      "to": ["View only", "View and control"]
     },
-    {
-      "topic": "Usage data",
-      "supaterm": "Supaterm collects no product usage data.",
-      "docs": "/docs/telemetry",
-      "upstream": "Minimal telemetry is on by default. It excludes prompts, replies, and file contents. You can turn it off.",
-      "source": "telemetry.md"
-    },
-    {
-      "topic": "Grok Build",
-      "supaterm": "Run Grok Build through the Grok CLI. Cursor is a separate provider.",
-      "docs": "/docs/install#providers",
-      "upstream": "Run Grok Build through the bundled Cursor SDK.",
-      "source": "providers-grok.md"
+    "upstream": {
+      "title": "Review each guest message",
+      "text": "Enable guest links in Labs to share a live thread with one person in one browser. When they suggest a message, you decide whether to send it.",
+      "docs": "guest-links.md",
+      "from": "Guest message",
+      "to": ["Send", "Dismiss"]
     }
-  ]
+  },
+  "remote": {
+    "topic": "Remote access",
+    "supaterm": {
+      "title": "Pair without an account",
+      "text": "Scan a QR code or enter four words to pair your phone. Encrypted Relay protects the connection with end-to-end encryption.",
+      "docs": "/docs/remote-access",
+      "from": "Invitation",
+      "to": ["Scan QR code", "Enter four words"]
+    },
+    "upstream": {
+      "title": "Sign in to find your machines",
+      "text": "Sign in to T3 Connect on a new device and your linked machines appear automatically. Both apps also support direct pairing over a local network.",
+      "docs": "remote-access.md",
+      "from": "T3 Connect",
+      "to": ["Laptop", "Home server"]
+    }
+  },
+  "usage": {
+    "topic": "Usage data",
+    "supaterm": {
+      "title": "No usage data sent to us",
+      "text": "Supaterm collects no product usage data. You can export server diagnostics to your own OpenTelemetry receiver.",
+      "docs": "/docs/telemetry",
+      "from": "Usage events",
+      "to": ["None sent"]
+    },
+    "upstream": {
+      "title": "Minimal telemetry by default",
+      "text": "Minimal reports your app version and which provider you use. It excludes prompts, replies, and file contents. You can switch telemetry off or choose Full.",
+      "docs": "telemetry.md",
+      "from": "Minimal",
+      "to": ["App version", "Provider"]
+    }
+  },
+  "grok": {
+    "topic": "Grok Build",
+    "supaterm": {
+      "title": "Two separate providers",
+      "text": "Install the Grok Build CLI on the machine running your agents. You can also sign in to Cursor separately and choose either provider for a thread.",
+      "docs": "/docs/install#providers",
+      "from": "Providers",
+      "to": ["Grok CLI", "Cursor"]
+    },
+    "upstream": {
+      "title": "A bundled integration",
+      "text": "Grok Build runs through the bundled Cursor SDK. Enable it in provider settings and sign in without installing the Grok CLI.",
+      "docs": "providers-grok.md",
+      "from": "Grok Build",
+      "to": ["Cursor SDK"]
+    }
+  }
 }

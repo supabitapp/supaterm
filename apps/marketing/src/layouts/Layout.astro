@@ -13,13 +13,14 @@ interface Props {
   title?: string;
   description: string;
   pageClass?: string;
+  socialImage?: { path: string; alt: string };
   colors?: Record<`--${string}`, string>;
 }
 
-const { title = "Supaterm", description, pageClass, colors } = Astro.props;
+const { title = "Supaterm", description, pageClass, colors, socialImage } = Astro.props;
 
-const socialImageAlt = `Supaterm. ${TAGLINE.join(" ")}`;
-const socialImageUrl = new URL("/og.jpg", Astro.site);
+const socialImageAlt = socialImage?.alt ?? `Supaterm. ${TAGLINE.join(" ")}`;
+const socialImageUrl = new URL(socialImage?.path ?? "/og.jpg", Astro.site);
 const canonicalUrl = new URL(Astro.url.pathname, Astro.site);
 ---
 

@@ -1,9 +1,9 @@
 ---
-import { ArrowDown, ArrowRight, ArrowUpRight, Expand, Lock, iconSvgElements } from "@supaterm/icons/nodes";
-import { Image } from "astro:assets";
-import desktop from "../../assets/app-desktop.webp";
-import keyboard from "../../assets/device-codex-micro.webp";
-import sidePulse from "../../assets/device-sidepulse.webp";
+import {
+  Activity, ArrowRight, ArrowUpRight, Bot, CircleSlash, Code, Eye, Laptop, Link,
+  Mail, MessageSquare, MousePointer, Network, Package, QrCode, Send, Server, Terminal,
+  Text, UserCircle, X, iconSvgElements,
+} from "@supaterm/icons/nodes";
 import comparison from "../../data/comparison.json";
 import Layout from "../../layouts/Layout.astro";
 import { SITE_COLORS } from "../../lib/site";
@@ -12,157 +12,144 @@ export function getStaticPaths() {
   return [{ params: { product: comparison.slug } }];
 }
 
-const { product, date, description, intro, differences, upstreamDocs } = comparison;
+const { product, date, description, intro, upstreamDocs } = comparison;
 const comparedOn = new Date(date).toLocaleDateString("en-US", { dateStyle: "long", timeZone: "UTC" });
-const additions = [
+const topics = [
   {
-    title: "Encrypted Relay",
-    href: "/docs/remote-access",
-    text: "Pair your phone with a QR code or four words. The connection is end-to-end encrypted, with no Supaterm account to create.",
+    ...comparison.sharing,
+    icon: Link,
+    left: [Link, Eye, MousePointer],
+    right: [MessageSquare, Send, X],
   },
   {
-    title: "Codex Micro",
-    href: "/docs/codex-micro",
-    text: "Follow six threads on a macro keyboard. Each key lights up with its thread’s status. Press it to open the conversation.",
-    image: keyboard,
-    alt: "Six agent keys lit up in different colors on a Codex Micro keyboard",
+    ...comparison.remote,
+    icon: Network,
+    left: [Mail, QrCode, Text],
+    right: [UserCircle, Laptop, Server],
   },
   {
-    title: "SidePulse",
-    href: "/docs/sidepulse",
-    text: "See when an agent needs you without switching windows. The LEDs on SidePulse Pro show the most urgent status across your threads.",
-    image: sidePulse,
-    alt: "SidePulse Pro glowing cyan in a MacBook Pro’s SD card slot",
+    ...comparison.usage,
+    icon: Activity,
+    left: [Activity, CircleSlash],
+    right: [Activity, Package, Bot],
+  },
+  {
+    ...comparison.grok,
+    icon: Terminal,
+    left: [Bot, Terminal, MousePointer],
+    right: [Bot, Code],
   },
 ];
 ---
 
-<Layout colors={SITE_COLORS} title={`Supaterm vs ${product}`} description={description}>
+<Layout
+  colors={SITE_COLORS}
+  title={`Supaterm vs ${product}`}
+  description={description}
+  socialImage={{ path: "/og-comparison.png", alt: `Thread sharing in Supaterm and ${product}` }}
+>
   <div class="container comparison">
     <header>
-      <div class="section-head">
-        <div class="eyebrow">Compared <time datetime={date}>{comparedOn}</time></div>
-        <h1 class="display">Supaterm <span>vs {product}</span></h1>
-        <p>{intro}</p>
-        <div class="actions">
-          <a class="btn btn-primary" href="/download">Download Supaterm</a>
-          <a class="btn btn-ghost" href="#changes">
-            Compare
-            <svg width="14" height="14" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true" set:html={iconSvgElements(ArrowDown)} />
-          </a>
-        </div>
-      </div>
-      <a class="preview" href={desktop.src} aria-label="View the Supaterm desktop screenshot at full size">
-        <div class="dot-grid" aria-hidden="true"></div>
-        <img
-          src={desktop.src}
-          alt="Supaterm with a coding agent explaining a React fix alongside its pull request"
-          width={desktop.width}
-          height={desktop.height}
-          fetchpriority="high"
-        />
-        <span>
-          <svg width="16" height="16" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true" set:html={iconSvgElements(Expand)} />
-        </span>
-      </a>
+      <div class="eyebrow">Compared <time datetime={date}>{comparedOn}</time></div>
+      <h1 class="display">Supaterm <span>vs</span> {product}</h1>
+      <p>{intro}</p>
     </header>
 
-    <section>
-      <h2 class="display">What Supaterm adds</h2>
-      <div class="additions">
-        {additions.map((item) => (
-          <article>
-            <div class="visual">
-              {item.image ? (
-                <Image
-                  src={item.image}
-                  alt={item.alt}
-                  widths={[480, 800, item.image.width]}
-                  sizes="(max-width: 820px) min(620px, 100vw - 40px), min(380px, 33vw)"
-                  quality={88}
-                  loading="lazy"
-                />
-              ) : (
-                <svg class="relay" viewBox="0 0 360 200" role="img" aria-label="An encrypted connection between your phone and computer">
-                  <g fill="var(--bg)" stroke="var(--fg-dim)" stroke-width="1.5">
-                    <rect x="34" y="52" width="52" height="96" rx="10" />
-                    <path d="M54 59h12M53 141h14" stroke-linecap="round" />
-                    <rect x="222" y="63" width="106" height="68" rx="6" />
-                    <path d="M214 132h122q0 6-8 6H222q-8 0-8-6Z" />
-                  </g>
-                  {["var(--warn)", "var(--accent)", "var(--fg-muted)"].map((color, row) => (
-                    <g transform={`translate(0 ${84 + row * 15})`} fill={color}>
-                      <circle cx="45" r="2.5" />
-                      <circle cx="236" r="2.5" />
-                      <path d="M53 0h20M245 0h54" stroke="var(--fg-dim)" stroke-width="3" stroke-linecap="round" />
-                    </g>
-                  ))}
-                  <path d="M87 100h134" stroke="var(--warn)" stroke-dasharray="3 5" stroke-linecap="round" />
-                  <circle cx="154" cy="100" r="21" fill="var(--bg)" stroke="var(--warn)" />
-                  <svg x="143" y="89" width="22" height="22" viewBox="0 0 24 24" fill="var(--warn)" set:html={iconSvgElements(Lock)} />
-                </svg>
-              )}
-            </div>
-            <h3>
-              <a href={item.href}>
-                {item.title}
-                <svg width="16" height="16" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true" set:html={iconSvgElements(ArrowRight)} />
-              </a>
-            </h3>
-            <p>{item.text}</p>
-          </article>
-        ))}
-      </div>
-    </section>
-
-    <section id="changes">
-      <h2 class="display"><a class="title-link" href="#changes">What changes</a></h2>
-      {differences.map((row) => (
-        <article class="difference">
-          <h3>{row.topic}</h3>
-          <div>
-            <a href={row.docs} aria-label={`Supaterm docs for ${row.topic}`}>
-              Supaterm
-              <svg width="14" height="14" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true" set:html={iconSvgElements(ArrowRight)} />
-            </a>
-            <p>{row.supaterm}</p>
-          </div>
-          <div>
-            <a href={upstreamDocs + row.source} aria-label={`${product} docs for ${row.topic}`}>
-              {product}
-              <svg width="14" height="14" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true" set:html={iconSvgElements(ArrowUpRight)} />
-            </a>
-            <p>{row.upstream}</p>
-          </div>
-        </article>
+    <fieldset id="changes" aria-label="Comparison topic">
+      {topics.map(({ topic, icon, supaterm, upstream, left, right }, index) => (
+        <>
+          <label>
+            <input type="radio" name="topic" value={topic} checked={index === 0} />
+            <svg width="18" height="18" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true" set:html={iconSvgElements(icon)} />
+            {topic}
+          </label>
+          <section aria-label={topic}>
+            {[
+              { ...supaterm, name: "Supaterm", icons: left, arrow: ArrowRight },
+              { ...upstream, name: product, icons: right, arrow: ArrowUpRight, docs: upstreamDocs + upstream.docs },
+            ].map(({ name, title, text, from, to, docs, icons, arrow }) => (
+              <article>
+                <div class="product">
+                  <h2>{name}</h2>
+                  <a href={docs} aria-label={`Docs for ${topic} in ${name}`}>
+                    Docs
+                    <svg width="15" height="15" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true" set:html={iconSvgElements(arrow)} />
+                  </a>
+                </div>
+                <div class="diagram" aria-hidden="true">
+                  <div class="flow">
+                    <div class="node origin">
+                      <svg width="19" height="19" viewBox="0 0 24 24" fill="currentColor" set:html={iconSvgElements(icons[0])} />
+                      {from}
+                    </div>
+                    <svg class="paths" viewBox="0 0 100 100" preserveAspectRatio="none" fill="none" stroke="currentColor">
+                      {to.length === 1 ? <path d="M0 50H100" /> : (
+                        <path d="M0 50C58 50 42 16 100 16M0 50C58 50 42 84 100 84" />
+                      )}
+                    </svg>
+                    <div class="branches">
+                      {to.map((name, i) => (
+                        <div class="node">
+                          <svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor" set:html={iconSvgElements(icons[i + 1])} />
+                          {name}
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+                <h3 class="display">{title}</h3>
+                <p>{text}</p>
+              </article>
+            ))}
+          </section>
+        </>
       ))}
-    </section>
+    </fieldset>
+
+    <aside>
+      <h2 class="display">Supaterm at your desk</h2>
+      <div class="hardware">
+        <div>
+          <div class="keys" aria-hidden="true">
+            {["#89acff", "#74e9bb", "#ffb45b", "#e7e8f1", "#89acff", "#ff7e84"].map((color) => (
+              <span style={{ "--light": color }}></span>
+            ))}
+          </div>
+          <h3><a href="/docs/codex-micro">Codex Micro <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" set:html={iconSvgElements(ArrowRight)} /></a></h3>
+          <p>Six keys follow six threads. Each lights up with its thread’s status. Press a key to open the conversation.</p>
+        </div>
+        <div>
+          <div class="strip" aria-hidden="true">
+            {Array.from({ length: 8 }, () => <span></span>)}
+          </div>
+          <h3><a href="/docs/sidepulse">SidePulse Pro <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" set:html={iconSvgElements(ArrowRight)} /></a></h3>
+          <p>Eight LEDs show the most urgent status across your threads. Amber means an agent needs you, even when another window is in front.</p>
+        </div>
+      </div>
+    </aside>
+
+    <a class="btn btn-primary btn-lg" href="/download">Download Supaterm</a>
   </div>
 </Layout>
 
 <style>
   .comparison {
-    padding-block: clamp(48px, 6vw, 88px) 96px;
+    max-width: 1140px;
+    padding-block: clamp(48px, 5vw, 76px) 88px;
   }
 
   header {
-    display: grid;
-    grid-template-columns: 1fr 1.45fr;
-    align-items: center;
-    gap: clamp(32px, 5vw, 72px);
+    text-align: center;
+    margin-bottom: 48px;
   }
 
-  .section-head {
-    margin: 0;
-  }
-
-  .section-head h1 {
-    font-size: clamp(52px, 5vw, 76px);
+  h1 {
+    font-size: clamp(32px, 5.8vw, 76px);
+    margin: 16px 0 20px;
   }
 
   h1 span {
-    display: block;
-    color: var(--fg-muted);
+    color: var(--fg-dim);
   }
 
   p {
@@ -170,170 +157,333 @@ const additions = [
     text-wrap: pretty;
   }
 
-  .actions {
+  header p {
+    margin: auto;
+    max-width: 580px;
+    font-size: 18px;
+  }
+
+  fieldset {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    border: 0;
+    min-width: 0;
+    scroll-margin-top: 84px;
+  }
+
+  label {
+    position: relative;
     display: flex;
-    flex-wrap: wrap;
-    gap: 12px;
-    margin-top: 28px;
+    align-items: center;
+    justify-content: center;
+    gap: 9px;
+    padding: 16px 0;
+    color: var(--fg-muted);
+    font-weight: 500;
+    border-bottom: 2px solid var(--border-strong);
+    cursor: pointer;
   }
 
-  .preview {
-    --dot-size: 3px;
-    --grid-fade: radial-gradient(ellipse, black 48%, transparent 72%);
-    position: relative;
-    cursor: zoom-in;
-  }
-
-  .dot-grid {
-    inset: -22% -12%;
-  }
-
-  .preview img {
-    position: relative;
-    width: 100%;
-    height: auto;
-    border-radius: 12px;
-    box-shadow: 0 0 0 1px var(--border-strong), 0 24px 54px -20px rgb(0 0 0 / 60%);
-  }
-
-  .preview span {
+  input {
     position: absolute;
-    bottom: 12px;
-    right: 12px;
-    padding: 9px;
-    border-radius: 8px;
-    background: var(--surface);
-    border: 1px solid var(--border-strong);
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    opacity: 0;
+    cursor: pointer;
   }
 
-  .preview:is(:hover, :focus-visible) span {
-    background: var(--fg);
-    color: var(--bg);
+  label:hover,
+  label:has(:checked) {
+    color: var(--fg);
+  }
+
+  label:has(:checked) {
+    border-color: var(--warn);
+  }
+
+  label:has(:checked) svg {
+    color: var(--warn);
+  }
+
+  label:has(:focus-visible) {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+    border-radius: 4px;
+  }
+
+  section,
+  .hardware {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
   section {
-    margin-top: clamp(64px, 7vw, 96px);
-    scroll-margin-top: 88px;
+    display: none;
+    gap: 20px;
+    grid-column: 1 / -1;
+    grid-row: 2;
+    margin-top: 24px;
   }
 
-  h2 {
-    font-size: clamp(30px, 3vw, 40px);
-    margin-bottom: 32px;
-  }
-
-  .additions,
-  .difference {
+  label:has(:checked) + section {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 28px;
   }
 
-  .visual {
-    aspect-ratio: 1.5;
-    background: var(--sidebar);
-    border-radius: 12px;
-    overflow: hidden;
-    border: 1px solid var(--border);
-    margin-bottom: 16px;
+  article {
+    --ink: var(--warn);
+    padding: 12px 28px 30px;
+    background: var(--surface);
+    border: 1px solid var(--border-strong);
+    border-radius: 16px;
   }
 
-  .visual img,
-  .relay {
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
+  article + article {
+    --ink: var(--accent);
   }
 
-  .relay {
-    background: radial-gradient(ellipse at 43% 50%, color-mix(in srgb, var(--warn) 12%, transparent), transparent 68%);
+  .product,
+  .flow {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
   }
 
-  h3 {
-    font-size: 20px;
+  .product h2,
+  .hardware h3 {
+    font-size: 19px;
     font-weight: 550;
     letter-spacing: -0.02em;
   }
 
-  article a {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
+  .product h2::before {
+    content: "";
+    display: inline-block;
+    width: 8px;
+    height: 8px;
+    margin: 0 10px 2px 0;
+    border-radius: 50%;
+    background: var(--ink);
   }
 
-  article a:hover {
+  a:not(.btn) {
+    display: inline-flex;
+    gap: 6px;
+    align-items: center;
+    min-height: 44px;
+  }
+
+  a:not(.btn):hover {
     text-decoration: underline;
     text-underline-offset: 4px;
   }
 
-  article a svg {
-    color: var(--fg-dim);
+  .product a {
+    color: var(--fg-muted);
+    font-size: 14px;
   }
 
-  article p {
-    margin-top: 6px;
-    font-size: 16px;
+  .diagram {
+    container-type: inline-size;
+    margin: 12px 0 28px;
+    padding-block: 38px;
+    background:
+      radial-gradient(ellipse, color-mix(in srgb, var(--ink) 10%, transparent), transparent 72%),
+      var(--sidebar);
+    border-radius: 10px;
   }
 
-  .difference {
-    grid-template-columns: 0.65fr 1fr 1fr;
-    gap: 48px;
-    border-top: 1px solid var(--border);
-    padding-block: 24px;
+  .flow {
+    width: 88%;
+    margin: auto;
+    font-size: clamp(11px, 3.7cqw, 15px);
+    height: 8.8em;
   }
 
-  .difference a {
-    font-size: 15px;
-    font-weight: 550;
+  .branches {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    height: 100%;
   }
 
-  @media (max-width: 900px) {
-    .actions {
-      gap: 8px;
-    }
+  .branches:has(> :only-child) {
+    justify-content: center;
+  }
 
-    .actions .btn {
-      padding-inline: 12px;
-    }
+  .paths {
+    flex: 1 1 0;
+    min-width: 0;
+    height: 100%;
+    color: var(--ink);
+  }
+
+  .paths path {
+    vector-effect: non-scaling-stroke;
+    stroke-width: 1.5;
+  }
+
+  .node {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 0.55em;
+    border: 1px solid var(--border-strong);
+    border-radius: 0.7em;
+    background: var(--surface);
+    padding-inline: 0.9em;
+    height: 2.82em;
+    white-space: nowrap;
+    box-shadow: 0 4px 10px rgb(0 0 0 / 15%);
+  }
+
+  .node::before {
+    content: "";
+    position: absolute;
+    width: 6px;
+    height: 6px;
+    background: var(--ink);
+    border-radius: 50%;
+    left: -4px;
+  }
+
+  .origin::before {
+    left: auto;
+    right: -4px;
+  }
+
+  .node svg {
+    width: 1.2em;
+    height: 1.2em;
+    color: var(--ink);
+  }
+
+  article h3 {
+    font-size: clamp(22px, 2.1vw, 28px);
+    text-wrap: balance;
+    margin-bottom: 12px;
+  }
+
+  aside {
+    margin-top: 76px;
+  }
+
+  aside h2 {
+    font-size: 32px;
+    margin-bottom: 28px;
+  }
+
+  .hardware {
+    display: grid;
+    gap: 64px;
+  }
+
+  .keys,
+  .strip {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    height: 58px;
+    width: fit-content;
+  }
+
+  .keys span {
+    border: 1px solid var(--border-strong);
+    border-bottom-width: 4px;
+    background: var(--surface);
+    border-radius: 7px;
+    box-shadow: inset 0 1px 2px rgb(255 255 255 / 6%);
+    padding: 10px;
+  }
+
+  .keys span::before,
+  .strip span {
+    content: "";
+    display: block;
+    width: 9px;
+    height: 9px;
+    background: var(--light);
+    box-shadow: 0 0 10px var(--light);
+    border-radius: 50%;
+  }
+
+  .strip {
+    --light: var(--warn);
+    gap: 10px;
+  }
+
+  .strip span {
+    width: 12px;
+    height: 5px;
+    border-radius: 2px;
+  }
+
+  .btn {
+    display: flex;
+    width: fit-content;
+    margin: 64px auto 0;
   }
 
   @media (max-width: 820px) {
     .comparison {
-      max-width: 660px;
-      padding: 44px 20px 64px;
+      padding: 42px 20px 64px;
     }
 
-    header,
-    .additions,
-    .difference {
+    header {
+      margin-bottom: 28px;
+    }
+
+    header p {
+      font-size: 16px;
+    }
+
+    label {
+      font-size: 14px;
+      gap: 6px;
+    }
+
+    article {
+      padding: 8px 16px 22px;
+    }
+
+    .hardware {
+      gap: 28px;
+    }
+  }
+
+  @media (max-width: 700px) {
+    fieldset {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    section,
+    .hardware {
       grid-template-columns: 1fr;
     }
 
-    .section-head h1 {
-      font-size: clamp(32px, 9.6vw, 56px);
+    section {
+      grid-row: 3;
+      margin-top: 16px;
     }
 
-    h1 span {
-      display: inline;
+    .diagram {
+      padding-block: 20px;
+      margin: 8px 0 20px;
+    }
+  }
+
+  @container (width < 310px) {
+    .flow {
+      width: 92%;
+      font-size: 11px;
     }
 
-    .dot-grid {
-      inset-block: -32px;
+    .node {
+      gap: 0.35em;
+      padding-inline: 0.55em;
     }
 
-    .additions {
-      gap: 36px;
-    }
-
-    article a {
-      min-height: 44px;
-    }
-
-    article p {
-      margin-top: 0;
-    }
-
-    .difference {
-      gap: 12px;
+    .origin svg {
+      display: none;
     }
   }
 </style>
