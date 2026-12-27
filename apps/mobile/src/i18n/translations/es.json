@@ -3539,7 +3539,6 @@
   "82731a1fab71995a": [["count", "plural", { "one": ["Intentó interrumpir ", ["count"], " hilo"], "other": ["Intentó interrumpir ", ["count"], " hilos"] }]],
   "8291edd601f8134e": "Proyecto no disponible",
   "829b5e1d54dbd3e5": "Stop and mark as Done",
-  "8ac1353011a07e75": "¿Marcar este hilo como terminado?",
   "82a7e6d3551f8e04": "Contabilizada",
   "82aeb2358dc16045": ["Esperando a ", ["groups"]],
   "82b13c46005c2eab": "Cuándo compactar un hilo inactivo de más de 200 000 tokens: cuando vuelvas, justo antes de que caduque su caché de prompts, o nunca. Sustituye el valor predeterminado de Proveedores > Avanzado.",

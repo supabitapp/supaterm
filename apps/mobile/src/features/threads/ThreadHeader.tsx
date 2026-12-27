@@ -53,7 +53,7 @@ export function ThreadHeader(props: {
   const serverConfig = useEnvironmentServerConfig(environmentId);
   const denied = useEnvironmentScopeDenied(environmentId, AuthOrchestrationOperateScope);
   const thread = !denied && serverConfig ? props.thread : undefined;
-  const triage = useThreadListActions({ confirmDone: true });
+  const triage = useThreadListActions();
   const [customFor, setCustomFor] = useState<string | null>(null);
   const listNow = useThreadListNow(thread ? [thread] : []);
   const gateNow = useNowAfter(threadTitleDeadline(thread ?? null));
@@ -62,7 +62,7 @@ export function ThreadHeader(props: {
   const snoozeKey = thread && menu?.snooze ? `${environmentId}:${thread.id}` : null;
   if (customFor !== null && customFor !== snoozeKey) setCustomFor(null);
   const titleMenu: AppBarMenuItem[] = [];
-  let quickAction: AppBarAction | undefined;
+  const quickActions: AppBarAction[] = [];
   const quickMenus: AppBarMenu[] = [];
   if (thread && menu && serverConfig) {
     const pin = menu.pin;
@@ -104,23 +104,32 @@ export function ThreadHeader(props: {
       quickMenus.push({ ...snooze, separateBackground: false });
     }
     const id = menu.primary;
-    const action =
-      id === "unsnoozeThread"
-        ? { title: gt`Wake thread`, icon: "alarm" as const }
-        : id === "reopenThread"
-          ? {
+    const onPress = () => void triage[id](thread);
+    if (id === "markThreadDone") {
+      const done = {
+        identifier: `thread-done:${environmentId}:${thread.id}`,
+        title: gt({ context: "verb, marks the thread as Done" })`Done`,
+        icon: "checkmark" as const,
+        items: [{ id, title: gt`Mark as Done`, icon: "checkmark", onPress }],
+      };
+      titleMenu.push({ id: done.identifier, ...done });
+      quickMenus.unshift({ ...done, separateBackground: false });
+    } else {
+      const action =
+        id === "unsnoozeThread"
+          ? { title: gt`Wake thread`, icon: "alarm" as const }
+          : {
               title: gt({ context: "verb, thread action" })`Reopen`,
               icon: "arrow.uturn.backward" as const,
-            }
-          : { title: gt`Mark as Done`, icon: "checkmark" as const };
-    const onPress = () => void triage[id](thread);
-    titleMenu.push({ id, ...action, onPress });
-    quickAction = {
-      accessibilityLabel: action.title,
-      icon: action.icon,
-      separateBackground: false,
-      onPress,
-    };
+            };
+      titleMenu.push({ id, ...action, onPress });
+      quickActions.push({
+        accessibilityLabel: action.title,
+        icon: action.icon,
+        separateBackground: false,
+        onPress,
+      });
+    }
   }
   const filesVisible = props.inspectorMode === "files" && panes.auxiliaryPaneVisible;
   const actions: AppBarAction[] = [];
@@ -152,7 +161,7 @@ export function ThreadHeader(props: {
     (menu): menu is AppBarMenu => menu !== null,
   );
 
-  if (quickAction && (actions.length || menus.length)) {
+  if (menu && (actions.length || menus.length)) {
     quickMenus.push({
       ...appBarOverflowMenu(gt`More actions`, actions, menus),
       identifier: `thread-tools:${environmentId}:${props.thread?.id}`,
@@ -175,9 +184,9 @@ export function ThreadHeader(props: {
             }
           : undefined
       }
-      horizontalActions={!!quickAction}
-      actions={quickAction ? [quickAction] : actions}
-      menus={quickAction ? quickMenus : menus}
+      horizontalActions={!!menu}
+      actions={menu ? quickActions : actions}
+      menus={menu ? quickMenus : menus}
       hideBottomBorder
     />
   );
