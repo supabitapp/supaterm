@@ -1,5 +1,5 @@
 ---
-import { CloudOff, Keyboard, Layers, Lock, ShieldCheck } from "@supaterm/icons/nodes";
+import { CloudOff, Keyboard, Lock, ShieldCheck } from "@supaterm/icons/nodes";
 import Icon from "../../components/comparison/Icon.astro";
 import Recording from "../../components/comparison/Recording.astro";
 import comparison from "../../data/comparison.json";
@@ -14,7 +14,6 @@ const { product, date, description } = comparison;
 const title = `How Supaterm differs from ${product}`;
 const updatedOn = new Date(date).toLocaleDateString("en-US", { dateStyle: "long", timeZone: "UTC" });
 const topics = [
-  { id: "threads", copy: comparison.grouping, icon: Layers, width: 892, height: 866 },
   { id: "pairing", copy: comparison.pairing, icon: Lock, width: 960, height: 1050 },
   { id: "privacy", copy: comparison.privacy, icon: ShieldCheck, width: 1074, height: 574 },
   { id: "offline", copy: comparison.offline, icon: CloudOff, width: 1212, height: 496 },
@@ -26,7 +25,7 @@ const topics = [
   colors={SITE_COLORS}
   title={title}
   description={description}
-  socialImage={{ path: "/og-comparison.png", alt: `${title} · Thread list and Codex Micro settings` }}
+  socialImage={{ path: "/og-comparison.png", alt: `${title} · Device pairing and Codex Micro settings` }}
 >
   <div class="container comparison">
     <header>
@@ -78,7 +77,7 @@ const topics = [
   .download { text-align: center; padding: 0 0 74px; }
 
   @media (min-width: 801px) {
-    #threads :global(figure), #pairing :global(figure) {
+    #pairing :global(figure) {
       width: min(100%, 460px);
       justify-self: center;
     }
@@ -90,5 +89,8 @@ const topics = [
     p { font-size: 16px; }
     h2 { margin-bottom: 16px; }
     nav { gap: 0 18px; margin-top: 20px; font-size: 14px; }
+  }
+  @media (max-width: 480px) {
+    nav { display: grid; grid-template-columns: repeat(2, max-content); column-gap: 28px; }
   }
 </style>

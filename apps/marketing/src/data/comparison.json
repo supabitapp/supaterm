@@ -2,13 +2,7 @@
   "product": "T3 Code",
   "slug": "t3-code",
   "date": "2026-12-27",
-  "description": "See how Supaterm groups threads, pairs devices without an account, keeps usage private, queues messages offline and lights up Codex Micro keys.",
-  "grouping": {
-    "topic": "Threads",
-    "title": "Group threads by project",
-    "text": "Group “Needs you” by project, date or machine. Running threads stay together under “Working”.",
-    "caption": "Thread list options → Group by"
-  },
+  "description": "See how Supaterm pairs devices without an account, keeps usage private, queues messages offline and lights up Codex Micro keys.",
   "pairing": {
     "topic": "Remote access",
     "title": "Pair without an account",
