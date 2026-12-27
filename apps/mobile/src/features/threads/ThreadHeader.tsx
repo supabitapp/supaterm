@@ -11,6 +11,7 @@ import { useThreadListActions } from "../home/useThreadListActions";
 import { CustomSnoozeSheet } from "./CustomSnoozeSheet";
 import { threadTitleActions, threadTitleDeadline, threadTitleSnoozes } from "./threadTitleActions";
 import { useThreadListNow } from "./use-thread-list-now";
+import { appBarOverflowMenu } from "../../components/ui/menuActionItems";
 import { AppBar } from "../../components/ui/AppBar";
 import type { AppBarAction, AppBarMenu, AppBarMenuItem } from "../../components/ui/AppBar.types";
 import {
@@ -61,6 +62,8 @@ export function ThreadHeader(props: {
   const snoozeKey = thread && menu?.snooze ? `${environmentId}:${thread.id}` : null;
   if (customFor !== null && customFor !== snoozeKey) setCustomFor(null);
   const titleMenu: AppBarMenuItem[] = [];
+  let quickAction: AppBarAction | undefined;
+  const quickMenus: AppBarMenu[] = [];
   if (thread && menu && serverConfig) {
     const pin = menu.pin;
     titleMenu.push({
@@ -73,10 +76,10 @@ export function ThreadHeader(props: {
     if (snoozeKey) {
       const date = new Date(now);
       const choices = threadTitleSnoozes(date, serverConfig.settings.snoozePresets, m);
-      titleMenu.push({
-        id: `${snoozeKey}:${date.toDateString()}`,
+      const snooze = {
+        identifier: `${snoozeKey}:${date.toDateString()}`,
         title: gt`Snooze until`,
-        icon: "clock",
+        icon: "clock" as const,
         items: [
           ...choices.map(({ pick, ...item }) => ({
             ...item,
@@ -96,19 +99,28 @@ export function ThreadHeader(props: {
             onPress: () => setCustomFor(snoozeKey),
           },
         ],
-      });
+      };
+      titleMenu.push({ id: snooze.identifier, ...snooze });
+      quickMenus.push({ ...snooze, separateBackground: false });
     }
     const id = menu.primary;
     const action =
       id === "unsnoozeThread"
-        ? { title: gt`Wake thread`, icon: "clock" }
+        ? { title: gt`Wake thread`, icon: "alarm" as const }
         : id === "reopenThread"
           ? {
               title: gt({ context: "verb, thread action" })`Reopen`,
-              icon: "arrow.uturn.backward",
+              icon: "arrow.uturn.backward" as const,
             }
-          : { title: gt`Mark as Done`, icon: "checkmark" };
-    titleMenu.push({ id, ...action, onPress: () => void triage[id](thread) });
+          : { title: gt`Mark as Done`, icon: "checkmark" as const };
+    const onPress = () => void triage[id](thread);
+    titleMenu.push({ id, ...action, onPress });
+    quickAction = {
+      accessibilityLabel: action.title,
+      icon: action.icon,
+      separateBackground: false,
+      onPress,
+    };
   }
   const filesVisible = props.inspectorMode === "files" && panes.auxiliaryPaneVisible;
   const actions: AppBarAction[] = [];
@@ -140,6 +152,13 @@ export function ThreadHeader(props: {
     (menu): menu is AppBarMenu => menu !== null,
   );
 
+  if (quickAction && (actions.length || menus.length)) {
+    quickMenus.push({
+      ...appBarOverflowMenu(gt`More actions`, actions, menus),
+      identifier: `thread-tools:${environmentId}:${props.thread?.id}`,
+      separateBackground: false,
+    });
+  }
   const bar = (
     <AppBar
       title={props.title}
@@ -156,8 +175,9 @@ export function ThreadHeader(props: {
             }
           : undefined
       }
-      actions={actions}
-      menus={menus}
+      horizontalActions={!!quickAction}
+      actions={quickAction ? [quickAction] : actions}
+      menus={quickAction ? quickMenus : menus}
       hideBottomBorder
     />
   );

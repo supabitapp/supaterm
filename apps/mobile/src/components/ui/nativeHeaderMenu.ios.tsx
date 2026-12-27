@@ -36,7 +36,9 @@ function renderMenuItems(items: ReadonlyArray<AppBarMenuItem>) {
 export function createNativeHeaderMenu(menu: AppBarMenu) {
   return (
     <Toolbar.Menu
-      key={menu.title}
+      key={menu.identifier ?? menu.title}
+      identifier={menu.identifier}
+      axisBehavior={menu.axisBehavior}
       title={menu.title}
       accessibilityLabel={menu.title}
       icon={typeof menu.icon === "string" ? menu.icon : menu.icon.ios}

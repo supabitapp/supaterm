@@ -44,6 +44,8 @@ export type AppBarMenuItem =
     };
 
 export interface AppBarMenu {
+  readonly identifier?: string;
+  readonly axisBehavior?: "horizontalOnly";
   readonly title: string;
   readonly icon: AppSymbolName;
   readonly status?: string;
@@ -91,6 +93,7 @@ export interface AppBarProps {
   /** Draws the subtitle in the accent color. */
   readonly subtitleAccent?: boolean;
   readonly actions?: ReadonlyArray<AppBarAction>;
+  readonly horizontalActions?: boolean;
   /**
    * Pull-to-refresh is the gesture on both platforms. Android also lists this in the overflow
    * menu, or shows it as a button in a bottom sheet, where the sheet owns the pull.

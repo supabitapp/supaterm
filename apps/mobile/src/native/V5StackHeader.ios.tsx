@@ -65,7 +65,10 @@ function convertIcon(
 function convertMenu(menu: MenuInput, id: string): StackHeaderMenuIOS {
   const children = menu.items.flatMap<StackHeaderMenuElementIOS>((item, index) => {
     if ("hidden" in item && item.hidden) return [];
-    const childId = `${id}:${index}`;
+    const childId =
+      "itemKey" in item && typeof item.itemKey === "string"
+        ? `${id}:key:${encodeURIComponent(item.itemKey)}`
+        : `${id}:${index}`;
     if (item.type === "submenu") {
       return [
         {

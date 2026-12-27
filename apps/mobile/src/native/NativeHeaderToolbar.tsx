@@ -84,12 +84,13 @@ function convertMenuAction(
   element: ReactElement<ToolbarElementProps>,
   register: RegisterHandler,
   slot: string,
-): NativeStackHeaderItemMenu["menu"]["items"][number] | null {
+): (NativeStackHeaderItemMenu["menu"]["items"][number] & { readonly itemKey?: string }) | null {
   const typeName = elementTypeName(element);
   if (typeName === "NativeHeaderToolbarMenuAction") {
     const label = labelFromChildren(element.props.children);
     return {
       type: "action",
+      itemKey: element.key ?? undefined,
       label,
       description: typeof element.props.subtitle === "string" ? element.props.subtitle : undefined,
       disabled: Boolean(element.props.disabled),
@@ -107,6 +108,7 @@ function convertMenuAction(
   if (typeName === "NativeHeaderToolbarMenu") {
     return {
       type: "submenu",
+      itemKey: element.key ?? undefined,
       label: typeof element.props.title === "string" ? element.props.title : "",
       icon: iconFromProp(element.props.icon),
       inline: Boolean(element.props.inline),

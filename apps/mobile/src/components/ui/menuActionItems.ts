@@ -1,5 +1,6 @@
 import type { MenuAction } from "@react-native-menu/menu";
-import type { AppBarMenuItem } from "./AppBar.types";
+import type { AppSymbolName } from "./AppSymbol";
+import type { AppBarAction, AppBarMenu, AppBarMenuItem } from "./AppBar.types";
 
 /** Adapts a `MenuAction` tree and its selection handler to `AppBar` menu items. */
 export function appBarMenuItemsFromActions(
@@ -73,4 +74,37 @@ export function findAppBarMenuItem(
     }
   }
   return undefined;
+}
+
+export function iosIcon(icon: AppSymbolName) {
+  return typeof icon === "string" ? icon : icon.ios;
+}
+
+export function appBarOverflowMenu(
+  title: string,
+  actions: ReadonlyArray<AppBarAction>,
+  menus: ReadonlyArray<AppBarMenu>,
+): AppBarMenu {
+  return {
+    title,
+    icon: "ellipsis",
+    items: [
+      ...actions.map((action) => ({
+        id: action.accessibilityLabel,
+        title: action.accessibilityLabel,
+        icon: iosIcon(action.icon),
+        subtitle: action.subtitle,
+        disabled: action.disabled || action.loading,
+        selected: action.selected,
+        destructive: action.destructive,
+        onPress: action.onPress,
+      })),
+      ...menus.map((menu) => ({
+        id: menu.title,
+        title: menu.title,
+        icon: iosIcon(menu.icon),
+        items: menu.items,
+      })),
+    ],
+  };
 }

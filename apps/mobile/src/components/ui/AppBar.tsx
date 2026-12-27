@@ -27,16 +27,12 @@ import {
   NATIVE_MAIL_SEARCH_TOOLBAR_SUPPORTED,
 } from "../../features/layout/native-mail-search-toolbar";
 import { useAppearancePreferences } from "../../features/settings/appearance/AppearancePreferencesProvider";
-import type { AppBarMenu, AppBarMenuItem, AppBarProps, AppBarSearch } from "./AppBar.types";
-import type { AppSymbolName } from "./AppSymbol";
+import { appBarOverflowMenu, iosIcon } from "./menuActionItems";
+import type { AppBarMenuItem, AppBarProps, AppBarSearch } from "./AppBar.types";
 import { useControlTheme } from "./useControlTheme";
 import { useGT, useMessages } from "gt-react-native";
 
 export const listSearchMode = "inline";
-
-function iosIcon(icon: AppSymbolName) {
-  return typeof icon === "string" ? icon : icon.ios;
-}
 
 function titleMenu(items: ReadonlyArray<AppBarMenuItem>, id: string): StackHeaderMenuIOS {
   return {
@@ -141,33 +137,11 @@ export function AppBar(props: AppBarProps) {
     usesNativeWorkspaceColumns &&
     isDuoDevice(deviceType) &&
     props.onClose === undefined &&
+    !props.horizontalActions &&
     (props.actions?.length ?? 0) + trailingMenus.length > 1;
   const actions = groupTrailing ? [] : (props.actions ?? []);
-  const visibleMenus: ReadonlyArray<AppBarMenu> = groupTrailing
-    ? [
-        {
-          title: gt`More actions`,
-          icon: "ellipsis",
-          items: [
-            ...(props.actions ?? []).map((action) => ({
-              id: action.accessibilityLabel,
-              title: action.accessibilityLabel,
-              icon: iosIcon(action.icon),
-              subtitle: action.subtitle,
-              disabled: action.disabled || action.loading,
-              selected: action.selected,
-              destructive: action.destructive,
-              onPress: action.onPress,
-            })),
-            ...trailingMenus.map((menu) => ({
-              id: menu.title,
-              title: menu.title,
-              icon: iosIcon(menu.icon),
-              items: menu.items,
-            })),
-          ],
-        },
-      ]
+  const visibleMenus = groupTrailing
+    ? [appBarOverflowMenu(gt`More actions`, props.actions ?? [], trailingMenus)]
     : trailingMenus;
   const duoBottomSearch =
     search !== undefined &&
@@ -184,6 +158,33 @@ export function AppBar(props: AppBarProps) {
           actions.length + visibleMenus.length,
         )
       : props;
+  const trailingItems = [
+    ...actions.map(({ loading, ...action }) =>
+      loading ? (
+        <Toolbar.Custom key={action.accessibilityLabel}>
+          <View
+            accessibilityLabel={action.accessibilityLabel}
+            className="size-9 items-center justify-center"
+          >
+            <AppActivityIndicator color={action.tintColor} />
+          </View>
+        </Toolbar.Custom>
+      ) : (
+        <ScreenHeaderButton
+          key={action.accessibilityLabel}
+          {...action}
+          axisBehavior={props.horizontalActions ? "horizontalOnly" : undefined}
+          icon={iosIcon(action.icon)}
+          separateBackground={action.separateBackground ?? true}
+        />
+      ),
+    ),
+    ...visibleMenus.map((menu) =>
+      createNativeHeaderMenu(
+        props.horizontalActions ? { ...menu, axisBehavior: "horizontalOnly" } : menu,
+      ),
+    ),
+  ];
   return (
     <>
       <NativeStackScreenOptions
@@ -292,26 +293,7 @@ export function AppBar(props: AppBarProps) {
       props.confirm ||
       closeInspector ? (
         <Toolbar placement="right">
-          {actions.map(({ loading, ...action }) =>
-            loading ? (
-              <Toolbar.Custom key={action.accessibilityLabel}>
-                <View
-                  accessibilityLabel={action.accessibilityLabel}
-                  className="size-9 items-center justify-center"
-                >
-                  <AppActivityIndicator color={action.tintColor} />
-                </View>
-              </Toolbar.Custom>
-            ) : (
-              <ScreenHeaderButton
-                key={action.accessibilityLabel}
-                {...action}
-                icon={iosIcon(action.icon)}
-                separateBackground={action.separateBackground ?? true}
-              />
-            ),
-          )}
-          {visibleMenus.map(createNativeHeaderMenu)}
+          {props.horizontalActions ? trailingItems.reverse() : trailingItems}
           {props.trailing}
           {props.confirm?.loading ? (
             <Toolbar.Custom>
