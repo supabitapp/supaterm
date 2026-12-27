@@ -3,50 +3,39 @@
   "slug": "t3-code",
   "date": "2026-12-27",
   "description": "How Supaterm and T3 Code handle thread grouping, remote access, usage data, offline messages and Codex Micro.",
-  "upstreamDocs": "https://github.com/pingdotgg/t3code/blob/c577f01949761a1c1d3b49a9544f58fede185c61/docs/user/",
   "grouping": {
     "topic": "Threads",
     "title": "Group threads by project",
-    "text": "Keep one “Needs you” list or split it by project, date or machine.",
-    "docs": "thread-sidebar",
-    "other": "T3 Code has a project view in Labs.",
-    "source": "thread-sidebar.md",
+    "text": "Group “Needs you” by project, date or machine. Running threads stay together under “Working”.",
+    "other": "T3 Code hides “Working” when you group by project.",
     "caption": "Thread list options → Group by"
   },
   "pairing": {
     "topic": "Remote access",
     "title": "Pair without an account",
     "text": "Pair your phone over Encrypted Relay with a QR code or four words. Traffic is encrypted end to end.",
-    "docs": "remote-access",
     "other": "T3 Connect requires an account. Both apps let you pair directly over a local network.",
-    "source": "remote-access.md",
     "caption": "Read-only access for an iPad"
   },
   "privacy": {
     "topic": "Privacy",
     "title": "No usage tracking",
     "text": "Supaterm doesn’t report which provider you use or how many tokens you spend.",
-    "docs": "telemetry",
     "other": "T3 Code reports both by default. You can opt out. Reports exclude prompts and replies.",
-    "source": "telemetry.md",
     "caption": "Supaterm’s telemetry policy"
   },
   "offline": {
     "topic": "Offline",
     "title": "Queue messages offline",
     "text": "On desktop, web and mobile, Supaterm saves messages and attachments until you reconnect.",
-    "docs": "composer#queue-messages-offline",
     "other": "T3 Code supports offline queuing on mobile.",
-    "source": "composer.md",
     "caption": "Offline queue"
   },
   "keyboard": {
     "topic": "Keyboard",
     "title": "Codex Micro",
     "text": "A blue key means the agent is working. An orange key means it needs your input. Press the key to open its thread.",
-    "docs": "codex-micro",
     "other": "T3 Code doesn’t list Codex Micro support in its user guide.",
-    "source": "README.md",
     "caption": "Six agent keys with sample activity"
   }
 }
