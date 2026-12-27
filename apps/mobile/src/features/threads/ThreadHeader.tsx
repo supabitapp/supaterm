@@ -53,7 +53,7 @@ export function ThreadHeader(props: {
   const serverConfig = useEnvironmentServerConfig(environmentId);
   const denied = useEnvironmentScopeDenied(environmentId, AuthOrchestrationOperateScope);
   const thread = !denied && serverConfig ? props.thread : undefined;
-  const triage = useThreadListActions();
+  const triage = useThreadListActions({ confirmDone: true });
   const [customFor, setCustomFor] = useState<string | null>(null);
   const listNow = useThreadListNow(thread ? [thread] : []);
   const gateNow = useNowAfter(threadTitleDeadline(thread ?? null));

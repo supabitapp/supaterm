@@ -3569,6 +3569,7 @@
   "82731a1fab71995a": [["count", "plural", { "one": ["Tentative d’interruption de ", ["count"], " fil"], "other": ["Tentative d’interruption de ", ["count"], " fils"] }]],
   "8291edd601f8134e": "Projet indisponible",
   "829b5e1d54dbd3e5": "Stop and mark as Done",
+  "8ac1353011a07e75": "Marquer ce fil comme terminé ?",
   "82a7e6d3551f8e04": "Pris en compte",
   "82aeb2358dc16045": ["En attente de ", ["groups"]],
   "82b13c46005c2eab": "Quand compacter un fil inactif de plus de 200 000 jetons : à votre retour, juste avant l’expiration de son cache de prompt, ou jamais. Remplace la valeur par défaut de Fournisseurs > Avancé.",

@@ -280,7 +280,7 @@ function createDeleteThreadConfirmation(
   };
 }
 
-export function useThreadListActions(): {
+export function useThreadListActions(options?: { readonly confirmDone: boolean }): {
   readonly archiveThread: (thread: EnvironmentThreadShell) => Promise<boolean>;
   readonly confirmDeleteThread: (thread: EnvironmentThreadShell) => void;
   readonly markThreadDone: (thread: EnvironmentThreadShell) => Promise<boolean>;
@@ -546,22 +546,26 @@ export function useThreadListActions(): {
     return commitMarkThreadDone(liveThread(thread));
   };
   const markThreadDone = (thread: EnvironmentThreadShell) => {
-    if (
-      !threadRuntimeBlocksDone(thread.runtime) ||
-      thread.runtime?.status === "queued" ||
-      !hasThreadOperationPermission(thread)
-    ) {
-      return commitMarkThreadDone(thread);
-    }
+    const mustStop =
+      threadRuntimeBlocksDone(thread.runtime) &&
+      thread.runtime?.status !== "queued" &&
+      hasThreadOperationPermission(thread);
+    if (!mustStop && !options?.confirmDone) return commitMarkThreadDone(thread);
     return new Promise<boolean>((resolve) => {
-      void Dialog.confirm({
-        title: m(msg("Stop and mark as Done?")),
-        message: m(msg("This thread is still running. Stopping it ends the current turn.")),
-        confirmText: m(msg("Stop and mark as Done")),
-        destructive: true,
-        onConfirm: () => resolve(stopAndMarkThreadDone(thread)),
-        onCancel: () => resolve(false),
-      });
+      const confirmation = mustStop
+        ? {
+            title: m(msg("Stop and mark as Done?")),
+            message: m(msg("This thread is still running. Stopping it ends the current turn.")),
+            confirmText: m(msg("Stop and mark as Done")),
+            destructive: true,
+            onConfirm: () => resolve(stopAndMarkThreadDone(thread)),
+          }
+        : {
+            title: m(msg("Mark this thread as Done?")),
+            confirmText: m(msg("Mark as Done")),
+            onConfirm: () => resolve(commitMarkThreadDone(liveThread(thread))),
+          };
+      void Dialog.confirm({ ...confirmation, onCancel: () => resolve(false) });
     });
   };
   const snoozeThread = async (thread: EnvironmentThreadShell, snoozedUntil: string) => {

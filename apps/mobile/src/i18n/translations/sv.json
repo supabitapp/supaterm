@@ -3451,6 +3451,7 @@
   "82731a1fab71995a": [["count", "plural", { "one": ["Försökte avbryta ", ["count"], " tråd"], "other": ["Försökte avbryta ", ["count"], " trådar"] }]],
   "8291edd601f8134e": "Projektet är inte tillgängligt",
   "829b5e1d54dbd3e5": "Stop and mark as Done",
+  "8ac1353011a07e75": "Markera den här tråden som klar?",
   "82a7e6d3551f8e04": "Medräknat",
   "82aeb2358dc16045": ["Väntar på ", ["groups"]],
   "82b13c46005c2eab": "När en inaktiv tråd över 200 000 token ska komprimeras: när du kommer tillbaka, precis innan dess promptcache går ut, eller aldrig. Åsidosätter standardvärdet i Leverantörer > Avancerat.",
