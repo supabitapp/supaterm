@@ -17,6 +17,7 @@ import * as Atom from "effect/reactivity/Atom";
 
 import { environmentCatalog } from "../connection/catalog";
 import { connectionAtomRuntime } from "../connection/runtime";
+import { isAppActive, subscribeAppActive } from "../lib/appState";
 import { appAtomRegistry } from "./atom-registry";
 import { runAtomCommand } from "@supaterm/client-runtime/state/runtime";
 import { pendingThreadCreationOutcomesAtom } from "./pending-thread-creation";
@@ -174,6 +175,7 @@ export function startOpeningEnvironmentThread(environmentId: EnvironmentId, thre
 export const installIdleThreadPages = () =>
   startIdleThreadPageSaver({
     registry: appAtomRegistry,
+    activity: { isActive: isAppActive, onActive: subscribeAppActive },
     threadsAtom: environmentThreadShells.liveNavigationThreadShellsAtom,
     save: ({ environmentId, threadId }) =>
       runAtomCommand(

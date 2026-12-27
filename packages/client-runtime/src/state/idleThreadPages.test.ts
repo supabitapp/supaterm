@@ -144,24 +144,31 @@ describe("threadsThatWentIdle", () => {
     registry.dispose();
   });
 
-  it("drops only the run saved in the background before reconnecting", () => {
+  it("waits for foreground even on a connected socket and skips only the saved run", () => {
     const registry = AtomRegistry.make();
-    const rows = (state: "working" | "idle", connectionPhase: "connecting" | "connected") =>
-      ["a", "b"].map((id) => ({ ...thread(id, state), connectionPhase }));
-    const threadsAtom = Atom.make(rows("working", "connected"));
+    const active = Atom.make(false);
+    const threadsAtom = Atom.make([thread("a", "working"), thread("b", "working")]);
     const save = vi.fn(async () => AsyncResult.success("saved" as const));
-    const stop = startIdleThreadPageSaver({ registry, threadsAtom, save });
-    registry.set(threadsAtom, rows("idle", "connecting"));
-    const saved = {
+    const stop = startIdleThreadPageSaver({
+      registry,
+      threadsAtom,
+      save,
+      activity: {
+        isActive: () => registry.get(active),
+        onActive: (resume) => registry.subscribe(active, resume),
+      },
+    });
+    registry.set(threadsAtom, [thread("a", "idle"), thread("b", "idle")]);
+    expect(save).not.toHaveBeenCalled();
+    registry.set(backgroundPageSavedAtom, {
       ref: { environmentId, threadId: ThreadId.make("a") },
       runId: RunId.make("run-1"),
-    };
-    registry.set(backgroundPageSavedAtom, saved);
+    });
     registry.set(backgroundPageSavedAtom, {
       ref: { environmentId, threadId: ThreadId.make("b") },
       runId: RunId.make("older"),
     });
-    registry.set(threadsAtom, rows("idle", "connected"));
+    registry.set(active, true);
     expect(save).toHaveBeenCalledExactlyOnceWith({ environmentId, threadId: "b" });
     stop();
     registry.dispose();

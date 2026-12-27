@@ -1,3 +1,5 @@
+import * as Effect from "effect/Effect";
+import * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Application from "expo-application";
 import Constants from "expo-constants";
@@ -33,17 +35,40 @@ export async function flushLogs() {
   await Promise.all([closing, session?.logger.flush()]);
 }
 
-function startSession(settings: typeof defaults) {
+let skippedLockedRefresh = false;
+
+export async function logBackgroundRefresh(...args: Parameters<typeof logDiagnostic>) {
+  if (args[0] === "sync.backgroundLocked" && !session) {
+    skippedLockedRefresh = true;
+    return;
+  }
+  const preferences = await Effect.runPromise(
+    AtomRegistry.getResult(appAtomRegistry, mobilePreferencesAtom).pipe(Effect.timeout("1 second")),
+  );
+  const settings = preferences.diagnosticLogging ?? defaults;
+  if (!settings.enabled) return;
+  const temporary = session ? undefined : startSession(settings, false);
+  try {
+    logDiagnostic(...args);
+  } finally {
+    temporary?.stop();
+    await flushLogs();
+  }
+}
+
+function startSession(settings: typeof defaults, foreground = true) {
   const logger = makeLogger();
   configureDiagnosticLog(logger, settings.level);
-  const removeErrors = installErrorDiagnostics();
-  const stopConnections = observeConnections();
+  if (skippedLockedRefresh) logDiagnostic("sync.backgroundLocked");
+  skippedLockedRefresh = false;
+  const removeErrors = foreground ? installErrorDiagnostics() : undefined;
+  const stopConnections = foreground ? observeConnections() : undefined;
   return {
     logger,
     stop() {
       configureDiagnosticLog(undefined, settings.level);
-      removeErrors();
-      stopConnections();
+      removeErrors?.();
+      stopConnections?.();
       closing = Promise.all([closing, logger.close()]).then(() => {});
     },
   };

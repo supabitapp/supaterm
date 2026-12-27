@@ -22,6 +22,7 @@ interface IrohNativeEvents {
 
 export interface IrohNativeModule {
   readonly reportsNetworkChanges?: boolean;
+  setBackgroundRefresh?(active: boolean): Promise<void>;
   addListener<Name extends keyof IrohNativeEvents>(
     event: Name,
     listener: IrohNativeEvents[Name],
@@ -120,6 +121,7 @@ export function sharedIrohClient(native: IrohNativeModule): () => IrohHelperClie
 }
 
 const native = requireOptionalNativeModule<IrohNativeModule>("SupatermIroh");
+export const setBackgroundRefresh = (active: boolean) => native?.setBackgroundRefresh?.(active);
 
 /** Undefined on a binary built before the module existed. */
 export const irohClient = native === null ? undefined : sharedIrohClient(native);

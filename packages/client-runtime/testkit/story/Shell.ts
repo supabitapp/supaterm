@@ -34,7 +34,7 @@ import * as EnvironmentSupervisor from "../../src/connection/supervisor.ts";
 import type * as Persistence from "../../src/platform/persistence.ts";
 import {
   type EnvironmentShellState,
-  makeEnvironmentShellState,
+  makeEnvironmentShellSync,
 } from "../../src/state/environmentShells.ts";
 import { v2ShellSnapshot, v2ThreadShell } from "../../src/state/orchestrationV2TestFixtures.ts";
 import type { FakeHost, FakeHostOptions } from "../FakeHost.ts";
@@ -290,10 +290,11 @@ const mountShellScope = Effect.fn("ShellStory.mountShellScope")(function* (
   yield* Effect.addFinalizer(() =>
     Effect.suspend(() => (ctx.shellScope === scope ? closeShellScope(ctx) : Effect.void)),
   );
-  ctx.shellState = yield* state
+  const sync = yield* state
     .registry()
-    .run(box.environmentId, makeEnvironmentShellState())
+    .run(box.environmentId, makeEnvironmentShellSync())
     .pipe(Effect.provide(state.runtimeContext()), Scope.provide(scope));
+  ctx.shellState = sync.state;
 });
 
 const forkWatch = <A>(

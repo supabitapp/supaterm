@@ -1,3 +1,4 @@
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
 import { parseRelayAddress } from "@supaterm/shared/relay/protocol";
 import type { ExecutionEnvironmentDescriptor } from "@supaterm/contracts/environment";
 import * as Context from "effect/Context";
@@ -102,15 +103,17 @@ const makePrimaryBroker = Effect.fn("clientRuntime.connection.broker.makePrimary
       bearerToken: bearerToken.value,
       connectionMethod: "direct",
     });
-    return {
-      ...authorized,
-      connectionMethod: "direct",
-      target,
-    } satisfies PreparedConnection;
+    return { ...authorized, connectionMethod: "direct", target } satisfies PreparedConnection;
   });
 });
 
 export type BearerRoute = ConnectionRoute & { readonly target: BearerConnectionTarget };
+
+function checkEnvironment(expected: EnvironmentId, actual: EnvironmentId) {
+  return expected === actual
+    ? Effect.void
+    : Effect.fail(environmentMismatchError({ expected, actual }));
+}
 
 const readBearer = Effect.fnUntraced(function* (
   entry: BearerRoute,
@@ -128,39 +131,27 @@ const readBearer = Effect.fnUntraced(function* (
       ),
     });
   }
-  if (profile.environmentId !== target.environmentId) {
-    return yield* environmentMismatchError({
-      expected: target.environmentId,
-      actual: profile.environmentId,
-    });
-  }
+  yield* checkEnvironment(target.environmentId, profile.environmentId);
   const credential = Option.getOrNull(
     yield* credentials.get(credentialConnectionId(target.connectionId)),
   );
   if (!isBearerCredential(credential)) {
     return yield* credentialMissingError(target.connectionId);
   }
-  return { profile, credential };
+  const connectionMethod = parseRelayAddress(profile.httpBaseUrl) ? "relay" : "direct";
+  return { target, profile, credential, connectionMethod } as const;
 });
 
 export const prepareBackgroundHttp = Effect.fn("ConnectionResolver.prepareBackgroundHttp")(
   function* (entry: BearerRoute) {
-    const { target } = entry;
     const credentials = yield* ConnectionCredentialStore.ConnectionCredentialStore;
-    const { profile, credential } = yield* readBearer(entry, credentials);
-    const connectionMethod = parseRelayAddress(profile.httpBaseUrl) ? "relay" : "direct";
+    const { target, profile, credential, connectionMethod } = yield* readBearer(entry, credentials);
     const { origin } = yield* leaseRelayOrigin(profile.httpBaseUrl, profile.iroh);
     const descriptor = yield* fetchRemoteEnvironmentDescriptor({
       httpBaseUrl: origin,
-      timeoutMs: connectionMethod === "relay" ? 8000 : 2500,
       hedge: false,
     }).pipe(Effect.mapError((error) => mapRemoteEnvironmentError(error, connectionMethod)));
-    if (descriptor.environmentId !== target.environmentId) {
-      return yield* environmentMismatchError({
-        expected: target.environmentId,
-        actual: descriptor.environmentId,
-      });
-    }
+    yield* checkEnvironment(target.environmentId, descriptor.environmentId);
     const incompatible = orchestrationProtocolCompatibilityError(descriptor);
     if (incompatible) return yield* incompatible;
     return {
@@ -180,12 +171,8 @@ const makeBearerBroker = Effect.fn("clientRuntime.connection.broker.makeBearer")
   const credentials = yield* ConnectionCredentialStore.ConnectionCredentialStore;
   const remote = yield* RemoteEnvironmentAuthorization.RemoteEnvironmentAuthorization;
 
-  return Effect.fn("clientRuntime.connection.broker.bearer")(function* (
-    entry: ConnectionCatalogEntry & { readonly target: BearerConnectionTarget },
-  ) {
-    const { target } = entry;
-    const { profile, credential } = yield* readBearer(entry, credentials);
-    const connectionMethod = parseRelayAddress(profile.httpBaseUrl) ? "relay" : "direct";
+  return Effect.fn("clientRuntime.connection.broker.bearer")(function* (entry: BearerRoute) {
+    const { target, profile, credential, connectionMethod } = yield* readBearer(entry, credentials);
     const httpBaseUrl = yield* resolveRelayOrigin(profile.httpBaseUrl, profile.iroh);
     const authorized = yield* remote.authorizeBearer({
       expectedEnvironmentId: target.environmentId,
@@ -195,11 +182,7 @@ const makeBearerBroker = Effect.fn("clientRuntime.connection.broker.makeBearer")
       bearerToken: credential.token,
       connectionMethod,
     });
-    return {
-      ...authorized,
-      connectionMethod,
-      target,
-    } satisfies PreparedConnection;
+    return { ...authorized, connectionMethod, target } satisfies PreparedConnection;
   });
 });
 
@@ -224,12 +207,7 @@ const makeSshBroker = Effect.fn("clientRuntime.connection.broker.makeSsh")(funct
         ),
       });
     }
-    if (profile.environmentId !== target.environmentId) {
-      return yield* environmentMismatchError({
-        expected: target.environmentId,
-        actual: profile.environmentId,
-      });
-    }
+    yield* checkEnvironment(target.environmentId, profile.environmentId);
     // Each pairing adds a session on the host, so connects reuse the saved token.
     const saved = Option.getOrUndefined(yield* credentials.get(target.connectionId));
     const savedToken = saved !== undefined && isBearerCredential(saved) ? saved.token : undefined;
@@ -259,11 +237,7 @@ const makeSshBroker = Effect.fn("clientRuntime.connection.broker.makeSsh")(funct
       bearerToken: prepared.bearerToken,
       connectionMethod: "ssh",
     });
-    return {
-      ...authorized,
-      connectionMethod: "ssh",
-      target,
-    } satisfies PreparedConnection;
+    return { ...authorized, connectionMethod: "ssh", target } satisfies PreparedConnection;
   });
 });
 
@@ -303,12 +277,7 @@ export const make = Effect.gen(function* () {
         Effect.mapError((error) => mapRemoteEnvironmentError(error, prepared.connectionMethod)),
         Effect.provideService(HttpClient.HttpClient, httpClient),
       ));
-    if (descriptor.environmentId !== target.environmentId) {
-      return yield* environmentMismatchError({
-        expected: target.environmentId,
-        actual: descriptor.environmentId,
-      });
-    }
+    yield* checkEnvironment(target.environmentId, descriptor.environmentId);
     return { prepared, descriptor };
   });
 
@@ -316,10 +285,8 @@ export const make = Effect.gen(function* () {
     entry: ConnectionCatalogEntry,
   ) {
     const { prepared, descriptor } = yield* authorize(entry);
-    const compatibilityError = orchestrationProtocolCompatibilityError(descriptor);
-    if (compatibilityError !== null) {
-      return yield* compatibilityError;
-    }
+    const incompatible = orchestrationProtocolCompatibilityError(descriptor);
+    if (incompatible) return yield* incompatible;
     return {
       ...prepared,
       descriptor,

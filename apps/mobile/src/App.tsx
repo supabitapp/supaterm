@@ -173,8 +173,10 @@ const appLinking = {
   filter: shouldHandleAppLink,
   subscribe(listener: (url: string) => void) {
     const subscription = Linking.addEventListener("url", ({ url }) => {
-      if (Platform.OS === "android" && rootNavigationRef.isReady()) {
-        takeCachedAndroidNotificationPath(Linking, url);
+      if (rootNavigationRef.isReady()) {
+        if (Platform.OS === "android") takeCachedAndroidNotificationPath(Linking, url);
+        else if (Platform.OS === "ios" && Linking.getLinkingURL() === url)
+          Linking.clearInitialURL();
       }
       listener(appSchemeURL(url));
     });

@@ -97,6 +97,7 @@ export function startIdleThreadPageSaver(input: {
   readonly registry: AtomRegistry.AtomRegistry;
   /** The rows a thread list can show: no archived rows and no subagents shown under a parent. */
   readonly threadsAtom: Atom.Atom<ReadonlyArray<ListedThread>>;
+  readonly activity?: { isActive(): boolean; onActive(resume: () => void): () => void };
   readonly save: (ref: ScopedThreadRef) => Promise<AtomCommandResult<PageSaveResult, unknown>>;
 }): () => void {
   let seen: ReadonlyMap<string, SeenThread> = new Map();
@@ -107,6 +108,7 @@ export function startIdleThreadPageSaver(input: {
   };
   const saving = new Set<ScopedThreadRef["environmentId"]>();
   const drain = () => {
+    if (!pending.size || (input.activity && !input.activity.isActive())) return;
     for (const [key, page] of pending) {
       if (saving.size >= MAX_CONCURRENT_HOSTS) break;
       if (page.timer !== undefined) continue;
@@ -154,6 +156,7 @@ export function startIdleThreadPageSaver(input: {
     }
     drain();
   };
+  const stopActivity = input.activity?.onActive(drain);
   const unsubscribe = input.registry.subscribe(input.threadsAtom, update, { immediate: true });
   const unsubscribeSaved = input.registry.subscribe(backgroundPageSavedAtom, (saved) => {
     if (!saved) return;
@@ -161,6 +164,7 @@ export function startIdleThreadPageSaver(input: {
     if (seen.get(key)?.runId === saved.runId) remove(key);
   });
   return () => {
+    stopActivity?.();
     unsubscribeSaved();
     unsubscribe();
     for (const key of pending.keys()) remove(key);

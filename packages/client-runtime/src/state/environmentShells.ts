@@ -1288,9 +1288,6 @@ export const makeEnvironmentShellSync = Effect.fn("EnvironmentShellState.make")(
   return { state, refresh };
 });
 
-export const makeEnvironmentShellState = () =>
-  makeEnvironmentShellSync().pipe(Effect.map((sync) => sync.state));
-
 type ShellRefresh = Effect.Success<ReturnType<typeof makeEnvironmentShellSync>>["refresh"];
 
 /**

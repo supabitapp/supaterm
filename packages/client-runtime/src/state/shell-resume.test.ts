@@ -34,6 +34,16 @@ const FAMILY_DESCRIPTOR = {
 } as ExecutionEnvironmentDescriptor;
 
 describe("resuming the shell on a new connection", () => {
+  const NOW = 1_800_000_000_000;
+  const RUN_1_ORIGIN: Persistence.ShellCacheOrigin = {
+    generation: "run-1",
+    omitIdleSubagents: false,
+    omitOlderDone: false,
+    snapshotAt: NOW - 60 * 60 * 1000,
+  };
+  const FAMILY_FLAGS = { shellThreadFamilies: true, shellOlderDone: true };
+  const FAMILY_OMISSIONS = { omitIdleSubagents: true, omitOlderDone: true };
+
   const makeHarness = Effect.fnUntraced(function* (options?: {
     readonly cached?: OrchestrationV2ShellSnapshot;
     readonly cachedOrigin?: Persistence.ShellCacheOrigin;
@@ -226,7 +236,7 @@ describe("resuming the shell on a new connection", () => {
       wakeups,
       shellState,
       supervisorState,
-      refresh,
+      refresh: refresh({ ...PREPARED, descriptor: FAMILY_DESCRIPTOR }, () => true),
     };
   });
 
@@ -234,12 +244,7 @@ describe("resuming the shell on a new connection", () => {
     Effect.gen(function* () {
       const harness = yield* makeHarness({
         cached: { ...LIVE_SHELL_SNAPSHOT, threads: [], snapshotSequence: 5, eventLogId: "before" },
-        cachedOrigin: {
-          generation: "run-1",
-          omitIdleSubagents: true,
-          omitOlderDone: true,
-          snapshotAt: 0,
-        },
+        cachedOrigin: { ...RUN_1_ORIGIN, ...FAMILY_OMISSIONS, snapshotAt: 0 },
       });
       yield* SubscriptionRef.set(harness.supervisorState, {
         ...AVAILABLE_CONNECTION_STATE,
@@ -249,48 +254,36 @@ describe("resuming the shell on a new connection", () => {
         Stream.filter((state) => state.status === "synchronizing"),
         Stream.runHead,
       );
-      const prepared = { ...PREPARED, descriptor: FAMILY_DESCRIPTOR };
-      yield* harness.refresh(prepared, () => true);
+      yield* harness.refresh;
       expect(yield* Queue.take(harness.loadOptions)).toEqual({
-        omitIdleSubagents: true,
-        omitOlderDone: true,
+        ...FAMILY_OMISSIONS,
         ifChangedSince: 5,
         eventLogId: "before",
       });
       expect(yield* SubscriptionRef.get(harness.saves)).toEqual([10]);
       expect((yield* SubscriptionRef.get(harness.shellState)).status).not.toBe("live");
       expect(yield* SubscriptionRef.get(harness.inputs)).toEqual([]);
-      const live = yield* harness.connect("run-1", {
-        shellThreadFamilies: true,
-        shellOlderDone: true,
-      });
+      const live = yield* harness.connect("run-1", FAMILY_FLAGS);
       expect(live.afterSequence).toBe(10);
       expect(yield* Ref.get(harness.loaderCalls)).toBe(1);
       yield* Queue.offer(live.events, { kind: "synchronized" });
       yield* harness.awaitLive;
-      const loads = yield* Ref.get(harness.loaderCalls);
-      yield* harness.refresh(prepared, () => true);
-      expect(yield* Ref.get(harness.loaderCalls)).toBe(loads);
+      yield* harness.refresh;
+      expect(yield* Ref.get(harness.loaderCalls)).toBe(1);
     }),
   );
 
   it.effect("keeps a socket update that arrives while a background snapshot is in flight", () =>
     Effect.gen(function* () {
       const harness = yield* makeHarness({ probe: Effect.never, holdLoads: true });
-      const live = yield* harness.connect(
-        "run-1",
-        { shellThreadFamilies: true, shellOlderDone: true },
-        false,
-      );
+      const live = yield* harness.connect("run-1", FAMILY_FLAGS, false);
       yield* Queue.take(harness.loadOptions);
       yield* harness.releaseLoads;
       yield* harness.awaitSubscriptions(1);
       yield* Queue.offer(live.events, { kind: "synchronized" });
       yield* harness.awaitLive;
       const refresh = Effect.gen(function* () {
-        const fiber = yield* harness
-          .refresh({ ...PREPARED, descriptor: FAMILY_DESCRIPTOR }, () => true)
-          .pipe(Effect.forkChild);
+        const fiber = yield* Effect.forkChild(harness.refresh);
         yield* TestClock.adjust("3 seconds");
         yield* Queue.take(harness.loadOptions);
         return fiber;
@@ -370,16 +363,6 @@ describe("resuming the shell on a new connection", () => {
       expect(yield* Ref.get(harness.loaderCalls)).toBe(1);
     }),
   );
-
-  const NOW = 1_800_000_000_000;
-  const RUN_1_ORIGIN: Persistence.ShellCacheOrigin = {
-    generation: "run-1",
-    omitIdleSubagents: false,
-    omitOlderDone: false,
-    snapshotAt: NOW - 60 * 60 * 1000,
-  };
-  const FAMILY_FLAGS = { shellThreadFamilies: true, shellOlderDone: true };
-  const FAMILY_OMISSIONS = { omitIdleSubagents: true, omitOlderDone: true };
 
   it.effect.each([
     {

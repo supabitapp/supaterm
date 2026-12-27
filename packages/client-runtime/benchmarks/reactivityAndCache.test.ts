@@ -39,7 +39,7 @@ import {
 } from "../src/state/orchestrationV2TestFixtures.ts";
 import { createServerEnvironmentAtoms } from "../src/state/server.ts";
 import { createEnvironmentSessionAtoms } from "../src/state/session.ts";
-import { makeEnvironmentShellState } from "../src/state/environmentShells.ts";
+import { makeEnvironmentShellSync } from "../src/state/environmentShells.ts";
 import { createEnvironmentShellAtoms } from "../src/state/shell.ts";
 import { createEnvironmentThreadDetailAtoms } from "../src/state/threadDetail.ts";
 import { createEnvironmentThreadStateAtoms } from "../src/state/threads.ts";
@@ -403,9 +403,9 @@ const measureShellReactivityAndCacheWrites = Effect.fn("reactivityBenchmark.shel
           quietShellNotifications = quietWatch.count() + workspaceWatch.count() + navWatch.count();
 
           // 2. 50 live thread.updated deltas coalesce into 16-item WS chunks, and cursor/enrichment skips disk writes.
-          const shellState = yield* state
+          const { state: shellState } = yield* state
             .registry()
-            .run(host.environmentId, makeEnvironmentShellState())
+            .run(host.environmentId, makeEnvironmentShellSync())
             .pipe(Effect.provide(state.runtimeContext()));
 
           const sub2 = yield* subRecorder.take();
