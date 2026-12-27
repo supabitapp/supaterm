@@ -16,7 +16,7 @@
   "pairing": {
     "topic": "Remote access",
     "title": "Pair without an account",
-    "text": "Scan a QR code or enter four words to pair your phone. The connection is encrypted end to end.",
+    "text": "Pair your phone over Encrypted Relay with a QR code or four words. Traffic is encrypted end to end.",
     "docs": "remote-access",
     "other": "T3 Connect requires an account. Both apps let you pair directly over a local network.",
     "source": "remote-access.md",
@@ -45,7 +45,8 @@
     "title": "Codex Micro",
     "text": "A blue key means the agent is working. An orange key means it needs your input. Press the key to open its thread.",
     "docs": "codex-micro",
-    "other": "T3 Code doesn’t list Codex Micro support.",
+    "other": "T3 Code doesn’t list Codex Micro support in its user guide.",
+    "source": "README.md",
     "caption": "Six agent keys with sample activity"
   }
 }

@@ -46,7 +46,7 @@ const topics = [
           <p class="other">{copy.other}</p>
           <div class="sources">
             <a href={`/docs/${copy.docs}`}>Supaterm docs <Icon node={ArrowUpRight} /></a>
-            {"source" in copy && <a href={upstreamDocs + copy.source}>{product} docs <Icon node={ArrowUpRight} /></a>}
+            <a href={upstreamDocs + copy.source}>{product} docs <Icon node={ArrowUpRight} /></a>
           </div>
         </div>
         <Recording id={id} width={width} height={height} caption={copy.caption} />
@@ -102,8 +102,5 @@ const topics = [
     .sources { margin-top: 6px; }
     h2 { margin-bottom: 16px; }
     nav { gap: 0 18px; margin-top: 20px; font-size: 14px; }
-  }
-  @media (prefers-reduced-motion: reduce) {
-    :global(html) { scroll-behavior: auto; }
   }
 </style>

@@ -59,7 +59,8 @@ const src = `/comparison/${id}`;
     const toggle = () => {
       if (video.controls) return;
       if (video.paused) {
-        void video.play().catch(() => {
+        void video.play().catch((error: unknown) => {
+          if (error instanceof DOMException && error.name === "AbortError") return;
           video.controls = true;
           button.hidden = true;
         });
