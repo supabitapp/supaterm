@@ -1,0 +1,72 @@
+---
+import { CircleCheck, CircleHelp, Folder, LoaderCircle } from "@supaterm/icons/nodes";
+import Icon from "./Icon.astro";
+
+const threads = [
+  { title: "Review login flow", project: "Mobile", status: "Question", time: "2m", offset: 0 },
+  { title: "Fix cart totals", project: "Store", status: "Ready", time: "5m", offset: 2 },
+  { title: "Update app icons", project: "Mobile", status: "Ready", time: "8m", offset: -1 },
+  { title: "Approve migration", project: "Store", status: "Question", time: "9m", offset: 1 },
+  { title: "Run checkout tests", project: "Store", status: "Working", time: "1m", offset: 1 },
+] as const;
+const views = [
+  { name: "status", groups: [{ title: "Needs you", rows: threads.filter(thread => thread.status !== "Working") }] },
+  { name: "project", groups: ["Mobile", "Store"].map(title => ({
+    title,
+    rows: threads.filter(thread => thread.project === title && thread.status !== "Working"),
+  })) },
+];
+const states = {
+  Question: [CircleHelp, "var(--orange)"],
+  Ready: [CircleCheck, "var(--green)"],
+  Working: [LoaderCircle, "var(--blue)"],
+} as const;
+---
+<div class="window">
+  <fieldset class="choices" aria-label="Group threads by">
+    <label><input name="group" type="radio" value="status" checked />Status</label>
+    <label><input name="group" type="radio" value="project" />Project</label>
+  </fieldset>
+  {views.map(({ name, groups }) => (
+    <div class:list={["list", name]}>
+      {[...groups, { title: "Working", rows: threads.filter(thread => thread.status === "Working") }].map(group => (
+        <>
+          <strong>{name === "project" && group.title !== "Working" && <Icon node={Folder} />}{group.title}</strong>
+          {group.rows.map(({ title, project, status, time, offset }) => (
+            <div class="row" style={{ "--offset": name === "project" ? -offset : offset, "--tone": states[status][1] }}>
+              <span aria-label={status} role="img"><Icon node={states[status][0]} size={17} /></span>
+              <div>{title}</div>
+              {(name === "status" || status === "Working") && <small>{project}</small>}
+              <time>{time}</time>
+            </div>
+          ))}
+        </>
+      ))}
+    </div>
+  ))}
+</div>
+
+<style>
+  .window { padding: 14px; --row: 38px; }
+  .list { margin-top: 10px; height: calc(8 * var(--row)); position: relative; }
+  .row, strong { display: flex; align-items: center; height: var(--row); gap: 8px; padding-inline: 6px; }
+  strong, small, time { color: var(--fg-muted); font-size: 13px; font-weight: 400; }
+  strong { font-weight: 500; }
+  .row { font-size: 15px; }
+  .row div { flex: 1; }
+  .row span { color: var(--tone); }
+  time { font-variant-numeric: tabular-nums; text-align: right; min-width: 24px; }
+  .window:has([value="project"]:checked) .status,
+  .window:has([value="status"]:checked) .project { display: none; }
+  .list .row { animation: reorder 260ms cubic-bezier(.22, .8, .24, 1); }
+  @keyframes reorder {
+    from { transform: translateY(calc(var(--row) * var(--offset))); opacity: .4; }
+  }
+  @media (max-width: 440px) {
+    .window { padding: 10px; --row: 35px; }
+    .row { font-size: 14px; gap: 5px; }
+    .row, strong { padding-inline: 3px; }
+    small, time { font-size: 12px; }
+  }
+  @media (max-width: 359px) { time { display: none; } }
+</style>

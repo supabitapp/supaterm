@@ -1,0 +1,45 @@
+---
+import { ArrowUpRight, Check, ShieldCheck } from "@supaterm/icons/nodes";
+import comparison from "../../data/comparison.json";
+import Icon from "./Icon.astro";
+---
+<div class="window">
+  <fieldset class="choices" aria-label="Compare default product telemetry">
+    <label><input name="privacy" type="radio" value="local" checked />Supaterm</label>
+    <label><input name="privacy" type="radio" value="upstream" />{comparison.product}</label>
+  </fieldset>
+  <div class="heading">
+    <strong>Product telemetry</strong>
+    <span class="local">None</span>
+    <span class="upstream">Minimal</span>
+  </div>
+  {["App version", "Agent provider", "Token counts", "Prompt text"].map((item, index) => (
+    <div class="metric">
+      {item}
+      <span class:list={{ local: index !== 3 }}><Icon node={Check} />Not sent</span>
+      {index !== 3 && <span class="upstream"><Icon node={ArrowUpRight} />Sent</span>}
+    </div>
+  ))}
+  <footer><Icon node={ShieldCheck} />Default settings for usage events</footer>
+</div>
+
+<style>
+  .window { padding: 14px; font-size: 15px; }
+  .heading, .metric { display: flex; align-items: center; justify-content: space-between; padding: 0 8px; }
+  .heading { margin: 20px 0 12px; }
+  strong { font-size: 17px; font-weight: 500; }
+  .metric { height: 42px; border-top: 1px solid var(--border); }
+  span, footer { display: flex; align-items: center; gap: 6px; color: var(--green); font-size: 14px; }
+  .upstream { color: var(--orange); }
+  footer { margin: 12px 6px 4px; color: var(--fg-muted); font-size: 13px; }
+  .window:has([value="local"]:checked) .upstream,
+  .window:has([value="upstream"]:checked) .local { display: none; }
+  .metric span { animation: show 180ms ease-out; }
+  @keyframes show { from { transform: translateY(3px); opacity: .5; } }
+  @media (max-width: 380px) {
+    .window { padding: 10px; }
+    .heading, .metric { padding: 0 4px; }
+    strong { font-size: 15px; }
+    footer { font-size: 12px; }
+  }
+</style>
