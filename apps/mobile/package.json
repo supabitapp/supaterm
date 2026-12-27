@@ -189,7 +189,6 @@
         "expo-camera",
         "expo-video",
         "expo-network",
-        "expo-task-manager",
         "expo-sharing"
       ],
       "ios": {

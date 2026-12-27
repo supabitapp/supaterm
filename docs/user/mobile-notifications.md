@@ -2,7 +2,7 @@
 
 Get an alert on your phone when an agent finishes, fails, needs approval, or asks a question. Tap the alert to open its thread.
 
-Supaterm can refresh your thread list and recent conversations in the background even with notifications off. Your phone decides when to run the refresh. On iPhone and iPad, refreshes pause if the app leaves memory. Open Supaterm to catch up right away.
+Supaterm can refresh your thread list and recent conversations in the background even with notifications off. Your phone decides when to run the refresh. On iPhone and iPad, Supaterm skips a refresh if the device lock prevents access to your saved connections. Open Supaterm to catch up right away.
 
 ## Set up notifications
 

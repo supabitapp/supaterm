@@ -51,6 +51,25 @@ describe("appSchemeURL", () => {
 });
 
 describe("consumeInitialAppURL", () => {
+  it("consumes the iOS link that opened a window after the React host started", async () => {
+    let cached: string | null = "supaterm://threads/env-1/thread-1";
+    const consumeNativeLaunchIntent = vi.fn();
+    const read = () =>
+      consumeInitialAppURL({
+        isAndroid: false,
+        getInitialURL: async () => null,
+        getLinkingURL: () => cached,
+        clearInitialURL: () => {
+          cached = null;
+        },
+        consumeNativeLaunchIntent,
+      });
+
+    await expect(read()).resolves.toBe("supaterm://threads/env-1/thread-1");
+    await expect(read()).resolves.toBeNull();
+    expect(consumeNativeLaunchIntent).not.toHaveBeenCalled();
+  });
+
   it("clears a handled Android launch URL once consumed so a later reload does not reopen it", async () => {
     let activityUrl: string | null = "supaterm://threads/env-1/done-thread";
     const clearInitialURL = vi.fn();

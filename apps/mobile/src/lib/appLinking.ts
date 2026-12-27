@@ -25,24 +25,23 @@ export function appSchemeURL(url: string): string {
   return appPath === null ? url : promptLinkDeepLink(appPath);
 }
 
-/**
- * Reads the initial app URL and, on Android, clears the native launch intent once a
- * handled link is consumed so an in-process JS reload cannot reopen it.
- */
 export async function consumeInitialAppURL(input: {
   readonly getInitialURL: () => Promise<string | null>;
+  readonly getLinkingURL?: () => string | null;
   readonly clearInitialURL?: () => void;
   readonly consumeNativeLaunchIntent: () => Promise<boolean> | boolean;
   readonly isAndroid: boolean;
 }): Promise<string | null> {
-  const url = await input.getInitialURL();
+  const initial = await input.getInitialURL();
+  const url = initial ?? (input.isAndroid ? null : input.getLinkingURL?.());
   if (!url) return null;
-  if (input.isAndroid && shouldHandleAppLink(url)) {
+  if ((input.isAndroid || !initial) && shouldHandleAppLink(url)) {
     try {
       input.clearInitialURL?.();
     } catch (error) {
       console.warn("[app-linking] failed to clear initial URL", error);
     }
+    if (!input.isAndroid) return url;
     try {
       await input.consumeNativeLaunchIntent();
     } catch (error) {

@@ -183,6 +183,7 @@ const appLinking = {
   getInitialURL: async () => {
     const url = await consumeInitialAppURL({
       getInitialURL: () => Linking.getInitialURL(),
+      getLinkingURL: Linking.getLinkingURL,
       clearInitialURL: () => Linking.clearInitialURL(),
       consumeNativeLaunchIntent: () => consumeAndroidLaunchIntent("url"),
       isAndroid: Platform.OS === "android",

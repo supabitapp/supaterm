@@ -6,12 +6,10 @@ import "./src/i18n/intl-polyfills";
 import "./src/features/files/text-decoder-polyfill";
 import "./src/i18n/initializeI18n";
 import "./src/connection/background-refresh";
-// Pin the splash screen and start storage/connection startup before evaluating App's UI graph.
-import { waitForEarlyStartup } from "./src/startup";
 import { perfProbe } from "./src/features/development/perf-probe-hooks";
 import { registerRootComponent } from "expo";
 import { createElement, useEffect, useState, type ComponentType } from "react";
-import { LogBox } from "react-native";
+import { AppState, LogBox } from "react-native";
 
 perfProbe?.startup("entry");
 
@@ -35,11 +33,12 @@ function loadApp(): ComponentType {
 }
 
 function startAppLoad(): Promise<ComponentType> {
+  const { waitForEarlyStartup } = require("./src/startup") as typeof import("./src/startup");
   loadAppPromise ??= waitForEarlyStartup().then(loadApp);
   return loadAppPromise;
 }
 
-void startAppLoad();
+if (AppState.currentState !== "background") void startAppLoad();
 
 function LaunchRoot() {
   const [App, setApp] = useState<ComponentType | null>(() => loadedApp);

@@ -107,7 +107,6 @@ overrides:
   expo-audio: 58.0.12
   expo-image-manipulator: 58.0.16
   expo-network: 58.0.6
-  expo-task-manager: 58.0.17
   "@cursor/sdk": 1.7.0
   expo-sharing: 58.0.25
   expo-video: 58.0.14
@@ -240,7 +239,6 @@ patchedDependencies:
   expo-camera@58.0.15: patches/expo-camera@58.0.15.patch
   expo-video@58.0.14: patches/expo-video@58.0.14.patch
   expo-network@58.0.6: patches/expo-network@58.0.6.patch
-  expo-task-manager@58.0.17: patches/expo-task-manager@58.0.17.patch
   expo-sharing@58.0.25: patches/expo-sharing@58.0.25.patch
   # Android: a home-screen widget reads its current size (width and height in dp) from its environment.
   # iOS: the widget layout registry builds when the project sits under a symlinked folder, as an
