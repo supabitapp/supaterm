@@ -11,7 +11,8 @@ export function getStaticPaths() {
 }
 
 const { product, date, description } = comparison;
-const comparedOn = new Date(date).toLocaleDateString("en-US", { dateStyle: "long", timeZone: "UTC" });
+const title = `How Supaterm differs from ${product}`;
+const updatedOn = new Date(date).toLocaleDateString("en-US", { dateStyle: "long", timeZone: "UTC" });
 const topics = [
   { id: "threads", copy: comparison.grouping, icon: Layers, width: 892, height: 866 },
   { id: "pairing", copy: comparison.pairing, icon: Lock, width: 960, height: 1050 },
@@ -23,15 +24,14 @@ const topics = [
 
 <Layout
   colors={SITE_COLORS}
-  title={`Supaterm vs ${product}`}
+  title={title}
   description={description}
-  socialImage={{ path: "/og-comparison.png", alt: `Supaterm vs ${product} · Thread list and Codex Micro settings` }}
+  socialImage={{ path: "/og-comparison.png", alt: `${title} · Thread list and Codex Micro settings` }}
 >
   <div class="container comparison">
     <header>
-      <div class="eyebrow">Compared <time datetime={date}>{comparedOn}</time></div>
-      <h1 class="display">Supaterm <span>vs</span> {product}</h1>
-      <p>Supaterm is a fork of {product}.</p>
+      <div class="eyebrow">Updated <time datetime={date}>{updatedOn}</time></div>
+      <h1 class="display">{title}</h1>
       <nav aria-label="Comparison topics">
         {topics.map(({ id, copy, icon }) => (
           <a href={`#${id}`}><Icon node={icon} size={18} />{copy.topic}</a>
@@ -43,7 +43,6 @@ const topics = [
         <div class="copy">
           <h2 class="display" id={`${id}-title`}>{copy.title}</h2>
           <p>{copy.text}</p>
-          <p class="other">{copy.other}</p>
         </div>
         <Recording id={id} width={width} height={height} caption={copy.caption} />
       </section>
@@ -58,8 +57,7 @@ const topics = [
   }
 
   header { text-align: center; padding: clamp(40px, 4vw, 56px) 0 26px; }
-  h1 { font-size: clamp(32px, 6vw, 80px); margin: 18px 0; }
-  h1 span { color: var(--fg-dim); }
+  h1 { font-size: clamp(32px, 5vw, 68px); text-wrap: balance; margin: 18px 0; }
   p { color: var(--fg-muted); font-size: 18px; text-wrap: pretty; }
   nav, nav a { display: flex; align-items: center; }
   nav { justify-content: center; flex-wrap: wrap; margin-top: 20px; gap: 0 28px; }
@@ -77,7 +75,6 @@ const topics = [
   }
   .eyebrow { color: var(--fg-muted); }
   h2 { font-size: clamp(34px, 3.6vw, 52px); text-wrap: balance; margin-bottom: 20px; }
-  .other { font-size: 16px; margin-top: 18px; }
   .download { text-align: center; padding: 0 0 74px; }
 
   @media (min-width: 801px) {
@@ -91,7 +88,6 @@ const topics = [
     section { grid-template-columns: minmax(0, 1fr); gap: 20px; padding-block: 40px; }
     header { padding-bottom: 20px; }
     p { font-size: 16px; }
-    .other { font-size: 15px; margin-top: 12px; }
     h2 { margin-bottom: 16px; }
     nav { gap: 0 18px; margin-top: 20px; font-size: 14px; }
   }

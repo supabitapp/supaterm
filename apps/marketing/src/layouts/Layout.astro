@@ -115,7 +115,7 @@ const canonicalUrl = new URL(Astro.url.pathname, Astro.site);
           <div class="footer-links">
             <a href={GITHUB_REPOSITORY_URL} target="_blank" rel="noopener noreferrer">GitHub</a>
             <a href="/features">Features</a>
-            <a href={`/vs/${comparison.slug}`}>vs {comparison.product}</a>
+            <a href={`/vs/${comparison.slug}`}>Coming from {comparison.product}?</a>
             <a href="/docs">Docs</a>
             <a href="/download">Download</a>
             <a href="/terms-of-service">Terms</a>
@@ -638,6 +638,7 @@ const canonicalUrl = new URL(Astro.url.pathname, Astro.site);
 
   .footer-links a {
     font-size: 13px;
+    text-wrap: balance;
     color: var(--fg-dim);
     transition: color 0.2s ease;
   }
