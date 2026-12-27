@@ -25,23 +25,22 @@ const topics = [
   colors={SITE_COLORS}
   title={`Supaterm vs ${product}`}
   description={description}
-  socialImage={{ path: "/og-comparison.png", alt: `Supaterm vs ${product} · Supaterm’s thread list and Codex Micro settings` }}
+  socialImage={{ path: "/og-comparison.png", alt: `Supaterm vs ${product} · Thread list and Codex Micro settings` }}
 >
   <div class="container comparison">
     <header>
       <div class="eyebrow">Compared <time datetime={date}>{comparedOn}</time></div>
       <h1 class="display">Supaterm <span>vs</span> {product}</h1>
-      <p>Supaterm is a fork of {product}. Watch the differences in five short recordings from the app.</p>
-      <nav aria-label="Jump to a demo">
+      <p>Supaterm is a fork of {product}.</p>
+      <nav aria-label="Comparison topics">
         {topics.map(({ id, copy, icon }) => (
           <a href={`#${id}`}><Icon node={icon} size={18} />{copy.topic}</a>
         ))}
       </nav>
     </header>
-    {topics.map(({ id, copy, width, height }, index) => (
+    {topics.map(({ id, copy, width, height }) => (
       <section id={id} aria-labelledby={`${id}-title`}>
         <div class="copy">
-          <div class="eyebrow">0{index + 1} <span>/</span> {copy.topic}</div>
           <h2 class="display" id={`${id}-title`}>{copy.title}</h2>
           <p>{copy.text}</p>
           <p class="other">{copy.other}</p>
@@ -64,7 +63,7 @@ const topics = [
 
   header { text-align: center; padding: clamp(40px, 4vw, 56px) 0 26px; }
   h1 { font-size: clamp(32px, 6vw, 80px); margin: 18px 0; }
-  h1 span, .eyebrow span { color: var(--fg-dim); }
+  h1 span { color: var(--fg-dim); }
   p { color: var(--fg-muted); font-size: 18px; text-wrap: pretty; }
   nav, .sources, nav a, .sources a { display: flex; align-items: center; }
   nav { justify-content: center; flex-wrap: wrap; margin-top: 20px; gap: 0 28px; }
@@ -81,8 +80,7 @@ const topics = [
     scroll-margin-top: 65px;
   }
   .eyebrow { color: var(--fg-muted); }
-  .copy .eyebrow { color: var(--accent); }
-  h2 { font-size: clamp(34px, 3.6vw, 52px); text-wrap: balance; margin: 16px 0 20px; }
+  h2 { font-size: clamp(34px, 3.6vw, 52px); text-wrap: balance; margin-bottom: 20px; }
   .other { font-size: 16px; margin-top: 18px; }
   .sources { gap: 20px; margin-top: 12px; }
   .sources a { font-size: 14px; gap: 3px; color: var(--fg); }
@@ -102,7 +100,7 @@ const topics = [
     p { font-size: 16px; }
     .other { font-size: 15px; margin-top: 12px; }
     .sources { margin-top: 6px; }
-    h2 { margin: 12px 0 16px; }
+    h2 { margin-bottom: 16px; }
     nav { gap: 0 18px; margin-top: 20px; font-size: 14px; }
   }
   @media (prefers-reduced-motion: reduce) {
