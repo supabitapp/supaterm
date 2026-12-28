@@ -8,6 +8,7 @@ import { describe, expect, it } from "vite-plus/test";
 import {
   detectPastedSecret,
   detectPastedSecrets,
+  validatePastedSecretName,
   pastedSecretsInEdit,
   secretRequestAnswerInput,
   secretRequestDisplay,
@@ -335,6 +336,15 @@ describe("detectPastedSecret", () => {
       expect(detectPastedSecret(text), text).toBeNull();
     }
   });
+});
+
+it("replaces spaces before checking for duplicates and key-shaped names", () => {
+  expect(validatePastedSecretName("My API Key", [])).toEqual({ name: "My_API_Key", problem: null });
+  expect(validatePastedSecretName("  My   API Key  ", ["My_API_Key"])).toEqual({
+    name: "My_API_Key",
+    problem: "taken",
+  });
+  expect(validatePastedSecretName(`ghp ${"aBC123".repeat(6)}`, []).problem).toBe("invalid");
 });
 
 describe("pastedSecretsInEdit", () => {

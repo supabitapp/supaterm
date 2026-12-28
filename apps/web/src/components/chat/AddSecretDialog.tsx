@@ -2,7 +2,7 @@ import {
   configuredSecretSources,
   PASTED_SECRET_PRIVACY_NOTE,
   detectPastedSecret,
-  pastedSecretNameProblem,
+  validatePastedSecretName,
   secretRequestReference,
   type PastedSecretSource,
   type SecretRequestSource,
@@ -69,28 +69,24 @@ export function AddSecretDialog(props: {
   const [value, setValue] = useState("");
   const [reference, setReference] = useState("");
   const [referenceError, setReferenceError] = useState<string | null>(null);
-  const [name, setName] = useState("");
+  const [nameInput, setNameInput] = useState("");
   const [nameEdited, setNameEdited] = useState(false);
   const trimmedValue = value.trim();
-  const trimmedName = name.trim();
-  const problem =
-    trimmedName === "" ? null : pastedSecretNameProblem(trimmedName, props.takenNames);
+  const { name, problem } = validatePastedSecretName(nameInput, props.takenNames);
   const canAdd =
-    (source === null ? trimmedValue !== "" : reference.trim() !== "") &&
-    trimmedName !== "" &&
-    problem === null;
+    (source === null ? trimmedValue !== "" : reference.trim() !== "") && problem === null;
   const submit = () => {
     if (!canAdd) return;
     if (source === null) {
       // A pasted `NAME=value` line saves only the key.
-      props.onAdd(trimmedName, { value: detectPastedSecret(trimmedValue)?.value ?? trimmedValue });
+      props.onAdd(name, { value: detectPastedSecret(trimmedValue)?.value ?? trimmedValue });
     } else {
       const parsed = secretRequestReference(source, reference);
       if (parsed === undefined) {
         setReferenceError(source.invalidReferenceMessage);
         return;
       }
-      props.onAdd(trimmedName, { reference: parsed });
+      props.onAdd(name, { reference: parsed });
     }
     props.close();
   };
@@ -139,7 +135,7 @@ export function AddSecretDialog(props: {
                       onChange={(event) => {
                         const next = event.currentTarget.value;
                         setValue(next);
-                        if (!nameEdited) setName(detectPastedSecret(next)?.name ?? "");
+                        if (!nameEdited) setNameInput(detectPastedSecret(next)?.name ?? "");
                       }}
                     />
                   ) : (
@@ -179,9 +175,9 @@ export function AddSecretDialog(props: {
                 placeholder={EXAMPLE_KEY_NAME}
                 autoComplete="off"
                 spellCheck={false}
-                value={name}
+                value={nameInput}
                 onChange={(event) => {
-                  setName(event.currentTarget.value);
+                  setNameInput(event.currentTarget.value);
                   setNameEdited(true);
                 }}
               />

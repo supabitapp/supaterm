@@ -572,9 +572,13 @@ export function detectPastedSecrets(text: string, formatted = text) {
 }
 
 /** A key name must work as an env var and must not itself look like a key. */
-export function pastedSecretNameProblem(name: string, taken: readonly string[]) {
-  if (!/^[A-Za-z_][A-Za-z0-9_]{0,63}$/.test(name) || detectPastedSecret(name)) return "invalid";
-  return taken.includes(name) ? "taken" : null;
+export function validatePastedSecretName(input: string, taken: readonly string[]) {
+  const name = input.trim().replace(/\s+/g, "_");
+  if (name === "") return { name, problem: "empty" } as const;
+  if (!/^[A-Za-z_][A-Za-z0-9_]{0,63}$/.test(name) || detectPastedSecret(name)) {
+    return { name, problem: "invalid" } as const;
+  }
+  return { name, problem: taken.includes(name) ? "taken" : null } as const;
 }
 
 /** `name`, or `name_2`, `name_3`… trimmed to stay within the 64 characters a reference allows. */

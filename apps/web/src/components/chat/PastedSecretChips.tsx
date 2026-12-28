@@ -1,5 +1,5 @@
 import {
-  pastedSecretNameProblem,
+  validatePastedSecretName,
   SECRET_REQUEST_PRIVACY_NOTE,
 } from "@supaterm/client-runtime/secret-request";
 import type { SecretReference } from "@supaterm/contracts/secretReference";
@@ -83,14 +83,12 @@ function KeyDetails(props: PastedSecretChipsProps & { item: PastedKey; duplicate
   const messages = useMessages();
   const [revealed, setRevealed] = useState(false);
   const [confirming, setConfirming] = useState(false);
-  const [name, setName] = useState(item.name);
-  const trimmedName = name.trim();
-  const canRename =
-    trimmedName !== item.name &&
-    pastedSecretNameProblem(trimmedName, [
-      ...props.savedNames,
-      ...props.items.map((key) => key.name),
-    ]) === null;
+  const [nameInput, setNameInput] = useState(item.name);
+  const { name, problem } = validatePastedSecretName(nameInput, [
+    ...props.savedNames,
+    ...props.items.map((key) => key.name),
+  ]);
+  const canRename = name !== item.name && problem === null;
   if (confirming)
     return (
       <div className="space-y-2 text-xs">
@@ -122,23 +120,23 @@ function KeyDetails(props: PastedSecretChipsProps & { item: PastedKey; duplicate
           aria-label={gt`Key name`}
           autoComplete="off"
           spellCheck={false}
-          value={name}
+          value={nameInput}
           disabled={busy}
-          onChange={(event) => setName(event.currentTarget.value)}
+          onChange={(event) => setNameInput(event.currentTarget.value)}
           onKeyDown={(event) => {
             if (event.key === "Enter") {
               event.preventDefault();
               event.stopPropagation();
-              if (canRename) props.onRename(item.id, trimmedName);
+              if (canRename) props.onRename(item.id, name);
             }
           }}
         />
-        {trimmedName !== item.name ? (
+        {name !== item.name ? (
           <Button
             type="button"
             size="xs"
             disabled={!canRename || busy}
-            onClick={() => props.onRename(item.id, trimmedName)}
+            onClick={() => props.onRename(item.id, name)}
           >
             <T>Rename</T>
           </Button>
