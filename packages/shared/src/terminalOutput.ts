@@ -126,10 +126,10 @@ function foldLine(raw: string, linePen: Pen) {
   if (style !== written) text += style;
   const offset = column - characters.length;
   const cursor =
-    offset === 0
-      ? REDRAWN
-      : column === 0
-        ? "\r"
+    column === 0
+      ? "\r"
+      : offset === 0
+        ? REDRAWN
         : `${ESC}[${Math.abs(offset)}${offset < 0 ? "D" : "C"}`;
   return { text, cursor, pen };
 }
@@ -142,8 +142,11 @@ function foldTerminalOutput(
 ): Pick<TerminalOutputState, "text" | "pending" | "linePen"> {
   // Only a tab needs to know the line was redrawn, so other chunks do not fold the line again.
   const redrawn = linePending.startsWith(REDRAWN) && !chunk.includes("\t");
-  const raw = line + (redrawn ? linePending.slice(REDRAWN.length) : linePending) + chunk;
-  const controlled = raw.replaceAll("\u0000", "").replace(CONTROLS, simplifyControl);
+  const raw =
+    line +
+    (redrawn ? linePending.slice(REDRAWN.length) : linePending) +
+    chunk.replaceAll("\u0000", "");
+  const controlled = raw.replace(CONTROLS, simplifyControl);
   const end = controlled.includes(ESC) ? controlled.search(UNFINISHED_ESCAPE) : controlled.length;
   const complete = controlled.slice(0, end);
   const pending = controlled.slice(end);
