@@ -40,14 +40,15 @@ export const fetchEnvironmentPairingWords = Effect.fn(
     readonly prepared: PreparedConnection;
     readonly payload: AuthCreatePairingCredentialInput;
   }) {
+    const query = { customLookup: "1" } as const;
     const answer = yield* executeAuthenticatedEnvironmentHttpRequest({
       prepared: input.prepared,
       group: "relay",
-      url: (urls) => urls.pairingWords(),
+      url: (urls) => urls.pairingWords({ query }),
       timeoutMs: PAIRING_WORDS_TIMEOUT_MS,
       request: ({ client, headers }) =>
         client
-          .pairingWords({ headers, payload: input.payload })
+          .pairingWords({ headers, payload: input.payload, query })
           .pipe(Effect.catchTags({ RelayPreparationError: (error) => Effect.succeed(error) })),
     });
     return isRelayPreparationError(answer) ? yield* answer : answer;

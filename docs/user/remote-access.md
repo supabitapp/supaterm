@@ -28,6 +28,20 @@ To connect directly, the host tells a connecting device its network addresses be
 
 If the relay is off, turn it on in **Settings → Sharing & access** or run `supaterm settings set publicRelayEnabled true`. To use your own iroh relay instead of Supaterm's, run `supaterm settings set irohRelayUrls <relay-url>` with its `https://` address. List several separated by commas; paired devices find the host on any of them, so it stays reachable while one is down. A [managed policy](./managed-policy.md#clients-and-the-encrypted-relay) can lock these settings or turn the relay off. If **Sharing & access** reports that another host is using the relay identity, the same Supaterm data is running on a second machine; turn **Encrypted Relay** off and on to bring it back to this host.
 
+### Use your own pairing lookup service
+
+If you run your own iroh relay, you can also host the pkarr service that lets a device find your computer from four words. On the host, set both addresses and create a new invitation.
+
+```sh
+supaterm settings set irohRelayUrls https://relay.example.com/
+supaterm settings set irohLookupUrl https://lookup.example.com/pkarr
+supaterm pair
+```
+
+On desktop or mobile, paste the entire invitation into the pairing words field, including the address after `@`. For example, `violin garden tiger lamp @https://lookup.example.com/pkarr`. **Copy words** includes the address. The device uses it for this invitation only. Older clients can scan the QR code or use the pairing link.
+
+The lookup service must accept pkarr records at `<lookup-url>/<key>` over HTTP PUT and GET. Use HTTPS outside local development. To restore the default pairing service, run `supaterm settings set irohLookupUrl ""`. Hosts using Supaterm's relays still use Supaterm's directory to advertise their current relay. Hosts with custom relays skip that directory.
+
 ## Add a connection from a terminal
 
 With the desktop app running on the receiving Mac or Linux machine, run either command in a local terminal on that machine, outside SSH. Put the entire link or all four words in quotes:

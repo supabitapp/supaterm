@@ -14,6 +14,7 @@ import * as DirectEndpoints from "../environment/DirectEndpoints.ts";
 import * as ServerEnvironment from "../environment/ServerEnvironment.ts";
 import * as IrohHelper from "../iroh/IrohHelper.ts";
 import * as IrohHost from "../iroh/IrohHost.ts";
+import * as ServerSettings from "../serverSettings.ts";
 import * as PairingWords from "./PairingWords.ts";
 import * as RelayAccess from "./RelayAccess.ts";
 
@@ -26,7 +27,7 @@ const makeFixture = Effect.fn("PairingWordsTest.fixture")(function* (
   failure?: "offer" | "revoked",
 ) {
   const callers: Array<AuthSessionId | undefined> = [];
-  const offered: Array<{ readonly payload: string; readonly ttlMs: number }> = [];
+  const offered: Array<Parameters<IrohHost.IrohHost["Service"]["offerPairing"]>[0]> = [];
   const revoked = yield* Deferred.make<string>();
   const cancelled = yield* Deferred.make<void>();
   const links = yield* PubSub.unbounded<PairingGrantStore.BootstrapCredentialChange>();
@@ -36,6 +37,7 @@ const makeFixture = Effect.fn("PairingWordsTest.fixture")(function* (
   const resolve = () =>
     Effect.succeed([{ kind: "lan" as const, httpBaseUrl: "http://192.168.0.5:3773/" }]);
   const layer = PairingWords.layer.pipe(
+    Layer.provide(ServerSettings.layerTest({ irohLookupUrl: "https://my-lookup.example/Pair/" })),
     Layer.provide(
       Layer.succeed(DirectEndpoints.DirectEndpoints, { resolve, resolveAvailable: resolve }),
     ),
@@ -113,17 +115,23 @@ const makeFixture = Effect.fn("PairingWordsTest.fixture")(function* (
 it.effect("returns the same one-time link for scanning and for proving the words", () =>
   Effect.gen(function* () {
     const test = yield* makeFixture();
+    const legacy = yield* PairingWords.PairingWords.pipe(
+      Effect.flatMap((service) => service.create({}, callerSessionId, false)),
+      Effect.provide(test.layer),
+      Effect.flip,
+    );
+    expect(legacy._tag).toBe("PairingWordsOfferError");
     const created = yield* PairingWords.PairingWords.pipe(
-      Effect.flatMap((service) => service.create({}, callerSessionId)),
+      Effect.flatMap((service) => service.create({}, callerSessionId, true)),
       Effect.provide(test.layer),
     );
     expect(created).toMatchObject({
       id: "link-1",
-      words: "violin-garden-tiger-lamp",
+      words: "violin-garden-tiger-lamp @https://my-lookup.example/Pair",
       subject: "one-time-token:link-1",
     });
     expect(test.callers).toEqual([callerSessionId]);
-    expect(test.offered).toHaveLength(1);
+    expect(test.offered).toMatchObject([{ lookupUrl: "https://my-lookup.example/Pair" }]);
     expect(created.pairingUrl).toBe(test.offered[0]!.payload);
     expect(test.offered[0]!.ttlMs).toBe(5 * 60_000);
     expect(resolveRemotePairingTarget({ pairingUrl: test.offered[0]!.payload })).toMatchObject({
@@ -146,7 +154,7 @@ it.effect.each(["burned", "expired", "cancelled"] as const)(
     Effect.gen(function* () {
       const test = yield* makeFixture();
       yield* PairingWords.PairingWords.pipe(
-        Effect.flatMap((service) => service.create({}, callerSessionId)),
+        Effect.flatMap((service) => service.create({}, callerSessionId, true)),
         Effect.provide(test.layer),
       );
       test.outcome.resolve(ended);
@@ -158,7 +166,7 @@ it.effect("stops the words when their pairing link is revoked", () =>
   Effect.gen(function* () {
     const test = yield* makeFixture();
     yield* PairingWords.PairingWords.pipe(
-      Effect.flatMap((service) => service.create({}, callerSessionId)),
+      Effect.flatMap((service) => service.create({}, callerSessionId, true)),
       Effect.provide(test.layer),
     );
     yield* Deferred.await(test.watching);
@@ -173,7 +181,7 @@ it.effect("revokes the pairing link when the words cannot be published", () =>
   Effect.gen(function* () {
     const test = yield* makeFixture("offer");
     const failure = yield* PairingWords.PairingWords.pipe(
-      Effect.flatMap((service) => service.create({}, callerSessionId)),
+      Effect.flatMap((service) => service.create({}, callerSessionId, true)),
       Effect.provide(test.layer),
       Effect.flip,
     );
@@ -186,7 +194,7 @@ it.effect("cancels an offer if its grant was revoked during publication", () =>
   Effect.gen(function* () {
     const test = yield* makeFixture("revoked");
     const result = yield* PairingWords.PairingWords.pipe(
-      Effect.flatMap((service) => service.create({}, callerSessionId)),
+      Effect.flatMap((service) => service.create({}, callerSessionId, true)),
       Effect.provide(test.layer),
       Effect.result,
     );

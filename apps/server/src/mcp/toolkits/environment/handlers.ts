@@ -33,6 +33,7 @@ function cutInstructions(text: string, limit: number) {
 export function preferences(settings: ServerSettings) {
   const {
     environmentName,
+    irohLookupUrl,
     defaultThreadEnvMode,
     newWorktreesStartFromOrigin,
     enableProviderUpdateChecks,
@@ -43,6 +44,7 @@ export function preferences(settings: ServerSettings) {
   const instructions = cutInstructions(sourceControlWritingStyle.customInstructions, 4000);
   return {
     environmentName,
+    irohLookupUrl,
     defaultThreadEnvMode,
     newWorktreesStartFromOrigin,
     enableProviderUpdateChecks,

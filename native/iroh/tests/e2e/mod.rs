@@ -800,13 +800,16 @@ async fn pairing_words_hand_over_the_payload_once() {
     let (_map, relay, _server) = iroh::test_utils::run_relay_server().await.unwrap();
     let ingress = ingress().await;
     let (mut host, _) = host(&relay, [15; 32], &ingress).await;
-    let (mut client, _) = client(&relay).await;
+    let lookup = lookup().await;
+    let mut client = Helper::spawn();
+    client.send(json!({ "type": "start", "relayUrls": [] }));
+    client.next("ready").await;
 
     host.send(json!({
         "type": "pair.offer",
         "id": "offer",
         "payload": "https://pair.example/#token=abc",
-        "lookupUrl": "memory:once",
+        "lookupUrl": lookup.url,
     }));
     let words = host.next("pair.words").await["words"]
         .as_str()
@@ -815,14 +818,14 @@ async fn pairing_words_hand_over_the_payload_once() {
     assert_eq!(words.split('-').count(), 4);
 
     client.send(
-        json!({ "type": "pair.join", "id": "join", "words": words, "lookupUrl": "memory:once" }),
+        json!({ "type": "pair.join", "id": "join", "words": words, "lookupUrl": lookup.url }),
     );
     let joined = client.next("pair.joined").await;
     assert_eq!(joined["payload"], "https://pair.example/#token=abc");
     assert_eq!(host.next("pair.done").await["outcome"], "paired");
 
     client.send(
-        json!({ "type": "pair.join", "id": "again", "words": words, "lookupUrl": "memory:once" }),
+        json!({ "type": "pair.join", "id": "again", "words": words, "lookupUrl": lookup.url }),
     );
     let failed = client.next("pair.failed").await;
     assert_eq!(
@@ -945,7 +948,9 @@ async fn a_share_carries_guests_through_the_relay_and_refuses_every_other_protoc
     while helper.next("share.relay").await["state"] != "connected" {}
 
     let relays = node::Relays::new([relay.clone()]).unwrap();
-    let guest = node::bind_client(&relays, None).await.unwrap();
+    let guest = node::bind_client(std::slice::from_ref(&relay), None)
+        .await
+        .unwrap();
     let share = guest
         .addr(node::parse_endpoint_id(&id).unwrap(), &relays, &[])
         .await;

@@ -101,7 +101,7 @@ it.effect("reports a helper that is missing or died mid-join as unavailable", ()
     const missing = desktop("missing");
     expect(
       yield* Effect.gen(function* () {
-        return yield* (yield* DesktopPairingWords.DesktopPairingWords).join("a-b-c-d");
+        return yield* (yield* DesktopPairingWords.DesktopPairingWords).join("amber-lake-fern-moss");
       }).pipe(Effect.provide(missing.layer)),
     ).toEqual({ _tag: "Failed", reason: "unavailable" });
 

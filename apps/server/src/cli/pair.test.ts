@@ -103,7 +103,8 @@ const withDescriptorServer = <A, E, R>(
         if (
           relay &&
           (request.url === "/api/relay/prepare" ||
-            (request.url === "/api/relay/pairing-words" && isRelayPreparationError(relay)))
+            (request.url === "/api/relay/pairing-words?customLookup=1" &&
+              isRelayPreparationError(relay)))
         ) {
           expect(request.headers.authorization).toMatch(/^Bearer /);
           response.writeHead(isRelayPreparationError(relay) ? 503 : 200, {
@@ -117,7 +118,7 @@ const withDescriptorServer = <A, E, R>(
           response.end(JSON.stringify(testDescriptor));
           return;
         }
-        if (request.url === "/api/relay/pairing-words") {
+        if (request.url === "/api/relay/pairing-words?customLookup=1") {
           expect(request.headers.authorization).toMatch(/^Bearer /);
           let body = "";
           request.on("data", (chunk: Buffer) => {

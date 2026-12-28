@@ -192,6 +192,10 @@
       "value": "onReturn",
       "locked": true
     },
+    "irohLookupUrl": {
+      "value": "https://lookup.example.com/pkarr",
+      "locked": true
+    },
     "irohRelayUrls": {
       "value": [],
       "locked": true

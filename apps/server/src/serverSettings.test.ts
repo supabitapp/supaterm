@@ -219,6 +219,11 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("server settings"
       enabled: false,
     },
     {
+      label: "invalid private lookup",
+      raw: '{ "publicRelayEnabled": true, "irohLookupUrl": "https://user:pass@lookup.example/" }',
+      enabled: false,
+    },
+    {
       label: "explicit opt-in",
       raw: '{ "publicRelayEnabled": true, "addProjectBaseDirectory": 42 }',
       enabled: true,
@@ -232,7 +237,9 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("server settings"
       yield* fs.writeFileString(config.settingsPath, raw);
       yield* secrets.set("relay-identity", new Uint8Array(32).fill(1));
 
-      assert.equal((yield* service.getSettings).publicRelayEnabled, enabled);
+      const settings = yield* service.getSettings;
+      assert.equal(settings.publicRelayEnabled, enabled);
+      assert.equal(settings.irohLookupUrl, "");
       assert.equal(yield* fs.readFileString(config.settingsPath), raw);
     }).pipe(Effect.provide(layerServerSettingsWithSecrets())),
   );
