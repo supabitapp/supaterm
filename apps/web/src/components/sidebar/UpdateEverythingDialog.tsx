@@ -7,11 +7,13 @@ import {
   InfoIcon,
   MonitorIcon,
   PackageIcon,
+  RotateCwIcon,
   ServerIcon,
   TriangleAlertIcon,
 } from "@supaterm/icons";
 import { Fragment, type ReactNode, type RefObject, useRef } from "react";
 
+import { cn } from "~/lib/utils";
 import { environmentThreadShells } from "~/state/threads";
 import { AppIcon } from "../BootCard";
 import { Alert, AlertDescription } from "../ui/alert";
@@ -136,7 +138,7 @@ function UpdateEverythingDialogContent({
         .join("\n"),
     ),
   );
-  const restarting = new Set(restarts.map((machine) => machine.environmentId));
+  const restarting = new Map(restarts.map((machine) => [machine.environmentId, machine]));
   const updating = rows.filter((row) => row.app !== null || row.providers.length > 0);
   const skipped = rows.filter((row) => row.skipped !== null);
   const hasNothingToUpdate = title === undefined && updating.length === 0;
@@ -212,7 +214,9 @@ function UpdateEverythingDialogContent({
                   <MachineUpdate
                     key={row.environmentId ?? "this-app"}
                     row={row}
-                    restarting={restarting}
+                    restart={
+                      row.environmentId === null ? undefined : restarting.get(row.environmentId)
+                    }
                   />
                 ))}
               </ul>
@@ -249,7 +253,7 @@ function UpdateEverythingDialogContent({
           </div>
         </ScrollArea>
       ) : null}
-      {disabledReason !== null || stopped + continuing > 0 ? (
+      {disabledReason !== null || stopped > 0 ? (
         <div className="shrink-0 px-6 pb-4">
           <Alert
             variant={informational ? "default" : "warning"}
@@ -262,6 +266,14 @@ function UpdateEverythingDialogContent({
               {disabledReason ?? <ThreadInterruption stopped={stopped} continuing={continuing} />}
             </AlertDescription>
           </Alert>
+        </div>
+      ) : continuing > 0 ? (
+        <div
+          role="status"
+          className="flex shrink-0 items-start gap-2 px-8 pb-4 text-xs leading-5 text-muted-foreground"
+        >
+          <RotateCwIcon className="mt-0.5 size-4 shrink-0" aria-hidden />
+          {gt`${plural({ count: continuing }, { one: part`${{ count: continuing }} running thread is set to resume automatically after the restart.`, other: part`${{ count: continuing }} running threads are set to resume automatically after the restart.` })}`}
         </div>
       ) : null}
       <AlertDialogFooter variant="bare">
@@ -288,21 +300,18 @@ function UpdateEverythingDialogContent({
 function ThreadInterruption({ stopped, continuing }: { stopped: number; continuing: number }) {
   const gt = useGT();
   const running = stopped + continuing;
-  if (stopped === 0) {
-    return gt`${plural({ count: running }, { one: part`${{ count: running }} running thread will be interrupted and can resume after the restart.`, other: part`${{ count: running }} running threads will be interrupted and can resume after the restart.` })}`;
-  }
   const interrupted = gt`${plural({ count: running }, { one: part`${{ count: running }} running thread will be interrupted.`, other: part`${{ count: running }} running threads will be interrupted.` })}`;
   if (continuing === 0) return interrupted;
-  const resumable = gt`${plural({ count: continuing }, { one: part`${{ count: continuing }} can resume after the restart.`, other: part`${{ count: continuing }} can resume after the restart.` })}`;
+  const resumable = gt`${plural({ count: continuing }, { one: part`${{ count: continuing }} is set to resume automatically.`, other: part`${{ count: continuing }} are set to resume automatically.` })}`;
   return `${interrupted} ${resumable}`;
 }
 
 function MachineUpdate({
   row,
-  restarting,
+  restart,
 }: {
   row: UpdateEverythingRow;
-  restarting: ReadonlySet<EnvironmentId>;
+  restart: RestartingMachine | undefined;
 }) {
   const m = useMessages();
   const gt = useGT();
@@ -343,19 +352,23 @@ function MachineUpdate({
           ) : null}
         </div>
       </div>
-      {row.environmentId !== null && restarting.has(row.environmentId) ? (
-        <RunningThreads environmentId={row.environmentId} />
-      ) : null}
+      {restart ? <RunningThreads machine={restart} /> : null}
     </li>
   );
 }
 
-function RunningThreads({ environmentId }: { readonly environmentId: EnvironmentId }) {
-  const count = useAtomValue(runningThreadCountAtom(environmentId));
+function RunningThreads({ machine }: { readonly machine: RestartingMachine }) {
+  const count = useAtomValue(runningThreadCountAtom(machine.environmentId));
   const gt = useGT();
   return count > 0 ? (
     <span className="flex max-w-[40%] shrink-0 items-center gap-1.5 wrap-anywhere text-xs font-medium tabular-nums">
-      <span aria-hidden className="size-1.5 shrink-0 rounded-full bg-warning" />
+      <span
+        aria-hidden
+        className={cn(
+          "size-1.5 shrink-0 rounded-full",
+          machine.continuesThreads ? "bg-muted-foreground" : "bg-warning",
+        )}
+      />
       {gt`${plural(
         { count: count },
         {
