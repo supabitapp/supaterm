@@ -90,6 +90,7 @@ const makeHarness = Effect.fn("test.make_desktop_app_update_harness")(function* 
     ...baseConfig,
     ...(options.runner
       ? {
+          port: 47813,
           desktopBootstrapToken: "test",
           desktopAppUpdate: true,
           resourceMonitorPath: "/test/helper",
@@ -240,8 +241,11 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("desktop app upda
     Effect.gen(function* () {
       let restarts = 0;
       const runner = ProcessRunner.ProcessRunner.of({
-        run: ({ args }) =>
+        run: ({ args, env }) =>
           Effect.sync(() => {
+            if (args[0] === "--restart-suspended-desktop") {
+              expect(env?.SUPATERM_PORT).toBe("47813");
+            }
             const refused = args[0] === "--restart-suspended-desktop" && ++restarts === 1;
             return {
               code: ChildProcessSpawner.ExitCode(refused ? 1 : 0),
@@ -270,10 +274,12 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("desktop app upda
       expect(restarts).toBe(1);
       const accepted = yield* Deferred.make<void>();
       const token = current.desktopRestartToken!;
+      expect((yield* prepare.pipe(Effect.flip)).reason).toContain("already in progress");
       const commit = yield* service
         .commit(token, () => Deferred.succeed(accepted, undefined).pipe(Effect.asVoid))
         .pipe(Effect.forkChild);
       yield* Deferred.await(accepted);
+      expect((yield* prepare.pipe(Effect.flip)).reason).toContain("already in progress");
       yield* service.commit(token).pipe(Effect.flip);
       expect(restarts).toBe(2);
       yield* Fiber.interrupt(commit);

@@ -63,8 +63,15 @@ class OutdatedHostSocket {
 
   readonly url: string;
   private readonly onUpdate: () => void;
+  private readonly desktopToken: "restart" | "install" | undefined;
 
-  constructor(url: string, onUpdate: () => void, authorized = true) {
+  constructor(
+    url: string,
+    onUpdate: () => void,
+    authorized = true,
+    desktopToken?: "restart" | "install",
+  ) {
+    this.desktopToken = desktopToken;
     this.url = url;
     this.onUpdate = onUpdate;
     queueMicrotask(() => {
@@ -105,8 +112,22 @@ class OutdatedHostSocket {
       );
       return;
     }
+    if (message.tag === WS_METHODS.serverCommitDesktopUpdate) {
+      this.onUpdate();
+      queueMicrotask(() => this.close());
+      return;
+    }
     if (message.tag !== WS_METHODS.serverUpdateServer) return;
-    this.onUpdate();
+    if (!this.desktopToken) this.onUpdate();
+    const value = this.desktopToken
+      ? {
+          targetVersion: "0.0.46",
+          method: "desktop-app",
+          ...(this.desktopToken === "restart"
+            ? { desktopRestartToken: "restart" }
+            : { desktopUpdateToken: "install" }),
+        }
+      : { targetVersion: "0.0.46", method: "boot-service", updateId: "update-1" };
     queueMicrotask(() =>
       this.emit({
         type: "message",
@@ -115,7 +136,7 @@ class OutdatedHostSocket {
           requestId: message.id,
           exit: {
             _tag: "Success",
-            value: { targetVersion: "0.0.46", method: "boot-service", updateId: "update-1" },
+            value,
           },
         }),
       }),
@@ -133,15 +154,24 @@ class OutdatedHostSocket {
 }
 
 describe("updateOutdatedHost", () => {
-  it.effect.each([false, true])(
-    "updates a protocol-1 host over a bearer-authenticated socket and resumes it (fallback route: %s)",
-    (useFallback) =>
+  it.effect.each([
+    { useFallback: false, recover: false },
+    { useFallback: true, recover: false },
+    { useFallback: false, recover: true },
+  ])(
+    "updates a protocol-1 host over a bearer socket (fallback: $useFallback, suspended desktop: $recover)",
+    ({ useFallback, recover }) =>
       Effect.gen(function* () {
         const blocked = orchestrationProtocolCompatibilityError(descriptor(1, "0.0.45"));
         expect(blocked).toMatchObject({ serverUpdateRequired: true });
 
         const sockets: Array<OutdatedHostSocket> = [];
         let served: ExecutionEnvironmentDescriptor = descriptor(1, "0.0.45");
+        if (recover)
+          served = {
+            ...served,
+            capabilities: { serverSelfUpdate: "desktop-managed", desktopAppUpdate: true },
+          };
         const entries = yield* SubscriptionRef.make<
           ReadonlyMap<EnvironmentId, ConnectionCatalogEntry>
         >(
@@ -245,10 +275,11 @@ describe("updateOutdatedHost", () => {
           }),
         );
 
+        const stages: string[] = [];
         const result = yield* updateOutdatedHost(
           TARGET.environmentId,
           { targetVersion: "0.0.46" },
-          () => Effect.void,
+          (stage) => Effect.sync(() => stages.push(stage)),
         ).pipe(
           Effect.provide(
             Layer.mergeAll(
@@ -263,9 +294,11 @@ describe("updateOutdatedHost", () => {
                 const socket = new OutdatedHostSocket(
                   url,
                   () => {
-                    served = descriptor(ORCHESTRATION_PROTOCOL_VERSION, "0.0.46");
+                    if (!recover || sockets.length === 2)
+                      served = descriptor(ORCHESTRATION_PROTOCOL_VERSION, "0.0.46");
                   },
                   authorized,
+                  recover ? (sockets.length === 0 ? "restart" : "install") : undefined,
                 );
                 sockets.push(socket);
                 return socket as unknown as globalThis.WebSocket;
@@ -275,6 +308,18 @@ describe("updateOutdatedHost", () => {
         );
 
         expect(sockets[0]?.url).not.toContain("orchestrationProtocol");
+        expect(stages).toEqual(["resuming"]);
+        expect(calls).toEqual(["compatibility:clear"]);
+        expect(result.targetVersion).toBe("0.0.46");
+        if (recover) {
+          expect(
+            sockets.map((socket) => socket.requests.map((request) => request.payload)),
+          ).toEqual([
+            [{ targetVersion: "0.0.46", allowDesktopRestart: true }, { requestId: "restart" }],
+            [{ targetVersion: "0.0.46", allowDesktopRestart: false }, { requestId: "install" }],
+          ]);
+          return;
+        }
         expect(sockets[0]?.requests.map((request) => request.tag)).toEqual([
           WS_METHODS.serverUpdateServer,
         ]);
@@ -284,8 +329,6 @@ describe("updateOutdatedHost", () => {
         expect(polledOrigins).toEqual(
           useFallback ? [fallbackUrl, TARGET.httpBaseUrl] : [TARGET.httpBaseUrl],
         );
-        expect(result.targetVersion).toBe("0.0.46");
-        expect(calls).toEqual(["compatibility:clear"]);
       }),
   );
 

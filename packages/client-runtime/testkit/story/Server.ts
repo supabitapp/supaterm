@@ -714,8 +714,15 @@ export const Server = {
           );
 
           if (options.mode === "desktop-restart") {
+            const updateState = serverUpdateStateAtom(host.environmentId);
+            let handedOff = false;
+            const unsubscribe = registry.subscribe(updateState, (value) => {
+              if (value.status === "running" && value.stage === "resuming") handedOff = true;
+            });
+            yield* Effect.addFinalizer(() => Effect.sync(unsubscribe));
             h.setRpcHandler(WS_METHODS.serverUpdateServerWithProgress, ({ socket, request }) =>
               Effect.sync(() => {
+                expect(handedOff).toBe(false);
                 expect(request.payload).toMatchObject({
                   targetVersion,
                   allowDesktopRestart: !requested,

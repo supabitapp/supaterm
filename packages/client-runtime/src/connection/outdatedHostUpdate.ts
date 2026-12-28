@@ -192,7 +192,7 @@ const updateOutdatedHostAttempt = Effect.fn("clientRuntime.connection.updateOutd
     ).pipe(Effect.mapError(localizeServerSelfUpdateError));
 
     if (result.upToDate) return result;
-    yield* onStage("resuming");
+    if (result.desktopRestartToken === undefined) yield* onStage("resuming");
     const pollUrls = [
       prepared.httpBaseUrl,
       ...connectionRoutes(entry).flatMap((route) => routeHttpBaseUrl(route) ?? []),

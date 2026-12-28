@@ -549,6 +549,9 @@ function serverUpdateStateForProgressEvent(
   event: ServerSelfUpdateProgressEvent,
 ): ServerUpdateState {
   if (event.type === "complete" && event.result.upToDate) return IDLE_SERVER_UPDATE_STATE;
+  if (event.type === "complete" && event.result.desktopRestartToken !== undefined) {
+    return { status: "running", stage: "starting", fromVersion, targetVersion };
+  }
   return {
     status: "running",
     stage:
@@ -721,6 +724,7 @@ export const withDesktopRestart = Effect.fn("ServerUpdate.withDesktopRestart")(f
   input: ServerSelfUpdateInput,
   attempt: (request: ServerSelfUpdateInput) => Effect.Effect<A, E, R>,
 ) {
+  if (input.allowDesktopRestart === false) return yield* attempt(input);
   const result = yield* attempt({ ...input, allowDesktopRestart: true });
   if (result.desktopRestartToken === undefined) return result;
   return yield* attempt({ ...input, allowDesktopRestart: false });
@@ -788,7 +792,7 @@ const runServerUpdateAttempt = Effect.fn("ServerUpdate.run")(function (
         ),
       ),
       Effect.andThen(Deferred.succeed(desktopReconnected, undefined)),
-      Effect.forkChild,
+      Effect.forkScoped,
     );
     yield* options.awaitQueuedConfigWrites;
     const result = yield* Effect.gen(function* () {
@@ -913,7 +917,8 @@ const runServerUpdateAttempt = Effect.fn("ServerUpdate.run")(function (
 
       targetVersion = updateResult.targetVersion;
 
-      if (updateResult.upToDate) return updateResult;
+      if (updateResult.upToDate || updateResult.desktopRestartToken !== undefined)
+        return updateResult;
 
       currentStage = "resuming";
       yield* setState({
@@ -934,7 +939,7 @@ const runServerUpdateAttempt = Effect.fn("ServerUpdate.run")(function (
     yield* nudgeReconnectDuringUpdateRestart({
       stateChanges: environmentRegistry.stateChanges(target.environmentId),
       retryNow: environmentRegistry.retryNow(target.environmentId),
-    }).pipe(Effect.forkChild);
+    }).pipe(Effect.forkScoped);
 
     if (result.method === "desktop-app" && desktopCommitLostTransport) {
       yield* Deferred.await(desktopReconnected).pipe(Effect.timeout(SERVER_UPDATE_RESUME_TIMEOUT));
@@ -989,6 +994,7 @@ const runServerUpdateAttempt = Effect.fn("ServerUpdate.run")(function (
     yield* setState(IDLE_SERVER_UPDATE_STATE);
     return result;
   }).pipe(
+    Effect.scoped,
     Effect.onExit((exit) => {
       if (Exit.isSuccess(exit)) {
         return Effect.void;

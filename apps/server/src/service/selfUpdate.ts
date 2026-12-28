@@ -220,13 +220,15 @@ export const make = Effect.fn("cloud.server_self_update.make")(function* () {
       const unsafeCrossing = input.channel === undefined ? null : crossesTrackUnsafely(input);
       if (unsafeCrossing !== null) return yield* failWith(unsafeCrossing);
       if (desktopAppUpdate.available) {
+        const trackOnly =
+          input.channel !== undefined && input.targetVersion === packageJson.version;
         return yield* desktopAppUpdate.run(
           reportProgress,
           {
             targetVersion: input.targetVersion,
             ...(input.channel === undefined ? {} : { channel: input.channel }),
           },
-          input.allowDesktopRestart === true && !input.stageOnly,
+          input.allowDesktopRestart === true && !input.stageOnly && !trackOnly,
         );
       }
       return yield* failWith(

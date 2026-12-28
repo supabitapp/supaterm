@@ -369,12 +369,14 @@ it.layer(NodeServices.layer)("server self update", (it) => {
   it.effect("delegates desktop-managed updates to the desktop app when available", () =>
     Effect.gen(function* () {
       const stages: string[] = [];
+      const restartPermissions: Array<boolean | undefined> = [];
       const { selfUpdate, order } = yield* makeHarness({
         mode: "desktop",
         desktopAppUpdate: {
           available: true,
-          run: (reportProgress, target) => {
-            expect(target).toEqual({ targetVersion: "1.1.0" });
+          run: (reportProgress, target, allowRestart) => {
+            restartPermissions.push(allowRestart);
+            if (target?.channel === undefined) expect(target).toEqual({ targetVersion: "1.1.0" });
             return reportProgress("downloading").pipe(
               Effect.andThen(reportProgress("installing")),
               Effect.as({ targetVersion: "1.2.0", method: "desktop-app" as const }),
@@ -388,6 +390,18 @@ it.layer(NodeServices.layer)("server self update", (it) => {
       );
       expect(result).toEqual({ targetVersion: "1.2.0", method: "desktop-app" });
       expect(stages).toEqual(["downloading", "installing"]);
+      yield* selfUpdate.update({ targetVersion: "1.1.0", allowDesktopRestart: true });
+      yield* selfUpdate.update({
+        targetVersion: "1.1.0",
+        allowDesktopRestart: true,
+        stageOnly: true,
+      });
+      yield* selfUpdate.update({
+        targetVersion: packageJson.version,
+        channel: "latest",
+        allowDesktopRestart: true,
+      });
+      expect(restartPermissions).toEqual([false, true, false, false]);
       // The launcher staging path must not run on the desktop path.
       expect(order).toEqual([]);
     }),
