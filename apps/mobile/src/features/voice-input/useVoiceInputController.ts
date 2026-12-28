@@ -193,7 +193,6 @@ export function useVoiceInputController(input: {
     if (current.onSubmit) stopWithIntent("submit");
   }, [session, stopWithIntent]);
   const stop = useCallback(() => stopWithIntent("review"), [stopWithIntent]);
-  const sendsVoiceMessage = input.voiceMessage?.accepts() === true;
   return {
     isAvailable,
     levelDisplay: voiceLevelDisplay(state.phase, global.draftHadText),
@@ -203,7 +202,7 @@ export function useVoiceInputController(input: {
     isBusy,
     freezesEditor: isBusy && (!input.readResetGeneration || state.phase !== "recording"),
     blocksSubmission: isBusy,
-    sendsVoiceMessage,
+    canSendVoiceMessage: input.voiceMessage?.accepts,
     start,
     stop,
     stopAndSubmit,

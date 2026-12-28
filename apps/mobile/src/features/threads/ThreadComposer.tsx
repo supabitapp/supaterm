@@ -1,4 +1,5 @@
 import { canQueueVoiceMessage } from "@supaterm/client-runtime/thread-outbox";
+import { hasComposerAttachmentImports } from "../../state/composerDraftOperations";
 import { appAtomRegistry } from "../../state/atom-registry";
 import {
   FORK_UNAVAILABLE,
@@ -617,6 +618,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
                 canSubmitDraft &&
                 props.interactionLocked !== true &&
                 pendingNativeImageCount === 0 &&
+                !hasComposerAttachmentImports(composerDraftKey) &&
                 canQueueVoiceMessage({
                   text: draft.text,
                   attachments: draft.attachments,
@@ -1414,7 +1416,9 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
                   <ComposerDictationConfirmAction
                     ref={dictationFinishRef}
                     presentation={voicePresentation}
-                    confirmation={voiceInput.sendsVoiceMessage ? "sendsVoiceMessage" : "submits"}
+                    confirmation={
+                      voiceInput.canSendVoiceMessage?.() ? "sendsVoiceMessage" : "submits"
+                    }
                     disabled={!canSubmitDraft}
                     onConfirm={voiceInput.stopAndSubmit}
                   />
