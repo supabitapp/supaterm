@@ -1,3 +1,4 @@
+import { canQueueVoiceMessage } from "@supaterm/client-runtime/thread-outbox";
 import { appAtomRegistry } from "../../state/atom-registry";
 import {
   FORK_UNAVAILABLE,
@@ -231,7 +232,6 @@ export interface ThreadComposerProps {
   readonly onRemoveDraftImage: (imageId: string) => void;
   readonly onStopThread: () => void;
   readonly onResumeQueue: (() => Promise<void>) | null;
-  /** Queues a recording from an empty draft as the message, for the outbox to transcribe. */
   readonly onSendVoiceMessage?: (recording: VoiceMessageRecording) => Promise<void>;
   /** `stillSendable` reports whether the draft is unchanged after any wait before sending. */
   readonly onSendMessage: (
@@ -616,10 +616,12 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
               return (
                 canSubmitDraft &&
                 props.interactionLocked !== true &&
-                draft.text.trim().length === 0 &&
-                draft.attachments.length === 0 &&
                 pendingNativeImageCount === 0 &&
-                (draft.context?.records.length ?? 0) === 0
+                canQueueVoiceMessage({
+                  text: draft.text,
+                  attachments: draft.attachments,
+                  contextCount: draft.context?.records.length ?? 0,
+                })
               );
             },
             send: onSendVoiceMessage,

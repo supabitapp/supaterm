@@ -1,3 +1,4 @@
+import { canQueueVoiceMessage } from "@supaterm/client-runtime/thread-outbox";
 import { linkReferenceContext } from "@supaterm/client-runtime/message-reference";
 import { useReferenceDrop } from "./referenceDrag";
 import { Button } from "../ui/button";
@@ -130,11 +131,7 @@ import {
   isComposerMenuShown,
 } from "../../composer-logic";
 import { COMPOSER_PLACEHOLDER } from "../../composerPlaceholder";
-import {
-  deriveComposerSendState,
-  getAntigravitySendBlockReason,
-  isComposerDraftEmpty,
-} from "../ChatView.logic";
+import { deriveComposerSendState, getAntigravitySendBlockReason } from "../ChatView.logic";
 import { threadHasStarted } from "../../lib/chatThreadActions";
 import { serializeComposerImages } from "./composerImagePersistence";
 import {
@@ -2564,12 +2561,11 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     activePendingProgress === null &&
     pendingUserInputs.length === 0 &&
     replyTo === null &&
-    isComposerDraftEmpty({
-      prompt,
-      attachmentCount:
-        composerImages.length + composerFiles.length + composerDraft.persistedAttachments.length,
-      terminalContextCount: composerTerminalContexts.length,
-      elementContextCount:
+    canQueueVoiceMessage({
+      text: prompt,
+      attachments: [...composerImages, ...composerFiles],
+      contextCount:
+        composerTerminalContexts.length +
         composerPreviewAnnotations.length +
         composerReviewComments.length +
         composerReferenceContexts.length,

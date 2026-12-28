@@ -51,10 +51,6 @@ export function useVoiceInputController(input: {
   readonly onSubmit?: () => void;
   /** A stop for review committed the transcript into the draft. */
   readonly onReviewTranscript?: () => void;
-  /**
-   * Where sending a recording from an empty draft makes it the message itself, which the
-   * outbox transcribes and sends, even after this device was offline.
-   */
   readonly voiceMessage?: {
     readonly accepts: () => boolean;
     readonly send: (recording: VoiceMessageRecording) => Promise<void>;
