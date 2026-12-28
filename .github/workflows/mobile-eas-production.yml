@@ -164,7 +164,7 @@ jobs:
     name: Verify iOS signing
     needs: prepare
     if: inputs.mode == 'verify' && needs.prepare.outputs.enabled == 'true'
-    runs-on: xcode-27
+    runs-on: depot-macos-27
     timeout-minutes: 120
     env:
       APP_VARIANT: production
@@ -206,7 +206,7 @@ jobs:
       group: mobile-production-build-${{ matrix.platform }}
       cancel-in-progress: false
       queue: max
-    runs-on: ${{ matrix.platform == 'ios' && 'xcode-27' || 'depot-ubuntu-24.04-8' }}
+    runs-on: ${{ matrix.platform == 'ios' && 'depot-macos-27' || 'depot-ubuntu-24.04-32' }}
     timeout-minutes: 120
     permissions:
       contents: read

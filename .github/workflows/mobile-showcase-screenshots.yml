@@ -64,7 +64,7 @@ jobs:
   ios-build:
     name: Build iOS showcase app
     if: inputs.platform == 'all' || inputs.platform == 'ios'
-    runs-on: xcode-27
+    runs-on: depot-macos-27
     timeout-minutes: 60
     # The fingerprint evaluates app.config.ts, so it must see the build's environment.
     env:
@@ -160,9 +160,7 @@ jobs:
   ios:
     name: iOS ${{ matrix.device }}
     needs: ios-build
-    # The 3-core, 7 GB GitHub runner times out on the larger devices and captures
-    # the iPad terminal before it has any content.
-    runs-on: ${{ contains(fromJSON('["iphone-6.3", "iphone-6.5"]'), matrix.device) && 'xcode-27' || 'depot-macos-27' }}
+    runs-on: depot-macos-27
     timeout-minutes: ${{ inputs.theme == 'all' && 180 || 60 }}
     strategy:
       fail-fast: false
