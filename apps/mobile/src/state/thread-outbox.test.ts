@@ -1,3 +1,4 @@
+import { canQueueVoiceMessage } from "@supaterm/client-runtime/thread-outbox";
 import { describe, expect, it } from "@effect/vitest";
 import { EnvironmentNotRegisteredError } from "@supaterm/client-runtime/connection";
 import { isTransportConnectionErrorMessage } from "@supaterm/client-runtime/errors";
@@ -289,6 +290,15 @@ describe("thread outbox", () => {
       voice: { durationMs: 4_200, language: "en-US", extension: ".wav" },
       failure: "Recorded before an update, so it wasn't sent. Try again or discard it.",
     });
+  });
+
+  it("queues a recording with photos but keeps text, context and files in the dictation flow", () => {
+    const draft = { text: "  ", attachments: [{ type: "image" }], contextCount: 0 };
+    expect(canQueueVoiceMessage(draft)).toBe(true);
+    expect(canQueueVoiceMessage({ ...draft, attachments: [] })).toBe(true);
+    expect(canQueueVoiceMessage({ ...draft, text: "Describe this" })).toBe(false);
+    expect(canQueueVoiceMessage({ ...draft, contextCount: 1 })).toBe(false);
+    expect(canQueueVoiceMessage({ ...draft, attachments: [{ type: "file" }] })).toBe(false);
   });
 
   it("resolves a queued recording's transcription into text, a hold, or a retry", () => {

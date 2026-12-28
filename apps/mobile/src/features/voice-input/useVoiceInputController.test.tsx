@@ -188,7 +188,7 @@ describe("dictation submission", () => {
     using voice = setup();
     voice.drafts.set("first", "");
     voice.update();
-    expect(voice.control().sendsVoiceMessage).toBe(true);
+    expect(voice.control().canSendVoiceMessage?.()).toBe(true);
     await voice.start();
     act(() => voice.control().stopAndSubmit());
     await voice.settled();

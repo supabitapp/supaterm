@@ -78,6 +78,7 @@ import {
   isFreshSessionPending,
   mergeComposerDraftContent,
   removeComposerDraftAttachment,
+  sameComposerDraftContent,
   scheduleUnusedComposerAttachmentCleanup,
   setComposerDraftText,
   setFreshSessionPending,
@@ -650,7 +651,7 @@ export function useThreadComposerState(input: { readonly workspaceMissing?: bool
         messageId,
         commandId: CommandId.make(metadata.commandId),
         text: "",
-        attachments: [],
+        attachments: draft.attachments,
         modelSelection:
           draft.modelSelection ??
           resolveThreadModelSelection(selectedEnvironmentRuntime?.serverConfig, thread),
@@ -665,7 +666,15 @@ export function useThreadComposerState(input: { readonly workspaceMissing?: bool
         destination: recording.destination,
       },
     ).then(
-      () => messageId,
+      () => {
+        if (
+          draft.attachments.length > 0 &&
+          sameComposerDraftContent(draft, getComposerDraftSnapshot(threadKey))
+        ) {
+          clearComposerDraftContent(threadKey);
+        }
+        return messageId;
+      },
       (error: unknown) => {
         if (freshContext) setFreshSessionPending(threadKey, true);
         setThreadComposerError(

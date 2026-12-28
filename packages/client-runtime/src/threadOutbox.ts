@@ -263,30 +263,31 @@ export function createThreadOutboxManager<Message extends { readonly createdAt: 
   // `expectedRevision` makes it a compare-and-set, re-checked after the durable write
   // because an enqueue can publish during it; the winner is then rewritten here, so a
   // crash before its own write cannot leave stale state on disk.
-  const update = (
-    message: Message,
+  const updateCurrent = (
+    messageId: MessageId,
+    change: (current: Message) => Message,
     expectedRevision?: number,
     canUpdate?: () => boolean,
   ): Promise<boolean> =>
     serialize(async () => {
+      const current = currentMessages().find(
+        (candidate) => identify(candidate).messageId === messageId,
+      );
+      if (current === undefined) return false;
       const staleOrMissing = (): boolean =>
-        !currentMessages().some(
-          (candidate) => identify(candidate).messageId === identify(message).messageId,
-        ) ||
+        !currentMessages().includes(current) ||
         canUpdate?.() === false ||
-        (expectedRevision !== undefined &&
-          (revisions.get(identify(message).messageId) ?? 0) !== expectedRevision);
+        (expectedRevision !== undefined && (revisions.get(messageId) ?? 0) !== expectedRevision);
       if (staleOrMissing()) {
         return false;
       }
+      const message = change(current);
       try {
         if ((await options.storage.write(message)) === false) {
           setMessages(
-            currentMessages().filter(
-              (candidate) => identify(candidate).messageId !== identify(message).messageId,
-            ),
+            currentMessages().filter((candidate) => identify(candidate).messageId !== messageId),
           );
-          bumpRevision(identify(message).messageId);
+          bumpRevision(messageId);
           return false;
         }
       } catch (cause) {
@@ -294,7 +295,7 @@ export function createThreadOutboxManager<Message extends { readonly createdAt: 
       }
       if (staleOrMissing()) {
         const winner = currentMessages().find(
-          (candidate) => identify(candidate).messageId === identify(message).messageId,
+          (candidate) => identify(candidate).messageId === messageId,
         );
         if (winner !== undefined) {
           try {
@@ -305,15 +306,16 @@ export function createThreadOutboxManager<Message extends { readonly createdAt: 
         }
         return false;
       }
-      bumpRevision(identify(message).messageId);
+      bumpRevision(messageId);
       setMessages([
-        ...currentMessages().filter(
-          (candidate) => identify(candidate).messageId !== identify(message).messageId,
-        ),
+        ...currentMessages().filter((candidate) => identify(candidate).messageId !== messageId),
         message,
       ]);
       return true;
     });
+
+  const update = (message: Message, expectedRevision?: number, canUpdate?: () => boolean) =>
+    updateCurrent(identify(message).messageId, () => message, expectedRevision, canUpdate);
 
   // Bookkeeping such as uploaded attachment ids. `change` sees the message as it stands when this
   // mutation's turn comes, so amendments compose, and the revision stays put, so an edit saved
@@ -527,6 +529,7 @@ export function createThreadOutboxManager<Message extends { readonly createdAt: 
     /** Current write revision for a queued message; input to update's CAS. */
     revisionOf: (messageId: MessageId): number => revisions.get(messageId) ?? 0,
     update,
+    updateCurrent,
     amend,
     remove,
     clearEnvironment,
@@ -539,6 +542,7 @@ export {
   deliveryNotice,
   threadOutboxCommandIssue,
   shouldRetryThreadOutboxDelivery,
+  canQueueVoiceMessage,
   shouldRetryVoiceTranscription,
   threadOutboxRetryDelayMs,
   resolveThreadOutboxDeliveryAction,

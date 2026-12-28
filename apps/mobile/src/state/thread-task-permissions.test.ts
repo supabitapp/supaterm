@@ -165,6 +165,7 @@ vi.mock("./use-thread-outbox", async () => {
   const { Atom } = await import("effect/reactivity");
   return { dispatchingQueuedMessageIdsAtom: Atom.make({}), useThreadOutboxMessages: () => ({}) };
 });
+vi.mock("./thread-outbox-audio", () => ({ enqueueVoiceThreadOutboxMessage: state.enqueue }));
 vi.mock("./thread-outbox", () => ({ enqueueThreadOutboxMessage: state.enqueue }));
 vi.mock("./composer-attachment-uploads", async () => {
   const { Atom } = await import("effect/reactivity");
@@ -174,11 +175,14 @@ vi.mock("./composer-attachment-uploads", async () => {
     composerAttachmentsStillUploading: () => false,
   };
 });
-vi.mock("./use-composer-drafts", async () => {
+vi.mock("./use-composer-drafts", async (importOriginal) => {
+  const { sameComposerDraftContent } =
+    await importOriginal<typeof import("./use-composer-drafts")>();
   const { Atom } = await import("effect/reactivity");
   return {
     composerDraftsAtom: Atom.make({}),
     composerContextImportsAtom: Atom.make({}),
+    sameComposerDraftContent,
     getComposerDraftSnapshot: () => state.draft,
     isFreshSessionPending: () => state.freshPending,
     setFreshSessionPending: state.setFreshPending,
@@ -317,6 +321,39 @@ describe("mobile task permissions", () => {
     expect(await useThreadComposerState().onSendMessage()).toBeNull();
     expect(state.feedback).not.toHaveBeenCalled();
     expect(state.enqueue).toHaveBeenCalledTimes(1);
+    expect(state.clearDraft).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps the offline photo draft until its recording is saved in the outbox", async () => {
+    state.connectionState = "disconnected";
+    state.draft.text = "";
+    state.draft.attachments = [
+      {
+        type: "image",
+        id: "photo",
+        name: "photo.png",
+        mimeType: "image/png",
+        sizeBytes: 5,
+        fileUri: "file:///photo.png",
+        previewUri: "file:///photo.png",
+      },
+    ];
+    const save = Promise.withResolvers<undefined>();
+    state.enqueue.mockReturnValueOnce(save.promise);
+    const sent = useThreadComposerState().onSendVoiceMessage({
+      uri: "file:///note.m4a",
+      durationMs: 1200,
+      locale: "en-US",
+      destination: null,
+    });
+    expect(state.enqueue).toHaveBeenCalledWith(
+      "file:///note.m4a",
+      expect.objectContaining({ text: "", attachments: state.draft.attachments }),
+      expect.objectContaining({ durationMs: 1200 }),
+    );
+    expect(state.clearDraft).not.toHaveBeenCalled();
+    save.resolve(undefined);
+    expect(await sent).toBe("message");
     expect(state.clearDraft).toHaveBeenCalledTimes(1);
   });
 

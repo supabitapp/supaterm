@@ -823,8 +823,9 @@ export const transcribeQueuedVoiceMessage = Effect.fn("ThreadOutbox.transcribeVo
       step.step === "hold" ? "hold" : "save-transcript",
       queuedMessage.messageId,
       () =>
-        updateThreadOutboxMessage(
-          step.message,
+        threadOutboxManager.updateCurrent(
+          queuedMessage.messageId,
+          (current) => ({ ...step.message, attachments: current.attachments }),
           revision,
           () => !isEditingQueuedMessage(queuedMessage.messageId),
         ),

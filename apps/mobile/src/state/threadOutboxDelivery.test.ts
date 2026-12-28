@@ -193,6 +193,7 @@ import {
 } from "./pending-thread-creation";
 import { setThreadComposerError, threadComposerErrorsAtom } from "./thread-composer-error";
 import type { QueuedThreadMessage } from "./thread-outbox-model";
+import { recordQueuedAttachmentUploads } from "./queued-attachment-uploads";
 import { prepareQueuedThreadCreation } from "./queued-thread-creation";
 import * as composerDrafts from "./use-composer-drafts";
 import { recoverFailedThreadDraft } from "./recover-failed-thread-draft";
@@ -1038,6 +1039,37 @@ describe("queued voice message transcription", () => {
         expect(remainingMessages()).toEqual([{ ...text, text: "ship it" }]);
         expect(harness.releaseRecordings).toHaveBeenCalledOnce();
       }),
+  );
+
+  it.effect("keeps a photo upload that finishes while the voice message is transcribing", () =>
+    Effect.gen(function* () {
+      const photo = {
+        type: "image" as const,
+        id: "photo",
+        name: "photo.png",
+        mimeType: "image/png",
+        sizeBytes: 3,
+        previewUri: "file:///photo.png",
+        fileUri: "file:///photo.png",
+      };
+      const message = { ...voiceMessage(), attachments: [photo] };
+      yield* enqueue(message);
+      const uploaded = {
+        ...photo,
+        uploadedAttachmentId: "uploaded-photo",
+        uploadEnvironmentId: message.environmentId,
+      };
+      yield* transcribeQueuedVoiceMessage(
+        message,
+        transcriber(async () => {
+          await recordQueuedAttachmentUploads(message.messageId, [uploaded]);
+          return "Explain this photo";
+        }),
+      );
+      expect(remainingMessages()).toMatchObject([
+        { messageId: message.messageId, text: "Explain this photo", attachments: [uploaded] },
+      ]);
+    }),
   );
 
   it.effect("holds a silent or missing recording for the user and keeps its audio", () =>
