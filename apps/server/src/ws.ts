@@ -4285,6 +4285,8 @@ export const layerWsRpc = (
           [WS_METHODS.peerLinksSubscribeChanges]: (_input) =>
             peerLinks.changes.pipe(Stream.map(() => ({}))),
           [WS_METHODS.peerLinksLink]: (input) => peerLinks.link(input),
+          [WS_METHODS.peerLinksSetAutomaticMoves]: (input) =>
+            peerLinks.setAutomaticMoves(input).pipe(Effect.as({})),
           [WS_METHODS.peerLinksUnlink]: ({ environmentId }) => peerLinks.unlink(environmentId),
           [WS_METHODS.peerLinksSubscribeThread]: (input) => peerThreadRelay.subscribe(input),
           [WS_METHODS.peerLinksThreadHistoryPage]: (input) =>

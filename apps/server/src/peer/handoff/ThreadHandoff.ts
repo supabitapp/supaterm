@@ -74,8 +74,7 @@ type HandoffState = OrchestrationV2ThreadHandoff["state"];
 /**
  * Moves a thread to a linked environment with its conversation and files. One copy stays
  * live: this one takes no turns while moving and only reads once moved; a failed move releases
- * it. An agent can only ask, with a card in its thread: the user accepts it and picks the
- * machine. Accepted mid-turn, it waits for the turn to end, and a message before then cancels.
+ * it. Accepted mid-turn, it waits for the turn to end, and a message before then cancels.
  */
 export class ThreadHandoff extends Context.Service<
   ThreadHandoff,
@@ -87,10 +86,6 @@ export class ThreadHandoff extends Context.Service<
       { readonly options: ReadonlyArray<ThreadHandoffOption>; readonly scratch: boolean },
       ThreadHandoffError
     >;
-    /**
-     * Shows a card in the calling agent's thread asking its user to move it. Nothing moves
-     * until a client answers with `start`; `environmentId` is a suggestion the user may change.
-     */
     readonly propose: (
       scope: McpInvocationContext.McpInvocationScope,
       input: {
@@ -99,15 +94,23 @@ export class ThreadHandoff extends Context.Service<
         readonly continuationPrompt?: string | undefined;
       },
     ) => Effect.Effect<
-      { readonly environmentId?: EnvironmentId; readonly label?: string },
+      {
+        readonly environmentId?: EnvironmentId;
+        readonly label?: string;
+        readonly automatic?: true;
+      },
       ThreadHandoffError
     >;
     readonly start: (input: {
       readonly threadId: ThreadId;
       readonly environmentId: EnvironmentId;
       readonly projectId?: ProjectId | undefined;
+      readonly rememberLink?: DateTime.Utc;
       readonly turnItemId?: TurnItemId | undefined;
-    }) => Effect.Effect<OrchestrationV2ThreadHandoff, ThreadHandoffError>;
+    }) => Effect.Effect<
+      OrchestrationV2ThreadHandoff & { readonly rememberFailed?: true },
+      ThreadHandoffError
+    >;
     readonly cancel: (input: {
       readonly threadId: ThreadId;
       readonly turnItemId?: TurnItemId | undefined;
@@ -320,7 +323,7 @@ const make = Effect.gen(function* () {
         commandId: CommandId.make(`command:handoff:${threadId}:${failed.handoffId}:tell-agent`),
         threadId,
         messageId: MessageId.make(`message:handoff-failed:${failed.handoffId}`),
-        text: `The user accepted moving this thread to ${failed.label}, but the move failed: ${agentError} The thread stays here.`,
+        text: `Moving this thread to ${failed.label} failed: ${agentError} The thread stays here.`,
         notification: {
           source: { kind: "background_task" },
           outcome: "failed",
@@ -591,29 +594,37 @@ const make = Effect.gen(function* () {
 
   const upload = Effect.fn("ThreadHandoff.upload")(function* (
     scope: McpInvocationContext.McpThreadInvocationScope,
-    environmentId: EnvironmentId,
+    handoff: Departing,
     packed: Pick<HandoffGit.HandoffPackage, "bundlePath" | "bundleBytes"> & {
       readonly snapshot?: string;
     },
     beforeSend?: (attachmentId: string) => Effect.Effect<void, ThreadHandoffError>,
   ) {
+    const { environmentId, automaticLink } = handoff;
+    const generation = automaticLink === undefined ? undefined : { linkedAt: automaticLink };
     const mimeType =
       packed.snapshot === undefined ? "application/x-tar" : "application/x-git-bundle";
     const prepared = yield* forwarding
-      .call(scope, AttachmentToolkit.tools.supaterm_attachment_prepare_upload, environmentId, {
-        upload: {
-          type: "file",
-          name:
-            packed.snapshot === undefined
-              ? "scratch.tar"
-              : `${packed.snapshot.slice(0, 12)}.bundle`,
-          mimeType,
-          sizeBytes: packed.bundleBytes,
+      .call(
+        scope,
+        AttachmentToolkit.tools.supaterm_attachment_prepare_upload,
+        environmentId,
+        {
+          upload: {
+            type: "file",
+            name:
+              packed.snapshot === undefined
+                ? "scratch.tar"
+                : `${packed.snapshot.slice(0, 12)}.bundle`,
+            mimeType,
+            sizeBytes: packed.bundleBytes,
+          },
         },
-      })
+        generation,
+      )
       .pipe(Effect.mapError(fromRemote));
     const resolved = yield* links
-      .resolve(environmentId)
+      .resolve(environmentId, generation)
       .pipe(
         Effect.mapError(
           (error) => new ThreadHandoffError({ reason: "failed", message: error.message }),
@@ -828,7 +839,7 @@ const make = Effect.gen(function* () {
         // Remember a replacement before POST. Shutdown can lose the reply to a stored archive.
         return yield* upload(
           scope,
-          handoff.environmentId,
+          handoff,
           archive,
           scratch === undefined
             ? undefined
@@ -869,7 +880,7 @@ const make = Effect.gen(function* () {
               );
       if (packed !== undefined) {
         if (replaceBundle) uncertain = true;
-        const attachmentId = yield* upload(scope, handoff.environmentId, packed);
+        const attachmentId = yield* upload(scope, handoff, packed);
         const { branch, tip, snapshot, extras, lfs } = packed;
         recovery.upload = { bundle: { attachmentId, branch, tip, snapshot }, extras, lfs };
       }
@@ -934,6 +945,7 @@ const make = Effect.gen(function* () {
             ProjectToolkit.tools.supaterm_thread_import,
             handoff.environmentId,
             scratch === undefined ? args : { ...args, scratch },
+            handoff.automaticLink === undefined ? undefined : { linkedAt: handoff.automaticLink },
           ),
         );
       const sendImport = importWith({ ...importArgs, ...placement }).pipe(
@@ -1231,7 +1243,13 @@ const make = Effect.gen(function* () {
                       : "This link is read-only, so nothing can be moved over it.",
               };
             }
-            if (scratch) return { ...destination, projectId: null, reason: null };
+            const offer =
+              link.access === "full-access" &&
+              !link.automaticThreadMoves &&
+              !records.thread.lineage.sideChat
+                ? { rememberLink: link.linkedAt }
+                : {};
+            if (scratch) return { ...destination, ...offer, projectId: null, reason: null };
             if (notGit) {
               return {
                 ...destination,
@@ -1245,7 +1263,11 @@ const make = Effect.gen(function* () {
               link.environmentId,
               records.thread.projectId,
             ).pipe(
-              Effect.map((match) => ({ ...destination, ...match })),
+              Effect.map((match) => ({
+                ...destination,
+                ...match,
+                ...offer,
+              })),
               Effect.catch((error) =>
                 Effect.succeed({ ...destination, projectId: null, reason: error.message }),
               ),
@@ -1283,12 +1305,18 @@ const make = Effect.gen(function* () {
       RequestCard,
       "id" | "threadId" | "runId" | "nodeId" | "environmentId" | "label" | "projectId"
     > & { readonly continuationPrompt?: string | undefined },
-    handoffStatus: RequestCard["handoffStatus"],
+    resolution:
+      | "pending"
+      | "cancelled"
+      | "declined"
+      | { handoffId: string; linkedAt: string; acceptedAt: string },
   ) =>
     threads
       .dispatch({
         type: "handoff_request.record",
-        commandId: CommandId.make(`handoff-request:${card.id}:${handoffStatus}`),
+        commandId: CommandId.make(
+          `handoff-request:${card.id}:${typeof resolution === "string" ? resolution : "accepted"}`,
+        ),
         threadId: card.threadId,
         runId: card.runId,
         nodeId: card.nodeId,
@@ -1299,7 +1327,7 @@ const make = Effect.gen(function* () {
         ...(card.continuationPrompt === undefined
           ? {}
           : { continuationPrompt: card.continuationPrompt }),
-        handoffStatus,
+        resolution,
       })
       .pipe(
         Effect.asVoid,
@@ -1317,6 +1345,21 @@ const make = Effect.gen(function* () {
           { discard: true },
         ),
       ),
+    );
+
+  const automaticLinkActive = (environmentId: EnvironmentId, linkedAt: string) =>
+    links.get(environmentId).pipe(
+      Effect.map(Option.getOrUndefined),
+      Effect.zipWith(
+        DateTime.now,
+        (link, now) =>
+          links.disabled === undefined &&
+          link?.access === "full-access" &&
+          link.automaticThreadMoves === true &&
+          DateTime.formatIso(link.linkedAt) === linkedAt &&
+          DateTime.isGreaterThan(link.expiresAt, now),
+      ),
+      Effect.orElseSucceed(() => false),
     );
 
   const propose: ThreadHandoff["Service"]["propose"] = Effect.fn("ThreadHandoff.propose")(
@@ -1377,20 +1420,48 @@ const make = Effect.gen(function* () {
               ...(suggested === undefined ? {} : { label: suggested.label }),
               ...(input.projectId === undefined ? {} : { projectId: input.projectId }),
             };
+      const card = {
+        id: TurnItemId.make(
+          `turn-item:handoff-request:${(yield* random.uuidV4()).replaceAll("-", "")}`,
+        ),
+        threadId,
+        runId: run.id,
+        nodeId: run.rootNodeId,
+        ...suggestion,
+        continuationPrompt: input.continuationPrompt,
+      };
       yield* closeOpenRequests(threadId);
-      yield* recordRequest(
-        {
-          id: TurnItemId.make(
-            `turn-item:handoff-request:${(yield* random.uuidV4()).replaceAll("-", "")}`,
-          ),
-          threadId,
-          runId: run.id,
-          nodeId: run.rootNodeId,
-          ...suggestion,
-          continuationPrompt: input.continuationPrompt,
-        },
-        "pending",
-      );
+      if (
+        !thread.lineage.sideChat &&
+        suggested?.automaticThreadMoves &&
+        suggested.access === "full-access" &&
+        run.status === "running"
+      ) {
+        const acceptedAt = yield* DateTime.now;
+        const linkedAt = DateTime.formatIso(suggested.linkedAt);
+        const target = yield* remoteProject(
+          scopeFor(thread),
+          suggested.environmentId,
+          thread,
+          undefined,
+        ).pipe(Effect.option);
+        if (
+          Option.isSome(target) &&
+          (input.projectId === undefined || target.value === input.projectId) &&
+          (yield* automaticLinkActive(suggested.environmentId, linkedAt))
+        ) {
+          yield* recordRequest(
+            { ...card, projectId: target.value },
+            {
+              handoffId: (yield* random.uuidV4()).replaceAll("-", ""),
+              linkedAt,
+              acceptedAt: DateTime.formatIso(acceptedAt),
+            },
+          );
+          return { ...suggestion, automatic: true as const };
+        }
+      }
+      yield* recordRequest(card, "pending");
       return suggestion;
     },
   );
@@ -1437,6 +1508,18 @@ const make = Effect.gen(function* () {
         return yield* new ThreadHandoffError({
           reason: "refused",
           message: "That environment is not linked.",
+        });
+      }
+      if (
+        input.rememberLink !== undefined &&
+        (request === undefined ||
+          link.access !== "full-access" ||
+          link.status !== "reachable" ||
+          !DateTime.Equivalence(link.linkedAt, input.rememberLink))
+      ) {
+        return yield* new ThreadHandoffError({
+          reason: "refused",
+          message: "Refresh the move request to use the current full-access link.",
         });
       }
       const projectHint =
@@ -1499,7 +1582,23 @@ const make = Effect.gen(function* () {
           yield* closeOpenRequests(input.threadId).pipe(Effect.ignoreCause({ log: true }));
         }
         return (yield* depart(input.threadId)) ?? moving;
-      }).pipe(Effect.forkIn(handoffs), Effect.flatMap(Fiber.join));
+      }).pipe(
+        Effect.flatMap(
+          Effect.fnUntraced(function* (move) {
+            if (input.rememberLink === undefined || move.state === "failed") return move;
+            const saved = yield* Effect.isSuccess(
+              links.setAutomaticMoves({
+                environmentId: input.environmentId,
+                linkedAt: input.rememberLink,
+                enabled: true,
+              }),
+            );
+            return saved ? move : { ...move, rememberFailed: true as const };
+          }),
+        ),
+        Effect.forkIn(handoffs),
+        Effect.flatMap(Fiber.join),
+      );
     },
   );
 
@@ -1646,7 +1745,12 @@ const make = Effect.gen(function* () {
         const writtenSince = records.messages.some(
           (message) => asked !== undefined && DateTime.isGreaterThan(message.createdAt, asked),
         );
-        if (writtenSince || records.runs.some((run) => run.status === "queued")) {
+        if (
+          writtenSince ||
+          records.runs.some((run) => run.status === "queued") ||
+          (handoff.automaticLink !== undefined &&
+            !(yield* automaticLinkActive(handoff.environmentId, handoff.automaticLink)))
+        ) {
           yield* setHandoff(threadId, "pending", null, "cancel-by-user", handoff.handoffId);
           return;
         }

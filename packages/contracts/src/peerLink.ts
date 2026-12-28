@@ -17,6 +17,7 @@ export const PeerLink = Schema.Struct({
   urls: Schema.Array(TrimmedNonEmptyString),
   access: AuthMcpClientAccess,
   linkedAt: Schema.DateTimeUtc,
+  automaticThreadMoves: Schema.optionalKey(Schema.Boolean),
   expiresAt: Schema.DateTimeUtc,
   lastReachedAt: Schema.NullOr(Schema.DateTimeUtc),
   lastError: Schema.NullOr(Schema.String),
@@ -66,6 +67,13 @@ export const PeerLinkCreateInput = Schema.Struct({
   createOnly: Schema.optionalKey(Schema.Boolean),
 });
 export type PeerLinkCreateInput = typeof PeerLinkCreateInput.Type;
+
+export const PeerLinkAutomaticMovesInput = Schema.Struct({
+  environmentId: EnvironmentId,
+  linkedAt: Schema.DateTimeUtc,
+  enabled: Schema.Boolean,
+});
+export type PeerLinkAutomaticMovesInput = typeof PeerLinkAutomaticMovesInput.Type;
 
 export const PeerLinkRemoveInput = Schema.Struct({ environmentId: EnvironmentId });
 export type PeerLinkRemoveInput = typeof PeerLinkRemoveInput.Type;

@@ -92,7 +92,7 @@ export function linkPermissionRow(
       ? mintBlocker
       : !input.reachable
         ? resolve(
-            msg`No other machine can reach ${{ target: input.targetLabel }} at an address this app knows.`,
+            msg`To set access, add an address other machines can use to reach ${{ target: input.targetLabel }}.`,
           )
         : null;
   const grant = blocker === null ? route : null;

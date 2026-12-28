@@ -1,7 +1,9 @@
+import * as Predicate from "effect/Predicate";
 import * as Schema from "effect/Schema";
 import { GitPreparePullRequestThreadInput, GitRunStackedActionInput } from "./git.ts";
 import { GuestShareCreateInput } from "./guestShare.ts";
 import {
+  AuthAccessReadScope,
   AuthAccessWriteScope,
   AuthEnvironmentMaintainScope,
   AuthOrchestrationOperateScope,
@@ -111,6 +113,7 @@ export const CLIENT_GUARDED_RPC_SCOPES = {
   // A guest link hands thread access to someone outside, like a pairing link.
   [WS_METHODS.guestShareCreate]: AuthAccessWriteScope,
   [WS_METHODS.peerLinksLink]: AuthAccessWriteScope,
+  [WS_METHODS.peerLinksSetAutomaticMoves]: AuthAccessWriteScope,
   [WS_METHODS.peerLinksUnlink]: AuthAccessWriteScope,
   // A link lets every agent here reach the other environment: Settings' bar.
   [WS_METHODS.peerLinksAnswerRequest]: AuthAccessWriteScope,
@@ -156,6 +159,11 @@ export function clientRpcRequiredScopes(
       containsSecretReference(input))
   )
     return [AuthSettingsWriteScope, AuthProvidersManageScope];
+  if (
+    method === WS_METHODS.peerLinksSetAutomaticMoves ||
+    (method === WS_METHODS.threadHandoffStart && Predicate.hasProperty(input, "rememberLink"))
+  )
+    return [AuthOrchestrationOperateScope, AuthAccessWriteScope, AuthAccessReadScope];
   // As pairing here, a code minted through a link never grants what the client lacks here.
   if (method === WS_METHODS.peerLinksPairLink && input !== undefined)
     return [AuthAccessWriteScope, ...mcpClientScopes(decodeLinkPairing(input).access)];
