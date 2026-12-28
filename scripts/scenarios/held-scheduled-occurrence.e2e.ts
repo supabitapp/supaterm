@@ -4,7 +4,7 @@ import { approvalRequiredThreads, runPromise, test, WEB } from "./supaterm.ts";
 
 test(
   "A recurring task reports when its queued occurrence is held",
-  WEB,
+  { ...WEB, tags: ["scheduled-interval"] },
   async ({ supaterm, app, screen }) => {
     const settings = await runPromise(approvalRequiredThreads);
     try {
@@ -30,12 +30,12 @@ test(
       await screen.getByRole("button", "Every interval").tap();
       await screen.getByRole("spinbutton", "Run every").fill("1");
       await screen.getByRole("button", "Create automation").tap();
+      await screen.getByRole("button", "Actions for Held recurring task").tap();
+      await screen.getByRole("menuitem", "Run now").tap();
 
       await supaterm.open(thread);
       await screen.getByRole("button", "Approve", { exact: true }).waitFor();
-      await screen
-        .getByRole("button", "Automation Held recurring task")
-        .waitFor({ timeout: 100_000 });
+      await screen.getByRole("button", "Automation Held recurring task").waitFor();
       // Stopping the active turn holds the queued scheduled occurrence.
       await screen.getByRole("button", "Stop generation").tap();
       await screen.getByRole("button", "Resume thread").waitFor();
