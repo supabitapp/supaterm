@@ -12,6 +12,7 @@ import { PortSchema } from "@supaterm/contracts/baseSchemas";
 import { ExecutionEnvironmentDescriptor } from "@supaterm/contracts/environment";
 import { canFallBackToPairingLink, EnvironmentHttpApi } from "@supaterm/contracts/environmentHttp";
 import type { IrohRelayUrls } from "@supaterm/contracts/relay";
+import { displayPairingWords } from "@supaterm/shared/iroh/protocol";
 import {
   buildPairingUrl,
   buildPairingAppLink,
@@ -254,7 +255,7 @@ const resolveTailscaleLocalTarget = (
   return { localPort: state.port };
 };
 
-const pairingWordsLine = (words: string) => `Pairing words: ${words.replaceAll("-", " ")}`;
+const pairingWordsLine = (words: string) => `Pairing words: ${displayPairingWords(words)}`;
 
 const formatPairOutput = (input: {
   readonly serverLabel: string;
@@ -610,12 +611,14 @@ const prepareRelayInvitation = Effect.fn("pair.askServer")(function* (
         Effect.delay("2 seconds"),
         Effect.forkScoped,
       );
-      const offer = yield* client.relay.pairingWords({ headers, payload }).pipe(
-        Effect.catchIf(
-          (error) => mode === "shared" && canFallBackToPairingLink(error),
-          () => Effect.succeed(null),
-        ),
-      );
+      const offer = yield* client.relay
+        .pairingWords({ headers, payload, query: { customLookup: "1" } })
+        .pipe(
+          Effect.catchIf(
+            (error) => mode === "shared" && canFallBackToPairingLink(error),
+            () => Effect.succeed(null),
+          ),
+        );
       if (offer) {
         if (mode === "words") return { words: offer.words, expiresAt: offer.expiresAt };
         if (offer.pairingUrl) return { ...offer, pairingUrl: offer.pairingUrl };

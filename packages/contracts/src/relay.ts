@@ -17,6 +17,26 @@ export const MAX_IROH_RELAY_URLS = 8;
 /** Eight relays of this length still fit one pairing record. `native/iroh` pins that in its rendezvous test. */
 export const MAX_IROH_RELAY_URL_LENGTH = 80;
 export const DEFAULT_IROH_LOOKUP_URL = "https://pkarr.supaterm.com/pkarr";
+export const MAX_IROH_LOOKUP_URL_LENGTH = 512;
+
+export function normalizeIrohLookupUrl(input: string): string | null {
+  if (!/^https?:\/\//i.test(input) || /[\s?#\\]/.test(input)) return null;
+  try {
+    const url = new URL(input);
+    if (url.username || url.password) return null;
+    const normalized = url.href.replace(/\/+$/, "");
+    return normalized.length <= MAX_IROH_LOOKUP_URL_LENGTH ? normalized : null;
+  } catch {
+    return null;
+  }
+}
+
+export const IrohLookupUrlSetting = Schema.String.check(
+  Schema.makeFilter((value: string) => value === "" || normalizeIrohLookupUrl(value) !== null, {
+    expected:
+      "an HTTP or HTTPS lookup URL without credentials, query, or fragment, or an empty string",
+  }),
+);
 
 /** A host whose relays are all Supaterm's publishes its home relay to the lookup service, so clients dial it by ID. */
 export function publishesIrohHomeRelay(relayUrls: IrohRelayUrls): boolean {

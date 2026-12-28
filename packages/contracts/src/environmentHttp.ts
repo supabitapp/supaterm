@@ -910,6 +910,7 @@ class EnvironmentRelayHttpApi extends HttpApiGroup.make("relay")
   .add(
     HttpApiEndpoint.post("pairingWords", "/api/relay/pairing-words", {
       headers: OptionalBearerHeaders,
+      query: { customLookup: Schema.optionalKey(Schema.Literal("1")) },
       payload: AuthCreatePairingCredentialInput,
       success: RelayPairingWords,
       error: [RelayPreparationError, ...EnvironmentPairingCredentialErrors],

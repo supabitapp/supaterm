@@ -140,9 +140,12 @@ When `maxRuntimeMode` is set, users cannot modify provider launch settings (bina
 ```json
 "settings": {
   "irohRelayUrls": { "value": ["https://relay.example.com/"], "locked": true },
+  "irohLookupUrl": { "value": "https://lookup.example.com/pkarr", "locked": true },
   "publicRelayEnabled": { "value": true, "locked": true }
 }
 ```
+
+Include `irohLookupUrl` if you also run [your own pairing lookup service](./remote-access.md#use-your-own-pairing-lookup-service). Otherwise omit it to keep using Supaterm's service for pairing words.
 
 The older `ws://` and `wss://` relays are gone. A policy that locks `publicRelayUrl` to its own relay and sets no `irohRelayUrls` still loads, but the Encrypted Relay stays off, so its machines never move to Supaterm's relays.
 

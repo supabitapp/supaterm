@@ -275,6 +275,7 @@ describe("authenticated environment HTTP requests", () => {
         expect(words).toMatchObject({ id: "pairing-link", words: "amber-lake-fern-moss" });
         expect(DateTime.formatIso(words!.expiresAt)).toBe("2036-04-07T00:05:00.000Z");
         const call = granted.calls[0]!;
+        expect(new URL(call.url).searchParams.get("customLookup")).toBe("1");
         expect([new URL(call.url).pathname, call.init.method]).toEqual([
           "/api/relay/pairing-words",
           "POST",

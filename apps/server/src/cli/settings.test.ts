@@ -109,6 +109,18 @@ describe("supaterm settings", () => {
         String(yield* Effect.flip(setRelays("https://a.example,wss://b.example"))),
         "Invalid value for irohRelayUrls",
       );
+
+      const setLookup = (value: string) =>
+        runCli(["settings", "set", "irohLookupUrl", value, "--base-dir", baseDir]);
+      const getLookup = runCli(["settings", "get", "irohLookupUrl", "--base-dir", baseDir]);
+      yield* setLookup("https://private.example/My-pkarr");
+      assert.equal(yield* captureStdout(getLookup), '"https://private.example/My-pkarr"');
+      assert.include(
+        String(yield* Effect.flip(setLookup("https://user:pass@private.example/"))),
+        "Invalid value for irohLookupUrl",
+      );
+      yield* setLookup("");
+      assert.equal(yield* captureStdout(getLookup), '""');
     }),
   );
 
