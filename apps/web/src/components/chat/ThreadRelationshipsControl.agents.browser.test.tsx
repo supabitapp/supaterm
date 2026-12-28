@@ -49,7 +49,7 @@ vi.mock(import("../../state/entities"), async (original) => {
   const useVersion = await makeVersionHook();
   return {
     ...(await original()),
-    useQuietThreadProjection: ((ref: ScopedThreadRef | null) => {
+    useThreadOutline: ((ref: ScopedThreadRef | null) => {
       useVersion();
       return ref === null
         ? undefined
