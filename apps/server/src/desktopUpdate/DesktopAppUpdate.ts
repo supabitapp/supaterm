@@ -1,3 +1,4 @@
+import { DESKTOP_UPDATE_IN_PROGRESS_MARKER_FILE } from "@supaterm/contracts/desktopBootstrap";
 import type { DesktopUpdateState } from "@supaterm/contracts/ipc";
 import type { DesktopUpdateStatusReport } from "@supaterm/contracts/resourceTelemetry";
 import {
@@ -5,19 +6,25 @@ import {
   type ServerSelfUpdateProgressStage,
   type ServerSelfUpdateResult,
 } from "@supaterm/contracts/server";
+import * as HostProcess from "@supaterm/shared/HostProcess";
+import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
 import * as Deferred from "effect/Deferred";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
+import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
+import * as Path from "effect/Path";
 import * as Ref from "effect/Ref";
 import * as Result from "effect/Result";
 import * as Stream from "effect/Stream";
 
 import * as ServerConfig from "../config.ts";
+import * as ProcessRunner from "../processRunner.ts";
 import * as DesktopTelemetryReceiver from "../resourceTelemetry/DesktopTelemetryReceiver.ts";
+import * as DesktopUpdateMarker from "./DesktopUpdateMarker.ts";
 
 const DESKTOP_UPDATE_TIMEOUT = Duration.minutes(20);
 const DESKTOP_ACKNOWLEDGE_TIMEOUT = Duration.minutes(1);
@@ -48,6 +55,7 @@ export class DesktopAppUpdate extends Context.Service<
         stage: ServerSelfUpdateProgressStage,
       ) => Effect.Effect<void, ServerSelfUpdateError>,
       target?: DesktopTelemetryReceiver.DesktopUpdateTarget,
+      allowDesktopRestart?: boolean,
     ) => Effect.Effect<ServerSelfUpdateResult, ServerSelfUpdateError>;
     /** Success stops the server; returns only on installation failure or timeout. */
     readonly commit: (
@@ -61,7 +69,20 @@ export const make = Effect.fn("desktopUpdate.desktopAppUpdate.make")(function* (
   const config = yield* ServerConfig.ServerConfig;
   const random = yield* SecureRandom.SecureRandom;
   const receiver = yield* DesktopTelemetryReceiver.DesktopTelemetryReceiver;
-  const inFlight = yield* Ref.make(false);
+  const preparation = yield* Ref.make<"idle" | "busy" | { token: string; expiresAt: number }>(
+    "idle",
+  );
+  const platform = yield* HostProcess.Platform;
+  const runner = yield* ProcessRunner.ProcessRunner;
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const marker = yield* DesktopUpdateMarker.DesktopUpdateMarker;
+  const runtimeDir = path.join(config.baseDir, "runtime");
+  const markerPath = path.join(runtimeDir, DESKTOP_UPDATE_IN_PROGRESS_MARKER_FILE);
+  const helper =
+    platform === "darwin" && config.desktopBootstrapToken && config.desktopAppUpdate
+      ? config.resourceMonitorPath
+      : undefined;
 
   const available = config.mode === "desktop" && config.desktopTelemetryControlFd !== undefined;
   const failWith = (reason: string, cause?: unknown) =>
@@ -121,7 +142,7 @@ export const make = Effect.fn("desktopUpdate.desktopAppUpdate.make")(function* (
       yield* Effect.logInfo("Desktop app update prepared for install.", {
         targetVersion,
       });
-      yield* Ref.set(inFlight, false);
+      yield* Ref.set(preparation, "idle");
       return {
         targetVersion,
         method: "desktop-app" as const,
@@ -129,7 +150,7 @@ export const make = Effect.fn("desktopUpdate.desktopAppUpdate.make")(function* (
       };
     }
     if (report.outcome === "up-to-date") {
-      yield* Ref.set(inFlight, false);
+      yield* Ref.set(preparation, "idle");
       return {
         targetVersion: report.state.currentVersion,
         method: "desktop-app" as const,
@@ -151,13 +172,19 @@ export const make = Effect.fn("desktopUpdate.desktopAppUpdate.make")(function* (
   });
 
   const run: DesktopAppUpdate["Service"]["run"] = Effect.fn("desktopUpdate.desktopAppUpdate.run")(
-    function* (reportProgress, target) {
+    function* (reportProgress, target, allowDesktopRestart) {
       if (!available) {
         return yield* failWith(
           "This server was not started by the Supaterm desktop app, so it cannot drive a desktop update.",
         );
       }
-      if (yield* Ref.getAndSet(inFlight, true)) {
+      const startedAt = yield* Clock.currentTimeMillis;
+      const acquired = yield* Ref.modify(preparation, (state) =>
+        state === "idle" || (state !== "busy" && state.expiresAt <= startedAt)
+          ? ([true, "busy"] as const)
+          : ([false, state] as const),
+      );
+      if (!acquired) {
         return yield* failWith("A desktop app update is already in progress.");
       }
 
@@ -170,6 +197,31 @@ export const make = Effect.fn("desktopUpdate.desktopAppUpdate.make")(function* (
                 failWith("Could not generate a desktop update request id.", error),
               ),
             );
+          if (allowDesktopRestart && target && helper) {
+            const suspended = yield* runner
+              .run({
+                command: helper,
+                args: ["--check-suspended-desktop"],
+                timeout: "5 seconds",
+              })
+              .pipe(
+                Effect.map((result) => result.code === 0 && result.stdout.trim() === "suspended"),
+                Effect.orElseSucceed(() => false),
+              );
+            if (suspended && Option.isNone(yield* marker.remainingWait(markerPath))) {
+              const now = yield* Clock.currentTimeMillis;
+              const token = `restart-${requestId}`;
+              yield* Ref.set(preparation, {
+                token,
+                expiresAt: now + Duration.toMillis(DESKTOP_ACKNOWLEDGE_TIMEOUT),
+              });
+              return {
+                method: "desktop-app" as const,
+                targetVersion: target.targetVersion,
+                desktopRestartToken: token,
+              };
+            }
+          }
           // Subscribe before requesting to catch fast reports.
           const { changes } = yield* receiver.desktopUpdates;
           const acknowledged = yield* Deferred.make<void>();
@@ -207,7 +259,7 @@ export const make = Effect.fn("desktopUpdate.desktopAppUpdate.make")(function* (
         Effect.catchTags({
           TimeoutError: () => failWith("The desktop app did not finish the update in time."),
         }),
-        Effect.onError(() => Ref.set(inFlight, false)),
+        Effect.onError(() => Ref.set(preparation, "idle")),
       );
     },
   );
@@ -217,6 +269,57 @@ export const make = Effect.fn("desktopUpdate.desktopAppUpdate.make")(function* (
   )(function* (requestId, onHandoffAccepted = () => Effect.void) {
     if (!available) {
       return yield* failWith("This server cannot commit a desktop app update.");
+    }
+    if (requestId.startsWith("restart-")) {
+      if (!helper || Option.isSome(yield* marker.remainingWait(markerPath))) {
+        return yield* failWith("This desktop update is no longer prepared.");
+      }
+      const now = yield* Clock.currentTimeMillis;
+      const claimed = yield* Ref.modify(preparation, (state) =>
+        typeof state === "object" && state.token === requestId && state.expiresAt > now
+          ? ([true, "busy"] as const)
+          : ([false, state] as const),
+      );
+      if (!claimed) {
+        return yield* failWith("This desktop update is no longer prepared.");
+      }
+      return yield* Effect.uninterruptible(
+        Effect.gen(function* () {
+          const releaseMarker = yield* fs.makeDirectory(runtimeDir, { recursive: true }).pipe(
+            Effect.andThen(DesktopUpdateMarker.publish(markerPath)),
+            Effect.provideService(FileSystem.FileSystem, fs),
+            Effect.mapError((cause) =>
+              failWith("Could not prepare the desktop app restart.", cause),
+            ),
+          );
+          yield* Effect.logInfo("Restarting the desktop app suspended by macOS before updating.");
+          yield* runner
+            .run({
+              command: helper,
+              args: ["--restart-suspended-desktop"],
+              env: { SUPATERM_PORT: String(config.port), SUPATERM_HOME: config.baseDir },
+              timeout: "10 seconds",
+            })
+            .pipe(
+              Effect.mapError((cause) =>
+                failWith("Could not restart the suspended desktop app.", cause),
+              ),
+              Effect.filterOrFail(
+                (result) => result.code === 0,
+                () =>
+                  failWith(
+                    "Could not restart the suspended desktop app. Check memory pressure on this machine and try again.",
+                  ),
+              ),
+              Effect.onError(() => releaseMarker),
+            );
+          yield* onHandoffAccepted();
+        }),
+      ).pipe(
+        Effect.andThen(Effect.sleep(DESKTOP_INSTALL_TIMEOUT)),
+        Effect.andThen(failWith("The desktop app did not restart in time.")),
+        Effect.ensuring(Ref.set(preparation, "idle")),
+      );
     }
     const terminal = yield* Effect.scoped(
       Effect.gen(function* () {
@@ -257,4 +360,7 @@ export const make = Effect.fn("desktopUpdate.desktopAppUpdate.make")(function* (
   return DesktopAppUpdate.of({ available, run, commit });
 });
 
-export const layer = Layer.effect(DesktopAppUpdate, make());
+export const layer = Layer.effect(DesktopAppUpdate, make()).pipe(
+  Layer.provide(ProcessRunner.layer),
+  Layer.provide(DesktopUpdateMarker.layer),
+);

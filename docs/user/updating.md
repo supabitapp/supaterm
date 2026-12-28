@@ -59,7 +59,8 @@ Turn on **Automatically update provider CLIs** (**Automatic updates** on mobile)
 - **Version mismatch**: Update whichever side (app or server) the connection notice names.
 - **Failed update**: Retry once, confirm you updated the host machine (not just the client), and check that only one server owns the Supaterm home directory.
 - **The app asks you to update on the server machine.** Follow the [service launcher recovery steps](#update-refused-old-service-launcher).
-- **Desktop restarted on the old version**: Supaterm tells you the update did not apply and won't retry on its own. Use the update button on that machine.
+- **macOS paused the desktop app because memory ran low.** If memory pressure has returned to normal when you update the Mac remotely, Supaterm restarts the app and retries the update once. The restart can [interrupt running work](#continue-threads-after-restarts).
+- **Desktop restarted on the old version after installation**: Supaterm tells you the update did not apply and won't retry on its own. Use the update button on that machine.
 - **Desktop won't start**: If the recovery window reports an incompatible migration history, open the build that last wrote to the database or install a compatible update. Select **Update** if available. Use **Copy details** for a bug report.
 
 ### Update refused: old service launcher

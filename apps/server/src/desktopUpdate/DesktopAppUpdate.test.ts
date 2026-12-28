@@ -3,18 +3,23 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import { expect, it } from "@effect/vitest";
 import type { DesktopUpdateState } from "@supaterm/contracts/ipc";
 import type { DesktopUpdateStatusReport } from "@supaterm/contracts/resourceTelemetry";
+import * as HostProcess from "@supaterm/shared/HostProcess";
+import * as Deferred from "effect/Deferred";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Fiber from "effect/Fiber";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
+import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import * as Stream from "effect/Stream";
 import * as TestClock from "effect/testing/TestClock";
 
 import * as ServerConfig from "../config.ts";
+import * as ProcessRunner from "../processRunner.ts";
 import * as DesktopTelemetryReceiver from "../resourceTelemetry/DesktopTelemetryReceiver.ts";
 import * as DesktopAppUpdate from "./DesktopAppUpdate.ts";
+import * as DesktopUpdateMarker from "./DesktopUpdateMarker.ts";
 
 function makeState(overrides: Partial<DesktopUpdateState> = {}): DesktopUpdateState {
   return {
@@ -67,6 +72,7 @@ interface HarnessOptions {
   readonly keepOpen?: boolean;
   readonly deliver?: Effect.Effect<void>;
   readonly cancel?: Effect.Effect<void>;
+  readonly runner?: ProcessRunner.ProcessRunner["Service"];
 }
 
 const makeHarness = Effect.fn("test.make_desktop_app_update_harness")(function* (
@@ -82,6 +88,14 @@ const makeHarness = Effect.fn("test.make_desktop_app_update_harness")(function* 
   );
   const config: ServerConfig.ServerConfig["Service"] = {
     ...baseConfig,
+    ...(options.runner
+      ? {
+          port: 47813,
+          desktopBootstrapToken: "test",
+          desktopAppUpdate: true,
+          resourceMonitorPath: "/test/helper",
+        }
+      : {}),
     mode: options.mode ?? "desktop",
     ...("controlFd" in options
       ? { desktopTelemetryControlFd: options.controlFd }
@@ -110,6 +124,10 @@ const makeHarness = Effect.fn("test.make_desktop_app_update_harness")(function* 
           }),
         }),
         ServerConfig.layer(config),
+        DesktopUpdateMarker.layer,
+        options.runner
+          ? Layer.succeed(ProcessRunner.ProcessRunner, options.runner)
+          : ProcessRunner.layer,
       ),
     ),
   );
@@ -216,6 +234,55 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("desktop app upda
       expect((yield* service.run(() => Effect.void).pipe(Effect.flip)).reason).toBe(
         "The desktop app stopped reporting its update.",
       );
+    }),
+  );
+
+  it.effect("restarts a suspended desktop only once and only with a fresh recovery token", () =>
+    Effect.gen(function* () {
+      let restarts = 0;
+      const runner = ProcessRunner.ProcessRunner.of({
+        run: ({ args, env }) =>
+          Effect.sync(() => {
+            if (args[0] === "--restart-suspended-desktop") {
+              expect(env?.SUPATERM_PORT).toBe("47813");
+            }
+            const refused = args[0] === "--restart-suspended-desktop" && ++restarts === 1;
+            return {
+              code: ChildProcessSpawner.ExitCode(refused ? 1 : 0),
+              stdout: "suspended\n",
+              stderr: "",
+              timedOut: false,
+              stdoutTruncated: false,
+              stderrTruncated: false,
+              stdoutInvalidUtf8: false,
+              stderrInvalidUtf8: false,
+            };
+          }),
+      });
+      const { service } = yield* makeHarness({ runner }).pipe(
+        Effect.provideService(HostProcess.Platform, "darwin"),
+      );
+      const prepare = service.run(() => Effect.void, { targetVersion: "1.2.4" }, true);
+      const expired = yield* prepare;
+      yield* TestClock.adjust("2 minutes");
+      yield* service.commit(expired.desktopRestartToken!).pipe(Effect.flip);
+      expect(restarts).toBe(0);
+      const refused = yield* prepare;
+      yield* service.commit(refused.desktopRestartToken!).pipe(Effect.flip);
+      const current = yield* prepare;
+      expect(current.desktopUpdateToken).toBeUndefined();
+      expect(restarts).toBe(1);
+      const accepted = yield* Deferred.make<void>();
+      const token = current.desktopRestartToken!;
+      expect((yield* prepare.pipe(Effect.flip)).reason).toContain("already in progress");
+      const commit = yield* service
+        .commit(token, () => Deferred.succeed(accepted, undefined).pipe(Effect.asVoid))
+        .pipe(Effect.forkChild);
+      yield* Deferred.await(accepted);
+      expect((yield* prepare.pipe(Effect.flip)).reason).toContain("already in progress");
+      yield* service.commit(token).pipe(Effect.flip);
+      expect(restarts).toBe(2);
+      yield* Fiber.interrupt(commit);
     }),
   );
 
