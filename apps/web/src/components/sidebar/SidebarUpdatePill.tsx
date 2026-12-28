@@ -47,7 +47,10 @@ import {
   ReleasesBehindBadge,
   type DesktopUpdateStatusIconState,
 } from "./DesktopUpdateStatusIcon";
-import { SidebarUpdateReleaseNotes } from "./SidebarUpdateReleaseNotes";
+import {
+  SidebarUpdateReleaseNotes,
+  UpdateReleaseNotesDisclosure,
+} from "./SidebarUpdateReleaseNotes";
 import { SidebarUpdateCapsule } from "./SidebarUpdateCapsule";
 import { UpdateEverythingDialog } from "./UpdateEverythingDialog";
 import type { UpdateEverythingRun, UpdateRunLocalState } from "./updateEverything.logic";
@@ -443,7 +446,7 @@ function SidebarUpdateControl() {
       ]}
       releaseNotes={
         localUpdateVersion !== null && state && state.releaseNotes.length > 0 ? (
-          <SidebarUpdateReleaseNotes embedded shell={window.desktopBridge} state={state} />
+          <UpdateReleaseNotesDisclosure shell={window.desktopBridge} state={state} />
         ) : null
       }
       restarts={everything.restarts}
