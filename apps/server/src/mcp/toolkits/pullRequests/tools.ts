@@ -422,7 +422,7 @@ const WatchPullRequestInput = Schema.Struct({
 
 const WatchPullRequestTool = Tool.make("watch_pull_request", {
   description:
-    "Watch and link an open PR by URL or project PR number. Missing repository? Retry with the full URL. End your turn to wait only if watching is true. Wakes on failed checks, required checks passing, new comments or reviews, conflicts, auto-merge turning off, and merge or close unless you did it via CLI. Handle old comments first. Only new ones wake you. On wake, do not watch again unless you rerun checks on the same commit. Check readiness before merging.",
+    "Watch and link an open PR by URL or project number. Missing repository? Retry with full URL. End your turn only if watching is true. Wakes on failed checks, required checks passing, new comments or reviews, conflicts, and merge or close unless you did it via CLI. Handle old comments first. Only new ones wake. On wake, rewatch only after rerunning checks. Check readiness before merging.",
   parameters: WatchPullRequestInput,
   success: WatchPullRequestResult,
   failure: PullRequestToolError,
