@@ -340,7 +340,7 @@ export function AssistantSelectionToolbar({
         scrolled.contains(frame) &&
         !viewport.contains(scrolled)
       ) {
-        actions.scrolled();
+        actions.scrolled(event);
       }
     };
     view.document.addEventListener("scroll", onOuterScroll, true);
