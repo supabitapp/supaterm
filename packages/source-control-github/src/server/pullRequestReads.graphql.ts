@@ -39,6 +39,13 @@ export const CheckContextStatusContext = Schema.Struct({
 })
 export interface CheckContextStatusContext extends Schema.Struct.Type<typeof CheckContextStatusContext.fields> {}
 
+/** A GitHub App. */
+export const App = Schema.Struct({
+  /** Identifies the primary key from the database. */
+  databaseId: Schema.NullOr(Shared.Int)
+})
+export interface App extends Schema.Struct.Type<typeof App.fields> {}
+
 /** A workflow contains meta information about an Actions workflow file. */
 export const Workflow = Schema.Struct({
   /** The Node ID of the Workflow object */
@@ -61,6 +68,8 @@ export interface CheckSuiteWorkflowRunWorkflowRun extends Schema.Struct.Type<typ
 
 /** A check suite. */
 export const CheckContextCheckSuiteCheckSuite = Schema.Struct({
+  /** The GitHub App which created this check suite. */
+  app: Schema.NullOr(App),
   /** The workflow run associated with this check suite. */
   workflowRun: Schema.NullOr(CheckSuiteWorkflowRunWorkflowRun)
 })
@@ -679,7 +688,9 @@ export interface PullRequestParameters extends Schema.Struct.Type<typeof PullReq
 /** Required status check */
 export const StatusCheckConfiguration = Schema.Struct({
   /** The status check context name that must be present on the commit. */
-  context: Schema.String
+  context: Schema.String,
+  /** The optional integration ID that this status check must originate from. */
+  integrationId: Schema.NullOr(Shared.Int)
 })
 export interface StatusCheckConfiguration extends Schema.Struct.Type<typeof StatusCheckConfiguration.fields> {}
 
@@ -1381,12 +1392,12 @@ export const PullRequestCore = GraphQL.query("PullRequestCore", {
       { name: "RepositoryMergeMethods", body: ["on Repository{mergeCommitAllowed squashMergeAllowed rebaseMergeAllowed}"] },
       { name: "PullRequestCoreFields", body: ["on PullRequest{...", "PullRequestOverviewFields", " mergeStateStatus viewerCanUpdateBranch commits(last:1){nodes{commit{statusCheckRollup{state contexts(first:100)@include(if:$", "detailedChecks", "){...", "CheckContextPage", "}}}}}}"] },
       { name: "CheckContextPage", body: ["on StatusCheckRollupContextConnection{nodes{__typename...", "CheckContext", "}pageInfo{hasNextPage endCursor}}"] },
-      { name: "PullRequestMergeRules", body: ["on RepositoryRuleConnection{nodes{type parameters{__typename...on PullRequestParameters{allowedMergeMethods}...on RequiredStatusChecksParameters{requiredStatusChecks{context}}}}pageInfo{hasNextPage endCursor}}"] },
+      { name: "PullRequestMergeRules", body: ["on RepositoryRuleConnection{nodes{type parameters{__typename...on PullRequestParameters{allowedMergeMethods}...on RequiredStatusChecksParameters{requiredStatusChecks{context integrationId}}}}pageInfo{hasNextPage endCursor}}"] },
       { name: "PullRequestRefUpdateRule", body: ["on Ref{refUpdateRule{requiresLinearHistory requiredStatusCheckContexts}}"] },
       { name: "PullRequestOverviewFields", body: ["on PullRequest{...", "PullRequestCoreFieldsBase", " mergeQueueRemovals:timelineItems(last:1 itemTypes:[REMOVED_FROM_MERGE_QUEUE_EVENT])@include(if:$", "mergeQueue", "){nodes{__typename...on RemovedFromMergeQueueEvent{id createdAt reason}}}autoMergeCancellations:timelineItems(last:1 itemTypes:[AUTO_MERGE_DISABLED_EVENT]){nodes{__typename...on AutoMergeDisabledEvent{id createdAt reason}}}isInMergeQueue mergeQueueEntry{state position}reviewRequests(first:$", "requestedReviewers", "){nodes{requestedReviewer{__typename...on Bot{login}}}}}"] },
       { name: "CheckContext", body: ["on StatusCheckRollupContext{__typename...CheckContextBase...on StatusContext{isRequired(pullRequestNumber:$", "number", ")@include(if:$", "required", ")}...on CheckRun{pendingDeploymentRequest@include(if:$", "required", "){...DeploymentReviewers}isRequired(pullRequestNumber:$", "number", ")@include(if:$", "required", ")}}"] },
       { name: "PullRequestCoreFieldsBase", body: ["on PullRequest{number title url body state isDraft mergeable reviewDecision additions deletions changedFiles createdAt updatedAt mergedAt mergeCommit{oid}mergedBy{__typename login avatarUrl...on User{name}}closedAt headRefName baseRefName headRefOid isCrossRepository maintainerCanModify headRepositoryOwner{__typename login}headRepository{nameWithOwner viewerPermission}headRef{id}author{__typename login avatarUrl...on User{id name}}autoMergeRequest{mergeMethod}viewerCanUpdate viewerDidAuthor reviewRequests(first:$", "requestedReviewers", "){nodes{requestedReviewer{__typename...on User{login name}...on Team{slug combinedSlug teamName:name teamAvatarUrl:avatarUrl}}}}labels(first:100){nodes{name color description}}}"] },
-      { name: "CheckContextBase", body: ["on StatusCheckRollupContext{__typename...on StatusContext{context state targetUrl createdAt description}...on CheckRun{name status conclusion startedAt completedAt detailsUrl checkSuite{workflowRun{event runNumber workflow{id name}}}}}"] },
+      { name: "CheckContextBase", body: ["on StatusCheckRollupContext{__typename...on StatusContext{context state targetUrl createdAt description}...on CheckRun{name status conclusion startedAt completedAt detailsUrl checkSuite{app{databaseId}workflowRun{event runNumber workflow{id name}}}}}"] },
       { name: "DeploymentReviewers", body: ["on DeploymentRequest{reviewers{totalCount}}"] }
     ]
   },
@@ -1471,7 +1482,7 @@ export const PullRequestOverview = GraphQL.query("PullRequestOverview", {
     ],
     fragments: [
       { name: "RepositoryMergeMethods", body: ["on Repository{mergeCommitAllowed squashMergeAllowed rebaseMergeAllowed}"] },
-      { name: "PullRequestMergeRules", body: ["on RepositoryRuleConnection{nodes{type parameters{__typename...on PullRequestParameters{allowedMergeMethods}...on RequiredStatusChecksParameters{requiredStatusChecks{context}}}}pageInfo{hasNextPage endCursor}}"] },
+      { name: "PullRequestMergeRules", body: ["on RepositoryRuleConnection{nodes{type parameters{__typename...on PullRequestParameters{allowedMergeMethods}...on RequiredStatusChecksParameters{requiredStatusChecks{context integrationId}}}}pageInfo{hasNextPage endCursor}}"] },
       { name: "PullRequestRefUpdateRule", body: ["on Ref{refUpdateRule{requiresLinearHistory requiredStatusCheckContexts}}"] },
       { name: "PullRequestOverviewFields", body: ["on PullRequest{...", "PullRequestCoreFieldsBase", " mergeQueueRemovals:timelineItems(last:1 itemTypes:[REMOVED_FROM_MERGE_QUEUE_EVENT])@include(if:$", "mergeQueue", "){nodes{__typename...on RemovedFromMergeQueueEvent{id createdAt reason}}}autoMergeCancellations:timelineItems(last:1 itemTypes:[AUTO_MERGE_DISABLED_EVENT]){nodes{__typename...on AutoMergeDisabledEvent{id createdAt reason}}}isInMergeQueue mergeQueueEntry{state position}reviewRequests(first:$", "requestedReviewers", "){nodes{requestedReviewer{__typename...on Bot{login}}}}}"] },
       { name: "PullRequestCoreFieldsBase", body: ["on PullRequest{number title url body state isDraft mergeable reviewDecision additions deletions changedFiles createdAt updatedAt mergedAt mergeCommit{oid}mergedBy{__typename login avatarUrl...on User{name}}closedAt headRefName baseRefName headRefOid isCrossRepository maintainerCanModify headRepositoryOwner{__typename login}headRepository{nameWithOwner viewerPermission}headRef{id}author{__typename login avatarUrl...on User{id name}}autoMergeRequest{mergeMethod}viewerCanUpdate viewerDidAuthor reviewRequests(first:$", "requestedReviewers", "){nodes{requestedReviewer{__typename...on User{login name}...on Team{slug combinedSlug teamName:name teamAvatarUrl:avatarUrl}}}}labels(first:100){nodes{name color description}}}"] }
@@ -1596,7 +1607,7 @@ export const PullRequestCoreEnterprise = GraphQL.query("PullRequestCoreEnterpris
       { name: "CheckContextPage", body: ["on StatusCheckRollupContextConnection{nodes{__typename...", "CheckContext", "}pageInfo{hasNextPage endCursor}}"] },
       { name: "PullRequestCoreFieldsBase", body: ["on PullRequest{number title url body state isDraft mergeable reviewDecision additions deletions changedFiles createdAt updatedAt mergedAt mergeCommit{oid}mergedBy{__typename login avatarUrl...on User{name}}closedAt headRefName baseRefName headRefOid isCrossRepository maintainerCanModify headRepositoryOwner{__typename login}headRepository{nameWithOwner viewerPermission}headRef{id}author{__typename login avatarUrl...on User{id name}}autoMergeRequest{mergeMethod}viewerCanUpdate viewerDidAuthor reviewRequests(first:$", "requestedReviewers", "){nodes{requestedReviewer{__typename...on User{login name}...on Team{slug combinedSlug teamName:name teamAvatarUrl:avatarUrl}}}}labels(first:100){nodes{name color description}}}"] },
       { name: "CheckContext", body: ["on StatusCheckRollupContext{__typename...CheckContextBase...on StatusContext{isRequired(pullRequestNumber:$", "number", ")@include(if:$", "required", ")}...on CheckRun{pendingDeploymentRequest@include(if:$", "required", "){...DeploymentReviewers}isRequired(pullRequestNumber:$", "number", ")@include(if:$", "required", ")}}"] },
-      { name: "CheckContextBase", body: ["on StatusCheckRollupContext{__typename...on StatusContext{context state targetUrl createdAt description}...on CheckRun{name status conclusion startedAt completedAt detailsUrl checkSuite{workflowRun{event runNumber workflow{id name}}}}}"] },
+      { name: "CheckContextBase", body: ["on StatusCheckRollupContext{__typename...on StatusContext{context state targetUrl createdAt description}...on CheckRun{name status conclusion startedAt completedAt detailsUrl checkSuite{app{databaseId}workflowRun{event runNumber workflow{id name}}}}}"] },
       { name: "DeploymentReviewers", body: ["on DeploymentRequest{reviewers{totalCount}}"] }
     ]
   },
@@ -1712,7 +1723,7 @@ export const PullRequestCoreLegacy = GraphQL.query("PullRequestCoreLegacy", {
     fragments: [
       { name: "RepositoryMergeMethods", body: ["on Repository{mergeCommitAllowed squashMergeAllowed rebaseMergeAllowed}"] },
       { name: "PullRequestCoreFieldsBase", body: ["on PullRequest{number title url body state isDraft mergeable reviewDecision additions deletions changedFiles createdAt updatedAt mergedAt mergeCommit{oid}mergedBy{__typename login avatarUrl...on User{name}}closedAt headRefName baseRefName headRefOid isCrossRepository maintainerCanModify headRepositoryOwner{__typename login}headRepository{nameWithOwner viewerPermission}headRef{id}author{__typename login avatarUrl...on User{id name}}autoMergeRequest{mergeMethod}viewerCanUpdate viewerDidAuthor reviewRequests(first:$", "requestedReviewers", "){nodes{requestedReviewer{__typename...on User{login name}...on Team{slug combinedSlug teamName:name teamAvatarUrl:avatarUrl}}}}labels(first:100){nodes{name color description}}}"] },
-      { name: "CheckContextBase", body: ["on StatusCheckRollupContext{__typename...on StatusContext{context state targetUrl createdAt description}...on CheckRun{name status conclusion startedAt completedAt detailsUrl checkSuite{workflowRun{event runNumber workflow{id name}}}}}"] }
+      { name: "CheckContextBase", body: ["on StatusCheckRollupContext{__typename...on StatusContext{context state targetUrl createdAt description}...on CheckRun{name status conclusion startedAt completedAt detailsUrl checkSuite{app{databaseId}workflowRun{event runNumber workflow{id name}}}}}"] }
     ]
   },
   variables: {
@@ -1763,7 +1774,7 @@ export const PullRequestBaseMergeRules = GraphQL.query("PullRequestBaseMergeRule
     fragments: [
       { name: "RepositoryMergeMethods", body: ["on Repository{mergeCommitAllowed squashMergeAllowed rebaseMergeAllowed}"] },
       { name: "PullRequestRefUpdateRule", body: ["on Ref{refUpdateRule{requiresLinearHistory requiredStatusCheckContexts}}"] },
-      { name: "PullRequestMergeRules", body: ["on RepositoryRuleConnection{nodes{type parameters{__typename...on PullRequestParameters{allowedMergeMethods}...on RequiredStatusChecksParameters{requiredStatusChecks{context}}}}pageInfo{hasNextPage endCursor}}"] }
+      { name: "PullRequestMergeRules", body: ["on RepositoryRuleConnection{nodes{type parameters{__typename...on PullRequestParameters{allowedMergeMethods}...on RequiredStatusChecksParameters{requiredStatusChecks{context integrationId}}}}pageInfo{hasNextPage endCursor}}"] }
     ]
   },
   variables: {
@@ -1809,7 +1820,7 @@ export const PullRequestCheckContexts = GraphQL.query("PullRequestCheckContexts"
       { name: "HeadChecks", body: ["on PullRequest{potentialMergeCommit@include(if:$", "mergeChecks", "){oid statusCheckRollup{state contexts(first:100 after:$", "mergeAfter", "){...", "CheckContextPage", "}}}state baseRefName headRefOid headRefName headRepositoryOwner{__typename login}isCrossRepository commits(last:1){nodes{commit{checkSuites(first:100 filterBy:{appId:15368})@include(if:$", "workflowRuns", "){totalCount nodes{status conclusion workflowRun{id url workflow{id name}}}}statusCheckRollup{state contexts(first:100 after:$", "after", "){...", "CheckContextPage", "}}}}}}"] },
       { name: "CheckContextPage", body: ["on StatusCheckRollupContextConnection{nodes{__typename...", "CheckContext", "}pageInfo{hasNextPage endCursor}}"] },
       { name: "CheckContext", body: ["on StatusCheckRollupContext{__typename...CheckContextBase...on StatusContext{isRequired(pullRequestNumber:$", "number", ")@include(if:$", "required", ")}...on CheckRun{pendingDeploymentRequest@include(if:$", "required", "){...DeploymentReviewers}isRequired(pullRequestNumber:$", "number", ")@include(if:$", "required", ")}}"] },
-      { name: "CheckContextBase", body: ["on StatusCheckRollupContext{__typename...on StatusContext{context state targetUrl createdAt description}...on CheckRun{name status conclusion startedAt completedAt detailsUrl checkSuite{workflowRun{event runNumber workflow{id name}}}}}"] },
+      { name: "CheckContextBase", body: ["on StatusCheckRollupContext{__typename...on StatusContext{context state targetUrl createdAt description}...on CheckRun{name status conclusion startedAt completedAt detailsUrl checkSuite{app{databaseId}workflowRun{event runNumber workflow{id name}}}}}"] },
       { name: "DeploymentReviewers", body: ["on DeploymentRequest{reviewers{totalCount}}"] }
     ]
   },
@@ -1867,10 +1878,10 @@ export const PullRequestChecks = GraphQL.query("PullRequestChecks", {
     fragments: [
       { name: "HeadChecks", body: ["on PullRequest{potentialMergeCommit@include(if:$", "mergeChecks", "){oid statusCheckRollup{state contexts(first:100 after:$", "mergeAfter", "){...", "CheckContextPage", "}}}state baseRefName headRefOid headRefName headRepositoryOwner{__typename login}isCrossRepository commits(last:1){nodes{commit{checkSuites(first:100 filterBy:{appId:15368})@include(if:$", "workflowRuns", "){totalCount nodes{status conclusion workflowRun{id url workflow{id name}}}}statusCheckRollup{state contexts(first:100 after:$", "after", "){...", "CheckContextPage", "}}}}}}"] },
       { name: "PullRequestRefUpdateRule", body: ["on Ref{refUpdateRule{requiresLinearHistory requiredStatusCheckContexts}}"] },
-      { name: "PullRequestMergeRules", body: ["on RepositoryRuleConnection{nodes{type parameters{__typename...on PullRequestParameters{allowedMergeMethods}...on RequiredStatusChecksParameters{requiredStatusChecks{context}}}}pageInfo{hasNextPage endCursor}}"] },
+      { name: "PullRequestMergeRules", body: ["on RepositoryRuleConnection{nodes{type parameters{__typename...on PullRequestParameters{allowedMergeMethods}...on RequiredStatusChecksParameters{requiredStatusChecks{context integrationId}}}}pageInfo{hasNextPage endCursor}}"] },
       { name: "CheckContextPage", body: ["on StatusCheckRollupContextConnection{nodes{__typename...", "CheckContext", "}pageInfo{hasNextPage endCursor}}"] },
       { name: "CheckContext", body: ["on StatusCheckRollupContext{__typename...CheckContextBase...on StatusContext{isRequired(pullRequestNumber:$", "number", ")@include(if:$", "required", ")}...on CheckRun{pendingDeploymentRequest@include(if:$", "required", "){...DeploymentReviewers}isRequired(pullRequestNumber:$", "number", ")@include(if:$", "required", ")}}"] },
-      { name: "CheckContextBase", body: ["on StatusCheckRollupContext{__typename...on StatusContext{context state targetUrl createdAt description}...on CheckRun{name status conclusion startedAt completedAt detailsUrl checkSuite{workflowRun{event runNumber workflow{id name}}}}}"] },
+      { name: "CheckContextBase", body: ["on StatusCheckRollupContext{__typename...on StatusContext{context state targetUrl createdAt description}...on CheckRun{name status conclusion startedAt completedAt detailsUrl checkSuite{app{databaseId}workflowRun{event runNumber workflow{id name}}}}}"] },
       { name: "DeploymentReviewers", body: ["on DeploymentRequest{reviewers{totalCount}}"] }
     ]
   },
@@ -1953,7 +1964,7 @@ export const PullRequestCheckContextsLegacy = GraphQL.query("PullRequestCheckCon
       { name: "repository", body: ["(owner:$", "owner", " name:$", "name", "){pullRequest(number:$", "number", "){baseRefName headRefOid commits(last:1){nodes{commit{statusCheckRollup{contexts(first:100 after:$", "after", "){nodes{__typename...CheckContextBase}pageInfo{hasNextPage endCursor}}}}}}}}"] }
     ],
     fragments: [
-      { name: "CheckContextBase", body: ["on StatusCheckRollupContext{__typename...on StatusContext{context state targetUrl createdAt description}...on CheckRun{name status conclusion startedAt completedAt detailsUrl checkSuite{workflowRun{event runNumber workflow{id name}}}}}"] }
+      { name: "CheckContextBase", body: ["on StatusCheckRollupContext{__typename...on StatusContext{context state targetUrl createdAt description}...on CheckRun{name status conclusion startedAt completedAt detailsUrl checkSuite{app{databaseId}workflowRun{event runNumber workflow{id name}}}}}"] }
     ]
   },
   variables: {
@@ -3101,7 +3112,7 @@ export const PullRequestActionState = GraphQL.query("PullRequestActionState", {
     fragments: [
       { name: "RepositoryMergeMethods", body: ["on Repository{mergeCommitAllowed squashMergeAllowed rebaseMergeAllowed}"] },
       { name: "PullRequestActionFields", body: ["on PullRequest{id headRefOid baseRefName isMergeQueueEnabled isInMergeQueue mergeStateStatus}"] },
-      { name: "PullRequestMergeRules", body: ["on RepositoryRuleConnection{nodes{type parameters{__typename...on PullRequestParameters{allowedMergeMethods}...on RequiredStatusChecksParameters{requiredStatusChecks{context}}}}pageInfo{hasNextPage endCursor}}"] },
+      { name: "PullRequestMergeRules", body: ["on RepositoryRuleConnection{nodes{type parameters{__typename...on PullRequestParameters{allowedMergeMethods}...on RequiredStatusChecksParameters{requiredStatusChecks{context integrationId}}}}pageInfo{hasNextPage endCursor}}"] },
       { name: "PullRequestRefUpdateRule", body: ["on Ref{refUpdateRule{requiresLinearHistory requiredStatusCheckContexts}}"] }
     ]
   },

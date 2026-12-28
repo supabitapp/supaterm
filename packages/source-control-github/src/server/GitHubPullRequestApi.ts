@@ -2674,7 +2674,7 @@ export const make = Effect.gen(function* () {
           legacy
             ? GraphQLResolver.request(lookup, legacyWatchFingerprintResolver)
             : GraphQLResolver.request(
-                { ...lookup, mergeQueue: isCloud(input.host) },
+                { ...lookup, cloud: isCloud(input.host) },
                 watchFingerprintResolver,
               ),
         ),

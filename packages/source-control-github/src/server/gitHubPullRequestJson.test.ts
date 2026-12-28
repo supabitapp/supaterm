@@ -321,7 +321,7 @@ describe("pull request detail decoding", () => {
           startedAt: null,
           completedAt: null,
           detailsUrl: null,
-          checkSuite: { workflowRun: null },
+          checkSuite: { app: null, workflowRun: null },
           ...fields,
         };
   const inWorkflow = ({
@@ -334,6 +334,7 @@ describe("pull request detail decoding", () => {
     check({
       ...fields,
       checkSuite: {
+        app: null,
         workflowRun: { event, runNumber, workflow: { id: workflowId, name: workflowName } },
       },
     });
@@ -1352,6 +1353,20 @@ describe("pull request watch fingerprints", () => {
       timelineItems: 3,
     };
     const before = fingerprint(base);
+    const watchMerge = (oid: string, failed: number) =>
+      toPullRequestWatchFingerprint(
+        decodeWatched({
+          ...pullRequest(base),
+          potentialMergeCommit: {
+            oid,
+            ...pullRequest({ ...base, failed }).commits.nodes[0]!.commit,
+          },
+        }),
+      );
+    const merge = watchMerge("merge-a", 0);
+    expect(merge.status).not.toBe(before.status);
+    expect(watchMerge("merge-a", 1).status).not.toBe(merge.status);
+    expect(watchMerge("merge-b", 0).status).not.toBe(merge.status);
     const checkFinished = fingerprint({ ...base, running: 1, failed: 1 });
     const summaryEdited = fingerprint({ ...base, commentEditedAt: "2026-10-05T23:47:43Z" });
     const replied = fingerprint({ ...base, reviews: 2 });

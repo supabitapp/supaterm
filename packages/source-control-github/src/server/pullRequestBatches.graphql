@@ -96,9 +96,16 @@ fragment SummaryChecks on StatusCheckRollup {
     nodes {
       ... on CheckRun {
         name
+        isRequired(pullRequestNumber: $number)
+        checkSuite {
+          app {
+            databaseId
+          }
+        }
       }
       ... on StatusContext {
         context
+        isRequired(pullRequestNumber: $number)
       }
     }
     pageInfo {
@@ -189,14 +196,18 @@ query PullRequestWatchFingerprint(
   $owner: String!
   $name: String!
   $number: Int!
-  $mergeQueue: Boolean!
+  $cloud: Boolean!
 ) {
   repository(owner: $owner, name: $name) {
     pullRequest(number: $number) {
       ...WatchFields
+      potentialMergeCommit @include(if: $cloud) {
+        oid
+        ...WatchChecks
+      }
       # totalCount ignores itemTypes and counts every timeline item; filteredCount honours it.
       mergeQueueRemovals: timelineItems(itemTypes: [REMOVED_FROM_MERGE_QUEUE_EVENT])
-        @include(if: $mergeQueue) {
+        @include(if: $cloud) {
         filteredCount
       }
       autoMergeCancellations: timelineItems(itemTypes: [AUTO_MERGE_DISABLED_EVENT]) {
@@ -236,27 +247,31 @@ fragment WatchFields on PullRequest {
   commits(last: 1) {
     nodes {
       commit {
-        statusCheckRollup {
-          # Rerunning a job in place leaves the counts as they were, but not when it finished.
-          contexts(first: 100) {
-            nodes {
-              ... on CheckRun {
-                completedAt
-              }
-              ... on StatusContext {
-                createdAt
-              }
-            }
-            checkRunCountsByState {
-              state
-              count
-            }
-            statusContextCountsByState {
-              state
-              count
-            }
-          }
+        ...WatchChecks
+      }
+    }
+  }
+}
+
+fragment WatchChecks on Commit {
+  statusCheckRollup {
+    # Rerunning a job in place leaves the counts as they were, but not when it finished.
+    contexts(first: 100) {
+      nodes {
+        ... on CheckRun {
+          completedAt
         }
+        ... on StatusContext {
+          createdAt
+        }
+      }
+      checkRunCountsByState {
+        state
+        count
+      }
+      statusContextCountsByState {
+        state
+        count
       }
     }
   }

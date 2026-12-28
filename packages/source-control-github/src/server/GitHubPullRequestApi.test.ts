@@ -47,11 +47,15 @@ const pullRequestRule = (...allowedMergeMethods: string[]) => ({
   type: "PULL_REQUEST",
   parameters: { __typename: "PullRequestParameters", allowedMergeMethods },
 });
-const requiredChecksRule = (...names: string[]) => ({
+const requiredChecksRule = (
+  ...checks: Array<string | { context: string; integrationId: number }>
+) => ({
   type: "REQUIRED_STATUS_CHECKS",
   parameters: {
     __typename: "RequiredStatusChecksParameters",
-    requiredStatusChecks: names.map((context) => ({ context })),
+    requiredStatusChecks: checks.map((check) =>
+      typeof check === "string" ? { context: check, integrationId: null } : check,
+    ),
   },
 });
 const branchRules = (nodes: ReadonlyArray<unknown>) => ({
@@ -577,7 +581,7 @@ const checkRun = (fields: Record<string, unknown>) => ({
   startedAt: null,
   completedAt: null,
   detailsUrl: null,
-  checkSuite: { workflowRun: null },
+  checkSuite: { app: null, workflowRun: null },
   ...fields,
 });
 
@@ -1062,7 +1066,7 @@ layer("GitHubPullRequestApi.layer", (it) => {
               ? {
                   state: "SUCCESS",
                   contexts: {
-                    nodes: [{ __typename: "StatusContext", context: "build" }],
+                    nodes: [{ __typename: "StatusContext", context: "build", isRequired: true }],
                     pageInfo: lastPage,
                   },
                 }
@@ -1071,7 +1075,7 @@ layer("GitHubPullRequestApi.layer", (it) => {
         statusCheckRollup: {
           state: "SUCCESS",
           contexts: {
-            nodes: [{ __typename: "StatusContext", context: "lint" }],
+            nodes: [{ __typename: "StatusContext", context: "lint", isRequired: false }],
             pageInfo: lastPage,
           },
         },
@@ -3669,6 +3673,7 @@ layer("GitHubPullRequestApi.layer", (it) => {
                                 status: "COMPLETED",
                                 conclusion: "SUCCESS",
                                 checkSuite: {
+                                  app: null,
                                   workflowRun: {
                                     event: "push",
                                     runNumber: 1,
@@ -3681,6 +3686,7 @@ layer("GitHubPullRequestApi.layer", (it) => {
                                 status: "COMPLETED",
                                 conclusion: "FAILURE",
                                 checkSuite: {
+                                  app: null,
                                   workflowRun: {
                                     event: "push",
                                     runNumber: 1,
@@ -3774,6 +3780,42 @@ layer("GitHubPullRequestApi.layer", (it) => {
       expect(reported?.checks.filter((check) => check.status === "pending")).toEqual([]);
       expect(reported?.checks).toHaveLength(nodes.length);
     }),
+  );
+
+  it.effect.each([
+    { app: 17, isRequired: true, expected: "pending" },
+    { app: 42, isRequired: false, expected: "pending" },
+    { app: 42, isRequired: true, expected: "passing" },
+  ])(
+    "matches a required check against app $app with required=$isRequired",
+    ({ app, isRequired, expected }) =>
+      Effect.gen(function* () {
+        const run = checkRun({
+          name: "build",
+          conclusion: "SUCCESS",
+          isRequired,
+          checkSuite: { app: { databaseId: app }, workflowRun: null },
+        });
+        const answer = coreResponse({
+          baseRef: {
+            compare: null,
+            refUpdateRule: null,
+            rules: branchRules([requiredChecksRule({ context: "build", integrationId: 42 })]),
+          },
+          potentialMergeCommit: {
+            oid: "merge",
+            statusCheckRollup: {
+              state: "SUCCESS",
+              contexts: { nodes: [run], pageInfo: lastPage },
+            },
+          },
+        });
+        mockedExecute.mockReturnValue(Effect.succeed(output(encodeJson(answer))));
+        const cli = yield* GitHubPullRequestApi.GitHubPullRequestApi;
+        const detail = yield* cli.getPullRequestDetail(pullRequestInput);
+        expect(detail.checksState).toBe(expected);
+        expect((yield* cli.getPullRequestChecks(pullRequestInput))?.checks).toEqual(detail.checks);
+      }),
   );
 
   it.effect("uses the test merge commit's checks without changing the PR head", () =>

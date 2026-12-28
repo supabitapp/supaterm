@@ -205,6 +205,7 @@ interface CheckFields {
   readonly completedAt?: string | null | undefined;
   /** Branch protection requires this check; asked for on github.com only. */
   readonly isRequired?: boolean | null | undefined;
+  readonly checkSuite?: { readonly app: { readonly databaseId: number | null } | null };
   readonly placeholder?: boolean;
 }
 
@@ -865,21 +866,27 @@ function missingRequiredChecks(
   ref: CheckRules | null | undefined,
   reported: ReadonlyArray<CheckFields>,
 ): ReadonlyArray<CheckFields> {
+  const byName = Map.groupBy(reported, (check) => trimmed(check.name) ?? trimmed(check.context));
   const missing = new Set<string>();
-  for (const context of ref?.refUpdateRule?.requiredStatusCheckContexts ?? []) {
+  function requireCheck(context: string | null, integrationId: number | null) {
     const name = trimmed(context);
-    if (name !== null) missing.add(name);
+    if (name === null) return;
+    const matched = byName.get(name)?.some((check) => {
+      if (check.isRequired === false) return false;
+      if (integrationId === null) return true;
+      if (check.context != null) return check.isRequired === true;
+      return check.checkSuite?.app?.databaseId === integrationId;
+    });
+    if (!matched) missing.add(name);
+  }
+  for (const context of ref?.refUpdateRule?.requiredStatusCheckContexts ?? []) {
+    requireCheck(context, null);
   }
   for (const { parameters } of nodesOf(ref?.rules)) {
     if (parameters?.__typename !== "RequiredStatusChecksParameters") continue;
-    for (const { context } of parameters.requiredStatusChecks) {
-      const name = trimmed(context);
-      if (name !== null) missing.add(name);
+    for (const { context, integrationId } of parameters.requiredStatusChecks) {
+      requireCheck(context, integrationId);
     }
-  }
-  for (const check of reported) {
-    const name = trimmed(check.name) ?? trimmed(check.context);
-    if (name !== null) missing.delete(name);
   }
   return Array.from(missing, (name) => ({
     name,
@@ -1357,12 +1364,14 @@ const stateCounts = (counts: StateCounts) =>
 export function toPullRequestWatchFingerprint(
   pr: WatchedPullRequest,
 ): GitHubPullRequestWatchFingerprint {
-  const contexts = pr.commits.nodes?.[0]?.commit.statusCheckRollup?.contexts;
+  const merge = checkedMergeCommit(pr);
+  const contexts = (merge ?? pr.commits.nodes?.[0]?.commit)?.statusCheckRollup?.contexts;
   return {
     status: [
       pr.state,
       pr.mergeable,
       pr.headRefOid,
+      merge?.oid ?? "",
       stateCounts(contexts?.checkRunCountsByState ?? null),
       stateCounts(contexts?.statusContextCountsByState ?? null),
       "mergeQueueRemovals" in pr ? (pr.mergeQueueRemovals?.filteredCount ?? 0) : 0,
