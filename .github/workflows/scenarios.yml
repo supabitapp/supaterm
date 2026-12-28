@@ -17,13 +17,13 @@ concurrency:
 jobs:
   web:
     name: Web Scenarios ${{ matrix.shard }}
-    runs-on: depot-ubuntu-24.04-8
+    runs-on: depot-ubuntu-24.04-16
     timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
         # prettier-ignore
-        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36]
+        shard: [interval, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60]
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -40,27 +40,38 @@ jobs:
         with:
           playwright: scripts/node_modules/playwright-core
 
-      # The dev server compiles a missing helper while it starts, over a minute on every shard.
-      - id: helpers
-        name: Restore the Rust helpers
+      - id: monitor
+        name: Restore the resource monitor
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          path: &rust_helpers |
-            native/resource-monitor/target/release/supaterm-resource-monitor
-            native/iroh/target/release/supaterm-iroh
-          key: scenario-rust-helpers-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('.cargo/config.toml', 'native/resource-monitor/**', 'native/iroh/**') }}
-      - name: Build the Rust helpers
-        if: steps.helpers.outputs.cache-hit != 'true'
-        run: |
-          vp run build:resource-monitor
-          vp run build:iroh
+          path: &monitor native/resource-monitor/target/release/supaterm-resource-monitor
+          key: scenario-monitor-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('.cargo/config.toml', 'native/resource-monitor/**') }}
+      - name: Build the resource monitor
+        if: steps.monitor.outputs.cache-hit != 'true'
+        run: vp run build:resource-monitor
       # Saved here, not at the end of the job, so a failed scenario does not cost the next run a build.
-      - name: Save the Rust helpers
-        if: steps.helpers.outputs.cache-hit != 'true'
+      - name: Save the resource monitor
+        if: steps.monitor.outputs.cache-hit != 'true'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          path: *rust_helpers
-          key: ${{ steps.helpers.outputs.cache-primary-key }}
+          path: *monitor
+          key: ${{ steps.monitor.outputs.cache-primary-key }}
+
+      - id: iroh
+        name: Restore the transport helper
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: &iroh native/iroh/target/release/supaterm-iroh
+          key: scenario-iroh-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('.cargo/config.toml', 'native/iroh/**', '!native/iroh/tests/**') }}
+      - name: Build the transport helper
+        if: steps.iroh.outputs.cache-hit != 'true'
+        run: vp run build:iroh
+      - name: Save the transport helper
+        if: steps.iroh.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: *iroh
+          key: ${{ steps.iroh.outputs.cache-primary-key }}
 
       # Some runners restrict unprivileged user namespaces, so the server's browser sandbox cannot start.
       - name: Allow the server browser's sandbox
@@ -72,7 +83,16 @@ jobs:
       # Stops before the job does, because a job timeout skips the upload below.
       - name: Run web scenarios
         timeout-minutes: 52
-        run: vp run scenarios --target web --video off --shard ${{ matrix.shard }}/${{ strategy.job-total }}
+        env:
+          SHARD: ${{ matrix.shard }}
+          TOTAL: ${{ strategy.job-total }}
+        run: |
+          if [[ "$SHARD" == interval ]]; then
+            selection=(--tag scheduled-interval)
+          else
+            selection=(--exclude-tag scheduled-interval --shard "$SHARD/$((TOTAL - 1))")
+          fi
+          vp run scenarios --target web --video off "${selection[@]}"
 
       - name: Publish summary
         if: always()
