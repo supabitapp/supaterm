@@ -29,6 +29,10 @@ export async function openFileSuggestionsUnderTallDraft(browser: Browser, screen
   }
   await browser.keyboard.press("Control+End");
   await browser.keyboard.type(" @");
+  await waitForFileSuggestions(browser);
+}
+
+export async function waitForFileSuggestions(browser: Browser) {
   await expect
     .poll(() =>
       browser.evaluate(
