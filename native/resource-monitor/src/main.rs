@@ -1240,6 +1240,7 @@ fn recover_desktop(restart: bool) -> io::Result<()> {
     }
     if restart {
         return Err(std::process::Command::new("/usr/bin/open")
+            .env_remove("ELECTRON_RUN_AS_NODE")
             .args(["-n", "-g"])
             .arg(app)
             .exec());
