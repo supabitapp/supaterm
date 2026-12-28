@@ -13,7 +13,7 @@ describe("image preview groups", () => {
   it("opens linked screenshots alongside embeds in message order", () => {
     const images = messageImageGallery(
       {
-        text: "[Before](/tmp/before.png) [Report](/tmp/report.md) ![Detail](/tmp/detail.jpg) [After][shot]\n\n[shot]: /tmp/after.png",
+        text: "[Before](/tmp/before.png) [Report](/tmp/report.md) ![Detail](/tmp/detail.jpg) [After][shot] and /tmp/final.png with `/tmp/extra.png`\n\n[shot]: /tmp/after.png",
       },
       {
         environmentId: EnvironmentId.make("test"),
@@ -21,7 +21,13 @@ describe("image preview groups", () => {
         workspaceRoot: null,
       },
     );
-    expect(images.map((image) => image.name)).toEqual(["before.png", "detail.jpg", "after.png"]);
+    expect(images.map((image) => image.name)).toEqual([
+      "before.png",
+      "detail.jpg",
+      "after.png",
+      "final.png",
+      "extra.png",
+    ]);
   });
 
   it.each([true])(

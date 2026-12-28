@@ -5426,6 +5426,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
     >
       <MessageImageGalleryScope
         entry={info.item}
+        windowsDrivePaths={windowsDrivePaths}
         environmentId={props.environmentId}
         threadId={props.threadId}
         workspaceRoot={props.workspaceRoot}
@@ -5798,16 +5799,22 @@ function ThreadFeedLoadEarlierControl(props: ThreadFeedHistoryControls) {
 
 function MessageImageGalleryScope(props: {
   entry: ThreadFeedRow;
+  windowsDrivePaths: boolean | undefined;
   environmentId: EnvironmentId;
   threadId: ThreadId;
   workspaceRoot: string | null | undefined;
   children: ReactNode;
 }) {
-  const { entry, environmentId, threadId, workspaceRoot } = props;
+  const { entry, environmentId, threadId, workspaceRoot, windowsDrivePaths } = props;
   const images =
     entry.type === "message"
       ? [
-          ...messageImageGallery(entry.message, { environmentId, threadId, workspaceRoot }),
+          ...messageImageGallery(entry.message, {
+            environmentId,
+            threadId,
+            workspaceRoot,
+            windowsDrivePaths,
+          }),
           ...composerImageGallery(entry.pendingMessage?.attachments ?? [], environmentId),
         ]
       : [];
