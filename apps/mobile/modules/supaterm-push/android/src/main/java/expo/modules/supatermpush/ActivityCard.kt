@@ -17,86 +17,66 @@ import android.text.style.ForegroundColorSpan
 import android.text.style.StyleSpan
 import org.json.JSONObject
 
-private const val STALE_MS = 10 * 60_000L
 private const val RESULT_MS = 15 * 60_000L + 5_000L
 
-internal class ActivitySnapshot(alert: JSONObject, metadata: JSONObject, now: Long) {
+internal class ActivitySnapshot(alert: JSONObject, val metadata: JSONObject, now: Long) {
   val run = alert.getString("run")
-  val revision = alert.getLong("revision")
   val expiresAt = alert.getLong("expiresAt") * 1000
   val waiting = alert.getInt("waiting")
   val working = alert.getInt("working")
-  private val staleAt = revision + STALE_MS
-  private val stale = staleAt <= now
-
   private val all = buildList {
-    add(ActivityRow(alert, metadata, stale))
+    add(ActivityRow(alert, metadata))
     alert.optJSONArray("others")?.let { others ->
-      for (i in 0 until others.length()) add(ActivityRow(others.getJSONObject(i), metadata, stale))
+      for (i in 0 until others.length()) add(ActivityRow(others.getJSONObject(i), metadata))
     }
   }
-  val rows = all.filter { !it.result || it.at + RESULT_MS > now }
-  val failed = unexpired(alert, "failed")
-  val completed = unexpired(alert, "completed")
-  val changes = listOf(staleAt) + all.filter { it.result }.map { it.at + RESULT_MS }
-
-  private fun unexpired(alert: JSONObject, status: String): Int {
-    val sent = all.count { it.status == status }
-    return alert.optInt(status, sent) - sent + rows.count { it.status == status }
-  }
+  val rows = all.filter { it.waits || (it.status == "failed" && it.at + RESULT_MS > now) }
+  val isEmpty = rows.isEmpty() && working == 0
+  private val failures = all.filter { it.status == "failed" }
+  val failed = alert.optInt("failed", failures.size) - failures.count { it.at + RESULT_MS <= now }
+  val changes = failures.map { it.at + RESULT_MS }
 }
 
-internal class ActivityRow(val row: JSONObject, val metadata: JSONObject, stale: Boolean) {
+internal class ActivityRow(val row: JSONObject, val metadata: JSONObject) {
   val status = row.getString("status")
   val title = row.getString("thread")
   val project = row.getString("project")
   val at = row.optLong("at")
   val run = row.optString("run")
-  val result = status == "completed" || status == "failed"
-  val label = if (stale && (status == "working" || status == "starting")) {
-    metadata.optString("short_stale", metadata.optString("stale"))
-  } else {
-    metadata.optString("short_$status", metadata.optString(status))
-  }
+  val waits = status == "approval" || status == "user_input"
+  val label = metadata.optString("short_$status", metadata.optString(status))
   fun tint(dark: Boolean) = when (status) {
     "approval" -> if (dark) 0xffffb900 else 0xff973c00
     "user_input" -> if (dark) 0xffa3b3ff else 0xff4f39f6
     "failed" -> if (dark) 0xffff6467 else 0xffc10007
-    "completed" -> if (dark) 0xff00d492 else 0xff007a55
     else -> if (dark) 0xffa1a1aa else 0xff52525b
   }.toInt()
-
-  val priority = when (status) {
-    "approval", "user_input" -> 0
-    "failed" -> 1
-    "completed" -> 2
-    else -> 3
-  }
 }
 
 internal class ActivityCard(snapshots: List<ActivitySnapshot>) {
   val rows = snapshots.flatMap { it.rows }
-    .sortedWith(compareBy<ActivityRow> { it.priority }.thenByDescending { it.at }).take(5)
-  val hero = rows.first()
+    .sortedWith(compareByDescending<ActivityRow> { it.waits }.thenByDescending { it.at }).take(5)
+  val hero = rows.firstOrNull()
+  val metadata = hero?.metadata ?: snapshots.first().metadata
   private val waiting = snapshots.sumOf { it.waiting }
   private val working = snapshots.sumOf { it.working }
   val active = waiting + working
+  private val attention = waiting + snapshots.sumOf { it.failed }
   private val project = rows.map { it.project }.distinct().singleOrNull()
-  private val headlines = listOf(
-    Triple("attention", "waiting", waiting + snapshots.sumOf { it.failed }),
-    Triple("ready", "short_completed", snapshots.sumOf { it.completed }),
-    Triple("active", "working", working)
-  ).filter { (_, _, count) -> count > 0 }.map { (key, fallback, count) ->
-    hero.metadata.optString("$key$count", "$count " + hero.metadata.optString(fallback))
+  private val work = metadata.optString(
+    "active$working",
+    "$working " + metadata.optString("working")
+  )
+  val title = when {
+    hero == null -> work
+    rows.size == 1 -> hero.title
+    else -> metadata.optString("attention$attention", "$attention " + metadata.optString("waiting"))
   }
-
-  val title = if (rows.size == 1) hero.title else headlines.firstOrNull() ?: hero.label
-  val subText = if (rows.size > 1) {
-    listOfNotNull(project, headlines.getOrNull(1))
-      .filter { it.isNotBlank() }.joinToString(" · ")
-  } else {
-    null
-  }
+  val shortCriticalText = hero?.label ?: title
+  val subText = listOfNotNull(
+    project?.takeIf { rows.size > 1 && it.isNotBlank() },
+    work.takeIf { hero != null && working > 0 }
+  ).joinToString(" · ").ifEmpty { null }
 
   fun body(dark: Boolean) = SpannableStringBuilder().apply {
     rows.forEachIndexed { index, row ->
@@ -144,38 +124,41 @@ internal fun Context.renderActivity(
   if (next != null) alarm.setAndAllowWhileIdle(AlarmManager.RTC, next, expiry)
   val card = ActivityCard(snapshots)
   val hero = card.hero
+  val metadata = card.metadata
   val name = "thread-activity"
   manager.createNotificationChannel(
-    NotificationChannel(name, hero.metadata.getString("live"), NotificationManager.IMPORTANCE_LOW)
+    NotificationChannel(name, metadata.getString("live"), NotificationManager.IMPORTANCE_LOW)
   )
-  val tap = tapIntent(hero.metadata, hero.row)
+  val tap = tapIntent(metadata, hero?.row ?: JSONObject())
   val dismiss = intent("dismiss", generation)
   val dark =
     resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK ==
       Configuration.UI_MODE_NIGHT_YES
-  val body = card.body(dark)
   val promoted = Build.VERSION.SDK_INT >= 36 && manager.canPostPromotedNotifications()
   val ongoing = card.active > 0 || promoted
   val builder = Notification.Builder(this, name)
     .setSmallIcon(notificationIcon())
-    .setColor(hero.tint(dark)).setColorized(false)
     .setContentTitle(card.title)
     .setSubText(card.subText)
-    .setContentText(body.subSequence(0, body.indexOf('\n').takeIf { it >= 0 } ?: body.length))
-    .setStyle(Notification.BigTextStyle().bigText(body))
     .setVisibility(Notification.VISIBILITY_PRIVATE)
     .setContentIntent(tap).setDeleteIntent(dismiss)
     .setOnlyAlertOnce(true).setOngoing(ongoing).setShowWhen(false)
     .setTimeoutAfter((lastExpiry - now).coerceAtLeast(1))
+  if (hero != null) {
+    val body = card.body(dark)
+    builder.setColor(hero.tint(dark)).setColorized(false)
+      .setContentText(body.subSequence(0, body.indexOf('\n').takeIf { it >= 0 } ?: body.length))
+      .setStyle(Notification.BigTextStyle().bigText(body))
+    if (ongoing) builder.addThreadAction(metadata, hero.status, tap)
+  }
   if (ongoing) {
-    builder.addThreadAction(hero.metadata, hero.status, tap)
-    if (hero.metadata.has("dismiss")) {
+    if (metadata.has("dismiss")) {
       builder.addAction(
-        Notification.Action.Builder(null, hero.metadata.getString("dismiss"), dismiss).build()
+        Notification.Action.Builder(null, metadata.getString("dismiss"), dismiss).build()
       )
     }
     if (promoted) {
-      builder.setRequestPromotedOngoing(true).setShortCriticalText(hero.label)
+      builder.setRequestPromotedOngoing(true).setShortCriticalText(card.shortCriticalText)
     }
   }
   manager.notify("activity", 1, builder.build())

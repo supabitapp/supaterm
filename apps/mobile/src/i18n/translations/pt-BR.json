@@ -448,7 +448,6 @@
     ]
   ],
   "11c704c1b38297dc": ["Marcar como Concluída: ", ["title"]],
-  "11cb5b481534e6bf": [["count", "plural", { "one": [["count"], " agente pronto"], "other": [["count"], " agentes prontos"] }]],
   "11cbde252e47d425": "Resolvidos ou dispensados",
   "11cedd35683a1ec6": "Delegar uma tarefa filha",
   "11f1a4ff0c4d7992": ["Instalar ", ["product"], " ", ["version"], ". O servidor vai reiniciar e se reconectar. As threads em execução podem ser interrompidas."],
@@ -3728,6 +3727,7 @@
   "8892e97171c02120": "O que o link permite",
   "88a050751d858e0e": "Comando executado",
   "88bfd515a4849e8f": "Não foi possível excluir a thread.",
+  "88c75520ec4fba48": "Nada precisa da sua atenção",
   "88cacc5c1b6fb239": [
     [
       "status",
@@ -4294,7 +4294,6 @@
   "9a0dec0467a9d35e": ["Não foi possível conectar a ", ["target"], "."],
   "9a12ec418f919ea5": "Caminho do binário",
   "9a23f650c1b946bd": "Use um endereço de ambiente acessível para este caminho.",
-  "9a26c77caf8469e4": "Nenhum agente ativo",
   "9a2772060dcbd67b": [["count", "plural", { "one": ["Tentou revisar ", ["count"], " pull request"], "other": ["Tentou revisar ", ["count"], " pull requests"] }]],
   "9a31254219130c6a": [{ "i": 1, "v": "v" }, " ", { "t": "Text", "i": 2, "c": { "i": 3, "v": "v" } }, " ", "(", { "i": 4, "v": "v" }, "% de erro)"],
   "9a37cdfacc43fef7": [["subtitle"], " ", ["reason"]],
