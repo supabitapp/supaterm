@@ -12014,14 +12014,7 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
       return run(stallBoundedEnv).pipe(
         Effect.flatMap((result) => {
           if (result.exitCode === 0) return Effect.succeed(result);
-          // A fetch that lost a ref to another fetch (say, the status poll), a stalled
-          // socket or a dropped SSH connection succeeds on a rerun. The low-speed limit also
-          // aborts a remote that is slow but alive, so the one rerun drops it.
-          if (
-            isRefLockFailure(result.stderr) ||
-            isHttpTransferFailure(result.stderr) ||
-            isSshConnectionDrop(result.stderr)
-          ) {
+          if (isHttpTransferFailure(result.stderr) || isSshConnectionDrop(result.stderr)) {
             return run(options.env);
           }
           return Effect.succeed(result);
