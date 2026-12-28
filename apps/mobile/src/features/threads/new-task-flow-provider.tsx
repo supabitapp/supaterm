@@ -1088,7 +1088,9 @@ function useNewTaskFlowValue(
         ...(mode === "worktree" ? worktreeCreation(workspaceSelection.repositories) : {}),
         ...(draft.group ? { group: draft.group } : {}),
       },
-      sourceDraftKey: selectedProjectDraftKey,
+      ...(isNewTaskDraftKey(selectedProjectDraftKey)
+        ? { sourceDraftKey: selectedProjectDraftKey }
+        : {}),
       createdAt: metadata.createdAt,
     };
   };

@@ -56,7 +56,7 @@ import {
   forgetAcknowledgedThreadMessage,
 } from "./acknowledged-thread-messages";
 import { appAtomRegistry } from "./atom-registry";
-import { restoredNewTaskDraftKey } from "./new-task-draft-key";
+import { isNewTaskDraftKey, restoredNewTaskDraftKey } from "./new-task-draft-key";
 import {
   clearPendingThreadCreationOutcome,
   pendingThreadCreationOutcomesAtom,
@@ -843,9 +843,15 @@ export const transcribeQueuedVoiceMessage = Effect.fn("ThreadOutbox.transcribeVo
     ),
 );
 
+function waitsForUser(
+  message: QueuedThreadMessage,
+  editing: Atom.Type<typeof editingQueuedMessageIdsAtom>,
+) {
+  return message.failure !== undefined || editing[message.messageId] !== undefined;
+}
+
 // Everything delivery decides from. Each queued environment's session is read
 // here so a granted or revoked operate scope wakes delivery.
-
 const deliveryInputsAtom = Atom.make((get) => {
   const connectedEnvironments = get(workspaceConnections.environmentsAtom);
   const operableEnvironments = new Set<EnvironmentId>();
@@ -1515,7 +1521,7 @@ export function createThreadOutboxDelivery(): {
         ),
       };
     }
-    if (nextQueuedMessage.failure !== undefined || editingQueuedMessageIds[messageId]) {
+    if (waitsForUser(nextQueuedMessage, editingQueuedMessageIds)) {
       return { _tag: "Wait" };
     }
     const blockedRecovery = blockedRecoveries.get(messageId);
@@ -1799,7 +1805,7 @@ export function createThreadOutboxDelivery(): {
       // A thread sends in order, so a head that waits for the user holds the rest of its queue.
       Object.values(queuedMessagesByThreadKey).flatMap(([head]) =>
         head &&
-        !editingQueuedMessageIds[head.messageId] &&
+        !waitsForUser(head, editingQueuedMessageIds) &&
         !acknowledgedExistingThreadMessageIds.has(head.messageId) &&
         !launchedCreations.get(head.messageId)?.finish &&
         blockedRecoveries.get(head.messageId)?.message !== head &&
@@ -1918,7 +1924,8 @@ export async function discardSentNewTaskDrafts(): Promise<void> {
     appAtomRegistry.get(threadOutboxManager.queuedMessagesByThreadKeyAtom),
   )
     .flat()
-    .flatMap((message) => message.sourceDraftKey ?? []);
+    .flatMap((message) => message.sourceDraftKey ?? [])
+    .filter(isNewTaskDraftKey);
   if (sentDraftKeys.length === 0) return;
   await waitForComposerDraftsLoaded();
   const drafts = appAtomRegistry.get(composerDraftsAtom);
