@@ -2711,6 +2711,7 @@ export const createBuildConfig = Effect.fn("createBuildConfig")(function* (
   if (platform === "mac" && target === "dmg") {
     buildConfig.dmg = {
       title: resolveDesktopProductName(version),
+      format: "ULMO",
       background: `dmg/dmg-background-${updateChannel}.png`,
       window: {
         width: 640,
