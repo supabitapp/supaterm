@@ -678,7 +678,11 @@ it.effect("only custom endpoints without quota support shorten long delegate wai
     const provider = (
       id: string,
       auth: ServerProvider["auth"],
-      reason: "unsupported" | "probeFailed" = "unsupported",
+      usageLimits: ServerProvider["usageLimits"] = {
+        checkedAt,
+        windows: [],
+        unavailable: { reason: "unsupported" },
+      },
     ): ServerProvider => ({
       instanceId: ProviderInstanceId.make(id),
       driver: ProviderDriverKind.make("codex"),
@@ -691,15 +695,23 @@ it.effect("only custom endpoints without quota support shorten long delegate wai
       models: [],
       slashCommands: [],
       skills: [],
-      usageLimits: { checkedAt, windows: [], unavailable: { reason } },
+      usageLimits,
     });
     const origin = "http://127.0.0.1:8317";
     const login = { status: "authenticated", email: "user@example.test" } as const;
     const endpoint = provider("endpoint", { ...login, endpoint: origin });
     const cooling = provider("cooling", { status: "unknown", endpoint: origin });
     const direct = provider("direct", login);
-    const failed = provider("failed", { ...login, endpoint: origin }, "probeFailed");
-    const reports = [endpoint, cooling, direct, failed];
+    const failed = provider("failed", endpoint.auth, {
+      checkedAt,
+      windows: [],
+      unavailable: { reason: "probeFailed" },
+    });
+    const metered = provider("metered", endpoint.auth, {
+      checkedAt,
+      windows: [{ id: "weekly", kind: "weekly", label: "Weekly", usedPercent: 100 }],
+    });
+    const reports = [endpoint, cooling, direct, failed, metered];
     const { layer } = yield* makeLaunchRegistry(reports);
     const layerReports = Layer.effect(
       ProviderRegistry.ProviderRegistry,
@@ -718,6 +730,7 @@ it.effect("only custom endpoints without quota support shorten long delegate wai
         [cooling, { minutes: 1 }],
         [direct, { days: 3 }],
         [failed, { days: 3 }],
+        [metered, { days: 3 }],
       ] as const) {
         yield* launches.observe(instanceId, {
           id: TurnItemId.make(instanceId),
@@ -759,7 +772,7 @@ it.effect("only custom endpoints without quota support shorten long delegate wai
       yield* TestClock.adjust(3 * 86_400_000 - 60_000 - 1);
       assert.deepEqual(started, ["endpoint", "cooling"]);
       yield* TestClock.adjust(1);
-      assert.sameMembers(started, ["endpoint", "cooling", "direct", "failed"]);
+      assert.sameMembers(started, ["endpoint", "cooling", "direct", "failed", "metered"]);
     }).pipe(Effect.provide(layer.pipe(Layer.provide(layerReports))));
   }),
 );

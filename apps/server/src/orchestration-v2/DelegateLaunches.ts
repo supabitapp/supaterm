@@ -30,6 +30,7 @@ import type { EffectOutboxError } from "./EffectOutbox.ts";
 const OBSERVATION_MS = 30_000;
 const MAX_RECOVERY_WINDOW = 24;
 const BACKOFF_MS = 2_000;
+const MAX_UNCONFIRMED_RESET_MS = 5 * 60_000;
 const instanceAuthTypes = ["apiKey", "customEndpoint", "bedrock", "cloudProvider", "vertex"];
 
 type Pressure =
@@ -175,7 +176,7 @@ function loginChanged(previous: ServerProvider["auth"], auth: ServerProvider["au
   return (
     auth.status === "authenticated" &&
     ((auth.type && previous.type && auth.type !== previous.type) ||
-      (!auth.endpointUnknown && auth.endpoint !== previous.endpoint) ||
+      (!previous.endpointUnknown && !auth.endpointUnknown && auth.endpoint !== previous.endpoint) ||
       (auth.email && previous.email && auth.email !== previous.email) ||
       (auth.profileId && previous.profileId && auth.profileId !== previous.profileId) ||
       (auth.workspaceId && previous.workspaceId && auth.workspaceId !== previous.workspaceId))
@@ -209,8 +210,13 @@ function updateLogin(account: Account, report: UsageReport) {
     if (account.pressure.phase !== "probing") account.pressure = { phase: "healthy" };
   }
   // A failed allowance probe can still confirm the email but omit the workspace.
-  account.login = { auth: switched ? auth : { ...previous?.auth, ...auth }, at };
+  const endpointUnknown = previous?.auth.endpointUnknown && auth.endpointUnknown;
+  const merged = !previous || switched ? auth : { ...previous.auth, ...auth, endpointUnknown };
+  account.login = { auth: merged, at };
 }
+
+const endpointCannotConfirmQuota = ({ auth, usageLimits: limits }: UsageReport) =>
+  auth.endpoint && limits?.unavailable?.reason === "unsupported" && !limits.windows.length;
 
 function reconcileQuota(
   hold: QuotaHold,
@@ -222,14 +228,9 @@ function reconcileQuota(
   let confirmedAt = hold.at;
   if (
     model === undefined &&
-    hold.reset - hold.at > 5 * 60_000 &&
-    reports.length &&
-    reports.every(
-      ({ auth, usageLimits }) =>
-        auth.endpoint &&
-        usageLimits?.unavailable?.reason === "unsupported" &&
-        !usageLimits.windows.length,
-    )
+    hold.reset - hold.at > MAX_UNCONFIRMED_RESET_MS &&
+    reports.length > 0 &&
+    reports.every(endpointCannotConfirmQuota)
   )
     return { ...hold, reset: hold.at + BACKOFF_MS };
   for (const provider of reports) {
@@ -421,11 +422,11 @@ const make = Effect.gen(function* () {
     const provider = yield* instance.snapshot.getSnapshot;
     const known = knownAccounts.get(instance);
     let { auth } = provider;
-    if (auth.endpointUnknown && known) return { key: known, provider };
+    const unclassified = auth.status === "unknown" && !auth.type && !auth.endpoint;
     // A failed probe omits the auth type. Keep the last known override for
     // this instance so a missing API key classification cannot bypass a retry.
-    if (auth.status === "unknown" && !auth.type && !auth.endpoint) {
-      if (known) return { key: known, provider };
+    if (known && (auth.endpointUnknown || unclassified)) return { key: known, provider };
+    if (unclassified) {
       // Cached auth can route a startup check, but cannot confirm who sent a live retry.
       auth =
         cached?.auth ??
