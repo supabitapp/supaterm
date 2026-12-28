@@ -37,15 +37,6 @@ export interface ThreadRelationshipWalkRow {
   readonly edge: ThreadRelationshipEdge;
 }
 
-export function resolveMergeBackTargetThreadId(
-  projection: Pick<ThreadStructure, "thread"> | null,
-): ThreadId | null {
-  if (projection?.thread.lineage.relationshipToParent !== "fork") return null;
-  return projection.thread.forkedFrom?.type === "run"
-    ? projection.thread.forkedFrom.threadId
-    : projection.thread.lineage.parentThreadId;
-}
-
 function edgeKey(edge: ThreadRelationshipEdge): string {
   return `${edge.sourceThreadId}\u001f${edge.targetThreadId}\u001f${edge.kind}`;
 }
@@ -232,25 +223,15 @@ function threadCreatedAtMillis(node: ThreadRelationshipNode | undefined): number
   return Number.isFinite(millis) ? millis : null;
 }
 
-/**
- * Web pins the parent and distinct merge-back target before newest-created-first ordering.
- * Mobile does not share this exception; do not reuse it as the canonical relationship order.
- */
 export function orderWebThreadLineageRows(input: {
   readonly graph: ThreadRelationshipGraph;
   readonly rows: ReadonlyArray<ThreadRelationshipWalkRow>;
   readonly currentThreadId: ThreadId;
-  readonly mergeTargetThreadId: ThreadId | null;
 }): ReadonlyArray<ThreadRelationshipWalkRow> {
-  const pinRank = (row: ThreadRelationshipWalkRow): number => {
-    if (isParentThreadRelationship(row.edge, input.currentThreadId)) return 0;
-    if (row.threadId === input.mergeTargetThreadId) return 1;
-    return 2;
-  };
-
   return [...input.rows].sort((left, right) => {
-    const rankDelta = pinRank(left) - pinRank(right);
-    if (rankDelta !== 0) return rankDelta;
+    const leftIsParent = isParentThreadRelationship(left.edge, input.currentThreadId);
+    const rightIsParent = isParentThreadRelationship(right.edge, input.currentThreadId);
+    if (leftIsParent !== rightIsParent) return leftIsParent ? -1 : 1;
     const leftCreatedAt = threadCreatedAtMillis(input.graph.nodes.get(left.threadId));
     const rightCreatedAt = threadCreatedAtMillis(input.graph.nodes.get(right.threadId));
     if (leftCreatedAt !== rightCreatedAt) {

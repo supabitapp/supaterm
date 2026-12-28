@@ -1290,7 +1290,7 @@ export const layer: Layer.Layer<
                 source.id === handoff.targetRunId &&
                 // A settled delivery retires history of this thread: the session that took it
                 // holds it, and a fresh session starts from a full summary of the thread. That
-                // summary lacks another thread's history (a fork source, a merge-back).
+                // summary lacks another thread's history (a fork source).
                 (((source.status === "failed" ||
                   source.status === "interrupted" ||
                   source.status === "cancelled") &&
@@ -2573,7 +2573,7 @@ export const layer: Layer.Layer<
         if (handoff === undefined || handoff === rewoundHandoff) return effectiveHandoffs;
         // Delivery ranks later handoffs as newer history. Pending handoffs from
         // earlier runs predate this summary; handoffs for this run (provider-switch
-        // delta, merge-back) are newer and must stay last.
+        // delta) are newer and must stay last.
         return [
           ...effectiveHandoffs.filter((candidate) => candidate.targetRunId !== run.id),
           handoff,
@@ -3254,8 +3254,6 @@ export const layer: Layer.Layer<
             handoff.toProviderThreadId !== providerThread.id
           )
             return [];
-          // Merge-back ranges number another thread's runs, so only this thread's provider
-          // threads count. The destination's own answers still end what is owed.
           const covered = deliveryRuns.filter(
             (source) =>
               source.ordinal >= handoff.coveredRunOrdinals.from &&

@@ -26,7 +26,6 @@ export type SupatermMcpToolSummaryAction =
   | "thread-configuration"
   | "thread-configure"
   | "thread-fork"
-  | "thread-merge"
   | "thread-search"
   | "thread-transfers"
   | "thread-organize"
@@ -422,10 +421,6 @@ const SUPATERM_MCP_TOOL_DEFINITIONS = {
     ["Fork", "Forking", "Requested a fork of", "this thread"],
     "thread-fork",
   ),
-  supaterm_thread_merge_back: tool(
-    ["Merge", "Merging", "Requested a merge of", "thread context"],
-    "thread-merge",
-  ),
   supaterm_thread_search: tool(
     ["Search", "Searching", "Searched", "thread content"],
     "thread-search",
@@ -617,7 +612,6 @@ const ACTION_TOOLS: Readonly<Record<string, (action: string) => string | undefin
   supaterm_thread_transfer: (action) =>
     ({
       fork: "supaterm_thread_fork",
-      merge_back: "supaterm_thread_merge_back",
       status: "supaterm_thread_transfers",
     })[action],
 };

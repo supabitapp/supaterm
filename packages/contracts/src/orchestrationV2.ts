@@ -4365,15 +4365,6 @@ export const OrchestrationV2Command = Schema.Union([
     createdAt: Schema.optional(Schema.DateTimeUtc),
   }),
   Schema.Struct({
-    type: Schema.Literal("thread.merge_back"),
-    ...OrchestrationV2CreationFields,
-    commandId: CommandId,
-    sourceThreadId: ThreadId,
-    targetThreadId: ThreadId,
-    sourcePoint: OrchestrationV2ThreadForkSourcePoint,
-    createdAt: Schema.optional(Schema.DateTimeUtc),
-  }),
-  Schema.Struct({
     type: Schema.Literal("delegated_task.request"),
     ...OrchestrationV2CreationFields,
     commandId: CommandId,

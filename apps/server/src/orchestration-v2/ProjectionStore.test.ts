@@ -1758,47 +1758,15 @@ it.effect("idle compaction filters keep the latest run, live work and the newest
         },
       });
     }
-    for (const status of ["pending", "consumed"] as const) {
-      yield* store.apply({
-        id: EventId.make(`event:idle-compaction:transfer-${status}`),
-        type: "context-transfer.created",
-        threadId,
-        occurredAt: now,
-        payload: {
-          id: ContextTransferId.make(`transfer:idle-compaction:${status}`),
-          type: "merge_back",
-          sourceThreadId: ThreadId.make("thread:idle-compaction:side"),
-          targetThreadId: threadId,
-          sourcePoint: { threadId: ThreadId.make("thread:idle-compaction:side") },
-          basePoint: null,
-          sourceProviderInstanceId: providerInstanceId,
-          targetProviderInstanceId: providerInstanceId,
-          targetRunId: null,
-          status,
-          resolution: null,
-          createdBy: "user",
-          error: null,
-          createdAt: now,
-          updatedAt: now,
-          consumedAt: status === "pending" ? null : now,
-        },
-      });
-    }
-
     const usage = traceSqlStatements();
     const records = yield* store
-      .getThreadRecords(
-        threadId,
-        ["runs", "providerTurns", "runtimeRequests", "contextTransfers"],
-        {
-          runStatuses: ["preparing", "starting", "running", "rolled_back"],
-          includeLatestRun: true,
-          providerTurnThreadIds: [selected],
-          latestProviderTurnUsageOnly: true,
-          runtimeRequestStatuses: ["pending"],
-          contextTransferStatuses: ["pending"],
-        },
-      )
+      .getThreadRecords(threadId, ["runs", "providerTurns", "runtimeRequests"], {
+        runStatuses: ["preparing", "starting", "running", "rolled_back"],
+        includeLatestRun: true,
+        providerTurnThreadIds: [selected],
+        latestProviderTurnUsageOnly: true,
+        runtimeRequestStatuses: ["pending"],
+      })
       .pipe(Effect.withTracer(usage.tracer));
     // The failed latest run stays, so a completed earlier run is not mistaken for the latest,
     // and a cancelled queued run never counts as the latest.
@@ -1902,10 +1870,6 @@ it.effect("idle compaction filters keep the latest run, live work and the newest
     assert.deepEqual(
       records.runtimeRequests.map((request) => request.id),
       ["request:idle-compaction:pending"],
-    );
-    assert.deepEqual(
-      records.contextTransfers.map((transfer) => transfer.id),
-      ["transfer:idle-compaction:pending"],
     );
     const empty = yield* store.getThreadRecords(threadId, ["runs", "providerTurns"], {
       runStatuses: [],
@@ -8823,7 +8787,7 @@ it.layer(layerTest)("ProjectionStoreV2", (it) => {
         yield* message("message:turn-start-commands:assistant", "assistant", "/compact", 6);
 
         const otherThreadId = ThreadId.make("thread:other");
-        const transfer = (id: string, type: "fork" | "merge_back") =>
+        const transfer = (id: string, type: "fork" | "provider_handoff") =>
           projectionStore.apply({
             id: EventId.make(`event:${id}`),
             type: "context-transfer.created",
@@ -8849,7 +8813,7 @@ it.layer(layerTest)("ProjectionStoreV2", (it) => {
             },
           });
         yield* transfer("transfer:turn-start-commands:fork", "fork");
-        yield* transfer("transfer:turn-start-commands:referenced", "merge_back");
+        yield* transfer("transfer:turn-start-commands:referenced", "provider_handoff");
         yield* projectionStore.apply({
           id: EventId.make("event:turn-start-commands:handoff"),
           type: "context-handoff.updated",

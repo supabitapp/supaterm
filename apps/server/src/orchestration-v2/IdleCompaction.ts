@@ -68,7 +68,6 @@ export type IdleCompactionRecords = Pick<
   | "providerTurns"
   | "runtimeRequests"
   | "turnItems"
-  | "contextTransfers"
 >;
 
 export function idleCompactionWindow(
@@ -80,7 +79,6 @@ export function idleCompactionWindow(
     providerTurns,
     runtimeRequests,
     turnItems,
-    contextTransfers,
   }: IdleCompactionRecords,
   nowMs: number,
 ): {
@@ -115,12 +113,6 @@ export function idleCompactionWindow(
   });
   if (
     runtimeRequests.some((request) => request.status === "pending") ||
-    contextTransfers.some(
-      (transfer) =>
-        transfer.type === "merge_back" &&
-        transfer.targetThreadId === thread.id &&
-        transfer.status === "pending",
-    ) ||
     pendingNativeBackgroundWork.some(blocksIdleCompaction)
   )
     return null;

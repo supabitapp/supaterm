@@ -30,7 +30,7 @@ const encodeItem = Schema.encodeSync(Schema.fromJsonString(OrchestrationV2TurnIt
 /** Names the row that holds the newest compaction whose earlier output is already gone. */
 export const expiredOutputMark = (threadId: string) => `expired-output:${threadId}`;
 
-/** CTE of threads whose history a live run fork, or a fork of it, still shows, or a pending merge-back reads. */
+/** CTE of threads whose history a live run fork, or a fork of it, still shows. */
 export const shownThreads = (sql: SqlClient.SqlClient) => sql`shown(thread_id) AS (
     SELECT CASE WHEN json_valid(payload_json)
       THEN json_extract(payload_json, '$.forkedFrom.threadId') END
@@ -38,13 +38,6 @@ export const shownThreads = (sql: SqlClient.SqlClient) => sql`shown(thread_id) A
     WHERE deleted_at IS NULL
       AND (CASE WHEN json_valid(payload_json)
         THEN json_extract(payload_json, '$.forkedFrom.type') END) = 'run'
-    UNION
-    SELECT transfer.source_thread_id
-    FROM orchestration_v2_projection_context_transfers AS transfer
-    JOIN orchestration_v2_projection_threads AS target
-      ON target.thread_id = transfer.target_thread_id
-    WHERE transfer.type = 'merge_back' AND transfer.status = 'pending'
-      AND target.deleted_at IS NULL
     UNION
     SELECT CASE WHEN json_valid(fork.payload_json)
       THEN CASE WHEN json_extract(fork.payload_json, '$.forkedFrom.type') = 'run'

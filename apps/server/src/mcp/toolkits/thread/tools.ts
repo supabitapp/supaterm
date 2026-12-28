@@ -207,13 +207,12 @@ const ThreadConfigureTool = Tool.make("supaterm_thread_configure", {
 const ThreadTransferTool = Tool.make("supaterm_thread_transfer", {
   ...commandTool,
   description:
-    "Move context between threads. Omit `threadId` for this thread. fork: copy it from `sourcePoint` (default latest stable run) into a new thread with the same setup; no turn runs yet. merge_back: merge it from `sourcePoint` into a related `targetThreadId` in the same project. status: its context transfers.",
+    "Use `fork` to copy a thread from `sourcePoint` (default latest stable run) into a new thread with the same setup. No turn runs yet. Use `status` to list context transfers. Omit `threadId` for this thread.",
   parameters: Schema.Struct({
-    action: Schema.Literals(["fork", "merge_back", "status"]),
+    action: Schema.Literals(["fork", "status"]),
     environmentId: OrchestratorMcpEnvironmentTarget,
     threadId: Schema.optional(ThreadId),
     sourcePoint: Schema.optional(OrchestrationV2ThreadForkSourcePoint),
-    targetThreadId: Schema.optional(ThreadId),
     title: Schema.optional(TrimmedNonEmptyString),
   }),
   success: Schema.Union([

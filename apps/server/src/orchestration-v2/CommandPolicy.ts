@@ -329,7 +329,7 @@ export interface CommandPolicyV2Shape {
   ) => Effect.Effect<void, CommandPolicyV2Error>;
   readonly ensureContextHandoff: (
     input: CapabilityCheckInput & {
-      readonly strategy: "fork_delta_context" | "delta_context" | "full_thread_summary";
+      readonly strategy: "delta_context" | "full_thread_summary";
     },
   ) => Effect.Effect<void, CommandPolicyV2Error>;
 }
@@ -458,10 +458,7 @@ const ensureContextHandoff: CommandPolicyV2Shape["ensureContextHandoff"] = (inpu
       ),
     );
   }
-  if (
-    (input.strategy === "fork_delta_context" || input.strategy === "delta_context") &&
-    !input.capabilities.context.supportsDeltaHandoff
-  ) {
+  if (input.strategy === "delta_context" && !input.capabilities.context.supportsDeltaHandoff) {
     return Effect.fail(
       unsupported(input, "context_handoff", "providerInstanceId does not support delta handoff"),
     );

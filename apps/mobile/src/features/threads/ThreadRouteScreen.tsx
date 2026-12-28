@@ -134,14 +134,12 @@ import type {
   ThreadStructure,
   ThreadStructureVisibleTurnItem,
 } from "@supaterm/client-runtime/state/models";
-import { resolveMergeBackTargetThreadId } from "@supaterm/client-runtime/state/thread-relationships";
 import { resolveProjectDisplayTitle } from "@supaterm/client-runtime/state/project-grouping";
 import { scratchProjectDefaultLabel } from "@supaterm/client-runtime/state/scratch-project-title";
 import {
   type EnvironmentProject,
   SYNCING_SHOW_DELAY_MS,
 } from "@supaterm/client-runtime/state/shell";
-import { resolveLatestMergeBackRun } from "@supaterm/client-runtime/state/thread-workflows";
 import { workspacePreparationRetryRunIds } from "@supaterm/client-runtime/state/turn-item-presentation";
 import { useAtomValue } from "@effect/atom-react";
 import {
@@ -187,7 +185,6 @@ import {
   useAndroidWorkspaceBack,
   useWorkspaceBackNavigation,
 } from "../layout/workspace/useAndroidWorkspaceNavigation";
-import { useSelectWorkspaceDetail } from "../layout/workspace/useSelectWorkspaceDetail";
 import { ThreadInspectorHeader, type ThreadInspectorPresentation } from "./thread-inspector-header";
 import { InspectorContentScope, ThreadInspectorPreview } from "./thread-inspector-preview";
 import { useThreadStatusAnnouncements } from "./useThreadStatusAnnouncements";
@@ -866,9 +863,6 @@ function ThreadRouteContent(
     selectRetryablePreparation,
   );
   const detailHistory = useSelectedThreadDetailHistory();
-  const mergeBackTargetThreadId = resolveMergeBackTargetThreadId(selectedThreadDetail);
-  const mergeBackRun =
-    selectedThreadDetail === null ? null : resolveLatestMergeBackRun(selectedThreadDetail);
   const selectedThreadDetailWorktreePath = selectedThreadDetail?.thread.worktreePath ?? null;
   const selectedThreadDetailHasPreparingRun =
     selectedThreadDetail?.runs.some((run) => run.status === "preparing") ?? false;
@@ -1038,36 +1032,7 @@ function ThreadRouteContent(
     );
   };
   const navigation = useNavigation();
-  const selectDetail = useSelectWorkspaceDetail();
   const openPullRequest = useOpenPullRequest();
-  const mergeBack = useAtomCommand(threadEnvironment.mergeBack, "merge thread back");
-  const mergeBackBusyRef = useRef(false);
-  const handleMergeBack = async () => {
-    if (
-      mergeBackBusyRef.current ||
-      !selectedThread ||
-      mergeBackTargetThreadId === null ||
-      mergeBackRun === null
-    ) {
-      return;
-    }
-    mergeBackBusyRef.current = true;
-    const result = await mergeBack({
-      environmentId: selectedThread.environmentId,
-      input: {
-        sourceThreadId: selectedThread.id,
-        targetThreadId: mergeBackTargetThreadId,
-        runId: mergeBackRun.id,
-        creationSource: "mobile",
-      },
-    });
-    mergeBackBusyRef.current = false;
-    if (result._tag !== "Success") return;
-    selectDetail({
-      name: "Thread",
-      params: { environmentId: selectedThread.environmentId, threadId: mergeBackTargetThreadId },
-    });
-  };
   const params = props.route.params ?? {};
   const environmentIdRaw = firstRouteParam(params.environmentId);
   const environmentId = environmentIdRaw ? EnvironmentId.make(environmentIdRaw) : null;
@@ -1473,10 +1438,6 @@ function ThreadRouteContent(
     threadId: threadId ?? "",
     onOpenFilesInspector: selectedThreadCwd !== null ? handleOpenFilesInspector : undefined,
     onOpenGitInspector: handleOpenGitInspector,
-    onMergeBack:
-      mergeBackTargetThreadId !== null && mergeBackRun !== null
-        ? () => void handleMergeBack()
-        : undefined,
     currentBranch: selectedThread?.branch ?? null,
     tracksRepositories: (selectedThreadProject?.trackedFolders?.length ?? 0) > 0,
     gitStatus: gitStatus.data,

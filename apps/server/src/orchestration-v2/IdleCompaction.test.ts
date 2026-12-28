@@ -185,7 +185,6 @@ function records(
     ],
     runtimeRequests: [],
     turnItems: [],
-    contextTransfers: [],
   };
 }
 

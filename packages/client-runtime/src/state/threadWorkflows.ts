@@ -3,7 +3,6 @@ import {
   isCompactionCommandMessage,
   isForkableSourceRunStatus,
   isOrchestrationV2RunInProgress,
-  isOrchestrationV2RunInterruptible,
   latestForkableRun,
   type OrchestrationV2ProviderCapabilities,
 } from "@supaterm/contracts/orchestrationV2";
@@ -11,12 +10,7 @@ import { copySorted } from "@supaterm/shared/Array";
 import { isSlashCommand } from "@supaterm/shared/composerTrigger";
 
 import { compactionBlocksSteering } from "./composerDispatch.ts";
-import {
-  type ThreadOutline,
-  type ThreadStructure,
-  type ThreadStructureRuntime,
-  threadRuntimeIsUnsettled,
-} from "./models.ts";
+import { type ThreadOutline, type ThreadStructure } from "./models.ts";
 import { msg, mSource } from "gt-i18n";
 import type { M } from "gt-i18n";
 
@@ -28,8 +22,6 @@ type ProviderSessionSource = Pick<
   Projection,
   "thread" | "runs" | "providerThreads" | "providerSessions"
 >;
-
-const MERGE_BACK_RUN_STATUSES = new Set<Run["status"]>(["waiting", "completed"]);
 
 export interface QueuedThreadRun {
   readonly run: Run;
@@ -75,70 +67,12 @@ export function resolveThreadForkSource(projection: {
     : null;
 }
 
-/**
- * A successfully finished provider turn remains in `waiting` while its
- * checkpoint is captured. Keep that newest turn available for merge-back
- * instead of falling through to an older fully checkpointed run.
- */
-export function resolveLatestMergeBackRun(projection: Pick<Projection, "runs">): Run | null {
-  const latestProviderFinishedRun = projection.runs.reduce<Run | null>(
-    (latest, run) =>
-      MERGE_BACK_RUN_STATUSES.has(run.status) && (latest === null || run.ordinal > latest.ordinal)
-        ? run
-        : latest,
-    null,
-  );
-  if (latestProviderFinishedRun === null) return null;
-
-  const hasNewerActiveRun = projection.runs.some(
-    (run) =>
-      run.ordinal > latestProviderFinishedRun.ordinal &&
-      isOrchestrationV2RunInterruptible(run.status),
-  );
-  return hasNewerActiveRun ? null : latestProviderFinishedRun;
-}
-
-export function resolvePendingMergeBackSourceId(
-  projection: Pick<Projection, "contextTransfers" | "thread"> | null,
-) {
-  return (
-    projection?.contextTransfers.findLast(
-      (transfer) =>
-        transfer.type === "merge_back" &&
-        transfer.status === "pending" &&
-        transfer.error === null &&
-        transfer.targetThreadId === projection.thread.id,
-    )?.sourceThreadId ?? null
-  );
-}
-
 export const QUEUED_MESSAGE_ALREADY_NEXT = {
   title: msg("This message runs next"),
   description: msg(
     "Skills and commands need their own turn, so it starts when the current one ends.",
   ),
 };
-
-export function pendingMergeBackMessage(title: string | null, resolve: M) {
-  return title
-    ? resolve(msg`Next message includes “${{ title }}”`)
-    : resolve(msg("Your next message includes context from another thread"));
-}
-
-export function sideChatBringBackBlockedReason(
-  input: {
-    readonly canOperate: boolean;
-    readonly parentRuntime: ThreadStructureRuntime | null | undefined;
-    readonly mergeRun: Run | null;
-  },
-  resolve: M = mSource,
-) {
-  if (!input.canOperate) return resolve(msg("This connection cannot change threads."));
-  // A pending merge-back would fail the main thread's queued message, so the server refuses it.
-  if (threadRuntimeIsUnsettled(input.parentRuntime))
-    return resolve(msg("Available when the main thread is idle."));
-  return input.mergeRun === null ? resolve(msg("Available after a finished reply.")) : null;
-}
 
 function resolveThreadProviderSession(
   projection: ProviderSessionSource,

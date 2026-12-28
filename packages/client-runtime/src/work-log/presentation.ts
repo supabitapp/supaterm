@@ -931,7 +931,6 @@ function summaryActionPriority(action: ToolGroupAction | SupatermMcpToolSummaryA
     case "schedule-run":
     case "thread-configure":
     case "thread-fork":
-    case "thread-merge":
     case "thread-organize":
     case "thread-update":
     case "queue-edit":
