@@ -4,6 +4,7 @@ import type {
   SidebarThreadGrouping,
   SidebarProjectGroupingMode,
 } from "@supaterm/contracts/settings";
+import { useThreadDoneNavigation } from "../threads/useThreadDoneNavigation";
 import { useThreadList, useThreadListSnoozePresets } from "../threads/useThreadList";
 import { useSidebarRowThreadKey } from "../threads/useSidebarRowThreadKey";
 import { useContentTopInset } from "../../components/ui/useBarInset";
@@ -519,6 +520,7 @@ export function HomeScreen(props: HomeScreenProps) {
   const {
     layout: threadListLayout,
     items: threadListItems,
+    readNavigationRows,
     contentOnlyThreadKeys,
     olderDoneShelf,
     olderDoneFailed,
@@ -556,6 +558,7 @@ export function HomeScreen(props: HomeScreenProps) {
     doneShelfExpanded,
     selectedThreadKey,
   });
+  useThreadDoneNavigation(readNavigationRows);
   // Called as `props.onSelectThread(...)`, the compiler would cache this handler on the whole
   // props object, which is new on every render of Home's parent.
   const { onSelectThread } = props;

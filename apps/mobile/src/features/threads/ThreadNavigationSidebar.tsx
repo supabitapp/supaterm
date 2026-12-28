@@ -2,6 +2,7 @@ import { useLinkedEnvironments } from "../../state/peerLinks";
 import { createListedThreadGroupsCache } from "@supaterm/client-runtime/state/thread-groups";
 import { useActiveNewTask } from "../../state/active-new-task";
 import { ThreadUndoNotice } from "../home/ThreadUndoNotice";
+import { useThreadDoneNavigation } from "./useThreadDoneNavigation";
 import { useThreadList, useThreadListSnoozePresets } from "./useThreadList";
 import { useSidebarRowThreadKey } from "./useSidebarRowThreadKey";
 import { useAndroidControlSizing } from "../../components/ui/useAndroidControlSizing";
@@ -354,6 +355,7 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
   const pendingOrder = usePendingThreadOrder();
   const {
     items: listItems,
+    readNavigationRows,
     contentOnlyThreadKeys,
     olderDoneShelf,
     olderDoneFailed,
@@ -391,6 +393,7 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
     doneShelfExpanded,
     selectedThreadKey,
   });
+  useThreadDoneNavigation(readNavigationRows);
   const visibleThreads = listItems.flatMap((item) =>
     item.type === "list-thread" ? [item.item.thread] : [],
   );
