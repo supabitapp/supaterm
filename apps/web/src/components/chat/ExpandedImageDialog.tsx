@@ -11,6 +11,7 @@ import {
 import { useOwnerWindow } from "~/lib/ownerWindow";
 import { cn } from "~/lib/utils";
 import { Button } from "../ui/button";
+import { Spinner } from "../ui/spinner";
 import { Dialog, DialogPopup, DialogTitle } from "../ui/dialog";
 import type { ExpandedImageItem, ExpandedImagePreview } from "./ExpandedImagePreview";
 import { resolveExternalWebLinkHost } from "./externalLinkContextMenu";
@@ -129,6 +130,9 @@ export const ExpandedImageDialog = memo(function ExpandedImageDialog({
 }: ExpandedImageDialogProps) {
   const gt = useGT();
   const [imageOffset, setImageOffset] = useState(0);
+  const [loaded, setLoaded] = useState<ReadonlyMap<ExpandedImageItem, ExpandedImageItem>>(
+    () => new Map(),
+  );
   const [failedImageSrc, setFailedImageSrc] = useState<string | null>(null);
   const zoomableImageRef = useRef<ZoomableImageHandle>(null);
   const [editing, setEditing] = useState(false);
@@ -156,7 +160,8 @@ export const ExpandedImageDialog = memo(function ExpandedImageDialog({
   const imageCount = preview.images.length;
   const index =
     imageCount > 0 ? (((preview.index + imageOffset) % imageCount) + imageCount) % imageCount : 0;
-  const previewItem = preview.images[index];
+  const page = preview.images[index];
+  const previewItem = page && (loaded.get(page) ?? page);
   const editedImage = editedImages[index];
   const item =
     previewItem && editedImage
@@ -211,6 +216,17 @@ export const ExpandedImageDialog = memo(function ExpandedImageDialog({
       exitEdit();
     }
     setImageOffset((current) => current + direction);
+    const next = preview.images[(index + direction + imageCount) % imageCount];
+    if (!next?.load || loaded.has(next)) return;
+    setLoaded((current) => new Map(current).set(next, next));
+    void next
+      .load()
+      .catch(() => null)
+      .then((resolved) => {
+        setLoaded((current) =>
+          new Map(current).set(next, resolved ?? { name: next.name, src: null }),
+        );
+      });
   };
 
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
@@ -369,6 +385,10 @@ export const ExpandedImageDialog = memo(function ExpandedImageDialog({
             </div>
             {item.type === "video" ? (
               <ExpandedVideo key={index} item={item} />
+            ) : item.load ? (
+              <div className={EXPANDED_MEDIA_STATE_CLASS_NAME}>
+                <Spinner size="lg" />
+              </div>
             ) : imageUnavailable ? (
               <ExpandedMediaFailure>
                 <p>
@@ -381,6 +401,7 @@ export const ExpandedImageDialog = memo(function ExpandedImageDialog({
             ) : (
               <ZoomableImage
                 ref={zoomableImageRef}
+                onSwipe={imageCount > 1 && !editing ? navigateImage : undefined}
                 key={`${index}:${imageSrc}`}
                 src={imageSrc}
                 name={item.name}

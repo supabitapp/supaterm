@@ -59,6 +59,7 @@ export function ZoomableImage({
   name,
   mimeType,
   onError,
+  onSwipe,
   overlay,
   ref,
 }: {
@@ -66,6 +67,7 @@ export function ZoomableImage({
   name: string;
   mimeType?: string | undefined;
   onError: () => void;
+  onSwipe?: ((direction: -1 | 1) => void) | undefined;
   overlay?: ReactNode;
   ref?: Ref<ZoomableImageHandle>;
 }) {
@@ -94,6 +96,8 @@ export function ZoomableImage({
     left: number;
     top: number;
   } | null>(null);
+  const swipeRef = useRef<{ x: number; y: number; time: number } | null>(null);
+  const canSwipe = onSwipe && zoom === 1 && !overlay;
   const suppressClickRef = useRef(false);
   const [dragging, setDragging] = useState(false);
   // In short windows, move the image down to make room for the toolbar without shrinking it as much.
@@ -194,7 +198,10 @@ export function ZoomableImage({
         aria-label={gt`${{ name }}, zoomable image`}
         aria-description={gt`Click to zoom in or return to fit. Pinch or Ctrl+scroll to zoom, scroll or drag to pan. Use Enter to toggle zoom, plus or minus to zoom, and 0 to fit.`}
         tabIndex={0}
-        className="max-w-[var(--media-width)] overflow-auto overscroll-contain rounded-lg bg-background shadow-2xl ring-1 ring-border/70 outline-none focus-visible:outline-2 focus-visible:outline-solid focus-visible:-outline-offset-2 focus-visible:outline-ring"
+        className={cn(
+          "max-w-[var(--media-width)] overflow-auto overscroll-contain rounded-lg bg-background shadow-2xl ring-1 ring-border/70 outline-none focus-visible:outline-2 focus-visible:outline-solid focus-visible:-outline-offset-2 focus-visible:outline-ring",
+          canSwipe && "[touch-action:pan-y_pinch-zoom]",
+        )}
         style={{
           width: width || undefined,
           height: height || undefined,
@@ -220,6 +227,33 @@ export function ZoomableImage({
           } else if (event.key === "0") {
             event.preventDefault();
             changeZoom(1);
+          }
+        }}
+        onTouchStart={(event) => {
+          const touch = event.touches[0];
+          swipeRef.current =
+            canSwipe &&
+            event.touches.length === 1 &&
+            touch &&
+            (view.visualViewport?.scale ?? 1) === 1
+              ? { x: touch.clientX, y: touch.clientY, time: event.timeStamp }
+              : null;
+        }}
+        onTouchEnd={(event) => {
+          const start = swipeRef.current;
+          swipeRef.current = null;
+          const touch = event.changedTouches[0];
+          if (!start || !touch || !canSwipe) return;
+          const dx = touch.clientX - start.x;
+          const dy = touch.clientY - start.y;
+          const distance = Math.abs(dx);
+          if (distance <= Math.abs(dy) || distance < 24) return;
+          suppressClickRef.current = true;
+          if (
+            distance >= 0.2 * viewerSize.width ||
+            distance >= (event.timeStamp - start.time) * 0.5
+          ) {
+            onSwipe(dx < 0 ? 1 : -1);
           }
         }}
         onPointerDown={(event) => {

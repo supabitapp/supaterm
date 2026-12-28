@@ -10,6 +10,26 @@ import { filePreviewGallery, filePreviewKey } from "./filePreviewGallery";
 vi.mock("./uuid", () => ({}));
 
 describe("image preview groups", () => {
+  it("opens linked screenshots alongside embeds in message order", () => {
+    const images = messageImageGallery(
+      {
+        text: "[Before](/tmp/before.png) [Report](/tmp/report.md) ![Detail](/tmp/detail.jpg) [After][shot] and /tmp/final.png with `/tmp/extra.png`\n\n[shot]: /tmp/after.png",
+      },
+      {
+        environmentId: EnvironmentId.make("test"),
+        threadId: ThreadId.make("thread"),
+        workspaceRoot: null,
+      },
+    );
+    expect(images.map((image) => image.name)).toEqual([
+      "before.png",
+      "detail.jpg",
+      "after.png",
+      "final.png",
+      "extra.png",
+    ]);
+  });
+
   it.each([true])(
     "keeps one entry per image through upload and delivery (file: %s)",
     (fileBacked) => {

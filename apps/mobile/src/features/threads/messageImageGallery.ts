@@ -1,5 +1,6 @@
 import type { EnvironmentId, ThreadId } from "@supaterm/contracts/baseSchemas";
 import type { ChatAttachment } from "@supaterm/contracts/chatAttachment";
+import { inlineCodeFileLinkRegexFor } from "@supaterm/shared/markdownLinks";
 import { imageMimeType } from "@supaterm/shared/image";
 import type { FilePreviewItem } from "../../components/ui/FilePreviewModal.types";
 import { remoteAttachmentImageSource } from "../../lib/filePreviewGallery";
@@ -11,6 +12,7 @@ export function messageImageGallery(
   context: {
     environmentId: EnvironmentId;
     threadId: ThreadId;
+    windowsDrivePaths?: boolean | undefined;
     workspaceRoot: string | null | undefined;
   },
 ): FilePreviewItem[] {
@@ -19,7 +21,8 @@ export function messageImageGallery(
     if (attachment.type !== "image" && imageMimeType(attachment) === null) continue;
     images.push(remoteAttachmentImageSource(context.environmentId, attachment.id, attachment));
   }
-  for (const href of markdownImageSources(message.text)) {
+  const fileLink = inlineCodeFileLinkRegexFor(context.windowsDrivePaths);
+  for (const href of markdownImageSources(message.text, fileLink)) {
     const preview = resolveMarkdownMediaPreview(href, { ...context, imageEmbed: true });
     if (preview?.kind === "image") images.push(preview.source);
   }
