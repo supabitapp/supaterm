@@ -32,6 +32,19 @@ index f6913614a0fda2edb9a5ffc068d79ade82cb0e43..be861ec918a4d788b53d5cd77d11ab4b
    StrCmp "$R9" "true" \`$\{_t}\` \`$\{_f}\`
  !macroend
  !define ${variableName} \`"" ${variableName} ""\`
+diff --git a/scheme.json b/scheme.json
+--- a/scheme.json
++++ b/scheme.json
+@@ -979,7 +979,8 @@
+             "UDRO",
+             "UDRW",
+             "UDZO",
+-            "ULFO"
++            "ULFO",
++            "ULMO"
+           ],
+           "type": "string"
+         },
 diff --git a/templates/nsis/include/allowOnlyOneInstallerInstance.nsh b/templates/nsis/include/allowOnlyOneInstallerInstance.nsh
 index 7d08e55f5ddf70e51ebd965803d001561bca6d71..b2c978cf090eb55ebc1fc383a943598d3f001ea7 100644
 --- a/templates/nsis/include/allowOnlyOneInstallerInstance.nsh
