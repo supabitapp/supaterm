@@ -1487,23 +1487,6 @@ const SUPATERM_TOOL_SENTENCES: ReadonlyMap<string, SupatermToolSentence> = new M
     },
   ],
   [
-    "Merge\nMerging\nRequested a merge of\nthread context",
-    {
-      detail: ({ status }: { status: string }) =>
-        msg`${select(
-          { status },
-          {
-            inProgress: "Merging thread context",
-            completed: "Requested a merge of thread context",
-            failed: "Failed to merge thread context",
-            declined: "Declined to merge thread context",
-            stopped: "Stopped merging thread context",
-            other: "Merging thread context",
-          },
-        )}`,
-    },
-  ],
-  [
     "Search\nSearching\nSearched\nthread content",
     {
       detail: ({ status }: { status: string }) =>

@@ -58,7 +58,6 @@ export type ThreadGitMenuProps = {
   readonly gitOperationLabel: string | null;
   readonly onOpenFilesInspector?: () => void;
   readonly onOpenGitInspector?: () => void;
-  readonly onMergeBack?: () => void;
   readonly onPull: () => Promise<void>;
   readonly onRunAction: (input: GitActionRequestInput) => Promise<GitRunStackedActionResult | null>;
 };
@@ -416,17 +415,6 @@ export function useThreadGitMenuDefinition(props: ThreadGitMenuProps): AppBarMen
               : gt`Turn diffs and worktree changes`,
         onPress: model.openReview,
       },
-      ...(props.onMergeBack
-        ? [
-            {
-              id: "git-merge-back",
-              title: gt`Merge back to source`,
-              icon: PullRequestGlyph.merged,
-              subtitle: gt`Bring this thread's latest turn into its source`,
-              onPress: props.onMergeBack,
-            },
-          ]
-        : []),
       {
         id: "git-more",
         title: gt({ context: "menu item that opens more git actions" })`More`,

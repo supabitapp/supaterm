@@ -2,7 +2,7 @@ import { assert, describe, it } from "@effect/vitest";
 import { Provider, Story, Thread } from "../testkit/story/Story.ts";
 import { ProviderInstanceId } from "@supaterm/contracts/providerInstance";
 
-describe("Spec: Thread Fork, Side Chats & Merge Back", () => {
+describe("Spec: Thread Fork & Side Chats", () => {
   const story = Story.make({ name: "thread-fork", threadGroupsEnabled: true });
 
   it.effect(
@@ -336,48 +336,6 @@ describe("Spec: Thread Fork, Side Chats & Merge Back", () => {
         Story.when(Thread.unarchive(parent)),
         Story.projection(side, (p) => assert.isNull(p.thread.archivedAt)),
         Story.projection(archivedEarlier, (p) => assert.isNotNull(p.thread.archivedAt)),
-      );
-    },
-  );
-
-  it.effect(
-    "merges a fork's delta back into the parent's next turn and refuses conflicting pending merges",
-    () => {
-      const parent = Thread.ref("merge-parent");
-      const fork = Thread.ref("merge-fork");
-      const sibling = Thread.ref("merge-sibling");
-      return story(
-        Story.runningTurn(parent, "start feature"),
-        Story.emit(Provider.assistantMessage(parent, "Base implementation")),
-        Story.emit(Provider.turnCompleted(parent)),
-
-        Story.when(Thread.fork(parent, fork, { title: "Spike A" })),
-        Story.when(Thread.fork(parent, sibling, { title: "Spike B" })),
-        Story.when(Thread.send(fork, "prototype optimization")),
-        Story.call(Provider.forkThread, { threadId: fork }),
-        Story.succeed(Provider.forkThread),
-        Story.turnStarts(fork, "prototype optimization"),
-        Story.emit(Provider.assistantMessage(fork, "FORK_BENCHMARK_2X_FASTER")),
-        Story.emit(Provider.turnCompleted(fork)),
-
-        Story.when(Thread.send(sibling, "second prototype")),
-        Story.call(Provider.forkThread, { threadId: sibling }),
-        Story.succeed(Provider.forkThread),
-        Story.turnStarts(sibling, "second prototype"),
-        Story.emit(Provider.assistantMessage(sibling, "SIBLING_RESULT")),
-        Story.emit(Provider.turnCompleted(sibling)),
-
-        Story.when(Thread.mergeBack(fork, parent)),
-        Story.when(Thread.mergeBack(sibling, parent)),
-        Story.rejected("OrchestratorDispatchError", /already has pending context/),
-
-        Story.when(Thread.send(parent, "apply merged findings")),
-        Story.turnStarts(parent, /FORK_BENCHMARK_2X_FASTER[\s\S]*apply merged findings/),
-        Story.emit(Provider.turnCompleted(parent)),
-
-        Story.when(Thread.send(parent, "follow up without re-merge")),
-        Story.turnStarts(parent, "follow up without re-merge"),
-        Story.emit(Provider.turnCompleted(parent)),
       );
     },
   );

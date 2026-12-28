@@ -259,8 +259,6 @@
   "f901e7bef13c4a37": [["count", "plural", { "one": ["Versucht, ", ["count"], " Ausführung einer geplanten Aufgabe anzufordern"], "other": ["Versucht, ", ["count"], " Ausführungen geplanter Aufgaben anzufordern"] }]],
   "c500529ec3ebdd80": [["count", "plural", { "one": [["count"], " Thread-Fork angefordert"], "other": [["count"], " Thread-Forks angefordert"] }]],
   "c259139710e485b5": [["count", "plural", { "one": ["Versucht, ", ["count"], " Thread-Fork anzufordern"], "other": ["Versucht, ", ["count"], " Thread-Forks anzufordern"] }]],
-  "dc6af53d84b061d9": [["count", "plural", { "one": [["count"], " Kontextzusammenführung angefordert"], "other": [["count"], " Kontextzusammenführungen angefordert"] }]],
-  "397f3740c0212dad": [["count", "plural", { "one": ["Versucht, ", ["count"], " Kontextzusammenführung anzufordern"], "other": ["Versucht, ", ["count"], " Kontextzusammenführungen anzufordern"] }]],
   "46db66aa80b96c4f": [["count", "plural", { "one": [["count"], " Thread aktualisiert"], "other": [["count"], " Threads aktualisiert"] }]],
   "b1215f744749a6a1": [["count", "plural", { "one": ["Versucht, ", ["count"], " Thread zu aktualisieren"], "other": ["Versucht, ", ["count"], " Threads zu aktualisieren"] }]],
   "6e50bccd02e38b4f": [["count", "plural", { "one": [["count"], " eingereihte Nachricht gelesen"], "other": [["count"], " eingereihte Nachrichten gelesen"] }]],
@@ -1033,11 +1031,7 @@
   "87bf9917a9349f91": [["hours"], " Std. ", ["minutes"], " Min."],
   "eaa5179af33038f2": "Diese Nachricht läuft als Nächstes",
   "83054aaead6ee317": "Skills und Befehle brauchen eine eigene Runde. Sie startet, sobald die aktuelle endet.",
-  "5b853cb8f48ee8b4": ["Nächste Nachricht enthält „", ["title"], "“"],
-  "f864e9247ecd48fb": "Deine nächste Nachricht enthält Kontext aus einem anderen Thread",
   "e45dcf348dd8213e": "Diese Verbindung kann keine Threads ändern.",
-  "5469a6d5a9a022fa": "Verfügbar, wenn der Haupt-Thread inaktiv ist.",
-  "b5693089aafc77a2": "Verfügbar nach einer abgeschlossenen Antwort.",
   "7ac271fd763812bc": "Eingereihte Nachricht",
   "d01cbbcbbb3545c6": "Nach oben",
   "c91ec63c9409a518": "Ganz nach oben",
@@ -1982,20 +1976,6 @@
   "a9da49acd7d1e1d6": [
     ["status", "select", { "completed": "Fork dieses Threads angefordert", "declined": "Forken dieses Threads abgelehnt", "failed": "Dieser Thread konnte nicht geforkt werden", "inProgress": "Dieser Thread wird geforkt", "other": "Dieser Thread wird geforkt", "stopped": "Forken dieses Threads abgebrochen" }]
   ],
-  "2d72420ac8793d3f": [
-    [
-      "status",
-      "select",
-      {
-        "completed": "Zusammenführung des Thread-Kontexts angefordert",
-        "declined": "Zusammenführen des Thread-Kontexts abgelehnt",
-        "failed": "Thread-Kontext konnte nicht zusammengeführt werden",
-        "inProgress": "Thread-Kontext wird zusammengeführt",
-        "other": "Thread-Kontext wird zusammengeführt",
-        "stopped": "Zusammenführen des Thread-Kontexts abgebrochen"
-      }
-    ]
-  ],
   "0fcc836b691057f8": [
     [
       "status",
@@ -2366,7 +2346,6 @@
   "ebd4ab6ce2d5cbed": "Modelleinstellungen des Threads verwenden",
   "cacc8dd12438a3e0": "Thread-Übertragungen verwenden",
   "7f749da297b2a09d": "Diesen Thread forken",
-  "f1e708f4bc1674c2": "Thread-Kontext zusammenführen",
   "b8f026420851a65e": "Thread-Inhalte durchsuchen",
   "5f92fd5ae0997594": "Thread-Übertragungen lesen",
   "51dba0dc3fafe4af": "Thread organisieren",
@@ -5471,15 +5450,9 @@
   "448a473a21b0725a": "Kontextübergaben",
   "2f1833ad03b2c8e2": "Frühere Agenten",
   "f3867dc4375508d8": "Nebenchats",
-  "a5e8accd9ab1ecdd": "Zurückführen fehlgeschlagen",
   "4366cec76d6e7174": "Subagent konnte nicht gestoppt werden",
   "82da957e7e4f0b27": "Workflow konnte nicht gestoppt werden",
   "3daa5d03f9c75b28": [["relationship"], " in diesem Chat öffnen"],
-  "7816664d19416de2": ["In ", ["parentTitle"], " zurückführen"],
-  "4573882893fc6858": "In die Quellunterhaltung zurückführen",
-  "7de8abc5df9004cc": "Schließe einen Lauf in diesem Fork ab, bevor du ihn zurückführst",
-  "3e43ba38dc317506": ["Diese Unterhaltung in ", ["parentTitle"], " zurückführen"],
-  "74a75caba8d196d3": "Diese Unterhaltung in ihre Quelle zurückführen",
   "70072b424c800470": ["Subagent ", ["threadTitle"], " stoppen"],
   "89dbdb4e59a009c0": [{ "i": 1, "v": "v" }, " fehlgeschlagen"],
   "3237699bd13dd4bb": "Subagent stoppen",
@@ -12067,11 +12040,6 @@
   "3c58c176a397f977": "Passt die Helligkeit jeder SidePulse-Animation an",
   "bf5a60ebd7d8b29d": "Lichter",
   "796a410d89b46def": "Wird gerade angezeigt",
-  "9ce2ee375ccbe40c": "Zurückgeholt",
-  "3e055715618e55be": "Der Haupt-Thread erhält diesen Nebenchat mit deiner nächsten Nachricht dort.",
-  "158f7ab67a6e5a1c": "Der Nebenchat konnte nicht zurückgeholt werden",
-  "cb4e848637715bf2": "Gibt Kontext aus diesem Nebenchat an die nächste Nachricht des Haupt-Threads weiter.",
-  "b1f12d7165962520": "Zurückholen",
   "fb66d39aaa1fec32": ["Nebenchat ", ["title"], " öffnen, Genehmigung erforderlich"],
   "3ed6c4abd72e6b31": ["Nebenchat ", ["title"], " öffnen, Eingabe erforderlich"],
   "33b3a991b631fde5": ["Nebenchat ", ["title"], " öffnen"],

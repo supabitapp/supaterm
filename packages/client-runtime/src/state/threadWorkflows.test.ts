@@ -5,7 +5,6 @@ import type { OrchestrationV2ThreadProjection } from "@supaterm/contracts/orches
 import {
   canForkProjectedAssistantItem,
   deriveThreadQueueWorkflowState,
-  resolveLatestMergeBackRun,
   resolveThreadForkSource,
   queuedRunMoves,
   threadCanSteer,
@@ -645,32 +644,6 @@ describe("thread workflows", () => {
       }),
     ).toBe(false);
   });
-
-  it("merges the newest provider-finished run while checkpoint capture is pending", () => {
-    const projection = {
-      runs: [
-        { id: "newest-queued", status: "queued", ordinal: 3 },
-        { id: "older-completed", status: "completed", ordinal: 1 },
-        { id: "newest-finished", status: "waiting", ordinal: 2 },
-      ],
-    } as never;
-
-    expect(resolveLatestMergeBackRun(projection)?.id).toBe("newest-finished");
-  });
-
-  it.each(["running"] as const)(
-    "does not merge older history while a newer run is %s",
-    (status) => {
-      const projection = {
-        runs: [
-          { id: "older-completed", status: "completed", ordinal: 1 },
-          { id: "newer-active", status, ordinal: 2 },
-        ],
-      } as never;
-
-      expect(resolveLatestMergeBackRun(projection)).toBeNull();
-    },
-  );
 
   it("resolves queued run reorder targets for move up and move down", () => {
     const a = RunId.make("run-a");

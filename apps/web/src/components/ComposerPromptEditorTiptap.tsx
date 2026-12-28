@@ -63,10 +63,8 @@ import {
   useRef,
   useState,
   type KeyboardEvent as ReactKeyboardEvent,
-  type ReactNode,
   type RefObject,
 } from "react";
-import { useComposerPrefixWidget } from "./useComposerPrefixWidget";
 import { EditorContent, useEditor } from "@tiptap/react";
 
 import {
@@ -241,7 +239,6 @@ export interface ComposerPromptEditorProps {
   skills: ReadonlyArray<ServerProviderSkill>;
   disabled: boolean;
   workspaceUnavailable?: boolean;
-  prefix?: ReactNode;
   placeholder: string;
   /** Acts on the placeholder text, shown as its key after it. */
   placeholderAction?:
@@ -1368,7 +1365,6 @@ function ComposerPromptEditorTiptapInner(
     skills,
     disabled,
     workspaceUnavailable = false,
-    prefix,
     placeholder,
     placeholderAction,
     ariaLabel,
@@ -1734,7 +1730,6 @@ function ComposerPromptEditorTiptapInner(
     return true;
   };
 
-  const { decorations: prefixDecorations, portal: prefixPortal } = useComposerPrefixWidget(prefix);
   const editor = useEditor(
     {
       extensions: richText ? RICH_TEXT_EXTENSIONS : PLAIN_TEXT_EXTENSIONS,
@@ -1743,7 +1738,6 @@ function ComposerPromptEditorTiptapInner(
       enablePasteRules: false,
       editorProps: {
         attributes: editorAttributes,
-        decorations: prefixDecorations,
         handleDOMEvents: {
           // Chromium shares one document undo stack across inputs, so undoing past another field's
           // edits can fire historyUndo/historyRedo on an unfocused composer.
@@ -2234,8 +2228,8 @@ function ComposerPromptEditorTiptapInner(
   // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- pushes DOM attributes into the ProseMirror view before layout measurements read them
   useLayoutEffect(() => {
     if (!editor?.isInitialized || editor.isDestroyed) return;
-    editor.view.setProps({ attributes: editorAttributes, decorations: prefixDecorations });
-  }, [editor, editorAttributes, prefixDecorations]);
+    editor.view.setProps({ attributes: editorAttributes });
+  }, [editor, editorAttributes]);
 
   const readSnapshot = () => {
     const snapshot = snapshotRef.current;
@@ -2749,8 +2743,7 @@ function ComposerPromptEditorTiptapInner(
               onCopyCapture={(event) => handleCopyCut(event, false)}
               onCutCapture={(event) => handleCopyCut(event, true)}
             />
-            {prefixPortal}
-            {!prefix && isEmpty && contextRecords.size === 0 && placeholder ? (
+            {isEmpty && contextRecords.size === 0 && placeholder ? (
               <div
                 dir="auto"
                 className={cn(

@@ -55,7 +55,6 @@ import {
   forkThreadFromRun,
   promoteSideChat,
   markThreadUnread,
-  mergeThreadBack,
   promoteQueuedRun,
   reorderQueuedRun,
   resumeThreadQueue,
@@ -414,16 +413,6 @@ export function createThreadEnvironmentAtoms<R, E>(
     stopSession: threadCommand("stop-session", stopThreadSession),
     forkFromRun: threadCommand("fork-from-run", forkThreadFromRun, (input) => input.sourceThreadId),
     forkSideChat: threadCommand("fork-side-chat", forkSideChat, (input) => input.sourceThreadId),
-    mergeBack: createEnvironmentCommand(runtime, {
-      label: "environment-data:commands:thread:merge-back",
-      execute: mergeThreadBack,
-      scheduler,
-      concurrency: {
-        mode: "serial",
-        key: ({ environmentId, input }) =>
-          JSON.stringify([environmentId, input.sourceThreadId, input.targetThreadId]),
-      },
-    }),
     resumeThreadQueue: unlessQueueMoving(threadCommand("resume-queue", resumeThreadQueue)),
     promoteQueuedRun: unlessQueueMoving(threadCommand("promote-queued-run", promoteQueuedRun)),
     cancelQueuedRun: unlessQueueMoving(threadCommand("cancel-queued-run", cancelQueuedRun)),

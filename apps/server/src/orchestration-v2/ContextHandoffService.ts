@@ -76,19 +76,6 @@ export interface ContextHandoffServiceV2Shape {
     readonly items: ReadonlyArray<OrchestrationV2TurnItem>;
     readonly createdAt: DateTime.Utc;
   }) => Effect.Effect<OrchestrationV2ContextHandoff, ContextHandoffServiceV2Error>;
-  readonly prepareForkDelta: (input: {
-    readonly sourceThreadId: ThreadId;
-    readonly targetThreadId: ThreadId;
-    readonly targetRunId: RunId;
-    readonly transferId: OrchestrationV2ContextHandoff["transferId"];
-    readonly fromProviderThreadIds: ReadonlyArray<ProviderThreadId>;
-    readonly toProviderThreadId: ProviderThreadId;
-    readonly fromProviderInstanceId: ProviderInstanceId;
-    readonly toProviderInstanceId: ProviderInstanceId;
-    readonly coveredRunOrdinals: OrchestrationV2ContextHandoff["coveredRunOrdinals"];
-    readonly deltaItems: ReadonlyArray<OrchestrationV2TurnItem>;
-    readonly createdAt: DateTime.Utc;
-  }) => Effect.Effect<OrchestrationV2ContextHandoff, ContextHandoffServiceV2Error>;
   readonly prepareProviderHandoff: (input: {
     readonly threadId: ThreadId;
     readonly targetRunId: RunId;
@@ -151,7 +138,7 @@ export function visibleDeltaRunOrdinals(
 }
 
 /** Drops rolled-back runs and cancelled queued messages, which are not part of the conversation. */
-export function visibleConversationItems(
+function visibleConversationItems(
   projection: Pick<OrchestrationV2ThreadProjection, "runs" | "attempts">,
   items: ReadonlyArray<OrchestrationV2TurnItem>,
 ): ReadonlyArray<OrchestrationV2TurnItem> {
@@ -262,7 +249,7 @@ export const readForkHistoryItems = Effect.fn(
   return { runs: source.runs, items: [...inherited, ...own.items] };
 });
 
-function summarizeDeltaItem(item: OrchestrationV2TurnItem): string | null {
+function summarizeSideChatItem(item: OrchestrationV2TurnItem): string | null {
   switch (item.type) {
     case "user_message":
       return `- User: ${compactText(item.text)}`;
@@ -281,32 +268,11 @@ function summarizeDeltaItem(item: OrchestrationV2TurnItem): string | null {
   }
 }
 
-function makeForkDeltaSummary(input: {
-  readonly sourceThreadId: ThreadId;
-  readonly targetThreadId: ThreadId;
-  readonly coveredRunOrdinals: OrchestrationV2ContextHandoff["coveredRunOrdinals"];
-  readonly deltaItems: ReadonlyArray<OrchestrationV2TurnItem>;
-}): string {
-  const itemLines = input.deltaItems.flatMap((item) => {
-    const line = summarizeDeltaItem(item);
-    return line === null ? [] : [line];
-  });
-  return [
-    "Merge-back context from forked conversation.",
-    `Source thread: ${input.sourceThreadId}`,
-    `Target thread: ${input.targetThreadId}`,
-    `Covered fork runs: ${input.coveredRunOrdinals.from}-${input.coveredRunOrdinals.to}`,
-    "",
-    "Fork delta:",
-    ...(itemLines.length === 0 ? ["- No user-visible delta items."] : itemLines),
-  ].join("\n");
-}
-
 const SIDE_CHAT_CONTEXT_MAX_CHARS = 8_000;
 
 const SIDE_CHAT_DIGEST_PAGE_SIZE = 32;
 
-/** The item types `summarizeDeltaItem` renders. */
+/** The item types `summarizeSideChatItem` renders. */
 const SIDE_CHAT_DIGEST_TYPES = [
   "user_message",
   "assistant_message",
@@ -342,7 +308,7 @@ export const readSideChatDigest = Effect.fn("orchestrationV2.contextHandoff.read
         before,
       });
       for (const item of visibleConversationItems(source, page)) {
-        const line = summarizeDeltaItem(item);
+        const line = summarizeSideChatItem(item);
         if (line === null) continue;
         // A truncated line is a V8 slice that keeps the item's whole text alive. The copy lets the
         // page go, so large messages do not pile up across pages.
@@ -378,7 +344,7 @@ export function makeSideChatContext(input: {
     SIDE_CHAT_CONTEXT_MAX_CHARS - [framing, "", header, truncated, "", footer].join("\n").length;
   for (let index = input.digest.length - 1; index >= 0; index--) {
     const item = input.digest[index]!;
-    const line = typeof item === "string" ? item : summarizeDeltaItem(item);
+    const line = typeof item === "string" ? item : summarizeSideChatItem(item);
     if (line === null) continue;
     if (line.length + 1 > remaining) {
       omitted = true;
@@ -727,83 +693,6 @@ const makeContextHandoffService = Effect.fn("orchestrationV2.ContextHandoffServi
       },
     );
 
-    const prepareForkDelta = Effect.fn("orchestrationV2.contextHandoff.prepareForkDelta")(
-      function* (input: {
-        readonly sourceThreadId: ThreadId;
-        readonly targetThreadId: ThreadId;
-        readonly targetRunId: RunId;
-        readonly transferId: OrchestrationV2ContextHandoff["transferId"];
-        readonly fromProviderThreadIds: ReadonlyArray<ProviderThreadId>;
-        readonly toProviderThreadId: ProviderThreadId;
-        readonly fromProviderInstanceId: ProviderInstanceId;
-        readonly toProviderInstanceId: ProviderInstanceId;
-        readonly coveredRunOrdinals: OrchestrationV2ContextHandoff["coveredRunOrdinals"];
-        readonly deltaItems: ReadonlyArray<OrchestrationV2TurnItem>;
-        readonly createdAt: DateTime.Utc;
-      }) {
-        const handoffId = yield* idAllocator.allocate
-          .contextHandoff({
-            threadId: input.targetThreadId,
-            fromProviderInstanceId: input.fromProviderInstanceId,
-            toProviderInstanceId: input.toProviderInstanceId,
-          })
-          .pipe(
-            Effect.mapError(
-              (cause) =>
-                new ContextHandoffPrepareError({
-                  threadId: input.targetThreadId,
-                  targetRunId: input.targetRunId,
-                  fromProviderThreadIds: Array.from(input.fromProviderThreadIds),
-                  toProviderThreadId: input.toProviderThreadId,
-                  cause,
-                }),
-            ),
-          );
-        const coverage = handoffCoverage({
-          threadId: input.sourceThreadId,
-          coveredRunOrdinals: input.coveredRunOrdinals,
-          items: input.deltaItems,
-        });
-        const commented = new Map<string, OrchestrationV2TurnItem>();
-        const selected = selectHistory({
-          messages: input.deltaItems.flatMap((item) => {
-            const message = historicalMessage(
-              limitCommandOutput(withContextSources(item, attachmentsDir)),
-            );
-            if (message === null) return [];
-            if (hasAttachedContext(item)) commented.set(item.id, item);
-            return [message];
-          }),
-          ...attachedFrom(commented, excerptChars),
-          coverage,
-          budget: historyBudget,
-        });
-        observe?.("handoff", input.deltaItems, selected.messages);
-        return {
-          id: handoffId,
-          transferId: input.transferId,
-          threadId: input.targetThreadId,
-          targetRunId: input.targetRunId,
-          fromProviderThreadIds: Array.from(input.fromProviderThreadIds),
-          toProviderThreadId: input.toProviderThreadId,
-          coveredRunOrdinals: input.coveredRunOrdinals,
-          strategy: "fork_delta_summary",
-          status: "ready",
-          summaryMessageId: null,
-          summaryText: makeForkDeltaSummary(input),
-          history: {
-            messages: selected.messages,
-            coverage,
-            omittedItems: selected.omittedItems,
-            omittedItemIds: selected.omittedItemIds,
-          },
-          createdByProviderInstanceId: null,
-          createdAt: input.createdAt,
-          updatedAt: input.createdAt,
-        } satisfies OrchestrationV2ContextHandoff;
-      },
-    );
-
     const prepareProviderHandoff = Effect.fn(
       "orchestrationV2.contextHandoff.prepareProviderHandoff",
     )(function* (input: {
@@ -953,7 +842,6 @@ const makeContextHandoffService = Effect.fn("orchestrationV2.ContextHandoffServi
 
     return ContextHandoffServiceV2.of({
       prepareLegacyImport,
-      prepareForkDelta,
       prepareProviderHandoff,
       prepareSideChatContext,
     });

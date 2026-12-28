@@ -415,9 +415,6 @@ export const layer: Layer.Layer<ProjectionMaintenanceV2, never, SqlClient.SqlCli
       };
     });
 
-    // A run fork shows its source's history without copying it, through any chain of forks, and a
-    // pending merge-back still reads its source. Such a deleted thread keeps its content until
-    // every live thread that shows it is deleted too.
     const purgeableThreads = (deletedThreadId: ThreadId | undefined) =>
       sql<{
         readonly thread_id: string;

@@ -257,52 +257,28 @@ export const layer = McpToolAccess.toLayer(ThreadToolkit, {
         };
       }),
     ),
-    McpToolAccess.either(
-      (input) => input.action === "merge_back",
-      McpToolAccess.writesThreads(
-        (input) => [input.threadId, input.targetThreadId],
-        (input) =>
-          Effect.gen(function* () {
-            const targetThreadId = yield* required(input.targetThreadId, "targetThreadId");
-            const { threads, projection } = yield* readThread(input.threadId);
-            yield* readThread(targetThreadId);
-            const result = yield* threads
-              .dispatch({
-                type: "thread.merge_back",
-                commandId: yield* newCommandId(),
-                sourceThreadId: projection.thread.id,
-                targetThreadId,
-                sourcePoint: input.sourcePoint ?? { type: "latest_stable" },
-                createdBy: "agent",
-                creationSource: "mcp",
-              })
-              .pipe(Effect.mapError(dispatchFailure));
-            return { sequence: result.sequence, targetThreadId };
-          }),
-      ),
-      McpToolAccess.forksThreads(
-        (input) => [input.threadId],
-        (input) =>
-          Effect.gen(function* () {
-            const { threads, projection } = yield* readThread(input.threadId);
-            const commandId = yield* newCommandId();
-            const targetThreadId = ThreadId.make(`${commandId}:fork`);
-            const title = firstLineTitle(input.title);
-            const result = yield* threads
-              .dispatch({
-                type: "thread.fork",
-                commandId,
-                sourceThreadId: projection.thread.id,
-                targetThreadId,
-                sourcePoint: input.sourcePoint ?? { type: "latest_stable" },
-                ...(title === undefined ? {} : { title }),
-                createdBy: "agent",
-                creationSource: "mcp",
-              })
-              .pipe(Effect.mapError(dispatchFailure));
-            return { sequence: result.sequence, targetThreadId };
-          }),
-      ),
+    McpToolAccess.forksThreads(
+      (input) => [input.threadId],
+      (input) =>
+        Effect.gen(function* () {
+          const { threads, projection } = yield* readThread(input.threadId);
+          const commandId = yield* newCommandId();
+          const targetThreadId = ThreadId.make(`${commandId}:fork`);
+          const title = firstLineTitle(input.title);
+          const result = yield* threads
+            .dispatch({
+              type: "thread.fork",
+              commandId,
+              sourceThreadId: projection.thread.id,
+              targetThreadId,
+              sourcePoint: input.sourcePoint ?? { type: "latest_stable" },
+              ...(title === undefined ? {} : { title }),
+              createdBy: "agent",
+              creationSource: "mcp",
+            })
+            .pipe(Effect.mapError(dispatchFailure));
+          return { sequence: result.sequence, targetThreadId };
+        }),
     ),
   ),
   supaterm_thread_configure: McpToolAccess.either(

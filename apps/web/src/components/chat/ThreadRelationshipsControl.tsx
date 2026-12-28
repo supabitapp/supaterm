@@ -7,7 +7,6 @@ import { ThreadDetailsSection } from "./ThreadDetailsSection";
 import { CollapsibleSectionHeader, SectionHeaderStatus } from "../ui/collapsible-section-header";
 import { Collapsible, CollapsiblePanel } from "../ui/collapsible";
 import { SubagentTooltipContent } from "./SubagentTooltipContent";
-import { PullRequestGlyph } from "../pullRequest/pullRequestIcons";
 import { scopedThreadKey, scopeThreadRef } from "@supaterm/client-runtime/environment";
 import {
   deriveWorkflowGroups,
@@ -21,13 +20,11 @@ import {
   isParentThreadRelationship,
   threadRelationshipRowStatus,
   orderWebThreadLineageRows,
-  resolveMergeBackTargetThreadId,
   selectLatestSubagentsByChildThread,
   type ThreadRelationshipEdge,
   type ThreadRelationshipWalkRow,
 } from "@supaterm/client-runtime/state/thread-relationships";
 import { isPreferredRemoteSubagent } from "@supaterm/client-runtime/state/thread-subagents";
-import { resolveLatestMergeBackRun } from "@supaterm/client-runtime/state/thread-workflows";
 import { AuthOrchestrationOperateScope } from "@supaterm/contracts/auth";
 import { NodeId, type EnvironmentId, type ThreadId } from "@supaterm/contracts/baseSchemas";
 import type { ScopedThreadRef } from "@supaterm/contracts/environment";
@@ -98,11 +95,7 @@ import { Tooltip, TooltipPopup, TooltipProvider, TooltipTrigger } from "../ui/to
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { toastManager } from "../ui/toast";
 import { Spinner } from "../ui/spinner";
-import {
-  THREAD_DETAILS_PANEL_SPLIT_GROUP_CLASS,
-  THREAD_DETAILS_PANEL_SPLIT_SEPARATOR_CLASS,
-  THREAD_DETAILS_PANEL_ROW_HEIGHT_CLASS,
-} from "./threadDetailsPanelStyles";
+import { THREAD_DETAILS_PANEL_ROW_HEIGHT_CLASS } from "./threadDetailsPanelStyles";
 import { msg, T, useGT, useMessages, Var } from "gt-react";
 import type { MessageResolver } from "../../i18n/messages";
 
@@ -563,14 +556,11 @@ export const ThreadRelationshipsPanel = memo(function ThreadRelationshipsPanel(p
   const parentProjection = useQuietThreadProjection(parentRef)?.projection;
   const openSideThread = useOpenSideThread();
   const trigger = useSideThreadTrigger();
-  const mergeBack = useAtomCommand(threadEnvironment.mergeBack);
   const interruptTurn = useOrchestrationCommand(threadEnvironment.interruptTurn);
   const stopWorkflowCommand = useAtomCommand(orchestrationEnvironment.stopWorkflow);
   const canOperateWorkflow = useAtomValue(
     orchestrationEnvironment.stopWorkflow.permissionAtom(props.environmentId),
   );
-  const [isMerging, setIsMerging] = useState(false);
-  const mergeErrorToastId = useRef<string | null>(null);
   const [stoppingId, setStoppingId] = useState<string | null>(null);
   const [expandedPreviousKey, setExpandedPreviousKey] = useState<string | null>(null);
   const threadScopeKey = scopedThreadKey(ref);
@@ -629,13 +619,10 @@ export const ThreadRelationshipsPanel = memo(function ThreadRelationshipsPanel(p
     graph.nodes.get(row.threadId)?.missing === true &&
     (row.edge.kind !== "subagent" || isParentThreadRelationship(row.edge, props.threadId));
   const currentProject = projects.find((project) => project.id === currentThread?.projectId);
-  const latestMergeBackRun = projection === null ? null : resolveLatestMergeBackRun(projection);
-  const mergeTargetThreadId = resolveMergeBackTargetThreadId(projection);
   const relationshipRows = orderWebThreadLineageRows({
     graph,
     rows: immediateThreadRelationships(graph, props.threadId),
     currentThreadId: props.threadId,
-    mergeTargetThreadId,
   })
     .filter((row) => !isHiddenRelation(row.threadId) && !isHiddenUnloadedRelation(row))
     .map((row) => {
@@ -647,7 +634,6 @@ export const ThreadRelationshipsPanel = memo(function ThreadRelationshipsPanel(p
       const status = workflowGroup?.workflow.status ?? threadRelationshipRowStatus(graph, row);
       return status === row.edge.status ? row : { ...row, edge: { ...row.edge, status } };
     });
-  const canMerge = mergeTargetThreadId !== null && latestMergeBackRun !== null;
   // The parent keeps a record of an agent whose thread is gone; the title lookup below tells a
   // deleted thread from one archived since the archived snapshot was read.
   const isAgentWithoutThread = ({ threadId, edge }: ThreadRelationshipWalkRow) =>
@@ -835,32 +821,6 @@ export const ThreadRelationshipsPanel = memo(function ThreadRelationshipsPanel(p
     });
   };
 
-  const merge = async () => {
-    if (!latestMergeBackRun || mergeTargetThreadId === null || isMerging) return;
-    if (mergeErrorToastId.current !== null) {
-      toastManager.close(mergeErrorToastId.current);
-      mergeErrorToastId.current = null;
-    }
-    setIsMerging(true);
-    const result = await mergeBack({
-      environmentId: props.environmentId,
-      input: {
-        sourceThreadId: props.threadId,
-        targetThreadId: mergeTargetThreadId,
-        runId: latestMergeBackRun.id,
-      },
-    });
-    setIsMerging(false);
-    if (result._tag === "Failure") {
-      mergeErrorToastId.current = toastManager.add({
-        type: "error",
-        title: gt`Could not merge back`,
-      });
-      return;
-    }
-    openThread(mergeTargetThreadId, "main");
-  };
-
   const stopSubagent = async (
     childThreadId: ThreadId,
     agent: Pick<OrchestrationV2Subagent, "id" | "threadId">,
@@ -889,13 +849,6 @@ export const ThreadRelationshipsPanel = memo(function ThreadRelationshipsPanel(p
       toastManager.add({ type: "error", title: gt`Could not stop workflow` });
     }
   };
-
-  const parentTitle =
-    mergeTargetThreadId === null
-      ? null
-      : isHiddenRelation(mergeTargetThreadId)
-        ? null
-        : (graph.nodes.get(mergeTargetThreadId)?.thread?.title ?? null);
 
   return (
     <TooltipProvider>
@@ -951,7 +904,6 @@ export const ThreadRelationshipsPanel = memo(function ThreadRelationshipsPanel(p
                   node?.thread ??
                   null;
                 const isSubagent = edge.kind === "subagent";
-                const isMergeTarget = threadId === mergeTargetThreadId;
                 const isParent = isParentThreadRelationship(edge, props.threadId);
                 const rowStatus =
                   (isParent && threadId === parentRef?.threadId
@@ -1061,7 +1013,7 @@ export const ThreadRelationshipsPanel = memo(function ThreadRelationshipsPanel(p
                       >
                         <AgentElapsed compact environmentId={props.environmentId} agent={agent} />
                       </span>
-                    ) : !isMergeTarget ? (
+                    ) : (
                       <span
                         className={
                           workflowGroup
@@ -1071,7 +1023,7 @@ export const ThreadRelationshipsPanel = memo(function ThreadRelationshipsPanel(p
                       >
                         {threadRelationshipStatusLabel(parked ? "waiting" : rowStatus, m)}
                       </span>
-                    ) : null}
+                    )}
                   </>
                 );
                 const openProps =
@@ -1141,66 +1093,7 @@ export const ThreadRelationshipsPanel = memo(function ThreadRelationshipsPanel(p
                     key={threadId}
                     className={`group relative flex items-center rounded-lg ${THREAD_DETAILS_PANEL_ROW_HEIGHT_CLASS}`}
                   >
-                    {isMergeTarget ? (
-                      <div className={THREAD_DETAILS_PANEL_SPLIT_GROUP_CLASS}>
-                        <Tooltip>
-                          <TooltipTrigger
-                            delay={200}
-                            render={
-                              <ThreadDetailsControl
-                                size="sm"
-                                variant="ghost"
-                                part="primary"
-                                aria-label={`${threadTitle} ${threadRelationshipStatusLabel(rowStatus, m)}`}
-                                {...openProps}
-                              />
-                            }
-                          >
-                            {relationshipContent}
-                          </TooltipTrigger>
-                          <RelationshipPopup side="left">{relationshipTooltip}</RelationshipPopup>
-                        </Tooltip>
-                        <span
-                          aria-hidden="true"
-                          className={THREAD_DETAILS_PANEL_SPLIT_SEPARATOR_CLASS}
-                        />
-                        <SharedTooltipTrigger
-                          render={
-                            <ThreadDetailsControl
-                              size="sm"
-                              variant="ghost"
-                              part="secondary"
-                              aria-label={
-                                parentTitle
-                                  ? gt`Merge back to ${{ parentTitle }}`
-                                  : gt`Merge back to source conversation`
-                              }
-                              aria-disabled={!canMerge || isMerging || undefined}
-                              onClick={() => void merge()}
-                            >
-                              {isMerging ? (
-                                <Spinner size="xs" />
-                              ) : (
-                                <PullRequestGlyph.merged className="size-3" />
-                              )}
-                            </ThreadDetailsControl>
-                          }
-                          label={
-                            latestMergeBackRun === null
-                              ? gt`Complete a run in this fork before merging it back`
-                              : parentTitle
-                                ? gt`Merge this conversation back into ${{ parentTitle }}`
-                                : gt`Merge this conversation back into its source`
-                          }
-                          side="left"
-                        />
-                        <span className="shrink-0 border border-transparent ps-1 pe-2.5 text-2xs font-medium text-muted-foreground">
-                          {threadRelationshipStatusLabel(rowStatus, m)}
-                        </span>
-                      </div>
-                    ) : (
-                      relationshipLink
-                    )}
+                    {relationshipLink}
                     {canStop && agent ? (
                       <div className="pointer-events-none absolute right-1 top-1/2 -translate-y-1/2 opacity-0 group-hover:pointer-events-auto group-hover:opacity-100 group-focus-within:pointer-events-auto group-focus-within:opacity-100 pointer-coarse:pointer-events-auto pointer-coarse:opacity-100 [@media(hover:none)]:pointer-events-auto [@media(hover:none)]:opacity-100">
                         <SharedTooltipTrigger

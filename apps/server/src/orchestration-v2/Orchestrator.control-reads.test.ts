@@ -1166,7 +1166,7 @@ it.effect(
           (context_transfer_id, source_thread_id, target_thread_id, target_run_id,
             type, status, updated_at, payload_json)
           VALUES (${`obsolete-transfer:${status}`}, 'old-source', ${threadId}, NULL,
-            'merge_back', ${status}, ${DateTime.formatIso(now)}, '{"obsolete":true}')`;
+            'fork', ${status}, ${DateTime.formatIso(now)}, '{"obsolete":true}')`;
       }
       assert.equal(
         (yield* Effect.exit(projections.getThreadRecords(threadId, ["contextTransfers"])))._tag,

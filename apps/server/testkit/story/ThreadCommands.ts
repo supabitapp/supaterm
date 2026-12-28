@@ -866,23 +866,6 @@ export const Thread = {
     }),
   }),
 
-  mergeBack: (sourceThreadId: ThreadId, targetThreadId: ThreadId): CommandBuilder => ({
-    _tag: "CommandBuilder",
-    label: `thread.merge_back (${sourceThreadId} → ${targetThreadId})`,
-    threadId: targetThreadId,
-    peerId: sourceThreadId,
-    build: (ctx, target, source) =>
-      Effect.succeed({
-        type: "thread.merge_back",
-        commandId: ctx.nextCommandId("merge-back"),
-        sourceThreadId: source,
-        targetThreadId: target,
-        sourcePoint: { type: "latest_stable" },
-        createdBy: "user",
-        creationSource: "web",
-      }),
-  }),
-
   rollback: (
     threadId: ThreadId,
     targetOrdinal: number,

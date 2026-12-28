@@ -83,7 +83,7 @@ export const deliverContextHandoffs = Effect.fn("orchestrationV2.deliverContextH
     let coverage = pending
       .map(
         (handoff) =>
-          `Context handoff (${handoff.strategy === "fork_delta_summary" ? "merge_back / fork_delta_summary" : handoff.strategy}):\n${
+          `Context handoff (${handoff.strategy}):\n${
             handoff.history?.coverage ??
             `From thread ${handoff.threadId}, runs ${handoff.coveredRunOrdinals.from}-${handoff.coveredRunOrdinals.to}. Recover history with supaterm_thread_read, view=activity, afterPosition=-1; paginate with afterPosition=nextPosition, and use itemId/textOffset for long items.`
           }`,

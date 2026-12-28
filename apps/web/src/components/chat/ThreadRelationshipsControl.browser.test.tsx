@@ -2,15 +2,11 @@ import "~/index.css";
 import { EnvironmentId, NodeId, ThreadId } from "@supaterm/contracts/baseSchemas";
 import type { OrchestrationV2ThreadFamily } from "@supaterm/contracts/orchestrationV2";
 import type { ServerProvider } from "@supaterm/contracts/server";
-import * as Cause from "effect/Cause";
 import * as DateTime from "effect/DateTime";
-import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { expect, it, vi } from "vite-plus/test";
-import { page } from "vite-plus/test/browser";
 
 const state = vi.hoisted(() => ({
   projection: null as unknown,
-  commandSucceeds: false,
   relatedShells: [] as unknown[],
   remoteShells: new Map<string, { title: string }>(),
   connectedEnvironment: null as EnvironmentId | null,
@@ -100,23 +96,15 @@ vi.mock(import("../../lib/archivedThreadsState"), () => ({
     snapshots: [{ environmentId: "environment", snapshot: { threads: state.archivedThreads } }],
   })) as never,
 }));
-vi.mock(import("../../state/use-atom-command"), () => ({
-  useAtomCommand: (() => async () =>
-    state.commandSucceeds
-      ? AsyncResult.success(undefined)
-      : AsyncResult.failure(Cause.fail(new Error("Connection lost")))) as never,
-}));
 
 import { render } from "../../../test/render";
 import { makeThreadProjectionFixture } from "../../test-fixtures";
-import { ToastProvider } from "../ui/toast";
 import { ThreadRelationshipsPanel } from "./ThreadRelationshipsControl";
 
 const environmentId = EnvironmentId.make("environment");
 const threadId = ThreadId.make("fork");
 
 function setup() {
-  state.commandSucceeds = false;
   state.relatedShells = [];
   state.remoteShells.clear();
   state.connectedEnvironment = null;
@@ -140,36 +128,6 @@ function setup() {
     providerSessions: [{ id: "session", status: "ready" }],
   };
 }
-
-it("clears the previous merge-back error after a successful retry", async () => {
-  setup();
-  await using screen = await render(
-    <ToastProvider timeout={0}>
-      <ThreadRelationshipsPanel
-        environmentId={environmentId}
-        threadId={threadId}
-        showLineage
-        showSideChats
-      />
-    </ToastProvider>,
-    { router: "/environment/fork" },
-  );
-  const mergeButton = screen.getByRole("button", { name: "Merge back to source conversation" });
-
-  await mergeButton.click();
-  await expect.element(page.getByText("Could not merge back", { exact: true })).toBeVisible();
-  expect(screen.router?.state.location.pathname).toBe("/environment/fork");
-
-  state.commandSucceeds = true;
-  await mergeButton.click();
-
-  await expect
-    .element(page.getByText("Could not merge back", { exact: true }))
-    .not.toBeInTheDocument();
-  await vi.waitFor(() => {
-    expect(screen.router?.state.location.pathname).toBe("/environment/source");
-  });
-});
 
 it("waits for the title lookup before showing a transfer whose thread has no shell", async () => {
   setup();

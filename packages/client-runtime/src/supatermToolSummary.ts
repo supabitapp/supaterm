@@ -385,29 +385,6 @@ export function summarizeSupatermToolCalls(
           );
       break;
     }
-    case "thread-merge": {
-      const count = selected.length;
-      label = done
-        ? resolve(
-            msg`${plural(
-              { count },
-              {
-                one: part`Requested ${{ count }} context merge`,
-                other: part`Requested ${{ count }} context merges`,
-              },
-            )}`,
-          )
-        : resolve(
-            msg`${plural(
-              { count },
-              {
-                one: part`Tried to request ${{ count }} context merge`,
-                other: part`Tried to request ${{ count }} context merges`,
-              },
-            )}`,
-          );
-      break;
-    }
     case "thread-update": {
       const count = countEntities(threadIds);
       label = done

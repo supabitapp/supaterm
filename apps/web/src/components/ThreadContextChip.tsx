@@ -41,7 +41,6 @@ export function ThreadContextChip(props: {
   projectId?: ProjectId | null;
   copyMarkdown?: string;
   unreadable?: boolean;
-  hint?: (title: string | null) => string;
 }) {
   const gt = useGT();
   const { environmentId, threadId } = props.record;
@@ -72,9 +71,7 @@ export function ThreadContextChip(props: {
   const project = useProject(projectId ? scopeProjectRef(environmentId, projectId) : null);
   const groupingSettings = useClientSettings(selectProjectGroupingSettings);
   const iconFallbacks = useProjectIconFallbacks(project, groupingSettings);
-  const resolvedTitle = shellTitle || metadata?.title.trim() || null;
-  const title = resolvedTitle ?? props.record.title;
-  const hint = props.hint?.(resolvedTitle);
+  const title = shellTitle || metadata?.title.trim() || props.record.title;
   return (
     <Tooltip>
       <TooltipTrigger
@@ -116,9 +113,9 @@ export function ThreadContextChip(props: {
                 />
               )
             }
-            aria-label={hint ?? gt`Thread, ${{ title }}`}
+            aria-label={gt`Thread, ${{ title }}`}
             data-markdown-copy={props.copyMarkdown}
-            className={hint ? "me-1 max-w-[min(100%,16em)] no-underline" : "no-underline"}
+            className="no-underline"
           >
             {project ? (
               <ProjectFavicon
@@ -134,16 +131,14 @@ export function ThreadContextChip(props: {
         }
       />
       <ThreadHoverCardPopup side="top">
-        {hint ?? (
-          <ThreadChipHoverCard
-            threadRef={threadRef}
-            title={title}
-            project={project}
-            available={available}
-            iconFallbacks={iconFallbacks}
-            unreadable={props.unreadable === true}
-          />
-        )}
+        <ThreadChipHoverCard
+          threadRef={threadRef}
+          title={title}
+          project={project}
+          available={available}
+          iconFallbacks={iconFallbacks}
+          unreadable={props.unreadable === true}
+        />
       </ThreadHoverCardPopup>
     </Tooltip>
   );
