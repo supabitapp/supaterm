@@ -16299,6 +16299,11 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
     },
   );
 
+  // A fresh send can claim the thread while Stop is in flight. Its start effect
+  // waits behind this interrupt, so it has no provider work of its own yet.
+  const waitingForStop = (run: OrchestrationV2Run, stoppedOrdinal: number) =>
+    run.status === "starting" && run.startedAt === null && run.ordinal > stoppedOrdinal;
+
   const settleBackgroundWork = Effect.fn("Orchestrator.settleBackgroundWork")(function* (input: {
     readonly command: Extract<
       OrchestrationV2ServerCommand,
@@ -16362,7 +16367,12 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       Effect.succeed(
         stoppedSession !== undefined &&
           providerThread.lastRunOrdinal !== null &&
-          providerThread.lastRunOrdinal > input.throughRunOrdinal,
+          providerThread.lastRunOrdinal > input.throughRunOrdinal &&
+          !input.projection.runs.some(
+            (run) =>
+              run.ordinal === providerThread.lastRunOrdinal &&
+              waitingForStop(run, input.throughRunOrdinal),
+          ),
       );
     const isTaskRunning =
       stoppedThread === undefined || stoppedSession?.backgroundTaskProbeAfterStop === undefined
@@ -17161,13 +17171,12 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
           now,
         });
       }
-      // A fresh send can claim the thread while Stop is in flight. Its start effect
-      // waits behind this interrupt, so it has no provider work of its own yet.
-      const waitingForStop = (run: OrchestrationV2Run) =>
-        run.status === "starting" && run.startedAt === null && run.ordinal > stoppedRun.ordinal;
       if (
         runs.some(
-          (run) => run.id !== stoppedRun.id && isInterruptibleRun(run) && !waitingForStop(run),
+          (run) =>
+            run.id !== stoppedRun.id &&
+            isInterruptibleRun(run) &&
+            !waitingForStop(run, stoppedRun.ordinal),
         )
       ) {
         return;
