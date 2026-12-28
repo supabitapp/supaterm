@@ -5,6 +5,7 @@ import * as NodeURL from "node:url";
 const DOCS_DIST = NodeURL.fileURLToPath(new URL("../dist", import.meta.url));
 
 const REDIRECTS = [
+  "/llms.txt /docs/llms.txt 200",
   "/docs/guest-links /docs/share-links 308",
   "/docs/ /docs 308",
   "/docs/:page/ /docs/:page 308",
