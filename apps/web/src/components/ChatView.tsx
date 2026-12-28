@@ -2765,7 +2765,7 @@ function ChatViewContent(props: ChatViewProps) {
       frame = window.requestAnimationFrame(() => {
         frame = window.requestAnimationFrame(() => {
           frame = null;
-          if (doc.fullscreenElement) return;
+          if (ownerDocument.fullscreenElement) return;
 
           if (ownerDocument.querySelector("[data-mcp-app-fullscreen]") !== null) return;
           if (!isPaneInputOwner()) return;
@@ -4961,7 +4961,7 @@ function ChatViewContent(props: ChatViewProps) {
                 onUpdateProjectScript={updateProjectScriptStable}
                 onDeleteProjectScript={deleteProjectScriptStable}
                 contextWindow={
-                  activeContextWindow
+                  contextWindowIsSelectedProviders && activeContextWindow
                     ? {
                         usage: activeContextWindow,
                         modelDisplayName: providerSubagentModelLabel,
@@ -4980,9 +4980,7 @@ function ChatViewContent(props: ChatViewProps) {
                 usage={{
                   model: activeUsageModel,
                   sources: serverConfig?.usageLimitSources ?? EMPTY_USAGE_LIMIT_SOURCES,
-                  providerInstanceId: contextWindowIsSelectedProviders
-                    ? activeProviderInstanceId
-                    : null,
+                  providerInstanceId: activeProviderInstanceId,
                   providers: providerStatuses,
                 }}
               />

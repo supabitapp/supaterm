@@ -1,10 +1,5 @@
 import { webThreadOutbox } from "../../state/threadOutbox";
 import { readResizeImageAttachments } from "../../hooks/useResizeImageAttachments";
-import { useMessages, msg, plural, part } from "gt-react";
-
-import { scopedThreadKey } from "@supaterm/client-runtime/environment";
-import { pastedSecretReferenceFiles } from "@supaterm/client-runtime/secret-request";
-import type { ChatComposerProps } from "./ChatComposer";
 import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
 import { PROVIDER_SEND_TURN_MAX_ATTACHMENTS } from "@supaterm/contracts/chatAttachment";
 import type { ComposerContextRecord } from "@supaterm/contracts/composerContext";
@@ -232,7 +227,11 @@ export function useComposerStash(input: {
     (store) => store.setReferenceContexts,
   );
   const stashQueue = usePromptStashStore((state) => state.entries);
-  const menuAnchor = { prompt, composerMenuOpen, threadKey: scopedThreadKey(routeThreadRef) };
+  const menuAnchor = {
+    prompt,
+    composerMenuOpen,
+    threadKey: composerTargetKey(composerDraftTarget),
+  };
   const [openMenuAnchor, setOpenMenuAnchor] = useState<typeof menuAnchor | null>(null);
   const closeStashMenu = () => setOpenMenuAnchor(null);
   const toggleOpen = () => setOpenMenuAnchor((current) => (current === null ? menuAnchor : null));

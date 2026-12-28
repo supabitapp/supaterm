@@ -581,11 +581,7 @@ describe("createSteadyShellAtoms", () => {
       rowActionsAtom: Atom.family((_: EnvironmentId) => Atom.make(0)),
       connectionStateAtom: connections,
       alwaysOnValueAtom: Atom.family((environmentId: EnvironmentId) =>
-        Atom.make(
-          environmentId === A
-            ? undefined
-            : ({ environment: { alwaysOn: alwaysOnB } } as ServerConfig | null),
-        ),
+        Atom.make(environmentId === A ? undefined : alwaysOnB),
       ),
     });
     const registry = AtomRegistry.make();

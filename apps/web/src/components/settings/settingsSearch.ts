@@ -1753,16 +1753,11 @@ export type SettingsSearchItemId = (typeof SETTINGS_ROWS)[number]["id"];
 const SETTINGS_SUBSECTIONS = {
   notifications: {
     title: msg("Notifications"),
-    rows: [
-      "thread-notifications",
-      "notifications-only-when-needed",
-      "in-app-notifications",
-      "host-request-notifications",
-    ],
+    rows: ["thread-notifications", "notifications-only-when-needed", "in-app-notifications"],
   },
   sidebar: {
     title: msg("Sidebar"),
-    rows: ["navigation-entries", "project-grouping", "project-order", "working-shelf"],
+    rows: ["navigation-entries", "project-grouping", "project-order", "thread-grouping"],
   },
   confirmations: {
     title: msg("Confirmations"),
@@ -1771,10 +1766,9 @@ const SETTINGS_SUBSECTIONS = {
       "archive-confirmation",
       "delete-confirmation",
       "terminal-close-confirmation",
-      "quit-confirmation",
     ],
   },
-  display: { title: msg("Display"), rows: ["usage-limits-show-used", "language", "time-format"] },
+  display: { title: msg("Language & time"), rows: ["language", "time-format"] },
   composer: {
     title: msg("Composer"),
     rows: [
@@ -1782,29 +1776,31 @@ const SETTINGS_SUBSECTIONS = {
       "send-shortcut",
       "resize-image-attachments",
       "skills-in-slash-menu",
+      "follow-up-behavior",
+      "share-links",
     ],
   },
   "file-links": { title: msg("File links"), rows: ["file-link-open-target"] },
-  activity: { title: msg("Activity"), rows: ["tool-call-visibility"] },
+  activity: { title: msg("Activity"), rows: ["tool-call-visibility", "remembered-tool-approvals"] },
   "screen-reader": {
     title: msg("Screen reader"),
     rows: ["screen-reader-announcements", "screen-reader-window-title"],
   },
   "new-projects": {
     title: msg("New projects"),
-    rows: ["add-project-starts-in", "ghq-clone-layout"],
+    rows: ["add-project-starts-in", "ghq-clone-layout", "start-from-origin", "worktree-submodules"],
   },
-  "usage-limits": {
+  "limited-threads": {
     title: msg("Usage limits"),
     rows: ["auto-resume-limited-threads", "snooze-limited-threads"],
   },
   "auto-mark-done": {
-    title: msg("Auto-settle"),
+    title: msg("Auto-mark as Done"),
     rows: [
       "auto-mark-done-merged-threads",
       "auto-mark-done-inactive-threads",
       "days-before-auto-mark-done",
-      "keep-threads-with-pull-requests",
+      "auto-mark-done-keep-pull-requests",
     ],
   },
   "text-generation": {
@@ -1824,27 +1820,23 @@ const SETTINGS_SUBSECTIONS = {
     title: msg("Background activity"),
     rows: ["background-activity", "keep-awake-while-agents-work", "git-fetch-interval"],
   },
-  "diagnostics-section": { title: msg("Diagnostics"), rows: ["agent-feedback", "diagnostics"] },
+  "diagnostics-section": { title: msg("Troubleshooting"), rows: ["diagnostics"] },
   browser: {
     title: msg("Browsing"),
     rows: [
       "browser-profiles",
       "browser-default-profile",
       "browser-link-target",
-      "browser-auto-show-floating-preview",
       "browser-search-engine",
       "browser-default-viewport",
       "browser-default-zoom",
       "browser-default-appearance",
+      "browser-agent-open-target",
     ],
   },
   "browser-recordings": {
     title: msg("Recordings"),
-    rows: [
-      "browser-recording-frame-rate",
-      "browser-recording-key-presses",
-      "browser-recording-mouse-presses",
-    ],
+    rows: ["browser-recording-frame-rate", "browser-recording-input"],
   },
   "source-control-text-generation": {
     title: msg("Commits & pull requests"),
@@ -1873,11 +1865,11 @@ const SETTINGS_SUBSECTIONS = {
   },
   "providers-advanced": {
     title: msg("Advanced"),
-    rows: ["provider-auto-update", "provider-health-check-interval", "compact-idle-threads"],
+    rows: ["provider-auto-update", "provider-health-check-interval", "claude-idle-compaction"],
   },
   "device-sources": {
     title: msg("Device sources"),
-    rows: ["device-sources", "device-platform-support"],
+    rows: ["device-platform-support", "device-hosts"],
   },
   appearance: { title: msg("Colors & themes"), rows: ["color-scheme", "theme"] },
   "appearance-interface": {
@@ -1885,16 +1877,12 @@ const SETTINGS_SUBSECTIONS = {
     rows: [
       "setting-appearance-contrast",
       "setting-glass-opacity",
-      "shared-panel-width",
       "chat-width",
       "html-preview-width",
       "thread-details-items",
       "sidebar-row-layout",
-      "effort-display",
       "math-rendering",
-      "panel-animations",
-      "environment-identification",
-      "composer-context",
+      "side-thread-open-target",
     ],
   },
   typography: {
@@ -1905,7 +1893,6 @@ const SETTINGS_SUBSECTIONS = {
       "code-font",
       "terminal-font",
       "word-wrap",
-      "separate-fonts",
       "font-smoothing",
     ],
   },
@@ -1916,7 +1903,6 @@ const SETTINGS_SUBSECTIONS = {
       "speech-language",
       "speech-dictionary",
       "speech-post-processing",
-      "voice-raw-audio",
       "voice-microphone",
       "microphone-test",
       "dictation-shortcut-mode",
@@ -1930,20 +1916,18 @@ const SETTINGS_SUBSECTIONS = {
       "speech-project-dictionary",
       "speech-post-processing-model",
       "speech-correction-word",
+      "voice-keep-microphone-warm",
     ],
   },
   "this-app": { title: msg("This app"), rows: ["local-environment"] },
   beta: {
     title: msg("Beta"),
     rows: [
-      "boring-sidebar",
-      "boring-sidebar-multiline",
       "thread-groups",
       "thread-group-tint",
       "broadcast-mode",
       "thread-popout-windows",
       "fold-background-updates",
-      "guest-links",
       "workflows-beta",
       "workflow-skipped-runs",
       "background-compaction-beta",
@@ -1956,6 +1940,14 @@ const SETTINGS_SUBSECTIONS = {
     title: msg("App"),
     rows: ["app-version", "update-track", "cli-command", "mobile-app", "welcome-page"],
   },
+  "opening-threads": { title: msg("Opening threads"), rows: ["open-threads-at-last-user-message"] },
+  diffs: {
+    title: msg("Diffs"),
+    rows: ["diff-color-scheme", "default-diff-file-state", "hide-whitespace-changes"],
+  },
+  "pull-requests": { title: msg("Pull requests"), rows: ["proactive-panels"] },
+  snooze: { title: msg("Snooze"), rows: ["snooze-options"] },
+  legal: { title: msg("Legal"), rows: ["privacy-policy", "open-source-licenses"] },
 } satisfies Record<string, { title: string | Msg; rows: SettingsSearchItemId[] }>;
 
 export function useSettingsSubsection() {

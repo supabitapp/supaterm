@@ -4,7 +4,7 @@ import * as NodeNet from "node:net";
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
 
-import { it } from "@effect/vitest";
+import { assert, it } from "@effect/vitest";
 import type { DesktopAppActivationRequest } from "@supaterm/contracts/desktopAppActivation";
 import { resolveDesktopAppControlAddress } from "@supaterm/shared/desktopAppControl";
 import * as HostProcess from "@supaterm/shared/HostProcess";
@@ -16,6 +16,15 @@ import * as TestConsole from "effect/testing/TestConsole";
 import { describe, expect } from "vite-plus/test";
 
 import { layerCliRuntime, runCliWith } from "../binCli.ts";
+
+const setProcessEnv = (name: string, value: string) => {
+  const previous = process.env[name];
+  process.env[name] = value;
+  return () => {
+    if (previous === undefined) delete process.env[name];
+    else process.env[name] = previous;
+  };
+};
 
 const runCli = (args: ReadonlyArray<string>, env: Record<string, string> = {}) =>
   runCliWith(args, { version: "0.0.0" }).pipe(
@@ -86,6 +95,7 @@ async function startFakeDesktop(input: {
   if (target.directory !== null) await NodeFSP.chmod(target.address, 0o600);
 
   return {
+    directory: target.directory,
     address: target.address,
     received,
     close: async () => {
@@ -113,9 +123,10 @@ const fakeDesktop = Effect.fn(function* (
 const withTempDirectory = <A, E, R>(
   prefix: string,
   use: (root: string) => Effect.Effect<A, E, R>,
+  tempDir = NodeOS.tmpdir(),
 ) =>
   Effect.acquireUseRelease(
-    Effect.promise(() => NodeFSP.mkdtemp(NodePath.join(NodeOS.tmpdir(), prefix))),
+    Effect.promise(() => NodeFSP.mkdtemp(NodePath.join(tempDir, prefix))),
     use,
     (root) => Effect.promise(() => NodeFSP.rm(root, { recursive: true, force: true })),
   );

@@ -737,7 +737,7 @@ export function UsageSpend({
                 onPress={() => setAll(!all)}
                 className="min-h-[46px] justify-center border-t border-border-subtle"
               >
-                <Text className="text-center text-sm text-primary">
+                <Text className="text-center text-sm text-primary-text">
                   {all
                     ? gt`Show less`
                     : gt`Show ${{ count: folded.count }} more models · ${{ amount: folded.amount }}`}

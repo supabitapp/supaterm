@@ -440,20 +440,24 @@ describe("Spec: Steering & Completion Races", () => {
     },
   );
 
-  it.effect("says a held command waits for the queue instead of running next", () => {
+  it.effect("releases only the promoted command to run after the active turn", () => {
     const t1 = Thread.ref("promote-held-command");
     return story(
       Story.runningTurn(t1, "first"),
       Story.when(Thread.queue(t1, "/review changes")),
       Story.when(Thread.promoteQueued(t1, 0)),
       Story.rejected("OrchestratorDispatchError", /will run next/),
+      Story.when(Thread.queue(t1, "other held message")),
       Story.emit(Provider.turnFailed(t1, { message: "transient 502" })),
-      Story.runs(t1, ["failed", "queued:held"]),
+      Story.runs(t1, ["failed", "queued:held", "queued:held"]),
 
       Story.when(Thread.send(t1, "tick", { createdBy: "agent", creationSource: "server" })),
       Story.turnStarts(t1, "tick"),
       Story.when(Thread.promoteQueued(t1, 0)),
-      Story.rejected("OrchestratorDispatchError", /queue is paused/),
+      Story.emit(Provider.turnCompleted(t1)),
+      Story.turnStarts(t1, "/review changes"),
+      Story.emit(Provider.turnCompleted(t1)),
+      Story.runs(t1, ["failed", "queued:held", "completed", "completed"]),
     );
   });
 

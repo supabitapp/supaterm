@@ -261,7 +261,9 @@ export function trackPendingDraftCheckout(
     new Map(usePendingCheckouts.getState()).set(draftId, { ...source, settled }),
     true,
   );
-  checkoutReady.then(release, () => release(false));
+  if (!isInProject(useComposerDraftStore.getState().getDraftSession(draftId), projectRef))
+    release("moved");
+  else checkoutReady.then(release, () => release(false));
   return isCurrent;
 }
 

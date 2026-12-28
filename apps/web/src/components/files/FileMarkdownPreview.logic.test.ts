@@ -10,9 +10,11 @@ import {
 const linkBase = { cwd: "/repo", dir: "/repo/docs" };
 
 describe("fileMarkdownFindText", () => {
-  it("leaves out math the preview renders, and keeps it as written when math is off", () => {
+  it("searches rendered TeX and preserves the delimiters when math is off", () => {
     const markdown = "A $e^x$ formula.\n\n$$\n\\alpha\n$$\n\nAfter.";
-    expect(fileMarkdownFindText(markdown, { math: true, linkBase })).toBe("A formula.\0After.");
+    expect(fileMarkdownFindText(markdown, { math: true, linkBase })).toBe(
+      "A e^x formula.\0\\alpha\0After.",
+    );
     expect(fileMarkdownFindText(markdown, { math: false, linkBase })).toContain("A $e^x$ formula.");
   });
 

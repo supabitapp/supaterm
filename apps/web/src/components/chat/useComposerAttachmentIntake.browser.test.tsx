@@ -650,6 +650,7 @@ it.each([
   await using _screen = await render(
     <Harness
       input={{
+        exitImage: (_id, remove) => remove(),
         activeThreadId: ThreadId.make("thread"),
         activePendingProgress: null,
         activePendingIsResponding: false,

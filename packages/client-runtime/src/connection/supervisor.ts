@@ -447,6 +447,11 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
       (stop) => Effect.sync(stop),
     );
   }
+  const probesPaused = Ref.get(intent).pipe(
+    Effect.map(
+      ({ backgrounded }) => backgrounded && (appState === undefined || unusedSinceMs !== null),
+    ),
+  );
   const resetRetryState = yield* Ref.make(false);
   const pendingProbe = yield* Ref.make<"idle" | "checking" | "mobile-resume">("idle");
   const wakeRecoveryPending = yield* Ref.make(false);
@@ -690,7 +695,7 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
    * pass, so they are fallbacks, not destinations.
    */
   const checkBetterRoutes = Effect.fnUntraced(function* (lease: ConnectedLease) {
-    if ((yield* Ref.get(intent)).backgrounded) return;
+    if (yield* probesPaused) return;
     const latest = yield* Ref.get(currentEntry);
     const current = yield* routeIndex(lease);
     if (current <= 0) return;
@@ -993,7 +998,10 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
         case "BetterRouteAvailable":
           break;
         case "Wakeup":
-          if (next.reason === "application-background") return false;
+          if (next.reason === "application-background") {
+            if (appState === undefined) return false;
+            continue;
+          }
           // The attempt this restarts may have taken the wake's recovery already.
           if (next.reason === "system-resumed") yield* Ref.set(wakeRecoveryPending, true);
           if (
@@ -1032,7 +1040,7 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
         (candidate) => connectionRouteId(candidate.target) === next.routeId,
       );
       const wanted =
-        !(yield* Ref.get(intent)).backgrounded &&
+        !(yield* probesPaused) &&
         route !== undefined &&
         // A silent origin leaves nothing to protect, so an address that just answered still wins.
         (next.replacesSilentOrigin === true ||
@@ -1212,7 +1220,7 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
       if (end !== undefined) {
         return end === "reset";
       }
-      if ((yield* Ref.get(intent)).backgrounded) continue;
+      if (yield* probesPaused) continue;
       if (shouldCheckBetterRoutes(next)) yield* requestBetterRouteCheck(lease);
       const plan = probePlanFor(next, routeKind);
       if (plan === undefined) {
@@ -1385,7 +1393,7 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
           yield* stopSilentSocketCheck;
           return endDuringProbe === "reset";
         }
-        if ((yield* Ref.get(intent)).backgrounded) {
+        if (yield* probesPaused) {
           diagnose?.({ type: "finished", outcome: "background" });
           yield* stopProbe;
           yield* Ref.set(pendingProbe, "idle");
@@ -1846,7 +1854,7 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
         yield* waitForSignal;
         continue;
       }
-      if (currentIntent.backgrounded) {
+      if (appState === undefined && currentIntent.backgrounded) {
         yield* clearLease;
         yield* replacement.discard;
         if (latestFailure?._tag !== "ConnectionBlockedError") {
@@ -1875,12 +1883,12 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
       // nobody can ask for one in a closed app, so they are automatic. A move to a better route
       // goes on, since its live session waits for the replacement.
       if (
-        replacement === undefined &&
         unusedSinceMs !== null &&
+        !(yield* replacement.held).upgrade &&
         (yield* Clock.currentTimeMillis) - unusedSinceMs >= CONNECTS_AFTER_USE_MS
       ) {
         // Only the attempt that would follow now may ignore an offline report.
-        replacing = false;
+        attemptWhileOffline = false;
         if (currentIntent.network === "offline") continue;
         resetRetryLadder();
         yield* clearLease;
@@ -1940,7 +1948,11 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
       }
 
       const error: ConnectionAttemptError = outcome.error;
-      if ((yield* Ref.get(intent)).backgrounded && error._tag === "ConnectionTransientError") {
+      if (
+        appState === undefined &&
+        (yield* Ref.get(intent)).backgrounded &&
+        error._tag === "ConnectionTransientError"
+      ) {
         latestFailure = null;
         continue;
       }
@@ -2111,7 +2123,8 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
           // A long suspension can hide a network change the platform never reported.
           if (reason === "network-changed" || reason === "system-resumed" || afterLongBackground)
             yield* forgetSilentRoutes;
-          else if (reason === "application-background") yield* abandonRouteChecks;
+          else if (reason === "application-background" && (yield* probesPaused))
+            yield* abandonRouteChecks;
           // The next attempt is a post-wake attempt until a probe shows the
           // socket survived, even across an offline wait.
           if (reason === "system-resumed") yield* Ref.set(wakeRecoveryPending, true);

@@ -3,7 +3,10 @@ import type * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import type * as Stream from "effect/Stream";
 
-import type { AppStateSource } from "../rpc/backgroundActivity.ts";
+export interface AppStateSource {
+  readonly current: () => string | null | undefined;
+  readonly onChange: (listener: (state: string) => void) => () => void;
+}
 
 export type ConnectionWakeup =
   | "application-active"

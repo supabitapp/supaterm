@@ -57,12 +57,10 @@ import {
 } from "./shellReducer.ts";
 import { createEnvironmentThreadDetailAtoms } from "./threadDetail.ts";
 import { withOptimisticQueueMove } from "./threadQueueMoves.ts";
-import { v2Projection } from "./orchestrationV2TestFixtures.ts";
 import { EMPTY_ENVIRONMENT_THREAD_STATE, type EnvironmentThreadState } from "./threadState.ts";
 import { createThreadEnvironmentAtoms } from "./threadCommands.ts";
 import * as ThreadHistoryController from "./threadHistoryController.ts";
 import { createOptimisticMessagePins } from "./threadMessagePins.ts";
-import { EMPTY_ENVIRONMENT_THREAD_STATE, type EnvironmentThreadState } from "./threadState.ts";
 import * as ThreadCommandQueue from "./threadCommandQueue.ts";
 import * as EnvironmentShells from "./environmentShells.ts";
 import * as EnvironmentThreads from "./environmentThreads.ts";
@@ -342,7 +340,6 @@ it.effect.each(["queue", "auto"] as const)(
             threadId,
             message: { messageId, role: "user", text: "Check the tests", attachments: [] },
             runtimeMode: "full-access",
-            interactionMode: "default",
             dispatchMode,
           },
         });

@@ -3223,7 +3223,6 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
         yield* Scope.addFinalizer(
           scope,
           Effect.sync(() => {
-            for (const thread of rootProviderThreads.values()) threadCwds.delete(thread.id);
             for (const load of mcpStartupLoads.values()) load.ended = true;
           }),
         );

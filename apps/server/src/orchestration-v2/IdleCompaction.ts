@@ -12,7 +12,7 @@ import { derivePendingBackgroundWork } from "@supaterm/shared/orchestrationV2Pen
 import { runRanAfter } from "@supaterm/shared/orchestrationV2ThreadError";
 import * as DateTime from "effect/DateTime";
 
-import { isActiveRun } from "./CommandPolicy.ts";
+import { isRunInProgress } from "./CommandPolicy.ts";
 import { runOutcome } from "./RestartBackgroundNote.ts";
 
 const MIN_CONTEXT_TOKENS = COMPACTION_SUGGESTION_MIN_TOKENS;
@@ -163,7 +163,7 @@ export function isStaleReturnCompaction(
   }: Pick<OrchestrationV2ThreadProjection, "thread" | "runs" | "attempts" | "providerTurns">,
   nowMs: number,
 ): boolean {
-  if (runs.some((run) => run.status === "queued" || isActiveRun(run))) return true;
+  if (runs.some((run) => run.status === "queued" || isRunInProgress(run))) return true;
   const latestRun = runs
     .filter((run) => run.startedAt !== null)
     .reduce<(typeof runs)[number] | null>(

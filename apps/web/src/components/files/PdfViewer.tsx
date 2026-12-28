@@ -365,11 +365,11 @@ export default function PdfViewer(props: {
     if (!ready) return;
     return registerCommands(
       {
-        "preview.find": (event) => {
+        "preview.find": ({ event }) => {
           // Hidden panel tabs stay mounted.
           if (!root.current?.getClientRects().length) return false;
-          event.preventDefault();
-          event.stopPropagation();
+          event?.preventDefault();
+          event?.stopPropagation();
           setFindOpen(true);
           find.current?.focus({ preventScroll: true });
           find.current?.select();

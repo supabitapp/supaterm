@@ -2406,7 +2406,7 @@ function FilePreviewPanelContent({
                   onPendingChange={handlePendingChange}
                 />
               ) : tableDelimiter && renderTable ? (
-                <DelimitedTablePreview
+                <LargeTextPreview
                   key={`${threadRef.threadId}:${relativePath}`}
                   name={relativePath}
                   text={file.data.contents}

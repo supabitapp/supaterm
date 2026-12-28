@@ -722,11 +722,13 @@ it.each([
   });
   state.shells.set("one", sideChat(firstTurn, true));
   app.start();
+  using _timers = fakeTimers();
   // Closing a request that hid the first result must not announce it.
   state.shells.set("one", first);
   state.shells.set("one", { ...first, status: "cached" });
   state.shells.set("one", followUp);
-  await vi.waitFor(() => expect(TestNotification.sent).toHaveLength(1));
+  await vi.advanceTimersByTimeAsync(WORKING_EXIT_GRACE_MS);
+  expect(TestNotification.sent).toHaveLength(1);
   state.shells.set("one", { ...followUp, status: "cached" });
   state.shells.set("one", followUp);
   expect(TestNotification.sent.map((sent) => sent.title)).toEqual([title]);

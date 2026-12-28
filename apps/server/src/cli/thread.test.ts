@@ -1331,6 +1331,22 @@ it.live("resolves a path inside a git worktree of the project's repository to th
         identifier,
       ).pipe(Effect.provideService(HostProcess.WorkingDirectory, workingDirectory));
 
+    const broad = {
+      ...project("parent", path.join(root, "parent")),
+      trackedFolders: [{ path: repo, name: "Repository" }],
+    };
+    const trackedPackage = {
+      ...project("trackedPackage", path.join(root, "trackedPackage")),
+      trackedFolders: [{ path: path.join(repo, "pkg"), name: "Package" }],
+    };
+    assert.deepStrictEqual(
+      yield* resolveFrom([broad, trackedPackage], worktree, "pkg/index.ts"),
+      trackedPackage,
+    );
+    assert.deepStrictEqual(
+      yield* resolveFrom([trackedPackage, sample], worktree, "pkg/index.ts"),
+      sample,
+    );
     assert.deepStrictEqual(yield* resolveFrom([sample], worktree), sample);
     assert.deepStrictEqual(yield* resolveFrom([sample], path.join(worktree, "pkg")), sample);
     assert.deepStrictEqual(yield* resolveFrom([sample], worktree, "pkg/index.ts"), sample);

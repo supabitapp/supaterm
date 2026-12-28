@@ -73,10 +73,13 @@ export function workspaceConnectionStatusPresentation(
   state: WorkspaceState,
   resolve: MessageResolver = mSource,
   syncingRows = false,
+  quietSync = false,
 ): WorkspaceConnectionStatusPresentation | null {
+  if (quietSync && state.phase.type === "connected" && state.phase.shell === "syncing") return null;
   const label = workspaceConnectionStatusLabel(state.phase, resolve);
   if (
     syncingRows &&
+    !quietSync &&
     (label === null || (state.phase.type === "connected" && state.phase.shell === "syncing"))
   ) {
     return { label: resolve(msg("Syncing threads...")), syncing: true };

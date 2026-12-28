@@ -13,9 +13,7 @@ describe("Pierre file icons", () => {
       [
         ...Object.values(SUPATERM_PIERRE_ICONS.byFileName),
         ...Object.values(SUPATERM_PIERRE_ICONS.byFileExtension),
-      ]
-        .map(iconEntryName)
-        .map((icon) => (typeof icon === "string" ? icon : icon.name)),
+      ].map(iconEntryName),
     );
     for (const iconName of iconNames) {
       assert.include(sprites, `id="${iconName}"`);

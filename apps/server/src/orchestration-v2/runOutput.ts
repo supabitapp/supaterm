@@ -1,4 +1,5 @@
-import { type OrchestrationV2Run, isSlashCommandMessage } from "./ContextHandoffDelivery.ts";
+import type { OrchestrationV2Run } from "@supaterm/contracts/orchestrationV2";
+import { isSlashCommandMessage } from "./ContextHandoffDelivery.ts";
 import { splitsSurrogatePair } from "@supaterm/shared/assistantCitations";
 import * as Effect from "effect/Effect";
 import * as JsonSchema from "effect/JsonSchema";
@@ -102,7 +103,8 @@ export const outputRequestProblem = (
 
 /** Whether a restart cut the run before it gave the result it was asked for. */
 export const wasCutOwingOutput = (
-  run: Pick<OrchestrationV2Run, "status" | "outputSchema" | "output">,
+  run: Pick<OrchestrationV2Run, "status"> &
+    Partial<Pick<OrchestrationV2Run, "outputSchema" | "output">>,
 ): boolean =>
   run.status === "cancelled" && run.outputSchema !== undefined && run.output === undefined;
 

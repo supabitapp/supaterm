@@ -146,7 +146,7 @@ import {
   scheduledRunTaskId,
   turnItemsSinceContextBoundary,
 } from "./contextBoundary.ts";
-import { outputRequestProblem } from "./runOutput.ts";
+import { outputRequestProblem, wasCutOwingOutput } from "./runOutput.ts";
 import { isPlaceholderThreadTitle } from "./placeholderThreadTitle.ts";
 import {
   combinePullRequestWatchWakes,
@@ -158,9 +158,9 @@ import { BACKGROUND_WORK_REFUSALS, userFacingDispatchErrorMessage } from "./User
 import * as WorktreeSetupTracker from "../project/WorktreeSetupTracker.ts";
 import { ServerActivation, withoutParentSpan } from "../serverActivation.ts";
 import { recordThreadOpen } from "@supaterm/shared/paletteSearch";
+import { collectComposerContextReferences } from "@supaterm/shared/composerContextReferences";
 import { isSlashCommand } from "@supaterm/shared/composerTrigger";
 import {
-  collectComposerContextReferences,
   backgroundWorkHoldsCompletion,
   backgroundWorkNeedsUserAction,
   derivePendingBackgroundWork,
@@ -591,7 +591,11 @@ export type QueuedRunEditCommand = Extract<
   readonly keepContextLinks?: true;
 };
 type DispatchCommand =
-  | Exclude<OrchestrationV2ServerCommand, { readonly type: "run.interrupt" | "queued-run.edit" }>
+  | Exclude<
+      OrchestrationV2ServerCommand,
+      { readonly type: "run.interrupt" | "queued-run.edit" | "thread.auto-mark-done" }
+    >
+  | AutoMarkDoneCommand
   | RunInterruptCommand
   | QueuedRunEditCommand;
 
@@ -9234,7 +9238,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
     return recentRuns.some((run) => {
       if (run.outputSchema === undefined || !answerIds.has(run.userMessageId)) return false;
       const latest = latestRestartContinuation(recentRuns, run);
-      return latest.status === "queued" || isActiveRun(latest);
+      return latest.status === "queued" || isRunInProgress(latest);
     });
   });
 
@@ -15318,7 +15322,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         command,
         projection,
         modelSelection.instanceId,
-        projection.runs.some(isActiveRun) ? now : undefined,
+        projection.runs.some(isRunInProgress) ? now : undefined,
       );
       if (worktreeSetupPending(projection)) {
         return yield* new OrchestratorDispatchError({
@@ -15331,7 +15335,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
     });
     // The ended turn's reaction already skipped this message, so nothing else would start it.
     const startsReleased =
-      queuedRun.queueHeld === true && target !== undefined && !isLiveRun(target);
+      queuedRun.queueHeld === true && target !== undefined && !isInterruptibleRun(target);
     // A compacting turn cannot take steering input, so steering skips the compaction instead.
     if (
       target !== undefined &&
@@ -15422,16 +15426,12 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         return yield* new OrchestratorDispatchError({
           commandId: command.commandId,
           commandType: command.type,
-          ...(queuedRun.queueHeld === true
-            ? { cause: "The queue is paused. Resume it to run this message." }
-            : {
-                alreadyNext: true,
-                cause: isCommand
-                  ? "Commands can't be sent into a running turn; it will run next."
-                  : answerForAnotherSession
-                    ? "An answer to a scheduled task's question can't join the running turn; it will run next."
-                    : "This skill can't join a running turn; this message will run when the turn ends.",
-              }),
+          alreadyNext: true,
+          cause: isCommand
+            ? "Commands can't be sent into a running turn; it will run next."
+            : answerForAnotherSession
+              ? "An answer to a scheduled task's question can't join the running turn; it will run next."
+              : "This skill can't join a running turn; this message will run when the turn ends.",
         });
       }
       return yield* stopRunForQueuedCommand({

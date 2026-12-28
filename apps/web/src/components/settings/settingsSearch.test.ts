@@ -1,3 +1,4 @@
+import { mSource, type Msg } from "gt-react";
 import { describe, expect, it, vi } from "vite-plus/test";
 
 import {
@@ -98,7 +99,7 @@ describe("searchSettings", () => {
         "browser-profiles",
         "browser-default-profile",
         "browser-link-target",
-        "browser-auto-show-floating-preview",
+        "browser-agent-open-target",
         "browser-search-engine",
         "browser-default-viewport",
         "browser-default-zoom",

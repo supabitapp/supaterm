@@ -61,9 +61,7 @@ export function ThemeEditorHost() {
 
     const modes = getThemeModes(savedTheme);
     const didSave =
-      modes.length === 1
-        ? setThemeHalf(modes[0]!, savedTheme.id)
-        : setThemeHalf(savedTheme.appearance, savedTheme.id);
+      modes.length === 1 ? setThemeHalf(modes[0]!, savedTheme.id) : setTheme(savedTheme.id);
     if (!didSave) {
       toastManager.add(
         stackedThreadToast({

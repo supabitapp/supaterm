@@ -174,7 +174,7 @@ export function createThreadEnvironmentAtoms<R, E>(
     const ref = { environmentId: supervisor.target.environmentId, threadId: input.threadId };
     // The run can arrive before its message. The mobile outbox drops its copy of the text on
     // release, so wait for both.
-    const accepted = threads.changes(ref, { onlyIfOpen: true }).pipe(
+    const accepted = threads.changes(ref, { activeOnly: true }).pipe(
       Stream.filter(
         (state) =>
           state.status === "live" &&

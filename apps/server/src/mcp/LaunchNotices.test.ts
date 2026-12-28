@@ -87,8 +87,8 @@ it.effect(
             Layer.succeed(
               SqlClient.SqlClient,
               new Proxy(noticesSql, {
-                apply: (target, thisArg, args) =>
-                  Reflect.apply(target, thisArg, args).pipe(
+                apply: (target, _thisArg, [strings, ...values]) =>
+                  target(strings, ...values).pipe(
                     Effect.tapError(() =>
                       noticesSql`ALTER TABLE hidden_notices RENAME TO launch_notices`.pipe(
                         Effect.andThen(Deferred.succeed(pendingReadFailed, undefined)),

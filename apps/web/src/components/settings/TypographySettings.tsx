@@ -296,6 +296,7 @@ function SimpleFontRows() {
 }
 
 export function TypographySection() {
+  const gt = useGT();
   const subsection = useSettingsSubsection();
   const [advanced, setAdvanced] = useLocalStorage(
     TYPOGRAPHY_ADVANCED_STORAGE_KEY,
@@ -314,8 +315,7 @@ export function TypographySection() {
     advanced || (searchTargetId !== null && isAdvancedTypographyTarget(searchTargetId));
   return (
     <SettingsSection
-      id="typography"
-      title={gt`Typography`}
+      {...subsection("typography")}
       headerAction={
         <label className="flex cursor-pointer items-center gap-2 text-xs font-medium text-muted-foreground">
           <T>Advanced</T>

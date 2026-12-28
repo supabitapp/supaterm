@@ -8,6 +8,9 @@ import { ServerSettingsError } from "@supaterm/contracts/settings";
 import { SUPATERM_PROJECT_FILE_NAME } from "@supaterm/contracts/supatermProjectFile";
 import * as NodeSqliteClient from "@supaterm/shared/nodeSqliteClient";
 import { savedProjectScripts } from "@supaterm/shared/projectScripts";
+import * as Arr from "effect/Array";
+import * as PubSub from "effect/PubSub";
+import * as Tracer from "effect/Tracer";
 import * as Cause from "effect/Cause";
 import * as Context from "effect/Context";
 import * as Deferred from "effect/Deferred";
@@ -104,7 +107,7 @@ it.effect("resolves only the requested active project page in creation order", (
       }),
       Layer.succeed(ProjectFaviconResolver.ProjectFaviconResolver, {
         invalidate: () => Effect.void,
-        resolvePath: (workspaceRoot) => note(workspaceRoot).pipe(Effect.as(null)),
+        resolveIcon: (workspaceRoot) => note(workspaceRoot).pipe(Effect.as(null)),
       }),
     );
     yield* Effect.gen(function* () {

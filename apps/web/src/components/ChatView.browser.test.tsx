@@ -1,3 +1,6 @@
+import { ProviderThreadId } from "@supaterm/contracts/baseSchemas";
+import type { OrchestrationV2ProviderThread } from "@supaterm/contracts/orchestrationV2";
+import { ProviderDriverKind } from "@supaterm/contracts/providerInstance";
 import * as Schema from "effect/Schema";
 import { trackPendingWorkspaceDefault } from "~/lib/newDraftWorkspace";
 import { fakeTimers } from "../../test/render";
@@ -1411,6 +1414,40 @@ it("a model picked for an existing thread reaches the server before any message 
     ),
   );
 });
+
+function coldClaudeThread(threadId = "thread-claude") {
+  const thread = threadWithHistory(threadId, 3, {
+    instanceId: ProviderInstanceId.make(CLAUDE_PROVIDER.instanceId),
+    model: "claude-opus-4-6",
+  });
+  const at = DateTime.makeUnsafe("2026-03-17T19:12:28.000Z");
+  const providerThread: OrchestrationV2ProviderThread = {
+    id: ProviderThreadId.make("provider-thread-claude"),
+    driver: ProviderDriverKind.make("claudeAgent"),
+    providerInstanceId: ProviderInstanceId.make(CLAUDE_PROVIDER.instanceId),
+    providerSessionId: null,
+    appThreadId: thread.id,
+    ownerNodeId: null,
+    nativeThreadRef: {
+      driver: ProviderDriverKind.make("claudeAgent"),
+      nativeId: "native-claude",
+      strength: "strong",
+    },
+    nativeConversationHeadRef: null,
+    status: "idle",
+    firstRunOrdinal: 1,
+    lastRunOrdinal: 3,
+    handoffIds: [],
+    forkedFrom: null,
+    pendingBackgroundTasks: [],
+    contextUsage: { usedTokens: 250_000, maxTokens: 1_000_000 },
+    nativeMetadata: null,
+    goal: null,
+    createdAt: at,
+    updatedAt: at,
+  };
+  return { ...thread, providerThreads: [providerThread] };
+}
 
 it("the context meter drops Claude's limit when Codex is picked, before any message is sent", async () => {
   const thread = coldClaudeThread("thread-context-meter");

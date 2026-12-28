@@ -108,12 +108,7 @@ function attachVideo(video: HTMLVideoElement | null) {
   if (!video) return;
   video.onfullscreenchange = () => focusFullscreenVideo(video);
   // Removing a video leaves its download open. React can reattach the ref in the same commit.
-  return () =>
-    queueMicrotask(() => {
-      if (video.isConnected) return;
-      video.removeAttribute("src");
-      video.load();
-    });
+  return () => cancelDetachedMedia(video);
 }
 
 export function AttachmentFilePreview(props: {
@@ -448,7 +443,6 @@ export function AttachmentFilePreview(props: {
       name={props.name}
       src={url}
       sizeBytes={props.sizeBytes}
-      isLocalFile={isLocalFile}
       onRetry={() => setRevision((value) => value + 1)}
       onLoad={handleViewerLoad}
       onDownloadError={() => {
@@ -511,7 +505,6 @@ export function AttachmentFilePreview(props: {
       name={props.name}
       kind={officeKind}
       sizeBytes={props.sizeBytes}
-      isLocalFile={isLocalFile}
       onLoad={handleViewerLoad}
     />
   ) : kind === "pdf" || (kind === "html" && rendered) ? (

@@ -4501,7 +4501,10 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     });
   });
 
-  const attachDroppedThreadFile = useStableCallback((file: File) => addComposerAttachments([file]));
+  const attachDroppedThreadFile = useStableCallback(
+    async (file: File, addition: AttachmentAddition) =>
+      (await stageComposerAttachments([file], { addition })).staged > 0,
+  );
   const importDroppedThread = async (ref: ScopedThreadRef, isActive: () => boolean) => {
     const targetKey = attachmentTargetKey;
     pendingDraftWork.begin(targetKey);

@@ -453,7 +453,7 @@ describe("GitHubSourceControlProvider change request lookups by head", () => {
         .pipe(Effect.flip, Effect.forkChild);
       yield* TestClock.adjust("500 millis");
       const error = yield* Fiber.join(read);
-      assert.strictEqual(error.reason, "missing-tool");
+      assert.strictEqual(error.operation, "listChangeRequests");
       assert.include(error.detail, "GH_ENTERPRISE_TOKEN and GH_HOST");
       assert.include(error.detail, "gh auth login --hostname github.example.com");
     }).pipe(Effect.provide(layer));
@@ -522,7 +522,7 @@ describe("GitHubSourceControlProvider change request lookups by head", () => {
         .pipe(Effect.flip, Effect.forkChild);
       yield* TestClock.adjust("500 millis");
       const error = yield* Fiber.join(refused);
-      assert.strictEqual(error.reason, "unauthenticated");
+      assert.strictEqual(error.operation, "listChangeRequests");
       assert.include(error.detail, advice);
       assert.notInclude(error.detail, "gh auth login");
     }).pipe(Effect.provide(layer));

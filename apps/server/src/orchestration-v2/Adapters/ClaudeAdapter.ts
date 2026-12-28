@@ -19715,16 +19715,7 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
               yield* markTasks.pipe(Effect.forkIn(sessionScope, { startImmediately: true }));
             }
             const { roster, matched } = allKnown ? known : yield* markTasks;
-            if (matched.length === 0) {
-              const listed = yield* Ref.get(listedBackgroundTaskIds);
-              if (taskIds.some((taskId) => listed.has(taskId))) {
-                return { matched, unmatchedKind: "finished" as const };
-              }
-              // A full history has dropped ids, so an absent one may still have been listed.
-              return listed.size < LISTED_BACKGROUND_TASK_IDS_MAX
-                ? { matched, unmatchedKind: "never_listed" as const }
-                : { matched };
-            }
+            if (matched.length === 0) return { matched };
             if (!awaited) return { matched };
             // Marked above like any other, so a wait that needs the user shows once the main run ends.
             // But these tasks stop when their subagent ends its turn, so they cannot wake it.
@@ -19782,6 +19773,7 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
                       );
                       yield* tailClaudeTaskOutput({
                         root,
+                        fallbackRoots: liveQuery.fallbackTaskOutputRoots,
                         sessionId: liveQuery.nativeThreadId,
                         taskId,
                         stop,

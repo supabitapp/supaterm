@@ -728,7 +728,7 @@ export function GeneralSettingsPanel() {
 
   return (
     <SettingsPageContainer>
-      <SettingsSection id="display" title={gt`Language & time`}>
+      <SettingsSection {...subsection("display")}>
         <SettingsRow
           {...searchableSetting("language")}
           description={<T>System default follows your browser or OS language.</T>}
@@ -813,7 +813,7 @@ export function GeneralSettingsPanel() {
         />
       </SettingsSection>
 
-      <SettingsSection id="notifications" title={gt`Notifications`}>
+      <SettingsSection {...subsection("notifications")}>
         <NotificationSettings />
         <SettingsRow
           {...searchableSetting("notifications-only-when-needed")}
@@ -951,6 +951,7 @@ export function GeneralSettingsPanel() {
 }
 
 export function ChatSettingsPanel() {
+  const subsection = useSettingsSubsection();
   const searchableSetting = useSearchableSetting();
   const gt = useGT();
   const modifierLabel = isMacPlatform(navigator.platform) ? "⌘" : "Ctrl";
@@ -973,7 +974,7 @@ export function ChatSettingsPanel() {
 
   return (
     <SettingsPageContainer>
-      <SettingsSection id="composer" title={gt`Composer`}>
+      <SettingsSection {...subsection("composer")}>
         <SettingsRow
           {...searchableSetting("send-shortcut")}
           resetAction={
@@ -1126,7 +1127,7 @@ export function ChatSettingsPanel() {
         />
       </SettingsSection>
 
-      <SettingsSection id="opening-threads" title={gt`Opening threads`}>
+      <SettingsSection {...subsection("opening-threads")}>
         <SettingsRow
           {...searchableSetting("open-threads-at-last-user-message")}
           description={gt`Show your last message at the top with the reply below it, instead of jumping to the end.`}
@@ -1461,6 +1462,7 @@ function DiffColorsSettingsRow() {
 }
 
 export function DiffsSettingsPanel() {
+  const subsection = useSettingsSubsection();
   const searchableSetting = useSearchableSetting();
   const gt = useGT();
   const settings = useScopedSettings();
@@ -1468,7 +1470,7 @@ export function DiffsSettingsPanel() {
 
   return (
     <SettingsPageContainer>
-      <SettingsSection id="diffs" title={gt`Diffs`}>
+      <SettingsSection {...subsection("diffs")}>
         <SettingsRow
           {...searchableSetting("hide-whitespace-changes")}
           resetAction={
@@ -1522,7 +1524,7 @@ export function DiffsSettingsPanel() {
         <DiffColorsSettingsRow />
       </SettingsSection>
 
-      <SettingsSection id="pull-requests" title={gt`Pull requests`}>
+      <SettingsSection {...subsection("pull-requests")}>
         <PullRequestLinksOpenInAppSetting />
         <SettingsRow
           {...searchableSetting("proactive-panels")}
@@ -1772,7 +1774,7 @@ export function ThreadsSettingsPanel() {
       </SettingsSection>
 
       {hasServerTargets ? (
-        <SettingsSection id="auto-mark-done" title={gt`Auto-mark as Done`}>
+        <SettingsSection {...subsection("auto-mark-done")}>
           <SettingsRow
             serverScoped
             settingKeys={["sidebarAutoMarkDoneOnMerge"]}
@@ -2076,7 +2078,7 @@ export function ThreadsSettingsPanel() {
       </SettingsSection>
 
       {!isProjectScope ? (
-        <SettingsSection id="snooze" title={gt`Snooze`}>
+        <SettingsSection {...subsection("snooze")}>
           <SnoozePresetsRow />
         </SettingsSection>
       ) : null}
@@ -2205,7 +2207,7 @@ export function MaintenanceSettingsPanel() {
 
       <StorageCleanupSections />
 
-      <SettingsSection id="diagnostics-section" title={gt`Troubleshooting`}>
+      <SettingsSection {...subsection("diagnostics-section")}>
         <SettingsLinkRow
           {...searchableSetting("diagnostics")}
           description={gt`Inspect processes, resource use, and logs.`}
@@ -2219,7 +2221,6 @@ export function MaintenanceSettingsPanel() {
 }
 
 export function AboutSettingsPanel() {
-  const subsection = useSettingsSubsection();
   return (
     <SettingsPageContainer>
       <AboutSettingsSections />
@@ -2228,6 +2229,7 @@ export function AboutSettingsPanel() {
 }
 
 function AboutSettingsSections() {
+  const subsection = useSettingsSubsection();
   const searchableSetting = useSearchableSetting();
   const gt = useGT();
   const welcome = searchableSetting("welcome-page");
@@ -2273,7 +2275,7 @@ function AboutSettingsSections() {
         )}
       </SettingsSection>
 
-      <SettingsSection id="legal" title={gt`Legal`}>
+      <SettingsSection {...subsection("legal")}>
         <SettingsLinkRow
           {...privacy}
           href={PRIVACY_POLICY_URL}

@@ -33,9 +33,11 @@ export function threadLinkCandidates<
 >(threads: readonly Thread[], environmentId: EnvironmentId, rank: (thread: Thread) => number) {
   const activeRank = (thread: Thread) => ((thread.archivedAt ?? null) === null ? rank(thread) : 0);
   const candidates = threads
-    .filter((thread) => thread.environmentId === environmentId)
-    .map((thread) => ({ thread, rank: activeRank(thread) }))
-    .filter((match) => match.rank > 0)
+    .flatMap((thread) => {
+      if (thread.environmentId !== environmentId) return [];
+      const rank = activeRank(thread);
+      return rank > 0 ? [{ thread, rank }] : [];
+    })
     .sort((a, b) => b.rank - a.rank || b.thread.updatedAt.localeCompare(a.thread.updatedAt))
     .map((match) => match.thread);
   return {

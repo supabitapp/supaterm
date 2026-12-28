@@ -187,7 +187,7 @@ describe("terminalUiStateStore actions", () => {
       expect((await saved(refB))?.terminalOpen).toBe(true);
 
       // The second tab never held this thread's drawer.
-      second.getState().removeTerminalUiState(THREAD_REF);
+      second.getState().clearTerminalUiState(THREAD_REF);
       expect(await saved(THREAD_REF)).toBeUndefined();
       expect((await saved(refB))?.terminalOpen).toBe(true);
     } finally {

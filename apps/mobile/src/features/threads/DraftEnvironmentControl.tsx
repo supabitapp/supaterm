@@ -4,12 +4,15 @@ import { EnvironmentMachineSymbol } from "../../components/EnvironmentMachineSym
 import { AppText as Text } from "../../components/ui/AppText";
 import { SymbolView } from "../../components/ui/AppSymbol";
 
-import { ConnectionStatusDot } from "../connection/ConnectionStatusDot";
+import {
+  ConnectionStatusDot,
+  type ConnectionStatusDotState,
+} from "../connection/ConnectionStatusDot";
 import { T, Var, useGT } from "gt-react-native";
 
 export function DraftEnvironmentControl(props: {
   readonly label: string;
-  readonly connected: boolean;
+  readonly connectionState: ConnectionStatusDotState;
   /** False while the opened app connects, which is not worth a mark yet. */
   readonly showsOffline: boolean;
   readonly machineKind: EnvironmentMachineKind;
@@ -18,6 +21,7 @@ export function DraftEnvironmentControl(props: {
   readonly onChooseEnvironment?: () => void;
 }) {
   const gt = useGT();
+  const disconnected = props.showsOffline;
   const pickable = props.onChooseEnvironment !== undefined;
   return (
     <Pressable
@@ -26,12 +30,14 @@ export function DraftEnvironmentControl(props: {
         pickable
           ? disconnected
             ? gt`Choose environment, ${{ label: props.label }}, Offline`
-            : props.connected
+            : props.connectionState === "connected"
               ? gt`Choose environment, ${{ label: props.label }}, Connected`
               : undefined
           : disconnected
             ? gt`Environment, ${{ label: props.label }}, Offline`
-            : gt`Environment, ${{ label: props.label }}, Connected`
+            : props.connectionState === "connected"
+              ? gt`Environment, ${{ label: props.label }}, Connected`
+              : undefined
       }
       disabled={props.disabled || !pickable}
       onPress={props.onChooseEnvironment}

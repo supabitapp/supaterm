@@ -225,6 +225,8 @@ const FILE_ICON_BY_EXTENSION: Readonly<Record<string, MarkdownFileIcon>> = {
   inl: "cpp",
   jar: "zip",
   jpeg: "image",
+  heic: "image",
+  heif: "image",
   jpg: "image",
   js: "javascript",
   jsx: "react",

@@ -66,8 +66,11 @@ function failedThread(
 
 function themedColor(element: Element, prefix: "bg" | "text", variables: MobileThemeVariables) {
   const color = [...element.classList]
-    .filter((name) => name.startsWith(`${prefix}-`))
-    .map((name) => variables[`--color-${name.slice(prefix.length + 1)}` as keyof typeof variables])
+    .map((name) =>
+      name.startsWith(`${prefix}-`)
+        ? variables[`--color-${name.slice(prefix.length + 1)}` as keyof typeof variables]
+        : undefined,
+    )
     .find((value) => value !== undefined);
   if (color === undefined) throw new Error(`No ${prefix} color in "${element.className}".`);
   return color;

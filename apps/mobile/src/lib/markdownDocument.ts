@@ -19,7 +19,8 @@ import {
   needsOwnAutolinkParse,
 } from "@supaterm/shared/markdownNativeAutolinks";
 import { isWindowsAbsolutePath, isWindowsDrivePath } from "@supaterm/shared/path";
-import { mathKind, mayContainMath, parseMarkdownWithMath } from "@supaterm/shared/markdownMath";
+import { mayContainMath } from "@supaterm/shared/markdownDisplayMath";
+import { mathKind, parseMarkdownWithMath } from "@supaterm/shared/markdownMath";
 import {
   DIRECTION_MARK,
   hasRightToLeftLetter,

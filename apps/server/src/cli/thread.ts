@@ -652,7 +652,7 @@ const decodeThreadId = (value: string) =>
 
 // Older servers refuse arguments they do not know, naming them in quotes.
 const refusesExcludeLocalSubagents = (error: { readonly _tag: string; readonly message: string }) =>
-  error._tag === "ThreadToolFailedError" && error.message.includes('"excludeLocalSubagents"');
+  error._tag === "CliToolFailedError" && error.message.includes('"excludeLocalSubagents"');
 
 const threadListCommand = Command.make("list", {
   ...projectLocationFlags,

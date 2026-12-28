@@ -100,7 +100,6 @@ it.effect("supaterm_queue edit keeps the context a person attached to the waitin
       title: "Queue edit",
       modelSelection: { instanceId, model },
       runtimeMode: "full-access",
-      interactionMode: "default",
       branch: null,
       worktreePath: null,
       createdBy: "user",

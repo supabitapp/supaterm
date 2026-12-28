@@ -26,7 +26,6 @@ import { decodeJsonResult } from "@supaterm/shared/schemaJson";
 import { isSshRemoteUrl } from "@supaterm/shared/sourceControl";
 
 import * as GitHubCredentials from "./GitHubCredentials.ts";
-import * as GitHubAppSignIn from "./GitHubAppSignIn.ts";
 import * as GitHubRest from "./GitHubRest.ts";
 import * as GitHubRequestPolicy from "./GitHubRequestPolicy.ts";
 import * as GitHubChangeRequestTemplate from "./gitHubChangeRequestTemplate.ts";

@@ -1,7 +1,7 @@
 import { ProviderInstanceId } from "@supaterm/contracts/providerInstance";
 import type { ServerProviderModel } from "@supaterm/contracts/server";
 import { DEFAULT_SERVER_SETTINGS } from "@supaterm/contracts/settings";
-import { applyServerSettingsPatch, resolveModelPreferences } from "@supaterm/shared/serverSettings";
+import { applyServerSettingsPatch } from "@supaterm/shared/serverSettings";
 import { describe, expect, it } from "vite-plus/test";
 
 import {
@@ -98,24 +98,19 @@ describe("provider models", () => {
   it("keeps the other favorites a device saved when a custom model is removed first", () => {
     const provider = ProviderInstanceId.make("opencode");
     const favorites = ["my-custom", "retained"].map((slug) => ({ provider, model: slug }));
-    const settings = { ...DEFAULT_SERVER_SETTINGS, favorites: null };
+    const settings = { ...DEFAULT_SERVER_SETTINGS, favorites };
     const patch = forgetModelPatch(
-      settings,
-      [],
       provider,
       {
         models: [model("retained")],
         hiddenModels: [],
         modelOrder: [],
         favoriteModels: ["my-custom", "retained"],
-        favorites,
       },
       { lists: null, favorites: null },
       "my-custom",
     );
     const saved = applyServerSettingsPatch(settings, patch ?? {});
-    expect(resolveModelPreferences(saved, { favorites }).favorites).toEqual([
-      { provider, model: "retained" },
-    ]);
+    expect(saved.favorites).toEqual([{ provider, model: "retained" }]);
   });
 });

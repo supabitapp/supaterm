@@ -773,7 +773,6 @@ it.effect("deleting the thread a run opened ends that run and keeps the task", (
         workspaceStrategy: { type: "root" },
         modelSelection,
         runtimeMode: "full-access",
-        interactionMode: "default",
       });
       yield* service.runNow({ id: task.id });
       yield* Deferred.await(watchingRun);

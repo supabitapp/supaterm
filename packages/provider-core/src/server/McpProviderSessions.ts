@@ -418,7 +418,7 @@ const make = Effect.gen(function* () {
         const waiting = waitingThreads.get(row);
         if (waiting === undefined) return matches(row) ? [] : [row];
         let matched = false;
-        for (const [waitingThreadId, status] of waiting.threads) {
+        for (const [waitingThreadId, { status }] of waiting.threads) {
           const { instanceId, name, definedBy, projectId } = row;
           if (matches({ instanceId, name, definedBy, projectId, ...status })) {
             waiting.threads.delete(waitingThreadId);
@@ -490,7 +490,7 @@ const make = Effect.gen(function* () {
             if (shownStays || waiting.shownBy === threadId) return Option.none();
           } else {
             waiting.threads.delete(threadId);
-            waiting.threads.set(threadId, { reported, load });
+            waiting.threads.set(threadId, { status: reported, load });
           }
           const next = shownFailure(
             row ?? { instanceId, name, definedBy, projectId },

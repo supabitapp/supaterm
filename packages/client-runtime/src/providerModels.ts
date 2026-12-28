@@ -349,14 +349,8 @@ export const orderModelsPatch = (
 
 /** A removed custom model also leaves the saved order and the favorites that can be changed. */
 export function forgetModelPatch(
-  settings: Pick<ServerSettings, "favorites">,
-  providers: ReadonlyArray<ServerProvider>,
   provider: ProviderInstanceId,
-  {
-    modelOrder,
-    favoriteModels,
-    favorites,
-  }: ProviderModelLists & Pick<ModelPreferences, "favorites">,
+  { modelOrder, favoriteModels }: ProviderModelLists,
   locks: Pick<ProviderModelLocks, "lists" | "favorites">,
   slug: string,
 ): ServerSettingsPatch | null {
@@ -370,7 +364,7 @@ export function forgetModelPatch(
           modelOrder.filter((model) => model !== slug),
         )
       : {}),
-    ...(starred ? favoriteModelPatch(settings, providers, favorites, provider, slug, false) : {}),
+    ...(starred ? { setModelFavorites: [{ provider, model: slug, favorite: false }] } : {}),
   };
 }
 

@@ -281,25 +281,27 @@ it.each(["openrouter kimi", "moonshotai kimi", "kimi openrouter"])(
   async (query) => {
     (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
     type MenuInput = Parameters<typeof useComposerCommandMenu>[0];
-    const modelProviders = [
-      {
-        instanceId: "opencode",
-        installed: true,
-        status: "ready",
-        auth: { status: "authenticated" },
-      },
-    ] as unknown as NonNullable<MenuInput["modelProviders"]>;
-    const modelOptions = [
-      {
-        key: "opencode:openrouter/moonshotai/kimi-k3",
-        slug: "openrouter/moonshotai/kimi-k3",
-        label: "Kimi K3",
-        subtitle: "OpenRouter",
-        providerLabel: "OpenCode",
-        providerDriver: "opencode",
-        selection: { instanceId: "opencode", model: "openrouter/moonshotai/kimi-k3" },
-      },
-    ] as unknown as NonNullable<MenuInput["modelOptions"]>;
+    const serverConfig = {
+      providers: [
+        {
+          instanceId: "opencode",
+          driver: "opencode",
+          enabled: true,
+          installed: true,
+          status: "ready",
+          auth: { status: "authenticated" },
+          models: [
+            {
+              slug: "openrouter/moonshotai/kimi-k3",
+              name: "Kimi K3",
+              subProvider: "OpenRouter",
+              isCustom: false,
+              capabilities: null,
+            },
+          ],
+        },
+      ],
+    } as unknown as NonNullable<MenuInput["serverConfig"]>;
     let menu: ReturnType<typeof useComposerCommandMenu> | undefined;
     function Probe({ text }: { text: string }) {
       menu = useComposerCommandMenu({
@@ -308,8 +310,7 @@ it.each(["openrouter kimi", "moonshotai kimi", "kimi openrouter"])(
         environmentId: null,
         projectCwd: null,
         selectedProviderStatus: null,
-        modelOptions,
-        modelProviders,
+        serverConfig,
         hasThread: true,
         hasCompactableConversation: false,
         onChangeDraftMessage: vi.fn(),

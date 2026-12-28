@@ -606,7 +606,8 @@ export function useThreadComposerState(input: { readonly workspaceMissing?: bool
     followUpOverride?: ActiveTurnComposerAction,
   ) => {
     const followUpAction = resolveComposerDispatchMode({
-      running: activeThreadBusy && canSteerActiveTurn,
+      running: activeThreadBusy,
+      canSteer: canSteerActiveTurn,
       alternateModifier: followUpOverride !== undefined && followUpOverride !== activeTurnDefault,
       activeTurnDefault,
     });

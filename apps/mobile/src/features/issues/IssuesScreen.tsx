@@ -172,7 +172,11 @@ export function IssuesScreen(
     .sort((left, right) => left.environmentId.localeCompare(right.environmentId));
   const list = useIssueList(targets);
   const reconnecting =
-    useAtomValue(appReturningAtom) && scopedCapable.length > 0 && scopedConnected.length === 0;
+    useAtomValue(appReturningAtom) &&
+    capable.some(
+      (environment) => project === null || project.environmentId === environment.environmentId,
+    ) &&
+    scopedConnected.length === 0;
 
   const [pagesAtom] = useState(() =>
     Atom.make<ReadonlyMap<EnvironmentId, HeldIssuePage>>(new Map()),

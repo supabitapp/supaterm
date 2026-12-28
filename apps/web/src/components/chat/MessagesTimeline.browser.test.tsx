@@ -1600,6 +1600,7 @@ describe("MessagesTimeline messages", () => {
       ...baseProps(),
       historyControls: {
         hasMoreHistory: true,
+        historyCursor: "cursor",
         loading: false,
         error: null,
         onLoadEarlier: () => {},

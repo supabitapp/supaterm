@@ -87,7 +87,7 @@ describe("Spec: Delegated Completion Delivery", () => {
       Story.emit(Provider.turnCompleted(child)),
       Story.turnStarts(parent, /BUILT/),
       Story.emit(Provider.turnCompleted(parent)),
-      Story.when(Thread.settle(parent)),
+      Story.when(Thread.markDone(parent)),
       Story.call(Provider.unloadThread, { threadId: parent }),
       Story.succeed(Provider.unloadThread),
       Story.when(

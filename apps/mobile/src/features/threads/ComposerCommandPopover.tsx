@@ -270,7 +270,7 @@ export const ComposerCommandPopover = memo(function ComposerCommandPopover(
       item={item}
       onPress={() => props.onSelect(item)}
       isLast={index === props.items.length - 1}
-      isSlashSkill={props.triggerKind === "slash-command" && item.type === "skill"}
+      isCommandMenuSkill={props.triggerKind === "slash-command" && item.type === "skill"}
     />
   );
 

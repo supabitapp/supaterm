@@ -20,6 +20,7 @@ export interface ComposerModelCandidate {
 export interface ComposerModelItem {
   readonly id: string;
   readonly type: "model";
+  readonly modelSearchText: string;
   readonly record: ModelContextRecord;
   readonly label: string;
   readonly description: string;
@@ -41,6 +42,8 @@ export function isMentionableProvider(
 }
 
 // Mentions end at whitespace, so `:`, `/` and `-` join words, as in `@claude:opus`.
+const escapeRegExp = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&");
+
 function mentionSearchQueries(query: string): ReadonlyArray<string> {
   const spaced = foldSearchText(query).replace(/[:/]+/gu, " ").trim();
   const unhyphenated = spaced.replace(/-+/gu, " ").trim();
@@ -77,17 +80,18 @@ function searchable(candidate: ComposerModelCandidate) {
 export function matchComposerModelItems(
   candidates: ReadonlyArray<ComposerModelCandidate>,
   query: string,
-): Array<{ readonly candidate: ComposerModelItem; readonly searchText: string }> {
+): ComposerModelItem[] {
   for (const words of mentionSearchQueries(query)) {
-    // Literal words only: fuzzy model hits would crowd file results out of the `@` menu.
-    const tokens = words.split(/\s+/u);
-    const literal = candidates.filter((candidate) => {
-      const haystack = foldSearchText(Object.values(searchable(candidate)).join(" "));
-      return tokens.every((token) => haystack.includes(token));
+    const matches = everyWordMatcher(words);
+    const literal = candidates.flatMap((candidate) => {
+      const model = searchable(candidate);
+      const modelSearchText = foldSearchText(Object.values(model).join(" "));
+      return matches(modelSearchText) ? [{ candidate, modelSearchText }] : [];
     });
     const ranked = rankModelPickerSearch(literal, words, ({ candidate }) => searchable(candidate));
     if (ranked.length > 0) {
-      return ranked.slice(0, COMPOSER_MODEL_RESULT_LIMIT).map((candidate) => ({
+      return ranked.slice(0, COMPOSER_MODEL_RESULT_LIMIT).map(({ candidate, modelSearchText }) => ({
+        modelSearchText,
         id: `model:${candidate.instanceId}:${candidate.model}`,
         type: "model",
         record: modelContextRecord(candidate),

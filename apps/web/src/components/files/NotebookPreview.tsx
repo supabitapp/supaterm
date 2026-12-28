@@ -26,6 +26,9 @@ function inertNotebookMarkdown() {
   function clean(nodes: RootContent[]): RootContent[] {
     return nodes.flatMap((node): RootContent[] => {
       if (node.type === "html" || node.type === "definition") return [];
+      if (node.type === "image" && node.url.startsWith("attachment:")) {
+        return [{ ...node, url: "", data: { hProperties: { dataLocalSrc: node.url } } }];
+      }
       if (node.type === "image" || node.type === "imageReference")
         return [{ type: "text", value: node.alt ?? "" }];
       if (node.type === "link" || node.type === "linkReference") return clean(node.children);

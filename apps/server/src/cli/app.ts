@@ -327,6 +327,11 @@ const resolveDesktopApp = Effect.fn("cli.app.resolveDesktopApp")(function* (
   const fallbackAddress = allowDevFallback ? resolveAddress("dev") : undefined;
   return {
     platform: hostPlatform,
+    ...(hostPlatform === "win32"
+      ? {}
+      : {
+          verifyEndpoint: (address: string) => verifyDesktopAppControlSocket(path, address, userId),
+        }),
     requestId,
     address,
     ...(fallbackAddress === undefined ? {} : { fallbackAddress }),
@@ -414,14 +419,11 @@ const addConnectionCommand = Command.make("add", {
       const platform = yield* HostProcess.Platform;
       if (platform === "win32") return yield* new DesktopAppConnectionPlatformUnsupportedError({});
       const desktop = yield* resolveDesktopApp(flags.baseDir);
-      const path = yield* Path.Path;
-      const userId = yield* HostProcess.UserId;
       const response = yield* Effect.tryPromise({
         try: () =>
           sendDesktopAppActivationRequest({
             ...desktop,
             timeoutMs: DESKTOP_APP_ACTIVATION_TIMEOUT_MS["add-connection"] + CLI_RESPONSE_MARGIN_MS,
-            verifyEndpoint: (address) => verifyDesktopAppControlSocket(path, address, userId),
             request: {
               version: DESKTOP_APP_ACTIVATION_PROTOCOL_VERSION,
               requestId: desktop.requestId,

@@ -316,7 +316,9 @@ function EnvironmentDetail({ environmentId }: { readonly environmentId: Environm
                     <ListRowLayout
                       icon="info.circle"
                       label={<T>Version</T>}
-                      detail={version}
+                      detail={
+                        connected || !version ? version : gt`Last known host version ${{ version }}`
+                      }
                       meta={
                         versionNotes ? (
                           <>

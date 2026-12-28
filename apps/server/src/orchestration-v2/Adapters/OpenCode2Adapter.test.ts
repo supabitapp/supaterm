@@ -4969,7 +4969,7 @@ it.layer(testLayer)("OpenCode2 adapter", (it) => {
             beforeResponse: (path) =>
               path.endsWith("/stu-c26f2f1f-alpha")
                 ? Deferred.await(addAlpha)
-                : unloading && path.endsWith("/t3u-c26f2f1f-gamma")
+                : unloading && path.endsWith("/stu-c26f2f1f-gamma")
                   ? Deferred.succeed(othersRemoved, undefined)
                   : Effect.void,
           },

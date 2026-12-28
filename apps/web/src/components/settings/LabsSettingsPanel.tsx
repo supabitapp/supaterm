@@ -36,6 +36,7 @@ import { useNotificationMode } from "./useNotificationMode";
 import { Button } from "../ui/button";
 /** Features still settling in. */
 export function LabsSettingsPanel() {
+  const gt = useGT();
   const subsection = useSettingsSubsection();
   const m = useMessages();
   const searchableSetting = useSearchableSetting();

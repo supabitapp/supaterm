@@ -4,7 +4,6 @@ import { useAtomValue } from "@effect/atom-react";
 
 import { AppText as Text } from "../../components/ui/AppText";
 import { useAndroidControlSizing } from "../../components/ui/useAndroidControlSizing";
-import { useAppForeground } from "../../lib/appState";
 import { quietThreadSyncAtom, syncingThreadsEnvironmentIdsAtom } from "../../state/threads";
 import { useWorkspaceState } from "../../state/workspace";
 import { useReducedMotionPreference } from "../../lib/useReducedMotionPreference";
@@ -22,7 +21,13 @@ function useDelayedConnectionStatus(): WorkspaceConnectionStatusPresentation | n
   const { state } = useWorkspaceState();
   // The syncing set is already delayed, so it shows without the delay below.
   const syncingRows = useAtomValue(syncingThreadsEnvironmentIdsAtom).size > 0;
-  const presentation = workspaceConnectionStatusPresentation(state, messages, syncingRows);
+  const quietSync = useAtomValue(quietThreadSyncAtom);
+  const presentation = workspaceConnectionStatusPresentation(
+    state,
+    messages,
+    syncingRows,
+    quietSync,
+  );
   const visible = useConnectionStatusVisibility(
     "workspace",
     presentation !== null,

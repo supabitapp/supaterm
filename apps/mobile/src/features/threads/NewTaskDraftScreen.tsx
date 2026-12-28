@@ -865,7 +865,7 @@ export function NewTaskDraftScreen(props: {
   const canPickEnvironment = flow.environments.length > 1 && !flow.environmentPinned;
   const environmentControl = (
     <DraftEnvironmentControl
-      connected={environmentConnected}
+      connectionState={connectionState}
       showsOffline={showsOffline}
       label={selectedEnvironmentLabel}
       machineKind={resolveEnvironmentMachineKind(selectedEnvironmentServerConfig)}

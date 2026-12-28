@@ -1,4 +1,5 @@
 // oxlint-disable effecttsgo/node-builtin-import -- a directory junction needs no privilege on Windows.
+import { ORCHESTRATION_PROTOCOL_VERSION } from "@supaterm/contracts/environment";
 import * as NodeFSP from "node:fs/promises";
 import { ACP_SESSION_MODE_OPTION_ID } from "@supaterm/provider-acp/server/sessionConfig";
 import * as NodeServices from "@effect/platform-node/NodeServices";
@@ -1402,7 +1403,6 @@ it.live("notifyOnCompletion wakes the caller after a restart resumes the launche
         title: "Caller",
         modelSelection,
         runtimeMode: "full-access",
-        interactionMode: "default",
         branch: null,
         worktreePath: null,
         createdBy: "user",

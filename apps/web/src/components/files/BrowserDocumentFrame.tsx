@@ -159,7 +159,6 @@ function PdfDocumentRevision(props: {
     <PdfViewer
       src={props.src}
       title={props.title}
-      isLocalFile={props.isLocalFile}
       positionKey={props.positionKey}
       reconnects={props.reconnects}
       initialView={props.initialView}

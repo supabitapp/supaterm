@@ -1,4 +1,10 @@
-import { GitRefName, MessageId, ThreadId, ProjectId } from "@supaterm/contracts/baseSchemas";
+import {
+  trimAsciiWhitespace,
+  GitRefName,
+  MessageId,
+  ThreadId,
+  ProjectId,
+} from "@supaterm/contracts/baseSchemas";
 import type { ModelSelection } from "@supaterm/contracts/modelSelection";
 import {
   linkOriginIsFenced,
@@ -51,7 +57,6 @@ import * as McpInvocationContext from "../../McpInvocationContext.ts";
 import * as McpToolAccess from "../../McpToolAccess.ts";
 import * as OrchestrationMcp from "../../OrchestratorMcpService.ts";
 import { firstLineTitle } from "../../firstLineTitle.ts";
-import { notifyWhenLaunchEnds } from "../../launchNotification.ts";
 import * as PeerForwarding from "../../../peer/PeerForwarding.ts";
 import * as SpawnGroup from "../../spawnGroup.ts";
 import {

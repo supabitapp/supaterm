@@ -120,7 +120,6 @@ function PlainViewer(props: Parameters<typeof LargeFilePreview>[0]) {
       name={props.name}
       src={props.src}
       {...(props.sizeBytes > 0 ? { sizeBytes: props.sizeBytes } : {})}
-      isLocalFile={props.isLocalFile === true}
       copyContents={props.copyContents}
       onRetry={props.onRetry}
       onLoad={props.onLoad}

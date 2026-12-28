@@ -184,8 +184,7 @@ function fileChipMeta(node: Nodes, base: MarkdownLinkBase): MarkdownFileLinkMeta
 
 /**
  * The text a preview shows for `text`, as find reads it from the DOM. Blocks are joined by "\0",
- * not whitespace, so query spaces never match across blocks. File chips are included; math and
- * other labels components add are missing, and a mounted preview's count corrects that.
+ * not whitespace, so query spaces never match across blocks. File chips use their shown names and math uses the same TeX as mounted rows.
  */
 export function fileMarkdownFindText(
   text: string,
@@ -193,9 +192,10 @@ export function fileMarkdownFindText(
     readonly footnotes?: FootnotesMode | undefined;
     readonly math: boolean;
     readonly linkBase: MarkdownLinkBase;
+    readonly tree?: Root | undefined;
   },
 ): string {
-  const root = renderedHast(text, options, false);
+  const root = options.tree ?? renderedHast(text, options, false);
   const chips = new Map<Nodes, MarkdownFileLinkMeta>();
   const collect = (node: Nodes) => {
     const meta = fileChipMeta(node, options.linkBase);
@@ -234,7 +234,11 @@ export function fileMarkdownFindText(
     }
     if (node.type !== "element" && node.type !== "root") return;
     const tag = node.type === "element" ? node.tagName : "";
-    if (tag === "svg" || isMath(node)) return;
+    if (tag === "svg") return;
+    if (isMath(node)) {
+      line += plainText(node).trim();
+      return;
+    }
     // Text only screen readers get, such as the footnotes heading, is not shown, so find skips it.
     const className = node.type === "element" ? node.properties.className : undefined;
     if (Array.isArray(className) && className.includes("sr-only")) {
@@ -281,7 +285,11 @@ const HEADING_TAG = /^h[1-6]$/;
 /** The fragment ids a preview renders for `text`, decoded and without the sanitizer prefix. */
 export function fileMarkdownFragments(
   text: string,
-  options: { readonly footnotes?: FootnotesMode | undefined; readonly math: boolean },
+  options: {
+    readonly footnotes?: FootnotesMode | undefined;
+    readonly math: boolean;
+    readonly tree?: Root | undefined;
+  },
 ): readonly MarkdownFragment[] {
   const fragments: MarkdownFragment[] = [];
   const visit = (node: Nodes) => {
@@ -300,7 +308,7 @@ export function fileMarkdownFragments(
     }
     node.children.forEach(visit);
   };
-  visit(renderedHast(text, options, true));
+  visit(options.tree ?? renderedHast(text, options, true));
   return fragments;
 }
 

@@ -633,7 +633,6 @@ describe("V2 environment commands", () => {
           threadId: v2ThreadId,
           message: { messageId: item.messageId, role: "user", text: item.text, attachments: [] },
           runtimeMode: "full-access",
-          interactionMode: "default",
           dispatchMode: "steer",
         }).pipe(
           Effect.provideService(EnvironmentSupervisor.EnvironmentSupervisor, supervisor),
@@ -642,7 +641,8 @@ describe("V2 environment commands", () => {
             EnvironmentThreads.of({
               changes: () => updates,
               loadEarlier: () => Effect.die("unused"),
-              saveLatestPage: () => Effect.void,
+              saveLatestPage: () => Effect.succeed("skipped"),
+              forgetResume: () => Effect.void,
               forget: () => Effect.void,
               reconcilePendingWork: () => Effect.void,
             }),

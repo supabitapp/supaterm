@@ -492,13 +492,6 @@ export const make = Effect.fn("ProviderCommitBatch.make")(function* (
       done === undefined
         ? process(event)
         : process(event).pipe(Effect.ensuring(Effect.sync(() => finish(done))));
-    if (!enabled)
-      return yield* source.pipe(
-        Stream.mapEffect((event) => control(event, beginReport(event)).pipe(Effect.andThen(after))),
-        Stream.takeUntil(Boolean),
-        Stream.runDrain,
-        Effect.ensuring(finishReports),
-      );
     const stream: StreamState = {
       owner: { active: true },
       priority,

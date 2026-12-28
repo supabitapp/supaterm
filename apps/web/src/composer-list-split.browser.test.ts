@@ -102,6 +102,7 @@ describe("editing a pasted diff", () => {
     editor.view.dispatch(editor.state.tr.insertText("  "));
     placeCaret(editor, "item");
     editor.view.dispatch(editor.state.tr.insertText("- "));
+    editor.view.dispatch(editor.state.tr);
     expect(storedDraft(editor)).toBe("@@ -1,2 +1,2 @@\n fn\n-  before\n+after\n- item\n\nprose");
   });
 });

@@ -190,7 +190,7 @@ export function ProjectDefaultsSettings({ category }: { category: ProjectSetting
           : (presentation.providerNote ??
             effortDisabledReason ??
             (!unavailable && modelSource !== "project" && automaticModel
-              ? gt`Automatic`
+              ? gt`New threads use the current thread’s model or your last pick, then the model shown here. Projects can override this.`
               : undefined))
       }
       resetAction={

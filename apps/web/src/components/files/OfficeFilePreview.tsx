@@ -18,7 +18,7 @@ export function OfficeFilePreview(props: {
   readonly onLoad?: () => void;
 }) {
   const [loadAnyway, setLoadAnyway] = useState(false);
-  const allowLargeFile = props.isLocalFile === true || loadAnyway;
+  const allowLargeFile = loadAnyway;
   const key = JSON.stringify([props.src, props.kind, props.sizeBytes, allowLargeFile]);
   const source = { ...props, allowLargeFile, onLoadAnyway: () => setLoadAnyway(true) };
   return props.kind === "docx" || props.kind === "xlsx" || props.kind === "pptx" ? (

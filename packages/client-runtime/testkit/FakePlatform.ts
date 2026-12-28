@@ -447,6 +447,7 @@ export const makeInMemoryStorage = (): InMemoryStorage => {
 };
 
 export interface FakePlatform {
+  readonly appState: ConnectionWakeups.AppStateSource & { readonly set: (state: string) => void };
   readonly storage: InMemoryStorage;
   readonly setNetworkStatus: (status: NetworkStatus) => Effect.Effect<void>;
   /** Crash the active connectivity change stream with a defect to verify self-healing resubscription. */
@@ -509,7 +510,25 @@ export const makeFakePlatform = Effect.fn("ClientTestkit.makeFakePlatform")(func
   const connectivityEvents = yield* PubSub.unbounded<
     { readonly _tag: "status"; readonly status: NetworkStatus } | { readonly _tag: "crash" }
   >();
+  let currentAppState = "active";
+  const appStateListeners = new Set<(state: string) => void>();
+  const appState: FakePlatform["appState"] = {
+    current: () => currentAppState,
+    onChange: (listener) => {
+      appStateListeners.add(listener);
+      return () => {
+        appStateListeners.delete(listener);
+      };
+    },
+    set: (next) => {
+      currentAppState = next;
+      for (const listener of Array.from(appStateListeners)) {
+        listener(next);
+      }
+    },
+  };
   const wakeupsPubSub = yield* PubSub.unbounded<ConnectionWakeups.ConnectionWakeup>();
+
   const platformRegistrationsRef = yield* SubscriptionRef.make<
     ReadonlyArray<PlatformConnectionRegistration>
   >(options.initialPlatformRegistrations ?? []);
@@ -587,6 +606,7 @@ export const makeFakePlatform = Effect.fn("ClientTestkit.makeFakePlatform")(func
     );
 
   return {
+    appState,
     storage,
     setNetworkStatus: Effect.fn("FakePlatform.setNetworkStatus")(function* (status) {
       yield* SubscriptionRef.set(networkRef, status);

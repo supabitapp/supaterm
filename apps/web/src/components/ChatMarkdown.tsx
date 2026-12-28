@@ -2540,6 +2540,17 @@ function markdownRenderer(remarkPlugins: PluggableList, rehypePlugins: Pluggable
   return renderer;
 }
 
+export function readRenderedFileMarkdown(
+  text: string,
+  math: boolean,
+  extra: PluggableList = EMPTY_REHYPE_PLUGINS,
+) {
+  return markdownRenderer(
+    math ? CHAT_MARKDOWN_REMARK_PLUGIN_SETS.math : CHAT_MARKDOWN_REMARK_PLUGIN_SETS.plain,
+    withExtraPlugins(CHAT_MARKDOWN_RENDER_REHYPE_PLUGINS, extra),
+  ).cachedTree(maskMarkdownFrontmatter(text));
+}
+
 const MarkdownSource = memo(function MarkdownSource({
   text,
   remarkPlugins,

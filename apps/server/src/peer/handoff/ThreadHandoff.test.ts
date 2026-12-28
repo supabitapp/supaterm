@@ -1,3 +1,4 @@
+import { UPLOAD_OWNER_REFUSAL } from "./HandoffImport.ts";
 import * as McpPendingUploads from "../../mcp/McpPendingUploads.ts";
 // oxlint-disable-next-line effecttsgo/node-builtin-import -- the test routes relay sockets into the peer HTTP server
 import * as NodeHttp from "node:http";
@@ -10,7 +11,6 @@ import {
   EventId,
   NodeId,
   MessageId,
-  PlanId,
   ProjectId,
   ThreadId,
   TurnItemId,
@@ -360,8 +360,9 @@ const makeLaptop = (
                 call: (scope, tool, environmentId, input) =>
                   peer.call(scope, tool, environmentId, input).pipe(
                     Effect.result,
-                    Effect.tap(() =>
-                      tool.name === "supaterm_thread_import"
+                    Effect.tap((reply) =>
+                      tool.name === "supaterm_thread_import" &&
+                      (reply._tag === "Success" || reply.failure.message !== UPLOAD_OWNER_REFUSAL)
                         ? Ref.getAndUpdate(lostImportReplies, (count) =>
                             Math.max(0, count - 1),
                           ).pipe(
@@ -796,28 +797,27 @@ it.live("a thread moves with the conversation it shows, across forks and rewinds
       });
       yield* rewind(later);
       yield* send(forkId, "IN_FORK");
-      const planTime = yield* DateTime.now;
+      const reasoningTime = yield* DateTime.now;
       const projection = yield* a.orchestrator.getThreadProjection(forkId);
       const replied = projection.turnItems.find((item) => item.type === "assistant_message")!;
       const lastOrdinal = Math.max(...projection.turnItems.map((item) => item.ordinal));
       yield* a.sink.write({
         events: Array.from({ length: 1_995 }, (_, index) => ({
           type: "turn-item.updated" as const,
-          id: EventId.make(`event:plan:${index}`),
+          id: EventId.make(`event:reasoning:${index}`),
           threadId: forkId,
-          occurredAt: planTime,
+          occurredAt: reasoningTime,
           payload: {
             ...replied,
-            id: TurnItemId.make(`turn-item:plan:${index}`),
+            id: TurnItemId.make(`turn-item:reasoning:${index}`),
             nativeItemRef: null,
             ordinal: lastOrdinal + index + 1,
-            type: "proposed_plan" as const,
-            planId: PlanId.make(`plan:${index}`),
-            markdown: "A plan that is not part of the conversation.",
+            type: "reasoning" as const,
+            text: "Reasoning outside the conversation.",
             streaming: false,
-            startedAt: planTime,
-            completedAt: planTime,
-            updatedAt: planTime,
+            startedAt: reasoningTime,
+            completedAt: reasoningTime,
+            updatedAt: reasoningTime,
           },
         })),
       });

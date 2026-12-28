@@ -189,6 +189,8 @@ export function SavedBackendListRow({
     serverUpdateState.status === "running" && serverUpdateState.stage === "resuming";
   const status = savedBackendStatus(environment);
   const serverVersion = environment.serverConfig?.environment.serverVersion ?? null;
+  const lastKnownVersion =
+    serverVersion === null ? null : gt`Last known host version ${{ version: serverVersion }}`;
   const machineKind = resolveEnvironmentMachineKind(environment.serverConfig);
   const retryNow = useAtomCommand(environmentCatalog.retryNow);
   const {
@@ -284,7 +286,9 @@ export function SavedBackendListRow({
             />
           ) : null}
           {enabled && versionMismatch ? (
-            <span className="max-w-full truncate font-mono text-2xs">{serverVersion}</span>
+            <span className="max-w-full truncate font-mono text-2xs">
+              {isConnected ? serverVersion : lastKnownVersion}
+            </span>
           ) : null}
         </span>
       }

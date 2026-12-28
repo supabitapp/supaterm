@@ -2239,7 +2239,6 @@ it.effect("a peer follow-up's question wakes the parent only once the parent joi
       title: "Parent",
       modelSelection,
       runtimeMode: "full-access",
-      interactionMode: "default",
       branch: null,
       worktreePath: null,
       createdBy: "user",
@@ -2267,7 +2266,6 @@ it.effect("a peer follow-up's question wakes the parent only once the parent joi
       completionWake: "always",
       modelSelection,
       runtimeMode: "full-access",
-      interactionMode: "default",
       createdBy: "agent",
       creationSource: "mcp",
     });

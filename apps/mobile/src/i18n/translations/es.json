@@ -1421,6 +1421,7 @@
   "34eb59d0956c8bd9": "Al recibir un webhook",
   "34edf13e0fbde802": "Introduce la ruta de un proyecto.",
   "3506f333d9e42368": "Esta conexión no tiene permiso para gestionar el entorno.",
+  "75b83f2e72610e07": ["Última versión conocida del host: ", ["version"]],
   "350a8c37a8518226": "Repetición",
   "350ec8605ea56527": "La transcripción de voz en el dispositivo no está disponible para el idioma de este dispositivo.",
   "3511278d5dd9baa7": "por encima del ritmo",

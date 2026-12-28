@@ -1,3 +1,4 @@
+import { readRenderedFileMarkdown } from "~/components/ChatMarkdown";
 import { useAtomValue } from "@effect/atom-react";
 import type { ScopedThreadRef } from "@supaterm/contracts/environment";
 import { LegendList, type LegendListRef } from "@legendapp/list/react";
@@ -14,6 +15,7 @@ import { serverEnvironment } from "~/state/server";
 import { FileMarkdownPreview, fileMarkdownBaseDir } from "./FileMarkdownPreview";
 import {
   fileMarkdownFindText,
+  FOOTNOTE_REHYPE_PLUGINS,
   fileMarkdownFragments,
   findMarkdownFragment,
   type MarkdownFragment,
@@ -41,7 +43,7 @@ const HEADING_TAG = /^H[1-6]$/;
 
 // A piece's shown text for find and its fragment ids, parsed once. Splitting a file again makes
 // new chunk and footnote objects, so entries for old text are dropped with them.
-const findTextByPiece = new WeakMap<object, { readonly math: boolean; readonly text: string }>();
+const findTextByPiece = new WeakMap<object, { readonly key: string; readonly text: string }>();
 const fragmentsByPiece = new WeakMap<
   object,
   { readonly math: boolean; readonly fragments: readonly MarkdownFragment[] }
@@ -234,23 +236,6 @@ export function ChunkedMarkdown(props: {
     configAtom,
     (config) => config?.environment.capabilities.windowsDrivePaths,
   );
-  // Mirrors what renderItem shows for the piece; links resolve as FileMarkdownPreview's do.
-  const linkBase: MarkdownLinkBase = {
-    cwd: props.cwd,
-    dir: fileMarkdownBaseDir(props.cwd, props.relativePath),
-    homeDirectory,
-    windowsDrivePaths,
-  };
-  const linkBaseKey = JSON.stringify([
-    linkBase.cwd ?? null,
-    linkBase.dir ?? null,
-    linkBase.homeDirectory ?? null,
-    linkBase.windowsDrivePaths ?? null,
-  ]);
-  const [findContent, setFindContent] = useState(() => ({ pieces, linkBaseKey }));
-  if (findContent.pieces !== pieces || findContent.linkBaseKey !== linkBaseKey) {
-    setFindContent({ pieces, linkBaseKey });
-  }
   const positionKey = previewPositionKey(
     props.threadRef.environmentId,
     props.threadRef.threadId,
@@ -265,8 +250,6 @@ export function ChunkedMarkdown(props: {
       <Spinner size="md" tone="muted" />
     </div>
   );
-  if (awaitingSaved) return spinner;
-
   // Mirrors what renderItem shows for the piece.
   const linkBase: MarkdownLinkBase = {
     cwd: props.cwd,
@@ -274,15 +257,33 @@ export function ChunkedMarkdown(props: {
     homeDirectory,
     windowsDrivePaths,
   };
+  const linkBaseKey = JSON.stringify([
+    math,
+    linkBase.cwd,
+    linkBase.dir,
+    homeDirectory,
+    windowsDrivePaths,
+  ]);
+  const [findContent, setFindContent] = useState(() => ({ chunks, linkBaseKey }));
+  if (findContent.chunks !== chunks || findContent.linkBaseKey !== linkBaseKey) {
+    setFindContent({ chunks, linkBaseKey });
+  }
+  if (awaitingSaved) return spinner;
+
   const findText = (row: number) => {
     const item = items[row];
     const piece = item?.kind === "footnotes" ? props.footnotes : item?.chunk;
     if (!item || !piece) return "";
     const cached = findTextByPiece.get(piece);
-    if (cached?.math === math) return cached.text;
+    if (cached?.key === linkBaseKey) return cached.text;
     let text: string;
     if (item.kind === "footnotes") {
-      text = fileMarkdownFindText(item.section.text, { footnotes: "only", math, linkBase });
+      text = fileMarkdownFindText(item.section.text, {
+        footnotes: "only",
+        math,
+        linkBase,
+        tree: readRenderedFileMarkdown(item.section.text, math, FOOTNOTE_REHYPE_PLUGINS.only),
+      });
     } else if (item.chunk.text.length > LARGE_MARKDOWN_CHUNK_MAX_CHARS) {
       text = item.chunk.text;
     } else {
@@ -294,11 +295,16 @@ export function ChunkedMarkdown(props: {
       );
       text = fileMarkdownFindText(prepared.text, {
         footnotes: prepared.footnotesMode,
+        tree: readRenderedFileMarkdown(
+          prepared.text,
+          math,
+          prepared.footnotesMode ? FOOTNOTE_REHYPE_PLUGINS[prepared.footnotesMode] : undefined,
+        ),
         math,
         linkBase,
       });
     }
-    findTextByPiece.set(piece, { math, text });
+    findTextByPiece.set(piece, { key: linkBaseKey, text });
     return text;
   };
 
@@ -317,6 +323,11 @@ export function ChunkedMarkdown(props: {
     );
     const fragments = fileMarkdownFragments(prepared.text, {
       footnotes: prepared.footnotesMode,
+      tree: readRenderedFileMarkdown(
+        prepared.text,
+        math,
+        prepared.footnotesMode ? FOOTNOTE_REHYPE_PLUGINS[prepared.footnotesMode] : undefined,
+      ),
       math,
     });
     fragmentsByPiece.set(item.chunk, { math, fragments });
@@ -523,7 +534,7 @@ export function ChunkedMarkdown(props: {
   return (
     <RenderedMarkdownFind
       fileKey={positionKey}
-      content={chunks}
+      content={findContent}
       rowCount={items.length}
       rowText={findText}
       loading={props.loading === true}

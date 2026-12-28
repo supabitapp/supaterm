@@ -545,6 +545,7 @@ describe("Spec: Connection Lifecycle, Routing, Wakeups, and Registry", () => {
         Connection.startWork(box, { answersOn: lan }),
         Connection.setEndpoint(box, { origin: lan, httpSilent: false, failSocketOpen: true }),
         Story.Network.wakeup("network-changed"),
+        Story.settle(),
         Story.advance("5 seconds"),
         Connection.expectTransport(box, { socketCount: 2 }),
         overRelay(1),
@@ -672,10 +673,10 @@ describe("Spec: Connection Lifecycle, Routing, Wakeups, and Registry", () => {
     });
     const setAppState = (appState: string) =>
       Story.do(`the app becomes ${appState}`, (state) => state.platform.appState.set(appState));
-    const readAloudFrom = (...hosts: ReadonlyArray<typeof box>) =>
-      Story.do(`${hosts.length} hosts read aloud`, () =>
+    const uploadFrom = (...hosts: ReadonlyArray<typeof box>) =>
+      Story.do(`${hosts.length} hosts upload files`, () =>
         setBackgroundUse(
-          "read-aloud",
+          "uploads",
           hosts.map((host) => host.environmentId),
         ),
       );
@@ -687,11 +688,9 @@ describe("Spec: Connection Lifecycle, Routing, Wakeups, and Registry", () => {
 
     return Story.make({
       name: "left-app-rests",
-      initialCloudAccount: { accountId: "account-1" },
+
       hosts: [box, other],
     })(
-      Story.Relay.linkHost(box),
-      Story.Relay.linkHost(other),
       Story.Client.registerRelay(box),
       Story.Client.registerRelay(other),
       Story.Client.awaitConnected(box, { minGeneration: 1 }),
@@ -723,7 +722,7 @@ describe("Spec: Connection Lifecycle, Routing, Wakeups, and Registry", () => {
       Connection.expectTransport(box, { socketCountUnchanged: true }),
 
       // Reading aloud goes on behind the lock screen, and its environment makes each part.
-      readAloudFrom(box),
+      uploadFrom(box),
       Story.advance("100 millis"),
       Story.Client.awaitConnected(box, { minGeneration: 4 }),
       Story.advance("1 minute"),
@@ -734,7 +733,7 @@ describe("Spec: Connection Lifecycle, Routing, Wakeups, and Registry", () => {
       // The 30 s start over when that work ends, with quick retries whatever failed before.
       Connection.setEndpoint(box, { failSocketOpen: true }),
       ...dropAndWait("10 minutes"),
-      readAloudFrom(),
+      uploadFrom(),
       Story.advance("5 seconds"),
       Connection.setEndpoint(box, { failSocketOpen: false }),
       Story.advance("20 seconds"),
@@ -746,7 +745,7 @@ describe("Spec: Connection Lifecycle, Routing, Wakeups, and Registry", () => {
       Connection.expectTransport(other, { socketCountUnchanged: true }),
 
       setAppState("active"),
-      Story.Network.wakeup("application-active-long"),
+      Story.Network.wakeup("application-resumed"),
       Story.advance("100 millis"),
       Story.Client.awaitConnected(box, { minGeneration: 7 }),
       Story.Client.awaitConnected(other, { minGeneration: 4 }),

@@ -95,7 +95,6 @@ const NOTHING_ANNOUNCED: ThreadNotificationObservation = {
   requestId: null,
   settled: false,
   completedAt: null,
-  backgroundWake: false,
 };
 
 interface WatchedEnvironment {

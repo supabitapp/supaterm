@@ -1,3 +1,4 @@
+import { navigateHistory } from "../navigationHistory";
 import { AuthPreviewOperateScope } from "@supaterm/contracts/auth";
 import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
 import { selectProjectGroupingSettings } from "@supaterm/client-runtime/state/project-grouping";
@@ -41,7 +42,7 @@ const CHAT_ROUTE_ID = "/_chat";
 function leavePullRequestsPage(router: AnyRouter) {
   const activeElement = document.activeElement;
   if (activeElement instanceof HTMLElement) activeElement.blur();
-  if (router.state.location.state.__TSR_index !== 0) window.history.back();
+  if (router.state.location.state.__TSR_index !== 0) navigateHistory("back");
   else void router.navigate({ to: "/" });
 }
 

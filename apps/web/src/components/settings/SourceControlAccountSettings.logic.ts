@@ -81,7 +81,7 @@ export function accountRuleCandidates(
   choice: HostCredentialSettings["hosts"][string] | undefined,
 ): { readonly owners: ReadonlyArray<string>; readonly repositories: ReadonlyArray<string> } {
   const unruled = (names: ReadonlyMap<string, string>, rules: AccountRules | undefined) =>
-    sorted([...names].filter(([key]) => !Object.hasOwn(rules ?? {}, key)).map(([, name]) => name));
+    sorted([...names].flatMap(([key, name]) => (Object.hasOwn(rules ?? {}, key) ? [] : [name])));
   return {
     owners: unruled(labels.owners, choice?.owners),
     repositories: unruled(labels.repositories, choice?.repositories),

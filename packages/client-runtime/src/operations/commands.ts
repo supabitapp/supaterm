@@ -458,7 +458,7 @@ const dispatchMessage = Effect.fn("EnvironmentCommands.dispatchMessage")(functio
   const threads = yield* Effect.serviceOption(EnvironmentThreads);
   if (Option.isNone(threads)) return yield* send;
   const ref = { environmentId: supervisor.target.environmentId, threadId: command.threadId };
-  const recorded = threads.value.changes(ref, { onlyIfOpen: true }).pipe(
+  const recorded = threads.value.changes(ref, { activeOnly: true }).pipe(
     Stream.filter(
       (state) =>
         state.status === "live" &&

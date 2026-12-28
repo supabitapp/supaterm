@@ -405,11 +405,9 @@ export function createSidebarListMotion(parent: HTMLUListElement) {
           for (const [node, position] of next) {
             const contentTop = released.contentTops.get(node);
             if (contentTop === undefined) continue;
-            if (!shelfToggled) continue;
-            const offset = contentTop - position.contentTop;
+            const offset = contentTop - position.contentTop + (shelfToggled ? originDelta : 0);
             if (passesViewport(position.top, offset, position.height)) move(node, offset);
-            else if (visible({ ...position, top: contentTop }, 0, previousViewport))
-              move(node, contentTop - position.contentTop + originDelta);
+            else cancel(node);
           }
         }
         released = null;

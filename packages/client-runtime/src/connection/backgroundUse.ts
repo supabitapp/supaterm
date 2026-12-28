@@ -5,10 +5,10 @@ const listeners = new Set<() => void>();
 
 /**
  * The environments that `work` needs while it runs, even after the user leaves a phone app, such as
- * the one that speaks a reply. Their lost connections come back as if the app were open.
+ * an upload still in progress. Their lost connections come back as if the app were open.
  */
 export function setBackgroundUse(
-  work: "read-aloud" | "uploads" | "messages" | symbol,
+  work: "uploads" | "messages" | symbol,
   environmentIds: ReadonlyArray<EnvironmentId>,
 ): void {
   if (environmentIds.length > 0) environmentsByWork.set(work, new Set(environmentIds));
