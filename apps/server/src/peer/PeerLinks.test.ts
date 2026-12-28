@@ -33,6 +33,7 @@ import * as PeerLinks from "./PeerLinks.ts";
 import {
   descriptorOf,
   layerLinkingEnvironment,
+  linkTo,
   servePeer,
   type ServedPeer,
 } from "./PeerLinks.testkit.ts";
@@ -321,6 +322,20 @@ it.effect("links with a pairing code, and the peer holds its agents to the limit
         createOnly: true,
       });
       expect(kept.access).toBe("read-only");
+      const enable = (link: typeof kept) =>
+        a.links.setAutomaticMoves({
+          environmentId: link.environmentId,
+          linkedAt: link.linkedAt,
+          enabled: true,
+        });
+      expect((yield* Effect.flip(enable(kept))).reason).toBe("unknown_link");
+      const trusted = yield* linkTo(a.links, b, "full-access");
+      yield* enable(trusted);
+      expect((yield* a.links.list)[0]?.automaticThreadMoves).toBe(true);
+      yield* TestClock.adjust(Duration.seconds(1));
+      yield* linkTo(a.links, b, "full-access");
+      expect((yield* Effect.flip(enable(trusted))).reason).toBe("unknown_link");
+      expect((yield* a.links.list)[0]?.automaticThreadMoves).toBe(false);
       expect(yield* linkedSessions(b)).toHaveLength(1);
 
       // Unlinking ends the session on B too, instead of leaving a live credential behind.

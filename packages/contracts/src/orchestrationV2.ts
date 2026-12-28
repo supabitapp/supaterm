@@ -195,6 +195,7 @@ export const OrchestrationV2ThreadHandoff = Schema.Union([
     label: Schema.String,
     projectId: Schema.optional(ProjectId),
     continuationPrompt: Schema.optional(Schema.String),
+    automaticLink: Schema.optionalKey(Schema.String),
     acceptedAt: Schema.optional(Schema.String),
   }),
   Schema.Struct({
@@ -204,6 +205,7 @@ export const OrchestrationV2ThreadHandoff = Schema.Union([
     label: Schema.String,
     projectId: Schema.optional(ProjectId),
     continuationPrompt: Schema.optional(Schema.String),
+    automaticLink: Schema.optionalKey(Schema.String),
     confirmingImport: Schema.optionalKey(Schema.Literal(true)),
     sentBundle: Schema.optionalKey(OrchestrationV2ThreadHandoffBundle),
     sentScratch: Schema.optionalKey(TrimmedNonEmptyString.check(Schema.isMaxLength(256))),
@@ -4707,9 +4709,14 @@ const OrchestrationV2InternalCommand = Schema.Union([
     label: Schema.optional(Schema.String),
     projectId: Schema.optional(ProjectId),
     continuationPrompt: Schema.optional(Schema.String),
-    handoffStatus: OrchestrationV2HandoffRequestStatus,
-    acceptedEnvironmentId: Schema.optional(EnvironmentId),
-    acceptedLabel: Schema.optional(Schema.String),
+    resolution: Schema.Union([
+      Schema.Literals(["pending", "declined", "cancelled"]),
+      Schema.Struct({
+        handoffId: TrimmedNonEmptyString,
+        linkedAt: Schema.String,
+        acceptedAt: Schema.String,
+      }),
+    ]),
   }),
   /**
    * Records or updates a link an agent asked the user to make. Internal so no

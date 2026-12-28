@@ -1,3 +1,5 @@
+import * as DateTime from "effect/DateTime";
+import type { ThreadHandoffOption } from "@supaterm/contracts/rpc";
 import { mSource, msg } from "gt-i18n";
 import type { M } from "gt-i18n";
 import type { AuthMcpClientAccess } from "@supaterm/contracts/auth";
@@ -73,6 +75,15 @@ export const handoffLinkCandidates = (
   machines: ReadonlyArray<LinkableMachine>,
 ): ReadonlyArray<LinkableMachine> =>
   machines.filter((machine) => !machine.linked && machine.connected && machine.urls.length > 0);
+
+export const sameHandoffLink = (
+  chosen: ThreadHandoffOption | undefined,
+  remembered: ThreadHandoffOption | undefined,
+) =>
+  chosen?.rememberLink !== undefined &&
+  remembered?.rememberLink !== undefined &&
+  chosen.environmentId === remembered.environmentId &&
+  DateTime.Equivalence(chosen.rememberLink, remembered.rememberLink);
 
 export const handoffRequestTarget = <
   Option extends {

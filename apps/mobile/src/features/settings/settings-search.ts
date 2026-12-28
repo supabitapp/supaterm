@@ -26,6 +26,7 @@ const SETTINGS_SEARCH_TERMS = {
     msg({ context: "settings search keyword" })`relay`,
     msg({ context: "settings search keyword" })`routes`,
     msg({ context: "settings search keyword" })`linked environments`,
+    msg("Automatic thread moves"),
     msg({ context: "settings search keyword" })`link machine`,
   ],
   SettingsAccess: [

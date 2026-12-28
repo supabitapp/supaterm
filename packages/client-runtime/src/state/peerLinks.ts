@@ -61,6 +61,11 @@ const threadViewKey = ({ environmentId, input }: LinkedThreadViewTarget) =>
 // Each list probes every linked machine, so a batch of links or a wake from sleep rereads it once.
 const LIST_CHANGES_SETTLE = "1 second";
 
+export const canConfigureAutomaticMoves = (link: PeerLinkSummary) =>
+  link.access === "full-access" &&
+  link.status !== "expired" &&
+  link.automaticThreadMoves !== undefined;
+
 export function createPeerLinkEnvironmentAtoms<R, E>(
   runtime: Atom.AtomRuntime<EnvironmentRegistry | R, E>,
 ) {
@@ -205,6 +210,12 @@ export function createPeerLinkEnvironmentAtoms<R, E>(
     linkInBatch: createEnvironmentRpcCommand(runtime, {
       label: "environment-data:peer-links:link-in-batch",
       tag: WS_METHODS.peerLinksLink,
+    }),
+    setAutomaticMoves: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:peer-links:set-automatic-moves",
+      tag: WS_METHODS.peerLinksSetAutomaticMoves,
+      onSuccess: ({ environmentId }, registry) =>
+        Effect.sync(() => refreshLinks(registry, environmentId)),
     }),
     unlink: createEnvironmentRpcCommand(runtime, {
       label: "environment-data:peer-links:unlink",

@@ -34,6 +34,7 @@ import * as Queue from "effect/Queue";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
+import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as Ref from "effect/Ref";
 import * as Schema from "effect/Schema";
@@ -666,6 +667,7 @@ it.live.each([
             environmentId: box.environmentId,
             label: "Box",
             projectId: "project:box",
+            rememberLink: (yield* a.links.get(box.environmentId)).pipe(Option.getOrThrow).linkedAt,
             reason: null,
           },
         ]);
@@ -1042,9 +1044,15 @@ it.live("moves only this No project folder and resumes once after a lost reply",
       const checkoutId = ThreadId.make("thread:checkout");
       yield* createThread(a, checkout, checkoutId);
       expect((yield* a.handoff.options(checkoutId)).scratch).toBe(false);
-      yield* linkTo(a.links, b, "full-access");
+      const peer = yield* linkTo(a.links, b, "full-access");
       expect((yield* a.handoff.options(threadId)).options).toEqual([
-        { environmentId: box.environmentId, label: "Box", projectId: null, reason: null },
+        {
+          environmentId: box.environmentId,
+          label: "Box",
+          projectId: null,
+          reason: null,
+          rememberLink: peer.linkedAt,
+        },
       ]);
       const link = path.join(folder, "hardlink");
       yield* fs.link(path.join(folder, "results", "notes.md"), link);
@@ -1883,11 +1891,17 @@ it.live(
         const hold = Queue.take(releases);
         const releaseTurn = Queue.offer(releases, undefined);
         const a = yield* makeLaptop(laptopRepo, turns, hold);
-        yield* linkTo(a.links, b, "full-access");
+        const linked = yield* linkTo(a.links, b, "full-access");
         yield* a.handoff.start_();
         yield* createThread(a, laptopRepo);
-        expect((yield* a.handoff.options(threadId)).options).toMatchObject([
-          { environmentId: box.environmentId, projectId: null, projectSelectionRequired: true },
+        const { options } = yield* a.handoff.options(threadId);
+        expect(options).toMatchObject([
+          {
+            environmentId: box.environmentId,
+            projectId: null,
+            projectSelectionRequired: true,
+            rememberLink: linked.linkedAt,
+          },
         ]);
         const send = (id: string, text: string) =>
           a.orchestrator.dispatch({
@@ -1904,24 +1918,25 @@ it.live(
         const handoffState = a.orchestrator
           .getThreadProjection(threadId)
           .pipe(Effect.map((projection) => projection.thread.handoff?.state ?? null));
-        const askToMove = a.handoff.propose(
-          {
-            environmentId: laptop.environmentId,
-            requestNamespace: "test",
-            thread: {
-              threadId,
-              providerSessionId: "session",
-              providerInstanceId: modelSelection.instanceId,
+        const askToMove = (environmentId = EnvironmentId.make("unlinked-suggestion")) =>
+          a.handoff.propose(
+            {
+              environmentId: laptop.environmentId,
+              requestNamespace: "test",
+              thread: {
+                threadId,
+                providerSessionId: "session",
+                providerInstanceId: modelSelection.instanceId,
+              },
+              client: undefined,
+              capabilities: new Set(["orchestration"]),
+              issuedAt: 0,
             },
-            client: undefined,
-            capabilities: new Set(["orchestration"]),
-            issuedAt: 0,
-          },
-          {
-            environmentId: EnvironmentId.make("unlinked-suggestion"),
-            continuationPrompt: "SELF_HANDOFF_CONTINUE: run the e2e suite there.",
-          },
-        );
+            {
+              environmentId,
+              continuationPrompt: "SELF_HANDOFF_CONTINUE: run the e2e suite there.",
+            },
+          );
         const cards = a.orchestrator
           .getThreadProjection(threadId)
           .pipe(
@@ -1939,14 +1954,18 @@ it.live(
             open.length === 1 ? Effect.succeed(open[0]!.id) : Effect.die("not one open card"),
           ),
         );
-        const accept = Effect.flatMap(openCard, (turnItemId) =>
-          a.handoff.start({
-            threadId,
-            environmentId: box.environmentId,
-            projectId: ProjectId.make("project:box"),
-            turnItemId,
-          }),
-        );
+        const accept = (remember = false) =>
+          Effect.flatMap(openCard, (turnItemId) =>
+            a.handoff.start({
+              threadId,
+              environmentId: box.environmentId,
+              projectId: ProjectId.make("project:box"),
+              turnItemId,
+              ...(remember && options[0]?.rememberLink
+                ? { rememberLink: options[0].rememberLink }
+                : {}),
+            }),
+          );
         const runTurn = (id: string, text: string) =>
           send(id, text).pipe(
             Effect.andThen(
@@ -1957,9 +1976,9 @@ it.live(
           );
 
         yield* runTurn("turn-1", "Wrap up and move this to the box.");
-        expect(yield* askToMove).toMatchObject({ environmentId: "unlinked-suggestion" });
+        expect(yield* askToMove()).toMatchObject({ environmentId: "unlinked-suggestion" });
         expect(yield* handoffState).toBe(null);
-        expect((yield* accept).state).toBe("pending");
+        expect((yield* accept(true)).state).toBe("pending");
         expect((yield* cards).map((card) => card.status)).toEqual(["accepted"]);
         const [accepted] = (yield* a.orchestrator.getThreadProjection(threadId)).turnItems.filter(
           (item) => item.type === "handoff_request",
@@ -1975,7 +1994,7 @@ it.live(
             runId: accepted.runId,
             nodeId: accepted.nodeId,
             turnItemId: accepted.id,
-            handoffStatus: "declined",
+            resolution: "declined",
           }),
         );
         expect(lateDecline).toMatchObject({
@@ -2009,8 +2028,10 @@ it.live(
         expect(yield* handoffState).toBe(null);
 
         yield* runTurn("turn-queued", "Ask once more.");
-        yield* askToMove;
-        expect((yield* accept).state).toBe("pending");
+        expect((yield* a.links.list)[0]?.automaticThreadMoves).toBe(true);
+        yield* askToMove(box.environmentId);
+        expect(yield* handoffState).toBe(null);
+        expect((yield* accept()).state).toBe("pending");
         yield* a.orchestrator.dispatch({
           type: "message.dispatch",
           createdBy: "user",
@@ -2036,7 +2057,7 @@ it.live(
         yield* idle(a.orchestrator, threadId);
 
         yield* runTurn("turn-2", "Ask again.");
-        yield* askToMove;
+        yield* askToMove();
         const declined = yield* openCard;
         yield* a.handoff.cancel({ threadId, turnItemId: declined });
         const rejectedMove = yield* Effect.flip(
@@ -2063,8 +2084,8 @@ it.live(
         expect(
           yield* Effect.flip(a.handoff.cancel({ threadId, turnItemId: declined })),
         ).toMatchObject({ reason: "refused" });
-        yield* askToMove;
-        yield* askToMove;
+        yield* askToMove();
+        yield* askToMove();
         expect((yield* cards).map((card) => card.status)).toEqual([
           "accepted",
           "accepted",
@@ -2076,7 +2097,7 @@ it.live(
         yield* idle(a.orchestrator, threadId);
         expect(yield* handoffState).toBe(null);
         yield* runTurn("turn-3", "Now move it.");
-        expect((yield* accept).state).toBe("pending");
+        expect((yield* accept()).state).toBe("pending");
         yield* a.handoff.settle(threadId);
         expect(yield* handoffState).toBe("pending");
         yield* releaseTurn;
@@ -2098,7 +2119,6 @@ it.live("a move accepted while startup recovery runs departs when its turn ends"
     Effect.gen(function* () {
       const path = yield* Path.Path;
       const { root, laptopRepo, boxRepo } = yield* makeRepos;
-      yield* git(boxRepo, ["remote", "remove", "origin"]);
       const turns = yield* Ref.make<ReadonlyArray<CapturedTurn>>([]);
       const b = yield* serveBox(boxRepo, path.join(root, "box-state"), turns);
       const turnEnds = yield* Deferred.make<void>();
@@ -2124,7 +2144,12 @@ it.live("a move accepted while startup recovery runs departs when its turn ends"
           ),
         ),
       );
-      yield* linkTo(a.links, b, "full-access");
+      const link = yield* linkTo(a.links, b, "full-access");
+      yield* a.links.setAutomaticMoves({
+        environmentId: box.environmentId,
+        linkedAt: link.linkedAt,
+        enabled: true,
+      });
       yield* createThread(a, laptopRepo);
       yield* a.orchestrator.dispatch({
         type: "message.dispatch",
@@ -2140,7 +2165,7 @@ it.live("a move accepted while startup recovery runs departs when its turn ends"
       yield* until(a.orchestrator, threadId, (projection) =>
         projection.runs.some((run) => run.status === "running"),
       );
-      yield* a.handoff.propose(
+      const proposed = yield* a.handoff.propose(
         {
           environmentId: laptop.environmentId,
           requestNamespace: "test",
@@ -2155,17 +2180,13 @@ it.live("a move accepted while startup recovery runs departs when its turn ends"
         },
         { environmentId: box.environmentId, continuationPrompt: "SELF_HANDOFF_CONTINUE" },
       );
-      const card = (yield* a.orchestrator.getThreadProjection(threadId)).turnItems.find(
-        (item) => item.type === "handoff_request",
-      );
-      if (card === undefined) return yield* Effect.die("no card");
-      const accepted = yield* a.handoff.start({
-        threadId,
-        environmentId: box.environmentId,
-        projectId: ProjectId.make("project:box"),
-        turnItemId: card.id,
+      expect(proposed).toMatchObject({ automatic: true });
+      const projection = yield* a.orchestrator.getThreadProjection(threadId);
+      expect(projection.thread.handoff?.state).toBe("pending");
+      expect(projection.turnItems.find((item) => item.type === "handoff_request")).toMatchObject({
+        handoffStatus: "accepted",
+        acceptedHandoffId: projection.thread.handoff?.handoffId,
       });
-      expect(accepted.state).toBe("pending");
 
       yield* Ref.set(pauseSweep, true);
       // The turn ends after the sweep looked and before the server watches turns end.

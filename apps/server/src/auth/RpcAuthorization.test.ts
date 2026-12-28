@@ -29,6 +29,7 @@ import { WS_METHODS, WsRpcGroup } from "@supaterm/contracts/rpc";
 import { SecretProviderId } from "@supaterm/contracts/secretReference";
 import { DEFAULT_SERVER_SETTINGS } from "@supaterm/contracts/settings";
 import { describe, expect, it } from "@effect/vitest";
+import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Stream from "effect/Stream";
@@ -374,6 +375,37 @@ it.effect("pairs a client with a linked environment only for one that may hand o
       "unsupported",
     );
     expect(asked).toBe(1);
+  }).pipe(Effect.scoped),
+);
+
+it.effect("moving a thread once does not authorize saving the link permission", () =>
+  Effect.gen(function* () {
+    const method = WS_METHODS.threadHandoffStart;
+    const group = WsRpcGroup.omit(
+      ...[...WsRpcGroup.requests.keys()].filter(
+        (tag): tag is Exclude<keyof typeof RPC_REQUIRED_SCOPES, typeof method> => tag !== method,
+      ),
+    );
+    const input = { environmentId: EnvironmentId.make("box"), threadId: ThreadId.make("thread") };
+    const client = yield* RpcTest.makeClient(group).pipe(
+      Effect.provide(
+        Layer.merge(
+          group.toLayerHandler(method, () =>
+            Effect.succeed({
+              state: "pending" as const,
+              environmentId: input.environmentId,
+              label: "Box",
+              handoffId: "move",
+            }),
+          ),
+          RpcAuthorization.layer([AuthOrchestrationOperateScope]),
+        ),
+      ),
+    );
+    expect((yield* client[method](input)).state).toBe("pending");
+    expect(
+      yield* Effect.flip(client[method]({ ...input, rememberLink: yield* DateTime.now })),
+    ).toMatchObject({ requiredScope: AuthAccessWriteScope });
   }).pipe(Effect.scoped),
 );
 

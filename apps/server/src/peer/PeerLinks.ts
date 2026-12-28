@@ -10,6 +10,7 @@ import { EnvironmentHttpApi } from "@supaterm/contracts/environmentHttp";
 import { managedCapabilityDenial } from "@supaterm/contracts/managedPolicy";
 import {
   type PeerLink,
+  type PeerLinkAutomaticMovesInput,
   type PeerLinkCreateInput,
   type PeerLinkName,
   type PeerLinkSummary,
@@ -138,6 +139,9 @@ export class PeerLinks extends Context.Service<
     readonly get: (
       environmentId: EnvironmentId,
     ) => Effect.Effect<Option.Option<PeerLink>, PeerLinkError>;
+    readonly setAutomaticMoves: (
+      input: PeerLinkAutomaticMovesInput,
+    ) => Effect.Effect<void, PeerLinkError>;
     /** Forgets the link here, then asks the peer to end the link's session. */
     readonly unlink: (
       environmentId: EnvironmentId,
@@ -173,6 +177,7 @@ interface PeerLinkRow {
   readonly urls_json: string;
   readonly access: string;
   readonly linked_at: string;
+  readonly automatic_thread_moves: number;
   readonly expires_at: string;
   readonly last_reached_at: string | null;
   readonly last_error: string | null;
@@ -420,6 +425,7 @@ const make = Effect.gen(function* () {
       urls: yield* decodeUrls(row.urls_json),
       access: yield* decodeAccess(row.access),
       linkedAt: DateTime.makeUnsafe(row.linked_at),
+      automaticThreadMoves: row.automatic_thread_moves === 1,
       expiresAt: DateTime.makeUnsafe(row.expires_at),
       lastReachedAt: row.last_reached_at === null ? null : DateTime.makeUnsafe(row.last_reached_at),
       lastError: row.last_error,
@@ -700,6 +706,7 @@ const make = Effect.gen(function* () {
       urls: origins,
       access: input.access,
       linkedAt: now,
+      automaticThreadMoves: false,
       expiresAt: DateTime.add(now, { seconds: issued.expires_in }),
       lastReachedAt: now,
       lastError: null,
@@ -732,6 +739,7 @@ const make = Effect.gen(function* () {
           urls_json = excluded.urls_json,
           access = excluded.access,
           linked_at = excluded.linked_at,
+          automatic_thread_moves = 0,
           expires_at = excluded.expires_at,
           last_reached_at = excluded.last_reached_at,
           last_error = NULL
@@ -1054,7 +1062,27 @@ const make = Effect.gen(function* () {
         AND expires_at < ${DateTime.formatIso(expiresAt)}
     `.pipe(Effect.asVoid, Effect.ignoreCause({ log: true }));
 
+  const setAutomaticMoves: PeerLinks["Service"]["setAutomaticMoves"] = Effect.fn(
+    "PeerLinks.setAutomaticMoves",
+  )(function* ({ environmentId, linkedAt, enabled }) {
+    const now = DateTime.formatIso(yield* DateTime.now);
+    const updated = yield* sql`
+        UPDATE peer_environment_links SET automatic_thread_moves = ${enabled ? 1 : 0}
+        WHERE environment_id = ${environmentId} AND linked_at = ${DateTime.formatIso(linkedAt)}
+          AND access = 'full-access' AND expires_at > ${now}
+        RETURNING environment_id
+      `.pipe(Effect.catch(failStorage));
+    if (updated.length === 0) {
+      return yield* new PeerLinkError({
+        reason: "unknown_link",
+        message: "This full-access link has changed or expired. Refresh the linked environments.",
+      });
+    }
+    yield* PubSub.publish(changes, undefined);
+  });
+
   return PeerLinks.of({
+    setAutomaticMoves,
     disabled,
     link: Effect.fn("PeerLinks.link")((input) =>
       linkWith(input, input.createOnly === true).pipe(Effect.map((result) => result.link)),
