@@ -5287,7 +5287,7 @@
   "bb037186150844ec": "Désactivé",
   "bb13948928f4ce11": "Installation…",
   "bb2a89b261c25020": ["Les agents sur ", ["source"], " perdront l’accès à ", ["label"], ". Si la machine de destination répond, leur session y prendra fin également."],
-  "9fc1ca1223129b35": ["Autoriser le déplacement automatique de fils de ", ["from"], " vers ", ["to"]],
+  "9fc1ca1223129b35": ["Déplacement automatique des fils de ", ["from"], " vers ", ["to"]],
   "bb2de4c542ba09b3": "Ce fil a été supprimé ou n’est plus disponible.",
   "bb39394924cd6ba0": "Impossible de charger le travail. Touchez pour réessayer.",
   "bb43c4d165235b71": "Autorisez les notifications dans les réglages système.",

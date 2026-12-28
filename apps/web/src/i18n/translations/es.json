@@ -9041,7 +9041,7 @@
   "0b6c86f601844b68": "No hay entornos vinculados",
   "bfb1bb1181bcf5fe": "Enlaza dos equipos para que los agentes de uno puedan trabajar en el otro.",
   "1c43c5ff25feb1c8": "No se pudo actualizar el traslado automático de hilos",
-  "9fc1ca1223129b35": ["Permitir que se trasladen hilos automáticamente de ", ["from"], " a ", ["to"]],
+  "9fc1ca1223129b35": ["Traslado automático de hilos de ", ["from"], " a ", ["to"]],
   "9426460c8884b2c5": ["Olvidar el enlace de ", ["source"], " a ", ["target"]],
   "193ef0f7d070bed2": [["via"], " no pudo obtener un código de emparejamiento de ", ["target"]],
   "bd3cdefd7c725f7f": "Introduce su dirección y un código de emparejamiento de esa máquina.",

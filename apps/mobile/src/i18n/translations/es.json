@@ -5264,7 +5264,7 @@
   "bb037186150844ec": "Desactivado",
   "bb13948928f4ce11": "Instalando…",
   "bb2a89b261c25020": ["Los agentes de ", ["source"], " perderán el acceso a ", ["label"], ". Si la máquina de destino responde, también se cerrará la sesión allí."],
-  "9fc1ca1223129b35": ["Permitir que se trasladen hilos automáticamente de ", ["from"], " a ", ["to"]],
+  "9fc1ca1223129b35": ["Traslado automático de hilos de ", ["from"], " a ", ["to"]],
   "bb2de4c542ba09b3": "Este hilo se eliminó o ya no está disponible.",
   "bb39394924cd6ba0": "No se pudo cargar el trabajo. Toca para reintentar.",
   "bb43c4d165235b71": "Permite las notificaciones en los ajustes del sistema.",

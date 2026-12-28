@@ -9072,7 +9072,7 @@
   "0b6c86f601844b68": "Aucun environnement associé",
   "bfb1bb1181bcf5fe": "Liez deux machines pour que les agents de l’une puissent travailler sur l’autre.",
   "1c43c5ff25feb1c8": "Impossible de modifier le déplacement automatique des fils",
-  "9fc1ca1223129b35": ["Autoriser le déplacement automatique de fils de ", ["from"], " vers ", ["to"]],
+  "9fc1ca1223129b35": ["Déplacement automatique des fils de ", ["from"], " vers ", ["to"]],
   "9426460c8884b2c5": ["Oublier le lien de ", ["source"], " vers ", ["target"]],
   "193ef0f7d070bed2": [["via"], " n’a pas pu obtenir de code d’appairage auprès de ", ["target"]],
   "bd3cdefd7c725f7f": "Saisissez plutôt son adresse et un code d’appairage fourni par cette machine.",
