@@ -13,6 +13,7 @@ import {
   TurnItemId,
 } from "@supaterm/contracts/baseSchemas";
 import { ProviderDriverKind, ProviderInstanceId } from "@supaterm/contracts/providerInstance";
+import type { ServerProvider } from "@supaterm/contracts/server";
 import { VcsProcessExitError } from "@supaterm/contracts/vcs";
 import type { ProviderInstance } from "@supaterm/provider-core/server/driver";
 import * as Cause from "effect/Cause";
@@ -33,6 +34,7 @@ import * as TestClock from "effect/testing/TestClock";
 import * as McpAppModelContext from "../mcpApps/McpAppModelContext.ts";
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
 import * as ProviderInstanceRegistry from "../provider/ProviderInstanceRegistry.ts";
+import * as ProviderRegistry from "../provider/ProviderRegistry.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import * as CheckpointRollbackService from "./CheckpointRollbackService.ts";
 import * as CheckpointService from "./CheckpointService.ts";
@@ -53,13 +55,20 @@ const providerThreadId = ProviderThreadId.make("provider-thread:effect-worker-re
 const runId = RunId.make("run:effect-worker-restart");
 const { layerAll: layerPersistence } = makePersistenceLayers();
 
-const makeLaunchRegistry = Effect.fnUntraced(function* (ids: readonly string[]) {
+const makeLaunchRegistry = Effect.fnUntraced(function* (
+  providers: readonly (string | ServerProvider)[],
+) {
   const instances = yield* Ref.make<ReadonlyArray<ProviderInstance>>(
-    ids.map(
-      (id) =>
+    providers.map(
+      (provider) =>
         ({
-          instanceId: ProviderInstanceId.make(id),
+          instanceId:
+            typeof provider === "string" ? ProviderInstanceId.make(provider) : provider.instanceId,
           driverKind: ProviderDriverKind.make("codex"),
+          ...(typeof provider !== "string" && {
+            auth: { credentialBinding: { owner: "provider", key: "shared-cli" } },
+            snapshot: { getSnapshot: Effect.succeed(provider) },
+          }),
         }) as ProviderInstance,
     ),
   );
@@ -660,4 +669,110 @@ it.effect("terminalizes a process-bound claim when success settlement fails", ()
       assert.include(stored.value.lastError ?? "", "simulated success settlement failure");
     }
   }).pipe(Effect.provide(Layer.fresh(layerPersistence))),
+);
+
+it.effect("only custom endpoints without quota support shorten long delegate waits", () =>
+  Effect.gen(function* () {
+    const now = yield* DateTime.now;
+    const checkedAt = DateTime.formatIso(now);
+    const provider = (
+      id: string,
+      auth: ServerProvider["auth"],
+      usageLimits: ServerProvider["usageLimits"] = {
+        checkedAt,
+        windows: [],
+        unavailable: { reason: "unsupported" },
+      },
+    ): ServerProvider => ({
+      instanceId: ProviderInstanceId.make(id),
+      driver: ProviderDriverKind.make("codex"),
+      enabled: true,
+      installed: true,
+      version: null,
+      status: "ready",
+      auth,
+      checkedAt,
+      models: [],
+      slashCommands: [],
+      skills: [],
+      usageLimits,
+    });
+    const origin = "http://127.0.0.1:8317";
+    const login = { status: "authenticated", email: "user@example.test" } as const;
+    const endpoint = provider("endpoint", { ...login, endpoint: origin });
+    const cooling = provider("cooling", { status: "unknown", endpoint: origin });
+    const direct = provider("direct", login);
+    const failed = provider("failed", endpoint.auth, {
+      checkedAt,
+      windows: [],
+      unavailable: { reason: "probeFailed" },
+    });
+    const metered = provider("metered", endpoint.auth, {
+      checkedAt,
+      windows: [{ id: "weekly", kind: "weekly", label: "Weekly", usedPercent: 100 }],
+    });
+    const reports = [endpoint, cooling, direct, failed, metered];
+    const { layer } = yield* makeLaunchRegistry(reports);
+    const layerReports = Layer.effect(
+      ProviderRegistry.ProviderRegistry,
+      Effect.map(ProviderRegistry.ProviderRegistry, (empty) =>
+        ProviderRegistry.ProviderRegistry.of({
+          ...empty,
+          getProviders: Effect.succeed(reports),
+        }),
+      ),
+    ).pipe(Layer.provide(ProviderRegistry.layerEmpty));
+    yield* Effect.gen(function* () {
+      const launches = yield* DelegateLaunches.DelegateLaunches;
+      const started: string[] = [];
+      for (const [{ instanceId }, reset] of [
+        [endpoint, { days: 3 }],
+        [cooling, { minutes: 1 }],
+        [direct, { days: 3 }],
+        [failed, { days: 3 }],
+        [metered, { days: 3 }],
+      ] as const) {
+        yield* launches.observe(instanceId, {
+          id: TurnItemId.make(instanceId),
+          providerThreadId,
+          startedAt: now,
+          updatedAt: now,
+          status: "failed",
+          failure: {
+            class: "usage_limit",
+            code: "usageLimitExceeded",
+            message: "You've hit your usage limit.",
+            retryable: false,
+            resetAt: DateTime.formatIso(DateTime.add(now, reset)),
+          },
+        });
+        yield* launches
+          .acquire(
+            instanceId,
+            threadId,
+            RunAttemptId.make(instanceId),
+            { capacity: 1, release: Effect.void },
+            "other",
+          )
+          .pipe(
+            Effect.flatMap((admission) => admission.valid),
+            Effect.scoped,
+            Effect.flatMap((valid) => Effect.sync(() => valid && started.push(instanceId))),
+            Effect.forkScoped,
+          );
+      }
+      yield* TestClock.adjust(1_999);
+      assert.deepEqual(started, []);
+      yield* TestClock.adjust(1);
+      assert.deepEqual(started, ["endpoint"]);
+      yield* TestClock.adjust(60_000 - 2_000 - 1);
+      assert.deepEqual(started, ["endpoint"]);
+      yield* TestClock.adjust(1);
+      assert.deepEqual(started, ["endpoint", "cooling"]);
+      yield* TestClock.adjust(3 * 86_400_000 - 60_000 - 1);
+      assert.deepEqual(started, ["endpoint", "cooling"]);
+      yield* TestClock.adjust(1);
+      assert.sameMembers(started, ["endpoint", "cooling", "direct", "failed", "metered"]);
+    }).pipe(Effect.provide(layer.pipe(Layer.provide(layerReports))));
+  }),
 );
