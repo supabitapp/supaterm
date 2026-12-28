@@ -205,17 +205,20 @@ function PendingHandoffRequest(props: {
   return (
     <View className="mb-3 gap-3 rounded-[20px] border border-border bg-card-alt p-4">
       <View className="gap-1">
-        <Text className="font-supaterm-bold text-base text-foreground">
+        <Text
+          accessibilityRole="header"
+          className="font-supaterm-semibold text-base text-foreground"
+        >
           <T>Move this thread to another machine?</T>
         </Text>
-        <Text className="font-sans text-xs text-foreground-muted">
+        <Text textRole="footnote" className="text-foreground-muted">
           {outboxWaiting
             ? gt`A message is still waiting to send from this device. Send or discard it first.`
             : targets.data === null
               ? (targets.error ?? gt`Asking linked machines…`)
               : options.length === 0 && linkable.length === 0
                 ? gt`This machine has no linked machines.`
-                : gt`It moves with its conversation and its code, uncommitted changes included. This copy becomes read-only.`}
+                : gt`Your conversation, code, and uncommitted changes move together. This copy becomes read-only.`}
         </Text>
       </View>
       {error !== null ? (
@@ -228,10 +231,11 @@ function PendingHandoffRequest(props: {
         </Text>
       ) : null}
       {options.length > 0 || linkable.length > 0 ? (
-        <SettingsSection title={gt`Machine`}>
+        <SettingsSection>
           {options.map((option, index) => (
             <ListChoiceRow
               key={option.environmentId}
+              icon="desktopcomputer"
               label={option.label}
               {...(option.reason === null ? {} : { description: option.reason })}
               selected={chosen?.environmentId === option.environmentId}
@@ -247,6 +251,7 @@ function PendingHandoffRequest(props: {
           {linkable.map((machine, index) => (
             <ListChoiceRow
               key={machine.environmentId}
+              icon="desktopcomputer"
               label={machine.label}
               description={gt`Not linked yet`}
               selected={pickedLinkable?.environmentId === machine.environmentId}
@@ -295,10 +300,12 @@ function PendingHandoffRequest(props: {
           accessibilityRole="checkbox"
           accessibilityState={{ checked: remember, disabled: busy !== null }}
           disabled={busy !== null}
-          className="min-h-11 flex-row items-center gap-2 active:opacity-70"
+          className="-my-1.5 min-h-[44px] flex-row items-center gap-2.5 py-1 active:opacity-70 android:min-h-[48px]"
           onPress={() => setRemembered(remember ? undefined : eligible)}
         >
           <View
+            accessibilityElementsHidden
+            importantForAccessibility="no-hide-descendants"
             className={
               remember
                 ? "size-5 items-center justify-center rounded-md bg-primary"
@@ -316,47 +323,53 @@ function PendingHandoffRequest(props: {
           <Text className="flex-1 text-sm text-foreground">{gt`Always allow moves to ${{ machine: eligible.label }}`}</Text>
         </Pressable>
       ) : null}
-      <Button
-        label={
-          project.clone
-            ? gt`Add project and move`
-            : toLink === undefined
-              ? gt`Move`
-              : gt`Link and move`
-        }
-        tone="primary"
-        fullWidth
-        loading={busy === "move"}
-        disabled={
-          busy !== null ||
-          outboxWaiting ||
-          !canMove ||
-          target === undefined ||
-          (needsProject && !project.projectId && !project.clone)
-        }
-        onPress={() => {
-          if (toLink !== undefined) void linkAndMove(toLink);
-          else if (project.clone) project.clone();
-          else if (chosen !== undefined)
-            void answer("move", () =>
-              move(chosen.environmentId, project.projectId ?? suggestedProject),
-            );
-        }}
-      />
-      <Button
-        label={gt`Not now`}
-        tone="text"
-        loading={busy === "decline"}
-        disabled={busy !== null || !canMove}
-        onPress={() =>
-          void answer("decline", () =>
-            cancel({
-              environmentId: props.environmentId,
-              input: { threadId: item.threadId, turnItemId: item.id },
-            }),
-          )
-        }
-      />
+      <View className="flex-row items-center gap-2">
+        <View className="shrink">
+          <Button
+            label={gt`Not now`}
+            tone="text"
+            loading={busy === "decline"}
+            disabled={busy !== null || !canMove}
+            onPress={() =>
+              void answer("decline", () =>
+                cancel({
+                  environmentId: props.environmentId,
+                  input: { threadId: item.threadId, turnItemId: item.id },
+                }),
+              )
+            }
+          />
+        </View>
+        <View className="min-w-0 flex-1">
+          <Button
+            label={
+              project.clone
+                ? gt`Add project and move`
+                : toLink === undefined
+                  ? gt`Move`
+                  : gt`Link and move`
+            }
+            tone="primary"
+            fullWidth
+            loading={busy === "move"}
+            disabled={
+              busy !== null ||
+              outboxWaiting ||
+              !canMove ||
+              target === undefined ||
+              (needsProject && !project.projectId && !project.clone)
+            }
+            onPress={() => {
+              if (toLink !== undefined) void linkAndMove(toLink);
+              else if (project.clone) project.clone();
+              else if (chosen !== undefined)
+                void answer("move", () =>
+                  move(chosen.environmentId, project.projectId ?? suggestedProject),
+                );
+            }}
+          />
+        </View>
+      </View>
     </View>
   );
 }

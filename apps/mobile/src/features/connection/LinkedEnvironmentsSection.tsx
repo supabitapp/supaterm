@@ -284,13 +284,14 @@ function LinkedEnvironmentRow(props: {
       {canChange && canConfigureAutomaticMoves(link) ? (
         <Pressable
           accessibilityRole="switch"
+          accessibilityLabel={gt`Allow automatic thread moves from ${{ from: source.label }} to ${{ to: label }}`}
           accessibilityState={{ checked: automatic, disabled: saving || busy }}
           disabled={saving || busy}
           onPress={change}
-          className="min-h-12 flex-row items-center gap-3 py-2 pl-11 pr-4 active:opacity-70"
+          className="min-h-[48px] flex-row items-center gap-3 py-2 pl-11 pr-4 active:opacity-70"
         >
-          <Text textRole="footnote" className="flex-1">
-            {gt`Allow automatic thread moves from ${{ from: source.label }} to ${{ to: label }}`}
+          <Text textRole="body" className="flex-1">
+            {gt`Automatic thread moves`}
           </Text>
           <View
             pointerEvents="none"

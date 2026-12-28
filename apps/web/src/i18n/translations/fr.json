@@ -4693,7 +4693,7 @@
   "5356e95c8dbbd283": ["Toujours autoriser les déplacements vers ", ["machine"]],
   "ecda9fcf706022e0": "Ajouter le projet et déplacer",
   "f857fb59247dda45": "Déplacer ce fil vers une autre machine ?",
-  "1ad453f8658db1fe": "Il se déplace avec sa conversation et son code, modifications non validées comprises. Cette copie passe en lecture seule.",
+  "69d4a6dde1acdac2": "La conversation, le code et les modifications non validées sont déplacés ensemble. Cette copie passe en lecture seule.",
   "6b2743e5e1d65c18": "Seule une personne autorisée à exécuter des agents sur cette machine peut le déplacer ou refuser.",
   "599ad83173ef7607": "Déplacer",
   "8d565e4ae2a09706": "Lier et déplacer",
@@ -8612,7 +8612,7 @@
   "e632898c0c66e103": ["Connectez-vous à ", ["target"], " pour modifier ceci."],
   "c5bbca61e006b824": ["Cette app ne peut pas accorder d’accès sur ", ["target"], "."],
   "50b11f5de4cfc0db": ["Cette app ne peut pas modifier les liens sur ", ["source"], "."],
-  "5a3edae0b8275fbe": ["Aucune autre machine ne peut joindre ", ["target"], " à une adresse connue de cette app."],
+  "b6446ec08c93a8d3": ["Pour définir les droits d’accès, ajoutez une adresse permettant aux autres machines de joindre ", ["target"], "."],
   "726aabe17073ab83": [["intermediary"], " est lié à ", ["target"], " avec un accès complet, il obtient donc le code d’appairage."],
   "0e731b3862330fb5": "Impossible d’associer l’environnement",
   "a2a7712a485b021e": [

@@ -4861,7 +4861,7 @@
   "5356e95c8dbbd283": ["Verschieben nach ", ["machine"], " immer erlauben"],
   "ecda9fcf706022e0": "Projekt hinzufügen und verschieben",
   "f857fb59247dda45": "Diesen Thread auf einen anderen Rechner verschieben?",
-  "1ad453f8658db1fe": "Er zieht mit seiner Unterhaltung und seinem Code um, einschließlich nicht committeter Änderungen. Diese Kopie wird schreibgeschützt.",
+  "69d4a6dde1acdac2": "Unterhaltung, Code und nicht committete Änderungen werden zusammen verschoben. Diese Kopie ist danach schreibgeschützt.",
   "6b2743e5e1d65c18": "Nur wer auf diesem Rechner Agenten ausführen kann, kann den Thread verschieben oder ablehnen.",
   "599ad83173ef7607": "Verschieben",
   "8d565e4ae2a09706": "Verknüpfen und verschieben",
@@ -8832,7 +8832,7 @@
   "e632898c0c66e103": ["Verbinde dich mit ", ["target"], ", um dies zu ändern."],
   "c5bbca61e006b824": ["Diese App darf auf ", ["target"], " keinen Zugriff gewähren."],
   "50b11f5de4cfc0db": ["Diese App darf Verknüpfungen auf ", ["source"], " nicht ändern."],
-  "5a3edae0b8275fbe": ["Keine andere Maschine erreicht ", ["target"], " unter einer Adresse, die diese App kennt."],
+  "b6446ec08c93a8d3": ["Um den Zugriff festzulegen, füge eine Adresse hinzu, über die andere Rechner ", ["target"], " erreichen können."],
   "726aabe17073ab83": [["intermediary"], " ist mit Vollzugriff mit ", ["target"], " verknüpft und erhält daher den Kopplungscode."],
   "0e731b3862330fb5": "Umgebung konnte nicht verknüpft werden",
   "a2a7712a485b021e": [

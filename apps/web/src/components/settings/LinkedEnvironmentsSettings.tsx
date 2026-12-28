@@ -290,10 +290,11 @@ export function AutomaticMovesSetting({
     }
   };
   return (
-    <label className="flex w-full cursor-pointer items-center justify-between gap-3 py-1 text-xs">
-      <span className="min-w-0 wrap-anywhere">{gt`Allow automatic thread moves from ${{ from: source.label }} to ${{ to: target }}`}</span>
+    <label className="flex min-h-10 w-full cursor-pointer touch-manipulation items-center justify-between gap-3 text-xs has-disabled:cursor-default pointer-coarse:min-h-11">
+      <span className="min-w-0 text-foreground">{gt`Automatic thread moves`}</span>
       <Switch
-        size="sm"
+        aria-label={gt`Allow automatic thread moves from ${{ from: source.label }} to ${{ to: target }}`}
+        hitArea="comfortable"
         checked={link.automaticThreadMoves === true}
         disabled={saving}
         onCheckedChange={change}

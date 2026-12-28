@@ -4665,7 +4665,7 @@
   "5356e95c8dbbd283": ["Sempre permitir transferências para ", ["machine"]],
   "ecda9fcf706022e0": "Adicionar projeto e mover",
   "f857fb59247dda45": "Mover esta conversa para outra máquina?",
-  "1ad453f8658db1fe": "Ela se move com a conversa e o código, incluindo alterações sem commit. Esta cópia passa a ser somente leitura.",
+  "69d4a6dde1acdac2": "A conversa, o código e as alterações sem commit são transferidos juntos. Esta cópia ficará disponível apenas para leitura.",
   "6b2743e5e1d65c18": "Somente quem pode executar agentes nesta máquina pode mover a conversa ou recusar.",
   "599ad83173ef7607": "Mover",
   "8d565e4ae2a09706": "Vincular e mover",
@@ -8552,7 +8552,7 @@
   "e632898c0c66e103": ["Conecte-se a ", ["target"], " para alterar isso."],
   "c5bbca61e006b824": ["Este app não pode conceder acesso em ", ["target"], "."],
   "50b11f5de4cfc0db": ["Este app não pode alterar vínculos em ", ["source"], "."],
-  "5a3edae0b8275fbe": ["Nenhuma outra máquina consegue acessar ", ["target"], " em um endereço que este app conhece."],
+  "b6446ec08c93a8d3": ["Para configurar o acesso, adicione um endereço que outras máquinas possam usar para se conectar a ", ["target"], "."],
   "726aabe17073ab83": [["intermediary"], " está vinculado a ", ["target"], " com acesso total, então recebe o código de pareamento."],
   "0e731b3862330fb5": "Não foi possível vincular o ambiente",
   "a2a7712a485b021e": [

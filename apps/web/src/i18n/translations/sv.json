@@ -4446,7 +4446,7 @@
   "5356e95c8dbbd283": ["Tillåt alltid flyttar till ", ["machine"]],
   "ecda9fcf706022e0": "Lägg till projekt och flytta",
   "f857fb59247dda45": "Flytta den här tråden till en annan maskin?",
-  "1ad453f8658db1fe": "Den flyttas med sin konversation och sin kod, även ändringar som inte har committats. Den här kopian blir skrivskyddad.",
+  "69d4a6dde1acdac2": "Konversationen, koden och ändringar som inte har checkats in flyttas tillsammans. Den här kopian blir skrivskyddad.",
   "6b2743e5e1d65c18": "Bara den som kan köra agenter på den här datorn kan flytta tråden eller avböja.",
   "599ad83173ef7607": "Flytta",
   "8d565e4ae2a09706": "Länka och flytta",
@@ -8330,7 +8330,7 @@
   "e632898c0c66e103": ["Anslut till ", ["target"], " för att ändra detta."],
   "c5bbca61e006b824": ["Den här appen får inte bevilja åtkomst på ", ["target"], "."],
   "50b11f5de4cfc0db": ["Den här appen får inte ändra länkar på ", ["source"], "."],
-  "5a3edae0b8275fbe": ["Ingen annan maskin kan nå ", ["target"], " på en adress som den här appen känner till."],
+  "b6446ec08c93a8d3": ["Lägg till en adress som andra datorer kan använda för att nå ", ["target"], " för att ställa in åtkomsten."],
   "726aabe17073ab83": [["intermediary"], " är länkad till ", ["target"], " med full åtkomst och får därför parkopplingskoden."],
   "0e731b3862330fb5": "Kunde inte länka miljön",
   "a2a7712a485b021e": [

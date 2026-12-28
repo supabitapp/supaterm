@@ -66,7 +66,7 @@ export function EnvironmentLinkPermissions({
           Each machine links separately, and only in this direction.
         </T>
       </p>
-      <ul className="space-y-2">
+      <ul className="divide-y divide-border/50">
         {sources.map((source) => (
           <SourceLinkRow
             key={source.environmentId}
@@ -164,9 +164,9 @@ function SourceLinkRow({
   const relinkAccess =
     row.canRelink && row.value !== null && row.value !== LINK_OFF ? row.value : null;
   return (
-    <li className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
-      <span id={labelId} className="min-w-0">
-        <span className="block text-foreground">
+    <li className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-2 first:pt-0 last:pb-0">
+      <span id={labelId} className="min-w-0 flex-1 basis-48 wrap-anywhere">
+        <span className="block font-medium text-foreground">
           <T>
             Agents on <Var>{source.label}</Var>
           </T>
