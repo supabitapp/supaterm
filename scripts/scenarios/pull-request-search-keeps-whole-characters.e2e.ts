@@ -17,14 +17,14 @@ test(
     await supaterm.open(`/pull-requests?${new URLSearchParams({ q: QUERY })}`);
 
     await screen.getByText("No pull requests match").waitFor({ timeout: 60_000 });
-    const shown = screen.getByText(/^“a/);
+    const shown = screen.getByText(/^a{46}/);
     await app.screenshot("no-matches");
-    await expect(shown).toHaveText(`“${KEPT}…”`);
+    await expect(shown).toHaveText(`${KEPT}…`);
 
     await supaterm.open(`/pull-requests?${new URLSearchParams({ q: FLAG_QUERY })}`);
-    const flagShown = screen.getByText(/^“b/);
+    const flagShown = screen.getByText(/^b{46}/);
     await flagShown.waitFor({ timeout: 60_000 });
     await app.screenshot("flag");
-    await expect(flagShown).toHaveText(`“${FLAG_KEPT}…”`);
+    await expect(flagShown).toHaveText(`${FLAG_KEPT}…`);
   },
 );

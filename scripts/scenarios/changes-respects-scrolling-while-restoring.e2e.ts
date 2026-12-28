@@ -19,11 +19,7 @@ test(
       Array.from({ length: count }, (_, index) => `${label} line ${index + 1}\n`).join("");
     const sizes = new Map([
       ["00-start.txt", 100],
-      ...Array.from(
-        { length: 60 },
-        (_, index) => [`file-${String(index).padStart(2, "0")}.txt`, 1] as const,
-      ),
-      ["zz-end.txt", 200],
+      ["zz-end.txt", 1_500],
     ]);
     const project = await supaterm.project(
       "demo",
@@ -61,8 +57,9 @@ test(
           !released &&
           request?._tag === "Request" &&
           request.tag === "review.getDiffPreview" &&
+          request.payload?.ignoreWhitespace === false &&
           files.some(
-            ({ sourceKind, path }) => sourceKind === "branch-range" && path === "file-20.txt",
+            ({ sourceKind, path }) => sourceKind === "branch-range" && path === "zz-end.txt",
           )
         ) {
           document.documentElement.setAttribute("data-changes-patch-held", "");
@@ -94,7 +91,7 @@ test(
         await scroll(100_000);
         return browser.evaluate(() =>
           [...document.querySelectorAll("diffs-container")].some((item) =>
-            item.shadowRoot?.querySelector('[data-line="200"][data-line-type="change-addition"]'),
+            item.shadowRoot?.querySelector('[data-line="1500"][data-line-type="change-addition"]'),
           ),
         );
       })
@@ -105,6 +102,7 @@ test(
     await screen.getByRole("button", "Diff scope: Changes").tap();
     await screen.getByRole("menuitemradio", "Uncommitted", { exact: true }).tap();
     await screen.getByRole("button", "Expand 00-start.txt").waitFor();
+    await screen.getByRole("button", "Show whitespace changes").tap();
     await screen.getByRole("button", "Diff scope: Uncommitted").tap();
     await screen.getByRole("menuitemradio", "Changes", { exact: true }).tap();
     await browser.locator("html[data-changes-patch-held]").waitFor({ state: "attached" });

@@ -73,6 +73,7 @@ function foldLine(raw: string, linePen: Pen) {
   const styles: Array<string> = [];
   let style = penSgr(pen);
   let written = style;
+  let leadingMarks = "";
   let column = 0;
   const padTo = (width: number) => {
     for (let blank = characters.length; blank < width; blank += 1) {
@@ -86,6 +87,7 @@ function foldLine(raw: string, linePen: Pen) {
       pen = applySgr(pen, token);
       style = penSgr(pen);
     } else if (final === "K") {
+      if (column === 0 || Number(param) !== 0) leadingMarks = "";
       if (param === "1") {
         characters.fill(" ", 0, column + 1);
         styles.fill(PLAIN_SGR, 0, column + 1);
@@ -105,13 +107,18 @@ function foldLine(raw: string, linePen: Pen) {
     } else {
       padTo(column);
       for (const character of token) {
+        if (/\p{Mn}/u.test(character)) {
+          if (column === 0) leadingMarks += character;
+          else characters[column - 1] += character;
+          continue;
+        }
         characters[column] = character;
         styles[column] = style;
         column += 1;
       }
     }
   }
-  let text = "";
+  let text = leadingMarks;
   for (const [index, character] of characters.entries()) {
     if (styles[index] !== written) text += written = styles[index]!;
     text += character;
@@ -136,7 +143,7 @@ function foldTerminalOutput(
   // Only a tab needs to know the line was redrawn, so other chunks do not fold the line again.
   const redrawn = linePending.startsWith(REDRAWN) && !chunk.includes("\t");
   const raw = line + (redrawn ? linePending.slice(REDRAWN.length) : linePending) + chunk;
-  const controlled = raw.replace(CONTROLS, simplifyControl);
+  const controlled = raw.replaceAll("\u0000", "").replace(CONTROLS, simplifyControl);
   const end = controlled.includes(ESC) ? controlled.search(UNFINISHED_ESCAPE) : controlled.length;
   const complete = controlled.slice(0, end);
   const pending = controlled.slice(end);

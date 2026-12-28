@@ -71,9 +71,6 @@ test(
       const openCleanup = async () => {
         await supaterm.open("/settings/voice");
         await screen.getByRole("switch", "Clean up transcripts").waitFor();
-        if (!(await cleanupSwitch.isVisible())) {
-          await screen.getByRole("button", "Advanced", { exact: true }).tap();
-        }
         await expect(cleanupSwitch).toBeEnabled();
       };
 
@@ -81,6 +78,7 @@ test(
       await supaterm.open("/settings/voice");
       await cleanup.waitFor({ timeout: 60_000 });
       await cleanup.tap();
+      await screen.getByRole("button", "Turn on", { exact: true }).tap();
       await expect(cleanup).toBeChecked();
       await openCleanup();
       await cleanupSwitch.tap();
@@ -91,12 +89,7 @@ test(
       await expect(cleanupSwitch).not.toBeChecked();
 
       await supaterm.open("/settings/connections");
-      await screen.getByRole("button", "Add environment").tap();
-      const dialog = screen.getByRole("dialog", "Add Environment", { exact: true });
-      await dialog.getByPlaceholder("backend.example.com").fill(host);
-      await dialog.getByPlaceholder("PAIRCODE").fill(token);
-      await dialog.getByRole("button", "Add environment", { exact: true }).tap();
-      await dialog.waitFor({ state: "hidden" });
+      await supaterm.connectEnvironment(host, token);
 
       await openCleanup();
       await cleanupSwitch.tap();
@@ -107,9 +100,6 @@ test(
 
       const writerSwitch = screen.getByRole("switch", "Use a separate source control writer model");
       await supaterm.open("/settings/source-control");
-      const advanced = screen.getByRole("button", "Advanced", { exact: true });
-      await advanced.waitFor();
-      if (!(await writerSwitch.isVisible())) await advanced.tap();
       await expect(writerSwitch).toBeEnabled();
       await writerSwitch.tap();
       await app.screenshot("writer-two-environments");

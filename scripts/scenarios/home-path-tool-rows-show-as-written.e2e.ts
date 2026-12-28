@@ -108,8 +108,7 @@ test(
       const fileContents = screen.getByRole("region", "File contents");
       await expect(fileContents).toContainText("# Global instructions");
       await expect(screen.getByText("/~/", { exact: false })).toHaveCount(0);
-      // An edit row names its file in the label alone; only the read repeats the path below it.
-      await expect(screen.getByText(HOME_PATH, { exact: true })).toHaveCount(1);
+      await expect(screen.getByRole("button", `Read ${HOME_PATH}`, { exact: true })).toBeVisible();
       await expect(
         screen.getByRole("button", `Edited ${HOME_PATH}`, { exact: true }),
       ).toBeVisible();

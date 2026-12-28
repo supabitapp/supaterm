@@ -63,9 +63,9 @@ export function useComposerTriggerState(initialTrigger: () => ComposerTrigger | 
     const candidate = suppressed
       ? null
       : resolveActiveComposerTrigger(activeTriggerRef.current, text, cursor);
-    if (!isSameTrigger(dismissedTriggerRef.current, candidate)) {
-      dismissedTriggerRef.current = null;
-    }
+    dismissedTriggerRef.current = suppressed
+      ? null
+      : resolveActiveComposerTrigger(dismissedTriggerRef.current, text, cursor);
     activate(candidate);
   };
 

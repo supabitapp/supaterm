@@ -25,6 +25,7 @@ test(
     const row = (index: number, text: string) =>
       browser.locator(`[data-preview-row="${index}"]`).filter({ hasText: text });
     await row(999, "Entry 1000:").waitFor({ timeout: 120_000 });
+    await screen.getByText(/66,000 lines ·/).waitFor({ timeout: 120_000 });
 
     await browser.evaluate(() => {
       const scroller = document
