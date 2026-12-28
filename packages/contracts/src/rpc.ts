@@ -1,3 +1,4 @@
+import * as Tuple from "effect/Tuple";
 import { SecretReference } from "./secretReference.ts";
 import { SecretSourceCheckResult } from "./settingsSecretValue.ts";
 import { OrchestrationSkillsStatus, OrchestrationSkillsError } from "./orchestrationSkills.ts";
@@ -33,6 +34,7 @@ import {
   PeerLinkCreateInput,
   PeerLinkError,
   PeerLinkName,
+  PeerLinkAutomaticMovesInput,
   PeerLinkRemoveInput,
   PeerLinkRemoveResult,
   PeerLinkRequestAnswerInput,
@@ -686,6 +688,7 @@ export const WS_METHODS = {
   threadHandoffCancel: "threadHandoff.cancel",
   threadHandoffAdopt: "threadHandoff.adopt",
   peerLinksLink: "peerLinks.link",
+  peerLinksSetAutomaticMoves: "peerLinks.setAutomaticMoves",
   peerLinksUnlink: "peerLinks.unlink",
   peerLinksAnswerRequest: "peerLinks.answerRequest",
   peerLinksSubscribeThread: "peerLinks.subscribeThread",
@@ -1145,6 +1148,7 @@ const ThreadHandoffOption = Schema.Struct({
   label: Schema.String,
   projectId: Schema.NullOr(ProjectId),
   reason: Schema.NullOr(Schema.String),
+  rememberLink: Schema.optionalKey(Schema.DateTimeUtc),
   projectSelectionRequired: Schema.optionalKey(Schema.Boolean),
   projectChoices: Schema.optionalKey(Schema.Array(ThreadHandoffProjectChoice)),
 });
@@ -1164,9 +1168,16 @@ const WsThreadHandoffStartRpc = Rpc.make(WS_METHODS.threadHandoffStart, {
     threadId: ThreadId,
     environmentId: EnvironmentId,
     projectId: Schema.optional(ProjectId),
+    rememberLink: Schema.optionalKey(Schema.DateTimeUtc),
     turnItemId: Schema.optional(TurnItemId),
   }),
-  success: OrchestrationV2ThreadHandoff,
+  success: OrchestrationV2ThreadHandoff.mapMembers(
+    Tuple.map(
+      Schema.fieldsAssign({
+        rememberFailed: Schema.optionalKey(Schema.Literal(true)),
+      }),
+    ),
+  ),
   error: Schema.Union([ThreadHandoffError, EnvironmentAuthorizationError]),
 });
 
@@ -1217,6 +1228,12 @@ const WsPeerLinksSubscribeChangesRpc = Rpc.make(WS_METHODS.peerLinksSubscribeCha
 const WsPeerLinksLinkRpc = Rpc.make(WS_METHODS.peerLinksLink, {
   payload: PeerLinkCreateInput,
   success: PeerLink,
+  error: Schema.Union([PeerLinkError, EnvironmentAuthorizationError]),
+});
+
+const WsPeerLinksSetAutomaticMovesRpc = Rpc.make(WS_METHODS.peerLinksSetAutomaticMoves, {
+  payload: PeerLinkAutomaticMovesInput,
+  success: Schema.Struct({}),
   error: Schema.Union([PeerLinkError, EnvironmentAuthorizationError]),
 });
 
@@ -2860,6 +2877,7 @@ export const WsRpcGroup = RpcGroup.make(
   WsThreadHandoffCancelRpc,
   WsThreadHandoffAdoptRpc,
   WsPeerLinksLinkRpc,
+  WsPeerLinksSetAutomaticMovesRpc,
   WsPeerLinksUnlinkRpc,
   WsPeerLinksAnswerRequestRpc,
   WsPeerLinksSubscribeThreadRpc,

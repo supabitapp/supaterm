@@ -1,3 +1,4 @@
+import * as Dialog from "../../components/ui/Dialog";
 import { useAtomValue } from "@effect/atom-react";
 import { WorkLogStaticRow } from "./work-log-layout";
 import { agentRequestDisplayIsLogRow } from "@supaterm/client-runtime/agent-request";
@@ -7,6 +8,7 @@ import {
   handoffRequestDisplay,
   type HandoffRequestItem,
   handoffRequestTarget,
+  sameHandoffLink,
 } from "@supaterm/client-runtime/handoff-request";
 import {
   machineLinkInput,
@@ -23,9 +25,9 @@ import type { OrchestrationV2ProjectedTurnItem } from "@supaterm/contracts/orche
 import * as Result from "effect/Result";
 import { T, msg, useGT, useMessages } from "gt-react-native";
 import { useRef, useState } from "react";
-import { View, type ColorValue } from "react-native";
+import { Pressable, View, type ColorValue } from "react-native";
 
-import { type AppSymbolName } from "../../components/ui/AppSymbol";
+import { SymbolView, type AppSymbolName } from "../../components/ui/AppSymbol";
 import { AppText as Text } from "../../components/ui/AppText";
 import { Button } from "../../components/ui/Button";
 import { ListChoiceRow } from "../../components/ui/ListChoiceRow";
@@ -108,6 +110,17 @@ function PendingHandoffRequest(props: {
   const toLink = mayLink ? pickedLinkable : undefined;
   const chosen = pickedLinkable === undefined ? handoffRequestTarget(options, wanted) : undefined;
   const target = toLink ?? chosen;
+  const mayRemember = useAtomValue(
+    peerLinkEnvironment.setAutomaticMoves.permissionAtom(props.environmentId),
+  );
+  const eligible =
+    mayRemember && canMove && chosen?.rememberLink !== undefined ? chosen : undefined;
+  const [remembered, setRemembered] = useState<typeof eligible>();
+  const remember = sameHandoffLink(eligible, remembered);
+  const pick = (id: EnvironmentId) => {
+    setPicked(id);
+    setRemembered(undefined);
+  };
   const suggestedProject =
     target?.environmentId === item.environmentId ? item.projectId : undefined;
   const needsProject =
@@ -130,6 +143,7 @@ function PendingHandoffRequest(props: {
         threadId: item.threadId,
         environmentId,
         turnItemId: item.id,
+        ...(remember && eligible?.rememberLink ? { rememberLink: eligible.rememberLink } : {}),
         ...(projectId === undefined ? {} : { projectId }),
       },
     });
@@ -146,6 +160,9 @@ function PendingHandoffRequest(props: {
       inFlight.current = false;
       setBusy(null);
     });
+    if (result._tag === "Success" && result.value && "rememberFailed" in result.value) {
+      Dialog.alert(gt`Could not update automatic thread moves`);
+    }
     if (result._tag !== "Failure" || isAtomCommandInterrupted(result)) return;
     const failure = squashAtomCommandFailure(result);
     setError(failure instanceof Error ? failure.message : gt`The thread could not be moved.`);
@@ -224,7 +241,7 @@ function PendingHandoffRequest(props: {
                 (option.reason !== null && !option.projectSelectionRequired) ||
                 !canMove
               }
-              onPress={() => setPicked(option.environmentId)}
+              onPress={() => pick(option.environmentId)}
             />
           ))}
           {linkable.map((machine, index) => (
@@ -235,7 +252,7 @@ function PendingHandoffRequest(props: {
               selected={pickedLinkable?.environmentId === machine.environmentId}
               separated={options.length + index > 0}
               disabled={busy !== null || !canMove}
-              onPress={() => setPicked(machine.environmentId)}
+              onPress={() => pick(machine.environmentId)}
             />
           ))}
         </SettingsSection>
@@ -272,6 +289,32 @@ function PendingHandoffRequest(props: {
         <Text className="font-sans text-xs text-foreground-muted">
           {chosen?.reason ?? gt`No project is available on this machine.`}
         </Text>
+      ) : null}
+      {eligible !== undefined ? (
+        <Pressable
+          accessibilityRole="checkbox"
+          accessibilityState={{ checked: remember, disabled: busy !== null }}
+          disabled={busy !== null}
+          className="min-h-11 flex-row items-center gap-2 active:opacity-70"
+          onPress={() => setRemembered(remember ? undefined : eligible)}
+        >
+          <View
+            className={
+              remember
+                ? "size-5 items-center justify-center rounded-md bg-primary"
+                : "size-5 rounded-md border border-foreground/55"
+            }
+          >
+            {remember ? (
+              <SymbolView
+                name="checkmark"
+                size={13}
+                tintColorClassName="accent-primary-foreground"
+              />
+            ) : null}
+          </View>
+          <Text className="flex-1 text-sm text-foreground">{gt`Always allow moves to ${{ machine: eligible.label }}`}</Text>
+        </Pressable>
       ) : null}
       <Button
         label={

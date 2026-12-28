@@ -1,3 +1,4 @@
+import { toastManager } from "../ui/toast";
 import { useAtomValue } from "@effect/atom-react";
 import { agentRequestDisplayIsLogRow } from "@supaterm/client-runtime/agent-request";
 import { errorDisplayMessage } from "@supaterm/client-runtime/errors";
@@ -7,6 +8,7 @@ import {
   handoffRequestDisplay,
   type HandoffRequestItem,
   handoffRequestTarget,
+  sameHandoffLink,
 } from "@supaterm/client-runtime/handoff-request";
 import { machineLinkInput, linkRequestFailureMessage } from "@supaterm/client-runtime/link-request";
 import {
@@ -33,6 +35,7 @@ import {
 } from "~/state/threadHandoff";
 import { useAtomCommand } from "~/state/use-atom-command";
 import { Button } from "../ui/button";
+import { Checkbox } from "../ui/checkbox";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
 import { LinkAccessPicker } from "../settings/LinkAccessPicker";
 import { useHandoffProject } from "./useHandoffProject";
@@ -106,6 +109,17 @@ function PendingHandoffRequest(props: {
   const toLink = linkable.find((machine) => machine.environmentId === wanted);
   const chosen = toLink === undefined ? handoffRequestTarget(options, wanted) : undefined;
   const target = toLink ?? chosen;
+  const mayRemember = useAtomValue(
+    peerLinkEnvironment.setAutomaticMoves.permissionAtom(props.environmentId),
+  );
+  const eligible =
+    mayRemember && canMove && chosen?.rememberLink !== undefined ? chosen : undefined;
+  const [remembered, setRemembered] = useState<typeof eligible>();
+  const remember = sameHandoffLink(eligible, remembered);
+  const pick = (id: EnvironmentId) => {
+    setPicked(id);
+    setRemembered(undefined);
+  };
   const suggestedProject =
     target?.environmentId === item.environmentId ? item.projectId : undefined;
   const needsProject =
@@ -130,6 +144,9 @@ function PendingHandoffRequest(props: {
       inFlight.current = false;
       setSubmitting(false);
     });
+    if (result._tag === "Success" && result.value && "rememberFailed" in result.value) {
+      toastManager.add({ type: "warning", title: gt`Could not update automatic thread moves` });
+    }
     if (result._tag !== "Failure" || isAtomCommandInterrupted(result)) return;
     setError(
       errorDisplayMessage(squashAtomCommandFailure(result), m) ??
@@ -145,6 +162,7 @@ function PendingHandoffRequest(props: {
         threadId: item.threadId,
         environmentId,
         turnItemId: item.id,
+        ...(remember && eligible?.rememberLink ? { rememberLink: eligible.rememberLink } : {}),
         ...(projectId === undefined ? {} : { projectId }),
       },
     });
@@ -210,7 +228,7 @@ function PendingHandoffRequest(props: {
           value={target?.environmentId ?? null}
           disabled={disabled || (options.length === 0 && linkable.length === 0)}
           onValueChange={(value) => {
-            if (value) setPicked(value);
+            if (value) pick(value);
           }}
         >
           <SelectTrigger size="sm" aria-label={gt`Machine to continue on`}>
@@ -262,6 +280,16 @@ function PendingHandoffRequest(props: {
           <p className="px-1 text-xs text-muted-foreground">
             <T>Only someone who can run agents on this machine can move it or decline.</T>
           </p>
+        ) : null}
+        {eligible !== undefined ? (
+          <label className="flex cursor-pointer items-center gap-2 px-1 py-1 text-xs text-foreground">
+            <Checkbox
+              checked={remember}
+              onCheckedChange={(checked) => setRemembered(checked ? eligible : undefined)}
+              disabled={disabled}
+            />
+            <span className="min-w-0 wrap-anywhere">{gt`Always allow moves to ${{ machine: eligible.label }}`}</span>
+          </label>
         ) : null}
         <div className="flex flex-wrap items-center justify-end gap-1">
           <Button

@@ -4,6 +4,7 @@ import {
   linkBatchFailureLabel,
   linkWithMintedCode,
 } from "@supaterm/client-runtime/link-batch";
+import { Switch } from "../ui/switch";
 import { Checkbox } from "../ui/checkbox";
 import { LinkSeveralEnvironmentsDialog } from "./LinkSeveralEnvironments";
 import { mintPairingCodeOn } from "~/state/peerPairingCode";
@@ -26,6 +27,7 @@ import {
   squashAtomCommandFailure,
 } from "@supaterm/client-runtime/state/runtime";
 import {
+  canConfigureAutomaticMoves,
   peerLinkAddresses,
   peerLinkHealth,
   peerLinkHealthText,
@@ -35,6 +37,7 @@ import * as Option from "effect/Option";
 import { type ReactNode, useId, useRef, useState } from "react";
 import { textDirection } from "../../textDirection";
 
+import { isDesktopLocalConnectionTarget } from "~/connection/desktopLocal";
 import { requestConfirmDialog } from "~/confirmDialog";
 import {
   peerLinkEnvironment,
@@ -124,6 +127,15 @@ export function LinkedEnvironmentsSections() {
   if (hosts.length === 0) return null;
   const LinkDialog =
     request?.kind === "several" ? LinkSeveralEnvironmentsDialog : LinkEnvironmentDialog;
+  const permissionsRows = new Set(
+    hosts
+      .filter(
+        ({ entry }) =>
+          entry.target._tag !== "PrimaryConnectionTarget" &&
+          !isDesktopLocalConnectionTarget(entry.target),
+      )
+      .map((host) => host.environmentId),
+  );
   const groups = hosts.flatMap((source) => {
     const list = listByHost.get(source.environmentId);
     if (list?.state !== "loaded" || list.links.length === 0) return [];
@@ -135,6 +147,7 @@ export function LinkedEnvironmentsSections() {
             source={source}
             link={link}
             target={presentationById.get(link.environmentId)?.entry.target.label ?? link.label}
+            hasPermissionsRow={permissionsRows.has(link.environmentId)}
           />
         ))}
       </LinkedEnvironmentGroup>
@@ -250,11 +263,52 @@ function LinkedEnvironmentGroup({
   );
 }
 
-function LinkedEnvironmentRow({
+export function AutomaticMovesSetting({
   source,
   link,
   target,
 }: {
+  readonly source: EnvironmentPresentation;
+  readonly link: PeerLinkSummary;
+  readonly target: string;
+}) {
+  const gt = useGT();
+  const command = peerLinkEnvironment.setAutomaticMoves;
+  const canChange = useAtomValue(command.permissionAtom(source.environmentId));
+  const update = useAtomCommand(command);
+  const [saving, setSaving] = useState(false);
+  if (!canChange || !canConfigureAutomaticMoves(link)) return null;
+  const change = async (enabled: boolean) => {
+    setSaving(true);
+    const result = await update({
+      environmentId: source.environmentId,
+      input: { environmentId: link.environmentId, linkedAt: link.linkedAt, enabled },
+    });
+    setSaving(false);
+    if (result._tag === "Failure" && !isAtomCommandInterrupted(result)) {
+      failureToast(gt`Could not update automatic thread moves`, squashAtomCommandFailure(result));
+    }
+  };
+  return (
+    <label className="flex w-full cursor-pointer items-center justify-between gap-3 py-1 text-xs">
+      <span className="min-w-0 wrap-anywhere">{gt`Allow automatic thread moves from ${{ from: source.label }} to ${{ to: target }}`}</span>
+      <Switch
+        size="sm"
+        checked={link.automaticThreadMoves === true}
+        disabled={saving}
+        onCheckedChange={change}
+      />
+    </label>
+  );
+}
+
+function LinkedEnvironmentRow({
+  source,
+  link,
+  target,
+  hasPermissionsRow,
+}: {
+  readonly hasPermissionsRow: boolean;
   readonly source: EnvironmentPresentation;
   readonly link: PeerLinkSummary;
   readonly target: string;
@@ -314,6 +368,11 @@ function LinkedEnvironmentRow({
               </Button>
             }
           />
+        </div>
+      ) : null}
+      {!hasPermissionsRow && canConfigureAutomaticMoves(link) ? (
+        <div className="col-[2/-1]">
+          <AutomaticMovesSetting source={source} link={link} target={target} />
         </div>
       ) : null}
       {attention ? (

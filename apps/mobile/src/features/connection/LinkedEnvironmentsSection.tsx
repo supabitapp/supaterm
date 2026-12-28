@@ -1,5 +1,6 @@
 import { useAtomValue } from "@effect/atom-react";
 import {
+  canConfigureAutomaticMoves,
   peerLinkAddresses,
   peerLinkHealth,
   peerLinkHealthText,
@@ -21,6 +22,7 @@ import { SymbolView } from "../../components/ui/AppSymbol";
 import { AppText as Text } from "../../components/ui/AppText";
 import * as Dialog from "../../components/ui/Dialog";
 import { IconButton } from "../../components/ui/IconButton";
+import { ThemedSwitch } from "../../components/ui/ThemedSwitch";
 import { ListRowSeparator } from "../../components/ui/ListSection";
 import { useNowMinuteMs } from "../../lib/clock";
 import type { EnvironmentPresentation } from "../../state/environments";
@@ -145,8 +147,30 @@ function LinkedEnvironmentRow(props: {
   const health = peerLinkHealth(link, DateTime.makeUnsafe(useNowMinuteMs()));
   const gt = useGT();
   const unlink = useAtomCommand(peerLinkEnvironment.unlink, { label: "unlink environment" });
-  const canUnlink = useAtomValue(peerLinkEnvironment.unlink.permissionAtom(environmentId));
+  const update = useAtomCommand(peerLinkEnvironment.setAutomaticMoves);
+  const canChange = useAtomValue(
+    peerLinkEnvironment.setAutomaticMoves.permissionAtom(environmentId),
+  );
   const [busy, setBusy] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const automatic = link.automaticThreadMoves === true;
+  const change = async () => {
+    setSaving(true);
+    const result = await update({
+      environmentId,
+      input: { environmentId: link.environmentId, linkedAt: link.linkedAt, enabled: !automatic },
+    });
+    setSaving(false);
+    if (result._tag === "Failure" && !isAtomCommandInterrupted(result)) {
+      const failure = squashAtomCommandFailure(result);
+      Dialog.alert(
+        gt`Could not update automatic thread moves`,
+        failure instanceof Error ? failure.message : String(failure),
+      );
+    }
+  };
+  const canUnlink = useAtomValue(peerLinkEnvironment.unlink.permissionAtom(environmentId));
+
   const forget = async () => {
     setBusy(true);
     const result = await unlink({ environmentId, input: { environmentId: link.environmentId } });
@@ -257,6 +281,26 @@ function LinkedEnvironmentRow(props: {
           </Pressable>
         ) : null}
       </View>
+      {canChange && canConfigureAutomaticMoves(link) ? (
+        <Pressable
+          accessibilityRole="switch"
+          accessibilityState={{ checked: automatic, disabled: saving || busy }}
+          disabled={saving || busy}
+          onPress={change}
+          className="min-h-12 flex-row items-center gap-3 py-2 pl-11 pr-4 active:opacity-70"
+        >
+          <Text textRole="footnote" className="flex-1">
+            {gt`Allow automatic thread moves from ${{ from: source.label }} to ${{ to: label }}`}
+          </Text>
+          <View
+            pointerEvents="none"
+            accessibilityElementsHidden
+            importantForAccessibility="no-hide-descendants"
+          >
+            <ThemedSwitch disabled={saving || busy} value={automatic} />
+          </View>
+        </Pressable>
+      ) : null}
       {!inline ? (
         <View className="gap-0.5 pl-11 pr-4 pt-0.5">
           <View

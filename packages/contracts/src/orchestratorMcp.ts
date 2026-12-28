@@ -1043,8 +1043,7 @@ export const OrchestratorMcpThreadHandoffInput = Schema.Struct({
 export type OrchestratorMcpThreadHandoffInput = typeof OrchestratorMcpThreadHandoffInput.Type;
 
 export const OrchestratorMcpThreadHandoffResult = Schema.Struct({
-  /** The user was asked; the thread moves only if they accept. */
-  state: Schema.Literal("proposed"),
+  state: Schema.Literals(["proposed", "accepted"]),
   /** The suggested environment, when one was named. */
   environmentId: Schema.NullOr(EnvironmentId),
   label: Schema.NullOr(Schema.String),

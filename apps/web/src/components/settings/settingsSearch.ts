@@ -1609,6 +1609,7 @@ const SETTINGS_ROWS = [
       msg(
         "link peer another machine vps agents work there delegate handoff pairing code permissions",
       ),
+      msg("Automatic thread moves"),
     ],
   },
   {

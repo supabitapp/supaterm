@@ -13761,6 +13761,9 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
           commandType: command.type,
           cause,
         });
+      const automaticMove = typeof command.resolution === "string" ? undefined : command.resolution;
+      const handoffStatus =
+        typeof command.resolution === "string" ? command.resolution : "accepted";
       const run = projection.runs.find((candidate) => candidate.id === command.runId);
       const existing = projection.turnItems.find((item) => item.id === command.turnItemId);
       if (
@@ -13772,19 +13775,50 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         );
       }
       if (existing !== undefined && existing.handoffStatus !== "pending") {
-        if (command.handoffStatus === "declined") {
+        if (handoffStatus === "declined") {
           return yield* fail("This request to move the thread was already answered.");
         }
         return;
       }
-      if (existing !== undefined && command.handoffStatus === "pending") return;
+      if (existing !== undefined && handoffStatus === "pending") return;
       if (run === undefined) return yield* fail(`Run ${command.runId} does not exist.`);
       if (existing === undefined && run.rootNodeId !== command.nodeId) {
         return yield* fail(`Node ${command.nodeId} is not the root of run ${command.runId}.`);
       }
       const nodeId = existing?.nodeId ?? command.nodeId;
       const now = yield* DateTime.now;
-      const pending = command.handoffStatus === "pending";
+      const pending = handoffStatus === "pending";
+      if (automaticMove !== undefined) {
+        const current = projection.thread.handoff?.state ?? null;
+        if (current !== null && current !== "failed")
+          return yield* fail("This thread is already moving.");
+        if (
+          command.environmentId === undefined ||
+          command.label === undefined ||
+          run.status !== "running"
+        ) {
+          return yield* fail("Only a running agent can move its thread automatically.");
+        }
+        yield* dispatchThreadHandoffUpdate(
+          {
+            type: "thread.handoff.update",
+            commandId: command.commandId,
+            threadId: command.threadId,
+            expected: current,
+            handoff: {
+              state: "pending",
+              handoffId: automaticMove.handoffId,
+              automaticLink: automaticMove.linkedAt,
+              acceptedAt: automaticMove.acceptedAt,
+              environmentId: command.environmentId,
+              label: command.label,
+              projectId: command.projectId,
+              continuationPrompt: command.continuationPrompt,
+            },
+          },
+          events,
+        );
+      }
       yield* emit(
         events,
         command,
@@ -13808,11 +13842,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
           nativeItemRef: null,
           parentItemId: null,
           ordinal: existing?.ordinal ?? (yield* nextTurnItemOrdinal(projection)),
-          status: pending
-            ? "waiting"
-            : command.handoffStatus === "accepted"
-              ? "completed"
-              : "cancelled",
+          status: pending ? "waiting" : handoffStatus === "accepted" ? "completed" : "cancelled",
           title: "Move this thread",
           startedAt: existing?.startedAt ?? now,
           completedAt: pending ? null : now,
@@ -13824,11 +13854,14 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
           ...(command.continuationPrompt === undefined
             ? {}
             : { continuationPrompt: command.continuationPrompt }),
-          handoffStatus: command.handoffStatus,
-          ...(command.acceptedEnvironmentId === undefined
+          handoffStatus,
+          ...(automaticMove === undefined
             ? {}
-            : { acceptedEnvironmentId: command.acceptedEnvironmentId }),
-          ...(command.acceptedLabel === undefined ? {} : { acceptedLabel: command.acceptedLabel }),
+            : {
+                acceptedHandoffId: automaticMove.handoffId,
+                acceptedEnvironmentId: command.environmentId,
+                acceptedLabel: command.label,
+              }),
         },
       });
     },

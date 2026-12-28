@@ -30,7 +30,11 @@ import { accessConfig } from "../auth/ConnectAgentSurface";
 import { Button } from "../ui/button";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
 import { type LinkChoice, LINK_OFF, linkPermissionRow } from "./EnvironmentLinkPermissions.logic";
-import { failureToast, useForgetPeerLink } from "./LinkedEnvironmentsSettings";
+import {
+  AutomaticMovesSetting,
+  failureToast,
+  useForgetPeerLink,
+} from "./LinkedEnvironmentsSettings";
 import { T, useGT, useMessages, Var } from "gt-react";
 
 /** What agents on each of the user's other connected machines may do on `target`. */
@@ -129,6 +133,7 @@ function SourceLinkRow({
     },
     messages,
   );
+  const current = links.data?.links.find((link) => link.environmentId === target.environmentId);
   const linkAt = async (access: AuthMcpClientAccess) => {
     if (row.grant === null) return;
     setLinking(true);
@@ -220,6 +225,9 @@ function SourceLinkRow({
           </SelectPopup>
         </Select>
       </span>
+      {row.value === "full-access" && current ? (
+        <AutomaticMovesSetting source={source} link={current} target={target.label} />
+      ) : null}
     </li>
   );
 }
