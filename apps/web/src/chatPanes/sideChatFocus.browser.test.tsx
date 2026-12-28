@@ -40,6 +40,7 @@ vi.mock(import("~/components/chat/useSideChat"), async (original) => ({
 const START_FROM = {
   palette: async () => {
     await act(() => openCommandPalette());
+    await expect.element(page.getByTestId("command-palette").getByRole("combobox")).toHaveFocus();
     await userEvent.keyboard("Start side chat");
     await userEvent.click(page.getByRole("option", { name: /Start side chat/ }));
   },
