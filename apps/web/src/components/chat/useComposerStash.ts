@@ -1,3 +1,4 @@
+import { webThreadOutbox } from "../../state/threadOutbox";
 import { readResizeImageAttachments } from "../../hooks/useResizeImageAttachments";
 import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
 import { PROVIDER_SEND_TURN_MAX_ATTACHMENTS } from "@supaterm/contracts/chatAttachment";
@@ -34,8 +35,8 @@ import {
   composerDraftHasUserContent,
   composerTargetKey,
   hydrateImagesFromPersisted,
-  readStoredComposerDrafts,
   useComposerDraftStore,
+  readStoredComposerDrafts,
 } from "../../composerDraftStore";
 import {
   MAX_STASH_ENTRIES,
@@ -505,22 +506,25 @@ export function useComposerStash(input: {
       ];
       // A non-durable take can resurrect the stash entry after a reload;
       // deleting these uploads would leave it pointing at nothing.
-      if (durable) {
-        for (const file of duplicateFiles) {
-          releasePersistedAttachmentUpload({
-            id: file.id,
-            environmentId,
-            attachmentId: file.attachmentId,
-          });
+      if (durable && unrestoredUploads.length > 0) {
+        const usedUploadIds = new Set<string | undefined>();
+        for (const draft of Object.values(useComposerDraftStore.getState().draftsByThreadKey)) {
+          for (const file of draft.files) usedUploadIds.add(file.uploadedAttachmentId);
         }
-        for (const file of skippedFiles) {
-          if (file.uploadedAttachmentId) {
-            releasePersistedAttachmentUpload({
-              id: file.id,
-              environmentId,
-              attachmentId: file.uploadedAttachmentId,
-            });
-          }
+        for (const saved of [
+          ...readStoredComposerDrafts(),
+          ...usePromptStashStore.getState().entries,
+        ]) {
+          for (const file of saved.files ?? []) usedUploadIds.add(file.attachmentId);
+        }
+        for (const { payload } of webThreadOutbox.getSnapshot()) {
+          for (const file of payload.localAttachments) usedUploadIds.add(file.uploaded?.id);
+          for (const attachment of payload.input.message.attachments)
+            usedUploadIds.add(attachment.id);
+        }
+        for (const upload of unrestoredUploads) {
+          if (!usedUploadIds.has(upload.attachmentId))
+            releasePersistedAttachmentUpload({ ...upload, environmentId });
         }
       }
       if (markerReplacements.length > 0) {

@@ -32,7 +32,6 @@ export function ProviderSubagentBar(props: {
   const { environmentId, status } = props;
   const gt = useGT();
   const messages = useMessages();
-  const { status } = props;
   const live = status !== null && isOrchestrationV2WorkActive(status.status);
   const modelDescription =
     props.effortLabel === null ? props.modelLabel : `${props.modelLabel}, ${props.effortLabel}`;

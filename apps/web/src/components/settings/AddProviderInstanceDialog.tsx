@@ -1,11 +1,5 @@
 import { useAtomValue } from "@effect/atom-react";
 import { Radio as RadioPrimitive } from "@base-ui/react/radio";
-import { CheckIcon, ChevronDownIcon } from "@supaterm/icons";
-import { useState } from "react";
-import {
-  deriveAvailableInstanceId,
-  deriveInstanceId,
-} from "@supaterm/client-runtime/provider-instance-ids";
 import { acpRegistryAgentConfig } from "@supaterm/client-runtime/acp-agents";
 import { thrownErrorMessage } from "@supaterm/client-runtime/errors";
 import {
@@ -18,10 +12,7 @@ import {
   newProviderNameProblem,
   takenProviderInstanceIds,
 } from "@supaterm/client-runtime/new-provider";
-import {
-  deriveProviderInstanceRows,
-  managedInstanceLocks,
-} from "@supaterm/client-runtime/provider-instance-settings";
+import { deriveProviderInstanceRows } from "@supaterm/client-runtime/provider-instance-settings";
 import { deriveProviderSettingsFields } from "@supaterm/client-runtime/provider-settings-form";
 import { squashAtomCommandFailure } from "@supaterm/client-runtime/state/runtime";
 import type { AcpRegistrySearchAgent } from "@supaterm/contracts/acpRegistry";
@@ -35,7 +26,6 @@ import {
 } from "@supaterm/contracts/providerInstance";
 import type { ProviderClientDefinition } from "@supaterm/provider-core/client";
 import * as Schema from "effect/Schema";
-import { T, useGT, useMessages, Var } from "gt-react";
 import { CheckIcon, ChevronRightIcon, ExternalLinkIcon } from "@supaterm/icons";
 import { type FormEvent, type KeyboardEvent, useId, useRef, useState } from "react";
 import { flushSync } from "react-dom";

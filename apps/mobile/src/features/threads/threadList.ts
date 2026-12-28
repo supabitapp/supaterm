@@ -390,6 +390,7 @@ export function getThreadListOrderedSection(input: {
   const visible = input.threads.filter(
     (thread) => thread.archivedAt === null && isListedThreadLineage(thread.lineage),
   );
+  const pinnedGroups = pinnedThreadsByGroup(visible);
   const threads = visible.filter((thread) => {
     if (
       thread.doneOverride === "done" &&
@@ -400,6 +401,7 @@ export function getThreadListOrderedSection(input: {
     if (effectiveSnoozed(thread, { now: input.now })) {
       return false;
     }
+    if (thread.pinnedAt == null && thread.group && pinnedGroups.has(thread.group.id)) return false;
     return (thread.pinnedAt != null) === (input.section === "pinned");
   });
   const ordered =

@@ -55,7 +55,11 @@ const make = Effect.gen(function* () {
   const resolve: ProjectActions["Service"]["resolve"] = Effect.fn("ProjectActions.resolve")(
     function* (project) {
       const settings = yield* serverSettings.getSettings;
-      const projectFile = Option.getOrNull(yield* projectFiles.load(project.workspaceRoot));
+      const projectFile = Option.getOrNull(
+        yield* projectFiles
+          .load(project.workspaceRoot)
+          .pipe(Effect.orElseSucceed(() => Option.none())),
+      );
       return Shared.resolveProjectActions({
         settings,
         project,

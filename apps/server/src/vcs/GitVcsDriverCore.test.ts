@@ -10048,7 +10048,9 @@ it.layer(layerTest)("GitVcsDriver core integration", (it) => {
             if (directory === worktree) fs.writeFileSync(file, "recreated");
             remove(directory);
           });
-          assert.throws(() => removeWorktreeContents(worktree));
+          assert.throws(() =>
+            removeWorktreeContents(worktree, NodePath.join(root, "removing"), process.pid),
+          );
           assert.equal(fs.readFileSync(file, "utf8"), "recreated");
           if (symlinksSupported) assert.equal(fs.readlinkSync(link), ".env");
           assert.equal(fs.realpathSync(junction), fs.realpathSync(root));

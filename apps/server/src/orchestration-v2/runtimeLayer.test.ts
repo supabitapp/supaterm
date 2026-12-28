@@ -2453,7 +2453,6 @@ it.layer(layerTest)("OrchestrationV2LayerLive", (it) => {
         title: "Async question",
         modelSelection,
         runtimeMode: "full-access",
-        interactionMode: "default",
         branch: null,
         worktreePath: process.cwd(),
       });
@@ -3723,7 +3722,7 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
         // closeThread runs this in the background; joining it here ends the test on a dropped request.
         const close = yield* threadManagement
           .closeAfterRun({
-            action: "done",
+            action: "mark-done",
             projectId,
             threadId,
             runId: (yield* thread.runFor("finish")).id,
@@ -5898,6 +5897,7 @@ const layerScratchPromotionTest = ThreadWorkspaceService.layer.pipe(
   Layer.provide(
     Layer.succeed(ManagedProjectFolders.ManagedProjectFolders, {
       scratchRoot: Effect.succeedSome(SCRATCH_ROOT),
+      relocateScratchProject: Effect.void,
       settledScratchRoot: Effect.succeedSome(SCRATCH_ROOT),
       ensureScratchProject: Effect.succeed({ projectId: SCRATCH_PROJECT_ID }),
       isScratchProject: (projectId) => Effect.succeed(projectId === SCRATCH_PROJECT_ID),
@@ -8620,6 +8620,79 @@ const layerWorkflowAgentThreads = WorkflowAgentThreads.layer.pipe(
   ),
 );
 it.layer(layerSharedApplicationDataPlaneTest)("workflow agent steps", (it) => {
+  it.effect("starts a step without a model on a visible one when the default is hidden", () =>
+    Effect.gen(function* () {
+      const projects = yield* ProjectService.ProjectService;
+      const orchestrator = yield* Orchestrator.OrchestratorV2;
+      const projectId = ProjectId.make("workflow-hidden-default");
+      yield* projects.create({
+        commandId: CommandId.make(`${projectId}:project`),
+        projectId,
+        title: "Workflow hidden default",
+        workspaceRoot: `/tmp/${projectId}`,
+      });
+      const { instanceId } = modelSelection;
+      const provider: ServerProvider = {
+        instanceId,
+        driver: ProviderDriverKind.make("codex"),
+        enabled: true,
+        installed: true,
+        status: "ready",
+        version: null,
+        auth: { status: "authenticated" },
+        checkedAt: "2026-01-01T00:00:00Z",
+        models: ["hidden", "shown"].map((slug) => ({
+          slug,
+          name: slug,
+          isCustom: false,
+          capabilities: null,
+        })),
+        slashCommands: [],
+        skills: [],
+      };
+      const turn = yield* Effect.gen(function* () {
+        const agents = yield* WorkflowAgents;
+        return yield* agents.start({
+          key: "workflow-hidden-default/step/0",
+          origin: { runId: "workflow-hidden-default", workflow: "hidden", step: "step" },
+          title: "Step",
+          prompt: "Do the step.",
+          outputSchema: undefined,
+          model: undefined,
+          project: projectId,
+          environment: undefined,
+          thread: undefined,
+        });
+      }).pipe(
+        Effect.provide(
+          WorkflowAgentThreads.layer.pipe(
+            Layer.provide(
+              Layer.mergeAll(
+                layerWorkflowAgentThreadsDependencies,
+                Layer.succeed(WorkflowForge, unavailableForge),
+                Layer.effect(
+                  ProviderRegistry.ProviderRegistry,
+                  Effect.map(ProviderRegistry.ProviderRegistry, (registry) => ({
+                    ...registry,
+                    getProviders: Effect.succeed([provider]),
+                  })),
+                ).pipe(Layer.provide(ProviderRegistry.layerEmpty)),
+                ServerSettings.layerTest({
+                  defaultModelSelection: { instanceId, model: "hidden" },
+                  providerModelPreferences: {
+                    [instanceId]: { hiddenModels: ["hidden"], modelOrder: [] },
+                  },
+                }),
+              ),
+            ),
+          ),
+        ),
+      );
+      const { thread } = yield* orchestrator.getThreadProjection(ThreadId.make(turn.threadId));
+      assert.deepEqual(thread.modelSelection, { instanceId, model: "shown" });
+    }),
+  );
+
   it.effect.each([
     { name: "new", outcome: "starting", cancelled: false, recorded: true },
     { name: "continued", outcome: "starting", cancelled: false, recorded: true },

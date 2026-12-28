@@ -20,17 +20,6 @@ export interface ClaudeSkillDispatch {
   readonly commandText: string;
 }
 
-/** A skill named only in a quoted reply is not invoked. Quotes are removed only after a match. */
-export function steerInvokesClaudeSkill(
-  text: string,
-  skills: ReadonlyMap<string, ClaudeSkillTarget>,
-): boolean {
-  return (
-    planClaudeSkillDispatch(text, skills) !== undefined &&
-    planClaudeSkillDispatch(userTextOfExpandedCitations(text), skills) !== undefined
-  );
-}
-
 export function planClaudeSkillDispatch(
   prompt: string,
   skills: ReadonlyMap<string, ClaudeSkillTarget>,
@@ -82,12 +71,17 @@ export function planClaudeSkillSteer(
   prompt: string,
   skills: ReadonlyMap<string, ClaudeSkillTarget>,
 ): string | undefined {
-  let needsOwnTurn = false;
+  const userText = userTextOfExpandedCitations(prompt);
+  if (
+    userText
+      .matchAll(SKILL_MENTION_PATTERN)
+      .some((match) => skills.get(match[2] ?? "")?.userInvocationOnly)
+  )
+    return undefined;
   const text = prompt.replace(SKILL_MENTION_PATTERN, (mention, prefix: string, name: string) => {
     const skill = skills.get(name);
     if (!skill) return mention;
-    needsOwnTurn ||= skill.userInvocationOnly === true;
     return `${prefix}/${name}`;
   });
-  return needsOwnTurn ? undefined : text;
+  return text;
 }

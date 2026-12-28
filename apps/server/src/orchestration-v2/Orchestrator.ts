@@ -16343,24 +16343,6 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       liveness.set(providerThreadId, live);
       return live;
     });
-    const shouldPreserveBackgroundTasks = Effect.fnUntraced(function* (
-      providerThread: OrchestrationV2ProviderThread,
-    ) {
-      if (providerThread.providerSessionId == null) return false;
-      const session = yield* providerSessions
-        .get(providerThread.providerSessionId)
-        .pipe(Effect.orElseSucceed(() => Option.none()));
-      if (Option.isNone(session)) return false;
-      if (session.value.hasPendingBackgroundWorkForThread === undefined) {
-        return (
-          providerThread.lastRunOrdinal !== null &&
-          providerThread.lastRunOrdinal > input.throughRunOrdinal
-        );
-      }
-      return yield* session.value
-        .hasPendingBackgroundWorkForThread(providerThread)
-        .pipe(Effect.catchCause(() => Effect.succeed(true)));
-    });
     const stoppedThread = input.projection.providerThreads.find(
       (candidate) => candidate.id === input.stoppedProviderThreadId,
     );
@@ -16414,7 +16396,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         const survives =
           providerThread?.providerSessionId != null &&
           providerThread.providerSessionId === stoppedThread?.providerSessionId
-            ? yield* shouldPreserveBackgroundTasks(providerThread)
+            ? yield* stillReportsBackgroundWork(providerThread)
             : yield* hasLiveSession(providerThreadId);
         if (survives) continue;
       }
@@ -16450,7 +16432,10 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       if (roster.length === 0) continue;
       let pendingBackgroundTasks: typeof roster = [];
       if (providerThread.id === input.stoppedProviderThreadId) {
-        if (yield* shouldPreserveBackgroundTasks(providerThread)) continue;
+        if (isTaskRunning !== undefined) {
+          pendingBackgroundTasks = roster.filter((task) => isTaskRunning(task.taskId));
+          if (pendingBackgroundTasks.length === roster.length) continue;
+        } else if (yield* stillReportsBackgroundWork(providerThread)) continue;
       } else if (yield* hasLiveSession(providerThread.id)) {
         continue;
       }

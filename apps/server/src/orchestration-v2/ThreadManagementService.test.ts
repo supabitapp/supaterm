@@ -42,7 +42,6 @@ import * as Ref from "effect/Ref";
 import * as Stream from "effect/Stream";
 import * as Scheduler from "effect/Scheduler";
 import * as SqlClient from "effect/sql/SqlClient";
-import * as Stream from "effect/Stream";
 import * as Tracer from "effect/Tracer";
 import * as TestClock from "effect/testing/TestClock";
 import * as HttpClient from "effect/http/HttpClient";
@@ -1560,7 +1559,6 @@ it.effect.each(["active read", "dispatch"] as const)(
         title: "Interrupt race",
         modelSelection,
         runtimeMode: "full-access",
-        interactionMode: "default",
         branch: null,
         worktreePath: null,
         createdBy: "user",
@@ -1681,7 +1679,6 @@ it.effect("a background wait does not read the provider threads of the thread's 
       runtimePolicy: {
         cwd: process.cwd(),
         runtimeMode: "full-access",
-        interactionMode: "default",
       },
     });
 

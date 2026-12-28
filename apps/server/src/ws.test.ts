@@ -1,6 +1,10 @@
+import * as Option from "effect/Option";
 import * as HostProcess from "@supaterm/shared/HostProcess";
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- This fixture blocks libuv workers with named pipes in a disposable child process.
 import * as NodeChildProcess from "node:child_process";
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- This fixture blocks libuv workers with named pipes in a disposable child process.
 import * as NodeFS from "node:fs";
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- This fixture blocks libuv workers with named pipes in a disposable child process.
 import * as NodePath from "node:path";
 import * as NodeOS from "node:os";
 import * as McpProviderSessions from "@supaterm/provider-core/server/McpProviderSessions";
@@ -245,6 +249,7 @@ it.effect("sends only changed uptime classifications and carries them into late 
       { resolve: () => Effect.succeed([]) },
       Effect.succeed("Test"),
       Effect.succeedNone,
+      Stream.empty,
       { alwaysOnChanges: Stream.make(false, true, true, null) },
     ).pipe(
       Stream.tap((event) =>
@@ -278,6 +283,7 @@ it.effect("resends the snapshot only when the endpoints a client saves change", 
         { resolve: () => Effect.succeed([]) },
         Effect.succeed("Test"),
         Effect.succeedNone,
+        Stream.empty,
         { irohEndpoints },
       ).pipe(
         Stream.runCollect,
@@ -314,6 +320,7 @@ it.effect.each([relayAdvertisement, null])(
         { resolve: () => Effect.succeed([]) },
         Effect.succeed("Test"),
         Effect.succeedNone,
+        Stream.empty,
       ).pipe(
         Stream.tap((event) =>
           event.type === "relayAdvertisementUpdated"
@@ -530,7 +537,6 @@ const resumeSkipsUnknownTypes = (scope: "thread" | "shell") =>
     });
     const items = yield* subscription.pipe(
       Effect.provideService(ThreadManagement.ThreadManagementService, {
-        ensureLegacyTranscript: () => Effect.void,
         getShellSnapshot: () => Effect.die("shell resume must not load a full snapshot"),
         listActiveSubagentThreadIds: () => Effect.succeed([]),
         streamStoredEventsFrom: (
@@ -618,7 +624,6 @@ it.effect("coalesces streaming replay before synchronization and the live tail",
     }).pipe(
       Effect.flatMap(Stream.runCollect),
       Effect.provideService(ThreadManagement.ThreadManagementService, {
-        ensureLegacyTranscript: () => Effect.void,
         streamStoredEventsFrom: () =>
           Stream.unwrap(
             insert(4, "Next", false).pipe(
@@ -1176,7 +1181,6 @@ it.effect("shares each live event item across subscribers and dedupes bodies per
         Effect.flatMap(Stream.runCollect),
         Effect.map((items) => Array.from(items)),
         Effect.provideService(ThreadManagement.ThreadManagementService, {
-          ensureLegacyTranscript: () => Effect.void,
           streamStoredEventsFrom: () => Stream.fromIterable(live),
         } as unknown as ThreadManagement.ThreadManagementService["Service"]),
       );
@@ -1212,16 +1216,17 @@ it.effect("a thread subscription that reads a corrupt database reports the recov
     const error = yield* subscribeOrchestrationV2Thread({
       threadId: ThreadId.make("thread-corrupt"),
     }).pipe(
-      provideServiceOverride(ThreadManagement.ThreadManagementService, {
-        ensureLegacyTranscript: () => Effect.void,
-        getThreadSnapshot: (threadId) =>
-          Effect.fail(
-            new Orchestrator.OrchestratorProjectionError({
-              threadId,
-              cause: new SqlError.SqlError({ reason: SqlError.classifySqliteError(cause) }),
-            }),
-          ),
-      }),
+      Effect.provide(
+        Layer.mock(ThreadManagement.ThreadManagementService)({
+          getThreadSnapshot: (threadId) =>
+            Effect.fail(
+              new Orchestrator.OrchestratorProjectionError({
+                threadId,
+                cause: new SqlError.SqlError({ reason: SqlError.classifySqliteError(cause) }),
+              }),
+            ),
+        }),
+      ),
       Effect.flip,
     );
     assert.include(error.message, "SQLITE_CORRUPT");
@@ -1429,14 +1434,8 @@ it.effect("shell snapshots omit idle children and older done threads only on req
 );
 
 import { checkpointStoreTestLayer } from "../testkit/CheckpointFixtures.ts";
-const provideServiceOverride =
-  <Id, S extends object>(tag: Context.Service<Id, S>, overrides: Partial<S>) =>
-  <A, E, R>(effect: Effect.Effect<A, E, R>) =>
-    Effect.flatMap(tag, (base) =>
-      Effect.provideService(effect, tag, tag.of({ ...base, ...overrides })),
-    );
-
 const layerConfigSources = Layer.mergeAll(
+  ServerSelfUpdate.layerRefusedUpdates,
   McpProviderSessions.layer,
   Layer.mock(AgentMcpServers.AgentMcpServers)({}),
   checkpointStoreTestLayer({ prepareProjectCheckpoint: () => Effect.void }),
@@ -1456,6 +1455,27 @@ const layerConfigSources = Layer.mergeAll(
   Layer.provideMerge(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer, FetchHttpClient.layer)),
 );
 
+const serveWebSocketRoute = (subject: string) =>
+  Effect.gen(function* () {
+    const services = layerSocketServices(subject);
+    const context = yield* Layer.build(
+      HttpRouter.serve(Ws.layer, { disableListenLog: true }).pipe(
+        Layer.provideMerge(
+          NodeHttpServer.layer(NodeHttp.createServer, {
+            host: "127.0.0.1",
+            port: 0,
+            websocket: { perMessageDeflate: true },
+          }),
+        ),
+        Layer.provide(services),
+        Layer.provide(layerConfigSources),
+      ),
+    );
+    const server = Context.get(context, HttpServer.HttpServer);
+    const origin = HttpServer.formatAddress(server.address).replace(/^http/, "ws");
+    return `${origin}/ws?${ORCHESTRATION_PROTOCOL_QUERY_PARAM}=${ORCHESTRATION_PROTOCOL_VERSION}`;
+  });
+
 it.live.each([
   { subject: "desktop-bootstrap", extensions: "", framed: false },
   { subject: "one-time-token", extensions: "permessage-deflate", framed: false },
@@ -1463,31 +1483,13 @@ it.live.each([
   "negotiates compression for $subject sessions (framed=$framed)",
   ({ subject, extensions, framed }) =>
     Effect.gen(function* () {
-      const services = layerSocketServices(subject);
-      const context = yield* Layer.build(
-        HttpRouter.serve(Ws.layer, { disableListenLog: true }).pipe(
-          Layer.provideMerge(
-            NodeHttpServer.layer(NodeHttp.createServer, {
-              host: "127.0.0.1",
-              port: 0,
-              websocket: { perMessageDeflate: true },
-            }),
-          ),
-          Layer.provide(services),
-          Layer.provide(layerConfigSources),
-        ),
-      );
-      const server = Context.get(context, HttpServer.HttpServer);
-      const origin = HttpServer.formatAddress(server.address).replace(/^http/, "ws");
+      const url = yield* serveWebSocketRoute(subject);
       const socket = yield* Effect.acquireRelease(
         Effect.sync(
           () =>
-            new WebSocket(
-              `${origin}/ws?${ORCHESTRATION_PROTOCOL_QUERY_PARAM}=${ORCHESTRATION_PROTOCOL_VERSION}${framed ? `&${SOCKET_FRAME_PARTS_QUERY_PARAM}=1` : ""}`,
-              {
-                origin: "supaterm://app",
-              },
-            ),
+            new WebSocket(`${url}${framed ? `&${SOCKET_FRAME_PARTS_QUERY_PARAM}=1` : ""}`, {
+              origin: "supaterm://app",
+            }),
         ),
         (socket) => Effect.sync(() => socket.terminate()),
       );
@@ -1691,6 +1693,7 @@ it.effect.each([
         }),
         Layer.mock(ManagedProjectFolders.ManagedProjectFolders)({
           scratchRoot: Effect.succeedNone,
+          settledScratchRoot: Effect.succeedNone,
           namedProjectsRoot: process.cwd(),
         }),
         Layer.mock(ThreadWorkspaceService.ThreadWorkspaceService)({}),
@@ -2025,6 +2028,7 @@ it.effect(
         }),
         Layer.mock(ManagedProjectFolders.ManagedProjectFolders)({
           scratchRoot: Effect.succeedNone,
+          settledScratchRoot: Effect.succeedNone,
           namedProjectsRoot: process.cwd(),
         }),
         Layer.mock(ThreadWorkspaceService.ThreadWorkspaceService)({}),
@@ -2036,7 +2040,7 @@ it.effect(
             platform: { os: "linux", arch: "x64" },
             serverVersion: "0.0.0",
             orchestrationProtocolVersion: ORCHESTRATION_PROTOCOL_VERSION,
-            capabilities: {},
+            capabilities: { serverUpdateStaging: true },
           }),
         }),
         Layer.mock(EnvironmentAuth.EnvironmentAuth)({
@@ -2130,6 +2134,15 @@ it.effect(
       });
       yield* acknowledge;
 
+      const refusedUpdates = [{ targetVersion: "1.1.0", reason: "old launcher" }];
+      yield* SubscriptionRef.set(yield* ServerSelfUpdate.RefusedUpdates, refusedUpdates);
+      assert.deepEqual(yield* Queue.take(responses), {
+        version: 1,
+        type: "discoveryUpdated",
+        payload: { refusedUpdates },
+      });
+      yield* acknowledge;
+
       const deltaBytes = JSON.stringify([remoteEvent, directEvent, editorsEvent]).length;
       assert.isBelow(deltaBytes, snapshotBytes * 0.25);
 
@@ -2145,15 +2158,6 @@ it.effect(
     ),
 );
 
-const refusedUpdates = [{ targetVersion: "1.1.0", reason: "old launcher" }];
-yield * SubscriptionRef.set(yield * ServerSelfUpdate.RefusedUpdates, refusedUpdates);
-assert.deepEqual(yield * Queue.take(responses), {
-  version: 1,
-  type: "discoveryUpdated",
-  payload: { refusedUpdates },
-});
-yield * acknowledge;
-
 it.effect("a scratch folder whose Git check recovers after the snapshot reaches the client", () =>
   Effect.gen(function* () {
     const events = yield* withLateConfig(
@@ -2167,6 +2171,7 @@ it.effect("a scratch folder whose Git check recovers after the snapshot reaches 
       { resolve: () => Effect.succeed([]) },
       Effect.succeed("Test"),
       Effect.succeedSome("/supaterm/scratch"),
+      Stream.empty,
     ).pipe(Stream.runCollect);
     assert.deepEqual(
       Array.from(events).map((event) =>
@@ -2361,6 +2366,7 @@ it.effect("on-demand clients get provider config without workspace snapshots", (
       }),
       Layer.mock(ManagedProjectFolders.ManagedProjectFolders)({
         scratchRoot: Effect.succeedNone,
+        settledScratchRoot: Effect.succeedNone,
         namedProjectsRoot: process.cwd(),
       }),
       Layer.mock(ThreadWorkspaceService.ThreadWorkspaceService)({}),
@@ -2780,6 +2786,7 @@ it.effect(
         }),
         Layer.mock(ManagedProjectFolders.ManagedProjectFolders)({
           scratchRoot: Effect.succeedNone,
+          settledScratchRoot: Effect.succeedNone,
           namedProjectsRoot: process.cwd(),
         }),
         Layer.mock(ThreadWorkspaceService.ThreadWorkspaceService)({}),
@@ -3027,7 +3034,6 @@ it.effect.each([false, true])(
       }).pipe(
         Effect.flatMap(Stream.runCollect),
         Effect.provideService(ThreadManagement.ThreadManagementService, {
-          ensureLegacyTranscript: () => Effect.void,
           getShellSnapshot: () => Effect.die("snapshot"),
           listActiveShellIndex: () => Effect.die("snapshot"),
           readShellSnapshot: () => Effect.die("snapshot"),
@@ -3084,7 +3090,6 @@ it.effect("thread resume replays a deleted thread's deletion and nothing recorde
     const items = yield* subscribeOrchestrationV2Thread({ threadId, afterSequence: 0 }).pipe(
       Effect.flatMap(Stream.runCollect),
       Effect.provideService(ThreadManagement.ThreadManagementService, {
-        ensureLegacyTranscript: () => Effect.void,
         streamStoredEventsFrom: () => Stream.empty,
       } as unknown as ThreadManagement.ThreadManagementService["Service"]),
     );
@@ -3125,7 +3130,6 @@ it.effect("thread resume from a cursor below the pruned boundary loads a snapsho
     }).pipe(
       Effect.flatMap(Stream.runCollect),
       Effect.provideService(ThreadManagement.ThreadManagementService, {
-        ensureLegacyTranscript: () => Effect.void,
         getThreadSnapshot: () => Effect.die("snapshot"),
       } as unknown as ThreadManagement.ThreadManagementService["Service"]),
       Effect.exit,
@@ -3225,7 +3229,6 @@ it.effect("subscribeOrchestrationV2Thread emits text-deltas only when opted in",
         Effect.flatMap(Stream.runCollect),
         Effect.map((items) => Array.from(items)),
         Effect.provideService(ThreadManagement.ThreadManagementService, {
-          ensureLegacyTranscript: () => Effect.void,
           streamStoredEventsFrom: () => Stream.fromIterable(liveEvents),
         } as unknown as ThreadManagement.ThreadManagementService["Service"]),
       );
@@ -3306,7 +3309,6 @@ it.effect(
           Effect.flatMap(Stream.runCollect),
           Effect.map((items) => Array.from(items)),
           Effect.provideService(ThreadManagement.ThreadManagementService, {
-            ensureLegacyTranscript: () => Effect.void,
             streamStoredEventsFrom: () => Stream.fromIterable(live),
           } as unknown as ThreadManagement.ThreadManagementService["Service"]),
         );
@@ -3452,7 +3454,6 @@ it.effect(
         onAfterSequence?: (afterSequence: number | undefined) => void,
       ) =>
         ({
-          ensureLegacyTranscript: () => Effect.void,
           streamStoredEventsFrom: (
             input: Parameters<
               ThreadManagement.ThreadManagementService["Service"]["streamStoredEventsFrom"]
@@ -3667,7 +3668,6 @@ it.effect("thread resume loads a snapshot when pruning advances during the repla
     }).pipe(
       Effect.provideService(Statement.CurrentTransformer, gateReplayRead),
       Effect.provideService(ThreadManagement.ThreadManagementService, {
-        ensureLegacyTranscript: () => Effect.void,
         getThreadSnapshot: () => Effect.die("snapshot"),
       } as unknown as ThreadManagement.ThreadManagementService["Service"]),
       Effect.exit,
@@ -3713,7 +3713,6 @@ it.effect("thread resume at its own high-water below the pruned boundary skips t
       afterSequence: last!.sequence,
     }).pipe(
       Effect.provideService(ThreadManagement.ThreadManagementService, {
-        ensureLegacyTranscript: () => Effect.void,
         getThreadSnapshot: () => Effect.die("snapshot"),
         streamStoredEventsFrom: () => Stream.empty,
       } as unknown as ThreadManagement.ThreadManagementService["Service"]),
@@ -3779,7 +3778,6 @@ it.effect("shell resume from a cursor below the pruned boundary resumes without 
         ),
       ),
       Effect.provideService(ThreadManagement.ThreadManagementService, {
-        ensureLegacyTranscript: () => Effect.void,
         getThreadSnapshot: () => Effect.die("snapshot"),
         listActiveShellIndex: () => Effect.die("snapshot"),
         readShellSnapshot: () => Effect.die("snapshot"),
@@ -3881,7 +3879,6 @@ it.effect.each([
           ),
         ),
         Effect.provideService(ThreadManagement.ThreadManagementService, {
-          ensureLegacyTranscript: () => Effect.void,
           getThreadSnapshot: () => Effect.die("snapshot"),
           listActiveShellIndex: () => Effect.die("snapshot"),
           readShellSnapshot: () => Effect.die("snapshot"),
@@ -4365,6 +4362,7 @@ const layerDigestConfigServices = (providers: ReadonlyArray<ServerProvider>) =>
     }),
     Layer.mock(ManagedProjectFolders.ManagedProjectFolders)({
       scratchRoot: Effect.succeedNone,
+      settledScratchRoot: Effect.succeedNone,
       namedProjectsRoot: process.cwd(),
     }),
     Layer.mock(ThreadWorkspaceService.ThreadWorkspaceService)({}),
@@ -4608,6 +4606,7 @@ it.effect(
         }),
         Layer.mock(ManagedProjectFolders.ManagedProjectFolders)({
           scratchRoot: Effect.succeedNone,
+          settledScratchRoot: Effect.succeedNone,
           namedProjectsRoot: process.cwd(),
         }),
         Layer.mock(ThreadWorkspaceService.ThreadWorkspaceService)({}),

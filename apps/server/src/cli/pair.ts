@@ -483,7 +483,7 @@ const resolveTailscalePairingBase = Effect.fn("pair.resolveTailscalePairingBase"
       servePort: input.servePort,
     });
 
-    // Only an unreachable port,, free Serve roots or a mapping already fronting this exact
+    // Only an unreachable port, free Serve roots or a mapping already fronting this exact
     // environment, is safe to (re)configure. Any other responder — Supaterm or not
     // — must not have its mapping silently replaced.
     const existing = yield* probeEnvironmentDescriptor(baseUrl);

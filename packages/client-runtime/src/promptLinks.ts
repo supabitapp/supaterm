@@ -118,7 +118,12 @@ export const promptLinkSourceControl: PromptLinkSourceControl = {
     const parsed = sourceControlClients.parseChangeRequestUrl(value);
     if (parsed === null) return null;
     const { definition, link } = parsed;
-    const repository = readRepository(value);
+    const page = new URL(link.repositoryUrl);
+    const repository =
+      readRepository(value) ??
+      (definition.kind === "bitbucket-data-center" && page.host === new URL(value).host
+        ? { host: link.host, path: link.repository, url: page.href }
+        : null);
     if (repository === null) return null;
     const url = definition.changeRequestUrl({
       host: link.host,

@@ -165,7 +165,7 @@ export function PullRequestListEmptyState({
         title={listError ? <T>Could not finish searching</T> : <T>No pull requests match</T>}
         query={shownQuery}
         hint={
-          searchError === undefined ? (
+          listError === undefined ? (
             canLoadMore ? (
               <T>
                 Nothing loaded so far matches it. Load more pull requests to search older ones, or
@@ -177,16 +177,8 @@ export function PullRequestListEmptyState({
                 branch.
               </T>
             )
-          ) : otherErrorCount === 0 ? (
-            searchError.message
           ) : (
-            gt`${{ error: searchError.message }} ${plural(
-              { count: otherErrorCount },
-              {
-                one: part`${{ count: otherErrorCount }} more project could not be searched.`,
-                other: part`${{ count: otherErrorCount }} more projects could not be searched.`,
-              },
-            )}`
+            errorDetail
           )
         }
         action={loadMoreButton}

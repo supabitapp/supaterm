@@ -313,6 +313,27 @@ export function MatrixListRow(props: {
     <ListRowLayout
       leading=<LeadingIcon>{props.leading}</LeadingIcon>
       label={props.title}
+      labelAside={
+        aside ? (
+          <View className="max-w-[45%] shrink-0 flex-row items-center gap-1">
+            <Text textRole="footnote" numberOfLines={1} className="shrink text-foreground-muted">
+              {aside.text}
+            </Text>
+            {aside.notice === null ? null : (
+              <SymbolView
+                name={aside.notice.isUpdate ? "arrow.up.circle" : "info.circle"}
+                size={15}
+                tintColorClassName={
+                  aside.notice.tone === "warning"
+                    ? "accent-warning-foreground"
+                    : "accent-icon-muted"
+                }
+                type="monochrome"
+              />
+            )}
+          </View>
+        ) : null
+      }
       labelLines={lines}
       detail={value}
       disabled={muted}

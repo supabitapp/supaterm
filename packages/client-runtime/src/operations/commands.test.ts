@@ -29,7 +29,6 @@ import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Fiber from "effect/Fiber";
-import * as Stream from "effect/Stream";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
@@ -735,7 +734,8 @@ describe("V2 environment commands", () => {
                     })
                   : Deferred.succeed(reconnecting, undefined).pipe(Effect.andThen(Effect.never));
               }),
-            preflight: () => Effect.succeed("ready"),
+            checkRoute: () => Effect.succeed("unchecked" as const),
+            preflight: () => Effect.succeed("unchecked" as const),
             checkHost: () => Effect.succeed("answered"),
           }),
           Connectivity.layer({ status: Effect.succeed("online"), changes: Stream.never }),
@@ -757,7 +757,6 @@ describe("V2 environment commands", () => {
           attachments: [],
         },
         runtimeMode: "full-access",
-        interactionMode: "default",
       }).pipe(
         Effect.provideService(EnvironmentSupervisor.EnvironmentSupervisor, supervisor),
         Effect.forkChild({ startImmediately: true }),

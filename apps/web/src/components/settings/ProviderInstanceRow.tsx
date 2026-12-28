@@ -1,7 +1,7 @@
 import type { ProviderInstanceConfig } from "@supaterm/contracts/providerInstance";
 import type { ServerProvider } from "@supaterm/contracts/server";
 import { useMessages } from "gt-react";
-import { ArrowUpCircleIcon, InfoIcon } from "@supaterm/icons";
+import { CircleArrowUpIcon, InfoIcon } from "@supaterm/icons";
 
 import { cn } from "../../lib/utils";
 import {
@@ -51,7 +51,7 @@ export function ProviderInstanceRow({
   const versionWarning = version.problem !== null || hasCompatibilityWarning;
   const versionNotice = version.problem ?? version.advisory?.title;
   const VersionIcon =
-    version.problem === null && version.advisory?.checkFailed ? InfoIcon : ArrowUpCircleIcon;
+    version.problem === null && version.advisory?.checkFailed ? InfoIcon : CircleArrowUpIcon;
 
   return (
     <button

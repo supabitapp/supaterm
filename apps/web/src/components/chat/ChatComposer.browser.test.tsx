@@ -29,6 +29,7 @@ function composerProps(
 ): ComponentProps<typeof ChatComposer> {
   return {
     composerDraftTarget: THREAD_REF,
+    onPromptEdit: noop,
     environmentId: ENVIRONMENT_ID,
     canOperateThread: true,
     canQueueMessage: true,

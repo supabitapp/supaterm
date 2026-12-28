@@ -223,7 +223,6 @@ import {
   hasClaudeSkillMention,
   planClaudeSkillDispatch,
   planClaudeSkillSteer,
-  steerInvokesClaudeSkill,
   type ClaudeSkillTarget,
 } from "../../provider/Drivers/ClaudeSkillDispatch.ts";
 import {
@@ -1855,22 +1854,22 @@ export const makeClaudeQueryRunner = (
       // A detached job (`nohup … &`) can leave the tree before a poll sees it and sit in its dead
       // shell's group, so what started since the CLI is also checked for the CLI's marker.
       const stop = tracker.leftovers.pipe(
-        Effect.flatMap(({ tracked, startedSince }) => {
-          for (const row of tracked) killClaudeDescendant(row);
-          if (platform !== "linux") return Effect.succeed([]);
-          return Effect.forEach(
-            startedSince,
-            (row) =>
-              fileSystem.readFileString(`/proc/${row.pid}/environ`).pipe(
-                Effect.map((environ) => (environ.split("\0").includes(marker) ? [row] : [])),
-                Effect.orElseSucceed(() => []),
-              ),
-            { concurrency: 16 },
-          ).pipe(Effect.map((marked) => marked.flat()));
-        }),
-        Effect.map((rows) => {
-          for (const row of rows) killClaudeDescendant(row);
-        }),
+        Effect.flatMap(
+          Effect.fnUntraced(function* ({ tracked, startedSince }) {
+            yield* killUnlessContainerHelper(tracked);
+            if (platform !== "linux") return [];
+            return yield* Effect.forEach(
+              startedSince,
+              (row) =>
+                fileSystem.readFileString(`/proc/${row.pid}/environ`).pipe(
+                  Effect.map((environ) => (environ.split("\0").includes(marker) ? [row] : [])),
+                  Effect.orElseSucceed(() => []),
+                ),
+              { concurrency: 16 },
+            ).pipe(Effect.map((marked) => marked.flat()));
+          }),
+        ),
+        Effect.flatMap(killUnlessContainerHelper),
       );
       return {
         refresh: tracker.refresh,
@@ -11111,11 +11110,17 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
                 );
               if (status.status !== "needs-auth" && status.status !== "failed") continue;
               const threadId = context.input.threadId;
-              yield* mcpSessions.reportStartup(threadId, adapterOptions.instanceId, status.name, {
-                canDisable: true,
-                providerThreadId: context.input.providerThread.id,
-                needsAuth: status.status === "needs-auth",
-              });
+              yield* mcpSessions.reportStartup(
+                threadId,
+                adapterOptions.instanceId,
+                status.name,
+                {
+                  canDisable: true,
+                  providerThreadId: context.input.providerThread.id,
+                  needsAuth: status.status === "needs-auth",
+                },
+                yield* currentSettings,
+              );
             }
           },
         );
@@ -19027,19 +19032,7 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
             ) {
               return null;
             }
-            const sourceBusy = Effect.gen(function* () {
-              return (
-                (yield* Ref.get(activeTurn)) !== null ||
-                scheduledWakeupsByNativeThread.has(source) ||
-                sessionCronsByNativeThread.has(source) ||
-                ((yield* Ref.get(wakeBuffers)).get(source)?.messages.length ?? 0) > 0 ||
-                (yield* owedWakeTasksForNativeThread(source)).length > 0 ||
-                (yield* hasPendingBackgroundWorkForThread(providerThread, {
-                  includeSubagents: true,
-                }))
-              );
-            });
-            if (yield* sourceBusy) return null;
+            if (yield* sourceBusy(source, providerThread)) return null;
             const copyTranscript = yield* readTranscript(prepared.nativeThreadId, { digest: true });
             const copyEntries = copyTranscript?.entries;
             if (

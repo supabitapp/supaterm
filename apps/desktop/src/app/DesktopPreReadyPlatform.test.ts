@@ -242,7 +242,7 @@ describe("DesktopPreReadyPlatform", () => {
         )?.[0];
         assert.equal(
           entryPath,
-          "/home/alice/.local/share/applications/com.supaterm.Supaterm.desktop",
+          "/home/alice/.local/share/applications/com.supaterm.desktop.desktop",
         );
       }),
     ).pipe(Effect.ensuring(Effect.sync(() => vi.unstubAllEnvs())));

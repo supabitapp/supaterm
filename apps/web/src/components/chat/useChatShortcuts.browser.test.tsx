@@ -53,6 +53,8 @@ function Launcher(props: { keys: string; received: string[] }) {
 // later registers after it. Tests mount the chat first and add the launcher by rerendering.
 function Chat(props: {
   composerKeys: string[];
+  scriptKeybindings?: ReturnType<typeof compileResolvedKeybindingsConfig>;
+  scriptsRan?: string[];
   launcher?: { keys: string; received: string[] };
   stops?: string[];
   findCloses?: string[];
@@ -66,7 +68,7 @@ function Chat(props: {
     enabled: !props.disabled,
     isInputOwner: () => true,
     keybindings: DEFAULT_RESOLVED_KEYBINDINGS,
-    scriptKeybindings: [],
+    scriptKeybindings: props.scriptKeybindings ?? [],
     getShortcutContext: (target) => ({
       ...shortcutContext,
       previewFocus: props.previewFocus ?? shortcutContext.previewFocus,
@@ -92,7 +94,8 @@ function Chat(props: {
         props.stops?.push("main");
       },
     },
-    fallback: () => undefined,
+    fallback: (command) =>
+      props.scriptsRan ? () => void props.scriptsRan?.push(command) : undefined,
   });
   if (props.steps)
     return (

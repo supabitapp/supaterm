@@ -1476,7 +1476,7 @@ function EditableFileSurface({
                               })`Quote`,
                               icon: <QuoteIcon className="size-3" aria-hidden="true" />,
                               allowEmpty: true,
-                              onAction: (text: string) => submitAnnotationEntry(entry.id, text),
+                              onAction: (text: string) => quoteAnnotationEntry(entry.id, text),
                             },
                           }
                         : {})}
@@ -1929,7 +1929,7 @@ function FilePreviewPanelContent({
       : largeFile
         ? largeFileActions.copy
         : null;
-  const saveFile = largeFile ? largeFileActions.save : handleSave;
+  const saveFile = largeFile && !savesSelection ? largeFileActions.save : handleSave;
   const positionKey = useContext(PreviewPositionKey);
   const fileLineReveal = useFileLineReveal(relativePath, positionKey, revealLine, revealRequestId);
   // Mounting the file read under the workspace mutation id refetches it after each mutation.
@@ -2071,10 +2071,20 @@ function FilePreviewPanelContent({
       ? [
           {
             id: "save",
-            label: largeFileActions.saving ? gt`Preparing file…` : gt`Save file`,
+            label: savesSelection
+              ? gt`${plural({ count }, { one: part`Save ${{ count }} file`, other: part`Save ${{ count }} files` })}`
+              : largeFileActions.saving
+                ? gt`Preparing file…`
+                : gt`Save file`,
             icon: DownloadIcon,
-            disabled: largeFileActions.saving,
-            onPress: saveFile,
+            disabled: savesSelection ? savingFiles === selectedFiles : largeFileActions.saving,
+            onPress: () => {
+              if (!savesSelection) return saveFile();
+              setSavingFiles(selectedFiles);
+              void downloadFile(cwd, selectedFiles).finally(() =>
+                setSavingFiles((files) => (files === selectedFiles ? null : files)),
+              );
+            },
           },
         ]
       : []),
@@ -2325,6 +2335,7 @@ function FilePreviewPanelContent({
                 absolutePath={absolutePath}
                 name={relativePath}
                 document={isDocument}
+                hideSave={savesSelection}
                 draftCwd={draft ? cwd : null}
                 workspaceMutationId={workspaceMutationId}
                 refreshRevision={fileRefreshRevision}
@@ -2508,7 +2519,6 @@ function useLargeFileActions(input: {
   name: string;
   read: RefObject<(() => Promise<string>) | null>;
   copy: (text: string) => void;
-  hideSave: boolean;
 }) {
   const view = useOwnerWindow();
   const m = useMessages();

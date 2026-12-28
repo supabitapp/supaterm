@@ -691,21 +691,25 @@ it.each(["new", "saved"])("blocks a %s draft after its project is removed", asyn
 });
 
 it("selects the checkout an open draft moved to when its own was removed", async () => {
-  using screen = setup();
-  await screen.render(true, screen.projects[0]);
-  const [, kept] = screen.projects;
-  act(() =>
-    mocks.retargetDraft(screen.current.draftKey, {
-      environmentId: kept!.environmentId,
-      projectId: kept!.id,
-    }),
+  const draftId = createDraft({
+    environmentId: firstProject.environmentId,
+    projectId: firstProject.id,
+  });
+  await act(() => pushDraftRoute({ draftId }));
+  await act(() => {
+    updateDraft(draftId, {
+      project: {
+        environmentId: secondProject.environmentId,
+        projectId: secondProject.id,
+        createdAt: timestamp,
+      },
+    });
+    appAtomRegistry.set(projectsAtom, [secondProject, thirdProject]);
+  });
+  expect(flow.selectedProject).toEqual(secondProject);
+  expect(flow.selectedProjectKey).toBe(
+    scopedProjectKey(secondProject.environmentId, secondProject.id),
   );
-  mocks.projects.mockReturnValue(screen.projects.slice(1));
-  await screen.render(true);
-
-  expect(screen.current.selectedProject).toEqual(kept);
-  // Any other key makes the draft screen ask for a project again.
-  expect(screen.current.selectedProjectKey).toBe(scopedProjectKey(kept!.environmentId, kept!.id));
 });
 
 it("keeps the first line's indentation in a multiline first message", async () => {

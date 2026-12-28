@@ -2138,7 +2138,6 @@ export default function DiffPanel({
                       key={collapseScopeKey ?? reviewSectionId}
                       viewerRef={attachCodeView}
                       // Per thread, not per scope, so changing scope keeps folders collapsed.
-                      expansionKey={panelThreadRef ? scopedThreadKey(panelThreadRef) : undefined}
                       onScroll={codeViewScroll.onScroll}
                       codeViewKey={codeViewMountKey}
                       className="h-full min-h-0 overflow-auto scrollbar-corner-inset"
@@ -2223,6 +2222,7 @@ export default function DiffPanel({
                 }
                 explorer={
                   <DiffFileTree
+                    expansionKey={panelThreadRef ? scopedThreadKey(panelThreadRef) : undefined}
                     ariaLabel={`${reviewSectionTitle} files`}
                     entries={fileTreeEntries}
                     selectedPath={selectedFilePath}

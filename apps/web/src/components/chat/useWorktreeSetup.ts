@@ -73,7 +73,6 @@ export function useWorktreeSetup(input: {
     readonly environmentId: EnvironmentId;
     readonly threadId: ThreadId;
     readonly ownerKey: string;
-    readonly projectCheck: WorktreeSetupSnapshot | null;
   } | null>(null);
   // Last live snapshot from the setup stream. The server drops a finished
   // snapshot after a grace period and emits null; holding it here bridges the
@@ -126,17 +125,39 @@ export function useWorktreeSetup(input: {
     latest: latestSnapshot,
     held: heldSnapshot,
   });
-  const pendingCreation = usePendingThreadCreation(
-    started && startedSetup.projectCheck !== null ? startedSetup : null,
-  );
-  // The outbox resolves the base while it delivers, so the check lasts as long as that delivery.
-  const projectCheck =
-    started &&
-    liveSnapshot === null &&
-    pendingCreation !== null &&
-    pendingCreation.status !== "failed"
-      ? startedSetup.projectCheck
+  const pendingCreation = usePendingThreadCreation(target);
+  const pendingWorktree =
+    pendingCreation?.status === "pending" &&
+    (pendingCreation.payload.pendingWorktree ||
+      pendingCreation.payload.input.bootstrap?.prepareWorktree);
+  const startedAt =
+    liveSnapshot === null && pendingWorktree && pendingCreation
+      ? new Date(
+          toServerClock(target.environmentId, Date.parse(pendingCreation.createdAt)),
+        ).toISOString()
       : null;
+  const projectCheck: WorktreeSetupSnapshot | null = startedAt
+    ? {
+        threadId: target.threadId,
+        phase: "running",
+        startedAt,
+        endedAt: null,
+        branch: null,
+        baseRef: null,
+        worktreePath: null,
+        setupScript: null,
+        stages: [
+          {
+            ...pendingWorktreeSetupStage("check-project"),
+            status: "running",
+            startedAt,
+          },
+          ...WORKTREE_SETUP_STAGE_ORDER.map(pendingWorktreeSetupStage),
+        ],
+        error: null,
+        sequence: 0,
+      }
+    : null;
   const worktreeSetup =
     projectCheck ??
     resolveVisibleWorktreeSetup({
@@ -165,42 +186,9 @@ export function useWorktreeSetup(input: {
   }
 
   /** Records the thread a send is about to set up; null when the send needs none. */
-  const begin = useStableCallback(
-    (
-      thread: { readonly environmentId: EnvironmentId; readonly threadId: ThreadId } | null,
-      checkingProject = false,
-    ) => {
-      // The card times every snapshot on the host's clock, this local one included.
-      const startedAt =
-        thread && checkingProject
-          ? new Date(toServerClock(thread.environmentId, Date.now())).toISOString()
-          : null;
-      const projectCheck: WorktreeSetupSnapshot | null =
-        thread && startedAt
-          ? {
-              threadId: thread.threadId,
-              phase: "running",
-              startedAt,
-              endedAt: null,
-              branch: null,
-              baseRef: null,
-              worktreePath: null,
-              setupScript: null,
-              stages: [
-                {
-                  ...pendingWorktreeSetupStage("check-project"),
-                  status: "running",
-                  startedAt,
-                },
-                ...WORKTREE_SETUP_STAGE_ORDER.map(pendingWorktreeSetupStage),
-              ],
-              error: null,
-              sequence: 0,
-            }
-          : null;
-      setStartedSetup(thread === null ? null : { ...thread, ownerKey, projectCheck });
-    },
-  );
+  const begin = useStableCallback((thread: ScopedThreadRef | null) => {
+    setStartedSetup(thread === null ? null : { ...thread, ownerKey });
+  });
   /** Cancels a running setup. Resolves true once the server cancelled it. */
   const cancel = useStableCallback(async () => {
     if (!worktreeSetup || projectCheck || worktreeSetup.phase !== "running") return false;

@@ -190,7 +190,7 @@ it.effect("doctor distinguishes missing, unreadable and invalid settings files",
     assert.notInclude(unreadable, "using default settings");
 
     yield* fs.remove(settingsPath, { recursive: true });
-    yield* fs.writeFileString(settingsPath, `{ "backgroundActivityProfile": "custom" }`);
+    yield* fs.writeFileString(settingsPath, `{ "backgroundActivity": { "profile": "nope" } }`);
     yield* dryRun;
     const output = (yield* TestConsole.logLines).join("\n");
     assert.include(output, `Settings file rejected: ${settingsPath}`);

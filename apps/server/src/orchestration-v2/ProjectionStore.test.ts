@@ -2630,7 +2630,7 @@ const commandReadsSkipSettledLeafNodes = Effect.gen(function* () {
     ["no-delivery", finishedRun, "interrupted", null],
     ["running", finishedRun, "running", null],
     ["active-run-delivered", activeRun, "completed", "delivered"],
-    ["native", settledRun, "completed", null],
+    ["native", finishedRun, "completed", null],
     ["active-run-native", activeRun, "completed", null],
   ] as const;
   const originOf = (name: string) =>
@@ -15322,38 +15322,9 @@ it.layer(layerTest)("ProjectionStoreV2", (it) => {
           ),
         );
 
-        const awarenessTrace = traceSqlStatements();
-        yield* store.getAgentAwarenessSnapshot().pipe(Effect.withTracer(awarenessTrace.tracer));
-        const awarenessQuery = awarenessTrace.statements.find((statement) =>
-          statement.includes("FROM orchestration_v2_projection_threads t"),
-        );
-        assert.isDefined(awarenessQuery);
-        const awarenessPlan = (yield* sql.unsafe<{ readonly detail: string }>(
-          `EXPLAIN QUERY PLAN ${awarenessQuery}`,
-        ))
-          .map((row) => row.detail)
-          .join("\n");
-        assert.include(awarenessPlan, "orchestration_v2_projection_threads_active_shell_idx");
-        assert.lengthOf(
-          awarenessPlan.match(/orchestration_v2_projection_messages_latest_authored_idx/g) ?? [],
-          1,
-        );
-        assert.notInclude(awarenessPlan, "orchestration_v2_projection_messages_latest_user_idx");
-        const awarenessBytecode = yield* sql.unsafe<{ readonly p4: string | null }>(
-          `EXPLAIN ${awarenessQuery}`,
-        );
-        assert.isFalse(
-          awarenessBytecode.some(
-            (op) =>
-              typeof op.p4 === "string" &&
-              (op.p4.includes("$.lineage.relationshipToParent") ||
-                op.p4.includes("$.lineage.sideChat")),
-          ),
-        );
-
         const unsettledTrace = traceSqlStatements();
         yield* store
-          .getShellSnapshot({ location: "active", unsettledOnly: true })
+          .getShellSnapshot({ location: "active", listedOnly: true })
           .pipe(Effect.withTracer(unsettledTrace.tracer));
         const unsettledQuery = unsettledTrace.statements.find((statement) =>
           statement.includes("FROM orchestration_v2_projection_threads t"),

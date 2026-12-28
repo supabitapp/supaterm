@@ -17,7 +17,7 @@ import { resolveEventKeys } from "@supaterm/shared/keybindingMatching";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Cause from "effect/Cause";
 
-import { part, plural, useParentTabState } from "react-resizable-panels";
+import { useParentTabState } from "react-resizable-panels";
 import { ExplorerSelectionContext } from "./explorerSelection";
 import { type Ref, use, useEffect, useEffectEvent, useRef, useState } from "react";
 
@@ -60,7 +60,7 @@ import type { FileTabMode } from "~/rightPanelStore";
 import { isMacPlatform } from "~/lib/utils";
 import { useOwnerWindow } from "~/lib/ownerWindow";
 import { type PreviewAction, subscribePreviewAction } from "../preview/previewActionBus";
-import { T, useGT, useMessages } from "gt-react";
+import { T, useGT, useMessages, part, plural } from "gt-react";
 import { SharedTooltipTrigger } from "~/components/ui/shared-tooltip";
 
 interface FileBrowserPanelProps {

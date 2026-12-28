@@ -2,34 +2,9 @@ import type { ModelContextRecord } from "@supaterm/contracts/composerContext";
 import type { ProviderDriverKind, ProviderInstanceId } from "@supaterm/contracts/providerInstance";
 import type { ServerProvider } from "@supaterm/contracts/server";
 import { modelContextRecord } from "@supaterm/shared/composerContextReferences";
-import { excludeOverlappingRanges } from "@supaterm/shared/composerInlineTokens";
 import { foldSearchText } from "@supaterm/shared/path";
-import { composerCodeBlockRanges } from "./composerEditor/codeFence.ts";
 
 import { rankModelPickerSearch } from "./modelSearch.ts";
-export interface ComposerModelMentionOccurrence {
-  readonly instanceId: string;
-  readonly model: string;
-  readonly source: string;
-  readonly start: number;
-  readonly end: number;
-}
-export function collectComposerModelMentions(
-  text: string,
-): ReadonlyArray<ComposerModelMentionOccurrence> {
-  if (!text.includes("model:")) return [];
-  const occurrences: ComposerModelMentionOccurrence[] = [];
-  for (const match of text.matchAll(MODEL_MENTION_PATTERN)) {
-    const instanceId = match[1]!;
-    const model = trimModelSlug(match[2]!);
-    if (model.length === 0) continue;
-    const start = match.index;
-    const end = start + "model:".length + instanceId.length + 1 + model.length;
-    occurrences.push({ instanceId, model, source: text.slice(start, end), start, end });
-  }
-  return occurrences;
-}
-
 const COMPOSER_MODEL_RESULT_LIMIT = 5;
 
 export interface ComposerModelCandidate {
@@ -110,12 +85,4 @@ export function matchComposerModelItems(
     }
   }
   return [];
-}
-/** Leaves out mentions in fenced code blocks, where the web composer and sent messages show plain code. */
-export function collectModelMentionsOutsideCodeBlocks(
-  text: string,
-): ReadonlyArray<ComposerModelMentionOccurrence> {
-  const mentions = collectComposerModelMentions(text);
-  if (mentions.length === 0) return mentions;
-  return excludeOverlappingRanges(mentions, composerCodeBlockRanges(text));
 }

@@ -6,7 +6,6 @@ import {
   type SubagentWorkflowGroup,
   type RuntimeSubagent,
 } from "@supaterm/client-runtime/state/subagentRuntime";
-import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
 import type { ProviderDriverKind, ProviderInstanceId } from "@supaterm/contracts/providerInstance";
 import type { ServerProvider } from "@supaterm/contracts/server";
 import { SquareIcon } from "@supaterm/icons";
@@ -76,7 +75,6 @@ function WorkflowMemberRow({
   providers,
   providerEntries,
   driver,
-  environmentId,
   onOpen,
 }: {
   environmentId: EnvironmentId;
@@ -86,7 +84,6 @@ function WorkflowMemberRow({
   providers: ReadonlyArray<ServerProvider> | undefined;
   providerEntries: ReadonlyArray<ProviderInstanceEntry>;
   driver: ProviderDriverKind | undefined;
-  environmentId: EnvironmentId;
   onOpen: (threadId: string, intent: SideThreadOpenIntent) => void;
 }) {
   const gt = useGT();
@@ -277,7 +274,6 @@ export function ThreadLineageWorkflowRow({
                       <ul className="m-0 list-none p-0">
                         {phase.members.map((member) => (
                           <WorkflowMemberRow
-                            environmentId={environmentId}
                             environmentId={environmentId}
                             key={member.id}
                             member={member}

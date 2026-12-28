@@ -125,7 +125,7 @@ describe("subagent shell events", () => {
         parentEvent("plan.updated", { kind: "proposed_plan" }),
         subagents,
       ),
-    ).toBe(true);
+    ).toBe(false);
   });
 
   it("tracks subagents created after the subscription starts", () => {

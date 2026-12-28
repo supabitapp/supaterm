@@ -55,7 +55,8 @@ export function decideGuestShareCommand(input: {
     }
     case "thread.guest-share.close":
       return Result.succeed(
-        (thread.guestShare ?? null) === null
+        (thread.guestShare ?? null) === null ||
+          (command.shareId !== undefined && command.shareId !== thread.guestShare?.id)
           ? thread
           : { ...thread, guestShare: null, updatedAt: now },
       );

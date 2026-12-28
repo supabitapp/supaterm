@@ -1358,9 +1358,9 @@ const make = Effect.gen(function* () {
       let layoutStarted = false;
       // Where this attempt may make the branch: none of them had it when listed.
       const branchMissingIn = new Set([
-        ...repositories
-          .filter((_, index) => !names[index]!.includes(branch))
-          .map((repository) => repository.path),
+        ...repositories.flatMap((repository, index) =>
+          names[index]!.includes(branch) ? [] : [repository.path],
+        ),
         ...(taskPlan.projectIsRepository && !projectNames.includes(branch)
           ? [taskPlan.projectRoot]
           : []),
@@ -1933,12 +1933,12 @@ const make = Effect.gen(function* () {
     function* (input, options) {
       const target = path.resolve(input.cwd, input.path);
       const found = yield* store.findContaining(target);
-      if (found === null)
-        return yield* withWorkspaceLease(
-          target,
-          removeWorktreeLocked(input, options, target, null),
-        );
-      return yield* locked(found, removeWorktreeLocked(input, options, target, found));
+      const removal = yield* (
+        found === null
+          ? withWorkspaceLease(target, removeWorktreeLocked(input, options, target, null))
+          : locked(found, removeWorktreeLocked(input, options, target, found))
+      ).pipe(Effect.forkIn(removalScope));
+      return yield* Fiber.join(removal);
     },
     (effect, input) =>
       effect.pipe(

@@ -27,11 +27,9 @@ import type { CustomModelDefinition } from "@supaterm/shared/model";
 
 import { useStableCallback } from "../../hooks/useStableCallback";
 import { cn } from "../../lib/utils";
-import { InlineConfirmButton } from "../InlineConfirm";
 import { ensureLocalApi } from "../../localApi";
 import { Button } from "../ui/button";
 import { Input } from "../ui/input";
-import { Label } from "../ui/label";
 import { Menu, MenuItem, MenuPopup, MenuTrigger } from "../ui/menu";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { Spinner } from "../ui/spinner";
@@ -90,7 +88,6 @@ export function ProviderModelsSection({
   const [filter, setFilter] = useState("");
   const [error, setError] = useState<string | null>(null);
   const errorId = useId();
-  const customModelInputId = `provider-instance-${instanceId}-custom-model`;
   const inputId = useId();
   const [editingSlug, setEditingSlug] = useState<string | null>(null);
   const editAttemptRef = useRef(0);

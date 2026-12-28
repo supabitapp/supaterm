@@ -88,6 +88,14 @@ import * as ProviderSessionManager from "./ProviderSessionManager.ts";
 import * as CommandOutputHub from "./CommandOutputHub.ts";
 import * as PromptSuggestionHub from "./PromptSuggestionHub.ts";
 import * as ProviderAdapter from "@supaterm/provider-core/server/ProviderAdapter";
+const layerTestDatabase = SqlitePersistence.layerMemory;
+const layerTestStores = Layer.merge(EventStore.layer, ProjectionStore.layer).pipe(
+  Layer.provide(layerTestDatabase),
+);
+const layerTestEventSink = EventSink.layer.pipe(
+  Layer.provide(Layer.mergeAll(layerTestStores, layerTestDatabase)),
+);
+
 interface FlakyReleaseWrites {
   readonly failing: Ref.Ref<"none" | "session" | "session-and-requests">;
   readonly failures: Queue.Queue<void>;
@@ -196,14 +204,6 @@ const layerPausingReleaseStatusEventSink = (pause: {
       });
     }),
   ).pipe(Layer.provide(layerTestEventSink));
-
-const layerTestDatabase = SqlitePersistence.layerMemory;
-const layerTestStores = Layer.merge(EventStore.layer, ProjectionStore.layer).pipe(
-  Layer.provide(layerTestDatabase),
-);
-const layerTestEventSink = EventSink.layer.pipe(
-  Layer.provide(Layer.mergeAll(layerTestStores, layerTestDatabase)),
-);
 
 interface ToolCallSweepGate {
   readonly arrivals: Queue.Queue<ThreadId>;
@@ -664,6 +664,7 @@ const makeProviderAdapter = Effect.fn("ProviderSessionManagerTest.makeProviderAd
 });
 
 function layerTest(input: {
+  readonly runtimeDriver?: ProviderDriverKind;
   readonly state: Ref.Ref<TestProviderRuntimeState>;
   readonly idleTimeoutMs?: number;
   readonly maxIdlePinMs?: number;
@@ -798,11 +799,7 @@ function layerTest(input: {
           layerRegistry.pipe(Layer.provideMerge(McpProviderSessions.layer)),
           layerCommandOutputHub,
           layerPromptSuggestionHub,
-          input.releaseRecorded
-            ? layerReleaseRecordedEventSink(input.releaseRecorded)
-            : input.pauseAttachWrite
-              ? layerPausingAttachEventSink(input.pauseAttachWrite)
-              : layerTestEventSink,
+          layerConfiguredEventSink,
           IdAllocator.layer,
           layerProviderEventIngestorTest,
           layerTestMcpRegistry,
@@ -2916,6 +2913,11 @@ it.effect.each([
           assert.equal((yield* Ref.get(state)).resumeCount, before + 1, `${name} did not reload`);
         }
 
+        // Undecodable, so a detach that reads finished turns fails to interrupt the running one.
+        yield* sql`INSERT INTO orchestration_v2_projection_provider_turns
+          (provider_turn_id, thread_id, provider_thread_id, node_id, ordinal, status, payload_json)
+          VALUES ('finished-turn', ${firstThreadId}, ${firstProviderThread.id}, 'finished-node', 0,
+            'completed', '{}')`;
         yield* manager.detach({ providerSessionId, threadId: firstThreadId });
         assert.isTrue(Option.isSome(yield* manager.get(providerSessionId)));
         assert.equal((yield* Ref.get(state)).closeCount, 0);
@@ -2929,19 +2931,22 @@ it.effect.each([
 
       yield* effect.pipe(
         Effect.provide(
-          layerTest({
-            state,
-            ...(normalizeThreadLoadModelSelection === undefined
-              ? {}
-              : { normalizeThreadLoadModelSelection }),
-            portDiscoveryLayer: PortScanner.layerTestWith({
-              listeningAgentThreads: (ids) =>
-                Ref.get(listening).pipe(
-                  Effect.map((active) => (active ? ids : new Set<ThreadId>())),
-                ),
+          Layer.merge(
+            layerTestDatabase,
+            layerTest({
+              state,
+              ...(normalizeThreadLoadModelSelection === undefined
+                ? {}
+                : { normalizeThreadLoadModelSelection }),
+              portDiscoveryLayer: PortScanner.layerTestWith({
+                listeningAgentThreads: (ids) =>
+                  Ref.get(listening).pipe(
+                    Effect.map((active) => (active ? ids : new Set<ThreadId>())),
+                  ),
+              }),
+              serverSettingsLayer: ServerSettings.layerTest(),
             }),
-            serverSettingsLayer: ServerSettings.layerTest(),
-          }),
+          ),
         ),
       );
     }),
@@ -3112,11 +3117,6 @@ function runIdleThreadUnloadScenario(
             const queue = (yield* Ref.get(state)).eventQueues.get(String(providerSessionId));
             assert.isDefined(queue);
 
-            // Undecodable, so a detach that reads finished turns fails to interrupt the running one.
-            yield* sql`INSERT INTO orchestration_v2_projection_provider_turns
-          (provider_turn_id, thread_id, provider_thread_id, node_id, ordinal, status, payload_json)
-          VALUES ('finished-turn', ${firstThreadId}, ${firstProviderThread.id}, 'finished-node', 0,
-            'completed', '{}')`;
             yield* Queue.offer(queue!, {
               type: "turn.terminal",
               driver: CODEX_DRIVER,

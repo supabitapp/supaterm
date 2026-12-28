@@ -521,7 +521,7 @@ export const withLateConfig = <E, R>(
   );
 
   return Stream.merge(
-    Stream.merge(labelledUpdates, uptimeChanges, refusedUpdatesChanges),
+    Stream.merge(Stream.merge(labelledUpdates, uptimeChanges), refusedUpdates),
     Stream.merge(
       lateEditorConfig,
       Stream.merge(
@@ -2057,6 +2057,7 @@ export const subscribeOrchestrationV2Shell = Effect.fn("ws.orchestrationV2.subsc
             afterSequence: input.afterSequence,
             highWater,
             readChanged: applicationEvents.readChangedApplicationAggregates,
+            listActiveSubagentThreadIds: threadManagement.listActiveSubagentThreadIds(),
           })
         : Option.none();
       if (Option.isNone(changed)) {

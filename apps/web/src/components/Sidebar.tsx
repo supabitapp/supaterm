@@ -76,6 +76,7 @@ import {
   placePinnedGroups,
   placeWorkingThreads,
   threadGroupPinTargets,
+  threadGroupDestinations,
 } from "@supaterm/client-runtime/state/thread-groups";
 import {
   activeSortKeys,
@@ -241,7 +242,6 @@ import {
   orderItemsByPreferredIds,
   planSidebarGroupMove,
   planSidebarThreadDrop,
-  threadGroupDestinations,
   resolveAdjacentThreadId,
   resolveSidebarSweepKeys,
   resolveSidebarDropTarget,

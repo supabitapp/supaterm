@@ -1,3 +1,5 @@
+import { sortInboxThreadsByReturn } from "./threadInbox.ts";
+import { sortPinnedThreadsByOrderKey } from "./threadSort.ts";
 import type { EnvironmentId, ProjectId } from "@supaterm/contracts/baseSchemas";
 import type { ScopedProjectRef } from "@supaterm/contracts/environment";
 import type { ThreadGroup } from "@supaterm/contracts/orchestrationV2";
@@ -366,4 +368,65 @@ export function createThreadGroupDestinationsCache() {
     previous = next;
     return (groupId: string) => next.get(groupId)?.destinations ?? NO_DESTINATIONS;
   };
+}
+
+export function threadArrangementPreviewTops(input: {
+  readonly sections: {
+    readonly arrangeablePinned: readonly EnvironmentThreadShell[];
+    readonly followers: readonly EnvironmentThreadShell[];
+    readonly active: readonly EnvironmentThreadShell[];
+  };
+  readonly threads: readonly EnvironmentThreadShell[];
+  readonly source: EnvironmentThreadShell;
+  readonly section: "pinned" | "active" | "done";
+  readonly keys: ReadonlyMap<string, string>;
+  readonly now: string;
+  readonly returnedAt: (thread: EnvironmentThreadShell) => number | undefined;
+  readonly headerHeight: number;
+  readonly rowHeight: number;
+}) {
+  const { sections, source, section, keys, headerHeight, rowHeight } = input;
+  const groupId = source.group?.id;
+  if (
+    section !== "pinned" &&
+    !sections.arrangeablePinned.some(
+      (pin) =>
+        pin === source ||
+        (section === "active" && groupId !== undefined && pin.group?.id === groupId),
+    )
+  )
+    return undefined;
+
+  const pins = sections.arrangeablePinned.filter((thread) => thread !== source);
+  const reorderingPins = section === "pinned" && pins.length !== sections.arrangeablePinned.length;
+  const active = reorderingPins ? [] : sections.active.filter((thread) => thread !== source);
+  active.push(...sections.followers);
+  if (section === "pinned") pins.push({ ...source, pinnedAt: source.pinnedAt ?? input.now });
+  else if (section === "active") active.push({ ...source, pinnedAt: null, pinOrderKey: null });
+
+  const rowId = (thread: EnvironmentThreadShell) => `${thread.environmentId}:${thread.id}`;
+  const ordered = sortPinnedThreadsByOrderKey(
+    pins.map((thread) => {
+      const pinOrderKey = keys.get(rowId(thread));
+      return pinOrderKey === undefined ? thread : { ...thread, pinOrderKey };
+    }),
+  );
+  const placed = [...ordered];
+  placePinnedGroups(placed, active);
+  const followers = sortPinnedThreadsByOrderKey(placed).filter((thread) => thread.pinnedAt == null);
+  const pinned = adjacentGroupMembers([...ordered, ...followers]);
+  const tops = new Map(pinned.map((thread, i) => [rowId(thread), headerHeight + i * rowHeight]));
+  if (reorderingPins) return tops;
+
+  const activeTop = headerHeight + pinned.length * rowHeight;
+  tops.set("active", activeTop);
+  let sorted: readonly EnvironmentThreadShell[] = active;
+  if (section !== "pinned") {
+    sorted = adjacentGroupMembers(
+      sortInboxThreadsByReturn(active, input.returnedAt, input.threads),
+      true,
+    );
+  }
+  sorted.forEach((thread, i) => tops.set(rowId(thread), activeTop + headerHeight + i * rowHeight));
+  return tops;
 }

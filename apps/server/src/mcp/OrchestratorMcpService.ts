@@ -144,7 +144,7 @@ import {
   type DispatchModeRefusal,
 } from "../orchestration-v2/DispatchModeLimit.ts";
 import {
-  ActiveThreadListEntry,
+  type ActiveThreadListEntry,
   isSnoozed,
   type ProjectionRecordField,
   type ProjectionRecordFilter,
@@ -1692,9 +1692,7 @@ function timelineItem(
       ? { commandDescriptionTruncated: true }
       : {}),
     text: text === null ? null : text.slice(offset, end),
-    ...(activity.type === "command_execution" && text !== null
-      ? commandPage(activity, text, offset, end)
-      : {}),
+    ...(command !== undefined && text !== null ? commandPage(command, text, offset, end) : {}),
     textTruncated,
     ...(textTruncated ? { nextTextOffset: end } : {}),
     updatedAt: DateTime.formatIso(input.row.item.updatedAt),
@@ -3997,25 +3995,17 @@ const make = Effect.gen(function* () {
                 requestKey: key,
                 index,
               });
-              const isRetryOfAcceptedCreation = yield* threadManagement.hasReceipt(commandId);
-              const committedThread = isRetryOfAcceptedCreation
-                ? yield* threadManagement
-                    .getThreadShell(threadId)
-                    .pipe(Effect.mapError(threadManagementFailure))
-                : null;
-              const target = yield* resolveTargetRechecking({
-                parent,
-                target:
-                  committedThread === null
-                    ? request.target
-                    : {
-                        ...request.target,
-                        providerInstanceId: committedThread.modelSelection.instanceId,
-                      },
-                providers,
-                cwd,
-                replayingReceipt: isRetryOfAcceptedCreation,
-              });
+              const isRetryOfAcceptedCreation =
+                yield* threadManagement.hasAcceptedReceipt(commandId);
+              const target = isRetryOfAcceptedCreation
+                ? undefined
+                : yield* resolveTargetRechecking({
+                    parent,
+                    target: request.target,
+                    providers,
+                    cwd,
+                    replayingReceipt: false,
+                  });
               const runtimeMode = yield* resolveRuntimeMode(
                 parent.thread.runtimeMode,
                 request.runtimeMode,
@@ -4101,8 +4091,7 @@ const make = Effect.gen(function* () {
                     },
                     providers,
                     cwd,
-                    skipProjectEnablementFilter: true,
-                    skipAgentModeRefusal: true,
+                    replayingReceipt: true,
                   });
                   yield* resolveRuntimeMode(
                     parent.thread.runtimeMode,

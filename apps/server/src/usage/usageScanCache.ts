@@ -364,7 +364,8 @@ function isRecordArray(value: unknown): value is readonly unknown[] {
 function makeFileDecoder(
   root: Partial<Omit<SerializedCache, "files">>,
   formats: ReadonlyMap<UsageProviderKind, TranscriptUsageFormat<unknown>>,
-  pool = new Map<string, UsageRecord>(),
+  cache: ScanCache,
+  pool: Map<string, UsageRecord>,
 ): ((raw: unknown) => CachedFile | undefined) | undefined {
   const isValidState = makeStateValidators(formats);
   const version = root.version;
@@ -580,7 +581,7 @@ function makeFileDecoder(
       entry.session !== undefined &&
       (provider !== "claude" || version < 23 || sessionId === undefined)
     )
-      continue;
+      return undefined;
     const records = decodeRecords(entry.r, provider, sessionId);
     const tailRecords = decodeRecords(entry.t, provider);
     if (records === null || tailRecords === null) return undefined;
@@ -670,6 +671,7 @@ const STEP_BYTES = 2 * 1024 * 1024;
 export function* readScanCacheDocument(
   bytes: Uint8Array,
   formats: ReadonlyMap<UsageProviderKind, TranscriptUsageFormat<unknown>>,
+  pool = new Map<string, UsageRecord>(),
 ) {
   // Only a byte order mark that starts the file is dropped; elsewhere it is invalid JSON.
   const decoder = new TextDecoder("utf-8", { ignoreBOM: true });
@@ -731,7 +733,7 @@ export function* readScanCacheDocument(
 
   const files: ScanCache = new Map();
   // The fields each file needs come after the files, so they decode in a second pass.
-  const decodeFile = makeFileDecoder(head, formats);
+  const decodeFile = makeFileDecoder(head, formats, files, pool);
   let decodedBytes = 0;
   for (const [path, { start, end }] of saved ?? []) {
     const raw = parse(start, end);

@@ -1,4 +1,4 @@
-import { HTML_RENDER_SELECTION_SCRIPT } from "@supaterm/shared/htmlRender";
+import { useEffect } from "react";
 import {
   FILE_PREVIEW_SCROLL_SCRIPT,
   HTML_RENDER_ESCAPE_SCRIPT,
@@ -46,6 +46,19 @@ vi.mock("~/lib/openPullRequestLink", () => ({
 }));
 vi.mock("~/lib/openIssueLink", () => ({ useOpenIssueLink: () => links.openIssueLink }));
 
+vi.mock(import("~/state/server"), async (original) => {
+  const actual = await original();
+  const { Atom } = await import("effect/reactivity");
+  const { compileResolvedKeybindingsConfig } = await import("@supaterm/shared/keybindings");
+  const keybindings = compileResolvedKeybindingsConfig([
+    { key: "ctrl+shift+u", command: "chat.citeSelection" },
+    { key: "mod+shift+]", command: "thread.next" },
+    { key: "mod+f", command: "preview.find", when: "previewFocus" },
+    { key: "mod+f", command: "chat.find", when: "!previewFocus" },
+  ]);
+  return { ...actual, primaryServerKeybindingsAtom: Atom.make(keybindings) };
+});
+
 const sizeChanged = (height: number) => ({
   jsonrpc: "2.0",
   method: "ui/notifications/size-changed",
@@ -53,6 +66,50 @@ const sizeChanged = (height: number) => ({
 });
 
 describe("HtmlRenderDocument", () => {
+  const threadRef = scopeThreadRef(EnvironmentId.make("local"), ThreadId.make("thread"));
+  const messageId = MessageId.make("report");
+  function Preview({
+    src,
+    onCite,
+    onAskInSideChat,
+  }: {
+    src: string;
+    onCite: () => boolean;
+    onAskInSideChat: () => void;
+  }) {
+    const toolbar = useRef<AssistantSelectionToolbarHandle>(null);
+    const [viewport, setViewport] = useState<HTMLDivElement | null>(null);
+    useEffect(() => {
+      const quote = (event: KeyboardEvent) => {
+        if (event.ctrlKey && event.shiftKey && event.key.toLowerCase() === "u")
+          toolbar.current?.citeSelection(event);
+      };
+      document.addEventListener("keydown", quote);
+      return () => document.removeEventListener("keydown", quote);
+    }, []);
+    return (
+      <div ref={setViewport} data-testid="scrollport" style={{ height: 300, overflowY: "auto" }}>
+        <div className="relative" style={{ height: 1500 }}>
+          <HtmlRenderDocument
+            src={src}
+            title="Chart"
+            className="block size-full"
+            onSelection={(frame, event) =>
+              toolbar.current?.reportRenderSelection(messageId, { frame, event })
+            }
+          />
+        </div>
+        <AssistantSelectionToolbar
+          ref={toolbar}
+          viewport={viewport}
+          isWorking={false}
+          threadRef={threadRef}
+          onCite={onCite}
+          onAskInSideChat={onAskInSideChat}
+        />
+      </div>
+    );
+  }
   it("offers the same selection toolbar for preview text as for replies", async () => {
     const html =
       injectHtmlRenderBootstrap(`<!doctype html><html><body style="margin:0;height:1500px"><span style="position:absolute;top:276px">Revenue</span><script>
@@ -71,35 +128,9 @@ describe("HtmlRenderDocument", () => {
     using _url = { [Symbol.dispose]: () => URL.revokeObjectURL(src) };
     const onCite = vi.fn(() => true);
     const onAskInSideChat = vi.fn();
-    const threadRef = scopeThreadRef(EnvironmentId.make("local"), ThreadId.make("thread"));
-    const messageId = MessageId.make("report");
-    function Preview() {
-      const toolbar = useRef<AssistantSelectionToolbarHandle>(null);
-      const [viewport, setViewport] = useState<HTMLDivElement | null>(null);
-      return (
-        <div ref={setViewport} data-testid="scrollport" style={{ height: 300, overflowY: "auto" }}>
-          <div className="relative" style={{ height: 1500 }}>
-            <HtmlRenderDocument
-              src={src}
-              title="Chart"
-              className="block size-full"
-              onSelection={(frame, event) =>
-                toolbar.current?.reportRenderSelection(messageId, { frame, event })
-              }
-            />
-          </div>
-          <AssistantSelectionToolbar
-            ref={toolbar}
-            viewport={viewport}
-            isWorking={false}
-            threadRef={threadRef}
-            onCite={onCite}
-            onAskInSideChat={onAskInSideChat}
-          />
-        </div>
-      );
-    }
-    await using screen = await render(<Preview />);
+    await using screen = await render(
+      <Preview src={src} onCite={onCite} onAskInSideChat={onAskInSideChat} />,
+    );
     const revenue = page.frameLocator(screen.getByTitle("Chart")).getByText("Revenue");
     await revenue.dblClick();
     const cite = page.getByRole("button", { name: "Quote", exact: true });
@@ -134,12 +165,13 @@ describe("HtmlRenderDocument", () => {
     await expect.element(cite).not.toBeInTheDocument();
 
     await selectRevenue();
-    await userEvent.keyboard("{Control>}{Shift>}{u>}");
-    await expect.element(menu).toHaveFocus();
-    await userEvent.keyboard("{/Shift}{/Control}");
-    expect(onCite).toHaveBeenCalledTimes(2);
-    await userEvent.keyboard("{/u}");
-    await vi.waitFor(() => expect(onCite).toHaveBeenCalledTimes(3));
+    await userEvent.keyboard("{Control>}{Shift>}u{/Shift}{/Control}");
+    await vi.waitFor(() => expect(onCite).toHaveBeenCalledTimes(2));
+    expect(onCite).toHaveBeenLastCalledWith(
+      expect.objectContaining({ ...threadRef, messageId, text: "Revenue" }),
+      undefined,
+    );
+    await expect.element(menu).not.toBeInTheDocument();
   });
 
   it("closes the selection toolbar of an inline preview on Escape", async () => {
@@ -152,15 +184,13 @@ describe("HtmlRenderDocument", () => {
     window.addEventListener("message", ({ data }) => data?.pressed && pressed(data.pressed), {
       signal: listener.signal,
     });
-    const src = URL.createObjectURL(
-      new Blob([html, HTML_RENDER_SELECTION_SCRIPT], { type: "text/html" }),
-    );
+    const src = URL.createObjectURL(new Blob([html], { type: "text/html" }));
     using _url = { [Symbol.dispose]: () => URL.revokeObjectURL(src) };
     await using screen = await render(
-      <HtmlRenderDocument src={src} title="Chart" onCite={() => true} />,
+      <Preview src={src} onCite={() => true} onAskInSideChat={vi.fn()} />,
     );
     await page.frameLocator(screen.getByTitle("Chart")).getByText("Revenue").dblClick();
-    const cite = screen.getByRole("button", { name: "Cite selection in composer" });
+    const cite = screen.getByRole("button", { name: "Quote", exact: true });
     await expect.element(cite).toBeVisible();
     await userEvent.keyboard("{Escape}");
     await vi.waitFor(() => expect(pressed).toHaveBeenCalledWith("Escape"));
@@ -180,18 +210,16 @@ describe("HtmlRenderDocument", () => {
     window.addEventListener("message", ({ data }) => data?.scrolledTo && scrolled(), {
       signal: listener.signal,
     });
-    const src = URL.createObjectURL(
-      new Blob([html, HTML_RENDER_SELECTION_SCRIPT], { type: "text/html" }),
-    );
+    const src = URL.createObjectURL(new Blob([html], { type: "text/html" }));
     using _url = { [Symbol.dispose]: () => URL.revokeObjectURL(src) };
     await using screen = await render(
       <div style={{ height: 300 }}>
-        <HtmlRenderDocument src={src} title="Chart" onCite={() => true} />
+        <Preview src={src} onCite={() => true} onAskInSideChat={vi.fn()} />
       </div>,
     );
     const frame = screen.getByTitle("Chart");
     await page.frameLocator(frame).getByText("Revenue").dblClick();
-    const cite = screen.getByRole("button", { name: "Cite selection in composer" });
+    const cite = screen.getByRole("button", { name: "Quote", exact: true });
     await expect.element(cite).toBeVisible();
     await userEvent.tab();
     await expect.element(cite).toHaveFocus();

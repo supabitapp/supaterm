@@ -21,7 +21,7 @@ import {
   ShieldAlertIcon,
 } from "@supaterm/icons";
 
-import { findPaneByTarget } from "../chatPanes/layout";
+import { orderedPanes, findPaneByTarget } from "../chatPanes/layout";
 import { useChatPaneStore } from "../chatPanes/store";
 import { getClientSettings, subscribeClientSettings } from "../hooks/useSettings";
 import { isWindowsPlatform } from "../lib/utils";
@@ -120,15 +120,6 @@ export function startThreadNotifications(
       environmentId?: EnvironmentId;
       threadId?: ThreadId;
     };
-  /** The thread in the open tab of the route thread's panel. */
-  const activePanelThreadId = (byThreadKey = useRightPanelStore.getState().byThreadKey) => {
-    const { environmentId, threadId } = activeThread();
-    if (environmentId === undefined || threadId === undefined) return null;
-    const activeRef = { environmentId, threadId };
-    if (isThreadPoppedOut(activeRef)) return null;
-    const surface = selectActiveRightPanelSurface(byThreadKey, activeRef);
-    return surface?.kind === "thread" ? surface.threadId : null;
-  };
   /** Whether the main window shows the thread: on its own route, or a side chat in one of its panes. */
   const isOnScreen = (environmentId: EnvironmentId, thread: EnvironmentThreadShell) => {
     const active = activeThread();
@@ -222,17 +213,19 @@ export function startThreadNotifications(
       }
     }
   };
-  const closePanelThreadNotifications = () => {
-    const { environmentId } = activeThread();
-    const threadId = activePanelThreadId();
-    if (environmentId === undefined || threadId === null) return;
-    closeThreadNotifications(environmentId, threadId);
+  const closePaneThreadNotifications = () => {
+    const { layout } = useChatPaneStore.getState();
+    if (!layout) return;
+    for (const { target } of orderedPanes(layout)) {
+      if (target.kind !== "server" || isThreadPoppedOut(target.threadRef)) continue;
+      closeThreadNotifications(target.threadRef.environmentId, target.threadRef.threadId);
+    }
   };
   const closeOpenedThreadNotifications = () => {
     const { environmentId, threadId } = activeThread();
     if (environmentId === undefined || threadId === undefined) return;
     closeThreadNotifications(environmentId, threadId);
-    closePanelThreadNotifications();
+    closePaneThreadNotifications();
   };
   const closeHiddenPending = () => {
     const hidden = registry.get(environmentThreadShells.hiddenThreadKeysAtom);
@@ -439,7 +432,7 @@ export function startThreadNotifications(
       const settled =
         status === "ready" &&
         thread.latestRun?.status === "completed" &&
-        !monitorHoldsWakeCompletion(rawThread);
+        (hasUnseenPermissionDenial(thread) || !monitorHoldsWakeCompletion(rawThread));
       const state = {
         raw: rawThread,
         subagentRequest,
@@ -658,11 +651,8 @@ export function startThreadNotifications(
     registry.subscribe(environmentThreadShells.anyEnvironmentHidingAtom, closeHiddenPending),
     registry.subscribe(environmentThreadShells.threadRefsAtom, closeHiddenPending),
   ];
-  const unsubscribePanel = useRightPanelStore.subscribe((state, previous) => {
-    if (state.byThreadKey === previous.byThreadKey) return;
-    if (activePanelThreadId() !== activePanelThreadId(previous.byThreadKey)) {
-      closePanelThreadNotifications();
-    }
+  const unsubscribePanel = useChatPaneStore.subscribe((state, previous) => {
+    if (state.layout !== previous.layout) closePaneThreadNotifications();
   });
   onSettings();
 

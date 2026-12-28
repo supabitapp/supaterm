@@ -456,7 +456,6 @@ export const layer: Layer.Layer<
         existingSession.capabilities.checkpointing.providerCanRollbackConversation === false;
       let session: ProviderAdapter.ProviderAdapterSessionRuntime | undefined;
       if (nonTruncatingProvider) {
-        yield* ensureProviderCanOpen;
         session = Option.getOrUndefined(yield* sessions.get(providerThread.providerSessionId));
       } else {
         const resolvedRuntimePolicy = yield* runtimePolicy.resolve({
@@ -468,7 +467,6 @@ export const layer: Layer.Layer<
           providerSessionId: providerThread.providerSessionId,
           modelSelection,
           runtimePolicy: resolvedRuntimePolicy,
-          expectedDriver,
           ...(existingSession === undefined ? {} : { resumeFromSession: existingSession }),
           ...(providerThread.nativeThreadRef?.nativeId == null
             ? {}
@@ -480,23 +478,6 @@ export const layer: Layer.Layer<
                   providerThread.nativeMetadata.itemIdentityVersion,
               }),
         });
-      }
-      if (setAside !== undefined) {
-        const { aside } = setAside;
-        const recreated = setAside.worktreePath;
-        setAside = undefined;
-        // The restore below resets tracked and untracked files, so ignored ones such as
-        // .env.local survive as in any file rewind; a failed move keeps the set-aside copy.
-        yield* moveMissingEntries(path.join(aside, "folder"), recreated).pipe(
-          Effect.andThen(fileSystem.remove(aside, { recursive: true, force: true })),
-          Effect.catchCause((cause) =>
-            Effect.logWarning("Edit from here left a worktree folder set aside", {
-              worktreePath,
-              setAside: path.join(aside, "folder"),
-              cause,
-            }),
-          ),
-        );
       }
 
       const clearedNonTruncatingThread = () => {

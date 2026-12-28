@@ -1,7 +1,5 @@
 import { EnvironmentId, RunId, ThreadId } from "@supaterm/contracts/baseSchemas";
 import { ProviderInstanceId } from "@supaterm/contracts/providerInstance";
-import * as Atom from "effect/reactivity/Atom";
-import * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Atom from "effect/reactivity/Atom";
 import * as AtomRegistry from "effect/reactivity/AtomRegistry";
@@ -228,17 +226,22 @@ describe("threadsThatWentIdle", () => {
 });
 
 describe("startIdleThreadPageSaver", () => {
-  it("saves each finished thread once while rows keep their object, move and leave the list", () => {
+  it("saves each finished thread once while rows keep their object, move and leave the list", async () => {
     const row = (...args: Parameters<typeof thread>) =>
       thread(...args) as unknown as EnvironmentThreadShell;
     const registry = AtomRegistry.make();
     const [a, b, c] = [row("a", "working"), row("b", "working"), row("c", "idle")];
     const threadsAtom = Atom.make<ReadonlyArray<EnvironmentThreadShell>>([a, b, c]);
     const saved: string[] = [];
+    const drained = Promise.withResolvers<void>();
     const stop = startIdleThreadPageSaver({
       registry,
       threadsAtom,
-      save: (ref) => saved.push(ref.threadId),
+      save: (ref) => {
+        saved.push(ref.threadId);
+        if (saved.length === 2) drained.resolve();
+        return Promise.resolve(AsyncResult.success("saved" as const));
+      },
     });
 
     const finishedB = row("b", "idle");
@@ -250,6 +253,7 @@ describe("startIdleThreadPageSaver", () => {
     expect(saved).toEqual(["b"]);
 
     registry.set(threadsAtom, [c, finishedB, row("a", "idle")]);
+    await drained.promise;
     expect(saved).toEqual(["b", "a"]);
     stop();
     registry.dispose();

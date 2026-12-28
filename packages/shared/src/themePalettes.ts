@@ -352,7 +352,10 @@ export const APP_THEME_VARIABLES: Readonly<Record<ThemeColorRole, string>> = {
 
 export const SYNTAX_SCOPES: ReadonlyArray<readonly [string, ...string[]]> = [
   ["comment", "comment"],
-  ["string", "string"],
+  ["string", "string.quoted"],
+  ["selector.class", "entity.other.attribute-name.class.css"],
+  ["selector.id", "entity.other.attribute-name.id.css"],
+  ["selector.pseudo", "entity.other.attribute-name.pseudo-class.css"],
   ["string.escape", "constant.character.escape"],
   ["string.regex", "string.regexp"],
   ["number", "constant.numeric"],

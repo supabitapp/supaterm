@@ -2,7 +2,15 @@ import { describe, expect, it } from "vite-plus/test";
 import { ProviderDriverKind } from "@supaterm/contracts/providerInstance";
 import type { ServerProviderModel } from "@supaterm/contracts/server";
 
-import { deriveProviderModelsForDisplay } from "./ProviderInstanceCard";
+import { providerModelsForDisplay } from "@supaterm/client-runtime/provider-models";
+import type { CustomModelDefinition } from "@supaterm/shared/model";
+function deriveProviderModelsForDisplay(input: {
+  readonly driver: ProviderDriverKind;
+  readonly liveModels: ReadonlyArray<ServerProviderModel> | undefined;
+  readonly customModels: ReadonlyArray<CustomModelDefinition>;
+}): ReadonlyArray<ServerProviderModel> {
+  return providerModelsForDisplay(input.liveModels, input.customModels, input.driver);
+}
 
 describe("deriveProviderModelsForDisplay", () => {
   it("does not restore unsupported Claude Fast from a saved custom definition", () => {

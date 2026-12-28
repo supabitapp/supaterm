@@ -104,7 +104,7 @@ export function collectServerUpdateTargets(
   resolve: MessageResolver = mSource,
 ): {
   readonly targets: ServerUpdateTarget[];
-  readonly skipped: SkippedMachine[] /** A server refused this release itself, so nothing else tells the user it is behind. */;
+  readonly skipped: SkippedMachine[];
   readonly hasRefusal: boolean;
 } {
   const targets: ServerUpdateTarget[] = [];

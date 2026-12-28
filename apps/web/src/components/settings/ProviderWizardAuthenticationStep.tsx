@@ -10,7 +10,7 @@ import {
   isProviderCheckPending,
   isProviderSnapshotHealthy,
 } from "@supaterm/client-runtime/state/provider-instance-display";
-import { useGT, useMessages } from "gt-react";
+import { useGT } from "gt-react";
 
 import { useEnvironmentQuery } from "../../state/query";
 import { providersIgnoringCheckedAtAtom, serverEnvironment } from "../../state/server";
@@ -20,7 +20,6 @@ import { ProviderAuthenticationSection, SignInStatus } from "./ProviderAuthentic
 import { ProviderSetupSection } from "./ProviderSetupSection";
 import { SettingsGroup } from "./SettingsGroup";
 import { SettingsRow } from "./settingsLayout";
-import { T, useGT } from "gt-react";
 
 export function ProviderWizardAuthenticationStep({
   environmentId,

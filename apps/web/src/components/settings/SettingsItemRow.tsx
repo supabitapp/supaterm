@@ -1,7 +1,7 @@
 import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
 import { isManagedSettingPath } from "@supaterm/contracts/managedPolicy";
 import { T, useGT, Var } from "gt-react";
-import { MoreVertical } from "@supaterm/icons";
+import { EllipsisVerticalIcon } from "@supaterm/icons";
 import { type ReactNode, useId, useState } from "react";
 
 import { useUpdateEnvironmentSettings } from "../../hooks/useSettings";
@@ -81,7 +81,7 @@ export function SettingsItemRow({
           }
           label={gt`More actions`}
         >
-          <MoreVertical />
+          <EllipsisVerticalIcon />
         </SharedTooltipTrigger>
         <MenuPopup align="end">
           <MenuItem onClick={onEdit}>

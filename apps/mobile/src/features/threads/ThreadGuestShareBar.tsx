@@ -62,7 +62,7 @@ export function useStopGuestSharing(onStopped?: () => void) {
   const stopSharing = ({ environmentId, threadId }: ScopedThreadRef, shareId: GuestShareId) =>
     Dialog.confirm({
       title: gt`Stop sharing?`,
-      message: gt`The guest loses access and the link stops working.`,
+      message: gt`It stops working everywhere it is open.`,
       confirmText: gt`Stop sharing`,
       destructive: true,
       onConfirm: () => {
@@ -71,7 +71,7 @@ export function useStopGuestSharing(onStopped?: () => void) {
         void closeGuestShare({ environmentId, input: { threadId, shareId } }).then((result) => {
           setBusy(false);
           if (result._tag === "Success") onStopped?.();
-          alertOnFailure(gt`Could not stop sharing`, result, m);
+          alertOnFailure(gt`Could not turn off the link`, result, m);
         });
       },
     });
@@ -88,6 +88,7 @@ export function ThreadGuestShareBar(props: {
 }) {
   const { threadRef } = props;
   const gt = useGT();
+  const m = useMessages();
   const navigation = useNavigation();
   const share = useThreadGuestShare(threadRef);
   const levels = useGuestShareLevels(threadRef?.environmentId ?? null);
@@ -106,25 +107,6 @@ export function ThreadGuestShareBar(props: {
   const paused = !expired && pause !== null;
   const opensSheet = !expired && pause === null && levels.includes(access);
   const disabled = busy || !props.canOperateThread;
-  const stopSharing = () =>
-    Dialog.confirm({
-      title: gt`Turn off link?`,
-      message: gt`It stops working everywhere it is open.`,
-      confirmText: gt`Turn off link`,
-      destructive: true,
-      onConfirm: () => {
-        if (disabled) return;
-        setBusy(true);
-        void closeGuestShare({
-          environmentId: threadRef.environmentId,
-          input: { threadId: threadRef.threadId },
-        }).then((result) => {
-          setBusy(false);
-          alertOnFailure(gt`Could not turn off the link`, result, m);
-        });
-      },
-    });
-
   return (
     <View
       className={cn(
@@ -157,7 +139,12 @@ export function ThreadGuestShareBar(props: {
           <SymbolView name="chevron.right" size={10} tintColorClassName="accent-icon-subtle" />
         ) : null}
       </Pressable>
-      <Button label={gt`Turn off link`} tone="text" disabled={disabled} onPress={stopSharing} />
+      <Button
+        label={gt`Stop sharing`}
+        tone="text"
+        disabled={disabled}
+        onPress={() => stopSharing(threadRef, share.id)}
+      />
     </View>
   );
 }

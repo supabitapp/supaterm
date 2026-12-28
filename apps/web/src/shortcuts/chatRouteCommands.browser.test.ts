@@ -42,10 +42,11 @@ type Match = {
 };
 
 function routerAt(matches: Match[]) {
+  const routerNavigate = vi.fn();
   const state = {
     matches,
     get location() {
-      return { pathname: this.matches.at(-1)?.pathname ?? "/" };
+      return { pathname: this.matches.at(-1)?.pathname ?? "/", state: { __TSR_index: 0 } };
     },
   };
   return {
@@ -53,7 +54,6 @@ function routerAt(matches: Match[]) {
     routerNavigate,
     navigate: (next: Match[]) => {
       state.matches = next.map((match) => ({ ...match, params: match.params ?? {} }));
-      state.location = locationOf(next);
     },
   };
 }

@@ -1,10 +1,10 @@
-import { HStack, Image, Link, Link, Spacer, Text, VStack } from "@expo/ui/swift-ui";
+import { HStack, Image, Link, Spacer, Text, VStack } from "@expo/ui/swift-ui";
 import {
   accessibilityHidden,
   accessibilityLabel,
   containerBackground,
-  environment,
   buttonStyle,
+  environment,
   font,
   foregroundStyle,
   lineLimit,
@@ -15,17 +15,6 @@ import {
 import { createWidget, type WidgetEnvironment } from "expo-widgets";
 
 import type { AgentActivityEntry } from "./agentActivitySnapshot";
-export interface AgentActivityRowProps {
-  readonly environmentId: string;
-  readonly threadId: string;
-  readonly projectTitle: string;
-  readonly threadTitle: string;
-  readonly modelTitle: string;
-  readonly phase: AgentActivityPhase;
-  readonly status: string;
-  readonly updatedAt: string;
-  readonly deepLink: string;
-}
 
 function AgentActivity(
   props: Partial<AgentActivityEntry>,
@@ -100,18 +89,6 @@ function AgentActivity(
       modifiers={[label === undefined ? accessibilityHidden() : accessibilityLabel(label)]}
     />
   );
-
-  // widgetURL covers the whole card, so each row links to its own thread.
-  const renderCompactRow = (row: AgentActivityRowProps) => {
-    const destination = rowDeepLink(row);
-    return destination ? (
-      <Link destination={destination} modifiers={[buttonStyle("plain")]}>
-        {renderCompactRowContent(row)}
-      </Link>
-    ) : (
-      renderCompactRowContent(row)
-    );
-  };
   const header = (
     <HStack spacing={6}>
       {line(props.title ?? "", 13, primary, "semibold")}
@@ -140,7 +117,7 @@ function AgentActivity(
     <VStack alignment="leading" spacing={7} modifiers={container}>
       {header}
       {rows.slice(0, limit).map((row) => (
-        <Link key={row.id} destination={row.url}>
+        <Link key={row.id} destination={row.url} modifiers={[buttonStyle("plain")]}>
           <HStack spacing={7} modifiers={[privacySensitive()]}>
             {line(row.thread, 13, primary, "semibold")}
             {line(row.project, 11, secondary)}

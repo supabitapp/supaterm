@@ -1,6 +1,5 @@
 import { type MessageResolver } from "../../i18n/messages";
 import {
-  isProviderSwitchFixed,
   managedProviderEnableDenial,
   providerInstanceName,
   readProviderConfigText,
@@ -250,7 +249,7 @@ export function ProviderEnableControl({
             deviceEnabled={deviceEnabled}
           />
           <SettingResetButton
-            ariaLabel={gt`Reset ${{ provider: name }} enablement to default`}
+            label={gt`Reset ${{ provider: name }} enablement to default`}
             tooltip={gt`Reset to the device setting`}
             disabled={projectOverride.disabled}
             onClick={projectOverride.onReset}
@@ -264,10 +263,7 @@ export function ProviderEnableControl({
         <Switch
           checked={switchedOn}
           mixed={mixed}
-          disabled={
-            isProviderSwitchFixed(instance.driver) ||
-            (projectOverride ? projectOverride.disabled : readOnly)
-          }
+          disabled={projectOverride ? projectOverride.disabled : readOnly}
           onCheckedChange={(checked) => {
             const next = checked && denial === undefined;
             if (projectOverride) projectOverride.onChange(next);

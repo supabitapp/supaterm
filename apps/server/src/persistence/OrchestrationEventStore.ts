@@ -140,15 +140,14 @@ export class OrchestrationEventStore extends Context.Service<
     }) => boolean;
 
     /**
-     * Each project or thread with an event in the range, at its newest
-     * sequence, oldest first. Reads no payloads, so unknown event types from a
-     * newer build are included rather than failing the read. Legacy thread rows
-     * are included too; refetching an aggregate is idempotent.
+     * The first pass reads aggregate ids from the covering index. Only an over-budget
+     * replay inspects payloads, to count the changes that survive the live shell filter.
      */
     readonly readChangedApplicationAggregates: (input: {
       readonly afterSequence: number;
       readonly throughSequence: number;
       readonly limit: number;
+      readonly shellSubagentIds?: ReadonlyArray<ThreadId>;
     }) => Effect.Effect<ReadonlyArray<ChangedApplicationAggregate>, OrchestrationEventStoreError>;
 
     /** A row whose `event_type` this build does not know fails the read. */
@@ -908,6 +907,25 @@ const makeEventStore = Effect.gen(function* () {
         FROM orchestration_events INDEXED BY idx_orchestration_events_sequence_aggregate
         WHERE sequence > ${input.afterSequence}
           AND sequence <= ${input.throughSequence}
+          ${
+            input.shellSubagentIds === undefined
+              ? sql``
+              : sql`
+            AND (aggregate_kind != 'thread' OR application_event_version IS NOT 2 OR
+              CASE WHEN NOT json_valid(payload_json) THEN 1 ELSE CASE event_type
+                WHEN 'provider-turn.updated' THEN 0
+                WHEN 'plan.updated' THEN 0
+                WHEN 'node.updated' THEN json_extract(payload_json, '$.kind') = 'root_turn'
+                  AND json_extract(payload_json, '$.runId') IS NULL
+                WHEN 'message.updated' THEN json_extract(payload_json, '$.role') = 'user'
+                  AND stream_id NOT IN (SELECT value FROM json_each(${JSON.stringify(input.shellSubagentIds)}))
+                WHEN 'turn-item.updated' THEN
+                  json_extract(payload_json, '$.type') IN ('subagent', 'secret_request', 'link_request', 'user_message')
+                  OR stream_id NOT IN (SELECT value FROM json_each(${JSON.stringify(input.shellSubagentIds)}))
+                ELSE 1
+              END END)
+          `
+          }
         GROUP BY aggregate_kind, stream_id
         ORDER BY "sequence" ASC
         LIMIT ${input.limit}

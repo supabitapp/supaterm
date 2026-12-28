@@ -5588,9 +5588,11 @@ describe("ClaudeAdapter MCP apps, startup status & elicitations", () => {
     overrides?: FakeClaudeQueryOptions["mcp"],
     toolName = "mcp__probe_server__show_weather",
     toolUseResult: unknown = { content: '{"tempC":21}', structuredContent: { tempC: 21 } },
+    runtimePolicy?: ClaudeHarnessOptions["runtimePolicy"],
   ) {
     const mcpRequests: Array<unknown> = [];
     const h = yield* makeClaudeHarness({
+      ...(runtimePolicy ? { runtimePolicy } : {}),
       query: {
         mcp: {
           mcpServerStatus: Effect.sync(() => {
@@ -5882,13 +5884,18 @@ describe("ClaudeAdapter MCP apps, startup status & elicitations", () => {
     Effect.gen(function* () {
       const calling = yield* Deferred.make<void>();
       const finishCall = yield* Deferred.make<void>();
-      const { h } = yield* runMcpAppTurn({
-        callMcpTool: () =>
-          Deferred.succeed(calling, undefined).pipe(
-            Effect.andThen(Deferred.await(finishCall)),
-            Effect.as({ content: [{ type: "text", text: "refreshed" }] }),
-          ),
-      });
+      const { h } = yield* runMcpAppTurn(
+        {
+          callMcpTool: () =>
+            Deferred.succeed(calling, undefined).pipe(
+              Effect.andThen(Deferred.await(finishCall)),
+              Effect.as({ content: [{ type: "text", text: "refreshed" }] }),
+            ),
+        },
+        undefined,
+        undefined,
+        { runtimeMode: "approval-required" },
+      );
       const call = yield* h.runtime
         .mcpApps!.callTool({
           providerThread: h.providerThread,

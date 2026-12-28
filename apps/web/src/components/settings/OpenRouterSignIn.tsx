@@ -1,4 +1,3 @@
-import { getOpenRouterSignInStatus } from "@supaterm/client-runtime/voice-input";
 import type { PreparedConnection } from "@supaterm/client-runtime/connection";
 import {
   createOpenRouterSignIn,
@@ -6,8 +5,11 @@ import {
 } from "@supaterm/client-runtime/voice-input";
 import { useGT, useMessages } from "gt-react";
 import { useEffect, useId, useState, useSyncExternalStore } from "react";
-import { getDocumentActivity, subscribeDocumentActivity } from "../../lib/documentActivity";
-import { subscribeDocumentReturn } from "../../lib/documentActivity";
+import {
+  getDocumentActivity,
+  subscribeDocumentActivity,
+  subscribeDocumentReturn,
+} from "../../lib/documentActivity";
 import { ensureLocalApi } from "../../localApi";
 import { runEnvironmentSpeech } from "../../speech/runEnvironmentSpeech";
 import { CLOUD_SPEECH_ICONS } from "@supaterm/client-runtime/provider-clients";
@@ -47,34 +49,17 @@ export function useOpenRouterSignIn({
   useEffect(() => signIn.cancel, [signIn]);
   // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- Resume the browser sign-in on foreground or reconnection.
   useEffect(() => {
-    if (waitingFor === null) return;
-    let checking = false;
-    // Asks about this sign-in, not whether a key exists, so replacing a saved key works too.
-    const check = () => {
-      if (checking) return;
-      checking = true;
-      void runEnvironmentSpeech(getOpenRouterSignInStatus(prepared, waitingFor)).then(
-        ({ status }) => {
-          checking = false;
-          if (status === "signed-in") return onSignedIn();
-          if (status === "pending") return;
-          setError(
-            status === "rejected"
-              ? gt`OpenRouter didn’t accept this sign-in. Sign in again.`
-              : status === "unavailable"
-                ? gt`Couldn’t reach OpenRouter. Try again.`
-                : gt`This OpenRouter sign-in expired. Sign in again.`,
-          );
-          setPhase({ kind: "idle" });
-        },
-        () => {
-          // Checked again the next time this window comes back.
-          checking = false;
-        },
-      );
+    if (phase.kind !== "waiting" || !prepared || !visible) return;
+    let stop = signIn.watch(prepared, phase);
+    const unsubscribe = subscribeDocumentReturn(() => {
+      stop();
+      stop = signIn.watch(prepared, phase);
+    });
+    return () => {
+      unsubscribe();
+      stop();
     };
-    return subscribeDocumentReturn(check);
-  }, [waitingFor, prepared, onSignedIn, gt]);
+  }, [signIn, phase, prepared, visible]);
 
   const error = phase.kind === "idle" && phase.error ? messages(phase.error) : null;
   const control =

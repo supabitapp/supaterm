@@ -1666,10 +1666,10 @@ describe("CodexAdapter model, approvals, MCP & steering", () => {
     }).pipe(Effect.scoped, Effect.provide(layerAdapterTest)),
   );
 
-  it.effect("a skill named only in quoted assistant text does not stop a steer", () =>
+  it.effect("joins steers with quoted and explicit skill mentions", () =>
     Effect.gen(function* () {
       const release = yield* Deferred.make<void>();
-      const { adapter, thread, controller } = yield* openCodexHarness({
+      const { thread, controller } = yield* openCodexHarness({
         scenario: "steer-cited-skill-mention",
         client: {
           onTurnStart: ({ threadId, turnId, controller }) =>
@@ -1717,21 +1717,14 @@ describe("CodexAdapter model, approvals, MCP & steering", () => {
         );
       const steered = yield* turn.steer(cite("Why was it blocked?")).pipe(Effect.result);
       const commented = yield* turn.steer(cite("$zebra-probe again")).pipe(Effect.result);
-      const needsOwnTurn = (text: string) =>
-        adapter.needsOwnTurn!({ text, providerThreadId: thread.currentProviderThread().id });
-      assert.isFalse(yield* needsOwnTurn(cite("Why was it blocked?")));
-      assert.isTrue(yield* needsOwnTurn(cite("$zebra-probe again")));
       yield* Deferred.succeed(release, undefined);
       yield* turn.awaitTerminal();
 
       assert.equal(steered._tag, "Success");
-      assert.equal(
-        commented._tag === "Failure" ? commented.failure._tag : commented._tag,
-        "ProviderAdapterSteerDeclinedError",
-      );
+      assert.equal(commented._tag, "Success");
       assert.lengthOf(
         controller.requests().filter((request) => request.method === "turn/steer"),
-        1,
+        2,
       );
     }).pipe(Effect.scoped, Effect.provide(layerAdapterTest)),
   );

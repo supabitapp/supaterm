@@ -71,7 +71,7 @@ describe("Spec: Checkpoint Rollback & Conversation Rewind", () => {
         );
       }),
 
-      Story.when(Thread.settle(t1)),
+      Story.when(Thread.markDone(t1)),
       Story.rejected("OrchestratorDispatchError", /is still running background agents/),
       Story.when(Thread.stop(t1)),
       Story.call(Provider.interruptTurn, { threadId: t1 }),

@@ -102,7 +102,7 @@ vi.mock(import("../threadNotifications"), async (original) => ({
   setNotificationBadge: state.badge,
 }));
 
-import { useRightPanelStore } from "../rightPanelStore";
+import { useChatPaneStore } from "../chatPanes/store";
 import { useUiStateStore } from "../uiStateStore";
 import { startThreadNotifications } from "./ThreadNotificationCoordinator";
 
@@ -709,7 +709,7 @@ it("notifies when a side chat finishes", async () => {
 });
 
 it.each(["macOS notification", "toast"])(
-  "closes a side chat's %s when its parent opens with it in the panel",
+  "closes a side chat's %s when it opens beside its parent",
   async (surface) => {
     await using app = setup();
     using _bridge = stubGlobal("desktopBridge", {
@@ -721,25 +721,37 @@ it.each(["macOS notification", "toast"])(
       environmentId: EnvironmentId.make("one"),
       threadId: ThreadId.make("parent"),
     };
-    useRightPanelStore.getState().openThread(parentRef, ThreadId.make("side-chat"));
+    const initial = useChatPaneStore.getState();
     await using cleanup = new AsyncDisposableStack();
-    cleanup.defer(() => useRightPanelStore.getState().removeThread(parentRef));
+    cleanup.defer(() => {
+      useChatPaneStore.setState(initial, true);
+    });
     state.inApp = true;
     focused = surface === "toast";
     state.toast.mockReturnValue("side-chat-toast");
     state.shells.set("one", sideChat(thread.latestTurn));
     app.start();
     app.openThread("one", "elsewhere");
+    using _timers = fakeTimers();
     state.shells.set(
       "one",
       sideChat({ turnId: "turn", state: "completed", completedAt: "2026-09-13T07:00:01.000Z" }),
     );
     const sent = () => (surface === "toast" ? state.toast.mock.calls : TestNotification.sent);
-    await vi.waitFor(() => expect(sent()).toHaveLength(1));
+    await vi.advanceTimersByTimeAsync(WORKING_EXIT_GRACE_MS);
+    expect(sent()).toHaveLength(1);
 
     focused = true;
     window.dispatchEvent(new Event("focus"));
     app.openThread("one", "parent");
+    const size = { width: 1600, height: 900 };
+    initial.reconcileRoute({ kind: "server", threadRef: parentRef }, size);
+    initial.split(
+      useChatPaneStore.getState().layout!.focusedPaneId,
+      "right",
+      { kind: "server", threadRef: { ...parentRef, threadId: ThreadId.make("side-chat") } },
+      size,
+    );
     if (surface === "toast") expect(state.closeToast).toHaveBeenCalledWith("side-chat-toast");
     else expect(TestNotification.sent[0]!.close).toHaveBeenCalledOnce();
   },

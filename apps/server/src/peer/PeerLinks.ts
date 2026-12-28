@@ -378,7 +378,11 @@ const make = Effect.gen(function* () {
   };
 
   /** The environment answering at `address`, or why nothing there answers as Supaterm. */
-  const probe = (address: string, irohRelayUrls: IrohRelayUrls | undefined) => {
+  const probe = (
+    address: string,
+    irohRelayUrls: IrohRelayUrls | undefined,
+    retryDelay = Duration.seconds(1),
+  ) => {
     const timeout = probeTimeout(address);
     return reach(address, irohRelayUrls).pipe(
       Effect.flatMap(clientFor),
@@ -404,7 +408,7 @@ const make = Effect.gen(function* () {
     irohRelayUrls: IrohRelayUrls | undefined,
     retryDelay?: Duration.Duration,
   ) {
-    const found = yield* probe(url, irohRelayUrls).pipe(Effect.option);
+    const found = yield* probe(url, irohRelayUrls, retryDelay).pipe(Effect.option);
     return Option.filter(found, (peer) => peer.environmentId === environmentId);
   });
 
@@ -817,7 +821,7 @@ const make = Effect.gen(function* () {
     if (link.urls.length === 0) return { ...link, status: "unreachable" };
     const answered = yield* Effect.raceAll(
       link.urls.map((url) =>
-        answersAs(url, link.environmentId, link.irohRelayUrls).pipe(
+        answersAs(url, link.environmentId, link.irohRelayUrls, LIST_PROBE_RETRY_DELAY).pipe(
           Effect.flatMap(Effect.fromOption),
         ),
       ),

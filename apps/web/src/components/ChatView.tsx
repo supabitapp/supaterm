@@ -1,4 +1,3 @@
-import { shouldShowComposerContextStrip } from "./BranchToolbar.logic";
 import {
   composerRequiresModifier,
   composerShortcutEmpty,
@@ -466,7 +465,6 @@ import {
   keptProviderTurns,
   latestProviderTurnTokenUsage,
 } from "../lib/contextWindow";
-import { MOBILE_COMPOSER_VIEW_TRANSITION_NAME } from "./chat/draftHeroTransition";
 import { animationsSettled, runningSizeAnimation } from "../lib/motion";
 import { ScrollToEndPill } from "./chat/ScrollToEndPill";
 import { ThreadNow, ThreadSyncStatus } from "./chat/ThreadNow";
@@ -2806,15 +2804,6 @@ function ChatViewContent(props: ChatViewProps) {
   });
   const selectedThreadBranch = activeThread?.branch ?? null;
   const startFromOrigin = isLocalDraftThread && (draftThread?.startFromOrigin ?? false);
-  const showComposerContextStrip =
-    !embedded &&
-    shouldShowComposerContextStrip({
-      isDraftHeroState,
-      persistInActiveThreads: settings.persistComposerContextStrip,
-      hasActiveProject: activeProject !== null && !showProviderSubagentBar,
-      workspaceModesOffered,
-      showEnvironmentIndicator: showComposerEnvironmentIndicator,
-    });
   const rememberedWorktreeRepositories = useRememberedWorktreeRepositories(activeProject ?? null);
   const sendEnvMode = resolveSendEnvMode({
     requestedEnvMode: envMode,

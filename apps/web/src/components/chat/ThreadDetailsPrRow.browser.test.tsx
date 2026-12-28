@@ -139,13 +139,6 @@ import { removeThreadDetailsExpanded } from "~/threadDetailsExpandedStore";
 import { useUiStateStore } from "~/uiStateStore";
 import { ThreadDetailsPrRow } from "./ThreadDetailsPrRow";
 import { ThreadDetailsThreadPrRows } from "./ThreadDetailsPrRows";
-const clickButton = async (scope: ParentNode, label: string) =>
-  await act(async () => {
-    [...scope.querySelectorAll("button")]
-      .find((button) => button.textContent?.trim() === label)!
-      .click();
-  });
-
 const threadRef = scopeThreadRef(EnvironmentId.make("environment"), ThreadId.make("thread"));
 
 const scratchProject = {
@@ -157,6 +150,9 @@ const scratchProject = {
 };
 const repositoryProject = {
   id: ProjectId.make("repository"),
+  defaultModelSelection: null,
+  createdAt: "2026-11-01T00:00:00Z",
+  updatedAt: "2026-11-01T00:00:00Z",
   environmentId: EnvironmentId.make("environment"),
   title: "repo",
   workspaceRoot: "/work/repo",
@@ -164,7 +160,7 @@ const repositoryProject = {
   repositoryIdentity: {
     canonicalKey: "github.com/owner/repo",
     locator: {
-      source: "git-remote",
+      source: "git-remote" as const,
       remoteName: "origin",
       remoteUrl: "https://github.com/owner/repo.git",
     },
@@ -281,7 +277,8 @@ it("names the unresolved threads that block a merge instead of asking to confirm
         number={1}
         status={null}
         project={repositoryProject}
-        label="Test PR"
+        title="Test PR"
+        composerTarget={threadRef}
         onOpen={vi.fn()}
       />,
     );
@@ -289,8 +286,11 @@ it("names the unresolved threads that block a merge instead of asking to confirm
   await expect
     .element(screen.getByRole("button", { name: "Merge" }))
     .toHaveAccessibleDescription("Resolve all threads before merging");
-  await clickButton(screen.container, "Merge");
-  expect(document.querySelector('[role="alertdialog"]')).toBeNull();
+  await act(() =>
+    (screen.getByRole("button", { name: "Merge" }).element() as HTMLButtonElement).click(),
+  );
+  expect(state.perform).not.toHaveBeenCalled();
+  expect(screen.getByRole("button", { name: "Confirm" }).query()).toBeNull();
 });
 
 async function setup() {

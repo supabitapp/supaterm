@@ -1,7 +1,4 @@
 import { type ReferenceContextRecord } from "../../lib/composerContextRecords";
-import { takeReplyFromText } from "../../lib/composerContextRecords";
-import { restoreTrailingTokenSpace } from "@supaterm/shared/composerInlineTokens";
-import { collectComposerPromptInlineTokens } from "@supaterm/client-runtime/composer-editor/mentions";
 import { trimMessageText } from "@supaterm/shared/messageText";
 import { useAtomValue } from "@effect/atom-react";
 import {
@@ -135,6 +132,7 @@ const isOwnedByEditDraft = (
 ) => {
   switch (asKnownContextRecord(record)?.kind) {
     case "thread":
+    case "model":
     case "environment":
     case "terminal":
     case "review-comment":
@@ -199,8 +197,7 @@ async function submitQueuedRunEdit(input: {
       return m(msg("Draft changed while preparing this message. Review it and save again."));
     const keptRecords = (editing.context?.records ?? []).filter(
       (record) =>
-        !isOwnedByEditDraft(record, editing.originalReplyContextId) &&
-        record.contextId !== editing.originalReply?.contextId &&
+        !isOwnedByEditDraft(record, editing.originalReply?.contextId) &&
         (!("attachmentId" in record) ||
           editing.existingAttachments.some((attachment) => attachment.id === record.attachmentId)),
     );
@@ -331,7 +328,7 @@ export function useQueuedRunEdit(input: {
     !holdsLossyAnnotation &&
     (editing.context?.records ?? []).every(
       (record) =>
-        isOwnedByEditDraft(record, editing.originalReplyContextId) || "attachmentId" in record,
+        isOwnedByEditDraft(record, editing.originalReply?.contextId) || "attachmentId" in record,
     );
   const editingAttachments =
     editing === null
@@ -387,13 +384,9 @@ export function useQueuedRunEdit(input: {
     if (editing !== null && editing.runId !== request.runId) clearEditDraft(editing.runId);
     const message = serverProjection?.messages.find((message) => message.id === request.messageId);
     const context = message?.context;
-    const taken = takeReplyFromText(
-      stripAttachmentOnlyBootstrapPrompt(request.text),
-      context?.records ?? [],
-    );
-    const { reply } = taken;
-    const text = restoreTrailingTokenSpace(taken.text, collectComposerPromptInlineTokens);
-    const referenced = new Set(collectInlineContextIds(text));
+    const sentText = stripAttachmentOnlyBootstrapPrompt(request.text);
+    const referenced = new Set(collectInlineContextIds(sentText));
+    const hydrated = hydrateQueuedEditContext({ threadId: activeThreadId, sentText, context });
     const run = serverProjection?.runs.find((run) => run.id === request.runId);
     const followsThreadSelection = message?.followsThreadSelection === true;
     const originalModelSelection = followsThreadSelection
@@ -409,8 +402,7 @@ export function useQueuedRunEdit(input: {
           explicit: true,
           replaceOptions: true,
         });
-      store.setThreadContexts(target, hydrated.threadContexts);
-      store.setEnvironmentContexts(target, hydrated.environmentContexts);
+      store.setReferenceContexts(target, hydrated.referenceContexts);
       store.setTerminalContexts(target, hydrated.terminalContexts);
       store.setReviewComments(target, hydrated.reviewComments);
       store.setPreviewAnnotations(target, hydrated.previewAnnotations);
@@ -447,7 +439,7 @@ export function useQueuedRunEdit(input: {
         originalAttachments: request.attachments,
         existingAttachments,
         context,
-        ...(reply ? { originalReply: hydrated.reply } : {}),
+        ...(hydrated.reply ? { originalReply: hydrated.reply } : {}),
         originalContextRecords,
         originalPreviewAnnotations: hydrated.originalPreviewAnnotations,
         lossyAnnotationIds: hydrated.lossyAnnotationIds,
@@ -471,6 +463,7 @@ export function useQueuedRunEdit(input: {
             editTarget: queuedRunEditDraftId(routeThreadRef, edit.runId),
             threadTarget: threadDraftTarget,
             originalText: edit.originalText,
+            originalContextRecords: edit.originalContextRecords,
             ...(edit.originalModelSelection
               ? { originalModelSelection: edit.originalModelSelection }
               : {}),

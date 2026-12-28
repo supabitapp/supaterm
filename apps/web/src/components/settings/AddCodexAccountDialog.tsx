@@ -1,6 +1,3 @@
-import { useEnvironmentSettings } from "../../hooks/useSettings";
-import { useAtomCommand } from "../../state/use-atom-command";
-import { serverEnvironment } from "../../state/server";
 import { useRef } from "react";
 import { thrownErrorMessage } from "@supaterm/client-runtime/errors";
 import { newChatGptAccount, newChatGptAccountId } from "@supaterm/client-runtime/new-provider";
@@ -25,7 +22,7 @@ import { Spinner } from "../ui/spinner";
 import { toastManager } from "../ui/toast";
 import { WizardFooter, WizardHeader, WizardPanel, WizardPopup } from "../ui/wizard";
 import { SettingsRow } from "./settingsLayout";
-import { T, useGT } from "gt-react";
+import { T, useGT, useMessages } from "gt-react";
 
 export function AddCodexAccountDialog({
   environmentId,
@@ -43,8 +40,8 @@ export function AddCodexAccountDialog({
 }) {
   const gt = useGT();
   const canManageProviders = useEnvironmentScope(environmentId, AuthProvidersManageScope);
-  const settings = useEnvironmentSettings(environmentId);
-  const update = useAtomCommand(serverEnvironment.updateSettings, gt`Add ChatGPT account`);
+  const m = useMessages();
+  const persistProviderInstance = usePersistEnvironmentProviderInstanceMutation(environmentId);
   const [name, setName] = useState(
     () => gt({ context: "default name for a ChatGPT account" })`Personal`,
   );

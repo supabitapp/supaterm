@@ -1,8 +1,5 @@
 import { backgroundWorkHoldsCompletion } from "@supaterm/shared/orchestrationV2PendingBackgroundWork";
-import {
-  threadWaitsForBackgroundWork,
-  backgroundWorkNeedsUserAction,
-} from "@supaterm/shared/orchestrationV2PendingBackgroundWork";
+import { backgroundWorkNeedsUserAction } from "@supaterm/shared/orchestrationV2PendingBackgroundWork";
 import { isThreadPullRequestDismissed, threadPullRequestsOf } from "../threadPullRequests.ts";
 import type {
   EnvironmentId,

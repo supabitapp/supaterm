@@ -1,4 +1,3 @@
-import { atomCommandFailureMessage } from "@supaterm/client-runtime/state/runtime";
 import type { EnvironmentThreadShell } from "@supaterm/client-runtime/state/shell";
 import { AuthOrchestrationOperateScope } from "@supaterm/contracts/auth";
 import type { ThreadPinnedMessage } from "@supaterm/contracts/orchestrationV2";

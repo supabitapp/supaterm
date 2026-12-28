@@ -1790,6 +1790,7 @@ export function VoiceSettingsPanel() {
         )}
         {model?.supportsTranslation ? (
           <SettingsRow
+            {...setting("speech-translate-to-english")}
             title={gt`Translate to English`}
             devicePreference
             control={

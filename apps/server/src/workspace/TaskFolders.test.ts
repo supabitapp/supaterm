@@ -628,7 +628,7 @@ it.live("finishes removing a worktree after the client that asked disconnects", 
         .pipe(Stream.runHead, Effect.forkScoped);
       yield* Deferred.await(watching);
       const request = yield* taskFolders
-        .removeWorktree({ cwd, path: worktreePath, force: true, projectCommands: "permitted" })
+        .removeWorktree({ cwd, path: worktreePath, force: true }, { projectCommands: "permitted" })
         .pipe(Effect.forkScoped);
       yield* Fiber.join(moving);
       yield* Fiber.interrupt(request);

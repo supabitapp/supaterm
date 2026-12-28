@@ -515,7 +515,7 @@ function readHtmlRenderBox(value: unknown): HtmlRenderBox | undefined {
 /** What a page says about its text selection. */
 export type HtmlRenderSelectionEvent =
   | { readonly _tag: "selected"; readonly selection: HtmlRenderSelection }
-  | { readonly _tag: "cleared" }
+  | { readonly _tag: "cleared"; readonly scrolled?: true }
   /** Tab was pressed while the host offers an action for the selection. */
   | { readonly _tag: "focus-action" };
 
@@ -530,10 +530,10 @@ export function readHtmlRenderSelectionEvent(data: unknown): HtmlRenderSelection
   if (method === FOCUS_SELECTION_ACTION_METHOD) return { _tag: "focus-action" };
   if (method !== SELECTION_CHANGED_METHOD) return undefined;
   if (typeof params !== "object" || params === null) return undefined;
-  const { text, rect, bounds } = params as Record<string, unknown>;
+  const { text, rect, bounds, scrolled } = params as Record<string, unknown>;
   if (typeof text !== "string") return undefined;
   const quote = text.trim().slice(0, MAX_REPORTED_SELECTION_LENGTH);
-  if (quote.length === 0) return { _tag: "cleared" };
+  if (quote.length === 0) return { _tag: "cleared", ...(scrolled === true && { scrolled: true }) };
   const line = readHtmlRenderBox(rect);
   const box = readHtmlRenderBox(bounds);
   return line && box
@@ -752,12 +752,4 @@ export function filePreviewRestoreScrollMessage(scroll: FilePreviewScroll) {
     method: FILE_PREVIEW_RESTORE_SCROLL_METHOD,
     params: { x: scroll.x, y: scroll.y },
   } as const;
-}
-
-/** Whether a selection message was sent because the page scrolled, not because it lost focus. */
-export function isHtmlRenderSelectionScrolled(data: unknown): boolean {
-  return (
-    readHtmlRenderSelectionEvent(data)?._tag === "cleared" &&
-    (data as { params: Record<string, unknown> }).params.scrolled === true
-  );
 }

@@ -127,6 +127,7 @@ const SETTINGS_SEARCH_TERMS = {
     msg("Archive project"),
   ],
   SettingsOrganization: [
+    msg("Fold background updates"),
     msg({ context: "settings search keyword" })`language`,
     msg({ context: "settings search keyword" })`locale`,
     msg({ context: "settings search keyword" })`translation`,
@@ -156,6 +157,7 @@ const SETTINGS_SEARCH_TERMS = {
     msg({ context: "settings search keyword" })`preview browser`,
     msg("Agent browser access"),
     msg({ context: "settings search keyword" })`browser access`,
+    msg("Auto-mark as Done"),
     msg({ context: "settings search keyword" })`auto-mark-done`,
     msg({ context: "settings search keyword" })`mark as done`,
     msg({ context: "settings search keyword" })`snooze`,
@@ -238,7 +240,6 @@ const SETTINGS_SEARCH_TERMS = {
     msg({ context: "settings search keyword" })`start from remote`,
     msg({ context: "settings search keyword" })`fast worktree checkout`,
     msg({ context: "settings search keyword" })`clone cache`,
-    msg("Fold background updates"),
   ],
   SettingsEnvironmentMaintenance: [
     msg({ context: "settings search keyword" })`updates`,

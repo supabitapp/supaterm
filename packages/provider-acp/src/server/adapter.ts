@@ -4038,21 +4038,7 @@ export const makeAcpAdapter = Effect.fn("makeAcpAdapter")(function* (options: Ac
           const active = yield* Ref.get(activeTurn);
           return active?.finalized === false ? active : undefined;
         });
-        const detachBackgroundCommands = Effect.fnUntraced(function* (context: ActiveAcpTurn) {
-          yield* Ref.update(detachedBackgroundCommands, (current) => {
-            const next = new Map(current);
-            for (const taskId of context.backgroundCommands.keys()) next.set(taskId, context);
-            const ended = [...next].filter(([taskId, turn]) => {
-              const toolCallId = turn.toolCallIdsByBackgroundTaskId.get(taskId);
-              const tool = toolCallId === undefined ? undefined : turn.tools.get(toolCallId);
-              const status = tool === undefined ? "completed" : toolStatus(tool.status);
-              return status !== "pending" && status !== "running";
-            });
-            for (const [taskId] of ended.slice(0, -endedDetachedBackgroundCommandLimit)) {
-              next.delete(taskId);
-            }
-            return next;
-          });
+        const detachUnawaitedTools = Effect.fnUntraced(function* (context: ActiveAcpTurn) {
           if (context.unawaitedToolCallIds.size > 0) {
             yield* Ref.update(detachedUnawaitedTools, (current) => {
               const next = new Map(current);
@@ -4070,6 +4056,23 @@ export const makeAcpAdapter = Effect.fn("makeAcpAdapter")(function* (options: Ac
               return next;
             });
           }
+        });
+        const detachBackgroundCommands = Effect.fnUntraced(function* (context: ActiveAcpTurn) {
+          yield* Ref.update(detachedBackgroundCommands, (current) => {
+            const next = new Map(current);
+            for (const taskId of context.backgroundCommands.keys()) next.set(taskId, context);
+            const ended = [...next].filter(([taskId, turn]) => {
+              const toolCallId = turn.toolCallIdsByBackgroundTaskId.get(taskId);
+              const tool = toolCallId === undefined ? undefined : turn.tools.get(toolCallId);
+              const status = tool === undefined ? "completed" : toolStatus(tool.status);
+              return status !== "pending" && status !== "running";
+            });
+            for (const [taskId] of ended.slice(0, -endedDetachedBackgroundCommandLimit)) {
+              next.delete(taskId);
+            }
+            return next;
+          });
+          yield* detachUnawaitedTools(context);
         });
         // Normalized statuses lie: Grok Bash re-reports carry exit_code 0 mid-stream, and a
         // straggler monitor-event can land after the real end. Without the tombstone it would
@@ -8743,6 +8746,14 @@ export const makeAcpAdapter = Effect.fn("makeAcpAdapter")(function* (options: Ac
             update.sessionUpdate === "agent_message_chunk" ||
             update.sessionUpdate === "agent_thought_chunk"
           ) {
+            if (update.content.type === "text") {
+              const mutations = flavor.extractBackgroundToolMutation?.(update.content.text) ?? [];
+              if (live) {
+                for (const mutation of mutations)
+                  yield* applyLateBackgroundMutation(notification.sessionId, mutation);
+              }
+              if (mutations.length > 0) return;
+            }
             yield* appendLoadedHistory(
               notification,
               update.sessionUpdate === "user_message_chunk"
@@ -11080,7 +11091,6 @@ export const makeAcpAdapter = Effect.fn("makeAcpAdapter")(function* (options: Ac
         const clearConversationState = Effect.gen(function* () {
           yield* Ref.set(resumedSessionAwaitingFirstPrompt, null);
           yield* Ref.set(activeSelection, null);
-          yield* Ref.set(activeInteractionMode, null);
           yield* Ref.set(deliveredInstructions, new Map());
           yield* Ref.set(deliveredAppContext, new Map());
           yield* Ref.set(compactionMarkers, new Map());
@@ -11097,7 +11107,12 @@ export const makeAcpAdapter = Effect.fn("makeAcpAdapter")(function* (options: Ac
               yield* Ref.set(wakeBuffer, []);
               yield* Ref.set(wakeReports, noWakeReports);
               yield* Ref.set(continuationRequested, false);
+              yield* Ref.set(runningBackgroundTaskIds, new Set());
+              yield* Ref.set(detachedBackgroundCommands, new Map());
               yield* Ref.set(detachedUnawaitedTools, new Map());
+              yield* Ref.set(endedBackgroundTaskIds, new Set());
+              yield* Ref.set(midTurnUnreportedCompletedTaskIds, new Set());
+              yield* Ref.set(handledBackgroundTaskIdsInActiveTurn, new Set());
               const previousCarryover = yield* Ref.getAndSet(carryoverSubagents, null);
               if (previousCarryover !== null) {
                 yield* Effect.forEach(previousCarryover.subagents, stopSubagentTranscriptFollower, {
@@ -11105,6 +11120,7 @@ export const makeAcpAdapter = Effect.fn("makeAcpAdapter")(function* (options: Ac
                 });
               }
               yield* stopIdleOutlivingSubagents();
+              yield* Ref.set(suppressPostSettleMonitorPrompt, false);
               yield* Ref.set(lastTurnRoute, null);
             }),
           );
@@ -11123,39 +11139,7 @@ export const makeAcpAdapter = Effect.fn("makeAcpAdapter")(function* (options: Ac
             yield* reportStartupPhase(undefined);
             yield* Ref.set(activeSessionId, candidate.sessionId);
             yield* setActiveSessionSetup(candidate);
-            yield* Ref.set(activeSelection, null);
-            yield* Ref.set(deliveredInstructions, new Map());
-            yield* Ref.set(deliveredAppContext, new Map());
-            yield* Ref.set(compactionMarkers, new Map());
-            yield* Ref.set(completedCompactionIds, new Set());
-            yield* Ref.set(snapshot, emptySnapshotState());
-            yield* endReleasedTools("failed");
-            yield* continuationPermit.withPermit(
-              Effect.gen(function* () {
-                yield* Ref.update(continuationGeneration, (value) => value + 1);
-                yield* Ref.set(stoppedRunQuarantine, false);
-                yield* Ref.set(wakeBuffer, []);
-                yield* Ref.set(wakeReports, noWakeReports);
-                yield* Ref.set(continuationRequested, false);
-                yield* Ref.set(runningBackgroundTaskIds, new Set());
-                yield* Ref.set(detachedBackgroundCommands, new Map());
-                yield* Ref.set(detachedUnawaitedTools, new Map());
-                yield* Ref.set(endedBackgroundTaskIds, new Set());
-                yield* Ref.set(midTurnUnreportedCompletedTaskIds, new Set());
-                yield* Ref.set(handledBackgroundTaskIdsInActiveTurn, new Set());
-                const previousCarryover = yield* Ref.getAndSet(carryoverSubagents, null);
-                if (previousCarryover !== null) {
-                  yield* Effect.forEach(
-                    previousCarryover.subagents,
-                    stopSubagentTranscriptFollower,
-                    { discard: true },
-                  );
-                }
-                yield* stopIdleOutlivingSubagents();
-                yield* Ref.set(suppressPostSettleMonitorPrompt, false);
-                yield* Ref.set(lastTurnRoute, null);
-              }),
-            );
+            yield* clearConversationState;
           },
         );
 

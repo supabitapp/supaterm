@@ -5,7 +5,6 @@ import { errorDisplayMessage } from "@supaterm/client-runtime/errors";
 import { squashAtomCommandFailure } from "@supaterm/client-runtime/state/runtime";
 import type { ScopedThreadRef } from "@supaterm/contracts/environment";
 import { useMessages, T, useGT } from "gt-react";
-import { FolderXIcon } from "@supaterm/icons";
 import { useState } from "react";
 
 import { projectEnvironment } from "../../state/projects";

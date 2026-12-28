@@ -74,10 +74,18 @@ import type { Unresolved } from "~/i18n/messages";
 
 type ProjectFilterProject = ProjectFaviconProject & { readonly id: ProjectId };
 
-function ProjectFilterIcon({ project }: { project: ProjectFilterProject }) {
+function ProjectFilterIcon({
+  project,
+  className,
+}: {
+  project: ProjectFilterProject;
+  className: string;
+}) {
   const groupingSettings = useClientSettings(selectProjectGroupingSettings);
   const iconFallbacks = useProjectIconFallbacks(project, groupingSettings);
-  return <ProjectFavicon project={project} fallbackProjects={iconFallbacks} className="size-3.5" />;
+  return (
+    <ProjectFavicon project={project} fallbackProjects={iconFallbacks} className={className} />
+  );
 }
 
 export interface PullRequestFilterOption<Value extends string> {
@@ -96,7 +104,7 @@ export function PullRequestFilterOptionIcon<Value extends string>({
   className?: string;
 }) {
   return option.project ? (
-    <ProjectFavicon project={option.project} className={className} />
+    <ProjectFilterIcon project={option.project} className={className} />
   ) : (
     <option.Icon aria-hidden className={className} />
   );

@@ -8,7 +8,7 @@ Run xAI's [Grok Build CLI](https://x.ai/cli) in Supaterm using your xAI subscrip
 2. Authenticate on that machine:
    - Run `grok login` (or `grok login --device-auth` on a headless or remote host), **or**
    - Set `XAI_API_KEY` in the Grok instance's **Environment variables**.
-3. Open **Settings → Providers**, enable **Grok**, and refresh. Set **Binary path** if `grok` isn't on the server's `PATH`.
+3. Open **Settings → Providers**, enable **Grok**, and refresh. Set **Command** if `grok` isn't on the server's `PATH`.
 
 - **Multiple accounts**: Use a separate `GROK_HOME` environment variable per provider instance to isolate logins and usage.
 - **Updates**: In-app updates follow your install method (install script, Homebrew, or mise). Update Nix installs through Nix.

@@ -42,9 +42,8 @@ export interface UsageSourceTarget {
   } | null;
 }
 
-export function AddUsageLimitSourceDialog({
-  open,
-  onOpenChange,
+export function UsageLimitSourceDialog({
+  target: { kind, saved },
   environmentId,
   environmentLabel,
   sources,
@@ -67,10 +66,8 @@ export function AddUsageLimitSourceDialog({
     isSecretReference(saved?.source.managementKey) ? saved.source.managementKey : "",
   );
   const [keyValid, setKeyValid] = useState(true);
-  const managementKey = typeof keyDraft === "string" ? keyDraft.trim() : keyDraft;
-  const trimmedUrl = url.trim();
-  const http = kind === "http";
-  const canSave = keyValid && isUsageSourceUrl(trimmedUrl) && (http || managementKey !== "");
+  const [attempted, setAttempted] = useState(false);
+  const [saving, setSaving] = useState(false);
 
   const http = kind === "http";
   const url = urlDraft.trim();
@@ -222,7 +219,12 @@ export function AddUsageLimitSourceDialog({
           <Button variant="ghost" onClick={onClose}>
             <T>Cancel</T>
           </Button>
-          <Button type="submit" form={formId} aria-busy={saving} disabled={saving || removed}>
+          <Button
+            type="submit"
+            form={formId}
+            aria-busy={saving}
+            disabled={saving || removed || !isUsageSourceUrl(url) || keyProblem !== null}
+          >
             {saving ? <Spinner /> : null}
             {saved === null
               ? saving

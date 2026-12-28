@@ -41,10 +41,6 @@ import type { ActiveShellIndexEntry } from "./ProjectionStore.ts";
 
 type ShellDelta = Extract<OrchestrationV2ShellStreamItem, { readonly sequence: number }>;
 
-// A changed row costs what a snapshot row does, about 1.6 KB decoded. A busy host's trimmed
-// snapshot (the 25 newest settled threads plus every open one) is about 50 rows, so a cursor with
-// more rows to send after it takes the snapshot. One replay batch reads all of them.
-const SHELL_RESUME_MAX_CHANGED_ROWS = 50;
 /**
  * Whether the changes after a shell cursor can be replayed. The socket resume and the HTTP
  * snapshot's `resumeFrom` ask the same question, so a client the route tells to resume is not
@@ -66,6 +62,7 @@ const canResumeShellFrom = Effect.fnUntraced(function* <E, R>(
       afterSequence,
       highWater: headSequence,
       readChanged: events.readChangedApplicationAggregates,
+      listActiveSubagentThreadIds,
     }),
   );
 });
@@ -506,26 +503,36 @@ const SHELL_RESUME_MAX_SCANNED_SEQUENCES = 1_000_000;
 /** What a client at `afterSequence` missed, or none when a snapshot should replace its shell. */
 export const readShellResumeChanges = Effect.fn("ShellStream.readShellResumeChanges")(function* <
   E,
+  E2,
+  R,
 >(input: {
+  readonly listActiveSubagentThreadIds: Effect.Effect<ReadonlyArray<ThreadId>, E2, R>;
   readonly afterSequence: number;
   readonly highWater: number;
   readonly readChanged: (range: {
     readonly afterSequence: number;
     readonly throughSequence: number;
     readonly limit: number;
+    readonly shellSubagentIds?: ReadonlyArray<ThreadId>;
   }) => Effect.Effect<ReadonlyArray<ChangedApplicationAggregate>, E>;
 }) {
   const gap = input.highWater - input.afterSequence;
   // A cursor ahead of this database's head came from another database.
   if (gap < 0 || gap > SHELL_RESUME_MAX_SCANNED_SEQUENCES) return Option.none();
-  const changed = yield* input.readChanged({
+  const range = {
     afterSequence: input.afterSequence,
     throughSequence: input.highWater,
     limit: SHELL_RESUME_MAX_CHANGED_AGGREGATES + 1,
+  };
+  const changed = yield* input.readChanged(range);
+  if (changed.length <= SHELL_RESUME_MAX_CHANGED_AGGREGATES) return Option.some(changed);
+  const sendable = yield* input.readChanged({
+    ...range,
+    shellSubagentIds: yield* input.listActiveSubagentThreadIds,
   });
-  return changed.length > SHELL_RESUME_MAX_CHANGED_AGGREGATES
+  return sendable.length > SHELL_RESUME_MAX_CHANGED_AGGREGATES
     ? Option.none()
-    : Option.some(changed);
+    : Option.some(sendable);
 });
 
 /** A page of older done threads, read and decoded like `loadShellSnapshotParts`. */
@@ -596,7 +603,7 @@ const ACKNOWLEDGED_THREAD_EVENTS: ReadonlySet<string> = new Set<
  * subagents); skipping them avoids rebuilding and decoding the full shell row every 50ms during
  * active streaming only to discard an unchanged diff.
  */
-export function isNonShellThreadEvent(event: OrchestrationV2StoredEvent["event"]): boolean {
+function isNonShellThreadEvent(event: OrchestrationV2StoredEvent["event"]): boolean {
   switch (event.type) {
     case "message.updated":
       return event.payload.role !== "user";

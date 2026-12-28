@@ -62,7 +62,6 @@ import {
   type ViewedImage,
   workEntryIsFoldableTrailingActivity,
 } from "@supaterm/client-runtime/work-log/presentation";
-import { formatDuration } from "@supaterm/shared/orchestrationTimingCopy";
 import {
   deriveRevertTurnCountByUserMessageId,
   isStreamingMessageTextUpdate,
@@ -590,7 +589,7 @@ export function resolveTimelineTurnStep<Item extends { readonly id: string }>(in
 }
 
 export function resolveTimelineMinimapHasPersistentGutter(sideGutter: number): boolean {
-  return sideGutter >= TIMELINE_MINIMAP_PERSISTENT_GUTTER;
+  return Math.round(sideGutter) >= TIMELINE_MINIMAP_PERSISTENT_GUTTER;
 }
 
 function computeElapsedMs(startIso: string, endIso: string): number | null {
@@ -1968,6 +1967,7 @@ export function liveAnswerPreview(entries: ReadonlyArray<TimelineEntry>): string
 function timelineRowEntries(
   input: Pick<
     MessagesTimelineRowsInput,
+    | "foldBackgroundUpdates"
     | "timelineEntries"
     | "toolCallVisibility"
     | "revealedMessageId"
@@ -1995,6 +1995,8 @@ function timelineRowEntries(
   const foldRetainedIds = deriveFoldRetainedAssistantEntryIds(
     input.timelineEntries,
     separateWakeRunIds,
+    retainedReplyIds,
+    input.foldBackgroundUpdates,
   );
   const visibility = input.toolCallVisibility ?? "showAll";
   let shown = entries;
@@ -2059,20 +2061,25 @@ function deriveTimelineTurnFolds(
   if (input.toolCallVisibility === "zen") return new Map<string, TurnFold>();
   const {
     entries: timelineEntries,
-    retainedReplyIds,
     foldRetainedIds,
     activeVisualResponseRunIds,
     separateWakeRunIds,
   } = timelineRowEntries(input);
   return deriveTurnFolds({
+    foldBackgroundUpdates: input.foldBackgroundUpdates === true,
     timelineEntries,
-    turnGroups: groupTimelineEntriesByTurn(timelineEntries, separateWakeRunIds),
+    turnGroups: groupTimelineEntriesByTurn(
+      timelineEntries,
+      separateWakeRunIds,
+      undefined,
+      input.foldBackgroundUpdates,
+    ),
     terminalAssistantMessageIds: deriveTerminalAssistantMessageIds(timelineEntries),
     latestRun: input.latestRun ?? null,
     unfoldedRunIds: activeVisualResponseRunIds,
     runlessWorkActive: input.isWorking && input.runlessWorkActive === true,
     liveSubagentEntryIds: liveSubagentCardEntryIds(timelineEntries),
-    retainedAssistantReplyEntryIds: new Set([...retainedReplyIds, ...foldRetainedIds]),
+    retainedAssistantReplyEntryIds: foldRetainedIds,
     resolve: m,
   });
 }
@@ -2178,12 +2185,20 @@ export function deriveMessagesTimelineRows(
     [...supersededFoldsByAnchorEntryId.values()].flatMap((fold) => fold.deferredWorkItemIds),
   );
   const runlessWorkActive = input.isWorking && input.runlessWorkActive === true;
-  const turnGroups = zen ? null : groupTimelineEntriesByTurn(timelineEntries, separateWakeRunIds);
+  const turnGroups = zen
+    ? null
+    : groupTimelineEntriesByTurn(
+        timelineEntries,
+        separateWakeRunIds,
+        undefined,
+        input.foldBackgroundUpdates,
+      );
   const foldsByAnchorEntryId =
     turnGroups === null
       ? new Map<string, TurnFold>()
       : deriveTurnFolds({
-          timelineEntries: timelineEntries,
+          foldBackgroundUpdates: input.foldBackgroundUpdates === true,
+          timelineEntries,
           turnGroups,
           terminalAssistantMessageIds,
           latestRun: input.latestRun ?? null,
@@ -2191,10 +2206,7 @@ export function deriveMessagesTimelineRows(
           unfoldedRunIds: activeVisualResponseRunIds,
           runlessWorkActive,
           liveSubagentEntryIds,
-          retainedAssistantReplyEntryIds: new Set([
-            ...retainedAssistantReplyIds,
-            ...foldRetainedIds,
-          ]),
+          retainedAssistantReplyEntryIds: foldRetainedIds,
           resolve,
         });
   const standaloneTrailingWorkEntryIds =

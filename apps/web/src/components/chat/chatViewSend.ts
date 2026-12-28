@@ -31,7 +31,6 @@ import { getComposerPromptInjectionState, getComposerProviderState } from "./com
 import { readPreparedConnection } from "../../state/session";
 import { recallComposerMessage } from "./composerPromptHistory";
 import { msg, plural, part, type M, getMessages } from "gt-react";
-import { restoreDraftAttachments } from "./restoreDraftAttachments";
 import {
   asKnownContextRecord,
   fileContextReference,

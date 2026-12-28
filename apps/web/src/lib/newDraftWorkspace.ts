@@ -179,11 +179,9 @@ export function trackPendingWorkspaceDefault(
   const settled = resolution
     .then((resolved) => {
       const draft = getDraftSession(draftId);
-      if (
-        pendingWorkspaceDefaults.get(draftId) !== pending ||
-        !acceptsWorkspaceDefault(draft, pending)
-      )
-        return;
+      const latest = pendingWorkspaceDefaults.get(draftId);
+      if (latest !== pending) return latest?.settled;
+      if (!acceptsWorkspaceDefault(draft, pending)) return;
       if (
         resolved.envMode === workspace.envMode &&
         resolved.startFromOrigin === workspace.startFromOrigin

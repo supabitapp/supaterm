@@ -957,7 +957,7 @@ export const layer = Layer.effectContext(
             replaceDatabaseValueOnConnection(
               opened,
               THREAD_STORE_NAME,
-              threadCacheKey(environmentId, threadId),
+              key,
               encoded.value,
               (stored) =>
                 wanted() &&

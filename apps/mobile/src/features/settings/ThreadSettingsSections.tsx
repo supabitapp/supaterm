@@ -156,15 +156,26 @@ export function NewThreadSettingsSection() {
     AsyncResult.isSuccess(preferences) && preferences.value.useLastProjectForNewThreads !== false;
 
   return (
-    <SettingsSection title={gt`New threads`}>
-      <SettingsSwitchRow
-        label={gt`Use last project`}
-        subtitle={gt`Start new threads in the last project you used on this device.`}
-        value={useLastProject}
-        onValueChange={(value) => {
-          void savePreferences({ useLastProjectForNewThreads: value });
-        }}
-      />
-    </SettingsSection>
+    <>
+      <SettingsSection title={gt`Labs`}>
+        <SettingsSwitchRow
+          label={gt`Fold background updates`}
+          value={
+            AsyncResult.isSuccess(preferences) && preferences.value.foldBackgroundUpdates === true
+          }
+          onValueChange={(value) => void savePreferences({ foldBackgroundUpdates: value })}
+        />
+      </SettingsSection>
+      <SettingsSection title={gt`New threads`}>
+        <SettingsSwitchRow
+          label={gt`Use last project`}
+          subtitle={gt`Start new threads in the last project you used on this device.`}
+          value={useLastProject}
+          onValueChange={(value) => {
+            void savePreferences({ useLastProjectForNewThreads: value });
+          }}
+        />
+      </SettingsSection>
+    </>
   );
 }

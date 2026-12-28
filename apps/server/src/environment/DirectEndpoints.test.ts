@@ -405,7 +405,6 @@ describe("DirectEndpoints Tailscale Serve", () => {
           Effect.provide(
             Layer.mergeAll(
               layerServeConfig("0.0.0.0", 3773),
-              layerConnect(),
               Layer.succeed(HostProcess.Platform, "darwin"),
               // Without a Tailscale IPv6 address only `tailscale status` identifies the tunnel.
               Layer.succeed(HostProcess.NetworkInterfaces, () => ({

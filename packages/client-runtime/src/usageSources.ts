@@ -78,13 +78,7 @@ export function usageSourceId(
 }
 
 export function isUsageSourceUrl(url: string): boolean {
-  const endpoint = parseUrl(url);
-  return endpoint !== null &&
-    /^https?:$/.test(endpoint.protocol) &&
-    !endpoint.username &&
-    !endpoint.password
-    ? null
-    : resolve(msg("Enter an http:// or https:// URL without a user name or password."));
+  return usageSourceUrlProblem(url) === null;
 }
 
 /** The other source an environment reads from this address, which can't be saved twice. */
@@ -338,7 +332,7 @@ export function usageSourceView(
     (environment) =>
       usageSourceWithUrl(
         environment.config?.settings.usageLimitSources ?? {},
-        { kind: url },
+        { kind: form.kind, url },
         cellOn(environment)?.id,
       ) ?? [],
   )[0];

@@ -40,13 +40,9 @@ export class SupatermProjectFileLoadError extends Schema.TaggedError<SupatermPro
 export class SupatermProjectFileLoader extends Context.Service<
   SupatermProjectFileLoader,
   {
-    /**
-     * Load and decode `supaterm.json` at the workspace root.
-     *
-     * Never fails: missing, unreadable, or invalid files resolve to
-     * `Option.none` (invalid files are logged as warnings).
-     */
-    readonly load: (workspaceRoot: string) => Effect.Effect<Option.Option<SupatermProjectFile>>;
+    readonly load: (
+      workspaceRoot: string,
+    ) => Effect.Effect<Option.Option<SupatermProjectFile>, SupatermProjectFileLoadError>;
   }
 >()("supaterm/project/SupatermProjectFileLoader") {}
 
@@ -72,17 +68,18 @@ export const make = Effect.gen(function* () {
     const raw = yield* projectFileProbe(fileSystem.readFileString(filePath)).pipe(
       Effect.asSome,
       Effect.catchTags({
-        PlatformError: (error) =>
-          error.reason._tag === "NotFound"
-            ? Effect.succeed(Option.none<string>())
-            : logSupatermProjectFileLoadError(
-                new SupatermProjectFileLoadError({
-                  operation: "read",
-                  workspaceRoot,
-                  filePath,
-                  cause: error,
-                }),
-              ).pipe(Effect.as(Option.none<string>())),
+        PlatformError: (error) => {
+          if (error.reason._tag === "NotFound") return Effect.succeed(Option.none<string>());
+          const failure = new SupatermProjectFileLoadError({
+            operation: "read",
+            workspaceRoot,
+            filePath,
+            cause: error,
+          });
+          return error.reason._tag === "TimedOut"
+            ? Effect.fail(failure)
+            : logSupatermProjectFileLoadError(failure).pipe(Effect.as(Option.none<string>()));
+        },
       }),
     );
     if (Option.isNone(raw)) {

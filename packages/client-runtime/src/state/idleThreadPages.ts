@@ -130,13 +130,18 @@ export function startIdleThreadPageSaver(input: {
       );
     }
   };
-  const update = (threads: ReadonlyArray<ListedThread>) => {
+  let previous: ReadonlyArray<ListedThread> = [];
+  const update = (listedThreads: ReadonlyArray<ListedThread>) => {
+    const threads = listedThreads.filter((thread, index) => thread !== previous[index]);
+    const sameLength = listedThreads.length === previous.length;
+    previous = listedThreads;
+    if (threads.length === 0 && sameLength) return;
     // oxlint-disable-next-line effecttsgo/global-date -- Atom subscriptions run outside an Effect runtime
     const result = threadsThatWentIdle(seen, threads, new Date().toISOString());
     seen = result.seen;
     if (pending.size > 0) {
       const listed = new Set(
-        threads.map(({ environmentId, id }) => threadKey({ environmentId, threadId: id })),
+        listedThreads.map(({ environmentId, id }) => threadKey({ environmentId, threadId: id })),
       );
       for (const key of pending.keys()) {
         if (!listed.has(key) || !seen.get(key)?.eligible) remove(key);

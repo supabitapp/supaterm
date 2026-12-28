@@ -465,12 +465,25 @@ function EnvironmentDetail({ environmentId }: { readonly environmentId: Environm
                         label={name}
                         description={
                           provider.versionAdvisory?.status === "behind_latest" &&
-                          provider.versionAdvisory.latestVersion
+                          provider.versionAdvisory.latestVersion &&
+                          !providerUpdateCheckFailed(
+                            provider.versionAdvisory,
+                            provider.compatibilityAdvisory,
+                          )
                             ? gt`${{ version: installed }} · Latest ${{ latest: provider.versionAdvisory.latestVersion }}`
                             : installed
                         }
                         meta={
                           <>
+                            {providerUpdateCheckFailed(
+                              provider.versionAdvisory,
+                              provider.compatibilityAdvisory,
+                            ) ? (
+                              <Text
+                                textRole="footnote"
+                                className="text-foreground-muted"
+                              >{gt`Could not check for updates`}</Text>
+                            ) : null}
                             {provider.updateState && provider.updateState.status !== "idle" ? (
                               <Text
                                 textRole="footnote"

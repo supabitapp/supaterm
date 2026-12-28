@@ -2,7 +2,7 @@ import { ProviderDriverKind, ProviderInstanceId } from "@supaterm/contracts/prov
 import { expect } from "e2e";
 import * as Effect from "effect/Effect";
 
-import { SUPATERM_HOME } from "../e2e.config.ts";
+import { SCENARIO_HOME } from "../e2e.config.ts";
 import { SECOND_HOME, startSecondServer } from "./second-server.ts";
 import { rpcClient, runPromise, test, WEB } from "./supaterm.ts";
 
@@ -47,7 +47,7 @@ const savedProvider = (
   runPromise(
     Effect.gen(function* () {
       const client = yield* rpcClient(home, origin);
-      const settings = yield* client["server.getSettings"]({});
+      const { settings } = yield* client["server.getConfig"]({});
       return settings[key]?.instanceId ?? null;
     }).pipe(Effect.scoped),
   );
@@ -64,7 +64,7 @@ test(
     const server = startSecondServer(origin);
     try {
       const { host, token } = await server.ready;
-      await useClaudeWithoutCodex(SUPATERM_HOME, origin);
+      await useClaudeWithoutCodex(SCENARIO_HOME, origin);
       await useClaudeWithoutCodex(SECOND_HOME, host);
 
       const cleanupSwitch = screen.getByRole("switch", "Use a separate cleanup model");
@@ -86,7 +86,7 @@ test(
       await cleanupSwitch.tap();
       await expect(cleanupSwitch).toBeChecked();
       await app.screenshot("one-environment");
-      await expect.soft(await cleanupProvider(SUPATERM_HOME, origin)).toBe(claude);
+      await expect.soft(await cleanupProvider(SCENARIO_HOME, origin)).toBe(claude);
       await cleanupSwitch.tap();
       await expect(cleanupSwitch).not.toBeChecked();
 
@@ -102,7 +102,7 @@ test(
       await cleanupSwitch.tap();
       await app.screenshot("two-environments");
       await expect(cleanupSwitch).toBeChecked();
-      expect(await cleanupProvider(SUPATERM_HOME, origin)).toBe(claude);
+      expect(await cleanupProvider(SCENARIO_HOME, origin)).toBe(claude);
       expect(await cleanupProvider(SECOND_HOME, host)).toBe(claude);
 
       const writerSwitch = screen.getByRole("switch", "Use a separate source control writer model");
@@ -115,7 +115,7 @@ test(
       await app.screenshot("writer-two-environments");
       await expect(writerSwitch).toBeChecked();
       for (const [home, address] of [
-        [SUPATERM_HOME, origin],
+        [SCENARIO_HOME, origin],
         [SECOND_HOME, host],
       ] as const) {
         expect(await savedProvider(home, address, "sourceControlWriterModelSelection")).toBe(

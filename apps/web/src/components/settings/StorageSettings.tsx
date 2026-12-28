@@ -1,27 +1,16 @@
 import { SettingsGroup } from "./SettingsGroup";
-import { Button } from "../ui/button";
-import type { EnvironmentId, ThreadId } from "@supaterm/contracts/baseSchemas";
 import type { StorageCleanupSettings, WorktreeCleanupRules } from "@supaterm/contracts/settings";
-import { scopeThreadRef } from "@supaterm/client-runtime/environment";
 import { resolvePastedPath } from "@supaterm/shared/path";
 import { resolveWorktreeCleanup } from "@supaterm/shared/projectSettings";
 import { useRef, useState } from "react";
 import { useAtomValue } from "@effect/atom-react";
-import { Link } from "@tanstack/react-router";
 import {
   isAtomCommandInterrupted,
   atomCommandFailureMessage,
 } from "@supaterm/client-runtime/state/runtime";
-import { visibleLinkedThreads } from "@supaterm/client-runtime/state/threads";
 import { formatBytes } from "../../lib/formatBytes";
 import { environmentAtomList, environmentIdsKey } from "../../state/environmentAtomList";
-import { useAnyEnvironmentHiding, useEnvironmentThreadRefs } from "../../state/entities";
-import { orchestrationEnvironment } from "../../state/orchestration";
-import { useEnvironmentQuery } from "../../state/query";
 import { serverEnvironment } from "../../state/server";
-import { environmentThreadShells } from "../../state/threads";
-import { useThreadTitle } from "../../state/threadTitles";
-import { buildThreadRouteParams } from "../../threadRoutes";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { formatRelativeTimeLabel } from "@supaterm/client-runtime/relative-time";
 import { useNowMinute } from "../../hooks/useNowMinute";
@@ -373,6 +362,7 @@ function CleanupSection() {
     const report = query?.report ?? null;
     return {
       environment,
+      environmentId: environment.environmentId,
       report,
       label: settingsScopeEnvironmentLabel(environment, connectedEnvironments),
       description: report
@@ -421,7 +411,7 @@ function CleanupSection() {
     <SettingsSection id="storage-cleanup" title={gt`Cleanup`} variant="plain">
       <SettingsGroup>
         <SettingsRow
-          {...setting("storage-delete-now")}
+          {...searchableSetting("storage-delete-now")}
           description={
             <span>
               {!hasRules
@@ -435,14 +425,16 @@ function CleanupSection() {
             </span>
           }
           control={
-            <Button
-              variant="outline"
+            <InlineConfirmButton
               size="sm"
+              variant="outline"
               disabled={pending || !hasRules || !state.some((entry) => entry.allowed)}
-              onClick={() => void deleteNow()}
-            >
-              {pending ? gt`Deleting…` : gt`Delete now`}
-            </Button>
+              label={pending ? gt`Deleting…` : gt`Delete now`}
+              confirmLabel={gt`Confirm delete`}
+              tooltip={gt`Run the cleanup rules now`}
+              confirmTooltip={gt`Click again to delete everything the cleanup rules match. Removed worktrees and files can't be restored.`}
+              onConfirm={() => void deleteNow()}
+            />
           }
         />
       </SettingsGroup>

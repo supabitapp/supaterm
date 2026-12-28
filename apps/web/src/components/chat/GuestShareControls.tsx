@@ -40,7 +40,7 @@ import { useOrchestrationCommand } from "~/state/use-orchestration-command";
 import { DialogWindow } from "../DialogWindow";
 import { Alert, AlertDescription } from "../ui/alert";
 import { showAnchoredCopyErrorToast } from "../ui/anchoredCopyToast";
-import { Button, InlineButton } from "../ui/button";
+import { Button } from "../ui/button";
 import {
   Dialog,
   DialogDescription,
@@ -319,21 +319,7 @@ export function GuestShareIndicator({ threadRef }: { readonly threadRef: ScopedT
   return (
     <div className="flex shrink-0 items-center gap-2 text-muted-foreground text-xs">
       <GuestShareStatus key={share.id} threadRef={threadRef} share={share} />
-      <InlineButton
-        tone="muted"
-        touchTarget="padded"
-        disabled={closing}
-        onClick={async () => {
-          setClosing(true);
-          await closeGuestShare({
-            environmentId: threadRef.environmentId,
-            input: { threadId: threadRef.threadId },
-          });
-          setClosing(false);
-        }}
-      >
-        <T>Turn off link</T>
-      </InlineButton>
+      <StopSharingButton threadRef={threadRef} shareId={share.id} />
     </div>
   );
 }

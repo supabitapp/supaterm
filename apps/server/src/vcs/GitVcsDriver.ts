@@ -3702,28 +3702,32 @@ export const makeVcsDriverShape = Effect.fn("makeGitVcsDriverShape")(function* (
         });
       }
 
-      const { tracked, config } = yield* Effect.all(
-        {
-          tracked: execute({
-            operation,
-            cwd: input.cwd,
-            args: ["ls-files", "--cached", `--with-tree=${commitOid}`, "-z", "--", ...scope],
-            maxOutputBytes: 1,
-            outputMode: "truncate",
-          }),
-          config:
-            prepared === undefined ? readRestoreConfig(operation, input.cwd) : Effect.undefined,
-        },
-        { concurrency: "unbounded" },
-      );
-      const { sparseCheckout = false, ignoreCase = false } = prepared ?? config ?? {};
+      const config = prepared ?? (yield* readRestoreConfig(operation, input.cwd));
+      const { sparseCheckout, ignoreCase } = config;
+      const tracked = yield* execute({
+        operation,
+        cwd: input.cwd,
+        args: [
+          "ls-files",
+          "--cached",
+          `--with-tree=${commitOid}`,
+          ...(ignoreCase ? ["-t"] : []),
+          "-z",
+          "--",
+          ...scope,
+        ],
+        ...(ignoreCase ? {} : { maxOutputBytes: 1, outputMode: "truncate" as const }),
+      });
       const ignoreRulesInWorkspace =
         prepared?.ignoreRulesInWorkspace ??
-        (yield* hasIgnoreRulesInWorkspace(input.cwd, config?.excludesFile));
+        (yield* hasIgnoreRulesInWorkspace(
+          input.cwd,
+          "excludesFile" in config ? config.excludesFile : undefined,
+        ));
 
       // An empty index and checkpoint have nothing for git restore's pathspec to match. The byte
       // that is kept decodes to "" when it starts a longer character, so ask whether more was cut.
-      if (tracked.stdoutTruncated) {
+      if (tracked.stdoutTruncated || tracked.stdout.length > 0) {
         const restore = [...longPaths, "restore", "--source", commitOid, "--worktree", "--staged"];
         // restore leaves skip-worktree paths alone. Outside a sparse checkout every such bit was
         // set by hand and capture recorded the file, so override them all.

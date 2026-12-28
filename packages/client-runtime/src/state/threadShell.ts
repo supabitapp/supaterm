@@ -514,6 +514,7 @@ export function createEnvironmentThreadShellAtoms(input: {
       readonly request: PendingSubagentRequest | null;
       readonly remote: boolean;
       readonly connectionPhase: EnvironmentConnectionPhase | undefined;
+      readonly nested: number;
       readonly value: EnvironmentThreadShell;
     }
   >();
@@ -530,18 +531,27 @@ export function createEnvironmentThreadShellAtoms(input: {
       remoteWork !== undefined &&
       remoteWork.size > 0 &&
       remoteWork.has(threadKey({ environmentId, threadId: thread.id }));
+    const nested = nestedSubagents?.get(threadKey({ environmentId, threadId: thread.id })) ?? 0;
     const last = lastScoped.get(thread);
     if (
       last !== undefined &&
       last.environmentId === environmentId &&
       last.request === request &&
       last.remote === remote &&
+      last.nested === nested &&
       last.connectionPhase === connectionPhase
     ) {
       return last.value;
     }
-    const value = presentScopedThread(environmentId, thread, request, remote, connectionPhase);
-    lastScoped.set(thread, { environmentId, request, remote, connectionPhase, value });
+    const value = presentScopedThread(
+      environmentId,
+      thread,
+      request,
+      remote,
+      connectionPhase,
+      nested,
+    );
+    lastScoped.set(thread, { environmentId, request, remote, connectionPhase, nested, value });
     return value;
   };
   const presentScopedThread = (
@@ -550,13 +560,13 @@ export function createEnvironmentThreadShellAtoms(input: {
     request: PendingSubagentRequest | null,
     remote: boolean,
     connectionPhase: EnvironmentConnectionPhase | undefined,
+    nested: number,
   ): EnvironmentThreadShell => {
     let byEnvironment = scopedThreads.get(thread);
     if (byEnvironment === undefined) {
       byEnvironment = new Map();
       scopedThreads.set(thread, byEnvironment);
     }
-    const nested = nestedSubagents?.get(threadKey({ environmentId, threadId: thread.id })) ?? 0;
     const key = `${environmentId}:${request ?? ""}:${connectionPhase ?? ""}:${remote}:${nested}`;
     let value = byEnvironment.get(key);
     if (value === undefined) {

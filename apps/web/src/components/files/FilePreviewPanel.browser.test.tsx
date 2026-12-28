@@ -1780,6 +1780,7 @@ describe("source file highlight quoting", () => {
 it("saves every file selected in the explorer and carries on past one that fails", async () => {
   using _settings = setup();
   localStorage.setItem("supaterm.fileExplorerOpen", "true");
+  state.draftFileDownloads = true;
   state.file = { relativePath: "a.txt", contents: "a\n", byteLength: 2, truncated: false };
   await using screen = await render(filePreview("a.txt", null, null));
   const realFetch = globalThis.fetch;

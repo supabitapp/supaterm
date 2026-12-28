@@ -7,9 +7,7 @@ import {
   type ThreadSyncPhase,
 } from "@supaterm/client-runtime/state/threads";
 
-import { observeResize } from "~/lib/observeResize";
 import { threadSyncLabel } from "../../threadSync";
-import type { ThreadSyncPhase } from "@supaterm/client-runtime/state/threads";
 import { ThreadStatusIcon, threadStatusLineClassName } from "./ThreadStatusLine";
 import { cn } from "~/lib/utils";
 import { useGT, useMessages } from "gt-react";

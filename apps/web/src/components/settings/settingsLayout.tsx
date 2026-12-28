@@ -330,12 +330,7 @@ export function SettingsUnavailableGroup({
         <InfoIcon className="mt-0.5 size-3.5 shrink-0 text-warning" />
         <p>{message}</p>
       </div>
-      <div
-        className={cn(
-          SETTINGS_ROW_DIVIDERS,
-          "*:border-t *:border-border/50 dark:*:border-white/8 [&_h3]:opacity-64 [&_p]:opacity-64 [&>[data-slot=settings-row]]:rounded-none",
-        )}
-      >
+      <div className={cn(SETTINGS_ROW_DIVIDERS, "[&_h3]:opacity-64 [&_p]:opacity-64")}>
         {children}
       </div>
     </div>

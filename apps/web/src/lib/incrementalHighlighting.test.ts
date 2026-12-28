@@ -3,11 +3,6 @@ import { disposeHighlighter, getSharedHighlighter, type DiffsHighlighter } from 
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vite-plus/test";
 
 import { createIncrementalHighlightedDocument } from "./incrementalHighlighting";
-const highlighterOptions = {
-  langs: Object.keys(samples) as Array<keyof typeof samples>,
-  themes: ["pierre-dark", "pierre-light"],
-};
-
 const samples = {
   typescript: "/* multi\nline comment */\nconst x = `template\n${1 + 2}`;\nconst re = /abc/;\n",
   python: '#!/usr/bin/python\nx = """multi\nline"""\nprint(x)\n',
@@ -22,6 +17,11 @@ const samples = {
   css: '/* comment\n continued */\np::before {\n content: "text";\n}\n',
   sql: "SELECT 'multi\nline'\nFROM table_name;\n",
 } as const;
+
+const highlighterOptions = {
+  langs: Object.keys(samples) as Array<keyof typeof samples>,
+  themes: ["pierre-dark", "pierre-light"],
+};
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -99,7 +99,7 @@ describe.each(["highlights", "shiki-wasm"] as const)(
       }
     });
 
-    it("releases the tokenizer and rebuilds a disposed document", () => {
+    it("releases the tokenizer and rebuilds a changed document after disposal", () => {
       const createTokenizer = vi.spyOn(highlighter, "createStreamTokenizer");
       const highlight = createIncrementalHighlightedDocument(
         highlighter,
@@ -113,8 +113,9 @@ describe.each(["highlights", "shiki-wasm"] as const)(
       highlight.dispose();
       highlight.dispose();
       expect(dispose).toHaveBeenCalledTimes(1);
-      expect(toHtml(highlight(code))).toBe(
-        highlighter.codeToHtml(code, { lang: "typescript", theme: "pierre-dark" }),
+      const changed = code + "const fresh = 1;";
+      expect(toHtml(highlight(changed))).toBe(
+        highlighter.codeToHtml(changed, { lang: "typescript", theme: "pierre-dark" }),
       );
       expect(createTokenizer).toHaveBeenCalledTimes(2);
       highlight.dispose();

@@ -316,7 +316,7 @@ function SharePairingLink({
 }) {
   const gt = useGT();
   const messages = useMessages();
-  const { canRead, snapshot, error } = useEnvironmentAccess(environmentId);
+  const { canRead, connected, snapshot, error } = useEnvironmentAccess(environmentId);
   const options = usePairingShareOptions(environmentId, created.credential, created.relay);
   const [optionId, setOptionId] = useState<string | null>(null);
   const option = selectPairingShareOption(options, optionId, null);
@@ -358,7 +358,7 @@ function SharePairingLink({
           )}
         </>
       )}
-      {canRead && error === null ? null : (
+      {canRead && connected && error === null ? null : (
         <SettingsNote>
           {option === null
             ? gt`This connection cannot see when the code is used or revoked, so it may already have stopped working.`

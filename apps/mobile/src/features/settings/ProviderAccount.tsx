@@ -16,8 +16,6 @@ import {
   isProviderSignInActive,
   plaintextStorageQuestion,
   providerAccountHasContent,
-  providerAccountStatus,
-  providerNames,
   providerSignOutBlocked,
   providerSignOutNote,
   providerUsesCredentials,
@@ -161,7 +159,8 @@ export function ProviderAccount({
   const interaction = state?.interaction;
   const draftId = `${state?.flowId ?? ""}:${interaction?.id ?? ""}`;
   const values = draft.id === draftId ? draft.values : {};
-  const active = isProviderSignInActive(state);
+  const active = state !== null && isProviderSignInActive(state);
+  const signOutBlocked = active ? null : providerSignOutBlocked(provider);
   const signedIn = isProviderSignedIn(provider, state);
   const signOutOfAgent = canSignOutOfAcpAgent(provider);
   const canSignOut =
@@ -186,9 +185,7 @@ export function ProviderAccount({
     !choosingMethod &&
     !loading &&
     !auth.error;
-  const usesCredentials =
-    provider.driver === "antigravity" &&
-    (provider.auth.type === "gemini-api-key" || provider.auth.type === "agent-platform");
+  const usesCredentials = providerUsesCredentials(provider);
   const methods = signInChoices(state?.methods ?? []);
   const hasSavedAccounts = savedChatGptAccounts(methods).length > 0;
   const signInHint = chatGptSignInHint(state, requestedMethod);
@@ -433,22 +430,15 @@ export function ProviderAccount({
     ...(choosingMethod && !active
       ? [
           {
-            id: "change",
-            title: gt`Switch account`,
-            image: "person.crop.circle",
-            attributes: { disabled: signInDisabled },
-            ...(methodActions.length > 1
-              ? {
-                  subactions: methodActions.map((action) => ({
-                    ...action,
-                    attributes: { disabled: signInDisabled },
-                  })),
-                }
-              : {}),
+            id: "cancel-choice",
+            label: gt`Cancel`,
+            accessibilityLabel: gt`Cancel ${{ provider: name }} sign-in`,
+            primary: true,
+            onPress: () => setChoosingMethod(false),
           },
         ]
       : []),
-    ...(showSignIn || signOutBlocked !== null
+    ...(showSignIn
       ? [
           {
             id: "sign-in",
@@ -517,7 +507,7 @@ export function ProviderAccount({
           },
         ]
       : []),
-    ...(canSignOut
+    ...(canSignOut || signOutBlocked !== null
       ? [
           {
             id: "sign-out",
@@ -555,6 +545,17 @@ export function ProviderAccount({
   const showsCallback =
     Boolean(url) && (interaction?.type === "browser" ? interaction.acceptsCallback : !interaction);
   const callbackReady = Boolean(values.callback?.trim());
+  if (
+    !always &&
+    failure === null &&
+    install === null &&
+    !agentAction &&
+    !canSignOut &&
+    !signOutBlocked &&
+    !providerAccountHasContent(provider, state) &&
+    signInKey === null
+  )
+    return null;
   const answersInteraction =
     interaction?.type === "terminal" || interaction?.type === "credentials";
   return (
@@ -596,7 +597,7 @@ export function ProviderAccount({
         <Progress
           className="pr-4 pb-3 pl-13"
           percent={install.percent ?? undefined}
-          label={gt`Installing ${{ provider: program }}`}
+          label={gt`Installing ${{ provider: providerName }}`}
         />
       ) : null}
       {agentAction ? (
@@ -834,15 +835,11 @@ function ProviderAccountRow({
 }
 function ProviderStatusLine({
   name,
-  program,
   status,
   email,
   live,
 }: {
-  /** Null where the page is about this provider, and so says its name. */
-  readonly name: string | null;
-  /** What it runs, when its own name doesn't say. */
-  readonly program: string | null;
+  readonly name: string;
   readonly status: string;
   readonly email?: string | undefined;
   readonly live?: boolean;
@@ -850,23 +847,13 @@ function ProviderStatusLine({
   return (
     <View className="flex-row items-center gap-1.5">
       <Text
-        accessibilityLiveRegion={name === null ? "polite" : "none"}
-        textRole="body"
-        className="text-foreground"
-        numberOfLines={name === null ? 2 : 1}
+        accessibilityLiveRegion={live ? "polite" : undefined}
+        textRole="footnote"
+        numberOfLines={email ? 1 : undefined}
+        className={cn(email ? "shrink-0" : "flex-1", "text-foreground-muted")}
       >
-        {name ?? says}
+        {status}
       </Text>
-      {under ? (
-        <Text
-          accessibilityLiveRegion={name === null ? "none" : "polite"}
-          textRole="footnote"
-          className="text-foreground-muted"
-          numberOfLines={email ? 1 : 2}
-        >
-          {under}
-        </Text>
-      ) : null}
       {email ? (
         <ProviderAccountEmail key={email} name={name} status={status} email={email} />
       ) : null}
@@ -887,9 +874,7 @@ function ProviderAccountEmail({
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={[name, program, status, revealed ? email : null]
-        .filter(Boolean)
-        .join(", ")}
+      accessibilityLabel={[name, status, revealed ? email : null].filter(Boolean).join(", ")}
       accessibilityHint={revealed ? gt`Hides the account email` : gt`Reveals the account email`}
       hitSlop={{ top: 14, bottom: 15, left: 8, right: 8 }}
       onPress={() => setRevealed((value) => !value)}

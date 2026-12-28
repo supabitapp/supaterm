@@ -6,7 +6,6 @@ import {
   type WorktreeSetupSnapshot,
   type WorktreeSetupStage,
 } from "@supaterm/contracts/worktreeSetup";
-import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
 import { worktreeSetupStageLabel } from "@supaterm/client-runtime/contract-labels";
 import {
   worktreeSetupAgentStarted,
@@ -163,12 +162,11 @@ function WorktreeSetupHeaderCard(
         />
       </View>
       <View className="pt-1 pb-2">
-        <SetupStages snapshot={snapshot} compact />
+        <SetupStages environmentId={props.environmentId} snapshot={snapshot} compact />
         {slow && !turnStarted && onSkip ? (
           <Animated.View entering={FadeIn.duration(140)} className="ml-8 flex-row pt-2">
             <Button
               label={skip === "script" ? gt`Skip script` : gt`Skip worktree`}
-              environmentId={props.environmentId}
               accessibilityHint={
                 skip === "script"
                   ? gt`Stops the setup script and starts the agent`
@@ -184,9 +182,11 @@ function WorktreeSetupHeaderCard(
 }
 
 function SetupStages({
+  environmentId,
   snapshot,
   compact = false,
 }: {
+  environmentId: EnvironmentId;
   snapshot: WorktreeSetupSnapshot;
   compact?: boolean;
 }) {
@@ -195,6 +195,7 @@ function SetupStages({
     .map((stage) => (
       <View key={stage.id}>
         <StageRow
+          environmentId={environmentId}
           stage={stage}
           scriptName={snapshot.setupScript?.name ?? null}
           setupEndedAt={snapshot.endedAt}
@@ -247,7 +248,9 @@ export function WorktreeSetupFoldChip(props: WorktreeSetupCardProps & SetupDetai
  * Setup that ended after the agent took the turn, as one row under the prompt, like web's
  * collapsed summary. Tapping it opens the details.
  */
-function WorktreeSetupSummaryRow(props: WorktreeSetupCardProps & SetupDetailsControl) {
+function WorktreeSetupSummaryRow(
+  props: WorktreeSetupCardProps & SetupDetailsControl & { readonly environmentId: EnvironmentId },
+) {
   const gt = useGT();
   const { snapshot } = props;
   const label =
@@ -353,6 +356,7 @@ export function WorktreeSetupDetails({
   snapshot,
   onClose,
 }: {
+  readonly environmentId: EnvironmentId;
   readonly snapshot: WorktreeSetupSnapshot;
   readonly onClose: () => void;
 }) {

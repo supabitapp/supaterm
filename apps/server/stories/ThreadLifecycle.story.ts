@@ -237,7 +237,7 @@ describe("Spec: Thread Lifecycle (Done and Archive)", () => {
       Story.when(Thread.send(t1, "third report")),
       Story.turnStarts(t1, "third report"),
       ...report,
-      Story.when(Thread.settle(t1)),
+      Story.when(Thread.markDone(t1)),
       Story.call(Provider.unloadThread, { threadId: t1 }),
       Story.succeed(Provider.unloadThread),
       Story.advance("1 minute"),

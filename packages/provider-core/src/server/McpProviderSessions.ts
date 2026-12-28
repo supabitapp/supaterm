@@ -89,7 +89,7 @@ const stillLoads = (
   name: string,
   definedBy: StartupFailure["definedBy"],
 ): boolean => {
-  if (definedBy === "agent") return !isAgentMcpServerOff(settings, name);
+  if (definedBy === "agent") return !isAgentMcpServerOff(settings, name, project?.id ?? null);
   const projectId = project?.id ?? null;
   const projectOwns =
     projectId !== null &&

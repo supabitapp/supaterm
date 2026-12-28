@@ -14,15 +14,22 @@ import type { UsageRecord } from "@supaterm/provider-core/server/usage";
 import { TEST_FORMAT_MAP } from "./usageTestFormats.ts";
 import { initialCodexScanState, parseCodexLine } from "../provider/Drivers/codexUsage.ts";
 
-function decodeText(text: string, formats: typeof TEST_FORMAT_MAP) {
-  const steps = readScanCacheDocument(Buffer.from(text), formats);
+function decodeText(
+  text: string,
+  formats: typeof TEST_FORMAT_MAP,
+  pool?: Map<string, UsageRecord>,
+) {
+  const steps = readScanCacheDocument(Buffer.from(text), formats, pool);
   let step = steps.next();
   while (!step.done) step = steps.next();
   return step.value;
 }
 
-const decodeScanCache = (document: unknown, formats: typeof TEST_FORMAT_MAP) =>
-  decodeText(JSON.stringify(document), formats).files;
+const decodeScanCache = (
+  document: unknown,
+  formats: typeof TEST_FORMAT_MAP,
+  pool?: Map<string, UsageRecord>,
+) => decodeText(JSON.stringify(document), formats, pool).files;
 
 const parse = (parts: Iterable<string>) => JSON.parse([...parts].join(""));
 

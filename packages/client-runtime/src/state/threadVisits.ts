@@ -1,6 +1,9 @@
 import type { EnvironmentId, ThreadId } from "@supaterm/contracts/baseSchemas";
 import type { ScopedThreadRef } from "@supaterm/contracts/environment";
-import { latestResultCompletedAt } from "@supaterm/contracts/orchestrationV2";
+import {
+  latestResultCompletedAt,
+  type OrchestrationV2ThreadShell,
+} from "@supaterm/contracts/orchestrationV2";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
@@ -41,7 +44,14 @@ interface VisitedShell {
   readonly lastVisitedAt?: string | null | undefined;
   readonly opens?: { readonly openedAt: number } | null | undefined;
   readonly latestRun: { readonly completedAt: string | null } | null;
-  readonly source?: Parameters<typeof latestResultCompletedAt>[0] | undefined;
+  readonly source?:
+    | (Parameters<typeof latestResultCompletedAt>[0] & {
+        readonly pendingRuntimeRequest: Pick<
+          NonNullable<OrchestrationV2ThreadShell["pendingRuntimeRequest"]>,
+          "createdAt"
+        > | null;
+      })
+    | undefined;
   /**
    * When a wake the user is looking at took effect. Any wake newer than
    * `lastVisitedAt` bypasses the streaming throttle (and advances the watermark

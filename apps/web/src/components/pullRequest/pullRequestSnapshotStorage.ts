@@ -2,8 +2,6 @@ import { sourceControlClients } from "@supaterm/client-runtime/source-control-cl
 import { PullRequestDetail } from "@supaterm/contracts/pullRequest";
 import * as Schema from "effect/Schema";
 
-export const UNDATED_PULL_REQUEST_UPDATED_AT = "1970-01-01T00:00:00.000Z";
-
 export interface PullRequestSnapshotStorage {
   getItem(key: string): string | null;
   setItem(key: string, value: string): void;

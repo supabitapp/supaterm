@@ -25,7 +25,7 @@ import { presentThreadShell } from "./models.ts";
 import { applyShellStreamEvent } from "./shellReducer.ts";
 import { canSnooze, effectiveSnoozed } from "./threadSnooze.ts";
 import { isThreadWorking } from "./threadInbox.ts";
-import { resolveThreadRowStatus } from "./threadRowStatus.ts";
+import { resolveThreadRowShownStatus, resolveThreadRowStatus } from "./threadRowStatus.ts";
 import {
   childThreadInputsTitle,
   createEnvironmentThreadShellAtoms,
@@ -566,7 +566,7 @@ describe("v2 thread shell lists", () => {
           threads: [{ ...thread, lastVisitedAt }],
         });
         const row = registry.get(threads.threadShellAtom({ environmentId, threadId: shell.id }))!;
-        expect(resolveThreadListRowStatus(row)).toBe(status);
+        expect(resolveThreadRowShownStatus(row)).toBe(status);
         expect(isThreadWorking(row)).toBe(status !== "action");
       }
     }

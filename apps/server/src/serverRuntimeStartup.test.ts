@@ -6,7 +6,6 @@ import { ORCHESTRATION_PROTOCOL_VERSION } from "@supaterm/contracts/environment"
 import { GitCommandError } from "@supaterm/contracts/git";
 import { ProviderInstanceId, ProviderDriverKind } from "@supaterm/contracts/providerInstance";
 import type { ServerLifecycleStreamEvent } from "@supaterm/contracts/server";
-import type { ServerProvider } from "@supaterm/contracts/server";
 import { DEFAULT_SERVER_SETTINGS } from "@supaterm/contracts/settings";
 import { DEFAULT_SIGNAL_EXPORT } from "@supaterm/shared/observability";
 import * as OtelEnvironment from "@supaterm/shared/otelEnvironment";
@@ -55,6 +54,7 @@ import * as ServerLifecycleEvents from "./serverLifecycleEvents.ts";
 import * as ServerSettings from "./serverSettings.ts";
 
 it.effect.each([
+  "hidden-default",
   "disabled-codex",
   "disabled-default",
   "launch-failure",
@@ -66,6 +66,7 @@ it.effect.each([
     const instanceId = ProviderInstanceId.make(
       scenario === "disabled-default" ? "custom" : "codex",
     );
+    const launched: Array<ThreadLaunch.ThreadLaunchInput["modelSelection"]> = [];
     const events: ServerLifecycleStreamEvent[] = [];
     const recovery = {
       terminalizedRuns: 0,
@@ -111,6 +112,36 @@ it.effect.each([
         autoBootstrapProjectFromCwd: true,
       }),
       Layer.mock(Keybindings.Keybindings)({ start: Effect.void }),
+      Layer.mock(ManagedProjectFolders.ManagedProjectFolders)({
+        namedProjectsRoot: "/unused",
+        relocateScratchProject: Effect.void,
+      }),
+      Layer.mock(ProviderRegistry.ProviderRegistry)({
+        getProviders: Effect.succeed(
+          scenario === "hidden-default"
+            ? [
+                {
+                  instanceId,
+                  driver: ProviderDriverKind.make("codex"),
+                  enabled: true,
+                  installed: true,
+                  status: "ready",
+                  version: null,
+                  auth: { status: "authenticated" },
+                  checkedAt: "2026-01-01T00:00:00Z",
+                  models: ["hidden", "shown"].map((slug) => ({
+                    slug,
+                    name: slug,
+                    isCustom: false,
+                    capabilities: null,
+                  })),
+                  slashCommands: [],
+                  skills: [],
+                },
+              ]
+            : [],
+        ),
+      }),
       Layer.mock(ProviderRuntimeRecovery.ProviderRuntimeRecoveryService)({
         recover: Effect.succeed(recovery),
         prepareForShutdown: Effect.void,
@@ -135,10 +166,18 @@ it.effect.each([
           ...DEFAULT_SERVER_SETTINGS,
           defaultModelSelection:
             scenario === "disabled-default" ? { instanceId, model: "custom-model" } : null,
+          ...(scenario === "hidden-default"
+            ? {
+                defaultModelSelection: { instanceId, model: "hidden" },
+                providerModelPreferences: {
+                  [instanceId]: { hiddenModels: ["hidden"], modelOrder: [] },
+                },
+              }
+            : {}),
           providerInstances: {
             [instanceId]: {
               driver: ProviderDriverKind.make("codex"),
-              enabled: false,
+              enabled: scenario === "hidden-default",
               config: {},
             },
           },
@@ -192,6 +231,7 @@ it.effect.each([
       }),
       Layer.mock(ThreadLaunch.ThreadLaunchService)({
         launch: (input) => {
+          launched.push(input.modelSelection);
           assert.equal(input.modelSelection.instanceId, instanceId);
           return scenario === "launch-failure"
             ? Effect.fail(
@@ -229,6 +269,8 @@ it.effect.each([
       yield* startup.markHttpListening;
       const ready = yield* Effect.exit(startup.awaitCommandReady);
       assert.equal(Exit.isSuccess(ready), scenario !== "project-failure");
+      if (scenario === "hidden-default")
+        assert.deepEqual(launched, [{ instanceId, model: "shown" }]);
       const welcome = events.find((event) => event.type === "welcome");
       if (scenario === "project-failure") {
         assert.isUndefined(welcome);
@@ -252,63 +294,6 @@ it.effect.each([
       Effect.provideService(ServerActivation, Effect.never),
     );
   }).pipe(Effect.provide(NodeServices.layer)),
-);
-
-it.effect("starts the bootstrap thread on a visible model when the default is hidden", () =>
-  Effect.gen(function* () {
-    const fs = yield* FileSystem.FileSystem;
-    const cwd = yield* fs.makeTempDirectoryScoped({ prefix: "supaterm-startup-hidden-default-" });
-    const instanceId = ProviderInstanceId.make("codex");
-    const launched: Array<ThreadLaunch.ThreadLaunchInput["modelSelection"]> = [];
-    const dependencies = layerStartupDependencies({
-      cwd,
-      config: { autoBootstrapProjectFromCwd: true },
-      settings: {
-        defaultModelSelection: { instanceId, model: "hidden" },
-        providerModelPreferences: { [instanceId]: { hiddenModels: ["hidden"], modelOrder: [] } },
-      },
-      providers: [
-        {
-          instanceId,
-          driver: ProviderDriverKind.make("codex"),
-          enabled: true,
-          installed: true,
-          status: "ready",
-          version: null,
-          auth: { status: "authenticated" },
-          checkedAt: "2026-01-01T00:00:00Z",
-          models: ["hidden", "shown"].map((slug) => ({
-            slug,
-            name: slug,
-            isCustom: false,
-            capabilities: null,
-          })),
-          slashCommands: [],
-          skills: [],
-        },
-      ],
-      launchThread: (input) => {
-        launched.push(input.modelSelection);
-        return Effect.fail(
-          new ThreadManagement.ThreadManagementProviderInstanceDisabledError({
-            projectId: input.projectId,
-            instanceId,
-          }),
-        );
-      },
-    });
-    yield* Effect.gen(function* () {
-      const startup = yield* ServerRuntimeStartup.ServerRuntimeStartup;
-      yield* startup.markHttpListening;
-      yield* startup.awaitCommandReady;
-    }).pipe(
-      Effect.provide(
-        ServerRuntimeStartup.layerWithOptions().pipe(Layer.provideMerge(dependencies)),
-      ),
-      Effect.provideService(ServerActivation, Effect.never),
-    );
-    assert.deepEqual(launched, [{ instanceId, model: "shown" }]);
-  }),
 );
 
 it.effect("queues commands until startup signals readiness", () =>
@@ -505,6 +490,11 @@ it.effect("parks automatic pull until activation without delaying command readin
         autoBootstrapProjectFromCwd: false,
       }),
       Layer.mock(Keybindings.Keybindings)({ start: Effect.void }),
+      Layer.mock(ManagedProjectFolders.ManagedProjectFolders)({
+        namedProjectsRoot: "/unused",
+        relocateScratchProject: Effect.void,
+      }),
+      Layer.mock(ProviderRegistry.ProviderRegistry)({ getProviders: Effect.succeed([]) }),
       Layer.mock(ProviderRuntimeRecovery.ProviderRuntimeRecoveryService)({
         recover: Effect.succeed(recovery),
         prepareForShutdown: Effect.void,

@@ -318,6 +318,9 @@ const makeMac = Effect.gen(function* () {
 
   return {
     ...AgentScope.defaultValue(),
+    watchWorkers: yield* MacAgentWorkers.makeWithRecovery(
+      (yield* ServerConfig.ServerConfig).stateDir,
+    ),
     processes: {
       roots,
       register(pid, agent, threadId) {
@@ -355,26 +358,7 @@ const makeMac = Effect.gen(function* () {
 export const make = Effect.gen(function* () {
   const platform = yield* HostProcess.Platform;
   if (platform === "win32") return makeWindows();
-  if (platform === "darwin") {
-    const clock = yield* Clock.Clock;
-    const roots = new Map<number, AgentProcess>();
-    return {
-      ...AgentScope.defaultValue(),
-      watchWorkers: yield* MacAgentWorkers.makeWithRecovery(
-        (yield* ServerConfig.ServerConfig).stateDir,
-      ),
-      processes: {
-        roots,
-        register(pid, agent, threadId) {
-          const entry = { agent, threadId, registeredAt: clock.currentTimeMillisUnsafe() };
-          roots.set(pid, entry);
-          return () => {
-            if (roots.get(pid) === entry) roots.delete(pid);
-          };
-        },
-      },
-    } satisfies AgentScopeShape;
-  }
+  if (platform === "darwin") return yield* makeMac;
   if (platform !== "linux") return AgentScope.defaultValue();
 
   const runner = yield* ProcessRunner.ProcessRunner;

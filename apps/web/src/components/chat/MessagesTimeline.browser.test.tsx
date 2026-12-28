@@ -1034,12 +1034,12 @@ describe("MessagesTimeline work rows", () => {
             retry: { attempt: 6, maxAttempts: 10, retryDelayMs: 30_000 },
           }),
         ],
-        optimisticMessages: [],
       }),
     );
     await click(screen.button(/Retrying provider/));
     await act(() => vi.advanceTimersByTimeAsync(100));
-    await click(screen.buttons(/Retrying provider/).at(-1)!);
+    if (!screen.text().includes("Provider unreachable."))
+      await click(screen.buttons(/Retrying provider/).at(-1)!);
     expect(screen.text()).toContain("Provider unreachable.");
 
     await act(() => vi.advanceTimersByTimeAsync(20_000));

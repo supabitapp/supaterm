@@ -413,7 +413,7 @@ it("shows the matching child agent details and refreshes them when the agent set
   expect(text()).not.toContain("Checker");
   await click(sectionToggle(false));
   expect(text()).toContain("Checker");
-  expect(text()).toContain("2m 15s");
+  expect(text()).toMatch(/Checker 2m$/);
   expect(text()).not.toContain("(1)");
   expect(text()).not.toContain("running");
   expect(text()).not.toContain("Worker");

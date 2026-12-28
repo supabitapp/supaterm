@@ -882,7 +882,7 @@ describe("DesktopUpdates", () => {
   // regression: #20103 Squirrel.Mac renamed the app on a channel switch and could not relaunch it
   it.effect("keeps the installed macOS app name when installing an update", () => {
     const harness = makeHarness();
-    const statePath = `/tmp/supaterm-desktop-updates-home-${process.pid}/Library/Caches/com.supaterm.supaterm.ShipIt/ShipItState.plist`;
+    const statePath = `/tmp/supaterm-desktop-updates-home-${process.pid}/Library/Caches/com.supaterm.desktop.ShipIt/ShipItState.plist`;
     const staged = {
       targetBundleURL: "file:///Applications/Supaterm%20Code%20(Nightly).app/",
       launchAfterInstallation: false,

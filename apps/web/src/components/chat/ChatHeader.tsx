@@ -1,3 +1,4 @@
+import { requestThreadRename } from "./threadRenameActionBus";
 import { AuthOrchestrationOperateScope } from "@supaterm/contracts/auth";
 import type { EnvironmentId, ThreadId } from "@supaterm/contracts/baseSchemas";
 import type { ScopedThreadRef } from "@supaterm/contracts/environment";
@@ -288,7 +289,7 @@ export const ChatHeader = memo(function ChatHeader({
   });
   const { openMenu: openOriginMenu } = useThreadActionMenu({
     threadRef: originThreadRef,
-    projectCwd: null,
+    onStartRename: requestThreadRename,
     canShareWithGuest: canShareOriginWithGuest,
   });
   const handleOriginContextMenu = (event: ReactMouseEvent) => {

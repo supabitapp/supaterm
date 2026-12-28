@@ -702,7 +702,7 @@ it.effect(
         this: NodeSqlite.StatementSync,
         ...params
       ) {
-        const rows = Reflect.apply(all, this, params);
+        const rows = all.call(this, ...params);
         largestRead = Math.max(largestRead, JSON.stringify(rows).length);
         return rows;
       });

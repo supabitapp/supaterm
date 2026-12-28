@@ -1643,6 +1643,14 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
 
     const latestRoutes = yield* currentRoutes;
     const activeRouteId = connectionRouteId(lease.prepared.target);
+    if (takingOver && !(yield* isUsableRoute(activeRouteId))) {
+      return {
+        _tag: "Interrupted",
+        established: false,
+        stable: false,
+        resetRetry: ignoreOffline,
+      } satisfies AttemptOutcome;
+    }
     const baseLease: ConnectedLease = { ...lease, generation: nextGeneration };
     const learner =
       options?.learnRoutes === undefined
@@ -1939,7 +1947,12 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
 
   // Registered before the fibers below so closing the scope interrupts them first.
   // A loop still running when the queue shuts down would report that as a failure.
-  yield* Effect.addFinalizer(() => Queue.shutdown(signals).pipe(Effect.andThen(clearLease)));
+  yield* Effect.addFinalizer(() =>
+    Queue.shutdown(signals).pipe(
+      Effect.andThen(clearLease),
+      Effect.andThen(Deferred.succeed(closed, undefined)),
+    ),
+  );
   // A defect in a background listener would otherwise end it for good, silently.
   // Untraced: a span here would stay open for the supervisor's whole lifetime.
   const keepRunning = Effect.fnUntraced(function* (

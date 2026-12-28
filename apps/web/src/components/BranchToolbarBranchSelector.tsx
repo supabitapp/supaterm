@@ -285,7 +285,7 @@ export function BranchToolbarBranchSelector({
           worktreePath,
         },
       }).then((result) => {
-        if (!automatic) reportSwitchFailure(result);
+        reportSwitchFailure(result);
       });
       return true;
     }
@@ -665,15 +665,9 @@ export function BranchToolbarBranchSelector({
         // The move saved this branch, and saving it again could undo a later pick.
         const saved = movesThread && nextBranchName === selectedBranchName;
         const applied =
-          (hasServerThread || isCurrentPick()) &&
-          setThreadBranch(
-            nextBranchName,
-            selectionTarget.nextWorktreePath,
-            // A failed move leaves the thread in its old checkout, which never had the new branch.
-            movesCheckout
-              ? () => setBranchHold((current) => (current === hold ? null : current))
-              : undefined,
-          );
+          saved ||
+          ((hasServerThread || isCurrentPick()) &&
+            setThreadBranch(nextBranchName, selectionTarget.nextWorktreePath));
         if (applied) {
           setBranchHold({
             branch: nextBranchName,

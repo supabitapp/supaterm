@@ -4,10 +4,12 @@ import { deliveryNotice } from "@supaterm/client-runtime/thread-outbox";
 import { useNavigation } from "@react-navigation/native";
 import {
   threadCanChangeProject,
-  type ThreadGroupDestination,
   threadCanStartHandoff,
 } from "@supaterm/client-runtime/state/peerLinks";
-import { threadGroupPinnable } from "@supaterm/client-runtime/state/thread-groups";
+import {
+  threadGroupPinnable,
+  type ThreadGroupDestination,
+} from "@supaterm/client-runtime/state/thread-groups";
 
 import * as Dialog from "../../components/ui/Dialog";
 import type { ThreadRowProviderInstance } from "./thread-provider-instance";
@@ -2136,7 +2138,9 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
           : "opacity-60",
     projectDisplayName: props.projectDisplayName,
     projectIconFallbacks,
-    branch: thread.branch,
+    branch:
+      thread.branch ||
+      (!props.project?.isScratch && thread.worktreePath?.trim() ? gt`Detached HEAD` : null),
     issues: thread.issues,
     pr,
     pullRequestAction:
@@ -2575,7 +2579,7 @@ export function threadRowItemNode(
         </View>
       ) : null;
     case "branch": {
-      const branchLabel = content.branch || (content.isWorktree ? m(msg("Detached HEAD")) : null);
+      const branchLabel = content.branch;
       return branchLabel ? (
         <View className="min-w-0 flex-row items-center gap-1">
           {token.form === "name" ? null : (

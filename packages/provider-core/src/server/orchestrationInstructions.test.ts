@@ -204,7 +204,6 @@ describe("Supaterm device instructions", () => {
     const quotesEnvelope = supatermAcpPromptWithInstructions({
       prompt: `${wrappedAcp}\nWhat is this?`,
       state: {
-        interactionMode: "plan",
         hasSupatermMcp: false,
         hasDeviceTools: false,
         hasBrowserTools: false,

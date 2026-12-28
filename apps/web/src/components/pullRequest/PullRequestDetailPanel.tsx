@@ -612,7 +612,7 @@ export function PullRequestDetailPanel({
   });
   // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- a clicked link lives in the panel store and selects its tab even when the panel is already mounted
   useEffect(() => {
-    // oxlint-disable-next-line react/set-state-in-effect -- link navigation selects the PR tab and commit scope
+    // oxlint-disable-next-line react/set-state-in-effect, react-doctor/no-pass-live-state-to-parent -- a new URL in the panel store requests navigation even when its tab is mounted
     followLink();
     // oxlint-disable-next-line react/exhaustive-effect-dependencies -- each clicked link is a navigation request
   }, [revealUrl, artifactsLinkPending]);
@@ -1760,7 +1760,7 @@ export function PullRequestDetailPanel({
               <PullRequestPrimaryAction
                 mergeBlockedReason={
                   mergeBlockedReason ??
-                  (primaryAction === "merge" && detail.unresolvedThreadsBlockMerge
+                  (detail.unresolvedThreadsBlockMerge
                     ? gt`Resolve all threads before merging`
                     : null)
                 }

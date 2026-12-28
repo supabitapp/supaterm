@@ -18,7 +18,10 @@ vi.mock(import("../../state/use-orchestration-command"), async (importOriginal) 
     }) as never,
 }));
 vi.mock(import("~/hooks/useThreadActionMenu"), () => ({
-  useThreadActionMenu: (() => ({ openMenu, closeMenu: () => {} })) as never,
+  useThreadActionMenu: (({ threadRef }: { threadRef: { threadId: ThreadId } | null }) => ({
+    openMenu: () => openMenu(threadRef?.threadId),
+    closeMenu: () => {},
+  })) as never,
 }));
 
 import { render } from "../../../test/render";
@@ -100,7 +103,6 @@ it("does not open the current thread's menu when the parent is right-clicked", a
       onOpenOrigin={() => {}}
       originThreadEnvironmentId={EnvironmentId.make("environment")}
       originThreadId={ThreadId.make("parent")}
-      rightPanelOpen={false}
     />,
   );
   await screen

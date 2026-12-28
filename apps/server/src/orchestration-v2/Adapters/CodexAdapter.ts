@@ -103,7 +103,6 @@ import {
 } from "@supaterm/contracts/settings";
 import { questionExpiryFields } from "@supaterm/contracts/userInputAutoDismiss";
 import { imageMimeTypeFromBytes } from "@supaterm/shared/image";
-import { userTextOfExpandedCitations } from "@supaterm/shared/assistantCitations";
 import { SKILL_MENTION_PATTERN } from "@supaterm/shared/composerInlineTokens";
 import { trackAgentProcess, AgentScope, cliMarkerEnv } from "@supaterm/shared/AgentScope";
 import * as HostProcess from "@supaterm/shared/HostProcess";
@@ -561,14 +560,6 @@ function codexItemStatus(status: "inProgress" | "completed" | "failed" | "declin
  */
 function codexSkillMentionText(text: string): string {
   return text.replace(SKILL_MENTION_PATTERN, "$1$$$2");
-}
-
-/** A skill named only in a quoted reply is not invoked. Quotes are removed only after a match. */
-function steerInvokesCodexSkill(text: string, skillNames: ReadonlySet<string>): boolean {
-  return (
-    mentionsCodexSkill(text, skillNames) &&
-    mentionsCodexSkill(userTextOfExpandedCitations(text), skillNames)
-  );
 }
 
 const BACKGROUND_COMMAND_DETAIL_COMMAND_MAX_LENGTH = 200;

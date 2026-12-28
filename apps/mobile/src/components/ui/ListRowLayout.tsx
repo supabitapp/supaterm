@@ -36,6 +36,7 @@ export function ListRowLayout({
   icon,
   leading,
   mark,
+  labelAside,
   label,
   description,
   problem,
@@ -52,6 +53,7 @@ export function ListRowLayout({
   tone = "default",
 }: Omit<ListRowContentProps, "label" | "description"> & {
   readonly label: ReactNode;
+  readonly labelAside?: ReactNode;
   readonly description?: ReactNode;
   readonly descriptionBelow?: boolean;
   readonly accessory?: ReactNode;
@@ -102,20 +104,25 @@ export function ListRowLayout({
         </View>
       ) : null}
       <View className={cn("min-w-0 flex-1", compact ? "gap-0.5" : "gap-1")}>
-        <AppText
-          textRole="body"
-          className={
-            disabled
-              ? "text-foreground-muted"
-              : tone === "danger"
-                ? "text-danger-foreground"
-                : "text-foreground"
-          }
-          numberOfLines={labelLines}
-          ellipsizeMode={labelEllipsizeMode}
-        >
-          {label}
-        </AppText>
+        <View className="flex-row items-center gap-1.5">
+          {mark}
+          <AppText
+            textRole="body"
+            className={cn(
+              "shrink",
+              disabled
+                ? "text-foreground-muted"
+                : tone === "danger"
+                  ? "text-danger-foreground"
+                  : "text-foreground",
+            )}
+            numberOfLines={labelLines}
+            ellipsizeMode={labelEllipsizeMode}
+          >
+            {label}
+          </AppText>
+          {labelAside}
+        </View>
         {descriptionBelow ? null : hint}
         {problem ? (
           <AppText

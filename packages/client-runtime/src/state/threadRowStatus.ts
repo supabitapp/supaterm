@@ -1,5 +1,9 @@
 import { isOrchestrationV2RunUnsettled } from "@supaterm/contracts/orchestrationV2";
-import { type EnvironmentThreadShell, resolveThreadConnectionStatus } from "./models.ts";
+import {
+  type EnvironmentThreadShell,
+  resolveThreadConnectionStatus,
+  hasUnseenPermissionDenial,
+} from "./models.ts";
 import { hasUnseenRunFailure } from "./threadSnooze.ts";
 
 /**
@@ -90,7 +94,12 @@ export function resolveThreadRowStatus(thread: ThreadRowStatusInput): ThreadRowS
 
 type CompletionInput = Pick<EnvironmentThreadShell, "latestRun"> & {
   readonly lastVisitedAt?: string | null | undefined;
-  readonly source?: Pick<EnvironmentThreadShell["source"], "latestRunQuiet"> | undefined;
+  readonly source?:
+    | Pick<
+        EnvironmentThreadShell["source"],
+        "latestRunQuiet" | "lastResultAt" | "latestRunPermissionDenied"
+      >
+    | undefined;
 };
 
 /** The status a row shows: a failure the user has already opened settles to ready, like Done. */
@@ -98,6 +107,7 @@ export function resolveThreadRowShownStatus(
   thread: ThreadRowStatusInput & CompletionInput,
 ): ThreadRowStatus {
   const status = resolveThreadRowStatus(thread);
+  if (status === "ready" && hasUnseenPermissionDenial(thread)) return "action";
   // A runtime failure without a failed run has nothing to date it, so it stays.
   if (status !== "failed" || thread.latestRun?.status !== "failed") return status;
   return hasUnseenRunFailure(thread) ? status : "ready";
@@ -108,9 +118,10 @@ export function hasUnseenCompletion(thread: CompletionInput): boolean {
   if (thread.latestRun.status === "interrupted" || thread.latestRun.status === "cancelled") {
     return false;
   }
-  // A scheduled check that said nothing has no result to read.
-  if (thread.source?.latestRunQuiet === true) return false;
-  const completedAt = Date.parse(thread.latestRun.completedAt);
+  const completedAt =
+    thread.source?.latestRunQuiet === true
+      ? (thread.source.lastResultAt?.epochMilliseconds ?? NaN)
+      : Date.parse(thread.latestRun.completedAt);
   if (Number.isNaN(completedAt)) return false;
   if (!thread.lastVisitedAt) return false;
 

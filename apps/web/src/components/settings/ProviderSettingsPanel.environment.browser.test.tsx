@@ -26,6 +26,7 @@ const state = vi.hoisted(() => ({
   updateEnvironmentIds: [] as string[],
   mutationEnvironmentIds: [] as string[],
   refresh: vi.fn(),
+  confirm: vi.fn<() => Promise<boolean>>(),
   updateProvider: vi.fn(),
   uninstall: vi.fn(),
   acceptUrlAuth: vi.fn(),
@@ -35,6 +36,14 @@ const state = vi.hoisted(() => ({
   openInstance: vi.fn(),
 }));
 
+vi.mock(import("~/localApi"), async (original) => {
+  const api = { dialogs: { confirm: state.confirm } };
+  return {
+    ...(await original()),
+    readLocalApi: (() => api) as never,
+    ensureLocalApi: (() => api) as never,
+  };
+});
 vi.mock(import("../../state/server"), async (original) => {
   const actual = await original();
   const { Atom } = await import("effect/reactivity");
@@ -84,6 +93,7 @@ vi.mock(import("../../state/query"), async (original) => ({
     error: null,
     isPending: false,
     refresh: vi.fn(),
+    confirm: vi.fn<() => Promise<boolean>>(),
   })) as never,
 }));
 vi.mock(import("../../hooks/useSettings"), async (original) => ({
@@ -213,6 +223,7 @@ function panel(options?: {
 }
 
 async function setup() {
+  state.confirm.mockReset().mockResolvedValue(false);
   await page.viewport(1280, 900);
   state.settings = DEFAULT_UNIFIED_SETTINGS;
   state.supportsUsageSources = false;
@@ -390,7 +401,8 @@ describe("EnvironmentProviderSettings instance removal", () => {
     state.supportsUsageSources = true;
     state.canWriteSettings = false;
     await using _screen = await render(panel());
-    await userEvent.click(page.getByRole("button", { name: "Add HTTP source" }));
+    await userEvent.click(page.getByRole("button", { name: "Add source" }));
+    await userEvent.click(page.getByRole("menuitem", { name: /HTTP quota source/ }));
     const submit = page.getByRole("button", { name: "Add source", exact: true });
     await expect.element(submit).toBeDisabled();
     const endpoint = page.getByLabelText("Endpoint URL");
@@ -398,16 +410,19 @@ describe("EnvironmentProviderSettings instance removal", () => {
     await expect.element(submit).toBeDisabled();
     await endpoint.fill("https://quota.test/plan");
     await userEvent.click(submit);
-    expect(state.updateSettings).toHaveBeenCalledWith({
-      usageLimitSources: {
-        "http-quota.test": {
-          kind: "http",
-          url: "https://quota.test/plan",
-          managementKey: "",
-          enabled: true,
+    expect(state.updateSettings).toHaveBeenCalledWith(
+      {
+        usageLimitSources: {
+          "http-quota.test": {
+            kind: "http",
+            url: "https://quota.test/plan",
+            managementKey: "",
+            enabled: true,
+          },
         },
       },
-    });
+      expect.objectContaining({ onSaved: expect.any(Function), onFailed: expect.any(Function) }),
+    );
     expect(new Set(state.updateEnvironmentIds)).toEqual(new Set([environmentId]));
   });
   it("offers delete for an ACP instance whose id is a built-in driver's default id", async () => {

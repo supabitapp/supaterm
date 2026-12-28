@@ -1,4 +1,3 @@
-import { partitionThreadList } from "@supaterm/client-runtime/state/thread-list";
 import { LegendList, type LegendListRef } from "@legendapp/list/react-native";
 import { SheetHeader } from "../../components/ui/SheetHeader";
 import { appAtomRegistry } from "../../state/atom-registry";
@@ -7,8 +6,10 @@ import type { EnvironmentThreadShell } from "@supaterm/client-runtime/state/shel
 import { effectiveSnoozed } from "@supaterm/client-runtime/state/thread-snooze";
 import { adjacentGroupMembers } from "@supaterm/client-runtime/state/thread-groups";
 import { sortInboxThreadsByReturn } from "@supaterm/client-runtime/state/thread-inbox";
-import { adjacentGroupMembers } from "@supaterm/client-runtime/state/thread-groups";
-import { threadArrangementPreviewTops } from "@supaterm/client-runtime/state/thread-order";
+import {
+  placePinnedGroups,
+  threadArrangementPreviewTops,
+} from "@supaterm/client-runtime/state/thread-groups";
 import {
   type ReactNode,
   type RefObject,
@@ -232,9 +233,9 @@ function ThreadArrangementSheet(props: { onClose: () => void }) {
     const pinned = getThreadListOrderedSection({ ...shared, section: "pinned" });
     const active = getThreadListOrderedSection({ ...shared, section: "active" });
     // Unpinned members of a pinned group list under it, as in the thread list, with no place to arrange.
-    const followers = partitionThreadList({ threads, now, queuedThreadKeys }).pinnedThreads.filter(
-      (thread) => thread.pinnedAt == null,
-    );
+    const placed = [...pinned];
+    placePinnedGroups(placed, active);
+    const followers = placed.slice(pinned.length);
     const visible = new Set([...pinned, ...active, ...followers].map(keyOf));
     const parked = threads.filter(
       (thread) => thread.archivedAt === null && !visible.has(keyOf(thread)),
@@ -260,7 +261,7 @@ function ThreadArrangementSheet(props: { onClose: () => void }) {
   const pinnedPlanner = useMemo(
     () =>
       createThreadMovePlanner({
-        ordered: sections.pinned,
+        ordered: sections.arrangeablePinned,
         allThreads: threads,
         section: "pinned",
         reorderableEnvironmentIds: new Set(
@@ -348,7 +349,7 @@ function ThreadArrangementSheet(props: { onClose: () => void }) {
       latest.current.rows.find((row) => contentY < row.offset + row.height) ??
       latest.current.rows.at(-1);
     let destination: Destination | null = null;
-    let assignments: ReturnType<typeof planners.pinned> = null;
+    let assignments: ReturnType<typeof pinnedPlanner> = null;
     if (
       target &&
       y >= 0 &&
@@ -356,7 +357,7 @@ function ThreadArrangementSheet(props: { onClose: () => void }) {
       (target.section === "pinned" || target.section === "active" || target.section === "done")
     ) {
       const loaded = configs.has(current.thread.environmentId);
-      const candidate: Destination = {
+      let candidate: Destination = {
         section: target.section,
         targetId: target.thread ? target.key : null,
         placement:
@@ -368,8 +369,17 @@ function ThreadArrangementSheet(props: { onClose: () => void }) {
       } else if (target.section === "active") {
         if (canMoveThreadToActive(current.sourceSection, loaded))
           destination = { section: "active", targetId: null, placement: "before" };
-      } else if (latest.current.pinnedPlanner(keyOf(current.thread), candidate) !== null)
-        destination = candidate;
+      } else {
+        if (target.thread && target.thread.pinnedAt == null) {
+          const groupId = target.thread.group?.id;
+          const lastPin = sections.arrangeablePinned.findLast((pin) => pin.group?.id === groupId);
+          if (lastPin) {
+            candidate = { ...candidate, targetId: keyOf(lastPin), placement: "after" };
+          }
+        }
+        assignments = latest.current.pinnedPlanner(keyOf(current.thread), candidate);
+        if (assignments !== null) destination = candidate;
+      }
     }
     if (
       current.destination?.targetId !== destination?.targetId ||
@@ -457,8 +467,6 @@ function ThreadArrangementSheet(props: { onClose: () => void }) {
           section: destination.section,
           keys: visiblePreview?.orderKeys ?? new Map(),
           now,
-          boringSidebarEnabled,
-          workingShelfEnabled,
           returnedAt: threadListInboxReturns.returnedAt,
           headerHeight,
           rowHeight,

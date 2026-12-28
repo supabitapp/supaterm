@@ -3,7 +3,6 @@ import type { ChatAttachment } from "@supaterm/contracts/chatAttachment";
 import type { OrchestrationMessageContext } from "@supaterm/contracts/composerContext";
 import type { ModelSelection } from "@supaterm/contracts/modelSelection";
 import type { ThreadGroup } from "@supaterm/contracts/orchestrationV2";
-import type { ThreadGroup } from "@supaterm/contracts/orchestrationV2";
 import type { RuntimeMode } from "@supaterm/contracts/providerPolicy";
 import {
   deriveThreadTitleSeed,

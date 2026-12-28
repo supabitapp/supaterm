@@ -3,11 +3,7 @@ import { parseScopedThreadKey } from "@supaterm/client-runtime/environment";
 import { dismissContextMenu } from "../contextMenuFallback";
 import { useRightPanelStore } from "../rightPanelStore";
 import { threadPopoutWindow } from "../threadPopoutStore";
-import {
-  isElementOfAnyWindow,
-  isHTMLElementOfAnyWindow,
-  isShadowRootOfAnyWindow,
-} from "./ownerWindow";
+import { isHTMLElementOfAnyWindow, isShadowRootOfAnyWindow } from "./ownerWindow";
 
 const AREA_SELECTOR = "[data-workspace-area]";
 // Threads side by side each render their own conversation, composer, and panels.

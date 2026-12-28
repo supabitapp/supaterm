@@ -221,6 +221,7 @@ interface ActiveTurn {
   promptId: string | undefined;
   /** Neither the prompt nor an earlier message of this turn is known to be in history yet. */
   awaitingFirstMessage: boolean;
+  missedEvents: boolean;
   /** `ThreadState.starts` when a bare `/goal` began on an idle session. */
   goalShowStarts: number | undefined;
   readonly steers: Map<string, SteerAdmission>;
@@ -1996,7 +1997,7 @@ export const make = Effect.fn("OpenCode2Adapter.make")(function* (instanceId: Pr
               return;
             }
             markUnsettled(state);
-            yield* finishTurn(state, {
+            yield* finishTurn(state, turn, {
               status: "failed",
               failure: { ...expired.failure, retryable: null },
             });
@@ -2059,6 +2060,7 @@ export const make = Effect.fn("OpenCode2Adapter.make")(function* (instanceId: Pr
       unsent: false,
       promptId: undefined,
       awaitingFirstMessage: false,
+      missedEvents: false,
       goalShowStarts: undefined,
       steers: new Map(),
       settledInbox: new Set(),
@@ -4982,6 +4984,7 @@ export const make = Effect.fn("OpenCode2Adapter.make")(function* (instanceId: Pr
       for (const [sessionId, state] of running) {
         const turn = state.active;
         if (turn === undefined) continue;
+        turn.missedEvents = true;
         const ended = yield* backfill(sessionId, state);
         if (ended?.outcome === "missing") {
           delete active[Session.ID.make(sessionId)];
@@ -6431,7 +6434,9 @@ export const make = Effect.fn("OpenCode2Adapter.make")(function* (instanceId: Pr
             turn.unsent = true;
             return yield* lock.withPermit(
               Effect.suspend(() =>
-                state.active === turn ? finishTurn(state, { status: "interrupted" }) : Effect.void,
+                state.active === turn
+                  ? finishTurn(state, turn, { status: "interrupted" })
+                  : Effect.void,
               ),
             );
           }

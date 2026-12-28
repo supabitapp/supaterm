@@ -163,7 +163,7 @@ const makeHarness = Effect.fn("test.make_self_update_harness")(function* (
         const result =
           blocked !== null
             ? { status: "blocked", ...blocked }
-            : { status: "ready", version: "1.1.0", launcherProtocol: Number(named) };
+            : { status: "ready", version, launcherProtocol: Number(named) };
         return {
           stdout: JSON.stringify(result),
           stderr: "",
@@ -213,7 +213,8 @@ const makeHarness = Effect.fn("test.make_self_update_harness")(function* (
     ),
     Effect.provideService(
       HttpClient.HttpClient,
-      options.httpClient ?? releaseHttpClient(order, options.beforeDownload, urls),
+      options.httpClient ??
+        releaseHttpClient(order, urls, options.beforeDownload, [options.version ?? "1.1.0"]),
     ),
     Effect.provideService(HostProcess.Platform, "linux"),
     Effect.provideService(HostProcess.Architecture, "x64"),
@@ -237,7 +238,7 @@ it.layer(NodeServices.layer)("server self update", (it) => {
       let failDownload = true;
       const downloadFailed = yield* Deferred.make<void>();
       const { selfUpdate, order, baseDir } = yield* makeHarness({
-        httpClient: releaseHttpClient([]).pipe(
+        httpClient: releaseHttpClient([], []).pipe(
           HttpClient.transform((response, request) => {
             if (!failDownload || request.url.endsWith("/SHA256SUMS") !== (asset === "checksums"))
               return response;
@@ -462,9 +463,9 @@ it.layer(NodeServices.layer)("server self update", (it) => {
           },
           httpClient: releaseHttpClient(
             transfers,
-            Deferred.succeed(downloading, undefined).pipe(Effect.andThen(Deferred.await(release))),
             [],
-            version,
+            Deferred.succeed(downloading, undefined).pipe(Effect.andThen(Deferred.await(release))),
+            [version],
           ).pipe(
             HttpClient.transform((response, request) =>
               request.url.startsWith("https://updates.example.com/latest")
@@ -489,12 +490,13 @@ it.layer(NodeServices.layer)("server self update", (it) => {
   );
 
   const stagingFrom = (latest: () => string) => ({
+    version: latest(),
     policy: {
       schemaVersion: 1,
       organization: "Example Corp",
       limits: { updates: { mode: "auto", feedUrl: "https://updates.example.com/" } },
     } as const,
-    httpClient: releaseHttpClient([], [], undefined, ["1.1.0", "1.2.0"]).pipe(
+    httpClient: releaseHttpClient([], [], undefined, ["100.1.0", "100.2.0"]).pipe(
       HttpClient.transform((response, request) =>
         request.url.startsWith("https://updates.example.com/latest")
           ? Effect.succeed(
@@ -507,7 +509,7 @@ it.layer(NodeServices.layer)("server self update", (it) => {
 
   it.effect("reports every release staging refuses until a restart, and downloads each once", () =>
     Effect.gen(function* () {
-      let latest = "1.1.0";
+      let latest = "100.1.0";
       const { refusedUpdates, order } = yield* makeHarness({
         ...stagingFrom(() => latest),
         blocked: () => ({ version: latest, reason: "old launcher", untilRestart: true }),
@@ -521,11 +523,11 @@ it.layer(NodeServices.layer)("server self update", (it) => {
       yield* TestClock.adjust("1 minute");
       yield* refusedCount(1);
       yield* TestClock.adjust("1 hour");
-      latest = "1.2.0";
+      latest = "100.2.0";
       yield* TestClock.adjust("1 hour");
       expect(yield* refusedCount(2)).toEqual([
-        { targetVersion: "1.1.0", reason: "old launcher" },
-        { targetVersion: "1.2.0", reason: "old launcher" },
+        { targetVersion: "100.1.0", reason: "old launcher" },
+        { targetVersion: "100.2.0", reason: "old launcher" },
       ]);
       expect(order).toEqual(["extract", "preflight", "extract", "preflight"]);
     }),
@@ -535,11 +537,11 @@ it.layer(NodeServices.layer)("server self update", (it) => {
   it.effect("asks its own preflight whether an unmarked refusal lasts", () =>
     Effect.gen(function* () {
       const { refusedUpdates } = yield* makeHarness({
-        ...stagingFrom(() => "1.1.0"),
+        ...stagingFrom(() => "100.1.0"),
         blocked: (command) =>
           command.includes(`/versions/${packageJson.version}/`)
             ? { version: packageJson.version, reason: "own reason", untilRestart: true }
-            : { version: "1.1.0", reason: "old launcher" },
+            : { version: "100.1.0", reason: "old launcher" },
       });
       yield* TestClock.adjust("1 minute");
       const refusals = yield* SubscriptionRef.changes(refusedUpdates).pipe(
@@ -547,7 +549,7 @@ it.layer(NodeServices.layer)("server self update", (it) => {
         Stream.runHead,
       );
       expect(Option.getOrThrow(refusals)).toEqual([
-        { targetVersion: "1.1.0", reason: "old launcher" },
+        { targetVersion: "100.1.0", reason: "old launcher" },
       ]);
     }),
   );
@@ -557,18 +559,22 @@ it.layer(NodeServices.layer)("server self update", (it) => {
       const checked = yield* Deferred.make<void>();
       let readable = false;
       const { selfUpdate, refusedUpdates } = yield* makeHarness({
-        ...stagingFrom(() => "1.1.0"),
+        ...stagingFrom(() => "100.1.0"),
         blocked: () => {
           if (readable) return null;
           readable = true;
           Deferred.doneUnsafe(checked, Effect.void);
-          return { version: "1.1.0", reason: "Could not read this database", untilRestart: false };
+          return {
+            version: "100.1.0",
+            reason: "Could not read this database",
+            untilRestart: false,
+          };
         },
       });
       yield* TestClock.adjust("1 minute");
       yield* Deferred.await(checked);
       // Waits for staging to finish: both hold the runtime's install lock.
-      expect((yield* selfUpdate.update({ targetVersion: "1.1.0" })).updateId).toBe("launcher-id");
+      expect((yield* selfUpdate.update({ targetVersion: "100.1.0" })).updateId).toBe("launcher-id");
       expect(yield* SubscriptionRef.get(refusedUpdates)).toEqual([]);
     }),
   );

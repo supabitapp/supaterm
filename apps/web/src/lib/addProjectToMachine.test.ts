@@ -111,8 +111,12 @@ describe("addProjectToMachine", () => {
     const projectId = ProjectId.make("project-nested");
     startReply.projectId = projectId;
     target.projectRoot = "/work/repo/apps/web";
-    const handled = new Promise<void>((resolve) => {
-      startHandled.resolve = resolve;
+    const atom = clonesAtom.current!;
+    const watching = Promise.withResolvers<void>();
+    const subscribe = appAtomRegistry.subscribe.bind(appAtomRegistry);
+    using _watch = vi.spyOn(appAtomRegistry, "subscribe").mockImplementation((target, ...rest) => {
+      if (target === atom) watching.resolve();
+      return subscribe(target, ...rest);
     });
 
     const added = addProjectToMachine(
@@ -129,7 +133,7 @@ describe("addProjectToMachine", () => {
       },
       { waitUntilReady: true },
     );
-    await handled;
+    await watching.promise;
     appAtomRegistry.set(clonesAtom.current!, [
       {
         projectId,

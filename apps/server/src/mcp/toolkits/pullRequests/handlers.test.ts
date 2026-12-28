@@ -713,7 +713,7 @@ it.layer(layerBaseSupport)("pull requests toolkit", (it) => {
           repository: "supabitapp/supaterm",
           number: 5,
           wasLinked: true,
-          next: expect.stringContaining("supaterm_thread_organize unsettle"),
+          next: expect.stringContaining("supaterm_thread_organize reopen"),
         });
         const missing = yield* harness.call("unlink_pull_request", {
           url: "https://github.com/supabitapp/supaterm/pull/9",
@@ -733,7 +733,7 @@ it.layer(layerBaseSupport)("pull requests toolkit", (it) => {
           repository: "supabitapp/supaterm",
           number: 5,
           wasLinked: true,
-          next: expect.stringContaining("supaterm_thread_organize unsettle"),
+          next: expect.stringContaining("supaterm_thread_organize reopen"),
         });
         expect(
           yield* harness

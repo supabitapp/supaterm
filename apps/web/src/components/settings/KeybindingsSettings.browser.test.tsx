@@ -173,6 +173,11 @@ it("re-enables Save when a When editor closes on an expression it could not pars
 });
 
 it("adds a condition row that changes nothing until a variable is picked", async () => {
+  const viewport = { width: window.innerWidth, height: window.innerHeight };
+  await using _viewport = {
+    [Symbol.asyncDispose]: () => page.viewport(viewport.width, viewport.height),
+  };
+  await page.viewport(1280, 800);
   await using screen = await render(
     <RegistryProvider>
       <KeybindingsSettingsPanel />

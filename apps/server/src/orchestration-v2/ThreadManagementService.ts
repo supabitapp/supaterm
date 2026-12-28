@@ -107,7 +107,7 @@ import {
 import * as ServerSettings from "../serverSettings.ts";
 import { ThreadWorktreeRestore } from "../workspace/restoreMissingWorktree.ts";
 import { checkOutput, outputRequestProblem } from "./runOutput.ts";
-export function isTerminalRunStatus(
+function isTerminalRunStatus(
   status: OrchestrationV2Run["status"],
 ): status is Extract<
   OrchestrationV2Run["status"],

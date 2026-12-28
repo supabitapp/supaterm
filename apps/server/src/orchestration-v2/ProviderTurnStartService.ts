@@ -249,9 +249,7 @@ export const findBaselineSourceOrdinal = Effect.fn("findBaselineSourceOrdinal")(
   return undefined;
 });
 
-const RESTART_TURN_START = "restart-turn-start";
-const MAX_SETTLEMENT_AND_COMPACTION_RESTARTS = 2;
-const RETRY_ADMISSION = "retry-admission";
+const RETRY_ADMISSION = "retry-admission" as const;
 
 /**
  * The latest cancelled or interrupted turn when no adapter said whether it kept the request. Later
@@ -1996,7 +1994,7 @@ export const layer: Layer.Layer<
         // Refused for a current run: the provider reported how a turn ended during the check, so
         // read the stored outcome.
         if (!settled.committed) return EARLIER_TURN_ENDED;
-        return RESTART_TURN_START;
+        return CUT_TURN_SETTLED;
       }
       const preparedCompaction =
         session.applyPreparedCompaction === undefined ||
@@ -2043,7 +2041,7 @@ export const layer: Layer.Layer<
         if (applied === "done" || applied === "stopped") return;
         if (applied === "switched") {
           yield* baseline;
-          return RESTART_TURN_START;
+          return CUT_TURN_SETTLED;
         }
       }
       const loadFromProvider = Effect.fn("ProviderTurnStartService.loadFromProvider")(function* (
@@ -3627,7 +3625,8 @@ export const layer: Layer.Layer<
             .join("\n\n");
           const { restartContinuationOfRunId: _resumedRunId, ...promptedInput } = turnInput;
           // A native resume that has to send a prompt still needs words in it.
-          const promptText = turnInput.resume && userText === "" ? MANUAL_RESUME_PROMPT : userText;
+          const ownText = turnInput.resume ? userText : turnInput.message.text;
+          const promptText = turnInput.resume && ownText === "" ? MANUAL_RESUME_PROMPT : ownText;
           const text = slashCommand ? promptText : withInlineContext(context, promptText);
           const startInput = noteContinuation ? promptedInput : turnInput;
           const { resume: _resume, ...contextInput } = startInput;
@@ -3641,6 +3640,29 @@ export const layer: Layer.Layer<
                 );
           // Like pending history, pending images need a prompt; native resume carries none.
           const prompted = context !== "" || missedAttachments.length > 0;
+          let ranBareCommand = false;
+          // A command may ignore its arguments, so anything added to the user's words (a file, a
+          // joined steer, context) needs the full prompt.
+          const commandName =
+            prompted &&
+            !turnInput.resume &&
+            !compact &&
+            turnInput.message.attachments.length === 0 &&
+            promptText === providerMessage.text
+              ? groupedCommandName(promptText)
+              : undefined;
+          // The cached list only spares a path the adapter's live lookup, which has the final say.
+          const bareCommand =
+            commandName !== undefined && (yield* isCachedCommand(commandName))
+              ? {
+                  text: promptText,
+                  onSend: Effect.sync(() => {
+                    ranBareCommand = true;
+                    inlineDeliveredHandoffs =
+                      pendingSideChatHandoff === undefined ? [] : [pendingSideChatHandoff];
+                  }),
+                }
+              : undefined;
           let offerRecorded = false;
           const onPromptOffer = Effect.suspend(() => {
             // An adapter can send the same prompt again, also after its delivery was recorded.

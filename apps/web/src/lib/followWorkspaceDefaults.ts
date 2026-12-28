@@ -7,8 +7,7 @@ import { DraftId, type DraftThreadState, useComposerDraftStore } from "../compos
 import { appAtomRegistry } from "../rpc/atomRegistry";
 import { readProject } from "../state/entities";
 import { environmentPresentations } from "../state/presentation";
-import { trackPendingWorkspaceDefault } from "./draftWorkspaceDefaults";
-import { retargetDraftWorkspace } from "./retargetDraftWorkspace";
+import { trackPendingWorkspaceDefault, retargetDraftWorkspace } from "./newDraftWorkspace";
 
 function workspaceDefaultChanged(
   draft: DraftThreadState,

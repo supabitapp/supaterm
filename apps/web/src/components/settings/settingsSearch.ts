@@ -469,7 +469,10 @@ const SETTINGS_SEARCH_ITEMS = [
     id: "notifications-only-when-needed",
     title: msg("Only when a thread needs you"),
     to: "/settings/general",
-    searchTerms: [msg("notification sound quiet completion finished approval input failure")],
+    searchTerms: [
+      msg("Notifications"),
+      msg("notification sound quiet completion finished approval input failure"),
+    ],
   },
   {
     id: "in-app-notifications",
@@ -482,13 +485,13 @@ const SETTINGS_SEARCH_ITEMS = [
     title: msg("Response streaming"),
     to: "/settings/threads",
     scope: "project-defaults",
-    searchTerms: [msg("output token paragraph buffered wait turn legacy")],
+    searchTerms: [msg("Text generation"), msg("output token paragraph buffered wait turn legacy")],
   },
   {
     id: "auto-resume-limited-threads",
     title: msg("Resume after usage limits"),
     to: "/settings/threads",
-    searchTerms: [msg("usage quota rate limit reset recover continue")],
+    searchTerms: [msg("Usage limits"), msg("usage quota rate limit reset recover continue")],
   },
   {
     id: "snooze-options",
@@ -508,7 +511,11 @@ const SETTINGS_SEARCH_ITEMS = [
     id: "auto-mark-done-merged-threads",
     title: msg("Automatically mark merged threads as Done"),
     to: "/settings/threads",
-    searchTerms: ["auto-mark-done", msg("pull request merge closed automatically sidebar")],
+    searchTerms: [
+      msg("Auto-mark as Done"),
+      "auto-mark-done",
+      msg("pull request merge closed automatically sidebar"),
+    ],
     requiresThreadAutoMarkDone: true,
     scope: "project-defaults",
   },
@@ -516,7 +523,11 @@ const SETTINGS_SEARCH_ITEMS = [
     id: "auto-mark-done-inactive-threads",
     title: msg("Automatically mark inactive threads as Done"),
     to: "/settings/threads",
-    searchTerms: ["auto-mark-done", msg("sidebar inactivity days no activity automatically")],
+    searchTerms: [
+      msg("Auto-mark as Done"),
+      "auto-mark-done",
+      msg("sidebar inactivity days no activity automatically"),
+    ],
     requiresThreadAutoMarkDone: true,
     scope: "project-defaults",
   },
@@ -525,7 +536,11 @@ const SETTINGS_SEARCH_ITEMS = [
     title: msg("Keep threads with an open PR"),
     to: "/settings/threads",
     targetId: "auto-mark-done-inactive-threads",
-    searchTerms: ["auto-mark-done", msg("pull request review inactivity sidebar")],
+    searchTerms: [
+      msg("Auto-mark as Done"),
+      "auto-mark-done",
+      msg("pull request review inactivity sidebar"),
+    ],
     requiresThreadAutoMarkDone: true,
     scope: "project-defaults",
   },
@@ -534,7 +549,11 @@ const SETTINGS_SEARCH_ITEMS = [
     title: msg("Days of inactivity before marking Done"),
     to: "/settings/threads",
     targetId: "auto-mark-done-inactive-threads",
-    searchTerms: ["auto-mark-done", msg("thread timeout activity sidebar")],
+    searchTerms: [
+      msg("Auto-mark as Done"),
+      "auto-mark-done",
+      msg("thread timeout activity sidebar"),
+    ],
     requiresThreadAutoMarkDone: true,
     scope: "project-defaults",
   },
@@ -812,6 +831,7 @@ const SETTINGS_SEARCH_ITEMS = [
     title: msg("Language"),
     to: "/settings/general",
     searchTerms: [
+      msg("Language & time"),
       msg(
         "locale translation english deutsch german español spanish français french português portuguese brasil brazilian chinese 中文 japanese 日本語 korean 한국어 russian русский swedish svenska sprache idioma langue 语言 言語 언어 язык",
       ),
@@ -823,6 +843,7 @@ const SETTINGS_SEARCH_ITEMS = [
     title: msg("Time format"),
     to: "/settings/general",
     searchTerms: [
+      msg("Language & time"),
       msg("timestamp clock locale system browser os 12 hour 24 hour"),
       msg("System default"),
       msg("12-hour"),
@@ -834,14 +855,20 @@ const SETTINGS_SEARCH_ITEMS = [
     title: msg("Text generation model"),
     to: "/settings/threads",
     scope: "project-defaults",
-    searchTerms: [msg("generated thread titles source control content default provider")],
+    searchTerms: [
+      msg("Text generation"),
+      msg("generated thread titles source control content default provider"),
+    ],
   },
   {
     id: "thread-title-instructions",
     title: msg("Thread title instructions"),
     to: "/settings/threads",
     scope: "project-defaults",
-    searchTerms: [msg("generated thread titles prompt custom style naming rename regenerate")],
+    searchTerms: [
+      msg("Text generation"),
+      msg("generated thread titles prompt custom style naming rename regenerate"),
+    ],
   },
   {
     id: "voice-transcription-destination",
@@ -1047,7 +1074,6 @@ const SETTINGS_SEARCH_ITEMS = [
     to: "/settings/maintenance",
     scope: "environment-defaults",
     searchTerms: [
-      msg("Text generation"),
       msg(
         "balanced performance battery saver advanced git fetch provider health refresh host power monitor idle policy",
       ),
@@ -1110,6 +1136,10 @@ const SETTINGS_SEARCH_ITEMS = [
     title: msg("Project overview"),
     to: "/settings/projects",
     searchTerms: [
+      msg("Project icon"),
+      msg("Checkouts"),
+      msg("Archive"),
+      msg({ context: "verb, archives a project" })`Archive`,
       msg("Pin"),
       msg("Pinned projects come first in project pickers."),
       msg("name icon emoji image checkout remove delete"),
@@ -1195,7 +1225,11 @@ const SETTINGS_SEARCH_ITEMS = [
     id: "code-font",
     title: msg("Code font"),
     to: "/settings/appearance",
-    searchTerms: [msg("typography family size monospace code blocks diffs file previews")],
+    searchTerms: [
+      msg("Typography"),
+      msg("Monospace font"),
+      msg("typography family size monospace code blocks diffs file previews"),
+    ],
   },
   {
     id: "terminal-font",
@@ -1306,6 +1340,7 @@ const SETTINGS_SEARCH_ITEMS = [
     to: "/settings/browser",
     scope: "project-defaults",
     searchTerms: [
+      msg("Claude in Chrome extension"),
       msg("Agent access"),
       msg("allow disable enable open drive preview tools sessions project override"),
     ],

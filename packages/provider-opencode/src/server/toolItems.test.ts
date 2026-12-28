@@ -82,7 +82,7 @@ describe("openCodeToolTurnItem", () => {
       name: toolName,
       input: { filePath: "src/index.ts", ...input },
       output: undefined,
-      completedMetadata: undefined,
+      completedMetadata: metadata,
     });
     expect(item).toMatchObject({ type: "file_change", fileName: "src/index.ts", ...expected });
   });

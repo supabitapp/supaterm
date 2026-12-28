@@ -1,6 +1,16 @@
+import { useNavigate, useRouter } from "@tanstack/react-router";
+import { applyServerSettingsPatch } from "@supaterm/shared/serverSettings";
+import { ensureLocalApi } from "../../localApi";
+import { providerInstanceRemovalPrompt } from "@supaterm/client-runtime/provider-instance-settings";
+import { settlePromise } from "@supaterm/client-runtime/state/runtime";
+import { getMessages } from "gt-react";
 import { type ProviderOperateAccess } from "@supaterm/client-runtime/provider-instance-settings";
-import { type ServerSettingsPatch } from "@supaterm/contracts/settings";
-import { settleModelWrite } from "@supaterm/client-runtime/provider-models";
+import { type ServerSettings, type ServerSettingsPatch } from "@supaterm/contracts/settings";
+import {
+  settleModelWrite,
+  outstandingModelWrites,
+  type ModelPreferenceWrite,
+} from "@supaterm/client-runtime/provider-models";
 import { InfoIcon } from "@supaterm/icons";
 import { trackProviderInstance } from "@supaterm/client-runtime/provider-instance-saves";
 import { observeProviderInstance } from "@supaterm/client-runtime/provider-instance-saves";
@@ -30,11 +40,7 @@ import { type ServerProvider, resolveEnvironmentMachineKind } from "@supaterm/co
 import { resolveProviderInstanceEnabled } from "@supaterm/contracts/settings";
 import { useEnvironmentScope, readEnvironmentScope } from "../../state/session";
 import { RegistryContext, useAtomValue } from "@effect/atom-react";
-import {
-  errorDisplayMessage,
-  safeErrorLogAttributes,
-  thrownErrorMessage,
-} from "@supaterm/client-runtime/errors";
+import { errorDisplayMessage, thrownErrorMessage } from "@supaterm/client-runtime/errors";
 import {
   buildProviderInstanceOverridePatch,
   canManageProviderAccount,
@@ -79,7 +85,6 @@ import {
   usePersistEnvironmentProviderInstanceMutation,
   useUpdateEnvironmentSettings,
   useUpdateEnvironmentModelPreferences,
-  useEnvironmentModelFavorites,
 } from "../../hooks/useSettings";
 import { useStableCallback } from "../../hooks/useStableCallback";
 import { EnvironmentMachineIcon } from "../EnvironmentMachineIcon";
@@ -138,6 +143,14 @@ import {
 import { T, useGT, plural, Var, useMessages } from "gt-react";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 const NO_FAVORITES: UnifiedSettings["favorites"] = [];
+
+async function confirmProviderInstanceRemoval(row: ProviderInstanceRowModel): Promise<boolean> {
+  const { question, consequence } = providerInstanceRemovalPrompt(row, await getMessages());
+  const confirmed = await settlePromise(() =>
+    ensureLocalApi().dialogs.confirm(`${question}\n${consequence}`, { variant: "destructive" }),
+  );
+  return confirmed._tag === "Success" && confirmed.value;
+}
 
 function modelListChanges(current: ReadonlyArray<string>, next: ReadonlyArray<string>) {
   const currentSet = new Set(current);
@@ -259,23 +272,31 @@ function EnvironmentUnavailablePlaceholder({
 
 interface ProviderSettingsTarget {
   readonly environmentId: EnvironmentId;
-  readonly instanceId?: ProviderInstanceId;
+  readonly instanceId?: ProviderInstanceId | undefined;
   readonly projectIds: readonly ProjectId[];
 }
 
 export function ProviderSettingsPanel(target: ProviderSettingsTarget) {
   return (
     <SettingsPageContainer width="readable" className="@container/providers">
-      <ProviderSettingsPanelContent
-        key={`${target.environmentId}:${target.instanceId ?? ""}`}
-        {...target}
-      />
+      <ProviderSettingsPanelContent key={target.environmentId} {...target} />
     </SettingsPageContainer>
   );
 }
 
 function ProviderSettingsPanelContent(target: ProviderSettingsTarget) {
   const gt = useGT();
+  const navigate = useNavigate({ from: "/settings/providers" });
+  const router = useRouter();
+  const openInstance = (next: ProviderInstanceId | null) => {
+    // A save can finish after the user left for another page.
+    if (router.state.location.pathname !== "/settings/providers") return;
+    void navigate({
+      search: (previous) => ({ ...previous, instanceId: next ?? undefined }),
+      replace: true,
+      resetScroll: false,
+    });
+  };
   const { environments } = useEnvironments();
   const environment = environments.find((option) => option.environmentId === target.environmentId);
 
@@ -291,7 +312,8 @@ function ProviderSettingsPanelContent(target: ProviderSettingsTarget) {
   return (
     <RemoteSessionGatedProviderSettings
       environment={environment}
-      targetInstanceId={target.instanceId}
+      openInstanceId={target.instanceId}
+      onOpenInstance={openInstance}
       projectIds={target.projectIds}
     />
   );
@@ -299,11 +321,13 @@ function ProviderSettingsPanelContent(target: ProviderSettingsTarget) {
 
 function RemoteSessionGatedProviderSettings({
   environment,
-  targetInstanceId,
+  openInstanceId,
+  onOpenInstance,
   projectIds,
 }: {
   readonly environment: EnvironmentPresentation;
-  readonly targetInstanceId?: ProviderInstanceId | undefined;
+  readonly openInstanceId?: ProviderInstanceId | undefined;
+  readonly onOpenInstance: (instanceId: ProviderInstanceId | null) => void;
   readonly projectIds: readonly ProjectId[];
 }) {
   const sessionState = useEnvironmentSessionState(environment.environmentId);
@@ -316,7 +340,8 @@ function RemoteSessionGatedProviderSettings({
     <AccessGatedProviderSettings
       environment={environment}
       operateAccess={operateAccess}
-      targetInstanceId={targetInstanceId}
+      openInstanceId={openInstanceId}
+      onOpenInstance={onOpenInstance}
       projectIds={projectIds}
     />
   );
@@ -325,23 +350,20 @@ function RemoteSessionGatedProviderSettings({
 function AccessGatedProviderSettings({
   environment,
   operateAccess,
-  targetInstanceId,
+  openInstanceId,
+  onOpenInstance,
   projectIds,
 }: {
   readonly environment: EnvironmentPresentation;
   readonly operateAccess: ProviderOperateAccess;
-  readonly targetInstanceId?: ProviderInstanceId | undefined;
+  readonly openInstanceId?: ProviderInstanceId | undefined;
+  readonly onOpenInstance: (instanceId: ProviderInstanceId | null) => void;
   readonly projectIds: readonly ProjectId[];
 }) {
-  const sessionState = useEnvironmentSessionState(environment.environmentId);
   const access = classifyProviderEnvironmentAccess({
     connectionPhase: environment.connection.phase,
     hasServerConfig: environment.serverConfig !== null,
-    operateAccess: resolveRemoteOperateAccess({
-      session: sessionState.data,
-      isPending: sessionState.isPending,
-      hasError: sessionState.hasError,
-    }),
+    operateAccess,
   });
   if (access.kind !== "editable" && access.kind !== "read-only") {
     return <EnvironmentUnavailablePlaceholder environment={environment} access={access} />;
@@ -356,7 +378,8 @@ function AccessGatedProviderSettings({
         environmentId={environment.environmentId}
         environmentLabel={environment.label}
         readOnly={access.kind === "read-only"}
-        targetInstanceId={targetInstanceId}
+        openInstanceId={openInstanceId}
+        onOpenInstance={onOpenInstance}
         projectIds={projectIds}
       />
     </>
@@ -369,12 +392,14 @@ export function EnvironmentProviderSettings({
   environmentId,
   environmentLabel,
   readOnly = false,
-  targetInstanceId,
+  openInstanceId,
+  onOpenInstance,
   projectIds = NO_PROJECT_IDS,
 }: {
   readonly environmentId: EnvironmentId;
   readonly environmentLabel: string;
-  readonly targetInstanceId?: ProviderInstanceId | undefined;
+  readonly openInstanceId?: ProviderInstanceId | undefined;
+  readonly onOpenInstance: (instanceId: ProviderInstanceId | null) => void;
   readonly projectIds?: readonly ProjectId[];
   readonly readOnly?: boolean;
 }) {
@@ -383,8 +408,9 @@ export function EnvironmentProviderSettings({
   const gt = useGT();
   const registry = useContext(RegistryContext);
   const settings = useEnvironmentSettings(environmentId);
+  const managedPolicy = useManagedPolicy(environmentId);
   const idleCompactionDenial = managedSettingDenial(
-    [useManagedPolicy(environmentId)],
+    [managedPolicy],
     ["idleCompaction"],
     useMessages(),
   );
@@ -393,14 +419,23 @@ export function EnvironmentProviderSettings({
     beforeCacheExpires: gt`Before the cache expires (beta)`,
     off: gt`Never`,
   };
+  const canAddProvider =
+    !readOnly && managedPolicy?.limits?.providers?.allowedDrivers?.length !== 0;
   const canWriteSettings = useEnvironmentScope(environmentId, AuthSettingsWriteScope);
   const session = useEnvironmentSessionState(environmentId);
   const canManageProviders = useEnvironmentScope(environmentId, AuthProvidersManageScope);
   const canRefreshProviders = useEnvironmentScope(environmentId, AuthOrchestrationReadScope);
   const updateSettings = useUpdateEnvironmentSettings(environmentId);
-  const updateModelPreferences = useUpdateEnvironmentModelPreferences(environmentId);
-  const { favorites, toggleFavorite: toggleModelFavorite } =
-    useEnvironmentModelFavorites(environmentId);
+  const saveModelPreferences = useUpdateEnvironmentModelPreferences(environmentId);
+  const [storedModelWrites, setModelWrites] = useState<ReadonlyArray<ModelPreferenceWrite>>([]);
+  const modelWrites = outstandingModelWrites(storedModelWrites, settings);
+  if (modelWrites !== storedModelWrites) setModelWrites(modelWrites);
+  // Shows a change at once and takes it back if it fails, so quick changes build on each other.
+  const modelSettings: Pick<ServerSettings, "favorites" | "providerModelPreferences"> =
+    modelWrites.reduce<ServerSettings>(
+      (applied, { patch }) => applyServerSettingsPatch(applied, patch),
+      settings,
+    );
   const persistProviderInstance = usePersistEnvironmentProviderInstanceMutation(environmentId);
   const serverProviders = useAtomValue(providersIgnoringCheckedAtAtom(environmentId));
   // Older servers decode an unknown providerInstances key away, so sending
@@ -500,7 +535,7 @@ export function EnvironmentProviderSettings({
           title: gt`Could not refresh providers`,
           description:
             error instanceof Error
-              ? (errorDisplayMessage(error, resolveNow) ?? error.message)
+              ? (errorDisplayMessage(error, m) ?? error.message)
               : gt`The environment did not answer.`,
         });
       }
@@ -589,6 +624,7 @@ export function EnvironmentProviderSettings({
 
   const removeInstance = useStableCallback(async (row: ProviderInstanceRowModel) => {
     const { instanceId } = row;
+    if (!(await confirmProviderInstanceRemoval(row))) return;
     const result = await persistProviderInstance({ operation: "remove", instanceId });
     if (result._tag === "Failure") {
       const error = providerInstanceFailureText(result, m);
@@ -1206,7 +1242,6 @@ function ProviderInstanceEntry({
       driverOption={driverOption}
       provider={liveProvider}
       readOnly={readOnly}
-      managedReason={managedReason}
       canWriteSettings={canWriteSettings}
       projectOverride={projectOverride}
       secretSources={secretSources}

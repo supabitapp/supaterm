@@ -36,7 +36,7 @@ import {
 } from "@supaterm/client-runtime/secret-request";
 import { perfProbe, type PerfProbe } from "../development/perf-probe-hooks";
 import { codexArtifactTemplatePresentationLabel } from "@supaterm/shared/codexArtifactTemplatesCopy";
-import { formatDuration } from "@supaterm/shared/orchestrationTimingCopy";
+import { formatWholeSecondsDuration } from "@supaterm/shared/orchestrationTimingCopy";
 import * as Atom from "effect/reactivity/Atom";
 import { CollapsibleUserMessageBody } from "./CollapsibleUserMessageBody";
 import { toServerClock } from "@supaterm/client-runtime/clock";
@@ -2261,7 +2261,6 @@ function RunFoldWorking(props: {
   const gt = useGT();
   const messages = useMessages();
   const nowMs = toServerClock(props.environmentId, useVisibleSecondClock(true));
-  const seconds = Math.floor((nowMs - Date.parse(props.startedAt)) / 1_000);
   return (
     <Text
       key={props.rowSizing.textSizeKey}
@@ -2269,7 +2268,7 @@ function RunFoldWorking(props: {
       className="shrink font-supaterm-medium text-sm tabular-nums text-foreground-muted"
     >
       {gt`Working for ${{
-        duration: seconds > 0 ? formatDuration(seconds * 1_000, messages) : gt`${{ seconds: 0 }}s`,
+        duration: formatWholeSecondsDuration(nowMs - Date.parse(props.startedAt), messages),
       }}`}
     </Text>
   );
@@ -5267,7 +5266,11 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
           });
         },
         unfold: (messageId) => {
-          const runId = messageFoldRunId(props.feed, messageId, presentedFeed, props.latestRun);
+          const runId = messageFoldRunId(props.feed, messageId, presentedFeed, props.latestRun, {
+            foldBackgroundUpdates: props.foldBackgroundUpdates ?? false,
+            hasSubagents: props.onOpenAgents !== undefined,
+            toolCallVisibility: props.toolCallVisibility ?? "showAll",
+          });
           setInteractionState((current) => ({
             ...current,
             revealedMessageId: messageId,
@@ -5286,6 +5289,9 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
     messageJump,
     onMessageJumpFailed,
     presentedFeed,
+    props.foldBackgroundUpdates,
+    props.onOpenAgents,
+    props.toolCallVisibility,
     props.feed,
     props.historyControls,
     props.latestRun,
@@ -5742,6 +5748,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
         />
         {setupDetailsOpen && props.worktreeSetup ? (
           <WorktreeSetupDetails
+            environmentId={props.environmentId}
             snapshot={props.worktreeSetup.snapshot}
             onClose={() => setSetupDetailsThreadId(null)}
           />

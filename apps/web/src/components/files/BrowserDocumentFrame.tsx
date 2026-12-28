@@ -1,3 +1,4 @@
+import { ASSISTANT_CITATION_MAX_TEXT_LENGTH } from "@supaterm/contracts/assistantCitations";
 import { useAtomValue } from "@effect/atom-react";
 import type { ScopedThreadRef } from "@supaterm/contracts/environment";
 import {
@@ -11,7 +12,6 @@ import {
   type FilePreviewScroll,
   filePreviewRestoreScrollMessage,
   isFilePreviewScrollRestored,
-  isHtmlRenderSelectionScrolled,
   readFilePreviewScroll,
   type HtmlRenderSelectionEvent,
   type HtmlRenderShortcut,
@@ -427,15 +427,16 @@ export function HtmlRenderDocument(props: {
     shiftKey: shortcut.shiftKey,
     altKey: shortcut.altKey,
   });
+  const [canQuote, setCanQuote] = useState(false);
+  const canForward = (command: KeybindingCommand) =>
+    HTML_RENDER_SHORTCUT_COMMANDS.has(command) ||
+    (command === "chat.citeSelection" && !!props.onSelection && canQuote);
   const blocked = [...keybindings, ...(environmentKeybindings ?? [])].flatMap((binding) =>
-    HTML_RENDER_SHORTCUT_COMMANDS.has(binding.command) ? [] : [resolve(binding.shortcut)],
+    canForward(binding.command) ? [] : [resolve(binding.shortcut)],
   );
   const shortcutsByKey = new Map<string, HtmlRenderShortcut>();
   for (const { command, shortcut } of keybindings) {
-    if (
-      HTML_RENDER_SHORTCUT_COMMANDS.has(command) &&
-      (shortcut.metaKey || shortcut.ctrlKey || shortcut.modKey)
-    ) {
+    if (canForward(command) && (shortcut.metaKey || shortcut.ctrlKey || shortcut.modKey)) {
       shortcutsByKey.set(shortcutConflictKey(shortcut, navigator.platform), resolve(shortcut));
     }
   }
@@ -529,6 +530,12 @@ export function HtmlRenderDocument(props: {
     const selection = readHtmlRenderSelectionEvent(event.data);
     if (selection !== undefined) {
       if (selection._tag === "cleared" || frame.ownerDocument.activeElement === frame) {
+        if (selection._tag !== "focus-action") {
+          setCanQuote(
+            selection._tag === "selected" &&
+              selection.selection.text.length <= ASSISTANT_CITATION_MAX_TEXT_LENGTH,
+          );
+        }
         props.onSelection?.(frame, selection);
       }
       return;

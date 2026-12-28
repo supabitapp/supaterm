@@ -217,7 +217,7 @@ export const CHILD_PULL_REQUEST_REPORT_NEXT =
 
 /** Small models link despite the standing instructions, but act on what a call just returned. */
 export const OPENED_PULL_REQUEST_NEXT =
-  "Supaterm linked this PR to the thread, so do not call link_pull_request. If the user wants this thread open after merges, make both calls before merging: unlink_pull_request, then supaterm_thread_organize unsettle. If they want no PR links, call unlink_pull_request.";
+  "Supaterm linked this PR to the thread, so do not call link_pull_request. If the user wants this thread open after merges, make both calls before merging: unlink_pull_request, then supaterm_thread_organize reopen. If they want no PR links, call unlink_pull_request.";
 
 export const LinkPullRequestResult = Schema.Struct({
   ...PullRequestIdentity,
@@ -245,7 +245,7 @@ export type LinkPullRequestsResult = typeof LinkPullRequestsResult.Type;
 
 /** A PR opened from a CLI never shows OPENED_PULL_REQUEST_NEXT. */
 export const UNLINKED_PULL_REQUEST_NEXT =
-  "Do not link it again. Its merge can still settle this thread: if the user wants the thread open, call supaterm_thread_organize unsettle before merging.";
+  "Do not link it again. Its merge can still mark this thread done: if the user wants the thread open, call supaterm_thread_organize reopen before merging.";
 
 export const UnlinkPullRequestResult = Schema.Struct({
   host: Schema.String,

@@ -336,6 +336,9 @@ const PairingLinkListRow = memo(function PairingLinkListRow({
               <span aria-hidden> · </span>
               <AccessScopeSummary scopes={pairingLink.scopes} label={gt`Pairing link scopes`} />
             </p>
+            {mayBeUsed ? (
+              <p className="text-xs text-muted-foreground">{gt`It may have been used already. This connection can't tell.`}</p>
+            ) : null}
             {!invitation ? (
               <p className="text-2xs text-muted-foreground/70">
                 <T>Create a new link to share from this client.</T>
@@ -704,6 +707,7 @@ type PairingClientsListProps = {
   endpoints: ReadonlyArray<AdvertisedEndpoint>;
   defaultEndpointKey: string | null;
   isLoading: boolean;
+  mayBeUsed?: boolean;
   pairingLinks: ReadonlyArray<AccessPairingLink>;
   invitations: ReadonlyMap<string, DeviceInvitation>;
   onShowInvitation: (id: string) => void;
@@ -724,6 +728,7 @@ export const PairingClientsList = memo(function PairingClientsList({
   endpoints,
   defaultEndpointKey,
   isLoading,
+  mayBeUsed = false,
   pairingLinks,
   invitations,
   onShowInvitation,
@@ -745,6 +750,7 @@ export const PairingClientsList = memo(function PairingClientsList({
           pairingHints={pairingHints}
           key={pairingLink.id}
           pairingLink={pairingLink}
+          mayBeUsed={mayBeUsed}
           invitation={invitations.get(pairingLink.id)}
           onShowInvitation={onShowInvitation}
           servedByEnvironment={servedByEnvironment}

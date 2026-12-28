@@ -224,7 +224,7 @@ describe("sidebar collision detection", () => {
       doneHeader,
       marker("done-placeholder"),
     ];
-    const { rects, activeIndex, overIndex } = layout(items, "source", "last");
+    const { rects, activeIndex, overIndex } = layout(items, "source", "last", 1, 72);
     const last = rects[overIndex]!;
     const home = rects[activeIndex]!;
     const end = rects.at(-1)!.bottom;

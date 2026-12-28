@@ -526,9 +526,9 @@ function sanitizePreferences(
   }
   if (isThreadGrouping(parsed.threadGrouping)) {
     preferences.threadGrouping = parsed.threadGrouping;
-    if (typeof parsed.foldBackgroundUpdates === "boolean") {
-      preferences.foldBackgroundUpdates = parsed.foldBackgroundUpdates;
-    }
+  }
+  if (typeof parsed.foldBackgroundUpdates === "boolean") {
+    preferences.foldBackgroundUpdates = parsed.foldBackgroundUpdates;
   }
   if (typeof parsed.workflowQuestionKind === "string") {
     preferences.workflowQuestionKind = parsed.workflowQuestionKind;

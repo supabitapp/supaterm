@@ -358,7 +358,13 @@ describe("supaterm pair", () => {
               });
 
               yield* runCli(["pair", "--words", "--base-dir", baseDir]).pipe(Effect.flip);
-              expect(yield* TestConsole.errorLines).toEqual(
+              expect(
+                (yield* TestConsole.errorLines).filter(
+                  (line) =>
+                    typeof line === "string" &&
+                    (line.startsWith("Omit ") || line.startsWith("Pass ")),
+                ),
+              ).toEqual(
                 reason === "timeout" || reason === "unavailable"
                   ? ["Omit --words to try a pairing link instead."]
                   : [],

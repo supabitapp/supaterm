@@ -5481,7 +5481,7 @@ describe("AcpAdapter", () => {
         assert.equal(prompts.at(-1), "/git/hello WORLD");
 
         assert.deepEqual(yield* send("git/other"), { steps: ["context"], deferred: undefined });
-        assert.include(prompts.at(-1), `<user_request>\n${withContext}\n</user_request>`);
+        assert.isTrue(prompts.at(-1)?.startsWith(withContext));
 
         // With nothing pending, the first prompt of a session is not wrapped in instructions either.
         yield* (yield* open("git/hello")).thread.turn("/git/hello ALONE");

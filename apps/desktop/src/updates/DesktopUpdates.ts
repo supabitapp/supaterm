@@ -988,7 +988,6 @@ export const make = Effect.gen(function* () {
       logUpdaterWarning("Could not write the update-in-progress marker.", { errorTag: error._tag }),
     ),
   );
-  // Failed or interrupted installs leave no replacement backend to clear it.
   // Squirrel.Mac renames the .app to match the update's executable, which differs per channel and
   // label, then relaunches from the old path and fails. Its installer rereads this file after quit.
   const keepMacAppName = Effect.gen(function* () {
@@ -1014,6 +1013,7 @@ export const make = Effect.gen(function* () {
       logUpdaterWarning("Could not keep the installed macOS app name.", { errorTag: error._tag }),
     ),
   );
+  // Failed or interrupted installs leave no replacement backend to clear it.
   const removeUpdateInProgressMarker = fileSystem
     .remove(updateInProgressMarkerPath, { force: true })
     .pipe(Effect.ignore);

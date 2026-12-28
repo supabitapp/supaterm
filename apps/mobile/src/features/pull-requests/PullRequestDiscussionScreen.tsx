@@ -44,7 +44,7 @@ import { playOutcomeHaptic } from "../../lib/outcomeHaptic";
 import { usePullRequestReviewDraft } from "./usePullRequestReviewDraft";
 import { PullRequestCompletionSuggestions } from "./PullRequestCompletionSuggestions";
 import { usePullRequestCompletions } from "./usePullRequestCompletions";
-import { T, useGT, useMessages } from "gt-react-native";
+import { T, useGT } from "gt-react-native";
 
 export function PullRequestDiscussionScreen({
   route,
@@ -58,7 +58,6 @@ export function PullRequestDiscussionScreen({
 }
 
 function Discussion({ params }: { params: PullRequestParams & { readonly discussionId: string } }) {
-  const messages = useMessages();
   const gt = useGT();
   const target = pullRequestTarget(params);
   const navigation = useNavigation();

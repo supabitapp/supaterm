@@ -167,16 +167,15 @@ const inputKey = () => {
   const trailing = records.pop();
   const regular =
     /^:((?:100644|100755|000000) (?:100644|100755|000000)) [a-f0-9]+ [a-f0-9]+ [AMD]$/;
+  const paths = records.filter((_, index) => index % 2 === 1);
   const modes = records.filter((_, i) => i % 2 === 0).map((meta) => regular.exec(meta)?.[1]);
   const needsPatch =
     trailing !== "" ||
     records.length % 2 !== 0 ||
     modes.includes(undefined) ||
     paths.some((file) => file.includes("\uFFFD"));
-  hash.update(needsPatch ? diff("--binary") : raw);
-  const tracked = needsPatch
-    ? gitPaths("diff", "--name-only", "--no-renames", base, "--")
-    : records.filter((_, index) => index % 2 === 1);
+  hash.update(needsPatch ? diff("--binary") : modes.join("\0"));
+  const tracked = needsPatch ? gitPaths("diff", "--name-only", "--no-renames", base, "--") : paths;
   const ignored = ignoredCheckInputs();
   for (const file of [
     // Raw bytes of changed files too: .gitattributes normalizes line endings in

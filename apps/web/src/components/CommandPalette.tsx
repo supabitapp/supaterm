@@ -1,9 +1,3 @@
-import { type ReactNode } from "react";
-import { useCommandPaletteMount } from "../commandPaletteStore";
-import { dispatchCommandPalette } from "../commandPaletteStore";
-import { ThreadContextDragGhost } from "./chat/ThreadContextDragGhost";
-import { CommandDialog } from "./ui/command";
-import { newThreadNoProjectIndex } from "./CommandPalette.logic";
 import { visibleThreadPullRequests } from "@supaterm/shared/threadPullRequests";
 
 import {
@@ -324,8 +318,7 @@ import {
 import { CommandDialogPopup, CommandFooterAction } from "./ui/command";
 import { Badge } from "./ui/badge";
 import { stackedThreadToast, toastManager } from "./ui/toast";
-import { ComposerHandleContext, useComposerHandleContext } from "../composerHandleContext";
-import { createFocusedComposerRef } from "../chatPanes/paneScope";
+import { useComposerHandleContext } from "../composerHandleContext";
 import { pickableProjectGroups } from "@supaterm/client-runtime/state/project-grouping";
 import { projectHasReadyProvider } from "@supaterm/client-runtime/state/new-thread-project";
 import {
@@ -383,60 +376,6 @@ function openIntentView(
     case undefined:
       return null;
   }
-}
-
-export function CommandPalette({ children }: { children: ReactNode }) {
-  useCommandPaletteMount();
-  const state = useCommandPaletteStore();
-  const setOpen = (open: boolean) => dispatchCommandPalette({ _tag: "SetOpen", open });
-  const openChildSearch = (mode: "files" | "content", context: CommandPaletteReturnContext) =>
-    dispatchCommandPalette({ _tag: "OpenChildSearch", mode, context });
-  const [composerHandleRef] = useState(createFocusedComposerRef);
-  const submenuEscapeRef = useRef<(() => boolean) | null>(null);
-
-  return (
-    <ComposerHandleContext value={composerHandleRef}>
-      <ThreadContextDragGhost />
-      <CommandDialog
-        open={state.open}
-        onOpenChange={(open, eventDetails) => {
-          // Held Escape emits repeat keydowns; only a fresh press should step back or close.
-          if (!open && eventDetails.reason === "escape-key" && eventDetails.event.repeat) {
-            eventDetails.cancel();
-            return;
-          }
-          if (!open && eventDetails.reason === "escape-key" && state.mode !== "command") {
-            eventDetails.cancel();
-            dispatchCommandPalette({ _tag: "BackToCommand" });
-            return;
-          }
-          if (
-            !open &&
-            eventDetails.reason === "escape-key" &&
-            state.mode === "command" &&
-            submenuEscapeRef.current?.()
-          ) {
-            eventDetails.cancel();
-            return;
-          }
-          setOpen(open);
-        }}
-      >
-        <div className="contents" inert={state.open}>
-          {children}
-        </div>
-        <CommandPaletteDialog
-          mode={state.mode}
-          session={state.session}
-          openIntent={state.openIntent}
-          setOpen={setOpen}
-          openChildSearch={openChildSearch}
-          initialContext={state.restoredSearch}
-          submenuEscapeRef={submenuEscapeRef}
-        />
-      </CommandDialog>
-    </ComposerHandleContext>
-  );
 }
 
 function CommandPalettePopupMountMarker() {
@@ -1276,20 +1215,16 @@ function OpenCommandPaletteDialog(props: {
     true,
   );
 
-  const currentProjectEntry =
-    currentProjectId === null ? undefined : projectPickerEntries.find((entry) => entry.isPreferred);
   const openingOrderThreadItems = useOrderWhileOpen(
     (() => {
       const currentEntry =
         currentProjectId === null
           ? undefined
           : newThreadPickerEntries.find((entry) => entry.isPreferred);
-      const projectItems = buildNewThreadInProjectItems({
-        projects: newThreadPickerEntries.flatMap(({ group, targetProject }) =>
-          isScratchProject(targetProject, scratchWorkspaceRootFor(targetProject.environmentId))
-            ? []
-            : [{ ...targetProject, displayName: group.displayName }],
-        ),
+      return buildNewThreadInProjectItems({
+        entries: newThreadPickerEntries,
+        isScratch: (project) =>
+          isScratchProject(project, scratchWorkspaceRootFor(project.environmentId)),
         currentProjectKey: currentEntry
           ? `${currentEntry.targetProject.environmentId}:${currentEntry.targetProject.id}`
           : null,
@@ -1299,32 +1234,15 @@ function OpenCommandPaletteDialog(props: {
         runProject: async (project) => {
           await handleNewThread(scopeProjectRef(project.environmentId, project.id));
         },
+        noProject:
+          scratchTargetEnvironmentId === null
+            ? null
+            : {
+                title: gt`No project`,
+                shortcutCommand: "chat.newWithoutProject",
+                run: () => startScratchThread(scratchTargetEnvironmentId),
+              },
       });
-      if (scratchTargetEnvironmentId === null) return projectItems;
-
-      const noProjectIndex = newThreadNoProjectIndex(
-        newThreadPickerEntries.map(({ group, targetProject, isPreferred }) => ({
-          isScratch: isScratchProject(
-            targetProject,
-            scratchWorkspaceRootFor(targetProject.environmentId),
-          ),
-          pinned: group.pinned,
-          isPreferred,
-        })),
-      );
-      return [
-        ...projectItems.slice(0, noProjectIndex),
-        {
-          kind: "action" as const,
-          value: NEW_THREAD_NO_PROJECT_VALUE,
-          searchTerms: ["no project", "without project", "none"],
-          title: gt`No project`,
-          icon: <MessageSquareMoreIcon className={ITEM_ICON_CLASS} />,
-          shortcutCommand: "chat.newWithoutProject" as const,
-          run: () => startScratchThread(scratchTargetEnvironmentId),
-        },
-        ...projectItems.slice(noProjectIndex),
-      ];
     })(),
     rowOrderKey("new-thread-in", newThreadGroupByTargetKey),
     true,

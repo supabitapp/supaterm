@@ -179,15 +179,19 @@ export function createBrowserPcmCapture(
           if (captured.getTracks().some((track) => track.muted)) onTrackMuted();
         };
         for (const track of captured.getTracks()) {
-          track.addEventListener("ended", onTrackSilenced, { once: true });
+          track.addEventListener("ended", onTrackSilenced, { once: true, signal: listening });
           // A muted track stays live and usually delivers only silence, but Windows can flag a
           // microphone that still delivers sound.
-          track.addEventListener("mute", onTrackMuted);
-          track.addEventListener("unmute", () => {
-            clearTimeout(muteTimeout);
-            muteTimeout = undefined;
-            checkingMute = false;
-          });
+          track.addEventListener("mute", onTrackMuted, { signal: listening });
+          track.addEventListener(
+            "unmute",
+            () => {
+              clearTimeout(muteTimeout);
+              muteTimeout = undefined;
+              checkingMute = false;
+            },
+            { signal: listening },
+          );
           if (track.readyState === "ended") onTrackSilenced();
         }
         const prepared = nextContext;

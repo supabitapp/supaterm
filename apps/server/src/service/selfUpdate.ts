@@ -93,7 +93,7 @@ const MAX_REFUSED_UPDATES = 20;
 export class RefusedUpdates extends Context.Service<
   RefusedUpdates,
   SubscriptionRef.SubscriptionRef<ReadonlyArray<ServerUpdateRefusal>>
->()("supaterm/cloud/selfUpdate/RefusedUpdates") {}
+>()("supaterm/service/selfUpdate/RefusedUpdates") {}
 
 export const layerRefusedUpdates = Layer.effect(
   RefusedUpdates,

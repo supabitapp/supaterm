@@ -260,7 +260,6 @@ export function ComposerAttachmentMediaRow({
                     context: "attachment status while an image is being processed",
                   })`Preparing`
                 )}
-                className="pointer-events-auto pointer-coarse:after:hidden"
               </span>
             )}
             {ready && upload?.status === "failed" && (
@@ -290,6 +289,7 @@ export function ComposerAttachmentMediaRow({
               <Button
                 variant="media-close"
                 size="icon-xs"
+                className="pointer-events-auto pointer-coarse:after:hidden"
                 onClick={() => onRemoveImage(image.id)}
                 aria-label={gt`Remove ${{ name: image.name }}`}
               >
@@ -666,7 +666,7 @@ export function ComposerQueuedAttachmentRow({
           <Button
             variant="media-close"
             size="icon-xs"
-            className="absolute right-1 top-1"
+            className="absolute right-1 top-1 pointer-coarse:after:hidden"
             onClick={() => attachmentExits.exit(attachment.id, () => onRemove(attachment.id))}
             aria-label={gt`Remove ${{ name: attachment.name }}`}
           >

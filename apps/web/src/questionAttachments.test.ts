@@ -18,7 +18,7 @@ import {
   cancelPreparingComposerImages,
   countPreparingComposerImages,
 } from "./components/chat/preparingComposerImages";
-import { restoreComposerDraft } from "./components/chat/chatViewSend";
+import { restoreDraftAttachments } from "./components/chat/restoreDraftAttachments";
 import { toastManager } from "./components/ui/toast";
 import { shouldRenderThreadScopedToast } from "./components/ui/toast.logic";
 import { DraftId, queuedRunEditDraftId, useComposerDraftStore } from "./composerDraftStore";
@@ -286,19 +286,7 @@ it.each(["failed send", "stopped question"] as const)(
     store.addImages(thread, newer);
 
     if (path === "failed send") {
-      restoreComposerDraft(thread, {
-        draftText: "Unsent",
-        messageText: "Unsent",
-        images: returning,
-        files: [],
-        attachments: returning,
-        terminalContexts: [],
-        previewAnnotations: [],
-        reviewComments: [],
-        threadContexts: [],
-        environmentContexts: [],
-        replyTo: null,
-      });
+      restoreDraftAttachments(thread, returning, []);
     } else {
       const request = RuntimeRequestId.make("stopped-full");
       store.addImages(
@@ -316,7 +304,7 @@ it.each(["failed send", "stopped question"] as const)(
     // The composer can be a side chat docked beside the thread the route names.
     const parent = { environmentId, threadId: ThreadId.make("parent-thread") };
     const visible = notify.mock.calls.filter(([toast]) =>
-      shouldRenderThreadScopedToast(toast.data, parent),
+      shouldRenderThreadScopedToast(toast.data, [parent, thread]),
     );
     expect(dropped.length === 0 || visible.length > 0).toBe(true);
   },

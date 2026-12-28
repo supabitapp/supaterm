@@ -361,7 +361,6 @@ function IssueCommentCard(props: {
   readonly comment: IssueComment;
   readonly canReact: boolean;
 }) {
-  const messages = useMessages();
   const gt = useGT();
   const { comment } = props;
   return (

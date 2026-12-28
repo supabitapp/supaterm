@@ -177,9 +177,8 @@ const makeReaderRegistry = () => makeAtomRegistry({ defaultIdleTTL: 60_000, time
 
 const makeWarmAtoms = Effect.fn("ThreadStory.makeWarmAtoms")(function* (state: ClientStoryState) {
   const canLoad = Atom.family((_threadId: ThreadId) => Atom.make(true));
-  const raw = createEnvironmentThreadStateAtoms(
-    yield* makeAtomRuntime(state, EnvironmentThreads.layer),
-    (_, threadId) => canLoad(threadId),
+  const raw = createEnvironmentThreadStateAtoms(yield* makeAtomRuntime(state), (_, threadId) =>
+    canLoad(threadId),
   );
   return {
     canLoad,

@@ -2,7 +2,7 @@ import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
 import type { EnvironmentMachineKind } from "@supaterm/contracts/environment";
 import { groupIconFallbacks } from "@supaterm/client-runtime/state/project-grouping";
 import { projectSearchPathTerm } from "@supaterm/shared/paletteSearch";
-import { MessageSquareDashedIcon } from "@supaterm/icons";
+import { MessageSquareIcon } from "@supaterm/icons";
 import { Fragment } from "react";
 
 import { textDirection } from "~/textDirection";
@@ -147,7 +147,7 @@ export function buildNewThreadInProjectItems(
     kind: "action",
     value: NEW_THREAD_NO_PROJECT_VALUE,
     searchTerms: ["no project", "without project", "none"],
-    icon: <MessageSquareDashedIcon className={ITEM_ICON_CLASS} />,
+    icon: <MessageSquareIcon className={ITEM_ICON_CLASS} />,
     ...input.noProject,
   });
 }

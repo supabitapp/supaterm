@@ -375,5 +375,3 @@ function FoldBackgroundUpdatesRow() {
     />
   );
 }
-
-/** Signed out of Supaterm Connect, the row offers to sign in instead of its switch. */

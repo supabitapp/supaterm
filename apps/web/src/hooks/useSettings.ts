@@ -1,7 +1,7 @@
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { appAtomRegistry } from "../rpc/atomRegistry";
-import { errorDisplayMessage, thrownErrorMessage } from "@supaterm/client-runtime/errors";
-import { useRef, useSyncExternalStore, use } from "react";
+import { errorDisplayMessage } from "@supaterm/client-runtime/errors";
+import { useSyncExternalStore } from "react";
 import { useSyncExternalStoreWithSelector } from "use-sync-external-store/with-selector";
 import { useAtomValue } from "@effect/atom-react";
 import { AuthSettingsWriteScope } from "@supaterm/contracts/auth";
@@ -352,6 +352,7 @@ export function useMergedSettings<T = UnifiedSettings>(
 }
 
 export function useUpdateEnvironmentModelPreferences(environmentId: EnvironmentId | null) {
+  const m = useMessages();
   const settings = useAtomValue(
     environmentId ? serverEnvironment.settingsValueAtom(environmentId) : noEnvironmentSettingsAtom,
   );
@@ -468,7 +469,7 @@ function useUpdateSettingsTarget(environmentId: EnvironmentId | null) {
   };
   const updateSettings = (
     patch: UnifiedSettingsPatch,
-    options?: { readonly onFailed?: () => void },
+    options?: { readonly onFailed?: () => void; readonly onSaved?: () => void },
   ) => {
     const { serverPatch, clientPatch } = splitPatch(patch);
 
@@ -496,7 +497,9 @@ function useUpdateSettingsTarget(environmentId: EnvironmentId | null) {
         void persistServerSettings(
           { environmentId, input: { patch: serverPatch } },
           options?.onFailed,
-        );
+        ).then((result) => {
+          if (result._tag === "Success") options?.onSaved?.();
+        });
       } else {
         // Dropping the write silently leaves the control looking saved.
         options?.onFailed?.();

@@ -1,3 +1,4 @@
+import type { ReferenceContextRecord } from "../../lib/composerContextRecords";
 import { resolveQueuedEditExit } from "@supaterm/client-runtime/queued-run-edit";
 import * as Equal from "effect/Equal";
 import type { EnvironmentId, ThreadId } from "@supaterm/contracts/baseSchemas";
@@ -9,11 +10,9 @@ import type {
 import type {
   ComposerContextId,
   ComposerContextRecord,
-  EnvironmentContextRecord,
   OrchestrationMessageContext,
   PreviewAnnotationContextRecord,
   ResponseContextRecord,
-  ThreadContextRecord,
 } from "@supaterm/contracts/composerContext";
 import type { PreviewAnnotationPayload } from "@supaterm/contracts/ipc";
 import type { ModelSelection } from "@supaterm/contracts/modelSelection";
@@ -126,8 +125,7 @@ export function matchRestorableQueuedAttachment(input: {
 export interface HydratedQueuedEditContext {
   readonly text: string;
   readonly reply: ResponseContextRecord | null;
-  readonly threadContexts: ThreadContextRecord[];
-  readonly environmentContexts: EnvironmentContextRecord[];
+  readonly referenceContexts: ReferenceContextRecord[];
   readonly terminalContexts: TerminalContextDraft[];
   readonly reviewComments: ReviewCommentContext[];
   readonly previewAnnotations: PreviewAnnotationPayload[];
@@ -141,11 +139,7 @@ export interface HydratedQueuedEditContext {
 export function draftContextRecords(
   draft: Pick<
     HydratedQueuedEditContext,
-    | "terminalContexts"
-    | "reviewComments"
-    | "previewAnnotations"
-    | "threadContexts"
-    | "environmentContexts"
+    "terminalContexts" | "reviewComments" | "previewAnnotations" | "referenceContexts"
   >,
 ): ReadonlyArray<ComposerContextRecord> {
   return (
@@ -153,8 +147,7 @@ export function draftContextRecords(
       terminalContexts: draft.terminalContexts,
       reviewComments: draft.reviewComments,
       previewAnnotations: draft.previewAnnotations,
-      threadContexts: draft.threadContexts,
-      environmentContexts: draft.environmentContexts,
+      referenceContexts: draft.referenceContexts,
     })?.records ?? []
   );
 }
@@ -191,8 +184,7 @@ export function hydrateQueuedEditContext(input: {
   // A reply shows above the composer while its message is edited, not as a chip in the text.
   // Only the reply the text still points at: a removed or replaced one stays behind as a record.
   const reply = records.find(isResponseContextRecord) ?? null;
-  const threadContexts: ThreadContextRecord[] = [];
-  const environmentContexts: EnvironmentContextRecord[] = [];
+  const referenceContexts: ReferenceContextRecord[] = [];
   const terminalContexts: TerminalContextDraft[] = [];
   const reviewComments: ReviewCommentContext[] = [];
   const previewAnnotations: PreviewAnnotationPayload[] = [];
@@ -209,10 +201,9 @@ export function hydrateQueuedEditContext(input: {
     const record = asKnownContextRecord(candidate);
     switch (record?.kind) {
       case "thread":
-        threadContexts.push(record);
-        break;
+      case "model":
       case "environment":
-        environmentContexts.push(record);
+        referenceContexts.push(record);
         break;
       case "terminal": {
         const imported = terminalContextDraftFromRecord(record, input.threadId);
@@ -275,8 +266,7 @@ export function hydrateQueuedEditContext(input: {
       collectComposerPromptInlineTokens,
     ),
     reply,
-    threadContexts,
-    environmentContexts,
+    referenceContexts,
     terminalContexts,
     reviewComments,
     previewAnnotations,

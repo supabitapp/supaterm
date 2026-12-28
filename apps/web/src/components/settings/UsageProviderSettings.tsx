@@ -1,4 +1,3 @@
-import { textDirection } from "../../textDirection";
 import {
   type UsageSourceKind,
   usageSourceKindLabel,
@@ -22,51 +21,7 @@ import {
   useSaveEnvironmentSettings,
 } from "./SettingsItemRow";
 import { useSearchableSetting } from "./settingsSearch";
-import { SettingsEmptyRow, SettingsRow, SettingsSection } from "./settingsLayout";
-function RemoveUsageProviderButton({
-  label,
-  onConfirm,
-}: {
-  readonly label: string;
-  readonly onConfirm: () => void;
-}) {
-  const [open, setOpen] = useState(false);
-  return (
-    <>
-      <Button size="xs" variant="ghost" onClick={() => setOpen(true)}>
-        <T>Remove</T>
-      </Button>
-      <AlertDialog open={open} onOpenChange={setOpen}>
-        <AlertDialogPopup>
-          <AlertDialogHeader>
-            <AlertDialogTitle>
-              <T>
-                Remove <Var>{label}</Var>?
-              </T>
-            </AlertDialogTitle>
-            <AlertDialogDescription>
-              <T>The saved connection and its credentials are removed from this environment.</T>
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogClose render={<Button variant="outline" />}>
-              <T>Cancel</T>
-            </AlertDialogClose>
-            <Button
-              variant="destructive"
-              onClick={() => {
-                setOpen(false);
-                onConfirm();
-              }}
-            >
-              <T>Remove</T>
-            </Button>
-          </AlertDialogFooter>
-        </AlertDialogPopup>
-      </AlertDialog>
-    </>
-  );
-}
+import { SettingsEmptyRow, SettingsSection } from "./settingsLayout";
 
 const KIND_ICONS = { cliproxy: NetworkIcon, http: LinkIcon };
 
@@ -105,20 +60,30 @@ export function UsageProviderSettings({
         description={gt`Other places to read subscription limits from. They show in Usage → Limits.`}
         headerAction={
           !readOnly ? (
-            <div className="flex flex-wrap justify-end gap-2">
-              <Button size="sm" variant="outline" onClick={() => setAdding("cliproxy")}>
+            <Menu>
+              <MenuTrigger render={<Button size="sm" variant="outline" />}>
                 <PlusIcon aria-hidden />
-                <T>Add hub</T>
-              </Button>
-              <Button size="sm" variant="outline" onClick={() => setAdding("http")}>
-                <PlusIcon aria-hidden />
-                <T>Add HTTP source</T>
-              </Button>
-            </div>
+                <T>Add source</T>
+              </MenuTrigger>
+              <MenuPopup align="end">
+                {kinds.map(({ kind, description }) => {
+                  const Icon = KIND_ICONS[kind];
+                  return (
+                    <MenuItem key={kind} onClick={() => setEditing({ kind, saved: null })}>
+                      <Icon aria-hidden />
+                      <span className="grid py-0.5">
+                        <span>{usageSourceKindLabel(kind, m)}</span>
+                        <span className="text-xs text-muted-foreground">{description}</span>
+                      </span>
+                    </MenuItem>
+                  );
+                })}
+              </MenuPopup>
+            </Menu>
           ) : null
         }
       >
-        {entries.length === 0 ? (
+        {Object.keys(sources).length === 0 ? (
           <SettingsEmptyRow
             title={gt`No usage sources`}
             description={
@@ -127,34 +92,36 @@ export function UsageProviderSettings({
                 : gt`Add a hub or an HTTP endpoint to see account quotas next to your providers.`
             }
           />
-        ) : (
-          entries.map(([id, source]) => {
-            const kindLabel = usageSourceKindLabel(source.kind, m);
-            const label = source.label?.trim() || source.url;
-            return (
-              <SettingsRow
-                key={id}
-                title={
-                  <span dir={label === source.url ? undefined : textDirection(label)}>{label}</span>
-                }
-                description={
-                  <span className="break-all">
-                    {source.enabled ? kindLabel : gt`${{ name: kindLabel }} · Disabled`}
-                    {label !== source.url ? ` · ${source.url}` : ""}
-                  </span>
-                }
-                control={
-                  !readOnly ? (
-                    <RemoveUsageProviderButton
-                      label={label}
-                      onConfirm={() => updateSettings({ usageLimitSources: { [id]: null } })}
-                    />
-                  ) : null
-                }
-              />
-            );
-          })
-        )}
+        ) : null}
+        {Object.entries(sources).map(([key, source]) => {
+          const id = UsageLimitSourceId.make(key);
+          const name = usageSourceName(source);
+          const Icon = KIND_ICONS[source.kind];
+          return (
+            <SettingsItemRow
+              key={id}
+              environmentId={environmentId}
+              settingPath={`usageLimitSources.${id}`}
+              icon={<Icon aria-hidden />}
+              name={name}
+              detail={
+                <>
+                  {usageSourceKindLabel(source.kind, m)} · <bdi dir="ltr">{source.url}</bdi>
+                </>
+              }
+              problem={
+                source.enabled ? readings?.find((reading) => reading.id === id)?.error : undefined
+              }
+              enabled={source.enabled}
+              readOnly={readOnly}
+              onEnabledChange={(enabled) =>
+                updateSettings({ usageLimitSources: { [id]: { ...source, enabled } } })
+              }
+              onEdit={() => setEditing({ kind: source.kind, saved: { id, source } })}
+              onRemove={() => setRemoving({ id, name })}
+            />
+          );
+        })}
       </SettingsSection>
       {editing !== null && !readOnly ? (
         <UsageLimitSourceDialog

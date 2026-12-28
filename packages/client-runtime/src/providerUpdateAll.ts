@@ -267,14 +267,13 @@ export const providerUpdateMachines = (
 
 /** Names the providers Supaterm could update here, but whose latest version it could not look up. */
 export const uncheckedProviderNames = (providers: ReadonlyArray<ServerProvider>): string => {
-  const names = providers
-    .filter(
-      (provider) =>
-        provider.enabled &&
-        provider.versionAdvisory?.canUpdate === true &&
-        providerUpdateCheckFailed(provider.versionAdvisory, provider.compatibilityAdvisory),
-    )
-    .map((provider) => PROVIDER_DISPLAY_NAMES[provider.driver] ?? provider.driver);
+  const names = providers.flatMap((provider) =>
+    provider.enabled &&
+    provider.versionAdvisory?.canUpdate === true &&
+    providerUpdateCheckFailed(provider.versionAdvisory, provider.compatibilityAdvisory)
+      ? [PROVIDER_DISPLAY_NAMES[provider.driver] ?? provider.driver]
+      : [],
+  );
   return Array.from(new Set(names)).join(", ");
 };
 

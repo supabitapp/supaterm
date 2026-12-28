@@ -1,7 +1,6 @@
 import { type ReactNode } from "react";
 import { Fragment } from "react";
 import { ensureLocalApi } from "../../localApi";
-import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { thrownErrorMessage } from "@supaterm/client-runtime/errors";
 
 import {
@@ -22,15 +21,11 @@ import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
 import type { ProviderInstanceId } from "@supaterm/contracts/providerInstance";
 import type { ServerProvider } from "@supaterm/contracts/server";
 import { useRef, useState } from "react";
-import { TrashIcon } from "@supaterm/icons";
 
 import { useFinishedToast } from "../../hooks/useFinishedToast";
-import { useInlineConfirm } from "../../hooks/useInlineConfirm";
 import { useEnvironmentQuery } from "../../state/query";
 import { serverEnvironment } from "../../state/server";
 import { useAtomCommand } from "../../state/use-atom-command";
-import { InlineConfirmIcon } from "../InlineConfirm";
-import { cn } from "../../lib/utils";
 import { Button } from "../ui/button";
 import { Spinner } from "../ui/spinner";
 import { toastManager } from "../ui/toast";
@@ -129,16 +124,14 @@ function useProviderRuntime({
     maximumFractionDigits: 1,
   });
   const target = { environmentId, input: { instanceId } };
-  const authQuery = useEnvironmentQuery(serverEnvironment.providerAuthState(target));
-  const installQuery = useEnvironmentQuery(serverEnvironment.providerInstallState(target));
-  const auth = authQuery.data;
-  const installation = installQuery.data;
-  const commandOptions = { reportFailure: false, reportDefect: false };
-  const startInstall = useAtomCommand(serverEnvironment.startProviderInstall, commandOptions);
-  const cancelInstall = useAtomCommand(serverEnvironment.cancelProviderInstall, commandOptions);
-  const removeInstall = useAtomCommand(
-    serverEnvironment.removeProviderInstallation,
-    commandOptions,
+  const canSetUp = !readOnly && provider?.setup !== undefined;
+  const auth = useEnvironmentQuery(
+    canSetUp ? serverEnvironment.providerAuthState(target) : null,
+    m,
+  ).data;
+  const query = useEnvironmentQuery(
+    canSetUp ? serverEnvironment.providerInstallState(target) : null,
+    m,
   );
   if (!canSetUp) return null;
   const installation = query.data;
@@ -316,10 +309,6 @@ function ProviderInstallationRow(
     installQuery.error !== null || Boolean(runtime.running?.operationId) || offer !== null;
   const disabled = pending !== null || program.locked;
 
-  const installUnavailable = !runtime.installed && !provider.setup?.canInstall && !usesCustomBinary;
-  const hasInstallAction = Boolean(runtime.running || runtime.install || runtime.canRemove);
-  const installationNote = runtime.message !== runtime.status ? runtime.message : null;
-
   async function runCommand<A, E>(
     action: InstallAction,
     request: () => Promise<AtomCommandResult<A, E>>,
@@ -445,42 +434,5 @@ export function DownloadProgress({
       value={percent}
       max={100}
     />
-  );
-}
-
-function RemoveRuntimeButton({
-  environmentLabel,
-  disabled,
-  onRemove,
-}: {
-  readonly environmentLabel: string;
-  readonly disabled: boolean;
-  readonly onRemove: () => void;
-}) {
-  const gt = useGT();
-  const confirm = useInlineConfirm<"remove">();
-  const armed = confirm.armed === "remove";
-  return (
-    <SharedTooltipTrigger
-      render={
-        <Button
-          size="icon-sm"
-          variant="ghost"
-          className="col-start-1 row-start-1"
-          aria-label={armed ? gt`Confirm remove downloaded runtime` : gt`Remove downloaded runtime`}
-          disabled={disabled}
-          {...confirm.bind("remove", onRemove)}
-        />
-      }
-      label={
-        armed
-          ? gt`Click again to remove the downloaded runtime from ${{ environment: environmentLabel }}. Google sign-in and thread history are kept.`
-          : gt`Remove downloaded runtime`
-      }
-    >
-      <InlineConfirmIcon armed={armed}>
-        <TrashIcon className="size-3.5" />
-      </InlineConfirmIcon>
-    </SharedTooltipTrigger>
   );
 }

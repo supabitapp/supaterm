@@ -1,3 +1,5 @@
+import { useAtomSet } from "@effect/atom-react";
+import * as Atom from "effect/reactivity/Atom";
 import { thrownErrorMessage } from "@supaterm/client-runtime/errors";
 import { AuthProvidersManageScope } from "@supaterm/contracts/auth";
 import { PROVIDER_DISPLAY_NAMES } from "@supaterm/contracts/model";
@@ -28,6 +30,11 @@ import { stackedThreadToast, toastManager } from "./ui/toast";
 import { SharedTooltipTrigger } from "./ui/shared-tooltip";
 import { T, useGT, useMessages } from "gt-react";
 
+export const providerUpdateCheckFailedAtom = Atom.make(false).pipe(
+  Atom.keepAlive,
+  Atom.withLabel("provider-update-check-failed"),
+);
+
 // `refreshModels` always drops the server's hour-long latest-version cache. `modelCatalogOnly`
 // drops it only when the model manifest changed.
 export function useCheckProviderUpdates() {
@@ -39,6 +46,8 @@ export function useCheckProviderUpdates() {
     reportFailure: false,
   });
   const inFlight = useRef<Promise<void> | null>(null);
+
+  const setCheckFailed = useAtomSet(providerUpdateCheckFailedAtom);
 
   const check = async (quiet: boolean) => {
     const results = await Promise.all(
@@ -54,10 +63,11 @@ export function useCheckProviderUpdates() {
             // The pushed state lags this reply, so a check that reports failures reads the reply.
             input: { refreshModels: true, ...(quiet ? {} : { omitProviders: false }) },
           });
-          if (result._tag !== "Failure" || isAtomCommandInterrupted(result)) {
+          if (result._tag !== "Failure") {
             const names = quiet ? "" : uncheckedProviderNames(result.value.providers);
             return { failed: [], unchecked: names === "" ? [] : [`${label}: ${names}`] };
           }
+          if (isAtomCommandInterrupted(result)) return null;
           const error = squashAtomCommandFailure(result);
           return {
             failed: [`${label}: ${thrownErrorMessage(error, m) ?? gt`Refresh failed.`}`],
@@ -65,7 +75,11 @@ export function useCheckProviderUpdates() {
           };
         }),
     );
-    const lines = failures.flat();
+    const failed = results.flatMap((result) => result?.failed ?? []);
+    if (failed.length > 0 || (results.length > 0 && !results.includes(null))) {
+      setCheckFailed(failed.length > 0);
+    }
+    const lines = [...failed, ...results.flatMap((result) => result?.unchecked ?? [])];
     if (quiet || lines.length === 0) return;
     toastManager.add(
       stackedThreadToast({

@@ -1,3 +1,4 @@
+import { managedInstanceLocks } from "@supaterm/client-runtime/managed-policy";
 import { usageAccessReadsSentence } from "@supaterm/client-runtime/state/usage-access";
 import {
   readInstanceCustomModels,
@@ -11,7 +12,6 @@ import {
 } from "@supaterm/client-runtime/provider-environment-variables";
 import {
   canManageProviderAccount,
-  managedInstanceLocks,
   managedProviderEnableDenial,
   withGenericProviderEnvironment,
   withProviderAccentColor,
@@ -38,13 +38,13 @@ import type { ProviderClientDefinition } from "@supaterm/provider-core/client";
 import type { CustomModelDefinition } from "@supaterm/shared/model";
 import { T, useGT, useMessages, Var } from "gt-react";
 import {
-  AlertTriangleIcon,
-  ArrowUpCircleIcon,
+  TriangleAlertIcon,
+  CircleArrowUpIcon,
   CopyIcon,
   ExternalLinkIcon,
   InfoIcon,
-  LogInIcon,
-  MoreVertical,
+  KeyIcon,
+  EllipsisVerticalIcon,
 } from "@supaterm/icons";
 import { type ReactNode, useState } from "react";
 
@@ -397,7 +397,7 @@ export function ProviderInstanceDetail({
                   }
                   label={gt`More actions`}
                 >
-                  <MoreVertical />
+                  <EllipsisVerticalIcon />
                 </SharedTooltipTrigger>
                 <MenuPopup align="end">
                   {programActions.map(({ label, destructive, disabled, run }) => (
@@ -470,7 +470,7 @@ export function ProviderInstanceDetail({
 
         {urlAuthAction && onAcceptUrlAuth ? (
           <Alert variant="warning">
-            <LogInIcon />
+            <KeyIcon />
             <AlertTitle>
               <T>Sign in to continue</T>
             </AlertTitle>
@@ -502,7 +502,7 @@ export function ProviderInstanceDetail({
           </Alert>
         ) : showsProblem ? (
           <Alert variant={tone === "danger" ? "error" : "warning"} controlAlignment="first-line">
-            <AlertTriangleIcon />
+            <TriangleAlertIcon />
             <AlertTitle>
               <span className="text-foreground [overflow-wrap:anywhere]">
                 <InlineCodeText>{missing?.title ?? summary.headline}</InlineCodeText>
@@ -537,11 +537,11 @@ export function ProviderInstanceDetail({
         {advisory ? (
           <Alert variant={strongAdvisory ? "warning" : "info"} role="status">
             {strongAdvisory ? (
-              <AlertTriangleIcon />
+              <TriangleAlertIcon />
             ) : advisory.checkFailed ? (
               <InfoIcon />
             ) : (
-              <ArrowUpCircleIcon />
+              <CircleArrowUpIcon />
             )}
             <AlertTitle>{advisory.title}</AlertTitle>
             <AlertDescription>

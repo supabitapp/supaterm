@@ -15,11 +15,7 @@ import {
 
 // Remove bailout entries and manual memoization when compilation starts; this check rejects stale entries.
 const KNOWN_BAILOUTS: Record<string, string> = {
-  "src/components/ui/Menu.tsx": "ref read during render",
-  "src/features/diffs/nativeReviewDiffSurface.ts": "ref read during render",
-  "src/features/home/thread-swipe-actions.tsx": "ref read during render",
-  "src/features/threads/ThreadArrangementSheet.tsx": "ref read during render",
-  "src/features/voice-input/useVoiceInputController.ts": "ref read during render",
+  "src/features/threads/ThreadArrangementSheet.tsx": "unsupported syntax",
   "src/native/SupatermComposerEditor.ios.tsx": "ref read during render",
   "src/native/SupatermComposerEditor.native.tsx": "ref read during render",
 };

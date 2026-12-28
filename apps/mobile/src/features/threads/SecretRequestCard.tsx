@@ -333,7 +333,12 @@ function PendingSecretRequestForm(props: {
         return (
           <View key={input.key} className="gap-1.5">
             {item.fields === undefined ? null : (
-              <Text className="font-sans text-xs text-foreground-muted">{input.label}</Text>
+              <Text
+                className="font-sans text-xs text-foreground-muted"
+                style={{ writingDirection: input.labelDirection }}
+              >
+                {withTextDirectionMark(input.label, input.labelDirection)}
+              </Text>
             )}
             {input.masked ? (
               <SecretTextInput

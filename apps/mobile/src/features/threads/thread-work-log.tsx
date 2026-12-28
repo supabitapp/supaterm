@@ -112,7 +112,6 @@ import { useEnvironmentQuery } from "../../state/query";
 import { useLinkedEnvironments } from "../../state/peerLinks";
 import { startShimmerSteps } from "./work-shimmer-steps";
 import { T, useGT, useMessages, plural, part } from "gt-react-native";
-const WORK_LOG_LAYOUT_TRANSITION = LinearTransition.duration(THREAD_DISCLOSURE_TRANSITION_MS);
 
 const SHIMMER_WIDTH = 72;
 const SHIMMER_ICON_AND_GAP_WIDTH = 30;
@@ -1345,8 +1344,6 @@ const ThreadWorkLogRow = function ThreadWorkLogRow(
   const takesOverStep =
     isLiveStep && props.detailRef != null && liveSteps.has(props.detailRef.threadId);
 
-  // The nested list repositions its siblings as soon as the row changes size.
-  const layout = row.groupedToolDetail ? undefined : WORK_LOG_LAYOUT_TRANSITION;
   return (
     <Animated.View
       className="overflow-hidden"

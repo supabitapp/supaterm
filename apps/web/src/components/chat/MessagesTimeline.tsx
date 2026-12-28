@@ -182,7 +182,6 @@ import {
   type TimelineDisclosureToggle,
   TimelineDisclosureContext,
 } from "./timelineDisclosure";
-import type { HandoffTimelineRun } from "./V2LifecycleRow";
 import { useSideThreadTrigger } from "../../hooks/useSideThreadTrigger";
 import { TimelineSystemDivider } from "./TimelineSystemDivider";
 import { ThreadActivityAnnouncer } from "./ThreadActivityAnnouncer";
@@ -639,7 +638,12 @@ const ConversationTimeline = memo(function ConversationTimeline({
   };
 
   const preserveDisclosurePosition = useStableCallback(
-    (anchorKey: string, collapsed = false, resizingKey = anchorKey, pauseLiveFollow = false) => {
+    (
+      anchorKey: string,
+      collapsed = false,
+      resizingKey: string = anchorKey,
+      pauseLiveFollow = false,
+    ) => {
       const pending = disclosureSettleRef.current;
       pending?.cancel();
       // Rows streamed in while the row resizes push the end away, so the toggle-time
@@ -672,8 +676,8 @@ const ConversationTimeline = memo(function ConversationTimeline({
       list.anchorVisibleContent({ key: anchorKey });
     },
   );
-  const onToggleWorkEntry = useStableCallback((anchorKey: string) => {
-    preserveDisclosurePosition(anchorKey, true);
+  const onToggleWorkEntry = useStableCallback((anchorKey: string, collapsed: boolean) => {
+    preserveDisclosurePosition(anchorKey, collapsed);
   });
   const onDisclosureToggle: TimelineDisclosureToggle = (target, closing) => {
     if (!(target instanceof Element)) return;
@@ -1265,8 +1269,8 @@ const ConversationTimeline = memo(function ConversationTimeline({
     if (wasFollowing && !liveFollowEnabled) handleScroll();
   }, [handleScroll, liveFollowEnabled]);
 
-  const measureTimelineGutter = (viewportElement: HTMLElement) => {
-    const lane = viewportElement.querySelector<HTMLElement>("[data-timeline-root]");
+  const laneProbeRef = useRef<HTMLDivElement | null>(null);
+  const measureTimelineGutter = (viewportElement: HTMLElement, lane = laneProbeRef.current) => {
     // ChatCanvas can shift the lane off center, so measure the gutter the minimap sits in.
     const sideGutter = lane
       ? lane.getBoundingClientRect().left - viewportElement.getBoundingClientRect().left
@@ -2147,7 +2151,6 @@ function WorktreeSetupTimelineRow({
     <TimelineRowExit exiting={row.exiting === true}>
       <div className="pb-2">
         <WorktreeSetupCard
-          environmentId={ctx.activeThreadEnvironmentId}
           environmentId={ctx.activeThreadEnvironmentId}
           snapshot={row.snapshot}
           projectRoot={ctx.workspaceRoot}

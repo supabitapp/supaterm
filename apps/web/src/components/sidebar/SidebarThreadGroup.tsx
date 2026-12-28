@@ -78,7 +78,6 @@ export interface ThreadGroupOutline extends ThreadGroupHeading {
   /** The heading's row id. */
   readonly id: string;
   readonly members: readonly Thread[];
-  action: 2;
 }
 
 const threadKeyOf = (thread: Thread) =>

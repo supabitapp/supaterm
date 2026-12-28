@@ -62,7 +62,6 @@ import { connectionAtomRuntime } from "../connection/runtime";
 import { appAtomRegistry } from "../rpc/atomRegistry";
 import type { EnvironmentPullRequestStat } from "../components/pullRequest/pullRequestList.logic";
 import {
-  UNDATED_PULL_REQUEST_UPDATED_AT,
   readPullRequestDetailSnapshot,
   writePullRequestDetailSnapshot,
 } from "../components/pullRequest/pullRequestSnapshotStorage";

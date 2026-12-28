@@ -130,15 +130,6 @@ export function useQuietVisibleTurnItemsValue<A>(
   return ref === null ? select(EMPTY_QUIET_VISIBLE_TURN_ITEMS) : (value as A);
 }
 
-export function useSelectedThreadProjection(): EnvironmentThread | null {
-  const { selectedThreadRef } = useThreadSelection();
-  return useAtomValue(
-    selectedThreadRef === null
-      ? EMPTY_THREAD_PROJECTION_ATOM
-      : environmentThreadDetails.threadAtom(selectedThreadRef),
-  );
-}
-
 const selectReportedModelSelection = (thread: EnvironmentThread | null) =>
   thread === null ? null : deriveReportedModelSelection(thread.projection);
 const EMPTY_QUEUED_COUNT_ATOM = Atom.make(0);

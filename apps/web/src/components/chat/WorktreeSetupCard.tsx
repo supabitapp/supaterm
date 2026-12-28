@@ -2,7 +2,6 @@ import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
 import { formatDuration } from "@supaterm/shared/orchestrationTimingCopy";
 import { worktreeSetupStageLabel } from "@supaterm/client-runtime/contract-labels";
 import { worktreeSetupSkip, worktreeSetupSlowAt } from "@supaterm/client-runtime/worktree-setup";
-import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
 import type { ScopedThreadRef } from "@supaterm/contracts/environment";
 import type { WorktreeSetupSnapshot, WorktreeSetupStage } from "@supaterm/contracts/worktreeSetup";
 import {

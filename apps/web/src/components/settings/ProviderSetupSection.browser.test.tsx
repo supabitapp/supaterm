@@ -74,8 +74,7 @@ vi.mock(import("../../localApi"), async (original) => ({
   ensureLocalApi: () => ({ dialogs: { confirm: setup.confirm } }) as never,
 }));
 
-import { pressAgain } from "~/test/inlineConfirm";
-import { ProviderSetupSection } from "./ProviderSetupSection";
+import { ProviderSetupSection, useProviderProgramActions } from "./ProviderSetupSection";
 
 const environmentId = EnvironmentId.make("remote-google");
 const instanceId = ProviderInstanceId.make("antigravity_work");
@@ -205,7 +204,7 @@ describe("Antigravity setup", () => {
     expect(screen.occurrences("Signed in.")).toBe(1);
   });
 
-  it("removes an owned damaged runtime only on a second press", async () => {
+  it("removes an owned damaged runtime only after confirmation", async () => {
     resetSetup();
     setup.auth = authState({ phase: "idle", flowId: null, authorizationUrl: null });
     setup.installation = {
@@ -214,13 +213,25 @@ describe("Antigravity setup", () => {
       canRemove: true,
       installedVersion: null,
     };
-    await using screen = await renderSetup();
-    await screen.click("Remove downloaded runtime");
-    expect(screen.button("Confirm remove downloaded runtime")).not.toBeNull();
+    function RuntimeActions() {
+      const actions = useProviderProgramActions(section().props);
+      return (
+        <>
+          {actions.map((action) => (
+            <button key={action.label} disabled={action.disabled} onClick={action.run}>
+              {action.label}
+            </button>
+          ))}
+        </>
+      );
+    }
+    await using screen = await render(<RuntimeActions />);
+    const remove = screen.getByRole("button", { name: "Remove downloaded runtime" });
+    await remove.click();
+    expect(setup.confirm).toHaveBeenCalledOnce();
     expect(setup.removeInstall).not.toHaveBeenCalled();
-
-    await pressAgain(screen.button("Confirm remove downloaded runtime")!);
-    expect(setup.confirm).not.toHaveBeenCalled();
+    setup.confirm.mockResolvedValue(true);
+    await remove.click();
     expect(setup.removeInstall).toHaveBeenCalledWith({ environmentId, input: { instanceId } });
   });
 });

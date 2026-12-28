@@ -25,11 +25,13 @@ export function listenForSelection(send = (message) => window.parent.postMessage
   let actionOffered = false;
   let settleTimer = 0;
   const post = (params) => send({ jsonrpc: "2.0", method: SELECTION_CHANGED_METHOD, params });
-  const clearReported = () => {
+  let shown = false;
+  const clearReported = (scrolled = false) => {
     actionOffered = false;
-    if (!reported) return;
+    if (!reported && !(scrolled && shown)) return;
     reported = false;
-    post({ text: "" });
+    if (scrolled) shown = false;
+    post({ text: "", scrolled });
   };
   const report = () => {
     settleTimer = 0;
@@ -48,6 +50,7 @@ export function listenForSelection(send = (message) => window.parent.postMessage
     const lines = Array.from(range.getClientRects()).filter(
       (line) => line.width > 0 && line.height > 0,
     );
+    shown = true;
     reported = true;
     post({
       text: text.slice(0, MAX_REPORTED_SELECTION_LENGTH),
@@ -86,7 +89,7 @@ export function listenForSelection(send = (message) => window.parent.postMessage
   window.addEventListener(
     "scroll",
     (event) => {
-      if (!reported && !settleTimer) return;
+      if (!reported && !shown && !settleTimer) return;
       const selection = getSelection();
       const scrolled = event.target;
       const holdsSelection =
@@ -95,7 +98,7 @@ export function listenForSelection(send = (message) => window.parent.postMessage
         scrolled.nodeType !== 1 ||
         selection.getRangeAt(0).intersectsNode(scrolled);
       if (!holdsSelection) return;
-      clearReported();
+      clearReported(true);
       schedule();
     },
     true,
@@ -107,6 +110,11 @@ export function listenForSelection(send = (message) => window.parent.postMessage
       actionOffered = reported && data.params?.offered === true;
   });
   window.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && !event.isComposing) {
+      clearTimeout(settleTimer);
+      clearReported();
+      return;
+    }
     const plainTab =
       event.key === "Tab" && !event.shiftKey && !event.altKey && !event.ctrlKey && !event.metaKey;
     if (!actionOffered || !plainTab || !event.isTrusted || event.isComposing) return;

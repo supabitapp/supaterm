@@ -379,6 +379,7 @@ export const make = Effect.gen(function* () {
   interface ScanCacheState {
     readonly files: ScanCache;
     readonly dedupeKeyCounts: Map<string, number>;
+    readonly claudeRecords: Map<string, UsageRecord>;
     dedupeCollisionVersion: number;
     readonly sources: Map<string, typeof CachedSource.Type>;
     // Earliest window start a complete scan read each transcript directory from.
@@ -394,6 +395,7 @@ export const make = Effect.gen(function* () {
   const makeScanCacheState = (): ScanCacheState => ({
     files: new Map(),
     dedupeKeyCounts: new Map(),
+    claudeRecords: new Map(),
     dedupeCollisionVersion: 0,
     sources: new Map(),
     coveredSince: new Map(),
@@ -405,7 +407,6 @@ export const make = Effect.gen(function* () {
   let scan = makeScanCacheState();
   let fileCacheVersion = 0;
   let persistedFileCacheVersion = -1;
-  const claudeRecords = new Map<string, UsageRecord>();
   const fileRollupCache = new WeakMap<CachedFile, Map<string, PreAggregatedFileRollup>>();
   // Each window, time zone and filter has its own scan, and every one of them would reopen the
   // transcripts that agents are still writing. Scans take turns reading a directory instead.
@@ -415,8 +416,10 @@ export const make = Effect.gen(function* () {
     for (const key of getFileMeta(entry).uniqueDedupeKeys) {
       const count = scan.dedupeKeyCounts.get(key);
       if (count === undefined) continue;
-      if (count <= 1) scan.dedupeKeyCounts.delete(key);
-      else {
+      if (count <= 1) {
+        scan.dedupeKeyCounts.delete(key);
+        scan.claudeRecords.delete(key);
+      } else {
         scan.dedupeKeyCounts.set(key, count - 1);
         if (count === 2) scan.dedupeCollisionVersion += 1;
       }
@@ -452,7 +455,7 @@ export const make = Effect.gen(function* () {
     }
     if (entry.provider === "claude") {
       for (const record of entry.records) {
-        if (record.dedupeKey !== null) claudeRecords.set(record.dedupeKey, record);
+        if (record.dedupeKey !== null) scan.claudeRecords.set(record.dedupeKey, record);
       }
     }
     addDedupeCounts(entry);
@@ -924,25 +927,31 @@ export const make = Effect.gen(function* () {
   // Share first loads so concurrent readers cannot scan against a still-empty cache.
   // The cache is the only record of deleted transcripts: a failed read must not pass for a missing
   // file, or the next persist overwrites it with an empty one. Unreadable JSON is rebuilt.
-  const readDocument = (filePath: string) =>
-    fileSystem.readFile(filePath).pipe(
-      Effect.catchIf(
-        (error) => error.reason._tag === "NotFound",
-        () => Effect.succeed(null),
-      ),
-      Effect.mapError(
-        (cause) =>
-          new UsageReadError({ reason: "scanFailed", detail: `Could not read ${filePath}`, cause }),
-      ),
-      Effect.flatMap((raw) =>
-        raw === null
-          ? Effect.succeed(null)
-          : decodeSnapshot(raw).pipe(Effect.orElseSucceed(() => "malformed" as const)),
-      ),
-    );
   let base: ReturnType<typeof scanCacheBase> | undefined;
   const changesPath = `${scanCachePath}.changes`;
   const loadScanCache = Effect.gen(function* () {
+    const pool = new Map<string, UsageRecord>();
+    const readDocument = (filePath: string) =>
+      fileSystem.readFile(filePath).pipe(
+        Effect.catchIf(
+          (error) => error.reason._tag === "NotFound",
+          () => Effect.succeed(null),
+        ),
+        Effect.mapError(
+          (cause) =>
+            new UsageReadError({
+              reason: "scanFailed",
+              detail: `Could not read ${filePath}`,
+              cause,
+            }),
+        ),
+        Effect.flatMap((raw) =>
+          raw === null
+            ? Effect.succeed(null)
+            : decodeSnapshot(raw, pool).pipe(Effect.orElseSucceed(() => "malformed" as const)),
+        ),
+      );
+
     unmergedLegacyPaths.clear();
     const saved = yield* readDocument(scanCachePath);
     let document = saved === "malformed" ? null : saved;
@@ -1377,7 +1386,7 @@ export const make = Effect.gen(function* () {
     mtimeMs: number,
     provider: UsageProviderKind,
     format: TranscriptUsageFormat<unknown>,
-    scan: {
+    readingState: {
       readonly reads: Set<Promise<unknown>>;
       readonly signal: AbortSignal;
       readonly claude: Map<string, UsageRecord>;
@@ -1418,10 +1427,12 @@ export const make = Effect.gen(function* () {
     // Fold content blocks and share copies here, so the records of a finished read stay small
     // while the rest of the directory is read.
     const read = async () => {
-      const reading = readTranscriptRecords(filePath, format, resumeFrom, { signal: scan.signal });
-      scan.reads.add(reading);
+      const reading = readTranscriptRecords(filePath, format, resumeFrom, {
+        signal: readingState.signal,
+      });
+      readingState.reads.add(reading);
       const result = await reading;
-      scan.reads.delete(reading);
+      readingState.reads.delete(reading);
       if (result === null || provider !== "claude") return result;
       const records = dedupeWithinFile(
         result.resumed && cached ? [...ownRecords(cached), ...result.records] : result.records,
@@ -1429,8 +1440,8 @@ export const make = Effect.gen(function* () {
       return {
         ...result,
         ...shareClaudeRecords(records, result.tailRecords, {
-          get: (key) => scan.claude.get(key) ?? claudeRecords.get(key),
-          set: (key, record) => scan.claude.set(key, record),
+          get: (key) => readingState.claude.get(key) ?? scan.claudeRecords.get(key),
+          set: (key, record) => readingState.claude.set(key, record),
         }),
       };
     };
@@ -1588,107 +1599,99 @@ export const make = Effect.gen(function* () {
         fileName === undefined ? undefined : { fileName },
       ),
     );
-    const coldReadOwner = { token: {}, paths: [] as string[] };
-    const releaseColdReads = () => {
-      for (const filePath of coldReadOwner.paths) {
-        if (coldReads.get(filePath)?.owner === coldReadOwner.token) coldReads.delete(filePath);
-      }
-    };
-    const { read, parsedFiles } = yield* Effect.gen(function* () {
-      const read = yield* Effect.forEach(
-        files,
-        (file) =>
-          readFileRecords(file.path, file.size, file.mtimeMs, provider, format, coldReadOwner).pipe(
-            Effect.map((result) => ({ path: file.path, ...result })),
-          ),
-        { concurrency: TRANSCRIPT_READ_CONCURRENCY },
-      );
-      const parsedFiles: ScannedFile[] = read.map(
-        ({ path, records, malformedRecords, cached, update }) => {
-          if (update === undefined) {
-            return cached === undefined
-              ? { path, records, malformedRecords }
-              : { path, records, malformedRecords, cached };
-          }
-          // A scan of another window may have cached its own read of this file
-          // meanwhile. Then keep whichever read saw the later file, so a slower
-          // scan never replaces newer usage with older.
-          const current = scan.files.get(path);
-          if (
-            current === update.replaces ||
-            current === undefined ||
-            isLaterRead(update.entry, current)
-          ) {
-            const stored: CachedFile = {
-              ...update.entry,
-              records: correctedBatch(update.entry.records),
-              tailRecords: correctedBatch(update.entry.tailRecords),
-            };
-            setFileCache(path, stored);
-            scan.dirty = true;
-            return { path, records, malformedRecords, cached: stored };
-          }
-          // Another scan already cached the same cold snapshot; reuse it so
-          // rollups and settled summaries stay valid without overwriting newer state.
-          if (
-            update.replaces === undefined &&
-            current.provider === update.entry.provider &&
-            current.size === update.entry.size &&
-            current.mtimeMs === update.entry.mtimeMs
-          ) {
-            return {
-              path,
-              records:
-                current.tailRecords.length === 0
-                  ? current.records
-                  : [...current.records, ...current.tailRecords],
-              malformedRecords: current.malformedRecords,
-              cached: current,
-            };
-          }
-          return { path, records, malformedRecords };
-        },
-      );
-      const livePaths = new Set(files.map((file) => file.path));
-      for (const file of read) {
-        if (file.failed || !file.path.endsWith(".jsonl.zst")) continue;
-        const originalPath = file.path.slice(0, -4);
-        // A successfully read archive replaces the original's saved records and diagnostics.
-        if (!livePaths.has(originalPath) && deleteFileCache(originalPath)) scan.dirty = true;
-      }
-      if (sharedSessionProviders.has(provider)) {
-        // Archiving moves a rollout to another folder under the same name. Its saved legacy records
-        // have no key and other timestamps than the keyed ones read now, so they cannot deduplicate.
-        const walkedPaths = new Set(walked);
-        const rolloutName = (filePath: string) => path.basename(filePath, ".zst");
-        let liveRecords: Map<string, readonly UsageRecord[]> | undefined;
-        for (const [filePath, entry] of scan.files) {
-          if (
-            entry.provider !== provider ||
-            walkedPaths.has(filePath) ||
-            getFileMeta(entry).allHaveDedupeKey
-          )
-            continue;
-          liveRecords ??= new Map(
-            read.flatMap((file) =>
-              file.failed ? [] : [[rolloutName(file.path), file.records] as const],
-            ),
-          );
-          const moved = liveRecords.get(rolloutName(filePath));
-          const saved = entry.records[0] ?? entry.tailRecords[0];
-          if (
-            moved !== undefined &&
-            moved[0]?.sessionId === saved?.sessionId &&
-            // A cut-off copy must not discard usage only the cache still has.
-            moved.length >= entry.records.length + entry.tailRecords.length &&
-            transcriptDirs.some((root) => isWithinDirectory(filePath, root)) &&
-            deleteFileCache(filePath)
-          )
-            scan.dirty = true;
+    const reading = { reads, signal, claude: new Map<string, UsageRecord>() };
+    const read = yield* Effect.forEach(
+      files,
+      (file) =>
+        readFileRecords(file.path, file.size, file.mtimeMs, provider, format, reading).pipe(
+          Effect.map((result) => ({ path: file.path, ...result })),
+        ),
+      { concurrency: TRANSCRIPT_READ_CONCURRENCY },
+    );
+    const parsedFiles: ScannedFile[] = read.map(
+      ({ path, records, malformedRecords, cached, update }) => {
+        if (update === undefined) {
+          return cached === undefined
+            ? { path, records, malformedRecords }
+            : { path, records, malformedRecords, cached };
         }
+        // A scan of another window may have cached its own read of this file
+        // meanwhile. Then keep whichever read saw the later file, so a slower
+        // scan never replaces newer usage with older.
+        const current = scan.files.get(path);
+        if (
+          current === update.replaces ||
+          current === undefined ||
+          isLaterRead(update.entry, current)
+        ) {
+          const stored: CachedFile = {
+            ...update.entry,
+            records: correctedBatch(update.entry.records),
+            tailRecords: correctedBatch(update.entry.tailRecords),
+          };
+          setFileCache(path, stored);
+          scan.dirty = true;
+          return { path, records, malformedRecords, cached: stored };
+        }
+        // Another scan already cached the same cold snapshot; reuse it so
+        // rollups and settled summaries stay valid without overwriting newer state.
+        if (
+          update.replaces === undefined &&
+          current.provider === update.entry.provider &&
+          current.size === update.entry.size &&
+          current.mtimeMs === update.entry.mtimeMs
+        ) {
+          return {
+            path,
+            records:
+              current.tailRecords.length === 0
+                ? current.records
+                : [...current.records, ...current.tailRecords],
+            malformedRecords: current.malformedRecords,
+            cached: current,
+          };
+        }
+        return { path, records, malformedRecords, cached: update.entry };
+      },
+    );
+    const livePaths = new Set(files.map((file) => file.path));
+    for (const file of read) {
+      if (file.failed || !file.path.endsWith(".jsonl.zst")) continue;
+      const originalPath = file.path.slice(0, -4);
+      // A successfully read archive replaces the original's saved records and diagnostics.
+      if (!livePaths.has(originalPath) && deleteFileCache(originalPath)) scan.dirty = true;
+    }
+    if (sharedSessionProviders.has(provider)) {
+      // Archiving moves a rollout to another folder under the same name. Its saved legacy records
+      // have no key and other timestamps than the keyed ones read now, so they cannot deduplicate.
+      const walkedPaths = new Set(walked);
+      const rolloutName = (filePath: string) => path.basename(filePath, ".zst");
+      let liveRecords: Map<string, readonly UsageRecord[]> | undefined;
+      for (const [filePath, entry] of scan.files) {
+        if (
+          entry.provider !== provider ||
+          walkedPaths.has(filePath) ||
+          getFileMeta(entry).allHaveDedupeKey
+        )
+          continue;
+        liveRecords ??= new Map(
+          read.flatMap((file) =>
+            file.failed ? [] : [[rolloutName(file.path), file.records] as const],
+          ),
+        );
+        const moved = liveRecords.get(rolloutName(filePath));
+        const saved = entry.records[0] ?? entry.tailRecords[0];
+        if (
+          moved !== undefined &&
+          moved[0]?.sessionId === saved?.sessionId &&
+          // A cut-off copy must not discard usage only the cache still has.
+          moved.length >= entry.records.length + entry.tailRecords.length &&
+          transcriptDirs.some((root) => isWithinDirectory(filePath, root)) &&
+          deleteFileCache(filePath)
+        )
+          scan.dirty = true;
       }
-      return { read, parsedFiles };
-    }).pipe(Effect.ensuring(Effect.sync(releaseColdReads)));
+    }
     const unread = failedPaths + read.filter((file) => file.failed).length;
     // The first root holds active transcripts; without it, other roots alone are not complete.
     const primaryMissing = rootPresence[0]?.exists === false;

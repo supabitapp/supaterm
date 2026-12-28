@@ -30,7 +30,7 @@ import { isGitLabApprovalWithdrawal } from "./pullRequestActivityFilter";
 import { normalizedReviewState } from "./pullRequestStatus";
 import type { PullRequestParams } from "./usePullRequestDiff";
 import { discussionCommentCountLabel } from "./pullRequestDiffComments";
-import { msg, T, useGT, Var, useMessages } from "gt-react-native";
+import { msg, T, useGT, Var } from "gt-react-native";
 import type { MessageResolver } from "../../i18n/messages";
 
 function TimelineEvent(props: {
@@ -88,7 +88,6 @@ function TimelineComment({
   params: PullRequestParams;
   actions: CommentActions;
 }) {
-  const messages = useMessages();
   const gt = useGT();
   const target = parsePullRequestAnchor(params.navigationUrl);
   const linked =

@@ -1,3 +1,4 @@
+import { useNavigate } from "@tanstack/react-router";
 import * as Equal from "effect/Equal";
 import { readWorktreeBaseBranch } from "../../worktreeRepositoryChoiceStore";
 import {
@@ -295,6 +296,7 @@ export function useComposerSend(input: ComposerSendInput) {
     sideChatDraftParentRef,
   } = input;
   const linkedEnvironments = useLinkedEnvironments(environmentId);
+  const navigate = useNavigate();
   const openPaneThread = usePaneThreadNavigation();
   const ownsPaneInput = usePaneInputOwner();
   const clientSettingsHydrated = useClientSettingsHydrated();
@@ -320,8 +322,31 @@ export function useComposerSend(input: ComposerSendInput) {
     respondingRequestIdsRef.current = respondingRequestIds;
   }, [pendingApprovals, respondingRequestIds]);
 
+  const notSentToastId = `chat-send-draft-not-sent:${draftId}`;
+  // Auto balance can move a draft to another machine, and so to another key, while it stays open.
+  const isStillOpen = () => currentRouteThreadKeyRef.current !== null;
   const reportDraftChangedBeforeSend = () => {
-    if (currentRouteThreadKeyRef.current !== routeThreadKey || !activeThread) return;
+    const draft = draftId && useComposerDraftStore.getState().getDraftSession(draftId);
+    // A second send can start the thread while the first one still waits.
+    if (!draft || draft.promotedTo) return;
+    if (!isStillOpen() || !activeThread) {
+      toastManager.add({
+        id: notSentToastId,
+        ...stackedThreadToast({
+          type: "warning",
+          title: m(msg("Message not sent")),
+          description: m(msg("Your new draft was kept.")),
+          timeout: 0,
+          actionProps: {
+            children: m(msg("Open draft")),
+            onClick: () => {
+              void navigate({ to: "/draft/$draftId", params: { draftId } });
+            },
+          },
+        }),
+      });
+      return;
+    }
     setThreadError(
       activeThread.id,
       m(msg("Draft changed while preparing this message. Review it and send again.")),
@@ -1299,7 +1324,6 @@ export function useComposerSend(input: ComposerSendInput) {
           multipleModelSelections === null && (baseBranchForWorktree || checkingProject)
             ? { environmentId, threadId: threadIdForSend }
             : null,
-          checkingProject,
         );
       }
       const cleared = releaseSentComposerDraft({

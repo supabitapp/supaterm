@@ -21,7 +21,11 @@ import { pendingThreadCreationLabel } from "@supaterm/client-runtime/pending-thr
 import { errorDisplayMessage } from "@supaterm/client-runtime/errors";
 import { useSelectedThreadComposerMetadata } from "../../state/use-thread-detail";
 import { useAtomMount, useAtomValue } from "@effect/atom-react";
-import { openThreadsAtLastUserMessageAtom, toolCallVisibilityAtom } from "../../state/preferences";
+import {
+  mobilePreferencesAtom,
+  openThreadsAtLastUserMessageAtom,
+  toolCallVisibilityAtom,
+} from "../../state/preferences";
 import { parseThreadKey, threadKey } from "@supaterm/client-runtime/state/entities";
 import { createThreadVisitTracker } from "@supaterm/client-runtime/state/thread-visits";
 import { useChildThreadInputs, useEnvironmentServerConfig } from "../../state/entities";
@@ -610,7 +614,14 @@ function ThreadTimelineFeed(
   );
   return (
     <McpServerIconsProvider environmentId={feedProps.environmentId}>
-      <ThreadFeed {...feedProps} feed={feed} />
+      <ThreadFeed
+        {...feedProps}
+        feed={feed}
+        cutOffRun={cutOffRun(
+          feedProps.historyControls?.hasMoreHistory ? timelineVisibleTurnItems[0]?.item : undefined,
+          structure?.projection.runs ?? [],
+        )}
+      />
     </McpServerIconsProvider>
   );
 }
@@ -758,6 +769,7 @@ function ThreadDetailBody(
     useAtomValue(threadComposerErrorsAtom)[selectedThreadKey]?.message ?? null,
   );
   const toolCallVisibility = useAtomValue(toolCallVisibilityAtom);
+  const preferences = useAtomValue(mobilePreferencesAtom);
   const foldBackgroundUpdates =
     AsyncResult.isSuccess(preferences) && preferences.value.foldBackgroundUpdates === true;
   const openAtLastUserMessage = useAtomValue(openThreadsAtLastUserMessageAtom);
@@ -2012,6 +2024,7 @@ function ThreadDetailBody(
                   detailRef={selectedThreadDetailRef}
                   pendingCreationMessage={props.pendingCreationMessage ?? null}
                   toolCallVisibility={toolCallVisibility}
+                  foldBackgroundUpdates={foldBackgroundUpdates}
                   windowsHost={props.serverConfig?.environment.platform.os === "windows"}
                   environmentId={props.environmentId}
                   threadId={props.selectedThread.id}
