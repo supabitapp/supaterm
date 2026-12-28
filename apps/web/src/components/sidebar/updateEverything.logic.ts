@@ -30,7 +30,6 @@ export interface UpdateEverythingMachine {
   readonly label: string;
   readonly serverConfig: {
     readonly environment: ServerConfig["environment"];
-    readonly settings: Pick<ServerConfig["settings"], "continueThreadsAfterServerUpdate">;
     readonly managedPolicy?: ServerConfig["managedPolicy"];
     readonly refusedUpdates?: NonNullable<ServerConfig["refusedUpdates"]>;
   } | null;
@@ -44,33 +43,19 @@ export interface UpdateEverythingMachine {
   readonly updateState: ServerUpdateState;
 }
 
-export interface RestartingMachine {
-  readonly environmentId: EnvironmentId;
-  readonly continuesThreads: boolean;
-}
-
 export function collectRestartingMachines(
   machines: ReadonlyArray<UpdateEverythingMachine>,
   servers: ReadonlyArray<Pick<ServerUpdateTarget, "environmentId">>,
   installsLocal: boolean,
-): RestartingMachine[] {
+): EnvironmentId[] {
   const updated = new Set(servers.map((server) => server.environmentId));
-  return machines.flatMap((machine) => {
-    const config = machine.serverConfig;
-    if (
-      config === null ||
-      !machine.connected ||
-      !(updated.has(machine.environmentId) || (installsLocal && machine.hostedByThisApp))
-    ) {
-      return [];
-    }
-    return [
-      {
-        environmentId: machine.environmentId,
-        continuesThreads: config.settings.continueThreadsAfterServerUpdate === true,
-      },
-    ];
-  });
+  return machines.flatMap((machine) =>
+    machine.connected &&
+    machine.serverConfig !== null &&
+    (updated.has(machine.environmentId) || (installsLocal && machine.hostedByThisApp))
+      ? [machine.environmentId]
+      : [],
+  );
 }
 
 export interface SkippedMachine {

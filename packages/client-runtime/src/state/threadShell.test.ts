@@ -10,6 +10,7 @@ import type {
   OrchestrationV2ThreadFamily,
   OrchestrationV2ThreadShell,
 } from "@supaterm/contracts/orchestrationV2";
+import { DEFAULT_SERVER_SETTINGS } from "@supaterm/contracts/settings";
 import * as DateTime from "effect/DateTime";
 import * as Option from "effect/Option";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
@@ -21,6 +22,7 @@ import { PrimaryConnectionTarget } from "../connection/model.ts";
 import type { EnvironmentConnectionPhase } from "../connection/presentation.ts";
 import type { EnvironmentShellState } from "./shell.ts";
 import { v2Now, v2ShellSnapshot, v2ThreadShell } from "./orchestrationV2TestFixtures.ts";
+import { countThreadsForRestart } from "./threads.ts";
 import { presentThreadShell } from "./models.ts";
 import { applyShellStreamEvent } from "./shellReducer.ts";
 import { canSnooze, effectiveSnoozed } from "./threadSnooze.ts";
@@ -94,6 +96,25 @@ function makeHarness(environmentIds: ReadonlyArray<EnvironmentId> = [environment
 }
 
 describe("v2 thread shell lists", () => {
+  it("counts automatic restarts using the running thread's project settings", () => {
+    const threads = [
+      { projectId: v2ThreadShell.projectId, status: "running" },
+      { projectId: otherProjectId, status: "running" },
+      { projectId: otherProjectId, status: "starting" },
+      { projectId: otherProjectId, status: "completed" },
+    ] as const;
+    const counts = (enabled: boolean) =>
+      countThreadsForRestart(threads, {
+        ...DEFAULT_SERVER_SETTINGS,
+        continueThreadsAfterServerUpdate: enabled,
+        projectSettingsOverrides: {
+          [otherProjectId]: { continueThreadsAfterServerUpdate: !enabled },
+        },
+      });
+    expect(counts(true)).toEqual({ stopped: 2, continuing: 1 });
+    expect(counts(false)).toEqual({ stopped: 1, continuing: 2 });
+  });
+
   it("reads a machine's threads as ungrouped while its Thread groups setting is off", () => {
     const { registry, threads, snapshotAtom, threadGroupsEnabledAtom } = makeHarness([
       environmentId,

@@ -2,6 +2,12 @@ import type {
   EnvironmentId as EnvironmentIdType,
   ThreadId as ThreadIdType,
 } from "@supaterm/contracts/baseSchemas";
+import {
+  isOrchestrationV2RunInterruptible,
+  type OrchestrationV2ThreadShell,
+} from "@supaterm/contracts/orchestrationV2";
+import type { ServerSettings } from "@supaterm/contracts/settings";
+import { resolveProjectSettings } from "@supaterm/shared/projectSettings";
 import * as Effect from "effect/Effect";
 import * as Stream from "effect/Stream";
 import * as Atom from "effect/reactivity/Atom";
@@ -9,6 +15,26 @@ import * as Atom from "effect/reactivity/Atom";
 import { parseThreadKey, threadKey } from "./entities.ts";
 import * as EnvironmentThreads from "./environmentThreads.ts";
 import { EMPTY_ENVIRONMENT_THREAD_STATE } from "./threadState.ts";
+
+export function countThreadsForRestart(
+  threads: ReadonlyArray<Pick<OrchestrationV2ThreadShell, "projectId" | "status">>,
+  settings: ServerSettings | null,
+) {
+  let stopped = 0;
+  let continuing = 0;
+  for (const thread of threads) {
+    if (!isOrchestrationV2RunInterruptible(thread.status)) continue;
+    if (
+      settings &&
+      resolveProjectSettings(settings, thread.projectId).settings.continueThreadsAfterServerUpdate
+    ) {
+      continuing++;
+    } else {
+      stopped++;
+    }
+  }
+  return { stopped, continuing };
+}
 
 export function createEnvironmentThreadStateAtoms<R, E>(
   runtime: Atom.AtomRuntime<EnvironmentThreads.EnvironmentThreads | R, E>,

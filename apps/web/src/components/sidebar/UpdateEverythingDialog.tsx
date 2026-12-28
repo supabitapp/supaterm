@@ -1,6 +1,6 @@
 import { useAtomValue } from "@effect/atom-react";
-import { EnvironmentId } from "@supaterm/contracts/baseSchemas";
-import { isOrchestrationV2RunInterruptible } from "@supaterm/contracts/orchestrationV2";
+import { countThreadsForRestart } from "@supaterm/client-runtime/state/threads";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
 import * as Atom from "effect/reactivity/Atom";
 import {
   ChevronRightIcon,
@@ -13,6 +13,8 @@ import {
 import { Fragment, type ReactNode, type RefObject, useRef } from "react";
 
 import { cn } from "~/lib/utils";
+import { environmentAtomList, environmentIdsKey } from "~/state/environmentAtomList";
+import { serverEnvironment } from "~/state/server";
 import { environmentThreadShells } from "~/state/threads";
 import { AppIcon } from "../BootCard";
 import { Alert, AlertDescription } from "../ui/alert";
@@ -30,23 +32,21 @@ import { Button } from "../ui/button";
 import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "../ui/collapsible";
 import { MiddleTruncate } from "../ui/middle-truncate";
 import { ScrollArea } from "../ui/scroll-area";
-import type { RestartingMachine, UpdateEverythingRow } from "./updateEverything.logic";
+import type { UpdateEverythingRow } from "./updateEverything.logic";
 import { msg, T, useGT, useMessages, Var, plural, part } from "gt-react";
 
-const runningThreadCountAtom = Atom.family((environmentIds: string) =>
-  Atom.make((get) =>
-    environmentIds
-      .split("\n")
-      .filter((id) => id !== "")
-      .reduce(
-        (count, id) =>
-          count +
-          get(environmentThreadShells.environmentThreadsAtom(EnvironmentId.make(id))).filter(
-            (thread) => isOrchestrationV2RunInterruptible(thread.status),
-          ).length,
-        0,
-      ),
-  ).pipe(Atom.withLabel(`update-everything-running-threads:${environmentIds}`)),
+type RestartCounts = ReturnType<typeof countThreadsForRestart>;
+
+const restartCountsAtom = environmentAtomList(
+  "update-everything-running-threads",
+  Atom.family((environmentId: EnvironmentId) =>
+    Atom.make((get) => {
+      const threads = get(environmentThreadShells.environmentThreadsAtom(environmentId));
+      const settings = get(serverEnvironment.settingsValueAtom(environmentId));
+      const { stopped, continuing } = countThreadsForRestart(threads, settings);
+      return { environmentId, stopped, continuing };
+    }),
+  ),
 );
 
 interface UpdateEverythingDialogProps {
@@ -57,7 +57,7 @@ interface UpdateEverythingDialogProps {
   readonly serversOnly?: boolean;
   readonly providerCount: number;
   readonly rows: ReadonlyArray<UpdateEverythingRow>;
-  readonly restarts: ReadonlyArray<RestartingMachine>;
+  readonly restarts: ReadonlyArray<EnvironmentId>;
   readonly onConfirm: () => void;
   /** Overrides the "Update N machines?" title, for an update-track switch. */
   readonly title?: string;
@@ -121,23 +121,10 @@ function UpdateEverythingDialogContent({
   checking = false,
 }: UpdateEverythingDialogContentProps) {
   const gt = useGT();
-  const stopped = useAtomValue(
-    runningThreadCountAtom(
-      restarts
-        .filter((machine) => !machine.continuesThreads)
-        .map((machine) => machine.environmentId)
-        .join("\n"),
-    ),
-  );
-  const continuing = useAtomValue(
-    runningThreadCountAtom(
-      restarts
-        .filter((machine) => machine.continuesThreads)
-        .map((machine) => machine.environmentId)
-        .join("\n"),
-    ),
-  );
-  const restarting = new Map(restarts.map((machine) => [machine.environmentId, machine]));
+  const counts = useAtomValue(restartCountsAtom(environmentIdsKey(restarts)));
+  const stopped = counts.reduce((sum, machine) => sum + machine.stopped, 0);
+  const continuing = counts.reduce((sum, machine) => sum + machine.continuing, 0);
+  const restarting = new Map(counts.map((machine) => [machine.environmentId, machine]));
   const updating = rows.filter((row) => row.app !== null || row.providers.length > 0);
   const skipped = rows.filter((row) => row.skipped !== null);
   const hasNothingToUpdate = title === undefined && updating.length === 0;
@@ -290,7 +277,7 @@ function UpdateEverythingDialogContent({
   );
 }
 
-function ThreadInterruption({ stopped, continuing }: { stopped: number; continuing: number }) {
+function ThreadInterruption({ stopped, continuing }: RestartCounts) {
   const gt = useGT();
   const running = stopped + continuing;
   const interrupted = gt`${plural({ count: running }, { one: part`${{ count: running }} running thread will be interrupted.`, other: part`${{ count: running }} running threads will be interrupted.` })}`;
@@ -304,7 +291,7 @@ function MachineUpdate({
   restart,
 }: {
   row: UpdateEverythingRow;
-  restart: RestartingMachine | undefined;
+  restart: RestartCounts | undefined;
 }) {
   const m = useMessages();
   const gt = useGT();
@@ -345,13 +332,13 @@ function MachineUpdate({
           ) : null}
         </div>
       </div>
-      {restart ? <RunningThreads machine={restart} /> : null}
+      {restart ? <RunningThreads {...restart} /> : null}
     </li>
   );
 }
 
-function RunningThreads({ machine }: { readonly machine: RestartingMachine }) {
-  const count = useAtomValue(runningThreadCountAtom(machine.environmentId));
+function RunningThreads({ stopped, continuing }: RestartCounts) {
+  const count = stopped + continuing;
   const gt = useGT();
   return count > 0 ? (
     <span className="flex max-w-[40%] shrink-0 items-center gap-1.5 wrap-anywhere text-xs font-medium tabular-nums">
@@ -359,7 +346,7 @@ function RunningThreads({ machine }: { readonly machine: RestartingMachine }) {
         aria-hidden
         className={cn(
           "size-1.5 shrink-0 rounded-full",
-          machine.continuesThreads ? "bg-muted-foreground" : "bg-warning",
+          stopped > 0 ? "bg-warning" : "bg-muted-foreground",
         )}
       />
       {gt`${plural(

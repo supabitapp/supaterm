@@ -44,7 +44,6 @@ function machine(
             : {}),
         },
       },
-      settings: { continueThreadsAfterServerUpdate: false },
     },
     connected: true,
     hostedByThisApp: false,
