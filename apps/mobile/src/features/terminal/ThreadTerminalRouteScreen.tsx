@@ -11,7 +11,7 @@ import { type KnownTerminalSession } from "@supaterm/client-runtime/state/termin
 import { SymbolView } from "../../components/ui/AppSymbol";
 import { AppBar } from "../../components/ui/AppBar";
 import { useNativeColumnLayoutMetrics } from "../../native/native-layout-metrics";
-import { useContentTopInset } from "../../components/ui/useBarInset";
+import { useContentTopInset, useUnadjustedBottomInset } from "../../components/ui/useBarInset";
 import { StackActions, useNavigation, type StaticScreenProps } from "@react-navigation/native";
 import { useAtomMount } from "@effect/atom-react";
 import { useMemo, useRef, useState, useSyncExternalStore } from "react";
@@ -61,7 +61,7 @@ import {
   useKnownTerminalSessions,
 } from "../../state/use-terminal-session";
 import { useThreadSelection } from "../../state/use-thread-selection";
-import { useSelectedThreadProjection } from "../../state/use-thread-detail";
+import { useSelectedThreadWorktreePath } from "../../state/use-thread-detail";
 import { EnvironmentConnectionNotice } from "../connection/EnvironmentConnectionNotice";
 import { useRetryEnvironment } from "../connection/useRetryEnvironment";
 import { TerminalSurface, type TerminalSurfaceHandle } from "./NativeTerminalSurface";
@@ -450,9 +450,7 @@ function ThreadTerminal(props: {
   const clearTerminal = useAtomCommand(terminalEnvironment.clear, "terminal clear");
   const closeTerminal = useAtomCommand(terminalEnvironment.close, "terminal close");
   const retryEnvironment = useRetryEnvironment();
-  const selectedThreadDetail = useSelectedThreadProjection();
-  const selectedThreadDetailWorktreePath =
-    selectedThreadDetail?.projection.thread.worktreePath ?? null;
+  const selectedThreadDetailWorktreePath = useSelectedThreadWorktreePath();
   const routeThreadIdRaw = firstRouteParam(params.threadId);
   const routeThreadId = routeThreadIdRaw ? ThreadId.make(routeThreadIdRaw) : null;
   const environment = useEnvironmentPresentation(routeEnvironmentId);
@@ -655,6 +653,9 @@ function ThreadTerminal(props: {
       ? !isAccessoryDismissed &&
         (!SHOWCASE_ENABLED || keyboardFocusRequest > 0 || isKeyboardVisible)
       : !SHOWCASE_ENABLED;
+  // Android reports a floating or hardware keyboard as visible at height 0. The accessory then
+  // rests above the navigation bar, as the composer does.
+  const accessoryRestInset = useUnadjustedBottomInset();
   const terminalBottomInset =
     (isKeyboardVisible ? keyboardHeight : 0) + (isAccessoryVisible ? TERMINAL_ACCESSORY_HEIGHT : 0);
 
@@ -941,7 +942,7 @@ function ThreadTerminal(props: {
                 : terminalTheme.background,
             // Measured top reservation is zero when UIKit already inset the body or moved the bar.
             paddingTop: contentTopInset,
-            paddingBottom: Platform.OS === "android" && !isKeyboardVisible ? insets.bottom : 0,
+            paddingBottom: keyboardHeight === 0 ? accessoryRestInset : 0,
           }}
         >
           {!isEnvironmentReady ? (
@@ -1109,8 +1110,8 @@ function ThreadTerminal(props: {
               ) : null}
               {isAccessoryVisible ? (
                 <KeyboardStickyView
-                  style={{ position: "absolute", bottom: 0, left: 0, right: 0 }}
-                  offset={{ closed: 0, opened: 0 }}
+                  style={{ position: "absolute", bottom: accessoryRestInset, left: 0, right: 0 }}
+                  offset={{ closed: 0, opened: accessoryRestInset }}
                 >
                   <View
                     className="border-t"

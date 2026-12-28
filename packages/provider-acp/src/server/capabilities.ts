@@ -77,8 +77,8 @@ export const AcpProviderCapabilities = {
   checkpointing: {
     appCanCheckpointFilesystem: true,
     supportsNestedCheckpointScopes: true,
-    // ACP defines no conversation truncation, so rollback starts a fresh agent
-    // session and turn start replays the kept history.
+    // ACP defines no conversation truncation, so rollback clears the native
+    // session and turn start opens a fresh one with the kept history.
     providerCanRollbackConversation: false,
     providerRollbackReturnsSnapshot: true,
     providerCanReadConversationSnapshot: false,

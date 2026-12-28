@@ -18,10 +18,6 @@ const webSourceFiles = NodeFS.readdirSync(NodePath.join(repoRoot, "apps/web/src"
   .filter((file) => !file.endsWith(".gen.ts"))
   .map((file) => `apps/web/src/${file}`);
 
-// ChatView compiles several times slower than any other web file, so a loaded CI
-// runner can push it past the 15s project timeout.
-const slowFiles = new Set(["apps/web/src/components/ChatView.tsx"]);
-
 const compile = async (file: string) => {
   const absolute = NodePath.join(repoRoot, file);
   const result = await transform(absolute, NodeFS.readFileSync(absolute, "utf8"), {
@@ -48,11 +44,9 @@ const listWideValues = {
 // Lint reports most compiler bailouts, but not every one (try/finally, throw
 // inside try). A skipped file still builds, just unmemoized, so check the output.
 describe("React Compiler coverage", () => {
-  it.each(webSourceFiles.filter((file) => !slowFiles.has(file)))("compiles %s", async (file) => {
+  it.each(webSourceFiles)("compiles %s", async (file) => {
     await compile(file);
   });
-  // oxlint-disable-next-line supaterm/no-test-timeout-or-retry -- CPU-bound compile of a huge file, not a hidden wait.
-  it.each([...slowFiles])("compiles %s", async (file) => void (await compile(file)), 60_000);
 
   it.each(Object.entries(listWideValues))(
     "caches what every row reads in %s",

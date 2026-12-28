@@ -47,6 +47,8 @@ it("delivers the opening audio early while keeping metering independent of PCM d
   expect(levels(microphone)).toHaveLength(1);
   feed(new Float32Array(48_000).fill(0.25));
   feed(new Float32Array(2_400));
+  transcription.port.onmessage?.({ data: "check-sound" });
+  expect(transcription.port.postMessage).toHaveBeenLastCalledWith("sound");
 
   const measured = levels(microphone);
   expect(measured).toEqual(levels(transcription));
@@ -55,6 +57,10 @@ it("delivers the opening audio early while keeping metering independent of PCM d
   expect(measured[0]).toBeLessThan(0.4);
   expect(measured.at(-1)).toBeGreaterThan(0);
   expect(measured.at(-1)).toBeLessThan(measured.at(-2)!);
+  // Noise suppression leaves a faint tail after the microphone goes silent.
+  transcription.process([[new Float32Array(24_000).fill(1e-5)]]);
+  transcription.port.onmessage?.({ data: "check-sound" });
+  expect(transcription.port.postMessage).toHaveBeenLastCalledWith("silence");
   transcription.port.onmessage?.({ data: "stop" });
   const chunks = transcription.port.postMessage.mock.calls.flatMap(([data]) =>
     data instanceof Float32Array ? [data.length] : [],

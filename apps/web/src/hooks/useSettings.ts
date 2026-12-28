@@ -1,4 +1,6 @@
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { appAtomRegistry } from "../rpc/atomRegistry";
+import { errorDisplayMessage } from "@supaterm/client-runtime/errors";
 import { useSyncExternalStore } from "react";
 import { useSyncExternalStoreWithSelector } from "use-sync-external-store/with-selector";
 import { useAtomValue } from "@effect/atom-react";
@@ -350,13 +352,24 @@ export function useMergedSettings<T = UnifiedSettings>(
 }
 
 export function useUpdateEnvironmentModelPreferences(environmentId: EnvironmentId | null) {
+  const m = useMessages();
   const settings = useAtomValue(
     environmentId ? serverEnvironment.settingsValueAtom(environmentId) : noEnvironmentSettingsAtom,
   );
   const save = useAtomCommand(serverEnvironment.updateSettings, "model preferences update");
   return async (patch: ServerSettingsPatch) => {
     if (!environmentId || !settings) return;
-    return save({ environmentId, input: { patch } });
+    const result = await save({ environmentId, input: { patch } });
+    if (AsyncResult.isFailure(result) && !isAtomCommandInterrupted(result)) {
+      const error = squashAtomCommandFailure(result);
+      toastManager.add({
+        type: "error",
+        title: m(msg("Model preferences not saved")),
+        description:
+          error instanceof Error ? (errorDisplayMessage(error, m) ?? error.message) : undefined,
+      });
+    }
+    return result;
   };
 }
 
@@ -456,7 +469,7 @@ function useUpdateSettingsTarget(environmentId: EnvironmentId | null) {
   };
   const updateSettings = (
     patch: UnifiedSettingsPatch,
-    options?: { readonly onFailed?: () => void },
+    options?: { readonly onFailed?: () => void; readonly onSaved?: () => void },
   ) => {
     const { serverPatch, clientPatch } = splitPatch(patch);
 
@@ -484,7 +497,9 @@ function useUpdateSettingsTarget(environmentId: EnvironmentId | null) {
         void persistServerSettings(
           { environmentId, input: { patch: serverPatch } },
           options?.onFailed,
-        );
+        ).then((result) => {
+          if (result._tag === "Success") options?.onSaved?.();
+        });
       } else {
         // Dropping the write silently leaves the control looking saved.
         options?.onFailed?.();

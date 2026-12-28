@@ -221,7 +221,7 @@ const DeleteScheduledTaskTool = Tool.make("delete_scheduled_task", {
 
 const RequestSecretTool = Tool.make("request_secret", {
   description:
-    'Ask the user for a secret in a private card and wait; one value per single-line input, never combined. For MCP settings or webhook signing use delivery "secretRef". Otherwise returns an owner-only file path; read it inside a shell command, e.g. TOKEN="$(cat <file>)" wrangler whoami, and never print it. Asked how to provide a secret: call this now, do not explain instead.',
+    'Ask in a private card and wait. Use one single-line field per secret. For MCP settings or webhook signing use delivery "secretRef". Otherwise read the owner-only file in the command, e.g. TOKEN="$(cat <file>)" wrangler whoami. Never print it. If asked how to provide a secret, call now.',
   parameters: OrchestratorMcpRequestSecretInput,
   success: OrchestratorMcpRequestSecretResult,
   failure: OrchestratorMcpFailure,
@@ -296,7 +296,7 @@ const ThreadUpdateTool = Tool.make("supaterm_thread_update", {
 
 const ThreadSendTool = Tool.make("supaterm_thread_send", {
   description:
-    "Message a thread whose modes are within yours; if `readOnly`, message its parent. `mode:'auto'` starts an idle thread, steers a running turn, or queues. `queue`: new turn. `steer`: read between tool calls. `restart`: interrupt, restart. A send to a finished child thread starts a new task; returns its `taskId`. In your reply, name it as its `link` verbatim.",
+    "Message a thread whose modes are within yours; if `readOnly`, message its parent. `auto` (default) starts an idle thread, steers a running turn, or queues. `queue`: later work, after its turn. `steer`: read between tool calls. `restart`: interrupt, restart. A send to a finished child thread starts a new task; returns its `taskId`. In your reply, name it as its `link` verbatim.",
   parameters: OrchestratorMcpThreadSendInput,
   success: OrchestratorMcpThreadSendResult,
   failure: OrchestratorMcpFailure,

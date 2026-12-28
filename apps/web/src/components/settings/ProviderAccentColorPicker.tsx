@@ -1,4 +1,4 @@
-import { PlusIcon, XIcon } from "@supaterm/icons";
+import { PaletteIcon, XIcon } from "@supaterm/icons";
 import { useRef, useState, type PointerEvent } from "react";
 
 import { hexToHsv, hsvToHex, type HsvColor } from "../../lib/color";
@@ -6,6 +6,7 @@ import { ColorHueSlider, ColorSaturationValuePlane } from "../ui/color-picker";
 import { Input } from "../ui/input";
 import { Button } from "../ui/button";
 import { Popover, PopoverClose, PopoverPopup, PopoverTrigger } from "../ui/popover";
+import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { normalizeProviderAccentColor } from "../../providerInstances";
 import { T, useGT } from "gt-react";
 
@@ -122,34 +123,33 @@ function ProviderCustomColorPicker(props: {
         if (!open) props.onClose();
       }}
     >
-      <PopoverTrigger
+      <SharedTooltipTrigger
+        label={gt`Accent color`}
         render={
-          <Button
-            type="button"
-            size="icon-sm"
-            variant="ghost-muted"
-            style={normalized ? { backgroundColor: normalized } : undefined}
-            aria-label={
-              normalized
-                ? gt`Change accent color for ${{ provider: props.displayName }}`
-                : gt`Add accent color for ${{ provider: props.displayName }}`
+          <PopoverTrigger
+            render={
+              <Button
+                type="button"
+                size="icon-sm"
+                variant="outline"
+                aria-label={
+                  normalized
+                    ? gt`Change accent color for ${{ provider: props.displayName }}`
+                    : gt`Add accent color for ${{ provider: props.displayName }}`
+                }
+              >
+                {normalized ? (
+                  <span
+                    aria-hidden
+                    className="size-4 rounded-full ring-1 ring-foreground/15 ring-inset forced-color-adjust-none"
+                    style={{ backgroundColor: normalized }}
+                  />
+                ) : (
+                  <PaletteIcon aria-hidden />
+                )}
+              </Button>
             }
-          >
-            {normalized ? (
-              <>
-                <span className="sr-only">
-                  <T>Change accent color</T>
-                </span>
-                <span
-                  aria-hidden
-                  className="absolute inset-1 hidden rounded-sm forced-color-adjust-none forced-colors:block"
-                  style={{ backgroundColor: normalized }}
-                />
-              </>
-            ) : (
-              <PlusIcon aria-hidden />
-            )}
-          </Button>
+          />
         }
       />
       <PopoverPopup side="bottom" align="start" sideOffset={6} padding="none">

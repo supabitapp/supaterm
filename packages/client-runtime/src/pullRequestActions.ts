@@ -10,6 +10,7 @@ export type PullRequestActionSubject = Pick<
   | "isDraft"
   | "mergeability"
   | "autoMergeEnabled"
+  | "unresolvedThreadsBlockMerge"
   | "workflowApprovalsRequired"
   | "baseComparison"
 > & {

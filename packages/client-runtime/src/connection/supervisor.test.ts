@@ -1691,7 +1691,7 @@ describe("EnvironmentSupervisor", () => {
 
         yield* awaitState(supervisor.state, (state) => state.phase === "connected");
         yield* TestClock.adjust("2 seconds");
-        yield* TestClock.adjust("2499 millis");
+        yield* TestClock.adjust("999 millis");
         expect(yield* Ref.get(harness.hostChecks)).toContain("BearerConnectionTarget");
         expect(yield* Ref.get(harness.sessionCount)).toBe(1);
 
@@ -1915,7 +1915,7 @@ describe("EnvironmentSupervisor", () => {
       yield* harness.wake("application-active");
       yield* TestClock.adjust("1 second");
       yield* harness.wake("network-changed");
-      yield* TestClock.adjust("2499 millis");
+      yield* TestClock.adjust("999 millis");
       expect(yield* Ref.get(harness.sessionCount)).toBe(1);
 
       yield* TestClock.adjust("1 millis");

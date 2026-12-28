@@ -6,9 +6,9 @@ import {
   deviceToolUpdateOwnership,
   deviceToolUpdatePolicy,
 } from "@supaterm/client-runtime/state/device";
+import { atomCommandFailureMessage } from "@supaterm/client-runtime/state/runtime";
 import { useIsFocused, useNavigation, type StaticScreenProps } from "@react-navigation/native";
 import { EnvironmentId, ThreadId } from "@supaterm/contracts/baseSchemas";
-import * as Cause from "effect/Cause";
 import { useEffect, useRef, useState, type RefObject } from "react";
 import * as Haptics from "expo-haptics";
 import { Accelerometer } from "expo-sensors";
@@ -151,7 +151,7 @@ export function DevicePreviewScreen({
         preview.pooled
           ? gt`Could not return device to the pool`
           : m(msg("Could not shut down device")),
-        String(Cause.squash(result.cause)),
+        atomCommandFailureMessage(result, m),
       );
     }
   };

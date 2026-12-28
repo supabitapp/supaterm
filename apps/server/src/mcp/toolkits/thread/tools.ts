@@ -45,7 +45,7 @@ import * as McpInvocationContext from "../../McpInvocationContext.ts";
 
 const ThreadOrganizeTool = Tool.make("supaterm_thread_organize", {
   description:
-    "Pin, snooze, mark done, archive, or mark a thread unread, or pin a message in it. Omit `threadId` for this thread, `snoozedUntil` to never wake. `pin_message` takes an `itemId` from supaterm_thread_read. Use `tag` or `untag` with a `tag` to change its tags. This thread is marked done or archived at turn end; a failed turn or queued message cancels it.",
+    "Pin, snooze, mark done, archive or mark unread. Omit `threadId` for this thread or `snoozedUntil` to snooze forever. `pin_message` takes `itemId` from supaterm_thread_read. `tag` and `untag` take `tag`. For this thread, done and archive apply at turn end unless the turn fails or a message queues.",
   parameters: Schema.Struct({
     environmentId: OrchestratorMcpEnvironmentTarget,
     threadId: Schema.optional(ThreadId),
@@ -121,7 +121,7 @@ const QUEUE_READ_ACTIONS = ["list", "read"] as const;
 const QueueTool = Tool.make("supaterm_queue", {
   ...commandTool,
   description:
-    "Manage a thread's queued messages. Omit `threadId` for this thread. list: send order, paged by `cursor` and `limit`. read: up to 16,000 chars of one. edit: replace its `text`; attachments stay. cancel. reorder: before `beforeRunId` (null: end). promote_to_steer: steer active `targetRunId` with it now. Writes fail after it leaves the queue.",
+    "Manage a thread's queued messages. Omit `threadId` for this thread. list: send order, paged by `cursor` and `limit`. read: up to 16,000 chars of one. edit: replace its `text`; attachments stay. cancel. reorder: before `beforeRunId` (null: end). promote_to_steer: steer with it now. Writes fail after it leaves the queue.",
   parameters: Schema.Struct({
     action: Schema.Literals([
       ...QUEUE_READ_ACTIONS,
@@ -143,6 +143,7 @@ const QueueTool = Tool.make("supaterm_queue", {
     Schema.Struct({ items: Schema.Array(queueEntry), nextCursor: Schema.NullOr(NonNegativeInt) }),
     queueEntry,
     OrchestrationV2DispatchCommandResult,
+    Schema.Struct({ delivery: Schema.Literal("steered") }),
   ]),
 }).annotate(Tool.Destructive, true);
 

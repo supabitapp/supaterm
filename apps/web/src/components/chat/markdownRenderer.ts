@@ -24,6 +24,7 @@ interface MarkdownRendererOptions {
 // An element and the hast it keeps hold about 20 bytes per source character, so ~10 MB.
 const MAX_CACHED_CHARS = 500_000;
 const rendered = new Map<string, ReactElement>();
+const renderedTrees = new WeakMap<ReactElement, Root>();
 let cachedChars = 0;
 let nextRendererId = 0;
 
@@ -94,7 +95,7 @@ export function createMarkdownRenderer({
     const file = new VFile(text);
     const tree = processor.runSync(processor.parse(file), file) as Root;
     prepare(tree);
-    return toJsxRuntime(tree, {
+    const element = toJsxRuntime(tree, {
       Fragment,
       components,
       ignoreInvalidStyle: true,
@@ -103,9 +104,15 @@ export function createMarkdownRenderer({
       passKeys: true,
       passNode: true,
     });
+    renderedTrees.set(element, tree);
+    return element;
   };
 
   return Object.assign(render, {
+    cachedTree(text: string) {
+      const element = rendered.get(keyPrefix + text);
+      return element && renderedTrees.get(element);
+    },
     remember(text: string, element: ReactElement) {
       const key = keyPrefix + text;
       if (!rendered.has(key)) remember(key, element);

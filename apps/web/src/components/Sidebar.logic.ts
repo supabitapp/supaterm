@@ -1,6 +1,7 @@
+import type { ScopedProjectRef } from "@supaterm/contracts/environment";
 import type { ThreadGroupSection } from "@supaterm/client-runtime/state/thread-groups";
-import type { EnvironmentId, ProjectId } from "@supaterm/contracts/baseSchemas";
-import type { ScopedProjectRef, ScopedThreadRef } from "@supaterm/contracts/environment";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@supaterm/contracts/environment";
 import type { ContextMenuItem } from "@supaterm/contracts/ipc";
 import type { ResolvedKeybindingsConfig } from "@supaterm/contracts/keybindings";
 import { isOrchestrationV2RunNotYetRunning } from "@supaterm/contracts/orchestrationV2";
@@ -1044,7 +1045,10 @@ type ThreadStatusInput = Pick<
 > & {
   lastVisitedAt?: string | null | undefined;
   pendingBackgroundTasks?: SidebarThreadSummary["pendingBackgroundTasks"];
-  source?: Pick<SidebarThreadSummary["source"], "pendingRuntimeRequest" | "latestRunQuiet">;
+  source?: Pick<
+    SidebarThreadSummary["source"],
+    "pendingRuntimeRequest" | "latestRunQuiet" | "lastResultAt" | "latestRunPermissionDenied"
+  >;
 };
 
 // Read at event time: subscribing Sidebar to terminal or modifier state re-renders every row.
@@ -1443,43 +1447,4 @@ export function sortScopedProjectsForSidebar<
       left.environmentId.localeCompare(right.environmentId) ||
       left.id.localeCompare(right.id),
   );
-}
-
-export interface ThreadGroupDestination {
-  readonly projectRef: ScopedProjectRef;
-  readonly projectLabel: string;
-  /** The machine's name, when the destinations are on more than one machine. */
-  readonly environmentLabel: string | null;
-}
-
-/**
- * Where "New thread in group" can start a thread: each project and machine that holds a member
- * of the group, in member order. `projectLabel` returns null where a thread cannot start: the
- * project is gone or archived, or its machine is offline, has Thread groups off, or does not
- * let this client start threads.
- */
-export function threadGroupDestinations(input: {
-  readonly members: ReadonlyArray<{
-    readonly environmentId: EnvironmentId;
-    readonly projectId: ProjectId;
-  }>;
-  readonly projectLabel: (projectRef: ScopedProjectRef) => string | null;
-  readonly environmentLabel: (environmentId: EnvironmentId) => string | null;
-}): ThreadGroupDestination[] {
-  const seen = new Set<string>();
-  const destinations: Array<Omit<ThreadGroupDestination, "environmentLabel">> = [];
-  for (const { environmentId, projectId } of input.members) {
-    const key = `${environmentId}:${projectId}`;
-    if (seen.has(key)) continue;
-    seen.add(key);
-    const projectRef = { environmentId, projectId };
-    const projectLabel = input.projectLabel(projectRef);
-    if (projectLabel !== null) destinations.push({ projectRef, projectLabel });
-  }
-  const machines = new Set(destinations.map(({ projectRef }) => projectRef.environmentId));
-  return destinations.map((destination) => ({
-    ...destination,
-    environmentLabel:
-      machines.size > 1 ? input.environmentLabel(destination.projectRef.environmentId) : null,
-  }));
 }

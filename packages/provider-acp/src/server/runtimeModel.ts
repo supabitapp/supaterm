@@ -129,6 +129,12 @@ function decodeTerminalOutputChunk(
     : { text, pendingOutputBytes: Uint8Array.from(bytes.subarray(completeEnd)) };
 }
 
+/** The text a chunk adds to `previous`, without the bytes of an unfinished character. */
+export const decodeAcpAgentTerminalChunk = (
+  previous: AcpAgentTerminalState | undefined,
+  update: Extract<AcpAgentTerminalUpdate, { readonly sessionUpdate: "terminal_output_chunk" }>,
+): string => decodeTerminalOutputChunk(previous?.pendingOutputBytes, update.data)?.text ?? "";
+
 // Drop an extra batch at UTF-8 boundaries so flattening the retained string is amortized.
 function appendTerminalOutput(
   output: string,
@@ -1651,6 +1657,8 @@ export interface SessionLoadGate {
   readonly lastActivityAtMillis: number | undefined;
   readonly idleGap: Duration.Duration;
   readonly initializeResult: EffectAcpSchema.InitializeResponse;
+  // Monotonic time of the loading session's last update; the load times out when none follows in time.
+  readonly lastActivityAtNanos: bigint;
   readonly candidateConfigOptions?: ReadonlyArray<EffectAcpSchema.SessionConfigOption>;
 }
 

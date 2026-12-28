@@ -18,6 +18,9 @@ import {
   cancelPreparingComposerImages,
   countPreparingComposerImages,
 } from "./components/chat/preparingComposerImages";
+import { restoreDraftAttachments } from "./components/chat/restoreDraftAttachments";
+import { toastManager } from "./components/ui/toast";
+import { shouldRenderThreadScopedToast } from "./components/ui/toast.logic";
 import { DraftId, queuedRunEditDraftId, useComposerDraftStore } from "./composerDraftStore";
 import { formatInlineContextReference } from "@supaterm/client-runtime/composer-editor/inline-context-references";
 import { referenceContextReference } from "./lib/composerContextRecords";
@@ -257,6 +260,53 @@ it.each(["cancelled"] as const)(
       persistedAttachments: [savedPhoto],
     });
     expect(usePendingUserInputAnswers.getState()).toEqual({});
+  },
+);
+
+it.each(["failed send", "stopped question"] as const)(
+  "a %s never drops images past the attachment limit without saying so",
+  (path) => {
+    const notify = vi.spyOn(toastManager, "add");
+    onTestFinished(() => notify.mockRestore());
+    const store = useComposerDraftStore.getState();
+    const thread = { environmentId, threadId };
+    const image = (id: string) => ({
+      type: "image" as const,
+      id,
+      name: `${id}.png`,
+      mimeType: "image/png",
+      sizeBytes: 1,
+      previewUrl: `blob:${id}`,
+      file: new File(["x"], `${id}.png`, { type: "image/png" }),
+    });
+    const newer = Array.from({ length: PROVIDER_SEND_TURN_MAX_ATTACHMENTS - 1 }, (_, i) =>
+      image(`newer-${i}`),
+    );
+    const returning = [image("returning-1"), image("returning-2")];
+    store.addImages(thread, newer);
+
+    if (path === "failed send") {
+      restoreDraftAttachments(thread, returning, []);
+    } else {
+      const request = RuntimeRequestId.make("stopped-full");
+      store.addImages(
+        questionAttachmentDraftId(environmentId, threadId, request, "first"),
+        returning,
+      );
+      makeThreadRequestsResolvedAnnouncer(
+        environmentId,
+        threadId,
+      )([{ id: request, status: "cancelled" }]);
+    }
+
+    const kept = store.getComposerDraft(thread)?.images.map(({ name }) => name) ?? [];
+    const dropped = returning.filter(({ name }) => !kept.includes(name));
+    // The composer can be a side chat docked beside the thread the route names.
+    const parent = { environmentId, threadId: ThreadId.make("parent-thread") };
+    const visible = notify.mock.calls.filter(([toast]) =>
+      shouldRenderThreadScopedToast(toast.data, [parent, thread]),
+    );
+    expect(dropped.length === 0 || visible.length > 0).toBe(true);
   },
 );
 

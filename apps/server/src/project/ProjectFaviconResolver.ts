@@ -585,9 +585,11 @@ export const make = Effect.gen(function* () {
       return null;
     }
     const source = yield* optionWhenMissing(
-      fileSystem.open(sourcePath.absolutePath, { flag: "r" }).pipe(
-        Effect.flatMap((file) => file.readAlloc(ICON_SOURCE_SCAN_BYTES)),
-        Effect.scoped,
+      WorkspacePaths.projectFileProbe(
+        fileSystem.open(sourcePath.absolutePath, { flag: "r" }).pipe(
+          Effect.flatMap((file) => file.readAlloc(ICON_SOURCE_SCAN_BYTES)),
+          Effect.scoped,
+        ),
       ),
     ).pipe(
       Effect.mapError(
@@ -732,7 +734,17 @@ export const make = Effect.gen(function* () {
       }
     }
 
-    const projectFile = yield* projectFileLoader.load(projectCwd);
+    const projectFile = yield* projectFileLoader.load(projectCwd).pipe(
+      Effect.mapError(
+        (cause) =>
+          new ProjectFaviconResolutionError({
+            operation: "read-source",
+            workspaceRoot: projectCwd,
+            absolutePath: cause.filePath,
+            cause,
+          }),
+      ),
+    );
     if (Option.isSome(projectFile) && projectFile.value.iconPath !== undefined) {
       const existing = yield* findExistingFile(
         projectCwd,

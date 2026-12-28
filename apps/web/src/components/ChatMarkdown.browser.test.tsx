@@ -676,13 +676,13 @@ describe("ChatMarkdown streaming", () => {
 
   it("preserves code controls and details without highlighting an unchanged fence again", async () => {
     setup();
-    const highlighter = await getSyntaxHighlighterPromise("text");
-    using highlight = spyOnStreamChunks(highlighter);
+    const highlighter = await getSyntaxHighlighterPromise("ts");
+    using highlight = vi.spyOn(highlighter, "codeToTokens");
     using writeText = vi
       .spyOn(navigator.clipboard, "writeText")
       .mockImplementation(async () => undefined);
     const text = [
-      "```text",
+      "```ts",
       "First code block",
       "```",
       "",
@@ -697,7 +697,7 @@ describe("ChatMarkdown streaming", () => {
 
     await using screen = await render(<ChatMarkdown cwd="/tmp/project" text={text} isStreaming />);
     const { container, rerender } = screen;
-    const codeBlock = container.querySelector<HTMLElement>('[data-language="text"]')!;
+    const codeBlock = container.querySelector<HTMLElement>('[data-language="ts"]')!;
     const initialWrap = codeBlock.dataset.wrap === "true";
     await act(async () => {
       buttonsLabelled(container, initialWrap ? "Disable line wrap" : "Wrap lines")[0]!.click();
@@ -710,14 +710,14 @@ describe("ChatMarkdown streaming", () => {
     expect(details.dataset.markdownDetailsOpen).toBe("true");
     expect(container.textContent).toContain("Details content");
     expect(writeText).toHaveBeenCalledWith("First code block");
-    expect(highlight).toHaveBeenCalledTimes(1);
+    await vi.waitFor(() => expect(highlight).toHaveBeenCalledTimes(1));
 
     for (let index = 0; index < 10; index += 1) {
       await rerender(<ChatMarkdown cwd="/tmp/project" text={`${text} ${index}`} isStreaming />);
     }
 
     expect(highlight).toHaveBeenCalledTimes(1);
-    expect(container.querySelector('[data-language="text"]')).toBe(codeBlock);
+    expect(container.querySelector('[data-language="ts"]')).toBe(codeBlock);
     expect(codeBlock.dataset.wrap).toBe(String(!initialWrap));
     expect(container.querySelector("[data-markdown-details]")).toBe(details);
     expect(details.dataset.markdownDetailsOpen).toBe("true");

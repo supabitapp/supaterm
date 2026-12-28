@@ -29,6 +29,36 @@ import { makeThreadProjectionFixture } from "../../test-fixtures";
 import { ComposerPendingUserInputPanel } from "./ComposerPendingUserInputPanel";
 import { pendingDraftWork } from "./pendingDraftWork";
 import { usePendingThreadRequests, usePendingUserInputDraft } from "./usePendingThreadRequests";
+function PanelProbe(props: ProbeProps) {
+  const state = useProbeRequests(props);
+  return (
+    <>
+      <button type="button">Elsewhere</button>
+      <input
+        aria-label="Answer"
+        value={state.activePendingProgress?.customAnswer ?? ""}
+        onChange={(event) =>
+          state.onChangeActivePendingUserInputCustomAnswer(
+            `question-${state.activePendingQuestionIndex}`,
+            event.target.value,
+          )
+        }
+      />
+      <ComposerPendingUserInputPanel
+        pendingUserInputs={state.pendingUserInputs}
+        cwd={undefined}
+        threadRef={threadRef}
+        respondingRequestIds={[]}
+        answers={state.activePendingDraftAnswers}
+        questionIndex={state.activePendingQuestionIndex}
+        onToggleOption={state.onSelectActivePendingUserInputOption}
+        onPrevious={state.onPreviousActivePendingUserInputQuestion}
+        onAdvance={state.onAdvanceActivePendingUserInput}
+        onDismiss={() => {}}
+      />
+    </>
+  );
+}
 
 const threadRef = { environmentId: EnvironmentId.make("env"), threadId: ThreadId.make("thread") };
 
@@ -255,6 +285,27 @@ it("goes back a question from the question header without collapsing it", async 
   expect(requests.activePendingDraftAnswers["question-0"]).toMatchObject({
     selectedOptionValues: ["Incremental"],
   });
+});
+
+it("stays on the question when an own answer is typed right after picking an option", async () => {
+  await using screen = await render(
+    <PanelProbe
+      environmentId={EnvironmentId.make("typed-after-pick-environment")}
+      projection={questionProjection(threadRef.threadId)}
+    />,
+  );
+  using _timers = fakeTimers();
+  // userEvent.click and type advance fake timers while they run; keyboard does not.
+  screen
+    .getByRole("button", { name: /Incremental/ })
+    .element()
+    .focus();
+  await userEvent.keyboard("{Enter}");
+  screen.getByRole("textbox", { name: "Answer" }).element().focus();
+  await userEvent.keyboard("s");
+  await act(() => vi.advanceTimersByTime(200));
+  await expect.element(screen.getByText("Choose for question 1")).toBeVisible();
+  await expect.element(screen.getByRole("textbox", { name: "Answer" })).toHaveValue("s");
 });
 
 it("isolates drafts by environment, thread and request and discards only resolved requests", async () => {

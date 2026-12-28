@@ -21,6 +21,11 @@ import * as KeyedLock from "@supaterm/shared/KeyedLock";
 import { forkParked } from "../serverActivation.ts";
 import * as Orchestrator from "./Orchestrator.ts";
 import * as ProjectionStore from "./ProjectionStore.ts";
+import {
+  delegatedTaskRuns,
+  isQuietFollowup,
+  parentJoinedFollowup,
+} from "./RestartBackgroundNote.ts";
 
 export class DelegatedTaskQuestionReactor extends Context.Service<
   DelegatedTaskQuestionReactor,
@@ -218,6 +223,17 @@ const make = Effect.gen(function* () {
         parent.thread.deletedAt !== null
       ) {
         return;
+      }
+      if (isQuietFollowup(task, child)) {
+        const controls = yield* projections.getDelegatedChildControls(child.id, {
+          taskIds: [task.id],
+          windowSize: Orchestrator.DELEGATED_CHILD_RUN_WINDOW,
+        });
+        const { messages } = yield* projections.getThreadRecords(child.id, ["messages"], {
+          messageRoles: ["user"],
+          messageRunIds: delegatedTaskRuns(controls, task.id).map(({ id }) => id),
+        });
+        if (!parentJoinedFollowup(messages, parentThreadId)) return;
       }
       // A blocking delegate_task wait delivers the question itself.
       if (

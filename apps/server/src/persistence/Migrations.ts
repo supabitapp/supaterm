@@ -234,6 +234,34 @@ const migrationEntries = [
   ],
   [183, "RefreshEscapeSearchText", () => import("./Migrations/183_RefreshEscapeSearchText.ts")],
   [184, "WorkflowStepMessage", () => import("./Migrations/184_WorkflowStepMessage.ts")],
+  [
+    185,
+    "DeletedThreadCleanupClaims",
+    () => import("./Migrations/185_DeletedThreadCleanupClaims.ts"),
+  ],
+  [
+    186,
+    "LatestAuthoredMessageIndex",
+    () => import("./Migrations/186_LatestAuthoredMessageIndex.ts"),
+  ],
+  [187, "FewerEventIndexWrites", () => import("./Migrations/187_FewerEventIndexWrites.ts")],
+  [188, "ResumingMessageIndex", () => import("./Migrations/188_ResumingMessageIndex.ts")],
+  [
+    189,
+    "RunningNativeSubagentIndex",
+    () => import("./Migrations/189_RunningNativeSubagentIndex.ts"),
+  ],
+  [
+    190,
+    "RefreshMultilineInlineCodeSearchText",
+    () => import("./Migrations/190_RefreshMultilineInlineCodeSearchText.ts"),
+  ],
+  [
+    191,
+    "SharedSessionSubagentIndexes",
+    () => import("./Migrations/191_SharedSessionSubagentIndexes.ts"),
+  ],
+  [192, "LaunchNotices", () => import("./Migrations/192_LaunchNotices.ts")],
 ] as const;
 
 export const migrationManifest = migrationEntries.map(([id, name]) => [id, name] as const);
@@ -241,7 +269,8 @@ export const migrationManifest = migrationEntries.map(([id, name]) => [id, name]
 // Each of these scans or rewrites every turn item, event, or message. Startup screens warn
 // before these, so tag new ones.
 const LONG_MIGRATION_IDS: ReadonlySet<number> = new Set([
-  2, 3, 10, 11, 14, 15, 17, 20, 21, 23, 26, 45, 47, 48, 139, 153, 161, 163, 165, 168, 183,
+  2, 3, 10, 11, 14, 15, 17, 20, 21, 23, 26, 45, 47, 48, 139, 153, 161, 163, 165, 168, 183, 186, 187,
+  188, 190,
 ]);
 
 export const LATEST_DEADLINE_BREAKING_MIGRATION_ID = 139;
@@ -398,7 +427,8 @@ export const runMigrations = Effect.fn("runMigrations")(function* ({
   const executedMigrations: Array<readonly [id: number, name: string]> = [];
   yield* Effect.gen(function* () {
     const prefetch =
-      latestRecordedId > 0 && pending.some(([id]) => id === 139 || id === 149 || id === 153)
+      latestRecordedId > 0 &&
+      pending.some(([id]) => id === 139 || id === 149 || id === 153 || id === 187)
         ? yield* migrationPrefetch()
         : undefined;
     for (const [index, [id, name]] of pending.entries()) {

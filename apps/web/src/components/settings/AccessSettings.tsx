@@ -1,3 +1,4 @@
+import { SharedThreadsSettings } from "./SharedThreadsSettings";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useAccessEnvironment } from "./useAccessEnvironment";
 import { connectionStatusTitle, localEnvironmentMcpUrl } from "@supaterm/client-runtime/connection";
@@ -26,6 +27,7 @@ import { type ReactNode, useRef, useState } from "react";
 import {
   AuthSettingsWriteScope,
   AuthAccessWriteScope,
+  AuthOrchestrationReadScope,
   AuthEnvironmentMaintainScope,
 } from "@supaterm/contracts/auth";
 import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
@@ -464,6 +466,7 @@ function AccessSettingsContent({
     (state) => state.setDefaultAdvertisedEndpointKey,
   );
   const updateAccessSettings = useUpdateEnvironmentSettings(accessEnvironmentId);
+  const canListShares = useEnvironmentScope(accessEnvironmentId, AuthOrchestrationReadScope);
   const canWriteAccessSettings = useEnvironmentScope(accessEnvironmentId, AuthSettingsWriteScope);
   const canMaintain = useEnvironmentScope(accessEnvironmentId, AuthEnvironmentMaintainScope);
   const canManageLocalBackend = isPrimaryAccess && !isLocalEnvironmentDisabled() && canMaintain;
@@ -1148,6 +1151,11 @@ function AccessSettingsContent({
         endpoints={visibleDesktopAdvertisedEndpoints}
         defaultEndpointKey={defaultDesktopAdvertisedEndpointKey}
         isLoading={isLoadingDesktopAccessManagement}
+        mayBeUsed={
+          !canReadAccess ||
+          accessEnvironment?.connection.phase !== "connected" ||
+          authAccessChanges.error !== null
+        }
         pairingLinks={visibleDesktopPairingLinks}
         invitations={invitations}
         onShowInvitation={setInvitationId}
@@ -1340,6 +1348,7 @@ function AccessSettingsContent({
               </div>
             </SettingsDisclosure>
 
+            {canListShares ? <SharedThreadsSettings environmentId={accessEnvironmentId} /> : null}
             {network ? (
               <SettingsDisclosure
                 {...searchableSetting("network-and-server")}
@@ -1382,7 +1391,11 @@ function AccessSettingsContent({
                         <ServerUpdateProgress state={primaryServerUpdateState} />
                       ) : (
                         [
-                          primaryServerConfig?.environment.serverVersion ?? null,
+                          primaryServerConfig === null
+                            ? null
+                            : primaryEnvironment?.connection.phase === "connected"
+                              ? primaryServerConfig.environment.serverVersion
+                              : gt`Last known host version ${{ version: primaryServerConfig.environment.serverVersion }}`,
                           primaryEnvironment?.displayUrl ?? null,
                         ]
                           .filter((value): value is string => value !== null)

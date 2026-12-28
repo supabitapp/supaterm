@@ -394,7 +394,7 @@ export function isResponseContextRecord(
   return record.kind === "response" && "citation" in record;
 }
 
-function responseContextReference(record: ResponseContextRecord): ComposerContextReference {
+export function responseContextReference(record: ResponseContextRecord): ComposerContextReference {
   return { kind: "response", contextId: record.contextId, label: record.label };
 }
 

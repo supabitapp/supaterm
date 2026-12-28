@@ -1,3 +1,4 @@
+import { mSource, type Msg } from "gt-react";
 import { describe, expect, it, vi } from "vite-plus/test";
 
 import {
@@ -78,7 +79,33 @@ describe("searchSettings", () => {
     expect(ids("confirmations")).toEqual(
       expect.arrayContaining(["unpin-confirmation", "terminal-close-confirmation"]),
     );
+    expect(ids("Language & time")).toEqual(expect.arrayContaining(["language", "time-format"]));
+    expect(ids("updates")).toEqual(
+      expect.arrayContaining(["provider-update-checks", "continue-threads-after-server-update"]),
+    );
+    const german = (message: string | Msg) =>
+      mSource(message) === "Background activity" ? "Hintergrundaktivität" : mSource(message);
+    for (const query of ["Background activity", "Hintergrundaktivität"]) {
+      expect(searchSettings(query, undefined, german).map((item) => item.id)).toEqual([
+        "background-activity",
+        "keep-awake-while-agents-work",
+        "git-fetch-interval",
+      ]);
+    }
     expect(ids("opening threads")).toEqual(["open-threads-at-last-user-message"]);
+    expect(ids("checkouts")).toContain("project-overview");
+    expect(ids("browsing")).toEqual(
+      expect.arrayContaining([
+        "browser-profiles",
+        "browser-default-profile",
+        "browser-link-target",
+        "browser-agent-open-target",
+        "browser-search-engine",
+        "browser-default-viewport",
+        "browser-default-zoom",
+        "browser-default-appearance",
+      ]),
+    );
   });
 
   it("matches query words across fields and ranks the strongest result first", () => {

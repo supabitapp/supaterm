@@ -33,7 +33,7 @@ import { resolveDefaultModelSettingsPresentation } from "./ProjectDefaultsSettin
 import type { ProjectSettingsCategory } from "./ProjectSettingsPanel";
 import { ProjectSourceControlAccountRow } from "./SourceControlAccountSettings";
 import { SettingsSelectTrigger } from "./SettingsSelectTrigger";
-import { useSearchableSetting } from "./settingsSearch";
+import { useSearchableSetting, useSettingsSubsection } from "./settingsSearch";
 import { useSettingsScope } from "./SettingsScopeContext";
 import { SettingResetButton, SettingsRow, SettingsSection } from "./settingsLayout";
 import { useScopedModelDisabledReason } from "./useScopedModelAvailability";
@@ -74,6 +74,7 @@ function AutoPullBlockStatus({
 
 export function ProjectDefaultsSettings({ category }: { category: ProjectSettingsCategory }) {
   const m = useMessages();
+  const subsection = useSettingsSubsection();
   const searchableSetting = useSearchableSetting();
   const messages = useMessages();
   const gt = useGT();
@@ -128,6 +129,7 @@ export function ProjectDefaultsSettings({ category }: { category: ProjectSetting
     providers,
     fallbackSelection?.instanceId,
     fallbackSelection?.model,
+    { keepHiddenSelection: settings.fallbackModelSelection !== null && !mixedFallback },
   );
   const mixedPermissions = useScopedSettingsMixed(["defaultRuntimeMode"]);
   const PermissionIcon = runtimeModeConfig[settings.defaultRuntimeMode].icon;
@@ -188,7 +190,7 @@ export function ProjectDefaultsSettings({ category }: { category: ProjectSetting
           : (presentation.providerNote ??
             effortDisabledReason ??
             (!unavailable && modelSource !== "project" && automaticModel
-              ? gt`Automatic`
+              ? gt`New threads use the current thread’s model or your last pick, then the model shown here. Projects can override this.`
               : undefined))
       }
       resetAction={
@@ -376,8 +378,9 @@ export function ProjectDefaultsSettings({ category }: { category: ProjectSetting
 
   return (
     <SettingsSection
-      id={category === "source-control" ? "source-control-defaults" : "project-defaults"}
-      title={category === "source-control" ? gt`Repositories` : gt`New threads`}
+      {...subsection(
+        category === "source-control" ? "source-control-defaults" : "project-defaults",
+      )}
     >
       {category === "project" ? (
         <>

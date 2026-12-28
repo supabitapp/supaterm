@@ -238,6 +238,10 @@ export function ThreadDetailsPrRow({
     pendingAction === "ready" || pendingAction === "merge"
       ? pendingAction
       : resolveThreadPanelPullRequestAction(detail, canMergeSinglePullRequest);
+  const mergeBlockedReason =
+    rowAction === "merge" && detail?.unresolvedThreadsBlockMerge
+      ? gt`Resolve all threads before merging`
+      : null;
   const menuActions = resolvePullRequestMenuActions({
     detail,
     primaryAction: rowAction,
@@ -736,14 +740,16 @@ export function ThreadDetailsPrRow({
                 <InlineConfirmTooltip
                   armed={confirm.armed === rowAction}
                   required={rowAction === "merge" || rowAction === "enable-auto-merge"}
-                  tip={trailingAction.tooltip}
+                  tip={mergeBlockedReason ?? trailingAction.tooltip}
                   armedTip={trailingAction.armedTooltip}
                   render={
                     <Button
                       size="micro"
                       variant={trailingAction.destructive ? "destructive-outline" : "outline"}
                       disabled={actionPending || handoff !== null}
-                      {...trailingAction.controlProps}
+                      aria-disabled={mergeBlockedReason !== null || undefined}
+                      aria-description={mergeBlockedReason ?? undefined}
+                      {...(mergeBlockedReason === null ? trailingAction.controlProps : {})}
                     />
                   }
                 >

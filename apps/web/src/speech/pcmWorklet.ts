@@ -6,6 +6,11 @@ declare class AudioWorkletProcessor {
 }
 declare function registerProcessor(name: string, processor: typeof AudioWorkletProcessor): void;
 
+// One 16-bit step. The browser's noise suppression fades for seconds after a microphone goes
+// silent, so its output is not exactly zero.
+const SOUND_THRESHOLD = 1 / 32_768;
+const isSound = (sample: number) => Math.abs(sample) >= SOUND_THRESHOLD;
+
 class PcmCaptureProcessor extends AudioWorkletProcessor {
   private readonly resampler = new PcmResampler(sampleRate);
   private readonly chunk = new Float32Array(1_600);
@@ -18,6 +23,7 @@ class PcmCaptureProcessor extends AudioWorkletProcessor {
   private levelSamples = 0;
   private levelEnergy = 0;
   private level = 0;
+  private silentFrames = Infinity;
   private readonly meterOnly: boolean;
   private readonly levelInterval = sampleRate / 20;
   private readonly emitChunk = (pcm: Float32Array, count: number) => {
@@ -29,6 +35,11 @@ class PcmCaptureProcessor extends AudioWorkletProcessor {
     this.meterOnly = options?.processorOptions?.meterOnly === true;
     this.port.onmessage = ({ data }) => {
       if (data === "start") this.recording = true;
+      if (data === "check-sound") {
+        const heard = this.silentFrames < sampleRate / 2;
+        // oxlint-disable-next-line unicorn/require-post-message-target-origin -- AudioWorklet MessagePorts do not accept a target origin
+        this.port.postMessage(heard ? "sound" : "silence");
+      }
       if (data === "stop") {
         this.recording = false;
         if (!this.meterOnly && !this.flushed) {
@@ -66,7 +77,10 @@ class PcmCaptureProcessor extends AudioWorkletProcessor {
     if (!this.recording) return true;
     const channels = inputs[0];
     const firstChannel = channels?.[0];
-    if (!firstChannel) return true;
+    if (!firstChannel) {
+      this.silentFrames += 128;
+      return true;
+    }
     const frames = firstChannel.length;
     let mono: Float32Array;
     if (channels.length === 1) {
@@ -81,6 +95,7 @@ class PcmCaptureProcessor extends AudioWorkletProcessor {
         for (let i = 0; i < frames; i++) mono[i]! += channel[i]! * scale;
       }
     }
+    this.silentFrames = mono.some(isSound) ? 0 : this.silentFrames + frames;
     for (let i = 0; i < frames; i++) {
       const sample = mono[i]!;
       this.levelEnergy += sample * sample;

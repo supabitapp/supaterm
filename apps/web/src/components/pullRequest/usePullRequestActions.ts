@@ -498,7 +498,7 @@ export function usePullRequestHandoffs({
     // dependencies installed is not something anyone can test.
     const opened =
       draft ??
-      (await newThread(projectRef).then(
+      (await newThread(projectRef, { environmentSelection: "manual" }).then(
         (session) => session,
         () => null,
       ));

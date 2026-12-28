@@ -1,3 +1,4 @@
+import { navigateHistory } from "../navigationHistory";
 import { AuthPreviewOperateScope } from "@supaterm/contracts/auth";
 import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
 import { selectProjectGroupingSettings } from "@supaterm/client-runtime/state/project-grouping";
@@ -23,6 +24,7 @@ import { isRightPanelOpen, selectActiveRightPanel, useRightPanelStore } from "..
 import { appAtomRegistry } from "../rpc/atomRegistry";
 import { buildSidebarProjectSnapshots, resolveSidebarScope } from "../sidebarProjectGrouping";
 import { readProjects } from "../state/entities";
+import { readPagePanelRef } from "../state/pagePanel";
 import { environmentPresentations } from "../state/presentation";
 import { primaryEnvironmentIdAtom } from "../state/primaryEnvironment";
 import { environmentProjects } from "../state/projects";
@@ -40,7 +42,7 @@ const CHAT_ROUTE_ID = "/_chat";
 function leavePullRequestsPage(router: AnyRouter) {
   const activeElement = document.activeElement;
   if (activeElement instanceof HTMLElement) activeElement.blur();
-  if (router.state.location.state.__TSR_index !== 0) window.history.back();
+  if (router.state.location.state.__TSR_index !== 0) navigateHistory("back");
   else void router.navigate({ to: "/" });
 }
 
@@ -208,7 +210,9 @@ export function installChatRouteCommands(router: AnyRouter, m: M = mSource): () 
               threadRef,
             ).terminalOpen
           : false,
-        rightPanelOpen: isRightPanelOpen(threadRef),
+        rightPanelOpen: isRightPanelOpen(
+          threadRef ?? readPagePanelRef(router.state.location.pathname),
+        ),
         previewOpen: readPreviewOpen(),
         draftThreadRoute: readRouteTarget()?.kind === "draft",
       };

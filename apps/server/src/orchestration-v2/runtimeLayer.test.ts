@@ -62,6 +62,7 @@ import type {
   OrchestrationV2RuntimeRequest,
 } from "@supaterm/contracts/orchestrationV2";
 import { ProviderDriverKind, ProviderInstanceId } from "@supaterm/contracts/providerInstance";
+import type { ServerProvider } from "@supaterm/contracts/server";
 import * as Effect from "effect/Effect";
 import * as DateTime from "effect/DateTime";
 import * as Deferred from "effect/Deferred";
@@ -101,6 +102,14 @@ import * as EffectOutbox from "./EffectOutbox.ts";
 import * as EventSink from "./EventSink.ts";
 import * as ProviderRuntimeRecoveryService from "./ProviderRuntimeRecoveryService.ts";
 import * as EventStore from "./EventStore.ts";
+import {
+  makeRun,
+  makeThread,
+  makeTurnItem,
+  runEvent,
+  threadCreatedEvent,
+  turnItemUpdatedEvent,
+} from "../../testkit/PersistenceFixtures.ts";
 import * as ProjectionReplay from "../../testkit/ProjectionReplay.ts";
 import * as ProjectionStore from "./ProjectionStore.ts";
 import { resolveAutoMarkDoneAt } from "./ThreadDoneService.ts";
@@ -1451,6 +1460,7 @@ it.layer(layerTest)("OrchestrationV2LayerLive", (it) => {
 
       yield* rewind("non-git-rewind-first");
       assert.equal(rollbackThread.mock.calls[0]![0].target.type, "thread_start");
+      assert.isFalse(rollbackThread.mock.calls[0]![0].restoreFiles);
       assert.deepEqual(
         rollbackThread.mock.calls[0]![0].providerThreadTurns.map((turn) => turn.id),
         [ProviderTurnId.make("non-git-first-turn"), ProviderTurnId.make("non-git-second-turn")],
@@ -2190,6 +2200,7 @@ it.layer(layerTest)("OrchestrationV2LayerLive", (it) => {
     threadId: ThreadId,
     runId: RunId | null,
     responseCapability: OrchestrationV2RuntimeRequest["responseCapability"],
+    colorOptions: ReadonlyArray<{ label: string; description: string; value: string }> = [],
   ) {
     const eventSink = yield* EventSink.EventSinkV2;
     const now = yield* DateTime.now;
@@ -2265,7 +2276,7 @@ it.layer(layerTest)("OrchestrationV2LayerLive", (it) => {
             updatedAt: now,
             requestId,
             questions: [
-              { id: "color", header: "Color", question: "Which color?", options: [] },
+              { id: "color", header: "Color", question: "Which color?", options: colorOptions },
               {
                 id: "sizes",
                 header: "Sizes",
@@ -2426,6 +2437,41 @@ it.layer(layerTest)("OrchestrationV2LayerLive", (it) => {
       assert.equal(duplicate._tag, "Failure");
       assert.equal((yield* orchestrator.getThreadProjection(threadId)).messages.length, 1);
     }),
+  );
+
+  it.effect("answers a recovered question with an option whose value is empty", () =>
+    Effect.gen(function* () {
+      const orchestrator = yield* Orchestrator.OrchestratorV2;
+      const threadId = ThreadId.make("runtime-async-question-empty-value");
+      yield* orchestrator.dispatch({
+        type: "thread.create",
+        commandId: CommandId.make("runtime-async-question-empty-value-create"),
+        createdBy: "user",
+        creationSource: "web",
+        threadId,
+        projectId: ProjectId.make("runtime-async-question-empty-value-project"),
+        title: "Async question",
+        modelSelection,
+        runtimeMode: "full-access",
+        branch: null,
+        worktreePath: process.cwd(),
+      });
+      const { requestId } = yield* seedPendingQuestion(threadId, null, { type: "message" }, [
+        { label: "Default", description: "Default", value: "" },
+      ]);
+      yield* orchestrator.dispatch({
+        type: "runtime-request.respond",
+        commandId: CommandId.make("runtime-async-question-empty-value-answer"),
+        threadId,
+        requestId,
+        answers: { color: "", sizes: [], note: "" },
+      });
+      const answered = yield* orchestrator.getThreadProjection(threadId);
+      assert.equal(
+        answered.messages[0]?.text,
+        "Which color?\nDefault\n\nWhich sizes?\nNone selected",
+      );
+    }).pipe(Effect.provide(Layer.fresh(layerTest))),
   );
 
   it.effect.each(["departing"] as const)(
@@ -3445,6 +3491,7 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
           sequence: remove.sequence,
           location: "active",
           threadId,
+          deleted: true,
         },
       );
 
@@ -3653,6 +3700,118 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
           assert.isNull(sideChat.archivedAt);
         }
       }),
+  );
+
+  it.effect(
+    "applies an agent's settle of its own thread after a queued message was cancelled",
+    () =>
+      Effect.gen(function* () {
+        const orchestrator = yield* Orchestrator.OrchestratorV2;
+        const threadManagement = yield* ThreadManagementService.ThreadManagementService;
+        const threadId = ThreadId.make("runtime-layer-settle-after-queue-cancel");
+        const thread = yield* queueTestThread(threadId);
+        yield* thread.send("finish", "user", true);
+        yield* thread.send("dropped", "user", false);
+        yield* orchestrator.dispatch({
+          type: "queued-run.cancel",
+          commandId: CommandId.make(`${threadId}:cancel`),
+          threadId,
+          runId: (yield* thread.runFor("dropped")).id,
+        });
+        const { projectId } = (yield* orchestrator.getThreadProjection(threadId)).thread;
+        // closeThread runs this in the background; joining it here ends the test on a dropped request.
+        const close = yield* threadManagement
+          .closeAfterRun({
+            action: "mark-done",
+            projectId,
+            threadId,
+            runId: (yield* thread.runFor("finish")).id,
+          })
+          .pipe(Effect.forkChild({ startImmediately: true }));
+        yield* thread.end("finish", "completed");
+        yield* Fiber.join(close);
+
+        const settled = (yield* orchestrator.getThreadProjection(threadId)).thread;
+        assert.equal(settled.doneOverride, "done");
+      }),
+  );
+
+  it.effect("archives an agent's own thread when Stop ends its last subagent", () =>
+    Effect.gen(function* () {
+      const orchestrator = yield* Orchestrator.OrchestratorV2;
+      const eventSink = yield* EventSink.EventSinkV2;
+      const threadManagement = yield* ThreadManagementService.ThreadManagementService;
+      const now = yield* DateTime.now;
+      const threadId = ThreadId.make("archive-after-stop");
+      const run = makeRun(threadId, RunId.make("archive-after-stop"), now, { status: "running" });
+      const item = makeTurnItem(threadId, TurnItemId.make("archive-after-stop"), now, {
+        type: "subagent",
+        runId: run.id,
+        status: "running",
+        subagentId: NodeId.make("archive-after-stop"),
+        origin: "provider_native",
+        driver,
+        providerInstanceId: run.providerInstanceId,
+        childThreadId: null,
+        prompt: "Review the change.",
+        result: null,
+      });
+      yield* eventSink.write({
+        events: [
+          threadCreatedEvent("archive-thread", makeThread(threadId, now)),
+          runEvent("archive-run", "run.created", run),
+          turnItemUpdatedEvent("archive-subagent", item),
+        ],
+      });
+
+      const attempted = yield* Deferred.make<void>();
+      const close = orchestrator.closeThreadIfUnchanged;
+      using _close = vi
+        .spyOn(orchestrator, "closeThreadIfUnchanged")
+        .mockImplementationOnce((input) =>
+          close(input).pipe(Effect.ensuring(Deferred.succeed(attempted, undefined))),
+        );
+      const result = yield* threadManagement.closeThread({
+        action: "archive",
+        threadId,
+        commandId: CommandId.make("archive-after-stop"),
+        byOwnAgent: true,
+      });
+      assert.deepEqual(result, { archivesWhenTurnEnds: true });
+      yield* eventSink.write({
+        events: [
+          runEvent("archive-completed", "run.updated", {
+            ...run,
+            status: "completed",
+            completedAt: now,
+          }),
+        ],
+      });
+      yield* Deferred.await(attempted);
+      assert.isNull((yield* orchestrator.getThreadProjection(threadId)).thread.archivedAt);
+
+      yield* eventSink.write({
+        events: [
+          turnItemUpdatedEvent(
+            "archive-stop-request",
+            makeTurnItem(threadId, TurnItemId.make("archive-stop-request"), now, {
+              type: "run_interrupt_request",
+              runId: run.id,
+              message: "Stopped by user",
+            }),
+          ),
+          turnItemUpdatedEvent("archive-stop", {
+            ...item,
+            status: "interrupted",
+            completedAt: now,
+          }),
+        ],
+      });
+      yield* orchestrator
+        .streamStoredEventsFrom({ threadId, afterSequence: 0, eventType: "thread.archived" })
+        .pipe(Stream.runHead);
+      assert.isNotNull((yield* orchestrator.getThreadProjection(threadId)).thread.archivedAt);
+    }),
   );
 
   it.effect.each([
@@ -4688,13 +4847,13 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
       const dispatcher = yield* queueTestThread(dispatcherId);
       const witness = yield* queueTestThread(ThreadId.make("runtime-layer-held-queue-witness"));
       yield* dispatcher.send("setup", "agent", true);
-      yield* dispatcher.send("issue", "agent", false);
+      yield* dispatcher.send("/compact", "agent", false);
       yield* dispatcher.end("setup", "failed", "", {
         workspacePreparation: { type: "worktree", baseRef: "main" },
         startedAt: null,
       });
-      yield* dispatcher.awaitHeld("issue");
-      assert.isTrue((yield* dispatcher.runFor("issue")).queueHeld);
+      yield* dispatcher.awaitHeld("/compact");
+      assert.isTrue((yield* dispatcher.runFor("/compact")).queueHeld);
       yield* dispatcher.send("tick", "agent", true);
       assert.equal((yield* dispatcher.runFor("tick")).status, "starting");
       yield* witness.send("active", "agent", true);
@@ -4717,7 +4876,7 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
       // means the tick's completion was handled too.
       yield* witness.end("active", "completed");
       assert.equal(yield* Queue.take(witness.startedRunIds), (yield* witness.runFor("queued")).id);
-      assert.isTrue((yield* dispatcher.runFor("issue")).queueHeld);
+      assert.isTrue((yield* dispatcher.runFor("/compact")).queueHeld);
       const resume = yield* orchestrator
         .dispatch({
           type: "queue.resume",
@@ -4726,7 +4885,17 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
         })
         .pipe(Effect.flip);
       assert.include(String(resume.cause), "Retry worktree setup");
-      assert.isTrue((yield* dispatcher.runFor("issue")).queueHeld);
+      const sendNow = yield* orchestrator
+        .dispatch({
+          type: "queued-message.promote-to-steer",
+          commandId: CommandId.make(`${dispatcherId}:send-now`),
+          threadId: dispatcherId,
+          queuedRunId: (yield* dispatcher.runFor("/compact")).id,
+          targetRunId: (yield* dispatcher.runFor("tick")).id,
+        })
+        .pipe(Effect.flip);
+      assert.include(String(sendNow.cause), "Retry worktree setup");
+      assert.isTrue((yield* dispatcher.runFor("/compact")).queueHeld);
     }),
   );
 
@@ -5738,6 +5907,7 @@ const layerScratchPromotionTest = ThreadWorkspaceService.layer.pipe(
   Layer.provide(
     Layer.succeed(ManagedProjectFolders.ManagedProjectFolders, {
       scratchRoot: Effect.succeedSome(SCRATCH_ROOT),
+      relocateScratchProject: Effect.void,
       settledScratchRoot: Effect.succeedSome(SCRATCH_ROOT),
       ensureScratchProject: Effect.succeed({ projectId: SCRATCH_PROJECT_ID }),
       isScratchProject: (projectId) => Effect.succeed(projectId === SCRATCH_PROJECT_ID),
@@ -8460,6 +8630,79 @@ const layerWorkflowAgentThreads = WorkflowAgentThreads.layer.pipe(
   ),
 );
 it.layer(layerSharedApplicationDataPlaneTest)("workflow agent steps", (it) => {
+  it.effect("starts a step without a model on a visible one when the default is hidden", () =>
+    Effect.gen(function* () {
+      const projects = yield* ProjectService.ProjectService;
+      const orchestrator = yield* Orchestrator.OrchestratorV2;
+      const projectId = ProjectId.make("workflow-hidden-default");
+      yield* projects.create({
+        commandId: CommandId.make(`${projectId}:project`),
+        projectId,
+        title: "Workflow hidden default",
+        workspaceRoot: `/tmp/${projectId}`,
+      });
+      const { instanceId } = modelSelection;
+      const provider: ServerProvider = {
+        instanceId,
+        driver: ProviderDriverKind.make("codex"),
+        enabled: true,
+        installed: true,
+        status: "ready",
+        version: null,
+        auth: { status: "authenticated" },
+        checkedAt: "2026-01-01T00:00:00Z",
+        models: ["hidden", "shown"].map((slug) => ({
+          slug,
+          name: slug,
+          isCustom: false,
+          capabilities: null,
+        })),
+        slashCommands: [],
+        skills: [],
+      };
+      const turn = yield* Effect.gen(function* () {
+        const agents = yield* WorkflowAgents;
+        return yield* agents.start({
+          key: "workflow-hidden-default/step/0",
+          origin: { runId: "workflow-hidden-default", workflow: "hidden", step: "step" },
+          title: "Step",
+          prompt: "Do the step.",
+          outputSchema: undefined,
+          model: undefined,
+          project: projectId,
+          environment: undefined,
+          thread: undefined,
+        });
+      }).pipe(
+        Effect.provide(
+          WorkflowAgentThreads.layer.pipe(
+            Layer.provide(
+              Layer.mergeAll(
+                layerWorkflowAgentThreadsDependencies,
+                Layer.succeed(WorkflowForge, unavailableForge),
+                Layer.effect(
+                  ProviderRegistry.ProviderRegistry,
+                  Effect.map(ProviderRegistry.ProviderRegistry, (registry) => ({
+                    ...registry,
+                    getProviders: Effect.succeed([provider]),
+                  })),
+                ).pipe(Layer.provide(ProviderRegistry.layerEmpty)),
+                ServerSettings.layerTest({
+                  defaultModelSelection: { instanceId, model: "hidden" },
+                  providerModelPreferences: {
+                    [instanceId]: { hiddenModels: ["hidden"], modelOrder: [] },
+                  },
+                }),
+              ),
+            ),
+          ),
+        ),
+      );
+      const { thread } = yield* orchestrator.getThreadProjection(ThreadId.make(turn.threadId));
+      assert.deepEqual(thread.modelSelection, { instanceId, model: "shown" });
+    }),
+  );
+
   it.effect.each([
     { name: "new", outcome: "starting", cancelled: false, recorded: true },
     { name: "continued", outcome: "starting", cancelled: false, recorded: true },

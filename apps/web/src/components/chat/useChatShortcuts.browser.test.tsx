@@ -1,3 +1,4 @@
+import { compileResolvedKeybindingsConfig } from "@supaterm/shared/keybindings";
 import { EnvironmentId, MessageId, ThreadId } from "@supaterm/contracts/baseSchemas";
 import { DEFAULT_RESOLVED_KEYBINDINGS, isMacPlatform } from "@supaterm/shared/keybindings";
 import { useEffect } from "react";
@@ -52,6 +53,8 @@ function Launcher(props: { keys: string; received: string[] }) {
 // later registers after it. Tests mount the chat first and add the launcher by rerendering.
 function Chat(props: {
   composerKeys: string[];
+  scriptKeybindings?: ReturnType<typeof compileResolvedKeybindingsConfig>;
+  scriptsRan?: string[];
   launcher?: { keys: string; received: string[] };
   stops?: string[];
   findCloses?: string[];
@@ -65,7 +68,7 @@ function Chat(props: {
     enabled: !props.disabled,
     isInputOwner: () => true,
     keybindings: DEFAULT_RESOLVED_KEYBINDINGS,
-    scriptKeybindings: [],
+    scriptKeybindings: props.scriptKeybindings ?? [],
     getShortcutContext: (target) => ({
       ...shortcutContext,
       previewFocus: props.previewFocus ?? shortcutContext.previewFocus,
@@ -91,7 +94,8 @@ function Chat(props: {
         props.stops?.push("main");
       },
     },
-    fallback: () => undefined,
+    fallback: (command) =>
+      props.scriptsRan ? () => void props.scriptsRan?.push(command) : undefined,
   });
   if (props.steps)
     return (
@@ -282,6 +286,30 @@ it("consumes bare Escape when dismissing a live citation before stopping the run
   expect(stops).toEqual(["main"]);
 });
 
+it("runs a custom Cmd+E binding while conversation text is selected", async () => {
+  using _platform = vi.spyOn(navigator, "platform", "get").mockReturnValue("MacIntel");
+  const scriptsRan: string[] = [];
+  const scriptKeybindings = compileResolvedKeybindingsConfig([
+    { key: "mod+e", command: "script.dev.run" },
+  ]);
+  await using screen = await render(
+    <>
+      <Chat composerKeys={[]} scriptKeybindings={scriptKeybindings} scriptsRan={scriptsRan} />
+      <div data-thread-find-key="env-1:thread-1">
+        <p>clamp</p>
+      </div>
+    </>,
+    options,
+  );
+  await userEvent.keyboard("{Meta>}e{/Meta}");
+  expect(scriptsRan).toEqual(["script.dev.run"]);
+
+  await userEvent.dblClick(screen.getByText("clamp"));
+  expect(document.getSelection()?.toString()).toBe("clamp");
+  await userEvent.keyboard("{Meta>}e{/Meta}");
+  expect(scriptsRan).toEqual(["script.dev.run", "script.dev.run"]);
+});
+
 it("steps an open find before the branch picker even after focus leaves the input", async () => {
   using _platform = vi.spyOn(navigator, "platform", "get").mockReturnValue("Linux x86_64");
   const branchOpens: string[] = [];
@@ -320,5 +348,23 @@ it("does not type an IME processing key into the composer before composition sta
   });
   document.body.dispatchEvent(key);
   expect(key.defaultPrevented).toBe(false);
+  expect(composerKeys).toEqual([]);
+});
+
+it("keeps Space out of the composer while a video is fullscreen", async () => {
+  const composerKeys: string[] = [];
+  await using screen = await render(
+    <>
+      <Chat composerKeys={composerKeys} />
+      <video controls aria-label="clip" />
+    </>,
+    options,
+  );
+  const video = screen.getByLabelText("clip").element();
+  using _fullscreen = vi.spyOn(document, "fullscreenElement", "get").mockReturnValue(video);
+
+  await userEvent.keyboard(" ");
+
+  expect(document.activeElement).toBe(document.body);
   expect(composerKeys).toEqual([]);
 });

@@ -4,17 +4,27 @@ import * as NodeNet from "node:net";
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
 
-import { it } from "@effect/vitest";
+import { assert, it } from "@effect/vitest";
 import type { DesktopAppActivationRequest } from "@supaterm/contracts/desktopAppActivation";
 import { resolveDesktopAppControlAddress } from "@supaterm/shared/desktopAppControl";
 import * as HostProcess from "@supaterm/shared/HostProcess";
 import * as ConfigProvider from "effect/ConfigProvider";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
+import * as CliError from "effect/cli/CliError";
 import * as TestConsole from "effect/testing/TestConsole";
 import { describe, expect } from "vite-plus/test";
 
 import { layerCliRuntime, runCliWith } from "../binCli.ts";
+
+const setProcessEnv = (name: string, value: string) => {
+  const previous = process.env[name];
+  process.env[name] = value;
+  return () => {
+    if (previous === undefined) delete process.env[name];
+    else process.env[name] = previous;
+  };
+};
 
 const runCli = (args: ReadonlyArray<string>, env: Record<string, string> = {}) =>
   runCliWith(args, { version: "0.0.0" }).pipe(
@@ -85,6 +95,7 @@ async function startFakeDesktop(input: {
   if (target.directory !== null) await NodeFSP.chmod(target.address, 0o600);
 
   return {
+    directory: target.directory,
     address: target.address,
     received,
     close: async () => {
@@ -112,9 +123,10 @@ const fakeDesktop = Effect.fn(function* (
 const withTempDirectory = <A, E, R>(
   prefix: string,
   use: (root: string) => Effect.Effect<A, E, R>,
+  tempDir = NodeOS.tmpdir(),
 ) =>
   Effect.acquireUseRelease(
-    Effect.promise(() => NodeFSP.mkdtemp(NodePath.join(NodeOS.tmpdir(), prefix))),
+    Effect.promise(() => NodeFSP.mkdtemp(NodePath.join(tempDir, prefix))),
     use,
     (root) => Effect.promise(() => NodeFSP.rm(root, { recursive: true, force: true })),
   );
@@ -146,6 +158,56 @@ describe("supaterm server command safety", () => {
 });
 
 describe("supaterm app", () => {
+  it.live.each(["permissions", "owner", "symlink", "missing owner"] as const)(
+    "rejects unsafe %s on the socket directory before sending",
+    (unsafe) =>
+      Effect.gen(function* () {
+        const platform = yield* HostProcess.Platform;
+        if (platform === "win32") return;
+        yield* withTempDirectory(
+          "supaterm-app-unsafe-",
+          (root) =>
+            Effect.gen(function* () {
+              yield* Effect.acquireRelease(
+                Effect.sync(() => setProcessEnv("TMPDIR", root)),
+                (restore) => Effect.sync(restore),
+              );
+              const baseDir = NodePath.join(root, ".supaterm");
+              const userId = yield* HostProcess.UserId;
+              assert(userId !== undefined);
+              const expectedUserId =
+                unsafe === "missing owner" ? undefined : unsafe === "owner" ? userId + 1 : userId;
+              const desktop = yield* fakeDesktop({ baseDir }).pipe(
+                Effect.provideService(HostProcess.UserId, expectedUserId),
+              );
+              const directory = desktop.directory;
+              assert(directory !== null);
+              if (unsafe === "permissions") {
+                yield* Effect.promise(() => NodeFSP.chmod(directory, 0o755));
+              } else if (unsafe === "symlink") {
+                const moved = NodePath.join(root, "moved");
+                yield* Effect.promise(() => NodeFSP.rename(directory, moved));
+                yield* Effect.promise(() => NodeFSP.symlink(moved, directory));
+              }
+              const result = yield* runCli(["app"]).pipe(
+                Effect.provideService(HostProcess.HomeDirectory, root),
+                Effect.provideService(HostProcess.UserId, expectedUserId),
+                Effect.result,
+              );
+              expect(desktop.received).toEqual([]);
+              expect(result).toMatchObject({
+                _tag: "Failure",
+                failure: { _tag: "DesktopAppUnreachableError" },
+              });
+              // The directory problem keeps its cause in the report, not only "start the desktop app".
+              assert(result._tag === "Failure");
+              expect(CliError.getUserMessage(result.failure)).toBeUndefined();
+            }).pipe(Effect.scoped),
+          "/tmp",
+        );
+      }),
+  );
+
   it.effect("uses SUPATERM_HOME or --base-dir and sends the default or explicit path", () =>
     withTempDirectory("supaterm-app-command-test-", (root) =>
       Effect.gen(function* () {

@@ -15,6 +15,7 @@ import * as Stream from "effect/Stream";
 import * as SubscriptionRef from "effect/SubscriptionRef";
 import * as TestClock from "effect/testing/TestClock";
 
+import * as EnvironmentThreads from "./environmentThreads.ts";
 import { AVAILABLE_CONNECTION_STATE } from "../connection/model.ts";
 import * as EnvironmentSupervisor from "../connection/supervisor.ts";
 import * as ConnectionWakeups from "../connection/wakeups.ts";
@@ -121,6 +122,17 @@ describe("resuming the shell on a new connection", () => {
     });
     const shellState = yield* makeEnvironmentShellState().pipe(
       Effect.provideService(EnvironmentSupervisor.EnvironmentSupervisor, supervisor),
+      Effect.provideService(
+        EnvironmentThreads.EnvironmentThreads,
+        EnvironmentThreads.EnvironmentThreads.of({
+          changes: () => Stream.empty,
+          loadEarlier: () => Effect.succeed({ _tag: "noop" as const }),
+          saveLatestPage: () => Effect.succeed("skipped" as const),
+          forget: () => Effect.void,
+          reconcilePendingWork: () => Effect.void,
+          forgetResume: () => Effect.void,
+        }),
+      ),
       Effect.provideService(Persistence.EnvironmentCacheStore, cache),
       Effect.provideService(ShellSnapshotLoader.ShellSnapshotLoader, snapshotLoader),
       Effect.provideService(

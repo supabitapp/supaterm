@@ -36,7 +36,7 @@ it.effect("drops the unused correlation index and keeps correlation values", () 
       )
     `;
 
-    yield* runMigrations();
+    yield* runMigrations({ toMigrationInclusive: 7 });
 
     const indexes = yield* sql<{ readonly name: string }>`
       SELECT name FROM sqlite_master

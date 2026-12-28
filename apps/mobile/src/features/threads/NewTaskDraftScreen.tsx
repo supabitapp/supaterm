@@ -1,3 +1,4 @@
+import { createWorktreeWhileTyping } from "@supaterm/client-runtime/state/vcs";
 import { DraftEnvironmentControl } from "./DraftEnvironmentControl";
 import { NativeScrollEdgeEffectsContext } from "../../native/NativeScrollViewMarker";
 import { DraftThreadHeader } from "./DraftThreadHeader";
@@ -12,10 +13,12 @@ import { AppBar } from "../../components/ui/AppBar";
 import { AuthOrchestrationOperateScope } from "@supaterm/contracts/auth";
 import { ThreadId } from "@supaterm/contracts/baseSchemas";
 import { PROVIDER_SEND_TURN_MAX_ATTACHMENTS } from "@supaterm/contracts/chatAttachment";
+import type { ThreadGroup } from "@supaterm/contracts/orchestrationV2";
 import { resolveEnvironmentMachineKind } from "@supaterm/contracts/server";
 
 import * as Dialog from "../../components/ui/Dialog";
 import { useAtomValue } from "@effect/atom-react";
+import * as Atom from "effect/reactivity/Atom";
 import * as Cause from "effect/Cause";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { pickableProjectGroups } from "@supaterm/client-runtime/state/project-grouping";
@@ -43,6 +46,8 @@ import {
   stickyNewTaskProjectAtom,
   updateComposerDraftSettings,
   scheduleUnusedComposerAttachmentCleanup,
+  flushComposerDrafts,
+  useComposerDraft,
 } from "../../state/use-composer-drafts";
 import { abortComposerDraftOperations } from "../../state/composerDraftOperations";
 import { composerContextSendBlockReason } from "../../lib/composerContext";
@@ -61,6 +66,7 @@ import { threadContextsOutsideEnvironment } from "@supaterm/shared/composerConte
 import { makeTurnCommandMetadata } from "../../lib/commandMetadata";
 
 import { useEnvironmentServerConfig, useProjects } from "../../state/entities";
+import { shownConnectionPhaseAtom } from "../../state/threads";
 import { readNewThreadProject } from "../../state/new-thread-project";
 import { useProjectClone } from "../../state/projectClones";
 import { projectEnvironment } from "../../state/projects";
@@ -100,6 +106,7 @@ import {
 import { idleShareFlagAtom, idleShareImportPhaseAtom } from "./incomingShareImport";
 import { scopedProjectKey } from "../../lib/scopedEntities";
 import { appAtomRegistry } from "../../state/atom-registry";
+import { vcsEnvironment } from "../../state/vcs";
 import { mobilePreferencesAtom } from "../../state/preferences";
 
 import { readEnvironmentScope, useEnvironmentScope } from "../../state/session";
@@ -110,6 +117,7 @@ const HEADING_PROJECT_SLOT = "\uE000";
 // Below this (keyboard up on iPad, phone landscape) the hero cannot fit above the composer,
 // so the project and environment pickers move into the composer controls instead.
 const SHORT_DRAFT_VIEWPORT_HEIGHT = 380;
+const NO_CONNECTION_PHASE_ATOM = Atom.make(undefined);
 
 function NewTaskWorkspaceIcon(props: {
   readonly workspaceMode: "local" | "worktree";
@@ -156,6 +164,29 @@ function NewTaskWorkspaceIcon(props: {
   );
 }
 
+/** Names the group a group draft's thread joins; a machine with Thread groups off joins none. */
+function DraftGroupNote(props: {
+  readonly draftKey: string | null;
+  readonly sendsToGroup: boolean;
+}) {
+  const gt = useGT();
+  const name = useComposerDraft(props.draftKey).group?.name;
+  if (!props.sendsToGroup || name === undefined) return null;
+  return (
+    <View className="max-w-full flex-row items-center justify-center gap-1.5">
+      <SymbolView
+        name="list.bullet.indent"
+        size={14}
+        tintColorClassName="accent-foreground-muted"
+        type="monochrome"
+      />
+      <Text className="min-w-0 shrink text-sm text-foreground-muted" numberOfLines={1}>
+        {gt`In group ${{ name }}`}
+      </Text>
+    </View>
+  );
+}
+
 export function NewTaskDraftScreen(props: {
   readonly initialProjectRef?: {
     readonly environmentId?: string;
@@ -167,6 +198,8 @@ export function NewTaskDraftScreen(props: {
   readonly pendingTaskId?: string;
   readonly draftId?: string;
   readonly incomingShareId?: string;
+  /** The group the new thread joins; stamped on the draft the route project creates. */
+  readonly group?: ThreadGroup;
 }) {
   const m = useMessages();
   const gt = useGT();
@@ -198,6 +231,12 @@ export function NewTaskDraftScreen(props: {
     selectedProject?.environmentId ?? null,
   );
   const environmentConnected = connectionState === "connected";
+  const showsOffline =
+    useAtomValue(
+      selectedProject === null
+        ? NO_CONNECTION_PHASE_ATOM
+        : shownConnectionPhaseAtom(selectedProject.environmentId),
+    ) !== "connected";
   const canOperate = useEnvironmentScope(
     selectedProject?.environmentId ?? null,
     AuthOrchestrationOperateScope,
@@ -481,7 +520,7 @@ export function NewTaskDraftScreen(props: {
             selectedProject?.environmentId !== directProject.environmentId ||
             selectedProject.id !== directProject.id
           ) {
-            setProject(directProject);
+            setProject(directProject, props.group);
             return;
           }
           if (!flow.draftKey) return;
@@ -508,7 +547,7 @@ export function NewTaskDraftScreen(props: {
         ) {
           return;
         }
-        setProject(directProject);
+        setProject(directProject, props.group);
         return;
       }
       return;
@@ -556,6 +595,7 @@ export function NewTaskDraftScreen(props: {
     props.pendingTaskId,
     props.incomingShareId,
     props.draftId,
+    props.group,
     navigation,
     selectedProject,
     selectedProjectKey,
@@ -604,6 +644,18 @@ export function NewTaskDraftScreen(props: {
     },
     messages,
   );
+  const changeDraft = (text: string) => {
+    flow.setPrompt(text);
+    if (flow.workspaceMode !== "worktree" || flow.pullRequestReference) return;
+    createWorktreeWhileTyping(
+      appAtomRegistry,
+      vcsEnvironment,
+      selectedEnvironmentServerConfig,
+      flow.selectedProject,
+      selectedBranchName,
+      flow.startFromOrigin,
+    );
+  };
   const showBranchLoading =
     environmentConnected && flow.branchesLoading && flow.availableBranches.length === 0;
 
@@ -768,6 +820,10 @@ export function NewTaskDraftScreen(props: {
         deferAttachmentCleanup: true,
       });
     }
+    // The outbox already holds the task; a kill before the debounced save would bring the draft back.
+    void flushComposerDrafts().catch((error) => {
+      console.warn("[composer-drafts] failed to persist a sent draft", error);
+    });
     scheduleUnusedComposerAttachmentCleanup(draftSnapshot.attachments);
     return message.messageId;
   }
@@ -810,6 +866,7 @@ export function NewTaskDraftScreen(props: {
   const environmentControl = (
     <DraftEnvironmentControl
       connectionState={connectionState}
+      showsOffline={showsOffline}
       label={selectedEnvironmentLabel}
       machineKind={resolveEnvironmentMachineKind(selectedEnvironmentServerConfig)}
       disabled={isComposerInteractionLocked}
@@ -833,6 +890,12 @@ export function NewTaskDraftScreen(props: {
   const headingBreak = headingBefore.trimEnd().lastIndexOf(" ");
   const headingFirstLine = headingBreak < 0 ? headingBefore : headingBefore.slice(0, headingBreak);
   const headingLead = headingBreak < 0 ? "" : headingBefore.slice(headingBreak + 1);
+  const groupNote = (
+    <DraftGroupNote
+      draftKey={flow.draftKey}
+      sendsToGroup={selectedEnvironmentServerConfig?.settings.threadGroupsEnabled === true}
+    />
+  );
   const hero = flow.isScratchDraft ? (
     <View className="items-center gap-2 px-6" testID="new-task-hero">
       <Text className="text-center text-2xl font-supaterm-medium tracking-tight text-foreground">
@@ -849,6 +912,7 @@ export function NewTaskDraftScreen(props: {
         />
         {environmentControl}
       </View>
+      {groupNote}
       {shareUnavailableNotice}
     </View>
   ) : (
@@ -874,6 +938,7 @@ export function NewTaskDraftScreen(props: {
       </View>
 
       {environmentControl}
+      {groupNote}
       {shareUnavailableNotice}
     </View>
   );
@@ -1124,7 +1189,7 @@ export function NewTaskDraftScreen(props: {
         serverConfig={selectedEnvironmentServerConfig}
         usesAutomaticContentInsets
         onOpenConnectionEditor={() => navigation.navigate("Connections")}
-        onChangeDraftMessage={flow.setPrompt}
+        onChangeDraftMessage={changeDraft}
         onPickDraftMedia={handlePickMedia}
         onPickDraftFiles={handlePickFiles}
         onNativePasteImages={handleNativePasteImages}

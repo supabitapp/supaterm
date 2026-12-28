@@ -1,3 +1,4 @@
+import type { EnvironmentThread } from "@supaterm/client-runtime/state/shell";
 import { useAtomValue } from "@effect/atom-react";
 import type { PendingThreadRequests } from "@supaterm/client-runtime/state/thread-requests";
 import { deriveReportedModelSelection } from "@supaterm/client-runtime/state/thread-execution";
@@ -8,7 +9,6 @@ import type {
   ThreadStructure,
   ThreadStructureVisibleTurnItem,
 } from "@supaterm/client-runtime/state/models";
-import type { EnvironmentThread } from "@supaterm/client-runtime/state/shell";
 import {
   EMPTY_ENVIRONMENT_THREAD_STATE,
   type EnvironmentThreadState,
@@ -21,10 +21,10 @@ import * as Atom from "effect/reactivity/Atom";
 
 import { environmentThreadDetails } from "./threads";
 import { useThreadSelection } from "./use-thread-selection";
-
 const EMPTY_THREAD_PROJECTION_ATOM = Atom.make<EnvironmentThread | null>(null).pipe(
   Atom.withLabel("mobile-thread-projection:empty"),
 );
+
 const EMPTY_THREAD_STRUCTURE_ATOM = Atom.make<EnvironmentThreadStructure | null>(null).pipe(
   Atom.withLabel("mobile-thread-structure:empty"),
 );
@@ -128,15 +128,6 @@ export function useQuietVisibleTurnItemsValue<A>(
       : environmentThreadDetails.quietVisibleTurnItemsValueAtom(ref, select),
   );
   return ref === null ? select(EMPTY_QUIET_VISIBLE_TURN_ITEMS) : (value as A);
-}
-
-export function useSelectedThreadProjection(): EnvironmentThread | null {
-  const { selectedThreadRef } = useThreadSelection();
-  return useAtomValue(
-    selectedThreadRef === null
-      ? EMPTY_THREAD_PROJECTION_ATOM
-      : environmentThreadDetails.threadAtom(selectedThreadRef),
-  );
 }
 
 const selectReportedModelSelection = (thread: EnvironmentThread | null) =>

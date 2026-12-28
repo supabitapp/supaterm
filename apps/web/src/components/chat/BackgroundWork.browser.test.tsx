@@ -201,6 +201,7 @@ it("keeps the ticking timer out of the alert that says the agent ignored Stop", 
   await using screen = await render(
     <ThreadNow
       attention={runStopNowItem({
+        environmentId: EnvironmentId.make("test"),
         threadId: ThreadId.make("thread"),
         stop: {
           runId: RunId.make("run"),

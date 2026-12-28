@@ -20,10 +20,10 @@ import { ProviderDriverKind, type ProviderInstanceId } from "@supaterm/contracts
 import type { ProviderApprovalDecision } from "@supaterm/contracts/providerPolicy";
 import type { ServerProviderModel } from "@supaterm/contracts/server";
 import type { MuseSettings } from "../settings.ts";
+import { TERMINAL_OUTPUT_TAIL_CHARS } from "@supaterm/shared/terminalOutput";
 import { imageMimeTypeFromBytes } from "@supaterm/shared/image";
 import { trackAgentProcess, AgentScope, createScopeStopper } from "@supaterm/shared/AgentScope";
 import { getModelSelectionStringOptionValue } from "@supaterm/shared/model";
-import { formatDuration } from "@supaterm/shared/orchestrationTiming";
 import * as Cause from "effect/Cause";
 import * as DateTime from "effect/DateTime";
 import * as Deferred from "effect/Deferred";
@@ -123,6 +123,9 @@ export interface MuseAdapterOptions {
   };
 }
 
+const liveCommandTail = (output: string | undefined) =>
+  (output ?? "").slice(-4 * TERMINAL_OUTPUT_TAIL_CHARS);
+
 interface ActiveTurn {
   readonly input: ProviderAdapter.ProviderAdapterTurnInput;
   providerTurn: OrchestrationV2ProviderTurn;
@@ -133,6 +136,8 @@ interface ActiveTurn {
   readonly ordinals: Map<string, number>;
   readonly started: Map<string, DateTime.Utc>;
   readonly dirty: Set<string>;
+  /** Commands whose viewers hold the output so far. */
+  readonly streamedCommands: Set<string>;
   readonly settledRequests: Set<string>;
   readonly retries: Array<MuseRetryRow>;
   readonly done: Deferred.Deferred<void>;
@@ -425,11 +430,8 @@ export const makeMuseAdapter = Effect.fn("makeMuseAdapter")(function* (
               nodeId: turn.input.rootNodeId,
               itemOrdinal: base.ordinal,
               failure: makeProviderFailure({
-                // Clients show only the failure message, so a waiting row carries its delay.
-                message:
-                  status === "running"
-                    ? `${row.cause}. Retrying in ${formatDuration(row.retry.retryDelayMs ?? 0)}.`
-                    : row.cause,
+                // Clients append the wait from `retry` after this sentence.
+                message: status === "running" ? `${row.cause}.` : row.cause,
                 code: row.code,
                 class: "provider_error",
                 retryable: true,
@@ -813,6 +815,20 @@ export const makeMuseAdapter = Effect.fn("makeMuseAdapter")(function* (
           },
         });
         yield* emit({ type: "turn_item.updated", driver: MUSE_PROVIDER, turnItem });
+        if (
+          streaming &&
+          turnItem.type === "command_execution" &&
+          turn.streamedCommands.has(item.itemId)
+        ) {
+          yield* emit({
+            type: "command_output.delta",
+            driver: MUSE_PROVIDER,
+            threadId: turnItem.threadId,
+            itemId: turnItem.id,
+            chunk: liveCommandTail(turnItem.output),
+            replace: true,
+          });
+        }
         if (item.kind === "workflow") yield* publishWorkflowAgents(turn, item, base, status);
       });
 
@@ -1481,6 +1497,21 @@ export const makeMuseAdapter = Effect.fn("makeMuseAdapter")(function* (
             }
             if (item === previous) return;
             turn.items.set(item.itemId, item);
+            if (item.visibleOutput !== previous.visibleOutput && isMuseCommand(item)) {
+              // A stored update repeats the whole output; viewers of the row get only the chunk.
+              const streamed = turn.streamedCommands.has(item.itemId);
+              turn.streamedCommands.add(item.itemId);
+              yield* emit({
+                type: "command_output.delta",
+                driver: MUSE_PROVIDER,
+                threadId: turn.input.threadId,
+                itemId: baseItem(turn, item.itemId, yield* DateTime.now).id,
+                ...(streamed
+                  ? { chunk: delta.delta, snapshot: () => liveCommandTail(item.visibleOutput) }
+                  : { chunk: liveCommandTail(item.visibleOutput), replace: true }),
+              });
+              return;
+            }
             turn.dirty.add(item.itemId);
             if (!turn.flushScheduled) {
               turn.flushScheduled = true;
@@ -2107,6 +2138,7 @@ export const makeMuseAdapter = Effect.fn("makeMuseAdapter")(function* (
           ordinals: new Map(),
           started: new Map(),
           dirty: new Set(),
+          streamedCommands: new Set(),
           settledRequests: new Set(),
           retries: [],
           done: yield* Deferred.make<void>(),

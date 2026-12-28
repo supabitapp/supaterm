@@ -806,10 +806,13 @@ export function githubEmojiAliases(
   return found;
 }
 
-export function expandGithubEmojiAliases(text: string): string {
+export function expandGithubEmojiAliases(
+  text: string,
+  aliases: ReturnType<typeof githubEmojiAliases> = githubEmojiAliases(text),
+): string {
   let expanded = "";
   let start = 0;
-  for (const alias of githubEmojiAliases(text)) {
+  for (const alias of aliases) {
     expanded += text.slice(start, alias.index) + alias.emoji;
     start = alias.index + alias.text.length;
   }

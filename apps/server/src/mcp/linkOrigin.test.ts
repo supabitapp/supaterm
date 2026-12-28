@@ -59,6 +59,7 @@ import * as PeerMcpClient from "../peer/PeerMcpClient.ts";
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
 import * as DocumentText from "../provider/DocumentText.ts";
 import * as ServerSettings from "../serverSettings.ts";
+import * as LaunchNotices from "./LaunchNotices.ts";
 import * as McpHttpServer from "./McpHttpServer.ts";
 import * as McpInvocationContext from "./McpInvocationContext.ts";
 import * as SpawnGroup from "./spawnGroup.ts";
@@ -256,6 +257,7 @@ const makeTestLayer = () => {
     Layer.provideMerge(McpHttpServer.layerInProcessMcpServer),
     Layer.provide(layerSeed),
     Layer.provideMerge(layerLaunches),
+    Layer.provideMerge(LaunchNotices.layer),
     Layer.provideMerge(layerForwarding),
     Layer.provideMerge(layerSupport),
   );
@@ -302,12 +304,13 @@ const call = (
     Effect.provideService(McpSchema.McpServerClient, mcpClient),
   );
 
-const failureCode = (result: McpSchema.CallToolResult) => {
+const failureOf = (result: McpSchema.CallToolResult) => {
   const text = result.content[0];
   return result.isError === true && text?.type === "text"
-    ? (JSON.parse(text.text) as { code: string }).code
+    ? (JSON.parse(text.text) as { code: string; message: string })
     : undefined;
 };
+const failureCode = (result: McpSchema.CallToolResult) => failureOf(result)?.code;
 
 const launch = (
   scope: McpInvocationContext.McpInvocationScope,
@@ -377,6 +380,15 @@ it.layer(makeTestLayer())("work a link starts", (it) => {
         threadId: id,
       });
       assert.deepEqual(yield* lookup(laptop), []);
+
+      const missing = (threadId: string) =>
+        call(laptop, "supaterm_thread_read", { threadId }).pipe(
+          Effect.map((result) => failureOf(result)?.message),
+        );
+      assert.equal(yield* missing(id), `Thread ${id} was not found.`);
+      // Handoff sources of every version match this exact text to release a move that never landed.
+      const imported = "thread:import:0123456789abcdef0123456789abcdef";
+      assert.equal(yield* missing(imported), `Thread ${imported} is no longer available.`);
     }),
   );
 

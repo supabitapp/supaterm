@@ -46,13 +46,14 @@ type ShellDelta = Extract<OrchestrationV2ShellStreamItem, { readonly sequence: n
  * snapshot's `resumeFrom` ask the same question, so a client the route tells to resume is not
  * refused by the socket.
  */
-const canResumeShellFrom = Effect.fnUntraced(function* (
+const canResumeShellFrom = Effect.fnUntraced(function* <E, R>(
   events: Pick<
     OrchestrationEventStore.OrchestrationEventStore["Service"],
     "readChangedApplicationAggregates" | "holdsCursor"
   >,
   afterSequence: number,
   headSequence: number,
+  listActiveSubagentThreadIds: Effect.Effect<ReadonlyArray<ThreadId>, E, R>,
   eventLogId?: string,
 ) {
   if (!events.holdsCursor({ sequence: afterSequence, eventLogId })) return false;
@@ -61,6 +62,7 @@ const canResumeShellFrom = Effect.fnUntraced(function* (
       afterSequence,
       highWater: headSequence,
       readChanged: events.readChangedApplicationAggregates,
+      listActiveSubagentThreadIds,
     }),
   );
 });
@@ -69,13 +71,14 @@ const canResumeShellFrom = Effect.fnUntraced(function* (
  * Answers a client that asks for the shell with the cursor of the rows it holds: `resumable`
  * when the socket can replay from that cursor, so the client keeps its rows, else the snapshot.
  */
-export const loadShellUnlessResumable = Effect.fnUntraced(function* <A, E, R>(input: {
+export const loadShellUnlessResumable = Effect.fnUntraced(function* <A, E, R, E2, R2>(input: {
   readonly events: Pick<
     OrchestrationEventStore.OrchestrationEventStore["Service"],
     "readChangedApplicationAggregates" | "holdsCursor" | "latestApplicationSequence"
   >;
   readonly resumeFrom: number | undefined;
   readonly eventLogId: string | undefined;
+  readonly listActiveSubagentThreadIds: Effect.Effect<ReadonlyArray<ThreadId>, E2, R2>;
   readonly loadSnapshot: Effect.Effect<A, E, R>;
 }) {
   if (
@@ -84,6 +87,7 @@ export const loadShellUnlessResumable = Effect.fnUntraced(function* <A, E, R>(in
       input.events,
       input.resumeFrom,
       yield* input.events.latestApplicationSequence,
+      input.listActiveSubagentThreadIds,
       input.eventLogId,
     ))
   ) {
@@ -499,26 +503,36 @@ const SHELL_RESUME_MAX_SCANNED_SEQUENCES = 1_000_000;
 /** What a client at `afterSequence` missed, or none when a snapshot should replace its shell. */
 export const readShellResumeChanges = Effect.fn("ShellStream.readShellResumeChanges")(function* <
   E,
+  E2,
+  R,
 >(input: {
+  readonly listActiveSubagentThreadIds: Effect.Effect<ReadonlyArray<ThreadId>, E2, R>;
   readonly afterSequence: number;
   readonly highWater: number;
   readonly readChanged: (range: {
     readonly afterSequence: number;
     readonly throughSequence: number;
     readonly limit: number;
+    readonly shellSubagentIds?: ReadonlyArray<ThreadId>;
   }) => Effect.Effect<ReadonlyArray<ChangedApplicationAggregate>, E>;
 }) {
   const gap = input.highWater - input.afterSequence;
   // A cursor ahead of this database's head came from another database.
   if (gap < 0 || gap > SHELL_RESUME_MAX_SCANNED_SEQUENCES) return Option.none();
-  const changed = yield* input.readChanged({
+  const range = {
     afterSequence: input.afterSequence,
     throughSequence: input.highWater,
     limit: SHELL_RESUME_MAX_CHANGED_AGGREGATES + 1,
+  };
+  const changed = yield* input.readChanged(range);
+  if (changed.length <= SHELL_RESUME_MAX_CHANGED_AGGREGATES) return Option.some(changed);
+  const sendable = yield* input.readChanged({
+    ...range,
+    shellSubagentIds: yield* input.listActiveSubagentThreadIds,
   });
-  return changed.length > SHELL_RESUME_MAX_CHANGED_AGGREGATES
+  return sendable.length > SHELL_RESUME_MAX_CHANGED_AGGREGATES
     ? Option.none()
-    : Option.some(changed);
+    : Option.some(sendable);
 });
 
 /** A page of older done threads, read and decoded like `loadShellSnapshotParts`. */
@@ -584,6 +598,26 @@ const ACKNOWLEDGED_THREAD_EVENTS: ReadonlySet<string> = new Set<
   "thread.provider-switched",
 ]);
 
+/**
+ * Events that cannot change any field of `OrchestrationV2ThreadShell` (for any thread, not just
+ * subagents); skipping them avoids rebuilding and decoding the full shell row every 50ms during
+ * active streaming only to discard an unchanged diff.
+ */
+function isNonShellThreadEvent(event: OrchestrationV2StoredEvent["event"]): boolean {
+  switch (event.type) {
+    case "message.updated":
+      return event.payload.role !== "user";
+    case "node.updated":
+      return event.payload.kind !== "root_turn" || event.payload.runId !== null;
+    case "provider-turn.updated":
+      return true;
+    case "plan.updated":
+      return true;
+    default:
+      return false;
+  }
+}
+
 /** Focused subagents receive these updates through their thread subscription. */
 export function shouldPublishShellApplicationEvent(
   stored: ApplicationStoredEvent,
@@ -601,6 +635,7 @@ export function shouldPublishShellApplicationEvent(
     // Replay and the live tail overlap; keep known IDs so late events stay filtered.
     return true;
   }
+  if (isNonShellThreadEvent(event)) return false;
   if (
     (event.type === "turn-item.updated" &&
       (event.payload.type === "subagent" || turnItemCanChangeUserWait(event.payload))) ||
@@ -1116,6 +1151,7 @@ export function shellStreamItemFromThreadShell(input: {
     sequence: input.stored.sequence,
     location: "active",
     threadId: ThreadId.make(input.stored.aggregateId),
+    deleted: true,
   };
 }
 

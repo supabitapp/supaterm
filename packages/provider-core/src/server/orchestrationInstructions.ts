@@ -1,4 +1,11 @@
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- prompts are wrapped synchronously; Crypto.digest is effectful.
+import * as NodeCrypto from "node:crypto";
 import type { McpToolExposureMode } from "./mcpSession.ts";
+const SUPATERM_REQUEST_OPEN = "<user_request>\n";
+const SUPATERM_REQUEST_CLOSE = "\n</user_request>\n\n<supaterm_instructions>\n";
+const signed = (guidance: string) =>
+  `${guidance}\n\n[Supaterm ${NodeCrypto.createHash("sha256").update(guidance).digest("hex").slice(0, 16)}]`;
+const SUPATERM_INSTRUCTIONS_CLOSE = "\n</supaterm_instructions>";
 
 const THEME_ROUTING = `- A user who asks by name to restyle Supaterm itself means the app they run: \`supaterm_theme_read\`, then \`supaterm_theme_set\`. One who says they are working on Supaterm's source, or on a project's own styles, wants a file edit.
 `;
@@ -24,11 +31,12 @@ Ordinary coding tasks need no Supaterm tools.
 - Fix small findings yourself. Asked for fewer delegates or none: \`task_cancel\` the extras, no replacements.
 - Follow a running delegate's \`next\`. Don't poll it (\`task_status\`, \`sleep\`, watchers, Monitor, ScheduleWakeup). Stop a delegate you replace or no longer need with \`task_cancel\`, never \`supaterm_thread_interrupt\` on a \`childThreadId\`.
 - Subagent or child: do the work yourself. No subagents unless your task says to.`,
-  `- \`supaterm_thread_launch\` and \`create_threads\` make new top-level threads, only when the user asks for a new thread. "Subagent", "delegate", and "parallel" never mean one. Worktree thread: set \`workspaceStrategy\`. Honor a requested base. Otherwise independent work uses the default branch as \`remote/branch\` with \`startFromOrigin:true\`; with no remote, use the local default. Required unpublished commits and dependent work use their local base. Shell worktrees don't bind it, and no checkout setup in its prompt. No \`workspaceStrategy\`: project root, not your worktree.
-- Given a thread id, \`supaterm_thread_read\` it before you answer about it. To look back past a compaction, \`supaterm_thread_read\` this thread (id: \`supaterm_thread_list\`), never a transcript file, even if the summary names it. Asked to mark a thread done, this one too: \`supaterm_thread_organize\`.
+  `- \`supaterm_thread_launch\` and \`create_threads\` make new top-level threads, only when the user asks for one. "Subagent", "delegate", and "parallel" never mean one. Worktree thread: set \`workspaceStrategy\` (without it: project root). Base: as asked; dependent or unpublished work: its local branch; else the default branch as \`remote/branch\` with \`startFromOrigin:true\`, or the local one with no remote. No setup in its prompt.
+- "Create a new worktree and do X there" moves this thread: \`supaterm_worktree_handoff\`, not \`git worktree add\` (only if already in one or for an extra checkout).
+- Given a thread id, \`supaterm_thread_read\` it before you answer about it. To look back past a compaction, \`supaterm_thread_read\` this thread (id: \`supaterm_thread_list\`), never a transcript file, even if the summary names it. Mark done (here too) with \`supaterm_thread_organize\`.
 - Another machine: \`supaterm_environment_links\` lists linked ones. Pass its \`environmentId\` and that machine's \`threadId\` to Supaterm tools. Continuing this thread there: \`supaterm_thread_handoff\`, not a delegate.
 - Unlinked ("delegate this to my vps"): \`supaterm_environment_link\` with a \`hint\` from the user's words, never a pairing code in chat.
-- In your reply, mention a thread by its \`link\`, verbatim, never a plain title or bare id.
+- In replies, mention a thread by its \`link\`, verbatim, never a title or bare id.
 - A login, token, PIN, pairing code or sudo password only the user can give: call \`request_secret\`, not a chat ask or a handoff. Not for access you have. If \`sudo -n\` needs a password, reuse this thread's valid sudo file (<24h, same user@host), else \`delivery: "file"\`. \`sudo -S -p '' <cmd> < "$file"\` (other input: file arg). Asked only to schedule: \`schedule_task\` without running its prompt.
 - Adding or changing an MCP server for Supaterm's agents: \`supaterm_mcp_server_update\`, never settings.json.
 ${themeRouting ? THEME_ROUTING : ""}- ${
@@ -115,12 +123,13 @@ export function supatermAcpPromptWithInstructions(input: {
   ) {
     return input.prompt;
   }
-  return `<supaterm_instructions>\n${supatermAcpInstructions(input.state)}\n</supaterm_instructions>\n\n<user_request>\n${input.prompt}\n</user_request>`;
+  return `${SUPATERM_REQUEST_OPEN}${input.prompt}${SUPATERM_REQUEST_CLOSE}${signed(supatermAcpInstructions(input.state))}${SUPATERM_INSTRUCTIONS_CLOSE}`;
 }
 
-const SUPATERM_PROMPT_START = /^<supaterm(?:_orchestration)?_instructions>/;
+const SUPATERM_PROMPT_START = /^<(?:user_request|supaterm(?:_orchestration)?_instructions)>/;
+// Instructions-first: Cursor's envelope, and ACP conversations from before the request went first.
 const SUPATERM_PROMPT_INSTRUCTIONS_ENVELOPE =
-  /^<supaterm(?:_orchestration)?_instructions>[\s\S]*?<\/supaterm(?:_orchestration)?_instructions>\s*<user_request>(?:\r?\n([\s\S]*)\r?\n|([\s\S]*))<\/user_request>(?=\s*$|\s*<runtime_info>)/;
+  /^<supaterm(?:_orchestration)?_instructions>[\s\S]*?<\/supaterm(?:_orchestration)?_instructions>\s*<user_request>(?:\r?\n([\s\S]*)\r?\n|([\s\S]*))<\/user_request>(?=\s*$|\s*<runtime_info>)/d;
 const SUPATERM_RUNTIME_START = "<runtime_info>In case you're asked: you are running in Supaterm";
 
 /** Skips an optional `open...close` section; indexOf keeps the scan linear. */
@@ -132,6 +141,7 @@ const skipSection = (text: string, open: string, close: string): string | null =
 
 /** Whether `text` is exactly a buildRuntimeInstructions block; a quoted one with more text after is not. */
 function isSupatermRuntimeBlock(text: string): boolean {
+  if (!text.startsWith(SUPATERM_RUNTIME_START)) return false;
   const infoEnd = text.indexOf("</runtime_info>");
   if (infoEnd === -1 || /[\r\n]/.test(text.slice(0, infoEnd))) return false;
   const rest = skipSection(
@@ -142,9 +152,22 @@ function isSupatermRuntimeBlock(text: string): boolean {
   return rest !== null && skipSection(rest, "<workspace_folders>", "</workspace_folders>") === "";
 }
 
-/** Whether text opens like Supaterm's prompt envelope, before its end has been seen. */
-export function startsWithSupatermPromptInstructions(text: string): boolean {
-  return SUPATERM_PROMPT_START.test(text);
+/** The request in Supaterm's request-first envelope; the last close wins because a request can quote an envelope. */
+function requestFirstRange(text: string): readonly [start: number, end: number] | undefined {
+  if (!text.startsWith(SUPATERM_REQUEST_OPEN)) return undefined;
+  const end = text.lastIndexOf(SUPATERM_REQUEST_CLOSE);
+  if (end < SUPATERM_REQUEST_OPEN.length) return undefined;
+  const block = text.slice(end + SUPATERM_REQUEST_CLOSE.length);
+  const blockEnd = block.indexOf(SUPATERM_INSTRUCTIONS_CLOSE);
+  if (blockEnd === -1) return undefined;
+  const guidanceEnd = block.lastIndexOf("\n\n[Supaterm ", blockEnd);
+  if (guidanceEnd === -1 || block.slice(0, blockEnd) !== signed(block.slice(0, guidanceEnd))) {
+    return undefined;
+  }
+  const rest = block.slice(blockEnd + SUPATERM_INSTRUCTIONS_CLOSE.length).trimStart();
+  return rest === "" || isSupatermRuntimeBlock(rest)
+    ? [SUPATERM_REQUEST_OPEN.length, end]
+    : undefined;
 }
 
 /** The display cut can split the envelope or a trailing runtime block. */
@@ -152,22 +175,22 @@ export function mayContainSupatermPromptInstructions(text: string): boolean {
   return SUPATERM_PROMPT_START.test(text) || text.includes(SUPATERM_RUNTIME_START);
 }
 
-/** Where the user's text ends before a trailing runtime block, or -1 when the text ends otherwise. */
-export function supatermRuntimeSuffixStart(text: string): number {
+/** Where the user's own text sits in an echoed or replayed prompt; all of `text` when Supaterm added nothing. */
+export function supatermUserTextRange(text: string): readonly [start: number, end: number] {
+  const requestFirst = requestFirstRange(text);
+  if (requestFirst !== undefined) return requestFirst;
+  const instructionsFirst = SUPATERM_PROMPT_INSTRUCTIONS_ENVELOPE.exec(text)?.indices;
+  const instructionsFirstRequest = instructionsFirst?.[1] ?? instructionsFirst?.[2];
+  if (instructionsFirstRequest !== undefined) return instructionsFirstRequest;
+  // ACP can append changed runtime instructions to a plain follow-up without a separator.
   const start = text.lastIndexOf(SUPATERM_RUNTIME_START);
-  if (start === -1 || !isSupatermRuntimeBlock(text.slice(start))) return -1;
-  return text.slice(0, start).replace(/(?:^\s+|\r?\n)$/, "").length;
+  if (start === -1 || !isSupatermRuntimeBlock(text.slice(start))) return [0, text.length];
+  return [0, text.slice(0, start).replace(/(?:^\s+|\r?\n)$/, "").length];
 }
 
 /** Unwraps Supaterm's prompt envelope and drops its runtime block when a provider echoes or replays a user prompt. */
 export function stripSupatermPromptInstructions(text: string): string {
-  if (SUPATERM_PROMPT_START.test(text)) {
-    const match = SUPATERM_PROMPT_INSTRUCTIONS_ENVELOPE.exec(text);
-    return match?.[1] ?? match?.[2] ?? text;
-  }
-  // ACP can append changed runtime instructions to a plain follow-up without a separator.
-  const end = supatermRuntimeSuffixStart(text);
-  return end === -1 ? text : text.slice(0, end);
+  return text.slice(...supatermUserTextRange(text));
 }
 
 const orchestrationInstructions = (hasDeviceTools: boolean, hasBrowserTools: boolean) =>

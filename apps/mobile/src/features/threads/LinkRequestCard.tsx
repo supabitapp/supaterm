@@ -26,6 +26,7 @@ import {
 import { AuthAccessWriteScope, type AuthMcpClientAccess } from "@supaterm/contracts/auth";
 import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
 import type { OrchestrationV2ProjectedTurnItem } from "@supaterm/contracts/orchestrationV2";
+import { textDirection, withTextDirectionMark } from "@supaterm/shared/textDirection";
 import * as Option from "effect/Option";
 import * as Result from "effect/Result";
 import { useMemo, useRef, useState } from "react";
@@ -129,7 +130,12 @@ function PendingLinkRequest(props: {
             : gt`Link ${{ target: linkDestination(item.url) }} to this environment`}
         </Text>
         {item.reason.trim() ? (
-          <Text className="font-sans text-sm leading-5 text-foreground-muted">{item.reason}</Text>
+          <Text
+            className="font-sans text-sm leading-5 text-foreground-muted"
+            style={{ writingDirection: textDirection(item.reason) }}
+          >
+            {withTextDirectionMark(item.reason)}
+          </Text>
         ) : null}
       </View>
       {error !== null ? (

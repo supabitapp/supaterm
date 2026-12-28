@@ -64,6 +64,7 @@ import {
   pasteAsText,
   performAlignmentHaptic,
   probeRemoteEditors,
+  flushLocalStorage,
   revealWindow,
   setMissionControlActivity,
   allowThreadPopout,
@@ -74,7 +75,6 @@ import {
   pickThemeFiles,
   setTheme,
   syncHtmlFullscreen,
-  showContextMenu,
 } from "./methods/window.ts";
 import * as PreviewIpc from "./methods/preview.ts";
 import * as WebLinksIpc from "./methods/webLinks.ts";
@@ -149,7 +149,6 @@ export const installDesktopIpcHandlers = Effect.fn("desktop.ipc.installHandlers"
   yield* ipc.handle(pickProjectFavicon);
   yield* ipc.handle(pickThemeFiles);
   yield* ipc.handle(setTheme);
-  yield* ipc.handle(showContextMenu);
   yield* ipc.handle(openExternal);
   yield* ipc.handle(readMedia);
   yield* ipc.handle(takeWslImagePaste);
@@ -162,6 +161,7 @@ export const installDesktopIpcHandlers = Effect.fn("desktop.ipc.installHandlers"
   yield* ipc.handle(appleSpeechPrepare);
   yield* ipc.handle(appleSpeechTranscribe);
   yield* ipc.handle(pasteAsText);
+  yield* ipc.handle(flushLocalStorage);
   yield* ipc.handle(revealWindow);
   yield* ipc.handle(performAlignmentHaptic);
   yield* ipc.handle(setMissionControlActivity);

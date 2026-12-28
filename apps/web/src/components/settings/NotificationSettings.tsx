@@ -1,27 +1,16 @@
-import { settlePromise } from "@supaterm/client-runtime/state/runtime";
-import { useState } from "react";
-
-import {
-  hasDesktopNotifications,
-  hasNotificationSound,
-  NOTIFICATION_MODE_LABELS,
-  unlockNotificationAudio,
-} from "../../threadNotifications";
+import { NOTIFICATION_MODE_LABELS } from "../../threadNotifications";
 import { Select, SelectItem, SelectPopup } from "../ui/select";
 import { SettingsSelectTrigger } from "./SettingsSelectTrigger";
 import { SettingsRow } from "./settingsLayout";
 import { useSearchableSetting } from "./settingsSearch";
-import { useScopedSettings, useUpdateScopedSettings } from "./useScopedSettings";
+import { useNotificationMode } from "./useNotificationMode";
 import { useGT, useMessages } from "gt-react";
 
 export function NotificationSettings() {
   const m = useMessages();
   const searchableSetting = useSearchableSetting();
   const gt = useGT();
-  const mode = useScopedSettings((settings) => settings.notificationMode);
-  const updateSettings = useUpdateScopedSettings();
-  const [permissionMessage, setPermissionMessage] = useState<string | null>(null);
-  const [requesting, setRequesting] = useState(false);
+  const { mode, setMode, requesting, permissionMessage } = useNotificationMode();
 
   return (
     <SettingsRow
@@ -46,32 +35,7 @@ export function NotificationSettings() {
               value !== "notifications-and-sound"
             )
               return;
-            setPermissionMessage(null);
-            if (hasNotificationSound(value)) unlockNotificationAudio();
-            if (hasDesktopNotifications(value)) {
-              if (typeof Notification === "undefined" || !window.isSecureContext) {
-                setPermissionMessage(
-                  gt`Notifications need a supported browser over HTTPS, or the desktop app. Sound only is still available.`,
-                );
-                return;
-              }
-              setRequesting(true);
-              const permission = await settlePromise(() => Notification.requestPermission());
-              setRequesting(false);
-              if (permission._tag === "Failure") {
-                setPermissionMessage(
-                  gt`Notifications are unavailable in this browser. Sound only is still available.`,
-                );
-                return;
-              }
-              if (permission.value !== "granted") {
-                setPermissionMessage(
-                  gt`Allow notifications in your browser or system settings, then choose this option again. Sound only is still available.`,
-                );
-                return;
-              }
-            }
-            updateSettings({ notificationMode: value });
+            await setMode(value);
           }}
         >
           <SettingsSelectTrigger label={gt`Thread notifications`}>

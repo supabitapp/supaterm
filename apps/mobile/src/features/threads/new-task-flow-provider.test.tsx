@@ -229,6 +229,7 @@ vi.mock("../../state/use-composer-drafts", async (importOriginal) => ({
   },
 }));
 
+import { scopedProjectKey } from "../../lib/scopedEntities";
 const timestamp = "2026-10-04T00:00:00.000Z";
 const environmentIds = ["first", "second", "third"].map((id) => EnvironmentId.make(id));
 const [firstEnvironment, secondEnvironment, thirdEnvironment] = environmentIds;
@@ -687,6 +688,28 @@ it.each(["new", "saved"])("blocks a %s draft after its project is removed", asyn
     text,
     creation: { projectId: firstProject.id },
   });
+});
+
+it("selects the checkout an open draft moved to when its own was removed", async () => {
+  const draftId = createDraft({
+    environmentId: firstProject.environmentId,
+    projectId: firstProject.id,
+  });
+  await act(() => pushDraftRoute({ draftId }));
+  await act(() => {
+    updateDraft(draftId, {
+      project: {
+        environmentId: secondProject.environmentId,
+        projectId: secondProject.id,
+        createdAt: timestamp,
+      },
+    });
+    appAtomRegistry.set(projectsAtom, [secondProject, thirdProject]);
+  });
+  expect(flow.selectedProject).toEqual(secondProject);
+  expect(flow.selectedProjectKey).toBe(
+    scopedProjectKey(secondProject.environmentId, secondProject.id),
+  );
 });
 
 it("keeps the first line's indentation in a multiline first message", async () => {

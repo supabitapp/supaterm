@@ -35,6 +35,11 @@ export interface TaskFoldersTestState {
   /** Runs after each listing of a repository's branches, in the fiber that asked. */
   onBranchListing?: Effect.Effect<void>;
   onCreateWorktree?: (cwd: string) => Effect.Effect<void>;
+  /**
+   * Set when the test writes a new checkout's index: the background refresh otherwise takes
+   * index.lock at some later moment, and a Git command that meets it fails.
+   */
+  refreshIndexBeforeReturning?: boolean;
   onLayoutCommand?: Effect.Effect<void>;
   onForget?: Effect.Effect<void, TaskFolderError>;
   /** Folders of other registered projects. */
@@ -54,7 +59,12 @@ export const layerTaskFoldersWithGit = (
         ...workflow,
         createWorktree: (input, options) =>
           (state.onCreateWorktree?.(input.cwd) ?? Effect.void).pipe(
-            Effect.andThen(workflow.createWorktree(input, options)),
+            Effect.andThen(
+              workflow.createWorktree(input, {
+                ...options,
+                ...(state.refreshIndexBeforeReturning ? { refreshIndexBeforeReturning: true } : {}),
+              }),
+            ),
           ),
         listLocalBranchNames: (cwd) =>
           workflow

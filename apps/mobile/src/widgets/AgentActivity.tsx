@@ -3,6 +3,7 @@ import {
   accessibilityHidden,
   accessibilityLabel,
   containerBackground,
+  buttonStyle,
   environment,
   font,
   foregroundStyle,
@@ -111,7 +112,7 @@ function AgentActivity(
     <VStack alignment="leading" spacing={7} modifiers={container}>
       {header}
       {rows.slice(0, limit).map((row) => (
-        <Link key={row.id} destination={row.url}>
+        <Link key={row.id} destination={row.url} modifiers={[buttonStyle("plain")]}>
           <HStack spacing={7} modifiers={[privacySensitive()]}>
             {line(row.thread, 13, primary, "semibold")}
             {line(row.project, 11, secondary)}

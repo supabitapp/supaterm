@@ -150,6 +150,7 @@ try {
       await exited;
     }
   }
+  // Closing while the app still runs can wait 30s for a reply that never comes.
   await browser?.close().catch(() => {});
   NodeFS.rmSync(home, { recursive: true, force: true, maxRetries: 5 });
 }

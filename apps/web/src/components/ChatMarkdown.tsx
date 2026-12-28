@@ -85,7 +85,7 @@ import {
 import { mediaUrlReference } from "@supaterm/client-runtime/media-reference";
 import { mediaKindFromPath, mediaMimeTypeFromExtension } from "@supaterm/shared/mediaPreview";
 import { InlineAudioPreview } from "./files/InlineAudioPreview";
-import { HostImageUrlContext } from "./chat/hostImageUrl";
+import { AttachedImagesContext, HostImageUrlContext } from "./chat/hostImageUrl";
 import * as Cause from "effect/Cause";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
@@ -2112,6 +2112,29 @@ const CHAT_MARKDOWN_COMPONENTS = {
     const copyMarkdown = markdownImageCopy(altText, srcString, authoredTitle);
     const { className, style: _style, width, height, ...imageProps } = props;
     const authoredSizeStyle = authoredImageSizeStyle(width, height);
+    const attachedImages = use(AttachedImagesContext);
+    if (attachedImages && srcString.startsWith("attachment:")) {
+      const authoredName = srcString.slice("attachment:".length);
+      const name = attachedImages.has(authoredName)
+        ? authoredName
+        : safeDecodeURIComponent(authoredName);
+      const attachedSrc = attachedImages.get(name);
+      if (!attachedSrc) return altText;
+      return (
+        <ChatMarkdownImage
+          key={name}
+          src={attachedSrc}
+          alt={altText}
+          copyMarkdown={copyMarkdown}
+          standalone={standalone}
+          className={className}
+          style={authoredSizeStyle}
+          imageProps={imageProps}
+          actionsSource={{ kind: "image", name: altText || name, src: attachedSrc }}
+          onImageExpand={imageExpand}
+        />
+      );
+    }
     const imageSource = classifyMarkdownImageSource(
       classifiedSrc,
       imageBaseDir ?? cwd,
@@ -2350,7 +2373,7 @@ const CHAT_MARKDOWN_COMPONENTS = {
             className={codeBlock.className}
             code={codeBlock.code}
             themeName={diffThemeName}
-            isStreaming={isStreaming}
+            isStreaming={isStreaming && !isClosedCodeFence(node, text, codeBlock.code)}
           />
         </Suspense>
       </RenderErrorBoundary>
@@ -2516,6 +2539,17 @@ function markdownRenderer(remarkPlugins: PluggableList, rehypePlugins: Pluggable
     byRehype.set(rehypePlugins, renderer);
   }
   return renderer;
+}
+
+export function readRenderedFileMarkdown(
+  text: string,
+  math: boolean,
+  extra: PluggableList = EMPTY_REHYPE_PLUGINS,
+) {
+  return markdownRenderer(
+    math ? CHAT_MARKDOWN_REMARK_PLUGIN_SETS.math : CHAT_MARKDOWN_REMARK_PLUGIN_SETS.plain,
+    withExtraPlugins(CHAT_MARKDOWN_RENDER_REHYPE_PLUGINS, extra),
+  ).cachedTree(maskMarkdownFrontmatter(text));
 }
 
 const MarkdownSource = memo(function MarkdownSource({

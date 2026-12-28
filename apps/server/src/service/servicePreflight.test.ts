@@ -117,6 +117,7 @@ it.each([
       restartCommand: "supaterm service restart --base-dir /home/me/.supaterm",
     },
     "Run `supaterm service restart --base-dir /home/me/.supaterm`",
+    true,
   ],
   [
     "an old launcher whose service would start an old launcher again",
@@ -126,13 +127,25 @@ it.each([
       restartCommand: "supaterm service restart --base-dir /home/me/.supaterm",
     },
     "The running supaterm@26.12.1-nightly.20261201.1 service launcher cannot update safely.",
+    true,
+  ],
+  [
+    "an unverified running launcher whose installed service starts a safe one",
+    {
+      runningLauncherVersion: null,
+      nextLauncherVersion: "26.12.2-nightly.20261223.450",
+      restartCommand: "supaterm service restart",
+    },
+    "Run `supaterm service restart`",
+    false,
   ],
   [
     "an unverified running launcher",
     { runningLauncherVersion: null },
     "Could not verify that the running service launcher can update safely.",
+    false,
   ],
-] as const)("blocks %s with short copy and a More info link", (_, trial, prefix) => {
+] as const)("blocks %s with short copy and a More info link", (_, trial, prefix, untilRestart) => {
   const result = runServicePreflight({
     databasePath: "/missing/statev2.sqlite",
     launcherProtocol: SERVICE_LAUNCHER_PROTOCOL,
@@ -144,6 +157,8 @@ it.each([
   if (result.status !== "blocked") return;
   const moreInfo = `More info: ${updatingTroubleshootingUrl("update-refused-old-service-launcher")}`;
   expect(result.reason.startsWith(prefix)).toBe(true);
+  // A failed probe can pass on the next try, so clients must keep offering the update.
+  expect(result.untilRestart).toBe(untilRestart);
   expect(result.reason).toContain("nothing was changed");
   expect(result.reason.endsWith(moreInfo)).toBe(true);
 });

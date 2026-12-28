@@ -157,7 +157,6 @@ function GuestQuestion({
           <span className="flex h-5 shrink-0 items-center">
             {question.multiSelect ? (
               <Checkbox
-                variant="contrast"
                 checked={selected.includes(value)}
                 disabled={disabled}
                 onCheckedChange={() => toggle(value)}

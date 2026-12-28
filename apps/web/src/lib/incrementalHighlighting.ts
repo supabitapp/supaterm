@@ -103,6 +103,14 @@ export function createIncrementalHighlightedDocument(
     return highlightedDocument(highlighter, theme, [...completed, ...tail]);
   };
 
-  highlight.dispose = dispose;
-  return highlight;
+  let last: { code: string; document: HighlightedDocument } | undefined;
+  return Object.assign(
+    (code: string) => {
+      if (last?.code === code) return last.document;
+      const document = highlight(code);
+      last = { code, document };
+      return document;
+    },
+    { dispose },
+  );
 }

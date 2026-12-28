@@ -1,0 +1,84 @@
+diff --git a/utils/popups/interactions/useHoverTriggerInteraction.js b/utils/popups/interactions/useHoverTriggerInteraction.js
+--- a/utils/popups/interactions/useHoverTriggerInteraction.js
++++ b/utils/popups/interactions/useHoverTriggerInteraction.js
+@@ -9,6 +9,7 @@
+ var React = _interopRequireWildcard(require("react"));
+ var _addEventListener = require("@base-ui/utils/addEventListener");
+ var _mergeCleanups = require("@base-ui/utils/mergeCleanups");
++var _useIsoLayoutEffect = require("@base-ui/utils/useIsoLayoutEffect");
+ var _useStableCallback = require("@base-ui/utils/useStableCallback");
+ var _useValueAsRef = require("@base-ui/utils/useValueAsRef");
+ var _shadowDom = require("@base-ui/utils/shadowDom");
+@@ -40,6 +41,21 @@
+     events
+   } = store.context;
+   const intent = (0, _hoverIntent.getHoverIntent)(store);
++  // The ref keeps its identity when `render` switches to another element type, so the native
++  // listeners below need to be told to move to the new node.
++  const boundTriggerRef = React.useRef(null);
++  const [triggerSwaps, setTriggerSwaps] = React.useState(0);
++  (0, _useIsoLayoutEffect.useIsoLayoutEffect)(() => {
++    const trigger = triggerElementRef.current;
++    if (trigger === boundTriggerRef.current) {
++      return;
++    }
++    if (boundTriggerRef.current && trigger) {
++      setTriggerSwaps(count => count + 1);
++    }
++    boundTriggerRef.current = trigger;
++  });
++
+   const isHoverCloseActiveRef = React.useRef(false);
+   const handleCloseRef = (0, _useValueAsRef.useValueAsRef)(handleClose);
+   const delayRef = (0, _useValueAsRef.useValueAsRef)(delay);
+@@ -116,7 +132,7 @@
+     return (0, _mergeCleanups.mergeCleanups)(move && (0, _addEventListener.addEventListener)(trigger, 'mousemove', onMouseEnter, {
+       once: true
+     }), (0, _addEventListener.addEventListener)(trigger, 'mouseenter', onMouseEnter), (0, _addEventListener.addEventListener)(trigger, 'mouseleave', onMouseLeave), guardStaleOpen && (0, _addEventListener.addEventListener)(trigger, 'mouseout', onMouseOut));
+-  }, [delayRef, store, enabled, handleCloseRef, intent, isActiveTrigger, mouseOnly, move, restMsRef, triggerElementRef, enabledRef, getHandleCloseContext, checkShouldOpen, guardStaleOpen]);
++  }, [delayRef, store, enabled, handleCloseRef, intent, isActiveTrigger, mouseOnly, move, restMsRef, triggerElementRef, enabledRef, getHandleCloseContext, checkShouldOpen, guardStaleOpen, triggerSwaps]);
+   return React.useMemo(() => {
+     if (!enabled) {
+       return undefined;
+diff --git a/utils/popups/interactions/useHoverTriggerInteraction.mjs b/utils/popups/interactions/useHoverTriggerInteraction.mjs
+--- a/utils/popups/interactions/useHoverTriggerInteraction.mjs
++++ b/utils/popups/interactions/useHoverTriggerInteraction.mjs
+@@ -3,6 +3,7 @@
+ import * as React from 'react';
+ import { addEventListener } from '@base-ui/utils/addEventListener';
+ import { mergeCleanups } from '@base-ui/utils/mergeCleanups';
++import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
+ import { useStableCallback } from '@base-ui/utils/useStableCallback';
+ import { useValueAsRef } from '@base-ui/utils/useValueAsRef';
+ import { contains } from '@base-ui/utils/shadowDom';
+@@ -34,6 +35,21 @@
+     events
+   } = store.context;
+   const intent = getHoverIntent(store);
++  // The ref keeps its identity when `render` switches to another element type, so the native
++  // listeners below need to be told to move to the new node.
++  const boundTriggerRef = React.useRef(null);
++  const [triggerSwaps, setTriggerSwaps] = React.useState(0);
++  useIsoLayoutEffect(() => {
++    const trigger = triggerElementRef.current;
++    if (trigger === boundTriggerRef.current) {
++      return;
++    }
++    if (boundTriggerRef.current && trigger) {
++      setTriggerSwaps(count => count + 1);
++    }
++    boundTriggerRef.current = trigger;
++  });
++
+   const isHoverCloseActiveRef = React.useRef(false);
+   const handleCloseRef = useValueAsRef(handleClose);
+   const delayRef = useValueAsRef(delay);
+@@ -110,7 +126,7 @@
+     return mergeCleanups(move && addEventListener(trigger, 'mousemove', onMouseEnter, {
+       once: true
+     }), addEventListener(trigger, 'mouseenter', onMouseEnter), addEventListener(trigger, 'mouseleave', onMouseLeave), guardStaleOpen && addEventListener(trigger, 'mouseout', onMouseOut));
+-  }, [delayRef, store, enabled, handleCloseRef, intent, isActiveTrigger, mouseOnly, move, restMsRef, triggerElementRef, enabledRef, getHandleCloseContext, checkShouldOpen, guardStaleOpen]);
++  }, [delayRef, store, enabled, handleCloseRef, intent, isActiveTrigger, mouseOnly, move, restMsRef, triggerElementRef, enabledRef, getHandleCloseContext, checkShouldOpen, guardStaleOpen, triggerSwaps]);
+   return React.useMemo(() => {
+     if (!enabled) {
+       return undefined;

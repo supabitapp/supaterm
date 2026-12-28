@@ -87,10 +87,15 @@ function changeRequestHost(identity: ChangeRequestHostIdentity): string {
   );
 }
 
-function canonicalRepositoryKey(key: string): string | null {
+function canonicalRepositoryKey(key: string, known = false): string | null {
   const [, host = "", path = ""] = KEY.exec(key) ?? [];
-  if (!namesBitbucket(host)) return null;
-  const repository = parseWebPath(path) ?? parseHttpClonePath(path);
+  const page = parseWebPath(path);
+  const repository =
+    known || namesBitbucket(host)
+      ? (page ?? parseHttpClonePath(path))
+      : page?.mount === ""
+        ? page
+        : null;
   return repository === null ? null : `${host}/${canonicalRepositoryName(repository)}`;
 }
 

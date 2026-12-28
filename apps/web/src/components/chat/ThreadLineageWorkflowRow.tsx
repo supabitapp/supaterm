@@ -68,22 +68,22 @@ function phaseStatusLabel(phase: SubagentWorkflowGroup["phases"][number]) {
 }
 
 function WorkflowMemberRow({
+  environmentId,
   member,
   providerInstanceId,
   provider,
   providers,
   providerEntries,
   driver,
-  environmentId,
   onOpen,
 }: {
+  environmentId: EnvironmentId;
   member: RuntimeSubagent;
   providerInstanceId: ProviderInstanceId;
   provider: ServerProvider | undefined;
   providers: ReadonlyArray<ServerProvider> | undefined;
   providerEntries: ReadonlyArray<ProviderInstanceEntry>;
   driver: ProviderDriverKind | undefined;
-  environmentId: EnvironmentId;
   onOpen: (threadId: string, intent: SideThreadOpenIntent) => void;
 }) {
   const gt = useGT();
@@ -119,7 +119,7 @@ function WorkflowMemberRow({
           <span className="sr-only">{member.status}</span>
           {member.cached || member.startedAt ? (
             <span className="shrink-0 text-2xs font-normal tabular-nums text-muted-foreground">
-              <WorkflowMemberElapsed member={member} />
+              <WorkflowMemberElapsed environmentId={environmentId} member={member} />
             </span>
           ) : null}
         </TooltipTrigger>
@@ -133,7 +133,7 @@ function WorkflowMemberRow({
             provider={provider}
             providers={providers}
             driver={driver}
-            elapsed={<WorkflowMemberElapsed member={member} />}
+            elapsed={<WorkflowMemberElapsed environmentId={environmentId} member={member} />}
             status={member.status}
             result={member.result ?? member.error}
             progress={member.progress}
@@ -262,7 +262,7 @@ export function ThreadLineageWorkflowRow({
                           {gt`${plural({ count: phase.members.length }, { one: part`${{ settled: phase.settledCount }}/${{ count: phase.members.length }} agent`, other: part`${{ settled: phase.settledCount }}/${{ count: phase.members.length }} agents` })}`}
                         </span>
                         <span className="shrink-0 text-2xs font-normal tabular-nums empty:hidden">
-                          <AgentElapsed agent={phaseElapsed(phase)} />
+                          <AgentElapsed environmentId={environmentId} agent={phaseElapsed(phase)} />
                         </span>
                       </>
                     }

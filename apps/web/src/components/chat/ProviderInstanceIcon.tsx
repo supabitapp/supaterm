@@ -137,7 +137,7 @@ export const ProviderInstanceIcon = memo(function ProviderInstanceIcon(props: {
       {isAcpRegistry ? (
         <AcpRegistryAgentIcon
           className={cn(
-            "size-5 rounded-none bg-transparent",
+            "size-5 rounded-none bg-transparent container-unskipped",
             props.monochrome && "text-current",
             iconClassName,
           )}

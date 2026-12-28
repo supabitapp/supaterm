@@ -7,6 +7,7 @@ import {
 } from "@supaterm/client-runtime/state/composer-dispatch";
 import { rememberComposerDraftSelection } from "../../state/use-composer-drafts";
 import { perfProbe } from "../development/perf-probe-hooks";
+import { leadingBoundary } from "@supaterm/client-runtime/composer-editor/inline-context-references";
 import { Button } from "../../components/ui/Button";
 import * as Dialog from "../../components/ui/Dialog";
 import { scopeThreadRef } from "@supaterm/client-runtime/environment";
@@ -548,8 +549,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
   const insertSecretReference = (reference: string) => {
     const target = addingSecret?.target;
     if (!target) return;
-    const before = target.text[target.start - 1];
-    const prefix = before !== undefined && !/\s/u.test(before) ? " " : "";
+    const prefix = leadingBoundary(target.text, target.start);
     const suffix = /^\s/u.test(target.text.slice(target.start)) ? "" : " ";
     insertComposerDraftText(composerDraftKey, `${prefix}${reference}${suffix}`, target);
   };

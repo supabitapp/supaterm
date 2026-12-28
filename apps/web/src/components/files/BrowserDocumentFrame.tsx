@@ -1,3 +1,4 @@
+import { ASSISTANT_CITATION_MAX_TEXT_LENGTH } from "@supaterm/contracts/assistantCitations";
 import { useAtomValue } from "@effect/atom-react";
 import type { ScopedThreadRef } from "@supaterm/contracts/environment";
 import {
@@ -34,9 +35,7 @@ import {
   shortcutConflictKey,
 } from "@supaterm/shared/keybindings";
 import {
-  lazy,
   type ReactNode,
-  Suspense,
   useContext,
   useEffect,
   useEffectEvent,
@@ -45,6 +44,7 @@ import {
   useState,
 } from "react";
 import { isElectron } from "~/env";
+import { lazyPanel } from "~/lib/lazyPanel";
 import { FileSurfaceLoading } from "./fileSurfaceChrome";
 import { createPositionMemory, PreviewPositionKey } from "./previewPosition";
 import type { PdfViewState } from "./PdfViewer";
@@ -97,7 +97,7 @@ const HTML_RENDER_SHORTCUT_COMMANDS: ReadonlySet<KeybindingCommand> = new Set([
 
 export const isPdfPreviewFile = (path: string): boolean => /\.pdf$/i.test(path);
 
-const PdfViewer = lazy(() => import("./PdfViewer"));
+const PdfViewer = lazyPanel(() => import("./PdfViewer"), <FileSurfaceLoading />);
 
 // The document stays mounted while each revision gets a fresh PDF.js document.
 function PdfDocument(props: {
@@ -156,20 +156,18 @@ function PdfDocumentRevision(props: {
       className="block h-full min-h-0 w-full flex-1 border-0 bg-white"
     />
   ) : (
-    <Suspense fallback={<FileSurfaceLoading />}>
-      <PdfViewer
-        src={props.src}
-        title={props.title}
-        positionKey={props.positionKey}
-        reconnects={props.reconnects}
-        initialView={props.initialView}
-        onViewChange={props.onViewChange}
-        onOpenLink={(url, event) => {
-          void openLink(url, { event }).catch((cause: unknown) => console.error(cause));
-        }}
-        actions={props.actions}
-      />
-    </Suspense>
+    <PdfViewer
+      src={props.src}
+      title={props.title}
+      positionKey={props.positionKey}
+      reconnects={props.reconnects}
+      initialView={props.initialView}
+      onViewChange={props.onViewChange}
+      onOpenLink={(url, event) => {
+        void openLink(url, { event }).catch((cause: unknown) => console.error(cause));
+      }}
+      actions={props.actions}
+    />
   );
 }
 
@@ -426,15 +424,16 @@ export function HtmlRenderDocument(props: {
     shiftKey: shortcut.shiftKey,
     altKey: shortcut.altKey,
   });
+  const [canQuote, setCanQuote] = useState(false);
+  const canForward = (command: KeybindingCommand) =>
+    HTML_RENDER_SHORTCUT_COMMANDS.has(command) ||
+    (command === "chat.citeSelection" && !!props.onSelection && canQuote);
   const blocked = [...keybindings, ...(environmentKeybindings ?? [])].flatMap((binding) =>
-    HTML_RENDER_SHORTCUT_COMMANDS.has(binding.command) ? [] : [resolve(binding.shortcut)],
+    canForward(binding.command) ? [] : [resolve(binding.shortcut)],
   );
   const shortcutsByKey = new Map<string, HtmlRenderShortcut>();
   for (const { command, shortcut } of keybindings) {
-    if (
-      HTML_RENDER_SHORTCUT_COMMANDS.has(command) &&
-      (shortcut.metaKey || shortcut.ctrlKey || shortcut.modKey)
-    ) {
+    if (canForward(command) && (shortcut.metaKey || shortcut.ctrlKey || shortcut.modKey)) {
       shortcutsByKey.set(shortcutConflictKey(shortcut, navigator.platform), resolve(shortcut));
     }
   }
@@ -517,7 +516,10 @@ export function HtmlRenderDocument(props: {
     const size = readHtmlRenderContentSize(event.data);
     if (size !== undefined) {
       report("hasHeight");
-      props.onContentHeight?.(followHeight(size.height, event.timeStamp), size);
+      followHeight(size.height, frame.clientWidth, (height) => {
+        // A paused height can land after the frame is gone, and must not be saved for its next mount.
+        if (frame.isConnected) props.onContentHeight?.(height, size);
+      });
       return;
     }
     // A selection only offers an action the reader still has to take, and a long drag or a
@@ -525,6 +527,12 @@ export function HtmlRenderDocument(props: {
     const selection = readHtmlRenderSelectionEvent(event.data);
     if (selection !== undefined) {
       if (selection._tag === "cleared" || frame.ownerDocument.activeElement === frame) {
+        if (selection._tag !== "focus-action") {
+          setCanQuote(
+            selection._tag === "selected" &&
+              selection.selection.text.length <= ASSISTANT_CITATION_MAX_TEXT_LENGTH,
+          );
+        }
         props.onSelection?.(frame, selection);
       }
       return;

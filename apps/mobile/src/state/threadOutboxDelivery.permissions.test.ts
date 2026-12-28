@@ -1,3 +1,4 @@
+import * as connection from "@supaterm/client-runtime/connection";
 import { AuthOrchestrationOperateScope } from "@supaterm/contracts/auth";
 import {
   CommandId,
@@ -581,6 +582,7 @@ describe("queued delivery timing", () => {
   }
 
   it("releases the queue when the server confirms a held message", async () => {
+    using backgroundUse = vi.spyOn(connection, "setBackgroundUse");
     setOperateGrant("secondary", true);
     const first = message();
     await state.manager.enqueue(first);
@@ -592,6 +594,7 @@ describe("queued delivery timing", () => {
       commandId: CommandId.make("next-command"),
     });
     await state.manager.enqueue(next);
+    expect(backgroundUse).toHaveBeenLastCalledWith("messages", []);
     const empty = Promise.withResolvers<void>();
     const release = appAtomRegistry.subscribe(state.manager.queuedMessagesByThreadKeyAtom, () => {
       if (remaining().length === 0) empty.resolve();

@@ -1,8 +1,33 @@
+diff --git a/react-native.js b/react-native.js
+--- a/react-native.js
++++ b/react-native.js
+@@ -3827,7 +3827,7 @@
+     positions,
+     idCache,
+     sizesKnown,
+-    props: { data, overrideItemLayout, snapToIndices },
++    props: { data, getFixedItemSize, getItemType, overrideItemLayout, snapToIndices },
+     scrollingTo
+   } = state;
+   const previousTargetIndex = scrollingTo == null ? void 0 : scrollingTo.index;
+@@ -3922,7 +3922,12 @@
+       column = 1;
+       maxSizeInRow = 0;
+     }
+-    const knownSize = sizesKnown.get(id);
++    let knownSize = sizesKnown.get(id);
++    // Supaterm patch: a measured row can become fixed-size; its old size would misplace the rows around it for a frame.
++    if (dataChanged && knownSize !== void 0 && getFixedItemSize && !(state.fixedItemSizeKeys && state.fixedItemSizeKeys.has(id)) && getFixedItemSize(data[i], i, getItemType && getItemType(data[i], i) || "") !== void 0) {
++      sizesKnown.delete(id);
++      knownSize = void 0;
++    }
+     const size = knownSize !== void 0 ? knownSize : getItemSize(ctx, id, i, data[i], useAverageSize, preferCachedSize, notifyTotalSizeWhileCachingSizes);
+     if (IS_DEV && needsIndexByKey) {
+       if (indexByKeyForChecking.has(id)) {
 diff --git a/react-native.mjs b/react-native.mjs
-index e08638d5b594400ad803438a2a964a72308af96a..b09075b818147a4c06778b677d4dd13a8d948495 100644
 --- a/react-native.mjs
 +++ b/react-native.mjs
-@@ -1358,7 +1358,8 @@ function checkAtBottom(ctx, allowedEdge, allowGateCreatedInCurrentCheck) {
+@@ -1358,7 +1358,8 @@
      return;
    }
    if (contentSize > 0 && queuedInitialLayout) {
@@ -12,7 +37,7 @@ index e08638d5b594400ad803438a2a964a72308af96a..b09075b818147a4c06778b677d4dd13a
      const isAtEnd = isContentLess || distanceFromEnd <= EDGE_POSITION_EPSILON;
      const deferEndExit = !isAtEnd && state.measuringContainersInLayout && (maintainingScrollAtEnd === "pending-instant" || maintainingScrollAtEnd === "pending-animated") && !state.endFollowInterrupted && peek$(ctx, "isAtEnd");
      if (!deferEndExit) set$(ctx, "isAtEnd", isAtEnd);
-@@ -3605,7 +3606,10 @@ function evaluateBootstrapInitialScroll(ctx) {
+@@ -3605,7 +3606,10 @@
      queueBootstrapInitialScrollReevaluation(state);
      return;
    }
@@ -24,17 +49,33 @@ index e08638d5b594400ad803438a2a964a72308af96a..b09075b818147a4c06778b677d4dd13a
      finishBootstrapInitialScrollWithoutScroll(ctx, resolvedOffset);
    } else {
      clearBootstrapInitialScrollSession(state);
-@@ -3902,7 +3906,8 @@ function updateItemPositions(ctx, dataChanged, {
+@@ -3806,7 +3810,7 @@
+     positions,
+     idCache,
+     sizesKnown,
+-    props: { data, overrideItemLayout, snapToIndices },
++    props: { data, getFixedItemSize, getItemType, overrideItemLayout, snapToIndices },
+     scrollingTo
+   } = state;
+   const previousTargetIndex = scrollingTo == null ? void 0 : scrollingTo.index;
+@@ -3901,8 +3905,14 @@
+       column = 1;
        maxSizeInRow = 0;
      }
-     const knownSize = sizesKnown.get(id);
+-    const knownSize = sizesKnown.get(id);
 -    const size = knownSize !== void 0 ? knownSize : getItemSize(ctx, id, i, data[i], useAverageSize, preferCachedSize, notifyTotalSizeWhileCachingSizes);
++    let knownSize = sizesKnown.get(id);
++    // Supaterm patch: a measured row can become fixed-size; its old size would misplace the rows around it for a frame.
++    if (dataChanged && knownSize !== void 0 && getFixedItemSize && !(state.fixedItemSizeKeys && state.fixedItemSizeKeys.has(id)) && getFixedItemSize(data[i], i, getItemType && getItemType(data[i], i) || "") !== void 0) {
++      sizesKnown.delete(id);
++      knownSize = void 0;
++    }
 +    // Supaterm patch: a prepend replaces cached default estimates once a measured average exists.
 +    const size = knownSize !== void 0 ? knownSize : getItemSize(ctx, id, i, data[i], useAverageSize, preferCachedSize && !(dataChanged && doMVCP && state.props.maintainVisibleContentPosition.data && state.sizes.get(id) === state.props.estimatedItemSize + ctx.scrollAxisGap), notifyTotalSizeWhileCachingSizes);
      if (IS_DEV && needsIndexByKey) {
        if (indexByKeyForChecking.has(id)) {
          console.error(
-@@ -7652,6 +7657,10 @@ function handleLayout(ctx, layoutParam, setCanRender) {
+@@ -7652,6 +7662,10 @@
      if (state) {
        const crossAxisPadding = state.props.horizontal ? (state.props.stylePaddingTop || 0) + (state.props.stylePaddingBottom || 0) : (state.props.stylePaddingLeft || 0) + (state.props.stylePaddingRight || 0);
        state.needsOtherAxisSize = otherAxisSize - crossAxisPadding < 10;
@@ -45,11 +86,199 @@ index e08638d5b594400ad803438a2a964a72308af96a..b09075b818147a4c06778b677d4dd13a
      }
      if (IS_DEV && measuredLength === 0) {
        warnDevOnce(
+diff --git a/react-native.web.js b/react-native.web.js
+--- a/react-native.web.js
++++ b/react-native.web.js
+@@ -5998,7 +5998,7 @@
+       const generation = (_b = ctx.state.containerItemGenerations[containerId]) != null ? _b : 0;
+       const size = measureContainerLayoutSize(element);
+       if (!size) continue;
+-      setContainerLayoutBaseline(element, size);
++      recordContainerLayoutRead(element, size);
+       measurements.push({
+         containerId,
+         generation,
+@@ -6103,6 +6103,9 @@
+       stableElements.add(elements[focusedIndex]);
+     }
+   }
++  // Moving a row that holds an end of the text selection moves that end out of the row.
++  const selection = container.ownerDocument.getSelection();
++  const { anchorNode, anchorOffset, focusNode, focusOffset } = selection != null ? selection : {};
+   for (let targetPos = 0; targetPos < items.length; targetPos++) {
+     const element = items[targetPos][0];
+     if (!stableElements.has(element)) {
+@@ -6125,6 +6128,9 @@
+   }
+   if (focused && focused !== focusRoot.activeElement && focused.isConnected) {
+     focused.focus({ preventScroll: true });
++  }
++  if (anchorNode && focusNode && selection.rangeCount === 1 && (selection.anchorNode !== anchorNode || selection.anchorOffset !== anchorOffset || selection.focusNode !== focusNode || selection.focusOffset !== focusOffset)) {
++    selection.setBaseAndExtent(anchorNode, anchorOffset, focusNode, focusOffset);
+   }
+ }
+ function findLIS(arr) {
+@@ -6491,6 +6497,19 @@
+ 
+ // src/hooks/createResizeObserver.ts
+ var globalResizeObserver = null;
++function recordContainerLayoutRead(element, size) {
++  const previous = getContainerLayoutBaseline(element);
++  setContainerLayoutBaseline(element, size);
++  if (previous !== void 0 && (Math.abs(previous.width - size.width) > 0.1 || Math.abs(previous.height - size.height) > 0.1)) {
++    reobserveSize(element);
++  }
++}
++function reobserveSize(element) {
++  if (typeof ResizeObserver === "undefined" || !callbackMap.has(element)) return;
++  const observer = getGlobalResizeObserver();
++  observer.unobserve(element);
++  observer.observe(element, { box: "border-box" });
++}
+ function getGlobalResizeObserver() {
+   if (!globalResizeObserver) {
+     globalResizeObserver = new ResizeObserver((entries) => {
+@@ -6586,7 +6605,9 @@
+         top: entry.contentRect.top,
+         width: borderBoxSize.inlineSize
+       } : (_a5 = target == null ? void 0 : target.getBoundingClientRect()) != null ? _a5 : entry.contentRect;
+-      const previousRect = prevRect != null ? prevRect : getContainerLayoutBaseline(element);
++      const baseline = getContainerLayoutBaseline(element);
++      const previousRect = baseline != null ? baseline : prevRect;
++      if (baseline) setContainerLayoutBaseline(element, rectObserved);
+       const didSizeChange = previousRect === void 0 || rectObserved.width !== previousRect.width || rectObserved.height !== previousRect.height;
+       prevRect = rectObserved;
+       const shouldResyncLayout = !!((_c = (_b2 = callbacks.current).webLayoutResync) == null ? void 0 : _c.call(_b2));
+diff --git a/react-native.web.mjs b/react-native.web.mjs
+--- a/react-native.web.mjs
++++ b/react-native.web.mjs
+@@ -5977,7 +5977,7 @@
+       const generation = (_b = ctx.state.containerItemGenerations[containerId]) != null ? _b : 0;
+       const size = measureContainerLayoutSize(element);
+       if (!size) continue;
+-      setContainerLayoutBaseline(element, size);
++      recordContainerLayoutRead(element, size);
+       measurements.push({
+         containerId,
+         generation,
+@@ -6082,6 +6082,9 @@
+       stableElements.add(elements[focusedIndex]);
+     }
+   }
++  // Moving a row that holds an end of the text selection moves that end out of the row.
++  const selection = container.ownerDocument.getSelection();
++  const { anchorNode, anchorOffset, focusNode, focusOffset } = selection != null ? selection : {};
+   for (let targetPos = 0; targetPos < items.length; targetPos++) {
+     const element = items[targetPos][0];
+     if (!stableElements.has(element)) {
+@@ -6104,6 +6107,9 @@
+   }
+   if (focused && focused !== focusRoot.activeElement && focused.isConnected) {
+     focused.focus({ preventScroll: true });
++  }
++  if (anchorNode && focusNode && selection.rangeCount === 1 && (selection.anchorNode !== anchorNode || selection.anchorOffset !== anchorOffset || selection.focusNode !== focusNode || selection.focusOffset !== focusOffset)) {
++    selection.setBaseAndExtent(anchorNode, anchorOffset, focusNode, focusOffset);
+   }
+ }
+ function findLIS(arr) {
+@@ -6470,6 +6476,19 @@
+ 
+ // src/hooks/createResizeObserver.ts
+ var globalResizeObserver = null;
++function recordContainerLayoutRead(element, size) {
++  const previous = getContainerLayoutBaseline(element);
++  setContainerLayoutBaseline(element, size);
++  if (previous !== void 0 && (Math.abs(previous.width - size.width) > 0.1 || Math.abs(previous.height - size.height) > 0.1)) {
++    reobserveSize(element);
++  }
++}
++function reobserveSize(element) {
++  if (typeof ResizeObserver === "undefined" || !callbackMap.has(element)) return;
++  const observer = getGlobalResizeObserver();
++  observer.unobserve(element);
++  observer.observe(element, { box: "border-box" });
++}
+ function getGlobalResizeObserver() {
+   if (!globalResizeObserver) {
+     globalResizeObserver = new ResizeObserver((entries) => {
+@@ -6565,7 +6584,9 @@
+         top: entry.contentRect.top,
+         width: borderBoxSize.inlineSize
+       } : (_a5 = target == null ? void 0 : target.getBoundingClientRect()) != null ? _a5 : entry.contentRect;
+-      const previousRect = prevRect != null ? prevRect : getContainerLayoutBaseline(element);
++      const baseline = getContainerLayoutBaseline(element);
++      const previousRect = baseline != null ? baseline : prevRect;
++      if (baseline) setContainerLayoutBaseline(element, rectObserved);
+       const didSizeChange = previousRect === void 0 || rectObserved.width !== previousRect.width || rectObserved.height !== previousRect.height;
+       prevRect = rectObserved;
+       const shouldResyncLayout = !!((_c = (_b2 = callbacks.current).webLayoutResync) == null ? void 0 : _c.call(_b2));
+diff --git a/react.js b/react.js
+--- a/react.js
++++ b/react.js
+@@ -5998,7 +5998,7 @@
+       const generation = (_b = ctx.state.containerItemGenerations[containerId]) != null ? _b : 0;
+       const size = measureContainerLayoutSize(element);
+       if (!size) continue;
+-      setContainerLayoutBaseline(element, size);
++      recordContainerLayoutRead(element, size);
+       measurements.push({
+         containerId,
+         generation,
+@@ -6103,6 +6103,9 @@
+       stableElements.add(elements[focusedIndex]);
+     }
+   }
++  // Moving a row that holds an end of the text selection moves that end out of the row.
++  const selection = container.ownerDocument.getSelection();
++  const { anchorNode, anchorOffset, focusNode, focusOffset } = selection != null ? selection : {};
+   for (let targetPos = 0; targetPos < items.length; targetPos++) {
+     const element = items[targetPos][0];
+     if (!stableElements.has(element)) {
+@@ -6125,6 +6128,9 @@
+   }
+   if (focused && focused !== focusRoot.activeElement && focused.isConnected) {
+     focused.focus({ preventScroll: true });
++  }
++  if (anchorNode && focusNode && selection.rangeCount === 1 && (selection.anchorNode !== anchorNode || selection.anchorOffset !== anchorOffset || selection.focusNode !== focusNode || selection.focusOffset !== focusOffset)) {
++    selection.setBaseAndExtent(anchorNode, anchorOffset, focusNode, focusOffset);
+   }
+ }
+ function findLIS(arr) {
+@@ -6491,6 +6497,19 @@
+ 
+ // src/hooks/createResizeObserver.ts
+ var globalResizeObserver = null;
++function recordContainerLayoutRead(element, size) {
++  const previous = getContainerLayoutBaseline(element);
++  setContainerLayoutBaseline(element, size);
++  if (previous !== void 0 && (Math.abs(previous.width - size.width) > 0.1 || Math.abs(previous.height - size.height) > 0.1)) {
++    reobserveSize(element);
++  }
++}
++function reobserveSize(element) {
++  if (typeof ResizeObserver === "undefined" || !callbackMap.has(element)) return;
++  const observer = getGlobalResizeObserver();
++  observer.unobserve(element);
++  observer.observe(element, { box: "border-box" });
++}
+ function getGlobalResizeObserver() {
+   if (!globalResizeObserver) {
+     globalResizeObserver = new ResizeObserver((entries) => {
+@@ -6586,7 +6605,9 @@
+         top: entry.contentRect.top,
+         width: borderBoxSize.inlineSize
+       } : (_a5 = target == null ? void 0 : target.getBoundingClientRect()) != null ? _a5 : entry.contentRect;
+-      const previousRect = prevRect != null ? prevRect : getContainerLayoutBaseline(element);
++      const baseline = getContainerLayoutBaseline(element);
++      const previousRect = baseline != null ? baseline : prevRect;
++      if (baseline) setContainerLayoutBaseline(element, rectObserved);
+       const didSizeChange = previousRect === void 0 || rectObserved.width !== previousRect.width || rectObserved.height !== previousRect.height;
+       prevRect = rectObserved;
+       const shouldResyncLayout = !!((_c = (_b2 = callbacks.current).webLayoutResync) == null ? void 0 : _c.call(_b2));
 diff --git a/react.mjs b/react.mjs
-index 638ba0da4d649861f3d85b5246afd4c2af0ce7f8..2612e5e13a9aed5ad9c7703031418d6e76b1d5fe 100644
 --- a/react.mjs
 +++ b/react.mjs
-@@ -5700,7 +5700,7 @@ function runOrScheduleMVCPRecalculate(ctx, isFollowingEnd) {
+@@ -5700,7 +5700,7 @@
      if (((_a4 = state.userScrollAnchorReset) == null ? void 0 : _a4.keys.size) === 0) {
        state.userScrollAnchorReset = void 0;
      }
@@ -58,7 +287,7 @@ index 638ba0da4d649861f3d85b5246afd4c2af0ce7f8..2612e5e13a9aed5ad9c7703031418d6e
      if (!state.scheduledWork.has("mvcpRecalculate")) {
        state.scheduledWork.frame(
          () => calculateItemsInView(ctx, { doMVCP: true, mvcpAdjustmentSource: "item-size" }),
-@@ -5977,7 +5977,7 @@ function measureContainersInLayoutEffect(ctx, targetContainerIds = null) {
+@@ -5977,7 +5977,7 @@
        const generation = (_b = ctx.state.containerItemGenerations[containerId]) != null ? _b : 0;
        const size = measureContainerLayoutSize(element);
        if (!size) continue;
@@ -67,7 +296,27 @@ index 638ba0da4d649861f3d85b5246afd4c2af0ce7f8..2612e5e13a9aed5ad9c7703031418d6e
        measurements.push({
          containerId,
          generation,
-@@ -6509,6 +6509,20 @@ function createResizeObserver(element, callback) {
+@@ -6082,6 +6082,9 @@
+       stableElements.add(elements[focusedIndex]);
+     }
+   }
++  // Moving a row that holds an end of the text selection moves that end out of the row.
++  const selection = container.ownerDocument.getSelection();
++  const { anchorNode, anchorOffset, focusNode, focusOffset } = selection != null ? selection : {};
+   for (let targetPos = 0; targetPos < items.length; targetPos++) {
+     const element = items[targetPos][0];
+     if (!stableElements.has(element)) {
+@@ -6104,6 +6107,9 @@
+   }
+   if (focused && focused !== focusRoot.activeElement && focused.isConnected) {
+     focused.focus({ preventScroll: true });
++  }
++  if (anchorNode && focusNode && selection.rangeCount === 1 && (selection.anchorNode !== anchorNode || selection.anchorOffset !== anchorOffset || selection.focusNode !== focusNode || selection.focusOffset !== focusOffset)) {
++    selection.setBaseAndExtent(anchorNode, anchorOffset, focusNode, focusOffset);
+   }
+ }
+ function findLIS(arr) {
+@@ -6509,6 +6515,20 @@
      }
    };
  }
@@ -88,7 +337,7 @@ index 638ba0da4d649861f3d85b5246afd4c2af0ce7f8..2612e5e13a9aed5ad9c7703031418d6e
  function useLatestRef(value) {
    const ref = React3.useRef(value);
    ref.current = value;
-@@ -6549,11 +6563,10 @@ function useOnLayoutSync({
+@@ -6549,11 +6569,10 @@
        callbacks.current.onLayoutChange(layout, fromLayoutEffect);
        (_b2 = (_a5 = callbacks.current).onLayoutProp) == null ? void 0 : _b2.call(_a5, { nativeEvent: { layout } });
      };
@@ -101,7 +350,7 @@ index 638ba0da4d649861f3d85b5246afd4c2af0ce7f8..2612e5e13a9aed5ad9c7703031418d6e
      }
      return createResizeObserver(element, (entry) => {
        var _a5, _b2, _c;
-@@ -6565,9 +6578,9 @@ function useOnLayoutSync({
+@@ -6565,9 +6584,9 @@
          top: entry.contentRect.top,
          width: borderBoxSize.inlineSize
        } : (_a5 = target == null ? void 0 : target.getBoundingClientRect()) != null ? _a5 : entry.contentRect;
@@ -113,7 +362,7 @@ index 638ba0da4d649861f3d85b5246afd4c2af0ce7f8..2612e5e13a9aed5ad9c7703031418d6e
        const shouldResyncLayout = !!((_c = (_b2 = callbacks.current).webLayoutResync) == null ? void 0 : _c.call(_b2));
        if (didSizeChange || shouldResyncLayout) {
          emit(toLayout(rectObserved), false);
-@@ -6627,7 +6640,7 @@ function processContainerLayout({ containerId, ctx, rectangle, ref, state }) {
+@@ -6627,7 +6646,7 @@
        size: layout
      });
    };
@@ -122,7 +371,7 @@ index 638ba0da4d649861f3d85b5246afd4c2af0ce7f8..2612e5e13a9aed5ad9c7703031418d6e
    if (shouldDeferWebShrinkLayoutUpdate) {
      scheduleWebShrinkMeasurement(state, () => {
        if (state.itemKey === currentItemKey) {
-@@ -6635,6 +6648,7 @@ function processContainerLayout({ containerId, ctx, rectangle, ref, state }) {
+@@ -6635,6 +6654,7 @@
          if (element) {
            const measured = measureContainerLayoutSize(element);
            if (!measured) return;
@@ -130,7 +379,7 @@ index 638ba0da4d649861f3d85b5246afd4c2af0ce7f8..2612e5e13a9aed5ad9c7703031418d6e
            layout = measured;
          }
          applyLayout();
-@@ -7988,7 +8002,18 @@ function useStableRenderComponent(renderComponent, mapProps) {
+@@ -7988,7 +8008,18 @@
  var LayoutView = ({ onLayoutChange, refView, children, ...rest }) => {
    const localRef = useRef(null);
    const ref = refView != null ? refView : localRef;
@@ -149,7 +398,7 @@ index 638ba0da4d649861f3d85b5246afd4c2af0ce7f8..2612e5e13a9aed5ad9c7703031418d6e
    return /* @__PURE__ */ React3.createElement("div", { ...rest, ref }, children);
  };
  var subscribeScreenReader = () => () => {
-@@ -9188,7 +9213,11 @@ function createImperativeHandle(ctx, scheduleImperativeScrollCommit) {
+@@ -9188,7 +9219,11 @@
          runScrollRequest(
            pendingScroll.token,
            state.pendingScrollResolve,
@@ -162,7 +411,7 @@ index 638ba0da4d649861f3d85b5246afd4c2af0ce7f8..2612e5e13a9aed5ad9c7703031418d6e
            () => isScrollToIndexReady(state.props.data.length - 1, true)
          );
        }
-@@ -9303,7 +9332,10 @@ function createImperativeHandle(ctx, scheduleImperativeScrollCommit) {
+@@ -9303,7 +9338,10 @@
        contentLength: getContentSize(ctx),
        data: state.props.data,
        dataKey: state.props.dataKey,

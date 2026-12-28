@@ -13,7 +13,7 @@ Usage combines Codex, Claude Code, Grok, Cursor, OpenCode, Antigravity, GitHub C
 - **90 days**: Bars add up whole weeks, starting on Monday. The grid below them shows each day; brighter days in the dark theme, or darker ones in the light theme, had more usage.
 - **Typical day and week**: Half of your active days came to more than the typical day, and half to less, so a few heavy days do not skew it. The typical week works the same way and needs at least four full weeks of history.
 - **Cache savings** compare the price of cached input with the full input price. A provider can report the total charge even when those rates are missing. Usage then shows **Unavailable** for savings. A partial amount covers only the cached input with known rates.
-- **Usage access**: Supaterm includes enabled agents by default. It reads local session history, including sessions outside Supaterm, and may use the agent's sign-in to check account limits or reset credits. To exclude an agent, turn off **Usage access** in **Settings → Providers** on web or desktop. Each environment remembers its own choices.
+- **Show in Usage**: Supaterm includes enabled agents by default. It reads local session history, including sessions outside Supaterm, and may use the agent's sign-in to check account limits or reset credits. To exclude an agent, turn off **Usage access** with **Show in Usage** in **Settings → Providers** on web or desktop. Each environment remembers its own choices.
 - **Environments**: On web and desktop, the environment dropdown filters costs and tokens. Results appear as each environment responds. Refresh to rescan history when recent work or a new model's cost is missing.
 - **Retention**: Servers keep scanned usage history for 92 days by default, which preserves Claude history after Claude Code deletes its own transcripts at 30 days. Set `usageHistoryRetentionDays` in `<Supaterm home>/userdata/settings.json` to a number of days such as `365`, or to `"unlimited"`. Usage views show at most 90 days, and lowering the value prunes history for good.
 - **Custom data directories**: Usage follows each account's home setting or its `CODEX_HOME`, `CLAUDE_CONFIG_DIR`, or `GROK_HOME`, plus `PI_CODING_AGENT_DIR` / `PI_CODING_AGENT_SESSION_DIR`, `OPENCODE_DATA_DIR`, `COPILOT_HOME`, `ANTIGRAVITY_DATA_DIR`, and `XDG_DATA_HOME` (Muse Code). Use absolute or `~/` paths. Accounts sharing a history directory count once.
@@ -86,7 +86,7 @@ In **Settings → Providers**, tap **Add usage source**. Select the environments
 
 ## Connect a CLIProxyAPI hub
 
-In **Settings → Providers**, select the environment that can reach your hub. Under **Usage providers**, select **Add hub** and enter the hub URL and management key. The key stays on that environment's server.
+In **Settings → Providers**, select the environment that can reach your hub. Under **Usage sources**, select **Add source → CLIProxyAPI hub** and enter the hub URL and management key. The key stays on that environment's server.
 
 **Usage → Limits** pools Codex, Claude, and Grok accounts. For eligible Codex accounts, **Use reset** lets you spend a reset credit. To see hub limits in a thread, point its provider at the same hub.
 
@@ -98,7 +98,7 @@ If you allow usage access for Codex or Claude Code, Supaterm checks for `/v1/quo
 
 This works with an HTTPS base URL ending in `/` or `/v1`, or HTTP on loopback. For Codex, set the active provider, its `base_url` and its `env_key` in your user configuration. For Claude Code, set `ANTHROPIC_BASE_URL` and `ANTHROPIC_AUTH_TOKEN` together in user settings or the provider environment. Revoking usage access stops automatic checks. A manually configured source at the same URL takes precedence, even when disabled.
 
-For other endpoints, in **Settings → Providers → Usage providers**, select **Add HTTP source**. Enter a URL and, if required, a bearer token. The server sends a GET request to that URL and expects a JSON response like this one.
+For other endpoints, in **Settings → Providers → Usage sources**, select **Add source → HTTP quota source**. Enter a URL and, if required, a bearer token. The server sends a GET request to that URL and expects a JSON response like this one.
 
 ```json
 {

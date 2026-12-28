@@ -1,3 +1,4 @@
+import { useNavigate } from "@tanstack/react-router";
 import * as Equal from "effect/Equal";
 import { readWorktreeBaseBranch } from "../../worktreeRepositoryChoiceStore";
 import {
@@ -295,6 +296,7 @@ export function useComposerSend(input: ComposerSendInput) {
     sideChatDraftParentRef,
   } = input;
   const linkedEnvironments = useLinkedEnvironments(environmentId);
+  const navigate = useNavigate();
   const openPaneThread = usePaneThreadNavigation();
   const ownsPaneInput = usePaneInputOwner();
   const clientSettingsHydrated = useClientSettingsHydrated();
@@ -310,7 +312,8 @@ export function useComposerSend(input: ComposerSendInput) {
   const setComposerDraftPrompt = useComposerDraftStore((store) => store.setPrompt);
   const clearComposerDraftContent = useComposerDraftStore((store) => store.clearComposerContent);
   const [awaitingLayoutFor, setAwaitingLayoutFor] = useState<string | null>(null);
-  const { sendInFlight: sendInFlightRef } = draftSendState(routeThreadKey);
+  const { sendInFlight: sendInFlightRef, checkingDestination: checkingDestinationRef } =
+    draftSendState(routeThreadKey);
   // A send awaits its approval declines, so it reads the approvals pending by then.
   const pendingApprovalsRef = useRef(pendingApprovals);
   const respondingRequestIdsRef = useRef(respondingRequestIds);
@@ -320,8 +323,31 @@ export function useComposerSend(input: ComposerSendInput) {
     respondingRequestIdsRef.current = respondingRequestIds;
   }, [pendingApprovals, respondingRequestIds]);
 
+  const notSentToastId = `chat-send-draft-not-sent:${draftId}`;
+  // Auto balance can move a draft to another machine, and so to another key, while it stays open.
+  const isStillOpen = () => currentRouteThreadKeyRef.current !== null;
   const reportDraftChangedBeforeSend = () => {
-    if (currentRouteThreadKeyRef.current !== routeThreadKey || !activeThread) return;
+    const draft = draftId && useComposerDraftStore.getState().getDraftSession(draftId);
+    // A second send can start the thread while the first one still waits.
+    if (!draft || draft.promotedTo) return;
+    if (!isStillOpen() || !activeThread) {
+      toastManager.add({
+        id: notSentToastId,
+        ...stackedThreadToast({
+          type: "warning",
+          title: m(msg("Message not sent")),
+          description: m(msg("Your new draft was kept.")),
+          timeout: 0,
+          actionProps: {
+            children: m(msg("Open draft")),
+            onClick: () => {
+              void navigate({ to: "/draft/$draftId", params: { draftId } });
+            },
+          },
+        }),
+      });
+      return;
+    }
     setThreadError(
       activeThread.id,
       m(msg("Draft changed while preparing this message. Review it and send again.")),
@@ -340,12 +366,14 @@ export function useComposerSend(input: ComposerSendInput) {
     const fanoutSelectionsAtom = draftFanoutSelectionsAtom(routeThreadKey);
     const fanoutSelections = appAtomRegistry.get(fanoutSelectionsAtom);
     sendInFlightRef.current = true;
+    checkingDestinationRef.current = true;
     const result = await pending
       .catch((error: unknown) => {
         finishWatching();
         return Promise.reject(error);
       })
       .finally(() => {
+        checkingDestinationRef.current = false;
         sendInFlightRef.current = false;
       });
     const watchedStatus = finishWatching();
@@ -1299,7 +1327,6 @@ export function useComposerSend(input: ComposerSendInput) {
           multipleModelSelections === null && (baseBranchForWorktree || checkingProject)
             ? { environmentId, threadId: threadIdForSend }
             : null,
-          checkingProject,
         );
       }
       const cleared = releaseSentComposerDraft({
@@ -1404,18 +1431,20 @@ export function useComposerSend(input: ComposerSendInput) {
     if (refresh === null) return onSend(...args);
     const { result, draftReady } = await waitBeforeSend(refresh);
     if (!draftReady) return;
-    if (result === "changed") return reportDraftChangedBeforeSend();
+    if (result === "changed" || !isStillOpen()) return reportDraftChangedBeforeSend();
     if (result) return onSendLatest(...args);
   };
   const sendWithEnvironmentRefreshLatest = useStableCallback(sendWithEnvironmentRefresh);
   const onSendWithRouting = async (...args: Parameters<typeof onSend>) => {
     args[0]?.preventDefault();
+    toastManager.close(notSentToastId);
     const workspaceDefault =
       draftId && !sendInFlightRef.current ? readPendingWorkspaceDefault(draftId) : null;
     if (workspaceDefault === null) return sendWithEnvironmentRefresh(...args);
     const { result, draftReady, sameRoute } = await waitBeforeSend(workspaceDefault);
     if (result === "moved") reportDraftChangedBeforeSend();
-    if (result === false || result === "moved" || !draftReady || !sameRoute) return;
+    if (result === false || result === "moved" || !draftReady) return;
+    if (!sameRoute) return reportDraftChangedBeforeSend();
     return sendWithEnvironmentRefreshLatest(...args);
   };
   return {

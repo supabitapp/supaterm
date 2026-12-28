@@ -36,6 +36,12 @@ const gitPaths = (command: "diff" | "ls-files", ...args: Array<string>) =>
 // Ignored files that checks read: generated sources, declarations, and env files.
 const checkInput = /(^|\/)\.(generated|astro)\/|\.d\.ts$|(^|\/)\.env[^/]*$/;
 const inNodeModules = /(^|\/)node_modules\//;
+// Astro regenerates these declarations before checking them. Counting its own
+// outputs as inputs prevents a fresh worktree's first pass from being cached.
+const astroOutputs = new Set([
+  "apps/marketing/.astro/content.d.ts",
+  "apps/marketing/.astro/types.d.ts",
+]);
 
 // Pathspecs don't stop git from walking an ignored directory, and on Windows it follows pnpm's
 // junctions in node_modules until MAX_PATH. `--directory` lists one without entering it.
@@ -63,6 +69,7 @@ const ignoredCheckInputs = () => {
   }
   // A nested repository is listed by its directory, as the old pathspecs listed it.
   return files
+    .filter((file) => !astroOutputs.has(file))
     .filter((file) => !inNodeModules.test(file) && (file.endsWith("/") || checkInput.test(file)))
     .sort();
 };
@@ -158,15 +165,17 @@ const inputKey = () => {
   const raw = diff("--raw", "-z", "--no-abbrev");
   const records = raw.toString().split("\0");
   const trailing = records.pop();
-  const regular = /^:(?:100644|100755|000000) (?:100644|100755|000000) [a-f0-9]+ [a-f0-9]+ [AMD]$/;
+  const regular =
+    /^:((?:100644|100755|000000) (?:100644|100755|000000)) [a-f0-9]+ [a-f0-9]+ [AMD]$/;
+  const paths = records.filter((_, index) => index % 2 === 1);
+  const modes = records.filter((_, i) => i % 2 === 0).map((meta) => regular.exec(meta)?.[1]);
   const needsPatch =
     trailing !== "" ||
     records.length % 2 !== 0 ||
-    records.some((value, i) => (i % 2 ? value.includes("\uFFFD") : !regular.test(value)));
-  hash.update(needsPatch ? diff("--binary") : raw);
-  const tracked = needsPatch
-    ? gitPaths("diff", "--name-only", "--no-renames", base, "--")
-    : records.filter((_, index) => index % 2 === 1);
+    modes.includes(undefined) ||
+    paths.some((file) => file.includes("\uFFFD"));
+  hash.update(needsPatch ? diff("--binary") : modes.join("\0"));
+  const tracked = needsPatch ? gitPaths("diff", "--name-only", "--no-renames", base, "--") : paths;
   const ignored = ignoredCheckInputs();
   for (const file of [
     // Raw bytes of changed files too: .gitattributes normalizes line endings in

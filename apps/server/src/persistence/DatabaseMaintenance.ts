@@ -18,6 +18,7 @@ import * as Path from "effect/Path";
 import * as Ref from "effect/Ref";
 import * as Schedule from "effect/Schedule";
 import * as Schema from "effect/Schema";
+import * as CliError from "effect/cli/CliError";
 // oxlint-disable-next-line effecttsgo/node-builtin-import -- Effect has no free-space query.
 import * as NodeFSP from "node:fs/promises";
 import * as NodeOS from "node:os";
@@ -39,6 +40,10 @@ export class DatabaseMissingError extends Schema.TaggedError<DatabaseMissingErro
   override get message() {
     return "No existing Supaterm database was found in this data directory.";
   }
+
+  override get [CliError.userMessage]() {
+    return this.message;
+  }
 }
 
 export class DatabaseInUseError extends Schema.TaggedError<DatabaseInUseError>()(
@@ -55,6 +60,10 @@ export class DatabaseInUseError extends Schema.TaggedError<DatabaseInUseError>()
       return `Stop Supaterm server process ${this.pid}${this.serviceManaged ? "" : ", which the background service did not start,"} before compacting the database.`;
     }
     return "Stop the Supaterm server and desktop app before compacting the database.";
+  }
+
+  override get [CliError.userMessage]() {
+    return this.message;
   }
 }
 
@@ -125,6 +134,10 @@ export class DatabaseInsufficientSpaceError extends Schema.TaggedError<DatabaseI
 ) {
   override get message() {
     return `Reclaiming needs ${formatDatabaseBytes(this.neededBytes)} of free disk space in ${this.directory}. ${formatDatabaseBytes(this.freeBytes)} is free.`;
+  }
+
+  override get [CliError.userMessage]() {
+    return this.message;
   }
 }
 

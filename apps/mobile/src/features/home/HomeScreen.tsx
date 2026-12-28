@@ -1,4 +1,7 @@
-import { createListedThreadGroupsCache } from "@supaterm/client-runtime/state/thread-groups";
+import {
+  createListedThreadGroupsCache,
+  createThreadGroupDestinationsCache,
+} from "@supaterm/client-runtime/state/thread-groups";
 import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
 import type {
   SidebarThreadGrouping,
@@ -25,6 +28,8 @@ import {
 import { pickableProjectGroups } from "@supaterm/client-runtime/state/project-grouping";
 import { threadSearchMatchKey } from "@supaterm/client-runtime/state/thread-search";
 import type { ThreadSelectionState } from "@supaterm/client-runtime/state/thread-selection";
+import type { ScopedProjectRef } from "@supaterm/contracts/environment";
+import type { ThreadGroup } from "@supaterm/contracts/orchestrationV2";
 import { useAtomValue } from "@effect/atom-react";
 import {
   use,
@@ -185,6 +190,7 @@ interface HomeScreenProps {
   readonly onDeletePendingTask: (pendingTask: PendingNewTask) => void;
   readonly onNewThreadOnBranch: (thread: EnvironmentThreadShell) => void;
   readonly onNewThreadInProject: (project: EnvironmentProject) => void;
+  readonly onNewThreadInGroup: (group: ThreadGroup, projectRef: ScopedProjectRef) => void;
 }
 
 // Compact rows and headings are 44dp or a little taller; Detailed rows run to ~66dp. The estimate
@@ -432,6 +438,7 @@ export function HomeScreen(props: HomeScreenProps) {
   } = useThreadListSearchMatches({
     threads: props.threads,
     projects: props.projects,
+    projectDisplayNameByKey,
     environmentLabelsById,
     environmentIds: searchEnvironmentIds,
     projectRefs: scopedProjectGroup?.projectRefs ?? null,
@@ -510,6 +517,25 @@ export function HomeScreen(props: HomeScreenProps) {
     snoozePresetsByEnvironmentId,
   } = listEnvironments;
   const rowPermissionsByEnvironmentId = useAtomValue(threadRowPermissionsAtom);
+  const [readGroupDestinations] = useState(createThreadGroupDestinationsCache);
+  const groupDestinationsOf = readGroupDestinations({
+    threads: props.threads,
+    projectLabel: (projectRef) => {
+      const key = scopedProjectKey(projectRef.environmentId, projectRef.projectId);
+      const project = projectByKey.get(key);
+      return project &&
+        project.archivedAt == null &&
+        props.environments.some(
+          (environment) =>
+            environment.environmentId === projectRef.environmentId &&
+            environment.connectionState === "connected",
+        ) &&
+        rowPermissionsByEnvironmentId.get(projectRef.environmentId)?.canGroupThreads === true
+        ? (projectDisplayNameByKey.get(key) ?? project.title)
+        : null;
+    },
+    environmentLabel: (environmentId) => environmentLabelsById.get(environmentId) ?? null,
+  });
   const {
     locale: snoozeMenuLocale,
     minute: snoozePresetMinute,
@@ -674,6 +700,8 @@ export function HomeScreen(props: HomeScreenProps) {
           }
           snoozePresetSettings={snoozePresetsByEnvironmentId.get(item.heading.environmentIds[0]!)}
           actions={props.bulkActions}
+          newThreadDestinations={groupDestinationsOf(item.heading.group.id)}
+          onNewThreadInGroup={props.onNewThreadInGroup}
           onToggle={toggleThreadGroup}
           pane={listPane}
         />

@@ -8,7 +8,7 @@ On a machine that is always on (up about 22 hours a day for two of the last thre
 Click the update button at the bottom of the sidebar (web or desktop) to update outdated providers, behind servers, and the desktop app in one step. On Nightly, the number on the button is how many desktop releases you are behind; a `+` means there may be more.
 
 - Hover to preview what will update; click while it runs to view per-machine progress or **Retry** failures.
-- The confirmation lists machines it skips (offline or manual-only) and how many running threads the restarts will interrupt and resume.
+- The confirmation lists machines it skips (offline, manual-only, or already refused by the server's own check) and how many running threads the restarts will interrupt and resume.
 - Choose **Later** on the desktop restart countdown to restart when ready.
 - A server installed with the `supaterm` command stays on its release channel. Run `supaterm update --channel nightly` on its host to switch it.
 
@@ -44,7 +44,7 @@ On the host itself, run `supaterm update <version>`, then `supaterm service rest
 
 ## Update providers
 
-Open **Settings → Providers** and click **Update now** on individual providers or **Update all** across connected environments. Running chats keep using their current CLI until they end; new sessions and model catalogs refresh automatically. Enable **Provider update checks** in **Settings → Maintenance** to fetch model catalog updates.
+Open **Settings → Providers** and click **Update** on a provider or **Update all** across connected environments. Running chats keep using their current CLI until they end; new sessions and model catalogs refresh automatically. Enable **Provider update checks** in **Settings → Maintenance** to fetch model catalog updates.
 
 Turn on **Automatically update provider CLIs** (**Automatic updates** on mobile) in **Settings → Providers → Advanced** to install compatible updates per environment when no agent is working or waiting for your approval. A new release is installed once it has been out for a day, and a failed update is retried once a day later (requires provider update checks).
 

@@ -1,3 +1,5 @@
+import { isProviderCheckPending } from "@supaterm/client-runtime/state/provider-instance-display";
+import { PROVIDER_DISPLAY_NAMES } from "@supaterm/contracts/model";
 import { canSignOutOfAcpAgent } from "@supaterm/client-runtime/acp-sessions";
 import { errorDisplayMessage } from "@supaterm/client-runtime/errors";
 import {
@@ -9,10 +11,16 @@ import {
   signInChoices,
 } from "@supaterm/client-runtime/chatgpt-accounts";
 import {
+  isDiscoveringSignInMethods,
+  isProviderSignedIn,
+  isProviderSignInActive,
   plaintextStorageQuestion,
+  providerAccountHasContent,
+  providerSignOutBlocked,
   providerSignOutNote,
+  providerUsesCredentials,
+  signsInOutsideApp,
 } from "@supaterm/client-runtime/provider-sign-in";
-import { isProviderCheckPending } from "@supaterm/client-runtime/state/provider-instance-display";
 import { useMessages, T, useGT, Var } from "gt-react-native";
 import * as Dialog from "../../components/ui/Dialog";
 import {
@@ -24,7 +32,6 @@ import {
   providerInstallStep,
   providerNeedsInstall,
 } from "@supaterm/client-runtime/provider-install";
-import { PROVIDER_DISPLAY_NAMES } from "@supaterm/contracts/model";
 import type { AcpRegistryUrlAuthAction } from "@supaterm/contracts/acpRegistry";
 import type { ProviderAuthResponse } from "@supaterm/contracts/providerSetup";
 import type { ServerProvider } from "@supaterm/contracts/server";
@@ -48,6 +55,7 @@ import { useAtomCommand } from "../../state/use-atom-command";
 import { ListActionRow as SettingsActionRow } from "../../components/ui/ListActionRow";
 import { ProblemRow } from "./components/ProblemRow";
 import { SettingsSection } from "./components/SettingsSection";
+import type { ProviderSignInKeyRow } from "./ProviderFields";
 import { type SettingsTarget } from "./settings-environment-filter";
 
 const TERMINAL_CONTROL_SEQUENCE = new RegExp(
@@ -74,10 +82,15 @@ export function ProviderAccount({
   environment,
   provider,
   title,
+  always = false,
+  signInKey = null,
 }: {
   readonly environment: Pick<SettingsTarget, "environmentId" | "label">;
   /** Replaces "Account", such as where several environments each have one. */
   readonly title?: string | undefined;
+  /** Kept without anything to say or do, where the page would otherwise be empty. */
+  readonly always?: boolean;
+  readonly signInKey?: ProviderSignInKeyRow | null;
   readonly provider: ServerProvider;
 }) {
   const m = useMessages();
@@ -146,27 +159,16 @@ export function ProviderAccount({
   const interaction = state?.interaction;
   const draftId = `${state?.flowId ?? ""}:${interaction?.id ?? ""}`;
   const values = draft.id === draftId ? draft.values : {};
-  const active =
-    state?.phase === "starting" || state?.phase === "waiting" || state?.phase === "verifying";
-  const signedIn =
-    provider.auth.status === "authenticated" ||
-    (provider.auth.status === "unknown" && state?.phase === "succeeded");
+  const active = state !== null && isProviderSignInActive(state);
+  const signOutBlocked = active ? null : providerSignOutBlocked(provider);
+  const signedIn = isProviderSignedIn(provider, state);
   const signOutOfAgent = canSignOutOfAcpAgent(provider);
   const canSignOut =
     !active &&
     (signOutOfAgent || (signedIn && (provider.auth.canLogout ?? provider.setup?.canAuthenticate)));
   const agentAction = active ? undefined : provider.auth.action;
-  const isDiscovering =
-    provider.driver === "acpRegistry" &&
-    !active &&
-    !signedIn &&
-    !auth.error &&
-    state?.methods === undefined;
-  const needsExternalSetup =
-    !active &&
-    !signedIn &&
-    (provider.setup?.canAuthenticate === false ||
-      (provider.driver === "acpRegistry" && state?.methods?.length === 0));
+  const isDiscovering = auth.error === null && isDiscoveringSignInMethods(provider, state);
+  const needsExternalSetup = signsInOutsideApp(provider, state);
   const url =
     interaction?.type === "browser" || interaction?.type === "deviceCode"
       ? interaction.url
@@ -183,9 +185,7 @@ export function ProviderAccount({
     !choosingMethod &&
     !loading &&
     !auth.error;
-  const usesCredentials =
-    provider.driver === "antigravity" &&
-    (provider.auth.type === "gemini-api-key" || provider.auth.type === "agent-platform");
+  const usesCredentials = providerUsesCredentials(provider);
   const methods = signInChoices(state?.methods ?? []);
   const hasSavedAccounts = savedChatGptAccounts(methods).length > 0;
   const signInHint = chatGptSignInHint(state, requestedMethod);
@@ -338,6 +338,10 @@ export function ProviderAccount({
     setChoosingMethod(true);
   }
   function signOut() {
+    if (signOutBlocked !== null) {
+      Dialog.alert(gt`Can't sign out`, m(signOutBlocked));
+      return;
+    }
     const warning = gt`Running threads sharing this sign-in on ${{ environment: environment.label }} will stop. Thread history is kept.`;
     const note = providerSignOutNote(provider, environment.label);
     Dialog.alert(gt`Sign out?`, note === null ? warning : `${warning}\n\n${m(note)}`, [
@@ -503,7 +507,7 @@ export function ProviderAccount({
           },
         ]
       : []),
-    ...(canSignOut
+    ...(canSignOut || signOutBlocked !== null
       ? [
           {
             id: "sign-out",
@@ -541,6 +545,17 @@ export function ProviderAccount({
   const showsCallback =
     Boolean(url) && (interaction?.type === "browser" ? interaction.acceptsCallback : !interaction);
   const callbackReady = Boolean(values.callback?.trim());
+  if (
+    !always &&
+    failure === null &&
+    install === null &&
+    !agentAction &&
+    !canSignOut &&
+    !signOutBlocked &&
+    !providerAccountHasContent(provider, state) &&
+    signInKey === null
+  )
+    return null;
   const answersInteraction =
     interaction?.type === "terminal" || interaction?.type === "credentials";
   return (
@@ -555,7 +570,7 @@ export function ProviderAccount({
               ? m(CHATGPT_ACCOUNT_HINT)
               : availability === "notInstalled" && install === null && !active
                 ? gt`Install on this environment in web or desktop Settings → Providers.`
-                : undefined
+                : signInKey?.footer
       }
     >
       <ProviderAccountRow
@@ -741,6 +756,7 @@ export function ProviderAccount({
           ) : null}
         </View>
       ) : null}
+      {active ? null : signInKey?.row}
     </SettingsSection>
   );
 }

@@ -14,7 +14,9 @@ import { useGT, plural, part } from "gt-react";
 import { CpuIcon, HardDriveIcon, type IconComponent, MemoryStickIcon } from "@supaterm/icons";
 import { use, useState, useSyncExternalStore } from "react";
 
+import { isPageInView, subscribePageInView } from "../../lib/documentActivity";
 import { formatBytes, formatBytesRatio } from "../../lib/formatBytes";
+import { useOwnerWindow } from "../../lib/ownerWindow";
 import { environmentHostPressureAtom, environmentPresentations } from "../../state/presentation";
 import { serverEnvironment } from "../../state/server";
 import { BackgroundThreadContext } from "./backgroundThread";
@@ -68,18 +70,6 @@ const liveMachineLoadAtom = Atom.family((environmentId: EnvironmentId) =>
     return { snapshot, storage, history };
   }).pipe(Atom.withLabel(`thread-details:machine-load:live:${environmentId}`)),
 );
-
-function subscribeDocumentVisibility(onStoreChange: () => void): () => void {
-  if (typeof document === "undefined") return () => {};
-  document.addEventListener("visibilitychange", onStoreChange);
-  return () => document.removeEventListener("visibilitychange", onStoreChange);
-}
-
-function readDocumentVisible(): boolean {
-  return typeof document === "undefined" || document.visibilityState !== "hidden";
-}
-
-const readServerDocumentVisible = () => true;
 
 const toneClassOf = (level: HostPressureLevel | undefined) =>
   level === "severe"
@@ -206,12 +196,12 @@ export function ThreadDetailsMachineLoad({
 }) {
   const gt = useGT();
   const hiddenThread = use(BackgroundThreadContext);
-  const documentVisible = useSyncExternalStore(
-    subscribeDocumentVisibility,
-    readDocumentVisible,
-    readServerDocumentVisible,
+  const view = useOwnerWindow();
+  const inView = useSyncExternalStore(
+    (listener) => subscribePageInView(listener, view),
+    () => isPageInView(view),
   );
-  const pollingActive = !hiddenThread && documentVisible;
+  const pollingActive = !hiddenThread && inView;
   const sample = useAtomValue(
     pollingActive ? liveMachineLoadAtom(environmentId) : IDLE_MACHINE_LOAD_ATOM,
   );

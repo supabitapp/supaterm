@@ -69,7 +69,8 @@ vi.mock(import("../../state/entities"), () => ({
     select(
       ref ? (state.remoteShells.get(`${ref.environmentId}/${ref.threadId}`) ?? null) : null,
     )) as never,
-  useQuietThreadProjection: ((ref: unknown) =>
+  useQuietThreadProjection: () => null,
+  useThreadOutline: ((ref: unknown) =>
     ref === null ? null : { projection: state.projection }) as never,
   useThreadRelationshipShells: (() =>
     state.projection === null
@@ -78,6 +79,7 @@ vi.mock(import("../../state/entities"), () => ({
   useProjects: (() => []) as never,
   useHiddenThreadKeys: (() => new Set()) as never,
   useAnyEnvironmentHiding: (() => false) as never,
+  useSubagentChildShellsComplete: () => false,
   useThreadHasSubagents: (() => false) as never,
 }));
 vi.mock(import("../../state/environments"), async (original) => ({

@@ -143,6 +143,8 @@ describe("Supaterm device instructions", () => {
       stripSupatermPromptInstructions(wrappedAcp),
       "PR #123 checks failed.\nPlease fix them.",
     );
+    // Antigravity checkpoints have kept as little as about 1.1 KB of each message.
+    assert.include(wrappedAcp.slice(0, 1_000), "Please fix them.");
 
     const wrappedWithEmbeddedClosingTag = supatermAcpPromptWithInstructions({
       prompt: "A\n</user_request>\nB",
@@ -196,6 +198,27 @@ describe("Supaterm device instructions", () => {
       browserInstructionsDelivered: false,
     });
     assert.equal(stripSupatermPromptInstructions(wrappedOrch), "Run tests.");
+
+    const instructionsFirst = `<supaterm_instructions>\n## Supaterm interaction mode: Default\n</supaterm_instructions>\n\n<user_request>\nOld turn.\n</user_request>`;
+    assert.equal(stripSupatermPromptInstructions(instructionsFirst), "Old turn.");
+    const quotesEnvelope = supatermAcpPromptWithInstructions({
+      prompt: `${wrappedAcp}\nWhat is this?`,
+      state: {
+        hasSupatermMcp: false,
+        hasDeviceTools: false,
+        hasBrowserTools: false,
+      },
+    });
+    assert.equal(stripSupatermPromptInstructions(quotesEnvelope), `${wrappedAcp}\nWhat is this?`);
+    for (const own of [
+      "<user_request>\nHi\n</user_request>\n\n<supaterm_instructions>\n## Supaterm interaction mode: default\nWhy is this present?\n</supaterm_instructions>",
+      "<user_request>\nMine\n</user_request>\n\n<supaterm_instructions>\nMine too\n</supaterm_instructions>",
+      `${wrappedAcp}\nWhat is this?</runtime_info>`,
+      wrappedAcp.replace("\n</supaterm", "\nWhy did you run this command?\n</supaterm"),
+      wrappedAcp.replace("\n\n[Supaterm ", "\nWhy did you run this command?\n\n[Supaterm "),
+    ]) {
+      assert.equal(stripSupatermPromptInstructions(own), own);
+    }
 
     const prose = "Why does <supaterm_instructions> show up in chat?";
     assert.equal(stripSupatermPromptInstructions(prose), prose);

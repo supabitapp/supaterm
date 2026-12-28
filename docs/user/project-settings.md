@@ -34,7 +34,7 @@ Configure worktrees in **Settings → Worktrees**, as an environment default or 
 - **Submodules**: New worktrees initialize submodules recursively. Choose **Top level only** or **Skip** (or set `"worktreeSubmodules"` in `supaterm.json`) for repositories with heavy nested submodules.
 - **Sparse checkout**: Set `"worktreeSparsePatternsPath"` in `supaterm.json` to a repository-relative file of Git sparse-checkout patterns (non-cone syntax, Git 2.35+). New worktrees check out only the matching files, and the first one turns on Git's `extensions.worktreeConfig`. Set **Submodules** to **Skip** if you don't want submodules initialized under excluded paths.
 - **Worktree location** (per machine): Set an absolute path such as `D:\worktrees` or `~/worktrees` to store new worktrees outside the Supaterm home directory. Existing worktrees stay where they are, and cleanup covers both folders.
-- **Fast worktree checkout** (macOS, per machine, off by default): Requires Git 2.42 or later. Supaterm creates the first worktree with Git, then builds a cache in the background. Later worktrees can use APFS copy-on-write clones. If your worktrees are on a different volume from your Supaterm home folder, Supaterm keeps the cache in a hidden folder in your worktrees directory. Sparse checkouts and repositories with filters such as Git LFS still use Git. Keep external drives connected when you turn this off so Supaterm can delete their caches.
+- **Fast worktree checkout** (per machine, off by default) prepares a worktree while you type on Windows and Linux. If you don’t send a message, Supaterm deletes the worktree after five minutes. On a Mac with Git 2.42 or later, Supaterm creates the first worktree with Git, then builds a cache in the background. Later worktrees can use APFS copy-on-write clones. If your worktrees are on a different volume from your Supaterm home folder, Supaterm keeps the cache in a hidden folder in your worktrees directory. Sparse checkouts and repositories with filters such as Git LFS still use Git. Keep external drives connected when you turn this off so Supaterm can delete their caches.
 - **Projects inside another repository**: A project folder that sits inside a repository without being committed to it cannot start a worktree. Add the repository root as the project, or run `git init` in the folder and create an initial commit.
 
 ### Storage cleanup
@@ -54,6 +54,10 @@ Configure automatic worktree cleanup in **Settings → Worktrees → Cleanup**. 
 **Settings → Source control & issues → Automatically pull** is on by default. It fast-forwards default-branch checkouts from their configured upstream and leaves your uncommitted edits and untracked files in place. It skips checkouts with local commits, another branch checked out, or no upstream.
 
 If upstream also changed a file you edited, or adds one you already have, Supaterm pulls nothing and never stashes for you. Thread details name the files in the way on web and desktop, as does **Automatically pull** with the project selected in Settings. On mobile, look under **Pull latest** in the thread's Git sheet. Discard or stash those changes and pulling resumes.
+
+## Quiet runs
+
+A successful run with no reply can mark the thread **Done** without sending a notification. Supaterm leaves the thread in place if it is pinned, snoozed, watching a pull request, waiting for input or work, or has automatic completion turned off. In that case, an earlier result you haven’t opened keeps its **Done** label.
 
 ## Automations
 

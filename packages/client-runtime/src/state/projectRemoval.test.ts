@@ -24,6 +24,7 @@ describe("project removal confirmation", () => {
   it("limits a checkout's thread count to its listed threads in that environment and project", () => {
     const plan = planProjectRemoval({
       members: [local],
+      checkouts: [local, remote],
       groupMemberCount: 2,
       hasOtherMembers: false,
       displayName: "Repo",
@@ -63,6 +64,7 @@ describe("project removal confirmation", () => {
   it("keeps an environment-filtered group scoped to its selected checkout", () => {
     const plan = planProjectRemoval({
       members: [remote],
+      checkouts: [local, remote],
       groupMemberCount: 1,
       hasOtherMembers: true,
       displayName: "Repo",
@@ -81,6 +83,7 @@ describe("project removal confirmation", () => {
   it("states the full group count and preserves files when removing a project everywhere", () => {
     const plan = planProjectRemoval({
       members: [local, remote],
+      checkouts: [local, remote],
       groupMemberCount: 2,
       hasOtherMembers: false,
       displayName: "Repo",

@@ -71,6 +71,7 @@ export interface SettingsSearchItem {
   readonly scope?: SettingsSearchScope;
   readonly desktopOnly?: boolean;
   readonly macOnly?: boolean;
+  readonly nonMacOnly?: boolean;
   readonly windowsOnly?: boolean;
   readonly environmentOnly?: boolean;
   readonly requiresClientAccess?: boolean;
@@ -105,7 +106,7 @@ export interface SettingsSearchAvailability {
   readonly hasAgentMcpServerUpdates?: boolean;
 }
 
-export const SETTINGS_SECTION_LABELS: Readonly<Record<SettingsPath, string>> = {
+export const SETTINGS_SECTION_LABELS: Readonly<Record<SettingsPath, string | Msg>> = {
   "/settings/diagnostics": msg("Diagnostics"),
   "/settings/projects": msg("Projects"),
   "/settings/general": msg("General"),
@@ -130,7 +131,9 @@ export const SETTINGS_SECTION_LABELS: Readonly<Record<SettingsPath, string>> = {
   "/settings/maintenance": msg("Maintenance"),
   "/settings/labs": msg("Labs"),
   "/settings/about": msg("About"),
-  "/settings/archived": msg("Archive"),
+  "/settings/archived": msg({
+    context: "noun, settings page of archived threads",
+  })`Archive`,
 };
 
 export const SETTINGS_NAV_GROUPS: ReadonlyArray<{
@@ -265,7 +268,7 @@ const SOURCE_CONTROL_HOST_TERMS = sourceControlClients.definitions
   .flatMap((definition) => [definition.label, ...(definition.searchKeywords ?? [])])
   .join(" ");
 
-const SETTINGS_SEARCH_ITEMS = [
+const SETTINGS_ROWS = [
   {
     id: "add-device",
     environmentOnly: true,
@@ -361,7 +364,7 @@ const SETTINGS_SEARCH_ITEMS = [
     fastWorktreeCheckoutOnly: true,
     searchTerms: [
       msg({ context: "settings section about creating worktrees" })`Creation`,
-      msg("fast worktree checkout clone apfs copy-on-write cache macos speed"),
+      msg("fast worktree checkout clone apfs copy-on-write cache macos windows linux speed"),
     ],
   },
   {
@@ -370,6 +373,8 @@ const SETTINGS_SEARCH_ITEMS = [
     to: "/settings/maintenance",
     scope: "environment-defaults",
     searchTerms: [
+      msg("Delete old browser artifacts"),
+      msg("Delete old rotated logs"),
       msg(
         "disk storage delete old browser artifacts screenshots captures rotated logs cleanup retention",
       ),
@@ -464,7 +469,10 @@ const SETTINGS_SEARCH_ITEMS = [
     id: "notifications-only-when-needed",
     title: msg("Only when a thread needs you"),
     to: "/settings/general",
-    searchTerms: [msg("notification sound quiet completion finished approval input failure")],
+    searchTerms: [
+      msg("Notifications"),
+      msg("notification sound quiet completion finished approval input failure"),
+    ],
   },
   {
     id: "in-app-notifications",
@@ -477,13 +485,13 @@ const SETTINGS_SEARCH_ITEMS = [
     title: msg("Response streaming"),
     to: "/settings/threads",
     scope: "project-defaults",
-    searchTerms: [msg("output token paragraph buffered wait turn legacy")],
+    searchTerms: [msg("Text generation"), msg("output token paragraph buffered wait turn legacy")],
   },
   {
     id: "auto-resume-limited-threads",
     title: msg("Resume after usage limits"),
     to: "/settings/threads",
-    searchTerms: [msg("usage quota rate limit reset recover continue")],
+    searchTerms: [msg("Usage limits"), msg("usage quota rate limit reset recover continue")],
   },
   {
     id: "snooze-options",
@@ -503,7 +511,11 @@ const SETTINGS_SEARCH_ITEMS = [
     id: "auto-mark-done-merged-threads",
     title: msg("Automatically mark merged threads as Done"),
     to: "/settings/threads",
-    searchTerms: ["auto-mark-done", msg("pull request merge closed automatically sidebar")],
+    searchTerms: [
+      msg("Auto-mark as Done"),
+      "auto-mark-done",
+      msg("pull request merge closed automatically sidebar"),
+    ],
     requiresThreadAutoMarkDone: true,
     scope: "project-defaults",
   },
@@ -511,7 +523,11 @@ const SETTINGS_SEARCH_ITEMS = [
     id: "auto-mark-done-inactive-threads",
     title: msg("Automatically mark inactive threads as Done"),
     to: "/settings/threads",
-    searchTerms: ["auto-mark-done", msg("sidebar inactivity days no activity automatically")],
+    searchTerms: [
+      msg("Auto-mark as Done"),
+      "auto-mark-done",
+      msg("sidebar inactivity days no activity automatically"),
+    ],
     requiresThreadAutoMarkDone: true,
     scope: "project-defaults",
   },
@@ -520,7 +536,11 @@ const SETTINGS_SEARCH_ITEMS = [
     title: msg("Keep threads with an open PR"),
     to: "/settings/threads",
     targetId: "auto-mark-done-inactive-threads",
-    searchTerms: ["auto-mark-done", msg("pull request review inactivity sidebar")],
+    searchTerms: [
+      msg("Auto-mark as Done"),
+      "auto-mark-done",
+      msg("pull request review inactivity sidebar"),
+    ],
     requiresThreadAutoMarkDone: true,
     scope: "project-defaults",
   },
@@ -529,7 +549,11 @@ const SETTINGS_SEARCH_ITEMS = [
     title: msg("Days of inactivity before marking Done"),
     to: "/settings/threads",
     targetId: "auto-mark-done-inactive-threads",
-    searchTerms: ["auto-mark-done", msg("thread timeout activity sidebar")],
+    searchTerms: [
+      msg("Auto-mark as Done"),
+      "auto-mark-done",
+      msg("thread timeout activity sidebar"),
+    ],
     requiresThreadAutoMarkDone: true,
     scope: "project-defaults",
   },
@@ -640,6 +664,12 @@ const SETTINGS_SEARCH_ITEMS = [
     desktopOnly: true,
   },
   {
+    id: "fold-background-updates",
+    title: msg("Fold background updates"),
+    to: "/settings/labs",
+    searchTerms: [msg("beta collapse hide subagent review pull request watch status replies chat")],
+  },
+  {
     id: "delete-old-tool-calls",
     title: msg("Delete old tool calls"),
     to: "/settings/labs",
@@ -696,6 +726,12 @@ const SETTINGS_SEARCH_ITEMS = [
         "proactive automatically open subagents agents diff pull request pr right panel agent completion",
       ),
     ],
+  },
+  {
+    id: "shared-threads",
+    title: msg("Shared threads"),
+    to: "/settings/access",
+    searchTerms: [msg("guest link stop sharing revoke end access")],
   },
   {
     id: "default-diff-file-state",
@@ -795,6 +831,7 @@ const SETTINGS_SEARCH_ITEMS = [
     title: msg("Language"),
     to: "/settings/general",
     searchTerms: [
+      msg("Language & time"),
       msg(
         "locale translation english deutsch german español spanish français french português portuguese brasil brazilian chinese 中文 japanese 日本語 korean 한국어 russian русский swedish svenska sprache idioma langue 语言 言語 언어 язык",
       ),
@@ -806,6 +843,7 @@ const SETTINGS_SEARCH_ITEMS = [
     title: msg("Time format"),
     to: "/settings/general",
     searchTerms: [
+      msg("Language & time"),
       msg("timestamp clock locale system browser os 12 hour 24 hour"),
       msg("System default"),
       msg("12-hour"),
@@ -817,14 +855,20 @@ const SETTINGS_SEARCH_ITEMS = [
     title: msg("Text generation model"),
     to: "/settings/threads",
     scope: "project-defaults",
-    searchTerms: [msg("generated thread titles source control content default provider")],
+    searchTerms: [
+      msg("Text generation"),
+      msg("generated thread titles source control content default provider"),
+    ],
   },
   {
     id: "thread-title-instructions",
     title: msg("Thread title instructions"),
     to: "/settings/threads",
     scope: "project-defaults",
-    searchTerms: [msg("generated thread titles prompt custom style naming rename regenerate")],
+    searchTerms: [
+      msg("Text generation"),
+      msg("generated thread titles prompt custom style naming rename regenerate"),
+    ],
   },
   {
     id: "voice-transcription-destination",
@@ -861,6 +905,11 @@ const SETTINGS_SEARCH_ITEMS = [
     title: msg("Transcription language"),
     to: "/settings/voice",
     searchTerms: [msg("speech voice translate english auto detect")],
+  },
+  {
+    id: "speech-translate-to-english",
+    title: msg("Translate to English"),
+    to: "/settings/voice",
   },
   {
     id: "speech-dictionary",
@@ -935,7 +984,12 @@ const SETTINGS_SEARCH_ITEMS = [
     id: "speech-hardware",
     title: msg("Transcription hardware and model unloading"),
     to: "/settings/voice",
-    searchTerms: [msg("speech voice stt advanced gpu cpu acceleration memory unload idle")],
+    searchTerms: [
+      msg("Unload model"),
+      msg("Model memory"),
+      msg("Unload now"),
+      msg("speech voice stt advanced gpu cpu acceleration memory unload idle"),
+    ],
   },
   {
     id: "speech-streaming",
@@ -959,6 +1013,16 @@ const SETTINGS_SEARCH_ITEMS = [
     searchTerms: [msg("test voice speech model transcription recognition")],
   },
   {
+    id: "keep-running-in-tray",
+    title: msg("Keep running in tray"),
+    to: "/settings/labs",
+    searchTerms: [
+      msg("beta system tray background close window minimize hide server agents remote"),
+    ],
+    desktopOnly: true,
+    nonMacOnly: true,
+  },
+  {
     id: "prompt-suggestions",
     title: msg("Suggest next prompt"),
     to: "/settings/threads",
@@ -974,6 +1038,7 @@ const SETTINGS_SEARCH_ITEMS = [
     title: msg("Open subagents and side chats in"),
     to: "/settings/chat",
     searchTerms: [
+      msg("Subagents and side chats"),
       msg(
         "subagent side chat linked thread click right panel side panel main view command ctrl middle click",
       ),
@@ -1045,6 +1110,8 @@ const SETTINGS_SEARCH_ITEMS = [
     title: msg("Diagnostics"),
     to: "/settings/maintenance",
     searchTerms: [
+      msg("Trace Diagnostics"),
+      msg("Span Logs"),
       msg("logs traces processes resource history failures spans cpu memory"),
       msg("Live Processes"),
       msg("Latest Failures"),
@@ -1069,6 +1136,10 @@ const SETTINGS_SEARCH_ITEMS = [
     title: msg("Project overview"),
     to: "/settings/projects",
     searchTerms: [
+      msg("Project icon"),
+      msg("Checkouts"),
+      msg("Archive"),
+      msg({ context: "verb, archives a project" })`Archive`,
       msg("Pin"),
       msg("Pinned projects come first in project pickers."),
       msg("name icon emoji image checkout remove delete"),
@@ -1154,7 +1225,11 @@ const SETTINGS_SEARCH_ITEMS = [
     id: "code-font",
     title: msg("Code font"),
     to: "/settings/appearance",
-    searchTerms: [msg("typography family size monospace code blocks diffs file previews")],
+    searchTerms: [
+      msg("Typography"),
+      msg("Monospace font"),
+      msg("typography family size monospace code blocks diffs file previews"),
+    ],
   },
   {
     id: "terminal-font",
@@ -1195,16 +1270,25 @@ const SETTINGS_SEARCH_ITEMS = [
     title: msg("Providers"),
     to: "/settings/providers",
     searchTerms: [
+      msg("Show in Usage"),
+      msg("Native sessions"),
+      msg({ context: "settings field, the program a provider runs" })`Command`,
+      msg("Display name"),
       msg("ChatGPT account"),
+      msg("ChatGPT usage"),
+      msg("Installation"),
+      msg("Launch settings"),
+      msg("Config folder"),
+      msg("Account folder"),
       "agents cli codex claude cursor grok fx kiro opencode github copilot antigravity google sign in sign out install subscription instances authentication api key models configuration binary path config directory codex_home shadow home endpoint arguments environment variables display name accent color custom favorite hidden auto compact native sessions import resume",
     ],
   },
   {
     id: "usage-providers",
-    title: msg("Usage providers"),
+    title: msg("Usage sources"),
     to: "/settings/providers",
     searchTerms: [
-      "HTTP usage sources CLIProxyAPI CLI proxy hub quota subscription limits management key add remove",
+      "HTTP usage providers CLIProxyAPI CLI proxy hub HTTP quota subscription limits management key bearer token add edit remove",
     ],
     providerSettingsOnly: true,
   },
@@ -1256,8 +1340,9 @@ const SETTINGS_SEARCH_ITEMS = [
     to: "/settings/browser",
     scope: "project-defaults",
     searchTerms: [
+      msg("Claude in Chrome extension"),
+      msg("Agent access"),
       msg("allow disable enable open drive preview tools sessions project override"),
-      "Claude in Chrome extension",
     ],
   },
   {
@@ -1293,7 +1378,6 @@ const SETTINGS_SEARCH_ITEMS = [
     id: "browser-profiles",
     title: msg("Browser profiles"),
     to: "/settings/browser",
-    searchTerms: [msg("Browsing")],
   },
   {
     id: "browser-default-profile",
@@ -1344,7 +1428,10 @@ const SETTINGS_SEARCH_ITEMS = [
     id: "browser-search-engine",
     title: msg("Search engine"),
     to: "/settings/browser",
-    searchTerms: [msg("address bar duckduckgo google bing brave kagi ecosia custom url")],
+    searchTerms: [
+      msg("Custom search URL"),
+      msg("address bar duckduckgo google bing brave kagi ecosia custom url"),
+    ],
   },
   {
     id: "pull-request-links-open-in-app",
@@ -1421,6 +1508,8 @@ const SETTINGS_SEARCH_ITEMS = [
     title: msg("Worktree branch naming"),
     to: "/settings/worktrees",
     searchTerms: [
+      msg("Branch prefix"),
+      msg("Branch naming instructions"),
       msg("Branches"),
       msg(
         "static repository name semantic prefix custom prompt instructions feat fix refactor chore",
@@ -1435,7 +1524,6 @@ const SETTINGS_SEARCH_ITEMS = [
     title: msg("Commit and pull request writing"),
     to: "/settings/source-control",
     searchTerms: [
-      msg("Commits & pull requests"),
       msg(
         "repository conventions conventional commits custom instructions commit messages change pr pull request merge request titles descriptions body style prompt write my own",
       ),
@@ -1448,7 +1536,6 @@ const SETTINGS_SEARCH_ITEMS = [
     title: msg("Follow pull request templates"),
     to: "/settings/source-control",
     searchTerms: [
-      msg("Commits & pull requests"),
       msg("repository pr pull request merge request change request description structure"),
     ],
     environmentOnly: true,
@@ -1459,7 +1546,6 @@ const SETTINGS_SEARCH_ITEMS = [
     title: msg("Source control writer model"),
     to: "/settings/source-control",
     searchTerms: [
-      msg("Commits & pull requests"),
       msg("override generated commit change request pr titles descriptions branch bookmark"),
     ],
     environmentOnly: true,
@@ -1469,10 +1555,7 @@ const SETTINGS_SEARCH_ITEMS = [
     id: "review-guides",
     title: msg("Review guides (beta)"),
     to: "/settings/source-control",
-    searchTerms: [
-      msg("Commits & pull requests"),
-      msg("pull request pr guided review guide tour beta experimental"),
-    ],
+    searchTerms: [msg("pull request pr guided review guide tour beta experimental")],
     environmentOnly: true,
   },
   {
@@ -1664,7 +1747,227 @@ const SETTINGS_SEARCH_ITEMS = [
   },
 ] as const satisfies ReadonlyArray<SettingsSearchItem>;
 
-export type SettingsSearchItemId = (typeof SETTINGS_SEARCH_ITEMS)[number]["id"];
+export type SettingsSearchItemId = (typeof SETTINGS_ROWS)[number]["id"];
+
+// Panels take their section headings from here, so search finds each row by the heading shown above it.
+const SETTINGS_SUBSECTIONS = {
+  notifications: {
+    title: msg("Notifications"),
+    rows: ["thread-notifications", "notifications-only-when-needed", "in-app-notifications"],
+  },
+  sidebar: {
+    title: msg("Sidebar"),
+    rows: ["navigation-entries", "project-grouping", "project-order", "thread-grouping"],
+  },
+  confirmations: {
+    title: msg("Confirmations"),
+    rows: [
+      "unpin-confirmation",
+      "archive-confirmation",
+      "delete-confirmation",
+      "terminal-close-confirmation",
+    ],
+  },
+  display: { title: msg("Language & time"), rows: ["language", "time-format"] },
+  composer: {
+    title: msg("Composer"),
+    rows: [
+      "composer-rich-text",
+      "send-shortcut",
+      "resize-image-attachments",
+      "skills-in-slash-menu",
+      "follow-up-behavior",
+      "share-links",
+    ],
+  },
+  "file-links": { title: msg("File links"), rows: ["file-link-open-target"] },
+  activity: { title: msg("Activity"), rows: ["tool-call-visibility", "remembered-tool-approvals"] },
+  "screen-reader": {
+    title: msg("Screen reader"),
+    rows: ["screen-reader-announcements", "screen-reader-window-title"],
+  },
+  "new-projects": {
+    title: msg("New projects"),
+    rows: ["add-project-starts-in", "ghq-clone-layout", "start-from-origin", "worktree-submodules"],
+  },
+  "limited-threads": {
+    title: msg("Usage limits"),
+    rows: ["auto-resume-limited-threads", "snooze-limited-threads"],
+  },
+  "auto-mark-done": {
+    title: msg("Auto-mark as Done"),
+    rows: [
+      "auto-mark-done-merged-threads",
+      "auto-mark-done-inactive-threads",
+      "days-before-auto-mark-done",
+      "auto-mark-done-keep-pull-requests",
+    ],
+  },
+  "text-generation": {
+    title: msg("Text generation"),
+    rows: [
+      "text-generation-model",
+      "prompt-suggestions",
+      "thread-title-instructions",
+      "response-streaming",
+    ],
+  },
+  updates: {
+    title: msg("Updates"),
+    rows: ["provider-update-checks", "continue-threads-after-server-update"],
+  },
+  background: {
+    title: msg("Background activity"),
+    rows: ["background-activity", "keep-awake-while-agents-work", "git-fetch-interval"],
+  },
+  "diagnostics-section": { title: msg("Troubleshooting"), rows: ["diagnostics"] },
+  browser: {
+    title: msg("Browsing"),
+    rows: [
+      "browser-profiles",
+      "browser-default-profile",
+      "browser-link-target",
+      "browser-search-engine",
+      "browser-default-viewport",
+      "browser-default-zoom",
+      "browser-default-appearance",
+      "browser-agent-open-target",
+    ],
+  },
+  "browser-recordings": {
+    title: msg("Recordings"),
+    rows: ["browser-recording-frame-rate", "browser-recording-input"],
+  },
+  "source-control-text-generation": {
+    title: msg("Commits & pull requests"),
+    rows: [
+      "source-control-writing-style",
+      "review-guides",
+      "review-guide-model",
+      "review-guide-instructions",
+      "follow-change-request-templates",
+      "source-control-writer-model",
+    ],
+  },
+  "source-control-defaults": {
+    title: msg("Repositories"),
+    rows: ["automatic-pull", "remove-agent-credits-on-merge", "pull-request-merge-method"],
+  },
+  "project-defaults": {
+    title: msg("New threads"),
+    rows: [
+      "project-defaults",
+      "default-model",
+      "fallback-model",
+      "new-threads",
+      "default-permissions",
+    ],
+  },
+  "providers-advanced": {
+    title: msg("Advanced"),
+    rows: ["provider-auto-update", "provider-health-check-interval", "claude-idle-compaction"],
+  },
+  "device-sources": {
+    title: msg("Device sources"),
+    rows: ["device-platform-support", "device-hosts"],
+  },
+  appearance: { title: msg("Colors & themes"), rows: ["color-scheme", "theme"] },
+  "appearance-interface": {
+    title: msg("Interface"),
+    rows: [
+      "setting-appearance-contrast",
+      "setting-glass-opacity",
+      "chat-width",
+      "html-preview-width",
+      "thread-details-items",
+      "sidebar-row-layout",
+      "math-rendering",
+      "side-thread-open-target",
+    ],
+  },
+  typography: {
+    title: msg("Typography"),
+    rows: [
+      "interface-font",
+      "prompt-font",
+      "code-font",
+      "terminal-font",
+      "word-wrap",
+      "font-smoothing",
+    ],
+  },
+  "voice-transcription": {
+    title: msg("Transcription"),
+    rows: [
+      "voice-transcription-destination",
+      "speech-language",
+      "speech-dictionary",
+      "speech-post-processing",
+      "voice-microphone",
+      "microphone-test",
+      "dictation-shortcut-mode",
+      "speech-translate-to-english",
+      "speech-silence-filtering",
+      "remove-filler-words",
+      "speech-streaming",
+      "speech-hardware",
+      "speech-models",
+      "transcription-test",
+      "speech-project-dictionary",
+      "speech-post-processing-model",
+      "speech-correction-word",
+      "voice-keep-microphone-warm",
+    ],
+  },
+  "this-app": { title: msg("This app"), rows: ["local-environment"] },
+  beta: {
+    title: msg("Beta"),
+    rows: [
+      "thread-groups",
+      "thread-group-tint",
+      "broadcast-mode",
+      "thread-popout-windows",
+      "fold-background-updates",
+      "workflows-beta",
+      "workflow-skipped-runs",
+      "background-compaction-beta",
+      "worktree-fast-checkout",
+      "keep-running-in-tray",
+      "delete-old-tool-calls",
+    ],
+  },
+  about: {
+    title: msg("App"),
+    rows: ["app-version", "update-track", "cli-command", "mobile-app", "welcome-page"],
+  },
+  "opening-threads": { title: msg("Opening threads"), rows: ["open-threads-at-last-user-message"] },
+  diffs: {
+    title: msg("Diffs"),
+    rows: ["diff-color-scheme", "default-diff-file-state", "hide-whitespace-changes"],
+  },
+  "pull-requests": { title: msg("Pull requests"), rows: ["proactive-panels"] },
+  snooze: { title: msg("Snooze"), rows: ["snooze-options"] },
+  legal: { title: msg("Legal"), rows: ["privacy-policy", "open-source-licenses"] },
+} satisfies Record<string, { title: string | Msg; rows: SettingsSearchItemId[] }>;
+
+export function useSettingsSubsection() {
+  const m = useMessages();
+  return (id: keyof typeof SETTINGS_SUBSECTIONS) => ({
+    id,
+    title: m(SETTINGS_SUBSECTIONS[id].title),
+  });
+}
+
+const headingByRow = new Map<string, string | Msg>(
+  Object.values(SETTINGS_SUBSECTIONS).flatMap(({ title, rows }) =>
+    rows.map((id) => [id, title] as const),
+  ),
+);
+
+const SETTINGS_SEARCH_ITEMS = SETTINGS_ROWS.map((item: SettingsSearchItem) => {
+  const heading = headingByRow.get(item.id);
+  return heading ? { ...item, searchTerms: [heading, ...(item.searchTerms ?? [])] } : item;
+});
 
 const SEARCH_ITEMS_BY_ID = new Map(SETTINGS_SEARCH_ITEMS.map((item) => [item.id, item] as const));
 
@@ -1844,6 +2147,7 @@ export function settingsForThisPlatform(
       isSettingsSectionAvailable(item.to) &&
       (isElectron || item.desktopOnly !== true) &&
       (!item.macOnly || isMacPlatform(platform)) &&
+      (!item.nonMacOnly || !isMacPlatform(platform)) &&
       (!item.windowsOnly || isWindowsPlatform(platform)),
   );
 }
@@ -1888,7 +2192,7 @@ export function searchSettings(
       const fields = [
         ...titles,
         ...keywords,
-        normalizeSearchText(SETTINGS_SECTION_LABELS[item.to]),
+        normalizeSearchText(mSource(SETTINGS_SECTION_LABELS[item.to])),
         normalizeSearchText(translate(SETTINGS_SECTION_LABELS[item.to])),
       ];
       if (!queryTokens.every((token) => fields.some((field) => field.includes(token)))) return [];

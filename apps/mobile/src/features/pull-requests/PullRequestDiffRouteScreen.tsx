@@ -250,7 +250,7 @@ function PullRequestFileRouteContent({ route }: PullRequestFileRouteProps) {
       ),
     );
   const focus =
-    route.params.focus ??
+    (jumpPath === route.params.path ? route.params.focus : undefined) ??
     (range
       ? {
           side: range.side === "left" ? ("old" as const) : ("new" as const),

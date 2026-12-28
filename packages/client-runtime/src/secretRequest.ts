@@ -7,13 +7,17 @@ import {
 } from "@supaterm/contracts/secretRequest";
 import type { ServerConfig } from "@supaterm/contracts/server";
 import type { ServerSettings } from "@supaterm/contracts/settings";
-import { isSecretReference } from "@supaterm/contracts/settingsSecretValue";
+import {
+  isSecretReference,
+  type SettingsSecretValue,
+} from "@supaterm/contracts/settingsSecretValue";
 import { builtInSecretProviderDefinitions } from "@supaterm/secret-provider-definitions/registry";
 import {
   formatComposerContextHref,
   markdownLinkExclusionRanges,
   toComposerContextId,
 } from "@supaterm/shared/composerContextReferences";
+import { textDirection, type TextDirection } from "@supaterm/shared/textDirection";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import { mSource, msg, type Msg } from "gt-i18n";
@@ -39,6 +43,8 @@ export interface SecretRequestInput {
   /** Key in the card's values: the field name, or "" for a request without fields. */
   readonly key: string;
   readonly label: string;
+  /** Read from the agent's own words: "(optional)" would count towards the interface language. */
+  readonly labelDirection: TextDirection | undefined;
   readonly placeholder: string;
   readonly masked: boolean;
   /** May be left empty. */
@@ -54,6 +60,7 @@ export function secretRequestInputs(
       {
         key: "",
         label: item.label,
+        labelDirection: textDirection(item.label),
         placeholder: item.placeholder ?? resolve(SECRET_REQUEST_DEFAULT_PLACEHOLDER),
         masked: true,
         optional: false,
@@ -65,6 +72,7 @@ export function secretRequestInputs(
     return {
       key: field.name,
       label: optional ? resolve(msg`${{ label: field.label }} (optional)`) : field.label,
+      labelDirection: textDirection(field.label),
       placeholder: "",
       masked: field.secret !== false,
       optional,
@@ -374,6 +382,59 @@ export function secretSettingDraftValue(
   const source = sources.find((candidate) => candidate.id === draft.sourceId);
   return source && secretRequestReference(source, draft.text);
 }
+
+interface SavedSecret {
+  readonly url: string;
+  readonly secret: SettingsSecretValue;
+}
+
+/** What a form sends for an entry's secret, which is bound to the entry's address. */
+export interface SecretForUrl {
+  readonly value: SettingsSecretValue;
+  /** A stored value is kept unless another is entered. */
+  readonly stored: boolean;
+  /** A secret is saved for another address, so it isn't sent to this one. */
+  readonly leftBehind: boolean;
+  /** `entered` is the saved reference, which the server would clear. */
+  readonly refused: boolean;
+}
+
+/**
+ * The secret to send when an entry is saved with `url`, given what was entered in its form. The
+ * server sends a saved secret only to the address it was saved for and clears it when that
+ * changes, so the form asks again instead of losing it silently.
+ */
+export function secretForUrl(
+  saved: SavedSecret | null,
+  url: string,
+  entered: SettingsSecretValue,
+): SecretForUrl {
+  const moved = saved !== null && saved.url !== url;
+  // A stored value arrives as a marker, and sending the marker back keeps it.
+  const kept = saved !== null && !moved && typeof saved.secret === "string" ? saved.secret : "";
+  return {
+    value: entered === "" ? kept : entered,
+    stored: kept !== "",
+    leftBehind: moved && saved.secret !== "",
+    refused:
+      moved &&
+      isSecretReference(entered) &&
+      isSecretReference(saved.secret) &&
+      entered.provider === saved.secret.provider &&
+      entered.reference === saved.secret.reference,
+  };
+}
+
+/**
+ * `secretForUrl` for a form that saves to several environments. It can't show the reference each
+ * one has, so entering nothing keeps that too.
+ */
+export const secretForUrlOrSaved = (
+  saved: SavedSecret | null,
+  url: string,
+  entered: SettingsSecretValue,
+): SecretForUrl =>
+  secretForUrl(saved, url, entered === "" && saved?.url === url ? saved.secret : entered);
 
 export type SecretRequestReply =
   /** Keyed by `SecretRequestInput.key`. */

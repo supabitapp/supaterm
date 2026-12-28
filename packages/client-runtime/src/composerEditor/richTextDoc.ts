@@ -1,9 +1,11 @@
 import type { Node as ProseMirrorNode } from "@tiptap/pm/model";
+import { isClosingFence, parseOpeningFence } from "./codeFence.ts";
 import { splitPromptIntoComposerSegments } from "./mentions.ts";
 import {
   parseInlineMarkdown,
   MARK_NESTING_ORDER,
   MARK_TO_TIPTAP,
+  RULE_LINE,
   type RichTextMark,
 } from "./richText.ts";
 import { composerMathRanges } from "@supaterm/shared/composerInlineTokens";
@@ -71,25 +73,28 @@ function parseTaskPrefix(head: string): { prefix: TaskLinePrefix; markerLength: 
   };
 }
 
-export function parseOpeningFence(line: string): { fence: string; language: string } | null {
-  const match = /^(`{3,}|~{3,})([^\n]*)$/.exec(line);
-  if (!match) return null;
-  const fence = match[1]!;
-  const language = match[2]!;
-  if (fence.startsWith("`") && language.includes("`")) return null;
-  return { fence, language };
-}
-
-export function isClosingFence(line: string, fence: string): boolean {
-  const match = /^(`{3,}|~{3,})[ \t]*\r?$/.exec(line);
-  if (!match) return false;
-  const run = match[1]!;
-  return run[0] === fence[0] && run.length >= fence.length;
-}
-
 type ListLinePrefix =
   | ({ kind: "task" } & TaskLinePrefix)
   | { kind: "bullet" | "ordered"; indent: string; marker: string; space: string };
+
+export function trackDiffHunk() {
+  // Context consumes a line from both ranges. Additions and deletions consume one.
+  let remaining = 0;
+  const consume = (line: string) => {
+    const header = /^@@ -\d+(?:,(\d+))? \+\d+(?:,(\d+))? @@(?: |$)/.exec(line);
+    if (header) remaining = Number(header[1] ?? 1) + Number(header[2] ?? 1);
+    else if (remaining <= 0) return false;
+    else if (line.startsWith(" ")) remaining -= 2;
+    else if (/^[+-]/.test(line)) remaining -= 1;
+    else if (!line.startsWith("\\ ")) remaining = -1;
+    return remaining >= 0;
+  };
+  return (source: string) => {
+    if (!source.includes("\n")) return consume(source);
+    // Editable math can hold several patch lines in a single paragraph.
+    return source.split("\n").every(consume);
+  };
+}
 
 export function parseListPrefix(
   line: string,
@@ -325,13 +330,15 @@ export function buildTiptapContent(
     | { quote: { prefix: string; inline: InlineJson[] } }
     | { line: DocLine }
   )[] = [];
-  const restoreSources = (line: string) =>
-    line.split(sentinel).reduce((joined, piece, index) => {
-      if (index === 0) return piece;
-      atomIndex += 1;
-      return joined + atomSources[atomIndex - 1]! + piece;
-    }, "");
+  const restoreSources = (line: string, advance = true) => {
+    if (!line.includes(sentinel)) return line;
+    let cursor = atomIndex;
+    const source = line.replaceAll(sentinel, () => atomSources[cursor++]!);
+    if (advance) atomIndex = cursor;
+    return source;
+  };
 
+  const inHunk = trackDiffHunk();
   for (let index = 0; index < sourceLines.length; index += 1) {
     const line = sourceLines[index]!;
     if (index === 0 && literal) {
@@ -340,9 +347,13 @@ export function buildTiptapContent(
       });
       continue;
     }
+    if (blockSyntax && inHunk(restoreSources(line, false))) {
+      entries.push({ line: { list: null, inline: buildInline(line) } });
+      continue;
+    }
     const opening = blockSyntax ? parseOpeningFence(line) : null;
     if (!opening) {
-      if (blockSyntax && /^([-*_])(?:[ \t]*\1){2,}[ \t]*\r?$/.test(line)) {
+      if (blockSyntax && RULE_LINE.test(line)) {
         entries.push({ rule: line });
         continue;
       }

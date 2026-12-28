@@ -32,7 +32,7 @@ import type {
 } from "@supaterm/contracts/orchestrationV2";
 import { ProviderInstanceId } from "@supaterm/contracts/providerInstance";
 import { onTestFinished, vi } from "vite-plus/test";
-import { rememberedModelOptions, rememberModelOptions } from "./use-model-option-memory";
+import { withRememberedModelOptions, rememberModelOptions } from "./use-model-option-memory";
 
 import { buildIncomingShareDraft } from "../features/sharing/incoming-share-model";
 import { composerContextSendBlockReason } from "../lib/composerContext";
@@ -188,7 +188,10 @@ import "../lib/composerImages";
 import { formatComposerContextReference } from "@supaterm/shared/composerContextReferences";
 import { appAtomRegistry } from "./atom-registry";
 import { startComposerDraftOperation } from "./composerDraftOperations";
-import { moveQuestionAttachmentsToThread } from "./question-attachment-preparation";
+import {
+  appendUnsentQuestionAttachments,
+  moveQuestionAttachmentsToThread,
+} from "./question-attachment-preparation";
 import { threadOutboxManager } from "./thread-outbox";
 import {
   appendComposerDraftAttachments,
@@ -876,6 +879,17 @@ describe("mobile composer drafts", () => {
     await releaseUnusedComposerAttachmentFiles(images);
     expect(composerAttachmentCleanupMocks.remove).not.toHaveBeenCalled();
 
+    // A stopped question has nowhere else to keep them, so they go past the caps.
+    expect(appendUnsentQuestionAttachments(threadKey, images, { uncapped: true })).toEqual({
+      rejected: 0,
+      duplicates: [],
+    });
+    expect(getComposerDraftSnapshot(threadKey).attachments).toEqual(images);
+
+    appAtomRegistry.set(composerDraftsAtom, {
+      [threadKey]: thread,
+      [questionKey]: { text: "", attachments: images },
+    });
     setComposerDraftText(threadKey, "");
     expect(moveQuestionAttachmentsToThread(questionKey, threadKey)).toBe(true);
     expect(getComposerDraftSnapshot(threadKey).attachments).toEqual(images);
@@ -1667,16 +1681,36 @@ describe("mobile composer drafts", () => {
     await waitForComposerDraftsLoaded();
     const high = [{ id: "reasoningEffort", value: "high" }];
     const low = [{ id: "reasoningEffort", value: "low" }];
-    rememberModelOptions("codex", "gpt-first", high);
-    rememberModelOptions("codex", "gpt-second", low);
+    rememberModelOptions({
+      instanceId: ProviderInstanceId.make("codex"),
+      model: "gpt-first",
+      options: high,
+    });
+    rememberModelOptions({
+      instanceId: ProviderInstanceId.make("codex"),
+      model: "gpt-second",
+      options: low,
+    });
     await vi.advanceTimersByTimeAsync(200);
 
     resetComposerDraftsLoadState();
     appAtomRegistry.set(modelOptionMemoryAtom, {});
     await waitForComposerDraftsLoaded();
 
-    expect(rememberedModelOptions("codex", "gpt-first")).toEqual(high);
-    expect(rememberedModelOptions("codex", "gpt-second")).toEqual(low);
+    expect(
+      withRememberedModelOptions({
+        instanceId: ProviderInstanceId.make("codex"),
+        model: "gpt-first",
+        options: [],
+      }).options,
+    ).toEqual(high);
+    expect(
+      withRememberedModelOptions({
+        instanceId: ProviderInstanceId.make("codex"),
+        model: "gpt-second",
+        options: [],
+      }).options,
+    ).toEqual(low);
   });
 
   it("waits for hydration before persisting the latest composer state", async () => {

@@ -14,6 +14,12 @@ Change an entry when the maintainer decides otherwise, and record the deciding P
 
 ## Never
 
+### yearly-recap
+
+- paths: `**/wrapped/**`, `**/Wrapped*`, `**/wrapped*`
+- reason: The maintainer declined the 2026 recap, share cards and rankings in the sweep through `509e99572d`.
+- revisit: A new recap proposal.
+
 ### mobile-nitro
 
 - paths: `apps/mobile-nitro/**`
@@ -122,6 +128,12 @@ Change an entry when the maintainer decides otherwise, and record the deciding P
 - revisit: The maintainer asks for them.
 
 ## Fork designs
+
+### encrypted-peer-links
+
+- paths: `apps/server/src/**/PeerLinks.ts`, `apps/server/src/**/PeerLinks.test.ts`
+- reason: Keep the existing transport checks for machine credentials. A private IPv4 address alone does not establish a secure link. The maintainer confirmed this in the sweep through `509e99572d`.
+- revisit: The machine-link transport or trust model changes.
 
 ### workflows-web
 

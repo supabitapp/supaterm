@@ -626,7 +626,7 @@ function ServerSettingsDetail(props: { readonly page: SettingsPage }) {
                           "fastWorktreeCheckout",
                           projectSelected
                             ? gt`Environment-wide setting. Select All projects to change it.`
-                            : gt`On a Mac, clone new worktrees from a cache on the same volume. Supaterm falls back to Git when needed. Turning this off deletes the cache.`,
+                            : gt`On Windows and Linux, prepares a new thread’s worktree while you type. If you don’t send, it’s deleted after five minutes. On a Mac, clones new worktrees from a cached checkout, which is deleted when you turn this off.`,
                         )}
                         value={uniform("fastWorktreeCheckout")}
                         disabled={disabledFor("fastWorktreeCheckout")}

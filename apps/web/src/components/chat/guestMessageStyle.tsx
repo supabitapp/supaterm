@@ -23,5 +23,5 @@ export function useGuestAuthor(id: GuestMessageId | undefined): string {
 
 /** The author above such a message, where "Sent by Supaterm" sits for server messages. */
 export function GuestMessageName(props: { readonly id: GuestMessageId | undefined }) {
-  return <p className="me-1 text-2xs text-guest-foreground">{useGuestAuthor(props.id)}</p>;
+  return <p className="relative me-1 text-2xs text-guest-foreground">{useGuestAuthor(props.id)}</p>;
 }

@@ -1,5 +1,5 @@
 import type { VcsRef } from "@supaterm/contracts/git";
-import { refSearchMatches } from "@supaterm/shared/git";
+import { refSearchMatches, sanitizeNewRefName } from "@supaterm/shared/git";
 
 export interface BaseRefChoice {
   readonly id: string;
@@ -56,7 +56,7 @@ export function filterBaseRefChoices(
   choices: ReadonlyArray<BaseRefChoice>,
   query: string,
 ): ReadonlyArray<BaseRefChoice> {
-  const normalizedQuery = query.trim();
+  const normalizedQuery = sanitizeNewRefName(query);
   if (normalizedQuery.length === 0) return choices;
   return choices.filter(
     (choice) =>

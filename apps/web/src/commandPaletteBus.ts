@@ -7,6 +7,7 @@ import {
   dispatchCommandPalette,
   isCommandPaletteMounted,
   isCommandPalettePopupMounted,
+  useCommandPaletteStore,
 } from "./commandPaletteStore";
 import { focusedThreadPopout } from "./threadPopoutStore";
 
@@ -52,5 +53,8 @@ export function openCommandPalette(detail: CommandPaletteOpenDetail = {}): void 
 
 /** True while the palette popup is on screen, including its closing animation. */
 export function isCommandPaletteOpen(view?: Window): boolean {
-  return (view === undefined || view === window) && isCommandPalettePopupMounted();
+  return (
+    (view === undefined || view === window) &&
+    (useCommandPaletteStore.getState().open || isCommandPalettePopupMounted())
+  );
 }

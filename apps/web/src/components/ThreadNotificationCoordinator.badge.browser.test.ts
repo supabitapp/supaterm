@@ -1,6 +1,6 @@
 import { WORKING_EXIT_GRACE_MS } from "@supaterm/client-runtime/state/thread-inbox";
 import type { AnyRouter } from "@tanstack/react-router";
-import { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import { EnvironmentId, ThreadId } from "@supaterm/contracts/baseSchemas";
 import * as DateTime from "effect/DateTime";
 import * as Option from "effect/Option";
 import * as Atom from "effect/reactivity/Atom";
@@ -102,6 +102,7 @@ vi.mock(import("../threadNotifications"), async (original) => ({
   setNotificationBadge: state.badge,
 }));
 
+import { useChatPaneStore } from "../chatPanes/store";
 import { useUiStateStore } from "../uiStateStore";
 import { startThreadNotifications } from "./ThreadNotificationCoordinator";
 
@@ -661,31 +662,32 @@ it("notifies only for threads in this tab's environment filter", async () => {
   });
 });
 
+const sideChat = (latestTurn: (typeof thread)["latestTurn"], hasPendingApprovals = false) => ({
+  status: "live",
+  snapshot: Option.some({
+    threads: [
+      toV2ThreadShell({ ...thread, id: "parent" }),
+      {
+        ...toV2ThreadShell({
+          ...thread,
+          id: "side-chat",
+          title: "Side question",
+          latestTurn,
+          hasPendingApprovals,
+        }),
+        lineage: {
+          rootThreadId: "parent",
+          parentThreadId: "parent",
+          relationshipToParent: "fork",
+          sideChat: true,
+        },
+      },
+    ],
+  }),
+});
+
 it("notifies when a side chat finishes", async () => {
   await using app = setup();
-  const sideChat = (latestTurn: (typeof thread)["latestTurn"], hasPendingApprovals = false) => ({
-    status: "live",
-    snapshot: Option.some({
-      threads: [
-        toV2ThreadShell({ ...thread, id: "parent" }),
-        {
-          ...toV2ThreadShell({
-            ...thread,
-            id: "side-chat",
-            title: "Side question",
-            latestTurn,
-            hasPendingApprovals,
-          }),
-          lineage: {
-            rootThreadId: "parent",
-            parentThreadId: "parent",
-            relationshipToParent: "fork",
-            sideChat: true,
-          },
-        },
-      ],
-    }),
-  });
   state.shells.set("one", sideChat(thread.latestTurn));
   app.start();
   using _timers = fakeTimers();
@@ -705,3 +707,78 @@ it("notifies when a side chat finishes", async () => {
     params: { environmentId: EnvironmentId.make("one"), threadId: "side-chat" },
   });
 });
+
+it.each([
+  ["completed", "Thread completed"],
+  ["error", "Thread failed"],
+])("notifies once when a finished side chat's follow-up is %s offline", async (result, title) => {
+  await using app = setup();
+  const firstTurn = { turnId: "first", state: result, completedAt: "2026-09-13T07:00:01.000Z" };
+  const first = sideChat(firstTurn);
+  const followUp = sideChat({
+    turnId: "follow-up",
+    state: result,
+    completedAt: "2026-09-13T07:05:00.000Z",
+  });
+  state.shells.set("one", sideChat(firstTurn, true));
+  app.start();
+  using _timers = fakeTimers();
+  // Closing a request that hid the first result must not announce it.
+  state.shells.set("one", first);
+  state.shells.set("one", { ...first, status: "cached" });
+  state.shells.set("one", followUp);
+  await vi.advanceTimersByTimeAsync(WORKING_EXIT_GRACE_MS);
+  expect(TestNotification.sent).toHaveLength(1);
+  state.shells.set("one", { ...followUp, status: "cached" });
+  state.shells.set("one", followUp);
+  expect(TestNotification.sent.map((sent) => sent.title)).toEqual([title]);
+});
+
+it.each(["macOS notification", "toast"])(
+  "closes a side chat's %s when it opens beside its parent",
+  async (surface) => {
+    await using app = setup();
+    using _bridge = stubGlobal("desktopBridge", {
+      getClientPlatform: () => "darwin",
+      onNotificationBadgeClear: () => () => {},
+      revealWindow: async () => {},
+    });
+    const parentRef = {
+      environmentId: EnvironmentId.make("one"),
+      threadId: ThreadId.make("parent"),
+    };
+    const initial = useChatPaneStore.getState();
+    await using cleanup = new AsyncDisposableStack();
+    cleanup.defer(() => {
+      useChatPaneStore.setState(initial, true);
+    });
+    state.inApp = true;
+    focused = surface === "toast";
+    state.toast.mockReturnValue("side-chat-toast");
+    state.shells.set("one", sideChat(thread.latestTurn));
+    app.start();
+    app.openThread("one", "elsewhere");
+    using _timers = fakeTimers();
+    state.shells.set(
+      "one",
+      sideChat({ turnId: "turn", state: "completed", completedAt: "2026-09-13T07:00:01.000Z" }),
+    );
+    const sent = () => (surface === "toast" ? state.toast.mock.calls : TestNotification.sent);
+    await vi.advanceTimersByTimeAsync(WORKING_EXIT_GRACE_MS);
+    expect(sent()).toHaveLength(1);
+
+    focused = true;
+    window.dispatchEvent(new Event("focus"));
+    app.openThread("one", "parent");
+    const size = { width: 1600, height: 900 };
+    initial.reconcileRoute({ kind: "server", threadRef: parentRef }, size);
+    initial.split(
+      useChatPaneStore.getState().layout!.focusedPaneId,
+      "right",
+      { kind: "server", threadRef: { ...parentRef, threadId: ThreadId.make("side-chat") } },
+      size,
+    );
+    if (surface === "toast") expect(state.closeToast).toHaveBeenCalledWith("side-chat-toast");
+    else expect(TestNotification.sent[0]!.close).toHaveBeenCalledOnce();
+  },
+);

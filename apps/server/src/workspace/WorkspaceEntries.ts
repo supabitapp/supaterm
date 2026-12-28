@@ -23,6 +23,7 @@ import type {
   ProjectSearchEntriesInput,
   ProjectSearchEntriesResult,
 } from "@supaterm/contracts/project";
+import { splitFilePathPosition } from "@supaterm/shared/fileLinks";
 import * as HostProcess from "@supaterm/shared/HostProcess";
 import {
   isExplicitRelativePath,
@@ -416,17 +417,18 @@ export const make = Effect.gen(function* () {
     const trimmed = query.trim();
     const hostPath = (yield* HostProcess.isWindows) ? trimmed.replaceAll("\\", "/") : trimmed;
     const relativePath = hostPath.replace(/^(?:\.\/)+/, "");
+    const isIndexed = (filePath: string) =>
+      indexed.some(
+        (entry) =>
+          entry.kind === "file" && (entry.path === filePath || entry.path.endsWith(`/${filePath}`)),
+      );
     if (
       !relativePath.includes("/") ||
       relativePath.endsWith("/") ||
       path.isAbsolute(relativePath) ||
       isWindowsAbsolutePath(relativePath) ||
       relativePath.split("/").some((segment) => segment === "..") ||
-      indexed.some(
-        (entry) =>
-          entry.kind === "file" &&
-          (entry.path === relativePath || entry.path.endsWith(`/${relativePath}`)),
-      )
+      isIndexed(relativePath)
     ) {
       return [];
     }
@@ -473,22 +475,31 @@ export const make = Effect.gen(function* () {
         const stat = await NodeFSP.stat(path.join(realCwd, candidate)).catch(() => null);
         return stat?.isFile() ? candidate : null;
       });
-    // A pasted workspace-relative path may already name the worktree. A checkout can also
-    // hold a directory of its own name, so a miss still searches inside each worktree.
-    if (
-      worktreeRoots.some((root) => relativePath.startsWith(`${root}/`)) &&
-      (yield* isFile(relativePath)) !== null
-    ) {
-      return [{ path: relativePath, kind: "file" } satisfies ProjectEntry];
+    const findFiles = Effect.fnUntraced(function* (filePath: string) {
+      // A pasted workspace-relative path may already name the worktree. A checkout can also
+      // hold a directory of its own name, so a miss still searches inside each worktree.
+      if (
+        worktreeRoots.some((root) => filePath.startsWith(`${root}/`)) &&
+        (yield* isFile(filePath)) !== null
+      ) {
+        return [{ path: filePath, kind: "file" } satisfies ProjectEntry];
+      }
+      const matches = yield* Effect.forEach(
+        worktreeRoots,
+        (root) => isFile(`${root}/${filePath}`),
+        { concurrency: "unbounded" },
+      );
+      return matches
+        .filter((candidate) => candidate !== null)
+        .map((candidate): ProjectEntry => ({ path: candidate, kind: "file" }));
+    });
+    const files = yield* findFiles(relativePath);
+    // A colon can be part of a filename, so `:line:column` is dropped only when that finds nothing.
+    const { path: unpositionedPath } = splitFilePathPosition(relativePath);
+    if (files.length > 0 || unpositionedPath === relativePath || isIndexed(unpositionedPath)) {
+      return files;
     }
-    const matches = yield* Effect.forEach(
-      worktreeRoots,
-      (root) => isFile(`${root}/${relativePath}`),
-      { concurrency: "unbounded" },
-    );
-    return matches
-      .filter((candidate) => candidate !== null)
-      .map((candidate): ProjectEntry => ({ path: candidate, kind: "file" }));
+    return yield* findFiles(unpositionedPath);
   });
 
   const searchContents: WorkspaceEntries["Service"]["searchContents"] = Effect.fn(

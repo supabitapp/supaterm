@@ -23,6 +23,7 @@ import { isModelPickerOpen } from "../modelPickerVisibility";
 import { isRightPanelOpen, selectActiveRightPanel, useRightPanelStore } from "../rightPanelStore";
 import { selectThreadTerminalUiState, useTerminalUiStateStore } from "../terminalUiStateStore";
 import { cn } from "../lib/utils";
+import { readPagePanelRef } from "../state/pagePanel";
 import { macosDesktopBridge } from "../lib/windowControlsOverlay";
 import { useClientSettings } from "../hooks/useSettings";
 import {
@@ -95,7 +96,10 @@ function readUsagePageOpen(router: AnyRouter) {
 
 function readRoutePanelsOpen(router: AnyRouter) {
   const routeThreadRef = resolveThreadRouteRef(router.state.matches.at(-1)?.params ?? {});
-  if (!routeThreadRef) return { terminalOpen: false, previewOpen: false, rightPanelOpen: false };
+  if (!routeThreadRef) {
+    const rightPanelOpen = isRightPanelOpen(readPagePanelRef(router.state.location.pathname));
+    return { terminalOpen: false, previewOpen: false, rightPanelOpen };
+  }
   return {
     terminalOpen: selectThreadTerminalUiState(
       useTerminalUiStateStore.getState().terminalUiStateByThreadKey,
@@ -301,7 +305,6 @@ export function AppSidebarLayout({
   showSidebar?: boolean;
 }) {
   const gt = useGT();
-  const sidebarArea = workspaceAreaProps("sidebar", 0, gt`Threads`);
   const [sidebarRouteReveal] = useState<SidebarRouteReveal>(() => ({
     observedKey: null,
     pendingKey: null,
@@ -333,6 +336,9 @@ export function AppSidebarLayout({
     "--panel-animation-duration": `${panelAnimationDurationMs}ms`,
     ...windowControlsInsetStyle,
   } as CSSProperties;
+  const threadsLabel = gt`Threads`;
+  const sidebarArea = workspaceAreaProps("sidebar", 0, threadsLabel);
+  const threadSidebar = <ThreadSidebar routeReveal={sidebarRouteReveal} />;
 
   return (
     <PanelAnimationSuppressionProvider value={panelAnimationsSuppressed}>
@@ -352,7 +358,7 @@ export function AppSidebarLayout({
             data-app-sidebar=""
             {...sidebarArea}
             role="navigation"
-            aria-label={gt`Threads`}
+            aria-label={threadsLabel}
             resizable={{
               defaultWidth: THREAD_SIDEBAR_DEFAULT_WIDTH,
               minWidth: sidebarMinimumWidth,
@@ -360,7 +366,7 @@ export function AppSidebarLayout({
             }}
             style={windowControlsInsetStyle}
           >
-            <ThreadSidebar routeReveal={sidebarRouteReveal} />
+            {threadSidebar}
           </Sidebar>
         ) : null}
         <SidebarInsetPanel minWidth={THREAD_MAIN_CONTENT_MIN_WIDTH} besideSidebar={showSidebar}>

@@ -161,7 +161,7 @@ export function AssistantSelectionToolbar({
           return;
         }
         // Focus moving to the action blurs the page, which clears its report. The quote stands.
-        if (toolbarRef.current?.contains(view.document.activeElement)) return;
+        if (!event.scrolled && toolbarRef.current?.contains(view.document.activeElement)) return;
         renderReportRef.current = null;
         setSelection(null);
       },
@@ -340,7 +340,7 @@ export function AssistantSelectionToolbar({
         scrolled.contains(frame) &&
         !viewport.contains(scrolled)
       ) {
-        actions.scrolled();
+        actions.scrolled(event);
       }
     };
     view.document.addEventListener("scroll", onOuterScroll, true);

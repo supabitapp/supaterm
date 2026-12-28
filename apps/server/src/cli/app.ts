@@ -29,6 +29,7 @@ import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
 import * as Argument from "effect/cli/Argument";
+import * as CliError from "effect/cli/CliError";
 import * as Command from "effect/cli/Command";
 
 import { expandHomePath, resolveBaseDir } from "../os-jank.ts";
@@ -48,6 +49,10 @@ export class DesktopAppSshUnsupportedError extends Schema.TaggedError<DesktopApp
   override get message(): string {
     return "`supaterm app` only controls a desktop app on the same machine. It cannot run over SSH.";
   }
+
+  override get [CliError.userMessage]() {
+    return this.message;
+  }
 }
 
 export class DesktopAppPlatformUnsupportedError extends Schema.TaggedError<DesktopAppPlatformUnsupportedError>()(
@@ -56,6 +61,10 @@ export class DesktopAppPlatformUnsupportedError extends Schema.TaggedError<Deskt
 ) {
   override get message(): string {
     return `\`supaterm app\` is not supported on ${this.platform}.`;
+  }
+
+  override get [CliError.userMessage]() {
+    return this.message;
   }
 }
 
@@ -163,6 +172,11 @@ async function verifyDesktopAppControlSocket(
     throw new Error("The desktop control socket is not private to the current user.");
   }
 }
+
+const isSocketUnavailable = (cause: unknown) =>
+  cause instanceof Error &&
+  "code" in cause &&
+  (cause.code === "ENOENT" || cause.code === "ECONNREFUSED");
 
 function isDesktopPlatform(platform: NodeJS.Platform): platform is DesktopAppActivationPlatform {
   return platform === "darwin" || platform === "linux" || platform === "win32";
@@ -313,6 +327,11 @@ const resolveDesktopApp = Effect.fn("cli.app.resolveDesktopApp")(function* (
   const fallbackAddress = allowDevFallback ? resolveAddress("dev") : undefined;
   return {
     platform: hostPlatform,
+    ...(hostPlatform === "win32"
+      ? {}
+      : {
+          verifyEndpoint: (address: string) => verifyDesktopAppControlSocket(path, address, userId),
+        }),
     requestId,
     address,
     ...(fallbackAddress === undefined ? {} : { fallbackAddress }),
@@ -351,7 +370,13 @@ const runAppCommand = Effect.fn("cli.app")(function* (flags: {
         workspaceRoot,
         cause,
       }),
-  });
+  }).pipe(
+    // A desktop app that is not running is an expected outcome: print its message, not a stack.
+    Effect.catchIf(
+      (error) => isSocketUnavailable(error.cause),
+      (error) => Effect.fail(new CliError.UserError({ cause: error, userMessage: error.message })),
+    ),
+  );
   if (!response.ok) {
     return yield* new DesktopAppRequestFailedError({
       code: response.code,
@@ -394,14 +419,11 @@ const addConnectionCommand = Command.make("add", {
       const platform = yield* HostProcess.Platform;
       if (platform === "win32") return yield* new DesktopAppConnectionPlatformUnsupportedError({});
       const desktop = yield* resolveDesktopApp(flags.baseDir);
-      const path = yield* Path.Path;
-      const userId = yield* HostProcess.UserId;
       const response = yield* Effect.tryPromise({
         try: () =>
           sendDesktopAppActivationRequest({
             ...desktop,
             timeoutMs: DESKTOP_APP_ACTIVATION_TIMEOUT_MS["add-connection"] + CLI_RESPONSE_MARGIN_MS,
-            verifyEndpoint: (address) => verifyDesktopAppControlSocket(path, address, userId),
             request: {
               version: DESKTOP_APP_ACTIVATION_PROTOCOL_VERSION,
               requestId: desktop.requestId,

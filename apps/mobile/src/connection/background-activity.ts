@@ -1,5 +1,6 @@
 import {
   type ConnectionCatalogEntry,
+  type Wakeups,
   EnvironmentRegistry,
 } from "@supaterm/client-runtime/connection";
 import { EnvironmentRpcSubscriptionObserver, request } from "@supaterm/client-runtime/rpc";
@@ -23,6 +24,14 @@ import {
   onRetainedMobileBackgroundScopesChange,
   retainedMobileBackgroundScopes,
 } from "./background-activity-scopes";
+
+export const appState: Wakeups.AppStateSource = {
+  current: () => AppState.currentState,
+  onChange: (listener) => {
+    const subscription = AppState.addEventListener("change", listener);
+    return () => subscription.remove();
+  },
+};
 
 const REPORT_INTERVAL_MS = 75_000;
 const REPORT_TIMEOUT_MS = 15_000;

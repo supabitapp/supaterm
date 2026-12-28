@@ -41,7 +41,9 @@ const findServeOrigin = Effect.fn("cli.mcp.findServeOrigin")(
       .filter((route) => route.host?.toLowerCase() === magicDnsName)
       .map(({ servePort }) => buildTailscaleHttpsBaseUrl({ magicDnsName, servePort }));
     return yield* Effect.findFirst(urls, (baseUrl) =>
-      probeTailscaleHttpsEndpoint({ baseUrl, environmentId }),
+      probeTailscaleHttpsEndpoint({ baseUrl, environmentId }).pipe(
+        Effect.map((result) => result === "matched"),
+      ),
     );
   },
   Effect.scoped,

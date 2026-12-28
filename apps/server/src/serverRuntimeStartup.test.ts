@@ -1,3 +1,4 @@
+import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, expect, it } from "@effect/vitest";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import { ProjectId, CommandId, EnvironmentId } from "@supaterm/contracts/baseSchemas";
@@ -45,12 +46,15 @@ import * as ProviderSessionManager from "./orchestration-v2/ProviderSessionManag
 import * as ThreadLaunch from "./orchestration-v2/ThreadLaunchService.ts";
 import * as ThreadManagement from "./orchestration-v2/ThreadManagementService.ts";
 import * as ExternalLauncher from "./process/externalLauncher.ts";
+import * as ManagedProjectFolders from "./project/ManagedProjectFolders.ts";
 import * as ProjectService from "./project/ProjectService.ts";
+import * as ProviderRegistry from "./provider/ProviderRegistry.ts";
 import { ServerActivation } from "./serverActivation.ts";
 import * as ServerLifecycleEvents from "./serverLifecycleEvents.ts";
 import * as ServerSettings from "./serverSettings.ts";
 
 it.effect.each([
+  "hidden-default",
   "disabled-codex",
   "disabled-default",
   "launch-failure",
@@ -62,6 +66,7 @@ it.effect.each([
     const instanceId = ProviderInstanceId.make(
       scenario === "disabled-default" ? "custom" : "codex",
     );
+    const launched: Array<ThreadLaunch.ThreadLaunchInput["modelSelection"]> = [];
     const events: ServerLifecycleStreamEvent[] = [];
     const recovery = {
       terminalizedRuns: 0,
@@ -107,6 +112,36 @@ it.effect.each([
         autoBootstrapProjectFromCwd: true,
       }),
       Layer.mock(Keybindings.Keybindings)({ start: Effect.void }),
+      Layer.mock(ManagedProjectFolders.ManagedProjectFolders)({
+        namedProjectsRoot: "/unused",
+        relocateScratchProject: Effect.void,
+      }),
+      Layer.mock(ProviderRegistry.ProviderRegistry)({
+        getProviders: Effect.succeed(
+          scenario === "hidden-default"
+            ? [
+                {
+                  instanceId,
+                  driver: ProviderDriverKind.make("codex"),
+                  enabled: true,
+                  installed: true,
+                  status: "ready",
+                  version: null,
+                  auth: { status: "authenticated" },
+                  checkedAt: "2026-01-01T00:00:00Z",
+                  models: ["hidden", "shown"].map((slug) => ({
+                    slug,
+                    name: slug,
+                    isCustom: false,
+                    capabilities: null,
+                  })),
+                  slashCommands: [],
+                  skills: [],
+                },
+              ]
+            : [],
+        ),
+      }),
       Layer.mock(ProviderRuntimeRecovery.ProviderRuntimeRecoveryService)({
         recover: Effect.succeed(recovery),
         prepareForShutdown: Effect.void,
@@ -131,10 +166,18 @@ it.effect.each([
           ...DEFAULT_SERVER_SETTINGS,
           defaultModelSelection:
             scenario === "disabled-default" ? { instanceId, model: "custom-model" } : null,
+          ...(scenario === "hidden-default"
+            ? {
+                defaultModelSelection: { instanceId, model: "hidden" },
+                providerModelPreferences: {
+                  [instanceId]: { hiddenModels: ["hidden"], modelOrder: [] },
+                },
+              }
+            : {}),
           providerInstances: {
             [instanceId]: {
               driver: ProviderDriverKind.make("codex"),
-              enabled: false,
+              enabled: scenario === "hidden-default",
               config: {},
             },
           },
@@ -188,6 +231,7 @@ it.effect.each([
       }),
       Layer.mock(ThreadLaunch.ThreadLaunchService)({
         launch: (input) => {
+          launched.push(input.modelSelection);
           assert.equal(input.modelSelection.instanceId, instanceId);
           return scenario === "launch-failure"
             ? Effect.fail(
@@ -225,6 +269,8 @@ it.effect.each([
       yield* startup.markHttpListening;
       const ready = yield* Effect.exit(startup.awaitCommandReady);
       assert.equal(Exit.isSuccess(ready), scenario !== "project-failure");
+      if (scenario === "hidden-default")
+        assert.deepEqual(launched, [{ instanceId, model: "shown" }]);
       const welcome = events.find((event) => event.type === "welcome");
       if (scenario === "project-failure") {
         assert.isUndefined(welcome);
@@ -247,7 +293,7 @@ it.effect.each([
       Effect.provide(ServerRuntimeStartup.layerWithOptions().pipe(Layer.provide(dependencies))),
       Effect.provideService(ServerActivation, Effect.never),
     );
-  }),
+  }).pipe(Effect.provide(NodeServices.layer)),
 );
 
 it.effect("queues commands until startup signals readiness", () =>
@@ -444,6 +490,11 @@ it.effect("parks automatic pull until activation without delaying command readin
         autoBootstrapProjectFromCwd: false,
       }),
       Layer.mock(Keybindings.Keybindings)({ start: Effect.void }),
+      Layer.mock(ManagedProjectFolders.ManagedProjectFolders)({
+        namedProjectsRoot: "/unused",
+        relocateScratchProject: Effect.void,
+      }),
+      Layer.mock(ProviderRegistry.ProviderRegistry)({ getProviders: Effect.succeed([]) }),
       Layer.mock(ProviderRuntimeRecovery.ProviderRuntimeRecoveryService)({
         recover: Effect.succeed(recovery),
         prepareForShutdown: Effect.void,

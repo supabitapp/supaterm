@@ -1487,7 +1487,14 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
           />
         );
       case "branch": {
-        const branch = checkoutThread.branch;
+        const checkoutPath = props.project?.isScratch ? null : checkoutThread.worktreePath?.trim();
+        const branch =
+          checkoutThread.branch ??
+          (checkoutPath
+            ? visibleGitStatus?.isRepo === false
+              ? checkoutPath
+              : gt`Detached HEAD`
+            : null);
         if (!branch) {
           const label = showsScratchMachine ? props.scratchMachineLabel : props.projectDisplayName;
           return label &&
@@ -1499,7 +1506,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
           ) : null;
         }
         const compact = token.form === "compact";
-        const icon = checkoutThread.worktreePath?.trim() ? (
+        const icon = checkoutPath ? (
           <ThreadWorktreeIndicator thread={checkoutThread} />
         ) : (
           <GitBranchIcon aria-label={compact ? branch : undefined} className="size-3.5 shrink-0" />

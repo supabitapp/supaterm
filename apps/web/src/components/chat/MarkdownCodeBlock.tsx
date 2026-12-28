@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import { PlayIcon, WrapTextIcon, CheckIcon, CopyIcon } from "@supaterm/icons";
 
 import { toHtml } from "hast-util-to-html";
@@ -380,6 +381,10 @@ function UncachedShikiCodeBlock({
     language,
     themeName,
   );
+  // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- releases the tokenizer the last render used once the fence is closed; no dependencies, since a later code change creates another
+  useEffect(() => {
+    if (!isStreaming) incrementalHighlight?.dispose();
+  });
   const highlighted = (() => {
     const result = (() => {
       try {

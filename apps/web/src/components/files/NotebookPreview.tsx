@@ -6,6 +6,7 @@ import { T, useGT, useMessages, plural, part } from "gt-react";
 import { useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { Root, RootContent } from "mdast";
 import ChatMarkdown from "~/components/ChatMarkdown";
+import { AttachedImagesContext } from "~/components/chat/hostImageUrl";
 import { Button } from "~/components/ui/button";
 import ReadOnlySourcePreview from "./ReadOnlySourcePreview";
 import DocumentPages from "./DocumentPages";
@@ -25,6 +26,9 @@ function inertNotebookMarkdown() {
   function clean(nodes: RootContent[]): RootContent[] {
     return nodes.flatMap((node): RootContent[] => {
       if (node.type === "html" || node.type === "definition") return [];
+      if (node.type === "image" && node.url.startsWith("attachment:")) {
+        return [{ ...node, url: "", data: { hProperties: { dataLocalSrc: node.url } } }];
+      }
       if (node.type === "image" || node.type === "imageReference")
         return [{ type: "text", value: node.alt ?? "" }];
       if (node.type === "link" || node.type === "linkReference") return clean(node.children);
@@ -39,6 +43,7 @@ function inertNotebookMarkdown() {
   };
 }
 const NOTEBOOK_PLUGINS = [inertNotebookMarkdown];
+const NO_IMAGES: ReadonlyMap<string, string> = new Map();
 
 const FORMAT_TO_EXTENSION = new Map<string, string>();
 for (const [extension, format] of Object.entries(EXTENSION_TO_FILE_FORMAT)) {
@@ -224,13 +229,15 @@ export default function NotebookPreview(props: {
                   {cell.kind === "code" ? props.notebook.language : cell.kind} · {index + 1}
                 </div>
                 {cell.kind === "markdown" ? (
-                  <ChatMarkdown
-                    text={cell.source}
-                    cwd={undefined}
-                    parseRawHtml={false}
-                    extraRemarkPlugins={NOTEBOOK_PLUGINS}
-                    className="px-4 py-3"
-                  />
+                  <AttachedImagesContext value={cell.images ?? NO_IMAGES}>
+                    <ChatMarkdown
+                      text={cell.source}
+                      cwd={undefined}
+                      parseRawHtml={false}
+                      extraRemarkPlugins={NOTEBOOK_PLUGINS}
+                      className="px-4 py-3"
+                    />
+                  </AttachedImagesContext>
                 ) : cell.source.trim() ? (
                   <NotebookSource
                     name={notebookCellFileName(cell.kind, props.notebook.language)}

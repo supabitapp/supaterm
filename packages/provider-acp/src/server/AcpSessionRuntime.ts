@@ -1479,7 +1479,9 @@ export const make = Effect.fn("AcpSessionRuntime.make")(function* (
     .spawn(
       ChildProcess.make(containedSpawnCommand.command, containedSpawnCommand.args, {
         ...(options.spawn.cwd ? { cwd: options.spawn.cwd } : {}),
-        ...(spawnEnvironment ? { env: spawnEnvironment } : {}),
+        ...(spawnEnvironment || scopedLaunch?.env
+          ? { env: { ...spawnEnvironment, ...scopedLaunch?.env } }
+          : {}),
         extendEnv: spawnExtendsEnv(options.spawn),
         // Windows `detached` gives the child its own console, which breaks stdio pipes through
         // `.cmd` shims; taskkill /T cleans up the tree there without it.
@@ -1773,6 +1775,14 @@ export const make = Effect.fn("AcpSessionRuntime.make")(function* (
               ...gate.value,
               lastActivityAtMillis,
             }),
+          );
+        }
+        if (loadingThisSession) {
+          const lastActivityAtNanos = yield* Clock.monotonicTimeNanos;
+          yield* Ref.update(sessionLoadGateRef, (current) =>
+            Option.isSome(current) && current.value.sessionId === notification.sessionId
+              ? Option.some({ ...current.value, lastActivityAtNanos })
+              : current,
           );
         }
         if (sessionUpdateIsReplay(notification)) {
@@ -2104,6 +2114,7 @@ export const make = Effect.fn("AcpSessionRuntime.make")(function* (
             active: true,
             sessionId: loadPayload.sessionId,
             lastActivityAtMillis: undefined,
+            lastActivityAtNanos: yield* Clock.monotonicTimeNanos,
             idleGap: sessionLoadReplayIdleGap,
             initializeResult,
           }),
@@ -2117,11 +2128,25 @@ export const make = Effect.fn("AcpSessionRuntime.make")(function* (
             status: "started",
           });
 
-          // Forked so a replay-idle win leaves the request running; the timeout
-          // still bounds it and the runtime scope cancels it on shutdown.
-          const responseFiber = yield* acp.agent
-            .loadSession(loadPayload)
-            .pipe(Effect.timeoutOption(sessionLoadTimeout), Effect.forkIn(runtimeScope));
+          const replayWentIdle = Effect.gen(function* () {
+            let lastActivity = yield* Clock.monotonicTimeNanos;
+            while (true) {
+              const gate = yield* Ref.get(sessionLoadGateRef);
+              if (Option.isSome(gate) && gate.value.sessionId === loadPayload.sessionId) {
+                lastActivity = gate.value.lastActivityAtNanos;
+              }
+              const remaining =
+                lastActivity +
+                Duration.toNanosUnsafe(sessionLoadTimeout) -
+                (yield* Clock.monotonicTimeNanos);
+              if (remaining <= 0n) return Option.none<EffectAcpSchema.LoadSessionResponse>();
+              yield* Effect.sleep(Duration.nanos(remaining));
+            }
+          });
+          const responseFiber = yield* Effect.raceFirst(
+            acp.agent.loadSession(loadPayload).pipe(Effect.asSome),
+            replayWentIdle,
+          ).pipe(Effect.forkIn(runtimeScope));
           const awaitResponse = Fiber.join(responseFiber).pipe(
             Effect.map(Option.map((response) => ({ response, provisional: false }))),
           );
@@ -2140,10 +2165,9 @@ export const make = Effect.fn("AcpSessionRuntime.make")(function* (
                 })
               : awaitResponse;
           const loaded = yield* loadOrReplayIdle.pipe(
-            Effect.timeoutOption(sessionLoadTimeout),
             Effect.flatMap((result) =>
               Effect.fromOption(
-                Option.flatten(result),
+                result,
                 () =>
                   new EffectAcpErrors.AcpTransportError({
                     operation: "call-rpc",

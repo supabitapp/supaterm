@@ -7,6 +7,10 @@ import { effectiveSnoozed } from "@supaterm/client-runtime/state/thread-snooze";
 import { adjacentGroupMembers } from "@supaterm/client-runtime/state/thread-groups";
 import { sortInboxThreadsByReturn } from "@supaterm/client-runtime/state/thread-inbox";
 import {
+  placePinnedGroups,
+  threadArrangementPreviewTops,
+} from "@supaterm/client-runtime/state/thread-groups";
+import {
   type ReactNode,
   type RefObject,
   useEffect,
@@ -81,6 +85,7 @@ type Drag = {
   startY: number;
   translation: number;
   destination: Destination | null;
+  orderKeys?: ReadonlyMap<string, string> | undefined;
 };
 
 function ArrangementRow(props: {
@@ -227,12 +232,18 @@ function ThreadArrangementSheet(props: { onClose: () => void }) {
     };
     const pinned = getThreadListOrderedSection({ ...shared, section: "pinned" });
     const active = getThreadListOrderedSection({ ...shared, section: "active" });
-    const visible = new Set([...pinned, ...active].map(keyOf));
+    // Unpinned members of a pinned group list under it, as in the thread list, with no place to arrange.
+    const placed = [...pinned];
+    placePinnedGroups(placed, active);
+    const followers = placed.slice(pinned.length);
+    const visible = new Set([...pinned, ...active, ...followers].map(keyOf));
     const parked = threads.filter(
       (thread) => thread.archivedAt === null && !visible.has(keyOf(thread)),
     );
     return {
-      pinned,
+      pinned: adjacentGroupMembers([...pinned, ...followers]),
+      arrangeablePinned: pinned,
+      followers,
       // The inbox is ordered by time; show that order here too.
       active: adjacentGroupMembers(
         sortInboxThreadsByReturn(active, threadListInboxReturns.returnedAt, threads),
@@ -250,7 +261,7 @@ function ThreadArrangementSheet(props: { onClose: () => void }) {
   const pinnedPlanner = useMemo(
     () =>
       createThreadMovePlanner({
-        ordered: sections.pinned,
+        ordered: sections.arrangeablePinned,
         allThreads: threads,
         section: "pinned",
         reorderableEnvironmentIds: new Set(
@@ -338,6 +349,7 @@ function ThreadArrangementSheet(props: { onClose: () => void }) {
       latest.current.rows.find((row) => contentY < row.offset + row.height) ??
       latest.current.rows.at(-1);
     let destination: Destination | null = null;
+    let assignments: ReturnType<typeof pinnedPlanner> = null;
     if (
       target &&
       y >= 0 &&
@@ -345,7 +357,7 @@ function ThreadArrangementSheet(props: { onClose: () => void }) {
       (target.section === "pinned" || target.section === "active" || target.section === "done")
     ) {
       const loaded = configs.has(current.thread.environmentId);
-      const candidate: Destination = {
+      let candidate: Destination = {
         section: target.section,
         targetId: target.thread ? target.key : null,
         placement:
@@ -357,8 +369,17 @@ function ThreadArrangementSheet(props: { onClose: () => void }) {
       } else if (target.section === "active") {
         if (canMoveThreadToActive(current.sourceSection, loaded))
           destination = { section: "active", targetId: null, placement: "before" };
-      } else if (latest.current.pinnedPlanner(keyOf(current.thread), candidate) !== null)
-        destination = candidate;
+      } else {
+        if (target.thread && target.thread.pinnedAt == null) {
+          const groupId = target.thread.group?.id;
+          const lastPin = sections.arrangeablePinned.findLast((pin) => pin.group?.id === groupId);
+          if (lastPin) {
+            candidate = { ...candidate, targetId: keyOf(lastPin), placement: "after" };
+          }
+        }
+        assignments = latest.current.pinnedPlanner(keyOf(current.thread), candidate);
+        if (assignments !== null) destination = candidate;
+      }
     }
     if (
       current.destination?.targetId !== destination?.targetId ||
@@ -366,7 +387,10 @@ function ThreadArrangementSheet(props: { onClose: () => void }) {
       current.destination?.placement !== destination?.placement
     ) {
       current.destination = destination;
-      setPreview({ ...current });
+      const orderKeys = assignments
+        ? new Map(assignments.map(({ id, orderKey }) => [id, orderKey]))
+        : undefined;
+      setPreview({ ...current, orderKeys });
     }
     if (rearm) armAutoscroll();
   }
@@ -434,6 +458,20 @@ function ThreadArrangementSheet(props: { onClose: () => void }) {
           row.key === (destination.targetId ?? destination.section),
       )
     : undefined;
+  const previewTops =
+    sourceRow?.thread && destination?.section
+      ? threadArrangementPreviewTops({
+          sections,
+          threads,
+          source: sourceRow.thread,
+          section: destination.section,
+          keys: visiblePreview?.orderKeys ?? new Map(),
+          now,
+          returnedAt: threadListInboxReturns.returnedAt,
+          headerHeight,
+          rowHeight,
+        })
+      : undefined;
   const insertionOffset = targetRow
     ? targetRow.offset +
       (!targetRow.thread || destination?.placement === "after" ? targetRow.height : 0)
@@ -482,6 +520,7 @@ function ThreadArrangementSheet(props: { onClose: () => void }) {
                   extraData={{
                     visiblePreview,
                     insertionOffset,
+                    previewTops,
                     dropBusy,
                     pendingOrder,
                     listEnvironments,
@@ -501,6 +540,8 @@ function ThreadArrangementSheet(props: { onClose: () => void }) {
                   getFixedItemSize={(row) => row.height}
                   renderItem={({ item }) => {
                     const thread = item.thread;
+                    const previewTop =
+                      item.key === sourceRow?.key ? undefined : previewTops?.get(item.key);
                     const planner = item.section === "pinned" ? pinnedPlanner : null;
                     const loaded = thread != null && configs.has(thread.environmentId);
                     const sectionActions = thread
@@ -527,19 +568,23 @@ function ThreadArrangementSheet(props: { onClose: () => void }) {
                         })
                       : [];
                     return (
+                      // A translated row must not carry its old transform into its new list slot.
                       <ArrangementRow
+                        key={item.offset}
                         height={item.height}
                         dragging={visiblePreview !== null}
                         lifted={item.key === sourceRow?.key}
                         offset={
-                          sourceRow && insertionOffset !== undefined
-                            ? threadDragGapOffset(
-                                item.offset,
-                                sourceRow.offset,
-                                sourceRow.height,
-                                insertionOffset,
-                              )
-                            : 0
+                          previewTop !== undefined
+                            ? previewTop - item.offset
+                            : sourceRow && insertionOffset !== undefined
+                              ? threadDragGapOffset(
+                                  item.offset,
+                                  sourceRow.offset,
+                                  sourceRow.height,
+                                  insertionOffset,
+                                )
+                              : 0
                         }
                       >
                         {thread ? (
@@ -553,6 +598,7 @@ function ThreadArrangementSheet(props: { onClose: () => void }) {
                                 dropBusy ||
                                 pendingOrder !== null ||
                                 holdingEnvironmentIds.has(thread.environmentId) ||
+                                (item.section === "pinned" && thread.pinnedAt == null) ||
                                 !loaded ||
                                 !listEnvironments.reorderEnvironmentIds.has(thread.environmentId)
                               }

@@ -28,7 +28,13 @@ import {
 } from "../../features/layout/native-mail-search-toolbar";
 import { useAppearancePreferences } from "../../features/settings/appearance/AppearancePreferencesProvider";
 import { appBarOverflowMenu, iosIcon } from "./menuActionItems";
-import type { AppBarMenuItem, AppBarProps, AppBarSearch } from "./AppBar.types";
+import type {
+  AppBarAction,
+  AppBarMenu,
+  AppBarMenuItem,
+  AppBarProps,
+  AppBarSearch,
+} from "./AppBar.types";
 import { useControlTheme } from "./useControlTheme";
 import { useGT, useMessages } from "gt-react-native";
 
@@ -139,10 +145,26 @@ export function AppBar(props: AppBarProps) {
     props.onClose === undefined &&
     !props.horizontalActions &&
     (props.actions?.length ?? 0) + trailingMenus.length > 1;
-  const actions = groupTrailing ? [] : (props.actions ?? []);
-  const visibleMenus = groupTrailing
-    ? [appBarOverflowMenu(gt`More actions`, props.actions ?? [], trailingMenus)]
-    : trailingMenus;
+  const inOverflow = (action: AppBarAction) => groupTrailing || action.overflowOnly === true;
+  const actions = (props.actions ?? []).filter((action) => !inOverflow(action));
+  const overflow = appBarOverflowMenu(
+    gt`More actions`,
+    (props.actions ?? []).filter(inOverflow),
+    groupTrailing ? trailingMenus : [],
+  );
+  const overflowItems = overflow.items;
+  const overflowMenu = trailingMenus.find((menu) => menu.icon === "ellipsis");
+  const visibleMenus: ReadonlyArray<AppBarMenu> = groupTrailing
+    ? [overflow]
+    : overflowItems.length === 0
+      ? trailingMenus
+      : overflowMenu
+        ? trailingMenus.map((menu) =>
+            menu === overflowMenu ? { ...menu, items: [...menu.items, ...overflowItems] } : menu,
+          )
+        : [...trailingMenus, overflow];
+  // Where the mail toolbar isn't used, the Duo keeps search at the bottom of the pane like its
+  // workspace lists; elsewhere inline search is a button in the bar.
   const duoBottomSearch =
     search !== undefined &&
     !compactSearch &&

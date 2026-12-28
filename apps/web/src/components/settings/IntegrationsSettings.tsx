@@ -122,7 +122,7 @@ import {
   SettingsRow,
   SettingsSection,
 } from "./settingsLayout";
-import { useSearchableSetting } from "./settingsSearch";
+import { useSearchableSetting, useSettingsSubsection } from "./settingsSearch";
 import { AgentBrowserAccessRow } from "./ProjectDefaultsSettings";
 import { commitNumberFieldOnEnter } from "./commitNumberFieldOnEnter";
 import { useSettingsScope } from "./SettingsScopeContext";
@@ -1745,6 +1745,7 @@ function BrowserProfilesSetting({ disabled }: { readonly disabled: boolean }) {
 }
 
 export function BrowserSettingsPanel() {
+  const subsection = useSettingsSubsection();
   const gt = useGT();
   const desktopOnly = !isElectron;
   const desktopOnlyMessage = desktopOnly ? gt`Only available in the desktop app.` : undefined;
@@ -1755,7 +1756,7 @@ export function BrowserSettingsPanel() {
         <AgentBrowserAccessRow />
         <BrowserAgentOpenTargetSetting />
       </SettingsSection>
-      <SettingsSection id="browser" title={gt`Browsing`}>
+      <SettingsSection {...subsection("browser")}>
         <BrowserSearchEngineSetting />
         <SettingsUnavailableGroup message={desktopOnlyMessage}>
           <BrowserLinkTargetSetting disabled={desktopOnly} />
@@ -1765,7 +1766,7 @@ export function BrowserSettingsPanel() {
           <BrowserProfilesSetting disabled={desktopOnly} />
         </SettingsUnavailableGroup>
       </SettingsSection>
-      <SettingsSection id="browser-recordings" title={gt`Recordings`}>
+      <SettingsSection {...subsection("browser-recordings")}>
         <SettingsUnavailableGroup message={desktopOnlyMessage}>
           <BrowserRecordingFrameRateSetting disabled={desktopOnly} />
           <BrowserRecordingInputSettings disabled={desktopOnly} />

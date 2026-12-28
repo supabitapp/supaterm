@@ -8,6 +8,7 @@ import {
   threadGroups,
   toggleThreadGroupCollapse,
   type ThreadGroupHeading,
+  type ThreadGroupDestination,
 } from "@supaterm/client-runtime/state/thread-groups";
 import { textDirection } from "~/textDirection";
 import { useDeadlinePassed } from "../../hooks/useDeadline";
@@ -45,7 +46,6 @@ import {
   animateSidebarLayoutChanges,
   threadGroupRowId,
   type SidebarSection,
-  type ThreadGroupDestination,
 } from "../Sidebar.logic";
 import { pickSnoozePreset, resolveSnoozePresets, type SnoozePreset } from "../Sidebar.snooze";
 import { requestCustomSnooze } from "../customSnoozeDialogStore";

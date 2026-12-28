@@ -1,3 +1,4 @@
+import { derivePhase } from "../session-logic";
 import { isProviderCheckPending } from "@supaterm/client-runtime/state/provider-instance-display";
 import { deriveThreadTitleSeed } from "@supaterm/client-runtime/operations";
 import { replaceComposerContextReferences } from "@supaterm/shared/composerContextReferences";
@@ -68,11 +69,6 @@ import {
 } from "@supaterm/client-runtime/state/runtime";
 import { readComposerImageBytes } from "./chat/composerAttachmentFiles";
 import { videoMimeType } from "@supaterm/shared/video";
-import {
-  appendCodexArtifactTemplateUsePrompt,
-  codexArtifactTemplateUsePrompt,
-  type CodexArtifactTemplate,
-} from "@supaterm/shared/codexArtifactTemplates";
 import type {
   EnvironmentThread,
   ThreadOutline,
@@ -112,6 +108,20 @@ import {
 } from "../providerInstances";
 import { msg, plural, mSource, getMessages } from "gt-react";
 import { type MessageResolver } from "../i18n/messages";
+export interface LocalDispatchSnapshot {
+  startedAt: string;
+  preparingWorktree: boolean;
+  submissionIntent: ComposerSubmissionIntent;
+  /** The send's provider; the thread still names the previous one until the server switches. */
+  providerInstanceId: ProviderInstanceId | null;
+  latestUserMessageId: ChatMessage["id"] | null;
+  latestRunId: RunId | null;
+  latestRunRequestedAt: string | null;
+  latestRunStartedAt: string | null;
+  latestRunCompletedAt: string | null;
+  runtimeStatus: NonNullable<Thread["runtime"]>["status"] | null;
+  runtimeUpdatedAt: string | null;
+}
 
 type ThreadProjection = EnvironmentThread["projection"];
 type ThreadStructureRow = ThreadStructure["visibleTurnItems"][number];
@@ -281,15 +291,6 @@ export function resolveProactiveTurnDiffRevision(input: {
     deferral:
       input.diffAction === "defer" ? { turnId: input.completedTurnId, revision } : undefined,
   };
-}
-
-export function codexArtifactTemplatePromptToAppend(
-  currentDraft: string,
-  template: CodexArtifactTemplate,
-): string | null {
-  return appendCodexArtifactTemplateUsePrompt(currentDraft, template) === currentDraft
-    ? null
-    : codexArtifactTemplateUsePrompt(template);
 }
 
 export const LastInvokedScriptByProjectSchema = Schema.Record(ProjectId, Schema.String);
@@ -1077,10 +1078,68 @@ export function hasCompactableConversation(input: {
   );
 }
 
-// Window return puts the caret in the composer unless focus or a selection is deliberate: another
-// text field, a terminal, an open dialog, menu, or popup, a region, timeline, or sidebar row
-// reached from the keyboard, a text selection's action (only Tab reaches it), a region with its own
-// keys (aria-keyshortcuts), or selected text. A plain focused button or a clicked row yields.
+export function hasServerAcknowledgedLocalDispatch(input: {
+  localDispatch: LocalDispatchSnapshot | null;
+  phase: SessionPhase;
+  latestRun: Thread["latestRun"] | null;
+  latestUserMessageId?: ChatMessage["id"] | null;
+  runtime: Thread["runtime"] | null;
+  hasPendingApproval: boolean;
+  hasPendingUserInput: boolean;
+  threadError: string | null | undefined;
+}): boolean {
+  if (!input.localDispatch) {
+    return false;
+  }
+  if (input.hasPendingApproval || input.hasPendingUserInput || Boolean(input.threadError)) {
+    return true;
+  }
+  const latestUserMessageChanged =
+    input.localDispatch.latestUserMessageId !== (input.latestUserMessageId ?? null);
+  if (input.phase === "connecting" || derivePhase(input.runtime ?? null) === "connecting") {
+    // A message queued behind other work, such as an idle compaction the shell hides, has landed.
+    return input.runtime?.status === "queued" && latestUserMessageChanged;
+  }
+
+  const latestRun = input.latestRun ?? null;
+  const runtime = input.runtime ?? null;
+  const latestRunChanged =
+    input.localDispatch.latestRunId !== (latestRun?.runId ?? null) ||
+    input.localDispatch.latestRunRequestedAt !== (latestRun?.requestedAt ?? null) ||
+    input.localDispatch.latestRunStartedAt !== (latestRun?.startedAt ?? null) ||
+    input.localDispatch.latestRunCompletedAt !== (latestRun?.completedAt ?? null);
+
+  if (input.phase === "running") {
+    if (latestUserMessageChanged) {
+      return true;
+    }
+    if (!latestRunChanged) {
+      return false;
+    }
+    if (latestRun?.startedAt === null || latestRun === null) {
+      return false;
+    }
+    if (
+      runtime?.activeRunId !== null &&
+      runtime?.activeRunId !== undefined &&
+      latestRun?.runId !== runtime.activeRunId
+    ) {
+      return false;
+    }
+    return true;
+  }
+
+  return (
+    latestRunChanged ||
+    input.localDispatch.runtimeStatus !== (runtime?.status ?? null) ||
+    input.localDispatch.runtimeUpdatedAt !== (runtime?.updatedAt ?? null)
+  );
+}
+
+// Window return puts the caret in the composer unless focus or a selection is deliberate: a text field,
+// terminal, dialog, menu, popup, region with its own keys, area or sidebar row reached from the keyboard,
+// or selected text the composer would clear. The selection menu counts: Cite's shortcut moves focus there
+// from an HTML preview's frame until key-up. A plain focused button or a clicked row yields.
 export function shouldRefocusComposerOnWindowFocus(
   activeElement:
     | (Pick<Element, "tagName" | "closest" | "getAttribute"> & { isContentEditable?: boolean })
@@ -1102,7 +1161,7 @@ export function shouldRefocusComposerOnWindowFocus(
   }
   return (
     activeElement.closest(
-      '[data-workspace-keyboard-focus], [data-sidebar-row]:focus-visible, [data-selection-action], [role="dialog"], [role="alertdialog"], [role="application"], [role="menu"], [role="listbox"], [data-slot$="-popup"], [data-terminal-owner], [aria-keyshortcuts]',
+      '[data-workspace-keyboard-focus], [data-sidebar-row]:focus-visible, [data-selection-action], [role="dialog"], [role="alertdialog"], [role="application"], [role="menu"], [role="listbox"], [data-slot$="-popup"], [data-terminal-owner], [aria-keyshortcuts], [data-assistant-selection-menu]',
     ) === null
   );
 }

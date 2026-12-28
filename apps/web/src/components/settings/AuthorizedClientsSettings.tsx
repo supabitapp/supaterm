@@ -176,6 +176,8 @@ type PairingLinkListRowProps = {
   relaySettings: Pick<ServerSettings, "publicRelayEnabled"> | undefined;
   pairingHints: PairingRouteHints;
   pairingLink: AccessPairingLink;
+  /** The environment isn't answering, so the link may have ended since it was listed. */
+  mayBeUsed?: boolean;
   invitation: DeviceInvitation | undefined;
   onShowInvitation: (id: string) => void;
   /** Whether this page is served by the environment the link pairs with. */
@@ -193,6 +195,7 @@ const PairingLinkListRow = memo(function PairingLinkListRow({
   relaySettings,
   pairingHints: currentPairingHints,
   pairingLink,
+  mayBeUsed = false,
   invitation,
   onShowInvitation,
   servedByEnvironment,
@@ -333,6 +336,9 @@ const PairingLinkListRow = memo(function PairingLinkListRow({
               <span aria-hidden> · </span>
               <AccessScopeSummary scopes={pairingLink.scopes} label={gt`Pairing link scopes`} />
             </p>
+            {mayBeUsed ? (
+              <p className="text-xs text-muted-foreground">{gt`It may have been used already. This connection can't tell.`}</p>
+            ) : null}
             {!invitation ? (
               <p className="text-2xs text-muted-foreground/70">
                 <T>Create a new link to share from this client.</T>
@@ -472,7 +478,7 @@ const PairingLinkListRow = memo(function PairingLinkListRow({
                       role="radio"
                       aria-checked={isSelected}
                       className={cn(
-                        "flex w-full items-baseline gap-2 rounded-lg border px-2.5 py-1.5 text-left outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring forced-colors:focus-visible:outline-2 forced-colors:focus-visible:outline-dashed forced-colors:focus-visible:-outline-offset-2 forced-colors:aria-checked:focus-visible:outline-4 forced-colors:aria-checked:focus-visible:outline-double forced-colors:aria-checked:focus-visible:-outline-offset-4",
+                        "flex w-full flex-wrap items-baseline gap-x-2 rounded-lg border px-2.5 py-1.5 text-left outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring forced-colors:focus-visible:outline-2 forced-colors:focus-visible:outline-dashed forced-colors:focus-visible:-outline-offset-2 forced-colors:aria-checked:focus-visible:outline-4 forced-colors:aria-checked:focus-visible:outline-double forced-colors:aria-checked:focus-visible:-outline-offset-4",
                         isSelected
                           ? "border-foreground/60 bg-muted/30 forced-colors:outline-2 forced-colors:outline-solid forced-colors:-outline-offset-2"
                           : "border-border/50 hover:bg-muted/20",
@@ -487,7 +493,7 @@ const PairingLinkListRow = memo(function PairingLinkListRow({
                       >
                         {option.label}
                       </span>
-                      <span className="min-w-0 truncate text-2xs text-muted-foreground/70">
+                      <span className="min-w-0 text-2xs text-muted-foreground/70">
                         {option.detail}
                       </span>
                     </button>
@@ -701,6 +707,7 @@ type PairingClientsListProps = {
   endpoints: ReadonlyArray<AdvertisedEndpoint>;
   defaultEndpointKey: string | null;
   isLoading: boolean;
+  mayBeUsed?: boolean;
   pairingLinks: ReadonlyArray<AccessPairingLink>;
   invitations: ReadonlyMap<string, DeviceInvitation>;
   onShowInvitation: (id: string) => void;
@@ -721,6 +728,7 @@ export const PairingClientsList = memo(function PairingClientsList({
   endpoints,
   defaultEndpointKey,
   isLoading,
+  mayBeUsed = false,
   pairingLinks,
   invitations,
   onShowInvitation,
@@ -742,6 +750,7 @@ export const PairingClientsList = memo(function PairingClientsList({
           pairingHints={pairingHints}
           key={pairingLink.id}
           pairingLink={pairingLink}
+          mayBeUsed={mayBeUsed}
           invitation={invitations.get(pairingLink.id)}
           onShowInvitation={onShowInvitation}
           servedByEnvironment={servedByEnvironment}

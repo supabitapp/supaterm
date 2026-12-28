@@ -71,6 +71,7 @@ supaterm thread list
 
 - `.` means the project containing the current folder; a project id also works. Pass `-` as the message to read it from stdin.
 - Pass `--worktree <base-branch>`, `--title` or `--generate-title`, `--provider <instance-id> --model <slug>`, and `--option id=value` (for example `reasoningEffort=high` for Codex, `effort=high` for Claude).
+- Without `--worktree`, a thread starts where the project's new threads do by default. Pass `--local` to start it in the project folder even when that default is a new worktree.
 - `--wait` prints the reply and exits `1` when the run fails or stops, or `2` when the agent waits for input. Add `--json` for structured output including the thread id, and `--output-schema <file>` to request a validated JSON result.
 - `supaterm thread list` shows a thread that asked a question as `needs input`; `supaterm thread send` answers that question instead of queuing a new turn.
 - Pass `--fresh` to `supaterm thread send` to start a new provider session in the same thread. It exits with an error while the thread waits on a question. The composer's `/clear` does not work here: the provider receives it as ordinary text.

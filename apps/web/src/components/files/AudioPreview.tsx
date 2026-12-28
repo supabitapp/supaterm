@@ -50,6 +50,7 @@ function StandardAudioPreview(props: AudioPreviewProps) {
   const audioRef = useStableCallback((audio: HTMLAudioElement | null) => {
     if (audio)
       return () => {
+        if (playingAudio === audio) playingAudio = null;
         onUnmount?.(audio);
         cancelDetachedMedia(audio);
       };
@@ -74,7 +75,10 @@ function StandardAudioPreview(props: AudioPreviewProps) {
         onLoadedMetadata={() => {
           if (revision !== null && loadedSource === null) setLoadedSource({ src, revision });
         }}
-        onPlay={() => setPlaying(true)}
+        onPlay={(event) => {
+          pauseOtherAudio(event.currentTarget);
+          setPlaying(true);
+        }}
         onPause={() => setPlaying(false)}
         onEnded={() => setPlaying(false)}
         onError={() => {
@@ -85,6 +89,14 @@ function StandardAudioPreview(props: AudioPreviewProps) {
       />
     </div>
   );
+}
+
+let playingAudio: HTMLAudioElement | null = null;
+
+// A module variable, not a document listener: a popped-out thread plays in its own document.
+function pauseOtherAudio(audio: HTMLAudioElement) {
+  if (playingAudio !== audio) playingAudio?.pause();
+  playingAudio = audio;
 }
 
 function audioTime(seconds: number) {
@@ -107,6 +119,7 @@ function AudioChip(props: AudioPreviewProps) {
     if (element)
       return () => {
         element.pause();
+        if (playingAudio === element) playingAudio = null;
         onUnmount?.(element);
         cancelDetachedMedia(element);
         audio.current = null;
@@ -234,7 +247,10 @@ function AudioChip(props: AudioPreviewProps) {
             setDuration(Number.isFinite(value) ? value : 0);
           }}
           onTimeUpdate={(event) => setElapsed(event.currentTarget.currentTime)}
-          onPlay={() => setPlayingSrc(src)}
+          onPlay={(event) => {
+            pauseOtherAudio(event.currentTarget);
+            setPlayingSrc(src);
+          }}
           onPause={() => setPlayingSrc(null)}
           onEnded={() => setPlayingSrc(null)}
           onError={() => {

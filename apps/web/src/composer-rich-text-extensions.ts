@@ -54,6 +54,7 @@ import { MARKDOWN_SOURCE_MARK } from "@supaterm/client-runtime/composer-editor/r
 import {
   buildTiptapContent,
   LIST_NODE_NAMES,
+  trackDiffHunk,
   parseListPrefix,
 } from "@supaterm/client-runtime/composer-editor/rich-text-doc";
 import { serializeEditorDoc } from "@supaterm/client-runtime/composer-editor/rich-text-map";
@@ -524,6 +525,32 @@ function readInputRulePatterns(editor: Editor): RegExp[] {
   });
 }
 
+/** Reads only the diff-like lines around each position, so typing a list marker never walks the draft. */
+function dropDiffHunkLines(doc: ProseMirrorNode, positions: Set<number>): void {
+  const lineAt = (index: number) => {
+    const node = doc.maybeChild(index);
+    return node?.type.name === "paragraph" ? paragraphText(node) : "";
+  };
+  let scanned = 0;
+  for (const pos of [...positions].sort((a, b) => a - b)) {
+    const $pos = doc.resolve(pos);
+    if ($pos.depth !== 0 || $pos.index() < scanned) continue;
+    let header = $pos.index() - 1;
+    while (header >= scanned && /^[ +\-\\]/.test(lineAt(header))) header -= 1;
+    scanned = $pos.index() + 1;
+    if (header < 0 || !lineAt(header).startsWith("@@ ")) continue;
+    const inHunk = trackDiffHunk();
+    let index = header;
+    let linePos = $pos.posAtIndex(header);
+    while (inHunk(lineAt(index))) {
+      positions.delete(linePos);
+      linePos += doc.child(index).nodeSize;
+      index += 1;
+    }
+    scanned = Math.max(scanned, index);
+  }
+}
+
 /** Only changed top-level paragraphs can acquire a literal list prefix outside an input rule. */
 function listNormalizationPlugin(editor: Editor) {
   const key = new PluginKey<Set<number>>("composerListNormalization");
@@ -581,6 +608,8 @@ function listNormalizationPlugin(editor: Editor) {
       if (editor.view.composing || transactions.some((tr) => tr.getMeta("composition") != null))
         return null;
 
+      if (!pending.size) return null;
+      dropDiffHunkLines(state.doc, pending);
       const first = transactions[0]!;
       const edit: Transaction = first.getMeta("appendedTransaction") ?? first;
       const typing = changeKindOf(edit) === "insert";
@@ -865,6 +894,23 @@ export function splitOrLiftListItem(editor: Editor, prepare: Command): boolean {
     const task = checkbox > 0 && $pos.parentOffset >= checkbox;
     const emptyTask = task && checkbox === $pos.parent.content.size;
     const empty = emptyItem || emptyTask;
+    const item = $pos.node(-1);
+    const box = $pos.parent.textContent.slice(0, checkbox);
+    if (
+      !empty &&
+      tr.selection.empty &&
+      $pos.parentOffset === checkbox &&
+      (item.attrs.checked || /x/i.test(box))
+    ) {
+      const text = box ? tr.doc.type.schema.text(box.replace(/x/i, " ")) : null;
+      const line = $pos.parent.type.create(null, text);
+      tr.insert(
+        $pos.before(-1),
+        item.type.create({ ...item.attrs, checked: false }, line),
+      ).scrollIntoView();
+      alignListItemWithSiblings(tr, itemType);
+      return true;
+    }
     // Lift before clearing the checkbox: liftListItem reads positions through tr.mapping.
     const before = empty && $pos.sameParent(tr.selection.$to) ? $pos : null;
     const moved =

@@ -59,7 +59,8 @@ Web, desktop, and mobile save sent messages locally until the environment accept
 
 On mobile, tap the model name to search or filter by provider. Star a model to keep it at the top. Tap the reasoning level beside the model to change it without switching models. For other provider options and permissions, tap the model name and choose **Options → Thread settings**.
 
-- **Remembered defaults**: Supaterm remembers your last provider, model, and options for new threads. A project's configured model overrides this. Leaving reasoning level or service tier unset uses the provider's default.
+- **New thread model**: New threads use the project's default model, or the environment's if the project has none or its provider is turned off. Set either in **Settings → Threads** on web or desktop. With no default set, web and desktop reuse the current thread's model or your last pick, and mobile reuses the last model you picked for a new thread. If there is nothing to reuse, Supaterm chooses a model automatically.
+- **Remembered options**: Supaterm remembers the options you last used with a model. Leaving reasoning level or service tier unset uses the provider's default.
 - **Fast modes**: Click the bolt to toggle fast mode. On web and desktop, when a model offers both Fast and Ultrafast, clicking lets you pick one, and `Option`-click (`Alt`-click) toggles Ultrafast directly. On mobile, long-press the bolt to choose a service tier.
 - **Custom models**: Add unlisted models under **Models** on a provider's page in **Settings → Providers** (not supported for Antigravity, which uses its account catalog).
 - **Rename a built-in model across all clients**: Add an entry in the server's `userdata/settings.json`:
@@ -129,11 +130,13 @@ Queued messages appear at the end of the thread (web and desktop) or above the c
 - **Edit**: Opens the message and its attachments in the composer without losing your existing draft. Save with the checkmark, or press `Escape` to leave it unchanged.
 - **Remove**: Discards the queued message (press its **X** twice on web and desktop).
 
-If you stop the agent or the server restarts, queued messages pause in order. Press **Resume** in an empty composer, or send a new message, to continue. Claude, Codex, Cursor, and OpenCode continue natively without a new prompt; other providers receive "Continue where you left off."
+Queued messages pause in order when you stop the agent, the server restarts, or you choose **Edit from here** on a turn that hit a usage limit. Press **Resume** in an empty composer, or send a new message, to continue. Claude, Codex, Cursor, and OpenCode continue natively without a new prompt; other providers receive "Continue where you left off."
 
 An agent that doesn't respond to **Stop**, for example because the machine is out of memory, shows **Agent not responding to Stop** with a **Force stop** button that ends the turn and kills its processes.
 
 When a turn ends with commands, monitors, or subagents still running, a line at the end of the thread shows what's running. **Stop** ends it; select a command to watch its live output or a subagent to open it.
+
+If a restart interrupts `/compact` and [**Continue threads after restarts**](./updating.md#continue-threads-after-restarts) is on, Supaterm retries the compaction. Once it succeeds, messages that were waiting for it send in order. Messages you had already paused stay paused.
 
 ## Commands and skills
 

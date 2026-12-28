@@ -45,6 +45,8 @@ export interface StoryOptions extends Pick<
   readonly seedEvents?: ReadonlyArray<OrchestrationV2DomainEvent>;
   readonly defaultModel?: ModelSelection;
   readonly settings?: { readonly backgroundCompactionEnabled?: boolean };
+  /** Effect types the story makes fail on purpose; any other failed effect fails the story. */
+  readonly expectedFailedEffects?: ReadonlyArray<string>;
 }
 
 export interface StoryRunner<Key extends string> {
@@ -66,6 +68,7 @@ const run = Effect.fn("Story.runSteps")(function* (
     name,
     seedEvents,
     defaultModel,
+    expectedFailedEffects = [],
     providers,
     settings,
     ...harnessOptions
@@ -107,7 +110,10 @@ const run = Effect.fn("Story.runSteps")(function* (
           settings: {
             ...settings,
             providerInstances: Object.fromEntries(
-              adapters.map(({ instanceId, driver }) => [instanceId, { driver, enabled: true }]),
+              adapters.map(({ instanceId, driver }, index) => [
+                instanceId,
+                { driver, enabled: providers[index]?.[1].enabled ?? true },
+              ]),
             ),
           },
         },
@@ -404,6 +410,23 @@ const run = Effect.fn("Story.runSteps")(function* (
         );
         return yield* settle;
       }
+      case "FailWrites": {
+        if (step.failing === "refused") {
+          yield* sql`CREATE TRIGGER story_fail_writes BEFORE INSERT ON orchestration_events
+            BEGIN SELECT RAISE(ABORT, 'refused'); END`.pipe(Effect.orDie);
+        } else if (step.failing) {
+          // The page cap is clamped to the current size, so the trigger's blob cannot fit.
+          yield* sql`CREATE TABLE story_disk (bytes BLOB)`.pipe(Effect.orDie);
+          yield* sql`CREATE TRIGGER story_fail_writes BEFORE INSERT ON orchestration_events
+            BEGIN INSERT INTO story_disk VALUES (zeroblob(16777216)); END`.pipe(Effect.orDie);
+          yield* sql`PRAGMA max_page_count = 1`.pipe(Effect.orDie);
+        } else {
+          yield* sql`PRAGMA max_page_count = 1073741823`.pipe(Effect.orDie);
+          yield* sql`DROP TRIGGER story_fail_writes`.pipe(Effect.orDie);
+          yield* sql`DROP TABLE IF EXISTS story_disk`.pipe(Effect.orDie);
+        }
+        return;
+      }
       case "Advance": {
         yield* TestClock.adjust(step.by);
         return yield* settle;
@@ -438,7 +461,7 @@ const run = Effect.fn("Story.runSteps")(function* (
     if (pending.length > 0) {
       problems.push(`unanswered provider calls: ${pending.map(Calls.describeCall).join(", ")}`);
     }
-    const failed = yield* sql<{
+    const failedEffects = yield* sql<{
       readonly effect_type: string;
       readonly status: string;
       readonly attempt_count: number;
@@ -449,6 +472,7 @@ const run = Effect.fn("Story.runSteps")(function* (
       WHERE status = 'failed'
          OR (status != 'cancelled' AND attempt_count > 0 AND last_error IS NOT NULL)
     `.pipe(Effect.orDie);
+    const failed = failedEffects.filter((row) => !expectedFailedEffects.includes(row.effect_type));
     if (failed.length > 0) {
       problems.push(
         `failed outbox effects: ${failed

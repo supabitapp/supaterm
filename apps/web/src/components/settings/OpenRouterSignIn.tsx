@@ -5,7 +5,11 @@ import {
 } from "@supaterm/client-runtime/voice-input";
 import { useGT, useMessages } from "gt-react";
 import { useEffect, useId, useState, useSyncExternalStore } from "react";
-import { getDocumentActivity, subscribeDocumentActivity } from "../../lib/documentActivity";
+import {
+  getDocumentActivity,
+  subscribeDocumentActivity,
+  subscribeDocumentReturn,
+} from "../../lib/documentActivity";
 import { ensureLocalApi } from "../../localApi";
 import { runEnvironmentSpeech } from "../../speech/runEnvironmentSpeech";
 import { CLOUD_SPEECH_ICONS } from "@supaterm/client-runtime/provider-clients";
@@ -45,7 +49,16 @@ export function useOpenRouterSignIn({
   useEffect(() => signIn.cancel, [signIn]);
   // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- Resume the browser sign-in on foreground or reconnection.
   useEffect(() => {
-    if (phase.kind === "waiting" && prepared && visible) return signIn.watch(prepared, phase);
+    if (phase.kind !== "waiting" || !prepared || !visible) return;
+    let stop = signIn.watch(prepared, phase);
+    const unsubscribe = subscribeDocumentReturn(() => {
+      stop();
+      stop = signIn.watch(prepared, phase);
+    });
+    return () => {
+      unsubscribe();
+      stop();
+    };
   }, [signIn, phase, prepared, visible]);
 
   const error = phase.kind === "idle" && phase.error ? messages(phase.error) : null;

@@ -62,14 +62,30 @@ export interface WorkspacePackage {
 }
 
 const VITE_TASK_TEST_PACKAGES = new Set([
+  "@supaterm/issue-tracker-jira",
+  "@supaterm/issue-tracker-linear",
+  "@supaterm/marketing",
   "@supaterm/provider-acp",
+  "@supaterm/provider-acp-registry",
   "@supaterm/provider-copilot",
   "@supaterm/provider-fx",
   "@supaterm/provider-kiro",
   "@supaterm/provider-muse",
   "@supaterm/provider-pi",
   "@supaterm/provider-testing",
+  "@supaterm/secret-provider-core",
+  "@supaterm/secret-provider-onepassword",
+  "@supaterm/source-control-azure-devops",
+  "@supaterm/source-control-bitbucket",
+  "@supaterm/source-control-bitbucket-data-center",
+  "@supaterm/source-control-core",
+  "@supaterm/source-control-cursor-origin",
+  "@supaterm/source-control-forgejo",
+  "@supaterm/source-control-gitcafe",
+  "@supaterm/ssh",
+  "@supaterm/tailscale",
   "effect-acp",
+  "effect-codex-app-server",
 ]);
 
 interface PackageManifest {
