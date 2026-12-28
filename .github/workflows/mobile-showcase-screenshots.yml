@@ -76,26 +76,31 @@ jobs:
     outputs:
       devices: ${{ steps.devices.outputs.devices }}
     steps:
-      - name: Checkout
+      - &checkout
+        name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
           ref: ${{ inputs.source_sha || github.sha }}
 
-      - name: Setup Mise
+      - &setup-mise
+        name: Setup Mise
         uses: ./.github/actions/setup-mise
-      - name: Select Xcode 27.1
+      - &select-xcode
+        name: Select Xcode 27.1
         env:
           DEVELOPER_DIR: /Applications/Xcode_27.1.app/Contents/Developer
         run: |
           xcodebuild -version
           xcrun --find actool
           echo "DEVELOPER_DIR=$DEVELOPER_DIR" >> "$GITHUB_ENV"
-      - name: Install workspace dependencies
+      - &install-dependencies
+        name: Install workspace dependencies
         run: |
           mise exec -- pnpm config set virtualStoreType project --location project
           mise exec -- vp install --filter=@supaterm/mobile... --filter=@supaterm/scripts... --filter=supaterm...
-      - name: Expose pnpm
+      - &expose-pnpm
+        name: Expose pnpm
         run: mise exec -- pnpm --version
 
       - id: devices
@@ -167,27 +172,11 @@ jobs:
       matrix:
         include: ${{ fromJSON(needs.ios-build.outputs.devices) }}
     steps:
-      - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-          ref: ${{ inputs.source_sha || github.sha }}
-
-      - name: Setup Mise
-        uses: ./.github/actions/setup-mise
-      - name: Select Xcode 27.1
-        env:
-          DEVELOPER_DIR: /Applications/Xcode_27.1.app/Contents/Developer
-        run: |
-          xcodebuild -version
-          xcrun --find actool
-          echo "DEVELOPER_DIR=$DEVELOPER_DIR" >> "$GITHUB_ENV"
-      - name: Install workspace dependencies
-        run: |
-          mise exec -- pnpm config set virtualStoreType project --location project
-          mise exec -- vp install --filter=@supaterm/mobile... --filter=@supaterm/scripts... --filter=supaterm...
-      - name: Expose pnpm
-        run: mise exec -- pnpm --version
+      - *checkout
+      - *setup-mise
+      - *select-xcode
+      - *install-dependencies
+      - *expose-pnpm
 
       - name: Expose foldable simulator controls
         run: echo "AGENT_DEVICE_PATH=$PWD/scripts/node_modules/.bin/agent-device" >> "$GITHUB_ENV"
@@ -309,14 +298,12 @@ jobs:
           retention-days: 14
           overwrite: true
 
-  android:
-    name: Android phone, 7-inch tablet, and 10-inch tablet
+  android-build:
+    name: Build Android showcase APK
     if: inputs.platform == 'all' || inputs.platform == 'android'
-    runs-on: ubuntu-24.04
-    # Capturing every palette multiplies the device matrix, and only the one
-    # native build is shared between them.
-    timeout-minutes: ${{ inputs.theme == 'all' && 350 || 120 }}
-    env:
+    runs-on: depot-ubuntu-24.04-32
+    timeout-minutes: 60
+    env: &android-env
       SUPATERM_SHOWCASE_ANDROID_ABI: x86_64
       # The fingerprint evaluates app.config.ts, so it must see the build's environment.
       APP_VARIANT: production
@@ -324,20 +311,10 @@ jobs:
       SUPATERM_SHOWCASE_CAPTURE_BUILD: "1"
       NODE_ENV: development
     steps:
-      - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-          ref: ${{ inputs.source_sha || github.sha }}
-
-      - name: Setup Mise
-        uses: ./.github/actions/setup-mise
-      - name: Install workspace dependencies
-        run: |
-          mise exec -- pnpm config set virtualStoreType project --location project
-          mise exec -- vp install --filter=@supaterm/mobile... --filter=@supaterm/scripts... --filter=supaterm...
-      - name: Expose pnpm
-        run: mise exec -- pnpm --version
+      - *checkout
+      - *setup-mise
+      - *install-dependencies
+      - *expose-pnpm
 
       - id: fingerprint
         name: Resolve Android showcase fingerprint
@@ -352,7 +329,8 @@ jobs:
           path: apps/mobile/android/app/build/outputs/apk/debug/app-debug.apk
           key: android-showcase-apk-${{ env.SUPATERM_SHOWCASE_ANDROID_ABI }}-${{ steps.fingerprint.outputs.hash }}
 
-      - name: Setup Java
+      - &setup-java
+        name: Setup Java
         uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
@@ -362,13 +340,6 @@ jobs:
         if: steps.cached-apk.outputs.cache-hit != 'true'
         uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
 
-      - name: Enable KVM
-        run: |
-          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS="static_node=kvm"' \
-            | sudo tee /etc/udev/rules.d/99-kvm4all.rules
-          sudo udevadm control --reload-rules
-          sudo udevadm trigger --name-match=kvm
-
       - uses: ./.github/actions/setup-mobile-iroh
         if: steps.cached-apk.outputs.cache-hit != 'true' && hashFiles('.github/actions/setup-mobile-iroh/action.yml') != ''
         with:
@@ -377,7 +348,7 @@ jobs:
         if: steps.cached-apk.outputs.cache-hit != 'true'
         working-directory: apps/mobile
         env:
-          GRADLE_OPTS: -Dorg.gradle.daemon=false -Dorg.gradle.workers.max=2
+          GRADLE_OPTS: -Dorg.gradle.daemon=false
         run: |
           free -m
           pnpm exec expo prebuild --clean --platform android
@@ -391,6 +362,43 @@ jobs:
         with:
           path: apps/mobile/android/app/build/outputs/apk/debug/app-debug.apk
           key: ${{ steps.cached-apk.outputs.cache-primary-key }}
+
+      - name: Upload Android showcase APK
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: android-showcase-apk
+          path: apps/mobile/android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 14
+          overwrite: true
+
+  android:
+    name: Android phone, 7-inch tablet, and 10-inch tablet
+    needs: android-build
+    runs-on: ubuntu-24.04
+    # Capturing every palette multiplies the device matrix, and only the one
+    # native build is shared between them.
+    timeout-minutes: ${{ inputs.theme == 'all' && 350 || 120 }}
+    env: *android-env
+    steps:
+      - *checkout
+      - *setup-mise
+      - *install-dependencies
+      - *expose-pnpm
+      - *setup-java
+      - name: Download Android showcase APK
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: android-showcase-apk
+          path: apps/mobile/android/app/build/outputs/apk/debug
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS="static_node=kvm"' \
+            | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
 
       - name: Capture Android showcase
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
