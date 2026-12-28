@@ -74,7 +74,10 @@ test(
       }),
     );
     await watching.promise;
-    await screen.getByRole("menuitem", "Cursor", { exact: true }).tap();
+    await screen
+      .getByRole("menu", "Open with")
+      .getByRole("menuitem", / Build$/)
+      .tap();
 
     expect(Option.getOrUndefined(await openedPath)).toBe(`${project}/${file}`);
   },

@@ -25,11 +25,7 @@ test(
       });
       await supaterm.open("/settings/connections");
       await screen.getByRole("button", "List", { exact: true }).tap();
-      await screen.getByRole("button", "Add environment").tap();
-      const dialog = screen.getByRole("dialog");
-      await dialog.getByPlaceholder("backend.example.com").fill(host);
-      await dialog.getByPlaceholder("PAIRCODE").fill(token);
-      await dialog.getByRole("button", "Add environment").tap();
+      await supaterm.connectEnvironment(host, token);
       await expect(screen.getByRole("button", "More actions for Scenario")).toBeVisible({
         timeout: 60_000,
       });

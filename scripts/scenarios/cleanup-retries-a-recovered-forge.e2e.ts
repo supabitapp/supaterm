@@ -35,7 +35,8 @@ test(
     await git("symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/main");
 
     const branch = "merged-review";
-    const worktree = `${SCENARIO_HOME}/worktrees/cleanup-demo-merged-review`;
+    const fixtureId = `cleanup-retry-${project.split(/[/\\]/).at(-2)}`;
+    const worktree = `${SCENARIO_HOME}/worktrees/${fixtureId}`;
     await git("worktree", "add", "-b", branch, worktree);
     const gitInWorktree = (...args: string[]) => runPromise(run("git", args, { cwd: worktree }));
     await gitInWorktree(
@@ -73,8 +74,8 @@ test(
           if (!projectId) throw new Error("The cleanup project was not found.");
           yield* client["orchestration.dispatchCommand"]({
             type: "thread.create",
-            commandId: CommandId.make("scenario:cleanup-retry"),
-            threadId: ThreadId.make("scenario:cleanup-retry"),
+            commandId: CommandId.make(`scenario:${fixtureId}`),
+            threadId: ThreadId.make(`scenario:${fixtureId}`),
             projectId,
             title: "Merged review",
             createdBy: "user",
@@ -108,8 +109,10 @@ test(
       await setCleanup(true);
       await supaterm.open("/settings/maintenance");
       const deleteNow = screen.getByRole("button", "Delete now", { exact: true });
+      const pastDoubleClickGuard = Effect.sleep("300 millis");
       const runCleanup = async () => {
         await deleteNow.tap();
+        await runPromise(pastDoubleClickGuard);
         await screen.getByRole("button", "Confirm delete", { exact: true }).tap();
       };
       await runCleanup();

@@ -1,4 +1,5 @@
 import { ProviderDriverKind, ProviderInstanceId } from "@supaterm/contracts/providerInstance";
+import { writeFakeCli } from "@supaterm/provider-testing/fakeCli";
 import { expect } from "e2e";
 import * as Effect from "effect/Effect";
 
@@ -8,6 +9,22 @@ import { rpcClient, runPromise, test, WEB } from "./supaterm.ts";
 
 const claude = ProviderInstanceId.make("claudeAgent");
 
+const providerProbe = `
+import { createInterface } from "node:readline";
+if (process.argv.includes("--version")) {
+  console.log("2.1.219");
+  process.exit(0);
+}
+for await (const line of createInterface({ input: process.stdin })) {
+  const { type, request_id, request } = JSON.parse(line);
+  if (type !== "control_request") continue;
+  const response = request.subtype === "initialize"
+    ? { account: { tokenSource: "oauth" }, commands: [], models: [] }
+    : {};
+  console.log(JSON.stringify({ type: "control_response", response: { subtype: "success", request_id, response } }));
+}
+`;
+
 /**
  * A machine with Claude and no Codex. Codex stays enabled, as by default: once it is turned off,
  * the server itself replaces the default text model.
@@ -16,12 +33,24 @@ const useClaudeWithoutCodex = (home: string, origin: string) =>
   runPromise(
     Effect.gen(function* () {
       const client = yield* rpcClient(home, origin);
+      const binaryPath = writeFakeCli({
+        directory: `${home}/bin`,
+        name: "cleanup-provider",
+        source: providerProbe,
+      });
       yield* client["server.updateSettings"]({
-        patch: {},
+        patch: {
+          speechPostProcessingModelSelection: null,
+          sourceControlWriterModelSelection: null,
+        },
         providerInstanceMutation: {
           operation: "upsert",
           instanceId: claude,
-          instance: { driver: ProviderDriverKind.make("claudeAgent"), enabled: true },
+          instance: {
+            driver: ProviderDriverKind.make("claudeAgent"),
+            enabled: true,
+            config: { binaryPath },
+          },
         },
       });
       yield* client["server.updateSettings"]({
@@ -36,6 +65,8 @@ const useClaudeWithoutCodex = (home: string, origin: string) =>
           },
         },
       });
+      const { providers } = yield* client["server.refreshProviders"]({ instanceId: claude });
+      expect(providers.find((provider) => provider.instanceId === claude)?.status).toBe("ready");
     }).pipe(Effect.scoped),
   );
 
@@ -71,9 +102,6 @@ test(
       const openCleanup = async () => {
         await supaterm.open("/settings/voice");
         await screen.getByRole("switch", "Clean up transcripts").waitFor();
-        if (!(await cleanupSwitch.isVisible())) {
-          await screen.getByRole("button", "Advanced", { exact: true }).tap();
-        }
         await expect(cleanupSwitch).toBeEnabled();
       };
 
@@ -81,6 +109,7 @@ test(
       await supaterm.open("/settings/voice");
       await cleanup.waitFor({ timeout: 60_000 });
       await cleanup.tap();
+      await screen.getByRole("button", "Turn on", { exact: true }).tap();
       await expect(cleanup).toBeChecked();
       await openCleanup();
       await cleanupSwitch.tap();
@@ -91,12 +120,7 @@ test(
       await expect(cleanupSwitch).not.toBeChecked();
 
       await supaterm.open("/settings/connections");
-      await screen.getByRole("button", "Add environment").tap();
-      const dialog = screen.getByRole("dialog", "Add Environment", { exact: true });
-      await dialog.getByPlaceholder("backend.example.com").fill(host);
-      await dialog.getByPlaceholder("PAIRCODE").fill(token);
-      await dialog.getByRole("button", "Add environment", { exact: true }).tap();
-      await dialog.waitFor({ state: "hidden" });
+      await supaterm.connectEnvironment(host, token);
 
       await openCleanup();
       await cleanupSwitch.tap();
@@ -107,9 +131,6 @@ test(
 
       const writerSwitch = screen.getByRole("switch", "Use a separate source control writer model");
       await supaterm.open("/settings/source-control");
-      const advanced = screen.getByRole("button", "Advanced", { exact: true });
-      await advanced.waitFor();
-      if (!(await writerSwitch.isVisible())) await advanced.tap();
       await expect(writerSwitch).toBeEnabled();
       await writerSwitch.tap();
       await app.screenshot("writer-two-environments");

@@ -45,7 +45,7 @@ test(
     });
 
     await supaterm.open("/automations");
-    const newTask = screen.getByRole("button", "New automation");
+    const newTask = screen.getByRole("button", /^New automation(?: on Scenario)?$/);
     await newTask.waitFor({ timeout: 60_000 });
     await newTask.click();
     await screen.getByRole("combobox", "Base branch").tap();

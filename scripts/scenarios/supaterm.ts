@@ -63,6 +63,7 @@ export interface SupatermThread {
 }
 
 export interface Supaterm extends SupatermState {
+  readonly connectEnvironment: (host: string, code: string) => Promise<void>;
   /**
    * Opens the app, signed in, at a path or on a thread `supaterm.thread` returned. Opening the thread
    * by its link is the reliable way to reach it: a sidebar row covers its own title text.
@@ -361,11 +362,20 @@ function installSocketFrameReader(partPrefix: string) {
 }
 
 export const test = base.extend<{ supaterm: Supaterm }>({
-  supaterm: async ({ app, browser }, use) => {
+  supaterm: async ({ app, browser, screen }, use) => {
     const { state, cleanup } = makeState(SCENARIO_HOME);
     await browser.addInitScript(installSocketFrameReader, SOCKET_FRAME_PART_PREFIX);
     await use({
       ...state,
+      connectEnvironment: async (host, code) => {
+        await screen.getByRole("button", "Connect an environment").tap();
+        const dialog = screen.getByRole("dialog", "Connect an environment", { exact: true });
+        await dialog.getByRole("button", "Address and code", { exact: true }).tap();
+        await dialog.getByRole("textbox", "Host", { exact: true }).fill(host);
+        await dialog.getByPlaceholder("PAIRCODE").fill(code);
+        await dialog.getByRole("button", "Connect", { exact: true }).tap();
+        await dialog.waitFor({ state: "hidden" });
+      },
       open: async (target = "/", settings) => {
         if (settings) {
           await browser.addInitScript(

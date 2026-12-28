@@ -20,7 +20,7 @@ test(
       });
 
       await supaterm.open("/automations");
-      await screen.getByRole("button", "New automation").tap();
+      await screen.getByRole("button", /^New automation(?: on Scenario)?$/).tap();
       await screen.getByRole("textbox", "Name").fill("Held recurring task");
       await screen.getByRole("combobox", "Destination").tap();
       await screen.getByRole("option", "One thread, continuing the conversation").tap();

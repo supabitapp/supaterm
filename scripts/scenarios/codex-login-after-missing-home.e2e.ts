@@ -50,12 +50,12 @@ test(
   "Provider settings show a Codex CLI login after its home is created",
   WEB,
   async ({ supaterm, app, screen }) => {
-    await supaterm.project("demo");
+    const project = await supaterm.project("demo");
     const instanceId = ProviderInstanceId.make("codex-login-demo");
     const binaryPath = await runPromise(
       Effect.gen(function* () {
         const path = yield* Path.Path;
-        const homePath = path.join(SCENARIO_HOME, "fresh-codex-home");
+        const homePath = path.join(project, "fresh-codex-home");
         const binaryPath = writeFakeCli({
           directory: path.join(SCENARIO_HOME, "bin"),
           name: "codex-login-demo",
@@ -92,7 +92,7 @@ test(
       await runPromise(run(binaryPath, ["login"]));
       try {
         await expect(
-          screen.getByText("Authenticated · OpenAI API Key", { exact: true }).first(),
+          screen.getByText("Signed in · OpenAI API Key", { exact: true }).first(),
         ).toBeVisible();
       } finally {
         await app.screenshot("codex-provider-status-after-terminal-login");
@@ -102,16 +102,14 @@ test(
         Effect.gen(function* () {
           const fs = yield* FileSystem.FileSystem;
           const path = yield* Path.Path;
-          const home = path.join(SCENARIO_HOME, "fresh-codex-home");
-          yield* fs.rename(home, path.join(SCENARIO_HOME, "previous-codex-home"));
+          const home = path.join(project, "fresh-codex-home");
+          yield* fs.rename(home, path.join(project, "previous-codex-home"));
           yield* fs.makeDirectory(home);
         }),
       );
-      const status = screen
-        .getByText(/^(?:Authenticated · OpenAI API Key|Not authenticated)$/)
-        .first();
+      const status = screen.getByText(/^(?:Signed in · OpenAI API Key|Not signed in)$/).first();
       try {
-        await expect.soft(status).toHaveText("Not authenticated");
+        await expect.soft(status).toHaveText("Not signed in");
       } finally {
         await app.screenshot("codex-provider-status-after-home-replacement");
       }

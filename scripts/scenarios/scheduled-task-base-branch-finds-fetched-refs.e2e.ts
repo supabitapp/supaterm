@@ -35,7 +35,7 @@ test(
     );
 
     await supaterm.open("/automations");
-    await screen.getByRole("button", "New automation").click();
+    await screen.getByRole("button", /^New automation(?: on Scenario)?$/).click();
     await screen.getByRole("combobox", "Base branch").tap();
     const search = screen.getByPlaceholder("Search refs…");
     await screen.getByRole("option", /^main\b/).waitFor();

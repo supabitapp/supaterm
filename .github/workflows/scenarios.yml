@@ -1,6 +1,7 @@
 name: Scenarios
 
 on:
+  pull_request:
   push:
     branches:
       - main
@@ -9,10 +10,9 @@ on:
 permissions:
   contents: read
 
-# A push during a run waits, and a newer push replaces the one waiting.
 concurrency:
-  group: scenarios-${{ github.ref }}
-  cancel-in-progress: false
+  group: scenarios-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   web:
@@ -90,3 +90,15 @@ jobs:
           include-hidden-files: true
           if-no-files-found: ignore
           retention-days: 7
+
+  check:
+    name: Web Scenarios
+    if: ${{ always() }}
+    needs: web
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Require every shard to pass
+        env:
+          RESULT: ${{ needs.web.result }}
+        run: test "$RESULT" = success

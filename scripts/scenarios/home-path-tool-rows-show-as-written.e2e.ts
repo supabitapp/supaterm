@@ -1,3 +1,4 @@
+/// <reference lib="dom" />
 // oxlint-disable effecttsgo/node-builtin-import -- The scenario stages a local ACP executable.
 import * as NodeFSP from "node:fs/promises";
 import * as NodePath from "node:path";
@@ -56,7 +57,7 @@ for await (const line of createInterface({ input: process.stdin })) {
 test(
   "Files an agent read and edited in the home folder show their ~/ paths, not paths under the project",
   WEB,
-  async ({ supaterm, app, screen }) => {
+  async ({ supaterm, app, browser, screen }) => {
     const project = await supaterm.project("demo");
     const script = NodePath.join(project, "home-path-acp.mjs");
     const settingsPath = NodePath.join(SCENARIO_HOME, "userdata/settings.json");
@@ -107,9 +108,14 @@ test(
       await app.screenshot("read-and-edit-rows");
       const fileContents = screen.getByRole("region", "File contents");
       await expect(fileContents).toContainText("# Global instructions");
+      const readResult = await browser.evaluate(
+        () =>
+          document.querySelector('[aria-label="File contents"]')?.closest("section")?.textContent ??
+          null,
+      );
+      expect(readResult).toContain(HOME_PATH);
       await expect(screen.getByText("/~/", { exact: false })).toHaveCount(0);
-      // An edit row names its file in the label alone; only the read repeats the path below it.
-      await expect(screen.getByText(HOME_PATH, { exact: true })).toHaveCount(1);
+      await expect(screen.getByRole("button", `Read ${HOME_PATH}`, { exact: true })).toBeVisible();
       await expect(
         screen.getByRole("button", `Edited ${HOME_PATH}`, { exact: true }),
       ).toBeVisible();

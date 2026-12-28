@@ -28,12 +28,7 @@ test(
         .locator('[id^="remote-permissions-"] li')
         .filter({ hasText: "Operate tasks" });
       const pair = async (code: string) => {
-        await screen.getByRole("button", "Connect an environment").tap();
-        const dialog = screen.getByRole("dialog", "Connect an environment", { exact: true });
-        await dialog.getByRole("button", "Address and code", { exact: true }).tap();
-        await dialog.getByRole("textbox", "Host", { exact: true }).fill(host);
-        await dialog.getByPlaceholder("PAIRCODE").fill(code);
-        await dialog.getByRole("button", "Connect", { exact: true }).tap();
+        await supaterm.connectEnvironment(host, code);
         await actions.waitFor();
         await browser.locator('[aria-controls^="remote-permissions-"]').tap();
       };
@@ -47,7 +42,9 @@ test(
       await expect(permission).toBeHidden();
 
       await pair(token);
-      await expect(permission).toContainText("Allowed");
+      await expect(browser.locator('[id^="remote-permissions-"]')).toContainText(
+        "Full access: all",
+      );
       await app.screenshot("new-connection-permissions");
     } finally {
       await server.stop();

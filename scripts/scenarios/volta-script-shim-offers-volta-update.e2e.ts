@@ -5,7 +5,7 @@ import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
 
 import { SCENARIO_HOME } from "../e2e.config.ts";
-import { runPromise, test, WEB } from "./supaterm.ts";
+import { rpcClient, runPromise, test, WEB } from "./supaterm.ts";
 
 // Windows Volta 2 writes `bin/<tool>` scripts that run `volta run`, not links to `volta-shim`.
 // The fake `volta` only reports a version, so nothing installs or reaches a model. The latest
@@ -60,20 +60,16 @@ test(
     await runPromise(installVoltaOpenCode);
     await supaterm.open("/settings/providers?instanceId=opencode");
 
-    // The list row and the detail header both carry the button; take the header's.
-    const details = screen.getByRole("button", /view details/).last();
-    await expect(details).toBeVisible({ timeout: 60_000 });
-    await details.tap();
-    await expect(screen.getByRole("dialog", "Update available")).toBeVisible();
-    // Capture the settled popover, not its fade-in.
-    await browser.evaluate(() => {
-      const popover = document.querySelector('[role="dialog"][aria-label="Update available"]');
-      for (const animation of popover?.getAnimations({ subtree: true }) ?? []) {
-        if (Number.isFinite(animation.effect?.getComputedTiming().endTime)) animation.finish();
-      }
-      return null;
-    });
+    await expect(screen.getByRole("button", "Update now")).toBeVisible({ timeout: 60_000 });
     await app.screenshot("update-details");
-    await expect(screen.getByText("volta install @opencode/cli@latest")).toBeVisible();
+    const command = await runPromise(
+      Effect.gen(function* () {
+        const client = yield* rpcClient(SCENARIO_HOME, app.baseUrl ?? "");
+        const { providers } = yield* client["server.getConfig"]({});
+        return providers.find((provider) => provider.instanceId === "opencode")?.versionAdvisory
+          ?.updateCommand;
+      }).pipe(Effect.scoped),
+    );
+    expect(command).toBe("volta install @opencode/cli@latest");
   },
 );
