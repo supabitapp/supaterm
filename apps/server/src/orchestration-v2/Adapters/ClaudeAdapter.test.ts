@@ -2250,12 +2250,18 @@ describe("ClaudeAdapter approvals, permissions & settings restrictions", () => {
     }).pipe(Effect.provide(layerAdapterTest)),
   );
 
-  it.effect("approves the safety checks and ask rules Claude still forwards in Full access", () =>
+  it.effect("handles forwarded safety checks and ask rules in Full access", () =>
     Effect.gen(function* () {
       const h = yield* makeClaudeHarness();
       yield* h.startTurn("Clean the build output and push.");
       const forwarded = [
         {
+          toolName: "PowerShell",
+          command: "Write-Output '#requires'",
+          reason: { suppressAlwaysAllowRule: true },
+        },
+        {
+          toolName: "Bash",
           command: "rm -rf out/*",
           reason: {
             decisionReason: "Dangerous rm operation on statically-unresolvable target: out/*",
@@ -2263,6 +2269,7 @@ describe("ClaudeAdapter approvals, permissions & settings restrictions", () => {
           },
         },
         {
+          toolName: "Bash",
           command: "git push",
           reason: {
             matchedAskRule: {
@@ -2273,16 +2280,21 @@ describe("ClaudeAdapter approvals, permissions & settings restrictions", () => {
           },
         },
       ];
-      for (const [index, { command, reason }] of forwarded.entries()) {
+      for (const [index, { toolName, command, reason }] of forwarded.entries()) {
         const toolUseID = `full-access-forwarded:${index}`;
         const decision = yield* h.claude
-          .requestToolPermission({ toolName: "Bash", toolInput: { command }, toolUseID, ...reason })
+          .requestToolPermission({ toolName, toolInput: { command }, toolUseID, ...reason })
           .pipe(Effect.forkScoped);
         const first = yield* Effect.raceFirst(
           h.harness.awaitRequest((r) => r.status === "pending").pipe(Effect.as("asked the user")),
           Fiber.join(decision),
         );
-        assert.deepEqual(first, { behavior: "allow", updatedInput: { command }, toolUseID });
+        if (toolName === "PowerShell") {
+          assert(first !== null && typeof first !== "string" && first.behavior === "deny");
+          assert.include(first.message, "PowerShell safety check denied");
+        } else {
+          assert.deepEqual(first, { behavior: "allow", updatedInput: { command }, toolUseID });
+        }
       }
     }).pipe(Effect.provide(layerAdapterTest)),
   );
