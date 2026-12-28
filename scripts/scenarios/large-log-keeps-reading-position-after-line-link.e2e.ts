@@ -22,14 +22,15 @@ test(
     await browser.locator("button").filter({ hasText: "See :codex-file-citation" }).tap();
     await screen.getByRole("link", /^app\.log/).tap();
     await screen.getByRole("button", "Open in panel").tap();
+    await screen.getByRole("dialog", "app.log").waitFor({ state: "hidden" });
     const row = (index: number, text: string) =>
-      browser.locator(`[data-preview-row="${index}"]`).filter({ hasText: text });
-    await row(999, "Entry 1000:").waitFor({ timeout: 120_000 });
+      browser.locator(`[role="tabpanel"] [data-preview-row="${index}"]`).filter({ hasText: text });
     await screen.getByText(/66,000 lines ·/).waitFor({ timeout: 120_000 });
+    await row(999, "Entry 1000:").waitFor({ timeout: 120_000 });
 
     await browser.evaluate(() => {
       const scroller = document
-        .querySelector('[data-preview-row="999"]')!
+        .querySelector('[role="tabpanel"] [data-preview-row="999"]')!
         .closest<HTMLElement>(".overflow-auto")!;
       scroller.scrollTop += 500 * 29;
       return null;
