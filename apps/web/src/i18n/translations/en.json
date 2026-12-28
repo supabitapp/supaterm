@@ -10394,7 +10394,7 @@
   "97338960aeefa5d8": "Worktree cleanup",
   "7cb6b36a2d1e09d1": "disk storage automatic delete deleted archived threads old inactive merged done unchanged worktrees retention days project inherit off custom",
   "f144f369ccedfeb3": "worktree location folder directory path drive external disk",
-  "8a659046b81efb3c": "fast worktree checkout clone apfs copy-on-write cache macos speed",
+  "678b770e40097b6c": "fast worktree checkout clone apfs copy-on-write cache macos windows linux speed",
   "4bd0a9f2670abf4d": "disk storage delete old browser artifacts screenshots captures rotated logs cleanup retention",
   "86ec9e3898be8799": "Project defaults and overrides",
   "f16215f14985b810": "model workspace environments projects inheritance checkout",

@@ -10673,7 +10673,7 @@
   "97338960aeefa5d8": "Rensning av worktrees",
   "7cb6b36a2d1e09d1": "disk lagring automatiskt ta bort borttagna arkiverade trådar gamla inaktiva mergade klara oförändrade worktrees kvarhållning dagar projekt ärv av anpassad",
   "f144f369ccedfeb3": "worktree plats mapp katalog sökväg enhet extern disk",
-  "8a659046b81efb3c": "snabb worktree checkout klona apfs copy-on-write cache macos hastighet",
+  "678b770e40097b6c": "snabb worktree checkout klona apfs copy-on-write cache macos windows linux hastighet",
   "4bd0a9f2670abf4d": "disk lagring ta bort gamla webbläsarartefakter skärmbilder inspelningar roterade loggar rensning kvarhållning",
   "86ec9e3898be8799": "Projektstandarder och åsidosättningar",
   "f16215f14985b810": "modell arbetsyta miljöer projekt arv utcheckning checkout",

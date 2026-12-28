@@ -1,14 +1,11 @@
+import { reviewTurnDiffText } from "@supaterm/client-runtime/state/thread-repositories";
 import { describe, expect, it } from "@effect/vitest";
 import { EnvironmentId, ThreadId } from "@supaterm/contracts/baseSchemas";
 import * as Effect from "effect/Effect";
 import * as AtomRegistry from "effect/reactivity/AtomRegistry";
 
 import { buildReviewParsedDiff, reviewTurnDiffsBySectionId } from "../features/review/reviewModel";
-import {
-  lastReviewTurnDiffsAtom,
-  recordReviewTurnDiffAnswer,
-  reviewTurnDiffText,
-} from "./reviewTurnDiffs";
+import { lastReviewTurnDiffsAtom, recordReviewTurnDiffAnswer } from "./reviewTurnDiffs";
 
 const environmentId = EnvironmentId.make("env-1");
 const threadId = ThreadId.make("thread-1");
@@ -37,6 +34,29 @@ const modified = (path: string, line: string) =>
   ].join("\n");
 
 describe("reviewTurnDiffText", () => {
+  it.each([
+    ["x and y.png", "x and y.png"],
+    ["q b/w.png", "z.png"],
+  ])("keeps both repository prefixes for binary paths %s and %s", (from, to) => {
+    const text = reviewTurnDiffText({
+      diff: "",
+      repositories: [
+        {
+          name: "repo",
+          repositoryPath: "/work/repo",
+          relativePath: "repo",
+          diff: [
+            `diff --git a/${from} b/${to}`,
+            ...(from === to ? [] : [`rename from ${from}`, `rename to ${to}`]),
+            `Binary files a/${from} and b/${to} differ`,
+          ].join("\n"),
+        },
+      ],
+    });
+    expect(text).toContain(`diff --git a/repo/${from} b/repo/${to}\n`);
+    expect(text).toContain(`Binary files a/repo/${from} and b/repo/${to} differ\n`);
+  });
+
   it("names each repository's files from the thread's folder", () => {
     const text = reviewTurnDiffText({
       diff: "",

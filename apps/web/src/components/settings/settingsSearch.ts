@@ -364,7 +364,7 @@ const SETTINGS_SEARCH_ITEMS = [
     fastWorktreeCheckoutOnly: true,
     searchTerms: [
       msg({ context: "settings section about creating worktrees" })`Creation`,
-      msg("fast worktree checkout clone apfs copy-on-write cache macos speed"),
+      msg("fast worktree checkout clone apfs copy-on-write cache macos windows linux speed"),
     ],
   },
   {
