@@ -1,3 +1,18 @@
+import type { EnvironmentThreadShell } from "@supaterm/client-runtime/state/shell";
+
+type PlanDoneNavigation = (
+  threads: readonly EnvironmentThreadShell[],
+) => ((completed: EnvironmentThreadShell) => void) | undefined;
+
+export let planDoneNavigation: PlanDoneNavigation | undefined;
+
+export function registerDoneNavigation(plan: PlanDoneNavigation) {
+  planDoneNavigation = plan;
+  return () => {
+    if (planDoneNavigation === plan) planDoneNavigation = undefined;
+  };
+}
+
 interface ThreadDismissal {
   readonly finished: Promise<void>;
   readonly restore: () => void;

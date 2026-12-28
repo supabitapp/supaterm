@@ -2,7 +2,8 @@ import { useLinkedEnvironments } from "../../state/peerLinks";
 import { createListedThreadGroupsCache } from "@supaterm/client-runtime/state/thread-groups";
 import { useActiveNewTask } from "../../state/active-new-task";
 import { ThreadUndoNotice } from "../home/ThreadUndoNotice";
-import { useThreadList, useThreadListSnoozePresets } from "./useThreadList";
+import { useWorkspaceThreadList } from "./useWorkspaceThreadList";
+import { useThreadListSnoozePresets } from "./useThreadList";
 import { useSidebarRowThreadKey } from "./useSidebarRowThreadKey";
 import { useAndroidControlSizing } from "../../components/ui/useAndroidControlSizing";
 import { pickableProjectGroups } from "@supaterm/client-runtime/state/project-grouping";
@@ -357,7 +358,7 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
     contentOnlyThreadKeys,
     olderDoneShelf,
     olderDoneFailed,
-  } = useThreadList({
+  } = useWorkspaceThreadList({
     grouping: options.threadGrouping,
     groupingProjects: projectScopes.map((scope) => ({
       key: scope.key,

@@ -59,11 +59,8 @@ import {
 } from "@dnd-kit/core";
 import { SortableContext } from "@dnd-kit/sortable";
 import { restrictToFirstScrollableAncestor, restrictToVerticalAxis } from "@dnd-kit/modifiers";
-import {
-  canSnooze,
-  effectiveSnoozed,
-  threadWokeAt,
-} from "@supaterm/client-runtime/state/thread-snooze";
+import { canSnooze, threadWokeAt } from "@supaterm/client-runtime/state/thread-snooze";
+import { planThreadAdvance } from "@supaterm/client-runtime/state/thread-selection";
 import {
   asLaunchingThread,
   createInboxReturnTracker,
@@ -1898,28 +1895,17 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     const doneKeys = doneThreadKeysRef.current;
     const snoozedKeys = snoozedThreadKeysRef.current;
     const anchorKey = routeThreadKey === threadKey ? routeRowThreadKey : null;
-    const currentIndex = orderedKeys.indexOf(anchorKey ?? threadKey);
-    const nextCardRefs =
-      currentIndex === -1
-        ? []
-        : [
-            ...orderedKeys.slice(currentIndex + 1),
-            ...(wrap ? orderedKeys.slice(0, currentIndex) : []),
-          ].flatMap((key) => {
-            const thread = threadByKeyRef.current.get(key);
-            return thread && !doneKeys.has(key) && !snoozedKeys.has(key) && !coParkingKeys?.has(key)
-              ? [scopeThreadRef(thread.environmentId, thread.id)]
-              : [];
-          });
+    const nextThread = planThreadAdvance({
+      rows: orderedKeys,
+      currentIndex: orderedKeys.indexOf(anchorKey ?? threadKey),
+      wrap,
+      candidate: (key) =>
+        doneKeys.has(key) || snoozedKeys.has(key) || coParkingKeys?.has(key)
+          ? undefined
+          : threadByKeyRef.current.get(key),
+    });
     return () => {
-      // Another client can delete, mark done or snooze a candidate while the park is pending.
-      const now = new Date().toISOString();
-      const nextRef = nextCardRefs.find((ref) => {
-        const thread = readThreadShell(ref);
-        return (
-          thread !== null && thread.doneOverride !== "done" && !effectiveSnoozed(thread, { now })
-        );
-      });
+      const nextRef = nextThread(readThreadShell, new Date().toISOString());
       if (nextRef) navigateToThread(nextRef);
       else if (shell) {
         void handleNewThread(

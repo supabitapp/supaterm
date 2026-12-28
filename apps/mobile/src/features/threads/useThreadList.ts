@@ -11,8 +11,10 @@ import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
 import type { SidebarThreadGrouping } from "@supaterm/contracts/settings";
 import type { SnoozePresetSetting } from "@supaterm/contracts/settings";
 import { useLocale, useMessages } from "gt-react-native";
-import { useMemo, useSyncExternalStore } from "react";
+import { useCallback, useMemo, useSyncExternalStore } from "react";
 
+import { appAtomRegistry } from "../../state/atom-registry";
+import { searchThreadShellsAtom, steadyNavigationThreadShellsAtom } from "../../state/threads";
 import { scopedProjectKey } from "../../lib/scopedEntities";
 import { useOlderDoneShelf, useOlderDoneShelfGrowth } from "../../state/olderDoneShelf";
 import { offlineEnvironmentIdsAtom } from "../../state/presentation";
@@ -171,8 +173,13 @@ export function useThreadList(input: {
       : NO_PENDING_TASKS;
   const todayStartMs = localDayStartMs(Date.parse(input.now));
   // Done threads remain live shells; archived threads stay hidden.
-  const layout = useMemo(
-    () =>
+  const buildLayout = useCallback(
+    (
+      rows: LayoutInput["threads"],
+      selectedThreadKey: string | null,
+      now: string,
+      placement: typeof inbox,
+    ) =>
       buildThreadListItems({
         grouping:
           input.grouping === "none"
@@ -185,7 +192,7 @@ export function useThreadList(input: {
               },
         pendingTasks: groupedPendingTasks,
         pendingOrder: input.pendingOrder,
-        threads: listedThreads.filter((thread) => thread.archivedAt === null),
+        threads: rows,
         environmentId: input.environmentId,
         projectRefs: input.projectRefs,
         searchQuery: input.searchQuery,
@@ -200,7 +207,7 @@ export function useThreadList(input: {
         doneLimit: input.doneLimit,
         isListedDone: isListed,
         unloadedDoneCount: unloadedCount(
-          listedThreads.filter(
+          rows.filter(
             (thread) =>
               thread.archivedAt === null &&
               scopes.some(
@@ -210,17 +217,17 @@ export function useThreadList(input: {
               ),
           ),
         ),
-        now: layoutTime,
+        now,
         pinnedShelfExpanded: input.pinnedShelfExpanded,
         activeShelfExpanded: input.activeShelfExpanded,
         workingShelfExpanded: input.workingShelfExpanded,
         snoozedShelfExpanded: input.snoozedShelfExpanded,
         collapsedGroups: input.collapsedGroups,
         toggledGroupKeys: input.toggledGroupKeys,
-        inboxReturnAt: inbox.returnedAt,
-        isWorking: inbox.isWorking,
+        inboxReturnAt: placement.returnedAt,
+        isWorking: placement.isWorking,
         doneShelfExpanded: input.doneShelfExpanded,
-        selectedThreadKey: input.selectedThreadKey,
+        selectedThreadKey,
       }),
     [
       input.grouping,
@@ -229,7 +236,6 @@ export function useThreadList(input: {
       todayStartMs,
       groupedPendingTasks,
       input.pendingOrder,
-      listedThreads,
       input.environmentId,
       input.projectRefs,
       input.searchQuery,
@@ -241,19 +247,31 @@ export function useThreadList(input: {
       isListed,
       unloadedCount,
       scopes,
-      layoutTime,
       input.pinnedShelfExpanded,
       input.activeShelfExpanded,
       input.workingShelfExpanded,
       input.snoozedShelfExpanded,
       input.collapsedGroups,
       input.toggledGroupKeys,
-      inbox.returnedAt,
-      inbox.isWorking,
       input.doneShelfExpanded,
-      input.selectedThreadKey,
     ],
   );
+  const layout = useMemo(
+    () => buildLayout(listedThreads, input.selectedThreadKey, layoutTime, inbox),
+    [buildLayout, listedThreads, input.selectedThreadKey, layoutTime, inbox],
+  );
+  const readNavigationRows = (key: string) => {
+    const rows = appAtomRegistry.get(
+      input.searchQuery.trim() ? searchThreadShellsAtom : steadyNavigationThreadShellsAtom,
+    );
+    if (rows === threads && input.selectedThreadKey === key) return layout.items;
+    return buildLayout(
+      withoutOfflineEnvironmentThreads(rows, hiddenEnvironmentIds, key),
+      key,
+      new Date().toISOString(),
+      threadListInboxReturns.observe(rows),
+    ).items;
+  };
   const olderDoneFailed = useOlderDoneShelfGrowth(
     olderDoneShelf,
     layout.kind === "shelves" ? layout.listedDoneThreads : NO_LISTED_DONE,
@@ -295,7 +313,14 @@ export function useThreadList(input: {
       messages,
     ],
   );
-  return { layout, items, contentOnlyThreadKeys, olderDoneShelf, olderDoneFailed };
+  return {
+    layout,
+    items,
+    readNavigationRows,
+    contentOnlyThreadKeys,
+    olderDoneShelf,
+    olderDoneFailed,
+  };
 }
 
 /** The list's scope per environment: its projects there, or every project. */

@@ -12,7 +12,7 @@ import * as Cause from "effect/Cause";
 import * as Haptics from "expo-haptics";
 import { useRef } from "react";
 
-import { withThreadDismissal } from "./thread-dismissal";
+import { planDoneNavigation, withThreadDismissal } from "./thread-dismissal";
 import * as Dialog from "../../components/ui/Dialog";
 import { scopedThreadKey } from "../../lib/scopedEntities";
 import { refreshArchivedThreadsForEnvironment } from "../archive/useArchivedThreadSnapshots";
@@ -545,7 +545,7 @@ export function useThreadListActions(): {
     });
     return commitMarkThreadDone(liveThread(thread));
   };
-  const markThreadDone = (thread: EnvironmentThreadShell) => {
+  const requestMarkThreadDone = (thread: EnvironmentThreadShell) => {
     if (
       !threadRuntimeBlocksDone(thread.runtime) ||
       thread.runtime?.status === "queued" ||
@@ -563,6 +563,12 @@ export function useThreadListActions(): {
         onCancel: () => resolve(false),
       });
     });
+  };
+  const markThreadDone = async (thread: EnvironmentThreadShell) => {
+    const advance = planDoneNavigation?.([thread]);
+    const succeeded = await requestMarkThreadDone(thread);
+    if (succeeded) advance?.(thread);
+    return succeeded;
   };
   const snoozeThread = async (thread: EnvironmentThreadShell, snoozedUntil: string) => {
     if (!checkThreadOperationPermission(m, thread, m(msg("Could not snooze thread")), true)) {
@@ -1060,6 +1066,7 @@ export function useThreadListActions(): {
       }
       eligible.push(thread);
     }
+    const advance = planDoneNavigation?.(eligible);
     if (eligible.length > 0) selectionHaptic();
     const sequence = ThreadUndo.nextSequence();
     const succeeded: {
@@ -1083,6 +1090,7 @@ export function useThreadListActions(): {
           failures.push(causeErrorText(result.cause, m(ACTION_FAILURES["mark-done"]), m));
           return;
         }
+        advance?.(thread);
         succeeded.push({ thread, claim, plan });
       }),
     );
