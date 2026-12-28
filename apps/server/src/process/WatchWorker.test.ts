@@ -30,7 +30,9 @@ it.live("reports a file's creation, update and removal in a folder that can then
       Effect.gen(function* () {
         const ready = yield* Deferred.make<void>();
         const seen = yield* fs
-          .watch(folder, { onReady: () => Deferred.doneUnsafe(ready, Exit.void) })
+          .watch(tag === "Update" ? file : folder, {
+            onReady: () => Deferred.doneUnsafe(ready, Exit.void),
+          })
           .pipe(
             Stream.filter((event) => event._tag === tag && event.path === "settings.json"),
             Stream.runHead,
