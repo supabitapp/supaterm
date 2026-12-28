@@ -3,6 +3,9 @@ import { assert, describe, expect, it } from "vite-plus/test";
 
 import { basenameOfPath, resolvePierreIconForEntry, SUPATERM_PIERRE_ICONS } from "./pierre-icons";
 
+const iconEntryName = (entry: string | { readonly name: string }) =>
+  typeof entry === "string" ? entry : entry.name;
+
 describe("Pierre file icons", () => {
   it("ships every icon referenced by the extended resolver", () => {
     const sprites = `${getBuiltInSpriteSheet("complete")}${SUPATERM_PIERRE_ICONS.spriteSheet}`;
@@ -10,7 +13,9 @@ describe("Pierre file icons", () => {
       [
         ...Object.values(SUPATERM_PIERRE_ICONS.byFileName),
         ...Object.values(SUPATERM_PIERRE_ICONS.byFileExtension),
-      ].map((icon) => (typeof icon === "string" ? icon : icon.name)),
+      ]
+        .map(iconEntryName)
+        .map((icon) => (typeof icon === "string" ? icon : icon.name)),
     );
     for (const iconName of iconNames) {
       assert.include(sprites, `id="${iconName}"`);

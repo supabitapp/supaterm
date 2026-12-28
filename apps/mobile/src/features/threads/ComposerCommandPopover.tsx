@@ -12,6 +12,7 @@ import type { ServerProviderSkill, ServerProviderSlashCommand } from "@supaterm/
 import type { EnvironmentProject } from "@supaterm/client-runtime/state/models";
 import type { ComposerTriggerKind } from "@supaterm/shared/composerTrigger";
 import { formatProviderSkillDisplayName } from "@supaterm/shared/inlineSkills";
+import { LegendList } from "@legendapp/list/react-native";
 import { memo } from "react";
 import { Pressable, ScrollView, StyleSheet, View, type ViewStyle } from "react-native";
 import Animated, { useAnimatedStyle, type DerivedValue } from "react-native-reanimated";
@@ -31,6 +32,12 @@ import { pullRequestStatus } from "../pull-requests/pullRequestStatus";
 import { msg, useMessages, type M } from "gt-react-native";
 
 import type { MessageResolver } from "../../i18n/messages";
+
+const MAX_LIST_HEIGHT = 180;
+// Mounting every row only gets slow well past this; below it, plain rows cost less than a list.
+const MAX_PLAIN_ROWS = 50;
+const ESTIMATED_ROW_HEIGHT = 42;
+
 export type ComposerCommandItem =
   | {
       readonly id: string;
@@ -257,6 +264,15 @@ export const ComposerCommandPopover = memo(function ComposerCommandPopover(
   const headingStyle = useAnimatedStyle<ViewStyle>(() => ({
     display: maxHeight.value >= MENU_HEIGHT_WITH_HEADING ? "flex" : "none",
   }));
+  const renderRow = ({ item, index }: { item: ComposerCommandItem; index: number }) => (
+    <CommandRow
+      key={item.id}
+      item={item}
+      onPress={() => props.onSelect(item)}
+      isLast={index === props.items.length - 1}
+      isSlashSkill={props.triggerKind === "slash-command" && item.type === "skill"}
+    />
+  );
 
   return (
     <AnimatedGlassSurface
@@ -271,21 +287,28 @@ export const ComposerCommandPopover = memo(function ComposerCommandPopover(
           </Text>
         </Animated.View>
       ) : null}
-      {props.items.length > 0 ? (
+      {props.items.length > MAX_PLAIN_ROWS ? (
+        // oxlint-disable-next-line supaterm/require-registered-list-scroll -- Floats above the composer, outside the screen's own scroll view.
+        <LegendList
+          data={props.items}
+          keyExtractor={(item) => item.id}
+          renderItem={renderRow}
+          extraData={renderRow}
+          estimatedItemSize={ESTIMATED_ROW_HEIGHT}
+          estimatedListSize={{ height: MAX_LIST_HEIGHT, width: 0 }}
+          showImmediately
+          recycleItems={false}
+          keyboardShouldPersistTaps="always"
+          showsVerticalScrollIndicator={false}
+          style={{ height: MAX_LIST_HEIGHT, flexGrow: 0, flexShrink: 1 }}
+        />
+      ) : props.items.length > 0 ? (
         <ScrollView
           style={{ maxHeight: LIST_MAX_HEIGHT }}
           keyboardShouldPersistTaps="always"
           nestedScrollEnabled
         >
-          {props.items.map((item, index) => (
-            <CommandRow
-              key={item.id}
-              item={item}
-              onPress={() => props.onSelect(item)}
-              isLast={index === props.items.length - 1}
-              isCommandMenuSkill={props.triggerKind === "slash-command" && item.type === "skill"}
-            />
-          ))}
+          {props.items.map((item, index) => renderRow({ item, index }))}
         </ScrollView>
       ) : (
         <View className="px-3.5 py-2.5">

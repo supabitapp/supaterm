@@ -3,6 +3,7 @@ import {
   HostCredentialSettings,
   readSourceControlHostSettings,
 } from "@supaterm/source-control-core/shared/definition";
+import type { RepositoryIdentity } from "@supaterm/contracts/environment";
 import {
   PullRequestOperationError,
   PullRequestUnavailableError,
@@ -32,6 +33,50 @@ const isPullRequestOperationError = Schema.is(PullRequestOperationError);
 
 export function isPullRequestNotFound(failure: unknown): boolean {
   return isPullRequestOperationError(failure) && failure.reason === "not-found";
+}
+
+/** A project's `owner/name` on its forge host, for a project on that forge. */
+export function projectRepositoryOn(
+  kind: SourceControlProviderKind,
+  identity: RepositoryIdentity | null | undefined,
+): { readonly host: string; readonly owner: string; readonly repository: string } | null {
+  const owner = identity?.owner?.trim();
+  const name = identity?.name?.trim();
+  if (!identity || identity.provider !== kind || !owner || !name) return null;
+  return {
+    host: sourceControlClients.changeRequestHost(identity, kind),
+    owner,
+    repository: `${owner}/${name}`,
+  };
+}
+
+/** Display spellings by account rule key, which is lower-case. */
+export interface AccountRuleLabels {
+  readonly owners: ReadonlyMap<string, string>;
+  readonly repositories: ReadonlyMap<string, string>;
+}
+
+/** How the projects on `host` spell their owners and repositories. */
+export function accountRuleLabels(
+  kind: SourceControlProviderKind,
+  host: string,
+  identities: ReadonlyArray<RepositoryIdentity | null | undefined>,
+): AccountRuleLabels {
+  const owners = new Map<string, string>();
+  const repositories = new Map<string, string>();
+  // Remotes can differ only by case; the lowest spelling wins so project order cannot change it.
+  const add = (labels: Map<string, string>, name: string) => {
+    const key = name.toLowerCase();
+    const current = labels.get(key);
+    if (current === undefined || name < current) labels.set(key, name);
+  };
+  for (const identity of identities) {
+    const project = projectRepositoryOn(kind, identity);
+    if (project?.host !== host) continue;
+    add(owners, project.owner);
+    add(repositories, project.repository);
+  }
+  return { owners, repositories };
 }
 
 const isPullRequestUnavailable = Schema.is(PullRequestUnavailableError);

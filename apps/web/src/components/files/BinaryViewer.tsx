@@ -4,9 +4,10 @@ import { decodeFilePreviewText, filePreviewKind } from "@supaterm/shared/filePre
 import { formatAttachmentSize } from "@supaterm/client-runtime/state/attachments";
 import { ChevronLeftIcon, ChevronRightIcon, FileIcon, FolderIcon } from "@supaterm/icons";
 import { msg, T, useGT, useMessages, plural, part } from "gt-react";
-import { lazy, Suspense, useEffect, useEffectEvent, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { useFormattingLocale } from "~/i18n/I18nProvider";
+import { lazyPanel } from "~/lib/lazyPanel";
 import { textDirection } from "~/textDirection";
 
 import {
@@ -39,7 +40,7 @@ import { previewDownloadFailure, type PreviewFailure } from "./previewFailure";
 import { previewErrorText, previewFailureText } from "./previewFailureMessages";
 import { useStableCallback } from "~/hooks/useStableCallback";
 
-const SourcePreview = lazy(() => import("./ReadOnlySourcePreview"));
+const SourcePreview = lazyPanel(() => import("./ReadOnlySourcePreview"), <FileSurfaceLoading />);
 type Archive = Extract<BinaryWorkerResult, { type: "archive" }>;
 type Database = Extract<BinaryWorkerResult, { type: "sqlite" }>;
 type Rows = Extract<BinaryWorkerResult, { type: "rows" }>;
@@ -107,9 +108,7 @@ function ArchiveFile(props: { readonly path: string; readonly bytes: Uint8Array<
           <T>Preview limited to the first 1 MB.</T>
         </FileSurfaceNotice>
       ) : null}
-      <Suspense fallback={<FileSurfaceLoading />}>
-        <SourcePreview name={props.path} text={text.text} />
-      </Suspense>
+      <SourcePreview name={props.path} text={text.text} />
     </>
   );
 }

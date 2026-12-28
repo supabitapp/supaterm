@@ -840,7 +840,7 @@ const relationshipShellsAtomFamily = Atom.family((key: string) => {
   return Atom.make((get) => {
     const next = selectThreadRelationshipShells(
       ref.threadId,
-      get(environmentThreadDetails.quietThreadAtom(ref))?.projection ?? null,
+      get(environmentThreadDetails.threadOutlineAtom(ref))?.projection ?? null,
       get(environmentThreadShells.environmentThreadsAtom(ref.environmentId)),
     ).map(
       (thread) =>
@@ -888,7 +888,7 @@ const NO_FAMILY_MOUNT_ATOM = Atom.make(null);
 const threadNeedsFamilyAtomFamily = Atom.family((key: string) => {
   const ref = parseThreadKey(key);
   return Atom.make((get) =>
-    hasSettledDelegatedChild(get(environmentThreadDetails.quietThreadAtom(ref))?.projection),
+    hasSettledDelegatedChild(get(environmentThreadDetails.threadOutlineAtom(ref))?.projection),
   ).pipe(Atom.withLabel(`web-thread-subagents-needs-family:${key}`));
 });
 
@@ -924,7 +924,7 @@ const threadHasSubagentsAtomFamily = Atom.family((key: string) => {
   return Atom.make((get) =>
     hasAnyThreadSubagents({
       currentThreadId: ref.threadId,
-      projection: get(environmentThreadDetails.quietThreadAtom(ref))?.projection ?? null,
+      projection: get(environmentThreadDetails.threadOutlineAtom(ref))?.projection ?? null,
       shells: get(environmentThreadShells.descendantSubagentsAtom(ref)),
       childShellsComplete: get(threadSubagentFamilyDoneAtomFamily(key)),
     }),
@@ -948,7 +948,7 @@ const reopenedRemoteTasksAtomFamily = Atom.family((key: string) => {
   return Atom.make((get) => {
     const reopened = new Set<NodeId>();
     const seen = new Set<string>();
-    const tasks = get(environmentThreadDetails.quietThreadAtom(ref))?.projection.subagents ?? [];
+    const tasks = get(environmentThreadDetails.threadOutlineAtom(ref))?.projection.subagents ?? [];
     // Follow-ups share a child thread, so only its newest task shows the live work.
     for (const task of tasks.toReversed()) {
       const child = task.remoteChild;

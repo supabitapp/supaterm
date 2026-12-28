@@ -28,7 +28,7 @@ import { authScopesFlag } from "./authScopes.ts";
 import {
   authLocationFlags,
   type CliAuthLocationFlags,
-  DurationFromString,
+  TtlFromString,
   resolveCliAuthConfig,
 } from "./config.ts";
 import { jsonFlag } from "./json.ts";
@@ -64,7 +64,7 @@ const changeAccess = <A, E, R, E2, R2>(change: {
 }) => RunningServer.changeState({ scopes: [AuthAccessWriteScope], ...change });
 
 const ttlFlag = Flag.String("ttl").pipe(
-  Flag.withSchema(DurationFromString),
+  Flag.withSchema(TtlFromString),
   Flag.withDescription("How long it lasts, such as `5m`, `1h`, or `30d`."),
   Flag.optional,
 );

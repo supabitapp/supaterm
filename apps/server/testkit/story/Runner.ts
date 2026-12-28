@@ -110,7 +110,10 @@ const run = Effect.fn("Story.runSteps")(function* (
           settings: {
             ...settings,
             providerInstances: Object.fromEntries(
-              adapters.map(({ instanceId, driver }) => [instanceId, { driver, enabled: true }]),
+              adapters.map(({ instanceId, driver }, index) => [
+                instanceId,
+                { driver, enabled: providers[index]?.[1].enabled ?? true },
+              ]),
             ),
           },
         },

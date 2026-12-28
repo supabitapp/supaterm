@@ -325,7 +325,10 @@ export function showUpdateEverythingResult(result: UpdateEverythingResult, m: M)
       type: view.type,
       title: view.title,
       ...(view.description
-        ? { description: formatUpdateEverythingToastDescription(view.description) }
+        ? {
+            description: formatUpdateEverythingToastDescription(view.description),
+            data: { copyText: view.description },
+          }
         : {}),
     }),
   );

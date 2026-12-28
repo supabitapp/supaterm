@@ -56,6 +56,7 @@ import * as ExternalLauncher from "./process/externalLauncher.ts";
 import * as AsarSafeFileSystem from "./AsarSafeFileSystem.ts";
 import * as ProcessLauncher from "./process/ProcessLauncher.ts";
 import * as SpawnWorker from "./process/SpawnWorker.ts";
+import * as WatchWorker from "./process/WatchWorker.ts";
 import * as NodePtyAdapter from "./terminal/NodePtyAdapter.ts";
 import * as PullRequestHttp from "./pullRequest/http.ts";
 import * as PullRequestProviderRegistry from "./pullRequest/PullRequestProviderRegistry.ts";
@@ -95,6 +96,7 @@ import * as SecretProviderConfigChoices from "./secrets/SecretProviderConfigChoi
 import * as SecretResolver from "./secrets/SecretResolver.ts";
 import * as ProjectSettingsOverrideSweep from "./provider/ProjectSettingsOverrideSweep.ts";
 import * as TerminalManager from "./terminal/Manager.ts";
+import * as LaunchNotices from "./mcp/LaunchNotices.ts";
 import * as McpHttpServer from "./mcp/McpHttpServer.ts";
 import * as PeerForwarding from "./peer/PeerForwarding.ts";
 import * as PeerClientPairing from "./peer/PeerClientPairing.ts";
@@ -360,7 +362,10 @@ const layerResourceDiagnostics = Layer.mergeAll(
 
 // NodeServices and NodeHttpServer each output Node's own spawner and file system, so each is
 // followed by these.
-const layerFileSystem = AsarSafeFileSystem.layer.pipe(Layer.provide(NodeServices.layer));
+const layerFileSystem = WatchWorker.layer.pipe(
+  Layer.provide(AsarSafeFileSystem.layer),
+  Layer.provide(NodeServices.layer),
+);
 
 const layerHttpServer = Layer.unwrap(
   Effect.gen(function* () {
@@ -979,8 +984,14 @@ const layerMakeRoutes = Layer.mergeAll(
   Layer.provide(
     PullRequestReviewGuideService.layer.pipe(Layer.provide(PullRequestReviewGuides.layer)),
   ),
-  // delegate_task to a linked environment, from /mcp and the follower above.
-  Layer.provide(RemoteDelegation.layer.pipe(Layer.provide(ProjectionStoreV2.layer))),
+  // delegate_task to a linked environment, from /mcp and the follower above, and what
+  // supaterm_thread_launch owes its caller when the launch ends.
+  Layer.provide(
+    Layer.merge(
+      RemoteDelegation.layer.pipe(Layer.provide(ProjectionStoreV2.layer)),
+      LaunchNotices.layer,
+    ),
+  ),
   // Links agents ask for: shown in a thread from /mcp, answered over WebSocket.
   Layer.provide(PeerLinkRequests.layer),
   Layer.provide(

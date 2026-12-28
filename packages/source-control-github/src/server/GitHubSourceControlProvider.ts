@@ -25,7 +25,8 @@ import * as HostProcess from "@supaterm/shared/HostProcess";
 import { decodeJsonResult } from "@supaterm/shared/schemaJson";
 import { isSshRemoteUrl } from "@supaterm/shared/sourceControl";
 
-import { ACCESS_HINT_STAKES } from "./GitHubCredentials.ts";
+import * as GitHubCredentials from "./GitHubCredentials.ts";
+import * as GitHubAppSignIn from "./GitHubAppSignIn.ts";
 import * as GitHubRest from "./GitHubRest.ts";
 import * as GitHubRequestPolicy from "./GitHubRequestPolicy.ts";
 import * as GitHubChangeRequestTemplate from "./gitHubChangeRequestTemplate.ts";
@@ -144,7 +145,9 @@ function fromGitHubApiError(
   switch (error._tag) {
     case "GitHubCliMissingError":
       return failure(
-        "No GitHub credential on the server. Set GH_TOKEN, or install the GitHub CLI and run `gh auth login`.",
+        GitHubCredentials.isGitHubDotCom(error.host)
+          ? "No GitHub credential on the server. Set GH_TOKEN, or install the GitHub CLI and run `gh auth login`."
+          : GitHubCredentials.missingCredentialMessage(error.host),
         error,
       );
     case "GitHubNotSignedInError":
@@ -153,7 +156,11 @@ function fromGitHubApiError(
       return failure(error.message, error);
     case "GitHubApiAuthenticationError":
       return failure(
-        "GitHub is not authenticated. Run `gh auth login` (or set GH_TOKEN) and retry.",
+        GitHubCredentials.isGitHubDotCom(error.host) &&
+          error.credential !== "settings" &&
+          error.credential !== "env"
+          ? "GitHub is not authenticated. Run `gh auth login` (or set GH_TOKEN) and retry."
+          : GitHubRequestPolicy.refusedCredentialMessage(error.host, error.credential),
         error,
       );
     case "GitHubApiRateLimitError":
@@ -166,7 +173,7 @@ function fromGitHubApiError(
       return failure(
         error.accessHint === undefined
           ? notFound
-          : `${notFound} ${error.accessHint} ${ACCESS_HINT_STAKES}`,
+          : `${notFound} ${error.accessHint} ${GitHubCredentials.ACCESS_HINT_STAKES}`,
         error,
       );
     case "GitHubCliFailedError":

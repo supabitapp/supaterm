@@ -131,7 +131,7 @@ import { ProviderSetupSection, useProviderProgramActions } from "./ProviderSetup
 import { ProviderAuthenticationSection } from "./ProviderAuthenticationSection";
 import { CodexSetupSection, CodexManagedRuntimeFields } from "./CodexSetupSection";
 import { providerClients } from "./providerDriverMeta";
-import { useSearchableSetting } from "./settingsSearch";
+import { useSearchableSetting, useSettingsSubsection } from "./settingsSearch";
 import { durationToSeconds, PROVIDER_HEALTH_INTERVAL_STEP_SECONDS } from "./SettingsPanels.logic";
 import {
   PolicyTooltip,
@@ -404,6 +404,7 @@ export function EnvironmentProviderSettings({
   readonly readOnly?: boolean;
 }) {
   const m = useMessages();
+  const subsection = useSettingsSubsection();
   const searchableSetting = useSearchableSetting();
   const gt = useGT();
   const registry = useContext(RegistryContext);
@@ -870,7 +871,7 @@ export function EnvironmentProviderSettings({
         />
       ) : null}
 
-      <SettingsSection title={gt`Advanced`}>
+      <SettingsSection {...subsection("providers-advanced")}>
         <SettingsRow
           id={searchableSetting("claude-idle-compaction").id}
           title={searchableSetting("claude-idle-compaction").title}

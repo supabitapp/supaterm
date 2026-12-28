@@ -40,6 +40,7 @@ import {
   isAdvancedTypographyTarget,
   revealSettingsSearchTarget,
   useSearchableSetting,
+  useSettingsSubsection,
 } from "./settingsSearch";
 import { isImeComposing } from "~/lib/imeComposition";
 import { T, useGT, useMessages } from "gt-react";
@@ -295,7 +296,7 @@ function SimpleFontRows() {
 }
 
 export function TypographySection() {
-  const gt = useGT();
+  const subsection = useSettingsSubsection();
   const [advanced, setAdvanced] = useLocalStorage(
     TYPOGRAPHY_ADVANCED_STORAGE_KEY,
     false,

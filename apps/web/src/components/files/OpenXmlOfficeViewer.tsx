@@ -1,7 +1,8 @@
 import { FilePasswordPrompt } from "./FilePasswordPrompt";
 import { useStableCallback } from "~/hooks/useStableCallback";
+import { lazyPanel } from "~/lib/lazyPanel";
 import type { OfficePreviewKind } from "@supaterm/shared/filePreview";
-import { lazy, Suspense, useEffect, useRef, useState, useEffectEvent } from "react";
+import { useEffect, useRef, useState, useEffectEvent } from "react";
 import {
   FileSurfaceFailure,
   FileSurfaceLoading,
@@ -17,9 +18,11 @@ import { readBoundedDocument } from "./readBoundedDocument";
 import { previewDownloadFailure, type PreviewFailure } from "./previewFailure";
 import { msg, T, useGT, useMessages } from "gt-react";
 import { previewErrorText, previewFailureText } from "./previewFailureMessages";
-const WordDocument = lazy(() => import("./office/WordDocument"));
-const Spreadsheet = lazy(() => import("./office/Spreadsheet"));
-const Presentation = lazy(() => import("./office/Presentation"));
+
+const WordDocument = lazyPanel(() => import("./office/WordDocument"), <FileSurfaceLoading />);
+const Spreadsheet = lazyPanel(() => import("./office/Spreadsheet"), <FileSurfaceLoading />);
+const Presentation = lazyPanel(() => import("./office/Presentation"), <FileSurfaceLoading />);
+
 export default function OfficeViewer(
   props: OfficeFileSource & {
     readonly kind: Extract<OfficePreviewKind, "docx" | "xlsx" | "pptx">;
@@ -157,18 +160,16 @@ export default function OfficeViewer(
           <T>Preview limited. Save it or open it in another app to read the full document.</T>
         </FileSurfaceNotice>
       ) : null}
-      <Suspense fallback={<FileSurfaceLoading />}>
-        {prepared.view ? (
-          <Spreadsheet
-            bytes={prepared.bytes}
-            view={prepared.view}
-            onDetails={setDetails}
-            onError={fail}
-          />
-        ) : (
-          <Viewer bytes={prepared.bytes} onDetails={setDetails} onError={fail} />
-        )}
-      </Suspense>
+      {prepared.view ? (
+        <Spreadsheet
+          bytes={prepared.bytes}
+          view={prepared.view}
+          onDetails={setDetails}
+          onError={fail}
+        />
+      ) : (
+        <Viewer bytes={prepared.bytes} onDetails={setDetails} onError={fail} />
+      )}
     </div>
   );
 }

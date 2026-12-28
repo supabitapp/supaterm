@@ -186,7 +186,7 @@ import {
   threadSupportsProviderHandoff,
 } from "@supaterm/client-runtime/state/thread-workflows";
 import type { ThreadStructure } from "@supaterm/client-runtime/state/shell";
-import { resolvePendingHandoff } from "@supaterm/client-runtime/handoff";
+import { canContinueConversation, resolvePendingHandoff } from "@supaterm/client-runtime/handoff";
 import { HandoffRow } from "./chat/V2LifecycleRow";
 import {
   codexFeedbackMessage,
@@ -2765,6 +2765,7 @@ function ChatViewContent(props: ChatViewProps) {
       frame = window.requestAnimationFrame(() => {
         frame = window.requestAnimationFrame(() => {
           frame = null;
+          if (doc.fullscreenElement) return;
 
           if (ownerDocument.querySelector("[data-mcp-app-fullscreen]") !== null) return;
           if (!isPaneInputOwner()) return;
@@ -3223,6 +3224,17 @@ function ChatViewContent(props: ChatViewProps) {
       entry.enabled &&
       entry.isAvailable,
   );
+  // The active provider thread stays the previous provider's until the new one's run starts, which
+  // is after the pending handoff is committed.
+  const contextWindowIsSelectedProviders =
+    activeProviderThread === undefined ||
+    !pendingHandoffSelectionUsable ||
+    pendingHandoffSelection == null ||
+    canContinueConversation(
+      activeProviderThread.providerInstanceId,
+      pendingHandoffSelection.instanceId,
+      providerStatuses,
+    );
   const pendingHandoff = usePendingHandoffRow(
     environmentId,
     providerEnvironmentId,
@@ -4968,7 +4980,9 @@ function ChatViewContent(props: ChatViewProps) {
                 usage={{
                   model: activeUsageModel,
                   sources: serverConfig?.usageLimitSources ?? EMPTY_USAGE_LIMIT_SOURCES,
-                  providerInstanceId: activeProviderInstanceId,
+                  providerInstanceId: contextWindowIsSelectedProviders
+                    ? activeProviderInstanceId
+                    : null,
                   providers: providerStatuses,
                 }}
               />

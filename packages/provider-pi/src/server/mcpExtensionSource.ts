@@ -19,6 +19,8 @@ export const SUPATERM_PI_RUNTIME_MODE_ENV = "SUPATERM_PI_RUNTIME_MODE";
 export const SUPATERM_PI_MCP_EXTENSION_PATH_ENV = "SUPATERM_PI_MCP_EXTENSION_PATH";
 export const SUPATERM_PI_WORKSPACE_INSTRUCTIONS_ENV = "SUPATERM_PI_WORKSPACE_INSTRUCTIONS";
 export const PI_SUPATERM_SERVICE_TIER_COMMAND = "supaterm-service-tier";
+// Tells the extension how much of the next prompt is handed-off history: "<history length> <prompt length>".
+export const PI_SUPATERM_INLINE_CONTEXT_COMMAND = "supaterm-inline-context";
 export const PI_SUPATERM_PREPARED_COMPACTION_COMMAND = "supaterm-prepared-compaction";
 export const PI_SUPATERM_COMPACTION_POINT = "supaterm-compaction-point";
 export const PI_SUPATERM_LITERAL_TOOL_PATHS = "supaterm-literal-tool-paths";
@@ -111,6 +113,7 @@ export const piMcpConfig = {
   DELEGATE_ONLY_INSTRUCTIONS: supatermOrchestrationSections(false).join("\n\n"),
   PULL_REQUEST_LINKING_INSTRUCTIONS,
   SERVICE_TIER_COMMAND: PI_SUPATERM_SERVICE_TIER_COMMAND,
+  INLINE_CONTEXT_COMMAND: PI_SUPATERM_INLINE_CONTEXT_COMMAND,
   PREPARED_COMPACTION_COMMAND: PI_SUPATERM_PREPARED_COMPACTION_COMMAND,
   COMPACTION_POINT: PI_SUPATERM_COMPACTION_POINT,
   LITERAL_TOOL_PATHS: PI_SUPATERM_LITERAL_TOOL_PATHS,

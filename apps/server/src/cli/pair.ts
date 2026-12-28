@@ -66,7 +66,7 @@ import {
 import { authScopesFlag } from "./authScopes.ts";
 import {
   baseDirFlag,
-  DurationFromString,
+  TtlFromString,
   requireMatchingServerVersion,
   resolveCliWorktreeHome,
 } from "./config.ts";
@@ -642,7 +642,7 @@ const prepareRelayInvitation = Effect.fn("pair.askServer")(function* (
 });
 
 const ttlFlag = Flag.String("ttl").pipe(
-  Flag.withSchema(DurationFromString),
+  Flag.withSchema(TtlFromString),
   Flag.withDescription(
     "How long the code works, such as `15m` or `1h`. Defaults to 5 minutes. Setting it leaves out the four words.",
   ),

@@ -170,7 +170,6 @@ export function MediaActions({
   const showMenu = async (position: { x: number; y: number }, menuSource: ContextMenuSource) => {
     const api = readLocalApi();
     if (!api || menuOpen.current) return;
-    menuOpen.current = true;
     setTooltipOpen(false);
     let failureTitle = m(msg("Could not open media menu"));
     let progressToast: ReturnType<typeof toastManager.add> | undefined;
@@ -211,7 +210,10 @@ export function MediaActions({
         items.push({ id: "copy-file", label: m(msg("Copy file")), disabled: unavailable });
       }
 
-      const action = await api.contextMenu.show(items, position, menuSource);
+      menuOpen.current = true;
+      const action = await api.contextMenu.show(items, position, menuSource).finally(() => {
+        menuOpen.current = false;
+      });
       if (!action) return;
       failureTitle =
         action === "copy-full-path"
@@ -283,7 +285,6 @@ export function MediaActions({
       if (progressToast) toastManager.update(progressToast, toast);
       else toastManager.add(toast);
     }
-    menuOpen.current = false;
   };
 
   return (

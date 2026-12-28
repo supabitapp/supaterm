@@ -89,6 +89,15 @@ diff --git a/react-native.mjs b/react-native.mjs
 diff --git a/react-native.web.js b/react-native.web.js
 --- a/react-native.web.js
 +++ b/react-native.web.js
+@@ -5998,7 +5998,7 @@
+       const generation = (_b = ctx.state.containerItemGenerations[containerId]) != null ? _b : 0;
+       const size = measureContainerLayoutSize(element);
+       if (!size) continue;
+-      setContainerLayoutBaseline(element, size);
++      recordContainerLayoutRead(element, size);
+       measurements.push({
+         containerId,
+         generation,
 @@ -6103,6 +6103,9 @@
        stableElements.add(elements[focusedIndex]);
      }
@@ -109,9 +118,49 @@ diff --git a/react-native.web.js b/react-native.web.js
    }
  }
  function findLIS(arr) {
+@@ -6491,6 +6497,19 @@
+ 
+ // src/hooks/createResizeObserver.ts
+ var globalResizeObserver = null;
++function recordContainerLayoutRead(element, size) {
++  const previous = getContainerLayoutBaseline(element);
++  setContainerLayoutBaseline(element, size);
++  if (previous !== void 0 && (Math.abs(previous.width - size.width) > 0.1 || Math.abs(previous.height - size.height) > 0.1)) {
++    reobserveSize(element);
++  }
++}
++function reobserveSize(element) {
++  if (typeof ResizeObserver === "undefined" || !callbackMap.has(element)) return;
++  const observer = getGlobalResizeObserver();
++  observer.unobserve(element);
++  observer.observe(element, { box: "border-box" });
++}
+ function getGlobalResizeObserver() {
+   if (!globalResizeObserver) {
+     globalResizeObserver = new ResizeObserver((entries) => {
+@@ -6586,7 +6605,9 @@
+         top: entry.contentRect.top,
+         width: borderBoxSize.inlineSize
+       } : (_a5 = target == null ? void 0 : target.getBoundingClientRect()) != null ? _a5 : entry.contentRect;
+-      const previousRect = prevRect != null ? prevRect : getContainerLayoutBaseline(element);
++      const baseline = getContainerLayoutBaseline(element);
++      const previousRect = baseline != null ? baseline : prevRect;
++      if (baseline) setContainerLayoutBaseline(element, rectObserved);
+       const didSizeChange = previousRect === void 0 || rectObserved.width !== previousRect.width || rectObserved.height !== previousRect.height;
+       prevRect = rectObserved;
+       const shouldResyncLayout = !!((_c = (_b2 = callbacks.current).webLayoutResync) == null ? void 0 : _c.call(_b2));
 diff --git a/react-native.web.mjs b/react-native.web.mjs
 --- a/react-native.web.mjs
 +++ b/react-native.web.mjs
+@@ -5977,7 +5977,7 @@
+       const generation = (_b = ctx.state.containerItemGenerations[containerId]) != null ? _b : 0;
+       const size = measureContainerLayoutSize(element);
+       if (!size) continue;
+-      setContainerLayoutBaseline(element, size);
++      recordContainerLayoutRead(element, size);
+       measurements.push({
+         containerId,
+         generation,
 @@ -6082,6 +6082,9 @@
        stableElements.add(elements[focusedIndex]);
      }
@@ -132,9 +181,49 @@ diff --git a/react-native.web.mjs b/react-native.web.mjs
    }
  }
  function findLIS(arr) {
+@@ -6470,6 +6476,19 @@
+ 
+ // src/hooks/createResizeObserver.ts
+ var globalResizeObserver = null;
++function recordContainerLayoutRead(element, size) {
++  const previous = getContainerLayoutBaseline(element);
++  setContainerLayoutBaseline(element, size);
++  if (previous !== void 0 && (Math.abs(previous.width - size.width) > 0.1 || Math.abs(previous.height - size.height) > 0.1)) {
++    reobserveSize(element);
++  }
++}
++function reobserveSize(element) {
++  if (typeof ResizeObserver === "undefined" || !callbackMap.has(element)) return;
++  const observer = getGlobalResizeObserver();
++  observer.unobserve(element);
++  observer.observe(element, { box: "border-box" });
++}
+ function getGlobalResizeObserver() {
+   if (!globalResizeObserver) {
+     globalResizeObserver = new ResizeObserver((entries) => {
+@@ -6565,7 +6584,9 @@
+         top: entry.contentRect.top,
+         width: borderBoxSize.inlineSize
+       } : (_a5 = target == null ? void 0 : target.getBoundingClientRect()) != null ? _a5 : entry.contentRect;
+-      const previousRect = prevRect != null ? prevRect : getContainerLayoutBaseline(element);
++      const baseline = getContainerLayoutBaseline(element);
++      const previousRect = baseline != null ? baseline : prevRect;
++      if (baseline) setContainerLayoutBaseline(element, rectObserved);
+       const didSizeChange = previousRect === void 0 || rectObserved.width !== previousRect.width || rectObserved.height !== previousRect.height;
+       prevRect = rectObserved;
+       const shouldResyncLayout = !!((_c = (_b2 = callbacks.current).webLayoutResync) == null ? void 0 : _c.call(_b2));
 diff --git a/react.js b/react.js
 --- a/react.js
 +++ b/react.js
+@@ -5998,7 +5998,7 @@
+       const generation = (_b = ctx.state.containerItemGenerations[containerId]) != null ? _b : 0;
+       const size = measureContainerLayoutSize(element);
+       if (!size) continue;
+-      setContainerLayoutBaseline(element, size);
++      recordContainerLayoutRead(element, size);
+       measurements.push({
+         containerId,
+         generation,
 @@ -6103,6 +6103,9 @@
        stableElements.add(elements[focusedIndex]);
      }
@@ -155,6 +244,37 @@ diff --git a/react.js b/react.js
    }
  }
  function findLIS(arr) {
+@@ -6491,6 +6497,19 @@
+ 
+ // src/hooks/createResizeObserver.ts
+ var globalResizeObserver = null;
++function recordContainerLayoutRead(element, size) {
++  const previous = getContainerLayoutBaseline(element);
++  setContainerLayoutBaseline(element, size);
++  if (previous !== void 0 && (Math.abs(previous.width - size.width) > 0.1 || Math.abs(previous.height - size.height) > 0.1)) {
++    reobserveSize(element);
++  }
++}
++function reobserveSize(element) {
++  if (typeof ResizeObserver === "undefined" || !callbackMap.has(element)) return;
++  const observer = getGlobalResizeObserver();
++  observer.unobserve(element);
++  observer.observe(element, { box: "border-box" });
++}
+ function getGlobalResizeObserver() {
+   if (!globalResizeObserver) {
+     globalResizeObserver = new ResizeObserver((entries) => {
+@@ -6586,7 +6605,9 @@
+         top: entry.contentRect.top,
+         width: borderBoxSize.inlineSize
+       } : (_a5 = target == null ? void 0 : target.getBoundingClientRect()) != null ? _a5 : entry.contentRect;
+-      const previousRect = prevRect != null ? prevRect : getContainerLayoutBaseline(element);
++      const baseline = getContainerLayoutBaseline(element);
++      const previousRect = baseline != null ? baseline : prevRect;
++      if (baseline) setContainerLayoutBaseline(element, rectObserved);
+       const didSizeChange = previousRect === void 0 || rectObserved.width !== previousRect.width || rectObserved.height !== previousRect.height;
+       prevRect = rectObserved;
+       const shouldResyncLayout = !!((_c = (_b2 = callbacks.current).webLayoutResync) == null ? void 0 : _c.call(_b2));
 diff --git a/react.mjs b/react.mjs
 --- a/react.mjs
 +++ b/react.mjs

@@ -28,7 +28,7 @@ import {
 } from "../../features/layout/native-mail-search-toolbar";
 import { useAppearancePreferences } from "../../features/settings/appearance/AppearancePreferencesProvider";
 import { appBarOverflowMenu, iosIcon } from "./menuActionItems";
-import type { AppBarMenuItem, AppBarProps, AppBarSearch } from "./AppBar.types";
+import type { AppBarAction, AppBarMenuItem, AppBarProps, AppBarSearch } from "./AppBar.types";
 import { useControlTheme } from "./useControlTheme";
 import { useGT, useMessages } from "gt-react-native";
 
@@ -139,10 +139,44 @@ export function AppBar(props: AppBarProps) {
     props.onClose === undefined &&
     !props.horizontalActions &&
     (props.actions?.length ?? 0) + trailingMenus.length > 1;
-  const actions = groupTrailing ? [] : (props.actions ?? []);
-  const visibleMenus = groupTrailing
-    ? [appBarOverflowMenu(gt`More actions`, props.actions ?? [], trailingMenus)]
-    : trailingMenus;
+  const inOverflow = (action: AppBarAction) => groupTrailing || action.overflowOnly === true;
+  const actions = (props.actions ?? []).filter((action) => !inOverflow(action));
+  const overflowItems = (props.actions ?? []).filter(inOverflow).map((action) => ({
+    id: action.accessibilityLabel,
+    title: action.accessibilityLabel,
+    icon: iosIcon(action.icon),
+    subtitle: action.subtitle,
+    disabled: action.disabled || action.loading,
+    selected: action.selected,
+    destructive: action.destructive,
+    onPress: action.onPress,
+  }));
+  const overflowMenu = trailingMenus.find((menu) => menu.icon === "ellipsis");
+  const visibleMenus: ReadonlyArray<AppBarMenu> = groupTrailing
+    ? [
+        {
+          title: gt`More actions`,
+          icon: "ellipsis",
+          items: [
+            ...overflowItems,
+            ...trailingMenus.map((menu) => ({
+              id: menu.title,
+              title: menu.title,
+              icon: iosIcon(menu.icon),
+              items: menu.items,
+            })),
+          ],
+        },
+      ]
+    : overflowItems.length === 0
+      ? trailingMenus
+      : overflowMenu
+        ? trailingMenus.map((menu) =>
+            menu === overflowMenu ? { ...menu, items: [...menu.items, ...overflowItems] } : menu,
+          )
+        : [...trailingMenus, { title: gt`More actions`, icon: "ellipsis", items: overflowItems }];
+  // Where the mail toolbar isn't used, the Duo keeps search at the bottom of the pane like its
+  // workspace lists; elsewhere inline search is a button in the bar.
   const duoBottomSearch =
     search !== undefined &&
     !compactSearch &&

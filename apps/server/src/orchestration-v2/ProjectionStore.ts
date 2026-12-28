@@ -630,6 +630,7 @@ const PROMPT_NARROWING_BLOCKING_FILTERS = [
   "runStatuses",
   "latestRunLimit",
   "latestStartedRunOnly",
+  "restartContinuationsOnly",
   "forkSource",
   "delegatedDeliveriesOnly",
   "mailboxDelivery",
@@ -680,6 +681,8 @@ export interface ProjectionRecordFilter {
   readonly stopRunIds?: ReadonlyArray<RunId>;
   /** For each run in `runIds`, follows its earliest restart continuation at each hop. */
   readonly includeRestartContinuations?: true;
+  /** Only runs that continue another run after a restart, through their partial index. */
+  readonly restartContinuationsOnly?: true;
   /** Keeps only the run referenced by this message's current `run_id`. */
   readonly runForMessageId?: MessageId;
   /** Keeps only the earliest `user_message` turn item for this message, in ordinal then ID order. */
@@ -857,8 +860,11 @@ export type ActiveThreadListEntry = Pick<
 
 export interface ActiveThreadPageQuery {
   readonly projectId: ProjectId | null;
+  /** Lists archived threads instead. */
+  readonly archived?: boolean;
   readonly cursor: number;
   readonly limit: number;
+  readonly excludeLocalSubagents?: boolean;
 }
 
 export interface ActiveThreadPage {
@@ -1235,7 +1241,7 @@ export interface ProjectionStoreV2Shape {
     threadId: ThreadId,
     runId: RunId,
     nodeId: NodeId,
-    cardType: "secret_request" | "link_request",
+    cardType: "secret_request" | "link_request" | "handoff_request",
   ) => Effect.Effect<
     ProjectionRecords<
       "runs" | "nodes" | "providerThreads" | "providerTurns" | "attempts" | "turnItems"
@@ -6302,7 +6308,11 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
                 (forkSource === undefined || forkSource.withLaterWork === true) &&
                 filter?.includeLatestExecutedRun !== true &&
                 !(filter?.runStatuses !== undefined && filter.includeLatestRun === true)
-                ? (selectedRunIds ?? (filter?.runForMessageId === undefined ? undefined : []))
+                ? (selectedRunIds ??
+                    (filter?.runForMessageId === undefined &&
+                    filter?.restartContinuationsOnly !== true
+                      ? undefined
+                      : []))
                 : [],
             )} = ${threadId}
               ${
@@ -6313,6 +6323,17 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
                   )`
               }
               ${selectedRunIds === undefined ? sql`` : runIdsMatch(threadId, selectedRunIds, filter?.includeRestartContinuations)}
+              ${
+                filter?.restartContinuationsOnly === true
+                  ? sql`AND run_id IN (
+                      SELECT run_id
+                      FROM orchestration_v2_projection_runs
+                        INDEXED BY orchestration_v2_projection_runs_restart_continuation_idx
+                      WHERE thread_id = ${threadId} AND json_valid(payload_json)
+                        AND json_extract(payload_json, '$.restartContinuationOfRunId') IS NOT NULL
+                    )`
+                  : sql``
+              }
               ${
                 filter?.throughRunId === undefined
                   ? sql``
@@ -10204,6 +10225,7 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
                 delegatedTaskMessagesOnly: true,
                 turnItemTypes: ["user_message", "notification"],
                 turnItemStatuses: ["pending"],
+                omitSettledSubagents: true,
               },
             );
             // Spells migration 13's order and predicate so the window walks that index.
@@ -14913,15 +14935,50 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
 
     const listActiveThreadPage: ProjectionStoreV2Shape["listActiveThreadPage"] = Effect.fn(
       "ProjectionStore.listActiveThreadPage",
-    )(function* ({ projectId, cursor, limit }) {
-      const projectFilter =
-        projectId === null
+    )(function* ({ projectId, archived, cursor, limit, excludeLocalSubagents }) {
+      // The project index stores archive and lineage fields but lacks updated_at.
+      // Materialize the candidates so the count and page share the timestamp lookups.
+      const source = archived
+        ? sql`INDEXED BY orchestration_v2_projection_threads_project_settled_idx
+              WHERE t.deleted_at IS NULL AND t.archived_at IS NOT NULL`
+        : sql`INDEXED BY orchestration_v2_projection_threads_active_shell_idx
+              WHERE t.deleted_at IS NULL AND t.archived_at IS NULL`;
+      const projectRange =
+        archived || projectId === null
           ? sql``
-          : sql`
-        AND t.project_id = ${projectId}
-        AND t.updated_at BETWEEN
-          (SELECT MIN(updated_at) FROM orchestration_v2_projection_threads WHERE project_id = ${projectId})
-          AND (SELECT MAX(updated_at) FROM orchestration_v2_projection_threads WHERE project_id = ${projectId})`;
+          : sql`AND t.updated_at BETWEEN
+              (SELECT MIN(updated_at) FROM orchestration_v2_projection_threads WHERE project_id = ${projectId})
+              AND (SELECT MAX(updated_at) FROM orchestration_v2_projection_threads WHERE project_id = ${projectId})`;
+      const candidates = sql`
+        SELECT t.thread_id, t.updated_at FROM orchestration_v2_projection_threads t ${source}
+          AND ${indexedField("$.lineage.sideChat")} IS NOT 1
+          AND ${indexedField("$.lineage.workflowStep")} IS NOT 1
+          ${
+            excludeLocalSubagents
+              ? sql`AND ${indexedField("$.lineage.relationshipToParent")} IS NOT 'subagent'`
+              : sql``
+          }
+          ${projectId === null ? sql`` : sql`AND t.project_id = ${projectId}`}
+          ${projectRange}`;
+      const slice = (threads: Array<{ id: ThreadId; updatedAt: string }>, start: number) =>
+        threads
+          .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt) || b.id.localeCompare(a.id))
+          .slice(start, start + limit);
+      // Avoid the temporary tables when the entire archive fits on the first page.
+      if (archived && cursor === 0) {
+        const all = yield* sql<{ thread_id: ThreadId; updated_at: string }>`
+          ${candidates} LIMIT ${limit + 1}
+        `;
+        if (all.length <= limit) {
+          return {
+            total: all.length,
+            threads: slice(
+              all.map((row) => ({ id: row.thread_id, updatedAt: row.updated_at })),
+              0,
+            ),
+          };
+        }
+      }
       // Read whole timestamp ties at both page edges. SQLite's binary id order differs
       // from localeCompare, so only JavaScript can decide which tied ids belong on the page.
       const rows = yield* sql<{
@@ -14930,21 +14987,16 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
         readonly total: number;
         readonly skipped: number;
       }>`
-        WITH active AS NOT MATERIALIZED (
-          SELECT t.thread_id, t.updated_at FROM orchestration_v2_projection_threads t
-            INDEXED BY orchestration_v2_projection_threads_active_shell_idx
-          WHERE t.deleted_at IS NULL AND t.archived_at IS NULL
-            AND ${indexedField("$.lineage.sideChat")} IS NOT 1
-            AND ${indexedField("$.lineage.workflowStep")} IS NOT 1
-            ${projectFilter}
+        WITH candidates AS ${archived ? sql`MATERIALIZED` : sql`NOT MATERIALIZED`} (
+          ${candidates}
         ), page AS MATERIALIZED (
-          SELECT updated_at FROM active ORDER BY updated_at DESC LIMIT ${limit} OFFSET ${cursor}
+          SELECT updated_at FROM candidates ORDER BY updated_at DESC LIMIT ${limit} OFFSET ${cursor}
         ), counts AS (
           SELECT COUNT(*) AS total,
             COUNT(*) FILTER (WHERE updated_at > (SELECT MAX(updated_at) FROM page)) AS skipped
-          FROM active
+          FROM candidates
         ), tied AS MATERIALIZED (
-          SELECT thread_id AS id, updated_at FROM active
+          SELECT thread_id AS id, updated_at FROM candidates
           WHERE updated_at BETWEEN (SELECT MIN(updated_at) FROM page) AND (SELECT MAX(updated_at) FROM page)
         )
         SELECT counts.*, tied.* FROM counts LEFT JOIN tied ON TRUE
@@ -14954,8 +15006,7 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
       const threads = rows.flatMap(({ id, updated_at }) =>
         id === null || updated_at === null ? [] : [{ id, updatedAt: updated_at }],
       );
-      threads.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt) || b.id.localeCompare(a.id));
-      return { total, threads: threads.slice(start, start + limit) };
+      return { total, threads: slice(threads, start) };
     }, Effect.mapError(shellSnapshotReadError));
 
     // The watch index behind liveShellThreadIds leaves archived threads out, so they check their payload.

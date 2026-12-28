@@ -31,6 +31,7 @@ import { useProjects } from "../../state/entities";
 import { useMobileProjectGroupingSettings } from "../../state/project-grouping";
 import { homeProjectOrderAtom } from "../home/homeProjectOrder";
 import { environmentPresentations } from "../../state/presentation";
+import { appReturningAtom } from "../../state/threads";
 import { PullRequestListRow } from "./PullRequestListRow";
 import { createPullRequestListFilterMenu } from "./pullRequestListFilterMenu";
 import { usePullRequestList } from "./usePullRequestList";
@@ -175,6 +176,8 @@ export function PullRequestsScreen(
         environment.connectionState === "connected",
     ),
   );
+  const reconnecting =
+    useAtomValue(appReturningAtom) && targets.length > 0 && connectedTargets.length === 0;
   // The header names the projects that could not be read, so an empty list is not "no matches".
   const readFailed =
     connectedTargets.length > 0 && result.error === null && result.data.errors.length > 0;
@@ -480,7 +483,7 @@ export function PullRequestsScreen(
           ) : undefined
         }
         ListEmptyComponent={
-          result.isPending && connectedTargets.length > 0 ? (
+          reconnecting || (result.isPending && connectedTargets.length > 0) ? (
             <View className="items-center py-12">
               <AppActivityIndicator colorClassName="accent-icon" />
             </View>

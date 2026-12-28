@@ -257,6 +257,20 @@ export class VcsCheckpointStorageError extends Schema.TaggedError<VcsCheckpointS
   }
 }
 
+export class VcsCheckpointLinkRemovalError extends Schema.TaggedError<VcsCheckpointLinkRemovalError>()(
+  "VcsCheckpointLinkRemovalError",
+  {
+    operation: Schema.String,
+    cwd: Schema.String,
+    linkPath: Schema.String,
+    cause: Schema.Defect(),
+  },
+) {
+  override get message(): string {
+    return `Could not remove a folder link made since the checkpoint: ${this.linkPath}`;
+  }
+}
+
 export class VcsCheckpointSizeLimitError extends Schema.TaggedError<VcsCheckpointSizeLimitError>()(
   "VcsCheckpointSizeLimitError",
   {
@@ -272,6 +286,7 @@ export class VcsCheckpointSizeLimitError extends Schema.TaggedError<VcsCheckpoin
 }
 
 export const VcsError = Schema.Union([
+  VcsCheckpointLinkRemovalError,
   VcsCheckpointSizeLimitError,
   VcsCheckpointStorageError,
   VcsProcessSpawnError,

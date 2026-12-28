@@ -48,6 +48,20 @@ function mentionSearchQueries(query: string): ReadonlyArray<string> {
   return unhyphenated === spaced ? [spaced] : [spaced, unhyphenated];
 }
 
+// Every word must start a word of the model's names. Fuzzy hits would push files out of the `@` menu.
+function everyWordMatcher(words: string): (searchText: string) => boolean {
+  const tokens = words
+    .split(/\s+/u)
+    .map((token) => new RegExp(`(?:^|[^\\p{L}\\p{M}\\p{N}])${escapeRegExp(token)}`, "u"));
+  return (searchText) => tokens.every((token) => token.test(searchText));
+}
+
+/** Tests a match's `searchText` against another query by the rule `rankComposerModelMentions` uses. */
+export function composerModelMentionMatcher(query: string): (searchText: string) => boolean {
+  const matchers = mentionSearchQueries(query).map(everyWordMatcher);
+  return (searchText) => matchers.some((matches) => matches(searchText));
+}
+
 function searchable(candidate: ComposerModelCandidate) {
   return {
     name: candidate.name,
@@ -63,7 +77,7 @@ function searchable(candidate: ComposerModelCandidate) {
 export function matchComposerModelItems(
   candidates: ReadonlyArray<ComposerModelCandidate>,
   query: string,
-): ComposerModelItem[] {
+): Array<{ readonly candidate: ComposerModelItem; readonly searchText: string }> {
   for (const words of mentionSearchQueries(query)) {
     // Literal words only: fuzzy model hits would crowd file results out of the `@` menu.
     const tokens = words.split(/\s+/u);
@@ -71,7 +85,7 @@ export function matchComposerModelItems(
       const haystack = foldSearchText(Object.values(searchable(candidate)).join(" "));
       return tokens.every((token) => haystack.includes(token));
     });
-    const ranked = rankModelPickerSearch(literal, words, searchable);
+    const ranked = rankModelPickerSearch(literal, words, ({ candidate }) => searchable(candidate));
     if (ranked.length > 0) {
       return ranked.slice(0, COMPOSER_MODEL_RESULT_LIMIT).map((candidate) => ({
         id: `model:${candidate.instanceId}:${candidate.model}`,

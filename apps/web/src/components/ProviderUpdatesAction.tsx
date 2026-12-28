@@ -86,6 +86,7 @@ export function useCheckProviderUpdates() {
         type: "error",
         title: gt`Could not check provider updates`,
         description: <span className="whitespace-pre-line">{lines.join("\n")}</span>,
+        data: { copyText: lines.join("\n") },
       }),
     );
   };

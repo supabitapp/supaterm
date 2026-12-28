@@ -49,6 +49,7 @@ Supaterm can also run its own Codex runtime on a ChatGPT account connection. Ope
 ## Features and options
 
 - Choose **Persistent** in the **Reasoning** menu to let Codex work longer on a task. This can use up your limits faster. Choose another level to turn it off. Only models and accounts that offer Persistent show it.
+- **Default reasoning**: New threads and delegated tasks start at `model_reasoning_effort` from `config.toml` when the model offers that level. Otherwise they use the model's own default. A level you choose or save as a default in Supaterm wins.
 - **Image generation**: Supported when your Codex version, model, and account allow it. If disabled in Codex config, add `-c features.image_generation=true` to the instance's **Launch arguments** (applies to new sessions).
 - To generate audio, type `$sound` in a Codex thread, select **Sound**, and describe the clip. Try “Make a five-second stereo loop of rain falling on a tent.” Supaterm saves the WAV in the thread. Open it to play or download it. The Sound plugin must be installed and enabled for the Codex account on that environment.
 - **Async questions**: Codex can ask a question while continuing to work. Answer to steer the active turn, or choose **Skip** to dismiss the question without replying. Untouched questions close when the turn ends. If you started answering, you can finish afterward and send your reply as a new turn.

@@ -1,12 +1,15 @@
 import { type ReactNode } from "react";
 
 import { BrowserSurfaceLayer } from "../browser/BrowserSurfaceSlot";
+import { useOwnerWindow } from "~/lib/ownerWindow";
+
 import { Sheet, SheetHeader, SheetPopup, SheetTitle } from "./ui/sheet";
 import { useWorkspaceOverlayContainer } from "./ui/sidebar";
 import { T } from "gt-react";
 
 // Over --z-sheet (46), under dialogs (50).
 const SHEET_BROWSER_SURFACE_Z_INDEX = 47;
+import { useCloseMobileSidebarOnOpen } from "./ui/sidebar";
 
 export function RightPanelSheet(props: {
   animationDurationMs: number;
@@ -17,6 +20,9 @@ export function RightPanelSheet(props: {
   container?: HTMLElement | null | undefined;
 }) {
   const workspace = useWorkspaceOverlayContainer();
+  // A thread pop-out's panel leaves the main window's sidebar alone.
+  const inMainWindow = useOwnerWindow() === window;
+  useCloseMobileSidebarOnOpen(props.open && inMainWindow);
   return (
     <Sheet
       open={props.open}

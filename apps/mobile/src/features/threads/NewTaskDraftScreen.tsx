@@ -18,6 +18,7 @@ import { resolveEnvironmentMachineKind } from "@supaterm/contracts/server";
 
 import * as Dialog from "../../components/ui/Dialog";
 import { useAtomValue } from "@effect/atom-react";
+import * as Atom from "effect/reactivity/Atom";
 import * as Cause from "effect/Cause";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { pickableProjectGroups } from "@supaterm/client-runtime/state/project-grouping";
@@ -65,6 +66,7 @@ import { threadContextsOutsideEnvironment } from "@supaterm/shared/composerConte
 import { makeTurnCommandMetadata } from "../../lib/commandMetadata";
 
 import { useEnvironmentServerConfig, useProjects } from "../../state/entities";
+import { shownConnectionPhaseAtom } from "../../state/threads";
 import { readNewThreadProject } from "../../state/new-thread-project";
 import { useProjectClone } from "../../state/projectClones";
 import { projectEnvironment } from "../../state/projects";
@@ -115,6 +117,7 @@ const HEADING_PROJECT_SLOT = "\uE000";
 // Below this (keyboard up on iPad, phone landscape) the hero cannot fit above the composer,
 // so the project and environment pickers move into the composer controls instead.
 const SHORT_DRAFT_VIEWPORT_HEIGHT = 380;
+const NO_CONNECTION_PHASE_ATOM = Atom.make(undefined);
 
 function NewTaskWorkspaceIcon(props: {
   readonly workspaceMode: "local" | "worktree";
@@ -228,6 +231,12 @@ export function NewTaskDraftScreen(props: {
     selectedProject?.environmentId ?? null,
   );
   const environmentConnected = connectionState === "connected";
+  const showsOffline =
+    useAtomValue(
+      selectedProject === null
+        ? NO_CONNECTION_PHASE_ATOM
+        : shownConnectionPhaseAtom(selectedProject.environmentId),
+    ) !== "connected";
   const canOperate = useEnvironmentScope(
     selectedProject?.environmentId ?? null,
     AuthOrchestrationOperateScope,
@@ -856,7 +865,8 @@ export function NewTaskDraftScreen(props: {
   const canPickEnvironment = flow.environments.length > 1 && !flow.environmentPinned;
   const environmentControl = (
     <DraftEnvironmentControl
-      connectionState={connectionState}
+      connected={environmentConnected}
+      showsOffline={showsOffline}
       label={selectedEnvironmentLabel}
       machineKind={resolveEnvironmentMachineKind(selectedEnvironmentServerConfig)}
       disabled={isComposerInteractionLocked}

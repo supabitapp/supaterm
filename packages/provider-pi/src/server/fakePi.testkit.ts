@@ -17,6 +17,7 @@ import { makePiAdapter, PI_PROVIDER, PiAdapterDriver, type PiAdapterOptions } fr
 import {
   PI_SUPATERM_COMPACTION_POINT,
   PI_SUPATERM_PREPARED_COMPACTION_COMMAND,
+  PI_SUPATERM_INLINE_CONTEXT_COMMAND,
   PI_SUPATERM_SERVICE_TIER_COMMAND,
 } from "./mcpExtensionSource.ts";
 import type { PiRpcRecord } from "./rpc.ts";
@@ -214,6 +215,7 @@ export interface FakePiOptions {
 const SERVICE_TIER_CMD = `/${PI_SUPATERM_SERVICE_TIER_COMMAND}`;
 const EXTENSION_CMDS = [
   SERVICE_TIER_CMD,
+  `/${PI_SUPATERM_INLINE_CONTEXT_COMMAND}`,
   `/${PI_SUPATERM_PREPARED_COMPACTION_COMMAND}`,
   `/${PI_SUPATERM_COMPACTION_POINT}`,
 ];

@@ -234,6 +234,23 @@ export function ChunkedMarkdown(props: {
     configAtom,
     (config) => config?.environment.capabilities.windowsDrivePaths,
   );
+  // Mirrors what renderItem shows for the piece; links resolve as FileMarkdownPreview's do.
+  const linkBase: MarkdownLinkBase = {
+    cwd: props.cwd,
+    dir: fileMarkdownBaseDir(props.cwd, props.relativePath),
+    homeDirectory,
+    windowsDrivePaths,
+  };
+  const linkBaseKey = JSON.stringify([
+    linkBase.cwd ?? null,
+    linkBase.dir ?? null,
+    linkBase.homeDirectory ?? null,
+    linkBase.windowsDrivePaths ?? null,
+  ]);
+  const [findContent, setFindContent] = useState(() => ({ pieces, linkBaseKey }));
+  if (findContent.pieces !== pieces || findContent.linkBaseKey !== linkBaseKey) {
+    setFindContent({ pieces, linkBaseKey });
+  }
   const positionKey = previewPositionKey(
     props.threadRef.environmentId,
     props.threadRef.threadId,

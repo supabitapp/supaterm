@@ -1223,6 +1223,7 @@ function OpenCommandPaletteDialog(props: {
           : newThreadPickerEntries.find((entry) => entry.isPreferred);
       return buildNewThreadInProjectItems({
         entries: newThreadPickerEntries,
+        searchScope: "group",
         isScratch: (project) =>
           isScratchProject(project, scratchWorkspaceRootFor(project.environmentId)),
         currentProjectKey: currentEntry

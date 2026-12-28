@@ -14,7 +14,7 @@ The app remembers your choices on this device. New environments appear by defaul
 
 - **Web and desktop**: **New thread** starts in the current project, or in the one project the sidebar is filtered to. With no current project, it opens **New thread in...** so you can pick one.
 - **Mobile**: **New thread** uses the filtered or last-opened project. Turn off **Settings → General → Use last project** to pick every time.
-- **Defaults**: New threads inherit your last model and mode unless the project sets its own model default. Branch and workspace mode come from your configured defaults. Changing a draft's project resets its branch, workspace mode, and machine to that project's defaults; the prompt and a model you picked stay.
+- **Defaults**: New threads inherit your last mode. See [how Supaterm chooses the model](composer.md#custom-models-and-defaults). Branch and workspace mode come from your configured defaults. Changing a draft's project resets its branch, workspace mode, and machine to that project's defaults; the prompt and a model you picked stay.
 
 ### Start without a project
 

@@ -11,6 +11,7 @@ import { PULL_REQUEST_LINKING_INSTRUCTIONS } from "@supaterm/provider-core/serve
 import {
   PI_SUPATERM_COMPACTION_EXTENSION_SOURCE,
   PI_SUPATERM_COMPACTION_POINT,
+  PI_SUPATERM_INLINE_CONTEXT_COMMAND,
   PI_SUPATERM_PREPARED_COMPACTION_COMMAND,
   PI_SUPATERM_SERVICE_TIER_COMMAND,
 } from "./mcpExtensionSource.ts";
@@ -77,7 +78,8 @@ async function loadHooks(
     stripFrontmatter: (content: string) => content,
     pi: {
       on: (name: string, handler: unknown) => handlers.set(name, handler),
-      registerCommand: () => {},
+      registerCommand: (name: string, options: { handler: CommandHandler }) =>
+        handlers.set(`/${name}`, options.handler),
       getCommands: () => commands,
       getAllTools: () => toolPolicy?.tools,
     },
@@ -861,7 +863,9 @@ async function loadInputHook(commands: ReadonlyArray<SkillCommand>) {
   const handlers = await loadHooks(commands);
   const hook = handlers.get("input");
   assert.isDefined(hook);
-  return hook as InputHook;
+  return Object.assign(hook as InputHook, {
+    setInlineContext: handlers.get(`/${PI_SUPATERM_INLINE_CONTEXT_COMMAND}`) as CommandHandler,
+  });
 }
 
 describe("Pi skill references", () => {
@@ -890,6 +894,38 @@ describe("Pi skill references", () => {
       assert.include(fullWidthOnly?.text ?? "", "BETA_INSTRUCTIONS");
       const bold = await hook({ text: "Use **$beta** now" }, { ui: { notify: assert.fail } });
       assert.include(bold?.text ?? "", "BETA_INSTRUCTIONS");
+    } finally {
+      await NodeFSP.rm(directory, { recursive: true });
+    }
+  });
+
+  it("does not load a skill named only in handed-off history", async () => {
+    const directory = await NodeFSP.mkdtemp(NodePath.join(NodeOS.tmpdir(), "pi-skill-handoff-"));
+    try {
+      const skills = ["deploy", "review"].map((name) => ({
+        name: `skill:${name}`,
+        source: "skill",
+        sourceInfo: { path: NodePath.join(directory, `${name}.md`) },
+      }));
+      for (const { name, sourceInfo } of skills)
+        await NodeFSP.writeFile(sourceInfo.path, `Instructions for ${name}`);
+      const hook = await loadInputHook(skills);
+      const ctx = { ui: { notify: assert.fail } };
+      const history = "Earlier conversation:\nUser: $deploy the release\n\nUser message:\n";
+      const text = history + "$review this";
+
+      await hook.setInlineContext(`${history.length} ${text.length}`);
+      const result = await hook({ text }, ctx);
+      assert.isTrue(result?.text.startsWith(text + "\n\n"));
+      assert.include(result?.text, "Instructions for skill:review");
+      assert.notInclude(result?.text, "Instructions for skill:deploy");
+
+      // Another extension changed the announced prompt, so its boundary applies to no message.
+      await hook.setInlineContext(`${history.length} ${text.length}`);
+      const changed = await hook({ text: `${text}!` }, ctx);
+      assert.include(changed?.text, "Instructions for skill:review");
+      const later = await hook({ text: "$review ".padEnd(text.length, "a") }, ctx);
+      assert.include(later?.text, "Instructions for skill:review");
     } finally {
       await NodeFSP.rm(directory, { recursive: true });
     }

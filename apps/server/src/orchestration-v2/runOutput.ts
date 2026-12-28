@@ -1,4 +1,4 @@
-import { isSlashCommandMessage } from "./ContextHandoffDelivery.ts";
+import { type OrchestrationV2Run, isSlashCommandMessage } from "./ContextHandoffDelivery.ts";
 import { splitsSurrogatePair } from "@supaterm/shared/assistantCitations";
 import * as Effect from "effect/Effect";
 import * as JsonSchema from "effect/JsonSchema";
@@ -99,6 +99,12 @@ export const outputRequestProblem = (
   isProviderCommand(message)
     ? "A command cannot be asked for a result. Ask for it in a message."
     : outputSchemaProblem(schema);
+
+/** Whether a restart cut the run before it gave the result it was asked for. */
+export const wasCutOwingOutput = (
+  run: Pick<OrchestrationV2Run, "status" | "outputSchema" | "output">,
+): boolean =>
+  run.status === "cancelled" && run.outputSchema !== undefined && run.output === undefined;
 
 export const outputInstructions = (schema: OutputSchema): string =>
   [

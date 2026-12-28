@@ -71,6 +71,7 @@ import {
 import { loadMcpBridge } from "./mcpBridge.testkit.ts";
 import {
   PI_SUPATERM_COMPACTION_POINT,
+  PI_SUPATERM_INLINE_CONTEXT_COMMAND,
   PI_SUPATERM_PREPARED_COMPACTION_COMMAND,
   PI_SUPATERM_SERVICE_TIER_COMMAND,
 } from "./mcpExtensionSource.ts";
@@ -1096,6 +1097,23 @@ describe("PiAdapter", () => {
           .flatMap((r) => (String(r["message"]).startsWith(tierCmd) ? [r["message"]] : [])),
         [`${tierCmd} priority`, `${tierCmd} priority`, `${tierCmd} ultrafast`, tierCmd],
       );
+    }),
+  );
+
+  piTest(
+    "tells Pi where handed-off history ends before the prompt",
+    Effect.gen(function* () {
+      const { fake, thread } = yield* openPi();
+      const history = "Earlier conversation:\nUser: $deploy the release\n\nUser message:\n";
+      const text = `${history}$review this`;
+      yield* thread.startTurn(text, { inlineContextLength: history.length });
+      const command = yield* fake.takeRequest("prompt");
+      const prompt = yield* fake.takeRequest("prompt");
+      assert.equal(
+        command["message"],
+        `/${PI_SUPATERM_INLINE_CONTEXT_COMMAND} ${history.length} ${text.length}`,
+      );
+      assert.equal(prompt["message"], text);
     }),
   );
 

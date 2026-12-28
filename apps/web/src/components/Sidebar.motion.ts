@@ -6,6 +6,8 @@ const rowTravel = (height: number) => Math.min(height, 40);
 // every clone and entering row gets its own animation, and the layout reads
 // in between force synchronous reflows.
 const MAX_FADED_ROWS_PER_UPDATE = 40;
+// Animating an offscreen row defeats its content-visibility: auto.
+const VIEWPORT_ANIMATION_OVERSCAN_PX = 100;
 
 type RowPosition = {
   top: number;
@@ -302,6 +304,15 @@ export function createSidebarListMotion(parent: HTMLUListElement) {
         Date.now() >= keyboardMotionSuppressedUntil &&
         (!shelfToggled || previousViewport !== null) &&
         (shelfToggled || fadeCount <= MAX_FADED_ROWS_PER_UPDATE);
+      const visibleTop =
+        scroller === null
+          ? -Infinity
+          : scroller.getBoundingClientRect().top - parent.getBoundingClientRect().top;
+      const visibleBottom = scroller === null ? Infinity : visibleTop + scroller.clientHeight;
+      // Covers the whole path: a row can cross the viewport with both ends outside it.
+      const passesViewport = (top: number, offset: number, height: number) =>
+        top + Math.max(offset, 0) + height >= visibleTop - VIEWPORT_ANIMATION_OVERSCAN_PX &&
+        top + Math.min(offset, 0) <= visibleBottom + VIEWPORT_ANIMATION_OVERSCAN_PX;
       const movedDelta = new Map<HTMLElement, number>();
       const nextOrder = [...next.keys()];
       const oldOrder = positions === null ? [] : [...positions.keys()];
@@ -361,6 +372,7 @@ export function createSidebarListMotion(parent: HTMLUListElement) {
               const bottom = position.top + position.height;
               const visibleFrom =
                 floorCrossing(bottom + travel, bottom, floorBelow(nextOrder, index)) ?? 0;
+              if (!passesViewport(position.top, travel, position.height)) continue;
               const animation = node.animate(
                 [
                   { opacity: 0, transform: `translateY(${travel}px)` },
@@ -383,7 +395,9 @@ export function createSidebarListMotion(parent: HTMLUListElement) {
           const delta = movedDelta.get(node);
           // Computed progress includes the effect's easing. Only our own
           // translate is carried forward; dnd-kit's transforms are never read.
-          if (delta !== undefined) move(node, delta);
+          if (delta === undefined) continue;
+          if (passesViewport(position.top, delta, position.height)) move(node, delta);
+          else cancel(node);
         }
       }
       if (released !== null) {
@@ -391,7 +405,9 @@ export function createSidebarListMotion(parent: HTMLUListElement) {
           for (const [node, position] of next) {
             const contentTop = released.contentTops.get(node);
             if (contentTop === undefined) continue;
-            if (!shelfToggled) move(node, contentTop - position.contentTop);
+            if (!shelfToggled) continue;
+            const offset = contentTop - position.contentTop;
+            if (passesViewport(position.top, offset, position.height)) move(node, offset);
             else if (visible({ ...position, top: contentTop }, 0, previousViewport))
               move(node, contentTop - position.contentTop + originDelta);
           }

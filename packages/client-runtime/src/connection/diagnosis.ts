@@ -32,6 +32,7 @@ export interface ConnectionDiagnosisInput {
   readonly state: SupervisorConnectionState;
   readonly via: "relay" | "direct";
   readonly clientVersion?: string | undefined;
+  /** From the last connection; the host may have been updated since. */
   readonly serverVersion?: string | null | undefined;
 }
 
@@ -233,7 +234,7 @@ export function presentConnectionDiagnosis(
   );
   add("Route", relayPath ? "Relay" : "Direct");
   add("App version", input.clientVersion);
-  add("Host version", input.serverVersion);
+  add("Last known host version", input.serverVersion);
   add("Error", failure?.detail);
   add("Trace ID", failure?.traceId);
   const connection = presentConnectionState(input.state);

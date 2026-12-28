@@ -24,7 +24,7 @@ import {
   SettingsRow,
   SettingsSection,
 } from "./settingsLayout";
-import { useSearchableSetting } from "./settingsSearch";
+import { useSearchableSetting, useSettingsSubsection } from "./settingsSearch";
 import {
   useScopedSettingsMixed,
   useScopedSettings,
@@ -36,7 +36,7 @@ import { useNotificationMode } from "./useNotificationMode";
 import { Button } from "../ui/button";
 /** Features still settling in. */
 export function LabsSettingsPanel() {
-  const gt = useGT();
+  const subsection = useSettingsSubsection();
   const m = useMessages();
   const searchableSetting = useSearchableSetting();
   const { connectedEnvironments } = useSettingsScope();
@@ -52,7 +52,7 @@ export function LabsSettingsPanel() {
   const showShareLinks = connectedEnvironments.length > 0;
   return (
     <SettingsPageContainer>
-      <SettingsSection id="beta" title={gt`Beta`}>
+      <SettingsSection {...subsection("beta")}>
         <FoldBackgroundUpdatesRow />
         {isElectron && !isMacPlatform(navigator.platform) ? <KeepRunningInTrayRow /> : null}
         {supported("workflows") ? (

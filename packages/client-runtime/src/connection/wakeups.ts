@@ -3,6 +3,8 @@ import type * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import type * as Stream from "effect/Stream";
 
+import type { AppStateSource } from "../rpc/backgroundActivity.ts";
+
 export type ConnectionWakeup =
   | "application-active"
   | "application-resumed"
@@ -30,6 +32,8 @@ export class ConnectionWakeups extends Context.Service<
   {
     readonly changes: Stream.Stream<ConnectionWakeup>;
     readonly isBackgrounded?: Effect.Effect<boolean>;
+    /** Absent on web and desktop, which count as open for as long as they run. */
+    readonly appState?: AppStateSource;
   }
 >()("@supaterm/client-runtime/connection/wakeups/ConnectionWakeups") {}
 

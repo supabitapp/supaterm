@@ -10,6 +10,7 @@ import { SerializedAsyncQueue } from "../../lib/serialized-async-queue";
 import {
   EMPTY_REVIEW_DRAFT,
   ReviewDraftDocument,
+  mergeRestoredReviewDrafts,
   pullRequestReviewKey,
   type ReviewDraft,
 } from "@supaterm/client-runtime/pull-request-review-drafts";
@@ -39,7 +40,7 @@ function load() {
       const file = await draftFile();
       savedDrafts = file.exists ? decodeDocument(JSON.parse(await file.text())).drafts : {};
       const typed = appAtomRegistry.get(state).drafts;
-      const drafts = { ...typed, ...savedDrafts };
+      const drafts = mergeRestoredReviewDrafts(savedDrafts, typed);
       appAtomRegistry.set(state, { drafts, ready: true, error: null });
       // Saves text typed during a slow load; without any there is nothing to write.
       void persist();

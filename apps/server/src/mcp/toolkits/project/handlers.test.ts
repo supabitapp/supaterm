@@ -4,33 +4,45 @@ import { ACP_SESSION_MODE_OPTION_ID } from "@supaterm/provider-acp/server/sessio
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { expect, it } from "@effect/vitest";
 import {
+  CommandId,
   EnvironmentId,
   EventId,
+  MessageId,
   ProjectId,
   RunId,
   ThreadId,
 } from "@supaterm/contracts/baseSchemas";
-import { ORCHESTRATION_PROTOCOL_VERSION } from "@supaterm/contracts/environment";
 import type { ModelSelection } from "@supaterm/contracts/modelSelection";
-import type { OrchestrationV2ThreadShell } from "@supaterm/contracts/orchestrationV2";
+import type {
+  OrchestrationV2DomainEvent,
+  OrchestrationV2ThreadShell,
+} from "@supaterm/contracts/orchestrationV2";
 import { ProviderDriverKind, ProviderInstanceId } from "@supaterm/contracts/providerInstance";
 import type { RuntimeMode } from "@supaterm/contracts/providerPolicy";
 import type { ServerProvider } from "@supaterm/contracts/server";
 import * as Deferred from "effect/Deferred";
+import { checkpointWorkspace } from "@supaterm/provider-testing/replayWorkspace";
+import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
+import * as Queue from "effect/Queue";
 import * as Stream from "effect/Stream";
 
 import * as McpToolkitSupport from "../../../../testkit/McpToolkitSupport.ts";
-import { OrchestratorRuntimeModeAboveCeilingError } from "../../../orchestration-v2/Orchestrator.ts";
+import { ClaudeProviderCapabilities } from "../../../orchestration-v2/Adapters/ClaudeAdapter.ts";
+import * as EventSink from "../../../orchestration-v2/EventSink.ts";
+import * as Orchestrator from "../../../orchestration-v2/Orchestrator.ts";
 import * as ProjectStore from "../../../orchestration-v2/ProjectStore.ts";
+import * as ProviderAdapterRegistry from "../../../orchestration-v2/ProviderAdapterRegistry.ts";
+import * as ProviderRuntimeRecoveryService from "../../../orchestration-v2/ProviderRuntimeRecoveryService.ts";
 import * as ThreadImportService from "../../../orchestration-v2/ThreadImportService.ts";
 import * as ThreadLaunch from "../../../orchestration-v2/ThreadLaunchService.ts";
 import * as ThreadManagement from "../../../orchestration-v2/ThreadManagementService.ts";
+import * as SqlitePersistence from "../../../persistence/Sqlite.ts";
 import * as ManagedProjectFolders from "../../../project/ManagedProjectFolders.ts";
 import * as ProviderRegistry from "../../../provider/ProviderRegistry.ts";
 import * as Project from "../../../project/ProjectService.ts";
@@ -189,7 +201,7 @@ const clientLaunchHarness = (input: {
                 operation: "create-thread",
                 commandId: launch.commandId,
                 projectId: launch.projectId,
-                cause: new OrchestratorRuntimeModeAboveCeilingError({
+                cause: new Orchestrator.OrchestratorRuntimeModeAboveCeilingError({
                   commandId: launch.commandId,
                   threadId: launch.threadId ?? ThreadId.make("thread:refused"),
                   refused: "mode",
@@ -1008,6 +1020,7 @@ it.effect("a launch into a new worktree creates nothing when its base ref has no
 it.effect("a launch that omits its workspace follows the new-threads-in-a-worktree default", () =>
   Effect.gen(function* () {
     const fileSystem = yield* FileSystem.FileSystem;
+    const branch = "topic\u00a0";
     for (const source of ["setting", "supaterm.json"] as const) {
       const repo = yield* fileSystem.makeTempDirectoryScoped({
         prefix: "supaterm-launch-env-mode-",
@@ -1021,7 +1034,7 @@ it.effect("a launch that omits its workspace follows the new-threads-in-a-worktr
       });
       const git = yield* GitVcsDriver.GitVcsDriver.pipe(Effect.provideContext(built));
       for (const args of [
-        ["init", "-b", "main"],
+        ["init", "-b", branch],
         ["-c", "user.email=t@t", "-c", "user.name=t", "commit", "--allow-empty", "-m", "init"],
       ]) {
         yield* git.execute({ operation: "test.setupRepo", cwd: repo, args });
@@ -1040,9 +1053,9 @@ it.effect("a launch that omits its workspace follows the new-threads-in-a-worktr
       }
 
       expect(
-        launched.map((launch) => launch.workspaceStrategy.type),
+        launched.map((launch) => launch.workspaceStrategy),
         source,
-      ).toEqual(["worktree", "root"]);
+      ).toMatchObject([{ type: "worktree", baseRef: branch }, { type: "root" }]);
     }
   }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
 );
@@ -1245,4 +1258,195 @@ it.effect("a project read reports the automatic pull that Settings applies", () 
       expect(result.at(-1)?.result).toMatchObject({ id: projectId, autoPull: true });
     }),
   ),
+);
+
+it.live("notifyOnCompletion wakes the caller after a restart resumes the launched thread", () =>
+  Effect.gen(function* () {
+    const cwd = yield* checkpointWorkspace("launch-notice-restart");
+    const driver = ProviderDriverKind.make("claudeAgent");
+    const instanceId = ProviderInstanceId.make("claudeAgent");
+    const modelSelection = { instanceId, model: "claude-test" };
+    const projectId = ProjectId.make("project:launch-notice");
+    const callerId = ThreadId.make("thread:launch-notice-caller");
+    const turns: Array<McpToolkitSupport.ScriptedStartedTurn> = [];
+    const adapter = McpToolkitSupport.makeScriptedProviderAdapter({
+      instanceId,
+      driver,
+      model: modelSelection.model,
+      cwd,
+      capabilities: ClaudeProviderCapabilities,
+      turns,
+    });
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const directory = yield* fs.makeTempDirectoryScoped({ prefix: "supaterm-launch-notice-" });
+    const databaseLayer = SqlitePersistence.layerFromPath(
+      path.join(directory, "state.sqlite"),
+    ).pipe(Layer.provide(NodeServices.layer));
+    yield* Effect.provide(Effect.void, databaseLayer);
+    // Each build is a server on the same database; the second runs startup recovery.
+    const makeServer = (restarted: boolean) =>
+      McpToolAccess.HandlersLayer.layer(ProjectHandlers.layer).pipe(
+        Layer.provideMerge(
+          Layer.mergeAll(
+            McpToolkitSupport.makeMcpTestBaseLayer({
+              prefix: "supaterm-launch-notice-",
+              name: "launch-notice-restart",
+              databaseLayer,
+              adapterRegistry: ProviderAdapterRegistry.layerSingle(adapter),
+              settings: { continueThreadsAfterServerUpdate: true },
+              runEffectWorker: true,
+              recoverOnStartup: restarted,
+            }),
+            ProviderRegistryMock.layer([]),
+            Layer.succeed(McpInvocationContext.McpInvocationContext, {
+              environmentId,
+              requestNamespace: "provider-session:launch-notice",
+              thread: {
+                threadId: callerId,
+                providerSessionId: "provider-session:launch-notice",
+                providerInstanceId: instanceId,
+              },
+              client: undefined,
+              issuedAt: 0,
+              capabilities: new Set(["orchestration" as const]),
+            }),
+            DocumentText.layer.pipe(Layer.provideMerge(NodeServices.layer)),
+          ),
+        ),
+        Layer.fresh,
+      );
+    const seen = Effect.fnUntraced(function* (
+      predicate: (event: OrchestrationV2DomainEvent) => boolean,
+    ) {
+      const eventSink = yield* EventSink.EventSinkV2;
+      return yield* eventSink.stream({ afterSequence: 0 }).pipe(
+        Stream.filter(({ event }) => predicate(event)),
+        Stream.runHead,
+      );
+    });
+
+    const turnStarted = Effect.fnUntraced(function* (index: number) {
+      const known = new Set(turns.slice(0, index).map((entry) => entry.turn.attemptId));
+      yield* seen(
+        (event) =>
+          event.type === "provider-turn.updated" &&
+          event.payload.status === "running" &&
+          event.payload.runAttemptId !== null &&
+          !known.has(event.payload.runAttemptId),
+      );
+      return turns[index]!;
+    });
+    const completeTurn = Effect.fnUntraced(function* ({
+      turn,
+      events,
+    }: McpToolkitSupport.ScriptedStartedTurn) {
+      const orchestrator = yield* Orchestrator.OrchestratorV2;
+      const { providerTurns } = yield* orchestrator.getThreadProjection(turn.threadId);
+      const providerTurn = providerTurns.find((entry) => entry.runAttemptId === turn.attemptId)!;
+      const completedAt = yield* DateTime.now;
+      yield* Queue.offerAll(events, [
+        {
+          type: "provider_turn.updated",
+          driver,
+          providerTurn: { ...providerTurn, status: "completed", completedAt },
+        },
+        {
+          type: "turn.terminal",
+          driver,
+          providerThreadId: providerTurn.providerThreadId,
+          providerTurnId: providerTurn.id,
+          runOrdinal: turn.runOrdinal,
+          status: "completed",
+          failure: null,
+          threadDisposition: "reusable",
+        },
+      ]);
+      yield* seen(
+        (event) =>
+          event.type === "run.updated" &&
+          event.payload.id === turn.runId &&
+          event.payload.status === "completed",
+      );
+    });
+
+    yield* Effect.gen(function* () {
+      const orchestrator = yield* Orchestrator.OrchestratorV2;
+      const createdAt = "2026-01-01T00:00:00.000Z";
+      yield* (yield* ProjectStore.ProjectStoreV2).apply({
+        sequence: 1,
+        eventId: EventId.make("seed:project:launch-notice"),
+        aggregateKind: "project",
+        aggregateId: projectId,
+        occurredAt: createdAt,
+        commandId: null,
+        causationEventId: null,
+        correlationId: null,
+        metadata: {},
+        type: "project.created",
+        payload: {
+          projectId,
+          title: "launch-notice",
+          workspaceRoot: cwd,
+          defaultModelSelection: modelSelection,
+          scripts: [],
+          createdAt,
+          updatedAt: createdAt,
+        },
+      });
+      yield* orchestrator.dispatch({
+        type: "thread.create",
+        commandId: CommandId.make("create-caller"),
+        threadId: callerId,
+        projectId,
+        title: "Caller",
+        modelSelection,
+        runtimeMode: "full-access",
+        interactionMode: "default",
+        branch: null,
+        worktreePath: null,
+        createdBy: "user",
+        creationSource: "web",
+      });
+      yield* orchestrator.dispatch({
+        type: "message.dispatch",
+        commandId: CommandId.make("start-caller"),
+        threadId: callerId,
+        messageId: MessageId.make("message:start-caller"),
+        text: "Launch a thread",
+        attachments: [],
+        dispatchMode: { type: "start_immediately" },
+        createdBy: "user",
+        creationSource: "web",
+      });
+      const caller = yield* turnStarted(0);
+      const toolkit = yield* ProjectToolkit;
+      yield* toolkit
+        .handle("supaterm_thread_launch", {
+          title: "Child",
+          message: "Long work",
+          notifyOnCompletion: true,
+        })
+        .pipe(Stream.unwrap, Stream.runDrain);
+      yield* turnStarted(1);
+      yield* completeTurn(caller);
+      yield* (yield* ProviderRuntimeRecoveryService.ProviderRuntimeRecoveryService)
+        .prepareForShutdown;
+    }).pipe(Effect.provide(makeServer(false)));
+
+    yield* Effect.gen(function* () {
+      const resumed = yield* turnStarted(2);
+      const orchestrator = yield* Orchestrator.OrchestratorV2;
+      const child = yield* orchestrator.getThreadProjection(resumed.turn.threadId);
+      expect(child.runs.at(-1)?.restartContinuationOfRunId).toBe(turns[1]!.turn.runId);
+      yield* completeTurn(resumed);
+      const woken = yield* seen(
+        (event) =>
+          event.type === "run.created" &&
+          event.threadId === callerId &&
+          event.payload.id !== turns[0]!.turn.runId,
+      ).pipe(Effect.timeoutOption("3 seconds"), Effect.map(Option.flatten));
+      expect(Option.isSome(woken), "the caller hears that the resumed run ended").toBe(true);
+    }).pipe(Effect.provide(makeServer(true)));
+  }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
 );

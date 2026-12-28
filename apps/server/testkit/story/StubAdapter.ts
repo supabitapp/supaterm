@@ -32,6 +32,7 @@ type CapabilityOverrides = Partial<
 };
 
 export interface StoryProviderConfig {
+  readonly enabled?: boolean;
   readonly driver?: string;
   readonly capabilities?: CapabilityOverrides;
   readonly sessionCapabilities?: CapabilityOverrides;

@@ -4,7 +4,8 @@ import { useAtomValue } from "@effect/atom-react";
 
 import { AppText as Text } from "../../components/ui/AppText";
 import { useAndroidControlSizing } from "../../components/ui/useAndroidControlSizing";
-import { syncingThreadsEnvironmentIdsAtom } from "../../state/threads";
+import { useAppForeground } from "../../lib/appState";
+import { quietThreadSyncAtom, syncingThreadsEnvironmentIdsAtom } from "../../state/threads";
 import { useWorkspaceState } from "../../state/workspace";
 import { useReducedMotionPreference } from "../../lib/useReducedMotionPreference";
 import { useConnectionStatusVisibility } from "../../connection/useConnectionStatusVisibility";
