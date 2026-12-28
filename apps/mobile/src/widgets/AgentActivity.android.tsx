@@ -41,19 +41,12 @@ export function AgentActivity(
     approval: palette?.warning,
     user_input: palette?.question,
     failed: palette?.danger,
-    completed: palette?.success,
   };
-  const stale = Date.now() > (props.checkedAt ?? 0) + 600_000;
-  const rows = (props.rows ?? []).flatMap((row) =>
-    (row.status === "completed" || row.status === "failed") && row.at + 900_000 < Date.now()
-      ? []
-      : [
-          stale && (row.status === "working" || row.status === "starting")
-            ? { ...row, status: "stale" as const, label: props.stale ?? row.label }
-            : row,
-        ],
+  const now = Date.now();
+  const rows = (props.rows ?? []).filter(
+    (row) => row.status !== "failed" || row.at + 900_000 > now,
   );
-  const headline = (props.headlines ?? []).filter(({ from }) => from <= Date.now()).pop();
+  const headline = (props.headlines ?? []).filter(({ from }) => from <= now).pop();
   const limit = Math.max(1, Math.min(5, Math.floor(((environment.height ?? 180) - 56) / 22)));
   return (
     // Android lacks widgetURL; one card Button routes taps to the app listener opening the top row.
@@ -80,7 +73,7 @@ export function AgentActivity(
             </Text>
             <Image
               source={{
-                uri: `supaterm_widget_status_${row.status === "starting" ? "working" : row.status}`,
+                uri: `supaterm_widget_status_${row.status}`,
               }}
               tint={tints[row.status] ?? muted}
               contentDescription={row.label}

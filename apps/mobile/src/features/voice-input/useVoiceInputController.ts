@@ -51,10 +51,6 @@ export function useVoiceInputController(input: {
   readonly onSubmit?: () => void;
   /** A stop for review committed the transcript into the draft. */
   readonly onReviewTranscript?: () => void;
-  /**
-   * Where sending a recording from an empty draft makes it the message itself, which the
-   * outbox transcribes and sends, even after this device was offline.
-   */
   readonly voiceMessage?: {
     readonly accepts: () => boolean;
     readonly send: (recording: VoiceMessageRecording) => Promise<void>;
@@ -197,7 +193,6 @@ export function useVoiceInputController(input: {
     if (current.onSubmit) stopWithIntent("submit");
   }, [session, stopWithIntent]);
   const stop = useCallback(() => stopWithIntent("review"), [stopWithIntent]);
-  const sendsVoiceMessage = input.voiceMessage?.accepts() === true;
   return {
     isAvailable,
     levelDisplay: voiceLevelDisplay(state.phase, global.draftHadText),
@@ -207,7 +202,7 @@ export function useVoiceInputController(input: {
     isBusy,
     freezesEditor: isBusy && (!input.readResetGeneration || state.phase !== "recording"),
     blocksSubmission: isBusy,
-    sendsVoiceMessage,
+    canSendVoiceMessage: input.voiceMessage?.accepts,
     start,
     stop,
     stopAndSubmit,

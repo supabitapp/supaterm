@@ -7,7 +7,8 @@ import type {
   SidebarThreadGrouping,
   SidebarProjectGroupingMode,
 } from "@supaterm/contracts/settings";
-import { useThreadList, useThreadListSnoozePresets } from "../threads/useThreadList";
+import { useWorkspaceThreadList } from "../threads/useWorkspaceThreadList";
+import { useThreadListSnoozePresets } from "../threads/useThreadList";
 import { useSidebarRowThreadKey } from "../threads/useSidebarRowThreadKey";
 import { useContentTopInset } from "../../components/ui/useBarInset";
 import { usePaneRole } from "../../components/ui/Pane";
@@ -548,7 +549,7 @@ export function HomeScreen(props: HomeScreenProps) {
     contentOnlyThreadKeys,
     olderDoneShelf,
     olderDoneFailed,
-  } = useThreadList({
+  } = useWorkspaceThreadList({
     grouping: props.threadGrouping,
     groupingProjects: projectScopes.map((scope) => ({
       key: scope.key,

@@ -1377,17 +1377,25 @@ export function useComposerSend(input: ComposerSendInput) {
     sendInFlightRef.current = false;
   };
 
-  /**
-   * Bound when Send is pressed on a recording that is the whole message, so it keeps this
-   * thread, model and runtime mode; the outbox transcribes it through its destination and sends the text.
-   */
   const prepareVoiceSend = (dispatchMode: ComposerDispatchMode) => {
     const sendCtx = composerRef.current?.getSendContext();
     if (!activeThread || !isServerThread || isLocalDraftThread || !sendCtx) return null;
     const freshArm = freshSessionAvailable ? readFreshSessionArm(routeThreadKey) : undefined;
+    const attachments = sendCtx.images;
+    const savedDraft = useComposerDraftStore.getState().getComposerDraft(composerDraftTarget);
+    const context = buildMessageContext({
+      ...sendCtx,
+      attachments: attachments.map((attachment) => ({ attachment, attachmentId: attachment.id })),
+    });
     const input = {
       threadId: activeThread.id,
-      message: { messageId: newMessageId(), role: "user" as const, text: "", attachments: [] },
+      message: {
+        messageId: newMessageId(),
+        role: "user" as const,
+        text: "",
+        attachments: [],
+        ...(context ? { context } : {}),
+      },
       modelSelection: sendCtx.selectedModelSelection,
       runtimeMode,
       dispatchMode: outboxDispatchMode({
@@ -1404,8 +1412,12 @@ export function useComposerSend(input: ComposerSendInput) {
         environmentId,
         input,
         voice,
+        localAttachments: captureOutboxAttachments(environmentId, attachments),
         ...(branch === undefined ? {} : { branch }),
       });
+      if (attachments.length > 0) {
+        releaseSentComposerDraft({ target: composerDraftTarget, sent: savedDraft, attachments });
+      }
       if (freshArm !== undefined) disarmFreshSession(routeThreadKey, freshArm);
     };
   };

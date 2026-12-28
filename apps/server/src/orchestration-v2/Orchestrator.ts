@@ -7087,6 +7087,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
                 : withUntil(
                     (existing.watch && { ...existing.watch, requestedAt: startedAt }) ?? {
                       startedAt,
+                      requestedAt: startedAt,
                       headSha: null,
                       failedChecks: [],
                       passed: false,
@@ -7097,6 +7098,8 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
                         failedChecks: existing.endedWatch.failedChecks,
                         passed: existing.endedWatch.passed,
                         passedChecks: existing.endedWatch.passedChecks,
+                        passedThrough: existing.endedWatch.passedThrough,
+                        repeatPasses: existing.endedWatch.repeatPasses,
                         conflicting: existing.endedWatch.conflicting,
                         rebaseRequired: existing.endedWatch.rebaseRequired,
                         reportedPreMergeFailures: existing.endedWatch.reportedPreMergeFailures,

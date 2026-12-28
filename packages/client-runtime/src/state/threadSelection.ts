@@ -1,5 +1,7 @@
 import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@supaterm/contracts/environment";
 
+import { scopeThreadRef } from "../environment/scoped.ts";
 import { threadRuntimeCanArchive } from "./models.ts";
 import type { EnvironmentThreadShell } from "./shell.ts";
 import { canSnooze, effectiveSnoozed } from "./threadSnooze.ts";
@@ -18,6 +20,31 @@ export function threadSelectionKey(
   thread: Pick<EnvironmentThreadShell, "environmentId" | "id">,
 ): string {
   return `${thread.environmentId}:${thread.id}`;
+}
+
+export function planThreadAdvance<Row>(input: {
+  readonly rows: readonly Row[];
+  readonly currentIndex: number;
+  readonly candidate: (row: Row) => EnvironmentThreadShell | undefined;
+  readonly wrap?: boolean;
+}) {
+  const { rows, currentIndex, candidate, wrap = true } = input;
+  const following = currentIndex === -1 ? [] : rows.slice(currentIndex + 1);
+  if (wrap && currentIndex > 0) following.push(...rows.slice(0, currentIndex));
+  const refs = following.flatMap((row) => {
+    const thread = candidate(row);
+    return thread ? [scopeThreadRef(thread.environmentId, thread.id)] : [];
+  });
+  return (readThread: (ref: ScopedThreadRef) => EnvironmentThreadShell | null, now: string) =>
+    refs.find((ref) => {
+      const thread = readThread(ref);
+      return (
+        thread !== null &&
+        thread.archivedAt === null &&
+        thread.doneOverride !== "done" &&
+        !effectiveSnoozed(thread, { now })
+      );
+    });
 }
 
 export function enterThreadSelection(initialKey?: string): ThreadSelectionState {

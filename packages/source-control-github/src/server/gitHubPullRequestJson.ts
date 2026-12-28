@@ -18,6 +18,7 @@ import type {
   PullRequestLabel,
   PullRequestMergeCapabilities,
   PullRequestMergeMethod,
+  PullRequestAutoMergeCancellation,
   PullRequestMergeQueueRemoval,
   PullRequestMergeQueueEntry,
   PullRequestOmittedFileStat,
@@ -50,7 +51,8 @@ import type {
   PullRequestCommitRollup,
   PullRequestSummaryFieldsBase,
   PullRequestSummaryWithStacksRepositoryPullRequestPullRequest as LinkedPullRequest,
-  PullRequestWatchFingerprintRepositoryPullRequestPullRequest as WatchedPullRequest,
+  PullRequestWatchFingerprintRepositoryPullRequestPullRequest,
+  WatchFields,
 } from "./pullRequestBatches.graphql.ts";
 import {
   PageInfo as ListingPageInfo,
@@ -823,6 +825,7 @@ function toCheckEntries(raw: ReadonlyArray<CheckFields> | null | undefined): Rea
     const name = trimmed(check.name) ?? trimmed(check.context);
     if (name === null) return [];
     const status = toCheckStatus(check);
+    const completedAt = status === "pending" ? null : realTimestamp(check.completedAt);
     const run = check.workflowRun;
     if (status === "cancelled" && run != null) {
       // Branch protection names required checks, so only a newer same-name check replaces one.
@@ -838,6 +841,7 @@ function toCheckEntries(raw: ReadonlyArray<CheckFields> | null | undefined): Rea
           url: trimmed(check.detailsUrl) ?? trimmed(check.targetUrl),
           ...(typeof check.isRequired === "boolean" ? { required: check.isRequired } : {}),
           ...(check.placeholder ? { placeholder: true } : {}),
+          ...(completedAt === null ? {} : { completedAt }),
         },
         workflowName: trimmed(check.workflowName),
         at:
@@ -845,7 +849,7 @@ function toCheckEntries(raw: ReadonlyArray<CheckFields> | null | undefined): Rea
             ? STILL_RUNNING
             : check.status?.trim().toUpperCase() === "WAITING"
               ? STILL_HELD
-              : (realTimestamp(check.completedAt) ?? realTimestamp(check.startedAt)),
+              : (completedAt ?? realTimestamp(check.startedAt)),
       },
     ];
   });
@@ -1314,6 +1318,7 @@ export interface GitHubPullRequestWatchFingerprint {
   readonly remarks: string;
 }
 
+type WatchedPullRequest = PullRequestWatchFingerprintRepositoryPullRequestPullRequest | WatchFields;
 type EditedConnection = WatchedPullRequest["comments"] | WatchedPullRequest["reviews"];
 type StateCounts = ReadonlyArray<{ readonly state: string; readonly count: number }> | null;
 
@@ -1324,6 +1329,23 @@ const newestEdit = (connection: EditedConnection) =>
       node?.lastEditedAt != null && node.lastEditedAt > newest ? node.lastEditedAt : newest,
     "",
   );
+
+type WatchedContexts = NonNullable<
+  NonNullable<WatchedPullRequest["commits"]["nodes"]>[number]
+>["commit"]["statusCheckRollup"];
+
+const newestFinish = (nodes: NonNullable<WatchedContexts>["contexts"]["nodes"] | undefined) =>
+  (nodes ?? []).reduce((newest, node) => {
+    const at =
+      node === null
+        ? null
+        : "completedAt" in node
+          ? node.completedAt
+          : "createdAt" in node
+            ? node.createdAt
+            : null;
+    return at !== null && at > newest ? at : newest;
+  }, "");
 
 const stateCounts = (counts: StateCounts) =>
   (counts ?? [])
@@ -1343,7 +1365,9 @@ export function toPullRequestWatchFingerprint(
       pr.headRefOid,
       stateCounts(contexts?.checkRunCountsByState ?? null),
       stateCounts(contexts?.statusContextCountsByState ?? null),
-      pr.mergeQueueRemovals?.filteredCount ?? 0,
+      "mergeQueueRemovals" in pr ? (pr.mergeQueueRemovals?.filteredCount ?? 0) : 0,
+      newestFinish(contexts?.nodes),
+      "autoMergeCancellations" in pr ? pr.autoMergeCancellations.filteredCount : 0,
     ].join(" "),
     remarks: [
       pr.comments.totalCount,
@@ -1357,6 +1381,7 @@ export function toPullRequestWatchFingerprint(
 
 export interface GitHubPullRequestCore extends GitHubPullRequestDetail {
   readonly mergeQueueRemoval?: PullRequestMergeQueueRemoval;
+  readonly autoMergeCancellation?: PullRequestAutoMergeCancellation;
   readonly maintainerCanModify: boolean;
   readonly canEditMaintainerEdits: boolean;
   readonly mergeCommitSha?: string | null;
@@ -1430,6 +1455,8 @@ export function toPullRequestCore(
       ? missingRequiredChecks(pr.baseRef, reported)
       : [];
   const removal = "mergeQueueRemovals" in pr ? nodesOf(pr.mergeQueueRemovals).at(-1) : undefined;
+  const cancellation =
+    "autoMergeCancellations" in pr ? nodesOf(pr.autoMergeCancellations).at(-1) : undefined;
   return {
     ...(removal === undefined || !("id" in removal)
       ? {}
@@ -1438,6 +1465,15 @@ export function toPullRequestCore(
             id: removal.id,
             removedAt: removal.createdAt,
             reason: trimmed(removal.reason),
+          },
+        }),
+    ...(cancellation === undefined || !("id" in cancellation)
+      ? {}
+      : {
+          autoMergeCancellation: {
+            id: cancellation.id,
+            cancelledAt: cancellation.createdAt,
+            reason: trimmed(cancellation.reason),
           },
         }),
     reviewRequestTeams: nodesOf(pr.reviewRequests).flatMap(

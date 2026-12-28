@@ -4,6 +4,7 @@ import { resolveListedAncestorThreadRef } from "@supaterm/client-runtime/state/t
 import * as Atom from "effect/reactivity/Atom";
 
 import { scopedThreadKey } from "../../lib/scopedEntities";
+import { appAtomRegistry } from "../../state/atom-registry";
 import { environmentThreadShells } from "../../state/threads";
 
 const NULL_ROW_KEY_ATOM = Atom.make<string | null>(null);
@@ -12,7 +13,7 @@ const NULL_ROW_KEY_ATOM = Atom.make<string | null>(null);
 // no row is selected (phone portrait) and avoids re-rendering on shell frames that do not change
 // the open thread's listed ancestor row.
 const sidebarRowThreadKeyAtom = Atom.family((openThreadKey: string) =>
-  Atom.make((get): string | null => {
+  Atom.make((get): string => {
     const openThreadRef = parseScopedThreadKey(openThreadKey);
     if (openThreadRef === null) return openThreadKey;
     const threads = get(environmentThreadShells.quietThreadShellsAtom);
@@ -20,6 +21,10 @@ const sidebarRowThreadKeyAtom = Atom.family((openThreadKey: string) =>
     return scopedThreadKey(rowRef.environmentId, rowRef.threadId);
   }),
 );
+
+export function readSidebarRowThreadKey(openThreadKey: string) {
+  return appAtomRegistry.get(sidebarRowThreadKeyAtom(openThreadKey));
+}
 
 /** An open subagent, side chat or delegated task has no row; its listed ancestor's row is selected. */
 export function useSidebarRowThreadKey(openThreadKey: string | null): string | null {

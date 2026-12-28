@@ -810,7 +810,6 @@ function useChatMarkdownState(
   const gt = useGT();
   const resolvedTheme = useRenderedAppearance();
   const diffThemeName = useDiffThemeName(resolvedTheme);
-  const markdownRef = useRef<HTMLElement>(null);
   const mediaRequestId = useRef(0);
   const mediaScopeKey = JSON.stringify([
     threadRef?.environmentId,
@@ -871,38 +870,37 @@ function useChatMarkdownState(
   const canUseShellActions =
     canOperateHost &&
     canUseMarkdownFileShellActions(environmentId, remoteOpen.state.mode, remoteOpen.isResolved);
+  const resolvePreview = async (source: string, resolveFilePath?: () => Promise<string>) =>
+    resolveMarkdownMediaPreview({
+      source,
+      resolvedFilePath: await resolveFilePath?.(),
+      cwd,
+      threadRef,
+      // Read at click time: a reconnect replaces the prepared connection, and
+      // subscribing would hand every rendered markdown element a new context.
+      httpBaseUrl:
+        environmentId === null ? undefined : readPreparedConnection(environmentId)?.httpBaseUrl,
+      createAssetUrl,
+      onOpenFile: threadRef
+        ? (path) =>
+            useRightPanelStore
+              .getState()
+              .openFile(threadRef, resolvePanelFilePath(threadRef, projectPanelPath(path), cwd))
+        : undefined,
+    });
   const openMarkdownMedia = (
+    clickedLink: Element,
     source: string,
     resolveFilePath?: () => Promise<string>,
-    clickedImage?: HTMLImageElement | null,
   ) => {
     const requestId = ++mediaRequestId.current;
-    const resolvePreview = async () =>
-      resolveMarkdownMediaPreview({
-        source,
-        resolvedFilePath: await resolveFilePath?.(),
-        cwd,
-        threadRef,
-        // Read at click time: a reconnect replaces the prepared connection, and
-        // subscribing would hand every rendered markdown element a new context.
-        httpBaseUrl:
-          environmentId === null ? undefined : readPreparedConnection(environmentId)?.httpBaseUrl,
-        createAssetUrl,
-        onOpenFile: threadRef
-          ? (path) =>
-              useRightPanelStore
-                .getState()
-                .openFile(threadRef, resolvePanelFilePath(threadRef, projectPanelPath(path), cwd))
-          : undefined,
-      });
-    void resolvePreview().then(
-      (preview) => {
-        if (preview && mediaRequestId.current === requestId) {
-          const selected = preview.images[preview.index];
+    void resolvePreview(source, resolveFilePath).then(
+      (selected) => {
+        if (selected && mediaRequestId.current === requestId) {
           expandMedia(
-            selected && selected.type !== "video" && markdownRef.current
-              ? markdownImageGallery(clickedImage ?? markdownRef.current, selected)
-              : preview,
+            selected.type !== "video"
+              ? markdownImageGallery(clickedLink, selected)
+              : { images: [selected], index: 0 },
           );
         }
       },
@@ -1291,10 +1289,11 @@ function useChatMarkdownState(
       canOperateHost &&
       availableEditors.includes("file-manager");
     const mediaPath = mediaSource ?? fileLinkMeta.filePath;
-    const canPreviewMedia =
-      mediaMimeTypeFromExtension(
-        fileLinkMeta.basename.slice(fileLinkMeta.basename.lastIndexOf(".")),
-      ) !== null;
+    const resolveMediaPath = async () => (await resolveHostPath()).absolutePath;
+    const mediaType = mediaMimeTypeFromExtension(
+      fileLinkMeta.basename.slice(fileLinkMeta.basename.lastIndexOf(".")),
+    );
+    const canPreviewMedia = mediaType !== null;
     const panelPath =
       fileLinkMeta.workspaceRelativePath !== null
         ? projectPanelPath(fileLinkMeta.workspaceRelativePath)
@@ -1351,7 +1350,16 @@ function useChatMarkdownState(
         resolveOpenInDiff={() => resolveOpenInDiff(fileLinkMeta)}
         onOpenMedia={
           threadRef && canPreviewMedia
-            ? () => openMarkdownMedia(mediaPath, async () => (await resolveHostPath()).absolutePath)
+            ? (link) => openMarkdownMedia(link, mediaPath, resolveMediaPath)
+            : undefined
+        }
+        galleryImage={
+          threadRef && mediaType?.startsWith("image/") && fileLinkMeta.line === undefined
+            ? {
+                name: fileLinkMeta.basename,
+                src: null,
+                load: () => resolvePreview(mediaPath, resolveMediaPath),
+              }
             : undefined
         }
         openInEditorMenuLabel={canOpenApp ? gt`Open app` : preferredEditorMenuLabel}
@@ -1442,7 +1450,6 @@ function useChatMarkdownState(
   return {
     componentState,
     handleCopy,
-    markdownRef,
     localMediaPreview,
     closeLocalMediaPreview,
   };
@@ -1849,13 +1856,7 @@ const CHAT_MARKDOWN_COMPONENTS = {
             ) {
               event.preventDefault();
               event.stopPropagation();
-              openMarkdownMedia(
-                href,
-                undefined,
-                event.target instanceof HTMLImageElement
-                  ? event.target
-                  : event.currentTarget.querySelector("img"),
-              );
+              openMarkdownMedia(event.currentTarget, href);
               return;
             }
             if (
@@ -2618,7 +2619,7 @@ function ChatMarkdown({
     extraRehypePlugins.length === 0 &&
     !props.onTaskListChange;
   const streamingBlocks = canSplitStreamingBlocks ? splitMarkdownStreamBlocks(text) : null;
-  const { componentState, handleCopy, markdownRef, localMediaPreview, closeLocalMediaPreview } =
+  const { componentState, handleCopy, localMediaPreview, closeLocalMediaPreview } =
     useChatMarkdownState(
       { text, inline, ...props },
       canSplitStreamingBlocks ? streamingBlocks : undefined,
@@ -2639,9 +2640,6 @@ function ChatMarkdown({
     extraRehypePlugins.length === 0 &&
     /(?:^|\n) {0,3}(?:`{3}|~{3})/.test(text);
   const Root = inline ? "span" : "div";
-  const bindMarkdownRef = (node: HTMLElement | null) => {
-    markdownRef.current = node;
-  };
   const sharedRemarkPlugins =
     CHAT_MARKDOWN_REMARK_PLUGIN_SETS[
       componentState.mathEnabled
@@ -2685,7 +2683,6 @@ function ChatMarkdown({
 
   return (
     <Root
-      ref={bindMarkdownRef}
       className={cn(
         "chat-markdown w-full min-w-0 [overflow-wrap:anywhere] [word-break:break-word]",
         !inline &&

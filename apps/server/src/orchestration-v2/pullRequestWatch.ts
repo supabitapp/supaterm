@@ -24,6 +24,8 @@ import * as Schema from "effect/Schema";
 
 /** Bounds consecutive comment-only wakes to stop bot reply loops; check, conflict, or push news resets it. */
 export const PULL_REQUEST_WATCH_WAKE_LIMIT = 10;
+/** Bounds wakes for reruns passing again on one head, which bots and the agent's own edits cause. */
+const PULL_REQUEST_WATCH_REPEAT_PASS_LIMIT = 3;
 /** How long a head may go without a started check before the agent is told. */
 export const PULL_REQUEST_WATCH_NO_CHECKS_MS = 15 * 60_000;
 const LISTED_ITEMS = 10;
@@ -36,6 +38,8 @@ export type PullRequestWatchChange =
       readonly count: number;
       readonly required: boolean;
       readonly pending: ReadonlyArray<string>;
+      /** Set when a pass told before happened again; `last` when no later one will be told. */
+      readonly repeat?: "again" | "last";
     }
   | { readonly kind: "checks-finished"; readonly failing: ReadonlyArray<PullRequestCheck> }
   | { readonly kind: "checks-awaiting-approval"; readonly checks: ReadonlyArray<PullRequestCheck> }
@@ -48,7 +52,8 @@ export type PullRequestWatchChange =
     }
   | { readonly kind: "conflicting" }
   | { readonly kind: "needs-rebase" }
-  | { readonly kind: "merge-queue-removed"; readonly reason: string | null };
+  | { readonly kind: "merge-queue-removed"; readonly reason: string | null }
+  | { readonly kind: "auto-merge-cancelled"; readonly reason: string | null };
 
 export interface PullRequestWatchReport {
   readonly changes: ReadonlyArray<PullRequestWatchChange>;
@@ -214,6 +219,8 @@ export function evaluatePullRequestWatch(
     | "author"
     | "rebaseRequired"
     | "mergeQueueRemoval"
+    | "autoMergeEnabled"
+    | "autoMergeCancellation"
   >,
   remarks: ReadonlyArray<PullRequestComment> | null,
   now: number,
@@ -336,9 +343,12 @@ export function evaluatePullRequestWatch(
     gate.length > 0 &&
     awaitingApproval.every((key) => apart.includes(key)) &&
     gate.every((check) => check.status !== "pending" && !isFailedCheck(check));
+  let passedThrough = headMoved ? undefined : watch.passedThrough;
+  let repeatPasses = headMoved ? 0 : (watch.repeatPasses ?? 0);
+  let answeredRequestAt = watch.answeredRequestAt;
   if (checks.length > 0 && !(unread && passedNow)) {
     const gateNames = gate.map((check) => check.name);
-    // A pass told on this head stays told through reruns until a gate check fails.
+    // A pass told on this head stays told until a gate check fails.
     const told = passed && passedChecks.length === 0 ? gateNames : passedChecks;
     const gateFailed = gate.some(isFailedCheck);
     // Checks can start and finish between sweeps; a new name in the gate is news.
@@ -350,17 +360,44 @@ export function evaluatePullRequestWatch(
       failed.length === 0 &&
       awaitingApproval.length === 0 &&
       checks.every((check) => check.status !== "pending");
+    // A rerun can start and finish between reads, so finish times show it. A gate check without
+    // one shows it only when a read saw the told pass undone.
+    const finishedAt = gate.flatMap((check) => check.completedAt ?? []);
+    const passedAt = finishedAt.toSorted((a, b) => Date.parse(b) - Date.parse(a))[0];
+    const reran =
+      (passedThrough !== undefined &&
+        passedAt !== undefined &&
+        Date.parse(passedAt) > Date.parse(passedThrough)) ||
+      (!passed && (passedThrough === undefined || finishedAt.length < gate.length));
+    // An agent waits on a rerun when it acts on the pull request itself, unless the host merges
+    // it, or when it asked again since the last pass it was told.
+    const awaitsRerun =
+      watch.until === "merged"
+        ? detail.autoMergeEnabled !== true
+        : watch.requestedAt !== watch.answeredRequestAt;
+    const passedAgain =
+      passedNow &&
+      !gatePassed &&
+      reran &&
+      awaitsRerun &&
+      repeatPasses < PULL_REQUEST_WATCH_REPEAT_PASS_LIMIT;
+    if (passedAgain) repeatPasses += 1;
+    const knowsPass = gatePassed || passedAgain;
     const ranBefore = watch.checksPending === true || failedBefore.length > 0;
     const news = checksBaseline
       ? watch.checksPending === true && (required.length === 0 || settledGreen)
       : required.length > 0 || ranBefore || !passedEarlier;
-    if (gatePassed && news) {
+    if ((gatePassed && news) || passedAgain) {
       changes.push({
         kind: "checks-passed",
         count: gate.length,
         required: required.length > 0,
         pending,
+        ...(passedAgain && {
+          repeat: repeatPasses < PULL_REQUEST_WATCH_REPEAT_PASS_LIMIT ? "again" : "last",
+        }),
       });
+      answeredRequestAt = watch.requestedAt;
     }
     // Checks still running at a check wake are owed one more once all finish, so later advisory
     // churn never wakes. A failing owed check waits for its rerun; other failures were reported.
@@ -369,7 +406,7 @@ export function evaluatePullRequestWatch(
       awaitingApproval.length === 0 &&
       !failed.some((check) => owedChecks.includes(check.name));
     if (settled) {
-      if (owedChecks.length > 0 && !gatePassed && newlyFailed.length === 0) {
+      if (owedChecks.length > 0 && !knowsPass && newlyFailed.length === 0) {
         changes.push(
           failed.length === 0
             ? { kind: "checks-passed", count: checks.length, required: false, pending: [] }
@@ -377,9 +414,10 @@ export function evaluatePullRequestWatch(
         );
       }
       owedChecks = [];
-    } else if (gatePassed || reportsNewFailures) {
+    } else if (knowsPass || reportsNewFailures) {
       owedChecks = [...new Set([...owedChecks, ...unfinished.map((check) => check.name)])];
     }
+    if (knowsPass || (passedNow && passedThrough === undefined)) passedThrough = passedAt;
     passed = passedNow;
     // Without required checks, told names add up, so a varying check list cannot wake twice.
     passedChecks = gateFailed
@@ -479,22 +517,33 @@ export function evaluatePullRequestWatch(
   const conflicting =
     detail.mergeability === "unknown" ? toldConflict : detail.mergeability === "conflicting";
 
+  // After the first read, IDs avoid comparing the server clock with the host clock. The initial
+  // read uses whole seconds to exclude historical events.
+  const isNewEvent = (id: string, at: string, seen: string | null | undefined) =>
+    id !== seen &&
+    (seen !== undefined || Date.parse(at) >= Math.floor(Date.parse(watch.startedAt) / 1000) * 1000);
   // The queue's checks run on a commit of its own, so its head can stay green after the queue
-  // drops it. After the first read, IDs avoid comparing the server clock with the host clock.
-  // The initial read uses whole seconds to exclude historical removals.
+  // drops it.
   const removal = detail.mergeQueueRemoval;
   if (
     removal !== undefined &&
     // Merging also records a removal, up to a second before the pull request reads as merged.
     removal.reason !== "merged" &&
-    removal.id !== watch.mergeQueueRemovalId &&
-    (watch.mergeQueueRemovalId !== undefined ||
-      Date.parse(removal.removedAt) >= Math.floor(Date.parse(watch.startedAt) / 1000) * 1000)
+    isNewEvent(removal.id, removal.removedAt, watch.mergeQueueRemovalId)
   ) {
     changes.push({ kind: "merge-queue-removed", reason: removal.reason });
   }
   // Null records an empty baseline; historical IDs are saved without waking the watch.
   const mergeQueueRemovalId = removal?.id ?? watch.mergeQueueRemovalId ?? null;
+  const cancellation = detail.autoMergeCancellation;
+  if (
+    cancellation !== undefined &&
+    detail.autoMergeEnabled !== true &&
+    isNewEvent(cancellation.id, cancellation.cancelledAt, watch.autoMergeCancellationId)
+  ) {
+    changes.push({ kind: "auto-merge-cancelled", reason: cancellation.reason });
+  }
+  const autoMergeCancellationId = cancellation?.id ?? watch.autoMergeCancellationId ?? null;
 
   const commentsOnly = changes.length > 0 && changes.every((change) => change.kind === "remarks");
   const progress = headMoved || (changes.length > 0 && !commentsOnly);
@@ -507,6 +556,8 @@ export function evaluatePullRequestWatch(
       failedChecks,
       passed,
       passedChecks,
+      ...(passedThrough !== undefined && { passedThrough }),
+      ...(repeatPasses > 0 && { repeatPasses }),
       owedChecks,
       awaitingApproval,
       remarksThrough,
@@ -515,6 +566,9 @@ export function evaluatePullRequestWatch(
       conflicting,
       rebaseRequired,
       mergeQueueRemovalId,
+      autoMergeCancellationId,
+      ...(watch.requestedAt !== undefined && { requestedAt: watch.requestedAt }),
+      ...(answeredRequestAt !== undefined && { answeredRequestAt }),
       wakes,
       // Only a read that cannot be trusted to show the checks leaves the baseline to the next one,
       // and a not-started notice told the agent what the checks are.
@@ -536,7 +590,7 @@ export function evaluatePullRequestWatch(
 /**
  * Whether the watch is sure to wake its thread: running checks whose end is news, or a merge the
  * agent waits for. Stricter than holding the thread, since a watch can stop holding silently, as
- * when no check ever shows up or a rerun passes again.
+ * when no check ever shows up or a rerun nobody waits on passes again.
  */
 export function pullRequestWatchWillWake(
   link: Pick<ThreadPullRequestLink, "source" | "snapshot" | "watch">,
@@ -673,7 +727,7 @@ function changeLines(
     case "checks-failed":
       return [`- Checks failed${context.commit}:`, ...listed(change.failed, failedCheckLine)];
     case "checks-passed": {
-      const passed = `- All ${change.count} ${change.required ? "required " : ""}${change.count === 1 ? "check" : "checks"} passed${context.commit}.`;
+      const passed = `- All ${change.count} ${change.required ? "required " : ""}${change.count === 1 ? "check" : "checks"} passed${change.repeat === undefined ? "" : " again"}${context.commit}.${change.repeat === "last" ? " More reruns passing on this commit will not wake you, so act on this now." : ""}`;
       if (!change.required) return [passed];
       if (change.pending.length === 0) return [`${passed} No other check is still running.`];
       return [
@@ -721,6 +775,10 @@ function changeLines(
       return [
         `- It was removed from the merge queue without merging${change.reason === null ? "" : `: ${change.reason}`}.`,
       ];
+    case "auto-merge-cancelled":
+      return [
+        `- Auto-merge was turned off before it merged${change.reason === null ? "" : `: ${change.reason}`}. Nothing will merge it now. If a person turned it off, leave it off; otherwise merge it or turn it on again as your task requires.`,
+      ];
   }
 }
 
@@ -735,12 +793,13 @@ const SUMMARY: Record<PullRequestWatchChange["kind"], string> = {
   conflicting: "merge conflict",
   "needs-rebase": "rebase required",
   "merge-queue-removed": "removed from merge queue",
+  "auto-merge-cancelled": "auto-merge turned off",
 };
 
 const WATCHING_CLOSING =
-  "Look into each item and act on it as your task requires. This PR stays linked and watched, so do not link, watch, or list it again. End your turn when you are done, and Supaterm wakes you on the next change. When you hand the work back to the user, call unwatch_pull_request first so the thread returns to their inbox.";
+  "Look into each item and act on it as your task requires. This PR stays linked and watched, so do not link or list it again, and watch it again only to wait for checks you rerun on the same commit. End your turn when you are done, and Supaterm wakes you on the next change. When you hand the work back to the user, call unwatch_pull_request first so the thread returns to their inbox.";
 const WATCHING_CLOSING_PLURAL =
-  "Look into each item and act on it as your task requires. Each PR Supaterm still watches stays linked and watched, so do not link, watch, or list them again. End your turn when you are done, and Supaterm wakes you on the next change. When you hand the work back to the user, call unwatch_pull_request for each first so the thread returns to their inbox.";
+  "Look into each item and act on it as your task requires. Each PR Supaterm still watches stays linked and watched, so do not link or list them again, and watch one again only to wait for checks you rerun on the same commit. End your turn when you are done, and Supaterm wakes you on the next change. When you hand the work back to the user, call unwatch_pull_request for each first so the thread returns to their inbox.";
 
 /** Only the agent knows whether its reply leaves something open once the thread can be marked Done. */
 export const PULL_REQUEST_ENDED_CLOSING =
@@ -889,7 +948,8 @@ export function pullRequestWatchMessage(input: {
       change.kind === "checks-finished" ||
       change.kind === "conflicting" ||
       change.kind === "needs-rebase" ||
-      change.kind === "merge-queue-removed",
+      change.kind === "merge-queue-removed" ||
+      change.kind === "auto-merge-cancelled",
   );
   const summary = changes.map((change) => SUMMARY[change.kind]);
   if (exhausted) summary.push("stopped watching");

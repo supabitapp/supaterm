@@ -23,6 +23,7 @@ import type {
   PullRequestListState,
   PullRequestMergeCapabilities,
   PullRequestMergeMethod,
+  PullRequestAutoMergeCancellation,
   PullRequestMergeQueueRemoval,
   PullRequestMergeQueueEntry,
   PullRequestMergeability,
@@ -294,6 +295,7 @@ export interface ProviderChangeRequestDetail extends ProviderChangeRequest {
   readonly mergeQueue?: PullRequestMergeQueueEntry;
   readonly workflowApprovalsRequired?: number;
   readonly mergeQueueRemoval?: PullRequestMergeQueueRemoval;
+  readonly autoMergeCancellation?: PullRequestAutoMergeCancellation;
 }
 
 export interface ProviderRemarkCursor {

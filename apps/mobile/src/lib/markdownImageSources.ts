@@ -1,12 +1,15 @@
-import { parseMarkdownDocument, type MarkdownNode } from "./markdownDocument";
+import { collectMarkdownImageSources } from "@supaterm/client-runtime/markdown-images";
+import {
+  markdownForNativeRendering,
+  parseMarkdownDocument,
+  parseNormalizedMarkdown,
+} from "./markdownDocument";
 
-export function markdownImageSources(markdown: string): string[] {
-  if (!markdown.includes("![") && !/<img[\s>]/i.test(markdown)) return [];
-  const sources = new Set<string>();
-  const visit = (node: MarkdownNode) => {
-    if (node.type === "image") sources.add(node.url);
-    if ("children" in node) node.children.forEach(visit);
-  };
-  visit(parseMarkdownDocument(markdown));
-  return [...sources];
+export function markdownImageSources(markdown: string, fileLink?: RegExp) {
+  if (!fileLink) return collectMarkdownImageSources(markdown, parseMarkdownDocument);
+  return collectMarkdownImageSources(
+    markdown,
+    (source) => parseNormalizedMarkdown(markdownForNativeRendering(source, fileLink)),
+    { includeLinks: true },
+  );
 }

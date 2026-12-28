@@ -84,10 +84,10 @@ describe("buildAgentActivitySnapshot", () => {
     expect(build([{ environmentId: away, snapshot: snapshot() }]).state).toBe("idle");
   });
 
-  it("seeds the iPhone card from live work and counts recent results beyond the five shown rows", () => {
+  it("keeps working agents in the iPhone count and reserves rows for requests and failures", () => {
     const results = Array.from({ length: 6 }, (_, index) =>
-      shell(`done-${index}`, {
-        status: "completed",
+      shell(`failed-${index}`, {
+        status: "failed",
         latestRunId: RunId.make(`run-${index}`),
         latestRunCompletedAt: DateTime.makeUnsafe(now - 1000),
       }),
@@ -95,19 +95,46 @@ describe("buildAgentActivitySnapshot", () => {
     expect(liveActivityPreview(null, now)).toBeNull();
     expect(liveActivityPreview(snapshot(...results), now)).toBeNull();
     const active = shell("build", { status: "running", activeRunId: RunId.make("running") });
-    const preview = JSON.parse(liveActivityPreview(snapshot(active, ...results), now)!);
-    expect(preview).toMatchObject({ working: 1, waiting: 0, completed: 6, failed: 0 });
+    const starting = shell("setup", {
+      activityRunStatus: "starting",
+      activeRunId: RunId.make("setup"),
+    });
+    const done = shell("done", {
+      status: "completed",
+      latestRunId: RunId.make("done"),
+      latestRunCompletedAt: DateTime.makeUnsafe(now - 1000),
+    });
+    expect(JSON.parse(liveActivityPreview(snapshot(active, starting, done), now)!)).toMatchObject({
+      working: 2,
+      waiting: 0,
+      failed: 0,
+      rows: [],
+    });
+    const working = build([
+      { environmentId: EnvironmentId.make("home"), snapshot: snapshot(active, starting, done) },
+    ]);
+    expect(working.headlines).toEqual([{ from: 0, title: "2 active agents", detail: "" }]);
+    expect(working.rows).toEqual([]);
+    const preview = JSON.parse(liveActivityPreview(snapshot(active, done, ...results), now)!);
+    expect(preview).toMatchObject({ working: 1, waiting: 0, failed: 6 });
     expect(preview.rows).toHaveLength(5);
-    expect(preview.rows[0]).toEqual(["done-0", "done-0", "App", "completed", 0]);
+    expect(preview.rows[0]).toEqual(["failed-0", "failed-0", "App", "failed", 0]);
   });
 
-  it("ranks a request from one environment above work from another", () => {
+  it("shows only requests and failures across environments and removes expired failures", () => {
     const home = EnvironmentId.make("home");
     const work = EnvironmentId.make("work");
     const result = build([
       {
         environmentId: home,
-        snapshot: snapshot(shell("build", { status: "running", activeRunId: RunId.make("run") })),
+        snapshot: snapshot(
+          shell("build", { status: "running", activeRunId: RunId.make("run") }),
+          shell("test", {
+            status: "failed",
+            latestRunId: RunId.make("failed"),
+            latestRunCompletedAt: DateTime.makeUnsafe(now - 1000),
+          }),
+        ),
       },
       {
         environmentId: work,
@@ -124,13 +151,13 @@ describe("buildAgentActivitySnapshot", () => {
     ]);
     expect(result.rows.map((row) => [row.id, row.status])).toEqual([
       ["work/deploy", "approval"],
-      ["home/build", "working"],
+      ["home/test", "failed"],
     ]);
     expect(result.rows[0]?.url).toBe("supaterm://threads/work/deploy");
-    const [, later] = agentActivityTimeline(result, now);
-    expect(later?.props.rows.map((row) => row.label)).toEqual([
-      result.rows[0]?.label,
-      result.stale,
-    ]);
+    const [current, later] = agentActivityTimeline(result, now);
+    expect(current?.props.title).toBe("2 need attention");
+    expect(current?.props.detail).toBe("1 active agent");
+    expect(later?.props.title).toBe("1 needs attention");
+    expect(later?.props.rows).toEqual([result.rows[0]]);
   });
 });

@@ -379,6 +379,7 @@ describe("pull request detail decoding", () => {
             headRef: null,
             author: null,
             autoMergeRequest: null,
+            autoMergeCancellations: { nodes: [] },
             isInMergeQueue: false,
             mergeQueueEntry: null,
             viewerCanUpdate: true,
@@ -1296,13 +1297,15 @@ describe("repository references", () => {
 });
 
 describe("pull request watch fingerprints", () => {
-  it("moves status with checks and queue removals, and remarks with comments, not across", () => {
+  it("moves status with checks, queue removals and auto-merge cancellations, and remarks with comments, not across", () => {
     const pullRequest = (input: {
       readonly running: number;
       readonly failed: number;
       readonly commentEditedAt: string | null;
       readonly reviews: number;
       readonly removals: number;
+      readonly cancellations: number;
+      readonly finishedAt: string;
       readonly timelineItems: number;
     }) => ({
       state: "OPEN",
@@ -1312,12 +1315,17 @@ describe("pull request watch fingerprints", () => {
       reviews: { totalCount: input.reviews, nodes: [] },
       reviewThreads: { totalCount: 0 },
       mergeQueueRemovals: { totalCount: input.timelineItems, filteredCount: input.removals },
+      autoMergeCancellations: {
+        totalCount: input.timelineItems,
+        filteredCount: input.cancellations,
+      },
       commits: {
         nodes: [
           {
             commit: {
               statusCheckRollup: {
                 contexts: {
+                  nodes: [{ __typename: "CheckRun", completedAt: input.finishedAt }],
                   checkRunCountsByState: [
                     { state: "IN_PROGRESS", count: input.running },
                     { state: "FAILURE", count: input.failed },
@@ -1339,6 +1347,8 @@ describe("pull request watch fingerprints", () => {
       commentEditedAt: null,
       reviews: 1,
       removals: 0,
+      cancellations: 0,
+      finishedAt: "2026-10-05T23:40:00Z",
       timelineItems: 3,
     };
     const before = fingerprint(base);
@@ -1355,6 +1365,11 @@ describe("pull request watch fingerprints", () => {
     const dropped = fingerprint({ ...base, removals: 1, timelineItems: 5 });
     expect(dropped.status).not.toBe(before.status);
     expect(dropped.remarks).toBe(before.remarks);
+    // Rerunning a job in place replaces its result without changing how many there are.
+    const rerun = fingerprint({ ...base, finishedAt: "2026-10-05T23:41:00Z" });
+    expect(rerun.status).not.toBe(before.status);
+    const cancelled = fingerprint({ ...base, cancellations: 1, timelineItems: 5 });
+    expect(cancelled.status).not.toBe(before.status);
     // GitHub's totalCount counts every timeline item, whatever itemTypes asks for.
     const queued = fingerprint({ ...base, timelineItems: 4 });
     expect(queued.status).toBe(before.status);

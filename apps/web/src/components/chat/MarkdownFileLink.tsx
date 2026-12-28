@@ -24,6 +24,8 @@ import { documentChipKindForFileName } from "../../pierre-icons";
 import { ContextChip } from "../ContextChip";
 import { stackedThreadToast, toastManager } from "../ui/toast";
 import { SharedTooltipTrigger, useSharedTooltip, withSharedTooltip } from "../ui/shared-tooltip";
+import type { ExpandedImageItem } from "./ExpandedImagePreview";
+import { markdownImageItems } from "./markdownImageGallery";
 import { MarkdownLinkContext } from "./ChatMarkdownMedia";
 import { FileTagChipContent } from "./FileTagChip";
 import {
@@ -56,7 +58,8 @@ interface MarkdownFileLinkProps {
   resolveCopyPaths: () => Promise<ReturnType<typeof markdownFileCopyPaths>>;
   openInEditorMenuLabel: string;
   onOpenInBrowser?: (() => Promise<AtomCommandResult<unknown, unknown>>) | undefined;
-  onOpenMedia?: (() => void) | undefined;
+  onOpenMedia?: ((link: Element) => void) | undefined;
+  galleryImage?: ExpandedImageItem | undefined;
   onReveal?: (() => Promise<AtomCommandResult<unknown, unknown>>) | undefined;
   revealLabel?: string | undefined;
   onDownload?: (() => void) | undefined;
@@ -85,6 +88,7 @@ export const MarkdownFileLink = memo(function MarkdownFileLink({
   openInEditorMenuLabel,
   onOpenInBrowser,
   onOpenMedia,
+  galleryImage,
   onReveal,
   revealLabel,
   onDownload,
@@ -97,6 +101,14 @@ export const MarkdownFileLink = memo(function MarkdownFileLink({
   const gt = useGT();
   const nativeDrag = useNativeFileDrag(environmentId, resolveDragPath, targetPath);
   const isDirectory = useFileMetadata(environmentId, iconPath)?.kind === "directory";
+  const registerLink = (node: Element | null) => {
+    if (node && galleryImage && !isDirectory) {
+      markdownImageItems.set(node, galleryImage);
+      return () => {
+        markdownImageItems.delete(node);
+      };
+    }
+  };
   const handleOpenInEditor = () => {
     if (!onOpen) {
       return;
@@ -135,13 +147,13 @@ export const MarkdownFileLink = memo(function MarkdownFileLink({
     })();
   };
 
-  const handleOpenInFilePreview = () => {
+  const handleOpenInFilePreview = (link: Element) => {
     if (threadRef && panelPath) {
       onOpenInPanel(panelPath, isDirectory);
       return;
     }
     if (onOpenMedia) {
-      onOpenMedia();
+      onOpenMedia(link);
       return;
     }
     handleOpenInEditor();
@@ -297,7 +309,7 @@ export const MarkdownFileLink = memo(function MarkdownFileLink({
         return;
       }
       if (clicked === "preview-media") {
-        onOpenMedia?.();
+        onOpenMedia?.(origin);
         return;
       }
       if (clicked === "open-in-diff") {
@@ -380,7 +392,7 @@ export const MarkdownFileLink = memo(function MarkdownFileLink({
       handleOpenInBrowser();
       return;
     }
-    handleOpenInFilePreview();
+    handleOpenInFilePreview(event.currentTarget);
   };
   const preventMiddleClick = (event: ReactMouseEvent<HTMLElement>) => {
     // Middle-clicking an <a> skips onClick and would open href as a broken app route.
@@ -400,7 +412,7 @@ export const MarkdownFileLink = memo(function MarkdownFileLink({
       {...nativeDrag}
       kind={chipKind}
       dir="ltr"
-      render={<a href={href} />}
+      render={<a ref={registerLink} href={href} />}
       className={MARKDOWN_FILE_LINK_CLASS_NAME}
       data-markdown-copy={copyMarkdown}
       onClick={handlePrimaryClick}
@@ -450,6 +462,7 @@ export const MarkdownFileLink = memo(function MarkdownFileLink({
       // Draggable links stop Chromium's triple-click line selection unless text stays selectable.
       <a
         {...nativeDrag}
+        ref={registerLink}
         href={href}
         className="select-text"
         aria-haspopup={hasPrimaryAction ? undefined : "menu"}
@@ -495,6 +508,7 @@ function areMarkdownFileLinkPropsEqual(
     previous.openInEditorMenuLabel === next.openInEditorMenuLabel &&
     previous.onOpenInBrowser === next.onOpenInBrowser &&
     previous.onOpenMedia === next.onOpenMedia &&
+    previous.galleryImage === next.galleryImage &&
     previous.onReveal === next.onReveal &&
     previous.resolveCopyPaths === next.resolveCopyPaths &&
     previous.resolveDragPath === next.resolveDragPath &&

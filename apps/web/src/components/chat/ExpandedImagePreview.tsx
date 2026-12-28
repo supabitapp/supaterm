@@ -21,6 +21,7 @@ import type { EditedImage, ImageAnnotationTarget } from "./ImageAnnotationOverla
 export interface ExpandedImageItem {
   src: string | null;
   name: string;
+  load?: () => Promise<ExpandedImageItem | null>;
   mimeType?: string;
   type?: "video";
   /** Revoke this owned object URL; other blob URLs belong to the timeline. */
@@ -48,7 +49,7 @@ export async function resolveMarkdownMediaPreview(input: {
     environmentId: EnvironmentId;
     input: { resource: AssetResource };
   }) => Promise<AtomCommandResult<AssetCreateUrlResult, unknown>>;
-}): Promise<ExpandedImagePreview | null> {
+}): Promise<ExpandedImageItem | null> {
   const m = await getMessages();
   const media = resolveMediaSource(input.source, {
     threadId: input.threadRef?.threadId,
@@ -78,28 +79,23 @@ export async function resolveMarkdownMediaPreview(input: {
     src = assetUrl + media.srcFragment;
   }
   return {
-    images: [
-      {
-        src,
-        name,
-        ...(kind === "video" ? { type: "video", autoPlay: false } : {}),
-        ...(media.access === "direct" && resolveExternalWebLinkHost(media.uri) !== null
-          ? { originalUrl: media.uri }
-          : {}),
-        ...(media.srcFragment ? { srcFragment: media.srcFragment } : {}),
-        actionsSource: {
-          kind,
-          name,
-          src,
-          ...(reference ? { reference } : {}),
-          ...(asset ? { asset } : {}),
-          ...(relativePath && input.onOpenFile
-            ? { onOpenFile: () => input.onOpenFile?.(relativePath) }
-            : {}),
-        },
-      },
-    ],
-    index: 0,
+    src,
+    name,
+    ...(kind === "video" ? { type: "video", autoPlay: false } : {}),
+    ...(media.access === "direct" && resolveExternalWebLinkHost(media.uri) !== null
+      ? { originalUrl: media.uri }
+      : {}),
+    ...(media.srcFragment ? { srcFragment: media.srcFragment } : {}),
+    actionsSource: {
+      kind,
+      name,
+      src,
+      ...(reference ? { reference } : {}),
+      ...(asset ? { asset } : {}),
+      ...(relativePath && input.onOpenFile
+        ? { onOpenFile: () => input.onOpenFile?.(relativePath) }
+        : {}),
+    },
   };
 }
 

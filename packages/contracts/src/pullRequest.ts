@@ -138,6 +138,8 @@ export const PullRequestCheck = Schema.Struct({
   description: Schema.NullOr(Schema.String),
   url: Schema.NullOr(Schema.String),
   required: Schema.optional(Schema.Boolean),
+  /** Absent while it runs, and where the host does not report it. */
+  completedAt: Schema.optional(IsoDateTime),
   /**
    * Not a check: it stands for ones the host could not list, such as workflow runs awaiting
    * approval when that read fails, so nothing waits on it or counts it as passing.
@@ -684,6 +686,14 @@ export const PullRequestMergeQueueRemoval = Schema.Struct({
 });
 export type PullRequestMergeQueueRemoval = typeof PullRequestMergeQueueRemoval.Type;
 
+/** Auto-merge turned off before it merged, by a person or by the host; the newest one. */
+export const PullRequestAutoMergeCancellation = Schema.Struct({
+  id: TrimmedNonEmptyString,
+  cancelledAt: IsoDateTime,
+  reason: Schema.NullOr(Schema.String),
+});
+export type PullRequestAutoMergeCancellation = typeof PullRequestAutoMergeCancellation.Type;
+
 export const PullRequestDetail = Schema.Struct({
   provider: SourceControlProviderKind,
   capabilities: PullRequestCapabilities,
@@ -733,6 +743,8 @@ export const PullRequestDetail = Schema.Struct({
   reviewDecision: Schema.optional(Schema.NullOr(PullRequestReviewDecision)),
   /** Absent where the host has no merge queue or does not report one. */
   mergeQueueRemoval: Schema.optional(PullRequestMergeQueueRemoval),
+  /** Absent where the host does not report one. */
+  autoMergeCancellation: Schema.optional(PullRequestAutoMergeCancellation),
   maintainerCanModify: Schema.optional(Schema.Boolean),
 });
 export type PullRequestDetail = typeof PullRequestDetail.Type;
