@@ -6,6 +6,7 @@ import {
 import { RuntimeMode } from "@supaterm/contracts/providerPolicy";
 import { PullRequestMergeMethod } from "@supaterm/contracts/pullRequest";
 import {
+  MAX_IROH_LOOKUP_URL_LENGTH,
   MAX_IROH_RELAY_URL_LENGTH,
   MAX_IROH_RELAY_URLS,
   normalizeIrohRelayUrl,
@@ -48,6 +49,10 @@ const SETTABLE_SETTINGS = {
     expected: `a name of up to ${ENVIRONMENT_NAME_MAX_LENGTH} characters, or "" for the machine name`,
   },
   publicRelayEnabled: BOOLEAN_SETTING,
+  irohLookupUrl: {
+    kind: "string",
+    expected: `an HTTP or HTTPS pkarr URL of at most ${MAX_IROH_LOOKUP_URL_LENGTH} characters without credentials, query, or fragment, or "" for the default`,
+  },
   irohRelayUrls: {
     kind: "relay-url-list",
     expected: `up to ${MAX_IROH_RELAY_URLS} http:// or https:// URLs of at most ${MAX_IROH_RELAY_URL_LENGTH} characters, separated by commas, or "" for the default ones`,

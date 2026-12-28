@@ -55,6 +55,7 @@ export class IrohHost extends Context.Service<
     }) => Effect.Effect<void>;
     /** Publishes pairing words that hand `payload` to whoever proves them within `ttlMs`. */
     readonly offerPairing: (input: {
+      readonly lookupUrl: string;
       readonly payload: string;
       readonly ttlMs: number;
     }) => Effect.Effect<IrohOffer, IrohHelper.IrohUnavailableError>;
@@ -131,7 +132,7 @@ const make = Effect.gen(function* () {
     function* (input) {
       const client = yield* helper.client;
       return yield* Effect.tryPromise({
-        try: () => client.offer({ ...input, lookupUrl: DEFAULT_IROH_LOOKUP_URL }),
+        try: () => client.offer(input),
         catch: (cause) => new IrohHelper.IrohUnavailableError({ reason: "helper-failed", cause }),
       });
     },

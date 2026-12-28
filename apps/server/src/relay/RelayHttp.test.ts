@@ -118,7 +118,7 @@ it.effect("hands out pairing words only for access the session itself holds", ()
       Effect.gen(function* () {
         const client = yield* makeClient;
         return yield* client.relay
-          .pairingWords({ headers: {}, payload: { scopes: delegated } })
+          .pairingWords({ headers: {}, query: {}, payload: { scopes: delegated } })
           .pipe(Effect.result);
       }).pipe(
         Effect.provide(

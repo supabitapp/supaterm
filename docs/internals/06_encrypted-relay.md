@@ -152,7 +152,10 @@ inside the tunnel, and an older page that does not ask gets plain bytes.
 
 [`PairingWords`](../../apps/server/src/relay/PairingWords.ts) issues an ordinary pairing link for the
 QR code and hands that same link to the device that proves the four words. The words derive the key
-of a lookup record that names the host's endpoint and relays, never an address. The first wrong
+of a lookup record that names the host's endpoint and relays, never an address. A custom
+`irohLookupUrl` travels alongside the words because a joining device has no settings from that host
+yet. A fresh client starts without relays and learns them from the record. This lookup is separate
+from the home relay directory, which only hosts on Supaterm's relays use. The first wrong
 proof ends the words, which is why four suffice. Consuming or revoking the link ends the words, and
 words that end without a successful proof revoke the link.
 

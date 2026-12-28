@@ -855,7 +855,10 @@ export const readServerSettingsFileReport = Effect.gen(function* () {
 }).pipe(Effect.withSpan("ServerSettings.readServerSettingsFileReport"));
 
 const PersistedServerSettingsMetadataJson = fromLenientJson(
-  Schema.Struct({ publicRelayEnabled: Schema.optionalKey(Schema.Boolean) }),
+  Schema.Struct({
+    publicRelayEnabled: Schema.optionalKey(Schema.Boolean),
+    irohLookupUrl: Schema.optionalKey(Schema.Literal("")),
+  }),
 );
 const decodePersistedServerSettingsMetadataJsonExit = Schema.decodeUnknownExit(
   PersistedServerSettingsMetadataJson,

@@ -209,7 +209,8 @@ impl Runtime {
                 }
                 let lookup = lookup_url.as_deref().map(node::parse_lookup_url);
                 let dialer =
-                    node::bind_client(&Relays::parse(&relay_urls)?, lookup.transpose()?).await?;
+                    node::bind_client(&node::parse_relay_urls(&relay_urls)?, lookup.transpose()?)
+                        .await?;
                 (self.emit)(Event::Ready {
                     endpoint_id: dialer.endpoint.id().to_string(),
                 });

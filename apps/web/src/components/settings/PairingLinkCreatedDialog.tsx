@@ -1,3 +1,4 @@
+import { displayPairingWords } from "@supaterm/shared/iroh/protocol";
 import { useCopyToClipboard } from "../../hooks/useCopyToClipboard";
 import { CheckIcon, CopyIcon } from "@supaterm/icons";
 import * as DateTime from "effect/DateTime";
@@ -78,12 +79,16 @@ export function PairingLinkCreatedDialog({
       }),
   });
   const qrUrl = kind === "words" ? result.qrUrl : result.qrShareable ? value : undefined;
+  const showWordGrid = kind === "words" && !value.includes("@");
+  const invitation = kind === "words" ? displayPairingWords(value) : value;
+  const fieldLabel =
+    kind === "words" ? gt`Invitation` : kind === "link" ? gt`Pairing link` : gt`Pairing code`;
   const instructions = () => {
     if (ended) return gt`This invitation has been used or closed.`;
-    if (kind === "words") {
+    if (showWordGrid) {
       return gt`In Connect an environment, scan the QR code, paste the link, or enter the four words.`;
     }
-    if (kind === "relay")
+    if (kind === "relay" || kind === "words")
       return gt`In Supaterm, open Connect an environment and scan the QR code or paste the invitation.`;
     return gt`Use this one-time link or code on a device that can reach this environment.`;
   };
@@ -115,7 +120,7 @@ export function PairingLinkCreatedDialog({
                 />
               </div>
             ) : null}
-            {kind === "words" ? (
+            {showWordGrid ? (
               <ol
                 data-broadcast-private
                 aria-label={gt`Pairing words`}
@@ -135,14 +140,12 @@ export function PairingLinkCreatedDialog({
               </ol>
             ) : kind !== "relay" ? (
               <label className="grid gap-1.5">
-                <Label render={<span />}>
-                  {kind === "link" ? gt`Pairing link` : gt`Pairing code`}
-                </Label>
+                <Label render={<span />}>{fieldLabel}</Label>
                 <Textarea
                   data-broadcast-field
-                  aria-label={kind === "link" ? gt`Pairing link` : gt`Pairing code`}
+                  aria-label={fieldLabel}
                   readOnly
-                  value={value}
+                  value={invitation}
                   rows={3}
                   font="mono"
                   autoGrow={false}
@@ -179,12 +182,7 @@ export function PairingLinkCreatedDialog({
                   label={gt`Copy link`}
                 />
               ) : null}
-              <Button
-                ref={copyButtonRef}
-                onClick={() =>
-                  copyToClipboard(kind === "words" ? value.replaceAll("-", " ") : value, undefined)
-                }
-              >
+              <Button ref={copyButtonRef} onClick={() => copyToClipboard(invitation, undefined)}>
                 {isCopied ? <CheckIcon aria-hidden /> : <CopyIcon aria-hidden />}
                 <span aria-live="polite">
                   {isCopied

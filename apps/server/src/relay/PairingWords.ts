@@ -1,6 +1,12 @@
 import type { AuthCreatePairingCredentialInput } from "@supaterm/contracts/auth";
 import type { AuthSessionId } from "@supaterm/contracts/baseSchemas";
-import type { RelayPairingWords, RelayPreparationError } from "@supaterm/contracts/relay";
+import {
+  DEFAULT_IROH_LOOKUP_URL,
+  normalizeIrohLookupUrl,
+  type RelayPairingWords,
+  type RelayPreparationError,
+} from "@supaterm/contracts/relay";
+import { formatPairingWords } from "@supaterm/shared/iroh/protocol";
 import { buildPairingUrl } from "@supaterm/shared/remote";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
@@ -16,6 +22,7 @@ import * as DirectEndpoints from "../environment/DirectEndpoints.ts";
 import * as ServerEnvironment from "../environment/ServerEnvironment.ts";
 import * as IrohHost from "../iroh/IrohHost.ts";
 import type * as ManagedLimits from "../policy/managedLimits.ts";
+import * as ServerSettings from "../serverSettings.ts";
 import * as RelayAccess from "./RelayAccess.ts";
 
 export class PairingWordsOfferError extends Schema.TaggedError<PairingWordsOfferError>()(
@@ -33,6 +40,7 @@ export class PairingWords extends Context.Service<
     readonly create: (
       input: AuthCreatePairingCredentialInput,
       callerSessionId: AuthSessionId,
+      supportsCustomLookup: boolean,
     ) => Effect.Effect<
       RelayPairingWords,
       | RelayPreparationError
@@ -51,11 +59,18 @@ const make = Effect.gen(function* () {
   const endpoints = yield* DirectEndpoints.DirectEndpoints;
   const host = yield* IrohHost.IrohHost;
   const relay = yield* RelayAccess.RelayAccess;
+  const settings = yield* ServerSettings.ServerSettingsService;
   const runFork = Effect.runForkWith(yield* Effect.context<never>());
 
   const create: PairingWords["Service"]["create"] = Effect.fn("PairingWords.create")(
-    function* (input, callerSessionId) {
+    function* (input, callerSessionId, supportsCustomLookup) {
       const prepared = yield* relay.prepare;
+      const { irohLookupUrl } = yield* settings.getSettings.pipe(
+        Effect.mapError((cause) => new PairingWordsOfferError({ cause })),
+      );
+      const lookupUrl = normalizeIrohLookupUrl(irohLookupUrl || DEFAULT_IROH_LOOKUP_URL);
+      if (lookupUrl === null || (!supportsCustomLookup && lookupUrl !== DEFAULT_IROH_LOOKUP_URL))
+        return yield* new PairingWordsOfferError({ cause: "Unsupported pairing lookup URL" });
       const environmentId = yield* environment.getEnvironmentId;
       const routes = yield* endpoints.resolveAvailable();
       const issued = yield* auth.issuePairingCredential(input, callerSessionId);
@@ -68,6 +83,7 @@ const make = Effect.gen(function* () {
       });
       const offer = yield* host
         .offerPairing({
+          lookupUrl,
           payload: pairingUrl,
           ttlMs: Math.max(1, Duration.toMillis(DateTime.distance(now, issued.expiresAt))),
         })
@@ -98,7 +114,7 @@ const make = Effect.gen(function* () {
       }
       return {
         id: issued.id,
-        words: offer.words,
+        words: formatPairingWords({ words: offer.words, lookupUrl }),
         pairingUrl,
         expiresAt: issued.expiresAt,
         ...(issued.subject === undefined ? {} : { subject: issued.subject }),

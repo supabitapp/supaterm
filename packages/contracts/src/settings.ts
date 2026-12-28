@@ -63,7 +63,7 @@ import {
   ProviderDriverKind,
 } from "./providerInstance.ts";
 import { PullRequestMergeMethod } from "./pullRequest.ts";
-import { IrohRelayUrl, MAX_IROH_RELAY_URLS } from "./relay.ts";
+import { IrohLookupUrlSetting, IrohRelayUrl, MAX_IROH_RELAY_URLS } from "./relay.ts";
 import {
   CloudSpeechModelId,
   SpeechAcceleration,
@@ -1418,6 +1418,7 @@ export const ServerSettings = Schema.Struct({
     Schema.withDecodingDefault(Effect.succeed("onReturn" as const)),
   ),
   publicRelayEnabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
+  irohLookupUrl: IrohLookupUrlSetting.pipe(Schema.withDecodingDefault(Effect.succeed(""))),
   /** The relays the Encrypted Relay uses. None means Supaterm's. */
   irohRelayUrls: Schema.Array(Schema.String).pipe(Schema.withDecodingDefault(Effect.succeed([]))),
   favorites: ModelFavorites.pipe(Schema.withDecodingDefault(Effect.succeed([]))),
@@ -2024,6 +2025,7 @@ const ModelSelectionPatch = Schema.Struct({
 export const ServerSettingsPatch = Schema.Struct({
   idleCompaction: Schema.optionalKey(IdleCompactionMode),
   publicRelayEnabled: Schema.optionalKey(Schema.Boolean),
+  irohLookupUrl: Schema.optionalKey(IrohLookupUrlSetting),
   irohRelayUrls: Schema.optionalKey(
     Schema.Array(IrohRelayUrl).check(Schema.isMaxLength(MAX_IROH_RELAY_URLS)),
   ),

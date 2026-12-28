@@ -72,13 +72,19 @@ impl Relays {
     }
 
     pub fn parse(values: &[String]) -> Result<Self, NodeError> {
-        let urls: Result<Vec<RelayUrl>, _> = values.iter().map(|value| value.parse()).collect();
-        Self::new(urls.map_err(|_| NodeError::InvalidRelayUrl)?)
+        Self::new(parse_relay_urls(values)?)
     }
 
     pub fn iter(&self) -> impl Iterator<Item = &RelayUrl> {
         self.0.iter()
     }
+}
+
+pub fn parse_relay_urls(values: &[String]) -> Result<Vec<RelayUrl>, NodeError> {
+    values
+        .iter()
+        .map(|value| value.parse().map_err(|_| NodeError::InvalidRelayUrl))
+        .collect()
 }
 
 fn decode_key(value: &str) -> Option<[u8; 32]> {
@@ -299,7 +305,7 @@ fn builder(relays: impl IntoIterator<Item = RelayUrl>) -> iroh::endpoint::Builde
     builder
 }
 
-pub async fn bind_client(relays: &Relays, lookup: Option<Url>) -> Result<Dialer, NodeError> {
+pub async fn bind_client(relays: &[RelayUrl], lookup: Option<Url>) -> Result<Dialer, NodeError> {
     let listed: Listed = Arc::new(Mutex::new(relays.iter().cloned().collect()));
     let by_id = DialedById::default();
     let client = builder(relays.iter().cloned());

@@ -1,5 +1,10 @@
 import { bytesToHex } from "@noble/hashes/utils.js";
-import { IrohJoinFailure } from "@supaterm/contracts/relay";
+import {
+  DEFAULT_IROH_LOOKUP_URL,
+  DEFAULT_IROH_RELAY_URLS,
+  IrohJoinFailure,
+  normalizeIrohLookupUrl,
+} from "@supaterm/contracts/relay";
 import * as Schema from "effect/Schema";
 import { parseRelayAddress, relayEndpointId } from "../relay/protocol.ts";
 
@@ -163,5 +168,33 @@ export function relayStableLoopbackPort(address: string): number | undefined {
 
 const PAIRING_WORDS = /^[a-z]{3,8}(?:[\s-]+[a-z]{3,8}){3}$/i;
 
-/** Whether text has the shape of pairing words. The helper decides if they are real ones. */
-export const looksLikePairingWords = (text: string): boolean => PAIRING_WORDS.test(text.trim());
+export function parsePairingWords(text: string) {
+  const separator = text.indexOf("@");
+  const entered = (separator < 0 ? text : text.slice(0, separator)).trim();
+  if (!PAIRING_WORDS.test(entered)) return null;
+  const lookupUrl =
+    separator < 0
+      ? DEFAULT_IROH_LOOKUP_URL
+      : normalizeIrohLookupUrl(text.slice(separator + 1).trim());
+  if (lookupUrl === null) return null;
+  return { words: entered.toLowerCase().replace(/[\s-]+/g, "-"), lookupUrl };
+}
+
+export function formatPairingWords({
+  words,
+  lookupUrl,
+}: {
+  readonly words: string;
+  readonly lookupUrl: string;
+}) {
+  return lookupUrl === DEFAULT_IROH_LOOKUP_URL ? words : `${words} @${lookupUrl}`;
+}
+
+export function displayPairingWords(text: string) {
+  return text.replace(/^[^@]+/, (words) => words.replaceAll("-", " "));
+}
+
+export const pairingBootstrapRelays = (lookupUrl: string) =>
+  lookupUrl === DEFAULT_IROH_LOOKUP_URL ? DEFAULT_IROH_RELAY_URLS : [];
+
+export const looksLikePairingWords = (text: string): boolean => parsePairingWords(text) !== null;

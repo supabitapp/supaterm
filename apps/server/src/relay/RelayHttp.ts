@@ -25,7 +25,9 @@ export const layer = HttpApiBuilder.group(
       )
       .handle("pairingWords", (args) =>
         requirePairingDelegation(args.payload).pipe(
-          Effect.flatMap((session) => words.create(args.payload, session.sessionId)),
+          Effect.flatMap((session) =>
+            words.create(args.payload, session.sessionId, args.query.customLookup === "1"),
+          ),
           Effect.catchIf(EnvironmentAuth.isServerAuthCredentialError, (error) =>
             failEnvironmentAuthInvalid(
               EnvironmentAuth.serverAuthCredentialReason(error),

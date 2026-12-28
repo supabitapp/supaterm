@@ -9,6 +9,10 @@ describe("pairing words in a pairing link field", () => {
     ["amber-lake-fern-moss", "amber-lake-fern-moss"],
     ["  Amber lake\tFERN   moss ", "amber-lake-fern-moss"],
     ["amber - lake - fern - moss", "amber-lake-fern-moss"],
+    [
+      "Amber lake fern moss @https://my-lookup.example/Pair-A",
+      "amber-lake-fern-moss @https://my-lookup.example/Pair-A",
+    ],
   ])("reads %j as words on the desktop app", (text, words) => {
     expect(pairingWordsIn(text, desktop)).toBe(words);
   });

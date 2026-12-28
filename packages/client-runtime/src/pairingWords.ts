@@ -1,8 +1,5 @@
-import {
-  DEFAULT_IROH_LOOKUP_URL,
-  DEFAULT_IROH_RELAY_URLS,
-  type IrohJoinFailure,
-} from "@supaterm/contracts/relay";
+import type { IrohJoinFailure } from "@supaterm/contracts/relay";
+import { pairingBootstrapRelays, parsePairingWords } from "@supaterm/shared/iroh/protocol";
 import { irohJoinFailureOf, type IrohHelperClient } from "@supaterm/shared/iroh/helperClient";
 import { msg } from "gt-i18n";
 
@@ -26,8 +23,10 @@ export const PAIRING_WORDS_FAILURE_MESSAGES: Record<PairingWordsFailure, string>
 /** Finds the host showing `words` and returns the pairing link they unlock. */
 export async function findPairingLink(client: IrohHelperClient, words: string) {
   try {
-    await client.start(DEFAULT_IROH_RELAY_URLS);
-    const joining = client.join({ words, lookupUrl: DEFAULT_IROH_LOOKUP_URL });
+    const pairing = parsePairingWords(words);
+    if (!pairing) return { _tag: "Failed", reason: "invalid-words" } as const;
+    await client.start(pairingBootstrapRelays(pairing.lookupUrl));
+    const joining = client.join(pairing);
     return { _tag: "Joined", pairingUrl: await joining.payload } as const;
   } catch (cause) {
     return { _tag: "Failed", reason: irohJoinFailureOf(cause) } as const;

@@ -1,5 +1,5 @@
 import type { DesktopPairingWordsResult } from "@supaterm/contracts/ipc";
-import { DEFAULT_IROH_LOOKUP_URL, DEFAULT_IROH_RELAY_URLS } from "@supaterm/contracts/relay";
+import { pairingBootstrapRelays, parsePairingWords } from "@supaterm/shared/iroh/protocol";
 import { irohJoinFailureOf, type IrohJoin } from "@supaterm/shared/iroh/helperClient";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
@@ -29,13 +29,15 @@ const make = Effect.gen(function* () {
   const join = Effect.fn("DesktopPairingWords.join")(
     function* (words: string) {
       yield* cancel;
+      const pairing = parsePairingWords(words);
+      if (!pairing) return yield* Effect.fail("invalid-words" as const);
       const attempt: NonNullable<typeof current> = {};
       current = attempt;
       const running = yield* helper
-        .start(DEFAULT_IROH_RELAY_URLS)
+        .start(pairingBootstrapRelays(pairing.lookupUrl))
         .pipe(Effect.mapError(irohJoinFailureOf));
       if (current !== attempt) return yield* Effect.fail("cancelled" as const);
-      const joining = running.join({ words, lookupUrl: DEFAULT_IROH_LOOKUP_URL });
+      const joining = running.join(pairing);
       attempt.joining = joining;
       const pairingUrl = yield* Effect.tryPromise({
         try: () => joining.payload,

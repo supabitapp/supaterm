@@ -16,6 +16,31 @@ function helper(answer: (command: IrohCommand) => ReadonlyArray<IrohEvent> | "ex
   );
 }
 
+it("uses only the lookup in the invitation and learns its relays there", async () => {
+  const commands: IrohCommand[] = [];
+  const client = helper((command) => {
+    commands.push(command);
+    return command.type === "start"
+      ? [{ type: "ready", endpointId: "aa" }]
+      : [{ type: "pair.failed", id: "join", reason: "not-found" }];
+  });
+  const words = "amber lake fern moss";
+  expect(await findPairingLink(client, `${words} @https://bad.example/#secret`)).toEqual({
+    _tag: "Failed",
+    reason: "invalid-words",
+  });
+  await findPairingLink(client, `${words} @https://my-lookup.example/Pair-A`);
+  expect(commands).toEqual([
+    expect.objectContaining({ type: "start", relayUrls: [] }),
+    {
+      type: "pair.join",
+      id: "join",
+      words: "amber-lake-fern-moss",
+      lookupUrl: "https://my-lookup.example/Pair-A",
+    },
+  ]);
+});
+
 it.each([
   {
     name: "returns the pairing link the words unlock",
