@@ -1648,26 +1648,18 @@ const NO_CHECKPOINT_SUMMARIES_ATOM = Atom.make<ReadonlyArray<ThreadCheckpointSum
  * render, so Open diff follows it here. Only text that can hold a file link (inline, reference
  * or code) subscribes; other text gets undefined and the menu reads the checkpoints itself.
  */
-function useFileLinkCheckpoints(
-  markdown: string,
-  linkHandlers: MarkdownLinkHandlers,
-  reply: MarkdownLinkReply | undefined,
-) {
-  const atom =
-    /\]\(|\]:|`/.test(markdown) && linkHandlers.checkpointSummariesAtom
-      ? linkHandlers.checkpointSummariesAtom(reply)
-      : null;
-  const checkpoints = useAtomValue(atom ?? NO_CHECKPOINT_SUMMARIES_ATOM);
-  return atom === null ? undefined : checkpoints;
-}
-
 function useMessageLinkHandlers(
   markdown: string,
   handlers: MarkdownLinkHandlers,
   reply: MarkdownLinkReply | undefined,
 ) {
+  const atom =
+    /\]\(|\]:|`/.test(markdown) && handlers.checkpointSummariesAtom
+      ? handlers.checkpointSummariesAtom(reply)
+      : null;
+  const summaries = useAtomValue(atom ?? NO_CHECKPOINT_SUMMARIES_ATOM);
+  const checkpoints = atom === null ? undefined : summaries;
   const withGallery = useFilePreviewGallery();
-  const checkpoints = useFileLinkCheckpoints(markdown, handlers, reply);
   const { onImagePress } = handlers;
   return {
     ...handlers,

@@ -18,9 +18,8 @@ export function markdownImageGallery(
   let index = -1;
   for (const node of scope?.querySelectorAll("img, a[href]") ?? []) {
     let item = markdownImageItems.get(node);
-    if (node.matches("img")) {
-      if (node.closest("a")) continue;
-    } else if (!item) {
+    if (node.matches("img") && node.closest("a")) continue;
+    if (!item) {
       const href = node.getAttribute("href") ?? "";
       if (mediaKindFromPath(href) !== "image" || resolveExternalWebLinkHost(href) === null)
         continue;
@@ -34,7 +33,6 @@ export function markdownImageGallery(
         actionsSource: { kind: "image", name, src, ...(reference ? { reference } : {}) },
       };
     }
-    if (!item) continue;
     if (node === element) {
       index = images.length;
       images.push(selected);
