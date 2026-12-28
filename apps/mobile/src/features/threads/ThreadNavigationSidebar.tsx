@@ -2,8 +2,8 @@ import { useLinkedEnvironments } from "../../state/peerLinks";
 import { createListedThreadGroupsCache } from "@supaterm/client-runtime/state/thread-groups";
 import { useActiveNewTask } from "../../state/active-new-task";
 import { ThreadUndoNotice } from "../home/ThreadUndoNotice";
-import { useThreadDoneNavigation } from "./useThreadDoneNavigation";
-import { useThreadList, useThreadListSnoozePresets } from "./useThreadList";
+import { useWorkspaceThreadList } from "./useWorkspaceThreadList";
+import { useThreadListSnoozePresets } from "./useThreadList";
 import { useSidebarRowThreadKey } from "./useSidebarRowThreadKey";
 import { useAndroidControlSizing } from "../../components/ui/useAndroidControlSizing";
 import { pickableProjectGroups } from "@supaterm/client-runtime/state/project-grouping";
@@ -355,11 +355,10 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
   const pendingOrder = usePendingThreadOrder();
   const {
     items: listItems,
-    readNavigationRows,
     contentOnlyThreadKeys,
     olderDoneShelf,
     olderDoneFailed,
-  } = useThreadList({
+  } = useWorkspaceThreadList({
     grouping: options.threadGrouping,
     groupingProjects: projectScopes.map((scope) => ({
       key: scope.key,
@@ -393,7 +392,6 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
     doneShelfExpanded,
     selectedThreadKey,
   });
-  useThreadDoneNavigation(readNavigationRows);
   const visibleThreads = listItems.flatMap((item) =>
     item.type === "list-thread" ? [item.item.thread] : [],
   );
