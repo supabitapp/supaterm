@@ -1536,9 +1536,15 @@ function ThreadMediaVisibility(props: {
 /** The reply a link sits in; a file it cites may be where the agent worked before writing it. */
 type MarkdownLinkReply = Pick<OrchestrationV2ProjectedTurnItem, "sourceThreadId" | "sourceItemId">;
 
+type WithGallery = ReturnType<typeof useFilePreviewGallery>;
+
 interface MarkdownLinkHandlers {
   readonly environmentId?: EnvironmentId;
-  readonly onLinkPress: (href: string, reply?: MarkdownLinkReply) => void;
+  readonly onLinkPress: (
+    href: string,
+    reply?: MarkdownLinkReply,
+    withGallery?: WithGallery,
+  ) => void;
   /**
    * `checkpoints` are the latest of the thread that owns `reply` (the feed's own without one), for
    * a menu that has to follow them (Open diff).
@@ -1556,12 +1562,10 @@ interface MarkdownLinkHandlers {
     href: string,
     actionId: string,
     reply?: MarkdownLinkReply,
+    withGallery?: WithGallery,
   ) => void;
   /** `withGallery` pages the image through its message's images; the feed's viewer sits outside that scope. */
-  readonly onImagePress?: (
-    href: string,
-    withGallery?: (source: FilePreviewSource) => FilePreviewSource,
-  ) => void;
+  readonly onImagePress?: (href: string, withGallery?: WithGallery) => void;
   readonly resolveImageSource?: MarkdownImageSourceResolver;
   readonly fileEmbedLabel?: (href: string, standalone: boolean) => string | null;
   readonly linkCustomization?: (href: string) => MarkdownLinkCustomization | undefined;
@@ -1657,6 +1661,24 @@ function useFileLinkCheckpoints(
   return atom === null ? undefined : checkpoints;
 }
 
+function useMessageLinkHandlers(
+  markdown: string,
+  handlers: MarkdownLinkHandlers,
+  reply: MarkdownLinkReply | undefined,
+) {
+  const withGallery = useFilePreviewGallery();
+  const checkpoints = useFileLinkCheckpoints(markdown, handlers, reply);
+  const { onImagePress } = handlers;
+  return {
+    ...handlers,
+    fileContextMenu: (href: string) => handlers.fileContextMenu(href, checkpoints, reply),
+    ...(onImagePress ? { onImagePress: (href: string) => onImagePress(href, withGallery) } : {}),
+    onLinkPress: (href: string) => handlers.onLinkPress(href, reply, withGallery),
+    onFileContextMenuAction: (href: string, actionId: string) =>
+      handlers.onFileContextMenuAction(href, actionId, reply, withGallery),
+  };
+}
+
 const AssistantMarkdownContent = memo(function AssistantMarkdownContent(props: {
   readonly isStreaming?: boolean;
   readonly markdown: string;
@@ -1677,16 +1699,8 @@ const AssistantMarkdownContent = memo(function AssistantMarkdownContent(props: {
   const liveMarkdown = useLiveThreadLinkLabels(props.markdown, props.environmentId);
   useLinkedThreadLinkNames(props.markdown, props.environmentId);
   const threadIcons = useThreadChipIcons(props.environmentId, liveMarkdown);
-  const withGallery = useFilePreviewGallery();
-  const checkpoints = useFileLinkCheckpoints(props.markdown, props.linkHandlers, props.reply);
-  const onImagePress = props.linkHandlers.onImagePress;
   const linkHandlers: MarkdownLinkHandlers = {
-    ...props.linkHandlers,
-    fileContextMenu: (href) => props.linkHandlers.fileContextMenu(href, checkpoints, props.reply),
-    ...(onImagePress ? { onImagePress: (href: string) => onImagePress(href, withGallery) } : {}),
-    onLinkPress: (href) => props.linkHandlers.onLinkPress(href, props.reply),
-    onFileContextMenuAction: (href, actionId) =>
-      props.linkHandlers.onFileContextMenuAction(href, actionId, props.reply),
+    ...useMessageLinkHandlers(props.markdown, props.linkHandlers, props.reply),
     linkCustomization: (href) =>
       withChipIcon(props.linkHandlers.linkCustomization?.(href), threadIcons.get(href)),
   };
@@ -3340,7 +3354,7 @@ function UserMessageContent(props: UserMessageContentProps) {
   const liveText = useLiveThreadLinkLabels(props.text, props.environmentId);
   useLinkedThreadLinkNames(props.text, props.environmentId);
   const threadIcons = useThreadChipIcons(props.environmentId, liveText, props.context?.records);
-  const checkpoints = useFileLinkCheckpoints(props.text, props.linkHandlers, props.reply);
+  const handlers = useMessageLinkHandlers(props.text, props.linkHandlers, props.reply);
   const displayLabel = (label: string, contextId: string) => {
     const record = props.context?.records.find((item) => item.contextId === contextId);
     return record?.kind === "review-comment" && "rangeLabel" in record
@@ -3381,7 +3395,7 @@ function UserMessageContent(props: UserMessageContentProps) {
       );
       return;
     }
-    if (!reference) return props.linkHandlers.onLinkPress?.(href);
+    if (!reference) return handlers.onLinkPress(href);
     if (reference.kind === "secret") {
       const secret = secrets[Number(reference.contextId)];
       if (secret) Dialog.alert(secret.name, messages(PASTED_SECRET_PRIVACY_NOTE));
@@ -3391,7 +3405,7 @@ function UserMessageContent(props: UserMessageContentProps) {
       (record) => record.contextId === reference.contextId,
     );
     if (record?.kind === "mention" && "path" in record) {
-      props.linkHandlers.onLinkPress?.(record.path);
+      handlers.onLinkPress(record.path);
       return;
     }
     if (record?.kind === "thread" && "threadId" in record) {
@@ -3421,12 +3435,11 @@ function UserMessageContent(props: UserMessageContentProps) {
         {...props}
         text={text}
         linkHandlers={{
-          ...props.linkHandlers,
+          ...handlers,
           onLinkPress,
           fileContextMenu: (href) => {
             const reference = parseComposerContextHref(href);
-            if (!reference)
-              return props.linkHandlers.fileContextMenu(href, checkpoints, props.reply);
+            if (!reference) return handlers.fileContextMenu(href);
             // A saved key has nothing to open or copy beyond its name.
             if (reference.kind === "secret") return undefined;
             if (reference.kind === "citation") {
@@ -3453,8 +3466,7 @@ function UserMessageContent(props: UserMessageContentProps) {
           },
           onFileContextMenuAction: (href, actionId) => {
             const reference = parseComposerContextHref(href);
-            if (!reference)
-              return props.linkHandlers.onFileContextMenuAction(href, actionId, props.reply);
+            if (!reference) return handlers.onFileContextMenuAction(href, actionId);
             if (actionId === "open-context") return onLinkPress(href);
             if (reference.kind === "citation" && actionId === "copy-context") {
               const citation = citations[Number(reference.contextId)]?.citation;
@@ -4068,7 +4080,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
     href: string,
     imageEmbed = false,
     reply?: MarkdownLinkReply,
-    withGallery?: (source: FilePreviewSource) => FilePreviewSource,
+    withGallery?: WithGallery,
   ) => {
     markdownLinkRequest.current?.abort();
     const request = new AbortController();
@@ -4109,12 +4121,13 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
       const scope = markdownLinkScope;
       const openMediaPreview = (preview = media) => {
         if (request.signal.aborted) return;
-        openPreview(
-          scope,
-          preview.kind === "video"
-            ? { video: preview.source }
-            : { file: withGallery ? withGallery(preview.source) : preview.source },
-        );
+        if (preview.kind === "video") return openPreview(scope, { video: preview.source });
+        const original = preview !== media && media.kind === "image" ? media.source : undefined;
+        const file =
+          withGallery && preview.kind === "image"
+            ? withGallery(preview.source, original)
+            : preview.source;
+        openPreview(scope, { file });
       };
       const resource = "resource" in media.source ? media.source.resource : null;
       const mediaPath = resource && "path" in resource ? resource.path : null;
@@ -4225,7 +4238,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
         },
         standalone,
       ),
-    onLinkPress: (href, reply) => onMarkdownLinkPress(href, false, reply),
+    onLinkPress: (href, reply, withGallery) => onMarkdownLinkPress(href, false, reply, withGallery),
     linkCustomization: enrichedThreadLinkCustomization,
     repositoryIdentity: props.repositoryIdentity ?? null,
     onImagePress: (href, withGallery) => onMarkdownLinkPress(href, true, undefined, withGallery),
@@ -4300,7 +4313,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
         ],
       };
     },
-    onFileContextMenuAction: (href, actionId, reply) => {
+    onFileContextMenuAction: (href, actionId, reply, withGallery) => {
       if (actionId === "add-to-message" && props.annotationDraftKey) {
         const thread = resolveLinkedThread(href);
         const presentation = resolveMarkdownLinkPresentation(href);
@@ -4405,7 +4418,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
           return;
         }
         case "open-file":
-          onMarkdownLinkPress(href, false, reply);
+          onMarkdownLinkPress(href, false, reply, withGallery);
           return;
         case "save-to-library":
           shareFileChip(target, "save-to-library");

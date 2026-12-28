@@ -1,5 +1,8 @@
 import { mediaKindFromPath } from "@supaterm/shared/mediaPreview";
-import { mediaUrlReference } from "@supaterm/client-runtime/media-reference";
+import {
+  mediaReferenceFileName,
+  mediaUrlReference,
+} from "@supaterm/client-runtime/media-reference";
 import type { ExpandedImageItem, ExpandedImagePreview } from "./ExpandedImagePreview";
 import { resolveExternalWebLinkHost } from "./externalLinkContextMenu";
 import { resolveProtocolRelativeMediaUrl } from "../media/mediaContent";
@@ -13,32 +16,26 @@ export function markdownImageGallery(
   const scope = element.closest("[data-image-gallery]") ?? element.closest(".chat-markdown");
   const images: ExpandedImageItem[] = [];
   let index = -1;
-  for (const image of scope?.querySelectorAll("img") ?? []) {
-    const registered = markdownImageItems.get(image);
-    if (!registered) continue;
-    const link = image.closest("a");
-    const href = link?.getAttribute("href") ?? "";
-    if (link && mediaKindFromPath(href) !== "image") continue;
-    const linkedSource =
-      resolveExternalWebLinkHost(href) !== null ? resolveProtocolRelativeMediaUrl(href) : null;
-    const reference = mediaUrlReference(href);
-    const item = linkedSource
-      ? {
-          ...registered,
-          src: linkedSource,
-          originalUrl: href,
-          actionsSource: {
-            kind: "image" as const,
-            name: registered.name,
-            src: linkedSource,
-            ...(reference ? { reference } : {}),
-          },
-        }
-      : registered;
-    if (
-      image === element ||
-      (!markdownImageItems.has(element) && index < 0 && item.src === selected.src)
-    ) {
+  for (const node of scope?.querySelectorAll("img, a[href]") ?? []) {
+    let item = markdownImageItems.get(node);
+    if (node.matches("img")) {
+      if (node.closest("a")) continue;
+    } else if (!item) {
+      const href = node.getAttribute("href") ?? "";
+      if (mediaKindFromPath(href) !== "image" || resolveExternalWebLinkHost(href) === null)
+        continue;
+      const src = resolveProtocolRelativeMediaUrl(href);
+      const reference = mediaUrlReference(href);
+      const name = (reference && mediaReferenceFileName(reference)) || href;
+      item = {
+        src,
+        name,
+        originalUrl: href,
+        actionsSource: { kind: "image", name, src, ...(reference ? { reference } : {}) },
+      };
+    }
+    if (!item) continue;
+    if (node === element) {
       index = images.length;
       images.push(selected);
     } else {

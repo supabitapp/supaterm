@@ -40,14 +40,20 @@ export function filePreviewSourceIdentifier(source: FilePreviewItem): string {
   return source.sourceIdentifier ?? `preview:${filePreviewKey(source)}`;
 }
 
-export function filePreviewGallery(source: FilePreviewSource, group: readonly FilePreviewItem[]) {
+export function filePreviewGallery(
+  source: FilePreviewSource,
+  group: readonly FilePreviewItem[],
+  original?: FilePreviewItem,
+) {
   if (source.kind !== "image") return [source];
   const selectedKey = filePreviewKey(source);
+  const originalKey = original ? filePreviewKey(original) : selectedKey;
   const seen = new Set<string>();
   const items: FilePreviewItem[] = [];
   for (const item of source.gallery ?? group) {
     if (item.kind !== "image") continue;
-    const key = filePreviewKey(item);
+    const itemKey = filePreviewKey(item);
+    const key = itemKey === originalKey ? selectedKey : itemKey;
     if (seen.has(key)) continue;
     seen.add(key);
     items.push(key === selectedKey ? source : item);
