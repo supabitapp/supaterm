@@ -1270,7 +1270,14 @@ const ConversationTimeline = memo(function ConversationTimeline({
   }, [handleScroll, liveFollowEnabled]);
 
   const laneProbeRef = useRef<HTMLDivElement | null>(null);
-  const measureTimelineGutter = (viewportElement: HTMLElement, lane = laneProbeRef.current) => {
+  const measureTimelineGutter = (
+    viewportElement: HTMLElement,
+    observedLane?: HTMLElement | null,
+  ) => {
+    const lane =
+      observedLane ??
+      laneProbeRef.current ??
+      viewportElement.querySelector<HTMLElement>("[data-timeline-root]");
     // ChatCanvas can shift the lane off center, so measure the gutter the minimap sits in.
     const sideGutter = lane
       ? lane.getBoundingClientRect().left - viewportElement.getBoundingClientRect().left
