@@ -941,7 +941,8 @@ export const Thread = {
       Effect.gen(function* () {
         const readers = readersFor(state, box);
         expect(readers.mounted.size).toBe(0);
-        readers.registry = yield* makeReaderRegistry();
+        readers.registry.dispose();
+        boxStore.require(state, box).warmAtoms = yield* makeWarmAtoms(state);
       }),
     ),
 

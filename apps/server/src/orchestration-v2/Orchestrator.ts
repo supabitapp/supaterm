@@ -16358,7 +16358,12 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       stoppedSession?.hasPendingBackgroundWorkForThread?.(providerThread).pipe(
         // A failed probe cannot confirm that the work ended.
         Effect.catchCause(() => Effect.succeed(true)),
-      ) ?? Effect.succeed(false);
+      ) ??
+      Effect.succeed(
+        stoppedSession !== undefined &&
+          providerThread.lastRunOrdinal !== null &&
+          providerThread.lastRunOrdinal > input.throughRunOrdinal,
+      );
     const isTaskRunning =
       stoppedThread === undefined || stoppedSession?.backgroundTaskProbeAfterStop === undefined
         ? undefined

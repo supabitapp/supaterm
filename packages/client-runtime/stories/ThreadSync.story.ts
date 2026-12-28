@@ -839,6 +839,8 @@ describe("Thread detail readers", () => {
     readers("thread-cache-registry")(
       Thread.open(box),
       ...warmCache(),
+      Story.Client.restart(),
+      Story.Client.awaitConnected(box),
       Thread.replaceRegistry(box),
       ...expectColdRead(),
     ),
