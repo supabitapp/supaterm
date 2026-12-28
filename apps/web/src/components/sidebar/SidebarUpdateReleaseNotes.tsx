@@ -1,5 +1,5 @@
 import type { DesktopBridge, DesktopUpdateState } from "@supaterm/contracts/ipc";
-import { ChevronRightIcon, ExternalLinkIcon, HistoryIcon } from "@supaterm/icons";
+import { ChevronRightIcon, ExternalLinkIcon, FileTextIcon } from "@supaterm/icons";
 
 import {
   getDesktopUpdateCardTitle,
@@ -72,8 +72,11 @@ export function UpdateReleaseNotesDisclosure({ shell, state }: ReleaseNotesProps
   const messages = useMessages();
   return (
     <Collapsible>
-      <CollapsibleTrigger className="flex min-h-10 w-full items-center gap-2 rounded-lg px-2 text-start text-sm font-medium outline-none transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring pointer-coarse:min-h-11 data-panel-open:[&>svg:last-child]:rotate-90 rtl:[&>svg:last-child]:-scale-x-100">
-        <HistoryIcon className="size-4.5 shrink-0 text-icon-muted max-[360px]:hidden" aria-hidden />
+      <CollapsibleTrigger className="group flex min-h-10 w-full items-center gap-2 rounded-lg px-2 text-start text-sm font-medium outline-none transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring pointer-coarse:min-h-11">
+        <FileTextIcon
+          className="size-4.5 shrink-0 text-icon-muted max-[360px]:hidden"
+          aria-hidden
+        />
         <span className="me-auto">
           <T>What's changed</T>
         </span>
@@ -83,7 +86,7 @@ export function UpdateReleaseNotesDisclosure({ shell, state }: ReleaseNotesProps
           </span>
         ) : null}
         <ChevronRightIcon
-          className="size-4 shrink-0 text-icon-muted transition-transform motion-reduce:transition-none"
+          className="size-4 shrink-0 text-icon-muted transition-transform group-data-panel-open:rotate-90 motion-reduce:transition-none rtl:-scale-x-100"
           aria-hidden
         />
       </CollapsibleTrigger>

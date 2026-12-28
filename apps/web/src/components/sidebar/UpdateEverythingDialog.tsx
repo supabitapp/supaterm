@@ -7,7 +7,6 @@ import {
   InfoIcon,
   MonitorIcon,
   PackageIcon,
-  RotateCwIcon,
   ServerIcon,
   TriangleAlertIcon,
 } from "@supaterm/icons";
@@ -272,17 +271,11 @@ function UpdateEverythingDialogContent({
           role="status"
           className="flex shrink-0 items-start gap-2 px-8 pb-4 text-xs leading-5 text-muted-foreground"
         >
-          <RotateCwIcon className="mt-0.5 size-4 shrink-0" aria-hidden />
+          <InfoIcon className="size-4.5 shrink-0" aria-hidden />
           {gt`${plural({ count: continuing }, { one: part`${{ count: continuing }} running thread is set to resume automatically after the restart.`, other: part`${{ count: continuing }} running threads are set to resume automatically after the restart.` })}`}
         </div>
       ) : null}
       <AlertDialogFooter variant="bare">
-        {checking && !hasNothingToUpdate ? (
-          <span
-            role="status"
-            className="self-center text-xs text-muted-foreground max-sm:order-1 sm:me-auto"
-          >{gt`Checking for more…`}</span>
-        ) : null}
         <AlertDialogClose ref={cancelRef} render={<Button variant="ghost" disabled={busy} />}>
           <T>Cancel</T>
         </AlertDialogClose>

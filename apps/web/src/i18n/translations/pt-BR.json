@@ -11256,7 +11256,6 @@
   "f1eaa39a17043034": [["count", "plural", { "one": [["count"], " atualização de provedor"], "other": [["count"], " atualizações de provedores"] }]],
   "5f1892b54fb11d35": [["count", "plural", { "one": [["count"], " ignorada"], "other": [["count"], " ignoradas"] }]],
   "0fc4884b566bd3f7": [["count", "plural", { "one": [["count"], " thread em execução está configurada para ser retomada automaticamente após a reinicialização."], "other": [["count"], " threads em execução estão configuradas para ser retomadas automaticamente após a reinicialização."] }]],
-  "531d6135bd5925a8": "Verificando mais…",
   "14eb31f3eb6dda11": "Atualizar",
   "e28909c9679de967": [["count", "plural", { "one": [["count"], " thread em execução será interrompida."], "other": [["count"], " threads em execução serão interrompidas."] }]],
   "df024bbdb544b392": [["count", "plural", { "one": [["count"], " está configurada para ser retomada automaticamente."], "other": [["count"], " estão configuradas para ser retomadas automaticamente."] }]],

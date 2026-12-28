@@ -11034,7 +11034,6 @@
   "f1eaa39a17043034": [["count", "plural", { "one": [["count"], " leverantörsuppdatering"], "other": [["count"], " leverantörsuppdateringar"] }]],
   "5f1892b54fb11d35": [["count", "plural", { "one": [["count"], " hoppades över"], "other": [["count"], " hoppades över"] }]],
   "0fc4884b566bd3f7": [["count", "plural", { "one": [["count"], " pågående tråd är inställd på att återupptas automatiskt efter omstarten."], "other": [["count"], " pågående trådar är inställda på att återupptas automatiskt efter omstarten."] }]],
-  "531d6135bd5925a8": "Söker efter fler…",
   "14eb31f3eb6dda11": "Uppdatera",
   "e28909c9679de967": [["count", "plural", { "one": [["count"], " pågående tråd avbryts."], "other": [["count"], " pågående trådar avbryts."] }]],
   "df024bbdb544b392": [["count", "plural", { "other": ["Automatisk återupptagning är aktiverad för ", ["count"], " av dem."] }]],
