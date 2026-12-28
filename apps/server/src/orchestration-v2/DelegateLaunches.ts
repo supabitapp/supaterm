@@ -160,6 +160,7 @@ interface Job {
   ready: Deferred.Deferred<void>;
 }
 interface QuotaHold {
+  readonly fromWindow?: true;
   readonly model?: string | Pick<ServerProviderUsageWindow, "id" | "modelIds">;
   readonly probeUntil?: number;
   readonly candidateUntil?: number;
@@ -172,15 +173,12 @@ function quotaDeadline(hold: QuotaHold | undefined) {
   return Math.max(hold?.probeUntil ?? 0, hold?.reset ?? 0);
 }
 
+const loginFields = ["type", "email", "profileId", "workspaceId"] as const;
 function loginChanged(previous: ServerProvider["auth"], auth: ServerProvider["auth"]) {
-  return (
-    auth.status === "authenticated" &&
-    ((auth.type && previous.type && auth.type !== previous.type) ||
-      (!previous.endpointUnknown && !auth.endpointUnknown && auth.endpoint !== previous.endpoint) ||
-      (auth.email && previous.email && auth.email !== previous.email) ||
-      (auth.profileId && previous.profileId && auth.profileId !== previous.profileId) ||
-      (auth.workspaceId && previous.workspaceId && auth.workspaceId !== previous.workspaceId))
-  );
+  if (auth.status !== "authenticated") return false;
+  if (!previous.endpointUnknown && !auth.endpointUnknown && auth.endpoint !== previous.endpoint)
+    return true;
+  return loginFields.some((key) => auth[key] && previous[key] && auth[key] !== previous[key]);
 }
 
 function checkedAt(provider: UsageReport) {
@@ -228,6 +226,7 @@ function reconcileQuota(
   let confirmedAt = hold.at;
   if (
     model === undefined &&
+    !hold.fromWindow &&
     hold.reset - hold.at > MAX_UNCONFIRMED_RESET_MS &&
     reports.length > 0 &&
     reports.every(endpointCannotConfirmQuota)
@@ -271,6 +270,7 @@ function reconcileQuota(
     }
     if (!Number.isFinite(reset) || (!confirmed && reset <= (next?.reset ?? 0))) continue;
     next = {
+      fromWindow: true,
       at: confirmedAt,
       auth,
       reset,
@@ -421,11 +421,11 @@ const make = Effect.gen(function* () {
     // The driver can confirm a new login before registry enrichment finishes.
     const provider = yield* instance.snapshot.getSnapshot;
     const known = knownAccounts.get(instance);
+    const previous = known ? accounts.get(known) : undefined;
     let { auth } = provider;
     const unclassified = auth.status === "unknown" && !auth.type && !auth.endpoint;
-    // A failed probe omits the auth type. Keep the last known override for
-    // this instance so a missing API key classification cannot bypass a retry.
-    if (known && (auth.endpointUnknown || unclassified)) return { key: known, provider };
+    const unread = auth.endpointUnknown && auth.type === previous?.login?.auth.type;
+    if (known && (unread || unclassified)) return { key: known, provider };
     if (unclassified) {
       // Cached auth can route a startup check, but cannot confirm who sent a live retry.
       auth =
@@ -439,8 +439,7 @@ const make = Effect.gen(function* () {
       (auth.status === "unknown" || auth.email || auth.workspaceId || auth.profileId)
         ? shared
         : individual;
-    const previous = known && known !== key ? accounts.get(known) : undefined;
-    if (previous && !previous.login) {
+    if (known !== key && previous && !previous.login) {
       // First discovery can move this instance between API key and subscription queues.
       const account = accountFor(key);
       if (previous.quota && (!account.quota || previous.quota.reset > account.quota.reset))
