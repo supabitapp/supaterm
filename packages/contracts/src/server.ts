@@ -1801,6 +1801,7 @@ export const ServerSelfUpdateInput = Schema.Struct({
   /** The target release's highest migration; the host refuses to leave Nightly without it. */
   targetDatabaseMigration: Schema.optionalKey(Schema.Int),
   stageOnly: Schema.optionalKey(Schema.Boolean),
+  allowDesktopRestart: Schema.optionalKey(Schema.Boolean),
 });
 export type ServerSelfUpdateInput = typeof ServerSelfUpdateInput.Type;
 
@@ -1810,6 +1811,7 @@ export const ServerSelfUpdateResult = Schema.Struct({
   upToDate: Schema.optionalKey(Schema.Boolean),
   updateId: Schema.optionalKey(TrimmedNonEmptyString),
   desktopUpdateToken: Schema.optionalKey(TrimmedNonEmptyString),
+  desktopRestartToken: Schema.optionalKey(TrimmedNonEmptyString),
 });
 export type ServerSelfUpdateResult = typeof ServerSelfUpdateResult.Type;
 

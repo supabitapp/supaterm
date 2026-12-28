@@ -25,6 +25,7 @@ import {
   isLegacyUpdateHandoffLoss,
   localizeServerSelfUpdateError,
   resolveServerUpdateProgressResult,
+  withDesktopRestart,
 } from "../state/server.ts";
 import * as ConnectionResolver from "./resolver.ts";
 import * as EnvironmentRegistry from "./registry.ts";
@@ -68,7 +69,16 @@ export const describeOutdatedHost = (environmentId: EnvironmentId) =>
  * socket and calls only the self-update RPCs, whose wire shape has not changed
  * across protocol versions.
  */
-export const updateOutdatedHost = Effect.fn("clientRuntime.connection.updateOutdatedHost")(
+export const updateOutdatedHost = (
+  environmentId: EnvironmentId,
+  input: ServerSelfUpdateInput,
+  onStage: (stage: OutdatedHostUpdateStage) => Effect.Effect<void>,
+) =>
+  withDesktopRestart(input, (request) =>
+    updateOutdatedHostAttempt(environmentId, request, onStage),
+  );
+
+const updateOutdatedHostAttempt = Effect.fn("clientRuntime.connection.updateOutdatedHost")(
   function* (
     environmentId: EnvironmentId,
     input: ServerSelfUpdateInput,
@@ -165,13 +175,11 @@ export const updateOutdatedHost = Effect.fn("clientRuntime.connection.updateOutd
           );
         }
 
-        if (
-          updateResult.method === "desktop-app" &&
-          updateResult.desktopUpdateToken !== undefined
-        ) {
+        const commitToken = updateResult.desktopRestartToken ?? updateResult.desktopUpdateToken;
+        if (updateResult.method === "desktop-app" && commitToken !== undefined) {
           // The commit relaunches the desktop app, so a dropped socket is success.
           yield* client[WS_METHODS.serverCommitDesktopUpdate]({
-            requestId: updateResult.desktopUpdateToken,
+            requestId: commitToken,
           }).pipe(
             Effect.catchCauseIf(
               (cause) => isLegacyUpdateHandoffLoss(cause),
@@ -194,7 +202,8 @@ export const updateOutdatedHost = Effect.fn("clientRuntime.connection.updateOutd
         fetchRemoteEnvironmentDescriptor({ httpBaseUrl }).pipe(
           Effect.filterOrFail(
             (descriptor) =>
-              descriptor.environmentId === environmentId && isCompatibleDescriptor(descriptor),
+              descriptor.environmentId === environmentId &&
+              (result.desktopRestartToken !== undefined || isCompatibleDescriptor(descriptor)),
             () => "not-ready" as const,
           ),
         ),
@@ -204,7 +213,7 @@ export const updateOutdatedHost = Effect.fn("clientRuntime.connection.updateOutd
       Effect.option,
       Effect.repeat({
         schedule: Schedule.spaced(Duration.seconds(1)),
-        until: (current) => Option.exists(current, isCompatibleDescriptor),
+        until: Option.isSome,
       }),
       Effect.timeoutOption(OUTDATED_HOST_RESTART_TIMEOUT),
       Effect.map(Option.flatten),
@@ -216,6 +225,7 @@ export const updateOutdatedHost = Effect.fn("clientRuntime.connection.updateOutd
       });
     }
 
+    if (result.desktopRestartToken !== undefined) return result;
     yield* clearBlock;
     return { ...result, targetVersion: resumed.value.serverVersion };
   },

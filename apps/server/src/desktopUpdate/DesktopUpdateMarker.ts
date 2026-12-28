@@ -27,6 +27,12 @@ export const publish = Effect.fn("DesktopUpdateMarker.publish")(function* (marke
   const temporary = `${markerFile}.tmp`;
   yield* fileSystem.writeFileString(temporary, contents);
   yield* fileSystem.rename(temporary, markerFile);
+  return fileSystem.readFileString(markerFile).pipe(
+    Effect.flatMap((current) =>
+      current === contents ? fileSystem.remove(markerFile) : Effect.void,
+    ),
+    Effect.ignore,
+  );
 });
 
 export class DesktopUpdateMarker extends Context.Service<

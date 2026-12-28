@@ -249,6 +249,22 @@ describe("Spec: Server Self-Update Recovery", () => {
   });
 
   it.effect(
+    "retries preparation after a desktop recovery restart and verifies the installed version",
+    () => {
+      const host = Server.updateHost("env-update-desktop-restart", "desktop-managed");
+      return Story.make({ name: "update-desktop-restart", hosts: [host] })(
+        Server.connect(host),
+        Server.startUpdate(host, "0.0.31", { mode: "desktop-restart" }),
+        Server.releaseUpdateLoss(host, { reconnect: true }),
+        Server.releaseUpdateLoss(host, { reconnect: true, restarts: 2 }),
+        Server.awaitUpdateObserving(host, { expectedRequestSockets: [0, 1] }),
+        Server.pushUpdateReady(host, "0.0.31"),
+        Server.expectUpdateSucceeded(host),
+      );
+    },
+  );
+
+  it.effect(
     "reports localized track mismatch on desktop-managed streaming updates without resuming",
     () => {
       const host = Server.updateHost("env-update-desktop-stream-mismatch", "desktop-managed");

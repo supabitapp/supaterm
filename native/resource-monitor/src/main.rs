@@ -1217,7 +1217,48 @@ fn write_history(
     Ok(())
 }
 
+#[cfg(target_os = "macos")]
+fn recover_desktop(restart: bool) -> io::Result<()> {
+    use std::ffi::{CString, c_char, c_int};
+    use std::os::unix::process::CommandExt;
+    unsafe extern "C" {
+        fn supaterm_suspended_desktop(macos_dir: *const c_char, restart: c_int) -> c_int;
+    }
+    let exe = std::env::current_exe()?.canonicalize()?;
+    let Some(app) = exe.ancestors().nth(4).filter(|path| {
+        path.extension().is_some_and(|ext| ext == "app")
+            && path.join("Contents/Resources/resource-monitor/supaterm-resource-monitor") == exe
+    }) else {
+        return Err(io::Error::other("Expected the bundled desktop helper"));
+    };
+    let dir = CString::new(app.join("Contents/MacOS").as_os_str().as_encoded_bytes())?;
+    if restart && memory_pressure_level() != Some(1) {
+        return Err(io::Error::other("Memory pressure has not cleared"));
+    }
+    if unsafe { supaterm_suspended_desktop(dir.as_ptr(), restart.into()) } == 0 {
+        return Err(io::Error::other("No suspended desktop parent"));
+    }
+    if restart {
+        return Err(std::process::Command::new("/usr/bin/open")
+            .args(["-n", "-g"])
+            .arg(app)
+            .exec());
+    }
+    println!("suspended");
+    Ok(())
+}
+
 fn main() -> io::Result<()> {
+    #[cfg(target_os = "macos")]
+    match std::env::args_os()
+        .nth(1)
+        .as_deref()
+        .and_then(|arg| arg.to_str())
+    {
+        Some("--check-suspended-desktop") => return recover_desktop(false),
+        Some("--restart-suspended-desktop") => return recover_desktop(true),
+        _ => {}
+    }
     let mut writer = BufWriter::new(io::stdout().lock());
     write_event(
         &mut writer,

@@ -665,6 +665,7 @@ export const Server = {
     host: HostRef,
     targetVersion: string,
     options:
+      | { readonly mode: "desktop-restart" }
       | {
           readonly mode: "loss";
           readonly loss: UpdateLossMode;
@@ -678,7 +679,7 @@ export const Server = {
         },
   ): StoryStep {
     return doStep(
-      `start ${options.mode === "loss" ? options.loss : "launcher"} update to ${targetVersion} on ${host.environmentId}`,
+      `start ${options.mode === "loss" ? options.loss : options.mode} update to ${targetVersion} on ${host.environmentId}`,
       (state) =>
         Effect.gen(function* () {
           const { atoms, registry } = booted(state);
@@ -712,7 +713,36 @@ export const Server = {
             },
           );
 
-          if (options.mode === "launcher") {
+          if (options.mode === "desktop-restart") {
+            h.setRpcHandler(WS_METHODS.serverUpdateServerWithProgress, ({ socket, request }) =>
+              Effect.sync(() => {
+                expect(request.payload).toMatchObject({
+                  targetVersion,
+                  allowDesktopRestart: !requested,
+                });
+                const token = requested
+                  ? { desktopUpdateToken: "install" }
+                  : { desktopRestartToken: "restart" };
+                requested = true;
+                requestSockets.push(h.sockets.indexOf(socket));
+                socket.sendChunk(request.id, [
+                  encodeUpdateProgress({
+                    type: "complete",
+                    result: { targetVersion, method: "desktop-app", ...token },
+                  }),
+                ]);
+                socket.sendExitSuccess(request.id, null);
+              }),
+            );
+            h.setRpcHandler(WS_METHODS.serverCommitDesktopUpdate, ({ request }) =>
+              Effect.gen(function* () {
+                expect(request.payload).toEqual({
+                  requestId: requestSockets.length === 1 ? "restart" : "install",
+                });
+                yield* dropSocketsSafe(h, { code: 1006 });
+              }),
+            );
+          } else if (options.mode === "launcher") {
             h.setRpcHandler(WS_METHODS.serverUpdateServerWithProgress, ({ socket, request }) =>
               Effect.sync(() => {
                 requested = true;
@@ -841,13 +871,16 @@ export const Server = {
     );
   },
 
-  releaseUpdateLoss(host: HostRef, options?: { readonly reconnect?: boolean }): StoryStep {
+  releaseUpdateLoss(
+    host: HostRef,
+    options?: { readonly reconnect?: boolean; readonly restarts?: number },
+  ): StoryStep {
     return doStep(`release update loss on ${host.environmentId}`, (state) =>
       Effect.gen(function* () {
         const update = hostCtx(state, host).update!;
         yield* Deferred.succeed(update.releasePostProgress, undefined);
         if (options?.reconnect !== true) return;
-        const nextGen = update.beforeGen + 1;
+        const nextGen = update.beforeGen + (options.restarts ?? 1);
         const settled = yield* state.awaitState(
           host.environmentId,
           (s) => s.phase === "backoff" || (s.phase === "connected" && s.generation >= nextGen),

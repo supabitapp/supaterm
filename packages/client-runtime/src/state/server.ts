@@ -5,6 +5,7 @@ import { WS_METHODS } from "@supaterm/contracts/rpc";
 import {
   type ServerConfig,
   type ServerLifecycleStreamReadyEvent,
+  type ServerSelfUpdateInput,
   type ServerSelfUpdateProgressEvent,
   type ServerSelfUpdateResult,
   ServerSelfUpdateError,
@@ -712,6 +713,19 @@ export function resolveServerUpdateProgressResult<E>(
   return Effect.fail(new ServerUpdateProgressIncompleteError({ targetVersion }));
 }
 
+export const withDesktopRestart = Effect.fn("ServerUpdate.withDesktopRestart")(function* <
+  A extends { readonly targetVersion: string; readonly desktopRestartToken?: string },
+  E,
+  R,
+>(
+  input: ServerSelfUpdateInput,
+  attempt: (request: ServerSelfUpdateInput) => Effect.Effect<A, E, R>,
+) {
+  const result = yield* attempt({ ...input, allowDesktopRestart: true });
+  if (result.desktopRestartToken === undefined) return result;
+  return yield* attempt({ ...input, allowDesktopRestart: false });
+});
+
 /** What `runServerUpdate` needs from its caller besides the environment registry. */
 export interface ServerUpdateRunOptions {
   readonly target: ServerUpdateTarget;
@@ -729,7 +743,13 @@ export interface ServerUpdateRunOptions {
  * reconnect, and validates the resumed process. apps/web wraps it in an atom command; clients
  * without atoms call it directly.
  */
-const runServerUpdate = Effect.fn("ServerUpdate.run")(function (options: ServerUpdateRunOptions) {
+const runServerUpdate = (options: ServerUpdateRunOptions) =>
+  withDesktopRestart(options.target.input, (input) => runServerUpdateAttempt(options, input));
+
+const runServerUpdateAttempt = Effect.fn("ServerUpdate.run")(function (
+  options: ServerUpdateRunOptions,
+  input: ServerSelfUpdateInput,
+) {
   const { target, setState } = options;
   let targetVersion = target.input.targetVersion;
   let fromVersion = options.currentConfig()?.environment.serverVersion ?? targetVersion;
@@ -815,11 +835,7 @@ const runServerUpdate = Effect.fn("ServerUpdate.run")(function (options: ServerU
             Stream.unwrap(
               acceptingSession.pipe(
                 Effect.map((session) =>
-                  runStreamInSession(
-                    session,
-                    WS_METHODS.serverUpdateServerWithProgress,
-                    target.input,
-                  ),
+                  runStreamInSession(session, WS_METHODS.serverUpdateServerWithProgress, input),
                 ),
               ),
             ),
@@ -860,7 +876,7 @@ const runServerUpdate = Effect.fn("ServerUpdate.run")(function (options: ServerU
             target.environmentId,
             acceptingSession.pipe(
               Effect.flatMap((session) =>
-                requestInSession(session, WS_METHODS.serverUpdateServer, target.input),
+                requestInSession(session, WS_METHODS.serverUpdateServer, input),
               ),
             ),
           )
@@ -877,14 +893,15 @@ const runServerUpdate = Effect.fn("ServerUpdate.run")(function (options: ServerU
         }
       }
 
-      if (updateResult.method === "desktop-app" && updateResult.desktopUpdateToken !== undefined) {
+      const commitToken = updateResult.desktopRestartToken ?? updateResult.desktopUpdateToken;
+      if (updateResult.method === "desktop-app" && commitToken !== undefined) {
         yield* Deferred.succeed(desktopCommitStarting, undefined);
         yield* Deferred.await(desktopReconnectObserverArmed);
         const commitExit = yield* environmentRegistry
           .run(
             target.environmentId,
             request(WS_METHODS.serverCommitDesktopUpdate, {
-              requestId: updateResult.desktopUpdateToken,
+              requestId: commitToken,
             }),
           )
           .pipe(Effect.exit);
@@ -922,6 +939,8 @@ const runServerUpdate = Effect.fn("ServerUpdate.run")(function (options: ServerU
     if (result.method === "desktop-app" && desktopCommitLostTransport) {
       yield* Deferred.await(desktopReconnected).pipe(Effect.timeout(SERVER_UPDATE_RESUME_TIMEOUT));
     }
+
+    if (result.desktopRestartToken !== undefined) return result;
 
     const waitForReady = environmentRegistry
       .followStream(target.environmentId, subscribe(WS_METHODS.subscribeServerLifecycle, {}))

@@ -220,10 +220,14 @@ export const make = Effect.fn("cloud.server_self_update.make")(function* () {
       const unsafeCrossing = input.channel === undefined ? null : crossesTrackUnsafely(input);
       if (unsafeCrossing !== null) return yield* failWith(unsafeCrossing);
       if (desktopAppUpdate.available) {
-        return yield* desktopAppUpdate.run(reportProgress, {
-          targetVersion: input.targetVersion,
-          ...(input.channel === undefined ? {} : { channel: input.channel }),
-        });
+        return yield* desktopAppUpdate.run(
+          reportProgress,
+          {
+            targetVersion: input.targetVersion,
+            ...(input.channel === undefined ? {} : { channel: input.channel }),
+          },
+          input.allowDesktopRestart === true && !input.stageOnly,
+        );
       }
       return yield* failWith(
         "This server is managed by the Supaterm desktop app on its machine; update the desktop app to update it.",
