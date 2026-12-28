@@ -80,9 +80,7 @@ internal fun Context.refreshActivity(dismiss: Boolean = false) {
       val metadata = JSONObject(requireNotNull(prefs.getString(id, null)))
       ActivitySnapshot(alert, metadata, now)
     }.getOrNull()
-    if (snapshot == null || snapshot.expiresAt <= now ||
-      (snapshot.rows.isEmpty() && snapshot.working == 0)
-    ) {
+    if (snapshot == null || snapshot.expiresAt <= now || snapshot.isEmpty) {
       edit.remove(name)
       return@mapNotNull null
     }

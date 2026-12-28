@@ -31,6 +31,7 @@ internal class ActivitySnapshot(alert: JSONObject, val metadata: JSONObject, now
     }
   }
   val rows = all.filter { it.waits || (it.status == "failed" && it.at + RESULT_MS > now) }
+  val isEmpty = rows.isEmpty() && working == 0
   private val failures = all.filter { it.status == "failed" }
   val failed = alert.optInt("failed", failures.size) - failures.count { it.at + RESULT_MS <= now }
   val changes = failures.map { it.at + RESULT_MS }
@@ -71,6 +72,7 @@ internal class ActivityCard(snapshots: List<ActivitySnapshot>) {
     rows.size == 1 -> hero.title
     else -> metadata.optString("attention$attention", "$attention " + metadata.optString("waiting"))
   }
+  val shortCriticalText = hero?.label ?: title
   val subText = listOfNotNull(
     project?.takeIf { rows.size > 1 && it.isNotBlank() },
     work.takeIf { hero != null && working > 0 }
@@ -156,7 +158,7 @@ internal fun Context.renderActivity(
       )
     }
     if (promoted) {
-      builder.setRequestPromotedOngoing(true).setShortCriticalText(hero?.label ?: card.title)
+      builder.setRequestPromotedOngoing(true).setShortCriticalText(card.shortCriticalText)
     }
   }
   manager.notify("activity", 1, builder.build())
