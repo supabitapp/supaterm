@@ -2555,6 +2555,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     activeThread !== undefined &&
     !submissionBlocked &&
     !composerSendHeld &&
+    !messageHasPreparingImages &&
     !isComposerApprovalState &&
     multipleModelSelections === null &&
     !isEditingQueuedMessage &&
