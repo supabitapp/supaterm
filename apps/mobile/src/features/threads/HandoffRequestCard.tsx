@@ -323,8 +323,8 @@ function PendingHandoffRequest(props: {
           <Text className="flex-1 text-sm text-foreground">{gt`Always allow moves to ${{ machine: eligible.label }}`}</Text>
         </Pressable>
       ) : null}
-      <View className="flex-row items-center gap-2">
-        <View className="shrink">
+      <View className="flex-row flex-wrap items-center gap-2">
+        <View className="max-w-full">
           <Button
             label={gt`Not now`}
             tone="text"
@@ -340,7 +340,7 @@ function PendingHandoffRequest(props: {
             }
           />
         </View>
-        <View className="min-w-0 flex-1">
+        <View className="grow basis-1/2">
           <Button
             label={
               project.clone
