@@ -45,7 +45,7 @@ import * as McpInvocationContext from "../../McpInvocationContext.ts";
 
 const ThreadOrganizeTool = Tool.make("supaterm_thread_organize", {
   description:
-    "Pin, snooze, mark done, archive, or mark a thread unread, or pin a message in it. Omit `threadId` for this thread, `snoozedUntil` to never wake. `pin_message` takes an `itemId` from supaterm_thread_read. Use `tag` or `untag` with a `tag` to change its tags. This thread is marked done or archived at turn end; a failed turn or queued message cancels it.",
+    "Pin, snooze, mark done, archive or mark unread. Omit `threadId` for this thread or `snoozedUntil` to snooze forever. `pin_message` takes `itemId` from supaterm_thread_read. `tag` and `untag` take `tag`. For this thread, done and archive apply at turn end unless the turn fails or a message queues.",
   parameters: Schema.Struct({
     environmentId: OrchestratorMcpEnvironmentTarget,
     threadId: Schema.optional(ThreadId),
