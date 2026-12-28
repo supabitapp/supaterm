@@ -37,6 +37,7 @@ it("keeps shipped Windows Group Policy registry names intact", () => {
     "UpdatesMode",
     "UpdatesFeedUrl",
     "AllowNightly",
+    "McpGateway",
   ]);
   assert.includeMembers(Object.keys(WINDOWS_POLICY_LISTS), ["Clients", "AllowedDrivers"]);
   assert.includeMembers(Object.keys(WINDOWS_POLICY_GROUPS), [
