@@ -287,7 +287,7 @@ export const snoozedUnwatchNext = (snoozedUntil: string) =>
   `This thread stays snoozed until ${snoozedUntil}, so it is not back in the user's inbox. If you hand the work back, say the thread is snoozed rather than in their inbox.`;
 
 export const CHECKS_ALREADY_PASSED_WATCH_NEXT =
-  "Checks already pass on this head, so no wake will come for them. Act on that now; the watch still wakes you on later changes.";
+  "Checks already pass on this head. Act on that now rather than wait for a wake, unless you just caused a rerun: the host can show the old result for a moment, and the watch wakes you when the rerun passes. It still wakes you on later changes.";
 
 export const ThreadPullRequestEntry = Schema.Struct({
   ...PullRequestIdentity,
@@ -422,7 +422,7 @@ const WatchPullRequestInput = Schema.Struct({
 
 const WatchPullRequestTool = Tool.make("watch_pull_request", {
   description:
-    "Watch and link an open PR by URL or project PR number. Missing repository? Retry with the full URL. End your turn to wait only if watching is true. Wakes on failed checks, required checks passing, new comments or reviews, conflicts, and merge or close unless you did it via CLI. Handle old comments first. Only new ones wake you. On wake, do not watch again. Check readiness before merging.",
+    "Watch and link an open PR by URL or project PR number. Missing repository? Retry with the full URL. End your turn to wait only if watching is true. Wakes on failed checks, required checks passing, new comments or reviews, conflicts, auto-merge turning off, and merge or close unless you did it via CLI. Handle old comments first. Only new ones wake you. On wake, do not watch again unless you rerun checks on the same commit. Check readiness before merging.",
   parameters: WatchPullRequestInput,
   success: WatchPullRequestResult,
   failure: PullRequestToolError,

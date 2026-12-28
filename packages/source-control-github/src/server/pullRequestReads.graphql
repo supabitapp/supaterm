@@ -198,6 +198,16 @@ fragment PullRequestOverviewFields on PullRequest {
       }
     }
   }
+  # GitHub can cancel auto-merge within seconds, so a watch may never read it as on.
+  autoMergeCancellations: timelineItems(last: 1, itemTypes: [AUTO_MERGE_DISABLED_EVENT]) {
+    nodes {
+      ... on AutoMergeDisabledEvent {
+        id
+        createdAt
+        reason
+      }
+    }
+  }
   isInMergeQueue
   mergeQueueEntry {
     state

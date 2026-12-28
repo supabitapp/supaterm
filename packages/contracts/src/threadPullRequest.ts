@@ -86,14 +86,20 @@ export type ThreadPullRequestKey = typeof ThreadPullRequestKey.Type;
 
 export const ThreadPullRequestWatch = Schema.Struct({
   startedAt: IsoDateTime,
-  /** When the agent last asked for this watch again while it was already on. */
+  /** When the agent last asked for this watch, including while it was already on. */
   requestedAt: Schema.optional(IsoDateTime),
+  /** The `requestedAt` a passed-checks wake answered. Until then, a rerun passing is news. */
+  answeredRequestAt: Schema.optional(IsoDateTime),
   headSha: Schema.NullOr(TrimmedNonEmptyString),
   failedChecks: Schema.Array(TrimmedNonEmptyString),
   passed: Schema.Boolean,
   passedChecks: Schema.Array(TrimmedNonEmptyString).pipe(
     Schema.withDecodingDefault(Effect.succeed([])),
   ),
+  /** When the last check behind the told pass finished, so a rerun on the same head shows. */
+  passedThrough: Schema.optional(IsoDateTime),
+  /** Wakes for reruns passing again on this head. They stop at a limit, so bots cannot loop them. */
+  repeatPasses: Schema.optional(NonNegativeInt),
   /** Checks still running at any check wake, owed one more wake once all finish. */
   owedChecks: Schema.optional(Schema.Array(TrimmedNonEmptyString)),
   /** Reported approval holds keyed by workflow run URL, or check name when no run URL is known. */
@@ -109,6 +115,8 @@ export const ThreadPullRequestWatch = Schema.Struct({
   rebaseRequired: Schema.optional(Schema.Boolean),
   /** Last removal seen; null after an empty read, absent before the first read. */
   mergeQueueRemovalId: Schema.optional(Schema.NullOr(TrimmedNonEmptyString)),
+  /** Last auto-merge cancellation seen, with the same null and absent as `mergeQueueRemovalId`. */
+  autoMergeCancellationId: Schema.optional(Schema.NullOr(TrimmedNonEmptyString)),
   /** Comment-only wakes in a row. Watching stops at a limit, so bots cannot loop it. */
   wakes: NonNegativeInt,
   /**
