@@ -348,7 +348,7 @@ const ThreadForceStopTool = Tool.make("supaterm_thread_force_stop", {
 
 const ThreadHandoffTool = Tool.make("supaterm_thread_handoff", {
   description:
-    "Move THIS thread with its code and edits. Call this even if the destination is unlinked or unknown: the move card handles linking. Stop at a safe point when the user is leaving. `environmentId` names the destination. A saved permission can approve the move automatically. Call this instead of asking in chat, then end your turn. Put remaining work in `continuationPrompt`.",
+    "Move THIS thread with code and edits. A saved permission can auto-approve `environmentId`. The card handles unknown or unlinked machines. If the user is leaving, stop at a safe point. Put remaining work in `continuationPrompt`. Call instead of asking in chat, then end your turn.",
   parameters: OrchestratorMcpThreadHandoffInput,
   success: OrchestratorMcpThreadHandoffResult,
   failure: OrchestratorMcpFailure,
