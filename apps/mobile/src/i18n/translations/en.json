@@ -427,7 +427,6 @@
   "11bcecdb3aa5806e": "No matching authors",
   "11c0cd6577972f59": [["status", "select", { "completed": "Read thread transfers", "declined": "Declined to read thread transfers", "failed": "Failed to read thread transfers", "inProgress": "Reading thread transfers", "other": "Reading thread transfers", "stopped": "Stopped reading thread transfers" }]],
   "11c704c1b38297dc": ["Mark as Done ", ["title"]],
-  "11cb5b481534e6bf": [["count", "plural", { "one": [["count"], " agent ready"], "other": [["count"], " agents ready"] }]],
   "11cbde252e47d425": "Resolved or dismissed",
   "11cedd35683a1ec6": "Delegate a child task",
   "11f1a4ff0c4d7992": ["Install ", ["product"], " ", ["version"], ". The server will restart and reconnect. Running threads may be interrupted."],
@@ -3550,6 +3549,7 @@
   "8892e97171c02120": "What the link allows",
   "88a050751d858e0e": "Ran command",
   "88bfd515a4849e8f": "The thread could not be deleted.",
+  "88c75520ec4fba48": "Nothing needs attention",
   "88cacc5c1b6fb239": [
     [
       "status",
@@ -4064,7 +4064,6 @@
   "9a0dec0467a9d35e": ["Could not connect to ", ["target"], "."],
   "9a12ec418f919ea5": "Binary path",
   "9a23f650c1b946bd": "Use a reachable environment address for this path.",
-  "9a26c77caf8469e4": "No active agents",
   "9a2772060dcbd67b": [["count", "plural", { "one": ["Tried to review ", ["count"], " pull request"], "other": ["Tried to review ", ["count"], " pull requests"] }]],
   "9a31254219130c6a": [{ "i": 1, "v": "v" }, " ", { "t": "Text", "i": 2, "c": { "i": 3, "v": "v" } }, " ", "(", { "i": 4, "v": "v" }, "% error)"],
   "9a37cdfacc43fef7": [["subtitle"], " ", ["reason"]],
