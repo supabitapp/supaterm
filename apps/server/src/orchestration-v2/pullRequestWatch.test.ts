@@ -696,6 +696,106 @@ describe("evaluatePullRequestWatch", () => {
     },
   );
 
+  describe("reruns on a head whose pass was told", () => {
+    const at = (minute: number) => `2026-10-02T12:${String(minute).padStart(2, "0")}:00Z`;
+    const gate = (minute: number | "pending", overrides: Partial<Detail> = {}) =>
+      detail({
+        checks: [
+          {
+            ...check("review", minute === "pending" ? "pending" : "success"),
+            required: true,
+            ...(minute !== "pending" && { completedAt: at(minute) }),
+          },
+          { ...check("build", "success"), required: true, completedAt: at(1) },
+        ],
+        ...overrides,
+      });
+    const passes = (report: ReturnType<typeof evaluatePullRequestWatch>) =>
+      report.changes.flatMap((change) =>
+        change.kind === "checks-passed" ? [change.repeat ?? "first"] : [],
+      );
+    const told = (overrides: Partial<ThreadPullRequestWatch>) => {
+      const first = evaluatePullRequestWatch(watch(overrides), gate(1), noRemarks);
+      assert.deepEqual(passes(first), ["first"]);
+      return first.next;
+    };
+
+    it("wakes an agent waiting to merge even when no read saw the rerun, up to a limit", () => {
+      let current = told({ until: "merged" });
+      const seen: Array<string> = [];
+      // Each result is read twice: once is news, and the same result again is not.
+      for (const minute of [2, 2, 3, 3, 4, 4, 5, 5]) {
+        const report = evaluatePullRequestWatch(current, gate(minute), noRemarks);
+        seen.push(...passes(report));
+        current = report.next;
+      }
+      assert.deepEqual(seen, ["again", "again", "last"]);
+      const pushed = gate(6, { headSha: "bbbbbbbbbb" });
+      assert.deepEqual(passes(evaluatePullRequestWatch(current, pushed, noRemarks)), ["first"]);
+    });
+
+    it("waits while the host merges it, then reports the pass once that is off", () => {
+      const armed = evaluatePullRequestWatch(
+        told({ until: "merged" }),
+        gate(2, { autoMergeEnabled: true }),
+        noRemarks,
+      );
+      assert.deepEqual(passes(armed), []);
+      const off = gate(2, { autoMergeEnabled: false });
+      assert.deepEqual(passes(evaluatePullRequestWatch(armed.next, off, noRemarks)), ["again"]);
+    });
+
+    it("wakes a watch on checks alone only when the agent asked again", () => {
+      const quiet = told({ requestedAt: at(0) });
+      assert.deepEqual(passes(evaluatePullRequestWatch(quiet, gate(2), noRemarks)), []);
+      // The host can still show the old pass right after the agent asks, which answers nothing.
+      const stale = evaluatePullRequestWatch({ ...quiet, requestedAt: at(2) }, gate(1), noRemarks);
+      assert.deepEqual(passes(stale), []);
+      const running = evaluatePullRequestWatch(stale.next, gate("pending"), noRemarks);
+      const asked = { ...running.next, requestedAt: at(2) };
+      const done = evaluatePullRequestWatch(asked, gate(3), noRemarks);
+      assert.deepEqual(passes(done), ["again"]);
+      const later = { ...done.next, requestedAt: at(2) };
+      assert.deepEqual(passes(evaluatePullRequestWatch(later, gate(4), noRemarks)), []);
+    });
+
+    it("uses an observed rerun where the host reports no finish times", () => {
+      const plain = (status: PullRequestCheck["status"]) =>
+        detail({ checks: [{ ...check("review", status), required: true }] });
+      const first = evaluatePullRequestWatch(
+        watch({ until: "merged" }),
+        plain("success"),
+        noRemarks,
+      );
+      const same = evaluatePullRequestWatch(first.next, plain("success"), noRemarks);
+      assert.deepEqual(passes(same), []);
+      const running = evaluatePullRequestWatch(same.next, plain("pending"), noRemarks);
+      const done = evaluatePullRequestWatch(running.next, plain("success"), noRemarks);
+      assert.deepEqual(passes(done), ["again"]);
+      assert.deepEqual(
+        passes(evaluatePullRequestWatch(done.next, plain("success"), noRemarks)),
+        [],
+      );
+    });
+
+    it("stays quiet when only an optional check reruns", () => {
+      const bot = (status: PullRequestCheck["status"], minute: number) => {
+        const { checks } = gate(1);
+        return detail({
+          checks: [...checks, { ...check("bot", status), completedAt: at(minute) }],
+        });
+      };
+      const first = evaluatePullRequestWatch(
+        watch({ until: "merged" }),
+        bot("success", 1),
+        noRemarks,
+      );
+      const running = evaluatePullRequestWatch(first.next, bot("pending", 1), noRemarks);
+      const done = evaluatePullRequestWatch(running.next, bot("success", 5), noRemarks);
+      assert.deepEqual([...running.changes, ...done.changes], []);
+    });
+  });
+
   // regression: #23712 required checks woke the agent early and the rest finishing never did
   it("wakes again when the other checks finish after the required ones passed", () => {
     const required = (name: string, status: PullRequestCheck["status"]) => ({
@@ -1150,6 +1250,26 @@ describe("evaluatePullRequestWatch", () => {
         [],
       );
     }
+  });
+
+  it("reports auto-merge the host cancelled between reads once, unless it is on again", () => {
+    const green = detail({ checks: [check("test", "success")], autoMergeEnabled: false });
+    const watching = evaluatePullRequestWatch(watch(), green, noRemarks).next;
+    const cancelled = {
+      ...green,
+      autoMergeCancellation: {
+        id: "first",
+        cancelledAt: "2026-10-02T12:10:00Z",
+        reason: "Base branch was modified",
+      },
+    };
+    const first = evaluatePullRequestWatch(watching, cancelled, noRemarks);
+    assert.deepEqual(first.changes, [
+      { kind: "auto-merge-cancelled", reason: "Base branch was modified" },
+    ]);
+    assert.deepEqual(evaluatePullRequestWatch(first.next, cancelled, noRemarks).changes, []);
+    const rearmed = { ...cancelled, autoMergeEnabled: true };
+    assert.deepEqual(evaluatePullRequestWatch(watching, rearmed, noRemarks).changes, []);
   });
 
   it("stays quiet when the queue lets go of a pull request by merging it", () => {

@@ -304,6 +304,10 @@ function watchesEqual(left: ThreadPullRequestWatch, right: ThreadPullRequestWatc
     left.conflicting === right.conflicting &&
     left.rebaseRequired === right.rebaseRequired &&
     left.mergeQueueRemovalId === right.mergeQueueRemovalId &&
+    left.autoMergeCancellationId === right.autoMergeCancellationId &&
+    left.passedThrough === right.passedThrough &&
+    left.repeatPasses === right.repeatPasses &&
+    left.answeredRequestAt === right.answeredRequestAt &&
     left.wakes === right.wakes &&
     left.awaitingBaseline === right.awaitingBaseline &&
     left.checksAwaitedSince === right.checksAwaitedSince &&

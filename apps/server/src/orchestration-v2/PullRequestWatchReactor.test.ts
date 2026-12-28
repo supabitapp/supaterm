@@ -616,7 +616,7 @@ it.layer(layerTest)("PullRequestWatchReactor", (it) => {
         branch: null,
         worktreePath: null,
       });
-      const watch = (on: boolean, id: string) =>
+      const watch = (on: boolean, id: string, until?: "merged") =>
         orchestrator.dispatch({
           type: "thread.pull-request.watch",
           commandId: CommandId.make(`pr-watch-told-${id}`),
@@ -625,11 +625,13 @@ it.layer(layerTest)("PullRequestWatchReactor", (it) => {
           repository: "supabitapp/supaterm",
           number: 12,
           watching: on,
+          ...(until !== undefined && { until }),
           link: { url: "https://github.com/supabitapp/supaterm/pull/12", source: "agent" },
         });
       yield* watch(true, "start");
 
       let headSha = "ad70160aaa";
+      let completedAt = "2026-10-02T12:00:00Z";
       const host = Layer.mergeAll(
         NodeServices.layer,
         NodeCrypto.layer,
@@ -648,6 +650,7 @@ it.layer(layerTest)("PullRequestWatchReactor", (it) => {
                 description: null,
                 url: null,
                 required: true,
+                completedAt,
               })),
             })),
           activity: () =>
@@ -700,6 +703,21 @@ it.layer(layerTest)("PullRequestWatchReactor", (it) => {
       yield* restarted.sweep;
       yield* worker.drain();
       assert.deepEqual(yield* summaries, ["#12: checks passed", "#12: checks passed"]);
+
+      // Editing the description reruns checks on the same head, and each rerun ends between sweeps.
+      const passesAfterRerun = (finishedAt: string) =>
+        Effect.gen(function* () {
+          completedAt = finishedAt;
+          yield* TestClock.adjust("10 minutes");
+          yield* restarted.sweep;
+          yield* worker.drain();
+          return (yield* summaries).length;
+        });
+      yield* watch(true, "wait-to-merge", "merged");
+      assert.equal(yield* passesAfterRerun("2026-10-02T12:20:00Z"), 3);
+      yield* watch(false, "stop-before-rerun");
+      yield* watch(true, "restart-after-rerun", "merged");
+      assert.equal(yield* passesAfterRerun("2026-10-02T12:30:00Z"), 4);
       yield* watch(false, "end");
     }),
   );

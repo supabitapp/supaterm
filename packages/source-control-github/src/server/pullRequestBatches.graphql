@@ -157,6 +157,9 @@ query PullRequestWatchFingerprint(
         @include(if: $mergeQueue) {
         filteredCount
       }
+      autoMergeCancellations: timelineItems(itemTypes: [AUTO_MERGE_DISABLED_EVENT]) {
+        filteredCount
+      }
     }
   }
 }
@@ -192,7 +195,16 @@ fragment WatchFields on PullRequest {
     nodes {
       commit {
         statusCheckRollup {
-          contexts {
+          # Rerunning a job in place leaves the counts as they were, but not when it finished.
+          contexts(first: 100) {
+            nodes {
+              ... on CheckRun {
+                completedAt
+              }
+              ... on StatusContext {
+                createdAt
+              }
+            }
             checkRunCountsByState {
               state
               count
