@@ -30,6 +30,8 @@ import type { EffectOutboxError } from "./EffectOutbox.ts";
 const OBSERVATION_MS = 30_000;
 const MAX_RECOVERY_WINDOW = 24;
 const BACKOFF_MS = 2_000;
+const MAX_UNCONFIRMED_RESET_MS = 5 * 60_000;
+const instanceAuthTypes = ["apiKey", "customEndpoint", "bedrock", "cloudProvider", "vertex"];
 
 type Pressure =
   | { readonly phase: "healthy" }
@@ -158,6 +160,7 @@ interface Job {
   ready: Deferred.Deferred<void>;
 }
 interface QuotaHold {
+  readonly fromWindow?: true;
   readonly model?: string | Pick<ServerProviderUsageWindow, "id" | "modelIds">;
   readonly probeUntil?: number;
   readonly candidateUntil?: number;
@@ -170,14 +173,12 @@ function quotaDeadline(hold: QuotaHold | undefined) {
   return Math.max(hold?.probeUntil ?? 0, hold?.reset ?? 0);
 }
 
+const loginFields = ["type", "email", "profileId", "workspaceId"] as const;
 function loginChanged(previous: ServerProvider["auth"], auth: ServerProvider["auth"]) {
-  return (
-    auth.status === "authenticated" &&
-    ((auth.type && previous.type && auth.type !== previous.type) ||
-      (auth.email && previous.email && auth.email !== previous.email) ||
-      (auth.profileId && previous.profileId && auth.profileId !== previous.profileId) ||
-      (auth.workspaceId && previous.workspaceId && auth.workspaceId !== previous.workspaceId))
-  );
+  if (auth.status !== "authenticated") return false;
+  if (!previous.endpointUnknown && !auth.endpointUnknown && auth.endpoint !== previous.endpoint)
+    return true;
+  return loginFields.some((key) => auth[key] && previous[key] && auth[key] !== previous[key]);
 }
 
 function checkedAt(provider: UsageReport) {
@@ -207,8 +208,13 @@ function updateLogin(account: Account, report: UsageReport) {
     if (account.pressure.phase !== "probing") account.pressure = { phase: "healthy" };
   }
   // A failed allowance probe can still confirm the email but omit the workspace.
-  account.login = { auth: switched ? auth : { ...previous?.auth, ...auth }, at };
+  const endpointUnknown = previous?.auth.endpointUnknown && auth.endpointUnknown;
+  const merged = !previous || switched ? auth : { ...previous.auth, ...auth, endpointUnknown };
+  account.login = { auth: merged, at };
 }
+
+const endpointCannotConfirmQuota = ({ auth, usageLimits: limits }: UsageReport) =>
+  auth.endpoint && limits?.unavailable?.reason === "unsupported" && !limits.windows.length;
 
 function reconcileQuota(
   hold: QuotaHold,
@@ -218,6 +224,14 @@ function reconcileQuota(
   const { model } = hold;
   let next: QuotaHold | undefined = hold;
   let confirmedAt = hold.at;
+  if (
+    model === undefined &&
+    !hold.fromWindow &&
+    hold.reset - hold.at > MAX_UNCONFIRMED_RESET_MS &&
+    reports.length > 0 &&
+    reports.every(endpointCannotConfirmQuota)
+  )
+    return { ...hold, reset: hold.at + BACKOFF_MS };
   for (const provider of reports) {
     const { auth, usageLimits } = provider;
     if (hold.auth && checkedAt(provider) > hold.at && loginChanged(hold.auth, auth)) return;
@@ -256,6 +270,7 @@ function reconcileQuota(
     }
     if (!Number.isFinite(reset) || (!confirmed && reset <= (next?.reset ?? 0))) continue;
     next = {
+      fromWindow: true,
       at: confirmedAt,
       auth,
       reset,
@@ -310,18 +325,13 @@ function limit(account: Account, now: number, until = now) {
 }
 
 function modelBlocked({ modelResets }: Account, model: string | undefined) {
-  return (
-    model &&
-    modelResets.size &&
-    (modelResets.has(model) ||
-      modelResets
-        .values()
-        .some(
-          ({ model: window }) =>
-            typeof window === "object" &&
-            (window.modelIds?.includes(model) ?? windowLimitsModel(window, model)),
-        ))
-  );
+  if (!model || !modelResets.size) return false;
+  if (modelResets.has(model)) return true;
+  for (const { model: window } of modelResets.values()) {
+    if (typeof window !== "object") continue;
+    if (window.modelIds?.includes(model) ?? windowLimitsModel(window, model)) return true;
+  }
+  return false;
 }
 
 function nextJob(account: Account, waiting: ReadonlySet<string>) {
@@ -411,11 +421,12 @@ const make = Effect.gen(function* () {
     // The driver can confirm a new login before registry enrichment finishes.
     const provider = yield* instance.snapshot.getSnapshot;
     const known = knownAccounts.get(instance);
+    const previous = known ? accounts.get(known) : undefined;
     let { auth } = provider;
-    // A failed probe omits the auth type. Keep the last known override for
-    // this instance so a missing API key classification cannot bypass a retry.
-    if (auth.status === "unknown" && !auth.type) {
-      if (known) return { key: known, provider };
+    const unclassified = auth.status === "unknown" && !auth.type && !auth.endpoint;
+    const unread = auth.endpointUnknown && auth.type === previous?.login?.auth.type;
+    if (known && (unread || unclassified)) return { key: known, provider };
+    if (unclassified) {
       // Cached auth can route a startup check, but cannot confirm who sent a live retry.
       auth =
         cached?.auth ??
@@ -423,16 +434,12 @@ const make = Effect.gen(function* () {
         auth;
     }
     const key =
-      auth.type !== "apiKey" &&
-      auth.type !== "customEndpoint" &&
-      auth.type !== "bedrock" &&
-      auth.type !== "cloudProvider" &&
-      auth.type !== "vertex" &&
+      !auth.endpoint &&
+      !instanceAuthTypes.includes(auth.type ?? "") &&
       (auth.status === "unknown" || auth.email || auth.workspaceId || auth.profileId)
         ? shared
         : individual;
-    const previous = known && known !== key ? accounts.get(known) : undefined;
-    if (previous && !previous.login) {
+    if (known !== key && previous && !previous.login) {
       // First discovery can move this instance between API key and subscription queues.
       const account = accountFor(key);
       if (previous.quota && (!account.quota || previous.quota.reset > account.quota.reset))
