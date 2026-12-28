@@ -430,7 +430,11 @@ export function resolvePullRequestMenuActions(input: {
   const singleMergeable = !queued && input.canMergeSinglePullRequest;
   return {
     showsDraftToggle: can("draft") || (primaryAction !== "ready" && can("ready")),
-    showsMergeNow: singleMergeable && primaryAction !== "merge" && can("merge"),
+    showsMergeNow:
+      singleMergeable &&
+      primaryAction !== "merge" &&
+      !detail?.unresolvedThreadsBlockMerge &&
+      can("merge"),
     showsAutoMerge:
       singleMergeable && primaryAction !== "enable-auto-merge" && can("enable-auto-merge"),
     showsDisableAutoMerge: can("disable-auto-merge"),

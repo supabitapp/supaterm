@@ -2099,6 +2099,121 @@ describe("ClaudeAdapter approvals, permissions & settings restrictions", () => {
     ]);
   });
 
+  it.effect("asks for the user only while a call Claude Code blocked still stands", () =>
+    Effect.gen(function* () {
+      const block = [
+        F.assistantToolUse({ id: "deploy", name: "Bash", input: { command: "deploy" } }),
+        F.permissionDenied("Bash", "deploy", "Deploys to production"),
+        F.toolResult({ toolUseId: "deploy", content: "Denied.", isError: true }),
+      ];
+      const call = (name: string, input: Record<string, unknown>, isError = false) => [
+        F.assistantToolUse({ id: "next", name, input }),
+        F.toolResult({ toolUseId: "next", content: "Result.", isError }),
+      ];
+      const outcome = Effect.fnUntraced(function* (h: ClaudeHarness, terminals = 1) {
+        const terminal = yield* h.awaitTerminal(terminals);
+        const notices = new Map(
+          h.harness
+            .eventsOf("turn_item.updated")
+            .flatMap(({ turnItem }) =>
+              turnItem.type === "system_notice" ? [[turnItem.id, turnItem.level]] : [],
+            ),
+        );
+        assert(terminal.status === "completed");
+        const asks = terminal.permissionDenied === true;
+        return `${asks ? "asks" : "done"}: ${[...notices.values()].join(", ")}`;
+      });
+
+      const send = "mcp__supaterm__send_to_user";
+      for (const [next, expected] of [
+        [call(send, { message: "Blocked." }), "asks: warning"],
+        [call("Bash", { command: "verify" }), "done: info"],
+        [call("Bash", { command: "verify" }, true), "asks: warning"],
+      ] as const) {
+        yield* Effect.scoped(
+          Effect.gen(function* () {
+            const h = yield* makeClaudeHarness();
+            yield* h.startTurn("Deploy it.");
+            yield* h.claude.emitAll([...block, ...next, F.result()]);
+            assert.equal(yield* outcome(h), expected);
+          }),
+        );
+      }
+
+      for (const blockedAgain of [false, true]) {
+        yield* Effect.scoped(
+          Effect.gen(function* () {
+            const h = yield* makeClaudeHarness();
+            const turn = yield* h.startTurn("Deploy it.");
+            for (const frame of block) yield* h.claude.emitAndWait(frame);
+            yield* h.steerTurn(turn, "Skip the deploy.");
+            yield* h.claude.emitAll([
+              ...(blockedAgain ? block : [F.commandLifecycle(h.claude.promptUuid(1), "started")]),
+              F.result({ userMessageUuid: h.claude.promptUuid(1) }),
+            ]);
+            assert.equal(yield* outcome(h), blockedAgain ? "asks: warning" : "done: info");
+          }),
+        );
+      }
+
+      yield* Effect.scoped(
+        Effect.gen(function* () {
+          let failOffer = false;
+          const h = yield* makeClaudeHarness({
+            query: {
+              onOffer: () =>
+                failOffer ? Effect.fail(claudeRunnerError("offer", "rejected offer")) : Effect.void,
+            },
+          });
+          const turn = yield* h.startTurn("Deploy it.");
+          for (const frame of block) yield* h.claude.emitAndWait(frame);
+          failOffer = true;
+          yield* Effect.flip(h.steerTurn(turn, "Skip the deploy."));
+          yield* h.claude.emitAll([F.result()]);
+          assert.equal(yield* outcome(h), "asks: warning");
+        }),
+      );
+
+      yield* Effect.scoped(
+        Effect.gen(function* () {
+          const h = yield* makeClaudeHarness();
+          yield* h.startTurn("Run the build in the background.");
+          yield* h.claude.emitAll([wakeTaskStarted, turnOneResult]);
+          yield* h.awaitTerminal(1);
+          yield* h.claude.emitAll([wakeNotification, wakeTurnInit, block[0]!]);
+          yield* h.awaitContinuation(1);
+          yield* h.startTurn("What is the status?", { providerTurnOrdinal: 2 });
+          yield* h.claude.emitAll([
+            block[1]!,
+            F.result({ userMessageUuid: h.claude.promptUuid(1) }),
+          ]);
+          assert.equal(yield* outcome(h, 2), "done: ");
+        }),
+      );
+
+      yield* Effect.scoped(
+        Effect.gen(function* () {
+          const h = yield* makeClaudeHarness();
+          yield* h.startTurn("Run the build in the background.");
+          yield* h.claude.emitAll([wakeTaskStarted, turnOneResult]);
+          yield* h.awaitTerminal(1);
+          yield* h.claude.emitAndWait(F.permissionDenied("Bash", "agent-deploy", "No", "agent"));
+          const notice = yield* h.harness.awaitEventOf(
+            "turn_item.updated",
+            ({ turnItem }) => turnItem.type === "system_notice",
+          );
+          assert.isTrue(notice.sessionScoped);
+          yield* h.claude.emitAndWait(F.permissionDenied("Bash", "agent-retry", "No", "agent"));
+          yield* h.claude.emitAll([wakeNotification, wakeTurnInit, ...block]);
+          yield* h.awaitContinuation(1);
+          yield* h.startWakeTurn("Background task completed.", { providerTurnOrdinal: 2 });
+          yield* h.claude.emitAll([wakeAssistant, wakeResult]);
+          assert.equal(yield* outcome(h, 2), "asks: info, warning");
+        }),
+      );
+    }).pipe(Effect.provide(layerAdapterTest)),
+  );
+
   it.effect("Auto-accept edits asks before a Bash command instead of allowing it", () =>
     Effect.gen(function* () {
       const h = yield* makeClaudeHarness({ runtimePolicy: { runtimeMode: "auto-accept-edits" } });

@@ -312,7 +312,8 @@ export function useComposerSend(input: ComposerSendInput) {
   const setComposerDraftPrompt = useComposerDraftStore((store) => store.setPrompt);
   const clearComposerDraftContent = useComposerDraftStore((store) => store.clearComposerContent);
   const [awaitingLayoutFor, setAwaitingLayoutFor] = useState<string | null>(null);
-  const { sendInFlight: sendInFlightRef } = draftSendState(routeThreadKey);
+  const { sendInFlight: sendInFlightRef, checkingDestination: checkingDestinationRef } =
+    draftSendState(routeThreadKey);
   // A send awaits its approval declines, so it reads the approvals pending by then.
   const pendingApprovalsRef = useRef(pendingApprovals);
   const respondingRequestIdsRef = useRef(respondingRequestIds);
@@ -365,12 +366,14 @@ export function useComposerSend(input: ComposerSendInput) {
     const fanoutSelectionsAtom = draftFanoutSelectionsAtom(routeThreadKey);
     const fanoutSelections = appAtomRegistry.get(fanoutSelectionsAtom);
     sendInFlightRef.current = true;
+    checkingDestinationRef.current = true;
     const result = await pending
       .catch((error: unknown) => {
         finishWatching();
         return Promise.reject(error);
       })
       .finally(() => {
+        checkingDestinationRef.current = false;
         sendInFlightRef.current = false;
       });
     const watchedStatus = finishWatching();

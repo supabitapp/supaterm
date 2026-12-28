@@ -8143,7 +8143,6 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
           return Deferred.succeed(changed, undefined);
         });
         const absorbedWakes = yield* Ref.make(new Set<string>());
-        const capturedPlanToolUseIds = new Set<string>();
         // /clear or a start-up retry moves a live process to a new native session id; keep the
         // old -> current mapping so stale snapshots and racing calls still resolve to it.
         const clearedNativeSessions = new Map<string, string>();
@@ -15187,9 +15186,7 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
             const toolName = findToolCall(context, toolResult.tool_use_id)?.toolName ?? "";
             if (
               batch !== undefined &&
-              // Supaterm declines a plan it captured to end the turn, but the plan is what the turn was for.
-              (capturedPlanToolUseIds.delete(toolResult.tool_use_id) ||
-                !isClaudeToolResultError(toolResult)) &&
+              !isClaudeToolResultError(toolResult) &&
               !CLAUDE_BOOKKEEPING_TOOL_NAMES.has(toolName)
             ) {
               passClaudeBlockedCalls(context, batch);

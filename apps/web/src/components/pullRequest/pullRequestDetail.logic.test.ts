@@ -1106,6 +1106,9 @@ describe("pull request menu actions", () => {
       showsMergeNow: true,
       showsAutoMerge: false,
     });
+    expect(
+      menu(detail({ unresolvedThreadsBlockMerge: true }), "enable-auto-merge").showsMergeNow,
+    ).toBe(false);
     expect(menu(detail({ isDraft: true }), "ready").showsDraftToggle).toBe(false);
   });
 

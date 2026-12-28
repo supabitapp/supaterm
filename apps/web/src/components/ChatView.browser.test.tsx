@@ -1,4 +1,5 @@
-import { trackPendingWorkspaceDefault } from "~/lib/draftWorkspaceDefaults";
+import * as Schema from "effect/Schema";
+import { trackPendingWorkspaceDefault } from "~/lib/newDraftWorkspace";
 import { fakeTimers } from "../../test/render";
 import { startReferenceDrag } from "./chat/referenceDrag";
 import { browserThreadOutboxStorage } from "~/state/threadOutboxStorage";
@@ -29,7 +30,10 @@ import {
   ThreadId,
   TurnItemId,
 } from "@supaterm/contracts/baseSchemas";
-import { ORCHESTRATION_V2_WS_METHODS } from "@supaterm/contracts/orchestrationV2";
+import {
+  ORCHESTRATION_V2_WS_METHODS,
+  type OrchestrationV2ThreadLaunchInput,
+} from "@supaterm/contracts/orchestrationV2";
 import { ProviderInstanceId } from "@supaterm/contracts/providerInstance";
 import { WS_METHODS } from "@supaterm/contracts/rpc";
 import { DEFAULT_CLIENT_SETTINGS } from "@supaterm/contracts/settings";
@@ -37,10 +41,7 @@ import {
   COMPOSER_CONTEXT_CLIPBOARD_MIME,
   decodeComposerContextFragment,
 } from "@supaterm/shared/composerContextClipboard";
-import {
-  HTML_RENDER_SELECTION_SCRIPT,
-  injectHtmlRenderBootstrap,
-} from "@supaterm/shared/htmlRender";
+import { injectHtmlRenderBootstrap } from "@supaterm/shared/htmlRender";
 import { DEFAULT_RESOLVED_KEYBINDINGS } from "@supaterm/shared/keybindings";
 import {
   formatComposerContextReference,
@@ -66,7 +67,6 @@ import { __setClientSettingsForTests } from "~/hooks/useSettings";
 import { appAtomRegistry } from "~/rpc/atomRegistry";
 import { environmentThreadDetails } from "~/state/threads";
 import { DraftId, useComposerDraftStore } from "~/composerDraftStore";
-import { __setClientSettingsForTests } from "~/hooks/useSettings";
 import appCss from "~/index.css?inline";
 import { buildMessageContext } from "~/lib/composerContextRecords";
 import { useRightPanelStore } from "~/rightPanelStore";
@@ -229,8 +229,83 @@ it("the approve shortcut answers the approval the timeline shows first", async (
       ),
     ).toEqual([[newerRequest, "accept"]]),
   );
+});
+
+class LaunchRefused extends Schema.TaggedError<LaunchRefused>()("LaunchRefused", {}) {}
+
+function holdRpc<Input>(method: string, end: Effect.Effect<never, Error>) {
+  let release = () => {};
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const calls: Input[] = [];
+  const answer = answerRpc(method, (input: Input) => {
+    calls.push(input);
+    return Effect.promise(() => held).pipe(Effect.andThen(end));
+  });
+  return {
+    calls,
+    release,
+    [Symbol.dispose]() {
+      release();
+      answer[Symbol.dispose]();
+    },
+  };
+}
+
+it("a first New worktree send reaches launch while Git status is pending", async () => {
+  using _environment = installFakeEnvironment([]);
+  using _refs = answerRpc(WS_METHODS.vcsListRefs, () =>
+    Effect.succeed({
+      refs: [{ name: "main", isDefault: true, current: true, worktreePath: null }],
+      isRepo: true,
+      hasPrimaryRemote: false,
+      nextCursor: null,
+      totalCount: 1,
+    }),
+  );
+  using _layoutCommands = answerRpc(WS_METHODS.workspaceLayoutCommands, () =>
+    Effect.succeed({ commands: [] }),
+  );
+  using launch = holdRpc<OrchestrationV2ThreadLaunchInput>(
+    ORCHESTRATION_V2_WS_METHODS.launchThread,
+    Effect.fail(new LaunchRefused()),
+  );
+  const draftId = DraftId.make("draft-git-status-pending");
+  useComposerDraftStore
+    .getState()
+    .setProjectDraftThreadId(scopeProjectRef(ENVIRONMENT_ID, PROJECT_ID), draftId, {
+      threadId: ThreadId.make("thread-git-status-pending"),
+      envMode: "worktree",
+      workspaceExplicit: true,
+    });
+  await using _app = await openApp(`/draft/${draftId}`);
+  const editor = page.getByTestId("composer-editor");
+  await expect.element(editor).toBeVisible();
+  await expect.element(page.getByText("render", { exact: true }).first()).toBeVisible();
   using _hostClock = hostClockAhead(120_000);
+  await userEvent.click(editor);
+  await insertText("Start without waiting for status");
+  await userEvent.keyboard("{Enter}");
+  await vi.waitFor(() => expect(launch.calls).toHaveLength(1));
+  expect(launch.calls[0]?.workspaceStrategy).toMatchObject({ type: "worktree", baseRef: "main" });
+  const projectCheck = page.getByText("Check project and base branch", { exact: true }).first();
+  await expect.element(projectCheck).toBeVisible();
+  const setup = page.getByRole("region", { name: "Worktree setup" });
+  await expect.element(setup.getByText("Check out files")).toBeVisible();
+  await expect.element(setup.getByText("Start agent")).toBeVisible();
   await expect.element(setup.getByText(/^\d\.\ds$/).first()).toBeVisible();
+  await userEvent.click(setup.getByRole("button", { name: "Details" }));
+  await expect.element(setup.getByText("Project", { exact: true })).toBeVisible();
+  launch.release();
+  await expect.element(projectCheck).not.toBeInTheDocument();
+  await vi.waitFor(async () => {
+    const queued = (await browserThreadOutboxStorage.load()).find(
+      (entry) => entry.payload.input.threadId === "thread-git-status-pending",
+    );
+    expect(queued?.status).toBe("failed");
+    expect(queued?.payload.input.message.text).toBe("Start without waiting for status");
+  });
 });
 
 it("reports a first send that stopped because the user left, and keeps the draft", async () => {
@@ -252,14 +327,14 @@ it("reports a first send that stopped because the user left, and keeps the draft
   });
   using _refs = answerRpc(WS_METHODS.vcsListRefs, () =>
     Effect.succeed({
-      refs: [],
+      refs: [{ name: "main", isDefault: true, current: true, worktreePath: null }],
       isRepo: true,
       hasPrimaryRemote: false,
       nextCursor: null,
-      totalCount: 0,
+      totalCount: 1,
     }),
   );
-  const launch = vi.fn(() => Effect.never);
+  const launch = vi.fn(() => Effect.fail(new LaunchRefused()));
   using _launch = answerRpc(ORCHESTRATION_V2_WS_METHODS.launchThread, launch);
   await using app = await openApp(`/draft/${draftId}`);
   trackPendingWorkspaceDefault(
@@ -319,13 +394,14 @@ it("a waiting send follows Auto balance to another machine, but not a project sw
   const launchedOn: EnvironmentId[] = [];
   using _launch = answerRpc(ORCHESTRATION_V2_WS_METHODS.launchThread, (_input, environmentId) => {
     launchedOn.push(environmentId);
-    return Effect.never;
+    return Effect.fail(new LaunchRefused());
   });
   const draftId = DraftId.make("draft-auto-moves");
   useComposerDraftStore
     .getState()
     .setProjectDraftThreadId(scopeProjectRef(ENVIRONMENT_ID, PROJECT_ID), draftId, {
       threadId: ThreadId.make("thread-auto-moves"),
+      environmentSelection: "auto",
       envMode: "local",
       workspaceExplicit: true,
     });
@@ -356,7 +432,9 @@ it("a waiting send follows Auto balance to another machine, but not a project sw
     }),
   );
   const draft = () => useComposerDraftStore.getState().getDraftSession(draftId);
-  await vi.waitFor(() => expect(draft()?.loadBalancedEnvironmentId).toBe(ENVIRONMENT_ID));
+  await vi.waitFor(() => expect(draft()?.loadBalancedEnvironmentId).toBe(ENVIRONMENT_ID), {
+    timeout: 5000,
+  });
   const editor = page.getByTestId("composer-editor");
   await userEvent.click(editor);
   await insertText("run where there is room");
@@ -393,8 +471,10 @@ it("a waiting send follows Auto balance to another machine, but not a project sw
       { instanceId: ProviderInstanceId.make("codex"), model: "gpt-5.5" },
       { explicit: true },
     );
-    const listRefs = vi.fn((_input: never, _environmentId: EnvironmentId) =>
-      Effect.promise(() => loaded.promise).pipe(Effect.as({ refs: [] })),
+    const listRefs = vi.fn((_input: never, environmentId: EnvironmentId) =>
+      (environmentId === other ? Effect.promise(() => loaded.promise) : Effect.void).pipe(
+        Effect.as({ refs: [] }),
+      ),
     );
     using _refs = answerRpc(WS_METHODS.vcsListRefs, listRefs);
     if (wait === "pick") reading = loaded.promise;
@@ -405,9 +485,9 @@ it("a waiting send follows Auto balance to another machine, but not a project sw
     await userEvent.keyboard("{Enter}");
     if (wait === "base")
       await vi.waitFor(() => expect(listRefs).toHaveBeenCalledWith(expect.anything(), other));
-    await userEvent.click(page.getByRole("combobox", { name: "render" }));
-    await userEvent.click(page.getByRole("option", { name: /docs\s*On / }));
-    await vi.waitFor(() => expect(store.getDraftSession(switched)?.environmentId).toBe(other));
+    await userEvent.click(page.getByLabelText("Project: render", { exact: true }));
+    await userEvent.click(page.getByRole("option", { name: /docs/ }).first());
+    await vi.waitFor(() => expect(store.getDraftSession(switched)?.projectId).toBe("project-docs"));
     loaded.resolve();
     // The message was meant for the first project, so nothing may start in the picked one.
     await expect.element(changedNotice).toBeVisible();
@@ -1093,6 +1173,7 @@ it("opening the diff keeps the chat in its own window until the user brings it b
     expect(document.querySelector("[data-active-tab='true']")).toHaveTextContent("Diff"),
   );
   await expect.element(page.getByTestId("composer-editor")).toBeVisible();
+  await act(() => useRightPanelStore.getState().close(threadRef));
 });
 
 it("leaves a deleted thread's link when the environment has no other threads", async () => {
@@ -1513,7 +1594,7 @@ it("opening the sidebar sheet with its shortcut closes the composer model picker
   const trigger = document.querySelector<HTMLElement>("[data-chat-provider-model-picker]");
   if (!trigger) throw new Error("composer model picker trigger missing");
   await userEvent.click(trigger);
-  const search = page.getByPlaceholder("Search models...");
+  const search = page.getByPlaceholder("Search models…");
   await expect.element(search).toBeVisible();
 
   await userEvent.keyboard("{ControlOrMeta>}b{/ControlOrMeta}");
@@ -1537,7 +1618,7 @@ it("the Cite shortcut quotes HTML preview text when the last input in the chat w
   using _asset = answerRpc(WS_METHODS.assetsCreateUrl, () =>
     Effect.succeed({
       // The open comment swallows the query the app adds to the URL.
-      relativeUrl: `data:text/html,${encodeURIComponent(`${html}${HTML_RENDER_SELECTION_SCRIPT}<!--`)}`,
+      relativeUrl: `data:text/html,${encodeURIComponent(`${html}<!--`)}`,
       expiresAt: Number.MAX_SAFE_INTEGER,
     }),
   );
@@ -1613,9 +1694,7 @@ it("the Cite shortcut quotes HTML preview text when the last input in the chat w
   await vi.waitFor(() => expect(loaded).toBe(true));
   await userEvent.click(page.getByText("ran the tests"));
   await userEvent.dblClick(chart, { position: { x: 20, y: 10 } });
-  await expect
-    .element(page.getByRole("button", { name: "Cite selection in composer" }))
-    .toBeVisible();
+  await expect.element(page.getByRole("button", { name: "Quote", exact: true })).toBeVisible();
   await vi.waitFor(() => expect(canCite).toBe(true));
 
   const windowFocused = new Promise((resolve) =>

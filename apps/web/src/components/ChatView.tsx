@@ -1087,8 +1087,11 @@ function ChatViewContent(props: ChatViewProps) {
   const [scrollToEndClearance, setScrollToEndClearance] = useState(0);
   const [timelineOverflows, setTimelineOverflows] = useState(false);
   const fanoutSelectionsAtom = draftFanoutSelectionsAtom(routeThreadKey);
-  const { sendInFlight: sendInFlightRef } = draftSendState(routeThreadKey);
-  const isSendInFlightStable = useStableCallback(() => sendInFlightRef.current);
+  const { sendInFlight: sendInFlightRef, checkingDestination: checkingDestinationRef } =
+    draftSendState(routeThreadKey);
+  const isSendInFlightStable = useStableCallback(
+    () => sendInFlightRef.current && !checkingDestinationRef.current,
+  );
   const multipleModelSelections = useAtomValue(fanoutSelectionsAtom);
   const setMultipleModelSelections = (
     selections: SetStateAction<ReadonlyArray<ModelSelection> | null>,

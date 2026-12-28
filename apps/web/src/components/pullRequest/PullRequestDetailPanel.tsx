@@ -1760,7 +1760,7 @@ export function PullRequestDetailPanel({
               <PullRequestPrimaryAction
                 mergeBlockedReason={
                   mergeBlockedReason ??
-                  (detail.unresolvedThreadsBlockMerge
+                  (primaryAction === "merge" && detail.unresolvedThreadsBlockMerge
                     ? gt`Resolve all threads before merging`
                     : null)
                 }

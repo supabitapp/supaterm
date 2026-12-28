@@ -54,11 +54,17 @@ import { formatInlineContextReference } from "@supaterm/client-runtime/composer-
 export const draftFanoutSelectionsAtom = Atom.family((_routeKey: string) =>
   Atom.make<ReadonlyArray<ModelSelection> | null>(null).pipe(Atom.keepAlive),
 );
-const draftSendStateByRouteKey = new Map<string, { readonly sendInFlight: { current: boolean } }>();
+const draftSendStateByRouteKey = new Map<
+  string,
+  {
+    readonly sendInFlight: { current: boolean };
+    readonly checkingDestination: { current: boolean };
+  }
+>();
 export function draftSendState(routeKey: string) {
   let state = draftSendStateByRouteKey.get(routeKey);
   if (!state) {
-    state = { sendInFlight: { current: false } };
+    state = { sendInFlight: { current: false }, checkingDestination: { current: false } };
     draftSendStateByRouteKey.set(routeKey, state);
   }
   return state;
