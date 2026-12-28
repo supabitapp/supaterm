@@ -466,6 +466,7 @@ it.layer(NodeServices.layer)("build-desktop-artifact", (it) => {
       });
       assert.deepStrictEqual(mac.dmg, {
         title: "Supaterm",
+        format: "ULMO",
         background: "dmg/dmg-background-latest.png",
         window: { width: 640, height: 432 },
         contents: [
