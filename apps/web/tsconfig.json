@@ -8,6 +8,7 @@
     "jsx": "react-jsx",
     "lib": [
       "ES2023",
+      "ES2024.String",
       "ES2024.Promise",
       "ES2024.Collection",
       "ESNext.Disposable",

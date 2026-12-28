@@ -1,3 +1,4 @@
+import type { OrchestrationV2Run } from "@supaterm/contracts/orchestrationV2";
 import { McpServerIconsProvider } from "./McpServerIconsContext";
 import type { ProviderMentionSkill } from "@supaterm/client-runtime/providerSkills";
 import type { SideThreadOpenIntent } from "@supaterm/client-runtime/side-thread";
@@ -161,6 +162,7 @@ import {
   TIMELINE_MINIMAP_TARGET_OFFSET,
   resolveWorktreeSetupLabel,
   timelineRowHistoryEndOrdinal,
+  timelineEntryRunId,
 } from "./MessagesTimeline.logic";
 import { worktreeSetupAgentStarted } from "@supaterm/client-runtime/worktree-setup";
 import type { ThreadFindMatch } from "./threadFind";
@@ -365,7 +367,7 @@ interface MessagesTimelineProps {
   timestampFormat: TimestampFormat;
   workspaceRoot: string | undefined;
   skills?: ReadonlyArray<ProviderMentionSkill>;
-  runs: ReadonlyArray<HandoffTimelineRun>;
+  runs: ReadonlyArray<OrchestrationV2Run>;
   anchorMessageId: MessageId | null;
   onAnchorReady: (messageId: MessageId, anchorIndex: number) => void;
   onAnchorSizeChanged: (messageId: MessageId, size: number) => void;
@@ -636,43 +638,43 @@ const ConversationTimeline = memo(function ConversationTimeline({
     return { size: state.sizeAtIndex(index), element: state.elementAtIndex(index) };
   };
 
-  const preserveDisclosurePosition = (
-    anchorKey: string,
-    collapsed = false,
-    resizingKey = anchorKey,
-    pauseLiveFollow = false,
-  ) => {
-    const pending = disclosureSettleRef.current;
-    pending?.cancel();
-    // Rows streamed in while the row resizes push the end away, so the toggle-time
-    // position decides whether a close returns to the live edge.
-    const followingEnd =
-      pending?.followingEnd === true ||
-      resolveTimelineIsAtEnd(listRef.current?.getState()) === true;
-    const cancel = waitForDisclosureSettle(
-      () => measureTimelineRow(resizingKey),
-      () => {
-        disclosureSettleRef.current = null;
-        if (!collapsed) return;
-        const list = listRef.current;
-        let atEnd = resolveTimelineIsAtEnd(list?.getState()) === true;
-        if (!atEnd && followingEnd && endFollowAllowedRef.current && list) {
-          void list.scrollToEnd({ animated: false });
-          atEnd = true;
-        }
-        if (atEnd) onToolOutputCollapsedAtEnd?.();
-      },
-    );
-    disclosureSettleRef.current = { cancel, followingEnd };
-    const list = listRef.current;
-    // An anchor ends end-follow until the reader scrolls, so a streaming turn keeps the live end.
-    if (!list || (!pauseLiveFollow && isWorking && list.getState().isFollowingEnd)) return;
-    // A close at the live edge settles back at the end; an anchor would fight
-    // the shrinking end on every frame of the way there.
-    if (collapsed && followingEnd && endFollowAllowedRef.current) return;
-    list.cancelScroll();
-    list.anchorVisibleContent({ key: anchorKey });
-  };
+  const preserveDisclosurePosition = useStableCallback(
+    (anchorKey: string, collapsed = false, resizingKey = anchorKey, pauseLiveFollow = false) => {
+      const pending = disclosureSettleRef.current;
+      pending?.cancel();
+      // Rows streamed in while the row resizes push the end away, so the toggle-time
+      // position decides whether a close returns to the live edge.
+      const followingEnd =
+        pending?.followingEnd === true ||
+        resolveTimelineIsAtEnd(listRef.current?.getState()) === true;
+      const cancel = waitForDisclosureSettle(
+        () => measureTimelineRow(resizingKey),
+        () => {
+          disclosureSettleRef.current = null;
+          if (!collapsed) return;
+          const list = listRef.current;
+          let atEnd = resolveTimelineIsAtEnd(list?.getState()) === true;
+          if (!atEnd && followingEnd && endFollowAllowedRef.current && list) {
+            void list.scrollToEnd({ animated: false });
+            atEnd = true;
+          }
+          if (atEnd) onToolOutputCollapsedAtEnd?.();
+        },
+      );
+      disclosureSettleRef.current = { cancel, followingEnd };
+      const list = listRef.current;
+      // An anchor ends end-follow until the reader scrolls, so a streaming turn keeps the live end.
+      if (!list || (!pauseLiveFollow && isWorking && list.getState().isFollowingEnd)) return;
+      // A close at the live edge settles back at the end; an anchor would fight
+      // the shrinking end on every frame of the way there.
+      if (collapsed && followingEnd && endFollowAllowedRef.current) return;
+      list.cancelScroll();
+      list.anchorVisibleContent({ key: anchorKey });
+    },
+  );
+  const onToggleWorkEntry = useStableCallback((anchorKey: string) => {
+    preserveDisclosurePosition(anchorKey, true);
+  });
   const onDisclosureToggle: TimelineDisclosureToggle = (target, closing) => {
     if (!(target instanceof Element)) return;
     const rowId = target.closest<HTMLElement>("[data-timeline-row-id]")?.dataset.timelineRowId;
@@ -716,6 +718,10 @@ const ConversationTimeline = memo(function ConversationTimeline({
     setRunFolds((folds) => runFoldsAfterLatestRunChange(folds, previous, latestRun));
   }, [latestRun, listIdentityKey]);
 
+  // Find shows Zen as `hideAll`, but Zen ignores this toggle either way.
+  const foldBackgroundUpdates = useClientSettings(
+    (settings) => settings.foldBackgroundUpdates && settings.toolCallVisibility !== "zen",
+  );
   const screenReaderAnnouncements = useClientSettings(
     (settings) => settings.screenReaderAnnouncements,
   );
@@ -802,10 +808,20 @@ const ConversationTimeline = memo(function ConversationTimeline({
   const pendingApprovalRequestIds = new Set(
     pendingApprovals.filter(isVisiblePendingApproval).map((approval) => approval.requestId),
   );
+  // The finished run the loaded history starts inside. A folded run's anchor is its start.
+  const firstWork = timelineEntries.find((entry) => timelineEntryRunId(entry) !== null);
+  const cutOffRunId =
+    historyControls?.hasMoreHistory &&
+    firstWork !== undefined &&
+    !(firstWork.kind === "work" && firstWork.entry.projectedItem?.item.deferredWork)
+      ? timelineEntryRunId(firstWork)
+      : null;
+  const cutOffRun = runsProp.find((run) => run.id === cutOffRunId && run.completedAt !== null);
   const rawRows = useIncrementalTimelineRows(`${listIdentityKey}\0${workspaceRoot ?? ""}`, {
     timelineEntries,
     pendingApprovalRequestIds,
     latestRun,
+    cutOffRun,
     runningRunId,
     expandedRunIds,
     subagentRequests,
@@ -821,6 +837,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
     availableRevertTurnCounts,
     worktreeSetup,
     toolCallVisibility,
+    foldBackgroundUpdates,
     revealedMessageId: citationRequest?.citation.messageId ?? null,
     jumpMessageId: messageJump?.messageId ?? null,
   });
@@ -1265,6 +1282,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
   const measuredLaneWidthRef = useRef<string | null>(null);
   // A stable ref, so rows keep one observer across streamed renders.
   const observeLaneWidth = useStableCallback((lane: HTMLDivElement | null) => {
+    laneProbeRef.current = lane;
     const frame = lane?.parentElement;
     if (!lane || !frame) return;
     return observeResize([frame, lane], () => {
@@ -1274,7 +1292,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
       if (widths === measuredLaneWidthRef.current) return;
       measuredLaneWidthRef.current = widths;
       const viewportElement = lane.closest<HTMLElement>("[data-assistant-citation-viewport]");
-      if (viewportElement) measureTimelineGutter(viewportElement);
+      if (viewportElement) measureTimelineGutter(viewportElement, lane);
     });
   });
   const attachTimelineViewportElement = (viewportElement: HTMLDivElement | null) => {
@@ -1341,8 +1359,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
     onToggleTurnFold,
     onToggleAttemptFold,
     onToggleWorkGroup,
-    onToggleWorkEntry: (anchorKey, collapsed) =>
-      preserveDisclosurePosition(anchorKey, collapsed, anchorKey, true),
+    onToggleWorkEntry,
     onCancelWorktreeSetup: onCancelWorktreeSetup ?? null,
     retryableWorkspacePreparationRunIds,
     onRetryWorkspacePreparation: onRetryWorkspacePreparation ?? null,
@@ -1523,6 +1540,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
     isWorking,
     runlessWorkActive,
     toolCallVisibility,
+    foldBackgroundUpdates,
     rows,
     contentInsetEndAdjustment,
   });
@@ -1634,7 +1652,6 @@ const ConversationTimeline = memo(function ConversationTimeline({
         onEndedCapture={(event) => onAudioPlaybackChange(item.id, event)}
       >
         <div
-          ref={observeLaneWidth}
           // An HTML preview can run wider than this lane, which stays the chat column's width.
           className={cn("chat-content-lane", item.kind !== "html-render" && "overflow-x-clip")}
           data-timeline-root="true"
@@ -1650,7 +1667,6 @@ const ConversationTimeline = memo(function ConversationTimeline({
   );
   const listExtraData = {
     identity: listIdentityKey,
-    rowCount: rows.length,
     sharedState,
     gapRowsKey,
   };
@@ -1660,6 +1676,13 @@ const ConversationTimeline = memo(function ConversationTimeline({
       onGrow={onFooterGrow}
       status={footerStatus}
     >
+      {/* Zero-height probe inside the scroll container observes width changes without firing on streamed line wraps. */}
+      <div
+        className="messages-timeline-row-frame pointer-events-none h-0 overflow-hidden"
+        aria-hidden="true"
+      >
+        <div ref={observeLaneWidth} className="chat-content-lane h-0" />
+      </div>
       <TimelineHistoryGaps gaps={rowGaps} rowId={null} onLoad={onLoadGap} />
       {footer}
       {unmatchedPendingApprovals.length > 0 ? (
@@ -2124,6 +2147,7 @@ function WorktreeSetupTimelineRow({
     <TimelineRowExit exiting={row.exiting === true}>
       <div className="pb-2">
         <WorktreeSetupCard
+          environmentId={ctx.activeThreadEnvironmentId}
           environmentId={ctx.activeThreadEnvironmentId}
           snapshot={row.snapshot}
           projectRoot={ctx.workspaceRoot}

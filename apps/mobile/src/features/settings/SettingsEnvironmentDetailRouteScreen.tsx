@@ -1,6 +1,11 @@
 import { View } from "react-native";
+import { providerUpdateCheckFailed } from "@supaterm/client-runtime/provider-update";
 import { errorDisplayMessage } from "@supaterm/client-runtime/errors";
-import { serverUpdateFailureText, splitMoreInfoLink } from "@supaterm/client-runtime/state/server";
+import {
+  refusedUpdateReason,
+  serverUpdateFailureText,
+  splitMoreInfoLink,
+} from "@supaterm/client-runtime/state/server";
 import * as Dialog from "../../components/ui/Dialog";
 import { useAtom, useAtomValue } from "@effect/atom-react";
 import { useNavigation, type StaticScreenProps } from "@react-navigation/native";
@@ -29,6 +34,7 @@ import { useRemoteConnections } from "../../state/use-remote-environment-registr
 import { EnvironmentConnectionSection } from "./EnvironmentConnectionSection";
 import { EnvironmentRoutesSection } from "./EnvironmentRoutesSection";
 import { OutdatedServerUpdateSection } from "./OutdatedServerUpdateSection";
+import { SharedThreadsSection } from "./SharedThreadsSection";
 import { ListActionRow as SettingsActionRow } from "../../components/ui/ListActionRow";
 import { tryOpenExternalUrl } from "../../lib/openExternalUrl";
 import { ListRow } from "../../components/ui/ListRow";
@@ -114,10 +120,15 @@ function EnvironmentDetail({ environmentId }: { readonly environmentId: Environm
     managedPolicy || updatesDenial || running || updateState.status === "failed" || checkedRelease,
   );
   const parsedError = error ? splitMoreInfoLink(error) : null;
+  const refusal = checkedRelease?.targetVersion
+    ? refusedUpdateReason(config, checkedRelease.targetVersion)
+    : null;
   const updateFailure =
     updateState.status === "failed"
       ? splitMoreInfoLink(serverUpdateFailureText(updateState, messages))
-      : null;
+      : refusal !== null
+        ? splitMoreInfoLink(refusal)
+        : null;
   async function run(label: string, action: () => Promise<void>) {
     if (pendingRef.current) return;
     pendingRef.current = true;
@@ -254,6 +265,7 @@ function EnvironmentDetail({ environmentId }: { readonly environmentId: Environm
                 onPress={() => navigation.navigate("SettingsAccess", { environmentId })}
               />
             </SettingsSection>
+            {connected ? <SharedThreadsSection environmentId={environmentId} /> : null}
             {outdated ? (
               <OutdatedServerUpdateSection
                 environmentId={environmentId}
@@ -391,6 +403,7 @@ function EnvironmentDetail({ environmentId }: { readonly environmentId: Environm
                   )}
                   {checkedRelease?.targetVersion &&
                   !updatesDenial &&
+                  refusal === null &&
                   supportsEnvironmentUpdate(config.environment.capabilities) ? (
                     <SettingsActionRow
                       icon="arrow.up.circle"

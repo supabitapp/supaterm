@@ -176,6 +176,8 @@ type PairingLinkListRowProps = {
   relaySettings: Pick<ServerSettings, "publicRelayEnabled"> | undefined;
   pairingHints: PairingRouteHints;
   pairingLink: AccessPairingLink;
+  /** The environment isn't answering, so the link may have ended since it was listed. */
+  mayBeUsed?: boolean;
   invitation: DeviceInvitation | undefined;
   onShowInvitation: (id: string) => void;
   /** Whether this page is served by the environment the link pairs with. */
@@ -193,6 +195,7 @@ const PairingLinkListRow = memo(function PairingLinkListRow({
   relaySettings,
   pairingHints: currentPairingHints,
   pairingLink,
+  mayBeUsed = false,
   invitation,
   onShowInvitation,
   servedByEnvironment,

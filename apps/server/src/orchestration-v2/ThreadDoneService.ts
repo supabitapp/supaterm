@@ -115,15 +115,17 @@ function branchPullRequestKey(pullRequest: GitManager.GitBranchPullRequest): str
   });
 }
 
-function branchDoneResult(
+const branchDoneResult = <E, R>(
   pullRequest: GitManager.GitBranchPullRequest | null,
-  explicitlyLinked: ReadonlySet<string>,
-): DonePullRequest | null {
-  if (pullRequest === null || pullRequest.state === "open") return pullRequest;
+  explicitlyLinked: Effect.Effect<ReadonlySet<string>, E, R>,
+): Effect.Effect<DonePullRequest | null, E, R> => {
+  if (pullRequest === null || pullRequest.state === "open") return Effect.succeed(pullRequest);
   const key = branchPullRequestKey(pullRequest);
-  if (key === null || !explicitlyLinked.has(key)) return pullRequest;
-  return { ...pullRequest, explicitlyLinkedKey: key };
-}
+  if (key === null) return Effect.succeed(pullRequest);
+  return Effect.map(explicitlyLinked, (linked) =>
+    linked.has(key) ? { ...pullRequest, explicitlyLinkedKey: key } : pullRequest,
+  );
+};
 
 type DonePullRequestLink = NonNullable<
   ProjectionStore.ProjectionDoneCandidate["pullRequests"]
@@ -263,6 +265,9 @@ export function isAutoMarkDoneCandidate(
   if (thread.pinnedAt != null || thread.autoMarkDoneDisabledAt != null) return false;
   // Blocked-on-you work must never park behind a done override.
   if (thread.pendingRuntimeRequest !== null) return false;
+  // Blocked tool calls wait until the user has seen them. A delegated thread's outcome goes to
+  // its parent instead.
+  if (thread.hasUnseenPermissionDenial === true && !isDelegatedAppThread(thread)) return false;
   // A guest is waiting on the owner; marking it done would hide the Request.
   if (thread.activityRunStatus != null) return false;
   const pendingTasks = thread.pendingBackgroundTasks ?? [];
@@ -656,15 +661,21 @@ export const make = Effect.gen(function* () {
     };
     const groups = Map.groupBy(lookupCandidates, lookupKey);
     // A thread with no link of its own does not settle from a pull request another thread links,
-    // archived threads included.
-    const explicitlyLinked = new Set(
-      groups.size === 0
-        ? []
-        : (yield* projections.getThreadsWithPullRequests(undefined, {
-            includeArchived: true,
-          })).flatMap((thread) =>
-            visibleThreadPullRequests(thread.pullRequests ?? []).map(threadPullRequestKeyOf),
+    // archived threads included. This reads every thread's links, and most lookups find no
+    // finished pull request to compare, so only the first one that does pays for it.
+    const explicitlyLinked = yield* Effect.cached(
+      projections
+        .getThreadsWithPullRequests(undefined, { includeArchived: true })
+        .pipe(
+          Effect.map(
+            (threads): ReadonlySet<string> =>
+              new Set(
+                threads.flatMap((thread) =>
+                  visibleThreadPullRequests(thread.pullRequests ?? []).map(threadPullRequestKeyOf),
+                ),
+              ),
           ),
+        ),
     );
 
     // wouldMarkDone and pullRequestFor run per lookup group; the git and pull request reads they make carry the spans.
@@ -697,7 +708,7 @@ export const make = Effect.gen(function* () {
       if (
         thread.linkedPullRequest == null &&
         reference != null &&
-        explicitlyLinked.has(threadPullRequestKeyOf(legacyThreadPullRequestKey(reference)))
+        (yield* explicitlyLinked).has(threadPullRequestKeyOf(legacyThreadPullRequestKey(reference)))
       ) {
         return undefined;
       }
@@ -787,7 +798,7 @@ export const make = Effect.gen(function* () {
         { refresh, confirmTerminal: false },
       );
       noPullRequestRechecks.record(key, nowMs, remembered !== null);
-      const result = branchDoneResult(remembered, explicitlyLinked);
+      const result = yield* branchDoneResult(remembered, explicitlyLinked);
       if (refresh || result === null || result.state === "open") return result;
       // A deferred thread confirms first: a reused branch can have a new open PR.
       if (!hasDeferred && !(yield* wouldMarkDone(group, result))) {
@@ -797,7 +808,7 @@ export const make = Effect.gen(function* () {
         { cwd, branch: thread.branch },
         { freshGitState: true },
       );
-      return branchDoneResult(fresh, explicitlyLinked);
+      return yield* branchDoneResult(fresh, explicitlyLinked);
     });
 
     // A merge, a shell close and a thread's own events read at once; only scheduled sweeps wait.

@@ -63,6 +63,7 @@ export const make = (quiescence: QuiescenceTracker) => {
     openSession: [],
     ensureThread: [],
     resumeThread: [],
+    nativeTurnKept: [],
     resumeTurn: [],
     startTurn: [],
     compactThread: [],

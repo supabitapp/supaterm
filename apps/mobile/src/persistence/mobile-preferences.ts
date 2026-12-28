@@ -205,6 +205,7 @@ export interface Preferences {
   /** When `threadRowLayout` was last set here or by an agent; only newer agent sets apply. */
   readonly threadRowLayoutSetAt?: string;
   readonly sidebarThreadGroupTint?: boolean;
+  readonly foldBackgroundUpdates?: boolean;
   /** The kind of question the Workflows tab's Needs you list was last narrowed to. */
   readonly workflowQuestionKind?: string;
   readonly projectGroupingMode?: SidebarProjectGroupingMode;
@@ -341,6 +342,7 @@ function sanitizePreferences(
     threadRowLayout?: Readonly<Record<string, ReadonlyArray<string>>>;
     threadRowLayoutSetAt?: string;
     sidebarThreadGroupTint?: boolean;
+    foldBackgroundUpdates?: boolean;
     workflowQuestionKind?: string;
     projectGroupingMode?: SidebarProjectGroupingMode;
     threadGrouping?: SidebarThreadGrouping;
@@ -524,6 +526,9 @@ function sanitizePreferences(
   }
   if (isThreadGrouping(parsed.threadGrouping)) {
     preferences.threadGrouping = parsed.threadGrouping;
+    if (typeof parsed.foldBackgroundUpdates === "boolean") {
+      preferences.foldBackgroundUpdates = parsed.foldBackgroundUpdates;
+    }
   }
   if (typeof parsed.workflowQuestionKind === "string") {
     preferences.workflowQuestionKind = parsed.workflowQuestionKind;

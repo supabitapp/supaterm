@@ -73,6 +73,7 @@ import {
   insertComposerDraftContext,
   clearComposerDraft,
   clearComposerDraftContent,
+  flushComposerDrafts,
   composerContextImportsAtom,
   getComposerDraftSnapshot,
   isFreshSessionPending,
@@ -883,7 +884,13 @@ export function useThreadComposerState(input: { readonly workspaceMissing?: bool
     clearComposerDraftContent(threadKey, { deferAttachmentCleanup: true });
     if (freshContext) setFreshSessionPending(threadKey, false);
     enqueuePromise.then(
-      () => scheduleUnusedComposerAttachmentCleanup(attachments),
+      () => {
+        // The outbox now holds the message; a kill before the debounced save would bring the draft back.
+        void flushComposerDrafts().catch((error) => {
+          console.warn("[composer-drafts] failed to persist a sent draft", error);
+        });
+        scheduleUnusedComposerAttachmentCleanup(attachments);
+      },
       (error: unknown) => {
         // Restore text via merge (idempotent) but attachments via the uncapped
         // append: the merge path slots existing attachments first and truncates

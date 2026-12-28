@@ -36,12 +36,13 @@ const EXECUTION_TURN_ITEM_TYPES = new Set<OrchestrationV2TurnItem["type"]>([
   "compaction",
 ]);
 
-// waiting is completed work awaiting checkpoints; exclude rolled_back entirely because provider threads are not run-tied.
+// waiting is completed work awaiting checkpoints. rolled_back passes rollbackEndedBackgroundWork first.
 const SETTLED_FOR_BACKGROUND_WAIT_RUN_STATUSES = new Set<OrchestrationV2Run["status"]>([
   "cancelled",
   "completed",
   "failed",
   "interrupted",
+  "rolled_back",
   "waiting",
 ]);
 
@@ -152,7 +153,7 @@ type PendingBackgroundWorkPullRequest = Pick<
 
 type PendingBackgroundWorkProviderThread = Pick<
   OrchestrationV2ProviderThread,
-  "id" | "pendingBackgroundTasks"
+  "id" | "pendingBackgroundTasks" | "rollbackKeptBackgroundWork"
 > & { readonly providerInstanceId?: OrchestrationV2ProviderThread["providerInstanceId"] };
 
 type PendingBackgroundWorkTurnItem = {
@@ -310,6 +311,19 @@ export function isWatchTaskId(taskId: string): boolean {
  * eligible to match the SQL shell path. Subagent entities are skipped because they
  * double-count turn items.
  */
+/** Rosters are not run-tied, so after a rollback only the provider can say its work still runs. */
+function rollbackEndedBackgroundWork(input: {
+  readonly latestRun?: PendingBackgroundWorkRun | null | undefined;
+  readonly providerThreads: ReadonlyArray<PendingBackgroundWorkProviderThread>;
+  readonly activeProviderThreadId?: string | null;
+}): boolean {
+  return (
+    input.latestRun?.status === "rolled_back" &&
+    input.providerThreads.find((thread) => thread.id === input.activeProviderThreadId)
+      ?.rollbackKeptBackgroundWork !== true
+  );
+}
+
 export function derivePendingBackgroundWork(input: {
   readonly latestRun: PendingBackgroundWorkRun | null | undefined;
   readonly providerThreads: ReadonlyArray<PendingBackgroundWorkProviderThread>;
@@ -328,7 +342,7 @@ export function derivePendingBackgroundWork(input: {
     return [];
   }
   // A rewind leaves the thread's pull request watches in place.
-  if (input.latestRun == null || input.latestRun.status === "rolled_back") {
+  if (input.latestRun == null || rollbackEndedBackgroundWork(input)) {
     return pullRequestWatchTasks(input.pullRequests);
   }
   if (!SETTLED_FOR_BACKGROUND_WAIT_RUN_STATUSES.has(input.latestRun.status)) {
@@ -427,7 +441,7 @@ export function deriveRunningSubagentCount(input: {
   /** Excludes rolled-back runs; optional only when the caller already filtered them, as SQL shell reads do. */
   readonly runs?: ReadonlyArray<PendingBackgroundWorkRun>;
 }): number {
-  if (input.latestRun?.status === "rolled_back") {
+  if (rollbackEndedBackgroundWork(input)) {
     return 0;
   }
 

@@ -94,6 +94,7 @@ import { mergeProviderInstanceEnvironment } from "@supaterm/provider-core/server
 import { makeManualOnlyProviderMaintenanceCapabilities } from "@supaterm/provider-core/server/maintenanceResolver";
 import * as SecretResolver from "@supaterm/secret-provider-core/server/SecretResolver";
 import * as ProviderHostPathWatcher from "./ProviderHostPathWatcher.ts";
+import { runUnlessUpdating } from "./providerMaintenanceCommandCoordinator.ts";
 import * as DesktopTelemetryReceiver from "../resourceTelemetry/DesktopTelemetryReceiver.ts";
 
 const decodeServerProvider = Schema.decodeSync(ServerProvider);
@@ -2178,6 +2179,8 @@ it.layer(
         const updateEvents = yield* Ref.make<ReadonlyArray<string>>([]);
         const hookFails = yield* Ref.make(false);
         const installerRefreshes = yield* Ref.make(0);
+        // The lock is machine-wide, so another run of this test must not share it.
+        const installerLockKey = `shared-installer-${process.pid}`;
         const settings = yield* ServerSettingsModule.ServerSettingsService;
         const makeInstance = (name: string) =>
           Effect.gen(function* () {
@@ -2220,7 +2223,17 @@ it.layer(
                       }),
                       refreshLatestVersionSource: {
                         key: "shared-installer",
-                        run: Ref.update(installerRefreshes, (count) => count + 1),
+                        lockKey: installerLockKey,
+                        // Counts twice if the refresh does not hold the lock, so an updater could start.
+                        run: Ref.update(installerRefreshes, (count) => count + 1).pipe(
+                          Effect.andThen(
+                            runUnlessUpdating(
+                              installerLockKey,
+                              Ref.update(installerRefreshes, (count) => count + 1),
+                            ),
+                          ),
+                          Effect.asVoid,
+                        ),
                       },
                     }),
                   ),
@@ -2392,6 +2405,16 @@ it.layer(
             refreshed.map((provider) => provider.instanceId),
             first.instance.instanceId,
           );
+
+          // A check during an update leaves the installer alone; the next one refreshes it.
+          yield* ProviderLatestVersions.ProviderLatestVersions.use((versions) =>
+            versions.invalidate("shared-installer"),
+          );
+          const refreshesBefore = yield* Ref.get(installerRefreshes);
+          yield* runUnlessUpdating(installerLockKey, registry.invalidateModelCaches({}));
+          assert.strictEqual(yield* Ref.get(installerRefreshes), refreshesBefore);
+          yield* registry.invalidateModelCaches({});
+          assert.strictEqual(yield* Ref.get(installerRefreshes), refreshesBefore + 1);
         }).pipe(
           Effect.provide(
             ProviderRegistry.layer.pipe(

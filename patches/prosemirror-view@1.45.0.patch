@@ -1,0 +1,44 @@
+diff --git a/dist/index.js b/dist/index.js
+--- a/dist/index.js
++++ b/dist/index.js
+@@ -67,6 +67,9 @@
+             return false;
+         }
+     }
++}
++function clampToNode(pos) {
++  return pos.offset <= nodeSize(pos.node) ? pos : { node: pos.node, offset: nodeSize(pos.node) };
+ }
+ function nodeSize(node) {
+     return node.nodeType == 3 ? node.nodeValue.length : node.childNodes.length;
+@@ -3037,6 +3040,8 @@
+     }
+     let anchorDOM = desc.domFromPos(anchor - start, anchor > start ? -1 : 1);
+     let headDOM = head == anchor ? anchorDOM : desc.domFromPos(head - start, head > start ? -1 : 1);
++    anchorDOM = clampToNode(anchorDOM);
++    headDOM = clampToNode(headDOM);
+     setSelection(anchor, head, anchorDOM, headDOM, view, force);
+     if (brokenSelectBetweenUneditable) {
+         if (resetEditableFrom)
+diff --git a/dist/index.cjs b/dist/index.cjs
+--- a/dist/index.cjs
++++ b/dist/index.cjs
+@@ -74,6 +74,9 @@
+     }
+   }
+ }
++function clampToNode(pos) {
++  return pos.offset <= nodeSize(pos.node) ? pos : { node: pos.node, offset: nodeSize(pos.node) };
++}
+ function nodeSize(node) {
+   return node.nodeType == 3 ? node.nodeValue.length : node.childNodes.length;
+ }
+@@ -2941,6 +2944,8 @@
+   }
+   var anchorDOM = desc.domFromPos(anchor - start, anchor > start ? -1 : 1);
+   var headDOM = head == anchor ? anchorDOM : desc.domFromPos(head - start, head > start ? -1 : 1);
++  anchorDOM = clampToNode(anchorDOM);
++  headDOM = clampToNode(headDOM);
+   setSelection(anchor, head, anchorDOM, headDOM, view, force);
+   if (brokenSelectBetweenUneditable) {
+     if (resetEditableFrom) resetEditable(resetEditableFrom);

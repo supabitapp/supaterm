@@ -48,6 +48,7 @@ const hiding = <Fields extends object>(fields: Visibility<Fields>) => {
 };
 
 const THREAD_FIELDS = {
+  lastResultAt: "hide",
   createdBy: "show",
   creationSource: "show",
   id: "show",
@@ -153,6 +154,7 @@ function guestSubagent(subagent: OrchestrationV2Subagent): OrchestrationV2Subage
 }
 
 const RUN_FIELDS = {
+  permissionDenied: "show",
   id: "show",
   threadId: "show",
   ordinal: "show",

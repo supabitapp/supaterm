@@ -1,3 +1,4 @@
+import { hasUnseenPermissionDenial } from "@supaterm/client-runtime/state/models";
 import {
   type EnvironmentThreadShell,
   type PendingSubagentRequest,
@@ -119,6 +120,15 @@ export function startThreadNotifications(
       environmentId?: EnvironmentId;
       threadId?: ThreadId;
     };
+  /** The thread in the open tab of the route thread's panel. */
+  const activePanelThreadId = (byThreadKey = useRightPanelStore.getState().byThreadKey) => {
+    const { environmentId, threadId } = activeThread();
+    if (environmentId === undefined || threadId === undefined) return null;
+    const activeRef = { environmentId, threadId };
+    if (isThreadPoppedOut(activeRef)) return null;
+    const surface = selectActiveRightPanelSurface(byThreadKey, activeRef);
+    return surface?.kind === "thread" ? surface.threadId : null;
+  };
   /** Whether the main window shows the thread: on its own route, or a side chat in one of its panes. */
   const isOnScreen = (environmentId: EnvironmentId, thread: EnvironmentThreadShell) => {
     const active = activeThread();
@@ -200,9 +210,7 @@ export function startThreadNotifications(
     }
     if (count !== badged.size) setNotificationBadge(badged.size);
   };
-  const closeOpenedThreadNotifications = () => {
-    const { environmentId, threadId } = activeThread();
-    if (environmentId === undefined || threadId === undefined) return;
+  const closeThreadNotifications = (environmentId: EnvironmentId, threadId: ThreadId) => {
     const opened = threadKey({ environmentId, threadId });
     closeToasts((key) => key === opened);
     if (macDesktop) {
@@ -213,6 +221,18 @@ export function startThreadNotifications(
         forgetNotification(tag, entry.notification);
       }
     }
+  };
+  const closePanelThreadNotifications = () => {
+    const { environmentId } = activeThread();
+    const threadId = activePanelThreadId();
+    if (environmentId === undefined || threadId === null) return;
+    closeThreadNotifications(environmentId, threadId);
+  };
+  const closeOpenedThreadNotifications = () => {
+    const { environmentId, threadId } = activeThread();
+    if (environmentId === undefined || threadId === undefined) return;
+    closeThreadNotifications(environmentId, threadId);
+    closePanelThreadNotifications();
   };
   const closeHiddenPending = () => {
     const hidden = registry.get(environmentThreadShells.hiddenThreadKeysAtom);
@@ -455,9 +475,11 @@ export function startThreadNotifications(
       previous: new Map(),
       reconnecting: false,
       unsubscribe: () => {},
-      gate: createThreadNotificationGate<ThreadId>((threadId, kind) => {
+      gate: createThreadNotificationGate<ThreadId>((threadId, gateKind) => {
         const state = entry.previous.get(threadId);
         if (!state) return;
+        // A run that ended on blocked tool calls alerts like a finished one, but asks for the user.
+        const kind = hasUnseenPermissionDenial(state.thread) ? "input" : gateKind;
         void getMessages().then((m) => {
           if (watched.get(environmentId) !== entry) return;
           const current = entry.previous.get(threadId);
@@ -636,6 +658,12 @@ export function startThreadNotifications(
     registry.subscribe(environmentThreadShells.anyEnvironmentHidingAtom, closeHiddenPending),
     registry.subscribe(environmentThreadShells.threadRefsAtom, closeHiddenPending),
   ];
+  const unsubscribePanel = useRightPanelStore.subscribe((state, previous) => {
+    if (state.byThreadKey === previous.byThreadKey) return;
+    if (activePanelThreadId() !== activePanelThreadId(previous.byThreadKey)) {
+      closePanelThreadNotifications();
+    }
+  });
   onSettings();
 
   return () => {
@@ -645,6 +673,7 @@ export function startThreadNotifications(
     unsubscribeEnvironmentIds();
     unsubscribeRoute();
     for (const unsubscribe of unsubscribeHidden) unsubscribe();
+    unsubscribePanel();
     for (const entry of watched.values()) entry.unsubscribe();
     watched.clear();
     stopModeListeners();

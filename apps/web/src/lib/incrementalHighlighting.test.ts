@@ -3,6 +3,10 @@ import { disposeHighlighter, getSharedHighlighter, type DiffsHighlighter } from 
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vite-plus/test";
 
 import { createIncrementalHighlightedDocument } from "./incrementalHighlighting";
+const highlighterOptions = {
+  langs: Object.keys(samples) as Array<keyof typeof samples>,
+  themes: ["pierre-dark", "pierre-light"],
+};
 
 const samples = {
   typescript: "/* multi\nline comment */\nconst x = `template\n${1 + 2}`;\nconst re = /abc/;\n",
@@ -158,6 +162,23 @@ describe.each(["highlights", "shiki-wasm"] as const)(
         }
       }
       highlight.dispose();
+    });
+
+    it("repeats its last document after dispose without another tokenizer", async () => {
+      const highlighter = await getSharedHighlighter({
+        ...highlighterOptions,
+        preferredHighlighter: engine,
+      });
+      using createTokenizer = vi.spyOn(highlighter, "createStreamTokenizer");
+      const highlight = createIncrementalHighlightedDocument(
+        highlighter,
+        "typescript",
+        "pierre-dark",
+      );
+      const document = highlight("const a = 1;\n");
+      highlight.dispose();
+      expect(highlight("const a = 1;\n")).toBe(document);
+      expect(createTokenizer).toHaveBeenCalledTimes(1);
     });
   },
 );

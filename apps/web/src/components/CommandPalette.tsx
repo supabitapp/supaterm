@@ -1,4 +1,9 @@
+import { type ReactNode } from "react";
+import { useCommandPaletteMount } from "../commandPaletteStore";
+import { dispatchCommandPalette } from "../commandPaletteStore";
 import { ThreadContextDragGhost } from "./chat/ThreadContextDragGhost";
+import { CommandDialog } from "./ui/command";
+import { newThreadNoProjectIndex } from "./CommandPalette.logic";
 import { visibleThreadPullRequests } from "@supaterm/shared/threadPullRequests";
 
 import {
@@ -112,9 +117,9 @@ import {
   useRef,
   useState,
   type KeyboardEvent,
-  type ReactNode,
   type RefObject,
 } from "react";
+import { flushSync } from "react-dom";
 import type { LegendListRef } from "@legendapp/list/react";
 import { useAtomValue } from "@effect/atom-react";
 import { useStore } from "zustand";
@@ -205,9 +210,7 @@ import { getTerminalFocusOwner } from "../lib/terminalFocus";
 import { selectThreadTerminalUiState, useTerminalUiStateStore } from "../terminalUiStateStore";
 import { moveWrittenDraftToProject } from "../lib/newDraftWorkspace";
 import {
-  dispatchCommandPalette,
   getCommandPaletteReturnFocus,
-  useCommandPaletteMount,
   useCommandPalettePopupMount,
   useCommandPaletteStore,
 } from "../commandPaletteStore";
@@ -243,7 +246,6 @@ import {
   buildLinkedThreadActionItems,
   buildCommandPaletteRows,
   enumerateCommandPaletteItems,
-  newThreadNoProjectIndex,
   findHighlightedCommandPaletteItem,
   type CommandPaletteActionItem,
   type CommandPaletteOpenIntent,
@@ -280,6 +282,7 @@ import {
 } from "./CommandPaletteLookups";
 import {
   buildNewThreadInProjectItems,
+  NEW_THREAD_NO_PROJECT_VALUE,
   buildProjectSearchItems,
 } from "./CommandPaletteProjectItems";
 import {
@@ -318,7 +321,7 @@ import {
   shortcutLabelForCommand,
   threadJumpIndexFromCommand,
 } from "../keybindings";
-import { CommandDialog, CommandDialogPopup, CommandFooterAction } from "./ui/command";
+import { CommandDialogPopup, CommandFooterAction } from "./ui/command";
 import { Badge } from "./ui/badge";
 import { stackedThreadToast, toastManager } from "./ui/toast";
 import { ComposerHandleContext, useComposerHandleContext } from "../composerHandleContext";
@@ -382,8 +385,6 @@ function openIntentView(
   }
 }
 
-const NEW_THREAD_NO_PROJECT_VALUE = "new-thread-in:no-project";
-
 export function CommandPalette({ children }: { children: ReactNode }) {
   useCommandPaletteMount();
   const state = useCommandPaletteStore();
@@ -443,7 +444,7 @@ function CommandPalettePopupMountMarker() {
   return null;
 }
 
-function CommandPaletteDialog(props: {
+export function CommandPaletteDialog(props: {
   readonly mode: SearchOverlayMode;
   readonly session: number;
   readonly openIntent: CommandPaletteOpenIntent | null;
@@ -568,7 +569,10 @@ function OpenCommandPaletteDialog(props: {
   });
   const { query, views: viewStack } = searchState;
   const setQuery = (query: string) => dispatchSearch({ type: "query", query });
-  const deferredQuery = useDeferredValue(query);
+  const lazyQuery = useDeferredValue(query);
+  // Enter applies the typed text at once, so it never runs a row that older text left on screen.
+  const [enteredSearch, setEnteredSearch] = useState<typeof searchState | null>(null);
+  const deferredQuery = enteredSearch === searchState ? query : lazyQuery;
   const isActionsOnly = deferredQuery.startsWith(">");
   const [highlight] = useState(createPaletteHighlight);
   const setHighlightedItemValue = (value: string | null) => highlight.setState({ value });
@@ -1272,6 +1276,8 @@ function OpenCommandPaletteDialog(props: {
     true,
   );
 
+  const currentProjectEntry =
+    currentProjectId === null ? undefined : projectPickerEntries.find((entry) => entry.isPreferred);
   const openingOrderThreadItems = useOrderWhileOpen(
     (() => {
       const currentEntry =
@@ -3288,6 +3294,13 @@ function OpenCommandPaletteDialog(props: {
   const resultRows = buildCommandPaletteRows(displayedGroups);
   const autoHighlightsFirstRow =
     !isBrowsing && !isRemoteProjectCloneFlow && newProjectFlow === null;
+  // Stable, so Enter reads the new rows after its flushSync.
+  const findActiveItem = useStableCallback((highlightedItemValue: string | null) =>
+    findHighlightedCommandPaletteItem(
+      displayedGroups,
+      highlightedItemValue ?? (autoHighlightsFirstRow ? (resultRows.itemValues[0] ?? null) : null),
+    ),
+  );
 
   const pickingOpenBeside = openBesideEdge !== null && paletteMode === "root";
   const openBesidePlaceholder = !pickingOpenBeside
@@ -3429,10 +3442,7 @@ function OpenCommandPaletteDialog(props: {
       context: { modelPickerOpen: false, editableFocus: true },
     });
     if (command === "thread.pin") {
-      const highlightedItem = findHighlightedCommandPaletteItem(
-        displayedGroups,
-        highlightedItemValue,
-      );
+      const highlightedItem = findActiveItem(highlightedItemValue);
       if (highlightedItem?.kind === "action" && highlightedItem.pin) {
         event.preventDefault();
         event.stopPropagation();
@@ -3614,16 +3624,17 @@ function OpenCommandPaletteDialog(props: {
     // Base UI clicks the highlighted row on Enter, which does nothing once the
     // virtualized list has unmounted it, so run the tracked highlight directly.
     if (event.key === "Enter" && !event.nativeEvent.isComposing && event.keyCode !== 229) {
-      const highlightedItem = findHighlightedCommandPaletteItem(
-        displayedGroups,
-        highlightedItemValue,
-      );
-      if (highlightedItem) {
+      const rowsAreStale = deferredQuery !== query;
+      if (rowsAreStale) flushSync(() => setEnteredSearch(searchState));
+      // The new rows move the highlight to whatever took its position, so look up the row chosen before.
+      const highlightedItem =
+        findActiveItem(highlightedItemValue) ?? (rowsAreStale ? findActiveItem(null) : null);
+      if (highlightedItem || rowsAreStale) {
         (event as typeof event & { preventBaseUIHandler?: () => void }).preventBaseUIHandler?.();
         event.preventDefault();
         event.stopPropagation();
-        executeItem(highlightedItem);
       }
+      if (highlightedItem) executeItem(highlightedItem);
     }
   }
 
@@ -4054,6 +4065,7 @@ function OpenCommandPaletteDialog(props: {
           rows={resultRows.rows}
           listRef={resultListRef}
           highlight={highlight}
+          highlightsFirstRow={autoHighlightsFirstRow}
           pendingItemValue={pendingBrowseItemValue}
           isActionsOnly={isActionsOnly}
           keybindings={keybindings}

@@ -1,3 +1,4 @@
+import { compileResolvedKeybindingsConfig } from "@supaterm/shared/keybindings";
 import { EnvironmentId, MessageId, ThreadId } from "@supaterm/contracts/baseSchemas";
 import { DEFAULT_RESOLVED_KEYBINDINGS, isMacPlatform } from "@supaterm/shared/keybindings";
 import { useEffect } from "react";
@@ -280,6 +281,30 @@ it("consumes bare Escape when dismissing a live citation before stopping the run
   expect(stops).toEqual([]);
   await userEvent.keyboard("{Escape}");
   expect(stops).toEqual(["main"]);
+});
+
+it("runs a custom Cmd+E binding while conversation text is selected", async () => {
+  using _platform = vi.spyOn(navigator, "platform", "get").mockReturnValue("MacIntel");
+  const scriptsRan: string[] = [];
+  const scriptKeybindings = compileResolvedKeybindingsConfig([
+    { key: "mod+e", command: "script.dev.run" },
+  ]);
+  await using screen = await render(
+    <>
+      <Chat composerKeys={[]} scriptKeybindings={scriptKeybindings} scriptsRan={scriptsRan} />
+      <div data-thread-find-key="env-1:thread-1">
+        <p>clamp</p>
+      </div>
+    </>,
+    options,
+  );
+  await userEvent.keyboard("{Meta>}e{/Meta}");
+  expect(scriptsRan).toEqual(["script.dev.run"]);
+
+  await userEvent.dblClick(screen.getByText("clamp"));
+  expect(document.getSelection()?.toString()).toBe("clamp");
+  await userEvent.keyboard("{Meta>}e{/Meta}");
+  expect(scriptsRan).toEqual(["script.dev.run", "script.dev.run"]);
 });
 
 it("steps an open find before the branch picker even after focus leaves the input", async () => {

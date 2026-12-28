@@ -3,6 +3,7 @@ import nativePush from "@supaterm/mobile-push";
 import { threadHandoffClosesComposer } from "@supaterm/client-runtime/state/peerLinks";
 import { ThreadHandoffCard } from "./ThreadHandoffCard";
 
+import { leadingBoundary } from "@supaterm/client-runtime/composer-editor/inline-context-references";
 import { ChildThreadApprovals } from "./ChildThreadApprovals";
 import { useOpenThreadInspector } from "./thread-inspector-navigation";
 import { useSidebarWorkspaceTabs } from "../layout/workspace/useSystemWorkspaceTabBar";
@@ -42,6 +43,7 @@ import { type EnvironmentConnectionPhase } from "@supaterm/client-runtime/connec
 import type { ThreadStructureVisibleTurnItem } from "@supaterm/client-runtime/state/models";
 import type { EnvironmentThreadShell } from "@supaterm/client-runtime/state/shell";
 import type { HandoffEndpoints } from "@supaterm/client-runtime/handoff";
+import { cutOffRun } from "@supaterm/client-runtime/state/thread-history-merge";
 import { queuedRunEditBlockedReason } from "@supaterm/client-runtime/queued-run-edit";
 import {
   childThreadInputsTitle,
@@ -73,7 +75,7 @@ import {
 import type { UsageLimitsReport } from "@supaterm/contracts/providerUsageLimits";
 import type { ServerConfig as SupatermServerConfig } from "@supaterm/contracts/server";
 import {
-  appendCodexArtifactTemplateUsePrompt,
+  codexArtifactTemplatePromptToAppend,
   type CodexArtifactTemplate,
 } from "@supaterm/shared/codexArtifactTemplates";
 import {
@@ -756,6 +758,8 @@ function ThreadDetailBody(
     useAtomValue(threadComposerErrorsAtom)[selectedThreadKey]?.message ?? null,
   );
   const toolCallVisibility = useAtomValue(toolCallVisibilityAtom);
+  const foldBackgroundUpdates =
+    AsyncResult.isSuccess(preferences) && preferences.value.foldBackgroundUpdates === true;
   const openAtLastUserMessage = useAtomValue(openThreadsAtLastUserMessageAtom);
   const hasSubagents = useThreadHasSubagents(selectedThreadDetailRef);
   const forkThread = useForkThread();
@@ -1856,7 +1860,11 @@ function ThreadDetailBody(
   const handleUseArtifactTemplate = useStableCallback((template: CodexArtifactTemplate) => {
     const draftMessage =
       props.composerDraftKey === null ? "" : getComposerDraftSnapshot(props.composerDraftKey).text;
-    const nextDraft = appendCodexArtifactTemplateUsePrompt(draftMessage, template);
+    const prompt = codexArtifactTemplatePromptToAppend(draftMessage, template);
+    const nextDraft =
+      prompt === null
+        ? draftMessage
+        : `${draftMessage}${leadingBoundary(draftMessage, draftMessage.length)}${prompt}`;
     if (nextDraft !== draftMessage) props.onChangeDraftMessage(nextDraft);
     requestAnimationFrame(() => {
       composerEditorRef.current?.focus();
@@ -2423,6 +2431,7 @@ function ThreadDetailBody(
                           providerSubagentProvider?.models,
                           reportedModelSelection,
                         )}
+                        environmentId={props.environmentId}
                         status={props.providerSubagentStatus ?? null}
                         inspect={
                           providerSubagentProvider?.driver === "antigravity"

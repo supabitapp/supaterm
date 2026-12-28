@@ -131,6 +131,12 @@ describe("add project shared logic", () => {
         "https://bitbucket.org/workspace/pull-requests",
         "https://bitbucket.org/workspace/pull-requests",
       ],
+      ["https://gitlab.com/gitlab-org/cli#installation", "https://gitlab.com/gitlab-org/cli"],
+      [
+        "https://gitlab.example.test:8443/group/sub/repo/?ref_type=heads#usage",
+        "https://gitlab.example.test:8443/group/sub/repo",
+      ],
+      ["https://git.example.test/group/repo#usage", "https://git.example.test/group/repo#usage"],
       ["https://git.cafe/supabitapp/supaterm/pull/3", "https://git.cafe/supabitapp/supaterm"],
       [
         "https://git.cafe/supabitapp/supaterm/commit/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
@@ -227,6 +233,7 @@ describe("add project shared logic", () => {
       "branch/feature/login",
       "pull-requests/?state=MERGED",
       "pipelines#latest",
+      "downloads/",
     ]) {
       const cloneUrl = normalizePastedCloneUrl(`https://bitbucket.org/workspace/repo/${page}`);
       expect.soft(cloneUrl, page).toBe("https://bitbucket.org/workspace/repo");

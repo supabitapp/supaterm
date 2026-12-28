@@ -10,6 +10,10 @@ import {
   type OrchestrationV2ThreadProjection,
   OrchestrationV2ContextHandoff,
 } from "@supaterm/contracts/orchestrationV2";
+import type {
+  ElementContextDetails,
+  KnownComposerContextRecord,
+} from "@supaterm/contracts/composerContext";
 import { ProviderInstanceId } from "@supaterm/contracts/providerInstance";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
@@ -26,13 +30,17 @@ import {
   handoffTokenCapConfig,
   handoffByteCap,
   handoffCoverage,
+  type HistoricalAttachedContext,
   historicalMessage,
   limitCommandOutput,
   renderHistory,
   selectHistory,
 } from "@supaterm/provider-core/server/handoffBudget";
 import * as IdAllocator from "@supaterm/provider-core/server/IdAllocator";
-import { collectComposerContextReferences } from "@supaterm/shared/composerContextReferences";
+import {
+  collectComposerContextReferences,
+  formatComposerContextProviderPayload,
+} from "@supaterm/shared/composerContextReferences";
 import { createOrchestrationV2TurnItemVisibility } from "@supaterm/shared/orchestrationV2Timeline";
 import { turnItemsSinceContextBoundary } from "./contextBoundary.ts";
 import type {
@@ -534,6 +542,97 @@ function withContextSources(
   return text === item.text ? item : { ...item, text };
 }
 
+const ATTACHED_KINDS = {
+  "review-comment": "Review comment",
+  "preview-annotation": "Preview annotation",
+  element: "Element",
+  terminal: "Terminal",
+} as const;
+
+const withoutCapture = <Element extends ElementContextDetails>(element: Element): Element => ({
+  ...element,
+  htmlPreview: "",
+  styles: "",
+});
+
+/**
+ * What the user attached to a message and referenced in it: their comments and what they point at,
+ * and apart from those the captured diffs, terminal text, HTML and styles, which share
+ * `excerptChars` so one message cannot fill the history with them.
+ */
+export function attachedContext(
+  item: OrchestrationV2TurnItem,
+  excerptChars: number,
+): HistoricalAttachedContext | undefined {
+  if (item.type !== "user_message" || !item.context) return undefined;
+  const referenced = new Set(
+    collectComposerContextReferences(item.text).map((ref) => ref.contextId),
+  );
+  const comments: Array<string> = [];
+  const excerpts: Array<string> = [];
+  let room = excerptChars;
+  for (const record of item.context.records) {
+    if ("payload" in record || !(record.kind in ATTACHED_KINDS)) continue;
+    if (!referenced.delete(record.contextId)) continue;
+    const name = `${ATTACHED_KINDS[record.kind as keyof typeof ATTACHED_KINDS]} ${record.contextId}`;
+    const comment = (stripped: KnownComposerContextRecord) =>
+      comments.push(`[${name}]\n${formatComposerContextProviderPayload(stripped)}`);
+    const excerpt = (label: string, text: string) => {
+      if (room <= 0 || text.trim() === "") return;
+      const kept =
+        text.length <= room
+          ? text
+          : `${text.slice(0, room).replace(/[\uD800-\uDBFF]$/u, "")}\n[truncated]`;
+      room -= kept.length;
+      excerpts.push(`[${name} ${label}]\n${kept}`);
+    };
+    switch (record.kind) {
+      case "review-comment":
+        comment({ ...record, diff: "" });
+        excerpt(record.fenceLanguage ?? "diff", record.diff);
+        break;
+      case "preview-annotation":
+        comment({ ...record, elements: (record.elements ?? []).map(withoutCapture) });
+        for (const [index, element] of (record.elements ?? []).entries()) {
+          excerpt(`element ${index + 1} html`, element.htmlPreview);
+          excerpt(`element ${index + 1} styles`, element.styles);
+        }
+        break;
+      case "element":
+        comment(withoutCapture(record));
+        excerpt("html", record.htmlPreview);
+        excerpt("styles", record.styles);
+        break;
+      case "terminal":
+        excerpt(`${record.terminalLabel} lines ${record.lineStart}-${record.lineEnd}`, record.text);
+        break;
+    }
+  }
+  if (comments.length === 0 && excerpts.length === 0) return undefined;
+  return {
+    ...(comments.length === 0 ? {} : { attachedComments: comments.join("\n") }),
+    ...(excerpts.length === 0 ? {} : { attachedExcerpts: excerpts.join("\n") }),
+  };
+}
+
+const hasAttachedContext = (item: OrchestrationV2TurnItem) =>
+  item.type === "user_message" &&
+  item.context?.records.some((record) => record.kind in ATTACHED_KINDS) === true;
+
+/** History without attached context passes nothing, so selecting it does what it always did. */
+const attachedFrom = (
+  commented: ReadonlyMap<string, OrchestrationV2TurnItem>,
+  excerptChars: number,
+): Pick<Parameters<typeof selectHistory>[0], "attached"> =>
+  commented.size === 0
+    ? {}
+    : {
+        attached: (_, message) => {
+          const item = commented.get(message.itemId);
+          return item === undefined ? undefined : attachedContext(item, excerptChars);
+        },
+      };
+
 export function pastedTextSources(
   item: Extract<OrchestrationV2TurnItem, { type: "user_message" }>,
   attachmentsDir: string,
@@ -560,6 +659,7 @@ const makeContextHandoffService = Effect.fn("orchestrationV2.ContextHandoffServi
     const historyBudget = handoffByteCap(
       yield* handoffTokenCapConfig.pipe(Effect.orElseSucceed(() => DEFAULT_HANDOFF_TOKEN_CAP)),
     );
+    const excerptChars = Math.floor(historyBudget / 8);
 
     const prepareLegacyImport = Effect.fn("orchestrationV2.contextHandoff.prepareLegacyImport")(
       function* (input: {
@@ -589,11 +689,15 @@ const makeContextHandoffService = Effect.fn("orchestrationV2.ContextHandoffServi
             ),
           );
         const coverage = handoffCoverage({ ...input, coveredRunOrdinals: { from: 1, to: 1 } });
+        const commented = new Map<string, OrchestrationV2TurnItem>();
         const selected = selectHistory({
           messages: input.items.flatMap((item) => {
             const message = historicalMessage(limitCommandOutput(item));
-            return message === null ? [] : [message];
+            if (message === null) return [];
+            if (hasAttachedContext(item)) commented.set(item.id, item);
+            return [message];
           }),
+          ...attachedFrom(commented, excerptChars),
           coverage,
           budget: historyBudget,
         });
@@ -660,13 +764,17 @@ const makeContextHandoffService = Effect.fn("orchestrationV2.ContextHandoffServi
           coveredRunOrdinals: input.coveredRunOrdinals,
           items: input.deltaItems,
         });
+        const commented = new Map<string, OrchestrationV2TurnItem>();
         const selected = selectHistory({
           messages: input.deltaItems.flatMap((item) => {
             const message = historicalMessage(
               limitCommandOutput(withContextSources(item, attachmentsDir)),
             );
-            return message === null ? [] : [message];
+            if (message === null) return [];
+            if (hasAttachedContext(item)) commented.set(item.id, item);
+            return [message];
           }),
+          ...attachedFrom(commented, excerptChars),
           coverage,
           budget: historyBudget,
         });
@@ -740,6 +848,7 @@ const makeContextHandoffService = Effect.fn("orchestrationV2.ContextHandoffServi
         unread.flatMap((item) => (item.runId === null ? [] : [[item.runId, item.ordinal]])),
       );
       const coverage = handoffCoverage(input);
+      const commented = new Map<string, OrchestrationV2TurnItem>();
       const selected = selectHistory({
         messages: input.items.flatMap((item) => {
           if ("skipped" in item || "unread" in item) return [];
@@ -747,6 +856,7 @@ const makeContextHandoffService = Effect.fn("orchestrationV2.ContextHandoffServi
             limitCommandOutput(withContextSources(item, attachmentsDir)),
           );
           if (message === null) return [];
+          if (hasAttachedContext(item)) commented.set(item.id, item);
           const run = item.runId === null ? undefined : runsById.get(item.runId);
           if (!run) return [message];
           const usageLimitResume =
@@ -761,6 +871,7 @@ const makeContextHandoffService = Effect.fn("orchestrationV2.ContextHandoffServi
             },
           ];
         }),
+        ...attachedFrom(commented, excerptChars),
         coverage,
         omittedItems: unread.length,
         budget: historyBudget,

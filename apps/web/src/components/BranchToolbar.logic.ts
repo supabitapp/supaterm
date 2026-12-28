@@ -78,6 +78,22 @@ export function offersWorkspaceModes(input: {
   return !input.isScratchProject && (input.isGitRepo || input.tracksGitRepositories);
 }
 
+export function shouldShowComposerContextStrip(input: {
+  isDraftHeroState: boolean;
+  persistInActiveThreads: boolean;
+  hasActiveProject: boolean;
+  workspaceModesOffered: boolean;
+  showEnvironmentIndicator: boolean;
+}): boolean {
+  // A new thread always shows the strip, since it names the permissions the first send uses.
+  return (
+    input.hasActiveProject &&
+    (input.isDraftHeroState ||
+      (input.persistInActiveThreads &&
+        (input.workspaceModesOffered || input.showEnvironmentIndicator)))
+  );
+}
+
 // Hysteresis prevents labels and icons from flapping at the width boundary.
 const CONTEXT_STRIP_COMPACT_EXPAND_HYSTERESIS_PX = 16;
 
@@ -244,7 +260,7 @@ export interface BranchHold {
   readonly environmentId: EnvironmentId;
   /**
    * Each checkout the thread can show before it catches up, with the branch its status reported
-   * before the switch. A move from a worktree to the project root lists both.
+   * before the switch. A draft's move from a worktree to the project root lists both.
    */
   readonly checkouts: ReadonlyArray<{ readonly cwd: string; readonly replaces: string | null }>;
 }

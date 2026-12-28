@@ -1,4 +1,5 @@
 import type { BackgroundScope } from "@supaterm/contracts/background";
+import type { ThreadId } from "@supaterm/contracts/baseSchemas";
 import type { ChatAttachment } from "@supaterm/contracts/chatAttachment";
 import type { ServerSettings, ServerSettingsError } from "@supaterm/contracts/settings";
 import * as Context from "effect/Context";
@@ -52,6 +53,11 @@ export class ProviderHost extends Context.Service<
     readonly isBaseDirShared?: Effect.Effect<boolean>;
 
     readonly resolveAttachmentPath: (attachment: ChatAttachment) => string | null;
+    /** Whether the absolute path is a file attached to this thread, or the text taken from one. */
+    readonly canReadThreadAttachment?: (
+      threadId: ThreadId,
+      attachmentPath: string,
+    ) => Effect.Effect<boolean>;
     readonly resolveExtractedTextPath?: (path: string) => Effect.Effect<string | undefined>;
     /**
      * Counts a running agent for local server discovery, so listeners carrying its

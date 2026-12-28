@@ -23,6 +23,7 @@ import { isRightPanelOpen, selectActiveRightPanel, useRightPanelStore } from "..
 import { appAtomRegistry } from "../rpc/atomRegistry";
 import { buildSidebarProjectSnapshots, resolveSidebarScope } from "../sidebarProjectGrouping";
 import { readProjects } from "../state/entities";
+import { readPagePanelRef } from "../state/pagePanel";
 import { environmentPresentations } from "../state/presentation";
 import { primaryEnvironmentIdAtom } from "../state/primaryEnvironment";
 import { environmentProjects } from "../state/projects";

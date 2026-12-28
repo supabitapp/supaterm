@@ -78,8 +78,11 @@ import * as GitVcsDriver from "./vcs/GitVcsDriver.ts";
 import { isNonRepositoryGitStderr } from "./vcs/GitVcsDriverCore.ts";
 import {
   isLinkedWorktree,
+  linkedAdminDir,
+  REMOVAL_MARK,
   removeLinkedWorktree,
   removeWorktreeRebuildableFolders,
+  undoStoppedRemoval,
   WORKTREE_REMOVE_TIMEOUT_MS,
 } from "./vcs/worktreeRemoval.ts";
 import * as TaskFolders from "./workspace/TaskFolders.ts";
@@ -133,6 +136,19 @@ const formatDays = (count: number | null) => (count === 1 ? "1 day" : `${count} 
 const DONE_SCRIPT_GRACE_MS = 60_000;
 // Worktree creation can precede its thread row, including review-guide checkouts.
 const ORPHAN_WORKTREE_GRACE_MS = 60 * 60 * 1_000;
+// What Git keeps in its directory while an operation is paused. Status can be clean meanwhile,
+// with local edits only in the operation's autostash.
+const PAUSED_OPERATION_STATES = [
+  "rebase-merge",
+  "rebase-apply",
+  "MERGE_HEAD",
+  "MERGE_AUTOSTASH",
+  "CHERRY_PICK_HEAD",
+  "REVERT_HEAD",
+  // Holds the rest of a multi-commit pick or revert after `git commit` ends a conflict.
+  "sequencer",
+  "BISECT_LOG",
+];
 
 const sentence = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 const REPORT_ENTRY_LIMIT = 200;
@@ -778,8 +794,9 @@ const make = Effect.gen(function* () {
       { concurrency: 8, discard: true },
     );
     const referencedAncestors = new Set<string>();
+    const scannedRoots = scratchRoot === null ? roots : [...roots, scratchRoot];
     for (let ancestor of referenced) {
-      while (roots.some((root) => inside(root, ancestor))) {
+      while (scannedRoots.some((root) => inside(root, ancestor))) {
         ancestor = pathKey(path.dirname(ancestor));
         referencedAncestors.add(ancestor);
       }
@@ -970,6 +987,24 @@ const make = Effect.gen(function* () {
     }
   });
 
+  // Reftable repositories store a single stopped pick or revert as a ref, with no file.
+  const pausedOperationRef = Effect.fn("StorageCleanup.pausedOperationRef")(function* (
+    cwd: string,
+    repositoryArgs: ReadonlyArray<string> = [],
+  ) {
+    for (const ref of ["CHERRY_PICK_HEAD", "REVERT_HEAD"]) {
+      const result = yield* git.execute({
+        operation: "StorageCleanup.pausedOperationRef",
+        cwd,
+        args: [...repositoryArgs, "show-ref", "--exists", ref],
+        allowNonZeroExit: true,
+      });
+      // Exit code 2 means the ref is missing. Keep the worktree on any other failure.
+      if (result.exitCode !== 2) return true;
+    }
+    return false;
+  });
+
   // Two small Git reads, since every worktree in a sweep is asked. Task-folder checkouts pass
   // undefined to accept any branch: no thread branch follows them, and removal keeps branches.
   // "detached" is a detached HEAD on no branch, which only a merged pull request can hold:
@@ -1011,22 +1046,17 @@ const make = Effect.gen(function* () {
         result.stderr.trim().split(/\r?\n/)[0]?.slice(0, 1000) || "command failed",
       );
     });
-    const operations = [
-      "rebase-merge",
-      "rebase-apply",
-      "MERGE_HEAD",
-      "MERGE_AUTOSTASH",
-      "BISECT_LOG",
-    ];
     const paths = yield* read([
       "rev-parse",
       "--git-path",
       "index",
-      ...operations.flatMap((name) => ["--git-path", name]),
+      "--git-path",
+      "reftable",
+      ...PAUSED_OPERATION_STATES.flatMap((name) => ["--git-path", name]),
     ]);
     if (paths === null) return true;
-    const [index, ...states] = paths.stdout.trimEnd().split(/\r?\n/);
-    if (!index || states.length !== operations.length) return true;
+    const [index, reftable, ...states] = paths.stdout.trimEnd().split(/\r?\n/);
+    if (!index || !reftable || states.length !== PAUSED_OPERATION_STATES.length) return true;
     if (yield* fs.exists(`${path.resolve(cwd, index)}.lock`))
       return yield* failure(
         "Git index is locked. Status will resume when the index lock is removed.",
@@ -1034,6 +1064,8 @@ const make = Effect.gen(function* () {
     for (const state of states) {
       if (yield* fs.exists(path.resolve(cwd, state))) return true;
     }
+    if ((yield* fs.exists(path.resolve(cwd, reftable))) && (yield* pausedOperationRef(cwd)))
+      return true;
     // Exits 1 for a detached HEAD. Reads the full ref name, which is never
     // shortened to "heads/<branch>" when a tag shares the branch name.
     const head = yield* read(["symbolic-ref", "--quiet", "HEAD"], 1);
@@ -1543,6 +1575,15 @@ const make = Effect.gen(function* () {
             return { force: false, reason: "submodule inspection exceeded the limit" };
           if (unpushed.stdout.trim() !== "")
             return { force: false, reason: "submodule has commits not on a remote-tracking ref" };
+          for (const state of PAUSED_OPERATION_STATES) {
+            if (yield* fs.exists(path.join(directory, state)))
+              return { force: false, reason: "submodule has a git operation in progress" };
+          }
+          if (
+            (yield* fs.exists(path.join(directory, "reftable"))) &&
+            (yield* pausedOperationRef(cwd, ["--git-dir", directory, "--work-tree", cwd]))
+          )
+            return { force: false, reason: "submodule has a git operation in progress" };
           pending.push(path.join(directory, "modules"));
         } else {
           for (const name of yield* fs.readDirectory(directory))
@@ -1844,6 +1885,9 @@ const make = Effect.gen(function* () {
             ? "repository or branch changed"
             : null);
         if (moved !== null) return { keep: moved, force: false, bytes: null };
+        // Its missing files would count as local changes and keep it forever.
+        const adminDir = Option.getOrNull(yield* linkedAdminDir(checkoutPath));
+        if (adminDir !== null) yield* undoStoppedRemoval(checkoutPath, adminDir);
         const changes = yield* localChangesReason(checkoutPath, rules, nestedCheckouts, gitlinks);
         if (changes !== null) {
           // Read before the commits are checked, so a later one cannot pass as checked.
@@ -2559,6 +2603,9 @@ const make = Effect.gen(function* () {
           )
         )
           return keep("contains a project checkout");
+        // Moving a project breaks its worktrees' Git link, which would read as a changed branch.
+        if (!eligible && !(yield* fs.exists(path.resolve(project.workspaceRoot))))
+          return keep("project folder is missing");
         const changed = yield* branchChanged(worktreePath, thread.branch);
         if (changed === "unborn") return keep("branch ref is missing");
         // Only the merge rule can show that a detached commit on no branch survives removal.
@@ -2810,6 +2857,16 @@ const make = Effect.gen(function* () {
         const mergedHead = detached ? head.commitSha : undefined;
         if (taskFolder !== null)
           return yield* removeTaskFolder(taskFolder, head.commitSha, mergedHead, trackedHeads);
+        // Its missing files would count as local changes and keep it forever.
+        const stoppedAdminDir = Option.getOrNull(yield* linkedAdminDir(worktreePath));
+        if (
+          stoppedAdminDir !== null &&
+          (yield* fs.exists(path.join(stoppedAdminDir, REMOVAL_MARK)))
+        )
+          yield* withWorkspaceLease(
+            worktreePath,
+            undoStoppedRemoval(worktreePath, stoppedAdminDir),
+          );
         // A full status walks the whole checkout, so only a removable worktree pays for it.
         const changes = yield* localChangesReason(worktreePath, settings);
         if (changes !== null) {
@@ -3219,7 +3276,7 @@ const make = Effect.gen(function* () {
             prefixes.has(ref.slice(0, ordinalStart)) &&
             (/^(0|[1-9]\d*)$/.test(ref.slice(ordinalStart)) ||
               (scopeIdByPrefix.has(ref.slice(0, ordinalStart)) &&
-                /^[1-9]\d*-start$/.test(ref.slice(ordinalStart))))
+                /^[1-9]\d*-(?:refused-)?start$/.test(ref.slice(ordinalStart))))
           );
         });
         if (refs.length > 0) {

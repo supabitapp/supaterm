@@ -1,3 +1,4 @@
+import { backgroundWorkHoldsCompletion } from "@supaterm/shared/orchestrationV2PendingBackgroundWork";
 import {
   threadWaitsForBackgroundWork,
   backgroundWorkNeedsUserAction,
@@ -26,6 +27,15 @@ import type { ThreadLinkedPullRequest } from "@supaterm/contracts/threadPullRequ
 import * as DateTime from "effect/DateTime";
 
 import { formatSubagentDisplayTitle } from "./subagentDisplay.ts";
+export function hasUnseenPermissionDenial(thread: {
+  readonly latestRun: Pick<ThreadRunSummary, "completedAt"> | null;
+  readonly lastVisitedAt?: string | null | undefined;
+  readonly source?: Pick<EnvironmentThreadShell["source"], "latestRunPermissionDenied"> | undefined;
+}): boolean {
+  if (thread.source?.latestRunPermissionDenied !== true) return false;
+  const endedAtMs = Date.parse(thread.latestRun?.completedAt ?? "");
+  return !(Date.parse(thread.lastVisitedAt ?? "") >= endedAtMs);
+}
 import type { EnvironmentConnectionPhase } from "../connection/presentation.ts";
 import { type Msg } from "gt-i18n";
 
@@ -271,8 +281,17 @@ export function delegatedChildIsWorking(thread: OrchestrationV2ThreadShell): boo
 // server suppresses the roster while an interruptible activity run exists, so a
 // remaining roster is stronger than checkpoint-oriented waiting.
 export function shellRuntime(thread: OrchestrationV2ThreadShell): ThreadRuntimeSummary | null {
-  const parkAtIdle = threadWaitsForBackgroundWork(thread);
-  if (thread.latestRunId === null && thread.activityRunStatus == null && !parkAtIdle) {
+  const parkAtIdle =
+    backgroundWorkHoldsCompletion(thread.pendingBackgroundTasks ?? []) &&
+    // These need the user now, whatever still runs.
+    thread.status !== "failed" &&
+    !hasUnseenPermissionDenial({
+      source: thread,
+      latestRun: { completedAt: nullableIso(thread.latestRunCompletedAt ?? null) },
+      lastVisitedAt: nullableIso(thread.lastVisitedAt ?? null),
+    });
+  // A provider-native subagent's work has no run; the server reports it as activity alone.
+  if (thread.latestRunId === null && !parkAtIdle && thread.activityRunStatus == null) {
     return null;
   }
   const status = parkAtIdle ? "idle" : (thread.activityRunStatus ?? thread.status);

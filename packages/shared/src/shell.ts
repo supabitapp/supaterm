@@ -1469,16 +1469,19 @@ export function npmShimExecutable(
 
 export type XcodeGitLocator = (env: NodeJS.ProcessEnv) => string | undefined;
 
-// xcrun honors DEVELOPER_DIR and the `xcode-select` choice, as the shim does.
-function locateXcodeGitWithXcrun(env: NodeJS.ProcessEnv): string | undefined {
+// Honors DEVELOPER_DIR and the selected tools, as the shim does. Unlike `xcrun --find`, it does
+// not open Apple's install dialog when no developer tools are installed.
+function locateXcodeGitWithXcodeSelect(env: NodeJS.ProcessEnv): string | undefined {
   try {
-    const located = NodeChildProcess.execFileSync("/usr/bin/xcrun", ["--find", "git"], {
+    const developerDir = NodeChildProcess.execFileSync("/usr/bin/xcode-select", ["-p"], {
       encoding: "utf8",
       env,
       timeout: 5_000,
       stdio: ["ignore", "pipe", "ignore"],
     }).trim();
-    return NodePath.isAbsolute(located) ? located : undefined;
+    return NodePath.isAbsolute(developerDir)
+      ? NodePath.join(developerDir, "usr/bin/git")
+      : undefined;
   } catch {
     return undefined;
   }
@@ -1486,10 +1489,13 @@ function locateXcodeGitWithXcrun(env: NodeJS.ProcessEnv): string | undefined {
 
 export const XcodeGitLocation = Context.Reference<XcodeGitLocator>(
   "@supaterm/shared/shell/XcodeGitLocation",
-  { defaultValue: () => locateXcodeGitWithXcrun },
+  { defaultValue: () => locateXcodeGitWithXcodeSelect },
 );
 
 const MACOS_GIT_SHIM = "/usr/bin/git";
+// macOS keeps /var/empty empty, so spawning this fails as a missing git does. The shim would open
+// Apple's install dialog instead.
+const MACOS_MISSING_GIT = "/var/empty/git";
 
 /**
  * /usr/bin/git is an xcrun shim costing about 8 ms per spawn against under 3 ms
@@ -1520,6 +1526,7 @@ const resolveMacosGit = Effect.fnUntraced(function* (
     const cachedPath = cached.resolvedPath;
     if (
       cachedPath === null ||
+      cachedPath === MACOS_MISSING_GIT ||
       (yield* Effect.promise(async () => resolveExecutable(cachedPath, "darwin", env))) !==
         undefined
     ) {
@@ -1532,11 +1539,13 @@ const resolveMacosGit = Effect.fnUntraced(function* (
     located !== undefined &&
     (yield* Effect.promise(async () => resolveExecutable(located, "darwin", env))) !== undefined
       ? located
-      : // A match anchored to the cwd came through an empty PATH entry, which a child would search
-        // again from its own cwd; launch the file that was checked instead of bare `git`.
-        typeof cwd === "string" && pathGit === NodePath.posix.join(cwd, "git")
-        ? pathGit
-        : null;
+      : pathGit === MACOS_GIT_SHIM
+        ? MACOS_MISSING_GIT
+        : // A match anchored to the cwd came through an empty PATH entry, which a child would search
+          // again from its own cwd; launch the file that was checked instead of bare `git`.
+          typeof cwd === "string" && pathGit === NodePath.posix.join(cwd, "git")
+          ? pathGit
+          : null;
   // The lookups above await and the cwd can move meanwhile; cache only what the key's cwd found.
   if (cwd !== null && pathSearchCwd(pathValue, "darwin") === cwd) {
     cacheCommandResolution(cache, cacheKey, realGit, nowNanos);
@@ -1548,23 +1557,59 @@ export interface SpawnCommandOptions extends CommandAvailabilityOptions {
   readonly bypassNpmShim?: boolean;
 }
 
-// `*` is one argument that is not an option. These forms read refs or config
-// only, so git starts no hook, helper, pager, editor or lazy fetch for them.
+// In the list below, a name from this table matches one argument, `...` repeats the
+// name before it, and any other word matches itself.
+const GIT_ARGUMENTS = new Map([
+  // Anything but an option.
+  ["*", /^(?!-)/],
+  // A ref name. `^`, `~`, `:`, `..` and a short hash can make git read objects.
+  ["<ref>", /^(?!-|.*\.\.|[\da-f]+$)[^~^:]+$/i],
+  // Only fields git fills from the ref or config. `upstream:track` and `contents` read objects.
+  [
+    "--format=<ref-fields>",
+    /^--format=(?:%\((?:refname|objectname|upstream|worktreepath)(?::(?:short|remotename|remoteref|l?strip=\d))?\)|%00|[ \t])+$/,
+  ],
+]);
+
+// These forms read refs or config only, so git starts no hook, helper, pager,
+// editor or lazy fetch for them.
 const CONSOLE_FREE_GIT_READS = [
   "rev-parse --git-path index",
   "rev-parse --git-common-dir",
   "rev-parse --show-toplevel",
   "rev-parse --git-common-dir --show-toplevel",
   "rev-parse --path-format=absolute --git-path index --git-common-dir --show-toplevel",
-  "rev-parse --symbolic-full-name HEAD",
+  "rev-parse --symbolic-full-name <ref>",
+  "rev-parse --symbolic-full-name <ref> refs/remotes/origin/HEAD",
+  "rev-parse --verify --quiet --symbolic-full-name <ref>",
   "rev-parse --abbrev-ref --symbolic-full-name @{upstream}",
   "symbolic-ref --quiet HEAD",
   "symbolic-ref *",
+  "for-each-ref --format=<ref-fields> * ...",
+  "for-each-ref --count=1 --format=<ref-fields> * ...",
   "remote",
+  "remote -v",
   "remote get-url *",
   "remote get-url -- *",
   "config --get *",
+  "config --get-all *",
+  "config --get-regexp *",
+  "config -z --get-all *",
+  "config -z --get-regexp *",
+  "config --null --get-regexp *",
+  "var GIT_CONFIG_GLOBAL",
+  "var GIT_CONFIG_SYSTEM",
 ].map((form) => form.split(" "));
+
+function matchesGitRead(form: ReadonlyArray<string>, args: ReadonlyArray<string>): boolean {
+  const repeats = form.at(-1) === "...";
+  const parts = repeats ? form.slice(0, -1) : form;
+  if (repeats ? args.length < parts.length : args.length !== parts.length) return false;
+  return args.every((arg, i) => {
+    const part = parts[Math.min(i, parts.length - 1)]!;
+    return GIT_ARGUMENTS.get(part)?.test(arg) ?? part === arg;
+  });
+}
 
 export function runsGitWithoutConsole(
   platform: NodeJS.Platform,
@@ -1579,15 +1624,12 @@ export function runsGitWithoutConsole(
     return false;
   }
   if (!GIT_FOR_WINDOWS_BUILDS.some((candidate) => candidate === build)) return false;
-  const rest =
-    args[0] === "--git-dir" && args[1] !== undefined && !args[1].startsWith("-")
-      ? args.slice(2)
-      : args;
-  return CONSOLE_FREE_GIT_READS.some(
-    (form) =>
-      form.length === rest.length &&
-      form.every((part, i) => part === rest[i] || (part === "*" && !rest[i]!.startsWith("-"))),
-  );
+  // These only choose the repository.
+  let rest = args;
+  if (rest[0] === "-C") rest = rest.slice(2);
+  if (rest[0] === "--git-dir") rest = rest.slice(2);
+  else if (rest[0] === "--git-dir=.") rest = rest.slice(1);
+  return CONSOLE_FREE_GIT_READS.some((form) => matchesGitRead(form, rest));
 }
 
 export const resolveSpawnCommand = Effect.fnUntraced(function* (

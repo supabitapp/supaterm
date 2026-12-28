@@ -7,6 +7,14 @@ import {
   type DiffsThemeNames,
   type ThemedToken,
 } from "@pierre/diffs";
+export function highlightCodeToHast(
+  highlighter: DiffsHighlighter,
+  code: string,
+  language: string,
+  theme: DiffsThemeNames,
+) {
+  return highlightedDocument(highlighter.codeToTokens(code, { lang: language, theme }));
+}
 
 export interface HighlightedDocument {
   type: "root";
@@ -55,6 +63,9 @@ export function createIncrementalHighlightedDocument(
 ) {
   let stream: DiffsStreamTokenizer | undefined;
   let source = "";
+  // Each stream tokenizer holds a WebAssembly instance, and browsers run out near a hundred, so a
+  // disposed fence repeats its last document without creating another.
+  let last: { code: string; document: ReturnType<typeof highlightCodeToHast> } | undefined;
   let completed: ReturnType<typeof renderTokenLines> = [];
 
   const dispose = () => {
@@ -64,45 +75,55 @@ export function createIncrementalHighlightedDocument(
     completed = [];
   };
 
-  const highlight = (code: string) => {
-    if (
-      language === "ansi" ||
-      language === "markdown" ||
-      language === "md" ||
-      language === "mdx" ||
-      code.includes("\r")
-    ) {
+  function highlight(code: string) {
+    // ANSI and partial CRLF sequences need the full-source normalization path.
+    if (language === "ansi" || code.includes("\r")) {
       dispose();
-      return highlightCodeDocument(highlighter, code, language, theme);
+      return highlightCodeToHast(highlighter, code, language, theme);
     }
-
+    // A streaming fence ends its open line with a newline the next chunk moves past, so the
+    // tokenizer takes the text before it and a throwaway clone renders the newline.
     const input = code.endsWith("\n") ? code.slice(0, -1) : code;
-    if (!input.startsWith(source)) dispose();
-    stream ??= highlighter.createStreamTokenizer({ lang: language, theme });
-    const result = stream.enqueue(input.slice(source.length));
-    if (result instanceof Promise) {
+    if (!input.startsWith(previous)) dispose();
+    // Created on first use so an unknown language throws inside the caller's fallback.
+    shell ??= highlighter.codeToTokens("", options);
+    tokenizer ??= highlighter.createStreamTokenizer(options);
+    const update = tokenizer.enqueue(input.slice(previous.length));
+    if (update instanceof Promise) {
       dispose();
-      return highlightCodeDocument(highlighter, code, language, theme);
+      void update.catch(() => {});
+      return highlightCodeToHast(highlighter, code, language, theme);
     }
-    source = input;
-
+    previous = input;
     let line: ThemedToken[] = [];
-    for (const token of result.stable) {
+    for (const token of update.stable) {
       if (token.content === "\n") {
-        completed.push(...renderTokenLines([line], { cacheHtmlStyles: true }));
-        completed.push(createTextNodeElement("\n"));
+        completedLines.push(...renderTokenLines([line], {}));
         line = [];
-      } else {
-        line.push(token);
+      } else line.push(token);
+    }
+    let tail = [update.unstable];
+    if (input !== code) {
+      const preview = tokenizer.clone();
+      const end = preview.enqueue("\n");
+      preview.dispose();
+      if (end instanceof Promise) {
+        void end.catch(() => {});
+        return highlightCodeToHast(highlighter, code, language, theme);
       }
+      tail = [end.stable.slice(0, -1), end.unstable];
     }
-    const tail = renderTokenLines([result.unstable], { cacheHtmlStyles: true });
-    if (code.endsWith("\n")) {
-      tail.push(createTextNodeElement("\n"), ...renderTokenLines([[]], {}));
-    }
-    return highlightedDocument(highlighter, theme, [...completed, ...tail]);
-  };
+    // Completed line nodes retain their identity while the final line changes.
+    return highlightedDocument(shell, [...completedLines, ...renderTokenLines(tail, {})]);
+  }
 
-  highlight.dispose = dispose;
-  return highlight;
+  return Object.assign(
+    (code: string) => {
+      if (last?.code === code) return last.document;
+      const document = highlight(code);
+      last = { code, document };
+      return document;
+    },
+    { dispose },
+  );
 }

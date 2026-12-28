@@ -134,6 +134,7 @@ export const layer = HttpApiBuilder.group(
         events: applicationEvents,
         resumeFrom: Number.isSafeInteger(resumeFrom) && resumeFrom >= 0 ? resumeFrom : undefined,
         eventLogId: query.eventLogId,
+        listActiveSubagentThreadIds: threadManagement.listActiveSubagentThreadIds(),
         loadSnapshot: loadShellSnapshot({
           omitIdleSubagents: query.omitIdleSubagents === "1",
           omitOlderDone: query.omitOlderDone === "1",

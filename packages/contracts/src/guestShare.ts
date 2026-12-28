@@ -92,6 +92,18 @@ export const GuestShareCreateResult = Schema.Struct({
 });
 export type GuestShareCreateResult = typeof GuestShareCreateResult.Type;
 
+/** Threads with a link that has not expired on the host's clock, used or not. */
+export const GuestShareListResult = Schema.Struct({
+  shares: Schema.Array(
+    Schema.Struct({
+      threadId: ThreadId,
+      shareId: GuestShareId,
+      title: Schema.String,
+    }),
+  ),
+});
+export type GuestShareListResult = typeof GuestShareListResult.Type;
+
 const GUEST_SHARE_CREATE_MESSAGES = {
   disabled: "Open on another device is off. Turn it on in Settings > Labs.",
   policy: "Your organization does not allow opening threads by link.",

@@ -1,5 +1,7 @@
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { appAtomRegistry } from "../rpc/atomRegistry";
-import { useSyncExternalStore } from "react";
+import { errorDisplayMessage, thrownErrorMessage } from "@supaterm/client-runtime/errors";
+import { useRef, useSyncExternalStore, use } from "react";
 import { useSyncExternalStoreWithSelector } from "use-sync-external-store/with-selector";
 import { useAtomValue } from "@effect/atom-react";
 import { AuthSettingsWriteScope } from "@supaterm/contracts/auth";
@@ -356,7 +358,17 @@ export function useUpdateEnvironmentModelPreferences(environmentId: EnvironmentI
   const save = useAtomCommand(serverEnvironment.updateSettings, "model preferences update");
   return async (patch: ServerSettingsPatch) => {
     if (!environmentId || !settings) return;
-    return save({ environmentId, input: { patch } });
+    const result = await save({ environmentId, input: { patch } });
+    if (AsyncResult.isFailure(result) && !isAtomCommandInterrupted(result)) {
+      const error = squashAtomCommandFailure(result);
+      toastManager.add({
+        type: "error",
+        title: m(msg("Model preferences not saved")),
+        description:
+          error instanceof Error ? (errorDisplayMessage(error, m) ?? error.message) : undefined,
+      });
+    }
+    return result;
   };
 }
 

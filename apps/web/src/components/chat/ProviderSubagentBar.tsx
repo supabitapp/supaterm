@@ -1,7 +1,9 @@
+import { toServerClock } from "@supaterm/client-runtime/clock";
 import {
   formatProviderSubagentStatus,
   type ProviderSubagentStatus,
 } from "@supaterm/client-runtime/state/thread-execution";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
 import { isOrchestrationV2WorkActive } from "@supaterm/contracts/orchestrationV2";
 import { ArrowUpLeftIcon } from "@supaterm/icons";
 import type { ReactNode } from "react";
@@ -22,10 +24,12 @@ export function ProviderSubagentBar(props: {
   readonly showInstanceBadge: boolean;
   readonly modelLabel: string;
   readonly effortLabel: string | null;
+  readonly environmentId: EnvironmentId;
   readonly status: ProviderSubagentStatus | null;
   readonly onOpenParent: (() => void) | null;
   readonly actions?: ReactNode;
 }) {
+  const { environmentId, status } = props;
   const gt = useGT();
   const messages = useMessages();
   const { status } = props;
@@ -81,7 +85,8 @@ export function ProviderSubagentBar(props: {
       </ReadOnlyComposerLead>
       <ReadOnlyComposerStatus
         ref={tickTextContent(
-          (nowMs) => formatProviderSubagentStatus(status, nowMs, messages),
+          (nowMs) =>
+            formatProviderSubagentStatus(status, toServerClock(environmentId, nowMs), messages),
           live,
         )}
         aria-hidden

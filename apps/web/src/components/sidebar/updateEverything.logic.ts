@@ -1,4 +1,4 @@
-import type { ServerUpdateState } from "@supaterm/client-runtime/state/server";
+import { refusedUpdateReason, type ServerUpdateState } from "@supaterm/client-runtime/state/server";
 import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
 import type { ServerSelfUpdateCapability } from "@supaterm/contracts/environment";
 import type { DesktopUpdateChannel } from "@supaterm/contracts/ipc";
@@ -32,6 +32,7 @@ export interface UpdateEverythingMachine {
     readonly environment: ServerConfig["environment"];
     readonly settings: Pick<ServerConfig["settings"], "continueThreadsAfterServerUpdate">;
     readonly managedPolicy?: ServerConfig["managedPolicy"];
+    readonly refusedUpdates?: NonNullable<ServerConfig["refusedUpdates"]>;
   } | null;
   readonly connected: boolean;
   /** Why the connection is down, when it says, in the active language. */
@@ -101,9 +102,14 @@ export function collectServerUpdateTargets(
   machines: ReadonlyArray<UpdateEverythingMachine>,
   targetVersion: string,
   resolve: MessageResolver = mSource,
-): { readonly targets: ServerUpdateTarget[]; readonly skipped: SkippedMachine[] } {
+): {
+  readonly targets: ServerUpdateTarget[];
+  readonly skipped: SkippedMachine[] /** A server refused this release itself, so nothing else tells the user it is behind. */;
+  readonly hasRefusal: boolean;
+} {
   const targets: ServerUpdateTarget[] = [];
   const skipped: SkippedMachine[] = [];
+  let hasRefusal = false;
   for (const machine of machines) {
     const config = machine.serverConfig;
     if (machine.hostedByThisApp) continue;
@@ -145,6 +151,12 @@ export function collectServerUpdateTargets(
       skip(resolve(msg`on the ${{ channel: cliReleaseChannelOf(serverVersion) }} channel`));
       continue;
     }
+    const refusal = refusedUpdateReason(config, targetVersion);
+    if (refusal !== null) {
+      skip(refusal);
+      hasRefusal = true;
+      continue;
+    }
     targets.push({
       environmentId: machine.environmentId,
       serverLabel: machine.label,
@@ -154,7 +166,7 @@ export function collectServerUpdateTargets(
       targetVersion,
     });
   }
-  return { targets, skipped };
+  return { targets, skipped, hasRefusal };
 }
 
 function unavailableReason(
@@ -338,6 +350,11 @@ export function collectChannelSwitchTargets(
           msg`run \`${{ command: `supaterm update --channel ${release.channel === "nightly" ? "nightly" : "stable"} --allow-downgrade` }}\` there`,
         ),
       );
+      continue;
+    }
+    const refusal = refusedUpdateReason(config, release.version);
+    if (refusal !== null) {
+      skip(refusal);
       continue;
     }
     targets.push(target(move.selfUpdate, release.version));

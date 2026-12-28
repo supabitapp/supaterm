@@ -204,8 +204,9 @@ export function RenderedMarkdownFind(props: {
     setSearch({ ...search, indexed: null, measured: new Map() });
   }
   const { open, query } = find;
+  const hasQuery = query.trim().length > 0;
   const loading = props.loading === true;
-  const searching = open && query.length > 0 && !loading;
+  const searching = open && hasQuery && !loading;
   const indexes = props.rowText !== undefined;
   const findBarRef = useRef<HTMLDivElement | null>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
@@ -521,7 +522,7 @@ export function RenderedMarkdownFind(props: {
               value={query}
               onChange={(event) => {
                 const next = event.target.value;
-                pendingReveal.current = true;
+                pendingReveal.current = next.trim().length > 0;
                 setFind((current) => ({ ...current, query: next }));
                 setSearch(EMPTY_FIND_SEARCH);
               }}
@@ -539,7 +540,7 @@ export function RenderedMarkdownFind(props: {
               }}
             />
             <InputGroupAddon align="inline-end" inset="pill">
-              {query ? (
+              {hasQuery ? (
                 <span
                   role="status"
                   className={cn(

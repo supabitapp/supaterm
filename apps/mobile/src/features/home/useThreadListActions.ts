@@ -1,4 +1,5 @@
 import { errorDisplayMessage } from "@supaterm/client-runtime/errors";
+import { atomCommandFailureMessage } from "@supaterm/client-runtime/state/runtime";
 import type { ThreadMoveDestination } from "../threads/threadOrder";
 import type { EnvironmentThreadShell } from "@supaterm/client-runtime/state/shell";
 import { scopeThreadRef } from "@supaterm/client-runtime/environment";
@@ -997,7 +998,7 @@ export function useThreadListActions(): {
           input: { threadId: thread.id, ...(orderKey === undefined ? {} : { orderKey }) },
         });
         if (result._tag === "Failure") {
-          Dialog.alert(m(msg("Could not pin thread")), String(Cause.squash(result.cause)));
+          Dialog.alert(m(msg("Could not pin thread")), atomCommandFailureMessage(result, m));
           return false;
         }
       }

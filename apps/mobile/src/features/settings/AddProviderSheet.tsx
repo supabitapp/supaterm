@@ -670,7 +670,7 @@ function ProviderDetails(props: {
           <View onLayout={({ nativeEvent }) => scroller.place("id", nativeEvent.layout.y)}>
             <ListSection
               problem={problems.has("id") ? (view.idProblem ?? undefined) : undefined}
-              footer={gt`Letters, digits, '-', or '_'.`}
+              footer={gt`How settings files refer to this provider. It can't be changed later.`}
             >
               <ListInputRow
                 label={gt`Instance ID`}
@@ -735,12 +735,7 @@ function VariableRows(props: {
   const [problem] = props.attempted ? variableProblems.values() : [];
   return (
     <View onLayout={({ nativeEvent }) => props.onPlace("variables", nativeEvent.layout.y)}>
-      <ListSection
-        separated
-        title={gt`Environment variables`}
-        problem={problem}
-        footer={gt`Sensitive values are stored separately and never returned to the app.`}
-      >
+      <ListSection separated title={gt`Environment variables`} problem={problem}>
         {listedVariables.map((variable) => (
           <ListRow
             key={variable.id}
@@ -788,6 +783,7 @@ function SignInPage({ view }: { readonly view: NewProviderView }) {
               <ProviderAccount
                 environment={environment}
                 provider={account}
+                always
                 title={status === null ? title : undefined}
               />
             )}

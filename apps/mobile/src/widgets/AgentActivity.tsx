@@ -1,9 +1,10 @@
-import { HStack, Image, Link, Spacer, Text, VStack } from "@expo/ui/swift-ui";
+import { HStack, Image, Link, Link, Spacer, Text, VStack } from "@expo/ui/swift-ui";
 import {
   accessibilityHidden,
   accessibilityLabel,
   containerBackground,
   environment,
+  buttonStyle,
   font,
   foregroundStyle,
   lineLimit,
@@ -14,6 +15,17 @@ import {
 import { createWidget, type WidgetEnvironment } from "expo-widgets";
 
 import type { AgentActivityEntry } from "./agentActivitySnapshot";
+export interface AgentActivityRowProps {
+  readonly environmentId: string;
+  readonly threadId: string;
+  readonly projectTitle: string;
+  readonly threadTitle: string;
+  readonly modelTitle: string;
+  readonly phase: AgentActivityPhase;
+  readonly status: string;
+  readonly updatedAt: string;
+  readonly deepLink: string;
+}
 
 function AgentActivity(
   props: Partial<AgentActivityEntry>,
@@ -88,6 +100,18 @@ function AgentActivity(
       modifiers={[label === undefined ? accessibilityHidden() : accessibilityLabel(label)]}
     />
   );
+
+  // widgetURL covers the whole card, so each row links to its own thread.
+  const renderCompactRow = (row: AgentActivityRowProps) => {
+    const destination = rowDeepLink(row);
+    return destination ? (
+      <Link destination={destination} modifiers={[buttonStyle("plain")]}>
+        {renderCompactRowContent(row)}
+      </Link>
+    ) : (
+      renderCompactRowContent(row)
+    );
+  };
   const header = (
     <HStack spacing={6}>
       {line(props.title ?? "", 13, primary, "semibold")}

@@ -1,9 +1,11 @@
 import type { Node as ProseMirrorNode } from "@tiptap/pm/model";
+import { isClosingFence, parseOpeningFence } from "./codeFence.ts";
 import { splitPromptIntoComposerSegments } from "./mentions.ts";
 import {
   parseInlineMarkdown,
   MARK_NESTING_ORDER,
   MARK_TO_TIPTAP,
+  RULE_LINE,
   type RichTextMark,
 } from "./richText.ts";
 import { composerMathRanges } from "@supaterm/shared/composerInlineTokens";
@@ -69,22 +71,6 @@ function parseTaskPrefix(head: string): { prefix: TaskLinePrefix; markerLength: 
     },
     markerLength: match[0].length,
   };
-}
-
-export function parseOpeningFence(line: string): { fence: string; language: string } | null {
-  const match = /^(`{3,}|~{3,})([^\n]*)$/.exec(line);
-  if (!match) return null;
-  const fence = match[1]!;
-  const language = match[2]!;
-  if (fence.startsWith("`") && language.includes("`")) return null;
-  return { fence, language };
-}
-
-export function isClosingFence(line: string, fence: string): boolean {
-  const match = /^(`{3,}|~{3,})[ \t]*\r?$/.exec(line);
-  if (!match) return false;
-  const run = match[1]!;
-  return run[0] === fence[0] && run.length >= fence.length;
 }
 
 type ListLinePrefix =
@@ -342,7 +328,7 @@ export function buildTiptapContent(
     }
     const opening = blockSyntax ? parseOpeningFence(line) : null;
     if (!opening) {
-      if (blockSyntax && /^([-*_])(?:[ \t]*\1){2,}[ \t]*\r?$/.test(line)) {
+      if (blockSyntax && RULE_LINE.test(line)) {
         entries.push({ rule: line });
         continue;
       }

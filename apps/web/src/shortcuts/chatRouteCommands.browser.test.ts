@@ -41,16 +41,13 @@ type Match = {
   readonly params?: Record<string, string>;
 };
 
-function routerAt(matches: Match[], historyIndex = 0) {
-  const locationOf = (next: Match[]) => ({
-    pathname: next.at(-1)?.pathname ?? "/",
-    state: { __TSR_index: historyIndex },
-  });
+function routerAt(matches: Match[]) {
   const state = {
-    matches: matches.map((match) => ({ ...match, params: match.params ?? {} })),
-    location: locationOf(matches),
+    matches,
+    get location() {
+      return { pathname: this.matches.at(-1)?.pathname ?? "/" };
+    },
   };
-  const routerNavigate = vi.fn(async () => {});
   return {
     router: { state, navigate: routerNavigate } as unknown as AnyRouter,
     routerNavigate,

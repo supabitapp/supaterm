@@ -1,5 +1,5 @@
 import { useAtomValue } from "@effect/atom-react";
-import type { ServerUpdateState } from "@supaterm/client-runtime/state/server";
+import { refusedUpdateReason, type ServerUpdateState } from "@supaterm/client-runtime/state/server";
 import { useState } from "react";
 
 import { environmentIdsKey } from "~/state/environmentAtomList";
@@ -17,6 +17,7 @@ import {
 } from "~/versionSkew";
 import {
   ServerUpdateAction,
+  ServerUpdateErrorText,
   ServerUpdateProgress,
   ServerUpdatesAction,
 } from "../ServerUpdateAction";
@@ -57,6 +58,7 @@ export function useAutoBalanceUpdateBanner(
       return [];
     const selfUpdate = resolveServerSelfUpdateCapability(environment.serverConfig);
     const desktopAppUpdate = supportsDesktopAppUpdate(environment.serverConfig);
+    const targetVersion = state.status === "idle" ? mismatch!.clientVersion : state.targetVersion;
     return [
       {
         environmentId: environment.environmentId,
@@ -64,7 +66,8 @@ export function useAutoBalanceUpdateBanner(
         selfUpdate,
         installation: environment.serverConfig?.environment.capabilities.serverInstallation,
         desktopAppUpdate,
-        targetVersion: state.status === "idle" ? mismatch!.clientVersion : state.targetVersion,
+        targetVersion,
+        refusal: refusedUpdateReason(environment.serverConfig, targetVersion),
         connected: environment.connection.phase === "connected",
         remoteUpdate: selfUpdate !== null && (selfUpdate !== "desktop-managed" || desktopAppUpdate),
         state,
@@ -78,7 +81,11 @@ export function useAutoBalanceUpdateBanner(
   const failed = machines.filter((machine) => machine.state.status === "failed").length;
   const manual = machines.filter((machine) => !machine.remoteUpdate).length;
   const targets = machines.filter(
-    (machine) => machine.connected && machine.remoteUpdate && machine.state.status !== "running",
+    (machine) =>
+      machine.connected &&
+      machine.remoteUpdate &&
+      machine.refusal === null &&
+      machine.state.status !== "running",
   );
   const count = running || failed || machines.length;
   const status = running ? "running" : failed ? "failed" : "idle";
@@ -133,6 +140,10 @@ export function useAutoBalanceUpdateBanner(
                     </div>
                     <ServerUpdateAction {...machine} />
                   </>
+                ) : machine.refusal !== null ? (
+                  <div className="text-muted-foreground">
+                    <ServerUpdateErrorText message={machine.refusal} />
+                  </div>
                 ) : (
                   <div className="text-muted-foreground">
                     {machine.connected

@@ -796,9 +796,14 @@ const inspectSettingsFile = Effect.gen(function* () {
   const { settingsPath } = yield* ServerConfig.ServerConfig;
   const fs = yield* FileSystem.FileSystem;
   const { settings: managed } = yield* ManagedPolicy.ManagedPolicy;
-  const raw = yield* fs.readFileString(settingsPath).pipe(Effect.option);
-  const decoded = Option.isSome(raw) ? decodeSettingsFile(raw.value, managed) : null;
-  return { settingsPath, managed, decoded };
+  const raw = yield* Effect.result(fs.readFileString(settingsPath));
+  const decoded = raw._tag === "Success" ? decodeSettingsFile(raw.success, managed) : null;
+  return {
+    settingsPath,
+    managed,
+    decoded,
+    readFailure: raw._tag === "Failure" ? raw.failure.reason._tag : undefined,
+  };
 });
 
 export const readEnvironmentName = inspectSettingsFile.pipe(
@@ -812,6 +817,7 @@ export const readEnvironmentName = inspectSettingsFile.pipe(
 );
 
 type ServerSettingsFileReport =
+  | { readonly _tag: "Unreadable"; readonly settingsPath: string; readonly reason: string }
   | { readonly _tag: "Rejected"; readonly settingsPath: string; readonly reason: string }
   | {
       readonly _tag: "SkippedProviderInstances";
@@ -821,7 +827,14 @@ type ServerSettingsFileReport =
 
 /** Why the server rejected the settings file or skipped invalid providerInstances keys on load. */
 export const readServerSettingsFileReport = Effect.gen(function* () {
-  const { settingsPath, decoded } = yield* inspectSettingsFile;
+  const { settingsPath, decoded, readFailure } = yield* inspectSettingsFile;
+  if (readFailure !== undefined && readFailure !== "NotFound") {
+    return Option.some<ServerSettingsFileReport>({
+      _tag: "Unreadable",
+      settingsPath,
+      reason: readFailure,
+    });
+  }
   if (!decoded) return Option.none<ServerSettingsFileReport>();
   if (Exit.isFailure(decoded)) {
     const squashed = Cause.squash(decoded.cause);

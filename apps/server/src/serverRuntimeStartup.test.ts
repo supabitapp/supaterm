@@ -1,3 +1,4 @@
+import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, expect, it } from "@effect/vitest";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import { ProjectId, CommandId, EnvironmentId } from "@supaterm/contracts/baseSchemas";
@@ -5,6 +6,7 @@ import { ORCHESTRATION_PROTOCOL_VERSION } from "@supaterm/contracts/environment"
 import { GitCommandError } from "@supaterm/contracts/git";
 import { ProviderInstanceId, ProviderDriverKind } from "@supaterm/contracts/providerInstance";
 import type { ServerLifecycleStreamEvent } from "@supaterm/contracts/server";
+import type { ServerProvider } from "@supaterm/contracts/server";
 import { DEFAULT_SERVER_SETTINGS } from "@supaterm/contracts/settings";
 import { DEFAULT_SIGNAL_EXPORT } from "@supaterm/shared/observability";
 import * as OtelEnvironment from "@supaterm/shared/otelEnvironment";
@@ -45,7 +47,9 @@ import * as ProviderSessionManager from "./orchestration-v2/ProviderSessionManag
 import * as ThreadLaunch from "./orchestration-v2/ThreadLaunchService.ts";
 import * as ThreadManagement from "./orchestration-v2/ThreadManagementService.ts";
 import * as ExternalLauncher from "./process/externalLauncher.ts";
+import * as ManagedProjectFolders from "./project/ManagedProjectFolders.ts";
 import * as ProjectService from "./project/ProjectService.ts";
+import * as ProviderRegistry from "./provider/ProviderRegistry.ts";
 import { ServerActivation } from "./serverActivation.ts";
 import * as ServerLifecycleEvents from "./serverLifecycleEvents.ts";
 import * as ServerSettings from "./serverSettings.ts";
@@ -247,6 +251,63 @@ it.effect.each([
       Effect.provide(ServerRuntimeStartup.layerWithOptions().pipe(Layer.provide(dependencies))),
       Effect.provideService(ServerActivation, Effect.never),
     );
+  }).pipe(Effect.provide(NodeServices.layer)),
+);
+
+it.effect("starts the bootstrap thread on a visible model when the default is hidden", () =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const cwd = yield* fs.makeTempDirectoryScoped({ prefix: "supaterm-startup-hidden-default-" });
+    const instanceId = ProviderInstanceId.make("codex");
+    const launched: Array<ThreadLaunch.ThreadLaunchInput["modelSelection"]> = [];
+    const dependencies = layerStartupDependencies({
+      cwd,
+      config: { autoBootstrapProjectFromCwd: true },
+      settings: {
+        defaultModelSelection: { instanceId, model: "hidden" },
+        providerModelPreferences: { [instanceId]: { hiddenModels: ["hidden"], modelOrder: [] } },
+      },
+      providers: [
+        {
+          instanceId,
+          driver: ProviderDriverKind.make("codex"),
+          enabled: true,
+          installed: true,
+          status: "ready",
+          version: null,
+          auth: { status: "authenticated" },
+          checkedAt: "2026-01-01T00:00:00Z",
+          models: ["hidden", "shown"].map((slug) => ({
+            slug,
+            name: slug,
+            isCustom: false,
+            capabilities: null,
+          })),
+          slashCommands: [],
+          skills: [],
+        },
+      ],
+      launchThread: (input) => {
+        launched.push(input.modelSelection);
+        return Effect.fail(
+          new ThreadManagement.ThreadManagementProviderInstanceDisabledError({
+            projectId: input.projectId,
+            instanceId,
+          }),
+        );
+      },
+    });
+    yield* Effect.gen(function* () {
+      const startup = yield* ServerRuntimeStartup.ServerRuntimeStartup;
+      yield* startup.markHttpListening;
+      yield* startup.awaitCommandReady;
+    }).pipe(
+      Effect.provide(
+        ServerRuntimeStartup.layerWithOptions().pipe(Layer.provideMerge(dependencies)),
+      ),
+      Effect.provideService(ServerActivation, Effect.never),
+    );
+    assert.deepEqual(launched, [{ instanceId, model: "shown" }]);
   }),
 );
 

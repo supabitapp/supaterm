@@ -43,6 +43,35 @@ import { projectFaviconCache } from "../assets/projectFaviconCache";
 import { msg, getMessages } from "gt-react";
 import { browserThreadTriageOutboxStore } from "./threadTriageOutboxStore";
 import { translatableDetail, translatableMessage } from "@supaterm/client-runtime/errors";
+function replaceDatabaseValueOnConnection(
+  database: IDBDatabase,
+  storeName: string,
+  key: IDBValidKey,
+  value: unknown,
+  replaces: (stored: unknown) => boolean,
+) {
+  return Effect.callback<boolean, ConnectionTransientError>((resume) => {
+    try {
+      const transaction = database.transaction(storeName, "readwrite");
+      const store = transaction.objectStore(storeName);
+      let wrote = false;
+      transaction.addEventListener("abort", () => {
+        resume(catalogFailure("write", transaction.error, msg("Unknown IndexedDB write error")));
+      });
+      transaction.addEventListener("complete", () => {
+        resume(Effect.succeed(wrote));
+      });
+      const read = store.get(key);
+      read.addEventListener("success", () => {
+        if (!replaces(read.result)) return;
+        store.put(value, key);
+        wrote = true;
+      });
+    } catch (cause) {
+      resume(Effect.fail(catalogError("write", cause)));
+    }
+  }).pipe(Effect.withSpan("web.connectionStorage.replaceDatabaseValue"));
+}
 
 const DATABASE_NAME = "supaterm:connection-runtime";
 const DATABASE_VERSION = 5;
@@ -81,7 +110,7 @@ const isStoredQuery = Schema.is(
 );
 /**
  * A saved thread whose text is gzipped. `head` repeats the start of that text, up to the
- * projection, so a save can compare sequences inside its transaction.
+ * projection, so a save can compare cursors inside its transaction.
  */
 const isPackedThread = Schema.is(
   Schema.Struct({ head: Schema.String, gzip: Schema.instanceOf(Uint8Array<ArrayBuffer>) }),
@@ -925,14 +954,15 @@ export const layer = Layer.effectContext(
           }).pipe(Effect.mapError((cause) => persistenceError("save-thread", cause)));
           if (Option.isNone(encoded)) return false;
           return yield* withDatabase(database, (opened) =>
-            modifyDatabaseValueOnConnection(opened, THREAD_STORE_NAME, key, (stored, store) => {
-              const head = isPackedThread(stored) ? stored.head : stored;
-              if (!wanted() || !storedThreadIsOlderThan(head, snapshot.snapshotSequence)) {
-                return false;
-              }
-              store.put(encoded.value, key);
-              return true;
-            }),
+            replaceDatabaseValueOnConnection(
+              opened,
+              THREAD_STORE_NAME,
+              threadCacheKey(environmentId, threadId),
+              encoded.value,
+              (stored) =>
+                wanted() &&
+                storedThreadIsOlderThan(isPackedThread(stored) ? stored.head : stored, snapshot),
+            ),
           );
         },
         Effect.mapError((cause) =>

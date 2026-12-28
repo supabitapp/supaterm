@@ -244,6 +244,7 @@ export function NewTaskDraftRouteScreen({ route }: StaticScreenProps<NewTaskDraf
           incomingShareId={incomingShareId}
           pendingTaskId={pendingTaskId}
           draftId={draftId}
+          group={params.group}
         />
       )}
     </NewTaskFlowProvider>

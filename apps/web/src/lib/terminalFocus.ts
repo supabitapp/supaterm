@@ -123,7 +123,7 @@ export function focusPanelTerminalAfterClose(
 /**
  * Focuses a terminal from a handler that may also navigate to its thread (a
  * sidebar terminal reveal). When it does, that thread's entry keeps this request
- * instead of focusing the drawer.
+ * instead of restoring focus.
  */
 export function focusTerminalOnNavigation(threadRef: ScopedThreadRef, terminalId: string): void {
   const threadKey = scopedThreadKey(threadRef);
@@ -225,8 +225,6 @@ export function restoreFocusOnThreadEnter(
           panelTerminal.terminalIds.includes(previous.terminalId)))
     ) {
       focusTerminal(threadRef, previous.terminalId);
-    } else if (drawer.terminalOpen && drawer.activeTerminalId) {
-      focusTerminal(threadRef, drawer.activeTerminalId);
     } else content.focusComposer();
   };
   const reentry = { threadKey, doc: content.root.ownerDocument, restore };

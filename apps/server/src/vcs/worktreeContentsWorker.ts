@@ -23,8 +23,17 @@ function rejectMounts(folders: ReadonlyArray<string>, mountInfo: string) {
   }
 }
 
-export function removeWorktreeContents(worktreePath: string) {
+export function removeWorktreeContents(worktreePath: string, mark: string, serverPid: number) {
   const fs = unpatchedFs();
+  // A crashed server does not take this process with it, and its successor may already be undoing
+  // the move. Leave the rest to that.
+  const stopWithServer = () => {
+    try {
+      process.kill(serverPid, 0);
+    } catch {
+      process.exit(1);
+    }
+  };
   // Links move as links, so nothing outside the tree is followed. `from` goes only once empty.
   const movedLinks: string[] = [];
   const restoreEntry = (entry: NodeFS.Dirent, source: string, target: string) => {
@@ -65,6 +74,7 @@ export function removeWorktreeContents(worktreePath: string) {
     entries.sort((a, b) => Number(a.name === ".git") - Number(b.name === ".git"));
     let failure: unknown;
     for (const entry of entries) {
+      stopWithServer();
       const source = NodePath.join(from, entry.name);
       const target = NodePath.join(to, entry.name);
       try {
@@ -110,6 +120,7 @@ export function removeWorktreeContents(worktreePath: string) {
       }
     };
     inspect(worktreePath);
+    stopWithServer();
     fs.renameSync(worktreePath, to);
   };
   // Beside the worktree, so the moves stay on its filesystem.
@@ -118,6 +129,8 @@ export function removeWorktreeContents(worktreePath: string) {
   try {
     try {
       asides.push(fs.mkdtempSync(prefix));
+      // Nothing has moved yet, so a full disk that has no room for the mark needs none.
+      fs.writeFileSync(mark, asides[0]!, { flush: true });
       moveTree(worktreePath, asides[0]!, false);
     } catch (cause) {
       if ((cause as NodeJS.ErrnoException).code !== "ENOSPC") throw cause;
@@ -129,7 +142,15 @@ export function removeWorktreeContents(worktreePath: string) {
     const aside = asides[0];
     if (aside === undefined) throw cause;
     try {
+      // First, because the mark is only found through it.
+      const gitFile = NodePath.join(aside, ".git");
+      const gitTarget = NodePath.join(worktreePath, ".git");
+      if (fs.existsSync(gitFile) && !fs.lstatSync(gitTarget, { throwIfNoEntry: false })) {
+        fs.mkdirSync(worktreePath, { recursive: true });
+        fs.renameSync(gitFile, gitTarget);
+      }
       moveTree(aside, worktreePath, true);
+      fs.rmSync(mark, { force: true });
     } catch (restoreCause) {
       // oxlint-disable-next-line eslint/preserve-caught-error -- the AggregateError below carries both this error and the original
       throw new Error(`could not put back the files moved to '${aside}'`, {

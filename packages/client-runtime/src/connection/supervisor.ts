@@ -51,6 +51,9 @@ import {
   routeHttpBaseUrl,
   usableRoutes,
 } from "./routes.ts";
+const ANSWERED_ROUTE_VALIDITY_NANOS = 10_000_000_000n;
+const WAKE_RECOVERY_OPEN_TIMEOUT = "3 seconds";
+const LONG_BACKGROUND_AFTER_MS = 10_000;
 
 const RETRY_BASE_DELAY_MS = 1_000;
 const LEARNED_ROUTE_SAVE_RETRY_DELAY_MS = 1_000;
@@ -82,14 +85,9 @@ const UNANSWERED_REQUEST_CHECK_NANOS = Duration.toNanosUnsafe("1 second");
 // Off the LAN one lost packet can stall a live socket for a second, so a remote
 // socket must stay silent this long, except after a long resume. It must end
 // before the quick probe deadline so a resume replaces a silent socket.
-const REMOTE_SILENT_SOCKET_AFTER = "2500 millis";
-// The first attempt after a system wake can start before the network is
-// usable. If its socket has not opened by then, it is retried once.
-const WAKE_RECOVERY_OPEN_TIMEOUT = "3 seconds";
-// A mobile resume after this long in the background shows stale data.
-const LONG_BACKGROUND_AFTER_MS = 10_000;
-// A host that answered a fresh request still answers when the reconnect starts right after.
-const ANSWERED_ROUTE_VALIDITY_NANOS = 10_000_000_000n;
+const REMOTE_SILENT_SOCKET_MIN_NANOS = Duration.toNanosUnsafe("1 second");
+const REMOTE_SILENT_SOCKET_HOST_CHECKS = 5n;
+const REMOTE_SILENT_SOCKET_MAX_NANOS = Duration.toNanosUnsafe("2500 millis");
 const BACKOFF_RESET_AFTER_MS = 30_000;
 const BETTER_ROUTE_CHECK_INTERVAL_MS = 60_000;
 // Each check of a dead route can wait out the full probe timeout, so a route
@@ -364,6 +362,11 @@ export class EnvironmentSupervisor extends Context.Service<
     readonly retryNow: Effect.Effect<void>;
     /** Verifies the live session's HTTP origin and switches to a ready alternate route if it stopped answering. */
     readonly checkHttpOrigin?: Effect.Effect<void>;
+    /**
+     * Resolves once the supervisor is torn down (environment replaced or removed). `state` keeps
+     * its last phase then, since publishing one would show the environment as switched off.
+     */
+    readonly closed?: Effect.Effect<void>;
   }
 >()("@supaterm/client-runtime/connection/supervisor/EnvironmentSupervisor") {}
 
@@ -420,6 +423,7 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
     Option.none(),
   );
   const prepared = yield* SubscriptionRef.make<Option.Option<PreparedConnection>>(Option.none());
+  const closed = yield* Deferred.make<void>();
   const activeHttpOriginChecks = yield* Ref.make<
     | { readonly checks: Queue.Queue<void>; readonly lastCheck: Ref.Ref<bigint | undefined> }
     | undefined
@@ -427,6 +431,12 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
   const currentEntry = options?.entryRef ?? (yield* Ref.make(entry));
   const currentRoutes = Ref.get(currentEntry).pipe(Effect.map(connectionRoutes));
   const answeredRoute = yield* Ref.make(Option.none<ConnectionDriver.AnsweredRoute>());
+  const isUsableRoute = (routeId: string) =>
+    Ref.get(currentEntry).pipe(
+      Effect.map((latest) =>
+        usableRoutes(latest).some((route) => connectionRouteId(route.target) === routeId),
+      ),
+    );
   // The route that worked last connects first, so a LAN the device has left does not hold up
   // every reconnect. A better route that answers takes over beside the live session.
   const lastRoute = yield* Ref.make(
@@ -1097,16 +1107,23 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
     );
     const hostAnswersWhileSilent = Effect.gen(function* () {
       // A radio still waking up or a stale pooled connection can fail one check.
+      let checkedAt = yield* Clock.monotonicTimeNanos;
       for (;;) {
         lease.session.diagnose?.({ type: "host-check" });
         const result = yield* driver.checkHost(lease.prepared);
         lease.session.diagnose?.({ type: "host-result", result });
         if (result === "answered") break;
         yield* Effect.sleep(SILENT_SOCKET_RECHECK_EVERY);
+        checkedAt = yield* Clock.monotonicTimeNanos;
       }
       if (!answersQuickly(routeKind) && !longResume) {
-        const silentFor = (yield* Clock.monotonicTimeNanos) - startedAt;
-        const remaining = Duration.toNanosUnsafe(REMOTE_SILENT_SOCKET_AFTER) - silentFor;
+        const answeredAt = yield* Clock.monotonicTimeNanos;
+        const scaled =
+          REMOTE_SILENT_SOCKET_MIN_NANOS +
+          REMOTE_SILENT_SOCKET_HOST_CHECKS * (answeredAt - checkedAt);
+        const silentAfter =
+          scaled < REMOTE_SILENT_SOCKET_MAX_NANOS ? scaled : REMOTE_SILENT_SOCKET_MAX_NANOS;
+        const remaining = silentAfter - (answeredAt - startedAt);
         if (remaining > 0n) yield* Effect.sleep(Duration.nanos(remaining));
       }
       return (yield* socketSilent) ? ("silent" as const) : ("alive" as const);
@@ -2108,5 +2125,6 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
     disconnect,
     retryNow,
     checkHttpOrigin,
+    closed: Deferred.await(closed),
   });
 });

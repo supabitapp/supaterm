@@ -713,6 +713,7 @@ it.layer(layerBaseSupport)("pull requests toolkit", (it) => {
           repository: "supabitapp/supaterm",
           number: 5,
           wasLinked: true,
+          next: expect.stringContaining("supaterm_thread_organize unsettle"),
         });
         const missing = yield* harness.call("unlink_pull_request", {
           url: "https://github.com/supabitapp/supaterm/pull/9",
@@ -732,12 +733,42 @@ it.layer(layerBaseSupport)("pull requests toolkit", (it) => {
           repository: "supabitapp/supaterm",
           number: 5,
           wasLinked: true,
+          next: expect.stringContaining("supaterm_thread_organize unsettle"),
         });
         expect(
           yield* harness
             .call("unlink_pull_request", { host: "gitlab.com", number: 5 })
             .pipe(Effect.flip),
         ).toMatchObject({ _tag: "PullRequestTargetIncompleteError" });
+      }),
+    );
+
+    it.effect("unlinks a PR linked by URL when named by its Bitbucket web path", () =>
+      Effect.gen(function* () {
+        const url = "https://acme.test/bitbucket/projects/WEB/repos/shop/pull-requests/7";
+        const project = makeProject({
+          canonicalKey: "acme.test/web/shop",
+          locator: {
+            source: "git-remote",
+            remoteName: "origin",
+            remoteUrl: "https://acme.test/bitbucket/scm/web/shop.git",
+          },
+          provider: SourceControlProviderKind.make("bitbucket-data-center"),
+          displayName: "WEB/shop",
+          webUrl: "https://acme.test/bitbucket/projects/WEB/repos/shop",
+        });
+        const linking = yield* makeHarness({ project });
+        const { host, repository } = yield* linking.call("link_pull_request", { url });
+        const harness = yield* makeHarness({
+          project,
+          thread: makeThread([{ ...makeLink(7), host, repository, url }]),
+        });
+        expect(
+          yield* harness.call("unlink_pull_request", {
+            repository: "bitbucket/projects/WEB/repos/shop",
+            number: 7,
+          }),
+        ).toMatchObject({ host: "acme.test", repository: "web/shop", wasLinked: true });
       }),
     );
 
@@ -1675,7 +1706,11 @@ it.layer(layerBaseSupport)("pull requests toolkit", (it) => {
           body: "Adds tools.",
           draft: true,
         });
-        expect(result).toMatchObject({ number: 43, created: true });
+        expect(result).toMatchObject({
+          number: 43,
+          created: true,
+          next: expect.stringContaining("unlink_pull_request"),
+        });
         expect(opened).toEqual([{ cwd: "/workspace/worktree", draft: true }]);
         expect(yield* Ref.get(harness.commands)).toMatchObject([
           { type: "thread.pull-request.link", number: 43, source: "created" },
@@ -2182,12 +2217,19 @@ it.layer(layerBaseSupport)("pull requests toolkit", (it) => {
         const small =
           "diff --git a/old.sql b/new.sql\nsimilarity index 90%\nrename from old.sql\nrename to new.sql\n--- a/old.sql\n+++ b/new.sql\n@@ -1,2 +1,2 @@\n kept\n--- a comment\n+++ b\n";
         const large = `${small}diff --git a/gen.ts b/gen.ts\n--- a/gen.ts\n+++ b/gen.ts\n@@ -0,0 +1,900 @@\n${"+export const generated = 1;\n".repeat(900)}`;
+        // GitHub keeps a file's header when it withholds the hunks.
+        const firstPatch =
+          large +
+          "diff --git a/old.csv b/new.csv\nrename from old.csv\nrename to new.csv\n--- a/old.csv\n+++ b/new.csv\n";
         const pages: Record<string, PullRequestDiffResult> = {
           first: {
-            patch: large,
+            patch: firstPatch,
             truncated: true,
             nextCursor: "2",
-            omittedFileStats: [{ path: "huge.json", additions: 7, deletions: 5 }],
+            omittedFileStats: [
+              { path: "new.csv", additions: 12, deletions: 3 },
+              { path: "huge.json", additions: 7, deletions: 5 },
+            ],
           },
           "2": { patch: large, truncated: false, nextCursor: "3" },
           "3": { patch: small, truncated: false, nextCursor: null },
@@ -2202,12 +2244,17 @@ it.layer(layerBaseSupport)("pull requests toolkit", (it) => {
         });
         const first = (yield* harness.call("pull_request_read", { include: ["diff"] })).diff!;
         expect(first).toMatchObject({
-          files: "1\t1\told.sql => new.sql\n900\t0\tgen.ts\n7\t5\thuge.json (not in the patch)",
+          files: [
+            "1\t1\told.sql => new.sql",
+            "900\t0\tgen.ts",
+            "12\t3\told.csv => new.csv (not in the patch)",
+            "7\t5\thuge.json (not in the patch)",
+          ].join("\n"),
           truncated: true,
         });
         expect(first.patch).toBeUndefined();
         expect(first.patchFile).toMatch(/supabitapp-supaterm-42-abc123\.patch$/);
-        expect(yield* fs.readFileString(first.patchFile!)).toBe(large);
+        expect(yield* fs.readFileString(first.patchFile!)).toBe(firstPatch);
         expect((yield* fs.stat(first.patchFile!)).mode & 0o777).toBe(0o600);
         yield* fs.chmod(first.patchFile!, 0o644);
         const refreshed = (yield* harness.call("pull_request_read", { include: ["diff"] })).diff!;

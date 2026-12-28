@@ -6,7 +6,7 @@ import {
   squashAtomCommandFailure,
 } from "@supaterm/client-runtime/state/runtime";
 import { safeErrorLogAttributes } from "@supaterm/client-runtime/errors";
-import { scopeThreadRef } from "@supaterm/client-runtime/environment";
+import { scopedThreadKey, scopeThreadRef } from "@supaterm/client-runtime/environment";
 import type { EnvironmentThreadStructure } from "@supaterm/client-runtime/state/shell";
 import type { RunId } from "@supaterm/contracts/baseSchemas";
 import { CHECKPOINT_DIFF_TRUNCATED_MARKER } from "@supaterm/contracts/checkpointDiff";
@@ -95,7 +95,6 @@ import {
   useQuietThreadProjection,
 } from "../state/entities";
 import { useClientSettings, updateClientSettings } from "../hooks/useSettings";
-import { formatRelativeTimeLabel } from "@supaterm/client-runtime/relative-time";
 import { formatShortTimestamp } from "../timestampFormat";
 import { DiffFilePathCopyButton } from "./DiffFilePathCopyButton";
 import { DiffPanelLoadingState, DiffPanelShell, type DiffPanelMode } from "./DiffPanelShell";
@@ -146,6 +145,7 @@ import { observeIntersection } from "~/lib/observeIntersection";
 import { useReviewFilePatches } from "./diffs/useReviewFilePatches";
 import { DiffFileLoadingBoundary } from "./diffs/DiffFileLoadingBoundary";
 import { DiffFileStatus } from "./diffs/DiffFileStatus";
+import { RelativeTime } from "./RelativeTime";
 import { projectCommitUrl } from "@supaterm/client-runtime/change-request-links";
 import {
   isRelativePathInsideFolder,
@@ -861,7 +861,7 @@ export default function DiffPanel({
       ? getRenderablePatchSections(
           shownSections,
           `diff-panel:${resolvedTheme}`,
-          undefined,
+          { source: checkpointDiffData },
           messages,
         )
       : getRenderablePatch(
@@ -869,6 +869,7 @@ export default function DiffPanel({
           `diff-panel:${resolvedTheme}`,
           {
             compactPartialHunkOffsets: isGitSelection,
+            source: selectedPatchData,
             ...(toolCallSelection ? { ignoreWhitespace: diffIgnoreWhitespace } : {}),
           },
           messages,
@@ -1107,18 +1108,25 @@ export default function DiffPanel({
     ? diffFileTreeEntries(shownFileEntries.map((entry) => entry.fileDiff))
     : EMPTY_FILE_TREE_ENTRIES;
   const codeViewReveal = useCodeViewFileReveal();
+  const loadPlaceholderFile = useStableCallback((fileKey: string) => {
+    const file = renderableFileEntries.find((entry) => entry.fileKey === fileKey);
+    if (!file?.fileDiff.cacheKey?.endsWith(":pending")) return false;
+    requestFile(resolveFileDiffPath(file.fileDiff));
+    return true;
+  });
   // Lazy files that sat above the saved position load again only when asked for.
   const codeViewScroll = useCodeViewScrollRestore(
     collapseScopeKey,
     !isRefreshingDiff && remainingFileCount === 0,
     remainingFileCount > 0 ? () => loadNextFiles("restore") : null,
+    loadPlaceholderFile,
   );
   const attachCodeView = useStableCallback((handle: AnnotatableCodeViewHandle | null) => {
     codeViewScroll.attach(handle);
     codeViewReveal.attach(handle);
   });
   const flushCodeView = useStableCallback(() => {
-    codeViewScroll.flush();
+    codeViewScroll.flushAfterRender();
     codeViewReveal.flush();
   });
   const revealDiffFile = (filePath: string) => {
@@ -1534,7 +1542,7 @@ export default function DiffPanel({
                                 {commit.subject}
                               </span>
                               <span className="shrink-0 text-xs tabular-nums text-muted-foreground">
-                                {formatRelativeTimeLabel(commit.committedAt, messages)}
+                                <RelativeTime timestamp={commit.committedAt} />
                               </span>
                             </span>
                           </SharedTooltipTrigger>
@@ -2129,6 +2137,8 @@ export default function DiffPanel({
                     <AnnotatableCodeView
                       key={collapseScopeKey ?? reviewSectionId}
                       viewerRef={attachCodeView}
+                      // Per thread, not per scope, so changing scope keeps folders collapsed.
+                      expansionKey={panelThreadRef ? scopedThreadKey(panelThreadRef) : undefined}
                       onScroll={codeViewScroll.onScroll}
                       codeViewKey={codeViewMountKey}
                       className="h-full min-h-0 overflow-auto scrollbar-corner-inset"

@@ -20,6 +20,7 @@ import { localEnvironmentIdAtom, primaryEnvironmentIdAtom } from "./primaryEnvir
 import {
   providerUpdateCandidatesByEnvironmentAtom,
   providersByEnvironmentIgnoringCheckedAtAtom,
+  uncheckedProvidersByEnvironmentAtom,
 } from "./server";
 import { usePreparedConnection } from "./session";
 
@@ -79,6 +80,11 @@ export function useEnvironmentProvidersIgnoringCheckedAt() {
 /** One-click provider update targets per environment, ignoring checkedAt-only refreshes. */
 export function useProviderUpdateCandidates() {
   return useAtomValue(providerUpdateCandidatesByEnvironmentAtom);
+}
+
+/** Providers Supaterm could update, by environment, whose latest version it could not look up. */
+export function useUncheckedProviders() {
+  return useAtomValue(uncheckedProvidersByEnvironmentAtom);
 }
 
 export function readEnvironmentProviders(environmentId: EnvironmentId) {

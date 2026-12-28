@@ -1,4 +1,5 @@
 import { threadGroupName } from "@supaterm/client-runtime/state/thread-groups";
+import { currentThreadGroup } from "@supaterm/client-runtime/state/thread-groups";
 import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
 import type { ThreadGroup } from "@supaterm/contracts/orchestrationV2";
 
@@ -20,8 +21,5 @@ export function draftSendGroup(
     const name = newGroupTitle === null ? null : threadGroupName(newGroupTitle);
     return name === null ? undefined : { id: randomUUID(), name };
   }
-  const copies = readThreadShells().flatMap((thread) =>
-    thread.group?.id === group.id ? [thread.group] : [],
-  );
-  return copies.find((copy) => copy.icon) ?? copies[0] ?? group;
+  return currentThreadGroup(group, readThreadShells());
 }

@@ -15,7 +15,9 @@ A thread can split research, implementation, or review across parallel agents, e
 
 - Expand the work duration and select a subagent to see its timeline. Choose **Show more** to reveal the rest. You can also run **Show subagents** from the command palette or tap the agent count beside the collapsed duration on mobile.
 - **Pane or main view**: On web and desktop, subagents open in a pane beside the current thread by default. `Cmd`/`Ctrl`-click or middle-click opens one in the main view instead. Change the default in **Settings → Chat → Open subagents and side chats in**.
+- **Fewer status updates**: Turn on **Settings → Labs → Fold background updates** on each device to fold short subagent and pull request updates once a newer reply replaces them. Answers to your messages and longer updates stay in view.
 - **Stopping and archiving**: Pressing **Stop** on a parent thread also stops its delegated subagents. Wait for or cancel running delegated tasks before archiving the parent thread.
+- **Deleting**: On web and desktop, open the subagent in the main view and choose **Delete** from its title menu. On mobile, touch and hold a finished subagent in **Agents** and choose **Delete**.
 - **Permissions**: A delegated subagent can never use a broader [permission mode](./permission-modes.md) than its parent thread.
 - **PR watching**: Subagents cannot watch pull requests. The parent thread watches them instead.
 - **Linked machines**: Delegating to a linked machine runs a regular thread on that host and wakes the parent when it finishes. If you ask for a separate worktree, it starts from the default branch on the linked machine. You can follow it read-only without pairing directly; see [Read a linked machine's threads](./remote-access.md#read-a-linked-machines-threads).

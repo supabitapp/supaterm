@@ -2,6 +2,9 @@ import type { ComponentProps } from "react";
 
 import { cn } from "../../lib/utils";
 
+export const SETTINGS_ROW_DIVIDERS =
+  "*:not-first:border-t *:not-first:border-border/50 [&>[data-slot=settings-row]]:rounded-none";
+
 export function SettingsGroup({
   variant = "grouped",
   divided = true,

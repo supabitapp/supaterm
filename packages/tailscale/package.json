@@ -5,9 +5,6 @@
   "exports": {
     ".": "./src/index.ts"
   },
-  "scripts": {
-    "test": "vp test run --config ../../vite.config.ts --dir ."
-  },
   "dependencies": {
     "@supaterm/contracts": "workspace:*",
     "@supaterm/shared": "workspace:*",

@@ -16,7 +16,7 @@
   },
   "dependencies": {
     "@anaarsonist/ruido": "0.1.0",
-    "@base-ui/react": "^1.10.0",
+    "@base-ui/react": "1.10.0",
     "@betteroffice/docx": "0.7.1",
     "@betteroffice/fonts": "0.6.0",
     "@betteroffice/pptx": "0.7.1",
@@ -114,7 +114,7 @@
     "compression": "^1.8.2",
     "gt": "12.0.0",
     "micromark-util-types": "catalog:",
-    "oxc-transform-react": "~0.163.0",
+    "oxc-transform-react": "~0.164.0",
     "playwright": "1.64.1",
     "tailwindcss": "^4.0.0",
     "vite": "catalog:",

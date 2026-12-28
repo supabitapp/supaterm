@@ -26,6 +26,7 @@ import type { OrchestrationV2ProjectedTurnItem } from "@supaterm/contracts/orche
 import { CheckIcon, LinkIcon, MinusIcon, XIcon } from "@supaterm/icons";
 import * as Option from "effect/Option";
 import * as Result from "effect/Result";
+import { textDirection } from "~/textDirection";
 import { useId, useRef, useState } from "react";
 
 import {
@@ -137,7 +138,11 @@ function PendingLinkRequest(props: {
         <p className="text-sm font-medium text-foreground">
           {gt`Link ${{ target }} to this environment`}
         </p>
-        {item.reason.trim() ? <p className="text-sm text-muted-foreground">{item.reason}</p> : null}
+        {item.reason.trim() ? (
+          <p dir={textDirection(item.reason)} className="text-sm text-muted-foreground">
+            {item.reason}
+          </p>
+        ) : null}
       </div>
       {error !== null ? (
         <p role="alert" className="text-xs text-destructive">

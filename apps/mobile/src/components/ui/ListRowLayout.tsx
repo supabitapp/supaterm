@@ -14,6 +14,8 @@ export interface ListRowContentProps {
   readonly icon?: AppSymbolName;
   /** Drawn in the icon column for marks a single symbol can't express. */
   readonly leading?: ReactNode;
+  /** Right before the label, such as a status dot. */
+  readonly mark?: ReactNode;
   readonly label: string;
   readonly description?: string;
   /** Why the row's last action failed, in the failure color. */
@@ -33,6 +35,7 @@ export interface ListRowContentProps {
 export function ListRowLayout({
   icon,
   leading,
+  mark,
   label,
   description,
   problem,

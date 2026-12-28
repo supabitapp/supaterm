@@ -2,6 +2,7 @@ import { relabelThreadLinks } from "@supaterm/shared/threadLinksCopy";
 import { useAtomValue } from "@effect/atom-react";
 
 import { appAtomRegistry } from "./atom-registry";
+import type { EnvironmentThreadOutline } from "@supaterm/client-runtime/state/models";
 import type {
   EnvironmentProject,
   EnvironmentThreadShell,

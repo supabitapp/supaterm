@@ -15,6 +15,7 @@ const state = vi.hoisted(() => ({
   prState: "open" as "open" | "closed" | "merged",
   isDraft: false,
   pendingAction: null as "ready" | "merge" | null,
+  unresolvedThreadsBlockMerge: false,
   headSha: "shown-head",
   performedHeadSha: undefined as string | undefined,
   status: "success" as PullRequestCheck["status"],
@@ -55,6 +56,7 @@ const queryData = () => ({
   title: state.title,
   state: state.prState,
   isDraft: state.isDraft,
+  unresolvedThreadsBlockMerge: state.unresolvedThreadsBlockMerge,
   headSha: state.headSha,
   mergeability: "mergeable",
   headBranch: "feature",
@@ -137,6 +139,12 @@ import { removeThreadDetailsExpanded } from "~/threadDetailsExpandedStore";
 import { useUiStateStore } from "~/uiStateStore";
 import { ThreadDetailsPrRow } from "./ThreadDetailsPrRow";
 import { ThreadDetailsThreadPrRows } from "./ThreadDetailsPrRows";
+const clickButton = async (scope: ParentNode, label: string) =>
+  await act(async () => {
+    [...scope.querySelectorAll("button")]
+      .find((button) => button.textContent?.trim() === label)!
+      .click();
+  });
 
 const threadRef = scopeThreadRef(EnvironmentId.make("environment"), ThreadId.make("thread"));
 
@@ -262,6 +270,29 @@ it.each<[PullRequestCheck["status"], PullRequestCheck["status"]]>([
   expect(counts).toEqual([]);
 });
 
+it("names the unresolved threads that block a merge instead of asking to confirm it", async () => {
+  await using screen = await setup();
+  state.unresolvedThreadsBlockMerge = true;
+  await act(async () => {
+    await screen.rerender(
+      <ThreadDetailsPrRow
+        environmentId={EnvironmentId.make("environment")}
+        pr={null}
+        number={1}
+        status={null}
+        project={repositoryProject}
+        label="Test PR"
+        onOpen={vi.fn()}
+      />,
+    );
+  });
+  await expect
+    .element(screen.getByRole("button", { name: "Merge" }))
+    .toHaveAccessibleDescription("Resolve all threads before merging");
+  await clickButton(screen.container, "Merge");
+  expect(document.querySelector('[role="alertdialog"]')).toBeNull();
+});
+
 async function setup() {
   state.perform.mockReset();
   state.checkoutError = null;
@@ -279,6 +310,7 @@ async function setup() {
   state.performedHeadSha = undefined;
   state.isDraft = false;
   state.pendingAction = null;
+  state.unresolvedThreadsBlockMerge = false;
   state.status = "success";
   state.extraStatus = null;
   state.mergeMethods = ["merge"];

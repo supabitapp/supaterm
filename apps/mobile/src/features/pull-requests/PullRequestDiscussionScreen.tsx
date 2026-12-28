@@ -28,7 +28,8 @@ import { AppText as Text, AppTextInput as TextInput } from "../../components/ui/
 import { AppBar } from "../../components/ui/AppBar";
 import { Button } from "../../components/ui/Button";
 import { GlassSurface } from "../../components/ui/GlassSurface";
-import { formatCompactRelativeTime } from "@supaterm/client-runtime/relative-time";
+import { RelativeTime } from "../../components/RelativeTime";
+import { reviewThreadDiffFocus } from "@supaterm/client-runtime/review-guide-tour";
 import { compareTimestamps } from "../../lib/time";
 import { composerPullRequests } from "../../state/pull-requests";
 import { useAtomCommand } from "../../state/use-atom-command";
@@ -256,7 +257,11 @@ function Discussion({ params }: { params: PullRequestParams & { readonly discuss
                   <Button
                     label={gt`View file diff`}
                     onPress={() =>
-                      navigation.navigate("PullRequestFile", { ...params, path: filePath })
+                      navigation.navigate("PullRequestFile", {
+                        ...params,
+                        path: filePath,
+                        focus: reviewThreadDiffFocus(thread),
+                      })
                     }
                   />
                 )}
@@ -292,7 +297,7 @@ function Discussion({ params }: { params: PullRequestParams & { readonly discuss
                     {comment.author?.login ?? gt`Unknown author`}
                   </Text>
                   <Text className="text-2xs text-foreground-muted">
-                    {formatCompactRelativeTime(comment.createdAt, messages)}
+                    <RelativeTime timestamp={comment.createdAt} />
                   </Text>
                 </View>
                 <PullRequestMarkdown markdown={comment.body} />

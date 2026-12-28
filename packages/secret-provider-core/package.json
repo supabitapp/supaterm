@@ -8,9 +8,6 @@
     "./server/SecretProviderConfigChoices": "./src/server/SecretProviderConfigChoices.ts",
     "./server/SecretResolver": "./src/server/SecretResolver.ts"
   },
-  "scripts": {
-    "test": "vp test run --config ../../vite.config.ts --dir ."
-  },
   "dependencies": {
     "@supaterm/contracts": "workspace:*",
     "effect": "catalog:"

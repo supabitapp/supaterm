@@ -1,7 +1,5 @@
 import { EDITORS, EditorId, REMOTE_CAPABLE_EDITOR_IDS } from "@supaterm/contracts/editor";
 import {
-  ContextMenuItemSchema,
-  ContextMenuSource,
   DesktopAppBrandingSchema,
   DesktopEnvironmentMachineIconsSchema,
   DesktopEnvironmentBootstrapSchema,
@@ -42,7 +40,6 @@ import * as ElectronApp from "../../electron/ElectronApp.ts";
 import * as ElectronAudio from "../../electron/ElectronAudio.ts";
 import * as ElectronClipboard from "../../electron/ElectronClipboard.ts";
 import * as ElectronDialog from "../../electron/ElectronDialog.ts";
-import * as ElectronMenu from "../../electron/ElectronMenu.ts";
 import * as ElectronShell from "../../electron/ElectronShell.ts";
 import * as ElectronTheme from "../../electron/ElectronTheme.ts";
 import * as ElectronWindow from "../../electron/ElectronWindow.ts";
@@ -64,17 +61,6 @@ import {
 } from "../../wsl/wslPathParsing.ts";
 import { msg } from "gt-i18n";
 import { m } from "../../i18n/messages.ts";
-
-const ContextMenuPosition = Schema.Struct({
-  x: Schema.Number,
-  y: Schema.Number,
-});
-
-const ContextMenuInput = Schema.Struct({
-  items: Schema.Array(ContextMenuItemSchema),
-  position: Schema.optionalKey(ContextMenuPosition),
-  source: Schema.optionalKey(ContextMenuSource),
-});
 
 function toWebSocketBaseUrl(httpBaseUrl: URL): string {
   const url = new URL(httpBaseUrl.href);
@@ -371,28 +357,6 @@ export const setTheme = DesktopIpc.makeIpcMethod({
   }),
 });
 
-export const showContextMenu = DesktopIpc.makeIpcMethod({
-  channel: IpcChannels.CONTEXT_MENU_CHANNEL,
-  payload: ContextMenuInput,
-  result: Schema.NullOr(Schema.String),
-  handler: Effect.fn("desktop.ipc.window.showContextMenu")(function* (input) {
-    const electronMenu = yield* ElectronMenu.ElectronMenu;
-    const electronWindow = yield* ElectronWindow.ElectronWindow;
-    const window = yield* electronWindow.focusedMainOrFirst;
-    if (Option.isNone(window)) {
-      return null;
-    }
-
-    const selectedItemId = yield* electronMenu.showContextMenu({
-      window: window.value,
-      items: input.items,
-      position: Option.fromNullishOr(input.position),
-      source: Option.fromNullishOr(input.source),
-    });
-    return Option.getOrNull(selectedItemId);
-  }),
-});
-
 export const openExternal = DesktopIpc.makeIpcMethod({
   channel: IpcChannels.OPEN_EXTERNAL_CHANNEL,
   payload: Schema.String,
@@ -647,6 +611,18 @@ export const setMissionControlActivity = DesktopIpc.makeIpcMethod({
       catch: (cause) => new MissionControlActivityError({ cause }),
     }).pipe(
       Effect.catch((cause) => Effect.logWarning("Mission Control activity unavailable", cause)),
+    );
+  }),
+});
+
+export const flushLocalStorage = DesktopIpc.makeIpcMethod({
+  channel: IpcChannels.FLUSH_LOCAL_STORAGE_CHANNEL,
+  payload: Schema.Undefined,
+  result: Schema.Void,
+  handler: Effect.fn("desktop.ipc.window.flushLocalStorage")(function* (_input, event) {
+    if (event === undefined) return;
+    yield* Effect.sync(() =>
+      Electron.webContents.fromId(event.sender.id)?.session.flushStorageData(),
     );
   }),
 });

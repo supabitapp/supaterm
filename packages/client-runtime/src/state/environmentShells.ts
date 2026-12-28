@@ -36,6 +36,7 @@ import * as ConnectionWakeups from "../connection/wakeups.ts";
 import { safeErrorLogAttributes } from "../errors/safeLog.ts";
 import * as Persistence from "../platform/persistence.ts";
 import { runCachePersistence } from "./cachePersistence.ts";
+import * as EnvironmentThreads from "./environmentThreads.ts";
 import { subscribeDynamicWithSession, subscriptionRetryDelay } from "../rpc/client.ts";
 import type { RpcSession } from "../rpc/session.ts";
 import * as ShellSnapshotLoader from "./shellSnapshotHttp.ts";
@@ -266,6 +267,7 @@ export const makeEnvironmentShellState = Effect.fn("EnvironmentShellState.make")
   const supervisor = yield* EnvironmentSupervisor.EnvironmentSupervisor;
   const cache = yield* Persistence.EnvironmentCacheStore;
   const snapshotLoader = yield* ShellSnapshotLoader.ShellSnapshotLoader;
+  const threads = yield* EnvironmentThreads.EnvironmentThreads;
   const wakeups = yield* Effect.serviceOption(ConnectionWakeups.ConnectionWakeups);
   const registry = yield* Effect.serviceOption(EnvironmentRegistry.EnvironmentRegistry);
   const environmentId = supervisor.target.environmentId;
@@ -434,6 +436,7 @@ export const makeEnvironmentShellState = Effect.fn("EnvironmentShellState.make")
     let snapshotSession: RpcSession | null = null;
     let snapshotRequired = false;
     let deltas: Array<ShellStreamEvent> = [];
+    const deletedThreads = new Map<ThreadId, number>();
     const receivedAtMs = yield* Clock.currentTimeMillis;
     const flushDeltas = () => {
       if (deltas.length > 0 && Option.isSome(next.snapshot)) {
@@ -507,6 +510,14 @@ export const makeEnvironmentShellState = Effect.fn("EnvironmentShellState.make")
         continue;
       }
       if (item.kind !== "snapshot" && item.kind !== "synchronized") {
+        // Noted before the deltas apply: the full list that replaces dropped ones names no deletes.
+        if (
+          item.kind === "thread.removed" &&
+          item.deleted &&
+          item.sequence > (Option.getOrUndefined(next.snapshot)?.snapshotSequence ?? 0)
+        ) {
+          deletedThreads.set(item.threadId, item.sequence);
+        }
         deltas.push(item);
         continue;
       }
@@ -639,6 +650,13 @@ export const makeEnvironmentShellState = Effect.fn("EnvironmentShellState.make")
     if (snapshotRequired) {
       yield* Ref.set(lastAuthoritativeSession, null);
       yield* Queue.offer(reloadRequests, undefined);
+    }
+    if (deletedThreads.size > 0) {
+      yield* Effect.forEach(
+        deletedThreads,
+        ([threadId, sequence]) => threads.forget({ environmentId, threadId }, sequence),
+        { discard: true },
+      ).pipe(Effect.forkIn(stateScope));
     }
     if (snapshotSession !== null && snapshotSession === subscription?.session) {
       yield* Ref.update(activeSubscription, (active) =>

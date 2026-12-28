@@ -20,7 +20,7 @@ import { AppText as Text } from "../../components/ui/AppText";
 import { SymbolView, type AppSymbolName } from "../../components/ui/AppSymbol";
 import { NodeIcon } from "../../components/ui/NodeIcon";
 import { orderByTime } from "@supaterm/client-runtime/time-order";
-import { formatCompactRelativeTime } from "@supaterm/client-runtime/relative-time";
+import { RelativeTime } from "../../components/RelativeTime";
 import { PullRequestAvatar } from "./PullRequestPresentation";
 import { PullRequestMarkdown } from "./PullRequestMarkdown";
 import { PullRequestCommentFooter } from "./PullRequestReactions";
@@ -163,7 +163,7 @@ function TimelineComment({
           </Text>
         </View>
         <Text className="text-2xs text-foreground-tertiary">
-          {formatCompactRelativeTime(comment.createdAt, messages)}
+          <RelativeTime timestamp={comment.createdAt} />
         </Text>
       </View>
       {comment.path ? (
@@ -250,7 +250,7 @@ export function pullRequestTimelineRows(
             </Text>
             {thread.comments[0] ? (
               <Text className="text-2xs text-foreground-tertiary">
-                {formatCompactRelativeTime(thread.comments[0].createdAt, resolve)}
+                <RelativeTime timestamp={thread.comments[0].createdAt} />
               </Text>
             ) : null}
           </View>

@@ -18,6 +18,8 @@ import {
 } from "@supaterm/contracts/supatermProjectFile";
 import { SupatermProjectFileFromJson } from "@supaterm/shared/supatermProjectFile";
 
+import { projectFileProbe } from "../workspace/WorkspacePaths.ts";
+
 const decodeSupatermProjectFileJson = Schema.decodeEffect(SupatermProjectFileFromJson);
 
 export class SupatermProjectFileLoadError extends Schema.TaggedError<SupatermProjectFileLoadError>()(
@@ -67,7 +69,7 @@ export const make = Effect.gen(function* () {
     "SupatermProjectFileLoader.load",
   )(function* (workspaceRoot) {
     const filePath = path.join(workspaceRoot, SUPATERM_PROJECT_FILE_NAME);
-    const raw = yield* fileSystem.readFileString(filePath).pipe(
+    const raw = yield* projectFileProbe(fileSystem.readFileString(filePath)).pipe(
       Effect.asSome,
       Effect.catchTags({
         PlatformError: (error) =>

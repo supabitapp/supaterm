@@ -1,5 +1,6 @@
 import { formatDuration, formatLiveDuration } from "@supaterm/shared/orchestrationTimingCopy";
 import { Button } from "../../components/ui/Button";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
 import {
   WORKTREE_SETUP_STAGE_ORDER,
   type WorktreeSetupSnapshot,
@@ -36,10 +37,12 @@ import { useFormattingLocale } from "../../i18n/formattingLocale";
 import { worktreeSetupCardMode, type WorktreeSetupCardProps } from "./worktree-setup-state";
 
 function Elapsed({
+  environmentId,
   startedAt,
   endedAt,
   live,
 }: {
+  environmentId: EnvironmentId;
   startedAt: string | null;
   endedAt: string | null;
   live: boolean;
@@ -48,7 +51,10 @@ function Elapsed({
   const locale = useFormattingLocale();
   const start = Date.parse(startedAt ?? "");
   const running = live && !endedAt;
-  const now = useVisibleElapsedClock(running && Number.isFinite(start) ? start : null);
+  const now = useVisibleElapsedClock(
+    environmentId,
+    running && Number.isFinite(start) ? start : null,
+  );
   const duration = (running ? now : Date.parse(endedAt ?? "")) - start;
   if (!Number.isFinite(duration)) return null;
   return (
@@ -149,7 +155,12 @@ function WorktreeSetupHeaderCard(
     <View accessibilityLabel={gt`Worktree setup`} className="py-1">
       <View className="min-h-11 flex-row items-center gap-2 border-b border-border px-1">
         <HeaderLabel label={label} active={running} failed={failed} />
-        <Elapsed startedAt={snapshot.startedAt} endedAt={snapshot.endedAt} live={running} />
+        <Elapsed
+          environmentId={props.environmentId}
+          startedAt={snapshot.startedAt}
+          endedAt={snapshot.endedAt}
+          live={running}
+        />
       </View>
       <View className="pt-1 pb-2">
         <SetupStages snapshot={snapshot} compact />
@@ -157,6 +168,7 @@ function WorktreeSetupHeaderCard(
           <Animated.View entering={FadeIn.duration(140)} className="ml-8 flex-row pt-2">
             <Button
               label={skip === "script" ? gt`Skip script` : gt`Skip worktree`}
+              environmentId={props.environmentId}
               accessibilityHint={
                 skip === "script"
                   ? gt`Stops the setup script and starts the agent`
@@ -258,7 +270,12 @@ function WorktreeSetupSummaryRow(props: WorktreeSetupCardProps & SetupDetailsCon
       <Text numberOfLines={1} className="flex-1 text-sm text-danger-foreground">
         {label}
       </Text>
-      <Elapsed startedAt={snapshot.startedAt} endedAt={snapshot.endedAt} live={false} />
+      <Elapsed
+        environmentId={props.environmentId}
+        startedAt={snapshot.startedAt}
+        endedAt={snapshot.endedAt}
+        live={false}
+      />
       <SymbolView name="chevron.right" size={10} tintColorClassName="accent-icon-muted" />
     </Pressable>
   );
@@ -286,7 +303,14 @@ export function WorktreePreparingHeader() {
       </View>
       <View className="pt-1 pb-2">
         {PREPARING_STAGES.map((stage) => (
-          <StageRow key={stage.id} stage={stage} scriptName={null} setupEndedAt={null} compact />
+          <StageRow
+            key={stage.id}
+            environmentId={null}
+            stage={stage}
+            scriptName={null}
+            setupEndedAt={null}
+            compact
+          />
         ))}
       </View>
     </View>
@@ -325,6 +349,7 @@ function HeaderLabel({
 }
 
 export function WorktreeSetupDetails({
+  environmentId,
   snapshot,
   onClose,
 }: {
@@ -344,7 +369,22 @@ export function WorktreeSetupDetails({
           paddingBottom: Math.max(20, insets.bottom),
         }}
       >
-        <SetupStages snapshot={snapshot} />
+        {snapshot.stages
+          .filter((stage) => stage.id !== "agent")
+          .map((stage) => (
+            <View key={stage.id}>
+              <StageRow
+                environmentId={environmentId}
+                stage={stage}
+                scriptName={snapshot.setupScript?.name ?? null}
+                setupEndedAt={snapshot.endedAt}
+              />
+              {stage.id === "setup-script" &&
+              (stage.status === "running" || stage.status === "failed" || stage.tail.length > 0) ? (
+                <OutputTail lines={stage.tail} failed={stage.status === "failed"} />
+              ) : null}
+            </View>
+          ))}
         {snapshot.phase === "failed" && snapshot.error ? (
           <Text selectable className="ml-8 mt-2 text-xs text-danger-foreground">
             {snapshot.error}
@@ -356,11 +396,14 @@ export function WorktreeSetupDetails({
 }
 
 function StageRow({
+  environmentId,
   stage,
   scriptName,
   setupEndedAt,
   compact = false,
 }: {
+  /** Null on a placeholder row, whose stage has no start to time from. */
+  environmentId: EnvironmentId | null;
   stage: WorktreeSetupStage;
   scriptName: string | null;
   setupEndedAt: string | null;
@@ -430,8 +473,9 @@ function StageRow({
           {detail}
         </Text>
       ) : null}
-      {stage.status !== "pending" && stage.status !== "skipped" ? (
+      {environmentId !== null && stage.status !== "pending" && stage.status !== "skipped" ? (
         <Elapsed
+          environmentId={environmentId}
           startedAt={stage.startedAt}
           endedAt={stage.endedAt ?? setupEndedAt}
           live={stage.status === "running"}

@@ -41,18 +41,23 @@ import type { ActiveShellIndexEntry } from "./ProjectionStore.ts";
 
 type ShellDelta = Extract<OrchestrationV2ShellStreamItem, { readonly sequence: number }>;
 
+// A changed row costs what a snapshot row does, about 1.6 KB decoded. A busy host's trimmed
+// snapshot (the 25 newest settled threads plus every open one) is about 50 rows, so a cursor with
+// more rows to send after it takes the snapshot. One replay batch reads all of them.
+const SHELL_RESUME_MAX_CHANGED_ROWS = 50;
 /**
  * Whether the changes after a shell cursor can be replayed. The socket resume and the HTTP
  * snapshot's `resumeFrom` ask the same question, so a client the route tells to resume is not
  * refused by the socket.
  */
-const canResumeShellFrom = Effect.fnUntraced(function* (
+const canResumeShellFrom = Effect.fnUntraced(function* <E, R>(
   events: Pick<
     OrchestrationEventStore.OrchestrationEventStore["Service"],
     "readChangedApplicationAggregates" | "holdsCursor"
   >,
   afterSequence: number,
   headSequence: number,
+  listActiveSubagentThreadIds: Effect.Effect<ReadonlyArray<ThreadId>, E, R>,
   eventLogId?: string,
 ) {
   if (!events.holdsCursor({ sequence: afterSequence, eventLogId })) return false;
@@ -69,13 +74,14 @@ const canResumeShellFrom = Effect.fnUntraced(function* (
  * Answers a client that asks for the shell with the cursor of the rows it holds: `resumable`
  * when the socket can replay from that cursor, so the client keeps its rows, else the snapshot.
  */
-export const loadShellUnlessResumable = Effect.fnUntraced(function* <A, E, R>(input: {
+export const loadShellUnlessResumable = Effect.fnUntraced(function* <A, E, R, E2, R2>(input: {
   readonly events: Pick<
     OrchestrationEventStore.OrchestrationEventStore["Service"],
     "readChangedApplicationAggregates" | "holdsCursor" | "latestApplicationSequence"
   >;
   readonly resumeFrom: number | undefined;
   readonly eventLogId: string | undefined;
+  readonly listActiveSubagentThreadIds: Effect.Effect<ReadonlyArray<ThreadId>, E2, R2>;
   readonly loadSnapshot: Effect.Effect<A, E, R>;
 }) {
   if (
@@ -84,6 +90,7 @@ export const loadShellUnlessResumable = Effect.fnUntraced(function* <A, E, R>(in
       input.events,
       input.resumeFrom,
       yield* input.events.latestApplicationSequence,
+      input.listActiveSubagentThreadIds,
       input.eventLogId,
     ))
   ) {
@@ -584,6 +591,26 @@ const ACKNOWLEDGED_THREAD_EVENTS: ReadonlySet<string> = new Set<
   "thread.provider-switched",
 ]);
 
+/**
+ * Events that cannot change any field of `OrchestrationV2ThreadShell` (for any thread, not just
+ * subagents); skipping them avoids rebuilding and decoding the full shell row every 50ms during
+ * active streaming only to discard an unchanged diff.
+ */
+export function isNonShellThreadEvent(event: OrchestrationV2StoredEvent["event"]): boolean {
+  switch (event.type) {
+    case "message.updated":
+      return event.payload.role !== "user";
+    case "node.updated":
+      return event.payload.kind !== "root_turn" || event.payload.runId !== null;
+    case "provider-turn.updated":
+      return true;
+    case "plan.updated":
+      return true;
+    default:
+      return false;
+  }
+}
+
 /** Focused subagents receive these updates through their thread subscription. */
 export function shouldPublishShellApplicationEvent(
   stored: ApplicationStoredEvent,
@@ -601,6 +628,7 @@ export function shouldPublishShellApplicationEvent(
     // Replay and the live tail overlap; keep known IDs so late events stay filtered.
     return true;
   }
+  if (isNonShellThreadEvent(event)) return false;
   if (
     (event.type === "turn-item.updated" &&
       (event.payload.type === "subagent" || turnItemCanChangeUserWait(event.payload))) ||
@@ -1116,6 +1144,7 @@ export function shellStreamItemFromThreadShell(input: {
     sequence: input.stored.sequence,
     location: "active",
     threadId: ThreadId.make(input.stored.aggregateId),
+    deleted: true,
   };
 }
 

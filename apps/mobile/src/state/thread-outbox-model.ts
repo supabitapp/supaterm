@@ -28,6 +28,7 @@ import {
   ModelSelection,
   type ModelSelection as ModelSelectionType,
 } from "@supaterm/contracts/modelSelection";
+import { ThreadGroup } from "@supaterm/contracts/orchestrationV2";
 import {
   RuntimeMode,
   type RuntimeMode as RuntimeModeType,
@@ -59,6 +60,7 @@ const QueuedThreadCreationSchema = Schema.Struct({
   pullRequestReference: Schema.optional(Schema.String),
   repositories: Schema.optional(Schema.Array(Schema.String)),
   startsFromRepositoryDefaults: Schema.optional(Schema.Boolean),
+  group: Schema.optional(ThreadGroup),
 });
 
 const QueuedVoiceRecordingSchema = Schema.Struct({
@@ -86,6 +88,7 @@ const QueuedThreadMessageSchema = Schema.Struct({
   voice: Schema.optional(QueuedVoiceRecordingSchema),
   failure: Schema.optional(Schema.String),
   unconfirmed: Schema.optionalKey(Schema.Literal(true)),
+  sourceDraftKey: Schema.optional(Schema.String),
   createdAt: IsoDateTime,
 });
 
@@ -106,6 +109,8 @@ export interface QueuedThreadCreation {
   readonly repositories?: ReadonlyArray<string>;
   /** The project folder is no Git repository, so a new worktree needs no base branch. */
   readonly startsFromRepositoryDefaults?: boolean;
+  /** The group the new thread joins, as the draft stored it. */
+  readonly group?: ThreadGroup;
 }
 
 /** A recording sent as the message; delivery transcribes it into `text` before sending. */
@@ -144,6 +149,8 @@ export interface QueuedThreadMessage {
    */
   readonly failure?: string;
   readonly unconfirmed?: true;
+  /** The new-task draft this was sent from, so a relaunch can drop a copy the kill left on disk. */
+  readonly sourceDraftKey?: string;
   readonly createdAt: string;
 }
 

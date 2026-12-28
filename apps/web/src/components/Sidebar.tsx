@@ -193,6 +193,7 @@ import {
   useThreadRefs,
 } from "../state/entities";
 import { useSidebarThreadNavigation } from "../hooks/useSidebarThreadNavigation";
+import { usePagePanelRef } from "../state/pagePanel";
 import { environmentPresentations } from "../state/presentation";
 import { primaryServerKeybindingsAtom } from "../state/server";
 import { environmentProjects, projectIconFallbacksByKeyAtom } from "../state/projects";
@@ -1331,6 +1332,8 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     routeDraftRedirect,
   );
   const routeThreadKey = routeThreadRef ? scopedThreadKey(routeThreadRef) : null;
+  const pagePanelRef = usePagePanelRef();
+  const shortcutPanelRef = routeThreadRef ?? pagePanelRef;
   const paneThreadKeyList = useChatPaneStore(
     useShallow((state) =>
       (state.layout?.cells ?? []).flatMap((cell) =>
@@ -3624,7 +3627,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     context: "sidebar section: threads that finished, failed, or wait for the user",
   })`Needs you`;
   const draftById = new Map(sidebarDrafts.drafts.map((draft) => [draft.draftId, draft]));
-  const showJumpHints = useThreadJumpHintsVisible(keybindings, routeThreadRef);
+  const showJumpHints = useThreadJumpHintsVisible(keybindings, shortcutPanelRef);
 
   return (
     <SidebarFolderDrop>

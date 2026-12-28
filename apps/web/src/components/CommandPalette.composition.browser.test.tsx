@@ -8,7 +8,7 @@ import type { ServerProvider } from "@supaterm/contracts/server";
 import { scopeProjectRef, scopeThreadRef } from "@supaterm/client-runtime/environment";
 import type { EnvironmentProject } from "@supaterm/client-runtime/state/shell";
 import { act, render, stubGlobal } from "../../test/render";
-import { CommandPalette } from "./CommandPalette";
+import { CommandPalette } from "./CommandPaletteHost";
 import { toastManager } from "./ui/toast";
 import { DraftId } from "../composerDraftStore";
 import { openCommandPalette } from "../commandPaletteBus";

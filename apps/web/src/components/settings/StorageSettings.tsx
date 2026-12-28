@@ -1,15 +1,27 @@
+import { SettingsGroup } from "./SettingsGroup";
+import { Button } from "../ui/button";
+import type { EnvironmentId, ThreadId } from "@supaterm/contracts/baseSchemas";
 import type { StorageCleanupSettings, WorktreeCleanupRules } from "@supaterm/contracts/settings";
+import { scopeThreadRef } from "@supaterm/client-runtime/environment";
 import { resolvePastedPath } from "@supaterm/shared/path";
 import { resolveWorktreeCleanup } from "@supaterm/shared/projectSettings";
 import { useRef, useState } from "react";
 import { useAtomValue } from "@effect/atom-react";
+import { Link } from "@tanstack/react-router";
 import {
   isAtomCommandInterrupted,
   atomCommandFailureMessage,
 } from "@supaterm/client-runtime/state/runtime";
+import { visibleLinkedThreads } from "@supaterm/client-runtime/state/threads";
 import { formatBytes } from "../../lib/formatBytes";
 import { environmentAtomList, environmentIdsKey } from "../../state/environmentAtomList";
+import { useAnyEnvironmentHiding, useEnvironmentThreadRefs } from "../../state/entities";
+import { orchestrationEnvironment } from "../../state/orchestration";
+import { useEnvironmentQuery } from "../../state/query";
 import { serverEnvironment } from "../../state/server";
+import { environmentThreadShells } from "../../state/threads";
+import { useThreadTitle } from "../../state/threadTitles";
+import { buildThreadRouteParams } from "../../threadRoutes";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { formatRelativeTimeLabel } from "@supaterm/client-runtime/relative-time";
 import { useNowMinute } from "../../hooks/useNowMinute";
@@ -132,8 +144,8 @@ function RetentionControl({
   const gt = useGT();
   const [draft, setDraft] = useState(value);
   const [savedValue, setSavedValue] = useState(value);
-  // Saving an age can start a cleanup sweep, so turning a rule on only opens a draft.
-  // While its first save is in flight this holds that submission.
+  // Saving an age can start a cleanup sweep, so turning a rule on only opens a draft, saved by
+  // Enter or by focus leaving the row. While its first save is in flight this holds that submission.
   const [enabling, setEnabling] = useState<"draft" | "edited" | { days: number } | null>(null);
   // Holds an age until Enter or focus leaves the row: one edited before focus moved to the
   // switch, so switching off never saves it first, or one stepped toward a rule's first age,
@@ -186,7 +198,10 @@ function RetentionControl({
       className="ms-auto flex min-h-8 min-w-0 items-center gap-2 sm:min-h-7 sm:gap-3"
       onBlur={(event) => {
         if (event.currentTarget.contains(event.relatedTarget)) return;
-        if (held && draft !== null) commit(draft);
+        const untouched = enabling === "draft";
+        // Another window taking focus leaves the field active, and is not a choice of the shown age.
+        if (untouched && event.target === event.target.ownerDocument.activeElement) return;
+        if ((held || untouched) && draft !== null) commit(draft);
         else setEnabling((current) => (typeof current === "string" ? null : current));
       }}
       onKeyDown={(event) => {
@@ -253,25 +268,20 @@ function RetentionControl({
               autoFocus={value === null}
               size={5}
               className="w-auto grow-0 text-right"
-              // Any typed or pasted edit replaces a held age: NumberField commits it on blur itself,
-              // and text it cannot parse yet must not leave the held age to be saved.
+              // Any typed or pasted edit replaces a held or untouched age: NumberField commits it on
+              // blur itself, and text it cannot parse yet must not leave that age to be saved.
               onChange={() => {
                 setHeld(false);
+                setEnabling((current) => (current === "draft" ? "edited" : current));
                 setEdited(true);
               }}
               onPaste={() => setHeld(false)}
               onBlur={() => setEdited(false)}
               onKeyDown={(event) => {
                 if (event.nativeEvent.isComposing || event.keyCode === 229) return;
-                if (event.key === "Enter") {
-                  // Blurring lets NumberField parse the visible text and commit it once. It
-                  // skips an unedited value, so an untouched draft is committed here.
-                  const input = event.currentTarget;
-                  const shown =
-                    draft !== null && input.value === new Intl.NumberFormat().format(draft);
-                  if (enabling === "draft" && shown) commit(draft);
-                  commitNumberFieldOnEnter(event);
-                }
+                // Blurring lets NumberField parse the visible text and commit it once. It skips an
+                // unedited value, so the row's blur saves an untouched draft.
+                commitNumberFieldOnEnter(event);
               }}
             />
             <span
@@ -408,33 +418,34 @@ function CleanupSection() {
     ).finally(() => setPending(false));
   };
   return (
-    <SettingsSection id="storage-cleanup" title={gt`Cleanup`} className="tabular-nums">
-      <SettingsRow
-        id={searchableSetting("storage-delete-now").id}
-        title={gt`Run cleanup now`}
-        description={
-          !hasRules
-            ? gt`Turn on a cleanup rule to use this.`
-            : summaries.map(({ environment, label, description }) => (
-                <span key={environment.environmentId} className="block wrap-anywhere">
-                  {supported.length > 1 ? `${label}: ` : ""}
-                  {description}
-                </span>
-              ))
-        }
-        control={
-          <InlineConfirmButton
-            size="sm"
-            variant="outline"
-            disabled={pending || !hasRules || !state.some((entry) => entry.allowed)}
-            label={pending ? gt`Deleting…` : gt`Delete now`}
-            confirmLabel={gt`Confirm delete`}
-            tooltip={gt`Run the cleanup rules now`}
-            confirmTooltip={gt`Click again to delete everything the cleanup rules match. Removed worktrees and files can't be restored.`}
-            onConfirm={() => void deleteNow()}
-          />
-        }
-      />
+    <SettingsSection id="storage-cleanup" title={gt`Cleanup`} variant="plain">
+      <SettingsGroup>
+        <SettingsRow
+          {...setting("storage-delete-now")}
+          description={
+            <span>
+              {!hasRules
+                ? gt`Turn on a cleanup rule to use this.`
+                : summaries.map(({ environment, label, description }) => (
+                    <span key={environment.environmentId} className="block">
+                      {supported.length > 1 ? `${label}: ` : ""}
+                      {description}
+                    </span>
+                  ))}
+            </span>
+          }
+          control={
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={pending || !hasRules || !state.some((entry) => entry.allowed)}
+              onClick={() => void deleteNow()}
+            >
+              {pending ? gt`Deleting…` : gt`Delete now`}
+            </Button>
+          }
+        />
+      </SettingsGroup>
       {lastRuns.length > 0 && (
         <SettingsDisclosure id="storage-cleanup-last-run" title={gt`Results`}>
           <CleanupResults reports={lastRuns} />

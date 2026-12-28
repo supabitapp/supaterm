@@ -18,9 +18,11 @@ import type {
   ToolActivityIcon,
   ToolActivitySource,
 } from "@supaterm/contracts/providerRuntime";
+import { systemNoticeLabel } from "@supaterm/client-runtime/contract-labels";
 import { extractToolActivityPresentation } from "@supaterm/client-runtime/work-log/tool-presentation";
 import { classifyToolActivity, collectToolFilePaths } from "@supaterm/shared/toolActivity";
 import type { HtmlRenderReference } from "@supaterm/shared/htmlRender";
+import { nodesKeepAttempts } from "@supaterm/client-runtime/work-log/attempt-nodes";
 import { turnItemDetailRevision } from "@supaterm/client-runtime/work-log/item-detail";
 import type { McpAppReference } from "@supaterm/shared/mcpApp";
 import {
@@ -415,7 +417,7 @@ function projectedWorkEntry(
     case "system_notice":
       return {
         ...common,
-        label: item.message,
+        label: systemNoticeLabel(item.message, resolve),
         ...(item.level === "info" ? {} : { sourceActivityKind: "runtime.warning" }),
       };
     case "error": {
@@ -873,7 +875,7 @@ function reuseTimelineEntries(
     !shallow(input.anchoredMessages, before.anchoredMessages) ||
     !shallow(input.attachmentUrlById, before.attachmentUrlById) ||
     !shallow(input.attempts, before.attempts) ||
-    !shallow(input.nodes, before.nodes) ||
+    !nodesKeepAttempts(before.nodes, input.nodes, before.visibleTurnItems) ||
     input.resolve !== before.resolve ||
     input.locale !== before.locale
   ) {

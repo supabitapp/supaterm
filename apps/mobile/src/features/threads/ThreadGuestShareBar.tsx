@@ -6,6 +6,7 @@ import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
 } from "@supaterm/client-runtime/state/runtime";
+import type { GuestShareId } from "@supaterm/contracts/baseSchemas";
 import type { ScopedThreadRef } from "@supaterm/contracts/environment";
 import { guestShareAccess, type ThreadGuestShare } from "@supaterm/contracts/guestShare";
 import * as Atom from "effect/reactivity/Atom";
@@ -52,6 +53,31 @@ function alertOnFailure(failureTitle: string, result: AtomCommandResult<unknown,
   }
 }
 
+/** Asks, then ends the thread's guest link. */
+export function useStopGuestSharing(onStopped?: () => void) {
+  const gt = useGT();
+  const m = useMessages();
+  const closeGuestShare = useAtomCommand(threadEnvironment.closeGuestShare, "stop guest sharing");
+  const [busy, setBusy] = useState(false);
+  const stopSharing = ({ environmentId, threadId }: ScopedThreadRef, shareId: GuestShareId) =>
+    Dialog.confirm({
+      title: gt`Stop sharing?`,
+      message: gt`The guest loses access and the link stops working.`,
+      confirmText: gt`Stop sharing`,
+      destructive: true,
+      onConfirm: () => {
+        if (busy) return;
+        setBusy(true);
+        void closeGuestShare({ environmentId, input: { threadId, shareId } }).then((result) => {
+          setBusy(false);
+          if (result._tag === "Success") onStopped?.();
+          alertOnFailure(gt`Could not stop sharing`, result, m);
+        });
+      },
+    });
+  return { stopSharing, busy };
+}
+
 /**
  * Owner controls for a guest link, above the composer: what it allows, which opens
  * `ThreadGuestShareSheet` to get it again, and a way to turn it off.
@@ -60,15 +86,13 @@ export function ThreadGuestShareBar(props: {
   readonly threadRef: ScopedThreadRef | null;
   readonly canOperateThread: boolean;
 }) {
-  const m = useMessages();
   const { threadRef } = props;
   const gt = useGT();
   const navigation = useNavigation();
   const share = useThreadGuestShare(threadRef);
   const levels = useGuestShareLevels(threadRef?.environmentId ?? null);
   const pause = useGuestLinkPause(threadRef?.environmentId ?? null);
-  const closeGuestShare = useAtomCommand(threadEnvironment.closeGuestShare, "stop guest sharing");
-  const [busy, setBusy] = useState(false);
+  const { stopSharing, busy } = useStopGuestSharing();
   // The server keeps an expired link until the owner clears it.
   const expired = useDeadlinePassed(share ? Date.parse(share.expiresAt) : null);
   if (threadRef === null || !share) return null;

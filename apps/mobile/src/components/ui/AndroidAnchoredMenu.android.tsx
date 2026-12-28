@@ -275,7 +275,7 @@ export function AndroidAnchoredMenu(props: AndroidAnchoredMenuProps) {
         setPath((current) => [...current, action.id ?? action.title]);
         return;
       }
-      close();
+      if (!action.attributes?.keepsMenuPresented) close();
       if (action.id !== undefined) {
         onPressAction?.({
           nativeEvent: { event: action.id },

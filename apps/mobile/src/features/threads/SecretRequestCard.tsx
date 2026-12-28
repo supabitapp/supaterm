@@ -26,6 +26,12 @@ import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
 import type { OrchestrationV2ProjectedTurnItem } from "@supaterm/contracts/orchestrationV2";
 import type { SecretProviderId } from "@supaterm/contracts/secretReference";
 import type { ServerSettings } from "@supaterm/contracts/settings";
+import {
+  POP_DIRECTIONAL_ISOLATE,
+  textDirection,
+  textDirectionIsolate,
+  withTextDirectionMark,
+} from "@supaterm/shared/textDirection";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { Platform, Pressable, TextInput, View, type ColorValue } from "react-native";
 
@@ -105,7 +111,7 @@ export function SecretRequestCard(props: {
       </View>
       <View className="flex-1 gap-1">
         <Text className="font-supaterm-bold text-base text-foreground">
-          {item.label} · {display.label}
+          {`${textDirectionIsolate(item.label)}${item.label}${POP_DIRECTIONAL_ISOLATE} · ${display.label}`}
         </Text>
         <Text className="font-sans text-sm leading-5 text-foreground-muted">{display.hint}</Text>
       </View>
@@ -237,12 +243,20 @@ function PendingSecretRequestForm(props: {
       onBlur={endSelection}
     >
       <View className="gap-1">
-        <Text className="font-supaterm-bold text-base text-foreground" numberOfLines={1}>
-          {item.label}
+        <Text
+          className="font-supaterm-bold text-base text-foreground"
+          numberOfLines={1}
+          style={{ writingDirection: textDirection(item.label) }}
+        >
+          {withTextDirectionMark(item.label)}
         </Text>
         {item.reason.trim() ? (
-          <Text className="font-sans text-sm leading-5 text-foreground-muted" selectable>
-            {item.reason}
+          <Text
+            className="font-sans text-sm leading-5 text-foreground-muted"
+            selectable
+            style={{ writingDirection: textDirection(item.reason) }}
+          >
+            {withTextDirectionMark(item.reason)}
           </Text>
         ) : null}
       </View>
@@ -371,7 +385,9 @@ function PendingSecretRequestForm(props: {
         <Pressable
           accessibilityRole="button"
           className="min-h-11 flex-1 flex-row items-center gap-1.5"
-          onPress={() => Dialog.alert(item.label, messages(SECRET_REQUEST_PRIVACY_NOTE))}
+          onPress={() =>
+            Dialog.alert(withTextDirectionMark(item.label), messages(SECRET_REQUEST_PRIVACY_NOTE))
+          }
         >
           <SymbolView
             name={PRIVATE_SYMBOL}

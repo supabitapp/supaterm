@@ -15,6 +15,7 @@ import type { ServerConfig as SupatermServerConfig } from "@supaterm/contracts/s
 import { resolveProjectProviderInstanceEnabled } from "@supaterm/contracts/settings";
 import { disallowedProviderMessage } from "@supaterm/client-runtime/contract-labels";
 import { normalizeSelectionOptions } from "@supaterm/shared/model";
+import { withStoredModelOptions } from "@supaterm/client-runtime/model-option-memory";
 import { resolveModelShortName } from "@supaterm/client-runtime/provider-clients";
 import { resolveProvidersForCwd } from "@supaterm/client-runtime/providerSkills";
 import { resolveUnstartedThreadModelSelection } from "@supaterm/client-runtime/state/unstarted-thread-model";
@@ -325,14 +326,11 @@ export function withStoredThreadModelOptions(
   option: ModelOption,
   stored: ModelSelection,
 ): ModelSelection {
-  const { selection } = option;
-  const pick =
-    !selection.options?.length &&
-    selection.instanceId === stored.instanceId &&
-    selection.model === stored.model
-      ? stored
-      : selection;
-  return normalizeSelectionOptions(pick, option.providerDriver, option.capabilities);
+  return normalizeSelectionOptions(
+    withStoredModelOptions(option.selection, stored),
+    option.providerDriver,
+    option.capabilities,
+  );
 }
 
 // A config is replaced, never changed, when the server pushes one. Thread screens, drafts and

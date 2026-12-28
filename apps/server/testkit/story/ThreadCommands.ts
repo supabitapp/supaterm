@@ -162,6 +162,10 @@ export const Thread = {
       readonly runtimeMode?: RuntimeMode;
       readonly branch?: string;
       readonly worktreePath?: string;
+      readonly importedNativeThread?: Extract<
+        OrchestrationV2Command,
+        { type: "thread.create" }
+      >["importedNativeThread"];
     } = {},
   ): CommandBuilder => ({
     _tag: "CommandBuilder",
@@ -178,6 +182,9 @@ export const Thread = {
         runtimeMode: options.runtimeMode ?? "full-access",
         branch: options.branch ?? null,
         worktreePath: options.worktreePath ?? null,
+        ...(options.importedNativeThread === undefined
+          ? {}
+          : { importedNativeThread: options.importedNativeThread }),
         createdBy: "user",
         creationSource: "web",
       }),

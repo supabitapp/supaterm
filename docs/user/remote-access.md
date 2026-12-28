@@ -8,6 +8,10 @@ Run `supaterm up` on the machine where your agents will run. Choose one or both 
 
 Supaterm installs or updates the [background service](./background-service.md) and shows the pairing command for each route. Run `supaterm pair` for Encrypted Relay or `supaterm pair --no-relay` for a direct link. Run `supaterm status` to see the configured choices, or `supaterm up` again to change them. A restart interrupts running turns.
 
+On Linux, **Keep running in tray** needs a desktop with a system tray. Without one, closing the window quits Supaterm.
+
+While Supaterm is hidden in the tray, it can still notify you when a thread finishes or needs you. If notifications are off, choose **Turn on notifications** next to the setting.
+
 ## Pair through the Encrypted Relay
 
 The Encrypted Relay is the recommended way to connect: it reaches your devices across networks without opening a port on the host, and it is on by default.

@@ -86,7 +86,7 @@ export function PullRequestListEmptyState({
   query,
   filtered,
   searching,
-  searchErrors,
+  listErrors,
   hasProjects,
   canLoadMore,
   loadingMore,
@@ -98,7 +98,7 @@ export function PullRequestListEmptyState({
   query: string;
   filtered: boolean;
   searching: boolean;
-  searchErrors: ReadonlyArray<{ readonly message: string }>;
+  listErrors: ReadonlyArray<{ readonly message: string }>;
   hasProjects: boolean;
   canLoadMore: boolean;
   loadingMore: boolean;
@@ -145,13 +145,24 @@ export function PullRequestListEmptyState({
     );
   }
 
+  const listError = listErrors[0];
+  const otherErrorCount = listErrors.length - 1;
+  const errorDetail =
+    listError === undefined || otherErrorCount === 0
+      ? listError?.message
+      : gt`${{ error: listError.message }} ${plural(
+          { count: otherErrorCount },
+          {
+            one: part`${{ count: otherErrorCount }} more project could not be searched.`,
+            other: part`${{ count: otherErrorCount }} more projects could not be searched.`,
+          },
+        )}`;
+
   if (query.length > 0) {
-    const searchError = searchErrors[0];
-    const otherErrorCount = searchErrors.length - 1;
     return (
       <SearchEmptyState
         icon={<PullRequestGlyph.pullRequest />}
-        title={searchError ? <T>Could not finish searching</T> : <T>No pull requests match</T>}
+        title={listError ? <T>Could not finish searching</T> : <T>No pull requests match</T>}
         query={shownQuery}
         hint={
           searchError === undefined ? (
@@ -190,11 +201,18 @@ export function PullRequestListEmptyState({
     <Empty>
       <PullRequestEmptyMedia />
       <EmptyHeader>
-        <EmptyTitle>{filtered ? gt`Nothing under these filters` : gt`No pull requests`}</EmptyTitle>
+        <EmptyTitle>
+          {listError
+            ? gt`Could not load pull requests`
+            : filtered
+              ? gt`Nothing under these filters`
+              : gt`No pull requests`}
+        </EmptyTitle>
         <EmptyDescription>
-          {filtered
-            ? gt`Widen the state, involvement or project filter to see more.`
-            : gt`Pull requests from every project in this workspace appear here.`}
+          {errorDetail ??
+            (filtered
+              ? gt`Widen the state, involvement or project filter to see more.`
+              : gt`Pull requests from every project in this workspace appear here.`)}
         </EmptyDescription>
       </EmptyHeader>
       <div className="flex flex-wrap justify-center gap-2">

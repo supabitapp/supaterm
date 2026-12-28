@@ -38,6 +38,9 @@ const SETTINGS_SEARCH_TERMS = {
     msg({ context: "settings search keyword" })`permissions`,
   ],
   SettingsAppearance: [
+    msg({
+      context: "settings row for the typeface of code, diffs, and the terminal",
+    })`Monospace font`,
     msg("Color scheme"),
     msg("Themes"),
     msg({ context: "settings search keyword" })`theme`,
@@ -82,6 +85,8 @@ const SETTINGS_SEARCH_TERMS = {
     msg({ context: "settings search keyword" })`hardware keyboard`,
   ],
   SettingsVoice: [
+    msg("Model memory"),
+    msg("Unload now"),
     msg({ context: "settings search keyword" })`microphone`,
     msg({ context: "settings search keyword" })`dictation`,
     msg({ context: "settings search keyword" })`speech to text`,
@@ -119,6 +124,7 @@ const SETTINGS_SEARCH_TERMS = {
     msg({ context: "settings search keyword" })`delete project`,
     msg({ context: "settings search keyword" })`pin`,
     msg({ context: "settings search keyword" })`pinned projects`,
+    msg("Archive project"),
   ],
   SettingsOrganization: [
     msg({ context: "settings search keyword" })`language`,
@@ -148,6 +154,7 @@ const SETTINGS_SEARCH_TERMS = {
     msg({ context: "settings search keyword" })`access`,
     msg({ context: "settings search keyword" })`response streaming`,
     msg({ context: "settings search keyword" })`preview browser`,
+    msg("Agent browser access"),
     msg({ context: "settings search keyword" })`browser access`,
     msg({ context: "settings search keyword" })`auto-mark-done`,
     msg({ context: "settings search keyword" })`mark as done`,
@@ -186,6 +193,16 @@ const SETTINGS_SEARCH_TERMS = {
     msg({ context: "settings search keyword" })`unarchive`,
   ],
   SettingsProviderAccounts: [
+    msg("Show in Usage"),
+    msg("Native sessions"),
+    msg("Automatic updates"),
+    msg("Status checks"),
+    msg("Compact idle threads"),
+    msg({ context: "settings field, the program a provider runs" })`Command`,
+    msg("Display name"),
+    msg("Config folder"),
+    msg("Account folder"),
+    msg("Name"),
     msg({ context: "settings search keyword" })`provider accounts`,
     msg({ context: "settings search keyword" })`codex`,
     msg({ context: "settings search keyword" })`claude`,
@@ -212,6 +229,8 @@ const SETTINGS_SEARCH_TERMS = {
     msg({ context: "settings search keyword" })`ghq`,
   ],
   SettingsWorktrees: [
+    msg("Worktree branch naming"),
+    msg("Branch naming instructions"),
     msg({ context: "settings search keyword" })`worktree`,
     msg({ context: "settings search keyword" })`branch naming`,
     msg({ context: "settings search keyword" })`branch prefix`,
@@ -219,6 +238,7 @@ const SETTINGS_SEARCH_TERMS = {
     msg({ context: "settings search keyword" })`start from remote`,
     msg({ context: "settings search keyword" })`fast worktree checkout`,
     msg({ context: "settings search keyword" })`clone cache`,
+    msg("Fold background updates"),
   ],
   SettingsEnvironmentMaintenance: [
     msg({ context: "settings search keyword" })`updates`,

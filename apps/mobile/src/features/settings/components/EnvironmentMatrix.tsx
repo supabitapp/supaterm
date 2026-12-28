@@ -1,5 +1,6 @@
 import { cn } from "../../../lib/cn";
 import {
+  type MatrixAside,
   type MatrixEnvironment,
   matrixColumnLabels,
   matrixColumnWidth,
@@ -10,6 +11,7 @@ import {
   matrixState,
   matrixStateLabel,
 } from "@supaterm/client-runtime/environment-matrix";
+import type { ProviderNote } from "@supaterm/client-runtime/providers-matrix";
 import { type Msg, useMessages } from "gt-react-native";
 import { useState, type ReactNode } from "react";
 import { Platform, useWindowDimensions, View } from "react-native";
@@ -27,6 +29,7 @@ import { RowActionPill } from "../../../components/ui/RowActions";
 import { RowPressable } from "../../../components/ui/RowPressable";
 import { useControlTheme } from "../../../components/ui/useControlTheme";
 import { MOBILE_TYPOGRAPHY } from "../../../lib/typography";
+import { ProviderStatusDot } from "./ProviderStatusDot";
 import { SettingsSection } from "./SettingsSection";
 
 const NOTE_CLASS_NAMES = {
@@ -36,7 +39,9 @@ const NOTE_CLASS_NAMES = {
 } as const;
 
 export interface MatrixNote {
-  readonly tone: keyof typeof NOTE_CLASS_NAMES;
+  readonly tone?: keyof typeof NOTE_CLASS_NAMES;
+  /** A colored dot before the text, which then says a state the row needs no other word for. */
+  readonly dot?: ProviderNote["dot"];
   readonly text: string;
 }
 
@@ -49,9 +54,8 @@ export function EnvironmentMatrix<Row extends MatrixRow>(props: {
   /** The connected environments; offline ones get no column. */
   readonly environments: ReadonlyArray<MatrixEnvironment>;
   readonly renderIcon: (row: Row) => ReactNode;
-  readonly note: (
-    row: Row,
-  ) => { readonly tone: MatrixNote["tone"]; readonly text: string | Msg } | null;
+  readonly note: (row: Row) => (Omit<MatrixNote, "text"> & { readonly text: string | Msg }) | null;
+  readonly aside?: (row: Row) => MatrixAside | null;
   /** Absent for a list that only shows states. */
   readonly onOpen?: (row: Row) => void;
   readonly title?: string;
@@ -101,14 +105,18 @@ export function EnvironmentMatrix<Row extends MatrixRow>(props: {
               );
             }
             const note = props.note(row);
+            const aside = props.aside?.(row) ?? null;
+            const saysState = note?.dot !== undefined && environments.length === 1;
             const only = props.marks && environments.length === 1 ? environments[0] : undefined;
-            const count = only === undefined ? matrixCount(row, environments) : undefined;
+            const count =
+              only === undefined && !saysState ? matrixCount(row, environments) : undefined;
             return (
               <MatrixListRow
                 key={row.key}
                 leading={props.renderIcon(row)}
                 title={row.name}
-                note={note === null ? null : { tone: note.tone, text: m(note.text) }}
+                aside={aside}
+                note={note === null ? null : { ...note, text: m(note.text) }}
                 oneLine
                 {...(count === undefined ? {} : { value: m(count) })}
                 {...(only === undefined
@@ -120,7 +128,13 @@ export function EnvironmentMatrix<Row extends MatrixRow>(props: {
                         </View>
                       ),
                     })}
-                accessibilityLabel={label}
+                accessibilityLabel={
+                  saysState
+                    ? [row.name, aside?.text, aside?.notice?.text, m(note.text)]
+                        .filter(Boolean)
+                        .join(", ")
+                    : label
+                }
                 chevron={onPress !== undefined}
                 onPress={onPress}
               />
@@ -272,6 +286,7 @@ function LeadingIcon(props: { readonly children: ReactNode }) {
 /** A plain row of the list and of a row's own page. */
 export function MatrixListRow(props: {
   readonly title: string;
+  readonly aside?: MatrixAside | null;
   readonly note?: MatrixNote | null | undefined;
   /** Cuts the title and the note off after one line, where the row's page has them in full. */
   readonly oneLine?: boolean;
@@ -289,7 +304,7 @@ export function MatrixListRow(props: {
   readonly accessibilityLabel?: string;
   readonly onPress?: (() => void) | undefined;
 }) {
-  const { onPress, note, value, action } = props;
+  const { onPress, note, value, action, aside } = props;
   const rippleStyle = useResolveClassNames(LIST_ROW_RIPPLE_CLASS_NAME);
   const lines = props.oneLine ? 1 : undefined;
   const muted = Boolean(props.dimmed || props.disabled);
@@ -303,14 +318,17 @@ export function MatrixListRow(props: {
       disabled={muted}
       meta={
         note ? (
-          <Text
-            textRole="footnote"
-            numberOfLines={lines}
-            ellipsizeMode={ellipsizeMode}
-            className={NOTE_CLASS_NAMES[muted ? "muted" : note.tone]}
-          >
-            {note.text}
-          </Text>
+          <View className="flex-row items-center gap-1">
+            {note.dot === undefined ? null : <ProviderStatusDot tone={note.dot} />}
+            <Text
+              textRole="footnote"
+              numberOfLines={lines}
+              ellipsizeMode={ellipsizeMode}
+              className={cn("shrink", NOTE_CLASS_NAMES[note.tone ?? "muted"])}
+            >
+              {note.text}
+            </Text>
+          </View>
         ) : undefined
       }
       accessory={

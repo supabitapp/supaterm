@@ -3,7 +3,11 @@ import { parseScopedThreadKey } from "@supaterm/client-runtime/environment";
 import { dismissContextMenu } from "../contextMenuFallback";
 import { useRightPanelStore } from "../rightPanelStore";
 import { threadPopoutWindow } from "../threadPopoutStore";
-import { isShadowRootOfAnyWindow } from "./ownerWindow";
+import {
+  isElementOfAnyWindow,
+  isHTMLElementOfAnyWindow,
+  isShadowRootOfAnyWindow,
+} from "./ownerWindow";
 
 const AREA_SELECTOR = "[data-workspace-area]";
 // Threads side by side each render their own conversation, composer, and panels.
@@ -70,7 +74,7 @@ function isWorkspaceElementVisible(element: HTMLElement): boolean {
   const root = element.getRootNode();
   if (
     isShadowRootOfAnyWindow(root) &&
-    root.host instanceof HTMLElement &&
+    isHTMLElementOfAnyWindow(root.host) &&
     !isWorkspaceElementVisible(root.host)
   )
     return false;
@@ -157,7 +161,7 @@ export function createWorkspaceFocusController(doc: Document) {
     // Window activation refocuses the same element; only focus arriving from elsewhere counts.
     const arrived = event.target !== previousTarget;
     previousTarget = event.target;
-    if (!(event.target instanceof HTMLElement)) return;
+    if (!isHTMLElementOfAnyWindow(event.target)) return;
     const area = workspaceArea(event.target);
     if (!area?.dataset.workspaceArea) return;
     if (arrived && standsInFor(event.target, area)) markKeyboardArea(event.target);
@@ -165,8 +169,8 @@ export function createWorkspaceFocusController(doc: Document) {
     const key = area.dataset.workspaceFocusKey ?? lastArea;
     lastFocused.delete(key);
     // Custom file trees retarget focusin to their nonfocusable shadow host.
-    const target = event.composedPath().find((element) => element instanceof HTMLElement);
-    lastFocused.set(key, target instanceof HTMLElement ? target : event.target);
+    const target = event.composedPath().find(isHTMLElementOfAnyWindow);
+    lastFocused.set(key, target ?? event.target);
     // Surface history must not retain an unbounded number of detached panel trees.
     if (lastFocused.size > 64) lastFocused.delete(lastFocused.keys().next().value!);
   };
@@ -333,7 +337,7 @@ export function createWorkspaceFocusController(doc: Document) {
   // returns to a remounted control, else its area, or the composer for a finished timeline prompt.
   const recover = (event: FocusEvent) => {
     const lost = event.target;
-    if (!(lost instanceof HTMLElement) || event.relatedTarget) return;
+    if (!isHTMLElementOfAnyWindow(lost) || event.relatedTarget) return;
     const dialog = lost.closest<HTMLElement>(DIALOG_SELECTOR);
     const lostArea = workspaceArea(lost);
     const pane = lost.closest(PANE_SELECTOR);

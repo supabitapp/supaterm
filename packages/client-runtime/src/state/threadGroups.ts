@@ -1,3 +1,5 @@
+import type { EnvironmentId, ProjectId } from "@supaterm/contracts/baseSchemas";
+import type { ScopedProjectRef } from "@supaterm/contracts/environment";
 import type { ThreadGroup } from "@supaterm/contracts/orchestrationV2";
 import {
   legacyThreadPullRequestKey,
@@ -274,4 +276,94 @@ export function threadGroupName(raw: string) {
     .replace(/\p{Surrogate}$/u, "")
     .trim();
   return name.length > 0 ? name : null;
+}
+
+export interface ThreadGroupDestination {
+  readonly projectRef: ScopedProjectRef;
+  readonly projectLabel: string;
+  /** The machine's name, when the destinations are on more than one machine. */
+  readonly environmentLabel: string | null;
+}
+
+/**
+ * Where "New thread in group" can start a thread: each project and machine that holds a member
+ * of the group, in member order. `projectLabel` returns null where a thread cannot start: the
+ * project is gone or archived, or its machine is offline, has Thread groups off, or does not
+ * let this client start threads.
+ */
+export function threadGroupDestinations(input: {
+  readonly members: ReadonlyArray<{
+    readonly environmentId: EnvironmentId;
+    readonly projectId: ProjectId;
+  }>;
+  readonly projectLabel: (projectRef: ScopedProjectRef) => string | null;
+  readonly environmentLabel: (environmentId: EnvironmentId) => string | null;
+}): ThreadGroupDestination[] {
+  const seen = new Set<string>();
+  const destinations: Array<Omit<ThreadGroupDestination, "environmentLabel">> = [];
+  for (const { environmentId, projectId } of input.members) {
+    const key = `${environmentId}:${projectId}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    const projectRef = { environmentId, projectId };
+    const projectLabel = input.projectLabel(projectRef);
+    if (projectLabel !== null) destinations.push({ projectRef, projectLabel });
+  }
+  const machines = new Set(destinations.map(({ projectRef }) => projectRef.environmentId));
+  return destinations.map((destination) => ({
+    ...destination,
+    environmentLabel:
+      machines.size > 1 ? input.environmentLabel(destination.projectRef.environmentId) : null,
+  }));
+}
+
+/**
+ * The group a new thread joins under the group's current name and icon: a member's copy with an
+ * icon, else any member's copy, else `group` as the draft stored it.
+ */
+export function currentThreadGroup(group: ThreadGroup, threads: readonly Grouped[]): ThreadGroup {
+  let copy: ThreadGroup | undefined;
+  for (const thread of threads) {
+    if (thread.group?.id !== group.id) continue;
+    if (thread.group.icon) return thread.group;
+    copy ??= thread.group;
+  }
+  return copy ?? group;
+}
+
+const NO_DESTINATIONS: readonly ThreadGroupDestination[] = [];
+
+/**
+ * `threadGroupDestinations` for every group, by group id. A group whose destinations stay the
+ * same keeps its previous array, so a heading that takes it re-renders only when they change.
+ */
+export function createThreadGroupDestinationsCache() {
+  let previous = new Map<string, { key: string; destinations: ThreadGroupDestination[] }>();
+  return (input: {
+    readonly threads: ReadonlyArray<{
+      readonly group?: ThreadGroup | null | undefined;
+      readonly archivedAt: string | null;
+      readonly environmentId: EnvironmentId;
+      readonly projectId: ProjectId;
+    }>;
+    readonly projectLabel: (projectRef: ScopedProjectRef) => string | null;
+    readonly environmentLabel: (environmentId: EnvironmentId) => string | null;
+  }) => {
+    const next = new Map<string, { key: string; destinations: ThreadGroupDestination[] }>();
+    const live = input.threads.filter((thread) => thread.archivedAt === null);
+    for (const [groupId, members] of threadGroups(live)) {
+      const destinations = threadGroupDestinations({ ...input, members });
+      const key = destinations
+        .map(({ projectRef, projectLabel, environmentLabel }) =>
+          [projectRef.environmentId, projectRef.projectId, projectLabel, environmentLabel].join(
+            "\u0000",
+          ),
+        )
+        .join("\n");
+      const prior = previous.get(groupId);
+      next.set(groupId, prior?.key === key ? prior : { key, destinations });
+    }
+    previous = next;
+    return (groupId: string) => next.get(groupId)?.destinations ?? NO_DESTINATIONS;
+  };
 }

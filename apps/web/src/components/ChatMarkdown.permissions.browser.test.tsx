@@ -263,7 +263,7 @@ it("copies a file link path over plain http, which has no async clipboard", asyn
   }
 });
 
-it.each(["link-to-thread"])("rechecks %s after a native context menu returns", async (action) => {
+it.each(["link-to-thread"])("rechecks %s after a context menu returns", async (action) => {
   using _setup = setup();
   state.linked = action === "unlink-from-thread";
   const command = action === "link-to-thread" ? state.link : state.unlink;

@@ -1,4 +1,4 @@
-import type { ResolvedMcpServer } from "@supaterm/contracts/agentTools";
+import type { ResolvedMcpServer, ThreadToolOverrides } from "@supaterm/contracts/agentTools";
 import type { EnvironmentId, ProjectId, ThreadId } from "@supaterm/contracts/baseSchemas";
 import type { OrchestrationV2AppThread } from "@supaterm/contracts/orchestrationV2";
 import type { ProviderInstanceId } from "@supaterm/contracts/providerInstance";
@@ -83,7 +83,11 @@ export interface McpProviderSessionConfig {
   ) => Effect.Effect<McpProviderSessionConfig>;
   readonly tools?: McpProviderSessionTools;
   readonly mcpProject?:
-    | { readonly id: ProjectId; readonly servers: ReadonlySet<string> }
+    | {
+        readonly id: ProjectId;
+        readonly servers: ReadonlySet<string>;
+        readonly toolOverrides?: ThreadToolOverrides | undefined;
+      }
     | undefined;
   /**
    * MCP gateway: whether Supaterm must sign this routed server in again before it can serve it.

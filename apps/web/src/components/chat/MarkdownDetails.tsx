@@ -38,11 +38,10 @@ export function MarkdownDetails({
         data-markdown-details-open={expanded ? "true" : "false"}
       >
         <CollapsibleTrigger
-          className="flex w-full items-center gap-2 py-2 text-start text-sm font-medium text-foreground"
+          className="group/details-summary flex w-full items-center gap-2 py-2 text-start text-sm font-medium text-foreground"
           data-markdown-details-summary=""
         >
           <span
-            aria-hidden
             className={cn(
               "flex shrink-0 text-muted-foreground transition-transform duration-150 ease-out motion-reduce:transition-none",
               !isOpen && "rtl:rotate-180",

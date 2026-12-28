@@ -79,3 +79,21 @@ describe("GitCafe issue URLs", () => {
     }
   });
 });
+
+describe("GitCafe repository page URLs", () => {
+  const repositoryUrl = (url: string) => definition.repositoryUrlFromPage?.(new URL(url)) ?? null;
+
+  it("reads repository URLs from commits, releases and list pages but not reserved paths", () => {
+    for (const [pageUrl, expected] of [
+      ["https://git.cafe/supabitapp/supaterm/commits/main", "https://git.cafe/supabitapp/supaterm"],
+      ["https://git.cafe/supabitapp/supaterm/releases", "https://git.cafe/supabitapp/supaterm"],
+      [
+        "https://alice:tok@staging.git.cafe:8443/supabitapp/supaterm/pulls/?state=open#top",
+        "https://alice:tok@staging.git.cafe:8443/supabitapp/supaterm",
+      ],
+    ] as const) {
+      expect(repositoryUrl(pageUrl), pageUrl).toBe(expected);
+    }
+    expect(repositoryUrl("https://git.cafe/SETTINGS/tokens/releases")).toBeNull();
+  });
+});

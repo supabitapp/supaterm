@@ -396,6 +396,24 @@ describe("gitHubViewerPermissions", () => {
               comments: [],
               commits: [],
             }),
+          getPullRequestChecks: () =>
+            Effect.succeed({
+              state: "open",
+              isCrossRepository: true,
+              headRepositoryOwner: "octocat",
+              headSha: "abc123",
+              headBranch: "feat/page",
+              checks: [
+                {
+                  name: "manual gate",
+                  status: "action-required",
+                  description: null,
+                  url: "https://example.com/manual-gate",
+                },
+                { name: "build", status: "success", description: null, url: null },
+              ],
+              workflowRuns: { awaitingApproval: true, unfinished: [] },
+            }),
           listHeadWorkflowRuns: () => Effect.succeed([]),
           listWorkflowRunsRequiringApproval: () =>
             Effect.succeed([
@@ -509,8 +527,8 @@ it.effect("shows deployment reviewer holds without adding fork workflow approval
           Effect.succeed({ ...openDetail, isCrossRepository: false, checks: sameRepositoryChecks }),
         getPullRequestChecks: () =>
           Effect.succeed({
-            state: "open",
-            headSha: openDetail.headSha,
+            ...openDetail,
+            isCrossRepository: false,
             checks: sameRepositoryChecks,
             workflowRuns: { awaitingApproval: false, unfinished: [] },
           }),
