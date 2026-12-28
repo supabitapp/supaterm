@@ -13,6 +13,7 @@ import {
 import { Fragment, type ReactNode, type RefObject, useRef } from "react";
 
 import { environmentThreadShells } from "~/state/threads";
+import { AppIcon } from "../BootCard";
 import { Alert, AlertDescription } from "../ui/alert";
 import {
   AlertDialog,
@@ -146,49 +147,56 @@ function UpdateEverythingDialogContent({
   return (
     <>
       <AlertDialogHeader className="shrink-0">
-        <AlertDialogTitle>
-          {title ??
-            (updating.length === 0
-              ? checking
-                ? gt`Checking for updates…`
-                : skipped.length > 0
-                  ? gt`Nothing to update`
-                  : gt`Up to date`
-              : gt`${plural(
-                  { count: updating.length },
-                  {
-                    one: part`Update ${{ count: updating.length }} machine?`,
-                    other: part`Update ${{ count: updating.length }} machines?`,
-                  },
-                )}`)}
-        </AlertDialogTitle>
-        {!hasNothingToUpdate && (version !== null || providerCount > 0) ? (
-          <AlertDialogDescription>
-            {version === null ? null : serversOnly ? (
-              // Servers move to this app's version, which is not always the newest release.
-              <T>
-                Servers to{" "}
-                <span className="font-mono text-xs">
-                  <Var>{version}</Var>
-                </span>
-              </T>
-            ) : (
-              <>
-                Supaterm <span className="font-mono text-xs">{version}</span>
-              </>
-            )}
-            {providerCount > 0 ? (
-              <span className="max-sm:block sm:inline-block">
-                {version !== null ? (
-                  <span className="mx-1.5 max-sm:hidden" aria-hidden>
-                    ·
+        <div className="flex items-center gap-3.5 text-start">
+          {version !== null && !hasNothingToUpdate ? (
+            <AppIcon className="size-11 max-[360px]:hidden" />
+          ) : null}
+          <div className="flex min-w-0 flex-col gap-0.5">
+            <AlertDialogTitle>
+              {title ??
+                (updating.length === 0
+                  ? checking
+                    ? gt`Checking for updates…`
+                    : skipped.length > 0
+                      ? gt`Nothing to update`
+                      : gt`Up to date`
+                  : gt`${plural(
+                      { count: updating.length },
+                      {
+                        one: part`Update ${{ count: updating.length }} machine?`,
+                        other: part`Update ${{ count: updating.length }} machines?`,
+                      },
+                    )}`)}
+            </AlertDialogTitle>
+            {!hasNothingToUpdate && (version !== null || providerCount > 0) ? (
+              <AlertDialogDescription>
+                {version === null ? null : serversOnly ? (
+                  // Servers move to this app's version, which is not always the newest release.
+                  <T>
+                    Servers to{" "}
+                    <span className="font-mono text-xs">
+                      <Var>{version}</Var>
+                    </span>
+                  </T>
+                ) : (
+                  <>
+                    Supaterm <span className="font-mono text-xs">{version}</span>
+                  </>
+                )}
+                {providerCount > 0 ? (
+                  <span className="max-sm:block sm:inline-block">
+                    {version !== null ? (
+                      <span className="mx-1.5 max-sm:hidden" aria-hidden>
+                        ·
+                      </span>
+                    ) : null}
+                    {gt`${plural({ count: providerCount }, { one: part`${{ count: providerCount }} provider update`, other: part`${{ count: providerCount }} provider updates` })}`}
                   </span>
                 ) : null}
-                {gt`${plural({ count: providerCount }, { one: part`${{ count: providerCount }} provider update`, other: part`${{ count: providerCount }} provider updates` })}`}
-              </span>
+              </AlertDialogDescription>
             ) : null}
-          </AlertDialogDescription>
-        ) : null}
+          </div>
+        </div>
       </AlertDialogHeader>
       {hasBody ? (
         <ScrollArea scrollFade>
@@ -199,7 +207,7 @@ function UpdateEverythingDialogContent({
               </p>
             ))}
             {updating.length > 0 ? (
-              <ul className="divide-y rounded-xl border">
+              <ul className="divide-y divide-border/70 rounded-xl border bg-muted/25">
                 {updating.map((row) => (
                   <MachineUpdate
                     key={row.environmentId ?? "this-app"}
@@ -237,11 +245,7 @@ function UpdateEverythingDialogContent({
                 </CollapsiblePanel>
               </Collapsible>
             ) : null}
-            {releaseNotes !== null ? (
-              <section aria-label={gt`Update release notes`} className="border-t pt-3">
-                {releaseNotes}
-              </section>
-            ) : null}
+            {releaseNotes}
           </div>
         </ScrollArea>
       ) : null}
@@ -267,7 +271,7 @@ function UpdateEverythingDialogContent({
             className="self-center text-xs text-muted-foreground max-sm:order-1 sm:me-auto"
           >{gt`Checking for more…`}</span>
         ) : null}
-        <AlertDialogClose ref={cancelRef} render={<Button variant="outline" disabled={busy} />}>
+        <AlertDialogClose ref={cancelRef} render={<Button variant="ghost" disabled={busy} />}>
           <T>Cancel</T>
         </AlertDialogClose>
         <Button
@@ -312,8 +316,10 @@ function MachineUpdate({
     .filter(Boolean)
     .join(" · ");
   return (
-    <li className="flex items-center gap-3 px-3.5 py-2.5">
-      <Icon className="size-5 shrink-0 text-icon-muted" aria-hidden />
+    <li className="flex items-center gap-3 px-3 py-2.5">
+      <span className="grid size-8 shrink-0 place-items-center rounded-lg border bg-popover text-muted-foreground shadow-xs max-[360px]:hidden">
+        <Icon className="size-4.5" aria-hidden />
+      </span>
       <div className="min-w-0 flex-1">
         <div className="flex text-sm font-medium">
           <span className="sr-only">{row.label}</span>
@@ -330,7 +336,7 @@ function MachineUpdate({
               {row.providers.map((provider, index) => (
                 <Fragment key={provider}>
                   {index > 0 ? ", " : null}
-                  <span className="whitespace-nowrap">{provider}</span>
+                  <span className="inline-block max-w-full">{provider}</span>
                 </Fragment>
               ))}
             </>
@@ -348,7 +354,8 @@ function RunningThreads({ environmentId }: { readonly environmentId: Environment
   const count = useAtomValue(runningThreadCountAtom(environmentId));
   const gt = useGT();
   return count > 0 ? (
-    <span className="shrink-0 text-xs font-medium text-warning-foreground tabular-nums">
+    <span className="flex max-w-[40%] shrink-0 items-center gap-1.5 wrap-anywhere text-xs font-medium tabular-nums">
+      <span aria-hidden className="size-1.5 shrink-0 rounded-full bg-warning" />
       {gt`${plural(
         { count: count },
         {

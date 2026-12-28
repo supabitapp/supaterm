@@ -1,5 +1,5 @@
 import type { DesktopBridge, DesktopUpdateState } from "@supaterm/contracts/ipc";
-import { ExternalLinkIcon } from "@supaterm/icons";
+import { ChevronRightIcon, ExternalLinkIcon, HistoryIcon } from "@supaterm/icons";
 
 import {
   getDesktopUpdateCardTitle,
@@ -8,6 +8,7 @@ import {
   getDesktopUpdateReleasesBehindLabel,
   getDesktopUpdateReleaseUrl,
 } from "../desktopUpdate.logic";
+import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "../ui/collapsible";
 import { cn } from "../../lib/utils";
 import { formatRelativeTimeLabel } from "@supaterm/client-runtime/relative-time";
 import { openDesktopUpdateReleaseNotes } from "../desktopUpdate.toast";
@@ -61,17 +62,45 @@ function ReleaseLink({
   );
 }
 
+interface ReleaseNotesProps {
+  readonly shell: DesktopUpdateShell | undefined;
+  readonly state: DesktopUpdateState;
+}
+
+export function UpdateReleaseNotesDisclosure({ shell, state }: ReleaseNotesProps) {
+  const gt = useGT();
+  const messages = useMessages();
+  return (
+    <Collapsible>
+      <CollapsibleTrigger className="flex min-h-10 w-full items-center gap-2 rounded-lg px-2 text-start text-sm font-medium outline-none transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring pointer-coarse:min-h-11 data-panel-open:[&>svg:last-child]:rotate-90 rtl:[&>svg:last-child]:-scale-x-100">
+        <HistoryIcon className="size-4.5 shrink-0 text-icon-muted max-[360px]:hidden" aria-hidden />
+        <span className="me-auto">
+          <T>What's changed</T>
+        </span>
+        {state.releasesBehind ? (
+          <span className="text-end text-xs font-normal text-muted-foreground tabular-nums">
+            {getDesktopUpdateReleasesBehindLabel(state.releasesBehind, messages)}
+          </span>
+        ) : null}
+        <ChevronRightIcon
+          className="size-4 shrink-0 text-icon-muted transition-transform motion-reduce:transition-none"
+          aria-hidden
+        />
+      </CollapsibleTrigger>
+      <CollapsiblePanel animate={false}>
+        <section aria-label={gt`Update release notes`} className="px-2 pt-3 pb-1">
+          <ReleaseHistory shell={shell} state={state} timeline />
+        </section>
+      </CollapsiblePanel>
+    </Collapsible>
+  );
+}
+
 export function SidebarUpdateReleaseNotes({
   embedded = false,
   shell,
   state,
-}: {
-  /** Inside a dialog that already scrolls and sets the width. */
-  readonly embedded?: boolean;
-  readonly shell: DesktopUpdateShell | undefined;
-  readonly state: DesktopUpdateState;
-}) {
-  const gt = useGT();
+}: ReleaseNotesProps & { readonly embedded?: boolean }) {
   const messages = useMessages();
   const version = getDesktopUpdateDownloadedVersion(state);
   const releasedAt = state.releaseNotes.find(
@@ -107,79 +136,113 @@ export function SidebarUpdateReleaseNotes({
           !embedded && "min-h-0 max-h-[min(28rem,calc(100vh-6rem))] overflow-y-auto px-1",
         )}
       >
-        {state.releaseNotes.map((releaseNote, index) => {
-          const releaseUrl = getDesktopUpdateReleaseUrl(releaseNote.version);
-          const omittedItemCount = Math.max(0, releaseNote.totalItems - releaseNote.items.length);
-          const linkLabel =
-            releaseNote.stats ??
-            (omittedItemCount === 0
-              ? gt`View release on GitHub`
-              : gt`${plural({ count: omittedItemCount }, { one: part`${{ count: omittedItemCount }} more change on GitHub`, other: part`${{ count: omittedItemCount }} more changes on GitHub` })}`);
-
-          if (releaseNote.intro !== undefined) {
-            return (
-              <section className={index > 0 ? "mt-4" : undefined} key={releaseNote.version}>
-                {releaseNote.version !== version ? (
-                  <h3 className="mb-1 text-xs leading-4 font-medium text-muted-foreground">
-                    {releaseNote.releasedAt
-                      ? `${releaseNote.version} · ${formatReleaseAge(releaseNote.releasedAt, messages)}`
-                      : releaseNote.version}
-                  </h3>
-                ) : null}
-                <p className="break-words text-xs leading-5 text-popover-foreground">
-                  {releaseNote.intro}
-                </p>
-                {releaseUrl ? (
-                  <ReleaseLink releaseUrl={releaseUrl} shell={shell}>
-                    {releaseNote.stats ?? gt`View release on GitHub`}
-                  </ReleaseLink>
-                ) : null}
-              </section>
-            );
-          }
-
-          return (
-            <div className={index > 0 ? "mt-4" : undefined} key={releaseNote.version}>
-              <section>
-                <h3 className="text-foreground text-xs leading-4 font-semibold">
-                  {index === 0 ? (
-                    <T>What's changed</T>
-                  ) : (
-                    <T>
-                      Changes in <Var>{releaseNote.version}</Var>
-                    </T>
-                  )}
-                </h3>
-                <ul className="mt-2 space-y-1.5 pl-4 text-xs leading-5 text-popover-foreground/90">
-                  {keyReleaseNoteItems(releaseNote.items).map(({ item, key }) => (
-                    <li className="list-disc break-words" key={key}>
-                      {item}
-                    </li>
-                  ))}
-                </ul>
-                {releaseUrl ? (
-                  <ReleaseLink releaseUrl={releaseUrl} shell={shell}>
-                    {linkLabel}
-                  </ReleaseLink>
-                ) : null}
-              </section>
-            </div>
-          );
-        })}
-        {state.omittedReleaseCount > 0 ? (
-          <div className="mt-3">
-            <ReleaseLink releaseUrl={getDesktopUpdateReleaseHistoryUrl()} shell={shell}>
-              {gt`${plural(
-                { count: state.omittedReleaseCount },
-                {
-                  one: part`${{ count: state.omittedReleaseCount }} older release on GitHub`,
-                  other: part`${{ count: state.omittedReleaseCount }} older releases on GitHub`,
-                },
-              )}`}
-            </ReleaseLink>
-          </div>
-        ) : null}
+        <ReleaseHistory shell={shell} state={state} />
       </div>
     </div>
+  );
+}
+
+function ReleaseHistory({
+  shell,
+  state,
+  timeline = false,
+}: ReleaseNotesProps & { readonly timeline?: boolean }) {
+  const gt = useGT();
+  const messages = useMessages();
+  const version = getDesktopUpdateDownloadedVersion(state);
+  return (
+    <>
+      {state.releaseNotes.map((releaseNote, index) => {
+        const releaseUrl = getDesktopUpdateReleaseUrl(releaseNote.version);
+        const omittedItemCount = Math.max(0, releaseNote.totalItems - releaseNote.items.length);
+        const hasIntro = releaseNote.intro !== undefined;
+        const linkLabel =
+          releaseNote.stats ??
+          (hasIntro || omittedItemCount === 0
+            ? gt`View release on GitHub`
+            : gt`${plural({ count: omittedItemCount }, { one: part`${{ count: omittedItemCount }} more change on GitHub`, other: part`${{ count: omittedItemCount }} more changes on GitHub` })}`);
+
+        const age = releaseNote.releasedAt
+          ? formatReleaseAge(releaseNote.releasedAt, messages)
+          : null;
+        const current = releaseNote.version === version;
+        return (
+          <section
+            key={releaseNote.version}
+            className={timeline ? "relative ms-2 ps-4.5 pb-4 last-of-type:pb-0" : "not-first:mt-4"}
+          >
+            {timeline ? (
+              <h3 className="mb-1 flex items-baseline justify-between gap-2 text-xs leading-4 font-medium">
+                {index < state.releaseNotes.length - 1 ? (
+                  <span aria-hidden className="absolute start-0 top-2 -bottom-2 border-s" />
+                ) : null}
+                <span
+                  aria-hidden
+                  className={cn(
+                    "absolute -start-0.75 top-1.25 size-1.5 rounded-full",
+                    current ? "bg-foreground" : "bg-muted-foreground",
+                  )}
+                />
+                <span className="wrap-anywhere">
+                  {current ? getDesktopUpdateCardTitle(state, messages) : releaseNote.version}
+                </span>
+                {age ? (
+                  <span className="shrink-0 font-normal text-muted-foreground tabular-nums">
+                    {age}
+                  </span>
+                ) : null}
+              </h3>
+            ) : hasIntro ? (
+              !current && (
+                <h3 className="mb-1 text-xs leading-4 font-medium text-muted-foreground">
+                  {age ? `${releaseNote.version} · ${age}` : releaseNote.version}
+                </h3>
+              )
+            ) : (
+              <h3 className="text-foreground text-xs leading-4 font-semibold">
+                {index === 0 ? (
+                  <T>What's changed</T>
+                ) : (
+                  <T>
+                    Changes in <Var>{releaseNote.version}</Var>
+                  </T>
+                )}
+              </h3>
+            )}
+            {hasIntro ? (
+              <p className="wrap-anywhere text-xs leading-5 text-popover-foreground">
+                {releaseNote.intro}
+              </p>
+            ) : (
+              <ul className="mt-2 space-y-1.5 pl-4 text-xs leading-5 text-popover-foreground/90">
+                {keyReleaseNoteItems(releaseNote.items).map(({ item, key }) => (
+                  <li className="list-disc wrap-anywhere" key={key}>
+                    {item}
+                  </li>
+                ))}
+              </ul>
+            )}
+            {releaseUrl ? (
+              <ReleaseLink releaseUrl={releaseUrl} shell={shell}>
+                {linkLabel}
+              </ReleaseLink>
+            ) : null}
+          </section>
+        );
+      })}
+      {state.omittedReleaseCount > 0 ? (
+        <div className="mt-3">
+          <ReleaseLink releaseUrl={getDesktopUpdateReleaseHistoryUrl()} shell={shell}>
+            {gt`${plural(
+              { count: state.omittedReleaseCount },
+              {
+                one: part`${{ count: state.omittedReleaseCount }} older release on GitHub`,
+                other: part`${{ count: state.omittedReleaseCount }} older releases on GitHub`,
+              },
+            )}`}
+          </ReleaseLink>
+        </div>
+      ) : null}
+    </>
   );
 }
