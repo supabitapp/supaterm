@@ -10,7 +10,7 @@ Download at https://supaterm.com
 
 [App Store](https://apps.apple.com/app/supaterm/id6823077549) ·
 [Google Play](https://play.google.com/store/apps/details?id=com.supaterm.mobile) ·
-[iOS beta on TestFlight](https://testflight.apple.com/join/VUJkRPwq)
+[iOS beta on TestFlight](https://testflight.apple.com/join/9YcaJjua)
 
 ## Command line
 
