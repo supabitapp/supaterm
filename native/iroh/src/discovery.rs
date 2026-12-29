@@ -81,13 +81,9 @@ impl Lookup {
                     }
                     _ = self.listen(id, &tx, &mut failures) => {}
                 }
-                tx.send_if_modified(|r| {
-                    if matches!(r, Record::Unavailable | Record::Home(..)) {
-                        return false;
-                    }
-                    *r = Record::Unavailable;
-                    true
-                });
+                if matches!(*tx.borrow(), Record::Pending | Record::Missing) {
+                    tx.send_replace(Record::Unavailable);
+                }
                 tokio::select! {
                     _ = reset.notified() => failures = 0,
                     _ = tokio::time::sleep(retry_delay(failures)) => failures += 1,
@@ -125,16 +121,12 @@ impl Lookup {
                     Record::Missing
                 }
             };
-            let notify = matches!(next, Record::Home(..)) && *tx.borrow() != Record::Pending;
-            let changed = tx.send_if_modified(|current| {
-                if *current == next {
-                    return false;
+            if *tx.borrow() != next {
+                let home = matches!(next, Record::Home(..));
+                let previous = tx.send_replace(next);
+                if home && previous != Record::Pending {
+                    (self.updated)();
                 }
-                *current = next;
-                true
-            });
-            if changed && notify {
-                (self.updated)();
             }
             *failures = 0;
             packet = socket.next().await.ok()?;
