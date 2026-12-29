@@ -264,6 +264,7 @@ const migrationEntries = [
   [192, "LaunchNotices", () => import("./Migrations/192_LaunchNotices.ts")],
   [193, "RetireMergeBack", () => import("./Migrations/193_RetireMergeBack.ts")],
   [194, "AutomaticThreadMoves", () => import("./Migrations/194_AutomaticThreadMoves.ts")],
+  [195, "ThreadArtifacts", () => import("./Migrations/195_ThreadArtifacts.ts")],
 ] as const;
 
 export const migrationManifest = migrationEntries.map(([id, name]) => [id, name] as const);

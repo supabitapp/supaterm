@@ -1,3 +1,4 @@
+import { mayAddThreadArtifact } from "@supaterm/shared/toolOutput";
 import * as RelayAccess from "./relay/RelayAccess.ts";
 import * as OrchestrationSkills from "./provider/OrchestrationSkills.ts";
 import {
@@ -66,6 +67,7 @@ import type { ResolvedKeybindingsConfig } from "@supaterm/contracts/keybindings"
 import { OrchestrationDispatchCommandError } from "@supaterm/contracts/orchestrationDispatch";
 import type { OrchestrationProjectShell } from "@supaterm/contracts/orchestrationProject";
 import {
+  isDelegatedAppThread,
   OrchestrationV2SearchThreadError,
   ORCHESTRATION_V2_WS_METHODS,
   OrchestrationV2DispatchCommandError,
@@ -1797,6 +1799,7 @@ export const subscribeOrchestrationV2Shell = Effect.fn("ws.orchestrationV2.subsc
     readonly compactShell?: boolean;
     readonly compactIds?: boolean;
     readonly acceptShellDeltas?: boolean;
+    readonly acceptArtifactChanges?: boolean;
   }) {
     const sql = yield* SqlClient.SqlClient;
     const threadManagement = yield* ThreadManagementService.ThreadManagementService;
@@ -1805,8 +1808,28 @@ export const subscribeOrchestrationV2Shell = Effect.fn("ws.orchestrationV2.subsc
     const projectService = yield* ProjectService.ProjectService;
     const projectEnrichment = yield* ProjectEnrichmentService.ProjectEnrichmentService;
     let subagentThreadIds = new Set<string>();
-    const filterSubagentTranscript = (stored: ApplicationStoredEvent) =>
-      shouldPublishShellApplicationEvent(stored, subagentThreadIds);
+    type ShellChange = ChangedApplicationAggregate & {
+      readonly artifact?: "only" | "check-owner";
+    };
+    const affectsArtifacts = (stored: ApplicationStoredEvent) => {
+      if (!input.acceptArtifactChanges || "aggregateKind" in stored) return false;
+      const { event } = stored;
+      return (
+        (event.type === "turn-item.updated" && mayAddThreadArtifact(event.payload)) ||
+        (event.type === "run.updated" && event.payload.status === "rolled_back") ||
+        (event.type === "subagent.updated" && event.payload.remoteChild !== undefined)
+      );
+    };
+    const projectChange = (event: ApplicationStoredEvent): ShellChange => {
+      const change = projectLiveShellEvent(event);
+      if (!affectsArtifacts(event)) return change;
+      return {
+        ...change,
+        artifact: shouldPublishShellApplicationEvent(event, subagentThreadIds)
+          ? "check-owner"
+          : "only",
+      };
+    };
 
     const enrichmentChanges = yield* projectEnrichment.subscribeChanges;
     const loadProjectMetadataSnapshot = Effect.fn("ws.orchestrationV2.loadProjectMetadataSnapshot")(
@@ -1933,10 +1956,38 @@ export const subscribeOrchestrationV2Shell = Effect.fn("ws.orchestrationV2.subsc
       );
     });
 
-    const toShellStream = <E, R>(stream: Stream.Stream<ChangedApplicationAggregate, E, R>) =>
+    const toShellStream = <E, R>(stream: Stream.Stream<ShellChange, E, R>) =>
       stream.pipe(
         Stream.groupedWithin(SHELL_EVENT_BATCH_SIZE, Duration.millis(50)),
-        Stream.mapEffect((events) => projectShellItems(Array.from(events))),
+        Stream.mapEffect((events) => {
+          const batch = Array.from(events);
+          if (!batch.some((event) => event.artifact)) return projectShellItems(batch);
+          return projectShellItems(batch.filter((event) => event.artifact !== "only")).pipe(
+            Effect.map((items) => {
+              const owners = new Set(
+                items.flatMap((item) =>
+                  item.kind === "thread.updated" && isDelegatedAppThread(item.thread)
+                    ? [item.thread.id]
+                    : [],
+                ),
+              );
+              const changes = batch.filter(
+                (event) =>
+                  event.artifact === "only" ||
+                  (event.artifact && owners.has(ThreadId.make(event.aggregateId))),
+              );
+              if (!changes.length) return items;
+              const marker = {
+                kind: "cursor" as const,
+                sequence: changes.at(-1)!.sequence,
+                artifactThreadIds: Array.from(
+                  new Set(changes.map((event) => ThreadId.make(event.aggregateId))),
+                ),
+              };
+              return [...items, marker].sort((a, b) => a.sequence - b.sequence);
+            }),
+          );
+        }),
         Stream.flatMap(Stream.fromIterable),
       );
 
@@ -1945,8 +1996,10 @@ export const subscribeOrchestrationV2Shell = Effect.fn("ws.orchestrationV2.subsc
         toShellStream(
           applicationEvents.streamProjectedApplicationEvents({
             afterSequence,
-            project: projectLiveShellEvent,
-            filter: filterSubagentTranscript,
+            project: projectChange,
+            filter: (event) =>
+              shouldPublishShellApplicationEvent(event, subagentThreadIds) ||
+              affectsArtifacts(event),
           }),
         ),
       );
@@ -3675,6 +3728,17 @@ export const layerWsRpc = (
             resolveSearchThreadInput(input).pipe(
               Effect.flatMap((resolved) => threadManagement.searchThread(resolved)),
               Effect.mapError((cause) => new OrchestrationV2SearchThreadError({ cause })),
+            ),
+          [ORCHESTRATION_V2_WS_METHODS.listThreadArtifacts]: ({ threadId }) =>
+            threadManagement.listThreadArtifacts(threadId, config.attachmentsDir).pipe(
+              Stream.mapError(
+                (cause) =>
+                  new OrchestrationV2GetThreadProjectionError({
+                    threadId,
+                    message: "Could not read thread artifacts.",
+                    cause,
+                  }),
+              ),
             ),
           [ORCHESTRATION_V2_WS_METHODS.searchThreadStream]: (input) =>
             Stream.unwrap(

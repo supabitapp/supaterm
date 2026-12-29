@@ -143,7 +143,9 @@ export const bufferShellLiveStream = <E, R>(
     (item) => {
       switch (item.kind) {
         case "cursor":
-          return "cursor";
+          return item.artifactThreadIds
+            ? `artifacts:${item.artifactThreadIds.join(",")}`
+            : "cursor";
         case "project.updated":
           return `project:${item.project.id}`;
         case "project.removed":

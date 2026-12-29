@@ -259,6 +259,7 @@ export const ExecutionEnvironmentCapabilities = Schema.Struct({
   shellThreadFamilies: Schema.optionalKey(Schema.Boolean),
   shellOlderDone: Schema.optionalKey(Schema.Boolean),
   htmlPreviewTheme: Schema.optionalKey(Schema.Boolean),
+  threadArtifacts: Schema.optionalKey(Schema.Boolean),
   /** Publishes a pull request refresh when linked-thread answers change; older servers need polling. */
   linkedThreadRefreshes: Schema.optionalKey(Schema.Boolean),
   /** Answers `issues.linkedThreads`, the threads an issue is linked to. */

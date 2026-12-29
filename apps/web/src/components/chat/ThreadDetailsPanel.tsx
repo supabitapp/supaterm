@@ -19,6 +19,7 @@ import { BranchToolbarEnvironmentSelector } from "../BranchToolbarEnvironmentSel
 import GitActionsControl from "../GitActionsControl";
 import ProjectScriptsControl, { type ProjectScriptActionResult } from "../ProjectScriptsControl";
 import { useState, type ComponentProps, type ReactNode } from "react";
+import { ThreadArtifacts } from "./ThreadArtifacts";
 import { ThreadDetailsCard } from "./ThreadDetailsCard";
 import { OpenInPicker } from "./OpenInPicker";
 import { editorIconOptions } from "../editorIcons";
@@ -328,6 +329,10 @@ export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
               showActions={visible.gitActions}
             />
           ) : null,
+          artifacts:
+            props.isServerThread && visible.artifacts && !props.draftId ? (
+              <ThreadArtifacts key={props.threadId} threadRef={activeThreadRef} />
+            ) : null,
           context: show.context ? (
             <ThreadDetailsUsage contextWindow={props.contextWindow ?? null}>
               {props.forkSource && props.onForkFromRun ? (

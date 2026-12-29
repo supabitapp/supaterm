@@ -28,6 +28,7 @@ import * as Layer from "effect/Layer";
 import * as PlatformError from "effect/PlatformError";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import * as HostProcess from "@supaterm/shared/HostProcess";
+import * as Stream from "effect/Stream";
 import * as Statement from "effect/sql/Statement";
 import * as Tracer from "effect/Tracer";
 
@@ -339,6 +340,44 @@ describe("V2 thread find", () => {
       const empty = yield* projection.searchThread({ threadId, query: "absent" });
       assert.deepEqual(empty.navigation, []);
     }).pipe(Effect.provide(layerTest)),
+  );
+
+  it.effect(
+    "lists linked deliverables once and excludes citations, uploads, examples and user messages",
+    () =>
+      Effect.gen(function* () {
+        const projection = yield* setup;
+        yield* putItems([
+          item(
+            "first",
+            10,
+            "[report](/tmp/report.pdf) [web](https://example.org/a.pdf) [upload](/tmp/uploads/a.pdf)",
+          ),
+          item(
+            "second",
+            20,
+            "[report](/tmp/report.pdf) [code](/tmp/f.ts) [line](/tmp/x.md:12) `[example](/tmp/sample.pdf)`",
+          ),
+          {
+            ...item("sent", 25, ""),
+            type: "dynamic_tool",
+            toolName: "mcp__supaterm__send_to_user",
+            input: {},
+            output: { sentMessage: "[data](/tmp/export.csv)" },
+          },
+          item("user", 30, "[file](/tmp/user.pdf)", "user_message"),
+        ]);
+        const chunks = yield* Stream.runCollect(
+          projection.listThreadArtifacts(threadId, "/tmp/uploads"),
+        );
+        assert.deepEqual(
+          chunks
+            .flat()
+            .map((item) => (item.kind === "file" ? item.path : item.kind))
+            .sort(),
+          ["/tmp/export.csv", "/tmp/report.pdf"],
+        );
+      }).pipe(Effect.provide(layerTest)),
   );
 
   it.effect("cycles relative to the current match when new matches are inserted", () =>

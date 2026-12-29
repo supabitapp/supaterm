@@ -237,6 +237,23 @@ describe("resuming the shell on a new connection", () => {
     };
   });
 
+  it.effect("keeps an artifact notification at the same sequence as its thread update", () =>
+    Effect.gen(function* () {
+      const harness = yield* makeHarness();
+      const first = yield* harness.connect("run-1");
+      yield* Queue.offerAll(first.events, [
+        harness.update(12),
+        { kind: "cursor", sequence: 12, artifactThreadIds: [v2ThreadShell.id] },
+        { kind: "synchronized" },
+      ]);
+      const live = Option.getOrThrow(yield* harness.awaitLive);
+      expect(live.artifactChanges?.get(v2ThreadShell.id)).toBe(12);
+      expect(
+        Option.getOrThrow(live.snapshot).threads.find((t) => t.id === v2ThreadShell.id)?.title,
+      ).toBe("at 12");
+    }),
+  );
+
   it.effect("resumes a new session to the same server run from the in-memory cursor", () =>
     Effect.gen(function* () {
       const harness = yield* makeHarness();

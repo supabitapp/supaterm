@@ -45,6 +45,7 @@ export function resolveThreadSyncPhase(input: {
 }
 
 export interface EnvironmentThreadState {
+  readonly artifactRevision?: number;
   readonly data: Option.Option<OrchestrationV2ThreadProjection>;
   readonly status: EnvironmentThreadStatus;
   readonly error: Option.Option<ThreadSyncError>;

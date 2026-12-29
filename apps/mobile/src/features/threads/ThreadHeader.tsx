@@ -10,6 +10,7 @@ import { useEnvironmentScopeDenied } from "../../state/session";
 import { useThreadListActions } from "../home/useThreadListActions";
 import { CustomSnoozeSheet } from "./CustomSnoozeSheet";
 import { threadTitleActions, threadTitleDeadline, threadTitleSnoozes } from "./threadTitleActions";
+import { useThreadArtifactsMenu } from "./useThreadArtifactsMenu";
 import { useThreadListNow } from "./use-thread-list-now";
 import { appBarOverflowMenu } from "../../components/ui/menuActionItems";
 import { AppBar } from "../../components/ui/AppBar";
@@ -148,7 +149,12 @@ export function ThreadHeader(props: {
           })),
         }
       : null;
-  const menus = [pinsMenu, gitMenu, terminalMenu].filter(
+  const artifactsMenu = useThreadArtifactsMenu(
+    props.thread && !props.draft
+      ? { environmentId: props.thread.environmentId, threadId: props.thread.id }
+      : null,
+  );
+  const menus = [pinsMenu, artifactsMenu, gitMenu, terminalMenu].filter(
     (menu): menu is AppBarMenu => menu !== null,
   );
 

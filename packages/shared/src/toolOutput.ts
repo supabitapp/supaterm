@@ -1,3 +1,4 @@
+import type { OrchestrationV2TurnItem } from "@supaterm/contracts/orchestrationV2";
 import {
   isProviderSendTurnSupportedImageMimeType,
   PROVIDER_SEND_TURN_MAX_IMAGE_BYTES,
@@ -323,6 +324,17 @@ export function htmlRenderFromToolItem(item: {
   }
   const output = compactDynamicToolOutput(item.output);
   return output?.isError ? undefined : output?.htmlRender;
+}
+
+export const mayLinkArtifact = (text: string) => /\]\((?!<?https?:\/\/)/i.test(text);
+
+export function mayAddThreadArtifact(item: OrchestrationV2TurnItem) {
+  if (item.status !== "completed") return false;
+  if (item.type === "assistant_message") return mayLinkArtifact(item.text);
+  if (item.type !== "dynamic_tool") return false;
+  if (htmlRenderFromToolItem(item)) return true;
+  const text = sentMessageFromToolItem(item);
+  return text !== undefined && mayLinkArtifact(text);
 }
 
 /** The text `send_to_user` showed the user, which clients render as the agent's own words. */

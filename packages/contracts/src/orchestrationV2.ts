@@ -3284,6 +3284,7 @@ const OrchestrationV2KnownShellStreamItems = [
   Schema.Struct({
     kind: Schema.Literal("cursor"),
     sequence: NonNegativeInt,
+    artifactThreadIds: Schema.optionalKey(Schema.Array(ThreadId)),
   }),
   Schema.Struct({
     kind: Schema.Literal("snapshot"),
@@ -4757,6 +4758,7 @@ export const ORCHESTRATION_V2_WS_METHODS = {
   searchThread: "orchestration.searchThread",
   searchThreadStream: "orchestration.searchThreadStream",
   getArchivedShellSnapshot: "orchestration.getArchivedShellSnapshot",
+  listThreadArtifacts: "orchestration.listThreadArtifacts",
   getThreadFamily: "orchestration.getThreadFamily",
   getThreadTitles: "orchestration.getThreadTitles",
   getThreadLinkMetadata: "orchestration.getThreadLinkMetadata",
@@ -4960,8 +4962,35 @@ export const OrchestrationV2SubscribeShellInput = Schema.Struct({
   compactIds: Schema.optionalKey(Schema.Boolean),
   /** Accepts `cursor` sequence heartbeats and sparse `thread.patched` deltas on the stream. */
   acceptShellDeltas: Schema.optionalKey(Schema.Boolean),
+  acceptArtifactChanges: Schema.optionalKey(Schema.Boolean),
 });
 export type OrchestrationV2SubscribeShellInput = typeof OrchestrationV2SubscribeShellInput.Type;
+
+const ArtifactOrigin = {
+  threadId: ThreadId,
+  itemId: TurnItemId,
+  updatedAt: IsoDateTime,
+};
+export const ThreadArtifact = Schema.Union([
+  Schema.Struct({
+    ...ArtifactOrigin,
+    kind: Schema.Literal("render"),
+    attachmentId: Schema.String,
+    title: Schema.String,
+  }),
+  Schema.Struct({
+    ...ArtifactOrigin,
+    kind: Schema.Literal("file"),
+    path: Schema.String,
+  }),
+  Schema.Struct({
+    kind: Schema.Literal("remote"),
+    environmentId: EnvironmentId,
+    threadId: ThreadId,
+    label: Schema.String,
+  }),
+]);
+export type ThreadArtifact = typeof ThreadArtifact.Type;
 
 export const OrchestrationV2GetThreadFamilyInput = Schema.Struct({
   threadId: ThreadId,

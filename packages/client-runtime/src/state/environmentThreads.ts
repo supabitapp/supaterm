@@ -20,6 +20,7 @@ import {
   type OrchestrationV2ThreadTextDelta,
   type OrchestrationV2TurnItem,
 } from "@supaterm/contracts/orchestrationV2";
+import { mayAddThreadArtifact, mayLinkArtifact } from "@supaterm/shared/toolOutput";
 import { boundedSnapshotProjection } from "@supaterm/shared/orchestrationV2BoundedSnapshot";
 import { pendingBackgroundTurnItems } from "@supaterm/shared/orchestrationV2PendingBackgroundWork";
 import * as Cause from "effect/Cause";
@@ -656,6 +657,7 @@ export const makeEnvironmentThreadState = Effect.fn("EnvironmentThreadState.make
       return {
         ...previous,
         data: Option.some(thread),
+        ...(replacesHistory ? { artifactRevision: sequence } : {}),
         status: Option.isSome(error)
           ? ("cached" as const)
           : waiting
@@ -821,8 +823,22 @@ export const makeEnvironmentThreadState = Effect.fn("EnvironmentThreadState.make
         }
       }
 
+      const event = item.event;
+      const previousChild =
+        event.type === "subagent.updated"
+          ? current.data.value.subagents.find((child) => child.id === event.payload.id)
+          : undefined;
+      const affectsArtifacts =
+        (event.type === "turn-item.updated" && mayAddThreadArtifact(event.payload)) ||
+        (event.type === "run.updated" && event.payload.status === "rolled_back") ||
+        (event.type === "subagent.updated" &&
+          (previousChild?.status !== event.payload.status ||
+            previousChild.childThreadId !== event.payload.childThreadId ||
+            previousChild.remoteChild?.threadId !== event.payload.remoteChild?.threadId ||
+            previousChild.remoteChild?.environmentId !== event.payload.remoteChild?.environmentId));
       const updated: EnvironmentThreadState = {
         ...current,
+        ...(affectsArtifacts ? { artifactRevision: item.sequence } : {}),
         data: Option.some(next),
         error: Option.none(),
         history,
@@ -841,7 +857,18 @@ export const makeEnvironmentThreadState = Effect.fn("EnvironmentThreadState.make
         partialFor(current),
       );
       if (next === null) return [false, current];
-      return [true, { ...current, data: Option.some(next), error: Option.none() }];
+      const id = item.target === "message" ? item.mirrorItemId : item.id;
+      const done = item.done && id ? next.turnItems.findLast((row) => row.id === id) : undefined;
+      const linked = done?.type === "assistant_message" && mayLinkArtifact(done.text);
+      return [
+        true,
+        {
+          ...current,
+          ...(linked ? { artifactRevision: item.sequence } : {}),
+          data: Option.some(next),
+          error: Option.none(),
+        },
+      ];
     };
 
     const canCoalesceTextDeltas = (
