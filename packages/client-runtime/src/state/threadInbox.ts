@@ -1,6 +1,6 @@
 // oxlint-disable effecttsgo/global-timers -- Shelf placement timers run in web and native clients, outside an Effect runtime.
 import { WORKING_EXIT_GRACE_MS } from "@supaterm/shared/orchestrationV2PendingBackgroundWork";
-import { threadRuntimeIsUnsettled, type EnvironmentThreadShell } from "./models.ts";
+import { threadRuntimeIsWorking, type EnvironmentThreadShell } from "./models.ts";
 import {
   activeOrderKeyAt,
   sortActiveThreadsByOrderKey,
@@ -18,14 +18,13 @@ type WorkingThreadInput = Pick<
   | "hasPendingUserInput"
   | "pendingSubagentRequest"
   | "runtime"
-  | "remoteWorking"
+  | "childWorking"
 >;
 
 export function isThreadWorking(thread: WorkingThreadInput): boolean {
   if (thread.hasPendingApprovals || thread.hasPendingUserInput) return false;
   if (thread.pendingSubagentRequest != null) return false;
-  if (thread.remoteWorking) return true;
-  return threadRuntimeIsUnsettled(thread.runtime) || thread.runtime?.status === "idle";
+  return thread.childWorking === true || threadRuntimeIsWorking(thread.runtime);
 }
 
 /**

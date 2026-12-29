@@ -433,7 +433,7 @@ describe("v2 thread shell lists", () => {
     registry.dispose();
   });
 
-  it("rolls a side chat's questions and approvals up to its parent row", () => {
+  it("shows side chat work on the parent row until it finishes or needs attention", () => {
     const { registry, threads, snapshotAtom } = makeHarness();
     const root = v2ThreadShell;
     const sideChat = {
@@ -477,6 +477,7 @@ describe("v2 thread shell lists", () => {
 
     withRequest("user_input");
     expect(registry.get(parent)?.pendingSubagentRequest).toBe("user_input");
+    expect(isThreadWorking(registry.get(parent)!)).toBe(false);
     expect(childThreadInputsTitle(registry.get(inputs))).toBe("Side chat needs input");
     expect(registry.get(threads.navigationThreadShellsAtom).map((thread) => thread.id)).toEqual([
       root.id,
@@ -516,6 +517,27 @@ describe("v2 thread shell lists", () => {
     expect(registry.get(parent)?.pendingSubagentRequest).toBeNull();
     expect(registry.get(sideChats).map((thread) => thread.pendingSubagentRequest)).toEqual([null]);
     expect(registry.get(inputs)).toEqual([]);
+    const row = () => registry.get(threads.navigationThreadShellsAtom)[0]!;
+    expect(isThreadWorking(row())).toBe(true);
+    expect(resolveThreadRowShownStatus(row())).toBe("working");
+
+    const finished = { ...sideChat, status: "completed" as const, activityRunStatus: null };
+    registry.set(snapshotAtom(environmentId), {
+      ...v2ShellSnapshot,
+      threads: [
+        root,
+        finished,
+        {
+          ...finished,
+          id: ThreadId.make("second-side-chat"),
+          pendingBackgroundTasks: [{ taskId: "review", kind: "subagent" }],
+        },
+      ],
+    });
+    expect(isThreadWorking(row())).toBe(true);
+    registry.set(snapshotAtom(environmentId), { ...v2ShellSnapshot, threads: [root, finished] });
+    expect(isThreadWorking(row())).toBe(false);
+    expect(resolveThreadRowShownStatus(row())).toBe("ready");
     disposeSideChats();
     disposeNavigation();
     disposeInputs();

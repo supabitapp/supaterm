@@ -148,11 +148,11 @@ describe("resolveThreadRowStatus", () => {
   });
 
   it("shows a task delegated to a linked environment as Working until the thread has state", () => {
-    expect(resolveThreadRowStatus({ ...idle, remoteWorking: true })).toBe("working");
+    expect(resolveThreadRowStatus({ ...idle, childWorking: true })).toBe("working");
     expect(
       resolveThreadRowStatus({
         ...idle,
-        remoteWorking: true,
+        childWorking: true,
         runtime: { ...runtime, status: "idle" as const },
       }),
     ).toBe("waiting");

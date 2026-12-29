@@ -1040,7 +1040,7 @@ type ThreadStatusInput = Pick<
   | "latestRun"
   | "runtime"
   | "connectionPhase"
-  | "remoteWorking"
+  | "childWorking"
   | "blockedOnThreadWait"
 > & {
   lastVisitedAt?: string | null | undefined;
@@ -1317,7 +1317,7 @@ export function resolveThreadStatusPill(input: {
   if (kind === "ready" && !hasUnseenCompletion(thread)) return null;
   const connecting =
     kind === "working" &&
-    !thread.remoteWorking &&
+    !thread.childWorking &&
     isOrchestrationV2RunNotYetRunning(thread.runtime?.status);
   return { kind, label: connecting ? PILL_LABELS.connecting : PILL_LABELS[kind] };
 }
