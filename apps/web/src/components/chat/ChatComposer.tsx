@@ -3694,7 +3694,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     ? {
         id: "rewind",
         variant: "info",
-        icon: <Spinner size="xs" aria-hidden="true" />,
+        icon: <Spinner size="xs" reverse aria-hidden="true" />,
         title: props.rewindStatus,
       }
     : null;
