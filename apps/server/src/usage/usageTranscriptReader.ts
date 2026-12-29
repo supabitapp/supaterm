@@ -502,15 +502,10 @@ export async function readTranscriptRecords<State>(
   const streamingThresholdBytes = options?.streamingThresholdBytes ?? STREAMING_THRESHOLD_BYTES;
   const compressed = filePath.endsWith(".jsonl.zst");
 
-  let handle: NodeFSP.FileHandle;
+  let buffer = options?.bufferPool?.pop() ?? Buffer.allocUnsafe(READ_CHUNK_BYTES);
+  let handle: NodeFSP.FileHandle | undefined;
   try {
     handle = await NodeFSP.open(filePath, "r");
-  } catch {
-    return null;
-  }
-
-  let buffer = options?.bufferPool?.pop() ?? Buffer.allocUnsafe(READ_CHUNK_BYTES);
-  try {
     const codec = format.state;
     const { decodeState, encodeState, searchMarkers, selectPath } = formatHelpersFor(format);
     let state = codec === undefined ? (undefined as State) : codec.initial();
@@ -625,13 +620,12 @@ export async function readTranscriptRecords<State>(
     if (compressed) {
       await decodeZstdChunks(handle, Number(stats.size), consume, signal);
     } else {
-      for (let position = start; ;) {
+      for (;;) {
         reserve(READ_CHUNK_BYTES);
         const offset = pendingBytes;
-        const { bytesRead } = await handle.read(buffer, offset, READ_CHUNK_BYTES, position);
+        const { bytesRead } = await handle.read(buffer, offset, READ_CHUNK_BYTES, scanOffset);
         if (bytesRead === 0) break;
         consume(buffer.subarray(offset, offset + bytesRead));
-        position += bytesRead;
       }
     }
 
@@ -666,7 +660,7 @@ export async function readTranscriptRecords<State>(
   } catch {
     return null;
   } finally {
+    await handle?.close().catch(() => undefined);
     options?.bufferPool?.push(buffer);
-    await handle.close().catch(() => undefined);
   }
 }
