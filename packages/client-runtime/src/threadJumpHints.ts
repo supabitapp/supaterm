@@ -71,3 +71,31 @@ export function threadJumpHintLabels(
       .map((key, index) => [key, threadJumpHintLabel(index, platform)] as const),
   );
 }
+
+export function createThreadPickerSource<T>() {
+  const sources = new Set<T>();
+  const listeners = new Set<() => void>();
+  let current: T | null = null;
+  const update = (next: T | null) => {
+    if (next === current) return;
+    current = next;
+    for (const listener of listeners) listener();
+  };
+  return {
+    getSnapshot: () => current,
+    subscribe(listener: () => void) {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
+    },
+    register(source: T) {
+      sources.add(source);
+      update(source);
+      return () => {
+        sources.delete(source);
+        if (current === source) update(Array.from(sources).at(-1) ?? null);
+      };
+    },
+  };
+}

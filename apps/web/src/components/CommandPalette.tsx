@@ -1262,6 +1262,7 @@ function OpenCommandPaletteDialog(props: {
 
   const {
     threadItems: allThreadItems,
+    sidebarGroups,
     threadMessageItems,
     leadingMessageValue,
     now: searchNow,
@@ -1274,10 +1275,13 @@ function OpenCommandPaletteDialog(props: {
     hasInteractedWithResults:
       threadSearchQuery.length > 0 && interactedSearchQuery === threadSearchQuery,
   });
-  const recentThreads = allThreadItems.toSorted(compareRecentThreads);
-  const recentThreadItems = threadsOnly
-    ? recentThreads
-    : recentThreads.slice(0, RECENT_THREAD_LIMIT).filter((item) => !item.secondary);
+  const recentThreadItems =
+    sidebarGroups !== null || (threadsOnly && deferredQuery.trim())
+      ? []
+      : allThreadItems
+          .toSorted(compareRecentThreads)
+          .slice(0, threadsOnly ? undefined : RECENT_THREAD_LIMIT)
+          .filter((item) => threadsOnly || !item.secondary);
 
   const pushPaletteView = useStableCallback((view: CommandPaletteView): void => {
     viewGeneration.current += 1;
@@ -3213,7 +3217,7 @@ function OpenCommandPaletteDialog(props: {
           },
         ];
 
-  let displayedGroups: CommandPaletteView["groups"] = filteredGroups;
+  let displayedGroups: CommandPaletteView["groups"] = sidebarGroups ?? filteredGroups;
   if (newProjectFlow !== null) {
     displayedGroups = [
       ...(newProjectMachineGroup ? [newProjectMachineGroup] : []),

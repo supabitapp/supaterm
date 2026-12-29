@@ -30,6 +30,7 @@ export interface CommandPaletteItem {
 }
 
 export interface CommandPaletteResult extends CommandPaletteItem {
+  readonly heading?: string;
   /** Listed because its messages match; the row shows the message snippet. */
   readonly fromMessages?: boolean;
   /** The message match listed among the threads, so it takes no "In messages" heading. */

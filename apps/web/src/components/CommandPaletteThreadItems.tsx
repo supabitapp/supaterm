@@ -39,6 +39,7 @@ import { formatRelativeTimeLabel } from "@supaterm/client-runtime/relative-time"
 import type { SidebarThreadSummary } from "../types";
 import { buildThreadActionItems, ITEM_ICON_CLASS } from "./CommandPalette.logic";
 import { useEnvironmentLookups, useProjectLookups } from "./CommandPaletteLookups";
+import { useSidebarPickerGroups, useSidebarPickerList } from "./CommandPaletteSidebar";
 import { ThreadCommandSubtitle } from "./ThreadCommandSubtitle";
 import {
   ThreadRowLeadingStatus,
@@ -149,6 +150,8 @@ type PaletteActiveThread = {
 function useThreadActionItems(input: {
   readonly activeThread: PaletteActiveThread | null;
   readonly runThread: (thread: SidebarThreadSummary) => Promise<void>;
+  readonly showGroup: boolean;
+  readonly sidebar: ReturnType<typeof useSidebarPickerList>;
 }) {
   const { activeThread, runThread } = input;
   const gt = useGT();
@@ -162,6 +165,13 @@ function useThreadActionItems(input: {
   return buildThreadActionItems(
     {
       threads,
+      sidebarThreadKeys:
+        input.sidebar &&
+        new Set(
+          input.sidebar.flatMap((item) =>
+            item.kind === "thread" && !item.hidden ? [item.key] : [],
+          ),
+        ),
       ...(projectEnvironmentLocationById.size > 1
         ? {
             environmentLabelOf: (thread: (typeof threads)[number]) =>
@@ -191,7 +201,11 @@ function useThreadActionItems(input: {
             projectIconFallbacks={
               projectIconFallbacksByKey.get(`${thread.environmentId}:${thread.projectId}`) ?? []
             }
-            projectTitle={projectTitle ?? null}
+            projectTitle={
+              input.showGroup && thread.group
+                ? [projectTitle, thread.group.name].filter(Boolean).join(" · ")
+                : (projectTitle ?? null)
+            }
             environmentLabel={
               projectEnvironmentLocationById.get(thread.environmentId)?.label ??
               gt({ context: "machine location" })`Remote`
@@ -268,9 +282,16 @@ export function useCommandPaletteThreadItems(input: {
       params: buildThreadRouteParams(scopeThreadRef(thread.environmentId, thread.id)),
     });
   });
-  const threadItems = useThreadActionItems({ activeThread, runThread });
+  const sidebar = useSidebarPickerList(input.titlesOnly && !threadSearchQuery.trim());
+  const threadItems = useThreadActionItems({
+    sidebar,
+    activeThread,
+    runThread,
+    showGroup: input.titlesOnly && threadSearchQuery.trim().length > 0,
+  });
 
   const itemByValue = new Map(threadItems.map((item) => [item.value, item]));
+  const sidebarGroups = useSidebarPickerGroups(sidebar, itemByValue);
   const itemForMatch = (match: EnvironmentThreadSearchMatch) =>
     itemByValue.get(`thread:${match.environmentId}:${match.threadId}`);
   const rankedMessageItems = rankMessageMatches(
@@ -330,6 +351,7 @@ export function useCommandPaletteThreadItems(input: {
 
   return {
     threadItems,
+    sidebarGroups,
     threadMessageItems,
     leadingMessageValue: leadFor(order, threadSearchQuery),
     now,

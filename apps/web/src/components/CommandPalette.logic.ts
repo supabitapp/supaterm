@@ -243,6 +243,7 @@ export interface CommandPaletteItem {
   readonly timestamp?: string;
   /** Thread rows rank by this, with use history, instead of by `searchTerms`. */
   readonly threadSearch?: ThreadSearchSubject;
+  readonly threadGroupName?: string;
   readonly threadRef?: ScopedThreadRef;
   /** Shown in place of the description when the match is not in the title. */
   readonly matchHint?: SearchMatchHint;
@@ -485,6 +486,7 @@ export type BuildThreadActionItemsThread = Pick<
       | "delegatedFrom"
       | "handoff"
       | "doneOverride"
+      | "group"
       | "pinnedAt"
     >
   > & {
@@ -494,6 +496,7 @@ export type BuildThreadActionItemsThread = Pick<
 export function buildThreadActionItems<TThread extends BuildThreadActionItemsThread>(
   input: {
     threads: ReadonlyArray<TThread>;
+    sidebarThreadKeys?: ReadonlySet<string> | null;
     activeThread?: Pick<Thread, "environmentId" | "id">;
     projectByKey: ReadonlyMap<string, Pick<Project, "title"> & { readonly isScratch?: boolean }>;
     icon: ReactNode;
@@ -507,7 +510,12 @@ export function buildThreadActionItems<TThread extends BuildThreadActionItemsThr
   resolve: MessageResolver = mSource,
 ): CommandPaletteActionItem[] {
   // Callers order these: recents by last use, search results by rank.
-  const visibleThreads = filterSearchableThreads(input.threads);
+  const { sidebarThreadKeys } = input;
+  const visibleThreads = sidebarThreadKeys
+    ? input.threads.filter((thread) =>
+        sidebarThreadKeys.has(`${thread.environmentId}:${thread.id}`),
+      )
+    : filterSearchableThreads(input.threads);
 
   return visibleThreads.map((thread) => {
     const project = input.projectByKey.get(`${thread.environmentId}:${thread.projectId}`);
@@ -540,6 +548,7 @@ export function buildThreadActionItems<TThread extends BuildThreadActionItemsThr
         value: `thread:${thread.environmentId}:${thread.id}`,
         threadRef: { environmentId: thread.environmentId, threadId: thread.id },
         searchTerms: [thread.title],
+        ...(thread.group ? { threadGroupName: thread.group.name } : {}),
         // The shell itself keys the subject cache, so a copy would rebuild it every time.
         threadSearch: threadSearchSubject(
           thread,

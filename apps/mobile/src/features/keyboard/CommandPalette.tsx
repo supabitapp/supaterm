@@ -35,7 +35,7 @@ import {
   pickedQuery,
 } from "@supaterm/shared/paletteSearch";
 import { POP_DIRECTIONAL_ISOLATE, textDirectionIsolate } from "@supaterm/shared/textDirection";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import {
   KeyboardAvoidingView,
   Modal,
@@ -90,7 +90,7 @@ import {
   type CommandPaletteResult,
 } from "./commandPaletteItems";
 import { parseActiveThreadPath, type HardwareKeyboardCommand } from "./hardwareKeyboardCommands";
-import { threadJumpIndex } from "./threadKeyboardShortcuts";
+import { threadJumpIndex, threadPickerSource } from "./threadKeyboardShortcuts";
 import { PullRequestGlyph } from "../pull-requests/pullRequestGlyphs";
 import { openSettings } from "../settings/settings-navigation";
 import { useSelectWorkspaceTab } from "../layout/workspace/useSelectWorkspaceTab";
@@ -304,6 +304,10 @@ function PaletteContent(
   const [mode, setMode] = useState(props.initialMode);
   const threadsOnly = mode === "threadPicker";
   const [query, setQuery] = useState("");
+  const sidebar = useSyncExternalStore(threadPickerSource.subscribe, () =>
+    threadsOnly && !query.trim() ? threadPickerSource.getSnapshot() : null,
+  );
+  const showGroup = threadsOnly && query.trim().length > 0;
   // Ranking is relative to when the palette opened, so rows do not reorder as time passes.
   const [now] = useState(() => Date.now());
   const [selection, setSelection] = useState<string | null>(null);
@@ -590,7 +594,7 @@ function PaletteContent(
             }),
         };
       });
-    const threadItems: CommandPaletteItem[] = filterSearchableThreads(threads).map((thread) => {
+    const threadItem = (thread: (typeof threads)[number]): CommandPaletteItem => {
       const project = projectByKey.get(scopedProjectKey(thread.environmentId, thread.projectId));
       const environment =
         savedConnectionsById[thread.environmentId]?.environmentLabel ?? thread.environmentId;
@@ -599,7 +603,7 @@ function PaletteContent(
         kind: "thread",
         title: thread.title || gt`Untitled thread`,
         // First-strong isolates keep right-to-left names from reordering across the dot.
-        detail: [project?.title, environment]
+        detail: [showGroup ? thread.group?.name : null, project?.title, environment]
           .flatMap((label) => (label ? [`\u2068${label}\u2069`] : []))
           .join(" · "),
         searchTerms: [],
@@ -618,7 +622,50 @@ function PaletteContent(
             params: { environmentId: String(thread.environmentId), threadId: String(thread.id) },
           }),
       };
-    });
+    };
+    if (sidebar) {
+      const labels = {
+        active: gt({
+          context: "thread list section: threads that finished, failed, or wait for the user",
+        })`Needs you`,
+        pinned: gt({ context: "thread list section" })`Pinned`,
+        working: gt({ context: "thread list section" })`Working`,
+        snoozed: gt({ context: "thread list section" })`Snoozed`,
+        done: gt({ context: "thread list section" })`Done`,
+      };
+      const rows: CommandPaletteResult[] = [];
+      let parent: string | null = null;
+      let previous: string | null = null;
+      for (const row of sidebar.items) {
+        if (row.type === "list-group-header") {
+          parent = row.label;
+          previous = null;
+          continue;
+        }
+        if (row.type !== "list-thread" && row.type !== "list-pending") {
+          parent = null;
+          continue;
+        }
+        const shelf = row.type === "list-thread" ? row.item.shelf : "active";
+        const group =
+          row.type === "list-thread" && row.item.grouped ? row.item.thread.group?.name : null;
+        const heading = parent ?? [labels[shelf], group].filter(Boolean).join(" · ");
+        const item: CommandPaletteItem =
+          row.type === "list-thread"
+            ? threadItem(row.item.thread)
+            : {
+                kind: "action",
+                key: row.key,
+                title: row.pendingTask.title,
+                searchTerms: [],
+                run: () => sidebar.onSelectPendingTask(row.pendingTask),
+              };
+        rows.push(previous === heading ? item : { ...item, heading });
+        previous = heading;
+      }
+      return rows;
+    }
+    const threadItems = filterSearchableThreads(threads).map(threadItem);
     threadItems.sort(compareRecentThreads);
     return threadsOnly ? threadItems : [...actions, ...projectItems, ...threadItems];
   }, [
@@ -637,6 +684,8 @@ function PaletteContent(
     navigation,
     projects,
     sidebarOrderedProjects,
+    sidebar,
+    showGroup,
     runCommand,
     savedConnectionsById,
     selectDetail,
@@ -877,6 +926,7 @@ function PaletteContent(
                 }}
                 keyboardShouldPersistTaps="handled"
                 keyExtractor={(item) => item.key}
+                getItemType={(item) => (item.heading ? "heading" : "row")}
                 estimatedItemSize={ROW_MIN_HEIGHT}
                 recycleItems
                 contentContainerStyle={{ paddingBottom: 8 }}
@@ -904,6 +954,14 @@ function PaletteContent(
                 }
                 renderItem={({ item, index }) => (
                   <>
+                    {item.heading ? (
+                      <Text
+                        className="px-5 pt-2 text-xs text-foreground-muted"
+                        accessibilityRole="header"
+                      >
+                        {item.heading}
+                      </Text>
+                    ) : null}
                     {item.fromMessages && !item.leads && !results[index - 1]?.fromMessages ? (
                       <Text
                         className="px-5 pt-2 text-xs text-foreground-muted"
