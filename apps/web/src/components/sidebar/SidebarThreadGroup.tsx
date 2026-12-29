@@ -8,6 +8,7 @@ import {
   threadGroups,
   toggleThreadGroupCollapse,
   type ThreadGroupHeading,
+  type threadGroupProjectIcons,
   type ThreadGroupDestination,
 } from "@supaterm/client-runtime/state/thread-groups";
 import { textDirection } from "~/textDirection";
@@ -40,7 +41,7 @@ import { T, useGT, useMessages } from "gt-react";
 import { useLayoutEffect, useState } from "react";
 import { cn } from "~/lib/utils";
 import { projectIconTintClassName } from "../../projectIconColors";
-import { ThreadGroupIcon } from "../ProjectFavicon";
+import { ProjectFavicon, ThreadGroupIcon } from "../ProjectFavicon";
 import { useLocalStorage } from "../../hooks/useLocalStorage";
 import {
   animateSidebarLayoutChanges,
@@ -165,6 +166,7 @@ export function useThreadGroupOutlines(input: {
 
 export function SidebarThreadGroup(props: {
   outline: ThreadGroupOutline;
+  projectIcons: ReturnType<typeof threadGroupProjectIcons>;
   canEdit: boolean;
   canTriage: boolean;
   canPin: boolean;
@@ -188,6 +190,7 @@ export function SidebarThreadGroup(props: {
   const gt = useGT();
   const m = useMessages();
   const { group, active, collapsed, members, id, section } = props.outline;
+  const { projectIcons } = props;
   const done = section === "done";
   const snoozed = section === "snoozed";
   const [presets, setPresets] = useState<readonly SnoozePreset[]>([]);
@@ -322,25 +325,67 @@ export function SidebarThreadGroup(props: {
             )}
           />
         ) : null}
-        <SharedTooltipTrigger
-          render={
-            <span
-              ref={(name) => {
-                if (name === null) return;
-                return observeResize(name, () =>
-                  setCutOffName(name.scrollWidth > name.clientWidth ? group.name : null),
-                );
-              }}
-              className="min-w-0 flex-1 truncate"
-              dir={textDirection(group.name)}
-            />
-          }
-          label={group.name}
-          align="start"
-          disabled={cutOffName !== group.name || isDragging || menuOpen}
-        >
-          {group.name}
-        </SharedTooltipTrigger>
+        <span className="@container/heading flex min-w-0 flex-1 items-center gap-2">
+          {projectIcons ? (
+            <SharedTooltipTrigger
+              label={projectIcons.label}
+              disabled={isDragging || menuOpen}
+              render={
+                <span
+                  role="img"
+                  aria-label={projectIcons.label}
+                  className="group/icons flex shrink-0 items-center @max-[5rem]/heading:sr-only"
+                />
+              }
+            >
+              {projectIcons.icons.map(({ key, project, fallbackProjects }, index) => (
+                <span
+                  key={key}
+                  className={cn(
+                    "flex size-4",
+                    index > 0 &&
+                      "-ms-1 rounded-[25%] bg-sidebar ring-1 ring-sidebar group-has-data-[slot=project-monogram]/icons:-ms-0.5 @max-[7rem]/heading:hidden",
+                  )}
+                >
+                  <ProjectFavicon
+                    project={project}
+                    fallbackProjects={fallbackProjects}
+                    className="size-4"
+                  />
+                </span>
+              ))}
+              {projectIcons.icons.length > 1 ? (
+                <span className="ms-1 text-xs font-normal tabular-nums @min-[7rem]/heading:hidden">
+                  +{projectIcons.icons.length + projectIcons.remaining - 1}
+                </span>
+              ) : null}
+              {projectIcons.remaining > 0 ? (
+                <span className="ms-1 text-xs font-normal tabular-nums @max-[7rem]/heading:hidden">
+                  +{projectIcons.remaining}
+                </span>
+              ) : null}
+            </SharedTooltipTrigger>
+          ) : null}
+          <SharedTooltipTrigger
+            render={
+              <span
+                ref={(name) => {
+                  if (name === null) return;
+                  return observeResize(name, () =>
+                    setCutOffName(name.scrollWidth > name.clientWidth ? group.name : null),
+                  );
+                }}
+                className="min-w-0 flex-1 truncate"
+                dir={textDirection(group.name)}
+              />
+            }
+            label={group.name}
+            align="start"
+            disabled={cutOffName !== group.name || isDragging || menuOpen}
+          >
+            {group.name}
+          </SharedTooltipTrigger>
+        </span>
         {sharedWake ? (
           <span className="flex shrink-0 items-center gap-1 text-xs font-normal text-info-foreground">
             <ClockIcon className="size-3" />

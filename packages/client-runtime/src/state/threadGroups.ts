@@ -8,7 +8,8 @@ import {
   threadPullRequestKeyOf,
   visibleThreadPullRequests,
 } from "../threadPullRequests.ts";
-import type { EnvironmentThreadShell } from "./models.ts";
+import type { EnvironmentProject, EnvironmentThreadShell } from "./models.ts";
+import type { ProjectDisplayLookups } from "./projectGrouping.ts";
 import { threadsShownStatuses, type ThreadRowStatus } from "./threadRowStatus.ts";
 
 type Grouped = { readonly group?: ThreadGroup | null | undefined };
@@ -210,6 +211,9 @@ export function resolveThreadGroupHeading(input: {
     heading: {
       group,
       section,
+      projectKeys: [
+        ...new Set(members.map((member) => `${member.environmentId}:${member.projectId}`)),
+      ],
       count: members.length,
       partial:
         section === "done" && (input.loadedGroups?.get(group.id)?.length ?? 0) > members.length,
@@ -230,6 +234,33 @@ export function resolveThreadGroupHeading(input: {
 }
 
 export type ThreadGroupHeading = ReturnType<typeof resolveThreadGroupHeading>["heading"];
+
+export function threadGroupProjectIcons(
+  heading: ThreadGroupHeading,
+  projects: ReadonlyMap<string, EnvironmentProject>,
+  fallbacks: ReadonlyMap<string, readonly EnvironmentProject[]>,
+  display: ProjectDisplayLookups,
+  limit = 3,
+) {
+  if (heading.group.icon) return null;
+  const covered = new Set<string>();
+  const entries = [];
+  for (const key of heading.projectKeys) {
+    const project = projects.get(key);
+    const groupKey = display.groupKeys.get(key) ?? key;
+    if (!project || covered.has(groupKey)) continue;
+    covered.add(groupKey);
+    const fallbackProjects = fallbacks.get(key) ?? [];
+    entries.push({ key, project, fallbackProjects });
+  }
+  if (entries.length === 0) return null;
+  const icons = entries.slice(0, limit);
+  return {
+    icons,
+    remaining: entries.length - icons.length,
+    label: entries.map(({ key, project }) => display.names.get(key) ?? project.title).join(", "),
+  };
+}
 
 type Listed = Grouped & {
   readonly archivedAt: string | null;

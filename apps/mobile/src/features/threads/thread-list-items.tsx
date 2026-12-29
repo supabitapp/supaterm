@@ -8,6 +8,7 @@ import {
 } from "@supaterm/client-runtime/state/peerLinks";
 import {
   threadGroupPinnable,
+  threadGroupProjectIcons,
   type ThreadGroupDestination,
 } from "@supaterm/client-runtime/state/thread-groups";
 
@@ -59,7 +60,10 @@ import {
   type SnoozePreset,
 } from "@supaterm/client-runtime/state/thread-snooze";
 import { errorDisplayMessage } from "@supaterm/client-runtime/errors";
-import { sameProjects } from "@supaterm/client-runtime/state/project-grouping";
+import {
+  sameProjects,
+  type ProjectDisplayLookups,
+} from "@supaterm/client-runtime/state/project-grouping";
 import { squashAtomCommandFailure } from "@supaterm/client-runtime/state/runtime";
 import type { SnoozePresetSetting } from "@supaterm/contracts/settings";
 import { canMarkThreadUnread } from "@supaterm/client-runtime/state/thread-selection";
@@ -586,6 +590,10 @@ const GROUP_MENU_ACTION_IDS = {
 
 export const ThreadListThreadGroupHeader = memo(function ThreadListThreadGroupHeader(props: {
   readonly heading: ThreadListGroupHeading;
+  readonly rowLayout: SidebarRowLayout;
+  readonly projectByKey: ReadonlyMap<string, EnvironmentProject>;
+  readonly projectDisplay: ProjectDisplayLookups;
+  readonly projectIconFallbacksByKey: ReadonlyMap<string, readonly EnvironmentProject[]>;
   readonly sharedWakeLabelText: string | undefined;
   readonly canEdit: boolean;
   /** Every machine under the heading supports pinning and lets this connection change threads. */
@@ -607,8 +615,22 @@ export const ThreadListThreadGroupHeader = memo(function ThreadListThreadGroupHe
   const { heading } = props;
   const navigation = useNavigation();
   const metrics = useThreadRowMetrics();
+  const [headingWidth, setHeadingWidth] = useState(0);
+  const headingWidthInIcons = headingWidth / metrics.projectIconSize;
+  const projectIcons =
+    props.rowLayout === COMPACT_THREAD_ROW_LAYOUT
+      ? threadGroupProjectIcons(
+          heading,
+          props.projectByKey,
+          props.projectIconFallbacksByKey,
+          props.projectDisplay,
+          headingWidthInIcons < 7 ? 1 : undefined,
+        )
+      : null;
   const [customSnoozeOpen, setCustomSnoozeOpen] = useState(false);
   const sidebarPane = props.pane === "sidebar";
+  const stackBackground = sidebarPane ? "bg-drawer" : "bg-screen";
+  const iconOverlap = Math.round(metrics.projectIconSize / 5);
   const mutedText = sidebarPane ? "text-drawer-foreground-muted" : "text-foreground-muted";
   const mutedTint = sidebarPane ? "accent-drawer-foreground-muted" : "accent-foreground-muted";
   const standsOut =
@@ -738,6 +760,7 @@ export const ThreadListThreadGroupHeader = memo(function ThreadListThreadGroupHe
   };
   const accessibilityLabel = [
     heading.group.name,
+    ...(projectIcons ? [projectIcons.label] : []),
     gt`${plural(
       { count: heading.count },
       {
@@ -808,15 +831,54 @@ export const ThreadListThreadGroupHeader = memo(function ThreadListThreadGroupHe
           {heading.group.icon ? (
             <ThreadGroupIcon icon={heading.group.icon} size={metrics.projectIconSize} />
           ) : null}
-          <Text
-            className={cn(
-              "min-w-0 flex-1 text-sm font-supaterm-medium",
-              standsOut ? "text-foreground" : mutedText,
-            )}
-            numberOfLines={1}
+          <View
+            className="min-w-0 flex-1 flex-row items-center gap-2"
+            onLayout={(event) => setHeadingWidth(event.nativeEvent.layout.width)}
           >
-            {heading.group.name}
-          </Text>
+            {projectIcons && headingWidthInIcons >= 4 ? (
+              <View className="flex-row items-center">
+                {projectIcons.icons.map(({ key, project, fallbackProjects }, index) => (
+                  <View
+                    key={key}
+                    className={index > 0 ? stackBackground : undefined}
+                    style={
+                      index > 0
+                        ? {
+                            marginStart: -iconOverlap,
+                            borderRadius: metrics.projectIconSize / 4 + 1,
+                            padding: 1,
+                          }
+                        : undefined
+                    }
+                  >
+                    <ProjectFavicon
+                      environmentId={project.environmentId}
+                      faviconPath={project.faviconPath}
+                      projectIcon={project.projectIcon}
+                      size={metrics.projectIconSize}
+                      projectTitle={project.title}
+                      workspaceRoot={project.workspaceRoot}
+                      fallbackProjects={fallbackProjects}
+                    />
+                  </View>
+                ))}
+                {projectIcons.remaining > 0 ? (
+                  <Text className={cn("ms-1 text-xs tabular-nums", mutedText)}>
+                    +{projectIcons.remaining}
+                  </Text>
+                ) : null}
+              </View>
+            ) : null}
+            <Text
+              className={cn(
+                "min-w-0 flex-1 text-sm font-supaterm-medium",
+                standsOut ? "text-foreground" : mutedText,
+              )}
+              numberOfLines={1}
+            >
+              {heading.group.name}
+            </Text>
+          </View>
           {heading.status ? <ThreadStatusGlyph status={heading.status} /> : null}
           {props.sharedWakeLabelText ? (
             <View className="shrink-0 flex-row items-center gap-1">
@@ -1337,7 +1399,11 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
   } = props;
   const snoozedRow = props.snoozed === true;
   const pinnedRow = props.pinned === true;
-  const iconProject = props.showProjectIcon === false ? null : props.project;
+  const iconProject =
+    props.showProjectIcon === false ||
+    (props.grouped && props.rowLayout === COMPACT_THREAD_ROW_LAYOUT)
+      ? null
+      : props.project;
   const environmentConnected = useAtomValue(
     environmentPresentations.presentationAtom(thread.environmentId),
     isEnvironmentConnected,

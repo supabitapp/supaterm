@@ -116,7 +116,7 @@ import { useThreadListShelfPreferences } from "../threads/use-thread-list-shelf-
 import type { HomeListFilterMenuEnvironment } from "./home-list-filter-menu";
 import {
   buildHomeProjectScopes,
-  homeProjectDisplayNamesByKey,
+  homeProjectDisplayLookups,
   findHomeProjectScope,
   homeProjectIconFallbacksByKey,
   type HomeProjectSortOrder,
@@ -425,10 +425,11 @@ export function HomeScreen(props: HomeScreenProps) {
     pickableProjectGroups(projectScopes),
     projectScopeKey,
   );
-  const projectDisplayNameByKey = useMemo(
-    () => homeProjectDisplayNamesByKey(projects, projectScopes),
+  const projectDisplay = useMemo(
+    () => homeProjectDisplayLookups(projects, projectScopes),
     [projects, projectScopes],
   );
+  const projectDisplayNameByKey = projectDisplay.names;
   const environmentLabelsById = useSavedEnvironmentLabels();
   const {
     search: threadSearch,
@@ -687,6 +688,10 @@ export function HomeScreen(props: HomeScreenProps) {
       return (
         <ThreadListThreadGroupHeader
           heading={item.heading}
+          rowLayout={rowLayout}
+          projectByKey={projectByKey}
+          projectIconFallbacksByKey={projectIconFallbacksByKey}
+          projectDisplay={projectDisplay}
           sharedWakeLabelText={item.sharedWakeLabelText}
           {...threadGroupHeadingPermissions({
             heading: item.heading,
@@ -916,7 +921,7 @@ export function HomeScreen(props: HomeScreenProps) {
     projectByKey,
     projectIconFallbacksByKey,
     projectScopes,
-    projectDisplayNameByKey,
+    projectDisplay,
     providersByEnvironmentId,
     machineByEnvironmentId,
     loadedEnvironmentIds,

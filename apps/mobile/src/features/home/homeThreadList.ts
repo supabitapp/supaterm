@@ -2,7 +2,7 @@ import {
   buildProjectGroups,
   memberIconFallbacks,
   pickableProjectGroups,
-  projectDisplayNamesByKey,
+  projectDisplayLookups,
   resolveScratchProjectScopeKey,
 } from "@supaterm/client-runtime/state/project-grouping";
 import type {
@@ -98,11 +98,11 @@ export function homeProjectIconFallbacksByKey(scopes: ReadonlyArray<HomeProjectS
   );
 }
 
-export function homeProjectDisplayNamesByKey(
+export function homeProjectDisplayLookups(
   projects: ReadonlyArray<EnvironmentProject>,
   scopes: ReadonlyArray<HomeProjectScope>,
 ) {
-  return projectDisplayNamesByKey(
+  return projectDisplayLookups(
     projects,
     scopes.map((scope) => ({
       key: scope.key,
