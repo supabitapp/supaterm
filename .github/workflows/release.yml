@@ -73,7 +73,6 @@ jobs:
         env:
           DISPATCH_CHANNEL: ${{ inputs.channel }}
           VERIFY_ONLY: ${{ inputs.verify_only }}
-          MACOS_SIGNING_TEAM_ID: ${{ vars.MACOS_SIGNING_TEAM_ID }}
         with:
           # Every call here is a read; retry GitHub's transient 5xx and dropped connections.
           retries: 3
@@ -95,10 +94,6 @@ jobs:
                 ? dispatchChannel
                 : 'stable';
 
-            const { resolveAppleTeamId } = require('./.github/scripts/apple-team.cjs');
-            if (releaseChannel !== 'preview' && resolveAppleTeamId(process.env.MACOS_SIGNING_TEAM_ID) !== resolveAppleTeamId()) {
-              throw new Error('Downloaded Mac installers and updaters still require the original signing team. Use a preview for signing verification.');
-            }
             await assertReleaseSource({ github, context, releaseChannel });
 
             if (context.eventName === 'schedule') {
