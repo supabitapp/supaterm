@@ -310,26 +310,19 @@ impl Shared {
             watch,
             failed,
         } = &mut *session;
-        if let Some(lookup) = target.lookup.clone() {
-            if watch
-                .as_ref()
-                .is_none_or(|w| w.id != target.addr.id || w.relays != lookup.relays)
-            {
-                *watch = Some(lookup.start(target.addr.id, self.reset.clone()));
-            }
-        } else {
-            *watch = None;
+        let id = target.addr.id;
+        match (&target.lookup, watch.as_ref()) {
+            (Some(lookup), Some(w)) if w.id == id && w.relays == lookup.relays => {}
+            (Some(lookup), _) => *watch = Some(lookup.clone().start(id, self.reset.clone())),
+            (None, _) => *watch = None,
         }
-        if let Some((failure, at)) = *failed {
-            let fresh = watch.as_ref().is_some_and(|w| {
-                w.record.has_changed().unwrap_or(false)
-                    && matches!(*w.record.borrow(), Record::Home(..))
-            });
-            if !fresh && at.elapsed() < FAILURE_MEMORY {
-                return Err(failure);
-            }
-            *failed = None;
+        if let Some((failure, at)) = *failed
+            && !watch.as_mut().is_some_and(Watch::take_fresh_home)
+            && at.elapsed() < FAILURE_MEMORY
+        {
+            return Err(failure);
         }
+        *failed = None;
         let dial = tokio::time::timeout(CONNECT_TIMEOUT, self.dial(target, watch.as_mut()));
         let dialed = match live {
             Some((quiet, _)) => tokio::select! {

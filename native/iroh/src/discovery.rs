@@ -1,3 +1,4 @@
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::{
     collections::HashMap,
     sync::{Arc, LazyLock, Mutex},
@@ -46,7 +47,16 @@ pub struct Watch {
     pub id: EndpointId,
     pub relays: Relays,
     pub record: watch::Receiver<Record>,
+    updated: Arc<AtomicBool>,
     task: JoinHandle<()>,
+}
+
+impl Watch {
+    pub fn take_fresh_home(&mut self) -> bool {
+        let record = self.record.borrow_and_update();
+        let updated = self.updated.swap(false, Ordering::Relaxed);
+        (updated || record.has_changed()) && matches!(*record, Record::Home(..))
+    }
 }
 
 impl Drop for Watch {
@@ -71,6 +81,8 @@ impl Lookup {
     pub fn start(self, id: EndpointId, reset: Arc<Notify>) -> Watch {
         let (tx, record) = watch::channel(Record::Pending);
         let relays = self.relays.clone();
+        let updated = Arc::new(AtomicBool::new(false));
+        let wake = updated.clone();
         let task = tokio::spawn(async move {
             let mut failures = 0;
             loop {
@@ -79,7 +91,7 @@ impl Lookup {
                         failures = 0;
                         continue;
                     }
-                    _ = self.listen(id, &tx, &mut failures) => {}
+                    _ = self.listen(id, &tx, &mut failures, &wake) => {}
                 }
                 if matches!(*tx.borrow(), Record::Pending | Record::Missing) {
                     tx.send_replace(Record::Unavailable);
@@ -94,6 +106,7 @@ impl Lookup {
             id,
             relays,
             record,
+            updated,
             task,
         }
     }
@@ -103,6 +116,7 @@ impl Lookup {
         id: EndpointId,
         tx: &watch::Sender<Record>,
         failures: &mut u32,
+        wake: &AtomicBool,
     ) -> Option<()> {
         let (mut socket, mut packet) = timeout(LOOKUP_TIMEOUT, async {
             let mut socket = self.client.watch(id).await.ok()?;
@@ -125,6 +139,7 @@ impl Lookup {
                 let home = matches!(next, Record::Home(..));
                 let previous = tx.send_replace(next);
                 if home && previous != Record::Pending {
+                    wake.store(true, Ordering::Relaxed);
                     (self.updated)();
                 }
             }
