@@ -19,7 +19,6 @@ import { View, type TextInputInstance } from "react-native";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import Animated, { FadeIn, FadeOut } from "react-native-reanimated";
 import { useEnvironmentConnection } from "../../state/presentation";
-import { AttachmentUploadStatus } from "./AttachmentUploadStatus";
 import { ComposerAttachmentButton } from "./ComposerAttachmentButton";
 import { ComposerAttachmentStrip } from "../../components/ComposerAttachmentStrip";
 import { useNavigation } from "@react-navigation/native";
@@ -71,13 +70,8 @@ export function QuestionAttachmentStrip(props: QuestionAttachmentProps) {
     <>
       {attachments.length > 0 ? (
         <Animated.View entering={FadeIn.duration(140)} exiting={FadeOut.duration(120)}>
-          <AttachmentUploadStatus
-            connected={connection?.phase === "connected"}
-            environmentId={environmentId}
-            draftKey={key}
-            attachments={attachments}
-          />
           <ComposerAttachmentStrip
+            uploadConnected={connection?.phase === "connected"}
             environmentId={environmentId}
             attachments={attachments}
             onRemove={(id) => {

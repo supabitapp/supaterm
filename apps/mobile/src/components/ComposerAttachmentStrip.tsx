@@ -1,7 +1,8 @@
 import { FilePreviewGallery, useFilePreviewGallery } from "./ui/FilePreviewGallery";
 import { composerImageGallery } from "../lib/composerImageGallery";
 import { SymbolView } from "./ui/AppSymbol";
-import { wholeUploadPercent } from "@supaterm/client-runtime/upload-progress";
+import { attachmentUploadActivity } from "@supaterm/client-runtime/upload-progress";
+import { AttachmentUploadProgress } from "./AttachmentUploadProgress";
 import { imageMimeType } from "@supaterm/shared/image";
 import { videoMimeType } from "@supaterm/shared/video";
 import { useAtomValue } from "@effect/atom-react";
@@ -38,6 +39,7 @@ import { resolveMarkedText } from "@supaterm/client-runtime/errors";
 
 export interface ComposerAttachmentStripProps {
   readonly environmentId?: EnvironmentId;
+  readonly uploadConnected?: boolean;
   readonly attachments: ReadonlyArray<DraftComposerAttachment>;
   readonly onRemove: (imageId: string) => void;
   readonly onPressPreview?: (source: FilePreviewSource) => void;
@@ -55,6 +57,7 @@ export interface ComposerAttachmentStripProps {
 
 type ComposerAttachmentThumbnailProps = {
   readonly environmentId?: EnvironmentId;
+  readonly uploadConnected?: boolean;
   readonly attachment: DraftComposerAttachment;
   readonly size: number;
   readonly borderRadius: number;
@@ -71,50 +74,51 @@ export function ComposerAttachmentThumbnail(props: ComposerAttachmentThumbnailPr
   const gt = useGT();
   const m = useMessages();
   const upload = useComposerAttachmentUploadState(props.environmentId, props.attachment.id);
+  const activity =
+    props.environmentId && props.uploadConnected !== undefined
+      ? attachmentUploadActivity({
+          environmentId: props.environmentId,
+          connected: props.uploadConnected,
+          attachments: [props.attachment],
+          statusFor: () => upload,
+        })
+      : null;
   return (
     <View style={{ width: props.size, height: props.size }}>
-      <ComposerAttachmentContent {...props} />
+      <ComposerAttachmentContent
+        {...props}
+        hasOverlay={activity !== null || upload?.status === "failed"}
+      />
       {upload?.status === "failed" ? (
-        <View
-          pointerEvents="none"
-          className="absolute inset-0 border-2 border-danger-foreground"
-          style={{ borderRadius: props.borderRadius }}
-        />
-      ) : null}
-      {upload && upload.status !== "ready" ? (
-        <Pressable
-          accessibilityRole={upload.status === "failed" ? "button" : "text"}
-          accessibilityLabel={
-            upload.status === "failed"
-              ? gt`Retry uploading ${{ name: props.attachment.name }}`
-              : gt`Uploading ${{ name: props.attachment.name }}, ${{ percent: wholeUploadPercent(upload.progress) }}%`
-          }
-          accessibilityHint={
-            upload.status === "failed"
-              ? upload.i18nMessage
-                ? resolveMarkedText(upload.i18nMessage, m)
-                : upload.reason
-              : undefined
-          }
-          disabled={upload.status !== "failed"}
-          onPress={() =>
-            props.environmentId &&
-            retryComposerAttachmentUpload(props.environmentId, props.attachment.id)
-          }
-          className="absolute bottom-0.5 left-0.5 flex-row items-center gap-0.5 rounded-full bg-black/70 px-1 py-0.5"
-        >
-          <SymbolView
-            name={upload.status === "failed" ? "arrow.clockwise" : "arrow.up"}
-            size={props.compact ? 8 : 10}
-            tintColor="#ffffff"
-            type="monochrome"
+        <>
+          <View
+            pointerEvents="none"
+            className="absolute inset-0 border-2 border-danger-foreground"
+            style={{ borderRadius: props.borderRadius }}
           />
-          {!props.compact ? (
-            <Text className="text-2xs text-white">
-              {upload.status === "failed" ? gt`Retry` : `${wholeUploadPercent(upload.progress)}%`}
-            </Text>
-          ) : null}
-        </Pressable>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={gt`Retry uploading ${{ name: props.attachment.name }}`}
+            accessibilityHint={
+              upload.i18nMessage ? resolveMarkedText(upload.i18nMessage, m) : upload.reason
+            }
+            onPress={() =>
+              props.environmentId &&
+              retryComposerAttachmentUpload(props.environmentId, props.attachment.id)
+            }
+            hitSlop={10}
+            className="absolute bottom-1 left-1 flex-row items-center gap-1 rounded-full bg-black/75 px-1.5 py-1"
+          >
+            <SymbolView name="arrow.clockwise" size={12} tintColor="#ffffff" type="monochrome" />
+            {!props.compact ? <Text className="text-2xs text-white">{gt`Retry`}</Text> : null}
+          </Pressable>
+        </>
+      ) : activity !== null ? (
+        <AttachmentUploadProgress
+          activity={activity}
+          name={props.attachment.name}
+          compact={props.compact}
+        />
       ) : null}
     </View>
   );
@@ -199,7 +203,9 @@ function ComposerImageAttachment(
   );
 }
 
-function ComposerAttachmentContent(props: ComposerAttachmentThumbnailProps) {
+function ComposerAttachmentContent(
+  props: ComposerAttachmentThumbnailProps & { readonly hasOverlay: boolean },
+) {
   const { attachment } = props;
   if (attachment.type === "image") {
     return <ComposerImageAttachment {...props} attachment={attachment} />;
@@ -217,14 +223,22 @@ function ComposerAttachmentContent(props: ComposerAttachmentThumbnailProps) {
   const onPressVideo = props.onPressVideo;
   if (onPressVideo && videoMimeType(attachment) !== null) {
     return (
-      <ComposerVideoAttachment {...props} attachment={attachment} onPressVideo={onPressVideo} />
+      <ComposerVideoAttachment
+        {...props}
+        compact={props.compact || props.hasOverlay}
+        attachment={attachment}
+        onPressVideo={onPressVideo}
+      />
     );
   }
   return <ComposerFileAttachment {...props} attachment={attachment} />;
 }
 
 function ComposerFileAttachment(
-  props: ComposerAttachmentThumbnailProps & { readonly attachment: DraftComposerFileAttachment },
+  props: ComposerAttachmentThumbnailProps & {
+    readonly attachment: DraftComposerFileAttachment;
+    readonly hasOverlay: boolean;
+  },
 ) {
   const gt = useGT();
   const { attachment } = props;
@@ -232,8 +246,6 @@ function ComposerFileAttachment(
   const canPreview = isPdfFile(attachment) && props.onPressPreview !== undefined;
   const sourceIdentifier = `draft-file:${attachment.id}`;
   const onPressDocument = props.onPressDocument;
-  const upload = useComposerAttachmentUploadState(props.environmentId, attachment.id);
-  const showsUploadBadge = upload !== undefined && upload.status !== "ready";
   return (
     <>
       <PresentationSource identifier={sourceIdentifier}>
@@ -254,7 +266,7 @@ function ComposerFileAttachment(
           className={
             props.compact
               ? "items-center justify-center bg-subtle"
-              : `items-center justify-center gap-1 bg-subtle px-2${showsUploadBadge ? " pb-4" : ""}`
+              : `items-center justify-center gap-1 bg-subtle px-2${props.hasOverlay ? " pb-4" : ""}`
           }
           style={style}
         >
@@ -317,8 +329,12 @@ const IMAGE_STACK_TRANSFORMS = [
 export function ComposerImageStack({
   attachments,
   environmentId,
+  uploadConnected,
   onPressPreview,
-}: Pick<ComposerAttachmentStripProps, "attachments" | "environmentId" | "onPressPreview">) {
+}: Pick<
+  ComposerAttachmentStripProps,
+  "attachments" | "environmentId" | "uploadConnected" | "onPressPreview"
+>) {
   const multiple = attachments.length > 1;
   return (
     <View className="ml-2 h-14 items-center justify-center" style={{ width: multiple ? 64 : 48 }}>
@@ -336,6 +352,7 @@ export function ComposerImageStack({
         >
           <ComposerAttachmentThumbnail
             environmentId={environmentId}
+            uploadConnected={uploadConnected}
             attachment={attachment}
             size={44}
             borderRadius={10}
@@ -392,6 +409,7 @@ export function ComposerAttachmentStrip(props: ComposerAttachmentStripProps) {
             >
               <ComposerAttachmentThumbnail
                 environmentId={props.environmentId}
+                uploadConnected={props.uploadConnected}
                 attachment={attachment}
                 size={size}
                 borderRadius={radius}
