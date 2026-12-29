@@ -232,72 +232,57 @@ impl Shared {
         let connect = |addr| self.endpoint.connect(addr, TUNNEL_ALPN);
         let mut attempts = FuturesUnordered::new();
         let mut nearby = target.nearby;
-        let mut current = match &target.lookup {
-            Some(lookup) => discovery::saved(target.addr, &lookup.relays),
+        let mut fallback_relays = target.lookup.map(|lookup| lookup.relays);
+        let mut current = match &fallback_relays {
+            Some(relays) => discovery::saved(target.addr, relays),
             None => target.addr,
         };
         let mut record = watch.as_mut().map(|w| w.record.borrow_and_update().clone());
         if !current.is_empty() {
             attempts.push(connect(current.clone()));
         }
-        if let Some(Record::Home(url, _)) = &record {
-            let discovered = EndpointAddr::new(id).with_relay_url(url.clone());
-            if current != discovered {
-                attempts.push(connect(discovered.clone()));
-                current = discovered;
-            }
-        }
         let mut probes = FuturesUnordered::new();
-        let mut probed = false;
-        let mut pending = matches!(record, Some(Record::Pending));
-        let mut received_snapshot = matches!(record, Some(Record::Home(..) | Record::Missing));
+        let mut pending = false;
+        let mut received_snapshot = false;
         let wait = tokio::time::sleep(NEARBY_AFTER);
         tokio::pin!(wait);
         loop {
-            if matches!(record.take(), Some(Record::Unavailable))
-                && !probed
-                && current.is_empty()
-                && let Some(w) = &watch
-            {
-                probes.push(discovery::find_relay(id, w.relays.clone()));
-                probed = true;
+            if let Some(next) = record.take() {
+                pending = next == Record::Pending;
+                match next {
+                    Record::Home(url, _) => {
+                        let addr = EndpointAddr::new(id).with_relay_url(url);
+                        if (current != addr || received_snapshot) && attempts.len() < 4 {
+                            attempts.push(connect(addr.clone()));
+                        }
+                        current = addr;
+                        received_snapshot = true;
+                    }
+                    Record::Missing => received_snapshot = true,
+                    Record::Unavailable if current.is_empty() => {
+                        if let Some(relays) = fallback_relays.take() {
+                            probes.push(discovery::find_relay(id, relays));
+                        }
+                    }
+                    _ => {}
+                }
             }
             if attempts.is_empty() && probes.is_empty() && !pending {
-                if let Some(addr) = nearby.take() {
-                    attempts.push(connect(addr));
-                } else {
-                    return None;
-                }
+                attempts.push(connect(nearby.take()?));
             }
             tokio::select! {
-                Some(dialed) = attempts.next(), if !attempts.is_empty() => {
+                Some(dialed) = attempts.next() => {
                     if let Ok(conn) = dialed { return Some(conn); }
                 }
-                Some(found) = probes.next(), if !probes.is_empty() => {
+                Some(found) = probes.next() => {
                     if let Some(addr) = found { attempts.push(connect(addr)); }
                 }
-                () = &mut wait, if nearby.is_some() => {
-                    if let Some(addr) = nearby.take() { attempts.push(connect(addr)); }
-                }
+                () = &mut wait, if nearby.is_some() => attempts.push(connect(nearby.take()?)),
                 fresh = async {
                     let w = watch.as_mut()?;
                     w.record.changed().await.ok()?;
                     Some(w.record.borrow_and_update().clone())
-                }, if watch.is_some() => {
-                    pending = false;
-                    match fresh? {
-                        Record::Home(url, _) => {
-                            let next = EndpointAddr::new(id).with_relay_url(url);
-                            if (current != next || received_snapshot) && attempts.len() < 4 {
-                                attempts.push(connect(next.clone()));
-                            }
-                            current = next;
-                            received_snapshot = true;
-                        }
-                        Record::Missing => received_snapshot = true,
-                        state => record = Some(state),
-                    }
-                }
+                }, if watch.is_some() => record = Some(fresh?),
             }
         }
     }
