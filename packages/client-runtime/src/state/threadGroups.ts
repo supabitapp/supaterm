@@ -9,6 +9,7 @@ import {
   visibleThreadPullRequests,
 } from "../threadPullRequests.ts";
 import type { EnvironmentProject, EnvironmentThreadShell } from "./models.ts";
+import type { ProjectDisplayLookups } from "./projectGrouping.ts";
 import { threadsShownStatuses, type ThreadRowStatus } from "./threadRowStatus.ts";
 
 type Grouped = { readonly group?: ThreadGroup | null | undefined };
@@ -238,16 +239,18 @@ export function threadGroupProjectIcons(
   heading: ThreadGroupHeading,
   projects: ReadonlyMap<string, EnvironmentProject>,
   fallbacks: ReadonlyMap<string, readonly EnvironmentProject[]>,
-  displayNames: ReadonlyMap<string, string>,
+  display: ProjectDisplayLookups,
   limit = 3,
 ) {
+  if (heading.group.icon) return null;
   const covered = new Set<string>();
   const entries = [];
   for (const key of heading.projectKeys) {
     const project = projects.get(key);
-    if (!project || covered.has(key)) continue;
+    const groupKey = display.groupKeys.get(key) ?? key;
+    if (!project || covered.has(groupKey)) continue;
+    covered.add(groupKey);
     const fallbackProjects = fallbacks.get(key) ?? [];
-    for (const other of fallbackProjects) covered.add(`${other.environmentId}:${other.id}`);
     entries.push({ key, project, fallbackProjects });
   }
   if (entries.length === 0) return null;
@@ -255,7 +258,7 @@ export function threadGroupProjectIcons(
   return {
     icons,
     remaining: entries.length - icons.length,
-    label: entries.map(({ key, project }) => displayNames.get(key) ?? project.title).join(", "),
+    label: entries.map(({ key, project }) => display.names.get(key) ?? project.title).join(", "),
   };
 }
 

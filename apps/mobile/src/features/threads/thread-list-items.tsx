@@ -60,7 +60,10 @@ import {
   type SnoozePreset,
 } from "@supaterm/client-runtime/state/thread-snooze";
 import { errorDisplayMessage } from "@supaterm/client-runtime/errors";
-import { sameProjects } from "@supaterm/client-runtime/state/project-grouping";
+import {
+  sameProjects,
+  type ProjectDisplayLookups,
+} from "@supaterm/client-runtime/state/project-grouping";
 import { squashAtomCommandFailure } from "@supaterm/client-runtime/state/runtime";
 import type { SnoozePresetSetting } from "@supaterm/contracts/settings";
 import { canMarkThreadUnread } from "@supaterm/client-runtime/state/thread-selection";
@@ -589,7 +592,7 @@ export const ThreadListThreadGroupHeader = memo(function ThreadListThreadGroupHe
   readonly heading: ThreadListGroupHeading;
   readonly rowLayout: SidebarRowLayout;
   readonly projectByKey: ReadonlyMap<string, EnvironmentProject>;
-  readonly projectDisplayNameByKey: ReadonlyMap<string, string>;
+  readonly projectDisplay: ProjectDisplayLookups;
   readonly projectIconFallbacksByKey: ReadonlyMap<string, readonly EnvironmentProject[]>;
   readonly sharedWakeLabelText: string | undefined;
   readonly canEdit: boolean;
@@ -620,12 +623,14 @@ export const ThreadListThreadGroupHeader = memo(function ThreadListThreadGroupHe
           heading,
           props.projectByKey,
           props.projectIconFallbacksByKey,
-          props.projectDisplayNameByKey,
-          headingWidthInIcons < 8 ? 1 : undefined,
+          props.projectDisplay,
+          headingWidthInIcons < 7 ? 1 : undefined,
         )
       : null;
   const [customSnoozeOpen, setCustomSnoozeOpen] = useState(false);
   const sidebarPane = props.pane === "sidebar";
+  const stackBackground = sidebarPane ? "bg-drawer" : "bg-screen";
+  const iconOverlap = Math.round(metrics.projectIconSize / 5);
   const mutedText = sidebarPane ? "text-drawer-foreground-muted" : "text-foreground-muted";
   const mutedTint = sidebarPane ? "accent-drawer-foreground-muted" : "accent-foreground-muted";
   const standsOut =
@@ -830,6 +835,40 @@ export const ThreadListThreadGroupHeader = memo(function ThreadListThreadGroupHe
             className="min-w-0 flex-1 flex-row items-center gap-2"
             onLayout={(event) => setHeadingWidth(event.nativeEvent.layout.width)}
           >
+            {projectIcons && headingWidthInIcons >= 4 ? (
+              <View className="flex-row items-center">
+                {projectIcons.icons.map(({ key, project, fallbackProjects }, index) => (
+                  <View
+                    key={key}
+                    className={index > 0 ? stackBackground : undefined}
+                    style={
+                      index > 0
+                        ? {
+                            marginStart: -iconOverlap,
+                            borderRadius: metrics.projectIconSize / 4 + 1,
+                            padding: 1,
+                          }
+                        : undefined
+                    }
+                  >
+                    <ProjectFavicon
+                      environmentId={project.environmentId}
+                      faviconPath={project.faviconPath}
+                      projectIcon={project.projectIcon}
+                      size={metrics.projectIconSize}
+                      projectTitle={project.title}
+                      workspaceRoot={project.workspaceRoot}
+                      fallbackProjects={fallbackProjects}
+                    />
+                  </View>
+                ))}
+                {projectIcons.remaining > 0 ? (
+                  <Text className={cn("ms-1 text-xs tabular-nums", mutedText)}>
+                    +{projectIcons.remaining}
+                  </Text>
+                ) : null}
+              </View>
+            ) : null}
             <Text
               className={cn(
                 "min-w-0 flex-1 text-sm font-supaterm-medium",
@@ -839,27 +878,6 @@ export const ThreadListThreadGroupHeader = memo(function ThreadListThreadGroupHe
             >
               {heading.group.name}
             </Text>
-            {projectIcons && headingWidthInIcons >= 4 ? (
-              <View className="flex-row items-center gap-1">
-                {projectIcons.icons.map(({ key, project, fallbackProjects }) => (
-                  <ProjectFavicon
-                    key={key}
-                    environmentId={project.environmentId}
-                    faviconPath={project.faviconPath}
-                    projectIcon={project.projectIcon}
-                    size={metrics.projectIconSize}
-                    projectTitle={project.title}
-                    workspaceRoot={project.workspaceRoot}
-                    fallbackProjects={fallbackProjects}
-                  />
-                ))}
-                {projectIcons.remaining > 0 ? (
-                  <Text className={cn("text-xs tabular-nums", mutedText)}>
-                    +{projectIcons.remaining}
-                  </Text>
-                ) : null}
-              </View>
-            ) : null}
           </View>
           {heading.status ? <ThreadStatusGlyph status={heading.status} /> : null}
           {props.sharedWakeLabelText ? (

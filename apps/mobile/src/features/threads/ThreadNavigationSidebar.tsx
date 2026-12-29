@@ -78,7 +78,7 @@ import { WorkspaceSidebarColumn } from "../layout/workspace/WorkspaceSidebarColu
 import {
   buildHomeProjectScopes,
   findHomeProjectScope,
-  homeProjectDisplayNamesByKey,
+  homeProjectDisplayLookups,
   homeProjectIconFallbacksByKey,
   resolveHomeProjectFilterScope,
   sortHomeProjectScopes,
@@ -275,10 +275,11 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
     () => homeProjectIconFallbacksByKey(projectScopes),
     [projectScopes],
   );
-  const projectDisplayNameByKey = useMemo(
-    () => homeProjectDisplayNamesByKey(projects, projectScopes),
+  const projectDisplay = useMemo(
+    () => homeProjectDisplayLookups(projects, projectScopes),
     [projects, projectScopes],
   );
+  const projectDisplayNameByKey = projectDisplay.names;
   const selectedProjectScope = resolveHomeProjectFilterScope(projectScopes, projects, options);
   // This map reaches LegendList's extraData, which re-renders every row whenever it changes
   // identity; the hook keeps it stable.
@@ -514,7 +515,7 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
     projectByKey,
     projectIconFallbacksByKey,
     projectScopes,
-    projectDisplayNameByKey,
+    projectDisplay,
     environmentLabelsById,
     providersByEnvironmentId,
     machineByEnvironmentId,
@@ -680,7 +681,7 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
             rowLayout={rowLayout}
             projectByKey={projectByKey}
             projectIconFallbacksByKey={projectIconFallbacksByKey}
-            projectDisplayNameByKey={projectDisplayNameByKey}
+            projectDisplay={projectDisplay}
             sharedWakeLabelText={item.sharedWakeLabelText}
             {...threadGroupHeadingPermissions({
               heading: item.heading,

@@ -298,26 +298,32 @@ export function isSubfolderOfRepositoryGroup(
   );
 }
 
-/** Each checkout's name in a thread row: its group's, except a subfolder, which keeps its own title. */
-export function projectDisplayNamesByKey(
+export interface ProjectDisplayLookups {
+  readonly names: ReadonlyMap<string, string>;
+  readonly groupKeys: ReadonlyMap<string, string>;
+}
+
+export function projectDisplayLookups(
   projects: ReadonlyArray<EnvironmentProject>,
   groups: ReadonlyArray<Pick<ProjectGroup, "key" | "label" | "memberProjectRefs">>,
-): ReadonlyMap<string, string> {
+): ProjectDisplayLookups {
   const projectByKey = new Map(
     projects.map((project) => [`${project.environmentId}:${project.id}`, project] as const),
   );
-  return new Map(
-    groups.flatMap((group) =>
-      group.memberProjectRefs.map((ref) => {
-        const key = `${ref.environmentId}:${ref.projectId}` as const;
-        const project = projectByKey.get(key);
-        return [
-          key,
-          project && isSubfolderOfRepositoryGroup(group.key, project) ? project.title : group.label,
-        ] as const;
-      }),
-    ),
-  );
+  const names = new Map<string, string>();
+  const groupKeys = new Map<string, string>();
+  for (const group of groups) {
+    for (const ref of group.memberProjectRefs) {
+      const key = `${ref.environmentId}:${ref.projectId}` as const;
+      const project = projectByKey.get(key);
+      groupKeys.set(key, group.key);
+      names.set(
+        key,
+        project && isSubfolderOfRepositoryGroup(group.key, project) ? project.title : group.label,
+      );
+    }
+  }
+  return { names, groupKeys };
 }
 
 function singleGroupRenameTitle(

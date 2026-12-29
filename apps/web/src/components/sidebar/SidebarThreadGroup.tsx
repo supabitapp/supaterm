@@ -326,6 +326,46 @@ export function SidebarThreadGroup(props: {
           />
         ) : null}
         <span className="@container/heading flex min-w-0 flex-1 items-center gap-2">
+          {projectIcons ? (
+            <SharedTooltipTrigger
+              label={projectIcons.label}
+              disabled={isDragging || menuOpen}
+              render={
+                <span
+                  role="img"
+                  aria-label={projectIcons.label}
+                  className="group/icons flex shrink-0 items-center @max-[5rem]/heading:sr-only"
+                />
+              }
+            >
+              {projectIcons.icons.map(({ key, project, fallbackProjects }, index) => (
+                <span
+                  key={key}
+                  className={cn(
+                    "flex size-4",
+                    index > 0 &&
+                      "-ms-1 rounded-[25%] bg-sidebar ring-1 ring-sidebar group-has-data-[slot=project-monogram]/icons:-ms-0.5 @max-[7rem]/heading:hidden",
+                  )}
+                >
+                  <ProjectFavicon
+                    project={project}
+                    fallbackProjects={fallbackProjects}
+                    className="size-4"
+                  />
+                </span>
+              ))}
+              {projectIcons.icons.length > 1 ? (
+                <span className="ms-1 text-xs font-normal tabular-nums @min-[7rem]/heading:hidden">
+                  +{projectIcons.icons.length + projectIcons.remaining - 1}
+                </span>
+              ) : null}
+              {projectIcons.remaining > 0 ? (
+                <span className="ms-1 text-xs font-normal tabular-nums @max-[7rem]/heading:hidden">
+                  +{projectIcons.remaining}
+                </span>
+              ) : null}
+            </SharedTooltipTrigger>
+          ) : null}
           <SharedTooltipTrigger
             render={
               <span
@@ -345,38 +385,6 @@ export function SidebarThreadGroup(props: {
           >
             {group.name}
           </SharedTooltipTrigger>
-          {projectIcons ? (
-            <SharedTooltipTrigger
-              label={projectIcons.label}
-              disabled={isDragging || menuOpen}
-              render={
-                <span
-                  role="img"
-                  aria-label={projectIcons.label}
-                  className="flex shrink-0 items-center gap-1 @max-[5rem]/heading:sr-only"
-                />
-              }
-            >
-              {projectIcons.icons.map(({ key, project, fallbackProjects }, index) => (
-                <ProjectFavicon
-                  key={key}
-                  project={project}
-                  fallbackProjects={fallbackProjects}
-                  className={cn("size-4", index > 0 && "@max-[9rem]/heading:hidden")}
-                />
-              ))}
-              {projectIcons.icons.length > 1 ? (
-                <span className="text-xs font-normal tabular-nums @min-[9rem]/heading:hidden">
-                  +{projectIcons.icons.length + projectIcons.remaining - 1}
-                </span>
-              ) : null}
-              {projectIcons.remaining > 0 ? (
-                <span className="text-xs font-normal tabular-nums @max-[9rem]/heading:hidden">
-                  +{projectIcons.remaining}
-                </span>
-              ) : null}
-            </SharedTooltipTrigger>
-          ) : null}
         </span>
         {sharedWake ? (
           <span className="flex shrink-0 items-center gap-1 text-xs font-normal text-info-foreground">
