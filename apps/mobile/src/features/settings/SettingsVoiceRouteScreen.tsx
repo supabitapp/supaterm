@@ -319,10 +319,7 @@ export function SettingsVoiceRouteScreen() {
         <SettingsSection>
           <SettingsSwitchRow
             label={gt`Enable dictation`}
-            value={
-              !AsyncResult.isSuccess(preferencesResult) ||
-              preferencesResult.value.dictationEnabled !== false
-            }
+            value={preferences?.dictationEnabled !== false}
             disabled={!ready}
             onValueChange={(dictationEnabled) => void savePreferences({ dictationEnabled })}
           />

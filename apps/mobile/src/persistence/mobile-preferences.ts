@@ -92,7 +92,7 @@ const isReviewPromptHistory = Schema.is(ReviewPromptHistory);
 const DictationAudioMode = Schema.Literals(["mixWithOthers", "duckOthers", "doNotMix"]);
 export type DictationAudioMode = typeof DictationAudioMode.Type;
 export const isDictationAudioMode = Schema.is(DictationAudioMode);
-export const DEFAULT_DICTATION_AUDIO_MODE = "mixWithOthers";
+export const DEFAULT_DICTATION_AUDIO_MODE = "doNotMix";
 
 const ThreadListFilters = Schema.Struct({
   environmentId: Schema.NullOr(EnvironmentId),
