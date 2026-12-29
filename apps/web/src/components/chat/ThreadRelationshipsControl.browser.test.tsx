@@ -201,7 +201,6 @@ it("opens an idle child from Lineage when its shell has not been loaded", async 
       showSideChats
     />,
   );
-  await screen.getByRole("button", { name: /Previous agents/ }).click();
   const child = screen.getByRole("button", { name: /Idle child/ });
   await expect.element(child).toBeEnabled();
   await child.click();
@@ -258,7 +257,6 @@ it("shows a queued follow-up to a linked-environment thread in that thread's one
     />,
   );
   await expect.element(screen.getByText("Subagents · 1 running")).toBeVisible();
-  // Previous agents stays collapsed, so every visible row is in the active group.
   expect(screen.getByRole("button", { name: /Remote work/ }).all()).toHaveLength(1);
 });
 
@@ -301,7 +299,6 @@ it("formats subagent tooltip previews as plain text and hides completion placeho
       showSideChats
     />,
   );
-  await screen.getByRole("button", { name: /Previous agents/ }).click();
 
   const waitForTooltip = async (title: string) => {
     let text = "";
