@@ -166,6 +166,8 @@ jobs:
     name: iOS ${{ matrix.device }}
     needs: ios-build
     runs-on: depot-macos-27
+    env:
+      DEVICE_TYPE: ${{ matrix.deviceType }}
     timeout-minutes: ${{ inputs.theme == 'all' && 180 || 60 }}
     strategy:
       fail-fast: false
@@ -187,9 +189,8 @@ jobs:
       # so ten quiet minutes mean the swapping is over.
       - name: Wait for iOS simulator runtimes to settle
         shell: bash
-        env:
-          DEVICE_TYPE: ${{ matrix.deviceType }}
         run: |
+          cat > "$RUNNER_TEMP/wait-for-ios.sh" <<'BASH'
           last=""
           changed=$SECONDS
           while (( SECONDS < 35 * 60 )); do
@@ -221,6 +222,8 @@ jobs:
           xcrun simctl runtime list
           xcrun simctl list runtimes
           exit 1
+          BASH
+          bash -eo pipefail "$RUNNER_TEMP/wait-for-ios.sh"
 
       - name: Download iOS showcase app
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
@@ -235,9 +238,19 @@ jobs:
           tar -C "$products" -xf "$RUNNER_TEMP/ios-showcase-app.tar"
 
       - name: Capture iOS showcase
+        shell: bash
         env:
           SHOWCASE_DEVICE: ${{ matrix.device }}
-        run: pnpm screenshots:mobile --platform ios --appearance "$SHOWCASE_APPEARANCE" --theme "$SHOWCASE_THEME" --device "$SHOWCASE_DEVICE" --skip-build
+        run: |
+          capture() {
+            pnpm screenshots:mobile --platform ios --appearance "$SHOWCASE_APPEARANCE" --theme "$SHOWCASE_THEME" --device "$SHOWCASE_DEVICE" --skip-build
+          }
+          if ! capture 2>&1 | tee "$RUNNER_TEMP/ios-capture.log"; then
+            grep -Fq 'CoreSimulatorService: Connection interrupted' "$RUNNER_TEMP/ios-capture.log" || exit 1
+            echo "::warning::CoreSimulator disconnected. Waiting for runtimes before retrying this device once."
+            bash -eo pipefail "$RUNNER_TEMP/wait-for-ios.sh"
+            capture
+          fi
 
       - name: Upload iOS screenshots
         if: always()
