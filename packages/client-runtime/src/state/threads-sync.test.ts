@@ -822,6 +822,30 @@ describe("EnvironmentThreads", () => {
       expect(Option.getOrThrow(live.data).subagents.map((subagent) => subagent.status)).toEqual([
         "completed",
       ]);
+
+      const warm = yield* makeHarness({
+        cached: BASE_PROJECTION,
+        socketSnapshots: true,
+        httpSnapshot: {
+          _tag: "present",
+          snapshot: {
+            snapshotSequence: CACHED_SNAPSHOT_SEQUENCE + 1,
+            projection: { ...BASE_PROJECTION, subagents: [waiting] },
+          },
+          history: { historyCursor: null, hasMoreHistory: false },
+        },
+      });
+      yield* awaitSubscriptionCount(warm, 1);
+      const threads = yield* warm.threads;
+      const ref = { environmentId: TARGET.environmentId, threadId: THREAD_ID };
+      const open = threads.changes(ref).pipe(
+        Stream.filter((value) => value.status === "live"),
+        Stream.runHead,
+      );
+      yield* open;
+      expect(yield* threads.saveLatestPage(ref)).toBe("saved");
+      yield* open;
+      expect(yield* Ref.get(warm.lastSubscribeAfterSequence)).toBeUndefined();
     }),
   );
 
