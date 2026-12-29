@@ -188,8 +188,8 @@ Change an entry when the maintainer decides otherwise, and record the deciding P
 ### store-notice
 
 - location: `apps/mobile/src/features/app-store`
-- reason: The store update notice is the capsule the Undo notice uses, names the version on iOS and sits in the home notice slot. The rating sheet appears only in the store build. Store links are Supaterm's.
-- decided: sweep through 283517ffbe
+- reason: The store update notice names the version on iOS and sits in the home notice slot. The rating sheet appears only in the store build. Store links are Supaterm's.
+- decided: sweep through 283517ffbe and #1472
 - revisit: never
 
 ### terminal-path-punctuation

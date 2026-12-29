@@ -23,15 +23,14 @@ export function useNoticeBottom() {
   const insets = useSafeAreaInsets();
   const workspace = useWorkspaceTabControls();
   const fabTop = use(FabTopContext);
-  return Math.max(
-    workspace?.bottomClearance ?? Math.max(insets.bottom, 12) + 12,
-    fabTop === undefined ? 0 : fabTop + 12,
-  );
+  if (fabTop !== undefined) return fabTop + 12;
+  return workspace?.bottomClearance ?? Math.max(insets.bottom, 12) + 12;
 }
 
 export function SwipeableNotice(props: {
   readonly label: string;
   readonly wide?: boolean;
+  readonly swipeDirection?: "down" | "horizontal";
   readonly onDismiss: () => void;
   readonly children: ReactNode;
 }) {
@@ -49,33 +48,43 @@ export function SwipeableNotice(props: {
   };
   const bottom = useNoticeBottom();
   const translation = useSharedValue(0);
-  const height = useSharedValue(0);
+  const horizontal = props.swipeDirection === "horizontal";
+  const extent = useSharedValue(0);
   const { onDismiss } = props;
 
   const gesture = usePanGesture({
-    activeOffsetY: [-10, 10],
-    failOffsetX: [-20, 20],
+    activeOffsetX: horizontal ? [-10, 10] : undefined,
+    failOffsetY: horizontal ? [-12, 12] : undefined,
+    activeOffsetY: horizontal ? undefined : [-10, 10],
+    failOffsetX: horizontal ? undefined : [-20, 20],
     onUpdate: (event) => {
-      translation.set(event.translationY > 0 ? event.translationY : event.translationY * 0.2);
+      if (horizontal) translation.set(event.translationX);
+      else translation.set(event.translationY > 0 ? event.translationY : event.translationY * 0.2);
     },
     onDeactivate: (event) => {
-      if (
-        !event.canceled &&
-        (event.translationY > height.get() * 0.4 ||
-          (event.velocityY > 600 && event.translationY > 0))
-      ) {
-        translation.set(
-          withTiming(bottom + height.get(), exitTiming, (finished) => {
-            if (finished) runOnJS(onDismiss)();
-          }),
-        );
-      } else {
+      const dismiss = horizontal
+        ? Math.abs(event.translationX) > extent.get() * 0.25 ||
+          (Math.abs(event.velocityX) > 800 && event.translationX * event.velocityX > 0)
+        : event.translationY > extent.get() * 0.4 ||
+          (event.velocityY > 600 && event.translationY > 0);
+      if (event.canceled || !dismiss) {
         translation.set(withTiming(0, returnTiming));
+        return;
       }
+      const target = horizontal
+        ? Math.sign(event.translationX) * (extent.get() + 24)
+        : bottom + extent.get();
+      translation.set(
+        withTiming(target, exitTiming, (finished) => {
+          if (finished) runOnJS(onDismiss)();
+        }),
+      );
     },
   });
   const animatedStyle = useAnimatedStyle(() => ({
-    transform: [{ translateY: translation.value }],
+    transform: horizontal
+      ? [{ translateX: translation.value }]
+      : [{ translateY: translation.value }],
   }));
 
   return (
@@ -94,7 +103,8 @@ export function SwipeableNotice(props: {
           className={props.wide ? "w-full" : "max-w-full self-center"}
           style={animatedStyle}
           onLayout={(event) => {
-            height.set(event.nativeEvent.layout.height);
+            const { width, height } = event.nativeEvent.layout;
+            extent.set(horizontal ? width : height);
           }}
           onAccessibilityEscape={props.onDismiss}
         >

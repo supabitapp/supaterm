@@ -36,12 +36,14 @@ export function StoreUpdateToast(props: {
     <SwipeableNotice
       key={update.id}
       label={message}
+      wide
+      swipeDirection="horizontal"
       onDismiss={() => void savePreferences({ dismissedStoreUpdate: update.id })}
     >
       <Toast
-        variant="capsule"
+        singleLine
         message={message}
-        icon="arrow.up.circle"
+        icon="arrow.down.circle"
         action={<Button label={gt`Update`} onPress={openStorePage} />}
         onCollapsedHeightChange={props.onCollapsedHeightChange}
       />
