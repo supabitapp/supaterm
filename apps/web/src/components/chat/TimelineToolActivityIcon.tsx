@@ -31,13 +31,6 @@ import { cn } from "~/lib/utils";
 export const failedToolIconClassName = "text-tool-error-icon/40";
 export const mutedTimelineIconClassName = "opacity-70 light:brightness-60";
 
-export function toolIconAcceptsTint(
-  toolIcon: ToolActivityIcon | undefined,
-  fallbackName: WorkEntryIconName | undefined,
-): boolean {
-  return toolIcon === undefined && fallbackName !== "supaterm";
-}
-
 export type WorkEntryIconName =
   | "bot"
   | "thinking"
@@ -243,7 +236,7 @@ function WorkEntryIcon({ name, className }: { name: WorkEntryIconName; className
     case "device":
       return <SmartphoneIcon className={className} aria-hidden />;
     case "supaterm":
-      return <SupatermIcon className={className} aria-hidden />;
+      return <SupatermIcon className={className} />;
     case "check":
       return <CheckIcon className={className} aria-hidden />;
     case "circle-alert":

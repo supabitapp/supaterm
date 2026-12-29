@@ -1,5 +1,13 @@
-import type { ComponentProps } from "react";
+import { cn } from "~/lib/utils";
 
-export function SupatermIcon(props: ComponentProps<"img">) {
-  return <img {...props} src="/bolt.svg" alt="Supaterm" />;
+export function SupatermIcon({ className }: { className: string }) {
+  return (
+    <span
+      aria-hidden
+      className={cn(
+        "bg-current [mask-image:url(/bolt.svg)] mask-contain mask-no-repeat",
+        className,
+      )}
+    />
+  );
 }
