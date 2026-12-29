@@ -160,8 +160,8 @@ const resolveStartup = Effect.fn("cloud.service_launcher_client.resolve_startup"
 );
 
 export const resolveServiceLauncherMode = Effect.fn("cloud.service_launcher_client.resolve_mode")(
-  function* () {
-    const { managed } = yield* resolveStartup();
+  function* (options?: { readonly currentVersion?: string }) {
+    const { managed } = yield* resolveStartup(options);
     return { managed };
   },
 );

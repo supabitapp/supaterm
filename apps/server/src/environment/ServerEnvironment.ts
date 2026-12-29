@@ -188,6 +188,7 @@ const makeIdentity = Effect.gen(function* () {
 
 const make = Effect.fn("ServerEnvironment.make")(function* <R>(
   readName: Effect.Effect<string, ServerSettingsError, R>,
+  currentVersion: string,
 ) {
   const path = yield* Path.Path;
   const serverConfig = yield* ServerConfig.ServerConfig;
@@ -205,7 +206,7 @@ const make = Effect.fn("ServerEnvironment.make")(function* <R>(
     },
     { concurrency: "unbounded" },
   ).pipe(Effect.forkScoped);
-  const launcher = yield* resolveServiceLauncherMode();
+  const launcher = yield* resolveServiceLauncherMode({ currentVersion });
   const serverSelfUpdate = resolveServerSelfUpdateCapability({
     desktopManaged: serverConfig.mode === "desktop",
     launcherManaged: launcher.managed,
@@ -219,12 +220,12 @@ const make = Effect.fn("ServerEnvironment.make")(function* <R>(
 
   const signingChanged =
     serverSelfUpdate === "boot-service" &&
-    (yield* macServiceSigningChanged(serverConfig.baseDir, packageJson.version, "record"));
+    (yield* macServiceSigningChanged(serverConfig.baseDir, currentVersion, "record"));
   const databaseMigration = databaseMigrationHead(serverConfig.dbPath);
   const windowsDrivePaths = yield* opensWindowsDrivePaths();
   const baseDescriptor: Omit<ExecutionEnvironmentDescriptor, "label" | "platform"> = {
     environmentId,
-    serverVersion: packageJson.version,
+    serverVersion: currentVersion,
     ...(signingChanged ? { macServiceSigningChanged: true } : {}),
     orchestrationProtocolVersion: ORCHESTRATION_PROTOCOL_VERSION,
     ...(databaseMigration === undefined ? {} : { databaseMigration }),
@@ -361,8 +362,11 @@ export const layerIdentity = Layer.effect(ServerEnvironmentIdentity, makeIdentit
  * state. It intentionally has no fallback Layer.succeed value: callers must
  * provide the external platform services and a ServerConfig.
  */
-const layerWithName = <R>(readName: Effect.Effect<string, ServerSettingsError, R>) =>
-  Layer.effect(ServerEnvironment, make(readName)).pipe(
+export const layerWithName = <R>(
+  readName: Effect.Effect<string, ServerSettingsError, R>,
+  currentVersion = packageJson.version,
+) =>
+  Layer.effect(ServerEnvironment, make(readName, currentVersion)).pipe(
     Layer.provideMerge(layerIdentity),
     Layer.provide(ProcessRunner.layer),
   );

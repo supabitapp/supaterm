@@ -340,7 +340,7 @@ const installedLauncher = Effect.fn("service.installedLauncher")(function* (base
   }
   const program =
     baseDir === undefined || unitBaseDir !== undefined ? serviceUnitProgramOf(unit) : undefined;
-  return { program };
+  return { program, unitBaseDir };
 });
 
 const fixedLauncherVersion = Effect.fn("service.fixedLauncherVersion")(function* (
@@ -369,7 +369,15 @@ const FIRST_NEW_MAC_SIGNATURE = "27.1.8-nightly.20261229.471";
 const usesNewMacSignature = (version: string) => atOrAfter(version, FIRST_NEW_MAC_SIGNATURE);
 const MAC_SIGNATURE_MARKER = ".mac-signing-change";
 
-const macServiceUpgradeFrom = Effect.fn("service.macServiceUpgradeFrom")(function* (
+// parseServiceState normalizes protocol 3 to 4. The old host installer wrote just these two fields.
+const decodeLegacySelection = Schema.decodeUnknownOption(
+  Schema.fromJsonString(
+    Schema.Struct({ protocol: Schema.Literal(3), activeVersion: Schema.String }),
+  ),
+  { onExcessProperty: "error" },
+);
+
+const macServiceUpgradeEvidence = Effect.fn("service.macServiceUpgradeEvidence")(function* (
   baseDir: string,
 ) {
   const launcher = yield* installedLauncher(baseDir);
@@ -382,11 +390,20 @@ const macServiceUpgradeFrom = Effect.fn("service.macServiceUpgradeFrom")(functio
   if (!launcher.program && !fixed) return undefined;
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
-  const state = yield* fs.readFileString(path.join(baseDir, "runtime", SERVICE_STATE_FILE)).pipe(
-    Effect.map(parseServiceState),
-    Effect.orElseSucceed(() => undefined),
-  );
-  const update = state?.update;
+  const contents = yield* fs
+    .readFileString(path.join(baseDir, "runtime", SERVICE_STATE_FILE))
+    .pipe(Effect.orElseSucceed(() => undefined));
+  if (contents === undefined) return undefined;
+  if (
+    legacy &&
+    usesNewMacSignature(legacy) &&
+    launcher.program === `${launcher.unitBaseDir}/runtime/versions/${legacy}/supaterm` &&
+    fixed === undefined &&
+    Option.getOrUndefined(decodeLegacySelection(contents))?.activeVersion === legacy &&
+    !(yield* fs.exists(path.join(serviceLauncherDir(baseDir), "supaterm")))
+  )
+    return "protocol-3";
+  const update = parseServiceState(contents)?.update;
   return update?.status === "committed" &&
     !usesNewMacSignature(update.fromVersion) &&
     usesNewMacSignature(update.targetVersion)
@@ -402,12 +419,12 @@ export const macServiceSigningChanged = Effect.fn("service.macServiceSigningChan
     const directory = serviceLauncherDir(baseDir);
     const marker = path.join(directory, MAC_SIGNATURE_MARKER);
     if (yield* fs.exists(marker)) return true;
-    const previous = yield* macServiceUpgradeFrom(baseDir);
-    if (!previous) return false;
+    const evidence = yield* macServiceUpgradeEvidence(baseDir);
+    if (!evidence) return false;
     if (mode === "record") {
       yield* fs
         .makeDirectory(directory, { recursive: true })
-        .pipe(Effect.andThen(fs.writeFileString(marker, previous, { flag: "wx" })), Effect.ignore);
+        .pipe(Effect.andThen(fs.writeFileString(marker, evidence, { flag: "wx" })), Effect.ignore);
     }
     return true;
   },
