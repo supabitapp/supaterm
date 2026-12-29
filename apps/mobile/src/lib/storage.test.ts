@@ -491,7 +491,7 @@ describe("mobile storage", () => {
         ];
         mocks.setPreferencesJson(JSON.stringify({ microphones }), 10);
         expect(yield* loadPreferences).toEqual({
-          microphoneOrder: [
+          microphonePriority: [
             { kind: "wired" },
             { kind: "builtIn" },
             { kind: "bluetooth" },
@@ -499,9 +499,42 @@ describe("mobile storage", () => {
             { kind: "carPlay" },
           ],
         });
-        const microphoneOrder = [airPods, { kind: "builtIn" }] as const;
-        yield* savePreferencesPatch({ microphoneOrder });
-        expect(yield* loadPreferences).toEqual({ microphoneOrder });
+        const microphonePriority = [airPods, { kind: "builtIn" }] as const;
+        yield* savePreferencesPatch({ microphonePriority });
+        expect(yield* loadPreferences).toEqual({ microphonePriority });
+      }).pipe(Effect.provide(PreferencesLayer)),
+  );
+
+  it.effect(
+    "updates saved microphone defaults once and keeps named devices and custom orders",
+    () =>
+      Effect.gen(function* () {
+        const wired = { kind: "wired" } as const;
+        const builtIn = { kind: "builtIn" } as const;
+        const headset = { kind: "bluetooth", uid: "headset", name: "Headset" } as const;
+        const bluetooth = { kind: "bluetooth" } as const;
+        const carPlay = { kind: "carPlay" } as const;
+        const android = [wired, builtIn, headset, bluetooth];
+        mocks.setPreferencesJson(JSON.stringify({ microphoneOrder: android }), 10);
+        expect((yield* loadPreferences.pipe(inOtherSession)).microphonePriority).toEqual([
+          headset,
+          bluetooth,
+          wired,
+          builtIn,
+        ]);
+        const custom = [headset, wired, builtIn, bluetooth];
+        mocks.setPreferencesJson(JSON.stringify({ microphoneOrder: custom }), 11);
+        expect((yield* loadPreferences.pipe(inOtherSession)).microphonePriority).toEqual(custom);
+        const ios = [wired, builtIn, bluetooth, carPlay];
+        mocks.setPreferencesJson(JSON.stringify({ microphoneOrder: ios }), 12);
+        expect((yield* loadPreferences).microphonePriority).toEqual([
+          wired,
+          carPlay,
+          builtIn,
+          bluetooth,
+        ]);
+        yield* savePreferencesPatch({ microphonePriority: ios });
+        expect((yield* loadPreferences.pipe(inOtherSession)).microphonePriority).toEqual(ios);
       }).pipe(Effect.provide(PreferencesLayer)),
   );
 

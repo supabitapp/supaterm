@@ -16,7 +16,7 @@ import {
   type MicrophoneEntry,
   type MicrophoneKind,
   microphoneEntryKey,
-} from "../../lib/microphonePriority";
+} from "@supaterm/client-runtime/microphone-priority";
 import { mobilePreferencesAtom, saveMobilePreferences } from "../../state/preferences";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { ListRowLayout } from "../../components/ui/ListRowLayout";
@@ -252,7 +252,9 @@ export function SettingsVoiceRouteScreen() {
   const savePreferences = useAtomCommand(saveMobilePreferences);
   const ready = AsyncResult.isSuccess(preferencesResult) && !preferencesResult.waiting;
   const entries = deviceMicrophoneOrder(
-    AsyncResult.isSuccess(preferencesResult) ? preferencesResult.value.microphoneOrder : undefined,
+    AsyncResult.isSuccess(preferencesResult)
+      ? preferencesResult.value.microphonePriority
+      : undefined,
   );
   const { permission, request: requestPermission } = useMicrophonePermission();
   const [drag, setDrag] = useState<{ readonly key: string; readonly translation: number } | null>(
@@ -266,20 +268,20 @@ export function SettingsVoiceRouteScreen() {
   const move = (key: string, steps: number) => {
     void savePreferences({
       transform: (current) => {
-        const next = [...deviceMicrophoneOrder(current.microphoneOrder)];
+        const next = [...deviceMicrophoneOrder(current.microphonePriority)];
         const from = next.findIndex((entry) => microphoneEntryKey(entry) === key);
         const to = Math.min(next.length - 1, Math.max(0, from + steps));
         if (from === -1 || from === to) return {};
         const [moved] = next.splice(from, 1);
         next.splice(to, 0, moved!);
-        return { microphoneOrder: next };
+        return { microphonePriority: next };
       },
     });
   };
   const forget = (key: string) => {
     void savePreferences({
       transform: (current) => ({
-        microphoneOrder: deviceMicrophoneOrder(current.microphoneOrder).filter(
+        microphonePriority: deviceMicrophoneOrder(current.microphonePriority).filter(
           (entry) => microphoneEntryKey(entry) !== key,
         ),
       }),

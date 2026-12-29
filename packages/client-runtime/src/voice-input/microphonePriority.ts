@@ -1,6 +1,7 @@
-const MICROPHONE_KINDS = ["wired", "builtIn", "bluetooth", "carPlay"] as const;
+const IOS_DEFAULT = ["wired", "carPlay", "builtIn", "bluetooth"] as const;
+const ANDROID_DEFAULT: readonly MicrophoneKind[] = ["bluetooth", "wired", "builtIn"];
 
-export type MicrophoneKind = (typeof MICROPHONE_KINDS)[number];
+export type MicrophoneKind = (typeof IOS_DEFAULT)[number];
 
 export interface MicrophoneDevice {
   readonly kind: MicrophoneKind;
@@ -30,10 +31,8 @@ const KIND_BY_PORT_TYPE: Readonly<Record<string, MicrophoneKind>> = {
 
 const DEVICE_KINDS: ReadonlySet<MicrophoneKind> = new Set(["wired", "bluetooth"]);
 
-const rank = (kind: MicrophoneKind) => MICROPHONE_KINDS.indexOf(kind);
-
 export function isMicrophoneKind(value: unknown): value is MicrophoneKind {
-  return (MICROPHONE_KINDS as ReadonlyArray<unknown>).includes(value);
+  return (IOS_DEFAULT as ReadonlyArray<unknown>).includes(value);
 }
 
 export function isMicrophoneDevice(entry: MicrophoneEntry): entry is MicrophoneDevice {
@@ -48,7 +47,7 @@ export function microphoneOrder(
   saved: ReadonlyArray<MicrophoneEntry> = [],
   platform: "ios" | "android" = "ios",
 ): ReadonlyArray<MicrophoneEntry> {
-  const kinds = MICROPHONE_KINDS.filter((kind) => platform === "ios" || kind !== "carPlay");
+  const kinds = platform === "ios" ? IOS_DEFAULT : ANDROID_DEFAULT;
   const order: MicrophoneEntry[] = [];
   const keys = new Set<string>();
   for (const entry of saved) {
@@ -63,14 +62,24 @@ export function microphoneOrder(
   for (const kind of kinds) {
     if (keys.has(`kind:${kind}`)) continue;
     const lastDevice = order.map((entry) => entry.kind).lastIndexOf(kind);
-    const below = order.findIndex(
-      (entry) => !isMicrophoneDevice(entry) && rank(entry.kind) > rank(kind),
-    );
+    const below = order.findIndex((entry) => kinds.indexOf(entry.kind) > kinds.indexOf(kind));
     order.splice(lastDevice !== -1 ? lastDevice + 1 : below !== -1 ? below : order.length, 0, {
       kind,
     });
   }
   return order;
+}
+
+export function migrateMicrophoneOrder(saved: ReadonlyArray<MicrophoneEntry>) {
+  const kinds = saved.some((entry) => entry.kind === "carPlay") ? IOS_DEFAULT : ANDROID_DEFAULT;
+  const previous = ["wired", "builtIn", "bluetooth", "carPlay"];
+  let group = 0;
+  for (const entry of saved) {
+    if (entry.kind !== previous[group]) return saved;
+    if (!isMicrophoneDevice(entry)) group++;
+  }
+  if (group !== kinds.length) return saved;
+  return kinds.flatMap((kind) => saved.filter((entry) => entry.kind === kind));
 }
 
 export function rememberMicrophones(

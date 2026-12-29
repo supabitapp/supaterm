@@ -37,8 +37,9 @@ import { ThreadSwipePreferences } from "../lib/threadSwipePreferences";
 import {
   isMicrophoneKind,
   type MicrophoneEntry,
+  migrateMicrophoneOrder,
   rankBuiltInAboveBluetooth,
-} from "../lib/microphonePriority";
+} from "@supaterm/client-runtime/microphone-priority";
 import { MOBILE_THEME_IDS, type MobileThemeId, type MobileThemeMode } from "../lib/mobileTheme";
 import * as MobileDatabase from "./mobile-database";
 import * as MobileSecureStorage from "./mobile-secure-storage";
@@ -192,7 +193,7 @@ export interface Preferences {
   readonly resizeImageAttachments?: boolean;
   /** The client `language` setting: a locale code or "system". Unset means English. */
   readonly language?: string;
-  readonly microphoneOrder?: ReadonlyArray<MicrophoneEntry>;
+  readonly microphonePriority?: ReadonlyArray<MicrophoneEntry>;
   readonly dictationEnabled?: boolean;
   readonly toolCallVisibility?: ToolCallVisibility;
   /** Unset means off; on, a thread opens at its last user message instead of its end. */
@@ -298,7 +299,10 @@ function readMicrophoneEntry(entry: MicrophoneEntry): MicrophoneEntry[] {
 }
 
 function sanitizePreferences(
-  parsed: Preferences & { readonly microphones?: ReadonlyArray<MicrophoneEntry> },
+  parsed: Preferences & {
+    readonly microphoneOrder?: ReadonlyArray<MicrophoneEntry>;
+    readonly microphones?: ReadonlyArray<MicrophoneEntry>;
+  },
 ): Preferences {
   const preferences: {
     navigationTabOrder?: readonly string[];
@@ -333,7 +337,7 @@ function sanitizePreferences(
     streamingHapticsEnabled?: boolean;
     resizeImageAttachments?: boolean;
     language?: string;
-    microphoneOrder?: ReadonlyArray<MicrophoneEntry>;
+    microphonePriority?: ReadonlyArray<MicrophoneEntry>;
     dictationEnabled?: boolean;
     toolCallVisibility?: ToolCallVisibility;
     openThreadsAtLastUserMessage?: boolean;
@@ -481,11 +485,15 @@ function sanitizePreferences(
   if (typeof parsed.dictationEnabled === "boolean") {
     preferences.dictationEnabled = parsed.dictationEnabled;
   }
-  if (Array.isArray(parsed.microphoneOrder)) {
-    preferences.microphoneOrder = parsed.microphoneOrder.flatMap(readMicrophoneEntry);
+  if (Array.isArray(parsed.microphonePriority)) {
+    preferences.microphonePriority = parsed.microphonePriority.flatMap(readMicrophoneEntry);
+  } else if (Array.isArray(parsed.microphoneOrder)) {
+    preferences.microphonePriority = migrateMicrophoneOrder(
+      parsed.microphoneOrder.flatMap(readMicrophoneEntry),
+    );
   } else if (Array.isArray(parsed.microphones)) {
-    preferences.microphoneOrder = rankBuiltInAboveBluetooth(
-      parsed.microphones.flatMap(readMicrophoneEntry),
+    preferences.microphonePriority = migrateMicrophoneOrder(
+      rankBuiltInAboveBluetooth(parsed.microphones.flatMap(readMicrophoneEntry)),
     );
   }
   if (isToolCallVisibility(parsed.toolCallVisibility)) {
