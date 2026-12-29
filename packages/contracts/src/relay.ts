@@ -221,6 +221,7 @@ export const RelayCompanionRequest = Schema.Struct({
 });
 
 export const RelayCompanionPath = Schema.Struct({
+  recordUpdated: Schema.optionalKey(Schema.Literal(true)),
   id: Schema.String,
   address: Schema.String,
   via: Schema.NullOr(Schema.Literals(["relay", "direct"])),

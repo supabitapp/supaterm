@@ -87,13 +87,16 @@ export function layer(staticDir: string) {
                       .open(input.address, {
                         iroh: input.iroh,
                         onVia: input.watchVia
-                          ? (path) => {
+                          ? (path, recordUpdated) => {
                               const schedule = paths.size === 0;
                               paths.set(input.id, {
                                 id: input.id,
                                 address: input.address,
                                 via: null,
                                 ...path,
+                                ...(recordUpdated || paths.get(input.id)?.recordUpdated
+                                  ? { recordUpdated: true }
+                                  : {}),
                               });
                               if (schedule) Queue.offerUnsafe(commands, flushPaths);
                             }

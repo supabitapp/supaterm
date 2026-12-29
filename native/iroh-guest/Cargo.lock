@@ -2615,10 +2615,14 @@ dependencies = [
  "hyper",
  "hyper-util",
  "iroh",
+ "iroh-dns",
  "js-sys",
+ "n0-future",
  "tokio",
+ "url",
  "wasm-bindgen",
  "wasm-bindgen-futures",
+ "ws_stream_wasm",
 ]
 
 [[package]]

@@ -18,6 +18,7 @@ import * as SubscriptionRef from "effect/SubscriptionRef";
 import * as TestClock from "effect/testing/TestClock";
 import * as Tracer from "effect/Tracer";
 
+import * as Gateway from "../relay/gateway.ts";
 import type { WsRpcProtocolClient } from "../rpc/protocol.ts";
 import {
   BearerConnectionProfile,
@@ -40,7 +41,12 @@ import {
 } from "./model.ts";
 import * as RpcSession from "../rpc/session.ts";
 import { presentConnectionState } from "./presentation.ts";
-import { connectionRouteId, entryWithRoutes, mergeLearnedRoutes } from "./routes.ts";
+import {
+  connectionRouteId,
+  entryWithRoutes,
+  mergeLearnedRoutes,
+  relayRouteIdentity,
+} from "./routes.ts";
 import * as EnvironmentSupervisor from "./supervisor.ts";
 import * as ConnectionWakeups from "./wakeups.ts";
 
@@ -784,6 +790,35 @@ describe("EnvironmentSupervisor", () => {
       yield* awaitState(supervisor.state, (state) => state.phase === "connected");
       expect(yield* Ref.get(harness.prepareCount)).toBe(2);
     }).pipe(Effect.provide(TestClock.layer())),
+  );
+
+  it.effect("a fresh record for the waiting host interrupts relay backoff", () =>
+    Effect.gen(function* () {
+      const harness = yield* makeHarness({
+        prepare: (attempt, target) =>
+          attempt === 1 ? Effect.fail(transient()) : Effect.succeed(preparedFor(target)),
+      });
+      let notify!: Gateway.RelayReport;
+      const gateway = Gateway.layer({
+        fetch: globalThis.fetch,
+        open: async (_, report) => {
+          notify = report;
+          return { prepare: async () => "http://127.0.0.1:9000", close: async () => {} };
+        },
+      });
+      yield* Effect.gen(function* () {
+        const relay = yield* Gateway.RelayGateway;
+        const address = relayRouteIdentity(RELAY_ROUTE)!;
+        yield* Effect.promise(() => relay.resolve(address));
+        const supervisor = yield* EnvironmentSupervisor.make(RELAY_ENTRY, {
+          initiallyDesired: true,
+        }).pipe(Effect.provide(harness.dependencies));
+        yield* awaitState(supervisor.state, (state) => state.phase === "backoff");
+        notify(undefined, true);
+        yield* awaitState(supervisor.state, (state) => state.phase === "connected");
+        expect(yield* Ref.get(harness.prepareCount)).toBe(2);
+      }).pipe(Effect.provide(gateway));
+    }),
   );
 
   it.effect("explicit retry interrupts the current backoff", () =>

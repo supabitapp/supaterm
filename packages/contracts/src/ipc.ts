@@ -975,6 +975,7 @@ export const SystemSettingsPaneSchema = Schema.Literals([
 export type SystemSettingsPane = typeof SystemSettingsPaneSchema.Type;
 
 export interface DesktopRelayViaChange {
+  readonly recordUpdated?: true;
   readonly endpointKey?: string;
   readonly peerIp?: string;
   readonly address: string;

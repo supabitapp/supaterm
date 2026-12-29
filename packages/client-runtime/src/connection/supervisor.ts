@@ -1900,6 +1900,10 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
       const attempt = failureCount + 1;
       const nextGeneration = generation + 1;
       wokeDuringSetup = false;
+      const relays = (yield* currentRoutes)
+        .map(relayRouteIdentity)
+        .filter((address) => address !== null);
+      const records = relays.length > 0 ? gateway?.watchRecords?.(relays) : undefined;
       const outcome: AttemptOutcome = yield* Effect.acquireUseRelease(
         Scope.make(),
         (scope) =>
@@ -2012,7 +2016,10 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
         retryAt: (yield* Clock.currentTimeMillis) + delayMs,
         refusedRouteIds: NO_REFUSED_ROUTES,
       });
-      const applicationActivated = yield* waitForRetrySignal(delayMs);
+      const retry = waitForRetrySignal(delayMs);
+      const applicationActivated = yield* records
+        ? Effect.raceFirst(retry, records.changed)
+        : retry;
       if (applicationActivated !== null) {
         retryImmediately(applicationActivated === "application-resumed");
       }

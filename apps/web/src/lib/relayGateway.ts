@@ -21,7 +21,8 @@ export const layer = Layer.unwrap(
           const unsubscribe = desktop.onRelayViaChanged((change) => {
             if (canonicalRelayAddress(change.address) !== identity) return;
             if (change.endpointKey !== undefined && change.endpointKey !== endpointKey) return;
-            report(relayPath(change.via ?? undefined, change.peerIp));
+            if (change.recordUpdated) report(undefined, true);
+            else report(relayPath(change.via ?? undefined, change.peerIp));
           });
           let closed = false;
           let started: { readonly route: string; readonly origin: Promise<string> } | undefined;

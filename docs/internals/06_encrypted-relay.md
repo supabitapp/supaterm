@@ -97,7 +97,15 @@ app. A build without it has no relay.
   not publish, so its clients name every relay in its list and never ask the lookup service.
 - **A dial starts where the host was last.** The connected host reports its home relay and a client
   saves it with the route, so a dial need not wait for the lookup, even right after the app starts.
-  The lookup still runs alongside and corrects a host that moved. Without either, a dial by ID fails.
+  The client watches the signed record while dialing and through retry delays, then closes the
+  watch when connected. If discovery is unreachable and there is no saved home, it probes the
+  listed relays separately so only the answering relay is added to the connection.
+- **A record is a route hint, not proof of presence.** The host publishes when its relay connects,
+  even if the URL stayed the same. That fresh signature can wake a waiting client. A watch starts
+  with the latest record or an explicit miss, so a phone that slept through a publish catches up.
+  New clients use WebSockets for discovery and pairing. The Worker keeps HTTP GET and PUT for
+  older clients against the same stored packets. Retrying a lost acknowledgement must not trigger
+  a second wakeup.
 - **Saved addresses are the last resort.** They are how a client on the host's own network reaches
   it when the internet is down. They wait a moment, because one that no longer answers holds the
   relay path back by about a second.
@@ -137,8 +145,8 @@ that whoever opens an ended link hears that it ended:
 
 The guest's end is [`native/iroh-guest`](../../native/iroh-guest) compiled to WebAssembly. A browser
 cannot send UDP, so a guest's traffic always crosses a relay, and all of a host's guests share the
-bandwidth the relay gives one connection. The page looks the host up by ID from another origin, which
-is why the lookup service answers `GET` with `Access-Control-Allow-Origin: *`.
+bandwidth the relay gives one connection. The page looks the host up by ID over a read-only WebSocket. Older pages
+still need cross-origin HTTP reads.
 
 `share.supaterm.com` is static and learns nothing about a thread: a link's token and endpoint sit in
 the URL fragment. It is still trusted in a way the relay is not, because it serves the code that holds

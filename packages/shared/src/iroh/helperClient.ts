@@ -49,6 +49,8 @@ export interface IrohDialTarget {
   readonly port?: number;
 }
 
+type DialListener = (via?: IrohVia, peerIp?: string, recordUpdated?: true) => void;
+
 export interface IrohDial {
   readonly origin: string;
   readonly close: () => void;
@@ -105,11 +107,8 @@ export function createIrohHelperClient(connect: IrohHelperConnect, newId: () => 
         readonly onRelay: (endpointId: string, state: "connecting" | "connected") => void;
       }
     | undefined;
-  const dials = new Map<
-    string,
-    Pending<IrohDial> & { readonly onVia: (via?: IrohVia, peerIp?: string) => void }
-  >();
-  const openDials = new Map<string, (via?: IrohVia, peerIp?: string) => void>();
+  const dials = new Map<string, Pending<IrohDial> & { readonly onVia: DialListener }>();
+  const openDials = new Map<string, DialListener>();
   const offers = new Map<
     string,
     {
@@ -186,6 +185,8 @@ export function createIrohHelperClient(connect: IrohHelperConnect, newId: () => 
         });
         return;
       }
+      case "dial.updated":
+        return openDials.get(event.id)?.(undefined, undefined, true);
       case "dial.path":
         return openDials.get(event.id)?.(event.via ?? undefined, event.peerIp);
       case "dial.closed":
@@ -282,7 +283,7 @@ export function createIrohHelperClient(connect: IrohHelperConnect, newId: () => 
       )),
     dial: (
       target: IrohDialTarget,
-      onVia: (via?: IrohVia, peerIp?: string) => void = () => {},
+      onVia: DialListener = () => {},
     ): Promise<IrohDial & { readonly retarget: (target: IrohDialTarget) => void }> => {
       const id = newId();
       const open = (next: IrohDialTarget): IrohCommand => ({

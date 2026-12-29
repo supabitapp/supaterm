@@ -3215,6 +3215,8 @@ dependencies = [
  "spake2",
  "thiserror 2.0.21",
  "tokio",
+ "tokio-rustls",
+ "tokio-websockets",
  "tracing",
  "tracing-subscriber",
  "url",

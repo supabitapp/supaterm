@@ -9,8 +9,8 @@ use hyper::{Request, body::Incoming, client::conn::http1};
 use hyper_util::rt::TokioIo;
 use iroh::{
     Endpoint, EndpointAddr, EndpointId, RelayConfig, RelayMode, RelayUrl, TransportAddr,
-    address_lookup::PkarrResolver,
     endpoint::{Connection, IdleTimeout, QuicTransportConfig, VarInt, presets},
+    endpoint_info::EndpointInfo,
 };
 use tokio::sync::{Mutex, Notify};
 use wasm_bindgen::prelude::*;
@@ -23,6 +23,49 @@ const IDLE_TIMEOUT: Duration = Duration::from_secs(45);
 
 fn failure(error: impl std::fmt::Display) -> JsValue {
     js_sys::Error::new(&error.to_string()).into()
+}
+
+async fn resolve(
+    base: &str,
+    id: EndpointId,
+    allowed: &[RelayUrl],
+) -> Result<EndpointAddr, JsValue> {
+    use n0_future::StreamExt;
+    use ws_stream_wasm::{WsMessage, WsMeta};
+    let mut url = url::Url::parse(base).map_err(failure)?;
+    let scheme = match url.scheme() {
+        "https" | "wss" => "wss",
+        "http" | "ws" => "ws",
+        _ => return Err(failure("invalid lookup URL")),
+    };
+    url.set_scheme(scheme)
+        .map_err(|_| failure("invalid lookup URL"))?;
+    url.path_segments_mut()
+        .map_err(|_| failure("invalid lookup URL"))?
+        .pop_if_empty()
+        .push(&id.to_z32());
+    url.query_pairs_mut().append_pair("role", "watch");
+    let (_socket, mut stream) = WsMeta::connect(url.as_str(), None).await.map_err(failure)?;
+    while let Some(message) = stream.next().await {
+        match message {
+            WsMessage::Text(value) if value == "missing" => continue,
+            WsMessage::Binary(bytes) => {
+                let packet = iroh_dns::pkarr::SignedPacket::from_relay_payload(&id, &bytes)
+                    .map_err(failure)?;
+                let info = EndpointInfo::from_pkarr_signed_packet(&packet).map_err(failure)?;
+                let mut relays = info.relay_urls();
+                if let Some(relay) = relays.next()
+                    && allowed.contains(relay)
+                    && relays.next().is_none()
+                {
+                    return Ok(EndpointAddr::new(id).with_relay_url(relay.clone()));
+                }
+                return Err(failure("invalid home relay"));
+            }
+            _ => return Err(failure("invalid relay record")),
+        }
+    }
+    Err(failure("lookup closed"))
 }
 
 #[wasm_bindgen]
@@ -59,15 +102,11 @@ pub async fn connect(
     let builder = Endpoint::builder(presets::Minimal)
         .relay_mode(RelayMode::Custom(configured))
         .transport_config(transport);
-    let (builder, address) = match lookup_url {
-        Some(url) => (
-            builder.address_lookup(PkarrResolver::builder(url.parse().map_err(failure)?)),
-            EndpointAddr::new(id),
-        ),
-        None => (
-            builder,
-            EndpointAddr::from_parts(id, relays.into_iter().map(TransportAddr::Relay)),
-        ),
+    let address = match lookup_url {
+        Some(url) => n0_future::time::timeout(Duration::from_secs(8), resolve(&url, id, &relays))
+            .await
+            .map_err(failure)??,
+        None => EndpointAddr::from_parts(id, relays.into_iter().map(TransportAddr::Relay)),
     };
     let endpoint = builder.bind().await.map_err(failure)?;
     match endpoint.connect(address, GUEST_ALPN).await {

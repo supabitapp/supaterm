@@ -78,8 +78,10 @@ export function createRelayCompanionControl() {
           const reply = decodeReply(String(event.data));
           if ("via" in reply) {
             const active = origins.get(reply.address);
-            if (active?.id === reply.id)
+            if (active?.id === reply.id) {
+              if (reply.recordUpdated) active.report?.(undefined, true);
               active.report?.(relayPath(reply.via ?? undefined, reply.peerIp));
+            }
             return;
           }
           const request = pending.get(reply.id);

@@ -59,7 +59,14 @@ const make = Effect.gen(function* () {
         const endpointKey = relayEndpointKey(identity, iroh);
         return pool.acquire(identity, OWNER, undefined, {
           iroh,
-          onVia: (path) => publish({ address: identity, endpointKey, via: null, ...path }),
+          onVia: (path, recordUpdated) =>
+            publish({
+              address: identity,
+              endpointKey,
+              via: null,
+              ...path,
+              ...(recordUpdated ? { recordUpdated } : {}),
+            }),
         });
       },
       catch: (cause) => new DesktopRelayError({ operation: "start", cause }),

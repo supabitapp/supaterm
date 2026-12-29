@@ -49,6 +49,7 @@ export const IrohEvent = Schema.Union([
     via: Schema.NullOr(IrohVia),
     peerIp: Schema.optionalKey(Schema.String),
   }),
+  Schema.Struct({ type: Schema.Literal("dial.updated"), id: Schema.String }),
   Schema.Struct({ type: Schema.Literal("dial.closed"), id: Schema.String }),
   Schema.Struct({
     type: Schema.Literal("pair.words"),

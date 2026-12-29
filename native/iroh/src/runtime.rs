@@ -40,6 +40,7 @@ struct Host {
     endpoint: Endpoint,
     relays: Relays,
     offer: OfferSlot,
+    resume: Arc<tokio::sync::Notify>,
     tasks: Vec<JoinHandle<()>>,
 }
 
@@ -124,6 +125,7 @@ impl Host {
 /// The endpoint guest links dial. It carries guests and nothing else, on a key of its own.
 struct Share {
     endpoint: Endpoint,
+    resume: Arc<tokio::sync::Notify>,
     tasks: Vec<JoinHandle<()>>,
 }
 
@@ -259,18 +261,31 @@ impl Runtime {
                 let host = node::parse_endpoint_id(&endpoint_id)?;
                 let relays = Relays::parse(&relay_urls)?;
                 let target = if by_id {
-                    let home = home_relay_url.and_then(|url| url.parse().ok());
-                    let (addr, moved) = dialer.addr_by_id(host, &relays, home).await;
+                    let home = home_relay_url
+                        .and_then(|url| url.parse().ok())
+                        .filter(|url| relays.iter().any(|listed| listed == url));
+                    dialer.list(&relays).await;
+                    let emit = self.emit.clone();
+                    let dial = id.clone();
                     Target {
-                        addr,
+                        addr: home.map_or_else(
+                            || iroh::EndpointAddr::new(host),
+                            |url| iroh::EndpointAddr::new(host).with_relay_url(url),
+                        ),
                         nearby: node::nearby(host, &direct_addrs),
-                        moved,
+                        lookup: dialer.lookup.map(|client| crate::discovery::Lookup {
+                            client,
+                            relays,
+                            updated: Arc::new(move || {
+                                emit(Event::DialUpdated { id: dial.clone() })
+                            }),
+                        }),
                     }
                 } else {
                     Target {
                         addr: dialer.addr(host, &relays, &direct_addrs).await,
                         nearby: None,
-                        moved: Arc::default(),
+                        lookup: None,
                     }
                 };
                 // Asked again for one that is open, the host only moved.
@@ -353,9 +368,11 @@ impl Runtime {
                 }
                 if let Some(host) = &self.host {
                     host.endpoint.network_change().await;
+                    host.resume.notify_one();
                 }
                 if let Some(share) = &self.share {
                     share.endpoint.network_change().await;
+                    share.resume.notify_one();
                 }
             }
             Command::Stop => {}
@@ -382,10 +399,9 @@ impl Runtime {
         if let Some(host) = self.host.take() {
             host.stop().await;
         }
-        let endpoint =
-            node::bind_host(&relays, secret, host_alpns(false), bind_port, lookup).await?;
+        let endpoint = node::bind_host(&relays, secret, host_alpns(false), bind_port).await?;
         let offer: OfferSlot = Arc::default();
-        let tasks = vec![
+        let mut tasks = vec![
             tokio::spawn(accept(
                 endpoint.clone(),
                 Serving::Host {
@@ -406,6 +422,14 @@ impl Runtime {
                 self.emit.clone(),
             )),
         ];
+        let resume = Arc::default();
+        if let Some(url) = lookup {
+            tasks.push(tokio::spawn(crate::pkarr::publish_home(
+                endpoint.clone(),
+                url,
+                Arc::clone(&resume),
+            )));
+        }
         (self.emit)(Event::HostReady {
             endpoint_id: endpoint.id().to_string(),
         });
@@ -413,6 +437,7 @@ impl Runtime {
             endpoint,
             relays,
             offer,
+            resume,
             tasks,
         });
         Ok(())
@@ -436,12 +461,12 @@ impl Runtime {
         if let Some(share) = self.share.take() {
             share.stop().await;
         }
-        let endpoint = node::bind_share(&relays, secret, lookup).await?;
+        let endpoint = node::bind_share(&relays, secret).await?;
         // Ahead of the relay's state, which means nothing to a parent that has no endpoint yet.
         (self.emit)(Event::ShareReady {
             endpoint_id: endpoint.id().to_string(),
         });
-        let tasks = vec![
+        let mut tasks = vec![
             tokio::spawn(accept(
                 endpoint.clone(),
                 Serving::Guests { ingress: target },
@@ -451,7 +476,19 @@ impl Runtime {
                 move |state, _| emit(Event::ShareRelay { state })
             })),
         ];
-        self.share = Some(Share { endpoint, tasks });
+        let resume = Arc::default();
+        if let Some(url) = lookup {
+            tasks.push(tokio::spawn(crate::pkarr::publish_home(
+                endpoint.clone(),
+                url,
+                Arc::clone(&resume),
+            )));
+        }
+        self.share = Some(Share {
+            endpoint,
+            resume,
+            tasks,
+        });
         Ok(())
     }
 
