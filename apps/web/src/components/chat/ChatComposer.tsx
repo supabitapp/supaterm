@@ -3447,8 +3447,6 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
   );
   const videoExits = useAttachmentExits(attachmentTray, composerVideos, (file) => file.id);
   const otherFileExits = useAttachmentExits(attachmentTray, composerOtherFiles, (file) => file.id);
-  const recording = speechInput.state.phase === "recording";
-  const stackRecordingControls = recording && isComposerFooterCompact;
   const composerControlsCollapsed = isComposerResting || isComposerCollapsedMobile;
   // A scroll-collapsed desktop composer is a bare input. Only the phone layout keeps its controls,
   // in the context strip when there is one and otherwise in a compact row inside the input.
@@ -5573,7 +5571,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
             </div>
 
             {keys.length > 0 ? (
-              <div className="px-3 pb-2">
+              <div className="flex flex-wrap items-center gap-1.5 px-3 pb-2">
                 <PastedSecretChips
                   items={keys}
                   savedNames={savedNames}
@@ -5583,6 +5581,14 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                   onRename={renameKey}
                   onReplace={replaceKey}
                 />
+                <Button
+                  type="button"
+                  size="xs"
+                  disabled={duplicateNames || !canStorePastedSecrets || savingKeys}
+                  onClick={() => secureKeysStable()}
+                >
+                  {keys.length === 1 ? gt`Secure key` : gt`Secure all (${{ count: keys.length }})`}
+                </Button>
               </div>
             ) : null}
             <ComposerPromptLengthValidation
@@ -5595,7 +5601,6 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                 data-chat-composer-footer-compact={isComposerFooterCompact ? "true" : "false"}
                 className={cn(
                   "flex min-w-0 flex-nowrap items-center justify-between gap-2 overflow-visible px-3 pb-3 sm:px-4 sm:pb-4",
-                  stackRecordingControls && "grid grid-cols-1",
                   pendingUserInputs.length > 0 && "pt-2",
                   isComposerFooterCompact ? "gap-1.5" : "gap-2 sm:gap-0",
                   showMobilePendingAnswerActions && keys.length === 0 && "hidden sm:flex",
@@ -5605,18 +5610,6 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                     (showInlineRestingControls ? "bottom-[calc(2rem+1px)]" : "bottom-px"),
                 )}
               >
-                {keys.length > 0 ? (
-                  <Button
-                    type="button"
-                    size="xs"
-                    disabled={duplicateNames || !canStorePastedSecrets || savingKeys}
-                    onClick={() => secureKeysStable()}
-                  >
-                    {keys.length === 1
-                      ? gt`Secure key`
-                      : gt`Secure all (${{ count: keys.length }})`}
-                  </Button>
-                ) : null}
                 <div
                   ref={attachExpandedComposerControls}
                   data-chat-composer-controls="left"
@@ -5636,11 +5629,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                   data-chat-composer-primary-actions-compact={
                     isComposerPrimaryActionsCompact ? "true" : "false"
                   }
-                  className={cn(
-                    "flex flex-nowrap items-center justify-end gap-2",
-                    recording ? "min-w-0" : "shrink-0",
-                    recording && !stackRecordingControls && "w-80",
-                  )}
+                  className="flex shrink-0 flex-nowrap items-center justify-end gap-2"
                 >
                   {voiceInputActive ? (
                     <ComposerVoiceSession
