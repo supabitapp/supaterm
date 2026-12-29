@@ -459,20 +459,20 @@ export function ComposerVoiceSession(props: {
           <XIcon aria-hidden className="size-5 sm:size-4" />
         </VoicePillButton>
         <VoicePillButton
-          label={props.sendsVoiceMessage ? gt`Send voice message` : gt`Transcribe and send`}
-          shortcut={null}
-          variant="primary"
-          onClick={props.onSend}
-        >
-          <ArrowUpIcon aria-hidden weight="bold" className="size-6 sm:size-5" />
-        </VoicePillButton>
-        <VoicePillButton
           label={gt`Stop and review`}
           shortcut={props.shortcutLabel}
           variant="secondary"
           onClick={props.onStop}
         >
           <SquarePenIcon aria-hidden className="size-5 sm:size-4" />
+        </VoicePillButton>
+        <VoicePillButton
+          label={props.sendsVoiceMessage ? gt`Send voice message` : gt`Transcribe and send`}
+          shortcut={null}
+          variant="primary"
+          onClick={props.onSend}
+        >
+          <ArrowUpIcon aria-hidden weight="bold" className="size-6 sm:size-5" />
         </VoicePillButton>
       </div>
       <div className="flex h-12 items-center gap-6 rounded-full bg-foreground/6 px-4 font-medium text-muted-foreground ring-1 ring-border ring-inset sm:h-9 sm:gap-4 sm:text-sm">

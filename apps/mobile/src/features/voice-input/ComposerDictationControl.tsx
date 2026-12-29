@@ -701,6 +701,14 @@ export function ComposerDictationSession({
             variant="secondary"
           />
         ) : null}
+        {onSubmit && recording ? (
+          <SessionCapsuleButton
+            accessibilityLabel={gt`Stop dictation and review`}
+            icon="square.and.pencil"
+            onPress={voice.stop}
+            variant="secondary"
+          />
+        ) : null}
         <SessionCapsuleButton
           ref={finishRef}
           accessibilityLabel={
@@ -712,14 +720,6 @@ export function ComposerDictationSession({
           onPress={onSubmit ?? voice.stop}
           variant="primary"
         />
-        {onSubmit && recording ? (
-          <SessionCapsuleButton
-            accessibilityLabel={gt`Stop dictation and review`}
-            icon="square.and.pencil"
-            onPress={voice.stop}
-            variant="secondary"
-          />
-        ) : null}
       </View>
       <ComposerDictationStatus
         audioLevels={voice.audioLevels}
