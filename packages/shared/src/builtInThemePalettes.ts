@@ -1,10 +1,35 @@
+import { ANSI_SLOTS, type AnsiColors } from "@supaterm/contracts/terminalPalette";
 import type { ThemeDefinition } from "./themePalettes.ts";
+
+type AnsiRow = readonly [string, string, string, string, string, string, string, string];
+
+function palette(normal: AnsiRow, bright: AnsiRow): { ansi: AnsiColors } {
+  const colors = [...normal, ...bright];
+  return { ansi: Object.fromEntries(ANSI_SLOTS.map((slot, index) => [slot, colors[index]])) };
+}
+
+export const STANDARD_TERMINAL = {
+  dark: palette(
+    ["#25262b", "#f0787d", "#76bf88", "#e7bd6f", "#79a7f2", "#c791ed", "#58c5ce", "#d2d4db"],
+    ["#828795", "#ff969a", "#93dba1", "#f6d28c", "#9dbfff", "#deb2ff", "#86e1e5", "#f4f5f8"],
+  ),
+  light: palette(
+    ["#282930", "#b3253a", "#24713e", "#8c5b00", "#215dad", "#843ca3", "#007178", "#757780"],
+    ["#61646e", "#95172d", "#16592f", "#734500", "#144489", "#672a89", "#005961", "#454850"],
+  ),
+};
 
 export const BUILT_IN_THEMES: ReadonlyArray<ThemeDefinition> = [
   {
     id: "midnight",
     label: "Midnight",
     appearance: "dark",
+    terminal: {
+      dark: palette(
+        ["#20202e", "#ff7484", "#6dcea2", "#f5c376", "#8e9eff", "#cb95fa", "#61cbdc", "#c2c9e4"],
+        ["#747c9e", "#ff9aa5", "#94e4b9", "#ffda9b", "#aebcff", "#e0baff", "#8ae5ef", "#ecefff"],
+      ),
+    },
     colors: {
       canvas: "oklch(0.189059 0.018602 274.759)",
       chrome: "oklch(0.189059 0.018602 274.759)",
@@ -73,6 +98,12 @@ export const BUILT_IN_THEMES: ReadonlyArray<ThemeDefinition> = [
     id: "dracula",
     label: "Dracula",
     appearance: "dark",
+    terminal: {
+      dark: palette(
+        ["#21222c", "#ff5655", "#50fa7b", "#f1fa8c", "#bd93f9", "#ff79c6", "#8be9fd", "#f8f8f2"],
+        ["#6975a4", "#ff8585", "#85ff9d", "#ffffb0", "#d6baff", "#ffa8db", "#b3f4ff", "#ffffff"],
+      ),
+    },
     colors: {
       canvas: "oklch(0.288229 0.022103 277.509)",
       chrome: "oklch(0.288229 0.022103 277.509)",
@@ -141,6 +172,12 @@ export const BUILT_IN_THEMES: ReadonlyArray<ThemeDefinition> = [
     id: "one-dark-pro",
     label: "One Dark Pro",
     appearance: "dark",
+    terminal: {
+      dark: palette(
+        ["#21252b", "#e46f78", "#98c379", "#e5c07b", "#61afef", "#c678dd", "#56b6c2", "#abb2bf"],
+        ["#737d90", "#f38b94", "#b4db94", "#f6d694", "#85c7ff", "#db99ee", "#79d5de", "#e6edf7"],
+      ),
+    },
     colors: {
       canvas: "oklch(0.292519 0.015665 264.297)",
       chrome: "oklch(0.292519 0.015665 264.297)",
@@ -209,6 +246,12 @@ export const BUILT_IN_THEMES: ReadonlyArray<ThemeDefinition> = [
     id: "catppuccin-mocha",
     label: "Catppuccin Mocha",
     appearance: "dark",
+    terminal: {
+      dark: palette(
+        ["#45475a", "#f38ba8", "#a6e3a1", "#f9e2af", "#89b4fa", "#f5c2e7", "#94e2d5", "#bac2de"],
+        ["#7f849c", "#ffa6bf", "#bbf4b6", "#ffedc9", "#a6c9ff", "#ffdbf2", "#abf1e6", "#e1e5fa"],
+      ),
+    },
     colors: {
       canvas: "oklch(0.242867 0.030357 283.911)",
       chrome: "oklch(0.242867 0.030357 283.911)",
@@ -277,6 +320,12 @@ export const BUILT_IN_THEMES: ReadonlyArray<ThemeDefinition> = [
     id: "tokyo-night",
     label: "Tokyo Night",
     appearance: "dark",
+    terminal: {
+      dark: palette(
+        ["#15161e", "#f7768e", "#9ece6a", "#e0af68", "#7aa2f7", "#bb9af7", "#7dcfff", "#a9b1d6"],
+        ["#66709a", "#ff9eae", "#b9f27c", "#ffc777", "#99baff", "#cfb1ff", "#a4daff", "#c0caf5"],
+      ),
+    },
     colors: {
       canvas: "oklch(0.226288 0.021374 280.487)",
       chrome: "oklch(0.226288 0.021374 280.487)",
@@ -345,6 +394,12 @@ export const BUILT_IN_THEMES: ReadonlyArray<ThemeDefinition> = [
     id: "nord",
     label: "Nord",
     appearance: "dark",
+    terminal: {
+      dark: palette(
+        ["#3b4252", "#dc838c", "#a3be8c", "#ebcb8b", "#81a1c1", "#b791b0", "#88c0d0", "#e5e9f0"],
+        ["#79859d", "#e6949c", "#bad6a3", "#f6dfa9", "#9dbddd", "#cdabca", "#9ed7e4", "#eceff4"],
+      ),
+    },
     colors: {
       canvas: "oklch(0.324374 0.022945 264.182)",
       chrome: "oklch(0.324374 0.022945 264.182)",
@@ -413,6 +468,12 @@ export const BUILT_IN_THEMES: ReadonlyArray<ThemeDefinition> = [
     id: "github-dark",
     label: "GitHub Dark",
     appearance: "dark",
+    terminal: {
+      dark: palette(
+        ["#484f58", "#ff7b72", "#3fb950", "#d29922", "#58a6ff", "#bc8cff", "#39c5cf", "#b1bac4"],
+        ["#8b949e", "#ffa198", "#56d364", "#e3b341", "#79c0ff", "#d2a8ff", "#56d4dd", "#f0f6fc"],
+      ),
+    },
     colors: {
       canvas: "oklch(0.176285 0.014021 258.357)",
       chrome: "oklch(0.176285 0.014021 258.357)",
@@ -481,6 +542,12 @@ export const BUILT_IN_THEMES: ReadonlyArray<ThemeDefinition> = [
     id: "github-dark-dimmed",
     label: "GitHub Dark Dimmed",
     appearance: "dark",
+    terminal: {
+      dark: palette(
+        ["#454e59", "#f47067", "#57ab5a", "#c69026", "#539bf5", "#b083f0", "#39c5cf", "#909dab"],
+        ["#768390", "#ff938a", "#6bc46d", "#daaa3f", "#6cb6ff", "#dcbdfb", "#56d4dd", "#cdd9e5"],
+      ),
+    },
     colors: {
       canvas: "oklch(0.270762 0.014903 256.796)",
       chrome: "oklch(0.270762 0.014903 256.796)",
@@ -549,6 +616,12 @@ export const BUILT_IN_THEMES: ReadonlyArray<ThemeDefinition> = [
     id: "gruvbox-dark",
     label: "Gruvbox Dark",
     appearance: "dark",
+    terminal: {
+      dark: palette(
+        ["#282828", "#ef6155", "#b8bb26", "#e5ae32", "#83a598", "#d3869b", "#8ec07c", "#ebdab4"],
+        ["#928374", "#ff7465", "#c9d549", "#fabd2f", "#a6c4ba", "#e5a1b5", "#a9d699", "#fbf1c7"],
+      ),
+    },
     colors: {
       canvas: "oklch(0.276848 0 0)",
       chrome: "oklch(0.276848 0 0)",
@@ -617,6 +690,12 @@ export const BUILT_IN_THEMES: ReadonlyArray<ThemeDefinition> = [
     id: "solarized-dark",
     label: "Solarized Dark",
     appearance: "dark",
+    terminal: {
+      dark: palette(
+        ["#073642", "#e9635a", "#99a629", "#c19525", "#379bd3", "#df629e", "#2aa198", "#93a1a1"],
+        ["#657b83", "#f47868", "#b5bd46", "#e2b347", "#68b8eb", "#e78ab6", "#56bbb0", "#fdf6e3"],
+      ),
+    },
     colors: {
       canvas: "oklch(0.267337 0.048612 219.817)",
       chrome: "oklch(0.267337 0.048612 219.817)",
@@ -685,6 +764,12 @@ export const BUILT_IN_THEMES: ReadonlyArray<ThemeDefinition> = [
     id: "rose-pine",
     label: "Rosé Pine",
     appearance: "dark",
+    terminal: {
+      dark: palette(
+        ["#26233a", "#eb6f92", "#97c6b4", "#f6c177", "#629fbd", "#c4a7e7", "#9ccfd8", "#e0def4"],
+        ["#827c9c", "#fa90ad", "#b6dfd0", "#ffda9d", "#84bbd7", "#dcc3f7", "#b7e3e8", "#fffaff"],
+      ),
+    },
     colors: {
       canvas: "oklch(0.213355 0.025466 291.131)",
       chrome: "oklch(0.213355 0.025466 291.131)",
@@ -753,6 +838,12 @@ export const BUILT_IN_THEMES: ReadonlyArray<ThemeDefinition> = [
     id: "night-owl",
     label: "Night Owl",
     appearance: "dark",
+    terminal: {
+      dark: palette(
+        ["#011627", "#ef5350", "#22da6e", "#addb67", "#82aaff", "#c792ea", "#21c7a8", "#d6deeb"],
+        ["#637d96", "#ff869a", "#7fdb9f", "#e2ec8c", "#a5c6ff", "#ddb5f3", "#7fdbca", "#ffffff"],
+      ),
+    },
     colors: {
       canvas: "oklch(0.192825 0.045151 243.971)",
       chrome: "oklch(0.192825 0.045151 243.971)",
@@ -821,6 +912,12 @@ export const BUILT_IN_THEMES: ReadonlyArray<ThemeDefinition> = [
     id: "kanagawa-wave",
     label: "Kanagawa Wave",
     appearance: "dark",
+    terminal: {
+      dark: palette(
+        ["#16161d", "#d5646b", "#98bb6c", "#dca561", "#7e9cd8", "#957fb8", "#6aafab", "#dcd7ba"],
+        ["#85857d", "#e46876", "#b8d98a", "#e6c384", "#9abaff", "#b69bdb", "#7fb4ca", "#f2ecbc"],
+      ),
+    },
     colors: {
       canvas: "oklch(0.243319 0.017046 285.064)",
       chrome: "oklch(0.243319 0.017046 285.064)",
@@ -889,6 +986,12 @@ export const BUILT_IN_THEMES: ReadonlyArray<ThemeDefinition> = [
     id: "paper",
     label: "Paper",
     appearance: "light",
+    terminal: {
+      light: palette(
+        ["#282520", "#ac3a36", "#4e6d37", "#936014", "#32638c", "#80548c", "#246e71", "#837d73"],
+        ["#675f54", "#882724", "#355124", "#70450b", "#1e476d", "#63376f", "#155355", "#50493f"],
+      ),
+    },
     colors: {
       canvas: "oklch(0.96751 0.013909 88.683)",
       chrome: "oklch(0.96751 0.013909 88.683)",
@@ -957,6 +1060,12 @@ export const BUILT_IN_THEMES: ReadonlyArray<ThemeDefinition> = [
     id: "one-light",
     label: "One Light",
     appearance: "light",
+    terminal: {
+      light: palette(
+        ["#383a42", "#d8303b", "#427526", "#986801", "#326ac2", "#a039b5", "#087d8d", "#858893"],
+        ["#686c78", "#b31d2a", "#2b5916", "#744d00", "#174eab", "#812396", "#005e70", "#454954"],
+      ),
+    },
     colors: {
       canvas: "oklch(0.985104 0 0)",
       chrome: "oklch(0.985104 0 0)",
@@ -1025,6 +1134,12 @@ export const BUILT_IN_THEMES: ReadonlyArray<ThemeDefinition> = [
     id: "catppuccin-latte",
     label: "Catppuccin Latte",
     appearance: "light",
+    terminal: {
+      light: palette(
+        ["#4c4f69", "#d20f39", "#277e05", "#9d5f00", "#1a62f1", "#8839ef", "#007887", "#8c8fa1"],
+        ["#6c6f85", "#ad0a30", "#246509", "#894e06", "#154bc1", "#7021c9", "#026775", "#5c5f77"],
+      ),
+    },
     colors: {
       canvas: "oklch(0.957761 0.005767 264.532)",
       chrome: "oklch(0.957761 0.005767 264.532)",
@@ -1093,6 +1208,12 @@ export const BUILT_IN_THEMES: ReadonlyArray<ThemeDefinition> = [
     id: "github-light",
     label: "GitHub Light",
     appearance: "light",
+    terminal: {
+      light: palette(
+        ["#24292f", "#cf222e", "#116329", "#9a6700", "#0969da", "#8250df", "#1b7c83", "#818b98"],
+        ["#57606a", "#a40e26", "#044f1e", "#7d4e00", "#0550ae", "#6639ba", "#055f66", "#424a53"],
+      ),
+    },
     colors: {
       canvas: "oklch(1 0 0)",
       chrome: "oklch(1 0 0)",
@@ -1161,6 +1282,12 @@ export const BUILT_IN_THEMES: ReadonlyArray<ThemeDefinition> = [
     id: "gruvbox-light",
     label: "Gruvbox Light",
     appearance: "light",
+    terminal: {
+      light: palette(
+        ["#3c3836", "#b33528", "#756f03", "#9c5f00", "#236978", "#8f3f71", "#407856", "#928374"],
+        ["#665c54", "#9d0006", "#575900", "#874c00", "#075261", "#732759", "#2b6140", "#504945"],
+      ),
+    },
     colors: {
       canvas: "oklch(0.955523 0.055459 96.155)",
       chrome: "oklch(0.955523 0.055459 96.155)",
@@ -1229,6 +1356,12 @@ export const BUILT_IN_THEMES: ReadonlyArray<ThemeDefinition> = [
     id: "solarized-light",
     label: "Solarized Light",
     appearance: "light",
+    terminal: {
+      light: palette(
+        ["#002b36", "#c63532", "#6d7600", "#916a00", "#1f77a8", "#b93a78", "#137e77", "#839496"],
+        ["#586e75", "#a62121", "#596000", "#7d5800", "#145d88", "#96265b", "#09645d", "#435c64"],
+      ),
+    },
     colors: {
       canvas: "oklch(0.973528 0.026053 90.095)",
       chrome: "oklch(0.973528 0.026053 90.095)",
@@ -1297,6 +1430,12 @@ export const BUILT_IN_THEMES: ReadonlyArray<ThemeDefinition> = [
     id: "rose-pine-dawn",
     label: "Rosé Pine Dawn",
     appearance: "light",
+    terminal: {
+      light: palette(
+        ["#575279", "#b43160", "#477866", "#a66017", "#286983", "#806a99", "#407981", "#908caa"],
+        ["#706b88", "#90264b", "#315c4d", "#82470c", "#18536c", "#714f91", "#2c5e67", "#524e70"],
+      ),
+    },
     colors: {
       canvas: "oklch(0.969872 0.011322 71.9)",
       chrome: "oklch(0.969872 0.011322 71.9)",
@@ -1365,6 +1504,12 @@ export const BUILT_IN_THEMES: ReadonlyArray<ThemeDefinition> = [
     id: "night-owl-light",
     label: "Night Owl Light",
     appearance: "light",
+    terminal: {
+      light: palette(
+        ["#403f53", "#c03450", "#337735", "#94630c", "#3465bc", "#963e9b", "#007681", "#858585"],
+        ["#656478", "#9c203f", "#235c27", "#704905", "#23499b", "#762b7b", "#005963", "#4f4d62"],
+      ),
+    },
     colors: {
       canvas: "oklch(0.988087 0 0)",
       chrome: "oklch(0.988087 0 0)",

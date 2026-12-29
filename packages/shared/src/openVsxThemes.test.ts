@@ -207,6 +207,7 @@ describe("Open VSX themes", () => {
         "include": "./base.jsonc",
         "colors": {
           "editor.background": "#111111",
+          "terminal.ansiBrightRed": "#e9848a",
           "editor.findMatchHighlightBackground": "#6b5418"
         }
       }`,
@@ -216,6 +217,7 @@ describe("Open VSX themes", () => {
       `{
         "colors": {
           "editor.background": "#fafafa",
+          "terminal.ansiBlue": "#325679",
           "editor.foreground": "#222222",
           "focusBorder": "#8b5cf6",
           "editor.findMatchBackground": "#335577",
@@ -317,6 +319,10 @@ describe("Open VSX themes", () => {
         getThemeColorsForMode(theme, "dark") !== null,
     )!;
     expect(paired.label).toBe("Demo");
+    expect(paired.terminal).toEqual({
+      dark: { ansi: { brightRed: "#e9848a" } },
+      light: { ansi: { blue: "#325679" } },
+    });
     expect(themeColorToHex(paired.colors.canvas)).toBe("#fafafa");
     expect(themeColorToHex(getThemeColorsForMode(paired, "dark")!.canvas)).toBe("#111111");
     expect(themeColorToHex(getThemeColorsForMode(paired, "dark")!.text)).toBe("#eeeeee");

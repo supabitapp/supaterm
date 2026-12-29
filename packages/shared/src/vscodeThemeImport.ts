@@ -1,3 +1,4 @@
+import { ANSI_SLOTS, type AnsiSlot } from "@supaterm/contracts/terminalPalette";
 import { graphemeBounds } from "./graphemes.ts";
 import { SYNTAX_SCOPES } from "./themePalettes.ts";
 import { parse, type ParseError } from "jsonc-parser";
@@ -30,6 +31,11 @@ import type {
   ThemeDefinition,
   ThemeSyntax,
 } from "./themePalettes.ts";
+
+export const TERMINAL_ANSI_KEYS = ANSI_SLOTS.map((slot) => ({
+  slot,
+  key: `terminal.ansi${slot.charAt(0).toUpperCase()}${slot.slice(1)}`,
+}));
 
 type VsCodeRgba = { r: number; g: number; b: number; a: number };
 type VsCodeRgb = { r: number; g: number; b: number };
@@ -516,6 +522,11 @@ export function parseVsCodeThemeFile(value: unknown, resolve: M = mSource): Them
 
   const name = resolveName(value, resolve);
   const generatedId = themeIdFromName(name);
+  const ansi: Partial<Record<AnsiSlot, string>> = {};
+  for (const { slot, key } of TERMINAL_ANSI_KEYS) {
+    const color = solidOver(terminal, key);
+    if (color) ansi[slot] = color;
+  }
   const syntax = parseTokenColors(
     value.tokenColors,
     canvas,
@@ -528,6 +539,7 @@ export function parseVsCodeThemeFile(value: unknown, resolve: M = mSource): Them
       name,
       appearance,
       colors: { ...derived, ...overrides },
+      terminal: { [appearance]: { ansi } },
       ...(syntax ? { syntax: { [appearance]: syntax } } : {}),
     },
     resolve,
@@ -608,6 +620,7 @@ export function pairVsCodeThemes(
             colors: light.colors,
             variants: { dark: dark.colors },
             css: light.css ?? dark.css,
+            terminal: { ...light.terminal, ...dark.terminal },
             syntax: { ...light.syntax, ...dark.syntax },
           }),
         });

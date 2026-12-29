@@ -3,6 +3,7 @@
   "private": true,
   "type": "module",
   "exports": {
+    "./terminal-palette": "./src/terminalPalette.ts",
     "./keybinding-when": "./src/keybindingWhen.ts",
     "./state/new-thread-project": "./src/state/newThreadProject.ts",
     "./host-storage": "./src/hostStorage.ts",

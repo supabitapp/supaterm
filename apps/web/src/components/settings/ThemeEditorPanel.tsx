@@ -1,3 +1,6 @@
+import type { ThemeTerminal } from "@supaterm/contracts/terminalPalette";
+import { STANDARD_TERMINAL } from "@supaterm/shared/themePalettes";
+import { TerminalPaletteFields } from "./TerminalPaletteFields";
 import { foldSearchText } from "@supaterm/shared/path";
 import {
   MousePointerIcon,
@@ -372,6 +375,7 @@ export function ThemeEditorPanel({
     Record<ThemeAppearance, boolean>
   >({ light: false, dark: false });
   const [shouldRegenerateGuidedColors, setShouldRegenerateGuidedColors] = useState(false);
+  const [terminal, setTerminal] = useState<ThemeTerminal>({});
   const [css, setCss] = useState("");
   const [cssOpen, setCssOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -425,6 +429,7 @@ export function ThemeEditorPanel({
       setSimpleColorsDirtyByAppearance({ light: false, dark: false });
       setShouldRegenerateGuidedColors(sourceTheme !== null && sourceTheme.managed !== true);
       setColorsByAppearance(nextColors);
+      setTerminal(!sourceTheme && seedName ? STANDARD_TERMINAL : (sourceTheme?.terminal ?? {}));
       setCss(sourceTheme?.css ?? "");
       setCssOpen(Boolean(sourceTheme?.css));
       setSelectedRole(null);
@@ -490,8 +495,9 @@ export function ThemeEditorPanel({
       activeAppearance,
       previewSyntax,
       cssForSave,
+      terminal[activeAppearance]?.ansi,
     );
-  }, [activeAppearance, colorsByAppearance, cssForSave, open, previewSyntax]);
+  }, [activeAppearance, colorsByAppearance, cssForSave, open, previewSyntax, terminal]);
 
   // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- restores the document theme when the editor closes or unmounts
   useEffect(() => {
@@ -826,6 +832,10 @@ export function ThemeEditorPanel({
           }
         : colorsByAppearance;
 
+      const terminalForSave =
+        editingTheme && !mergeTarget
+          ? terminal
+          : { ...mergeTarget?.terminal, [activeAppearance]: terminal[activeAppearance] };
       const seedSyntax = { [activeAppearance]: previewSyntax?.[activeAppearance] };
       let savedTheme: ThemeDefinition;
       let mergedAppearance: ThemeAppearance | null = null;
@@ -855,6 +865,7 @@ export function ThemeEditorPanel({
                 ...Object.fromEntries(editedModes.map((mode) => [mode, colorsForSave[mode]])),
               },
               ...(mergeTarget.managed === true && !isAdvanced ? { managed: true } : {}),
+              terminal: terminalForSave,
               ...(cssForSave ? { css: cssForSave } : {}),
               syntax: {
                 ...mergeTarget.syntax,
@@ -884,6 +895,7 @@ export function ThemeEditorPanel({
                 ? { variants: { [variantAppearance]: colorsForSave[variantAppearance] } }
                 : {}),
               ...(isAdvanced ? {} : { managed: true }),
+              terminal: terminalForSave,
               ...(cssForSave ? { css: cssForSave } : {}),
               syntax: editingTheme.syntax,
             },
@@ -912,6 +924,7 @@ export function ThemeEditorPanel({
                 [activeAppearance]: colorsForSave[activeAppearance],
               },
               ...(mergeTarget.managed === true && !isAdvanced ? { managed: true } : {}),
+              terminal: terminalForSave,
               ...(cssForSave ? { css: cssForSave } : {}),
               syntax: { ...mergeTarget.syntax, ...seedSyntax },
             },
@@ -928,6 +941,7 @@ export function ThemeEditorPanel({
               appearance: activeAppearance,
               colors: colorsForSave[activeAppearance],
               ...(isAdvanced ? {} : { managed: true }),
+              terminal: terminalForSave,
               ...(cssForSave ? { css: cssForSave } : {}),
               syntax: seedSyntax,
             },
@@ -1111,11 +1125,16 @@ export function ThemeEditorPanel({
             {renderRoleFields(group.families, "grid gap-1")}
           </section>
         ))}
-        {groups.length === 0 ? (
-          <p className="text-xs text-muted-foreground">
-            <T>No matches.</T>
-          </p>
-        ) : null}
+        <TerminalPaletteFields
+          key={activeAppearance}
+          colors={colorsByAppearance[activeAppearance]}
+          ansi={terminal[activeAppearance]?.ansi}
+          onChange={(ansi) =>
+            setTerminal((current) => ({ ...current, [activeAppearance]: { ansi } }))
+          }
+          query={query}
+          showEmpty={groups.length === 0}
+        />
       </div>
     ) : (
       <div className="grid gap-1">

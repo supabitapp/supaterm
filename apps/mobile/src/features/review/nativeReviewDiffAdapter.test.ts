@@ -272,12 +272,8 @@ describe("getCachedNativeReviewDiffData", () => {
 
 describe("createNativeReviewDiffTheme", () => {
   it("uses the selected app palette for native code surfaces", () => {
-    const standard = createNativeReviewDiffTheme("dark", "supaterm", appTheme("supaterm", "dark"));
-    const mocha = createNativeReviewDiffTheme(
-      "dark",
-      "catppuccin-mocha",
-      appTheme("catppuccin-mocha", "dark"),
-    );
+    const standard = createNativeReviewDiffTheme("dark", appTheme("supaterm", "dark"));
+    const mocha = createNativeReviewDiffTheme("dark", appTheme("catppuccin-mocha", "dark"));
 
     expect(mocha.background).not.toBe(standard.background);
     expect(mocha.hunkText).not.toBe(standard.hunkText);

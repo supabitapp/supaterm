@@ -1,6 +1,8 @@
+import type { ThemeTerminal } from "@supaterm/contracts/terminalPalette";
 import { BUILT_IN_THEMES } from "./builtInThemePalettes.ts";
 
 export { BUILT_IN_THEMES };
+export { STANDARD_TERMINAL } from "./builtInThemePalettes.ts";
 
 export const BUILT_IN_THEME_IDS = [
   "midnight",
@@ -141,6 +143,7 @@ export type ThemeDefinition = Readonly<{
   appearance: ThemeAppearance;
   colors: ThemeColors;
   variants?: ThemeVariants;
+  terminal?: ThemeTerminal;
   syntax?: Readonly<Partial<Record<ThemeAppearance, ThemeSyntax>>>;
   collection?: Readonly<{ id: string; label: string }>;
   managed?: boolean;

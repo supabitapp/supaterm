@@ -1,7 +1,9 @@
 import { OrchestratorMcpFailure } from "@supaterm/contracts/orchestratorMcp";
 import { EnvironmentThemeFile, EnvironmentThemeId } from "@supaterm/contracts/server";
 import { DefaultThemePreference } from "@supaterm/contracts/settings";
+import { ThemeTerminal } from "@supaterm/contracts/terminalPalette";
 import * as Schema from "effect/Schema";
+import * as SchemaTransformation from "effect/SchemaTransformation";
 import * as Tool from "effect/ai/Tool";
 import * as Toolkit from "effect/ai/Toolkit";
 import * as EnvironmentTheme from "../../../environmentTheme.ts";
@@ -52,13 +54,22 @@ const ThemeReadTool = Tool.make("supaterm_theme_read", {
   .annotate(Tool.Readonly, true)
   .annotate(Tool.Destructive, false);
 
+const ThemeInput = EnvironmentThemeFile.mapFields((fields) => ({
+  ...fields,
+  terminal: Schema.optional(
+    Schema.Record(Schema.String, Schema.Unknown).pipe(
+      Schema.decodeTo(ThemeTerminal, SchemaTransformation.passthrough({ strict: false })),
+    ),
+  ),
+}));
+
 const ThemeSetTool = Tool.make("supaterm_theme_set", {
   ...shared,
   description:
-    "Restyle Supaterm itself, only when the user asks. With `theme`, publish it as `themeId` (same id updates it) and switch this server's web app and this machine's desktop app to it, not remote desktop apps. Without `theme`, switch to a built-in or published `themeId`. `appearance` sets light, dark, or system mode. `sidebarRowLayout` arranges thread rows in the sidebar and mobile list; see `supaterm_theme_read`'s guide. Live full-access caller thread only.",
+    "Restyle Supaterm itself only on request. Switch this server's web app and local desktop to `themeId` (built-in or published). Supply `theme` to publish or replace it. `appearance` sets light, dark or system mode. `sidebarRowLayout` arranges sidebar and mobile thread rows. See `supaterm_theme_read` for layout and terminal colors. Live full-access caller thread only.",
   parameters: Schema.Struct({
     themeId: Schema.optionalKey(EnvironmentThemeId),
-    theme: Schema.optionalKey(EnvironmentThemeFile),
+    theme: Schema.optionalKey(ThemeInput),
     appearance: Schema.optionalKey(Appearance),
     sidebarRowLayout: Schema.optionalKey(SidebarRowLayout),
   }),

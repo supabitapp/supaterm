@@ -26,6 +26,24 @@ Panel motion follows your operating system's **Reduce Motion** preference. Turn 
 
 On web and desktop, choose **Create theme** in **Settings → Appearance** to edit a palette, import a Supaterm or VS Code theme, or export your theme as JSON. The editor's color picker can select an area of the app to find the color to change. An imported VS Code theme also colors code with its syntax colors.
 
+### Terminal colors
+
+Switching themes updates the 16 standard and bright ANSI colors in open terminals. Programs that specify their own RGB colors or use palette entries 16–255 keep those colors.
+
+In the theme editor, turn on **Advanced** and search for **ANSI**. Choose a swatch to preview a color, or choose **Reset to automatic** in the picker to let the theme generate it. Older imports get automatic colors. To restore colors from the original file, import it again.
+
+In a theme file, add `terminal` alongside `colors`. Set only the colors you want to override, using six-digit hex values. Each appearance has its own palette. The eight names are `black`, `red`, `green`, `yellow`, `blue`, `magenta`, `cyan` and `white`. Use `brightRed`, for example, for the bright variant.
+
+```json
+{
+  "version": 1,
+  "name": "After hours",
+  "appearance": "dark",
+  "colors": { "terminalBackground": "#17191f" },
+  "terminal": { "dark": { "ansi": { "red": "#de6e7c", "brightRed": "#e8838f" } } }
+}
+```
+
 ### Custom CSS
 
 Open **Custom CSS** in the theme editor for styling beyond palette colors. Custom CSS is saved with the theme and included in exports.
