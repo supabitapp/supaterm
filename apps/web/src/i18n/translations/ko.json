@@ -10507,7 +10507,6 @@
   "bc16a7ddd4f105fc": [["count", "plural", { "other": ["GitHub에서 변경 사항 ", ["count"], "개 더 보기"] }]],
   "384b3b4e3537cfde": [["count", "plural", { "other": ["GitHub에서 이전 릴리스 ", ["count"], "개 보기"] }]],
   "bf9b64067962d8fa": "변경 내용",
-  "bfb881c6040ecffa": [{ "i": 1, "v": "v" }, "의 변경 사항"],
   "bd552766bcbbe3b3": "데스크톱 앱",
   "090e7070ddac5217": "업데이트 확인 중…",
   "d34613bf880c6c24": "업데이트할 항목 없음",

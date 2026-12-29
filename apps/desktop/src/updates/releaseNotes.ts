@@ -87,10 +87,13 @@ function normalizeReleaseNoteLine(line: string): string {
     .trim();
 }
 
+const LEGACY_RELEASE_HEADER = /^v\S+ · \d+ changes? from \d+ contributors?$/;
+
 function isIgnoredReleaseNoteLine(line: string): boolean {
   const normalized = normalizeReleaseNoteLine(line);
   return (
     normalized === "" ||
+    LEGACY_RELEASE_HEADER.test(normalized) ||
     normalized === "what's changed" ||
     normalized === "whats changed" ||
     normalized.startsWith("compare: ") ||
@@ -104,24 +107,14 @@ interface ExtractedReleaseNoteItems {
   readonly items: ReadonlyArray<string>;
   readonly totalItems: number;
   readonly intro?: string;
-  readonly stats?: string;
 }
 
-/**
- * Reads a generated summary (`scripts/generate-release-notes.ts`): a `v1.2.3 · N changes…`
- * header, a highlights paragraph, and fix bullets. PR numbers are left to the GitHub page.
- */
 function extractReleaseNoteSummary(summary: string): ExtractedReleaseNoteItems {
-  let stats: string | undefined;
   const intro: string[] = [];
   const items: string[] = [];
   for (const rawLine of stripMarkup(summary).split("\n")) {
     const line = rawLine.trim().replace(/\s+/g, " ");
-    if (line === "" || /^#{1,6}\s+/.test(line)) continue;
-    if (stats === undefined && /^v\S+ · /.test(line)) {
-      stats = line.slice(line.indexOf(" · ") + 3);
-      continue;
-    }
+    if (line === "" || /^#{1,6}\s+/.test(line) || LEGACY_RELEASE_HEADER.test(line)) continue;
     const text = line
       .replace(/^[-*]\s+/, "")
       .replace(/\s*\((?:#\d+(?:,\s*)?)+\)\.?$/, "")
@@ -133,7 +126,6 @@ function extractReleaseNoteSummary(summary: string): ExtractedReleaseNoteItems {
     items,
     totalItems: items.length + intro.length,
     ...(intro.length > 0 ? { intro: intro.join(" ") } : {}),
-    ...(stats ? { stats } : {}),
   };
 }
 
@@ -244,7 +236,7 @@ export function normalizeDesktopUpdateReleaseNotes(
   ).filter((entry) => desktopUpdateChannelOf(entry.version) === channel);
 
   const normalizedNotes = rawNotes.flatMap((entry) => {
-    const { items, totalItems, intro, stats } = extractReleaseNoteItems(entry.note);
+    const { items, totalItems, intro } = extractReleaseNoteItems(entry.note);
     if (totalItems === 0) return [];
     const releasedAt = resolveReleasedAt(entry.version, fallbackVersion, releaseDate);
     return [
@@ -253,7 +245,6 @@ export function normalizeDesktopUpdateReleaseNotes(
         items,
         totalItems,
         ...(intro ? { intro } : {}),
-        ...(stats ? { stats } : {}),
         ...(releasedAt ? { releasedAt } : {}),
       },
     ];

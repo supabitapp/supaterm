@@ -12,7 +12,7 @@ import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "../ui/collaps
 import { cn } from "../../lib/utils";
 import { formatRelativeTimeLabel } from "@supaterm/client-runtime/relative-time";
 import { openDesktopUpdateReleaseNotes } from "../desktopUpdate.toast";
-import { msg, T, useGT, useMessages, Var, plural, part } from "gt-react";
+import { msg, T, useGT, useMessages, plural, part } from "gt-react";
 import type { MessageResolver } from "../../i18n/messages";
 
 type DesktopUpdateShell = Pick<DesktopBridge, "openExternal">;
@@ -42,21 +42,24 @@ function ReleaseLink({
   children,
   releaseUrl,
   shell,
+  description,
 }: {
+  readonly description?: string;
   readonly children: string;
   readonly releaseUrl: string;
   readonly shell: DesktopUpdateShell | undefined;
 }) {
   return (
     <a
-      className="mt-1 inline-flex items-center gap-1 rounded-sm text-xs leading-5 text-muted-foreground underline-offset-2 outline-none transition-colors hover:text-foreground hover:underline focus-visible:text-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+      className="inline-flex min-w-0 cursor-pointer items-center gap-1 rounded-sm text-xs leading-5 text-muted-foreground underline-offset-2 outline-none transition-colors hover:text-foreground hover:underline focus-visible:text-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+      aria-description={description}
       href={releaseUrl}
       onClick={(event) => {
         event.preventDefault();
         void openDesktopUpdateReleaseNotes(shell, releaseUrl);
       }}
     >
-      {children}
+      <span className="wrap-anywhere">{children}</span>
       <ExternalLinkIcon aria-hidden className="size-3 shrink-0" />
     </a>
   );
@@ -106,9 +109,7 @@ export function SidebarUpdateReleaseNotes({
 }: ReleaseNotesProps & { readonly embedded?: boolean }) {
   const messages = useMessages();
   const version = getDesktopUpdateDownloadedVersion(state);
-  const releasedAt = state.releaseNotes.find(
-    (releaseNote) => releaseNote.version === version,
-  )?.releasedAt;
+  const hasCurrentNote = state.releaseNotes.some((note) => note.version === version);
 
   return (
     <div
@@ -118,24 +119,24 @@ export function SidebarUpdateReleaseNotes({
           "max-h-[calc(var(--available-height)-0.5rem)] w-fit max-w-[min(24rem,calc(100vw-2rem))]",
       )}
     >
-      <div className={cn("shrink-0", !embedded && "px-1")}>
-        <div className="text-sm leading-5 font-medium">
-          {getDesktopUpdateCardTitle(state, messages)}
+      <div className={cn("shrink-0", !embedded && "px-1 pt-1.5")}>
+        <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
+          <div className="text-sm leading-5 font-medium">
+            {getDesktopUpdateCardTitle(state, messages)}
+          </div>
+          {state.releasesBehind ? (
+            <div className="text-xs leading-4 text-muted-foreground tabular-nums">
+              {getDesktopUpdateReleasesBehindLabel(state.releasesBehind, messages)}
+            </div>
+          ) : null}
         </div>
-        {version ? (
-          <div className="mt-0.5 text-xs leading-4 text-muted-foreground">
-            {releasedAt ? `${version} · ${formatReleaseAge(releasedAt, messages)}` : version}
-          </div>
-        ) : null}
-        {state.releasesBehind ? (
-          <div className="mt-0.5 text-xs leading-4 text-muted-foreground tabular-nums">
-            {getDesktopUpdateReleasesBehindLabel(state.releasesBehind, messages)}
-          </div>
+        {version && !hasCurrentNote ? (
+          <div className="mt-0.5 wrap-anywhere text-xs text-muted-foreground">{version}</div>
         ) : null}
       </div>
       <div
         className={cn(
-          "pt-3 pb-1",
+          "pt-2.5 pb-1.5",
           !embedded && "min-h-0 max-h-[min(28rem,calc(100vh-6rem))] overflow-y-auto px-1",
         )}
       >
@@ -159,12 +160,6 @@ function ReleaseHistory({
         const releaseUrl = getDesktopUpdateReleaseUrl(releaseNote.version);
         const omittedItemCount = Math.max(0, releaseNote.totalItems - releaseNote.items.length);
         const hasIntro = releaseNote.intro !== undefined;
-        const linkLabel =
-          releaseNote.stats ??
-          (hasIntro || omittedItemCount === 0
-            ? gt`View release on GitHub`
-            : gt`${plural({ count: omittedItemCount }, { one: part`${{ count: omittedItemCount }} more change on GitHub`, other: part`${{ count: omittedItemCount }} more changes on GitHub` })}`);
-
         const age = releaseNote.releasedAt
           ? formatReleaseAge(releaseNote.releasedAt, messages)
           : null;
@@ -174,50 +169,44 @@ function ReleaseHistory({
             key={releaseNote.version}
             className={timeline ? "relative ms-2 ps-4.5 pb-4 last-of-type:pb-0" : "not-first:mt-4"}
           >
-            {timeline ? (
-              <h3 className="mb-1 flex items-baseline justify-between gap-2 text-xs leading-4 font-medium">
-                {index < state.releaseNotes.length - 1 ? (
-                  <span aria-hidden className="absolute start-0 top-2 -bottom-2 border-s" />
-                ) : null}
-                <span
-                  aria-hidden
-                  className={cn(
-                    "absolute -start-0.75 top-1.25 size-1.5 rounded-full",
-                    current ? "bg-foreground" : "bg-muted-foreground",
-                  )}
-                />
-                <span className="wrap-anywhere">
-                  {current ? getDesktopUpdateCardTitle(state, messages) : releaseNote.version}
+            <h3 className="mb-1 flex items-baseline justify-between gap-2 text-xs leading-5 font-medium">
+              {timeline ? (
+                <>
+                  {index < state.releaseNotes.length - 1 ? (
+                    <span aria-hidden className="absolute start-0 top-2.5 -bottom-2.5 border-s" />
+                  ) : null}
+                  <span
+                    aria-hidden
+                    className={cn(
+                      "absolute -start-0.75 top-1.75 size-1.5 rounded-full",
+                      current ? "bg-foreground" : "bg-muted-foreground",
+                    )}
+                  />
+                </>
+              ) : null}
+              {releaseUrl ? (
+                <ReleaseLink
+                  releaseUrl={releaseUrl}
+                  shell={shell}
+                  description={gt`View release on GitHub`}
+                >
+                  {releaseNote.version}
+                </ReleaseLink>
+              ) : (
+                <span className="wrap-anywhere">{releaseNote.version}</span>
+              )}
+              {age ? (
+                <span className="shrink-0 font-normal text-muted-foreground tabular-nums">
+                  {age}
                 </span>
-                {age ? (
-                  <span className="shrink-0 font-normal text-muted-foreground tabular-nums">
-                    {age}
-                  </span>
-                ) : null}
-              </h3>
-            ) : hasIntro ? (
-              !current && (
-                <h3 className="mb-1 text-xs leading-4 font-medium text-muted-foreground">
-                  {age ? `${releaseNote.version} · ${age}` : releaseNote.version}
-                </h3>
-              )
-            ) : (
-              <h3 className="text-foreground text-xs leading-4 font-semibold">
-                {index === 0 ? (
-                  <T>What's changed</T>
-                ) : (
-                  <T>
-                    Changes in <Var>{releaseNote.version}</Var>
-                  </T>
-                )}
-              </h3>
-            )}
+              ) : null}
+            </h3>
             {hasIntro ? (
               <p className="wrap-anywhere text-xs leading-5 text-popover-foreground">
                 {releaseNote.intro}
               </p>
             ) : (
-              <ul className="mt-2 space-y-1.5 pl-4 text-xs leading-5 text-popover-foreground/90">
+              <ul className="space-y-1.5 ps-4 text-xs leading-5 text-popover-foreground/90">
                 {keyReleaseNoteItems(releaseNote.items).map(({ item, key }) => (
                   <li className="list-disc wrap-anywhere" key={key}>
                     {item}
@@ -225,10 +214,12 @@ function ReleaseHistory({
                 ))}
               </ul>
             )}
-            {releaseUrl ? (
-              <ReleaseLink releaseUrl={releaseUrl} shell={shell}>
-                {linkLabel}
-              </ReleaseLink>
+            {releaseUrl && !hasIntro && omittedItemCount > 0 ? (
+              <div className="mt-1">
+                <ReleaseLink releaseUrl={releaseUrl} shell={shell}>
+                  {gt`${plural({ count: omittedItemCount }, { one: part`${{ count: omittedItemCount }} more change on GitHub`, other: part`${{ count: omittedItemCount }} more changes on GitHub` })}`}
+                </ReleaseLink>
+              </div>
             ) : null}
           </section>
         );

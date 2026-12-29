@@ -11566,7 +11566,6 @@
   "bc16a7ddd4f105fc": [["count", "plural", { "one": [["count"], " weitere Änderung auf GitHub"], "other": [["count"], " weitere Änderungen auf GitHub"] }]],
   "384b3b4e3537cfde": [["count", "plural", { "one": [["count"], " älteres Release auf GitHub"], "other": [["count"], " ältere Releases auf GitHub"] }]],
   "bf9b64067962d8fa": "Was ist neu",
-  "bfb881c6040ecffa": ["Änderungen in ", { "i": 1, "v": "v" }],
   "bd552766bcbbe3b3": "Desktop-App",
   "090e7070ddac5217": "Suche nach Updates…",
   "d34613bf880c6c24": "Nichts zu aktualisieren",
