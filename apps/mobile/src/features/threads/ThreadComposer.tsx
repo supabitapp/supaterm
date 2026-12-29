@@ -1,5 +1,9 @@
 import { canQueueVoiceMessage } from "@supaterm/client-runtime/thread-outbox";
-import { hasComposerAttachmentImports } from "../../state/composerDraftOperations";
+import { AttachmentUploadStatus } from "./AttachmentUploadStatus";
+import {
+  composerAttachmentImportAtom,
+  hasComposerAttachmentImports,
+} from "../../state/composerDraftOperations";
 import { appAtomRegistry } from "../../state/atom-registry";
 import {
   FORK_UNAVAILABLE,
@@ -417,13 +421,15 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
     props.environmentId,
     AuthOrchestrationOperateScope,
   );
+  const importingAttachments = useAtomValue(composerAttachmentImportAtom(composerDraftKey));
   const uploadStates = useAtomValue(composerAttachmentUploadsAtom);
   const stripAttachments = composerStripAttachments(
     draftAttachments,
     (attachment) => uploadStates[composerAttachmentUploadKey(props.environmentId, attachment.id)],
   );
+  const uploadConnected = props.connectionState === "connected" && props.serverConfig !== null;
   const attachmentsUploading =
-    props.connectionState === "connected" &&
+    uploadConnected &&
     composerAttachmentsStillUploading({
       environmentId: props.environmentId,
       attachments: draftAttachments,
@@ -642,6 +648,11 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
   });
   const { pendingImages: pendingNativeImageCount, pendingText: pendingPastedTextAttachmentCount } =
     nativePasteSubmit;
+  const preparingAttachments =
+    importingAttachments || pendingNativeImageCount > 0 || pendingPastedTextAttachmentCount > 0;
+  const showAttachmentStatus =
+    preparingAttachments ||
+    (draftAttachments.length > 0 && (!uploadConnected || (attachmentsUploading && !operateDenied)));
   const sendBlockedReason =
     (queuedEdit?.saving === true ? gt`Saving…` : null) ??
     props.sendBlockedReason ??
@@ -1059,6 +1070,14 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
                 {attachmentBlockReason}
               </Text>
             </View>
+          ) : showAttachmentStatus ? (
+            <AttachmentUploadStatus
+              environmentId={props.environmentId}
+              connected={uploadConnected}
+              draftKey={composerDraftKey}
+              attachments={draftAttachments}
+              preparing={preparingAttachments}
+            />
           ) : null}
           {isExpanded && queuedEdit !== null && queuedEditAttachments.length > 0 ? (
             <Animated.View

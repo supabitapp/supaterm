@@ -3,6 +3,8 @@ import {
   beginAttachmentAddition,
   endAttachmentAddition,
 } from "@supaterm/client-runtime/state/attachments";
+import * as Atom from "effect/reactivity/Atom";
+import { appAtomRegistry } from "./atom-registry";
 
 interface ComposerDraftOperation {
   readonly controller: AbortController;
@@ -13,10 +15,16 @@ interface ComposerDraftOperation {
 
 const operationsByDraftKey = new Map<string, Set<ComposerDraftOperation>>();
 
+export const composerAttachmentImportAtom = Atom.family((draftKey: string) =>
+  Atom.make(() => hasComposerAttachmentImports(draftKey)),
+);
+
 function addOperation(operation: ComposerDraftOperation): void {
   const operations = operationsByDraftKey.get(operation.draftKey) ?? new Set();
   operations.add(operation);
   operationsByDraftKey.set(operation.draftKey, operations);
+  if (operation.importsAttachments)
+    appAtomRegistry.refresh(composerAttachmentImportAtom(operation.draftKey));
 }
 
 function removeOperation(operation: ComposerDraftOperation): void {
@@ -24,6 +32,8 @@ function removeOperation(operation: ComposerDraftOperation): void {
   if (operations?.delete(operation) && operations.size === 0) {
     operationsByDraftKey.delete(operation.draftKey);
   }
+  if (operation.importsAttachments)
+    appAtomRegistry.refresh(composerAttachmentImportAtom(operation.draftKey));
 }
 
 export function hasComposerDraftOperations(draftKey: string): boolean {
@@ -62,6 +72,7 @@ export function startComposerDraftOperation(draftKey: string): {
     draftKey: () => operation.draftKey,
     startAttachmentImport: () => {
       operation.importsAttachments = true;
+      appAtomRegistry.refresh(composerAttachmentImportAtom(operation.draftKey));
     },
   };
 }
@@ -86,6 +97,7 @@ export function abortComposerDraftOperations(draftKey: string): void {
   const operations = operationsByDraftKey.get(draftKey);
   if (!operations) return;
   operationsByDraftKey.delete(draftKey);
+  appAtomRegistry.refresh(composerAttachmentImportAtom(draftKey));
   for (const { controller } of operations) controller.abort();
 }
 

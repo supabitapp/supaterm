@@ -3176,8 +3176,21 @@ function renderFeedEntry(
                   ·
                 </Text>
               ) : null}
-              {waiting && waiting.failure === undefined ? (
-                <PendingMessageNotice message={waiting} />
+              {pending && pending.failure === undefined ? (
+                <PendingMessageNotice
+                  message={pending}
+                  dispatchLabel={
+                    !dispatching
+                      ? undefined
+                      : entry.id === props.pendingActivityMessageId
+                        ? props.formatMessageTime(message.createdAt)
+                        : props.resolve(
+                            entry.id === props.slowMessageId
+                              ? deliveryNotice.slow.label
+                              : msg("Sending…"),
+                          )
+                  }
+                />
               ) : (
                 <Text
                   className={cn(
@@ -3189,13 +3202,7 @@ function renderFeedEntry(
                     ? props.resolve(
                         pending.unconfirmed ? deliveryNotice.unconfirmed.label : msg("Not sent"),
                       )
-                    : dispatching && entry.id !== props.pendingActivityMessageId
-                      ? props.resolve(
-                          entry.id === props.slowMessageId
-                            ? deliveryNotice.slow.label
-                            : msg("Sending…"),
-                        )
-                      : props.formatMessageTime(message.createdAt)}
+                    : props.formatMessageTime(message.createdAt)}
                 </Text>
               )}
               {waiting ? (
