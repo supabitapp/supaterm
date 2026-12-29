@@ -4,7 +4,6 @@ import { useState } from "react";
 
 import { textDirection } from "~/textDirection";
 import { cn } from "../../lib/utils";
-import { formatDuration } from "@supaterm/shared/orchestrationTimingCopy";
 import { type TaskListPlan } from "../../session-logic";
 import { Button } from "../ui/button";
 import { ScrollArea } from "../ui/scroll-area";
@@ -127,11 +126,6 @@ export function ThreadDetailsTasks({
                   <span className="sr-only">{m(PLAN_STEP_STATUS_LABEL[step.status])}: </span>
                   {step.text}
                 </span>
-                {step.durationMs !== undefined ? (
-                  <span className="shrink-0 text-2xs text-muted-foreground tabular-nums">
-                    {formatDuration(step.durationMs, m)}
-                  </span>
-                ) : null}
               </li>
             );
           })}
