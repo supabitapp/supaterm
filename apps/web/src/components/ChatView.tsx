@@ -1049,6 +1049,7 @@ function ChatViewContent(props: ChatViewProps) {
   const isRevertingCheckpoint = useComposerDraftStore((store) =>
     store.rewindingThreadKeys.has(routeThreadKey),
   );
+  const rewindStatus = isRevertingCheckpoint ? gt`Rewinding conversation` : null;
 
   const [workspaceFileDragScope, setWorkspaceFileDragScope] = useState({ draftId, routeThreadKey });
   if (
@@ -4422,6 +4423,7 @@ function ChatViewContent(props: ChatViewProps) {
               <ChatBannerLane
                 environmentId={activeThread.environmentId}
                 routeThreadKey={routeThreadKey}
+                rewindStatus={rewindStatus}
                 providerStatus={visibleProviderStatus}
                 providerStatusDismissalKey={providerStatusDismissalKey}
                 onOpenProviderSetup={openProviderSetupStable}
@@ -4710,8 +4712,8 @@ function ChatViewContent(props: ChatViewProps) {
                                       ? null
                                       : isEnvironmentChanging
                                         ? gt`Preparing machine`
-                                        : isRevertingCheckpoint
-                                          ? gt`Rewinding conversation`
+                                        : rewindStatus !== null
+                                          ? rewindStatus
                                           : feedbackUploading
                                             ? gt`Sending feedback`
                                             : threadDetailLoading && !activeEnvironmentUnavailable
