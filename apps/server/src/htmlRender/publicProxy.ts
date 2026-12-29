@@ -141,7 +141,7 @@ const readRequest = (data: Buffer) => {
 };
 
 /** Covers requests Chrome's Local Network Access misses, including speculation prefetches. */
-export const publicProxy = Effect.gen(function* () {
+export const publicProxy = Effect.fnUntraced(function* (offline = false) {
   const networkInterfaces = yield* HostProcess.NetworkInterfaces;
   return yield* Effect.acquireRelease(
     Effect.callback<
@@ -181,6 +181,7 @@ export const publicProxy = Effect.gen(function* () {
           if (request === undefined || request.command !== 1 || request.port === 0) {
             return refuse(client, 7);
           }
+          if (offline) return refuse(client, 2);
           const early: Array<Buffer> = [request.rest];
           let earlyBytes = request.rest.length;
           const holdEarly = (chunk: Buffer) => {

@@ -5,7 +5,7 @@ import { environmentShell } from "./shell";
 import { serverEnvironment } from "./server";
 import { environmentThreadDetails } from "./threads";
 
-export const threadArtifactsAtom = createThreadArtifacts(
+export const { threadArtifactsAtom, artifactThumbnailAtom } = createThreadArtifacts(
   connectionAtomRuntime,
   environmentThreadDetails,
   serverEnvironment.configValueAtom,
