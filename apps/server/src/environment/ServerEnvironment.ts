@@ -219,7 +219,7 @@ const make = Effect.fn("ServerEnvironment.make")(function* <R>(
 
   const signingChanged =
     serverSelfUpdate === "boot-service" &&
-    (yield* macServiceSigningChanged(serverConfig.baseDir, packageJson.version));
+    (yield* macServiceSigningChanged(serverConfig.baseDir, packageJson.version, "record"));
   const databaseMigration = databaseMigrationHead(serverConfig.dbPath);
   const windowsDrivePaths = yield* opensWindowsDrivePaths();
   const baseDescriptor: Omit<ExecutionEnvironmentDescriptor, "label" | "platform"> = {

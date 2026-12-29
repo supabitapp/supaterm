@@ -354,6 +354,13 @@ const serviceStatusCommand = Command.make("status", {
             status.installedVersion ?? packageJson.version,
           ]),
         };
+        const signingChanged =
+          status.otherBaseDir === undefined &&
+          status.installedBaseDir !== undefined &&
+          status.installedVersion !== undefined &&
+          (yield* macServiceSigningChanged(status.installedBaseDir, status.installedVersion).pipe(
+            Effect.provide(ProcessRunner.layer),
+          ));
         if (flags.json) {
           return yield* printJson({
             supported: status.supported,
@@ -361,6 +368,7 @@ const serviceStatusCommand = Command.make("status", {
             current: status.current,
             cliVersion: packageJson.version,
             installedVersion: status.installedVersion ?? null,
+            macServiceSigningChanged: signingChanged,
             otherBaseDir: status.otherBaseDir ?? null,
             unitPath: status.unitPath,
             logPath: status.otherBaseDir === undefined ? status.logPath : null,
@@ -379,12 +387,7 @@ const serviceStatusCommand = Command.make("status", {
           });
         }
         yield* Console.log(formatServiceStatus(status, packageJson.version, commands, protection));
-        if (
-          status.otherBaseDir === undefined &&
-          status.installedBaseDir &&
-          status.installedVersion &&
-          (yield* macServiceSigningChanged(status.installedBaseDir, status.installedVersion))
-        ) {
+        if (signingChanged) {
           yield* Console.log(
             `  If the service had Full Disk Access on this Mac, grant it again even if the switch is on.\n  ${MAC_SERVICE_DISK_ACCESS_URL}`,
           );

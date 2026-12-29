@@ -59,7 +59,7 @@ On macOS and Windows, installing over SSH while nobody is logged in can fail at 
 
 The Mac signing identity changed in Supaterm 27.1.8. If you granted the background service Full Disk Access before this update, grant it again on the Mac running the service. The switch can still look on. Turning it off and back on won't restore access.
 
-If you update on the Mac itself, the service loses access right away. If you update remotely from the app, you might only notice the problem the next time the service restarts or the Mac reboots.
+If you update on the Mac itself and restart the service, it loses access right away. If you postpone the restart or update remotely from the app, access can keep working until the service restarts or the Mac reboots. Grant access again before restarting, even if you didn't see a warning on an older installation.
 
 1. Open **System Settings → Privacy & Security → Full Disk Access**.
 2. Select the old `supaterm` entry, click **−**, and confirm removal. Skip this step if there's no entry.
@@ -71,7 +71,7 @@ If you update on the Mac itself, the service loses access right away. If you upd
 
 4. In **Full Disk Access**, click **+**. Press **Command-Shift-G** in the file picker, paste the path, and press **Return**. Add `supaterm` and allow access.
 
-If you updated remotely and the service hasn't restarted yet, wait for running turns and terminals to finish, then run `supaterm service restart` on the Mac. Retry the command that failed.
+If the service hasn't restarted since the update, wait for running turns and terminals to finish, then run `supaterm service restart` on the Mac. If it already restarted, retry the command that failed. You don't need to restart it again.
 
 The [desktop app](./browser-import.md#restore-full-disk-access-for-the-mac-app) has its own Full Disk Access entry.
 
