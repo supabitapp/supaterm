@@ -437,20 +437,20 @@ it("shows the matching child agent details and refreshes them when the agent set
 
   state.projection = {
     ...projection,
-    subagents: Array.from({ length: 8 }, (_, index) => ({
+    subagents: Array.from({ length: 13 }, (_, index) => ({
       ...agent,
       id: `old-agent-${index}`,
       childThreadId: `old-child-${index}`,
-      status: index === 7 ? "failed" : "completed",
+      status: index === 12 ? "failed" : "completed",
       title: `Old agent ${index}`,
-      result: index === 7 ? "Earlier build failed" : "Done",
+      result: index === 12 ? "Earlier build failed" : "Done",
       completedAt: DateTime.makeUnsafe("2026-09-16T12:02:15Z"),
     })),
   };
   await update();
   expect(text()).toContain("1 failed");
-  expect(text()).toContain("Previous agents (8)");
-  expect(text()).toContain("Old agent 7");
+  expect(text()).toContain("Previous agents (13)");
+  expect(buttons().some((button) => button.textContent?.startsWith("Show "))).toBe(false);
 
   state.projection = {
     ...projection,

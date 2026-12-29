@@ -103,14 +103,6 @@ import type { MessageResolver } from "../../i18n/messages";
 const THREAD_LINEAGE_INITIAL_COUNT = 6;
 const THREAD_LINEAGE_PAGE_COUNT = 12;
 
-function resolveThreadLineageWindow<Row>(
-  rows: ReadonlyArray<Row>,
-  visibleCount: number,
-): { readonly visibleRows: ReadonlyArray<Row>; readonly hiddenCount: number } {
-  const visibleRows = rows.slice(0, visibleCount);
-  return { visibleRows, hiddenCount: rows.length - visibleRows.length };
-}
-
 function ThreadLineageRowList(props: {
   readonly label?: string;
   readonly hiddenCount: number;
@@ -142,10 +134,10 @@ function ThreadLineageRowList(props: {
             : undefined
         }
         className={cn(
-          "m-0 list-none overflow-y-auto p-0 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/70 has-data-workflow-expanded:max-h-[min(28rem,55dvh)]",
+          "m-0 list-none overflow-y-auto p-0 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/70",
           props.loadOnScroll
             ? "max-h-36 pointer-coarse:max-h-66"
-            : "max-h-[13.5rem] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden",
+            : "max-h-[13.5rem] [scrollbar-width:none] has-data-workflow-expanded:max-h-[min(28rem,55dvh)] [&::-webkit-scrollbar]:hidden",
         )}
       >
         {props.children}
@@ -192,7 +184,7 @@ function ThreadLineageGroup(props: {
     props.loadOnScroll ? THREAD_LINEAGE_PAGE_COUNT : THREAD_LINEAGE_INITIAL_COUNT,
   );
   const panelId = useId();
-  const { visibleRows, hiddenCount } = resolveThreadLineageWindow(props.rows, visibleCount);
+  const visibleRows = props.rows.slice(0, visibleCount);
   const count = props.rows.length + (props.pendingCount ?? 0);
   const label = props.runningCount
     ? gt`${{ label: props.label }} · ${{ runningCount: props.runningCount }} running`
@@ -232,7 +224,7 @@ function ThreadLineageGroup(props: {
         <ThreadLineageRowList
           label={props.label}
           loadOnScroll={props.loadOnScroll}
-          hiddenCount={hiddenCount}
+          hiddenCount={props.rows.length - visibleRows.length}
           onShowMore={() => setVisibleCount((count) => count + THREAD_LINEAGE_PAGE_COUNT)}
         >
           {props.children(visibleRows)}
