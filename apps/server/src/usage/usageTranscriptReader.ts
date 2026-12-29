@@ -393,17 +393,6 @@ async function decodeZstdChunks(
   }
 }
 
-/** Reuses one buffer, so a chunk is only valid until the next one is requested. */
-async function* readChunks(handle: NodeFSP.FileHandle, start: number): AsyncGenerator<Buffer> {
-  const buffer = Buffer.allocUnsafe(READ_CHUNK_BYTES);
-  for (let position = start; ;) {
-    const { bytesRead } = await handle.read(buffer, 0, buffer.length, position);
-    if (bytesRead === 0) return;
-    position += bytesRead;
-    yield buffer.subarray(0, bytesRead);
-  }
-}
-
 const QUOTE = 0x22;
 const UNDERSCORE = 0x5f;
 const PROBE_MIN_LINE_BYTES = 512;
@@ -498,12 +487,17 @@ export async function readTranscriptRecords<State>(
   filePath: string,
   format: TranscriptUsageFormat<State>,
   resumeFrom?: TranscriptParsePosition,
-  options?: { readonly streamingThresholdBytes?: number; readonly signal?: AbortSignal },
+  options?: {
+    readonly streamingThresholdBytes?: number;
+    readonly signal?: AbortSignal;
+    readonly bufferPool?: Buffer[];
+  },
 ): Promise<TranscriptParseResult | null> {
   const signal = options?.signal;
   if (signal?.aborted) return null;
   const streamingThresholdBytes = options?.streamingThresholdBytes ?? STREAMING_THRESHOLD_BYTES;
   const compressed = filePath.endsWith(".jsonl.zst");
+
   let handle: NodeFSP.FileHandle;
   try {
     handle = await NodeFSP.open(filePath, "r");
@@ -511,6 +505,7 @@ export async function readTranscriptRecords<State>(
     return null;
   }
 
+  let buffer = options?.bufferPool?.pop() ?? Buffer.allocUnsafe(READ_CHUNK_BYTES);
   try {
     const codec = format.state;
     const { decodeState, encodeState, mightCarryUsage, selectPath } = formatHelpersFor(format);
@@ -552,15 +547,25 @@ export async function readTranscriptRecords<State>(
     const records: UsageRecord[] = [];
     let resumeOffset = start;
     let scanOffset = start;
-    let pendingChunks: Buffer[] = [];
     let pendingBytes = 0;
     let streaming: ReturnType<typeof createTranscriptJsonReader> | undefined;
     let decoder: NodeStringDecoder.StringDecoder | undefined;
 
+    const reserve = (bytes: number) => {
+      const needed = pendingBytes + bytes;
+      if (needed <= buffer.length) return;
+      const capacity = Math.min(
+        streamingThresholdBytes + READ_CHUNK_BYTES,
+        Math.max(needed, buffer.length * 2),
+      );
+      const larger = Buffer.allocUnsafe(capacity);
+      larger.set(buffer.subarray(0, pendingBytes));
+      buffer = larger;
+    };
     const append = (segment: Buffer) => {
       if (!streaming && pendingBytes + segment.length <= streamingThresholdBytes) {
-        // Copy: the next read overwrites the chunk this segment points into.
-        if (segment.length > 0) pendingChunks.push(Buffer.from(segment));
+        reserve(segment.length);
+        buffer.set(segment, pendingBytes);
         pendingBytes += segment.length;
         return;
       }
@@ -568,8 +573,10 @@ export async function readTranscriptRecords<State>(
         // Usage has no import-history budget; retain selected fields regardless of surrounding tool payload size.
         streaming = createTranscriptJsonReader(() => {}, selectPath, { maxDepth: Infinity });
         decoder = new NodeStringDecoder.StringDecoder("utf8");
-        for (const pending of pendingChunks) streaming.write(decoder.write(pending));
-        pendingChunks = [];
+        for (let offset = 0; offset < pendingBytes; offset += READ_CHUNK_BYTES) {
+          const end = Math.min(offset + READ_CHUNK_BYTES, pendingBytes);
+          streaming.write(decoder.write(buffer.subarray(offset, end)));
+        }
         pendingBytes = 0;
       }
       streaming.write(decoder!.write(segment));
@@ -580,13 +587,8 @@ export async function readTranscriptRecords<State>(
         const projected = streaming.finish();
         for (const record of format.parseProjected(projected, lineState)) out.push(record);
       } else if (pendingBytes > 0) {
-        const line =
-          pendingChunks.length === 1
-            ? pendingChunks[0]!
-            : Buffer.concat(pendingChunks, pendingBytes);
-        parseLine(line, lineState, out);
+        parseLine(buffer.subarray(0, pendingBytes), lineState, out);
       }
-      pendingChunks = [];
       pendingBytes = 0;
       streaming = undefined;
       decoder = undefined;
@@ -614,7 +616,14 @@ export async function readTranscriptRecords<State>(
     if (compressed) {
       await decodeZstdChunks(handle, Number(stats.size), consume, signal);
     } else {
-      for await (const chunk of readChunks(handle, start)) consume(chunk);
+      for (let position = start; ;) {
+        reserve(READ_CHUNK_BYTES);
+        const offset = pendingBytes;
+        const { bytesRead } = await handle.read(buffer, offset, READ_CHUNK_BYTES, position);
+        if (bytesRead === 0) break;
+        consume(buffer.subarray(offset, offset + bytesRead));
+        position += bytesRead;
+      }
     }
 
     // Parse unfinished tails against copied state so the next scan can replay from resumeOffset.
@@ -648,6 +657,7 @@ export async function readTranscriptRecords<State>(
   } catch {
     return null;
   } finally {
+    options?.bufferPool?.push(buffer);
     await handle.close().catch(() => undefined);
   }
 }
