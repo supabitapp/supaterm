@@ -27,13 +27,15 @@ import { useNavigate } from "@tanstack/react-router";
 import { T, useGT, useMessages, plural, part } from "gt-react";
 import {
   ArrowRightLeftIcon,
+  BotIcon,
   CalendarClockIcon,
-  ChevronDownIcon,
   CircleCheckIcon,
   CircleStopIcon,
   ClockIcon,
   EllipsisIcon,
+  MessageSquareIcon,
   TriangleAlertIcon,
+  XIcon,
 } from "@supaterm/icons";
 import { memo, useRef, useState, type ReactNode } from "react";
 
@@ -100,12 +102,16 @@ export const SidebarHostPressureWarning = memo(function SidebarHostPressureWarni
   const hide = (choice: HostPressureHide) =>
     setDismissals((current) => hideHostPressure(current, strained, choice, Date.now()));
   const canHideUntilClear = canHideHostPressureUntilClear(strained);
+  const dismissLabel = <T>Dismiss notice</T>;
   const dismissMenu = (
     <Menu>
-      <MenuTrigger render={<Button variant="secondary" size="xs-multiline" />}>
-        <T>Dismiss notice</T>
-        <ChevronDownIcon />
-      </MenuTrigger>
+      <SharedTooltipTrigger
+        label={dismissLabel}
+        render={<MenuTrigger render={<Button variant="ghost-muted" size="icon-sm" />} />}
+      >
+        <XIcon />
+        <span className="sr-only">{dismissLabel}</span>
+      </SharedTooltipTrigger>
       <MenuPopup align="end">
         {canHideUntilClear ? (
           <MenuItem onClick={() => hide("untilClear")}>
@@ -154,7 +160,7 @@ export const SidebarHostPressureWarning = memo(function SidebarHostPressureWarni
           padding="compact"
           width="md"
         >
-          <div className="flex flex-col gap-3">
+          <div className="flex flex-col gap-2 [&>ul]:border-t [&>ul]:border-border/60">
             {kinds.map((kind, index) => (
               <PressureNotice
                 key={kind}
@@ -197,10 +203,10 @@ function PressureNotice({
         <TriangleAlertIcon className="size-4 shrink-0 text-warning-foreground" />
         <div className="min-w-0 flex-1">
           <PopoverTitle>
-            <span className="wrap-anywhere leading-4">{title}</span>
+            <span className="block text-balance wrap-anywhere leading-4">{title}</span>
           </PopoverTitle>
         </div>
-        {action && <div className="grid max-w-1/2">{action}</div>}
+        {action && <div className="-me-1 flex">{action}</div>}
       </div>
       {explanation === null ? null : (
         <p className="mt-1 ps-6 text-xs text-pretty text-muted-foreground">{m(explanation)}</p>
@@ -220,7 +226,7 @@ function MachinesDetails({
   return (
     <div className="flex flex-col gap-2">
       {strained.map((entry) => (
-        <section key={entry.environmentId}>
+        <section key={entry.environmentId} className="border-t border-border/60 pt-2">
           <div className="flex items-center gap-2 text-xs font-semibold">
             <EnvironmentMachineIcon
               kind={entry.machine}
@@ -228,14 +234,12 @@ function MachinesDetails({
             />
             <span className="wrap-anywhere">{entry.label}</span>
           </div>
-          <div className="ps-6">
-            {showKinds ? (
-              <p className="text-xs text-muted-foreground">
-                {entry.kinds.map((kind) => m(hostPressureTitle(kind, null))).join(" · ")}
-              </p>
-            ) : null}
-            <AgentList environmentId={entry.environmentId} pressure={entry.pressure} />
-          </div>
+          {showKinds ? (
+            <p className="ps-6 text-xs text-muted-foreground">
+              {entry.kinds.map((kind) => m(hostPressureTitle(kind, null))).join(" · ")}
+            </p>
+          ) : null}
+          <AgentList environmentId={entry.environmentId} pressure={entry.pressure} />
         </section>
       ))}
     </div>
@@ -250,21 +254,24 @@ function AgentList(props: {
   const rankedBy = hostPressureRanking(props.pressure);
   if (props.pressure.heaviestAgents.length === 0) return null;
   return (
-    <ul className="grid grid-cols-[minmax(0,1fr)_auto_1.75rem] gap-y-0.5 sm:grid-cols-[minmax(0,1fr)_auto_1.5rem]">
+    <ul className="grid grid-cols-[minmax(0,1fr)_auto_1.75rem] gap-y-0.5 pt-1.5 sm:grid-cols-[minmax(0,1fr)_auto_1.5rem]">
       {props.pressure.heaviestAgents.map((agent, index) => {
         const usage = (
-          <span className="ms-2 text-end whitespace-nowrap text-muted-foreground tabular-nums">
+          <span className="ms-2 text-end font-medium whitespace-nowrap tabular-nums">
             {hostPressureAgentUsage(gt, agent, rankedBy)}
           </span>
         );
         return (
           <li
             key={agent.threadId ?? `${agent.agent}:${index}`}
-            className="col-span-full grid min-h-6 grid-cols-subgrid items-center text-xs"
+            className="col-span-full grid min-h-7 grid-cols-subgrid items-center text-xs"
           >
             {agent.threadId === null ? (
               <>
-                <span className="wrap-anywhere text-muted-foreground">{gt`${{ agent: agent.agent }} (shared)`}</span>
+                <span className="flex items-center gap-2 text-muted-foreground">
+                  <BotIcon className="size-4 shrink-0" />
+                  <span className="wrap-anywhere">{gt`${{ agent: agent.agent }} (shared)`}</span>
+                </span>
                 {usage}
               </>
             ) : (
@@ -312,7 +319,8 @@ function ThreadAgent({
   const [cutOffName, setCutOffName] = useState<string | null>(null);
   return (
     <>
-      <span className="flex min-w-0 [--inline-button-text-align:start] [--inline-button-white-space:normal] *:max-w-full">
+      <span className="grid min-w-0 grid-cols-[auto_minmax(0,1fr)] items-center justify-items-start gap-2 [--inline-button-text-align:start] [--inline-button-white-space:normal] *:max-w-full">
+        <MessageSquareIcon className="size-4 shrink-0 text-muted-foreground" />
         <SharedTooltipTrigger
           label={name}
           disabled={cutOffName !== name}
