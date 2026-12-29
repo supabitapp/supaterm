@@ -4,6 +4,7 @@ import { SecretSourceCheckResult } from "./settingsSecretValue.ts";
 import { OrchestrationSkillsStatus, OrchestrationSkillsError } from "./orchestrationSkills.ts";
 import {
   OrchestrationV2SearchThreadError,
+  ThreadArtifact,
   OrchestrationV2SearchThreadInput,
   OrchestrationV2SearchThreadResult,
   OrchestrationV2SearchThreadsInput,
@@ -2422,6 +2423,13 @@ const WsOrchestrationV2SearchThreadRpc = Rpc.make(ORCHESTRATION_V2_WS_METHODS.se
   error: Schema.Union([OrchestrationV2SearchThreadError, EnvironmentAuthorizationError]),
 });
 
+const WsListThreadArtifactsRpc = Rpc.make(ORCHESTRATION_V2_WS_METHODS.listThreadArtifacts, {
+  payload: Schema.Struct({ threadId: ThreadId }),
+  success: Schema.Array(ThreadArtifact),
+  error: Schema.Union([OrchestrationV2GetThreadProjectionError, EnvironmentAuthorizationError]),
+  stream: true,
+});
+
 const WsOrchestrationV2SearchThreadStreamRpc = Rpc.make(
   ORCHESTRATION_V2_WS_METHODS.searchThreadStream,
   {
@@ -3078,6 +3086,7 @@ export const WsRpcGroup = RpcGroup.make(
   WsOrchestrationV2GetFullThreadDiffRpc,
   WsOrchestrationV2SearchThreadsRpc,
   WsOrchestrationV2SearchThreadRpc,
+  WsListThreadArtifactsRpc,
   WsOrchestrationV2SearchThreadStreamRpc,
   WsOrchestrationV2GetArchivedShellSnapshotRpc,
   WsOrchestrationV2GetThreadFamilyRpc,

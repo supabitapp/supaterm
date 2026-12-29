@@ -1,3 +1,4 @@
+import type { ThreadArtifact } from "@supaterm/contracts/orchestrationV2";
 import { projectComposerContextForProvider } from "@supaterm/shared/composerContextReferences";
 import { graphemeSegmenter } from "@supaterm/shared/graphemes";
 
@@ -695,6 +696,10 @@ export interface OrchestratorV2Shape {
     readonly requestedAt: DateTime.Utc;
     readonly requestedSequence: number;
   }) => Effect.Effect<"applied" | "superseded", OrchestratorV2Error>;
+  readonly listThreadArtifacts: (
+    threadId: ThreadId,
+    attachmentsDir: string,
+  ) => Stream.Stream<ReadonlyArray<ThreadArtifact>, OrchestratorV2Error>;
   readonly searchThreadStream: (
     input: OrchestrationV2SearchThreadInput,
   ) => Stream.Stream<OrchestrationV2SearchThreadResult, OrchestratorV2Error>;
@@ -22144,6 +22149,10 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         }),
       );
     }),
+    listThreadArtifacts: (threadId, attachmentsDir) =>
+      projectionStore
+        .listThreadArtifacts(threadId, attachmentsDir)
+        .pipe(Stream.mapError((cause) => new OrchestratorProjectionError({ threadId, cause }))),
     searchThreadStream: (input) =>
       projectionStore
         .searchThreadStream(input)

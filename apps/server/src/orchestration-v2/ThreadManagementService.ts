@@ -1,3 +1,4 @@
+import type { ThreadArtifact } from "@supaterm/contracts/orchestrationV2";
 import { turnItemUpdateCanEndBackgroundWork } from "@supaterm/shared/orchestrationV2PendingBackgroundWork";
 import {
   CommandId,
@@ -467,6 +468,10 @@ export type ThreadManagementError = typeof ThreadManagementError.Type;
 type ThreadManagementFailure = ThreadManagementError | Orchestrator.OrchestratorV2Error;
 
 export interface ThreadManagementServiceShape {
+  readonly listThreadArtifacts: (
+    threadId: ThreadId,
+    attachmentsDir: string,
+  ) => Stream.Stream<ReadonlyArray<ThreadArtifact>, Orchestrator.OrchestratorV2Error>;
   readonly searchThreadStream: (
     input: OrchestrationV2SearchThreadInput,
   ) => Stream.Stream<OrchestrationV2SearchThreadResult, Orchestrator.OrchestratorV2Error>;
@@ -2743,6 +2748,7 @@ const make = Effect.gen(function* () {
   });
 
   return ThreadManagementService.of({
+    listThreadArtifacts: orchestrator.listThreadArtifacts,
     searchThreadStream: orchestrator.searchThreadStream,
     searchThread: orchestrator.searchThread,
     dispatch,

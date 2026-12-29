@@ -83,6 +83,7 @@ export interface EnvironmentShellState {
     };
     readonly synchronizedSession?: RpcSession;
   };
+  readonly artifactChanges?: ReadonlyMap<ThreadId, number>;
   /** Sequences of the thread removals applied since the latest authoritative snapshot. */
   readonly removedAt: ReadonlyMap<ThreadId, number>;
 }
@@ -455,6 +456,7 @@ export const makeEnvironmentShellState = Effect.fn("EnvironmentShellState.make")
         const appliedSequence = applied.snapshot.snapshotSequence;
         let sequence = next.snapshot.value.snapshotSequence;
         let removedAt: Map<ThreadId, number> | undefined;
+        let artifactChanges: Map<ThreadId, number> | undefined;
         for (const delta of deltas) {
           if (delta.sequence <= sequence || delta.sequence > appliedSequence) continue;
           switch (delta.kind) {
@@ -482,6 +484,24 @@ export const makeEnvironmentShellState = Effect.fn("EnvironmentShellState.make")
               }
               break;
             case "cursor":
+              if (delta.artifactThreadIds) {
+                artifactChanges ??= new Map(next.artifactChanges);
+                for (const threadId of delta.artifactThreadIds) {
+                  let id: ThreadId | null = threadId;
+                  while (id && artifactChanges.get(id) !== delta.sequence) {
+                    artifactChanges.delete(id);
+                    artifactChanges.set(id, delta.sequence);
+                    const row = applied.snapshot.threads.find((t) => t.id === id);
+                    id =
+                      row?.lineage.relationshipToParent === "subagent"
+                        ? row.lineage.parentThreadId
+                        : null;
+                  }
+                }
+                while (artifactChanges.size > 128)
+                  artifactChanges.delete(artifactChanges.keys().next().value!);
+              }
+              break;
             case "project.updated":
             case "project.removed":
               break;
@@ -492,6 +512,7 @@ export const makeEnvironmentShellState = Effect.fn("EnvironmentShellState.make")
         }
         next = {
           ...next,
+          ...(artifactChanges ? { artifactChanges } : {}),
           removedAt: removedAt ?? next.removedAt,
           snapshot: Option.some(applied.snapshot),
           status: waiting ? "synchronizing" : "live",
@@ -1138,6 +1159,7 @@ export const makeEnvironmentShellState = Effect.fn("EnvironmentShellState.make")
           compactShell: true as const,
           compactIds: true as const,
           acceptShellDeltas: true as const,
+          acceptArtifactChanges: true as const,
         };
         if (Option.isNone(current.snapshot) || !(resumingHeldRows || loaded?.kind === "snapshot")) {
           return { ...omission, requestCompletionMarker: true as const };

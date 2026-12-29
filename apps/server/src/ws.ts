@@ -1,3 +1,4 @@
+import { mayAddThreadArtifact } from "@supaterm/shared/toolOutput";
 import * as RelayAccess from "./relay/RelayAccess.ts";
 import * as OrchestrationSkills from "./provider/OrchestrationSkills.ts";
 import {
@@ -1797,6 +1798,7 @@ export const subscribeOrchestrationV2Shell = Effect.fn("ws.orchestrationV2.subsc
     readonly compactShell?: boolean;
     readonly compactIds?: boolean;
     readonly acceptShellDeltas?: boolean;
+    readonly acceptArtifactChanges?: boolean;
   }) {
     const sql = yield* SqlClient.SqlClient;
     const threadManagement = yield* ThreadManagementService.ThreadManagementService;
@@ -1805,8 +1807,19 @@ export const subscribeOrchestrationV2Shell = Effect.fn("ws.orchestrationV2.subsc
     const projectService = yield* ProjectService.ProjectService;
     const projectEnrichment = yield* ProjectEnrichmentService.ProjectEnrichmentService;
     let subagentThreadIds = new Set<string>();
-    const filterSubagentTranscript = (stored: ApplicationStoredEvent) =>
-      shouldPublishShellApplicationEvent(stored, subagentThreadIds);
+    const artifactEvents = new WeakSet<ApplicationStoredEvent>();
+    const filterSubagentTranscript = (stored: ApplicationStoredEvent) => {
+      if (shouldPublishShellApplicationEvent(stored, subagentThreadIds)) return true;
+      if (
+        !input.acceptArtifactChanges ||
+        "aggregateKind" in stored ||
+        stored.event.type !== "turn-item.updated" ||
+        !mayAddThreadArtifact(stored.event.payload)
+      )
+        return false;
+      artifactEvents.add(stored);
+      return true;
+    };
 
     const enrichmentChanges = yield* projectEnrichment.subscribeChanges;
     const loadProjectMetadataSnapshot = Effect.fn("ws.orchestrationV2.loadProjectMetadataSnapshot")(
@@ -1936,7 +1949,21 @@ export const subscribeOrchestrationV2Shell = Effect.fn("ws.orchestrationV2.subsc
     const toShellStream = <E, R>(stream: Stream.Stream<ChangedApplicationAggregate, E, R>) =>
       stream.pipe(
         Stream.groupedWithin(SHELL_EVENT_BATCH_SIZE, Duration.millis(50)),
-        Stream.mapEffect((events) => projectShellItems(Array.from(events))),
+        Stream.mapEffect((events) => {
+          const batch = Array.from(events);
+          const artifacts = batch.filter((event) => "artifactOnly" in event);
+          if (!artifacts.length) return projectShellItems(batch);
+          const marker = {
+            kind: "cursor" as const,
+            sequence: artifacts.at(-1)!.sequence,
+            artifactThreadIds: Array.from(
+              new Set(artifacts.map((event) => ThreadId.make(event.aggregateId))),
+            ),
+          };
+          return projectShellItems(batch.filter((event) => !("artifactOnly" in event))).pipe(
+            Effect.map((items) => [...items, marker].sort((a, b) => a.sequence - b.sequence)),
+          );
+        }),
         Stream.flatMap(Stream.fromIterable),
       );
 
@@ -1945,7 +1972,10 @@ export const subscribeOrchestrationV2Shell = Effect.fn("ws.orchestrationV2.subsc
         toShellStream(
           applicationEvents.streamProjectedApplicationEvents({
             afterSequence,
-            project: projectLiveShellEvent,
+            project: (event) =>
+              artifactEvents.has(event)
+                ? { ...projectLiveShellEvent(event), artifactOnly: true as const }
+                : projectLiveShellEvent(event),
             filter: filterSubagentTranscript,
           }),
         ),
@@ -3675,6 +3705,17 @@ export const layerWsRpc = (
             resolveSearchThreadInput(input).pipe(
               Effect.flatMap((resolved) => threadManagement.searchThread(resolved)),
               Effect.mapError((cause) => new OrchestrationV2SearchThreadError({ cause })),
+            ),
+          [ORCHESTRATION_V2_WS_METHODS.listThreadArtifacts]: ({ threadId }) =>
+            threadManagement.listThreadArtifacts(threadId, config.attachmentsDir).pipe(
+              Stream.mapError(
+                (cause) =>
+                  new OrchestrationV2GetThreadProjectionError({
+                    threadId,
+                    message: "Could not read thread artifacts.",
+                    cause,
+                  }),
+              ),
             ),
           [ORCHESTRATION_V2_WS_METHODS.searchThreadStream]: (input) =>
             Stream.unwrap(

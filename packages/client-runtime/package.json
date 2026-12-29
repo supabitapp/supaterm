@@ -152,6 +152,7 @@
     "./state/models": "./src/state/models.ts",
     "./state/thread-stream": "./src/state/threadStream.ts",
     "./state/thread-timing": "./src/state/threadTiming.ts",
+    "./state/threadArtifacts": "./src/state/threadArtifacts.ts",
     "./state/orchestration": "./src/state/orchestration.ts",
     "./state/presentation": "./src/state/presentation.ts",
     "./state/device": "./src/state/device.ts",

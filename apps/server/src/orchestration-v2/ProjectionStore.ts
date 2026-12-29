@@ -1,3 +1,5 @@
+import { makeThreadArtifacts } from "./ThreadArtifacts.ts";
+import type { ThreadArtifact } from "@supaterm/contracts/orchestrationV2";
 import {
   type PlanId,
   type ProviderThreadId,
@@ -885,6 +887,10 @@ export interface OlderDoneThreadsListing {
 }
 
 export interface ProjectionStoreV2Shape {
+  readonly listThreadArtifacts: (
+    threadId: ThreadId,
+    attachmentsDir: string,
+  ) => Stream.Stream<ReadonlyArray<ThreadArtifact>, ProjectionStoreV2Error>;
   readonly searchThreadStream: (
     input: OrchestrationV2SearchThreadInput,
   ) => Stream.Stream<OrchestrationV2SearchThreadResult, ProjectionStoreV2Error>;
@@ -11363,6 +11369,7 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
             ),
       );
 
+    const listThreadArtifacts = makeThreadArtifacts(sql);
     const { searchThread, searchThreadStream } = yield* makeThreadFind((threadId) =>
       readSnapshotTimelineIndex(threadId, false).pipe(Effect.map((index) => index.visible)),
     );
@@ -15416,6 +15423,10 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
       getTimelinePage: readOnReader(getTimelinePage),
       getThreadHistoryPage: readOnReader(getThreadHistoryPage),
       searchThread: readOnReader(searchThread),
+      listThreadArtifacts: (threadId, attachmentsDir) =>
+        listThreadArtifacts(threadId, attachmentsDir).pipe(
+          Stream.mapError(controlReadError(threadId)),
+        ),
       searchThreadStream,
       getThreadAttachmentIds: readOnReader(getThreadAttachmentIds),
       isRunShownByLiveFork: readOnReader(isRunShownByLiveFork),

@@ -15,6 +15,7 @@ export const THREAD_DETAILS_ITEMS = [
     label: msg({ context: "thread details item: version control changes" })`Changes`,
     defaultVisible: true,
   },
+  { id: "artifacts", label: msg("Artifacts"), defaultVisible: true },
   { id: "context", label: msg("Context and fork"), defaultVisible: true },
   {
     id: "servers",
@@ -96,6 +97,7 @@ export const THREAD_DETAILS_BLOCKS = [
   { id: "branch", group: "versionControl", label: msg("Branch and pull request") },
   { id: "git", group: "versionControl", label: msg("Git actions") },
   { id: "repositories", group: "versionControl", label: msg("Repositories") },
+  { id: "artifacts", group: null, label: msg("Artifacts") },
   { id: "context", group: null, label: msg("Context and fork") },
   {
     id: "servers",
