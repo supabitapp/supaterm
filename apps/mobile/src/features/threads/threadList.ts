@@ -542,6 +542,8 @@ function threadGroupHeadingsEqual(a: ThreadListGroupHeading, b: ThreadListGroupH
     a.status === b.status &&
     a.pullRequestCount === b.pullRequestCount &&
     a.sharedWakeAt === b.sharedWakeAt &&
+    a.projectKeys.length === b.projectKeys.length &&
+    a.projectKeys.every((key, index) => key === b.projectKeys[index]) &&
     a.environmentIds.length === b.environmentIds.length &&
     a.environmentIds.every((id, index) => id === b.environmentIds[index]) &&
     a.threadKeys.length === b.threadKeys.length &&

@@ -74,6 +74,7 @@ import {
   placeWorkingThreads,
   threadGroupPinTargets,
   threadGroupDestinations,
+  threadGroupProjectIcons,
 } from "@supaterm/client-runtime/state/thread-groups";
 import {
   activeSortKeys,
@@ -3977,6 +3978,16 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                         <SidebarThreadGroup
                           key={outline.id}
                           outline={outline}
+                          projectIcons={
+                            detailedRows
+                              ? null
+                              : threadGroupProjectIcons(
+                                  outline,
+                                  projectByKey,
+                                  projectIconFallbacksByKey,
+                                  projectDisplayNameByKey,
+                                )
+                          }
                           tint={groupTintEnabled ? groupIconColor(outline.group.icon) : undefined}
                           canEdit={canOperateThreads(outline.members)}
                           canTriage={canOperateThreads(outline.members, true)}

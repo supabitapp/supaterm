@@ -4,6 +4,7 @@ import {
   SidebarThreadHostPressureIcon,
 } from "./SidebarThreadHostPressure";
 import {
+  COMPACT_THREAD_ROW_LAYOUT,
   resolveSidebarRowLines,
   SIDEBAR_RESTING_ROW_CLASS_NAME,
   SIDEBAR_ROW_ACTION_CLASS_NAME,
@@ -1586,6 +1587,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
       </span>
     ) : null;
   // A leading icon gets its own column, so the lines under the title start where it does.
+  const iconInHeader = grouped && props.layout === COMPACT_THREAD_ROW_LAYOUT;
   const leadsWithIcon = isParked
     ? !hides("projectIcon")
     : props.layout.top[0]?.id === "projectIcon";
@@ -1625,7 +1627,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
           />
         }
       >
-        <SidebarRowContent icon={leadsWithIcon ? projectIcon : undefined}>
+        <SidebarRowContent icon={leadsWithIcon && !iconInHeader ? projectIcon : undefined}>
           {isParked ? (
             <SidebarRowLine title>
               {title}

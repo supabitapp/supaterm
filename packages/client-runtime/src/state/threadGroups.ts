@@ -8,7 +8,7 @@ import {
   threadPullRequestKeyOf,
   visibleThreadPullRequests,
 } from "../threadPullRequests.ts";
-import type { EnvironmentThreadShell } from "./models.ts";
+import type { EnvironmentProject, EnvironmentThreadShell } from "./models.ts";
 import { threadsShownStatuses, type ThreadRowStatus } from "./threadRowStatus.ts";
 
 type Grouped = { readonly group?: ThreadGroup | null | undefined };
@@ -210,6 +210,9 @@ export function resolveThreadGroupHeading(input: {
     heading: {
       group,
       section,
+      projectKeys: [
+        ...new Set(members.map((member) => `${member.environmentId}:${member.projectId}`)),
+      ],
       count: members.length,
       partial:
         section === "done" && (input.loadedGroups?.get(group.id)?.length ?? 0) > members.length,
@@ -230,6 +233,31 @@ export function resolveThreadGroupHeading(input: {
 }
 
 export type ThreadGroupHeading = ReturnType<typeof resolveThreadGroupHeading>["heading"];
+
+export function threadGroupProjectIcons(
+  heading: ThreadGroupHeading,
+  projects: ReadonlyMap<string, EnvironmentProject>,
+  fallbacks: ReadonlyMap<string, readonly EnvironmentProject[]>,
+  displayNames: ReadonlyMap<string, string>,
+  limit = 3,
+) {
+  const covered = new Set<string>();
+  const entries = [];
+  for (const key of heading.projectKeys) {
+    const project = projects.get(key);
+    if (!project || covered.has(key)) continue;
+    const fallbackProjects = fallbacks.get(key) ?? [];
+    for (const other of fallbackProjects) covered.add(`${other.environmentId}:${other.id}`);
+    entries.push({ key, project, fallbackProjects });
+  }
+  if (entries.length === 0) return null;
+  const icons = entries.slice(0, limit);
+  return {
+    icons,
+    remaining: entries.length - icons.length,
+    label: entries.map(({ key, project }) => displayNames.get(key) ?? project.title).join(", "),
+  };
+}
 
 type Listed = Grouped & {
   readonly archivedAt: string | null;

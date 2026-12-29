@@ -687,6 +687,10 @@ export function HomeScreen(props: HomeScreenProps) {
       return (
         <ThreadListThreadGroupHeader
           heading={item.heading}
+          rowLayout={rowLayout}
+          projectByKey={projectByKey}
+          projectIconFallbacksByKey={projectIconFallbacksByKey}
+          projectDisplayNameByKey={projectDisplayNameByKey}
           sharedWakeLabelText={item.sharedWakeLabelText}
           {...threadGroupHeadingPermissions({
             heading: item.heading,
