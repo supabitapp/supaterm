@@ -85,6 +85,8 @@ The cache misses were [December 23](https://github.com/supabitapp/supaterm/actio
 
 The two cached iOS runs above waited for all runtime images to settle before capture. After switching to the first compatible runtime, two cached runs took [8m27s](https://github.com/supabitapp/supaterm/actions/runs/52486252604) and [22m20s](https://github.com/supabitapp/supaterm/actions/runs/52486563822). All 12 device jobs found a runtime in 2–3 seconds, including three with unusable duplicate images. The last device to finish in the second run spent 14m57s queued for a Mac.
 
+Keep iOS captures on Depot. With the same runtime check, standard GitHub `xcode-27` jobs queued for 7–25 seconds and found runtimes in 8–15 seconds. Only [three of six devices using the same app binary as Depot](https://github.com/supabitapp/supaterm/actions/runs/52493565229) and [one of six using a fresh GitHub build](https://github.com/supabitapp/supaterm/actions/runs/52493044691) finished successfully. Seven jobs timed out rendering the first scene after a relaunch. One failed querying the foldable display. Both Depot runs produced all 29 screenshots.
+
 ### Preserve iOS pairings across a team transfer
 
 1. Register `group.com.supaterm.mobile.credentials` for the production app alone and refresh its App Store profile in EAS. Keep `group.com.supaterm.mobile` for extension data. The [signing check](../../.github/scripts/verify-ios-signing.cjs) enforces the private group on the main app and its profile. The entitlement requires a native release.
