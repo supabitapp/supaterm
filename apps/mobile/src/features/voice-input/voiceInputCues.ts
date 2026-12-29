@@ -19,21 +19,20 @@ const CUE_SOURCES: Record<VoiceInputCue, number> = {
 // A cue loads and plays in under half a second; this bounds a player that never reports its end.
 const CUE_LIMIT_MS = 1_000;
 
-let recordingCue: AudioPlayer | null = null;
-let focusKeeper: AudioPlayer | null = null;
+let recordingCue: { player: AudioPlayer; finish: () => void } | null = null;
 
-function untilFinished(player: AudioPlayer): Promise<void> {
-  return new Promise((resolve) => {
-    const finish = () => {
-      clearTimeout(limit);
-      subscription.remove();
-      resolve();
-    };
-    const limit = setTimeout(finish, CUE_LIMIT_MS);
-    const subscription = player.addListener("playbackStatusUpdate", (status) => {
-      if (status.didJustFinish || status.error) finish();
-    });
+async function playUntilFinished(player: AudioPlayer, finished: PromiseWithResolvers<void>) {
+  const subscription = player.addListener("playbackStatusUpdate", (status) => {
+    if (status.didJustFinish || status.error) finished.resolve();
   });
+  const limit = setTimeout(finished.resolve, CUE_LIMIT_MS);
+  try {
+    player.play();
+    await finished.promise;
+  } finally {
+    clearTimeout(limit);
+    subscription.remove();
+  }
 }
 
 /**
@@ -45,29 +44,30 @@ export async function playVoiceInputCue(
   cue: VoiceInputCue | null,
   recording: AudioSessionToken,
 ): Promise<void> {
-  const held = focusKeeper;
-  focusKeeper = null;
+  const previous = recordingCue;
+  recordingCue = null;
   let player: AudioPlayer | null = null;
   try {
-    if (recordingCue) pauseAudioPlayer(recordingCue);
-    recordingCue = null;
+    if (previous) {
+      previous.finish();
+      pauseAudioPlayer(previous.player);
+    }
     if (!cue || AppState.currentState !== "active" || !isAudioSessionOwner(recording)) return;
     const keepAudioSessionActive = Platform.OS === "android" && cue === "start";
     player = createAudioPlayer(CUE_SOURCES[cue], { keepAudioSessionActive });
-    recordingCue = player;
-    const finished = untilFinished(player);
-    player.play();
-    await finished;
-    if (keepAudioSessionActive && recordingCue === player) {
+    const finished = Promise.withResolvers<void>();
+    recordingCue = { player, finish: finished.resolve };
+    await playUntilFinished(player, finished);
+    if (keepAudioSessionActive && recordingCue?.player === player) {
       pauseAudioPlayer(player);
-      focusKeeper = player;
+      return;
     }
   } catch {
   } finally {
-    if (held) disposeAudioPlayer(held);
-    if (player) {
-      if (recordingCue === player) recordingCue = null;
-      if (player !== focusKeeper) disposeAudioPlayer(player);
-    }
+    if (previous) disposeAudioPlayer(previous.player);
+  }
+  if (player && recordingCue?.player === player) {
+    recordingCue = null;
+    disposeAudioPlayer(player);
   }
 }

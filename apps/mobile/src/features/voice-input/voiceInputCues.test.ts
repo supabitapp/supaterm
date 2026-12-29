@@ -2,9 +2,10 @@ import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 const audio = vi.hoisted(() => {
   type Listener = (status: { didJustFinish: boolean; error: string | null }) => void;
-  const createPlayer = () => {
+  const createPlayer = (options?: { keepAudioSessionActive?: boolean }) => {
     const listeners = new Set<Listener>();
     return {
+      options,
       play: vi.fn(),
       pause: vi.fn((_deactivateSession?: boolean) => {}),
       release: vi.fn(),
@@ -26,12 +27,12 @@ const audio = vi.hoisted(() => {
 });
 vi.mock("expo-audio", () => ({
   AudioModule: { setAudioSessionOwner: audio.setSessionOwner },
-  createAudioPlayer: () => {
+  createAudioPlayer: (_source: number, options?: { keepAudioSessionActive?: boolean }) => {
     if (audio.failNextPlayer) {
       audio.failNextPlayer = false;
       throw new Error("Player unavailable");
     }
-    const player = audio.createPlayer();
+    const player = audio.createPlayer(options);
     audio.players.push(player);
     return player;
   },
@@ -69,7 +70,7 @@ describe("voice input cues", () => {
 
   it("silences the start cue before its recording lets the session go", async () => {
     const recording = await startRecording();
-    void playVoiceInputCue("start", recording);
+    const started = playVoiceInputCue("start", recording);
     const [start] = audio.players;
     expect(start?.play).toHaveBeenCalled();
 
@@ -78,16 +79,19 @@ describe("voice input cues", () => {
     const stop = audio.players[1];
     expect(stop?.play).toHaveBeenCalled();
     stop?.finish();
-    await ending;
+    await Promise.all([started, ending]);
     await releaseAudioSession(recording);
 
     expect(audio.players).toHaveLength(2);
+    expect(start?.release).toHaveBeenCalledOnce();
+    expect(stop?.release).toHaveBeenCalledOnce();
   });
 
   it("retains Android audio focus after the start sound until a silent cancellation", async () => {
     const recording = await startRecording();
     const started = playVoiceInputCue("start", recording);
     const start = audio.players[0]!;
+    expect(start.options?.keepAudioSessionActive).toBe(true);
     start.finish();
     await started;
     expect(start.release).not.toHaveBeenCalled();

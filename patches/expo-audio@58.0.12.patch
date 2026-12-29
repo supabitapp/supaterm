@@ -28,7 +28,7 @@ index 6c81fce3dd518d3b82e3280940a001c7be84dd0a..16125c679c870e2eae48f8db953dedd3
          checkRecordingPermission()
          if (recorder.isPrepared) {
 diff --git a/android/src/main/java/expo/modules/audio/AudioRecorder.kt b/android/src/main/java/expo/modules/audio/AudioRecorder.kt
-index 2ff4a474fdea3efa652436a8a3960c3669ad298b..1ced279991294d3d81cb20fa339ca73e5d6d6c01 100644
+index 2ff4a474fdea3efa652436a8a3960c3669ad298b..836b5f1bb16a4ff6aaa062af24265c5ad0983495 100644
 --- a/android/src/main/java/expo/modules/audio/AudioRecorder.kt
 +++ b/android/src/main/java/expo/modules/audio/AudioRecorder.kt
 @@ -19,6 +19,9 @@ import expo.modules.kotlin.exception.CodedException
@@ -41,10 +41,11 @@ index 2ff4a474fdea3efa652436a8a3960c3669ad298b..1ced279991294d3d81cb20fa339ca73e
  import kotlinx.coroutines.delay
  import kotlinx.coroutines.launch
  import java.io.File
-@@ -42,12 +45,19 @@ class AudioRecorder(
+@@ -42,12 +45,20 @@ class AudioRecorder(
    var isPrepared = false
  
    private var recorder: MediaRecorder? = null
++  private var scoManager: AudioManager? = null
 +  private val inputRoute = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
 +    RecordingInputRoute(context.getSystemService(Context.AUDIO_SERVICE) as AudioManager)
 +  } else {
@@ -61,7 +62,7 @@ index 2ff4a474fdea3efa652436a8a3960c3669ad298b..1ced279991294d3d81cb20fa339ca73e
    private var durationLimitMillis: Long? = null
    var useForegroundService = false
  
-@@ -90,6 +100,7 @@ class AudioRecorder(
+@@ -90,6 +101,7 @@ class AudioRecorder(
        throw AudioRecorderAlreadyPreparedException()
      }
  
@@ -69,7 +70,7 @@ index 2ff4a474fdea3efa652436a8a3960c3669ad298b..1ced279991294d3d81cb20fa339ca73e
      val recordingOptions = options ?: this.options
      val mediaRecorder = createRecorder(recordingOptions)
      recorder = mediaRecorder
-@@ -245,10 +256,15 @@ class AudioRecorder(
+@@ -245,10 +257,15 @@ class AudioRecorder(
    }
  
    private fun reset() {
@@ -81,12 +82,12 @@ index 2ff4a474fdea3efa652436a8a3960c3669ad298b..1ced279991294d3d81cb20fa339ca73e
 +    try {
 +      recorder?.release()
 +    } finally {
-+      inputRoute?.close()
++      closeInputRoute()
 +    }
      recorder = null
      isRecording = false
      isPaused = false
-@@ -468,55 +484,68 @@ class AudioRecorder(
+@@ -468,55 +485,83 @@ class AudioRecorder(
        throw DeviceInfoNotFoundException()
      }
  
@@ -120,20 +121,29 @@ index 2ff4a474fdea3efa652436a8a3960c3669ad298b..1ced279991294d3d81cb20fa339ca73e
 +      setInputDevice(uid, audioManager)
 +    } finally {
 +      synchronized(this) { if (inputSelectionJob === job) inputSelectionJob = null }
-     }
++    }
 +  }
 +
 +  fun cancelInputSelection() {
 +    val job = synchronized(this) {
 +      inputSelectionCanceled = true
 +      inputSelectionJob
-+    }
+     }
 +    job?.cancel()
 +  }
  
++  @Synchronized
    @Suppress("DEPRECATION")
 -  fun setInput(uid: String, audioManager: AudioManager) {
 -    val deviceInfo: AudioDeviceInfo? = getDeviceInfoFromUid(uid, audioManager)
++  private fun closeInputRoute() {
++    inputRoute?.close()
++    val manager = scoManager ?: return
++    scoManager = null
++    manager.stopBluetoothSco()
++  }
++
++  @Suppress("DEPRECATION")
 +  private suspend fun setInputDevice(uid: String, audioManager: AudioManager) {
 +    val deviceInfo = getDeviceInfoFromUid(uid, audioManager) ?: throw PreferredInputNotFoundException()
  
@@ -144,30 +154,37 @@ index 2ff4a474fdea3efa652436a8a3960c3669ad298b..1ced279991294d3d81cb20fa339ca73e
 -    if (deviceInfo != null && deviceInfo.type == AudioDeviceInfo.TYPE_BLUETOOTH_SCO) {
 -      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
 -        audioManager.setCommunicationDevice(deviceInfo)
--      } else {
 +    try {
 +      if (inputRoute != null) {
 +        inputRoute.select(deviceInfo)
 +      } else if (deviceInfo.type == AudioDeviceInfo.TYPE_BLUETOOTH_SCO) {
-         audioManager.startBluetoothSco()
--      }
++        synchronized(this) {
++          if (inputSelectionCanceled) throw CancellationException("Input selection canceled")
++          if (scoManager == null) {
++            audioManager.startBluetoothSco()
++            scoManager = audioManager
++          }
++        }
+       } else {
+-        audioManager.startBluetoothSco()
++        closeInputRoute()
+       }
 -    } else {
 -      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
 -        audioManager.clearCommunicationDevice()
-       } else {
-         audioManager.stopBluetoothSco()
+-      } else {
+-        audioManager.stopBluetoothSco()
++      val source = getDeviceInfoFromUid(uid, audioManager)?.takeIf { it.isSource }
++      if (recorder?.setPreferredDevice(source) != true) {
++        throw PreferredInputNotFoundException()
        }
 -    }
 -
 -    val success = recorder?.setPreferredDevice(deviceInfo)
 -    if (success == false) {
 -      throw PreferredInputNotFoundException()
-+      val source = getDeviceInfoFromUid(uid, audioManager)?.takeIf { it.isSource }
-+      if (recorder?.setPreferredDevice(source) != true) {
-+        throw PreferredInputNotFoundException()
-+      }
 +    } catch (error: Exception) {
-+      inputRoute?.close()
++      closeInputRoute()
 +      throw error
      }
    }
