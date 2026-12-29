@@ -1,7 +1,14 @@
 import type { VoiceInputState } from "@supaterm/client-runtime/voice-input";
 import { speechModelDownloadPercent } from "@supaterm/shared/speech";
 import { msg, T, useGT, useMessages, mSource } from "gt-react";
-import { CircleAlertIcon, MicIcon, SquareIcon, XIcon } from "@supaterm/icons";
+import {
+  ArrowUpIcon,
+  CircleAlertIcon,
+  MicIcon,
+  SquareIcon,
+  SquarePenIcon,
+  XIcon,
+} from "@supaterm/icons";
 import { useNavigate } from "@tanstack/react-router";
 import {
   useEffect,
@@ -23,7 +30,6 @@ import { Button } from "../ui/button";
 import { Spinner } from "../ui/spinner";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import type { ComposerBannerStackItem } from "./ComposerBannerStack";
-import { ComposerSendArrowIcon, ComposerSendButton } from "./ComposerPrimaryActions";
 import { VoiceInputErrorPill } from "./VoiceInputErrorPill";
 
 type DownloadProgress = { downloaded: number; total: number } | null;
@@ -37,6 +43,7 @@ const keepFocus = (event: PointerEvent) => event.preventDefault();
 
 const VOICE_LEVEL_HISTORY = 16;
 const VOICE_BAR_INDEXES = Array.from({ length: VOICE_LEVEL_HISTORY }, (_, index) => index);
+const RECORDING_BAR_INDEXES = Array.from({ length: 40 }, (_, index) => index);
 const VOICE_BAR_TAPER = VOICE_BAR_INDEXES.map((index) => {
   const center = 1 - Math.abs((2 * index) / (VOICE_LEVEL_HISTORY - 1) - 1);
   return 0.33 + 0.67 * Math.sqrt(center);
@@ -105,12 +112,14 @@ function VoiceElapsed(props: { readonly startedAt: number | null }) {
 
 export function VoiceLevelMeter(props: {
   readonly activity: SpeechActivity;
-  readonly size?: "row" | "compact";
+  readonly size?: "row" | "compact" | "recording";
   readonly live?: boolean;
 }) {
   const meter = useRef<HTMLSpanElement>(null);
   const reducedMotion = useMediaQuery("(prefers-reduced-motion: reduce)");
   const capsule = props.size === undefined;
+  const recording = props.size === "recording";
+  const indexes = recording ? RECORDING_BAR_INDEXES : VOICE_BAR_INDEXES;
   const { subscribeActivity, getActivity } = props.activity;
   // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- draws microphone levels straight into the bars instead of re-rendering on every sample
   useEffect(() => {
@@ -118,7 +127,7 @@ export function VoiceLevelMeter(props: {
     const element = meter.current;
     if (!element) return;
     const bars = Array.from(element.children) as HTMLElement[];
-    const levels = Array<number>(bars.length).fill(0);
+    const levels = Array<number>(indexes.length).fill(0);
     return subscribeActivity(() => {
       levels.copyWithin(0, 1);
       const current = getActivity().level;
@@ -132,25 +141,30 @@ export function VoiceLevelMeter(props: {
           capsule || reducedMotion ? String(0.28 + 0.72 * (reducedMotion ? current : level)) : "";
       });
     });
-  }, [subscribeActivity, getActivity, props.live, reducedMotion, capsule]);
+  }, [subscribeActivity, getActivity, props.live, reducedMotion, capsule, indexes]);
   return (
     <span
       ref={meter}
       aria-hidden
       className={cn(
         "pointer-events-none flex items-center gap-0.5",
-        props.size === "row"
-          ? "h-8 w-full justify-center"
-          : props.size === "compact"
-            ? "h-5 min-w-6 flex-1 justify-center overflow-hidden"
-            : "h-4",
+        recording
+          ? "h-7 min-w-0 flex-1 justify-between gap-0 overflow-hidden sm:h-6"
+          : props.size === "row"
+            ? "h-8 w-full justify-center"
+            : props.size === "compact"
+              ? "h-5 min-w-6 flex-1 justify-center overflow-hidden"
+              : "h-4",
         props.live === false && "opacity-50",
       )}
     >
-      {VOICE_BAR_INDEXES.map((index) => (
+      {indexes.map((index) => (
         <span
           key={index}
-          className="h-full w-0.5 origin-center scale-y-[0.15] rounded-full bg-foreground/70 transition-transform duration-100 ease-out motion-reduce:transition-none"
+          className={cn(
+            "h-full w-0.5 origin-center scale-y-[0.15] rounded-full bg-foreground/70 transition-transform duration-100 ease-out motion-reduce:transition-none",
+            recording && "shrink-0 bg-current",
+          )}
         />
       ))}
     </span>
@@ -160,7 +174,8 @@ export function VoiceLevelMeter(props: {
 function VoicePillButton(props: {
   readonly label: string;
   readonly shortcut: string | null | undefined;
-  readonly onClick: () => void;
+  readonly onClick: (event: MouseEvent<HTMLButtonElement>) => void;
+  readonly variant?: "primary" | "secondary";
   readonly children: ReactNode;
 }) {
   return (
@@ -170,7 +185,16 @@ function VoicePillButton(props: {
           <button
             type="button"
             aria-label={props.label}
-            className="relative flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-full outline-none transition-[background-color,scale] duration-150 ease-out before:absolute before:-inset-2 hover:bg-foreground/8 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring active:scale-[0.96] motion-reduce:transition-none"
+            className={cn(
+              "relative flex cursor-pointer items-center justify-center rounded-full outline-none transition-[background-color,scale] duration-150 ease-out focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring active:scale-[0.96] motion-reduce:transition-none",
+              props.variant
+                ? "h-12 min-w-0 flex-1 sm:h-9"
+                : "size-6 shrink-0 before:absolute before:-inset-2",
+              props.variant === "primary"
+                ? "bg-foreground text-background hover:bg-foreground/90"
+                : "hover:bg-foreground/10",
+              props.variant === "secondary" && "bg-foreground/6 ring-1 ring-border ring-inset",
+            )}
             onPointerDown={keepFocus}
             onClick={props.onClick}
           />
@@ -405,10 +429,8 @@ export function ComposerVoiceSession(props: {
 }) {
   const gt = useGT();
   const { phase } = props.state;
-  const capturing = phase === "preparing" || phase === "recording";
-  const sendLabel = props.sendsVoiceMessage ? gt`Send voice message` : gt`Transcribe and send`;
-  return (
-    <>
+  if (phase !== "recording") {
+    return (
       <VoicePill
         state={props.state}
         activity={props.activity}
@@ -419,21 +441,45 @@ export function ComposerVoiceSession(props: {
         onCancel={props.onCancel}
         onSkipPostProcessing={props.onSkipPostProcessing}
       />
-      <Tooltip>
-        <TooltipTrigger render={<span className="inline-flex" />}>
-          <ComposerSendButton
-            type="button"
-            aria-label={sendLabel}
-            disabled={phase !== "recording"}
-            onPointerDown={keepFocus}
-            onClick={props.onSend}
-          >
-            {capturing ? <ComposerSendArrowIcon /> : <Spinner size="sm" aria-hidden="true" />}
-          </ComposerSendButton>
-        </TooltipTrigger>
-        <TooltipPopup side="top">{sendLabel}</TooltipPopup>
-      </Tooltip>
-    </>
+    );
+  }
+  return (
+    <div
+      role="group"
+      aria-label={gt`Voice input`}
+      className="flex w-full min-w-0 flex-col gap-4 sm:gap-2"
+    >
+      <div className="flex gap-4 sm:gap-2">
+        <VoicePillButton
+          label={gt({ context: "verb, discards the voice recording" })`Discard`}
+          shortcut="Esc"
+          variant="secondary"
+          onClick={props.onCancel}
+        >
+          <XIcon aria-hidden className="size-5 sm:size-4" />
+        </VoicePillButton>
+        <VoicePillButton
+          label={props.sendsVoiceMessage ? gt`Send voice message` : gt`Transcribe and send`}
+          shortcut={null}
+          variant="primary"
+          onClick={props.onSend}
+        >
+          <ArrowUpIcon aria-hidden weight="bold" className="size-6 sm:size-5" />
+        </VoicePillButton>
+        <VoicePillButton
+          label={gt`Stop and review`}
+          shortcut={props.shortcutLabel}
+          variant="secondary"
+          onClick={props.onStop}
+        >
+          <SquarePenIcon aria-hidden className="size-5 sm:size-4" />
+        </VoicePillButton>
+      </div>
+      <div className="flex h-12 items-center gap-6 rounded-full bg-foreground/6 px-4 font-medium text-muted-foreground ring-1 ring-border ring-inset sm:h-9 sm:gap-4 sm:text-sm">
+        <VoiceElapsed startedAt={props.recordingStartedAt} />
+        <VoiceLevelMeter activity={props.activity} size="recording" />
+      </div>
+    </div>
   );
 }
 

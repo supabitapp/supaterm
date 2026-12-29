@@ -3401,6 +3401,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
   // Banners dock above the surface rather than inside it, so they do not hold the composer open;
   // only surface-internal chrome does.
   const composerHasExpandedChrome =
+    voiceInputActive ||
     isEditingQueuedMessage ||
     showComposerTopDrawer ||
     composerMenuOpen ||
@@ -5616,6 +5617,8 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                   className={cn(
                     "relative -m-1 -ms-3.5 flex min-w-0 flex-1 items-center gap-1 overflow-x-auto p-1 ps-3.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden",
                     isComposerResting && "hidden",
+                    speechInput.state.phase === "recording" &&
+                      "@max-[560px]/composer-surface:hidden",
                   )}
                 >
                   {composerControlsCollapsed ? null : composerControls}
@@ -5628,7 +5631,12 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                   data-chat-composer-primary-actions-compact={
                     isComposerPrimaryActionsCompact ? "true" : "false"
                   }
-                  className="flex shrink-0 flex-nowrap items-center justify-end gap-2"
+                  className={cn(
+                    "flex flex-nowrap items-center justify-end gap-2",
+                    speechInput.state.phase === "recording"
+                      ? "w-80 min-w-0 @max-[560px]/composer-surface:flex-1"
+                      : "shrink-0",
+                  )}
                 >
                   {voiceInputActive ? (
                     <ComposerVoiceSession
