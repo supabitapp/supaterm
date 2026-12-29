@@ -25,9 +25,11 @@ interface Publisher {
   lastWrite?: number;
 }
 
+type Attachment = Publisher | { missingSince: number } | null;
+
 interface Socket extends Pick<WebSocket, "send" | "close" | "readyState"> {
-  serializeAttachment(value: Publisher): void;
-  deserializeAttachment(): Publisher | null;
+  serializeAttachment(value: Attachment): void;
+  deserializeAttachment(): Attachment;
 }
 
 declare const WebSocketPair: new () => { 0: Socket; 1: Socket };
@@ -151,7 +153,10 @@ export class PkarrRecord {
     const peers = this.#state.getWebSockets(role);
     if (role === "watch" && peers.length >= 512) return new Response(null, { status: 429 });
     if (role === "publish" && peers.length >= 16) {
-      const lastWrite = (socket: Socket) => socket.deserializeAttachment()?.lastWrite ?? 0;
+      const lastWrite = (socket: Socket) => {
+        const writer = socket.deserializeAttachment();
+        return writer && "name" in writer ? (writer.lastWrite ?? 0) : 0;
+      };
       const oldest = peers.reduce((a, b) => (lastWrite(a) <= lastWrite(b) ? a : b));
       oldest.close(1008, "publisher limit");
     }
@@ -159,7 +164,10 @@ export class PkarrRecord {
     const server = pair[1];
     this.#state.acceptWebSocket(server, [role]);
     if (role === "watch") {
-      server.send((await this.#state.storage.get("payload")) ?? "missing");
+      const stored = await this.#state.storage.get("payload");
+      server.send(stored ?? "missing");
+      if (!stored) server.serializeAttachment({ missingSince: Date.now() });
+      console.info({ pkarrEvent: stored ? "watch_found" : "watch_missing" });
     } else {
       server.serializeAttachment({
         name: url.pathname.slice("/pkarr/".length),
@@ -172,29 +180,29 @@ export class PkarrRecord {
 
   async webSocketMessage(socket: Socket, message: ArrayBuffer | string): Promise<void> {
     const writer = socket.deserializeAttachment();
-    if (
-      !writer ||
-      typeof message === "string" ||
-      message.byteLength < HEADER_BYTES ||
-      message.byteLength > MAX_PAYLOAD_BYTES
-    ) {
+    if (!writer || !("name" in writer)) {
       socket.close(1008, "invalid publish");
       return;
     }
-    if (!(await this.#writes.limit({ key: writer.client })).success) {
-      socket.close(1008, "rate limited");
-      return;
-    }
+    const reject = (reason: string) => {
+      console.info({ pkarrEvent: "publish_rejected" });
+      socket.close(1008, reason);
+    };
+    if (
+      typeof message === "string" ||
+      message.byteLength < HEADER_BYTES ||
+      message.byteLength > MAX_PAYLOAD_BYTES
+    )
+      return reject("invalid publish");
+    if (!(await this.#writes.limit({ key: writer.client })).success) return reject("rate limited");
     const key = publicKeyOf(writer.name);
     const payload = new Uint8Array(message);
-    if (!key || !(await signedBy(key, payload))) {
-      socket.close(1008, "invalid signature");
-      return;
-    }
+    if (!key || !(await signedBy(key, payload))) return reject("invalid signature");
     const result = await this.#store(payload);
+    console.info({ pkarrEvent: `publish_${result}` });
     if (socket.readyState === WebSocket.OPEN) {
-      if (result === "stored") socket.serializeAttachment({ ...writer, lastWrite: Date.now() });
-      socket.send(result);
+      if (result !== "stale") socket.serializeAttachment({ ...writer, lastWrite: Date.now() });
+      socket.send(result === "duplicate" ? "stored" : result);
     }
   }
 
@@ -207,17 +215,27 @@ export class PkarrRecord {
       if (socket.readyState !== WebSocket.OPEN) continue;
       try {
         socket.send(message);
+        const watch = socket.deserializeAttachment();
+        if (message === "missing") {
+          socket.serializeAttachment({ missingSince: Date.now() });
+        } else if (watch && "missingSince" in watch) {
+          socket.serializeAttachment(null);
+          console.info({
+            pkarrEvent: "watch_resolved",
+            pkarrWaitMs: Date.now() - watch.missingSince,
+          });
+        }
       } catch {
         socket.close(1011, "delivery failed");
       }
     }
   }
 
-  async #store(payload: Bytes): Promise<"stored" | "stale"> {
+  async #store(payload: Bytes): Promise<"stored" | "duplicate" | "stale"> {
     const stored = await this.#state.storage.get("payload");
     if (stored && timestampOf(payload) <= timestampOf(stored)) {
       return stored.length === payload.length && stored.every((byte, i) => byte === payload[i])
-        ? "stored"
+        ? "duplicate"
         : "stale";
     }
     await Promise.all([
