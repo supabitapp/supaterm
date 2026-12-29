@@ -7,6 +7,9 @@ import { useGT } from "gt-react";
 // No default size: inside a Button the parent's svg rule sizes the glyph.
 const spinnerVariants = cva("motion-safe:visible-animate-spin", {
   variants: {
+    reverse: {
+      true: "motion-safe:[animation-direction:reverse]",
+    },
     size: {
       xs: "size-3",
       sm: "size-3.5",
@@ -23,6 +26,7 @@ const spinnerVariants = cva("motion-safe:visible-animate-spin", {
 
 function Spinner({
   className,
+  reverse,
   size,
   tone,
   ...props
@@ -32,7 +36,7 @@ function Spinner({
     <LoaderCircleIcon
       aria-label={gt`Loading`}
       ref={observeVisibleAnimation}
-      className={cn(spinnerVariants({ size, tone }), className)}
+      className={cn(spinnerVariants({ reverse, size, tone }), className)}
       role="status"
       {...props}
     />

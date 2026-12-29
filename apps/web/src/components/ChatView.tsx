@@ -1049,6 +1049,12 @@ function ChatViewContent(props: ChatViewProps) {
   const isRevertingCheckpoint = useComposerDraftStore((store) =>
     store.rewindingThreadKeys.has(routeThreadKey),
   );
+  const rewindStatus = isRevertingCheckpoint ? gt`Rewinding conversation` : null;
+  const shownRewind = useDelayedStatus(
+    isRevertingCheckpoint ? routeThreadKey : "",
+    rewindStatus,
+    150,
+  );
 
   const [workspaceFileDragScope, setWorkspaceFileDragScope] = useState({ draftId, routeThreadKey });
   if (
@@ -4572,6 +4578,9 @@ function ChatViewContent(props: ChatViewProps) {
                 />
               </ThreadWorkspaceMutationIdProvider>
 
+              <span role="status" className="sr-only">
+                {shownRewind}
+              </span>
               <ScrollToEndPill
                 key={routeThreadKey}
                 show={showScrollToBottom && !isThreadFindActive}
@@ -4699,6 +4708,7 @@ function ChatViewContent(props: ChatViewProps) {
                               isSendBusy={awaitingLayout || queuedRunEdit.isSaving || isResuming}
                               canResume={canResume && missingWorkspace === null}
                               isRevertingCheckpoint={isRevertingCheckpoint}
+                              rewindStatus={shownRewind}
                               sendDisabledReason={
                                 !canQueueMessage
                                   ? gt`This connection cannot change threads.`
@@ -4710,8 +4720,8 @@ function ChatViewContent(props: ChatViewProps) {
                                       ? null
                                       : isEnvironmentChanging
                                         ? gt`Preparing machine`
-                                        : isRevertingCheckpoint
-                                          ? gt`Rewinding conversation`
+                                        : rewindStatus !== null
+                                          ? rewindStatus
                                           : feedbackUploading
                                             ? gt`Sending feedback`
                                             : threadDetailLoading && !activeEnvironmentUnavailable
