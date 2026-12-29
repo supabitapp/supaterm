@@ -141,26 +141,13 @@ class CommandFailedError extends Schema.TaggedError<CommandFailedError>()("Comma
   }
 }
 
-interface ReleaseCommit {
-  readonly subject: string;
-  /** Absent on merge commits, whose git author only merged the PR. */
-  readonly authorName?: string;
-}
-
 const PullRequest = Schema.Struct({
   body: Schema.String,
   additions: Schema.Number,
   deletions: Schema.Number,
   changedFiles: Schema.Number,
-  author: Schema.NullOr(
-    Schema.Struct({
-      __typename: Schema.String,
-      login: Schema.String,
-      name: Schema.optional(Schema.NullOr(Schema.String)),
-    }),
-  ),
 });
-export type PullRequest = typeof PullRequest.Type;
+type PullRequest = typeof PullRequest.Type;
 
 const PullRequestQueryResponse = Schema.Struct({
   data: Schema.Struct({
@@ -186,23 +173,22 @@ const pullRequestNumber = (subject: string) => {
 };
 
 /**
- * Reads `git log --first-parent --format=%s%x1f%an%x1f%b%x1e`. A merge commit's subject only names
+ * Reads `git log --first-parent --format=%s%x1f%b%x1e`. A merge commit's subject only names
  * the branch, so it becomes the PR title from its body with the number appended, like a squash.
  */
-export function parseReleaseCommits(log: string): ReadonlyArray<ReleaseCommit> {
+export function parseReleaseCommits(log: string): ReadonlyArray<string> {
   return log.split("\x1e").flatMap((record) => {
-    const [subject = "", authorName = "", body = ""] = record.replace(/^\n/, "").split("\x1f");
+    const [subject = "", body = ""] = record.replace(/^\n/, "").split("\x1f");
     if (subject === "") return [];
     const number = MERGE_COMMIT_SUBJECT.exec(subject)?.[1];
     const title = body.trim().split("\n")[0]?.trim();
-    if (number && title) return [{ subject: `${title} (#${number})` }];
-    return [{ subject, authorName }];
+    return [number && title ? `${title} (#${number})` : subject];
   });
 }
 
 /** Drops a commit only when every scope is mobile, so `fix(web,mobile)` stays. */
-export function isReleaseNoteCommit(commit: ReleaseCommit): boolean {
-  const scopes = COMMIT_SCOPES.exec(commit.subject)?.[1]?.split(",");
+export function isReleaseNoteCommit(subject: string): boolean {
+  const scopes = COMMIT_SCOPES.exec(subject)?.[1]?.split(",");
   return !scopes?.every((scope) => MOBILE_SCOPES.has(scope.trim().toLowerCase()));
 }
 
@@ -221,11 +207,11 @@ function trimPullRequestBody(body: string, limit = PULL_REQUEST_BODY_LIMIT): str
 }
 
 function buildSummaryInput(
-  commits: ReadonlyArray<ReleaseCommit>,
+  commits: ReadonlyArray<string>,
   pullRequests: ReadonlyMap<number, PullRequest>,
 ): string {
   return commits
-    .flatMap(({ subject }) => {
+    .flatMap((subject) => {
       const number = pullRequestNumber(subject);
       const pullRequest = number === undefined ? undefined : pullRequests.get(number);
       if (!pullRequest) return [subject];
@@ -236,42 +222,9 @@ function buildSummaryInput(
     .join("\n");
 }
 
-/** PR authors without bots, plus authors of direct pushes who have no PR in the range. */
-export function countContributors(
-  commits: ReadonlyArray<ReleaseCommit>,
-  pullRequests: ReadonlyMap<number, PullRequest>,
-): number {
-  const people = new Set<string>();
-  // A PR's commit carries a git name, which may differ from the author's profile name.
-  const prAuthorNames = new Set<string>();
-  const directAuthors: string[] = [];
-  for (const commit of commits) {
-    const number = pullRequestNumber(commit.subject);
-    const author = number === undefined ? undefined : pullRequests.get(number)?.author;
-    if (!author) {
-      if (commit.authorName) directAuthors.push(commit.authorName);
-      continue;
-    }
-    if (author.__typename === "Bot" || author.login.endsWith("[bot]")) continue;
-    people.add(author.login);
-    if (commit.authorName) prAuthorNames.add(commit.authorName);
-    if (author.name) prAuthorNames.add(author.name);
-  }
-  for (const name of directAuthors) {
-    if (!name.endsWith("[bot]") && !prAuthorNames.has(name)) people.add(name);
-  }
-  return people.size;
-}
-
-/** No date here: the app shows how long ago a release shipped, and GitHub shows the date. */
-function buildReleaseHeader(version: string, changes: number, contributors: number): string {
-  const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? "" : "s"}`;
-  return `**v${version.replace(/^v/, "")}** · ${plural(changes, "change")} from ${plural(contributors, "contributor")}`;
-}
-
 /** The summary leads; GitHub's full list folds under it. Clients cut the body at `<details>`. */
-function assembleReleaseNotes(header: string, summary: string, fullChangelog: string): string {
-  return `${header}\n\n${summary.trim()}\n\n<details>\n<summary>Full changelog</summary>\n\n${fullChangelog.trim()}\n\n</details>\n`;
+function assembleReleaseNotes(summary: string, fullChangelog: string): string {
+  return `${summary.trim()}\n\n<details>\n<summary>Full changelog</summary>\n\n${fullChangelog.trim()}\n\n</details>\n`;
 }
 
 const run = Effect.fn("generateReleaseNotes.run")(function* (
@@ -309,7 +262,7 @@ const readCommits = Effect.fn("generateReleaseNotes.readCommits")(function* (
     "log",
     "--first-parent",
     "--reverse",
-    "--format=%s%x1f%an%x1f%b%x1e",
+    "--format=%s%x1f%b%x1e",
     `${previousTag}..${ref}`,
     "--",
     ...paths,
@@ -319,9 +272,9 @@ const readCommits = Effect.fn("generateReleaseNotes.readCommits")(function* (
 
 const readPullRequests = Effect.fn("generateReleaseNotes.readPullRequests")(function* (
   repository: string,
-  commits: ReadonlyArray<ReleaseCommit>,
+  commits: ReadonlyArray<string>,
 ) {
-  const numbers = [...new Set(commits.flatMap(({ subject }) => pullRequestNumber(subject) ?? []))];
+  const numbers = [...new Set(commits.flatMap((subject) => pullRequestNumber(subject) ?? []))];
   const [owner, name] = repository.split("/");
   const pullRequests = new Map<number, PullRequest>();
   for (let start = 0; start < numbers.length; start += PULL_REQUEST_BATCH_SIZE) {
@@ -329,7 +282,7 @@ const readPullRequests = Effect.fn("generateReleaseNotes.readPullRequests")(func
       .slice(start, start + PULL_REQUEST_BATCH_SIZE)
       .map(
         (number) =>
-          `pr${number}: pullRequest(number: ${number}) { body additions deletions changedFiles author { __typename login ... on User { name } } }`,
+          `pr${number}: pullRequest(number: ${number}) { body additions deletions changedFiles }`,
       )
       .join("\n");
     const query = `query($owner: String!, $name: String!) { repository(owner: $owner, name: $name) { ${fields} } }`;
@@ -495,36 +448,25 @@ const command = Command.make(
       Flag.withDescription("Previous release tag."),
       Flag.withSchema(Schema.NonEmptyString),
     ),
-    version: Flag.String("version").pipe(Flag.withDescription("Version shown in the header.")),
+    version: Flag.String("version").pipe(Flag.withDescription("Version being released.")),
   },
   ({ repository, tag, ref, previousTag, version, output }) =>
     Effect.gen(function* () {
-      // The header counts every commit in the range; the summary skips mobile-only work.
-      const allCommits = yield* readCommits(previousTag, ref);
-      const commits = allCommits.filter(isReleaseNoteCommit);
+      const commits = (yield* readCommits(previousTag, ref)).filter(isReleaseNoteCommit);
       const [pullRequests, fullChangelog] = yield* Effect.all(
         [
-          readPullRequests(repository, allCommits),
+          readPullRequests(repository, commits),
           readFullChangelog({ repository, tag, ref, previousTag }),
         ],
         { concurrency: "unbounded" },
-      );
-      const header = buildReleaseHeader(
-        version,
-        allCommits.length,
-        countContributors(allCommits, pullRequests),
       );
       // A mobile-only range or a second build of the same commit has nothing to summarize.
       const summary =
         commits.length === 0
           ? `## Highlights\n${NOTHING_VISIBLE}`
           : yield* summarize(buildSummaryInput(commits, pullRequests), SUMMARY_INSTRUCTIONS);
-      yield* writeNotes(
-        output,
-        assembleReleaseNotes(header, summary, fullChangelog),
-        commits.length,
-      );
-    }),
+      yield* writeNotes(output, assembleReleaseNotes(summary, fullChangelog), commits.length);
+    }).pipe(Effect.annotateLogs({ version })),
 ).pipe(
   Command.withDescription("Write release notes with a model summary over GitHub's full list."),
   Command.withSubcommands([storeCommand]),

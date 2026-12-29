@@ -125,7 +125,6 @@ describe("normalizeDesktopUpdateReleaseNotes", () => {
       {
         version: "1.2.4",
         releasedAt: "2026-10-29T10:00:00.000Z",
-        stats: "12 changes from 3 contributors",
         intro: "Link machines (beta).",
         items: fixes.map((_, index) => `Fix ${index + 1}`),
         totalItems: 10,
