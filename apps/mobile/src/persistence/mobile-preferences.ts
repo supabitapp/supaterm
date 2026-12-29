@@ -89,6 +89,11 @@ const isThreadSwipePreferences = Schema.is(ThreadSwipePreferences);
 const isHostPressureDismissal = Schema.is(HostPressureDismissal);
 const isReviewPromptHistory = Schema.is(ReviewPromptHistory);
 
+const DictationAudioMode = Schema.Literals(["mixWithOthers", "duckOthers", "doNotMix"]);
+export type DictationAudioMode = typeof DictationAudioMode.Type;
+export const isDictationAudioMode = Schema.is(DictationAudioMode);
+export const DEFAULT_DICTATION_AUDIO_MODE = "mixWithOthers";
+
 const ThreadListFilters = Schema.Struct({
   environmentId: Schema.NullOr(EnvironmentId),
   projectKey: Schema.NullOr(Schema.String),
@@ -195,6 +200,7 @@ export interface Preferences {
   readonly language?: string;
   readonly microphonePriority?: ReadonlyArray<MicrophoneEntry>;
   readonly dictationEnabled?: boolean;
+  readonly dictationAudioMode?: DictationAudioMode;
   readonly toolCallVisibility?: ToolCallVisibility;
   /** Unset means off; on, a thread opens at its last user message instead of its end. */
   readonly openThreadsAtLastUserMessage?: boolean;
@@ -339,6 +345,7 @@ function sanitizePreferences(
     language?: string;
     microphonePriority?: ReadonlyArray<MicrophoneEntry>;
     dictationEnabled?: boolean;
+    dictationAudioMode?: DictationAudioMode;
     toolCallVisibility?: ToolCallVisibility;
     openThreadsAtLastUserMessage?: boolean;
     threadSwipes?: ThreadSwipePreferences;
@@ -484,6 +491,9 @@ function sanitizePreferences(
   if (typeof parsed.language === "string") preferences.language = parsed.language;
   if (typeof parsed.dictationEnabled === "boolean") {
     preferences.dictationEnabled = parsed.dictationEnabled;
+  }
+  if (isDictationAudioMode(parsed.dictationAudioMode)) {
+    preferences.dictationAudioMode = parsed.dictationAudioMode;
   }
   if (Array.isArray(parsed.microphonePriority)) {
     preferences.microphonePriority = parsed.microphonePriority.flatMap(readMicrophoneEntry);

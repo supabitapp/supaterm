@@ -1,4 +1,9 @@
-import { AudioModule, setAudioModeAsync, setIsAudioActiveAsync } from "expo-audio";
+import {
+  AudioModule,
+  type InterruptionMode,
+  setAudioModeAsync,
+  setIsAudioActiveAsync,
+} from "expo-audio";
 
 export type AudioSessionToken = {
   readonly kind: "playback" | "recording";
@@ -65,7 +70,7 @@ export function activateAudioSession(
   options: {
     readonly nativePlayback?: boolean;
     readonly allowBluetoothRecording?: boolean;
-    readonly mixWithOthers?: boolean;
+    readonly interruptionMode?: InterruptionMode;
   } = {},
 ): Promise<boolean> {
   return enqueue(async () => {
@@ -77,7 +82,7 @@ export function activateAudioSession(
       ...(token.kind === "recording" && options.allowBluetoothRecording === false
         ? { allowBluetoothRecording: false }
         : {}),
-      interruptionMode: options.mixWithOthers ? "mixWithOthers" : "doNotMix",
+      interruptionMode: options.interruptionMode ?? "doNotMix",
       playsInSilentMode: true,
       shouldPlayInBackground: false,
     });

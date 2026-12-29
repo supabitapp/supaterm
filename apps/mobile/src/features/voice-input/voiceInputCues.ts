@@ -1,6 +1,6 @@
 import type { VoiceInputCue } from "@supaterm/client-runtime/voice-input";
 import { createAudioPlayer, type AudioPlayer } from "expo-audio";
-import { AppState } from "react-native";
+import { AppState, Platform } from "react-native";
 
 import {
   disposeAudioPlayer,
@@ -20,6 +20,7 @@ const CUE_SOURCES: Record<VoiceInputCue, number> = {
 const CUE_LIMIT_MS = 1_000;
 
 let recordingCue: AudioPlayer | null = null;
+let focusKeeper: AudioPlayer | null = null;
 
 function untilFinished(player: AudioPlayer): Promise<void> {
   return new Promise((resolve) => {
@@ -44,21 +45,29 @@ export async function playVoiceInputCue(
   cue: VoiceInputCue | null,
   recording: AudioSessionToken,
 ): Promise<void> {
+  const held = focusKeeper;
+  focusKeeper = null;
   let player: AudioPlayer | null = null;
   try {
     if (recordingCue) pauseAudioPlayer(recordingCue);
     recordingCue = null;
     if (!cue || AppState.currentState !== "active" || !isAudioSessionOwner(recording)) return;
-    player = createAudioPlayer(CUE_SOURCES[cue]);
+    const keepAudioSessionActive = Platform.OS === "android" && cue === "start";
+    player = createAudioPlayer(CUE_SOURCES[cue], { keepAudioSessionActive });
     recordingCue = player;
     const finished = untilFinished(player);
     player.play();
     await finished;
+    if (keepAudioSessionActive && recordingCue === player) {
+      pauseAudioPlayer(player);
+      focusKeeper = player;
+    }
   } catch {
   } finally {
+    if (held) disposeAudioPlayer(held);
     if (player) {
       if (recordingCue === player) recordingCue = null;
-      disposeAudioPlayer(player);
+      if (player !== focusKeeper) disposeAudioPlayer(player);
     }
   }
 }

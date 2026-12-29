@@ -38,7 +38,10 @@ vi.mock("expo-audio", () => ({
   setAudioModeAsync: async () => {},
   setIsAudioActiveAsync: async () => {},
 }));
-vi.mock("react-native", () => ({ AppState: { currentState: "active" } }));
+vi.mock("react-native", () => ({
+  AppState: { currentState: "active" },
+  Platform: { OS: "android" },
+}));
 vi.hoisted(() => {
   // Metro resolves asset requires to ids; Node would parse the WAV as JavaScript.
   require.extensions[".wav"] = (module) => {
@@ -79,6 +82,18 @@ describe("voice input cues", () => {
     await releaseAudioSession(recording);
 
     expect(audio.players).toHaveLength(2);
+  });
+
+  it("retains Android audio focus after the start sound until a silent cancellation", async () => {
+    const recording = await startRecording();
+    const started = playVoiceInputCue("start", recording);
+    const start = audio.players[0]!;
+    start.finish();
+    await started;
+    expect(start.release).not.toHaveBeenCalled();
+    await playVoiceInputCue(null, recording);
+    await releaseAudioSession(recording);
+    expect(start.release).toHaveBeenCalledOnce();
   });
 
   it("lets the recording release its session when a cue cannot play", async () => {
