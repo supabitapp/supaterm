@@ -29,6 +29,16 @@ export const WAKE_HEADER = {
   vignette: 0.72,
 } satisfies WakeScene;
 
+// Apple may crop anything outside the centred 2168 × 1030 safe area.
+export const WAKE_SEARCH = {
+  width: 3840,
+  height: 2560,
+  pitch,
+  centerX: 1134,
+  centerY: 1280,
+  vignette: 0.72,
+} satisfies WakeScene;
+
 const missionPitch = 6;
 const missionWidth = 353 * missionPitch;
 const missionHeight = 205 * missionPitch;

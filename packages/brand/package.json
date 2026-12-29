@@ -6,6 +6,7 @@
   "sideEffects": false,
   "exports": {
     "./app-store-header.png": "./art/app-store-header.png",
+    "./app-store-search.jpg": "./art/app-store-search.jpg",
     "./mission-control.png": "./art/mission-control.png",
     "./aura": {
       "types": "./src/aura.ts",
