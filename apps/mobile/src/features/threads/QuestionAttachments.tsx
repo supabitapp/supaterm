@@ -18,6 +18,7 @@ import { useAtomValue } from "@effect/atom-react";
 import { View, type TextInputInstance } from "react-native";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import Animated, { FadeIn, FadeOut } from "react-native-reanimated";
+import { useEnvironmentConnection } from "../../state/presentation";
 import { ComposerAttachmentButton } from "./ComposerAttachmentButton";
 import { ComposerAttachmentStrip } from "../../components/ComposerAttachmentStrip";
 import { useNavigation } from "@react-navigation/native";
@@ -63,12 +64,14 @@ export function QuestionAttachmentStrip(props: QuestionAttachmentProps) {
   const navigation = useNavigation();
   const [previewFile, setPreviewFile] = useState<FilePreviewSource | null>(null);
   const [previewVideo, setPreviewVideo] = useState<VideoPreviewSource | null>(null);
+  const { connection } = useEnvironmentConnection(environmentId);
   const attachments = useAtomValue(composerDraftsAtom)[key]?.attachments ?? [];
   return (
     <>
       {attachments.length > 0 ? (
         <Animated.View entering={FadeIn.duration(140)} exiting={FadeOut.duration(120)}>
           <ComposerAttachmentStrip
+            uploadConnected={connection?.phase === "connected"}
             environmentId={environmentId}
             attachments={attachments}
             onRemove={(id) => {

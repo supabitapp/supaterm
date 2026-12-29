@@ -425,7 +425,11 @@ import {
 } from "../../state/entities";
 import { useThreadChipIcons } from "./useThreadChipIcons";
 import { useThreadSelection } from "../../state/use-thread-selection";
-import { useEnvironmentPresentation } from "../../state/presentation";
+import { useEnvironmentConnection, useEnvironmentPresentation } from "../../state/presentation";
+import {
+  AttachmentUploadProgress,
+  useAttachmentUploadActivity,
+} from "../../components/AttachmentUploadProgress";
 import { useEnvironmentQuery } from "../../state/query";
 import { serverEnvironment } from "../../state/server";
 import { composerDocumentAttachmentRecord } from "../../lib/composerContext";
@@ -1221,6 +1225,7 @@ function MessageAttachmentFile(props: {
 const handoffProps = (handoff: SentImageHandoff | undefined) => (handoff ? { handoff } : {});
 
 function UserMessageMedia(props: {
+  readonly showUploadProgress: boolean;
   readonly messageId: string;
   readonly attachments: ReadonlyArray<ChatAttachment>;
   readonly pendingAttachments: QueuedThreadMessage["attachments"];
@@ -1311,6 +1316,17 @@ function UserMessageMedia(props: {
       ) : null,
     })),
   ];
+  const renderMedia = (index: number) => {
+    const attachment = props.showUploadProgress ? props.pendingAttachments[index] : undefined;
+    return (
+      <>
+        {media[index]?.content}
+        {attachment ? (
+          <PendingMediaUpload environmentId={props.environmentId} attachment={attachment} />
+        ) : null}
+      </>
+    );
+  };
   return collage ? (
     <View
       className="overflow-hidden rounded-[20px] bg-border"
@@ -1319,22 +1335,22 @@ function UserMessageMedia(props: {
       {media.length === 3 ? (
         <View className="flex-row" style={{ gap: StyleSheet.hairlineWidth }}>
           <View className="min-w-0" style={{ flex: 3 }}>
-            {media[0]!.content}
+            {renderMedia(0)}
           </View>
           <View className="min-w-0" style={{ flex: 2, gap: StyleSheet.hairlineWidth }}>
-            {media[1]!.content}
-            {media[2]!.content}
+            <View>{renderMedia(1)}</View>
+            <View>{renderMedia(2)}</View>
           </View>
         </View>
       ) : (
-        media.flatMap((item, index) =>
+        media.flatMap((_, index) =>
           index % 2 === 0
             ? [
                 // oxlint-disable-next-line react/no-array-index-key -- delivery re-ids attachments; position is the stable identity
                 <View key={index} className="flex-row" style={{ gap: StyleSheet.hairlineWidth }}>
-                  <View className="min-w-0 flex-1">{item.content}</View>
+                  <View className="min-w-0 flex-1">{renderMedia(index)}</View>
                   {media[index + 1] ? (
-                    <View className="min-w-0 flex-1">{media[index + 1]!.content}</View>
+                    <View className="min-w-0 flex-1">{renderMedia(index + 1)}</View>
                   ) : null}
                 </View>,
               ]
@@ -1352,7 +1368,7 @@ function UserMessageMedia(props: {
           className={loneVideo ? undefined : "overflow-hidden rounded-[20px]"}
           style={{ width: item.image ? undefined : 320, maxWidth: "100%" }}
         >
-          {item.content}
+          {renderMedia(index)}
           {/* A lone video draws its own edge; its frame can be narrower than its actions. */}
           {loneVideo ? null : (
             <View
@@ -1364,6 +1380,25 @@ function UserMessageMedia(props: {
       ))}
     </View>
   );
+}
+
+function PendingMediaUpload(props: {
+  readonly environmentId: EnvironmentId;
+  readonly attachment: DraftComposerAttachment;
+}) {
+  const { connection } = useEnvironmentConnection(props.environmentId);
+  const activity = useAttachmentUploadActivity({
+    environmentId: props.environmentId,
+    attachments: [props.attachment],
+    connected: connection?.phase === "connected",
+  });
+  return activity !== null ? (
+    <AttachmentUploadProgress
+      activity={activity}
+      name={props.attachment.name}
+      video={!isImageAttachment(props.attachment)}
+    />
+  ) : null;
 }
 
 function PendingMessageImage(props: {
@@ -2959,6 +2994,7 @@ function renderFeedEntry(
               style={{ width: props.duoColumns ? "85%" : props.userBubbleMaxWidth }}
             >
               <UserMessageMedia
+                showUploadProgress={pending !== undefined && pending.failure === undefined}
                 messageId={message.id}
                 attachments={mediaAttachments}
                 pendingAttachments={pendingMedia}
@@ -3046,38 +3082,48 @@ function renderFeedEntry(
                     />
                   ) : null}
                   {pendingBubbleAttachments.map((attachment) =>
-                    attachment.type === "image" && attachment.uploadedAttachmentId ? (
-                      <MessageAttachmentImage
-                        key={attachment.id}
-                        environmentId={props.environmentId}
-                        attachmentId={attachment.uploadedAttachmentId}
-                        name={attachment.name}
-                        mimeType={attachment.mimeType}
-                        className="h-[140px] w-[180px] rounded-[14px]"
-                        onPressPreview={props.onPressPreview}
-                      />
-                    ) : attachment.type === "image" ? (
-                      <Pressable
-                        key={attachment.id}
-                        accessibilityRole="imagebutton"
-                        accessibilityLabel={props.resolve(msg`Open ${{ name: attachment.name }}`)}
-                        onPress={() => {
-                          const source = composerImageGallery([attachment])[0];
-                          if (source)
-                            props.onPressPreview({
-                              ...source,
-                              gallery: composerImageGallery(
-                                entry.pendingMessage?.attachments ?? [],
-                                props.environmentId,
-                              ),
-                            });
-                        }}
-                      >
-                        <Image
-                          source={{ uri: attachment.previewUri }}
-                          style={{ width: 180, height: 140, borderRadius: 14 }}
-                        />
-                      </Pressable>
+                    attachment.type === "image" ? (
+                      <View key={attachment.id} className="w-[180px]">
+                        {attachment.uploadedAttachmentId ? (
+                          <MessageAttachmentImage
+                            environmentId={props.environmentId}
+                            attachmentId={attachment.uploadedAttachmentId}
+                            name={attachment.name}
+                            mimeType={attachment.mimeType}
+                            className="h-[140px] w-[180px] rounded-[14px]"
+                            onPressPreview={props.onPressPreview}
+                          />
+                        ) : (
+                          <Pressable
+                            accessibilityRole="imagebutton"
+                            accessibilityLabel={props.resolve(
+                              msg`Open ${{ name: attachment.name }}`,
+                            )}
+                            onPress={() => {
+                              const source = composerImageGallery([attachment])[0];
+                              if (source)
+                                props.onPressPreview({
+                                  ...source,
+                                  gallery: composerImageGallery(
+                                    entry.pendingMessage?.attachments ?? [],
+                                    props.environmentId,
+                                  ),
+                                });
+                            }}
+                          >
+                            <Image
+                              source={{ uri: attachment.previewUri }}
+                              style={{ width: 180, height: 140, borderRadius: 14 }}
+                            />
+                          </Pressable>
+                        )}
+                        {pending && pending.failure === undefined ? (
+                          <PendingMediaUpload
+                            environmentId={props.environmentId}
+                            attachment={attachment}
+                          />
+                        ) : null}
+                      </View>
                     ) : (
                       <MessageAttachmentUnknown key={attachment.id} name={attachment.name} />
                     ),
@@ -3176,8 +3222,24 @@ function renderFeedEntry(
                   ·
                 </Text>
               ) : null}
-              {waiting && waiting.failure === undefined ? (
-                <PendingMessageNotice message={waiting} />
+              {pending && pending.failure === undefined ? (
+                <PendingMessageNotice
+                  message={pending}
+                  attachments={pending.attachments.filter((attachment) =>
+                    standaloneMedia ? !isMediaAttachment(attachment) : attachment.type !== "image",
+                  )}
+                  dispatchLabel={
+                    !dispatching
+                      ? undefined
+                      : entry.id === props.pendingActivityMessageId
+                        ? props.formatMessageTime(message.createdAt)
+                        : props.resolve(
+                            entry.id === props.slowMessageId
+                              ? deliveryNotice.slow.label
+                              : msg("Sending…"),
+                          )
+                  }
+                />
               ) : (
                 <Text
                   className={cn(
@@ -3189,13 +3251,7 @@ function renderFeedEntry(
                     ? props.resolve(
                         pending.unconfirmed ? deliveryNotice.unconfirmed.label : msg("Not sent"),
                       )
-                    : dispatching && entry.id !== props.pendingActivityMessageId
-                      ? props.resolve(
-                          entry.id === props.slowMessageId
-                            ? deliveryNotice.slow.label
-                            : msg("Sending…"),
-                        )
-                      : props.formatMessageTime(message.createdAt)}
+                    : props.formatMessageTime(message.createdAt)}
                 </Text>
               )}
               {waiting ? (

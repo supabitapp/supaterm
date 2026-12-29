@@ -1,5 +1,9 @@
 import { canQueueVoiceMessage } from "@supaterm/client-runtime/thread-outbox";
-import { hasComposerAttachmentImports } from "../../state/composerDraftOperations";
+import { ComposerFileUploadProgress } from "../../components/AttachmentUploadProgress";
+import {
+  composerAttachmentImportAtom,
+  hasComposerAttachmentImports,
+} from "../../state/composerDraftOperations";
 import { appAtomRegistry } from "../../state/atom-registry";
 import {
   FORK_UNAVAILABLE,
@@ -417,13 +421,15 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
     props.environmentId,
     AuthOrchestrationOperateScope,
   );
+  const importingAttachments = useAtomValue(composerAttachmentImportAtom(composerDraftKey));
   const uploadStates = useAtomValue(composerAttachmentUploadsAtom);
   const stripAttachments = composerStripAttachments(
     draftAttachments,
     (attachment) => uploadStates[composerAttachmentUploadKey(props.environmentId, attachment.id)],
   );
+  const uploadConnected = props.connectionState === "connected" && props.serverConfig !== null;
   const attachmentsUploading =
-    props.connectionState === "connected" &&
+    uploadConnected &&
     composerAttachmentsStillUploading({
       environmentId: props.environmentId,
       attachments: draftAttachments,
@@ -642,6 +648,10 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
   });
   const { pendingImages: pendingNativeImageCount, pendingText: pendingPastedTextAttachmentCount } =
     nativePasteSubmit;
+  const preparingAttachments =
+    importingAttachments || pendingNativeImageCount > 0 || pendingPastedTextAttachmentCount > 0;
+  const showUploadProgress = !uploadConnected || (attachmentsUploading && !operateDenied);
+  const thumbnailConnection = showUploadProgress ? uploadConnected : undefined;
   const sendBlockedReason =
     (queuedEdit?.saving === true ? gt`Saving…` : null) ??
     props.sendBlockedReason ??
@@ -695,6 +705,15 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
       attachmentBlockReason === null &&
       stripAttachments.every(isComposerImageAttachment),
   });
+  const visibleThumbnails =
+    attachmentLayout === "inline"
+      ? stripAttachments.slice(0, 3)
+      : attachmentLayout === "stack"
+        ? stripAttachments.slice(0, 1)
+        : stripAttachments;
+  const otherAttachments = showUploadProgress
+    ? draftAttachments.filter((attachment) => !visibleThumbnails.includes(attachment))
+    : [];
   const dictationError =
     voiceInput.state.phase === "error" &&
     (!isCommandMenuOpen || voiceInput.state.errorCode !== "no-speech") ? (
@@ -1059,6 +1078,14 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
                 {attachmentBlockReason}
               </Text>
             </View>
+          ) : preparingAttachments || otherAttachments.length > 0 ? (
+            <ComposerFileUploadProgress
+              environmentId={props.environmentId}
+              connected={uploadConnected}
+              draftKey={composerDraftKey}
+              attachments={otherAttachments}
+              preparing={preparingAttachments}
+            />
           ) : null}
           {isExpanded && queuedEdit !== null && queuedEditAttachments.length > 0 ? (
             <Animated.View
@@ -1082,6 +1109,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
               exiting={FadeOut.duration(120)}
             >
               <ComposerAttachmentStrip
+                uploadConnected={thumbnailConnection}
                 imageSize={ATTACHMENT_SIZE}
                 environmentId={props.environmentId}
                 attachments={stripAttachments}
@@ -1292,14 +1320,16 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
             </Animated.View>
             {attachmentLayout === "stack" ? (
               <ComposerImageStack
+                uploadConnected={thumbnailConnection}
                 environmentId={props.environmentId}
                 attachments={stripAttachments}
                 onPressPreview={isSubmissionLocked ? undefined : onPressPreview}
               />
             ) : attachmentLayout === "inline" && stripAttachments.length > 0 ? (
               <View className="flex-row gap-1 pl-1">
-                {stripAttachments.slice(0, 3).map((attachment) => (
+                {visibleThumbnails.map((attachment) => (
                   <ComposerAttachmentThumbnail
+                    uploadConnected={thumbnailConnection}
                     environmentId={props.environmentId}
                     key={attachment.id}
                     attachment={attachment}
