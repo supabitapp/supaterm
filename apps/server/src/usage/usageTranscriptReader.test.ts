@@ -245,6 +245,7 @@ describe("usage marker gate", () => {
     const markers = TEST_FORMATS.codex.usageMarkers;
     const dense = JSON.stringify({ output: '{"a":"b","c":"d"}'.repeat(64) });
     const lines = [
+      Buffer.from('"session_meta" "turn_context" "session_meta"'),
       Buffer.from(dense),
       Buffer.from('{"near":"token_coun","turn_contex":"xyz_meta"}'.repeat(32)),
       Buffer.from(`${"a_b ".repeat(20)}${dense}"turn_context"`),
@@ -252,6 +253,7 @@ describe("usage marker gate", () => {
       Buffer.from(`"token_usage_record"${dense}`),
       Buffer.from(`x_${dense}"token_count"`),
       Buffer.from(`${"_".repeat(600)}"token_count"`),
+      Buffer.from('"turn_context" "token_count"'),
       Buffer.concat([Buffer.from(`${dense}日本語`), Buffer.from([0xff, 0xc3]), Buffer.from('"_')]),
       Buffer.from('short "token_count"'),
       Buffer.from('short "token_coun'),
