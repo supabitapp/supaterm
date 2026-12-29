@@ -102,13 +102,7 @@ export function Toast(props: ToastProps) {
           })
         }
       >
-        <View
-          className={cn(
-            "flex-row items-center",
-            !compact && "gap-x-3 gap-y-1",
-            !compact && !props.singleLine && !props.onDismiss && "flex-wrap",
-          )}
-        >
+        <View className={cn("flex-row items-center", !compact && "gap-3")}>
           {onExpandedChange ? (
             <Pressable
               accessibilityRole="button"
