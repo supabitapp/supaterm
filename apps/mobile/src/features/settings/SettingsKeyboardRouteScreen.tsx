@@ -45,6 +45,8 @@ const KEYBOARD_SHORTCUTS: ReadonlyArray<{
 }> =
   Platform.OS === "ios"
     ? [
+        { command: "threadPicker", label: msg("Search threads"), keys: "⌘P" },
+        { command: "toggleThreadPin", label: msg("Pin or unpin thread"), keys: "⌥⌘P" },
         { command: "newTask", label: msg("New thread"), keys: "⌘N" },
         ...(Platform.isPad
           ? ([
@@ -55,7 +57,7 @@ const KEYBOARD_SHORTCUTS: ReadonlyArray<{
           : []),
         { command: "focusSearch", label: msg("Search"), keys: Platform.isPad ? "⌘F" : "⌘F, ⌘K" },
         { command: "back", label: msg("Back"), keys: "⌘[" },
-        { command: "files", label: msg("Open files"), keys: "⇧⌘F" },
+        { command: "files", label: msg("Open files"), keys: "⇧⌘P, ⇧⌘F" },
         { command: "terminal", label: msg("Open terminal"), keys: "⇧⌘T" },
         { command: "review", label: msg("Review changes"), keys: "⇧⌘R" },
         { command: "forkThread", label: msg("Fork thread"), keys: "⌥⌘F" },
@@ -63,6 +65,10 @@ const KEYBOARD_SHORTCUTS: ReadonlyArray<{
         { command: "cycleHost", label: msg("Next machine"), keys: "⇧⌘H" },
       ]
     : [
+        { command: "commandPalette", label: msg("Command palette"), keys: "Ctrl+K" },
+        { command: "threadPicker", label: msg("Search threads"), keys: "Ctrl+P" },
+        { command: "toggleThreadPin", label: msg("Pin or unpin thread"), keys: "Ctrl+Alt+P" },
+        { command: "files", label: msg("Open files"), keys: "Ctrl+Shift+P" },
         { command: "forkThread", label: msg("Fork thread"), keys: "Ctrl+Alt+F" },
         {
           command: "copyThreadReference",

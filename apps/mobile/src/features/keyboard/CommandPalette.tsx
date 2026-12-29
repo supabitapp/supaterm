@@ -1,3 +1,5 @@
+import { threadPickerStatus } from "@supaterm/client-runtime/state/thread-row-status";
+import type { ThreadListGroupHeaderListItem } from "../threads/threadList";
 import { useCanShareWithGuest } from "../threads/useCanShareWithGuest";
 import { useCanMoveThreads } from "../../state/threadHandoff";
 import { useCanMoveThreadWorkspace } from "../threads/useThreadWorkspace";
@@ -12,11 +14,11 @@ import { THREAD_JUMP_KEYBINDING_COMMANDS } from "@supaterm/contracts/keybindings
 import { threadRuntimeCanArchive } from "@supaterm/client-runtime/state/models";
 
 import { LegendList, type LegendListRef } from "@legendapp/list/react-native";
-import { searchMatchHintLabel } from "@supaterm/shared/paletteSearchCopy";
 import { useAtomValue } from "@effect/atom-react";
 import { uuidv4 } from "../../lib/uuid";
 import { useNavigation } from "@react-navigation/native";
 import {
+  compareRecentThreads,
   filterSearchableThreads,
   leadFor,
   nextShownOrder,
@@ -30,17 +32,13 @@ import {
   PALETTE_MESSAGE_LIMIT,
   projectSearchPathTerm,
   rankMessageMatches,
-  splitSearchText,
   pickedQuery,
-  threadRecentUse,
 } from "@supaterm/shared/paletteSearch";
-import { POP_DIRECTIONAL_ISOLATE, textDirectionIsolate } from "@supaterm/shared/textDirection";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import {
   KeyboardAvoidingView,
   Modal,
   Pressable,
-  Text as NativeText,
   TextInput,
   useWindowDimensions,
   View,
@@ -49,12 +47,10 @@ import {
 
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 
-import { ProjectFavicon } from "../../components/ProjectFavicon";
 import { GlassSurface } from "../../components/ui/GlassSurface";
-import { RowPressable } from "../../components/ui/RowPressable";
 import { AppText as Text } from "../../components/ui/AppText";
-import { SymbolView, type AppSymbolName } from "../../components/ui/AppSymbol";
-import { cn } from "../../lib/cn";
+import { PaletteRow, ROW_MIN_HEIGHT } from "./PaletteRow";
+import { SymbolView } from "../../components/ui/AppSymbol";
 import { deriveBottomControlInsets } from "../../lib/reserved-regions";
 import { scopedProjectKey, scopedThreadKey } from "../../lib/scopedEntities";
 import { useNativeLayoutMetrics } from "../../native/native-layout-metrics";
@@ -80,7 +76,6 @@ import { useWorkspaceEnvironments } from "../../state/workspace";
 import { useSavedRemoteConnections } from "../../state/use-remote-environment-registry";
 import { useAppearancePreferences } from "../settings/appearance/AppearancePreferencesProvider";
 import { useServedNewTaskFlow } from "../threads/new-task-flow-provider";
-import { ThreadSearchMatchExcerpt } from "../threads/thread-search-match";
 import { useStartTriage } from "../triage/useStartTriage";
 import {
   filterCommandPaletteItems,
@@ -89,169 +84,25 @@ import {
   type CommandPaletteResult,
 } from "./commandPaletteItems";
 import { parseActiveThreadPath, type HardwareKeyboardCommand } from "./hardwareKeyboardCommands";
-import { threadJumpIndex } from "./threadKeyboardShortcuts";
-import { PullRequestGlyph } from "../pull-requests/pullRequestGlyphs";
+import { threadJumpIndex, threadPickerSource } from "./threadKeyboardShortcuts";
 import { openSettings } from "../settings/settings-navigation";
 import { useSelectWorkspaceTab } from "../layout/workspace/useSelectWorkspaceTab";
 import { useSelectWorkspaceDetail } from "../layout/workspace/useSelectWorkspaceDetail";
-import { T, useMessages, useGT } from "gt-react-native";
+import { T, useGT } from "gt-react-native";
 import { useProjectsInSidebarOrder } from "../home/projects-in-sidebar-order";
 import { threadOpens } from "../../state/threadOpens";
 
 const PALETTE_COMMANDS: ReadonlyArray<HardwareKeyboardCommand> = [
   "commandPalette",
+  "threadPicker",
   "paletteDismiss",
   "paletteNext",
   "palettePrevious",
   ...THREAD_JUMP_KEYBINDING_COMMANDS,
 ];
-const ROW_MIN_HEIGHT = 50;
-
-const ACTION_ICONS: Record<string, AppSymbolName> = {
-  newTask: "square.and.pencil",
-  newThread: "square.and.pencil",
-  addProject: "folder.badge.plus",
-  settings: "gearshape",
-  appearance: "paintbrush",
-  environments: "desktopcomputer",
-  usage: "chart.bar.xaxis",
-  archive: "archivebox",
-  files: "doc.text",
-  agents: "robot",
-  terminal: "terminal",
-  review: PullRequestGlyph.pullRequest,
-  copyThreadReference: "link",
-  forkThread: "arrow.triangle.branch",
-  sideChat: "bubble.left.and.bubble.right",
-  sendFeedback: "text.bubble",
-};
-
-function itemIcon(item: CommandPaletteItem): AppSymbolName {
-  if (item.kind === "thread") return "text.bubble";
-  return ACTION_ICONS[item.key] ?? "ellipsis";
-}
-
-function PaletteRow(props: {
-  readonly item: CommandPaletteResult;
-  readonly index: number;
-  readonly selected: boolean;
-  readonly searchMatch?: EnvironmentThreadSearchMatch;
-  readonly searchQuery: string;
-  readonly onSelect: () => void;
-}) {
-  const foregroundClassName = props.selected
-    ? "text-thread-selected-foreground"
-    : "text-foreground";
-  const mutedForegroundClassName = props.selected
-    ? "text-thread-selected-foreground-muted"
-    : "text-foreground-muted";
-  const m = useMessages();
-  const detail = props.searchMatch ? (
-    <ThreadSearchMatchExcerpt
-      match={props.searchMatch}
-      query={props.searchQuery}
-      selected={props.selected}
-      compact
-    />
-  ) : props.item.matchHint ? (
-    <Text numberOfLines={1} className={cn("text-sm", mutedForegroundClassName)}>
-      {searchMatchHintLabel(props.item.matchHint.field, m)}:{" "}
-      {textDirectionIsolate(props.item.matchHint.text)}
-      {splitSearchText(props.item.matchHint.text, props.item.matchHint.ranges).map((part) => (
-        <Text key={part.start} className={cn("text-sm", part.highlighted && "font-supaterm-bold")}>
-          {part.text}
-        </Text>
-      ))}
-      {POP_DIRECTIONAL_ISOLATE}
-    </Text>
-  ) : props.item.detail ? (
-    <Text numberOfLines={1} className={cn("text-sm", mutedForegroundClassName)}>
-      {props.item.detail}
-    </Text>
-  ) : null;
-
-  return (
-    <RowPressable
-      accessibilityRole="button"
-      interactionOpacity={props.selected ? 0 : 1}
-      accessibilityState={{ selected: props.selected }}
-      onPress={props.onSelect}
-      className={cn(
-        "mx-2 flex-row items-center gap-3 rounded-xl px-3 py-1",
-        props.selected && "bg-thread-selected",
-      )}
-      style={{ minHeight: ROW_MIN_HEIGHT }}
-    >
-      <View className="min-w-0 flex-1">
-        <View className="flex-row items-center">
-          <View className="w-10 shrink-0 items-center pe-3">
-            {props.item.project ? (
-              <ProjectFavicon
-                environmentId={props.item.project.environmentId}
-                faviconPath={props.item.project.faviconPath}
-                projectIcon={props.item.project.projectIcon}
-                projectTitle={props.item.project.title}
-                size={20}
-                workspaceRoot={props.item.project.workspaceRoot}
-              />
-            ) : (
-              <SymbolView
-                name={itemIcon(props.item)}
-                size={20}
-                tintColorClassName={
-                  props.selected ? "accent-thread-selected-foreground" : "accent-icon"
-                }
-              />
-            )}
-          </View>
-          <View className="min-w-0 flex-1 flex-row items-baseline gap-2">
-            <Text numberOfLines={1} className={cn("shrink text-base", foregroundClassName)}>
-              {props.item.titleRanges?.length
-                ? splitSearchText(props.item.title, props.item.titleRanges).map((part) => (
-                    <Text
-                      key={part.start}
-                      className={cn("text-base", part.highlighted && "font-supaterm-bold")}
-                    >
-                      {part.text}
-                    </Text>
-                  ))
-                : props.item.title}
-            </Text>
-            {/* The second line shows the snippet or hint, so keep where the thread
-              lives, unless the hint already names it. */}
-            {(props.searchMatch ||
-              (props.item.matchHint &&
-                props.item.matchHint.field !== "project" &&
-                props.item.matchHint.field !== "environment")) &&
-            props.item.detail ? (
-              <Text
-                numberOfLines={1}
-                className={cn("max-w-[45%] shrink-0 text-sm", mutedForegroundClassName)}
-              >
-                {props.item.detail}
-              </Text>
-            ) : null}
-          </View>
-        </View>
-        {detail ? <View className="ps-10">{detail}</View> : null}
-      </View>
-      {props.index < 9 ? (
-        <NativeText
-          numberOfLines={1}
-          className={cn(
-            "min-w-8 shrink-0 text-right text-sm tabular-nums",
-            mutedForegroundClassName,
-          )}
-        >
-          ⌘{props.index + 1}
-        </NativeText>
-      ) : null}
-    </RowPressable>
-  );
-}
-
 /** Mounted only while open, so the app root does not subscribe to the full thread catalog. */
 export function CommandPalette(props: {
+  readonly initialMode: "commandPalette" | "threadPicker";
   readonly pathname: string;
   readonly onClose: () => void;
   readonly onCommand: (command: HardwareKeyboardCommand) => void;
@@ -292,7 +143,13 @@ function PaletteContent(
   const visitThread = useAtomCommand(threadEnvironment.visit, { reportFailure: false });
   const environments = useWorkspaceEnvironments();
   const { savedConnectionsById } = useSavedRemoteConnections();
+  const [mode, setMode] = useState(props.initialMode);
+  const threadsOnly = mode === "threadPicker";
   const [query, setQuery] = useState("");
+  const sidebar = useSyncExternalStore(threadPickerSource.subscribe, () =>
+    threadsOnly && !query.trim() ? threadPickerSource.getSnapshot() : null,
+  );
+  const showGroup = threadsOnly && query.trim().length > 0;
   // Ranking is relative to when the palette opened, so rows do not reorder as time passes.
   const [now] = useState(() => Date.now());
   const [selection, setSelection] = useState<string | null>(null);
@@ -326,11 +183,11 @@ function PaletteContent(
         : undefined,
     [environments.length, savedConnectionsById, searchEnvironmentIds],
   );
-  const search = useThreadSearch(
-    searchEnvironmentIds,
-    query.startsWith(">") ? "" : query,
-    environmentLabels === undefined ? {} : { environmentLabels },
-  );
+  const actionsOnly = !threadsOnly && query.startsWith(">");
+  const search = useThreadSearch(searchEnvironmentIds, actionsOnly ? "" : query, {
+    titlesOnly: threadsOnly,
+    ...(environmentLabels === undefined ? {} : { environmentLabels }),
+  });
   const serverConfigs = useAtomValue(environmentPresentations.serverConfigsAtom);
   const hasMcpGatewayEnvironment = searchEnvironmentIds.some((environmentId) =>
     hasMcpGateway({ serverConfig: serverConfigs.get(environmentId) ?? null }),
@@ -361,7 +218,97 @@ function PaletteContent(
       ),
     [search.matches],
   );
-  const items = useMemo(() => {
+  const items = useMemo<CommandPaletteResult[]>(() => {
+    const projectByKey = new Map(
+      projects.map((project) => [scopedProjectKey(project.environmentId, project.id), project]),
+    );
+    const threadItem = (
+      thread: (typeof threads)[number],
+      parent?: ThreadListGroupHeaderListItem | null,
+    ): CommandPaletteItem => {
+      const project = projectByKey.get(scopedProjectKey(thread.environmentId, thread.projectId));
+      const environment =
+        savedConnectionsById[thread.environmentId]?.environmentLabel ?? thread.environmentId;
+      return {
+        key: scopedThreadKey(thread.environmentId, thread.id),
+        kind: "thread",
+        title: thread.title || gt`Untitled thread`,
+        // First-strong isolates keep right-to-left names from reordering across the dot.
+        detail: [
+          showGroup ? thread.group?.name : null,
+          parent?.projectKey || (threadsOnly && project?.isScratch) ? null : project?.title,
+          parent?.environmentId || (threadsOnly && environments.length <= 1) ? null : environment,
+        ]
+          .flatMap((label) => (label ? [`\u2068${label}\u2069`] : []))
+          .join(" · "),
+        searchTerms: [],
+        ...(threadsOnly
+          ? {
+              status: threadPickerStatus(thread),
+              ...(project && !project.isScratch ? { project } : {}),
+            }
+          : {}),
+        threadSearch: threadOpens.subject(
+          thread,
+          project?.isScratch ? null : project?.title,
+          environments.length > 1 ? environment : null,
+        ),
+        // Last among threads: picking the thread already open does nothing.
+        ...(thread.environmentId === activeThread?.environmentId && thread.id === activeThread.id
+          ? { secondary: true }
+          : {}),
+        run: () =>
+          selectDetail({
+            name: "Thread",
+            params: { environmentId: String(thread.environmentId), threadId: String(thread.id) },
+          }),
+      };
+    };
+    if (sidebar) {
+      const labels = {
+        active: gt({
+          context: "thread list section: threads that finished, failed, or wait for the user",
+        })`Needs you`,
+        pinned: gt({ context: "thread list section" })`Pinned`,
+        working: gt({ context: "thread list section" })`Working`,
+        snoozed: gt({ context: "thread list section" })`Snoozed`,
+        done: gt({ context: "thread list section" })`Done`,
+      };
+      const rows: CommandPaletteResult[] = [];
+      let parent: ThreadListGroupHeaderListItem | null = null;
+      let previous: string | null = null;
+      for (const row of sidebar.items) {
+        if (row.type === "list-group-header") {
+          parent = row;
+          previous = null;
+          continue;
+        }
+        if (row.type !== "list-thread" && row.type !== "list-pending") {
+          parent = null;
+          continue;
+        }
+        const shelf = row.type === "list-thread" ? row.item.shelf : "active";
+        const group = row.type === "list-thread" && row.item.grouped ? row.item.thread.group : null;
+        const heading = parent?.label ?? group?.name ?? labels[shelf];
+        const sectionKey = parent?.key ?? `${shelf}:${group?.id ?? ""}`;
+        const item: CommandPaletteItem =
+          row.type === "list-thread"
+            ? threadItem(row.item.thread, parent)
+            : {
+                kind: "action",
+                key: row.key,
+                title: row.pendingTask.title,
+                searchTerms: [],
+                run: () => sidebar.onSelectPendingTask(row.pendingTask),
+              };
+        rows.push(previous === sectionKey ? item : { ...item, heading });
+        previous = sectionKey;
+      }
+      return rows;
+    }
+    const threadItems = filterSearchableThreads(threads).map((thread) => threadItem(thread));
+    threadItems.sort(compareRecentThreads);
+    if (threadsOnly) return threadItems;
     const actions: CommandPaletteItem[] = [
       {
         key: "newTask",
@@ -453,9 +400,6 @@ function PaletteContent(
         run: () => void startTriage(triageEnvironmentId),
       });
     }
-    const projectByKey = new Map(
-      projects.map((project) => [scopedProjectKey(project.environmentId, project.id), project]),
-    );
     const activeProject = activeThread
       ? projectByKey.get(scopedProjectKey(activeThread.environmentId, activeThread.projectId))
       : null;
@@ -580,41 +524,6 @@ function PaletteContent(
             }),
         };
       });
-    const threadItems: CommandPaletteItem[] = filterSearchableThreads(threads).map((thread) => {
-      const project = projectByKey.get(scopedProjectKey(thread.environmentId, thread.projectId));
-      const environment =
-        savedConnectionsById[thread.environmentId]?.environmentLabel ?? thread.environmentId;
-      return {
-        key: scopedThreadKey(thread.environmentId, thread.id),
-        kind: "thread",
-        title: thread.title || gt`Untitled thread`,
-        // First-strong isolates keep right-to-left names from reordering across the dot.
-        detail: [project?.title, environment]
-          .flatMap((label) => (label ? [`\u2068${label}\u2069`] : []))
-          .join(" · "),
-        searchTerms: [],
-        threadSearch: threadOpens.subject(
-          thread,
-          project?.isScratch ? null : project?.title,
-          environments.length > 1 ? environment : null,
-        ),
-        // Last among threads: picking the thread already open does nothing.
-        ...(thread.environmentId === activeThread?.environmentId && thread.id === activeThread.id
-          ? { secondary: true }
-          : {}),
-        run: () =>
-          selectDetail({
-            name: "Thread",
-            params: { environmentId: String(thread.environmentId), threadId: String(thread.id) },
-          }),
-      };
-    });
-    // Recent means used recently: written in or opened, whichever is later.
-    threadItems.sort(
-      (left, right) =>
-        (right.threadSearch ? threadRecentUse(right.threadSearch) : 0) -
-        (left.threadSearch ? threadRecentUse(left.threadSearch) : 0),
-    );
     return [...actions, ...projectItems, ...threadItems];
   }, [
     selectTab,
@@ -632,15 +541,19 @@ function PaletteContent(
     navigation,
     projects,
     sidebarOrderedProjects,
+    sidebar,
+    showGroup,
     runCommand,
     savedConnectionsById,
     selectDetail,
     startTriage,
     threads,
+    threadsOnly,
     triageEnvironmentId,
     gt,
   ]);
   const rankedMessageKeys = useMemo(() => {
+    if (threadsOnly) return [];
     const subjectByKey = new Map(
       items.flatMap((item) => (item.threadSearch ? [[item.key, item.threadSearch] as const] : [])),
     );
@@ -653,7 +566,7 @@ function PaletteContent(
       now,
       { withoutTitleMatches: true },
     ).map(keyOf);
-  }, [items, now, query, search.matches]);
+  }, [threadsOnly, items, now, query, search.matches]);
   // Rows already shown keep their places when a slower environment answers.
   const [shownOrder, setShownOrder] = useState<ShownOrder | null>(null);
   const messageOrder = nextShownOrder(
@@ -676,23 +589,32 @@ function PaletteContent(
     [messageOrder.keys, messageOrder.shown],
   );
   const results = useMemo(() => {
+    if (sidebar) return items;
     const ranked = filterCommandPaletteItems(
       items,
       query,
       messageMatchKeys,
       now,
-      search.query === query.trim() ? contentMatchByKey : undefined,
+      !threadsOnly && search.query === query.trim() ? contentMatchByKey : undefined,
       leadKey,
+      actionsOnly,
     );
-    // Recent threads leave out the open one, which would always lead them.
-    const activeKey = activeThread
-      ? scopedThreadKey(activeThread.environmentId, activeThread.id)
-      : null;
-    return query.trim() ? ranked : ranked.filter((item) => item.key !== activeKey);
-  }, [activeThread, contentMatchByKey, items, messageMatchKeys, leadKey, now, query, search.query]);
+    return threadsOnly || query.trim() ? ranked : ranked.filter((item) => !item.secondary);
+  }, [
+    sidebar,
+    actionsOnly,
+    threadsOnly,
+    contentMatchByKey,
+    items,
+    messageMatchKeys,
+    leadKey,
+    now,
+    query,
+    search.query,
+  ]);
   const runResult = (item: CommandPaletteResult) => {
     const thread =
-      item.kind === "thread" && query.trim() && !query.startsWith(">")
+      item.kind === "thread" && query.trim() && !actionsOnly
         ? threads.find(
             (candidate) => scopedThreadKey(candidate.environmentId, candidate.id) === item.key,
           )
@@ -766,8 +688,15 @@ function PaletteContent(
   }
 
   function onCommand(command: HardwareKeyboardCommand) {
-    if (command === "commandPalette" || command === "paletteDismiss") {
+    if (command === mode || command === "paletteDismiss") {
       close();
+    } else if (command === "threadPicker" || command === "commandPalette") {
+      setMode(command);
+      setQuery("");
+      setSelection(null);
+      listRef.current?.scrollToOffset({ offset: 0, animated: false });
+    } else if (command === "files") {
+      close(() => runCommand("files"));
     } else if (command === "paletteNext" || command === "palettePrevious") {
       setSelection(
         results[nextPaletteIndex(selectedIndex, command === "paletteNext" ? 1 : -1, results.length)]
@@ -789,7 +718,10 @@ function PaletteContent(
       onDismiss={handleDismissed}
     >
       <GestureHandlerRootView className="flex-1">
-        <SupatermKeyboardCommands enabledCommands={PALETTE_COMMANDS} onCommand={onCommand}>
+        <SupatermKeyboardCommands
+          enabledCommands={activeThreadRef ? [...PALETTE_COMMANDS, "files"] : PALETTE_COMMANDS}
+          onCommand={onCommand}
+        >
           <KeyboardAvoidingView
             behavior="padding"
             className="flex-1 items-center justify-center py-4"
@@ -816,8 +748,8 @@ function PaletteContent(
                 borderRadius: 20,
               }}
             >
-              <View className="px-3 pb-2.5 pt-3.5">
-                <View className="min-h-[38px] flex-row items-center gap-1.5 pr-2.5 pl-[11px]">
+              <View className="px-3 pb-2 pt-2.5">
+                <View className="flex-row items-center gap-1.5 pr-2.5 pl-[11px]">
                   <SymbolView
                     name="magnifyingglass"
                     size={15}
@@ -826,13 +758,17 @@ function PaletteContent(
                   />
                   <TextInput
                     ref={inputRef}
-                    accessibilityLabel={gt`Search commands, projects, and threads`}
-                    placeholder={gt`Search commands, projects, and threads…`}
+                    accessibilityLabel={
+                      threadsOnly ? gt`Search threads` : gt`Search commands, projects, and threads`
+                    }
+                    placeholder={
+                      threadsOnly ? gt`Search threads` : gt`Search commands, projects, and threads…`
+                    }
                     placeholderTextColorClassName="accent-placeholder"
                     autoCorrect={false}
                     autoCapitalize="none"
                     clearButtonMode="while-editing"
-                    className="min-h-[34px] flex-1 px-0 py-0 font-sans text-base text-foreground"
+                    className="min-h-[44px] flex-1 px-0 py-0 font-sans text-base text-foreground android:min-h-[48px]"
                     value={query}
                     onChangeText={(value) => {
                       setQuery(value);
@@ -861,6 +797,7 @@ function PaletteContent(
                 }}
                 keyboardShouldPersistTaps="handled"
                 keyExtractor={(item) => item.key}
+                getItemType={(item) => (item.heading ? "heading" : "row")}
                 estimatedItemSize={ROW_MIN_HEIGHT}
                 recycleItems
                 contentContainerStyle={{ paddingBottom: 8 }}
@@ -869,13 +806,15 @@ function PaletteContent(
                     {search.isPending
                       ? gt`Searching…`
                       : search.failed
-                        ? gt`Couldn't search messages`
+                        ? threadsOnly
+                          ? gt`Search failed`
+                          : gt`Couldn't search messages`
                         : gt`No results`}
                   </Text>
                 }
                 // Message results from slower environments may still arrive below.
                 ListFooterComponent={
-                  results.length > 0 && search.isPending && !query.startsWith(">") ? (
+                  !threadsOnly && results.length > 0 && search.isPending && !actionsOnly ? (
                     <Text className="px-5 pt-2 text-xs text-foreground-muted">
                       <T>Searching messages…</T>
                     </Text>
@@ -883,6 +822,14 @@ function PaletteContent(
                 }
                 renderItem={({ item, index }) => (
                   <>
+                    {item.heading ? (
+                      <Text
+                        className="px-5 pt-2 text-xs text-foreground-muted"
+                        accessibilityRole="header"
+                      >
+                        {item.heading}
+                      </Text>
+                    ) : null}
                     {item.fromMessages && !item.leads && !results[index - 1]?.fromMessages ? (
                       <Text
                         className="px-5 pt-2 text-xs text-foreground-muted"
@@ -892,6 +839,7 @@ function PaletteContent(
                       </Text>
                     ) : null}
                     <PaletteRow
+                      threadsOnly={threadsOnly}
                       item={item}
                       index={index}
                       selected={item.key === selectedKey}

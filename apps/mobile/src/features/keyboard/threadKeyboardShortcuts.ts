@@ -1,10 +1,12 @@
 import type { EnvironmentThreadShell } from "@supaterm/client-runtime/state/shell";
 import {
   createThreadJumpHints,
+  createThreadPickerSource,
   threadJumpHintLabels,
 } from "@supaterm/client-runtime/thread-jump-hints";
 import { THREAD_JUMP_KEYBINDING_COMMANDS } from "@supaterm/contracts/keybindings";
-import { useSyncExternalStore } from "react";
+import { use, useLayoutEffect, useSyncExternalStore } from "react";
+import { NativeWorkspaceTabActivityContext } from "../../native/v5-workspace-context";
 
 import type { PendingNewTask } from "../../state/pending-new-tasks-model";
 import type { ThreadListRowItem } from "../threads/threadList";
@@ -15,6 +17,11 @@ import {
 
 type ThreadShortcutListItem = ThreadListRowItem | { readonly type: "list-show-more" };
 type ThreadJumpListItem = Extract<ThreadShortcutListItem, { type: "list-thread" | "list-pending" }>;
+
+export const threadPickerSource = createThreadPickerSource<{
+  readonly items: ReadonlyArray<ThreadShortcutListItem>;
+  readonly onSelectPendingTask: (task: PendingNewTask) => void;
+}>();
 
 export const threadJumpHints = createThreadJumpHints();
 
@@ -50,6 +57,11 @@ export function useThreadJumpShortcuts(
   onSelectThread: (thread: EnvironmentThreadShell) => void,
   onSelectPendingTask: (pendingTask: PendingNewTask) => void,
 ): ReadonlyMap<string, string> | null {
+  const active = use(NativeWorkspaceTabActivityContext)?.active ?? true;
+  // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- shares the active keyboard target list with the thread picker
+  useLayoutEffect(() => {
+    if (active) return threadPickerSource.register({ items, onSelectPendingTask });
+  }, [active, items, onSelectPendingTask]);
   const jumpToThread = (command: HardwareKeyboardCommand) => {
     const target = threadJumpTarget(items, command);
     if (!target) return false;

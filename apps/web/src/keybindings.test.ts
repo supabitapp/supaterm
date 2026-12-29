@@ -141,6 +141,11 @@ const DEFAULT_BINDINGS = compile([
   },
   {
     shortcut: modShortcut("p"),
+    command: "threadPicker.toggle",
+    whenAst: whenNot(whenIdentifier("terminalFocus")),
+  },
+  {
+    shortcut: modShortcut("p", { shiftKey: true }),
     command: "filePicker.toggle",
     whenAst: whenNot(whenIdentifier("terminalFocus")),
   },
@@ -860,14 +865,16 @@ describe("composer and pull request shortcuts", () => {
 
   for (const platform of ["MacIntel", "Win32", "Linux"]) {
     it.each([
-      ["d", "thread.mark-done"],
-      ["p", "thread.pin"],
-    ])(`resolves the %s thread shortcut on ${platform}`, (key, command) => {
+      ["thread.mark-done", "d", { shiftKey: true }],
+      ["threadPicker.toggle", "p", {}],
+      ["filePicker.toggle", "p", { shiftKey: true }],
+      ["thread.pin", "p", { altKey: true }],
+    ] as const)(`resolves %s on ${platform}`, (command, key, modifiers) => {
       assert.strictEqual(
         resolveShortcutCommand(
           event({
             key,
-            shiftKey: true,
+            ...modifiers,
             metaKey: platform === "MacIntel",
             ctrlKey: platform !== "MacIntel",
           }),

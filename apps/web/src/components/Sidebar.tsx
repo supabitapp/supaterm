@@ -24,7 +24,7 @@ import {
   type InboxGrouping,
 } from "@supaterm/client-runtime/state/thread-grouping";
 import { SidebarPendingThreadRow } from "./SidebarPendingThreadRow";
-import { publishThreadJumpTargets } from "./sidebar/threadJumpTargets";
+import { publishThreadJumpTargets, sidebarPickerSource } from "./sidebar/threadJumpTargets";
 import { useThreadOutbox } from "../state/threadOutbox";
 import { AuthOrchestrationOperateScope } from "@supaterm/contracts/auth";
 import { type EnvironmentId, ProjectId, type ThreadId } from "@supaterm/contracts/baseSchemas";
@@ -2419,6 +2419,8 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     // done into the collapsed Done shelf.
     sidebarListItems = sidebarListItemsFresh;
   }
+  // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- shares the committed sidebar order with the thread picker
+  useLayoutEffect(() => sidebarPickerSource.register(sidebarListItems), [sidebarListItems]);
   // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- cancels the dnd-kit drag sensor when the dragged row leaves the list
   useEffect(() => {
     if (

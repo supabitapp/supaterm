@@ -6544,6 +6544,7 @@
   "e350a6fa48c9b2f8": "Faites glisser un élément ici.",
   "e35396ecf826c594": "Impossible d’importer le contenu partagé",
   "e3637d4c1e914b96": "Reconnectez-vous pour apporter des modifications.",
+  "f52752fa2ecef485": "Actuel",
   "e36ec1053d6d6d48": "Réorienter",
   "e37a0d0f47315ac9": [["seconds", "plural", { "one": ["Environ ", ["seconds"], " seconde restante"], "other": ["Environ ", ["seconds"], " secondes restantes"] }]],
   "e3850871b1b234e2": "Données incomplètes",
@@ -6682,6 +6683,7 @@
   "e92e5e418cebaf3e": "Options du diff",
   "e9425ec49c42b470": "Réflexion",
   "e942d115da5043b7": [["returnKey"], " insère une nouvelle ligne. ", ["sendKeys"], " envoie le message."],
+  "7030a3189aa81eed": "Épingler ou désépingler le fil",
   "e94470fd5a59f0d7": [
     ["status", "select", { "completed": "Aperçu d’une page HTML affiché", "declined": "Refus de prévisualiser une page HTML", "failed": "Impossible de prévisualiser une page HTML", "inProgress": "Aperçu d’une page HTML", "other": "Aperçu d’une page HTML", "stopped": "Arrêt de l’aperçu d’une page HTML" }]
   ],

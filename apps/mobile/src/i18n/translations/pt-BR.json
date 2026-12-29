@@ -6483,6 +6483,7 @@
   "e350a6fa48c9b2f8": "Arraste um item para cá.",
   "e35396ecf826c594": "Não foi possível importar o conteúdo compartilhado",
   "e3637d4c1e914b96": "Reconecte para fazer alterações.",
+  "f52752fa2ecef485": "Atual",
   "e36ec1053d6d6d48": "Direcionar",
   "e37a0d0f47315ac9": [["seconds", "plural", { "one": ["Cerca de ", ["seconds"], " segundo restante"], "other": ["Cerca de ", ["seconds"], " segundos restantes"] }]],
   "e3850871b1b234e2": "Leitura incompleta",
@@ -6625,6 +6626,7 @@
   "e92e5e418cebaf3e": "Opções do diff",
   "e9425ec49c42b470": "Raciocínio",
   "e942d115da5043b7": [["returnKey"], " insere uma nova linha. ", ["sendKeys"], " envia a mensagem."],
+  "7030a3189aa81eed": "Fixar ou desafixar thread",
   "e94470fd5a59f0d7": [
     [
       "status",

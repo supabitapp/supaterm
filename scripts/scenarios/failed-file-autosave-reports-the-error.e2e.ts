@@ -40,7 +40,7 @@ test(
 
     await supaterm.open();
     await screen.getByRole("button", "New thread in demo", { exact: true }).tap();
-    await browser.keyboard.press("ControlOrMeta+p");
+    await browser.keyboard.press("ControlOrMeta+Shift+p");
     await screen.getByPlaceholder("Search files…").fill("notes.txt");
     await screen.getByRole("option", "notes.txt", { exact: false }).tap();
     await browser.locator("diffs-container").waitFor({ state: "attached" });

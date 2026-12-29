@@ -97,6 +97,30 @@ function draftTerminalLabel(
   return terminalLabels.get(`${session.environmentId}:${session.threadId}`) ?? null;
 }
 
+export function draftPromptPreview(
+  composer:
+    | Pick<ComposerThreadDraftState, "prompt" | "terminalContexts">
+    | typeof EMPTY_COMPOSER_PARTS,
+  resolve: ReturnType<typeof useMessages>,
+) {
+  const terminalLabels = terminalContextDisplayLabels(composer.terminalContexts, resolve);
+  return (
+    assistantCitationsToPlainText(
+      composerFileLinksToPlainText(
+        replaceComposerContextReferences(
+          composer.prompt,
+          (occurrence) =>
+            (occurrence.kind === "terminal"
+              ? terminalLabels.get(occurrence.contextId)
+              : undefined) ?? occurrence.label,
+        ),
+      ),
+    )
+      .trim()
+      .split("\n", 1)[0] ?? ""
+  );
+}
+
 // Clicking is a plain navigation to /draft/$draftId that touches none of the draft's settings.
 // Each row reads its own draft, so typing in one renders no other row, and the open draft, which
 // shows a frozen snapshot, renders nothing.
@@ -136,21 +160,7 @@ export const SidebarDraftRow = memo(function SidebarDraftRow(props: {
     (session ? draftTerminalLabel(session, props.terminalLabels) : null) ??
     (pendingOwners.has(draftId) ? gt`API key` : null);
   const resolve = useMessages();
-  const terminalLabels = terminalContextDisplayLabels(composer.terminalContexts, resolve);
-  const promptPreview =
-    assistantCitationsToPlainText(
-      composerFileLinksToPlainText(
-        replaceComposerContextReferences(
-          composer.prompt,
-          (occurrence) =>
-            (occurrence.kind === "terminal"
-              ? terminalLabels.get(occurrence.contextId)
-              : undefined) ?? occurrence.label,
-        ),
-      ),
-    )
-      .trim()
-      .split("\n", 1)[0] ?? "";
+  const promptPreview = draftPromptPreview(composer, resolve);
   // images mirrors persistedAttachments once rehydration finishes; before
   // that only the persisted list is populated, hence max not sum.
   const attachmentCount =

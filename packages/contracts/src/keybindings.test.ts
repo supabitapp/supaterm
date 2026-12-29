@@ -165,6 +165,7 @@ const RELEASED_KEYBINDING_COMMANDS: ReadonlyArray<string> = [
   "thread.stop",
   "thread.undo",
   "threadPanel.toggle",
+  "threadPicker.toggle",
   "usage.cost",
   "usage.limits",
   "usage.open",

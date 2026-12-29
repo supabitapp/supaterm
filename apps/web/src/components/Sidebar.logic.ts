@@ -20,6 +20,7 @@ import {
   hasUnseenCompletion,
   isThreadRowConnectionStatus,
   resolveThreadRowShownStatus,
+  threadPickerStatus,
   resolveThreadRowStatus,
   type ThreadRowConnectionStatus,
   type ThreadRowStatus,
@@ -1134,14 +1135,13 @@ export type SidebarRow =
 export const draftRowKey = (draftId: DraftId): string => `draft:${draftId}`;
 
 /** Jumps, traversal and Codex Micro's sidebar keys follow the rows as listed. */
+export function sidebarJumpRow(item: SidebarListItem): SidebarRow | null {
+  if (item.kind === "draft") return { type: "draft", key: item.key, draftId: item.draftId };
+  return item.kind === "thread" && !item.hidden ? { type: "thread", key: item.key } : null;
+}
+
 export function orderSidebarRows(items: readonly SidebarListItem[]): SidebarRow[] {
-  return items.flatMap((item): SidebarRow[] =>
-    item.kind === "draft"
-      ? [{ type: "draft", key: item.key, draftId: item.draftId }]
-      : item.kind === "thread" && !item.hidden
-        ? [{ type: "thread", key: item.key }]
-        : [],
-  );
+  return items.flatMap((item) => sidebarJumpRow(item) ?? []);
 }
 
 export function resolveScopedNewThreadProjectRef(
@@ -1313,8 +1313,8 @@ export function resolveThreadStatusPill(input: {
   thread: ThreadStatusInput;
 }): ThreadStatusPill | null {
   const { thread } = input;
-  const kind = resolveThreadRowShownStatus(thread);
-  if (kind === "ready" && !hasUnseenCompletion(thread)) return null;
+  const kind = threadPickerStatus(thread);
+  if (kind === null) return null;
   const connecting =
     kind === "working" &&
     !thread.childWorking &&

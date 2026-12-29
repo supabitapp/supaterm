@@ -16,7 +16,7 @@ test(
     });
     await supaterm.open(thread);
     await screen.getByText("fixture turn complete", { exact: false }).waitFor();
-    await browser.keyboard.press("ControlOrMeta+p");
+    await browser.keyboard.press("ControlOrMeta+Shift+p");
     await screen.getByPlaceholder("Search files…").fill("inventory.csv");
     await screen.getByRole("option", "inventory.csv", { exact: false }).tap();
 

@@ -33,6 +33,12 @@ In the model picker, type to search across providers. Use `Up` and `Down` to hig
 
 Remap under **Copy Link or Thread** and **Copy Number** in **Settings → Keybindings**.
 
+## Switch threads and find files
+
+Press `mod+p` to switch threads. The picker follows the sidebar’s order and groups, including the same numbered shortcuts. Type to search across groups, including collapsed ones. The numbers then follow the results. Press `Enter` to open the selected thread. Use `mod+k` to include commands and message matches. Press `mod+alt+p` to pin or unpin the current thread.
+
+Press `mod+shift+p` to find a file by name or `mod+shift+f` to search file contents.
+
 ## Find
 
 - **Current thread** (`chat.find`, default `mod+f` outside terminals and previews): Searches all messages and plans in the thread (requires an up-to-date server). Use `Enter` / `Shift+Enter` to step through matches and `Esc` to close.
@@ -45,8 +51,10 @@ Click into a diff or a PR's Code tab and press `mod+f` to search every file in i
 
 ## Hardware keyboards on iPad and Android
 
+Press `Cmd+P` on iPad or `Ctrl+P` on Android to switch threads. Add `Shift` to open the current thread’s files. Add `Option` on iPad or `Alt` on Android to pin or unpin the thread.
+
 - **iPad**: `Cmd+1`–`Cmd+9` open the first nine visible threads. Hold `Cmd` to see each thread's number; the numbers stay put until you let go, even if new activity reorders the list. `Cmd+K` opens the command palette (prefix with `>` for actions only); `Cmd+Shift+H` moves a new thread to the next machine. `Return` sends (`Shift+Return` for newline; `Cmd+Return` for the opposite follow-up). Change Return behavior in **Settings → Keyboard**.
-- **Android**: `Ctrl+1`–`Ctrl+9` open threads the same way, and holding `Ctrl` shows their numbers. Same composer Return behavior using `Ctrl` instead of `Cmd`. The on-screen keyboard's Return always inserts a newline.
+- **Android**: `Ctrl+K` opens the command palette. `Ctrl+1`–`Ctrl+9` open threads the same way, and holding `Ctrl` shows their numbers. Same composer Return behavior using `Ctrl` instead of `Cmd`. The on-screen keyboard's Return always inserts a newline.
 
 ## Edit the configuration file
 

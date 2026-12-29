@@ -1,4 +1,5 @@
 import type { EnvironmentProject } from "@supaterm/client-runtime/state/shell";
+import type { ThreadRowStatus } from "@supaterm/client-runtime/state/thread-row-status";
 import { insertLead } from "@supaterm/client-runtime/state/thread-search";
 import {
   foldSearchQuery,
@@ -19,6 +20,7 @@ export interface CommandPaletteItem {
   readonly key: string;
   readonly kind: "action" | "project" | "thread";
   readonly project?: EnvironmentProject;
+  readonly status?: ThreadRowStatus | null;
   readonly title: string;
   readonly detail?: string;
   readonly searchTerms: ReadonlyArray<string>;
@@ -30,6 +32,7 @@ export interface CommandPaletteItem {
 }
 
 export interface CommandPaletteResult extends CommandPaletteItem {
+  readonly heading?: string;
   /** Listed because its messages match; the row shows the message snippet. */
   readonly fromMessages?: boolean;
   /** The message match listed among the threads, so it takes no "In messages" heading. */
@@ -54,8 +57,8 @@ export function filterCommandPaletteItems(
   currentMessageMatches?: ReadonlyMap<string, { readonly quality?: number | undefined }>,
   /** The key of the message match that leads; see `leadFor`. */
   leadKey: string | null = null,
+  actionsOnly = query.startsWith(">"),
 ): CommandPaletteResult[] {
-  const actionsOnly = query.startsWith(">");
   const normalizedQuery = foldSearchQuery(actionsOnly ? query.slice(1) : query);
   const candidates = actionsOnly ? items.filter((item) => item.kind === "action") : items;
   if (!normalizedQuery) return candidates.filter((item) => item.kind !== "project");

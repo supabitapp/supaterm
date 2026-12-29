@@ -15,7 +15,7 @@ Use the **"Applying settings for …"** sentence at the top of Settings on web a
 
 ## Pin and archive projects
 
-- **Pin**: Pinned projects come first in the project pickers, the command palette, the sidebar's project filter, and mobile. Pin from a project's row in those lists, with **Pin project** in the command palette or **Settings → Projects**, or press `mod+shift+p` on a highlighted row.
+- **Pin**: Pinned projects come first in the project pickers, the command palette, the sidebar's project filter, and mobile. Pin from a project's row in those lists, with **Pin project** in the command palette or **Settings → Projects**, or press `mod+alt+p` on a highlighted row.
 - **Archive**: Archive a finished project in **Settings → Projects** (mobile: **Settings → Projects → Organize**). It leaves the pickers while its threads, settings, and files stay. Select **Unarchive** there, or add its folder again, to bring it back.
 - Pinning or archiving a project that exists on several machines needs all of them connected.
 

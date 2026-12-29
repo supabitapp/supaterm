@@ -3463,6 +3463,7 @@
   "91dd9851247de1ac": "este entorno",
   "02158996aa76f7f1": "Buscando…",
   "4fb8f22ba6bb3b31": "Falló la búsqueda",
+  "baf9b7cf3010f891": "No se encontraron hilos.",
   "06bdcfa05cbfd906": "Elige un hilo",
   "113f80410a1d881b": "Buscar hilos o proyectos...",
   "06a8cac168bb5f7d": ["No hay hilos activos en ", { "i": 1, "v": "v" }, ". Los hilos de otros entornos no se pueden vincular aquí."],

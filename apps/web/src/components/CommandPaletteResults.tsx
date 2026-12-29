@@ -29,7 +29,7 @@ import { getVirtualizedScrollFadeClassName } from "./ui/scroll-area";
 import { ProjectPinButton } from "./ProjectPinButton";
 import { Spinner } from "./ui/spinner";
 import { SearchMatchHintLine, ThreadSearchMatchExcerpt } from "./ThreadSearchMatch";
-import { T } from "gt-react";
+import { T, useGT } from "gt-react";
 import { PickerRowContent } from "./ui/picker-row-content";
 
 /** Kept outside React state so moving the highlight renders two rows, not the whole palette. */
@@ -211,23 +211,29 @@ export function CommandPaletteVirtualizedResults(props: CommandPaletteVirtualize
   );
 }
 
-/**
- * Project and environment for a thread row whose second line shows a message
- * snippet or match hint instead, so similar rows can still be told apart.
- */
 function ThreadRowContext({
   item,
 }: {
   item: CommandPaletteActionItem | CommandPaletteSubmenuItem;
 }) {
-  if (!item.threadSearch || !(item.threadContentMatch || item.matchHint)) return null;
+  if (!item.threadSearch || !(item.threadPicker || item.threadContentMatch || item.matchHint))
+    return null;
   // A "Project: …" hint already names the project.
   const parts = [
-    { key: "project", label: item.threadSearch.projectTitle },
-    { key: "environment", label: item.threadSearch.environmentLabel },
+    { key: "group", label: item.threadPicker === "search" && item.threadGroupName },
+    { key: "project", label: item.threadPicker !== "project" && item.threadSearch.projectTitle },
+    {
+      key: "environment",
+      label: item.threadPicker !== "environment" && item.threadSearch.environmentLabel,
+    },
   ].flatMap(({ key, label }) => (label && label !== item.matchHint?.text ? [{ key, label }] : []));
   return parts.length > 0 ? (
-    <span className="flex max-w-[45%] shrink-0 gap-1 overflow-hidden text-muted-foreground text-xs">
+    <span
+      className={cn(
+        "flex max-w-[45%] shrink-0 gap-1 overflow-hidden text-muted-foreground text-xs",
+        item.threadPicker && "ms-auto ps-2",
+      )}
+    >
       {parts.map(({ key, label }, index) => (
         <Fragment key={key}>
           {index > 0 ? <span>·</span> : null}
@@ -263,6 +269,7 @@ function CommandPaletteResultContent({
   descriptionBelow?: boolean;
 }) {
   const { title } = item;
+  const gt = useGT();
   const inlineDescription =
     item.description &&
     !item.threadContentMatch &&
@@ -272,7 +279,7 @@ function CommandPaletteResultContent({
       : null;
   const description = inlineDescription ? null : item.threadContentMatch ? (
     <ThreadSearchMatchExcerpt match={item.threadContentMatch} />
-  ) : item.description ? (
+  ) : item.description || (item.threadPicker && item.matchHint) ? (
     item.matchHint ? (
       <SearchMatchHintLine hint={item.matchHint} />
     ) : (
@@ -307,7 +314,12 @@ function CommandPaletteResultContent({
               {inlineDescription}
             </span>
           ) : null}
-          {description ? <ThreadRowContext item={item} /> : null}
+          {item.threadPicker && item.secondary ? (
+            <span className="shrink-0 text-xs text-muted-foreground">{gt({
+              context: "the thread you are on now",
+            })`Current`}</span>
+          ) : null}
+          {description || item.threadPicker ? <ThreadRowContext item={item} /> : null}
         </>
       }
       description={description}

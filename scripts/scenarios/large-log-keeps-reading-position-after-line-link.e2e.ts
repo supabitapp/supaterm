@@ -50,7 +50,7 @@ test(
       });
     const readingLine = await firstVisibleLine();
 
-    await browser.keyboard.press("ControlOrMeta+p");
+    await browser.keyboard.press("ControlOrMeta+Shift+p");
     await screen.getByPlaceholder("Search files…").fill("notes.txt");
     await screen.getByRole("option", "notes.txt", { exact: false }).tap();
     await screen.getByRole("tab", "app.log", { exact: true }).tap();

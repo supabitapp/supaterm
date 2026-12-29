@@ -39,8 +39,11 @@ import { formatRelativeTimeLabel } from "@supaterm/client-runtime/relative-time"
 import type { SidebarThreadSummary } from "../types";
 import { buildThreadActionItems, ITEM_ICON_CLASS } from "./CommandPalette.logic";
 import { useEnvironmentLookups, useProjectLookups } from "./CommandPaletteLookups";
+import { useSidebarPickerGroups, useSidebarPickerList } from "./CommandPaletteSidebar";
+import { ProjectFavicon } from "./ProjectFavicon";
 import { ThreadCommandSubtitle } from "./ThreadCommandSubtitle";
 import {
+  ThreadPickerStatus,
   ThreadRowLeadingStatus,
   ThreadRowTrailingStatus,
   ThreadSearchPullRequestNumber,
@@ -115,7 +118,7 @@ function PaletteThreadPullRequestNumber({ thread }: { thread: SidebarThreadSumma
   );
 }
 
-function useConnectedThreadSearch(query: string) {
+function useConnectedThreadSearch(query: string, titlesOnly: boolean) {
   const { environments } = useEnvironments();
   const { projectEnvironmentLocationById } = useEnvironmentLookups();
   const environmentIds: ReadonlyArray<EnvironmentId> = environments
@@ -131,11 +134,10 @@ function useConnectedThreadSearch(query: string) {
           }),
         )
       : undefined;
-  return useThreadSearch(
-    environmentIds,
-    query,
-    environmentLabels === undefined ? {} : { environmentLabels },
-  );
+  return useThreadSearch(environmentIds, query, {
+    titlesOnly,
+    ...(environmentLabels === undefined ? {} : { environmentLabels }),
+  });
 }
 
 type PaletteActiveThread = {
@@ -150,11 +152,13 @@ type PaletteActiveThread = {
 function useThreadActionItems(input: {
   readonly activeThread: PaletteActiveThread | null;
   readonly runThread: (thread: SidebarThreadSummary) => Promise<void>;
+  readonly threadPicker: boolean;
+  readonly sidebar: ReturnType<typeof useSidebarPickerList>;
 }) {
   const { activeThread, runThread } = input;
   const gt = useGT();
   const messages = useMessages();
-  const threads = usePaletteThreadShells();
+  const threads = usePaletteThreadShells(input.sidebar !== null);
   const { projectEnvironmentLocationById } = useEnvironmentLookups();
   const providerEntryByEnvironmentAndInstanceId = useAtomValue(
     providerEntryByEnvironmentAndInstanceIdAtom,
@@ -163,6 +167,13 @@ function useThreadActionItems(input: {
   return buildThreadActionItems(
     {
       threads,
+      sidebarThreadKeys:
+        input.sidebar &&
+        new Set(
+          input.sidebar.flatMap((item) =>
+            item.kind === "thread" && !item.hidden ? [item.key] : [],
+          ),
+        ),
       ...(projectEnvironmentLocationById.size > 1
         ? {
             environmentLabelOf: (thread: (typeof threads)[number]) =>
@@ -171,15 +182,40 @@ function useThreadActionItems(input: {
         : {}),
       ...(activeThread ? { activeThread } : {}),
       projectByKey,
-      icon: <MessageSquareIcon className={ITEM_ICON_CLASS} />,
-      renderLeadingContent: (thread) => <ThreadRowLeadingStatus thread={thread} />,
-      renderTrailingContent: (thread) => (
-        <>
-          <PaletteThreadPullRequestNumber thread={thread} />
-          <ThreadRowTrailingStatus thread={thread} />
-        </>
-      ),
+      threadPicker: input.threadPicker,
+      icon: (thread) => {
+        const fallback = <MessageSquareIcon className={ITEM_ICON_CLASS} />;
+        if (!input.threadPicker) return fallback;
+        const key = `${thread.environmentId}:${thread.projectId}`;
+        const project = projectByKey.get(key);
+        return (
+          <span className="flex h-7 w-5 items-center justify-center">
+            {project && !project.isScratch ? (
+              <ProjectFavicon
+                project={project}
+                fallbackProjects={projectIconFallbacksByKey.get(key) ?? []}
+                className="size-4"
+                defer
+              />
+            ) : (
+              fallback
+            )}
+          </span>
+        );
+      },
+      renderLeadingContent: (thread) =>
+        input.threadPicker ? null : <ThreadRowLeadingStatus thread={thread} />,
+      renderTrailingContent: (thread) =>
+        input.threadPicker ? (
+          <ThreadPickerStatus thread={thread} />
+        ) : (
+          <>
+            <PaletteThreadPullRequestNumber thread={thread} />
+            <ThreadRowTrailingStatus thread={thread} />
+          </>
+        ),
       renderDescription: (thread, { projectTitle }) => {
+        if (input.threadPicker) return null;
         const modelInstanceId =
           thread.runtime?.providerInstanceId ?? thread.modelSelection.instanceId;
         const providerEntry =
@@ -224,12 +260,13 @@ function useThreadActionItems(input: {
 export function useCommandPaletteThreadItems(input: {
   readonly activeThread: PaletteActiveThread | null;
   readonly threadSearchQuery: string;
+  readonly titlesOnly: boolean;
   readonly hasInteractedWithResults?: boolean;
 }) {
   const { activeThread, threadSearchQuery, hasInteractedWithResults = false } = input;
   const messages = useMessages();
   const navigate = useNavigate();
-  const messageSearch = useConnectedThreadSearch(threadSearchQuery);
+  const messageSearch = useConnectedThreadSearch(threadSearchQuery, input.titlesOnly);
   const visitThread = useAtomCommand(threadEnvironment.visit, { reportFailure: false });
   // Ranking is relative to when the palette opened, so rows do not reorder as time passes.
   const [now] = useState(() => Date.now());
@@ -241,15 +278,9 @@ export function useCommandPaletteThreadItems(input: {
     // it; the thread view then skips its own open. The open thread is no pick.
     const isOpen =
       activeThread?.environmentId === thread.environmentId && activeThread.id === thread.id;
-    if (threadSearchQuery.trim().length > 0 && !threadSearchQuery.startsWith(">") && !isOpen) {
-      threadOpens.claim(thread.environmentId, thread.id, Date.now());
-    }
-    if (
-      threadSearchQuery.trim().length > 0 &&
-      !threadSearchQuery.startsWith(">") &&
-      thread.lastVisitedAt !== undefined &&
-      !isOpen
-    ) {
+    const picked = !isOpen && threadSearchQuery.trim().length > 0;
+    if (picked) threadOpens.claim(thread.environmentId, thread.id, Date.now());
+    if (picked && thread.lastVisitedAt !== undefined) {
       void visitThread({
         environmentId: thread.environmentId,
         input: {
@@ -268,9 +299,16 @@ export function useCommandPaletteThreadItems(input: {
       params: buildThreadRouteParams(scopeThreadRef(thread.environmentId, thread.id)),
     });
   });
-  const threadItems = useThreadActionItems({ activeThread, runThread });
+  const sidebar = useSidebarPickerList(input.titlesOnly && !threadSearchQuery.trim());
+  const threadItems = useThreadActionItems({
+    sidebar,
+    activeThread,
+    runThread,
+    threadPicker: input.titlesOnly,
+  });
 
   const itemByValue = new Map(threadItems.map((item) => [item.value, item]));
+  const sidebarGroups = useSidebarPickerGroups(sidebar, itemByValue);
   const itemForMatch = (match: EnvironmentThreadSearchMatch) =>
     itemByValue.get(`thread:${match.environmentId}:${match.threadId}`);
   const rankedMessageItems = rankMessageMatches(
@@ -330,6 +368,7 @@ export function useCommandPaletteThreadItems(input: {
 
   return {
     threadItems,
+    sidebarGroups,
     threadMessageItems,
     leadingMessageValue: leadFor(order, threadSearchQuery),
     now,

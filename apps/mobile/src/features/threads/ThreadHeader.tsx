@@ -2,6 +2,9 @@ import type { EnvironmentThreadShell } from "@supaterm/client-runtime/state/shel
 import { AuthOrchestrationOperateScope } from "@supaterm/contracts/auth";
 import type { ThreadPinnedMessage } from "@supaterm/contracts/orchestrationV2";
 import { useState } from "react";
+import { useIsFocused } from "@react-navigation/native";
+import { useHardwareKeyboardCommand } from "../keyboard/hardwareKeyboardCommands";
+import { useStableCallback } from "../../lib/useStableCallback";
 import { View } from "react-native";
 import * as Dialog from "../../components/ui/Dialog";
 import { useNowAfter } from "../../lib/clock";
@@ -60,6 +63,11 @@ export function ThreadHeader(props: {
   const gateNow = useNowAfter(threadTitleDeadline(thread ?? null));
   const now = new Date(Math.max(Date.parse(listNow), gateNow)).toISOString();
   const menu = thread && threadTitleActions(thread, now);
+  const focused = useIsFocused();
+  const togglePin = useStableCallback(() => {
+    if (thread && menu) void triage[menu.pin](thread);
+  });
+  useHardwareKeyboardCommand(focused && menu ? "toggleThreadPin" : [], togglePin);
   const snoozeKey = thread && menu?.snooze ? `${environmentId}:${thread.id}` : null;
   if (customFor !== null && customFor !== snoozeKey) setCustomFor(null);
   const titleMenu: AppBarMenuItem[] = [];
@@ -72,7 +80,7 @@ export function ThreadHeader(props: {
       ...(pin === "pinThread"
         ? { title: gt({ context: "verb, thread action" })`Pin`, icon: "pin" }
         : { title: gt({ context: "verb, thread action" })`Unpin`, icon: "pin.slash" }),
-      onPress: () => void triage[pin](thread),
+      onPress: togglePin,
     });
     if (snoozeKey) {
       const date = new Date(now);

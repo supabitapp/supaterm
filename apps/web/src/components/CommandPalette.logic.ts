@@ -86,7 +86,8 @@ export function browseInputEndPaddingClass(input: {
   return "*:data-[slot=autocomplete-input]:pr-24!";
 }
 
-export type SearchOverlayMode = "command" | "files" | "content";
+export type ChildSearchMode = "threads" | "files" | "content";
+export type SearchOverlayMode = "command" | ChildSearchMode;
 
 export interface WorkspaceFolderPickerTarget {
   readonly thread: ScopedThreadRef;
@@ -135,7 +136,7 @@ export type CommandPaletteUiAction =
   | { readonly _tag: "OpenBeside"; readonly edge: PaneSplitEdge }
   | {
       readonly _tag: "OpenChildSearch";
-      readonly mode: "files" | "content";
+      readonly mode: ChildSearchMode;
       readonly context: CommandPaletteReturnContext;
     }
   | { readonly _tag: "BackToCommand" };
@@ -242,6 +243,8 @@ export interface CommandPaletteItem {
   readonly timestamp?: string;
   /** Thread rows rank by this, with use history, instead of by `searchTerms`. */
   readonly threadSearch?: ThreadSearchSubject;
+  readonly threadGroupName?: string;
+  readonly threadPicker?: "search" | "sidebar" | "project" | "environment";
   readonly threadRef?: ScopedThreadRef;
   /** Shown in place of the description when the match is not in the title. */
   readonly matchHint?: SearchMatchHint;
@@ -390,6 +393,7 @@ export function enumerateCommandPaletteItems(
     const shortcutCommand = THREAD_JUMP_KEYBINDING_COMMANDS[index];
     if (shortcutCommand) return { ...item, shortcutCommand };
 
+    if (!item.shortcutCommand) return item;
     const { shortcutCommand: _shortcutCommand, ...itemWithoutShortcut } = item;
     return itemWithoutShortcut;
   });
@@ -483,6 +487,7 @@ export type BuildThreadActionItemsThread = Pick<
       | "delegatedFrom"
       | "handoff"
       | "doneOverride"
+      | "group"
       | "pinnedAt"
     >
   > & {
@@ -492,9 +497,11 @@ export type BuildThreadActionItemsThread = Pick<
 export function buildThreadActionItems<TThread extends BuildThreadActionItemsThread>(
   input: {
     threads: ReadonlyArray<TThread>;
+    sidebarThreadKeys?: ReadonlySet<string> | null;
     activeThread?: Pick<Thread, "environmentId" | "id">;
     projectByKey: ReadonlyMap<string, Pick<Project, "title"> & { readonly isScratch?: boolean }>;
-    icon: ReactNode;
+    icon: ReactNode | ((thread: TThread) => ReactNode);
+    threadPicker?: boolean;
     renderLeadingContent?: (thread: TThread) => ReactNode;
     renderTrailingContent?: (thread: TThread) => ReactNode;
     renderDescription?: (thread: TThread, meta: { projectTitle: string | undefined }) => ReactNode;
@@ -505,7 +512,12 @@ export function buildThreadActionItems<TThread extends BuildThreadActionItemsThr
   resolve: MessageResolver = mSource,
 ): CommandPaletteActionItem[] {
   // Callers order these: recents by last use, search results by rank.
-  const visibleThreads = filterSearchableThreads(input.threads);
+  const { sidebarThreadKeys } = input;
+  const visibleThreads = sidebarThreadKeys
+    ? input.threads.filter((thread) =>
+        sidebarThreadKeys.has(`${thread.environmentId}:${thread.id}`),
+      )
+    : filterSearchableThreads(input.threads);
 
   return visibleThreads.map((thread) => {
     const project = input.projectByKey.get(`${thread.environmentId}:${thread.projectId}`);
@@ -538,6 +550,7 @@ export function buildThreadActionItems<TThread extends BuildThreadActionItemsThr
         value: `thread:${thread.environmentId}:${thread.id}`,
         threadRef: { environmentId: thread.environmentId, threadId: thread.id },
         searchTerms: [thread.title],
+        ...(thread.group ? { threadGroupName: thread.group.name } : {}),
         // The shell itself keys the subject cache, so a copy would rebuild it every time.
         threadSearch: threadSearchSubject(
           thread,
@@ -546,12 +559,16 @@ export function buildThreadActionItems<TThread extends BuildThreadActionItemsThr
         ),
         title: thread.title,
         description,
-        descriptionBelow: true,
-        timestamp: formatRelativeTimeLabel(
-          resolveThreadActivityTimestamp(thread) ?? thread.createdAt,
-          resolve,
-        ),
-        icon: input.icon,
+        ...(input.threadPicker
+          ? { threadPicker: "search" as const }
+          : {
+              descriptionBelow: true,
+              timestamp: formatRelativeTimeLabel(
+                resolveThreadActivityTimestamp(thread) ?? thread.createdAt,
+                resolve,
+              ),
+            }),
+        icon: typeof input.icon === "function" ? input.icon(thread) : input.icon,
       },
       leadingContent ? { titleLeadingContent: leadingContent } : {},
       trailingContent ? { titleTrailingContent: trailingContent } : {},
@@ -618,6 +635,7 @@ export function filterCommandPaletteGroups(
     activeGroups: ReadonlyArray<CommandPaletteGroup>;
     query: string;
     isInSubmenu: boolean;
+    actionsOnly?: boolean;
     /** Submenu options join the root search, and a submenu with no match falls back to it. */
     allOptions?: {
       readonly rootGroups: ReadonlyArray<CommandPaletteGroup>;
@@ -648,7 +666,7 @@ export function filterCommandPaletteGroups(
     );
   }
 
-  const isActionsFilter = input.query.startsWith(">");
+  const isActionsFilter = input.actionsOnly ?? input.query.startsWith(">");
   const searchQuery = isActionsFilter ? input.query.slice(1) : input.query;
   const normalizedQuery = foldSearchQuery(searchQuery);
 
@@ -999,6 +1017,7 @@ export function errorMessage(error: unknown, resolve: MessageResolver = mSource)
 
 const OVERLAY_MODE_BY_COMMAND = {
   "commandPalette.toggle": "command",
+  "threadPicker.toggle": "threads",
   "filePicker.toggle": "files",
   "projectSearch.toggle": "content",
 } as const satisfies Partial<Record<string, SearchOverlayMode>>;

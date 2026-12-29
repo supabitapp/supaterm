@@ -1,7 +1,10 @@
 import { THREAD_JUMP_KEYBINDING_COMMANDS } from "@supaterm/contracts/keybindings";
 import { useSyncExternalStore } from "react";
 
-import type { SidebarRow } from "../Sidebar.logic";
+import { createThreadPickerSource } from "@supaterm/client-runtime/thread-jump-hints";
+import type { SidebarListItem, SidebarRow } from "../Sidebar.logic";
+
+export const sidebarPickerSource = createThreadPickerSource<readonly SidebarListItem[]>();
 
 let targets: ReadonlyArray<SidebarRow> = [];
 const listeners = new Set<() => void>();

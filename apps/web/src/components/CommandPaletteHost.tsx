@@ -10,7 +10,7 @@ import {
 import { ComposerHandleContext } from "../composerHandleContext";
 import { createFocusedComposerRef } from "../chatPanes/paneScope";
 import { ThreadContextDragGhost } from "./chat/ThreadContextDragGhost";
-import type { CommandPaletteReturnContext } from "./CommandPalette.logic";
+import type { ChildSearchMode, CommandPaletteReturnContext } from "./CommandPalette.logic";
 import { CommandDialog } from "./ui/command";
 
 const LazyCommandPaletteDialog = lazy(() =>
@@ -27,7 +27,7 @@ export function CommandPalette({ children }: { children: ReactNode }) {
     setDialogMounted(true);
   }
   const setOpen = (open: boolean) => dispatchCommandPalette({ _tag: "SetOpen", open });
-  const openChildSearch = (mode: "files" | "content", context: CommandPaletteReturnContext) =>
+  const openChildSearch = (mode: ChildSearchMode, context: CommandPaletteReturnContext) =>
     dispatchCommandPalette({ _tag: "OpenChildSearch", mode, context });
   const [composerHandleRef] = useState(createFocusedComposerRef);
   const submenuEscapeRef = useRef<(() => boolean) | null>(null);

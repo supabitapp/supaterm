@@ -31,7 +31,7 @@ test(
     await screen.getByRole("button", "Toggle right panel", { exact: true }).tap();
     await screen.getByRole("button", "Files F", { exact: true }).tap();
     for (const name of names) {
-      await browser.keyboard.press("ControlOrMeta+p");
+      await browser.keyboard.press("ControlOrMeta+Shift+p");
       await screen.getByPlaceholder("Search files…").fill(name);
       // The picker keeps the previous query's rows while this one loads, and ignores picks then.
       const picker = screen.getByRole("dialog", "File picker", { exact: true });
