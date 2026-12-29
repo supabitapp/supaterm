@@ -26,10 +26,12 @@ interface Credentials {
   APNS_KEY?: string;
   APNS_KEY_ID?: string;
   APNS_TEAM_ID?: string;
+  APNS_PORT?: string;
   FCM_SERVICE_ACCOUNT?: string;
 }
 
 export interface ProviderEnv extends Credentials {
+  APNS_HANDOVER?: string;
   TOKENS: { getByName(name: string): { fetch(url: string, init: RequestInit): Promise<Response> } };
 }
 
@@ -50,14 +52,16 @@ type Provider =
   | { platform: "android"; key: string; email: string; project: string; packageName: string };
 
 export function providerFor(env: Credentials, platform: Platform): Provider | undefined {
-  const { APP_ID, APNS_ENVIRONMENT, APNS_KEY, APNS_KEY_ID, APNS_TEAM_ID, FCM_SERVICE_ACCOUNT } =
-    env;
+  const { APP_ID, FCM_SERVICE_ACCOUNT } = env;
   if (!APP_ID) return;
   if (platform === "ios") {
+    const { APNS_ENVIRONMENT, APNS_KEY, APNS_KEY_ID, APNS_PORT, APNS_TEAM_ID } = env;
     if (!APNS_KEY || !APNS_KEY_ID || !APNS_TEAM_ID) return;
     if (APNS_ENVIRONMENT !== "sandbox" && APNS_ENVIRONMENT !== "production") return;
-    const host =
+    const domain =
       APNS_ENVIRONMENT === "production" ? "api.push.apple.com" : "api.sandbox.push.apple.com";
+    // Cloudflare reuses connections per host and port, and APNs refuses a second team's key on one.
+    const host = APNS_PORT ? domain + ":" + APNS_PORT : domain;
     return {
       platform,
       key: APNS_KEY,
@@ -168,6 +172,8 @@ interface TokenState {
   blockConcurrencyWhile<T>(operation: () => Promise<T>): Promise<T>;
 }
 
+export const providerName = (provider: Provider) => digest(JSON.stringify(provider));
+
 export class PushProviderTokens {
   private retryAfter = 0;
   private evictedAt = 0;
@@ -177,10 +183,13 @@ export class PushProviderTokens {
   ) {}
 
   async fetch(request: Request) {
-    const platform = new URL(request.url).pathname.slice(1);
+    const { pathname, search } = new URL(request.url);
+    const platform = pathname.slice(1);
     if (platform !== "ios" && platform !== "android") return new Response(null, { status: 404 });
     const provider = providerFor(this.env, platform);
-    if (!provider) return new Response(null, { status: 503 });
+    // During a credential change this object can still run with the previous ones.
+    if (!provider || search !== "?" + (await providerName(provider)))
+      return new Response(null, { status: 503 });
     if (request.method === "DELETE") {
       const rejected = await request.text();
       return this.state.blockConcurrencyWhile(async () => {
@@ -222,13 +231,14 @@ const evictions = new Map<string, number>();
 export async function prepareDelivery(env: ProviderEnv, device: Device) {
   const provider = providerFor(env, device.platform);
   if (!provider) return;
-  const name = await digest(JSON.stringify(provider));
+  const name = await providerName(provider);
   const issuer = env.TOKENS.getByName(name);
+  const issuerUrl = "https://internal/" + provider.platform + "?" + name;
   const cached = bearers.get(name);
   let bearer = fresh(cached, Math.floor(Date.now() / 1000)) ? cached.value : "";
   if (!bearer) {
     const generation = evictions.get(name) ?? 0;
-    const response = await issuer.fetch("https://internal/" + provider.platform, {
+    const response = await issuer.fetch(issuerUrl, {
       signal: AbortSignal.timeout(8000),
     });
     if (!response.ok) return;
@@ -239,7 +249,7 @@ export async function prepareDelivery(env: ProviderEnv, device: Device) {
   }
   const evict = async () => {
     await issuer
-      .fetch("https://internal/" + provider.platform, {
+      .fetch(issuerUrl, {
         method: "DELETE",
         body: bearer,
         signal: AbortSignal.timeout(8000),
@@ -326,9 +336,9 @@ export async function prepareDelivery(env: ProviderEnv, device: Device) {
     if (!result) return "retry";
     if (result.ok) return "accepted";
     if (provider.platform === "ios") {
-      if (result.status === 410) return "unregistered";
       const reason = (await result.json().catch(() => null))?.reason;
-      if (result.status === 400 && apnsRetiredTokens.has(reason)) return "unregistered";
+      if (result.status === 410 || (result.status === 400 && apnsRetiredTokens.has(reason)))
+        return env.APNS_HANDOVER ? "retry" : "unregistered";
       if (result.status === 403 && reason === "ExpiredProviderToken") {
         await evict();
         return "retry";
