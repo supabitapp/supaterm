@@ -86,7 +86,8 @@ export function browseInputEndPaddingClass(input: {
   return "*:data-[slot=autocomplete-input]:pr-24!";
 }
 
-export type SearchOverlayMode = "command" | "files" | "content";
+export type ChildSearchMode = "threads" | "files" | "content";
+export type SearchOverlayMode = "command" | ChildSearchMode;
 
 export interface WorkspaceFolderPickerTarget {
   readonly thread: ScopedThreadRef;
@@ -135,7 +136,7 @@ export type CommandPaletteUiAction =
   | { readonly _tag: "OpenBeside"; readonly edge: PaneSplitEdge }
   | {
       readonly _tag: "OpenChildSearch";
-      readonly mode: "files" | "content";
+      readonly mode: ChildSearchMode;
       readonly context: CommandPaletteReturnContext;
     }
   | { readonly _tag: "BackToCommand" };
@@ -390,6 +391,7 @@ export function enumerateCommandPaletteItems(
     const shortcutCommand = THREAD_JUMP_KEYBINDING_COMMANDS[index];
     if (shortcutCommand) return { ...item, shortcutCommand };
 
+    if (!item.shortcutCommand) return item;
     const { shortcutCommand: _shortcutCommand, ...itemWithoutShortcut } = item;
     return itemWithoutShortcut;
   });
@@ -999,6 +1001,7 @@ export function errorMessage(error: unknown, resolve: MessageResolver = mSource)
 
 const OVERLAY_MODE_BY_COMMAND = {
   "commandPalette.toggle": "command",
+  "threadPicker.toggle": "threads",
   "filePicker.toggle": "files",
   "projectSearch.toggle": "content",
 } as const satisfies Partial<Record<string, SearchOverlayMode>>;

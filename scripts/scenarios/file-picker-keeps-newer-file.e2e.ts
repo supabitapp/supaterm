@@ -81,7 +81,7 @@ test(
       return null;
     });
 
-    await browser.keyboard.press("ControlOrMeta+p");
+    await browser.keyboard.press("ControlOrMeta+Shift+p");
     await screen.getByPlaceholder("Search files…").fill(PICKED);
     await screen.getByRole("option", PICKED, { exact: false }).tap();
     await activeTab.getByText(PICKED, { exact: true }).waitFor();

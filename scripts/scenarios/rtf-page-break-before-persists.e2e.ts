@@ -20,7 +20,7 @@ test(
     await supaterm.open(thread);
     await expect(screen.getByText("fixture turn complete", { exact: false })).toBeVisible();
 
-    await browser.keyboard.press("ControlOrMeta+p");
+    await browser.keyboard.press("ControlOrMeta+Shift+p");
     const readme = screen.getByRole("option", "README.md", { exact: false });
     await readme.waitFor();
     await screen.getByPlaceholder("Search files…").fill("chapters.rtf");

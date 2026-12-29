@@ -264,6 +264,7 @@ import {
   getEnvironmentBrowsePlatform,
   remoteProjectInputPlaceholder,
   reduceCommandPaletteSearchState,
+  type ChildSearchMode,
   type SearchOverlayMode,
 } from "./CommandPalette.logic";
 import { resolveEnvironmentOptionLabel } from "./BranchToolbar.logic";
@@ -338,7 +339,7 @@ import {
   focusAdjacentPaneFromKeyboard,
   openThreadPickerBeside,
 } from "../chatPanes/actions";
-import { threadRecentUse } from "@supaterm/shared/paletteSearch";
+import { compareRecentThreads } from "@supaterm/client-runtime/state/thread-search";
 import { isImeComposing } from "~/lib/imeComposition";
 import { T, useGT, useMessages, msg, Var } from "gt-react";
 import type { MessageResolver } from "~/i18n/messages";
@@ -388,10 +389,7 @@ export function CommandPaletteDialog(props: {
   readonly session: number;
   readonly openIntent: CommandPaletteOpenIntent | null;
   readonly setOpen: (open: boolean) => void;
-  readonly openChildSearch: (
-    mode: "files" | "content",
-    context: CommandPaletteReturnContext,
-  ) => void;
+  readonly openChildSearch: (mode: ChildSearchMode, context: CommandPaletteReturnContext) => void;
   readonly initialContext: CommandPaletteReturnContext | undefined;
   readonly submenuEscapeRef: RefObject<(() => boolean) | null>;
 }) {
@@ -406,7 +404,9 @@ export function CommandPaletteDialog(props: {
           ? gt`File picker`
           : props.mode === "content"
             ? gt`Search project contents`
-            : gt`Command palette`
+            : props.mode === "threads"
+              ? gt`Search threads`
+              : gt`Command palette`
       }
       className={cn("overflow-hidden", props.mode === "content" && "h-105")}
       data-command-palette="true"
@@ -437,7 +437,8 @@ export function CommandPaletteDialog(props: {
         <ProjectContentSearchDialog onOpenChange={props.setOpen} />
       ) : (
         <OpenCommandPaletteDialog
-          key={props.session}
+          key={`${props.mode}-${props.session}`}
+          threadsOnly={props.mode === "threads"}
           onReturnFocus={(focus) => {
             onReturnFocus.current = focus;
           }}
@@ -453,13 +454,11 @@ export function CommandPaletteDialog(props: {
 }
 
 function OpenCommandPaletteDialog(props: {
+  readonly threadsOnly: boolean;
   readonly onReturnFocus: (focus: () => void) => void;
   readonly openIntent: CommandPaletteOpenIntent | null;
   readonly setOpen: (open: boolean) => void;
-  readonly openChildSearch: (
-    mode: "files" | "content",
-    context: CommandPaletteReturnContext,
-  ) => void;
+  readonly openChildSearch: (mode: ChildSearchMode, context: CommandPaletteReturnContext) => void;
   readonly initialContext: CommandPaletteReturnContext | undefined;
   readonly submenuEscapeRef: RefObject<(() => boolean) | null>;
 }) {
@@ -469,7 +468,7 @@ function OpenCommandPaletteDialog(props: {
   const navigate = useNavigate();
   const pathname = useLocation({ select: (location) => location.pathname });
   const composerHandleRef = useComposerHandleContext();
-  const { openChildSearch, setOpen } = props;
+  const { openChildSearch, setOpen, threadsOnly } = props;
   const { environments } = useEnvironments();
   const setEnvironmentPinned = useSetEnvironmentPinned();
   const [workspaceFolder] = useState(() =>
@@ -512,7 +511,7 @@ function OpenCommandPaletteDialog(props: {
   // Enter applies the typed text at once, so it never runs a row that older text left on screen.
   const [enteredSearch, setEnteredSearch] = useState<typeof searchState | null>(null);
   const deferredQuery = enteredSearch === searchState ? query : lazyQuery;
-  const isActionsOnly = deferredQuery.startsWith(">");
+  const isActionsOnly = !threadsOnly && deferredQuery.startsWith(">");
   const [highlight] = useState(createPaletteHighlight);
   const setHighlightedItemValue = (value: string | null) => highlight.setState({ value });
   const [interactedSearchQuery, setInteractedSearchQuery] = useState<string | null>(null);
@@ -565,7 +564,7 @@ function OpenCommandPaletteDialog(props: {
     bottom: canSplitFocusedPane("bottom"),
   }));
   const settingsSearchItems = useCommandPaletteSettingsItems(
-    openBesideEdge === null && deferredQuery.trim().length > 0,
+    !threadsOnly && openBesideEdge === null && deferredQuery.trim().length > 0,
   );
   const { activeDraftThread, activeThread, defaultProjectRef, handleNewThread } =
     useHandleNewThread();
@@ -1023,7 +1022,10 @@ function OpenCommandPaletteDialog(props: {
         )
       : "";
   const canBrowsePaths =
-    browseEnvironmentId !== null && !isRemoteProjectRepositoryStep && newProjectFlow === null;
+    !threadsOnly &&
+    browseEnvironmentId !== null &&
+    !isRemoteProjectRepositoryStep &&
+    newProjectFlow === null;
   const browsePath = getFilesystemBrowsePath(query, browseEnvironmentPlatform, canBrowsePaths);
   const isBrowsing = browsePath.isBrowsing;
   const browseDirectoryPath = browsePath.directoryPath;
@@ -1268,22 +1270,14 @@ function OpenCommandPaletteDialog(props: {
   } = useCommandPaletteThreadItems({
     activeThread: activeThread ?? null,
     threadSearchQuery,
+    titlesOnly: threadsOnly,
     hasInteractedWithResults:
       threadSearchQuery.length > 0 && interactedSearchQuery === threadSearchQuery,
   });
-  // Recent means used recently: written in or opened, whichever is later. The
-  // open thread would always lead that list, so it is left out.
-  const activeThreadValue = activeThread
-    ? `thread:${activeThread.environmentId}:${activeThread.id}`
-    : null;
-  const recentThreadItems = allThreadItems
-    .filter((item) => item.value !== activeThreadValue)
-    .toSorted(
-      (left, right) =>
-        (right.threadSearch ? threadRecentUse(right.threadSearch) : 0) -
-        (left.threadSearch ? threadRecentUse(left.threadSearch) : 0),
-    )
-    .slice(0, RECENT_THREAD_LIMIT);
+  const recentThreads = allThreadItems.toSorted(compareRecentThreads);
+  const recentThreadItems = threadsOnly
+    ? recentThreads
+    : recentThreads.slice(0, RECENT_THREAD_LIMIT).filter((item) => !item.secondary);
 
   const pushPaletteView = useStableCallback((view: CommandPaletteView): void => {
     viewGeneration.current += 1;
@@ -2114,6 +2108,19 @@ function OpenCommandPaletteDialog(props: {
 
   actionItems.push({
     kind: "action",
+    value: "action:open-thread-picker",
+    searchTerms: ["go to thread", "switch thread", "thread picker", "find thread"],
+    title: gt`Search threads`,
+    icon: <MessageSquareIcon className={ITEM_ICON_CLASS} />,
+    keepOpen: true,
+    shortcutCommand: "threadPicker.toggle",
+    run: async () => {
+      openChildSearch("threads", { query, linkedThreadSearch });
+    },
+  });
+
+  actionItems.push({
+    kind: "action",
     value: "action:open-file-picker",
     searchTerms: ["go to file", "open file", "file picker", "find file", "quick open"],
     title: gt`Go to file`,
@@ -2379,7 +2386,11 @@ function OpenCommandPaletteDialog(props: {
     });
   }
 
-  const rootActionItems = openBesideEdge === null ? actionItems : newThreadActions;
+  const rootActionItems = threadsOnly
+    ? []
+    : openBesideEdge === null
+      ? actionItems
+      : newThreadActions;
   const rootGroups = buildRootGroups({ actionItems: rootActionItems, recentThreadItems }, messages);
   const sourceSelectionViewValue =
     addProjectEnvironmentId === null ? null : `sources:${addProjectEnvironmentId}`;
@@ -2419,7 +2430,7 @@ function OpenCommandPaletteDialog(props: {
       activeGroups,
       query: deferredQuery,
       isInSubmenu: currentView !== null,
-      ...(deferredQuery.trim().length > 0
+      ...(!threadsOnly && deferredQuery.trim().length > 0
         ? {
             allOptions: {
               rootGroups,
@@ -2427,7 +2438,7 @@ function OpenCommandPaletteDialog(props: {
             },
           }
         : {}),
-      projectSearchItems: projectSearchItems,
+      projectSearchItems: threadsOnly ? [] : projectSearchItems,
       settingsSearchItems,
       threadSearchItems:
         isLinkedThreadSearch && linkedThreadSearch?.linkedThreads
@@ -2461,6 +2472,12 @@ function OpenCommandPaletteDialog(props: {
   );
   // Jump shortcuts number the project rows as shown, so a pin cannot move a number to another row.
   const filteredGroups = searchedGroups.map((group) => {
+    if (threadsOnly) {
+      return {
+        ...group,
+        items: enumerateCommandPaletteItems(group.items.filter((item) => item.kind === "action")),
+      };
+    }
     if (group.value !== NEW_THREAD_IN_GROUP) return group;
     const jumpItems = new Map(
       enumerateCommandPaletteItems(
@@ -3227,8 +3244,9 @@ function OpenCommandPaletteDialog(props: {
     : openBesideEdge === "right"
       ? gt`Open a thread on the right...`
       : gt`Open a thread below...`;
-  const inputPlaceholder =
-    workspaceFolder !== null
+  const inputPlaceholder = threadsOnly
+    ? gt`Search threads`
+    : workspaceFolder !== null
       ? gt`Choose a workspace folder`
       : newProjectFlow !== null
         ? gt`Project name`
@@ -3866,7 +3884,8 @@ function OpenCommandPaletteDialog(props: {
     >
       {gt`Open in ${{ app: fileManagerName }}`}
     </CommandFooterAction>
-  ) : isThreadSearchPending &&
+  ) : !threadsOnly &&
+    isThreadSearchPending &&
     !isLinkedThreadSearch &&
     !isBrowsing &&
     resultRows.rows.length > 0 ? (
@@ -3885,7 +3904,7 @@ function OpenCommandPaletteDialog(props: {
   return (
     <CommandPaletteContent
       key={`${viewStack.length}-${browseGeneration}-${isBrowsing}-${newProjectFlow ? "new-project" : (addProjectCloneFlow?.step ?? "none")}`}
-      aria-label={gt`Command palette`}
+      aria-label={threadsOnly ? gt`Search threads` : gt`Command palette`}
       autoHighlight={autoHighlightsFirstRow ? "always" : false}
       footerActionLabel={footerActionLabel}
       footerTrailing={footerTrailing}
@@ -3944,7 +3963,7 @@ function OpenCommandPaletteDialog(props: {
       }}
       onValueChange={(nextQuery, { event }) => handleQueryChange(nextQuery, event.target)}
       pendingSelectionRef={remountSelectionRef}
-      escapeLabel={isSubmenu ? gt`Back` : undefined}
+      escapeLabel={isSubmenu || threadsOnly ? gt`Back` : undefined}
       showBackHint={isSubmenu}
       value={query}
     >
@@ -3994,26 +4013,34 @@ function OpenCommandPaletteDialog(props: {
             highlightItem(value);
             markSearchInteracted();
           }}
-          {...(addProjectCloneFlow?.step === "repository"
+          {...(threadsOnly
             ? {
-                emptyStateMessage:
-                  addProjectCloneFlow.source === "url"
-                    ? gt`Enter a Git clone URL and press Enter to continue.`
-                    : gt`Enter a repository path and press Enter to look it up.`,
+                emptyStateMessage: isThreadSearchPending
+                  ? gt`Searching…`
+                  : isThreadSearchFailed
+                    ? gt`Search failed`
+                    : gt`No threads found.`,
               }
-            : addProjectCloneFlow?.step === "confirm"
-              ? { emptyStateMessage: gt`Choose a destination path and press Enter to clone.` }
-              : relativePathNeedsActiveProject
-                ? { emptyStateMessage: gt`Relative paths require an active project.` }
-                : willCreateProjectPath
-                  ? {
-                      emptyStateMessage: gt`Press Enter to create this folder and add it as a project.`,
-                    }
-                  : isThreadSearchPending
-                    ? { emptyStateMessage: gt`Searching thread messages…` }
-                    : isThreadSearchFailed
-                      ? { emptyStateMessage: gt`Couldn't search thread messages.` }
-                      : {})}
+            : addProjectCloneFlow?.step === "repository"
+              ? {
+                  emptyStateMessage:
+                    addProjectCloneFlow.source === "url"
+                      ? gt`Enter a Git clone URL and press Enter to continue.`
+                      : gt`Enter a repository path and press Enter to look it up.`,
+                }
+              : addProjectCloneFlow?.step === "confirm"
+                ? { emptyStateMessage: gt`Choose a destination path and press Enter to clone.` }
+                : relativePathNeedsActiveProject
+                  ? { emptyStateMessage: gt`Relative paths require an active project.` }
+                  : willCreateProjectPath
+                    ? {
+                        emptyStateMessage: gt`Press Enter to create this folder and add it as a project.`,
+                      }
+                    : isThreadSearchPending
+                      ? { emptyStateMessage: gt`Searching thread messages…` }
+                      : isThreadSearchFailed
+                        ? { emptyStateMessage: gt`Couldn't search thread messages.` }
+                        : {})}
         />
       </CommandPaletteThreadQueryContext>
     </CommandPaletteContent>

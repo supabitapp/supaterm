@@ -115,7 +115,7 @@ function PaletteThreadPullRequestNumber({ thread }: { thread: SidebarThreadSumma
   );
 }
 
-function useConnectedThreadSearch(query: string) {
+function useConnectedThreadSearch(query: string, titlesOnly: boolean) {
   const { environments } = useEnvironments();
   const { projectEnvironmentLocationById } = useEnvironmentLookups();
   const environmentIds: ReadonlyArray<EnvironmentId> = environments
@@ -131,11 +131,10 @@ function useConnectedThreadSearch(query: string) {
           }),
         )
       : undefined;
-  return useThreadSearch(
-    environmentIds,
-    query,
-    environmentLabels === undefined ? {} : { environmentLabels },
-  );
+  return useThreadSearch(environmentIds, query, {
+    titlesOnly,
+    ...(environmentLabels === undefined ? {} : { environmentLabels }),
+  });
 }
 
 type PaletteActiveThread = {
@@ -224,12 +223,13 @@ function useThreadActionItems(input: {
 export function useCommandPaletteThreadItems(input: {
   readonly activeThread: PaletteActiveThread | null;
   readonly threadSearchQuery: string;
+  readonly titlesOnly: boolean;
   readonly hasInteractedWithResults?: boolean;
 }) {
   const { activeThread, threadSearchQuery, hasInteractedWithResults = false } = input;
   const messages = useMessages();
   const navigate = useNavigate();
-  const messageSearch = useConnectedThreadSearch(threadSearchQuery);
+  const messageSearch = useConnectedThreadSearch(threadSearchQuery, input.titlesOnly);
   const visitThread = useAtomCommand(threadEnvironment.visit, { reportFailure: false });
   // Ranking is relative to when the palette opened, so rows do not reorder as time passes.
   const [now] = useState(() => Date.now());

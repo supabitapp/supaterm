@@ -404,6 +404,23 @@ it.layer(NodeServices.layer)("keybindings", (it) => {
     }).pipe(Effect.provide(layerKeybindings())),
   );
 
+  it.effect("moves pin and file search before assigning the old file shortcut to threads", () =>
+    Effect.gen(function* () {
+      const { keybindingsConfigPath } = yield* ServerConfig.ServerConfig;
+      yield* writeKeybindingsConfig(keybindingsConfigPath, [
+        { key: "mod+p", command: "filePicker.toggle", when: "!terminalFocus" },
+        { key: "mod+shift+p", command: "thread.pin", when: "!terminalFocus" },
+      ]);
+      const keybindings = yield* Keybindings.Keybindings;
+      yield* keybindings.syncDefaultKeybindingsOnStartup;
+      const saved = yield* readKeybindingsConfig(keybindingsConfigPath);
+      const shortcuts = new Map(saved.map((rule) => [rule.command, rule.key]));
+      assert.equal(shortcuts.get("threadPicker.toggle"), "mod+p");
+      assert.equal(shortcuts.get("filePicker.toggle"), "mod+shift+p");
+      assert.equal(shortcuts.get("thread.pin"), "mod+alt+p");
+    }).pipe(Effect.provide(layerKeybindings())),
+  );
+
   it.effect("moves the saved Ctrl+Tab defaults to sidebar order only once", () =>
     Effect.gen(function* () {
       const { keybindingsConfigPath } = yield* ServerConfig.ServerConfig;

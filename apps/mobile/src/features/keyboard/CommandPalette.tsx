@@ -17,6 +17,7 @@ import { useAtomValue } from "@effect/atom-react";
 import { uuidv4 } from "../../lib/uuid";
 import { useNavigation } from "@react-navigation/native";
 import {
+  compareRecentThreads,
   filterSearchableThreads,
   leadFor,
   nextShownOrder,
@@ -32,13 +33,13 @@ import {
   rankMessageMatches,
   splitSearchText,
   pickedQuery,
-  threadRecentUse,
 } from "@supaterm/shared/paletteSearch";
 import { POP_DIRECTIONAL_ISOLATE, textDirectionIsolate } from "@supaterm/shared/textDirection";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   KeyboardAvoidingView,
   Modal,
+  Platform,
   Pressable,
   Text as NativeText,
   TextInput,
@@ -100,6 +101,7 @@ import { threadOpens } from "../../state/threadOpens";
 
 const PALETTE_COMMANDS: ReadonlyArray<HardwareKeyboardCommand> = [
   "commandPalette",
+  "threadPicker",
   "paletteDismiss",
   "paletteNext",
   "palettePrevious",
@@ -184,7 +186,11 @@ function PaletteRow(props: {
     >
       <View className="min-w-0 flex-1">
         <View className="flex-row items-center">
-          <View className="w-10 shrink-0 items-center pe-3">
+          <View
+            accessibilityElementsHidden
+            importantForAccessibility="no-hide-descendants"
+            className="w-10 shrink-0 items-center pe-3"
+          >
             {props.item.project ? (
               <ProjectFavicon
                 environmentId={props.item.project.environmentId}
@@ -235,7 +241,8 @@ function PaletteRow(props: {
         </View>
         {detail ? <View className="ps-10">{detail}</View> : null}
       </View>
-      {props.index < 9 ? (
+      {props.index < 9 &&
+      (Platform.OS === "android" || (Platform.OS === "ios" && Platform.isPad)) ? (
         <NativeText
           numberOfLines={1}
           className={cn(
@@ -243,7 +250,8 @@ function PaletteRow(props: {
             mutedForegroundClassName,
           )}
         >
-          ⌘{props.index + 1}
+          {Platform.OS === "android" ? "Ctrl+" : "⌘"}
+          {props.index + 1}
         </NativeText>
       ) : null}
     </RowPressable>
@@ -252,6 +260,7 @@ function PaletteRow(props: {
 
 /** Mounted only while open, so the app root does not subscribe to the full thread catalog. */
 export function CommandPalette(props: {
+  readonly initialMode: "commandPalette" | "threadPicker";
   readonly pathname: string;
   readonly onClose: () => void;
   readonly onCommand: (command: HardwareKeyboardCommand) => void;
@@ -292,6 +301,8 @@ function PaletteContent(
   const visitThread = useAtomCommand(threadEnvironment.visit, { reportFailure: false });
   const environments = useWorkspaceEnvironments();
   const { savedConnectionsById } = useSavedRemoteConnections();
+  const [mode, setMode] = useState(props.initialMode);
+  const threadsOnly = mode === "threadPicker";
   const [query, setQuery] = useState("");
   // Ranking is relative to when the palette opened, so rows do not reorder as time passes.
   const [now] = useState(() => Date.now());
@@ -326,11 +337,10 @@ function PaletteContent(
         : undefined,
     [environments.length, savedConnectionsById, searchEnvironmentIds],
   );
-  const search = useThreadSearch(
-    searchEnvironmentIds,
-    query.startsWith(">") ? "" : query,
-    environmentLabels === undefined ? {} : { environmentLabels },
-  );
+  const search = useThreadSearch(searchEnvironmentIds, query.startsWith(">") ? "" : query, {
+    titlesOnly: threadsOnly,
+    ...(environmentLabels === undefined ? {} : { environmentLabels }),
+  });
   const serverConfigs = useAtomValue(environmentPresentations.serverConfigsAtom);
   const hasMcpGatewayEnvironment = searchEnvironmentIds.some((environmentId) =>
     hasMcpGateway({ serverConfig: serverConfigs.get(environmentId) ?? null }),
@@ -609,13 +619,8 @@ function PaletteContent(
           }),
       };
     });
-    // Recent means used recently: written in or opened, whichever is later.
-    threadItems.sort(
-      (left, right) =>
-        (right.threadSearch ? threadRecentUse(right.threadSearch) : 0) -
-        (left.threadSearch ? threadRecentUse(left.threadSearch) : 0),
-    );
-    return [...actions, ...projectItems, ...threadItems];
+    threadItems.sort(compareRecentThreads);
+    return threadsOnly ? threadItems : [...actions, ...projectItems, ...threadItems];
   }, [
     selectTab,
     activeThread,
@@ -637,6 +642,7 @@ function PaletteContent(
     selectDetail,
     startTriage,
     threads,
+    threadsOnly,
     triageEnvironmentId,
     gt,
   ]);
@@ -684,12 +690,8 @@ function PaletteContent(
       search.query === query.trim() ? contentMatchByKey : undefined,
       leadKey,
     );
-    // Recent threads leave out the open one, which would always lead them.
-    const activeKey = activeThread
-      ? scopedThreadKey(activeThread.environmentId, activeThread.id)
-      : null;
-    return query.trim() ? ranked : ranked.filter((item) => item.key !== activeKey);
-  }, [activeThread, contentMatchByKey, items, messageMatchKeys, leadKey, now, query, search.query]);
+    return threadsOnly || query.trim() ? ranked : ranked.filter((item) => !item.secondary);
+  }, [threadsOnly, contentMatchByKey, items, messageMatchKeys, leadKey, now, query, search.query]);
   const runResult = (item: CommandPaletteResult) => {
     const thread =
       item.kind === "thread" && query.trim() && !query.startsWith(">")
@@ -766,8 +768,15 @@ function PaletteContent(
   }
 
   function onCommand(command: HardwareKeyboardCommand) {
-    if (command === "commandPalette" || command === "paletteDismiss") {
+    if (command === mode || command === "paletteDismiss") {
       close();
+    } else if (command === "threadPicker" || command === "commandPalette") {
+      setMode(command);
+      setQuery("");
+      setSelection(null);
+      listRef.current?.scrollToOffset({ offset: 0, animated: false });
+    } else if (command === "files") {
+      close(() => runCommand("files"));
     } else if (command === "paletteNext" || command === "palettePrevious") {
       setSelection(
         results[nextPaletteIndex(selectedIndex, command === "paletteNext" ? 1 : -1, results.length)]
@@ -789,7 +798,10 @@ function PaletteContent(
       onDismiss={handleDismissed}
     >
       <GestureHandlerRootView className="flex-1">
-        <SupatermKeyboardCommands enabledCommands={PALETTE_COMMANDS} onCommand={onCommand}>
+        <SupatermKeyboardCommands
+          enabledCommands={activeThreadRef ? [...PALETTE_COMMANDS, "files"] : PALETTE_COMMANDS}
+          onCommand={onCommand}
+        >
           <KeyboardAvoidingView
             behavior="padding"
             className="flex-1 items-center justify-center py-4"
@@ -816,8 +828,8 @@ function PaletteContent(
                 borderRadius: 20,
               }}
             >
-              <View className="px-3 pb-2.5 pt-3.5">
-                <View className="min-h-[38px] flex-row items-center gap-1.5 pr-2.5 pl-[11px]">
+              <View className="px-3 pb-2 pt-2.5">
+                <View className="flex-row items-center gap-1.5 pr-2.5 pl-[11px]">
                   <SymbolView
                     name="magnifyingglass"
                     size={15}
@@ -826,13 +838,17 @@ function PaletteContent(
                   />
                   <TextInput
                     ref={inputRef}
-                    accessibilityLabel={gt`Search commands, projects, and threads`}
-                    placeholder={gt`Search commands, projects, and threads…`}
+                    accessibilityLabel={
+                      threadsOnly ? gt`Search threads` : gt`Search commands, projects, and threads`
+                    }
+                    placeholder={
+                      threadsOnly ? gt`Search threads` : gt`Search commands, projects, and threads…`
+                    }
                     placeholderTextColorClassName="accent-placeholder"
                     autoCorrect={false}
                     autoCapitalize="none"
                     clearButtonMode="while-editing"
-                    className="min-h-[34px] flex-1 px-0 py-0 font-sans text-base text-foreground"
+                    className="min-h-[44px] flex-1 px-0 py-0 font-sans text-base text-foreground android:min-h-[48px]"
                     value={query}
                     onChangeText={(value) => {
                       setQuery(value);
@@ -869,13 +885,18 @@ function PaletteContent(
                     {search.isPending
                       ? gt`Searching…`
                       : search.failed
-                        ? gt`Couldn't search messages`
+                        ? threadsOnly
+                          ? gt`Search failed`
+                          : gt`Couldn't search messages`
                         : gt`No results`}
                   </Text>
                 }
                 // Message results from slower environments may still arrive below.
                 ListFooterComponent={
-                  results.length > 0 && search.isPending && !query.startsWith(">") ? (
+                  !threadsOnly &&
+                  results.length > 0 &&
+                  search.isPending &&
+                  !query.startsWith(">") ? (
                     <Text className="px-5 pt-2 text-xs text-foreground-muted">
                       <T>Searching messages…</T>
                     </Text>

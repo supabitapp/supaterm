@@ -63,6 +63,9 @@ class SupatermKeyboardCommandsView(
     keyCapture = KeyCaptureCallback(current, ::handleKeyEvent).also { window.callback = it }
   }
 
+  override fun dispatchKeyEvent(event: KeyEvent): Boolean =
+    (enabledCommands.contains("paletteDismiss") && handleKeyEvent(event)) || super.dispatchKeyEvent(event)
+
   private fun handleKeyEvent(event: KeyEvent): Boolean {
     jumpModifier.onKeyEvent(event)
     val command = commandFor(event)?.takeIf { enabledCommands.contains(it) } ?: return false
@@ -78,10 +81,22 @@ class SupatermKeyboardCommandsView(
   }
 
   private fun commandFor(event: KeyEvent): String? {
-    val pressed =
-      event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0 && event.isCtrlPressed
-    if (!pressed || (event.isAltPressed && event.isShiftPressed)) return null
+    if (event.action != KeyEvent.ACTION_DOWN || event.repeatCount != 0) return null
+    if (event.hasNoModifiers()) {
+      return when (event.keyCode) {
+        KeyEvent.KEYCODE_ESCAPE -> "paletteDismiss"
+        KeyEvent.KEYCODE_DPAD_UP -> "palettePrevious"
+        KeyEvent.KEYCODE_DPAD_DOWN -> "paletteNext"
+        else -> null
+      }
+    }
+    if (!event.isCtrlPressed || (event.isAltPressed && event.isShiftPressed)) return null
     return when (event.keyCode) {
+      KeyEvent.KEYCODE_P -> when {
+        event.isAltPressed -> null
+        event.isShiftPressed -> "files"
+        else -> "threadPicker"
+      }
       KeyEvent.KEYCODE_F -> "forkThread".takeIf { event.isAltPressed }
       KeyEvent.KEYCODE_C -> "copyThreadReference".takeIf { event.isShiftPressed }
       KeyEvent.KEYCODE_H -> "cycleHost".takeIf { event.isShiftPressed }

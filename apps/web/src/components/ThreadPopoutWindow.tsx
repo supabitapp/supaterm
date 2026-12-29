@@ -64,6 +64,7 @@ function createPopoutRouter(router: AppRouter): AppRouter {
 // The app-wide commands a pop-out has no place for. Their keys bring the main window forward.
 const MAIN_WINDOW_COMMANDS = [
   "commandPalette.toggle",
+  "threadPicker.toggle",
   "filePicker.toggle",
   "projectSearch.toggle",
   "projectPicker.toggle",

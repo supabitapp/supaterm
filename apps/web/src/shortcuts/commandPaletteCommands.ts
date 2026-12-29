@@ -37,7 +37,7 @@ export function installCommandPaletteCommands(
   const m = options.messages ?? mSource;
   const readRouteTarget = () => resolveThreadRouteTarget(router.state.matches.at(-1)?.params ?? {});
 
-  // A child search (files, contents) goes back to the palette on Escape before
+  // A child search goes back to the palette on Escape before
   // its own widgets or the dialog can treat the key as a close.
   const disposeEscape = registerCommands(
     {},
@@ -102,6 +102,7 @@ export function installCommandPaletteCommands(
       "usage.open": openPage("/usage"),
       "automations.open": openPage("/automations"),
       "commandPalette.toggle": toggleOverlay("commandPalette.toggle"),
+      "threadPicker.toggle": toggleOverlay("threadPicker.toggle"),
       "filePicker.toggle": toggleOverlay("filePicker.toggle"),
       "projectSearch.toggle": toggleOverlay("projectSearch.toggle"),
     },

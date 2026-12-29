@@ -61,8 +61,8 @@ export function HardwareKeyboardCommandProvider({
 }: PropsWithChildren<{ readonly pathname: string }>) {
   const messages = useMessages();
   const navigation = useNavigation();
-  const [paletteOpen, setPaletteOpen] = useState(false);
-  const closePalette = useCallback(() => setPaletteOpen(false), []);
+  const [palette, setPalette] = useState<"commandPalette" | "threadPicker" | null>(null);
+  const closePalette = useCallback(() => setPalette(null), []);
   const activeThreadRef = useMemo(() => parseActiveThreadPath(pathname), [pathname]);
   const activeThread = useQuietThreadShell(activeThreadRef);
   const forkThread = useForkThread();
@@ -126,15 +126,16 @@ export function HardwareKeyboardCommandProvider({
     commands.add("commandPalette");
     const onTerminal = pathname.split("/")[4] === "terminal";
     // Android jumps with Ctrl and a digit, which a terminal needs as a control code.
-    const terminalTakesDigits = Platform.OS === "android" && onTerminal;
-    if ((pathname !== "/" && !pathname.startsWith("/threads/")) || terminalTakesDigits) {
+    const terminalTakesControl = Platform.OS === "android" && onTerminal;
+    if (!terminalTakesControl) commands.add("threadPicker");
+    if ((pathname !== "/" && !pathname.startsWith("/threads/")) || terminalTakesControl) {
       for (const command of commands) {
         if (command.startsWith("thread.jump.")) commands.delete(command);
       }
     }
     if (pathname !== "/" || navigation.canGoBack()) commands.add("back");
     if (activeThreadRef !== null) {
-      commands.add("files");
+      if (!terminalTakesControl) commands.add("files");
       commands.add("agents");
       commands.add("terminal");
       commands.add("review");
@@ -151,8 +152,8 @@ export function HardwareKeyboardCommandProvider({
         return;
       }
       suppressKeyboardMotion();
-      if (command === "commandPalette") {
-        setPaletteOpen(true);
+      if (command === "commandPalette" || command === "threadPicker") {
+        setPalette(command);
         return;
       }
       if (dispatchHardwareKeyboardCommand(command)) return;
@@ -232,16 +233,21 @@ export function HardwareKeyboardCommandProvider({
     ],
   );
 
-  const palette = useMemo(
+  const paletteOverlay = useMemo(
     () =>
-      paletteOpen ? (
-        <CommandPalette pathname={pathname} onClose={closePalette} onCommand={onCommand} />
+      palette ? (
+        <CommandPalette
+          initialMode={palette}
+          pathname={pathname}
+          onClose={closePalette}
+          onCommand={onCommand}
+        />
       ) : null,
-    [closePalette, onCommand, paletteOpen, pathname],
+    [closePalette, onCommand, palette, pathname],
   );
 
   return (
-    <CommandPaletteContext value={palette}>
+    <CommandPaletteContext value={paletteOverlay}>
       <SupatermKeyboardCommands enabledCommands={enabledCommands} onCommand={onCommand}>
         {children}
       </SupatermKeyboardCommands>

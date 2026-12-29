@@ -72,6 +72,7 @@ import { useAtomQueryRunner } from "~/state/use-atom-query-runner";
  */
 const HTML_RENDER_SHORTCUT_COMMANDS: ReadonlySet<KeybindingCommand> = new Set([
   "commandPalette.toggle",
+  "threadPicker.toggle",
   "filePicker.toggle",
   "projectPicker.toggle",
   "projectSearch.toggle",

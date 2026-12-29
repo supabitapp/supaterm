@@ -393,6 +393,7 @@ export const CODEX_MICRO_COMMAND_GROUPS: ReadonlyArray<CodexMicroCommandGroup> =
     label: msg("Workspace"),
     options: [
       option("projectPicker.toggle", msg("Choose project")),
+      option("threadPicker.toggle", msg("Search threads")),
       option("filePicker.toggle", msg("Open file")),
       option("commandPalette.toggle", msg("Open command palette")),
     ],

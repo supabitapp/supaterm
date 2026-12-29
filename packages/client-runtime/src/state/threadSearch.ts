@@ -20,6 +20,7 @@ import {
   foldWords,
   messageSearchTokens,
   THREAD_OPEN_DEDUPE_MS,
+  threadRecentUse,
   type ThreadSearchSubject,
 } from "@supaterm/shared/paletteSearch";
 import { foldLatinDiacritics } from "@supaterm/shared/path";
@@ -49,6 +50,19 @@ export interface ThreadOpenLedger {
   ) => ThreadSearchSubject;
   /** A thread's recency alone, for callers that rank without searching. */
   readonly recency: (thread: ThreadSearchShell) => ThreadRecency;
+}
+
+interface PaletteThreadRow {
+  readonly threadSearch?: ThreadSearchSubject;
+  readonly secondary?: boolean;
+}
+
+export function compareRecentThreads(left: PaletteThreadRow, right: PaletteThreadRow): number {
+  return (
+    Number(left.secondary ?? false) - Number(right.secondary ?? false) ||
+    (right.threadSearch ? threadRecentUse(right.threadSearch) : 0) -
+      (left.threadSearch ? threadRecentUse(left.threadSearch) : 0)
+  );
 }
 
 export function makeThreadOpenLedger(): ThreadOpenLedger {

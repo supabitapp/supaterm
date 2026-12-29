@@ -165,6 +165,16 @@ const SAVED_DEFAULT_MOVES: ReadonlyArray<SavedDefaultMove> = [
     from: { key: "mod+shift+space", command: "composer.dictation", when: "!terminalFocus" },
     to: { key: "ctrl+m", command: "composer.dictation", when: "!terminalFocus" },
   },
+  {
+    marker: "thread-picker-v1",
+    from: { key: "mod+shift+p", command: "thread.pin", when: "!terminalFocus" },
+    to: { key: "mod+alt+p", command: "thread.pin", when: "!terminalFocus" },
+  },
+  {
+    marker: "thread-picker-v1",
+    from: { key: "mod+p", command: "filePicker.toggle", when: "!terminalFocus" },
+    to: { key: "mod+shift+p", command: "filePicker.toggle", when: "!terminalFocus" },
+  },
   // macOS takes Cmd+Shift+3/4 for screenshots.
   {
     marker: "usage-period-mac-v1",
