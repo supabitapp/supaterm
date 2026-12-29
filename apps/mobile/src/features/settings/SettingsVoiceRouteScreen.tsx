@@ -16,7 +16,7 @@ import {
   type MicrophoneEntry,
   type MicrophoneKind,
   microphoneEntryKey,
-} from "../../lib/microphonePriority";
+} from "@supaterm/client-runtime/microphone-priority";
 import { mobilePreferencesAtom, saveMobilePreferences } from "../../state/preferences";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { ListRowLayout } from "../../components/ui/ListRowLayout";
@@ -41,6 +41,12 @@ import { ListActionRow as SettingsActionRow } from "../../components/ui/ListActi
 import { SettingsDragHandle } from "./components/SettingsDragHandle";
 import { SettingsScreen } from "./components/SettingsScreen";
 import { SettingsSection } from "./components/SettingsSection";
+import {
+  DEFAULT_DICTATION_AUDIO_MODE,
+  type DictationAudioMode,
+  isDictationAudioMode,
+} from "../../persistence/mobile-preferences";
+import { SettingsSelectRow } from "./components/SettingsSelectRow";
 import { SettingsSwitchRow } from "./components/SettingsSwitchRow";
 import { deviceMicrophoneOrder } from "../voice-input/VoiceInputProvider";
 
@@ -251,9 +257,14 @@ export function SettingsVoiceRouteScreen() {
   const preferencesResult = useAtomValue(mobilePreferencesAtom);
   const savePreferences = useAtomCommand(saveMobilePreferences);
   const ready = AsyncResult.isSuccess(preferencesResult) && !preferencesResult.waiting;
-  const entries = deviceMicrophoneOrder(
-    AsyncResult.isSuccess(preferencesResult) ? preferencesResult.value.microphoneOrder : undefined,
-  );
+  const preferences = AsyncResult.getOrElse(preferencesResult, () => null);
+  const entries = deviceMicrophoneOrder(preferences?.microphonePriority);
+  const audioMode = preferences?.dictationAudioMode ?? DEFAULT_DICTATION_AUDIO_MODE;
+  const audioLabels = {
+    mixWithOthers: gt`Keep media playing`,
+    duckOthers: gt`Lower volume`,
+    doNotMix: gt`Pause media`,
+  } satisfies Record<DictationAudioMode, string>;
   const { permission, request: requestPermission } = useMicrophonePermission();
   const [drag, setDrag] = useState<{ readonly key: string; readonly translation: number } | null>(
     null,
@@ -266,20 +277,20 @@ export function SettingsVoiceRouteScreen() {
   const move = (key: string, steps: number) => {
     void savePreferences({
       transform: (current) => {
-        const next = [...deviceMicrophoneOrder(current.microphoneOrder)];
+        const next = [...deviceMicrophoneOrder(current.microphonePriority)];
         const from = next.findIndex((entry) => microphoneEntryKey(entry) === key);
         const to = Math.min(next.length - 1, Math.max(0, from + steps));
         if (from === -1 || from === to) return {};
         const [moved] = next.splice(from, 1);
         next.splice(to, 0, moved!);
-        return { microphoneOrder: next };
+        return { microphonePriority: next };
       },
     });
   };
   const forget = (key: string) => {
     void savePreferences({
       transform: (current) => ({
-        microphoneOrder: deviceMicrophoneOrder(current.microphoneOrder).filter(
+        microphonePriority: deviceMicrophoneOrder(current.microphonePriority).filter(
           (entry) => microphoneEntryKey(entry) !== key,
         ),
       }),
@@ -308,12 +319,26 @@ export function SettingsVoiceRouteScreen() {
         <SettingsSection>
           <SettingsSwitchRow
             label={gt`Enable dictation`}
-            value={
-              !AsyncResult.isSuccess(preferencesResult) ||
-              preferencesResult.value.dictationEnabled !== false
-            }
+            value={preferences?.dictationEnabled !== false}
             disabled={!ready}
             onValueChange={(dictationEnabled) => void savePreferences({ dictationEnabled })}
+          />
+          <SettingsSelectRow
+            borderTop
+            label={gt`While dictating`}
+            value={audioLabels[audioMode]}
+            actions={
+              ready
+                ? Object.entries(audioLabels).map(([id, title]) => ({
+                    id,
+                    title,
+                    state: id === audioMode ? "on" : "off",
+                  }))
+                : []
+            }
+            onSelect={(id) => {
+              if (isDictationAudioMode(id)) void savePreferences({ dictationAudioMode: id });
+            }}
           />
           {permission === "ask" || permission === "denied" ? (
             <>

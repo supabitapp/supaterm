@@ -129,6 +129,7 @@
     "./providerSkills": "./src/providerSkills.ts",
     "./provider-speed-toggle": "./src/providerSpeedToggle.ts",
     "./providerSubProviders": "./src/providerSubProviders.ts",
+    "./microphone-priority": "./src/voice-input/microphonePriority.ts",
     "./voice-input": "./src/voice-input/index.ts",
     "./supatermToolSummary": "./src/supatermToolSummary.ts",
     "./state/revisionedQuery": "./src/state/revisionedQuery.ts",

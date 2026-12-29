@@ -37,8 +37,9 @@ import { ThreadSwipePreferences } from "../lib/threadSwipePreferences";
 import {
   isMicrophoneKind,
   type MicrophoneEntry,
+  migrateMicrophoneOrder,
   rankBuiltInAboveBluetooth,
-} from "../lib/microphonePriority";
+} from "@supaterm/client-runtime/microphone-priority";
 import { MOBILE_THEME_IDS, type MobileThemeId, type MobileThemeMode } from "../lib/mobileTheme";
 import * as MobileDatabase from "./mobile-database";
 import * as MobileSecureStorage from "./mobile-secure-storage";
@@ -87,6 +88,11 @@ const isIssueProjectFilter = Schema.is(Schema.NullOr(ScopedProjectRef));
 const isThreadSwipePreferences = Schema.is(ThreadSwipePreferences);
 const isHostPressureDismissal = Schema.is(HostPressureDismissal);
 const isReviewPromptHistory = Schema.is(ReviewPromptHistory);
+
+const DictationAudioMode = Schema.Literals(["mixWithOthers", "duckOthers", "doNotMix"]);
+export type DictationAudioMode = typeof DictationAudioMode.Type;
+export const isDictationAudioMode = Schema.is(DictationAudioMode);
+export const DEFAULT_DICTATION_AUDIO_MODE = "doNotMix";
 
 const ThreadListFilters = Schema.Struct({
   environmentId: Schema.NullOr(EnvironmentId),
@@ -192,8 +198,9 @@ export interface Preferences {
   readonly resizeImageAttachments?: boolean;
   /** The client `language` setting: a locale code or "system". Unset means English. */
   readonly language?: string;
-  readonly microphoneOrder?: ReadonlyArray<MicrophoneEntry>;
+  readonly microphonePriority?: ReadonlyArray<MicrophoneEntry>;
   readonly dictationEnabled?: boolean;
+  readonly dictationAudioMode?: DictationAudioMode;
   readonly toolCallVisibility?: ToolCallVisibility;
   /** Unset means off; on, a thread opens at its last user message instead of its end. */
   readonly openThreadsAtLastUserMessage?: boolean;
@@ -298,7 +305,10 @@ function readMicrophoneEntry(entry: MicrophoneEntry): MicrophoneEntry[] {
 }
 
 function sanitizePreferences(
-  parsed: Preferences & { readonly microphones?: ReadonlyArray<MicrophoneEntry> },
+  parsed: Preferences & {
+    readonly microphoneOrder?: ReadonlyArray<MicrophoneEntry>;
+    readonly microphones?: ReadonlyArray<MicrophoneEntry>;
+  },
 ): Preferences {
   const preferences: {
     navigationTabOrder?: readonly string[];
@@ -333,8 +343,9 @@ function sanitizePreferences(
     streamingHapticsEnabled?: boolean;
     resizeImageAttachments?: boolean;
     language?: string;
-    microphoneOrder?: ReadonlyArray<MicrophoneEntry>;
+    microphonePriority?: ReadonlyArray<MicrophoneEntry>;
     dictationEnabled?: boolean;
+    dictationAudioMode?: DictationAudioMode;
     toolCallVisibility?: ToolCallVisibility;
     openThreadsAtLastUserMessage?: boolean;
     threadSwipes?: ThreadSwipePreferences;
@@ -481,11 +492,18 @@ function sanitizePreferences(
   if (typeof parsed.dictationEnabled === "boolean") {
     preferences.dictationEnabled = parsed.dictationEnabled;
   }
-  if (Array.isArray(parsed.microphoneOrder)) {
-    preferences.microphoneOrder = parsed.microphoneOrder.flatMap(readMicrophoneEntry);
+  if (isDictationAudioMode(parsed.dictationAudioMode)) {
+    preferences.dictationAudioMode = parsed.dictationAudioMode;
+  }
+  if (Array.isArray(parsed.microphonePriority)) {
+    preferences.microphonePriority = parsed.microphonePriority.flatMap(readMicrophoneEntry);
+  } else if (Array.isArray(parsed.microphoneOrder)) {
+    preferences.microphonePriority = migrateMicrophoneOrder(
+      parsed.microphoneOrder.flatMap(readMicrophoneEntry),
+    );
   } else if (Array.isArray(parsed.microphones)) {
-    preferences.microphoneOrder = rankBuiltInAboveBluetooth(
-      parsed.microphones.flatMap(readMicrophoneEntry),
+    preferences.microphonePriority = migrateMicrophoneOrder(
+      rankBuiltInAboveBluetooth(parsed.microphones.flatMap(readMicrophoneEntry)),
     );
   }
   if (isToolCallVisibility(parsed.toolCallVisibility)) {

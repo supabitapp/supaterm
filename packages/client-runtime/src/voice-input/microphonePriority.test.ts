@@ -4,7 +4,7 @@ import {
   type MicrophoneEntry,
   microphoneOrder,
   preferredMicrophoneInput,
-} from "./microphonePriority";
+} from "./microphonePriority.ts";
 
 const iPhone = { uid: "Built-In Microphone", name: "iPhone Microphone", type: "MicrophoneBuiltIn" };
 const airPods = { uid: "airpods", name: "Julius’s AirPods Pro", type: "BluetoothHFP" };
@@ -23,15 +23,18 @@ describe("preferredMicrophoneInput", () => {
     { kind: "carPlay" },
   ];
 
-  it("ranks unlisted devices of a kind at that kind, ahead of a device listed below it", () => {
+  it("follows custom device priorities and platform defaults", () => {
     expect(preferredMicrophoneInput([airPods, civic], order)).toBe(civic);
     expect(preferredMicrophoneInput([airPods, bose], order)).toBe(bose);
     expect(preferredMicrophoneInput([airPods, usb], order)).toBe(usb);
     expect(preferredMicrophoneInput([airPods, carPlay], order)).toBe(airPods);
     expect(preferredMicrophoneInput([airPods, iPhone], order)).toBe(iPhone);
     const headset = { uid: "android:7:headset", name: "Headset", type: "BluetoothSCO" };
-    expect(preferredMicrophoneInput([headset, iPhone], microphoneOrder([], "android"))).toBe(
-      iPhone,
+    expect(preferredMicrophoneInput([iPhone, usb, headset], microphoneOrder([], "android"))).toBe(
+      headset,
     );
+    expect(preferredMicrophoneInput([iPhone, airPods, carPlay], microphoneOrder())).toBe(carPlay);
+    expect(preferredMicrophoneInput([carPlay, usb], microphoneOrder())).toBe(usb);
+    expect(preferredMicrophoneInput([airPods, iPhone], microphoneOrder())).toBe(iPhone);
   });
 });

@@ -86,6 +86,10 @@ const SETTINGS_SEARCH_TERMS = {
     msg({ context: "settings search keyword" })`hardware keyboard`,
   ],
   SettingsVoice: [
+    msg("While dictating"),
+    msg("Keep media playing"),
+    msg("Lower volume"),
+    msg("Pause media"),
     msg("Model memory"),
     msg("Unload now"),
     msg({ context: "settings search keyword" })`microphone`,

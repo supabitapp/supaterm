@@ -25,8 +25,9 @@ import {
   preferredMicrophoneInput,
   ranksBluetoothAboveBuiltIn,
   rememberMicrophones,
-} from "../../lib/microphonePriority";
+} from "@supaterm/client-runtime/microphone-priority";
 import { createVoiceRecorder } from "../../native/voiceRecorder";
+import { DEFAULT_DICTATION_AUDIO_MODE } from "../../persistence/mobile-preferences";
 import { mobilePreferencesAtom, saveMobilePreferences } from "../../state/preferences";
 import { getNativeShowcaseScene } from "../showcase/nativeShowcaseScene";
 import {
@@ -155,8 +156,8 @@ export const voiceInputAtom = Atom.make((get) => {
       if (order !== recordingMicrophoneOrder) {
         void runAtomCommand(registry, saveMobilePreferences, {
           transform: (current) => ({
-            microphoneOrder: rememberMicrophones(
-              deviceMicrophoneOrder(current.microphoneOrder),
+            microphonePriority: rememberMicrophones(
+              deviceMicrophoneOrder(current.microphonePriority),
               inputs,
             ),
           }),
@@ -180,12 +181,11 @@ export const voiceInputAtom = Atom.make((get) => {
       audioToken = token;
       try {
         const preferences = AsyncResult.getOrElse(registry.get(mobilePreferencesAtom), () => null);
-        recordingMicrophoneOrder = deviceMicrophoneOrder(preferences?.microphoneOrder);
-        // iOS doNotMix adds ~800 ms to AVAudioSession.setActive(true) even when idle.
+        recordingMicrophoneOrder = deviceMicrophoneOrder(preferences?.microphonePriority);
         await activateAudioSession(token, {
           allowBluetoothRecording:
             Platform.OS !== "ios" || ranksBluetoothAboveBuiltIn(recordingMicrophoneOrder),
-          mixWithOthers: Platform.OS === "ios",
+          interruptionMode: preferences?.dictationAudioMode ?? DEFAULT_DICTATION_AUDIO_MODE,
         });
       } catch (error) {
         await releaseAudioSession(token).catch(() => {});
