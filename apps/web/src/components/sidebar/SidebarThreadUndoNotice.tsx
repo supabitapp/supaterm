@@ -43,15 +43,18 @@ export function SidebarThreadUndoNotice() {
   return (
     <SidebarMenuItem className="flex min-w-4 flex-1" aria-hidden={!summary} inert={!summary}>
       <div
-        onTransitionEnd={(event) => {
-          if (!summary && event.target === event.currentTarget) setShownSummary(null);
+        onTransitionEnd={({ target, currentTarget, propertyName }) => {
+          if (!summary && target === currentTarget && propertyName === "opacity") {
+            setShownSummary(null);
+          }
         }}
         // Reversed wrap: a summary that does not fit beside the undo button drops to a
         // second line that overflow hides, instead of truncating mid-word. Browse mode
         // reads the button first; the live announcement carries the full sentence.
         className={cn(
-          "flex h-6 min-w-0 flex-1 flex-row-reverse flex-wrap gap-x-1 overflow-hidden text-2xs leading-6 whitespace-nowrap text-sidebar-muted-foreground transition-opacity duration-200 ease-out starting:opacity-0",
-          !summary && "opacity-0",
+          "flex h-6 min-w-0 flex-1 flex-row-reverse flex-wrap gap-x-1 overflow-hidden text-2xs leading-6 whitespace-nowrap text-sidebar-muted-foreground",
+          "transition-[opacity,translate] duration-180 ease-drawer starting:opacity-0 motion-safe:starting:translate-y-1",
+          !summary && "opacity-0 duration-120 motion-safe:translate-y-1",
         )}
       >
         <InlineButton className="min-w-0 shrink" onClick={undoLatestThreadAction}>
