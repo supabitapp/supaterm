@@ -250,7 +250,12 @@ jobs:
         run: |
           capture() {
             if ! pnpm screenshots:mobile --platform ios --appearance "$SHOWCASE_APPEARANCE" --theme "$SHOWCASE_THEME" --device "$SHOWCASE_DEVICE" --skip-build 2>&1 | tee "$RUNNER_TEMP/ios-capture.log"; then
-              grep -Fq 'CoreSimulatorService: Connection interrupted' "$RUNNER_TEMP/ios-capture.log" || exit 1
+              grep -Fq \
+                -e 'CoreSimulatorService: Connection interrupted' \
+                -e 'Could not find an available runtime for device type' \
+                -e 'Unable to boot device because we cannot determine the runtime bundle' \
+                -e 'Bad or unknown session: com.apple.CoreSimulator.SimDevice' \
+                "$RUNNER_TEMP/ios-capture.log" || exit 1
               return 1
             fi
             for dir in artifacts/app-store/captures/apple/*/*/*; do
