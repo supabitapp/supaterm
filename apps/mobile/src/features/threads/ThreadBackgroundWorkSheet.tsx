@@ -3,16 +3,16 @@ import { StackActions, useNavigation, type StaticScreenProps } from "@react-navi
 import { scopeThreadRef } from "@supaterm/client-runtime/environment";
 import { subagentCardDetail } from "@supaterm/client-runtime/state/subagent-display";
 import { presentPendingBackgroundWork } from "@supaterm/client-runtime/state/thread-execution";
-import { pullRequestAuthorPriority } from "@supaterm/client-runtime/thread-pull-requests";
+import {
+  linkedPullRequestChecksUrl,
+  pullRequestAuthorPriority,
+} from "@supaterm/client-runtime/thread-pull-requests";
 import { commandDisplayText } from "@supaterm/client-runtime/work-log/command-label";
 import type { EnvironmentId, ThreadId } from "@supaterm/contracts/baseSchemas";
 import type { ThreadPullRequestLink } from "@supaterm/contracts/threadPullRequest";
-import {
-  isPullRequestWatchTask,
-  pullRequestWatchTaskId,
-} from "@supaterm/shared/orchestrationV2PendingBackgroundWork";
+import { isPullRequestWatchTask } from "@supaterm/shared/orchestrationV2PendingBackgroundWork";
 import * as Haptics from "expo-haptics";
-import { T, Var, useGT, useMessages, plural, part } from "gt-react-native";
+import { T, Var, useGT, useMessages } from "gt-react-native";
 import { useState, type ReactNode } from "react";
 import { Pressable, ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -73,19 +73,18 @@ export function ThreadBackgroundWorkSheet({ route }: StaticScreenProps<Backgroun
   const detail = useAtomValue(environmentThreadDetails.quietThreadAtom(threadRef));
   const pendingTasks = thread?.pendingBackgroundTasks ?? [];
   const turnItems = detail?.projection.turnItems ?? [];
-  const presentation = presentPendingBackgroundWork(pendingTasks, m);
   const requests = useChildThreadInputs(threadRef);
   const { themeAppearance } = useAppearancePreferences();
   const openPr = useOpenPullRequest({ replace: true, context: thread ?? undefined });
   const links = useReconciledThreadPullRequests(target.environmentId, thread?.pullRequests ?? []);
+  const presentation = presentPendingBackgroundWork(pendingTasks, m, links);
   const [expanded, setExpanded] = useState(true);
   const byTask = new Map(pendingTasks.map((task) => [task.taskId, task]));
-  const byWatch = new Map(links.map((link) => [pullRequestWatchTaskId(link), link]));
   const items = presentation?.items ?? [];
   const watches = items
     .filter(isPullRequestWatchTask)
     .map((item) => {
-      const link = byWatch.get(item.taskId);
+      const link = item.pullRequest;
       return {
         item,
         link,
@@ -285,7 +284,7 @@ export function ThreadBackgroundWorkSheet({ route }: StaticScreenProps<Backgroun
             <View className={cn(rows.length > 0 && "border-t border-border pt-1")}>
               <View className="min-h-11 flex-row items-center justify-between gap-2">
                 <Text accessibilityRole="header" className="shrink font-supaterm-bold text-sm">
-                  {gt`${plural({ count }, { one: part`Watching ${{ count }} pull request`, other: part`Watching ${{ count }} pull requests` })}`}
+                  {gt`Pull requests`}
                 </Text>
                 {count > 3 ? (
                   <Pressable
@@ -305,6 +304,7 @@ export function ThreadBackgroundWorkSheet({ route }: StaticScreenProps<Backgroun
                   <WatchRow
                     key={item.taskId}
                     link={link}
+                    watchLabel={item.label}
                     showRepository={showRepository}
                     onOpen={openPr}
                   />
@@ -369,10 +369,12 @@ function BackgroundCommand({
 
 function WatchRow({
   link,
+  watchLabel,
   showRepository,
   onOpen,
 }: {
   link: ThreadPullRequestLink;
+  watchLabel: string;
   showRepository: boolean;
   onOpen: (url: string) => Promise<boolean>;
 }) {
@@ -396,9 +398,10 @@ function WatchRow({
   return (
     <Pressable
       accessibilityRole="button"
-      onPress={() => void onOpen(link.url)}
+      onPress={() => void onOpen(linkedPullRequestChecksUrl(link))}
       accessibilityLabel={[
         title,
+        watchLabel,
         link.repository,
         state?.label,
         conflict?.label,
@@ -420,6 +423,7 @@ function WatchRow({
         <Text className="font-supaterm-medium text-sm" numberOfLines={2}>
           {title}
         </Text>
+        <Text className="text-2xs text-foreground-muted">{watchLabel}</Text>
         <View className="flex-row items-center gap-2">
           <PullRequestDiffStats
             additions={pr?.additions ?? 0}

@@ -1,5 +1,8 @@
-import { T, useGT } from "gt-react";
-import type { BackgroundWorkWatch } from "@supaterm/client-runtime/state/thread-execution";
+import { T, useGT, useMessages, msg } from "gt-react";
+import {
+  presentPullRequestWatch,
+  type BackgroundWorkWatch,
+} from "@supaterm/client-runtime/state/thread-execution";
 import { selectEnvironmentQueryData } from "@supaterm/client-runtime/state/runtime";
 import { commandDisplayText } from "@supaterm/client-runtime/work-log/command-label";
 import type { EnvironmentId, ProjectId, ThreadId } from "@supaterm/contracts/baseSchemas";
@@ -43,10 +46,12 @@ const isSettledWithoutChecks = (result: AsyncResult.AsyncResult<unknown, unknown
 function WatchedPullRequestChecks({
   threadRef,
   reference,
+  watch,
   children,
 }: {
   threadRef: ScopedThreadRef;
   reference: PullRequestRef;
+  watch: ReturnType<typeof presentPullRequestWatch>;
   children: ReactNode;
 }) {
   const { environmentId } = threadRef;
@@ -64,20 +69,13 @@ function WatchedPullRequestChecks({
     checks: checks ?? [],
   });
   const checksState = checks === undefined ? null : pullRequestChecksState(checks);
-  if (checks === undefined || checksState === null) {
-    return (
-      <span className={chipClassName}>
-        <EyeIcon aria-hidden />
-        {children}
-      </span>
-    );
-  }
   return (
     <PullRequestChecksPopover
       checksState={checksState}
-      checks={checks}
+      checks={settledWithoutChecks ? [] : checks}
       threadRef={threadRef}
       variant="button"
+      watch={watch}
       render={<button type="button" className={chipButtonClassName} />}
     >
       {children}
@@ -98,17 +96,18 @@ export function BackgroundWorkChips({
   commands: readonly BackgroundTaskOutputTarget[];
   outputHandle: BackgroundTaskOutputHandle;
 }) {
-  const gt = useGT();
+  const messages = useMessages();
   const chips = [
-    ...watches.map(({ taskId: id, link, qualifier }) => {
+    ...watches.map(({ taskId: id, link, qualifier, awaited }) => {
       const { host, repository, number } = link;
+      const watch = presentPullRequestWatch(link, awaited, messages);
       const label = (
         <>
-          {watches.length === 1 ? <span className="truncate">{gt`Watching`}</span> : null}
           {qualifier ? <MiddleTruncate className="max-w-36" value={qualifier} /> : null}
           <span className="shrink-0 font-medium text-foreground tabular-nums">
             {linkedPullRequestMenuTitle(link)}
           </span>
+          <span className="truncate">· {watch.label}</span>
         </>
       );
       return {
@@ -118,6 +117,7 @@ export function BackgroundWorkChips({
           <WatchedPullRequestChecks
             threadRef={threadRef}
             reference={{ projectId, host, repository, number }}
+            watch={watch}
           >
             {label}
           </WatchedPullRequestChecks>
@@ -127,7 +127,7 @@ export function BackgroundWorkChips({
     ...commands.map((command) => {
       const label = (
         <span className="max-w-48 truncate font-mono" dir={textDirection(command.label)}>
-          {command.label}
+          {command.awaited ? messages(msg`Waiting for ${{ label: command.label }}`) : command.label}
         </span>
       );
       return {
@@ -146,19 +146,10 @@ export function BackgroundWorkChips({
       };
     }),
   ];
-  return (
-    <>
-      {watches.length > 1 ? (
-        <span className="flex h-6 max-w-[30%] items-center">
-          <span className="truncate">{gt`Watching`}</span>
-        </span>
-      ) : null}
-      {chips.length === 1 ? (
-        <span className="flex min-w-0 flex-1">{chips[0]?.control}</span>
-      ) : (
-        <CollapsibleWorkChips chips={chips} />
-      )}
-    </>
+  return chips.length === 1 ? (
+    <span className="flex min-w-0 flex-1">{chips[0]?.control}</span>
+  ) : (
+    <CollapsibleWorkChips chips={chips} />
   );
 }
 

@@ -113,6 +113,19 @@ it("keeps Stop visible and reveals the remaining watches and command output as s
     repository: "acme/app",
     number,
     source: "agent" as const,
+    watch: {
+      startedAt: "2026-12-11T14:00:00Z",
+      remarksThrough: "2026-12-11T14:00:00Z",
+      headSha: "abc",
+      failedChecks: [],
+      passed: number !== 921,
+      passedChecks: [],
+      remarkIds: [],
+      conflicting: false,
+      wakes: 0,
+      checksPending: number === 921,
+      ...(number === 922 ? { until: "merged" as const } : {}),
+    },
     linkedAt: "2026-12-11T14:00:00Z",
     url: `https://github.com/acme/app/pull/${number}`,
     snapshot: null,
@@ -148,7 +161,7 @@ it("keeps Stop visible and reveals the remaining watches and command output as s
         {
           taskId: "command",
           kind: "command",
-          description: "Check workspace",
+          description: "Check",
           command: "vp run check:changed",
         },
         ...(withSubagent
@@ -157,7 +170,7 @@ it("keeps Stop visible and reveals the remaining watches and command output as s
         ...pullRequests.map((link) => ({
           kind: "monitor" as const,
           taskId: pullRequestWatchTaskId(link),
-          awaited: true as const,
+          ...(link.number !== 923 ? { awaited: true as const } : {}),
         })),
       ],
       turnItems: [],
@@ -176,24 +189,28 @@ it("keeps Stop visible and reveals the remaining watches and command output as s
   const more = screen.getByRole("button", { name: "Show 3 more" });
   await expect.element(more).toBeVisible();
   await expect.element(screen.getByRole("button", { name: "Stop" })).toBeVisible();
-  const second = screen.getByRole("button", { name: "PR #922" });
+  const second = screen.getByRole("button", { name: "PR #922 · Awaiting merge" });
   await expect.element(second).not.toBeInTheDocument();
   await more.click();
+  await screen.getByRole("button", { name: "PR #921 · Awaiting checks" }).click();
+  await expect
+    .element(page.getByRole("dialog").getByText(/waits for running checks/))
+    .toBeVisible();
+  await userEvent.keyboard("{Escape}");
+  await expect.element(screen.getByRole("button", { name: "PR #923 · Watching" })).toBeVisible();
   await second.click();
   await expect.element(page.getByRole("dialog").getByText("Build")).toBeVisible();
   await userEvent.keyboard("{Escape}");
-  await screen.getByRole("button", { name: "Check workspace" }).click();
-  const output = page.getByRole("dialog", { name: "Output: Check workspace" });
+  await screen.getByRole("button", { name: "Check" }).click();
+  const output = page.getByRole("dialog", { name: "Output: Check" });
   await expect.element(output).toBeVisible();
   await screen.rerender(line(270, true));
   await expect.element(output).toBeVisible();
   await userEvent.keyboard("{Escape}");
   await screen.getByRole("button", { name: "Show fewer" }).click();
-  await expect
-    .element(screen.getByRole("button", { name: "Check workspace" }))
-    .not.toBeInTheDocument();
+  await expect.element(screen.getByRole("button", { name: "Check" })).not.toBeInTheDocument();
   await screen.rerender(line(730));
-  await expect.element(screen.getByRole("button", { name: "Check workspace" })).toBeVisible();
+  await expect.element(screen.getByRole("button", { name: "Check" })).toBeVisible();
   await expect.element(more).not.toBeInTheDocument();
 });
 

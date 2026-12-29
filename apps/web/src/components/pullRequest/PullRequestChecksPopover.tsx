@@ -1,4 +1,5 @@
 import type * as React from "react";
+import { EyeIcon } from "@supaterm/icons";
 import { useState } from "react";
 import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
 import type { ScopedThreadRef } from "@supaterm/contracts/environment";
@@ -59,14 +60,16 @@ function LazyChecksBody({
 function ChecksBody({
   checks,
   threadRef,
+  showDetails = false,
 }: {
+  showDetails?: boolean;
   checks: ReadonlyArray<PullRequestCheck>;
   threadRef: ScopedThreadRef | null;
 }) {
   const messages = useMessages();
   const openLink = useOpenLink(threadRef);
   const { attention, running, completed } = groupPullRequestChecks(checks);
-  const orderedChecks = [...attention, ...running, ...completed];
+  const rows = withOccurrenceKeys([...attention, ...running, ...completed], (check) => check.name);
   if (checks.length === 0) {
     return (
       <p className="text-muted-foreground text-xs">
@@ -79,7 +82,9 @@ function ChecksBody({
       <ul className="flex flex-col">
         {/* Keyed by name and occurrence: the host is the one that decides how many runs
           share a name, and a repeated key is a rendering fault rather than a wrong list. */}
-        {withOccurrenceKeys(orderedChecks, (check) => check.name).map(({ item: check, key }) => {
+        {rows.map(({ item: check, key }, index) => {
+          const detail =
+            showDetails && index < attention.length + running.length ? check.description : null;
           const rowClassName = cn(
             "flex min-h-5 w-full min-w-0 items-center gap-2 rounded-sm py-0.5 text-left text-xs leading-4 pointer-coarse:min-h-11",
             check.url !== null &&
@@ -119,8 +124,15 @@ function ChecksBody({
                 }
               >
                 <PullRequestCheckStatusIcon status={check.status} />
-                <span dir="auto" className="min-w-0 flex-1 truncate">
-                  {check.name}
+                <span className="min-w-0 flex-1">
+                  <span dir="auto" className="block truncate">
+                    {check.name}
+                  </span>
+                  {detail ? (
+                    <span dir="auto" className="line-clamp-2 wrap-anywhere text-muted-foreground">
+                      {detail}
+                    </span>
+                  ) : null}
                 </span>
                 <span className="sr-only">: {pullRequestCheckStatusLabel(check, messages)}</span>
               </SharedTooltipTrigger>
@@ -134,6 +146,7 @@ function ChecksBody({
 
 export function PullRequestChecksPopover({
   checksState,
+  watch,
   checks,
   stale = false,
   environmentId,
@@ -145,8 +158,9 @@ export function PullRequestChecksPopover({
   render,
   children,
 }: {
-  checksState: PullRequestChecksState;
-  checks?: ReadonlyArray<PullRequestCheck>;
+  checksState: PullRequestChecksState | null;
+  watch?: { label: string; detail?: string };
+  checks?: ReadonlyArray<PullRequestCheck> | undefined;
   stale?: boolean;
   environmentId?: EnvironmentId;
   reference?: PullRequestRef;
@@ -160,9 +174,11 @@ export function PullRequestChecksPopover({
   const messages = useMessages();
   const gt = useGT();
   const [side, setSide] = useState<"top" | "bottom">("bottom");
-  const presentation = pullRequestChecksStatePresentation(checksState, messages);
-  const summary =
-    checks === undefined || stale ? null : summarizePullRequestChecks(checks, messages);
+  const presentation =
+    checksState === null
+      ? { label: watch?.label ?? gt`Checks`, Icon: EyeIcon, toneClassName: "text-muted-foreground" }
+      : pullRequestChecksStatePresentation(checksState, messages);
+  const summary = !checks?.length || stale ? null : summarizePullRequestChecks(checks, messages);
   const triggerLabel =
     variant === "button"
       ? gt`Open checks: ${{ summary: summary ?? presentation.label }}`
@@ -221,13 +237,18 @@ export function PullRequestChecksPopover({
             <T>Check details are out of date. Refresh the pull request to update them.</T>
           </p>
         ) : checks !== undefined ? (
-          <ChecksBody checks={checks} threadRef={threadRef} />
+          <ChecksBody checks={checks} threadRef={threadRef} showDetails={watch !== undefined} />
         ) : environmentId !== undefined && reference !== undefined ? (
           <LazyChecksBody
             environmentId={environmentId}
             reference={reference}
             threadRef={threadRef}
           />
+        ) : null}
+        {watch?.detail ? (
+          <p className="mt-2 border-t border-border pt-2 text-xs text-muted-foreground">
+            {watch.detail}
+          </p>
         ) : null}
       </PopoverPopup>
     </Popover>

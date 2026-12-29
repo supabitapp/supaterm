@@ -289,7 +289,7 @@ function backgroundWorkNowItem(
       taskId: item.taskId,
       label: item.label,
       command: task?.command,
-      awaited: task?.awaited === true,
+      awaited: item.awaited,
     };
   };
   const id = `${forUser ? "user-action" : "background-work"}:${input.threadId}`;
