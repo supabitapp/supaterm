@@ -1,6 +1,7 @@
 import { afterEach, expect, it, vi } from "vite-plus/test";
 
 import gateway, { clientKey, PushInstallation, PushProviderTokens, scopedDigest } from "./index";
+import { providerFor, providerName } from "./providers";
 
 const owner = "o".repeat(43);
 const sender = "s".repeat(43);
@@ -14,7 +15,7 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-function fixture(appId = "com.supaterm.mobile.preview") {
+function fixture(settings: Record<string, string> = {}) {
   vi.useFakeTimers({ now: now * 1000, toFake: ["Date"] });
   const records = new Map<string, unknown>();
   const storage = {
@@ -30,7 +31,7 @@ function fixture(appId = "com.supaterm.mobile.preview") {
     fetch: vi.fn(async (_url: string, _init?: RequestInit) => new Response("test-bearer")),
   };
   const providers = {
-    APP_ID: appId,
+    APP_ID: "com.supaterm.mobile.preview",
     APNS_ENVIRONMENT: "sandbox" as const,
     APNS_KEY: "test",
     APNS_TEAM_ID: "test",
@@ -40,6 +41,7 @@ function fixture(appId = "com.supaterm.mobile.preview") {
       client_email: "test@example.invalid",
       private_key: "test",
     }),
+    ...settings,
     TOKENS: { getByName: () => issuer },
   };
   const phone = new PushInstallation({ storage }, providers);
@@ -181,7 +183,7 @@ it("retries temporary FCM failures and removes only explicitly unregistered toke
 });
 
 it("evicts a rejected FCM bearer and retries with the replacement", async () => {
-  const { call, enroll, outbound, issuer } = fixture("com.supaterm.mobile.evicted");
+  const { call, enroll, outbound, issuer } = fixture({ APP_ID: "com.supaterm.mobile.evicted" });
   let bearer = "test-bearer";
   issuer.fetch.mockImplementation(
     async () => new Response(bearer, { headers: { "x-expires-at": String(now + 600) } }),
@@ -211,6 +213,17 @@ it("retires APNs tokens only when Apple rejects the token itself", async () => {
   outbound.mockResolvedValueOnce(Response.json({ reason: "BadDeviceToken" }, { status: 400 }));
   expect((await call("send", { ...event, eventId: "p".repeat(43) }, sender)).status).toBe(410);
   expect((await call("send", { ...event, eventId: "m".repeat(43) }, sender)).status).toBe(403);
+});
+
+it("keeps phones and separate connections while the app changes Apple teams", async () => {
+  const { call, enroll, outbound } = fixture({ APNS_PORT: "2197", APNS_HANDOVER: "1" });
+  const { event } = await enroll();
+  outbound.mockResolvedValueOnce(Response.json({ reason: "BadDeviceToken" }, { status: 400 }));
+  expect((await call("send", event, sender)).status).toBe(503);
+  outbound.mockResolvedValueOnce(Response.json({ reason: "Unregistered" }, { status: 410 }));
+  expect((await call("send", event, sender)).status).toBe(503);
+  expect((await call("send", event, sender)).status).toBe(204);
+  expect(new URL(outbound.mock.lastCall![0]).host).toBe("api.sandbox.push.apple.com:2197");
 });
 
 it("ignores late invalidation after a device changes owners", async () => {
@@ -246,15 +259,17 @@ it("shares an APNs bearer until the signing window expires", async () => {
     },
     blockConcurrencyWhile: <T>(operation: () => Promise<T>) => operation(),
   };
+  const credentials = {
+    APP_ID: "com.supaterm.mobile.preview",
+    APNS_ENVIRONMENT: "sandbox",
+    APNS_KEY: btoa(String.fromCharCode(...bytes)),
+    APNS_KEY_ID: "test",
+    APNS_TEAM_ID: "test",
+  };
+  const issuer = new PushProviderTokens(state, credentials);
+  const url = "https://internal/ios?" + (await providerName(providerFor(credentials, "ios")!));
   const issue = async () => {
-    const issuer = new PushProviderTokens(state, {
-      APP_ID: "com.supaterm.mobile.preview",
-      APNS_ENVIRONMENT: "sandbox",
-      APNS_KEY: btoa(String.fromCharCode(...bytes)),
-      APNS_KEY_ID: "test",
-      APNS_TEAM_ID: "test",
-    });
-    const response = await issuer.fetch(new Request("https://internal/ios"));
+    const response = await issuer.fetch(new Request(url));
     expect(response.status).toBe(200);
     expect(Number(response.headers.get("x-expires-at"))).toBeGreaterThan(now + 60);
     return response.text();
@@ -278,14 +293,10 @@ it("shares an APNs bearer until the signing window expires", async () => {
     ),
   ).toBe(true);
   expect(await issue()).toBe(first);
+  const outdated = new PushProviderTokens(state, { ...credentials, APNS_TEAM_ID: "previous" });
+  expect((await outdated.fetch(new Request(url))).status).toBe(503);
   const evict = (bearer: string) =>
-    new PushProviderTokens(state, {
-      APP_ID: "com.supaterm.mobile.preview",
-      APNS_ENVIRONMENT: "sandbox",
-      APNS_KEY: btoa(String.fromCharCode(...bytes)),
-      APNS_KEY_ID: "test",
-      APNS_TEAM_ID: "test",
-    }).fetch(new Request("https://internal/ios", { method: "DELETE", body: bearer }));
+    issuer.fetch(new Request(url, { method: "DELETE", body: bearer }));
   expect((await evict("stale")).status).toBe(204);
   await evict(first);
   expect(await issue()).toBe(first);
@@ -680,7 +691,7 @@ it("rate limits a whole IPv6 /64 as one client", () => {
 });
 
 it("reuses a provider bearer from memory until it nears expiry", async () => {
-  const { call, enroll, issuer } = fixture("com.supaterm.mobile.cached");
+  const { call, enroll, issuer } = fixture({ APP_ID: "com.supaterm.mobile.cached" });
   let clock = now;
   issuer.fetch.mockImplementation(
     async () => new Response("test-bearer", { headers: { "x-expires-at": String(clock + 600) } }),
