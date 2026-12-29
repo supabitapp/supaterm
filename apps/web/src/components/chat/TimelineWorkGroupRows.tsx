@@ -40,7 +40,7 @@ import {
   shouldFollowWorkGroupAppend,
   liveWorkEntryLabel,
 } from "./MessagesTimeline.logic";
-import { WorkLogList, WorkLogRow, WorkLogButton } from "./WorkLog";
+import { WorkLogList, WorkLogRow, WorkLogButton, workLogButtonClassName } from "./WorkLog";
 import type { ToolActivityIcon } from "@supaterm/contracts/providerRuntime";
 import type { WorktreeSetupSnapshot } from "@supaterm/contracts/worktreeSetup";
 import {
@@ -579,7 +579,10 @@ export function ThinkingTimelineRow({ row }: { row: Extract<TimelineRow, { kind:
   return (
     <button
       type="button"
-      className="group/live-work flex min-h-6 w-full max-w-full cursor-pointer items-center rounded-md text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/70"
+      className={cn(
+        workLogButtonClassName,
+        "flex min-h-6 w-full max-w-full cursor-pointer items-center text-left",
+      )}
       aria-expanded={row.expanded === true}
       onClick={() => ctx.onToggleWorkGroup(groupId, row.id)}
     >
@@ -766,7 +769,8 @@ export function LiveWorkEntryTimelineRow({
     <button
       type="button"
       className={cn(
-        "group/live-work flex w-full max-w-full cursor-pointer rounded-md text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/70",
+        workLogButtonClassName,
+        "flex w-full max-w-full cursor-pointer text-left",
         thoughtLine ? "flex-col items-start" : "min-h-6 items-center",
       )}
       aria-label={

@@ -37,7 +37,6 @@ export function TimelineSystemDivider(props: {
         "flex min-w-0 flex-wrap gap-1.5",
         props.centerDetail ? "items-center" : "items-baseline",
         danger && "text-destructive",
-        props.action?.onClick && !danger && "group-hover/timeline-row:text-foreground",
       )}
     >
       <span className="max-w-full shrink-0">{props.label}</span>

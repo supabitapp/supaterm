@@ -89,6 +89,8 @@ type RowContent = {
 const focusRingClassName =
   "rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/70";
 
+export const workLogButtonClassName = cn("group/work-action", focusRingClassName);
+
 type LineProps = Omit<ComponentProps<"div">, "className" | "style" | "children">;
 
 function WorkLogLine({
@@ -99,19 +101,23 @@ function WorkLogLine({
   wrapLabel,
   ...lineProps
 }: RowContent & LineProps) {
-  const toggleRing = lineProps.role === "button" && focusRingClassName;
+  const toggle = lineProps.role === "button";
   return (
     <div
       {...(beside ? {} : lineProps)}
       className={cn(
         "flex min-h-6 min-w-0 gap-1.5 text-sm leading-relaxed select-none [&_*]:select-none",
         wrapLabel ? "items-start" : "items-center",
-        !beside && toggleRing,
+        toggle && "group/work-action",
+        toggle && !beside && focusRingClassName,
       )}
     >
       <div
         {...(beside ? lineProps : {})}
-        className={cn("flex min-w-0 items-baseline gap-1.5", beside ? toggleRing : "flex-1")}
+        className={cn(
+          "flex min-w-0 items-baseline gap-1.5",
+          beside ? toggle && focusRingClassName : "flex-1",
+        )}
       >
         {icon ? (
           <span className="relative min-w-6 shrink-0 leading-0">
@@ -122,7 +128,8 @@ function WorkLogLine({
         ) : null}
         <div
           className={cn(
-            "min-w-0 flex-1 text-secondary-label",
+            "min-w-0 flex-1 text-secondary-label transition-colors group-hover/work-action:text-foreground",
+            toggle && "group-has-[a:hover,button:hover]/work-action:text-secondary-label",
             wrapLabel ? "wrap-anywhere" : "truncate [&_*]:whitespace-nowrap",
           )}
         >
@@ -145,7 +152,7 @@ function useRowClassName(interactive: boolean, focusable = interactive) {
     "group/timeline-row relative w-full min-w-0 rounded-md px-0.5 text-left transition-colors",
     grouped ? "py-0" : "py-0.5",
     interactive && "cursor-pointer",
-    focusable && focusRingClassName,
+    focusable && workLogButtonClassName,
   );
 }
 

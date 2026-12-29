@@ -18,7 +18,7 @@ import { SubagentStatusDot } from "./SubagentStatusDot";
 import { resolveSubagentRowPresentation, subagentThreadTarget } from "./threadAgentsPresentation";
 import { useVisibleElapsedClock } from "./use-visible-second-clock";
 import { useLinkedThreadReach } from "../../state/linkedThread";
-import { WorkLogBlock, WorkLogIconSlot, WorkLogPressable } from "./work-log-layout";
+import { WorkLogBlock, WorkLogIconSlot, WorkLogLabel, WorkLogPressable } from "./work-log-layout";
 
 import { useOpenThreadInspector } from "./thread-inspector-navigation";
 import { useOpenLinkedThreadRead } from "./useOpenLinkedThread";
@@ -160,12 +160,7 @@ export function ThreadSubagentGroup(props: {
                   color={props.iconSubtleColor}
                 />
               </WorkLogIconSlot>
-              <Text
-                numberOfLines={1}
-                className="min-w-0 flex-1 font-supaterm-medium text-sm text-foreground"
-              >
-                {presentation.title}
-              </Text>
+              <WorkLogLabel>{presentation.title}</WorkLogLabel>
               <AgentElapsed environmentId={props.environmentId} agent={agent} />
               <Text className="text-xs text-foreground-muted">{presentation.statusLabel}</Text>
               <SubagentStatusDot tone={presentation.tone} placement="sheet" />
