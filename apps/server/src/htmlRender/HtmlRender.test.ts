@@ -16,7 +16,8 @@ import * as NodeDgram from "node:dgram";
 import * as NodeHttp from "node:http";
 import * as NodeURL from "node:url";
 
-import { resolveAttachmentPathById } from "../attachmentStore.ts";
+import { artifactThumbnailPath } from "../attachmentPaths.ts";
+import { removeAttachmentFiles, resolveAttachmentPathById } from "../attachmentStore.ts";
 import * as ServerConfig from "../config.ts";
 import * as HtmlRender from "./HtmlRender.ts";
 import * as ThreadViewers from "../orchestration-v2/ThreadViewers.ts";
@@ -593,6 +594,31 @@ describe("HtmlRender", () => {
         expect(texts).toContain("secret: none");
         expect(texts.join(" ")).not.toContain("abc123");
       }).pipe(Effect.scoped, Effect.provide(layerHtmlRender(executable)));
+    }),
+  );
+
+  it.live("stores a JPEG with a measured render and removes both together", (ctx) =>
+    Effect.gen(function* () {
+      const executable = (yield* HostProcess.Environment)[TEST_BROWSER_ENV];
+      if (!executable) return ctx.skip(`Set ${TEST_BROWSER_ENV} to run this test.`);
+      yield* Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const { attachmentsDir } = yield* ServerConfig.ServerConfig;
+        const { attachmentId, heights } = yield* (yield* HtmlRender.HtmlRender).publish({
+          localImages: true,
+          threadId: ThreadId.make("thumbnail"),
+          html: "<p>Quarterly revenue</p>",
+          title: "Revenue",
+          height: 300,
+        });
+        expect(heights?.length).toBeGreaterThan(0);
+        const path = resolveAttachmentPathById({ attachmentsDir, attachmentId });
+        if (!path) throw new Error("Missing HTML attachment");
+        const thumbnail = artifactThumbnailPath(path);
+        expect(Array.from((yield* fs.readFile(thumbnail)).slice(0, 3))).toEqual([255, 216, 255]);
+        yield* removeAttachmentFiles(fs, path);
+        expect(yield* fs.exists(thumbnail)).toBe(false);
+      }).pipe(Effect.provide(layerHtmlRender(executable)));
     }),
   );
 

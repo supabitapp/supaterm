@@ -12,6 +12,7 @@ import type {
 import { scopedThreadKey } from "@supaterm/client-runtime/environment";
 import { lazy, Suspense, useState } from "react";
 import { LinkedThreadPane } from "./LinkedThreadPane";
+import { ThreadArtifactGallery } from "./ThreadArtifacts";
 import { ThreadSubagentsPanel } from "./ThreadSubagentsPanel";
 import type { ComposerImageAttachment, DraftId } from "../../composerDraftStore";
 import type { ShortcutMatchContext } from "../../keybindings";
@@ -306,6 +307,8 @@ function SelectedSurface(props: RightPanelSurfaceContentProps) {
           <ThreadPullRequestsPanel threadRef={threadRef} />
         </Suspense>
       );
+    case "artifacts":
+      return <ThreadArtifactGallery key={scopedThreadKey(threadRef)} threadRef={threadRef} />;
     case "subagents":
       return <ThreadSubagentsPanel key={scopedThreadKey(threadRef)} threadRef={threadRef} />;
     case "linked-thread":

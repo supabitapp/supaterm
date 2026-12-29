@@ -49,6 +49,7 @@ import {
 } from "./components/RenderErrorBoundary";
 import { ArchivedThreadsRouteScreen } from "./features/archive/ArchivedThreadsRouteScreen";
 import { AttachmentFileScreen } from "./features/files/AttachmentFileScreen";
+import { ThreadArtifactsScreen } from "./features/threads/ThreadArtifactsScreen";
 import { ThreadFilesTreeScreen, ThreadFileScreen } from "./features/files/ThreadFilesRouteScreen";
 import { AdaptiveWorkspaceLayout } from "./features/layout/AdaptiveWorkspaceLayout";
 import {
@@ -244,6 +245,7 @@ const ROUTE_TITLES: Readonly<Record<string, string | Msg>> = {
   NewTaskRepositories: msg("Repositories"),
   AddProject: msg("Add project"),
   ThreadFiles: msg("Files"),
+  ThreadArtifacts: msg("Artifacts"),
   WorkflowRun: msg({ context: "noun, page title for one workflow run" })`Run`,
   SettingsLegal: msg("Legal"),
   Connections: msg("Environments"),
@@ -819,6 +821,11 @@ const RootStackConfig = createWorkspaceStackNavigator({
       screen: ReviewCommentComposerSheet,
       linking: `${THREAD_LINKING_PREFIX}/review-comment`,
       options: sheetRoute({ detent: 0.55, android: "fullScreen" }),
+    }),
+    ThreadArtifacts: createNativeStackScreen({
+      screen: ThreadArtifactsScreen,
+      linking: `${THREAD_LINKING_PREFIX}/artifacts`,
+      options: pageRoute(),
     }),
     ThreadFiles: createNativeStackScreen({
       screen: ThreadFilesTreeScreen,

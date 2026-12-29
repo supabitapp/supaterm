@@ -265,6 +265,7 @@ import {
   userFacingDatabaseErrorMessage,
   userFacingDispatchErrorMessage,
 } from "./orchestration-v2/UserFacingErrors.ts";
+import { makeArtifactThumbnailReader } from "./htmlRender/ArtifactThumbnail.ts";
 import type { ChangedApplicationAggregate } from "./persistence/OrchestrationEventStore.ts";
 import * as ProviderRegistry from "./provider/ProviderRegistry.ts";
 import * as AcpRegistrySessions from "./provider/AcpRegistrySessions.ts";
@@ -3366,6 +3367,7 @@ export const layerWsRpc = (
   },
   /** A direct connection can upload files above the usual limit. */
   directFileAttachments?: ExecutionEnvironmentCapabilities["fileAttachments"],
+  getArtifactThumbnail?: Effect.Success<typeof makeArtifactThumbnailReader>,
 ) =>
   Layer.mergeAll(
     layerServerConfigWsRpc({ currentSession, client, directFileAttachments }),
@@ -3729,6 +3731,8 @@ export const layerWsRpc = (
               Effect.flatMap((resolved) => threadManagement.searchThread(resolved)),
               Effect.mapError((cause) => new OrchestrationV2SearchThreadError({ cause })),
             ),
+          [ORCHESTRATION_V2_WS_METHODS.getArtifactThumbnail]: (input) =>
+            getArtifactThumbnail?.(input) ?? Effect.succeed(null),
           [ORCHESTRATION_V2_WS_METHODS.listThreadArtifacts]: ({ threadId }) =>
             threadManagement.listThreadArtifacts(threadId, config.attachmentsDir).pipe(
               Stream.mapError(
@@ -5108,6 +5112,7 @@ export const makeWsRoute = <E, R>(
 
 export const layer = Layer.unwrap(
   Effect.gen(function* () {
+    const getArtifactThumbnail = yield* makeArtifactThumbnailReader;
     const serverBrowser = yield* ServerBrowser.ServerBrowser;
     const serverSelfUpdate = yield* ServerSelfUpdate.ServerSelfUpdate;
     const refusedUpdates = yield* ServerSelfUpdate.RefusedUpdates;
@@ -5137,6 +5142,7 @@ export const layer = Layer.unwrap(
                   reportProfiles,
                   connection.client,
                   connection.directFileAttachments,
+                  getArtifactThumbnail,
                 ),
               ),
             ).pipe(

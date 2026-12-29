@@ -35,8 +35,11 @@ export function extractedTextPath(path: string) {
   return cache ? `${cache.base}-v${cache.version}.txt` : `${path}.txt`;
 }
 
+export const artifactThumbnailPath = (path: string) => `${path}.thumbnail.jpg`;
+
 export function attachmentStoragePaths(path: string) {
   const paths = [path];
+  if (path.endsWith(".html")) paths.push(artifactThumbnailPath(path));
   const cache = textCache(path);
   if (cache) {
     for (let v = cache.version; v >= 2; v--) paths.push(`${cache.base}-v${v}.txt`);

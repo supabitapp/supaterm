@@ -32,7 +32,11 @@ import * as Stream from "effect/Stream";
 import type * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 
 import { openMediaFile } from "../assets/MediaFile.ts";
-import { extractedTextPath, resolveAttachmentRelativePath } from "../attachmentPaths.ts";
+import {
+  artifactThumbnailPath,
+  extractedTextPath,
+  resolveAttachmentRelativePath,
+} from "../attachmentPaths.ts";
 import { createAttachmentId, removeAttachmentFiles } from "../attachmentStore.ts";
 import { makeIsServerInternalPath } from "../auth/serverInternalPaths.ts";
 import { resolveRootCliCommand } from "../cli/invocation.ts";
@@ -244,6 +248,7 @@ export class HtmlRender extends Context.Service<
       | HtmlRenderPrepareError
       | HtmlRenderStoreError
     >;
+    readonly captureThumbnail: (path: string) => Effect.Effect<string | null>;
     readonly preview: (
       input: HtmlRenderSource & {
         readonly threadId?: ThreadId | undefined;
@@ -605,16 +610,21 @@ const make = Effect.gen(function* () {
     );
 
   const measure = Effect.fn("HtmlRender.measure")(
-    function* (html: string) {
+    function* (html: string, thumbnailOnly = false) {
       const executable = yield* previewBrowser.installed;
       if (Option.isNone(executable)) return undefined;
       const heights: Array<readonly [number, number]> = [];
+      let thumbnail: string | undefined;
       const text = yield* launching(executable.value, (noSandbox) =>
         HeadlessChrome.measureHtmlRender({
           executable: executable.value,
           noSandbox,
           html,
-          widths: MEASURE_WIDTHS,
+          widths: thumbnailOnly ? [HeadlessChrome.THUMBNAIL_WIDTH] : MEASURE_WIDTHS,
+          offline: thumbnailOnly,
+          onThumbnail: (image) => {
+            thumbnail = image;
+          },
           onHeight: (width, height) => heights.push([width, height]),
           urlFragment: MEASURE_FRAGMENT,
         }).pipe(Effect.provideContext(services)),
@@ -632,10 +642,10 @@ const make = Effect.gen(function* () {
           },
         }),
       );
-      return { heights: heights.toSorted(([left], [right]) => left - right), text };
+      return { heights: heights.toSorted(([left], [right]) => left - right), text, thumbnail };
     },
     Effect.catch((cause) =>
-      Effect.logWarning("Could not measure an HTML render; publishing it without heights.", {
+      Effect.logWarning("Could not measure an HTML render.", {
         cause,
       }).pipe(Effect.as(undefined)),
     ),
@@ -751,6 +761,13 @@ const make = Effect.gen(function* () {
       Effect.uninterruptible,
       Effect.andThen(measure(html)),
       Effect.tap((measured) =>
+        measured?.thumbnail
+          ? fileSystem
+              .writeFile(artifactThumbnailPath(filePath), Buffer.from(measured.thumbnail, "base64"))
+              .pipe(Effect.ignore)
+          : Effect.void,
+      ),
+      Effect.tap((measured) =>
         measured?.text
           ? fileSystem.writeFileString(extractedTextPath(filePath), measured.text).pipe(
               Effect.catch((cause) =>
@@ -848,7 +865,16 @@ const make = Effect.gen(function* () {
     } satisfies HtmlPreview;
   });
 
-  return HtmlRender.of({ prepare, publish, preview });
+  const captureThumbnail = Effect.fn("HtmlRender.captureThumbnail")(
+    function* (filePath: string) {
+      if (Number((yield* fileSystem.stat(filePath)).size) > MAX_PAGE_BYTES) return null;
+      const measured = yield* measure(yield* fileSystem.readFileString(filePath), true);
+      return measured?.thumbnail ?? null;
+    },
+    Effect.orElseSucceed(() => null),
+  );
+
+  return HtmlRender.of({ prepare, publish, preview, captureThumbnail });
 });
 
 export const layer = Layer.effect(HtmlRender, make);

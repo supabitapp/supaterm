@@ -212,10 +212,11 @@ const launchBrowser = Effect.fnUntraced(function* (input: {
   readonly executable: string;
   readonly noSandbox: boolean;
   readonly profileDirectory: string;
+  readonly offline?: boolean;
 }) {
   const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
   const platform = yield* HostProcess.Platform;
-  const proxy = yield* publicProxy.pipe(
+  const proxy = yield* publicProxy(input.offline).pipe(
     Effect.mapError(
       (cause) => new HtmlRenderBrowserError({ reason: "the preview proxy could not start", cause }),
     ),
@@ -342,6 +343,7 @@ const launchBrowser = Effect.fnUntraced(function* (input: {
       }
       // Subframes may show other sites covered by Local Network Access; the main frame stays on Supaterm's page.
       const otherSiteFrame =
+        !input.offline &&
         paused.resourceType === "Document" &&
         paused.frameId !== page.mainFrameId &&
         !url.startsWith(`${PAGE_ORIGIN}/`);
@@ -504,10 +506,9 @@ const launchBrowser = Effect.fnUntraced(function* (input: {
     yield* send(
       "Fetch.enable",
       {
-        patterns: [
-          { urlPattern: `${PAGE_ORIGIN}/*` },
-          { urlPattern: "*", resourceType: "Document" },
-        ],
+        patterns: input.offline
+          ? [{ urlPattern: "*" }]
+          : [{ urlPattern: `${PAGE_ORIGIN}/*` }, { urlPattern: "*", resourceType: "Document" }],
       },
       Ignored,
       sessionId,
@@ -570,11 +571,11 @@ const launchBrowser = Effect.fnUntraced(function* (input: {
       Effect.orElseSucceed(() => ""),
     );
 
-    const screenshot = (height: number) =>
+    const screenshot = (height: number, thumbnail = false) =>
       send(
         "Page.captureScreenshot",
         {
-          format: "png",
+          ...(thumbnail ? { format: "jpeg", quality: 80 } : { format: "png" }),
           captureBeyondViewport: true,
           clip: { x: 0, y: 0, width, height, scale: 1 },
         },
@@ -665,12 +666,16 @@ export const captureHtmlScreenshot = Effect.fn("headlessChrome.captureHtmlScreen
   }),
 );
 
+export const THUMBNAIL_WIDTH = 430;
+
 /** Fresh load per width, since pages may lay out only at load. */
 export const measureHtmlRender = Effect.fn("headlessChrome.measureHtmlRender")(function* (input: {
   readonly executable: string;
   readonly noSandbox: boolean;
   readonly html: string;
   readonly widths: ReadonlyArray<number>;
+  readonly onThumbnail?: (image: string) => void;
+  readonly offline?: boolean;
   readonly onHeight: (width: number, height: number) => void;
   readonly urlFragment: string;
 }) {
@@ -679,6 +684,7 @@ export const measureHtmlRender = Effect.fn("headlessChrome.measureHtmlRender")(f
   const browser = yield* launchBrowser({
     executable: input.executable,
     noSandbox: input.noSandbox,
+    ...(input.offline && { offline: true }),
     profileDirectory: path.join(directory, "profile"),
   });
   const body = pageBody(input.html);
@@ -691,6 +697,12 @@ export const measureHtmlRender = Effect.fn("headlessChrome.measureHtmlRender")(f
           Effect.gen(function* () {
             const height = yield* page.load(body, input.urlFragment);
             input.onHeight(width, height);
+            if (input.onThumbnail && width === THUMBNAIL_WIDTH) {
+              const thumbnail = yield* page
+                .screenshot(Math.round((width * 2) / 3), true)
+                .pipe(Effect.timeout("500 millis"), Effect.option);
+              if (Option.isSome(thumbnail)) input.onThumbnail(thumbnail.value);
+            }
             if (width === HTML_RENDER_COLUMN_WIDTH) text = yield* page.readText;
           }).pipe(Effect.ensuring(page.close)),
         ),

@@ -60,9 +60,18 @@ const domainTarget = (host: string, port: number) => {
 };
 
 describe("publicProxy", () => {
+  it.effect("refuses public targets too when rebuilding an artifact thumbnail offline", () =>
+    Effect.gen(function* () {
+      const { port } = yield* publicProxy(true);
+      const { code, socket } = yield* connectThrough(port, ipv4Target("1.1.1.1", 443));
+      socket.destroy();
+      expect(code).toBe(2);
+    }),
+  );
+
   it.effect("refuses loopback and private targets, by address or by name", () =>
     Effect.gen(function* () {
-      const { port } = yield* publicProxy;
+      const { port } = yield* publicProxy();
       for (const target of [
         ipv4Target("127.0.0.1", 80),
         ipv4Target("10.1.2.3", 80),
@@ -100,7 +109,7 @@ describe("publicProxy", () => {
           },
         ],
       };
-      const { port } = yield* publicProxy.pipe(
+      const { port } = yield* publicProxy().pipe(
         Effect.provideService(HostProcess.NetworkInterfaces, () => interfaces),
       );
       const own = Object.values(interfaces)

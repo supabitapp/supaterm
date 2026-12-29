@@ -10,13 +10,10 @@ import { threadArtifactsAtom } from "../../state/threadArtifacts";
 import { useRetryEnvironment } from "../connection/useRetryEnvironment";
 import { fileRoutePathSegments } from "../files/filePath";
 
-export function useThreadArtifactsMenu(ref: ScopedThreadRef | null): AppBarMenu | null {
-  const gt = useGT();
+export function useOpenArtifact(ref: ScopedThreadRef | null) {
   const navigation = useNavigation();
-  const retryEnvironment = useRetryEnvironment();
-  const { groups, failures } = useAtomValue(threadArtifactsAtom(ref));
-  if (!ref || (!groups.length && !failures.length)) return null;
-  const open = (version: ArtifactVersion) => {
+  return (version: ArtifactVersion) => {
+    if (!ref) return;
     const target = {
       environmentId: String(version.environmentId),
       threadId: String(
@@ -35,7 +32,16 @@ export function useThreadArtifactsMenu(ref: ScopedThreadRef | null): AppBarMenu 
         htmlRender: "1",
       });
   };
-  const entries = groups.map(({ key, title, latest, versions }): AppBarMenuItem =>
+}
+
+export function useThreadArtifactsMenu(ref: ScopedThreadRef | null): AppBarMenu | null {
+  const gt = useGT();
+  const navigation = useNavigation();
+  const open = useOpenArtifact(ref);
+  const retryEnvironment = useRetryEnvironment();
+  const { groups, failures } = useAtomValue(threadArtifactsAtom(ref));
+  if (!ref || (!groups.length && !failures.length)) return null;
+  const items = groups.slice(0, 5).map(({ key, title, latest, versions }): AppBarMenuItem =>
     versions.length === 1
       ? {
           id: key,
@@ -54,9 +60,16 @@ export function useThreadArtifactsMenu(ref: ScopedThreadRef | null): AppBarMenu 
           })),
         },
   );
-  const items = entries.slice(0, 5);
-  if (entries.length > 5)
-    items.push({ id: "more-artifacts", title: gt`Show more`, items: entries.slice(5) });
+  items.push({
+    id: "artifact-gallery",
+    title: gt`Show all`,
+    icon: "square.grid.2x2",
+    onPress: () =>
+      navigation.navigate("ThreadArtifacts", {
+        environmentId: ref.environmentId,
+        threadId: ref.threadId,
+      }),
+  });
   for (const f of failures)
     items.push({
       id: f.key,

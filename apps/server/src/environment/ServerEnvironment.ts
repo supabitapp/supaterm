@@ -230,6 +230,7 @@ const make = Effect.fn("ServerEnvironment.make")(function* <R>(
       guestLinkDurations: true,
       issues: true,
       threadArtifacts: true,
+      artifactThumbnails: true,
       linkedThreadRefreshes: true,
       issueLinkedThreads: true,
       guestShareList: true,

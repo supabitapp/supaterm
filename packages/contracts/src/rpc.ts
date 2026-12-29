@@ -2423,6 +2423,12 @@ const WsOrchestrationV2SearchThreadRpc = Rpc.make(ORCHESTRATION_V2_WS_METHODS.se
   error: Schema.Union([OrchestrationV2SearchThreadError, EnvironmentAuthorizationError]),
 });
 
+const WsGetArtifactThumbnailRpc = Rpc.make(ORCHESTRATION_V2_WS_METHODS.getArtifactThumbnail, {
+  payload: Schema.Struct({ threadId: ThreadId, itemId: TurnItemId, attachmentId: Schema.String }),
+  success: Schema.NullOr(Schema.String),
+  error: EnvironmentAuthorizationError,
+});
+
 const WsListThreadArtifactsRpc = Rpc.make(ORCHESTRATION_V2_WS_METHODS.listThreadArtifacts, {
   payload: Schema.Struct({ threadId: ThreadId }),
   success: Schema.Array(ThreadArtifact),
@@ -3087,6 +3093,7 @@ export const WsRpcGroup = RpcGroup.make(
   WsOrchestrationV2SearchThreadsRpc,
   WsOrchestrationV2SearchThreadRpc,
   WsListThreadArtifactsRpc,
+  WsGetArtifactThumbnailRpc,
   WsOrchestrationV2SearchThreadStreamRpc,
   WsOrchestrationV2GetArchivedShellSnapshotRpc,
   WsOrchestrationV2GetThreadFamilyRpc,

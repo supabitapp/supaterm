@@ -34,6 +34,7 @@ import {
 import { CSS } from "@dnd-kit/utilities";
 import {
   BotIcon,
+  LayoutGridIcon,
   ChevronDownIcon,
   CircleDotIcon,
   DiffIcon,
@@ -173,6 +174,7 @@ export interface RightPanelTabsProps {
   onAddTerminal: () => void;
   onAddDiff: () => void;
   onAddFiles: () => void;
+  onAddArtifacts?: (() => void) | undefined;
   onAddPullRequest: () => void;
   onAddPullRequests: () => void;
   onAddDevice: () => void;
@@ -373,6 +375,21 @@ function SurfaceRunningDot() {
   );
 }
 
+function artifactActions(onClick: RightPanelTabsProps["onAddArtifacts"]) {
+  if (!onClick) return [];
+  return [
+    {
+      label: msg("Artifacts"),
+      description: msg("Browse files and visualizations from this thread."),
+      icon: LayoutGridIcon,
+      shortcut: "G",
+      available: true,
+      disabledReason: "",
+      onClick,
+    },
+  ];
+}
+
 function sideChatActions(sideChat: RightPanelTabsProps["sideChat"]) {
   if (!sideChat) return [];
   return [
@@ -396,6 +413,7 @@ function RightPanelEmptyState(props: {
   onAddTerminal: () => void;
   onAddDiff: () => void;
   onAddFiles: () => void;
+  onAddArtifacts?: (() => void) | undefined;
   onAddPullRequest: () => void;
   onAddPullRequests: () => void;
   onAddDevice: () => void;
@@ -474,6 +492,7 @@ function RightPanelEmptyState(props: {
       disabledReason: messages(SURFACE_UNAVAILABLE_HINTS.device),
       onClick: props.onAddDevice,
     },
+    ...artifactActions(props.onAddArtifacts),
     ...sideChatActions(props.sideChat),
     ...(props.onAddSubagents
       ? [
@@ -653,6 +672,8 @@ function surfaceTitle(
       return `#${surface.number}`;
     case "pull-requests":
       return resolve(msg("Linked items"));
+    case "artifacts":
+      return resolve(msg("Artifacts"));
     case "subagents":
       return resolve(msg("Subagents"));
     case "issue":
@@ -752,6 +773,8 @@ function SurfaceIcon({
       );
     case "pull-requests":
       return <PullRequestGlyph.link className="size-3 shrink-0" />;
+    case "artifacts":
+      return <LayoutGridIcon className="size-3 shrink-0" />;
     case "subagents":
       return (
         <>
@@ -1342,6 +1365,7 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
       disabledReason: messages(SURFACE_DISABLED_REASONS.device),
       onClick: props.onAddDevice,
     },
+    ...artifactActions(props.onAddArtifacts),
     ...sideChatActions(props.sideChat),
     ...(props.onAddSubagents
       ? [
@@ -1730,6 +1754,7 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
       onAddTerminal={props.onAddTerminal}
       onAddDiff={props.onAddDiff}
       onAddFiles={props.onAddFiles}
+      onAddArtifacts={props.onAddArtifacts}
       onAddPullRequest={props.onAddPullRequest}
       onAddPullRequests={props.onAddPullRequests}
       onAddDevice={props.onAddDevice}

@@ -1,4 +1,4 @@
-import type { EnvironmentId, ThreadId } from "@supaterm/contracts/baseSchemas";
+import type { EnvironmentId, ThreadId, TurnItemId } from "@supaterm/contracts/baseSchemas";
 import type { ScopedThreadRef } from "@supaterm/contracts/environment";
 import { ORCHESTRATION_V2_WS_METHODS } from "@supaterm/contracts/orchestrationV2";
 import type { ServerConfig } from "@supaterm/contracts/server";
@@ -8,12 +8,16 @@ import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Atom from "effect/reactivity/Atom";
 import * as Stream from "effect/Stream";
 import type { EnvironmentRegistry } from "../connection/registry.ts";
-import { runStreamGuarded } from "../rpc/client.ts";
+import { request, runStreamGuarded } from "../rpc/client.ts";
 import { parseThreadKey, threadKey } from "./entities.ts";
 import type { EnvironmentCatalogState } from "./connections.ts";
 import type { EnvironmentShellState } from "./environmentShells.ts";
 import type { ThreadStructure } from "./models.ts";
-import { createEnvironmentQueryAtomFamily } from "./runtime.ts";
+import {
+  createEnvironmentQueryAtomFamily,
+  createEnvironmentSubscriptionAtomFamily,
+  selectEnvironmentQueryData,
+} from "./runtime.ts";
 import type { createEnvironmentThreadDetailAtoms } from "./threadDetail.ts";
 
 import {
@@ -115,5 +119,30 @@ export function createThreadArtifacts<R, E>(
     groups: [] as ArtifactGroup[],
     failures: [] as Failure[],
   });
-  return (ref: ScopedThreadRef | null) => (ref ? lists(threadKey(ref)) : empty);
+  const thumbnails = createEnvironmentSubscriptionAtomFamily(runtime, {
+    label: "artifact-thumbnail",
+    idleTtlMs: 0,
+    completedTtlMs: 60_000,
+    completeWhen: (image) => image !== null,
+    subscribe: (input: { threadId: ThreadId; itemId: TurnItemId; attachmentId: string }) =>
+      request(ORCHESTRATION_V2_WS_METHODS.getArtifactThumbnail, input).pipe(
+        Effect.map((image) => (image ? `data:image/jpeg;base64,${image}` : null)),
+        Stream.fromEffect,
+      ),
+  });
+  const artifactThumbnailAtom = Atom.family(
+    (item: Extract<ArtifactVersion, { kind: "render" }>) => {
+      const { environmentId, threadId, itemId, attachmentId } = item;
+      return Atom.make((get) => {
+        if (!get(config(environmentId))?.environment.capabilities.artifactThumbnails) return null;
+        return selectEnvironmentQueryData(
+          get(thumbnails({ environmentId, input: { threadId, itemId, attachmentId } })),
+        );
+      }).pipe(Atom.setIdleTTL(0));
+    },
+  );
+  return {
+    threadArtifactsAtom: (ref: ScopedThreadRef | null) => (ref ? lists(threadKey(ref)) : empty),
+    artifactThumbnailAtom,
+  };
 }
