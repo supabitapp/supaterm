@@ -1,20 +1,13 @@
-import { Image } from "expo-image";
+import { Image, type ImageProps } from "react-native";
 
-const appVariant = process.env.EXPO_PUBLIC_APP_VARIANT;
-const BOLT_SOURCE =
-  appVariant === "development"
-    ? require("../../../../assets/dev/blueprint-bolt-96.png")
-    : appVariant === "preview"
-      ? require("../../../../assets/nightly/nightly-bolt-96.png")
-      : require("../../../../assets/prod/supaterm-black-bolt-96.png");
-
-export function SupatermIcon(props: { readonly size: number }) {
+export function SupatermIcon(props: Pick<ImageProps, "tintColor" | "tintColorClassName">) {
   return (
     <Image
-      source={BOLT_SOURCE}
+      {...props}
+      source={require("../../../../assets/prod/supaterm-black-bolt-96.png")}
       accessibilityIgnoresInvertColors
       accessibilityLabel="Supaterm"
-      style={{ width: props.size, height: props.size }}
+      className="size-3.5"
     />
   );
 }

@@ -131,9 +131,6 @@ function WorkLogIcon(props: {
   readonly highlighted?: boolean;
 }) {
   const colorClassName = props.highlighted ? "accent-foreground" : props.colorClassName;
-  if (props.icon === "supaterm") {
-    return <SupatermIcon size={14} />;
-  }
   if (props.icon === "computer") {
     return (
       <BrowserAppIcon
@@ -141,6 +138,10 @@ function WorkLogIcon(props: {
         {...(colorClassName ? { colorClassName } : { color: props.color })}
       />
     );
+  }
+  const tint = colorClassName ? { tintColorClassName: colorClassName } : { tintColor: props.color };
+  if (props.icon === "supaterm") {
+    return <SupatermIcon {...tint} />;
   }
   return (
     <SymbolView
@@ -155,7 +156,7 @@ function WorkLogIcon(props: {
       }
       size={14}
       weight="medium"
-      {...(colorClassName ? { tintColorClassName: colorClassName } : { tintColor: props.color })}
+      {...tint}
       type="monochrome"
     />
   );
@@ -1536,7 +1537,7 @@ const ThreadWorkLogRow = function ThreadWorkLogRow(
               {mcpSignedIn ? <T>Signed in</T> : mcpTurnedOff ? <T>Turned off</T> : <T>Sign in</T>}
             </Text>
           ) : null}
-          {failed && (toolIcon !== undefined || icon === "supaterm") ? (
+          {failed && toolIcon !== undefined ? (
             <View
               className="h-4 w-4 items-center justify-center"
               accessibilityElementsHidden

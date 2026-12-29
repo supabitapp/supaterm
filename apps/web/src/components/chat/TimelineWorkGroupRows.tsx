@@ -16,7 +16,6 @@ import { ProviderStartingIcon } from "./ProviderStartingIcon";
 import { ActivityShimmerOverlay, TimelineRowTimestamp } from "./TimelineRowParts";
 import {
   type WorkEntryIconName,
-  toolIconAcceptsTint,
   failedToolIconClassName,
   mutedTimelineIconClassName,
   ToolActivityIconView,
@@ -665,8 +664,7 @@ function LiveActivityContent({
   highlighted?: boolean;
 }) {
   const gt = useGT();
-  const showTrailingFailureMark =
-    failed && iconName !== undefined && !toolIconAcceptsTint(toolIcon, iconName);
+  const showTrailingFailureMark = failed && iconName !== undefined && toolIcon !== undefined;
 
   return (
     <WorkLogRow

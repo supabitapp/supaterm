@@ -159,7 +159,7 @@ export function V2LifecycleRow(props: {
     return (
       <WorkLogRow
         data-v2-item-type={item.type}
-        icon={<SupatermIcon className="size-4" aria-hidden />}
+        icon={<SupatermIcon className={cn("size-4 text-icon-muted", mutedTimelineIconClassName)} />}
         label={
           item.title ? (
             <T>
