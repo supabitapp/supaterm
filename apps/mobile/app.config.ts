@@ -83,6 +83,7 @@ const VARIANT_CONFIG = {
     appName: "Supaterm Dev",
     scheme: "supaterm-dev",
     iosBundleIdentifier: "com.supaterm.mobile.dev",
+    appleTeamId: "9ZLSJ2GN2B",
     androidPackage: "com.supaterm.mobile.dev",
     assets: DEVELOPMENT_ASSETS,
   },
@@ -90,6 +91,7 @@ const VARIANT_CONFIG = {
     appName: "Supaterm Preview",
     scheme: "supaterm-preview",
     iosBundleIdentifier: "com.supaterm.mobile.preview",
+    appleTeamId: "9ZLSJ2GN2B",
     androidPackage: "com.supaterm.mobile.preview",
     assets: PREVIEW_ASSETS,
   },
@@ -97,6 +99,7 @@ const VARIANT_CONFIG = {
     appName: "Supaterm",
     scheme: "supaterm",
     iosBundleIdentifier: "com.supaterm.mobile",
+    appleTeamId: "48P5P2982K",
     androidPackage: "com.supaterm.mobile",
     assets: RELEASE_ASSETS,
   },
@@ -353,9 +356,9 @@ const config: ExpoConfig = {
     supportsTablet: true,
     requireFullScreen: process.env.SUPATERM_SHOWCASE_CAPTURE_BUILD === "1",
     bundleIdentifier: iosBundleIdentifier,
-    // Pin code signing to SUPABIT COMPANY LIMITED so non-interactive `expo run:ios`
-    // does not fall back to a personal team (which cannot sign app groups).
-    appleTeamId: "9ZLSJ2GN2B",
+    // Pin the team so non-interactive `expo run:ios` does not fall back to a personal team,
+    // which cannot sign app groups.
+    appleTeamId: variant.appleTeamId,
     ...(opensHostedLinks && !isIosPersonalTeamBuild
       ? { associatedDomains: [`applinks:${HOSTED_LINK_HOST}`] }
       : {}),

@@ -50,7 +50,7 @@ it("keeps the legacy group first and gives production its own credential App Gro
   const { ios } = await loadConfig("production");
   const source = "$(AppIdentifierPrefix)com.supaterm.mobile";
   const destination = "group.com.supaterm.mobile.credentials";
-  expect(ios?.appleTeamId).toBe("9ZLSJ2GN2B");
+  expect(ios?.appleTeamId).toBe("48P5P2982K");
   expect(ios?.entitlements?.["keychain-access-groups"]).toEqual([source]);
   expect(ios?.entitlements?.["com.apple.security.application-groups"]).toEqual([
     "group.com.supaterm.mobile",
