@@ -6,7 +6,7 @@ import { SettingsRow } from "./settingsLayout";
 import { useSearchableSetting } from "./settingsSearch";
 import { useGT, T } from "gt-react";
 
-const IOS_TESTFLIGHT_URL = "https://testflight.apple.com/join/VUJkRPwq";
+const IOS_TESTFLIGHT_URL = "https://testflight.apple.com/join/9YcaJjua";
 
 export function MobileAppSettingsRow() {
   const searchableSetting = useSearchableSetting();
