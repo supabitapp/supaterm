@@ -52,6 +52,7 @@ on:
 
 permissions:
   contents: read
+  actions: read
 
 env:
   NODE_OPTIONS: --max-old-space-size=8192
@@ -113,43 +114,13 @@ jobs:
           ')"
           echo "devices=$devices" >> "$GITHUB_OUTPUT"
 
-      # The Debug build loads its JavaScript from Metro, so the native fingerprint identifies the binary.
-      - id: fingerprint
-        name: Resolve iOS showcase fingerprint
-        working-directory: apps/mobile
-        run: |
-          hash="$(node --eval 'require("expo/fingerprint").createFingerprintAsync(process.cwd(), { platforms: ["ios"], silent: true }).then((fingerprint) => console.log(fingerprint.hash))')"
-          echo "hash=$hash" >> "$GITHUB_OUTPUT"
-      - id: cached-app
-        name: Restore iOS showcase app
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      - name: Fetch the app used in the Depot comparison
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
-          path: ${{ runner.temp }}/ios-showcase-app.tar
-          key: ios-showcase-app-${{ runner.arch }}-xcode-27.1-${{ steps.fingerprint.outputs.hash }}
-
-      - uses: ./.github/actions/setup-mobile-iroh
-        if: steps.cached-app.outputs.cache-hit != 'true' && hashFiles('.github/actions/setup-mobile-iroh/action.yml') != ''
-        with:
-          platform: ios
-      - name: Build iOS showcase app
-        if: steps.cached-app.outputs.cache-hit != 'true'
-        working-directory: apps/mobile
-        run: |
-          pnpm exec expo prebuild --clean --platform ios
-          xcodebuild -workspace ios/Supaterm.xcworkspace -scheme Supaterm -configuration Debug \
-            -sdk iphonesimulator -derivedDataPath .showcase/ios-derived-data -quiet \
-            "ARCHS=$(uname -m)" ONLY_ACTIVE_ARCH=YES build
-
-      # Artifact zips drop the executable bit, so the bundle travels as a tarball.
-      - name: Package iOS showcase app
-        if: steps.cached-app.outputs.cache-hit != 'true'
-        run: tar -C apps/mobile/.showcase/ios-derived-data/Build/Products/Debug-iphonesimulator -cf "$RUNNER_TEMP/ios-showcase-app.tar" Supaterm.app
-      - name: Save iOS showcase app
-        if: steps.cached-app.outputs.cache-hit != 'true'
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ${{ runner.temp }}/ios-showcase-app.tar
-          key: ${{ steps.cached-app.outputs.cache-primary-key }}
+          name: ios-showcase-app
+          run-id: "52486563822"
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}
 
       - name: Upload iOS showcase app
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
