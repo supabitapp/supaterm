@@ -175,7 +175,7 @@ function VoicePillButton(props: {
   readonly label: string;
   readonly shortcut: string | null | undefined;
   readonly onClick: (event: MouseEvent<HTMLButtonElement>) => void;
-  readonly variant?: "primary" | "secondary";
+  readonly variant?: "primary" | "secondary" | undefined;
   readonly children: ReactNode;
 }) {
   return (
@@ -188,7 +188,7 @@ function VoicePillButton(props: {
             className={cn(
               "relative flex cursor-pointer items-center justify-center rounded-full outline-none transition-[background-color,scale] duration-150 ease-out focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring active:scale-[0.96] motion-reduce:transition-none",
               props.variant
-                ? "h-12 min-w-0 flex-1 sm:h-9"
+                ? "h-12 min-w-0 sm:h-9"
                 : "size-6 shrink-0 before:absolute before:-inset-2",
               props.variant === "primary"
                 ? "bg-foreground text-background hover:bg-foreground/90"
@@ -286,6 +286,10 @@ function VoicePill(props: {
   readonly state: VoiceInputState;
   readonly activity: SpeechActivity;
   readonly recordingStartedAt: number | null | undefined;
+  readonly send?: {
+    readonly label: string;
+    readonly onClick: (event: MouseEvent<HTMLButtonElement>) => void;
+  };
   readonly stopLabel: string;
   readonly stopShortcutLabel: string | null | undefined;
   readonly onStop: () => void;
@@ -296,17 +300,22 @@ function VoicePill(props: {
   const m = useMessages();
   const { phase } = props.state;
   const capturing = phase === "preparing" || phase === "recording";
+  const send = phase === "recording" ? props.send : undefined;
   const presentation = resolveSpeechPresentation(props.state, null, m);
   return (
     <div
       role="group"
       aria-label={gt`Voice input`}
-      className={cn(
-        "flex shrink-0 items-center gap-2 rounded-full bg-foreground/6 text-foreground",
-        "h-8 text-sm",
-        phase === "sending" ? "ps-3" : "ps-1",
-        phase === "recording" || phase === "post-processing" ? "pe-1" : "pe-3",
-      )}
+      className={
+        send
+          ? "grid w-full min-w-0 grid-cols-3 gap-4 sm:gap-2"
+          : cn(
+              "flex shrink-0 items-center gap-2 rounded-full bg-foreground/6 text-foreground",
+              "h-8 text-sm",
+              phase === "sending" ? "ps-3" : "ps-1",
+              phase === "recording" || phase === "post-processing" ? "pe-1" : "pe-3",
+            )
+      }
     >
       {phase === "sending" ? null : (
         <VoicePillButton
@@ -316,12 +325,39 @@ function VoicePill(props: {
               : gt({ context: "verb, stops voice input" })`Cancel`
           }
           shortcut={capturing ? "Esc" : null}
+          variant={send ? "secondary" : undefined}
           onClick={props.onCancel}
         >
-          <XIcon aria-hidden className="size-3.5 text-muted-foreground" />
+          <XIcon
+            aria-hidden
+            className={send ? "size-5 sm:size-4" : "size-3.5 text-muted-foreground"}
+          />
         </VoicePillButton>
       )}
-      {phase === "recording" ? (
+      {send ? (
+        <>
+          <VoicePillButton
+            label={props.stopLabel}
+            shortcut={props.stopShortcutLabel}
+            variant="secondary"
+            onClick={props.onStop}
+          >
+            <SquarePenIcon aria-hidden className="size-5 sm:size-4" />
+          </VoicePillButton>
+          <VoicePillButton
+            label={send.label}
+            shortcut={null}
+            variant="primary"
+            onClick={send.onClick}
+          >
+            <ArrowUpIcon aria-hidden weight="bold" className="size-6 sm:size-5" />
+          </VoicePillButton>
+          <div className="col-span-full flex h-12 items-center gap-6 rounded-full bg-foreground/6 px-4 font-medium text-muted-foreground ring-1 ring-border ring-inset sm:h-9 sm:gap-4 sm:text-sm">
+            <VoiceElapsed startedAt={props.recordingStartedAt ?? null} />
+            <VoiceLevelMeter activity={props.activity} size="recording" />
+          </div>
+        </>
+      ) : phase === "recording" ? (
         <>
           <VoiceElapsed startedAt={props.recordingStartedAt ?? null} />
           <VoiceLevelMeter activity={props.activity} />
@@ -428,58 +464,21 @@ export function ComposerVoiceSession(props: {
   onSkipPostProcessing(): void;
 }) {
   const gt = useGT();
-  const { phase } = props.state;
-  if (phase !== "recording") {
-    return (
-      <VoicePill
-        state={props.state}
-        activity={props.activity}
-        recordingStartedAt={props.recordingStartedAt}
-        stopLabel={gt`Stop and review`}
-        stopShortcutLabel={props.shortcutLabel}
-        onStop={props.onStop}
-        onCancel={props.onCancel}
-        onSkipPostProcessing={props.onSkipPostProcessing}
-      />
-    );
-  }
   return (
-    <div
-      role="group"
-      aria-label={gt`Voice input`}
-      className="flex w-full min-w-0 flex-col gap-4 sm:gap-2"
-    >
-      <div className="flex gap-4 sm:gap-2">
-        <VoicePillButton
-          label={gt({ context: "verb, discards the voice recording" })`Discard`}
-          shortcut="Esc"
-          variant="secondary"
-          onClick={props.onCancel}
-        >
-          <XIcon aria-hidden className="size-5 sm:size-4" />
-        </VoicePillButton>
-        <VoicePillButton
-          label={gt`Stop and review`}
-          shortcut={props.shortcutLabel}
-          variant="secondary"
-          onClick={props.onStop}
-        >
-          <SquarePenIcon aria-hidden className="size-5 sm:size-4" />
-        </VoicePillButton>
-        <VoicePillButton
-          label={props.sendsVoiceMessage ? gt`Send voice message` : gt`Transcribe and send`}
-          shortcut={null}
-          variant="primary"
-          onClick={props.onSend}
-        >
-          <ArrowUpIcon aria-hidden weight="bold" className="size-6 sm:size-5" />
-        </VoicePillButton>
-      </div>
-      <div className="flex h-12 items-center gap-6 rounded-full bg-foreground/6 px-4 font-medium text-muted-foreground ring-1 ring-border ring-inset sm:h-9 sm:gap-4 sm:text-sm">
-        <VoiceElapsed startedAt={props.recordingStartedAt} />
-        <VoiceLevelMeter activity={props.activity} size="recording" />
-      </div>
-    </div>
+    <VoicePill
+      state={props.state}
+      activity={props.activity}
+      recordingStartedAt={props.recordingStartedAt}
+      stopLabel={gt`Stop and review`}
+      stopShortcutLabel={props.shortcutLabel}
+      onStop={props.onStop}
+      onCancel={props.onCancel}
+      onSkipPostProcessing={props.onSkipPostProcessing}
+      send={{
+        label: props.sendsVoiceMessage ? gt`Send voice message` : gt`Transcribe and send`,
+        onClick: props.onSend,
+      }}
+    />
   );
 }
 
