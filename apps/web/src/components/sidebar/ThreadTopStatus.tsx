@@ -13,7 +13,6 @@ import {
   CircleDashedIcon,
   ClockIcon,
   ClockSnoozeIcon,
-  CloudIcon,
   CloudOffIcon,
   MessageCircleQuestionIcon,
   ShieldAlertIcon,
@@ -192,7 +191,7 @@ function connectionStatusLabel(gt: ReturnType<typeof useGT>, kind: SidebarTopSta
 }
 
 const STATUS_ICONS = {
-  connecting: CloudIcon,
+  connecting: CloudOffIcon,
   reconnecting: CloudOffIcon,
   offline: CloudOffIcon,
   working: CircleDashedIcon,
