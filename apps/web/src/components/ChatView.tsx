@@ -305,7 +305,6 @@ import { DEFAULT_RESOLVED_KEYBINDINGS, isMacPlatform } from "@supaterm/shared/ke
 import { effectiveShortcutsForCommand, shortcutLabelForCommand } from "../keybindings";
 import { cn } from "~/lib/utils";
 import { COLLAPSED_SIDEBAR_TITLEBAR_INSET_CLASS } from "~/workspaceTitlebar";
-import { Spinner } from "./ui/spinner";
 import { toastManager } from "./ui/toast";
 import { projectScriptIdFromCommand } from "~/projectScripts";
 import { newMessageId } from "~/lib/utils";
@@ -4579,21 +4578,12 @@ function ChatViewContent(props: ChatViewProps) {
                 />
               </ThreadWorkspaceMutationIdProvider>
 
-              <div
-                role="status"
-                className="chat-banner-lane pointer-events-none absolute top-1/2 z-30 flex -translate-y-1/2 justify-center px-4 select-none"
-              >
-                {shownRewind !== null ? (
-                  <div className="flex items-center gap-2 rounded-full border bg-popover px-4 py-2.5 text-sm font-medium text-popover-foreground shadow-md">
-                    <Spinner size="md" aria-hidden="true" />
-                    {shownRewind}
-                  </div>
-                ) : null}
-              </div>
-
+              <span role="status" className="sr-only">
+                {shownRewind}
+              </span>
               <ScrollToEndPill
                 key={routeThreadKey}
-                show={showScrollToBottom && !isThreadFindActive && shownRewind === null}
+                show={showScrollToBottom && !isThreadFindActive}
                 bottom={scrollToEndClearance + 4}
                 summary={scrollToEndSummary}
                 composerOverlay={composerOverlayElement}
@@ -4718,6 +4708,7 @@ function ChatViewContent(props: ChatViewProps) {
                               isSendBusy={awaitingLayout || queuedRunEdit.isSaving || isResuming}
                               canResume={canResume && missingWorkspace === null}
                               isRevertingCheckpoint={isRevertingCheckpoint}
+                              rewindStatus={shownRewind}
                               sendDisabledReason={
                                 !canQueueMessage
                                   ? gt`This connection cannot change threads.`

@@ -578,6 +578,7 @@ export interface ChatComposerProps {
   isSendBusy: boolean;
   canResume: boolean;
   isRevertingCheckpoint?: boolean;
+  rewindStatus?: string | null;
   sendDisabledReason: string | null;
   isPreparingWorktree: boolean;
   canSteer: boolean;
@@ -3689,6 +3690,14 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     m,
   );
   const bannerStackItems = voiceBannerItem ? [voiceBannerItem, ...bannerItems] : bannerItems;
+  const rewindBanner: ComposerBannerStackItem | null = props.rewindStatus
+    ? {
+        id: "rewind",
+        variant: "info",
+        icon: <Spinner size="xs" aria-hidden="true" />,
+        title: props.rewindStatus,
+      }
+    : null;
 
   const canInsertComposerText =
     !activePendingIsResponding &&
@@ -5121,9 +5130,17 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
             restingControlsHost,
           )
         : null}
+      {isComposerResting && rewindBanner ? <ComposerBannerStack items={[rewindBanner]} /> : null}
       <ComposerBanner.Dock className={isComposerResting ? "hidden" : undefined}>
         <ComposerBanner.Column>
-          <ComposerBannerStack key={`stack:${activeThreadId}`} items={bannerStackItems} />
+          <ComposerBannerStack
+            key={`stack:${activeThreadId}`}
+            items={
+              rewindBanner && !isComposerResting
+                ? [...bannerStackItems, rewindBanner]
+                : bannerStackItems
+            }
+          />
           <ComposerBanner.Drawer key={`top-drawer:${activeThreadId}`} open={showComposerTopDrawer}>
             <ComposerBanner.Root data-chat-composer-top-drawer="true" variant="info">
               {!isComposerCollapsedMobile && pendingUserInputs.length > 0 ? (
