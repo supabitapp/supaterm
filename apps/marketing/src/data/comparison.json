@@ -1,12 +1,12 @@
 {
   "product": "T3 Code",
   "slug": "t3-code",
-  "date": "2026-12-27",
+  "date": "2026-12-29",
   "description": "See how Supaterm pairs devices without an account, keeps usage private, queues messages offline and lights up Codex Micro keys.",
   "pairing": {
     "topic": "Remote access",
     "title": "Pair without an account",
-    "text": "Pair your phone over Encrypted Relay with a QR code or four words. Traffic is encrypted end to end.",
+    "text": "Scan a QR code or enter four words. By default, your phone connects directly when possible and uses an E2EE relay otherwise.",
     "caption": "Read-only access for an iPad"
   },
   "privacy": {

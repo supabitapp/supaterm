@@ -1,0 +1,108 @@
+---
+import { Cloud, Laptop, Lock, Smartphone } from "@supaterm/icons/nodes";
+---
+
+<svg
+  data-connection-diagram
+  viewBox="0 0 520 252"
+  role="img"
+  aria-label="Your phone and laptop exchange encrypted messages directly or through a relay that can’t read them."
+>
+  <path d="M46 206 260 40 474 206" fill="none" stroke="var(--fg-dim)" stroke-width="1.5" stroke-dasharray="5 7" stroke-linecap="round" />
+
+  <g class="direct">
+    <path d="M46 206H474" stroke="currentColor" stroke-width="2" />
+    {[144, 202, 318, 376].map((x) => <circle cx={x} cy="206" r="3.5" />)}
+    <g class="signal" opacity="0">
+      <circle cx="76" cy="206" r="15" fill-opacity=".15" />
+      <circle cx="76" cy="206" r="8" />
+      <circle cx="76" cy="206" r="4" fill="var(--fg)" />
+    </g>
+    <circle class="seal" cx="260" cy="206" r="18" />
+    <path d={Lock} transform="translate(249 195) scale(.917)" />
+    <text x="260" y="246">Direct</text>
+  </g>
+
+  <circle class="node" cx="46" cy="206" r="45" />
+  <path d={Smartphone} transform="translate(22 182) scale(2)" />
+  <circle class="node" cx="474" cy="206" r="45" />
+  <path d={Laptop} transform="translate(448 180) scale(2.167)" />
+
+  <circle class="node" cx="260" cy="40" r="39" />
+  <path d={Cloud} transform="translate(238 17) scale(1.75)" />
+  <circle cx="273" cy="51" r="12" fill="var(--surface)" />
+  <path d={Lock} transform="translate(263 41) scale(.833)" />
+  <text x="260" y="116" fill="var(--fg-muted)">E2EE relay</text>
+
+  <g class="highlights" fill="var(--accent)" fill-opacity=".16" stroke="var(--accent)" stroke-width="2">
+    <circle cx="46" cy="206" r="45" />
+    <circle cx="260" cy="206" r="18" />
+    <circle cx="474" cy="206" r="45" />
+  </g>
+</svg>
+
+<script>
+  const diagram = document.querySelector("[data-connection-diagram]");
+  if (diagram && matchMedia("(prefers-reduced-motion: no-preference)").matches) {
+    const observer = new IntersectionObserver(([entry]) => {
+      if (!entry || entry.intersectionRatio < 0.85) return;
+      diagram.setAttribute("data-connected", "");
+      observer.disconnect();
+    }, { threshold: 0.85 });
+    observer.observe(diagram);
+  }
+</script>
+
+<style>
+  svg {
+    width: min(100%, 540px);
+    aspect-ratio: 520 / 252;
+    justify-self: center;
+    container-type: inline-size;
+    fill: currentColor;
+    text-anchor: middle;
+    font-weight: 500;
+  }
+
+  .node {
+    fill: var(--surface);
+    stroke: color-mix(in oklch, var(--fg) 14%, var(--surface));
+    stroke-width: 1.5;
+  }
+
+  .direct {
+    color: var(--accent);
+    fill: currentColor;
+  }
+
+  .seal {
+    fill: color-mix(in oklch, currentColor 12%, var(--bg));
+    stroke: currentColor;
+    stroke-width: 1.5;
+  }
+
+  text {
+    font-size: clamp(16px, 35px - 3.5cqw, 26px);
+  }
+
+  .highlights circle { opacity: 0; }
+
+  @media (prefers-reduced-motion: no-preference) {
+    [data-connected] .signal {
+      animation: transmit 1.2s cubic-bezier(.4, 0, .6, 1) 120ms;
+    }
+
+    [data-connected] .highlights circle { animation: pulse 620ms ease; }
+    [data-connected] .highlights circle:nth-child(2) { animation-delay: 600ms; }
+    [data-connected] .highlights circle:nth-child(3) { animation-delay: 1080ms; }
+  }
+
+  @keyframes transmit {
+    0% { transform: translateX(0); opacity: 1; }
+    100% { transform: translateX(368px); opacity: 1; }
+  }
+
+  @keyframes pulse {
+    20% { opacity: 1; }
+  }
+</style>

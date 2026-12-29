@@ -1,7 +1,8 @@
 ---
-import { ArrowRight, ArrowUpRight, Check, EyeOff, iconSvgElements, Lock, LockOpen, Monitor, Smartphone } from "@supaterm/icons/nodes";
+import { ArrowRight, ArrowUpRight, EyeOff, iconSvgElements, Smartphone } from "@supaterm/icons/nodes";
 // Regenerate with `vp run screenshots:marketing` (scene: scripts/marketing-hero.scene.ts).
 import desktopScreenshot from "../assets/app-desktop.webp";
+import ConnectionDiagram from "../components/ConnectionDiagram.astro";
 import CommandLine from "../components/CommandLine.astro";
 import StoreBadges from "../components/StoreBadges.astro";
 import FloatingB from "../components/FloatingB.astro";
@@ -129,59 +130,13 @@ const description = "An open-source agentic development environment for desktop,
       <div class="section-head">
         <div class="eyebrow">Remote access</div>
         <h2 class="display"><a class="title-link" href="#relay">End-to-end encrypted. No account needed.</a></h2>
-        <p>With Iroh, you can pair your devices with four words. They connect directly when possible. If they need a relay, it can’t read your messages.</p>
-      </div>
-
-      <div
-        class="relay-path"
-        role="img"
-        aria-label="Your phone encrypts the prompt. It travels directly or through a relay, and your desktop decrypts it."
-      >
-        <div class="relay-node">
-          <div class="relay-node-head">
-            <svg fill="currentColor" stroke="none" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" set:html={iconSvgElements(Smartphone)}></svg>
-            <span>Your phone</span>
-          </div>
-          <code class="relay-payload">fix the flaky login test</code>
-          <span class="relay-node-tag">
-            <svg fill="currentColor" stroke="none" width="13" height="13" viewBox="0 0 24 24" aria-hidden="true" set:html={iconSvgElements(Lock)}></svg>
-            Encrypted on your phone
-          </span>
-        </div>
-
-        <div class="relay-routes">
-          <span class="relay-route">
-            <svg fill="currentColor" stroke="none" width="14" height="14" viewBox="0 0 24 24" aria-hidden="true" set:html={iconSvgElements(Lock)}></svg>
-            Direct
-          </span>
-          <span class="relay-route relay-route--fallback">
-            <svg fill="currentColor" stroke="none" width="14" height="14" viewBox="0 0 24 24" aria-hidden="true" set:html={iconSvgElements(Lock)}></svg>
-            Relay fallback
-          </span>
-        </div>
-
-        <div class="relay-node">
-          <div class="relay-node-head">
-            <svg fill="currentColor" stroke="none" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" set:html={iconSvgElements(Monitor)}></svg>
-            <span>Your desktop</span>
-          </div>
-          <code class="relay-payload">fix the flaky login test</code>
-          <span class="relay-node-tag">
-            <svg fill="currentColor" stroke="none" width="13" height="13" viewBox="0 0 24 24" aria-hidden="true" set:html={iconSvgElements(LockOpen)}></svg>
-            Decrypted on your desktop
-          </span>
-        </div>
-      </div>
-
-      <div class="relay-footer">
-        {["Pair with a QR code", "No VPN required", "No router setup"].map((point) => (
-          <div class="relay-footer-item"><svg fill="currentColor" stroke="none" width="14" height="14" viewBox="0 0 24 24" aria-hidden="true" set:html={iconSvgElements(Check)}></svg> <span>{point}</span></div>
-        ))}
-        <a href="/docs/remote-access">
+        <p>Your devices connect directly when possible and use an E2EE relay otherwise.</p>
+        <a class="relay-setup" href="/docs/remote-access">
           Set up remote access
           <svg fill="currentColor" stroke="none" width="14" height="14" viewBox="0 0 24 24" aria-hidden="true" set:html={iconSvgElements(ArrowRight)}></svg>
         </a>
       </div>
+      <ConnectionDiagram />
     </div>
   </section>
 </Layout>
@@ -378,136 +333,39 @@ const description = "An open-source agentic development environment for desktop,
     border-top: 1px solid var(--border);
   }
 
-  .relay-path {
+  .sec-relay .container {
     display: grid;
-    grid-template-columns: 1fr minmax(210px, 0.8fr) 1fr;
+    grid-template-columns: 1fr 1fr;
     align-items: center;
+    column-gap: 8%;
   }
 
-  .relay-node {
-    border: 1px solid var(--border);
-    border-radius: 12px;
-    display: flex;
-    flex-direction: column;
-    gap: 16px;
-    min-width: 0;
-    padding: 24px;
-    background: var(--surface);
+  .sec-relay .section-head {
+    margin: 0;
   }
 
-  .relay-node-head {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    font-size: 14px;
-    font-weight: 500;
-    line-height: 20px;
-    letter-spacing: -0.01em;
+  .sec-relay .section-head p {
+    max-width: 40ch;
+    text-wrap: pretty;
   }
 
-  .relay-node-head svg {
-    flex-shrink: 0;
-    color: var(--fg-muted);
-  }
-
-  .relay-payload {
-    padding: 10px 12px;
-    border: 1px solid var(--border);
-    border-radius: 8px;
-    background: var(--sidebar);
-    font-family: var(--font-mono);
-    font-size: 12px;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-
-  .relay-node-tag {
+  .relay-setup {
     display: inline-flex;
     align-items: center;
     gap: 8px;
-    font-size: 13px;
-    color: var(--fg-muted);
-  }
-
-  .relay-node-tag svg {
-    flex-shrink: 0;
-    color: var(--accent);
-  }
-
-  .relay-routes {
-    display: grid;
-    gap: 28px;
-  }
-
-  .relay-route {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    font-size: 14px;
+    margin-top: 16px;
+    min-height: 44px;
+    font-size: 15px;
     font-weight: 500;
-    color: var(--accent);
   }
 
-  .relay-route::before,
-  .relay-route::after {
-    content: "";
-    flex: 1;
-    border-style: solid;
-    border-width: 1px 0 0;
-  }
-
-  .relay-route--fallback {
-    color: var(--fg-dim);
-  }
-
-  .relay-route--fallback::before,
-  .relay-route--fallback::after {
-    border-style: dashed;
-  }
-
-  .relay-footer {
-    display: flex;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 12px 24px;
-    margin-top: 28px;
-    padding-top: 24px;
-    border-top: 1px dashed var(--border);
-    font-size: 13px;
-    color: var(--fg-muted);
-  }
-
-  .relay-footer-item,
-  .relay-footer a {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-  }
-
-  .relay-footer-item svg {
-    flex-shrink: 0;
-    color: var(--accent);
-  }
-
-  .relay-footer a {
-    margin-left: auto;
-    color: var(--fg);
-  }
-
-  .relay-footer a:hover {
+  .relay-setup:hover {
     text-decoration: underline;
     text-underline-offset: 3px;
   }
 
   @media (max-width: 860px) {
-    .relay-path { grid-template-columns: 1fr; }
-    .relay-routes { grid-template-columns: 1fr 1fr; gap: 0; }
-    .relay-route { flex-direction: column; gap: 4px; height: 104px; }
-    .relay-route::before,
-    .relay-route::after { border-width: 0 0 0 1px; }
-    .relay-footer { flex-direction: column; align-items: flex-start; }
-    .relay-footer a { margin-left: 0; }
+    .sec-relay .container { grid-template-columns: 1fr; gap: 32px; }
   }
 
   @media (max-width: 820px) {
