@@ -141,6 +141,8 @@ pub enum Event {
     ShareRelay { state: RelayState },
     #[serde(rename = "dial.ready")]
     DialReady { id: String, origin: String },
+    #[serde(rename = "dial.updated")]
+    DialUpdated { id: String },
     #[serde(rename = "dial.path")]
     DialPath {
         id: String,

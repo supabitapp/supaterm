@@ -18,7 +18,8 @@ export const layer = RelayGateway.layer({
       helper: async () => client(),
       route,
       port: relayStableLoopbackPort(address),
-      report: (path) => {
+      report: (path, recordUpdated) => {
+        if (recordUpdated) return onPath(undefined, true);
         if (path) {
           logDiagnostic("relay.path", {
             route: path.via,

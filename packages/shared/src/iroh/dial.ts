@@ -40,8 +40,10 @@ export async function openIrohDoorway(input: {
     void helper.exited.then(() => {
       alive = false;
     });
-    const dialed = await helper.dial(targetOf(route), (via, peerIp) => {
-      if (!closed) input.report(relayPath(via, peerIp));
+    const dialed = await helper.dial(targetOf(route), (via, peerIp, recordUpdated) => {
+      if (closed) return;
+      if (recordUpdated) input.report(undefined, true);
+      else input.report(relayPath(via, peerIp));
     });
     return {
       ...dialed,

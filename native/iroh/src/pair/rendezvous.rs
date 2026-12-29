@@ -2,13 +2,15 @@ use std::time::Duration;
 
 use iroh::{
     Endpoint, EndpointId, SecretKey,
-    address_lookup::{PkarrError, PkarrRelayClient},
     endpoint_info::{EndpointInfo, UserData},
 };
 use iroh_dns::pkarr::{SignedPacket, Timestamp};
 
 use super::{PairError, code::PairingWords, proof::EndpointKey};
-use crate::node::Relays;
+use crate::{
+    node::{self, Relays},
+    pkarr,
+};
 
 // No `=`: iroh reads a TXT attribute only up to its second one.
 const PREFIX: &str = "supaterm-pair:";
@@ -91,21 +93,8 @@ impl Record {
     }
 }
 
-/// A missing record and an unreachable server come back as the same outer
-/// error; the HTTP status sits further down its source chain.
-fn http_status(error: &(dyn std::error::Error + 'static)) -> Option<u16> {
-    let mut current = Some(error);
-    while let Some(error) = current {
-        if let Some(PkarrError::HttpRequest { status, .. }) = error.downcast_ref::<PkarrError>() {
-            return Some(status.as_u16());
-        }
-        current = error.source();
-    }
-    None
-}
-
 pub enum Client {
-    Http(PkarrRelayClient),
+    Socket(pkarr::Client),
     #[cfg(test)]
     Memory(memory::Store),
 }
@@ -116,24 +105,14 @@ impl Client {
         if let Some(name) = url.strip_prefix("memory:") {
             return Ok(Self::Memory(memory::store(name)));
         }
-        let url = url
-            .parse()
-            .map_err(|_| PairError::Lookup("invalid lookup URL".into()))?;
-        let dns = endpoint
-            .dns_resolver()
-            .map_err(|e| PairError::Lookup(e.to_string()))?
-            .clone();
-        Ok(Self::Http(PkarrRelayClient::new(
-            url,
-            endpoint.tls_config().clone(),
-            dns,
-        )))
+        let url = node::parse_lookup_url(url).map_err(|e| PairError::Lookup(e.to_string()))?;
+        Ok(Self::Socket(pkarr::Client::new(endpoint, url)))
     }
 
     pub async fn publish(&self, lookup: &Lookup, record: &Record) -> Result<(), PairError> {
         let packet = record.sign(lookup)?;
         match self {
-            Self::Http(client) => tokio::time::timeout(PUBLISH_TIMEOUT, client.publish(&packet))
+            Self::Socket(client) => tokio::time::timeout(PUBLISH_TIMEOUT, client.publish(&packet))
                 .await
                 .map_err(|_| PairError::Lookup("publishing: timed out".into()))?
                 .map_err(|e| PairError::Lookup(format!("publishing: {e}"))),
@@ -152,15 +131,20 @@ impl Client {
         let public =
             iroh::PublicKey::from_bytes(key).map_err(|e| PairError::Lookup(e.to_string()))?;
         let packet = match self {
-            Self::Http(client) => match client.resolve(public).await {
-                Ok(packet) => packet,
-                Err(error) => {
-                    if http_status(&error) == Some(404) {
-                        return Ok(None);
-                    }
-                    return Err(PairError::Lookup(error.to_string()));
-                }
-            },
+            Self::Socket(client) => {
+                let mut watch = client
+                    .watch(public)
+                    .await
+                    .map_err(|e| PairError::Lookup(e.to_string()))?;
+                let Some(packet) = watch
+                    .next()
+                    .await
+                    .map_err(|e| PairError::Lookup(e.to_string()))?
+                else {
+                    return Ok(None);
+                };
+                packet
+            }
             #[cfg(test)]
             Self::Memory(store) => {
                 let Some(bytes) = store.lock().expect("store lock").get(key).cloned() else {

@@ -145,7 +145,7 @@ async fn ingress() -> Ingress {
 
 struct Lookup {
     url: String,
-    requests: mpsc::UnboundedReceiver<(String, String, Vec<u8>)>,
+    requests: mpsc::UnboundedReceiver<(&'static str, String, Vec<u8>)>,
 }
 
 impl Lookup {
@@ -157,7 +157,7 @@ impl Lookup {
         tokio::time::timeout(WAIT, async {
             while !matches!(
                 self.requests.recv().await,
-                Some((method, published, record)) if method == "PUT" && published == key && names(&record)
+                Some((method, published, record)) if method == "publish" && published == key && names(&record)
             ) {}
         })
         .await
@@ -220,52 +220,75 @@ impl Lookup {
     fn asked_for(&mut self, seed: [u8; 32]) -> bool {
         let key = SecretKey::from_bytes(&seed).public().to_z32();
         std::iter::from_fn(|| self.requests.try_recv().ok())
-            .any(|(method, asked, _)| method == "GET" && asked == key)
+            .any(|(method, asked, _)| method == "watch" && asked == key)
     }
 }
 
-/// Stands in for pkarr.supaterm.com: keeps the last record PUT for each key and serves it on GET.
 async fn lookup() -> Lookup {
+    use n0_future::{SinkExt, StreamExt};
+    use tokio::sync::watch;
+    use tokio_websockets::{Message, ServerBuilder};
+
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
-    let url = format!("http://{}/pkarr", listener.local_addr().unwrap());
-    let records: Arc<Mutex<HashMap<String, Vec<u8>>>> = Arc::default();
+    let url = format!("ws://{}/pkarr", listener.local_addr().unwrap());
+    let records = Arc::new(Mutex::new(
+        HashMap::<String, watch::Sender<Option<Vec<u8>>>>::new(),
+    ));
     let (request, requests) = mpsc::unbounded_channel();
     tokio::spawn(async move {
         while let Ok((socket, _)) = listener.accept().await {
             let records = records.clone();
             let request = request.clone();
             tokio::spawn(async move {
-                let mut reader = BufReader::new(socket);
-                let Some((head, length)) = read_head(&mut reader).await else {
+                let Ok((head, mut ws)) = ServerBuilder::new().accept(socket).await else {
                     return;
                 };
-                let mut parts = head.split_whitespace();
-                let method = parts.next().unwrap_or_default().to_owned();
-                let key = parts
-                    .next()
-                    .and_then(|path| path.strip_prefix("/pkarr/"))
-                    .unwrap_or_default()
+                let key = head
+                    .uri()
+                    .path()
+                    .strip_prefix("/pkarr/")
+                    .unwrap()
                     .to_owned();
-                let mut body = vec![0u8; length];
-                reader.read_exact(&mut body).await.unwrap();
-                let (status, reply) = if method == "PUT" {
-                    records.lock().unwrap().insert(key.clone(), body.clone());
-                    ("204 No Content", Vec::new())
-                } else {
-                    match records.lock().unwrap().get(&key) {
-                        Some(record) => ("200 OK", record.clone()),
-                        None => ("404 Not Found", Vec::new()),
+                let record = records
+                    .lock()
+                    .unwrap()
+                    .entry(key.clone())
+                    .or_insert_with(|| watch::channel(None).0)
+                    .clone();
+                match head.uri().query() {
+                    Some("role=publish") => {
+                        while let Some(Ok(msg)) = ws.next().await {
+                            if !msg.is_binary() {
+                                break;
+                            }
+                            let body = msg.as_payload().to_vec();
+                            record.send_replace(Some(body.clone()));
+                            let _ = request.send(("publish", key.clone(), body));
+                            if ws.send(Message::text("stored")).await.is_err() {
+                                break;
+                            }
+                        }
                     }
-                };
-                let _ = request.send((method, key, body));
-                let head = format!(
-                    "HTTP/1.1 {status}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
-                    reply.len()
-                );
-                let socket = reader.get_mut();
-                socket.write_all(head.as_bytes()).await.unwrap();
-                socket.write_all(&reply).await.unwrap();
-                socket.shutdown().await.unwrap();
+                    Some("role=watch") => {
+                        let _ = request.send(("watch", key, Vec::new()));
+                        let mut rx = record.subscribe();
+                        loop {
+                            let msg = rx
+                                .borrow_and_update()
+                                .clone()
+                                .map(Message::binary)
+                                .unwrap_or_else(|| Message::text("missing"));
+                            if ws.send(msg).await.is_err() {
+                                break;
+                            }
+                            tokio::select! {
+                                _ = ws.next() => break,
+                                changed = rx.changed() => if changed.is_err() { break },
+                            }
+                        }
+                    }
+                    _ => panic!("unexpected lookup role"),
+                }
             });
         }
     });
@@ -532,16 +555,40 @@ async fn a_dial_by_id_finds_the_host_through_lookup_and_leaves_its_other_relays_
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn a_dial_starts_at_the_saved_home_relay_only_when_it_is_listed() {
+async fn a_publication_wakes_a_failed_dial_without_another_lookup() {
+    let mut lookup = lookup().await;
+    let (_, relay, _server) = iroh::test_utils::run_relay_server().await.unwrap();
+    let seed = [94; 32];
+    let id = SecretKey::from_bytes(&seed).public().to_string();
+    let (mut client, _, origin) = lookup.dial(&relay, &id, &[&relay], true, None).await;
+    let get = "GET /api/x HTTP/1.1\r\nHost: {host}\r\n\r\n";
+    let first = exchange(&origin, get).await;
+    assert!(first.starts_with("HTTP/1.1 503"), "{first}");
+    assert!(lookup.asked_for(seed));
+    let ingress = ingress().await;
+    let (host, _) = lookup.host(&relay, seed, &ingress).await;
+    assert_eq!(client.next("dial.updated").await["id"], "dial");
+    assert!(exchange(&origin, get).await.starts_with("HTTP/1.1 200"));
+    assert!(!lookup.asked_for(seed));
+    host.send(json!({"type":"network.change"}));
+    lookup.published(seed, &relay).await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn an_unavailable_lookup_uses_only_listed_relays_with_or_without_a_saved_home() {
     let (_map, home, _first) = iroh::test_utils::run_relay_server().await.unwrap();
     let (_map, elsewhere, _second) = iroh::test_utils::run_relay_server().await.unwrap();
     let ingress = ingress().await;
     let mut lookup = lookup().await;
     lookup.url = "http://127.0.0.1:1/pkarr".to_owned();
-    for (seed, listed, answers) in [([23; 32], &home, true), ([24; 32], &elsewhere, false)] {
+    for (seed, listed, saved, answers) in [
+        ([23; 32], vec![&home], Some(&home), true),
+        ([24; 32], vec![&elsewhere], Some(&home), false),
+        ([95; 32], vec![&elsewhere, &home], None, true),
+    ] {
         let (_host, host_id) = host(&home, seed, &ingress).await;
         let (_client, _, origin) = lookup
-            .dial(&elsewhere, &host_id, &[listed], true, Some(&home))
+            .dial(&elsewhere, &host_id, &listed, true, saved)
             .await;
         let response = exchange(&origin, "GET /api/x HTTP/1.1\r\nHost: {host}\r\n\r\n").await;
         assert_eq!(
@@ -797,6 +844,7 @@ async fn an_offline_host_answers_503_and_says_why() {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn pairing_words_hand_over_the_payload_once() {
+    let lookup = lookup().await;
     let (_map, relay, _server) = iroh::test_utils::run_relay_server().await.unwrap();
     let ingress = ingress().await;
     let (mut host, _) = host(&relay, [15; 32], &ingress).await;

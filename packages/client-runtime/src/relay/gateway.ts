@@ -40,6 +40,9 @@ export class RelayGateway extends Context.Service<
     readonly release: (address: string) => Promise<void>;
     readonly path: (address: string) => RelayPath | undefined;
     readonly subscribe: (listener: () => void) => () => void;
+    readonly watchRecords?: (addresses: readonly string[]) => {
+      readonly changed: Effect.Effect<null>;
+    };
     readonly fetch: typeof globalThis.fetch;
   }
 >()("@supaterm/client-runtime/relay/gateway/RelayGateway") {}
@@ -47,6 +50,7 @@ export class RelayGateway extends Context.Service<
 interface OwnedEndpoint {
   readonly irohRelayUrls: IrohRelayUrls | undefined;
   readonly endpoint: Promise<RelayClientEndpoint>;
+  recordVersion: number;
   retained: boolean;
   leases: number;
 }
@@ -68,6 +72,8 @@ export function layer(input: {
       const closing = new Map<string, Promise<void>>();
       const transports = new Map<string, RelayPath>();
       const listeners = new Set<() => void>();
+      const records = new Set<(identity: string) => void>();
+      let recordVersion = 0;
       let disposed = false;
       const key = canonicalRelayAddress;
       const setTransport = (identity: string, path: RelayPath | undefined) => {
@@ -106,6 +112,7 @@ export function layer(input: {
         if (existing) void release(identity);
         const created: OwnedEndpoint = {
           irohRelayUrls,
+          recordVersion: 0,
           retained: false,
           leases: 0,
           endpoint: Promise.resolve(closing.get(identity)).then(() => {
@@ -113,8 +120,12 @@ export function layer(input: {
               throw new Error("Relay gateway closed");
             return input.open(
               identity,
-              (path) => {
-                if (endpoints.get(identity) === created) setTransport(identity, path);
+              (path, recordUpdated) => {
+                if (endpoints.get(identity) !== created) return;
+                if (recordUpdated) {
+                  created.recordVersion = ++recordVersion;
+                  for (const listener of records) listener(identity);
+                } else setTransport(identity, path);
               },
               () => irohRoutes.get(identity),
             );
@@ -189,6 +200,25 @@ export function layer(input: {
         path: (address) => {
           const identity = key(address);
           return identity ? transports.get(identity) : undefined;
+        },
+        watchRecords: (addresses) => {
+          const since = recordVersion;
+          const changed = Effect.callback<null>((resume) => {
+            if (addresses.some((address) => (endpoints.get(address)?.recordVersion ?? 0) > since)) {
+              resume(Effect.succeed(null));
+              return;
+            }
+            const listener = (identity: string) => {
+              if (!addresses.includes(identity)) return;
+              records.delete(listener);
+              resume(Effect.succeed(null));
+            };
+            records.add(listener);
+            return Effect.sync(() => {
+              records.delete(listener);
+            });
+          });
+          return { changed };
         },
         subscribe: (listener) => {
           listeners.add(listener);

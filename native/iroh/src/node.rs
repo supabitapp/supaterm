@@ -1,22 +1,17 @@
 use std::{
-    collections::{HashMap, HashSet},
+    collections::HashSet,
     net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr},
-    sync::{Arc, LazyLock},
+    sync::Arc,
     time::Duration,
 };
 
 use futures_lite::StreamExt;
 use iroh::{
     Endpoint, EndpointAddr, EndpointId, RelayConfig, RelayMode, RelayUrl, SecretKey, TransportAddr,
-    address_lookup::{
-        AddrFilter, AddressLookup, AddressLookupBuilder, AddressLookupBuilderError, EndpointInfo,
-        Error as LookupError, Item, PkarrPublisher, PkarrRelayClient,
-    },
     endpoint::{Connection, IdleTimeout, Path, QuicTransportConfig, VarInt, presets},
 };
-use n0_future::boxed::BoxStream;
 use thiserror::Error;
-use tokio::sync::{Mutex, Notify};
+use tokio::sync::Mutex;
 use url::Url;
 
 use crate::protocol::Via;
@@ -40,7 +35,6 @@ const MAX_STREAMS: u32 = 256;
 const MAX_STREAMS_PER_GUEST: u32 = 32;
 const KEEP_ALIVE: Duration = Duration::from_secs(15);
 const IDLE_TIMEOUT: Duration = Duration::from_secs(45);
-const LOOKUP_TIMEOUT: Duration = Duration::from_secs(2);
 
 #[derive(Debug, Error)]
 pub enum NodeError {
@@ -102,7 +96,15 @@ pub fn parse_endpoint_id(value: &str) -> Result<EndpointId, NodeError> {
 }
 
 pub fn parse_lookup_url(value: &str) -> Result<Url, NodeError> {
-    value.parse().map_err(|_| NodeError::InvalidLookupUrl)
+    let mut url = Url::parse(value).map_err(|_| NodeError::InvalidLookupUrl)?;
+    let scheme = match url.scheme() {
+        "ws" | "http" => "ws",
+        "wss" | "https" => "wss",
+        _ => return Err(NodeError::InvalidLookupUrl),
+    };
+    url.set_scheme(scheme)
+        .map_err(|_| NodeError::InvalidLookupUrl)?;
+    Ok(url)
 }
 
 pub fn parse_secret_key(value: &str) -> Result<SecretKey, NodeError> {
@@ -116,14 +118,6 @@ fn relay_config(relay: RelayUrl) -> RelayConfig {
 }
 
 type Listed = Arc<Mutex<HashSet<RelayUrl>>>;
-/// The hosts to look up, each with who to tell when a lookup finds it elsewhere.
-type DialedById = Arc<std::sync::Mutex<HashMap<EndpointId, Arc<Notify>>>>;
-
-/// The relay each host was last found on. A phone ends its transport while it is in
-/// the background, so this outlives the endpoint that asked.
-static FOUND: LazyLock<std::sync::Mutex<HashMap<EndpointId, EndpointInfo>>> =
-    LazyLock::new(Default::default);
-
 /// A client endpoint. iroh sends a relay its token only when the relay is in the
 /// endpoint's own list, and a dial can name one that is not, so `addr` lists it
 /// first. Listing a relay makes iroh measure the network again, so it is done once.
@@ -131,99 +125,11 @@ static FOUND: LazyLock<std::sync::Mutex<HashMap<EndpointId, EndpointInfo>>> =
 pub struct Dialer {
     pub endpoint: Endpoint,
     listed: Listed,
-    by_id: DialedById,
-}
-
-/// iroh looks a peer up on every dial that has no path yet. Only hosts dialed by ID
-/// are looked up, a slow answer is abandoned, and a relay this client does not list
-/// is refused, since it would get no token. A host found before is dialed where it was
-/// while the lookup says whether it moved.
-#[derive(Debug)]
-struct HostLookup {
-    url: Url,
-    listed: Listed,
-    by_id: DialedById,
-}
-
-#[derive(Debug)]
-struct HostResolver {
-    client: PkarrRelayClient,
-    listed: Listed,
-    by_id: DialedById,
-}
-
-impl AddressLookupBuilder for HostLookup {
-    fn into_address_lookup(
-        self,
-        endpoint: &Endpoint,
-    ) -> Result<impl AddressLookup, AddressLookupBuilderError> {
-        let dns = endpoint.dns_resolver()?.clone();
-        Ok(HostResolver {
-            client: PkarrRelayClient::new(self.url, endpoint.tls_config().clone(), dns),
-            listed: self.listed,
-            by_id: self.by_id,
-        })
-    }
-}
-
-fn lookup_failed(error: std::io::Error) -> LookupError {
-    LookupError::from_err_any("supaterm", error)
-}
-
-async fn on_listed_relays(info: EndpointInfo, listed: Listed) -> Result<Item, LookupError> {
-    let listed = listed.lock().await;
-    if info.relay_urls().all(|relay| listed.contains(relay)) {
-        Ok(Item::new(info, "supaterm", None))
-    } else {
-        Err(lookup_failed(std::io::Error::other(
-            "the record names an unlisted relay",
-        )))
-    }
-}
-
-async fn look_up(
-    client: PkarrRelayClient,
-    id: EndpointId,
-    listed: Listed,
-    moved: Arc<Notify>,
-) -> Result<Item, LookupError> {
-    let packet = tokio::time::timeout(LOOKUP_TIMEOUT, client.resolve(id))
-        .await
-        .map_err(|_| lookup_failed(std::io::ErrorKind::TimedOut.into()))?
-        .map_err(|error| lookup_failed(std::io::Error::other(error)))?;
-    let info = EndpointInfo::from_pkarr_signed_packet(&packet)
-        .map_err(|error| lookup_failed(std::io::Error::other(error)))?;
-    let item = on_listed_relays(info.clone(), listed).await?;
-    if let Ok(mut found) = FOUND.lock()
-        && let Some(before) = found.insert(id, info.clone())
-        && !before.relay_urls().eq(info.relay_urls())
-    {
-        moved.notify_waiters();
-    }
-    Ok(item)
-}
-
-impl AddressLookup for HostResolver {
-    fn resolve(&self, id: EndpointId) -> Option<BoxStream<Result<Item, LookupError>>> {
-        let moved = self.by_id.lock().ok()?.get(&id)?.clone();
-        let looked_up = n0_future::stream::once_future(look_up(
-            self.client.clone(),
-            id,
-            self.listed.clone(),
-            moved,
-        ));
-        Some(match FOUND.lock().ok()?.get(&id).cloned() {
-            Some(info) => {
-                let before = on_listed_relays(info, self.listed.clone());
-                Box::pin(n0_future::stream::once_future(before).chain(looked_up))
-            }
-            None => Box::pin(looked_up),
-        })
-    }
+    pub lookup: Option<crate::pkarr::Client>,
 }
 
 impl Dialer {
-    async fn list(&self, relays: &Relays) {
+    pub async fn list(&self, relays: &Relays) {
         let mut listed = self.listed.lock().await;
         for relay in relays.iter() {
             if listed.insert(relay.clone()) {
@@ -237,36 +143,8 @@ impl Dialer {
     /// A saved address that no longer parses is left out. A relay still finds the host.
     pub async fn addr(&self, id: EndpointId, relays: &Relays, direct: &[String]) -> EndpointAddr {
         self.list(relays).await;
-        if let Ok(mut dialed) = self.by_id.lock() {
-            dialed.remove(&id);
-        }
         let relays = relays.iter().cloned().map(TransportAddr::Relay);
         EndpointAddr::from_parts(id, relays.chain(direct_addrs(direct)))
-    }
-
-    /// Names neither relays nor saved addresses: the host's record gives its home relay.
-    /// Naming other relays sends the dial to each, and a saved address that no longer
-    /// answers holds the relay path back by about a second.
-    ///
-    /// `home` is where the host last said it was, which outranks an older lookup and is
-    /// all there is after a restart. The notice comes when a lookup finds the host elsewhere.
-    pub async fn addr_by_id(
-        &self,
-        id: EndpointId,
-        relays: &Relays,
-        home: Option<RelayUrl>,
-    ) -> (EndpointAddr, Arc<Notify>) {
-        self.list(relays).await;
-        if let Some(home) = home
-            && let Ok(mut found) = FOUND.lock()
-        {
-            found.insert(id, EndpointInfo::new(id).with_relay_url(home));
-        }
-        let moved = match self.by_id.lock() {
-            Ok(mut dialed) => dialed.entry(id).or_default().clone(),
-            Err(_) => Arc::default(),
-        };
-        (EndpointAddr::new(id), moved)
     }
 }
 
@@ -307,24 +185,15 @@ fn builder(relays: impl IntoIterator<Item = RelayUrl>) -> iroh::endpoint::Builde
 
 pub async fn bind_client(relays: &[RelayUrl], lookup: Option<Url>) -> Result<Dialer, NodeError> {
     let listed: Listed = Arc::new(Mutex::new(relays.iter().cloned().collect()));
-    let by_id = DialedById::default();
     let client = builder(relays.iter().cloned());
-    let client = match lookup {
-        Some(url) => client.address_lookup(HostLookup {
-            url,
-            listed: listed.clone(),
-            by_id: by_id.clone(),
-        }),
-        None => client,
-    };
     let endpoint = client
         .bind()
         .await
         .map_err(|e| NodeError::Bind(e.to_string()))?;
     Ok(Dialer {
+        lookup: lookup.map(|url| crate::pkarr::Client::new(&endpoint, url)),
         endpoint,
         listed,
-        by_id,
     })
 }
 
@@ -343,17 +212,11 @@ pub async fn bind_host(
     secret: SecretKey,
     alpns: Vec<Vec<u8>>,
     port: Option<u16>,
-    lookup: Option<Url>,
 ) -> Result<Endpoint, NodeError> {
     let base = || {
-        let host = builder(relays.iter().cloned())
+        builder(relays.iter().cloned())
             .secret_key(secret.clone())
-            .alpns(alpns.clone());
-        match lookup.clone() {
-            Some(url) => host
-                .address_lookup(PkarrPublisher::builder(url).addr_filter(AddrFilter::relay_only())),
-            None => host,
-        }
+            .alpns(alpns.clone())
     };
     // Windows shows a firewall prompt for a UDP socket bound to a chosen port and
     // none for one the system picks. It blocks unsolicited packets either way
@@ -378,25 +241,15 @@ pub async fn bind_host(
 
 /// The endpoint guest links name. Anyone holding a link can dial it, so it has no IP
 /// transport: there is no address of the host for iroh to send them.
-pub async fn bind_share(
-    relays: &Relays,
-    secret: SecretKey,
-    lookup: Option<Url>,
-) -> Result<Endpoint, NodeError> {
-    let share = builder(relays.iter().cloned())
+pub async fn bind_share(relays: &Relays, secret: SecretKey) -> Result<Endpoint, NodeError> {
+    builder(relays.iter().cloned())
         .transport_config(transport(MAX_STREAMS_PER_GUEST))
         .clear_ip_transports()
         .secret_key(secret)
-        .alpns(vec![GUEST_ALPN.to_vec()]);
-    match lookup {
-        Some(url) => {
-            share.address_lookup(PkarrPublisher::builder(url).addr_filter(AddrFilter::relay_only()))
-        }
-        None => share,
-    }
-    .bind()
-    .await
-    .map_err(|e| NodeError::Bind(e.to_string()))
+        .alpns(vec![GUEST_ALPN.to_vec()])
+        .bind()
+        .await
+        .map_err(|e| NodeError::Bind(e.to_string()))
 }
 
 pub type PathListener = Arc<dyn Fn(Option<Via>, Option<IpAddr>) + Send + Sync>;

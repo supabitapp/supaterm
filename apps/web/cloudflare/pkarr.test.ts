@@ -27,14 +27,6 @@ const USED = hex(
 function relay(limits: { readonly writes?: boolean; readonly reads?: boolean } = {}) {
   const values = new Map<string, Uint8Array<ArrayBuffer>>();
   let alarm: number | undefined;
-  const record = new PkarrRecord({
-    storage: {
-      get: async (key) => values.get(key),
-      put: async (key, value) => void values.set(key, value),
-      deleteAll: async () => values.clear(),
-      setAlarm: async (time) => void (alarm = time),
-    },
-  });
   const limited: Array<string> = [];
   const limiter = (allowed: boolean | undefined) => ({
     limit: async ({ key }: { key: string }) => {
@@ -42,6 +34,32 @@ function relay(limits: { readonly writes?: boolean; readonly reads?: boolean } =
       return { success: allowed ?? true };
     },
   });
+  const watcher = {
+    send: vi.fn(),
+    close: vi.fn(),
+    readyState: WebSocket.OPEN,
+    serializeAttachment: () => {},
+    deserializeAttachment: () => null,
+  };
+  const publisher = {
+    ...watcher,
+    send: vi.fn(),
+    close: vi.fn(),
+    deserializeAttachment: () => ({ name: NAME, client: "203.0.113.7" }),
+  };
+  const record = new PkarrRecord(
+    {
+      getWebSockets: (tag) => (tag === "watch" ? [watcher] : []),
+      acceptWebSocket: () => {},
+      storage: {
+        get: async (key) => values.get(key),
+        put: async (key, value) => void values.set(key, value),
+        deleteAll: async () => values.clear(),
+        setAlarm: async (time) => void (alarm = time),
+      },
+    },
+    { WRITES: limiter(limits.writes) },
+  );
   const env = {
     RECORDS: { getByName: () => record },
     WRITES: limiter(limits.writes),
@@ -68,10 +86,46 @@ function relay(limits: { readonly writes?: boolean; readonly reads?: boolean } =
     const response = await call("GET", NAME);
     return response.ok ? new Uint8Array(await response.arrayBuffer()) : response.status;
   };
-  return { call, read, limited, alarm: () => alarm, expire: () => record.alarm() };
+  return {
+    call,
+    read,
+    limited,
+    record,
+    publisher,
+    watcher,
+    alarm: () => alarm,
+    expire: () => record.alarm(),
+  };
 }
 
 describe("pkarr relay", () => {
+  it("shares one record across transports and acknowledges retries without notifying twice", async () => {
+    const { call, read, record, publisher, watcher, expire } = relay();
+    await call("PUT", NAME, WAITING);
+    await record.webSocketMessage(publisher, USED.buffer);
+    await record.webSocketMessage(publisher, USED.buffer);
+    await record.webSocketMessage(publisher, WAITING.buffer);
+    expect(publisher.send.mock.calls).toEqual([["stored"], ["stored"], ["stale"]]);
+    expect(await read()).toEqual(USED);
+    await expire();
+    expect(watcher.send.mock.calls).toEqual([[WAITING], [USED], ["missing"]]);
+  });
+
+  it("refuses writes from watchers, forged packets, and rate-limited publishers", async () => {
+    const { record, publisher, watcher, read } = relay();
+    await record.webSocketMessage(watcher, WAITING.buffer);
+    expect(watcher.close).toHaveBeenCalledWith(1008, "invalid publish");
+    const tampered = WAITING.slice();
+    tampered[0]! ^= 1;
+    await record.webSocketMessage(publisher, tampered.buffer);
+    expect(publisher.close).toHaveBeenCalledWith(1008, "invalid signature");
+    expect(await read()).toBe(404);
+    const refused = relay({ writes: false });
+    await refused.record.webSocketMessage(refused.publisher, WAITING.buffer);
+    expect(refused.publisher.close).toHaveBeenCalledWith(1008, "rate limited");
+    expect(refused.limited).toEqual(["203.0.113.7"]);
+  });
+
   it("stores a record iroh signed and hands it back unchanged", async () => {
     const { call, read } = relay();
     expect(await read()).toBe(404);

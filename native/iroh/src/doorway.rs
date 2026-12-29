@@ -7,7 +7,7 @@ use std::{
 use bytes::Bytes;
 use iroh::{
     Endpoint, EndpointAddr,
-    endpoint::{ConnectError, Connection, RecvStream, SendStream},
+    endpoint::{Connection, RecvStream, SendStream},
 };
 use n0_future::{FuturesUnordered, StreamExt};
 use tokio::{
@@ -18,6 +18,7 @@ use tokio::{
 };
 
 use crate::{
+    discovery::{self, Lookup, Record, Watch},
     guard::HostGuard,
     node::{PathListener, TUNNEL_ALPN, watch_path},
     protocol::Via,
@@ -111,6 +112,7 @@ impl Live {
 struct Session {
     live: Option<(Arc<Live>, JoinHandle<()>)>,
     failed: Option<(Failure, Instant)>,
+    watch: Option<Watch>,
 }
 
 /// Where a host is dialed. `nearby` holds its saved addresses, for when neither the lookup
@@ -120,13 +122,13 @@ struct Session {
 pub struct Target {
     pub addr: EndpointAddr,
     pub nearby: Option<EndpointAddr>,
-    /// Told when a lookup finds a host away from where it was dialed.
-    pub moved: Arc<Notify>,
+    pub lookup: Option<Lookup>,
 }
 
 struct Shared {
     endpoint: Endpoint,
     target: StdMutex<Target>,
+    reset: Arc<Notify>,
     authority: String,
     session: Mutex<Session>,
     on_path: PathListener,
@@ -167,6 +169,7 @@ impl Doorway {
     /// The connection may have died with the old network or while the app was suspended,
     /// so it is doubted until the host acknowledges a datagram. The host reads none.
     pub fn network_changed(&self) {
+        self.shared.reset.notify_waiters();
         if let Ok(session) = self.shared.session.try_lock()
             && let Some((live, _)) = &session.live
             && live.conn.send_datagram(Bytes::from_static(&[0])).is_ok()
@@ -191,6 +194,7 @@ pub async fn open(
     let shared = Arc::new(Shared {
         endpoint,
         target: StdMutex::new(target),
+        reset: Arc::default(),
         authority: authority.clone(),
         session: Mutex::new(Session::default()),
         on_path: Arc::new(on_path),
@@ -223,34 +227,69 @@ pub async fn open(
 }
 
 impl Shared {
-    async fn dial(&self, target: Target) -> Result<Connection, ConnectError> {
-        let connect = |addr: &EndpointAddr| self.endpoint.connect(addr.clone(), TUNNEL_ALPN);
+    async fn dial(&self, target: Target, mut watch: Option<&mut Watch>) -> Option<Connection> {
+        let id = target.addr.id;
+        let connect = |addr| self.endpoint.connect(addr, TUNNEL_ALPN);
         let mut attempts = FuturesUnordered::new();
-        attempts.push(connect(&target.addr));
-        let mut nearby = target.nearby.as_ref();
+        let mut nearby = target.nearby;
+        let mut current = target.addr;
+        let mut record = watch.as_mut().map(|w| w.record.borrow_and_update().clone());
+        if let Some(Record::Home(url)) = &record {
+            current = EndpointAddr::new(id).with_relay_url(url.clone());
+        }
+        if !current.is_empty() {
+            attempts.push(connect(current.clone()));
+        }
+        let mut probes = FuturesUnordered::new();
+        let mut probed = false;
+        let mut pending = matches!(record, Some(Record::Pending));
+        let mut received_snapshot = matches!(record, Some(Record::Home(_) | Record::Missing));
         let wait = tokio::time::sleep(NEARBY_AFTER);
-        let moved = target.moved.notified();
-        tokio::pin!(wait, moved);
-        let mut following = true;
+        tokio::pin!(wait);
         loop {
-            tokio::select! {
-                Some(dialed) = attempts.next() => match dialed {
-                    Ok(conn) => return Ok(conn),
-                    Err(error) if attempts.is_empty() => match nearby.take() {
-                        Some(addr) => attempts.push(connect(addr)),
-                        None => return Err(error),
-                    },
-                    Err(_) => {}
-                },
-                () = &mut wait, if nearby.is_some() => {
-                    if let Some(addr) = nearby.take() {
-                        attempts.push(connect(addr));
-                    }
+            if matches!(record.take(), Some(Record::Unavailable))
+                && !probed
+                && current.is_empty()
+                && let Some(w) = &watch
+            {
+                probes.push(discovery::find_relay(id, w.relays.clone()));
+                probed = true;
+            }
+            if attempts.is_empty() && probes.is_empty() && !pending {
+                if let Some(addr) = nearby.take() {
+                    attempts.push(connect(addr));
+                } else {
+                    return None;
                 }
-                // QUIC waits a second before it resends to where the host is now.
-                () = &mut moved, if following => {
-                    following = false;
-                    attempts.push(connect(&target.addr));
+            }
+            tokio::select! {
+                Some(dialed) = attempts.next(), if !attempts.is_empty() => {
+                    if let Ok(conn) = dialed { return Some(conn); }
+                }
+                Some(found) = probes.next(), if !probes.is_empty() => {
+                    if let Some(addr) = found { attempts.push(connect(addr)); }
+                }
+                () = &mut wait, if nearby.is_some() => {
+                    if let Some(addr) = nearby.take() { attempts.push(connect(addr)); }
+                }
+                fresh = async {
+                    let w = watch.as_mut()?;
+                    w.record.changed().await.ok()?;
+                    Some(w.record.borrow_and_update().clone())
+                }, if watch.is_some() => {
+                    pending = false;
+                    match fresh? {
+                        Record::Home(url) => {
+                            let next = EndpointAddr::new(id).with_relay_url(url);
+                            if (current != next || received_snapshot) && attempts.len() < 4 {
+                                attempts.push(connect(next.clone()));
+                            }
+                            current = next;
+                            received_snapshot = true;
+                        }
+                        Record::Missing => received_snapshot = true,
+                        state => record = Some(state),
+                    }
                 }
             }
         }
@@ -268,28 +307,48 @@ impl Shared {
                 return Ok(live.clone());
             }
         }
-        if let Some((failure, at)) = session.failed {
-            if at.elapsed() < FAILURE_MEMORY {
-                return Err(failure);
-            }
-            session.failed = None;
-        }
         let Ok(target) = self.target.lock().map(|target| target.clone()) else {
             return Err(Failure::HostOffline);
         };
-        let dial = tokio::time::timeout(CONNECT_TIMEOUT, self.dial(target));
-        let dialed = match &session.live {
+        let Session {
+            live,
+            watch,
+            failed,
+        } = &mut *session;
+        if let Some(lookup) = target.lookup.clone() {
+            if watch
+                .as_ref()
+                .is_none_or(|w| w.id != target.addr.id || w.relays != lookup.relays)
+            {
+                *watch = Some(lookup.start(target.addr.id, self.reset.clone()));
+            }
+        } else {
+            *watch = None;
+        }
+        if let Some((failure, at)) = *failed {
+            let fresh = watch.as_ref().is_some_and(|w| {
+                w.record.has_changed().unwrap_or(false)
+                    && matches!(*w.record.borrow(), Record::Home(_))
+            });
+            if !fresh && at.elapsed() < FAILURE_MEMORY {
+                return Err(failure);
+            }
+            *failed = None;
+        }
+        let dial = tokio::time::timeout(CONNECT_TIMEOUT, self.dial(target, watch.as_mut()));
+        let dialed = match live {
             Some((quiet, _)) => tokio::select! {
                 dialed = async {
                     tokio::time::sleep(ANSWER_HEAD_START).await;
                     dial.await
                 } => dialed,
-                () = quiet.answered() => return Ok(quiet.clone()),
+                () = quiet.answered() => { *watch=None; return Ok(quiet.clone()); },
             },
             None => dial.await,
         };
         match dialed {
-            Ok(Ok(conn)) => {
+            Ok(Some(conn)) => {
+                session.watch = None;
                 if let Some((_, watcher)) = session.live.take() {
                     watcher.abort();
                 }
@@ -305,7 +364,10 @@ impl Shared {
                 // A fresh endpoint may still be choosing its relay, so give it a
                 // moment before blaming the network for a host that is offline.
                 let online = tokio::time::timeout(ONLINE_GRACE, self.endpoint.online());
-                let failure = if online.await.is_ok() {
+                let missing = watch
+                    .as_ref()
+                    .is_some_and(|w| *w.record.borrow() == Record::Missing);
+                let failure = if missing || online.await.is_ok() {
                     Failure::HostOffline
                 } else {
                     Failure::RelayUnreachable

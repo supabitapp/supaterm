@@ -13,7 +13,7 @@ export type RelayVia = "relay" | "direct";
 export type RelayPath =
   | { readonly via: "direct"; readonly peerIp?: string }
   | { readonly via: "relay"; readonly peerIp?: never };
-export type RelayReport = (path: RelayPath | undefined) => void;
+export type RelayReport = (path: RelayPath | undefined, recordUpdated?: true) => void;
 
 export function relayPath(via: RelayVia | undefined, peerIp?: string): RelayPath | undefined {
   if (!via) return undefined;
@@ -112,8 +112,12 @@ export function createLoopbackRelayPool(input: {
               throw new Error("Relay endpoint was closed before preparation");
             return input.open(
               identity,
-              (next) => {
+              (next, recordUpdated) => {
                 if (created.closing || endpoints.get(key) !== created) return;
+                if (recordUpdated) {
+                  for (const lease of created.owners.values()) lease.onVia?.(created.path, true);
+                  return;
+                }
                 if (sameRelayPath(created.path, next)) return;
                 created.path = next;
                 for (const lease of created.owners.values()) lease.onVia?.(next);
