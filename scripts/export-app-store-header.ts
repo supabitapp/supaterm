@@ -1,3 +1,4 @@
+// oxlint-disable effecttsgo/node-builtin-import -- Host-side export embeds the headline font in a local browser page.
 import * as NodeFSP from "node:fs/promises";
 import * as NodeURL from "node:url";
 
