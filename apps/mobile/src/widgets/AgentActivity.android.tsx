@@ -41,10 +41,18 @@ export function AgentActivity(
     approval: palette?.warning,
     user_input: palette?.question,
     failed: palette?.danger,
+    completed: palette?.success,
   };
   const now = Date.now();
-  const rows = (props.rows ?? []).filter(
-    (row) => row.status !== "failed" || row.at + 900_000 > now,
+  const stale = now >= (props.checkedAt ?? 0) + 600_000;
+  const rows = (props.rows ?? []).flatMap((row) =>
+    (row.status === "completed" || row.status === "failed") && row.at + 900_000 <= now
+      ? []
+      : [
+          stale && (row.status === "working" || row.status === "starting")
+            ? { ...row, status: "stale" as const, label: props.stale ?? row.label }
+            : row,
+        ],
   );
   const headline = (props.headlines ?? []).filter(({ from }) => from <= now).pop();
   const limit = Math.max(1, Math.min(5, Math.floor(((environment.height ?? 180) - 56) / 22)));
@@ -73,7 +81,7 @@ export function AgentActivity(
             </Text>
             <Image
               source={{
-                uri: `supaterm_widget_status_${row.status}`,
+                uri: `supaterm_widget_status_${row.status === "starting" ? "working" : row.status}`,
               }}
               tint={tints[row.status] ?? muted}
               contentDescription={row.label}

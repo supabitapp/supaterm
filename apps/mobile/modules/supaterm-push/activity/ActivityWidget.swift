@@ -11,6 +11,7 @@ private struct StatusStyle {
     case "stale": return "icloud.slash"
     case "approval": return "exclamationmark.shield"
     case "user_input": return "questionmark.circle"
+    case "completed": return "checkmark.circle"
     case "failed": return "exclamationmark.circle"
     default: return "circle.dashed"
     }
@@ -21,6 +22,7 @@ private struct StatusStyle {
       switch status {
       case "approval": return UIColor(hex: dark ? 0xffb900 : 0x973c00)
       case "user_input": return UIColor(hex: dark ? 0xa3b3ff : 0x4f39f6)
+      case "completed": return UIColor(hex: dark ? 0x00d492 : 0x007a55)
       case "failed": return UIColor(hex: dark ? 0xff6467 : 0xc10007)
       default: return .secondaryLabel
       }
@@ -41,15 +43,25 @@ private struct Item: Identifiable, Equatable {
   let metadata: [String: String]
   let at: Int
   let asOf: Date?
+  var priority: Int {
+    switch row.status {
+    case "approval", "user_input": return 0
+    case "failed": return 1
+    case "completed": return 2
+    default: return 3
+    }
+  }
+  var outdated: Bool { asOf != nil && (row.status == "working" || row.status == "starting") }
   var id: String { (metadata["environmentId"] ?? "") + "/" + row.threadId }
   var label: String {
-    metadata["short_" + row.status] ?? metadata[row.status] ?? "Supaterm"
+    if outdated { return metadata["short_stale"] ?? "Out of date" }
+    return metadata["short_" + row.status] ?? metadata[row.status] ?? "Supaterm"
   }
   var url: URL? {
     guard let scheme = metadata["scheme"], let environment = metadata["environmentId"] else { return nil }
     return URL(string: "\(scheme)://threads")?.appending(path: environment).appending(path: row.threadId)
   }
-  var style: StatusStyle { StatusStyle(status: row.status) }
+  var style: StatusStyle { StatusStyle(status: outdated ? "stale" : row.status) }
 }
 
 private struct Summary: Equatable {
@@ -58,7 +70,6 @@ private struct Summary: Equatable {
   let running: [Count]
   let headlines: [Headline]
   let starting: Bool
-  let idle: Bool
   let more: Bool
   let labels: [String: String]
 
@@ -100,25 +111,42 @@ private struct Summary: Equatable {
   init(_ context: ActivityViewContext<PushActivity>, now: Date = Date()) {
     let sources = Self.sources(context, now: now)
     var rows: [Item] = []
-    var waiting = 0, working = 0, stale = 0, failed = 0
+    var waiting = 0, working = 0, stale = 0, completed = 0, failed = 0
+    let resultCutoff = Int(now.timeIntervalSince1970) - 15 * 60
     for source in sources {
       let snapshot = source.snapshot
       waiting += snapshot.waiting
       working += snapshot.working
       if source.asOf != nil { stale += snapshot.working }
-      failed += snapshot.failed
-      for row in snapshot.rows where StatusStyle(status: row.status).waits || row.status == "failed" {
-        rows.append(Item(row: row, metadata: source.metadata, at: (snapshot.at ?? 0) - (row.age ?? 0), asOf: source.asOf))
+      let staleAt = source.asOf == nil ? nil : snapshot.at
+      var expiredCompleted = 0, expiredFailed = 0
+      for row in snapshot.rows {
+        let at = (snapshot.at ?? 0) - (row.age ?? 0)
+        if staleAt != nil, at <= resultCutoff {
+          if row.status == "completed" {
+            expiredCompleted += 1
+            continue
+          }
+          if row.status == "failed" {
+            expiredFailed += 1
+            continue
+          }
+        }
+        rows.append(Item(row: row, metadata: source.metadata, at: at, asOf: source.asOf))
+      }
+      if (staleAt ?? .max) > resultCutoff {
+        completed += max(0, (snapshot.completed ?? 0) - expiredCompleted)
+        failed += max(0, snapshot.failed - expiredFailed)
       }
     }
-    items = rows.sorted { $0.style.waits == $1.style.waits ? $0.at > $1.at : $0.style.waits }
-    starting = !context.isStale && context.state.isStarting && sources.isEmpty
-    idle = sources.contains { $0.asOf == nil } && working + waiting + failed == 0
+    items = rows.sorted { $0.priority == $1.priority ? $0.at > $1.at : $0.priority < $1.priority }
+    starting = !context.isStale && context.state.isStarting && rows.isEmpty
     more = context.state.more == true
     labels = sources.first?.metadata ?? (try? ActivityRecord.all(channel: context.attributes.channel).first?.record.recipient.metadata) ?? [:]
     ready = [
       Count(status: items.first { $0.style.waits }?.row.status ?? "approval", value: waiting),
       Count(status: "failed", value: failed),
+      Count(status: "completed", value: completed),
     ].filter { $0.value > 0 }
     running = [
       Count(status: "working", value: working - stale),
@@ -126,6 +154,7 @@ private struct Summary: Equatable {
     ].filter { $0.value > 0 }
     headlines = [
       Headline(name: "attention", value: waiting + failed),
+      Headline(name: "ready", value: completed),
       Headline(name: "active", value: working),
     ].filter { $0.value > 0 }
   }
@@ -152,7 +181,7 @@ private struct Summary: Equatable {
 
   @ViewBuilder private func indicators(_ values: ArraySlice<Count>) -> some View {
     if values.isEmpty {
-      Image(systemName: idle ? "checkmark" : starting ? "cloud" : "icloud.slash").foregroundStyle(Color.secondary).accessibilityLabel(status)
+      Image(systemName: starting ? "cloud" : "icloud.slash").foregroundStyle(Color.secondary).accessibilityLabel(status)
     } else {
       ViewThatFits(in: .horizontal) {
         badges(values).fixedSize()
@@ -165,7 +194,6 @@ private struct Summary: Equatable {
   }
 
   var status: String {
-    if idle { return labels["idle"] ?? "Nothing needs attention" }
     if starting { return labels["starting"] ?? "Connecting" }
     return items.first?.label ?? labels["stale"] ?? "Agent status out of date"
   }
@@ -173,7 +201,7 @@ private struct Summary: Equatable {
   private func text(_ headline: Headline) -> String {
     if !more, let exact = labels[headline.name + String(headline.value)] { return exact }
     let value = String(headline.value) + (more ? "+" : "")
-    let fallbacks = ["attention": "waiting", "active": "working"]
+    let fallbacks = ["attention": "waiting", "ready": "short_completed", "active": "working"]
     let label = fallbacks[headline.name].flatMap { labels[$0] } ?? ""
     return "\(value) \(label)"
   }
@@ -247,7 +275,7 @@ private struct ActivityBanner: View {
       } else {
         summary.header
       }
-      if !summary.items.isEmpty { summary.rows(small ? 1 : 5) }
+      summary.rows(small ? 1 : 5)
     }.frame(maxWidth: .infinity, alignment: .leading)
       .padding(small ? 10 : 14)
       // Live Activities have no Transaction; keying only while dimmed keeps the system animation when bright.
@@ -279,9 +307,7 @@ private struct ActivityWidget: Widget {
           }
         }
         DynamicIslandExpandedRegion(.bottom) {
-          if !summary.items.isEmpty {
-            summary.rows(3).padding(.horizontal, 8).frame(maxWidth: .infinity, alignment: .leading)
-          }
+          summary.rows(3).padding(.horizontal, 8).frame(maxWidth: .infinity, alignment: .leading)
         }
       } compactLeading: {
         summary.mark

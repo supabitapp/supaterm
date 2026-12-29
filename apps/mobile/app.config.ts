@@ -262,7 +262,7 @@ const widgetsPlugin: NonNullable<ExpoConfig["plugins"]>[number] = [
       {
         name: "AgentActivity",
         displayName: "Agent activity",
-        description: "See approvals, questions, and failures.",
+        description: "Follow working threads and see which need you.",
         ios: {
           supportedFamilies: ["systemSmall", "systemMedium", "systemLarge", "accessoryRectangular"],
           initialLayout: "./src/widgets/AgentActivity.tsx",

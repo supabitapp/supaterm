@@ -34,7 +34,7 @@ import { getMessages, msg, part, plural, type M } from "gt-react-native";
 import { Platform } from "react-native";
 import { environmentCatalog } from "../../connection/catalog";
 import { connectionAtomRuntime } from "../../connection/runtime";
-import { activeAgents, needAttention, statusLabel } from "../../lib/agentCountCopy";
+import { activeAgents, agentsReady, needAttention, statusLabel } from "../../lib/agentCountCopy";
 import { logDiagnostic } from "../../lib/diagnosticLog";
 import { appAtomRegistry } from "../../state/atom-registry";
 
@@ -213,6 +213,7 @@ function pushMetadata(id: EnvironmentId, m: M) {
   const counts: Record<string, string> = {};
   for (let count = 1; count <= maxTranslatedCount; count++) {
     counts["active" + count] = m(activeAgents(count));
+    counts["ready" + count] = m(agentsReady(count));
     counts["attention" + count] = m(needAttention(count));
     counts["batch" + count] = updates(count);
   }
@@ -226,7 +227,7 @@ function pushMetadata(id: EnvironmentId, m: M) {
     short_user_input: statusLabel("user_input", m),
     short_completed: statusLabel("completed", m),
     short_failed: statusLabel("failed", m),
-    idle: m(needAttention(0)),
+    short_starting: statusLabel("starting", m),
     short_stale: m(msg("Out of date")),
     as_of: m(msg("As of")),
     starting: m(msg("Connecting")),
