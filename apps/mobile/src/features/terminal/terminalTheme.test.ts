@@ -23,13 +23,16 @@ describe("getMobileTerminalTheme", () => {
       cursorBackground: "#1d1e22",
     });
   });
-  it("applies the selected palette without replacing ANSI status colors", () => {
+  it("uses the selected theme for ANSI colors", () => {
     const standard = getMobileTerminalTheme("supaterm", "dark");
     const nord = getMobileTerminalTheme("nord", "dark");
 
     expect(nord.background).not.toBe(standard.background);
     expect(nord.cursorForeground).not.toBe(standard.cursorForeground);
-    expect(nord.palette).toEqual(standard.palette);
+    expect(nord.palette.red).not.toBe(standard.palette.red);
+    expect(nord.palette.red).toBe(
+      BUILT_IN_THEMES.find((theme) => theme.id === "nord")!.terminal!.dark!.ansi.red,
+    );
   });
 
   it("uses the canonical desktop terminal roles for built-in themes", () => {
@@ -50,8 +53,8 @@ describe("buildGhosttyThemeConfig", () => {
     expect(config).toContain("background = #1d1e22");
     expect(config).toContain("foreground = #dcdde2");
     expect(config).toContain("cursor-color = #e3e4e8");
-    expect(config).toContain("palette = 0=#141415");
-    expect(config).toContain("palette = 15=#c6c6c8");
+    expect(config).toContain("palette = 0=#25262b");
+    expect(config).toContain("palette = 15=#f4f5f8");
     expect(config.endsWith("\n")).toBe(true);
   });
 });

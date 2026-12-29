@@ -1,3 +1,5 @@
+import { ANSI_SLOTS, type AnsiColors } from "@supaterm/contracts/terminalPalette";
+import { resolveTerminalPalette } from "@supaterm/client-runtime/terminal-palette";
 import {
   getThemeColorsForMode,
   getThemeModes,
@@ -9,6 +11,7 @@ import {
   isThemeLabel,
   parseThemeCollection,
   parseThemeSyntax,
+  parseThemeTerminal,
 } from "@supaterm/shared/themeFile";
 import {
   THEME_BLACK_FOREGROUND,
@@ -35,6 +38,7 @@ import * as Schema from "effect/Schema";
 import * as Atom from "effect/reactivity/Atom";
 import {
   APP_THEME_VARIABLES,
+  STANDARD_TERMINAL,
   BUILT_IN_THEMES,
   RESERVED_THEME_IDS,
   THEME_COLOR_ROLES,
@@ -185,6 +189,7 @@ function parseStoredTheme(value: unknown): ThemeDefinition | null {
   if (value.variants !== undefined && variants === null) return null;
   const collection = parseThemeCollection(value.collection);
   const syntax = parseThemeSyntax(value.syntax);
+  const terminal = parseThemeTerminal(value.terminal);
 
   return {
     id: value.id,
@@ -193,6 +198,7 @@ function parseStoredTheme(value: unknown): ThemeDefinition | null {
     colors,
     ...(variants ? { variants } : {}),
     ...(syntax ? { syntax } : {}),
+    ...(terminal ? { terminal } : {}),
     ...(collection ? { collection } : {}),
     ...(value.managed === true ? { managed: true } : {}),
     ...(isThemeCss(value.css) && value.css.length > 0 ? { css: value.css } : {}),
@@ -322,6 +328,7 @@ export function environmentThemeDefinition(theme: EnvironmentTheme): ThemeDefini
     theme.variants === undefined
       ? { managed: true }
       : {}),
+    ...(theme.terminal ? { terminal: theme.terminal } : {}),
     ...(theme.css ? { css: theme.css } : {}),
   };
 }
@@ -707,6 +714,13 @@ export function getThemeColorVariable(role: ThemeColorRole): string {
   return APP_THEME_VARIABLES[role];
 }
 
+function applyTerminalPalette(root: HTMLElement, colors: ThemeColors, ansi?: AnsiColors) {
+  const palette = resolveTerminalPalette(colors, ansi);
+  for (const slot of ANSI_SLOTS) {
+    root.style.setProperty(`--terminal-ansi-${slot}`, palette[slot]);
+  }
+}
+
 export const THEME_PREVIEW_ID = "__preview";
 
 /**
@@ -717,6 +731,7 @@ export function applyThemeColorPreview(
   appearance: ThemeAppearance,
   syntax?: ThemeDefinition["syntax"],
   css?: string,
+  ansi?: AnsiColors,
 ): void {
   if (typeof document === "undefined") return;
   const root = document.documentElement;
@@ -728,6 +743,7 @@ export function applyThemeColorPreview(
     if (isThemeColor(value)) root.style.setProperty(APP_THEME_VARIABLES[role], value);
   }
   applyContextChipVariables(root, colors);
+  applyTerminalPalette(root, colors, ansi);
   applyThemeCss(css);
   // A draft has no published wallpaper, so the stored theme's must not show under it.
   notifyAppliedPalette(undefined);
@@ -749,14 +765,19 @@ export function applyThemePalette(theme: ThemePreference, appearance?: ThemeAppe
 
   // The standard palette uses the same role mapping as installed themes.
   root.dataset.themeId = palette ? palette.id : "__default";
-  const mode = appearance ?? getThemePreferenceMode(theme) ?? "light";
-  const colors = palette
-    ? (getThemeColorsForMode(palette, mode) ?? palette.colors)
-    : getStandardThemeColors(mode);
+  const preferred = appearance ?? getThemePreferenceMode(theme) ?? "light";
+  const variant = palette && getThemeColorsForMode(palette, preferred);
+  const mode = palette && !variant ? palette.appearance : preferred;
+  const colors = variant ?? palette?.colors ?? getStandardThemeColors(mode);
   for (const [role, value] of Object.entries(colors) as Array<[ThemeColorRole, string]>) {
     root.style.setProperty(APP_THEME_VARIABLES[role], value);
   }
   applyContextChipVariables(root, colors);
+  applyTerminalPalette(
+    root,
+    colors,
+    palette ? palette.terminal?.[mode]?.ansi : STANDARD_TERMINAL[mode].ansi,
+  );
 }
 
 export function resolveThemeAppearance(

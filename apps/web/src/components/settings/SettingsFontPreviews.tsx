@@ -10,7 +10,7 @@ import {
   type ComposerPromptEditorHandle,
 } from "../ComposerPromptEditorTiptap";
 import { EMPTY_COMPOSER_CONTEXT_RECORDS } from "../composerContextPresentation";
-import { terminalThemeFromApp } from "../ThreadTerminalDrawer";
+import { observeTerminalTheme, terminalThemeFromApp } from "../../terminal/ghostty/theme";
 import { useRenderedAppearance } from "../../hooks/useTheme";
 import { COMPOSER_PLACEHOLDER } from "../../composerPlaceholder";
 import { useDiffThemeName, type DiffThemeName } from "../../lib/diffRendering";
@@ -163,21 +163,11 @@ export function TerminalFontPreview({ family, size }: { family: string; size: nu
     });
   }, [surface, family, size]);
 
-  // Palette changes may preserve light/dark mode; re-read terminal tokens for every theme change.
-  // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- pushes theme tokens read from the DOM's computed styles into the Ghostty preview surface
-  useEffect(() => {
-    const mount = mountRef.current;
-    if (!mount || !surface) return;
-    surface.setTheme(terminalThemeFromApp(mount));
-    const observer = new MutationObserver(() => surface.setTheme(terminalThemeFromApp(mount)));
-    observer.observe(document.documentElement, { attributeFilter: ["class", "style"] });
-    return () => observer.disconnect();
-  }, [surface]);
-
   const mountSurface = (mount: HTMLDivElement) => {
     mountRef.current = mount;
     let cancelled = false;
     let created: GhosttyTerminalSurface | null = null;
+    let stopObserving: (() => void) | undefined;
     let lineLength = 0;
 
     const echo = (data: string) => {
@@ -221,12 +211,14 @@ export function TerminalFontPreview({ family, size }: { family: string; size: nu
         return;
       }
       created = next;
+      stopObserving = observeTerminalTheme(mount, next);
       next.write(TERMINAL_PREVIEW_TRANSCRIPT);
       setSurface(next);
     });
 
     return () => {
       cancelled = true;
+      stopObserving?.();
       created?.dispose();
       mountRef.current = null;
       setSurface(null);

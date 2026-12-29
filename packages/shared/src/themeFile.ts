@@ -1,3 +1,5 @@
+import { ThemeTerminal } from "@supaterm/contracts/terminalPalette";
+import * as Schema from "effect/Schema";
 import { THEME_CSS_MAX_LENGTH } from "@supaterm/contracts/themeLimits";
 import { mSource, msg } from "gt-i18n";
 import type { M } from "gt-i18n";
@@ -35,6 +37,7 @@ export type ThemeFile = Readonly<{
   collection?: ThemeCollection;
   managed?: boolean;
   css?: string;
+  terminal?: ThemeTerminal;
   syntax?: ThemeDefinition["syntax"];
 }>;
 
@@ -65,6 +68,20 @@ export function parseThemeCollection(value: unknown): ThemeCollection | undefine
     isThemeLabel(value.label)
     ? { id: value.id, label: value.label.trim() }
     : undefined;
+}
+
+const decodeTerminal = Schema.decodeUnknownOption(ThemeTerminal);
+
+export function parseThemeTerminal(value: unknown): ThemeTerminal | undefined {
+  if (value === undefined) return undefined;
+  const result = decodeTerminal(value);
+  if (result._tag === "None") return undefined;
+  const { light, dark } = result.value;
+  const terminal = {
+    ...(light && Object.keys(light.ansi).length ? { light } : {}),
+    ...(dark && Object.keys(dark.ansi).length ? { dark } : {}),
+  };
+  return terminal.light || terminal.dark ? terminal : undefined;
 }
 
 export function parseThemeSyntax(value: unknown): ThemeDefinition["syntax"] {
@@ -253,6 +270,7 @@ export function parseThemeFile(value: unknown, resolve: M = mSource): ThemeDefin
     }
   }
   const syntax = parseThemeSyntax(value.syntax);
+  const terminal = parseThemeTerminal(value.terminal);
 
   return {
     id,
@@ -261,6 +279,7 @@ export function parseThemeFile(value: unknown, resolve: M = mSource): ThemeDefin
     colors: { ...fallback, ...overrides },
     ...(Object.keys(variants).length > 0 ? { variants } : {}),
     ...(syntax ? { syntax } : {}),
+    ...(terminal ? { terminal } : {}),
     ...(collection ? { collection } : {}),
     ...(value.managed === true ? { managed: true } : {}),
     ...(value.css ? { css: value.css } : {}),
@@ -282,6 +301,7 @@ export function renameTheme(
       ...(theme.variants ? { variants: theme.variants } : {}),
       ...(theme.managed ? { managed: true } : {}),
       ...(theme.css ? { css: theme.css } : {}),
+      terminal: theme.terminal,
       ...(theme.syntax ? { syntax: theme.syntax } : {}),
     },
     resolve,
@@ -300,6 +320,7 @@ export function serializeThemeFile(theme: ThemeDefinition): string {
     ...(canonicalTheme.collection ? { collection: canonicalTheme.collection } : {}),
     ...(canonicalTheme.managed ? { managed: true } : {}),
     ...(canonicalTheme.css ? { css: canonicalTheme.css } : {}),
+    ...(canonicalTheme.terminal ? { terminal: canonicalTheme.terminal } : {}),
     ...(canonicalTheme.syntax ? { syntax: canonicalTheme.syntax } : {}),
   };
   return `${JSON.stringify(file, null, 2)}\n`;

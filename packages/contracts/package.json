@@ -79,6 +79,7 @@
     "./speech": "./src/speech.ts",
     "./supatermProjectFile": "./src/supatermProjectFile.ts",
     "./terminal": "./src/terminal.ts",
+    "./terminalPalette": "./src/terminalPalette.ts",
     "./themeLimits": "./src/themeLimits.ts",
     "./threadMetadataMcp": "./src/threadMetadataMcp.ts",
     "./threadPullRequest": "./src/threadPullRequest.ts",

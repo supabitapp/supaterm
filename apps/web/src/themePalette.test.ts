@@ -1,3 +1,4 @@
+import { resolveTerminalPalette } from "@supaterm/client-runtime/terminal-palette";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { BUILT_IN_THEME_IDS, BUILT_IN_THEMES } from "@supaterm/shared/themePalettes";
 
@@ -79,6 +80,38 @@ const DUAL_THEME = parseThemeFile({
 });
 
 describe("theme files", () => {
+  it.each(["light", "dark"] as const)(
+    "fills missing %s ANSI slots without changing the source",
+    (mode) => {
+      const colors = getStandardThemeColors(mode);
+      const overrides = { red: "#8c2345" };
+      const palette = resolveTerminalPalette(colors, overrides);
+      expect(Object.keys(palette)).toHaveLength(16);
+      expect(overrides).toEqual({ red: "#8c2345" });
+      expect(palette.red).toBe(overrides.red);
+      expect(palette.brightRed).not.toBe(palette.red);
+      expect(palette.brightBlue).not.toBe(palette.blue);
+      for (const [slot, hex] of Object.entries(palette)) {
+        if (slot === "red" || /black|white/i.test(slot)) continue;
+        expect(contrastRatio(hex, colors.terminalBackground), slot).toBeGreaterThanOrEqual(4.5);
+      }
+    },
+  );
+
+  it("provides complete ANSI palettes with readable chromatic colors in every built-in theme", () => {
+    for (const theme of BUILT_IN_THEMES) {
+      const ansi = theme.terminal?.[theme.appearance]?.ansi ?? {};
+      expect(Object.keys(ansi), theme.id).toHaveLength(16);
+      for (const [slot, hex] of Object.entries(ansi)) {
+        if (/black|white/i.test(slot)) continue;
+        expect(
+          contrastRatio(hex, theme.colors.terminalBackground),
+          theme.id + " " + slot,
+        ).toBeGreaterThanOrEqual(4.5);
+      }
+    }
+  });
+
   it("uses Graphite for the standard palette in both appearances", () => {
     expectThemeColors(getStandardThemeColors("light"), {
       canvas: "#ffffff",
@@ -107,7 +140,9 @@ describe("theme files", () => {
         },
       });
       applyThemePalette(appearance === "dark" ? "dracula" : "catppuccin-latte", appearance);
+      const red = variables.get("--terminal-ansi-red");
       applyThemePalette("system", appearance);
+      expect(variables.get("--terminal-ansi-red")).not.toBe(red);
       expect(dataset.themeId).toBe("__default");
       expect(variables.get("--app-theme-canvas")).toBe(getStandardThemeColors(appearance).canvas);
       expect(variables.get("--app-theme-message-action")).toBe(
@@ -300,9 +335,17 @@ describe("theme files", () => {
       variants: {
         dark: { canvas: "#101827", text: "#eef5ff" },
       },
+      terminal: {
+        light: { ansi: { red: "#991133", blue: "bad" } },
+        dark: { ansi: { brightRed: "#ff8899", unknown: "#000000" } },
+      },
       css: "[data-chat-header] { border-bottom: 1px solid red; }",
     });
 
+    expect(JSON.parse(serializeThemeFile(theme)).terminal).toEqual({
+      light: { ansi: { red: "#991133" } },
+      dark: { ansi: { brightRed: "#ff8899" } },
+    });
     expect(JSON.parse(serializeThemeFile(theme)).css).toBe(theme.css);
     expect(getThemeModes(theme)).toEqual(["light", "dark"]);
     expect(getThemeColorsForMode(theme, "dark")).toMatchObject({

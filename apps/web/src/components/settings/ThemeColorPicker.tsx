@@ -3,6 +3,7 @@ import { isThemeColor, themeColorToHex, type ThemeColorRole } from "../../themeP
 import { cn } from "../../lib/utils";
 import { hexToHsv, hsvToHex, type HsvColor } from "../../lib/color";
 import { ColorHueSlider, ColorSaturationValuePlane } from "../ui/color-picker";
+import { Button } from "../ui/button";
 import { Input } from "../ui/input";
 import { Popover, PopoverPopup, PopoverTrigger } from "../ui/popover";
 import { T, useGT, msg, useMessages, mSource } from "gt-react";
@@ -249,13 +250,14 @@ function ThemeColorPickerPanel({
   );
 }
 
-function ThemeColorPicker({
+export function ThemeColorPicker({
   label,
   value,
   onChange,
   onEditStart,
   onEditCancel,
   onInteract,
+  onReset,
 }: {
   label: string;
   value: string;
@@ -263,6 +265,7 @@ function ThemeColorPicker({
   onEditStart?: () => void;
   onEditCancel?: () => void;
   onInteract?: () => void;
+  onReset?: () => void;
 }) {
   const gt = useGT();
   const [committer] = useState(createFrameCommitter);
@@ -320,6 +323,20 @@ function ThemeColorPicker({
           }}
           value={value}
         />
+        {onReset ? (
+          <div className="border-t p-2">
+            <Button
+              variant="ghost"
+              size="xs"
+              onClick={() => {
+                committer.flush();
+                onReset();
+              }}
+            >
+              <T>Reset to automatic</T>
+            </Button>
+          </div>
+        ) : null}
       </PopoverPopup>
     </Popover>
   );

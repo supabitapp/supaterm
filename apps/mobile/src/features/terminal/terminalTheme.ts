@@ -1,3 +1,6 @@
+import { resolveTerminalPalette } from "@supaterm/client-runtime/terminal-palette";
+import { ANSI_SLOTS } from "@supaterm/contracts/terminalPalette";
+import { BUILT_IN_THEMES, STANDARD_TERMINAL } from "@supaterm/shared/themePalettes";
 import {
   getMobileThemeColors,
   getMobileThemeVariables,
@@ -14,97 +17,24 @@ export interface TerminalTheme {
   readonly border: string;
   readonly cursorForeground: string;
   readonly cursorBackground: string;
-  readonly palette: TerminalPalette;
-}
-
-type TerminalPalette = readonly [
-  string,
-  string,
-  string,
-  string,
-  string,
-  string,
-  string,
-  string,
-  string,
-  string,
-  string,
-  string,
-  string,
-  string,
-  string,
-  string,
-];
-
-const PIERRE_LIGHT_THEME: TerminalTheme = {
-  background: "#fcfcfc",
-  foreground: "#6C6C71",
-  mutedForeground: "#8E8E95",
-  border: "#eeeeef",
-  cursorForeground: "#009fff",
-  cursorBackground: "#fcfcfc",
-  palette: [
-    "#1F1F21",
-    "#ff2e3f",
-    "#0dbe4e",
-    "#ffca00",
-    "#009fff",
-    "#c635e4",
-    "#08c0ef",
-    "#c6c6c8",
-    "#1F1F21",
-    "#ff2e3f",
-    "#0dbe4e",
-    "#ffca00",
-    "#009fff",
-    "#c635e4",
-    "#08c0ef",
-    "#c6c6c8",
-  ],
-};
-
-const PIERRE_DARK_THEME: TerminalTheme = {
-  background: "#0a0a0a",
-  foreground: "#adadb1",
-  mutedForeground: "#8E8E95",
-  border: "#2e2e30",
-  cursorForeground: "#009fff",
-  cursorBackground: "#0a0a0a",
-  palette: [
-    "#141415",
-    "#ff2e3f",
-    "#0dbe4e",
-    "#ffca00",
-    "#009fff",
-    "#c635e4",
-    "#08c0ef",
-    "#c6c6c8",
-    "#141415",
-    "#ff2e3f",
-    "#0dbe4e",
-    "#ffca00",
-    "#009fff",
-    "#c635e4",
-    "#08c0ef",
-    "#c6c6c8",
-  ],
-};
-
-function getPierreTerminalTheme(scheme: TerminalAppearanceScheme): TerminalTheme {
-  return scheme === "light" ? PIERRE_LIGHT_THEME : PIERRE_DARK_THEME;
+  readonly palette: ReturnType<typeof resolveTerminalPalette>;
 }
 
 export function getMobileTerminalTheme(
   themeId: MobileThemeId,
   scheme: TerminalAppearanceScheme,
 ): TerminalTheme {
-  const base = getPierreTerminalTheme(scheme);
   const paletteId = themeId === "material-you" ? "supaterm" : themeId;
   const palette = getMobileThemeColors(paletteId, scheme);
   const colors = getMobileThemeVariables(paletteId, scheme);
   const background = themeColorToNativeColor(palette.terminalBackground);
+  const theme = BUILT_IN_THEMES.find((candidate) => candidate.id === paletteId);
+  const ansi = resolveTerminalPalette(
+    palette,
+    (theme?.terminal?.[scheme] ?? STANDARD_TERMINAL[scheme]).ansi,
+  );
   return {
-    ...base,
+    palette: ansi,
     background,
     foreground: themeColorToNativeColor(palette.terminalForeground),
     mutedForeground: colors["--color-foreground-muted"],
@@ -122,8 +52,8 @@ export function buildGhosttyThemeConfig(theme: TerminalTheme): string {
     `cursor-text = ${theme.cursorBackground}`,
   ];
 
-  for (const [index, color] of theme.palette.entries()) {
-    lines.push(`palette = ${index}=${color}`);
+  for (const [index, slot] of ANSI_SLOTS.entries()) {
+    lines.push(`palette = ${index}=${theme.palette[slot]}`);
   }
 
   return `${lines.join("\n")}\n`;

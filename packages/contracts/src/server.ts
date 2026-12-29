@@ -47,6 +47,7 @@ import {
 } from "./settings.ts";
 import { IrohRelayUrl, RelayConnectionInfo } from "./relay.ts";
 import { DesktopUpdateChannelSchema } from "./ipc.ts";
+import { ThemeTerminal } from "./terminalPalette.ts";
 import { THEME_CSS_MAX_LENGTH } from "./themeLimits.ts";
 
 const KeybindingsMalformedConfigIssue = Schema.Struct({
@@ -1081,6 +1082,7 @@ const environmentThemeFields = {
   canvas: Schema.optional(EnvironmentThemeColor),
   accent: Schema.optional(EnvironmentThemeColor),
   colors: Schema.optional(EnvironmentThemeColors),
+  terminal: Schema.optional(ThemeTerminal),
   variants: Schema.optional(
     Schema.Struct({
       light: Schema.optional(EnvironmentThemeColors),

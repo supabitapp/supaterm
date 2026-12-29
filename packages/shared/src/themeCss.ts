@@ -1,3 +1,4 @@
+import { ANSI_SLOTS } from "@supaterm/contracts/terminalPalette";
 import { THEME_COLOR_ROLES } from "./themePalettes.ts";
 
 const FETCHES_BY_STRING = /image-set\(|\bsrc\(/i;
@@ -157,6 +158,7 @@ export const THEME_GUIDE = [
   "",
   "Colors: `canvas` and `accent` (hex) derive a full palette. `colors` overrides single roles, and `variants.light` or `variants.dark` does that for the other appearance. Prefer colors over CSS.",
   `Roles: ${THEME_COLOR_ROLES.join(", ")}.`,
+  `Use terminal.light.ansi or terminal.dark.ansi to override any of these colors with #RRGGBB values: ${ANSI_SLOTS.join(", ")}. Omit a color to generate it from the theme.`,
   "",
   "CSS: `css` applies after the app's styles. Use `.dark` or `:root:not(.dark)` for one appearance.",
   "It cannot load files: no @import, no image-set(), and url() only with data: or #id.",

@@ -9,6 +9,7 @@ import type { M, Msg } from "gt-i18n";
 import { themeIdFromName } from "./themeFile.ts";
 import type { ThemeDefinition } from "./themePalettes.ts";
 import {
+  TERMINAL_ANSI_KEYS,
   isVsCodeThemeFile,
   numberedThemeName,
   pairVsCodeThemes,
@@ -88,6 +89,7 @@ const USED_WORKBENCH_COLORS = new Set([
   "sideBar.background",
   "sideBar.border",
   "sideBar.foreground",
+  ...TERMINAL_ANSI_KEYS.map(({ key }) => key),
   "terminal.background",
   "terminal.foreground",
   "terminal.selectionBackground",

@@ -9,8 +9,7 @@ import * as Arr from "effect/Array";
 import * as Function from "effect/Function";
 import type { ResolvedMobileCodeSurface } from "../../lib/appearancePreferences";
 import { resolveHighlightLanguage } from "../../lib/highlightLanguage";
-import { type MobileThemeId, type MobileThemeVariables } from "../../lib/mobileTheme";
-import { getMobileTerminalTheme, type TerminalAppearanceScheme } from "../terminal/terminalTheme";
+import type { MobileThemeAppearance, MobileThemeVariables } from "../../lib/mobileTheme";
 import { computeWordAltDiffRanges } from "./reviewWordDiffs";
 import {
   getReviewFilePreviewState,
@@ -228,12 +227,9 @@ function buildReviewCommentsCacheKey(comments: ReadonlyArray<ReviewInlineComment
 }
 
 export function createNativeReviewDiffTheme(
-  scheme: TerminalAppearanceScheme,
-  themeId: MobileThemeId,
+  scheme: MobileThemeAppearance,
   appTheme: MobileThemeVariables,
 ): NativeReviewDiffTheme {
-  const terminalTheme = getMobileTerminalTheme(themeId, scheme);
-  const [, terminalRed] = terminalTheme.palette;
   // Swift and Android disagree on alpha-byte order; flatten to shared opaque #RRGGBB.
   const screen = opaqueNativeHexColor(
     appTheme["--color-screen"],
@@ -254,7 +250,7 @@ export function createNativeReviewDiffTheme(
       addBackground: "#0d2f28",
       deleteBackground: "#391415",
       addBar: "#00cab1",
-      deleteBar: terminalRed ?? "#ff2e3f",
+      deleteBar: "#ff2e3f",
       addText: "#5ECC71",
       deleteText: "#FF6762",
       warningText: nativeColor(appTheme["--color-warning-foreground"]),
@@ -273,7 +269,7 @@ export function createNativeReviewDiffTheme(
     addBackground: "#e5f8f5",
     deleteBackground: "#ffe6e7",
     addBar: "#00cab1",
-    deleteBar: terminalRed ?? "#ff2e3f",
+    deleteBar: "#ff2e3f",
     addText: "#199F43",
     deleteText: "#D52C36",
     warningText: nativeColor(appTheme["--color-warning-foreground"]),
