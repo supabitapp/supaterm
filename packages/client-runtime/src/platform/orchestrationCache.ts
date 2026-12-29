@@ -63,6 +63,18 @@ export const StoredOrchestrationThreadSnapshot = Schema.Struct({
   })),
 });
 
+export function isNewerThreadSnapshot(
+  snapshot: Pick<OrchestrationV2ThreadDetailSnapshot, "snapshotSequence" | "eventLogId">,
+  sequence: number,
+  eventLogId: string | undefined,
+): boolean {
+  const sameLog =
+    eventLogId === undefined ||
+    snapshot.eventLogId === undefined ||
+    eventLogId === snapshot.eventLogId;
+  return !sameLog || sequence < snapshot.snapshotSequence;
+}
+
 export function decodeOrDiscardOrchestrationCache<A, E, R, E2, R2>(
   decode: Effect.Effect<Option.Option<A>, E, R>,
   discard: Effect.Effect<void, E2, R2>,

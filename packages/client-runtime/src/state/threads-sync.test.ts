@@ -2405,17 +2405,20 @@ describe("EnvironmentThreads", () => {
 
       stored = (yield* Ref.get(harness.backgroundSaves))[0]!;
       yield* SubscriptionRef.set(harness.supervisorSession, Option.none());
-      for (const elapsed of [0, THREAD_SNAPSHOT_IDLE_TTL_MS + 1]) {
-        yield* TestClock.adjust(elapsed);
-        const reopened = yield* threads.changes(ref).pipe(
-          Stream.filter((value) => Option.isSome(value.data)),
-          Stream.runHead,
-        );
-        expect(Option.getOrThrow(reopened)).toMatchObject({
-          sequence: 11,
-          data: Option.some(stored.projection),
-        });
-      }
+      const expected = {
+        sequence: 11,
+        data: Option.some(stored.projection),
+        history: latestPage.history,
+      };
+      const immediate = yield* threads.changes(ref).pipe(Stream.runHead);
+      expect(Option.getOrThrow(immediate)).toMatchObject(expected);
+
+      yield* TestClock.adjust(THREAD_SNAPSHOT_IDLE_TTL_MS + 1);
+      const expired = yield* threads.changes(ref).pipe(
+        Stream.filter((value) => Option.isSome(value.data)),
+        Stream.runHead,
+      );
+      expect(Option.getOrThrow(expired)).toMatchObject(expected);
 
       // A reader that opens while the page is on its way keeps the saved copy to itself.
       yield* harness.saveLatestThreadPage(() => false);
@@ -2427,6 +2430,37 @@ describe("EnvironmentThreads", () => {
       const unpagedLoads = yield* Ref.get(unpaged.loaderCalls);
       expect(yield* unpaged.saveLatestThreadPage(() => true)).toBe("skipped");
       expect(yield* Ref.get(unpaged.loaderCalls)).toBe(unpagedLoads);
+    }),
+  );
+
+  it.effect("discards an idle page if the recently closed thread was deleted during download", () =>
+    Effect.gen(function* () {
+      const started = yield* Deferred.make<void>();
+      const answer = yield* Deferred.make<void>();
+      const harness = yield* makeHarness({
+        socketSnapshots: true,
+        cached: BASE_PROJECTION,
+        httpSnapshot: {
+          _tag: "present",
+          snapshot: { snapshotSequence: 11, projection: BASE_PROJECTION },
+          history: { historyCursor: "older", hasMoreHistory: true },
+        },
+        beforeHttpSnapshot: () =>
+          Deferred.succeed(started, undefined).pipe(Effect.andThen(Deferred.await(answer))),
+      });
+      yield* awaitSubscriptionCount(harness, 1);
+      const ref = { environmentId: TARGET.environmentId, threadId: THREAD_ID };
+      const threads = yield* harness.threads;
+      yield* threads.changes(ref).pipe(
+        Stream.filter((value) => value.status === "live"),
+        Stream.runHead,
+      );
+      const saving = yield* threads.saveLatestPage(ref).pipe(Effect.forkChild);
+      yield* Deferred.await(started);
+      yield* threads.forget(ref, 12);
+      yield* Deferred.succeed(answer, undefined);
+      yield* Fiber.join(saving);
+      expect(yield* Ref.get(harness.backgroundSaves)).toHaveLength(0);
     }),
   );
 

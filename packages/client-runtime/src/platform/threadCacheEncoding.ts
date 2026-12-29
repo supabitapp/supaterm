@@ -15,6 +15,7 @@ import * as Schema from "effect/Schema";
 import { yieldToHostTimer } from "./hostYield.ts";
 import { makeJsonRowReader } from "./jsonRowReader.ts";
 import {
+  isNewerThreadSnapshot,
   ORCHESTRATION_THREAD_CACHE_SCHEMA_VERSION,
   StoredOrchestrationThreadSnapshot,
 } from "./orchestrationCache.ts";
@@ -227,11 +228,7 @@ export function storedThreadIsOlderThan(
   );
   if (stored === null) return false;
   const [, sequence, eventLogId] = stored;
-  const sameLog =
-    eventLogId === undefined ||
-    snapshot.eventLogId === undefined ||
-    eventLogId === snapshot.eventLogId;
-  return !sameLog || Number(sequence) < snapshot.snapshotSequence;
+  return isNewerThreadSnapshot(snapshot, Number(sequence), eventLogId);
 }
 
 /**
