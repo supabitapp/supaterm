@@ -16,6 +16,7 @@ import {
   restoreFailedBackgroundDraftThread,
   useComposerDraftStore,
 } from "../../composerDraftStore";
+import { useEnvironmentConnected } from "../../state/environments";
 import {
   cancelThreadOutboxTurn,
   useThreadOutbox,
@@ -83,6 +84,7 @@ export function ThreadOutboxControl({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const navigate = useNavigate();
+  const connected = useEnvironmentConnected(props.environmentId);
   const deliverable = useAtomValue(threadOutboxDeliverableAtom(props.environmentId));
   const {
     listRef: outboxListRef,
@@ -104,7 +106,8 @@ export function ThreadOutboxControl({
   const open = useThreadOutboxVisibility(
     scope,
     exits.items.length > 0,
-    props.editingMessageId !== null ||
+    !connected ||
+      props.editingMessageId !== null ||
       pending.some((entry) => entry.status === "failed" || entry.error !== null),
   );
 
