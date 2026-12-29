@@ -204,7 +204,8 @@ import {
   type VoiceInputPersistentDraft,
 } from "../../speech/useEnvironmentSpeechInput";
 import type { OutboxVoice } from "../../state/threadOutboxSchema";
-import { usePaneThreadNavigation } from "../../chatPanes/paneScope";
+import { useNavigate } from "@tanstack/react-router";
+import { threadRouteLocation } from "../../threadRoutes";
 import {
   ComposerSpeechButton,
   ComposerVoiceSession,
@@ -2455,7 +2456,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
   };
   const applyPromptReplacementStable = useStableCallback(applyPromptReplacement);
 
-  const navigateToThread = usePaneThreadNavigation();
+  const navigate = useNavigate();
   const dictationDisabled =
     !canOperateThread ||
     environmentUnavailable !== null ||
@@ -2464,10 +2465,12 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     activePendingIsResponding ||
     activePendingProgress?.activeQuestion?.allowCustomAnswer === false;
   const openDraftRoute = () =>
-    void navigateToThread(
-      routeKind === "draft" && typeof composerDraftTarget === "string"
-        ? { kind: "draft", draftId: composerDraftTarget }
-        : { kind: "server", threadRef: routeThreadRef },
+    void navigate(
+      threadRouteLocation(
+        routeKind === "draft" && typeof composerDraftTarget === "string"
+          ? { kind: "draft", draftId: composerDraftTarget }
+          : { kind: "server", threadRef: routeThreadRef },
+      ),
     );
   const activeQuestionForSpeech = activePendingProgress?.activeQuestion ?? null;
   const questionVoicePersistentDraft =
@@ -2482,7 +2485,8 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
           requestId: questionRequest.requestId,
           question: activeQuestionForSpeech,
           questionIndex: activePendingProgress.questionIndex,
-          onOpen: () => void navigateToThread({ kind: "server", threadRef: routeThreadRef }),
+          onOpen: () =>
+            void navigate(threadRouteLocation({ kind: "server", threadRef: routeThreadRef })),
         })
       : undefined;
   const speechInput = useEnvironmentSpeechInput({
