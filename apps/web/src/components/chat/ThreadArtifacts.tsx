@@ -93,13 +93,14 @@ export function ThreadArtifacts({ threadRef }: { threadRef: ScopedThreadRef }) {
         failures.map((f) => (
           <ThreadDetailsControl
             key={f.key}
+            disabled={!f.canRetry}
             title={gt`Could not load artifacts`}
             onClick={() =>
               f.atom ? appAtomRegistry.refresh(f.atom) : void retryEnvironment(f.environmentId)
             }
           >
             <span className="truncate">{f.label || gt`Could not load artifacts`}</span>
-            <span className="ml-auto">{gt`Retry`}</span>
+            {f.canRetry && <span className="ml-auto">{gt`Retry`}</span>}
           </ThreadDetailsControl>
         ))}
     </>

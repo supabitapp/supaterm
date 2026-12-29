@@ -458,7 +458,33 @@ export const makeEnvironmentShellState = Effect.fn("EnvironmentShellState.make")
         let removedAt: Map<ThreadId, number> | undefined;
         let artifactChanges: Map<ThreadId, number> | undefined;
         for (const delta of deltas) {
-          if (delta.sequence <= sequence || delta.sequence > appliedSequence) continue;
+          if (delta.sequence < sequence || delta.sequence > appliedSequence) continue;
+          const changed =
+            delta.kind === "cursor"
+              ? delta.artifactThreadIds
+              : delta.kind === "thread.removed" && delta.deleted
+                ? [delta.threadId]
+                : undefined;
+          if (changed) {
+            artifactChanges ??= new Map(next.artifactChanges);
+            for (const threadId of changed) {
+              let id: ThreadId | null = threadId;
+              while (id && artifactChanges.get(id) !== delta.sequence) {
+                artifactChanges.delete(id);
+                artifactChanges.set(id, delta.sequence);
+                const row =
+                  applied.snapshot.threads.find((t) => t.id === id) ??
+                  next.snapshot.value.threads.find((t) => t.id === id);
+                id =
+                  row?.lineage.relationshipToParent === "subagent"
+                    ? row.lineage.parentThreadId
+                    : null;
+              }
+            }
+            while (artifactChanges.size > 128)
+              artifactChanges.delete(artifactChanges.keys().next().value!);
+          }
+          if (delta.sequence === sequence) continue;
           switch (delta.kind) {
             case "thread.removed":
               removedAt ??= new Map(next.removedAt);
@@ -484,24 +510,6 @@ export const makeEnvironmentShellState = Effect.fn("EnvironmentShellState.make")
               }
               break;
             case "cursor":
-              if (delta.artifactThreadIds) {
-                artifactChanges ??= new Map(next.artifactChanges);
-                for (const threadId of delta.artifactThreadIds) {
-                  let id: ThreadId | null = threadId;
-                  while (id && artifactChanges.get(id) !== delta.sequence) {
-                    artifactChanges.delete(id);
-                    artifactChanges.set(id, delta.sequence);
-                    const row = applied.snapshot.threads.find((t) => t.id === id);
-                    id =
-                      row?.lineage.relationshipToParent === "subagent"
-                        ? row.lineage.parentThreadId
-                        : null;
-                  }
-                }
-                while (artifactChanges.size > 128)
-                  artifactChanges.delete(artifactChanges.keys().next().value!);
-              }
-              break;
             case "project.updated":
             case "project.removed":
               break;

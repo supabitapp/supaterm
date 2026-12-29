@@ -60,8 +60,9 @@ export function useThreadArtifactsMenu(ref: ScopedThreadRef | null): AppBarMenu 
   for (const f of failures)
     items.push({
       id: f.key,
-      title: gt`Retry`,
-      subtitle: f.label || gt`Could not load artifacts`,
+      disabled: !f.canRetry,
+      title: f.canRetry ? gt`Retry` : gt`Could not load artifacts`,
+      ...(f.label || f.canRetry ? { subtitle: f.label || gt`Could not load artifacts` } : {}),
       onPress: () =>
         f.atom ? appAtomRegistry.refresh(f.atom) : void retryEnvironment(f.environmentId),
     });

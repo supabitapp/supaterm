@@ -21,8 +21,12 @@ function newestFirst(a: ArtifactVersion, b: ArtifactVersion) {
   );
 }
 
-export function groupThreadArtifacts(items: ArtifactVersion[]): ArtifactGroup[] {
+export function groupThreadArtifacts(
+  items: ArtifactVersion[],
+  ownerTitle: (item: ArtifactVersion) => string | undefined = () => undefined,
+): ArtifactGroup[] {
   const groups = new Map<string, ArtifactVersion[]>();
+  const titles = new Map<string, number>();
   const seen = new Set<string>();
   for (const item of items.sort(newestFirst)) {
     const { environmentId, threadId } = item;
@@ -36,7 +40,13 @@ export function groupThreadArtifacts(items: ArtifactVersion[]): ArtifactGroup[] 
     seen.add(version);
     const group = groups.get(key);
     if (group) group.push(item);
-    else groups.set(key, [item]);
+    else {
+      groups.set(key, [item]);
+      if (item.kind === "render") {
+        const name = item.title.trim().toLowerCase();
+        titles.set(name, (titles.get(name) ?? 0) + 1);
+      }
+    }
   }
   return Array.from(groups, ([key, versions]) => {
     const latest = versions[0]!;
@@ -44,6 +54,10 @@ export function groupThreadArtifacts(items: ArtifactVersion[]): ArtifactGroup[] 
       latest.kind === "render"
         ? latest.title.trim()
         : latest.path.split(/[\\/]/).at(-1) || latest.path;
+    if (latest.kind === "render" && (titles.get(title.toLowerCase()) ?? 0) > 1) {
+      const owner = ownerTitle(latest) || latest.threadId.slice(-8);
+      return { key, title: `${title} · ${owner}`, latest, versions };
+    }
     return { key, title, latest, versions };
   });
 }

@@ -47,7 +47,6 @@ function collect(row: Candidate, attachmentsDir: string, add: (artifact: ThreadA
         updatedAt,
         attachmentId: render.attachmentId,
         title: render.title,
-        height: render.height,
       });
       return;
     }
@@ -127,6 +126,11 @@ export function makeThreadArtifacts(sql: SqlClient.SqlClient) {
         JOIN orchestration_v2_projection_threads t ON t.thread_id = f.id
         WHERE json_extract(t.payload_json,'$.forkedFrom.type') = 'run'
           AND json_extract(t.payload_json,'$.lineage.sideChat') IS NOT 1
+      ), inherited(fork, run_id) AS MATERIALIZED (
+        SELECT f.fork, ids.value FROM family f
+        JOIN orchestration_v2_projection_threads t ON t.thread_id = f.fork
+        CROSS JOIN json_each(t.fork_run_ids_json) ids
+        WHERE f.fork IS NOT NULL
       )
       SELECT DISTINCT i.rowid AS id, octet_length(i.payload_json) AS bytes,
         NULL AS remoteId, NULL AS environmentId, NULL AS label
@@ -138,7 +142,9 @@ export function makeThreadArtifacts(sql: SqlClient.SqlClient) {
         CASE WHEN i.type = 'assistant_message' THEN instr(i.payload_json, '](') ELSE 0 END > 0
       ) AND CASE WHEN f.fork IS NULL THEN r.status IS NOT 'rolled_back'
         WHEN i.run_id IS NULL THEN (SELECT json_extract(payload_json,'$.historyOrigin') FROM orchestration_v2_projection_threads WHERE thread_id=f.id) = 'v1_import'
-        WHEN fork.fork_run_ids_json IS NOT NULL THEN i.run_id IN (SELECT value FROM json_each(fork.fork_run_ids_json))
+        WHEN fork.fork_run_ids_json IS NOT NULL THEN EXISTS (
+          SELECT 1 FROM inherited WHERE inherited.fork = f.fork AND inherited.run_id = i.run_id
+        )
         ELSE r.ordinal <= (SELECT ordinal FROM orchestration_v2_projection_runs
           WHERE run_id = json_extract(fork.payload_json,'$.forkedFrom.runId'))
           AND NOT COALESCE(r.status = 'rolled_back' AND julianday(r.completed_at) < julianday(fork.created_at), 0)
@@ -188,7 +194,7 @@ export function makeThreadArtifacts(sql: SqlClient.SqlClient) {
     Stream.unwrap(
       sql.withTransaction(read(threadId, attachmentsDir)).pipe(
         NodeSqliteClient.readOnly,
-        Effect.map((chunks) => Stream.fromIterable(chunks)),
+        Effect.map((chunks) => Stream.fromIterable(chunks, { chunkSize: 1 })),
       ),
     );
 }

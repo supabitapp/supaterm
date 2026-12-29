@@ -1,4 +1,5 @@
 import { createThreadArtifacts } from "@supaterm/client-runtime/state/threadArtifacts";
+import { environmentCatalog } from "../connection/catalog";
 import { connectionAtomRuntime } from "../connection/runtime";
 import { environmentShell } from "./shell";
 import { serverEnvironment } from "./server";
@@ -9,4 +10,5 @@ export const threadArtifactsAtom = createThreadArtifacts(
   environmentThreadDetails,
   serverEnvironment.configValueAtom,
   environmentShell.stateValueAtom,
+  environmentCatalog.catalogValueAtom,
 );

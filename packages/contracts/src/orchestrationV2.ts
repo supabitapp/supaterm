@@ -4977,7 +4977,6 @@ export const ThreadArtifact = Schema.Union([
     kind: Schema.Literal("render"),
     attachmentId: Schema.String,
     title: Schema.String,
-    height: Schema.Number,
   }),
   Schema.Struct({
     ...ArtifactOrigin,

@@ -3,12 +3,14 @@ import type { ScopedThreadRef } from "@supaterm/contracts/environment";
 import { ORCHESTRATION_V2_WS_METHODS } from "@supaterm/contracts/orchestrationV2";
 import type { ServerConfig } from "@supaterm/contracts/server";
 import * as Effect from "effect/Effect";
+import * as Option from "effect/Option";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Atom from "effect/reactivity/Atom";
 import * as Stream from "effect/Stream";
 import type { EnvironmentRegistry } from "../connection/registry.ts";
 import { runStreamGuarded } from "../rpc/client.ts";
 import { parseThreadKey, threadKey } from "./entities.ts";
+import type { EnvironmentCatalogState } from "./connections.ts";
 import type { EnvironmentShellState } from "./environmentShells.ts";
 import type { ThreadStructure } from "./models.ts";
 import { createEnvironmentQueryAtomFamily } from "./runtime.ts";
@@ -31,6 +33,7 @@ export function createThreadArtifacts<R, E>(
   >,
   config: (id: EnvironmentId) => Atom.Atom<ServerConfig | null>,
   shellState: (id: EnvironmentId) => Atom.Atom<EnvironmentShellState>,
+  catalog: Atom.Atom<EnvironmentCatalogState>,
 ) {
   const query = createEnvironmentQueryAtomFamily(runtime, {
     label: "thread-artifacts",
@@ -59,6 +62,7 @@ export function createThreadArtifacts<R, E>(
     label: string;
     environmentId: EnvironmentId;
     atom: ReturnType<typeof query> | null;
+    canRetry: boolean;
   };
   const lists = Atom.family((key: string) =>
     Atom.make((get) => {
@@ -71,26 +75,40 @@ export function createThreadArtifacts<R, E>(
         if (visited.has(owner)) continue;
         visited.add(owner);
         const { environmentId, threadId } = ref;
-        const available =
-          get(config(environmentId))?.environment.capabilities.threadArtifacts === true;
+        const server = get(config(environmentId));
+        const available = server?.environment.capabilities.threadArtifacts === true;
         if (!available && owner === key) continue;
         if (owner === key && !get(details.structureValueAtom(ref, hasProjection))) continue;
         const atom = query({ environmentId, input: { threadId, remote: owner !== key } });
         const answer = available ? get(atom) : null;
-        if (!answer || answer._tag === "Failure")
+        if (!answer || answer._tag === "Failure") {
+          const entry = get(catalog).entries.get(environmentId);
           failures.push({
             key: owner,
             label: ref.label ?? "",
             environmentId,
             atom: available ? atom : null,
+            canRetry:
+              available || (server === null && !!entry?.enabled && !entry.unsupportedReason),
           });
+        }
         if (!answer) continue;
         for (const item of AsyncResult.getOrElse(answer, () => [])) {
           if (item.kind === "remote") pending.push(item);
           else items.push({ ...item, environmentId });
         }
       }
-      return { groups: groupThreadArtifacts(items), failures };
+      const ownerTitles = new Map<EnvironmentId, Map<ThreadId, string>>();
+      const groups = groupThreadArtifacts(items, ({ environmentId, threadId }) => {
+        let titles = ownerTitles.get(environmentId);
+        if (!titles) {
+          const snapshot = Option.getOrUndefined(get.once(shellState(environmentId)).snapshot);
+          titles = new Map(snapshot?.threads.map((t) => [t.id, t.title]));
+          ownerTitles.set(environmentId, titles);
+        }
+        return titles.get(threadId);
+      });
+      return { groups, failures };
     }).pipe(Atom.setIdleTTL(0), Atom.withLabel("thread-artifacts:list")),
   );
   const empty = Atom.make({

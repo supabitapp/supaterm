@@ -824,12 +824,18 @@ export const makeEnvironmentThreadState = Effect.fn("EnvironmentThreadState.make
       }
 
       const event = item.event;
+      const previousChild =
+        event.type === "subagent.updated"
+          ? current.data.value.subagents.find((child) => child.id === event.payload.id)
+          : undefined;
       const affectsArtifacts =
         (event.type === "turn-item.updated" && mayAddThreadArtifact(event.payload)) ||
         (event.type === "run.updated" && event.payload.status === "rolled_back") ||
         (event.type === "subagent.updated" &&
-          current.data.value.subagents.find((child) => child.id === event.payload.id)?.status !==
-            event.payload.status);
+          (previousChild?.status !== event.payload.status ||
+            previousChild.childThreadId !== event.payload.childThreadId ||
+            previousChild.remoteChild?.threadId !== event.payload.remoteChild?.threadId ||
+            previousChild.remoteChild?.environmentId !== event.payload.remoteChild?.environmentId));
       const updated: EnvironmentThreadState = {
         ...current,
         ...(affectsArtifacts ? { artifactRevision: item.sequence } : {}),
