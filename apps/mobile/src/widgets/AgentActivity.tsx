@@ -45,12 +45,17 @@ function AgentActivity(
     approval: colors?.warning,
     user_input: colors?.question,
     failed: colors?.danger,
+    completed: colors?.success,
   };
   const tint = (status: string) => (monochrome ? primary : (tints[status] ?? secondary));
   const icons = {
     approval: "exclamationmark.shield",
     user_input: "questionmark.circle",
     failed: "exclamationmark.circle",
+    completed: "checkmark.circle",
+    starting: "circle.dashed",
+    working: "circle.dashed",
+    stale: "icloud.slash",
   } as const;
   const rows = props.rows ?? [];
   const small = family === "systemSmall" || family === "accessoryRectangular";

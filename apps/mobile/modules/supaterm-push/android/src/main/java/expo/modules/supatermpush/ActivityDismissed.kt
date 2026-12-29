@@ -80,7 +80,7 @@ internal fun Context.refreshActivity(dismiss: Boolean = false) {
       val metadata = JSONObject(requireNotNull(prefs.getString(id, null)))
       ActivitySnapshot(alert, metadata, now)
     }.getOrNull()
-    if (snapshot == null || snapshot.expiresAt <= now || snapshot.isEmpty) {
+    if (snapshot == null || snapshot.expiresAt <= now || snapshot.rows.isEmpty()) {
       edit.remove(name)
       return@mapNotNull null
     }
@@ -89,8 +89,8 @@ internal fun Context.refreshActivity(dismiss: Boolean = false) {
     snapshot.takeUnless { dismiss || prefs.getString("dismissed.$id", null) == run }
       ?.also { owners[it] = id }
   }
-  val only = snapshots.singleOrNull()?.takeIf { it.working == 0 }?.rows?.singleOrNull()
-  val covered = only?.status == "failed" &&
+  val only = snapshots.singleOrNull()?.rows?.singleOrNull()
+  val covered = only?.result == true &&
     covers(owners.getValue(snapshots.single()), only, now)
   val generation = prefs.getLong("cardGeneration", 0) + 1
   check(edit.putLong("cardGeneration", generation).commit())

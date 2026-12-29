@@ -24,6 +24,7 @@ struct PushActivity: ActivityAttributes {
 
 struct ActivitySnapshot: Codable, Equatable {
   let working: Int
+  let completed: Int?
   let failed: Int
   let waiting: Int
   let at: Int?
@@ -34,6 +35,7 @@ struct ActivitySnapshot: Codable, Equatable {
     at = alert.at
     working = alert.working ?? 0
     waiting = alert.waiting ?? 0
+    completed = alert.completed ?? rows.filter { $0.status == "completed" }.count
     failed = alert.failed ?? rows.filter { $0.status == "failed" }.count
   }
 }
