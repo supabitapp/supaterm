@@ -6,7 +6,7 @@
   "pairing": {
     "topic": "Remote access",
     "title": "Pair without an account",
-    "text": "Pair your phone with a QR code or four words. By default, it connects directly when possible and uses a relay otherwise. Either way, your messages are encrypted end to end.",
+    "text": "Scan a QR code or enter four words. By default, your phone connects directly when possible and uses an E2EE relay otherwise.",
     "caption": "Read-only access for an iPad"
   },
   "privacy": {
