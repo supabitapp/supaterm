@@ -62,12 +62,10 @@ const TOOLBAR_FLIP_TIMING = {
   reduceMotion: ReduceMotion.System,
 } as const;
 const TOOLBAR_HEIGHT = Platform.OS === "android" ? 48 : 44;
-const SESSION_CONTROL_HEIGHT = 48;
-const SESSION_GAP = 16;
-const SESSION_HEIGHT = SESSION_CONTROL_HEIGHT * 2 + SESSION_GAP;
+const SESSION_HEIGHT = 56;
 const SESSION_CAPSULE_STYLE = {
-  borderRadius: SESSION_CONTROL_HEIGHT / 2,
-  height: SESSION_CONTROL_HEIGHT,
+  borderRadius: SESSION_HEIGHT / 2,
+  height: SESSION_HEIGHT,
 } as const;
 const TOOLBAR_PERSPECTIVE = 600;
 
@@ -238,17 +236,18 @@ const WaveformBar = memo(function WaveformBar(props: {
   readonly audioLevels: SharedValue<ReadonlyArray<number>>;
   readonly sampleIndex: number;
   readonly height: number;
-  readonly session?: boolean;
 }) {
-  const { audioLevels, sampleIndex, height, session } = props;
-  const minimum = session ? 5 : WAVEFORM_MIN_BAR_HEIGHT;
+  const { audioLevels, sampleIndex, height } = props;
   const animatedStyle = useAnimatedStyle(() => {
     const level = audioLevels.value[sampleIndex] ?? 0;
     return {
-      opacity: session ? 1 : withTiming(0.22 + level * 0.78, WAVEFORM_TIMING),
+      opacity: withTiming(0.22 + level * 0.78, WAVEFORM_TIMING),
       transform: [
         {
-          scaleY: withTiming((minimum + level * (height - minimum)) / height, WAVEFORM_TIMING),
+          scaleY: withTiming(
+            (WAVEFORM_MIN_BAR_HEIGHT + level * (height - WAVEFORM_MIN_BAR_HEIGHT)) / height,
+            WAVEFORM_TIMING,
+          ),
         },
       ],
     };
@@ -256,9 +255,7 @@ const WaveformBar = memo(function WaveformBar(props: {
 
   return (
     <Animated.View
-      className={
-        session ? "w-[3px] rounded-full bg-foreground-muted" : "w-0.5 rounded-full bg-foreground"
-      }
+      className="w-0.5 rounded-full bg-foreground"
       style={[{ height }, animatedStyle]}
     />
   );
@@ -292,19 +289,20 @@ export const CompactVoiceWaveform = memo(function CompactVoiceWaveform(props: {
 export const VoiceWaveform = memo(function VoiceWaveform(props: {
   readonly audioLevels: SharedValue<ReadonlyArray<number>>;
   readonly height?: number;
-  readonly session?: boolean;
 }) {
   const height = Math.max(
     WAVEFORM_MIN_BAR_HEIGHT,
     Math.min(MAX_WAVEFORM_BAR_HEIGHT, props.height ?? WAVEFORM_BAR_HEIGHT),
   );
-  const spacing = props.session ? 7 : WAVEFORM_BAR_SPACING;
   const [barCount, setBarCount] = useState(0);
   const handleLayout = (event: LayoutChangeEvent) => {
     setBarCount(
       Math.max(
         1,
-        Math.min(VOICE_WAVEFORM_SAMPLE_COUNT, Math.floor(event.nativeEvent.layout.width / spacing)),
+        Math.min(
+          VOICE_WAVEFORM_SAMPLE_COUNT,
+          Math.floor(event.nativeEvent.layout.width / WAVEFORM_BAR_SPACING),
+        ),
       ),
     );
   };
@@ -322,7 +320,6 @@ export const VoiceWaveform = memo(function VoiceWaveform(props: {
           key={index}
           audioLevels={props.audioLevels}
           height={height}
-          session={props.session}
           sampleIndex={VOICE_WAVEFORM_SAMPLE_COUNT - barCount + index}
         />
       ))}
@@ -574,7 +571,7 @@ function ComposerDictationStatus(props: {
 
   if (!props.presentation.statusLabel || props.presentation.statusKind === "error") return null;
   return (
-    <View className="relative justify-center" style={SESSION_CAPSULE_STYLE}>
+    <View className="relative min-w-0 flex-1 justify-center" style={SESSION_CAPSULE_STYLE}>
       <GlassSurface
         accessible
         accessibilityLabel={props.presentation.statusLabel}
@@ -582,14 +579,14 @@ function ComposerDictationStatus(props: {
         style={SESSION_CAPSULE_STYLE}
       >
         <Animated.View
-          className="absolute inset-0 min-w-0 flex-row items-center gap-6 px-4"
+          className="absolute inset-0 min-w-0 flex-row items-center gap-2 px-3"
           style={waveformStyle}
         >
           <DictationElapsedTime
-            className="text-lg font-medium text-foreground-muted"
+            className="text-base font-medium text-foreground"
             seconds={props.elapsedSeconds}
           />
-          <VoiceWaveform audioLevels={props.audioLevels} session height={30} />
+          <VoiceWaveform audioLevels={props.audioLevels} height={24} />
         </Animated.View>
         <Animated.View className="absolute inset-0 justify-center px-2" style={labelStyle}>
           <Text className="text-center text-sm text-foreground-muted" numberOfLines={1}>
@@ -637,14 +634,17 @@ function SessionCapsuleButton({
       accessibilityRole="button"
       accessibilityState={{ busy: loading, disabled: props.disabled && !loading }}
       className={cn(
-        "min-w-0 flex-1 items-center justify-center",
+        "shrink-0 items-center justify-center",
         !props.disabled && "active:opacity-70",
         isPrimary && "bg-foreground",
       )}
       // A busy control stays enabled for screen readers so focus can rest on it; presses still no-op.
       disabled={props.disabled && !loading}
       onPress={props.disabled ? undefined : props.onPress}
-      style={[SESSION_CAPSULE_STYLE, { opacity: props.disabled && !loading ? 0.4 : 1 }]}
+      style={[
+        SESSION_CAPSULE_STYLE,
+        { width: isPrimary ? 72 : SESSION_HEIGHT, opacity: props.disabled && !loading ? 0.4 : 1 },
+      ]}
     >
       {isPrimary ? (
         content
@@ -687,45 +687,43 @@ export function ComposerDictationSession({
       ? gt`Send voice message`
       : gt`Transcribe and send`;
   return (
-    <View style={{ gap: SESSION_GAP }}>
-      <View className="flex-row" style={{ gap: SESSION_GAP }}>
-        {phase !== "sending" ? (
-          <SessionCapsuleButton
-            accessibilityLabel={
-              recording
-                ? gt({ context: "verb, discards the voice recording" })`Discard recording`
-                : gt`Cancel dictation`
-            }
-            icon="xmark"
-            onPress={voice.cancel}
-            variant="secondary"
-          />
-        ) : null}
-        {onSubmit && recording ? (
-          <SessionCapsuleButton
-            accessibilityLabel={gt`Stop dictation and review`}
-            icon="square.and.pencil"
-            onPress={voice.stop}
-            variant="secondary"
-          />
-        ) : null}
+    <View className="flex-row gap-2">
+      {phase !== "sending" ? (
         <SessionCapsuleButton
-          ref={finishRef}
           accessibilityLabel={
-            recording ? label : (presentation.statusLabel ?? gt`Preparing voice input`)
+            recording
+              ? gt({ context: "verb, discards the voice recording" })`Discard recording`
+              : gt`Cancel dictation`
           }
-          disabled={disabled || !recording}
-          icon={onSubmit ? "arrow.up" : "checkmark"}
-          loading={!recording}
-          onPress={onSubmit ?? voice.stop}
-          variant="primary"
+          icon="xmark"
+          onPress={voice.cancel}
+          variant="secondary"
         />
-      </View>
+      ) : null}
+      {onSubmit && recording ? (
+        <SessionCapsuleButton
+          accessibilityLabel={gt`Stop dictation and review`}
+          icon="square.and.pencil"
+          onPress={voice.stop}
+          variant="secondary"
+        />
+      ) : null}
       <ComposerDictationStatus
         audioLevels={voice.audioLevels}
         elapsedSeconds={voice.elapsedSeconds}
         phase={phase}
         presentation={presentation}
+      />
+      <SessionCapsuleButton
+        ref={finishRef}
+        accessibilityLabel={
+          recording ? label : (presentation.statusLabel ?? gt`Preparing voice input`)
+        }
+        disabled={disabled || !recording}
+        icon={onSubmit ? "arrow.up" : "checkmark"}
+        loading={!recording}
+        onPress={onSubmit ?? voice.stop}
+        variant="primary"
       />
     </View>
   );

@@ -3447,8 +3447,6 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
   );
   const videoExits = useAttachmentExits(attachmentTray, composerVideos, (file) => file.id);
   const otherFileExits = useAttachmentExits(attachmentTray, composerOtherFiles, (file) => file.id);
-  const recording = speechInput.state.phase === "recording";
-  const stackRecordingControls = recording && isComposerFooterCompact;
   const composerControlsCollapsed = isComposerResting || isComposerCollapsedMobile;
   // A scroll-collapsed desktop composer is a bare input. Only the phone layout keeps its controls,
   // in the context strip when there is one and otherwise in a compact row inside the input.
@@ -5595,7 +5593,6 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                 data-chat-composer-footer-compact={isComposerFooterCompact ? "true" : "false"}
                 className={cn(
                   "flex min-w-0 flex-nowrap items-center justify-between gap-2 overflow-visible px-3 pb-3 sm:px-4 sm:pb-4",
-                  stackRecordingControls && "grid grid-cols-1",
                   pendingUserInputs.length > 0 && "pt-2",
                   isComposerFooterCompact ? "gap-1.5" : "gap-2 sm:gap-0",
                   showMobilePendingAnswerActions && keys.length === 0 && "hidden sm:flex",
@@ -5636,11 +5633,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                   data-chat-composer-primary-actions-compact={
                     isComposerPrimaryActionsCompact ? "true" : "false"
                   }
-                  className={cn(
-                    "flex flex-nowrap items-center justify-end gap-2",
-                    recording ? "min-w-0" : "shrink-0",
-                    recording && !stackRecordingControls && "w-80",
-                  )}
+                  className="flex shrink-0 flex-nowrap items-center justify-end gap-2"
                 >
                   {voiceInputActive ? (
                     <ComposerVoiceSession
