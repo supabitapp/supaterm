@@ -98,7 +98,7 @@ it("pins the highlighted project with the thread pin shortcut", async () => {
   // The chat's pin shortcut steps aside for this list.
   expect(isInOpenProjectList(row)).toBe(true);
   const mod = isMacPlatform(navigator.platform) ? "Meta" : "Control";
-  await userEvent.keyboard(`{${mod}>}{Shift>}p{/Shift}{/${mod}}`);
+  await userEvent.keyboard(`{${mod}>}{Alt>}p{/Alt}{/${mod}}`);
 
   expect(onTogglePin).toHaveBeenCalledExactlyOnceWith(projects.get("beta"));
   expect(onSelect).not.toHaveBeenCalled();
