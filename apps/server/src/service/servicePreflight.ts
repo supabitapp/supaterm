@@ -16,6 +16,7 @@ import {
   LATEST_DEADLINE_BREAKING_MIGRATION_ID,
 } from "../persistence/Migrations.ts";
 import * as ProcessRunner from "../processRunner.ts";
+import { serviceLauncherDir } from "../serviceLauncher.ts";
 import { bootServiceUnitPath } from "./bootService.ts";
 import {
   pinnedRuntimeCommand,
@@ -28,8 +29,10 @@ import {
   decodeServiceUnit,
   isExactServiceVersion,
   isSupportedLauncherProtocol,
+  parseServiceState,
   SERVICE_LAUNCHER_CONTEXT_ENV,
   SERVICE_LAUNCHER_PROTOCOL,
+  SERVICE_STATE_FILE,
   serviceUnitBaseDirOf,
   serviceUnitProgramOf,
   type ServiceUpdateRecord,
@@ -42,12 +45,10 @@ const FIRST_LAUNCHER_WITH_LONG_TRIAL_DEADLINE = "26.10.2-nightly.20261016.229";
 // The first nightly whose rollback both snapshots the WAL and restores under a lock.
 const FIRST_LAUNCHER_WITH_SAFE_ROLLBACK = "26.12.2-nightly.20261220.424";
 // Previews share the nightlies' date and run number, but sort after every nightly.
-const rollsBackSafely = (version: string) =>
+const atOrAfter = (version: string, boundary: string) =>
   isExactServiceVersion(version) &&
-  compareExactServiceVersions(
-    version.replace("-preview.", "-nightly."),
-    FIRST_LAUNCHER_WITH_SAFE_ROLLBACK,
-  ) >= 0;
+  compareExactServiceVersions(version.replace("-preview.", "-nightly."), boundary) >= 0;
+const rollsBackSafely = (version: string) => atOrAfter(version, FIRST_LAUNCHER_WITH_SAFE_ROLLBACK);
 const decodePreflightJson = Schema.decodeUnknownEffect(Schema.fromJsonString(Schema.Unknown));
 
 export type ServicePreflightResult =
@@ -322,34 +323,128 @@ export const runningLauncherVersion = Effect.gen(function* () {
   Effect.withSpan("cloud.service_preflight.running_launcher_version"),
 );
 
-export const installedLauncherVersion = Effect.fn(
-  "cloud.service_preflight.installed_launcher_version",
-)(function* (baseDir?: string) {
+const installedLauncher = Effect.fn("service.installedLauncher")(function* (baseDir?: string) {
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
   const unitPath = yield* bootServiceUnitPath();
   if (unitPath === undefined) return undefined;
   const unit = yield* fs.readFile(unitPath).pipe(
     Effect.map(decodeServiceUnit),
-    Effect.orElseSucceed(() => undefined),
+    Effect.orElseSucceed(() => ""),
   );
-  if (unit === undefined) return undefined;
-  const program = serviceUnitProgramOf(unit);
-  if (program === undefined) return undefined;
-  if (baseDir !== undefined) {
-    const unitBaseDir = serviceUnitBaseDirOf(unit);
-    if (unitBaseDir === undefined) return undefined;
+  const unitBaseDir = serviceUnitBaseDirOf(unit);
+  if (baseDir !== undefined && unitBaseDir !== undefined) {
     const canonical = (value: string) =>
       fs.realPath(value).pipe(Effect.orElseSucceed(() => path.resolve(value)));
     if ((yield* canonical(unitBaseDir)) !== (yield* canonical(baseDir))) return undefined;
   }
-  const directory = path.dirname(program);
-  if (path.basename(directory) !== "launcher") return path.basename(directory);
-  // A macOS launch agent runs a copy at a fixed path; the file beside it names its version.
+  const program =
+    baseDir === undefined || unitBaseDir !== undefined ? serviceUnitProgramOf(unit) : undefined;
+  return { program, unitBaseDir };
+});
+
+const fixedLauncherVersion = Effect.fn("service.fixedLauncherVersion")(function* (
+  directory: string,
+) {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
   return yield* fs.readFileString(path.join(directory, ".install-complete")).pipe(
     Effect.map((version) => version.trim()),
     Effect.orElseSucceed(() => undefined),
   );
+});
+
+export const installedLauncherVersion = Effect.fn(
+  "cloud.service_preflight.installed_launcher_version",
+)(function* (baseDir?: string) {
+  const program = (yield* installedLauncher(baseDir))?.program;
+  if (program === undefined) return undefined;
+  const path = yield* Path.Path;
+  const directory = path.dirname(program);
+  if (path.basename(directory) !== "launcher") return path.basename(directory);
+  return yield* fixedLauncherVersion(directory);
+});
+
+const FIRST_NEW_MAC_SIGNATURE = "27.1.8-nightly.20261229.471";
+const usesNewMacSignature = (version: string) => atOrAfter(version, FIRST_NEW_MAC_SIGNATURE);
+const MAC_SIGNATURE_MARKER = ".mac-signing-change";
+
+// parseServiceState normalizes protocol 3 to 4. The old host installer wrote just these two fields.
+const decodeLegacySelection = Schema.decodeUnknownOption(
+  Schema.fromJsonString(
+    Schema.Struct({ protocol: Schema.Literal(3), activeVersion: Schema.String }),
+  ),
+  { onExcessProperty: "error" },
+);
+
+const macServiceUpgradeEvidence = Effect.fn("service.macServiceUpgradeEvidence")(function* (
+  baseDir: string,
+) {
+  const launcher = yield* installedLauncher(baseDir);
+  if (!launcher) return undefined;
+  const legacy = launcher.program?.match(/\/runtime\/versions\/([^/]+)\/supaterm$/)?.[1];
+  if (legacy && isExactServiceVersion(legacy) && !usesNewMacSignature(legacy)) return legacy;
+  const fixed = yield* fixedLauncherVersion(serviceLauncherDir(baseDir));
+  if (fixed && isExactServiceVersion(fixed) && !usesNewMacSignature(fixed)) return fixed;
+  // Uninstall removes the launcher but leaves service state. A committed update alone can be stale.
+  if (!launcher.program && !fixed) return undefined;
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const contents = yield* fs
+    .readFileString(path.join(baseDir, "runtime", SERVICE_STATE_FILE))
+    .pipe(Effect.orElseSucceed(() => undefined));
+  if (contents === undefined) return undefined;
+  if (
+    legacy &&
+    usesNewMacSignature(legacy) &&
+    launcher.program === `${launcher.unitBaseDir}/runtime/versions/${legacy}/supaterm` &&
+    fixed === undefined &&
+    Option.getOrUndefined(decodeLegacySelection(contents))?.activeVersion === legacy &&
+    !(yield* fs.exists(path.join(serviceLauncherDir(baseDir), "supaterm")))
+  )
+    return "protocol-3";
+  const update = parseServiceState(contents)?.update;
+  return update?.status === "committed" &&
+    !usesNewMacSignature(update.fromVersion) &&
+    usesNewMacSignature(update.targetVersion)
+    ? update.fromVersion
+    : undefined;
+});
+
+export const macServiceSigningChanged = Effect.fn("service.macServiceSigningChanged")(
+  function* (baseDir: string, version: string, mode: "read" | "record" = "read") {
+    if ((yield* HostProcess.Platform) !== "darwin" || !usesNewMacSignature(version)) return false;
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const directory = serviceLauncherDir(baseDir);
+    const marker = path.join(directory, MAC_SIGNATURE_MARKER);
+    if (yield* fs.exists(marker)) return true;
+    const evidence = yield* macServiceUpgradeEvidence(baseDir);
+    if (!evidence) return false;
+    if (mode === "record") {
+      yield* fs
+        .makeDirectory(directory, { recursive: true })
+        .pipe(Effect.andThen(fs.writeFileString(marker, evidence, { flag: "wx" })), Effect.ignore);
+    }
+    return true;
+  },
+  Effect.orElseSucceed(() => false),
+);
+
+export const preflightServiceUpgrade = Effect.fn("service.preflightServiceUpgrade")(function* (
+  input: Parameters<typeof runServicePreflight>[0],
+) {
+  const result = runServicePreflight(input);
+  if (result.status === "ready" && input.databasePath !== undefined) {
+    // Installation can replace both the unit and the last committed update before first launch.
+    const path = yield* Path.Path;
+    yield* macServiceSigningChanged(
+      path.dirname(path.dirname(input.databasePath)),
+      result.version,
+      "record",
+    );
+  }
+  return result;
 });
 
 function decodeServicePreflightResult(

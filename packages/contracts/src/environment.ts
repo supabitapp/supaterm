@@ -278,6 +278,9 @@ export const ExecutionEnvironmentCapabilities = Schema.Struct({
 });
 export type ExecutionEnvironmentCapabilities = typeof ExecutionEnvironmentCapabilities.Type;
 
+export const MAC_SERVICE_DISK_ACCESS_URL =
+  "https://supaterm.com/docs/background-service#restore-full-disk-access-on-macos";
+
 /**
  * Clients decode this before comparing protocol versions, so its closed sets must read a newer
  * server's values instead of failing: a decode failure here hides the "update" message.
@@ -287,6 +290,7 @@ export const ExecutionEnvironmentDescriptor = Schema.Struct({
   label: TrimmedNonEmptyString,
   platform: ExecutionEnvironmentPlatform,
   serverVersion: TrimmedNonEmptyString,
+  macServiceSigningChanged: Schema.optionalKey(Schema.Literal(true)),
   orchestrationProtocolVersion: Schema.Int,
   /** Highest migration this server's database holds; absent on older servers. */
   databaseMigration: Schema.optionalKey(Schema.Int),

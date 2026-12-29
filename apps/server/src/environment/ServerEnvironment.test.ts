@@ -14,6 +14,9 @@ import * as OtelEnvironment from "@supaterm/shared/otelEnvironment";
 
 import * as ServerConfig from "../config.ts";
 import * as ServerSettings from "../serverSettings.ts";
+import { BOOT_SERVICE_PLIST_FILE, renderBootServicePlist } from "../service/bootService.ts";
+import { ServiceLauncherHostProcess } from "../service/serviceLauncherClient.ts";
+import { SERVICE_LAUNCHER_CONTEXT_ENV } from "../service/serviceProtocol.ts";
 import * as ServerEnvironment from "./ServerEnvironment.ts";
 
 const layerServerEnvironment = (baseDir: string) =>
@@ -59,6 +62,57 @@ const makeServerConfig = Effect.fn(function* (baseDir: string) {
 });
 
 it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("ServerEnvironmentLive", (it) => {
+  it.effect("warns after the 26.10.12 CLI replaces the Mac launch agent without preflight", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const home = yield* fs.makeTempDirectoryScoped();
+      const baseDir = `${home}/.supaterm`;
+      const version = "27.1.8";
+      const runtime = `${baseDir}/runtime/versions/${version}`;
+      const unitPath = `${home}/Library/LaunchAgents/${BOOT_SERVICE_PLIST_FILE}`;
+      yield* fs.makeDirectory(`${home}/Library/LaunchAgents`, { recursive: true });
+      yield* fs.makeDirectory(runtime, { recursive: true });
+      yield* fs.writeFileString(`${runtime}/supaterm`, "", { mode: 0o755 });
+      yield* fs.writeFileString(`${runtime}/.install-complete`, version);
+      yield* fs.writeFileString(
+        unitPath,
+        renderBootServicePlist(
+          {
+            unitPath,
+            baseDir,
+            program: [`${runtime}/supaterm`, "__service-launcher"],
+            logPath: `${baseDir}/userdata/logs/boot-service.log`,
+          },
+          { homeDir: home, environmentPath: runtime },
+        ),
+      );
+      yield* fs.writeFileString(
+        `${baseDir}/runtime/service-state.json`,
+        JSON.stringify({ protocol: 3, activeVersion: version }),
+      );
+      const descriptor = yield* ServerEnvironment.ServerEnvironment.use(
+        (env) => env.getDescriptor,
+      ).pipe(
+        Effect.provide(
+          ServerEnvironment.layerWithName(Effect.succeed("Mac"), version).pipe(
+            Layer.provide(ServerConfig.layerTest(process.cwd(), baseDir)),
+          ),
+        ),
+        Effect.provideService(HostProcess.Platform, "darwin"),
+        Effect.provideService(HostProcess.HomeDirectory, home),
+        Effect.provideService(HostProcess.Environment, {
+          [SERVICE_LAUNCHER_CONTEXT_ENV]: JSON.stringify({ protocol: 4, childVersion: version }),
+        }),
+        Effect.provideService(ServiceLauncherHostProcess, {
+          ...(yield* ServiceLauncherHostProcess),
+          connected: true,
+        }),
+      );
+      expect(descriptor.macServiceSigningChanged).toBe(true);
+      expect(yield* fs.exists(`${baseDir}/runtime/launcher/.mac-signing-change`)).toBe(true);
+    }),
+  );
+
   it.effect("publishes proven install ownership only for manually updated servers", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;

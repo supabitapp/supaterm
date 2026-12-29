@@ -1,3 +1,4 @@
+import { MAC_SERVICE_DISK_ACCESS_URL } from "@supaterm/contracts/environment";
 import * as NodeUtil from "node:util";
 import { writeFileStringAtomically } from "@supaterm/shared/atomicWrite";
 import * as FileSystem from "effect/FileSystem";
@@ -14,6 +15,7 @@ import * as HostProcess from "@supaterm/shared/HostProcess";
 
 import packageJson from "../../package.json" with { type: "json" };
 import * as BootService from "../service/bootService.ts";
+import { macServiceSigningChanged } from "../service/servicePreflight.ts";
 import * as ServiceProtection from "../service/serviceProtection.ts";
 import { compareExactServiceVersions, SERVICE_ENV_FILE } from "../service/serviceProtocol.ts";
 import * as ServerConfig from "../config.ts";
@@ -352,6 +354,13 @@ const serviceStatusCommand = Command.make("status", {
             status.installedVersion ?? packageJson.version,
           ]),
         };
+        const signingChanged =
+          status.otherBaseDir === undefined &&
+          status.installedBaseDir !== undefined &&
+          status.installedVersion !== undefined &&
+          (yield* macServiceSigningChanged(status.installedBaseDir, status.installedVersion).pipe(
+            Effect.provide(ProcessRunner.layer),
+          ));
         if (flags.json) {
           return yield* printJson({
             supported: status.supported,
@@ -359,6 +368,7 @@ const serviceStatusCommand = Command.make("status", {
             current: status.current,
             cliVersion: packageJson.version,
             installedVersion: status.installedVersion ?? null,
+            macServiceSigningChanged: signingChanged,
             otherBaseDir: status.otherBaseDir ?? null,
             unitPath: status.unitPath,
             logPath: status.otherBaseDir === undefined ? status.logPath : null,
@@ -377,6 +387,11 @@ const serviceStatusCommand = Command.make("status", {
           });
         }
         yield* Console.log(formatServiceStatus(status, packageJson.version, commands, protection));
+        if (signingChanged) {
+          yield* Console.log(
+            `  If the service had Full Disk Access on this Mac, grant it again even if the switch is on.\n  ${MAC_SERVICE_DISK_ACCESS_URL}`,
+          );
+        }
       }),
     ),
   ),

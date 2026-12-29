@@ -22,7 +22,7 @@ import * as ProcessRunner from "../processRunner.ts";
 import { restoreMarkerPath, serviceLauncherLockPath } from "../serviceLauncher.ts";
 import * as BootService from "./bootService.ts";
 import { pinnedRuntimePaths } from "./pinnedRuntime.ts";
-import { runServicePreflight } from "./servicePreflight.ts";
+import { macServiceSigningChanged, preflightServiceUpgrade } from "./servicePreflight.ts";
 import { RESTORE_OOMD_WATCH_SCRIPT } from "./userManagerOom.ts";
 import {
   decodeServiceUnit,
@@ -349,11 +349,17 @@ const makeHarness = Effect.fn("test.make_boot_service_harness")(function* (
                 })
               : input.args[0] === "__service-preflight"
                 ? JSON.stringify(
-                    runServicePreflight({
+                    yield* preflightServiceUpgrade({
                       version: /versions[\\/]([^\\/]+)[\\/]/.exec(input.command)?.[1] ?? "1.2.3",
                       databasePath: input.args[2]!,
                       launcherProtocol: Number(input.args[4]),
-                    }),
+                    }).pipe(
+                      Effect.provideService(HostProcess.HomeDirectory, home),
+                      Effect.provideService(HostProcess.Platform, platform),
+                      Effect.provide(
+                        ProcessRunner.layer.pipe(Layer.provideMerge(NodeServices.layer)),
+                      ),
+                    ),
                   )
                 : input.command === SCHTASKS && input.args.includes("/XML")
                   ? control.task?.enabled === false
@@ -464,6 +470,12 @@ const makeHarness = Effect.fn("test.make_boot_service_harness")(function* (
   return {
     service,
     makeService,
+    signingChanged: (version: string) =>
+      macServiceSigningChanged(baseDir, version).pipe(
+        Effect.provideService(HostProcess.HomeDirectory, home),
+        Effect.provideService(HostProcess.Platform, platform),
+        Effect.provideService(ProcessRunner.ProcessRunner, runner),
+      ),
     fs,
     home,
     baseDir,
@@ -1656,6 +1668,55 @@ process.disconnect();
       yield* service.install();
       expect(yield* fs.readFileString(plan.unitPath)).toBe(plist);
       expect(yield* service.status).toMatchObject({ current: true, logPath });
+    }),
+  );
+
+  it.effect("warns only after an installed Mac service crosses the signing change", () =>
+    Effect.gen(function* () {
+      const { makeService, signingChanged, fs } = yield* makeHarness("darwin");
+      const first = "27.1.8-nightly.20261229.471";
+      const previous = "27.1.8-nightly.20261229.470";
+      const current = yield* makeService(undefined, first);
+      yield* current.install();
+      expect(yield* signingChanged(first)).toBe(false);
+
+      const old = yield* makeService(undefined, previous);
+      const plan = yield* old.install({ allowDowngrade: true });
+      yield* fs.remove(plan.unitPath);
+      yield* current.install();
+      expect(yield* signingChanged(previous)).toBe(false);
+      expect(yield* signingChanged(first)).toBe(true);
+      expect(yield* signingChanged("27.1.8")).toBe(true);
+      yield* current.uninstall;
+      expect(yield* signingChanged("27.1.8")).toBe(false);
+    }),
+  );
+
+  it.effect("recovers a committed Mac signing change before repair replaces nightly history", () =>
+    Effect.gen(function* () {
+      const { makeService, signingChanged, fs, statePath } = yield* makeHarness("darwin");
+      const nightly = "27.1.8-nightly.20261229.473";
+      const installed = yield* makeService(undefined, nightly);
+      yield* installed.install();
+      const history = JSON.stringify({
+        protocol: SERVICE_LAUNCHER_PROTOCOL,
+        activeVersion: nightly,
+        update: {
+          id: "update",
+          status: "committed",
+          fromVersion: "27.1.7",
+          targetVersion: nightly,
+        },
+      });
+      yield* fs.writeFileString(statePath, history);
+      const stable = yield* makeService(undefined, "27.1.8");
+      yield* stable.install();
+      expect(yield* signingChanged("27.1.8")).toBe(true);
+
+      yield* stable.uninstall;
+      yield* fs.writeFileString(statePath, history);
+      yield* stable.install();
+      expect(yield* signingChanged("27.1.8")).toBe(false);
     }),
   );
 
