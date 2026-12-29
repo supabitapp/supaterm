@@ -3,9 +3,6 @@ import type { OrchestrationV2ProviderFailureClass } from "@supaterm/contracts/or
 import type { ProviderInstanceId } from "@supaterm/contracts/providerInstance";
 import type { ServerProvider } from "@supaterm/contracts/server";
 import type { Dispatch, ReactNode, SetStateAction } from "react";
-import { useDelayedStatus } from "../../hooks/useDelayedStatus";
-import { Alert, AlertTitle } from "../ui/alert";
-import { Spinner } from "../ui/spinner";
 import {
   dismissProviderStatusBannerForSession,
   ProviderStatusBanner,
@@ -20,7 +17,6 @@ import { dismissThreadErrorBannerForSession, ThreadErrorBanner } from "./ThreadE
 export function ChatBannerLane(props: {
   environmentId: EnvironmentId;
   routeThreadKey: string;
-  rewindStatus: string | null;
   providerStatus: ServerProvider | null;
   providerStatusDismissalKey: string | null;
   onOpenProviderSetup: (instanceId: ProviderInstanceId) => void;
@@ -35,7 +31,6 @@ export function ChatBannerLane(props: {
 }) {
   const {
     routeThreadKey,
-    rewindStatus,
     providerStatus,
     providerStatusDismissalKey,
     onOpenProviderSetup,
@@ -48,22 +43,9 @@ export function ChatBannerLane(props: {
     setThreadErrorBannerDismissTick,
     children,
   } = props;
-  const shownRewind = useDelayedStatus(
-    rewindStatus === null ? "" : routeThreadKey,
-    rewindStatus,
-    150,
-  );
   return (
     <div className="chat-banner-lane pointer-events-none absolute top-0 z-20 flex flex-col">
       {children}
-      <div aria-live="polite" className="mx-auto w-fit max-w-[calc(100%-2rem)] not-empty:pt-3">
-        {shownRewind !== null ? (
-          <Alert role="presentation" size="compact" surface="glass">
-            <Spinner aria-hidden="true" />
-            <AlertTitle>{shownRewind}</AlertTitle>
-          </Alert>
-        ) : null}
-      </div>
       <ProviderStatusBanner
         key={`provider:${routeThreadKey}`}
         environmentId={props.environmentId}

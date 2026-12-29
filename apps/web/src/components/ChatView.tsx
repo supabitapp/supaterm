@@ -305,6 +305,7 @@ import { DEFAULT_RESOLVED_KEYBINDINGS, isMacPlatform } from "@supaterm/shared/ke
 import { effectiveShortcutsForCommand, shortcutLabelForCommand } from "../keybindings";
 import { cn } from "~/lib/utils";
 import { COLLAPSED_SIDEBAR_TITLEBAR_INSET_CLASS } from "~/workspaceTitlebar";
+import { Spinner } from "./ui/spinner";
 import { toastManager } from "./ui/toast";
 import { projectScriptIdFromCommand } from "~/projectScripts";
 import { newMessageId } from "~/lib/utils";
@@ -1050,6 +1051,11 @@ function ChatViewContent(props: ChatViewProps) {
     store.rewindingThreadKeys.has(routeThreadKey),
   );
   const rewindStatus = isRevertingCheckpoint ? gt`Rewinding conversation` : null;
+  const shownRewind = useDelayedStatus(
+    isRevertingCheckpoint ? routeThreadKey : "",
+    rewindStatus,
+    150,
+  );
 
   const [workspaceFileDragScope, setWorkspaceFileDragScope] = useState({ draftId, routeThreadKey });
   if (
@@ -4423,7 +4429,6 @@ function ChatViewContent(props: ChatViewProps) {
               <ChatBannerLane
                 environmentId={activeThread.environmentId}
                 routeThreadKey={routeThreadKey}
-                rewindStatus={rewindStatus}
                 providerStatus={visibleProviderStatus}
                 providerStatusDismissalKey={providerStatusDismissalKey}
                 onOpenProviderSetup={openProviderSetupStable}
@@ -4574,9 +4579,21 @@ function ChatViewContent(props: ChatViewProps) {
                 />
               </ThreadWorkspaceMutationIdProvider>
 
+              <div
+                role="status"
+                className="chat-banner-lane pointer-events-none absolute top-1/2 z-30 flex -translate-y-1/2 justify-center px-4 select-none"
+              >
+                {shownRewind !== null ? (
+                  <div className="flex items-center gap-2 rounded-full border bg-popover px-4 py-2.5 text-sm font-medium text-popover-foreground shadow-md">
+                    <Spinner size="md" aria-hidden="true" />
+                    {shownRewind}
+                  </div>
+                ) : null}
+              </div>
+
               <ScrollToEndPill
                 key={routeThreadKey}
-                show={showScrollToBottom && !isThreadFindActive}
+                show={showScrollToBottom && !isThreadFindActive && shownRewind === null}
                 bottom={scrollToEndClearance + 4}
                 summary={scrollToEndSummary}
                 composerOverlay={composerOverlayElement}
