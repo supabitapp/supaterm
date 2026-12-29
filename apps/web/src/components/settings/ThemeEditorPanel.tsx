@@ -1,4 +1,5 @@
 import type { ThemeTerminal } from "@supaterm/contracts/terminalPalette";
+import { STANDARD_TERMINAL } from "@supaterm/shared/themePalettes";
 import { TerminalPaletteFields } from "./TerminalPaletteFields";
 import { foldSearchText } from "@supaterm/shared/path";
 import {
@@ -428,7 +429,7 @@ export function ThemeEditorPanel({
       setSimpleColorsDirtyByAppearance({ light: false, dark: false });
       setShouldRegenerateGuidedColors(sourceTheme !== null && sourceTheme.managed !== true);
       setColorsByAppearance(nextColors);
-      setTerminal(sourceTheme?.terminal ?? {});
+      setTerminal(!sourceTheme && seedName ? STANDARD_TERMINAL : (sourceTheme?.terminal ?? {}));
       setCss(sourceTheme?.css ?? "");
       setCssOpen(Boolean(sourceTheme?.css));
       setSelectedRole(null);
@@ -831,12 +832,10 @@ export function ThemeEditorPanel({
           }
         : colorsByAppearance;
 
-      const terminalForSave = {
-        ...mergeTarget?.terminal,
-        ...Object.fromEntries(
-          (editableAppearances ?? [activeAppearance]).map((mode) => [mode, terminal[mode]]),
-        ),
-      };
+      const terminalForSave =
+        editingTheme && !mergeTarget
+          ? terminal
+          : { ...mergeTarget?.terminal, [activeAppearance]: terminal[activeAppearance] };
       const seedSyntax = { [activeAppearance]: previewSyntax?.[activeAppearance] };
       let savedTheme: ThemeDefinition;
       let mergedAppearance: ThemeAppearance | null = null;

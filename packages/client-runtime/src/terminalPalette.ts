@@ -16,8 +16,12 @@ export function resolveTerminalPalette(colors: ThemeColors, ansi: AnsiColors = {
   const palette = { ...ansi };
   if (ANSI_SLOTS.every((slot) => palette[slot])) return palette as Record<AnsiSlot, string>;
 
-  const background = parseThemeColor(colors.terminalBackground)?.color ?? { L: 0, C: 0, h: 0 };
-  const surface = themeOklchToRgb(background);
+  const background = parseThemeColor(colors.terminalBackground);
+  const surface = themeOklchToRgb(
+    background?.alpha
+      ? background.color
+      : (parseThemeColor(colors.canvas)?.color ?? { L: 0, C: 0, h: 0 }),
+  );
   const dark = themeRelativeLuminance(surface) < 0.179;
   const accent = parseThemeColor(colors.accent)?.color;
   const foreground = parseThemeColor(colors.terminalForeground)?.color;
@@ -56,8 +60,8 @@ export function resolveTerminalPalette(colors: ThemeColors, ansi: AnsiColors = {
     const L = normal?.L ?? tone;
     const h = normal?.h ?? (neutral ? (foreground?.h ?? 0) : hues[base]!);
     const C = normal?.C ?? (neutral ? Math.min(foreground?.C ?? 0, 0.03) : chroma);
-    const step = dark ? (L > 0.9 ? -0.1 : 0.11) : L < 0.16 ? 0.1 : -0.1;
-    const candidate = { L: bright ? clamp(L + step, 0.08, 0.97) : L, C, h };
+    const step = dark ? (L > 0.98 ? -0.1 : 0.11) : L < 0.04 ? 0.1 : -0.1;
+    const candidate = { L: bright ? clamp(L + step, 0, 1) : L, C, h };
     const readable = solveOklchLightness(
       candidate,
       [surface],

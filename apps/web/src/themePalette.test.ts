@@ -98,6 +98,18 @@ describe("theme files", () => {
     },
   );
 
+  it("uses the canvas behind transparent terminals and separates bright colors on gray", () => {
+    const light = getStandardThemeColors("light");
+    expect(resolveTerminalPalette({ ...light, terminalBackground: "transparent" })).toEqual(
+      resolveTerminalPalette(light),
+    );
+    for (const terminalBackground of ["#666666", "#777777"]) {
+      const palette = resolveTerminalPalette({ ...light, terminalBackground });
+      expect(palette.brightRed).not.toBe(palette.red);
+      expect(palette.brightBlue).not.toBe(palette.blue);
+    }
+  });
+
   it("provides complete ANSI palettes with readable chromatic colors in every built-in theme", () => {
     for (const theme of BUILT_IN_THEMES) {
       const ansi = theme.terminal?.[theme.appearance]?.ansi ?? {};

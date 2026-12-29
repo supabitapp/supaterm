@@ -50,7 +50,7 @@ export function TerminalAppearancePreview(props: { readonly fontSize: number }) 
   ];
 
   return (
-    <View className="p-4">
+    <View className="p-4" style={{ backgroundColor: theme.background }}>
       <Text style={span(theme.foreground)}>
         <Text style={span(theme.palette.green)}>→ </Text>
         <Text style={span(theme.palette.cyan)}>supaterm </Text>
