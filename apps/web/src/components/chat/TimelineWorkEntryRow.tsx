@@ -690,9 +690,9 @@ function WorkEntryLogRow(props: WorkEntryRowProps) {
     ? "font-medium text-warning-foreground"
     : showDestructiveRowStyle
       ? "font-medium text-destructive-foreground"
-      : workLogEntryIsToolLike(workEntry)
-        ? "text-secondary-label"
-        : "text-foreground/80";
+      : !canExpandProjectedItem && !workLogEntryIsToolLike(workEntry)
+        ? "text-foreground/80"
+        : undefined;
   const threadLabel = isReasoning
     ? null
     : threadReadLabel(previewText, workEntry, threadTarget, messages);

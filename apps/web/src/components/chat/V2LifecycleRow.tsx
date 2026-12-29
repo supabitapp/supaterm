@@ -649,10 +649,7 @@ function SubagentTimelineLink(props: {
     ),
     label: (
       <span className="flex min-w-0 items-baseline gap-2">
-        <span
-          className="min-w-0 truncate font-medium text-foreground"
-          dir={textDirection(props.title)}
-        >
+        <span className="min-w-0 truncate" dir={textDirection(props.title)}>
           {props.title}
         </span>
         {remote !== undefined ? (
@@ -665,7 +662,10 @@ function SubagentTimelineLink(props: {
         ) : detail !== null && detail !== props.title && detail !== statusLabel ? (
           <span
             dir="auto"
-            className={cn("min-w-0 flex-1 truncate", failed && "text-destructive-foreground")}
+            className={cn(
+              "min-w-0 flex-1 truncate",
+              failed ? "text-destructive-foreground" : "text-secondary-label",
+            )}
           >
             {detail.includes("/") && !detail.includes(" ") ? (
               <MiddleTruncate dir="ltr" value={detail} showTitle={false} className="flex" />
