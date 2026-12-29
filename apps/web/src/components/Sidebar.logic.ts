@@ -20,6 +20,7 @@ import {
   hasUnseenCompletion,
   isThreadRowConnectionStatus,
   resolveThreadRowShownStatus,
+  threadPickerStatus,
   resolveThreadRowStatus,
   type ThreadRowConnectionStatus,
   type ThreadRowStatus,
@@ -1312,8 +1313,8 @@ export function resolveThreadStatusPill(input: {
   thread: ThreadStatusInput;
 }): ThreadStatusPill | null {
   const { thread } = input;
-  const kind = resolveThreadRowShownStatus(thread);
-  if (kind === "ready" && !hasUnseenCompletion(thread)) return null;
+  const kind = threadPickerStatus(thread);
+  if (kind === null) return null;
   const connecting =
     kind === "working" &&
     !thread.childWorking &&

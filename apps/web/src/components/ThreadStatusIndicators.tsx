@@ -1221,7 +1221,16 @@ export function ThreadWorktreeIndicator({
   );
 }
 
-function ThreadStatusLabel({ status }: { status: ThreadStatusPill }) {
+export function ThreadPickerStatus({ thread }: { thread: SidebarThreadSummary }) {
+  const status = resolveThreadStatusPill({ thread });
+  return (
+    <span className="flex w-3.5 shrink-0">
+      {status ? <ThreadStatusLabel status={status} iconOnly /> : null}
+    </span>
+  );
+}
+
+function ThreadStatusLabel({ status, iconOnly }: { status: ThreadStatusPill; iconOnly?: boolean }) {
   const m = useMessages();
   const gt = useGT();
   const label = m(status.label);
@@ -1242,7 +1251,7 @@ function ThreadStatusLabel({ status }: { status: ThreadStatusPill }) {
       label={label}
     >
       <ThreadStatusIcon kind={kind} />
-      <span className="hidden md:inline">{label}</span>
+      {iconOnly ? null : <span className="hidden md:inline">{label}</span>}
     </SharedTooltipTrigger>
   );
 }

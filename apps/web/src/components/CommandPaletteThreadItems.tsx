@@ -40,8 +40,10 @@ import type { SidebarThreadSummary } from "../types";
 import { buildThreadActionItems, ITEM_ICON_CLASS } from "./CommandPalette.logic";
 import { useEnvironmentLookups, useProjectLookups } from "./CommandPaletteLookups";
 import { useSidebarPickerGroups, useSidebarPickerList } from "./CommandPaletteSidebar";
+import { ProjectFavicon } from "./ProjectFavicon";
 import { ThreadCommandSubtitle } from "./ThreadCommandSubtitle";
 import {
+  ThreadPickerStatus,
   ThreadRowLeadingStatus,
   ThreadRowTrailingStatus,
   ThreadSearchPullRequestNumber,
@@ -150,7 +152,7 @@ type PaletteActiveThread = {
 function useThreadActionItems(input: {
   readonly activeThread: PaletteActiveThread | null;
   readonly runThread: (thread: SidebarThreadSummary) => Promise<void>;
-  readonly showGroup: boolean;
+  readonly threadPicker: boolean;
   readonly sidebar: ReturnType<typeof useSidebarPickerList>;
 }) {
   const { activeThread, runThread } = input;
@@ -180,15 +182,40 @@ function useThreadActionItems(input: {
         : {}),
       ...(activeThread ? { activeThread } : {}),
       projectByKey,
-      icon: <MessageSquareIcon className={ITEM_ICON_CLASS} />,
-      renderLeadingContent: (thread) => <ThreadRowLeadingStatus thread={thread} />,
-      renderTrailingContent: (thread) => (
-        <>
-          <PaletteThreadPullRequestNumber thread={thread} />
-          <ThreadRowTrailingStatus thread={thread} />
-        </>
-      ),
+      threadPicker: input.threadPicker,
+      icon: (thread) => {
+        const fallback = <MessageSquareIcon className={ITEM_ICON_CLASS} />;
+        if (!input.threadPicker) return fallback;
+        const key = `${thread.environmentId}:${thread.projectId}`;
+        const project = projectByKey.get(key);
+        return (
+          <span className="flex h-7 w-5 items-center justify-center">
+            {project && !project.isScratch ? (
+              <ProjectFavicon
+                project={project}
+                fallbackProjects={projectIconFallbacksByKey.get(key) ?? []}
+                className="size-4"
+                defer
+              />
+            ) : (
+              fallback
+            )}
+          </span>
+        );
+      },
+      renderLeadingContent: (thread) =>
+        input.threadPicker ? null : <ThreadRowLeadingStatus thread={thread} />,
+      renderTrailingContent: (thread) =>
+        input.threadPicker ? (
+          <ThreadPickerStatus thread={thread} />
+        ) : (
+          <>
+            <PaletteThreadPullRequestNumber thread={thread} />
+            <ThreadRowTrailingStatus thread={thread} />
+          </>
+        ),
       renderDescription: (thread, { projectTitle }) => {
+        if (input.threadPicker) return null;
         const modelInstanceId =
           thread.runtime?.providerInstanceId ?? thread.modelSelection.instanceId;
         const providerEntry =
@@ -201,11 +228,7 @@ function useThreadActionItems(input: {
             projectIconFallbacks={
               projectIconFallbacksByKey.get(`${thread.environmentId}:${thread.projectId}`) ?? []
             }
-            projectTitle={
-              input.showGroup && thread.group
-                ? [projectTitle, thread.group.name].filter(Boolean).join(" · ")
-                : (projectTitle ?? null)
-            }
+            projectTitle={projectTitle ?? null}
             environmentLabel={
               projectEnvironmentLocationById.get(thread.environmentId)?.label ??
               gt({ context: "machine location" })`Remote`
@@ -287,7 +310,7 @@ export function useCommandPaletteThreadItems(input: {
     sidebar,
     activeThread,
     runThread,
-    showGroup: input.titlesOnly && threadSearchQuery.trim().length > 0,
+    threadPicker: input.titlesOnly,
   });
 
   const itemByValue = new Map(threadItems.map((item) => [item.value, item]));

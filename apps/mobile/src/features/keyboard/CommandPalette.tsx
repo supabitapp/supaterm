@@ -1,3 +1,7 @@
+import { threadPickerStatus } from "@supaterm/client-runtime/state/thread-row-status";
+import type { ThreadListGroupHeaderListItem } from "../threads/threadList";
+import { ThreadStatusGlyph } from "../threads/ThreadStatusGlyph";
+import { resolveThreadListRowStatusLabel } from "../threads/thread-list-row-status";
 import { useCanShareWithGuest } from "../threads/useCanShareWithGuest";
 import { useCanMoveThreads } from "../../state/threadHandoff";
 import { useCanMoveThreadWorkspace } from "../threads/useThreadWorkspace";
@@ -135,6 +139,7 @@ function itemIcon(item: CommandPaletteItem): AppSymbolName {
 
 function PaletteRow(props: {
   readonly item: CommandPaletteResult;
+  readonly threadsOnly: boolean;
   readonly index: number;
   readonly selected: boolean;
   readonly searchMatch?: EnvironmentThreadSearchMatch;
@@ -148,6 +153,16 @@ function PaletteRow(props: {
     ? "text-thread-selected-foreground-muted"
     : "text-foreground-muted";
   const m = useMessages();
+  const gt = useGT();
+  const current =
+    props.threadsOnly && props.item.secondary
+      ? gt({ context: "the thread you are on now" })`Current`
+      : null;
+  const shortcut =
+    props.index < 9 && (Platform.OS === "android" || (Platform.OS === "ios" && Platform.isPad))
+      ? `${Platform.OS === "android" ? "Ctrl+" : "⌘"}${props.index + 1}`
+      : null;
+  const status = props.item.status;
   const detail = props.searchMatch ? (
     <ThreadSearchMatchExcerpt
       match={props.searchMatch}
@@ -166,7 +181,7 @@ function PaletteRow(props: {
       ))}
       {POP_DIRECTIONAL_ISOLATE}
     </Text>
-  ) : props.item.detail ? (
+  ) : !props.threadsOnly && props.item.detail ? (
     <Text numberOfLines={1} className={cn("text-sm", mutedForegroundClassName)}>
       {props.item.detail}
     </Text>
@@ -175,6 +190,25 @@ function PaletteRow(props: {
   return (
     <RowPressable
       accessibilityRole="button"
+      accessibilityLabel={
+        props.threadsOnly
+          ? [
+              props.item.title,
+              current,
+              props.item.detail,
+              props.item.matchHint?.text,
+              status
+                ? resolveThreadListRowStatusLabel(
+                    { status, isUnread: status === "ready", goalActive: false },
+                    m,
+                  )
+                : null,
+              shortcut,
+            ]
+              .filter(Boolean)
+              .join(", ")
+          : undefined
+      }
       interactionOpacity={props.selected ? 0 : 1}
       accessibilityState={{ selected: props.selected }}
       onPress={props.onSelect}
@@ -189,7 +223,7 @@ function PaletteRow(props: {
           <View
             accessibilityElementsHidden
             importantForAccessibility="no-hide-descendants"
-            className="w-10 shrink-0 items-center pe-3"
+            className={cn("shrink-0 items-center", props.threadsOnly ? "w-8 pe-2.5" : "w-10 pe-3")}
           >
             {props.item.project ? (
               <ProjectFavicon
@@ -202,7 +236,11 @@ function PaletteRow(props: {
               />
             ) : (
               <SymbolView
-                name={itemIcon(props.item)}
+                name={
+                  props.threadsOnly && props.item.kind === "action"
+                    ? "square.and.pencil"
+                    : itemIcon(props.item)
+                }
                 size={20}
                 tintColorClassName={
                   props.selected ? "accent-thread-selected-foreground" : "accent-icon"
@@ -223,26 +261,40 @@ function PaletteRow(props: {
                   ))
                 : props.item.title}
             </Text>
+            {current ? (
+              <Text numberOfLines={1} className={cn("shrink-0 text-sm", mutedForegroundClassName)}>
+                {current}
+              </Text>
+            ) : null}
             {/* The second line shows the snippet or hint, so keep where the thread
               lives, unless the hint already names it. */}
-            {(props.searchMatch ||
+            {((props.threadsOnly && !props.item.matchHint) ||
+              props.searchMatch ||
               (props.item.matchHint &&
                 props.item.matchHint.field !== "project" &&
                 props.item.matchHint.field !== "environment")) &&
             props.item.detail ? (
               <Text
                 numberOfLines={1}
-                className={cn("max-w-[45%] shrink-0 text-sm", mutedForegroundClassName)}
+                className={cn(
+                  "max-w-[45%] shrink-0 text-sm",
+                  props.threadsOnly && "ms-auto",
+                  mutedForegroundClassName,
+                )}
               >
                 {props.item.detail}
               </Text>
             ) : null}
           </View>
         </View>
-        {detail ? <View className="ps-10">{detail}</View> : null}
+        {detail ? <View className={props.threadsOnly ? "ps-8" : "ps-10"}>{detail}</View> : null}
       </View>
-      {props.index < 9 &&
-      (Platform.OS === "android" || (Platform.OS === "ios" && Platform.isPad)) ? (
+      {props.threadsOnly ? (
+        <View className="w-3.5 shrink-0">
+          {status ? <ThreadStatusGlyph status={status} selected={props.selected} /> : null}
+        </View>
+      ) : null}
+      {shortcut ? (
         <NativeText
           numberOfLines={1}
           className={cn(
@@ -250,8 +302,7 @@ function PaletteRow(props: {
             mutedForegroundClassName,
           )}
         >
-          {Platform.OS === "android" ? "Ctrl+" : "⌘"}
-          {props.index + 1}
+          {shortcut}
         </NativeText>
       ) : null}
     </RowPressable>
@@ -594,7 +645,10 @@ function PaletteContent(
             }),
         };
       });
-    const threadItem = (thread: (typeof threads)[number]): CommandPaletteItem => {
+    const threadItem = (
+      thread: (typeof threads)[number],
+      parent?: ThreadListGroupHeaderListItem | null,
+    ): CommandPaletteItem => {
       const project = projectByKey.get(scopedProjectKey(thread.environmentId, thread.projectId));
       const environment =
         savedConnectionsById[thread.environmentId]?.environmentLabel ?? thread.environmentId;
@@ -603,10 +657,20 @@ function PaletteContent(
         kind: "thread",
         title: thread.title || gt`Untitled thread`,
         // First-strong isolates keep right-to-left names from reordering across the dot.
-        detail: [showGroup ? thread.group?.name : null, project?.title, environment]
+        detail: [
+          showGroup ? thread.group?.name : null,
+          parent?.projectKey || (threadsOnly && project?.isScratch) ? null : project?.title,
+          parent?.environmentId || (threadsOnly && environments.length <= 1) ? null : environment,
+        ]
           .flatMap((label) => (label ? [`\u2068${label}\u2069`] : []))
           .join(" · "),
         searchTerms: [],
+        ...(threadsOnly
+          ? {
+              status: threadPickerStatus(thread),
+              ...(project && !project.isScratch ? { project } : {}),
+            }
+          : {}),
         threadSearch: threadOpens.subject(
           thread,
           project?.isScratch ? null : project?.title,
@@ -634,11 +698,11 @@ function PaletteContent(
         done: gt({ context: "thread list section" })`Done`,
       };
       const rows: CommandPaletteResult[] = [];
-      let parent: string | null = null;
+      let parent: ThreadListGroupHeaderListItem | null = null;
       let previous: string | null = null;
       for (const row of sidebar.items) {
         if (row.type === "list-group-header") {
-          parent = row.label;
+          parent = row;
           previous = null;
           continue;
         }
@@ -649,10 +713,10 @@ function PaletteContent(
         const shelf = row.type === "list-thread" ? row.item.shelf : "active";
         const group =
           row.type === "list-thread" && row.item.grouped ? row.item.thread.group?.name : null;
-        const heading = parent ?? [labels[shelf], group].filter(Boolean).join(" · ");
+        const heading = parent?.label ?? group ?? labels[shelf];
         const item: CommandPaletteItem =
           row.type === "list-thread"
-            ? threadItem(row.item.thread)
+            ? threadItem(row.item.thread, parent)
             : {
                 kind: "action",
                 key: row.key,
@@ -665,7 +729,7 @@ function PaletteContent(
       }
       return rows;
     }
-    const threadItems = filterSearchableThreads(threads).map(threadItem);
+    const threadItems = filterSearchableThreads(threads).map((thread) => threadItem(thread));
     threadItems.sort(compareRecentThreads);
     return threadsOnly ? threadItems : [...actions, ...projectItems, ...threadItems];
   }, [
@@ -971,6 +1035,7 @@ function PaletteContent(
                       </Text>
                     ) : null}
                     <PaletteRow
+                      threadsOnly={threadsOnly}
                       item={item}
                       index={index}
                       selected={item.key === selectedKey}

@@ -6141,6 +6141,7 @@
   "e350a6fa48c9b2f8": "Drag an item here.",
   "e35396ecf826c594": "Could not import shared content",
   "e3637d4c1e914b96": "Reconnect to make changes.",
+  "f52752fa2ecef485": "Current",
   "e36ec1053d6d6d48": "Steer",
   "e37a0d0f47315ac9": [["seconds", "plural", { "one": ["About ", ["seconds"], " second left"], "other": ["About ", ["seconds"], " seconds left"] }]],
   "e3850871b1b234e2": "Incomplete reading",

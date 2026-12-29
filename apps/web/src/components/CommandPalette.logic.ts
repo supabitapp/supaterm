@@ -244,6 +244,7 @@ export interface CommandPaletteItem {
   /** Thread rows rank by this, with use history, instead of by `searchTerms`. */
   readonly threadSearch?: ThreadSearchSubject;
   readonly threadGroupName?: string;
+  readonly threadPicker?: "search" | "sidebar" | "project" | "environment";
   readonly threadRef?: ScopedThreadRef;
   /** Shown in place of the description when the match is not in the title. */
   readonly matchHint?: SearchMatchHint;
@@ -499,7 +500,8 @@ export function buildThreadActionItems<TThread extends BuildThreadActionItemsThr
     sidebarThreadKeys?: ReadonlySet<string> | null;
     activeThread?: Pick<Thread, "environmentId" | "id">;
     projectByKey: ReadonlyMap<string, Pick<Project, "title"> & { readonly isScratch?: boolean }>;
-    icon: ReactNode;
+    icon: ReactNode | ((thread: TThread) => ReactNode);
+    threadPicker?: boolean;
     renderLeadingContent?: (thread: TThread) => ReactNode;
     renderTrailingContent?: (thread: TThread) => ReactNode;
     renderDescription?: (thread: TThread, meta: { projectTitle: string | undefined }) => ReactNode;
@@ -557,12 +559,16 @@ export function buildThreadActionItems<TThread extends BuildThreadActionItemsThr
         ),
         title: thread.title,
         description,
-        descriptionBelow: true,
-        timestamp: formatRelativeTimeLabel(
-          resolveThreadActivityTimestamp(thread) ?? thread.createdAt,
-          resolve,
-        ),
-        icon: input.icon,
+        ...(input.threadPicker
+          ? { threadPicker: "search" as const }
+          : {
+              descriptionBelow: true,
+              timestamp: formatRelativeTimeLabel(
+                resolveThreadActivityTimestamp(thread) ?? thread.createdAt,
+                resolve,
+              ),
+            }),
+        icon: typeof input.icon === "function" ? input.icon(thread) : input.icon,
       },
       leadingContent ? { titleLeadingContent: leadingContent } : {},
       trailingContent ? { titleTrailingContent: trailingContent } : {},

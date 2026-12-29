@@ -1,4 +1,5 @@
 import type { EnvironmentProject } from "@supaterm/client-runtime/state/shell";
+import type { ThreadRowStatus } from "@supaterm/client-runtime/state/thread-row-status";
 import { insertLead } from "@supaterm/client-runtime/state/thread-search";
 import {
   foldSearchQuery,
@@ -19,6 +20,7 @@ export interface CommandPaletteItem {
   readonly key: string;
   readonly kind: "action" | "project" | "thread";
   readonly project?: EnvironmentProject;
+  readonly status?: ThreadRowStatus | null;
   readonly title: string;
   readonly detail?: string;
   readonly searchTerms: ReadonlyArray<string>;

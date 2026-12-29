@@ -35,7 +35,7 @@ export function useSidebarPickerGroups(
     done: gt({ context: "sidebar section" })`Done`,
   };
   const groups: { value: string; label: string; items: CommandPaletteActionItem[] }[] = [];
-  let parent: { key: string; label: string } | null = null;
+  let parent: Extract<SidebarListItem, { kind: "group" }> | null = null;
   let index = 0;
   let previousKey: string | null = null;
   for (const item of list) {
@@ -57,7 +57,11 @@ export function useSidebarPickerGroups(
         title: title || gt`Unsent draft`,
         description: title ? gt`Unsent draft` : null,
         searchTerms: [],
-        icon: <SquarePenIcon className={ITEM_ICON_CLASS} />,
+        icon: (
+          <span className="flex h-7 w-5 items-center justify-center">
+            <SquarePenIcon className={ITEM_ICON_CLASS} />
+          </span>
+        ),
         run: async () => {
           await navigate({ to: "/draft/$draftId", params: { draftId: row.draftId } });
         },
@@ -65,7 +69,14 @@ export function useSidebarPickerGroups(
     } else {
       const thread = byValue.get(`thread:${row.key}`);
       if (!thread) continue;
-      action = thread;
+      action = {
+        ...thread,
+        threadPicker: parent?.projectKey
+          ? "project"
+          : parent?.environmentId
+            ? "environment"
+            : "sidebar",
+      };
     }
     const section = item.kind === "thread" ? item.section : "active";
     const group = item.kind === "thread" ? item.threadGroup : undefined;
@@ -73,7 +84,7 @@ export function useSidebarPickerGroups(
     if (key !== previousKey) {
       const label =
         parent?.label ??
-        [sections[section], group && action.threadGroupName].filter(Boolean).join(" · ");
+        (group && action.threadGroupName ? action.threadGroupName : sections[section]);
       groups.push({ value: row.key, label, items: [] });
       previousKey = key;
     }

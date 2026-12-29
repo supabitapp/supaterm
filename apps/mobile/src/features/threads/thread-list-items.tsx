@@ -94,7 +94,8 @@ import type { SwipeableMethods } from "react-native-gesture-handler/ReanimatedSw
 import type { ThreadListProvider } from "../../state/thread-list-environments";
 import { environmentPresentations } from "../../state/presentation";
 import { ENVIRONMENT_MACHINE_SYMBOLS } from "../../components/environmentMachineSymbols";
-import { SymbolView, type AppSymbolName } from "../../components/ui/AppSymbol";
+import { STATUS_ICON_SIZE, ThreadStatusGlyph } from "./ThreadStatusGlyph";
+import { SymbolView } from "../../components/ui/AppSymbol";
 import { AppText as Text } from "../../components/ui/AppText";
 import { Menu } from "../../components/ui/Menu";
 import { EnvironmentMachineSymbol } from "../../components/EnvironmentMachineSymbol";
@@ -173,48 +174,8 @@ import { msg, useGT, useMessages, plural, part, type Msg } from "gt-react-native
  * hierarchy rather than card fills.
  */
 
-/** One icon per status, so rows line their statuses up to be scanned. */
-const STATUS_GLYPHS: Record<
-  ThreadStatus | "woke" | "snoozed",
-  { readonly icon: AppSymbolName; readonly tint: string }
-> = {
-  approval: { icon: "exclamationmark.shield", tint: "accent-warning-foreground" },
-  input: { icon: "questionmark.circle", tint: "accent-adaptive-indigo-600-300" },
-  action: { icon: "person", tint: "accent-adaptive-indigo-600-300" },
-  failed: { icon: "exclamationmark.circle", tint: "accent-danger-foreground" },
-  limited: { icon: "exclamationmark.circle", tint: "accent-warning-foreground" },
-  working: { icon: "circle.dashed", tint: "accent-foreground-muted" },
-  waiting: { icon: "clock", tint: "accent-foreground-muted" },
-  connecting: { icon: "icloud.slash", tint: "accent-foreground-muted" },
-  reconnecting: { icon: "icloud.slash", tint: "accent-foreground-muted" },
-  offline: { icon: "icloud.slash", tint: "accent-foreground-muted" },
-  woke: { icon: "bell.badge", tint: "accent-adaptive-sky-600-400" },
-  snoozed: { icon: "zzz", tint: "accent-foreground-muted" },
-  // A finished run not yet read.
-  ready: { icon: "checkmark.circle", tint: "accent-adaptive-emerald-600-400" },
-};
-// Android's Phosphor glyphs fill about 20 of their 24 units; SF Symbols fill the whole box, so
-// Android draws a size up to match them.
-const STATUS_ICON_SIZE = Platform.OS === "android" ? (14 * 24) / 20 : 14;
 /** A row whose environment is checking in, so its content can be out of date. */
 const SYNC_DIMMED_STYLE = { opacity: 0.76 } as const;
-
-function ThreadStatusGlyph(props: {
-  readonly status: keyof typeof STATUS_GLYPHS;
-  readonly selected?: boolean;
-}) {
-  const glyph = STATUS_GLYPHS[props.status];
-  return (
-    <View className="items-center justify-center" style={{ width: STATUS_ICON_SIZE }}>
-      <SymbolView
-        name={glyph.icon}
-        size={STATUS_ICON_SIZE}
-        tintColorClassName={props.selected ? selectedThreadRowColors.iconTintClassName : glyph.tint}
-        type="monochrome"
-      />
-    </View>
-  );
-}
 
 type UnresolvedMenuAction = Omit<MenuAction, "title"> & { readonly title: string | Msg };
 

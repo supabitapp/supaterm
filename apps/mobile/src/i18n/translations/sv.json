@@ -6344,6 +6344,7 @@
   "e350a6fa48c9b2f8": "Dra hit ett objekt.",
   "e35396ecf826c594": "Kunde inte importera delat innehåll",
   "e3637d4c1e914b96": "Anslut igen för att göra ändringar.",
+  "f52752fa2ecef485": "Aktuell",
   "e36ec1053d6d6d48": "Styr om",
   "e37a0d0f47315ac9": [["seconds", "plural", { "one": ["Ungefär ", ["seconds"], " sekund kvar"], "other": ["Ungefär ", ["seconds"], " sekunder kvar"] }]],
   "e3850871b1b234e2": "Ofullständig avläsning",

@@ -113,6 +113,11 @@ export function resolveThreadRowShownStatus(
   return hasUnseenRunFailure(thread) ? status : "ready";
 }
 
+export function threadPickerStatus(thread: ThreadRowStatusInput & CompletionInput) {
+  const status = resolveThreadRowShownStatus(thread);
+  return status === "ready" && !hasUnseenCompletion(thread) ? null : status;
+}
+
 export function hasUnseenCompletion(thread: CompletionInput): boolean {
   if (!thread.latestRun?.completedAt) return false;
   if (thread.latestRun.status === "interrupted" || thread.latestRun.status === "cancelled") {
