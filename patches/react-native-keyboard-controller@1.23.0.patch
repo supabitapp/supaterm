@@ -253,8 +253,8 @@ index 0b78ff38d8f0a2360632df3d9988c0c32bd56b99..9600d6c8ac857a3f56753f49b5a52e3e
 +  // Mirror the effective bottom padding (keyboard + composer + blank floor)
 +  // to the consumer - a virtualized list needs it in its own scroll math or
 +  // its end/maintain targets point at the under-the-keyboard resting offset.
-+  (0, _reanimated.useAnimatedReaction)(() => reportedPadding.value, (current, previous) => {
-+    if (onContentInsetChange && current !== previous) {
++  (0, _reanimated.useAnimatedReaction)(() => layout.value.height > 0 ? reportedPadding.value : null, (current, previous) => {
++    if (onContentInsetChange && current !== null && current !== previous) {
 +      (0, _reactNativeReanimated.runOnJS)(onContentInsetChange)({
 +        bottom: current
 +      });
@@ -584,8 +584,8 @@ index e0c83918d9569e2ff541e45d31460121c73ec225..724c62e2892f75f6bb53844b84c1ade1
 +  // Mirror the effective bottom padding (keyboard + composer + blank floor)
 +  // to the consumer - a virtualized list needs it in its own scroll math or
 +  // its end/maintain targets point at the under-the-keyboard resting offset.
-+  useAnimatedReaction(() => reportedPadding.value, (current, previous) => {
-+    if (onContentInsetChange && current !== previous) {
++  useAnimatedReaction(() => layout.value.height > 0 ? reportedPadding.value : null, (current, previous) => {
++    if (onContentInsetChange && current !== null && current !== previous) {
 +      runOnJS(onContentInsetChange)({
 +        bottom: current
 +      });
@@ -1007,9 +1007,9 @@ index 935bc71dabad6cd5c82bab77f64b5b6e1e5dc9b6..5306506e791c64e6c64abc91499c8974
 +    // to the consumer — a virtualized list needs it in its own scroll math or
 +    // its end/maintain targets point at the under-the-keyboard resting offset.
 +    useAnimatedReaction(
-+      () => reportedPadding.value,
++      () => layout.value.height > 0 ? reportedPadding.value : null,
 +      (current, previous) => {
-+        if (onContentInsetChange && current !== previous) {
++        if (onContentInsetChange && current !== null && current !== previous) {
 +          runOnJS(onContentInsetChange)({ bottom: current });
 +        }
 +      },

@@ -1585,7 +1585,10 @@ function ThreadDetailBody(
   );
   const userInputCoverageApplies = Platform.OS === "ios" && activeUserInputRequestId !== null;
   const questionStatusSpace = useAnimatedStyle(() => ({ height: floatingControlCoverage.value }));
-  const combinedContentInsetEndAdjustment = useSharedValue(estimatedOverlayHeight);
+  const contentBottomInset = questionInFlow
+    ? 0
+    : estimatedOverlayHeight + Math.max(FEED_END_GAP, floatingCoverageTarget);
+  const combinedContentInsetEndAdjustment = useSharedValue(contentBottomInset);
   useAnimatedReaction(
     () =>
       questionInFlow
@@ -2086,12 +2089,7 @@ function ThreadDetailBody(
                   keyboardOffset={composerKeyboardOffset}
                   sendingWithKeyboard={sendingWithKeyboard}
                   fitShortFeedToViewport={questionInFlow && !isKeyboardVisible}
-                  contentBottomInset={
-                    questionInFlow
-                      ? 0
-                      : estimatedOverlayHeight +
-                        (showFloatingStatus ? FLOATING_WORKING_CONTROL_COVERAGE : FEED_END_GAP)
-                  }
+                  contentBottomInset={contentBottomInset}
                   contentMaxWidth={contentMaxWidth}
                   historyControls={props.historyControls}
                   {...(props.pins ? { pins: props.pins } : {})}

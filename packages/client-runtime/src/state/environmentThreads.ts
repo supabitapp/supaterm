@@ -53,6 +53,7 @@ import * as EnvironmentSupervisor from "../connection/supervisor.ts";
 import * as ConnectionWakeups from "../connection/wakeups.ts";
 import { safeErrorLogAttributes } from "../errors/safeLog.ts";
 import * as ClientCapabilities from "../platform/capabilities.ts";
+import { isNewerThreadSnapshot } from "../platform/orchestrationCache.ts";
 import * as Persistence from "../platform/persistence.ts";
 import { runCachePersistence } from "./cachePersistence.ts";
 import {
@@ -331,9 +332,9 @@ export const saveLatestThreadPage = Effect.fn("EnvironmentThreads.saveLatestThre
     readonly snapshotLoader: ThreadSnapshotLoader.ThreadSnapshotLoader["Service"];
     readonly historyGap: boolean;
   },
-  retainedSequence?: number,
+  retained?: ThreadResumeSnapshot,
 ): Effect.fn.Return<
-  PageSaveResult,
+  ThreadResumeSnapshot | "skipped" | "retry",
   Persistence.ConnectionPersistenceError,
   EnvironmentSupervisor.EnvironmentSupervisor
 > {
@@ -355,20 +356,28 @@ export const saveLatestThreadPage = Effect.fn("EnvironmentThreads.saveLatestThre
   if (result._tag !== "present" || result.history === undefined) return "skipped";
   const history = historyMetaFromSnapshot({ ...result.snapshot, ...result.history });
   if (!shouldPersistThread(result.snapshot.projection, history)) return "retry";
-  if (retainedSequence !== undefined && result.snapshot.snapshotSequence <= retainedSequence)
+  if (retained && !isNewerThreadSnapshot(result.snapshot, retained.sequence, retained.eventLogId))
     return "skipped";
+  const { snapshotSequence, eventLogId, projection } = result.snapshot;
   const saved = yield* services.cache.saveThreadIfNewer(
     supervisor.target.environmentId,
-    snapshotToPersist(
-      result.snapshot.snapshotSequence,
-      result.snapshot.eventLogId,
-      result.snapshot.projection,
-      history,
-      true,
-    ),
+    snapshotToPersist(snapshotSequence, eventLogId, projection, history, true),
     unheld,
   );
-  return saved ? "saved" : "skipped";
+  if (!saved) return "skipped";
+  return {
+    state: {
+      data: Option.some(projection),
+      status: "cached",
+      error: Option.none(),
+      history,
+      sequence: snapshotSequence,
+    },
+    sequence: snapshotSequence,
+    eventLogId,
+    persisted: true,
+    acceptsBoundedSnapshots: true,
+  };
 });
 
 export const makeEnvironmentThreadState = Effect.fn("EnvironmentThreadState.make")(function* (
@@ -1778,7 +1787,7 @@ export const makeEnvironmentThreadState = Effect.fn("EnvironmentThreadState.make
   // A subagent can settle on the server without an event a replay would carry, so a cached
   // live subagent opens with a snapshot rather than resuming from the saved cursor.
   const forceSnapshot = yield* Ref.make(
-    Option.exists(cachedThread, (thread) =>
+    Option.exists(initialState.data, (thread) =>
       thread.subagents.some((subagent) => isOrchestrationV2WorkActive(subagent.status)),
     ),
   );
@@ -2234,6 +2243,7 @@ const make = Effect.gen(function* () {
             !activeReaders.has(key) &&
             activeResumes.get(environmentId)?.get(key) === resume &&
             resume?.owner === owner &&
+            resume?.deletedAt === undefined &&
             SubscriptionRef.getUnsafe(registry.entries).get(environmentId) === registration;
           if (!unheld()) return "retry";
           const inFlight = fetchingPages.get(registration) ?? new Set<ThreadIdType>();
@@ -2247,7 +2257,7 @@ const make = Effect.gen(function* () {
                 threadId,
                 unheld,
                 { cache, snapshotLoader, historyGap },
-                resume?.snapshot?.sequence,
+                resume?.snapshot,
               ),
             ),
           ).pipe(
@@ -2262,11 +2272,16 @@ const make = Effect.gen(function* () {
           if (SubscriptionRef.getUnsafe(registry.entries).get(environmentId) !== registration)
             return "skipped";
           if (!unheld()) return "retry";
-          if (result === "saved" && resume) {
-            resume.snapshot = undefined;
+          if (typeof result === "string") return result;
+          if (resume?.snapshot) {
+            resume.snapshot =
+              resume.snapshot.state.history.expanded ||
+              Option.exists(result.state.data, hasMissingPendingQuestionCard)
+                ? undefined
+                : result;
             resume.owner = undefined;
           }
-          return result;
+          return "saved";
         }),
       ),
     ),
