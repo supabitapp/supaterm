@@ -5571,7 +5571,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
             </div>
 
             {keys.length > 0 ? (
-              <div className="px-3 pb-2">
+              <div className="flex flex-wrap items-center gap-1.5 px-3 pb-2">
                 <PastedSecretChips
                   items={keys}
                   savedNames={savedNames}
@@ -5581,6 +5581,14 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                   onRename={renameKey}
                   onReplace={replaceKey}
                 />
+                <Button
+                  type="button"
+                  size="xs"
+                  disabled={duplicateNames || !canStorePastedSecrets || savingKeys}
+                  onClick={() => secureKeysStable()}
+                >
+                  {keys.length === 1 ? gt`Secure key` : gt`Secure all (${{ count: keys.length }})`}
+                </Button>
               </div>
             ) : null}
             <ComposerPromptLengthValidation
@@ -5602,18 +5610,6 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                     (showInlineRestingControls ? "bottom-[calc(2rem+1px)]" : "bottom-px"),
                 )}
               >
-                {keys.length > 0 ? (
-                  <Button
-                    type="button"
-                    size="xs"
-                    disabled={duplicateNames || !canStorePastedSecrets || savingKeys}
-                    onClick={() => secureKeysStable()}
-                  >
-                    {keys.length === 1
-                      ? gt`Secure key`
-                      : gt`Secure all (${{ count: keys.length }})`}
-                  </Button>
-                ) : null}
                 <div
                   ref={attachExpandedComposerControls}
                   data-chat-composer-controls="left"
