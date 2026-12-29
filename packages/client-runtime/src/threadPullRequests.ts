@@ -225,6 +225,11 @@ export function linkedPullRequestMenuIcon(link: ThreadPullRequestLink): LinkedPu
   return snapshot.isDraft ? "pencil.circle" : "arrow.triangle.pull";
 }
 
+export function linkedPullRequestChecksUrl(link: ThreadPullRequestLink): string {
+  const provider = sourceControlClients.findByChangeRequestUrl(link.url);
+  return provider?.changeRequestChecksUrl?.(link.url) ?? link.url;
+}
+
 export function linkedPullRequestMenuTitle(link: ThreadPullRequestLink): string {
   const { shortLabel } = (
     sourceControlClients.findByChangeRequestUrl(link.url) ?? sourceControlClients.get(undefined)

@@ -58,6 +58,8 @@ import {
   type ThreadStructureRuntime,
   type ThreadStructureTurnItem,
 } from "./models.ts";
+import { linkedPullRequestMenuTitle } from "../threadPullRequests.ts";
+import type { ThreadPullRequestLink } from "@supaterm/contracts/threadPullRequest";
 import { commandDisplayText } from "../work-log/commandLabel.ts";
 import { formatSubagentDisplayTitle } from "./subagentDisplay.ts";
 import { msg, plural, part, type Msg, mSource } from "gt-i18n";
@@ -815,6 +817,8 @@ export function presentRunStop(
 }
 
 export interface PendingBackgroundWorkItem {
+  readonly pullRequest?: ThreadPullRequestLink | undefined;
+  readonly awaited: boolean;
   readonly taskId: string;
   readonly kind: BackgroundWorkKind;
   readonly label: string;
@@ -842,7 +846,29 @@ function joinWithAnd(parts: ReadonlyArray<string>, resolve: M): string {
   return resolve(msg`${{ items }} and ${{ last: parts.at(-1)! }}`);
 }
 
+export function presentPullRequestWatch(
+  link: Pick<ThreadPullRequestLink, "watch" | "snapshot">,
+  awaited: boolean,
+  resolve: M = mSource,
+) {
+  if (link.snapshot?.state === "merged") return { label: resolve(msg("Merged")) };
+  if (link.snapshot?.state === "closed") return { label: resolve(msg("Closed")) };
+  if (!awaited) return { label: resolve(msg("Watching")) };
+  return link.watch?.until === "merged"
+    ? {
+        label: resolve(msg("Awaiting merge")),
+        detail: resolve(
+          msg("This thread waits until the pull request merges, closes, or you stop watching."),
+        ),
+      }
+    : {
+        label: resolve(msg("Awaiting checks")),
+        detail: resolve(msg("This thread waits for running checks to finish, even if some fail.")),
+      };
+}
+
 export interface BackgroundWorkWatch<Link> {
+  readonly awaited: boolean;
   readonly taskId: string;
   readonly link: Link;
   readonly qualifier: string | null;
@@ -856,11 +882,11 @@ export function presentTimelineBackgroundWork<
   resolve: M = mSource,
 ) {
   const byTask = new Map(links.map((link) => [pullRequestWatchTaskId(link), link]));
-  const watched = tasks.flatMap(({ taskId }) => {
+  const watched = tasks.flatMap(({ taskId, awaited }) => {
     const link = byTask.get(taskId);
-    return link ? [{ taskId, link }] : [];
+    return link ? [{ taskId, link, awaited: awaited === true }] : [];
   });
-  const watches: BackgroundWorkWatch<Link>[] = watched.map(({ taskId, link }) => {
+  const watches: BackgroundWorkWatch<Link>[] = watched.map(({ taskId, link, awaited }) => {
     const duplicates = watched.filter(
       (other) => other.taskId !== taskId && other.link.number === link.number,
     );
@@ -870,7 +896,7 @@ export function presentTimelineBackgroundWork<
         : duplicates.some((other) => other.link.repository === link.repository)
           ? `${link.host}/${link.repository}`
           : link.repository;
-    return { taskId, link, qualifier };
+    return { taskId, link, qualifier, awaited };
   });
   const commands: OrchestrationV2PendingBackgroundTask[] = [];
   const remaining: OrchestrationV2PendingBackgroundTask[] = [];
@@ -1003,9 +1029,17 @@ function hasBackgroundOutput(task: OrchestrationV2PendingBackgroundTask) {
   return (task.kind === "command" || task.kind === "monitor") && !isWatchTaskId(task.taskId);
 }
 
-function backgroundWorkItems(tasks: readonly OrchestrationV2PendingBackgroundTask[], resolve: M) {
+function backgroundWorkItems(
+  tasks: readonly OrchestrationV2PendingBackgroundTask[],
+  resolve: M,
+  links: readonly ThreadPullRequestLink[] = [],
+) {
+  const watches = links.length
+    ? new Map(links.map((link) => [pullRequestWatchTaskId(link), link]))
+    : null;
   const items = tasks
     .map((task): PendingBackgroundWorkItem => {
+      const link = watches?.get(task.taskId);
       const description = task.description?.trim();
       const label =
         description === undefined
@@ -1018,8 +1052,11 @@ function backgroundWorkItems(tasks: readonly OrchestrationV2PendingBackgroundTas
       return {
         taskId: task.taskId,
         kind: task.kind,
-        label:
-          label === undefined || label.length === 0
+        pullRequest: link,
+        awaited: task.awaited === true,
+        label: link
+          ? `${linkedPullRequestMenuTitle(link)} · ${presentPullRequestWatch(link, task.awaited === true, resolve).label}`
+          : label === undefined || label.length === 0
             ? resolve(BACKGROUND_WORK_KINDS[task.kind].singular)
             : label,
         childThreadId: task.kind === "subagent" ? task.childThreadId : undefined,
@@ -1039,20 +1076,26 @@ function backgroundWorkItems(tasks: readonly OrchestrationV2PendingBackgroundTas
 export function presentPendingBackgroundWork(
   tasks: ReadonlyArray<OrchestrationV2PendingBackgroundTask>,
   resolve: M = mSource,
+  links: readonly ThreadPullRequestLink[] = [],
 ): PendingBackgroundWorkPresentation | null {
   if (tasks.length === 0) return null;
   const waiting = backgroundWorkHoldsCompletion(tasks);
-  const items = backgroundWorkItems(tasks, resolve);
+  const items = backgroundWorkItems(tasks, resolve, links);
   const [only] = items;
   if (items.length === 1 && only !== undefined) {
+    if (only.pullRequest) return { title: only.label, items };
     const noun = resolve(BACKGROUND_WORK_KINDS[only.kind].singular);
     const named = only.label !== noun;
     const title = named
       ? waiting
-        ? resolve(msg`Waiting · ${{ label: only.label }}`)
+        ? resolve(msg`Waiting for ${{ label: only.label }}`)
         : resolve(msg`Running · ${{ label: only.label }}`)
       : backgroundWorkSingleTitle(only.kind, waiting, resolve);
     return { title, items };
+  }
+  if (items.every((item) => item.pullRequest)) {
+    const first = items.find((item) => item.awaited) ?? items[0]!;
+    return { title: `${first.label} +${items.length - 1}`, items };
   }
   const counts = new Map<BackgroundWorkKind, number>();
   for (const item of items) counts.set(item.kind, (counts.get(item.kind) ?? 0) + 1);
@@ -1073,6 +1116,7 @@ export function presentPendingBackgroundWork(
 export function splitPendingBackgroundWork(
   tasks: ReadonlyArray<OrchestrationV2PendingBackgroundTask>,
   resolve: M = mSource,
+  links: readonly ThreadPullRequestLink[] = [],
 ) {
   const forUser = presentPendingBackgroundWork(
     tasks.filter((task) => task.needsUserAction === true),
@@ -1096,6 +1140,7 @@ export function splitPendingBackgroundWork(
     background: presentPendingBackgroundWork(
       tasks.filter((task) => task.needsUserAction !== true),
       resolve,
+      links,
     ),
   };
 }

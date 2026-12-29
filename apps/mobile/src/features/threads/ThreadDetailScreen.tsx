@@ -1,3 +1,4 @@
+import { PullRequestGlyph } from "../pull-requests/pullRequestGlyphs";
 import { McpServerIconsProvider } from "./McpServerIconsContext";
 import nativePush from "@supaterm/mobile-push";
 import { threadHandoffClosesComposer } from "@supaterm/client-runtime/state/peerLinks";
@@ -94,7 +95,6 @@ import {
   type BackgroundWorkStopRequest,
   isBackgroundWorkStopPending,
   threadLimitRecoveryOwnsSnooze,
-  compactBackgroundWorkLabels,
   splitPendingBackgroundWork,
   presentProviderGoal,
   providerGoalControls,
@@ -1035,7 +1035,11 @@ function ThreadDetailBody(
     setGoalCommandPending(false);
   };
   const tasks = props.selectedThread.pendingBackgroundTasks;
-  const { userAction, background } = splitPendingBackgroundWork(tasks, messages);
+  const { userAction, background } = splitPendingBackgroundWork(
+    tasks,
+    messages,
+    props.selectedThread.pullRequests,
+  );
   const extensionStatus = props.extensionStatuses?.length
     ? {
         label: `Pi · ${props.extensionStatuses.map((status) => status.text).join(" · ")}`,
@@ -1055,17 +1059,16 @@ function ThreadDetailBody(
       icon:
         key === "user-action"
           ? "user.exclamation"
-          : work.items.some((item) => item.kind === "subagent")
-            ? "circle.dashed"
-            : "terminal",
+          : work.items.every((item) => item.pullRequest)
+            ? PullRequestGlyph.pullRequest
+            : work.items.some((item) => item.kind === "subagent")
+              ? "circle.dashed"
+              : "terminal",
       label: work.title,
-      // The user's title already names its tasks.
       accessibilityLabel:
-        key === "user-action"
+        key === "user-action" || work.items.length === 1
           ? work.title
-          : `${work.title}: ${compactBackgroundWorkLabels(work.items, messages)
-              .map((item) => item.label)
-              .join(", ")}`,
+          : `${work.title}: ${work.items.map((item) => item.label).join(", ")}`,
       onOpen: () => {
         Keyboard.dismiss();
         navigation.navigate("ThreadBackgroundWork", {
