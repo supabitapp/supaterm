@@ -27,6 +27,7 @@ import * as EffectAcpErrors from "effect-acp/errors";
 import type * as EffectAcpSchema from "effect-acp/compat";
 
 import {
+  antigravityAuthUsesBrowser,
   makeAntigravityStderrHandler,
   makeAntigravityStdoutTransform,
 } from "../antigravityAuthSupport.ts";
@@ -65,6 +66,7 @@ export interface AntigravityAcpRuntimeInput extends Omit<
   AcpSessionRuntime.AcpSessionRuntimeOptions,
   | "authMethodId"
   | "authenticateEagerly"
+  | "authenticateOnAuthRequired"
   | "cancelBehavior"
   | "clientCapabilities"
   | "clientInfo"
@@ -84,6 +86,7 @@ export interface AntigravityAcpRuntimeInput extends Omit<
   /** Client MCP servers whose tools the model sees directly instead of via `call_mcp_tool`. */
   readonly eagerMcpServers?: ReadonlyArray<string>;
   readonly authMethod?: AntigravityAuthMethod;
+  readonly purpose?: "session" | "setup";
   /** Servers the profile's own config already loads; agy keeps a session copy as `<name>_<hash>`. */
   readonly profileMcpNames?: ReadonlyArray<string>;
 }
@@ -147,6 +150,8 @@ export const makeAntigravityAcpRuntime = Effect.fn("makeAntigravityAcpRuntime")(
   EffectAcpErrors.AcpError,
   Scope.Scope
 > {
+  const authMethod = input.authMethod ?? "oauth-personal";
+  const authenticate = input.purpose === "setup" || !antigravityAuthUsesBrowser(authMethod);
   const profileMcpNames = new Set(input.profileMcpNames);
   const withoutProfileMcp = <Options extends AcpSessionRuntime.AcpSessionActivationOptions>(
     options: Options,
@@ -167,9 +172,9 @@ export const makeAntigravityAcpRuntime = Effect.fn("makeAntigravityAcpRuntime")(
   const context = yield* Layer.build(
     AcpSessionRuntime.layer({
       ...withoutProfileMcp(input),
-      authMethodId: (initializeResult) =>
-        antigravityAuthMethodId(input.authMethod ?? "oauth-personal", initializeResult),
-      authenticateEagerly: true,
+      authMethodId: (initializeResult) => antigravityAuthMethodId(authMethod, initializeResult),
+      authenticateEagerly: authenticate,
+      authenticateOnAuthRequired: authenticate,
       resumeMethod: "resume",
       cancelBehavior: "wait-for-prompt",
       // agy 1.5.22 advertises no mcpCapabilities but accepts the user's HTTP MCP servers.

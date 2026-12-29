@@ -5,6 +5,7 @@ import * as Layer from "effect/Layer";
 import { beforeEach, vi } from "vite-plus/test";
 
 const {
+  onceMock,
   appendSwitchMock,
   getSwitchValueMock,
   hasSwitchMock,
@@ -18,6 +19,7 @@ const {
   symlinkSyncMock,
   readlinkSyncMock,
 } = vi.hoisted(() => ({
+  onceMock: vi.fn(),
   appendSwitchMock: vi.fn(),
   getSwitchValueMock: vi.fn(),
   hasSwitchMock: vi.fn(),
@@ -39,6 +41,7 @@ vi.mock("electron", () => ({
     isPackaged: true,
     getAppPath: () => "/tmp/.mount_Supaterm/resources/app.asar",
     on: vi.fn(),
+    once: onceMock,
     removeListener: vi.fn(),
     commandLine: {
       appendSwitch: appendSwitchMock,
@@ -70,6 +73,7 @@ import * as DesktopPreReadyPlatform from "./DesktopPreReadyPlatform.ts";
 
 describe("DesktopPreReadyPlatform", () => {
   beforeEach(() => {
+    onceMock.mockReset();
     appendSwitchMock.mockReset();
     getSwitchValueMock.mockReset();
     hasSwitchMock.mockReset();
@@ -83,6 +87,26 @@ describe("DesktopPreReadyPlatform", () => {
     symlinkSyncMock.mockReset();
     readlinkSyncMock.mockReset();
   });
+
+  it.effect.each([undefined, "0"])(
+    "preserves the Linux launch value %s of NO_AT_BRIDGE",
+    (initial) =>
+      Effect.gen(function* () {
+        const env: NodeJS.ProcessEnv = { NO_AT_BRIDGE: initial };
+        yield* Layer.build(
+          DesktopPreReadyPlatform.layer.pipe(
+            Layer.provide(Layer.succeed(HostProcess.Platform, "linux")),
+            Layer.provide(Layer.succeed(HostProcess.Environment, env)),
+            Layer.provide(DesktopConfig.layerTest({})),
+          ),
+        );
+        env.NO_AT_BRIDGE = "1";
+        const ready = onceMock.mock.calls.find(([event]) => event === "ready");
+        assert.isDefined(ready);
+        ready[1]();
+        assert.equal(env.NO_AT_BRIDGE, initial);
+      }).pipe(Effect.scoped),
+  );
 
   it.effect.each([
     { previousEntry: undefined, label: "missing" },

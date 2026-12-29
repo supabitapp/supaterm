@@ -1,3 +1,4 @@
+import { ANTIGRAVITY_AUTH_BROWSER_MARKER } from "./antigravityBrowser.ts";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as HostProcess from "@supaterm/shared/HostProcess";
 import { describe, expect, it } from "@effect/vitest";
@@ -14,7 +15,6 @@ import * as AcpErrors from "effect-acp/errors";
 import { symlinksSupported } from "@supaterm/shared/testing/symlinks";
 
 import {
-  ANTIGRAVITY_AUTH_BROWSER_MARKER,
   ANTIGRAVITY_AUTH_STDOUT_PREFIX,
   ANTIGRAVITY_SIGN_IN_REQUIRED_MESSAGE,
   type AntigravityAuthConfig,
@@ -44,7 +44,6 @@ describe("Antigravity process environment", () => {
     geminiHome: "/supaterm/userdata/providers/antigravity/profile",
     acpDirectory: "/supaterm/userdata/providers/antigravity/profile/antigravity-acp",
     tokenPath: "/supaterm/userdata/providers/antigravity/profile/antigravity-acp/acp_token.json",
-    browserCommand: "managed-browser-helper",
   };
 
   it("runs `agy acp` with an isolated profile without changing the base environment", () => {
@@ -67,17 +66,18 @@ describe("Antigravity process environment", () => {
       AGY_CLI_FORCE_FILE_TOKEN_STORAGE: "0",
       agy_cli_force_file_token_storage: "0",
       agy_cli_disable_auto_update: "0",
+      SSH_CONNECTION: "192.0.2.1 1234 192.0.2.2 22",
       BROWSER: "open-real-browser",
       browser: "another-real-browser",
       PYTHONUNBUFFERED: "0",
-      ELECTRON_RUN_AS_NODE: "0",
+      ELECTRON_RUN_AS_NODE: "1",
       CHROME_CRASHPAD_PIPE_NAME: "\\\\.\\pipe\\crashpad_50144_ZUJNJELFHHXPBIRT",
       chrome_crashpad_pipe_name: "\\\\.\\pipe\\crashpad_stale_alias",
       CUSTOM_SETTING: "keep-this",
     };
     const original = { ...baseEnv };
     const spawn = buildAntigravityAcpSpawnInput({
-      installation: { executablePath: "/usr/bin/agy" },
+      installation: { executablePath: "/usr/bin/agy", version: "1.5.30" },
       profile,
       cwd: "/project",
       baseEnv,
@@ -94,14 +94,14 @@ describe("Antigravity process environment", () => {
         PATH: "/usr/bin",
         TMPDIR: "/var/folders/xy/T/",
         CUSTOM_SETTING: "keep-this",
-        SSH_CONNECTION: "127.0.0.1 0 127.0.0.1 0",
         AGY_CLI_FORCE_FILE_TOKEN_STORAGE: "1",
         GEMINI_HOME: profile.geminiHome,
         AGY_ACP_FORCE_FILE_STORAGE: "1",
         AGY_CLI_DISABLE_AUTO_UPDATE: "true",
-        BROWSER: profile.browserCommand,
+        SSH_CONNECTION: "192.0.2.1 1234 192.0.2.2 22",
+        BROWSER: "open-real-browser",
+        browser: "another-real-browser",
         PYTHONUNBUFFERED: "1",
-        ELECTRON_RUN_AS_NODE: "1",
       },
     });
   });
@@ -110,7 +110,7 @@ describe("Antigravity process environment", () => {
     const baseEnv = { PATH: "/usr/bin", GOOGLE_API_KEY: "ambient-key" };
     const spawnFor = (auth: AntigravityAuthConfig) =>
       buildAntigravityAcpSpawnInput({
-        installation: { executablePath: "/usr/bin/agy" },
+        installation: { executablePath: "/usr/bin/agy", version: "1.5.30" },
         profile,
         cwd: "/project",
         baseEnv,
@@ -156,8 +156,21 @@ describe("Antigravity process environment", () => {
       gcpProject: "",
       gcpLocation: "",
     });
-    expect(personal.SSH_CONNECTION).toBe("127.0.0.1 0 127.0.0.1 0");
+    expect(personal.SSH_CONNECTION).toBeUndefined();
+    expect(personal.BROWSER).toBeUndefined();
+    expect(personal.ELECTRON_RUN_AS_NODE).toBeUndefined();
     expect(personal.AGY_CLI_FORCE_FILE_TOKEN_STORAGE).toBe("1");
+    for (const version of ["1.5.12", null]) {
+      const legacy = buildAntigravityAcpSpawnInput({
+        installation: { executablePath: "/usr/bin/agy", version },
+        profile,
+        cwd: "/project",
+        baseEnv,
+      });
+      expect(legacy.env?.SSH_CONNECTION).toBe("127.0.0.1 0 127.0.0.1 0");
+      expect(legacy.env?.BROWSER).toBeUndefined();
+      expect(legacy.env?.ELECTRON_RUN_AS_NODE).toBeUndefined();
+    }
   });
 });
 
@@ -339,7 +352,6 @@ it.layer(NodeServices.layer)("Antigravity profile preparation", (it) => {
     const profile = yield* prepareAntigravityProfile({
       profileDirectory: path.join(directory, "profile"),
       userHome: path.join(directory, "home"),
-      runtimeExecutablePath: process.execPath,
       platform,
       baseEnv,
     }).pipe(
@@ -349,17 +361,14 @@ it.layer(NodeServices.layer)("Antigravity profile preparation", (it) => {
       }),
     );
     return buildAntigravityAcpSpawnInput({
-      installation: { executablePath: "/usr/bin/agy" },
+      installation: { executablePath: "/usr/bin/agy", version: "1.5.30" },
       profile,
       cwd: directory,
       baseEnv,
     }).env;
   });
 
-  // A Windows Node path cannot preflight the browser helper as a POSIX host.
-  const caTest = it.effect.skipIf(HostProcess.Platform.defaultValue() === "win32");
-
-  caTest(
+  it.effect(
     "launches Linux agents with the first available CA bundle, preferring absolute Nix paths",
     () =>
       Effect.gen(function* () {
@@ -388,6 +397,7 @@ it.layer(NodeServices.layer)("Antigravity profile preparation", (it) => {
       const path = yield* Path.Path;
       const directory = yield* fs.makeTempDirectoryScoped();
       const profile = yield* prepareAntigravityProfile({
+        purpose: "setup",
         profileDirectory: path.join(directory, "profile"),
         baseEnv: { PATH: path.dirname(process.execPath) },
       });
@@ -409,6 +419,7 @@ it.layer(NodeServices.layer)("Antigravity profile preparation", (it) => {
         cause: Object.assign(new Error("spawn node EAGAIN"), { code: "EAGAIN", syscall: "spawn" }),
       });
       const error = yield* prepareAntigravityProfile({
+        purpose: "setup",
         profileDirectory: yield* fs.makeTempDirectoryScoped(),
       }).pipe(
         Effect.provideService(
@@ -428,6 +439,7 @@ it.layer(NodeServices.layer)("Antigravity profile preparation", (it) => {
       const path = yield* Path.Path;
       const temporaryDirectory = yield* fs.makeTempDirectoryScoped();
       const profile = yield* prepareAntigravityProfile({
+        purpose: "setup",
         profileDirectory: path.join(temporaryDirectory, "profile"),
       });
 
