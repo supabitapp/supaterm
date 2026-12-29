@@ -152,6 +152,12 @@ export function threadRuntimeIsUnsettled(
   return isOrchestrationV2RunUnsettled(runtime?.status);
 }
 
+export function threadRuntimeIsWorking(
+  runtime: ThreadStructureRuntime | null | undefined,
+): boolean {
+  return threadRuntimeIsUnsettled(runtime) || runtime?.status === "idle";
+}
+
 /** Every status cached from an environment that is not connected may be stale, so each of its rows shows the connection. */
 export function resolveThreadConnectionStatus(
   thread: Pick<EnvironmentThreadShell, "connectionPhase">,
@@ -185,8 +191,7 @@ export function threadRuntimeBlocksDone(runtime: ThreadRuntimeSummary | null | u
 export interface EnvironmentThreadShell {
   readonly environmentId: EnvironmentId;
   readonly connectionPhase?: EnvironmentConnectionPhase | undefined;
-  /** A task it delegated to a linked environment is at work while it has no state of its own. */
-  readonly remoteWorking?: boolean | undefined;
+  readonly childWorking?: boolean | undefined;
   readonly id: ThreadId;
   readonly projectId: ProjectId;
   readonly title: string;
