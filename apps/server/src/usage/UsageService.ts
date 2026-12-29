@@ -1388,6 +1388,7 @@ export const make = Effect.gen(function* () {
     format: TranscriptUsageFormat<unknown>,
     readingState: {
       readonly reads: Set<Promise<unknown>>;
+      readonly bufferPool: Buffer[];
       readonly signal: AbortSignal;
       readonly claude: Map<string, UsageRecord>;
     },
@@ -1429,6 +1430,7 @@ export const make = Effect.gen(function* () {
     const read = async () => {
       const reading = readTranscriptRecords(filePath, format, resumeFrom, {
         signal: readingState.signal,
+        bufferPool: readingState.bufferPool,
       });
       readingState.reads.add(reading);
       const result = await reading;
@@ -1599,7 +1601,7 @@ export const make = Effect.gen(function* () {
         fileName === undefined ? undefined : { fileName },
       ),
     );
-    const reading = { reads, signal, claude: new Map<string, UsageRecord>() };
+    const reading = { reads, signal, bufferPool: [], claude: new Map<string, UsageRecord>() };
     const read = yield* Effect.forEach(
       files,
       (file) =>

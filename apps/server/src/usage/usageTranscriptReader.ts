@@ -393,84 +393,77 @@ async function decodeZstdChunks(
   }
 }
 
-/** Reuses one buffer, so a chunk is only valid until the next one is requested. */
-async function* readChunks(handle: NodeFSP.FileHandle, start: number): AsyncGenerator<Buffer> {
-  const buffer = Buffer.allocUnsafe(READ_CHUNK_BYTES);
-  for (let position = start; ;) {
-    const { bytesRead } = await handle.read(buffer, 0, buffer.length, position);
-    if (bytesRead === 0) return;
-    position += bytesRead;
-    yield buffer.subarray(0, bytesRead);
-  }
-}
-
-const QUOTE = 0x22;
 const UNDERSCORE = 0x5f;
-const PROBE_MIN_LINE_BYTES = 512;
-const PROBE_MIN_BUDGET = 12;
-const PROBE_MAX_BUDGET = 256;
+const MIN_UNDERSCORE_PROBES = 128;
+const MIN_BYTES_PER_PROBE = 48;
 
-/**
- * Four bytes straddling an interior underscore (`xx_y`) from each marker, when
- * every marker starts with a quote and has one. Quote-leading Buffer.includes
- * stalls on JSON quotes, while any real match must contain one of these words.
- */
-function underscoreWords(needles: readonly Buffer[]): ReadonlySet<number> | undefined {
-  const words = new Set<number>();
-  for (const needle of needles) {
-    const underscore = needle.indexOf(UNDERSCORE, 2);
-    if (needle[0] !== QUOTE || underscore === -1 || underscore + 2 > needle.length) {
-      return undefined;
-    }
-    words.add(needle.readInt32LE(underscore - 2));
-  }
-  return words;
-}
+type VisitMarker = (at: number) => number;
+type MarkerSearch = (region: Buffer, visit: VisitMarker) => void;
 
-function exactLineGate(needles: readonly Buffer[]): (line: Buffer) => boolean {
+function searchExact(needles: readonly Buffer[], region: Buffer, visit: VisitMarker, from: number) {
   if (needles.length === 1) {
     const needle = needles[0]!;
-    return (line: Buffer) => line.includes(needle);
-  }
-  return (line: Buffer) => {
-    for (let index = 0; index < needles.length; index += 1) {
-      if (line.includes(needles[index]!)) return true;
+    while (from < region.length) {
+      const at = region.indexOf(needle, from);
+      if (at === -1) return;
+      from = visit(at);
     }
-    return false;
-  };
+    return;
+  }
+  const found = needles.map((needle) => region.indexOf(needle, from));
+  while (from < region.length) {
+    let first = -1;
+    for (const at of found) if (at !== -1 && (first === -1 || at < first)) first = at;
+    if (first === -1) return;
+    from = visit(first);
+    for (let index = 0; index < needles.length; index += 1) {
+      const at = found[index]!;
+      if (at !== -1 && at < from) found[index] = region.indexOf(needles[index]!, from);
+    }
+  }
 }
 
-// Match ASCII markers as raw bytes: UTF-8 cannot false-match them mid-sequence, and no line string is allocated.
-function transcriptLineGate(markers: readonly [string, ...string[]]) {
+function createMarkerSearch(markers: readonly [string, ...string[]]): MarkerSearch {
   const needles = markers.map((marker) => Buffer.from(marker));
-  const exact = exactLineGate(needles);
-  const words = underscoreWords(needles);
-  if (words === undefined) return exact;
-  return (line: Buffer) => {
-    if (line.length < PROBE_MIN_LINE_BYTES) return exact(line);
-    // Underscore-dense output (such as snake_case code) would exhaust the probe budget anyway.
-    const middle = line.length >>> 1;
-    const sampled = line.indexOf(UNDERSCORE, middle);
-    if (sampled !== -1) {
-      const quote = line.indexOf(QUOTE, middle);
-      if (quote === -1 || sampled < quote) return exact(line);
+  const byWord = new Map<number, Array<{ readonly needle: Buffer; readonly underscore: number }>>();
+  for (const needle of needles) {
+    const underscore = needle.indexOf(UNDERSCORE, 2);
+    if (underscore === -1 || underscore + 2 > needle.length)
+      return (region, visit) => searchExact(needles, region, visit, 0);
+    const word = needle.readInt32LE(underscore - 2);
+    byWord.set(word, [...(byWord.get(word) ?? []), { needle, underscore }]);
+  }
+  return (region, visit) => {
+    let probes = 0;
+    let from = 0;
+    let at = region.indexOf(UNDERSCORE, 2);
+    while (at !== -1 && at + 2 <= region.length) {
+      probes += 1;
+      if (probes >= MIN_UNDERSCORE_PROBES && at < probes * MIN_BYTES_PER_PROBE) {
+        return searchExact(needles, region, visit, from);
+      }
+      let next = at + 1;
+      const candidates = byWord.get(region.readInt32LE(at - 2));
+      if (candidates !== undefined) {
+        for (const { needle, underscore } of candidates) {
+          const start = at - underscore;
+          const end = start + needle.length;
+          if (start < from || end > region.length || needle.compare(region, start, end) !== 0)
+            continue;
+          from = visit(start);
+          next = from + 2;
+          break;
+        }
+      }
+      at = region.indexOf(UNDERSCORE, next);
     }
-    // Only exact search can accept, so probing can only reject lines missing every marker word.
-    const budget = Math.min(PROBE_MAX_BUDGET, Math.max(PROBE_MIN_BUDGET, line.length >>> 9));
-    let underscore = 1;
-    for (let probes = 0; probes < budget; probes += 1) {
-      underscore = line.indexOf(UNDERSCORE, underscore + 1);
-      if (underscore === -1 || underscore + 2 > line.length) return false;
-      if (words.has(line.readInt32LE(underscore - 2))) return exact(line);
-    }
-    return exact(line);
   };
 }
 
 interface CompiledFormatHelpers<State = unknown> {
   readonly decodeState: ((input: unknown) => Option.Option<State>) | undefined;
   readonly encodeState: ((input: State) => unknown) | undefined;
-  readonly mightCarryUsage: (line: Buffer) => boolean;
+  readonly searchMarkers: MarkerSearch;
   readonly selectPath: (path: ReadonlyArray<string | number | null>) => boolean;
 }
 
@@ -486,7 +479,7 @@ function formatHelpersFor<State>(
   const created: CompiledFormatHelpers<State> = {
     decodeState: codec === undefined ? undefined : Schema.decodeUnknownOption(codec.schema),
     encodeState: encodeState === undefined ? undefined : (value) => encodeState(value),
-    mightCarryUsage: transcriptLineGate(format.usageMarkers),
+    searchMarkers: createMarkerSearch(format.usageMarkers),
     selectPath: selectUsageFields(format.selectFields),
   };
   formatHelpersCache.set(format, created as unknown as CompiledFormatHelpers<never>);
@@ -498,22 +491,23 @@ export async function readTranscriptRecords<State>(
   filePath: string,
   format: TranscriptUsageFormat<State>,
   resumeFrom?: TranscriptParsePosition,
-  options?: { readonly streamingThresholdBytes?: number; readonly signal?: AbortSignal },
+  options?: {
+    readonly streamingThresholdBytes?: number;
+    readonly signal?: AbortSignal;
+    readonly bufferPool?: Buffer[];
+  },
 ): Promise<TranscriptParseResult | null> {
   const signal = options?.signal;
   if (signal?.aborted) return null;
   const streamingThresholdBytes = options?.streamingThresholdBytes ?? STREAMING_THRESHOLD_BYTES;
   const compressed = filePath.endsWith(".jsonl.zst");
-  let handle: NodeFSP.FileHandle;
+
+  let buffer = options?.bufferPool?.pop() ?? Buffer.allocUnsafe(READ_CHUNK_BYTES);
+  let handle: NodeFSP.FileHandle | undefined;
   try {
     handle = await NodeFSP.open(filePath, "r");
-  } catch {
-    return null;
-  }
-
-  try {
     const codec = format.state;
-    const { decodeState, encodeState, mightCarryUsage, selectPath } = formatHelpersFor(format);
+    const { decodeState, encodeState, searchMarkers, selectPath } = formatHelpersFor(format);
     let state = codec === undefined ? (undefined as State) : codec.initial();
     const stats = await handle.stat({ bigint: true });
     const fileId = `${stats.dev}:${stats.ino}`;
@@ -544,23 +538,39 @@ export async function readTranscriptRecords<State>(
       return content.toString("utf8");
     };
 
-    const parseLine = (lineBuffer: Buffer, lineState: State, out: UsageRecord[]): void => {
-      if (!mightCarryUsage(lineBuffer)) return;
-      for (const record of format.parseLine(toLineString(lineBuffer), lineState)) out.push(record);
+    const parseLines = (lines: Buffer, lineState: State, out: UsageRecord[]): void => {
+      searchMarkers(lines, (at) => {
+        const lineStart = lines.lastIndexOf(NEWLINE, at) + 1;
+        const newlineIndex = lines.indexOf(NEWLINE, at);
+        const lineEnd = newlineIndex === -1 ? lines.length : newlineIndex;
+        const line = toLineString(lines.subarray(lineStart, lineEnd));
+        for (const record of format.parseLine(line, lineState)) out.push(record);
+        return lineEnd + 1;
+      });
     };
 
     const records: UsageRecord[] = [];
     let resumeOffset = start;
     let scanOffset = start;
-    let pendingChunks: Buffer[] = [];
     let pendingBytes = 0;
     let streaming: ReturnType<typeof createTranscriptJsonReader> | undefined;
     let decoder: NodeStringDecoder.StringDecoder | undefined;
 
+    const reserve = (bytes: number) => {
+      const needed = pendingBytes + bytes;
+      if (needed <= buffer.length) return;
+      const capacity = Math.min(
+        streamingThresholdBytes + READ_CHUNK_BYTES,
+        Math.max(needed, buffer.length * 2),
+      );
+      const larger = Buffer.allocUnsafe(capacity);
+      larger.set(buffer.subarray(0, pendingBytes));
+      buffer = larger;
+    };
     const append = (segment: Buffer) => {
       if (!streaming && pendingBytes + segment.length <= streamingThresholdBytes) {
-        // Copy: the next read overwrites the chunk this segment points into.
-        if (segment.length > 0) pendingChunks.push(Buffer.from(segment));
+        reserve(segment.length);
+        buffer.set(segment, pendingBytes);
         pendingBytes += segment.length;
         return;
       }
@@ -568,8 +578,10 @@ export async function readTranscriptRecords<State>(
         // Usage has no import-history budget; retain selected fields regardless of surrounding tool payload size.
         streaming = createTranscriptJsonReader(() => {}, selectPath, { maxDepth: Infinity });
         decoder = new NodeStringDecoder.StringDecoder("utf8");
-        for (const pending of pendingChunks) streaming.write(decoder.write(pending));
-        pendingChunks = [];
+        for (let offset = 0; offset < pendingBytes; offset += READ_CHUNK_BYTES) {
+          const end = Math.min(offset + READ_CHUNK_BYTES, pendingBytes);
+          streaming.write(decoder.write(buffer.subarray(offset, end)));
+        }
         pendingBytes = 0;
       }
       streaming.write(decoder!.write(segment));
@@ -580,41 +592,41 @@ export async function readTranscriptRecords<State>(
         const projected = streaming.finish();
         for (const record of format.parseProjected(projected, lineState)) out.push(record);
       } else if (pendingBytes > 0) {
-        const line =
-          pendingChunks.length === 1
-            ? pendingChunks[0]!
-            : Buffer.concat(pendingChunks, pendingBytes);
-        parseLine(line, lineState, out);
+        parseLines(buffer.subarray(0, pendingBytes), lineState, out);
       }
-      pendingChunks = [];
       pendingBytes = 0;
       streaming = undefined;
       decoder = undefined;
     };
     const consume = (chunk: Buffer) => {
       signal?.throwIfAborted();
-      let lineStart = 0;
-      while (lineStart < chunk.length) {
-        const newlineIndex = chunk.indexOf(NEWLINE, lineStart);
-        if (newlineIndex === -1) {
-          append(chunk.subarray(lineStart));
-          break;
-        }
-        if (!streaming && pendingBytes === 0) {
-          parseLine(chunk.subarray(lineStart, newlineIndex), state, records);
-        } else {
-          append(chunk.subarray(lineStart, newlineIndex));
+      const firstNewline = chunk.indexOf(NEWLINE);
+      if (firstNewline === -1) {
+        append(chunk);
+      } else {
+        let linesStart = 0;
+        if (streaming || pendingBytes > 0) {
+          append(chunk.subarray(0, firstNewline));
           finish(state, records);
+          linesStart = firstNewline + 1;
         }
-        lineStart = newlineIndex + 1;
-        resumeOffset = scanOffset + lineStart;
+        const linesEnd = chunk.lastIndexOf(NEWLINE) + 1;
+        if (linesStart < linesEnd) parseLines(chunk.subarray(linesStart, linesEnd), state, records);
+        resumeOffset = scanOffset + linesEnd;
+        if (linesEnd < chunk.length) append(chunk.subarray(linesEnd));
       }
       scanOffset += chunk.length;
     };
     if (compressed) {
       await decodeZstdChunks(handle, Number(stats.size), consume, signal);
     } else {
-      for await (const chunk of readChunks(handle, start)) consume(chunk);
+      for (;;) {
+        reserve(READ_CHUNK_BYTES);
+        const offset = pendingBytes;
+        const { bytesRead } = await handle.read(buffer, offset, READ_CHUNK_BYTES, scanOffset);
+        if (bytesRead === 0) break;
+        consume(buffer.subarray(offset, offset + bytesRead));
+      }
     }
 
     // Parse unfinished tails against copied state so the next scan can replay from resumeOffset.
@@ -648,6 +660,7 @@ export async function readTranscriptRecords<State>(
   } catch {
     return null;
   } finally {
-    await handle.close().catch(() => undefined);
+    await handle?.close().catch(() => undefined);
+    options?.bufferPool?.push(buffer);
   }
 }
