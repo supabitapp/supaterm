@@ -108,7 +108,6 @@ import { chatMarkdownClipboardPayload } from "@supaterm/shared/markdownClipboard
 import { cn } from "~/lib/utils";
 import { markdownProseDirection, textDirection } from "~/textDirection";
 import { useMediaQuery } from "~/hooks/useMediaQuery";
-import { formatDayAwareTimestamp, formatChatTimestampTooltip } from "../../timestampFormat";
 import { AnimatedHeight } from "../AnimatedHeight";
 import { useTimelineDisclosure } from "./timelineDisclosure";
 import { WorkflowOpeningBlock } from "./WorkflowOpeningBlock";
@@ -557,7 +556,6 @@ function AutomationMessageRow({
 
   return (
     <div className="group flex flex-col items-end gap-1" data-user-message-attribution="automation">
-      <UserMessageDeliveryMarker row={row} />
       <div
         className={cn(
           "min-w-0 max-w-[80%] rounded-2xl bg-message text-message-foreground",
@@ -589,10 +587,9 @@ function AutomationMessageRow({
           </div>
         ) : null}
       </div>
-      {note ? <div className="flex max-w-full justify-end pe-1">{note}</div> : null}
-      {expanded ? (
-        <div className="flex w-full max-w-[80%] items-center justify-end pe-1 text-xs tabular-nums opacity-0 transition-opacity duration-150 pointer-coarse:opacity-100 focus-within:opacity-100 group-hover:opacity-100 has-[[aria-describedby]]:opacity-100">
-          <div className="flex shrink-0 items-center gap-2">
+      <UserMessageFooter row={row} note={note}>
+        {expanded ? (
+          <>
             {scheduledTaskId ? (
               <Link
                 to="/automations"
@@ -602,11 +599,6 @@ function AutomationMessageRow({
                 <T>Open automation</T>
               </Link>
             ) : null}
-            <TimelineRowTimestamp
-              createdAt={row.message.createdAt}
-              timestampFormat={ctx.timestampFormat}
-              alwaysVisible
-            />
             <div className="flex items-center gap-0.5">
               {typeof revertTurnCount === "number" && (
                 <RevertUserMessageButton turnCount={revertTurnCount} messageId={row.message.id} />
@@ -622,9 +614,9 @@ function AutomationMessageRow({
                 />
               )}
             </div>
-          </div>
-        </div>
-      ) : null}
+          </>
+        ) : null}
+      </UserMessageFooter>
     </div>
   );
 }
@@ -1094,36 +1086,8 @@ function UserTimelineRow({
   // Touch shows actions all the time, and narrow lanes have no room beside the
   // bubble, so both keep the actions on their own line.
   const floatActions = row.groupedWithNext === true && !coarsePointer;
-  // An open tooltip sets aria-describedby on its trigger; hovering its portaled popup ends group-hover.
-  const actionsRevealClassName = cn(
-    "items-center text-xs tabular-nums transition-opacity duration-150",
-    pinned
-      ? "opacity-100"
-      : "opacity-0 pointer-coarse:opacity-100 focus-within:opacity-100 group-hover:opacity-100 has-[[aria-describedby]]:opacity-100",
-  );
-  const messageActions = (
-    <div
-      className={cn(
-        "flex items-center justify-end gap-x-2 gap-y-0.5",
-        floatActions ? "flex-wrap" : "shrink-0",
-      )}
-    >
-      <SharedTooltipTrigger
-        render={<p className="text-muted-foreground text-xs tabular-nums" />}
-        label={formatChatTimestampTooltip(
-          row.message.createdAt,
-          ctx.timestampFormat,
-          resolveMessage,
-        )}
-      >
-        {formatDayAwareTimestamp(
-          row.message.createdAt,
-          ctx.timestampFormat,
-          undefined,
-          undefined,
-          resolveMessage,
-        )}
-      </SharedTooltipTrigger>
+  const messageActions =
+    !folded || expanded ? (
       <div className={cn("flex items-center gap-0.5", floatActions && "flex-wrap justify-end")}>
         {typeof revertTurnCount === "number" && (
           <RevertUserMessageButton turnCount={revertTurnCount} messageId={row.message.id} />
@@ -1155,20 +1119,6 @@ function UserTimelineRow({
           <MessagePinButton projectedItem={row.projectedItem} />
         )}
       </div>
-    </div>
-  );
-  const footerActions =
-    !folded || expanded ? (
-      <div
-        className={cn(
-          "flex justify-end",
-          note ? "max-w-full shrink-0" : "w-full max-w-[80%] pe-1",
-          floatActions && "@min-[37rem]:hidden",
-          actionsRevealClassName,
-        )}
-      >
-        {messageActions}
-      </div>
     ) : null;
   return (
     <div
@@ -1189,7 +1139,6 @@ function UserTimelineRow({
           <GuestMessageName id={guest.guestMessageId} />
         </div>
       ) : null}
-      <UserMessageDeliveryMarker row={row} />
       {mediaAboveText ? (
         <div className="flex max-w-[80%] justify-end">
           {/* The heading leads the media so screen readers reach it before the images. */}
@@ -1389,29 +1338,84 @@ function UserTimelineRow({
           </div>
         ) : null}
         {floatActions ? (
-          <div
-            className={cn(
-              "absolute end-full top-1/2 me-2 hidden w-max max-w-[calc(20cqw-0.5rem)] -translate-y-1/2 @min-[37rem]:flex",
-              actionsRevealClassName,
-            )}
-          >
+          <UserMessageFooter row={row} pinned={pinned} position="side">
             {messageActions}
-          </div>
+          </UserMessageFooter>
         ) : null}
       </div>
-      {note ? (
-        <div className="flex w-full max-w-[80%] min-w-0 flex-wrap-reverse items-center justify-end gap-x-2 pe-1">
-          {footerActions}
-          {note}
-        </div>
-      ) : (
-        footerActions
-      )}
+      <UserMessageFooter
+        row={row}
+        pinned={pinned}
+        note={note}
+        position={floatActions ? "narrow" : "below"}
+      >
+        {messageActions}
+      </UserMessageFooter>
     </div>
   );
 }
 
-function UserMessageDeliveryMarker({ row }: { row: Extract<TimelineRow, { kind: "message" }> }) {
+function UserMessageFooter({
+  row,
+  note,
+  pinned,
+  position = "below",
+  children,
+}: {
+  row: Extract<TimelineRow, { kind: "message" }>;
+  note?: ReactNode;
+  pinned?: boolean;
+  position?: "side" | "narrow" | "below";
+  children: ReactNode;
+}) {
+  const ctx = use(TimelineRowCtx);
+  const marker = useUserMessageDeliveryMarker(row);
+  const side = position === "side";
+  const timestamp = (
+    <TimelineRowTimestamp
+      createdAt={row.message.createdAt}
+      timestampFormat={ctx.timestampFormat}
+      className="me-0 shrink text-end whitespace-normal"
+      alwaysVisible
+    />
+  );
+  if (!children && !marker && !note) return null;
+  return (
+    <div
+      className={cn(
+        "flex flex-wrap-reverse items-center justify-end gap-x-2 gap-y-0.5 text-xs tabular-nums",
+        side
+          ? "absolute end-full top-1/2 me-2 hidden w-max max-w-[calc(20cqw-0.5rem)] -translate-y-1/2 @min-[37rem]:flex"
+          : "w-full max-w-[80%] pe-1",
+        position === "narrow" && !marker && !note && "@min-[37rem]:hidden",
+      )}
+    >
+      {children ? (
+        <div
+          className={cn(
+            "flex flex-wrap items-center justify-end gap-x-2 gap-y-0.5 transition-opacity duration-150 ease-out motion-reduce:transition-none",
+            position === "narrow" && "@min-[37rem]:hidden",
+            !pinned &&
+              "opacity-0 pointer-coarse:opacity-100 group-focus-within:opacity-100 group-hover:opacity-100 has-[[aria-describedby]]:opacity-100",
+          )}
+        >
+          {!marker && timestamp}
+          {children}
+        </div>
+      ) : null}
+      {note}
+      {marker && !side ? (
+        <div className="flex min-w-0 items-center gap-1 text-muted-foreground">
+          {marker}
+          <span aria-hidden="true">·</span>
+          {timestamp}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+function useUserMessageDeliveryMarker(row: Extract<TimelineRow, { kind: "message" }>) {
   const gt = useGT();
   const intent = row.message.inputIntent;
   const delivery = resolveUserMessageDelivery({
@@ -1423,8 +1427,7 @@ function UserMessageDeliveryMarker({ row }: { row: Extract<TimelineRow, { kind: 
   const failed = delivery.state === "failed";
   const cancelled = delivery.state === "cancelled";
   const unread = delivery.state === "unread";
-  const className =
-    "me-1 flex items-center justify-end gap-1 text-xs leading-none text-muted-foreground";
+  const className = "flex min-w-0 items-center justify-end gap-1 text-end wrap-anywhere";
   const problem = failed ? (
     <span className="text-destructive">{gt`Not sent`}</span>
   ) : cancelled ? (
@@ -1438,7 +1441,7 @@ function UserMessageDeliveryMarker({ row }: { row: Extract<TimelineRow, { kind: 
           tabIndex={0}
           className={cn(
             className,
-            "me-0 rounded-sm px-1 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+            "-mx-1 rounded-sm px-1 py-0.5 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
           )}
           data-user-message-intent={intent}
         />
@@ -1455,7 +1458,7 @@ function UserMessageDeliveryMarker({ row }: { row: Extract<TimelineRow, { kind: 
                 : gt`Steered the active turn`
       }
     >
-      <RedoIcon aria-hidden="true" className="size-3" />
+      <RedoIcon aria-hidden="true" className="size-3 shrink-0" />
       {unread
         ? gt`Steer · waiting to be read`
         : gt({ context: "noun, a message that steers the running turn" })`Steer`}
