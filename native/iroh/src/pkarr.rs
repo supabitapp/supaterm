@@ -2,7 +2,7 @@ use std::{io, sync::Arc, time::Duration};
 
 use iroh::{Endpoint, EndpointId, Watcher, endpoint_info::EndpointInfo};
 use iroh_dns::pkarr::SignedPacket;
-use n0_future::{SinkExt, StreamExt};
+use n0_future::{FuturesUnordered, SinkExt, StreamExt};
 use tokio::{net::TcpStream, sync::Notify, time::timeout};
 use tokio_websockets::{
     ClientBuilder, Connector, Limits, MaybeTlsStream, Message, WebSocketStream,
@@ -35,12 +35,41 @@ impl Client {
             .pop_if_empty()
             .push(&id.to_z32());
         url.query_pairs_mut().append_pair("role", role);
+        let host = url
+            .host_str()
+            .ok_or_else(|| io::Error::other("missing lookup host"))?
+            .trim_matches(['[', ']']);
+        let port = url
+            .port_or_known_default()
+            .ok_or_else(|| io::Error::other("missing lookup port"))?;
+        let mut dials = FuturesUnordered::new();
+        for (index, addr) in tokio::net::lookup_host((host, port)).await?.enumerate() {
+            dials.push(async move {
+                if index != 0 {
+                    tokio::time::sleep(Duration::from_millis(150 * index as u64)).await;
+                }
+                TcpStream::connect(addr).await
+            });
+        }
+        let tcp = loop {
+            match dials.next().await {
+                Some(Ok(tcp)) => break tcp,
+                Some(Err(err)) if dials.is_empty() => return Err(err),
+                Some(Err(_)) => continue,
+                None => return Err(io::Error::other("no lookup addresses")),
+            }
+        };
+        tcp.set_nodelay(true)?;
+        let stream = if url.scheme() == "wss" {
+            self.tls.wrap(host, tcp).await.map_err(io::Error::other)?
+        } else {
+            MaybeTlsStream::Plain(tcp)
+        };
         let socket = ClientBuilder::new()
             .uri(url.as_str())
             .map_err(io::Error::other)?
-            .connector(&self.tls)
             .limits(Limits::default().max_payload_len(Some(1072)))
-            .connect()
+            .connect_on(stream)
             .await
             .map_err(io::Error::other)?;
         Ok(socket.0)

@@ -261,12 +261,17 @@ impl Runtime {
                 let host = node::parse_endpoint_id(&endpoint_id)?;
                 let relays = Relays::parse(&relay_urls)?;
                 let target = if by_id {
-                    let home = home_relay_url.and_then(|url| url.parse().ok());
+                    let home = home_relay_url
+                        .and_then(|url| url.parse().ok())
+                        .filter(|url| relays.iter().any(|listed| listed == url));
                     dialer.list(&relays).await;
                     let emit = self.emit.clone();
                     let dial = id.clone();
                     Target {
-                        addr: crate::discovery::saved(host, &relays, home),
+                        addr: home.map_or_else(
+                            || iroh::EndpointAddr::new(host),
+                            |url| iroh::EndpointAddr::new(host).with_relay_url(url),
+                        ),
                         nearby: node::nearby(host, &direct_addrs),
                         lookup: dialer.lookup.map(|client| crate::discovery::Lookup {
                             client,

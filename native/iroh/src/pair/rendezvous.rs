@@ -93,97 +93,43 @@ impl Record {
     }
 }
 
-pub enum Client {
-    Socket(pkarr::Client),
-    #[cfg(test)]
-    Memory(memory::Store),
-}
+pub struct Client(pkarr::Client);
 
 impl Client {
     pub fn new(url: &str, endpoint: &Endpoint) -> Result<Self, PairError> {
-        #[cfg(test)]
-        if let Some(name) = url.strip_prefix("memory:") {
-            return Ok(Self::Memory(memory::store(name)));
-        }
         let url = node::parse_lookup_url(url).map_err(|e| PairError::Lookup(e.to_string()))?;
-        Ok(Self::Socket(pkarr::Client::new(endpoint, url)))
+        Ok(Self(pkarr::Client::new(endpoint, url)))
     }
 
     pub async fn publish(&self, lookup: &Lookup, record: &Record) -> Result<(), PairError> {
         let packet = record.sign(lookup)?;
-        match self {
-            Self::Socket(client) => tokio::time::timeout(PUBLISH_TIMEOUT, client.publish(&packet))
-                .await
-                .map_err(|_| PairError::Lookup("publishing: timed out".into()))?
-                .map_err(|e| PairError::Lookup(format!("publishing: {e}"))),
-            #[cfg(test)]
-            Self::Memory(store) => {
-                store
-                    .lock()
-                    .expect("store lock")
-                    .insert(lookup.public, packet.as_bytes().to_vec());
-                Ok(())
-            }
-        }
+        tokio::time::timeout(PUBLISH_TIMEOUT, self.0.publish(&packet))
+            .await
+            .map_err(|_| PairError::Lookup("publishing: timed out".into()))?
+            .map_err(|e| PairError::Lookup(format!("publishing: {e}")))
     }
 
     pub async fn resolve(&self, key: &EndpointKey) -> Result<Option<Record>, PairError> {
         let public =
             iroh::PublicKey::from_bytes(key).map_err(|e| PairError::Lookup(e.to_string()))?;
-        let packet = match self {
-            Self::Socket(client) => {
-                let mut watch = client
-                    .watch(public)
-                    .await
-                    .map_err(|e| PairError::Lookup(e.to_string()))?;
-                let Some(packet) = watch
-                    .next()
-                    .await
-                    .map_err(|e| PairError::Lookup(e.to_string()))?
-                else {
-                    return Ok(None);
-                };
-                packet
-            }
-            #[cfg(test)]
-            Self::Memory(store) => {
-                let Some(bytes) = store.lock().expect("store lock").get(key).cloned() else {
-                    return Ok(None);
-                };
-                SignedPacket::from_bytes(&bytes)
-                    .map_err(|e| PairError::Lookup(format!("bad record: {e}")))?
-            }
+        let mut watch = self
+            .0
+            .watch(public)
+            .await
+            .map_err(|e| PairError::Lookup(e.to_string()))?;
+        let Some(packet) = watch
+            .next()
+            .await
+            .map_err(|e| PairError::Lookup(e.to_string()))?
+        else {
+            return Ok(None);
         };
-        if packet.public_key() != public {
-            return Err(PairError::Lookup("record signed by another key".into()));
-        }
         let now = Timestamp::now().as_micros();
         let age = Duration::from_micros(now.saturating_sub(packet.timestamp().as_micros()));
         if age > RECORD_MAX_AGE {
             return Ok(None);
         }
         Record::parse(&packet).map(Some)
-    }
-}
-
-#[cfg(test)]
-pub mod memory {
-    use std::{
-        collections::HashMap,
-        sync::{Arc, Mutex, OnceLock},
-    };
-
-    pub type Store = Arc<Mutex<HashMap<[u8; 32], Vec<u8>>>>;
-
-    pub fn store(name: &str) -> Store {
-        static STORES: OnceLock<Mutex<HashMap<String, Store>>> = OnceLock::new();
-        STORES
-            .get_or_init(Default::default)
-            .lock()
-            .expect("stores lock")
-            .entry(name.to_owned())
-            .or_default()
-            .clone()
     }
 }
 

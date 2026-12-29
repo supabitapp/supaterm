@@ -40,7 +40,11 @@ supaterm pair
 
 On desktop or mobile, paste the entire invitation into the pairing words field, including the address after `@`. For example, `violin garden tiger lamp @https://lookup.example.com/pkarr`. **Copy words** includes the address. The device uses it for this invitation only. Older clients can scan the QR code or use the pairing link.
 
-The lookup service must accept pkarr records at `<lookup-url>/<key>` over HTTP PUT and GET. Use HTTPS outside local development. To restore the default pairing service, run `supaterm settings set irohLookupUrl ""`. Hosts using Supaterm's relays still use Supaterm's directory to advertise their current relay. Hosts with custom relays skip that directory.
+Use a lookup service that supports Supaterm’s WebSocket protocol for signed pkarr records. **Upgrade your service before updating your clients.** An HTTP-only pkarr service cannot handle new invitations. Keep HTTP PUT and GET enabled for older clients.
+
+Enter an HTTPS address outside local development. Supaterm opens a secure WebSocket at `<lookup-url>/<key>?role=publish` on the host and `<lookup-url>/<key>?role=watch` on the joining device. If you use a reverse proxy, allow WebSocket upgrades on both routes.
+
+To restore the default pairing service, run `supaterm settings set irohLookupUrl ""`. Hosts using Supaterm's relays still use Supaterm's directory to advertise their current relay. Hosts with custom relays skip that directory.
 
 ## Add a connection from a terminal
 

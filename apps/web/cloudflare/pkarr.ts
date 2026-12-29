@@ -19,9 +19,15 @@ interface RecordStorage {
   setAlarm(scheduledTime: number): Promise<void>;
 }
 
+interface Publisher {
+  name: string;
+  client: string;
+  lastWrite?: number;
+}
+
 interface Socket extends Pick<WebSocket, "send" | "close" | "readyState"> {
-  serializeAttachment(value: { name: string; client: string }): void;
-  deserializeAttachment(): { name: string; client: string } | null;
+  serializeAttachment(value: Publisher): void;
+  deserializeAttachment(): Publisher | null;
 }
 
 declare const WebSocketPair: new () => { 0: Socket; 1: Socket };
@@ -142,7 +148,13 @@ export class PkarrRecord {
     if (role !== "watch" && role !== "publish") return new Response(null, { status: 400 });
     if (role === "publish" && request.headers.has("origin"))
       return new Response(null, { status: 403 });
-    if (this.#state.getWebSockets().length >= 512) return new Response(null, { status: 429 });
+    const peers = this.#state.getWebSockets(role);
+    if (role === "watch" && peers.length >= 512) return new Response(null, { status: 429 });
+    if (role === "publish" && peers.length >= 16) {
+      const lastWrite = (socket: Socket) => socket.deserializeAttachment()?.lastWrite ?? 0;
+      const oldest = peers.reduce((a, b) => (lastWrite(a) <= lastWrite(b) ? a : b));
+      oldest.close(1008, "publisher limit");
+    }
     const pair = new WebSocketPair();
     const server = pair[1];
     this.#state.acceptWebSocket(server, [role]);
@@ -180,7 +192,10 @@ export class PkarrRecord {
       return;
     }
     const result = await this.#store(payload);
-    if (socket.readyState === WebSocket.OPEN) socket.send(result);
+    if (socket.readyState === WebSocket.OPEN) {
+      if (result === "stored") socket.serializeAttachment({ ...writer, lastWrite: Date.now() });
+      socket.send(result);
+    }
   }
 
   webSocketClose(socket: Socket): void {

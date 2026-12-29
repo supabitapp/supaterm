@@ -232,18 +232,25 @@ impl Shared {
         let connect = |addr| self.endpoint.connect(addr, TUNNEL_ALPN);
         let mut attempts = FuturesUnordered::new();
         let mut nearby = target.nearby;
-        let mut current = target.addr;
+        let mut current = match &target.lookup {
+            Some(lookup) => discovery::saved(target.addr, &lookup.relays),
+            None => target.addr,
+        };
         let mut record = watch.as_mut().map(|w| w.record.borrow_and_update().clone());
-        if let Some(Record::Home(url)) = &record {
-            current = EndpointAddr::new(id).with_relay_url(url.clone());
-        }
         if !current.is_empty() {
             attempts.push(connect(current.clone()));
+        }
+        if let Some(Record::Home(url, _)) = &record {
+            let discovered = EndpointAddr::new(id).with_relay_url(url.clone());
+            if current != discovered {
+                attempts.push(connect(discovered.clone()));
+                current = discovered;
+            }
         }
         let mut probes = FuturesUnordered::new();
         let mut probed = false;
         let mut pending = matches!(record, Some(Record::Pending));
-        let mut received_snapshot = matches!(record, Some(Record::Home(_) | Record::Missing));
+        let mut received_snapshot = matches!(record, Some(Record::Home(..) | Record::Missing));
         let wait = tokio::time::sleep(NEARBY_AFTER);
         tokio::pin!(wait);
         loop {
@@ -279,7 +286,7 @@ impl Shared {
                 }, if watch.is_some() => {
                     pending = false;
                     match fresh? {
-                        Record::Home(url) => {
+                        Record::Home(url, _) => {
                             let next = EndpointAddr::new(id).with_relay_url(url);
                             if (current != next || received_snapshot) && attempts.len() < 4 {
                                 attempts.push(connect(next.clone()));
@@ -304,7 +311,10 @@ impl Shared {
                 let _ = watcher.await;
                 session.live = None;
             } else if !live.quiet() {
-                return Ok(live.clone());
+                let connection = live.clone();
+                session.watch = None;
+                session.failed = None;
+                return Ok(connection);
             }
         }
         let Ok(target) = self.target.lock().map(|target| target.clone()) else {
@@ -328,7 +338,7 @@ impl Shared {
         if let Some((failure, at)) = *failed {
             let fresh = watch.as_ref().is_some_and(|w| {
                 w.record.has_changed().unwrap_or(false)
-                    && matches!(*w.record.borrow(), Record::Home(_))
+                    && matches!(*w.record.borrow(), Record::Home(..))
             });
             if !fresh && at.elapsed() < FAILURE_MEMORY {
                 return Err(failure);
