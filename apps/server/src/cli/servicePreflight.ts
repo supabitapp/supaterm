@@ -13,8 +13,8 @@ import packageJson from "../../package.json" with { type: "json" };
 import * as ServerConfig from "../config.ts";
 import {
   installedLauncherVersion,
+  preflightServiceUpgrade,
   runningLauncherVersion,
-  runServicePreflight,
 } from "../service/servicePreflight.ts";
 import {
   decodeServiceLauncherContext,
@@ -86,7 +86,10 @@ export const servicePreflightCommand = Command.make("__service-preflight", {
   Command.withHandler(({ databasePath, launcherProtocol }) =>
     Effect.gen(function* () {
       const input = yield* preflightInput(Option.getOrUndefined(databasePath), launcherProtocol);
-      yield* Console.log(yield* encodePreflight(runServicePreflight(input)));
+      const result = yield* preflightServiceUpgrade(input).pipe(
+        Effect.provide(ProcessRunner.layer),
+      );
+      yield* Console.log(yield* encodePreflight(result));
     }),
   ),
 );

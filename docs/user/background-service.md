@@ -50,10 +50,26 @@ SUPATERM_HOST=127.0.0.1
 ## Platform support
 
 - **Linux**: Requires systemd user services. Setup enables lingering so Supaterm starts at boot and survives logout, and prints a recovery command if that needs administrator rights. Agents and terminals run in their own systemd scopes, so when one exhausts memory only that agent is killed and its turn fails with "Killed: out of memory."
-- **macOS**: Starts at login, stops at logout. Keep the Mac logged in and awake for unattended access. If agents can't read Desktop/Documents/Downloads, grant Full Disk Access to the `supaterm` path in `~/Library/LaunchAgents/com.supaterm.desktop.service.plist`. That path stays the same across updates, so the grant carries over; a service installed by an older version moves to it on its next update and needs the grant once more.
+- **macOS**: Starts at login, stops at logout. Keep the Mac logged in and awake for unattended access. If agents or terminals can't read Desktop, Documents, or Downloads, [check Full Disk Access](#restore-full-disk-access-on-macos).
 - **Windows**: Runs windowless via Task Scheduler (`supaterm-<domain>-<user>`) while signed in and restarts within a minute if it exits. Lock the screen instead of signing out for unattended access.
 
 On macOS and Windows, installing over SSH while nobody is logged in can fail at the final start step; the service is still installed and starts at the next login.
+
+## Restore Full Disk Access on macOS
+
+The Mac signing identity changed in Supaterm 27.1.8. If you granted the background service Full Disk Access before this update, grant it again on the Mac running the service. The switch can still look on. Turning it off and back on won't restore access.
+
+1. Open **System Settings → Privacy & Security → Full Disk Access**.
+2. Select the old `supaterm` entry, click **−**, and confirm removal. Skip this step if there's no entry.
+3. In a terminal on that Mac, run this command and copy the path it prints.
+
+   ```sh
+   plutil -extract ProgramArguments.0 raw ~/Library/LaunchAgents/com.supaterm.desktop.service.plist
+   ```
+
+4. In **Full Disk Access**, click **+**. Press **Command-Shift-G** in the file picker, paste the path, and press **Return**. Add `supaterm` and allow access.
+
+Retry the command that failed. You don't need to restart the service. The [desktop app](./browser-import.md#restore-full-disk-access-for-the-mac-app) has its own Full Disk Access entry.
 
 ## Keep the server responsive under memory pressure (Linux)
 

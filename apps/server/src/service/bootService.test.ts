@@ -22,7 +22,7 @@ import * as ProcessRunner from "../processRunner.ts";
 import { restoreMarkerPath, serviceLauncherLockPath } from "../serviceLauncher.ts";
 import * as BootService from "./bootService.ts";
 import { pinnedRuntimePaths } from "./pinnedRuntime.ts";
-import { runServicePreflight } from "./servicePreflight.ts";
+import { macServiceSigningChanged, preflightServiceUpgrade } from "./servicePreflight.ts";
 import { RESTORE_OOMD_WATCH_SCRIPT } from "./userManagerOom.ts";
 import {
   decodeServiceUnit,
@@ -349,11 +349,17 @@ const makeHarness = Effect.fn("test.make_boot_service_harness")(function* (
                 })
               : input.args[0] === "__service-preflight"
                 ? JSON.stringify(
-                    runServicePreflight({
+                    yield* preflightServiceUpgrade({
                       version: /versions[\\/]([^\\/]+)[\\/]/.exec(input.command)?.[1] ?? "1.2.3",
                       databasePath: input.args[2]!,
                       launcherProtocol: Number(input.args[4]),
-                    }),
+                    }).pipe(
+                      Effect.provideService(HostProcess.HomeDirectory, home),
+                      Effect.provideService(HostProcess.Platform, platform),
+                      Effect.provide(
+                        ProcessRunner.layer.pipe(Layer.provideMerge(NodeServices.layer)),
+                      ),
+                    ),
                   )
                 : input.command === SCHTASKS && input.args.includes("/XML")
                   ? control.task?.enabled === false
@@ -1657,6 +1663,26 @@ process.disconnect();
       expect(yield* fs.readFileString(plan.unitPath)).toBe(plist);
       expect(yield* service.status).toMatchObject({ current: true, logPath });
     }),
+  );
+
+  it.effect("warns only after an installed Mac service crosses the signing change", () =>
+    Effect.gen(function* () {
+      const { makeService, baseDir } = yield* makeHarness("darwin");
+      const first = "27.1.8-nightly.20261229.471";
+      const previous = "27.1.8-nightly.20261229.470";
+      const current = yield* makeService(undefined, first);
+      yield* current.install();
+      expect(yield* macServiceSigningChanged(baseDir, first)).toBe(false);
+
+      const old = yield* makeService(undefined, previous);
+      yield* old.install({ allowDowngrade: true });
+      yield* current.install();
+      expect(yield* macServiceSigningChanged(baseDir, previous)).toBe(false);
+      expect(yield* macServiceSigningChanged(baseDir, first)).toBe(true);
+      expect(yield* macServiceSigningChanged(baseDir, "27.1.8")).toBe(true);
+      yield* current.uninstall;
+      expect(yield* macServiceSigningChanged(baseDir, "27.1.8")).toBe(false);
+    }).pipe(Effect.provideService(HostProcess.Platform, "darwin")),
   );
 
   it.effect("installs, reports current state, and uninstalls on macOS", () =>

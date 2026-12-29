@@ -15,3 +15,15 @@ This is a one-time copy. Later login changes stay separate, and some sites may s
 - **macOS (Safari)**: needs Full Disk Access. Choose **Allow**, turn Supaterm on in System Settings, and **Continue** becomes available once access is detected. If macOS asks you to quit and reopen Supaterm, reopen the import wizard afterward. You can revoke Full Disk Access once the import is done.
 - **Windows**: supports Firefox, Zen, and Helium profiles that use standard profile encryption. Other Chromium-based browsers use app-bound encryption and cannot be imported.
 - Partitioned cookies are skipped on all platforms. Administrators can disable cookie import with [managed policy](./managed-policy.md#other-capabilities).
+
+## Restore Full Disk Access for the Mac app
+
+If you granted Full Disk Access to Supaterm before 27.1.1, imports can stop working after the 27.1.8 update even when the switch is on. Turning it off and back on or reopening the app won't restore access.
+
+1. Open **System Settings → Privacy & Security → Full Disk Access**.
+2. Select **Supaterm**, click **−**, and confirm removal.
+3. Click **+**, choose **Supaterm** in Applications, and allow access.
+
+Retry the import. You don't need to restart Supaterm.
+
+The [background service](./background-service.md#restore-full-disk-access-on-macos) has its own Full Disk Access entry.

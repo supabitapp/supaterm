@@ -1,3 +1,12 @@
+import { useAtomValue } from "@effect/atom-react";
+import { macServiceDiskAccessNotice } from "@supaterm/client-runtime/connection";
+import { MAC_SERVICE_DISK_ACCESS_URL } from "@supaterm/contracts/environment";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Dialog from "../../components/ui/Dialog";
+import { tryOpenExternalUrl } from "../../lib/openExternalUrl";
+import { mobilePreferencesAtom, saveMobilePreferences } from "../../state/preferences";
+import { environmentPresentations } from "../../state/presentation";
+import { useAtomCommand } from "../../state/use-atom-command";
 import { SwipeableNotice, useNoticeBottom } from "./SwipeableNotice";
 import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from "react";
 import { View } from "react-native";
@@ -28,8 +37,7 @@ const NOTICE_CONTENT = {
 } satisfies Record<Notice["action"], { message: string | Msg; icon: AppSymbolName }>;
 
 /**
- * The bottom notice slot: an undo while one is offered, then the machine load pill, then a store
- * update.
+ * The bottom notice slot: undo, machine load, Mac service access, then a store update.
  * `onClearanceChange` reports how far above the bottom a list must end to stay clear of the
  * pill. The brief undo notice keeps what was reserved, so the list does not jump around it.
  */
@@ -79,11 +87,61 @@ export function ThreadUndoNotice(props: {
       <HostPressurePill
         onOpenThread={props.onOpenThread}
         onCollapsedHeightChange={reportPillHeight}
-        fallback={<StoreUpdateToast onCollapsedHeightChange={reportPillHeight} />}
+        fallback={<ServiceNotice onCollapsedHeightChange={reportPillHeight} />}
       />
     );
   }
   return <SwipeableUndoNotice key={instance.key} notice={notice} />;
+}
+
+function ServiceNotice(props: {
+  readonly onCollapsedHeightChange: (height: number | null) => void;
+}) {
+  const m = useMessages();
+  const environments = useAtomValue(environmentPresentations.presentationsAtom);
+  const preferences = useAtomValue(mobilePreferencesAtom);
+  const savePreferences = useAtomCommand(saveMobilePreferences);
+  const notice = AsyncResult.isSuccess(preferences)
+    ? macServiceDiskAccessNotice(
+        environments.values(),
+        preferences.value.dismissedMacServices ?? [],
+      )
+    : null;
+  if (!notice) return <StoreUpdateToast onCollapsedHeightChange={props.onCollapsedHeightChange} />;
+  const dismiss = () =>
+    void savePreferences({
+      transform: (current) => ({
+        dismissedMacServices: [...(current.dismissedMacServices ?? []), notice.environmentId],
+      }),
+    });
+  const title = m(notice.title);
+  const description = m(notice.description);
+  return (
+    <SwipeableNotice
+      key={notice.environmentId}
+      label={`${title}. ${description}`}
+      wide
+      onDismiss={dismiss}
+    >
+      <Toast
+        tone="warning"
+        message={title}
+        description={description}
+        onDismiss={dismiss}
+        action={
+          <Button
+            label={m(notice.action)}
+            onPress={async () => {
+              if (!(await tryOpenExternalUrl(MAC_SERVICE_DISK_ACCESS_URL))) {
+                Dialog.alert(m(msg("Could not open link")), MAC_SERVICE_DISK_ACCESS_URL);
+              }
+            }}
+          />
+        }
+        onCollapsedHeightChange={props.onCollapsedHeightChange}
+      />
+    </SwipeableNotice>
+  );
 }
 
 function SwipeableUndoNotice(props: { readonly notice: Notice }) {

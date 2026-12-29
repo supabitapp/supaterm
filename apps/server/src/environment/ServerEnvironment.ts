@@ -23,6 +23,7 @@ import packageJson from "../../package.json" with { type: "json" };
 import { resolveServerInstallation } from "../cli/invocation.ts";
 import { isSpeechPlatformSupported } from "../speech/platform.ts";
 import { resolveServerSelfUpdateCapability } from "../service/selfUpdate.ts";
+import { macServiceSigningChanged } from "../service/servicePreflight.ts";
 import { resolveServiceLauncherMode } from "../service/serviceLauncherClient.ts";
 import * as ServerConfig from "../config.ts";
 import { databaseMigrationHead } from "../persistence/databaseMigrationHead.ts";
@@ -216,11 +217,15 @@ const make = Effect.fn("ServerEnvironment.make")(function* <R>(
     serverConfig.desktopAppUpdate === true &&
     serverConfig.desktopTelemetryControlFd !== undefined;
 
+  const signingChanged =
+    serverSelfUpdate === "boot-service" &&
+    (yield* macServiceSigningChanged(serverConfig.baseDir, packageJson.version));
   const databaseMigration = databaseMigrationHead(serverConfig.dbPath);
   const windowsDrivePaths = yield* opensWindowsDrivePaths();
   const baseDescriptor: Omit<ExecutionEnvironmentDescriptor, "label" | "platform"> = {
     environmentId,
     serverVersion: packageJson.version,
+    ...(signingChanged ? { macServiceSigningChanged: true } : {}),
     orchestrationProtocolVersion: ORCHESTRATION_PROTOCOL_VERSION,
     ...(databaseMigration === undefined ? {} : { databaseMigration }),
     capabilities: {

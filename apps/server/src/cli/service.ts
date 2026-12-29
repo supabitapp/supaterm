@@ -1,3 +1,4 @@
+import { MAC_SERVICE_DISK_ACCESS_URL } from "@supaterm/contracts/environment";
 import * as NodeUtil from "node:util";
 import { writeFileStringAtomically } from "@supaterm/shared/atomicWrite";
 import * as FileSystem from "effect/FileSystem";
@@ -14,6 +15,7 @@ import * as HostProcess from "@supaterm/shared/HostProcess";
 
 import packageJson from "../../package.json" with { type: "json" };
 import * as BootService from "../service/bootService.ts";
+import { macServiceSigningChanged } from "../service/servicePreflight.ts";
 import * as ServiceProtection from "../service/serviceProtection.ts";
 import { compareExactServiceVersions, SERVICE_ENV_FILE } from "../service/serviceProtocol.ts";
 import * as ServerConfig from "../config.ts";
@@ -377,6 +379,16 @@ const serviceStatusCommand = Command.make("status", {
           });
         }
         yield* Console.log(formatServiceStatus(status, packageJson.version, commands, protection));
+        if (
+          status.otherBaseDir === undefined &&
+          status.installedBaseDir &&
+          status.installedVersion &&
+          (yield* macServiceSigningChanged(status.installedBaseDir, status.installedVersion))
+        ) {
+          yield* Console.log(
+            `  If the service had Full Disk Access on this Mac, grant it again even if the switch is on.\n  ${MAC_SERVICE_DISK_ACCESS_URL}`,
+          );
+        }
       }),
     ),
   ),

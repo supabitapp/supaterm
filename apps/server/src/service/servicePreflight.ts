@@ -16,6 +16,7 @@ import {
   LATEST_DEADLINE_BREAKING_MIGRATION_ID,
 } from "../persistence/Migrations.ts";
 import * as ProcessRunner from "../processRunner.ts";
+import { serviceLauncherDir } from "../serviceLauncher.ts";
 import { bootServiceUnitPath } from "./bootService.ts";
 import {
   pinnedRuntimeCommand,
@@ -42,12 +43,10 @@ const FIRST_LAUNCHER_WITH_LONG_TRIAL_DEADLINE = "26.10.2-nightly.20261016.229";
 // The first nightly whose rollback both snapshots the WAL and restores under a lock.
 const FIRST_LAUNCHER_WITH_SAFE_ROLLBACK = "26.12.2-nightly.20261220.424";
 // Previews share the nightlies' date and run number, but sort after every nightly.
-const rollsBackSafely = (version: string) =>
+const atOrAfter = (version: string, boundary: string) =>
   isExactServiceVersion(version) &&
-  compareExactServiceVersions(
-    version.replace("-preview.", "-nightly."),
-    FIRST_LAUNCHER_WITH_SAFE_ROLLBACK,
-  ) >= 0;
+  compareExactServiceVersions(version.replace("-preview.", "-nightly."), boundary) >= 0;
+const rollsBackSafely = (version: string) => atOrAfter(version, FIRST_LAUNCHER_WITH_SAFE_ROLLBACK);
 const decodePreflightJson = Schema.decodeUnknownEffect(Schema.fromJsonString(Schema.Unknown));
 
 export type ServicePreflightResult =
@@ -351,6 +350,46 @@ export const installedLauncherVersion = Effect.fn(
     Effect.orElseSucceed(() => undefined),
   );
 });
+
+const FIRST_NEW_MAC_SIGNATURE = "27.1.8-nightly.20261229.471";
+const usesNewMacSignature = (version: string) => atOrAfter(version, FIRST_NEW_MAC_SIGNATURE);
+const MAC_SIGNATURE_MARKER = ".mac-signing-change";
+
+// Older CLIs overwrite service state on install. The incoming preflight still sees the old launcher.
+const rememberMacServiceUpgrade = Effect.fn("service.rememberMacServiceUpgrade")(function* (
+  databasePath: string,
+  version: string,
+) {
+  if ((yield* HostProcess.Platform) !== "darwin" || !usesNewMacSignature(version)) return;
+  const path = yield* Path.Path;
+  const baseDir = path.dirname(path.dirname(databasePath));
+  const previous = yield* installedLauncherVersion(baseDir);
+  if (!previous || !isExactServiceVersion(previous) || usesNewMacSignature(previous)) return;
+  const fs = yield* FileSystem.FileSystem;
+  const directory = serviceLauncherDir(baseDir);
+  yield* fs.makeDirectory(directory, { recursive: true });
+  yield* fs.writeFileString(path.join(directory, MAC_SIGNATURE_MARKER), previous, { flag: "wx" });
+}, Effect.ignore());
+
+export const preflightServiceUpgrade = Effect.fn("service.preflightServiceUpgrade")(function* (
+  input: Parameters<typeof runServicePreflight>[0],
+) {
+  const result = runServicePreflight(input);
+  if (result.status === "ready" && input.databasePath !== undefined) {
+    yield* rememberMacServiceUpgrade(input.databasePath, result.version);
+  }
+  return result;
+});
+
+export const macServiceSigningChanged = Effect.fn("service.macServiceSigningChanged")(
+  function* (baseDir: string, version: string) {
+    if ((yield* HostProcess.Platform) !== "darwin" || !usesNewMacSignature(version)) return false;
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    return yield* fs.exists(path.join(serviceLauncherDir(baseDir), MAC_SIGNATURE_MARKER));
+  },
+  Effect.orElseSucceed(() => false),
+);
 
 function decodeServicePreflightResult(
   value: unknown,

@@ -1,8 +1,13 @@
 import { useOwnerWindow } from "../../lib/ownerWindow";
 import { useStableCallback } from "../../hooks/useStableCallback";
-import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import * as Schema from "effect/Schema";
+import { MAC_SERVICE_DISK_ACCESS_URL } from "@supaterm/contracts/environment";
+import { useLocalStorage } from "../../hooks/useLocalStorage";
+import { openExternalLink } from "../../lib/openExternalLink";
+import { EnvironmentId } from "@supaterm/contracts/baseSchemas";
 import {
   connectionStatusTitle,
+  macServiceDiskAccessNotice,
   type EnvironmentConnectionPresentation,
 } from "@supaterm/client-runtime/connection";
 import { useAtomValue } from "@effect/atom-react";
@@ -12,7 +17,7 @@ import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
 } from "@supaterm/client-runtime/state/runtime";
-import { CloudOffIcon } from "@supaterm/icons";
+import { CloudOffIcon, TriangleAlertIcon } from "@supaterm/icons";
 import { stackedThreadToast, toastManager } from "../ui/toast";
 import { environmentCatalog } from "../../connection/catalog";
 import { ConnectionDiagnosisHeadline } from "../settings/ConnectionDiagnosisDetails";
@@ -46,6 +51,8 @@ import {
   supportsDesktopAppUpdate,
 } from "../../versionSkew";
 import { T, useGT, msg, useMessages } from "gt-react";
+
+const DismissedMacServices = Schema.Array(EnvironmentId);
 
 export type EnvironmentUnavailableState = {
   readonly environmentId: EnvironmentId;
@@ -157,6 +164,16 @@ export function useSystemComposerBanners(input: SystemComposerBannersInput) {
     handleDisconnectActiveEnvironment,
   );
   const autoBalanceUpdateBanner = useAutoBalanceUpdateBanner(autoUpdateEnvironments);
+  const [dismissedMacs, setDismissedMacs] = useLocalStorage(
+    "supaterm:mac-service-disk-access-dismissals",
+    [],
+    DismissedMacServices,
+    { keepRejected: true },
+  );
+  const diskAccess = macServiceDiskAccessNotice(
+    automaticEnvironment ? autoUpdateEnvironments : activeEnvironment ? [activeEnvironment] : [],
+    dismissedMacs,
+  );
   const versionMismatch = resolveServerConfigVersionMismatch(serverConfig);
   const versionMismatchServerName =
     hasMultipleRegisteredEnvironments && activeThreadEnvironmentId !== null
@@ -296,6 +313,26 @@ export function useSystemComposerBanners(input: SystemComposerBannersInput) {
               },
             }
           : {}),
+      });
+    }
+    if (diskAccess) {
+      items.push({
+        id: `mac-service-disk-access:${diskAccess.environmentId}`,
+        variant: "warning",
+        group: "environment",
+        icon: <TriangleAlertIcon />,
+        title: messages(diskAccess.title),
+        description: messages(diskAccess.description),
+        actions: (
+          <Button
+            size="xs"
+            variant="ghost"
+            onClick={() => openExternalLink(MAC_SERVICE_DISK_ACCESS_URL)}
+          >
+            {messages(diskAccess.action)}
+          </Button>
+        ),
+        onDismiss: () => setDismissedMacs((ids) => [...ids, diskAccess.environmentId]),
       });
     }
     if (autoBalanceUpdateBanner) items.push(autoBalanceUpdateBanner);

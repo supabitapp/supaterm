@@ -62,6 +62,28 @@ export function isEnvironmentConnected(environment: EnvironmentPresentation | nu
   return environment?.connection.phase === "connected";
 }
 
+export function macServiceDiskAccessNotice(
+  environments: Iterable<EnvironmentPresentation>,
+  dismissed: readonly EnvironmentId[],
+) {
+  for (const presentation of environments) {
+    const host = presentation.serverConfig?.environment;
+    if (
+      isEnvironmentConnected(presentation) &&
+      host?.macServiceSigningChanged &&
+      !dismissed.includes(host.environmentId)
+    ) {
+      return {
+        environmentId: host.environmentId,
+        title: msg`Full Disk Access on ${{ name: host.label }}`,
+        description: msg("If the service had access, grant it again even if the switch is on."),
+        action: msg("Show steps"),
+      };
+    }
+  }
+  return null;
+}
+
 export function isDeviceOffline(state: SupervisorConnectionState): boolean {
   return state.phase === "offline" || (state.phase !== "blocked" && state.network === "offline");
 }

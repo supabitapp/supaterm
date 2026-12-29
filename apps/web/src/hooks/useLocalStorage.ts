@@ -230,6 +230,7 @@ export function useLocalStorage<T, E>(
   key: string,
   initialValue: T,
   schema: Schema.Codec<T, E>,
+  options?: { readonly keepRejected?: boolean },
 ): [T, (value: T | ((val: T) => T)) => void] {
   const getSnapshot = () => readSerializedValue(key);
 
@@ -239,7 +240,7 @@ export function useLocalStorage<T, E>(
   const storedValue = decodeOrInitial(key, schema, serializedValue, initialValue);
 
   const setValue = (value: T | ((val: T) => T)) => {
-    writeLocalStorageValue(key, value, initialValue, schema);
+    writeLocalStorageValue(key, value, initialValue, schema, options);
   };
 
   return [storedValue, setValue];

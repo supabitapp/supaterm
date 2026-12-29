@@ -186,6 +186,7 @@ export interface Preferences {
   readonly collapsedProjectGroups?: readonly string[];
   /** The store release whose update notice was swiped away. */
   readonly dismissedStoreUpdate?: string;
+  readonly dismissedMacServices?: readonly EnvironmentId[];
   readonly reviewPrompt?: ReviewPromptHistory;
   /** Hardware-keyboard Return behavior in the composer. */
   readonly hostPressureDismissals?: HostPressureDismissals;
@@ -335,6 +336,7 @@ function sanitizePreferences(
     collapsedProjectGroups?: readonly string[];
     hostPressureDismissals?: HostPressureDismissals;
     dismissedStoreUpdate?: string;
+    dismissedMacServices?: readonly EnvironmentId[];
     reviewPrompt?: ReviewPromptHistory;
     composerEnterBehavior?: ComposerEnterBehavior;
     showSkillsInSlashMenu?: boolean;
@@ -518,6 +520,9 @@ function sanitizePreferences(
   }
   if (typeof parsed.hideOfflineEnvironments === "boolean") {
     preferences.hideOfflineEnvironments = parsed.hideOfflineEnvironments;
+  }
+  if (Array.isArray(parsed.dismissedMacServices)) {
+    preferences.dismissedMacServices = parsed.dismissedMacServices.filter(isEnvironmentId);
   }
   if (Array.isArray(parsed.offlineEnvironmentIds)) {
     preferences.offlineEnvironmentIds = parsed.offlineEnvironmentIds.filter(isEnvironmentId);
