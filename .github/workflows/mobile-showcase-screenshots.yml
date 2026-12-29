@@ -243,11 +243,21 @@ jobs:
           SHOWCASE_DEVICE: ${{ matrix.device }}
         run: |
           capture() {
-            pnpm screenshots:mobile --platform ios --appearance "$SHOWCASE_APPEARANCE" --theme "$SHOWCASE_THEME" --device "$SHOWCASE_DEVICE" --skip-build
+            if ! pnpm screenshots:mobile --platform ios --appearance "$SHOWCASE_APPEARANCE" --theme "$SHOWCASE_THEME" --device "$SHOWCASE_DEVICE" --skip-build 2>&1 | tee "$RUNNER_TEMP/ios-capture.log"; then
+              grep -Fq 'CoreSimulatorService: Connection interrupted' "$RUNNER_TEMP/ios-capture.log" || exit 1
+              return 1
+            fi
+            for dir in artifacts/app-store/captures/apple/*/*/*; do
+              [[ -d "$dir" ]] || continue
+              duplicates=$(shasum -a 256 "$dir"/*.png | cut -d ' ' -f1 | sort | uniq -d) || exit 1
+              if [[ -n "$duplicates" ]]; then
+                echo "Different scenes produced identical screenshots in $dir."
+                return 1
+              fi
+            done
           }
-          if ! capture 2>&1 | tee "$RUNNER_TEMP/ios-capture.log"; then
-            grep -Fq 'CoreSimulatorService: Connection interrupted' "$RUNNER_TEMP/ios-capture.log" || exit 1
-            echo "::warning::CoreSimulator disconnected. Waiting for runtimes before retrying this device once."
+          if ! capture; then
+            echo "::warning::Waiting for simulator runtimes before retrying this device once."
             bash -eo pipefail "$RUNNER_TEMP/wait-for-ios.sh"
             capture
           fi
