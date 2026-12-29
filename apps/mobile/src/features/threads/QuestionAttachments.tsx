@@ -43,7 +43,7 @@ import {
 import type { ComposerEditorSelection } from "../../components/ComposerEditor";
 import {
   ComposerDictationError,
-  ComposerDictationSessionRow,
+  ComposerDictationSession,
   ComposerDictationButton,
   ComposerDictationToolbar,
   useDictationAccessibilityFocus,
@@ -329,7 +329,7 @@ export function QuestionAttachments(
       />
       {showsDictation ? (
         <ComposerDictationToolbar showsDictation onShown={focusFinish} onHidden={focusStart}>
-          <ComposerDictationSessionRow
+          <ComposerDictationSession
             finishRef={dictationFinishRef}
             presentation={presentation}
             disabled={props.disabled}

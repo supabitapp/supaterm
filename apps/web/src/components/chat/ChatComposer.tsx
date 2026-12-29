@@ -204,7 +204,8 @@ import {
   type VoiceInputPersistentDraft,
 } from "../../speech/useEnvironmentSpeechInput";
 import type { OutboxVoice } from "../../state/threadOutboxSchema";
-import { usePaneThreadNavigation } from "../../chatPanes/paneScope";
+import { useNavigate } from "@tanstack/react-router";
+import { threadRouteLocation } from "../../threadRoutes";
 import {
   ComposerSpeechButton,
   ComposerVoiceSession,
@@ -2455,7 +2456,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
   };
   const applyPromptReplacementStable = useStableCallback(applyPromptReplacement);
 
-  const navigateToThread = usePaneThreadNavigation();
+  const navigate = useNavigate();
   const dictationDisabled =
     !canOperateThread ||
     environmentUnavailable !== null ||
@@ -2464,10 +2465,12 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     activePendingIsResponding ||
     activePendingProgress?.activeQuestion?.allowCustomAnswer === false;
   const openDraftRoute = () =>
-    void navigateToThread(
-      routeKind === "draft" && typeof composerDraftTarget === "string"
-        ? { kind: "draft", draftId: composerDraftTarget }
-        : { kind: "server", threadRef: routeThreadRef },
+    void navigate(
+      threadRouteLocation(
+        routeKind === "draft" && typeof composerDraftTarget === "string"
+          ? { kind: "draft", draftId: composerDraftTarget }
+          : { kind: "server", threadRef: routeThreadRef },
+      ),
     );
   const activeQuestionForSpeech = activePendingProgress?.activeQuestion ?? null;
   const questionVoicePersistentDraft =
@@ -2482,7 +2485,8 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
           requestId: questionRequest.requestId,
           question: activeQuestionForSpeech,
           questionIndex: activePendingProgress.questionIndex,
-          onOpen: () => void navigateToThread({ kind: "server", threadRef: routeThreadRef }),
+          onOpen: () =>
+            void navigate(threadRouteLocation({ kind: "server", threadRef: routeThreadRef })),
         })
       : undefined;
   const speechInput = useEnvironmentSpeechInput({
@@ -3401,6 +3405,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
   // Banners dock above the surface rather than inside it, so they do not hold the composer open;
   // only surface-internal chrome does.
   const composerHasExpandedChrome =
+    voiceInputActive ||
     isEditingQueuedMessage ||
     showComposerTopDrawer ||
     composerMenuOpen ||
@@ -3442,6 +3447,8 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
   );
   const videoExits = useAttachmentExits(attachmentTray, composerVideos, (file) => file.id);
   const otherFileExits = useAttachmentExits(attachmentTray, composerOtherFiles, (file) => file.id);
+  const recording = speechInput.state.phase === "recording";
+  const stackRecordingControls = recording && isComposerFooterCompact;
   const composerControlsCollapsed = isComposerResting || isComposerCollapsedMobile;
   // A scroll-collapsed desktop composer is a bare input. Only the phone layout keeps its controls,
   // in the context strip when there is one and otherwise in a compact row inside the input.
@@ -5588,6 +5595,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                 data-chat-composer-footer-compact={isComposerFooterCompact ? "true" : "false"}
                 className={cn(
                   "flex min-w-0 flex-nowrap items-center justify-between gap-2 overflow-visible px-3 pb-3 sm:px-4 sm:pb-4",
+                  stackRecordingControls && "grid grid-cols-1",
                   pendingUserInputs.length > 0 && "pt-2",
                   isComposerFooterCompact ? "gap-1.5" : "gap-2 sm:gap-0",
                   showMobilePendingAnswerActions && keys.length === 0 && "hidden sm:flex",
@@ -5628,7 +5636,11 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                   data-chat-composer-primary-actions-compact={
                     isComposerPrimaryActionsCompact ? "true" : "false"
                   }
-                  className="flex shrink-0 flex-nowrap items-center justify-end gap-2"
+                  className={cn(
+                    "flex flex-nowrap items-center justify-end gap-2",
+                    recording ? "min-w-0" : "shrink-0",
+                    recording && !stackRecordingControls && "w-80",
+                  )}
                 >
                   {voiceInputActive ? (
                     <ComposerVoiceSession

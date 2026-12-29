@@ -145,12 +145,9 @@ import { useComposerCommandMenu } from "./use-composer-command-menu";
 import type { ComposerEnvironmentCandidate } from "@supaterm/client-runtime/composerThreadItems";
 import { supportsPeerLinks } from "@supaterm/client-runtime/link-request";
 import {
-  ComposerDictationConfirmAction,
-  ComposerDictationDiscardAction,
+  ComposerDictationSession,
   ComposerDictationError,
-  ComposerDictationLeadingAction,
   ComposerDictationButton,
-  ComposerDictationStatus,
   ComposerDictationToolbar,
   composerDictationToolbarHeight,
   useDictationAccessibilityFocus,
@@ -169,6 +166,7 @@ export const COMPOSER_COLLAPSED_CHROME = 60;
 
 const NO_MACHINES: ReadonlyArray<ComposerEnvironmentCandidate> = [];
 const INLINE_EDITOR_HEIGHT = 36;
+const DICTATION_EDITOR_HEIGHT = 48;
 const COLLAPSED_EDITOR_DEFAULT_INSET = 6;
 // iOS puts line-height slack above glyphs. DM Sans's lowercase midline is
 // descender (0.31em) + half x-height (0.504em) above the line bottom.
@@ -1044,6 +1042,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
         ) : null}
 
         <ComposerSurface
+          transparent={isVoiceInputPresented}
           style={
             isExpanded
               ? {
@@ -1051,7 +1050,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
                   minHeight: 140,
                   overflow: "hidden" as const,
                   paddingBottom: 6,
-                  paddingTop: 14,
+                  paddingTop: isVoiceInputPresented ? 0 : 14,
                 }
               : {
                   borderRadius: compactMetrics.radius,
@@ -1134,7 +1133,11 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
           <View
             collapsable={false}
             className={
-              isExpanded ? "mb-1 flex-row items-center px-[14px]" : "flex-row items-center"
+              isVoiceInputPresented
+                ? "mb-4 flex-row items-center rounded-3xl bg-composer-surface px-[14px]"
+                : isExpanded
+                  ? "mb-1 flex-row items-center px-[14px]"
+                  : "flex-row items-center"
             }
           >
             {!isExpanded ? (
@@ -1294,14 +1297,20 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
                 scrollEnabled={isExpanded}
                 singleLineCentered={!isExpanded}
                 contentInsetVertical={
-                  isExpanded || Platform.OS === "android" ? 0 : collapsedEditorInset(bodyText)
+                  isVoiceInputPresented
+                    ? Math.max(0, Math.round((DICTATION_EDITOR_HEIGHT - bodyText.lineHeight) / 2))
+                    : isExpanded || Platform.OS === "android"
+                      ? 0
+                      : collapsedEditorInset(bodyText)
                 }
                 style={
                   isExpanded
                     ? {
-                        minHeight: EDITOR_MIN_HEIGHT,
+                        minHeight: isVoiceInputPresented
+                          ? DICTATION_EDITOR_HEIGHT
+                          : EDITOR_MIN_HEIGHT,
                         maxHeight: editorMaxHeight,
-                        paddingVertical: 4,
+                        paddingVertical: isVoiceInputPresented ? 0 : 4,
                       }
                     : {
                         // Large text sizes need room for one full line plus the iOS inset.
@@ -1374,78 +1383,57 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
               onHidden={focusStart}
               visible={isExpanded}
             >
-              <ComposerToolbarRow
-                paddingBottom={0}
-                paddingHorizontal={0}
-                paddingTop={0}
-                style={{ gap: voiceInput.isBusy ? 8 : 0, justifyContent: "space-between" }}
-              >
-                <ComposerDictationDiscardAction
+              {isVoiceInputPresented ? (
+                <ComposerDictationSession
+                  finishRef={dictationFinishRef}
                   presentation={voicePresentation}
-                  onCancel={voiceInput.cancel}
+                  voice={voiceInput}
+                  sendsVoiceMessage={voiceInput.canSendVoiceMessage?.() ?? false}
+                  disabled={!canSubmitDraft}
+                  onSubmit={voiceInput.stopAndSubmit}
                 />
-                <ComposerDictationLeadingAction
-                  presentation={voicePresentation}
-                  onStop={voiceInput.stop}
-                  onCancel={voiceInput.cancel}
-                />
-                {isVoiceInputPresented ? (
-                  <ComposerDictationStatus
-                    audioLevels={voiceInput.audioLevels}
-                    elapsedSeconds={voiceInput.elapsedSeconds}
-                    phase={voiceInput.state.phase}
-                    presentation={voicePresentation}
-                  />
-                ) : (
-                  <>
-                    <ComposerAttachmentButton
-                      disabled={isSubmissionLocked}
-                      supportsFiles={
-                        props.serverConfig?.environment.capabilities.fileAttachments !== undefined
-                      }
-                      onPickMedia={props.onPickDraftMedia}
-                      onPickFiles={props.onPickDraftFiles}
-                      {...(canAddSecret
-                        ? {
-                            onAddSecret: () =>
-                              openAddSecret(captureComposerDraftInsertion(composerDraftKey)),
-                          }
-                        : {})}
-                    />
-                    <View className="min-w-0 shrink">
-                      <ComposerModelControl
-                        descriptors={providerOptionDescriptors}
-                        selectedModel={currentModelSelection}
-                        reportedModelSelection={props.reportedModelSelection}
-                        modelOption={currentModelOption}
-                        label={currentModelOption?.label ?? currentModelSelection.model}
-                        prompt={draftMessage}
-                        onPress={openSettings}
-                        onOpenReasoning={settingsSheetPresentation.openReasoning}
-                      />
-                    </View>
-                    <ComposerSpeedToggle
-                      descriptors={providerOptionDescriptors}
-                      onChange={(options) =>
-                        props.onUpdateModelSelection({ ...currentModelSelection, options })
-                      }
-                    />
-                  </>
-                )}
-                {voicePresentation.showsSend ? (
-                  draftAction
-                ) : (
-                  <ComposerDictationConfirmAction
-                    ref={dictationFinishRef}
-                    presentation={voicePresentation}
-                    confirmation={
-                      voiceInput.canSendVoiceMessage?.() ? "sendsVoiceMessage" : "submits"
+              ) : (
+                <ComposerToolbarRow
+                  paddingBottom={0}
+                  paddingHorizontal={0}
+                  paddingTop={0}
+                  style={{ gap: 0, justifyContent: "space-between" }}
+                >
+                  <ComposerAttachmentButton
+                    disabled={isSubmissionLocked}
+                    supportsFiles={
+                      props.serverConfig?.environment.capabilities.fileAttachments !== undefined
                     }
-                    disabled={!canSubmitDraft}
-                    onConfirm={voiceInput.stopAndSubmit}
+                    onPickMedia={props.onPickDraftMedia}
+                    onPickFiles={props.onPickDraftFiles}
+                    {...(canAddSecret
+                      ? {
+                          onAddSecret: () =>
+                            openAddSecret(captureComposerDraftInsertion(composerDraftKey)),
+                        }
+                      : {})}
                   />
-                )}
-              </ComposerToolbarRow>
+                  <View className="min-w-0 shrink">
+                    <ComposerModelControl
+                      descriptors={providerOptionDescriptors}
+                      selectedModel={currentModelSelection}
+                      reportedModelSelection={props.reportedModelSelection}
+                      modelOption={currentModelOption}
+                      label={currentModelOption?.label ?? currentModelSelection.model}
+                      prompt={draftMessage}
+                      onPress={openSettings}
+                      onOpenReasoning={settingsSheetPresentation.openReasoning}
+                    />
+                  </View>
+                  <ComposerSpeedToggle
+                    descriptors={providerOptionDescriptors}
+                    onChange={(options) =>
+                      props.onUpdateModelSelection({ ...currentModelSelection, options })
+                    }
+                  />
+                  {draftAction}
+                </ComposerToolbarRow>
+              )}
             </ComposerDictationToolbar>
           </Animated.View>
         </ComposerSurface>

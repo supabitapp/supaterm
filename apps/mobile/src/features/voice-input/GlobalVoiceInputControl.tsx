@@ -13,6 +13,7 @@ import { GlassSurface } from "../../components/ui/GlassSurface";
 import { useAndroidControlSizing } from "../../components/ui/useAndroidControlSizing";
 import { MOBILE_MOTION } from "../../lib/designTokens";
 import { useReduceMotion } from "../../lib/useReducedMotionPreference";
+import { isNewTaskDraftKey } from "../../state/new-task-draft-key";
 import {
   CompactVoiceWaveform,
   ComposerDictationError,
@@ -23,7 +24,7 @@ import { resolveVoiceComposerPresentation } from "./voiceInputPresentation";
 
 type VoiceInput = ReturnType<typeof useGlobalVoiceInput>;
 
-const BOTTOM_CHROME_CLEARANCE = 64;
+const CHROME_CLEARANCE = 64;
 const ACTION_CLASS =
   "size-[44px] shrink-0 items-center justify-center active:opacity-70 android:size-[48px]";
 
@@ -60,22 +61,24 @@ function FloatingDictationPill({ voice }: { readonly voice: VoiceInput }) {
   const isError = phase === "error";
   const noSpeech = isError && voice.state.errorCode === "no-speech";
   const label = voice.label ?? gt({ context: "noun, the draft being dictated into" })`Draft`;
+  const newDraftFocused = [...voice.focusedOwners].some(isNewTaskDraftKey);
   const bottom =
     Platform.OS === "android"
       ? insets.bottom + fabClearance + 16
-      : Math.max(insets.bottom, 12) + BOTTOM_CHROME_CLEARANCE;
+      : Math.max(insets.bottom, 12) + CHROME_CLEARANCE;
 
   return (
     <KeyboardStickyView
+      enabled={!newDraftFocused}
       pointerEvents={noSpeech ? "none" : "box-none"}
       style={{
         position: "absolute",
         left: insets.left + 16,
         right: insets.right + 16,
-        bottom: 0,
+        ...(newDraftFocused ? { top: insets.top + CHROME_CLEARANCE } : { bottom: 0 }),
         alignItems: "center",
       }}
-      offset={{ closed: -bottom, opened: -BOTTOM_CHROME_CLEARANCE }}
+      offset={newDraftFocused ? {} : { closed: -bottom, opened: -CHROME_CLEARANCE }}
     >
       {noSpeech ? (
         <ComposerDictationError

@@ -4,6 +4,7 @@ import { expect, it, vi } from "vite-plus/test";
 import { userEvent } from "vite-plus/test/browser";
 import { act, render } from "../../test/render";
 import { ComposerStashMenu } from "../components/chat/ComposerStashMenu";
+import { ComposerVoiceSession } from "../components/chat/ComposerSpeechButton";
 import { OwnerWindowContext } from "../lib/ownerWindow";
 import { useDictationSubmissionShortcut } from "./useDictationSubmissionShortcut";
 import { useDictationShortcut } from "./useDictationShortcut";
@@ -267,6 +268,37 @@ it("leaves Escape to an open find bar unless the terminal has focus outside it",
     control.dispatchEvent(escape());
     expect(speech.cancel).toHaveBeenCalledTimes(cancels);
   }
+});
+
+it("keeps Enter on Cancel when recording starts instead of sending the recording", async () => {
+  const speech = recording();
+  const send = vi.fn();
+  const view = (phase: "preparing" | "recording") => (
+    <>
+      <Probe speech={speech} onSubmitKey={send} />
+      <ComposerVoiceSession
+        state={{ ...speech.state, phase }}
+        activity={{
+          getActivity: () => ({ level: 0, preview: null }),
+          subscribeActivity: () => () => {},
+        }}
+        recordingStartedAt={null}
+        shortcutLabel={null}
+        sendsVoiceMessage
+        onStop={speech.stop}
+        onCancel={speech.cancel}
+        onSend={send}
+        onSkipPostProcessing={() => {}}
+      />
+    </>
+  );
+  await using screen = await render(view("preparing"));
+  const cancel = screen.getByRole("button", { name: "Cancel" }).element() as HTMLElement;
+  await act(async () => cancel.focus());
+  await screen.rerender(view("recording"));
+  await userEvent.keyboard("{Enter}");
+  expect(send).not.toHaveBeenCalled();
+  expect(speech.cancel).toHaveBeenCalledOnce();
 });
 
 it("routes pop-out Escape to dictation and leaves Enter to the focused editor", async () => {
