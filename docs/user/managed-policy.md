@@ -173,8 +173,12 @@ See [Remote access](./remote-access.md) for the relay and Tailscale.
 ### Updates
 
 - `mode`: `"auto"` or `"off"` (when updates are managed externally).
-- `feedUrl`: Custom update mirror matching GitHub Release layout (`latest*.yml` and installers at root; `supaterm-*` archives and `SHA256SUMS` under `v<version>/`). Used by the desktop app, `supaterm update`, and remote server updates.
+- `feedUrl`: Set the URL of your update mirror. Keep channel manifests, installers and Mac update ZIPs at its root. Put CLI archives and `SHA256SUMS` under `v<version>/`. The desktop app, `supaterm update`, and remote server updates use this mirror.
 - `allowNightly: false`: Disables the nightly channel.
+
+For Mac mirrors, use `latest` for stable and `nightly` for nightly. Before mirroring a release with two Mac manifests, serve the last release on that channel with only one. Every Mac must first run a version that accepts both signing teams. The first compatible versions are stable 27.1.1 and nightly `26.12.5-nightly.20261223.437`.
+
+Then publish `<channel>-mac-48P5P2982K.yml` as `<channel>-mac.yml` alongside the files it lists. The plain Mac manifest in a release with both files points outside the mirror to an older release.
 
 Provider CLI updates follow the `enableProviderUpdateChecks` setting, not `updates`; lock it to `false` to stop them (this also stops model catalog updates).
 
