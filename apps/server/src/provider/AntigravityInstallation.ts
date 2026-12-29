@@ -1149,6 +1149,7 @@ export const makeAntigravityInstallation = Effect.fn("AntigravityInstallation.ma
               .pipe(retryWhileWindowsHoldsHandles, Effect.orDie),
         );
         const profile = yield* prepareAntigravityProfile({
+          purpose: "setup",
           profileDirectory,
           platform,
           baseEnv: environment,

@@ -84,6 +84,32 @@ describe("antigravityAuthMethodId", () => {
     expect(antigravityAuthMethodId("agent-platform", current)).toBe("agent-platform");
   });
 
+  it.effect("returns expired Enterprise sign-in to setup without starting a browser login", () =>
+    Effect.gen(function* () {
+      const path = yield* Path.Path;
+      const cwd = yield* (yield* FileSystem.FileSystem).makeTempDirectoryScoped();
+      const agent = yield* path.fromFileUrl(
+        new URL("../../../scripts/acp-mock-agent.ts", import.meta.url),
+      );
+      const runtime = yield* makeAntigravityAcpRuntime({
+        cwd,
+        childProcessSpawner: yield* ChildProcessSpawner.ChildProcessSpawner,
+        authMethod: "oauth-business",
+        spawn: {
+          command: process.execPath,
+          args: [agent],
+          cwd,
+          env: {
+            SUPATERM_ACP_ANTIGRAVITY: "1",
+            SUPATERM_ACP_AUTH_METHOD_ID: "oauth-personal",
+            SUPATERM_ACP_REQUIRE_AUTH: "1",
+          },
+        },
+      });
+      expect(yield* runtime.start().pipe(Effect.flip)).toMatchObject({ code: -32000 });
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+  );
+
   it("keeps oauth-business on runtimes that still advertise it", () => {
     const legacy = advertising("oauth-personal", "oauth-business", "gemini-api-key");
     expect(antigravityAuthMethodId("oauth-business", legacy)).toBe("oauth-business");

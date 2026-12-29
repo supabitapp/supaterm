@@ -481,6 +481,9 @@ it.layer(layerTest)("AntigravityDriver", (it) => {
           ]);
           expect(launch.profileDirectory).toBe(h.profileDirectory);
           expect(launch.forceFileStorage).toBe("1");
+          expect(launch.environment.BROWSER).not.toBe("must-not-run");
+          expect(launch.environment.ELECTRON_RUN_AS_NODE).toBe("1");
+          expect(launch.environment.SSH_CONNECTION).toBeTruthy();
           expect(launch.extendEnv).toBe(false);
         }
         for (const launch of h.launches) expect(launch.credentialKeys).toEqual([]);
@@ -541,6 +544,12 @@ it.layer(layerTest)("AntigravityDriver", (it) => {
         });
         yield* session.ensureThread({ threadId, modelSelection, runtimePolicy });
 
+        const chat = h.launches.filter((launch) => launch.agent).at(-1);
+        expect(chat?.environment.BROWSER).toBe("must-not-run");
+        expect(chat?.environment.ELECTRON_RUN_AS_NODE).toBeUndefined();
+        expect(
+          (yield* h.readRequests).filter((request) => request.method === "auth/login"),
+        ).toHaveLength(2);
         const helper = {
           fs: { readTextFile: false, writeTextFile: false },
           terminal: false,
@@ -727,19 +736,8 @@ it.layer(layerTest)("AntigravityDriver", (it) => {
       Effect.gen(function* () {
         const h = yield* makeHarness();
         h.controls.spawnErrorCode = "EAGAIN";
-        const modelSelection = { instanceId: h.instance.instanceId, model: "gemini-test-low" };
-        const error = yield* h.instance.orchestrationAdapter
-          .openSession({
-            threadId: ThreadId.make("thread-antigravity-no-resources"),
-            providerSessionId: ProviderSessionId.make("provider-session-antigravity-no-resources"),
-            modelSelection,
-            runtimePolicy: ProviderAdapter.ProviderAdapterRuntimePolicy.make({
-              runtimeMode: "approval-required",
-              cwd: h.profileDirectory,
-            }),
-          })
-          .pipe(Effect.scoped, Effect.flip);
-        expect(knownProviderFailureMessage(error)).toBe(
+        const error = yield* h.refresh().pipe(Effect.flip);
+        expect(error.detail).toBe(
           "Antigravity's helper process could not start because system resources are temporarily unavailable. Try again shortly.",
         );
         expect(Cause.pretty(Cause.fail(error))).toContain("spawn node EAGAIN");

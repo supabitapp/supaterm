@@ -10,6 +10,8 @@ import * as ServerConfig from "../config.ts";
 import { resolveLocalOrigin } from "../startupAccess.ts";
 import * as CodexManagedTokenBroker from "./CodexManagedTokenBroker.ts";
 import * as ServerEnvironment from "../environment/ServerEnvironment.ts";
+import * as HostProcess from "@supaterm/shared/HostProcess";
+import { windowsPowerShellPath } from "@supaterm/shared/windowsSystem";
 import { resolveSelfInvocation, selfInvocationArgs } from "@supaterm/shared/nodeRuntime";
 import * as CodexInstallation from "./CodexInstallation.ts";
 import { makeCodexChatGptAuth } from "./CodexChatGptAuth.ts";
@@ -50,6 +52,35 @@ export const makeCodexManagedRuntime = Effect.fn("makeCodexManagedRuntime")(func
   const environmentIdentity = yield* ServerEnvironment.ServerEnvironmentIdentity;
   const environmentId = yield* environmentIdentity.getEnvironmentId;
   const invocation = yield* resolveSelfInvocation();
+  const host = yield* HostProcess.Environment;
+  const platform = yield* HostProcess.Platform;
+  const launchArgsForTokenCommand = (args: ReadonlyArray<string>) => {
+    if (host.ELECTRON_RUN_AS_NODE !== "1") return managedCodexLaunchArgs(invocation.command, args);
+    if (platform !== "win32") {
+      return managedCodexLaunchArgs("/usr/bin/env", [
+        "ELECTRON_RUN_AS_NODE=1",
+        invocation.command,
+        ...args,
+      ]);
+    }
+    const payload = Buffer.from(JSON.stringify({ command: invocation.command, args })).toString(
+      "base64",
+    );
+    return managedCodexLaunchArgs(windowsPowerShellPath(host), [
+      "-NoProfile",
+      "-NonInteractive",
+      "-Command",
+      [
+        "$ErrorActionPreference = 'Stop'",
+        "$env:ELECTRON_RUN_AS_NODE = '1'",
+        `$call = ConvertFrom-Json ([Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('${payload}')))`,
+        "$argv = $call.args",
+        "$token = & $call.command @argv",
+        "if ($LASTEXITCODE -eq 0) { [Console]::Write($token) }",
+        "exit $LASTEXITCODE",
+      ].join("; "),
+    ]);
+  };
   const auth = yield* makeCodexChatGptAuth({
     instanceId: options.instanceId,
     defaultReturnUrl: new URL(
@@ -135,7 +166,7 @@ export const makeCodexManagedRuntime = Effect.fn("makeCodexManagedRuntime")(func
         setupMode: "managed",
         binaryPath: executable.executablePath,
         homePath,
-        launchArgs: managedCodexLaunchArgs(invocation.command, authArgs),
+        launchArgs: launchArgsForTokenCommand(authArgs),
       }),
       environment,
       revision: profileKey,

@@ -35,11 +35,12 @@ const decodeCommand = Schema.decodeUnknownSync(
   Schema.fromJsonString(Schema.Tuple([Schema.String, Schema.Array(Schema.String)])),
 );
 it.live.each([
-  { source: "managed", account: "primary" },
-  { source: "local", account: "additional" },
+  { source: "managed", account: "primary", desktop: true },
+  { source: "managed", account: "primary", desktop: false },
+  { source: "local", account: "additional", desktop: false },
 ] as const)(
-  "$source Codex $account account shares home state without routing owned tokens through ambient CLI overrides",
-  ({ source, account }) =>
+  "$source Codex $account account shares home state without routing owned tokens through ambient CLI overrides (desktop=$desktop)",
+  ({ source, account, desktop }) =>
     Effect.gen(function* () {
       const instanceId = ProviderInstanceId.make(
         account === "primary" ? "codex" : "codex-personal",
@@ -145,13 +146,22 @@ it.live.each([
           SUPATERM_CODEX_LAUNCH_ARGS: "--config model_provider=global-proxy",
           PATH: hostEnv.PATH,
           SystemRoot: hostEnv.SystemRoot,
+          ...(desktop && {
+            NODE_OPTIONS:
+              "--import=data:text/javascript,if(process.env.ELECTRON_RUN_AS_NODE!=='1')process.exit(9)",
+          }),
         };
         const runtime = yield* makeCodexManagedRuntime({
           instanceId,
           enabled: true,
           config: decodeSettings({ setupMode: "managed", homePath: sharedHome }),
           environment: ambient,
-        });
+        }).pipe(
+          Effect.provideService(HostProcess.Environment, {
+            ...hostEnv,
+            ELECTRON_RUN_AS_NODE: desktop ? "1" : undefined,
+          }),
+        );
         yield* Effect.gen(function* () {
           const effective = yield* runtime.resolve;
           assert.strictEqual(leases, 1);
@@ -175,6 +185,7 @@ it.live.each([
             );
             assert.isFalse(yield* fs.exists(path.join(effective.config.homePath, "auth.json")));
           }
+          assert.isUndefined(effective.environment.ELECTRON_RUN_AS_NODE);
           assert.isUndefined(effective.environment.ACCESS_TOKEN);
           assert.isUndefined(effective.environment.OPENAI_API_KEY);
           assert.isUndefined(effective.environment.OPENAI_BASE_URL);

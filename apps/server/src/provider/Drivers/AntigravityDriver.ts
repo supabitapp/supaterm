@@ -66,6 +66,8 @@ import * as AntigravityUsage from "./AntigravityUsage.ts";
 import {
   ANTIGRAVITY_HELPER_RESOURCE_MESSAGE,
   AntigravityHelperResourceError,
+} from "../antigravityBrowser.ts";
+import {
   antigravityAuthConfigIssue,
   antigravityAuthLabel,
   antigravityAuthUsesBrowser,
@@ -621,6 +623,7 @@ export const AntigravityDriver: ProviderDriver<
     const prepareSpawn = Effect.fn("AntigravityDriver.prepareSpawn")(function* (
       cwd: string,
       baseEnv: NodeJS.ProcessEnv,
+      purpose: "session" | "setup",
       profileMcpLogFile?: string,
     ): Effect.fn.Return<
       {
@@ -651,6 +654,7 @@ export const AntigravityDriver: ProviderDriver<
         ),
       );
       const profile = yield* prepareAntigravityProfile({
+        purpose,
         profileDirectory,
         baseEnv: processEnvironment,
         auth,
@@ -773,6 +777,7 @@ export const AntigravityDriver: ProviderDriver<
         threadEnvironment === undefined
           ? processEnvironment
           : { ...processEnvironment, ...threadEnvironment },
+        input.purpose ?? "session",
         profileMcpLogFile,
       );
       const { makeAntigravityAcpRuntime } = yield* loadAcpSupport;
@@ -850,6 +855,7 @@ export const AntigravityDriver: ProviderDriver<
         ),
       );
       const runtime = yield* makeRuntime({
+        purpose: "setup",
         cwd,
         mcpServers: [],
         ...(input.onAuthorizationUrl ? { onAuthorizationUrl: input.onAuthorizationUrl } : {}),
@@ -886,7 +892,7 @@ export const AntigravityDriver: ProviderDriver<
               }),
           ),
         );
-      const { spawn } = yield* prepareSpawn(cwd, processEnvironment);
+      const { spawn } = yield* prepareSpawn(cwd, processEnvironment, "setup");
       const failed = (detail: string, cause?: unknown) =>
         new ProviderSetupError({ instanceId, operation: "start", detail, cause });
       // Without a display it prints the link only, instead of opening a browser on this machine.
@@ -1079,7 +1085,6 @@ export const AntigravityDriver: ProviderDriver<
         pathCompatible: executable.source === "path" && executable.version !== null,
         pathMaintenance,
       };
-      // Every session's profile needs Node.js for its browser helper; see prepareAntigravityProfile.
       yield* resolveNodeExecutable("Antigravity sign-in", processEnvironment).pipe(
         Effect.provideService(FileSystem.FileSystem, fileSystem),
         Effect.provideService(Path.Path, path),

@@ -108,6 +108,7 @@ const LinuxDesktopEntryConfig = Config.all({
 /** @public */
 export const make = Effect.gen(function* () {
   const platform = yield* HostProcess.Platform;
+  const environment = yield* HostProcess.Environment;
   const homeDirectory = yield* HostProcess.HomeDirectory;
   const linuxDesktopEntryConfig = yield* LinuxDesktopEntryConfig;
   return yield* Effect.sync((): DesktopPreReadyElectronOptions["Service"] => {
@@ -120,6 +121,11 @@ export const make = Effect.gen(function* () {
       platform === "linux" ? resolveEarlyLinuxElectronOptionsFromProcess(homeDirectory) : null;
 
     if (linux !== null) {
+      const launchNoAtBridge = environment.NO_AT_BRIDGE;
+      Electron.app.once("ready", () => {
+        if (launchNoAtBridge === undefined) delete environment.NO_AT_BRIDGE;
+        else environment.NO_AT_BRIDGE = launchNoAtBridge;
+      });
       DesktopEarlyElectronStartup.restoreEarlyLinuxDeviceScaleFactor({
         env: process.env,
         homeDirectory,

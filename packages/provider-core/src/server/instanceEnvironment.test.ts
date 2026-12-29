@@ -129,9 +129,10 @@ describe("mergeProviderInstanceEnvironment", () => {
       }),
   );
 
-  it.live("keeps the AppImage runtime out of a spawn that extends the server's environment", () =>
+  it.live("keeps the desktop runtime out of a spawn that extends the server's environment", () =>
     Effect.gen(function* () {
       const runtime = {
+        ELECTRON_RUN_AS_NODE: "1",
         APPIMAGE: "/home/ada/Supaterm-Code.AppImage",
         APPDIR: appDir,
         ARGV0: "/home/ada/Supaterm-Code.AppImage",

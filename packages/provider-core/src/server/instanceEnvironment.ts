@@ -43,15 +43,19 @@ export const mergeProviderInstanceEnvironment = Effect.fn(function* (
   environment: ProviderInstanceEnvironment | undefined,
   baseEnv: NodeJS.ProcessEnv = process.env,
 ) {
-  // Commands the agent runs inherit this env; the AppImage mount's libraries would shadow the system's.
-  const hostEnv = stripAppImageRuntimeEnv(baseEnv);
-  if (!environment || environment.length === 0) {
-    return hostEnv;
+  const next: NodeJS.ProcessEnv = {
+    ...stripAppImageRuntimeEnv(baseEnv),
+    ELECTRON_RUN_AS_NODE: undefined,
+  };
+  const windows = (yield* HostProcess.Platform) === "win32";
+  if (windows) {
+    for (const key of Object.keys(next)) {
+      if (key.toUpperCase() === "ELECTRON_RUN_AS_NODE") next[key] = undefined;
+    }
   }
+  if (!environment?.length) return next;
 
   const home = yield* HostProcess.HomeDirectory;
-  const windows = (yield* HostProcess.Platform) === "win32";
-  const next: NodeJS.ProcessEnv = { ...hostEnv };
   for (const variable of environment) {
     // Windows reads names without regard to case, and a child gets the first spelling in sort
     // order. Upper case sorts first, so the configured value wins even where a spawn merges the
