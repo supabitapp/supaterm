@@ -1264,7 +1264,6 @@ export function ThreadRowLeadingStatus({ thread }: { thread: SidebarThreadSummar
   const statusRef = useStableCallback((node: HTMLSpanElement | null) =>
     rowRef(node?.parentElement ?? null),
   );
-  const lastVisitedAt = thread.lastVisitedAt ?? undefined;
   const threadProject = useProject(scopeProjectRef(thread.environmentId, thread.projectId));
   const threadProjectCwd = threadProject?.workspaceRoot ?? null;
   const gitCwd = thread.worktreePath ?? threadProjectCwd;
@@ -1309,12 +1308,7 @@ export function ThreadRowLeadingStatus({ thread }: { thread: SidebarThreadSummar
     linkedPullRequest?.sourceControlProvider ?? resolveDisplayedThreadPrProvider(displayedPrInput),
     m,
   );
-  const threadStatus = resolveThreadStatusPill({
-    thread: {
-      ...thread,
-      lastVisitedAt,
-    },
-  });
+  const threadStatus = resolveThreadStatusPill({ thread });
 
   const pendingLink = pr === null ? resolveThreadCurrentPullRequestLink(thread.pullRequests) : null;
 

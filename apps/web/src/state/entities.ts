@@ -267,8 +267,10 @@ const paletteThreadShellsAtom = quietThreadShellList(
 );
 
 /** Visible thread shells held through streaming ticks while mounted. */
-export function usePaletteThreadShells(): ReadonlyArray<EnvironmentThreadShell> {
-  return useAtomValue(paletteThreadShellsAtom);
+export function usePaletteThreadShells(fromSidebar = false): ReadonlyArray<EnvironmentThreadShell> {
+  return useAtomValue(
+    fromSidebar ? sidebarThreadShells.quietThreadShellsAtom : paletteThreadShellsAtom,
+  );
 }
 
 export function useAllEnvironmentShellsBootstrapped(): boolean {

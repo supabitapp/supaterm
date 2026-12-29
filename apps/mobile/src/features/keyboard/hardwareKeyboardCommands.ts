@@ -8,6 +8,7 @@ export type HardwareKeyboardCommand =
   | ThreadJumpKeybindingCommand
   | "commandPalette"
   | "threadPicker"
+  | "toggleThreadPin"
   | "paletteNext"
   | "palettePrevious"
   | "paletteDismiss"

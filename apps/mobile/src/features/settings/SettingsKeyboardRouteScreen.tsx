@@ -46,6 +46,7 @@ const KEYBOARD_SHORTCUTS: ReadonlyArray<{
   Platform.OS === "ios"
     ? [
         { command: "threadPicker", label: msg("Search threads"), keys: "⌘P" },
+        { command: "toggleThreadPin", label: msg("Pin or unpin thread"), keys: "⌥⌘P" },
         { command: "newTask", label: msg("New thread"), keys: "⌘N" },
         ...(Platform.isPad
           ? ([
@@ -64,7 +65,9 @@ const KEYBOARD_SHORTCUTS: ReadonlyArray<{
         { command: "cycleHost", label: msg("Next machine"), keys: "⇧⌘H" },
       ]
     : [
+        { command: "commandPalette", label: msg("Command palette"), keys: "Ctrl+K" },
         { command: "threadPicker", label: msg("Search threads"), keys: "Ctrl+P" },
+        { command: "toggleThreadPin", label: msg("Pin or unpin thread"), keys: "Ctrl+Alt+P" },
         { command: "files", label: msg("Open files"), keys: "Ctrl+Shift+P" },
         { command: "forkThread", label: msg("Fork thread"), keys: "Ctrl+Alt+F" },
         {

@@ -44,6 +44,7 @@ public final class SupatermKeyboardCommandsView: ExpoView {
         ? enabledCommand("commandPalette", input: "k", modifiers: .command, action: #selector(openCommandPalette), title: "Command Palette")
         : enabledCommand("focusSearch", input: "k", modifiers: .command, action: #selector(focusSearch), title: "Focus Search"),
       enabledCommand("threadPicker", input: "p", modifiers: .command, action: #selector(openThreadPicker), title: "Search Threads"),
+      enabledCommand("toggleThreadPin", input: "p", modifiers: [.command, .alternate], action: #selector(toggleThreadPin), title: "Pin or Unpin Thread"),
       enabledCommand("files", input: "p", modifiers: [.command, .shift], action: #selector(openFiles), title: "Open Files"),
       enabledCommand("paletteNext", input: UIKeyCommand.inputDownArrow, modifiers: [], action: #selector(paletteNext), title: "Next Result"),
       enabledCommand("palettePrevious", input: UIKeyCommand.inputUpArrow, modifiers: [], action: #selector(palettePrevious), title: "Previous Result"),
@@ -153,6 +154,7 @@ public final class SupatermKeyboardCommandsView: ExpoView {
 
   @objc private func newTask() { emit("newTask") }
   @objc private func openCommandPalette() { emit("commandPalette") }
+  @objc private func toggleThreadPin() { emit("toggleThreadPin") }
   @objc private func openThreadPicker() { emit("threadPicker") }
   @objc private func paletteNext() { emit("paletteNext") }
   @objc private func palettePrevious() { emit("palettePrevious") }

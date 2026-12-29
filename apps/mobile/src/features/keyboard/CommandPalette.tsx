@@ -1,7 +1,5 @@
 import { threadPickerStatus } from "@supaterm/client-runtime/state/thread-row-status";
 import type { ThreadListGroupHeaderListItem } from "../threads/threadList";
-import { ThreadStatusGlyph } from "../threads/ThreadStatusGlyph";
-import { resolveThreadListRowStatusLabel } from "../threads/thread-list-row-status";
 import { useCanShareWithGuest } from "../threads/useCanShareWithGuest";
 import { useCanMoveThreads } from "../../state/threadHandoff";
 import { useCanMoveThreadWorkspace } from "../threads/useThreadWorkspace";
@@ -16,7 +14,6 @@ import { THREAD_JUMP_KEYBINDING_COMMANDS } from "@supaterm/contracts/keybindings
 import { threadRuntimeCanArchive } from "@supaterm/client-runtime/state/models";
 
 import { LegendList, type LegendListRef } from "@legendapp/list/react-native";
-import { searchMatchHintLabel } from "@supaterm/shared/paletteSearchCopy";
 import { useAtomValue } from "@effect/atom-react";
 import { uuidv4 } from "../../lib/uuid";
 import { useNavigation } from "@react-navigation/native";
@@ -35,17 +32,13 @@ import {
   PALETTE_MESSAGE_LIMIT,
   projectSearchPathTerm,
   rankMessageMatches,
-  splitSearchText,
   pickedQuery,
 } from "@supaterm/shared/paletteSearch";
-import { POP_DIRECTIONAL_ISOLATE, textDirectionIsolate } from "@supaterm/shared/textDirection";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import {
   KeyboardAvoidingView,
   Modal,
-  Platform,
   Pressable,
-  Text as NativeText,
   TextInput,
   useWindowDimensions,
   View,
@@ -54,12 +47,10 @@ import {
 
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 
-import { ProjectFavicon } from "../../components/ProjectFavicon";
 import { GlassSurface } from "../../components/ui/GlassSurface";
-import { RowPressable } from "../../components/ui/RowPressable";
 import { AppText as Text } from "../../components/ui/AppText";
-import { SymbolView, type AppSymbolName } from "../../components/ui/AppSymbol";
-import { cn } from "../../lib/cn";
+import { PaletteRow, ROW_MIN_HEIGHT } from "./PaletteRow";
+import { SymbolView } from "../../components/ui/AppSymbol";
 import { deriveBottomControlInsets } from "../../lib/reserved-regions";
 import { scopedProjectKey, scopedThreadKey } from "../../lib/scopedEntities";
 import { useNativeLayoutMetrics } from "../../native/native-layout-metrics";
@@ -85,7 +76,6 @@ import { useWorkspaceEnvironments } from "../../state/workspace";
 import { useSavedRemoteConnections } from "../../state/use-remote-environment-registry";
 import { useAppearancePreferences } from "../settings/appearance/AppearancePreferencesProvider";
 import { useServedNewTaskFlow } from "../threads/new-task-flow-provider";
-import { ThreadSearchMatchExcerpt } from "../threads/thread-search-match";
 import { useStartTriage } from "../triage/useStartTriage";
 import {
   filterCommandPaletteItems,
@@ -95,11 +85,10 @@ import {
 } from "./commandPaletteItems";
 import { parseActiveThreadPath, type HardwareKeyboardCommand } from "./hardwareKeyboardCommands";
 import { threadJumpIndex, threadPickerSource } from "./threadKeyboardShortcuts";
-import { PullRequestGlyph } from "../pull-requests/pullRequestGlyphs";
 import { openSettings } from "../settings/settings-navigation";
 import { useSelectWorkspaceTab } from "../layout/workspace/useSelectWorkspaceTab";
 import { useSelectWorkspaceDetail } from "../layout/workspace/useSelectWorkspaceDetail";
-import { T, useMessages, useGT } from "gt-react-native";
+import { T, useGT } from "gt-react-native";
 import { useProjectsInSidebarOrder } from "../home/projects-in-sidebar-order";
 import { threadOpens } from "../../state/threadOpens";
 
@@ -111,204 +100,6 @@ const PALETTE_COMMANDS: ReadonlyArray<HardwareKeyboardCommand> = [
   "palettePrevious",
   ...THREAD_JUMP_KEYBINDING_COMMANDS,
 ];
-const ROW_MIN_HEIGHT = 50;
-
-const ACTION_ICONS: Record<string, AppSymbolName> = {
-  newTask: "square.and.pencil",
-  newThread: "square.and.pencil",
-  addProject: "folder.badge.plus",
-  settings: "gearshape",
-  appearance: "paintbrush",
-  environments: "desktopcomputer",
-  usage: "chart.bar.xaxis",
-  archive: "archivebox",
-  files: "doc.text",
-  agents: "robot",
-  terminal: "terminal",
-  review: PullRequestGlyph.pullRequest,
-  copyThreadReference: "link",
-  forkThread: "arrow.triangle.branch",
-  sideChat: "bubble.left.and.bubble.right",
-  sendFeedback: "text.bubble",
-};
-
-function itemIcon(item: CommandPaletteItem): AppSymbolName {
-  if (item.kind === "thread") return "text.bubble";
-  return ACTION_ICONS[item.key] ?? "ellipsis";
-}
-
-function PaletteRow(props: {
-  readonly item: CommandPaletteResult;
-  readonly threadsOnly: boolean;
-  readonly index: number;
-  readonly selected: boolean;
-  readonly searchMatch?: EnvironmentThreadSearchMatch;
-  readonly searchQuery: string;
-  readonly onSelect: () => void;
-}) {
-  const foregroundClassName = props.selected
-    ? "text-thread-selected-foreground"
-    : "text-foreground";
-  const mutedForegroundClassName = props.selected
-    ? "text-thread-selected-foreground-muted"
-    : "text-foreground-muted";
-  const m = useMessages();
-  const gt = useGT();
-  const current =
-    props.threadsOnly && props.item.secondary
-      ? gt({ context: "the thread you are on now" })`Current`
-      : null;
-  const shortcut =
-    props.index < 9 && (Platform.OS === "android" || (Platform.OS === "ios" && Platform.isPad))
-      ? `${Platform.OS === "android" ? "Ctrl+" : "⌘"}${props.index + 1}`
-      : null;
-  const status = props.item.status;
-  const detail = props.searchMatch ? (
-    <ThreadSearchMatchExcerpt
-      match={props.searchMatch}
-      query={props.searchQuery}
-      selected={props.selected}
-      compact
-    />
-  ) : props.item.matchHint ? (
-    <Text numberOfLines={1} className={cn("text-sm", mutedForegroundClassName)}>
-      {searchMatchHintLabel(props.item.matchHint.field, m)}:{" "}
-      {textDirectionIsolate(props.item.matchHint.text)}
-      {splitSearchText(props.item.matchHint.text, props.item.matchHint.ranges).map((part) => (
-        <Text key={part.start} className={cn("text-sm", part.highlighted && "font-supaterm-bold")}>
-          {part.text}
-        </Text>
-      ))}
-      {POP_DIRECTIONAL_ISOLATE}
-    </Text>
-  ) : !props.threadsOnly && props.item.detail ? (
-    <Text numberOfLines={1} className={cn("text-sm", mutedForegroundClassName)}>
-      {props.item.detail}
-    </Text>
-  ) : null;
-
-  return (
-    <RowPressable
-      accessibilityRole="button"
-      accessibilityLabel={
-        props.threadsOnly
-          ? [
-              props.item.title,
-              current,
-              props.item.detail,
-              props.item.matchHint?.text,
-              status
-                ? resolveThreadListRowStatusLabel(
-                    { status, isUnread: status === "ready", goalActive: false },
-                    m,
-                  )
-                : null,
-              shortcut,
-            ]
-              .filter(Boolean)
-              .join(", ")
-          : undefined
-      }
-      interactionOpacity={props.selected ? 0 : 1}
-      accessibilityState={{ selected: props.selected }}
-      onPress={props.onSelect}
-      className={cn(
-        "mx-2 flex-row items-center gap-3 rounded-xl px-3 py-1",
-        props.selected && "bg-thread-selected",
-      )}
-      style={{ minHeight: ROW_MIN_HEIGHT }}
-    >
-      <View className="min-w-0 flex-1">
-        <View className="flex-row items-center">
-          <View
-            accessibilityElementsHidden
-            importantForAccessibility="no-hide-descendants"
-            className={cn("shrink-0 items-center", props.threadsOnly ? "w-8 pe-2.5" : "w-10 pe-3")}
-          >
-            {props.item.project ? (
-              <ProjectFavicon
-                environmentId={props.item.project.environmentId}
-                faviconPath={props.item.project.faviconPath}
-                projectIcon={props.item.project.projectIcon}
-                projectTitle={props.item.project.title}
-                size={20}
-                workspaceRoot={props.item.project.workspaceRoot}
-              />
-            ) : (
-              <SymbolView
-                name={
-                  props.threadsOnly && props.item.kind === "action"
-                    ? "square.and.pencil"
-                    : itemIcon(props.item)
-                }
-                size={20}
-                tintColorClassName={
-                  props.selected ? "accent-thread-selected-foreground" : "accent-icon"
-                }
-              />
-            )}
-          </View>
-          <View className="min-w-0 flex-1 flex-row items-baseline gap-2">
-            <Text numberOfLines={1} className={cn("shrink text-base", foregroundClassName)}>
-              {props.item.titleRanges?.length
-                ? splitSearchText(props.item.title, props.item.titleRanges).map((part) => (
-                    <Text
-                      key={part.start}
-                      className={cn("text-base", part.highlighted && "font-supaterm-bold")}
-                    >
-                      {part.text}
-                    </Text>
-                  ))
-                : props.item.title}
-            </Text>
-            {current ? (
-              <Text numberOfLines={1} className={cn("shrink-0 text-sm", mutedForegroundClassName)}>
-                {current}
-              </Text>
-            ) : null}
-            {/* The second line shows the snippet or hint, so keep where the thread
-              lives, unless the hint already names it. */}
-            {((props.threadsOnly && !props.item.matchHint) ||
-              props.searchMatch ||
-              (props.item.matchHint &&
-                props.item.matchHint.field !== "project" &&
-                props.item.matchHint.field !== "environment")) &&
-            props.item.detail ? (
-              <Text
-                numberOfLines={1}
-                className={cn(
-                  "max-w-[45%] shrink-0 text-sm",
-                  props.threadsOnly && "ms-auto",
-                  mutedForegroundClassName,
-                )}
-              >
-                {props.item.detail}
-              </Text>
-            ) : null}
-          </View>
-        </View>
-        {detail ? <View className={props.threadsOnly ? "ps-8" : "ps-10"}>{detail}</View> : null}
-      </View>
-      {props.threadsOnly ? (
-        <View className="w-3.5 shrink-0">
-          {status ? <ThreadStatusGlyph status={status} selected={props.selected} /> : null}
-        </View>
-      ) : null}
-      {shortcut ? (
-        <NativeText
-          numberOfLines={1}
-          className={cn(
-            "min-w-8 shrink-0 text-right text-sm tabular-nums",
-            mutedForegroundClassName,
-          )}
-        >
-          {shortcut}
-        </NativeText>
-      ) : null}
-    </RowPressable>
-  );
-}
-
 /** Mounted only while open, so the app root does not subscribe to the full thread catalog. */
 export function CommandPalette(props: {
   readonly initialMode: "commandPalette" | "threadPicker";
@@ -392,7 +183,8 @@ function PaletteContent(
         : undefined,
     [environments.length, savedConnectionsById, searchEnvironmentIds],
   );
-  const search = useThreadSearch(searchEnvironmentIds, query.startsWith(">") ? "" : query, {
+  const actionsOnly = !threadsOnly && query.startsWith(">");
+  const search = useThreadSearch(searchEnvironmentIds, actionsOnly ? "" : query, {
     titlesOnly: threadsOnly,
     ...(environmentLabels === undefined ? {} : { environmentLabels }),
   });
@@ -426,7 +218,97 @@ function PaletteContent(
       ),
     [search.matches],
   );
-  const items = useMemo(() => {
+  const items = useMemo<CommandPaletteResult[]>(() => {
+    const projectByKey = new Map(
+      projects.map((project) => [scopedProjectKey(project.environmentId, project.id), project]),
+    );
+    const threadItem = (
+      thread: (typeof threads)[number],
+      parent?: ThreadListGroupHeaderListItem | null,
+    ): CommandPaletteItem => {
+      const project = projectByKey.get(scopedProjectKey(thread.environmentId, thread.projectId));
+      const environment =
+        savedConnectionsById[thread.environmentId]?.environmentLabel ?? thread.environmentId;
+      return {
+        key: scopedThreadKey(thread.environmentId, thread.id),
+        kind: "thread",
+        title: thread.title || gt`Untitled thread`,
+        // First-strong isolates keep right-to-left names from reordering across the dot.
+        detail: [
+          showGroup ? thread.group?.name : null,
+          parent?.projectKey || (threadsOnly && project?.isScratch) ? null : project?.title,
+          parent?.environmentId || (threadsOnly && environments.length <= 1) ? null : environment,
+        ]
+          .flatMap((label) => (label ? [`\u2068${label}\u2069`] : []))
+          .join(" · "),
+        searchTerms: [],
+        ...(threadsOnly
+          ? {
+              status: threadPickerStatus(thread),
+              ...(project && !project.isScratch ? { project } : {}),
+            }
+          : {}),
+        threadSearch: threadOpens.subject(
+          thread,
+          project?.isScratch ? null : project?.title,
+          environments.length > 1 ? environment : null,
+        ),
+        // Last among threads: picking the thread already open does nothing.
+        ...(thread.environmentId === activeThread?.environmentId && thread.id === activeThread.id
+          ? { secondary: true }
+          : {}),
+        run: () =>
+          selectDetail({
+            name: "Thread",
+            params: { environmentId: String(thread.environmentId), threadId: String(thread.id) },
+          }),
+      };
+    };
+    if (sidebar) {
+      const labels = {
+        active: gt({
+          context: "thread list section: threads that finished, failed, or wait for the user",
+        })`Needs you`,
+        pinned: gt({ context: "thread list section" })`Pinned`,
+        working: gt({ context: "thread list section" })`Working`,
+        snoozed: gt({ context: "thread list section" })`Snoozed`,
+        done: gt({ context: "thread list section" })`Done`,
+      };
+      const rows: CommandPaletteResult[] = [];
+      let parent: ThreadListGroupHeaderListItem | null = null;
+      let previous: string | null = null;
+      for (const row of sidebar.items) {
+        if (row.type === "list-group-header") {
+          parent = row;
+          previous = null;
+          continue;
+        }
+        if (row.type !== "list-thread" && row.type !== "list-pending") {
+          parent = null;
+          continue;
+        }
+        const shelf = row.type === "list-thread" ? row.item.shelf : "active";
+        const group = row.type === "list-thread" && row.item.grouped ? row.item.thread.group : null;
+        const heading = parent?.label ?? group?.name ?? labels[shelf];
+        const sectionKey = parent?.key ?? `${shelf}:${group?.id ?? ""}`;
+        const item: CommandPaletteItem =
+          row.type === "list-thread"
+            ? threadItem(row.item.thread, parent)
+            : {
+                kind: "action",
+                key: row.key,
+                title: row.pendingTask.title,
+                searchTerms: [],
+                run: () => sidebar.onSelectPendingTask(row.pendingTask),
+              };
+        rows.push(previous === sectionKey ? item : { ...item, heading });
+        previous = sectionKey;
+      }
+      return rows;
+    }
+    const threadItems = filterSearchableThreads(threads).map((thread) => threadItem(thread));
+    threadItems.sort(compareRecentThreads);
+    if (threadsOnly) return threadItems;
     const actions: CommandPaletteItem[] = [
       {
         key: "newTask",
@@ -518,9 +400,6 @@ function PaletteContent(
         run: () => void startTriage(triageEnvironmentId),
       });
     }
-    const projectByKey = new Map(
-      projects.map((project) => [scopedProjectKey(project.environmentId, project.id), project]),
-    );
     const activeProject = activeThread
       ? projectByKey.get(scopedProjectKey(activeThread.environmentId, activeThread.projectId))
       : null;
@@ -645,93 +524,7 @@ function PaletteContent(
             }),
         };
       });
-    const threadItem = (
-      thread: (typeof threads)[number],
-      parent?: ThreadListGroupHeaderListItem | null,
-    ): CommandPaletteItem => {
-      const project = projectByKey.get(scopedProjectKey(thread.environmentId, thread.projectId));
-      const environment =
-        savedConnectionsById[thread.environmentId]?.environmentLabel ?? thread.environmentId;
-      return {
-        key: scopedThreadKey(thread.environmentId, thread.id),
-        kind: "thread",
-        title: thread.title || gt`Untitled thread`,
-        // First-strong isolates keep right-to-left names from reordering across the dot.
-        detail: [
-          showGroup ? thread.group?.name : null,
-          parent?.projectKey || (threadsOnly && project?.isScratch) ? null : project?.title,
-          parent?.environmentId || (threadsOnly && environments.length <= 1) ? null : environment,
-        ]
-          .flatMap((label) => (label ? [`\u2068${label}\u2069`] : []))
-          .join(" · "),
-        searchTerms: [],
-        ...(threadsOnly
-          ? {
-              status: threadPickerStatus(thread),
-              ...(project && !project.isScratch ? { project } : {}),
-            }
-          : {}),
-        threadSearch: threadOpens.subject(
-          thread,
-          project?.isScratch ? null : project?.title,
-          environments.length > 1 ? environment : null,
-        ),
-        // Last among threads: picking the thread already open does nothing.
-        ...(thread.environmentId === activeThread?.environmentId && thread.id === activeThread.id
-          ? { secondary: true }
-          : {}),
-        run: () =>
-          selectDetail({
-            name: "Thread",
-            params: { environmentId: String(thread.environmentId), threadId: String(thread.id) },
-          }),
-      };
-    };
-    if (sidebar) {
-      const labels = {
-        active: gt({
-          context: "thread list section: threads that finished, failed, or wait for the user",
-        })`Needs you`,
-        pinned: gt({ context: "thread list section" })`Pinned`,
-        working: gt({ context: "thread list section" })`Working`,
-        snoozed: gt({ context: "thread list section" })`Snoozed`,
-        done: gt({ context: "thread list section" })`Done`,
-      };
-      const rows: CommandPaletteResult[] = [];
-      let parent: ThreadListGroupHeaderListItem | null = null;
-      let previous: string | null = null;
-      for (const row of sidebar.items) {
-        if (row.type === "list-group-header") {
-          parent = row;
-          previous = null;
-          continue;
-        }
-        if (row.type !== "list-thread" && row.type !== "list-pending") {
-          parent = null;
-          continue;
-        }
-        const shelf = row.type === "list-thread" ? row.item.shelf : "active";
-        const group =
-          row.type === "list-thread" && row.item.grouped ? row.item.thread.group?.name : null;
-        const heading = parent?.label ?? group ?? labels[shelf];
-        const item: CommandPaletteItem =
-          row.type === "list-thread"
-            ? threadItem(row.item.thread, parent)
-            : {
-                kind: "action",
-                key: row.key,
-                title: row.pendingTask.title,
-                searchTerms: [],
-                run: () => sidebar.onSelectPendingTask(row.pendingTask),
-              };
-        rows.push(previous === heading ? item : { ...item, heading });
-        previous = heading;
-      }
-      return rows;
-    }
-    const threadItems = filterSearchableThreads(threads).map((thread) => threadItem(thread));
-    threadItems.sort(compareRecentThreads);
-    return threadsOnly ? threadItems : [...actions, ...projectItems, ...threadItems];
+    return [...actions, ...projectItems, ...threadItems];
   }, [
     selectTab,
     activeThread,
@@ -760,6 +553,7 @@ function PaletteContent(
     gt,
   ]);
   const rankedMessageKeys = useMemo(() => {
+    if (threadsOnly) return [];
     const subjectByKey = new Map(
       items.flatMap((item) => (item.threadSearch ? [[item.key, item.threadSearch] as const] : [])),
     );
@@ -772,7 +566,7 @@ function PaletteContent(
       now,
       { withoutTitleMatches: true },
     ).map(keyOf);
-  }, [items, now, query, search.matches]);
+  }, [threadsOnly, items, now, query, search.matches]);
   // Rows already shown keep their places when a slower environment answers.
   const [shownOrder, setShownOrder] = useState<ShownOrder | null>(null);
   const messageOrder = nextShownOrder(
@@ -795,19 +589,32 @@ function PaletteContent(
     [messageOrder.keys, messageOrder.shown],
   );
   const results = useMemo(() => {
+    if (sidebar) return items;
     const ranked = filterCommandPaletteItems(
       items,
       query,
       messageMatchKeys,
       now,
-      search.query === query.trim() ? contentMatchByKey : undefined,
+      !threadsOnly && search.query === query.trim() ? contentMatchByKey : undefined,
       leadKey,
+      actionsOnly,
     );
     return threadsOnly || query.trim() ? ranked : ranked.filter((item) => !item.secondary);
-  }, [threadsOnly, contentMatchByKey, items, messageMatchKeys, leadKey, now, query, search.query]);
+  }, [
+    sidebar,
+    actionsOnly,
+    threadsOnly,
+    contentMatchByKey,
+    items,
+    messageMatchKeys,
+    leadKey,
+    now,
+    query,
+    search.query,
+  ]);
   const runResult = (item: CommandPaletteResult) => {
     const thread =
-      item.kind === "thread" && query.trim() && !query.startsWith(">")
+      item.kind === "thread" && query.trim() && !actionsOnly
         ? threads.find(
             (candidate) => scopedThreadKey(candidate.environmentId, candidate.id) === item.key,
           )
@@ -1007,10 +814,7 @@ function PaletteContent(
                 }
                 // Message results from slower environments may still arrive below.
                 ListFooterComponent={
-                  !threadsOnly &&
-                  results.length > 0 &&
-                  search.isPending &&
-                  !query.startsWith(">") ? (
+                  !threadsOnly && results.length > 0 && search.isPending && !actionsOnly ? (
                     <Text className="px-5 pt-2 text-xs text-foreground-muted">
                       <T>Searching messages…</T>
                     </Text>

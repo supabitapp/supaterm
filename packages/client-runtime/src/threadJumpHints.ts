@@ -3,7 +3,7 @@ import { deadlineAfter, deadlineStore, type ClockStore } from "./clock.ts";
 /** Matches the desktop sidebar, so a quick ⌘N never flashes the hints. */
 const THREAD_JUMP_HINT_SHOW_DELAY_MS = 200;
 
-const THREAD_JUMP_SLOTS = 9;
+export const THREAD_JUMP_SLOTS = 9;
 
 /** Whether the thread jump hints show: the jump modifier alone held past the delay. */
 export interface ThreadJumpHints extends ClockStore<boolean> {
@@ -56,7 +56,7 @@ export function createThreadJumpHints(delayMs = THREAD_JUMP_HINT_SHOW_DELAY_MS):
 }
 
 /** The hint for the row `index` (0-based), in the shortcut's own spelling on each platform. */
-function threadJumpHintLabel(index: number, platform: "ios" | "android"): string {
+export function threadJumpHintLabel(index: number, platform: "ios" | "android"): string {
   return platform === "ios" ? `⌘${index + 1}` : `Ctrl+${index + 1}`;
 }
 

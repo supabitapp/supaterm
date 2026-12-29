@@ -635,6 +635,7 @@ export function filterCommandPaletteGroups(
     activeGroups: ReadonlyArray<CommandPaletteGroup>;
     query: string;
     isInSubmenu: boolean;
+    actionsOnly?: boolean;
     /** Submenu options join the root search, and a submenu with no match falls back to it. */
     allOptions?: {
       readonly rootGroups: ReadonlyArray<CommandPaletteGroup>;
@@ -665,7 +666,7 @@ export function filterCommandPaletteGroups(
     );
   }
 
-  const isActionsFilter = input.query.startsWith(">");
+  const isActionsFilter = input.actionsOnly ?? input.query.startsWith(">");
   const searchQuery = isActionsFilter ? input.query.slice(1) : input.query;
   const normalizedQuery = foldSearchQuery(searchQuery);
 

@@ -123,11 +123,15 @@ export function HardwareKeyboardCommandProvider({
   const enabledCommands = useMemo(() => {
     const commands = new Set<HardwareKeyboardCommand>(registeredCommands);
     commands.add("newTask");
-    commands.add("commandPalette");
     const onTerminal = pathname.split("/")[4] === "terminal";
     // Android jumps with Ctrl and a digit, which a terminal needs as a control code.
     const terminalTakesControl = Platform.OS === "android" && onTerminal;
-    if (!terminalTakesControl) commands.add("threadPicker");
+    if (!terminalTakesControl) {
+      commands.add("commandPalette");
+      commands.add("threadPicker");
+    } else {
+      commands.delete("toggleThreadPin");
+    }
     if ((pathname !== "/" && !pathname.startsWith("/threads/")) || terminalTakesControl) {
       for (const command of commands) {
         if (command.startsWith("thread.jump.")) commands.delete(command);

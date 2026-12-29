@@ -64,7 +64,8 @@ class SupatermKeyboardCommandsView(
   }
 
   override fun dispatchKeyEvent(event: KeyEvent): Boolean =
-    (enabledCommands.contains("paletteDismiss") && handleKeyEvent(event)) || super.dispatchKeyEvent(event)
+    (enabledCommands.contains("paletteDismiss") && handleKeyEvent(event)) ||
+      super.dispatchKeyEvent(event)
 
   private fun handleKeyEvent(event: KeyEvent): Boolean {
     jumpModifier.onKeyEvent(event)
@@ -80,29 +81,36 @@ class SupatermKeyboardCommandsView(
     if (!hasWindowFocus) jumpModifier.release()
   }
 
-  private fun commandFor(event: KeyEvent): String? {
-    if (event.action != KeyEvent.ACTION_DOWN || event.repeatCount != 0) return null
-    if (event.hasNoModifiers()) {
-      return when (event.keyCode) {
+  private fun commandFor(event: KeyEvent): String? =
+    when {
+      event.action != KeyEvent.ACTION_DOWN || event.repeatCount != 0 -> null
+      event.hasNoModifiers() -> when (event.keyCode) {
         KeyEvent.KEYCODE_ESCAPE -> "paletteDismiss"
         KeyEvent.KEYCODE_DPAD_UP -> "palettePrevious"
         KeyEvent.KEYCODE_DPAD_DOWN -> "paletteNext"
         else -> null
       }
+      !event.isCtrlPressed || (event.isAltPressed && event.isShiftPressed) -> null
+      else -> controlCommand(event)
     }
-    if (!event.isCtrlPressed || (event.isAltPressed && event.isShiftPressed)) return null
-    return when (event.keyCode) {
-      KeyEvent.KEYCODE_P -> when {
-        event.isAltPressed -> null
-        event.isShiftPressed -> "files"
-        else -> "threadPicker"
+
+  private fun controlCommand(event: KeyEvent): String? {
+    val key = event.keyCode
+    return when {
+      event.isAltPressed -> when (key) {
+        KeyEvent.KEYCODE_P -> "toggleThreadPin"
+        KeyEvent.KEYCODE_F -> "forkThread"
+        else -> null
       }
-      KeyEvent.KEYCODE_F -> "forkThread".takeIf { event.isAltPressed }
-      KeyEvent.KEYCODE_C -> "copyThreadReference".takeIf { event.isShiftPressed }
-      KeyEvent.KEYCODE_H -> "cycleHost".takeIf { event.isShiftPressed }
-      in KeyEvent.KEYCODE_1..KeyEvent.KEYCODE_9 ->
-        "thread.jump.${event.keyCode - KeyEvent.KEYCODE_1 + 1}"
-          .takeIf { !event.isAltPressed && !event.isShiftPressed }
+      event.isShiftPressed -> when (key) {
+        KeyEvent.KEYCODE_P -> "files"
+        KeyEvent.KEYCODE_C -> "copyThreadReference"
+        KeyEvent.KEYCODE_H -> "cycleHost"
+        else -> null
+      }
+      key == KeyEvent.KEYCODE_K -> "commandPalette"
+      key == KeyEvent.KEYCODE_P -> "threadPicker"
+      key in KeyEvent.KEYCODE_1..KeyEvent.KEYCODE_9 -> "thread.jump.${key - KeyEvent.KEYCODE_1 + 1}"
       else -> null
     }
   }

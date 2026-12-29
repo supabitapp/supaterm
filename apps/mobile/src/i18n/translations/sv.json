@@ -6481,6 +6481,7 @@
   "e92e5e418cebaf3e": "Diff-alternativ",
   "e9425ec49c42b470": "Tanke",
   "e942d115da5043b7": [["returnKey"], " infogar en ny rad. ", ["sendKeys"], " skickar meddelandet."],
+  "7030a3189aa81eed": "Fäst eller lossa tråd",
   "e94470fd5a59f0d7": [
     ["status", "select", { "completed": "Förhandsvisade en HTML-sida", "declined": "Avböjde att förhandsvisa en HTML-sida", "failed": "Kunde inte förhandsvisa en HTML-sida", "inProgress": "Förhandsvisar en HTML-sida", "other": "Förhandsvisar en HTML-sida", "stopped": "Slutade förhandsvisa en HTML-sida" }]
   ],

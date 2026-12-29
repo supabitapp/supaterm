@@ -6683,6 +6683,7 @@
   "e92e5e418cebaf3e": "Options du diff",
   "e9425ec49c42b470": "Réflexion",
   "e942d115da5043b7": [["returnKey"], " insère une nouvelle ligne. ", ["sendKeys"], " envoie le message."],
+  "7030a3189aa81eed": "Épingler ou désépingler le fil",
   "e94470fd5a59f0d7": [
     ["status", "select", { "completed": "Aperçu d’une page HTML affiché", "declined": "Refus de prévisualiser une page HTML", "failed": "Impossible de prévisualiser une page HTML", "inProgress": "Aperçu d’une page HTML", "other": "Aperçu d’une page HTML", "stopped": "Arrêt de l’aperçu d’une page HTML" }]
   ],

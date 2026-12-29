@@ -57,8 +57,8 @@ export function filterCommandPaletteItems(
   currentMessageMatches?: ReadonlyMap<string, { readonly quality?: number | undefined }>,
   /** The key of the message match that leads; see `leadFor`. */
   leadKey: string | null = null,
+  actionsOnly = query.startsWith(">"),
 ): CommandPaletteResult[] {
-  const actionsOnly = query.startsWith(">");
   const normalizedQuery = foldSearchQuery(actionsOnly ? query.slice(1) : query);
   const candidates = actionsOnly ? items.filter((item) => item.kind === "action") : items;
   if (!normalizedQuery) return candidates.filter((item) => item.kind !== "project");

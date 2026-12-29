@@ -6276,6 +6276,7 @@
   "e92e5e418cebaf3e": "Diff options",
   "e9425ec49c42b470": "Thought",
   "e942d115da5043b7": [["returnKey"], " inserts a new line. ", ["sendKeys"], " sends the message."],
+  "7030a3189aa81eed": "Pin or unpin thread",
   "e94470fd5a59f0d7": [["status", "select", { "completed": "Previewed an HTML page", "declined": "Declined to preview an HTML page", "failed": "Failed to preview an HTML page", "inProgress": "Previewing an HTML page", "other": "Previewing an HTML page", "stopped": "Stopped previewing an HTML page" }]],
   "e94e473de6830d10": "Group",
   "e9542bcda54e11dd": "Start another shell in this workspace",

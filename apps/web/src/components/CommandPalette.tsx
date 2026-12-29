@@ -2432,6 +2432,7 @@ function OpenCommandPaletteDialog(props: {
   const searchedGroups = filterCommandPaletteGroups(
     {
       activeGroups,
+      actionsOnly: isActionsOnly,
       query: deferredQuery,
       isInSubmenu: currentView !== null,
       ...(!threadsOnly && deferredQuery.trim().length > 0
