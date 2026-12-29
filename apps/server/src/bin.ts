@@ -1,14 +1,14 @@
 // oxlint-disable effecttsgo/node-builtin-import -- The service launcher starts before the CLI runtime.
 import * as NodeFS from "node:fs";
 import * as NodeModule from "node:module";
-import * as NodeSea from "node:sea";
 import * as NodeURL from "node:url";
 
 import { isEntrypoint } from "./entrypoint.ts";
 
 // Loads the CLI outside the launcher's module graph. Packaged builds embed it as a raw asset.
 async function loadCliMain(): Promise<typeof import("./binMain.ts")> {
-  if (!NodeSea.isSea()) return import("./binMain.ts");
+  const NodeSea = process.getBuiltinModule("node:sea");
+  if (!NodeSea?.isSea()) return import("./binMain.ts");
 
   // Keep the executable's module URL so the CLI finds the web client and native packages beside it.
   const require = NodeModule.createRequire(import.meta.url);

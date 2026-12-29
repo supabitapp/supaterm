@@ -4,7 +4,8 @@ import * as Schema from "effect/Schema";
 import * as NodeDgram from "node:dgram";
 import * as NodeDns from "node:dns";
 import * as NodeOS from "node:os";
-import * as NodeSea from "node:sea";
+
+declare const Bun: { readonly isStandaloneExecutable: boolean };
 
 export const Platform = Context.Reference<NodeJS.Platform>(
   "@supaterm/shared/HostProcess/Platform",
@@ -107,7 +108,10 @@ export const InvokedAs = Context.Reference<string>("@supaterm/shared/HostProcess
 export const IsExecutable = Context.Reference<boolean>(
   "@supaterm/shared/HostProcess/IsExecutable",
   {
-    defaultValue: () => NodeSea.isSea(),
+    defaultValue: () =>
+      typeof Bun === "undefined"
+        ? process.getBuiltinModule("node:sea").isSea()
+        : Bun.isStandaloneExecutable,
   },
 );
 

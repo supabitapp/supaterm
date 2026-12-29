@@ -196,6 +196,14 @@ export default mergeConfig(
         js: "#!/usr/bin/env node\n",
       },
       define: {
+        ...(packMode === "aot"
+          ? {
+              "import.meta.dirname":
+                'process.getBuiltinModule("node:path").dirname(process.execPath)',
+              "import.meta.url":
+                'process.getBuiltinModule("node:url").pathToFileURL(process.execPath).href',
+            }
+          : {}),
         __SUPATERM_SERVER_ASSETS__: JSON.stringify(serverAssets),
         __SUPATERM_PI_MCP_EXTENSION__: JSON.stringify(
           NodeFS.readFileSync(

@@ -1,8 +1,8 @@
 // oxlint-disable effecttsgo/node-builtin-import, effecttsgo/global-timers -- native inference and IPC cleanup need killable Promise boundaries outside the Effect runtime.
 import * as NodeChildProcess from "node:child_process";
 import * as NodeOS from "node:os";
-import * as NodeSea from "node:sea";
 import type { SpeechStreamText } from "@supaterm/contracts/speech";
+import * as HostProcess from "@supaterm/shared/HostProcess";
 import { createSpeechAudio } from "./audio.ts";
 import { rawAsset } from "../rawAsset.ts";
 
@@ -49,7 +49,8 @@ export async function runNativeSpeechWorker(mode: "discover" | "model", moduleUr
 }
 
 function speechWorkerArgs(mode: "discover" | "model", moduleUrl?: string) {
-  if (NodeSea.isSea()) return ["__speech-worker", mode, ...(moduleUrl ? [moduleUrl] : [])];
+  if (HostProcess.IsExecutable.defaultValue())
+    return ["__speech-worker", mode, ...(moduleUrl ? [moduleUrl] : [])];
   // Normal Node and Electron hosts can evaluate the same entry without a sibling artifact.
   const loader = `const baseUrl = ${JSON.stringify(import.meta.url)};
     const moduleUrl = process.argv[1];${loaderEntry}`;

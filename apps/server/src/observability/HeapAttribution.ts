@@ -13,7 +13,9 @@ const SPIKE_COOLDOWN_SAMPLES = 60;
 const RECENT_SPANS = 32;
 const REPORTED_SPANS = 8;
 
-const readHeapUsed = () => NodeV8.getHeapStatistics().used_heap_size;
+const readHeapUsed = process.versions.bun
+  ? () => process.memoryUsage().heapUsed
+  : () => NodeV8.getHeapStatistics().used_heap_size;
 
 interface Growth {
   readonly name: string;
