@@ -31,7 +31,6 @@ import { AppActivityIndicator } from "../../components/ui/AppActivityIndicator";
 import { SymbolView } from "../../components/ui/AppSymbol";
 import { AppText } from "../../components/ui/AppText";
 import * as Dialog from "../../components/ui/Dialog";
-import { IconButton } from "../../components/ui/IconButton";
 import { Menu } from "../../components/ui/Menu";
 import { SwipeableNotice } from "./SwipeableNotice";
 import { Toast } from "../../components/ui/Toast";
@@ -144,7 +143,7 @@ export function HostPressurePill(props: {
         message={title}
         description={description}
         tone="warning"
-        variant={hasDetails ? "card" : "capsule"}
+        variant="compact"
         action={<DismissMenu canHideUntilClear={canHideUntilClear} onHide={hide} />}
         expanded={expanded}
         onExpandedChange={hasDetails ? setShowDetails : undefined}
@@ -154,7 +153,7 @@ export function HostPressurePill(props: {
           <ScrollView
             alwaysBounceVertical={false}
             style={{ maxHeight: height * 0.45 }}
-            contentContainerClassName="ml-[20px] gap-3 pl-3"
+            contentContainerClassName="gap-2 py-1"
           >
             {only === null ? (
               <MachinesDetails
@@ -177,7 +176,6 @@ function DismissMenu(props: {
   readonly onHide: (choice: HostPressureHide) => void;
 }) {
   const gt = useGT();
-  const label = gt`Dismiss`;
   const choices = [
     ...(props.canHideUntilClear
       ? [{ id: "untilClear" as const, title: gt`Until it clears`, image: "checkmark.circle" }]
@@ -190,20 +188,15 @@ function DismissMenu(props: {
       accessible
       accessibilityRole="button"
       title={gt`Dismiss notice`}
-      accessibilityLabel={label}
+      accessibilityLabel={gt`Dismiss`}
       actions={[...choices]}
       onPressAction={({ nativeEvent }) => {
         const choice = choices.find(({ id }) => id === nativeEvent.event);
         if (choice) props.onHide(choice.id);
       }}
     >
-      <View className="min-h-[44px] justify-center android:min-h-[48px]">
-        <View className="flex-row items-center justify-center gap-1.5 rounded-full bg-secondary px-3 py-2">
-          <SymbolView name="clock" size={15} tintColorClassName="accent-secondary-foreground" />
-          <AppText textRole="label" className="font-supaterm-medium text-secondary-foreground">
-            {label}
-          </AppText>
-        </View>
+      <View className="size-[44px] items-center justify-center android:size-[48px]">
+        <SymbolView name="xmark" size={16} tintColorClassName="accent-foreground-muted" />
       </View>
     </Menu>
   );
@@ -211,7 +204,7 @@ function DismissMenu(props: {
 
 function Explanation(props: { readonly children: string }) {
   return (
-    <AppText textRole="footnote" className="text-foreground-muted">
+    <AppText textRole="label" className="pe-2.5 pt-1 text-foreground-muted">
       {props.children}
     </AppText>
   );
@@ -254,9 +247,10 @@ function MachinesDetails(props: {
           </View>
         );
       })}
-      {props.strained.map((entry) => (
-        <View key={entry.environmentId} className="gap-1 border-t border-border pt-3">
-          <View className="gap-0.5">
+      {props.strained.map((entry, index) => (
+        <View key={entry.environmentId} className="gap-1">
+          {index > 0 ? <View className="me-2.5 border-t border-border" /> : null}
+          <View className="gap-0.5 pe-2.5 pt-1">
             <AppText textRole="footnote" className="font-supaterm-medium text-foreground">
               {entry.label}
             </AppText>
@@ -363,6 +357,7 @@ function HostPressureAgentRow(props: {
   return (
     <View className="flex-row items-center">
       <Pressable
+        accessibilityLabel={`${name}, ${usage}`}
         accessibilityRole={threadId === null ? undefined : "link"}
         disabled={threadId === null}
         onPress={() =>
@@ -370,20 +365,25 @@ function HostPressureAgentRow(props: {
             ? undefined
             : props.onOpenThread({ environmentId: props.environmentId, threadId })
         }
-        className="min-h-[44px] min-w-0 flex-1 flex-row items-center gap-3 active:opacity-70"
+        className="min-h-[44px] min-w-0 flex-1 flex-row items-center gap-2 py-1 active:opacity-70 android:min-h-[48px]"
       >
+        <SymbolView
+          name={threadId === null ? "robot" : "bubble.left"}
+          size={15}
+          tintColorClassName="accent-foreground-muted"
+        />
         <AppText
-          textRole="footnote"
-          numberOfLines={1}
+          textRole="label"
+          numberOfLines={2}
           className={`min-w-0 flex-1 ${threadId === null ? "text-foreground-muted" : "text-foreground"}`}
         >
           {name}
         </AppText>
-        <AppText textRole="footnote" className="text-foreground-muted tabular-nums">
+        <AppText textRole="label" className="font-supaterm-medium text-foreground tabular-nums">
           {usage}
         </AppText>
       </Pressable>
-      <View className="w-12 items-center justify-center android:w-[48px]">
+      <View className="w-[44px] items-center justify-center android:w-[48px]">
         {stopping ? (
           <AppActivityIndicator accessibilityLabel={gt`Force stopping...`} />
         ) : threadId === null || actions.length === 0 ? null : (
@@ -401,12 +401,8 @@ function HostPressureAgentRow(props: {
               });
             }}
           >
-            <View pointerEvents="none">
-              <IconButton
-                icon="ellipsis"
-                accessibilityLabel={actionsLabel}
-                tintColorClassName="accent-foreground-muted"
-              />
+            <View className="size-[44px] items-center justify-center android:size-[48px]">
+              <SymbolView name="ellipsis" size={18} tintColorClassName="accent-foreground-muted" />
             </View>
           </Menu>
         )}
