@@ -64,7 +64,7 @@ jobs:
   ios-build:
     name: Build iOS showcase app
     if: inputs.platform == 'all' || inputs.platform == 'ios'
-    runs-on: depot-macos-27
+    runs-on: xcode-27
     timeout-minutes: 60
     # The fingerprint evaluates app.config.ts, so it must see the build's environment.
     env:
@@ -165,7 +165,7 @@ jobs:
   ios:
     name: iOS ${{ matrix.device }}
     needs: ios-build
-    runs-on: depot-macos-27
+    runs-on: xcode-27
     env:
       DEVICE_TYPE: ${{ matrix.deviceType }}
     timeout-minutes: ${{ inputs.theme == 'all' && 180 || 60 }}
