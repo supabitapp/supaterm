@@ -288,6 +288,7 @@ html[data-mobile-composer-route-transition="true"]::view-transition-new(supaterm
   --color-error-surface: var(--error-surface);
   --color-update-foreground: var(--update-foreground);
   --color-update: var(--update);
+  --color-update-warning: var(--color-yellow-400);
   --color-success-foreground: var(--success-foreground);
   --color-success: var(--success);
   --color-diff-addition: var(--diff-addition);

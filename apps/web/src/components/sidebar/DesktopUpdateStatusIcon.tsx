@@ -1,5 +1,6 @@
 import type { DesktopUpdateReleasesBehind } from "@supaterm/contracts/ipc";
 import { CheckIcon, CircleArrowUpIcon, DownloadIcon, RotateCwIcon } from "@supaterm/icons";
+import { cn } from "../../lib/utils";
 
 const DOWNLOAD_PROGRESS_RADIUS = 14;
 const DOWNLOAD_PROGRESS_CIRCUMFERENCE = 2 * Math.PI * DOWNLOAD_PROGRESS_RADIUS;
@@ -23,7 +24,14 @@ export function ReleasesBehindBadge({
   return (
     <span
       aria-hidden
-      className="pointer-events-none absolute -top-0.5 left-5 flex h-3 min-w-3 items-center justify-center rounded-full bg-sidebar bg-linear-to-b from-sidebar-muted-foreground/15 to-sidebar-muted-foreground/15 px-0.5 text-4xs font-medium tabular-nums text-sidebar-foreground ring-2 ring-sidebar"
+      className={cn(
+        "pointer-events-none absolute -top-0.5 left-5 flex h-3 min-w-3 items-center justify-center rounded-full px-0.5 text-4xs font-medium tabular-nums ring-2 ring-sidebar",
+        count >= 5
+          ? "bg-error-foreground text-background"
+          : count >= 3
+            ? "bg-update-warning text-black"
+            : "bg-sidebar bg-linear-to-b from-sidebar-muted-foreground/15 to-sidebar-muted-foreground/15 text-sidebar-foreground",
+      )}
     >
       {atLeast ? `${count}+` : count}
     </span>
