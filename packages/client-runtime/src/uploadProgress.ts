@@ -21,6 +21,7 @@ export function attachmentUploadActivity(input: {
 }) {
   let total = 0;
   let pending = false;
+  let transferring = false;
   let sent = 0;
   let allSent = true;
   for (const attachment of input.attachments) {
@@ -34,13 +35,14 @@ export function attachmentUploadActivity(input: {
       sent += attachment.sizeBytes;
       continue;
     }
-    if (!input.connected) return "offline";
+    if (upload?.status === "uploading") transferring = true;
     pending = true;
     const progress = upload?.progress ?? 0;
     sent += attachment.sizeBytes * progress;
     if (progress < 1) allSent = false;
   }
   if (!pending) return null;
+  if (!input.connected && !transferring) return "offline";
   if (allSent) return "confirming";
   return total > 0 ? wholeUploadPercent(sent / total) : 0;
 }

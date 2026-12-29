@@ -3,6 +3,7 @@ import { describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import { vi } from "vite-plus/test";
+import { attachmentUploadActivity } from "../uploadProgress.ts";
 import { ConnectionTransientError } from "../connection/model.ts";
 import { translatableError } from "../errors/translatable.ts";
 
@@ -204,6 +205,21 @@ describe("attachment upload registry", () => {
     expect(upload).toHaveBeenCalledTimes(2);
     expect(states[key]?.status).toBe("ready");
     queue.dispose();
+  });
+
+  it("keeps showing transferred bytes until the server replies even when the socket drops", () => {
+    const activity = (status: AttachmentUploadStatus | undefined) =>
+      attachmentUploadActivity({
+        environmentId,
+        attachments: [{ id: "file", sizeBytes: 400 }],
+        connected: false,
+        statusFor: () => status,
+      });
+
+    expect(activity(undefined)).toBe("offline");
+    expect(activity({ status: "uploading", progress: 0.55 })).toBe(55);
+    expect(activity({ status: "uploading", progress: 1 })).toBe("confirming");
+    expect(activity({ status: "ready" })).toBeNull();
   });
 
   it("keeps failures stable until retry and reports bounded progress", async () => {

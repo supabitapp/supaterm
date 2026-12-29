@@ -37,10 +37,12 @@ export function AttachmentUploadProgress({
   activity,
   name,
   compact,
+  video,
 }: {
   readonly activity: Activity;
   readonly name?: string;
   readonly compact?: boolean;
+  readonly video?: boolean;
 }) {
   const gt = useGT();
   const overlay = name !== undefined;
@@ -77,9 +79,11 @@ export function AttachmentUploadProgress({
       className={
         !overlay
           ? "w-28 flex-row items-center gap-1.5"
-          : compact
-            ? "absolute inset-x-1 bottom-1 flex-row items-center gap-0.5 rounded-full bg-black/70 p-0.5"
-            : "absolute inset-x-2 bottom-2 flex-row items-center gap-1 rounded-full bg-black/70 p-1"
+          : video
+            ? "absolute right-3 top-3 w-24 flex-row items-center gap-1 rounded-full bg-black/70 p-1"
+            : compact
+              ? "absolute inset-x-1 bottom-1 flex-row items-center gap-0.5 rounded-full bg-black/70 p-0.5"
+              : "absolute inset-x-2 bottom-2 flex-row items-center gap-1 rounded-full bg-black/70 p-1"
       }
     >
       {!overlay || !transferring ? (
