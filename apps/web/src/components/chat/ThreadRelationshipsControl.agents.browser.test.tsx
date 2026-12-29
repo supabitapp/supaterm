@@ -409,10 +409,7 @@ it("shows the matching child agent details and refreshes them when the agent set
   };
   await update();
   expect(heading()).toBe("Related threads");
-  expect(text()).toContain("Previous agents (1)");
-  expect(text()).not.toContain("Checker");
-  await click(sectionToggle(false));
-  expect(text()).toContain("Checker");
+  expect(text()).toContain("Previous agents");
   expect(text()).toMatch(/Checker 2m$/);
   expect(text()).not.toContain("(1)");
   expect(text()).not.toContain("running");
@@ -428,11 +425,15 @@ it("shows the matching child agent details and refreshes them when the agent set
     subagents: Array.from({ length: 8 }, (_, index) => ({
       ...agent,
       id: `running-agent-${index}`,
+      title: `Running agent ${index}`,
       childThreadId: `running-child-${index}`,
     })),
   };
   await update();
   expect(text()).toContain("Subagents · 8 running");
+  expect(text()).not.toContain("Running agent 7");
+  await click(buttons().find((button) => button.textContent?.startsWith("Show "))!);
+  expect(text()).toContain("Running agent 7");
 
   state.projection = {
     ...projection,
@@ -448,8 +449,7 @@ it("shows the matching child agent details and refreshes them when the agent set
   };
   await update();
   expect(text()).toContain("1 failed");
-  expect(text()).not.toContain("Old agent 7");
-  await click(buttons().find((button) => button.textContent?.startsWith("Show "))!);
+  expect(text()).toContain("Previous agents (8)");
   expect(text()).toContain("Old agent 7");
 
   state.projection = {
@@ -551,7 +551,7 @@ it("separates relationship kinds and collapses each group independently", async 
   expect(rows("Side chats")).toContain("Side question");
   expect(rows("Context transfers")).toContain("Resolved (portable)");
   expect(rows("Subagents")).toContain("Active worker");
-  expect(container.textContent).not.toContain("Finished worker");
+  expect(rows("Previous agents")).toContain("Finished worker");
 
   await click(
     [...container.querySelectorAll<HTMLElement>('ul[aria-label="Side chats"] button')].find(
@@ -571,7 +571,6 @@ it("separates relationship kinds and collapses each group independently", async 
   await vi.waitFor(() => expect(container.textContent).not.toContain("Forked conversation"));
   expect(rows("Parent")).toContain("Parent conversation");
   expect(rows("Subagents")).toContain("Active worker");
-  await toggleGroup("Previous agents");
   expect(rows("Previous agents")).toContain("Finished worker");
   expect(rows("Previous agents")).not.toContain("Active worker");
 

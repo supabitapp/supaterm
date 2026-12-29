@@ -50,6 +50,7 @@ import {
 } from "@supaterm/icons";
 import { memo, useId, useRef, useState, type ComponentProps, type ReactNode } from "react";
 
+import { cn } from "~/lib/utils";
 import { textDirection } from "~/textDirection";
 import { useOpenSideThread } from "../../lib/sideThreadNavigation";
 import { reconcileProjectedSubagent } from "./threadSubagentsPanel.logic";
@@ -113,6 +114,7 @@ function resolveThreadLineageWindow<Row>(
 function ThreadLineageRowList(props: {
   readonly label?: string;
   readonly hiddenCount: number;
+  readonly loadOnScroll?: boolean;
   readonly onShowMore: () => void;
   readonly children: ReactNode;
 }) {
@@ -131,11 +133,24 @@ function ThreadLineageRowList(props: {
         ref={listRef}
         tabIndex={-1}
         aria-label={props.label ?? gt`Related threads`}
-        className="m-0 max-h-[13.5rem] list-none overflow-y-auto p-0 outline-none [scrollbar-width:none] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/70 has-data-workflow-expanded:max-h-[min(28rem,55dvh)] [&::-webkit-scrollbar]:hidden"
+        onScroll={
+          props.loadOnScroll && props.hiddenCount > 0
+            ? ({ currentTarget: list }) => {
+                const remaining = list.scrollHeight - list.scrollTop - list.clientHeight;
+                if (remaining <= list.clientHeight / 2) props.onShowMore();
+              }
+            : undefined
+        }
+        className={cn(
+          "m-0 list-none overflow-y-auto p-0 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/70 has-data-workflow-expanded:max-h-[min(28rem,55dvh)]",
+          props.loadOnScroll
+            ? "max-h-36 pointer-coarse:max-h-66"
+            : "max-h-[13.5rem] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden",
+        )}
       >
         {props.children}
       </ul>
-      {props.hiddenCount > 0 ? (
+      {!props.loadOnScroll && props.hiddenCount > 0 ? (
         <ThreadDetailsControl onClick={showMore} tone="muted">
           <PlusIcon aria-hidden className="size-3.5 shrink-0" />
           <T>
@@ -164,6 +179,7 @@ function ThreadLineageGroup(props: {
   readonly label: string;
   readonly rows: ReadonlyArray<LineageRow>;
   readonly expanded: boolean;
+  readonly loadOnScroll: boolean;
   readonly runningCount?: number;
   readonly pendingCount?: number;
   readonly onExpandedChange?: ((expanded: boolean) => void) | undefined;
@@ -172,7 +188,9 @@ function ThreadLineageGroup(props: {
   const gt = useGT();
   const [uncontrolledExpanded, setUncontrolledExpanded] = useState(props.expanded);
   const expanded = props.onExpandedChange ? props.expanded : uncontrolledExpanded;
-  const [visibleCount, setVisibleCount] = useState(THREAD_LINEAGE_INITIAL_COUNT);
+  const [visibleCount, setVisibleCount] = useState(
+    props.loadOnScroll ? THREAD_LINEAGE_PAGE_COUNT : THREAD_LINEAGE_INITIAL_COUNT,
+  );
   const panelId = useId();
   const { visibleRows, hiddenCount } = resolveThreadLineageWindow(props.rows, visibleCount);
   const count = props.rows.length + (props.pendingCount ?? 0);
@@ -207,11 +225,13 @@ function ThreadLineageGroup(props: {
         }
       >
         {label}
-        {!expanded && ` (${count})`}
+        {(!expanded || (props.loadOnScroll && count > THREAD_LINEAGE_INITIAL_COUNT)) &&
+          ` (${count})`}
       </CollapsibleSectionHeader>
       <CollapsiblePanel id={panelId}>
         <ThreadLineageRowList
           label={props.label}
+          loadOnScroll={props.loadOnScroll}
           hiddenCount={hiddenCount}
           onShowMore={() => setVisibleCount((count) => count + THREAD_LINEAGE_PAGE_COUNT)}
         >
@@ -333,7 +353,12 @@ function RemoteSubagentRow(props: {
   const trigger = useSideThreadTrigger();
   const opener = useLinkedThreadOpener(props.parentRef, remoteChild, title);
   return (
-    <li className="group relative flex h-8 items-center rounded-lg">
+    <li
+      className={cn(
+        "group relative flex items-center rounded-lg",
+        !isFinishedAgentStatus(status) && "h-8",
+      )}
+    >
       <Tooltip>
         <TooltipTrigger
           delay={200}
@@ -562,9 +587,9 @@ export const ThreadRelationshipsPanel = memo(function ThreadRelationshipsPanel(p
     orchestrationEnvironment.stopWorkflow.permissionAtom(props.environmentId),
   );
   const [stoppingId, setStoppingId] = useState<string | null>(null);
-  const [expandedPreviousKey, setExpandedPreviousKey] = useState<string | null>(null);
+  const [collapsedPreviousKey, setCollapsedPreviousKey] = useState<string | null>(null);
   const threadScopeKey = scopedThreadKey(ref);
-  const previousExpanded = expandedPreviousKey === threadScopeKey;
+  const previousExpanded = collapsedPreviousKey !== threadScopeKey;
   // Derive graphs after hooks to preserve their compiler cache.
   const providers = providersByEnvironment.get(props.environmentId);
   const derivedProviderEntries = deriveProviderInstanceEntries(providers ?? []);
@@ -697,8 +722,6 @@ export const ThreadRelationshipsPanel = memo(function ThreadRelationshipsPanel(p
       const subagent = subagentsByThreadId.get(threadId);
       return subagent?.origin === "app_owned" && !liveShellIds.has(threadId);
     });
-  // Idle children are omitted from the shell. Load the family once an omitted child row is visible
-  // (typically when Previous agents is expanded).
   const family = useEnvironmentQuery(
     props.showLineage &&
       (hasOmittedAppOwnedChild(active) || (previousExpanded && hasOmittedAppOwnedChild(previous)))
@@ -875,9 +898,10 @@ export const ThreadRelationshipsPanel = memo(function ThreadRelationshipsPanel(p
           <ThreadLineageGroup
             key={`${threadScopeKey}:${group.id}`}
             {...group}
+            loadOnScroll={group.id === "previous"}
             onExpandedChange={
               group.id === "previous"
-                ? (expanded) => setExpandedPreviousKey(expanded ? threadScopeKey : null)
+                ? (expanded) => setCollapsedPreviousKey(expanded ? null : threadScopeKey)
                 : undefined
             }
           >
