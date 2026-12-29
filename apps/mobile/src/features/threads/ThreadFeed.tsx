@@ -3205,7 +3205,7 @@ function renderFeedEntry(
                 <Pressable
                   accessibilityRole="button"
                   accessibilityLabel={props.resolve(msg("Edit pending message"))}
-                  className="size-[44px] items-center justify-center android:size-[48px] active:opacity-70"
+                  className="z-10 -mx-1 -my-[8px] size-[44px] items-center justify-center android:-my-[10px] android:size-[48px] active:opacity-70"
                   onPress={() => props.onEditPendingMessage?.(waiting)}
                 >
                   <SymbolView name="pencil" size={14} tintColor={iconSubtleColor} />
