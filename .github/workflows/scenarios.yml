@@ -31,6 +31,7 @@ jobs:
           persist-credentials: false
 
       - name: Setup Mise
+        id: mise
         uses: ./.github/actions/setup-mise
 
       - name: Install workspace dependencies
@@ -45,7 +46,16 @@ jobs:
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: &monitor native/resource-monitor/target/release/supaterm-resource-monitor
-          key: scenario-monitor-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('.cargo/config.toml', 'native/resource-monitor/**') }}
+          key: scenario-monitor-${{ runner.os }}-${{ runner.arch }}-${{ steps.mise.outputs.rust-version }}-${{ hashFiles('.cargo/config.toml', 'native/resource-monitor/**') }}
+      - id: iroh
+        name: Restore the transport helper
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: &iroh native/iroh/target/release/supaterm-iroh
+          key: scenario-iroh-${{ runner.os }}-${{ runner.arch }}-${{ steps.mise.outputs.rust-version }}-${{ hashFiles('.cargo/config.toml', 'native/iroh/**', '!native/iroh/tests/**') }}
+      - name: Install Rust for uncached helpers
+        if: steps.monitor.outputs.cache-hit != 'true' || steps.iroh.outputs.cache-hit != 'true'
+        run: bash .github/actions/setup-mise/install-native.sh rust
       - name: Build the resource monitor
         if: steps.monitor.outputs.cache-hit != 'true'
         run: vp run build:resource-monitor
@@ -57,12 +67,6 @@ jobs:
           path: *monitor
           key: ${{ steps.monitor.outputs.cache-primary-key }}
 
-      - id: iroh
-        name: Restore the transport helper
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: &iroh native/iroh/target/release/supaterm-iroh
-          key: scenario-iroh-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('.cargo/config.toml', 'native/iroh/**', '!native/iroh/tests/**') }}
       - name: Build the transport helper
         if: steps.iroh.outputs.cache-hit != 'true'
         run: vp run build:iroh

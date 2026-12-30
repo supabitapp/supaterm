@@ -6,6 +6,9 @@ locked = true
 [tools]
 node = "24.24.0"
 pnpm = "12.30.1"
+rust = { version = "1.101.0", profile = "minimal", components = "rustfmt" }
+java = { version = "temurin-17.0.21.1+2", os = ["linux", "macos", "windows/x64"] }
+zig = { version = "0.17.0", os = ["linux", "macos"] }
 "github:voidzero-dev/vite-plus" = "1.12.0"
 gitleaks = "8.30.1"
 hk = { version = "2.18.0", os = ["linux", "windows", "macos/arm64"] }

@@ -50,10 +50,9 @@ jobs:
         uses: ./.github/actions/setup-mise
         with:
           cache: false
-      - name: Setup Rust
-        uses: dtolnay/rust-toolchain@6bed0761d98439e5a578e2877258200ad565ba87 # stable
-        with:
-          targets: wasm32-unknown-unknown
+          extra-tools: rust
+      - name: Add WebAssembly target
+        run: rustup target add wasm32-unknown-unknown
       - name: Install the WebAssembly toolchain
         run: |
           sudo apt-get update

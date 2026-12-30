@@ -59,8 +59,6 @@ env:
   SHOWCASE_THEME: ${{ inputs.theme }}
 
 jobs:
-  # Every job runs the harness from source_sha, which can predate this file, so
-  # steps use only harness flags and local actions that older commits have.
   ios-build:
     name: Build iOS showcase app
     if: inputs.platform == 'all' || inputs.platform == 'ios'
@@ -128,7 +126,7 @@ jobs:
           key: ios-showcase-app-${{ runner.arch }}-xcode-27.1-${{ steps.fingerprint.outputs.hash }}
 
       - uses: ./.github/actions/setup-mobile-iroh
-        if: steps.cached-app.outputs.cache-hit != 'true' && hashFiles('.github/actions/setup-mobile-iroh/action.yml') != ''
+        if: steps.cached-app.outputs.cache-hit != 'true'
         with:
           platform: ios
       - name: Build iOS showcase app
@@ -363,19 +361,12 @@ jobs:
           path: apps/mobile/android/app/build/outputs/apk/debug/app-debug.apk
           key: android-showcase-apk-${{ env.SUPATERM_SHOWCASE_ANDROID_ABI }}-${{ steps.fingerprint.outputs.hash }}
 
-      - &setup-java
-        name: Setup Java
-        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
-        with:
-          distribution: temurin
-          java-version: 17
-
       - name: Setup Gradle cache
         if: steps.cached-apk.outputs.cache-hit != 'true'
         uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
 
       - uses: ./.github/actions/setup-mobile-iroh
-        if: steps.cached-apk.outputs.cache-hit != 'true' && hashFiles('.github/actions/setup-mobile-iroh/action.yml') != ''
+        if: steps.cached-apk.outputs.cache-hit != 'true'
         with:
           platform: android
       - name: Build Android showcase APK
@@ -417,10 +408,12 @@ jobs:
     env: *android-env
     steps:
       - *checkout
-      - *setup-mise
+      - name: Setup Mise
+        uses: ./.github/actions/setup-mise
+        with:
+          extra-tools: java
       - *install-dependencies
       - *expose-pnpm
-      - *setup-java
       - name: Download Android showcase APK
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:

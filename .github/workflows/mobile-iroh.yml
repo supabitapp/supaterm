@@ -8,6 +8,9 @@ on:
       - apps/mobile/modules/supaterm-iroh/Sources/SupatermIrohFFI/**
       - apps/mobile/modules/supaterm-iroh/scripts/build-native.sh
       - apps/mobile/modules/supaterm-iroh/scripts/native.cjs
+      - mise.toml
+      - mise.lock
+      - .github/actions/setup-mise/**
       - .github/actions/setup-mobile-iroh/**
       - .github/workflows/mobile-iroh.yml
   push:
@@ -39,11 +42,6 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/setup-mise
-      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
-        if: matrix.platform == 'android'
-        with:
-          distribution: temurin
-          java-version: 17
       - uses: ./.github/actions/setup-mobile-iroh
         with:
           platform: ${{ matrix.platform }}

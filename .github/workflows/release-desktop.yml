@@ -12,6 +12,7 @@ on:
     branches: [main]
     paths:
       - .github/workflows/release-desktop.yml
+      - mise.toml
       - .cargo/config.toml
       - native/iroh/Cargo.lock
       - native/iroh/Cargo.toml
@@ -164,9 +165,11 @@ jobs:
 
       - &setup_mise
         name: Setup Mise
+        id: mise
         uses: ./.github/actions/setup-mise
         with:
           cache: false
+          extra-tools: ${{ inputs.platform == 'win' && 'java' || '' }}
       - &select_xcode
         name: Select Xcode 27.1
         if: env.INPUTS_PLATFORM == 'mac'
@@ -199,19 +202,15 @@ jobs:
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with: &resource_monitor_inputs
           path: native/resource-monitor/target/${{ env.INPUTS_RUST_TARGET }}/release/supaterm-resource-monitor${{ env.INPUTS_PLATFORM == 'win' && '.exe' || '' }}
-          key: resource-monitor-${{ env.INPUTS_RUST_TARGET }}-${{ hashFiles('.cargo/config.toml', 'native/resource-monitor/Cargo.lock', 'native/resource-monitor/Cargo.toml', 'native/resource-monitor/build.rs', 'native/resource-monitor/src/**') }}
+          key: resource-monitor-${{ env.INPUTS_RUST_TARGET }}-${{ steps.mise.outputs.rust-version }}-${{ hashFiles('.cargo/config.toml', 'native/resource-monitor/Cargo.lock', 'native/resource-monitor/Cargo.toml', 'native/resource-monitor/build.rs', 'native/resource-monitor/src/**') }}
 
-      # The key covers this workflow because it pins the toolchain that builds
-      # the helper. A stable release runs this workflow from the default branch
-      # on the latest nightly's commit, which can predate native/iroh; the
-      # helper's steps check for the crate so that such a commit still builds.
       - &cache_transport_helper
         name: Cache transport helper
         id: transport_helper_cache
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with: &transport_helper_inputs
           path: native/iroh/target/${{ env.INPUTS_RUST_TARGET }}/release/supaterm-iroh${{ env.INPUTS_PLATFORM == 'win' && '.exe' || '' }}
-          key: transport-helper-${{ env.INPUTS_RUST_TARGET }}-${{ hashFiles('.cargo/config.toml', 'native/iroh/Cargo.lock', 'native/iroh/Cargo.toml', 'native/iroh/src/**', '.github/workflows/release-desktop.yml') }}
+          key: transport-helper-${{ env.INPUTS_RUST_TARGET }}-${{ steps.mise.outputs.rust-version }}-${{ hashFiles('.cargo/config.toml', 'native/iroh/Cargo.lock', 'native/iroh/Cargo.toml', 'native/iroh/src/**', '.github/workflows/release-desktop.yml') }}
 
       # Every Linux build makes electron-builder fetch the AppImage runtime, FPM
       # for the deb, and the 7-Zip that unpacks FPM from GitHub releases. It
@@ -230,13 +229,15 @@ jobs:
       # cargo-xwin takes llvm-lib, which archives the transport helper's C
       # objects, from the llvm-tools component.
       - &setup_rust
-        name: Setup Rust
+        name: Install Rust for uncached helpers
         if: steps.resource_monitor_cache.outputs.cache-hit != 'true' || steps.transport_helper_cache.outputs.cache-hit != 'true'
-        uses: dtolnay/rust-toolchain@6bed0761d98439e5a578e2877258200ad565ba87 # stable
-        with:
-          toolchain: stable
-          targets: ${{ env.INPUTS_RUST_TARGET }}
-          components: ${{ env.INPUTS_PLATFORM == 'win' && 'llvm-tools' || '' }}
+        shell: bash
+        run: |
+          bash .github/actions/setup-mise/install-native.sh rust
+          mise exec -- rustup target add "$INPUTS_RUST_TARGET"
+          if [[ "$INPUTS_PLATFORM" == win ]]; then
+            mise exec -- rustup component add llvm-tools
+          fi
 
       - &align_versions
         name: Align package versions to release version
@@ -281,7 +282,7 @@ jobs:
       # cargo-xwin compiles with the runner's clang.
       - &install_clang
         name: Install clang
-        if: inputs.platform == 'win' && hashFiles('native/iroh/Cargo.toml') != '' && steps.transport_helper_cache.outputs.cache-hit != 'true'
+        if: inputs.platform == 'win' && steps.transport_helper_cache.outputs.cache-hit != 'true'
         shell: bash
         run: command -v clang || { sudo apt-get update && sudo apt-get install -y clang; }
 
@@ -294,7 +295,7 @@ jobs:
       # together.
       - &seed_windows_arm64_sysroot
         name: Download Windows ARM64 sysroot
-        if: inputs.rust_target == 'aarch64-pc-windows-msvc' && hashFiles('native/iroh/Cargo.toml') != '' && steps.transport_helper_cache.outputs.cache-hit != 'true'
+        if: inputs.rust_target == 'aarch64-pc-windows-msvc' && steps.transport_helper_cache.outputs.cache-hit != 'true'
         shell: bash
         env:
           SYSROOT_URL: https://github.com/trcrsired/windows-msvc-sysroot/releases/download/2026-11-06/windows-msvc-sysroot.tar.xz
@@ -314,7 +315,7 @@ jobs:
       - &build_transport_helper
         name: Build transport helper
         id: build_transport
-        if: hashFiles('native/iroh/Cargo.toml') != '' && steps.transport_helper_cache.outputs.cache-hit != 'true'
+        if: steps.transport_helper_cache.outputs.cache-hit != 'true'
         shell: bash
         run: |
           set -euo pipefail
@@ -1028,6 +1029,12 @@ jobs:
         with:
           persist-credentials: false
       - *select_xcode
+      - name: Setup Mise
+        id: mise
+        uses: ./.github/actions/setup-mise
+        with:
+          tools: ""
+          cache: false
       - *cache_resource_monitor
       - *cache_transport_helper
       - *setup_rust

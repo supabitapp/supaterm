@@ -343,7 +343,7 @@ export class BuildCommandFailedError extends Schema.TaggedError<BuildCommandFail
 }
 
 export const LINUX_DESKTOP_BUILD_PREREQUISITES = [
-  { id: "cargo", description: "Rust compiler and Cargo", packages: ["cargo", "rustc"] },
+  { id: "cargo", description: "Rust compiler and Cargo", packages: [] },
   { id: "rust-target", description: "Requested Rust standard library", packages: [] },
   { id: "cc", description: "C/C++ build toolchain", packages: ["build-essential"] },
   { id: "make", description: "Make", packages: ["build-essential"] },
@@ -388,8 +388,12 @@ export class LinuxDesktopBuildPrerequisitesMissingError extends Schema.TaggedErr
       ...(packages.length > 0
         ? ["On Ubuntu/Debian, install them with:", `  sudo apt-get install ${packages.join(" ")}`]
         : []),
+      ...(this.missing.includes("cargo") ? ["  mise install rust"] : []),
       ...(this.missing.includes("rust-target")
-        ? ["Add the requested Rust target with:", `  rustup target add ${this.rustTarget}`]
+        ? [
+            "Add the requested Rust target with:",
+            `  mise exec -- rustup target add ${this.rustTarget}`,
+          ]
         : []),
       "",
       "For other distributions, see docs/operations/00_development.md#linux-appimage-prerequisites.",
@@ -423,8 +427,9 @@ export class MacDesktopBuildPrerequisitesMissingError extends Schema.TaggedError
       details,
       "",
       `Install ${XCODE_REQUIREMENT} and select its developer directory with DEVELOPER_DIR or xcode-select.`,
-      "Install Rust from https://rustup.rs, then add the requested target(s):",
-      `  rustup target add ${this.rustTargets.join(" ")}`,
+      "Install the pinned Rust toolchain and add the requested targets.",
+      "  mise install rust",
+      `  mise exec -- rustup target add ${this.rustTargets.join(" ")}`,
       "",
       "Then rerun the desktop artifact command.",
     ].join("\n");
@@ -457,8 +462,9 @@ export class WindowsDesktopBuildPrerequisitesMissingError extends Schema.TaggedE
       "Windows desktop build prerequisites are missing:",
       details,
       "",
-      "Install Rust from https://rustup.rs and add the requested target:",
-      `  rustup target add ${this.rustTarget}`,
+      "Install the pinned Rust toolchain and add the requested target.",
+      "  mise install rust",
+      `  mise exec -- rustup target add ${this.rustTarget}`,
       "Install Python 3 and the Visual Studio Build Tools components listed in",
       "docs/operations/00_development.md#windows-installer-prerequisites.",
       "",

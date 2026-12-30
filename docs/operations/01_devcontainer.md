@@ -1,6 +1,6 @@
 # Dev container
 
-`.devcontainer/` provides a Linux development environment matching CI, with Mise-managed Node, pnpm and `vp`, Rust, and the GitHub CLI installed and workspace dependencies prepared before you attach. Mise's shims are on `PATH`, so bare `vp` works in container terminals. Open the repo in VS Code ("Reopen in Container") or create a GitHub Codespace.
+`.devcontainer/` provides a Linux development environment matching CI, with the same Mise toolchain as a local checkout. It installs the GitHub CLI and workspace dependencies before you attach. Mise's shims are on `PATH`, so bare `vp` works in container terminals. Open the repo in VS Code ("Reopen in Container") or create a GitHub Codespace.
 
 ## What works
 

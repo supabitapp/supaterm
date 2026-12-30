@@ -2,7 +2,7 @@
 
 ## First checkout
 
-Install [Mise](https://mise.jdx.dev/). It provides the pinned Node, pnpm and `vp` from `mise.toml`:
+Install [Mise](https://mise.jdx.dev/). It installs the versions of Node, pnpm, `vp`, Rust, Java and Zig pinned in `mise.toml` for your platform.
 
 ```sh
 curl https://mise.run | sh
@@ -30,7 +30,7 @@ Open the pairing URL printed by the dev runner (the bare origin does not authent
 - **State:** Linked worktrees default to `<worktree>/.supaterm/userdata`, even when `SUPATERM_HOME` is set, so a worktree cannot land on shared state by accident. An explicit `--home-dir` wins. Plain clones and the main checkout use `SUPATERM_HOME` when set and otherwise `~/.supaterm/dev`. Checkouts on `~/.supaterm/dev` share one database, settings and secrets, and only one of their servers can run at a time. `--home-dir` and `SUPATERM_HOME` store state in `<home>/userdata`, except that a home of `~/.supaterm` still selects `~/.supaterm/dev`. Never point a dev server at the live `~/.supaterm/userdata`.
 - **Seeding:** The first start in a worktree seeds its empty database from a read-only snapshot of `~/.supaterm/userdata/statev2.sqlite` when the source is at most 500 MiB. A larger source warns and dev starts with an empty database. `--no-seed` or `SUPATERM_DEV_SEED=0` skips seeding. To refresh, stop the dev server and run `vp run migrate-dev-db`; it also accepts larger sources, using substantial disk space before pruning. It keeps recent projects and their stopped threads (raise `--projects` and `--threads-per-project` for more) and drops scheduled tasks, pending work and auth sessions, so the dev server never resumes the live install's work. Seeding targets only a worktree's own `.supaterm`, so a plain clone or a `--home-dir` outside the worktree starts empty. To isolate a clone, run `vp run migrate-dev-db --base-dir <clone>/.supaterm`, then `vp run dev --home-dir <clone>/.supaterm`. Copy `secrets` or `settings.json` in only when the flow under test needs them, and never symlink live state.
 - **Ports:** Worktrees derive stable ports from their path, but occupied ports shift them, so read the real ones from the `[dev-runner]` line. `SUPATERM_PORT_OFFSET` or `SUPATERM_DEV_INSTANCE` selects another offset.
-- **Native helpers:** First start builds `native/resource-monitor` and the `native/iroh` transport helper with Cargo when missing. Without Rust, dev starts without process telemetry and without the remote transport; install Rust and run `vp run build:resource-monitor` and `vp run build:iroh`.
+- **Native helpers:** First start builds `native/resource-monitor` and the `native/iroh` transport helper with Cargo when missing. Without Rust, dev starts without process telemetry and without the remote transport. Run `mise install rust`, then `vp run build:resource-monitor` and `vp run build:iroh`.
 - **Resource limits:** On Linux the dev runner stops itself when its process tree uses more than `--memory-limit-gb` of RAM plus swap. Outside `dev:desktop` and Windows, it also stops after 30 minutes with no client connected (`--idle-stop-minutes`). `0` turns either off.
 - **Sharing:** `vp run dev --share` publishes the web port over the machine's tailnet and prints a `pairingUrl:` line. Give that full URL to an unpaired browser; a browser holding the [reusable dev credential](#reusable-dev-credential) cookie can use the bare origin. If the one-time token was consumed, mint another with `node apps/server/src/bin.ts pair --no-relay`, which carries the same default scopes as the startup URL. Outside a linked worktree, pass `--base-dir` with the dev server's home: without it, pair looks in `~/.supaterm/userdata` first and pairs the live install if it is running. The runner removes its tailnet mapping on exit. Add `--built` to serve `apps/web/dist` via `vp build --watch` (no HMR, faster over slow links). Never set `VITE_HTTP_URL` or `VITE_WS_URL` in dev: Vite proxies `/api` and `/ws` single-origin.
 - **Startup profiling:** `vp run profile:startup` captures the first 20 s of Node processes under `.supaterm/startup-profiles/<timestamp>`.
@@ -48,7 +48,7 @@ Each minute and on clean shutdown, the server appends one aggregate to `debug/hi
 
 ### Share links
 
-`vp run --filter @supaterm/web build:share` builds the static share site into `apps/web/dist-share`. It needs the `wasm32-unknown-unknown` Rust target, `wasm-bindgen` at the version `native/iroh-guest/Cargo.toml` pins, and an LLVM `clang` and `llvm-ar` (Apple's toolchain has no `llvm-ar`; set `AR_wasm32_unknown_unknown`). Serve that folder with a fallback to `index.html`, and start dev with `SUPATERM_SHARE_SITE_URL=<its origin>` so new links open it. Dev links use the production relays and lookup service.
+`vp run --filter @supaterm/web build:share` builds the static share site into `apps/web/dist-share`. It needs the `wasm32-unknown-unknown` Rust target (`mise exec -- rustup target add wasm32-unknown-unknown`), `wasm-bindgen` at the version `native/iroh-guest/Cargo.toml` pins, and an LLVM `clang` and `llvm-ar` (Apple's toolchain has no `llvm-ar`; set `AR_wasm32_unknown_unknown`). Serve that folder with a fallback to `index.html`, and start dev with `SUPATERM_SHARE_SITE_URL=<its origin>` so new links open it. Dev links use the production relays and lookup service.
 
 ### Replay provider
 
@@ -106,33 +106,33 @@ Run `vp run dist:desktop:artifact --help` for `--arch`, `--signed`, `--keep-stag
 
 ### Linux AppImage prerequisites
 
-Build on Linux (the browser-secret helper links against `libsecret`). Install Rust, C/C++ build tools, `libsecret`, `libusb` and `libudev` dev headers, `pkg-config`, ImageMagick, and Electron runtime libs (`gtk3`, `nss`, `alsa`, `gbm`):
+Build on Linux (the browser-secret helper links against `libsecret`). Install C/C++ build tools, `libsecret`, `libusb` and `libudev` dev headers, `pkg-config`, ImageMagick, and Electron runtime libs (`gtk3`, `nss`, `alsa`, `gbm`):
 
 ```sh
 # Ubuntu 24.04 / Debian 13 (on 22.04/Debian 12 use libgtk-3-0 and libasound2)
-sudo apt-get install cargo rustc build-essential libsecret-1-dev libusb-1.0-0-dev libudev-dev pkg-config imagemagick libgtk-3-0t64 libnss3 libasound2t64 libgbm1
+sudo apt-get install build-essential libsecret-1-dev libusb-1.0-0-dev libudev-dev pkg-config imagemagick libgtk-3-0t64 libnss3 libasound2t64 libgbm1
 
 # Fedora
-sudo dnf install rust cargo gcc gcc-c++ make libsecret-devel libusb1-devel systemd-devel pkgconf-pkg-config ImageMagick gtk3 nss alsa-lib mesa-libgbm
+sudo dnf install gcc gcc-c++ make libsecret-devel libusb1-devel systemd-devel pkgconf-pkg-config ImageMagick gtk3 nss alsa-lib mesa-libgbm
 
 # Arch
-sudo pacman -S rust base-devel libsecret libusb systemd-libs pkgconf imagemagick gtk3 nss alsa-lib mesa
+sudo pacman -S base-devel libsecret libusb systemd-libs pkgconf imagemagick gtk3 nss alsa-lib mesa
 ```
 
 ### macOS DMG prerequisites
 
-Install Xcode 27 or newer and Rust, and select Xcode with `xcode-select`. The full Xcode provides `actool`, which compiles the adaptive app icon. For cross-arch/universal builds:
+Install Xcode 27 or newer and select Xcode with `xcode-select`. The full Xcode provides `actool`, which compiles the adaptive app icon. For cross-arch/universal builds:
 
 ```sh
-rustup target add aarch64-apple-darwin x86_64-apple-darwin
+mise exec -- rustup target add aarch64-apple-darwin x86_64-apple-darwin
 ```
 
 ### Windows installer prerequisites
 
-Install Rust, Python 3, and Visual Studio Build Tools (**Desktop development with C++**, Windows SDK, MSVC build tools, Spectre-mitigated libraries), then add the Rust target:
+Install Python 3 and Visual Studio Build Tools (**Desktop development with C++**, Windows SDK, MSVC build tools, Spectre-mitigated libraries), then add the Rust target:
 
 ```powershell
-rustup target add x86_64-pc-windows-msvc   # or aarch64-pc-windows-msvc
+mise exec -- rustup target add x86_64-pc-windows-msvc   # or aarch64-pc-windows-msvc
 ```
 
 An ARM64 installer also needs LLVM `clang` on `PATH` (**C++ Clang tools for Windows** in the Visual Studio installer) for the transport helper's cryptography library.
