@@ -1,9 +1,11 @@
 import { useAtomValue } from "@effect/atom-react";
 import { scopeThreadRef } from "@supaterm/client-runtime/environment";
+import { guestLinkEnd, guestLinkStatus } from "@supaterm/client-runtime/shared-threads";
 import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
 import { Link } from "@tanstack/react-router";
-import { useGT } from "gt-react";
+import { useMessages } from "gt-react";
 
+import { useNowMinute } from "~/hooks/useNowMinute";
 import { useEnvironmentQuery } from "~/state/query";
 import { serverEnvironment } from "~/state/server";
 import { textDirection } from "~/textDirection";
@@ -17,7 +19,8 @@ export function SharedThreadsSettings({
 }: {
   readonly environmentId: EnvironmentId;
 }) {
-  const gt = useGT();
+  const m = useMessages();
+  const nowMs = Date.parse(`${useNowMinute()}:00Z`);
   const searchableSetting = useSearchableSetting();
   const supported = useAtomValue(
     serverEnvironment.configValueAtom(environmentId),

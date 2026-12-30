@@ -1,28 +1,25 @@
 import { ScreenScrollView as ScrollView } from "../../components/ui/ScreenScrollView";
 import { useNavigation } from "@react-navigation/native";
-import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import { useGT, useMessages } from "gt-react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { SettingsScreen } from "./components/SettingsScreen";
 import { LinkedEnvironmentsSections } from "../connection/LinkedEnvironmentsSection";
 import { LocalEnvironmentList } from "../connection/LocalEnvironmentList";
+import { SymbolView } from "../../components/ui/AppSymbol";
 import { useUniwindTheme } from "../../lib/useUniwindTheme";
+import type { ConnectedEnvironmentSummary } from "../../state/remote-runtime-types";
 import { useRemoteConnections } from "../../state/use-remote-environment-registry";
-import {
-  applyShowcaseLocalEnvironmentDisplayUrls,
-  resolveShowcaseEnvironmentUpdateDisplayUrl,
-} from "../showcase/showcaseEnvironmentRows";
+import {} from "../showcase/showcaseEnvironmentRows";
 import { useGT } from "gt-react-native";
+import { PullRequestGlyph } from "../pull-requests/pullRequestGlyphs";
+import { SettingsScreen } from "./components/SettingsScreen";
+import { SettingsSection } from "./components/SettingsSection";
+import { AvailableEnvironmentRow, EnvironmentListRow, useOpenSwipe } from "./EnvironmentListRows";
+import { refreshServerUpdates, UpdateAllServersSection } from "./UpdateAllServersSection";
 const SHOWCASE_ENABLED = process.env.EXPO_PUBLIC_SHOWCASE === "1";
 export function SettingsEnvironmentsRouteScreen() {
   const gt = useGT();
-  const {
-    connectedEnvironments,
-    onReconnectEnvironment,
-    onRemoveEnvironmentPress,
-    onSetEnvironmentEnabled,
-    onSetEnvironmentPinned,
-    onUpdateEnvironment,
-  } = useRemoteConnections();
+  const m = useMessages();
   const navigation = useNavigation();
   const insets = useSafeAreaInsets();
   const localEnvironments = SHOWCASE_ENABLED
@@ -31,8 +28,18 @@ export function SettingsEnvironmentsRouteScreen() {
   const pinnedEnvironments = localEnvironments.filter((environment) => environment.isPinned);
   const unpinnedEnvironments = localEnvironments.filter((environment) => !environment.isPinned);
   const headerIconColor = useUniwindTheme()["--color-icon"];
-  const openEnvironment = (environmentId: EnvironmentId) => {
-    navigation.navigate("SettingsEnvironmentDetail", { environmentId });
+  const [refreshing, setRefreshing] = useState(false);
+  const refreshPendingRef = useRef(false);
+  const refresh = async () => {
+    if (refreshPendingRef.current) return;
+    refreshPendingRef.current = true;
+    setRefreshing(true);
+    await Promise.all([
+      refreshServerUpdates(),
+      relaySession ? controller.refreshRelayEnvironments() : null,
+    ]);
+    refreshPendingRef.current = false;
+    setRefreshing(false);
   };
   const handleUpdateEnvironment = (
     environmentId: EnvironmentId,
@@ -65,7 +72,7 @@ export function SettingsEnvironmentsRouteScreen() {
           accessibilityLabel: gt`Connect an environment`,
           icon: "plus",
           tintColor: headerIconColor,
-          onPress: () => navigation.navigate("SettingsEnvironmentNew"),
+          onPress: add,
         },
       ]}
     >

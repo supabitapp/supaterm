@@ -13,6 +13,7 @@ import { SymbolView } from "../../../../components/ui/AppSymbol";
 import { AppText as Text } from "../../../../components/ui/AppText";
 import {
   getMobileThemePreviewColors,
+  customMobileThemeId,
   MOBILE_THEME_OPTIONS,
   mobileThemeSupportsAppearance,
   type MobileThemeAppearance,
@@ -24,6 +25,8 @@ import { getMobileUniwindThemeName } from "../../../../lib/mobileThemeRuntime";
 import { cn } from "../../../../lib/cn";
 import { useAppearancePreferences } from "../AppearancePreferencesProvider";
 import { msg, useGT, useMessages } from "gt-react-native";
+import { AddThemeCard, CustomThemeMenu, ThemeEditorSheet } from "../components/CustomThemes";
+import { ThemePreviewPane } from "../components/ThemePreviewPane";
 
 const MODE_LABELS = {
   system: msg({ context: "appearance follows the system" })`System`,
@@ -35,12 +38,12 @@ function ThemeSwatch(props: {
   readonly appearance: MobileThemeAppearance;
   readonly themeId: MobileThemeId;
 }) {
-  const { systemColorPalettes } = useAppearancePreferences();
+  const { systemColorPalettes, customThemes } = useAppearancePreferences();
   const palette = systemColorPalettes?.[props.appearance];
   const colors =
     props.themeId === "material-you" && palette
       ? { canvas: palette.surface, accent: palette.primary, messageAction: palette.tertiary }
-      : getMobileThemePreviewColors(props.themeId, props.appearance);
+      : getMobileThemePreviewColors(props.themeId, props.appearance, customThemes);
   return (
     <View
       className="size-6 justify-center gap-0.5 rounded-md border border-border px-1"

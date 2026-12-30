@@ -18,8 +18,24 @@ import type { Blockquote, Nodes } from "mdast";
 import remarkGfm from "remark-gfm";
 import remarkParse from "remark-parse";
 import { unified } from "unified";
+import { composerModelMentionsToPlainText } from "@supaterm/client-runtime/composer-model-mentions";
 
 import type { MessagesTimelineRow } from "./MessagesTimeline.logic";
+
+export type KnowsModel = (instanceId: string, model: string) => boolean;
+
+interface ModelChips {
+  /** Read on the first mention, so a text without one never asks for the catalog. */
+  readonly catalog: () => KnowsModel;
+  knowsModel?: KnowsModel;
+  /** The last block of a cut text. Text past the cut can still lengthen its last word, or make it a heading, code or a link. */
+  readonly unfinished: Nodes | undefined;
+  /** A `[` came earlier in this block of a cut text. A definition past the cut can make what follows it a link's label. */
+  bracketed?: boolean;
+}
+
+// The elements whose text ChatMarkdown turns into chips, outside code and links.
+const CHIP_PARENTS = new Set(["p", "li", "th", "td"]);
 
 export interface TimelineMinimapItem {
   readonly id: string;
@@ -172,18 +188,26 @@ export function markdownPlainText(
 // The tooltip shows a few lines; bound parsing work for long messages and streaming responses.
 function markdownMinimapPreview(
   markdown: string | null,
+  catalog: (() => KnowsModel) | undefined,
   options?: { escapeHtml?: boolean; singleTilde?: boolean },
 ) {
   if (markdown === null) return null;
-  const compact = markdownPlainText(
-    markdown.slice(0, splitsSurrogatePair(markdown, 1_500) ? 1_499 : 1_500),
-    options,
-  );
+  const end = splitsSurrogatePair(markdown, 1_500) ? 1_499 : 1_500;
+  const tree = markdownTree(renderCodexDirectivesForCopy(markdown.slice(0, end)), options);
+  const unfinished =
+    markdown.length > end
+      ? tree.children.findLast(
+          (child) => child.type === "element" && child.properties.dataFootnotes === undefined,
+        )
+      : undefined;
+  const compact = markdownNodeText(tree, catalog && { catalog, unfinished })
+    .replace(/\s+/g, " ")
+    .trim();
   return compact.length > 0 ? compact : null;
 }
 
 // Quote and chip text is literal, so Markdown sees each as a character the message lacks.
-function userMessagePreview(text: string) {
+function userMessagePreview(text: string, catalog: (() => KnowsModel) | undefined) {
   const hidden = new Map<string, string>();
   let code = 0xe000;
   const hide = (literal: string) => {
@@ -194,19 +218,24 @@ function userMessagePreview(text: string) {
   let markdown = replaceComposerContextReferences(text, (reference) => hide(reference.label));
   for (const { source } of collectAssistantCitations(markdown))
     markdown = markdown.replace(source, () => hide(assistantCitationsToPlainText(source)));
-  const preview = markdownMinimapPreview(markdown, { escapeHtml: true, singleTilde: false });
+  const preview = markdownMinimapPreview(markdown, catalog, {
+    escapeHtml: true,
+    singleTilde: false,
+  });
   const line = preview?.replace(/[\uE000-\uF8FF]/g, (token) => hidden.get(token) ?? token);
   return line ? line.slice(0, splitsSurrogatePair(line, 1_500) ? 1_499 : 1_500) : null;
 }
 
+/** `catalog` gives the models a message shows as chips; a mention of any other stays as written. */
 export function resolveTimelineMinimapPreview(
   item: TimelineMinimapItem | null,
+  catalog?: () => KnowsModel,
 ): TimelineMinimapItem | null {
   return item === null
     ? null
     : {
         ...item,
-        userText: item.userText === null ? null : userMessagePreview(item.userText),
-        assistantText: markdownMinimapPreview(item.assistantText),
+        userText: item.userText === null ? null : userMessagePreview(item.userText, catalog),
+        assistantText: markdownMinimapPreview(item.assistantText, catalog),
       };
 }

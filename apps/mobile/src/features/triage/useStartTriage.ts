@@ -6,11 +6,11 @@ import {
   squashAtomCommandFailure,
 } from "@supaterm/client-runtime/state/runtime";
 import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
-import * as Clipboard from "expo-clipboard";
 import { useRef, useState } from "react";
 
 import { rootNavigationRef } from "../../lib/rootNavigation";
 import { uuidv4 } from "../../lib/uuid";
+import { tryCopyTextWithHaptic } from "../../lib/copyTextWithHaptic";
 import { projectEnvironment } from "../../state/projects";
 import { useAtomCommand } from "../../state/use-atom-command";
 import {

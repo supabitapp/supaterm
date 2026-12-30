@@ -37,6 +37,9 @@ const SETTINGS_SEARCH_TERMS = {
     msg({ context: "settings search keyword" })`devices`,
     msg({ context: "settings search keyword" })`revoke`,
     msg({ context: "settings search keyword" })`permissions`,
+    msg("Shared threads"),
+    msg({ context: "settings search keyword" })`guest link`,
+    msg({ context: "settings search keyword" })`stop sharing`,
   ],
   SettingsAppearance: [
     msg({

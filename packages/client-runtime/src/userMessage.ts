@@ -123,7 +123,10 @@ export function resolveUserMessagePresentation(message: {
     return {
       text: message.text,
       attribution: "automation",
-      scheduledTaskId: message.scheduledTaskId,
+      // The task stayed on the other machine, so there is none here to look up or open.
+      scheduledTaskId: MOVED_MESSAGE_ID.test(message.id ?? "")
+        ? undefined
+        : message.scheduledTaskId,
     };
   }
   const text = splitTriageMessage(message.text)?.text ?? message.text;

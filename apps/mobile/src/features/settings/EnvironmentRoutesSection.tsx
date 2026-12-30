@@ -3,8 +3,6 @@ import { RegistryContext, useAtomValue } from "@effect/atom-react";
 import {
   canRemoveRoute,
   type ConnectionRoute,
-  type ConnectionRouteKind,
-  connectionRouteAddress,
   connectionRouteId,
   connectionRouteKind,
   connectionRouteLabelText,
@@ -21,8 +19,8 @@ import * as Atom from "effect/reactivity/Atom";
 import * as Option from "effect/Option";
 import * as Haptics from "expo-haptics";
 import { useContext, useState } from "react";
-import { Platform, Pressable, View } from "react-native";
-import Reanimated, { ReduceMotion, useAnimatedStyle, withTiming } from "react-native-reanimated";
+import { StyleSheet, useWindowDimensions, View } from "react-native";
+import { useGT, useMessages } from "gt-react-native";
 
 import { type AppSymbolName, SymbolView } from "../../components/ui/AppSymbol";
 import { AppText as Text } from "../../components/ui/AppText";
@@ -31,13 +29,8 @@ import { RowAction } from "../../components/ui/RowActions";
 import { StatusPill } from "../../components/StatusPill";
 import { environmentCatalog } from "../../connection/catalog";
 import { cn } from "../../lib/cn";
-import { environmentPresentations } from "../../state/presentation";
-import { environmentSession } from "../../state/session";
+import { relayEnvironmentDiscovery } from "../../state/relay";
 import { useAtomCommand } from "../../state/use-atom-command";
-import { connectionTone } from "../connection/connectionTone";
-import { ListActionRow as SettingsActionRow } from "../../components/ui/ListActionRow";
-import { SessionPermissions } from "./access/SessionPermissions";
-import { SettingsDragHandle } from "./components/SettingsDragHandle";
 import { SettingsSection } from "./components/SettingsSection";
 import { T, useGT, useMessages } from "gt-react-native";
 
@@ -60,14 +53,16 @@ const ROUTE_ICONS: Record<ConnectionRouteKind, AppSymbolName> = {
  * The ways this device reaches an environment, preferred first. Edit shows
  * drag handles and remove buttons; Add route pairs this machine over another address.
  */
-export function EnvironmentRoutesSection({
-  environmentId,
-  connected,
-  onAddRoute,
-}: {
-  readonly environmentId: EnvironmentId;
-  readonly connected: boolean;
-  readonly onAddRoute: () => void;
+/** The saved routes in the order they are tried. Holding one drags it. */
+export function EnvironmentRoutesSection(props: {
+  readonly presentation: EnvironmentPresentation;
+  readonly active: ConnectionRoute | null;
+  readonly failure: SupervisorConnectionState["lastFailure"];
+  /** The page stands still while a row is dragged. */
+  /** The route being dragged, or null once it was dropped. */
+  readonly onDragging: (routeId: string | null) => void;
+  readonly onOpen: (routeId: string) => void;
+  readonly onAdd: () => void;
 }) {
   const gt = useGT();
   const messages = useMessages();
@@ -88,7 +83,12 @@ export function EnvironmentRoutesSection({
   // One route has no Done button, so edit mode ends with the list that needed it.
   if (editing && saved.length <= 1) setEditing(false);
   const order = shownPending ?? savedIds;
-  const [drag, setDrag] = useState<{ readonly id: string; readonly translation: number } | null>(
+  const byId = new Map(saved.map((route) => [connectionRouteId(route.target), route]));
+  const { fontScale } = useWindowDimensions();
+  // Large text puts a route's state under its name.
+  const lines = fontScale >= 1.5 ? 46 : 24;
+  const rowHeight = Math.max(56, Math.ceil(lines * fontScale) + 32);
+  const [drag, setDrag] = useState<{ readonly place: Place; readonly translation: number } | null>(
     null,
   );
   const [heights, setHeights] = useState<ReadonlyMap<string, number>>(() => new Map());
@@ -102,7 +102,14 @@ export function EnvironmentRoutesSection({
   const activeRouteId =
     connected && Option.isSome(prepared) ? connectionRouteId(prepared.value.target) : null;
 
-  const commit = (next: ReadonlyArray<string>) => {
+  const drop = (place: Place, translation: number, cancelled: boolean) => {
+    if (drag?.place.row.id !== place.row.id) return;
+    setDrag(null);
+    props.onDragging(null);
+    const target = dropIndex(place, translation, rowHeight);
+    if (cancelled || target === place.index) return;
+    const next = order.filter((id) => id !== place.row.id);
+    next.splice(target, 0, place.row.id);
     setPending(next);
     void reorder({ environmentId, routeIds: next }).then((result) => {
       if (result._tag === "Failure") setPending(null);
@@ -225,7 +232,7 @@ export function EnvironmentRoutesSection({
           );
         })}
         {routes.length > 0 ? <ListRowSeparator hasLeading /> : null}
-        <SettingsActionRow icon="plus" label={gt`Add route`} onPress={onAddRoute} />
+        <ListActionRow icon="plus" label={gt`Add route`} onPress={props.onAdd} />
       </SettingsSection>
       <SettingsSection>
         <SessionPermissions

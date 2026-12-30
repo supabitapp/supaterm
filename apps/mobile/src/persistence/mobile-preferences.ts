@@ -41,7 +41,13 @@ import {
   migrateMicrophoneOrder,
   rankBuiltInAboveBluetooth,
 } from "@supaterm/client-runtime/microphone-priority";
-import { MOBILE_THEME_IDS, type MobileThemeId, type MobileThemeMode } from "../lib/mobileTheme";
+import type { ThemeDefinition } from "@supaterm/shared/themePalettes";
+import {
+  isMobileThemeId,
+  readSavedMobileThemes,
+  type MobileThemeId,
+  type MobileThemeMode,
+} from "../lib/mobileTheme";
 import * as MobileDatabase from "./mobile-database";
 import * as MobileSecureStorage from "./mobile-secure-storage";
 import { MobileStorageDecodeError, MobileStorageEncodeError } from "./mobile-storage";
@@ -183,6 +189,9 @@ export interface Preferences {
   readonly terminalFontSize?: number | null;
   readonly codeFontSize?: number | null;
   readonly codeWordBreak?: boolean;
+  readonly diffIgnoreWhitespace?: boolean;
+  readonly diffFilesCollapsed?: boolean;
+  readonly diffColorScheme?: DiffColorScheme;
   readonly usageLimitsShowUsed?: boolean;
   readonly mathRenderingEnabled?: boolean;
   readonly collapsedProjectGroups?: readonly string[];
@@ -334,6 +343,9 @@ function sanitizePreferences(
     terminalFontSize?: number | null;
     codeFontSize?: number | null;
     codeWordBreak?: boolean;
+    diffIgnoreWhitespace?: boolean;
+    diffFilesCollapsed?: boolean;
+    diffColorScheme?: DiffColorScheme;
     usageLimitsShowUsed?: boolean;
     mathRenderingEnabled?: boolean;
     collapsedProjectGroups?: readonly string[];
@@ -457,6 +469,12 @@ function sanitizePreferences(
     preferences.codeFontSize = parsed.codeFontSize;
   }
   if (typeof parsed.codeWordBreak === "boolean") preferences.codeWordBreak = parsed.codeWordBreak;
+  if (typeof parsed.diffIgnoreWhitespace === "boolean")
+    preferences.diffIgnoreWhitespace = parsed.diffIgnoreWhitespace;
+  if (typeof parsed.diffFilesCollapsed === "boolean")
+    preferences.diffFilesCollapsed = parsed.diffFilesCollapsed;
+  if (parsed.diffColorScheme === "red-green" || parsed.diffColorScheme === "blue-orange")
+    preferences.diffColorScheme = parsed.diffColorScheme;
   if (typeof parsed.usageLimitsShowUsed === "boolean")
     preferences.usageLimitsShowUsed = parsed.usageLimitsShowUsed;
   if (typeof parsed.mathRenderingEnabled === "boolean")

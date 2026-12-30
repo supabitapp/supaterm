@@ -200,8 +200,10 @@ vi.mock("../state/composer-attachment-uploads", async () => {
 });
 vi.mock("../state/threads", () => ({ environmentThreadShells: {}, threadEnvironment: {} }));
 vi.mock("../features/threads/useThreadChipIcons", () => ({ useThreadChipIcons: () => new Map() }));
-vi.mock("../state/entities", () => ({
+vi.mock("../features/threads/useLiveThreadLinkLabels", () => ({
   useLiveThreadLinkLabels: (text: string) => text,
+}));
+vi.mock("../state/entities", () => ({
   useEnvironmentPreviewTunnelOff: () => false,
 }));
 vi.mock("../state/peerLinks", () => ({

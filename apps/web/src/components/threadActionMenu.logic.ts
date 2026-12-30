@@ -553,13 +553,7 @@ export function buildThreadActionMenuItems(
         ]
       : []),
     ...(state.branch
-      ? [
-          {
-            id: "new-thread-on-branch" as const,
-            label: resolve(msg`New thread on ${{ branch: state.branch }}`),
-            icon: "message-square-plus",
-          },
-        ]
+      ? [{ ...newThreadOnBranchItem(state.branch, resolve), icon: "message-square-plus" }]
       : []),
     state.isPinned
       ? { id: "unpin" as const, label: resolve(msg("Unpin thread")), icon: "pin-off" }

@@ -21,7 +21,7 @@ export function unknownThreadLinkLabel(
  * text, its written label or a neutral one, except a labeled v1 link, which may open elsewhere.
  */
 export function relabelThreadLinks(
-  markdown: string,
+  markdown: string | ParsedThreadLinks,
   messageEnvironmentId: EnvironmentId,
   title: (ref: ScopedThreadRef) => string | undefined,
   resolve: M = mSource,

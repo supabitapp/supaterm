@@ -7,7 +7,7 @@
     "./diagram": "./src/diagram.ts"
   },
   "scripts": {
-    "test": "vp test run --config ../../vite.config.ts --dir ."
+    "test": "vp test run"
   },
   "dependencies": {
     "pele": "1.13.0"

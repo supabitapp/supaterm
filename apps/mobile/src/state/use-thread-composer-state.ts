@@ -17,7 +17,6 @@ import {
   runStopRequested,
   threadSteersDuringCompaction,
 } from "@supaterm/client-runtime/state/thread-workflows";
-import { resolvePendingHandoff } from "@supaterm/client-runtime/handoff";
 import {
   announcedRun,
   isDetailBehindShell,
@@ -354,13 +353,6 @@ export function useThreadComposerState(input: { readonly workspaceMissing?: bool
     ? resolveThreadModelSelection(serverConfig, selectedThread)
     : null;
   const modelSelection = selectedDraft.modelSelection ?? threadModelSelection;
-  const handoffSelection = isModelSelectionUnavailable(
-    serverConfig,
-    modelSelection,
-    selectedThread?.projectId ?? null,
-  )
-    ? null
-    : modelSelection;
   const providers = serverConfig?.providers;
   const freshContext = threadDraftSettings.freshContext === true;
   const selectPendingHandoff = useMemo(
@@ -1041,7 +1033,6 @@ export function useThreadComposerState(input: { readonly workspaceMissing?: bool
     cancelQueuedRunEdit,
     onRemoveQueuedEditAttachment,
     modelSelection,
-    pendingHandoff,
     canSwitchThreadProvider,
     runtimeMode,
     activeThreadBusy,

@@ -25,22 +25,13 @@ import {
 import type { ServerUpdateOutcome, ServerUpdateTarget } from "../ServerUpdateAction";
 import { type MessageResolver } from "~/i18n/messages";
 
-export interface UpdateEverythingMachine {
-  readonly environmentId: EnvironmentId;
-  readonly label: string;
+export interface UpdateEverythingMachine extends UpdatableMachine {
   readonly serverConfig: {
     readonly environment: ServerConfig["environment"];
     readonly managedPolicy?: ServerConfig["managedPolicy"];
     readonly refusedUpdates?: NonNullable<ServerConfig["refusedUpdates"]>;
   } | null;
-  readonly connected: boolean;
-  /** Why the connection is down, when it says, in the active language. */
-  readonly connectionError?: string | null;
-  /** The saved connection is switched off in Settings, so it never connects. */
-  readonly turnedOff?: boolean;
   readonly hostedByThisApp: boolean;
-  readonly canMaintain: boolean;
-  readonly updateState: ServerUpdateState;
 }
 
 export function collectRestartingMachines(
@@ -63,10 +54,6 @@ export interface SkippedMachine {
   readonly label: string;
   readonly reason: string;
 }
-
-// Desktop servers without the desktop control fd (older apps, WSL backends: wsl.exe cannot pass
-// fds) cannot be updated from here, and their desktop app is not necessarily the stale part.
-const UPDATE_ON_THAT_MACHINE = msg("update Supaterm on that machine");
 
 /** The registry can know a release this app's own check has not found yet. Only a newer release on
  * the app's track raises the version servers move to. */
@@ -106,11 +93,7 @@ export function collectServerUpdateTargets(
     }
     const skip = (reason: string) =>
       skipped.push({ environmentId: machine.environmentId, label: machine.label, reason });
-    const unavailable = unavailableReason(machine, resolve);
-    if (config === null || unavailable !== null) {
-      skip(unavailable ?? resolve(msg("not connected")));
-      continue;
-    }
+    const reason = serverUpdateSkipReason(machine, targetVersion, resolve);
     const selfUpdate = resolveServerSelfUpdateCapability(config);
     const managedDenial = serverUpdatePolicyDenial(
       config.managedPolicy,
@@ -147,7 +130,7 @@ export function collectServerUpdateTargets(
       serverLabel: machine.label,
       selfUpdate,
       installation: config.environment.capabilities.serverInstallation,
-      desktopAppUpdate,
+      desktopAppUpdate: supportsDesktopAppUpdate(config),
       targetVersion,
     });
   }
@@ -293,14 +276,14 @@ export function collectChannelSwitchTargets(
       if (
         !("skip" in move) &&
         move.selfUpdate === "desktop-managed" &&
-        unavailableReason(machine, resolve) === null &&
+        machineUnavailableReason(machine, resolve) === null &&
         managedServerUpdateDenial(config.managedPolicy, release.version, resolve) === undefined
       ) {
         targets.push({ ...target(move.selfUpdate, serverVersion), trackOnly: true });
       }
       continue;
     }
-    const unavailable = unavailableReason(machine, resolve);
+    const unavailable = machineUnavailableReason(machine, resolve);
     if (config === null || serverVersion === undefined || unavailable !== null) {
       skip(unavailable ?? resolve(msg("not connected")));
       continue;

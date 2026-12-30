@@ -1,7 +1,9 @@
 import { resolveTerminalPalette } from "@supaterm/client-runtime/terminal-palette";
 import { ANSI_SLOTS } from "@supaterm/contracts/terminalPalette";
 import { BUILT_IN_THEMES, STANDARD_TERMINAL } from "@supaterm/shared/themePalettes";
+import type { ThemeDefinition } from "@supaterm/shared/themePalettes";
 import {
+  flattenThemeColor,
   getMobileThemeColors,
   getMobileThemeVariables,
   themeColorToNativeColor,
@@ -23,11 +25,16 @@ export interface TerminalTheme {
 export function getMobileTerminalTheme(
   themeId: MobileThemeId,
   scheme: TerminalAppearanceScheme,
+  customThemes?: ReadonlyArray<ThemeDefinition>,
 ): TerminalTheme {
   const paletteId = themeId === "material-you" ? "supaterm" : themeId;
-  const palette = getMobileThemeColors(paletteId, scheme);
-  const colors = getMobileThemeVariables(paletteId, scheme);
-  const background = themeColorToNativeColor(palette.terminalBackground);
+  const palette = getMobileThemeColors(paletteId, scheme, customThemes);
+  const colors = getMobileThemeVariables(paletteId, scheme, customThemes);
+  // The native terminals only read opaque hex, and an added theme can have translucent colors.
+  const background = flattenThemeColor(
+    themeColorToNativeColor(palette.terminalBackground),
+    themeColorToNativeColor(palette.canvas),
+  );
   const theme = BUILT_IN_THEMES.find((candidate) => candidate.id === paletteId);
   const ansi = resolveTerminalPalette(
     palette,
@@ -36,10 +43,13 @@ export function getMobileTerminalTheme(
   return {
     palette: ansi,
     background,
-    foreground: themeColorToNativeColor(palette.terminalForeground),
+    foreground: flattenThemeColor(themeColorToNativeColor(palette.terminalForeground), background),
     mutedForeground: colors["--color-foreground-muted"],
     border: colors["--color-border"],
-    cursorForeground: themeColorToNativeColor(palette.terminalCursor),
+    cursorForeground: flattenThemeColor(
+      themeColorToNativeColor(palette.terminalCursor),
+      background,
+    ),
     cursorBackground: background,
   };
 }

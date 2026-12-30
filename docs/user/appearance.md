@@ -44,6 +44,8 @@ In a theme file, add `terminal` alongside `colors`. Set only the colors you want
 }
 ```
 
+On mobile, choose **Add theme** in **Settings → Appearance** to create a theme, or to add a Supaterm or VS Code theme from a file or copied JSON. It stays on that device. Custom CSS and syntax colors do not apply on mobile.
+
 ### Custom CSS
 
 Open **Custom CSS** in the theme editor for styling beyond palette colors. Custom CSS is saved with the theme and included in exports.

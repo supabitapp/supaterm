@@ -443,6 +443,15 @@ it.effect("prefers an explicit repository and uses context when the repository i
     ]) {
       yield* bitbucket.getRepositoryCloneUrls({ cwd: "/repo", context, repository });
     }
+    for (const repository of [
+      "git@gitlab.com:supabitapp/supaterm.git",
+      "git@bitbucket.org:supabitapp/supaterm/src",
+    ]) {
+      const refused = yield* Effect.flip(
+        bitbucket.getRepositoryCloneUrls({ cwd: "/repo", context, repository }),
+      );
+      assert.strictEqual(refused._tag, "BitbucketRepositoryLocatorError", repository);
+    }
     yield* bitbucket.getDefaultBranch({ cwd: "/repo", context });
 
     assert.deepStrictEqual(

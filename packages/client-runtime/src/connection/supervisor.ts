@@ -51,6 +51,7 @@ import {
   entryWithRoutes,
   relayRouteIdentity,
   routeHttpBaseUrl,
+  signsInThroughConnect,
   usableRoutes,
 } from "./routes.ts";
 const ANSWERED_ROUTE_VALIDITY_NANOS = 10_000_000_000n;
@@ -388,9 +389,6 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
   const target = entry.target;
   const usesRelay = connectionRoutes(entry).some((route) => relayRouteIdentity(route) !== null);
   const setupTimeout = msg`${{ host: target.label }} did not respond during connection setup.`;
-  const setupTimeoutDetail = usesRelay
-    ? translatableDetail(setupTimeout, RELAY_TIMEOUT_HINT)
-    : translatableDetail(setupTimeout);
   yield* annotateTarget(target);
 
   const supervisorScope = yield* Scope.Scope;
@@ -1698,6 +1696,15 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
       } satisfies AttemptOutcome;
     }
     if (establishment._tag === "TimedOut") {
+      // A learned direct route needs Supaterm Connect only to sign in, before its socket opens.
+      const waitedOnConnect =
+        preparing === undefined
+          ? setupProgress.preparedTarget?._tag === "RelayConnectionTarget"
+          : signsInThroughConnect(
+              (yield* currentRoutes).find(
+                (route) => connectionRouteId(route.target) === connectionRouteId(preparing),
+              ),
+            );
       return {
         _tag: "Failure",
         established: false,

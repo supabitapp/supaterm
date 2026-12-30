@@ -323,7 +323,20 @@
     "./thread-jump-hints": "./src/threadJumpHints.ts",
     "./state/saved-drafts": "./src/state/savedDrafts.ts",
     "./state/triage-target": "./src/state/triageTarget.ts",
-    "./review-diff-reuse": "./src/reviewDiffReuse.ts"
+    "./review-diff-reuse": "./src/reviewDiffReuse.ts",
+    "./shared-threads": "./src/sharedThreads.ts",
+    "./whitespace-changes": "./src/whitespaceChanges.ts",
+    "./diff-colors": "./src/diffColors.ts",
+    "./keybinding-issues": "./src/keybindingIssues.ts",
+    "./environment-identity": "./src/environmentIdentity.ts",
+    "./update-servers": "./src/updateServers.ts",
+    "./refresh-providers": "./src/refreshProviders.ts",
+    "./environment-page": "./src/environmentPage.ts",
+    "./environment-editing": "./src/environmentEditing.ts",
+    "./link-form": "./src/linkForm.ts",
+    "./state/thread-links": "./src/state/threadLinks.ts",
+    "./change-request-routes": "./src/changeRequestRoutes.ts",
+    "./theme-editor": "./src/themeEditor.ts"
   },
   "scripts": {
     "test": "vp test run"
@@ -361,7 +374,8 @@
     "remark-parse": "catalog:",
     "three": "0.180.0",
     "unbash": "^5.0.0",
-    "unified": "catalog:"
+    "unified": "catalog:",
+    "diff": "8.0.3"
   },
   "devDependencies": {
     "@effect/vitest": "catalog:",

@@ -13,14 +13,13 @@ import {
   CHATGPT_WORKSPACE_ADMIN_REQUEST,
   CHATGPT_WORKSPACE_USAGE_LIMIT_CODE,
 } from "@supaterm/shared/usageLimits";
-import * as Clipboard from "expo-clipboard";
 import { useState } from "react";
 import { Pressable, View } from "react-native";
 import { tryOpenExternalUrl } from "../../lib/openExternalUrl";
 import { ProviderIcon } from "../../components/ProviderIcon";
 import { AppText as Text } from "../../components/ui/AppText";
 import { useDeadlinePassed, useNowAfter } from "../../lib/clock";
-import { notifyClipboardWriteStart } from "../../lib/clipboardWriteObserver";
+import { tryCopyTextWithHaptic } from "../../lib/copyTextWithHaptic";
 import { threadEnvironment } from "../../state/threads";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { T, useGT, useMessages } from "gt-react-native";
@@ -141,12 +140,11 @@ export function UsageLimitRecoveryCard({
           setError(null);
           setCopied(false);
           setActionPending(true);
-          notifyClipboardWriteStart();
-          void Clipboard.setStringAsync(CHATGPT_WORKSPACE_ADMIN_REQUEST)
-            .then(
-              () => setCopied(true),
-              () => setError(gt`Could not copy the request. Try again.`),
-            )
+          void tryCopyTextWithHaptic(CHATGPT_WORKSPACE_ADMIN_REQUEST, { target: "admin request" })
+            .then((didCopy) => {
+              if (didCopy) setCopied(true);
+              else setError(gt`Could not copy the request. Try again.`);
+            })
             .finally(() => setActionPending(false));
         },
       }

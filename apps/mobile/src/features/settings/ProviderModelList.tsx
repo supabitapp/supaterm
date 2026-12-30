@@ -23,11 +23,10 @@ import {
   View,
   type ViewInstance,
 } from "react-native";
-import { Gesture, GestureDetector } from "react-native-gesture-handler";
-import Reanimated, { ReduceMotion, useAnimatedStyle, withTiming } from "react-native-reanimated";
 
 import { SymbolView } from "../../components/ui/AppSymbol";
 import { AppText as Text } from "../../components/ui/AppText";
+import { HELD_ROW_PRESS, HoldDragRow } from "../../components/ui/HoldDragRow";
 import { ListActionRow } from "../../components/ui/ListActionRow";
 import { LIST_SECTION_RADIUS } from "../../components/ui/ListSection";
 import { useBarOverlap, useSearchListBottomInset } from "../../components/ui/useBarInset";
@@ -44,10 +43,6 @@ type Place = RowPlace<ListedModel>;
 type ListItem =
   | { readonly kind: "title"; readonly key: string; readonly title: string }
   | { readonly kind: "model"; readonly key: string; readonly place: Place };
-
-/** Just before the drag takes over, so that a held row is never pressed as well. */
-const HOLD_MS = 300;
-const LONG_PRESS_MS = HOLD_MS - 50;
 
 /** Scrolls the list while the dragged row is held near its top or bottom edge. */
 function edgeScroller() {
@@ -293,18 +288,20 @@ export function ProviderModelList(props: {
             const { place } = item;
             const { row, count } = place;
             return (
-              <DragRow
+              <HoldDragRow
                 enabled={canHide && !filtering && !row.hidden && count > 1}
                 height={rowHeight}
-                shift={gapShift(place, dragged, drag?.to ?? 0, rowHeight)}
-                dragging={dragged !== null}
-                lifted={place === dragged}
+                offset={gapShift(place, dragged, drag?.to ?? 0, rowHeight)}
+                glides={dragged !== null}
+                hidden={place === dragged}
                 onStart={(view, translation) => start(place, view, translation)}
                 onMove={(translation) => move(place, translation)}
                 onEnd={(translation, cancelled) => end(place, translation, cancelled)}
               >
-                {modelRow(place, canHide && !filtering && !row.hidden, false)}
-              </DragRow>
+                <View className="mx-5 flex-1">
+                  {modelRow(place, canHide && !filtering && !row.hidden, false)}
+                </View>
+              </HoldDragRow>
             );
           }}
         />
@@ -403,8 +400,7 @@ function ModelRow(props: {
     ...(model.isCustom ? [gt({ context: "badge, user-added model" })`custom`] : []),
   ].join(" · ");
   const moves = canMove ? rowMoves(place) : [];
-  // A press that lasted this long was meant as a drag, also when the row never moved.
-  const hold = canMove && count > 1 ? { delayLongPress: LONG_PRESS_MS, onLongPress: () => {} } : {};
+  const hold = canMove && count > 1 ? HELD_ROW_PRESS : {};
   const disabled = model.isCustom ? !props.canEdit : !props.canHide;
   return (
     <View

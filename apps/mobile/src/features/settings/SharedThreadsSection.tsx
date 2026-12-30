@@ -1,30 +1,93 @@
-import { scopeThreadRef } from "@supaterm/client-runtime/environment";
-import { AuthOrchestrationOperateScope } from "@supaterm/contracts/auth";
+import { useAtomValue } from "@effect/atom-react";
+import type { AccessEnvironment } from "@supaterm/client-runtime/access-matrix";
+import { errorDisplayMessage } from "@supaterm/client-runtime/errors";
+import {
+  createSharedThreadsAtom,
+  type SharedThread,
+  sharedThreadDetails,
+  sharedThreadLine,
+  type UnreadSharedThreads,
+} from "@supaterm/client-runtime/shared-threads";
 import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
-import { useGT } from "gt-react-native";
-import { View } from "react-native";
+import { useGT, useMessages } from "gt-react-native";
 
-import { AppText as Text } from "../../components/ui/AppText";
-import { Button } from "../../components/ui/Button";
-import { useEnvironmentServerConfig } from "../../state/entities";
-import { useEnvironmentQuery } from "../../state/query";
+import { type AppSymbolName, SymbolView } from "../../components/ui/AppSymbol";
+import * as Dialog from "../../components/ui/Dialog";
+import { useNowMinuteMs } from "../../lib/clock";
+import { appAtomRegistry } from "../../state/atom-registry";
+import { environmentPresentations } from "../../state/presentation";
 import { serverEnvironment } from "../../state/server";
-import { useEnvironmentScope } from "../../state/session";
+import { environmentSession } from "../../state/session";
 import { useStopGuestSharing } from "../threads/ThreadGuestShareBar";
+import { MatrixListRow } from "./components/EnvironmentMatrix";
 import { SettingsSection } from "./components/SettingsSection";
+import { useSelectWorkspaceDetail } from "../layout/workspace/useSelectWorkspaceDetail";
 
-/** The environment's threads with a guest link that still works, each with the way to end it. */
-export function SharedThreadsSection(props: { readonly environmentId: EnvironmentId }) {
-  const { environmentId } = props;
+const sharedThreadsAtom = createSharedThreadsAtom({
+  presentationsAtom: environmentPresentations.presentationsAtom,
+  sessionStateAtom: environmentSession.sessionStateAtom,
+  guestShares: serverEnvironment.guestShares,
+});
+
+const readAgain = (environmentId: EnvironmentId) =>
+  appAtomRegistry.refresh(serverEnvironment.guestShares({ environmentId, input: {} }));
+
+const RowIcon = (props: { readonly name: AppSymbolName }) => (
+  <SymbolView
+    name={props.name}
+    size={22}
+    tintColorClassName="accent-icon-muted"
+    type="monochrome"
+  />
+);
+
+/** The threads with a guest link that still works, on every environment in view. */
+export function SharedThreadsSection(props: {
+  readonly environments: ReadonlyArray<AccessEnvironment>;
+}) {
   const gt = useGT();
-  const supported =
-    useEnvironmentServerConfig(environmentId)?.environment.capabilities.guestShareList === true;
-  const canOperate = useEnvironmentScope(environmentId, AuthOrchestrationOperateScope);
-  const { data, error, refresh } = useEnvironmentQuery(
-    supported ? serverEnvironment.guestShares({ environmentId, input: {} }) : null,
+  const m = useMessages();
+  const selectDetail = useSelectWorkspaceDetail();
+  const nowMs = useNowMinuteMs();
+  const { environments } = props;
+  const { threads, unread } = useAtomValue(
+    sharedThreadsAtom(environments.map(({ environmentId }) => environmentId)),
   );
-  const { stopSharing, busy } = useStopGuestSharing(refresh);
-  if (error === null && !data?.shares.length) return null;
+  const { stopSharing, busy } = useStopGuestSharing(({ environmentId }) =>
+    readAgain(environmentId),
+  );
+  if (threads.length === 0 && unread.length === 0) return null;
+
+  const open = (thread: SharedThread) => {
+    const { environmentId, threadId, shareId } = thread;
+    Dialog.alert(thread.title, sharedThreadDetails(thread, Date.now(), m), [
+      { text: gt`Close`, style: "cancel" },
+      {
+        text: gt`Open thread`,
+        onPress: () =>
+          selectDetail({
+            name: "Thread",
+            params: { environmentId: String(environmentId), threadId: String(threadId) },
+          }),
+      },
+      ...(thread.canStop
+        ? [
+            {
+              text: gt`Stop sharing`,
+              style: "destructive" as const,
+              onPress: () => stopSharing({ environmentId, threadId }, shareId),
+            },
+          ]
+        : []),
+    ]);
+  };
+  const failed = gt`Couldn't load shared threads`;
+  const explain = ({ environmentId, error }: UnreadSharedThreads) =>
+    Dialog.alert(failed, errorDisplayMessage(error, m) ?? gt`The environment request failed.`, [
+      { text: gt`Close`, style: "cancel" },
+      { text: gt`Try again`, onPress: () => readAgain(environmentId) },
+    ]);
+
   return (
     <SettingsSection title={gt`Shared threads`}>
       {error === null ? null : <Text className="p-4 text-sm text-danger-foreground">{error}</Text>}

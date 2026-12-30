@@ -28,6 +28,8 @@ export function SettingsScreen(
     | "menus"
     | "guardBack"
     | "confirm"
+    | "onClose"
+    | "closeAccessibilityLabel"
   > & {
     readonly children: ReactNode;
     readonly workspaceRoot?: boolean;

@@ -9,6 +9,7 @@ import {
   isUserAuthoredReviewComment,
   resolveReviewCommentSectionTitle,
 } from "@supaterm/shared/reviewCommentFormat";
+import { useDiffColorOverrides } from "../diffs/useDiffColorOverrides";
 import { SelectableMarkdownText } from "../../native/SelectableMarkdownText";
 import { useMarkdownPreviewStyles } from "../files/FileMarkdownPreview";
 import { AppText as Text } from "../../components/ui/AppText";
@@ -121,6 +122,7 @@ export const ReviewCommentCard = memo(function ReviewCommentCard(props: {
       ),
     [addedRows, deletedRows, addedTokens, deletedTokens],
   );
+  const diffColors = useDiffColorOverrides();
   const nativeReviewDiffTheme = useMemo(
     () => createNativeReviewDiffTheme(appearanceScheme, appTheme),
     [appearanceScheme, appTheme],

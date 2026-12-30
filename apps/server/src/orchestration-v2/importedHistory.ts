@@ -5,6 +5,7 @@ import type {
   OrchestrationV2DomainEvent,
   OrchestrationV2TurnItem,
 } from "@supaterm/contracts/orchestrationV2";
+import type { OrchestratorMcpImportedSender } from "@supaterm/contracts/orchestratorMcp";
 import * as DateTime from "effect/DateTime";
 
 export interface ImportedHistoryMessage {
@@ -12,6 +13,8 @@ export interface ImportedHistoryMessage {
   readonly text: string;
   readonly createdAt: string;
   readonly context?: OrchestrationMessageContext | undefined;
+  /** Set on a prompt the user did not type. */
+  readonly sender?: OrchestratorMcpImportedSender | undefined;
 }
 
 /**
@@ -78,9 +81,12 @@ export function importedMessageEvents(input: {
   }
   const context =
     input.message.role === "user" ? importableContext(input.message.context) : undefined;
+  const sender =
+    input.message.role === "user"
+      ? (input.message.sender ?? { createdBy: "user" as const, creationSource: "server" as const })
+      : { createdBy: "agent" as const, creationSource: "server" as const };
   const message: OrchestrationV2ConversationMessage = {
-    createdBy: input.message.role === "user" ? "user" : "agent",
-    creationSource: "server",
+    ...sender,
     id: messageId,
     threadId: input.threadId,
     runId: null,
@@ -97,8 +103,7 @@ export function importedMessageEvents(input: {
     input.message.role === "user"
       ? {
           ...common,
-          createdBy: "user",
-          creationSource: "server",
+          ...sender,
           type: "user_message",
           messageId,
           inputIntent: "turn_start",

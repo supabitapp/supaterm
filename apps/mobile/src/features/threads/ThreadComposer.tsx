@@ -26,7 +26,8 @@ import { useAtomValue } from "@effect/atom-react";
 import { clampFileAttachmentUploadBytes } from "@supaterm/client-runtime/state/attachments";
 import { pastedTextDisposition, replaceTextSelection } from "@supaterm/client-runtime/text-paste";
 import { AuthOrchestrationOperateScope } from "@supaterm/contracts/auth";
-import type { EnvironmentId, MessageId } from "@supaterm/contracts/baseSchemas";
+import type { EnvironmentId, MessageId, RunId } from "@supaterm/contracts/baseSchemas";
+import type { OrchestrationV2PromptSuggestion } from "@supaterm/contracts/orchestrationV2";
 import {
   PROVIDER_SEND_TURN_MAX_ATTACHMENTS,
   PROVIDER_SEND_TURN_MAX_INPUT_CHARS,

@@ -16,7 +16,7 @@
     "./server/CursorSdk": "./src/server/CursorSdk.ts"
   },
   "scripts": {
-    "test": "vp test run --config ../../vite.config.ts --dir ."
+    "test": "vp test run"
   },
   "dependencies": {
     "@cursor/sdk": "1.7.0",

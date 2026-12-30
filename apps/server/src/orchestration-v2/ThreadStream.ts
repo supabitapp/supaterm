@@ -15,6 +15,7 @@ import { omitLocalVisibleTurnItems } from "@supaterm/shared/orchestrationV2Bound
 import { dedupeSnapshotBodies } from "@supaterm/shared/orchestrationV2DedupedBodies";
 
 import { extendsPrefix } from "./assistantStreaming.ts";
+import { streamingTextSource } from "./streamingText.ts";
 import { estimateSerializedBytes } from "./LiveStreamBudget.ts";
 import {
   buildBoundedThreadProjection,
@@ -271,6 +272,14 @@ function sameTurnItemExceptStreamingFields(
   );
 }
 
+/** Whether `next` extends `previous`, without comparing them when both come from one source. */
+function extendsText(next: object, text: string, previous: object, prefix: string): boolean {
+  const source = streamingTextSource(next);
+  return source !== undefined && source === streamingTextSource(previous)
+    ? text.length >= prefix.length
+    : extendsPrefix(text, prefix);
+}
+
 function matchMessageDelta(
   previous: OrchestrationV2ConversationMessage | undefined,
   item: ThreadEventStreamItem & {
@@ -283,7 +292,7 @@ function matchMessageDelta(
     !previous.streaming ||
     previous.id !== next.id ||
     previous.role !== next.role ||
-    !extendsPrefix(next.text, previous.text) ||
+    !extendsText(next, next.text, previous, previous.text) ||
     !sameRecordExcept(previous, next, "text", "updatedAt", "streaming")
   ) {
     return null;

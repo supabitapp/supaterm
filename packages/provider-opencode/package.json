@@ -15,7 +15,7 @@
     "./server/v2/textGeneration": "./src/server/v2/textGeneration.ts"
   },
   "scripts": {
-    "test": "vp test run --config ../../vite.config.ts --dir ."
+    "test": "vp test run"
   },
   "dependencies": {
     "@opencode/client": "2.6.7",

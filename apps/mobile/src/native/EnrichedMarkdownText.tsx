@@ -10,6 +10,7 @@ import {
   type ReactElement,
   type ReactNode,
 } from "react";
+import * as Haptics from "expo-haptics";
 import { Platform, Share, StyleSheet, useWindowDimensions, View } from "react-native";
 import {
   EnrichedMarkdownText,
@@ -35,6 +36,7 @@ import { useRetryingImageSource } from "./useRetryingImageSource";
 import { attachComposerContextClipboard } from "../lib/composerContextClipboard";
 import { notifyClipboardWriteStart } from "../lib/clipboardWriteObserver";
 import { writeCopiedSelectionComposerContext } from "./selectionCopyComposerContext";
+import { canWriteClipboard } from "../lib/clipboardWriteAccess";
 import { copyTextWithHaptic } from "../lib/copyTextWithHaptic";
 import type { HighlightScheme } from "../lib/highlights";
 import {
@@ -358,6 +360,12 @@ export function MobileEnrichedMarkdownText(props: SelectableMarkdownTextProps) {
     () => decodeComposerContextFragment(props.contextClipboardFragment),
     [props.contextClipboardFragment],
   );
+  // The native code block has already tried to write the clipboard when this fires.
+  const onCodeBlockCopy = () => {
+    notifyClipboardWriteStart();
+    if (!canWriteClipboard()) return;
+    void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+  };
   const onSelectionCopy = (event: SelectionCopyEvent) => {
     notifyClipboardWriteStart();
     if (contextClipboardFragment) {
@@ -490,7 +498,7 @@ export function MobileEnrichedMarkdownText(props: SelectableMarkdownTextProps) {
           flavor="github"
           selectable={props.selectable}
           copyLinksAs={contextClipboardFragment ? "markdown" : undefined}
-          onCopyPress={notifyClipboardWriteStart}
+          onCopyPress={onCodeBlockCopy}
           onSelectionCopy={onSelectionCopy}
           selectionMenuConfig={selectionMenuConfig}
           contextMenuItems={contextMenuItems}

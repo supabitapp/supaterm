@@ -1,4 +1,5 @@
 {
-  "platforms": ["apple"],
-  "apple": { "modules": ["SupatermWebSocketModule"] }
+  "platforms": ["apple", "android"],
+  "apple": { "modules": ["SupatermWebSocketModule"] },
+  "android": { "modules": ["expo.modules.supatermwebsocket.SupatermWebSocketModule"] }
 }

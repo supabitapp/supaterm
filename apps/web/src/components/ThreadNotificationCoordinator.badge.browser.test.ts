@@ -1,6 +1,10 @@
 import { WORKING_EXIT_GRACE_MS } from "@supaterm/client-runtime/state/thread-inbox";
 import type { AnyRouter } from "@tanstack/react-router";
 import { EnvironmentId, ThreadId } from "@supaterm/contracts/baseSchemas";
+import type {
+  DesktopThreadNotification,
+  DesktopThreadNotificationEvent,
+} from "@supaterm/contracts/ipc";
 import * as DateTime from "effect/DateTime";
 import * as Option from "effect/Option";
 import * as Atom from "effect/reactivity/Atom";
@@ -83,6 +87,8 @@ vi.mock(import("../state/projects"), async (original) => {
 });
 vi.mock(import("../hooks/useSettings"), async (original) => ({
   ...(await original()),
+  isClientSettingsHydrated: () => true,
+  subscribeClientSettingsHydration: () => () => undefined,
   subscribeClientSettings: ((listener: () => void) => {
     state.settingsListeners.add(listener);
     return () => state.settingsListeners.delete(listener);

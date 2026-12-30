@@ -11,6 +11,7 @@ import { formatDiffCount } from "@supaterm/client-runtime/diff-count";
 import { SymbolView } from "../../../components/ui/AppSymbol";
 import { AppText as Text, AppTextInput as TextInput } from "../../../components/ui/AppText";
 import { cn } from "../../../lib/cn";
+import { useDiffColorOverrides } from "../../diffs/useDiffColorOverrides";
 import { useEnvironmentQuery } from "../../../state/query";
 import {
   gitRepositoryTargetFromRoute,
@@ -47,6 +48,7 @@ const retainedCommitDraftAtom = Atom.make<
 export function GitCommitSheet(props: GitCommitSheetProps) {
   const repository = gitRepositoryTargetFromRoute(props.route.params);
   const gt = useGT();
+  const diffColors = useDiffColorOverrides();
   const navigation = useNavigation();
   const { selectedThread } = useThreadSelection();
   const threadWorktree = useSelectedThreadWorktree();

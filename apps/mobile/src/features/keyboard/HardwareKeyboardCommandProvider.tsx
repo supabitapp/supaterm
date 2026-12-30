@@ -22,10 +22,12 @@ import {
   workspaceHasColumns,
 } from "../layout/workspace/workspace-selection-store";
 import { SupatermKeyboardCommands } from "../../native/SupatermKeyboardCommands";
+import { appAtomRegistry } from "../../state/atom-registry";
 import { useQuietThreadShell } from "../../state/entities";
 import { useEnvironmentScope } from "../../state/session";
 import { uuidv4 } from "../../lib/uuid";
 import { useForkThread } from "../threads/useForkThread";
+import { threadArrangementOpenAtom } from "../../state/thread-order";
 import type { GitActionProgress } from "../../state/use-vcs-action-state";
 import { GitActionProgressOverlay } from "../threads/GitActionProgressOverlay";
 import { startNewTaskAction } from "../threads/start-new-task-action";
@@ -128,6 +130,7 @@ export function HardwareKeyboardCommandProvider({
     const terminalTakesControl = Platform.OS === "android" && onTerminal;
     if (!terminalTakesControl) {
       commands.add("commandPalette");
+      commands.add("arrangeThreads");
       commands.add("threadPicker");
     } else {
       commands.delete("toggleThreadPin");
@@ -190,6 +193,10 @@ export function HardwareKeyboardCommandProvider({
         return;
       }
 
+      if (command === "arrangeThreads") {
+        appAtomRegistry.set(threadArrangementOpenAtom, true);
+        return;
+      }
       if (command === "newTask") {
         const requestId = uuidv4();
         void readStartNewTaskDestination(requestId).then((destination) =>

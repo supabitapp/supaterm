@@ -6,6 +6,15 @@ import { CompactListContext } from "./ListSection";
 import { AppText, type AppTextProps } from "./AppText";
 import { SymbolView, type AppSymbolName } from "./AppSymbol";
 
+export type RowTone = "good" | "danger" | "warning" | "muted";
+
+export const ROW_TONE_CLASS_NAMES = {
+  good: "text-adaptive-emerald-700-300",
+  danger: "text-danger-foreground",
+  warning: "text-warning-foreground",
+  muted: "text-foreground-muted",
+} as const satisfies Record<RowTone, string>;
+
 export const LIST_ROW_PRESSED_CLASS_NAME = "ios:active:bg-foreground/10";
 export const LIST_ROW_PRESSED_WITHOUT_RIPPLE_CLASS_NAME = `${LIST_ROW_PRESSED_CLASS_NAME} android:active:opacity-70`;
 export const LIST_ROW_RIPPLE_CLASS_NAME = "bg-foreground/10";
@@ -16,14 +25,21 @@ export interface ListRowContentProps {
   readonly leading?: ReactNode;
   /** Right before the label, such as a status dot. */
   readonly mark?: ReactNode;
+  /** In place of the icon, for a bigger mark such as a machine's tile. */
+  readonly tile?: ReactNode;
   readonly label: string;
   readonly description?: string;
+  /** The description's color, where it says how something is. */
+  readonly descriptionTone?: RowTone;
   /** Why the row's last action failed, in the failure color. */
   readonly problem?: string | undefined;
   readonly detail?: string;
+  readonly detailTone?: RowTone;
   /** Rich secondary content under the description, such as scores with emphasized values. */
   readonly meta?: ReactNode;
   readonly disabled?: boolean;
+  /** Drawn as disabled while it can still be pressed. */
+  readonly dimmed?: boolean;
   /** Keeps what is under the label to one line, for a row that shows all of it when tapped. */
   readonly oneLine?: boolean;
   readonly labelLines?: number;
@@ -39,10 +55,13 @@ export function ListRowLayout({
   labelAside,
   label,
   description,
+  descriptionTone = "muted",
   problem,
   detail,
+  detailTone = "muted",
   meta,
   disabled,
+  dimmed,
   oneLine,
   labelLines,
   labelEllipsizeMode,
@@ -82,7 +101,9 @@ export function ListRowLayout({
         (description || problem || meta) && (compact ? "min-h-16 py-3" : "min-h-18"),
       )}
     >
-      {icon ? (
+      {tile ? (
+        tile
+      ) : icon ? (
         <View className="size-6 items-center justify-center">
           <SymbolView
             name={icon}
@@ -108,6 +129,7 @@ export function ListRowLayout({
           {mark}
           <AppText
             textRole="body"
+            numberOfLines={oneLine ? 1 : undefined}
             className={cn(
               "shrink",
               disabled
@@ -134,7 +156,7 @@ export function ListRowLayout({
           </AppText>
         ) : null}
         {detail && stackDetail ? (
-          <AppText textRole="footnote" className="text-foreground-muted">
+          <AppText textRole="footnote" className={ROW_TONE_CLASS_NAMES[detailTone]}>
             {detail}
           </AppText>
         ) : null}
@@ -143,7 +165,7 @@ export function ListRowLayout({
       {detail && !stackDetail ? (
         <AppText
           textRole="footnote"
-          className="max-w-[40%] shrink text-right text-foreground-muted"
+          className={cn("max-w-[40%] shrink text-right", ROW_TONE_CLASS_NAMES[detailTone])}
           numberOfLines={compact ? undefined : 1}
           ellipsizeMode="middle"
         >

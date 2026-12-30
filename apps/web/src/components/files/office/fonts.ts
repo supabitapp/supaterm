@@ -5,6 +5,7 @@ import {
   configureFontCdn,
   loadBundledFontBytes,
   resolveBundledFamilyFace,
+  resolveGlyphFallbackFace,
   resolveLastResortFace,
   resolveMetricCompatFace,
   resolveScriptFallbackFace,

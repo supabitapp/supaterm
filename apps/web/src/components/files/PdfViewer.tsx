@@ -20,6 +20,7 @@ import { useOwnerWindow } from "~/lib/ownerWindow";
 import { cn } from "~/lib/utils";
 import { registerCommands } from "~/shortcuts/dispatcher";
 import { observeResize } from "~/lib/observeResize";
+import { useOwnerPixelRatio } from "~/lib/pixelRatio";
 import {
   FileSurfaceAction,
   FileSurfaceFailure,
@@ -82,6 +83,7 @@ function PdfPage(props: {
   document: PDFDocumentProxy;
   index: number;
   width: number;
+  pixelRatio: number;
   query: string;
   onSize: (index: number, ratio: number) => void;
   onError: (error: string) => void;
@@ -95,7 +97,7 @@ function PdfPage(props: {
   const canvas = useRef<HTMLCanvasElement>(null);
   const text = useRef<HTMLDivElement>(null);
   const painted = useRef<PDFDocumentProxy>(null);
-  const { document: pdf, index, width, onSize, onError } = props;
+  const { document: pdf, index, width, pixelRatio, onSize, onError } = props;
   // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- Render the PDF page canvas and text layer, cancelling tasks and releasing pdf.js page resources on cleanup.
   useEffect(() => {
     let cancelled = false;
@@ -186,7 +188,7 @@ function PdfPage(props: {
       // Release operator lists when virtual pages leave the viewport.
       void Promise.allSettled([paint?.promise]).then(() => loadedPage?.cleanup());
     };
-  }, [pdf, index, width, onSize, onError]);
+  }, [pdf, index, width, pixelRatio, onSize, onError]);
   // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- Highlight pdf.js-owned text nodes and observe asynchronous text layer mutations for the current search query.
   useEffect(() => {
     const node = text.current;
@@ -281,6 +283,7 @@ export default function PdfViewer(props: {
   const readMessages = useEffectEvent(() => m);
   const gt = useGT();
   const view = useOwnerWindow();
+  const pagePixelRatio = Math.min(2, useOwnerPixelRatio());
   const [savedPosition] = useState(() =>
     props.positionKey === undefined ? undefined : positions.get(props.positionKey),
   );
@@ -939,6 +942,7 @@ export default function PdfViewer(props: {
                     document={pdf}
                     index={index}
                     width={width}
+                    pixelRatio={pagePixelRatio}
                     query={findError ? "" : query}
                     onSize={onSize}
                     onError={setError}

@@ -391,6 +391,7 @@ patchedDependencies:
   electron-updater@6.8.9: cfc1bddd92eef86bb6feacd443f00dc667fdd8f86f19342ede504284a210e5cd
   expo-audio@58.0.12: 38491381ef69233080adc5853c3dcbb9754d6dc169258e5603c698c3e2c5d837
   expo-camera@58.0.15: 1764985677bc2215652889506d6505cfed4b3d83b706ce69456cf9865c261c1b
+  expo-document-picker@58.0.5: b2fbdb3c261f81a1e292b9dbf514ba1d14c1bf223a51b3c27aee1cf94a211399
   expo-image-manipulator@58.0.16: f287251b6a1a6977d3caf5e65cfb48c4660637f812dbc0ecf2b5e44b46082b66
   expo-modules-core@58.2.4: 664c5922b030643a22ce05bb70f7b24565a100a9fdb3881f8693affbe0ba3d99
   expo-network@58.0.6: dc606dbf27a3cc19e75bc1220d722641c11a4e8b804d98ce38d6c3010cb9cc2d
@@ -406,6 +407,7 @@ patchedDependencies:
   micromark-extension-llm-math@3.1.1-20250610: 31dcb962e9612d03f4623c13c8853c47aa52407ecab2d6c2e1b35dba968b2025
   micromark@4.0.2: 32ec954ba995c4df88b7ae7d27b226b8b0d8cf555a3fb967db47d4e499d5b42a
   node-pty@1.2.0-beta.15: baeeeb71bb6889010408bed607ca71f8699497fc26ca4cc7e0eefd006a806eff
+  playwright-core@1.64.1: bc85ad7690a8ba42eee27ea1d4325b6a5e8909373d83272c12f067f6988c160f
   prosemirror-view@1.45.0: 0fc7b67af17da1d480bf34bfa2e7d26ef1a06d4d91737e150ff65acbb9e9eba4
   react-native-enriched-markdown@1.2.0-supacode.23: 08695fb827aa6cbf67b5765dfcaa0a1f8c02aeff76cf9ecf88b5bce3c39339de
   react-native-gesture-handler@3.5.0: 171379dd378f8f11e9187876dec2116e5cbf5f21cef6576cdde6956518324f98
@@ -414,7 +416,7 @@ patchedDependencies:
   react-native-pdf-jsi@6.2.2: 2e980978f88618be428bd6a0db6d191b9105f18bf78815525012d6ad580dc22c
   react-native-reanimated@4.8.0: db905565fb5bd6f0fa7196d5bc417466556aba0abcd81487e84e8e1d1a2f68f7
   react-native-screens@5.0.0-supacode.64: 5cf23226cd46842640286d732be5d5c250e014ebc40eb25668b90a6a66a691a9
-  react-native-svg@15.16.1: 63f79be1e43f68e6fdbe2e37458ee9cc3b4b46283a186782c1fe23f4984565a4
+  react-native-svg@15.16.1: b2ddbbe662115d4daf4f301473d8dcf1003a01f821c52a68d6ed227f14c15331
   react-native-webview@14.0.1: b2f078f9448c2f001651972fcb81f46867620c246070787329a1e62c7087b16f
   ws@8.23.4: 976c3c879816146ca740869bcbb7221b94f89c126f90ae0580a06561edbf8f55
 
@@ -723,7 +725,7 @@ importers:
         version: 58.0.5(expo@58.1.5)
       expo-document-picker:
         specifier: ~58.0.5
-        version: 58.0.5(expo@58.1.5)
+        version: 58.0.5(patch_hash=b2fbdb3c261f81a1e292b9dbf514ba1d14c1bf223a51b3c27aee1cf94a211399)(expo@58.1.5)
       expo-file-system:
         specifier: ~58.0.18
         version: 58.0.18(expo@58.1.5)(react-native@0.88.2(@babel/core@7.29.7(supports-color@8.1.1))(@react-native/metro-config@0.88.2(@babel/core@7.29.7(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.0)(react@19.3.0)(supports-color@8.1.1))
@@ -837,7 +839,7 @@ importers:
         version: file:apps/mobile/deps/react-native-screens-5.0.0-supacode.64.tgz(patch_hash=5cf23226cd46842640286d732be5d5c250e014ebc40eb25668b90a6a66a691a9)(@types/react@19.3.0)(react-native@0.88.2(@babel/core@7.29.7(supports-color@8.1.1))(@react-native/metro-config@0.88.2(@babel/core@7.29.7(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.0)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0)
       react-native-svg:
         specifier: 15.16.1
-        version: 15.16.1(patch_hash=63f79be1e43f68e6fdbe2e37458ee9cc3b4b46283a186782c1fe23f4984565a4)(@types/react@19.3.0)(react-native@0.88.2(@babel/core@7.29.7(supports-color@8.1.1))(@react-native/metro-config@0.88.2(@babel/core@7.29.7(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.0)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0)
+        version: 15.16.1(patch_hash=b2ddbbe662115d4daf4f301473d8dcf1003a01f821c52a68d6ed227f14c15331)(@types/react@19.3.0)(react-native@0.88.2(@babel/core@7.29.7(supports-color@8.1.1))(@react-native/metro-config@0.88.2(@babel/core@7.29.7(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.0)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0)
       react-native-webview:
         specifier: 14.0.1
         version: 14.0.1(patch_hash=b2f078f9448c2f001651972fcb81f46867620c246070787329a1e62c7087b16f)(@types/react@19.3.0)(react-native@0.88.2(@babel/core@7.29.7(supports-color@8.1.1))(@react-native/metro-config@0.88.2(@babel/core@7.29.7(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.0)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0)
@@ -909,14 +911,14 @@ importers:
         specifier: 0.3.355
         version: 0.3.355(@anthropic-ai/sdk@0.129.0(zod@4.6.7))(@modelcontextprotocol/sdk@1.32.2(supports-color@8.1.1)(zod@4.6.7))(zod@4.6.7)
       '@betteroffice/docx':
-        specifier: 0.7.1
-        version: 0.7.1
+        specifier: 0.8.0
+        version: 0.8.0
       '@betteroffice/pptx':
-        specifier: 0.7.1
-        version: 0.7.1
+        specifier: 0.8.0
+        version: 0.8.0
       '@betteroffice/xlsx':
-        specifier: 0.7.1
-        version: 0.7.1
+        specifier: 0.8.0
+        version: 0.8.0
       '@cursor/sdk':
         specifier: 1.7.0
         version: 1.7.0(patch_hash=423daf2dcc5640434e5d5341b10e59af4a602ddc5bf88dbed55d29a72f4d652d)(zod@4.6.7)
@@ -1045,7 +1047,7 @@ importers:
         version: 1.31.1
       playwright-core:
         specifier: 1.64.1
-        version: 1.64.1
+        version: 1.64.1(patch_hash=bc85ad7690a8ba42eee27ea1d4325b6a5e8909373d83272c12f067f6988c160f)
       proper-lockfile:
         specifier: 4.1.2
         version: 4.1.2
@@ -1147,17 +1149,17 @@ importers:
         specifier: 1.10.0
         version: 1.10.0(patch_hash=bd15b0bc0ff0a6fbef386376a3d1a57c7e76c01ca353c92bd7f3860a8ba8e31f)(@date-fns/tz@1.5.0)(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(date-fns@4.4.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
       '@betteroffice/docx':
-        specifier: 0.7.1
-        version: 0.7.1
+        specifier: 0.8.0
+        version: 0.8.0
       '@betteroffice/fonts':
-        specifier: 0.6.0
-        version: 0.6.0
+        specifier: 0.6.1
+        version: 0.6.1
       '@betteroffice/pptx':
-        specifier: 0.7.1
-        version: 0.7.1
+        specifier: 0.8.0
+        version: 0.8.0
       '@betteroffice/xlsx':
-        specifier: 0.7.1
-        version: 0.7.1
+        specifier: 0.8.0
+        version: 0.8.0
       '@daypicker/react':
         specifier: ^10.0.1
         version: 10.0.1(@types/react@19.3.0)(react@19.3.0)
@@ -1553,6 +1555,9 @@ importers:
       '@zip.js/zip.js':
         specifier: 2.25.0
         version: 2.25.0(patch_hash=cb3596293f7a8a6cfe3fade1ab0be9aa33accc3e96e14c1fc8e17bcd333fdb36)
+      diff:
+        specifier: 8.0.3
+        version: 8.0.3
       effect:
         specifier: 4.2.2
         version: 4.2.2(patch_hash=56284d6ab36bc45823fbb5f078926d462f6a3c6e566c5eeefc6b1808d67156cf)
@@ -2248,6 +2253,9 @@ importers:
 
   packages/shared:
     dependencies:
+      '@lezer/markdown':
+        specifier: 1.8.3
+        version: 1.8.3
       '@noble/curves':
         specifier: 2.2.0
         version: 2.2.0
@@ -2272,9 +2280,6 @@ importers:
       gt-i18n:
         specifier: 12.0.0
         version: 12.0.0(typescript@6.0.3)
-      jsonc-parser:
-        specifier: 'catalog:'
-        version: 3.3.1
       jszip:
         specifier: 'catalog:'
         version: 3.10.1
@@ -2815,7 +2820,7 @@ importers:
         version: 4.2.2(patch_hash=56284d6ab36bc45823fbb5f078926d462f6a3c6e566c5eeefc6b1808d67156cf)
       playwright-core:
         specifier: 1.64.1
-        version: 1.64.1
+        version: 1.64.1(patch_hash=bc85ad7690a8ba42eee27ea1d4325b6a5e8909373d83272c12f067f6988c160f)
       plist:
         specifier: 3.1.0
         version: 3.1.0
@@ -3542,14 +3547,14 @@ packages:
       '@types/react':
         optional: true
 
-  '@betteroffice/docx@0.7.1':
-    resolution: {integrity: sha512-FudlzEIaxTW/4o21+sN7x9t89m1G/yiNzr8Q6SGzI/4sSOwOFxC+/KlpGiMzAzxV0gCsEn1eN7dOFEpmMiE2BA==}
+  '@betteroffice/docx@0.8.0':
+    resolution: {integrity: sha512-TAqTFaitSy7I42t9GCbZANJQ8KPTWM0rJwsHtdwEOhUOzLphRRlXggCLONFvicS4lOZts1pYE9eULlK8Z2tKLg==}
 
-  '@betteroffice/fonts-latin@0.6.0':
-    resolution: {integrity: sha512-UYjd2sZ7ntJLgkD8TPOxjZlzckBImEzl7gHzat+sbOpzveVVSrPyTCM5y9FUGYunQRqcrapdHHWMdHOh3DJcMg==}
+  '@betteroffice/fonts-latin@0.6.1':
+    resolution: {integrity: sha512-/L9qijzwi9l3OOlFbBqLZKCkGiFMY0B6IiRVcELBk6I/qU8fqAAJVrp/+Ppb4RY4GTTouNKBv6Fi3hh+dIDG+g==}
 
-  '@betteroffice/fonts@0.6.0':
-    resolution: {integrity: sha512-BhSo1j8uvR8P8BRhzUVA6mdZVT0YlKeX1dgAvHlH9+5J26QEq/zQJcb3p1RdXY5MNO2edx5RBGK7WIxa3k5P5Q==}
+  '@betteroffice/fonts@0.6.1':
+    resolution: {integrity: sha512-daJwJGq5zL27HvKSzTv6BVbSu1SW0u7TzHvwtDw4RMsXyr/F33BBjWMNuJ04JYrBlhQ6XdHvWX7Y6EDcXhpVKQ==}
     peerDependencies:
       '@betteroffice/fonts-cjk': ^0
       '@betteroffice/fonts-intl': ^0
@@ -3559,11 +3564,11 @@ packages:
       '@betteroffice/fonts-intl':
         optional: true
 
-  '@betteroffice/pptx@0.7.1':
-    resolution: {integrity: sha512-URWRz8+dL4GeuaRkCDX9ptbrZkChP/qFS6X/QjWCxFruA/Xz0eRMuO+/MPltg9Ey2vkqKL5ikN2LaMOb6t9XiQ==}
+  '@betteroffice/pptx@0.8.0':
+    resolution: {integrity: sha512-VP5EPYWsOyfkmoN4jNdPRXbFOqOU3/m5mjTS/6KoNfPwNGGaO/2BUZ8Rt5q/CTXMkFjvCIfR1/g22Tw9SMxO8w==}
 
-  '@betteroffice/xlsx@0.7.1':
-    resolution: {integrity: sha512-S2L6JoYQJ1o6vX0ubgM/a2SDMNwj2FKZ9wiH0VFfkzM948ybiJBQ1zyA2aQaVJ86dPtBMf1vIqAZ+VZZFSQhyQ==}
+  '@betteroffice/xlsx@0.8.0':
+    resolution: {integrity: sha512-zUKvvCgdJnunH3BlDwQOa/GIt31naqHGoqAf6Gh/4/FiTCBIxHyXDM5QW72xl/B52QDDjeOdI4SieTLSgTU+YQ==}
 
   '@blazediff/core@1.10.0':
     resolution: {integrity: sha512-AOQff0zgR7cGsZL+4E7hVkmujoPUpm0J9xzWGWZj5wCjd3gmxESXAPfKyuzs93VdpQNFhHlBhfOjrcZ+XTERtQ==}
@@ -5052,6 +5057,15 @@ packages:
         optional: true
       react-native:
         optional: true
+
+  '@lezer/common@1.5.7':
+    resolution: {integrity: sha512-3+3PN+M/3xSjrlQz8/wBPOl+JYGJ+G37ZszHfnhphFwj41qPUPxsz4WEic3ZyVpL23rX1qefaGqz0lA7jGUqwg==}
+
+  '@lezer/highlight@1.2.5':
+    resolution: {integrity: sha512-O1GMVKgtf5YspFaRzpmqkVgMtIk2HG9uMAbH6wdAIdNh3TVzCsch/+cRi+6l2//UGDKe6NB9BW3cvuR5ezMQ0w==}
+
+  '@lezer/markdown@1.8.3':
+    resolution: {integrity: sha512-rI5BN6IpWmigtUPwvWvFck8/nptMhyYshEKCnyponMu8B+lBlt1d9rMbwHm4ejS+wd1fwd6P7hgAWZirfZ1lYg==}
 
   '@malept/cross-spawn-promise@2.0.0':
     resolution: {integrity: sha512-1DpKU0Z5ThltBwjNySMC14g0CkbyhCaz9FkhxqNsZI6uAPJXFS8cMXlBKo26FJ8ZuW6S9GCMcR9IO5k2X5/9Fg==}
@@ -14819,29 +14833,29 @@ snapshots:
     optionalDependencies:
       '@types/react': 19.3.0
 
-  '@betteroffice/docx@0.7.1':
+  '@betteroffice/docx@0.8.0':
     dependencies:
-      '@betteroffice/fonts': 0.6.0
+      '@betteroffice/fonts': 0.6.1
     transitivePeerDependencies:
       - '@betteroffice/fonts-cjk'
       - '@betteroffice/fonts-intl'
 
-  '@betteroffice/fonts-latin@0.6.0': {}
+  '@betteroffice/fonts-latin@0.6.1': {}
 
-  '@betteroffice/fonts@0.6.0':
+  '@betteroffice/fonts@0.6.1':
     dependencies:
-      '@betteroffice/fonts-latin': 0.6.0
+      '@betteroffice/fonts-latin': 0.6.1
 
-  '@betteroffice/pptx@0.7.1':
+  '@betteroffice/pptx@0.8.0':
     dependencies:
-      '@betteroffice/fonts': 0.6.0
+      '@betteroffice/fonts': 0.6.1
     transitivePeerDependencies:
       - '@betteroffice/fonts-cjk'
       - '@betteroffice/fonts-intl'
 
-  '@betteroffice/xlsx@0.7.1':
+  '@betteroffice/xlsx@0.8.0':
     dependencies:
-      '@betteroffice/fonts': 0.6.0
+      '@betteroffice/fonts': 0.6.1
     transitivePeerDependencies:
       - '@betteroffice/fonts-cjk'
       - '@betteroffice/fonts-intl'
@@ -15034,7 +15048,7 @@ snapshots:
   '@e2e-dev/web@0.15.5(e2e@0.24.0)':
     dependencies:
       e2e: 0.24.0
-      playwright-core: 1.64.1
+      playwright-core: 1.64.1(patch_hash=bc85ad7690a8ba42eee27ea1d4325b6a5e8909373d83272c12f067f6988c160f)
 
   '@earendil-works/pi-agent-core@1.11.0(@modelcontextprotocol/sdk@1.32.2(supports-color@8.1.1)(zod@4.6.7))(@smithy/signature-v4@5.7.6)(google-auth-library@10.9.1(supports-color@8.1.1))(supports-color@8.1.1)(undici@8.14.1)(ws@8.23.4(patch_hash=976c3c879816146ca740869bcbb7221b94f89c126f90ae0580a06561edbf8f55))(zod@4.6.7)':
     dependencies:
@@ -16523,6 +16537,17 @@ snapshots:
     optionalDependencies:
       react-dom: 19.3.0(react@19.3.0)
       react-native: 0.88.2(@babel/core@7.29.7(supports-color@8.1.1))(@react-native/metro-config@0.88.2(@babel/core@7.29.7(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.0)(react@19.3.0)(supports-color@8.1.1)
+
+  '@lezer/common@1.5.7': {}
+
+  '@lezer/highlight@1.2.5':
+    dependencies:
+      '@lezer/common': 1.5.7
+
+  '@lezer/markdown@1.8.3':
+    dependencies:
+      '@lezer/common': 1.5.7
+      '@lezer/highlight': 1.2.5
 
   '@malept/cross-spawn-promise@2.0.0':
     dependencies:
@@ -20606,7 +20631,7 @@ snapshots:
       expo: 58.1.5(b86df3c1071bb0f017daf9d0cb1c4c7b)
       ua-parser-js: 0.7.41
 
-  expo-document-picker@58.0.5(expo@58.1.5):
+  expo-document-picker@58.0.5(patch_hash=b2fbdb3c261f81a1e292b9dbf514ba1d14c1bf223a51b3c27aee1cf94a211399)(expo@58.1.5):
     dependencies:
       expo: 58.1.5(b86df3c1071bb0f017daf9d0cb1c4c7b)
 
@@ -23954,11 +23979,11 @@ snapshots:
       pvutils: 1.1.5
       tslib: 2.8.1
 
-  playwright-core@1.64.1: {}
+  playwright-core@1.64.1(patch_hash=bc85ad7690a8ba42eee27ea1d4325b6a5e8909373d83272c12f067f6988c160f): {}
 
   playwright@1.64.1:
     dependencies:
-      playwright-core: 1.64.1
+      playwright-core: 1.64.1(patch_hash=bc85ad7690a8ba42eee27ea1d4325b6a5e8909373d83272c12f067f6988c160f)
 
   plist@3.1.0:
     dependencies:
@@ -24325,7 +24350,7 @@ snapshots:
       react-native: 0.88.2(@babel/core@7.29.7(supports-color@8.1.1))(@react-native/metro-config@0.88.2(@babel/core@7.29.7(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.0)(react@19.3.0)(supports-color@8.1.1)
       warn-once: 0.1.1
 
-  react-native-svg@15.16.1(patch_hash=63f79be1e43f68e6fdbe2e37458ee9cc3b4b46283a186782c1fe23f4984565a4)(@types/react@19.3.0)(react-native@0.88.2(@babel/core@7.29.7(supports-color@8.1.1))(@react-native/metro-config@0.88.2(@babel/core@7.29.7(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.0)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0):
+  react-native-svg@15.16.1(patch_hash=b2ddbbe662115d4daf4f301473d8dcf1003a01f821c52a68d6ed227f14c15331)(@types/react@19.3.0)(react-native@0.88.2(@babel/core@7.29.7(supports-color@8.1.1))(@react-native/metro-config@0.88.2(@babel/core@7.29.7(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.0)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0):
     dependencies:
       '@types/css-tree': 1.0.7
       '@types/react': 19.3.0

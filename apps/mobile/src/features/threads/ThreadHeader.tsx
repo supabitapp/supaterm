@@ -31,6 +31,7 @@ import {
 } from "./ThreadGitControls";
 import { pinnedMessageCaption, pinnedMessageTitle } from "./pinnedMessageLabels";
 import { useGT, useMessages } from "gt-react-native";
+import { useThreadServersMenu } from "./useThreadServersMenu";
 
 export function ThreadHeader(props: {
   readonly thread?: EnvironmentThreadShell;

@@ -9,7 +9,27 @@ import {
 import * as Dialog from "../../components/ui/Dialog";
 import { useAtom, useAtomValue } from "@effect/atom-react";
 import { useNavigation, type StaticScreenProps } from "@react-navigation/native";
-import { AuthProvidersManageScope, AuthOrchestrationReadScope } from "@supaterm/contracts/auth";
+import {
+  connectionErrorText,
+  connectionRouteId,
+  connectionRoutes,
+  type EnvironmentPresentation,
+  hostFreezeNotice,
+} from "@supaterm/client-runtime/connection";
+import {
+  environmentDraftAtom,
+  renamingAtom,
+  savingNameAtom,
+} from "@supaterm/client-runtime/environment-editing";
+import { environmentNameToSave } from "@supaterm/client-runtime/environment-identity";
+import {
+  ENVIRONMENT_ACTIONS,
+  type EnvironmentNote,
+  environmentPageActions,
+} from "@supaterm/client-runtime/environment-page";
+import { offersLinkedEnvironments } from "@supaterm/client-runtime/link-request";
+import { firstSentence } from "@supaterm/client-runtime/provider-page-text";
+import { AuthAccessReadScope } from "@supaterm/contracts/auth";
 import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
 import type { ServerProvider } from "@supaterm/contracts/server";
 import { managedUpdatesDenial } from "@supaterm/client-runtime/contract-labels";
@@ -22,14 +42,19 @@ import { useRef, useState } from "react";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AppText as Text } from "../../components/ui/AppText";
 import { ListRowLayout } from "../../components/ui/ListRowLayout";
-import { ProviderIcon } from "../../components/ProviderIcon";
+import * as Dialog from "../../components/ui/Dialog";
+import { ListActionRow } from "../../components/ui/ListActionRow";
+import { ListRow } from "../../components/ui/ListRow";
+import { ListRowLayout } from "../../components/ui/ListRowLayout";
 import { RowAction } from "../../components/ui/RowActions";
 import { ScreenScrollView } from "../../components/ui/ScreenScrollView";
+import { copyTextWithHaptic } from "../../lib/copyTextWithHaptic";
+import { tryOpenExternalUrl } from "../../lib/openExternalUrl";
 import { appAtomRegistry } from "../../state/atom-registry";
+import { peerLinkEnvironment } from "../../state/peerLinks";
 import { environmentPresentations } from "../../state/presentation";
-import { serverEnvironment } from "../../state/server";
-import { environmentSession, useEnvironmentScope, readEnvironmentScope } from "../../state/session";
-import { useAtomCommand } from "../../state/use-atom-command";
+import { useEnvironmentQuery } from "../../state/query";
+import { useEnvironmentScope } from "../../state/session";
 import { useRemoteConnections } from "../../state/use-remote-environment-registry";
 import { EnvironmentConnectionSection } from "./EnvironmentConnectionSection";
 import { EnvironmentRoutesSection } from "./EnvironmentRoutesSection";
@@ -42,34 +67,63 @@ import { SettingsNote } from "./components/SettingsNote";
 import { SettingsScreen } from "./components/SettingsScreen";
 import { SettingsSection } from "./components/SettingsSection";
 import {
-  canMaintainEnvironment,
-  canUpdateEnvironmentProvider,
-  supportsEnvironmentUpdate,
-} from "./environment-maintenance";
-import { environmentReleaseCheckAtom, releaseCheckValue } from "./environmentUpdateCheck";
+  useEnvironmentAccess,
+  useEnvironmentActions,
+  useEnvironmentMcpUrl,
+  useSaveEnvironmentIdentity,
+} from "./environmentActions";
+import { EnvironmentHeader } from "./EnvironmentHeader";
+import { EnvironmentIconPicker } from "./EnvironmentIconPicker";
+import { EnvironmentRoutesSection } from "./EnvironmentRoutesSection";
+import { useEnvironmentUpdate } from "./useEnvironmentUpdate";
 import { T, useGT, useMessages, Var } from "gt-react-native";
 import { isProviderCheckPending } from "@supaterm/client-runtime/state/provider-instance-display";
 
+/** One saved environment: the machine on top, then only what belongs to it. */
 export function SettingsEnvironmentDetailRouteScreen({
   route,
-}: StaticScreenProps<{
-  readonly environmentId: EnvironmentId;
-}>) {
-  return (
-    <EnvironmentDetail
-      key={route.params.environmentId}
-      environmentId={route.params.environmentId}
-    />
-  );
+}: StaticScreenProps<{ readonly environmentId: EnvironmentId }>) {
+  const { environmentId } = route.params;
+  const presentation = useAtomValue(environmentPresentations.presentationAtom(environmentId));
+  if (presentation === null) {
+    return (
+      <SettingsScreen title="">
+        <Text className="p-5 text-base text-foreground-muted">
+          <T>This environment is no longer saved on this device.</T>
+        </Text>
+      </SettingsScreen>
+    );
+  }
+  return <Environment key={environmentId} presentation={presentation} />;
 }
-function EnvironmentDetail({ environmentId }: { readonly environmentId: EnvironmentId }) {
+function Environment({ presentation }: { readonly presentation: EnvironmentPresentation }) {
   const gt = useGT();
-  const messages = useMessages();
+  const m = useMessages();
   const insets = useSafeAreaInsets();
   const navigation = useNavigation();
   const connections = useRemoteConnections();
-  const environment = connections.connectedEnvironments.find(
-    (entry) => entry.environmentId === environmentId,
+  const showReason = useReasonAlert();
+  const runAction = useEnvironmentActions();
+  const saveIdentity = useSaveEnvironmentIdentity();
+  const { entry, connection, serverConfig } = presentation;
+  const { environmentId, label } = entry.target;
+  const outdated = entry.serverUpdateRequired === true;
+  const access = useEnvironmentAccess(environmentId, presentation);
+  const { connected } = access;
+  const { state, diagnosis } = useConnectionDiagnosis(environmentId, presentation);
+  const mcpUrl = useEnvironmentMcpUrl(presentation, connected);
+  const {
+    view: update,
+    check,
+    install,
+  } = useEnvironmentUpdate({ environmentId, label, connected, outdated });
+
+  const renaming = useAtomValue(renamingAtom(environmentId)) && access.canRename;
+  const saving = useAtomValue(savingNameAtom(environmentId));
+  const pageRef = useRef<ViewInstance>(null);
+  const [draggedRoute, setDraggedRoute] = useState<string | null>(null);
+  const dragging = connectionRoutes(entry).some(
+    ({ target }) => connectionRouteId(target) === draggedRoute,
   );
   const config = useAtomValue(serverEnvironment.configValueAtom(environmentId));
   const session = useAtomValue(environmentSession.sessionStateValueAtom(environmentId));
@@ -129,28 +183,31 @@ function EnvironmentDetail({ environmentId }: { readonly environmentId: Environm
       : refusal !== null
         ? splitMoreInfoLink(refusal)
         : null;
-  async function run(label: string, action: () => Promise<void>) {
-    if (pendingRef.current) return;
-    pendingRef.current = true;
-    setPending(label);
-    setError(null);
-    setNotice(null);
-    const result = await settlePromise(action);
-    pendingRef.current = false;
-    setPending(null);
-    reportFailure(result);
-  }
+  const showDetails = (title: string, reason: string, traceId: string | null) =>
+    Dialog.alert(title, traceId === null ? reason : `${reason}\n\n${gt`Trace ID:`} ${traceId}`, [
+      { text: gt`Close`, style: "cancel" },
+      ...(traceId === null
+        ? []
+        : [
+            {
+              text: gt`Copy trace ID`,
+              onPress: () => copyTextWithHaptic(traceId, { target: "connection-trace-id" }),
+            },
+          ]),
+    ]);
 
-  function reportFailure(result: Awaited<ReturnType<typeof settlePromise>>) {
-    if (AsyncResult.isFailure(result)) {
-      const cause = squashAtomCommandFailure(result);
-      setError(
-        cause instanceof Error
-          ? (errorDisplayMessage(cause, messages) ?? cause.message)
-          : gt`The action could not be completed. Try again.`,
-      );
-    }
-  }
+  const canReadLinks = useEnvironmentScope(environmentId, AuthAccessReadScope);
+  const offersLinks = canReadLinks && offersLinkedEnvironments(serverConfig);
+  const { offer } = update;
+  const pressOffer = () => {
+    if (offer === null) return;
+    const { targetVersion, problem } = offer;
+    if (offer.kind === "install" && targetVersion !== null) {
+      if (problem === null) install(targetVersion);
+      else showReason(gt`Not updated`, problem, () => install(targetVersion));
+    } else if (problem !== null) showReason(offer.title, problem, check);
+    else check?.();
+  };
   function requestServerUpdate() {
     const targetVersion = checkedRelease?.targetVersion;
     if (disabled || !targetVersion || !capabilities || !supportsEnvironmentUpdate(capabilities))
@@ -227,7 +284,23 @@ function EnvironmentDetail({ environmentId }: { readonly environmentId: Environm
     });
   }
   return (
-    <SettingsScreen title={environment?.environmentLabel ?? gt`Environment`}>
+    <SettingsScreen
+      title=""
+      {...(!renaming
+        ? {
+            menus: [
+              { title: gt`Environment actions`, icon: "ellipsis" as const, items: menuItems },
+            ],
+          }
+        : {
+            onClose: () => {
+              Keyboard.dismiss();
+              appAtomRegistry.set(environmentDraftAtom(environmentId, "name"), null);
+            },
+            closeAccessibilityLabel: gt`Cancel`,
+            confirm: { label: gt`Save`, loading: saving, onPress: () => void saveName() },
+          })}
+    >
       <ScreenScrollView
         contentInsetAdjustmentBehavior="automatic"
         showsVerticalScrollIndicator={false}
@@ -269,7 +342,7 @@ function EnvironmentDetail({ environmentId }: { readonly environmentId: Environm
             {outdated ? (
               <OutdatedServerUpdateSection
                 environmentId={environmentId}
-                label={environment.environmentLabel}
+                onOpen={() => navigation.navigate("SettingsLinkedEnvironments", { environmentId })}
                 updatesDenial={updatesDenial}
               />
             ) : !connected ? (
@@ -560,6 +633,64 @@ function EnvironmentDetail({ environmentId }: { readonly environmentId: Environm
           </>
         )}
       </ScreenScrollView>
+      <EnvironmentIconPicker
+        environmentId={environmentId}
+        selected={resolveEnvironmentMachineKind(serverConfig)}
+        allowed={access.canChangeIcon}
+        onPick={pickIcon}
+        pageRef={pageRef}
+      />
     </SettingsScreen>
+  );
+}
+
+function LinkedEnvironmentsRow(props: {
+  readonly environmentId: EnvironmentId;
+  readonly onOpen: () => void;
+}) {
+  const gt = useGT();
+  const { environmentId } = props;
+  // The names, since a full list makes the environment ask every linked machine whether it answers.
+  const { data } = useEnvironmentQuery(peerLinkEnvironment.names({ environmentId, input: {} }));
+  const count = data?.links.length;
+  return (
+    <ListRow
+      icon="link"
+      label={gt`Linked environments`}
+      oneLine
+      // Expired links have no name here, so without any name there can still be links to renew.
+      detail={count === undefined || count === 0 ? "" : String(count)}
+      onPress={props.onOpen}
+    />
+  );
+}
+
+function VersionRow(props: {
+  readonly version: string;
+  readonly note: EnvironmentNote | null;
+  readonly onCheck: (() => void) | undefined;
+}) {
+  const gt = useGT();
+  const { note, onCheck, version } = props;
+  if (note === null) {
+    return <ListRowLayout icon="cube" label="Supaterm" detail={version} oneLine />;
+  }
+  const { link } = note;
+  return (
+    <ListRow
+      icon="cube"
+      label="Supaterm"
+      detail={version}
+      oneLine
+      onPress={() =>
+        Dialog.alert(note.title, note.text, [
+          { text: gt`Close`, style: "cancel" },
+          ...(link === undefined
+            ? []
+            : [{ text: link.title, onPress: () => void tryOpenExternalUrl(link.url) }]),
+          ...(onCheck === undefined ? [] : [{ text: gt`Check again`, onPress: onCheck }]),
+        ])
+      }
+    />
   );
 }

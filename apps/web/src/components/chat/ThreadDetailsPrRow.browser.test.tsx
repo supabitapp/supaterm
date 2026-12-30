@@ -354,12 +354,12 @@ it.each([
   state.projects = [scratchProject, repositoryProject, repositoryClone];
   state.projectMergeMethods = { scratch: "squash", repository: "rebase", clone: "merge" };
   useUiStateStore.getState().setPullRequestMergeMethod("squash");
-  state.pullRequests = [
+  const links = (repo: string) => [
     {
       host: "github.com",
-      repository,
+      repository: repo,
       number: 1,
-      url: `https://github.com/${repository}/pull/1`,
+      url: `https://github.com/${repo}/pull/1`,
       source: "manual",
       linkedAt: "2026-10-30T00:00:00.000Z",
       snapshot: null,

@@ -48,6 +48,7 @@ import {
   routesAt,
   sendsTokenInClear,
   sshTargetKey,
+  typedAddressRoute,
 } from "./routes.ts";
 import { leaseRelayOrigin } from "../relay/gateway.ts";
 import { reachPairingServer } from "./pairing.ts";

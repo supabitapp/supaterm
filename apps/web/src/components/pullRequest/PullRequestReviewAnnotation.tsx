@@ -32,7 +32,7 @@ import {
 import { Button } from "../ui/button";
 import { toastManager } from "../ui/toast";
 import { PullRequestEditButton } from "./PullRequestEditButton";
-import { isCommentSubmitShortcut } from "../diffs/commentSubmitShortcut";
+import { isCommentCancelShortcut, isCommentSubmitShortcut } from "../diffs/commentSubmitShortcut";
 import {
   editPullRequestThreadComment,
   mergePullRequestThreadComments,
@@ -161,7 +161,7 @@ export function PendingReviewCommentCard({
         </Button>
       </div>
       <p
-        className="mt-2 whitespace-pre-wrap leading-relaxed"
+        className="mt-2 wrap-anywhere whitespace-pre-wrap leading-relaxed"
         dir={markdownProseDirection(comment.body)}
       >
         {comment.body}

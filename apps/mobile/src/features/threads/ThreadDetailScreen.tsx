@@ -46,7 +46,6 @@ import type { ComposerTextPaste } from "../../native/SupatermComposerEditor.type
 import { type EnvironmentConnectionPhase } from "@supaterm/client-runtime/connection";
 import type { ThreadStructureVisibleTurnItem } from "@supaterm/client-runtime/state/models";
 import type { EnvironmentThreadShell } from "@supaterm/client-runtime/state/shell";
-import type { HandoffEndpoints } from "@supaterm/client-runtime/handoff";
 import { cutOffRun } from "@supaterm/client-runtime/state/thread-history-merge";
 import { queuedRunEditBlockedReason } from "@supaterm/client-runtime/queued-run-edit";
 import {
@@ -74,6 +73,7 @@ import type { RepositoryIdentity, ScopedThreadRef } from "@supaterm/contracts/en
 import type { ModelSelection } from "@supaterm/contracts/modelSelection";
 import {
   isProviderNativeSubagentThread,
+  type OrchestrationV2PromptSuggestion,
   type OrchestrationV2ProviderSession,
 } from "@supaterm/contracts/orchestrationV2";
 import type { UsageLimitsReport } from "@supaterm/contracts/providerUsageLimits";
@@ -301,7 +301,6 @@ export interface ThreadDetailScreenProps {
   readonly onDismissFeedback: (id: MessageId) => void;
   readonly pendingCreationMessage?: QueuedThreadMessage | null;
   readonly selectedThreadFeed?: ReadonlyArray<ThreadFeedEntry>;
-  readonly pendingHandoff?: HandoffEndpoints | null;
   readonly activityRun: ThreadFeedLatestRun | null;
   readonly activeWorkStartedAt: string | null;
   readonly runlessWorkActive?: boolean;

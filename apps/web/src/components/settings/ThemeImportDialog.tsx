@@ -1,4 +1,5 @@
 import { DownloadIcon, PlusIcon } from "@supaterm/icons";
+import { copyOfInstalledTheme, MAX_THEME_FILE_BYTES } from "@supaterm/client-runtime/theme-editor";
 import type { ChangeEvent, DragEvent, UIEvent } from "react";
 import { settlePromise } from "@supaterm/client-runtime/state/runtime";
 import { useEffect, useRef, useState } from "react";
@@ -8,21 +9,15 @@ import {
   getCustomThemes,
   installCustomTheme,
   removeCustomTheme,
-  renameTheme,
-  themeIdFromName,
   updateCustomTheme,
   withInstalledThemeId,
   type ThemeDefinition,
 } from "../../themePalette";
 import {
-  humanizeThemeName,
-  numberedThemeName,
   pairVsCodeThemes,
   parseThemeImport,
   resolveThemeLabelCollisions,
-  truncateThemeName,
 } from "@supaterm/shared/vscodeThemeImport";
-import { isReservedThemeId } from "@supaterm/shared/themeFile";
 import { Alert } from "../ui/alert";
 import { Button } from "../ui/button";
 import {
@@ -35,13 +30,6 @@ import {
 } from "../ui/dialog";
 import { ThemeSearchSection } from "./ThemeSearchSection";
 import { T, useGT, msg, type M, useMessages } from "gt-react";
-
-/**
- * The guard runs on the size before the bytes are ever read: a large file
- * would otherwise be pulled into memory, highlighted, and rendered, which
- * locks the UI for as long as that takes.
- */
-const MAX_THEME_FILE_BYTES = 256 * 1024;
 
 /** Highlighting rebuilds the whole markup on every keystroke, so oversized
  *  pastes fall back to plain text instead of freezing the editor. */
@@ -396,10 +384,7 @@ function ThemeImportBody({
     if (!conflicts) return;
     const resolved: ThemeDefinition[] = [];
     const failures: string[] = [];
-    const preferredName =
-      conflicts.length === 1 && conflictFileName
-        ? humanizeThemeName(conflictFileName.replace(/\.[^.]+$/, ""))
-        : null;
+    const copyFileName = conflicts.length === 1 ? conflictFileName : null;
     for (const theme of conflicts) {
       try {
         const existingTheme =
@@ -412,7 +397,7 @@ function ThemeImportBody({
         resolved.push(
           mode === "update"
             ? updateCustomTheme(themeToUpdate)
-            : installCustomTheme(versionedCopy(theme, preferredName)),
+            : installCustomTheme(copyOfInstalledTheme(theme, getCustomThemes(), copyFileName)),
         );
       } catch (cause) {
         failures.push(`${theme.label}: ${cause instanceof Error ? cause.message : "failed"}`);

@@ -57,7 +57,8 @@ import * as ProjectionStore from "./ProjectionStore.ts";
 import { QUIET_AFTER_MS, QUIET_SYNC_INTERVAL_MS } from "./PullRequestSyncReactor.ts";
 
 type DonePullRequest = Pick<ThreadPullRequestSnapshot, "state" | "closedAt" | "mergedAt"> & {
-  readonly explicitlyLinkedKey?: string;
+  readonly key?: string;
+  readonly explicitlyLinked?: boolean;
 };
 
 const DAY_MS = 24 * 60 * 60 * 1_000;
@@ -122,9 +123,11 @@ const branchDoneResult = <E, R>(
   if (pullRequest === null || pullRequest.state === "open") return Effect.succeed(pullRequest);
   const key = branchPullRequestKey(pullRequest);
   if (key === null) return Effect.succeed(pullRequest);
-  return Effect.map(explicitlyLinked, (linked) =>
-    linked.has(key) ? { ...pullRequest, explicitlyLinkedKey: key } : pullRequest,
-  );
+  return Effect.map(explicitlyLinked, (linked) => ({
+    ...pullRequest,
+    key,
+    explicitlyLinked: linked.has(key),
+  }));
 };
 
 type DonePullRequestLink = NonNullable<
@@ -163,6 +166,8 @@ function threadOwnsPullRequest(
     link.source === "created" ||
     link.source === "manual" ||
     link.reviewTarget === true ||
+    (link.snapshot?.state === "merged" &&
+      thread.settleOnMerge?.[threadPullRequestKeyOf(link)] === true) ||
     (branch != null && threadPullRequestKeysEqual(link, branch));
 }
 
@@ -178,9 +183,10 @@ function latestOwnedPullRequest(
     : resolveThreadPullRequestChains(links).flatMap(({ layers }) =>
         layers.some(owns) ? layers : [],
       );
-  return candidates.reduce((current, candidate) =>
+  const latest = candidates.reduce((current, candidate) =>
     linkTerminalAtMs(candidate) > linkTerminalAtMs(current) ? candidate : current,
-  ).snapshot;
+  );
+  return latest.snapshot && { ...latest.snapshot, key: threadPullRequestKeyOf(latest) };
 }
 
 function needsPullRequestLookup(thread: ProjectionStore.ProjectionDoneCandidate): boolean {
@@ -230,13 +236,16 @@ export function threadHasQueuedTurnStart(
 function pullRequestMarksDone(
   thread: Pick<
     ProjectionStore.ProjectionDoneCandidate,
-    "createdAt" | "latestResumingMessageAt" | "doneOverride" | "snoozedAt"
+    "createdAt" | "latestResumingMessageAt" | "doneOverride" | "snoozedAt" | "settleOnMerge"
   >,
   pullRequest: DonePullRequest,
   autoMarkDoneOnMerge: boolean,
 ): boolean {
-  if (pullRequest.state !== "closed" && (pullRequest.state !== "merged" || !autoMarkDoneOnMerge)) {
-    return false;
+  if (pullRequest.state === "open") return false;
+  if (pullRequest.state === "merged") {
+    if (!autoMarkDoneOnMerge) return false;
+    if (pullRequest.key !== undefined && thread.settleOnMerge?.[pullRequest.key] === false)
+      return false;
   }
   const terminalAt = pullRequest.state === "merged" ? pullRequest.mergedAt : pullRequest.closedAt;
   if (terminalAt == null) return false;
@@ -312,10 +321,10 @@ export function resolveAutoMarkDoneAt(input: {
   let pullRequest = input.pullRequest;
   let savedLinks = thread.pullRequests ?? [];
   let branchLink: DonePullRequestLink | undefined;
-  if (pullRequest?.explicitlyLinkedKey !== undefined) {
+  if (pullRequest?.explicitlyLinked) {
     // Threads share a branch lookup, not its ownership. Use the lookup's terminal
     // time before filtering late links: the saved snapshot may not have it yet.
-    const key = pullRequest.explicitlyLinkedKey;
+    const key = pullRequest.key;
     const index = savedLinks.findIndex((link) => threadPullRequestKeyOf(link) === key);
     const link = savedLinks[index];
     if (!link?.snapshot || link.snapshot.state === "open") return null;
@@ -754,6 +763,7 @@ export const make = Effect.gen(function* () {
           quietOpenReadAt.set(readKey, nowMs);
         }
         const terminal = {
+          key: threadPullRequestKeyOf(legacyThreadPullRequestKey(reference)),
           state: summary.state,
           closedAt: summary.closedAt ?? null,
           mergedAt: summary.mergedAt ?? null,

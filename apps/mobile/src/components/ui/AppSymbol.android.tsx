@@ -1,5 +1,6 @@
 import * as IconNodes from "@supaterm/icons/nodes";
 import type { IconNode } from "@supaterm/icons/nodes";
+import IconPower from "@tabler/icons-react-native/IconPower";
 import type { AndroidSymbol, SFSymbol, SymbolViewProps } from "expo-symbols";
 import { withUniwind } from "uniwind";
 import { NodeIcon } from "./NodeIcon";

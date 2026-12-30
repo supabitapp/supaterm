@@ -1510,7 +1510,7 @@ const ThreadWorkLogRow = function ThreadWorkLogRow(
               <WorkLogLabel
                 tone={isUsageLimit ? "warning" : iconIsDestructive ? "danger" : "default"}
                 ellipsizeMode={"path" in display ? "middle" : "tail"}
-                wrap={expandedRetry}
+                wrap={expandedRetry || notifiedSubagentThreadId !== undefined}
               >
                 {displayText}
               </WorkLogLabel>

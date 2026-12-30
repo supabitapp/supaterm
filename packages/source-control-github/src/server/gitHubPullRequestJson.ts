@@ -209,6 +209,7 @@ interface CheckFields {
   readonly isRequired?: boolean | null | undefined;
   readonly checkSuite?: { readonly app: { readonly databaseId: number | null } | null };
   readonly placeholder?: boolean;
+  readonly unreported?: boolean;
 }
 
 /** Where a connection carries on from, which is what every paged read follows. */
@@ -899,6 +900,7 @@ function missingRequiredChecks(
     name,
     state: "EXPECTED",
     isRequired: true,
+    unreported: true,
     description: "Waiting for this required check to report a status.",
   }));
 }

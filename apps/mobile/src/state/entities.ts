@@ -6,7 +6,7 @@ import type {
   EnvironmentProject,
   EnvironmentThreadShell,
 } from "@supaterm/client-runtime/state/shell";
-import { EnvironmentId, ThreadId } from "@supaterm/contracts/baseSchemas";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
 import type { ScopedProjectRef, ScopedThreadRef } from "@supaterm/contracts/environment";
 import { allowsPreviewTunnel } from "@supaterm/contracts/managedPolicy";
 import type { ServerConfig } from "@supaterm/contracts/server";
@@ -14,9 +14,7 @@ import { scopeThreadRef } from "@supaterm/client-runtime/environment";
 import { quietThreadShellList } from "@supaterm/client-runtime/state/threads";
 import {
   guessThreadLinkRef,
-  hasThreadLinks,
   threadLinkCandidates,
-  threadLinkRefs,
   type ThreadLink,
 } from "@supaterm/shared/threadLinks";
 import * as Schema from "effect/Schema";

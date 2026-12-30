@@ -2,6 +2,7 @@ import { useMemo, useRef, useState } from "react";
 import type { NativeSyntheticEvent } from "react-native";
 
 import { createNativeReviewDiffTheme, type NativeReviewDiffData } from "./nativeReviewDiffAdapter";
+import { useDiffColorOverrides } from "../diffs/useDiffColorOverrides";
 import { useAppearanceCodeSurface } from "../settings/appearance/useAppearanceCodeSurface";
 import { useAppearancePreferences } from "../settings/appearance/AppearancePreferencesProvider";
 import { useNativeReviewDiffHighlighting } from "./useNativeReviewDiffHighlighting";
@@ -37,6 +38,7 @@ export function useNativeReviewDiffBridge(input: {
     () => new Set(),
   );
 
+  const diffColors = useDiffColorOverrides();
   const theme = useMemo(() => createNativeReviewDiffTheme(scheme, appTheme), [appTheme, scheme]);
   const collapsedFileIdsSet = useMemo(() => new Set(collapsedFileIds), [collapsedFileIds]);
   const rowsJson = useMemo(() => JSON.stringify(data.rows), [data.rows]);

@@ -16,7 +16,7 @@ import styledDiffCodeViewCss from "./styledDiffCodeView.css?raw";
 import { DiffTextSelection } from "./diffTextSelection";
 import { DiffWorkerPoolProvider } from "../DiffWorkerPoolProvider";
 import { useGT } from "gt-react";
-import { isScopedSelectAllEvent } from "../files/fileSurfaceChrome";
+import { isScopedSelectAllEvent } from "~/lib/selectAll";
 import { isEditableOrSearchTarget } from "../files/sourceSelection";
 
 export const DIFF_VIEW_UNSAFE_CSS = diffThemeCss + "\n" + styledDiffCodeViewCss;

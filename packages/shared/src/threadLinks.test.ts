@@ -134,24 +134,51 @@ describe("thread links", () => {
       ref("env-1", "thread:a/b.2"),
       ref("local", "task:1"),
     ]);
+    expect(replaceThreadLinks(`See(${uri})`, () => "linked")).toBe("See(linked)");
+    expect(replaceThreadLinks(String.raw`See supaterm-thread://v1/t1\!`, () => "linked")).toBe(
+      String.raw`See linked\!`,
+    );
+    const examples = [
+      "`" + uri + "`",
+      `[${uri}](https://example.org)`,
+      `[docs](https://example.org "${uri}")`,
+      `[example](${uri} "a title")`,
+      `\\[example](${uri}) and \\<${uri}>`,
+      `<a href="https://example.org">${uri}</a>`,
+      `<!-- ${uri} -->`,
+      `https://example.org/?next=${uri}`,
+      `https://example.org/?next=(${uri})`,
+      `https://example.org/redirect(${uri})`,
+      `${uri}?next=other`,
+      String.raw`${uri}\?next=other`,
+      String.raw`https://example.org/?next=${uri}\!`,
+      "supaterm-thread://v2/missing",
+      "supaterm-thread://v2//invalid",
+      "other-supaterm-thread://v2/env/id",
+      "```",
+      uri,
+      "```",
+    ].join("\n");
+    expect(threadLinkRefs(examples, local)).toEqual([]);
+    const reference = `[reference ${uri}][site]`;
+    expect(threadLinkRefs(reference, local)).toEqual([ref("env-1", "thread:a/b.2")]);
     expect(
       threadLinkRefs(
-        [
-          "`" + uri + "`",
-          `[${uri}](https://example.org)`,
-          `https://example.org/?next=${uri}`,
-          `https://example.org/?next=(${uri})`,
-          `${uri}?next=other`,
-          "supaterm-thread://v2/missing",
-          "supaterm-thread://v2//invalid",
-          "other-supaterm-thread://v2/env/id",
-          "```",
-          uri,
-          "```",
-        ].join("\n"),
+        `${examples}\n${reference}\n\n[site]: https://example.org\n[unused]: ${uri}`,
         local,
       ),
     ).toEqual([]);
+  });
+
+  it("rewrites only the parser's link ranges and passes the authored label to the caller", () => {
+    const label = "Release [draft] `a](b)`";
+    const source = `\uFEFF> **[\u2605 ${label}]( <supaterm-thread://v2/env/task(a)> )**\r\n> (supaterm-thread://v1/a_b).\r\n`;
+    expect(replaceThreadLinks(source, (link, text) => `{${text ?? link.threadId}}`)).toBe(
+      `\uFEFF> **{\u2605 ${label}}**\r\n> ({a_b}).\r\n`,
+    );
+    expect(threadLinkRefs(String.raw`[a](supaterm-thread://v1/foo\(a\)&amp;b)`, local)).toEqual([
+      ref("local", "foo(a)&amp;b"),
+    ]);
   });
 
   it("turns a v2 link it cannot resolve into plain text, never the raw link", () => {

@@ -15,7 +15,8 @@
       "expo.modules.supatermnativecontrols.SupatermKeyboardCommandsModule",
       "expo.modules.supatermnativecontrols.SupatermFoldPostureModule",
       "expo.modules.supatermnativecontrols.SupatermSecretInputModule",
-      "expo.modules.supatermnativecontrols.SupatermStoreUpdateModule"
+      "expo.modules.supatermnativecontrols.SupatermStoreUpdateModule",
+      "expo.modules.supatermnativecontrols.SupatermBackgroundDownloadsModule"
     ]
   }
 }

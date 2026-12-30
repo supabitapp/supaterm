@@ -52,7 +52,7 @@ import { Sheet } from "../../components/ui/Sheet";
 import { LINK_ACCESS_CHOICES, linkAccessLabel } from "./thread-settings-options";
 import { T, useGT, useMessages, Var } from "gt-react-native";
 
-const LINK_SYMBOL: AppSymbolName = { ios: "link", android: "desktop_windows" };
+export const LINK_SYMBOL: AppSymbolName = { ios: "link", android: "desktop_windows" };
 
 const picksMachine = (item: LinkRequestItem) =>
   item.environmentId === undefined && item.url === undefined;

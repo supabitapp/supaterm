@@ -103,6 +103,7 @@ export function PullRequestDiffStats(props: {
   readonly compact?: boolean;
 }) {
   const textSize = props.compact ? "text-2xs" : "text-xs";
+  const diffColors = useDiffColorOverrides();
   return (
     <View className="shrink-0 flex-row items-center gap-2">
       {!props.compact || props.additions > 0 ? (
@@ -116,7 +117,10 @@ export function PullRequestDiffStats(props: {
         </Text>
       ) : null}
       {!props.compact || props.deletions > 0 ? (
-        <Text className={cn(textSize, "font-supaterm-medium tabular-nums text-danger-foreground")}>
+        <Text
+          className={cn(textSize, "font-supaterm-medium tabular-nums text-danger-foreground")}
+          style={diffColors && { color: diffColors.deleteText }}
+        >
           −{props.deletions.toLocaleString()}
         </Text>
       ) : null}

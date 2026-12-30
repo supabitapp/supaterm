@@ -77,6 +77,7 @@ export function TimelineMinimap({
   onSelect: (item: TimelineMinimapItem) => void;
 }) {
   const gt = useGT();
+  const registry = use(RegistryContext);
   const currentIndex = useStore(position, (state) => state.currentIndex);
   const atEnd = useStore(position, (state) => state.atEnd);
   const [activeIndex, setActiveIndex] = useState<number | null>(null);

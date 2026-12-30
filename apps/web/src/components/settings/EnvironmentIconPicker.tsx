@@ -1,3 +1,7 @@
+import {
+  ENVIRONMENT_MACHINE_KIND_LABELS,
+  environmentIconLock,
+} from "@supaterm/client-runtime/environment-identity";
 import { AuthSettingsWriteScope } from "@supaterm/contracts/auth";
 import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
 import {
@@ -9,7 +13,7 @@ import { resolveEnvironmentMachineKind, type ServerConfig } from "@supaterm/cont
 import { useUpdateEnvironmentSettings } from "../../hooks/useSettings";
 import { managedSettingDenial } from "@supaterm/client-runtime/managed-policy";
 import { useEnvironmentScope } from "../../state/session";
-import { ENVIRONMENT_MACHINE_KIND_LABELS, EnvironmentMachineIcon } from "../EnvironmentMachineIcon";
+import { EnvironmentMachineIcon } from "../EnvironmentMachineIcon";
 import {
   MenuItem,
   MenuRadioGroup,

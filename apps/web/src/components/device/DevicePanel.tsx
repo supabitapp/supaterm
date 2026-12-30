@@ -2,6 +2,7 @@ import { DeviceHostUpdates } from "./DeviceHostUpdates";
 import type { DevicePlatform, DeviceSummary } from "@supaterm/contracts/device";
 import type { ScopedThreadRef } from "@supaterm/contracts/environment";
 import { CircleAlertIcon, SmartphoneIcon, XIcon } from "@supaterm/icons";
+import { groupDevices } from "@supaterm/client-runtime/state/device";
 import { useAtomMount } from "@effect/atom-react";
 import { type ReactNode, useState } from "react";
 

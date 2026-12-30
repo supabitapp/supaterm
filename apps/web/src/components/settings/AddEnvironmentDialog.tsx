@@ -370,6 +370,14 @@ export function AddEnvironmentDialog({
       return;
     }
     setSavedBackendForm(form);
+    // A pasted pairing URL fills both fields, whichever one it lands in.
+    const fillFromPairingUrl = (value: string): boolean => {
+      const parsedPairingUrl = parsePairingUrlFields(value);
+      if (!parsedPairingUrl) return false;
+      setSavedBackendHost(parsedPairingUrl.host);
+      setSavedBackendPairingCode(parsedPairingUrl.pairingCode);
+      return true;
+    };
   };
 
   const changeMode = (next: typeof mode) => {

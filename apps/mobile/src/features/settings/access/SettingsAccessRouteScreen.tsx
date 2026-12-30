@@ -58,6 +58,7 @@ import { SettingsSwitchRow } from "../components/SettingsSwitchRow";
 import { AccessRow } from "./AccessRow";
 import { SessionPermissions } from "./SessionPermissions";
 import { useEnvironmentAccess } from "./useEnvironmentAccess";
+import { SharedThreadsSection } from "../SharedThreadsSection";
 
 const CLIENT_ICONS: Record<ReturnType<typeof clientSessionDeviceType>, AppSymbolName> = {
   desktop: "desktopcomputer",

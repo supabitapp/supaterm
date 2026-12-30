@@ -189,12 +189,15 @@ export function ThreadDetailsPrRow({
     checks: detail?.checks ?? [],
   });
 
-  const [armedMergeHead, setArmedMergeHead] = useState<string>();
-  const { actionPending, pendingAction, perform } = usePullRequestActionRunner({
+  const [confirmation, setConfirmation] = useState<{
+    key: string;
+    headSha: string | undefined;
+  } | null>(null);
+  const { actionKey, actionPending, pendingAction, perform } = usePullRequestActionRunner({
     environmentId,
     reference,
     // The row shows no diff, so a merge lands the head it had when the confirmation opened.
-    headSha: armedMergeHead ?? detail?.headSha,
+    headSha: confirmation?.headSha ?? detail?.headSha,
     terminology,
     onSuccess: () => {
       checksQuery.refresh();

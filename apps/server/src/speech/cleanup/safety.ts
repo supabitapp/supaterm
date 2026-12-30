@@ -424,10 +424,12 @@ function repeatedMask(
 export function enforce(
   words: ReadonlyArray<string>,
   actions: Action[],
-  paired: ReadonlyArray<boolean>,
+  states: number[],
   terms: ProtectedTerms,
 ): number {
   let restored = 0;
+  let quoted: boolean | undefined;
+  let negated: boolean[] | undefined;
   let start = 0;
   while (start < actions.length) {
     if (actions[start] === "keep") {
@@ -439,6 +441,25 @@ export function enforce(
     if (kind === "filler" || kind === "opener")
       while (end < actions.length && actions[end] === kind) end += 1;
     else while (end < actions.length && actions[end] !== "keep") end += 1;
+    let correctingNo: number | undefined;
+    const value = kind === "correction" ? correctedValue(words, states, start, end) : undefined;
+    const cueEnd = end;
+    // Quoted text can be a literal to keep, so only the tagger edits a line with quotes.
+    // "Don't use 3.10, sorry, use 3.11" must not become "Don't use 3.11".
+    if (
+      value &&
+      !(quoted ??= words.some(opensOrHoldsQuote)) &&
+      !(negated ??= negatedWords(words))[value.from]
+    ) {
+      if (value.isNo) correctingNo = end - 1;
+      actions.fill("keep", start, value.from);
+      states.fill(0, start, value.from);
+      actions.fill("correction", end, value.to);
+      states.fill(CUE_CONTINUE, end, value.to);
+      restored += value.from - start;
+      start = value.from;
+      end = value.to;
+    }
     let prevKept = start - 1;
     while (prevKept >= 0 && actions[prevKept] !== "keep") prevKept -= 1;
     if (prevKept >= 0 && !endsTerminal(words[prevKept]!)) {
@@ -460,7 +481,8 @@ export function enforce(
         }
       }
     }
-    const spanPaired = start === 0 || !paired[start - 1] || actions[start - 1] !== "keep";
+    const spanPaired =
+      start === 0 || states[start - 1]! < CORRECTION_START || actions[start - 1] !== "keep";
     const repeated = repeatedMask(words, actions, start, end);
     let veto =
       clauseFinalActually(words, actions, start, end) || clauseBoundaryRepeat(words, start, end);
@@ -470,7 +492,15 @@ export function enforce(
         idiomaticLaLa(words, i) ||
         (!repeated[i - start] &&
           isProtected(words[i]!, terms) &&
-          !(spanPaired && paired[i] && pairedReplacementAllows(words, start, end, i, terms)));
+          !(
+            spanPaired &&
+            states[i]! >= CORRECTION_START &&
+            (i === correctingNo ||
+              // The label repeated after the cue survives before the value.
+              i >= cueEnd ||
+              pairedReplacementAllows(words, start, end, i, terms) ||
+              (cueEnd < end && pairedReplacementAllows(words, start, cueEnd, i, terms)))
+          ));
     }
     if (veto) {
       actions.fill("keep", start, end);

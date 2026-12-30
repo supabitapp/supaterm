@@ -13,6 +13,7 @@ import type { SecretProviderId } from "@supaterm/contracts/secretReference";
 import type { ServerSettings } from "@supaterm/contracts/settings";
 import { useAtomValue } from "@effect/atom-react";
 import { T, useGT, useMessages } from "gt-react";
+import { EyeIcon, EyeOffIcon } from "lucide-react";
 import { useId, useState } from "react";
 import { serverEnvironment } from "../../state/server";
 import { useEnvironmentScope } from "../../state/session";
@@ -27,6 +28,7 @@ import {
   DialogTitle,
 } from "../ui/dialog";
 import { Input } from "../ui/input";
+import { InputGroup, InputGroupAddon } from "../ui/input-group";
 import { Label } from "../ui/label";
 import { SecretInput } from "../settings/SecretInput";
 import { SecretSourceSelect } from "../settings/SecretSourceInput";
@@ -67,10 +69,12 @@ export function AddSecretDialog(props: {
   const [sourceId, setSourceId] = useState<SecretProviderId | null>(null);
   const source = sources.find((candidate) => candidate.id === sourceId) ?? null;
   const [value, setValue] = useState("");
+  const [revealed, setRevealed] = useState(false);
   const [reference, setReference] = useState("");
   const [referenceError, setReferenceError] = useState<string | null>(null);
   const [nameInput, setNameInput] = useState("");
   const [nameEdited, setNameEdited] = useState(false);
+  const valueLabel = gt({ context: "noun, the secret's value" })`Value`;
   const trimmedValue = value.trim();
   const { name, problem } = validatePastedSecretName(nameInput, props.takenNames);
   const canAdd =
@@ -117,9 +121,10 @@ export function AddSecretDialog(props: {
                   <SecretSourceSelect
                     value={source?.id ?? null}
                     sources={sources}
-                    label={gt({ context: "noun, the secret's value" })`Value`}
+                    label={valueLabel}
                     onValueChange={(next) => {
                       setSourceId(next);
+                      setRevealed(false);
                       setReferenceError(null);
                     }}
                   />

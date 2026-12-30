@@ -26,6 +26,7 @@ import {
   antigravityLoginResponse,
   parseAntigravityAuthorizationUrl,
   prepareAntigravityProfile,
+  splitSessionEnvironment,
 } from "./antigravityAuthSupport.ts";
 
 const authorizationUrl =
@@ -171,6 +172,34 @@ describe("Antigravity process environment", () => {
       expect(legacy.env?.BROWSER).toBeUndefined();
       expect(legacy.env?.ELECTRON_RUN_AS_NODE).toBeUndefined();
     }
+  });
+
+  it("keeps every Supaterm variable of a thread out of a process its siblings share", () => {
+    const instance = { PATH: "/bin", SUPATERM_HOME: "/home/supaterm", SUPATERM_THREAD_ID: "outer" };
+    const split = (thread: string) =>
+      splitSessionEnvironment(
+        {
+          ...instance,
+          PROJECT_VARIABLE: "same for the project",
+          SUPATERM_THREAD_ID: thread,
+          SUPATERM_ADDED_LATER: `owner ${thread}`,
+          SUPATERM_ACP_MCP_AUTHORIZATION: `Bearer ${thread}`,
+        },
+        instance,
+      );
+    expect(split("one").process).toEqual(split("two").process);
+    expect(split("one")).toEqual({
+      session: {
+        SUPATERM_THREAD_ID: "one",
+        SUPATERM_ADDED_LATER: "owner one",
+        SUPATERM_ACP_MCP_AUTHORIZATION: "Bearer one",
+      },
+      process: {
+        PATH: "/bin",
+        SUPATERM_HOME: "/home/supaterm",
+        PROJECT_VARIABLE: "same for the project",
+      },
+    });
   });
 });
 

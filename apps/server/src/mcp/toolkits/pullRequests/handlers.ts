@@ -620,7 +620,9 @@ const make = Effect.gen(function* () {
     ref: PullRequestRef,
     input: { readonly expectedHeadSha: string },
   ) {
-    const read = pullRequests.stack(ref, { bypassCache: true }).pipe(Effect.mapError(forgeFailure));
+    const read = pullRequests
+      .stack(ref, { bypassCache: true, includeDetails: false })
+      .pipe(Effect.mapError(forgeFailure));
     let stack = yield* read;
     if (stack === null) {
       const linked = yield* pullRequests.linkStack(ref).pipe(Effect.mapError(forgeFailure));
@@ -1687,8 +1689,8 @@ const make = Effect.gen(function* () {
     ),
     pull_request_merge: McpToolAccess.writesWithCapability((input) =>
       Effect.gen(function* () {
-        const { target, ref } = yield* locate(input);
-        // A host whose plain merge lands the layers below takes no stack scope.
+        const { thread, target, ref } = yield* locate(input);
+        const landsStack = yield* pullRequests.mergeLandsStack(ref);
         const stack =
           input.stack === true && !(yield* pullRequests.mergeLandsStack(ref))
             ? yield* stackMergeScope(ref, input)
@@ -1712,7 +1714,9 @@ const make = Effect.gen(function* () {
         const mergeResult = (state: PullRequestState) => ({
           ...merged,
           state,
-          ...(state === "merged" ? { next: PULL_REQUEST_ENDED_CLOSING } : {}),
+          ...(saved && settleThread !== false && state === "merged"
+            ? { next: PULL_REQUEST_ENDED_CLOSING }
+            : {}),
         });
         if (summary?.state === "merged") return mergeResult(summary.state);
         // The host has acted by now, so a failed read is not a failed merge: an error here

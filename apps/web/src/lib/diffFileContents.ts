@@ -15,7 +15,9 @@ import type {
   ReviewDiffPreviewSourceKind,
 } from "@supaterm/contracts/review";
 
-import { GIT_IGNORED_WHITESPACE, resolveFileDiffPath } from "./diffRendering";
+import { GIT_IGNORED_WHITESPACE } from "@supaterm/client-runtime/whitespace-changes";
+
+import { resolveFileDiffPath } from "./diffRendering";
 import { msg, getMessages } from "gt-react";
 
 interface GitDiffFileContentsSource {
