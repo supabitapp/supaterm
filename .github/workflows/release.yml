@@ -1077,17 +1077,13 @@ jobs:
     steps:
       - name: Build the published stable commit
         env:
-          MOBILE_PLATFORM: ${{ vars.IOS_RELEASE_MODE == '' && 'all' || 'android' }}
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           RELEASE_VERSION: ${{ needs.preflight.outputs.version }}
           RELEASE_SHA: ${{ needs.preflight.outputs.ref }}
         run: |
-          if [[ "$MOBILE_PLATFORM" == android ]]; then
-            echo "::notice::IOS_RELEASE_MODE is set. Starting Android only and skipping automatic iOS release."
-          fi
           gh workflow run mobile-eas-production.yml --ref main \
-            -f mode=build -f platform="$MOBILE_PLATFORM" -f version="$RELEASE_VERSION" -f source_sha="$RELEASE_SHA"
+            -f mode=build -f platform=all -f version="$RELEASE_VERSION" -f source_sha="$RELEASE_SHA"
 
   publish_aur:
     name: Publish AUR package

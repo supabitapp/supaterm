@@ -126,33 +126,27 @@ jobs:
           MODE: ${{ inputs.mode }}
           VERSION: ${{ inputs.version }}
           EXPECTED_SHA: ${{ inputs.source_sha }}
-          IOS_RELEASE_MODE: ${{ vars.IOS_RELEASE_MODE }}
         with:
           script: |
             const { resolveStoreSource } = require('./.github/scripts/mobile-store-source.cjs');
             const { MOBILE_PLATFORM: platform, MODE: mode, VERSION: version, EXPECTED_SHA: expectedSha } = process.env;
-            const iosReleaseMode = process.env.IOS_RELEASE_MODE.toLowerCase();
             if (['verify', 'internal'].includes(mode) && platform !== 'ios') {
               throw new Error(`Mode ${mode} requires platform=ios.`);
             }
             if (mode === 'internal' && (!version || !expectedSha)) {
               throw new Error('Internal TestFlight upload requires the exact stable version and source SHA.');
             }
-            const allowIos = !iosReleaseMode || mode === 'verify' || (mode === 'internal' && iosReleaseMode === 'manual');
             const include = [
               { platform: "ios" },
               { platform: "android" },
-            ].filter(entry => (platform === "all" || entry.platform === platform) && (entry.platform !== "ios" || allowIos));
+            ].filter(entry => platform === "all" || entry.platform === platform);
             core.setOutput('enabled', include.length > 0);
             core.setOutput('ios', include.some(entry => entry.platform === 'ios'));
             core.setOutput('matrix', { include });
-            if (!include.length) {
-              core.notice('iOS production is held by IOS_RELEASE_MODE.');
-              return;
-            }
+            if (!include.length) return;
 
             const source = ['build', 'internal'].includes(mode)
-              ? await resolveStoreSource({ github, context, platform: include.length === 2 ? 'all' : include[0].platform, version, expectedSha })
+              ? await resolveStoreSource({ github, context, platform, version, expectedSha })
               : { sha: context.sha };
             if (mode === 'verify' && (version || (expectedSha && expectedSha !== source.sha))) {
               throw new Error('Verify uses the selected ref and its checked-in version.');
@@ -476,8 +470,7 @@ jobs:
     name: Submit iOS public beta
     needs: [prepare, production]
     if: >-
-      !cancelled() && vars.IOS_RELEASE_MODE == '' &&
-      github.event_name == 'push' &&
+      !cancelled() && github.event_name == 'push' &&
       needs.prepare.result == 'success' && needs.prepare.outputs.ios == 'true'
     runs-on: depot-ubuntu-24.04
     environment: release

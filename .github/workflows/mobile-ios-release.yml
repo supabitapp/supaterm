@@ -23,7 +23,7 @@ concurrency:
 
 jobs:
   release:
-    if: github.repository == 'supabitapp/supaterm' && (vars.IOS_RELEASE_MODE == '' || vars.IOS_RELEASE_MODE == 'manual')
+    if: github.repository == 'supabitapp/supaterm'
     runs-on: depot-ubuntu-24.04
     environment: release
     env:

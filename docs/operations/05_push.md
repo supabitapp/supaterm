@@ -34,7 +34,7 @@ Preview and production builds both use production APNs. Set `APNS_TEAM_ID`, `APN
 - Production uses `APNS_PORT=2197` for `com.supaterm.mobile`.
 - Development builds have push disabled. Development-signed builds would need a separate gateway on sandbox APNs.
 
-After a key change, verify alerts and [Live Activity updates](#verify-ongoing-activity) over a fresh connection. Leave `APNS_HANDOVER` unset during normal operation. It makes the gateway retry token rejections during a transfer and prevents it from retiring invalid registrations.
+After a key change, verify alerts and [Live Activity updates](#verify-ongoing-activity) over a fresh connection.
 
 For Android, set `FCM_SERVICE_ACCOUNT` to a service account JSON that can only send to the matching Firebase project, and enable the FCM HTTP v1 API.
 
