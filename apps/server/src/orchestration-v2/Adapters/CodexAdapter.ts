@@ -4056,6 +4056,8 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
             if (!includePersistent && isPersistentCodexDynamicTool(tracked)) {
               continue;
             }
+            if (tracked.type === "imageGeneration")
+              (context.cancelledImageItemIds ??= new Set()).add(tracked.id);
             const artifacts = yield* buildDynamicToolArtifacts(context, tracked);
             yield* emitProviderEvent({
               type: "node.updated",
@@ -6760,7 +6762,13 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
                     updated.delete(context.nativeTurnId);
                     return updated;
                   });
-                  yield* clearImageWork(context);
+                  yield* terminalizeRunningDynamicTools(
+                    context,
+                    context.nativeTurnId,
+                    "cancelled",
+                    completedAt,
+                    true,
+                  );
                   yield* releaseSettledTurnIfIdle(context.nativeTurnId);
                 }
               }).pipe(Effect.orDie, turnTerminalizationPermit.withPermits(1)),
@@ -7116,6 +7124,7 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
                 return;
               }
               if (item.type === "imageGeneration") {
+                if (context.cancelledImageItemIds?.has(item.id)) return;
                 const { savedPath, status, failure } = item;
                 if (status === "completed" && failure == null && savedPath?.trim()) {
                   context.generatedImages.paths.add(savedPath);

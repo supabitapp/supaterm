@@ -311,7 +311,8 @@ const paragraph = (node: Mdast, lead = ""): AdfNode => ({
   content: [...text(lead, []), ...(node.children ?? []).flatMap((child) => toInline(child, []))],
 });
 
-const localId = (node: Mdast) => `task-${node.position?.start.offset ?? 0}`;
+const localId = (kind: "list" | "item", node: Mdast) =>
+  `task-${kind}-${node.position?.start.offset ?? 0}`;
 
 function isChecklist(node: Mdast): boolean {
   const items = node.children ?? [];

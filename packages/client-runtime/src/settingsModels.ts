@@ -4,9 +4,8 @@ import type { ProviderInstanceId } from "@supaterm/contracts/providerInstance";
 import type { ServerConfig, ServerProvider } from "@supaterm/contracts/server";
 import {
   DEFAULT_SERVER_SETTINGS,
-  resolveReportedProviderEnabled,
+  resolveProjectProviderInstanceEnabled,
   type ServerSettings,
-  textGeneratorForSelection,
 } from "@supaterm/contracts/settings";
 import { readCustomModelEntries } from "@supaterm/shared/model";
 import * as Equal from "effect/Equal";
@@ -120,25 +119,11 @@ function savedModelNote(
   resolve: M,
 ): string | null {
   if (providers === null) return null;
-  const generator =
-    key === "textGenerationModelSelection"
-      ? textGeneratorForSelection(settings, instanceId)
-      : undefined;
-  if (generator) {
-    return modelProviderNote(
-      {
-        displayName: generator.label || instanceId,
-        enabled: generator.enabled,
-        isAvailable: true,
-      },
-      resolve,
-    );
-  }
   const provider = findProvider(providers, instanceId);
   return modelProviderNote(
     provider && {
       displayName: resolveProviderInstanceDisplayName(provider),
-      enabled: resolveReportedProviderEnabled(settings, projectId, provider),
+      enabled: resolveProjectProviderInstanceEnabled(settings, projectId, provider.instanceId),
       isAvailable: provider.availability !== "unavailable",
     },
     resolve,
@@ -154,25 +139,13 @@ function offersModel(
 ): boolean {
   const { instanceId, model } = selection;
   const { settings } = target;
-  if (options.textGeneration === true) {
-    const generator = textGeneratorForSelection(settings, instanceId);
-    const shownGenerator = textGeneratorForSelection(shown.settings, instanceId);
-    if (generator !== undefined || shownGenerator !== undefined) {
-      // Only the shown environment's model list is loaded; elsewhere it must reach the same API.
-      return (
-        generator?.enabled === true &&
-        generator.kind === shownGenerator?.kind &&
-        generator.baseUrl === shownGenerator.baseUrl
-      );
-    }
-  }
   if (target.providers === null) return true;
   const provider = findProvider(target.providers, instanceId);
   if (
     provider === undefined ||
     provider.driver !== findProvider(shown.providers, instanceId)?.driver ||
     provider.availability === "unavailable" ||
-    !resolveReportedProviderEnabled(settings, target.projectId, provider) ||
+    !resolveProjectProviderInstanceEnabled(settings, target.projectId, provider.instanceId) ||
     (options.textGeneration === true && provider.supportsTextGeneration === false)
   ) {
     return false;

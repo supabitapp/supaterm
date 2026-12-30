@@ -144,10 +144,9 @@ const recordOf = (field: SavedField | undefined) =>
 export function createTabMergedStorage(options?: {
   /** Each companion entry is saved from the same tab as the source entry it describes. */
   readonly pairedFields?: ReadonlyArray<readonly [sourceField: string, companionField: string]>;
-}): PersistStorage<RecordFields> & {
-  setHydratedBaseline: (state: RecordFields) => void;
-  /** Also drops an entry that only another tab saved, with the next write. */
-  forget: (key: string) => void;
+}): PersistStorage<SavedFields> & {
+  setHydratedBaseline: (state: SavedFields) => void;
+  claim: (key: string, recordField?: string) => void;
 } {
   const memory = createMemoryStorage();
   const storage = () => (typeof window === "undefined" ? memory : window.localStorage);

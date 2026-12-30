@@ -202,10 +202,10 @@ export const SummaryChecksContextsNodesStatusContext = Schema.Struct({
 export interface SummaryChecksContextsNodesStatusContext extends Schema.Struct.Type<typeof SummaryChecksContextsNodesStatusContext.fields> {}
 
 /** Types that can be inside a StatusCheckRollup context. */
-export const SummaryChecksContextsNodesStatusCheckRollupContextOther = Schema.Struct({
+export const StatusCheckRollupContextOther = Schema.Struct({
   __typename: GraphQL.otherTypename<Shared.Typename.StatusCheckRollupContext>()(["CheckRun", "StatusContext"])
 })
-export interface SummaryChecksContextsNodesStatusCheckRollupContextOther extends Schema.Struct.Type<typeof SummaryChecksContextsNodesStatusCheckRollupContextOther.fields> {}
+export interface StatusCheckRollupContextOther extends Schema.Struct.Type<typeof StatusCheckRollupContextOther.fields> {}
 
 /** Information about pagination in a connection. */
 export const PageInfo = Schema.Struct({
@@ -243,6 +243,8 @@ export interface SummaryChecks extends Schema.Struct.Type<typeof SummaryChecks.f
 /** A check run. */
 export const StatusCheckRollupContextsNodesCheckRun = Schema.Struct({
   __typename: Schema.Literal("CheckRun"),
+  /** The Node ID of the CheckRun object */
+  id: Schema.optionalKey(Shared.ID),
   /** Identifies the date and time when the check run was completed. */
   completedAt: Schema.NullOr(Shared.DateTime)
 })
@@ -282,6 +284,8 @@ export const StatusCheckRollupContextsStatusCheckRollupContextConnection = Schem
     StatusCheckRollupContextsNodesStatusContext,
     StatusCheckRollupContextOther
   ])))),
+  /** Information to aid in pagination. */
+  pageInfo: Schema.optionalKey(PageInfo),
   /** Counts of check runs by state. */
   checkRunCountsByState: Schema.NullOr(Schema.Array(CheckRunStateCount)),
   /** Counts of status contexts by state. */
@@ -792,21 +796,23 @@ export const PullRequestWatchFingerprint = GraphQL.query("PullRequestWatchFinger
       { name: "owner", body: "String!" },
       { name: "name", body: "String!" },
       { name: "number", body: "Int!" },
-      { name: "cloud", body: "Boolean!" }
+      { name: "mergeQueue", body: "Boolean!" },
+      { name: "checkIds", body: "Boolean!" }
     ],
     selections: [
-      { name: "repository", body: ["(owner:$", "owner", " name:$", "name", "){pullRequest(number:$", "number", "){...WatchFields potentialMergeCommit@include(if:$", "cloud", "){oid...WatchChecks}mergeQueueRemovals:timelineItems(itemTypes:[REMOVED_FROM_MERGE_QUEUE_EVENT])@include(if:$", "cloud", "){filteredCount}autoMergeCancellations:timelineItems(itemTypes:[AUTO_MERGE_DISABLED_EVENT]){filteredCount}}}"] }
+      { name: "repository", body: ["(owner:$", "owner", " name:$", "name", "){pullRequest(number:$", "number", "){...", "WatchFields", " potentialMergeCommit@include(if:$", "mergeQueue", "){oid...", "WatchChecks", "}mergeQueueRemovals:timelineItems(itemTypes:[REMOVED_FROM_MERGE_QUEUE_EVENT])@include(if:$", "mergeQueue", "){filteredCount}autoMergeCancellations:timelineItems(itemTypes:[AUTO_MERGE_DISABLED_EVENT]){filteredCount}}}"] }
     ],
     fragments: [
-      { name: "WatchFields", body: ["on PullRequest{state mergeable headRefOid comments(first:100 orderBy:{field:UPDATED_AT direction:DESC}){totalCount nodes{lastEditedAt}}reviews(last:100){totalCount nodes{lastEditedAt}}reviewThreads{totalCount}commits(last:1){nodes{commit{...WatchChecks}}}}"] },
-      { name: "WatchChecks", body: ["on Commit{statusCheckRollup{contexts(first:100){nodes{__typename...on CheckRun{completedAt}...on StatusContext{createdAt}}checkRunCountsByState{state count}statusContextCountsByState{state count}}}}"] }
+      { name: "WatchFields", body: ["on PullRequest{state mergeable headRefOid comments(first:100 orderBy:{field:UPDATED_AT direction:DESC}){totalCount nodes{lastEditedAt}}reviews(last:100){totalCount nodes{lastEditedAt}}reviewThreads{totalCount}commits(last:1){nodes{commit{...", "WatchChecks", "}}}}"] },
+      { name: "WatchChecks", body: ["on Commit{statusCheckRollup{contexts(first:100){nodes{__typename...on CheckRun{id@include(if:$", "checkIds", ")completedAt}...on StatusContext{createdAt}}pageInfo@include(if:$", "checkIds", "){hasNextPage}checkRunCountsByState{state count}statusContextCountsByState{state count}}}}"] }
     ]
   },
   variables: {
     owner: Schema.String,
     name: Schema.String,
     number: Shared.Int,
-    cloud: Schema.Boolean
+    mergeQueue: Schema.Boolean,
+    checkIds: Schema.Boolean
   },
   result: Schema.Struct({
     /** Lookup a given repository by the owner and repository name. */
@@ -838,8 +844,8 @@ export const PullRequestWatchFingerprintLegacy = GraphQL.query("PullRequestWatch
       { name: "repository", body: ["(owner:$", "owner", " name:$", "name", "){pullRequest(number:$", "number", "){...", "WatchFields", "}}"] }
     ],
     fragments: [
-      { name: "WatchFields", body: ["on PullRequest{state mergeable headRefOid comments(first:100 orderBy:{field:UPDATED_AT direction:DESC}){totalCount nodes{lastEditedAt}}reviews(last:100){totalCount nodes{lastEditedAt}}reviewThreads{totalCount}commits(last:1){nodes{commit{...WatchChecks}}}}"] },
-      { name: "WatchChecks", body: ["on Commit{statusCheckRollup{contexts(first:100){nodes{__typename...on CheckRun{completedAt}...on StatusContext{createdAt}}checkRunCountsByState{state count}statusContextCountsByState{state count}}}}"] }
+      { name: "WatchFields", body: ["on PullRequest{state mergeable headRefOid comments(first:100 orderBy:{field:UPDATED_AT direction:DESC}){totalCount nodes{lastEditedAt}}reviews(last:100){totalCount nodes{lastEditedAt}}reviewThreads{totalCount}commits(last:1){nodes{commit{...", "WatchChecks", "}}}}"] },
+      { name: "WatchChecks", body: ["on Commit{statusCheckRollup{contexts(first:100){nodes{__typename...on CheckRun{id@include(if:$", "checkIds", ")completedAt}...on StatusContext{createdAt}}pageInfo@include(if:$", "checkIds", "){hasNextPage}checkRunCountsByState{state count}statusContextCountsByState{state count}}}}"] }
     ]
   },
   variables: {
@@ -856,6 +862,90 @@ export const PullRequestWatchFingerprintLegacy = GraphQL.query("PullRequestWatch
 export declare namespace PullRequestWatchFingerprintLegacy {
   export type Variables = typeof PullRequestWatchFingerprintLegacy.variables.Type
   export type Result = typeof PullRequestWatchFingerprintLegacy.result.Type
+}
+
+/** Represents a Git blob. */
+export const Blob = Schema.Struct({
+  __typename: Schema.Literal("Blob"),
+  /** Byte size of Blob object */
+  byteSize: Shared.Int,
+  /** Indicates whether the Blob is binary or text. Returns null if unable to determine the encoding. */
+  isBinary: Schema.NullOr(Schema.Boolean)
+})
+export interface Blob extends Schema.Struct.Type<typeof Blob.fields> {}
+
+/** Represents a Git object. */
+export const FileObjectGitObjectOther = Schema.Struct({
+  __typename: GraphQL.otherTypename<Shared.Typename.GitObject>()(["Blob"])
+})
+export interface FileObjectGitObjectOther extends Schema.Struct.Type<typeof FileObjectGitObjectOther.fields> {}
+
+/** Represents a Git tree entry. */
+export const TreeEntry = Schema.Struct({
+  /** Entry file mode. */
+  mode: Shared.Int,
+  /** Entry file Git object ID. */
+  oid: Shared.GitObjectID,
+  /** Entry file object. */
+  object: Schema.NullOr(Schema.Union([
+    Blob,
+    FileObjectGitObjectOther
+  ]))
+})
+export interface TreeEntry extends Schema.Struct.Type<typeof TreeEntry.fields> {}
+
+/** Represents a Git commit. */
+export const ObjectCommit = Schema.Struct({
+  __typename: Schema.Literal("Commit"),
+  /** The tree entry representing the file located at the given path. */
+  file: Schema.NullOr(TreeEntry)
+})
+export interface ObjectCommit extends Schema.Struct.Type<typeof ObjectCommit.fields> {}
+
+/** Represents a Git object. */
+export const RepositoryObjectGitObjectOther = Schema.Struct({
+  __typename: GraphQL.otherTypename<Shared.Typename.GitObject>()(["Commit"])
+})
+export interface RepositoryObjectGitObjectOther extends Schema.Struct.Type<typeof RepositoryObjectGitObjectOther.fields> {}
+
+/** A repository contains the content for a project. */
+export const DiffFileEntryRepositoryRepository = Schema.Struct({
+  /** A Git object in the repository */
+  object: Schema.NullOr(Schema.Union([
+    ObjectCommit,
+    RepositoryObjectGitObjectOther
+  ]))
+})
+export interface DiffFileEntryRepositoryRepository extends Schema.Struct.Type<typeof DiffFileEntryRepositoryRepository.fields> {}
+
+/** `query DiffFileEntry` */
+export const DiffFileEntry = GraphQL.query("DiffFileEntry", {
+  document: {
+    variables: [
+      { name: "owner", body: "String!" },
+      { name: "name", body: "String!" },
+      { name: "revision", body: "GitObjectID!" },
+      { name: "path", body: "String!" }
+    ],
+    selections: [
+      { name: "repository", body: ["(owner:$", "owner", " name:$", "name", "){object(oid:$", "revision", "){__typename...on Commit{file(path:$", "path", "){mode oid object{__typename...on Blob{byteSize isBinary}}}}}}"] }
+    ],
+    fragments: []
+  },
+  variables: {
+    owner: Schema.String,
+    name: Schema.String,
+    revision: Shared.GitObjectID,
+    path: Schema.String
+  },
+  result: Schema.Struct({
+    /** Lookup a given repository by the owner and repository name. */
+    repository: Schema.NullOr(DiffFileEntryRepositoryRepository)
+  })
+})
+export declare namespace DiffFileEntry {
+  export type Variables = typeof DiffFileEntry.variables.Type
+  export type Result = typeof DiffFileEntry.result.Type
 }
 
 /** A repository contains the content for a project. */
@@ -892,4 +982,4 @@ export declare namespace RepositoryViewerPermission {
 }
 
 /** Every operation in pullRequestBatches.graphql. */
-export const PullRequestBatchesGraphQLGroup = GraphQLGroup.make(PullRequestSummary, PullRequestSummaryLegacy, PullRequestSummaryWithStacks, PullRequestMergeability, PullRequestStats, PullRequestStackMembership, PullRequestWatchFingerprint, PullRequestWatchFingerprintLegacy, RepositoryViewerPermission)
+export const PullRequestBatchesGraphQLGroup = GraphQLGroup.make(PullRequestSummary, PullRequestSummaryLegacy, PullRequestSummaryWithStacks, PullRequestMergeability, PullRequestStats, PullRequestStackMembership, PullRequestWatchFingerprint, PullRequestWatchFingerprintLegacy, DiffFileEntry, RepositoryViewerPermission)

@@ -1,3 +1,4 @@
+import { TriangleAlertIcon } from "@supaterm/icons";
 import { useAtomValue } from "@effect/atom-react";
 import { Radio as RadioPrimitive } from "@base-ui/react/radio";
 import { acpRegistryAgentConfig } from "@supaterm/client-runtime/acp-agents";
@@ -198,7 +199,7 @@ function CodexAccountChoice({
     </p>
   ) : (
     <Alert variant="warning" role="note">
-      <AlertTriangleIcon />
+      <TriangleAlertIcon />
       <AlertTitle>
         <span className="text-foreground">
           <T>Use Codex CLI instead</T>

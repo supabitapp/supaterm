@@ -71,6 +71,7 @@ const THREAD_FIELDS = {
   launchedFrom: "hide",
   workflowRun: "hide",
   handoff: "hide",
+  movedFrom: "hide",
   movedSubagentBranches: "hide",
   lineage: "show",
   forkedFrom: "show",

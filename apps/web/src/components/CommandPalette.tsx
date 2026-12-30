@@ -138,11 +138,7 @@ import {
   queueWorkspaceFocusFromPalette,
   restoreWorkspaceFocusFromPalette,
 } from "../lib/workspaceFocus";
-import {
-  composerPromptLink,
-  copyPromptLink,
-  promptLinkRepositoryOf,
-} from "./promptLinks/copyPromptLink";
+import { composerPromptLink, copyPromptLink } from "./promptLinks/copyPromptLink";
 import { getClientSettings, useClientSettings } from "../hooks/useSettings";
 import { useStableCallback } from "../hooks/useStableCallback";
 import { readLocalApi } from "../localApi";
@@ -3283,6 +3279,13 @@ function OpenCommandPaletteDialog(props: {
     : openBesideEdge === "right"
       ? gt`Open a thread on the right...`
       : gt`Open a thread below...`;
+  const findShortcutItem = useStableCallback((command: string | null | undefined) =>
+    displayedGroups
+      // A setting row only shows its keybinding; pressing those keys never opens the setting.
+      .flatMap((group) => (group.value === "settings-search" ? [] : group.items))
+      .find((item) => item.shortcutCommand === command),
+  );
+
   const inputPlaceholder = threadsOnly
     ? gt`Search threads`
     : workspaceFolder !== null
@@ -3704,7 +3707,7 @@ function OpenCommandPaletteDialog(props: {
     }
     const wslPath = parseWslUncPath(pickedPath);
     if (
-      isUnrepresentablePickedProjectPath(
+      hasUnrepresentableProjectPathWhitespace(
         wslPath?.linuxPath ?? pickedPath,
         wslPath ? "Linux" : browseEnvironmentPlatform,
       )

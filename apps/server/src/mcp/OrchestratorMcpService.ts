@@ -3630,7 +3630,7 @@ const make = Effect.gen(function* () {
                   : {
                       options: options.map((option) => capabilityModelOption(option, serviceTier)),
                     }),
-                ...(isFavorite(model) ? { favorite: true as const } : {}),
+                ...(starred.has(model.slug) ? { favorite: true as const } : {}),
               };
             }),
             ...(omitted === 0 ? {} : { omittedModels: omitted }),

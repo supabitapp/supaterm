@@ -159,13 +159,6 @@ export function WorktreeCleanupSection(props: {
   );
   if (cleanup === null) return null;
   const title = gt`Delete worktrees`;
-  if (!cleanup.supported) {
-    return (
-      <SettingsSection title={title}>
-        <ListRowLayout label={gt`Cleanup rules`} detail={gt`Needs an update`} disabled />
-      </SettingsSection>
-    );
-  }
   const { rules, isMixed, projectMode } = cleanup;
   const mixed = gt({ context: "values differ across targets" })`Mixed`;
   const save = (patch: Partial<WorktreeCleanupRules>) =>
@@ -233,7 +226,7 @@ export function WorktreeCleanupSection(props: {
     );
   };
   const showsRules = !projectSelected || projectMode === "custom";
-  const showsKeep = showsRules && cleanup.offersKeepWhen;
+  const showsKeep = showsRules;
   const lock =
     managed("worktreeCleanup") ??
     (projectSelected
@@ -271,9 +264,7 @@ export function WorktreeCleanupSection(props: {
       {showsRules ? toggle("worktreeOnMerge", gt`After merging`) : null}
       {showsRules ? toggle("worktreeUnchanged", gt`Without changes`) : null}
       {showsRules ? age("worktreeAfterDays", gt`Thread inactive`) : null}
-      {showsRules && cleanup.offersSettled
-        ? age("worktreeSettledAfterDays", gt`Thread settled`)
-        : null}
+      {showsRules ? age("worktreeDoneAfterDays", gt`Thread marked done`) : null}
       {showsKeep ? (
         <SettingsSelectRow
           label={gt`Keep if it has`}

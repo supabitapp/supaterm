@@ -89,6 +89,7 @@ vi.mock("~/hooks/useSettings", () => ({
 
 import {
   findActiveBrowserRecordingRuntimeTabId,
+  readActiveBrowserRecordingTabIds,
   isBrowserRecordingStartCancelledError,
   startBrowserRecording,
   stopBrowserRecording,

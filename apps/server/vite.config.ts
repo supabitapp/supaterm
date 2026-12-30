@@ -199,7 +199,7 @@ export default mergeConfig(
         js: "#!/usr/bin/env node\n",
       },
       define: {
-        __SUPATERM_SERVER_ASSETS__: JSON.stringify(serverAssets),
+        __SUPATERM_SERVER_ASSETS__: JSON.stringify(readServerAssets()),
         __SUPATERM_PI_MCP_EXTENSION__: JSON.stringify(
           NodeFS.readFileSync(
             new URL("../../packages/provider-pi/src/server/mcpExtension.ts", import.meta.url),

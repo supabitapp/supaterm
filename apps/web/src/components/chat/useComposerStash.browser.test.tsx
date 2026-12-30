@@ -96,7 +96,7 @@ function stashInput(
     sendDisabledReason: null,
     prompt: promptRef.current,
     composerMenuOpen: false,
-    isComposerModelPickerOpen: false,
+    isComposerModelPickerOpen: () => false,
     isComposerCollapsedMobile: false,
     composerPreviewAnnotations: [],
     composerReviewComments: [],

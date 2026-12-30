@@ -1029,6 +1029,40 @@ function hasBackgroundOutput(task: OrchestrationV2PendingBackgroundTask) {
   return (task.kind === "command" || task.kind === "monitor") && !isWatchTaskId(task.taskId);
 }
 
+const noBackgroundWorkItems = (): ThreadStructure["turnItems"] => [];
+
+// Each client's activity line and details choose their last match differently, so this keeps
+// every row any of them can match, in projection order.
+export function makeBackgroundWorkTurnItemsSelector(
+  tasks: ReadonlyArray<OrchestrationV2PendingBackgroundTask>,
+) {
+  if (tasks.length === 0) return noBackgroundWorkItems;
+  const itemKeys = new Set<string>();
+  const subagentIds = new Set<string>();
+  for (const task of tasks) {
+    itemKeys.add(task.nativeItemId ?? task.taskId);
+    if (task.itemId !== undefined) itemKeys.add(task.itemId);
+    else subagentIds.add(task.taskId);
+  }
+
+  let previous: ThreadStructure["turnItems"] | undefined;
+  let matches: ThreadStructure["turnItems"] = [];
+  return (structure: ThreadStructure | null) => {
+    const items = structure?.turnItems;
+    if (items !== previous) {
+      previous = items;
+      matches =
+        items?.filter(
+          (item) =>
+            itemKeys.has(item.id) ||
+            (item.nativeItemRef?.nativeId != null && itemKeys.has(item.nativeItemRef.nativeId)) ||
+            (item.type === "subagent" && subagentIds.has(item.subagentId)),
+        ) ?? [];
+    }
+    return matches;
+  };
+}
+
 function backgroundWorkItems(
   tasks: readonly OrchestrationV2PendingBackgroundTask[],
   resolve: M,
@@ -1037,40 +1071,6 @@ function backgroundWorkItems(
   const watches = links.length
     ? new Map(links.map((link) => [pullRequestWatchTaskId(link), link]))
     : null;
-  const noBackgroundWorkItems = (): ThreadStructure["turnItems"] => [];
-
-  // Each client's activity line and details choose their last match differently, so this keeps
-  // every row any of them can match, in projection order.
-  export function makeBackgroundWorkTurnItemsSelector(
-    tasks: ReadonlyArray<OrchestrationV2PendingBackgroundTask>,
-  ) {
-    if (tasks.length === 0) return noBackgroundWorkItems;
-    const itemKeys = new Set<string>();
-    const subagentIds = new Set<string>();
-    for (const task of tasks) {
-      itemKeys.add(task.nativeItemId ?? task.taskId);
-      if (task.itemId !== undefined) itemKeys.add(task.itemId);
-      else subagentIds.add(task.taskId);
-    }
-
-    let previous: ThreadStructure["turnItems"] | undefined;
-    let matches: ThreadStructure["turnItems"] = [];
-    return (structure: ThreadStructure | null) => {
-      const items = structure?.turnItems;
-      if (items !== previous) {
-        previous = items;
-        matches =
-          items?.filter(
-            (item) =>
-              itemKeys.has(item.id) ||
-              (item.nativeItemRef?.nativeId != null && itemKeys.has(item.nativeItemRef.nativeId)) ||
-              (item.type === "subagent" && subagentIds.has(item.subagentId)),
-          ) ?? [];
-      }
-      return matches;
-    };
-  }
-
   const items = tasks
     .map((task): PendingBackgroundWorkItem => {
       const link = watches?.get(task.taskId);

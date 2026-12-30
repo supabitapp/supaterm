@@ -2585,7 +2585,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     speech: speechInput,
     disabled: dictationDisabled,
     terminalOpen,
-    modelPickerOpen: isComposerModelPickerOpen,
+    isModelPickerOpen: modelPickerOpen.getState,
     ...(backgroundThread ? { targetRef: composerFormRef } : {}),
   });
 
@@ -2991,7 +2991,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
         void speechInput.send(deliverVoiceMessage);
         return null;
       }
-      if (speechInput.freezesEditor) return false;
+      if (speechInput.freezesEditor) return null;
       const queuedOwnerKey = attachmentTargetKey;
       const cancelGeneration = composerAttachmentCancelGeneration(queuedOwnerKey);
       submitAfterDictation(() => {
@@ -3347,7 +3347,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     sendDisabledReason,
     prompt,
     composerMenuOpen,
-    isComposerModelPickerOpen,
+    isComposerModelPickerOpen: modelPickerOpen.getState,
     isComposerCollapsedMobile,
     composerPreviewAnnotations,
     composerReviewComments,
@@ -3462,9 +3462,6 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     isComposerResting || (isComposerCollapsedMobile && !restingControlsVisible);
   // Popovers and menus stack above app modals, so one left open would cover Settings or Usage.
   const composerMenusClosed = composerControlsHidden || backgroundThread;
-  if (composerMenusClosed && isComposerModelPickerOpen) {
-    setIsComposerModelPickerOpen(false);
-  }
   // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- reports whether resting controls show in the strip to ChatView before paint
   useLayoutEffect(() => {
     onRestingControlsVisibilityChange(composerControlsVisibleInStrip);
@@ -4856,8 +4853,8 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     toggleVoiceInput: () =>
       void (speechInput.state.phase === "recording" ? speechInput.stop() : speechInput.start()),
     toggleModelPicker: () => {
-      if (isComposerModelPickerOpen) {
-        setIsComposerModelPickerOpen(false);
+      if (modelPickerOpen.getState()) {
+        modelPickerOpen.setState(false);
       } else {
         openModelPickerStable();
       }
@@ -4886,7 +4883,15 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       trigger.click();
     },
     compactContext: compactThreadContextStable,
-    isModelPickerOpen: () => isComposerModelPickerOpen,
+    isModelPickerOpen: modelPickerOpen.getState,
+    clearPendingAnswer: () => {
+      if (activePendingProgress?.activeQuestion) {
+        applyPromptReplacementStable(0, promptRef.current.length, "", {
+          focusEditorAfterReplace: false,
+        });
+      }
+    },
+
     isVoiceInputActive: () => voiceInputActive,
     requestStop: () => {
       const stop = (isComposerCollapsedMobile ? collapsedStopRef : footerStopRef).current;

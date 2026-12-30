@@ -332,7 +332,7 @@ const make = Effect.gen(function* () {
       for (const { file, size } of yield* filesUnder(root)) {
         for (const model of models) {
           const version = fileVersion(model, size);
-          if (!version || linked.has(model)) continue;
+          if (!version || linked.includes(model.id)) continue;
           const finalPath = modelPath(model);
           // Pointing at Supaterm's own model folder must not replace a file with a link to itself.
           if ((yield* realPath(file)) === (yield* realPath(finalPath))) continue;

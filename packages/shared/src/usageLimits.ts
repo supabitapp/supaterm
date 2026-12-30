@@ -377,12 +377,9 @@ const hubRowKey = (
 function hubIdentity(environmentId: EnvironmentId, source: UsageLimitSourceSnapshot): string {
   const endpoint = source.endpoint;
   const host = endpoint?.match(/^https?:\/\/(\[[\da-f:.]+\]|[^:/?#@]+)(?::\d+)?(?:\/|$)/)?.[1];
-  const local =
-    !host ||
-    isLocalLoopbackHost(host) ||
-    isWildcardHost(host) ||
-    /\.localhost\.*$|^\[::ffff:(?:127\.|7f[\da-f]{2}:)/i.test(host);
-  return endpoint && !local ? endpoint : `${environmentId}:${source.id}`;
+  return endpoint && host && !isMachineLocalUrlHost(host)
+    ? endpoint
+    : `${environmentId}:${source.id}`;
 }
 
 export interface LimitReading {

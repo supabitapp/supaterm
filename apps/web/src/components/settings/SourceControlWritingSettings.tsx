@@ -7,7 +7,7 @@ import {
   uniformWritingStyle,
 } from "@supaterm/client-runtime/source-control-writing";
 import type { ProviderInstanceId } from "@supaterm/contracts/providerInstance";
-import { isProviderCheckoutInvestigationCapable } from "@supaterm/contracts/server";
+import { isProviderReviewGuideCapable } from "@supaterm/contracts/server";
 import {
   type SourceControlWritingStyleMode,
   DEFAULT_UNIFIED_SETTINGS,
@@ -17,7 +17,6 @@ import {
   resolveReviewGuideModelSelection,
   resolveSourceControlWriterModelSelection,
 } from "@supaterm/shared/serverSettings";
-import { T, useGT, useMessages } from "gt-react";
 
 import {
   useScopedSettings,
@@ -175,7 +174,7 @@ export function SourceControlWritingSettingsSection() {
         settingKeys={["sourceControlWritingStyle"]}
         settingField={["mode", "customInstructions"]}
         mixed={writingStyleMixed}
-        {...setting("source-control-writing-style")}
+        {...searchableSetting("source-control-writing-style")}
         description={messages(SOURCE_CONTROL_WRITING_STYLES[style.mode].description)}
         resetAction={
           isSourceControlWritingStyleDirty ? (
@@ -207,17 +206,9 @@ export function SourceControlWritingSettingsSection() {
               });
             }}
           >
-            <SelectTrigger
-              size="sm"
-              className="w-full sm:w-56"
-              aria-label={gt`Commit and pull request writing`}
-            >
-              <SelectValue>
-                {(value: SourceControlWritingStyleMode | null) =>
-                  value === null ? gt`Mixed` : messages(SOURCE_CONTROL_WRITING_STYLES[value].label)
-                }
-              </SelectValue>
-            </SelectTrigger>
+            <SettingsSelectTrigger label={gt`Commit and pull request writing`}>
+              {modeMixed ? gt`Mixed` : messages(SOURCE_CONTROL_WRITING_STYLES[style.mode].label)}
+            </SettingsSelectTrigger>
             <SelectPopup align="end" alignItemWithTrigger={false}>
               {(Object.keys(SOURCE_CONTROL_WRITING_STYLES) as SourceControlWritingStyleMode[]).map(
                 (mode) => (
@@ -500,7 +491,6 @@ export function SourceControlWritingSettingsSection() {
                       lockedProvider={null}
                       instanceEntries={reviewGuideEntries}
                       modelOptionsByInstance={reviewGuideModelOptionsByInstance}
-                      triggerClassName={SETTINGS_PICKER_TRIGGER_CLASSNAME}
                       settingLabel={gt`Review guide model`}
                       {...(mixedReviewGuideModel ? { triggerLabel: gt`Mixed` } : {})}
                       getModelDisabledReason={reviewGuideModelDisabledReason}
@@ -555,7 +545,7 @@ export function SourceControlWritingSettingsSection() {
                         updateSettings({ reviewGuideModelSelection: null });
                         return;
                       }
-                      const writerIsAgent = projectAgentProviders.some(
+                      const writerIsAgent = reviewGuideProviders.some(
                         (provider) => provider.instanceId === activeSelection.instanceId,
                       );
                       const seed = separateModelSeed({
@@ -563,7 +553,7 @@ export function SourceControlWritingSettingsSection() {
                         targets,
                         source: target,
                         settings,
-                        providers: projectAgentProviders,
+                        providers: reviewGuideProviders,
                         entries: instanceEntries,
                         preferred: writerIsAgent ? activeSelection : reviewGuideSelection,
                       });

@@ -1172,7 +1172,6 @@ it.effect("a one-time run whose worktree fetch cannot reach the remote is tried 
         workspaceStrategy: { type: "worktree", baseRef: "origin/main", startFromOrigin: true },
         modelSelection: { instanceId: ProviderInstanceId.make("codex"), model: "gpt-5.4" },
         runtimeMode: "full-access",
-        interactionMode: "default",
       });
       const failed = yield* service.subscribeList().pipe(
         Stream.map(({ tasks }) => tasks.find((candidate) => candidate.id === task.id)),
@@ -1275,7 +1274,6 @@ it.effect.each([
         workspaceStrategy: { type: "root" },
         modelSelection,
         runtimeMode: "full-access",
-        interactionMode: "default",
       } satisfies ScheduledTaskUpsertInput;
       const { task } = yield* service.upsert(input);
       const taskWhen = (matches: (status: string, nextRunAt: string | null) => boolean) =>

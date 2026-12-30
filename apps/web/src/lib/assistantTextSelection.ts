@@ -1,6 +1,6 @@
 import type { AssistantCitation } from "@supaterm/contracts/assistantCitations";
 
-import type { readHtmlRenderSelection } from "@supaterm/shared/htmlRender";
+import type { HtmlRenderSelection } from "@supaterm/shared/htmlRender";
 import { MARKDOWN_CHROME_SELECTOR, mathWrapperOf } from "@supaterm/shared/markdownClipboard";
 import type { MouseEvent } from "react";
 
@@ -30,7 +30,7 @@ export type AssistantCitationSourceAnchor = {
 /** Undefined for the full-screen preview, which is outside the timeline and closes on Cite. */
 export function frameCitationSourceAnchor(
   frame: HTMLIFrameElement,
-  selection: NonNullable<ReturnType<typeof readHtmlRenderSelection>>,
+  selection: HtmlRenderSelection["rect"],
 ): AssistantCitationSourceAnchor | undefined {
   const source = frame.closest<HTMLElement>("[data-assistant-citation-source]");
   const viewport = source?.closest<HTMLElement>("[data-assistant-citation-viewport]");

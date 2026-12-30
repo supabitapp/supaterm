@@ -33,7 +33,7 @@ import { stackedThreadToast, toastManager } from "../ui/toast";
 import { cycleThreadTerminal } from "../../lib/cycleThreadTerminal";
 import { requestWorkspaceFocus } from "../../lib/workspaceFocus";
 import { uncoverTerminalDrawer } from "../../lib/revealThreadTerminal";
-import { readRightPanelSheetLayout } from "../../hooks/useRightPanelSheetLayout";
+import { readRightPanelSheetShown } from "../../hooks/useRightPanelSheetLayout";
 import { useOwnerWindow } from "~/lib/ownerWindow";
 import { confirmTerminalClose } from "../../lib/terminalCloseConfirm";
 import { findReusableProjectScriptTerminal } from "../../lib/projectScriptTerminal";
@@ -155,7 +155,9 @@ export function useChatTerminalActions(input: ChatTerminalActionsInput) {
   const uncoverDrawer = () => {
     if (
       !activeThreadRef ||
-      !uncoverTerminalDrawer(activeThreadRef, { sheetLayout: readRightPanelSheetLayout(view) })
+      !uncoverTerminalDrawer(activeThreadRef, {
+        sheetShown: readRightPanelSheetShown(activeThreadRef),
+      })
     )
       return false;
     // A closing sheet hands focus back to the message box, which drops the terminal's own waiting

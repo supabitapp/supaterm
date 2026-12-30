@@ -533,8 +533,8 @@ export function createIssueEnvironmentAtoms<R, E>(
   });
   const detail = ({ environmentId, input }: IssueTarget, mountScope?: string) =>
     detailQuery({ environmentId, input: detailRef(input) }, mountScope);
-  const queryForLink = (input: IssueRef, mode: LinkedIssueMode) =>
-    mode === "summary" && input.tracker === "gitlab" ? summary : detail;
+  const queryForLink = (input: IssueRef, trackers: SummaryTrackers) =>
+    trackers.includes(input.tracker) ? summary : detail;
 
   const sidebarStates = Atom.family((key: string) => {
     const [environmentId, refs, trackers] = JSON.parse(key) as [
@@ -584,7 +584,7 @@ export function createIssueEnvironmentAtoms<R, E>(
     Effect.sync(() => {
       const target = { environmentId, input: detailRef(input) };
       registry.refresh(detailQuery(target));
-      if (input.tracker === "gitlab") registry.refresh(summary(target));
+      if (Object.hasOwn(summaryCapabilities, input.tracker)) registry.refresh(summary(target));
     });
   const setState = createEnvironmentRpcCommand(runtime, {
     label: "environment-data:issues:set-state",

@@ -16,7 +16,7 @@ import {
 
 import { type MessageResolver } from "../../i18n/messages";
 import { environmentWorktreeCleanupPatch } from "@supaterm/client-runtime/worktree-cleanup-settings";
-import { supportsSharedSettingsSync } from "@supaterm/client-runtime/state/shared-settings";
+
 import type { SettingsTarget } from "./settings-environment-filter";
 import { mSource } from "gt-react-native";
 
@@ -133,31 +133,4 @@ export function planMobileScopedSettingsClear(
       ),
     } as ServerSettingsPatch,
   }));
-}
-
-// Only servers with thread auto-mark-done store these, so other targets get the rest of a patch.
-const AUTO_MARK_DONE_SETTING_KEYS: ReadonlySet<string> = new Set([
-  "sidebarAutoMarkDoneOnMerge",
-  "sidebarAutoMarkDoneAfterDays",
-  "sidebarAutoMarkDoneKeepPullRequests",
-  "autoResumeLimitedThreads",
-  "snoozeLimitedThreads",
-]);
-
-export function planServerSettingsWrites(
-  targets: readonly ScopedMobileSettingsTarget[],
-  projectSelected: boolean,
-  patch: ServerSettingsPatch,
-) {
-  const capable = targets.filter((target) => supportsSharedSettingsSync(target.environment));
-  const others = targets.filter((target) => !supportsSharedSettingsSync(target.environment));
-  const othersPatch = Object.fromEntries(
-    Object.entries(patch).filter(([key]) => !AUTO_MARK_DONE_SETTING_KEYS.has(key)),
-  ) as ServerSettingsPatch;
-  return [
-    ...planMobileScopedSettingsPatch(capable, projectSelected, patch),
-    ...(Object.keys(othersPatch).length > 0
-      ? planMobileScopedSettingsPatch(others, projectSelected, othersPatch)
-      : []),
-  ];
 }

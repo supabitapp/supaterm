@@ -36,10 +36,9 @@ export const dispatchingQueuedMessageIdsAtom = Atom.make<
   Readonly<Partial<Record<MessageId, true>>>
 >({}).pipe(Atom.keepAlive, Atom.withLabel("mobile:thread-outbox:dispatching-message-ids"));
 
-/** Messages whose last send failed, through every backoff and resend until one settles. */
-export const retryingQueuedMessageIdsAtom = Atom.make<Readonly<Partial<Record<MessageId, true>>>>(
-  {},
-).pipe(Atom.keepAlive, Atom.withLabel("mobile:thread-outbox:retrying-message-ids"));
+export const transcribingQueuedMessageIdsAtom = Atom.make<
+  Readonly<Partial<Record<MessageId, true>>>
+>({}).pipe(Atom.keepAlive, Atom.withLabel("mobile:thread-outbox:transcribing-message-ids"));
 
 export type QueuedMessageRetry = true | "interrupted" | "timeout";
 

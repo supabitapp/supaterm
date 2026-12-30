@@ -168,6 +168,10 @@ const activeBrowserRecordingTabIdsAtom = Atom.make<ActiveBrowserRecordingIndex>(
   tabIds: new Set<string>(),
 }).pipe(Atom.keepAlive, Atom.withLabel("preview:active-browser-recording-tabs"));
 
+export function readActiveBrowserRecordingTabIds() {
+  return appAtomRegistry.get(activeBrowserRecordingTabIdsAtom).tabIds;
+}
+
 export function useActiveBrowserRecordingTabIds(): ReadonlySet<string> {
   return useAtomValue(activeBrowserRecordingTabIdsAtom).tabIds;
 }

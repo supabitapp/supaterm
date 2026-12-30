@@ -18,7 +18,7 @@ import { useGT } from "gt-react";
 import { isElementOfAnyWindow } from "~/lib/ownerWindow";
 import { isPreviewFocused } from "~/lib/previewFocus";
 import { getTerminalFocusOwner } from "~/lib/terminalFocus";
-import { backgroundVoiceInput, hasPresentedActiveVoiceInput } from "~/speech/voiceInputSession";
+import { hasPresentedActiveVoiceInput } from "~/speech/voiceInputSession";
 
 /**
  * Where a notice sits in the stack. The machine comes first, then what needs you; the
@@ -205,8 +205,8 @@ function bannerTakesEscape(banner: HTMLElement, event: KeyboardEvent): boolean {
   if (banner.closest("[inert]") || banner.getClientRects().length === 0) return false;
   const doc = banner.ownerDocument;
   if (doc.querySelector(ESCAPE_LAYER_SELECTOR)) return false;
-  if (getTerminalFocusOwner(doc) !== null || isPreviewFocused(doc)) return false;
-  if (hasPresentedActiveVoiceInput() || backgroundVoiceInput() !== null) return false;
+  if (getTerminalFocusOwner(doc.activeElement) !== null || isPreviewFocused(doc)) return false;
+  if (hasPresentedActiveVoiceInput()) return false;
   const target = event.target;
   if (!isElementOfAnyWindow(target)) return false;
   const column = banner.closest("[data-chat-column]");

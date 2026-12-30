@@ -108,7 +108,6 @@ import {
   ComposerStrikeExtension,
   ComposerTaskItemExtension,
   ComposerTaskListExtension,
-  renumberFollowingItems,
   splitOrLiftListItem,
   surroundSelectionWithMark,
 } from "~/composer-rich-text-extensions";

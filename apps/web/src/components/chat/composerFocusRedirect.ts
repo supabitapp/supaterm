@@ -30,7 +30,7 @@ const TYPE_TO_FOCUS_INTERACTIVE_SELECTOR = [
 ].join(",");
 // Popups match only while open or closing: some stay mounted when closed,
 // such as the chat header actions menu.
-export const TYPE_TO_FOCUS_FLOATING_LAYER_SELECTOR = [
+const OPEN_MODAL_DIALOG_SELECTOR = [
   '[role="dialog"][aria-modal="true"]',
   '[data-slot="alert-dialog-popup"]:is([data-open],[data-ending-style])',
   '[data-slot="command-dialog-popup"]:is([data-open],[data-ending-style])',

@@ -140,7 +140,6 @@ function ColorSheet(props: {
             placeholder="#2563eb"
             value={text}
             keyboard="verbatim"
-            returnKeyType="done"
             onChangeText={(next) => {
               setText(next);
               props.onChange(typedHexColor(next) ?? shortHexColor(next) ?? props.value);

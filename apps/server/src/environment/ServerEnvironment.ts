@@ -245,6 +245,7 @@ const make = Effect.fn("ServerEnvironment.make")(function* <R>(
       reviewFileGroups: true,
       issueTrackerAccounts: true,
       issueTrackerSecretReferences: true,
+      worktreesDirectory: true,
       sideChats: true,
       vcsBranchStatus: true,
       worktreeLaunchWithoutBaseRef: true,

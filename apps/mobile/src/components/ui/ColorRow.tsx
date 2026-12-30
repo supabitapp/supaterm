@@ -1,7 +1,8 @@
 import { ColorPicker } from "@expo/ui/swift-ui";
 import { accessibilityLabel, disabled as disabledModifier } from "@expo/ui/swift-ui/modifiers";
 import { useGT } from "gt-react-native";
-import { useEffect, useEffectEvent, useRef, useState } from "react";
+import { useStableCallback } from "../../lib/useStableCallback";
+import { useEffect, useRef, useState } from "react";
 import { Pressable, View } from "react-native";
 
 import { cn } from "../../lib/cn";
@@ -30,7 +31,7 @@ export function ColorRow(props: ColorRowProps) {
   const last = useRef<string | null>(null);
 
   const saving = useRef(false);
-  const save = useEffectEvent(async () => {
+  const save = useStableCallback(async () => {
     timer.current = null;
     // The save under way takes the color that rested meanwhile, once it is done.
     if (saving.current) return;

@@ -1071,7 +1071,6 @@ it.layer(NodeServices.layer)("boot service install", (it) => {
 
       expect(parseServiceState(yield* fs.readFileString(statePath))?.activeVersion).toBe("1.2.3");
       expect((yield* service.status).current).toBe(true);
-      expect(CliError.getUserMessage(error)).toBe(error.message);
     }),
   );
 

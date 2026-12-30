@@ -1,5 +1,4 @@
 import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
-import { isManagedSettingPath } from "@supaterm/contracts/managedPolicy";
 import type { ServerSettings } from "@supaterm/contracts/settings";
 import type {
   SourceControlDiscoveryResult,
@@ -17,8 +16,6 @@ import {
   oddCellOut,
   reportedMatrixRow,
 } from "./environmentMatrix.ts";
-import { isSourceControlProviderOffered } from "./operations/projects.ts";
-import type { SwitchTarget } from "./scopedSwitch.ts";
 import {
   readHostCredentialSettings,
   sourceControlProviderName,
@@ -240,26 +237,6 @@ export function sourceControlHostStatus({ cells }: SourceControlHostRow, resolve
     msg`Mixed · signed in on ${{ count: cells.filter(({ state }) => state === "ready").length }} of ${{ total: cells.length }}`,
   );
 }
-
-/** Whether the project pickers offer a forge on each environment, for one switch over all of them. */
-export const sourceControlOfferTargets = (
-  kind: SourceControlProviderKind,
-  environments: ReadonlyArray<SourceControlEnvironment>,
-  canWrite: (environmentId: EnvironmentId) => boolean,
-): ReadonlyArray<SwitchTarget<SourceControlEnvironment>> =>
-  environments.map((environment) => {
-    const { settings, managedPolicy } = environment.serverConfig;
-    const reason = isManagedSettingPath(managedPolicy, `offeredSourceControlProviders.${kind}`)
-      ? msg`Managed by ${{ organization: managedPolicy?.organization }}.`
-      : canWrite(environment.environmentId)
-        ? null
-        : msg("No permission to change it");
-    return {
-      environment,
-      on: isSourceControlProviderOffered(settings.offeredSourceControlProviders, kind),
-      blocked: { on: reason, off: reason },
-    };
-  });
 
 /** Whether this app has credentials or logins to set for a forge. */
 export const hasSourceControlHostSettings = (kind: SourceControlProviderKind): boolean => {

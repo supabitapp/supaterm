@@ -703,6 +703,7 @@ export const make = Effect.gen(function* () {
     getViewer: inRepository(tracker.getViewer),
     listIssues: inRepository(tracker.listIssues),
     getIssue: inRepository(tracker.getIssue),
+    getIssueSummaries: inRepository(tracker.getIssueSummaries),
     getIssueLink: inRepository(tracker.getIssueLink),
     getComments: inRepository(tracker.getComments),
     create: inRepository(tracker.create),

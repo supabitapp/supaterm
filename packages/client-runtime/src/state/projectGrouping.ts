@@ -7,7 +7,11 @@ import {
 } from "@supaterm/contracts/environment";
 import type { SidebarProjectGroupingMode } from "@supaterm/contracts/settings";
 import type { ClientSettings } from "@supaterm/contracts/settings";
-import { isUncPath } from "@supaterm/shared/path";
+import {
+  isUncPath,
+  isWindowsAbsolutePath,
+  normalizeProjectPathForDispatch,
+} from "@supaterm/shared/path";
 
 import type { EnvironmentProject, EnvironmentThreadShell } from "./models.ts";
 import { normalizeProjectPathForComparison, preferredPathSeparator } from "./projects.ts";

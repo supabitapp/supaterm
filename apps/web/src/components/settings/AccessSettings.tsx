@@ -1143,6 +1143,11 @@ function AccessSettingsContent({
         </div>
       ) : null}
       <PairingClientsList
+        canEnableNetworkAccess={
+          canManageLocalBackend &&
+          !remoteClientsDenial &&
+          desktopServerExposureState?.mode === "local-only"
+        }
         environmentId={accessEnvironmentId}
         relaySettings={accessServerConfig?.settings}
         pairingHints={pairingHints}

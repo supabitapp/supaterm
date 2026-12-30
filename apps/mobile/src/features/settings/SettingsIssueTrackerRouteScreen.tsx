@@ -1,3 +1,5 @@
+import { resolveEnvironmentMachineKind } from "@supaterm/contracts/server";
+import { IssueTrackerAccounts } from "./components/IssueTrackerList";
 import { useAtomValue } from "@effect/atom-react";
 import type { StaticScreenProps } from "@react-navigation/native";
 import {
@@ -115,7 +117,14 @@ export function SettingsIssueTrackerRouteScreen({
                   tracker.secretReference,
                 ])}
                 sources={sources}
-                environmentId={environmentId}
+                environments={[
+                  {
+                    environmentId,
+                    label: environment.label,
+                    machine: resolveEnvironmentMachineKind(environment.serverConfig),
+                    online: true,
+                  },
+                ]}
                 tracker={tracker}
                 disabled={disabled}
               />
@@ -139,6 +148,14 @@ export function SettingsIssueTrackerRouteScreen({
               />
             </SettingsSection>
           ) : null}
+          {route.params.accountId === undefined ? (
+            <IssueTrackerAccounts
+              environmentId={environmentId}
+              accounts={(query.data?.accounts ?? []).filter(
+                (account) => account.tracker === tracker.tracker,
+              )}
+            />
+          ) : null}
           {canAddAccount ? (
             <SettingsSection
               title={gt`Another account`}
@@ -146,7 +163,14 @@ export function SettingsIssueTrackerRouteScreen({
             >
               <IssueTrackerCredentialForm
                 sources={sources}
-                environmentId={environmentId}
+                environments={[
+                  {
+                    environmentId,
+                    label: environment.label,
+                    machine: resolveEnvironmentMachineKind(environment.serverConfig),
+                    online: true,
+                  },
+                ]}
                 tracker={tracker}
                 disabled={disabled}
                 addAccount

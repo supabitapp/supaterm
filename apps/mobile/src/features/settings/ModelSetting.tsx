@@ -21,7 +21,7 @@ import { buildModelOptions, groupByProvider } from "../../lib/modelOptions";
 import { environmentServerConfigsAtom } from "../../state/server";
 import { ThreadSettingsPickerScreen } from "../threads/ThreadSettingsSheet";
 import {
-  planServerSettingsWrites,
+  planMobileScopedSettingsPatch,
   type ScopedMobileSettingsTarget,
 } from "./settings-scoped-server";
 import { useScopedSettingsTargets } from "./useScopedSettingsTargets";
@@ -116,7 +116,7 @@ export function SettingsModelRouteScreen({
     setPicked(pick);
     if (note !== null) Dialog.alert(note);
     const plan = (current: typeof targets) =>
-      planServerSettingsWrites(
+      planMobileScopedSettingsPatch(
         current.filter(
           ({ environment, projectId }) =>
             !keeps({ environmentId: environment.environmentId, projectId }),

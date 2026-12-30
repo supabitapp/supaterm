@@ -128,7 +128,7 @@ export function useComposerStash(input: {
   readonly sendDisabledReason: string | null;
   readonly prompt: string;
   readonly composerMenuOpen: boolean;
-  readonly isComposerModelPickerOpen: boolean;
+  readonly isComposerModelPickerOpen: () => boolean;
   readonly isComposerCollapsedMobile: boolean;
   readonly composerPreviewAnnotations: ReadonlyArray<PreviewAnnotationPayload>;
   readonly composerReviewComments: ReadonlyArray<ReviewCommentContext>;
@@ -1103,9 +1103,9 @@ export function useComposerStash(input: {
     }
     if (canStash) void stashCurrentPromptStable();
   });
-  const stashContext = { terminalOpen, modelPickerOpen: isComposerModelPickerOpen };
   const readShortcutContext = useStableCallback(() => ({
-    ...stashContext,
+    terminalOpen,
+    modelPickerOpen: isComposerModelPickerOpen(),
     terminalFocus: getTerminalFocusOwner(view.document.activeElement) !== null,
   }));
   const readKeybindings = useStableCallback(() => keybindings);
@@ -1136,7 +1136,7 @@ export function useComposerStash(input: {
 
   return {
     stashShortcut: shortcutLabelForCommand(keybindings, "composer.stash", {
-      context: stashContext,
+      context: { terminalOpen, modelPickerOpen: false },
     }),
     stashDraft:
       canStash && !isEditingQueuedMessage && !composerMenuOpen && stashQueue.length === 0

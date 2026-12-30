@@ -144,6 +144,10 @@ export function matrixStateLabel(state: MatrixState): string | Msg {
       return state.text ?? msg({ context: "state on one environment" })`Off`;
     case "none":
       return state.text ?? msg("Not added");
+    case "time":
+      return state.text;
+    case "waiting":
+      return msg("Wants access");
     case "offline":
       return msg({ context: "state of an environment" })`Offline`;
     case "sign-in":
@@ -213,7 +217,6 @@ export const reportedMatrixRow = (
 ): MatrixRow => ({
   key,
   name,
-  count: null,
   states: new Map(cells.map(({ environment, state }) => [environment.environmentId, state])),
   added: new Set(
     cells.flatMap(({ environment, state }) =>
@@ -269,7 +272,7 @@ export function oddCellOut<Cell extends { readonly state: string }>(
   const byState = new Map<string, Cell[]>();
   for (const cell of cells) byState.set(cell.state, [...(byState.get(cell.state) ?? []), cell]);
   if (byState.size !== 2) return undefined;
-  const odd = [...byState.values()].filter((group) => group.length === 1).map(([cell]) => cell!);
+  const odd = [...byState.values()].flatMap((group) => (group.length === 1 ? group : []));
   return odd.find(({ state }) => state !== good) ?? odd[0];
 }
 
@@ -283,6 +286,7 @@ export interface EnvironmentWriteOutcome<Environment extends WrittenEnvironment>
     readonly reason: (resolve: M) => string;
     /** Nothing was sent. */
     readonly refused?: true;
+    readonly error?: unknown;
   }>;
 }
 
@@ -316,6 +320,7 @@ export async function writeToEnvironments<Environment extends WrittenEnvironment
       const error = interrupted ? null : squashAtomCommandFailure(result);
       failed.push({
         environment,
+        ...(interrupted ? {} : { error }),
         reason: (resolve) =>
           interrupted
             ? resolve(msg("The connection dropped before this finished."))

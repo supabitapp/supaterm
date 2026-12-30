@@ -69,8 +69,6 @@ import {
 } from "./settingsLayout";
 import { useSearchableSetting, sourceControlHostSettingsSearchId } from "./settingsSearch";
 import { PullRequestGlyph } from "~/components/pullRequest/pullRequestIcons";
-import { sourceControlInstallHintText } from "@supaterm/client-runtime/contract-labels";
-import { isSourceControlProviderOffered } from "@supaterm/client-runtime/operations/projects";
 import {
   sourceControlClients,
   sourceControlProviderName,

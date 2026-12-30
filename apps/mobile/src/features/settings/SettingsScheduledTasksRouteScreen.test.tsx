@@ -296,7 +296,7 @@ describe("scheduled task batched edits", () => {
   it("keeps changes another client saved while the form was open", async () => {
     const live = { ...mocks.tasks[0]!, prompt: "Prompt from another client", enabled: false };
     mocks.tasks = [live];
-    await act(async () => button("Interval").click());
+    await act(async () => button("Every interval").click());
     await act(async () => button("Save changes").click());
     expect(mocks.upsert).toHaveBeenCalledOnce();
     // Fields left out of the request keep their stored value.

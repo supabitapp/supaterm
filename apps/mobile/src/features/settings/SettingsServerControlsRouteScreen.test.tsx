@@ -1,3 +1,4 @@
+import * as Atom from "effect/reactivity/Atom";
 import { ProjectId } from "@supaterm/contracts/baseSchemas";
 import { ProviderInstanceId } from "@supaterm/contracts/providerInstance";
 import { DEFAULT_SERVER_SETTINGS } from "@supaterm/contracts/settings";
@@ -68,7 +69,12 @@ vi.mock("../../state/session", () => ({
         .filter((environmentId) => !mocks.readOnly.has(environmentId)),
     ),
 }));
-vi.mock("../../state/server", () => ({ serverEnvironment: { updateSettings: {} } }));
+vi.mock("../../state/server", () => ({
+  serverEnvironment: {
+    updateSettings: {},
+    settingsValueAtom: () => Atom.make(DEFAULT_SERVER_SETTINGS),
+  },
+}));
 vi.mock("../../state/use-atom-command", () => ({
   useAtomCommand: () => mocks.updateSettings,
 }));
@@ -77,7 +83,7 @@ vi.mock("../threads/thread-settings-options", () => ({
   withManagedRuntimeModeLimits: (choices: readonly unknown[]) => choices,
 }));
 vi.mock("../../components/ui/ScreenScrollView", () => ({ ScreenScrollView: Children }));
-vi.mock("../../components/ui/AppText", () => ({ AppText: Children }));
+vi.mock("../../components/ui/AppText", () => ({ AppText: Children, AppTextInput: () => null }));
 vi.mock("../../components/ui/Button", () => ({
   Button: ({
     label,
@@ -311,9 +317,9 @@ describe("SettingsServerControlsRouteScreen", () => {
     act(() => root.render(<SettingsThreadsRouteScreen />));
 
     const autoMarkDone = [...container.querySelectorAll<HTMLButtonElement>('[role="switch"]')].find(
-      (button) => button.textContent === "Merged threads",
+      (button) => button.textContent === "Automatically mark merged threads as Done",
     )!;
-    expect(autoSettle.disabled).toBe(true);
+    expect(autoMarkDone.disabled).toBe(true);
   });
 
   it("distinguishes approvals for the same tool in two checkouts on one environment", async () => {

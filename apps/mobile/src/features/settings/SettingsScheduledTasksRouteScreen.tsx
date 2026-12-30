@@ -821,7 +821,7 @@ function TaskForm({
   const taskMissing = draft.task !== null && tasks.data !== null && !liveTask;
   // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- synchronize the shared editor and its pickers with live task updates before the next input
   useLayoutEffect(() => {
-    if (liveTask && !saving) refreshScheduledTaskEditor(environmentId, liveTask);
+    if (liveTask && !saving) rebaseScheduledTaskEditor(environmentId, liveTask);
   }, [environmentId, liveTask, saving]);
   const runAtZone = scheduleTimeZoneLabel(tasks.data?.timeZone);
   const eligibleTargets =

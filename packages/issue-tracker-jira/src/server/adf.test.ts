@@ -24,7 +24,8 @@ describe("adf", () => {
   it("writes markdown as a Jira document and reads it back unchanged", () => {
     const document = markdownToAdf(MARKDOWN);
     expect(adfToMarkdown(document)).toBe(MARKDOWN);
-    expect(document.content?.find((node) => node.type === "taskList")?.content).toMatchObject([
+    const checklist = document.content?.find((node) => node.type === "taskList");
+    expect(checklist?.content).toMatchObject([
       { type: "taskItem", attrs: { state: "DONE" }, content: [{ text: "shipped" }] },
       { type: "taskItem", attrs: { state: "TODO" }, content: [{ text: "review" }] },
     ]);

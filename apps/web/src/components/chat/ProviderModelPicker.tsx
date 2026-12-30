@@ -42,7 +42,6 @@ import { useComposerMenuProps } from "./composerEventScope";
 import { shortcutLabelForCommand } from "../../keybindings";
 import { serverEnvironment } from "../../state/server";
 import { useAtomCommand } from "../../state/use-atom-command";
-import { useGT, T, plural, part } from "gt-react";
 import { BackgroundThreadContext } from "./backgroundThread";
 
 const preparedDocuments = new WeakSet<Document>();
@@ -120,6 +119,8 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(props: {
   open?: boolean;
   triggerClassName?: string;
   triggerLabel?: string;
+  triggerAriaLabel?: string;
+  popupAlign?: "start" | "end";
   /** The setting this model is for; screen readers hear it before the model. */
   settingLabel?: string;
   onOpenChange?: (open: boolean) => void;
@@ -149,6 +150,8 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(props: {
     if (isMenuOpen) refreshModelCatalog();
   }, [isMenuOpen]);
   const searchInputRef = useRef<HTMLInputElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const docked = props.isComposerOwned === true;
   const openedOnPress = useRef(false);
   const popupRef = useRef<HTMLDivElement | null>(null);
   // Touch opens on the popup itself so the on-screen keyboard stays down until the search is tapped.
@@ -335,7 +338,7 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(props: {
   const allModelNames = selectedEntries
     ? selectedEntries.map((selection) => selection.fullLabel).join(", ") || gt`Choose models`
     : undefined;
-  preparing = { preparing };
+  const chosenLabel = props.triggerLabel ?? allModelNames ?? triggerLabel;
 
   return (
     <Popover
@@ -389,27 +392,18 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(props: {
                 event.preventBaseUIHandler();
                 return;
               }
-              if (!isMenuOpen || !docked) return;
-              const target = takeOpenTarget(triggerRef.current);
-              if (!target) return;
-              // A shortcut aimed at the open picker moves within it instead of closing it.
-              event.preventBaseUIHandler();
-              openTarget(target);
             }}
             render={
               <ComposerControl
                 ref={triggerRef}
-                aria-label={[
-                  props.settingLabel
+                aria-label={
+                  props.triggerAriaLabel ??
+                  (props.settingLabel
                     ? gt`${{ label: props.settingLabel }}: ${{ value: chosenLabel }}`
-                    : chosenLabel,
-                  props.triggerDetail,
-                ]
-                  .filter(Boolean)
-                  .join(", ")}
+                    : chosenLabel)
+                }
                 size={size}
                 data-chat-provider-model-picker="true"
-                data-composer-shortcut={props.triggerShortcuts}
                 className={cn(
                   "min-w-0 shrink justify-between whitespace-nowrap",
                   props.compact
@@ -512,7 +506,7 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(props: {
         // so a short window gets its full height (Floating UI sizes to the viewport) instead of a sliver.
         {...(docked
           ? { side: "top" as const, collisionAvoidance: { side: "shift", align: "shift" } as const }
-          : {})}
+          : { side: "bottom" as const })}
         className={cn(
           "before:hidden",
           // Keep Floating UI's placement updates from restyling every model and effort row.
@@ -523,42 +517,46 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(props: {
         layoutWhileClosed={docked}
         touchBackdrop
       >
-        {props.effortColumn ? (
-          <>
-            {isMenuOpen && <OpenPopupRegistration />}
-            <DockedPickerContext value={{ modelLabel: triggerTitle }}>
-              <div className="flex max-h-(--available-height) max-w-(--available-width) flex-col [--transform-origin:initial]">
-                {/* One fixed height, so a model with more options never resizes the popup. Short
-                  windows shrink it and keep the footer. */}
-                <div className="flex h-86.5 min-h-0 [--available-height:initial] [--available-width:initial] max-sm:h-auto max-sm:flex-col">
-                  {picker}
-                  <div
-                    data-model-picker-effort
-                    className="flex min-h-0 w-48 flex-col sm:shrink-0 border-l border-border/70 bg-muted/40 max-sm:h-64 max-sm:w-full max-sm:border-t max-sm:border-l-0"
-                    onKeyDown={(event) => {
-                      if (
-                        event.key !== "ArrowLeft" ||
-                        event.altKey ||
-                        event.ctrlKey ||
-                        event.metaKey
-                      )
-                        return;
-                      event.preventDefault();
-                      event.stopPropagation();
-                      searchInputRef.current?.focus();
-                    }}
-                  >
-                    {props.effortColumn}
-                  </div>
-                </div>
-                {props.footer}
-              </div>
-            </DockedPickerContext>
-          </>
-        ) : (
-          picker
-        )}
-        {props.selectedModels === undefined && !docked ? (
+        {docked && isMenuOpen && <OpenPopupRegistration />}
+        <ModelPickerContent
+          preparing={preparing}
+          searchInputRef={searchInputRef}
+          environmentId={props.environmentId}
+          workspaceCwd={props.workspaceCwd ?? null}
+          activeInstanceId={activeInstanceId}
+          model={props.model}
+          {...(props.selectedModels !== undefined ? { selectedModels: props.selectedModels } : {})}
+          {...(props.onToggleModel
+            ? {
+                onToggleModel: (instanceId: ProviderInstanceId, model: string) => {
+                  if (!props.disabled) props.onToggleModel?.(instanceId, model);
+                },
+              }
+            : {})}
+          lockedProvider={props.lockedProvider}
+          lockedContinuationGroupKey={props.lockedContinuationGroupKey ?? null}
+          instanceEntries={props.instanceEntries}
+          {...(props.keybindings ? { keybindings: props.keybindings } : {})}
+          modelOptionsByInstance={props.modelOptionsByInstance}
+          terminalOpen={props.terminalOpen ?? false}
+          onRequestClose={() => setIsMenuOpen(false)}
+          {...(props.onOpenProviderSetup ? { onOpenProviderSetup: props.onOpenProviderSetup } : {})}
+          {...(props.onAddProvider
+            ? {
+                onAddProvider: () => {
+                  setIsMenuOpen(false);
+                  props.onAddProvider?.();
+                },
+              }
+            : {})}
+          getModelDisabledReason={(instanceId, model) =>
+            props.disabled
+              ? gt`Model picker is disabled`
+              : (props.getModelDisabledReason?.(instanceId, model) ?? null)
+          }
+          onInstanceModelChange={handleInstanceModelChange}
+        />
+        {props.selectedModels === undefined ? (
           <ChatGptSharingControl provider={activeEntry?.snapshot ?? null} />
         ) : null}
       </PopoverPopup>

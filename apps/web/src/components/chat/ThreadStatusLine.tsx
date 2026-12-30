@@ -1,4 +1,4 @@
-import { isIndefiniteSnooze, snoozeWakeLabel } from "@supaterm/client-runtime/state/thread-snooze";
+import { snoozeRemainingLabel } from "@supaterm/client-runtime/state/thread-snooze";
 import { useGT, useMessages } from "gt-react";
 import { ClockSnoozeIcon, CircleCheckIcon } from "@supaterm/icons";
 import type { ReactNode } from "react";
@@ -58,11 +58,7 @@ export function SnoozedThreadStatusLine(props: {
   return (
     <ThreadStatusLine
       icon={<ClockSnoozeIcon />}
-      label={
-        snoozeWake
-          ? gt`Snoozed, ${{ remaining: snoozeWake }} left`
-          : gt({ context: "thread status" })`Snoozed`
-      }
+      label={label}
       actionLabel={props.isUnsnoozing ? gt`Waking...` : gt`Wake now`}
       actionDisabled={props.actionDisabled}
       onAction={props.onAction}

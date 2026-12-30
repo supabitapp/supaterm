@@ -5157,8 +5157,7 @@ const make = Effect.gen(function* () {
     (input: I, ...args: Args) =>
       Effect.gen(function* () {
         const { ref, project } = yield* resolveCanonicalRef(input);
-        const credential = yield* routingCredential;
-        const fingerprint = credential?.credentialFingerprint ?? project.credentialScope;
+        const fingerprint = project.credentialScope;
         return yield* read(
           fingerprint === "" ? ref : { ...ref, [credentialNamespace]: fingerprint },
           ...args,

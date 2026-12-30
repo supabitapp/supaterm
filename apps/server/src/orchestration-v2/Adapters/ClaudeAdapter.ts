@@ -8633,6 +8633,7 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
         const emitContextUsage = Effect.fnUntraced(function* (
           context: ActiveClaudeTurnContext,
           usage: ClaudeMessageUsage | number,
+          requestStarted = false,
         ) {
           const now = yield* DateTime.now;
           // Only message_start marks the request start; an assistant snapshot
@@ -14403,7 +14404,7 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
                 requestedAt: yield* DateTime.now,
                 usage,
               };
-              yield* emitContextUsage(context, usage);
+              yield* emitContextUsage(context, usage, true);
             } else if (event.type === "message_stop") {
               if (reasoning.messageId !== null) {
                 context.assistant.abandonedMessageIds.add(reasoning.messageId);

@@ -1331,7 +1331,11 @@ describe("pull request watch fingerprints", () => {
             commit: {
               statusCheckRollup: {
                 contexts: {
-                  nodes: (input.ids ?? []).map((id) => ({ __typename: "CheckRun", id })),
+                  nodes: (input.ids ?? ["default"]).map((id) => ({
+                    __typename: "CheckRun",
+                    id,
+                    completedAt: input.finishedAt,
+                  })),
                   pageInfo: { hasNextPage: input.hasNextPage ?? false },
                   checkRunCountsByState: [
                     { state: "IN_PROGRESS", count: input.running },

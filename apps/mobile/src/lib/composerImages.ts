@@ -173,9 +173,7 @@ export async function persistComposerAttachmentFile(
       copyContentWithinLimit(uri: string, target: string, maxBytes: number): Promise<boolean>;
     }>("SupatermNativeControls").copyContentWithinLimit(uri, destination.uri, maxBytes);
     if (!fits) {
-      throw new ComposerFileValidationError({
-        message: fileAttachmentTooLargeMessage(name, maxBytes, m),
-      });
+      throw new Error(fileAttachmentTooLargeMessage(name, maxBytes, m));
     }
     return destination.uri;
   }

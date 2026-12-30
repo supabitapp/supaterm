@@ -1,3 +1,4 @@
+import { fileContextReference } from "./lib/composerContextRecords";
 import {
   makeThreadRequestsResolvedAnnouncer,
   userInputDraftKey,

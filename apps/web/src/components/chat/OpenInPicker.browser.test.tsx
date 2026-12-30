@@ -233,7 +233,6 @@ describe("no detected editor", () => {
     await using fixture = await setup();
     const { renderPicker, primaryButton } = fixture;
     state.allowed.add(selected);
-    state.clientEditors = [];
 
     await renderPicker([]);
     expect(primaryButton().querySelector("svg")).not.toBeNull();

@@ -15,6 +15,12 @@ import * as ThreadUndo from "@supaterm/client-runtime/state/thread-undo";
 import { releaseDraftAttachments } from "./attachmentUploadQueue";
 import { msg, getMessages } from "gt-react";
 
+function cancelPendingAttachments(target: ComposerThreadTarget, key: string | null) {
+  const targetKey = composerTargetKey(target);
+  cancelPreparingComposerImages(targetKey);
+  if (key !== null && key !== targetKey) cancelPreparingComposerImages(key);
+}
+
 /** Drops a draft's content now, with no undo; staged uploads were already started, so release them. */
 export function discardComposerDraftContent(target: ComposerThreadTarget): void {
   const store = useComposerDraftStore.getState();

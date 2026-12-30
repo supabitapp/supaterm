@@ -285,6 +285,8 @@ function agentState(
 
 const STATE_RANK: Readonly<Record<MatrixState["kind"], number>> = {
   failed: 0,
+  time: 3,
+  waiting: 1,
   "sign-in": 1,
   unknown: 2,
   on: 3,

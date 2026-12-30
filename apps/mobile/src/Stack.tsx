@@ -125,6 +125,7 @@ import { SettingsIssueTrackerRouteScreen } from "./features/settings/SettingsIss
 import {
   SettingsIssueTrackerOverviewRouteScreen,
   SettingsSourceControlHostRouteScreen,
+  SettingsSourceControlProviderRouteScreen,
 } from "./features/settings/SettingsSourceControlDetailRouteScreens";
 import { SettingsEnvironmentsRouteScreen } from "./features/settings/SettingsEnvironmentsRouteScreen";
 import { SettingsFollowUpRouteScreen } from "./features/settings/SettingsFollowUpRouteScreen";
@@ -205,6 +206,9 @@ const ROUTE_TITLES: Readonly<Record<string, string | Msg>> = {
   SettingsEnvironmentNewThreads: msg("Threads"),
   SettingsEnvironmentSourceControl: msg("Source control & issues"),
   SettingsSourceControlHost: msg({
+    context: "settings page of one source control provider",
+  })`Provider`,
+  SettingsSourceControlProvider: msg({
     context: "settings page of one source control provider",
   })`Provider`,
   SettingsIssueTrackerOverview: msg("Issue tracker"),
@@ -321,6 +325,10 @@ const SETTINGS_SCREENS = {
   }),
   SettingsSourceControlHost: createNativeStackScreen({
     screen: SettingsSourceControlHostRouteScreen,
+    options: settingsPage(),
+  }),
+  SettingsSourceControlProvider: createNativeStackScreen({
+    screen: SettingsSourceControlProviderRouteScreen,
     options: settingsPage(),
   }),
   SettingsIssueTrackerOverview: createNativeStackScreen({

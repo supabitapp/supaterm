@@ -64,6 +64,7 @@ import { onThreadRequestsResolved, type ThreadRequestsResolved } from "./threadR
 import { MAX_AUTO_CONTINUE_HISTORY_PAGES } from "./threadHistoryMerge.ts";
 import * as ThreadHistoryController from "./threadHistoryController.ts";
 import * as EnvironmentThreads from "./environmentThreads.ts";
+import { THREAD_SNAPSHOT_IDLE_TTL_MS } from "./threadRetention.ts";
 import { makeEnvironmentThreadState, saveLatestThreadPage } from "./environmentThreads.ts";
 import { resolveThreadSyncPhase } from "./threadState.ts";
 import {

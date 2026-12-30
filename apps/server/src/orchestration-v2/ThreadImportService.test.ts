@@ -2,10 +2,12 @@ import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import { assert, it } from "@effect/vitest";
 import {
   type CommandId,
+  GuestMessageId,
   EnvironmentId,
   ProjectId,
   ThreadId,
 } from "@supaterm/contracts/baseSchemas";
+import { ComposerContextId } from "@supaterm/contracts/composerContext";
 import { OrchestratorMcpFailure, threadMoveMessageId } from "@supaterm/contracts/orchestratorMcp";
 import { ProviderDriverKind, ProviderInstanceId } from "@supaterm/contracts/providerInstance";
 import type * as ProviderAdapter from "@supaterm/provider-core/server/ProviderAdapter";

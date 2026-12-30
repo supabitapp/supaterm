@@ -289,23 +289,26 @@ export function evaluatePullRequestWatch(
   // What passed before a hold is not news on the first read, or when an older version saw it.
   let passedEarlier = watch.headSha === null && held.length > 0;
   const failedBefore = failedChecks;
-  let toldFailed = false;
+  const pending = checks.filter((check) => check.status === "pending").map((check) => check.name);
+  const notStarted = checks.filter((check) => check.notStarted === true);
+  const hasOtherPendingChecks = checks.some(
+    (check) => check.status === "pending" && check.notStarted !== true,
+  );
+  let notStartedAnnounced = (headMoved ? [] : (watch.notStartedAnnounced ?? [])).filter(
+    (key) => unread || notStarted.some((check) => notStartedKey(check) === key),
+  );
+  const unannounced = hasOtherPendingChecks
+    ? []
+    : notStarted.filter((check) => !notStartedAnnounced.includes(notStartedKey(check)));
+  // The baseline hides failures from before the watch, but CI running at the start can fail
+  // before the first read.
+  const reportsNewFailures =
+    newlyFailed.length > 0 && (!checksBaseline || watch.checksPending === true);
   if (checks.length > 0) {
     // A run awaiting approval waits on a person, like a review, so only running checks count.
     // An unfinished baseline read keeps the seed below for the next one.
     checksPending =
-      checks.some((check) => check.status === "pending") ||
-      (checksBaseline && unread && watch.checksPending === true);
-    // The baseline hides failures from before the watch, but CI running at the start can fail
-    // before the first read.
-    toldFailed = newlyFailed.length > 0 && (!checksBaseline || watch.checksPending === true);
-    if (toldFailed) {
-      changes.push({ kind: "checks-failed", failed: newlyFailed });
-    }
-    failedChecks = failed.map((check) => check.name);
-    failedAttemptIds = failed.some((check) => check.attemptId !== undefined)
-      ? failed.map((check) => check.attemptId ?? null)
-      : undefined;
+      pending.length > 0 || (checksBaseline && unread && watch.checksPending === true);
 
     // Even the first read can find blocked CI. Runs on one head can appear in separate reads.
     const awaitingNow = new Set<string>();
@@ -360,12 +363,18 @@ export function evaluatePullRequestWatch(
       );
     }
     // An incomplete read keeps failures it did not show, so they are not reported again.
-    failedChecks = [
-      ...failed.map((check) => check.name),
-      ...(unread
-        ? failedChecks.filter((name) => !checks.some((check) => check.name === name))
-        : []),
-    ];
+    const absent = unread
+      ? failedChecks.flatMap((name, index) =>
+          checks.some((check) => check.name === name)
+            ? []
+            : [{ name, attemptId: failedAttemptIds?.[index] ?? undefined }],
+        )
+      : [];
+    const remembered = [...failed, ...absent];
+    failedChecks = remembered.map((check) => check.name);
+    failedAttemptIds = remembered.some((check) => check.attemptId !== undefined)
+      ? remembered.map((check) => check.attemptId ?? null)
+      : undefined;
   }
   const required = checks.filter((check) => check.required === true);
   // Holds this read shows leave the other checks to pass alone. Required ones wait for a held
@@ -489,13 +498,19 @@ export function evaluatePullRequestWatch(
     checksAwaitedSince !== null &&
     (watch.checksExpected === true || pullRequestWatchChecksRunning(watch));
   const awaitedMs = checksAwaitedSince === null ? 0 : now - Date.parse(checksAwaitedSince);
-  if (!unread && awaitedMs >= PULL_REQUEST_WATCH_NO_CHECKS_MS) {
-    if (
-      detail.capabilities.checksAlwaysReport === true ||
-      checksExpected ||
-      watch.until === "merged"
+  if ((!unread || checks.length > 0) && awaitedMs >= PULL_REQUEST_WATCH_NO_CHECKS_MS) {
+    const minutes = Math.round(awaitedMs / 60_000);
+    if (unannounced.length > 0) {
+      changes.push({ kind: "checks-not-started", minutes, checks: unannounced });
+      notStartedAnnounced = [...notStartedAnnounced, ...unannounced.map(notStartedKey)];
+      owedChecks = [...new Set([...owedChecks, ...unannounced.map((check) => check.name)])];
+    } else if (
+      !unread &&
+      (detail.capabilities.checksAlwaysReport === true ||
+        checksExpected ||
+        watch.until === "merged")
     ) {
-      changes.push({ kind: "no-checks", minutes: Math.round(awaitedMs / 60_000) });
+      changes.push({ kind: "no-checks", minutes });
     }
     checksAwaitedSince = null;
     checksExpected = false;
@@ -539,11 +554,11 @@ export function evaluatePullRequestWatch(
   // A conflict or rebase a push did not resolve is news for the new head. One from before the watch
   // is news too: GitHub starts no pull_request workflows on a conflict, so no check would wake it.
   const toldConflict = !headMoved && watch.conflicting;
-  if (detail.mergeability === "conflicting" && !toldConflict) {
+  if (watch.awaitingBaseline !== "all" && detail.mergeability === "conflicting" && !toldConflict) {
     changes.push({ kind: "conflicting" });
   }
   const toldRebase = !headMoved && watch.rebaseRequired === true;
-  if (detail.rebaseRequired === true && !toldRebase) {
+  if (watch.awaitingBaseline !== "all" && detail.rebaseRequired === true && !toldRebase) {
     changes.push({ kind: "needs-rebase" });
   }
   const rebaseRequired = detail.rebaseRequired ?? (headMoved ? undefined : watch.rebaseRequired);

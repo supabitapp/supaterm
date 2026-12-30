@@ -11,7 +11,6 @@ import {
   sourceControlHostRows,
   sourceControlHostState,
   sourceControlHostStatus,
-  sourceControlOfferTargets,
 } from "@supaterm/client-runtime/source-control-hosts";
 import { AuthSettingsWriteScope } from "@supaterm/contracts/auth";
 import { resolveEnvironmentMachineKind } from "@supaterm/contracts/server";
@@ -94,9 +93,6 @@ export function SourceControlHostSections(props: {
   const opens = hasSourceControlHostSettings(kind);
   return (
     <>
-      <SettingsSection>
-        <OfferSwitch kind={kind} environments={environments} />
-      </SettingsSection>
       {row === undefined || (opens && environments.length < 2) ? null : (
         <SettingsSection title={gt`Environments`} separated>
           {row.cells.map((cell) => {
@@ -132,29 +128,5 @@ export function SourceControlHostSections(props: {
         </SettingsSection>
       )}
     </>
-  );
-}
-
-function OfferSwitch(props: {
-  readonly kind: SourceControlProviderKind;
-  readonly environments: ReadonlyArray<SourceControlEnvironment>;
-}) {
-  const gt = useGT();
-  const { kind, environments } = props;
-  const writable = useEnvironmentsWithScope(environments, AuthSettingsWriteScope);
-  const updateSettings = useAtomCommand(serverEnvironment.updateSettings, { reportFailure: false });
-  return (
-    <ScopedSettingSwitch
-      icon="folder.badge.plus"
-      label={gt`Offer for projects`}
-      description={gt`When you add or publish one`}
-      targets={sourceControlOfferTargets(kind, environments, (id) => writable.has(id))}
-      write={({ environmentId }, on) =>
-        updateSettings({
-          environmentId,
-          input: { patch: { offeredSourceControlProviders: { [kind]: on } } },
-        })
-      }
-    />
   );
 }

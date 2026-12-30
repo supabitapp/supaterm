@@ -18,7 +18,7 @@ import {
   formatComposerContextHref,
   threadContextRecord,
 } from "@supaterm/shared/composerContextReferences";
-import { hostedThreadLink } from "@supaterm/shared/threadLinks";
+import { bareThreadLinkHref } from "@supaterm/shared/threadLinks";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
@@ -541,7 +541,7 @@ describe("ThreadTitleRegenerationService", () => {
     }),
   );
 
-  it.effect("resolves the threads a hosted link or a chip names", () =>
+  it.effect("resolves the threads a bare link or a chip names", () =>
     Effect.gen(function* () {
       const harness = makeHarness();
       yield* Effect.gen(function* () {
@@ -550,7 +550,7 @@ describe("ThreadTitleRegenerationService", () => {
           command: "command:title:link:source",
           thread: "mcp:02882a58-6774-4857-afe8-f16a56d6bfbe",
         });
-        const link = hostedThreadLink({
+        const link = bareThreadLinkHref({
           environmentId: EnvironmentId.make("environment-1"),
           threadId: sourceThreadId,
         });

@@ -46,7 +46,7 @@ import { Input } from "../ui/input";
 import { Label } from "../ui/label";
 import { ProjectCheckoutPath, ProjectCheckoutTitle } from "./ProjectCheckoutLabel";
 import { SettingsRow, SettingsSection } from "./settingsLayout";
-import { msg, T, useGT, Var, useMessages, type Msg } from "gt-react";
+import { msg, T, useGT, Plural, Var, useMessages, type Msg } from "gt-react";
 
 const NO_TRACKED_FOLDERS: ReadonlyArray<ProjectTrackedFolder> = [];
 const BROWSE_SUGGESTION_LIMIT = 100;

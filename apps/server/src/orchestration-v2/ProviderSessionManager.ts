@@ -2810,7 +2810,7 @@ export const layerWithOptions = (
           if (thread.delegatedFrom != null) {
             const status = runs.at(-1)?.status;
             return status === undefined ||
-              (status !== "queued" && !WORKING_RUN_STATUSES.includes(status))
+              (status !== "queued" && !isOrchestrationV2RunInProgress(status))
               ? "ready"
               : undefined;
           }

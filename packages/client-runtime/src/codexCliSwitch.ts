@@ -9,11 +9,8 @@ import type { ServerSettings } from "@supaterm/contracts/settings";
 import { usesChatGptSharing } from "@supaterm/shared/usageLimits";
 import * as Schema from "effect/Schema";
 
-import {
-  managedInstanceLocks,
-  readCodexSetupMode,
-  readProviderConfigText,
-} from "./providerInstanceSettings.ts";
+import { managedInstanceLocks } from "./managedPolicy.ts";
+import { readCodexSetupMode, readProviderConfigText } from "./providerInstanceSettings.ts";
 
 /**
  * Moving a Codex instance from its ChatGPT connection, where Supaterm runs its own Codex, to the

@@ -4,7 +4,7 @@ import { Selection, TextSelection } from "@tiptap/pm/state";
 import type { EditorView } from "@tiptap/pm/view";
 
 import { isClosingFence, parseOpeningFence } from "@supaterm/shared/composerCodeFence";
-import { serializeSelection } from "./richTextDoc.ts";
+import { serializeSelection } from "./richTextMap.ts";
 
 const CODE_BLOCK_INDENT = "  ";
 

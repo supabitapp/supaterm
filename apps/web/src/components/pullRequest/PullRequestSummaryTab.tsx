@@ -867,9 +867,7 @@ export const PullRequestSummaryTab = memo(function PullRequestSummaryTab({
         toastManager.add({ type: "error", title: messages(msg("Could not save the comment")) });
         return;
       }
-      setCommentScope((current) =>
-        current?.pullRequest === detail.url && current.commentId === comment.id ? null : current,
-      );
+      dispatchCommentEdit({ kind: "saved", target });
       onRefresh();
     },
   };

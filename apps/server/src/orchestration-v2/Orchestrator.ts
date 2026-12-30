@@ -10226,8 +10226,8 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       });
     }
     if (shouldQueue) {
-      if (notification?.source.kind === "monitor" && notification.source.approvalBatch) {
-        const combined = extendQueuedApproval(projection, notification.source);
+      if (notification?.source.kind === "monitor") {
+        const combined = combineQueuedCheckNotice(projection, { text: dispatchText, notification });
         if (
           combined &&
           expandAssistantCitationsForProvider(combined.text).length <=

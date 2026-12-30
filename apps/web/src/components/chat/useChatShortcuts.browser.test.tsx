@@ -354,7 +354,11 @@ it("leaves Mod+G and Mod+Shift+G to a focused find bar or code search panel", as
   };
   const view = (closed: boolean) => (
     <>
-      <ChatWithFindBar closed={closed} branchOpens={branchOpens} steps={threadSteps} />
+      <Chat
+        composerKeys={[]}
+        branchOpens={branchOpens}
+        {...(closed ? {} : { steps: threadSteps })}
+      />
       <FindBar
         label="Find in page"
         query="needle"

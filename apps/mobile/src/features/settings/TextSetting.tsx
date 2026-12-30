@@ -16,7 +16,7 @@ import { ListSection } from "../../components/ui/ListSection";
 import { Sheet } from "../../components/ui/Sheet";
 import { SheetFormScrollView } from "../../components/ui/SheetFormScrollView";
 import {
-  planServerSettingsWrites,
+  planMobileScopedSettingsPatch,
   type ScopedMobileSettingsTarget,
 } from "./settings-scoped-server";
 import { useSettingsSave } from "./useSettingsWriter";
@@ -87,7 +87,7 @@ export function TextSettingSheet(props: {
     setTried(true);
     setProblem(null);
     const failure = await save(shown, (current) =>
-      planServerSettingsWrites(current, props.projectSelected, { [setting]: text.trim() }),
+      planMobileScopedSettingsPatch(current, props.projectSelected, { [setting]: text.trim() }),
     );
     setSaving(false);
     if (failure === null) setOpen(false);

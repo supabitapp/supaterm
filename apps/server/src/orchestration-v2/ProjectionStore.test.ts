@@ -6030,29 +6030,31 @@ it.layer(layerTest)("ProjectionStoreV2", (it) => {
             `${query}\n${plan.join("\n")}`,
           );
         }
-        const stepsFor = (reads: typeof pageStatements) =>
-          reads.reduce((steps, [query, params]) => {
-            const statement = copy.prepare(query);
-            statement.all(...(params as ReadonlyArray<NodeSqlite.SQLInputValue>));
-            return steps + statement.stat("vmStep");
-          }, 0);
-        const counts = pageStatements.slice(start).filter(countsPositions);
-        const tailSteps = stepsFor(counts);
-        const trimTail = copy.prepare(
-          "DELETE FROM orchestration_v2_projection_turn_items WHERE thread_id = ? AND ordinal > ?",
-        );
-        trimTail.run(threadId, 3048);
-        assert.isAtMost(tailSteps, stepsFor(counts) * 1.1);
-        trimTail.run(threadId, 1000);
-        const rowReads = pageStatements
-          .slice(0, start)
-          .filter((statement) => !countsPositions(statement));
-        const fullSteps = stepsFor(rowReads);
-        assert.isAbove(fullSteps, 0);
-        copy.exec(
-          "DELETE FROM orchestration_v2_projection_turn_items WHERE ordinal BETWEEN 2 AND 400",
-        );
-        assert.isAtMost(fullSteps, stepsFor(rowReads) * 1.1);
+        if (typeof NodeSqlite.StatementSync.prototype.stat === "function") {
+          const stepsFor = (reads: typeof pageStatements) =>
+            reads.reduce((steps, [query, params]) => {
+              const statement = copy.prepare(query);
+              statement.all(...(params as ReadonlyArray<NodeSqlite.SQLInputValue>));
+              return steps + statement.stat("vmStep");
+            }, 0);
+          const counts = pageStatements.slice(start).filter(countsPositions);
+          const tailSteps = stepsFor(counts);
+          const trimTail = copy.prepare(
+            "DELETE FROM orchestration_v2_projection_turn_items WHERE thread_id = ? AND ordinal > ?",
+          );
+          trimTail.run(threadId, 3048);
+          assert.isAtMost(tailSteps, stepsFor(counts) * 1.1);
+          trimTail.run(threadId, 1000);
+          const rowReads = pageStatements
+            .slice(0, start)
+            .filter((statement) => !countsPositions(statement));
+          const fullSteps = stepsFor(rowReads);
+          assert.isAbove(fullSteps, 0);
+          copy.exec(
+            "DELETE FROM orchestration_v2_projection_turn_items WHERE ordinal BETWEEN 2 AND 400",
+          );
+          assert.isAtMost(fullSteps, stepsFor(rowReads) * 1.1);
+        }
       }
       // Rows that a rolled-back run hides below the page still shift every position above them.
       const setOldRunStatus = (status: "rolled_back" | "completed") => sql`

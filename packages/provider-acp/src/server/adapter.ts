@@ -3985,7 +3985,7 @@ export const makeAcpAdapter = Effect.fn("makeAcpAdapter")(function* (options: Ac
         // Between turns the root's roster follows the agent's snapshot. The run that settled
         // the turn keeps reading while its roster lists work, so this goes to it rather than
         // session-scoped: a session-scoped write is not ordered with that run's own snapshots.
-        const refreshSettledBackgroundRoster = Effect.fnUntraced(function* (sessionId: string) {
+        const refreshIdleBackgroundRoster = Effect.fnUntraced(function* (sessionId: string) {
           const active = yield* Ref.get(activeTurn);
           if (active !== null && !active.finalized) return;
           if (sessionId !== (yield* Ref.get(activeSessionId))) return;

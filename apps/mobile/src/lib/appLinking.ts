@@ -32,17 +32,18 @@ export function appSchemeURL(url: string): string {
 export async function consumeInitialAppURL(input: {
   readonly getInitialURL: () => Promise<string | null>;
   readonly clearInitialURL?: () => void;
-  readonly consumeNativeLaunchIntent: () => Promise<boolean> | boolean;
+  readonly consumeNativeLaunchIntent: (url: string) => Promise<boolean> | boolean;
   readonly isAndroid: boolean;
 }): Promise<string | null> {
   const url = await input.getInitialURL();
   if (!url) return null;
-  if (input.isAndroid && shouldHandleAppLink(url)) {
-    try {
-      input.clearInitialURL?.();
-    } catch (error) {
-      console.warn("[app-linking] failed to clear initial URL", error);
-    }
+  if (shouldHandleAppLink(url)) {
+    if (input.isAndroid)
+      try {
+        input.clearInitialURL?.();
+      } catch (error) {
+        console.warn("[app-linking] failed to clear initial URL", error);
+      }
     try {
       const consumed = await input.consumeNativeLaunchIntent(url);
       if (!consumed && !input.isAndroid) return null;

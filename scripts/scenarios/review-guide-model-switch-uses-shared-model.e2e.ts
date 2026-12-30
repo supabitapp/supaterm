@@ -2,7 +2,7 @@ import { ProviderDriverKind, ProviderInstanceId } from "@supaterm/contracts/prov
 import { expect } from "e2e";
 import * as Effect from "effect/Effect";
 
-import { SUPATERM_HOME } from "../e2e.config.ts";
+import { SCENARIO_HOME } from "../e2e.config.ts";
 import { SECOND_HOME, startSecondServer } from "./second-server.ts";
 import { rpcClient, runPromise, test, WEB } from "./supaterm.ts";
 
@@ -47,7 +47,7 @@ const reviewGuideProvider = (home: string, origin: string) =>
   runPromise(
     Effect.gen(function* () {
       const client = yield* rpcClient(home, origin);
-      const settings = yield* client["server.getSettings"]({});
+      const { settings } = yield* client["server.getConfig"]({});
       return settings.reviewGuideModelSelection?.instanceId ?? null;
     }).pipe(Effect.scoped),
   );
@@ -62,10 +62,10 @@ test(
     const server = startSecondServer(origin);
     try {
       const { host, token } = await server.ready;
-      await setProviders(SUPATERM_HOME, origin, true);
+      await setProviders(SCENARIO_HOME, origin, true);
       await setProviders(SECOND_HOME, host, false);
       await expect
-        .poll(() => usableProviders(SUPATERM_HOME, origin), { timeout: 60_000 })
+        .poll(() => usableProviders(SCENARIO_HOME, origin), { timeout: 60_000 })
         .toEqual([claude, codex]);
       await expect
         .poll(() => usableProviders(SECOND_HOME, host), { timeout: 60_000 })
@@ -89,11 +89,11 @@ test(
       await app.screenshot("before-switch");
       await modelSwitch.tap();
       await expect
-        .poll(() => reviewGuideProvider(SUPATERM_HOME, origin), { timeout: 15_000 })
+        .poll(() => reviewGuideProvider(SCENARIO_HOME, origin), { timeout: 15_000 })
         .not.toBe(null);
       await app.screenshot("after-switch");
       expect([
-        await reviewGuideProvider(SUPATERM_HOME, origin),
+        await reviewGuideProvider(SCENARIO_HOME, origin),
         await reviewGuideProvider(SECOND_HOME, host),
       ]).toEqual([claude, claude]);
       await expect(modelSwitch).toBeChecked();

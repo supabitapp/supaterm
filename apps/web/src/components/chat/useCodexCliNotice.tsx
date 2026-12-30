@@ -8,7 +8,7 @@ import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
 import type { ProviderInstanceId } from "@supaterm/contracts/providerInstance";
 import type { ServerProvider } from "@supaterm/contracts/server";
 import { useMessages } from "gt-react";
-import { AlertTriangleIcon } from "@supaterm/icons";
+import { TriangleAlertIcon } from "@supaterm/icons";
 import { useState } from "react";
 
 import { useLocalStorage } from "../../hooks/useLocalStorage";
@@ -51,7 +51,7 @@ export function useCodexCliNotice({
   return {
     id: `codex-cli-switch:${environmentId}:${instanceId}`,
     variant: "warning",
-    icon: <AlertTriangleIcon />,
+    icon: <TriangleAlertIcon />,
     title: m(CODEX_CLI_SWITCH.title),
     description: m(CODEX_CLI_SWITCH.body),
     actions: (

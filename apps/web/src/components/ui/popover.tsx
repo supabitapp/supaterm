@@ -80,7 +80,26 @@ function PopoverPopup({
 }) {
   // Viewport rekeys its children when the active trigger clears on close. Persistent
   // single-trigger forms need a stable container to retain drafts and submit guards.
-  const Viewport = keepMounted ? "div" : PopoverPrimitive.Viewport;
+  const Viewport = keepMounted || layoutWhileClosed ? "div" : PopoverPrimitive.Viewport;
+  // Base UI repositions after a scroll has painted. The CSS anchor adds how far scrollAnchor moved since
+  // the last measurement, which Base UI takes each time it calls sideOffset.
+  const cssAnchor = supportsCssAnchor ? scrollAnchor : undefined;
+  const positionerRef = useRef<HTMLDivElement>(null);
+  const scrollAnchorTopRef = useRef(0);
+  const trackedSideOffset: typeof sideOffset = cssAnchor
+    ? (data) => {
+        scrollAnchorTopRef.current = cssAnchor.element.getBoundingClientRect().top;
+        return typeof sideOffset === "function" ? sideOffset(data) : sideOffset;
+      }
+    : sideOffset;
+  // Written with the new position, because a style write between Base UI's measurements forces a layout.
+  const commitScrollAnchor = cssAnchor
+    ? () =>
+        positionerRef.current?.style.setProperty(
+          "--scroll-anchor-top",
+          `${scrollAnchorTopRef.current}px`,
+        )
+    : undefined;
   return (
     <PopoverPrimitive.Portal container={usePortalContainer()} keepMounted={keepMounted}>
       {/* A kept-mounted portal stays mounted while closed, so it cannot tell when it is open. */}

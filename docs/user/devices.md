@@ -38,7 +38,7 @@ You can view devices over your local network or Tailscale. Use HTTPS or `localho
 Use simulators and emulators on another macOS or Linux machine, such as a Mac build host from Linux or Windows.
 
 1. In **Settings → Devices → Device hosts**, choose the environments that should use the host and add an SSH alias or `user@host`, with an optional identity file and port. These resolve with the environment server's SSH config and keys; password prompts are not supported.
-2. Choose **Test connection** to check SSH, Node.js 22.12 or newer, npm, and platform tools without installing anything. Android on an SSH host needs the full SDK tools, even for physical devices, plus `ffmpeg` for emulator video.
+2. Choose **Test connection** to check SSH, Node.js 24 or newer, npm, and platform tools without installing anything. Android on an SSH host needs the full SDK tools, even for physical devices, plus `ffmpeg` for emulator video.
 3. The first device listing installs pinned device tools on the host.
 
 Supaterm provides discovery, streaming, and control. A simulator on another machine cannot reach a dev server such as Metro on your environment's `localhost` without port forwarding or another reachable address.

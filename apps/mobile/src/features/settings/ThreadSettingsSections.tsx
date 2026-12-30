@@ -130,14 +130,6 @@ export function ThreadBehaviorSettingsRows(props: {
             />
           </>
         ) : null}
-        {offersKeepPullRequests
-          ? switchRow(
-              "sidebarAutoMarkDoneKeepPullRequests",
-              PullRequestGlyph.pullRequest,
-              gt`Keep threads with a PR`,
-              gt`Until it merges or closes`,
-            )
-          : null}
       </SettingsSection>
       {!disabled && mismatches.length > 0 ? (
         <SettingsSection

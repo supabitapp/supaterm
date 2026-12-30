@@ -128,7 +128,12 @@ export function removeWorktreeContents(worktreePath: string, mark: string, serve
     fs.unlinkSync(source);
   };
   let leftAside = 0;
-  const moveTree = (from: string, to: string, { mode, dev } = fs.lstatSync(from)) => {
+  const moveTree = (
+    from: string,
+    to: string,
+    movingBack: boolean,
+    { mode, dev } = fs.lstatSync(from),
+  ) => {
     // Moving back, a directory that was never removed is already there and keeps its mode.
     const created = fs.mkdirSync(to, { recursive: true }) !== undefined;
     if (!created && !fs.lstatSync(to).isDirectory()) {
@@ -143,19 +148,25 @@ export function removeWorktreeContents(worktreePath: string, mark: string, serve
       stopWithServer();
       const source = NodePath.join(from, entry.name);
       const target = NodePath.join(to, entry.name);
-      const existing = movingBack ? fs.lstatSync(target, { throwIfNoEntry: false }) : undefined;
-      const folder = entry.isDirectory() ? fs.lstatSync(source) : undefined;
-      // Files cannot be renamed out of a subvolume, but the subvolume itself can be renamed. One
-      // without files needs neither, and an empty read-only snapshot would fail `moveWhole`.
-      const whole =
-        folder !== undefined && isSubvolumeOrMount(fs, folder, dev) && holdsFiles(fs, source);
-      // Only a real directory is entered: a link in its place can lead outside the worktree.
-      if (existing && (whole || !(folder && existing.isDirectory()))) leftAside++;
-      else if (whole && !movingBack) moveWhole(source, target);
-      else if (folder && !whole) moveTree(source, target, folder);
-      else {
-        fs.renameSync(source, target);
-        if (entry.isSymbolicLink()) movedLinks.push(target);
+      try {
+        const existing = movingBack ? fs.lstatSync(target, { throwIfNoEntry: false }) : undefined;
+        const folder = entry.isDirectory() ? fs.lstatSync(source) : undefined;
+        // Files cannot be renamed out of a subvolume, but the subvolume itself can be renamed. One
+        // without files needs neither, and an empty read-only snapshot would fail `moveWhole`.
+        const whole =
+          folder !== undefined && isSubvolumeOrMount(fs, folder, dev) && holdsFiles(fs, source);
+        // Only a real directory is entered: a link in its place can lead outside the worktree.
+        if (existing && (whole || !(folder && existing.isDirectory()))) leftAside++;
+        else if (whole && !movingBack) moveWhole(source, target);
+        else if (folder && !whole) moveTree(source, target, movingBack, folder);
+        else if (movingBack && !whole) restoreEntry(entry, source, target);
+        else {
+          fs.renameSync(source, target);
+          if (entry.isSymbolicLink()) movedLinks.push(target);
+        }
+      } catch (cause) {
+        if (!movingBack) throw cause;
+        failure ??= cause;
       }
     }
     if (created) fs.chmodSync(to, mode);

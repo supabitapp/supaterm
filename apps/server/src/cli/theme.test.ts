@@ -52,7 +52,7 @@ const writeSettings = (baseDir: string, settings: Record<string, unknown>) => {
 describe("supaterm theme", () => {
   it.effect("writes a default theme when no settings file exists yet", () =>
     Effect.gen(function* () {
-      const baseDir = makeBaseDir();
+      const baseDir = yield* makeBaseDir;
       yield* runCli(["theme", "set", "nord", "--base-dir", baseDir]);
       assert.equal(readSettings(baseDir).defaultTheme, "nord");
     }),
@@ -239,7 +239,7 @@ describe("supaterm theme", () => {
   );
   it.effect("leaves a theme the policy locks and refuses another one", () =>
     Effect.gen(function* () {
-      const baseDir = makeBaseDir();
+      const baseDir = yield* makeBaseDir;
       writeSettings(baseDir, { defaultTheme: "nord" });
       const policyPath = NodePath.join(baseDir, "policy.json");
       NodeFS.writeFileSync(
@@ -269,7 +269,7 @@ describe("supaterm theme", () => {
 
   it.effect("records a set generation and clears it with the theme", () =>
     Effect.gen(function* () {
-      const baseDir = makeBaseDir();
+      const baseDir = yield* makeBaseDir;
       yield* runCli(["theme", "set", "nord", "--base-dir", baseDir]);
       const setAt = readSettings(baseDir).defaultThemeSetAt;
       assert.equal(typeof setAt, "string");
@@ -283,7 +283,7 @@ describe("supaterm theme", () => {
 
   it.effect("honors SUPATERM_HOME like the rest of the CLI", () =>
     Effect.gen(function* () {
-      const baseDir = makeBaseDir();
+      const baseDir = yield* makeBaseDir;
       yield* runCli(["theme", "set", "nord"]).pipe(
         Effect.provide(
           ConfigProvider.layer(ConfigProvider.fromEnv({ env: { SUPATERM_HOME: baseDir } })),
@@ -297,7 +297,7 @@ describe("supaterm theme", () => {
   // built-in, purely because of what happens to be in the working directory.
   it.effect("treats a bare id as an id even when a file shares its name", () =>
     Effect.gen(function* () {
-      const baseDir = makeBaseDir();
+      const baseDir = yield* makeBaseDir;
       const cwdFile = NodePath.join(baseDir, "nord");
       NodeFS.writeFileSync(cwdFile, NIGHTFALL_THEME_JSON);
 
@@ -319,7 +319,7 @@ describe("supaterm theme", () => {
 
   it.effect("refuses a settings file that is not a JSON object", () =>
     Effect.gen(function* () {
-      const baseDir = makeBaseDir();
+      const baseDir = yield* makeBaseDir;
       NodeFS.mkdirSync(NodePath.dirname(settingsPathFor(baseDir)), { recursive: true });
       NodeFS.writeFileSync(settingsPathFor(baseDir), "[1, 2, 3]\n");
 

@@ -1,5 +1,5 @@
 import type { SkillMeta } from "./richTextDoc.ts";
-import { Fragment, Mark, type Node as ProseMirrorNode } from "@tiptap/pm/model";
+import { type ResolvedPos, Fragment, Mark, type Node as ProseMirrorNode } from "@tiptap/pm/model";
 import type { EditorState } from "@tiptap/pm/state";
 import type { Transaction } from "@tiptap/pm/state";
 import { splitPromptIntoComposerSegments } from "./mentions.ts";
@@ -482,7 +482,23 @@ export function serializeSelection(doc: ProseMirrorNode, from: number, to: numbe
       depth -= 1;
     }
   }
-  return serializeEditorDoc(doc.type.create(null, content)).value;
+  const { runs, value } = serializeEditorDoc(doc.type.create(null, content));
+  // Nothing of the first block is selected when the selection starts at its end, so skip its markers.
+  const { parent, parentOffset } = $from;
+  const start =
+    parent.isTextblock && parentOffset > 0 && parentOffset === parent.content.size
+      ? (runs.find((run) => run.kind === "break")?.mdStart ?? 0)
+      : 0;
+  if (!endsBeforeMarkedText(doc.resolve(to))) return value.slice(start);
+  // Nothing of the last block is selected, so keep the line break before it but not its markers.
+  const lineBreak = runs.findLast((run) => run.kind === "break");
+  return value.slice(start, lineBreak ? lineBreak.mdStart + lineBreak.mdLen : undefined);
+}
+
+function endsBeforeMarkedText($to: ResolvedPos): boolean {
+  const { parent } = $to;
+  if (!parent.isTextblock || parent.content.size === 0 || $to.parentOffset > 0) return false;
+  return $to.depth > 1 || parent.type.name !== "paragraph";
 }
 
 // Docs are immutable, and one keystroke serializes the same doc from the marker

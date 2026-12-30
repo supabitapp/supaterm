@@ -72,14 +72,13 @@ export function listenForSelection(send = (message) => window.parent.postMessage
     clearReported();
     schedule();
   });
-  right: (rect?.right ?? 0,
-    window.addEventListener(
-      "pointerdown",
-      (event) => {
-        if (event.isPrimary && event.button === 0) dragging = true;
-      },
-      true,
-    ));
+  window.addEventListener(
+    "pointerdown",
+    (event) => {
+      if (event.isPrimary && event.button === 0) dragging = true;
+    },
+    true,
+  );
   window.addEventListener("pointerup", endDrag, true);
   window.addEventListener("pointercancel", endDrag, true);
   window.addEventListener("blur", () => {

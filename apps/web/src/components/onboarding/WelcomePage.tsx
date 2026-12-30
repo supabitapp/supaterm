@@ -1,3 +1,4 @@
+import type { ProviderInstanceConfig } from "@supaterm/contracts/providerInstance";
 import { useAtomValue } from "@effect/atom-react";
 import {
   type AgentSessionProjectCandidate,

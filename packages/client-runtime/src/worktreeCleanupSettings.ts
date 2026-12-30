@@ -33,11 +33,11 @@ export const WORKTREE_KEEP_WHEN: Readonly<
   },
 };
 
-export type WorktreeCleanupAgeRule = "worktreeAfterDays" | "worktreeSettledAfterDays";
+export type WorktreeCleanupAgeRule = "worktreeAfterDays" | "worktreeDoneAfterDays";
 
 const AGE_RULES = {
   worktreeAfterDays: { minimum: 1, choices: [3, 7, 14, 30, 90] },
-  worktreeSettledAfterDays: { minimum: 0, choices: [0, 3, 7, 14, 30] },
+  worktreeDoneAfterDays: { minimum: 0, choices: [0, 3, 7, 14, 30] },
 } as const;
 const MAXIMUM_AGE_DAYS = 3650;
 
@@ -122,15 +122,10 @@ export function describeWorktreeCleanup(
     sources.worktreeCleanup === "project"
       ? (settings.worktreeCleanup?.mode ?? "inherit")
       : "inherit";
-  const every = (capability: keyof ExecutionEnvironmentCapabilities) =>
-    targets.every(({ capabilities }) => capabilities[capability] === true);
   const rules = resolveWorktreeCleanup(first.settings, null);
   const others = targets.slice(1).map(({ settings }) => resolveWorktreeCleanup(settings, null));
   const mode = modeOf(first);
   return {
-    supported: every(first.projectId === null ? "storageCleanup" : "projectWorktreeCleanup"),
-    offersSettled: every("settledWorktreeCleanup"),
-    offersKeepWhen: every("storageCleanupRun"),
     /** Whether the selected project has rules of its own; null when its checkouts differ. */
     projectMode: targets.every((target) => modeOf(target) === mode) ? mode : null,
     rules,

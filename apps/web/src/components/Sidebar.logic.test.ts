@@ -452,7 +452,7 @@ describe("resolveThreadStatusPill", () => {
       ...opened,
       runtime: { ...failed.runtime, lastErrorClass: "usage_limit" as const },
     };
-    expect(resolveThreadListStatus(limited)).toBe("limited");
+    expect(resolveSidebarThreadStatus(limited)).toBe("limited");
     expect(mSource(resolveThreadStatusPill({ thread: limited })?.label)).toBe("Limited");
   });
 });

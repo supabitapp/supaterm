@@ -635,7 +635,6 @@ describe("remote thread lifecycle commands", () => {
         );
         const request = yield* Queue.take(h.requests);
         expect(h.registry.get(h.visibleAtom)?.threads[0]?.doneOverride).toBe("done");
-        if (when === "late") h.registry.set(source, SNAPSHOT);
         yield* Deferred.succeed(request.reply, { sequence: 11 });
         yield* Fiber.join(markDone);
 

@@ -9,7 +9,7 @@ import { findLinkedRoute } from "../../lib/appLinking";
 import { appAtomRegistry } from "../../state/atom-registry";
 import {
   hasScheduledTaskDraftChanges,
-  rebaseScheduledTaskDraft,
+  editDraft,
   type ScheduledTaskDraft,
 } from "./scheduledTaskDraft";
 
@@ -52,23 +52,6 @@ export function startScheduledTaskEditor(next: ScheduledTaskEditor | null): void
     initial: next,
     current: next,
     saving: false,
-  });
-}
-
-export function refreshScheduledTaskEditor(environmentId: EnvironmentId, task: ScheduledTask) {
-  const session = appAtomRegistry.get(scheduledTaskEditorSessionAtom);
-  if (
-    !session?.initial ||
-    session.current?.environmentId !== environmentId ||
-    session.current.draft.task?.id !== task.id ||
-    session.current.draft.task === task
-  )
-    return;
-  const drafts = rebaseScheduledTaskDraft(session.initial.draft, session.current.draft, task);
-  appAtomRegistry.set(scheduledTaskEditorSessionAtom, {
-    ...session,
-    initial: { ...session.initial, draft: drafts.initial },
-    current: { ...session.current, draft: drafts.current },
   });
 }
 

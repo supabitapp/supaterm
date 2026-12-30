@@ -25,7 +25,6 @@ import { useUiStateStore } from "../uiStateStore";
 import { useThreadSelectionStore } from "../threadSelectionStore";
 import { installChatRouteCommands } from "./chatRouteCommands";
 import { hasCommandForKeyDown, runCommand } from "./dispatcher";
-import { hasCommandForKeyDown } from "./dispatcher";
 
 vi.mock("../state/session", async (original) => ({
   ...(await original<typeof import("../state/session")>()),

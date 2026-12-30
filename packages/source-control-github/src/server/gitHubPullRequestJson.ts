@@ -1384,10 +1384,14 @@ export function toPullRequestWatchFingerprint(
       stateCounts(contexts?.checkRunCountsByState ?? null),
       stateCounts(contexts?.statusContextCountsByState ?? null),
       nodesOf(contexts)
-        .flatMap((node) => (node.__typename === "CheckRun" ? [node.id] : []))
+        .flatMap((node) =>
+          node.__typename === "CheckRun" && node.id !== undefined ? [node.id] : [],
+        )
         .toSorted()
         .join(","),
-      pr.mergeQueueRemovals?.filteredCount ?? 0,
+      "mergeQueueRemovals" in pr ? (pr.mergeQueueRemovals?.filteredCount ?? 0) : 0,
+      newestFinish(contexts?.nodes),
+      "autoMergeCancellations" in pr ? pr.autoMergeCancellations.filteredCount : 0,
     ].join(" "),
     remarks: [
       pr.comments.totalCount,
@@ -2414,21 +2418,8 @@ function filePage(
   return { files, rawCount: entries.length, revisions };
 }
 
-/**
- * The files API returns hunks per file with no `diff --git` header, so the unified patch every
- * diff viewer expects is assembled here.
- */
-export function decodePullRequestFilesJson(
-  raw: string,
-): Result.Result<GitHubPullRequestFilesPatch, DecodeFailure> {
-  return Result.map(decodeUnknownList(raw), toFilesPatch);
-}
-
-export function decodeCommitFilesJson(
-  raw: string,
-): Result.Result<GitHubPullRequestFilesPatch, DecodeFailure> {
-  return Result.map(decodeCommitFiles(raw), (commit) => toFilesPatch(commit.files ?? []));
-}
+export const decodePullRequestFilesJson = (raw: string) =>
+  Result.map(decodeUnknownList(raw), filePage);
 
 const decodeCommitFiles = decodeJsonResult(
   Schema.Struct({
@@ -2456,18 +2447,25 @@ export function toFilesPatch(files: ReadonlyArray<GitHubDiffFile>) {
   let truncated = false;
   for (const value of files) {
     const hunks = value.patch ?? "";
-    const status = value.status?.trim().toLowerCase();
-    if (hunks.length === 0) {
-      // A file with no hunks is still a file that changed: a pure rename has none to give, and
-      // a binary one has none that can be shown. Both are listed, and only the second is a hole
-      // in the patch — leaving them out entirely would drop them from the change altogether.
-      // GitHub's larger file pages also drop a modified file's patch and report it as 0/0.
-      const additions = value.additions ?? 0;
-      const deletions = value.deletions ?? 0;
-      if (additions + deletions > 0 || status === "modified") {
-        truncated = true;
-        omittedFileStats.push({ path: value.filename, additions, deletions });
-      }
+    const { status, before, after } = value;
+    const oldMode = before?.mode.toString(8);
+    const newMode = after?.mode.toString(8);
+    const modeChanged = oldMode && newMode && oldMode !== newMode;
+    const sameBlob = before != null && before.oid === after?.oid;
+    const binary = !hunks && !sameBlob && (blob(before)?.isBinary || blob(after)?.isBinary);
+    const additions = value.additions ?? 0;
+    const deletions = value.deletions ?? 0;
+    // GitHub sometimes reports 0/0 even for withheld text. A mode change alone only
+    // accounts for the missing hunks when both revisions point to the same blob.
+    const changed =
+      additions + deletions > 0 ||
+      (status === "modified" && !(modeChanged && sameBlob)) ||
+      (status === "renamed" && before && after && !sameBlob) ||
+      (status === "added" && blob(after)?.byteSize !== 0) ||
+      (status === "removed" && blob(before)?.byteSize !== 0);
+    if (!hunks && !binary && changed) {
+      truncated = true;
+      omittedFileStats.push({ path: value.filename, additions, deletions });
     }
     const oldPath =
       status === "renamed" ? value.previous_filename || value.filename : value.filename;

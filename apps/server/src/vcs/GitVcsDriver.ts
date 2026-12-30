@@ -4441,7 +4441,7 @@ export const makeVcsDriverShape = Effect.fn("makeGitVcsDriverShape")(function* (
           ),
         );
       }
-      yield* restoreSubmodules;
+      yield* restoreSubmodules(config.submoduleRecurse);
 
       return true;
     }, Effect.scoped),

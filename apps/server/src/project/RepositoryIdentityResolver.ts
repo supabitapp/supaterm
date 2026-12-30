@@ -1,3 +1,5 @@
+import { isScpLikeCloneUrl } from "@supaterm/shared/cloneUrl";
+import { canonicalScpRepositoryPath } from "@supaterm/shared/git";
 import type { RepositoryIdentity } from "@supaterm/contracts/environment";
 import type { SourceControlProviderError } from "@supaterm/contracts/sourceControl";
 import { parseGitRemoteHost } from "@supaterm/source-control-core/shared/definition";

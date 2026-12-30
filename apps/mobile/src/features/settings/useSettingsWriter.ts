@@ -12,7 +12,6 @@ import * as Dialog from "../../components/ui/Dialog";
 import { serverEnvironment } from "../../state/server";
 import { useAtomCommand } from "../../state/use-atom-command";
 import type { ScopedMobileSettingsTarget } from "./settings-scoped-server";
-import { useGT } from "gt-react-native";
 
 /** Every save that sends a setting whole goes through this, so none is built from older settings. */
 export const queueSettingsSave = createSettingsSaveQueue((environmentId) =>

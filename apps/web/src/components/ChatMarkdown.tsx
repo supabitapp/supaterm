@@ -756,26 +756,26 @@ function resolveFileLinkSources(
   imageBaseDir: string | undefined,
   homeDirectory: string | undefined,
   windowsDrivePaths: boolean | undefined,
-): string {
-  const [hrefs, spans] = JSON.parse(sourcesKey) as [string[], string[]];
-  const suffixes = buildFileLinkParentSuffixByPath([
-    ...hrefs.flatMap(
-      (href) =>
-        resolveMarkdownFileLinkMeta(href, cwd, imageBaseDir ?? cwd, homeDirectory)?.filePath ?? [],
-    ),
+) {
+  const [hrefs, spans] = JSON.parse(key) as [string[], string[]];
+  const markdownFileLinkMetaByHref = new Map<string, MarkdownFileLinkMeta>();
+  for (const href of hrefs) {
+    const meta = resolveMarkdownFileLinkMeta(href, cwd, imageBaseDir ?? cwd, homeDirectory);
+    if (meta) markdownFileLinkMetaByHref.set(href, meta);
+  }
+  const inlineCodeFileLinkMetaByText = new Map<string, MarkdownFileLinkMeta>();
+  for (const span of spans) {
+    const meta = resolveInlineCodeFileLinkMeta(span, cwd, imageBaseDir ?? cwd, homeDirectory);
+    if (meta) inlineCodeFileLinkMetaByText.set(span, meta);
+  }
+  const fileLinkParentSuffixByPath = buildFileLinkParentSuffixByPath([
+    ...[...markdownFileLinkMetaByHref.values()].map((meta) => meta.filePath),
     // Inline `C:\x` that MarkdownCode keeps as code is not a chip, so it takes no part in naming.
-    ...spans.flatMap((span) => {
-      const meta = resolveInlineCodeFileLinkMeta(span, cwd, imageBaseDir ?? cwd, homeDirectory);
-      return !meta || (windowsDrivePaths === false && isWindowsDrivePath(meta.filePath))
-        ? []
-        : [meta.filePath];
-    }),
+    ...[...inlineCodeFileLinkMetaByText.values()].flatMap((meta) =>
+      windowsDrivePaths === false && isWindowsDrivePath(meta.filePath) ? [] : [meta.filePath],
+    ),
   ]);
-  return JSON.stringify([...suffixes]);
-}
-
-function parseFileLinkParentSuffixes(key: string): ReadonlyMap<string, string> {
-  return new Map(JSON.parse(key) as Array<[string, string]>);
+  return { markdownFileLinkMetaByHref, inlineCodeFileLinkMetaByText, fileLinkParentSuffixByPath };
 }
 
 function useChatMarkdownState(
@@ -1706,6 +1706,7 @@ const CHAT_MARKDOWN_COMPONENTS = {
         <span>{label ?? gt`Thread`}</span>
       );
     }
+    const contextReference = href ? parseComposerContextHref(href) : null;
     if (contextReference) {
       const label = hastPlainTextDeep(node) || contextReference.contextId;
       return renderContextReference ? (
@@ -2057,7 +2058,9 @@ const CHAT_MARKDOWN_COMPONENTS = {
 
     const label = nodeToPlainText(children);
     use(ChatMarkdownLinkRevisionContext);
-    const source = authoredMarkdownLinkSource(node);
+    const start = node?.position?.start.offset;
+    const end = node?.position?.end.offset;
+    const source = start !== undefined && end !== undefined ? text.slice(start, end) : "";
     const copyMarkdown =
       source.startsWith("[") && source.includes("](")
         ? source

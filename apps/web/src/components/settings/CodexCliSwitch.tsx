@@ -6,7 +6,7 @@ import type {
 } from "@supaterm/contracts/providerInstance";
 import type { ServerProvider } from "@supaterm/contracts/server";
 import { useMessages } from "gt-react";
-import { AlertTriangleIcon } from "@supaterm/icons";
+import { TriangleAlertIcon } from "@supaterm/icons";
 import { type ReactNode, useState } from "react";
 
 import { ensureLocalApi } from "../../localApi";
@@ -59,7 +59,7 @@ export function useCodexCliSwitch({
     notice:
       offer === null ? null : (
         <Alert variant="warning" role="note">
-          <AlertTriangleIcon />
+          <TriangleAlertIcon />
           <AlertTitle>
             <span className="text-foreground">{m(CODEX_CLI_SWITCH.title)}</span>
           </AlertTitle>

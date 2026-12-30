@@ -28,6 +28,7 @@ jobs:
       test_server: ${{ steps.detect.outputs.test_server }}
       docs: ${{ steps.detect.outputs.docs }}
       rust: ${{ steps.detect.outputs.rust }}
+      ghostty: ${{ steps.detect.outputs.ghostty }}
       mobile_native_static_analysis: ${{ steps.detect.outputs.mobile_native_static_analysis }}
       release_smoke: ${{ steps.detect.outputs.release_smoke }}
     steps:
@@ -63,6 +64,48 @@ jobs:
           else
             echo "::warning::Could not resolve changes. Running all CI jobs."
           fi
+
+  fork_archives:
+    name: Fork archives
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+          sparse-checkout: |
+            /.github/scripts/fork-archives.py
+            /apps/*/deps/
+          sparse-checkout-cone-mode: false
+
+      - name: Require archives to come from the fork's CI
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 .github/scripts/fork-archives.py
+
+  ghostty:
+    name: Ghostty binaries
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.ghostty != 'false' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            /.github/scripts/ghostty-binaries.sh
+            /native/libghostty-vt/
+            /packages/terminal-ghostty/src/vendor/
+            /apps/web/scripts/
+            /apps/mobile/modules/supaterm-terminal/
+          sparse-checkout-cone-mode: false
+
+      - name: Rebuild and compare
+        run: bash .github/scripts/ghostty-binaries.sh
 
   lint:
     name: Lint and typecheck
@@ -619,6 +662,8 @@ jobs:
     needs:
       [
         changes,
+        fork_archives,
+        ghostty,
         lint,
         build,
         test,

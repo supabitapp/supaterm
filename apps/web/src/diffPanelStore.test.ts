@@ -214,7 +214,7 @@ describe("diffPanelStore", () => {
       const second = await openTab();
       first.getState().selectGitRepository(refA, "/work/web");
       first.getState().selectBranchBaseRef(refA, "release");
-      first.getState().setDefaultScope("unstaged");
+      first.getState().pickScope(refB, "unstaged");
       second.getState().selectDefaultScope(refB);
       const release = { kind: "branch", baseRef: "release" };
       expect(await saved(refA)).toEqual({ selection: release, repository: "/work/web" });
@@ -230,7 +230,7 @@ describe("diffPanelStore", () => {
       });
 
       first.getState().selectGitRepository(refA, "/work/api");
-      second.getState().setDefaultScope("branch");
+      second.getState().pickScope(refB, "branch");
       expect(await saved(refA)).toEqual({
         selection: { kind: "unstaged" },
         repository: "/work/api",

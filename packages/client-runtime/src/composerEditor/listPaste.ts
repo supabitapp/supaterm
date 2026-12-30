@@ -1,3 +1,4 @@
+import { serializeEditorDoc } from "./richTextMap.ts";
 import type { JSONContent } from "@tiptap/core";
 import { Fragment, type Node as ProseMirrorNode, Slice } from "@tiptap/pm/model";
 import type { Transaction } from "@tiptap/pm/state";
@@ -8,7 +9,6 @@ import {
   LIST_ITEM_NODE_NAMES,
   LIST_NODE_NAMES,
   renumberFollowingItems,
-  serializeEditorDoc,
 } from "./richTextDoc.ts";
 
 /**

@@ -2,7 +2,7 @@ import {
   NAVIGATION_ENTRY_LABELS,
   OPTIONAL_NAVIGATION_ENTRIES,
 } from "@supaterm/client-runtime/navigation-entries";
-import { T, useGT, useMessages, Var } from "gt-react";
+import { T, useGT, useMessages, useLocale } from "gt-react";
 import { ChartColumnIcon, ClockIcon } from "@supaterm/icons";
 import { useHiddenNavigationEntries } from "../../hooks/useHiddenNavigationEntries";
 import { IssueGlyph } from "../issue/issuePresentation";
@@ -49,13 +49,7 @@ export function SidebarNavigationSettings() {
       control={
         <Menu>
           <MenuTrigger
-            render={
-              <SettingsMenuTrigger label={row.title}>
-                <T>
-                  <Var>{visibleCount}</Var> of <Var>{OPTIONAL_NAVIGATION_ENTRIES.length}</Var> on
-                </T>
-              </SettingsMenuTrigger>
-            }
+            render={<SettingsMenuTrigger label={row.title}>{summary}</SettingsMenuTrigger>}
           />
           <MenuPopup align="end">
             {OPTIONAL_NAVIGATION_ENTRIES.map((entry) => {

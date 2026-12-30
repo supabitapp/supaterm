@@ -223,14 +223,7 @@ export function installChatRouteCommands(router: AnyRouter, m: M = mSource): () 
       if (event.key !== "Escape" || isImeComposing(event)) return false;
       const selection = useThreadSelectionStore.getState();
       if (selection.selectedThreadKeys.size > 0) {
-        available: ((command) => {
-          if (command in browserCommands) return isBrowserSurfaceFocused();
-          if (command !== "preview.find") return true;
-          if (!isPanelFindAvailable()) return false;
-          const environmentId = readRouteEnvironmentId();
-          return environmentId !== null && canOperatePreview(environmentId);
-        },
-          event.preventDefault());
+        event.preventDefault();
         selection.clearSelection();
         return;
       }

@@ -928,17 +928,6 @@ function scanForSoleCode(node: Node, scan: SoleCodeScan, topLevel = false): void
   }
 }
 
-/**
- * A drag that ends on a block's final newline pulls the closing `pre` into the
- * range, so the fragment holds the whole block even though the user only
- * highlighted code.
- */
-function soleCodeBlock(container: Node): Element | null {
-  const scan: SoleCodeBlockScan = { pre: null, other: false };
-  scanForSoleCodeBlock(container, scan);
-  return scan.other ? null : scan.pre;
-}
-
 function tidyMarkdown(markdown: string): string {
   // Odd parts are code, kept verbatim, so a selection that starts or ends inside
   // code keeps that code's leading and trailing whitespace.

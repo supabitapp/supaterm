@@ -75,9 +75,11 @@ export function settingAvailability<Target extends SettingTarget>(
     return { targets, disabled: true, note: resolve(blockedReason(first, keys, access) ?? "") };
   }
   const blocked = new Map(
-    targets
-      .filter((target) => !open.includes(target))
-      .map(({ environment }) => [environment.environmentId, environment.label]),
+    targets.flatMap((target) =>
+      open.includes(target)
+        ? []
+        : [[target.environment.environmentId, target.environment.label] as const],
+    ),
   );
   return {
     targets: open,

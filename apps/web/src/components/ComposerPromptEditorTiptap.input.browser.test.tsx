@@ -23,8 +23,8 @@ import { createElement, createRef, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { describe, expect, it, vi } from "vite-plus/test";
 
+import { buildDocJson } from "@supaterm/client-runtime/composer-editor/rich-text-doc";
 import {
-  buildDocJson,
   flatToPm,
   pmToFlat,
   flatToMarkdown,

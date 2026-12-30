@@ -1,3 +1,4 @@
+import type { DeviceHostId } from "@supaterm/contracts/device";
 import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
 import type { DeviceServiceState } from "@supaterm/contracts/device";
 import { useState } from "react";

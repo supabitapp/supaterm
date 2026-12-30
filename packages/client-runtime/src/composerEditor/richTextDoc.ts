@@ -1,5 +1,8 @@
+import type { Transaction } from "@tiptap/pm/state";
+import { canJoin } from "@tiptap/pm/transform";
+import { contentColumn, indentWidth, nextOrderedMarkerText } from "./listContinuation.ts";
 import type { Node as ProseMirrorNode } from "@tiptap/pm/model";
-import { isClosingFence, parseOpeningFence } from "./codeFence.ts";
+import { isClosingFence, parseOpeningFence } from "@supaterm/shared/composerCodeFence";
 import { splitPromptIntoComposerSegments } from "./mentions.ts";
 import {
   parseInlineMarkdown,
@@ -131,7 +134,7 @@ function trackDiffHunk(lineAt: (index: number) => string | undefined) {
 }
 
 /** Reads only the empty and diff-like lines around each position, so typing a list marker never walks the draft. */
-function dropDiffHunkLines(doc: ProseMirrorNode, positions: Set<number>): void {
+export function dropDiffHunkLines(doc: ProseMirrorNode, positions: Set<number>): void {
   // Any other block ends a hunk.
   const lineAt = (index: number) => {
     const node = doc.maybeChild(index);
@@ -157,7 +160,9 @@ function dropDiffHunkLines(doc: ProseMirrorNode, positions: Set<number>): void {
   }
 }
 
-function parseListPrefix(line: string): { prefix: ListLinePrefix; markerLength: number } | null {
+export function parseListPrefix(
+  line: string,
+): { prefix: ListLinePrefix; markerLength: number } | null {
   const task = parseTaskPrefix(line);
   if (task) return { prefix: { kind: "task", ...task.prefix }, markerLength: task.markerLength };
   const ordered = /^([ \t]*)(\d{1,9}[.)])((?:[ \t]+)|$)/.exec(line);
@@ -608,4 +613,94 @@ export function buildDocJson(
   const content = buildTiptapContent(value, skillLabelFor, options);
   if (content.at(-1)?.type === "horizontalRule") content.push({ type: "paragraph" });
   return { type: "doc", content };
+}
+
+export function paragraphText(node: ProseMirrorNode): string {
+  return node.textBetween(0, node.content.size, undefined, "\ufffc");
+}
+
+/** Rebuilding from Markdown merges adjacent lists of one type whose markers share a delimiter. */
+export function joinCompatibleLists(tr: Transaction, pos: number): void {
+  const $pos = tr.doc.resolve(pos);
+  const before = $pos.nodeBefore;
+  const after = $pos.nodeAfter;
+  const delimiter = (list: ProseMirrorNode) =>
+    String(list.firstChild?.attrs.marker ?? "").slice(-1);
+  if (
+    before &&
+    after &&
+    before.type === after.type &&
+    delimiter(before) === delimiter(after) &&
+    canJoin(tr.doc, pos)
+  ) {
+    tr.join(pos);
+  }
+}
+
+export function renumberFollowingItems(
+  tr: Transaction,
+  listPos: number,
+  index: number,
+  marker: string,
+): void {
+  const list = tr.doc.nodeAt(listPos);
+  if (!list) return;
+  let pos = listPos + 1;
+  let previous = marker;
+  list.forEach((child, _, childIndex) => {
+    if (childIndex > index) {
+      previous = nextOrderedMarkerText(previous);
+      if (child.attrs.marker !== previous) {
+        const attrs = { ...child.attrs, marker: previous };
+        tr.setNodeMarkup(pos, undefined, attrs);
+        const shift =
+          itemContentColumn(child.type.name, attrs) -
+          itemContentColumn(child.type.name, child.attrs);
+        // A narrower marker leaves them in place: they still nest, and moving left can un-nest them.
+        if (shift > 0) shiftNestedItems(tr, child, pos, itemIndent(child.attrs), shift);
+      }
+    }
+    pos += child.nodeSize;
+  });
+}
+
+export function itemIndent(attrs: ProseMirrorNode["attrs"]): string {
+  return typeof attrs.indent === "string" ? attrs.indent : "";
+}
+
+export function itemContentColumn(typeName: string, attrs: ProseMirrorNode["attrs"]): number {
+  const task = typeName === "taskItem";
+  const marker = !task && typeof attrs.marker === "string" && attrs.marker ? attrs.marker : "-";
+  const space = task ? attrs.markerSpace : attrs.space;
+  return contentColumn(itemIndent(attrs), marker.length, typeof space === "string" ? space : " ");
+}
+
+// A nested indent is literal whitespace, so it does not follow an ancestor's marker width.
+// Reload nests by literal prefix: every moved indent keeps `prefix` and pads the rest with spaces.
+export function shiftNestedItems(
+  tr: Transaction,
+  item: ProseMirrorNode,
+  itemPos: number,
+  prefix: string,
+  shift: number,
+): void {
+  const prefixWidth = indentWidth(prefix);
+  let pos = itemPos + 1;
+  item.forEach((list) => {
+    if (LIST_NODE_NAMES.has(list.type.name)) {
+      let childPos = pos + 1;
+      list.forEach((child) => {
+        const indent = itemIndent(child.attrs);
+        const padding = indentWidth(indent) + shift - prefixWidth;
+        const attrs = { ...child.attrs, indent: prefix + " ".repeat(padding) };
+        if (attrs.indent !== indent) tr.setNodeMarkup(childPos, undefined, attrs);
+        const childShift =
+          itemContentColumn(child.type.name, attrs) -
+          itemContentColumn(child.type.name, child.attrs);
+        shiftNestedItems(tr, child, childPos, prefix, childShift);
+        childPos += child.nodeSize;
+      });
+    }
+    pos += list.nodeSize;
+  });
 }

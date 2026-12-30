@@ -1,3 +1,6 @@
+import { Keyboard } from "react-native";
+import { SettingsNote } from "./components/SettingsNote";
+import { PullRequestGlyph } from "../pull-requests/pullRequestGlyphs";
 import {
   backgroundCompactionDescription,
   managedCapabilityDenial,
@@ -78,7 +81,7 @@ import { useSettingsWriter } from "./useSettingsWriter";
 import {
   managedSettingReason,
   planMobileScopedSettingsClear,
-  planServerSettingsWrites,
+  planMobileScopedSettingsPatch,
   uniformMobileSetting,
   type ScopedMobileSettingsTarget,
 } from "./settings-scoped-server";
@@ -107,7 +110,6 @@ const PAGE_PROJECT_KEYS: Record<SettingsPage, readonly ProjectScopedServerSettin
     "defaultRuntimeMode",
     "responseStreamingMode",
     "enableAgentBrowserAccess",
-    "threadTitleInstructions",
     ...AUTO_MARK_DONE_KEYS,
     "sidebarAutoMarkDoneKeepPullRequests",
     "textGenerationModelSelection",
@@ -272,7 +274,7 @@ function ServerSettingsDetail(props: { readonly page: SettingsPage }) {
     props.page === "threads" ? projectToolApprovals(targets, projectGroups) : [];
   /** Resolves whether everything saved. */
   const runWrites = async (
-    plan: (current: typeof targets) => ReturnType<typeof planServerSettingsWrites>,
+    plan: (current: typeof targets) => ReturnType<typeof planMobileScopedSettingsPatch>,
     after: () => void,
   ): Promise<boolean> => {
     if (plan(targets).length === 0) return true;
@@ -311,7 +313,7 @@ function ServerSettingsDetail(props: { readonly page: SettingsPage }) {
     )
       return false;
     const plan = (current: typeof targets) =>
-      planServerSettingsWrites(current, projectSelected, patch);
+      planMobileScopedSettingsPatch(current, projectSelected, patch);
     return runWrites(plan, () => {
       const queued = queuedPatch.current;
       queuedPatch.current = null;
@@ -597,7 +599,9 @@ function ServerSettingsDetail(props: { readonly page: SettingsPage }) {
                                     accessibilityLabel={`${gt`Revoke approval for ${{ tool: approval.tool }}`} · ${detail}`}
                                     disabled={!writableEnvironments.has(environmentId)}
                                     onPress={() =>
-                                      void writeSettings(targets, revokeToolApprovalWrites([entry]))
+                                      void writeSettings(targets, () =>
+                                        revokeToolApprovalWrites([entry]),
+                                      )
                                     }
                                   />
                                 }
@@ -983,95 +987,6 @@ function ServerSettingsDetail(props: { readonly page: SettingsPage }) {
   );
 }
 
-const AGENT_FEEDBACK_CHOICES: ReadonlyArray<{
-  readonly mode: AgentFeedbackMode;
-  readonly label: string;
-  readonly description: string;
-}> = [
-  {
-    mode: "off",
-    label: msg("Off"),
-    description: msg("Agents send no feedback to the Supaterm team."),
-  },
-  {
-    mode: "on-request",
-    label: msg("When I ask"),
-    description: msg("When you ask, you see a short report and send it if you approve."),
-  },
-  {
-    mode: "auto",
-    label: msg("Automatic"),
-    description: msg("Agents also report Supaterm problems they hit on their own."),
-  },
-];
-
-/** One choice list per connected machine that offers it, since each machine's own setting decides. */
-function AgentFeedbackSection({
-  targets,
-  writable,
-}: {
-  readonly targets: readonly SettingsTarget[];
-  readonly writable: ReadonlySet<EnvironmentId>;
-}) {
-  const gt = useGT();
-  const m = useMessages();
-  const supported = targets.filter(
-    (environment) => environment.serverConfig.environment.capabilities.agentFeedback === true,
-  );
-  const updateSettings = useAtomCommand(serverEnvironment.updateSettings, {
-    label: "agentFeedback update",
-    reportFailure: true,
-  });
-  if (supported.length === 0) return null;
-  return (
-    <View className="gap-3">
-      {supported.map((environment) => {
-        const policy = environment.serverConfig.managedPolicy;
-        const managed = isManagedSettingPath(policy, "agentFeedback");
-        const mode = environment.serverConfig.settings.agentFeedback.mode;
-        return (
-          <SettingsSection
-            key={environment.environmentId}
-            title={
-              targets.length === 1
-                ? gt`Agent feedback`
-                : gt`Agent feedback · ${{ label: environment.label }}`
-            }
-            {...(managed
-              ? { footer: gt`Managed by ${{ organization: policy?.organization }}.` }
-              : {})}
-          >
-            {AGENT_FEEDBACK_CHOICES.map((choice, index) => (
-              <SettingsChoiceRow
-                key={choice.mode}
-                label={m(choice.label)}
-                description={m(choice.description)}
-                selected={mode === choice.mode}
-                separated={index > 0}
-                disabled={managed || !writable.has(environment.environmentId)}
-                onPress={() =>
-                  void updateSettings({
-                    environmentId: environment.environmentId,
-                    input: { patch: { agentFeedback: { mode: choice.mode } } },
-                  })
-                }
-              />
-            ))}
-          </SettingsSection>
-        );
-      })}
-      <Text className="px-2 text-sm text-foreground-muted">
-        <T>
-          Reports go to the Supaterm team. A report you ask for is shown to you first in a card,
-          with an outline of recent turns. Turn on Include the conversation there to add the
-          messages of the turns the report is about.
-        </T>
-      </Text>
-    </View>
-  );
-}
-
-/** Locked settings are refused when saved; say so before the user tries. */
 function ManagedPolicyNotice(props: { readonly targets: readonly ScopedMobileSettingsTarget[] }) {
   const organizations = [
     ...new Set(

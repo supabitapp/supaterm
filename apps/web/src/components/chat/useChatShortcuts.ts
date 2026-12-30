@@ -170,7 +170,6 @@ export function useChatShortcuts(input: ChatShortcutsInput) {
       context.modelPickerOpen ||
       input.composerRef.current?.insertTextAtEnd(event.key) !== true
     ) {
-      if (isComposerBehindModal(pane.ownerDocument, { embedded: true })) return;
       return false;
     }
     event.preventDefault();

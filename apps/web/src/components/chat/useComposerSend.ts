@@ -68,7 +68,7 @@ import type { OutboxVoice } from "../../state/threadOutboxSchema";
 import { ensureInlineContextReferences } from "@supaterm/client-runtime/composer-editor/inline-context-references";
 import { settlePromise, squashAtomCommandFailure } from "@supaterm/client-runtime/state/runtime";
 import { isUsageLimitsCommand } from "@supaterm/shared/usageLimits";
-import { isSkillReloadCommand } from "@supaterm/client-runtime/providerSkills";
+import { skillReloadRefresh } from "@supaterm/client-runtime/providerSkills";
 import {
   isClearComposerCommand,
   isForkComposerCommand,
@@ -1289,16 +1289,13 @@ export function useComposerSend(input: ComposerSendInput) {
         }),
       );
       dismissShownVoiceError();
-      if (isSkillReloadCommand(trimmed)) {
-        void refreshProviders({
-          environmentId,
-          input: {
-            instanceId: ctxSelectedModelSelection.instanceId,
-            cwd: activeThread.worktreePath ?? activeProject.workspaceRoot,
-            fresh: true,
-          },
-        });
-      }
+      const refresh = skillReloadRefresh({
+        prompt: trimmed,
+        environmentId,
+        instanceId: ctxSelectedModelSelection.instanceId,
+        cwd: activeThread.worktreePath ?? activeProject.workspaceRoot,
+      });
+      if (refresh) void refreshProviders(refresh);
       if (multipleModelSelections === null && !shouldQueueBehindActiveRun) {
         // Anchor the sent turn when its acknowledged row arrives in the transcript.
         anchorNewTurn(

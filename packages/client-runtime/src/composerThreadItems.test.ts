@@ -183,7 +183,7 @@ it("offers a thread found by a typo only when no other result holds the typed te
     });
     return settleComposerSearch({
       trigger: { kind: "path", query, rangeStart: 0, rangeEnd: query.length + 1 },
-      results: [...threads, ...others],
+      results: [...threads.active, ...threads.done, ...others],
       isPending: false,
     }).items.map((item) => item.label);
   };

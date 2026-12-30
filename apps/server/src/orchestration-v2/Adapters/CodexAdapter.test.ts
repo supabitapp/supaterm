@@ -5752,7 +5752,13 @@ describe("CodexAdapter retries, failure classification, reasoning & media", () =
       yield* thread.turn("Generate two.");
       assert.deepEqual(statuses(), ["completed", "running"]);
       yield* controller.emitNotification("thread/closed", { threadId: nativeThreadId() });
-      yield* harness.awaitEventOf("background_work.updated", (e) => !e.pending);
+      yield* harness.awaitEventOf(
+        "turn_item.updated",
+        ({ turnItem }) =>
+          turnItem.type === "dynamic_tool" &&
+          turnItem.toolName === "image_gen.imagegen" &&
+          turnItem.status === "cancelled",
+      );
       assert.deepEqual(statuses(), ["completed", "cancelled"]);
       yield* controller.emitItem(image("unfinished", "completed"));
       yield* thread.turn("Again.");

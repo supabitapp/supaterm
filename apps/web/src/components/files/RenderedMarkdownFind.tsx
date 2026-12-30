@@ -1,3 +1,4 @@
+import { findBarStepFromKey } from "~/keybindings";
 import {
   countThreadSearchOccurrences,
   findThreadSearchOccurrences,

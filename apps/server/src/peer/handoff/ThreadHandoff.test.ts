@@ -377,6 +377,7 @@ const makeLaptop = (
                     Effect.result,
                     Effect.tap((reply) =>
                       tool.name === "supaterm_thread_import" &&
+                      lostImportReplies !== undefined &&
                       (reply._tag === "Success" || reply.failure.message !== UPLOAD_OWNER_REFUSAL)
                         ? Ref.getAndUpdate(lostImportReplies, (count) =>
                             Math.max(0, count - 1),

@@ -423,7 +423,7 @@ function JavaScriptSourceFileSurface(props: SourceFileSurfaceProps) {
         ? {
             contentInset: {
               top: props.headerInsetTop,
-              bottom: safeArea.bottom + 8,
+              bottom: bottomInset + 8,
               left: 0,
               right: 0,
             },
@@ -457,7 +457,7 @@ function JavaScriptSourceFileSurface(props: SourceFileSurfaceProps) {
         ? {
             contentInset: {
               top: props.headerInsetTop,
-              bottom: safeArea.bottom + 8,
+              bottom: bottomInset + 8,
               left: 0,
               right: 0,
             },

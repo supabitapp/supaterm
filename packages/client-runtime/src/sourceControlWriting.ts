@@ -1,13 +1,12 @@
 import type { EnvironmentId, ProjectId } from "@supaterm/contracts/baseSchemas";
 import type { ModelSelection } from "@supaterm/contracts/modelSelection";
 import {
-  isProviderCheckoutInvestigationCapable,
+  isProviderReviewGuideCapable,
   isProviderTextGenerationCapable,
   type ServerProvider,
 } from "@supaterm/contracts/server";
 import {
-  resolveReportedProviderEnabled,
-  textGeneratorForSelection,
+  resolveProjectProviderInstanceEnabled,
   type ServerSettings,
   type SourceControlWritingStyleMode,
   type SourceControlWritingStyleSettings,
@@ -76,7 +75,7 @@ export const providerFitsModelSetting = (
   provider: ServerProvider,
 ): boolean =>
   isProviderTextGenerationCapable(provider) &&
-  (setting !== "reviewGuideModelSelection" || isProviderCheckoutInvestigationCapable(provider));
+  (setting !== "reviewGuideModelSelection" || isProviderReviewGuideCapable(provider));
 
 interface ModelTarget {
   readonly environment: { readonly environmentId: EnvironmentId; readonly label: string };
@@ -111,14 +110,17 @@ export function targetsWithoutModel<Target extends ModelTarget>(
   }));
   const driver = candidates.find(({ provider }) => provider !== undefined)?.provider?.driver;
   return candidates.flatMap(({ target, provider }) =>
-    textGeneratorForSelection(target.settings, selection.instanceId) !== undefined ||
     provider === undefined ||
     provider.driver !== driver ||
     !provider.installed ||
     provider.auth.status === "unauthenticated" ||
     provider.availability === "unavailable" ||
     !providerFitsModelSetting(setting, provider) ||
-    !resolveReportedProviderEnabled(target.settings, target.projectId, provider) ||
+    !resolveProjectProviderInstanceEnabled(
+      target.settings,
+      target.projectId,
+      provider.instanceId,
+    ) ||
     findModel(provider, selection.model) === undefined
       ? [target]
       : [],

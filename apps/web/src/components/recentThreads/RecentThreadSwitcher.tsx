@@ -92,7 +92,7 @@ const draftIdOf = (key: string) =>
 
 const visitKeyOf = (params: Parameters<typeof resolveThreadRouteTarget>[0]) => {
   const target = resolveThreadRouteTarget(params);
-  if (target === null) return null;
+  if (target === null || target.kind === "linked") return null;
   return target.kind === "draft"
     ? `${DRAFT_KEY_PREFIX}${target.draftId}`
     : scopedThreadKey(target.threadRef);
@@ -412,19 +412,21 @@ function RecentThreadRow(props: {
   const title = thread?.title ?? (draftText || gt`Unsent draft`);
   const projectKey = `${target.environmentId}:${target.projectId}`;
   const project = props.projectLookups.projectByKey.get(projectKey) ?? null;
-  const environmentLabel = props.environmentLabelById.get(thread.environmentId) ?? null;
-  const { topStatus } = resolveSidebarThreadStatus(
-    thread,
-    thread.lastVisitedAt ?? undefined,
-    threadWokeAt(thread, { now: view.now }),
-    gt,
-    resolveSidebarThreadSection(thread, view.now),
-  );
+  const environmentLabel = props.environmentLabelById.get(target.environmentId) ?? null;
+  const topStatus = thread
+    ? resolveSidebarThreadStatus(
+        thread,
+        thread.lastVisitedAt ?? undefined,
+        threadWokeAt(thread, { now: view.now }),
+        gt,
+        resolveSidebarThreadSection(thread, view.now),
+      ).topStatus
+    : null;
   const spoken = [
     title,
     project?.title,
     environmentLabel,
-    draftText ? gt`Unsent draft` : threadStatus?.topStatus?.label,
+    draftText ? gt`Unsent draft` : topStatus?.label,
     current ? gt({ context: "the thread you are on now" })`current` : null,
     gt`${{ position: index + 1 }} of ${{ count: view.open.order.length }}`,
   ]
@@ -464,7 +466,7 @@ function RecentThreadRow(props: {
               !selected && "text-muted-foreground",
             )}
           >
-            {topStatus ? (
+            {topStatus && thread ? (
               <ThreadTopStatusLabel topStatus={topStatus} thread={thread} />
             ) : current ? (
               gt({ context: "the thread you are on now" })`Current`
@@ -505,13 +507,15 @@ function RecentThreadRow(props: {
             <span className="flex-1" />
           )}
           <span className="inline-flex shrink-0 items-center gap-1">
-            <SidebarThreadProviderIcon
-              thread={thread}
-              providerEntryByInstanceId={
-                props.providerEntriesByEnvironment.get(thread.environmentId) ??
-                EMPTY_PROVIDER_ENTRIES
-              }
-            />
+            {thread && (
+              <SidebarThreadProviderIcon
+                thread={thread}
+                providerEntryByInstanceId={
+                  props.providerEntriesByEnvironment.get(thread.environmentId) ??
+                  EMPTY_PROVIDER_ENTRIES
+                }
+              />
+            )}
           </span>
         </span>
       </span>

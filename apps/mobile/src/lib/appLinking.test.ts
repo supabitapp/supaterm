@@ -85,7 +85,6 @@ describe("consumeInitialAppURL", () => {
           launchUrl = null;
           return true;
         },
-        cloudConfigured: true,
         isAndroid: false,
       });
 
@@ -104,7 +103,6 @@ describe("consumeInitialAppURL", () => {
           consumedUrl = launchUrl;
           return true;
         },
-        cloudConfigured: true,
         isAndroid: false,
       });
 
@@ -134,15 +132,6 @@ describe("consumeInitialAppURL", () => {
         isAndroid: true,
       }),
     ).resolves.toBe("supaterm://expo-sharing/anything");
-
-    await expect(
-      consumeInitialAppURL({
-        getInitialURL: async () => "supaterm://threads/env-1/thread-1",
-        clearInitialURL,
-        consumeNativeLaunchIntent,
-        isAndroid: false,
-      }),
-    ).resolves.toBe("supaterm://threads/env-1/thread-1");
 
     expect(clearInitialURL).not.toHaveBeenCalled();
     expect(consumeNativeLaunchIntent).not.toHaveBeenCalled();

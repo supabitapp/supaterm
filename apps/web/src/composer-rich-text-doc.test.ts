@@ -10,6 +10,7 @@ import { collapseExpandedComposerCursor, pastedPathQueryLength } from "./compose
 
 import {
   buildDocJson,
+  endsWithDividerOrClosedCodeBlock,
   buildTiptapContent,
 } from "@supaterm/client-runtime/composer-editor/rich-text-doc";
 import {

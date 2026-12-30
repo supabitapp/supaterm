@@ -102,6 +102,7 @@ const withDescriptorServer = <A, E, R>(
     | RelayPreparationError,
   host = "127.0.0.1",
   wordsRequests: Array<unknown> | "publication-failed" = [],
+  descriptor = testDescriptor,
 ) =>
   Effect.acquireUseRelease(
     Effect.callback<NodeHttp.Server>((resume) => {
@@ -121,7 +122,7 @@ const withDescriptorServer = <A, E, R>(
         }
         if (request.url === "/.well-known/supaterm/environment") {
           response.writeHead(200, { "content-type": "application/json" });
-          response.end(JSON.stringify(testDescriptor));
+          response.end(JSON.stringify(descriptor));
           return;
         }
         if (request.url === "/api/relay/pairing-words?customLookup=1") {
@@ -251,9 +252,7 @@ describe("supaterm pair", () => {
     return withDescriptorServer(
       (origin) =>
         Effect.gen(function* () {
-          const baseDir = NodeFS.mkdtempSync(
-            NodePath.join(NodeOS.tmpdir(), "supaterm-pair-relay-test-"),
-          );
+          const baseDir = yield* makeFixtureDir("supaterm-pair-relay-test-");
           yield* persistServerRuntimeState({
             path: NodePath.join(baseDir, "userdata", "server-runtime.json"),
             state: yield* makePersistedServerRuntimeState({
@@ -281,9 +280,7 @@ describe("supaterm pair", () => {
       (origin) =>
         provideCliTestLayers(
           Effect.gen(function* () {
-            const baseDir = NodeFS.mkdtempSync(
-              NodePath.join(NodeOS.tmpdir(), "supaterm-pair-words-test-"),
-            );
+            const baseDir = yield* makeFixtureDir("supaterm-pair-words-test-");
             yield* persistServerRuntimeState({
               path: NodePath.join(baseDir, "userdata", "server-runtime.json"),
               state: yield* makePersistedServerRuntimeState({
@@ -351,9 +348,7 @@ describe("supaterm pair", () => {
         (origin) =>
           provideCliTestLayers(
             Effect.gen(function* () {
-              const baseDir = NodeFS.mkdtempSync(
-                NodePath.join(NodeOS.tmpdir(), "supaterm-pair-relay-failure-test-"),
-              );
+              const baseDir = yield* makeFixtureDir("supaterm-pair-relay-failure-test-");
               yield* persistServerRuntimeState({
                 path: NodePath.join(baseDir, "userdata", "server-runtime.json"),
                 state: yield* makePersistedServerRuntimeState({
@@ -613,9 +608,7 @@ describe("supaterm pair", () => {
   it.effect("mints a pairing grant with only the selected scopes", () =>
     withDescriptorServer((origin) =>
       Effect.gen(function* () {
-        const baseDir = NodeFS.mkdtempSync(
-          NodePath.join(NodeOS.tmpdir(), "supaterm-pair-scopes-test-"),
-        );
+        const baseDir = yield* makeFixtureDir("supaterm-pair-scopes-test-");
         yield* persistServerRuntimeState({
           path: NodePath.join(baseDir, "userdata", "server-runtime.json"),
           state: yield* makePersistedServerRuntimeState({
@@ -656,9 +649,7 @@ describe("supaterm pair", () => {
     { label: "Tailscale without relay", flags: ["--tailscale", "--no-relay"] },
   ])("accepts $label and directs to serve when no server is running", ({ flags }) =>
     Effect.gen(function* () {
-      const baseDir = NodeFS.mkdtempSync(
-        NodePath.join(NodeOS.tmpdir(), "supaterm-pair-none-test-"),
-      );
+      const baseDir = yield* makeFixtureDir("supaterm-pair-none-test-");
 
       const error = yield* provideCliTestLayers(
         runCli(["pair", ...flags, "--base-dir", baseDir]).pipe(Effect.flip),
@@ -674,9 +665,7 @@ describe("supaterm pair", () => {
 
   it.effect("rejects --relay because relay is already the default", () =>
     Effect.gen(function* () {
-      const baseDir = NodeFS.mkdtempSync(
-        NodePath.join(NodeOS.tmpdir(), "supaterm-pair-relay-flag-test-"),
-      );
+      const baseDir = yield* makeFixtureDir("supaterm-pair-relay-flag-test-");
       const error = yield* runCli(["pair", "--relay", "--base-dir", baseDir]).pipe(
         Effect.provide(layerCliRuntime),
         Effect.flip,
@@ -693,9 +682,7 @@ describe("supaterm pair", () => {
   it.effect("refuses a server from another build before opening its database", () =>
     withDescriptorServer((origin) =>
       Effect.gen(function* () {
-        const baseDir = NodeFS.mkdtempSync(
-          NodePath.join(NodeOS.tmpdir(), "supaterm-pair-version-test-"),
-        );
+        const baseDir = yield* makeFixtureDir("supaterm-pair-version-test-");
         const state = yield* makePersistedServerRuntimeState({
           config: { host: "127.0.0.1", devUrl: undefined },
           port: Number(new URL(origin).port),
@@ -718,9 +705,7 @@ describe("supaterm pair", () => {
   it.effect("ignores runtime state whose recorded pid is no longer alive", () =>
     withDescriptorServer((origin) =>
       Effect.gen(function* () {
-        const baseDir = NodeFS.mkdtempSync(
-          NodePath.join(NodeOS.tmpdir(), "supaterm pair pid test-"),
-        );
+        const baseDir = yield* makeFixtureDir("supaterm pair pid test-");
         const statePath = NodePath.join(baseDir, "userdata", "server-runtime.json");
         const state = yield* makePersistedServerRuntimeState({
           config: { host: "127.0.0.1", devUrl: undefined },
@@ -750,9 +735,7 @@ describe("supaterm pair", () => {
   it.effect("does not fall back to the shared home from a linked worktree", () =>
     withDescriptorServer((origin) =>
       Effect.gen(function* () {
-        const root = NodeFS.mkdtempSync(
-          NodePath.join(NodeOS.tmpdir(), "supaterm-pair-worktree-test-"),
-        );
+        const root = yield* makeFixtureDir("supaterm-pair-worktree-test-");
         const worktree = NodePath.join(root, "worktree");
         NodeFS.mkdirSync(worktree);
         NodeFS.writeFileSync(
@@ -837,76 +820,6 @@ describe("supaterm pair", () => {
     ).pipe(Effect.provide(NodeServices.layer)),
   );
 
-  it.effect("ignores runtime state whose recorded pid is no longer alive", () =>
-    withDescriptorServer((origin) =>
-      Effect.gen(function* () {
-        const baseDir = yield* makeFixtureDir("supaterm pair pid test-");
-        const statePath = NodePath.join(baseDir, "userdata", "server-runtime.json");
-        const state = yield* makePersistedServerRuntimeState({
-          config: { host: "127.0.0.1", devUrl: undefined },
-          port: Number(new URL(origin).port),
-        });
-        yield* persistServerRuntimeState({
-          path: statePath,
-          state: { ...state, pid: 4_194_305 },
-        });
-
-        const error = yield* provideCliTestLayers(
-          runCli(["pair", "--base-dir", baseDir]).pipe(Effect.flip),
-        );
-
-        const rendered = String(
-          typeof error === "object" && error !== null && "cause" in error ? error.cause : error,
-        );
-        assert.include(rendered, "No running Supaterm server found.");
-        for (const subcommand of ["serve", "connect"]) {
-          const { command } = yield* resolveHostCliCommand(subcommand, ["--base-dir", baseDir]);
-          assert.include(rendered, `\`${command}\``);
-        }
-      }),
-    ).pipe(Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))),
-  );
-
-  // regression: #10516 minting opens the target database with this checkout's
-  // migrations, so a worktree must never fall back to the live install.
-  it.effect("does not fall back to the shared home from a linked worktree", () =>
-    withDescriptorServer((origin) =>
-      Effect.gen(function* () {
-        const root = yield* makeFixtureDir("supaterm-pair-worktree-test-");
-        const worktree = NodePath.join(root, "worktree");
-        NodeFS.mkdirSync(worktree);
-        NodeFS.writeFileSync(
-          NodePath.join(worktree, ".git"),
-          `gitdir: ${NodePath.join(root, "repo", ".git", "worktrees", "worktree")}\n`,
-        );
-        const sharedHome = NodePath.join(root, "shared");
-        yield* persistServerRuntimeState({
-          path: NodePath.join(sharedHome, "userdata", "server-runtime.json"),
-          state: yield* makePersistedServerRuntimeState({
-            config: { host: "127.0.0.1", devUrl: undefined },
-            port: Number(new URL(origin).port),
-          }),
-        });
-
-        const error = yield* provideCliTestLayers(
-          runCli(["pair"]).pipe(
-            Effect.provideService(HostProcess.WorkingDirectory, worktree),
-            Effect.provide(
-              ConfigProvider.layer(ConfigProvider.fromEnv({ env: { SUPATERM_HOME: sharedHome } })),
-            ),
-            Effect.flip,
-          ),
-        );
-
-        assert.include(String(error), "No running Supaterm server found.");
-        assert.notInclude(String(error), sharedHome);
-        assert.deepEqual(NodeFS.readdirSync(NodePath.join(sharedHome, "userdata")), [
-          "server-runtime.json",
-        ]);
-      }),
-    ).pipe(Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))),
-  );
-
   // regression: #15492 an older CLI minted into a V1 database the protocol 2
   // server never reads, so pairing must refuse before opening the database.
   it.effect("rejects a server on another protocol before opening its database", () =>
@@ -937,7 +850,9 @@ describe("supaterm pair", () => {
             );
           }
         }),
+      undefined,
       "127.0.0.1",
+      [],
       { ...testDescriptor, serverVersion: "0.0.45", orchestrationProtocolVersion: 1 },
     ).pipe(Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))),
   );

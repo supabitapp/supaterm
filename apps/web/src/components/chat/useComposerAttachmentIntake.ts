@@ -1,3 +1,4 @@
+import { firstLaterAttachmentPosition } from "@supaterm/client-runtime/composer-editor/inline-context-references";
 import { readResizeImageAttachments } from "../../hooks/useResizeImageAttachments";
 import type { RefObject } from "react";
 import { getFormattingLocale } from "~/i18n/runtime";

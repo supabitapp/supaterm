@@ -294,7 +294,8 @@ export const make = Effect.gen(function* () {
     const findRequested = () =>
       request.threadId === null
         ? undefined
-        : snapshotThreads.find((thread) => thread.id === request.threadId);
+        : snapshot.threads.find((thread) => thread.id === request.threadId);
+    let requested = findRequested();
     const projectShells =
       request.threadId === null
         ? yield* projectStore.listShells()

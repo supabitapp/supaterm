@@ -1,3 +1,4 @@
+import { isImeComposing } from "~/lib/imeComposition";
 import { shortHexColor, typedHexColor } from "@supaterm/client-runtime/hex-color";
 import { PaletteIcon, XIcon } from "@supaterm/icons";
 import { useRef, useState, type PointerEvent } from "react";
@@ -100,7 +101,7 @@ function ProviderCustomColorPanel(props: {
           }}
           onBlur={settleHexDraft}
           onKeyDown={(event) => {
-            if (event.nativeEvent.isComposing || event.keyCode === 229) return;
+            if (isImeComposing(event)) return;
             // Escape closes the popover, and the blur that follows must not commit the draft.
             if (event.key === "Escape") setHexDraft(null);
             if (

@@ -20,7 +20,7 @@ curl -fsSL https://supaterm.com/install.sh | sh
 irm https://supaterm.com/install.ps1 | iex
 ```
 
-The installer tells you if `~/.local/bin` is not on your `PATH` yet, and stops rather than replace a `supaterm` command it did not create. Set `SUPATERM_CHANNEL=nightly` for nightly builds or `SUPATERM_VERSION=<version>` to pin a version. On macOS and Linux, if the desktop app already set up a newer `supaterm`, the script keeps it unless you set one of these. To try Supaterm without installing, run `npx supaterm@latest` (requires Node.js).
+The installer tells you if `~/.local/bin` is not on your `PATH` yet, and stops rather than replace a `supaterm` command it did not create. Set `SUPATERM_CHANNEL=nightly` for nightly builds or `SUPATERM_VERSION=<version>` to pin a version. On macOS and Linux, if the desktop app already set up a newer `supaterm`, the script keeps it unless you set one of these. To try Supaterm without installing, run `npx supaterm@latest` with Node.js 24.24 or later in the 24.x series, or Node.js 26.15 or newer.
 
 | Task                          | Command                                                                       |
 | ----------------------------- | ----------------------------------------------------------------------------- |

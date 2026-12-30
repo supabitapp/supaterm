@@ -127,7 +127,7 @@ export function preserveReadingPosition(
   const settled = () => {
     if (moving) {
       moving = false;
-      gesture = requestAnimationFrame(settled);
+      gesture = view.requestAnimationFrame(settled);
       return;
     }
     gesture = null;
@@ -175,7 +175,13 @@ export function preserveReadingPosition(
   };
   if (scroller.isContentEditable) document.addEventListener("selectionchange", captureSelection);
   const interrupt = () => {
-    if (frame !== null) view.cancelAnimationFrame(frame);
+    if (gesture === null) {
+      capture();
+      gesture = view.requestAnimationFrame(settled);
+    }
+    moving = true;
+    if (frame === null) return;
+    view.cancelAnimationFrame(frame);
     anchor = null;
     // Scrolling wins over a pending resize correction; the next frame captures the reader's new place.
     frame = view.requestAnimationFrame(() => {
@@ -184,16 +190,16 @@ export function preserveReadingPosition(
       capture();
     });
   };
-  scroller.addEventListener("wheel", drive, { passive: true });
-  scroller.addEventListener("touchmove", drive, { passive: true });
+  scroller.addEventListener("wheel", interrupt, { passive: true });
+  scroller.addEventListener("touchmove", interrupt, { passive: true });
   return () => {
     stop();
     if (frame !== null) view.cancelAnimationFrame(frame);
-    if (gesture !== null) cancelAnimationFrame(gesture);
+    if (gesture !== null) view.cancelAnimationFrame(gesture);
     scroller.removeEventListener("scroll", follow);
     scroller.removeEventListener("input", captureInput);
     document.removeEventListener("selectionchange", captureSelection);
-    scroller.removeEventListener("wheel", drive);
-    scroller.removeEventListener("touchmove", drive);
+    scroller.removeEventListener("wheel", interrupt);
+    scroller.removeEventListener("touchmove", interrupt);
   };
 }

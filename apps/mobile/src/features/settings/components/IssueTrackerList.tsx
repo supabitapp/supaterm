@@ -182,6 +182,7 @@ export function IssueTrackerOverview(props: {
           footer={gt`Connects it on ${{ environments: connect.environments.map(({ label }) => label).join(", ") }}`}
         >
           <IssueTrackerCredentialForm
+            sources={[]}
             environments={connect.environments}
             tracker={connect.connection}
             disabled={false}

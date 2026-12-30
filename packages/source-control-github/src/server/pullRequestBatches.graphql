@@ -202,13 +202,13 @@ query PullRequestWatchFingerprint(
   repository(owner: $owner, name: $name) {
     pullRequest(number: $number) {
       ...WatchFields
-      potentialMergeCommit @include(if: $cloud) {
+      potentialMergeCommit @include(if: $mergeQueue) {
         oid
         ...WatchChecks
       }
       # totalCount ignores itemTypes and counts every timeline item; filteredCount honours it.
       mergeQueueRemovals: timelineItems(itemTypes: [REMOVED_FROM_MERGE_QUEUE_EVENT])
-        @include(if: $cloud) {
+        @include(if: $mergeQueue) {
         filteredCount
       }
       autoMergeCancellations: timelineItems(itemTypes: [AUTO_MERGE_DISABLED_EVENT]) {
@@ -253,26 +253,34 @@ fragment WatchFields on PullRequest {
   commits(last: 1) {
     nodes {
       commit {
-        statusCheckRollup {
-          contexts(first: 100) {
-            nodes @include(if: $checkIds) {
-              ... on CheckRun {
-                id
-              }
-            }
-            pageInfo @include(if: $checkIds) {
-              hasNextPage
-            }
-            checkRunCountsByState {
-              state
-              count
-            }
-            statusContextCountsByState {
-              state
-              count
-            }
-          }
+        ...WatchChecks
+      }
+    }
+  }
+}
+
+fragment WatchChecks on Commit {
+  statusCheckRollup {
+    contexts(first: 100) {
+      nodes {
+        ... on CheckRun {
+          id @include(if: $checkIds)
+          completedAt
         }
+        ... on StatusContext {
+          createdAt
+        }
+      }
+      pageInfo @include(if: $checkIds) {
+        hasNextPage
+      }
+      checkRunCountsByState {
+        state
+        count
+      }
+      statusContextCountsByState {
+        state
+        count
       }
     }
   }
@@ -295,5 +303,11 @@ query DiffFileEntry($owner: String!, $name: String!, $revision: GitObjectID!, $p
         }
       }
     }
+  }
+}
+
+query RepositoryViewerPermission($owner: String!, $name: String!) {
+  repository(owner: $owner, name: $name) {
+    viewerPermission
   }
 }

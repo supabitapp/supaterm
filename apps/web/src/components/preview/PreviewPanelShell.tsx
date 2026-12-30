@@ -1,3 +1,4 @@
+import { isHTMLElementOfAnyWindow } from "~/lib/ownerWindow";
 import {
   type FocusEvent,
   type MouseEventHandler,

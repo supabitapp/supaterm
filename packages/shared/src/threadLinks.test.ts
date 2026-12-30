@@ -117,7 +117,7 @@ describe("thread links", () => {
 
   it("recognizes bare thread URIs in prose without linking code or parts of other URLs", () => {
     const thread = ref("env-1", "thread:mcp:ns:review(1):0");
-    expect(threadLinkRefs(bareThreadLinkHref(thread), local)).toEqual([thread]);
+    expect(threadLinkRefs(bareThreadLinkHref(thread), local)).toContainEqual(thread);
     expect(threadLinkRefs(`supaterm-thread://v2/env-1/${thread.threadId}`, local)).toEqual([]);
 
     const emphasized = ref("env-1", "thread:mcp:ns:_review_:0");

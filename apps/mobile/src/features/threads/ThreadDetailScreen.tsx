@@ -39,7 +39,7 @@ import {
   effectiveSnoozed,
   isIndefiniteSnooze,
   isThreadWokeUnseen,
-  snoozeWakeLabel,
+  snoozeRemainingLabel,
   threadWokeAt,
 } from "@supaterm/client-runtime/state/thread-snooze";
 import type { WorktreeSetupCardProps } from "./worktree-setup-state";
@@ -1099,9 +1099,8 @@ function ThreadDetailBody(
       key: "lifecycle",
       icon: done && !lifecycleSnoozed ? "checkmark.circle" : "alarm",
       label: lifecycleSnoozed
-        ? wake === null
-          ? gt({ context: "thread state" })`Snoozed`
-          : gt`Snoozed, ${{ time: wake }} left`
+        ? (snoozeRemainingLabel(snoozedUntil, { now: lifecycleNow }, messages) ??
+          gt({ context: "thread state" })`Snoozed`)
         : done
           ? gt({ context: "thread state" })`Done`
           : gt`Woke from snooze`,
