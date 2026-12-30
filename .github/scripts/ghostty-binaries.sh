@@ -23,7 +23,8 @@ revision="$(tr -d '[:space:]' < native/libghostty-vt/VERSION)"
 tagged="$(git ls-remote https://github.com/ghostty-org/ghostty.git "refs/tags/vt-$version" "refs/tags/vt-$version^{}" | tail -1 | cut -f1)"
 [[ "$tagged" == "$revision" ]] || differs native/libghostty-vt/VERSION "Ghostty's tag vt-$version is $tagged."
 
-curl -fsSL --retry 3 "https://release.files.ghostty.org/libghostty-vt/$version/ghostty-vt-$version.xcframework.zip" -o "$scratch/ios.zip"
+release="https://release.files.ghostty.org/libghostty-vt/$version"
+curl -fsSL --retry 3 "$release/ghostty-vt-$version.xcframework.zip" -o "$scratch/ios.zip"
 echo "$(sed -n 's/^sha256=//p' "$ios")  $scratch/ios.zip" | sha256sum -c -
 unzip -q "$scratch/ios.zip" 'ghostty-vt.xcframework/ios-*' -d "$scratch/ios"
 diff -r --exclude Info.plist "$scratch/ios/ghostty-vt.xcframework" "$module/Vendor/libghostty-vt/ghostty-vt.xcframework" ||
@@ -36,6 +37,12 @@ if [[ -z "${ANDROID_NDK_HOME:-}" ]] || ! grep -q '^Pkg.Revision = 28\.2\.1367635
   unzip -q "$scratch/ndk.zip" -d "$scratch"
   export ANDROID_NDK_HOME="$scratch/android-ndk-r28c"
 fi
+
+curl -fsSL --retry 3 "$release/libghostty-vt-$version-deps.tar.gz" -o "$scratch/deps.tar.gz"
+echo "c56156dbea82fdf71f13bf0d704cdf4393b6a04208d7f9691e0d7f60c7f9ca4d  $scratch/deps.tar.gz" | sha256sum -c -
+tar -xzf "$scratch/deps.tar.gz" -C "$scratch"
+ZIG_LOCAL_PKG_DIR="$(realpath "$scratch/libghostty-vt-$version-deps")"
+export ZIG_LOCAL_PKG_DIR
 
 cp -R "$android" "$scratch/android"
 cp -R "$web" "$scratch/web"
