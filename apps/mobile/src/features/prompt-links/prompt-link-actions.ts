@@ -2,14 +2,12 @@ import * as Dialog from "../../components/ui/Dialog";
 import { buildNewThreadLink, type LinkedPrompt } from "@supaterm/shared/promptLinks";
 
 import { tryCopyTextWithHaptic } from "../../lib/copyTextWithHaptic";
-import { appAtomRegistry } from "../../state/atom-registry";
 import {
   getComposerDraftSnapshot,
   replaceComposerDraftAttachments,
   setComposerDraftText,
   waitForComposerDraftsLoaded,
 } from "../../state/use-composer-drafts";
-import { voiceInputAtom } from "../voice-input/VoiceInputProvider";
 import { linkedThreadDraftAction, promptLinkNotice } from "./prompt-link-model";
 import { msg, getMessages, type M } from "gt-react-native";
 
@@ -49,9 +47,6 @@ export async function applyLinkedPromptToThreadDraft(
     {
       text: m(msg({ context: "verb, replaces the draft" })`Replace`),
       onPress: () => {
-        // A voice note belongs to the replaced draft; dictation still goes into the new text.
-        const { session } = appAtomRegistry.get(voiceInputAtom);
-        session.cancel(draftKey);
         replaceDraftWithPrompt(draftKey, prompt.text);
       },
     },

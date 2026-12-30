@@ -18,7 +18,7 @@ import {
   chatGptSwitchBackPrompt,
   CODEX_CLI_SWITCH,
   codexCliSwitchPrompt,
-} from "./codexCliSwitchCopy";
+} from "@supaterm/client-runtime/codex-cli-switch-copy";
 import { SettingsRow } from "./settingsLayout";
 
 /** What a provider's page says about moving it between its ChatGPT connection and the Codex CLI. */

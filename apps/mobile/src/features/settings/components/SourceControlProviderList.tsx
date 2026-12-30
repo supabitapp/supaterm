@@ -12,21 +12,16 @@ import {
   sourceControlHostState,
   sourceControlHostStatus,
 } from "@supaterm/client-runtime/source-control-hosts";
-import { AuthSettingsWriteScope } from "@supaterm/contracts/auth";
 import { resolveEnvironmentMachineKind } from "@supaterm/contracts/server";
 import type { SourceControlProviderKind } from "@supaterm/contracts/sourceControl";
 import { useGT, useMessages } from "gt-react-native";
 
 import { EnvironmentMachineSymbol } from "../../../components/EnvironmentMachineSymbol";
 import * as Dialog from "../../../components/ui/Dialog";
-import { serverEnvironment } from "../../../state/server";
-import { useEnvironmentsWithScope } from "../../../state/session";
 import { sourceControlEnvironment } from "../../../state/sourceControl";
-import { useAtomCommand } from "../../../state/use-atom-command";
 import { SourceControlIcon } from "../../projects/SourceControlIcon";
 import type { SettingsTarget } from "../settings-environment-filter";
 import { EnvironmentMatrix, MatrixListRow } from "./EnvironmentMatrix";
-import { ScopedSettingSwitch } from "./ScopedSettingSwitch";
 import { SettingsSection } from "./SettingsSection";
 
 function useHostRows(targets: readonly SettingsTarget[]) {

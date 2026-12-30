@@ -131,7 +131,7 @@ describe("detectComposerTrigger", () => {
     const text = `${prefix}/skill:review later`;
     const cursor = `${prefix}/skill:review`.length;
     expect(detectComposerTrigger(text, cursor)).toEqual({
-      kind: "slash-command",
+      kind: "slash-skill",
       query: "skill:review",
       rangeStart: prefix.length,
       rangeEnd: cursor,

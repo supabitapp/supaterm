@@ -489,7 +489,7 @@ export function createIssueEnvironmentAtoms<R, E>(
     onAnswer: (target: IssueTarget, issue: IssueDetail, registry) =>
       Effect.sync(() => {
         observeIssue(registry, target.environmentId, issue);
-        if (target.input.tracker !== "gitlab") return;
+        if (!Object.hasOwn(summaryCapabilities, target.input.tracker)) return;
         const linked = summary({
           environmentId: target.environmentId,
           input: detailRef(target.input),

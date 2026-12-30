@@ -5744,9 +5744,7 @@ describe("CodexAdapter retries, failure classification, reasoning & media", () =
         harness
           .turnItems()
           .flatMap((item) =>
-            item.type === "dynamic_tool" && item.toolName === "image_gen.imagegen"
-              ? [item.status]
-              : [],
+            item.type === "dynamic_tool" && item.toolName === "image_gen" ? [item.status] : [],
           );
 
       yield* thread.turn("Generate two.");
@@ -5756,7 +5754,7 @@ describe("CodexAdapter retries, failure classification, reasoning & media", () =
         "turn_item.updated",
         ({ turnItem }) =>
           turnItem.type === "dynamic_tool" &&
-          turnItem.toolName === "image_gen.imagegen" &&
+          turnItem.toolName === "image_gen" &&
           turnItem.status === "cancelled",
       );
       assert.deepEqual(statuses(), ["completed", "cancelled"]);

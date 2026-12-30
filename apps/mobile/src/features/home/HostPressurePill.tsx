@@ -365,7 +365,7 @@ function HostPressureAgentRow(props: {
             ? undefined
             : props.onOpenThread({ environmentId: props.environmentId, threadId })
         }
-        className="min-h-[44px] min-w-16 flex-1 justify-center active:opacity-70"
+        className="min-h-[44px] min-w-0 flex-1 flex-row items-center gap-2 py-1 active:opacity-70 android:min-h-[48px]"
       >
         <SymbolView
           name={threadId === null ? "robot" : "bubble.left"}

@@ -340,8 +340,8 @@ it.effect.each([false])(
       assert.notInclude(events, "serve-retired");
       assert.isFalse(yield* shutdown.isComplete);
       yield* Deferred.succeed(releaseStops, undefined);
-      assert.include(events, "serve-retired");
       const result = yield* Fiber.await(app);
+      assert.include(events, "serve-retired");
       assert.equal(Exit.isFailure(result), stopDefect);
       assert.isTrue(yield* shutdown.isComplete);
       assert.isTrue(yield* Deferred.isDone(registrationStopped));

@@ -13,7 +13,12 @@ import type { WorktreeTexts } from "./useWorktreeTexts";
 const { Children, mocks } = vi.hoisted(() => ({
   Children: ({ children }: { children?: ReactNode }) => children,
   mocks: {
-    worktree: { texts: null as WorktreeTexts | null },
+    worktree: { location: null as ReturnType<WorktreeTexts["field"]> | null },
+    branch: {
+      change: null as
+        | ((patch: import("@supaterm/contracts/settings").ServerSettingsPatch) => void)
+        | null,
+    },
     selects: new Map<string, (id: string) => void>(),
     updateSettings: vi.fn(),
     alert: vi.fn(),
@@ -196,17 +201,24 @@ vi.mock("../../components/ui/ScopedSwitchRow", () => ({
 vi.mock("./ModelSetting", () => ({ ModelSettingRow: () => null }));
 vi.mock("./TextSetting", () => ({ TextSettingRow: () => null, TextSettingSheet: () => null }));
 vi.mock("./WorktreeSettings", () => ({
-  BRANCH_NAMING_CHOICES: [{ mode: "custom", label: "Custom", description: "" }],
-  BranchNamesSection: (props: { children: ReactNode; texts: WorktreeTexts }) => {
-    mocks.worktree.texts = props.texts;
-    return props.children;
-  },
   WorktreeCleanupSection: () => null,
-  WorktreeLocationRow: () => null,
+  WorktreeLocationRow: ({ field }: { field: ReturnType<WorktreeTexts["field"]> }) => {
+    mocks.worktree.location = field;
+    return null;
+  },
 }));
 vi.mock("./components/SettingsSelectRow", () => ({
   SettingsSelectRow: (props: { label: string; onSelect: (id: string) => void }) => {
     mocks.selects.set(props.label, props.onSelect);
+    return null;
+  },
+}));
+vi.mock("./components/OrchestrationSkillsSection", () => ({
+  OrchestrationSkillsSection: () => null,
+}));
+vi.mock("./components/BranchNamingSettings", () => ({
+  BranchNamingSettings: ({ onChange }: { onChange: NonNullable<typeof mocks.branch.change> }) => {
+    mocks.branch.change = onChange;
     return null;
   },
 }));
@@ -281,9 +293,12 @@ describe("SettingsServerControlsRouteScreen", () => {
     mocks.updateSettings.mockReturnValueOnce(pending.promise);
     act(() => root.render(<SettingsWorktreesRouteScreen />));
 
-    await act(async () => mocks.selects.get("Naming")!("custom"));
-    act(() => mocks.worktree.texts!.field("branchNameInstructions").setText("Use issue IDs."));
-    act(() => mocks.worktree.texts!.save());
+    await act(async () => {
+      void mocks.branch.change!({ branchNamingMode: "custom" });
+    });
+    await act(async () => {
+      void mocks.branch.change!({ branchNameInstructions: "Use issue IDs." });
+    });
     expect(mocks.updateSettings).toHaveBeenCalledOnce();
 
     await act(async () => pending.resolve(AsyncResult.success(undefined)));
@@ -298,16 +313,15 @@ describe("SettingsServerControlsRouteScreen", () => {
   });
 
   // regression: #18381 branch naming text saves when you leave the screen
-  it("saves everything typed in one patch when the screen closes", async () => {
+  it("saves the typed worktree location when the screen closes", async () => {
     act(() => root.render(<SettingsWorktreesRouteScreen />));
-    act(() => mocks.worktree.texts!.field("branchNamePrefix").setText("feat/"));
-    act(() => mocks.worktree.texts!.field("branchNameInstructions").setText("New rules."));
+    act(() => mocks.worktree.location!.setText("/tmp/feature"));
     await act(async () => root.unmount());
     root = createRoot(container);
 
     expect(mocks.updateSettings).toHaveBeenCalledExactlyOnceWith({
       environmentId: "local",
-      input: { patch: { branchNamePrefix: "feat/", branchNameInstructions: "New rules." } },
+      input: { patch: { worktreesDirectory: "/tmp/feature" } },
     });
   });
 

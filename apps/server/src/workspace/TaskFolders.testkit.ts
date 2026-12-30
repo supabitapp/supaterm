@@ -34,6 +34,7 @@ export interface TaskFoldersTestState {
   onWorktreePathsRead?: Effect.Effect<void>;
   /** Runs after each listing of a repository's branches, in the fiber that asked. */
   onBranchListing?: Effect.Effect<void>;
+  onRemoveWorktree?: Effect.Effect<void>;
   onCreateWorktree?: (cwd: string) => Effect.Effect<void>;
   /**
    * Set when the test writes a new checkout's index: the background refresh otherwise takes
@@ -57,6 +58,10 @@ export const layerTaskFoldersWithGit = (
     Effect.map(GitWorkflowService.GitWorkflowService, (workflow) =>
       GitWorkflowService.GitWorkflowService.of({
         ...workflow,
+        removeWorktree: (input) =>
+          (state.onRemoveWorktree ?? Effect.void).pipe(
+            Effect.andThen(workflow.removeWorktree(input)),
+          ),
         createWorktree: (input, options) =>
           (state.onCreateWorktree?.(input.cwd) ?? Effect.void).pipe(
             Effect.andThen(

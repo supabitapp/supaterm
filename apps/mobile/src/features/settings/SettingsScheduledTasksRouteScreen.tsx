@@ -746,16 +746,11 @@ function TaskForm({
   const gt = useGT();
   const m = useMessages();
   const locale = useLocale();
-  const { readEditor, savedThreadId } = useScheduledTaskEditor();
+  const { readEditor } = useScheduledTaskEditor();
   const navigation = useNavigation<NativeStackNavigationProp<ScheduledTaskRoutes>>();
   const tasks = useEnvironmentQuery(
     serverEnvironment.scheduledTasksLive({ environmentId, input: {} }),
   );
-  const updatedTask = tasks.data?.tasks.find((task) => task.id === draft.task?.id);
-  // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- the draft lives in an atom shared with the picker routes, so a task update from the server is written there
-  useEffect(() => {
-    if (updatedTask) rebaseScheduledTaskEditor(environmentId, updatedTask);
-  }, [environmentId, updatedTask]);
   // Pinned first. The chosen project stays listed after it is archived.
   const projects = useProjects()
     .filter(

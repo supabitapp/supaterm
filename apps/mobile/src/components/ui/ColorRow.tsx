@@ -55,7 +55,7 @@ export function ColorRow(props: ColorRowProps) {
       if (timer.current !== null) clearTimeout(timer.current);
       void save();
     },
-    [],
+    [save],
   );
   const pick = (next: string) => {
     const color = next.slice(0, 7).toLowerCase();

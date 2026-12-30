@@ -42,6 +42,7 @@ export interface CommandScopeOptions {
   readonly when?: () => boolean;
   /** When-clause context the dispatcher cannot know (terminalOpen, previewOpen), read at event time. */
   readonly context?: (event: KeyboardEvent) => Partial<ShortcutMatchContext>;
+  readonly available?: (command: KeybindingCommand) => boolean;
   readonly keybindings?: () => ResolvedKeybindingsConfig;
   /** Project script bindings; a key resolves to a script command only through these. */
   readonly scriptKeybindings?: () => ResolvedKeybindingsConfig;
@@ -99,7 +100,8 @@ function resolveKeyCommand(scope: CommandScope, event: KeyboardEvent): Keybindin
   const { options } = scope;
   const keybindings = options.keybindings?.() ?? appAtomRegistry.get(primaryServerKeybindingsAtom);
   const match = {
-    matchCommand: scope.owns,
+    matchCommand: (command: KeybindingCommand) =>
+      scope.owns(command) && options.available?.(command) !== false,
     readContext: () => ({ ...readFocusContext(event), ...options.context?.(event) }),
   };
   return options.scriptKeybindings

@@ -4,6 +4,7 @@ import re
 import subprocess
 import tarfile
 import tempfile
+import time
 from pathlib import Path
 
 FORKS = {
@@ -28,6 +29,17 @@ def read_archive(path, record):
     return metadata["package/package.json"], metadata[f"package/{record}"], files
 
 
+def verify_attestation(command):
+    for attempt in range(3):
+        result = subprocess.run(command, capture_output=True, text=True)
+        if result.returncode == 0:
+            return json.loads(result.stdout)
+        print(result.stderr, flush=True)
+        if attempt == 2 or "404" in result.stderr or "no attestations" in result.stderr.lower():
+            result.check_returncode()
+        time.sleep(2 ** attempt)
+
+
 def check(path, directory):
     package, record, files = read_archive(path, "supacode-fork.json")
     repo, branch = FORKS[package["name"]]
@@ -43,11 +55,11 @@ def check(path, directory):
         ["gh", "release", "download", f"t3-build-{commit[:12]}", "--repo", repo,
          "--pattern", name, "--output", original], check=True,
     )
-    signed = json.loads(subprocess.check_output([
+    signed = verify_attestation([
         "gh", "attestation", "verify", original, "--repo", repo,
         "--signer-workflow", f"{repo}/.github/workflows/t3-archive.yml",
         "--source-ref", f"refs/heads/{branch}", "--deny-self-hosted-runners", "--format", "json",
-    ]))
+    ])
     if not any(item["verificationResult"]["signature"]["certificate"]["sourceRepositoryDigest"] == commit
                for item in signed):
         raise ValueError(f"The signed release does not match the recorded commit for {path}")

@@ -1,6 +1,4 @@
-import { msg } from "gt-react";
-
-import type { MessageResolver } from "../../i18n/messages";
+import { msg, type M as MessageResolver } from "gt-i18n";
 
 export const CODEX_CLI_SWITCH = {
   title: msg("Switch to Codex CLI"),

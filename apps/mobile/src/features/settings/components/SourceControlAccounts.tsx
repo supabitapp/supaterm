@@ -154,10 +154,12 @@ export function SourceControlAccountSections(props: {
   const m = useMessages();
   const { definition, credentials } = props;
   const { environmentId, serverConfig } = props.environment;
-  const { hosts } = readHostCredentialSettings(serverConfig.settings, definition.kind);
+  const { hosts, tokens } = readHostCredentialSettings(serverConfig.settings, definition.kind);
   const projects = useProjects();
   const { saving, problem, save } = useAccountSave();
   const [changedHost, setChangedHost] = useState<string | null>(null);
+  const accountRules =
+    credentials.accountRules === true && serverConfig.githubAccountRules === true;
   const entries = hostAccountSettings(
     definition,
     hosts,
@@ -165,6 +167,7 @@ export function SourceControlAccountSections(props: {
     projects
       .filter((project) => project.environmentId === environmentId)
       .map((project) => project.repositoryIdentity),
+    tokens,
   );
   if (entries.length === 0) {
     return (
@@ -184,8 +187,12 @@ export function SourceControlAccountSections(props: {
   const change = (host: string, next: AccountChange | ((now: HostChoice) => AccountChange)) => {
     setChangedHost(host);
     void save(environmentId, serverConfig.settings, (latest) =>
-      hostAccountsUpdate(latest, definition.kind, host, (now) =>
-        typeof next === "function" ? next(now) : next,
+      hostAccountsUpdate(
+        latest,
+        definition.kind,
+        host,
+        (now) => (typeof next === "function" ? next(now) : next),
+        accountRules,
       ),
     ).then((saved) => {
       if (saved) props.onScan();
@@ -198,7 +205,12 @@ export function SourceControlAccountSections(props: {
     const active = activeAccount
       ? gt`Active ${{ cli: credentials.cliName }} login (${{ account: activeAccount }})`
       : gt`Active ${{ cli: credentials.cliName }} login`;
-    const note = [hostAccountsNote(entry, credentials.cliName, m), props.managed]
+    const note = [
+      tokens[host]
+        ? gt`A saved token overrides this choice.`
+        : hostAccountsNote(entry, credentials.cliName, m),
+      props.managed,
+    ]
       .filter(Boolean)
       .join(" ");
     return [
@@ -252,15 +264,13 @@ export function SourceControlAccountSections(props: {
           />
         ))}
       </ListSection>,
-      entry.showOverrides ? (
+      accountRules && entry.showOverrides ? (
         <OverridesSection
           key={`${host}:overrides`}
           entry={entry}
           title={entries.length > 1 ? gt`Overrides · ${{ host }}` : gt`Overrides`}
           disabled={locked || !enabled}
-          onChange={(kind, name, account) =>
-            change(host, (now) => accountRuleChange(now, kind, name, account))
-          }
+          onChange={(kind, name, account) => change(host, accountRuleChange(kind, name, account))}
         />
       ) : null,
     ];
@@ -368,6 +378,7 @@ export function ProjectAccountSection(props: {
     ),
   );
   const rows = checkouts.flatMap(({ environment, identity, settings }) => {
+    if (environment.serverConfig.githubAccountRules !== true) return [];
     const discovery = discoveries.get(environment.environmentId);
     const account = projectAccountChoice(
       settings,

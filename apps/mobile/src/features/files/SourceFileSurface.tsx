@@ -283,7 +283,8 @@ function NativeSourceFileSurface(
 
 function JavaScriptSourceFileSurface(props: SourceFileSurfaceProps) {
   const gt = useGT();
-  const usesAutomaticInsets = Platform.OS === "ios" && !props.embedded;
+  const usesAutomaticInsets =
+    Platform.OS === "ios" && !props.embedded && props.headerInsetTop === undefined;
   const unadjustedBottomInset = useUnadjustedBottomInset();
   const bottomInset = props.embedded ? 0 : unadjustedBottomInset;
   const appTheme = useUniwindTheme();

@@ -1,3 +1,10 @@
+import { chatGptSwitchBack, codexCliSwitch } from "@supaterm/client-runtime/codex-cli-switch";
+import {
+  CODEX_CLI_SWITCH,
+  CHATGPT_SWITCH_BACK,
+  codexCliSwitchPrompt,
+  chatGptSwitchBackPrompt,
+} from "@supaterm/client-runtime/codex-cli-switch-copy";
 import { useAtomValue } from "@effect/atom-react";
 import { useNavigation, usePreventRemove, type StaticScreenProps } from "@react-navigation/native";
 import {
@@ -9,7 +16,6 @@ import {
   readCodexSetupMode,
   resolveRemoteOperateAccess,
   selectedProjectIds,
-  withCodexSetupMode,
   withProviderAccentColor,
   withProviderEnabled,
 } from "@supaterm/client-runtime/provider-instance-settings";
@@ -37,7 +43,7 @@ import { providerSecretSettings } from "@supaterm/client-runtime/provider-secret
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { useGT, useMessages } from "gt-react-native";
 import { type ReactNode, type RefObject, useRef, useState } from "react";
-import { Keyboard, type ScrollViewInstance, View } from "react-native";
+import { Keyboard, type ScrollViewInstance } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { AppText as Text } from "../../components/ui/AppText";
@@ -50,7 +56,6 @@ import { ListRow } from "../../components/ui/ListRow";
 import { ListRowLayout } from "../../components/ui/ListRowLayout";
 import { ScreenScrollView } from "../../components/ui/ScreenScrollView";
 import { useBarOverlap } from "../../components/ui/useBarInset";
-import { PROJECT_ICON_COLORS } from "../../lib/projectIcon";
 import { useEnvironments } from "../../state/environments";
 import { environmentSession } from "../../state/session";
 import { workspaceHasColumns } from "../layout/workspace/workspace-selection-store";
@@ -304,6 +309,31 @@ function ProviderDetail(props: {
   const closeSheet = () => setSheet(null);
   const managedCodex = row.driver === "codex" && readCodexSetupMode(instance.config) === "managed";
 
+  const switchInput = {
+    instance,
+    instanceId,
+    provider,
+    policy: environment.serverConfig.managedPolicy,
+  };
+  const offer = codexCliSwitch(switchInput);
+  const back = chatGptSwitchBack(switchInput);
+  const confirmSwitch = () => {
+    const next = offer?.kind === "ready" ? offer.next : back;
+    if (!next) return;
+    void Dialog.confirm({
+      title: m(back ? CHATGPT_SWITCH_BACK.title : CODEX_CLI_SWITCH.title),
+      message: back
+        ? chatGptSwitchBackPrompt(name, m)
+        : codexCliSwitchPrompt(
+            { name, environment: environment.label, email: provider?.auth.email?.trim() },
+            m,
+          ),
+      confirmText: m(back ? CHATGPT_SWITCH_BACK.action : CODEX_CLI_SWITCH.action),
+      onConfirm: () => {
+        void saveNow(next);
+      },
+    });
+  };
   const confirmRemoval = () => {
     const { question, consequence } = providerInstanceRemovalPrompt(row, m);
     void Dialog.confirm({
@@ -449,31 +479,33 @@ function ProviderDetail(props: {
             />
           </SettingsSection>
         ) : null}
-        {managedCodex ? null : (
-          <ProviderProgramSection
-            environment={environment}
-            provider={provider}
-            config={instance.config}
-            enabled={enablement.enabled}
-            locked={locked}
-          />
-        )}
-        {managedCodex ? (
-          <ProviderProgramSection
-            environment={environment}
-            provider={provider}
-            config={instance.config}
-            enabled={enablement.enabled}
-            locked={locked}
-            footer={gt`Use the existing CLI to set its path and home folder yourself.`}
-          >
+        <ProviderProgramSection
+          environment={environment}
+          provider={provider}
+          config={instance.config}
+          enabled={enablement.enabled}
+          locked={locked}
+          footer={
+            offer
+              ? m(
+                  offer.kind === "updateServer"
+                    ? CODEX_CLI_SWITCH.updateServer
+                    : CODEX_CLI_SWITCH.body,
+                )
+              : back
+                ? m(CHATGPT_SWITCH_BACK.reason)
+                : undefined
+          }
+        >
+          {offer?.kind === "ready" || back ? (
             <ListActionRow
-              label={gt`Use existing CLI`}
+              label={m(back ? CHATGPT_SWITCH_BACK.action : CODEX_CLI_SWITCH.title)}
               disabled={disabled}
-              onPress={() => void saveNow(withCodexSetupMode(instance, "existing"))}
+              onPress={confirmSwitch}
             />
-          </ProviderProgramSection>
-        ) : description.definition === undefined ? (
+          ) : null}
+        </ProviderProgramSection>
+        {managedCodex ? null : description.definition === undefined ? (
           <SettingsSection
             title={gt`Runtime`}
             footer={

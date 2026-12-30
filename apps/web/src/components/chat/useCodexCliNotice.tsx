@@ -13,7 +13,7 @@ import { useState } from "react";
 
 import { useLocalStorage } from "../../hooks/useLocalStorage";
 import { useEnvironmentScope } from "../../state/session";
-import { CODEX_CLI_SWITCH } from "../settings/codexCliSwitchCopy";
+import { CODEX_CLI_SWITCH } from "@supaterm/client-runtime/codex-cli-switch-copy";
 import { Button } from "../ui/button";
 import type { ComposerBannerStackItem } from "./ComposerBannerStack";
 

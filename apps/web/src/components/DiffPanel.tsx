@@ -2154,10 +2154,10 @@ export default function DiffPanel({
                   <div
                     className="min-h-0 min-w-0 flex-1"
                     aria-keyshortcuts="Space Shift+Space"
-                    onWheelCapture={codeViewReveal.cancel}
-                    onTouchStartCapture={codeViewReveal.cancel}
-                    onPointerDownCapture={codeViewReveal.cancel}
-                    onKeyDownCapture={codeViewReveal.cancel}
+                    onWheelCapture={cancelCodeViewReveal}
+                    onTouchStartCapture={cancelCodeViewReveal}
+                    onPointerDownCapture={cancelCodeViewReveal}
+                    onKeyDownCapture={cancelCodeViewReveal}
                     onClickCapture={(event) => {
                       const action = getDiffHeaderClickAction(event.nativeEvent);
                       if (action) toggleDiffFileCollapsed(action.fileKey);
@@ -2277,7 +2277,9 @@ export default function DiffPanel({
                     entries={fileTreeEntries}
                     selectedPath={selectedFilePath}
                     revealRequestId={selectedFileRevealRequestId}
-                    onSelectFile={revealDiffFile}
+                    onSelectFile={(filePath) => {
+                      revealDiffFile(filePath, rememberExternalReveal);
+                    }}
                   />
                 }
               />

@@ -5,10 +5,8 @@ import type { ProviderInstanceId, ProviderDriverKind } from "@supaterm/contracts
 import { RegistryContext } from "@effect/atom-react";
 import { T, useGT, plural, part } from "gt-react";
 import {
-  createContext,
   memo,
   startTransition,
-  type ReactNode,
   useContext,
   useEffect,
   useEffectEvent,
@@ -408,7 +406,7 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(props: {
                   "min-w-0 shrink justify-between whitespace-nowrap",
                   props.compact
                     ? "max-w-42 shrink-0"
-                    : !props.isComposerOwned && "max-w-48 sm:max-w-56",
+                    : size !== "setting" && !props.isComposerOwned && "max-w-48 sm:max-w-56",
                   props.triggerClassName,
                 )}
                 disabled={props.disabled}
@@ -522,7 +520,7 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(props: {
           preparing={preparing}
           searchInputRef={searchInputRef}
           environmentId={props.environmentId}
-          workspaceCwd={props.workspaceCwd ?? null}
+          workspaceCwd={preparing ? null : (props.workspaceCwd ?? null)}
           activeInstanceId={activeInstanceId}
           model={props.model}
           {...(props.selectedModels !== undefined ? { selectedModels: props.selectedModels } : {})}

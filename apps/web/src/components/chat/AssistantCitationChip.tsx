@@ -343,6 +343,12 @@ export function AssistantCitationChip({
                 eventDetails.cancel();
                 return;
               }
+              const focusTarget =
+                eventDetails.reason === "focus-out" && "relatedTarget" in eventDetails.event
+                  ? eventDetails.event.relatedTarget
+                  : null;
+              focusMovedToControlRef.current =
+                isHTMLElementOfAnyWindow(focusTarget) && focusTarget.tabIndex >= 0;
               commentEditor.onOpenChange(open);
             }}
           >
@@ -411,6 +417,9 @@ export function AssistantCitationChip({
                   return Math.max(shifts ? 4 : -offset.y, clearance);
                 }}
                 anchor={popupAnchor}
+                scrollAnchor={
+                  activeSourceAnchor && { element: activeSourceAnchor.source, name: anchorName }
+                }
                 initialFocus={() => {
                   const input = commentInputRef.current;
                   if (input) {
@@ -424,6 +433,9 @@ export function AssistantCitationChip({
                 finalFocus={
                   commentEditor.onRestoreFocus
                     ? () => {
+                        const focusMovedToControl = focusMovedToControlRef.current;
+                        focusMovedToControlRef.current = false;
+                        if (focusMovedToControl) return false;
                         const activeElement = view.document.activeElement;
                         if (
                           activeElement === view.document.body ||

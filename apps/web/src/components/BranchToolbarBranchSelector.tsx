@@ -56,7 +56,6 @@ import { ThreadDetailsThreadPrRows } from "./chat/ThreadDetailsPrRows";
 import { ThreadDetailsThreadIssueRows } from "./chat/ThreadDetailsIssueRows";
 import { parsePullRequestReference } from "@supaterm/client-runtime/pull-request-link-input";
 import { getSourceControlPresentation } from "../sourceControlPresentation";
-import { resolveDefaultWorktreeBaseBranch } from "@supaterm/client-runtime/state/vcs";
 import { useComposerMenuProps } from "./chat/composerEventScope";
 import {
   type BranchHold,

@@ -86,7 +86,7 @@ export function bareThreadLinkMatches(text: string) {
 
 // Markdown can split thread:_review_:0 into text, emphasis, then text. Only
 // rejoin underscores inside the ID, preserving emphasis around the whole URI.
-function joinThreadLinkEmphasis(children: Nodes[], source: string) {
+export function joinThreadLinkEmphasis(children: Nodes[], source: string) {
   let write = 0;
   for (let read = 0; read < children.length; read++) {
     const child = children[read]!;
@@ -118,21 +118,17 @@ function joinThreadLinkEmphasis(children: Nodes[], source: string) {
   if (write < children.length) children.length = write;
 }
 
-/** Words omits positions on emphasis. Escape only underscores in parsed bare destinations. */
-export function bareThreadLinkUnderscores(markdown: string) {
-  if (
-    !markdown.includes(`${THREAD_LINK_PROTOCOL}://`) ||
-    !markdown.includes("_") ||
-    !MAY_HAVE_BARE_CUSTOM_LINK.test(markdown)
-  ) {
-    return;
+export function autolinkBareThreads(markdown: string): string {
+  if (!markdown.includes(THREAD_LINK_PROTOCOL) || !MAY_HAVE_BARE_CUSTOM_LINK.test(markdown))
+    return markdown;
+  let result = "";
+  let cursor = 0;
+  for (const [start, { label, href, end }] of parsedLinkSource(markdown).links) {
+    if (label !== undefined || !href || !parseThreadLinkHref(href)) continue;
+    result += markdown.slice(cursor, start) + "<" + href + ">";
+    cursor = end;
   }
-  const offsets = new Set<number>();
-  for (const [start, { label, href }] of parsedLinkSource(markdown).links) {
-    if (label !== undefined || !href) continue;
-    for (let i = href.indexOf("_"); i !== -1; i = href.indexOf("_", i + 1)) offsets.add(start + i);
-  }
-  return offsets.size ? offsets : undefined;
+  return cursor ? result + markdown.slice(cursor) : markdown;
 }
 
 const LINK_PATTERNS = [

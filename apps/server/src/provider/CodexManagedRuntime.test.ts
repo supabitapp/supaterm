@@ -177,6 +177,7 @@ it.live.each([
           config: decodeSettings({ setupMode: "managed", homePath: sharedHome }),
           environment: ambient,
         }).pipe(
+          Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, codexModels),
           Effect.provideService(HostProcess.Environment, {
             ...hostEnv,
             ELECTRON_RUN_AS_NODE: desktop ? "1" : undefined,

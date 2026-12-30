@@ -1,5 +1,9 @@
 import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
-import type { ServerSettings, ServerSettingsPatch } from "@supaterm/contracts/settings";
+import {
+  codexMcpToolApprovalKey,
+  type ServerSettings,
+  type ServerSettingsPatch,
+} from "@supaterm/contracts/settings";
 import { resolveServerBackgroundActivitySettings } from "@supaterm/shared/backgroundActivitySettings";
 import { applyServerSettingsPatch } from "@supaterm/shared/serverSettings";
 import * as Equal from "effect/Equal";
@@ -107,6 +111,17 @@ export function droppedSettingKeys(
 ) {
   if (saved === undefined) return [];
   return Object.entries(write.patch).flatMap(([key, value]) => {
+    if (key === "projectSettingsOverrideRemovals") return [];
+    if (key === "revokeCodexMcpToolApprovals") {
+      const requested = new Set(
+        write.patch.revokeCodexMcpToolApprovals?.map(codexMcpToolApprovalKey),
+      );
+      return saved.codexMcpToolApprovals.some((approval) =>
+        requested.has(codexMcpToolApprovalKey(approval)),
+      )
+        ? [key]
+        : [];
+    }
     if (key === "backgroundActivity" && write.patch.backgroundActivity !== undefined) {
       // Servers normalize this object, so compare effective values rather than the raw patch.
       const before = resolveServerBackgroundActivitySettings(write.previous);

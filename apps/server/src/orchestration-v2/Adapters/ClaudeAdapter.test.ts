@@ -4333,7 +4333,7 @@ describe("ClaudeAdapter attachments, native fork & background compaction", () =>
           onOpen: (input, ctrl, processIndex) =>
             Effect.gen(function* () {
               const copyId = input.options.resume;
-              if (copyId === undefined) return;
+              if (processIndex === 0 || copyId === undefined) return;
               yield* ctrl.emitAll(
                 [
                   F.compactBoundary(

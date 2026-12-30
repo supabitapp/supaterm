@@ -2519,6 +2519,19 @@ function OpenCommandPaletteDialog(props: {
     input: AddProjectInput,
     isCurrentView: () => boolean = captureViewCurrent(),
   ) => {
+    if (
+      hasUnrepresentableProjectPathWhitespace(input.rawCwd, input.platform, input.currentProjectCwd)
+    ) {
+      toastManager.add(
+        stackedThreadToast({
+          type: "error",
+          title: gt`Failed to add project`,
+          description: messages(projectPathWhitespaceMessage),
+        }),
+      );
+      return;
+    }
+
     const key = `${input.environmentId}\0${resolveProjectPathForDispatch(
       input.rawCwd,
       input.currentProjectCwd,

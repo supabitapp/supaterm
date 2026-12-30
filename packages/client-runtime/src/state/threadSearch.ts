@@ -196,6 +196,41 @@ type MovableThread = Pick<EnvironmentThreadShell, "environmentId" | "id"> & {
   readonly movedFrom?: EnvironmentThreadShell["movedFrom"];
 };
 
+export function movedThreadCopyKeys(threads: ReadonlyArray<MovableThread>): ReadonlySet<string> {
+  const copies = new Set<string>();
+  const departed: Array<{ readonly key: string; readonly continuesAs: string }> = [];
+  for (const thread of threads) {
+    // A source that went offline before this client heard of the move has a copy without `handoff`.
+    if (thread.movedFrom !== undefined) copies.add(threadKey(thread.movedFrom));
+    if (thread.handoff?.state === "departed") {
+      departed.push({
+        key: threadKey({ environmentId: thread.environmentId, threadId: thread.id }),
+        continuesAs: threadKey({
+          environmentId: thread.handoff.environmentId,
+          threadId: thread.handoff.threadId,
+        }),
+      });
+    }
+  }
+  if (copies.size > 0) {
+    for (const thread of threads) {
+      if (thread.handoff?.state === "failed") {
+        copies.delete(threadKey({ environmentId: thread.environmentId, threadId: thread.id }));
+      }
+    }
+  }
+  if (departed.length === 0) return copies;
+  const listed = new Set(
+    threads.map((thread) =>
+      threadKey({ environmentId: thread.environmentId, threadId: thread.id }),
+    ),
+  );
+  for (const copy of departed) {
+    if (listed.has(copy.continuesAs)) copies.add(copy.key);
+  }
+  return copies;
+}
+
 /**
  * The threads `keep` accepts, without the copies moved threads left behind. A copy whose machine
  * went offline before this client heard of the move is known only from its continuation.
@@ -204,15 +239,13 @@ export function filterWithoutMovedCopies<T extends MovableThread>(
   threads: ReadonlyArray<T>,
   keep: (thread: T) => boolean,
 ): T[] {
-  const copies = new Set<string>();
-  const kept = threads.filter((thread) => {
-    if (thread.movedFrom !== undefined) copies.add(threadKey(thread.movedFrom));
-    return thread.handoff?.state !== "departed" && keep(thread);
-  });
-  if (copies.size === 0) return kept;
-  return kept.filter(
+  const copies = movedThreadCopyKeys(threads);
+  return threads.filter(
     (thread) =>
-      !copies.has(threadKey({ environmentId: thread.environmentId, threadId: thread.id })),
+      thread.handoff?.state !== "departed" &&
+      (copies.size === 0 ||
+        !copies.has(threadKey({ environmentId: thread.environmentId, threadId: thread.id }))) &&
+      keep(thread),
   );
 }
 

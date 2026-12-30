@@ -127,12 +127,12 @@ function setThread(
 
 export const useDiffPanelStore = create<DiffPanelStoreState>()(
   persist(
-    (set, get) => ({
+    (_set, get) => ({
       byThreadKey: {},
       defaultScope: "branch",
       branchBaseRefByThreadKey: {},
       gitRepositoryPathByThreadKey: {},
-      selectGitScope: (ref, scope) => set((state) => withScope(state, ref, scope)),
+      selectGitScope: (ref, scope) => setThread(ref, (state) => withScope(state, ref, scope)),
       selectDefaultScope: (ref) => {
         const state = get();
         const selection = state.byThreadKey[scopedThreadKey(ref)];
@@ -141,11 +141,13 @@ export const useDiffPanelStore = create<DiffPanelStoreState>()(
           selection?.kind === "turn" ||
           selection?.kind === "commit"
         ) {
-          set(withScope(state, ref, state.defaultScope));
+          setThread(ref, () => withScope(state, ref, state.defaultScope));
         }
       },
-      pickScope: (ref, scope) =>
-        set((state) => ({ ...withScope(state, ref, scope), defaultScope: scope })),
+      pickScope: (ref, scope) => {
+        diffPanelStorage.claim("defaultScope");
+        setThread(ref, (state) => ({ ...withScope(state, ref, scope), defaultScope: scope }));
+      },
       selectBranchBaseRef: (ref, baseRef) =>
         setThread(ref, (state) => {
           const threadKey = scopedThreadKey(ref);

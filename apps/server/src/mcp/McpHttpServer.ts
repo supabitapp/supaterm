@@ -29,12 +29,7 @@ import * as HttpBody from "effect/http/HttpBody";
 import * as HttpRouter from "effect/http/HttpRouter";
 import * as HttpServerRequest from "effect/http/HttpServerRequest";
 import * as HttpServerResponse from "effect/http/HttpServerResponse";
-import {
-  AuthSessionId,
-  ThreadId,
-  type ProjectId,
-  type RunId,
-} from "@supaterm/contracts/baseSchemas";
+import { AuthSessionId, ThreadId, type ProjectId } from "@supaterm/contracts/baseSchemas";
 import { DeviceToolError } from "@supaterm/contracts/device";
 import { managedCapabilityDenial } from "@supaterm/contracts/managedPolicy";
 import { OrchestrationV2LinkedSender } from "@supaterm/contracts/orchestrationV2";

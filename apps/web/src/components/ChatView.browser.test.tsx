@@ -1694,7 +1694,7 @@ it("opening the sidebar sheet with its shortcut closes the composer model picker
   await expect.element(page.getByText(`Answer 0 for ${thread.id}.`)).toBeVisible();
   const trigger = document.querySelector<HTMLElement>("[data-chat-provider-model-picker]");
   if (!trigger) throw new Error("composer model picker trigger missing");
-  const search = page.getByPlaceholder("Search models...");
+  const search = page.getByPlaceholder("Search models…");
   const beforeFocus = document.activeElement;
   await userEvent.hover(trigger);
   await expect.element(search).toBeInTheDocument();

@@ -4268,7 +4268,7 @@ export const makeVcsDriverShape = Effect.fn("makeGitVcsDriverShape")(function* (
       // An empty index and checkpoint have nothing for git restore's pathspec to match. The byte
       // that is kept decodes to "" when it starts a longer character, so ask whether more was cut.
       if (tracked.stdoutTruncated || tracked.stdout.length > 0) {
-        const restore = [...longPaths, "restore", "--source", commitOid, "--worktree", "--staged"];
+        yield* keepUntouched;
         // restore leaves skip-worktree paths alone. Outside a sparse checkout every such bit was
         // set by hand and capture recorded the file, so override them all.
         const restoreArgs = sparseCheckout ? restore : [...restore, "--ignore-skip-worktree-bits"];

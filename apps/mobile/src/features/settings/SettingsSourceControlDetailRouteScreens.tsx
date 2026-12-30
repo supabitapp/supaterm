@@ -11,7 +11,6 @@ import {
 import { AuthSettingsWriteScope } from "@supaterm/contracts/auth";
 import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
 import { isManagedSettingPath } from "@supaterm/contracts/managedPolicy";
-import { resolveEnvironmentMachineKind } from "@supaterm/contracts/server";
 import type { SourceControlProviderKind } from "@supaterm/contracts/sourceControl";
 import { T, useGT, useMessages } from "gt-react-native";
 import { type ReactNode, useState } from "react";

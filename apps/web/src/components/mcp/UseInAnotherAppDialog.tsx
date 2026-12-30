@@ -178,7 +178,11 @@ export function UseInAnotherAppDialog({
           </div>
           {code ? <ApprovalCode code={code} access={access} /> : null}
           <LinkedLine environment={environment} access={access} />
-          {error ? <p className="text-xs text-destructive-foreground">{error}</p> : null}
+          {error ? (
+            <p role="alert" className="text-xs text-destructive-foreground">
+              {error}
+            </p>
+          ) : null}
         </DialogPanel>
         <DialogFooter variant="bare">
           <Button

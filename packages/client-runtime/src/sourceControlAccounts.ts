@@ -1,3 +1,4 @@
+import * as Option from "effect/Option";
 import type { RepositoryIdentity } from "@supaterm/contracts/environment";
 import type { ServerSettings, ServerSettingsPatch } from "@supaterm/contracts/settings";
 import type {
@@ -28,10 +29,11 @@ export interface HostAccountGroup {
   readonly environmentVariable: string | null;
 }
 
-function groupHostAccounts(
+export function groupHostAccounts(
   accounts: ReadonlyArray<DiscoveredAccount>,
+  additionalHosts: readonly string[] = [],
 ): ReadonlyArray<HostAccountGroup> {
-  const hosts = [...new Set(accounts.map((entry) => entry.host))];
+  const hosts = [...new Set([...accounts.map((entry) => entry.host), ...additionalHosts])];
   return hosts.map((host) => {
     const entries = accounts.filter((entry) => entry.host === host);
     const stored = entries.filter((entry) => entry.environmentVariable === undefined);
@@ -52,22 +54,6 @@ export function emptyHostAccountGroup(host: string): HostAccountGroup {
   return { host, activeAccount: null, selectable: [], broken: [], environmentVariable: null };
 }
 
-/** The discovered hosts, then every other host that still has saved rules. */
-export function withSavedRuleHosts(
-  groups: ReadonlyArray<HostAccountGroup>,
-  hosts: HostCredentialSettings["hosts"],
-): ReadonlyArray<HostAccountGroup> {
-  const saved = Object.entries(hosts)
-    .filter(
-      ([host, choice]) =>
-        !groups.some((group) => group.host === host) &&
-        (Object.keys(choice.owners ?? {}).length > 0 ||
-          Object.keys(choice.repositories ?? {}).length > 0),
-    )
-    .map(([host]) => emptyHostAccountGroup(host));
-  return [...groups, ...saved];
-}
-
 type AccountRules = Readonly<Record<string, string>>;
 
 const hasRules = (rules: AccountRules | undefined): rules is AccountRules =>
@@ -77,6 +63,9 @@ export function nextHostAccountChoices(
   current: HostCredentialSettings["hosts"],
   host: string,
   change: {
+    readonly rule?: NonNullable<
+      NonNullable<ServerSettingsPatch["updateGitHubHostAccount"]>["rule"]
+    >;
     readonly enabled?: boolean;
     readonly account?: string | null;
     readonly owners?: AccountRules;
@@ -198,9 +187,14 @@ export function hostAccountSettings(
   hosts: HostCredentialSettings["hosts"],
   auth: SourceControlProviderAuth,
   identities: ReadonlyArray<RepositoryIdentity | null | undefined>,
+  tokens: HostCredentialSettings["tokens"],
 ): ReadonlyArray<HostAccountSettings> {
   const ruled = definition.credentials?.accountRules === true;
-  return withSavedRuleHosts(groupHostAccounts(auth.accounts ?? []), hosts).map((group) => {
+  return groupHostAccounts(auth.accounts ?? [], [
+    ...Object.keys(hosts),
+    ...Object.keys(tokens),
+    ...Option.toArray(auth.host),
+  ]).map((group) => {
     const choice = hosts[group.host];
     const stalePin = choice?.account !== undefined && !group.selectable.includes(choice.account);
     const labels = accountRuleLabels(definition.kind, group.host, ruled ? identities : []);
@@ -239,9 +233,13 @@ export const hostAccountsPatch = (
   hosts: HostCredentialSettings["hosts"],
   host: string,
   change: Parameters<typeof nextHostAccountChoices>[2],
-): ServerSettingsPatch => ({
-  sourceControlHosts: { [kind]: { hosts: nextHostAccountChoices(hosts, host, change) } },
-});
+  accountRules = false,
+): ServerSettingsPatch =>
+  accountRules || change.rule
+    ? { updateGitHubHostAccount: { host, ...(change.rule ? { rule: change.rule } : change) } }
+    : {
+        sourceControlHosts: { [kind]: { hosts: nextHostAccountChoices(hosts, host, change) } },
+      };
 
 /** The same from settings as they are when it is sent, since `hosts` is saved whole. */
 export function hostAccountsUpdate(
@@ -251,21 +249,18 @@ export function hostAccountsUpdate(
   change: (
     choice: HostCredentialSettings["hosts"][string] | undefined,
   ) => Parameters<typeof nextHostAccountChoices>[2],
+  accountRules = false,
 ): ServerSettingsPatch {
   const { hosts } = readHostCredentialSettings(settings, kind);
-  return hostAccountsPatch(kind, hosts, host, change(hosts[host]));
+  return hostAccountsPatch(kind, hosts, host, change(hosts[host]), accountRules);
 }
 
 /** Sets or, with `null`, clears one owner's or repository's login. */
 export const accountRuleChange = (
-  choice: HostCredentialSettings["hosts"][string] | undefined,
   kind: "owner" | "repository",
   name: string,
   account: string | null,
-): Parameters<typeof nextHostAccountChoices>[2] =>
-  kind === "owner"
-    ? { owners: nextAccountRules(choice?.owners, name, account) }
-    : { repositories: nextAccountRules(choice?.repositories, name, account) };
+) => ({ rule: { kind, name, account } });
 
 /** The forge of a project's repository, when its logins can be chosen per repository. */
 export function ruledForge(identity: RepositoryIdentity | null | undefined) {
@@ -311,8 +306,8 @@ export function projectAccountChoice(
       latest: Pick<ServerSettings, "sourceControlHosts">,
       account: string | null,
     ): ServerSettingsPatch =>
-      hostAccountsUpdate(latest, definition.kind, target.host, (current) =>
-        accountRuleChange(current, "repository", target.repository, account),
+      hostAccountsUpdate(latest, definition.kind, target.host, () =>
+        accountRuleChange("repository", target.repository, account),
       ),
   };
 }

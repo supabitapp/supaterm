@@ -1,3 +1,4 @@
+import { DesktopPreReadyElectronOptions } from "./DesktopPreReadyPlatform.ts";
 import * as NodeURL from "node:url";
 import { promptLinkAppPath } from "@supaterm/shared/promptLinks";
 import { readPairingAppLink } from "@supaterm/shared/remote";
@@ -95,6 +96,7 @@ export const make = Effect.gen(function* () {
       ElectronProtocol.getDesktopScheme(environment.isDevelopment),
     );
   } else {
+    yield* (yield* DesktopPreReadyElectronOptions).completeForwardedLaunch;
     yield* electronApp.quit;
     return yield* Effect.interrupt;
   }

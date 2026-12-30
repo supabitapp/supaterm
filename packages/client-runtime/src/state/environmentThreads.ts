@@ -359,25 +359,37 @@ export const saveLatestThreadPage = Effect.fn("EnvironmentThreads.saveLatestThre
   if (!shouldPersistThread(result.snapshot.projection, history)) return "retry";
   if (retained && !isNewerThreadSnapshot(result.snapshot, retained.sequence, retained.eventLogId))
     return "skipped";
-  const { snapshotSequence, eventLogId, projection } = result.snapshot;
-  const saved = yield* services.cache.saveThreadIfNewer(
-    supervisor.target.environmentId,
-    snapshotToPersist(snapshotSequence, eventLogId, projection, history, true),
-    unheld,
+  const environmentId = supervisor.target.environmentId;
+  const page = snapshotToPersist(
+    result.snapshot.snapshotSequence,
+    result.snapshot.eventLogId,
+    result.snapshot.projection,
+    history,
+    true,
   );
-  if (!saved) return "skipped";
+  const saved = yield* services.cache.saveThreadIfNewer(environmentId, page, unheld);
+  if (!saved && (!unheld() || !retained || retained.state.history.expanded)) return "skipped";
+  const stored = saved
+    ? page
+    : Option.getOrUndefined(yield* services.cache.loadThread(environmentId, threadId));
+  if (
+    !stored ||
+    (retained && !isNewerThreadSnapshot(stored, retained.sequence, retained.eventLogId))
+  )
+    return "skipped";
+  const { snapshotSequence, eventLogId, projection } = stored;
   return {
     state: {
       data: Option.some(projection),
       status: "cached",
       error: Option.none(),
-      history,
+      history: saved ? history : historyMetaFromSnapshot(stored),
       sequence: snapshotSequence,
     },
     sequence: snapshotSequence,
     eventLogId,
     persisted: true,
-    acceptsBoundedSnapshots: true,
+    acceptsBoundedSnapshots: stored.hasMoreHistory !== undefined,
   };
 });
 

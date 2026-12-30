@@ -105,6 +105,7 @@
     "./provider-update-all": "./src/providerUpdateAll.ts",
     "./usage-sources": "./src/usageSources.ts",
     "./chatgpt-accounts": "./src/chatGptAccounts.ts",
+    "./codex-cli-switch-copy": "./src/codexCliSwitchCopy.ts",
     "./codex-cli-switch": "./src/codexCliSwitch.ts",
     "./provider-sign-in": "./src/providerSignIn.ts",
     "./provider-instance-draft": "./src/providerInstanceDraft.ts",

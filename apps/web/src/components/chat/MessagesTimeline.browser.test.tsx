@@ -1011,8 +1011,12 @@ describe("MessagesTimeline work rows", () => {
       expect(details?.textContent).not.toMatch(/L\d+-\d+/);
       // Copy takes the selection's text, which must keep the file's blank lines.
       const selection = document.getSelection()!;
-      selection.selectAllChildren(region!);
-      expect(selection.toString()).toBe(content);
+      await expect
+        .poll(() => {
+          selection.selectAllChildren(region!);
+          return selection.toString();
+        })
+        .toBe(content);
       selection.removeAllRanges();
     },
   );
@@ -1767,7 +1771,9 @@ describe("MessagesTimeline citations", () => {
         prefix: "",
         suffix: "",
       }),
-      undefined,
+      expect.objectContaining({
+        clickedAt: expect.objectContaining({ x: expect.any(Number), y: expect.any(Number) }),
+      }),
     ];
     const select = async (frame: ReturnType<typeof screen.getByTitle>) => {
       const quote = page.frameLocator(frame).getByText("Quoted words");
@@ -1796,7 +1802,7 @@ describe("MessagesTimeline citations", () => {
     ).toBe(false);
     await userEvent.keyboard("{Enter}");
     expect(onCiteAssistantText).toHaveBeenCalledTimes(2);
-    expect(onCiteAssistantText).toHaveBeenLastCalledWith(...quoteFromRow);
+    expect(onCiteAssistantText).toHaveBeenLastCalledWith(quoteFromRow[0], undefined);
     // The expanded view covers the composer, so quoting from it closes it.
     await expect.element(expanded).not.toBeInTheDocument();
   });

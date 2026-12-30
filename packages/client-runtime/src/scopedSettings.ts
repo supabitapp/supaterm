@@ -1,3 +1,4 @@
+import { projectSettingsOverridesForWrite } from "@supaterm/shared/projectSettings";
 import type { EnvironmentId, ProjectId } from "@supaterm/contracts/baseSchemas";
 import {
   isNullableProjectSettingsOverride,
@@ -31,7 +32,7 @@ export function patchProjectOverrides(
   patch: ServerSettingsPatch,
 ): ProjectSettingsOverrides {
   const effective = resolveProjectSettings(settings, projectId).settings;
-  const next: Record<string, unknown> = { ...settings.projectSettingsOverrides[projectId] };
+  const next: Record<string, unknown> = projectSettingsOverridesForWrite(settings, projectId);
   for (const [key, value] of Object.entries<unknown>(patch)) {
     if (key === "worktreeCleanup" && patch.worktreeCleanup != null) {
       next[key] = projectWorktreeCleanupOverride(settings, projectId, patch.worktreeCleanup);

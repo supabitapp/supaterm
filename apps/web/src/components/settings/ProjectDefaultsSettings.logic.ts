@@ -10,7 +10,7 @@ import {
   resolveProjectDefaultProviderModelSelection,
   type ProviderInstanceEntry,
 } from "../../providerInstances";
-import { msg, mSource } from "gt-react";
+import { mSource } from "gt-react";
 import { type MessageResolver } from "../../i18n/messages";
 
 export interface DefaultModelSettingsPresentation {

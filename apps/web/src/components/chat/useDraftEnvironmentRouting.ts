@@ -351,7 +351,7 @@ export function useDraftEnvironmentRouting(input: DraftEnvironmentRoutingInput) 
           : originalDraft.branch;
       const branch =
         isWorktree && (moved || originalDraft.branch === null)
-          ? await readWorktreeBase(projectRef, shownBase)
+          ? ((await readWorktreeBase(projectRef, shownBase)) ?? worktreeBase(originalDraft))
           : moved
             ? null
             : originalDraft.branch;

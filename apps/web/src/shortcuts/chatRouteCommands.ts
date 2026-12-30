@@ -1,3 +1,4 @@
+import type { KeybindingCommand } from "@supaterm/contracts/keybindings";
 import { navigateHistory } from "../navigationHistory";
 import { AuthPreviewOperateScope } from "@supaterm/contracts/auth";
 import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
@@ -48,6 +49,19 @@ function leavePullRequestsPage(router: AnyRouter) {
 
 const canOperatePreview = (environmentId: EnvironmentId) =>
   readEnvironmentScope(environmentId, AuthPreviewOperateScope);
+
+export function previewCommandAvailable(
+  view: Window,
+  environmentId: () => EnvironmentId | null,
+  command: KeybindingCommand,
+) {
+  if (command === "preview.find") {
+    if (!isPanelFindAvailable(view.document)) return false;
+    const id = environmentId();
+    return id !== null && canOperatePreview(id);
+  }
+  return isBrowserSurfaceFocused(view.document);
+}
 
 export function previewSurfaceCommands(
   view: Window,
@@ -147,6 +161,7 @@ export function installChatRouteCommands(router: AnyRouter, m: M = mSource): () 
     return { scope: { ...scope, excludedEnvironmentIds }, projectGroups };
   };
 
+  const browserCommands = previewSurfaceCommands(window, readRouteEnvironmentId);
   const commands: CommandHandlers = {
     "chat.new": () => void startNewThread(router, handleNewThread, readNewThreadOptions()),
     "chat.newLocal": () => void startNewThread(router, handleNewThread, readNewThreadOptions(true)),
@@ -191,7 +206,7 @@ export function installChatRouteCommands(router: AnyRouter, m: M = mSource): () 
       }
       dispatchPreviewAction("toggle-panel");
     },
-    ...previewSurfaceCommands(window, readRouteEnvironmentId),
+    ...browserCommands,
   };
 
   const when = () =>
@@ -201,6 +216,9 @@ export function installChatRouteCommands(router: AnyRouter, m: M = mSource): () 
 
   return registerCommands(commands, {
     when,
+    available: (command) =>
+      !(command in browserCommands) ||
+      previewCommandAvailable(window, readRouteEnvironmentId, command),
     context: () => {
       const threadRef = readRouteThreadRef();
       return {

@@ -193,14 +193,17 @@ export function useChatShortcuts(input: ChatShortcutsInput) {
         }
       }
     }
-    const run =
-      input.commands[command] ??
-      composerShortcutCommands(
-        input.composerRef,
-        input.branchToolbarRef,
-        input.composerShortcutAvailability,
-      )[command] ??
-      input.fallback(command);
+    const fromComposer = composerShortcutCommands(
+      input.composerRef,
+      input.branchToolbarRef,
+      input.composerShortcutAvailability,
+    )[command];
+    if (
+      (fromComposer || command === "composer.cycleHost") &&
+      isComposerBehindModal(view.document, { embedded: false })
+    )
+      return false;
+    const run = input.commands[command] ?? fromComposer ?? input.fallback(command);
     if (!run) return false;
     const terminalFocusOwner = getTerminalFocusOwner(view.document.activeElement);
     const handled = run({ repeat: invocation.repeat, event: invocation.event, terminalFocusOwner });

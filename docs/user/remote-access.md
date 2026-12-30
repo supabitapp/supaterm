@@ -176,6 +176,8 @@ On a full-access link, check **Always allow moves to** before choosing **Move** 
 
 To change this permission, open **Settings → Environments** and expand the destination’s **Permissions**. On mobile, or if the destination has no Permissions row, use **Linked environments** on the same page. Linking the machines again resets the permission.
 
+When both machines are up to date, review comments, terminal excerpts and page annotations move with the thread.
+
 A **No project** thread continues in its own new folder under **No project** on the other machine. Update Supaterm on both machines first. The folder can contain up to 10,000 files and folders and must fit in a 50 MiB transfer. Files excluded by `.gitignore`, `.env` files and their variants, and `node_modules` stay behind. The move stops if the folder contains links, special files, nested Git repositories, or names with colons or backslashes. If the other machine treats two names as the same file, the move also stops. In both cases the original thread stays active.
 
 A Git checkout continues in a new worktree with your unpushed commits, uncommitted edits, and new files. After either kind of move, the copy here becomes read-only and links to the destination thread.

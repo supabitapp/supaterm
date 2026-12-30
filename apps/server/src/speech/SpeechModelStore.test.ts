@@ -371,7 +371,7 @@ it.effect("links a file an earlier catalog shipped from another app's folder", (
       sha256: "0".repeat(64),
       superseded: [{ size: h.model.size, sha256: h.model.sha256 }],
     };
-    expect(yield* h.store.link([updated], elsewhere)).toEqual([updated]);
+    expect(yield* h.store.link([updated], elsewhere)).toEqual([updated.id]);
     expect(yield* h.store.installedPath(updated)).toBe(h.stale);
   }).pipe(Effect.scoped, Effect.provide(dependencies)),
 );

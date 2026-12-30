@@ -1,7 +1,6 @@
 import { SettingsSwitch } from "./SettingsSwitch";
 import { useAtomValue } from "@effect/atom-react";
 import type { EnvironmentId, ProjectId } from "@supaterm/contracts/baseSchemas";
-import type { ServerSettingsPatch } from "@supaterm/contracts/settings";
 import type { SourceControlProviderAuth } from "@supaterm/contracts/sourceControl";
 import { scopeProjectRef } from "@supaterm/client-runtime/environment";
 import {
@@ -27,7 +26,6 @@ import { useAtomCommand } from "../../state/use-atom-command";
 import { Button } from "../ui/button";
 import { Menu, MenuGroup, MenuGroupLabel, MenuItem, MenuPopup, MenuTrigger } from "../ui/menu";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
-import { Switch } from "../ui/switch";
 
 import { SettingsInertControl, SettingsRow } from "./settingsLayout";
 import {
@@ -36,7 +34,6 @@ import {
   type SourceControlHostCredentials,
 } from "@supaterm/client-runtime/source-control-clients";
 import { redactedPlaceholder } from "./RedactedSensitiveText";
-import * as Option from "effect/Option";
 
 /** Sentinel select value for "follow the CLI's active login"; logins never contain spaces. */
 const ACTIVE_ACCOUNT = "active cli account";
@@ -298,13 +295,14 @@ export function SourceControlAccountSettings({
     (accountRules ? projects : [])
       .filter((project) => project.environmentId === environmentId)
       .map((project) => project.repositoryIdentity),
+    tokens,
   );
 
   const save = async (host: string, change: Parameters<typeof hostAccountsPatch>[3]) => {
     setSaving(true);
     const result = await updateSettings({
       environmentId,
-      input: { patch: hostAccountsPatch(definition.kind, hosts, host, change) },
+      input: { patch: hostAccountsPatch(definition.kind, hosts, host, change, accountRules) },
     });
     setSaving(false);
     if (result._tag === "Success") onSaved();
@@ -502,7 +500,7 @@ export function SourceControlAccountSettings({
                     onAdd={(kind, name) => {
                       const account = newOverrideAccount(group, choice, kind, name);
                       if (account === null) return;
-                      void save(group.host, accountRuleChange(choice, kind, name, account));
+                      void save(group.host, accountRuleChange(kind, name, account));
                     }}
                   />
                 </div>
@@ -525,7 +523,7 @@ export function SourceControlAccountSettings({
                         onChange={(account) =>
                           void save(
                             group.host,
-                            accountRuleChange(choice, override.kind, override.name, account),
+                            accountRuleChange(override.kind, override.name, account),
                           )
                         }
                       />

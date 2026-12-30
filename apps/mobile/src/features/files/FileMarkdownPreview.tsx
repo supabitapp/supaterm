@@ -149,6 +149,7 @@ export function FileMarkdownPreview(props: {
     environmentId: props.environmentId,
     threadId: props.threadId ?? undefined,
     workspaceRoot: markdownDirectory,
+    projectRoot: props.cwd,
     captured: props.captured,
   };
   const resolvePreview = (href: string, imageEmbed: boolean) => {

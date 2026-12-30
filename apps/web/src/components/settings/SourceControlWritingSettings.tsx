@@ -42,7 +42,7 @@ import { toastManager } from "../ui/toast";
 import { Button } from "../ui/button";
 import { SettingResetButton, SettingsRow, SettingsSection } from "./settingsLayout";
 import { useSearchableSetting, useSettingsSubsection } from "./settingsSearch";
-import { T, useGT, msg, useMessages } from "gt-react";
+import { T, useGT, useMessages } from "gt-react";
 
 export function SourceControlWritingSettingsSection() {
   const subsection = useSettingsSubsection();
@@ -353,7 +353,7 @@ export function SourceControlWritingSettingsSection() {
                   instanceEntries={instanceEntries}
                   modelOptionsByInstance={modelOptionsByInstance}
                   size="setting"
-                  triggerAriaLabel={gt`Source control writer model`}
+                  settingLabel={gt`Source control writer model`}
                   {...(mixedWriterModel ? { triggerLabel: gt`Mixed` } : {})}
                   {...(environmentId
                     ? {
@@ -491,6 +491,7 @@ export function SourceControlWritingSettingsSection() {
                       lockedProvider={null}
                       instanceEntries={reviewGuideEntries}
                       modelOptionsByInstance={reviewGuideModelOptionsByInstance}
+                      size="setting"
                       settingLabel={gt`Review guide model`}
                       {...(mixedReviewGuideModel ? { triggerLabel: gt`Mixed` } : {})}
                       getModelDisabledReason={reviewGuideModelDisabledReason}

@@ -658,6 +658,7 @@ export function useComposerSend(input: ComposerSendInput) {
           attachments: snapshot.attachments,
         };
       }
+      const targetAtSend = composerRef.current?.getAttachmentTargetKey();
       const started = await onSideChat(sideChatCommand.prompt, content);
       if (!started) return;
       sendCtx.dismissShownVoiceError();
@@ -666,6 +667,12 @@ export function useComposerSend(input: ComposerSendInput) {
         currentRouteThreadKeyRef.current === routeThreadKey &&
         promptRef.current === promptAtSend
       ) {
+        if (sendCtx.answeringPendingUserInput) {
+          const composer = composerRef.current;
+          if (composer && composer.getAttachmentTargetKey() === targetAtSend)
+            composer.clearPendingAnswer();
+          return;
+        }
         setComposerDraftPrompt(composerDraftTarget, "");
         clearEditor();
       }

@@ -262,9 +262,9 @@ fragment WatchFields on PullRequest {
 fragment WatchChecks on Commit {
   statusCheckRollup {
     contexts(first: 100) {
-      nodes {
+      nodes @include(if: $checkIds) {
         ... on CheckRun {
-          id @include(if: $checkIds)
+          id
           completedAt
         }
         ... on StatusContext {

@@ -1704,7 +1704,7 @@ it.layer(layerTest)("PullRequestWatchReactor", (it) => {
       yield* reactor.sweep;
       const retried = yield* notices;
       assert.lengthOf(retried, 4);
-      assert.include(retried[3]!.text, "1 passed, 11 still failing");
+      assert.include(retried[3]!.text, "These still fail:");
       assert.include(retried[3]!.text, "/job/4");
       assert.include(retried[3]!.text, "/job/68");
       assert.notInclude(retried[3]!.text, "https://ci.example/lint");

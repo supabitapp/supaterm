@@ -19,23 +19,3 @@ export function nextCodeFence(line: string, fence: string | undefined): string |
   if (!fence) return parseOpeningFence(line)?.fence;
   return isClosingFence(line, fence) ? undefined : fence;
 }
-
-/** The code blocks the composer draws: fences at the start of a line, closed or not. */
-export function composerCodeBlockRanges(text: string) {
-  const ranges: Array<{ start: number; end: number }> = [];
-  let open: { fence: string; start: number } | null = null;
-  let offset = 0;
-  for (const line of text.split("\n")) {
-    const end = offset + line.length;
-    if (open === null) {
-      const opening = parseOpeningFence(line);
-      if (opening) open = { fence: opening.fence, start: offset };
-    } else if (isClosingFence(line, open.fence)) {
-      ranges.push({ start: open.start, end });
-      open = null;
-    }
-    offset = end + 1;
-  }
-  if (open !== null) ranges.push({ start: open.start, end: text.length });
-  return ranges;
-}

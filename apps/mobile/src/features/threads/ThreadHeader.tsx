@@ -113,7 +113,6 @@ export function ThreadHeader(props: {
       quickMenus.push({ ...snooze, separateBackground: false });
     }
     const id = menu.primary;
-    const settle = { title: gt({ context: "verb, thread action" })`Settle`, icon: "checkmark" };
     const action =
       id === "unsnoozeThread"
         ? { title: gt`Wake thread`, icon: "alarm" as const }
@@ -125,6 +124,14 @@ export function ThreadHeader(props: {
           : { title: gt`Mark as Done`, icon: "checkmark" as const };
     const onPress = () => void triage[id](thread);
     titleMenu.push({ id, ...action, onPress });
+    if (id === "unsnoozeThread" && thread.doneOverride !== "done") {
+      titleMenu.push({
+        id: "markThreadDone",
+        title: gt`Mark as Done`,
+        icon: "checkmark",
+        onPress: () => void triage.markThreadDone(thread),
+      });
+    }
     quickAction = {
       accessibilityLabel: action.title,
       icon: action.icon,

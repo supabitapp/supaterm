@@ -112,6 +112,8 @@ const browserTestProject = {
   optimizeDeps: {
     include: [
       "vite-plus/test/browser",
+      "mdast-util-from-markdown",
+      "remark-math",
       "@base-ui/react/autocomplete",
       "@base-ui/react/number-field",
       "@base-ui/react/preview-card",

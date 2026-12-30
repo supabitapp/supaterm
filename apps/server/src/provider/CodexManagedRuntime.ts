@@ -117,32 +117,37 @@ export const makeCodexManagedRuntime = Effect.fn("makeCodexManagedRuntime")(func
   const invocation = yield* resolveSelfInvocation();
   const host = yield* HostProcess.Environment;
   const platform = yield* HostProcess.Platform;
-  const launchArgsForTokenCommand = (args: ReadonlyArray<string>) => {
-    if (host.ELECTRON_RUN_AS_NODE !== "1") return managedCodexLaunchArgs(invocation.command, args);
+  const launchArgsForTokenCommand = (args: ReadonlyArray<string>, catalogPath?: string) => {
+    if (host.ELECTRON_RUN_AS_NODE !== "1")
+      return managedCodexLaunchArgs(invocation.command, args, catalogPath);
     if (platform !== "win32") {
-      return managedCodexLaunchArgs("/usr/bin/env", [
-        "ELECTRON_RUN_AS_NODE=1",
-        invocation.command,
-        ...args,
-      ]);
+      return managedCodexLaunchArgs(
+        "/usr/bin/env",
+        ["ELECTRON_RUN_AS_NODE=1", invocation.command, ...args],
+        catalogPath,
+      );
     }
     const payload = Buffer.from(JSON.stringify({ command: invocation.command, args })).toString(
       "base64",
     );
-    return managedCodexLaunchArgs(windowsPowerShellPath(host), [
-      "-NoProfile",
-      "-NonInteractive",
-      "-Command",
+    return managedCodexLaunchArgs(
+      windowsPowerShellPath(host),
       [
-        "$ErrorActionPreference = 'Stop'",
-        "$env:ELECTRON_RUN_AS_NODE = '1'",
-        `$call = ConvertFrom-Json ([Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('${payload}')))`,
-        "$argv = $call.args",
-        "$token = & $call.command @argv",
-        "if ($LASTEXITCODE -eq 0) { [Console]::Write($token) }",
-        "exit $LASTEXITCODE",
-      ].join("; "),
-    ]);
+        "-NoProfile",
+        "-NonInteractive",
+        "-Command",
+        [
+          "$ErrorActionPreference = 'Stop'",
+          "$env:ELECTRON_RUN_AS_NODE = '1'",
+          `$call = ConvertFrom-Json ([Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('${payload}')))`,
+          "$argv = $call.args",
+          "$token = & $call.command @argv",
+          "if ($LASTEXITCODE -eq 0) { [Console]::Write($token) }",
+          "exit $LASTEXITCODE",
+        ].join("; "),
+      ],
+      catalogPath,
+    );
   };
   const auth = yield* makeCodexChatGptAuth({
     instanceId: options.instanceId,
@@ -225,7 +230,7 @@ export const makeCodexManagedRuntime = Effect.fn("makeCodexManagedRuntime")(func
     delete environment.OPENAI_BASE_URL;
     const catalogPath = yield* writeCatalogWithoutAudio(
       executable.executablePath,
-      managedCodexLaunchArgs(invocation.command, authArgs),
+      launchArgsForTokenCommand(authArgs),
       environment,
       path.resolve(config.stateDir, "providers", "codex", options.instanceId, "model-catalog.json"),
     ).pipe(
@@ -244,7 +249,7 @@ export const makeCodexManagedRuntime = Effect.fn("makeCodexManagedRuntime")(func
         setupMode: "managed",
         binaryPath: executable.executablePath,
         homePath,
-        launchArgs: launchArgsForTokenCommand(authArgs),
+        launchArgs: launchArgsForTokenCommand(authArgs, catalogPath),
       }),
       environment,
       revision: profileKey,

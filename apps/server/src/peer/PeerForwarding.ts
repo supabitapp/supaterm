@@ -106,7 +106,7 @@ export const linkedEnvironmentsOff = new OrchestratorMcpFailure({
  * empty list reads as a dead end and agents go looking elsewhere, and an agent
  * looking for the machine it is on takes that one for unlinked.
  */
-export const notListedHint = (hereLabel: string) =>
+const notListedHint = (hereLabel: string) =>
   `This machine, ${JSON.stringify(hereLabel)}, is left out: you are already running on it. Any other machine not listed is not linked yet: call supaterm_environment_link with a hint from the user's words.`;
 
 const isRuntimeMode = Schema.is(RuntimeMode);

@@ -181,6 +181,24 @@ it("filters out subagents, remote delegates, side chats, archived, and departed 
     },
     { id: "stale-copy", archivedAt: null, lineage: listedLineage },
     {
+      id: "released",
+      archivedAt: null,
+      lineage: listedLineage,
+      handoff: {
+        handoffId: "h-2",
+        state: "failed" as const,
+        environmentId: envB,
+        label: "Other",
+        lastError: "Released",
+      },
+    },
+    {
+      id: "imported",
+      archivedAt: null,
+      lineage: listedLineage,
+      movedFrom: { environmentId: envA, threadId: ThreadId.make("released") },
+    },
+    {
       id: "moved-here",
       archivedAt: null,
       lineage: listedLineage,
@@ -202,9 +220,14 @@ it("filters out subagents, remote delegates, side chats, archived, and departed 
   const threads = rows.map((row) => ({
     ...row,
     id: ThreadId.make(row.id),
-    environmentId: row.id === "moved-here" ? envB : envA,
+    environmentId: row.id === "moved-here" || row.id === "imported" ? envB : envA,
   }));
-  expect(filterSearchableThreads(threads).map((thread) => thread.id)).toEqual(["ok", "moved-here"]);
+  expect(filterSearchableThreads(threads).map((thread) => thread.id)).toEqual([
+    "ok",
+    "released",
+    "imported",
+    "moved-here",
+  ]);
 });
 
 it("skips environments outside projectIdsByEnvironment", () => {

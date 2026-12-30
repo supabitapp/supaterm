@@ -5,7 +5,6 @@ import {
   type HtmlRenderReference,
 } from "@supaterm/shared/htmlRender";
 import { useRef, useState, type ComponentProps } from "react";
-import type { AssistantCitationSourceAnchor } from "~/lib/assistantTextSelection";
 
 import { HtmlRenderDocument } from "../files/BrowserDocumentFrame";
 import { ExpandedPreviewDialog } from "./ExpandedPreviewDialog";

@@ -5,11 +5,6 @@ import { Platform, Pressable, View } from "react-native";
 
 import { type AppSymbolName, SymbolView } from "../../../components/ui/AppSymbol";
 import { AppText as Text } from "../../../components/ui/AppText";
-import {
-  LIST_ROW_PRESSED_WITHOUT_RIPPLE_CLASS_NAME,
-  ListRowLayout,
-} from "../../../components/ui/ListRowLayout";
-import { ListRowSeparator } from "../../../components/ui/ListSection";
 import { Menu } from "../../../components/ui/Menu";
 import { cn } from "../../../lib/cn";
 

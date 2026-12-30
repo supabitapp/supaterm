@@ -49,8 +49,7 @@ import { useSettingsEnvironmentMenu } from "./components/SettingsEnvironmentFilt
 import { BranchNamingSettings } from "./components/BranchNamingSettings";
 import { ThreadTitleInstructionsSettings } from "./components/ThreadTitleInstructionsSettings";
 import { DatabaseStorageNotice } from "./components/DatabaseStorageNotice";
-import { ListChoiceRow as SettingsChoiceRow } from "../../components/ui/ListChoiceRow";
-import { type AppSymbolName, SymbolView } from "../../components/ui/AppSymbol";
+import { type AppSymbolName } from "../../components/ui/AppSymbol";
 import { SettingsSection } from "./components/SettingsSection";
 import { ScopedSwitchRow } from "../../components/ui/ScopedSwitchRow";
 import { SettingsSelectRow } from "./components/SettingsSelectRow";
@@ -68,13 +67,7 @@ import { InstructionsSheet } from "./InstructionsSheet";
 import { SettingsProjectOverridesSection } from "./components/SettingsProjectOverridesSection";
 import { ModelSettingRow } from "./ModelSetting";
 import { SaveTextsOnLeave, useWorktreeTexts } from "./useWorktreeTexts";
-import {
-  BRANCH_NAMING_CHOICES,
-  BranchNamesSection,
-  WorktreeCleanupSection,
-  WorktreeLocationRow,
-} from "./WorktreeSettings";
-import type { SettingsTarget } from "./settings-environment-filter";
+import { WorktreeCleanupSection, WorktreeLocationRow } from "./WorktreeSettings";
 import { TextSettingRow, TextSettingSheet } from "./TextSetting";
 import { useScopedSettingsTargets } from "./useScopedSettingsTargets";
 import { useSettingsWriter } from "./useSettingsWriter";
@@ -324,15 +317,7 @@ function ServerSettingsDetail(props: { readonly page: SettingsPage }) {
     });
   };
 
-  // Older environments always use the Supaterm home folder.
-  const offersLocation =
-    props.page === "worktrees" &&
-    !projectSelected &&
-    targets.length > 0 &&
-    targets.every(
-      ({ environment }) =>
-        environment.serverConfig.environment.capabilities.worktreesDirectory === true,
-    );
+  const offersLocation = props.page === "worktrees" && !projectSelected && targets.length > 0;
   const texts = useWorktreeTexts({
     targetsKey,
     saved: {
@@ -564,6 +549,45 @@ function ServerSettingsDetail(props: { readonly page: SettingsPage }) {
                     onChange={(value) => write({ enableAgentBrowserAccess: value })}
                   />
                 </SettingsSection>
+                <SettingsSection
+                  title={gt`Text generation`}
+                  footer={managed("textGenerationModelSelection")}
+                >
+                  <ModelSettingRow
+                    icon="brain"
+                    setting="textGenerationModelSelection"
+                    label={gt`Model`}
+                    targets={displayTargets}
+                    disabled={disabledFor("textGenerationModelSelection")}
+                  />
+                </SettingsSection>
+                {projectSelected ? null : (
+                  <SettingsSection
+                    title={gt`New projects`}
+                    footer={managed("addProjectBaseDirectory")}
+                  >
+                    <TextSettingRow
+                      icon="folder"
+                      setting="addProjectBaseDirectory"
+                      targets={displayTargets}
+                      disabled={disabledFor("addProjectBaseDirectory")}
+                      onPress={() => setTextSetting("addProjectBaseDirectory")}
+                    />
+                  </SettingsSection>
+                )}
+                <ThreadTitleInstructionsSettings
+                  key={targetsKey}
+                  instructions={uniform("threadTitleInstructions")}
+                  disabled={disabledFor("threadTitleInstructions")}
+                  onChange={write}
+                />
+                <OrchestrationSkillsSection
+                  key={selectedTargets
+                    .map((target) => target.environmentId)
+                    .sort()
+                    .join(",")}
+                  environments={selectedTargets}
+                />
                 <ThreadBehaviorSettingsRows
                   targets={displayTargets}
                   projectSelected={projectSelected}
@@ -843,26 +867,6 @@ function ServerSettingsDetail(props: { readonly page: SettingsPage }) {
                     />
                   ) : null}
                 </SettingsSection>
-                <BranchNamesSection
-                  mode={uniform("branchNamingMode")}
-                  texts={texts}
-                  managed={managed(
-                    "branchNamingMode",
-                    "branchNamePrefix",
-                    "branchNameInstructions",
-                  )}
-                  disabled={{
-                    prefix: disabledFor("branchNamePrefix"),
-                    instructions: disabledFor("branchNameInstructions"),
-                  }}
-                >
-                  {choiceRow(
-                    "branchNamingMode",
-                    undefined,
-                    gt({ context: "how branch names are made" })`Naming`,
-                    BRANCH_NAMING_CHOICES,
-                  )}
-                </BranchNamesSection>
                 <WorktreeCleanupSection
                   targets={displayTargets}
                   projectSelected={projectSelected}

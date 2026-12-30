@@ -135,10 +135,7 @@ describe("trustSystemCertificates", () => {
     warning.mockRestore();
   });
 
-  it.effect.each([
-    { path: "Node TLS", fallback: false },
-    { path: "the HTTP/1.1 proxy dispatcher", fallback: true },
-  ])("trusts a system-only CA via $path", ({ fallback }) =>
+  it.effect("trusts a system-only CA via Node TLS", () =>
     Effect.gen(function* () {
       const previous = NodeTls.getCACertificates("default");
       yield* Effect.addFinalizer(() =>

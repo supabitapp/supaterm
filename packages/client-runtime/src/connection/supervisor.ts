@@ -1,3 +1,4 @@
+import { RELAY_TIMEOUT_HINT } from "../errors/network.ts";
 import { WS_METHODS } from "@supaterm/contracts/rpc";
 import * as Cause from "effect/Cause";
 import * as Clock from "effect/Clock";
@@ -385,9 +386,11 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
   | ConnectionWakeups.ConnectionWakeups
 > {
   const target = entry.target;
-  const setupTimeoutDetail = translatableDetail(
-    msg`${{ host: target.label }} did not respond during connection setup.`,
-  );
+  const usesRelay = connectionRoutes(entry).some((route) => relayRouteIdentity(route) !== null);
+  const setupTimeout = msg`${{ host: target.label }} did not respond during connection setup.`;
+  const setupTimeoutDetail = usesRelay
+    ? translatableDetail(setupTimeout, RELAY_TIMEOUT_HINT)
+    : translatableDetail(setupTimeout);
   yield* annotateTarget(target);
 
   const supervisorScope = yield* Scope.Scope;

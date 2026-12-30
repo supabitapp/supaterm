@@ -394,9 +394,10 @@ export default function FileBrowserPanel({
   const loadingDirectoriesRef = useRef(loadingDirectories);
   const revalidateDirectory = useStableCallback(revalidate);
   const stablePanelPath = useStableCallback(panelPath);
-  const [dragMention] = useState(() =>
-    createFileTreeDragMentionController({ mentionPath: stablePanelPath }),
-  );
+  const dragMention = createFileTreeDragMentionController({
+    environmentId,
+    mentionPath: stablePanelPath,
+  });
   const handleSelectionChange = useStableCallback((selectedPaths: ReadonlyArray<string>) => {
     // Update drag selection even for reveals so subsequent drags cannot use stale paths.
     dragMention.handleSelectionChange(selectedPaths);
@@ -407,7 +408,7 @@ export default function FileBrowserPanel({
     const selectedPath = selectedPaths.at(-1)?.replace(/\/$/, "");
     if (selectedPath && entryKindsRef.current.get(selectedPath) === "file") {
       treeSelectionPathRef.current = selectedPath;
-      onOpenFile(panelPath(selectedPath), "preview");
+      openTreeFile(selectedPath, "preview");
     }
   });
   const { model } = useFileTree({

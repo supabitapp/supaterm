@@ -255,7 +255,7 @@ export const ComposerStashMenu = memo(function ComposerStashMenu(props: {
       event.stopPropagation();
       if (event.repeat) return;
       suppressHeldKey(view, "Backspace", composerFormRef.current);
-      onDelete(highlightedEntry);
+      handleDelete(highlightedEntry);
     }
   });
 
@@ -472,7 +472,7 @@ export const ComposerStashMenu = memo(function ComposerStashMenu(props: {
                               : gt`Delete stashed prompt`
                           }
                           onPointerDown={(event) => event.preventDefault()}
-                          {...confirm.bind(entry.id, () => onDelete(entry))}
+                          {...confirm.bind(entry.id, () => handleDelete(entry))}
                         />
                       }
                     >

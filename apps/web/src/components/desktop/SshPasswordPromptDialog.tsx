@@ -192,7 +192,10 @@ function ActiveSshPasswordPrompt({
           >
             <div className="space-y-2">
               <div className="flex items-center justify-between gap-3">
-                <label htmlFor={promptId} className="text-sm font-medium text-foreground">
+                <label
+                  htmlFor={promptId}
+                  className="min-w-0 text-sm font-medium text-foreground wrap-anywhere"
+                >
                   {request.prompt}
                 </label>
                 {remainingLabel ? (
@@ -220,7 +223,7 @@ function ActiveSshPasswordPrompt({
             </div>
             {visibleResponseError ? (
               // The key gives the error its own element, so it is announced as a new alert.
-              <p key="error" role="alert" className="text-sm text-destructive">
+              <p key="error" role="alert" className="text-sm text-destructive wrap-anywhere">
                 {visibleResponseError}
               </p>
             ) : (

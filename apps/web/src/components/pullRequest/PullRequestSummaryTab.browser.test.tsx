@@ -233,7 +233,7 @@ it("keeps a comment draft through a failed save when another comment's edit is c
   await expect.element(editor).toHaveValue("Unsaved comment");
 });
 
-it("keeps another comment editor open when an earlier comment finishes saving", async () => {
+it("allows editing another comment once the pending save finishes", async () => {
   setup();
   const saved = Promise.withResolvers<AsyncResult.AsyncResult<void, string>>();
   state.update.mockReturnValueOnce(saved.promise);
@@ -273,12 +273,12 @@ it("keeps another comment editor open when an earlier comment finishes saving", 
   await userEvent.click(screen.getByRole("button", { name: "Save" }));
   await vi.waitFor(() => expect(state.update).toHaveBeenCalledOnce());
 
-  await userEvent.click(editButtonFor("Second comment"));
-  const secondTextarea = screen.container.querySelector("textarea")!;
-  await expect.element(secondTextarea).toHaveValue("Second comment");
-  await expect.element(secondTextarea).toBeDisabled();
-
+  await expect.element(editButtonFor("Second comment")).toBeDisabled();
+  await expect.element(firstTextarea).toHaveValue("Updated first comment");
+  await expect.element(firstTextarea).toBeDisabled();
   await act(async () => saved.resolve(AsyncResult.success(undefined)));
+  await expect.element(editButtonFor("Second comment")).toBeEnabled();
+  await userEvent.click(editButtonFor("Second comment"));
   await expect.element(screen.container.querySelector("textarea")!).toHaveValue("Second comment");
   await expect.element(screen.container.querySelector("textarea")!).toBeEnabled();
 });

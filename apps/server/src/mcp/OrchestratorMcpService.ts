@@ -1286,7 +1286,10 @@ function listItemFromShell(
     threadId: shell.id,
     projectId: shell.projectId,
     title: shell.title,
-    link: bareThreadLinkHref({ environmentId: scope.environmentId, threadId: shell.id }),
+    link:
+      scope.client?.webOrigin === undefined
+        ? bareThreadLinkHref({ environmentId: scope.environmentId, threadId: shell.id })
+        : threadLinkFor(scope, shell.id, shell.title),
     createdBy: shell.createdBy,
     creationSource: shell.creationSource,
     status: threadStatus(shell),
@@ -3471,12 +3474,12 @@ const make = Effect.gen(function* () {
         const secretRef = yield* secretRequests
           .savedRef({ threadId, turnItemId })
           .pipe(Effect.mapError((error) => failure("orchestration_error", error.message)));
-        return { status, secretRef, note: SECRET_FILE_NOTE };
+        return { status, secretRef };
       }
       const saved = yield* secretRequests
         .saveToFile({ threadId, turnItemId })
         .pipe(Effect.mapError((error) => failure("orchestration_error", error.message)));
-      return { status, ...saved };
+      return { status, ...saved, note: SECRET_FILE_NOTE };
     }),
 
     capabilities: Effect.fn("OrchestratorMcpService.capabilities")(function* (scope, input = {}) {

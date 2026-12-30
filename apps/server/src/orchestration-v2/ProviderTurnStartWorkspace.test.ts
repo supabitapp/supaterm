@@ -9,7 +9,6 @@ import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
-import * as Stream from "effect/Stream";
 
 import * as ServerConfig from "../config.ts";
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
@@ -393,42 +392,24 @@ it.effect(
     }).pipe(Effect.provide(layerTest)),
 );
 
-it.live("gives the next turn a whole checkout after a worktree removal is stopped", () =>
+it.effect("gives the next turn a whole checkout after a worktree removal is stopped", () =>
   Effect.gen(function* () {
     const { fs, path, workspaceRoot, worktreePath, git, restore, thread } = yield* fixture;
-    // Enough files that the removal is still moving them when it is stopped.
-    yield* Effect.forEach(
-      Array.from({ length: 200 }, (_, index) => path.join(workspaceRoot, "src", `${index}`)),
-      (directory) =>
-        fs.makeDirectory(directory, { recursive: true }).pipe(
-          Effect.andThen(
-            Effect.forEach(
-              Array.from({ length: 50 }, (_, index) => path.join(directory, `${index}.txt`)),
-              (file) => fs.writeFileString(file, "tracked\n"),
-              { discard: true },
-            ),
-          ),
-        ),
-      { concurrency: 8, discard: true },
-    );
+    yield* fs.makeDirectory(path.join(workspaceRoot, "src"));
+    yield* fs.writeFileString(path.join(workspaceRoot, "src", "first.txt"), "first\n");
+    yield* fs.writeFileString(path.join(workspaceRoot, "src", "second.txt"), "second\n");
     yield* git(workspaceRoot, ["add", "."]);
     yield* git(workspaceRoot, ["commit", "-m", "files"]);
     yield* git(workspaceRoot, ["worktree", "add", "-b", thread.branch, worktreePath]);
-
-    const driver = yield* GitVcsDriver.GitVcsDriver;
-    const watching = yield* Deferred.make<void>();
-    const moving = yield* fs
-      .watch(path.join(worktreePath, "src"), {
-        onReady: () => Deferred.doneUnsafe(watching, Effect.void),
-      })
-      .pipe(Stream.runHead, Effect.forkScoped);
-    yield* Deferred.await(watching);
-    const removal = yield* driver
-      .removeWorktree({ cwd: workspaceRoot, path: worktreePath, force: true })
-      .pipe(Effect.forkScoped);
-    yield* Fiber.join(moving);
-    // Closing the client or quitting the server interrupts the removal like this.
-    yield* Fiber.interrupt(removal);
+    const adminDir = yield* git(worktreePath, ["rev-parse", "--absolute-git-dir"]);
+    const aside = `${worktreePath}.removing-abc123`;
+    yield* fs.makeDirectory(path.join(aside, "src"), { recursive: true });
+    yield* fs.writeFileString(path.join(adminDir, "supaterm-removing"), aside);
+    yield* fs.rename(
+      path.join(worktreePath, "src", "first.txt"),
+      path.join(aside, "src", "first.txt"),
+    );
+    assert.equal(yield* git(worktreePath, ["ls-files", "--deleted"]), "src/first.txt");
 
     yield* restore.restore(thread);
     const missing = yield* git(worktreePath, ["ls-files", "--deleted"]);

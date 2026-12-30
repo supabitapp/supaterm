@@ -79,7 +79,10 @@ vi.mock("./recordingCompositor", () => ({
 }));
 
 vi.mock("~/rpc/atomRegistry", () => ({
-  appAtomRegistry: { set: registrySet },
+  appAtomRegistry: {
+    set: registrySet,
+    get: () => registrySet.mock.calls.at(-1)?.[1] ?? { tabIds: new Set<string>() },
+  },
 }));
 
 vi.mock("~/hooks/useSettings", () => ({

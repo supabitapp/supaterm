@@ -1380,7 +1380,7 @@ const make = Effect.gen(function* () {
     const answered = <A>(step: Promise<A>) =>
       deadline?.abandon ? Promise.race([step, deadline.stalled]) : step;
     // Attaching over CDP emulates a light scheme; a tab on System follows the desktop's.
-    if (desktop) await desktop.page.emulateMedia({ colorScheme: null });
+    if (desktop) await answered(desktop.page.emulateMedia({ colorScheme: null }));
     const isolatedContext =
       adopted === undefined &&
       desktop === null &&

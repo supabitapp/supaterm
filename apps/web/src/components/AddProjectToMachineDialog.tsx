@@ -544,7 +544,7 @@ function AddProjectToMachineDialog({ request }: { request: AddProjectToMachineRe
             ) : null}
 
             {error ? (
-              <p role="alert" className="text-destructive-foreground text-sm">
+              <p role="alert" className="text-destructive-foreground text-sm wrap-anywhere">
                 {error}
               </p>
             ) : null}

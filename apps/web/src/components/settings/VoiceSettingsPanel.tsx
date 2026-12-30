@@ -656,6 +656,7 @@ function CleanupModelRow() {
                   lockedProvider={null}
                   instanceEntries={instanceEntries}
                   modelOptionsByInstance={modelOptionsByInstance}
+                  settingLabel={gt`Cleanup model`}
                   size="setting"
                   getModelDisabledReason={modelDisabledReason}
                   onInstanceModelChange={(instanceId, model) =>

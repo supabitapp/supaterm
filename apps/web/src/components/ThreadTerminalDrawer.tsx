@@ -2025,7 +2025,9 @@ export default function ThreadTerminalDrawer({
                 renderTerminal={renderTerminalViewport}
               />
             ) : (
-              <div className="h-full">{renderTerminalViewport(resolvedActiveTerminalId)}</div>
+              <div className="h-full" data-active-terminal="">
+                {renderTerminalViewport(resolvedActiveTerminalId)}
+              </div>
             )}
           </div>
 

@@ -10,7 +10,6 @@ import { managedSettingDenial } from "@supaterm/client-runtime/managed-policy";
 import * as Equal from "effect/Equal";
 import {
   clearProjectSettingsOverrides,
-  projectSettingsOverridesForWrite,
   resolveProjectSettings,
 } from "@supaterm/shared/projectSettings";
 

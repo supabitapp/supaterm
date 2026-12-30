@@ -2278,7 +2278,10 @@ it.layer(layerBaseSupport)("pull requests toolkit", (it) => {
         const second = (yield* harness.call("pull_request_read", { cursor: first.nextCursor! }))
           .diff!;
         expect(second.patchFile).toMatch(/supabitapp-supaterm-42-abc123-from-2\.patch$/);
-        const last = yield* harness.call("pull_request_read", { cursor: second.nextCursor! });
+        const third = (yield* harness.call("pull_request_read", { cursor: second.nextCursor! }))
+          .diff!;
+        expect(third.files).toBe("?\t?\tunknown (not in the patch)");
+        const last = yield* harness.call("pull_request_read", { cursor: third.nextCursor! });
         expect(last.diff).toEqual({ patch: small, truncated: false, nextCursor: null });
       }),
     );

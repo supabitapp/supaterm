@@ -244,7 +244,7 @@ export interface SummaryChecks extends Schema.Struct.Type<typeof SummaryChecks.f
 export const StatusCheckRollupContextsNodesCheckRun = Schema.Struct({
   __typename: Schema.Literal("CheckRun"),
   /** The Node ID of the CheckRun object */
-  id: Schema.optionalKey(Shared.ID),
+  id: Shared.ID,
   /** Identifies the date and time when the check run was completed. */
   completedAt: Schema.NullOr(Shared.DateTime)
 })
@@ -279,11 +279,11 @@ export interface StatusContextStateCount extends Schema.Struct.Type<typeof Statu
 /** The connection type for StatusCheckRollupContext. */
 export const StatusCheckRollupContextsStatusCheckRollupContextConnection = Schema.Struct({
   /** A list of nodes. */
-  nodes: Schema.NullOr(Schema.Array(Schema.NullOr(Schema.Union([
+  nodes: Schema.optionalKey(Schema.NullOr(Schema.Array(Schema.NullOr(Schema.Union([
     StatusCheckRollupContextsNodesCheckRun,
     StatusCheckRollupContextsNodesStatusContext,
     StatusCheckRollupContextOther
-  ])))),
+  ]))))),
   /** Information to aid in pagination. */
   pageInfo: Schema.optionalKey(PageInfo),
   /** Counts of check runs by state. */
@@ -804,7 +804,7 @@ export const PullRequestWatchFingerprint = GraphQL.query("PullRequestWatchFinger
     ],
     fragments: [
       { name: "WatchFields", body: ["on PullRequest{state mergeable headRefOid comments(first:100 orderBy:{field:UPDATED_AT direction:DESC}){totalCount nodes{lastEditedAt}}reviews(last:100){totalCount nodes{lastEditedAt}}reviewThreads{totalCount}commits(last:1){nodes{commit{...", "WatchChecks", "}}}}"] },
-      { name: "WatchChecks", body: ["on Commit{statusCheckRollup{contexts(first:100){nodes{__typename...on CheckRun{id@include(if:$", "checkIds", ")completedAt}...on StatusContext{createdAt}}pageInfo@include(if:$", "checkIds", "){hasNextPage}checkRunCountsByState{state count}statusContextCountsByState{state count}}}}"] }
+      { name: "WatchChecks", body: ["on Commit{statusCheckRollup{contexts(first:100){nodes@include(if:$", "checkIds", "){__typename...on CheckRun{id completedAt}...on StatusContext{createdAt}}pageInfo@include(if:$", "checkIds", "){hasNextPage}checkRunCountsByState{state count}statusContextCountsByState{state count}}}}"] }
     ]
   },
   variables: {
@@ -845,7 +845,7 @@ export const PullRequestWatchFingerprintLegacy = GraphQL.query("PullRequestWatch
     ],
     fragments: [
       { name: "WatchFields", body: ["on PullRequest{state mergeable headRefOid comments(first:100 orderBy:{field:UPDATED_AT direction:DESC}){totalCount nodes{lastEditedAt}}reviews(last:100){totalCount nodes{lastEditedAt}}reviewThreads{totalCount}commits(last:1){nodes{commit{...", "WatchChecks", "}}}}"] },
-      { name: "WatchChecks", body: ["on Commit{statusCheckRollup{contexts(first:100){nodes{__typename...on CheckRun{id@include(if:$", "checkIds", ")completedAt}...on StatusContext{createdAt}}pageInfo@include(if:$", "checkIds", "){hasNextPage}checkRunCountsByState{state count}statusContextCountsByState{state count}}}}"] }
+      { name: "WatchChecks", body: ["on Commit{statusCheckRollup{contexts(first:100){nodes@include(if:$", "checkIds", "){__typename...on CheckRun{id completedAt}...on StatusContext{createdAt}}pageInfo@include(if:$", "checkIds", "){hasNextPage}checkRunCountsByState{state count}statusContextCountsByState{state count}}}}"] }
     ]
   },
   variables: {

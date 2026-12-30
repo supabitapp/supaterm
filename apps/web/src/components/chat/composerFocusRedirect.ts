@@ -152,7 +152,8 @@ export function shouldRedirectInputToComposer(event: Event): boolean {
   if (eventPathContainsSelector(event, SECRET_REQUEST_SELECTOR)) return false;
   if (
     eventPathContainsSelector(event, TYPE_TO_FOCUS_INTERACTIVE_SELECTOR) &&
-    !isSurfaceLauncherPassthrough(event)
+    !isSurfaceLauncherPassthrough(event) &&
+    !isPasteIntoUnfocusedControl(event)
   )
     return false;
   const doc = eventDocument(event);

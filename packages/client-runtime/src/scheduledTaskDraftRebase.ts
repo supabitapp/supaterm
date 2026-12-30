@@ -88,8 +88,8 @@ export function rebaseScheduledTaskSchedule<
   const remote = webhookFilterDraftsChanged(base.savedFilters, task.savedFilters)
     ? task
     : { ...task, filters: base.filters, savedFilters: base.savedFilters };
-  if (base[mode] === draft[mode] && draft[mode] === remote[mode]) {
-    return rebaseFields(groups, session, remote);
+  if (draft[mode] === remote[mode] && (base[mode] === draft[mode] || draft[mode] === "webhook")) {
+    return rebaseFields(groups, { base: { ...base, [mode]: remote[mode] }, draft }, remote);
   }
   // Fields of different schedule types do not combine, so a type change moves the schedule whole.
   const keys = [mode, ...groups.flat()];
@@ -125,6 +125,7 @@ type MobileTaskDraft = {
   readonly threadMode: unknown;
   readonly workspace: unknown;
   readonly baseRef: unknown;
+  readonly repositories: unknown;
   readonly checkoutPath: unknown;
   readonly startFromOrigin: unknown;
   readonly schedule: MobileScheduleDraft;
@@ -147,7 +148,7 @@ export function rebaseMobileScheduledTaskDraft<T extends MobileTaskDraft>(
         ["modelSelection", "modelSelectionIsExplicit"],
       ],
       destination: ["projectId", "threadId", "threadMode"],
-      workspace: ["workspace", "baseRef", "checkoutPath", "startFromOrigin"],
+      workspace: ["workspace", "baseRef", "repositories", "checkoutPath", "startFromOrigin"],
     },
     session,
     remote,

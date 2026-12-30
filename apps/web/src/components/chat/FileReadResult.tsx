@@ -106,7 +106,7 @@ export function FileReadResult({
         aria-keyshortcuts="Space Shift+Space"
         tabIndex={0}
         dir="ltr"
-        className="max-h-64 cursor-text overflow-auto overscroll-contain rounded-b-md px-2.5 py-1.5 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+        className="max-h-64 cursor-text select-text overflow-auto overscroll-contain rounded-b-md px-2.5 py-1.5 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
       >
         <div className={lineStart === null ? "grid grid-cols-1" : fileToolResultGridClassName}>
           {Array.from({ length: chunkCount }, (_, index) => (

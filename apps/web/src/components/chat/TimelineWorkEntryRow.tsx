@@ -1011,7 +1011,9 @@ function WorkEntryLogDetails({
             m,
           );
   const plainBody = expandedBody ? (
-    <pre className={toolCallExpandedBodyClassName}>{expandedBody}</pre>
+    <pre aria-keyshortcuts="Space Shift+Space" className={toolCallExpandedBodyClassName}>
+      {expandedBody}
+    </pre>
   ) : null;
   return (
     // A formatting context keeps child margins inside the measured panel height.

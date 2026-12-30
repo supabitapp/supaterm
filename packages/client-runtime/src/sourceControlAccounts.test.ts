@@ -5,7 +5,7 @@ import {
   newOverrideAccount,
   nextAccountRules,
   nextHostAccountChoices,
-  withSavedRuleHosts,
+  groupHostAccounts,
 } from "./sourceControlAccounts.ts";
 
 describe("nextHostAccountChoices", () => {
@@ -62,15 +62,37 @@ describe("account rules", () => {
   });
 });
 
-describe("withSavedRuleHosts", () => {
+describe("saved host settings", () => {
   it("keeps a host gh no longer lists while it has rules, so they can be cleared", () => {
-    const discovered = [{ ...emptyHostAccountGroup("github.com"), selectable: ["personal"] }];
     expect(
-      withSavedRuleHosts(discovered, {
-        "github.com": { enabled: true, owners: { acme: "work" } },
-        "ghe.acme.test": { enabled: true, repositories: { "acme/web": "work" } },
-        "ghe.other.test": { enabled: true, account: "pinned" },
-      }).map((group) => group.host),
-    ).toEqual(["github.com", "ghe.acme.test"]);
+      groupHostAccounts(
+        [],
+        Object.keys({
+          "github.com": { enabled: true, owners: { acme: "work" } },
+          "ghe.acme.test": { enabled: true, repositories: { "acme/web": "work" } },
+          "ghe.other.test": { enabled: true, account: "pinned" },
+        }),
+      ).map((group) => group.host),
+    ).toEqual(["github.com", "ghe.acme.test", "ghe.other.test"]);
+  });
+});
+describe("groupHostAccounts", () => {
+  it("keeps hosts from settings available without CLI accounts", () => {
+    expect(groupHostAccounts([], ["github.com", "ghe.acme.test", "github.com"])).toEqual([
+      {
+        host: "github.com",
+        activeAccount: null,
+        selectable: [],
+        broken: [],
+        environmentVariable: null,
+      },
+      {
+        host: "ghe.acme.test",
+        activeAccount: null,
+        selectable: [],
+        broken: [],
+        environmentVariable: null,
+      },
+    ]);
   });
 });

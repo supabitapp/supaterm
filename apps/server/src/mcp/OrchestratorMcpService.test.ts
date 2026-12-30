@@ -47,7 +47,7 @@ import {
 import type { Project } from "@supaterm/contracts/project";
 import { ProviderDriverKind, ProviderInstanceId } from "@supaterm/contracts/providerInstance";
 import type { ScheduledTask, ScheduledTaskUpsertInput } from "@supaterm/contracts/scheduledTask";
-import { SECRET_REQUEST_UNSAVED_NOTE } from "@supaterm/contracts/secretRequest";
+import { SECRET_FILE_NOTE, SECRET_REQUEST_UNSAVED_NOTE } from "@supaterm/contracts/secretRequest";
 import type { ServerProvider } from "@supaterm/contracts/server";
 import * as ProviderContinuationRequests from "@supaterm/provider-core/server/ProviderContinuationRequests";
 import { checkpointWorkspace } from "@supaterm/provider-testing/replayWorkspace";
@@ -2115,7 +2115,7 @@ it.layer(layerMcpSupportBase)("OrchestratorMcpService provider resolution", (it)
         assert.deepEqual(
           result,
           status === "saved"
-            ? { status, file }
+            ? { status, file, note: SECRET_FILE_NOTE }
             : { status, note: SECRET_REQUEST_UNSAVED_NOTE[status] },
         );
         // Only a timeout marks the card expired; a run that ended just closes it.

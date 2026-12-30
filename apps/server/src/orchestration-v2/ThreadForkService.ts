@@ -121,7 +121,7 @@ export const layer: Layer.Layer<ThreadForkServiceV2> = Layer.succeed(
         // chosen name; the one a client sends is a stand-in ("X fork") the first message replaces.
         titleRegeneration: null,
         lastTitleRegeneration: null,
-        titleRenamed: false,
+        titleRenamed: input.createdBy === "agent" && input.title !== undefined,
         // Side chats show only their own rows, so the parent's pins would point at nothing.
         ...(input.sideChat ? { pinnedMessages: [] } : {}),
         activeProviderThreadId: null,

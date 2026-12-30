@@ -153,7 +153,7 @@ export const resolveNewestVersion = Effect.fn("cli.update.resolve_newest")(funct
         orElse: () =>
           Effect.fail(
             new CliUpdateError({
-              reason: "Timed out listing supaterm releases.",
+              reason: "Timed out listing Supaterm releases.",
               cause: new Cause.TimeoutError(),
             }),
           ),

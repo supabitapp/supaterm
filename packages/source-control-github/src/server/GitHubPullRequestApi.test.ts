@@ -4127,6 +4127,7 @@ layer("GitHubPullRequestApi.layer", (it) => {
           reviews: { totalCount: 0, nodes: [] },
           reviewThreads: { totalCount: 0 },
           mergeQueueRemovals: { filteredCount: 0 },
+          autoMergeCancellations: { filteredCount: 0 },
           commits: { nodes: [{ commit: { statusCheckRollup: { contexts } } }] },
         }).data.repository;
         const refused = {

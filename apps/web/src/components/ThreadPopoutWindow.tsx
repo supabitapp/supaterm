@@ -13,7 +13,7 @@ import { ComposerHandleContext } from "../composerHandleContext";
 import { OwnerWindowContext } from "../lib/ownerWindow";
 import { moveWorkspaceFocus, startWorkspaceFocusIn } from "../lib/workspaceFocus";
 import { usePanelAnimationSettings } from "../panelAnimations";
-import { previewSurfaceCommands } from "../shortcuts/chatRouteCommands";
+import { previewCommandAvailable, previewSurfaceCommands } from "../shortcuts/chatRouteCommands";
 import type { AppRouter } from "../router";
 import {
   type CommandHandlers,
@@ -72,10 +72,15 @@ const MAIN_WINDOW_COMMANDS = [
   "chat.newLocal",
   "chat.newWithoutProject",
   "usage.open",
+  "theme.select",
+  "themeEditor.toggle",
 ] as const satisfies ReadonlyArray<KeybindingCommand>;
 
 function startPopoutWindow(view: Window, environmentId: EnvironmentId): () => void {
-  const commands: CommandHandlers = previewSurfaceCommands(view, () => environmentId);
+  const browserCommands = previewSurfaceCommands(view, () => environmentId);
+  const commands: CommandHandlers = { ...browserCommands };
+  commands["appearance.cycle"] = (invocation) =>
+    runMainWindowCommand("appearance.cycle", invocation);
   for (const command of MAIN_WINDOW_COMMANDS) {
     commands[command] = (invocation) => {
       if (!runMainWindowCommand(command, invocation)) return false;
@@ -95,7 +100,12 @@ function startPopoutWindow(view: Window, environmentId: EnvironmentId): () => vo
     startWorkspaceFocusIn(view.document),
     startReferenceDrag(view.document),
     registerOpenFavoriteEditorCommand(view),
-    registerCommands(commands, { view }),
+    registerCommands(commands, {
+      view,
+      available: (command) =>
+        !(command in browserCommands) ||
+        previewCommandAvailable(view, () => environmentId, command),
+    }),
     // Capture phase, so the key also leaves widgets that swallow keys, such as the terminal.
     registerCommands(
       { "workspace.focusNext": moveFocus(1), "workspace.focusPrevious": moveFocus(-1) },

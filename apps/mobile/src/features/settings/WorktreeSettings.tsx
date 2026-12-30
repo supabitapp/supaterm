@@ -7,18 +7,12 @@ import {
   worktreeCleanupAges,
 } from "@supaterm/client-runtime/worktree-cleanup-settings";
 import { settingSwitch } from "@supaterm/client-runtime/scoped-switch";
-import type {
-  BranchNamingMode,
-  ServerSettingsPatch,
-  WorktreeCleanupRules,
-} from "@supaterm/contracts/settings";
+import type { ServerSettingsPatch, WorktreeCleanupRules } from "@supaterm/contracts/settings";
 import { resolveWorktreeCleanup } from "@supaterm/shared/projectSettings";
 import { type Msg, msg, useGT, useMessages } from "gt-react-native";
-import type { ReactNode } from "react";
 
 import * as Dialog from "../../components/ui/Dialog";
 import { ListInputRow } from "../../components/ui/ListInputRow";
-import { ListRowLayout } from "../../components/ui/ListRowLayout";
 import { ScopedSwitchRow } from "../../components/ui/ScopedSwitchRow";
 import { SettingsSection } from "./components/SettingsSection";
 import { SettingsSelectRow } from "./components/SettingsSelectRow";
@@ -45,86 +39,6 @@ export function WorktreeLocationRow(props: {
       }
       disabled={props.disabled}
     />
-  );
-}
-
-/** The ways to name a branch; the page's menu explains each. */
-export const BRANCH_NAMING_CHOICES: ReadonlyArray<{
-  readonly mode: BranchNamingMode;
-  readonly label: string | Msg;
-  readonly description: string | Msg;
-}> = [
-  {
-    mode: "static",
-    label: msg("Static prefix"),
-    description: msg("Add your prefix to the generated branch name."),
-  },
-  {
-    mode: "semantic",
-    label: msg("Semantic prefix"),
-    description: msg`Let the model choose ${{ examples: "feat/, fix/, refactor/" }}, or another prefix.`,
-  },
-  {
-    mode: "custom",
-    label: msg("Custom instructions"),
-    description: msg("Generate the complete name with no added prefix or suffix."),
-  },
-];
-
-/** How branches are named, with the text only the chosen way uses. */
-export function BranchNamesSection(props: {
-  readonly children: ReactNode;
-  readonly mode: BranchNamingMode | null;
-  readonly texts: WorktreeTexts;
-  readonly managed: string | undefined;
-  /** Per setting, since a policy can lock one and leave the other to the user. */
-  readonly disabled: Readonly<Record<"prefix" | "instructions", boolean>>;
-}) {
-  const gt = useGT();
-  const { mode, texts } = props;
-  const mixed = gt({ context: "values differ across targets" })`Mixed`;
-  const prefix = texts.field("branchNamePrefix");
-  const instructions = texts.field("branchNameInstructions");
-  return (
-    <SettingsSection
-      separated
-      title={gt`Branch names`}
-      footer={
-        props.managed ??
-        (mode === "static"
-          ? gt`Use ${{ short: "supaterm" }} or ${{ slash: "supaterm/" }} for ${{ example: "supaterm/add-search" }}. Leave empty for no prefix.`
-          : mode === "custom"
-            ? gt`Append instructions to the naming prompt.`
-            : undefined)
-      }
-    >
-      {props.children}
-      {mode === "static" ? (
-        <ListInputRow
-          label={gt({ context: "text before a branch name" })`Prefix`}
-          accessibilityLabel={gt`Branch prefix`}
-          keyboard="verbatim"
-          value={prefix.text}
-          onChangeText={prefix.setText}
-          placeholder={prefix.mixed ? mixed : gt`No prefix`}
-          disabled={props.disabled.prefix}
-        />
-      ) : null}
-      {mode === "custom" ? (
-        <ListInputRow
-          accessibilityLabel={gt`Branch naming instructions`}
-          multiline
-          value={instructions.text}
-          onChangeText={instructions.setText}
-          placeholder={
-            instructions.mixed
-              ? mixed
-              : gt`Use ${{ prefix: "julius/" }} followed by the issue ID and a short description.`
-          }
-          disabled={props.disabled.instructions}
-        />
-      ) : null}
-    </SettingsSection>
   );
 }
 

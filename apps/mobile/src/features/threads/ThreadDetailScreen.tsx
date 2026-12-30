@@ -37,7 +37,6 @@ import { useFocusEffect, useIsFocused, useNavigation } from "@react-navigation/n
 import { useAppActive } from "../../lib/appState";
 import {
   effectiveSnoozed,
-  isIndefiniteSnooze,
   isThreadWokeUnseen,
   snoozeRemainingLabel,
   threadWokeAt,
