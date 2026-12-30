@@ -1,9 +1,11 @@
 import { cueLength, play, unlock, type Handle } from "@anaarsonist/ruido";
 import * as themes from "@anaarsonist/ruido/themes";
+import { resolveThreadAlertKinds } from "@supaterm/client-runtime/state/thread-alert-kinds";
 import type { EnvironmentId, ThreadId } from "@supaterm/contracts/baseSchemas";
 import type { ClientSettings, NotificationSound } from "@supaterm/contracts/settings";
 import { msg, type Msg } from "gt-react";
 
+import { classicNotificationTheme } from "./classicNotificationTheme";
 import type { ThreadNotificationKind } from "./components/ThreadNotificationCoordinator.logic";
 
 type NotificationMode = ClientSettings["notificationMode"];
@@ -16,6 +18,11 @@ export const NOTIFICATION_MODE_LABELS = {
 
 export function hasNotificationSound(mode: NotificationMode) {
   return mode === "sound" || mode === "notifications-and-sound";
+}
+
+export function threadNotificationMode(kind: ThreadNotificationKind, settings: ClientSettings) {
+  const { notifyOnCompletion } = resolveThreadAlertKinds(settings.notificationsOnlyWhenNeeded);
+  return kind === "completion" && !notifyOnCompletion ? "off" : settings.notificationMode;
 }
 
 export function hasDesktopNotifications(mode: NotificationMode) {
@@ -91,31 +98,40 @@ export function unlockNotificationAudio() {
   });
 }
 
-function notificationOptions(sound: NotificationSound) {
-  return { theme: themes[sound], emphasis: "strong" } as const;
+async function notificationOptions(sound: NotificationSound) {
+  const theme = sound === "classic" ? await classicNotificationTheme() : themes[sound];
+  return { theme, emphasis: "strong" } as const;
 }
 
 export function previewNotificationSound(sound: NotificationSound, onlyWhenNeeded: boolean) {
-  const options = notificationOptions(sound);
-  const { success, notify } = options.theme.cues;
-  const completion = onlyWhenNeeded ? undefined : play(success!, options);
-  const delay = completion ? cueLength(success!) + 0.1 : 0;
-  const input = play(notify!, { ...options, delay });
+  let cancelled = false;
+  const handles: Handle[] = [];
+  void notificationOptions(sound).then((options) => {
+    if (cancelled) return;
+    const { success, notify } = options.theme.cues;
+    const { notifyOnCompletion } = resolveThreadAlertKinds(onlyWhenNeeded);
+    if (notifyOnCompletion) handles.push(play(success!, options));
+    const delay = notifyOnCompletion ? cueLength(success!) + 0.1 : 0;
+    handles.push(play(notify!, { ...options, delay }));
+  });
   return () => {
-    completion?.stop();
-    input.stop();
+    cancelled = true;
+    for (const handle of handles) handle.stop();
   };
 }
 
 export async function playNotificationSound(
   kind: ThreadNotificationKind,
   readSettings: () => ClientSettings,
+  source: "thread" | "guide" = "thread",
 ) {
   if (!primed || !(await unlock())) return;
-  const { notificationMode, notificationSound } = readSettings();
-  if (!hasNotificationSound(notificationMode) || playing[kind]?.playing) return;
-  playing[kind] = play(
-    kind === "completion" ? "success" : "notify",
-    notificationOptions(notificationSound),
-  );
+  const sound = readSettings().notificationSound;
+  const options = await notificationOptions(sound);
+  const settings = readSettings();
+  const mode =
+    source === "thread" ? threadNotificationMode(kind, settings) : settings.notificationMode;
+  if (!hasNotificationSound(mode) || sound !== settings.notificationSound || playing[kind]?.playing)
+    return;
+  playing[kind] = play(kind === "completion" ? "success" : "notify", options);
 }

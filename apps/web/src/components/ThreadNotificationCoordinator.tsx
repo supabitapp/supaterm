@@ -5,7 +5,6 @@ import {
   presentThreadShell,
 } from "@supaterm/client-runtime/state/models";
 import { parseThreadKey, threadKey } from "@supaterm/client-runtime/state/entities";
-import { resolveThreadAlertKinds } from "@supaterm/client-runtime/state/thread-alert-kinds";
 import { isShownUnderParent } from "@supaterm/client-runtime/state/threads";
 import type { AnyRouter } from "@tanstack/react-router";
 import type { EnvironmentId, ThreadId } from "@supaterm/contracts/baseSchemas";
@@ -33,6 +32,7 @@ import {
   hasNotificationSound,
   playNotificationSound,
   setNotificationBadge,
+  threadNotificationMode,
   threadNotificationTag,
   unlockNotificationAudio,
 } from "../threadNotifications";
@@ -288,14 +288,8 @@ export function startThreadNotifications(
         .has(threadKey({ environmentId, threadId: thread.id }))
     )
       return;
-    const { notificationMode, inAppNotificationsEnabled, notificationsOnlyWhenNeeded } =
-      getClientSettings();
-    // Only when needed quiets sounds and system notifications for finished turns; toasts are their own setting.
-    const mode =
-      kind === "completion" &&
-      !resolveThreadAlertKinds(notificationsOnlyWhenNeeded).notifyOnCompletion
-        ? "off"
-        : notificationMode;
+    const settings = getClientSettings();
+    const mode = threadNotificationMode(kind, settings);
     const title =
       kind === "completion"
         ? m(msg("Thread completed"))
@@ -318,7 +312,7 @@ export function startThreadNotifications(
         params: threadRef,
       });
     if (
-      inAppNotificationsEnabled &&
+      settings.inAppNotificationsEnabled &&
       document.visibilityState === "visible" &&
       document.hasFocus() &&
       // The main window has only a placeholder for a popped-out thread.

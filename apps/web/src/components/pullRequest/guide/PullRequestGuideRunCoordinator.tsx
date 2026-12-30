@@ -115,7 +115,11 @@ function watchGuideRun(
     };
     const mode = getClientSettings().notificationMode;
     if (hasNotificationSound(mode)) {
-      void playNotificationSound(failure === null ? "completion" : "input", getClientSettings);
+      void playNotificationSound(
+        failure === null ? "completion" : "input",
+        getClientSettings,
+        "guide",
+      );
     }
     if (looking) {
       const toastId = toastManager.add({

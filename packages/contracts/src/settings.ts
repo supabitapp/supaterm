@@ -254,7 +254,7 @@ export const NotificationMode = Schema.Literals([
 ]);
 export type NotificationMode = typeof NotificationMode.Type;
 
-export const NotificationSound = Schema.Literals(["glass", "wood", "synth", "plastic"]);
+export const NotificationSound = Schema.Literals(["glass", "wood", "synth", "plastic", "classic"]);
 export type NotificationSound = typeof NotificationSound.Type;
 
 export const FontFamilyPreference = Schema.String.check(Schema.isMaxLength(200));

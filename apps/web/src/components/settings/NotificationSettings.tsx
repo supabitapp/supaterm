@@ -70,6 +70,7 @@ const soundLabels: Record<NotificationSound, string> = {
   wood: "Wood",
   synth: "Synth",
   plastic: "Plastic",
+  classic: "Classic",
 };
 const isNotificationSound = Schema.is(NotificationSound);
 
