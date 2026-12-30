@@ -43,13 +43,31 @@ def review_detail_for_qr(version, qr_path)
   detail
 end
 
-def verify_submission_item(submission, version)
-  items = Spaceship::ConnectAPI::ReviewSubmissionItem.all(
+def submission_items(submission)
+  Spaceship::ConnectAPI::ReviewSubmissionItem.all(
     review_submission_id: submission.id, includes: "appStoreVersion"
   )
+end
+
+def verify_submission_item(submission, version)
+  items = submission_items(submission)
   unless items.length == 1 && items.first.app_store_version&.id == version.id
     UI.user_error!("The iOS submission contains other review items or a different version")
   end
+end
+
+def ios_review_drafts(app, version)
+  matching = empty = nil
+  drafts = app.get_review_submissions(filter: {platform: "IOS", state: "READY_FOR_REVIEW"})
+  drafts.each do |draft|
+    items = submission_items(draft)
+    empty ||= draft if items.empty?
+    next unless items.any? { |item| item.app_store_version&.id == version.id }
+    UI.user_error!("The iOS submission contains other review items") unless items.length == 1
+    UI.user_error!("Multiple iOS submissions contain this version") if matching
+    matching = draft
+  end
+  [matching, empty]
 end
 
 def active_ios_reviews(app)
@@ -89,9 +107,13 @@ def submit_separate_ios_review(app, version, build)
   UI.user_error!("Expected an editable iOS draft for #{version}") unless
     draft&.version_string == version && draft.app_version_state != "WAITING_FOR_REVIEW"
   UI.user_error!("Export compliance is missing for #{version} (#{build.version})") if build.uses_non_exempt_encryption.nil?
-  draft.select_build(build_id: build.id)
-  submission = app.create_review_submission(platform: "IOS")
-  submission.add_app_store_version_to_review_items(app_store_version_id: draft.id)
+  submission, empty = ios_review_drafts(app, draft)
+  unless submission
+    draft.select_build(build_id: build.id)
+    submission = empty || app.create_review_submission(platform: "IOS")
+    UI.user_error!("The iOS draft is no longer empty") if empty && !submission_items(empty).empty?
+    submission.add_app_store_version_to_review_items(app_store_version_id: draft.id)
+  end
   Timeout.timeout(180, Timeout::Error, "iOS #{version} did not become ready for review") do
     loop do
       current = Spaceship::ConnectAPI::AppStoreVersion.get(app_store_version_id: draft.id)
@@ -298,15 +320,15 @@ platform :ios do
     qr_path = required_store_env("MOBILE_REVIEW_QR_PATH")
     if existing&.app_version_state == "READY_FOR_REVIEW"
       UI.user_error!("The ready submission uses a different iOS build") unless existing.get_build&.id == build.id
-      submission = app.get_ready_review_submission(platform: "IOS")
-      UI.user_error!("The ready iOS review submission was not found") unless submission
-      verify_submission_item(submission, existing)
+      submission, = ios_review_drafts(app, existing)
+      UI.user_error!("The ready iOS submission is missing or contains other review items") unless submission
       detail = review_detail_for_qr(existing, qr_path)
       UI.user_error!("The ready iOS submission is missing its review information") unless detail
       existing.update(attributes: {"releaseType" => release_type}) unless existing.release_type == release_type
       detail.update(attributes: {"notes" => review_notes(qr_attached: true)})
       Array(detail.app_store_review_attachments).each(&:delete!)
       detail.upload_attachment(path: qr_path)
+      verify_submission_item(submission, existing)
       submission.submit_for_review
       UI.success("Resumed review submission for #{version} (#{build_number})")
       next

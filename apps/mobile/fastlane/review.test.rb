@@ -52,8 +52,7 @@ end
 class StoreApp < OpenStruct
   def get_app_store_versions(**options) = versions
   def get_edit_app_store_version(**options) = nil
-  def get_ready_review_submission(**options) = ready_submission
-  def get_review_submissions(**options) = []
+  def get_review_submissions(filter:, **options) = filter[:state] == "READY_FOR_REVIEW" ? [ready_submission].compact : []
   def get_pending_release_app_store_version(**options) = pending_release
 end
 
