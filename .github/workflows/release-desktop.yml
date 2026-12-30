@@ -129,6 +129,7 @@ jobs:
     # "Wait for Linux CLI archive"), so it gets that wait on top of the usual 30.
     timeout-minutes: ${{ inputs.platform == 'win' && 70 || 30 }}
     env:
+      SUPATERM_DESKTOP_UNTRUSTED_BUNDLE: ${{ inputs.untrusted_bundle }}
       INPUTS_PLATFORM: ${{ inputs.platform }}
       INPUTS_TARGET: ${{ inputs.target }}
       INPUTS_ARCH: ${{ inputs.arch }}
@@ -483,18 +484,20 @@ jobs:
           path: wsl-runtime
           github-token: ${{ github.token }}
 
-      - name: Prepare optional provisioning profile
+      - name: Prepare macOS provisioning profile
         if: inputs.platform == 'mac'
         shell: bash
         env:
           MACOS_PROVISIONING_PROFILE: ${{ secrets.MACOS_PROVISIONING_PROFILE }}
           MACOS_PREVIEW_PROVISIONING_PROFILE: ${{ secrets.MACOS_PREVIEW_PROVISIONING_PROFILE }}
-          MACOS_PR_PREVIEW: ${{ inputs.untrusted_bundle }}
         run: |
           team=$(node -p 'require("./.github/scripts/apple-team.cjs").resolveAppleTeamId(process.env.MACOS_SIGNING_TEAM_ID)')
           # The release profile opens the key for saved connections, so an untrusted bundle never gets it.
-          if [[ "$MACOS_PR_PREVIEW" == true ]]; then
+          if [[ "$SUPATERM_DESKTOP_UNTRUSTED_BUNDLE" == true ]]; then
             MACOS_PROVISIONING_PROFILE="$MACOS_PREVIEW_PROVISIONING_PROFILE"
+          elif [[ -z "$MACOS_PROVISIONING_PROFILE" ]]; then
+            echo "::error::Trusted Mac builds require MACOS_PROVISIONING_PROFILE for saved connections."
+            exit 1
           fi
           if [[ -n "$MACOS_PROVISIONING_PROFILE" ]]; then
             profile_path="$RUNNER_TEMP/supaterm.provisionprofile"
@@ -515,7 +518,6 @@ jobs:
           SUPATERM_DESKTOP_REUSE_RUST_HELPERS: true
           # Commits from before the transport helper read these names.
           SUPATERM_DESKTOP_REUSE_RESOURCE_MONITOR: true
-          SUPATERM_DESKTOP_UNTRUSTED_BUNDLE: ${{ inputs.untrusted_bundle }}
           SUPATERM_MACOS_DESIGNATED_REQUIREMENT: ${{ github.workspace }}/.github/macos-designated-requirement.txt
           AZURE_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
           AZURE_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}

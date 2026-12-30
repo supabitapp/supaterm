@@ -200,7 +200,14 @@ describe("app.supaterm.com link forwarding", () => {
       return response.json();
     };
     const [details] = (await fetchJson("/.well-known/apple-app-site-association")).applinks.details;
-    expect(details.appIDs).toContain("9ZLSJ2GN2B.com.supaterm.mobile");
+    expect(details.appIDs).toEqual(
+      expect.arrayContaining([
+        "9ZLSJ2GN2B.com.supaterm.mobile",
+        "48P5P2982K.com.supaterm.mobile",
+        "9ZLSJ2GN2B.com.supaterm.desktop",
+        "48P5P2982K.com.supaterm.desktop",
+      ]),
+    );
     expect(details.components).toContainEqual({ "/": "/settings/*", exclude: true });
     expect(details.components.at(-1)).toEqual({ "/": "/?*/?*" });
     expect(await fetchJson("/.well-known/assetlinks.json")).toMatchObject([

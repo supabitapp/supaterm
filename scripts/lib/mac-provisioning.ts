@@ -117,14 +117,7 @@ export const prepareMacProvisioning = Effect.fn("prepareMacProvisioning")(functi
           ...(authorized ? { touchIdKeychainAccessGroup: keychainGroup } : {}),
           browserPasskeys,
         },
-        ...(sharedKey
-          ? {
-              sharedKey: {
-                accessGroup: sharedKeyGroup,
-                keepElectronCopy: teamId === retiringTeamId,
-              },
-            }
-          : {}),
+        ...(sharedKey ? { sharedKey: { accessGroup: sharedKeyGroup } } : {}),
       };
     }
   }

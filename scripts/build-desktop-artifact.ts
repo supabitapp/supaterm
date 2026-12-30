@@ -990,7 +990,6 @@ interface StagePackageJson {
   };
   readonly supatermSharedKey?: {
     readonly accessGroup: string;
-    readonly keepElectronCopy: boolean;
   };
   readonly supatermFeatures?: { readonly codexMicro: false };
   readonly private: true;

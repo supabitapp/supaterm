@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-team=$(node -p 'require("./.github/scripts/apple-team.cjs").resolveVerificationTeamId(process.env.MACOS_SIGNING_TEAM_ID)')
+team=$(node -p 'require("./.github/scripts/apple-team.cjs").resolveAppleTeamId(process.env.MACOS_SIGNING_TEAM_ID)')
 developer_id="=anchor apple generic and certificate 1[field.1.2.840.113635.100.6.2.6] exists and certificate leaf[field.1.2.840.113635.100.6.1.13] exists"
 release_signer="certificate leaf[subject.OU] = \"$team\""
 
@@ -38,6 +38,10 @@ verify_native_files() {
     done
 }
 
+has_credentials_group() {
+  jq -e 'any(."com.apple.security.application-groups"[]?; . == "group.com.supaterm.desktop.credentials")' >/dev/null
+}
+
 verify_app() {
   local root=$1
   local apps=("$root"/*.app)
@@ -50,6 +54,20 @@ verify_app() {
     echo "The app does not carry .github/macos-designated-requirement.txt." >&2
     return 1
   }
+  if [[ "${SUPATERM_DESKTOP_UNTRUSTED_BUNDLE:-}" == false ]]; then
+    if ! security cms -D -i "${apps[0]}/Contents/embedded.provisionprofile" |
+      plutil -extract Entitlements json -o - -- - |
+      has_credentials_group; then
+      echo "The embedded profile must grant the saved connections group." >&2
+      return 1
+    fi
+    if ! codesign -d --entitlements - --xml "${apps[0]}" |
+      plutil -convert json -o - -- - |
+      has_credentials_group; then
+      echo "The signed app must carry the saved connections group." >&2
+      return 1
+    fi
+  fi
   verify_native_files "${apps[0]}"
 }
 
