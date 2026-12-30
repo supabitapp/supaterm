@@ -139,7 +139,7 @@ describe("resolveThreadDetailsLimits", () => {
     expect(resolveThreadDetailsLimits(instanceId, null, [provider], sources, now)?.kind).toBe(
       "pool",
     );
-    expect(resolveThreadHttpQuotas(instanceId, sources).map((row) => row.accountLabel)).toEqual([
+    expect(resolveThreadHttpQuotas(instanceId, sources).map((account) => account.label)).toEqual([
       "Plan",
     ]);
   });

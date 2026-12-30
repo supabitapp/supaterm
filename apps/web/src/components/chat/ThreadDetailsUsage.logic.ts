@@ -57,11 +57,13 @@ export function resolveThreadHttpQuotas(
     source.kind === "http"
       ? (source.quotaAccounts ?? []).flatMap((account) =>
           account.providerInstanceId === providerInstanceId
-            ? account.windows.map((window) => ({
-                key: JSON.stringify([source.id, account.id, window.id]),
-                accountLabel: account.label,
-                window,
-              }))
+            ? [
+                {
+                  key: JSON.stringify([source.id, account.id]),
+                  label: account.label,
+                  windows: account.windows,
+                },
+              ]
             : [],
         )
       : [],

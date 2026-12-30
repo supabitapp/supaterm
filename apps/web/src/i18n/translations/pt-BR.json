@@ -5107,6 +5107,7 @@
   "9934be8a15d616f3": [["amount"], " (parcial)"],
   "1d28859f957f9a4b": "Usado",
   "b542cf2e60ab1a0a": "Restante",
+  "aafb83847342a98c": "Renova",
   "95937b8d260b6a03": [["timeLeft"], "% da janela restante"],
   "faee49a94a7f52f7": ["Renova em ", ["duration"], " · ", ["time"]],
   "ce5c14971ba74aae": [["label"], ": ", ["used"], "% usado"],
