@@ -15,10 +15,11 @@ import type {
 } from "@supaterm/contracts/providerUsageLimits";
 import type { ServerProvider } from "@supaterm/contracts/server";
 import {
-  type LimitReading,
+  accountLimitTable,
   type LimitTable,
   type LimitTone,
-  usageLimitTable,
+  type LimitWindowReading,
+  windowLimitTable,
 } from "@supaterm/client-runtime/usage-limit-table";
 import {
   type LimitPoolWindow,
@@ -101,40 +102,41 @@ export function ThreadDetailsLimits({
   if (!resolved && !quotas.length) return null;
   const limits = resolved?.kind === "instance" ? resolved.limits : undefined;
   const notice = limits && limitsNotice(limits, m);
-  const pools = resolved?.kind === "pool" ? resolved.windows : [];
-  const poolDriver = (pool: LimitPoolWindow) => pool.members[0]?.account.driver;
+  const instanceLabel = provider?.displayName?.trim();
+  const [quota] = quotas;
   const tables = [
-    ...[...new Set(pools.map(poolDriver))].map((driver) => ({
+    ...(resolved?.kind === "pool" ? resolved.pools : []).map(({ driver, windows }) => ({
       key: `pool:${driver}`,
       driver,
       label: undefined,
-      accounts: [
-        {
-          key: "pool",
-          label: null,
-          windows: pools
-            .filter((pool) => poolDriver(pool) === driver)
-            .map((pool) => poolWindow(pool, now)),
-        },
-      ],
+      source: [...new Set(windows.flatMap((window) => poolSources(window).hubs))].join(", "),
+      table: windowLimitTable(
+        windows.map((window) => poolWindow(window, now)),
+        now,
+      ),
     })),
     ...(limits && !notice && limits.windows.length > 0
       ? [
           {
             key: "instance",
             driver: provider?.driver,
-            label: provider?.displayName?.trim(),
-            accounts: [{ key: "instance", label: null, windows: limits.windows }],
+            label: instanceLabel,
+            source: undefined,
+            table: windowLimitTable(limits.windows, now),
           },
         ]
       : []),
-    ...(quotas.length > 0
+    ...(quota
       ? [
           {
             key: "quotas",
             driver: provider?.driver,
-            label: provider?.displayName?.trim(),
-            accounts: quotas,
+            label: instanceLabel,
+            source: quotas.length === 1 ? quota.label : undefined,
+            table:
+              quotas.length === 1
+                ? windowLimitTable(quota.windows, now)
+                : accountLimitTable(quotas, now),
           },
         ]
       : []),
@@ -161,14 +163,15 @@ export function ThreadDetailsLimits({
             description={notice}
           />
         ) : null}
-        {tables.map(({ key, driver, label, accounts }) => (
+        {tables.map(({ key, driver, label, source, table }) => (
           <LimitTableView
             key={key}
             driver={driver}
             label={
               label || (driver ? (providerClients.get(driver)?.label ?? driver) : gt`Usage limits`)
             }
-            table={usageLimitTable(accounts, now)}
+            source={source || null}
+            table={table}
             now={now}
           />
         ))}
@@ -179,10 +182,9 @@ export function ThreadDetailsLimits({
 
 function poolWindow(pool: LimitPoolWindow, now: number): ServerProviderUsageWindow {
   const reset = nextPoolReset(pool, now);
-  const { hubs } = poolSources(pool);
   return {
     id: pool.id,
-    label: [...hubs, pool.label].join(" · "),
+    label: pool.label,
     kind: pool.kind,
     usedPercent: pool.usedPercent,
     ...(reset ? { resetsAt: new Date(reset.at).toISOString() } : {}),
@@ -192,22 +194,24 @@ function poolWindow(pool: LimitPoolWindow, now: number): ServerProviderUsageWind
 function LimitTableView({
   driver,
   label,
+  source,
   table,
   now,
 }: {
   readonly driver: ServerProvider["driver"] | undefined;
   readonly label: string;
+  readonly source: string | null;
   readonly table: LimitTable;
   readonly now: number;
 }) {
   const gt = useGT();
   const showUsed = useClientSettings((settings) => settings.usageLimitsShowUsed);
   const [expanded, setExpanded] = useState(false);
-  const { accountLabel, columns, rows } = table;
+  const { columns, rows } = table;
   const overflow = rows.length > MAX_ROWS ? rows.length - PREVIEW_ROWS : 0;
   const visible = overflow > 0 && !expanded ? rows.slice(0, PREVIEW_ROWS) : rows;
   return (
-    <div role="group" aria-label={[label, accountLabel].filter(Boolean).join(" · ")}>
+    <div role="group" aria-label={[label, source].filter(Boolean).join(" · ")}>
       <div
         className={cn(
           "grid gap-x-2.5",
@@ -232,22 +236,17 @@ function LimitTableView({
               />
             ) : null}
             <span dir="auto" className="truncate">
-              {accountLabel ?? label}
+              {source ?? label}
             </span>
           </span>
-          {columns.length > 0 ? (
-            columns.map((column) => (
-              <span key={column.key} className="max-w-16 truncate text-end">
-                {column.label}
-              </span>
-            ))
-          ) : (
-            <span className="text-end">
-              {showUsed
-                ? gt({ context: "consumed usage" })`Used`
-                : gt({ context: "remaining usage" })`Left`}
+          {columns.map((column) => (
+            <span key={column.key} className="max-w-16 truncate text-end">
+              {column.label ??
+                (showUsed
+                  ? gt({ context: "consumed usage" })`Used`
+                  : gt({ context: "remaining usage" })`Left`)}
             </span>
-          )}
+          ))}
           <span className="text-end">
             {rows.some((row) => row.resetsAt !== null)
               ? gt({ context: "column of times until each usage limit refills" })`Resets`
@@ -273,7 +272,7 @@ function LimitValue({
   reading,
   showUsed,
 }: {
-  readonly reading: LimitReading | null;
+  readonly reading: LimitWindowReading | null;
   readonly showUsed: boolean;
 }) {
   return reading ? (
@@ -297,8 +296,7 @@ function LimitTableRow({
   const gt = useGT();
   const m = useMessages();
   const timestampFormat = usePrimarySettings((settings) => settings.timestampFormat);
-  const { label, name, cells, blockedBy, resetsAt, readings } = row;
-  const spent = blockedBy !== null || cells[0]?.reading?.left === 0;
+  const { label, accountName, cells, override, spent, resetsAt, readings } = row;
   const details = readings.map(({ window, left, pace, timeLeft, resetsAt: readingResetsAt }) => ({
     key: window.id,
     title: showUsed
@@ -321,7 +319,7 @@ function LimitTableRow({
             to="/usage"
             onClick={openUsageLimits}
             aria-label={[
-              ...(name ? [name] : []),
+              ...(accountName ? [accountName] : []),
               ...details.flatMap(({ title, lines }) => [title, ...lines]),
             ].join(". ")}
             className={cn(
@@ -337,15 +335,15 @@ function LimitTableRow({
         <span dir="auto" className={cn("truncate", spent && "text-muted-foreground")}>
           {label}
         </span>
-        {blockedBy ? (
+        {override ? (
           <span
             className={cn(
-              "truncate text-end",
-              limitValueColor(blockedBy.tone),
+              "max-w-28 truncate text-end",
+              limitValueColor(override.tone),
               cells.length > 1 && "col-span-2",
             )}
           >
-            {blockedBy.window.label} {usageLimitDisplayPercent(blockedBy.left, showUsed)}%
+            {override.window.label} {usageLimitDisplayPercent(override.left, showUsed)}%
           </span>
         ) : (
           cells.map(({ key, reading }) => (
@@ -363,9 +361,9 @@ function LimitTableRow({
       </TooltipTrigger>
       <TooltipPopup side="left" sideOffset={16}>
         <div className="flex flex-col gap-1.5 text-muted-foreground tabular-nums">
-          {name ? (
+          {accountName ? (
             <span dir="auto" className="text-foreground">
-              {name}
+              {accountName}
             </span>
           ) : null}
           {details.map(({ key, title, lines }) => (

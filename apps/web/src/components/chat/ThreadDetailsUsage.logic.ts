@@ -19,7 +19,13 @@ import { limitsNotice } from "@supaterm/shared/usageLimitsCopy";
 
 export type ThreadDetailsLimits =
   | { readonly kind: "instance"; readonly limits: ServerProviderUsageLimits }
-  | { readonly kind: "pool"; readonly windows: readonly LimitPoolWindow[] };
+  | {
+      readonly kind: "pool";
+      readonly pools: readonly {
+        readonly driver: ServerProvider["driver"];
+        readonly windows: readonly LimitPoolWindow[];
+      }[];
+    };
 
 const CARD_ENVIRONMENT = EnvironmentId.make("thread-details");
 
@@ -112,7 +118,12 @@ function hubPool(
     ],
   ]);
   const pools = collectLimitPools(collectLimitAccounts(presentations), now);
-  return pools.length > 0 ? { kind: "pool", windows: pools.flatMap(displayLimitWindows) } : null;
+  return pools.length > 0
+    ? {
+        kind: "pool",
+        pools: pools.map((pool) => ({ driver: pool.driver, windows: displayLimitWindows(pool) })),
+      }
+    : null;
 }
 
 export function poolSources(window: Pick<LimitPoolWindow, "members">) {

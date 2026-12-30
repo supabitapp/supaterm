@@ -105,12 +105,14 @@ function shown(
   if (resolved?.kind !== "pool") return resolved;
   return {
     kind: resolved.kind,
-    rows: resolved.windows.map((window) => ({
-      label: window.label,
-      left: window.remainingPercent,
-      accounts: window.members.length,
-      from: poolSources(window),
-    })),
+    rows: resolved.pools
+      .flatMap(({ windows }) => windows)
+      .map((window) => ({
+        label: window.label,
+        left: window.remainingPercent,
+        accounts: window.members.length,
+        from: poolSources(window),
+      })),
   };
 }
 
