@@ -144,9 +144,7 @@ function trimModelSlug(slug: string): string {
   return slug.slice(0, end);
 }
 
-export function collectComposerModelMentions(
-  text: string,
-): ReadonlyArray<ComposerModelMentionOccurrence> {
+function collectComposerModelMentions(text: string): ReadonlyArray<ComposerModelMentionOccurrence> {
   if (!text.includes("model:")) return [];
   const occurrences: ComposerModelMentionOccurrence[] = [];
   for (const match of text.matchAll(MODEL_MENTION_PATTERN)) {
@@ -160,7 +158,7 @@ export function collectComposerModelMentions(
   return occurrences;
 }
 
-export function modelMentionSlugCandidates(model: string): ReadonlyArray<string> {
+function modelMentionSlugCandidates(model: string): ReadonlyArray<string> {
   const candidates = [model];
   for (let slug = model; CURLY_TAIL.test(slug);) {
     slug = slug.replace(CURLY_TAIL, "");
@@ -170,7 +168,7 @@ export function modelMentionSlugCandidates(model: string): ReadonlyArray<string>
   return candidates;
 }
 
-export function composerModelMentionCandidates(
+function composerModelMentionCandidates(
   mention: ComposerModelMentionOccurrence,
 ): ReadonlyArray<ComposerModelMentionOccurrence> {
   const slugs = modelMentionSlugCandidates(mention.model);
@@ -181,12 +179,12 @@ export function composerModelMentionCandidates(
   });
 }
 
-export function collectModelMentionsOutsideCodeBlocks(
+function collectModelMentionsOutsideCodeBlocks(
   text: string,
 ): ReadonlyArray<ComposerModelMentionOccurrence> {
   const mentions = collectComposerModelMentions(text);
   if (mentions.length === 0) return mentions;
-  return /[`~\[]/u.test(text)
+  return /[`~[]/u.test(text)
     ? excludeOverlappingRanges(mentions, markdownLinkExclusionRanges(text))
     : mentions;
 }

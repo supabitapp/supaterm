@@ -123,7 +123,6 @@ function Popover(props: {
             height,
             padding: ICON_PICKER.padding,
             gap: ICON_PICKER.rowGap,
-            elevation: 8,
             transformOrigin: "top",
           },
           animated,

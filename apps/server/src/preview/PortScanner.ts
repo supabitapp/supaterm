@@ -1514,7 +1514,7 @@ export const make = Effect.gen(function* PortDiscoveryMake() {
                 ]);
               }
               failedProbes += 1;
-              return Effect.succeed(undefined);
+              return Effect.undefined;
             }),
           )
         : (yield* scanUnixListeners(resolveOwners))?.owners;

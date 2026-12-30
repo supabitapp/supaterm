@@ -156,7 +156,7 @@ import {
 import { useAppearancePreferences } from "../settings/appearance/AppearancePreferencesProvider";
 import { collectProviderUsageLimits } from "@supaterm/shared/usageLimits";
 import type { ComposerEditorHandle } from "../../components/ComposerEditor";
-import type { StatusTone } from "../../components/StatusPill";
+import type { StatusTone } from "../connection/connectionTone";
 import { getComposerDraftSnapshot, setFreshSessionPending } from "../../state/use-composer-drafts";
 import type { MarkdownTextSelection } from "../../native/SelectableMarkdownText";
 import { annotateAssistantText } from "./annotateAssistantText";

@@ -1,7 +1,8 @@
-import { type ReactNode, useEffectEvent, useRef, useState } from "react";
+import { type ReactNode, useRef, useState } from "react";
 import type { ViewInstance } from "react-native";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
 import Reanimated, { ReduceMotion, useAnimatedStyle, withTiming } from "react-native-reanimated";
+import { useStableCallback } from "../../lib/useStableCallback";
 
 const HOLD_MS = 300;
 
@@ -23,11 +24,11 @@ export function HoldDragRow(props: {
   const hidden = props.hidden === true;
   const raised = props.raised === true;
   const view = useRef<ViewInstance | null>(null);
-  const onStart = useEffectEvent((translation: number) => {
+  const onStart = useStableCallback((translation: number) => {
     if (view.current !== null) props.onStart(view.current, translation);
   });
-  const onMove = useEffectEvent((translation: number) => props.onMove(translation));
-  const onEnd = useEffectEvent((translation: number, cancelled: boolean) =>
+  const onMove = useStableCallback((translation: number) => props.onMove(translation));
+  const onEnd = useStableCallback((translation: number, cancelled: boolean) =>
     props.onEnd(translation, cancelled),
   );
   const [gestures] = useState(() => {

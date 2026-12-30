@@ -21,9 +21,7 @@ function machine(
         platform: { os: "linux", arch: "x64" },
         orchestrationProtocolVersion: ORCHESTRATION_PROTOCOL_VERSION,
         serverVersion,
-        capabilities: {
-          ...(selfUpdate === null ? {} : { serverSelfUpdate: selfUpdate }),
-        },
+        capabilities: selfUpdate === null ? {} : { serverSelfUpdate: selfUpdate },
       },
     },
     connected: true,

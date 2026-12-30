@@ -1,7 +1,12 @@
-import type { StatusTone } from "../../components/StatusPill";
 import type { RemoteClientConnectionState } from "../../lib/connection";
 import { msg, mSource } from "gt-react-native";
 import { type MessageResolver } from "../../i18n/messages";
+
+export interface StatusTone {
+  readonly label: string;
+  readonly pillClassName: string;
+  readonly textClassName: string;
+}
 
 export function connectionTone(
   state: RemoteClientConnectionState,
