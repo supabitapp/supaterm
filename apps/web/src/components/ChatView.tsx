@@ -24,6 +24,7 @@ import {
   resolvePendingThreadCreation,
 } from "@supaterm/client-runtime/pending-thread-creation";
 import {
+  pendingOutboxMessage,
   pendingThreadCreation as presentPendingThreadCreation,
   type WebPendingThreadCreation,
 } from "../state/pendingThreadCreation";
@@ -489,6 +490,7 @@ import { appAtomRegistry } from "../rpc/atomRegistry";
 import {
   enqueueThreadOutboxTurns,
   usePendingThreadCreation,
+  useTranscribingTurn,
   webThreadOutbox,
 } from "../state/threadOutbox";
 import { ThreadOutboxControl, type ThreadOutboxControlHandle } from "./chat/ThreadOutboxControl";
@@ -580,6 +582,7 @@ const DismissedFallbackWindowSchema = Schema.NullOr(Schema.String);
 const ignoreComposerFocus = () => {};
 
 function createPromptHistoryReader(input: {
+  readonly voicePlaceholderId: string | undefined;
   readonly threadRef: ScopedThreadRef | null;
   readonly entries: ReadonlyArray<TimelineEntry>;
   readonly renderedRows: ReturnType<typeof selectConversationRows>;
@@ -610,6 +613,7 @@ function createPromptHistoryReader(input: {
       entries: buildComposerPromptHistoryEntries(
         currentEntries.flatMap((entry) =>
           entry.kind === "message" &&
+          entry.message.id !== input.voicePlaceholderId &&
           (gap === undefined ||
             entry.projectedItem === undefined ||
             entry.projectedItem.item.ordinal >= gap.ordinal)
@@ -839,21 +843,26 @@ function ChatViewContent(props: ChatViewProps) {
     detail: serverProjection,
   });
   if (previousCreation !== pendingThreadCreation) setPreviousCreation(pendingThreadCreation);
-  const pendingCreationAttachments = useThreadOutboxAttachments(
-    pendingThreadCreation?.message.entry,
-  );
-  const pendingCreationMessages = ((): ChatMessage[] => {
-    const message = pendingThreadCreation?.message;
+  const transcribing = useTranscribingTurn(routeThreadKey);
+  const pendingMessage = transcribing
+    ? pendingOutboxMessage(transcribing)
+    : pendingThreadCreation?.message;
+  const pendingAttachments = useThreadOutboxAttachments(pendingMessage?.entry);
+  const pendingMessages = ((): ChatMessage[] => {
+    const message = pendingMessage;
     if (!message || serverProjection?.messages.some((item) => item.id === message.messageId))
       return [];
     const voice = message.entry.payload.voice;
     return [
       {
         ...pendingThreadCreationMessage(message),
-        text: voice
-          ? gt`Voice message · ${{ duration: formatVoiceDuration(voice.durationMs) }}`
-          : message.text,
-        attachments: pendingCreationAttachments.map(({ attachment, url }) => ({
+        text:
+          transcribing && voice
+            ? `${messages(msg("Transcribing…"))} · ${formatVoiceDuration(voice.durationMs)}`
+            : voice
+              ? gt`Voice message · ${{ duration: formatVoiceDuration(voice.durationMs) }}`
+              : message.text,
+        attachments: pendingAttachments.map(({ attachment, url }) => ({
           ...attachment,
           ...(url ? { previewUrl: url } : {}),
         })),
@@ -2051,7 +2060,7 @@ function ChatViewContent(props: ChatViewProps) {
   const serverWorkRows = useQuietThreadVisibleTurnItems(workRowsRef);
   const serverWorkNodes = useThreadNodes(workRowsRef);
   const timelineEntriesInput = {
-    anchoredMessages: [...pendingCreationMessages, ...anchoredTimelineMessages],
+    anchoredMessages: [...pendingMessages, ...anchoredTimelineMessages],
     locale,
     ...(serverProjection === null ? {} : { attempts: serverProjection.attempts }),
   };
@@ -2067,7 +2076,7 @@ function ChatViewContent(props: ChatViewProps) {
     },
     activeThreadKey,
   );
-  const draftTimelineEntries = pendingCreationMessages.map(
+  const draftTimelineEntries = pendingMessages.map(
     (message) =>
       ({
         id: message.id,
@@ -2078,6 +2087,7 @@ function ChatViewContent(props: ChatViewProps) {
   );
   const timelineEntries = isServerThread ? serverTimelineEntries : draftTimelineEntries;
   const readPromptHistory = createPromptHistoryReader({
+    voicePlaceholderId: pendingMessage?.entry.payload.voice ? pendingMessage.messageId : undefined,
     threadRef: isServerThread ? routeThreadDetailRef : null,
     entries: timelineEntries,
     renderedRows: serverConversationRows,
@@ -3927,10 +3937,10 @@ function ChatViewContent(props: ChatViewProps) {
         pendingDraftWork.end(draftKey);
       });
   });
-  // Messages this client has not delivered stay above the composer: sending owns them.
   const outboxControl = (
     <ThreadOutboxControl
       ref={threadOutboxControlRef}
+      transcribingId={transcribing?.id}
       environmentId={environmentId}
       threadId={threadId}
       editingMessageId={queuedRunEdit.outbox.editingMessageId}
