@@ -560,14 +560,22 @@ export function PullRequestRouteScreen({ route }: StaticScreenProps<PullRequestP
   );
   const codeAvailable = pr?.capabilities.diff !== false;
   const guidesEnabled = useReviewGuidesEnabled(params);
-  // The guide tab goes away while guides are off and overview stands in. The pick is kept, so
-  // guides coming back (a settings reload, a reconnect) return to the guide the user chose.
+  const tabs = [
+    { value: "overview", label: gt`Overview` },
+    ...(codeAvailable ? [{ value: "code" as const, label: gt`Code` }] : []),
+    ...(artifacts ? [{ value: "artifacts" as const, label: gt`Artifacts` }] : []),
+    ...(guidesEnabled
+      ? [
+          {
+            value: "guide" as const,
+            label: gt({ context: "review guide tab" })`Guide`,
+          },
+        ]
+      : []),
+    { value: "activity", label: gt`Activity` },
+  ] as const;
   const shown = (tab: typeof chosenSection) =>
-    (tab === "code" && !codeAvailable) ||
-    (tab === "guide" && !guidesEnabled) ||
-    (tab === "artifacts" && !artifacts)
-      ? "overview"
-      : tab;
+    tabs.some(({ value }) => value === tab) ? tab : "overview";
   const section = shown(chosenSection);
   const activity = usePullRequestActivityFilter(parsePullRequestAnchor(params.navigationUrl)?.kind);
   const activityFilter = activity.filter;
@@ -632,10 +640,12 @@ export function PullRequestRouteScreen({ route }: StaticScreenProps<PullRequestP
   };
   const followLink = useEffectEvent(() => {
     const target = parsePullRequestAnchor(params.navigationUrl, !pr || !!artifacts);
-    // Only the loaded pull request says whether it has an Artifacts tab.
-    if (followedLink.current === linkKey || (target?.kind === "artifacts" && !pr)) return;
+    if (followedLink.current === linkKey) return;
+    const opensCode = target?.kind === "diff" || target?.kind === "code";
+    if (!pr && (target?.kind === "artifacts" || opensCode)) return;
     followedLink.current = linkKey;
-    if (target?.kind === "diff" || target?.kind === "code") {
+    if (opensCode) {
+      if (!codeAvailable) return selectSection("overview");
       selectSection("code");
       const commit = pullRequestLinkCommit(params.navigationUrl);
       if (target.kind === "code" && !commit) return;
@@ -959,7 +969,7 @@ export function PullRequestRouteScreen({ route }: StaticScreenProps<PullRequestP
   );
   const tabBodies = {
     overview: overviewBody,
-    code: codeAvailable ? filesContent.header : null,
+    code: filesContent.header,
     artifacts: artifactBody,
     guide: guideBody,
     activity: activityBody,
@@ -977,9 +987,9 @@ export function PullRequestRouteScreen({ route }: StaticScreenProps<PullRequestP
         />
         <ScreenContent onLayout={(event) => setViewportHeight(event.nativeEvent.layout.height)}>
           {/* oxlint-disable-next-line array-guardrails/no-array-filter-map -- At most five tabs. */}
-          {(["overview", "code", "artifacts", "guide", "activity"] as const)
-            .filter((tab) => tabBodies[tab] !== null)
-            .map((tab) => (
+          {tabs
+            .filter(({ value }) => tabBodies[value] !== null)
+            .map(({ value: tab }) => (
               <View
                 key={tab}
                 style={[StyleSheet.absoluteFill, { opacity: section === tab ? 1 : 0 }]}
@@ -1130,24 +1140,7 @@ export function PullRequestRouteScreen({ route }: StaticScreenProps<PullRequestP
                             // UIKit sends nothing for a tap on the selected tab, which is a pick too.
                             <View onTouchStart={() => selectSection(section)}>
                               <SegmentedControl
-                                options={[
-                                  { value: "overview", label: gt`Overview` },
-                                  ...(codeAvailable
-                                    ? [{ value: "code" as const, label: gt`Code` }]
-                                    : []),
-                                  ...(artifacts
-                                    ? [{ value: "artifacts" as const, label: gt`Artifacts` }]
-                                    : []),
-                                  ...(guidesEnabled
-                                    ? [
-                                        {
-                                          value: "guide" as const,
-                                          label: gt({ context: "review guide tab" })`Guide`,
-                                        },
-                                      ]
-                                    : []),
-                                  { value: "activity", label: gt`Activity` },
-                                ]}
+                                options={tabs}
                                 selected={section}
                                 onSelect={selectSection}
                                 role="tab"
@@ -1170,7 +1163,10 @@ export function PullRequestRouteScreen({ route }: StaticScreenProps<PullRequestP
           pr={pr}
           params={params}
           menu={pullRequestMenu}
-          onOpenFiles={() => selectSection("code")}
+          onOpenFiles={() => {
+            if (section !== "code") return selectSection("code");
+            scrollViews.current.code?.scrollToOffset({ offset: -contentTopInset, animated: true });
+          }}
           onHeightChange={setToolbarHeight}
         />
       </View>
