@@ -613,29 +613,16 @@ describe("web thread outbox delivery", () => {
     );
   });
 
-  it("adds the feedback instructions only when delivering the saved report", async () => {
+  it.each([
+    { kind: "ordinary", extra: {}, text: "Saved prompt" },
+    {
+      kind: "feedback",
+      extra: { triagePrompt: "Read the playbook. " },
+      text: "Read the playbook.\n\nSaved prompt",
+    },
+  ])("delivers a restored $kind message with its original IDs", async ({ extra, text }) => {
     const { enqueueThreadOutboxTurn, webThreadOutbox } = await import("./threadOutbox");
-    await enqueueThreadOutboxTurn({ ...target(), triagePrompt: "Read the playbook. " });
-    await webThreadOutbox.drain();
-    vi.resetModules();
-    const recovered = (await import("./threadOutbox")).webThreadOutbox;
-    harness.online = true;
-    await recovered.drain();
-    expect(harness.run).toHaveBeenCalledWith(
-      expect.anything(),
-      { label: "send", run: expect.any(Function) },
-      expect.objectContaining({
-        input: expect.objectContaining({
-          message: expect.objectContaining({ text: "Read the playbook.\n\nSaved prompt" }),
-        }),
-      }),
-      expect.anything(),
-    );
-  });
-
-  it("sends a restored offline message with its original command and message IDs", async () => {
-    const { enqueueThreadOutboxTurn, webThreadOutbox } = await import("./threadOutbox");
-    await enqueueThreadOutboxTurn(target());
+    await enqueueThreadOutboxTurn({ ...target(), ...extra });
     await webThreadOutbox.drain();
     expect(harness.run).not.toHaveBeenCalled();
     vi.resetModules();
@@ -648,7 +635,7 @@ describe("web thread outbox delivery", () => {
       expect.objectContaining({
         input: expect.objectContaining({
           commandId: "stable-command",
-          message: expect.objectContaining({ messageId: "message", text: "Saved prompt" }),
+          message: expect.objectContaining({ messageId: "message", text }),
         }),
       }),
       expect.anything(),
