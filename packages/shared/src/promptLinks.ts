@@ -277,11 +277,7 @@ export function threadWebUrl(webOrigin: string, environmentId: string, threadId:
   return `${webOrigin}/${encodeURIComponent(environmentId)}/${encodeURIComponent(threadId)}`;
 }
 
-/**
- * The thread link handed to people outside Supaterm. Phones and Macs with the app open it there;
- * elsewhere `app.supaterm.com` offers the app and the web UI at `webOrigin`. That origin rides in
- * the fragment, which browsers never send, so the hosted page's server does not learn it.
- */
+/** The fragment keeps the web origin out of requests to the hosted page's server. */
 export function buildHostedThreadLink(input: {
   readonly environmentId: string;
   readonly threadId: string;
