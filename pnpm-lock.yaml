@@ -1141,8 +1141,8 @@ importers:
   apps/web:
     dependencies:
       '@anaarsonist/ruido':
-        specifier: 0.1.0
-        version: 0.1.0(@types/react@19.3.0)(react@19.3.0)
+        specifier: 0.2.8
+        version: 0.2.8(@types/react@19.3.0)(react@19.3.0)
       '@base-ui/react':
         specifier: 1.10.0
         version: 1.10.0(patch_hash=bd15b0bc0ff0a6fbef386376a3d1a57c7e76c01ca353c92bd7f3860a8ba8e31f)(@date-fns/tz@1.5.0)(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(date-fns@4.4.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
@@ -2860,8 +2860,8 @@ packages:
     resolution: {integrity: sha512-jRvAhvW23+TeMGVCME2WGejP/TjzyDg7TplUep3t8HcEYnC2/8zqhCy9RRrjjVs1ljcygABZ8pQ21MbCRdF01w==}
     engines: {node: '>=22'}
 
-  '@anaarsonist/ruido@0.1.0':
-    resolution: {integrity: sha512-9b3N2JksSKnSdfgqp7lT1OaDrxqXy6OKUMHD7mdnegLF+6mitNWP2G3E/lCCd4ZZDL9D09/bA2XFhtcj20nSCg==}
+  '@anaarsonist/ruido@0.2.8':
+    resolution: {integrity: sha512-M8MsWS5C4Nb2Ty11s0nkhvJQ8Gg/r9JkrPwmcEqyoaiKwnMS2NXZ6/UD+3KfyvEUioZMaY5BwGnGP5u6L/oTkA==}
     peerDependencies:
       '@types/react': '*'
       react: '>=18'
@@ -13891,7 +13891,7 @@ snapshots:
       '@types/json-schema': 7.0.15
       json-schema: 0.4.0
 
-  '@anaarsonist/ruido@0.1.0(@types/react@19.3.0)(react@19.3.0)':
+  '@anaarsonist/ruido@0.2.8(@types/react@19.3.0)(react@19.3.0)':
     dependencies:
       '@types/react': 19.3.0
     optionalDependencies:

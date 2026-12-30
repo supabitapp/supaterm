@@ -1,3 +1,4 @@
+import { NotificationSound } from "@supaterm/contracts/settings";
 import { SUPATERM_TOOLS_TITLE } from "@supaterm/client-runtime/state/shared-settings";
 import { isElectron } from "~/env";
 import { isMacPlatform, isWindowsPlatform, normalizeSearchText } from "~/lib/utils";
@@ -468,6 +469,12 @@ const SETTINGS_ROWS = [
     title: msg("Thread notifications"),
     to: "/settings/general",
     searchTerms: [msg("notification sound alert completion input approval desktop")],
+  },
+  {
+    id: "notification-sound",
+    title: msg("Notification sound"),
+    to: "/settings/general",
+    searchTerms: [msg("Thread notifications"), "Ruido", ...NotificationSound.literals],
   },
   {
     id: "notifications-only-when-needed",
@@ -1768,7 +1775,12 @@ export type SettingsSearchItemId = (typeof SETTINGS_ROWS)[number]["id"];
 const SETTINGS_SUBSECTIONS = {
   notifications: {
     title: msg("Notifications"),
-    rows: ["thread-notifications", "notifications-only-when-needed", "in-app-notifications"],
+    rows: [
+      "thread-notifications",
+      "notification-sound",
+      "notifications-only-when-needed",
+      "in-app-notifications",
+    ],
   },
   sidebar: {
     title: msg("Sidebar"),
