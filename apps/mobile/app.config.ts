@@ -386,7 +386,7 @@ const config: ExpoConfig = {
         NSAllowsArbitraryLoads: true,
       },
       NSLocalNetworkUsageDescription:
-        "Allow Supaterm to connect to Supaterm servers on your local network or tailnet.",
+        "Your local network is usually the fastest way for Supaterm to connect to other Supaterm hosts.",
       NSPhotoLibraryAddUsageDescription:
         "Allow Supaterm to save images and videos to your photo library.",
       ITSAppUsesNonExemptEncryption: false,
