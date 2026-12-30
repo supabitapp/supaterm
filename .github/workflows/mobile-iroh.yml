@@ -42,8 +42,6 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/setup-mise
-        with:
-          extra-tools: ${{ matrix.platform == 'android' && 'rust java' || 'rust' }}
       - uses: ./.github/actions/setup-mobile-iroh
         with:
           platform: ${{ matrix.platform }}

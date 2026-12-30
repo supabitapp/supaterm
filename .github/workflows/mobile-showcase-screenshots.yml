@@ -83,10 +83,9 @@ jobs:
           persist-credentials: false
           ref: ${{ inputs.source_sha || github.sha }}
 
-      - name: Setup Mise
+      - &setup-mise
+        name: Setup Mise
         uses: ./.github/actions/setup-mise
-        with:
-          extra-tools: rust
       - &select-xcode
         name: Select Xcode 27.1
         env:
@@ -176,8 +175,7 @@ jobs:
         include: ${{ fromJSON(needs.ios-build.outputs.devices) }}
     steps:
       - *checkout
-      - name: Setup Mise
-        uses: ./.github/actions/setup-mise
+      - *setup-mise
       - *select-xcode
       - *install-dependencies
       - *expose-pnpm
@@ -348,10 +346,7 @@ jobs:
       NODE_ENV: development
     steps:
       - *checkout
-      - name: Setup Mise
-        uses: ./.github/actions/setup-mise
-        with:
-          extra-tools: rust java
+      - *setup-mise
       - *install-dependencies
       - *expose-pnpm
 
@@ -367,6 +362,13 @@ jobs:
         with:
           path: apps/mobile/android/app/build/outputs/apk/debug/app-debug.apk
           key: android-showcase-apk-${{ env.SUPATERM_SHOWCASE_ANDROID_ABI }}-${{ steps.fingerprint.outputs.hash }}
+
+      - name: Setup Java for releases predating the mise pin
+        if: steps.cached-apk.outputs.cache-hit != 'true' && hashFiles('.github/actions/setup-mise/install-native.sh') == ''
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with: &temurin
+          distribution: temurin
+          java-version: 17
 
       - name: Setup Gradle cache
         if: steps.cached-apk.outputs.cache-hit != 'true'
@@ -421,6 +423,10 @@ jobs:
           extra-tools: java
       - *install-dependencies
       - *expose-pnpm
+      - name: Setup Java for releases predating the mise pin
+        if: hashFiles('.github/actions/setup-mise/install-native.sh') == ''
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with: *temurin
       - name: Download Android showcase APK
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:

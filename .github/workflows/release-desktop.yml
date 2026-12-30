@@ -187,6 +187,13 @@ jobs:
           extra-tools: >-
             ${{ (steps.resource_monitor_cache.outputs.cache-hit != 'true' || steps.transport_helper_cache.outputs.cache-hit != 'true') && 'rust' || '' }}
             ${{ inputs.platform == 'win' && 'java' || '' }}
+      - &legacy_java
+        name: Setup Java for releases predating the mise pin
+        if: inputs.platform == 'win' && hashFiles('.github/actions/setup-mise/install-native.sh') == ''
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 17
       - &select_xcode
         name: Select Xcode 27.1
         if: env.INPUTS_PLATFORM == 'mac'
@@ -226,6 +233,15 @@ jobs:
             ~/.cache/electron-builder/fpm@*/fpm-*.7z
             ~/.cache/electron-builder/7zip@*/7zip-linux-*.tar.gz
           key: electron-builder-linux-tools-${{ inputs.arch }}-${{ hashFiles('node_modules/.pnpm/app-builder-lib@*/node_modules/app-builder-lib/out/toolsets/linux.js', 'node_modules/.pnpm/app-builder-lib@*/node_modules/app-builder-lib/out/toolsets/7zip.js') }}
+
+      - &legacy_rust
+        name: Setup Rust for releases predating the mise pin
+        if: >-
+          (steps.resource_monitor_cache.outputs.cache-hit != 'true' || steps.transport_helper_cache.outputs.cache-hit != 'true') &&
+          hashFiles('.github/actions/setup-mise/install-native.sh') == ''
+        uses: dtolnay/rust-toolchain@6bed0761d98439e5a578e2877258200ad565ba87 # stable
+        with:
+          toolchain: stable
 
       # cargo-xwin takes llvm-lib, which archives the transport helper's C
       # objects, from the llvm-tools component.
@@ -732,9 +748,11 @@ jobs:
       - *cache_resource_monitor
       - *cache_transport_helper
       - *setup_mise
+      - *legacy_java
       - *select_xcode
       - *download_dependency_verification
       - *install_dependencies
+      - *legacy_rust
       - *setup_rust
       - *align_versions
       - *download_js_bundle

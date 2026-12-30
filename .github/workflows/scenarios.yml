@@ -58,10 +58,10 @@ jobs:
           key: scenario-iroh-${{ runner.os }}-${{ runner.arch }}-${{ steps.rust.outputs.version }}-${{ hashFiles('.cargo/config.toml', 'native/iroh/**', '!native/iroh/tests/**') }}
       - name: Install Rust for uncached helpers
         if: steps.monitor.outputs.cache-hit != 'true' || steps.iroh.outputs.cache-hit != 'true'
-        run: mise install --locked rust
+        run: bash .github/actions/setup-mise/install-native.sh rust
       - name: Build the resource monitor
         if: steps.monitor.outputs.cache-hit != 'true'
-        run: mise exec -- vp run build:resource-monitor
+        run: vp run build:resource-monitor
       # Saved here, not at the end of the job, so a failed scenario does not cost the next run a build.
       - name: Save the resource monitor
         if: steps.monitor.outputs.cache-hit != 'true'
@@ -72,7 +72,7 @@ jobs:
 
       - name: Build the transport helper
         if: steps.iroh.outputs.cache-hit != 'true'
-        run: mise exec -- vp run build:iroh
+        run: vp run build:iroh
       - name: Save the transport helper
         if: steps.iroh.outputs.cache-hit != 'true'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
