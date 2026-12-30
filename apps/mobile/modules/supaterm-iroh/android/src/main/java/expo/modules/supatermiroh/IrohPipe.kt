@@ -75,8 +75,7 @@ internal class IrohPipe(
 
   fun downloadChanged(session: Int, started: Boolean) {
     val finished = synchronized(this) {
-      val running = state as? State.Running ?: return
-      if (running.session != session) return
+      val running = (state as? State.Running)?.takeIf { it.session == session } ?: return
       running.downloads += if (started) 1 else -1
       if (!running.suspendWhenIdle || running.downloads != 0) return
       state = State.Released

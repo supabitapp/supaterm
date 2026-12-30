@@ -98,7 +98,8 @@ class ComposerPasteTest {
     val citation = "[Assistant quote](supaterm-citation://v1/turn?text=hello)"
     val draft = "keep $citation words after"
     editor.setText(draft)
-    val chip = SupatermContextChip(SupatermContextChip.Content("hello"), 16f, Typeface.DEFAULT, 0, 320f, 1f)
+    val chip =
+      SupatermContextChip(SupatermContextChip.Content("hello"), 16f, Typeface.DEFAULT, 0, 320f, 1f)
     editor.text.setSpan(
       ComposerChipSpan(chip),
       draft.indexOf(citation),

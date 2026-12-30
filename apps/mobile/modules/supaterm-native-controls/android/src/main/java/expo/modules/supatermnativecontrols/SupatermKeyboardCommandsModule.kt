@@ -97,24 +97,30 @@ class SupatermKeyboardCommandsView(
   private fun controlCommand(event: KeyEvent): String? {
     val key = event.keyCode
     return when {
-      event.isAltPressed -> when (key) {
-        KeyEvent.KEYCODE_O -> "arrangeThreads"
-        KeyEvent.KEYCODE_P -> "toggleThreadPin"
-        KeyEvent.KEYCODE_F -> "forkThread"
-        else -> null
-      }
-      event.isShiftPressed -> when (key) {
-        KeyEvent.KEYCODE_P -> "files"
-        KeyEvent.KEYCODE_C -> "copyThreadReference"
-        KeyEvent.KEYCODE_H -> "cycleHost"
-        else -> null
-      }
+      event.isAltPressed -> controlAltCommand(key)
+      event.isShiftPressed -> controlShiftCommand(key)
       key == KeyEvent.KEYCODE_K -> "commandPalette"
       key == KeyEvent.KEYCODE_P -> "threadPicker"
       key in KeyEvent.KEYCODE_1..KeyEvent.KEYCODE_9 -> "thread.jump.${key - KeyEvent.KEYCODE_1 + 1}"
       else -> null
     }
   }
+
+  private fun controlAltCommand(key: Int): String? =
+    when (key) {
+      KeyEvent.KEYCODE_O -> "arrangeThreads"
+      KeyEvent.KEYCODE_P -> "toggleThreadPin"
+      KeyEvent.KEYCODE_F -> "forkThread"
+      else -> null
+    }
+
+  private fun controlShiftCommand(key: Int): String? =
+    when (key) {
+      KeyEvent.KEYCODE_P -> "files"
+      KeyEvent.KEYCODE_C -> "copyThreadReference"
+      KeyEvent.KEYCODE_H -> "cycleHost"
+      else -> null
+    }
 }
 
 /**
