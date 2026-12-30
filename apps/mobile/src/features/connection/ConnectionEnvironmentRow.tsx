@@ -129,8 +129,15 @@ export function ConnectionEnvironmentRow(props: {
       />
     </View>
   );
-  const hasStatus = Boolean(statusLabel || freeze);
   const address = connectionAddress.trim();
+  const compactStatus =
+    props.environment.connectionState === "connected" &&
+    enabled &&
+    !freeze &&
+    !hasConnectionFailure &&
+    !statusTraceId &&
+    address !== "";
+  const hasStatus = !compactStatus && Boolean(statusLabel || freeze);
   const [pressed, setPressed] = useState(false);
   const togglePress = {
     onPress: props.onToggle,

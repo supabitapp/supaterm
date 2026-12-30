@@ -37,7 +37,6 @@ import * as Option from "effect/Option";
 import { type ReactNode, useId, useRef, useState } from "react";
 import { textDirection } from "../../textDirection";
 
-import { isDesktopLocalConnectionTarget } from "~/connection/desktopLocal";
 import { requestConfirmDialog } from "~/confirmDialog";
 import {
   peerLinkEnvironment,
@@ -127,15 +126,6 @@ export function LinkedEnvironmentsSections() {
   if (hosts.length === 0) return null;
   const LinkDialog =
     request?.kind === "several" ? LinkSeveralEnvironmentsDialog : LinkEnvironmentDialog;
-  const permissionsRows = new Set(
-    hosts
-      .filter(
-        ({ entry }) =>
-          entry.target._tag !== "PrimaryConnectionTarget" &&
-          !isDesktopLocalConnectionTarget(entry.target),
-      )
-      .map((host) => host.environmentId),
-  );
   const groups = hosts.flatMap((source) => {
     const list = listByHost.get(source.environmentId);
     if (list?.state !== "loaded" || list.links.length === 0) return [];
@@ -147,7 +137,6 @@ export function LinkedEnvironmentsSections() {
             source={source}
             link={link}
             target={presentationById.get(link.environmentId)?.entry.target.label ?? link.label}
-            hasPermissionsRow={permissionsRows.has(link.environmentId)}
           />
         ))}
       </LinkedEnvironmentGroup>
@@ -209,8 +198,8 @@ export function LinkedEnvironmentsSections() {
 function LinkedEnvironmentsTable({ children }: { readonly children: ReactNode }) {
   const gt = useGT();
   return (
-    <div className="@container/links">
-      <div className="grid grid-cols-1 divide-y divide-border/60 px-3 @2xl/links:grid-cols-[minmax(0,1.2fr)_auto_minmax(0,1fr)_minmax(0,0.8fr)_minmax(0,0.85fr)_auto] @2xl/links:gap-x-3 @2xl/links:px-4">
+    <div className="@container/links group/links">
+      <div className="grid grid-cols-1 divide-y divide-border/60 px-3 @2xl/links:grid-cols-[minmax(0,1.2fr)_auto_minmax(0,1.1fr)_minmax(0,0.8fr)_minmax(0,0.9fr)_auto_auto] @2xl/links:gap-x-2 @2xl/links:px-4">
         <div className="col-span-full hidden grid-cols-subgrid items-center py-2 text-xs font-medium text-muted-foreground @2xl/links:grid">
           <span>
             <T>Agents on</T>
@@ -220,6 +209,7 @@ function LinkedEnvironmentsTable({ children }: { readonly children: ReactNode })
           </span>
           <span>{gt({ context: "access level" })`Access`}</span>
           <span>{gt({ context: "state of a link between two machines" })`Status`}</span>
+          <span className="hidden w-24 text-center text-balance wrap-anywhere group-has-[[data-slot=switch]]/links:block">{gt`Automatic thread moves`}</span>
         </div>
         {children}
       </div>
@@ -234,9 +224,10 @@ function LinkedEnvironmentGroup({
   readonly source: EnvironmentPresentation;
   readonly children: ReactNode;
 }) {
+  const gt = useGT();
   return (
-    <div className="col-span-full grid grid-cols-subgrid py-2 @2xl/links:py-1.5">
-      <h3 className="flex min-w-0 items-center gap-2 self-start py-1 text-sm font-medium @2xl/links:min-h-11 @2xl/links:pointer-fine:min-h-9">
+    <div className="group/source col-span-full grid grid-cols-subgrid py-2 @2xl/links:py-1.5">
+      <h3 className="flex min-w-0 items-center gap-2 self-start py-1 text-sm font-medium @2xl/links:min-h-11 @2xl/links:pointer-fine:min-h-10">
         <EnvironmentMachineIcon
           aria-hidden
           kind={resolveEnvironmentMachineKind(source.serverConfig)}
@@ -252,10 +243,11 @@ function LinkedEnvironmentGroup({
             {source.label}
           </span>
         </span>
+        <span className="ml-auto hidden w-28 shrink-0 text-center text-xs text-balance wrap-anywhere text-muted-foreground @max-2xl/links:group-has-[[data-slot=switch]]/source:block">{gt`Automatic thread moves`}</span>
       </h3>
       <ul
         aria-label={source.label}
-        className="grid grid-cols-[auto_minmax(0,1fr)_auto] gap-x-2 @2xl/links:col-span-5 @2xl/links:grid-cols-subgrid @2xl/links:gap-x-3"
+        className="grid grid-cols-[auto_minmax(0,1fr)_auto_auto] gap-x-2 @2xl/links:col-span-6 @2xl/links:grid-cols-subgrid @2xl/links:gap-x-2"
       >
         {children}
       </ul>
@@ -267,7 +259,9 @@ export function AutomaticMovesSetting({
   source,
   link,
   target,
+  inGrid = false,
 }: {
+  readonly inGrid?: boolean;
   readonly source: EnvironmentPresentation;
   readonly link: PeerLinkSummary;
   readonly target: string;
@@ -289,16 +283,20 @@ export function AutomaticMovesSetting({
       failureToast(gt`Could not update automatic thread moves`, squashAtomCommandFailure(result));
     }
   };
+  const toggle = (
+    <Switch
+      aria-label={gt`Allow automatic thread moves from ${{ from: source.label }} to ${{ to: target }}`}
+      hitArea="comfortable"
+      checked={link.automaticThreadMoves === true}
+      disabled={saving}
+      onCheckedChange={change}
+    />
+  );
+  if (inGrid) return toggle;
   return (
     <label className="flex min-h-10 w-full cursor-pointer touch-manipulation items-center justify-between gap-3 text-xs has-disabled:cursor-default pointer-coarse:min-h-11">
       <span className="min-w-0 text-foreground">{gt`Automatic thread moves`}</span>
-      <Switch
-        aria-label={gt`Allow automatic thread moves from ${{ from: source.label }} to ${{ to: target }}`}
-        hitArea="comfortable"
-        checked={link.automaticThreadMoves === true}
-        disabled={saving}
-        onCheckedChange={change}
-      />
+      {toggle}
     </label>
   );
 }
@@ -307,9 +305,7 @@ function LinkedEnvironmentRow({
   source,
   link,
   target,
-  hasPermissionsRow,
 }: {
-  readonly hasPermissionsRow: boolean;
   readonly source: EnvironmentPresentation;
   readonly link: PeerLinkSummary;
   readonly target: string;
@@ -326,7 +322,7 @@ function LinkedEnvironmentRow({
   const attention = linkNeedsAttention(health);
   const forgetLabel = gt`Forget link from ${{ source: source.label }} to ${{ target }}`;
   return (
-    <li className="col-span-full -mx-2 grid min-h-11 grid-cols-subgrid items-center gap-y-1 rounded-lg p-2 text-xs wrap-anywhere hover:bg-foreground/[0.035] @2xl/links:pointer-fine:min-h-9 @2xl/links:py-1">
+    <li className="col-span-full -mx-2 grid min-h-11 grid-cols-subgrid items-center gap-y-1 rounded-lg p-2 text-xs wrap-anywhere hover:bg-foreground/[0.035] @2xl/links:pointer-fine:min-h-10 @2xl/links:py-1">
       <ArrowRightIcon
         role="img"
         aria-label={gt({ context: "between two machine names: A links to B" })`links to`}
@@ -347,8 +343,11 @@ function LinkedEnvironmentRow({
           {healthLabel(health, gt)}
         </span>
       </div>
+      <div className="col-start-3 row-span-2 row-start-1 flex justify-center @2xl/links:col-start-5 @2xl/links:row-span-1">
+        <AutomaticMovesSetting inGrid source={source} link={link} target={target} />
+      </div>
       {canUnlink ? (
-        <div className="col-start-3 row-span-2 row-start-1 justify-self-end @2xl/links:col-start-5 @2xl/links:row-span-1">
+        <div className="col-start-4 row-span-2 row-start-1 justify-self-end @2xl/links:col-start-6 @2xl/links:row-span-1">
           <SharedTooltipTrigger
             label={forgetLabel}
             render={
@@ -360,20 +359,10 @@ function LinkedEnvironmentRow({
                 disabled={busy}
                 onClick={() => void forget()}
               >
-                <span className="hidden @2xl/links:pointer-fine:inline-flex">
-                  {busy ? <Spinner aria-hidden /> : <UnlinkIcon aria-hidden className="size-4" />}
-                </span>
-                <span className="@2xl/links:pointer-fine:hidden">
-                  {busy ? gt`Forgetting…` : gt`Forget`}
-                </span>
+                {busy ? <Spinner aria-hidden /> : <UnlinkIcon aria-hidden className="size-4" />}
               </Button>
             }
           />
-        </div>
-      ) : null}
-      {!hasPermissionsRow && canConfigureAutomaticMoves(link) ? (
-        <div className="col-[2/-1]">
-          <AutomaticMovesSetting source={source} link={link} target={target} />
         </div>
       ) : null}
       {attention ? (
