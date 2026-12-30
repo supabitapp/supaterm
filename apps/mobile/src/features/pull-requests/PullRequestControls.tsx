@@ -230,11 +230,13 @@ export function PullRequestActionToolbar(props: {
                 )}
               </View>
             ) : null}
-            <IconButton
-              icon="file.diff"
-              accessibilityLabel={gt`Changed files`}
-              onPress={openFiles}
-            />
+            {props.pr.capabilities.diff ? (
+              <IconButton
+                icon="file.diff"
+                accessibilityLabel={gt`Changed files`}
+                onPress={openFiles}
+              />
+            ) : null}
           </View>
         </Toolbar>
       </View>
@@ -342,12 +344,16 @@ export function PullRequestActionToolbar(props: {
           ...props.menu,
           items: [
             ...(shortRail && canOpenThread && !pendingReview ? [threadMenuItem()] : []),
-            {
-              id: "changed-files",
-              title: gt`Changed files`,
-              icon: "doc.text.magnifyingglass",
-              onPress: openFiles,
-            },
+            ...(props.pr.capabilities.diff
+              ? [
+                  {
+                    id: "changed-files",
+                    title: gt`Changed files`,
+                    icon: "doc.text.magnifyingglass",
+                    onPress: openFiles,
+                  },
+                ]
+              : []),
             ...(showAgentControls
               ? [
                   {
@@ -387,7 +393,7 @@ export function PullRequestActionToolbar(props: {
       <Toolbar.Spacer flexible />
       {primaryControl}
       <Toolbar.Spacer flexible />
-      {filesControl}
+      {props.pr.capabilities.diff ? filesControl : null}
     </Toolbar>
   );
 }

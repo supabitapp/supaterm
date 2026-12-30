@@ -532,12 +532,13 @@ export function PullRequestRouteScreen({ route }: StaticScreenProps<PullRequestP
   const params = useMemo(() => pullRequestParams(route.params), [route.params]);
   usePullRequestEnvironmentFallback(params);
   const connected = usePullRequestConnected(params.environmentId);
-  const [chosenSection, setSection] = useState<"overview" | "artifacts" | "activity" | "guide">(
-    () => {
-      const kind = parsePullRequestAnchor(params.navigationUrl, false)?.kind;
-      return kind === "timeline" || kind === "commits" ? "activity" : "overview";
-    },
-  );
+  const [chosenSection, setSection] = useState<
+    "overview" | "code" | "artifacts" | "activity" | "guide"
+  >(() => {
+    const kind = parsePullRequestAnchor(params.navigationUrl, false)?.kind;
+    if (kind === "code" || kind === "diff") return "code";
+    return kind === "timeline" || kind === "commits" ? "activity" : "overview";
+  });
   const requestedSection = useRef(chosenSection);
   const [listAnimationsReady, setListAnimationsReady] = useState(false);
   const [descriptionExpanded, setDescriptionExpanded] = useState(false);
@@ -557,11 +558,16 @@ export function PullRequestRouteScreen({ route }: StaticScreenProps<PullRequestP
     () => pullRequestArtifactPage(target, result.data, pickedArtifact),
     [target, result.data, pickedArtifact],
   );
+  const codeAvailable = pr?.capabilities.diff !== false;
   const guidesEnabled = useReviewGuidesEnabled(params);
   // The guide tab goes away while guides are off and overview stands in. The pick is kept, so
   // guides coming back (a settings reload, a reconnect) return to the guide the user chose.
   const shown = (tab: typeof chosenSection) =>
-    (tab === "guide" && !guidesEnabled) || (tab === "artifacts" && !artifacts) ? "overview" : tab;
+    (tab === "code" && !codeAvailable) ||
+    (tab === "guide" && !guidesEnabled) ||
+    (tab === "artifacts" && !artifacts)
+      ? "overview"
+      : tab;
   const section = shown(chosenSection);
   const activity = usePullRequestActivityFilter(parsePullRequestAnchor(params.navigationUrl)?.kind);
   const activityFilter = activity.filter;
@@ -597,6 +603,7 @@ export function PullRequestRouteScreen({ route }: StaticScreenProps<PullRequestP
     };
     return {
       overview: listRef("overview"),
+      code: listRef("code"),
       artifacts: listRef("artifacts"),
       guide: listRef("guide"),
       activity: listRef("activity"),
@@ -629,7 +636,9 @@ export function PullRequestRouteScreen({ route }: StaticScreenProps<PullRequestP
     if (followedLink.current === linkKey || (target?.kind === "artifacts" && !pr)) return;
     followedLink.current = linkKey;
     if (target?.kind === "diff" || target?.kind === "code") {
+      selectSection("code");
       const commit = pullRequestLinkCommit(params.navigationUrl);
+      if (target.kind === "code" && !commit) return;
       navigation.navigate("PullRequestFile", {
         ...params,
         path: "",
@@ -695,10 +704,8 @@ export function PullRequestRouteScreen({ route }: StaticScreenProps<PullRequestP
     // oxlint-disable-next-line react/exhaustive-effect-dependencies -- reruns when activity resolves the URL target, even a thread the filter hides
   }, [params.navigationUrl, params.navigationId, activityTargetIndex, targetThreadId]);
   const tabContent = activityContent;
-  const filesY = useRef(0);
   const descriptionY = useRef(0);
   const pendingDescriptionJump = useRef(false);
-  const pendingFilesJump = useRef(false);
   const link =
     identity ??
     (fallback.provider && fallback.url
@@ -753,23 +760,6 @@ export function PullRequestRouteScreen({ route }: StaticScreenProps<PullRequestP
     const latest = registry.get(detailAtom);
     if (latest._tag === "Success" && latest.value.headSha === artifacts.target.input.headSha)
       registry.refresh(composerPullRequests.artifacts(artifacts.target));
-  };
-  const jumpToFiles = () => {
-    scrollViews.current.overview?.scrollToIndex({
-      index: 0,
-      viewPosition: 0,
-      viewOffset: -filesY.current,
-      animated: true,
-    });
-    pendingFilesJump.current = false;
-  };
-  const openFiles = () => {
-    if (section === "overview") jumpToFiles();
-    else {
-      pendingFilesJump.current = true;
-      selectSection("overview");
-      if (filesY.current > 0) requestAnimationFrame(jumpToFiles);
-    }
   };
   const verticalControls = usePullRequestVerticalControls();
   const draftKey = useNavigationState(selectedThreadKey);
@@ -924,40 +914,23 @@ export function PullRequestRouteScreen({ route }: StaticScreenProps<PullRequestP
   // same element, so the list skips re-rendering the body.
   const overviewBody = (
     <View>
-      {identity ? (
-        <View>
-          {pr ? (
-            <PullRequestOverview
-              pr={pr}
-              description={description}
-              params={params}
-              stack={stack}
-              descriptionExpanded={descriptionExpanded}
-              onDescriptionExpandedChange={setDescriptionExpanded}
-              onDescriptionLayout={(y) => {
-                descriptionY.current = y;
-              }}
-              onDescriptionCollapse={() => {
-                pendingDescriptionJump.current = true;
-              }}
-            />
-          ) : summary ? (
-            <PullRequestOverviewLoading summary={summary} params={params} stack={stack} />
-          ) : null}
-          <View
-            className="mt-8 border-t border-border-subtle pt-3"
-            onLayout={(event) => {
-              filesY.current = event.nativeEvent.layout.y;
-              if (pendingFilesJump.current) {
-                requestAnimationFrame(() => {
-                  if (shown(requestedSection.current) === "overview") jumpToFiles();
-                });
-              }
-            }}
-          >
-            {filesContent.header}
-          </View>
-        </View>
+      {pr ? (
+        <PullRequestOverview
+          pr={pr}
+          description={description}
+          params={params}
+          stack={stack}
+          descriptionExpanded={descriptionExpanded}
+          onDescriptionExpandedChange={setDescriptionExpanded}
+          onDescriptionLayout={(y) => {
+            descriptionY.current = y;
+          }}
+          onDescriptionCollapse={() => {
+            pendingDescriptionJump.current = true;
+          }}
+        />
+      ) : summary ? (
+        <PullRequestOverviewLoading summary={summary} params={params} stack={stack} />
       ) : null}
     </View>
   );
@@ -986,6 +959,7 @@ export function PullRequestRouteScreen({ route }: StaticScreenProps<PullRequestP
   );
   const tabBodies = {
     overview: overviewBody,
+    code: codeAvailable ? filesContent.header : null,
     artifacts: artifactBody,
     guide: guideBody,
     activity: activityBody,
@@ -1002,8 +976,8 @@ export function PullRequestRouteScreen({ route }: StaticScreenProps<PullRequestP
           menus={verticalControls ? undefined : [pullRequestMenu]}
         />
         <ScreenContent onLayout={(event) => setViewportHeight(event.nativeEvent.layout.height)}>
-          {/* oxlint-disable-next-line array-guardrails/no-array-filter-map -- Four tabs. */}
-          {(["overview", "artifacts", "guide", "activity"] as const)
+          {/* oxlint-disable-next-line array-guardrails/no-array-filter-map -- At most five tabs. */}
+          {(["overview", "code", "artifacts", "guide", "activity"] as const)
             .filter((tab) => tabBodies[tab] !== null)
             .map((tab) => (
               <View
@@ -1087,10 +1061,8 @@ export function PullRequestRouteScreen({ route }: StaticScreenProps<PullRequestP
                     },
                     // Each tab has its own list, so rows keep their own keys and, unchanged,
                     // their identity: a list re-renders only the rows that changed.
-                    ...(tab === "overview"
-                      ? identity
-                        ? filesContent.rows
-                        : NO_TAB_ROWS
+                    ...(tab === "code"
+                      ? filesContent.rows
                       : tab === "activity"
                         ? tabContent.rows
                         : NO_TAB_ROWS),
@@ -1125,7 +1097,7 @@ export function PullRequestRouteScreen({ route }: StaticScreenProps<PullRequestP
                     </Animated.View>
                   )}
                   recycleItems={false}
-                  estimatedItemSize={tab === "overview" ? 64 : 220}
+                  estimatedItemSize={tab === "code" ? 64 : 220}
                   maintainVisibleContentPosition={false}
                   ListHeaderComponent={
                     <>
@@ -1160,6 +1132,9 @@ export function PullRequestRouteScreen({ route }: StaticScreenProps<PullRequestP
                               <SegmentedControl
                                 options={[
                                   { value: "overview", label: gt`Overview` },
+                                  ...(codeAvailable
+                                    ? [{ value: "code" as const, label: gt`Code` }]
+                                    : []),
                                   ...(artifacts
                                     ? [{ value: "artifacts" as const, label: gt`Artifacts` }]
                                     : []),
@@ -1186,7 +1161,7 @@ export function PullRequestRouteScreen({ route }: StaticScreenProps<PullRequestP
                       ) : null}
                     </>
                   }
-                  ListFooterComponent={tab === "overview" ? filesContent.footer : null}
+                  ListFooterComponent={tab === "code" ? filesContent.footer : null}
                 />
               </View>
             ))}
@@ -1195,7 +1170,7 @@ export function PullRequestRouteScreen({ route }: StaticScreenProps<PullRequestP
           pr={pr}
           params={params}
           menu={pullRequestMenu}
-          onOpenFiles={openFiles}
+          onOpenFiles={() => selectSection("code")}
           onHeightChange={setToolbarHeight}
         />
       </View>
