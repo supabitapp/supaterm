@@ -55,19 +55,29 @@ export function SettingsAccessPermissionsRouteScreen({
         contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, 18) + 18 }}
       >
         {connected && !failed && !result.waiting && session?.authenticated ? (
-          <SettingsSection
-            separated
-            footer={gt`These permissions apply to this client’s current connection. Other routes may have different permissions and have not been checked.`}
-          >
-            {AUTH_SCOPE_OPTIONS.map(({ scope, title, description }) => (
-              <ListRowLayout
-                key={scope}
-                label={messages(title)}
-                description={messages(description)}
-                detail={sessionGrantsScope(session, scope) ? gt`Allowed` : gt`Not granted`}
-              />
-            ))}
-          </SettingsSection>
+          <>
+            <SettingsNote>
+              {gt`Permissions apply to this connection. Other routes may have different access.`}
+            </SettingsNote>
+            {[false, true].map((granted) => {
+              const scopes = AUTH_SCOPE_OPTIONS.filter(
+                ({ scope }) => sessionGrantsScope(session, scope) === granted,
+              );
+              if (scopes.length === 0) return null;
+              const status = granted ? gt`Allowed` : gt`Not granted`;
+              return (
+                <SettingsSection key={status} separated title={`${status} · ${scopes.length}`}>
+                  {scopes.map(({ scope, title, description }) => (
+                    <ListRowLayout
+                      key={scope}
+                      label={messages(title)}
+                      description={messages(description)}
+                    />
+                  ))}
+                </SettingsSection>
+              );
+            })}
+          </>
         ) : (
           <SettingsNote>
             {sessionPermissionsUnavailableMessage(

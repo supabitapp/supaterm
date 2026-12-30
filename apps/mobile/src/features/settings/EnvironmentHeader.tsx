@@ -35,10 +35,9 @@ interface HeaderProps {
 
 export function EnvironmentHeader(props: HeaderProps) {
   return (
-    <View className="items-center gap-1 pt-2">
+    <View className="flex-row items-center gap-4 px-1">
       <MachineIcon {...props} />
       <Name {...props} />
-      <StatusLine {...props} />
     </View>
   );
 }
@@ -72,64 +71,54 @@ function MachineIcon({ presentation, access, pageRef }: HeaderProps) {
       accessibilityLabel={gt`Change icon`}
       disabled={!access.canChangeIcon}
       onPress={press}
-      className="h-[78px] w-20 items-center active:opacity-70"
+      className="active:opacity-70"
     >
       <View
         ref={tile}
         collapsable={false}
         className={cn(
-          "size-[72px] items-center justify-center rounded-[18px] border-continuous",
+          "size-[60px] items-center justify-center rounded-[16px] border-continuous",
           picking ? "bg-icon-tile" : "bg-grouped-card",
           !entry.enabled && "opacity-50",
         )}
       >
         <EnvironmentMachineSymbol
           kind={resolveEnvironmentMachineKind(serverConfig)}
-          size={34}
+          size={30}
           tintColorClassName="accent-foreground"
         />
       </View>
-      {access.canRename || access.canChangeIcon ? (
-        <View className="absolute bottom-0 right-0 size-[26px] items-center justify-center rounded-full bg-icon-tile">
-          <SymbolView
-            name="pencil"
-            size={13}
-            tintColorClassName="accent-foreground"
-            type="monochrome"
-          />
-        </View>
-      ) : null}
     </Pressable>
   );
 }
 
-const NAME_CLASS_NAME = "text-center text-2xl font-supaterm-bold text-foreground";
+const NAME_CLASS_NAME = "text-xl font-supaterm-bold text-foreground";
 
-function Name({ presentation, access, saving, onSubmitName }: HeaderProps) {
+function Name(props: HeaderProps) {
   const gt = useGT();
+  const { presentation, access, saving, onSubmitName } = props;
   const { environmentId, label } = presentation.entry.target;
   const renaming = useAtomValue(renamingAtom(environmentId)) && access.canRename;
+  if (renaming) {
+    return <NameField environmentId={environmentId} saving={saving} onSubmit={onSubmitName} />;
+  }
   return (
-    <View className="self-stretch">
+    <View className="min-w-0 flex-1 justify-center gap-0.5">
       <Pressable
-        accessible={!renaming}
         accessibilityRole={access.canRename ? "button" : "header"}
         accessibilityLabel={access.canRename ? gt`Rename ${{ environment: label }}` : label}
-        disabled={renaming || !access.canRename}
+        disabled={!access.canRename}
         onPress={() => startRenaming(environmentId)}
-        className="mx-4 min-h-[48px] justify-center px-3 active:opacity-70"
+        className="-my-2.5 min-h-[48px] flex-row items-center gap-2 py-2.5 active:opacity-70"
       >
-        <Text
-          className={cn(NAME_CLASS_NAME, renaming && "opacity-0")}
-          style={PLAIN_INPUT_LINE_STYLE}
-          numberOfLines={1}
-        >
+        <Text className={cn(NAME_CLASS_NAME, "shrink")} numberOfLines={2}>
           {label}
         </Text>
+        {access.canRename ? (
+          <SymbolView name="pencil" size={16} tintColorClassName="accent-icon-muted" />
+        ) : null}
       </Pressable>
-      {renaming ? (
-        <NameField environmentId={environmentId} saving={saving} onSubmit={onSubmitName} />
-      ) : null}
+      <StatusLine {...props} />
     </View>
   );
 }
@@ -154,7 +143,7 @@ function NameField(props: {
       onSubmitEditing={props.onSubmit}
       className={cn(
         NAME_CLASS_NAME,
-        "absolute inset-y-0 left-4 right-4 min-h-0 rounded-[14px] border-0 bg-grouped-card px-3 py-0",
+        "min-h-[48px] flex-1 rounded-[12px] bg-grouped-card px-3 py-1",
       )}
       style={PLAIN_INPUT_LINE_STYLE}
     />
@@ -173,11 +162,7 @@ function StatusLine({ presentation, access, retryAt }: HeaderProps) {
     m,
   );
   return (
-    <Text
-      textRole="footnote"
-      numberOfLines={1}
-      className={cn("max-w-full text-center", ROW_TONE_CLASS_NAMES[line.tone])}
-    >
+    <Text textRole="footnote" className={cn("tabular-nums", ROW_TONE_CLASS_NAMES[line.tone])}>
       {line.text}
     </Text>
   );

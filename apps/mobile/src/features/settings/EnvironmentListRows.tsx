@@ -11,6 +11,7 @@ import {
   type EnvironmentStatusLine,
   environmentSwipeActions,
 } from "@supaterm/client-runtime/environment-page";
+import { ENVIRONMENT_MACHINE_KIND_LABELS } from "@supaterm/client-runtime/environment-identity";
 import type { EnvironmentMachineKind } from "@supaterm/contracts/environment";
 import { resolveEnvironmentMachineKind } from "@supaterm/contracts/server";
 import { useGT, useMessages } from "gt-react-native";
@@ -36,12 +37,12 @@ function MachineTile(props: {
     <View
       accessibilityElementsHidden
       importantForAccessibility="no-hide-descendants"
-      className="size-[40px]"
+      className="size-[48px]"
     >
-      <View className="size-[38px] items-center justify-center rounded-[10px] border-continuous bg-icon-tile">
+      <View className="size-[46px] items-center justify-center rounded-[13px] border-continuous bg-screen">
         <EnvironmentMachineSymbol
           kind={props.kind}
-          size={20}
+          size={24}
           tintColorClassName="accent-foreground"
         />
       </View>
@@ -84,6 +85,7 @@ export function EnvironmentListRow(props: {
   const { environmentId, environmentLabel: label, connectionState: phase } = environment;
   const presentation = useAtomValue(environmentPresentations.presentationAtom(environmentId));
   const serverConfig = presentation?.serverConfig ?? null;
+  const kind = resolveEnvironmentMachineKind(serverConfig);
   const access = useEnvironmentAccess(environmentId, presentation);
   const off = !environment.isEnabled && phase !== "unsupported";
   const freeze =
@@ -156,14 +158,14 @@ export function EnvironmentListRow(props: {
         >
           <ListRow
             {...accessibility}
-            tile={
-              <MachineTile
-                kind={resolveEnvironmentMachineKind(serverConfig)}
-                phase={off ? null : phase}
-              />
-            }
+            tile={<MachineTile kind={kind} phase={off ? null : phase} />}
             label={label}
             description={line.text}
+            detail={
+              access.connected && serverConfig
+                ? m(ENVIRONMENT_MACHINE_KIND_LABELS[kind])
+                : undefined
+            }
             descriptionTone={line.tone}
             oneLine
             dimmed={off}

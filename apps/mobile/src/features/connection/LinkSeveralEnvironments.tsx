@@ -22,6 +22,7 @@ import { SymbolView } from "../../components/ui/AppSymbol";
 import { AppText as Text } from "../../components/ui/AppText";
 import { Button } from "../../components/ui/Button";
 import { ListChoiceRow } from "../../components/ui/ListChoiceRow";
+import { ListRowLayout } from "../../components/ui/ListRowLayout";
 import { Menu } from "../../components/ui/Menu";
 import { ListRow } from "../../components/ui/ListRow";
 import { Sheet } from "../../components/ui/Sheet";
@@ -72,7 +73,13 @@ export function LinkSeveralEnvironmentsAction(props: { readonly environmentId?: 
             }}
           >
             <View pointerEvents="none">
-              <ListRow icon="link" label={label} accessory="menu" onPress={() => undefined} />
+              <ListRowLayout
+                icon="link"
+                label={label}
+                accessory={
+                  <SymbolView name="chevron.down" size={14} tintColorClassName="accent-chevron" />
+                }
+              />
             </View>
           </Menu>
         )}

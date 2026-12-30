@@ -27,11 +27,13 @@ import { StyleSheet, useWindowDimensions, View } from "react-native";
 import { HoldDragRow } from "../../components/ui/HoldDragRow";
 import { ListActionRow } from "../../components/ui/ListActionRow";
 import { ListRow } from "../../components/ui/ListRow";
+import { ListRowLayout } from "../../components/ui/ListRowLayout";
 import { environmentCatalog } from "../../connection/catalog";
 import { cn } from "../../lib/cn";
 import { RowAction } from "../../components/ui/RowActions";
 import { environmentSession } from "../../state/session";
 import { useAtomCommand } from "../../state/use-atom-command";
+import { useScaledTextRole } from "./appearance/useScaledTextRole";
 import { SettingsSection } from "./components/SettingsSection";
 
 type Place = RowPlace<{ readonly group: string; readonly id: string }>;
@@ -45,9 +47,8 @@ export function EnvironmentRoutesSection(props: {
   readonly onAdd: () => void;
 }) {
   const gt = useGT();
-  const m = useMessages();
   const { presentation, active } = props;
-  const { entry, refusedRouteIds } = presentation;
+  const { entry } = presentation;
   const { environmentId } = entry.target;
   const reorder = useAtomCommand(environmentCatalog.reorderRoutes, "route reorder");
   const registry = useContext(RegistryContext);
@@ -62,8 +63,10 @@ export function EnvironmentRoutesSection(props: {
   const order = shownPending ?? savedIds;
   const byId = new Map(saved.map((route) => [connectionRouteId(route.target), route]));
   const { fontScale } = useWindowDimensions();
-  const lines = fontScale >= 1.5 ? 46 : 24;
-  const rowHeight = Math.max(56, Math.ceil(lines * fontScale) + 32);
+  const body = useScaledTextRole("body");
+  const footnote = useScaledTextRole("footnote");
+  const lines = body.lineHeight + footnote.lineHeight * (fontScale >= 1.5 ? 2 : 1);
+  const rowHeight = Math.max(68, Math.ceil(lines * fontScale) + 26);
   const [drag, setDrag] = useState<{ readonly place: Place; readonly translation: number } | null>(
     null,
   );
@@ -113,17 +116,6 @@ export function EnvironmentRoutesSection(props: {
         if (route === undefined) return null;
         const place: Place = { row: { group: "routes", id }, index, count: order.length };
         const lifted = drag?.place.row.id === id;
-        const status = connectionRouteStatus(
-          route,
-          {
-            enabled: entry.enabled && usableIds.has(id),
-            connected: active !== null,
-            active,
-            refusedRouteIds,
-            failure: props.failure,
-          },
-          m,
-        );
         return (
           <HoldDragRow
             key={id}
@@ -143,14 +135,15 @@ export function EnvironmentRoutesSection(props: {
             <View className={cn("flex-1 justify-center bg-grouped-card", lifted && "shadow-md")}>
               <RouteRow
                 route={route}
-                status={status}
+                presentation={presentation}
+                failure={props.failure}
                 usable={usableIds.has(id)}
-                active={id === activeId}
+                active={active}
                 held={order.length > 1}
                 onPress={() => props.onOpen(id)}
               />
               <View
-                className="absolute bottom-0 left-4 right-0 bg-border-subtle"
+                className="absolute bottom-0 left-13 right-0 bg-border-subtle"
                 style={{ height: StyleSheet.hairlineWidth }}
               />
             </View>
@@ -164,34 +157,50 @@ export function EnvironmentRoutesSection(props: {
 
 const NO_LATENCY = Atom.make<ConnectionRouteLatency | null>(null);
 
-function RouteRow(props: {
+export function RouteRow(props: {
   readonly route: ConnectionRoute;
-  readonly status: ReturnType<typeof connectionRouteStatus>;
+  readonly presentation: EnvironmentPresentation;
+  readonly failure: SupervisorConnectionState["lastFailure"];
   readonly usable: boolean;
-  readonly active: boolean;
-  readonly held: boolean;
-  readonly onPress: () => void;
+  readonly active: ConnectionRoute | null;
+  readonly held?: boolean;
+  readonly onPress?: () => void;
 }) {
   const gt = useGT();
   const m = useMessages();
-  const { route, status, active, usable } = props;
+  const { route, presentation, usable } = props;
+  const active =
+    props.active !== null &&
+    connectionRouteId(props.active.target) === connectionRouteId(route.target);
+  const status = connectionRouteStatus(
+    route,
+    {
+      enabled: presentation.entry.enabled && usable,
+      connected: props.active !== null,
+      active: props.active,
+      refusedRouteIds: presentation.refusedRouteIds,
+      failure: props.failure,
+    },
+    m,
+  );
   const path = useAtomValue(environmentSession.relayRouteTransportAtom(route));
   const measured = useAtomValue(
     usable ? environmentSession.routeLatencyAtoms(route, active).latencyAtom : NO_LATENCY,
   );
   const kind = connectionRouteKind(route);
-  const state = active && relayPathIsDirect(path?.via) ? gt`Direct, encrypted` : status?.text;
-  const latency = usable ? connectionRouteLatencyLabel(measured, m) : null;
-  const detail = [state, latency].filter(Boolean).join(" · ");
-  return (
-    <ListRow
-      icon={kind === "vpn" ? { ios: "lock.shield", android: "lock" } : CONNECTION_ROUTE_ICONS[kind]}
-      label={connectionRouteLabelText(route, m)}
-      oneLine
-      held={props.held}
-      detail={detail}
-      detailTone={status?.tone ?? "muted"}
-      onPress={props.onPress}
-    />
+  const content = {
+    icon:
+      kind === "vpn"
+        ? ({ ios: "lock.shield", android: "lock" } as const)
+        : CONNECTION_ROUTE_ICONS[kind],
+    label: connectionRouteLabelText(route, m),
+    description: active && relayPathIsDirect(path?.via) ? gt`Direct, encrypted` : status?.text,
+    descriptionTone: status?.tone,
+    detail: usable ? connectionRouteLatencyLabel(measured, m) : undefined,
+  };
+  return props.onPress ? (
+    <ListRow {...content} oneLine held={props.held} onPress={props.onPress} />
+  ) : (
+    <ListRowLayout {...content} />
   );
 }
