@@ -6,7 +6,7 @@ The gateway sees the device token, installation, sender authorization, IP addres
 
 ## Deploy a gateway
 
-`push-deploy.yml` deploys staging and then production from `main` whenever a push touches `apps/web/cloudflare/push/`. Dispatch it from `main` to redeploy. Re-running an older run republishes that run's commit. A gateway change goes live on merge and has to keep serving builds that already shipped. Confirm its deploy run succeeded before releasing a host or app build that depends on it.
+[Push Gateway Deploy](../../.github/workflows/push-deploy.yml) deploys staging and then production when a push to `main` changes `apps/web/cloudflare/push/` or the workflow itself. The [release holds](./03_release.md#holds-and-signing-teams) and `[skip publish]` can suppress automatic deploys. Dispatch from `main` with an explicit target to redeploy one gateway. Re-running an older run republishes that run's commit. A gateway change goes live on merge and has to keep serving builds that already shipped. Confirm its deploy run succeeded before releasing a host or app build that depends on it.
 
 | Target     | Wrangler environment | Worker                  | iOS bundle ID and Android package |
 | ---------- | -------------------- | ----------------------- | --------------------------------- |
@@ -28,10 +28,15 @@ For staging, pass `--env ""` and check `push-staging.supaterm.com` and `supaterm
 
 Enrollment returns 503 for each platform until its credentials are configured. Run `vp dlx wrangler@4.147.0 secret put NAME --config "$config"` with the target's `--env` argument and supply each value through stdin. Keep each app ID, signing profile and provider project aligned.
 
-- For iOS, set `APNS_TEAM_ID`, `APNS_KEY_ID` and `APNS_KEY` (the entire PKCS#8 PEM for a key restricted to the selected topic). Both distribution profiles use the production APNs endpoint. Development-signed builds need a separate Worker on sandbox APNs.
-- To move the production app to another Apple team, set `APNS_HANDOVER=1` before the transfer. Apple's answer to the wrong team's key is not a verdict on the phone, so the Worker then retries rejected tokens instead of retiring phones. Create a key on the new team in advance. It must be team scoped, because a key can be restricted only to topics its team owns. Test it from outside the Worker: Apple answers `TopicDisallowed` until the transfer completes. Alerts sent before the switch are lost, so switch at once. Use `secret bulk` to replace `APNS_TEAM_ID`, `APNS_KEY_ID` and `APNS_KEY` and set `APNS_PORT=2197` in one call. To go back, restore the old values and set `APNS_PORT` to `null` in one call. Confirm delivery, then delete `APNS_HANDOVER`.
-- Once moved, keep `APNS_PORT=2197` on production and leave it unset on staging. Cloudflare reuses connections per port, and APNs answers 403 when unrelated keys share one.
-- For Android, set `FCM_SERVICE_ACCOUNT` to a service account JSON that can only send to the matching Firebase project, and enable the FCM HTTP v1 API.
+Preview and production builds both use production APNs. Set `APNS_TEAM_ID`, `APNS_KEY_ID` and `APNS_KEY` (the full PKCS#8 PEM) together for each gateway. Keep the connection pools separate. Reusing an APNs connection authenticated with another key can cause a 403 even with valid credentials.
+
+- Staging uses a topic-specific key for `com.supaterm.mobile.preview`. Leave `APNS_PORT` unset for port 443.
+- Production uses `APNS_PORT=2197` for `com.supaterm.mobile`.
+- Development builds have push disabled. Development-signed builds would need a separate gateway on sandbox APNs.
+
+After a key change, verify alerts and [Live Activity updates](#verify-ongoing-activity) over a fresh connection. Leave `APNS_HANDOVER` unset during normal operation. It makes the gateway retry token rejections during a transfer and prevents it from retiring invalid registrations.
+
+For Android, set `FCM_SERVICE_ACCOUNT` to a service account JSON that can only send to the matching Firebase project, and enable the FCM HTTP v1 API.
 
 Removing a platform's credentials disables its sends. Before enabling clients, confirm enrollment and delivery with a signed build of the selected app on each configured platform. Check the generic iOS fallback and background decryption, then revoke the sender and verify that new sends return 403.
 
