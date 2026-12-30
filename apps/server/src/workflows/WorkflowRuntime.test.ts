@@ -715,11 +715,12 @@ it.effect("with no engine up, a change still keeps a version a waiting run needs
       yield* waitForProblem(workflows, (text) => text?.includes("engine did not start") === true);
       yield* fileSystem.writeFileString(at("hold.ts"), greet("bye").replace('"greet"', '"bye"'));
       yield* Queue.offer(changed, { _tag: "Update", path: at("hold.ts") });
-      failing = false;
       yield* waitForProblem(
         workflows,
         (text) => text?.includes("hold@1 is no longer defined") === true,
       );
+      failing = false;
+      yield* workflows.waitFor(held.runId, (run) => run.status === "waiting");
       yield* workflows.signal({ runId: held.runId, wait: "go" }, "go on", { id: "s1" });
       assert.equal(
         (yield* workflows.waitFor(held.runId, (run) => run.status === "completed")).result,
