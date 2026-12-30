@@ -61,6 +61,8 @@ The Mac signing identity changed in Supaterm 27.1.8. If you granted the backgrou
 
 If you update on the Mac itself and restart the service, it loses access right away. If you postpone the restart or update remotely from the app, access can keep working until the service restarts or the Mac reboots. Grant access again before restarting, even if you didn't see a warning on an older installation.
 
+Wait until no agent or terminal on that Mac needs access to protected folders. The service loses access while its entry is missing.
+
 1. Open **System Settings → Privacy & Security → Full Disk Access**.
 2. Select the old `supaterm` entry, click **−**, and confirm removal. Skip this step if there's no entry.
 3. In a terminal on that Mac, run this command and copy the path it prints.
@@ -69,7 +71,7 @@ If you update on the Mac itself and restart the service, it loses access right a
    plutil -extract ProgramArguments.0 raw ~/Library/LaunchAgents/com.supaterm.desktop.service.plist
    ```
 
-4. In **Full Disk Access**, click **+**. Press **Command-Shift-G** in the file picker, paste the path, and press **Return**. Add `supaterm` and allow access.
+4. In **Full Disk Access**, click **+**. Press **Command-Shift-G** in the file picker, paste the path, and press **Return**. Add `supaterm`. macOS may warn that the command-line program can bypass system protections. Read and acknowledge each risk, scroll down if needed, turn on access, and authenticate when prompted.
 
 If the service hasn't restarted since the update, wait for running turns and terminals to finish, then run `supaterm service restart` on the Mac. If it already restarted, retry the command that failed. You don't need to restart it again.
 
