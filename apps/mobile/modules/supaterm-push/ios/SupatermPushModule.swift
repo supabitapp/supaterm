@@ -48,6 +48,15 @@ public final class SupatermPushModule: Module {
   public func definition() -> ModuleDefinition {
     Name("SupatermPush")
     Events("onChallenge", "onActivityToken")
+    AsyncFunction("configurePushDiagnostics") { (enabled: Bool) throws in
+      try PushDiagnostics.configure(enabled)
+    }
+    AsyncFunction("clearPushDiagnostics") { () throws in
+      try PushDiagnostics.clear()
+    }
+    AsyncFunction("pushDiagnostics") { () throws -> [[String: Any]] in
+      try PushDiagnostics.entries().map { ["at": $0.at.timeIntervalSince1970 * 1000, "reason": $0.reason.rawValue] }
+    }
     AsyncFunction("setActivityPreview") { (id: String, preview: String?) async throws in
       try await PushActivities.shared.setPreview(id, preview: preview)
     }
@@ -71,7 +80,7 @@ public final class SupatermPushModule: Module {
         guard let saved = try? PushRecipient.lookup(payload.keyId) else { return ["keyId": payload.keyId] }
         recipient = saved
       }
-      guard let push = PushEnvelope(payload, purpose: .tap, recipient: recipient),
+      guard let push = try? PushEnvelope(opening: payload, purpose: .tap, recipient: recipient),
             let environment = push.metadata["environmentId"], let thread = push.alert.threadId else { return nil }
       let shown = await MainActor.run { SupatermPushSubscriber.visibleThreads[[environment, thread]] != nil }
       let visible = push.alert.kind != "batch" && shown

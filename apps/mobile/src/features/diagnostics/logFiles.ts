@@ -1,3 +1,4 @@
+import push from "@supaterm/mobile-push";
 import * as Application from "expo-application";
 import { Directory, File, Paths } from "expo-file-system";
 import { shareAsync } from "expo-sharing";
@@ -13,6 +14,7 @@ const folder = new Directory(Paths.cache, "diagnostic-logs");
 const exportsFolder = new Directory(Paths.cache, "diagnostic-exports");
 const listeners = new Set<() => void>();
 type LogSize = number | "loading" | "failed";
+let fallbackText = "";
 let bytes: LogSize = "loading";
 let expiresAt = 0;
 let exportExpiresAt = 0;
@@ -55,7 +57,7 @@ function segments() {
 function prune(now: number, reserve = 0) {
   if (now >= exportExpiresAt && exportsFolder.exists) exportsFolder.delete();
   const files = segments();
-  let size = files.reduce((sum, file) => sum + file.size, 0);
+  let size = files.reduce((sum, file) => sum + file.size, fallbackText.length);
   while (
     files.length &&
     (Number.parseInt(files[0]!.name, 10) <= now - WEEK_MS || size + reserve > LOG_BUDGET)
@@ -69,8 +71,19 @@ function prune(now: number, reserve = 0) {
   return files;
 }
 
+async function refreshFallbacks() {
+  const fallbacks = (await push?.pushDiagnostics?.()) ?? [];
+  fallbackText = fallbacks
+    .map(
+      ({ at, reason }) =>
+        `${new Date(at).toISOString()} WARN push.fallback ${JSON.stringify({ reason })}\n`,
+    )
+    .join("");
+}
+
 export function refreshLogs() {
   return serialized(async () => {
+    await refreshFallbacks();
     active = prune(Date.now()).at(-1);
   });
 }
@@ -109,6 +122,8 @@ export function writeLogs(records: readonly LogRecord[]) {
 
 export function clearLogs() {
   return serialized(async () => {
+    await push?.clearPushDiagnostics?.();
+    fallbackText = "";
     if (folder.exists) folder.delete();
     if (exportsFolder.exists) exportsFolder.delete();
     active = undefined;
@@ -118,8 +133,9 @@ export function clearLogs() {
 
 export async function exportLogs(settings: LogSettings) {
   const report = await serialized(async () => {
+    await refreshFallbacks();
     const files = prune(Date.now());
-    if (!files.length) return undefined;
+    if (!files.length && !fallbackText) return undefined;
     if (exportsFolder.exists) exportsFolder.delete();
     exportsFolder.create({ intermediates: true });
     const report = new File(exportsFolder, `Supaterm-logs-${Date.now()}.txt`);
@@ -133,6 +149,7 @@ export async function exportLogs(settings: LogSettings) {
     };
     await report.write(`Supaterm diagnostic logs ${JSON.stringify(context)}\n`);
     for (const file of files) await report.write(await file.text(), { append: true });
+    if (fallbackText) await report.write(fallbackText, { append: true });
     exportExpiresAt = expiresAt;
     return report;
   });

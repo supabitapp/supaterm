@@ -86,12 +86,16 @@ struct PushRecipient: Codable {
 }
 
 extension PushRecipient {
-  static func query(_ id: String) throws -> [String: Any] {
+  static func query(_ id: String?, service: String = PushRecipient.service) throws -> [String: Any] {
     guard let group = Bundle.main.infoDictionary?["SupatermPushKeychainGroup"] as? String,
           !group.contains("$(") else { throw CocoaError(.featureUnsupported) }
-    return [kSecClass as String: kSecClassGenericPassword,
-            kSecAttrService as String: service,
-            kSecAttrAccount as String: id, kSecAttrAccessGroup as String: group]
+    var query: [String: Any] = [
+      kSecClass as String: kSecClassGenericPassword,
+      kSecAttrService as String: service,
+      kSecAttrAccessGroup as String: group
+    ]
+    query[kSecAttrAccount as String] = id
+    return query
   }
 
   func save(_ id: String) throws {
@@ -116,10 +120,16 @@ extension PushRecipient {
     var attributes = try query(id)
     attributes[kSecReturnData as String] = true
     var item: CFTypeRef?
-    guard SecItemCopyMatching(attributes as CFDictionary, &item) == errSecSuccess,
-          let data = item as? Data else { throw CocoaError(.fileReadNoPermission) }
+    let status = SecItemCopyMatching(attributes as CFDictionary, &item)
+    if status == errSecItemNotFound { throw PushFailure.missingKey }
+    guard status == errSecSuccess,
+          let data = item as? Data else { throw PushFailure.keychain }
     return try JSONDecoder().decode(Self.self, from: data)
   }
+}
+
+enum PushFailure: String, Error, Codable {
+  case payload, missingKey, keychain, recipient, authentication, decode, version, expired, kind, label, content, timeout
 }
 
 struct PushEnvelope {
@@ -187,18 +197,36 @@ struct PushEnvelope {
   }
 
   init?(_ info: [AnyHashable: Any], purpose: Purpose = .display, lookup: (String) throws -> PushRecipient = PushRecipient.lookup) {
-    guard let payload = Payload(info, purpose: purpose),
-          let recipient = try? lookup(payload.keyId) else { return nil }
-    self.init(payload, purpose: purpose, recipient: recipient)
+    try? self.init(opening: info, purpose: purpose, lookup: lookup)
   }
 
-  init?(_ payload: Payload, purpose: Purpose, recipient: PushRecipient) {
+  init(opening info: [AnyHashable: Any], purpose: Purpose = .display,
+       lookup: (String) throws -> PushRecipient = PushRecipient.lookup) throws {
+    guard let payload = Payload(info, purpose: purpose) else { throw PushFailure.payload }
+    let recipient: PushRecipient
+    do {
+      recipient = try lookup(payload.keyId)
+    } catch let failure as PushFailure {
+      throw failure
+    } catch is DecodingError {
+      throw PushFailure.recipient
+    } catch {
+      throw PushFailure.keychain
+    }
+    try self.init(opening: payload, purpose: purpose, recipient: recipient)
+  }
+
+  init(opening payload: Payload, purpose: Purpose, recipient: PushRecipient) throws {
     guard let box = try? AES.GCM.SealedBox(combined: payload.ciphertext.dropFirst(16)),
           let data = try? AES.GCM.open(
             box, using: SymmetricKey(data: recipient.key), authenticating: Data((purpose.prefix + payload.eventId).utf8)
-          ),
-          let decoded = purpose.decode(data),
-          decoded.version == 1, purpose.accepts(decoded) else { return nil }
+          ) else { throw PushFailure.authentication }
+    guard let decoded = purpose.decode(data) else { throw PushFailure.decode }
+    guard decoded.version == 1 else { throw PushFailure.version }
+    guard purpose.accepts(decoded) else {
+      if decoded.expiresAt <= Int(Date().timeIntervalSince1970) { throw PushFailure.expired }
+      throw PushFailure.kind
+    }
     alert = decoded
     metadata = recipient.metadata
   }
