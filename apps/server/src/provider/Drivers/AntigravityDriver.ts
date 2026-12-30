@@ -844,9 +844,11 @@ export const AntigravityDriver: ProviderDriver<
       );
       const { makeAntigravityAcpRuntime, spawnAcpAgent } = yield* loadAcpSupport;
       let sharedLogFile: string | undefined;
-      const mcpServers = (runtimeInput.httpMcpServers ?? []).filter(
-        (server) => !profileMcpNames.includes(String(server.name)),
-      );
+      const sessionServers = (servers: ReadonlyArray<McpServer> = []) =>
+        servers.filter((server) => !profileMcpNames.includes(String(server.name)));
+      const httpServers = sessionServers(runtimeInput.httpMcpServers);
+      const fallbackServers = sessionServers(runtimeInput.mcpServers);
+      const mcpServers = httpServers.length > 0 ? httpServers : fallbackServers;
       const shared =
         options?.shareProcess === true &&
         antigravitySharesProcess({
@@ -858,12 +860,17 @@ export const AntigravityDriver: ProviderDriver<
         })
           ? splitSessionEnvironment(spawn.env ?? {}, processEnvironment)
           : undefined;
-      const runtime = yield* makeAntigravityAcpRuntime({
+      const runtimeOptions = {
         ...runtimeInput,
         authMethod: auth.authMethod,
         childProcessSpawner: spawner,
         spawn,
         profileMcpNames,
+      };
+      const scope = yield* Scope.Scope;
+      const sharedScope = shared === undefined ? undefined : yield* Scope.fork(scope);
+      let runtime = yield* makeAntigravityAcpRuntime({
+        ...runtimeOptions,
         ...(shared === undefined
           ? {}
           : {
@@ -892,7 +899,16 @@ export const AntigravityDriver: ProviderDriver<
                   }),
                 ),
             }),
-      });
+      }).pipe(Scope.provide(sharedScope ?? scope));
+      if (
+        sharedScope !== undefined &&
+        fallbackServers.some((server) => "command" in server) &&
+        (yield* runtime.initialize()).agentCapabilities?.mcpCapabilities?.http !== true
+      ) {
+        yield* Scope.close(sharedScope, Exit.void);
+        sharedLogFile = undefined;
+        runtime = yield* makeAntigravityAcpRuntime(runtimeOptions);
+      }
       const startCompatible = Effect.fn("AntigravityDriver.startCompatible")(function* () {
         // A launcher can select a different runtime based on the thread's environment.
         const observeVersion = executable.version === null && threadEnvironment === undefined;

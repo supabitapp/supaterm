@@ -422,7 +422,9 @@ const makeHarness = Effect.fn("makeAntigravityDriverHarness")(function* (
     for (const launch of launches) {
       yield* launch.handle.exitCode.pipe(Effect.ignore);
       expect(yield* launch.handle.isRunning).toBe(false);
-      if (launch.cwd) expect(yield* fs.exists(launch.cwd)).toBe(false);
+      if (launch.cwd && launch.cwd !== profileDirectory) {
+        expect(yield* fs.exists(launch.cwd)).toBe(false);
+      }
     }
   });
   return {
@@ -689,12 +691,18 @@ it.layer(layerTest)("AntigravityDriver", (it) => {
       }),
   );
 
-  it.effect.skipIf(windowsHost)(
-    "gives a thread session its own Supaterm thread and MCP fallback environment",
-    () =>
+  it.effect.each([
+    { http: false, sharing: true },
+    { http: true, sharing: true },
+    { http: true, sharing: false },
+  ])(
+    "keeps MCP commands private with HTTP support $http and process sharing $sharing",
+    ({ http, sharing }) =>
       Effect.gen(function* () {
         const h = yield* makeHarness({
           environment: [
+            { name: "SUPATERM_ACP_MCP_HTTP", value: http ? "1" : "0" },
+            { name: "SUPATERM_ANTIGRAVITY_SHARED_PROCESS", value: sharing ? "1" : "0" },
             { name: "SUPATERM_THREAD_ID", value: "thread-antigravity-ambient" },
             { name: "SUPATERM_ACP_MCP_ENDPOINT", value: "http://127.0.0.1:9/ambient" },
             { name: "SUPATERM_ACP_MCP_AUTHORIZATION", value: "Bearer ambient-token" },
@@ -703,6 +711,8 @@ it.layer(layerTest)("AntigravityDriver", (it) => {
           ],
         });
         yield* h.refresh();
+        h.controls.selected = { ...h.first, version: "1.6.1" };
+        const requestsBefore = (yield* h.readRequests).length;
         const endpoint = "http://127.0.0.1:43126/mcp";
         const threadId = ThreadId.make("thread-antigravity-process-environment");
         yield* (yield* McpProviderSessions.McpProviderSessions).set({
@@ -738,19 +748,35 @@ it.layer(layerTest)("AntigravityDriver", (it) => {
           }),
         );
 
-        // Gemini Enterprise can strip the native MCP servers, and the documented `acp-mcp-call`
-        // fallback reads these from the shell.
         const agentLaunches = h.launches.filter(
           (launch) => launch.command === h.first.executablePath,
         );
-        expect(agentLaunches).toHaveLength(2);
-        expect(agentLaunches[1]?.environment).toMatchObject({
-          SUPATERM_THREAD_ID: threadId,
-          SUPATERM_ACP_MCP_ENDPOINT: endpoint,
-          SUPATERM_ACP_MCP_AUTHORIZATION: "Bearer antigravity-thread-token",
-          SUPATERM_ACP_MCP_NODE: process.execPath,
-          SUPATERM_ACP_MCP_ENTRYPOINT: entrypoint,
-        });
+        expect(agentLaunches).toHaveLength(sharing && !http ? 3 : 2);
+        if (sharing) {
+          expect(agentLaunches[1]?.cwd).toBe(h.profileDirectory);
+          expect(agentLaunches[1]?.environment.SUPATERM_THREAD_ID).toBeUndefined();
+        }
+        const requests = (yield* h.readRequests).slice(requestsBefore);
+        expect(
+          requests
+            .filter(({ method }) => method === "session/new")
+            .map(({ params }) => params?.mcpServers),
+        ).toEqual([
+          [
+            http
+              ? expect.objectContaining({ type: "http", url: endpoint })
+              : expect.objectContaining({ command: expect.any(String) }),
+          ],
+        ]);
+        if (!sharing || !http) {
+          expect(agentLaunches.at(-1)?.environment).toMatchObject({
+            SUPATERM_THREAD_ID: threadId,
+            SUPATERM_ACP_MCP_ENDPOINT: endpoint,
+            SUPATERM_ACP_MCP_AUTHORIZATION: "Bearer antigravity-thread-token",
+            SUPATERM_ACP_MCP_NODE: process.execPath,
+            SUPATERM_ACP_MCP_ENTRYPOINT: entrypoint,
+          });
+        }
         // Model refresh and sign-in launches are not part of a thread.
         expect(agentLaunches[0]?.environment).toMatchObject({
           SUPATERM_THREAD_ID: "thread-antigravity-ambient",
@@ -761,6 +787,7 @@ it.layer(layerTest)("AntigravityDriver", (it) => {
         });
         yield* h.assertClosed;
       }),
+    { skip: windowsHost },
   );
 
   it.effect.skipIf(windowsHost)(

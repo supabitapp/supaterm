@@ -2357,10 +2357,10 @@ export const make = Effect.fn("AcpSessionRuntime.make")(function* (
     return yield* effect;
   });
 
-  const sessionMcpServers = (
+  const sessionSetupFields = Effect.fnUntraced(function* (
     initializeResult: EffectAcpSchema.InitializeResponse,
     activationOptions?: AcpSessionActivationOptions,
-  ): ReadonlyArray<EffectAcpSchema.McpServer> => {
+  ) {
     const mcpCapabilities = initializeResult.agentCapabilities?.mcpCapabilities;
     const acpServers = activationOptions?.acpMcpServers ?? options.acpMcpServers ?? [];
     const httpServers = activationOptions?.httpMcpServers ?? options.httpMcpServers ?? [];
@@ -2370,12 +2370,15 @@ export const make = Effect.fn("AcpSessionRuntime.make")(function* (
         : mcpCapabilities?.http === true && httpServers.length > 0
           ? httpServers
           : (activationOptions?.mcpServers ?? options.mcpServers ?? []);
-    return acceptsHttpMcpServers(initializeResult, options.acceptsUnadvertisedHttpMcp)
+    const mcpServers = acceptsHttpMcpServers(initializeResult, options.acceptsUnadvertisedHttpMcp)
       ? selected
       : selected.filter((server) => !("type" in server) || server.type !== "http");
-  };
-
-  const sessionSetupFields = (initializeResult: EffectAcpSchema.InitializeResponse) => {
+    if (options.connect !== undefined && mcpServers.some((server) => "command" in server)) {
+      return yield* new EffectAcpErrors.AcpTransportError({
+        detail: "MCP commands require a private ACP process.",
+        cause: undefined,
+      });
+    }
     const meta = options.sessionMeta?.(initializeResult);
     const additionalDirectories = [
       ...(options.additionalDirectories ?? []),
@@ -2384,10 +2387,12 @@ export const make = Effect.fn("AcpSessionRuntime.make")(function* (
         : (options.extraRoots ?? [])),
     ];
     return {
+      cwd: options.cwd,
+      mcpServers,
       ...(additionalDirectories.length > 0 ? { additionalDirectories } : {}),
       ...(meta == null ? {} : { _meta: meta }),
     };
-  };
+  });
 
   const startOnce = Effect.gen(function* () {
     const initializeResult = yield* initialize;
@@ -2448,7 +2453,7 @@ export const make = Effect.fn("AcpSessionRuntime.make")(function* (
         | EffectAcpSchema.LoadSessionResponse
         | EffectAcpSchema.NewSessionResponse
         | EffectAcpSchema.ResumeSessionResponse;
-      const additionalDirectories = sessionSetupFields(initializeResult);
+      const fields = yield* sessionSetupFields(initializeResult);
       if (options.resumeSessionId) {
         sessionId = options.resumeSessionId;
         if (
@@ -2457,17 +2462,13 @@ export const make = Effect.fn("AcpSessionRuntime.make")(function* (
         ) {
           const loadPayload = {
             sessionId,
-            cwd: options.cwd,
-            ...additionalDirectories,
-            mcpServers: sessionMcpServers(initializeResult),
+            ...fields,
           } satisfies EffectAcpSchema.LoadSessionRequest;
           sessionSetupResult = yield* runLoadSessionWithReplayIdle(loadPayload, initializeResult);
         } else if (initializeResult.agentCapabilities?.sessionCapabilities?.resume != null) {
           const resumePayload = {
             sessionId,
-            cwd: options.cwd,
-            ...additionalDirectories,
-            mcpServers: sessionMcpServers(initializeResult),
+            ...fields,
           } satisfies EffectAcpSchema.ResumeSessionRequest;
           sessionSetupResult = yield* runLoggedRequest(
             "session/resume",
@@ -2482,11 +2483,7 @@ export const make = Effect.fn("AcpSessionRuntime.make")(function* (
           });
         }
       } else {
-        const createPayload = {
-          cwd: options.cwd,
-          mcpServers: sessionMcpServers(initializeResult),
-          ...additionalDirectories,
-        } satisfies EffectAcpSchema.NewSessionRequest;
+        const createPayload = fields satisfies EffectAcpSchema.NewSessionRequest;
         const created = yield* runLoggedRequest(
           "session/new",
           createPayload,
@@ -2579,6 +2576,14 @@ export const make = Effect.fn("AcpSessionRuntime.make")(function* (
       }
     });
     return yield* effect;
+  });
+
+  const prepareSession = Effect.fnUntraced(function* (
+    activationOptions?: AcpSessionActivationOptions,
+  ) {
+    const { initializeResult } = yield* start;
+    const fields = yield* sessionSetupFields(initializeResult, activationOptions);
+    return { initializeResult, fields };
   });
 
   const drainEvents = Effect.gen(function* () {
@@ -2744,45 +2749,32 @@ export const make = Effect.fn("AcpSessionRuntime.make")(function* (
     getConfigOptions: SubscriptionRef.get(configOptionsRef),
     configOptionChanges: SubscriptionRef.changes(configOptionsRef),
     newSession: (activationOptions) =>
-      start.pipe(
+      prepareSession(activationOptions).pipe(
         Effect.tap(() => cancelLateSessionLoad),
-        Effect.flatMap((started) => {
-          const requestPayload = {
-            cwd: options.cwd,
-            ...sessionSetupFields(started.initializeResult),
-            mcpServers: sessionMcpServers(started.initializeResult, activationOptions),
-          } satisfies EffectAcpSchema.NewSessionRequest;
-          return runLoggedRequest(
-            "session/new",
-            requestPayload,
-            acp.agent.createSession(requestPayload),
-          );
+        Effect.flatMap(({ fields }) => {
+          return runLoggedRequest("session/new", fields, acp.agent.createSession(fields));
         }),
         Effect.flatMap((response) => adoptSession(response.sessionId, response)),
       ),
     loadSession: (sessionId, activationOptions) =>
-      start.pipe(
-        Effect.flatMap((started) => {
+      prepareSession(activationOptions).pipe(
+        Effect.flatMap(({ fields, initializeResult }) => {
           const requestPayload = {
             sessionId,
-            cwd: options.cwd,
-            ...sessionSetupFields(started.initializeResult),
-            mcpServers: sessionMcpServers(started.initializeResult, activationOptions),
+            ...fields,
           } satisfies EffectAcpSchema.LoadSessionRequest;
-          return runLoadSessionWithReplayIdle(requestPayload, started.initializeResult);
+          return runLoadSessionWithReplayIdle(requestPayload, initializeResult);
         }),
         Effect.flatMap((response) => adoptSession(sessionId, response)),
         Effect.tap((started) => followLateSessionLoad(started)),
       ),
     resumeSession: (sessionId, activationOptions) =>
-      start.pipe(
+      prepareSession(activationOptions).pipe(
         Effect.tap(() => cancelLateSessionLoad),
-        Effect.flatMap((started) => {
+        Effect.flatMap(({ fields }) => {
           const requestPayload = {
             sessionId,
-            cwd: options.cwd,
-            ...sessionSetupFields(started.initializeResult),
-            mcpServers: sessionMcpServers(started.initializeResult, activationOptions),
+            ...fields,
           } satisfies EffectAcpSchema.ResumeSessionRequest;
           return runLoggedRequest(
             "session/resume",
@@ -2793,14 +2785,12 @@ export const make = Effect.fn("AcpSessionRuntime.make")(function* (
         Effect.flatMap((response) => adoptSession(sessionId, response)),
       ),
     forkSession: (sessionId, activationOptions, meta) =>
-      start.pipe(
+      prepareSession(activationOptions).pipe(
         Effect.tap(() => cancelLateSessionLoad),
-        Effect.flatMap((started) => {
+        Effect.flatMap(({ fields }) => {
           const requestPayload = {
             sessionId,
-            cwd: options.cwd,
-            ...sessionSetupFields(started.initializeResult),
-            mcpServers: sessionMcpServers(started.initializeResult, activationOptions),
+            ...fields,
             ...(meta === undefined ? {} : { _meta: meta }),
           } satisfies EffectAcpSchema.ForkSessionRequest;
           return runLoggedRequest(

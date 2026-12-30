@@ -24,6 +24,7 @@ import {
   buildAntigravityPrompt,
   makeAntigravityAcpRuntime,
   readAntigravityProfileMcpNames,
+  spawnAcpAgent,
 } from "./AntigravityAcpSupport.ts";
 
 const modelConfig = {
@@ -692,6 +693,31 @@ describe("readAntigravityProfileMcpNames", () => {
       yield* addPlugin("nomanifest");
 
       expect(yield* readAntigravityProfileMcpNames(profile)).toEqual(["on_srv"]);
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+  );
+
+  it.effect("rejects MCP commands added after a shared session starts", () =>
+    Effect.gen(function* () {
+      const childProcessSpawner = yield* ChildProcessSpawner.ChildProcessSpawner;
+      const path = yield* Path.Path;
+      const cwd = yield* (yield* FileSystem.FileSystem).makeTempDirectoryScoped();
+      const agent = yield* path.fromFileUrl(
+        new URL("../../../scripts/acp-mock-agent.ts", import.meta.url),
+      );
+      const spawn = { command: process.execPath, args: [agent], cwd };
+      const runtime = yield* makeAntigravityAcpRuntime({
+        cwd,
+        childProcessSpawner,
+        spawn,
+        connect: spawnAcpAgent(spawn, { shared: true }).pipe(
+          Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, childProcessSpawner),
+        ),
+      });
+      yield* runtime.start();
+      const options = { mcpServers: [{ name: "tools", command: "node", args: [], env: [] }] };
+      expect(yield* runtime.newSession(options).pipe(Effect.flip)).toMatchObject({
+        detail: "MCP commands require a private ACP process.",
+      });
     }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
   );
 
