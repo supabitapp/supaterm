@@ -62,16 +62,7 @@ export function LinkedEnvironmentsSections() {
           <View key={source.environmentId}>
             {index > 0 ? <ListRowSeparator /> : null}
             {outgoing.state === "loaded" ? (
-              <LinkedEnvironmentGroup source={source}>
-                {outgoing.links.map((link) => (
-                  <LinkedEnvironmentRow
-                    key={link.environmentId}
-                    source={source}
-                    link={link}
-                    label={labels.get(link.environmentId) ?? link.label}
-                  />
-                ))}
-              </LinkedEnvironmentGroup>
+              <LinkedEnvironmentGroup source={source} links={outgoing.links} labels={labels} />
             ) : outgoing.state === "unknown" ? (
               <Text textRole="footnote" className="px-4 py-3 text-foreground-secondary">
                 {gt`This app may not read the links ${{ label: source.label }} holds.`}
@@ -105,11 +96,17 @@ export function LinkedEnvironmentsSections() {
 
 function LinkedEnvironmentGroup({
   source,
-  children,
+  links,
+  labels,
 }: {
-  readonly source: Pick<EnvironmentPresentation, "label" | "serverConfig">;
-  readonly children: React.ReactNode;
+  readonly source: Pick<EnvironmentPresentation, "environmentId" | "label" | "serverConfig">;
+  readonly links: readonly PeerLinkSummary[];
+  readonly labels: ReturnType<typeof usePeerLinkLists>["labels"];
 }) {
+  const gt = useGT();
+  const canChange = useAtomValue(
+    peerLinkEnvironment.setAutomaticMoves.permissionAtom(source.environmentId),
+  );
   return (
     <View className="pt-3 pb-1.5">
       <View className="flex-row items-center gap-2 px-4 pb-1">
@@ -125,13 +122,34 @@ function LinkedEnvironmentGroup({
             type="monochrome"
           />
         </View>
-        <Text accessibilityRole="header" textRole="body" className="flex-1 font-supaterm-semibold">
+        <Text
+          accessibilityRole="header"
+          textRole="footnote"
+          className="flex-1 font-supaterm-semibold"
+        >
           <T>
             Agents on <Var>{source.label}</Var>
           </T>
         </Text>
+        {canChange && links.some(canConfigureAutomaticMoves) ? (
+          <Text
+            textRole="caption"
+            className="mr-2 w-28 text-center text-foreground-muted"
+            lineBreakStrategyIOS="push-out"
+          >
+            {gt`Automatic thread moves`}
+          </Text>
+        ) : null}
       </View>
-      {children}
+      {links.map((link) => (
+        <LinkedEnvironmentRow
+          key={link.environmentId}
+          source={source}
+          link={link}
+          canChange={canChange && canConfigureAutomaticMoves(link)}
+          label={labels.get(link.environmentId) ?? link.label}
+        />
+      ))}
     </View>
   );
 }
@@ -139,6 +157,7 @@ function LinkedEnvironmentGroup({
 function LinkedEnvironmentRow(props: {
   readonly source: Pick<EnvironmentPresentation, "environmentId" | "label">;
   readonly link: PeerLinkSummary;
+  readonly canChange: boolean;
   readonly label: string;
 }) {
   const messages = useMessages();
@@ -148,9 +167,6 @@ function LinkedEnvironmentRow(props: {
   const gt = useGT();
   const unlink = useAtomCommand(peerLinkEnvironment.unlink, { label: "unlink environment" });
   const update = useAtomCommand(peerLinkEnvironment.setAutomaticMoves);
-  const canChange = useAtomValue(
-    peerLinkEnvironment.setAutomaticMoves.permissionAtom(environmentId),
-  );
   const [busy, setBusy] = useState(false);
   const [saving, setSaving] = useState(false);
   const automatic = link.automaticThreadMoves === true;
@@ -201,7 +217,7 @@ function LinkedEnvironmentRow(props: {
   const forgetLabel = gt({ context: "verb, removes a linked environment" })`Forget`;
   return (
     <View className="py-1">
-      <View className="flex-row items-center gap-2 pl-4 pr-1">
+      <View className="flex-row items-center pl-4">
         <View
           className="min-w-0 flex-1 flex-row items-start gap-2"
           accessible
@@ -246,13 +262,31 @@ function LinkedEnvironmentRow(props: {
             onPress={() => Dialog.alert(label, diagnostics)}
           />
         ) : null}
+        {props.canChange ? (
+          <Pressable
+            accessibilityRole="switch"
+            accessibilityLabel={gt`Allow automatic thread moves from ${{ from: source.label }} to ${{ to: label }}`}
+            accessibilityState={{ checked: automatic, disabled: saving || busy }}
+            disabled={saving || busy}
+            onPress={change}
+            className="min-h-[48px] w-16 items-center justify-center active:opacity-70"
+          >
+            <View
+              pointerEvents="none"
+              accessibilityElementsHidden
+              importantForAccessibility="no-hide-descendants"
+            >
+              <ThemedSwitch disabled={saving || busy} value={automatic} />
+            </View>
+          </Pressable>
+        ) : null}
         {canUnlink ? (
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={gt`Forget link from ${{ source: source.label }} to ${{ target: label }}`}
             accessibilityState={{ busy, disabled: busy }}
             disabled={busy}
-            className="min-h-[48px] min-w-[48px] max-w-[40%] items-center justify-center px-3 active:opacity-60"
+            className="size-[48px] items-center justify-center active:opacity-60"
             onPress={() =>
               Dialog.confirm({
                 title: gt`Forget ${{ label }}?`,
@@ -263,45 +297,19 @@ function LinkedEnvironmentRow(props: {
               })
             }
           >
-            <Text
-              textRole="footnote"
-              className={
-                busy
-                  ? "font-supaterm-medium opacity-0"
-                  : "font-supaterm-medium text-foreground-secondary"
-              }
-            >
-              {forgetLabel}
-            </Text>
             {busy ? (
-              <View className="absolute">
-                <AppActivityIndicator colorClassName="accent-icon-muted" />
-              </View>
-            ) : null}
+              <AppActivityIndicator colorClassName="accent-icon-muted" />
+            ) : (
+              <SymbolView
+                name="xmark.circle"
+                size={19}
+                tintColorClassName="accent-icon-muted"
+                type="monochrome"
+              />
+            )}
           </Pressable>
         ) : null}
       </View>
-      {canChange && canConfigureAutomaticMoves(link) ? (
-        <Pressable
-          accessibilityRole="switch"
-          accessibilityLabel={gt`Allow automatic thread moves from ${{ from: source.label }} to ${{ to: label }}`}
-          accessibilityState={{ checked: automatic, disabled: saving || busy }}
-          disabled={saving || busy}
-          onPress={change}
-          className="min-h-[48px] flex-row items-center gap-3 py-2 pl-11 pr-4 active:opacity-70"
-        >
-          <Text textRole="body" className="flex-1">
-            {gt`Automatic thread moves`}
-          </Text>
-          <View
-            pointerEvents="none"
-            accessibilityElementsHidden
-            importantForAccessibility="no-hide-descendants"
-          >
-            <ThemedSwitch disabled={saving || busy} value={automatic} />
-          </View>
-        </Pressable>
-      ) : null}
       {!inline ? (
         <View className="gap-0.5 pl-11 pr-4 pt-0.5">
           <View
