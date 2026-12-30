@@ -95,6 +95,32 @@ class IrohPipeTest {
   }
 
   @Test
+  fun `background suspension waits for the last download on this transport`() {
+    val session = pipe.start()
+    pipe.downloadChanged(session, true)
+    pipe.downloadChanged(session, true)
+    pipe.suspend(afterDownloads = true)
+    pipe.downloadChanged(session, false)
+    assertTrue(pipe.send(session, "still downloading"))
+    pipe.downloadChanged(session, false)
+    assertEquals(listOf(session), exits)
+    assertEquals(0, pipe.start())
+  }
+
+  @Test
+  fun `returning to the foreground cancels pending suspension but teardown is unconditional`() {
+    val session = pipe.start()
+    pipe.downloadChanged(session, true)
+    pipe.suspend(afterDownloads = true)
+    pipe.resume()
+    pipe.downloadChanged(session, false)
+    assertTrue(pipe.send(session, "foreground"))
+    pipe.downloadChanged(session, true)
+    pipe.suspend()
+    assertEquals(listOf(session), exits)
+  }
+
+  @Test
   fun `a library that cannot start leaves the pipe ready for the next attempt`() {
     library.refuses = true
     assertEquals(0, pipe.start())

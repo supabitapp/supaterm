@@ -322,7 +322,15 @@ export async function downloadAttachmentForPreview(input: {
         await cached.file.write(Uint8Array.from(bytes));
       }
     } else {
-      await File.downloadFileAsync(input.url, cached.file, { signal: input.signal });
+      const releaseRelay =
+        input.background && Platform.OS === "android"
+          ? (await import("./irohClient")).beginIrohDownload(input.url)
+          : undefined;
+      try {
+        await File.downloadFileAsync(input.url, cached.file, { signal: input.signal });
+      } finally {
+        releaseRelay?.();
+      }
     }
     if (input.signal.aborted) {
       preview.dispose();

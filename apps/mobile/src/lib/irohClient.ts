@@ -30,10 +30,23 @@ export interface IrohNativeModule {
   start(): number;
   send(session: number, command: string): boolean;
   stop(session: number): void;
+  downloadChanged?(session: number, started: boolean): void;
 }
 
-let activeSession: number | undefined;
-export const currentIrohSession = () => activeSession;
+let activeSession:
+  | { id: number; native: IrohNativeModule; doorways: ReadonlyMap<string, string> | undefined }
+  | undefined;
+export const currentIrohSession = () => activeSession?.id;
+
+export function beginIrohDownload(url: string) {
+  const active = activeSession;
+  if (!active?.doorways) return;
+  for (const origin of active.doorways.values()) {
+    if (!url.startsWith(`${origin}/`)) continue;
+    active.native.downloadChanged?.(active.id, true);
+    return () => active.native.downloadChanged?.(active.id, false);
+  }
+}
 
 const decodeEvent = Schema.decodeUnknownOption(Schema.fromJsonString(IrohEvent));
 
@@ -43,17 +56,24 @@ const connectIrohNative =
   ({ onEvent, onExit }) => {
     let session = 0;
     let open = true;
+    const doorways = native.downloadChanged && new Map<string, string>();
     const exit = () => {
       if (!open) return;
       open = false;
-      if (session === activeSession) activeSession = undefined;
+      if (session === activeSession?.id) activeSession = undefined;
       for (const subscription of subscriptions) subscription.remove();
       onExit();
     };
     const subscriptions = [
       native.addListener("onEvent", (event) => {
         // An event this build does not know is one a newer library added.
-        if (event.session === session) Option.map(decodeEvent(event.json), onEvent);
+        if (event.session !== session) return;
+        const message = decodeEvent(event.json);
+        if (Option.isNone(message)) return;
+        const data = message.value;
+        if (data.type === "dial.ready") doorways?.set(data.id, data.origin);
+        if (data.type === "dial.closed") doorways?.delete(data.id);
+        onEvent(data);
       }),
       native.addListener("onExit", (event) => {
         if (event.session !== session) return;
@@ -76,7 +96,7 @@ const connectIrohNative =
     session = native.start();
     if (session === 0) exit();
     else {
-      activeSession = session;
+      activeSession = { id: session, native, doorways };
       logDiagnostic("iroh.started", { transport: session });
     }
     return {

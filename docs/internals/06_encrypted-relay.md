@@ -78,9 +78,10 @@ else cannot reach a relay host as a paired client.
   `X-Supaterm-Relay-Error`. An offline host answers 503, not 404, because a declared 404 blocks the
   environment ([`doorway.rs`](../../native/iroh/src/doorway.rs)).
 - **The native tunnel decides when a backgrounded app lets go.** iOS suspends it when its
-  background task expires. Android has no such deadline, so it suspends after a fixed grace instead
-  of holding the tunnel until the process is frozen. On foreground the tunnel probes itself,
-  because replacing the RPC session cannot repair a dead native tunnel.
+  background task expires. Android suspends after a grace period. A video save that the user
+  started through a relay doorway keeps that transport alive until the last such transfer ends.
+  On foreground the tunnel probes itself, because replacing the RPC session cannot repair a dead
+  native tunnel.
 
 ## Hosts and their relays
 

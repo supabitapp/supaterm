@@ -43,7 +43,10 @@ class BackgroundDownloadJob : JobService() {
     return true
   }
 
-  override fun onStopJob(params: JobParameters) = false
+  override fun onStopJob(params: JobParameters): Boolean {
+    running.remove(params.jobId)
+    return false
+  }
 
   companion object {
     private const val CHANNEL = "supaterm_downloads"

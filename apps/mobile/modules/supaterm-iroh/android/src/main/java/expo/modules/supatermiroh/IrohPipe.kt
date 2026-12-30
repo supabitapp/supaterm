@@ -29,7 +29,10 @@ internal class IrohPipe(
   private sealed interface State {
     data object Idle : State
 
-    data class Running(val session: Int, val handle: Long) : State
+    class Running(val session: Int, val handle: Long) : State {
+      var downloads = 0
+      var suspendWhenIdle = false
+    }
 
     data object Released : State
   }
@@ -70,14 +73,35 @@ internal class IrohPipe(
     teardown.execute { library.stop(running.handle) }
   }
 
-  /** Ends the running transport and refuses new ones until [resume]. */
-  fun suspend() {
-    val previous = synchronized(this) { state.also { state = State.Released } }
+  fun downloadChanged(session: Int, started: Boolean) {
+    val finished = synchronized(this) {
+      val running = state as? State.Running ?: return
+      if (running.session != session) return
+      running.downloads += if (started) 1 else -1
+      if (!running.suspendWhenIdle || running.downloads != 0) return
+      state = State.Released
+      running
+    }
+    end(finished)
+  }
+
+  fun suspend(afterDownloads: Boolean = false) {
+    val previous = synchronized(this) {
+      val running = state as? State.Running
+      if (afterDownloads && running != null && running.downloads > 0) {
+        running.suspendWhenIdle = true
+        return
+      }
+      state.also { state = State.Released }
+    }
     if (previous is State.Running) end(previous)
   }
 
   fun resume() {
-    synchronized(this) { if (state == State.Released) state = State.Idle }
+    synchronized(this) {
+      (state as? State.Running)?.suspendWhenIdle = false
+      if (state == State.Released) state = State.Idle
+    }
     networkChanged()
   }
 

@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vite-plus/test";
 
 vi.mock("expo", () => ({ requireOptionalNativeModule: () => null }));
 
-import { sharedIrohClient, type IrohNativeModule } from "./irohClient";
+import { beginIrohDownload, sharedIrohClient, type IrohNativeModule } from "./irohClient";
 
 const relayUrls = ["https://relay.example/"];
 
@@ -11,6 +11,7 @@ function setup() {
   const listeners = new Map<string, Set<(event: never) => void>>();
   const sent: Array<[session: number, command: unknown]> = [];
   const stopped: Array<number> = [];
+  const downloads: Array<[number, boolean]> = [];
   let sessions = 0;
   let refuses = false;
   const native: IrohNativeModule = {
@@ -27,6 +28,9 @@ function setup() {
     stop: (session) => {
       stopped.push(session);
     },
+    downloadChanged: (session, started) => {
+      downloads.push([session, started]);
+    },
   };
   const emit = (name: string, payload: object) => {
     for (const listener of listeners.get(name) ?? []) listener(payload as never);
@@ -35,6 +39,7 @@ function setup() {
     client: sharedIrohClient(native),
     sent,
     stopped,
+    downloads,
     event: (session: number, json: string) => emit("onEvent", { session, json }),
     exit: (session: number) => emit("onExit", { session }),
     refuse: (value: boolean) => {
@@ -45,6 +50,23 @@ function setup() {
 }
 
 describe("sharedIrohClient", () => {
+  it("holds the transport only for saves through an open relay doorway", async () => {
+    const { client, event, downloads } = setup();
+    const dial = client().dial({ endpointId: "bb", relayUrls });
+    const origin = "http://127.0.0.1:765";
+    event(1, JSON.stringify({ type: "dial.ready", id: "1", origin }));
+    await dial;
+    expect(beginIrohDownload(`${origin}0/video`)).toBeUndefined();
+    const release = beginIrohDownload(`${origin}/video`);
+    event(1, JSON.stringify({ type: "dial.closed", id: "1" }));
+    expect(beginIrohDownload(`${origin}/video`)).toBeUndefined();
+    release?.();
+    expect(downloads).toEqual([
+      [1, true],
+      [1, false],
+    ]);
+  });
+
   it("sends commands to its native session and hears only that session's events", async () => {
     const { client, sent, event } = setup();
     const started = client().start(relayUrls);
