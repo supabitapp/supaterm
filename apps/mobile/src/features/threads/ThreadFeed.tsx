@@ -99,6 +99,7 @@ import { scopeThreadRef } from "@supaterm/client-runtime/environment";
 import type { HandoffEndpoints } from "@supaterm/client-runtime/handoff";
 import {
   fileQuotePreview,
+  isUndeliveredUserMessage,
   resolveUserMessageDelivery,
   resolveUserMessageFileCards,
   resolveUserMessagePresentation,
@@ -2951,7 +2952,8 @@ function renderFeedEntry(
       const pending = entry.acknowledged ? undefined : entry.pendingMessage;
       const dispatching = pending?.messageId === props.dispatchingMessageId;
       const waiting = dispatching ? undefined : pending;
-      const dashed = Boolean(waiting || pending?.voice);
+      const dashed =
+        pending !== undefined || isUndeliveredUserMessage(message.projectedItem?.item.status);
       const bubbleColor =
         dashed && themeColorContrastRatio(styles.nativeTextStyle.color, props.screenColor) >= 4.5
           ? props.screenColor
@@ -2991,7 +2993,13 @@ function renderFeedEntry(
           {presentation.attribution === "guest" ? <GuestMessageName /> : null}
           {mediaAttachments.length + pendingMedia.length > 0 ? (
             <View
-              className={hasBubble ? "mb-2" : undefined}
+              className={
+                hasBubble
+                  ? "mb-2"
+                  : dashed
+                    ? "rounded-[20px] border border-dashed border-foreground-muted/40 p-1"
+                    : undefined
+              }
               style={{ width: props.duoColumns ? "85%" : props.userBubbleMaxWidth }}
             >
               <UserMessageMedia
@@ -3008,7 +3016,10 @@ function renderFeedEntry(
           ) : null}
           {fileCards ? (
             <View
-              className="items-end"
+              className={cn(
+                "items-end",
+                dashed && "rounded-[20px] border border-dashed border-foreground-muted/40 p-1",
+              )}
               style={{ maxWidth: props.duoColumns ? "85%" : props.userBubbleMaxWidth }}
             >
               {fileCards.map((file) => {

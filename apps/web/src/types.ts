@@ -84,7 +84,7 @@ export function isVideoAttachment(attachment: ChatFileAttachment): boolean {
 }
 
 export interface ChatMessage {
-  readonly pendingVoice?: boolean;
+  readonly pendingOutbox?: boolean;
   readonly context?:
     | import("@supaterm/contracts/composerContext").OrchestrationMessageContext
     | undefined;

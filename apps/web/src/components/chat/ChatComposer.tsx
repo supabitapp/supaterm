@@ -107,7 +107,6 @@ import { USAGE_LIMITS_COMMAND } from "@supaterm/shared/usageLimits";
 import {
   lazy,
   memo,
-  Fragment,
   type ReactNode,
   Suspense,
   use,
@@ -648,8 +647,6 @@ export interface ChatComposerProps {
   onPageScrollKeyUp: (key: string) => void;
   onPageScrollRelease: () => void;
 
-  /** This client's undelivered messages, which stay with sending. */
-  outboxControl?: ReactNode;
   // Context strip attached closest to the prompt, below any notices.
   attachedContextStrip?: ReactNode;
   editingQueuedAttachments: ReadonlyArray<{
@@ -5256,7 +5253,6 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
             </ComposerBanner.Root>
           </ComposerBanner.Drawer>
           {props.attachedContextStrip}
-          <Fragment key={`outbox:${activeThreadId}`}>{props.outboxControl}</Fragment>
         </ComposerBanner.Column>
         <ComposerStashBadge
           count={stashQueue.length}

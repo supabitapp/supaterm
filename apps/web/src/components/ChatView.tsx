@@ -491,6 +491,7 @@ import {
   enqueueThreadOutboxTurns,
   usePendingThreadCreation,
   useTranscribingTurn,
+  useHasPendingTurns,
   webThreadOutbox,
 } from "../state/threadOutbox";
 import { ThreadOutboxControl, type ThreadOutboxControlHandle } from "./chat/ThreadOutboxControl";
@@ -612,7 +613,7 @@ function createPromptHistoryReader(input: {
       entries: buildComposerPromptHistoryEntries(
         currentEntries.flatMap((entry) =>
           entry.kind === "message" &&
-          !entry.message.pendingVoice &&
+          !entry.message.pendingOutbox &&
           (gap === undefined ||
             entry.projectedItem === undefined ||
             entry.projectedItem.item.ordinal >= gap.ordinal)
@@ -843,6 +844,7 @@ function ChatViewContent(props: ChatViewProps) {
   });
   if (previousCreation !== pendingThreadCreation) setPreviousCreation(pendingThreadCreation);
   const transcribing = useTranscribingTurn(routeThreadKey);
+  const hasPendingTurns = useHasPendingTurns(routeThreadKey, transcribing?.id);
   const pendingMessage = transcribing
     ? pendingOutboxMessage(transcribing)
     : pendingThreadCreation?.message;
@@ -855,7 +857,7 @@ function ChatViewContent(props: ChatViewProps) {
     return [
       {
         ...pendingThreadCreationMessage(message),
-        pendingVoice: Boolean(voice),
+        pendingOutbox: message.entry.status !== "delivered",
         text:
           transcribing && voice
             ? `${messages(msg("Transcribing…"))} · ${formatVoiceDuration(voice.durationMs)}`
@@ -2751,6 +2753,7 @@ function ChatViewContent(props: ChatViewProps) {
     activeRunningTurnId,
     timelineEntries,
     timelineAnchorMessageId,
+    hasPendingTurns,
     setTimelineAnchor,
   });
   const attachComposerOverlayElement = (overlay: HTMLDivElement | null) => {
@@ -3936,17 +3939,6 @@ function ChatViewContent(props: ChatViewProps) {
         pendingDraftWork.end(draftKey);
       });
   });
-  const outboxControl = (
-    <ThreadOutboxControl
-      ref={threadOutboxControlRef}
-      transcribingId={transcribing?.id}
-      environmentId={environmentId}
-      threadId={threadId}
-      editingMessageId={queuedRunEdit.outbox.editingMessageId}
-      onEditMessage={queuedRunEdit.outbox.beginEdit}
-      onCancelEdit={queuedRunEdit.outbox.cancelEdit}
-    />
-  );
   const queuedRunCount = serverProjection ? getUserQueuedThreadRuns(serverProjection).length : 0;
   const queueShortcutContext = useComposerDraftStore(
     useShallow((store) => {
@@ -3972,6 +3964,22 @@ function ChatViewContent(props: ChatViewProps) {
     setQueueExits((count) => count + 1);
     void exit.finally(() => setQueueExits((count) => count - 1));
   };
+  const outboxControl =
+    hasPendingTurns || queueExits > 0 ? (
+      <ThreadOutboxControl
+        ref={threadOutboxControlRef}
+        key={`outbox:${routeThreadKey}`}
+        scope={routeThreadKey}
+        transcribingId={transcribing?.id}
+        committedIds={committedServerMessageIds}
+        onDiscard={trackQueueExit}
+        inlineId={pendingMessages[0]?.id}
+        environmentId={environmentId}
+        editingMessageId={queuedRunEdit.outbox.editingMessageId}
+        onEditMessage={queuedRunEdit.outbox.beginEdit}
+        onCancelEdit={queuedRunEdit.outbox.cancelEdit}
+      />
+    ) : null;
   const queuedRunsControl =
     isServerThread && activeThread ? (
       <QueuedRunsControl
@@ -4032,6 +4040,7 @@ function ChatViewContent(props: ChatViewProps) {
     threadStatusLine === null &&
     queuedRunCount === 0 &&
     queueExits === 0 &&
+    outboxControl === null &&
     missingWorkspace === null ? (
       pendingHandoff
     ) : (
@@ -4040,6 +4049,7 @@ function ChatViewContent(props: ChatViewProps) {
         <ThreadNow key={routeThreadKey} attention={attentionNow} work={workNow} goal={goalNow} />
         {threadStatusLine}
         {queuedRunsControl}
+        {outboxControl}
         {missingWorkspace !== null && activeThreadRef !== null ? (
           <MissingWorkspaceWarning
             thread={activeThreadRef}
@@ -4593,7 +4603,7 @@ function ChatViewContent(props: ChatViewProps) {
                   onViewportAttach={attachTimelineViewport}
                   onFooterGrow={onTimelineFooterGrowStable}
                   hideEmptyPlaceholder={isDraftHeroState}
-                  loading={!isDraftHeroState && threadDetailLoading}
+                  loading={!isDraftHeroState && threadDetailLoading && !hasPendingTurns}
                   topFadeEnabled={!hasTimelineTopBanner}
                   {...(threadHistoryControls === undefined
                     ? {}
@@ -4763,7 +4773,6 @@ function ChatViewContent(props: ChatViewProps) {
                               }
                               isPreparingWorktree={isPreparingWorktree && !sendQueuesBehindSetup}
                               attachedContextStrip={composerContextStrip}
-                              outboxControl={outboxControl}
                               bannerItems={
                                 isDraftHeroState || composerBannerItems.length === 0
                                   ? EMPTY_COMPOSER_BANNER_ITEMS

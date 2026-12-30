@@ -152,6 +152,10 @@ export function isSteerIntent(intent: OrchestrationV2UserMessageInputIntent | un
   return intent === "steer" || intent === "promoted_queued_to_steer";
 }
 
+export function isUndeliveredUserMessage(status: DeliveryStatus) {
+  return status === "pending" || status === "failed" || status === "cancelled";
+}
+
 const ungrouped = { groupedWithPrevious: false, groupedWithNext: false, steerCount: 1 };
 
 export function resolveUserMessageGrouping(

@@ -36,6 +36,7 @@ import type { OrchestrationV2LinkedSender } from "@supaterm/contracts/orchestrat
 import { isThreadMoveMessage } from "@supaterm/contracts/orchestratorMcp";
 import { messageSenderReference, threadReferenceRef } from "@supaterm/client-runtime/thread-origin";
 import {
+  isUndeliveredUserMessage,
   resolveUserMessageDelivery,
   resolveUserMessagePresentation,
   splitUserMessageFileQuotes,
@@ -1169,7 +1170,7 @@ function UserTimelineRow({
           (mediaAboveText || filesAboveText || row.groupedWithPrevious) && "rounded-tr-md",
           row.groupedWithNext && "rounded-br-md",
           BUBBLE_CHIP_CLASS_NAME,
-          row.message.pendingVoice
+          row.message.pendingOutbox || isUndeliveredUserMessage(row.projectedItem?.item.status)
             ? "border border-dashed border-muted-foreground/40 text-muted-foreground"
             : userMessage.attribution === "guest"
               ? guestBubbleClassName(false)

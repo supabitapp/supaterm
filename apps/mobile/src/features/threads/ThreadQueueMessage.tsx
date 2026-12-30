@@ -119,7 +119,7 @@ export function ThreadQueueMessage(props: {
           if (typeof nativeEvent.identifier === "number" && touchRef.current?.moved) return;
           props.onAction("edit");
         }}
-        className="min-h-16 gap-2 px-3 py-4 active:opacity-70"
+        className="my-2 min-h-12 gap-2 rounded-2xl border border-dashed border-foreground-muted/40 px-3 py-2 active:opacity-70"
       >
         {props.controls.isEditing ? (
           <Text className="text-xs text-foreground-muted">
