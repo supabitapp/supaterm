@@ -46,10 +46,14 @@ Tools that act as a running Supaterm thread (`delegate_task`, `create_threads`, 
 
 When an outside agent mentions a thread, it gets a link on `app.supaterm.com`, because most agent apps only make web addresses clickable.
 
-- **With the app installed:** the link opens the thread in Supaterm. iPhone, iPad and Android open it directly. On a computer, the page offers **Open in Supaterm**.
-- **Without the app:** the page offers **Open in browser**, which goes to the web address the agent used to reach your environment, and **Get Supaterm**.
-- **Remember for this server** makes later links to the same address go straight to your choice. **Stop opening in the app** or **Stop opening in the browser** on that page undoes it.
-- The app must already be connected to the environment the thread is on. A link never connects or pairs anything.
+- On a Mac with Supaterm as your [default browser](./default-browser.md), thread links from other apps open directly in Supaterm.
+- If another browser is your Mac's default, the link opens a web page. On any computer, choose **Open in Supaterm** there if the app doesn't open automatically.
+- On iPhone, iPad and Android, the installed app can open the thread directly.
+- Without the app, choose **Get Supaterm** or, if the link includes your server address, **Open in browser**.
+
+When the page shows a server address, select **Remember for this server** before choosing how to open the thread. On a computer, the page tries your choice automatically for later links to that address. Your browser may still ask for permission. To undo the choice, select **Stop opening in the app** or **Stop opening in the browser**.
+
+The app must already be connected to the environment the thread is on. A link never connects or pairs anything.
 
 Your environment's address travels after the `#` in the link, which browsers do not send, so `app.supaterm.com` does not see it. Anyone you give the link to does.
 
