@@ -1,5 +1,3 @@
-import { serializeComposerFileLink } from "@supaterm/shared/composerTrigger";
-
 /** Keep TRIAGE_PLAYBOOK byte-identical to .github/triage/PLAYBOOK.md after unescaping backticks and backslashes. */
 
 export const TRIAGE_PLAYBOOK = `# Supaterm triage playbook
@@ -174,9 +172,6 @@ export type TriageEntry =
 /** Windows .cmd shims cannot carry a multiline playbook in argv; point to the file instead. */
 export const buildTriageLaunchPrompt = (promptFilePath: string) =>
   `Read the file "${promptFilePath}" and follow its instructions exactly: it is your Supaterm triage playbook, and it starts with asking the user what went wrong.`;
-
-export const buildTriageAppPrompt = (promptFilePath: string) =>
-  `Read ${serializeComposerFileLink(promptFilePath)} and follow it. `;
 
 export const buildTriageSeedPrompt = (input: {
   readonly contextFilePath: string;

@@ -21,7 +21,7 @@ import {
 import { filePreviewKind } from "@supaterm/shared/filePreview";
 import { imageMimeType } from "@supaterm/shared/image";
 import { isFileQuoteReviewComment } from "@supaterm/shared/reviewCommentFormat";
-import { withoutTriagePrompt } from "@supaterm/shared/triagePrompt";
+import { splitTriageMessage } from "@supaterm/shared/triagePrompt";
 import { videoMimeType } from "@supaterm/shared/video";
 
 export function fileQuotePreview(record: ReviewCommentContextRecord) {
@@ -126,7 +126,7 @@ export function resolveUserMessagePresentation(message: {
       scheduledTaskId: message.scheduledTaskId,
     };
   }
-  const text = withoutTriagePrompt(message.text);
+  const text = splitTriageMessage(message.text)?.text ?? message.text;
   return {
     // The agent needs words to start a turn; people sent only the attachments.
     text: isAttachmentOnlyBootstrapPrompt(text) ? "" : text,

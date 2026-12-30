@@ -1,3 +1,4 @@
+import { withTriagePrompt } from "@supaterm/shared/triagePrompt";
 import { isProviderSkillUserInvocable } from "@supaterm/client-runtime/providerSkills";
 import { pastedSecretReferenceFiles } from "@supaterm/client-runtime/secret-request";
 import { sourceControlClients } from "@supaterm/client-runtime/source-control-clients";
@@ -259,9 +260,10 @@ export function reidentifyComposerContext(
 export function serializeComposerMessageForServer(
   composerText: string,
   context: OrchestrationMessageContext | undefined,
+  triagePrompt?: string,
 ): { text: string; context?: OrchestrationMessageContext } {
   const text = isImageReferencesOnly(composerText)
     ? ATTACHMENT_ONLY_BOOTSTRAP_PROMPT
     : composerText;
-  return { text, ...(context ? { context } : {}) };
+  return { text: withTriagePrompt(text, triagePrompt), ...(context ? { context } : {}) };
 }

@@ -733,7 +733,7 @@ interface ComposerDraftStoreState {
   finalizePromotedDraftThread: (threadRef: ComposerThreadTarget) => void;
   clearDraftThread: (threadRef: ComposerThreadTarget) => void;
   setStickyModelSelection: (modelSelection: ModelSelection | null | undefined) => void;
-  setTriagePrompt: (draftId: DraftId, prompt: string) => void;
+  setTriagePrompt: (target: ComposerThreadTarget, prompt: string) => void;
   setPrompt: (threadRef: ComposerThreadTarget, prompt: string) => void;
   setTerminalContexts: (threadRef: ComposerThreadTarget, contexts: TerminalContextDraft[]) => void;
   setModelSelection: (
@@ -2911,7 +2911,9 @@ const composerDraftStore = create<ComposerDraftStoreState>()(
             return { draftsByThreadKey: nextDraftsByThreadKey };
           });
         },
-        setTriagePrompt: (draftId, triagePrompt) => {
+        setTriagePrompt: (target, triagePrompt) => {
+          const draftId = resolveComposerDraftKey(get(), target);
+          if (!draftId) return;
           set((state) => ({
             draftsByThreadKey: {
               ...state.draftsByThreadKey,

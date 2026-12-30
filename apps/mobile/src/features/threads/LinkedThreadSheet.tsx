@@ -1,3 +1,4 @@
+import { resolveUserMessagePresentation } from "@supaterm/client-runtime/user-message";
 import {
   StackActions,
   useIsFocused,
@@ -180,16 +181,18 @@ function LinkedThreadEntry(props: {
       />
     );
   }
-  if (entry.type !== "message" || entry.message.text.trim() === "") return null;
+  if (entry.type !== "message") return null;
+  const { text } = resolveUserMessagePresentation(entry.message);
+  if (!text.trim()) return null;
   return entry.message.role === "user" ? (
     <View className="max-w-[88%] self-end rounded-2xl bg-user-bubble px-3.5 py-2.5">
       <Text selectable className="text-sm text-user-bubble-foreground">
-        {entry.message.text}
+        {text}
       </Text>
     </View>
   ) : (
     <SelectableMarkdownText
-      markdown={markdownWithCodexArtifactTemplateNames(entry.message.text, m)}
+      markdown={markdownWithCodexArtifactTemplateNames(text, m)}
       textStyle={styles.nativeTextStyle}
     />
   );

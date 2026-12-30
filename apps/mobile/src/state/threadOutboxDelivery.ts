@@ -1,4 +1,3 @@
-import { withTriagePrompt } from "@supaterm/client-runtime/state/triage-target";
 import {
   deliveryNotice,
   threadOutboxCommandIssue,
@@ -1429,12 +1428,13 @@ export function createThreadOutboxDelivery(): {
           createdAt: queuedMessage.createdAt,
           titleText: queuedMessage.text,
           ...serializeComposerMessageForServer(
-            withTriagePrompt(trimMessageText(queuedMessage.text), queuedMessage.triagePrompt),
+            trimMessageText(queuedMessage.text),
             uploadedComposerContext(
               queuedMessage.context,
               queuedMessage.attachments,
               prepared.attachments,
             ),
+            queuedMessage.triagePrompt,
           ),
           uploadedAttachments: prepared.attachments,
           modelSelection: sendSettings.modelSelection,

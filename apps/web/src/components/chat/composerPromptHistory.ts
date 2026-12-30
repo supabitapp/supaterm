@@ -205,8 +205,9 @@ export function buildComposerPromptHistoryEntries(
   for (const message of messages) {
     if (message.role !== "user") continue;
 
-    if (resolveUserMessagePresentation(message).attribution !== null) continue;
-    const { prompt, mentions } = recallComposerMessage(message);
+    const { attribution, text } = resolveUserMessagePresentation(message);
+    if (attribution !== null) continue;
+    const { prompt, mentions } = recallComposerMessage({ ...message, text });
     if (prompt.length === 0) continue;
     const entry = { id: message.id, prompt, mentions };
     const previous = entries[entries.length - 1];

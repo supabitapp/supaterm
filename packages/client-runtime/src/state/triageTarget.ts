@@ -1,4 +1,4 @@
-import { ATTACHMENT_ONLY_BOOTSTRAP_PROMPT } from "@supaterm/shared/composerContextReferences";
+import { isTriagePrompt, replaceTriagePlaybookLink } from "@supaterm/shared/triagePrompt";
 
 /**
  * The machine triage runs on: the one on screen, else the primary if it is
@@ -24,8 +24,16 @@ export function pickTriageEnvironment<Id extends string>(input: {
   return input.connected.find(input.supportsTriage) ?? null;
 }
 
-export function withTriagePrompt(text: string, triagePrompt: string | undefined) {
-  return triagePrompt
-    ? `${triagePrompt.trimEnd()}\n\n${text || ATTACHMENT_ONLY_BOOTSTRAP_PROMPT}`
-    : text;
+export function isTriageDraft(text: string, triagePrompt: string | undefined) {
+  return triagePrompt !== undefined || isTriagePrompt(text);
+}
+
+export function retargetTriageDraft(
+  text: string,
+  triagePrompt: string | undefined,
+  prepared: string,
+) {
+  if (triagePrompt !== undefined) return { triagePrompt: prepared };
+  const replaced = replaceTriagePlaybookLink(text, prepared);
+  return replaced === text ? null : { text: replaced };
 }

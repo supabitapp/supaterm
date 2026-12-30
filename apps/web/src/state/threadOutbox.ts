@@ -1,4 +1,4 @@
-import { withTriagePrompt } from "@supaterm/client-runtime/state/triage-target";
+import { withTriagePrompt } from "@supaterm/shared/triagePrompt";
 import {
   resolveThreadOutboxDispatchStep,
   threadOutboxCommandIssue,

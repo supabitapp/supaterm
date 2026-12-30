@@ -21,7 +21,7 @@ import type { ModelSelection } from "@supaterm/contracts/modelSelection";
 import type { ThreadGroup } from "@supaterm/contracts/orchestrationV2";
 import { type RuntimeMode, DEFAULT_RUNTIME_MODE } from "@supaterm/contracts/providerPolicy";
 import { threadContextsOutsideEnvironment } from "@supaterm/shared/composerContextReferences";
-import { isTriagePrompt, replaceTriagePlaybookLink } from "@supaterm/shared/triagePrompt";
+import { isTriageDraft, retargetTriageDraft } from "@supaterm/client-runtime/state/triage-target";
 import * as Arr from "effect/Array";
 import * as Function from "effect/Function";
 
@@ -822,7 +822,7 @@ function useNewTaskFlowValue(
     const { draftKey } = request;
     const draft = draftKey === null ? null : getComposerDraftSnapshot(draftKey);
     const triage =
-      draft && (draft.triagePrompt || isTriagePrompt(draft.text))
+      draft && isTriageDraft(draft.text, draft.triagePrompt)
         ? await prepareTriage(environmentId)
         : null;
     const result =
@@ -830,13 +830,12 @@ function useNewTaskFlowValue(
     if (readFlow().environmentSwitch !== request) return false;
     cancelEnvironmentSwitch();
     if (result._tag === "Success") {
-      if (triage?._tag === "Success" && draftKey !== null && draft?.triagePrompt) {
-        updateComposerDraftSettings(draftKey, { triagePrompt: triage.value.prompt });
-      } else if (triage?._tag === "Success" && draftKey !== null) {
-        // Read now, so text typed while the machine prepared the session is kept.
-        const text = getComposerDraftSnapshot(draftKey).text;
-        const nextText = replaceTriagePlaybookLink(text, triage.value.prompt);
-        if (nextText !== text) setComposerDraftText(draftKey, nextText);
+      if (triage?._tag === "Success" && draftKey !== null) {
+        const current = getComposerDraftSnapshot(draftKey);
+        const update = retargetTriageDraft(current.text, current.triagePrompt, triage.value.prompt);
+        if (update?.triagePrompt)
+          updateComposerDraftSettings(draftKey, { triagePrompt: update.triagePrompt });
+        if (update?.text !== undefined) setComposerDraftText(draftKey, update.text);
       }
       setProject(result.value);
       return true;

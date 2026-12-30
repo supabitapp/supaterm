@@ -1,3 +1,5 @@
+import { serializeComposerFileLink } from "./composerTrigger.ts";
+import { ATTACHMENT_ONLY_BOOTSTRAP_PROMPT } from "./composerContextReferences.ts";
 import { TRIAGE_PROMPT_FILE_NAME } from "@supaterm/contracts/server";
 
 const PLAYBOOK_LINK_START = `[${TRIAGE_PROMPT_FILE_NAME}](`;
@@ -10,11 +12,25 @@ const playbookLinkEnd = (text: string, start: number) => {
   return close === -1 ? null : close + 1;
 };
 
-export function withoutTriagePrompt(text: string): string {
-  if (!text.startsWith(`Read ${PLAYBOOK_LINK_START}`)) return text;
-  const end = playbookLinkEnd(text, "Read ".length);
-  const suffix = " and follow it.\n\n";
-  return end !== null && text.startsWith(suffix, end) ? text.slice(end + suffix.length) : text;
+const instructionStart = "Read ";
+const instructionEnd = " and follow it.";
+const separator = "\n\n";
+
+export const buildTriageAppPrompt = (promptFilePath: string) =>
+  `${instructionStart}${serializeComposerFileLink(promptFilePath)}${instructionEnd} `;
+
+export function withTriagePrompt(text: string, triagePrompt: string | undefined) {
+  return triagePrompt
+    ? `${triagePrompt.trimEnd()}${separator}${text || ATTACHMENT_ONLY_BOOTSTRAP_PROMPT}`
+    : text;
+}
+
+export function splitTriageMessage(text: string) {
+  if (!text.startsWith(instructionStart + PLAYBOOK_LINK_START)) return null;
+  const end = playbookLinkEnd(text, instructionStart.length);
+  if (end === null || !text.startsWith(instructionEnd + separator, end)) return null;
+  const boundary = end + instructionEnd.length;
+  return { triagePrompt: text.slice(0, boundary), text: text.slice(boundary + separator.length) };
 }
 
 /**
