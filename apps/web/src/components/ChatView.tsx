@@ -300,6 +300,7 @@ import {
 } from "./chat/workspaceFileDrop";
 import { isEditableFocused } from "../lib/editableFocus";
 import { hasTextSelection } from "../lib/textSelection";
+import { formatVoiceDuration } from "../speech/formatVoiceDuration";
 import { hasPresentedActiveVoiceInput } from "../speech/voiceInputSession";
 import { DEFAULT_RESOLVED_KEYBINDINGS, isMacPlatform } from "@supaterm/shared/keybindings";
 import { effectiveShortcutsForCommand, shortcutLabelForCommand } from "../keybindings";
@@ -845,9 +846,13 @@ function ChatViewContent(props: ChatViewProps) {
     const message = pendingThreadCreation?.message;
     if (!message || serverProjection?.messages.some((item) => item.id === message.messageId))
       return [];
+    const voice = message.entry.payload.voice;
     return [
       {
         ...pendingThreadCreationMessage(message),
+        text: voice
+          ? gt`Voice message · ${{ duration: formatVoiceDuration(voice.durationMs) }}`
+          : message.text,
         attachments: pendingCreationAttachments.map(({ attachment, url }) => ({
           ...attachment,
           ...(url ? { previewUrl: url } : {}),

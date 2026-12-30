@@ -1,3 +1,4 @@
+import { deriveThreadTitleSeed } from "@supaterm/client-runtime/operations";
 import { shouldRetryVoiceTranscription } from "@supaterm/client-runtime/thread-outbox";
 import { VoiceTranscriptionError } from "@supaterm/client-runtime/voice-input";
 import { EnvironmentInternalError } from "@supaterm/contracts/environmentHttp";
@@ -67,5 +68,16 @@ export async function transcribeQueuedVoiceTurn(
         () => transcript,
       )
     : transcript;
-  return { ...turn, input: { ...turn.input, message: { ...turn.input.message, text } } };
+  const input = { ...turn.input, message: { ...turn.input.message, text } };
+  const bootstrap = input.bootstrap;
+  if (!bootstrap?.createThread) return { ...turn, input };
+  const title = deriveThreadTitleSeed({ text, attachments: input.message.attachments }, m);
+  return {
+    ...turn,
+    input: {
+      ...input,
+      titleSeed: title,
+      bootstrap: { ...bootstrap, createThread: { ...bootstrap.createThread, title } },
+    },
+  };
 }

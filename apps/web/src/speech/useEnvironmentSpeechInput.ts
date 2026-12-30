@@ -679,7 +679,8 @@ export function useEnvironmentSpeechInput(input: HookInput) {
     busyElsewhere,
     blocksSubmission: voiceInputBlocksSubmission(state),
     freezesEditor:
-      voiceInputBlocksSubmission(state) && (!input.allowDraftEdits || snapshot.sendPending),
+      voiceInputBlocksSubmission(state) &&
+      (!input.allowDraftEdits || snapshot.sendPending || state.phase === "sending"),
     start,
     prewarm: useStableCallback(() => {
       if (
