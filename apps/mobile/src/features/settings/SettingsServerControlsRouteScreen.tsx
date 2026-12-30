@@ -272,11 +272,7 @@ function ServerSettingsDetail(props: { readonly page: SettingsPage }) {
     if (plan(targets).length === 0) return true;
     setPendingTargets(targets);
     setPendingWrites((count) => count + 1);
-    try {
-      return await writeSettings(targets, plan);
-    } finally {
-      setPendingWrites((count) => count - 1);
-    }
+    return writeSettings(targets, plan).finally(() => setPendingWrites((count) => count - 1));
   };
   const write = (patch: ServerSettingsPatch) =>
     runWrites((current) => planMobileScopedSettingsPatch(current, projectSelected, patch));

@@ -1138,6 +1138,7 @@ it.layer(layerTest)("PullRequestWatchReactor", (it) => {
         // The clock never moves, so no sweep can be the one that reads the failure.
         yield* Queue.take(detailReads);
         // Another change forces a read, but the watch already knows about the failure.
+        checks = [{ ...lint, name: "CI / lint", attemptId: "CR_7", url: null }];
         status = "failed and another check passed";
         yield* Queue.offer(events, undefined);
         yield* Queue.take(detailReads);

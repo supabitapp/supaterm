@@ -76,12 +76,14 @@ function orderedFailures(
 ) {
   const byAttempt = new Map<string, number>();
   const byName = new Map<string, number>();
-  const legacy = new Map<string, number>();
+  const trackedNames = new Set<string>();
   names.forEach((name, index) => {
     const id = attemptIds?.[index];
-    if (!byName.has(name)) byName.set(name, index);
-    if (id == null) legacy.set(name, index);
-    else byAttempt.set(id, index);
+    if (id == null || !byName.has(name)) byName.set(name, index);
+    if (id != null) {
+      trackedNames.add(name);
+      byAttempt.set(id, index);
+    }
   });
 
   const newlyFailed: PullRequestCheck[] = [];
@@ -90,8 +92,9 @@ function orderedFailures(
     if (!isFailedCheck(check)) continue;
     const index =
       check.attemptId === undefined
-        ? (legacy.get(check.name) ?? byName.get(check.name))
-        : (byAttempt.get(check.attemptId) ?? legacy.get(check.name));
+        ? byName.get(check.name)
+        : (byAttempt.get(check.attemptId) ??
+          (trackedNames.has(check.name) ? undefined : byName.get(check.name)));
     if (index === undefined) newlyFailed.push(check);
     else retained.push({ check, index });
   }
