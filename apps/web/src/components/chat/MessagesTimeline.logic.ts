@@ -17,10 +17,7 @@ import {
   worktreeSetupAgentStarted,
   worktreeSetupPlacement,
 } from "@supaterm/client-runtime/worktree-setup";
-import {
-  resolveUserMessagePresentation,
-  isSteerIntent,
-} from "@supaterm/client-runtime/user-message";
+import { resolveUserMessageGrouping, isSteerIntent } from "@supaterm/client-runtime/user-message";
 import { agentRequestIsLogRow } from "@supaterm/client-runtime/agent-request";
 import {
   isLiveSubagentTurnItem,
@@ -92,7 +89,10 @@ import {
 } from "@supaterm/contracts/orchestrationV2";
 import type { WorktreeSetupSnapshot } from "@supaterm/contracts/worktreeSetup";
 import type { ThreadRunSummary } from "@supaterm/client-runtime/state/shell";
-import type { ThreadHistoryGapSeam } from "@supaterm/client-runtime/state/threads";
+import {
+  historyGapSeamsByRow,
+  type ThreadHistoryGapSeam,
+} from "@supaterm/client-runtime/state/threads";
 import type { ToolCallVisibility } from "@supaterm/contracts/settings";
 import { resolveSupatermMcpToolDefinition } from "@supaterm/shared/supatermMcpToolPresentation";
 import { compactDynamicToolOutput } from "@supaterm/shared/toolOutput";
@@ -789,8 +789,7 @@ type MessagesTimelineRowContent =
       groupedWithNext?: boolean;
       /** Another of your messages sits directly above, so the joined corners tighten. */
       groupedWithPrevious?: boolean;
-      /** Follows another steer directly, which already carries the label for both. */
-      continuesSteer?: boolean;
+      steerCount?: number;
     }
   | {
       kind: "assistant-meta";
@@ -3103,31 +3102,24 @@ export function deriveMessagesTimelineRows(
   const result = attachTrailingToolGroupsToAssistant(
     attachCreatedThreadSummaries(nextRows, timelineEntries, collapsedFoldMemberIds),
   );
+  const gaps = input.historyGaps?.length
+    ? historyGapSeamsByRow(input.historyGaps, result, timelineRowHistoryEndOrdinal)
+    : undefined;
+  const breakBefore = (index: number) => gaps?.has(result[index]?.id ?? null) === true;
+  const groupingMessage = (index: number) => {
+    const row = result[index];
+    return row?.kind === "message" && row.message.role === "user"
+      ? { message: row.message, status: row.projectedItem?.item.status }
+      : undefined;
+  };
   return result.map((row, index) => {
     if (timelineRowIsWorkLog(row) && timelineRowIsWorkLog(result[index + 1])) {
       return { ...row, continuesWorkLog: true };
     }
-    if (!timelineRowIsOwnUserMessage(row)) return row;
-    const previous = result[index - 1];
-    const groupedWithNext = timelineRowIsOwnUserMessage(result[index + 1]);
-    const groupedWithPrevious = timelineRowIsOwnUserMessage(previous);
-    if (!groupedWithNext && !groupedWithPrevious) return row;
-    const continuesSteer =
-      groupedWithPrevious &&
-      isSteerIntent(row.message.inputIntent) &&
-      isSteerIntent(previous.message.inputIntent);
-    return { ...row, groupedWithNext, groupedWithPrevious, continuesSteer };
+    if (row.kind !== "message" || row.message.role !== "user") return row;
+    const grouping = resolveUserMessageGrouping(index, groupingMessage, breakBefore);
+    return grouping.groupedWithNext || grouping.groupedWithPrevious ? { ...row, ...grouping } : row;
   });
-}
-
-function timelineRowIsOwnUserMessage(
-  row: MessagesTimelineRow | undefined,
-): row is Extract<MessagesTimelineRow, { kind: "message" }> {
-  return (
-    row?.kind === "message" &&
-    row.message.role === "user" &&
-    resolveUserMessagePresentation(row.message).attribution === null
-  );
 }
 
 function timelineRowIsWorkLog(row: MessagesTimelineRow | undefined): boolean {
@@ -3656,7 +3648,7 @@ function isRowUnchanged(a: MessagesTimelineRow, b: MessagesTimelineRow): boolean
         a.revertTurnCount === bm.revertTurnCount &&
         a.groupedWithNext === bm.groupedWithNext &&
         a.groupedWithPrevious === bm.groupedWithPrevious &&
-        a.continuesSteer === bm.continuesSteer
+        a.steerCount === bm.steerCount
       );
     }
   }

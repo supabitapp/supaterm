@@ -441,7 +441,6 @@ import {
   threadEnvironment,
   threadFamilies,
 } from "../../state/threads";
-import { resolveUserMessageIntentBadge } from "./userMessageIntentBadge";
 import { ThreadWorkflowOpening, useWorkflowOpening } from "./thread-workflow-opening";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { useV2ItemSupport } from "../../state/v2-item-support";
@@ -490,6 +489,13 @@ import { useMessageTimeFormatter } from "./useMessageTimeFormatter";
 import { T, useMessages, useGT, msg, part, plural, useLocale } from "gt-react-native";
 import { threadErrorText } from "@supaterm/client-runtime/state/threads";
 import { type MessageResolver } from "../../i18n/messages";
+
+const deliveryIcons = {
+  unread: "clock",
+  steer: "arrow.uturn.forward",
+  failed: "exclamationmark.circle",
+  cancelled: "xmark.circle",
+} as const;
 
 // iOS interactive dismissal starts only once the finger reaches the keyboard, below the floating
 // composer, so a drag toward older messages dismisses it explicitly.
@@ -2856,38 +2862,32 @@ function renderFeedEntry(
         />
       );
     }
-    const intentBadge = resolveUserMessageIntentBadge(
+    const intentBadge = resolveUserMessageDelivery(
       message.inputIntent,
-      resolveUserMessageDelivery({
-        intent: message.inputIntent,
-        status: message.projectedItem?.item.status,
-        continuesSteer: entry.userMessageGrouping.continuesSteer,
-      }),
+      message.projectedItem?.item.status,
+      entry.userMessageGrouping.steerCount,
       props.resolve,
     );
+    const problem = intentBadge?.state === "failed" || intentBadge?.state === "cancelled";
     const deliveryBadge = intentBadge ? (
       <View
         accessible
-        accessibilityLabel={intentBadge.accessibilityLabel}
-        className="flex-row items-center gap-1"
+        accessibilityLabel={intentBadge.label}
+        accessibilityHint={intentBadge.detail}
+        className="shrink flex-row items-center gap-1"
       >
-        {intentBadge.label ? (
-          <SymbolView name="arrow.uturn.forward" size={12} tintColor={iconSubtleColor} />
-        ) : null}
-        <Text className="font-supaterm-medium text-xs text-foreground-secondary">
+        <SymbolView name={deliveryIcons[intentBadge.state]} size={12} tintColor={iconSubtleColor} />
+        <Text
+          className={cn(
+            "shrink text-right font-supaterm-medium text-xs text-foreground-secondary",
+            problem && "text-danger-foreground",
+          )}
+        >
           {intentBadge.label}
-          {intentBadge.problemLabel ? (
-            <>
-              {intentBadge.label ? " · " : null}
-              <Text className="font-supaterm-medium text-xs text-danger-foreground">
-                {intentBadge.problemLabel}
-              </Text>
-            </>
-          ) : null}
         </Text>
       </View>
     ) : null;
-    const collapsedProblem = intentBadge?.problemLabel ? (
+    const collapsedProblem = problem ? (
       <View className="mt-1 flex-row justify-end pr-0.5">{deliveryBadge}</View>
     ) : null;
     if (isUser && presentation.attribution === "automation") {
@@ -4781,16 +4781,35 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
   );
   const pendingActivityMessageId =
     listFeed.length > presentedFeed.length ? presentedFeed.at(-1)?.id : undefined;
+  const gapSeamsByRow = useMemo(
+    () =>
+      historyGapSeamsByRow(
+        props.historyControls?.gaps,
+        listFeed,
+        (row) => (row.type === "pending-fold" ? undefined : feedEntryHistoryEndOrdinal(row)),
+        (row) => (row.type === "run-fold" && !row.expanded ? row.runId : undefined),
+      ),
+    [props.historyControls?.gaps, listFeed],
+  );
   const [groupFeed] = useState(createThreadFeedGrouping);
   const groupedFeed = useMemo(
     () =>
       groupFeed(listFeed, {
+        gapSeamsByRow,
         workflowOpeningMessageId: workflowOpening?.messageId,
         setupAnchorIndex,
         unfoldedFeed: props.feed,
         failedRunIds,
       }),
-    [groupFeed, listFeed, workflowOpening?.messageId, setupAnchorIndex, props.feed, failedRunIds],
+    [
+      groupFeed,
+      listFeed,
+      gapSeamsByRow,
+      workflowOpening?.messageId,
+      setupAnchorIndex,
+      props.feed,
+      failedRunIds,
+    ],
   );
   // Opening at the last user message is decided once, from the first rows the feed shows.
   const [openAnchorScroll, setOpenAnchorScroll] = useState<
@@ -4869,16 +4888,6 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
     );
   }, [feedLoading, feedOpacity, reduceMotion]);
   const feedRevealStyle = useAnimatedStyle(() => ({ opacity: feedOpacity.value }));
-  const gapSeamsByRow = useMemo(
-    () =>
-      historyGapSeamsByRow(
-        props.historyControls?.gaps,
-        groupedFeed,
-        (row) => (row.type === "pending-fold" ? undefined : feedEntryHistoryEndOrdinal(row)),
-        (row) => (row.type === "run-fold" && !row.expanded ? row.runId : undefined),
-      ),
-    [props.historyControls?.gaps, groupedFeed],
-  );
   const gapRowsKey = gapSeamsByRow.size === 0 ? "" : JSON.stringify([...gapSeamsByRow]);
   const historyLoading = props.historyControls?.loading ?? false;
   const listExtraData = {

@@ -1,4 +1,5 @@
-import type { ScheduledTaskId } from "@supaterm/contracts/baseSchemas";
+import { msg, part, plural, type M } from "gt-i18n";
+import type { RunId, ScheduledTaskId } from "@supaterm/contracts/baseSchemas";
 import type { ChatAttachment, ChatFileAttachment } from "@supaterm/contracts/chatAttachment";
 import type {
   ComposerContextRecord,
@@ -137,46 +138,103 @@ export function resolveUserMessagePresentation(message: {
   };
 }
 
-type GroupableUserMessage = Parameters<typeof resolveUserMessagePresentation>[0] & {
-  readonly inputIntent?: OrchestrationV2UserMessageInputIntent;
+type DeliveryStatus = OrchestrationV2TurnItem["status"] | undefined;
+
+type GroupableUserMessage = {
+  readonly message: Parameters<typeof resolveUserMessagePresentation>[0] & {
+    readonly inputIntent?: OrchestrationV2UserMessageInputIntent | undefined;
+    readonly runId: RunId | null;
+  };
+  readonly status: DeliveryStatus;
 };
 
 export function isSteerIntent(intent: OrchestrationV2UserMessageInputIntent | undefined) {
   return intent === "steer" || intent === "promoted_queued_to_steer";
 }
 
-/** What the label on a user message says about its delivery, or null for no label. */
-export function resolveUserMessageDelivery(input: {
-  readonly intent: OrchestrationV2UserMessageInputIntent | undefined;
-  readonly status: OrchestrationV2TurnItem["status"] | undefined;
-  readonly continuesSteer: boolean;
-}): {
-  readonly isSteer: boolean;
-  readonly state: "unread" | "cancelled" | "failed" | "delivered";
-} | null {
-  const isSteer = isSteerIntent(input.intent);
-  // A queued message whose turn could not start is failed.
-  if (input.status === "failed") return { isSteer, state: "failed" };
-  if (!isSteer) return null;
-  if (input.status === "cancelled") return { isSteer, state: "cancelled" };
-  if (input.continuesSteer) return null;
-  return { isSteer, state: input.status === "pending" ? "unread" : "delivered" };
-}
+const ungrouped = { groupedWithPrevious: false, groupedWithNext: false, steerCount: 1 };
 
 export function resolveUserMessageGrouping(
-  message: GroupableUserMessage | undefined,
-  previous: GroupableUserMessage | undefined,
-  next: GroupableUserMessage | undefined,
+  index: number,
+  rowAt: (index: number) => GroupableUserMessage | undefined,
+  breakBefore?: (index: number) => boolean,
 ) {
-  const isOwnMessage = (value: GroupableUserMessage | undefined) =>
-    value?.role === "user" && resolveUserMessagePresentation(value).attribution === null;
-  const groupedWithPrevious = isOwnMessage(message) && isOwnMessage(previous);
+  const ownMessage = (at: number) => {
+    const row = rowAt(at);
+    return row?.message.role === "user" &&
+      resolveUserMessagePresentation(row.message).attribution === null
+      ? row
+      : undefined;
+  };
+  const row = ownMessage(index);
+  if (!row) return ungrouped;
+  const steer = isSteerIntent(row.message.inputIntent);
+  const joins = (at: number) => {
+    const other = ownMessage(at);
+    if (!other || steer !== isSteerIntent(other.message.inputIntent)) return false;
+    return (
+      !steer ||
+      ((row.status === "pending" || row.status === "completed") &&
+        row.status === other.status &&
+        row.message.runId !== null &&
+        row.message.runId === other.message.runId)
+    );
+  };
+  const groupedWithNext = !breakBefore?.(index + 1) && joins(index + 1);
+  const groupedWithPrevious = !breakBefore?.(index) && joins(index - 1);
+  let steerCount = 1;
+  if (steer && groupedWithNext) steerCount = 0;
+  else if (steer && groupedWithPrevious) {
+    steerCount = 2;
+    while (
+      index >= steerCount &&
+      !breakBefore?.(index - steerCount + 1) &&
+      joins(index - steerCount)
+    )
+      steerCount++;
+  }
+  return { groupedWithPrevious, groupedWithNext, steerCount };
+}
+
+export function resolveUserMessageDelivery(
+  intent: OrchestrationV2UserMessageInputIntent | undefined,
+  status: DeliveryStatus,
+  count: number,
+  resolve: M,
+) {
+  if (status === "failed") {
+    return { state: "failed" as const, label: resolve(msg("Not sent")) };
+  }
+  if (!isSteerIntent(intent) || count === 0) return null;
+  if (status === "cancelled") {
+    return {
+      state: "cancelled" as const,
+      label: resolve(msg({ context: "steer status" })`Cancelled`),
+      detail: resolve(
+        msg("Stopped before the agent confirmed reading this. It may not have been delivered."),
+      ),
+    };
+  }
+  if (status === "pending") {
+    return {
+      state: "unread" as const,
+      label: resolve(
+        msg`${plural({ count }, { "=1": "Steer waiting to be read", other: part`${{ count }} steers waiting to be read` })}`,
+      ),
+      detail: resolve(
+        msg("The agent reads steers between steps, after a running command finishes."),
+      ),
+    };
+  }
+  const label = resolve(
+    msg`${plural({ count }, { "=1": "Steer", other: part`${{ count }} steers` })}`,
+  );
   return {
-    groupedWithPrevious,
-    groupedWithNext: isOwnMessage(message) && isOwnMessage(next),
-    continuesSteer:
-      groupedWithPrevious &&
-      isSteerIntent(message?.inputIntent) &&
-      isSteerIntent(previous?.inputIntent),
+    state: "steer" as const,
+    label,
+    detail:
+      count === 1 && intent === "promoted_queued_to_steer"
+        ? resolve(msg("Originally queued, then promoted to steer the active turn"))
+        : undefined,
   };
 }

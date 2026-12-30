@@ -85,12 +85,12 @@ export type GroupedThreadFeedRow = ThreadFeedRow & {
 
 export function createThreadFeedGrouping() {
   const rows = new WeakMap<ThreadFeedRow, GroupedThreadFeedRow>();
-  const ungrouped = resolveUserMessageGrouping(undefined, undefined, undefined);
   return (
     feed: ReadonlyArray<ThreadFeedRow>,
     options: {
       readonly workflowOpeningMessageId?: string;
       readonly setupAnchorIndex?: number;
+      readonly gapSeamsByRow?: ReadonlyMap<string | null, readonly string[]>;
       readonly unfoldedFeed?: ReadonlyArray<ThreadFeedEntry>;
       readonly failedRunIds?: ReadonlySet<RunId>;
     },
@@ -105,19 +105,14 @@ export function createThreadFeedGrouping() {
         entry.message.role === "user" &&
         !isCompactionCommandFeedEntry(entry) &&
         entry.message.id !== options.workflowOpeningMessageId
-        ? entry.message
+        ? { message: entry.message, status: entry.message.projectedItem?.item.status }
         : undefined;
     };
+    const breakBefore = (index: number) =>
+      index - 1 === options.setupAnchorIndex ||
+      options.gapSeamsByRow?.has(feed[index]?.id ?? null) === true;
     return feed.map((entry, index) => {
-      const message = groupingMessage(index);
-      const grouping =
-        message === undefined
-          ? ungrouped
-          : resolveUserMessageGrouping(
-              message,
-              index - 1 === options.setupAnchorIndex ? undefined : groupingMessage(index - 1),
-              index === options.setupAnchorIndex ? undefined : groupingMessage(index + 1),
-            );
+      const grouping = resolveUserMessageGrouping(index, groupingMessage, breakBefore);
       const assistant =
         entry.type === "message" && entry.message.role === "assistant" ? entry.message : null;
       const terminalAssistant = assistant !== null && terminalAnswers.has(assistant.id);
@@ -131,7 +126,7 @@ export function createThreadFeedGrouping() {
         previous.failedRun === failedRun &&
         previous.userMessageGrouping.groupedWithPrevious === grouping.groupedWithPrevious &&
         previous.userMessageGrouping.groupedWithNext === grouping.groupedWithNext &&
-        previous.userMessageGrouping.continuesSteer === grouping.continuesSteer
+        previous.userMessageGrouping.steerCount === grouping.steerCount
       )
         return previous;
       const row = { ...entry, userMessageGrouping: grouping, terminalAssistant, failedRun };

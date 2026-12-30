@@ -73,7 +73,10 @@ import {
   type IconComponent,
   MessagesSquareIcon,
   PencilIcon,
+  ClockIcon,
   RedoIcon,
+  CircleAlertIcon,
+  CircleXIcon,
   LinkIcon,
 } from "@supaterm/icons";
 
@@ -1417,54 +1420,44 @@ function UserMessageFooter({
 }
 
 function useUserMessageDeliveryMarker(row: Extract<TimelineRow, { kind: "message" }>) {
-  const gt = useGT();
   const intent = row.message.inputIntent;
-  const delivery = resolveUserMessageDelivery({
+  const delivery = resolveUserMessageDelivery(
     intent,
-    status: row.projectedItem?.item.status,
-    continuesSteer: row.continuesSteer === true,
-  });
-  if (delivery === null) return null;
-  const failed = delivery.state === "failed";
-  const cancelled = delivery.state === "cancelled";
-  const unread = delivery.state === "unread";
-  const className = "flex min-w-0 items-center justify-end gap-1 text-end wrap-anywhere";
-  const problem = failed ? (
-    <span className="text-destructive">{gt`Not sent`}</span>
-  ) : cancelled ? (
-    <span className="text-destructive">{gt({ context: "steer status" })`Cancelled`}</span>
-  ) : null;
-  if (!delivery.isSteer) return <div className={className}>{problem}</div>;
+    row.projectedItem?.item.status,
+    row.steerCount ?? 1,
+    useMessages(),
+  );
+  if (!delivery) return null;
+  const Icon = {
+    unread: ClockIcon,
+    steer: RedoIcon,
+    failed: CircleAlertIcon,
+    cancelled: CircleXIcon,
+  }[delivery.state];
+  const marker = (
+    <div
+      className={cn(
+        "flex min-w-0 items-center justify-end gap-1 text-end wrap-anywhere",
+        (delivery.state === "failed" || delivery.state === "cancelled") && "text-destructive",
+      )}
+      data-user-message-intent={intent}
+    >
+      <Icon aria-hidden="true" className="size-3 shrink-0" />
+      {delivery.label}
+    </div>
+  );
+  if (!delivery.detail) return marker;
   return (
     <SharedTooltipTrigger
       render={
         <div
           tabIndex={0}
-          className={cn(
-            className,
-            "-mx-1 rounded-sm px-1 py-0.5 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
-          )}
-          data-user-message-intent={intent}
+          className="min-w-0 rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
         />
       }
-      label={
-        unread
-          ? gt`Waiting for the agent to read this. It reads steers between steps, after a running command finishes.`
-          : cancelled
-            ? gt`Stopped before the agent confirmed reading this. It may not have been delivered.`
-            : failed
-              ? gt`Not sent`
-              : intent === "promoted_queued_to_steer"
-                ? gt`Originally queued, then promoted to steer the active turn`
-                : gt`Steered the active turn`
-      }
+      label={delivery.detail}
     >
-      <RedoIcon aria-hidden="true" className="size-3 shrink-0" />
-      {unread
-        ? gt`Steer · waiting to be read`
-        : gt({ context: "noun, a message that steers the running turn" })`Steer`}
-      {problem ? <span aria-hidden="true">·</span> : null}
-      {problem}
+      {marker}
     </SharedTooltipTrigger>
   );
 }
