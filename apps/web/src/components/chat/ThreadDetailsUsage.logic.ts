@@ -19,7 +19,13 @@ import { limitsNotice } from "@supaterm/shared/usageLimitsCopy";
 
 export type ThreadDetailsLimits =
   | { readonly kind: "instance"; readonly limits: ServerProviderUsageLimits }
-  | { readonly kind: "pool"; readonly windows: readonly LimitPoolWindow[] };
+  | {
+      readonly kind: "pool";
+      readonly pools: readonly {
+        readonly driver: ServerProvider["driver"];
+        readonly windows: readonly LimitPoolWindow[];
+      }[];
+    };
 
 const CARD_ENVIRONMENT = EnvironmentId.make("thread-details");
 
@@ -57,11 +63,13 @@ export function resolveThreadHttpQuotas(
     source.kind === "http"
       ? (source.quotaAccounts ?? []).flatMap((account) =>
           account.providerInstanceId === providerInstanceId
-            ? account.windows.map((window) => ({
-                key: JSON.stringify([source.id, account.id, window.id]),
-                accountLabel: account.label,
-                window,
-              }))
+            ? [
+                {
+                  key: JSON.stringify([source.id, account.id]),
+                  label: account.label,
+                  windows: account.windows,
+                },
+              ]
             : [],
         )
       : [],
@@ -110,7 +118,12 @@ function hubPool(
     ],
   ]);
   const pools = collectLimitPools(collectLimitAccounts(presentations), now);
-  return pools.length > 0 ? { kind: "pool", windows: pools.flatMap(displayLimitWindows) } : null;
+  return pools.length > 0
+    ? {
+        kind: "pool",
+        pools: pools.map((pool) => ({ driver: pool.driver, windows: displayLimitWindows(pool) })),
+      }
+    : null;
 }
 
 export function poolSources(window: Pick<LimitPoolWindow, "members">) {

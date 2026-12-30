@@ -4642,6 +4642,7 @@
   "9934be8a15d616f3": [["amount"], " (partial)"],
   "1d28859f957f9a4b": "Used",
   "b542cf2e60ab1a0a": "Left",
+  "aafb83847342a98c": "Resets",
   "95937b8d260b6a03": [["timeLeft"], "% of the window left"],
   "faee49a94a7f52f7": ["Resets in ", ["duration"], " · ", ["time"]],
   "ce5c14971ba74aae": [["label"], ": ", ["used"], "% used"],

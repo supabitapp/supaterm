@@ -5135,6 +5135,7 @@
   "9934be8a15d616f3": [["amount"], " (partiel)"],
   "1d28859f957f9a4b": "Utilisé",
   "b542cf2e60ab1a0a": "Restant",
+  "aafb83847342a98c": "Réinit.",
   "95937b8d260b6a03": [["timeLeft"], " % de la fenêtre restant"],
   "faee49a94a7f52f7": ["Réinitialisation dans ", ["duration"], " · ", ["time"]],
   "ce5c14971ba74aae": [["label"], " : ", ["used"], " % utilisé"],

@@ -7,6 +7,7 @@
     "./keybinding-when": "./src/keybindingWhen.ts",
     "./state/new-thread-project": "./src/state/newThreadProject.ts",
     "./host-storage": "./src/hostStorage.ts",
+    "./usage-limit-table": "./src/usageLimitTable.ts",
     "./workflows": "./src/workflows.ts",
     "./thread-message-jump": "./src/threadMessageJump.ts",
     "./html-render-citation": "./src/htmlRenderCitation.ts",
