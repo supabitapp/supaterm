@@ -382,10 +382,6 @@ function ChangedFilesHeader(props: {
   );
 }
 
-/**
- * The changed-files section of the pull request overview. The overview tab is a single list,
- * so the section supplies its header, rows, and footer instead of rendering a list of its own.
- */
 export function usePullRequestFilesSection(params: PullRequestParams) {
   const m = useMessages();
   const gt = useGT();
