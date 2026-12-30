@@ -1,3 +1,5 @@
+import { textGenerationConfig } from "@supaterm/client-runtime/settings-models";
+import type { ServerProvider } from "@supaterm/contracts/server";
 import {
   getPromptControlledTraits,
   getTraitSelectChange,
@@ -228,7 +230,15 @@ type ThreadSettingsSubmenuPage =
   | { readonly kind: "descriptor"; readonly id: string }
   | { readonly kind: "runtime" };
 
+type NoModelChoice = {
+  readonly label: string;
+  readonly selected: boolean;
+  readonly onSelect: () => void;
+};
 type ThreadSettingsSessionProps = {
+  readonly textGeneration?: boolean;
+  readonly offersProvider?: (provider: ServerProvider) => boolean;
+  readonly noModel?: NoModelChoice;
   readonly environmentId: EnvironmentId | null;
   readonly projectId: ProjectId | null;
   readonly cwd: string | null;
@@ -243,8 +253,8 @@ type ThreadSettingsSessionProps = {
   readonly onClose: () => void;
   readonly restoreSelection?: (selection: ModelSelection) => ModelSelection;
   readonly onUpdateOptionSelections: (selections: ReadonlyArray<ProviderOptionSelection>) => void;
-  readonly runtimeMode: RuntimeMode;
-  readonly onUpdateRuntimeMode: (mode: RuntimeMode) => void;
+  readonly runtimeMode?: RuntimeMode;
+  readonly onUpdateRuntimeMode?: (mode: RuntimeMode) => void;
 };
 
 /** The composer draft the sheet edits: the thread's own, or a queued message being edited. */
@@ -255,6 +265,7 @@ export type ExistingThreadSettingsRouteParams = {
 };
 
 type ThreadSettingsSessionValue = {
+  readonly noModel: NoModelChoice | undefined;
   readonly environmentId: EnvironmentId | null;
   readonly providerInstanceId?: ProviderInstanceId;
   readonly providerGroups: ReadonlyArray<ProviderGroup>;
@@ -266,9 +277,9 @@ type ThreadSettingsSessionValue = {
   readonly manageHidden: boolean;
   readonly setManageHidden: (value: boolean) => void;
   readonly canManageHidden: boolean;
-  readonly runtimeMode: RuntimeMode;
+  readonly runtimeMode: RuntimeMode | undefined;
   readonly runtimeModeChoices: ReadonlyArray<RuntimeModeChoice>;
-  readonly onUpdateRuntimeMode: (mode: RuntimeMode) => void;
+  readonly onUpdateRuntimeMode: ((mode: RuntimeMode) => void) | undefined;
   readonly options: ThreadModelOptions;
   readonly providerExpansionOverrides: ReadonlySet<string>;
   readonly hasLegacyModels: boolean;
@@ -291,7 +302,11 @@ const ThreadSettingsSessionContext = createContext<ThreadSettingsSessionValue | 
 
 function useThreadSettingsModel(props: ThreadSettingsSessionProps, manageHidden: boolean) {
   const configs = useAtomValue(environmentServerConfigsAtom);
-  const config = props.environmentId ? configs.get(props.environmentId) : undefined;
+  const environmentConfig = props.environmentId ? configs.get(props.environmentId) : undefined;
+  const config =
+    props.textGeneration && environmentConfig
+      ? textGenerationConfig(environmentConfig)
+      : environmentConfig;
   const isApplied = (option: ModelOption) =>
     option.selection.instanceId === props.selectedModel?.instanceId &&
     option.selection.model === props.selectedModel.model;
@@ -303,7 +318,12 @@ function useThreadSettingsModel(props: ThreadSettingsSessionProps, manageHidden:
       return props.providerGroups;
     }
     const options = buildModelOptions(
-      serverConfigForCwd(config, props.cwd),
+      serverConfigForCwd(
+        props.offersProvider
+          ? { ...config, providers: config.providers.filter(props.offersProvider) }
+          : config,
+        props.cwd,
+      ),
       props.selectedModel,
       props.lockedProviderInstanceId,
       props.projectId,
@@ -441,10 +461,8 @@ function ThreadSettingsSessionProvider(
     appliedRuntimeModeLimits,
     messages,
   );
-  const compatibleRuntimeMode = compatibleRuntimeModeForChoices(
-    props.runtimeMode,
-    runtimeModeChoices,
-  );
+  const compatibleRuntimeMode =
+    props.runtimeMode && compatibleRuntimeModeForChoices(props.runtimeMode, runtimeModeChoices);
 
   const hasLegacyModels = props.providerGroups.some((group) =>
     group.models.some((model) => model.isLegacy),
@@ -475,11 +493,13 @@ function ThreadSettingsSessionProvider(
     void Haptics.selectionAsync();
     if (selection) {
       props.onSelectModel(selection);
-      const mode = compatibleRuntimeModeForChoices(
-        props.runtimeMode,
-        runtimeModeChoicesForSupportedModes(selection.supportedRuntimeModes),
-      );
-      if (mode !== props.runtimeMode) props.onUpdateRuntimeMode(mode);
+      const mode =
+        props.runtimeMode &&
+        compatibleRuntimeModeForChoices(
+          props.runtimeMode,
+          runtimeModeChoicesForSupportedModes(selection.supportedRuntimeModes),
+        );
+      if (mode && mode !== props.runtimeMode) props.onUpdateRuntimeMode?.(mode);
     }
     props.onClose();
   };
@@ -500,6 +520,13 @@ function ThreadSettingsSessionProvider(
     canManageHidden: favoritesLoaded,
     toggleHidden,
     pendingHiddenKeys,
+    noModel: props.noModel && {
+      ...props.noModel,
+      onSelect: () => {
+        props.noModel?.onSelect();
+        props.onClose();
+      },
+    },
     runtimeMode: compatibleRuntimeMode,
     runtimeModeChoices,
     onUpdateRuntimeMode: props.onUpdateRuntimeMode,
@@ -927,20 +954,45 @@ function ThreadSettingsOptionsScreen() {
                   />
                 ),
               )}
-              <ListRow
-                label={runtimeLabel}
-                detail={mode && m(mode.label)}
-                onPress={() =>
-                  navigation.navigate("ThreadSettingsChoice", {
-                    kind: "runtime",
-                    title: runtimeLabel,
-                  })
-                }
-              />
+              {session.onUpdateRuntimeMode && session.runtimeMode !== undefined ? (
+                <ListRow
+                  label={runtimeLabel}
+                  detail={mode && m(mode.label)}
+                  onPress={() =>
+                    navigation.navigate("ThreadSettingsChoice", {
+                      kind: "runtime",
+                      title: runtimeLabel,
+                    })
+                  }
+                />
+              ) : null}{" "}
             </ListSection>
           </View>
         </ScrollView>
       </ScreenContent>
+    </>
+  );
+}
+
+function ModelCatalogHeader() {
+  const session = useThreadSettingsSession();
+  return (
+    <>
+      <ModelProviderFilters />
+      {session.noModel &&
+      !session.searchQuery.trim() &&
+      !session.favoritesOnly &&
+      !session.providerFilter ? (
+        <View className="mx-4">
+          <ListSection>
+            <ChoiceRow
+              label={session.noModel.label}
+              selected={session.noModel.selected}
+              onPress={session.noModel.onSelect}
+            />
+          </ListSection>
+        </View>
+      ) : null}
     </>
   );
 }
@@ -1097,7 +1149,7 @@ function ThreadSettingsMainContent() {
         paddingBottom: insets.bottom + 12,
       }}
       contentInsetAdjustmentBehavior="automatic"
-      ListHeaderComponent={ModelProviderFilters}
+      ListHeaderComponent={ModelCatalogHeader}
       data={listItems}
       estimatedItemSize={ROW_MIN_HEIGHT.item}
       getItemType={(item) =>
@@ -1136,7 +1188,7 @@ function RuntimeModeChoices(props: { readonly onSelected: () => void }) {
           selected={choice.mode === session.runtimeMode}
           onPress={() => {
             void Haptics.selectionAsync();
-            session.onUpdateRuntimeMode(choice.mode);
+            session.onUpdateRuntimeMode?.(choice.mode);
             props.onSelected();
           }}
         />
@@ -1197,11 +1249,16 @@ function ThreadSettingsModelsScreen() {
               ? "line.3.horizontal.decrease.circle.fill"
               : "slider.horizontal.3",
             items: [
-              {
-                id: "thread-settings",
-                title: gt`Thread settings`,
-                onPress: () => navigation.navigate("ThreadSettingsOptions"),
-              },
+              ...((session.onUpdateRuntimeMode && session.runtimeMode !== undefined) ||
+              session.options.descriptors.length > 0
+                ? [
+                    {
+                      id: "thread-settings",
+                      title: gt`Thread settings`,
+                      onPress: () => navigation.navigate("ThreadSettingsOptions"),
+                    },
+                  ]
+                : []),
               {
                 id: "favorites-only",
                 title: gt`Favorites only`,

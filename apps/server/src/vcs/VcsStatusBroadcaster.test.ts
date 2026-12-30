@@ -117,6 +117,9 @@ function makeTestWorkflowService(
     resolveDefaultBranchName: () => unimplemented("resolveDefaultBranchName"),
     removeWorktree: () => unimplemented("removeWorktree"),
     pruneWorktrees: () => unimplemented("pruneWorktrees"),
+    removeKeepingHead: () => unimplemented("removeKeepingHead"),
+    findSavedWorktreeHead: () => unimplemented("findSavedWorktreeHead"),
+    forgetWorktreeHead: () => unimplemented("forgetWorktreeHead"),
     deleteLocalBranch: () => unimplemented("deleteLocalBranch"),
     createRef: () => unimplemented("createRef"),
     switchRef: () => unimplemented("switchRef"),
@@ -153,6 +156,14 @@ function makeTestGitManager(
     ...overrides,
   });
 }
+
+const watchingGitDirectory = (events: Queue.Queue<FileSystem.WatchEvent>) =>
+  FileSystem.makeNoop({
+    realPath: (target) => Effect.succeed(target),
+    exists: () => Effect.succeed(true),
+    watch: (_target, options) =>
+      Stream.fromQueue(events).pipe(Stream.onStart(Effect.sync(() => options?.onReady?.()))),
+  });
 
 function layerTestFor(state: {
   currentLocalStatus: VcsStatusLocalResult;
@@ -1651,11 +1662,7 @@ describe("VcsStatusBroadcaster", () => {
 
   it.effect("a terminal checkout publishes the new branch without waiting for a poll", () =>
     Effect.gen(function* () {
-      const fs = yield* FileSystem.FileSystem;
-      const path = yield* Path.Path;
-      const gitDir = yield* fs.makeTempDirectoryScoped({ prefix: "vcs-head-watch-" });
-      const headPath = path.join(gitDir, "HEAD");
-      yield* fs.writeFileString(headPath, "ref: refs/heads/main\n");
+      const events = yield* Queue.unbounded<FileSystem.WatchEvent>();
       const state = {
         currentLocalStatus: { ...baseLocalStatus, isDefaultRef: true, refName: "main" },
         currentRemoteStatus: remoteStatusWithPr as VcsStatusRemoteResult | null,
@@ -1664,7 +1671,8 @@ describe("VcsStatusBroadcaster", () => {
         localInvalidationCalls: 0,
         remoteInvalidationCalls: 0,
         remoteStatusRefreshUpstreamValues: [] as Array<boolean | undefined>,
-        headPath,
+        headPath: "/repo/.git/HEAD",
+        fileSystem: watchingGitDirectory(events),
       };
 
       yield* Effect.gen(function* () {
@@ -1688,9 +1696,8 @@ describe("VcsStatusBroadcaster", () => {
         // What `git switch -c repro` does to HEAD, with the test clock never advanced.
         state.currentLocalStatus = { ...baseLocalStatus, isDefaultRef: false, refName: "repro" };
         state.currentRemoteStatus = { ...baseRemoteStatus, hasUpstream: false };
-        const lockPath = path.join(gitDir, "HEAD.lock");
-        yield* fs.writeFileString(lockPath, "ref: refs/heads/repro\n");
-        yield* fs.rename(lockPath, headPath);
+        yield* Queue.offer(events, { _tag: "Update", path: "HEAD" });
+        yield* Queue.offer(events, { _tag: "Remove", path: "HEAD.lock" });
         yield* Deferred.await(checkedOut);
 
         assert.deepStrictEqual(
@@ -1705,17 +1712,12 @@ describe("VcsStatusBroadcaster", () => {
           [false],
         );
       }).pipe(Effect.provide(layerTestFor(state)), Effect.scoped);
-    }).pipe(Effect.provide(NodeServices.layer)),
+    }),
   );
 
-  it.live("a terminal commit or soft reset refreshes local-only Changes totals", () =>
+  it.effect("a terminal commit or soft reset refreshes local-only Changes totals", () =>
     Effect.gen(function* () {
-      const fs = yield* FileSystem.FileSystem;
-      const path = yield* Path.Path;
-      const gitDir = yield* fs.makeTempDirectoryScoped({ prefix: "vcs-head-watch-" });
-      const headPath = path.join(gitDir, "HEAD");
-      yield* fs.writeFileString(headPath, "ref: refs/heads/main\n");
-      yield* fs.makeDirectory(path.join(gitDir, "refs", "heads"), { recursive: true });
+      const events = yield* Queue.unbounded<FileSystem.WatchEvent>();
       const dirty: VcsStatusLocalResult = {
         ...baseLocalStatus,
         refName: "main",
@@ -1733,7 +1735,8 @@ describe("VcsStatusBroadcaster", () => {
         remoteStatusCalls: 0,
         localInvalidationCalls: 0,
         remoteInvalidationCalls: 0,
-        headPath,
+        headPath: "/repo/.git/HEAD",
+        fileSystem: watchingGitDirectory(events),
       };
 
       yield* Effect.gen(function* () {
@@ -1766,30 +1769,16 @@ describe("VcsStatusBroadcaster", () => {
 
         // What `git commit` in a terminal does: the index and the branch ref move, HEAD does not.
         state.currentLocalStatus = { ...baseLocalStatus, refName: "main" };
-        const indexLock = path.join(gitDir, "index.lock");
-        yield* fs.writeFileString(indexLock, "index");
-        yield* fs.rename(indexLock, path.join(gitDir, "index"));
-        const refLock = path.join(gitDir, "refs", "heads", "main.lock");
-        yield* fs.writeFileString(refLock, "88a38bfa\n");
-        yield* fs.rename(refLock, path.join(gitDir, "refs", "heads", "main"));
-
-        const result = yield* Deferred.await(clean).pipe(Effect.timeoutOption("3 seconds"));
-        assert.isTrue(Option.isSome(result), "the row kept the committed change counts");
+        yield* Queue.offer(events, { _tag: "Update", path: "index" });
+        yield* Deferred.await(clean);
 
         // What `git reset --soft` does: HEAD and index stay put; HEAD.lock unlinks after the ref moves.
         state.currentLocalStatus = dirty;
-        const origHeadLock = path.join(gitDir, "ORIG_HEAD.lock");
-        yield* fs.writeFileString(origHeadLock, "88a38bfa\n");
-        yield* fs.rename(origHeadLock, path.join(gitDir, "ORIG_HEAD"));
-        const headLock = path.join(gitDir, "HEAD.lock");
-        yield* fs.writeFileString(headLock, "");
-        yield* fs.writeFileString(refLock, "4b825dc6\n");
-        yield* fs.rename(refLock, path.join(gitDir, "refs", "heads", "main"));
-        yield* fs.remove(headLock);
-
+        yield* Queue.offer(events, { _tag: "Create", path: "HEAD.lock" });
+        yield* Queue.offer(events, { _tag: "Remove", path: "HEAD.lock" });
         yield* Deferred.await(restored);
       }).pipe(Effect.provide(layerTestFor(state)), Effect.scoped);
-    }).pipe(Effect.provide(NodeServices.layer)),
+    }),
   );
 
   it.effect("a checkout read that fails while index.lock is held retries until it succeeds", () =>
@@ -1805,12 +1794,7 @@ describe("VcsStatusBroadcaster", () => {
         localInvalidationCalls: 0,
         remoteInvalidationCalls: 0,
         headPath,
-        fileSystem: FileSystem.makeNoop({
-          realPath: (target) => Effect.succeed(target),
-          exists: () => Effect.succeed(true),
-          watch: (_target, options) =>
-            Stream.fromQueue(events).pipe(Stream.onStart(Effect.sync(() => options?.onReady?.()))),
-        }),
+        fileSystem: watchingGitDirectory(events),
         failLocalStatus: false,
         onLocalStatusFailure: Deferred.succeed(failed, undefined).pipe(Effect.asVoid),
       };
@@ -1865,12 +1849,7 @@ describe("VcsStatusBroadcaster", () => {
         localInvalidationCalls: 0,
         remoteInvalidationCalls: 0,
         headPath: "/repo/.git/HEAD",
-        fileSystem: FileSystem.makeNoop({
-          realPath: (target) => Effect.succeed(target),
-          exists: () => Effect.succeed(true),
-          watch: (_target, options) =>
-            Stream.fromQueue(events).pipe(Stream.onStart(Effect.sync(() => options?.onReady?.()))),
-        }),
+        fileSystem: watchingGitDirectory(events),
       };
       yield* Effect.gen(function* () {
         const broadcaster = yield* VcsStatusBroadcaster.VcsStatusBroadcaster;

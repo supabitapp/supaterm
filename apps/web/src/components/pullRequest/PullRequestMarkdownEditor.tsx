@@ -71,7 +71,8 @@ export function PullRequestMarkdownEditor({
   });
   if (seed !== value) {
     setSeed(value);
-    setDraft(value);
+    // Each issue or comment mounts its own editor, so a new value is a refresh: keep typed text.
+    if (draft === seed) setDraft(value);
   }
   const empty = draft.trim().length === 0;
   const saveDisabled =

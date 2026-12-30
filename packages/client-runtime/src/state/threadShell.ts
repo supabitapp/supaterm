@@ -1,3 +1,4 @@
+import { movedThreadCopyKeys } from "./threadSearch.ts";
 import type { EnvironmentId, ProjectId, ThreadId } from "@supaterm/contracts/baseSchemas";
 import type { ScopedProjectRef, ScopedThreadRef } from "@supaterm/contracts/environment";
 import {
@@ -79,33 +80,7 @@ export function isShownUnderParent(
   );
 }
 
-export function movedThreadCopyKeys(
-  threads: ReadonlyArray<
-    Pick<EnvironmentThreadShell, "environmentId" | "id"> & {
-      readonly handoff?: EnvironmentThreadShell["handoff"];
-    }
-  >,
-): ReadonlySet<string> {
-  const departed: Array<{ readonly key: string; readonly continuesAs: string }> = [];
-  for (const thread of threads) {
-    if (thread.handoff?.state === "departed") {
-      departed.push({
-        key: threadKey({ environmentId: thread.environmentId, threadId: thread.id }),
-        continuesAs: threadKey({
-          environmentId: thread.handoff.environmentId,
-          threadId: thread.handoff.threadId,
-        }),
-      });
-    }
-  }
-  if (departed.length === 0) return new Set();
-  const listed = new Set(
-    threads.map((thread) =>
-      threadKey({ environmentId: thread.environmentId, threadId: thread.id }),
-    ),
-  );
-  return new Set(departed.flatMap((copy) => (listed.has(copy.continuesAs) ? [copy.key] : [])));
-}
+export { movedThreadCopyKeys } from "./threadSearch.ts";
 
 // Subagents, side chats and tasks delegated from a listed parent have no list row,
 // so an open one is represented by its nearest listed ancestor. A broken chain

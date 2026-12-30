@@ -2,7 +2,7 @@ import {
   NAVIGATION_ENTRY_LABELS,
   OPTIONAL_NAVIGATION_ENTRIES,
 } from "@supaterm/client-runtime/navigation-entries";
-import { T, useGT, useMessages, Var } from "gt-react";
+import { T, useGT, useMessages, useLocale } from "gt-react";
 import { ChartColumnIcon, ClockIcon } from "@supaterm/icons";
 import { useHiddenNavigationEntries } from "../../hooks/useHiddenNavigationEntries";
 import { IssueGlyph } from "../issue/issuePresentation";
@@ -22,12 +22,17 @@ const NAVIGATION_ENTRY_ICONS = {
 export function SidebarNavigationSettings() {
   const gt = useGT();
   const m = useMessages();
+  const locale = useLocale();
   const setting = useSearchableSetting();
   const row = setting("navigation-entries");
   const [hidden, setHidden] = useHiddenNavigationEntries();
-  const visibleCount = OPTIONAL_NAVIGATION_ENTRIES.filter(
-    (entry) => !hidden.includes(entry),
-  ).length;
+  const visible = OPTIONAL_NAVIGATION_ENTRIES.filter((entry) => !hidden.includes(entry));
+  const summary =
+    visible.length > 0
+      ? new Intl.ListFormat(locale, { type: "conjunction", style: "narrow" }).format(
+          visible.map((entry) => m(NAVIGATION_ENTRY_LABELS[entry])),
+        )
+      : gt`None`;
   return (
     <SettingsRow
       {...row}
@@ -44,13 +49,7 @@ export function SidebarNavigationSettings() {
       control={
         <Menu>
           <MenuTrigger
-            render={
-              <SettingsMenuTrigger label={row.title}>
-                <T>
-                  <Var>{visibleCount}</Var> of <Var>{OPTIONAL_NAVIGATION_ENTRIES.length}</Var> on
-                </T>
-              </SettingsMenuTrigger>
-            }
+            render={<SettingsMenuTrigger label={row.title}>{summary}</SettingsMenuTrigger>}
           />
           <MenuPopup align="end">
             {OPTIONAL_NAVIGATION_ENTRIES.map((entry) => {

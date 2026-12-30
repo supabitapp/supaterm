@@ -3,14 +3,7 @@ import * as Atom from "effect/reactivity/Atom";
 import * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import { describe, expect, it, vi } from "vite-plus/test";
 
-// The live sources pull in the connection runtime; the factory gets its own.
-vi.mock("./threads", () => ({
-  environmentThreadShells: { environmentThreadRefsByProjectAtom: () => null },
-  olderDoneThreads: { olderDoneAtom: () => null },
-}));
-
-import { makeProjectHasThreadsAtom } from "./project-has-threads";
-
+import { createProjectHasThreadsAtom } from "@supaterm/client-runtime/state/threads";
 const environmentId = EnvironmentId.make("env-1");
 const mine = ProjectId.make("project-mine");
 const other = ProjectId.make("project-other");
@@ -18,7 +11,7 @@ const other = ProjectId.make("project-other");
 function setup() {
   const refs = Atom.make<ReadonlyMap<ProjectId, ReadonlyArray<string>>>(new Map());
   const older = Atom.make<{ readonly counts: ReadonlyMap<ProjectId, number> } | null>(null);
-  const family = makeProjectHasThreadsAtom({
+  const family = createProjectHasThreadsAtom({
     threadRefsByProject: () => refs,
     olderDone: () => older,
   });

@@ -197,10 +197,14 @@ export function fileMarkdownFindText(
 ): string {
   const root = options.tree ?? renderedHast(text, options, false);
   const chips = new Map<Nodes, MarkdownFileLinkMeta>();
-  const collect = (node: Nodes) => {
+  const collect = (node: Nodes, linked = false) => {
+    if (linked && node.type === "element" && node.tagName === "img") return;
     const meta = fileChipMeta(node, options.linkBase);
     if (meta) chips.set(node, meta);
-    if (node.type === "element" || node.type === "root") node.children.forEach(collect);
+    if (node.type === "element" || node.type === "root") {
+      const inLink = linked || (node.type === "element" && node.tagName === "a");
+      for (const child of node.children) collect(child, inLink);
+    }
   };
   collect(root);
   const parentSuffixByPath = buildFileLinkParentSuffixByPath(
@@ -245,7 +249,7 @@ export function fileMarkdownFindText(
       flush();
       return;
     }
-    const meta = chips.get(node);
+    const meta = tag === "img" && inLink ? fileChipMeta(node, options.linkBase) : chips.get(node);
     if (meta && node.type === "element") {
       if (tag === "img" && inLink) {
         // A chip inside a link would nest links, so ChatMarkdown shows the alt text instead.

@@ -87,6 +87,7 @@ describe("GitCafe repository page URLs", () => {
     for (const [pageUrl, expected] of [
       ["https://git.cafe/supabitapp/supaterm/commits/main", "https://git.cafe/supabitapp/supaterm"],
       ["https://git.cafe/supabitapp/supaterm/releases", "https://git.cafe/supabitapp/supaterm"],
+      ["https://git.cafe/supabitapp/supaterm#install", "https://git.cafe/supabitapp/supaterm"],
       [
         "https://alice:tok@staging.git.cafe:8443/supabitapp/supaterm/pulls/?state=open#top",
         "https://alice:tok@staging.git.cafe:8443/supabitapp/supaterm",

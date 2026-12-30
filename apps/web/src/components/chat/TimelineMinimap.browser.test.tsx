@@ -13,6 +13,7 @@ const items = ["First prompt", "Second prompt", "Third prompt"].map((userText, r
 it("previews the active turn without re-rendering in a loop", async () => {
   await using screen = await render(
     <TimelineMinimap
+      onMarksRegroup={() => {}}
       gutter={56}
       position={createTimelineMinimapPosition()}
       items={items}

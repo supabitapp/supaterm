@@ -1,3 +1,4 @@
+import { voiceInputAtom } from "../voice-input/VoiceInputProvider";
 import * as Dialog from "../../components/ui/Dialog";
 import { useNavigation } from "@react-navigation/native";
 import * as Haptics from "expo-haptics";
@@ -61,6 +62,7 @@ export function usePendingTaskListActions(
                 void withThreadDismissal(
                   pendingTask.key,
                   async () => {
+                    appAtomRegistry.get(voiceInputAtom).session.cancel(pendingTask.draftKey);
                     clearComposerDraftContent(pendingTask.draftKey, {
                       clearModelSelection: true,
                       clearWorkspaceSelection: true,

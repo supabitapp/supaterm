@@ -26,6 +26,7 @@ import {
 import { foldLatinDiacritics } from "@supaterm/shared/path";
 import { threadSearchPullRequests } from "@supaterm/shared/threadPullRequests";
 
+import { threadKey } from "./entities.ts";
 import type { EnvironmentThreadShell } from "./models.ts";
 import { getThreadSortTimestamp } from "./threadSort.ts";
 
@@ -190,21 +191,80 @@ export function threadTitleMatchesQuery(title: string, query: string): boolean {
   return words.every((word) => folded.includes(word));
 }
 
+type MovableThread = Pick<EnvironmentThreadShell, "environmentId" | "id"> & {
+  readonly handoff?: EnvironmentThreadShell["handoff"] | undefined;
+  readonly movedFrom?: EnvironmentThreadShell["movedFrom"];
+  readonly keptAfterHandoff?: EnvironmentThreadShell["keptAfterHandoff"];
+};
+
+export function movedThreadCopyKeys(threads: ReadonlyArray<MovableThread>): ReadonlySet<string> {
+  const copies = new Set<string>();
+  const departed: Array<{ readonly key: string; readonly continuesAs: string }> = [];
+  for (const thread of threads) {
+    // A source that went offline before this client heard of the move has a copy without `handoff`.
+    if (thread.movedFrom !== undefined) copies.add(threadKey(thread.movedFrom));
+    if (thread.handoff?.state === "departed") {
+      departed.push({
+        key: threadKey({ environmentId: thread.environmentId, threadId: thread.id }),
+        continuesAs: threadKey({
+          environmentId: thread.handoff.environmentId,
+          threadId: thread.handoff.threadId,
+        }),
+      });
+    }
+  }
+  if (copies.size > 0) {
+    for (const thread of threads) {
+      if (thread.keptAfterHandoff || (thread.handoff && thread.handoff.state !== "departed")) {
+        copies.delete(threadKey({ environmentId: thread.environmentId, threadId: thread.id }));
+      }
+    }
+  }
+  if (departed.length === 0) return copies;
+  const listed = new Set(
+    threads.map((thread) =>
+      threadKey({ environmentId: thread.environmentId, threadId: thread.id }),
+    ),
+  );
+  for (const copy of departed) {
+    if (listed.has(copy.continuesAs)) copies.add(copy.key);
+  }
+  return copies;
+}
+
+/**
+ * The threads `keep` accepts, without the copies moved threads left behind. A copy whose machine
+ * went offline before this client heard of the move is known only from its continuation.
+ */
+export function filterWithoutMovedCopies<T extends MovableThread>(
+  threads: ReadonlyArray<T>,
+  keep: (thread: T) => boolean,
+): T[] {
+  const copies = movedThreadCopyKeys(threads);
+  return threads.filter(
+    (thread) =>
+      thread.handoff?.state !== "departed" &&
+      (copies.size === 0 ||
+        !copies.has(threadKey({ environmentId: thread.environmentId, threadId: thread.id }))) &&
+      keep(thread),
+  );
+}
+
 /**
  * Filters a thread list to top-level searchable conversations: excludes archived
  * threads, subagents, remote delegates (`delegatedFrom`), side chats, and departed
  * handoff copies.
  */
 export function filterSearchableThreads<
-  T extends Pick<EnvironmentThreadShell, "archivedAt" | "lineage"> & {
-    readonly delegatedFrom?: EnvironmentThreadShell["delegatedFrom"] | undefined;
-    readonly handoff?: EnvironmentThreadShell["handoff"] | undefined;
-  },
+  T extends MovableThread &
+    Pick<EnvironmentThreadShell, "archivedAt" | "lineage"> & {
+      readonly delegatedFrom?: EnvironmentThreadShell["delegatedFrom"] | undefined;
+    },
 >(threads: ReadonlyArray<T>): T[] {
-  return threads.filter(
+  return filterWithoutMovedCopies(
+    threads,
     (thread) =>
       thread.archivedAt === null &&
-      thread.handoff?.state !== "departed" &&
       thread.delegatedFrom == null &&
       isListedThreadLineage(thread.lineage),
   );

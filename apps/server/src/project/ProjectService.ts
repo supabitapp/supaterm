@@ -818,14 +818,14 @@ export const make = Effect.gen(function* () {
             }
           }
           const root = command.workspaceRoot ?? current.workspaceRoot;
+          // An empty relative path also matches spellings that differ only in case on Windows.
+          const sameFolder = (left: string, right: string) => path.relative(left, right) === "";
           // Moving the project's folder re-checks the folders it keeps tracking.
-          const untracked = new Set(
-            (input.untrackFolders ?? []).map((entry) => path.resolve(entry)),
-          );
+          const untracked = input.untrackFolders ?? [];
           const tracking = input.trackFolders ?? [];
           if (
             input.trackedFolders === undefined &&
-            untracked.size === 0 &&
+            untracked.length === 0 &&
             tracking.length === 0 &&
             root === current.workspaceRoot
           )
@@ -833,7 +833,9 @@ export const make = Effect.gen(function* () {
           const listed: ReadonlyArray<ProjectTrackedFolder> =
             input.trackedFolders ?? current.trackedFolders;
           const kept = listed.filter(
-            (folder) => folder.discovered !== true && !untracked.has(path.resolve(folder.path)),
+            (folder) =>
+              folder.discovered !== true &&
+              !untracked.some((entry) => sameFolder(entry, folder.path)),
           );
           const trackedFolders = yield* normalizeTrackedFolders(
             input.projectId,
@@ -841,8 +843,7 @@ export const make = Effect.gen(function* () {
             [
               ...kept,
               ...tracking.filter(
-                (folder) =>
-                  !kept.some((entry) => path.resolve(entry.path) === path.resolve(folder.path)),
+                (folder) => !kept.some((entry) => sameFolder(entry.path, folder.path)),
               ),
             ],
             current.trackedFolders,

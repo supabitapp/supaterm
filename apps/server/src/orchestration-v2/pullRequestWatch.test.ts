@@ -194,7 +194,7 @@ describe("evaluatePullRequestWatch", () => {
     }
   });
 
-  it("baselines existing failures and conflicts, then reports new ones", () => {
+  it("baselines existing failures but reports an existing conflict and rebase once", () => {
     const broken = detail({
       checks: [check("lint", "failure"), check("test", "pending")],
       mergeability: "conflicting",
@@ -205,7 +205,7 @@ describe("evaluatePullRequestWatch", () => {
       broken,
       noRemarks,
     );
-    assert.deepEqual(baseline.changes, []);
+    assert.deepEqual(baseline.changes, [{ kind: "conflicting" }, { kind: "needs-rebase" }]);
     assert.deepEqual(baseline.next.failedChecks, ["lint"]);
     assert.isFalse(baseline.next.passed);
     assert.isTrue(baseline.next.conflicting);
@@ -214,11 +214,11 @@ describe("evaluatePullRequestWatch", () => {
 
     const failed = evaluatePullRequestWatch(
       baseline.next,
-      { ...broken, checks: [check("lint", "failure"), check("test", "failure")] },
+      { ...broken, checks: [check("test", "failure"), check("lint", "failure")] },
       noRemarks,
     );
     assert.deepEqual(failed.changes, [
-      { kind: "checks-finished", failing: [check("lint", "failure"), check("test", "failure")] },
+      { kind: "checks-finished", failing: [check("test", "failure"), check("lint", "failure")] },
     ]);
     const clean = evaluatePullRequestWatch(
       failed.next,
@@ -278,7 +278,7 @@ describe("evaluatePullRequestWatch", () => {
     );
   });
 
-  it("reports remarks after the watch started while baselining checks and conflicts", () => {
+  it("reports a conflict and new remarks on the first read while baselining checks", () => {
     const green = detail({
       checks: [check("test", "success")],
       mergeability: "conflicting",
@@ -288,10 +288,13 @@ describe("evaluatePullRequestWatch", () => {
       remark("reviewer", "2026-10-02T12:06:00Z"),
     ];
     const baseline = evaluatePullRequestWatch(watch({ awaitingBaseline: "all" }), green, comments);
-    assert.deepEqual(baseline.changes, [{ kind: "remarks", remarks: [comments[1]!] }]);
+    assert.deepEqual(baseline.changes, [
+      { kind: "remarks", remarks: [comments[1]!] },
+      { kind: "conflicting" },
+    ]);
     assert.isTrue(baseline.next.passed);
     assert.isTrue(baseline.next.conflicting);
-    assert.equal(baseline.next.wakes, 1);
+    assert.equal(baseline.next.wakes, 0);
     assert.deepEqual(evaluatePullRequestWatch(baseline.next, green, comments).changes, []);
   });
 
@@ -914,7 +917,7 @@ describe("evaluatePullRequestWatch", () => {
       detail({ checks: [...finished.checks, lint] }),
       noRemarks,
     );
-    assert.deepEqual(lateLint.changes, [{ kind: "checks-finished", failing: [labels, lint] }]);
+    assert.deepEqual(lateLint.changes, [{ kind: "checks-finished", failing: [lint, labels] }]);
 
     // A failure after everything else finished says so, and its rerun still owes the wake.
     const sonar = check("sonar", "cancelled");
@@ -924,10 +927,10 @@ describe("evaluatePullRequestWatch", () => {
       noRemarks,
     );
     assert.deepEqual(early.changes, [{ kind: "checks-failed", failed: [sonar] }]);
-    const e2eFailed = detail({ checks: [sonar, check("e2e", "failure")] });
+    const e2eFailed = detail({ checks: [check("e2e", "failure"), sonar] });
     const late = evaluatePullRequestWatch(early.next, e2eFailed, noRemarks);
     assert.deepEqual(late.changes, [
-      { kind: "checks-finished", failing: [sonar, check("e2e", "failure")] },
+      { kind: "checks-finished", failing: [check("e2e", "failure"), sonar] },
     ]);
     assert.deepEqual(evaluatePullRequestWatch(late.next, e2eFailed, noRemarks).changes, []);
     const rerun = detail({ checks: [sonar, check("e2e", "success")] });
@@ -944,7 +947,7 @@ describe("evaluatePullRequestWatch", () => {
       noRemarks,
     );
     assert.deepEqual(bothFailed.changes, [
-      { kind: "checks-finished", failing: [labels, unitFailed] },
+      { kind: "checks-finished", failing: [unitFailed, labels] },
     ]);
     const gatePassed = evaluatePullRequestWatch(
       bothFailed.next,
@@ -1560,6 +1563,7 @@ describe("pullRequestWatchMessage", () => {
       baseBranch: "main",
       headSha: "0123456789abcdef",
       report: {
+        currentFailures: [],
         changes: [{ kind: "checks-passed", count: 8, required: true, pending: [] }],
         next: watch(),
         exhausted: false,

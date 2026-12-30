@@ -5,7 +5,7 @@ import { cn } from "~/lib/utils";
 
 import { Badge } from "../../ui/badge";
 import { stopSubline } from "@supaterm/client-runtime/review-guide-tour";
-import { T, useGT, useMessages } from "gt-react";
+import { T, useGT, useMessages, plural, part } from "gt-react";
 
 export function GuideRail({
   stops,
@@ -45,7 +45,13 @@ export function GuideRail({
   return (
     <nav aria-label={gt`Review tour`} className="flex min-h-0 flex-col gap-4">
       <p className="text-xs text-muted-foreground tabular-nums @max-[56rem]/guide:hidden">
-        {gt`${{ reviewed }} of ${{ total: stops.length }} read`}
+        {gt`${plural(
+          { reviewed },
+          {
+            one: part`${{ reviewed }} of ${{ total: stops.length }} read`,
+            other: part`${{ reviewed }} of ${{ total: stops.length }} read`,
+          },
+        )}`}
       </p>
       <div className="flex flex-col gap-4">
         <ol className="flex flex-col gap-0.5">{stops.map(renderStop)}</ol>

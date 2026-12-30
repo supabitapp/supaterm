@@ -166,6 +166,7 @@ function VoicePillButton(props: {
   readonly shortcut: string | null | undefined;
   readonly onClick: () => void;
   readonly children: ReactNode;
+  readonly emphasized?: boolean;
 }) {
   return (
     <Tooltip>
@@ -174,7 +175,10 @@ function VoicePillButton(props: {
           <button
             type="button"
             aria-label={props.label}
-            className="relative flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-full outline-none transition-[background-color,scale] duration-150 ease-out before:absolute before:-inset-2 hover:bg-foreground/8 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring active:scale-[0.96] motion-reduce:transition-none"
+            className={cn(
+              props.emphasized && "bg-foreground/10",
+              "relative flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-full outline-none transition-[background-color,scale] duration-150 ease-out before:absolute before:-inset-2 hover:bg-foreground/8 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring active:scale-[0.96] motion-reduce:transition-none",
+            )}
             onPointerDown={keepFocus}
             onClick={props.onClick}
           />
@@ -311,6 +315,7 @@ function VoicePill(props: {
           <VoicePillButton
             label={props.review ? gt`Stop and review` : gt`Stop and insert`}
             shortcut={props.stopShortcutLabel}
+            emphasized
             onClick={props.onStop}
           >
             {props.review ? (

@@ -9,7 +9,10 @@ import {
   AuthAccessWriteScope,
 } from "@supaterm/contracts/auth";
 import { PortSchema } from "@supaterm/contracts/baseSchemas";
-import { ExecutionEnvironmentDescriptor } from "@supaterm/contracts/environment";
+import {
+  ExecutionEnvironmentDescriptor,
+  ORCHESTRATION_PROTOCOL_VERSION,
+} from "@supaterm/contracts/environment";
 import { canFallBackToPairingLink, EnvironmentHttpApi } from "@supaterm/contracts/environmentHttp";
 import type { IrohRelayUrls } from "@supaterm/contracts/relay";
 import { displayPairingWords } from "@supaterm/shared/iroh/protocol";
@@ -71,7 +74,7 @@ import {
   requireMatchingServerVersion,
   resolveCliWorktreeHome,
 } from "./config.ts";
-import { resolveHostCliHint } from "./invocation.ts";
+import { hostShellWord, resolveHostCliHint } from "./invocation.ts";
 import { failServerNotRunning } from "./serverNotRunning.ts";
 
 const WELL_KNOWN_ENVIRONMENT_PATH = "/.well-known/supaterm/environment";
@@ -86,6 +89,26 @@ export type PairStateVariant = "userdata" | "dev";
 // deriveServerPaths only checks devUrl for undefined-ness when picking the
 // dev-vs-userdata state directory; the value itself is not used.
 const DEV_VARIANT_PLACEHOLDER_URL = new URL("http://localhost");
+
+export class IncompatibleServerProtocolError extends Schema.TaggedError<IncompatibleServerProtocolError>()(
+  "IncompatibleServerProtocolError",
+  {
+    serverVersion: Schema.String,
+    serverProtocolVersion: Schema.Number,
+    pairCommand: Schema.String,
+  },
+) {
+  override get message(): string {
+    return [
+      `The running Supaterm server (${this.serverVersion}) speaks orchestration protocol ${String(this.serverProtocolVersion)}, but this CLI speaks protocol ${String(ORCHESTRATION_PROTOCOL_VERSION)}.`,
+      `Pair with the matching CLI instead: \`${this.pairCommand}\`.`,
+    ].join("\n");
+  }
+
+  override get [CliError.userMessage]() {
+    return this.message;
+  }
+}
 
 export class TailscaleUnavailableError extends Schema.TaggedError<TailscaleUnavailableError>()(
   "TailscaleUnavailableError",
@@ -704,8 +727,23 @@ export const pairCommand = Command.make("pair", {
       const logLevel = Option.getOrElse(cliLogLevel, () => "Warn" as const);
 
       const useRelay = !flags.noRelay && !flags.tailscale;
-      const target = yield* discoverPairTarget(Option.getOrUndefined(flags.baseDir));
+      const explicitBaseDir = Option.getOrUndefined(flags.baseDir);
+      const target = yield* discoverPairTarget(explicitBaseDir);
       yield* requireMatchingServerVersion(target.state);
+      const serverProtocolVersion = target.descriptor.orchestrationProtocolVersion ?? 1;
+      if (serverProtocolVersion !== ORCHESTRATION_PROTOCOL_VERSION) {
+        const platform = yield* HostProcess.Platform;
+        const baseDirArgs =
+          explicitBaseDir !== undefined && explicitBaseDir.trim().length > 0
+            ? ` --base-dir ${hostShellWord(platform, explicitBaseDir)}`
+            : "";
+        return yield* new IncompatibleServerProtocolError({
+          serverVersion: target.descriptor.serverVersion,
+          serverProtocolVersion,
+          pairCommand: `npx ${hostShellWord(platform, `supaterm@${target.descriptor.serverVersion}`)} pair${baseDirArgs}`,
+        });
+      }
+
       const config = yield* makePairServerConfig({ target, logLevel });
 
       if (flags.words && (!useRelay || Option.isSome(flags.ttl))) {

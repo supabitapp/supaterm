@@ -1884,6 +1884,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
               ) : null}
               {timelineScrollNode ? (
                 <TimelineMinimap
+                  onMarksRegroup={scheduleMinimapRefresh}
                   items={minimapItems}
                   gutter={minimapGutter}
                   position={minimapPosition}

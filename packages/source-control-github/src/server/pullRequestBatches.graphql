@@ -196,18 +196,19 @@ query PullRequestWatchFingerprint(
   $owner: String!
   $name: String!
   $number: Int!
-  $cloud: Boolean!
+  $mergeQueue: Boolean!
+  $checkIds: Boolean!
 ) {
   repository(owner: $owner, name: $name) {
     pullRequest(number: $number) {
       ...WatchFields
-      potentialMergeCommit @include(if: $cloud) {
+      potentialMergeCommit @include(if: $mergeQueue) {
         oid
         ...WatchChecks
       }
       # totalCount ignores itemTypes and counts every timeline item; filteredCount honours it.
       mergeQueueRemovals: timelineItems(itemTypes: [REMOVED_FROM_MERGE_QUEUE_EVENT])
-        @include(if: $cloud) {
+        @include(if: $mergeQueue) {
         filteredCount
       }
       autoMergeCancellations: timelineItems(itemTypes: [AUTO_MERGE_DISABLED_EVENT]) {
@@ -217,7 +218,12 @@ query PullRequestWatchFingerprint(
   }
 }
 
-query PullRequestWatchFingerprintLegacy($owner: String!, $name: String!, $number: Int!) {
+query PullRequestWatchFingerprintLegacy(
+  $owner: String!
+  $name: String!
+  $number: Int!
+  $checkIds: Boolean!
+) {
   repository(owner: $owner, name: $name) {
     pullRequest(number: $number) {
       ...WatchFields
@@ -255,15 +261,18 @@ fragment WatchFields on PullRequest {
 
 fragment WatchChecks on Commit {
   statusCheckRollup {
-    # Rerunning a job in place leaves the counts as they were, but not when it finished.
     contexts(first: 100) {
-      nodes {
+      nodes @include(if: $checkIds) {
         ... on CheckRun {
+          id
           completedAt
         }
         ... on StatusContext {
           createdAt
         }
+      }
+      pageInfo @include(if: $checkIds) {
+        hasNextPage
       }
       checkRunCountsByState {
         state
@@ -272,6 +281,26 @@ fragment WatchChecks on Commit {
       statusContextCountsByState {
         state
         count
+      }
+    }
+  }
+}
+
+# The REST files list omits modes and cannot distinguish binary files from empty ones.
+query DiffFileEntry($owner: String!, $name: String!, $revision: GitObjectID!, $path: String!) {
+  repository(owner: $owner, name: $name) {
+    object(oid: $revision) {
+      ... on Commit {
+        file(path: $path) {
+          mode
+          oid
+          object {
+            ... on Blob {
+              byteSize
+              isBinary
+            }
+          }
+        }
       }
     }
   }

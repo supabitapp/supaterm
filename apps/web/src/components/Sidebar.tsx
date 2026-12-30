@@ -426,6 +426,12 @@ type SidebarOptimisticDrop = {
   readonly group?: { readonly from: string | null; readonly to: ThreadGroup | null };
 };
 
+/** Stays in the section its rename began in, so a run or a settle does not take the typed title. */
+interface SidebarRenamingRow {
+  readonly key: string;
+  readonly section: SidebarSection;
+}
+
 interface SidebarThreadPartitionInput {
   readonly threads: readonly EnvironmentThreadShell[];
   readonly scope: SidebarScope;
@@ -440,6 +446,7 @@ interface SidebarThreadPartitionInput {
   readonly keptThreadKey: string | null;
   readonly snoozeWakeTickAt: number;
   readonly inboxReturnsVersion: number;
+  readonly renamingRow: SidebarRenamingRow | null;
 }
 
 const EMPTY_ORDER_KEYS: ReadonlyMap<string, string | null> = new Map();
@@ -528,6 +535,7 @@ function useSidebarThreads(input: {
   readonly optimisticDrop: SidebarOptimisticDrop | null;
   readonly hiddenEnvironmentIds: ReadonlySet<EnvironmentId>;
   readonly keptThreadKey: string | null;
+  readonly renamingRow: SidebarRenamingRow | null;
   readonly threads: readonly EnvironmentThreadShell[];
   readonly routeRowThreadKey: string | null;
   readonly dragging: boolean;
@@ -544,6 +552,7 @@ function useSidebarThreads(input: {
     optimisticDrop,
     hiddenEnvironmentIds,
     keptThreadKey,
+    renamingRow,
     threads,
     routeRowThreadKey,
     departingThreadKey,
@@ -613,6 +622,7 @@ function useSidebarThreads(input: {
     keptThreadKey,
     snoozeWakeTickAt,
     inboxReturnsVersion,
+    renamingRow,
   });
 
   const { pinnedThreads, activeThreads, workingThreads, snoozedThreads, doneThreads } = partition;
@@ -777,6 +787,7 @@ function useSidebarThreads(input: {
     doneThreadKeys: new Set(doneThreads.map(threadShellKey)),
     snoozedThreadKeys: new Set(snoozedThreads.map(threadShellKey)),
     sectionByThreadKey,
+    renamingRowVisible: renamingRow === null || orderedThreadKeys.includes(renamingRow.key),
     pinnedKeys: pinnedThreads.map(threadShellKey),
     activeKeys: activeThreads.map(threadShellKey),
   };
@@ -834,9 +845,13 @@ function partitionSidebarThreads(input: SidebarThreadPartitionInput) {
     serverConfigs,
     connectedEnvironmentIds: input.connectedEnvironmentIds,
   });
+  const held = input.renamingRow;
+  let editing: EnvironmentThreadShell | undefined;
   for (const thread of visible) {
     const threadKey = threadShellKey(thread);
-    if (optimisticDrop?.key === threadKey) {
+    if (threadKey === held?.key) {
+      editing = thread;
+    } else if (optimisticDrop?.key === threadKey) {
       const projected = applySidebarThreadDrop(
         thread,
         optimisticDrop.section,
@@ -876,6 +891,10 @@ function partitionSidebarThreads(input: SidebarThreadPartitionInput) {
   }
   placePinnedGroups(pinned, active);
   placeWorkingThreads(active, working, isWorking);
+  if (editing && held) {
+    const sections = { pinned, active, working, snoozed, done };
+    sections[held.section].push(editing);
+  }
   const sortedPinned = sortPinnedThreadsForSidebar(pinned);
   const sortedActive = sortInboxThreadsByReturn(active, inboxObservation.returnedAt, visible);
   // A pending reorder can split a group, so its members are put back together.
@@ -1307,6 +1326,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     renamingThreadRef !== null && canOperateRenamingThread
       ? scopedThreadKey(renamingThreadRef)
       : null;
+  const [renamingSection, setRenamingSection] = useState<SidebarSection>("active");
   const [renamingTitle, setRenamingTitle] = useState("");
   const projectGroupsRef = useRef(projectGroups);
   const renamingOriginalTitleRef = useRef("");
@@ -1646,6 +1666,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     doneThreadKeys,
     snoozedThreadKeys,
     sectionByThreadKey,
+    renamingRowVisible,
     pinnedKeys,
     activeKeys,
   } = useSidebarThreads({
@@ -1658,6 +1679,8 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     optimisticDrop,
     hiddenEnvironmentIds,
     keptThreadKey,
+    renamingRow:
+      renamingThreadKey === null ? null : { key: renamingThreadKey, section: renamingSection },
     threads: listedThreads,
     routeRowThreadKey,
     departingThreadKey,
@@ -1671,6 +1694,9 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     hiddenEnvironmentIds,
     keptThreadKey,
   );
+  if (!renamingRowVisible) {
+    setRenamingThreadRef(null);
+  }
   const pendingThreads = outboxEntries.filter((entry) => {
     const creation = entry.payload.input.bootstrap?.createThread;
     return (
@@ -1799,6 +1825,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   const startThreadRename = useStableCallback((threadRef: ScopedThreadRef, title: string) => {
     if (!readEnvironmentScope(threadRef.environmentId, AuthOrchestrationOperateScope)) return;
     setRenamingThreadRef(threadRef);
+    setRenamingSection(sectionByThreadKeyRef.current.get(scopedThreadKey(threadRef)) ?? "active");
     setRenamingTitle(title);
     renamingOriginalTitleRef.current = title;
   });

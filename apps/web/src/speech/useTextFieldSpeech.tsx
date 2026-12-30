@@ -68,7 +68,6 @@ export function useTextFieldSpeech(input: {
     speech,
     disabled: input.disabled ?? false,
     terminalOpen: false,
-    modelPickerOpen: false,
     targetRef: input.textareaRef,
   });
   return { ...speech, hasText: input.text.length > 0, shortcutLabel };

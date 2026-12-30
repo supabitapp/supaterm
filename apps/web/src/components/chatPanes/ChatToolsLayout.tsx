@@ -1,3 +1,4 @@
+import { THREAD_MAIN_CONTENT_MIN_WIDTH } from "../threadSidebarWidth";
 import { scopeThreadRef, scopedThreadKey } from "@supaterm/client-runtime/environment";
 import { useComposerDraftStore } from "../../composerDraftStore";
 import { useThreadPopout } from "../../threadPopoutStore";
@@ -81,6 +82,18 @@ export function ChatToolsLayout({
   );
   const open = useRightPanelStore((state) => !!owner && !!key && !!state.byThreadKey[key]?.isOpen);
   const [panelWidth, setPanelWidth] = useState<number | null>(null);
+  const [overshoot, setOvershoot] = useState(0);
+  const comfortableWidth =
+    width === undefined
+      ? Infinity
+      : Math.max(540, Math.floor(width) - THREAD_MAIN_CONTENT_MIN_WIDTH);
+  const limit =
+    width === undefined
+      ? Infinity
+      : Math.max(
+          PREVIEW_PANEL_MIN_WIDTH,
+          Math.min(width - minChatWidth, comfortableWidth + overshoot),
+        );
   if (panelWidth === null && key) {
     const saved = Number(storage.getItem(WIDTH_KEY) ?? defaults.getItem(WIDTH_KEY));
     setPanelWidth(
@@ -97,6 +110,9 @@ export function ChatToolsLayout({
   const sheet =
     !maximized &&
     (embedded || narrow || (width !== undefined && width < minChatWidth + PREVIEW_PANEL_MIN_WIDTH));
+
+  if (panelWidth !== null && panelWidth > limit && open && !sheet && !maximized)
+    setPanelWidth(limit);
 
   // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- restore window geometry on focus, preserving explicit tool requests made before navigation
   useLayoutEffect(() => {
@@ -140,10 +156,11 @@ export function ChatToolsLayout({
           <PreviewPanelInline
             open={open}
             widthStorageKey={null}
-            initialWidth={panelWidth}
+            width={Math.min(panelWidth, limit)}
             onWidthChange={(next) => {
               storage.setItem(WIDTH_KEY, String(next));
               defaults.setItem(WIDTH_KEY, String(next));
+              setOvershoot(Math.max(0, next - comfortableWidth));
               setPanelWidth(next);
             }}
             onCollapse={() => {

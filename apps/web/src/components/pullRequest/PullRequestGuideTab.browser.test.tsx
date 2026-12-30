@@ -6,7 +6,6 @@ import { expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 
 const guideDiffFiles = vi.hoisted(() => new Map<string, FileDiffMetadata>());
-vi.mock(import("./guide/useReviewGuideWriter"), () => ({ useReviewGuideWriter: vi.fn() }));
 vi.mock(import("./guide/useGuideDiffFiles"), () => ({
   useGuideDiffFiles: () => ({
     files: guideDiffFiles,
@@ -23,7 +22,6 @@ import { appAtomRegistry } from "../../rpc/atomRegistry";
 import { primaryServerKeybindingsAtom } from "../../state/server";
 import type { ChatComposerHandle } from "../chat/ChatComposer";
 import { useChatShortcuts } from "../chat/useChatShortcuts";
-import { useReviewGuideWriter } from "./guide/useReviewGuideWriter";
 import { GuideTour } from "./guide/GuideTour";
 import { PullRequestGuideTab } from "./PullRequestGuideTab";
 
@@ -46,6 +44,15 @@ const threeStopGuide: PullRequestReviewGuide = {
     notes: [],
     questions: [],
   })),
+};
+
+const writer = {
+  isPending: false,
+  error: null,
+  data: { guide: threeStopGuide, run: null, currentHeadSha: "head" },
+  running: false,
+  canWrite: false,
+  write: async () => {},
 };
 
 const getShortcutContext = () => ({
@@ -90,13 +97,6 @@ function ChatBeside({
 }
 
 it("steps with J and K beside a chat, also after a stop button or while the chat is maximized away", async () => {
-  vi.mocked(useReviewGuideWriter).mockReturnValue({
-    query: { isPending: false, error: null } as never,
-    data: { guide: threeStopGuide, run: null, currentHeadSha: "head" },
-    running: false,
-    canWrite: false,
-    write: async () => {},
-  });
   const composerKeys: string[] = [];
 
   const tree = (maximizedAway: boolean) => (
@@ -105,7 +105,7 @@ it("steps with J and K beside a chat, also after a stop button or while the chat
       <PullRequestGuideTab
         environmentId={EnvironmentId.make("environment")}
         reference={reference}
-        title="Test pull request"
+        writer={writer}
         workspaceRoot="/workspace"
         active
         getShortcutContext={getShortcutContext}
@@ -203,13 +203,6 @@ it("leaves J and K to floating layers and IME while stepping inside a panel shee
 });
 
 it("leaves a non-Latin key to a shortcut configured on it", async () => {
-  vi.mocked(useReviewGuideWriter).mockReturnValue({
-    query: { isPending: false, error: null } as never,
-    data: { guide: threeStopGuide, run: null, currentHeadSha: "head" },
-    running: false,
-    canWrite: false,
-    write: async () => {},
-  });
   const keybindings = compileResolvedKeybindingsConfig([
     { key: "j", command: "thread.jump.1", when: "rightPanelOpen" },
   ]);
@@ -222,7 +215,7 @@ it("leaves a non-Latin key to a shortcut configured on it", async () => {
     <PullRequestGuideTab
       environmentId={EnvironmentId.make("environment")}
       reference={{ ...reference, number: 3 }}
-      title="Test pull request"
+      writer={writer}
       workspaceRoot="/workspace"
       active
       getShortcutContext={() => ({ ...getShortcutContext(), rightPanelOpen: true })}

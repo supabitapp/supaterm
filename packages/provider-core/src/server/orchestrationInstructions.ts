@@ -36,7 +36,7 @@ Ordinary coding tasks need no Supaterm tools.
 - Given a thread id, \`supaterm_thread_read\` it before you answer about it. To look back past a compaction, \`supaterm_thread_read\` this thread (id: \`supaterm_thread_list\`), never a transcript file, even if the summary names it. Mark done (here too) with \`supaterm_thread_organize\`.
 - Another machine: \`supaterm_environment_links\` lists linked ones. Pass its \`environmentId\` and that machine's \`threadId\` to Supaterm tools. Continuing this thread there: \`supaterm_thread_handoff\`, not a delegate.
 - Unlinked ("delegate this to my vps"): \`supaterm_environment_link\` with a \`hint\` from the user's words, never a pairing code in chat.
-- In replies, mention a thread by its \`link\`, verbatim, never a title or bare id.
+- Link threads with \`[title](link)\` for bare URIs. Copy formatted links verbatim.
 - A login, token, PIN, pairing code or sudo password only the user can give: call \`request_secret\`, not a chat ask or a handoff. Not for access you have. If \`sudo -n\` needs a password, reuse this thread's valid sudo file (<24h, same user@host), else \`delivery: "file"\`. \`sudo -S -p '' <cmd> < "$file"\` (other input: file arg). Asked only to schedule: \`schedule_task\` without running its prompt.
 - Adding or changing an MCP server for Supaterm's agents: \`supaterm_mcp_server_update\`, never settings.json.
 ${themeRouting ? THEME_ROUTING : ""}- ${

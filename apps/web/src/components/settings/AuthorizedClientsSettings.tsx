@@ -60,7 +60,7 @@ import { ManagedControl } from "../ManagedPolicy";
 import { useManagedPolicy, usePrimaryManagedPolicy } from "~/state/managedPolicy";
 import { ConnectionStatusDot } from "../ConnectionStatusDot";
 import { ITEM_ROW_CLASSNAME, ITEM_ROW_INNER_CLASSNAME } from "./itemRows";
-import { T, useGT, useMessages } from "gt-react";
+import { T, useGT, useMessages, Var } from "gt-react";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 
 /** The server stamps expiry and connection times, so they are read against its clock. */
@@ -185,6 +185,7 @@ type PairingLinkListRowProps = {
   endpointUrl: string | null | undefined;
   endpoints: ReadonlyArray<AdvertisedEndpoint>;
   defaultEndpointKey: string | null;
+  canEnableNetworkAccess: boolean;
   revokingPairingLinkId: string | null;
   onRevoke: (id: string) => void;
   canRevoke: boolean;
@@ -202,6 +203,7 @@ const PairingLinkListRow = memo(function PairingLinkListRow({
   endpointUrl,
   endpoints: advertisedEndpoints,
   defaultEndpointKey,
+  canEnableNetworkAccess,
   revokingPairingLinkId,
   onRevoke,
   canRevoke,
@@ -345,10 +347,18 @@ const PairingLinkListRow = memo(function PairingLinkListRow({
               </p>
             ) : !words && shareablePairingUrl === null ? (
               <p className="text-2xs text-muted-foreground/70">
-                <T>
-                  Copy the token and pair from another client using this backend&apos;s reachable
-                  host.
-                </T>
+                {canEnableNetworkAccess ? (
+                  <T>
+                    Network access is off, so this link has no QR code. To pair over your local
+                    network, turn on Network access in Sharing &amp; access. After{" "}
+                    <Var>Supaterm</Var> restarts, create a new link.
+                  </T>
+                ) : (
+                  <T>
+                    Copy the token and pair from another client using this backend&apos;s reachable
+                    host.
+                  </T>
+                )}
               </p>
             ) : null}
           </div>
@@ -699,6 +709,7 @@ export function RevokeOtherClientsButton({
 }
 
 type PairingClientsListProps = {
+  canEnableNetworkAccess?: boolean;
   environmentId: EnvironmentId | null;
   relaySettings: Pick<ServerSettings, "publicRelayEnabled"> | undefined;
   pairingHints: PairingRouteHints;
@@ -720,6 +731,7 @@ type PairingClientsListProps = {
 };
 
 export const PairingClientsList = memo(function PairingClientsList({
+  canEnableNetworkAccess = false,
   environmentId,
   relaySettings,
   pairingHints,
@@ -745,6 +757,7 @@ export const PairingClientsList = memo(function PairingClientsList({
     <>
       {pairingLinks.map((pairingLink) => (
         <PairingLinkListRow
+          canEnableNetworkAccess={canEnableNetworkAccess}
           environmentId={environmentId}
           relaySettings={relaySettings}
           pairingHints={pairingHints}

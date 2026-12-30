@@ -1,3 +1,4 @@
+import type { ProviderInstanceConfig } from "@supaterm/contracts/providerInstance";
 import { useAtomValue } from "@effect/atom-react";
 import {
   type AgentSessionProjectCandidate,
@@ -19,6 +20,7 @@ import { isManagedDriverAllowed } from "@supaterm/contracts/managedPolicy";
 import { type ProviderInstanceId, ProviderDriverKind } from "@supaterm/contracts/providerInstance";
 import type { ServerConfig, ServerProvider } from "@supaterm/contracts/server";
 import { vendorCliInstallCommand } from "@supaterm/shared/vendorCliInstall";
+import { codexCliSwitch } from "@supaterm/client-runtime/codex-cli-switch";
 import { scopeProjectRef, scopeThreadRef } from "@supaterm/client-runtime/environment";
 import { resolveProviderInstanceDisplayName as agentName } from "@supaterm/client-runtime/state/provider-instance-display";
 import {
@@ -63,11 +65,7 @@ import {
   welcomeGuidesSignIn,
   welcomeAgentState,
 } from "../../onboarding/welcomePage.logic";
-import {
-  openSetupAgent,
-  setUpInstance,
-  welcomeSetupStep,
-} from "../../onboarding/welcomeSetup.logic";
+import { openSetupAgent, welcomeSetupStep } from "../../onboarding/welcomeSetup.logic";
 import {
   StoredWelcomeImportSelection,
   type WelcomeImportSelection,
@@ -90,7 +88,6 @@ import {
 import { terminalEnvironment } from "../../state/terminal";
 import { useThreadRunningTerminalIds } from "../../state/terminalSessions";
 import { useAtomCommand } from "../../state/use-atom-command";
-import { managedInstanceLocks } from "@supaterm/client-runtime/managed-policy";
 import { withProviderEnabled } from "@supaterm/client-runtime/provider-instance-settings";
 import { getProviderSummary } from "@supaterm/client-runtime/provider-status";
 import { AddProviderInstanceDialog } from "../settings/AddProviderInstanceDialog";
@@ -533,7 +530,6 @@ function AgentsSection({
   const guided = [...firstClass, ...found.filter(welcomeGuidesSignIn)];
   const unguided = found.filter((provider) => !welcomeGuidesSignIn(provider));
   const gt = useGT();
-  const m = useMessages();
   const managedPolicy = useManagedPolicy(environmentId);
   const refreshProviders = useAtomCommand(serverEnvironment.refreshProviders, {
     reportFailure: false,
@@ -559,8 +555,20 @@ function AgentsSection({
   const acpAllowed = isManagedDriverAllowed(serverConfig?.managedPolicy, ACP_REGISTRY_DRIVER_KIND);
   const settings = serverConfig?.settings;
   const stateOf = (provider: ServerProvider) => welcomeAgentState(provider, settings);
+  /** A ChatGPT account instance on the CLI; null for the others, and where it has to stay. */
+  const onCodexCli = (provider: ServerProvider, instance: ProviderInstanceConfig | undefined) => {
+    const offer =
+      instance &&
+      codexCliSwitch({
+        instanceId: provider.instanceId,
+        instance,
+        provider,
+        policy: managedPolicy,
+      });
+    return offer?.kind === "ready" ? offer.next : null;
+  };
   const setupModeLocked = (provider: ServerProvider) =>
-    managedInstanceLocks(managedPolicy, provider.driver, m)?.configKeys.has("setupMode") ?? false;
+    onCodexCli(provider, settings?.providerInstances[provider.instanceId]) === null;
   const stepOf = (provider: ServerProvider) => {
     const step = welcomeSetupStep(provider, settings, setupModeLocked(provider));
     // With no sign-in command to type, such as Antigravity on an older server, Settings signs in.
@@ -611,9 +619,10 @@ function AgentsSection({
     const result = await persistProviderInstance({
       operation: "upsert",
       instanceId: provider.instanceId,
-      instance: setUp
-        ? setUpInstance(instance, setupModeLocked(provider))
-        : withProviderEnabled(instance, true),
+      instance: withProviderEnabled(
+        (setUp ? onCodexCli(provider, instance) : null) ?? instance,
+        true,
+      ),
     });
     if (result._tag === "Failure") {
       if (!isAtomCommandInterrupted(result)) {

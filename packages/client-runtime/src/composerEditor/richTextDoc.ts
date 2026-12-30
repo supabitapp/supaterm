@@ -1,5 +1,8 @@
+import type { Transaction } from "@tiptap/pm/state";
+import { canJoin } from "@tiptap/pm/transform";
+import { contentColumn, indentWidth, nextOrderedMarkerText } from "./listContinuation.ts";
 import type { Node as ProseMirrorNode } from "@tiptap/pm/model";
-import { isClosingFence, parseOpeningFence } from "./codeFence.ts";
+import { isClosingFence, parseOpeningFence } from "@supaterm/shared/composerCodeFence";
 import { splitPromptIntoComposerSegments } from "./mentions.ts";
 import {
   parseInlineMarkdown,
@@ -77,23 +80,84 @@ type ListLinePrefix =
   | ({ kind: "task" } & TaskLinePrefix)
   | { kind: "bullet" | "ordered"; indent: string; marker: string; space: string };
 
-export function trackDiffHunk() {
+function trackDiffHunk(lineAt: (index: number) => string | undefined) {
   // Context consumes a line from both ranges. Additions and deletions consume one.
-  let remaining = 0;
-  const consume = (line: string) => {
+  let oldLeft = 0;
+  let newLeft = 0;
+  let blankIsContext = false;
+  const take = (line: string) => {
+    if (line === "" || line.startsWith(" ")) {
+      oldLeft -= 1;
+      newLeft -= 1;
+    } else if (line.startsWith("-")) oldLeft -= 1;
+    else if (line.startsWith("+")) newLeft -= 1;
+    else return line.startsWith("\\ ");
+    return true;
+  };
+  // Git reads an empty line as context, because copying often drops its only space. One also
+  // follows a cut-off hunk, so it is context only when the lines from it use up both ranges exactly.
+  const completesFrom = (start: number) => {
+    const left = [oldLeft, newLeft] as const;
+    let fits = true;
+    for (let index = start; fits && (oldLeft > 0 || newLeft > 0); index += 1) {
+      const source = lineAt(index);
+      fits =
+        source !== undefined &&
+        (source.includes("\n") ? source.split("\n").every(take) : take(source)) &&
+        oldLeft >= 0 &&
+        newLeft >= 0;
+    }
+    [oldLeft, newLeft] = left;
+    return fits;
+  };
+  const consume = (line: string, index: number, alone: boolean) => {
     const header = /^@@ -\d+(?:,(\d+))? \+\d+(?:,(\d+))? @@(?: |$)/.exec(line);
-    if (header) remaining = Number(header[1] ?? 1) + Number(header[2] ?? 1);
-    else if (remaining <= 0) return false;
-    else if (line.startsWith(" ")) remaining -= 2;
-    else if (/^[+-]/.test(line)) remaining -= 1;
-    else if (!line.startsWith("\\ ")) remaining = -1;
-    return remaining >= 0;
+    if (header) {
+      oldLeft = Number(header[1] ?? 1);
+      newLeft = Number(header[2] ?? 1);
+      blankIsContext = false;
+      return true;
+    }
+    if (oldLeft + newLeft <= 0) return false;
+    if (line === "" && !blankIsContext) blankIsContext = alone && completesFrom(index);
+    if ((line === "" && !blankIsContext) || !take(line)) oldLeft = newLeft = 0;
+    else if (oldLeft + newLeft >= 0) return true;
+    return false;
   };
-  return (source: string) => {
-    if (!source.includes("\n")) return consume(source);
+  return (index: number) => {
+    const source = lineAt(index);
+    if (source === undefined) return false;
+    if (!source.includes("\n")) return consume(source, index, true);
     // Editable math can hold several patch lines in a single paragraph.
-    return source.split("\n").every(consume);
+    return source.split("\n").every((line) => consume(line, index, false));
   };
+}
+
+/** Reads only the empty and diff-like lines around each position, so typing a list marker never walks the draft. */
+export function dropDiffHunkLines(doc: ProseMirrorNode, positions: Set<number>): void {
+  // Any other block ends a hunk.
+  const lineAt = (index: number) => {
+    const node = doc.maybeChild(index);
+    return node?.type.name === "paragraph" ? paragraphText(node) : undefined;
+  };
+  let scanned = 0;
+  for (const pos of [...positions].sort((a, b) => a - b)) {
+    const $pos = doc.resolve(pos);
+    if ($pos.depth !== 0 || $pos.index() < scanned) continue;
+    let header = $pos.index() - 1;
+    while (header >= scanned && /^(?:$|[ +\-\\])/.test(lineAt(header) ?? ".")) header -= 1;
+    scanned = $pos.index() + 1;
+    if (header < 0 || !lineAt(header)?.startsWith("@@ ")) continue;
+    const inHunk = trackDiffHunk(lineAt);
+    let index = header;
+    let linePos = $pos.posAtIndex(header);
+    while (inHunk(index)) {
+      positions.delete(linePos);
+      linePos += doc.child(index).nodeSize;
+      index += 1;
+    }
+    scanned = Math.max(scanned, index);
+  }
 }
 
 export function parseListPrefix(
@@ -330,15 +394,19 @@ export function buildTiptapContent(
     | { quote: { prefix: string; inline: InlineJson[] } }
     | { line: DocLine }
   )[] = [];
-  const restoreSources = (line: string, advance = true) => {
-    if (!line.includes(sentinel)) return line;
-    let cursor = atomIndex;
-    const source = line.replaceAll(sentinel, () => atomSources[cursor++]!);
-    if (advance) atomIndex = cursor;
-    return source;
-  };
+  const restoreSources = (line: string) =>
+    line.includes(sentinel) ? line.replaceAll(sentinel, () => atomSources[atomIndex++]!) : line;
 
-  const inHunk = trackDiffHunk();
+  // A hunk looks ahead of the line being built, so its lines get their atom sources up front.
+  let sourceIndex = 0;
+  const lineSources = blockSyntax
+    ? sourceLines.map((line) =>
+        line.includes(sentinel)
+          ? line.replaceAll(sentinel, () => atomSources[sourceIndex++]!)
+          : line,
+      )
+    : sourceLines;
+  const inHunk = trackDiffHunk((index) => lineSources[index]);
   for (let index = 0; index < sourceLines.length; index += 1) {
     const line = sourceLines[index]!;
     if (index === 0 && literal) {
@@ -347,7 +415,7 @@ export function buildTiptapContent(
       });
       continue;
     }
-    if (blockSyntax && inHunk(restoreSources(line, false))) {
+    if (blockSyntax && inHunk(index)) {
       entries.push({ line: { list: null, inline: buildInline(line) } });
       continue;
     }
@@ -525,6 +593,18 @@ export function buildTiptapContent(
   return blocks;
 }
 
+/** Text appended to such a value belongs on the next line, or it breaks the divider or reopens the block. */
+export function endsWithDividerOrClosedCodeBlock(value: string): boolean {
+  const lastLine = value.slice(value.lastIndexOf("\n") + 1);
+  if (!RULE_LINE.test(lastLine) && !isClosingFence(lastLine, lastLine.slice(0, 3))) return false;
+  // Only the whole document tells them from a deleted `---` in a diff or a line of code.
+  const last = buildTiptapContent(value, () => null).at(-1);
+  return (
+    last?.type === "horizontalRule" ||
+    (last?.type === "codeBlock" && (last.attrs as { close: string }).close !== "")
+  );
+}
+
 export function buildDocJson(
   value: string,
   skillLabelFor: (name: string) => SkillMeta | null,
@@ -533,4 +613,94 @@ export function buildDocJson(
   const content = buildTiptapContent(value, skillLabelFor, options);
   if (content.at(-1)?.type === "horizontalRule") content.push({ type: "paragraph" });
   return { type: "doc", content };
+}
+
+export function paragraphText(node: ProseMirrorNode): string {
+  return node.textBetween(0, node.content.size, undefined, "\ufffc");
+}
+
+/** Rebuilding from Markdown merges adjacent lists of one type whose markers share a delimiter. */
+export function joinCompatibleLists(tr: Transaction, pos: number): void {
+  const $pos = tr.doc.resolve(pos);
+  const before = $pos.nodeBefore;
+  const after = $pos.nodeAfter;
+  const delimiter = (list: ProseMirrorNode) =>
+    String(list.firstChild?.attrs.marker ?? "").slice(-1);
+  if (
+    before &&
+    after &&
+    before.type === after.type &&
+    delimiter(before) === delimiter(after) &&
+    canJoin(tr.doc, pos)
+  ) {
+    tr.join(pos);
+  }
+}
+
+export function renumberFollowingItems(
+  tr: Transaction,
+  listPos: number,
+  index: number,
+  marker: string,
+): void {
+  const list = tr.doc.nodeAt(listPos);
+  if (!list) return;
+  let pos = listPos + 1;
+  let previous = marker;
+  list.forEach((child, _, childIndex) => {
+    if (childIndex > index) {
+      previous = nextOrderedMarkerText(previous);
+      if (child.attrs.marker !== previous) {
+        const attrs = { ...child.attrs, marker: previous };
+        tr.setNodeMarkup(pos, undefined, attrs);
+        const shift =
+          itemContentColumn(child.type.name, attrs) -
+          itemContentColumn(child.type.name, child.attrs);
+        // A narrower marker leaves them in place: they still nest, and moving left can un-nest them.
+        if (shift > 0) shiftNestedItems(tr, child, pos, itemIndent(child.attrs), shift);
+      }
+    }
+    pos += child.nodeSize;
+  });
+}
+
+export function itemIndent(attrs: ProseMirrorNode["attrs"]): string {
+  return typeof attrs.indent === "string" ? attrs.indent : "";
+}
+
+export function itemContentColumn(typeName: string, attrs: ProseMirrorNode["attrs"]): number {
+  const task = typeName === "taskItem";
+  const marker = !task && typeof attrs.marker === "string" && attrs.marker ? attrs.marker : "-";
+  const space = task ? attrs.markerSpace : attrs.space;
+  return contentColumn(itemIndent(attrs), marker.length, typeof space === "string" ? space : " ");
+}
+
+// A nested indent is literal whitespace, so it does not follow an ancestor's marker width.
+// Reload nests by literal prefix: every moved indent keeps `prefix` and pads the rest with spaces.
+export function shiftNestedItems(
+  tr: Transaction,
+  item: ProseMirrorNode,
+  itemPos: number,
+  prefix: string,
+  shift: number,
+): void {
+  const prefixWidth = indentWidth(prefix);
+  let pos = itemPos + 1;
+  item.forEach((list) => {
+    if (LIST_NODE_NAMES.has(list.type.name)) {
+      let childPos = pos + 1;
+      list.forEach((child) => {
+        const indent = itemIndent(child.attrs);
+        const padding = indentWidth(indent) + shift - prefixWidth;
+        const attrs = { ...child.attrs, indent: prefix + " ".repeat(padding) };
+        if (attrs.indent !== indent) tr.setNodeMarkup(childPos, undefined, attrs);
+        const childShift =
+          itemContentColumn(child.type.name, attrs) -
+          itemContentColumn(child.type.name, child.attrs);
+        shiftNestedItems(tr, child, childPos, prefix, childShift);
+        childPos += child.nodeSize;
+      });
+    }
+    pos += list.nodeSize;
+  });
 }

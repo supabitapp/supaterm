@@ -99,6 +99,7 @@ export function CommandOutputPanel(props: {
     <div className="flex h-full flex-col">
       <div
         ref={scrollRef}
+        aria-keyshortcuts="Space Shift+Space"
         onScroll={(event) => {
           const element = event.currentTarget;
           followRef.current =

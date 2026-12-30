@@ -1,3 +1,7 @@
+import { type M, msg, mSource } from "gt-i18n";
+import * as Option from "effect/Option";
+import type { SourceControlProviderDiscoveryItem } from "@supaterm/contracts/sourceControl";
+import { sourceControlInstallHintText } from "./contractLabels.ts";
 import { builtInSourceControlDefinitions } from "@supaterm/source-control-definitions/registry";
 import {
   HostCredentialSettings,
@@ -33,6 +37,17 @@ const isPullRequestOperationError = Schema.is(PullRequestOperationError);
 
 export function isPullRequestNotFound(failure: unknown): boolean {
   return isPullRequestOperationError(failure) && failure.reason === "not-found";
+}
+
+/**
+ * What a forge is called where someone chooses or sets it up. Older servers report "Bitbucket" for
+ * one of its two products; a sentence about a repository keeps the definition's `label`.
+ */
+export function sourceControlProviderName(kind: string, reported?: string): string {
+  const definition = sourceControlClients.find(kind);
+  return definition?.edition === undefined
+    ? (reported ?? sourceControlClients.get(kind).label)
+    : definition.pickerLabel;
 }
 
 /** A project's `owner/name` on its forge host, for a project on that forge. */
@@ -105,4 +120,38 @@ export function readHostCredentialSettings(
 /** A host's change request term where it opens a sentence: "Merge request merged". */
 export function capitalizeTerm(term: string): string {
   return term.charAt(0).toUpperCase() + term.slice(1);
+}
+
+export function sourceControlProviderSummary(
+  item: SourceControlProviderDiscoveryItem,
+  resolve: M = mSource,
+): string {
+  const installHint = sourceControlInstallHintText(item.installHint, resolve);
+  if (item.status !== "available")
+    return resolve(msg`Not available on this server: ${{ hint: installHint }}`);
+  const { auth } = item;
+  const detail = Option.getOrNull(auth.detail);
+  if (auth.status === "authenticated") {
+    const account = Option.getOrNull(auth.account);
+    if (account && detail) return resolve(msg`Authenticated as ${{ account }} · ${{ detail }}`);
+    if (account) return resolve(msg`Authenticated as ${{ account }}`);
+    if (detail) return resolve(msg`Authenticated · ${{ detail }}`);
+    return resolve(msg("Authenticated"));
+  }
+  if (auth.status === "unauthenticated") {
+    if (!item.executable) return resolve(msg`Available. ${{ hint: installHint }}`);
+    if (auth.accounts?.some((entry) => entry.authenticated))
+      return (
+        detail ??
+        resolve(
+          msg`Every ${{ provider: sourceControlProviderName(item.kind, item.label) }} host is turned off.`,
+        )
+      );
+    return resolve(
+      msg`Not authenticated on this server. Sign in with the ${{ tool: item.executable }} tool on the server host, or save a token here.`,
+    );
+  }
+  return resolve(
+    msg`Could not verify ${{ provider: sourceControlProviderName(item.kind, item.label) }}. ${{ detail: detail ?? installHint }}`,
+  );
 }

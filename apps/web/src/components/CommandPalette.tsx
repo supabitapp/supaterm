@@ -1,3 +1,4 @@
+import { promptLinkRepositoryOf } from "@supaterm/client-runtime/prompt-links";
 import { visibleThreadPullRequests } from "@supaterm/shared/threadPullRequests";
 
 import {
@@ -20,6 +21,7 @@ import {
   getAddProjectInitialQuery,
   githubIncompleteOwnerRepositoryMessage,
   normalizePastedCloneUrl,
+  projectPathWhitespaceMessage,
   addProjectRemoteSourceLabel,
   addProjectRemoteSourcePathHint,
   addProjectRemoteSourceProvider,
@@ -27,7 +29,10 @@ import {
   type AddProjectRemoteSource,
   type AddProjectRemoteSourceReadiness,
 } from "@supaterm/client-runtime/operations/projects";
-import { sourceControlClients } from "@supaterm/client-runtime/source-control-clients";
+import {
+  sourceControlClients,
+  sourceControlProviderName,
+} from "@supaterm/client-runtime/source-control-clients";
 import { connectionStatusText } from "@supaterm/client-runtime/connection";
 import { resolveThreadForkSource } from "@supaterm/client-runtime/state/thread-workflows";
 import {
@@ -133,11 +138,7 @@ import {
   queueWorkspaceFocusFromPalette,
   restoreWorkspaceFocusFromPalette,
 } from "../lib/workspaceFocus";
-import {
-  composerPromptLink,
-  copyPromptLink,
-  promptLinkRepositoryOf,
-} from "./promptLinks/copyPromptLink";
+import { composerPromptLink, copyPromptLink } from "./promptLinks/copyPromptLink";
 import { getClientSettings, useClientSettings } from "../hooks/useSettings";
 import { useStableCallback } from "../hooks/useStableCallback";
 import { readLocalApi } from "../localApi";
@@ -194,7 +195,7 @@ import {
   isExplicitRelativeProjectPath,
   isFilesystemBrowseQuery,
   isScratchProject,
-  isUnrepresentablePickedProjectPath,
+  hasUnrepresentableProjectPathWhitespace,
   isUnsupportedWindowsProjectPath,
   resolveProjectPathForDispatch,
 } from "@supaterm/client-runtime/state/projects";
@@ -508,7 +509,8 @@ function OpenCommandPaletteDialog(props: {
   const { query, views: viewStack } = searchState;
   const setQuery = (query: string) => dispatchSearch({ type: "query", query });
   const lazyQuery = useDeferredValue(query);
-  // Enter applies the typed text at once, so it never runs a row that older text left on screen.
+  // Enter and numbered shortcuts apply the typed text at once, so they never run a row that older
+  // text left on screen.
   const [enteredSearch, setEnteredSearch] = useState<typeof searchState | null>(null);
   const deferredQuery = enteredSearch === searchState ? query : lazyQuery;
   const isActionsOnly = !threadsOnly && deferredQuery.startsWith(">");
@@ -1919,7 +1921,7 @@ function OpenCommandPaletteDialog(props: {
       icon: <LinkIcon className={ITEM_ICON_CLASS} />,
       run: () => copyPromptLink(plainPromptLink),
     });
-    if (promptLinkRepositoryOf(promptLinkInput.project) !== null) {
+    if (promptLinkRepositoryOf(promptLinkInput.project?.repositoryIdentity) !== null) {
       actionItems.push({
         kind: "action",
         value: "action:copy-prompt-link-with-context",
@@ -2517,6 +2519,19 @@ function OpenCommandPaletteDialog(props: {
     input: AddProjectInput,
     isCurrentView: () => boolean = captureViewCurrent(),
   ) => {
+    if (
+      hasUnrepresentableProjectPathWhitespace(input.rawCwd, input.platform, input.currentProjectCwd)
+    ) {
+      toastManager.add(
+        stackedThreadToast({
+          type: "error",
+          title: gt`Failed to add project`,
+          description: messages(projectPathWhitespaceMessage),
+        }),
+      );
+      return;
+    }
+
     const key = `${input.environmentId}\0${resolveProjectPathForDispatch(
       input.rawCwd,
       input.currentProjectCwd,
@@ -2708,6 +2723,16 @@ function OpenCommandPaletteDialog(props: {
       );
       if (path.length === 0) return;
       const isCurrent = isCurrentView ?? captureViewCurrent();
+      if (
+        hasUnrepresentableProjectPathWhitespace(
+          rawCwd,
+          browseEnvironmentPlatform,
+          currentProjectCwdForBrowse,
+        )
+      ) {
+        setWorkspaceFolderError(messages(projectPathWhitespaceMessage));
+        return;
+      }
       workspaceFolderSubmitting.current = true;
       setWorkspaceFolderPending(true);
       setWorkspaceFolderError(null);
@@ -2920,7 +2945,8 @@ function OpenCommandPaletteDialog(props: {
       return;
     }
 
-    const rawDestination = (destinationPathInput ?? query).trim();
+    const destinationInput = destinationPathInput ?? query;
+    const rawDestination = destinationInput.trim();
     if (
       !readEnvironmentScope(addProjectCloneFlow.environmentId, AuthSourceControlWriteScope) ||
       !readEnvironmentScope(addProjectCloneFlow.environmentId, AuthOrchestrationOperateScope)
@@ -2953,6 +2979,23 @@ function OpenCommandPaletteDialog(props: {
           type: "error",
           title: gt`Clone failed`,
           description: gt`Relative paths require an active project.`,
+        }),
+      );
+      return;
+    }
+
+    if (
+      hasUnrepresentableProjectPathWhitespace(
+        destinationInput,
+        browseEnvironmentPlatform,
+        currentProjectCwdForBrowse,
+      )
+    ) {
+      toastManager.add(
+        stackedThreadToast({
+          type: "error",
+          title: gt`Clone failed`,
+          description: messages(projectPathWhitespaceMessage),
         }),
       );
       return;
@@ -3185,12 +3228,12 @@ function OpenCommandPaletteDialog(props: {
                 title:
                   newProjectPublishTargets.length > 1
                     ? gt`Create private repository`
-                    : gt`Create private repository on ${{ host: newProjectPublishTarget.definition.label }}`,
+                    : gt`Create private repository on ${{ host: sourceControlProviderName(newProjectPublishTarget.definition.kind) }}`,
                 description:
                   newProjectName.length > 0
                     ? getNewProjectRepository(newProjectPublishTarget, newProjectPathPreview)
                     : (newProjectPublishTarget.owner ??
-                      gt`Your ${{ host: newProjectPublishTarget.definition.label }} account`),
+                      gt`Your ${{ host: sourceControlProviderName(newProjectPublishTarget.definition.kind) }} account`),
                 icon: sourceControlHostIcon(newProjectPublishTarget.definition, ITEM_ICON_CLASS),
                 titleTrailingContent: (
                   <span className="ms-auto flex items-center gap-2">
@@ -3235,7 +3278,7 @@ function OpenCommandPaletteDialog(props: {
   const resultRows = buildCommandPaletteRows(displayedGroups);
   const autoHighlightsFirstRow =
     !isBrowsing && !isRemoteProjectCloneFlow && newProjectFlow === null;
-  // Stable, so Enter reads the new rows after its flushSync.
+  // Stable, so Enter and numbered shortcuts read the new rows after their flushSync.
   const findActiveItem = useStableCallback((highlightedItemValue: string | null) =>
     findHighlightedCommandPaletteItem(
       displayedGroups,
@@ -3249,6 +3292,13 @@ function OpenCommandPaletteDialog(props: {
     : openBesideEdge === "right"
       ? gt`Open a thread on the right...`
       : gt`Open a thread below...`;
+  const findShortcutItem = useStableCallback((command: string | null | undefined) =>
+    displayedGroups
+      // A setting row only shows its keybinding; pressing those keys never opens the setting.
+      .flatMap((group) => (group.value === "settings-search" ? [] : group.items))
+      .find((item) => item.shortcutCommand === command),
+  );
+
   const inputPlaceholder = threadsOnly
     ? gt`Search threads`
     : workspaceFolder !== null
@@ -3400,13 +3450,8 @@ function OpenCommandPaletteDialog(props: {
       (command === "chat.new" ||
         command === "chat.newLocal" ||
         command === "chat.newWithoutProject");
-    const matchingItem =
-      isJump || isNewThread
-        ? displayedGroups
-            // A setting row only shows its keybinding; pressing those keys never opens the setting.
-            .flatMap((group) => (group.value === "settings-search" ? [] : group.items))
-            .find((item) => item.shortcutCommand === command)
-        : undefined;
+    if (isJump && deferredQuery !== query) flushSync(() => setEnteredSearch(searchState));
+    const matchingItem = isJump || isNewThread ? findShortcutItem(command) : undefined;
     if (isJump || matchingItem) {
       (event as typeof event & { preventBaseUIHandler?: () => void }).preventBaseUIHandler?.();
       event.preventDefault();
@@ -3675,7 +3720,7 @@ function OpenCommandPaletteDialog(props: {
     }
     const wslPath = parseWslUncPath(pickedPath);
     if (
-      isUnrepresentablePickedProjectPath(
+      hasUnrepresentableProjectPathWhitespace(
         wslPath?.linuxPath ?? pickedPath,
         wslPath ? "Linux" : browseEnvironmentPlatform,
       )

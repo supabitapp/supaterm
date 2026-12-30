@@ -8,6 +8,7 @@ import { unified } from "unified";
 import type { M } from "gt-i18n";
 
 import {
+  bareThreadLinkHref,
   formatThreadLink,
   guessThreadLinkRef,
   parseThreadLinkHref,
@@ -112,6 +113,45 @@ describe("thread links", () => {
         title,
       ),
     ).toBe("[There](supaterm-thread://v2/there/t1) and [Here](supaterm-thread://v2/local/t1)");
+  });
+
+  it("recognizes bare thread URIs in prose without linking code or parts of other URLs", () => {
+    const thread = ref("env-1", "thread:mcp:ns:review(1):0");
+    expect(threadLinkRefs(bareThreadLinkHref(thread), local)).toContainEqual(thread);
+    expect(threadLinkRefs(`supaterm-thread://v2/env-1/${thread.threadId}`, local)).toEqual([]);
+
+    const emphasized = ref("env-1", "thread:mcp:ns:_review_:0");
+    expect(threadLinkRefs(`See ${bareThreadLinkHref(emphasized)} for details.`, local)).toEqual([
+      emphasized,
+    ]);
+
+    const uri = "supaterm-thread://v2/env-1/thread:a/b.2";
+    expect(threadLinkRefs(`_${uri}_ and ${uri}_`, local)).toEqual([
+      ref("env-1", "thread:a/b.2"),
+      ref("env-1", "thread:a/b.2_"),
+    ]);
+    expect(threadLinkRefs(`See (${uri}), then supaterm-thread://v1/task:1.`, local)).toEqual([
+      ref("env-1", "thread:a/b.2"),
+      ref("local", "task:1"),
+    ]);
+    expect(
+      threadLinkRefs(
+        [
+          "`" + uri + "`",
+          `[${uri}](https://example.org)`,
+          `https://example.org/?next=${uri}`,
+          `https://example.org/?next=(${uri})`,
+          `${uri}?next=other`,
+          "supaterm-thread://v2/missing",
+          "supaterm-thread://v2//invalid",
+          "other-supaterm-thread://v2/env/id",
+          "```",
+          uri,
+          "```",
+        ].join("\n"),
+        local,
+      ),
+    ).toEqual([]);
   });
 
   it("turns a v2 link it cannot resolve into plain text, never the raw link", () => {

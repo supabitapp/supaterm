@@ -43,10 +43,9 @@ import {
   TextSelection,
   type Transaction,
 } from "@tiptap/pm/state";
-import { canJoin, findWrapping, ReplaceStep } from "@tiptap/pm/transform";
+import { findWrapping, ReplaceStep } from "@tiptap/pm/transform";
 import { Check, iconSvgElements, ICON_SVG_ROOT_ATTRIBUTES } from "@supaterm/icons/nodes";
 import {
-  contentColumn,
   indentWidth,
   nextOrderedMarkerText,
 } from "@supaterm/client-runtime/composer-editor/list-continuation";
@@ -54,7 +53,13 @@ import { MARKDOWN_SOURCE_MARK } from "@supaterm/client-runtime/composer-editor/r
 import {
   buildTiptapContent,
   LIST_NODE_NAMES,
-  trackDiffHunk,
+  dropDiffHunkLines,
+  paragraphText,
+  joinCompatibleLists,
+  itemIndent,
+  itemContentColumn,
+  shiftNestedItems,
+  renumberFollowingItems,
   parseListPrefix,
 } from "@supaterm/client-runtime/composer-editor/rich-text-doc";
 import { serializeEditorDoc } from "@supaterm/client-runtime/composer-editor/rich-text-map";
@@ -525,32 +530,6 @@ function readInputRulePatterns(editor: Editor): RegExp[] {
   });
 }
 
-/** Reads only the diff-like lines around each position, so typing a list marker never walks the draft. */
-function dropDiffHunkLines(doc: ProseMirrorNode, positions: Set<number>): void {
-  const lineAt = (index: number) => {
-    const node = doc.maybeChild(index);
-    return node?.type.name === "paragraph" ? paragraphText(node) : "";
-  };
-  let scanned = 0;
-  for (const pos of [...positions].sort((a, b) => a - b)) {
-    const $pos = doc.resolve(pos);
-    if ($pos.depth !== 0 || $pos.index() < scanned) continue;
-    let header = $pos.index() - 1;
-    while (header >= scanned && /^[ +\-\\]/.test(lineAt(header))) header -= 1;
-    scanned = $pos.index() + 1;
-    if (header < 0 || !lineAt(header).startsWith("@@ ")) continue;
-    const inHunk = trackDiffHunk();
-    let index = header;
-    let linePos = $pos.posAtIndex(header);
-    while (inHunk(lineAt(index))) {
-      positions.delete(linePos);
-      linePos += doc.child(index).nodeSize;
-      index += 1;
-    }
-    scanned = Math.max(scanned, index);
-  }
-}
-
 /** Only changed top-level paragraphs can acquire a literal list prefix outside an input rule. */
 function listNormalizationPlugin(editor: Editor) {
   const key = new PluginKey<Set<number>>("composerListNormalization");
@@ -691,28 +670,6 @@ function listNormalizationPlugin(editor: Editor) {
   });
 }
 
-function paragraphText(node: ProseMirrorNode): string {
-  return node.textBetween(0, node.content.size, undefined, "\ufffc");
-}
-
-/** Rebuilding from Markdown merges adjacent lists of one type whose markers share a delimiter. */
-function joinCompatibleLists(tr: Transaction, pos: number): void {
-  const $pos = tr.doc.resolve(pos);
-  const before = $pos.nodeBefore;
-  const after = $pos.nodeAfter;
-  const delimiter = (list: ProseMirrorNode) =>
-    String(list.firstChild?.attrs.marker ?? "").slice(-1);
-  if (
-    before &&
-    after &&
-    before.type === after.type &&
-    delimiter(before) === delimiter(after) &&
-    canJoin(tr.doc, pos)
-  ) {
-    tr.join(pos);
-  }
-}
-
 const ComposerBlockquoteExtension = Blockquote.extend({
   content: "paragraph+",
   addAttributes() {
@@ -789,74 +746,6 @@ function alignListItemWithSiblings(tr: Transaction, itemType: string): void {
   if (typeof attrs.marker === "string" && /^\d+[.)]$/.test(attrs.marker)) {
     renumberFollowingItems(tr, $pos.before(-2), index, attrs.marker);
   }
-}
-
-export function renumberFollowingItems(
-  tr: Transaction,
-  listPos: number,
-  index: number,
-  marker: string,
-): void {
-  const list = tr.doc.nodeAt(listPos);
-  if (!list) return;
-  let pos = listPos + 1;
-  let previous = marker;
-  list.forEach((child, _, childIndex) => {
-    if (childIndex > index) {
-      previous = nextOrderedMarkerText(previous);
-      if (child.attrs.marker !== previous) {
-        const attrs = { ...child.attrs, marker: previous };
-        tr.setNodeMarkup(pos, undefined, attrs);
-        const shift =
-          itemContentColumn(child.type.name, attrs) -
-          itemContentColumn(child.type.name, child.attrs);
-        // A narrower marker leaves them in place: they still nest, and moving left can un-nest them.
-        if (shift > 0) shiftNestedItems(tr, child, pos, itemIndent(child.attrs), shift);
-      }
-    }
-    pos += child.nodeSize;
-  });
-}
-
-function itemIndent(attrs: ProseMirrorNode["attrs"]): string {
-  return typeof attrs.indent === "string" ? attrs.indent : "";
-}
-
-function itemContentColumn(typeName: string, attrs: ProseMirrorNode["attrs"]): number {
-  const task = typeName === "taskItem";
-  const marker = !task && typeof attrs.marker === "string" && attrs.marker ? attrs.marker : "-";
-  const space = task ? attrs.markerSpace : attrs.space;
-  return contentColumn(itemIndent(attrs), marker.length, typeof space === "string" ? space : " ");
-}
-
-// A nested indent is literal whitespace, so it does not follow an ancestor's marker width.
-// Reload nests by literal prefix: every moved indent keeps `prefix` and pads the rest with spaces.
-function shiftNestedItems(
-  tr: Transaction,
-  item: ProseMirrorNode,
-  itemPos: number,
-  prefix: string,
-  shift: number,
-): void {
-  const prefixWidth = indentWidth(prefix);
-  let pos = itemPos + 1;
-  item.forEach((list) => {
-    if (LIST_NODE_NAMES.has(list.type.name)) {
-      let childPos = pos + 1;
-      list.forEach((child) => {
-        const indent = itemIndent(child.attrs);
-        const padding = indentWidth(indent) + shift - prefixWidth;
-        const attrs = { ...child.attrs, indent: prefix + " ".repeat(padding) };
-        if (attrs.indent !== indent) tr.setNodeMarkup(childPos, undefined, attrs);
-        const childShift =
-          itemContentColumn(child.type.name, attrs) -
-          itemContentColumn(child.type.name, child.attrs);
-        shiftNestedItems(tr, child, childPos, prefix, childShift);
-        childPos += child.nodeSize;
-      });
-    }
-    pos += list.nodeSize;
-  });
 }
 
 // Only `- [ ]` items become task nodes; `* [ ]`, `+ [ ]` and `1. [ ]` keep the checkbox as text.

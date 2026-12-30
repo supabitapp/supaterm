@@ -35,16 +35,13 @@ Then add a second Codex instance in **Settings → Providers**:
 
 To switch accounts mid-thread, pick another compatible Codex instance sharing the same **Config folder** from the model picker.
 
-## Connect a ChatGPT account
+## Switch an existing ChatGPT connection to the Codex CLI
 
-Supaterm can also run its own Codex runtime on a ChatGPT account connection. Open **Settings → Providers → Add provider → Codex** and choose **ChatGPT account**. On mobile, choose **ChatGPT** in **Add provider**. Connections you made earlier keep working as before.
+In **Settings → Providers**, open the connection and choose **Switch to Codex CLI**. Check the sign-in on that machine first. The CLI can be signed in to a different account or use an API key.
 
-- **Usage limits**: Supaterm cannot show 5-hour and weekly limits for this connection. **Manage usage** opens shared usage and credits in ChatGPT. Use a Codex CLI subscription sign-in to see limits in Supaterm.
-- **Remote sign-in**: If sign-in doesn't return automatically, paste the full `localhost` redirect URL into the sign-in panel.
-- **Speed options**: Fast and Ultrafast speeds are not available on this connection. Use the Codex CLI sign-in for them.
-- **More accounts**: **Add ChatGPT account** creates another connection with its own sign-in. Pick it from the thread's model picker.
-- **Use existing CLI** on the connection's settings switches it to the Codex CLI.
-- Signing out stops running threads while preserving history.
+Switching stops running threads and keeps their history. Codex continues each thread from a summary. The connection keeps its home folders. If sign-in fails or the account is wrong, choose **Switch back** on the same page.
+
+If the switch is unavailable, update the environment and check whether your administrator manages how Codex signs in.
 
 ## Features and options
 

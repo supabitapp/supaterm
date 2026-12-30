@@ -1,3 +1,8 @@
+import {
+  THREAD_LINK_PROTOCOL,
+  bareThreadLinkMatches,
+  joinThreadLinkEmphasis,
+} from "./threadLinks.ts";
 import { isLocalEditorFileUrl, LOCAL_FILE_LINK_SCHEMES } from "@supaterm/contracts/editor";
 import type { Paragraph, PhrasingContent, Root, RootContent } from "mdast";
 import { ascendingRangeLookup, type MarkdownRange } from "./markdownRanges.ts";
@@ -41,7 +46,6 @@ import {
 import { remarkEndAutolinksAtScriptPunctuation } from "./markdownScriptPunctuationAutolinks.ts";
 import { CHAT_MARKDOWN_TAG_NAMES } from "./markdownSanitizeTags.ts";
 import { isWindowsAbsolutePath } from "./path.ts";
-import { THREAD_LINK_PROTOCOL } from "./threadLinks.ts";
 
 export { remarkEnableOrderedListNumbers } from "./markdownOrderedListNumbers.ts";
 
@@ -419,7 +423,7 @@ export const CHAT_MARKDOWN_REMARK_PLUGINS: PluggableList = [
   remarkGithubAlerts,
   remarkKeepOrderedListNumbers,
   remarkNormalizeListItemIndentation,
-  remarkLinkAbsoluteFilePaths,
+  remarkLinkProse,
   remarkCodexDirectives,
   remarkBreakAroundImageLines,
   remarkPreserveCodeMeta,
@@ -438,7 +442,7 @@ export const CHAT_MARKDOWN_REMARK_PLUGINS_WITH_BREAKS: PluggableList = [
   remarkGithubAlerts,
   remarkKeepOrderedListNumbers,
   remarkNormalizeListItemIndentation,
-  remarkLinkAbsoluteFilePaths,
+  remarkLinkProse,
   remarkCodexDirectives,
   remarkBreakAroundImageLines,
   remarkBreaks,
@@ -684,12 +688,15 @@ function remarkKeepAutolinkSuffixes(): Transformer<Root> {
   };
 }
 
-function remarkLinkAbsoluteFilePaths(): Transformer<Root> {
-  return (tree) => {
+function remarkLinkProse(): Transformer<Root> {
+  return (tree, file) => {
+    const markdown = String(file);
+    const linkThreads = markdown.includes(THREAD_LINK_PROTOCOL + "://");
     // Raw `<a>` tags are sibling html nodes, so text inside one is not under a link node.
     const { insideAnchor } = scanRawHtmlAnchors("html")(tree);
     const visit = (node: Root | RootContent) => {
       if (!("children" in node) || node.type === "link" || node.type === "linkReference") return;
+      if (linkThreads) joinThreadLinkEmphasis(node.children, markdown);
       node.children = node.children.flatMap((child): typeof node.children => {
         if (child.type !== "text" || insideAnchor(child)) {
           visit(child);
@@ -697,7 +704,21 @@ function remarkLinkAbsoluteFilePaths(): Transformer<Root> {
         }
         const parts: PhrasingContent[] = [];
         let offset = 0;
-        for (const { index, path, href, isDrivePath } of absoluteFilePathMatches(child.value)) {
+        const files = absoluteFilePathMatches(child.value);
+        const matches =
+          linkThreads && child.value.includes(THREAD_LINK_PROTOCOL + "://")
+            ? [
+                ...files,
+                ...Array.from(bareThreadLinkMatches(child.value), (match) => ({
+                  index: match.index,
+                  path: match[0],
+                  href: match[0],
+                  isDrivePath: false,
+                })),
+              ].sort((a, b) => a.index - b.index)
+            : files;
+        for (const { index, path, href, isDrivePath } of matches) {
+          if (index < offset) continue;
           if (index > offset) parts.push({ type: "text", value: child.value.slice(offset, index) });
           parts.push({
             type: "link",

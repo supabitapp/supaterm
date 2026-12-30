@@ -1,3 +1,4 @@
+import { DesktopPreReadyElectronOptions } from "./DesktopPreReadyPlatform.ts";
 // oxlint-disable effecttsgo/node-builtin-import, effecttsgo/global-fetch-in-effect -- Hosted handoff test uses a real localhost listener without an OpenAI account.
 import * as NodeHttp from "node:http";
 import * as NodePath from "node:path";
@@ -92,6 +93,11 @@ const makeDesktopDeepLinksLayer = ({
     Layer.provide(
       Layer.mergeAll(
         Layer.succeed(DesktopEnvironment.DesktopEnvironment, environment),
+        Layer.succeed(DesktopPreReadyElectronOptions, {
+          linux: null,
+          linuxPasswordStoreCommandLine: "basic",
+          completeForwardedLaunch: Effect.void,
+        }),
         Layer.succeed(ElectronApp.ElectronApp, electronApp),
         Layer.succeed(ElectronShell.ElectronShell, shell),
       ),

@@ -896,74 +896,77 @@ describe("mobile composer drafts", () => {
     expect(getComposerDraftSnapshot(questionKey).attachments).toEqual([]);
   });
 
-  it.each(["attachment"])("releases a selected file when replaced by %s", async (kind) => {
-    const outboxLoad = vi.spyOn(threadOutboxManager, "load").mockResolvedValue(true);
-    onTestFinished(() => outboxLoad.mockRestore());
-    const cleanup = Promise.withResolvers<void>();
-    composerAttachmentCleanupMocks.remove.mockImplementationOnce(async () => {
-      cleanup.resolve();
-      return undefined;
-    });
-    const key = "environment-1:replace-file";
-    const files = Array.from({ length: 100 }, (_, index) => ({
-      id: `file-${index}`,
-      type: "file" as const,
-      name: `notes-${index}.txt`,
-      mimeType: "text/plain",
-      sizeBytes: 4,
-      fileUri: `file:///notes-${index}.txt`,
-    }));
-    appendComposerDraftAttachments(key, files, { appendReference: true });
-    const firstLink = "[notes-0.txt](supaterm-context://v1/file/file-0)";
-    const insertion = captureComposerDraftInsertion(key, { start: 0, end: firstLink.length });
-    expect(countComposerDraftAttachmentsAfterSelection(key, insertion)).toBe(99);
-    expect(getComposerDraftAfterSelection(key, insertion).context?.records).toHaveLength(99);
-    const replacement = { ...files[0]!, id: "replacement", fileUri: "file:///replacement.txt" };
-    if (kind === "attachment") {
-      expect(
-        appendComposerDraftAttachments(key, [replacement], { appendReference: true, insertion }),
-      ).toMatchObject({ rejected: 0 });
-    } else if (kind === "imported context") {
-      const record = {
-        version: 1 as const,
-        kind: "file" as const,
-        contextId: ComposerContextId.make("replacement"),
-        attachmentId: replacement.id,
-        label: replacement.name,
-        name: replacement.name,
-        mimeType: replacement.mimeType,
-        sizeBytes: replacement.sizeBytes,
-      };
-      expect(
+  it.each(["attachment", "imported context", "text"])(
+    "releases a selected file when replaced by %s",
+    async (kind) => {
+      const outboxLoad = vi.spyOn(threadOutboxManager, "load").mockResolvedValue(true);
+      onTestFinished(() => outboxLoad.mockRestore());
+      const cleanup = Promise.withResolvers<void>();
+      composerAttachmentCleanupMocks.remove.mockImplementationOnce(async () => {
+        cleanup.resolve();
+        return undefined;
+      });
+      const key = "environment-1:replace-file";
+      const files = Array.from({ length: 100 }, (_, index) => ({
+        id: `file-${index}`,
+        type: "file" as const,
+        name: `notes-${index}.txt`,
+        mimeType: "text/plain",
+        sizeBytes: 4,
+        fileUri: `file:///notes-${index}.txt`,
+      }));
+      appendComposerDraftAttachments(key, files, { appendReference: true });
+      const firstLink = "[notes-0.txt](supaterm-context://v1/file/file-0)";
+      const insertion = captureComposerDraftInsertion(key, { start: 0, end: firstLink.length });
+      expect(countComposerDraftAttachmentsAfterSelection(key, insertion)).toBe(99);
+      expect(getComposerDraftAfterSelection(key, insertion).context?.records).toHaveLength(99);
+      const replacement = { ...files[0]!, id: "replacement", fileUri: "file:///replacement.txt" };
+      if (kind === "attachment") {
+        expect(
+          appendComposerDraftAttachments(key, [replacement], { appendReference: true, insertion }),
+        ).toMatchObject({ rejected: 0 });
+      } else if (kind === "imported context") {
+        const record = {
+          version: 1 as const,
+          kind: "file" as const,
+          contextId: ComposerContextId.make("replacement"),
+          attachmentId: replacement.id,
+          label: replacement.name,
+          name: replacement.name,
+          mimeType: replacement.mimeType,
+          sizeBytes: replacement.sizeBytes,
+        };
+        expect(
+          insertComposerDraftContext(
+            key,
+            {
+              text: formatComposerContextReference(record),
+              context: { version: 1, records: [record] },
+              attachments: [replacement],
+            },
+            insertion,
+          ),
+        ).toBe(true);
+        expect(getComposerDraftSnapshot(key).attachments).toHaveLength(100);
+        expect(getComposerDraftSnapshot(key).context?.records).toContainEqual(record);
+        expect(getComposerDraftSnapshot(key).text).toBe(
+          `${formatComposerContextReference(record)}${insertion.text.slice(firstLink.length)}`,
+        );
+      } else {
         insertComposerDraftContext(
           key,
-          {
-            text: formatComposerContextReference(record),
-            context: { version: 1, records: [record] },
-            attachments: [replacement],
-          },
+          { text: "replacement", context: { version: 1, records: [] } },
           insertion,
-        ),
-      ).toBe(true);
-      expect(getComposerDraftSnapshot(key).attachments).toHaveLength(100);
-      expect(getComposerDraftSnapshot(key).context?.records).toContainEqual(record);
-      expect(getComposerDraftSnapshot(key).text).toBe(
-        `${formatComposerContextReference(record)}${insertion.text.slice(firstLink.length)}`,
-      );
-    } else {
-      insertComposerDraftContext(
-        key,
-        { text: "replacement", context: { version: 1, records: [] } },
-        insertion,
-      );
-    }
-    const draft = getComposerDraftSnapshot(key);
-    expect(draft.attachments.map((file) => file.id)).not.toContain("file-0");
-    expect(draft.attachments.slice(0, 99)).toEqual(files.slice(1));
-    expect(draft.context?.records.some((record) => record.contextId === "file-0")).toBe(false);
-    await cleanup.promise;
-    expect(composerAttachmentCleanupMocks.remove).toHaveBeenCalledWith(files[0]!.fileUri);
-  });
+        );
+      }
+      const draft = getComposerDraftSnapshot(key);
+      expect(draft.attachments.map((file) => file.id)).not.toContain("file-0");
+      expect(draft.attachments.slice(0, 99)).toEqual(files.slice(1));
+      expect(draft.context?.records.some((record) => record.contextId === "file-0")).toBe(false);
+      await cleanup.promise;
+      expect(composerAttachmentCleanupMocks.remove).toHaveBeenCalledWith(files[0]!.fileUri);
+    },
+  );
 
   it("inserts an attachment inside an opening bold delimiter without breaking it", () => {
     const key = "environment-1:bold-thread";
@@ -1441,73 +1444,40 @@ describe("mobile composer drafts", () => {
     expect(composerAttachmentCleanupMocks.remove).toHaveBeenCalledWith(file.fileUri);
   });
 
-  it.each(["draft"] as const)(
-    "preserves relocated files still referenced by a persisted %s",
-    async (owner) => {
-      const fileName = "33333333-3333-4333-8333-333333333333-report.pdf";
-      const oldFile = {
-        id: "file-relocated",
-        type: "file" as const,
-        name: "report.pdf",
-        mimeType: "application/pdf",
-        sizeBytes: 42,
-        fileUri: `file:///private/var/mobile/Containers/Data/Application/11111111-1111-4111-8111-111111111111/Documents/supaterm-composer-attachments/${fileName}`,
-      };
-      const currentFile = {
-        ...oldFile,
-        fileUri: `file:///var/mobile/Containers/Data/Application/22222222-2222-4222-8222-222222222222/Documents/supaterm-composer-attachments/${fileName}`,
-      };
-      const outboxLoad = vi.spyOn(threadOutboxManager, "load").mockResolvedValue(true);
-      onTestFinished(() => outboxLoad.mockRestore());
-      if (owner === "draft") {
-        composerDraftFileMocks.setDocument({
-          schemaVersion: 1,
-          drafts: { "environment-1:thread-1": { text: "Saved draft", attachments: [oldFile] } },
-        });
-        resetComposerDraftsLoadState();
-      } else if (owner === "outbox") {
-        outboxLoad.mockImplementation(async () => {
-          appAtomRegistry.set(threadOutboxManager.queuedMessagesByThreadKeyAtom, {
-            "environment-1:thread-1": [
-              {
-                environmentId: EnvironmentId.make("environment-1"),
-                threadId: ThreadId.make("thread-1"),
-                messageId: MessageId.make("message-relocated"),
-                commandId: CommandId.make("command-relocated"),
-                text: "Queued draft",
-                attachments: [oldFile],
-                createdAt: "2026-08-28T12:00:00.000Z",
-              },
-            ],
-          });
-          return true;
-        });
-      } else {
-        incomingShareStorageMocks.load.mockResolvedValue([
-          {
-            schemaVersion: 1,
-            id: "share-relocated",
-            createdAt: "2026-08-28T12:00:00.000Z",
-            text: "Incoming file",
-            attachments: [oldFile],
-            warnings: [],
-          },
-        ]);
-      }
+  it("preserves relocated files still referenced by a persisted draft", async () => {
+    const fileName = "33333333-3333-4333-8333-333333333333-report.pdf";
+    const oldFile = {
+      id: "file-relocated",
+      type: "file" as const,
+      name: "report.pdf",
+      mimeType: "application/pdf",
+      sizeBytes: 42,
+      fileUri: `file:///private/var/mobile/Containers/Data/Application/11111111-1111-4111-8111-111111111111/Documents/supaterm-composer-attachments/${fileName}`,
+    };
+    const currentFile = {
+      ...oldFile,
+      fileUri: `file:///var/mobile/Containers/Data/Application/22222222-2222-4222-8222-222222222222/Documents/supaterm-composer-attachments/${fileName}`,
+    };
+    const outboxLoad = vi.spyOn(threadOutboxManager, "load").mockResolvedValue(true);
+    onTestFinished(() => outboxLoad.mockRestore());
+    composerDraftFileMocks.setDocument({
+      schemaVersion: 1,
+      drafts: { "environment-1:thread-1": { text: "Saved draft", attachments: [oldFile] } },
+    });
+    resetComposerDraftsLoadState();
 
-      await releaseUnusedComposerAttachmentFiles([currentFile]);
+    await releaseUnusedComposerAttachmentFiles([currentFile]);
 
-      expect(composerAttachmentCleanupMocks.remove).not.toHaveBeenCalled();
+    expect(composerAttachmentCleanupMocks.remove).not.toHaveBeenCalled();
 
-      appAtomRegistry.set(composerDraftsAtom, {});
-      appAtomRegistry.set(threadOutboxManager.queuedMessagesByThreadKeyAtom, {});
-      outboxLoad.mockResolvedValue(true);
-      incomingShareStorageMocks.load.mockResolvedValue([]);
-      await releaseUnusedComposerAttachmentFiles([currentFile]);
+    appAtomRegistry.set(composerDraftsAtom, {});
+    appAtomRegistry.set(threadOutboxManager.queuedMessagesByThreadKeyAtom, {});
+    outboxLoad.mockResolvedValue(true);
+    incomingShareStorageMocks.load.mockResolvedValue([]);
+    await releaseUnusedComposerAttachmentFiles([currentFile]);
 
-      expect(composerAttachmentCleanupMocks.remove).toHaveBeenCalledWith(currentFile.fileUri);
-    },
-  );
+    expect(composerAttachmentCleanupMocks.remove).toHaveBeenCalledWith(currentFile.fileUri);
+  });
 
   it("sets aside persisted images without image bytes or a file URI", () => {
     const draft = {

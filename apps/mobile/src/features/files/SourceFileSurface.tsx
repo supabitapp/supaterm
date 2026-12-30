@@ -15,6 +15,7 @@ import {
 } from "react-native";
 import { NativeScrollView } from "../../native/NativeScrollViewMarker";
 import { RefreshControl } from "../../components/ui/RefreshControl";
+import { useUnadjustedBottomInset } from "../../components/ui/useBarInset";
 import { WebView } from "react-native-webview";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AppText as Text } from "../../components/ui/AppText";
@@ -282,9 +283,10 @@ function NativeSourceFileSurface(
 
 function JavaScriptSourceFileSurface(props: SourceFileSurfaceProps) {
   const gt = useGT();
-  const safeArea = useSafeAreaInsets();
   const usesAutomaticInsets =
     Platform.OS === "ios" && !props.embedded && props.headerInsetTop === undefined;
+  const unadjustedBottomInset = useUnadjustedBottomInset();
+  const bottomInset = props.embedded ? 0 : unadjustedBottomInset;
   const appTheme = useUniwindTheme();
   const foreground = appTheme["--color-foreground"];
   const { codeSurface, codeWordBreak, monoFontFamily } = useAppearanceCodeSurface();
@@ -407,7 +409,7 @@ function JavaScriptSourceFileSurface(props: SourceFileSurfaceProps) {
       cacheEnabled={false}
       setSupportMultipleWindows={false}
       onShouldStartLoadWithRequest={(request) => request.url === "about:blank"}
-      style={{ flex: 1, backgroundColor: "transparent" }}
+      style={{ flex: 1, marginBottom: bottomInset, backgroundColor: "transparent" }}
     />
   ) : null;
 
@@ -422,7 +424,7 @@ function JavaScriptSourceFileSurface(props: SourceFileSurfaceProps) {
         ? {
             contentInset: {
               top: props.headerInsetTop,
-              bottom: safeArea.bottom + 8,
+              bottom: bottomInset + 8,
               left: 0,
               right: 0,
             },
@@ -439,9 +441,7 @@ function JavaScriptSourceFileSurface(props: SourceFileSurfaceProps) {
       recycleItems
       contentContainerStyle={{
         minWidth: codeWordBreak ? undefined : "100%",
-        paddingBottom:
-          codeSurface.rowHeight +
-          (hasSelection ? 128 + (usesAutomaticInsets ? 0 : safeArea.bottom) : 0),
+        paddingBottom: codeSurface.rowHeight + bottomInset + (hasSelection ? 128 : 0),
         paddingTop: 8,
       }}
       renderItem={renderLine}
@@ -458,7 +458,7 @@ function JavaScriptSourceFileSurface(props: SourceFileSurfaceProps) {
         ? {
             contentInset: {
               top: props.headerInsetTop,
-              bottom: safeArea.bottom + 8,
+              bottom: bottomInset + 8,
               left: 0,
               right: 0,
             },

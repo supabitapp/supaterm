@@ -124,6 +124,14 @@ export function ThreadHeader(props: {
           : { title: gt`Mark as Done`, icon: "checkmark" as const };
     const onPress = () => void triage[id](thread);
     titleMenu.push({ id, ...action, onPress });
+    if (id === "unsnoozeThread" && thread.doneOverride !== "done") {
+      titleMenu.push({
+        id: "markThreadDone",
+        title: gt`Mark as Done`,
+        icon: "checkmark",
+        onPress: () => void triage.markThreadDone(thread),
+      });
+    }
     quickAction = {
       accessibilityLabel: action.title,
       icon: action.icon,

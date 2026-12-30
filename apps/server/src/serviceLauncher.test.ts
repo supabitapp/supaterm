@@ -1884,12 +1884,13 @@ process.send({ type: "request-update", targetVersion: "1.1.0", dbPath: paths.dat
       const statePath = path.join(root, "runtime", "service-state.json");
       const databasePath = path.join(root, "userdata", "state.sqlite");
       yield* fs.makeDirectory(path.dirname(databasePath), { recursive: true });
+      const databaseBytes = 8 * 1024 ** 2;
       const childSource = `
 const { DatabaseSync } = require("node:sqlite");
 const databasePath = ${JSON.stringify(databasePath)};
 const db = new DatabaseSync(databasePath);
 db.exec("PRAGMA journal_mode = WAL; CREATE TABLE orchestration_events (sequence INTEGER PRIMARY KEY); PRAGMA wal_checkpoint(TRUNCATE); INSERT INTO orchestration_events DEFAULT VALUES;");
-require("node:fs").truncateSync(databasePath, 12 * 1024 ** 2);
+require("node:fs").truncateSync(databasePath, ${databaseBytes});
 process.on("message", (message) => { if (message.type === "stop") process.exit(0); });
 process.send({ type: "request-update", targetVersion: "1.1.0", dbPath: databasePath });
 `;
@@ -1924,31 +1925,34 @@ process.send({ type: "request-update", targetVersion: "1.1.0", dbPath: databaseP
           },
         },
       );
-      let writes = 0;
+      // Stop after the first real write. A filesystem notification can arrive after the
+      // entire copy, even with a very large source file.
+      let copied = 0;
       const open = NodeFSP.open;
-      const observe = vi
-        .spyOn(NodeFS.promises, "open")
-        .mockImplementation(async (file, flags, mode) => {
-          const handle = await open(file, flags, mode);
-          if (flags === "w" && path.basename(String(file)) === "database") {
-            const write = handle.writeFile.bind(handle);
-            handle.writeFile = async (...args) => {
-              await write(...args);
-              if (++writes === 1) void launcher.stop("SIGTERM");
-            };
-          }
-          return handle;
-        });
+      const spy = vi.spyOn(NodeFS.promises, "open").mockImplementation(async (...args) => {
+        const handle = await open(...args);
+        if (args[1] === "w" && String(args[0]).endsWith(`.staging${path.sep}database`)) {
+          const write = handle.writeFile.bind(handle);
+          handle.writeFile = async (...chunk) => {
+            await write(...chunk);
+            if (copied === 0) void launcher.stop("SIGTERM");
+            copied = (await handle.stat()).size;
+          };
+        }
+        return handle;
+      });
       NodeModule.syncBuiltinESMExports();
       yield* Effect.addFinalizer(() =>
         Effect.sync(() => {
           Object.defineProperty(process, "platform", platform);
-          observe.mockRestore();
+          spy.mockRestore();
           NodeModule.syncBuiltinESMExports();
         }),
       );
       yield* Effect.promise(() => launcher.run());
-      assert.equal(writes, 1);
+
+      assert.isAbove(copied, 0);
+      assert.isBelow(copied, databaseBytes);
       const state = yield* Effect.promise(() => readServiceState(statePath));
       assert.equal(state.update?.status, "pending");
       assert.deepEqual(yield* fs.readDirectory(path.join(root, "runtime", "db-backup")), []);
@@ -2308,17 +2312,24 @@ process.send("ready");
       const check = (
         metadata: { readonly free: number; readonly needed: number } | undefined,
         cloneable = true,
+        signal?: AbortSignal,
       ) =>
         Effect.promise(() =>
-          databaseBackupBlocker(root, databasePath, {
-            readFreeBytes: () => Promise.resolve(1024 ** 4),
-            canClone: () => Promise.resolve(cloneable),
-            readCloneMetadataSpace: () => Promise.resolve(metadata),
-          }),
+          databaseBackupBlocker(
+            root,
+            databasePath,
+            {
+              readFreeBytes: () => Promise.resolve(1024 ** 4),
+              canClone: () => Promise.resolve(cloneable),
+              readCloneMetadataSpace: () => Promise.resolve(metadata),
+            },
+            signal,
+          ),
         );
 
       const tight = { free: 256 * 1024 ** 2, needed: 512 * 1024 ** 2 };
       assert.isUndefined(yield* check(undefined));
+      assert.include((yield* check(undefined, true, AbortSignal.abort())) ?? "", "took too long");
       assert.isUndefined(yield* check({ free: 1024 ** 3, needed: 512 * 1024 ** 2 }));
       assert.isUndefined(yield* check(tight, false));
       const blocker = yield* check(tight);

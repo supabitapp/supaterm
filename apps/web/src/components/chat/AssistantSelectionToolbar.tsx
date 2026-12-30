@@ -24,6 +24,8 @@ import { createPortal } from "react-dom";
 import {
   captureAssistantTextSelection,
   createAssistantTextSelector,
+  frameCitationSourceAnchor,
+  withCiteClick,
   type AssistantCitationSourceAnchor,
 } from "~/lib/assistantTextSelection";
 import {
@@ -54,6 +56,7 @@ type SelectionSource =
   | { readonly _tag: "document"; readonly anchor: AssistantCitationSourceAnchor }
   | {
       readonly _tag: "render";
+      readonly anchor: AssistantCitationSourceAnchor | undefined;
       readonly frame: HTMLIFrameElement;
       /** Closes the expanded view. Absent for the inline render. */
       readonly collapse: (() => void) | undefined;
@@ -249,7 +252,12 @@ export function AssistantSelectionToolbar({
         return true;
       }
       setSelection({
-        source: { _tag: "render", frame, collapse },
+        source: {
+          _tag: "render",
+          frame,
+          collapse,
+          anchor: inline ? frameCitationSourceAnchor(frame, reported.selection.rect) : undefined,
+        },
         citation: { version: 1, ...threadRef, messageId, ...selector },
         placement: {
           bounds: inline ? viewportRect : frameRect,
@@ -397,18 +405,7 @@ export function AssistantSelectionToolbar({
     dismiss();
   };
   const cite = (event: MouseEvent<HTMLButtonElement>) => {
-    let anchor = source._tag === "document" ? source.anchor : undefined;
-    if (
-      anchor &&
-      event.detail > 0 &&
-      !("pointerType" in event.nativeEvent && event.nativeEvent.pointerType === "touch")
-    ) {
-      const bounds = anchor.source.getBoundingClientRect();
-      anchor = {
-        ...anchor,
-        clickedAt: { x: event.clientX - bounds.left, y: event.clientY - bounds.top },
-      };
-    }
+    const anchor = source.anchor && withCiteClick(source.anchor, event);
     if (tooLong || !onCite(shownSelection.citation, anchor)) return;
     release();
   };

@@ -311,7 +311,8 @@ const paragraph = (node: Mdast, lead = ""): AdfNode => ({
   content: [...text(lead, []), ...(node.children ?? []).flatMap((child) => toInline(child, []))],
 });
 
-const localId = (node: Mdast) => `task-${node.position?.start.offset ?? 0}`;
+const localId = (kind: "list" | "item", node: Mdast) =>
+  `task-${kind}-${node.position?.start.offset ?? 0}`;
 
 function isChecklist(node: Mdast): boolean {
   const items = node.children ?? [];
@@ -354,10 +355,10 @@ function toBlocks(node: Mdast, nested: boolean): AdfNode[] {
         return [
           {
             type: "taskList",
-            attrs: { localId: localId(node) },
+            attrs: { localId: localId("list", node) },
             content: (node.children ?? []).map((item): AdfNode => ({
               type: "taskItem",
-              attrs: { localId: localId(item), state: item.checked ? "DONE" : "TODO" },
+              attrs: { localId: localId("item", item), state: item.checked ? "DONE" : "TODO" },
               content: paragraph(item.children![0]!).content ?? [],
             })),
           },

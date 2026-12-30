@@ -10,6 +10,7 @@ import { Link, useNavigate } from "@tanstack/react-router";
 import { PencilIcon, QuoteIcon } from "@supaterm/icons";
 import {
   useEffect,
+  useId,
   useRef,
   useState,
   type MouseEvent as ReactMouseEvent,
@@ -24,7 +25,7 @@ import {
   openAssistantCitation,
   useSideChatParentId,
 } from "../../lib/assistantCitationNavigation";
-import { useOwnerWindow } from "../../lib/ownerWindow";
+import { isHTMLElementOfAnyWindow, useOwnerWindow } from "../../lib/ownerWindow";
 import { observeResize } from "~/lib/observeResize";
 import { cn } from "~/lib/utils";
 import { ContextChip, ContextChipAction, ContextChipLabel } from "../ContextChip";
@@ -78,8 +79,8 @@ function resolveCommentAnchorRect({ source, range, clickedAt }: AssistantCitatio
   if (clickedAt) {
     return new DOMRect(bounds.left + clickedAt.x, bounds.top + clickedAt.y, 0, 0);
   }
-  const rects = range.getClientRects();
-  const rect = rects.item(rects.length - 1) ?? range.getBoundingClientRect();
+  const rects = "frame" in range ? null : range.getClientRects();
+  const rect = rects?.item(rects.length - 1) ?? range.getBoundingClientRect();
   // Code blocks and tables scroll sideways inside the message, so the cited
   // text can end in their hidden overflow. Base UI only shifts the popup while
   // it still touches the anchor, so clamp the anchor to the message's width.
@@ -166,6 +167,8 @@ export function AssistantCitationChip({
   const commentInputRef = useRef<HTMLTextAreaElement>(null);
   const commentPopupRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
+  const focusMovedToControlRef = useRef(false);
+  const anchorName = `--citation-${useId()}`;
   const [scrolledSource, setScrolledSource] = useState<AssistantCitationSourceAnchor>();
   const [pencil, setPencil] = useState<{
     source: AssistantCitationSourceAnchor | null;
@@ -244,6 +247,7 @@ export function AssistantCitationChip({
     const { viewport, range, source: message } = source;
     const stopObserving = observeAssistantCitationCommentSource({
       anchor: source,
+      anchorName,
       citation,
       onUnavailable: () => setPencil({ ...fallback, source: null }),
     });
@@ -287,7 +291,7 @@ export function AssistantCitationChip({
       stopResize();
       stopObserving();
     };
-  }, [citation, commentOpen, source, sourceAnchor, view]);
+  }, [anchorName, citation, commentOpen, source, sourceAnchor, view]);
   const popupAnchor = activeSourceAnchor
     ? {
         // Cite can sit in the margin outside the clipped text column.
@@ -339,6 +343,12 @@ export function AssistantCitationChip({
                 eventDetails.cancel();
                 return;
               }
+              const focusTarget =
+                eventDetails.reason === "focus-out" && "relatedTarget" in eventDetails.event
+                  ? eventDetails.event.relatedTarget
+                  : null;
+              focusMovedToControlRef.current =
+                isHTMLElementOfAnyWindow(focusTarget) && focusTarget.tabIndex >= 0;
               commentEditor.onOpenChange(open);
             }}
           >
@@ -407,6 +417,9 @@ export function AssistantCitationChip({
                   return Math.max(shifts ? 4 : -offset.y, clearance);
                 }}
                 anchor={popupAnchor}
+                scrollAnchor={
+                  activeSourceAnchor && { element: activeSourceAnchor.source, name: anchorName }
+                }
                 initialFocus={() => {
                   const input = commentInputRef.current;
                   if (input) {
@@ -420,6 +433,9 @@ export function AssistantCitationChip({
                 finalFocus={
                   commentEditor.onRestoreFocus
                     ? () => {
+                        const focusMovedToControl = focusMovedToControlRef.current;
+                        focusMovedToControlRef.current = false;
+                        if (focusMovedToControl) return false;
                         const activeElement = view.document.activeElement;
                         if (
                           activeElement === view.document.body ||

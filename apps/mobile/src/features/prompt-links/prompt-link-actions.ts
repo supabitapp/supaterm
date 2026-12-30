@@ -46,7 +46,9 @@ export async function applyLinkedPromptToThreadDraft(
     { text: m(msg("Keep mine")), style: "cancel" },
     {
       text: m(msg({ context: "verb, replaces the draft" })`Replace`),
-      onPress: () => replaceDraftWithPrompt(draftKey, prompt.text),
+      onPress: () => {
+        replaceDraftWithPrompt(draftKey, prompt.text);
+      },
     },
   ]);
 }

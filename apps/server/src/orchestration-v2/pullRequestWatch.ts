@@ -57,6 +57,7 @@ export type PullRequestWatchChange =
 
 export interface PullRequestWatchReport {
   readonly changes: ReadonlyArray<PullRequestWatchChange>;
+  readonly currentFailures: ReadonlyArray<PullRequestCheck>;
   readonly next: ThreadPullRequestWatch;
   readonly exhausted: boolean;
 }
@@ -65,6 +66,41 @@ const notStartedKey = (check: PullRequestCheck) => check.url ?? check.name;
 
 const isFailedCheck = (check: PullRequestCheck) =>
   check.status === "failure" || check.status === "cancelled";
+
+// The watch stores failures newest first. A later checks-finished notice can replace a
+// queued retry, so keep that order across reads even when the host lists the retry last.
+function orderedFailures(
+  checks: ReadonlyArray<PullRequestCheck>,
+  names: readonly string[],
+  attemptIds: ReadonlyArray<string | null> | undefined,
+) {
+  const byAttempt = new Map<string, number>();
+  const byName = new Map<string, number>();
+  const trackedNames = new Set<string>();
+  names.forEach((name, index) => {
+    const id = attemptIds?.[index];
+    if (id == null || !byName.has(name)) byName.set(name, index);
+    if (id != null) {
+      trackedNames.add(name);
+      byAttempt.set(id, index);
+    }
+  });
+
+  const newlyFailed: PullRequestCheck[] = [];
+  const retained: Array<{ check: PullRequestCheck; index: number }> = [];
+  for (const check of checks) {
+    if (!isFailedCheck(check)) continue;
+    const index =
+      check.attemptId === undefined
+        ? byName.get(check.name)
+        : (byAttempt.get(check.attemptId) ??
+          (trackedNames.has(check.name) ? undefined : byName.get(check.name)));
+    if (index === undefined) newlyFailed.push(check);
+    else retained.push({ check, index });
+  }
+  retained.sort((a, b) => a.index - b.index);
+  return { newlyFailed, failed: [...newlyFailed, ...retained.map(({ check }) => check)] };
+}
 
 // A GitHub Actions job's URL extends its workflow run's URL; their names need not match.
 const workflowRunOf = (url: string | null) => url?.match(/^.*\/actions\/runs\/\d+/)?.[0] ?? null;
@@ -233,6 +269,7 @@ export function evaluatePullRequestWatch(
 
   // Hosts can return no checks on read failure; preserve prior state.
   let failedChecks = headMoved ? [] : watch.failedChecks;
+  let failedAttemptIds = headMoved ? undefined : watch.failedAttemptIds;
   let passed = headMoved ? false : watch.passed;
   let passedChecks = headMoved ? [] : watch.passedChecks;
   let owedChecks = headMoved ? [] : (watch.owedChecks ?? []);
@@ -243,7 +280,7 @@ export function evaluatePullRequestWatch(
   // An unavailable approval read cannot establish success or that no checks exist.
   const unread = detail.checks.some((check) => check.placeholder === true);
   const checks = detail.checks.filter((check) => check.placeholder !== true);
-  const failed = checks.filter(isFailedCheck);
+  const { failed, newlyFailed } = orderedFailures(checks, failedChecks, failedAttemptIds);
   const held = checks.filter((check) => check.status === "action-required");
   const unfinished = checks.filter((check) => check.status === "pending" || held.includes(check));
   const newlyAwaiting: PullRequestCheck[] = [];
@@ -261,7 +298,6 @@ export function evaluatePullRequestWatch(
   const unannounced = hasOtherPendingChecks
     ? []
     : notStarted.filter((check) => !notStartedAnnounced.includes(notStartedKey(check)));
-  const newlyFailed = failed.filter((check) => !failedBefore.includes(check.name));
   // The baseline hides failures from before the watch, but CI running at the start can fail
   // before the first read.
   const reportsNewFailures =
@@ -325,12 +361,18 @@ export function evaluatePullRequestWatch(
       );
     }
     // An incomplete read keeps failures it did not show, so they are not reported again.
-    failedChecks = [
-      ...failed.map((check) => check.name),
-      ...(unread
-        ? failedChecks.filter((name) => !checks.some((check) => check.name === name))
-        : []),
-    ];
+    const absent = unread
+      ? failedChecks.flatMap((name, index) =>
+          checks.some((check) => check.name === name)
+            ? []
+            : [{ name, attemptId: failedAttemptIds?.[index] ?? undefined }],
+        )
+      : [];
+    const remembered = [...failed, ...absent];
+    failedChecks = remembered.map((check) => check.name);
+    failedAttemptIds = remembered.some((check) => check.attemptId !== undefined)
+      ? remembered.map((check) => check.attemptId ?? null)
+      : undefined;
   }
   const required = checks.filter((check) => check.required === true);
   // Holds this read shows leave the other checks to pass alone. Required ones wait for a held
@@ -433,8 +475,8 @@ export function evaluatePullRequestWatch(
 
   // Only a head never read with checks waits for them; a legacy watch's clock starts at its next
   // push. CI can register late on any host, so every host waits, but running out of time is news
-  // only where a host always reports checks, or checks ran before the push: elsewhere an empty
-  // list can mean there are none.
+  // only where a host always reports checks, checks ran before the push, or the watch holds its
+  // thread until merge: elsewhere an empty list can mean there are none.
   const awaitedBefore =
     headMoved || watch.awaitingBaseline === "all"
       ? DateTime.formatIso(DateTime.makeUnsafe(now))
@@ -454,14 +496,18 @@ export function evaluatePullRequestWatch(
     checksAwaitedSince !== null &&
     (watch.checksExpected === true || pullRequestWatchChecksRunning(watch));
   const awaitedMs = checksAwaitedSince === null ? 0 : now - Date.parse(checksAwaitedSince);
-  // A run seen queued is news even when another read is unavailable, and a kept clock still ends.
   if ((!unread || checks.length > 0) && awaitedMs >= PULL_REQUEST_WATCH_NO_CHECKS_MS) {
     const minutes = Math.round(awaitedMs / 60_000);
     if (unannounced.length > 0) {
       changes.push({ kind: "checks-not-started", minutes, checks: unannounced });
       notStartedAnnounced = [...notStartedAnnounced, ...unannounced.map(notStartedKey)];
       owedChecks = [...new Set([...owedChecks, ...unannounced.map((check) => check.name)])];
-    } else if (!unread && (detail.capabilities.checksAlwaysReport === true || checksExpected)) {
+    } else if (
+      !unread &&
+      (detail.capabilities.checksAlwaysReport === true ||
+        checksExpected ||
+        watch.until === "merged")
+    ) {
       changes.push({ kind: "no-checks", minutes });
     }
     checksAwaitedSince = null;
@@ -503,13 +549,14 @@ export function evaluatePullRequestWatch(
     ...atLatest.map((remark) => remark.id),
   ];
 
-  // Like a failed check, a conflict or rebase a push did not resolve is news for the new head.
+  // A conflict or rebase a push did not resolve is news for the new head. One from before the watch
+  // is news too: GitHub starts no pull_request workflows on a conflict, so no check would wake it.
   const toldConflict = !headMoved && watch.conflicting;
-  if (watch.awaitingBaseline !== "all" && detail.mergeability === "conflicting" && !toldConflict) {
+  if (detail.mergeability === "conflicting" && !toldConflict) {
     changes.push({ kind: "conflicting" });
   }
   const toldRebase = !headMoved && watch.rebaseRequired === true;
-  if (watch.awaitingBaseline !== "all" && detail.rebaseRequired === true && !toldRebase) {
+  if (detail.rebaseRequired === true && !toldRebase) {
     changes.push({ kind: "needs-rebase" });
   }
   const rebaseRequired = detail.rebaseRequired ?? (headMoved ? undefined : watch.rebaseRequired);
@@ -550,10 +597,12 @@ export function evaluatePullRequestWatch(
   const wakes = (progress ? 0 : watch.wakes) + (commentsOnly ? 1 : 0);
   return {
     changes,
+    currentFailures: failed,
     next: {
       startedAt: watch.startedAt,
       headSha,
       failedChecks,
+      ...(failedAttemptIds && { failedAttemptIds }),
       passed,
       passedChecks,
       ...(passedThrough !== undefined && { passedThrough }),
@@ -880,12 +929,14 @@ function watchText(number: number, url: string, lines: readonly string[], exhaus
   ].join("\n");
 }
 
-export function extendQueuedApproval(
+export function combineQueuedCheckNotice(
   projection: Pick<OrchestrationV2ThreadProjection, "thread" | "runs" | "messages">,
-  source: Extract<OrchestrationV2Notification["source"], { kind: "monitor" }>,
+  wake: PullRequestWatchWake,
 ) {
+  const { source } = wake.notification;
+  if (source.kind !== "monitor") return;
   const { pullRequest: stamp, approvalBatch: incoming } = source;
-  if (!incoming || !stamp?.headSha || source.otherPullRequests) return;
+  if ((!incoming && !source.failureBatch) || !stamp?.headSha || source.otherPullRequests) return;
   const link = threadPullRequestsOf(projection.thread).find((candidate) =>
     threadPullRequestKeysEqual(candidate, stamp),
   );
@@ -899,7 +950,6 @@ export function extendQueuedApproval(
     if (
       previous.kind !== "monitor" ||
       previous.otherPullRequests ||
-      !previous.approvalBatch ||
       !previous.pullRequest ||
       previous.pullRequest.watchStartedAt !== stamp.watchStartedAt ||
       previous.pullRequest.headSha !== stamp.headSha ||
@@ -908,6 +958,8 @@ export function extendQueuedApproval(
       continue;
     }
 
+    if (source.failureBatch && previous.failureBatch) return { ...message, ...wake };
+    if (!incoming || !previous.approvalBatch) continue;
     const batch = {
       total: previous.approvalBatch.total + incoming.total,
       lines: [...previous.approvalBatch.lines, ...incoming.lines].slice(0, LISTED_ITEMS),
@@ -939,9 +991,13 @@ export function pullRequestWatchMessage(input: {
   const only = changes.length === 1 ? changes[0] : undefined;
   const approvals =
     only?.kind === "checks-awaiting-approval" ? approvalBatch(only.checks) : undefined;
-  const lines = approvals
-    ? approvalLines(approvals, context.commit)
-    : changes.flatMap((change) => changeLines(change, context));
+  const failureBatch = changes.every(
+    (change) => change.kind === "checks-failed" || change.kind === "checks-finished",
+  );
+  const lines =
+    only?.kind === "checks-failed"
+      ? changeLines({ kind: "checks-failed", failed: input.report.currentFailures }, context)
+      : changes.flatMap((change) => changeLines(change, context));
   const failed = changes.some(
     (change) =>
       change.kind === "checks-failed" ||
@@ -956,7 +1012,11 @@ export function pullRequestWatchMessage(input: {
   return {
     text: watchText(input.number, input.url, lines, exhausted),
     notification: {
-      source: { kind: "monitor", ...(approvals && { approvalBatch: approvals }) },
+      source: {
+        kind: "monitor",
+        ...(approvals && { approvalBatch: approvals }),
+        ...(failureBatch && { failureBatch: true as const }),
+      },
       outcome: failed
         ? "failed"
         : changes.every((change) => change.kind === "checks-passed")

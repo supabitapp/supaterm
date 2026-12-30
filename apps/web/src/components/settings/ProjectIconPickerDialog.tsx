@@ -194,6 +194,10 @@ export function ProjectIconPicker({
               placeholder={gt`Search icons`}
               onChange={(event) => setQuery(event.currentTarget.value)}
               onKeyDown={(event) => {
+                if (event.key === "Enter") {
+                  event.preventDefault();
+                  return;
+                }
                 if (
                   event.key !== "Escape" ||
                   event.nativeEvent.isComposing ||

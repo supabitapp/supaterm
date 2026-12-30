@@ -8,6 +8,7 @@ import * as Option from "effect/Option";
 import * as ChildProcess from "effect/process/ChildProcess";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import * as Ref from "effect/Ref";
+import * as CliError from "effect/cli/CliError";
 import * as DatabaseMigrationProgress from "./DatabaseMigrationProgress.ts";
 import {
   DATABASE_MIGRATIONS_FINISHED_MESSAGE,
@@ -265,6 +266,7 @@ const migrationEntries = [
   [193, "RetireMergeBack", () => import("./Migrations/193_RetireMergeBack.ts")],
   [194, "AutomaticThreadMoves", () => import("./Migrations/194_AutomaticThreadMoves.ts")],
   [195, "ThreadArtifacts", () => import("./Migrations/195_ThreadArtifacts.ts")],
+  [196, "SubagentThreadIndex", () => import("./Migrations/196_SubagentThreadIndex.ts")],
 ] as const;
 
 export const migrationManifest = migrationEntries.map(([id, name]) => [id, name] as const);
@@ -366,6 +368,16 @@ export function checkMigrationHistory(recorded: ReadonlyArray<MigrationRow>) {
   return { latest };
 }
 
+/**
+ * Callers check the tag of Effect's error, so this extends it. The message says which build to
+ * start, so the CLI prints it without a stack trace.
+ */
+class UnsupportedMigrationHistoryError extends Migrator.MigrationError {
+  override get [CliError.userMessage]() {
+    return this.message;
+  }
+}
+
 export const checkMigrations = Effect.fn("checkMigrations")(function* () {
   const sql = yield* SqlClient.SqlClient;
   const tables = yield* sql`
@@ -377,7 +389,10 @@ export const checkMigrations = Effect.fn("checkMigrations")(function* () {
   `;
   const result = checkMigrationHistory(recorded);
   if (result.reason !== undefined) {
-    return yield* new Migrator.MigrationError({ kind: "BadState", message: result.reason });
+    return yield* new UnsupportedMigrationHistoryError({
+      kind: "BadState",
+      message: result.reason,
+    });
   }
   return result;
 });

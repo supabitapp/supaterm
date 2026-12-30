@@ -38,6 +38,8 @@ interface DiffCommentAnnotationProps {
   onDelete?: () => void;
   placeholder?: string;
   submitLabel?: string;
+  /** What `onComment` adds the text to; named in the shortcut hint. */
+  submitTarget?: "draft" | "review";
   pending?: boolean;
   secondaryAction?: DiffCommentSecondaryAction;
   focusOnMount?: boolean;
@@ -59,6 +61,7 @@ export function DiffCommentAnnotation({
   onDelete,
   placeholder,
   submitLabel,
+  submitTarget = "draft",
   pending = false,
   secondaryAction,
   focusOnMount = true,
@@ -184,7 +187,9 @@ export function DiffCommentAnnotation({
       <div className="mt-1.5 flex flex-wrap items-center gap-1">
         {speech ? <TextFieldSpeechControls speech={speech} disabled={pending} /> : null}
         <span className="mr-auto text-3xs text-muted-foreground/70">
-          {gt`${{ shortcut }} to send`}
+          {submitTarget === "review"
+            ? gt`${{ shortcut }} to add to review`
+            : gt`${{ shortcut }} to add to draft`}
         </span>
         <Button variant="ghost-muted" size="xs" onClick={onCancel}>
           <T>Cancel</T>

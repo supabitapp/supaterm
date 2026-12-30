@@ -37,9 +37,8 @@ import { useFocusEffect, useIsFocused, useNavigation } from "@react-navigation/n
 import { useAppActive } from "../../lib/appState";
 import {
   effectiveSnoozed,
-  isIndefiniteSnooze,
   isThreadWokeUnseen,
-  snoozeWakeLabel,
+  snoozeRemainingLabel,
   threadWokeAt,
 } from "@supaterm/client-runtime/state/thread-snooze";
 import type { WorktreeSetupCardProps } from "./worktree-setup-state";
@@ -220,6 +219,7 @@ import {
 import { PendingApprovalCard } from "./PendingApprovalCard";
 import { ComposerErrorNotice } from "./ComposerErrorNotice";
 import { ManagedRuntimeModeNotice } from "./ManagedRuntimeModeNotice";
+import { CodexCliNotice } from "./CodexCliNotice";
 import { FreshSessionNotice } from "./FreshSessionNotice";
 import { useForkThread } from "./useForkThread";
 import { ComposerFeedback } from "./ComposerFeedback";
@@ -1095,20 +1095,12 @@ function ThreadDetailBody(
       : done
         ? gt({ context: "verb, thread action" })`Reopen`
         : gt`Dismiss`;
-    const wake =
-      lifecycleSnoozed &&
-      snoozedUntil !== null &&
-      !isIndefiniteSnooze(snoozedUntil) &&
-      Date.parse(snoozedUntil) > Date.parse(lifecycleNow)
-        ? snoozeWakeLabel(snoozedUntil, { now: lifecycleNow }, messages)
-        : null;
     return {
       key: "lifecycle",
       icon: done && !lifecycleSnoozed ? "checkmark.circle" : "alarm",
       label: lifecycleSnoozed
-        ? wake === null
-          ? gt({ context: "thread state" })`Snoozed`
-          : gt`Snoozed, ${{ time: wake }} left`
+        ? (snoozeRemainingLabel(snoozedUntil, { now: lifecycleNow }, messages) ??
+          gt({ context: "thread state" })`Snoozed`)
         : done
           ? gt({ context: "thread state" })`Done`
           : gt`Woke from snooze`,
@@ -2308,6 +2300,19 @@ function ThreadDetailBody(
                         onDismiss={() => props.onDismissFeedback(submission.id)}
                       />
                     ))}
+                    {providerSubagentProvider?.driver === "codex" &&
+                    props.serverConfig &&
+                    !props.draftMode &&
+                    !props.activePendingApproval &&
+                    !props.activePendingUserInput &&
+                    !usageLimitsReport &&
+                    !freshSessionAvailable ? (
+                      <CodexCliNotice
+                        environmentId={props.environmentId}
+                        provider={providerSubagentProvider}
+                        config={props.serverConfig}
+                      />
+                    ) : null}
                     {freshSessionAvailable ? (
                       <FreshSessionNotice threadKey={selectedThreadKey} />
                     ) : null}

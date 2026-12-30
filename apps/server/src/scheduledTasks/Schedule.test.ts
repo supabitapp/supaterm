@@ -121,7 +121,7 @@ describe("scheduled task schedule calculation", () => {
       isSameSchedule({ type: "interval", everyMs: 60_000 }, { type: "interval", everyMs: 60_000 }),
     ).toBe(true);
     expect(
-      isSameSchedule({ type: "interval", everyMs: 60_000 }, { type: "interval", everyMs: 30_000 }),
+      isSameSchedule({ type: "interval", everyMs: 120_000 }, { type: "interval", everyMs: 30_000 }),
     ).toBe(false);
     expect(
       isSameSchedule(

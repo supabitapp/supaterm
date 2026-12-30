@@ -54,6 +54,9 @@ const transport = vi.hoisted(() => ({
   appActive: new Set<() => void>(),
 }));
 vi.mock("react-native", () => ({ Alert: { alert: vi.fn() } }));
+vi.mock("../voice-input/VoiceInputProvider", () => ({
+  voiceInputAtom: Atom.make({ session: { cancel: vi.fn() } }),
+}));
 vi.mock("expo-haptics", () => ({
   impactAsync: async () => {},
   ImpactFeedbackStyle: { Light: "light" },

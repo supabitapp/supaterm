@@ -1,4 +1,5 @@
 import { thrownErrorMessage } from "@supaterm/client-runtime/errors";
+import { isStaleProcessSignalMessage } from "@supaterm/client-runtime/process-signal";
 import { ProcessSignalActions } from "./ProcessSignalActions";
 import { resolveUsageAccess } from "@supaterm/client-runtime/state/usage-access";
 import { environmentSession } from "../../state/session";
@@ -73,10 +74,6 @@ function RelativeTimeNoWrap(props: { value: DateTime.Utc }) {
   const relative = useRelativeTimeState(DateTime.formatIso(props.value));
   if (relative.status !== "relative") return null;
   return relative.suffix ? `${relative.value}\u00a0${relative.suffix}` : relative.value;
-}
-
-function isStaleProcessSignalMessage(message: string | undefined): boolean {
-  return message?.includes("not a live descendant") ?? false;
 }
 
 function StatsGrid({ children }: { children: ReactNode }) {

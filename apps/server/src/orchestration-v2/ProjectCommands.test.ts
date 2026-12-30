@@ -146,4 +146,34 @@ describe("planProjectCommand", () => {
       }
     }
   });
+
+  it("refuses a second setup or done action", () => {
+    const action = (id: string, roles: { runOnWorktreeCreate: boolean; runOnDone?: boolean }) => ({
+      id,
+      name: id,
+      command: id,
+      icon: "play" as const,
+      ...roles,
+    });
+    const setup = { runOnWorktreeCreate: true };
+    const done = { runOnWorktreeCreate: false, runOnDone: true };
+    const save = (scripts: ReadonlyArray<ReturnType<typeof action>>) => {
+      const command = { commandId: CommandId.make("cmd-roles"), projectId, scripts };
+      return [
+        plan({
+          ...command,
+          type: "project.create",
+          title: "Roles",
+          workspaceRoot: "/tmp/scripts",
+        }),
+        plan({ ...command, type: "project.meta.update" }, { project: row() }),
+      ];
+    };
+    for (const result of save([action("install", setup), action("skills", setup)]))
+      assert.include(failureOf(result).message, "only one action that runs on worktree creation");
+    for (const result of save([action("clean", done), action("prune", done)]))
+      assert.include(failureOf(result).message, "only one action that runs when marked done");
+    for (const result of save([action("install", setup), action("clean", done)]))
+      assert.isTrue(Result.isSuccess(result));
+  });
 });

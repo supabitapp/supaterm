@@ -15,6 +15,7 @@ import type {
   ConnectionAttemptError,
   ConnectionAttemptStage,
   ConnectionTransientReason,
+  ConnectionTarget,
   PreparedConnection,
 } from "./model.ts";
 import { ConnectionTransientError } from "./model.ts";
@@ -41,6 +42,7 @@ import { translatableDetail } from "../errors/translatable.ts";
 export type ConnectionDriverProgress =
   | {
       readonly stage: "preparing";
+      readonly target?: ConnectionTarget;
     }
   | {
       readonly stage: Exclude<ConnectionAttemptStage, "preparing">;
@@ -81,6 +83,7 @@ export interface AnsweredRoute {
 }
 
 export interface ConnectOptions {
+  readonly stalledSshRouteIds?: ReadonlySet<string>;
   readonly preflight?: PreparedRoute | undefined;
   readonly answered?: AnsweredRoute | undefined;
   /** Cooled-down routes wait for the other routes' initial checks and attempts. */
@@ -204,14 +207,18 @@ export const connectOverRoutes = Effect.fn("ConnectionDriver.connectOverRoutes")
 
 function routeTiers(
   routes: ReadonlyArray<ConnectionRoute>,
-  cooledDownRouteIds: ReadonlySet<string> | undefined,
+  options: ConnectOptions | undefined,
 ): ReadonlyArray<ReadonlyArray<ConnectionRoute>> {
-  if (cooledDownRouteIds === undefined || cooledDownRouteIds.size === 0) return [routes];
-  const isCooled = (route: ConnectionRoute) =>
-    cooledDownRouteIds.has(connectionRouteId(route.target));
-  const ready = routes.filter((route) => !isCooled(route));
-  const cooled = routes.filter(isCooled);
-  return ready.length === 0 || cooled.length === 0 ? [routes] : [ready, cooled];
+  const ready: ConnectionRoute[] = [];
+  const cooled: ConnectionRoute[] = [];
+  const stalled: ConnectionRoute[] = [];
+  for (const route of routes) {
+    const id = connectionRouteId(route.target);
+    if (options?.stalledSshRouteIds?.has(id)) stalled.push(route);
+    else if (options?.cooledDownRouteIds?.has(id)) cooled.push(route);
+    else ready.push(route);
+  }
+  return [ready, cooled, stalled].filter((tier) => tier.length > 0);
 }
 
 const selectAndConnect = Effect.fnUntraced(function* <R>(
@@ -226,7 +233,7 @@ const selectAndConnect = Effect.fnUntraced(function* <R>(
     (route) =>
       options?.onlyRouteId === undefined || connectionRouteId(route.target) === options.onlyRouteId,
   );
-  const tiers = routeTiers(allRoutes, options?.cooledDownRouteIds);
+  const tiers = routeTiers(allRoutes, options);
   let failure: ConnectionAttemptError | undefined;
   const refusedRouteIds: Array<string> = [];
   // Each route gets its own scope so a half-open session closes before the next try.
@@ -575,11 +582,14 @@ export const make = Effect.gen(function* () {
           ? Effect.succeed<RouteCheck>("answered")
           : checkRoute(entry, route, LATE_ROUTE_CHECK_TIMEOUT_MS),
       Effect.fnUntraced(function* (route) {
+        yield* reportProgress({ stage: "preparing", target: route.target });
         const cached = preparationFor(route);
         const prepared =
           cached !== undefined && cached.expiresAtNanos > (yield* Clock.monotonicTimeNanos)
             ? cached.prepared
-            : yield* resolver.prepare(routeEntry(entry, route));
+            : yield* resolver
+                .prepare(routeEntry(entry, route))
+                .pipe(Effect.tapError(() => reportProgress({ stage: "preparing" })));
         yield* reportProgress({ stage: "opening", prepared });
         const session = yield* sessions.connect(prepared);
         yield* reportProgress({ stage: "synchronizing", prepared, session });

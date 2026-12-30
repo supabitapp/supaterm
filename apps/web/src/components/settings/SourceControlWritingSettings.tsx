@@ -1,9 +1,17 @@
 import { useNavigate } from "@tanstack/react-router";
 import { useRef, useState } from "react";
+import {
+  CUSTOM_WRITING_PLACEHOLDER,
+  REVIEW_GUIDE_INSTRUCTIONS_PLACEHOLDER,
+  SOURCE_CONTROL_WRITING_STYLES,
+  uniformWritingStyle,
+} from "@supaterm/client-runtime/source-control-writing";
 import type { ProviderInstanceId } from "@supaterm/contracts/providerInstance";
 import { isProviderReviewGuideCapable } from "@supaterm/contracts/server";
-import type { ServerSettings, SourceControlWritingStyleMode } from "@supaterm/contracts/settings";
-import { DEFAULT_UNIFIED_SETTINGS } from "@supaterm/contracts/settings";
+import {
+  type SourceControlWritingStyleMode,
+  DEFAULT_UNIFIED_SETTINGS,
+} from "@supaterm/contracts/settings";
 import { createModelSelection, pickModelSelection } from "@supaterm/shared/model";
 import {
   resolveReviewGuideModelSelection,
@@ -34,29 +42,7 @@ import { toastManager } from "../ui/toast";
 import { Button } from "../ui/button";
 import { SettingResetButton, SettingsRow, SettingsSection } from "./settingsLayout";
 import { useSearchableSetting, useSettingsSubsection } from "./settingsSearch";
-import { T, useGT, msg, useMessages } from "gt-react";
-
-const MODE_OPTIONS: Record<SourceControlWritingStyleMode, { label: string; description: string }> =
-  {
-    repo_conventions: {
-      label: msg("Repository conventions"),
-      description: msg(
-        "Commit messages and pull request titles and descriptions match each project's history.",
-      ),
-    },
-    conventional_commits: {
-      label: msg("Conventional Commits"),
-      description: msg(
-        "Conventional Commit prefixes, with short pull request titles and descriptions.",
-      ),
-    },
-    custom: {
-      label: msg("Custom instructions"),
-      description: msg(
-        "Your instructions shape commit messages and pull request titles and descriptions.",
-      ),
-    },
-  };
+import { T, useGT, useMessages } from "gt-react";
 
 export function SourceControlWritingSettingsSection() {
   const subsection = useSettingsSubsection();
@@ -75,20 +61,10 @@ export function SourceControlWritingSettingsSection() {
     (environment?.serverConfig
       ? providersByEnvironment.get(environment.environmentId)
       : undefined) ?? EMPTY_SERVER_PROVIDERS;
-  const styleFieldMixed = (field: keyof ServerSettings["sourceControlWritingStyle"]) => {
-    const first = targets[0];
-    return (
-      first !== undefined &&
-      targets.some(
-        (candidate) =>
-          candidate.settings.sourceControlWritingStyle[field] !==
-          first.settings.sourceControlWritingStyle[field],
-      )
-    );
-  };
-  const modeMixed = styleFieldMixed("mode");
-  const instructionsMixed = styleFieldMixed("customInstructions");
-  const templatesMixed = styleFieldMixed("followChangeRequestTemplates");
+  const uniformStyle = uniformWritingStyle(targets);
+  const modeMixed = targets.length > 0 && uniformStyle.mode === null;
+  const instructionsMixed = targets.length > 0 && uniformStyle.customInstructions === null;
+  const templatesMixed = targets.length > 0 && uniformStyle.followChangeRequestTemplates === null;
   const writingStyleMixed = modeMixed || instructionsMixed;
   const mixedWriterModel = useScopedSettingsMixed(["sourceControlWriterModelSelection"]);
   const mixedReviewGuideModel = useScopedSettingsMixed(["reviewGuideModelSelection"]);
@@ -199,7 +175,7 @@ export function SourceControlWritingSettingsSection() {
         settingField={["mode", "customInstructions"]}
         mixed={writingStyleMixed}
         {...searchableSetting("source-control-writing-style")}
-        description={messages(MODE_OPTIONS[style.mode].description)}
+        description={messages(SOURCE_CONTROL_WRITING_STYLES[style.mode].description)}
         resetAction={
           isSourceControlWritingStyleDirty ? (
             <SettingResetButton
@@ -231,14 +207,16 @@ export function SourceControlWritingSettingsSection() {
             }}
           >
             <SettingsSelectTrigger label={gt`Commit and pull request writing`}>
-              {modeMixed ? gt`Mixed` : messages(MODE_OPTIONS[style.mode].label)}
+              {modeMixed ? gt`Mixed` : messages(SOURCE_CONTROL_WRITING_STYLES[style.mode].label)}
             </SettingsSelectTrigger>
             <SelectPopup align="end" alignItemWithTrigger={false}>
-              {(Object.keys(MODE_OPTIONS) as SourceControlWritingStyleMode[]).map((mode) => (
-                <SelectItem key={mode} hideIndicator value={mode}>
-                  {messages(MODE_OPTIONS[mode].label)}
-                </SelectItem>
-              ))}
+              {(Object.keys(SOURCE_CONTROL_WRITING_STYLES) as SourceControlWritingStyleMode[]).map(
+                (mode) => (
+                  <SelectItem key={mode} hideIndicator value={mode}>
+                    {messages(SOURCE_CONTROL_WRITING_STYLES[mode].label)}
+                  </SelectItem>
+                ),
+              )}
             </SelectPopup>
           </Select>
         }
@@ -298,7 +276,7 @@ export function SourceControlWritingSettingsSection() {
                 }
               }}
               rows={4}
-              placeholder={gt`Keep commit subjects under 60 characters. Keep pull request descriptions short and plain.`}
+              placeholder={messages(CUSTOM_WRITING_PLACEHOLDER)}
               aria-label={gt`Custom commit and pull request instructions`}
             />
           </div>
@@ -375,7 +353,7 @@ export function SourceControlWritingSettingsSection() {
                   instanceEntries={instanceEntries}
                   modelOptionsByInstance={modelOptionsByInstance}
                   size="setting"
-                  triggerAriaLabel={gt`Source control writer model`}
+                  settingLabel={gt`Source control writer model`}
                   {...(mixedWriterModel ? { triggerLabel: gt`Mixed` } : {})}
                   {...(environmentId
                     ? {
@@ -514,7 +492,7 @@ export function SourceControlWritingSettingsSection() {
                       instanceEntries={reviewGuideEntries}
                       modelOptionsByInstance={reviewGuideModelOptionsByInstance}
                       size="setting"
-                      triggerAriaLabel={gt`Review guide model`}
+                      settingLabel={gt`Review guide model`}
                       {...(mixedReviewGuideModel ? { triggerLabel: gt`Mixed` } : {})}
                       getModelDisabledReason={reviewGuideModelDisabledReason}
                       onInstanceModelChange={(instanceId, model) => {
@@ -568,10 +546,19 @@ export function SourceControlWritingSettingsSection() {
                         updateSettings({ reviewGuideModelSelection: null });
                         return;
                       }
-                      const reason = reviewGuideModelDisabledReason(
-                        reviewGuideSelection.instanceId,
-                        reviewGuideSelection.model,
+                      const writerIsAgent = reviewGuideProviders.some(
+                        (provider) => provider.instanceId === activeSelection.instanceId,
                       );
+                      const seed = separateModelSeed({
+                        key: "reviewGuideModelSelection",
+                        targets,
+                        source: target,
+                        settings,
+                        providers: reviewGuideProviders,
+                        entries: instanceEntries,
+                        preferred: writerIsAgent ? activeSelection : reviewGuideSelection,
+                      });
+                      const reason = reviewGuideModelDisabledReason(seed.instanceId, seed.model);
                       if (reason) {
                         toastManager.add({
                           type: "error",
@@ -580,13 +567,7 @@ export function SourceControlWritingSettingsSection() {
                         });
                         return;
                       }
-                      updateSettings({
-                        reviewGuideModelSelection: createModelSelection(
-                          reviewGuideSelection.instanceId,
-                          reviewGuideSelection.model,
-                          reviewGuideSelection.options,
-                        ),
-                      });
+                      updateSettings({ reviewGuideModelSelection: seed });
                     }}
                     aria-label={gt`Use a separate review guide model`}
                   />
@@ -623,7 +604,7 @@ export function SourceControlWritingSettingsSection() {
                 placeholder={
                   mixedReviewGuideInstructions
                     ? gt`Mixed. Enter instructions to apply to all selected targets.`
-                    : gt`Show service interfaces before implementations. Skip test files unless they change behavior. Keep summaries to two sentences.`
+                    : messages(REVIEW_GUIDE_INSTRUCTIONS_PLACEHOLDER)
                 }
                 onBlur={(event) => {
                   const value = event.target.value.trim();

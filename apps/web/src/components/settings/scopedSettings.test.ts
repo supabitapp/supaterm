@@ -1,3 +1,4 @@
+import { scopedSettingsAreMixed } from "@supaterm/client-runtime/scoped-settings";
 import { EnvironmentAuthorizationError } from "@supaterm/contracts/auth";
 import { EnvironmentId, ProjectId } from "@supaterm/contracts/baseSchemas";
 import { ProviderInstanceId } from "@supaterm/contracts/providerInstance";
@@ -23,7 +24,6 @@ import {
   planScopedSettingsClear,
   planScopedSettingsPatch,
   resolveScopedSettingsTargets,
-  scopedSettingsAreMixed,
   scopedSettingsSource,
   selectScopedSettingsEnvironments,
 } from "./scopedSettings";

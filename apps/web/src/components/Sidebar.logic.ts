@@ -1040,9 +1040,9 @@ type ThreadStatusInput = Pick<
   | "pendingSubagentRequest"
   | "latestRun"
   | "runtime"
+  | "blockedOnThreadWait"
   | "connectionPhase"
   | "childWorking"
-  | "blockedOnThreadWait"
 > & {
   lastVisitedAt?: string | null | undefined;
   pendingBackgroundTasks?: SidebarThreadSummary["pendingBackgroundTasks"];
@@ -1311,6 +1311,7 @@ export function pullRequestMatchesSearchQuery(
 /** The status a thread's row shows, in the command palette's words. */
 export function resolveThreadStatusPill(input: {
   thread: ThreadStatusInput;
+  goal?: boolean | undefined;
 }): ThreadStatusPill | null {
   const { thread } = input;
   const kind = threadPickerStatus(thread);
@@ -1319,7 +1320,12 @@ export function resolveThreadStatusPill(input: {
     kind === "working" &&
     !thread.childWorking &&
     isOrchestrationV2RunNotYetRunning(thread.runtime?.status);
-  return { kind, label: connecting ? PILL_LABELS.connecting : PILL_LABELS[kind] };
+  const label = connecting
+    ? msg("Setting up")
+    : kind === "working" && input.goal
+      ? msg({ context: "thread status: working on a goal" })`Goal`
+      : PILL_LABELS[kind];
+  return { kind, label };
 }
 
 export function getFallbackThreadIdAfterDelete<

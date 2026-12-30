@@ -23,7 +23,7 @@ import {
 
 import * as DateTime from "effect/DateTime";
 
-import { isLocalLoopbackHost, isWildcardHost } from "./hostClassification.ts";
+import { isMachineLocalUrlHost } from "./hostClassification.ts";
 
 const MINUTE = 60_000;
 
@@ -377,12 +377,9 @@ const hubRowKey = (
 function hubIdentity(environmentId: EnvironmentId, source: UsageLimitSourceSnapshot): string {
   const endpoint = source.endpoint;
   const host = endpoint?.match(/^https?:\/\/(\[[\da-f:.]+\]|[^:/?#@]+)(?::\d+)?(?:\/|$)/)?.[1];
-  const local =
-    !host ||
-    isLocalLoopbackHost(host) ||
-    isWildcardHost(host) ||
-    /\.localhost\.*$|^\[::ffff:(?:127\.|7f[\da-f]{2}:)/i.test(host);
-  return endpoint && !local ? endpoint : `${environmentId}:${source.id}`;
+  return endpoint && host && !isMachineLocalUrlHost(host)
+    ? endpoint
+    : `${environmentId}:${source.id}`;
 }
 
 export interface LimitReading {
@@ -1071,6 +1068,7 @@ export function collectLimitNotices(
     const environmentLabel = presentation.entry.target.label;
     for (const provider of providersWithLimits(presentation.serverConfig?.providers ?? [])) {
       const limits = provider.usageLimits;
+      if (limits?.usageAccessDenied) continue;
       if (
         limits.needsUsageAccess &&
         accessPrompts.some(

@@ -377,6 +377,7 @@ function VoiceActionButton({
   readonly accessibilityLabel: string;
   readonly disabled?: boolean;
   readonly icon: AppSymbolName;
+  readonly variant?: "ghost" | "secondary";
   readonly loading?: boolean;
   readonly onPress: () => void;
   readonly onCancel?: (() => void) | undefined;
@@ -385,7 +386,11 @@ function VoiceActionButton({
   const gt = useGT();
   const loading = props.loading === true;
   const touchIcon = useRef<AppSymbolName | null>(null);
-  const iconSize = Math.round((props.size === "large" ? 24 : 20) * scale);
+  const secondary = props.variant === "secondary";
+  const iconSize = Math.round(
+    (props.size === "large" ? (secondary ? 20 : 24) : secondary ? 16 : 20) * scale,
+  );
+  const circleSize = Math.round((props.size === "large" ? 44 : 30) * scale);
 
   return (
     <Pressable
@@ -419,12 +424,20 @@ function VoiceActionButton({
       {props.loading ? (
         <AppActivityIndicator size="small" colorClassName="accent-icon-muted" />
       ) : (
-        <SymbolView
-          name={props.icon}
-          size={iconSize}
-          tintColorClassName="accent-icon"
-          type="monochrome"
-        />
+        <View
+          style={{ width: circleSize, height: circleSize }}
+          className={cn(
+            "items-center justify-center rounded-full",
+            secondary && "border border-secondary-border bg-secondary",
+          )}
+        >
+          <SymbolView
+            name={props.icon}
+            size={iconSize}
+            tintColorClassName={secondary ? "accent-secondary-foreground" : "accent-icon"}
+            type="monochrome"
+          />
+        </View>
       )}
     </Pressable>
   );
@@ -539,6 +552,7 @@ export function ComposerDictationButton({
       }
       disabled={busy || (!recording && props.disabled)}
       icon={recording ? "stop.fill" : "mic"}
+      variant={recording ? "secondary" : "ghost"}
       loading={busy}
       onCancel={busy || recording ? props.onCancel : undefined}
       onPress={

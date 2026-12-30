@@ -147,7 +147,7 @@ it("filters out subagents, remote delegates, side chats, archived, and departed 
     parentThreadId: null,
     relationshipToParent: null,
   } as const;
-  const threads = [
+  const rows = [
     { id: "ok", archivedAt: null, lineage: listedLineage },
     { id: "archived", archivedAt: "2026-10-01T00:00:00.000Z", lineage: listedLineage },
     {
@@ -179,6 +179,38 @@ it("filters out subagents, remote delegates, side chats, archived, and departed 
         title: "Parent",
       },
     },
+    { id: "stale-copy", archivedAt: null, lineage: listedLineage },
+    { id: "kept", archivedAt: null, lineage: listedLineage, keptAfterHandoff: true as const },
+    {
+      id: "also-imported",
+      archivedAt: null,
+      lineage: listedLineage,
+      movedFrom: { environmentId: envA, threadId: ThreadId.make("kept") },
+    },
+    {
+      id: "released",
+      archivedAt: null,
+      lineage: listedLineage,
+      handoff: {
+        handoffId: "h-2",
+        state: "failed" as const,
+        environmentId: envB,
+        label: "Other",
+        lastError: "Released",
+      },
+    },
+    {
+      id: "imported",
+      archivedAt: null,
+      lineage: listedLineage,
+      movedFrom: { environmentId: envA, threadId: ThreadId.make("released") },
+    },
+    {
+      id: "moved-here",
+      archivedAt: null,
+      lineage: listedLineage,
+      movedFrom: { environmentId: envA, threadId: ThreadId.make("stale-copy") },
+    },
     {
       id: "departed",
       archivedAt: null,
@@ -192,7 +224,19 @@ it("filters out subagents, remote delegates, side chats, archived, and departed 
       },
     },
   ];
-  expect(filterSearchableThreads(threads).map((thread) => thread.id)).toEqual(["ok"]);
+  const threads = rows.map((row) => ({
+    ...row,
+    id: ThreadId.make(row.id),
+    environmentId: ["moved-here", "imported", "also-imported"].includes(row.id) ? envB : envA,
+  }));
+  expect(filterSearchableThreads(threads).map((thread) => thread.id)).toEqual([
+    "ok",
+    "kept",
+    "also-imported",
+    "released",
+    "imported",
+    "moved-here",
+  ]);
 });
 
 it("skips environments outside projectIdsByEnvironment", () => {

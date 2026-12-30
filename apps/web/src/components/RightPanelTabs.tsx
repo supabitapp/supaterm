@@ -1,3 +1,4 @@
+import { SidebarPointerSensor } from "./Sidebar.pointer";
 import { useWorkspaceRef, type TabRenderProps } from "react-resizable-panels";
 import { groupForTab, groupTabs } from "../toolLayout";
 import { ToolWorkspace, type ToolWorkspaceOptions } from "./chat/ToolWorkspace";
@@ -20,7 +21,6 @@ import {
   DndContext,
   type DragEndEvent,
   type DragStartEvent,
-  PointerSensor,
   useSensor,
   useSensors,
 } from "@dnd-kit/core";
@@ -553,6 +553,8 @@ function RightPanelEmptyState(props: {
   return (
     <div
       role="group"
+      data-workspace-focus-default
+      tabIndex={0}
       onKeyDown={handleKeyDown}
       aria-label={gt`Open a surface`}
       data-surface-launcher-keys={
@@ -931,7 +933,7 @@ function SortableTabList(props: {
   referenceOf: (surface: RightPanelSurface) => DraggedReference | null;
   children: ReactNode;
 }) {
-  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }));
+  const sensors = useSensors(useSensor(SidebarPointerSensor, TAB_SENSOR_OPTIONS));
   const mounted = useRef(false);
   // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- the document-level pointer sensor can finish after this list unmounts
   useLayoutEffect(() => {
@@ -1237,6 +1239,15 @@ function RightPanelTab(
     </div>
   );
 }
+
+const TAB_SENSOR_OPTIONS = {
+  distance: 6,
+  touchNone: true,
+  ignoreLoneMove: true,
+  commitReleasePosition: true,
+  onAttach: () => {},
+  onFinish: () => {},
+};
 
 export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
   const gt = useGT();

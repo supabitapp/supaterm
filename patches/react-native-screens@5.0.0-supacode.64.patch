@@ -1,0 +1,26 @@
+diff --git a/android/src/main/java/com/swmansion/rnscreens/core/modals/sheet/dialog/SheetDialog.kt b/android/src/main/java/com/swmansion/rnscreens/core/modals/sheet/dialog/SheetDialog.kt
+--- a/android/src/main/java/com/swmansion/rnscreens/core/modals/sheet/dialog/SheetDialog.kt
++++ b/android/src/main/java/com/swmansion/rnscreens/core/modals/sheet/dialog/SheetDialog.kt
+@@ -110,16 +110,19 @@
+             sheet.layoutParams.height = ViewGroup.LayoutParams.MATCH_PARENT
+             availableHeightProvider.onAvailableWidthMeasured = { width ->
+                 if (isShowing) posture.start()
++                val hinge = posture.hingeLeft?.takeIf { it in 1 until width }
+                 val placement =
+                     FormSheetPlacement.resolve(
+                         width,
+                         context.resources.getDimensionPixelSize(com.google.android.material.R.dimen.material_bottom_sheet_max_width),
+-                        posture.hingeLeft,
++                        hinge,
+                     )
+                 val params = sheet.layoutParams as CoordinatorLayout.LayoutParams
+                 params.width = placement.width
+-                params.leftMargin = placement.left
+-                params.gravity = Gravity.LEFT
++                // Material writes the system insets into the margins after measuring. Let the
++                // coordinator center the sheet unless a crease confines it to the left pane.
++                params.gravity = if (hinge == null) Gravity.CENTER_HORIZONTAL else Gravity.LEFT
++                params.leftMargin = if (hinge == null) 0 else placement.left
+                 behavior.maxWidth = placement.width
+             }
+         }

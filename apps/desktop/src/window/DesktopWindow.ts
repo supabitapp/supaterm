@@ -964,6 +964,10 @@ export const make = Effect.gen(function* () {
       // timers and resize observers, which would freeze every pop-out it draws.
       holdBackgroundThrottlingOff(window.webContents, "thread-popouts", true);
       popout.webContents.setZoomLevel(window.webContents.getZoomLevel());
+      popout.webContents.on("zoom-changed", (_event, direction) => {
+        if (window.isDestroyed()) return;
+        runFork(zoomWindow(window, direction));
+      });
       if (environment.platform === "darwin") {
         syncMacosWindowButtons(popout);
         // A pop-out opened from a full screen window starts full screen without an enter event.

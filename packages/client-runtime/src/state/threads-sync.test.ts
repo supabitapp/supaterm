@@ -64,8 +64,8 @@ import { onThreadRequestsResolved, type ThreadRequestsResolved } from "./threadR
 import { MAX_AUTO_CONTINUE_HISTORY_PAGES } from "./threadHistoryMerge.ts";
 import * as ThreadHistoryController from "./threadHistoryController.ts";
 import * as EnvironmentThreads from "./environmentThreads.ts";
-import { makeEnvironmentThreadState, saveLatestThreadPage } from "./environmentThreads.ts";
 import { THREAD_SNAPSHOT_IDLE_TTL_MS } from "./threadRetention.ts";
+import { makeEnvironmentThreadState, saveLatestThreadPage } from "./environmentThreads.ts";
 import { resolveThreadSyncPhase } from "./threadState.ts";
 import {
   EMPTY_ENVIRONMENT_THREAD_STATE,
@@ -341,8 +341,8 @@ const makeHarness = Effect.fn("TestEnvironmentThreads.makeHarness")(function* (o
         range,
       ),
     reconcilePendingWork: historyController.reconcilePendingWork(TARGET.environmentId, THREAD_ID),
-    saveLatestThreadPage: (unheld: () => boolean) =>
-      saveLatestThreadPage(THREAD_ID, unheld, { cache, snapshotLoader, historyGap: false }).pipe(
+    saveLatestThreadPage: (unread: () => boolean) =>
+      saveLatestThreadPage(THREAD_ID, unread, { cache, snapshotLoader, historyGap: false }).pipe(
         Effect.provideService(EnvironmentSupervisor.EnvironmentSupervisor, supervisor),
       ),
     /** The service over this harness's connection, as the one registered environment. */
@@ -1673,7 +1673,7 @@ describe("EnvironmentThreads", () => {
       }),
   );
 
-  it.effect.each([false])("fills gaps with history start reached: %s", (reachesStart) =>
+  it.effect("fills gaps before reaching the start of history", () =>
     Effect.gen(function* () {
       const command = (id: string, ordinal: number) => ({
         id,
@@ -1725,7 +1725,7 @@ describe("EnvironmentThreads", () => {
                 : { items: [projected(late)], nextCursor: "before-late" }
               : {
                   items: [projected(target)],
-                  nextCursor: reachesStart ? null : "before-target",
+                  nextCursor: "before-target",
                   ...(through === null ? {} : { detached: true }),
                 };
           return Effect.succeed(
@@ -1768,8 +1768,8 @@ describe("EnvironmentThreads", () => {
         rows: [target.id, recent.id],
         history: {
           loading: false,
-          historyCursor: reachesStart ? null : "before-target",
-          hasMoreHistory: !reachesStart,
+          historyCursor: "before-target",
+          hasMoreHistory: true,
           gaps: [{ cursor: "top-cursor", seamItemId: recent.id, afterOrdinal: 1 }],
         },
       });
@@ -1807,8 +1807,8 @@ describe("EnvironmentThreads", () => {
       expect(filled.rows).toEqual([target.id, between.id, late.id, recent.id]);
       expect(filled.history.gaps).toBeUndefined();
       expect(filled.history).toMatchObject({
-        historyCursor: reachesStart ? null : "before-target",
-        hasMoreHistory: !reachesStart,
+        historyCursor: "before-target",
+        hasMoreHistory: true,
       });
       expect(requests).toEqual([
         { cursor: "top-cursor", through: target.id, detach: "1" },

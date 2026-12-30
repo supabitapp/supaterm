@@ -1,3 +1,4 @@
+import { useFormattingLocale } from "../../i18n/I18nProvider";
 import { SettingsGroup } from "./SettingsGroup";
 import type { StorageCleanupSettings, WorktreeCleanupRules } from "@supaterm/contracts/settings";
 import { resolvePastedPath } from "@supaterm/shared/path";
@@ -319,6 +320,7 @@ function CleanupSection() {
   const gt = useGT();
   const messages = useMessages();
   const nowMinute = useNowMinute();
+  const locale = useFormattingLocale();
   const nowMs = Date.parse(`${nowMinute}:00.000Z`);
   const { connectedEnvironments } = useSettingsScope();
   const [pending, setPending] = useState(false);
@@ -367,8 +369,8 @@ function CleanupSection() {
       label: settingsScopeEnvironmentLabel(environment, connectedEnvironments),
       description: report
         ? report.counts.failed > 0
-          ? gt`Last run ${{ when: formatRelativeTimeLabel(report.finishedAt, messages, nowMs) }} · ${{ removed: report.counts.removed }} removed, ${{ kept: report.counts.kept }} kept, ${{ failed: report.counts.failed }} failed · ${{ bytes: formatBytes(report.bytesFreed) }} recovered`
-          : gt`Last run ${{ when: formatRelativeTimeLabel(report.finishedAt, messages, nowMs) }} · ${{ removed: report.counts.removed }} removed, ${{ kept: report.counts.kept }} kept · ${{ bytes: formatBytes(report.bytesFreed) }} recovered`
+          ? gt`Last run ${{ when: formatRelativeTimeLabel(report.finishedAt, messages, nowMs) }} · ${{ removed: report.counts.removed.toLocaleString(locale) }} removed, ${{ kept: report.counts.kept.toLocaleString(locale) }} kept, ${{ failed: report.counts.failed.toLocaleString(locale) }} failed · ${{ bytes: formatBytes(report.bytesFreed) }} recovered`
+          : gt`Last run ${{ when: formatRelativeTimeLabel(report.finishedAt, messages, nowMs) }} · ${{ removed: report.counts.removed.toLocaleString(locale) }} removed, ${{ kept: report.counts.kept.toLocaleString(locale) }} kept · ${{ bytes: formatBytes(report.bytesFreed) }} recovered`
         : query?.failed
           ? gt`Could not load the last run.`
           : query?.loading

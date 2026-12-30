@@ -18,7 +18,11 @@ import {
 import { fileBasename } from "@supaterm/shared/path";
 
 import type { EnvironmentProject, EnvironmentThreadShell } from "./state/models.ts";
-import type { ThreadOpenLedger, ThreadSearchShell } from "./state/threadSearch.ts";
+import {
+  filterWithoutMovedCopies,
+  type ThreadOpenLedger,
+  type ThreadSearchShell,
+} from "./state/threadSearch.ts";
 import { mSource, msg } from "gt-i18n";
 import type { M } from "gt-i18n";
 
@@ -62,7 +66,9 @@ export function matchComposerProjectItems<Project extends ComposerProjectCandida
 
 export type ComposerThreadCandidate = ThreadSearchShell &
   Pick<EnvironmentThreadShell, "archivedAt" | "lineage"> &
-  Partial<Pick<EnvironmentThreadShell, "delegatedFrom" | "handoff">>;
+  Partial<
+    Pick<EnvironmentThreadShell, "delegatedFrom" | "handoff" | "movedFrom" | "keptAfterHandoff">
+  >;
 
 export interface ComposerThreadItem {
   readonly id: string;
@@ -70,6 +76,8 @@ export interface ComposerThreadItem {
   readonly record: ThreadContextRecord;
   readonly label: string;
   readonly description: string;
+  /** Found only by allowing for a typo in the query. */
+  readonly matchedByTypo: boolean;
 }
 
 /**
@@ -103,21 +111,21 @@ export function matchComposerThreadItems(
     shell.environmentId === input.environmentId &&
     shell.lineage.parentThreadId === input.excludeThreadId &&
     shell.latestUserMessageAt !== null;
-  const candidates = input.shells.filter(
+  const candidates = filterWithoutMovedCopies(
+    input.shells,
     (shell) =>
       canReferenceThread(input, shell.environmentId) &&
       !(shell.environmentId === input.environmentId && shell.id === input.excludeThreadId) &&
       shell.archivedAt === null &&
-      shell.handoff?.state !== "departed" &&
       shell.delegatedFrom == null &&
       (isListedThreadLineage(shell.lineage) || isOwnSideChat(shell)),
   );
-  const ranked = rankSearchItems(candidates, (shell, options) =>
+  const score = (shell: ComposerThreadCandidate, options: { readonly typos: boolean }) =>
     scoreThreadSearch(query, input.threadOpens.subject(shell, null), input.now, {
       ...options,
       picks: false,
-    }),
-  );
+    });
+  const ranked = rankSearchItems(candidates, score);
   for (const { item: shell } of ranked) {
     const group = shell.doneOverride === "done" ? done : active;
     if (group.length === COMPOSER_THREAD_RESULT_LIMIT) continue;
@@ -128,6 +136,7 @@ export function matchComposerThreadItems(
     group.push({
       id: `thread:${shell.environmentId}:${shell.id}`,
       type: "thread",
+      matchedByTypo: score(shell, { typos: false }) === null,
       record: threadContextRecord(
         { environmentId: shell.environmentId, threadId: shell.id },
         shell.title,

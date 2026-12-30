@@ -17,7 +17,6 @@ import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as Queue from "effect/Queue";
 import type * as Scope from "effect/Scope";
-import * as Stream from "effect/Stream";
 
 import { makeThread, threadCreatedEvent } from "../../testkit/PersistenceFixtures.ts";
 import * as ServerConfig from "../config.ts";
@@ -622,16 +621,17 @@ it.live("finishes removing a worktree after the client that asked disconnects", 
       const worktreePath = path.join(parent, "feature");
       yield* run(cwd, "worktree", "add", "-q", "-b", "feature", worktreePath);
       const taskFolders = yield* TaskFolders.TaskFolders;
-      const watching = yield* Deferred.make<void>();
-      const moving = yield* fileSystem
-        .watch(parent, { onReady: () => Deferred.doneUnsafe(watching, Effect.void) })
-        .pipe(Stream.runHead, Effect.forkScoped);
-      yield* Deferred.await(watching);
+      const entered = yield* Deferred.make<void>();
+      const release = yield* Deferred.make<void>();
+      state.onRemoveWorktree = Deferred.succeed(entered, undefined).pipe(
+        Effect.andThen(Deferred.await(release)),
+      );
       const request = yield* taskFolders
         .removeWorktree({ cwd, path: worktreePath, force: true }, { projectCommands: "permitted" })
         .pipe(Effect.forkScoped);
-      yield* Fiber.join(moving);
+      yield* Deferred.await(entered);
       yield* Fiber.interrupt(request);
+      yield* Deferred.succeed(release, undefined);
 
       // The removal holds the lease until it is done.
       yield* withWorkspaceLease(worktreePath, Effect.void);

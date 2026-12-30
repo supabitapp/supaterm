@@ -1,9 +1,11 @@
-import * as Equal from "effect/Equal";
+import { rebaseMobileScheduledTaskDraft } from "@supaterm/client-runtime/scheduled-task-draft-rebase";
+
 import type { ProjectId, ThreadId } from "@supaterm/contracts/baseSchemas";
 import type { ModelSelection } from "@supaterm/contracts/modelSelection";
 import type { RuntimeMode } from "@supaterm/contracts/providerPolicy";
 import {
   isWebhookDedupeTemplate,
+  scheduledTaskEffectiveIntervalMs,
   scheduledTaskThreadMode,
   type ScheduledTask,
   type ScheduledTaskThreadMode,
@@ -68,7 +70,7 @@ export function scheduleDraftForTask(task: Pick<ScheduledTask, "schedule">): Sch
       return {
         ...DEFAULT_SCHEDULE,
         mode: "interval",
-        intervalMinutes: String(Math.max(1, task.schedule.everyMs / 60_000)),
+        intervalMinutes: String(scheduledTaskEffectiveIntervalMs(task.schedule.everyMs) / 60_000),
       };
     case "webhook":
       return {
@@ -312,85 +314,14 @@ export function editDraft(task: ScheduledTask): ScheduledTaskDraft {
   };
 }
 
-const DESTINATION_FIELDS = ["projectId", "threadId", "threadMode"] as const;
-const WORKSPACE_FIELDS = [
-  "workspace",
-  "baseRef",
-  "repositories",
-  "checkoutPath",
-  "startFromOrigin",
-] as const;
-
-function rebaseFields<T extends object>(
-  initial: T,
-  current: T,
-  remote: T,
-  groups: ReadonlyArray<ReadonlyArray<keyof T>>,
-) {
-  const nextInitial = { ...initial };
-  const nextCurrent = { ...current };
-  for (const group of groups) {
-    if (group.some((key) => !Equal.equals(initial[key], current[key]))) continue;
-    for (const key of group) {
-      nextInitial[key] = remote[key];
-      nextCurrent[key] = remote[key];
-    }
-  }
-  return { initial: nextInitial, current: nextCurrent };
-}
-
 export function rebaseScheduledTaskDraft(
   initial: ScheduledTaskDraft,
   current: ScheduledTaskDraft,
   task: ScheduledTask,
 ) {
-  const remote = editDraft(task);
-  const sameProject =
-    initial.projectId === current.projectId && initial.projectId === remote.projectId;
-  const fields = rebaseFields(initial, current, remote, [
-    ["title"],
-    ["prompt"],
-    ["enabled"],
-    ["runtimeMode"],
-    ["gateScript"],
-    ["modelSelection", "modelSelectionIsExplicit"],
-    ...(sameProject
-      ? [DESTINATION_FIELDS, WORKSPACE_FIELDS]
-      : [[...DESTINATION_FIELDS, ...WORKSPACE_FIELDS]]),
-  ]);
-  const sameMode =
-    initial.schedule.mode === current.schedule.mode &&
-    initial.schedule.mode === remote.schedule.mode;
-  const bothWebhooks = current.schedule.mode === "webhook" && remote.schedule.mode === "webhook";
-  const schedule =
-    sameMode || bothWebhooks
-      ? rebaseFields(
-          { ...initial.schedule, mode: remote.schedule.mode },
-          current.schedule,
-          remote.schedule,
-          [
-            ["timeOfDay"],
-            ["runAt"],
-            ["weekdays"],
-            ["intervalMinutes"],
-            ["signature"],
-            ["maxDeliveryAgeMinutes"],
-            ["filters", "savedFilters"],
-            [
-              "replayKey",
-              "coalesceKey",
-              "coalesceWindowSeconds",
-              "savedReplayKey",
-              "savedCoalesceKey",
-              "savedCoalesceWindowSeconds",
-            ],
-          ],
-        )
-      : Equal.equals(initial.schedule, current.schedule)
-        ? { initial: remote.schedule, current: remote.schedule }
-        : { initial: initial.schedule, current: current.schedule };
-  return {
-    initial: { ...fields.initial, task, schedule: schedule.initial },
-    current: { ...fields.current, task, schedule: schedule.current },
-  };
+  const { base, draft } = rebaseMobileScheduledTaskDraft(
+    { base: initial, draft: current },
+    editDraft(task),
+  );
+  return { initial: base, current: draft };
 }

@@ -27,6 +27,7 @@ import { usePresence } from "~/hooks/usePresence";
 import { T, useGT } from "gt-react";
 import { observeResize } from "~/lib/observeResize";
 import { COLLAPSED_SIDEBAR_TITLEBAR_INSET_CLASS } from "~/workspaceTitlebar";
+import { useStableCallback } from "~/hooks/useStableCallback";
 
 // A release outside the window can skip `mouseup`, so the next button-free
 // `mousemove` also counts.
@@ -63,6 +64,7 @@ export function TimelineMinimap({
   scrollNode,
   items,
   stripMap,
+  onMarksRegroup,
   onSelect,
 }: {
   gutter: number;
@@ -70,6 +72,8 @@ export function TimelineMinimap({
   scrollNode: HTMLElement;
   items: ReadonlyArray<TimelineMinimapItem>;
   stripMap: Map<string, HTMLSpanElement>;
+  /** A rail resize moved items to other strips, so their in-view state is stale. */
+  onMarksRegroup: () => void;
   onSelect: (item: TimelineMinimapItem) => void;
 }) {
   const gt = useGT();
@@ -78,11 +82,18 @@ export function TimelineMinimap({
   const [activeIndex, setActiveIndex] = useState<number | null>(null);
 
   const [railHeight, setRailHeight] = useState(0);
+  // A rail too short for every item groups neighbours onto one strip; the pointer and
+  // keyboard still resolve single items.
+  const markCount = resolveTimelineMinimapMarkCount(items.length, railHeight);
+  const handleRailResize = useStableCallback((height: number) => {
+    setRailHeight(height);
+    if (resolveTimelineMinimapMarkCount(items.length, height) !== markCount) onMarksRegroup();
+  });
   const railRef = (node: HTMLDivElement | null) => {
     if (!node) return;
     setRailHeight(node.getBoundingClientRect().height);
     return observeResize(node, ([entry]) => {
-      if (entry) setRailHeight(entry.contentRect.height);
+      if (entry) handleRailResize(entry.contentRect.height);
     });
   };
 
@@ -130,9 +141,6 @@ export function TimelineMinimap({
     setFocus(null);
   }
 
-  // A rail too short for every item groups neighbours onto one strip; the pointer and
-  // keyboard still resolve single items.
-  const markCount = resolveTimelineMinimapMarkCount(items.length, railHeight);
   const marks: TimelineMinimapItem[][] = Array.from({ length: markCount }, () => []);
   for (const [index, item] of items.entries()) {
     marks[resolveTimelineMinimapMarkIndex(index, items.length, markCount)]?.push(item);

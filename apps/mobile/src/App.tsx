@@ -77,6 +77,7 @@ import {
 } from "./lib/appLinking";
 import { disarmInlineConfirmsOnTouch } from "./lib/useInlineConfirm";
 import { consumeAndroidLaunchIntent } from "./native/androidLaunchIntent";
+import { consumeIosLaunchURL } from "./native/iosLaunchURL";
 import { takeScheduledTaskNewLink } from "./features/settings/scheduled-task-editor-state";
 import {
   pairingFormLinkAction,
@@ -184,7 +185,8 @@ const appLinking = {
     const url = await consumeInitialAppURL({
       getInitialURL: () => Linking.getInitialURL(),
       clearInitialURL: () => Linking.clearInitialURL(),
-      consumeNativeLaunchIntent: () => consumeAndroidLaunchIntent("url"),
+      consumeNativeLaunchIntent: (url) =>
+        Platform.OS === "ios" ? consumeIosLaunchURL(url) : consumeAndroidLaunchIntent("url"),
       isAndroid: Platform.OS === "android",
     });
     return url === null ? await launchWorkspaceURL() : appSchemeURL(url);

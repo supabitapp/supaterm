@@ -92,6 +92,8 @@ export const ThreadPullRequestWatch = Schema.Struct({
   answeredRequestAt: Schema.optional(IsoDateTime),
   headSha: Schema.NullOr(TrimmedNonEmptyString),
   failedChecks: Schema.Array(TrimmedNonEmptyString),
+  /** Attempt IDs in failedChecks order, when the host identifies individual attempts. */
+  failedAttemptIds: Schema.optional(Schema.Array(Schema.NullOr(TrimmedNonEmptyString))),
   passed: Schema.Boolean,
   passedChecks: Schema.Array(TrimmedNonEmptyString).pipe(
     Schema.withDecodingDefault(Effect.succeed([])),
@@ -120,8 +122,8 @@ export const ThreadPullRequestWatch = Schema.Struct({
   /** Comment-only wakes in a row. Watching stops at a limit, so bots cannot loop it. */
   wakes: NonNegativeInt,
   /**
-   * Record pre-existing conflicts and check results on the first reliable read.
-   * Checks waiting on a maintainer still need a notification.
+   * Record pre-existing check results on the first reliable read without a notification.
+   * Conflicts, required rebases and checks waiting on a maintainer still need one.
    */
   awaitingBaseline: Schema.optional(Schema.Literals(["all", "checks"])),
   /**

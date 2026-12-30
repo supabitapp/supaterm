@@ -95,6 +95,11 @@ const POWERSHELL_ARGUMENTS_PREFIX = [
 // PowerShell starts from a Linux process and keeps the detached launch.
 const WINDOWS_POWERSHELL_DETACHED = false;
 
+// Windows applies a hidden launch's SW_HIDE to the first window the process shows, which would be
+// the Explorer window already open on the folder. A throwaway form takes it instead.
+const ABSORB_HIDDEN_LAUNCH_SOURCE =
+  "$ProgressPreference = 'SilentlyContinue'; Add-Type -AssemblyName System.Windows.Forms; $form = New-Object System.Windows.Forms.Form; $form.Show(); $form.Dispose(); ";
+
 const DETACHED_IGNORE_STDIO_OPTIONS = {
   detached: true,
   stdin: "ignore",
@@ -671,7 +676,7 @@ const resolveEditorLaunch = Effect.fn("resolveEditorLaunch")(function* (
     return {
       ...powerShellFileManagerLaunch(
         fileManagerTarget,
-        `Invoke-Item -LiteralPath ${escapePowerShellStringLiteral(normalizeWindowsFileManagerPath(fileManagerTarget))}`,
+        `${ABSORB_HIDDEN_LAUNCH_SOURCE}Invoke-Item -LiteralPath ${escapePowerShellStringLiteral(normalizeWindowsFileManagerPath(fileManagerTarget))}`,
         resolvePowerShellPath(env),
       ),
       detached: WINDOWS_POWERSHELL_DETACHED,

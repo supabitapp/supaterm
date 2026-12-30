@@ -1,7 +1,7 @@
 import { LinkedThreadPage } from "../chat/LinkedThreadPage";
 import { useNavigate, useRouter } from "@tanstack/react-router";
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
-import { BackgroundThreadContext } from "../chat/backgroundThread";
+import { BackgroundThreadContext, useDeferredBackgroundInert } from "../chat/backgroundThread";
 
 import {
   canSplitPane,
@@ -124,7 +124,7 @@ export function ChatPaneWorkspace({
   return (
     <SidebarInset
       className="min-h-0 overflow-hidden overscroll-y-none max-md:h-svh"
-      inert={background}
+      inert={useDeferredBackgroundInert(background)}
     >
       <BackgroundThreadContext value={background}>
         <div

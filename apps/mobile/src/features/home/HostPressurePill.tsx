@@ -355,7 +355,7 @@ function HostPressureAgentRow(props: {
       : []),
   ];
   return (
-    <View className="flex-row items-center">
+    <View className="flex-row flex-wrap items-center justify-end gap-x-3">
       <Pressable
         accessibilityLabel={`${name}, ${usage}`}
         accessibilityRole={threadId === null ? undefined : "link"}

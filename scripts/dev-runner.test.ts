@@ -232,6 +232,7 @@ it.layer(NodeServices.layer)("dev-runner", (it) => {
         assert.equal(yield* homeFor("/tmp/supaterm-dev"), path.resolve("/tmp/supaterm-dev"));
         // An explicit ~/.supaterm would put state in the live userdata; leaving it implicit selects ~/.supaterm/dev.
         assert.equal(yield* homeFor("~/.supaterm"), undefined);
+        assert.equal(yield* homeFor("~/.supaterm/"), undefined);
         assert.equal(yield* homeFor("/home/dev/.supaterm/"), undefined);
       }),
     );

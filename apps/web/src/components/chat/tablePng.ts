@@ -518,6 +518,8 @@ export async function renderTablePng(table: HTMLTableElement): Promise<Blob> {
     if (rect.width <= 0 || rect.height <= 0) return;
     const clone = svg.cloneNode(true) as SVGSVGElement;
     inlineSvgPaint(svg, clone, style);
+    // Utility classes turn a disclosure arrow, and the copy has no stylesheet.
+    clone.style.rotate = style.rotate;
     const defs = document.createElementNS(svg.namespaceURI, "defs");
     const copied = new Set<string>();
     const clonedUses = [...clone.querySelectorAll("use")];

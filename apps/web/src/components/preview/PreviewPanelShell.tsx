@@ -1,3 +1,4 @@
+import { isHTMLElementOfAnyWindow } from "~/lib/ownerWindow";
 import {
   type FocusEvent,
   type MouseEventHandler,
@@ -68,7 +69,7 @@ export function PreviewPanelShell(props: {
   const rememberFocusOrigin = (event: FocusEvent<HTMLDivElement>) => {
     const from = event.relatedTarget;
     if (from === null || from === lastBlurred.current) return;
-    focusOrigin.current = from instanceof HTMLElement ? from : null;
+    focusOrigin.current = isHTMLElementOfAnyWindow(from) ? from : null;
   };
   // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- on unmount, returns DOM focus to where it came from if removal dropped it on the body
   useLayoutEffect(() => {
@@ -117,7 +118,9 @@ export function PreviewPanelShell(props: {
         const to = event.relatedTarget;
         // :active is set by the press itself, so keyboard focus on the toggle keeps it.
         pressedToggle.current =
-          to instanceof HTMLElement && to.matches("[data-right-panel-toggle]:active") ? to : null;
+          isHTMLElementOfAnyWindow(to) && to.matches("[data-right-panel-toggle]:active")
+            ? to
+            : null;
       }}
       {...(props.workspaceArea ? panelArea : {})}
       data-workspace-focus-key={props.workspaceFocusKey}

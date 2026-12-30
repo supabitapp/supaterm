@@ -1,5 +1,7 @@
 import { resolveWorktreeSupatermHome } from "@supaterm/shared/devHome";
 import * as HostProcess from "@supaterm/shared/HostProcess";
+import * as NodeUtil from "node:util";
+
 import * as NetService from "@supaterm/shared/Net";
 import { isWildcardHost, normalizeHostname } from "@supaterm/shared/hostClassification";
 import {
@@ -328,9 +330,23 @@ export const resolveServerConfig = Effect.fn("config.resolveServerConfig")(funct
   }
   const serverTracePath = env.traceFile ?? derivedPaths.serverTracePath;
   if (options?.prepareDirectories !== false) {
-    yield* fs.makeDirectory(cwd, { recursive: true });
-    yield* ServerConfig.ensureServerDirectories(derivedPaths);
-    yield* fs.makeDirectory(path.dirname(serverTracePath), { recursive: true });
+    yield* fs.makeDirectory(cwd, { recursive: true }).pipe(
+      Effect.andThen(ServerConfig.ensureServerDirectories(derivedPaths)),
+      Effect.andThen(fs.makeDirectory(path.dirname(serverTracePath), { recursive: true })),
+      // The system error under a PlatformError has the folder and the reason.
+      Effect.catchTags({
+        PlatformError: (error) => {
+          const { code, errno, path: folder } = (error.cause ?? {}) as NodeJS.ErrnoException;
+          const reason = errno
+            ? ` ${folder}: ${NodeUtil.getSystemErrorMessage(errno)} (${code})`
+            : "";
+          return new CliError.UserError({
+            cause: error,
+            userMessage: `Could not create the folder${reason}. Check the path and its permissions, or choose another folder.`,
+          });
+        },
+      }),
+    );
   }
   const persistedObservabilitySettings = yield* loadPersistedObservabilitySettings(
     derivedPaths.settingsPath,

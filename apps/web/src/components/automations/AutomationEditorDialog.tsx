@@ -1,3 +1,5 @@
+import { scheduledTaskGateScriptExample } from "@supaterm/client-runtime/scheduled-task-templates";
+import { scheduledRunAtDraft } from "@supaterm/client-runtime/scheduled-task-time-zone";
 import { managedCapabilityDenial } from "@supaterm/client-runtime/contract-labels";
 import { AuthOrchestrationOperateScope } from "@supaterm/contracts/auth";
 import {
@@ -129,7 +131,7 @@ import {
   scheduleDraftErrors,
   scheduleFromDraft,
   taskToDraft,
-  toDateTimeLocalValue,
+  rebaseTaskDraft,
   unbindDraftFromThread,
   WEEKDAY_LABELS,
   type AutomationTemplate,
@@ -164,7 +166,7 @@ const EMPTY_DRAFT: DraftState = {
   intervalMinutes: "15",
   timeOfDay: "09:00",
   runAt: "",
-  savedRunAt: "",
+  savedRunAt: null,
   weekdays: new Set([1, 2, 3, 4, 5]),
   projectId: "",
   threadId: "",
@@ -647,8 +649,8 @@ export function AutomationEditorDialog({
   const upsertTask = useAtomCommand(serverEnvironment.upsertScheduledTask, {
     label: "scheduled task upsert",
   });
-  const [draft, setDraft] = useState<DraftState>(() =>
-    task
+  const [session, setSession] = useState(() => {
+    const opened: DraftState = task
       ? taskToDraft(task)
       : {
           ...EMPTY_DRAFT,
@@ -658,15 +660,24 @@ export function AutomationEditorDialog({
             ...scheduleDraft(template.schedule),
           }),
           projectId: defaultAutomationProjectId(scopedProjects, scope),
-        },
-  );
+        };
+    return { task, base: opened, draft: opened };
+  });
+  const { draft } = session;
+  const setDraft = (update: (current: DraftState) => DraftState) =>
+    setSession((current) => ({ ...current, draft: update(current.draft) }));
+  // Only a loaded list counts: while disconnected `liveTask` is the task as it was when opened.
+  const updatedTask = liveTask;
+  if (updatedTask && updatedTask !== session.task) {
+    setSession({ ...rebaseTaskDraft(session, updatedTask), task: updatedTask });
+  }
   // Pinned first. The chosen project stays listed after it is archived.
   const projects = scopedProjects
     .filter(
       (project) =>
         project.archivedAt == null ||
         project.id === draft.projectId ||
-        project.id === task?.projectId,
+        project.id === session.task?.projectId,
     )
     .toSorted((left, right) => Number(right.pinnedAt != null) - Number(left.pinnedAt != null));
   const [advancedOpen, setAdvancedOpen] = useState(
@@ -792,7 +803,7 @@ export function AutomationEditorDialog({
       edited?.type === "webhook" &&
       Equal.equals(
         edited.signature,
-        task?.schedule.type === "webhook" ? task.schedule.signature : null,
+        session.task?.schedule.type === "webhook" ? session.task.schedule.signature : null,
       )
         ? { ...edited, signature: undefined }
         : edited;
@@ -850,7 +861,9 @@ export function AutomationEditorDialog({
       ...(draft.threadId === "" && draft.savedThreadId !== "" ? { unbindThread: true } : {}),
       ...(offersThreadModes ? { threadMode: draft.threadMode } : {}),
       // Only an edited mode is sent, so a stale form keeps a mode changed elsewhere.
-      ...(draft.sendMode === (task?.sendMode ?? "queue") ? {} : { sendMode: draft.sendMode }),
+      ...(draft.sendMode === (session.task?.sendMode ?? "queue")
+        ? {}
+        : { sendMode: draft.sendMode }),
       workspaceStrategy,
       modelSelection: selection,
       // Tasks have no mode picker; a mode above the administrator's ceiling would fail every run.
@@ -962,6 +975,7 @@ export function AutomationEditorDialog({
                     instanceEntries={instanceEntries}
                     modelOptionsByInstance={modelOptionsByInstance}
                     isComposerOwned={false}
+                    settingLabel={gt`Model`}
                     size="setting"
                     onInstanceModelChange={(instanceId, model) => {
                       if (
@@ -1033,8 +1047,7 @@ export function AutomationEditorDialog({
                             ...(suggested === null
                               ? {}
                               : {
-                                  runAt: toDateTimeLocalValue(suggested),
-                                  savedRunAt: suggested.toISOString(),
+                                  ...scheduledRunAtDraft(suggested.toISOString()),
                                 }),
                           };
                         });
@@ -1357,8 +1370,9 @@ export function AutomationEditorDialog({
                     size="sm"
                     id="scheduled-task-gate"
                     dir="ltr"
-                    // oxlint-disable-next-line supaterm/no-untranslated-copy -- example shell command
-                    placeholder='test -n "$(git status --porcelain)"'
+                    placeholder={scheduledTaskGateScriptExample(
+                      environment?.serverConfig?.environment.platform.os ?? "linux",
+                    )}
                     value={draft.gateScript}
                     onChange={(event) =>
                       setDraft((current) => ({ ...current, gateScript: event.target.value }))
@@ -1476,7 +1490,9 @@ export function AutomationEditorDialog({
                   <Select
                     value={selectedProjectId}
                     onValueChange={(projectId) =>
-                      setDraft((current) => changeDraftProject(current, projectId ?? "", task))
+                      setDraft((current) =>
+                        changeDraftProject(current, projectId ?? "", session.task),
+                      )
                     }
                   >
                     <SelectTrigger size="sm" id="scheduled-task-project">

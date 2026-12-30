@@ -1,6 +1,5 @@
 // oxlint-disable effecttsgo/node-builtin-import -- lays out fake opencode binaries with chmod and symlinks synchronously
 import * as NodeFS from "node:fs";
-import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
 
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
@@ -689,8 +688,9 @@ it.effect.skipIf(HostProcess.Platform.defaultValue() === "win32")(
   "updates npm-global OpenCode 2, never a 1.x install, and runs upgrade only for its own installer's path",
   () =>
     Effect.gen(function* () {
-      const root = NodeFS.realpathSync(
-        NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "supaterm-opencode-update-")),
+      const fs = yield* FileSystem.FileSystem;
+      const root = yield* fs.realPath(
+        yield* fs.makeTempDirectoryScoped({ prefix: "supaterm-opencode-update-" }),
       );
       const v2Prefix = NodePath.join(root, "v2");
       const v2 = yield* resolveUpdate(
@@ -716,11 +716,13 @@ it.effect.skipIf(HostProcess.Platform.defaultValue() === "win32")(
         NodeFS.chmodSync(path, 0o755);
         return path;
       };
-      assert.isNull((yield* resolveUpdate(executable("launcher", "opencode"))).update);
-      const update = (yield* resolveUpdate(executable(".opencode", "bin", "opencode"))).update;
+      const launcher = executable("launcher", "opencode");
+      const native = executable(".opencode", "bin", "opencode");
+      assert.isNull((yield* resolveUpdate(launcher)).update);
+      const update = (yield* resolveUpdate(native)).update;
       assert.deepStrictEqual(update?.args, ["upgrade", "--method", "curl"]);
       assert.strictEqual(update?.env?.HOME, root);
-    }),
+    }).pipe(Effect.provide(NodeServices.layer)),
 );
 
 const versionOutput: { current: string | undefined } = { current: undefined };

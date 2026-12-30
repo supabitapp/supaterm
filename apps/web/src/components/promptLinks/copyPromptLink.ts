@@ -1,7 +1,5 @@
-import { promptLinkSourceControl } from "@supaterm/client-runtime/prompt-links";
-import { sourceControlClients } from "@supaterm/client-runtime/source-control-clients";
+import { promptLinkRepositoryOf } from "@supaterm/client-runtime/prompt-links";
 import type { EnvironmentProject } from "@supaterm/client-runtime/state/shell";
-import { repositoryGroupingKeyOf } from "@supaterm/contracts/environment";
 import type { ModelSelection } from "@supaterm/contracts/modelSelection";
 import type { ServerProvider } from "@supaterm/contracts/server";
 import { trimMessageText } from "@supaterm/shared/messageText";
@@ -40,15 +38,6 @@ export function promptLinkFor(
   return buildNewThreadLink({ prompt: trimmed, ...context });
 }
 
-export function promptLinkRepositoryOf(
-  project: Pick<EnvironmentProject, "repositoryIdentity"> | undefined,
-): PromptLinkRepository | null {
-  const identity = project?.repositoryIdentity;
-  if (identity == null) return null;
-  const key = sourceControlClients.canonicalRepositoryKey(repositoryGroupingKeyOf(identity));
-  return promptLinkSourceControl.repository(`https://${key}`);
-}
-
 export function composerPromptLink(input: {
   readonly target: ComposerThreadTarget;
   readonly project: EnvironmentProject | undefined;
@@ -69,7 +58,7 @@ export function composerPromptLink(input: {
       null)
     : null;
   return promptLinkFor(draft.prompt, {
-    repository: promptLinkRepositoryOf(input.project),
+    repository: promptLinkRepositoryOf(input.project?.repositoryIdentity),
     provider,
     model: provider === null ? null : (selection?.model ?? null),
   });

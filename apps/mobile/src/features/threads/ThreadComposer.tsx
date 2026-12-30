@@ -19,7 +19,7 @@ import { useSideChat } from "./useSideChat";
 import type { ComposerTextPaste } from "../../native/SupatermComposerEditor.types";
 import { useAppearancePreferences } from "../settings/appearance/AppearancePreferencesProvider";
 import type { EnvironmentThreadShell } from "@supaterm/client-runtime/state/shell";
-import { isSkillReloadCommand } from "@supaterm/client-runtime/providerSkills";
+import { skillReloadRefresh } from "@supaterm/client-runtime/providerSkills";
 import { serverEnvironment } from "../../state/server";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { useAtomValue } from "@effect/atom-react";
@@ -851,15 +851,13 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
     });
     if (sent === null) return;
     voiceInput.dismissShownError();
-    if (!isSkillReloadCommand(draftAtSend.text) || !props.projectCwd) return;
-    void refreshProviders({
+    const refresh = skillReloadRefresh({
+      prompt: draftAtSend.text,
       environmentId: props.environmentId,
-      input: {
-        instanceId: currentModelSelection.instanceId,
-        cwd: props.projectCwd,
-        fresh: true,
-      },
+      instanceId: currentModelSelection.instanceId,
+      cwd: props.projectCwd,
     });
+    if (refresh) void refreshProviders(refresh);
   };
 
   const lockedProviderInstanceId = props.canSwitchProvider

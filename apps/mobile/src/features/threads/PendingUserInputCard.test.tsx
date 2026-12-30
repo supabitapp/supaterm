@@ -24,7 +24,10 @@ vi.mock("react-native", () => ({
   ),
 }));
 vi.mock("react-native-reanimated", () => ({
-  default: { View: ({ children }: Children) => <div>{children}</div> },
+  default: {
+    View: ({ children }: Children) => <div>{children}</div>,
+    ScrollView: ({ children }: Children) => <div>{children}</div>,
+  },
   Easing: { bezier: () => () => 0 },
   LayoutAnimationConfig: ({ children }: Children) => children,
   ReduceMotion: { System: "system" },

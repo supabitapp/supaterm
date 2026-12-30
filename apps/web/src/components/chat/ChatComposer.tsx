@@ -4,6 +4,7 @@ import { useReferenceDrop } from "./referenceDrag";
 import { Button } from "../ui/button";
 import { composerAttachmentCancelGeneration } from "./preparingComposerImages";
 import { readCanQueueComposerMessage } from "../../state/composerQueue";
+import { createStore } from "zustand";
 import { composerRequiresModifier } from "@supaterm/client-runtime/composer-shortcut-context";
 import { useComposerTypingGuard } from "./useComposerTypingGuard";
 import { insertAttachmentReferencesForDraft } from "./composerAttachmentReferences";
@@ -271,6 +272,7 @@ import {
   inlineContextReferenceReplacement,
   leadingBoundary,
 } from "@supaterm/client-runtime/composer-editor/inline-context-references";
+import { endsWithDividerOrClosedCodeBlock } from "@supaterm/client-runtime/composer-editor/rich-text-doc";
 import {
   attachmentContextRecord,
   copyableAttachmentContextRecord,
@@ -512,6 +514,7 @@ export interface ChatComposerHandle {
     expandedCursor: number;
     contextIds: string[];
   };
+  clearPendingAnswer: () => void;
   resetCursorState: (options?: {
     cursor?: number;
     prompt?: string;
@@ -1471,7 +1474,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
   );
   const [isComposerFooterCompact, setIsComposerFooterCompact] = useState(false);
   const [isComposerPrimaryActionsCompact, setIsComposerPrimaryActionsCompact] = useState(false);
-  const [isComposerModelPickerOpen, setIsComposerModelPickerOpen] = useState(false);
+  const [modelPickerOpen] = useState(() => createStore(() => false));
   const isMobileViewport = useMediaQuery("max-sm");
   const isPaneInputOwner = usePaneInputOwner();
   const view = useOwnerWindow();
@@ -2581,7 +2584,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     speech: speechInput,
     disabled: dictationDisabled,
     terminalOpen,
-    modelPickerOpen: isComposerModelPickerOpen,
+    isModelPickerOpen: modelPickerOpen.getState,
     ...(backgroundThread ? { targetRef: composerFormRef } : {}),
   });
 
@@ -2708,7 +2711,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
         });
         if (applied) {
           setComposerHighlightedItemId(null);
-          setIsComposerModelPickerOpen(true);
+          modelPickerOpen.setState(true);
         }
         return;
       }
@@ -2904,7 +2907,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       window.cancelAnimationFrame(composerBlurFrameRef.current);
       composerBlurFrameRef.current = null;
     }
-    const activeElement = document.activeElement;
+    const activeElement = view.document.activeElement;
     if (activeElement instanceof HTMLElement) {
       activeElement.blur();
     }
@@ -2987,6 +2990,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
         void speechInput.send(deliverVoiceMessage);
         return null;
       }
+      if (speechInput.freezesEditor) return null;
       const queuedOwnerKey = attachmentTargetKey;
       const cancelGeneration = composerAttachmentCancelGeneration(queuedOwnerKey);
       submitAfterDictation(() => {
@@ -3342,7 +3346,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     sendDisabledReason,
     prompt,
     composerMenuOpen,
-    isComposerModelPickerOpen,
+    isComposerModelPickerOpen: modelPickerOpen.getState,
     isComposerCollapsedMobile,
     composerPreviewAnnotations,
     composerReviewComments,
@@ -3457,9 +3461,6 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     isComposerResting || (isComposerCollapsedMobile && !restingControlsVisible);
   // Popovers and menus stack above app modals, so one left open would cover Settings or Usage.
   const composerMenusClosed = composerControlsHidden || backgroundThread;
-  if (composerMenusClosed && isComposerModelPickerOpen) {
-    setIsComposerModelPickerOpen(false);
-  }
   // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- reports whether resting controls show in the strip to ChatView before paint
   useLayoutEffect(() => {
     onRestingControlsVisibilityChange(composerControlsVisibleInStrip);
@@ -3682,8 +3683,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
         keybindings={keybindings}
         modelOptionsByInstance={modelOptionsByInstance}
         terminalOpen={terminalOpen}
-        modelPickerOpen={isComposerModelPickerOpen}
-        onModelPickerOpenChange={setIsComposerModelPickerOpen}
+        modelPickerOpen={modelPickerOpen}
         modelPickerIconClassName={composerProviderState.modelPickerIconClassName}
         getModelDisabledReason={getModelDisabledReason}
       />
@@ -3762,7 +3762,17 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
         : position === "end"
           ? prompt.length
           : position;
-    const boundary = options?.ensureLeadingBoundary ? leadingBoundary(prompt, cursor) : "";
+    const continuesOnNewLine =
+      cursor === prompt.length &&
+      settings.composerRichTextEnabled &&
+      !isLiteralPendingAnswer &&
+      !/^\r?\n/.test(text) &&
+      endsWithDividerOrClosedCodeBlock(prompt);
+    const boundary = options?.ensureLeadingBoundary
+      ? leadingBoundary(prompt, cursor)
+      : continuesOnNewLine
+        ? "\n"
+        : "";
     const rangeEnd = extendReplacementRangeForTrailingSpace(prompt, cursor, text);
     return applyPromptReplacement(
       cursor,
@@ -4668,7 +4678,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       setIsComposerScrollCollapsed(false);
       setIsComposerFocused(true);
     }
-    setIsComposerModelPickerOpen(true);
+    modelPickerOpen.setState(true);
   };
   const openModelPickerStable = useStableCallback(openModelPicker);
 
@@ -4842,8 +4852,8 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     toggleVoiceInput: () =>
       void (speechInput.state.phase === "recording" ? speechInput.stop() : speechInput.start()),
     toggleModelPicker: () => {
-      if (isComposerModelPickerOpen) {
-        setIsComposerModelPickerOpen(false);
+      if (modelPickerOpen.getState()) {
+        modelPickerOpen.setState(false);
       } else {
         openModelPickerStable();
       }
@@ -4872,7 +4882,15 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       trigger.click();
     },
     compactContext: compactThreadContextStable,
-    isModelPickerOpen: () => isComposerModelPickerOpen,
+    isModelPickerOpen: modelPickerOpen.getState,
+    clearPendingAnswer: () => {
+      if (activePendingProgress?.activeQuestion) {
+        applyPromptReplacementStable(0, promptRef.current.length, "", {
+          focusEditorAfterReplace: false,
+        });
+      }
+    },
+
     isVoiceInputActive: () => voiceInputActive,
     requestStop: () => {
       const stop = (isComposerCollapsedMobile ? collapsedStopRef : footerStopRef).current;

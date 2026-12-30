@@ -44,6 +44,33 @@ function remember(key: string, element: ReactElement) {
   }
 }
 
+const detached = (value: string) => ` ${value}`.slice(1);
+const linkSourceByNode = new WeakMap<Element, string>();
+function recordLinkSource(node: Element, text: string): boolean {
+  if (node.tagName !== "a") return false;
+  const start = node.position?.start.offset;
+  const end = node.position?.end.offset;
+  let next: string | undefined;
+  if (start !== undefined && end !== undefined) {
+    const source = text.slice(start, end);
+    if (source.startsWith("[") && source.includes("](")) {
+      next = detached(source);
+    }
+  }
+  const previous = linkSourceByNode.get(node);
+  if (previous === next) return false;
+  if (next === undefined) linkSourceByNode.delete(node);
+  else linkSourceByNode.set(node, next);
+  return true;
+}
+
+export function authoredMarkdownLinkSource(node: Element | undefined): string {
+  return (node && linkSourceByNode.get(node)) ?? "";
+}
+
+const revisionByElement = new WeakMap<ReactElement, number>();
+export const markdownLinkRevision = (element: ReactElement) => revisionByElement.get(element) ?? 0;
+
 /** Renders markdown as react-markdown does, with one processor per plugin set. */
 export function createMarkdownRenderer({
   remarkPlugins,
@@ -61,8 +88,9 @@ export function createMarkdownRenderer({
   const keyPrefix = `${nextRendererId++}\u0000`;
 
   // Literal raw HTML that survived the rehype plugins, and URL attributes, as react-markdown treats them.
-  const prepare = (node: Nodes) => {
-    if (!("children" in node)) return;
+  const prepare = (node: Nodes, text: string): boolean => {
+    let changed = false;
+    if (!("children" in node)) return false;
     const { children } = node;
     for (let index = 0; index < children.length; index++) {
       const child = children[index]!;
@@ -79,10 +107,13 @@ export function createMarkdownRenderer({
           properties[key] = urlTransform(String(properties[key] || ""), key, child);
         }
       }
-      prepare(child);
+      if (recordLinkSource(child, text)) changed = true;
+      if (prepare(child, text)) changed = true;
     }
+    return changed;
   };
 
+  let revision = 0;
   const render = (text: string): ReactElement => {
     const key = keyPrefix + text;
     const cached = rendered.get(key);
@@ -94,7 +125,7 @@ export function createMarkdownRenderer({
     }
     const file = new VFile(text);
     const tree = processor.runSync(processor.parse(file), file) as Root;
-    prepare(tree);
+    if (prepare(tree, text)) revision++;
     const element = toJsxRuntime(tree, {
       Fragment,
       components,
@@ -105,6 +136,7 @@ export function createMarkdownRenderer({
       passNode: true,
     });
     renderedTrees.set(element, tree);
+    revisionByElement.set(element, revision);
     return element;
   };
 

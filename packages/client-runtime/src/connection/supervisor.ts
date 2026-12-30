@@ -1,3 +1,4 @@
+import { RELAY_TIMEOUT_HINT } from "../errors/network.ts";
 import { WS_METHODS } from "@supaterm/contracts/rpc";
 import * as Cause from "effect/Cause";
 import * as Clock from "effect/Clock";
@@ -385,9 +386,11 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
   | ConnectionWakeups.ConnectionWakeups
 > {
   const target = entry.target;
-  const setupTimeoutDetail = translatableDetail(
-    msg`${{ host: target.label }} did not respond during connection setup.`,
-  );
+  const usesRelay = connectionRoutes(entry).some((route) => relayRouteIdentity(route) !== null);
+  const setupTimeout = msg`${{ host: target.label }} did not respond during connection setup.`;
+  const setupTimeoutDetail = usesRelay
+    ? translatableDetail(setupTimeout, RELAY_TIMEOUT_HINT)
+    : translatableDetail(setupTimeout);
   yield* annotateTarget(target);
 
   const supervisorScope = yield* Scope.Scope;
@@ -905,10 +908,12 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
     );
   });
 
+  const stalledSshRouteIds = new Set<string>();
   const establishConnection = Effect.fn("environment.connection.attempt")(function* (
     attempt: number,
     generation: number,
     lastFailure: ConnectionAttemptError | null,
+    preparingTarget: Ref.Ref<ConnectionTarget | undefined>,
     synchronizedRoutes: Ref.Ref<number>,
     routeOpen: SubscriptionRef.SubscriptionRef<boolean>,
   ) {
@@ -924,6 +929,12 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
         ? SubscriptionRef.set(routeOpen, true)
         : SubscriptionRef.set(routeOpen, false).pipe(
             Effect.andThen(
+              Ref.set(
+                preparingTarget,
+                progress.stage === "preparing" ? progress.target : undefined,
+              ),
+            ),
+            Effect.andThen(
               progress.stage === "synchronizing"
                 ? Ref.update(synchronizedRoutes, (count) => count + 1)
                 : Effect.void,
@@ -936,7 +947,11 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
         yield* Effect.annotateCurrentSpan("connection.replacement", "adopted");
         return adopted;
       }
-      return yield* driver.connect(plan.entry, onProgress, { ...plan.options, answered });
+      return yield* driver.connect(plan.entry, onProgress, {
+        ...plan.options,
+        answered,
+        stalledSshRouteIds,
+      });
     }).pipe(
       Effect.onExit(
         Effect.fnUntraced(function* (exit) {
@@ -1591,11 +1606,19 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
     const { connected: takingOver, upgrade: upgraded } = yield* replacement.held;
     const routes = connectionRoutes(yield* Ref.get(currentEntry));
     if (!takingOver) yield* clearLease;
+    const preparingTarget = yield* Ref.make<ConnectionTarget | undefined>(undefined);
     const synchronizedRoutes = yield* Ref.make(0);
     const routeOpen = yield* SubscriptionRef.make(false);
     const wakeRecovery = yield* Ref.getAndSet(wakeRecoveryPending, false);
     const establishing = Effect.exit(
-      establishConnection(attempt, nextGeneration, lastFailure, synchronizedRoutes, routeOpen),
+      establishConnection(
+        attempt,
+        nextGeneration,
+        lastFailure,
+        preparingTarget,
+        synchronizedRoutes,
+        routeOpen,
+      ),
     ).pipe(
       Effect.map((exit): EstablishmentEvent => ({
         _tag: "Completed",
@@ -1652,6 +1675,19 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
     // A connected replacement needs no more waiting, so a queued signal goes to its own monitor
     // rather than end it.
     const establishment = yield* takingOver ? establishing : racingEstablishment;
+
+    // A stalled SSH setup can consume the whole budget on every retry. Give
+    // the other routes a turn, then restore saved order if they fail too.
+    const preparing = yield* Ref.get(preparingTarget);
+    const stalledId =
+      establishment._tag === "TimedOut" && preparing?._tag === "SshConnectionTarget"
+        ? connectionRouteId(preparing)
+        : undefined;
+    if (stalledId !== undefined && !stalledSshRouteIds.has(stalledId)) {
+      stalledSshRouteIds.add(stalledId);
+    } else {
+      stalledSshRouteIds.clear();
+    }
 
     if (establishment._tag === "Interrupted") {
       return {
@@ -1824,6 +1860,7 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
     let retryAfterWake = false;
     let latestFailure: ConnectionAttemptError | null = null;
     const resetRetryLadder = () => {
+      stalledSshRouteIds.clear();
       failureCount = 0;
       retryAfterWake = false;
     };

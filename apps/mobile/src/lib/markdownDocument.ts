@@ -1,3 +1,4 @@
+import { autolinkBareThreads } from "@supaterm/shared/threadLinks";
 import type { Root, RootContent } from "mdast";
 import { unified } from "unified";
 import remarkParse from "remark-parse";
@@ -771,7 +772,7 @@ export function markdownForNativeRendering(
   documentChecks?: FileLinkChecks,
 ): string {
   return transformNativeMarkdown(
-    markdownForNativeParsing(markdown),
+    autolinkBareThreads(markdownForNativeParsing(markdown)),
     fileLink,
     true,
     true,

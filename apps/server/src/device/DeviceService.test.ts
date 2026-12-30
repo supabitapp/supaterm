@@ -20,7 +20,6 @@ import * as Fiber from "effect/Fiber";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
-import * as PlatformError from "effect/PlatformError";
 import * as PubSub from "effect/PubSub";
 import * as Queue from "effect/Queue";
 import * as Ref from "effect/Ref";
@@ -1515,7 +1514,7 @@ it.effect("reconciles SSH and opt-in Simlock hosts without publishing no-op chan
   ),
 );
 
-it.effect.each(["exit"] as const)("a failed tool update reports a safe %s failure", (failure) =>
+it.effect("a failed tool update reports a safe exit failure", () =>
   Effect.gen(function* () {
     const host: DeviceHost.DeviceHost["Service"] = {
       id: LOCAL_DEVICE_HOST_ID,
@@ -1548,21 +1547,7 @@ it.effect.each(["exit"] as const)("a failed tool update reports a safe %s failur
     const service = yield* DeviceService.make.pipe(
       Effect.provideService(DeviceHost.DeviceHost, host),
       Effect.provideService(ProcessRunner.ProcessRunner, {
-        run: ({ command, args }) =>
-          failure === "exit"
-            ? Effect.succeed(npmFailure)
-            : Effect.fail(
-                new ProcessRunner.ProcessSpawnError({
-                  command,
-                  argumentCount: args.length,
-                  cause: PlatformError.systemError({
-                    _tag: "NotFound",
-                    module: "ChildProcess",
-                    method: "spawn",
-                    description: "private diagnostic text",
-                  }),
-                }),
-              ),
+        run: () => Effect.succeed(npmFailure),
       }),
       Effect.provideService(
         HttpClient.HttpClient,
@@ -1573,12 +1558,10 @@ it.effect.each(["exit"] as const)("a failed tool update reports a safe %s failur
     const error = yield* service.updateTool("hub").pipe(Effect.flip);
     expect(error).toMatchObject({
       _tag: "DeviceOperationError",
-      reason: failure === "exit" ? "command_failed" : "package_manager_missing",
+      reason: "command_failed",
     });
     expect(error.message).toBe(
-      failure === "exit"
-        ? "Device update device tool failed: The device command failed (exit code 243)."
-        : "Device update device tool failed: Device support needs npm, which is not on the Supaterm server's PATH. Install npm (it comes with Node.js from nodejs.org), restart Supaterm, then retry.",
+      "Device update device tool failed: The device command failed (exit code 243).",
     );
   }).pipe(
     Effect.provide(

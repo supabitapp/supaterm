@@ -88,6 +88,20 @@ describe("detectComposerTrigger", () => {
     }
   });
 
+  // regression: #936 @file autocomplete used the wrong cursor when typing mid-text
+  it("detects @path trigger in the middle of existing text", () => {
+    const text = "Please inspect @in this sentence";
+    const cursorAfterAt = "Please inspect @".length;
+
+    const trigger = detectComposerTrigger(text, cursorAfterAt);
+    expect(trigger).toEqual({
+      kind: "path",
+      query: "",
+      rangeStart: "Please inspect ".length,
+      rangeEnd: cursorAfterAt,
+    });
+  });
+
   it("finds the last space before a mention in long unbroken text", () => {
     const lengths = [1, 1022, 1023, 1024, 1025, 2047, 2048, 2049];
     for (const before of lengths) {
@@ -108,6 +122,18 @@ describe("detectComposerTrigger", () => {
       kind: "slash-skill",
       query: "",
       rangeStart: cursor - 1,
+      rangeEnd: cursor,
+    });
+  });
+
+  it("ends an inline slash skill at the cursor", () => {
+    const prefix = "Use ";
+    const text = `${prefix}/skill:review later`;
+    const cursor = `${prefix}/skill:review`.length;
+    expect(detectComposerTrigger(text, cursor)).toEqual({
+      kind: "slash-skill",
+      query: "skill:review",
+      rangeStart: prefix.length,
       rangeEnd: cursor,
     });
   });
@@ -232,19 +258,6 @@ describe("detectComposerTrigger", () => {
     expect(detectComposerTrigger("issue#123", "issue#123".length)).toBeNull();
   });
 
-  it("detects @path trigger in the middle of existing text", () => {
-    const text = "Please inspect @in this sentence";
-    const cursorAfterAt = "Please inspect @".length;
-
-    const trigger = detectComposerTrigger(text, cursorAfterAt);
-    expect(trigger).toEqual({
-      kind: "path",
-      query: "",
-      rangeStart: "Please inspect ".length,
-      rangeEnd: cursorAfterAt,
-    });
-  });
-
   it("detects @path trigger with query typed mid-text", () => {
     const text = "Please inspect @srin this sentence";
     const cursorAfterQuery = "Please inspect @sr".length;
@@ -324,6 +337,17 @@ describe("detectComposerTrigger", () => {
   });
 
   it.each([
+    "It costs $5",
+    "raise $10k",
+    "$20/month",
+    "$20/",
+    "$5-10",
+    "$5-",
+    "$5–$10",
+    "$1,000+",
+    "$5-$10).",
+    "$3/1M",
+    "$8/user/month",
     "budget $9.99",
     "予算 ￥１００",
     "₹२०/माह",

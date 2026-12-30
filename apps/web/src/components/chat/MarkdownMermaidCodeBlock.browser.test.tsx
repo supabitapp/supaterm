@@ -63,6 +63,7 @@ async function setupTest() {
 function block(code: string, isStreaming = false) {
   return (
     <MarkdownMermaidCodeBlock
+      language="mermaid"
       code={code}
       fenceTitle={null}
       theme="light"

@@ -118,10 +118,10 @@ A workspace may stop waiting for a sleeping machine only when another eligible m
   the projection and replay cursor before releasing it. Observing the final message alone can
   still interrupt that commit.
 - A recently closed thread can have a resume snapshot that takes precedence over disk.
-  Replace it with the saved page only after the write succeeds and the same reader still owns
-  the idle snapshot. If the reader loaded older history, invalidate its expanded snapshot so the
-  next open reads the latest bounded page from disk. The store checks the replay cursor at write
-  time because another tab can save in between.
+  Advance an idle snapshot only while it is still unclaimed. If another tab saved a newer page,
+  use that copy. Keep expanded history in memory so reopening preserves the older messages the
+  reader loaded. The store checks the replay cursor at write time because another tab can save
+  in between.
 - Attachment bytes travel on their own HTTP request, so a running upload must outlive a lost socket:
   on a link that drops often, an upload that starts over each time never finishes. Only its start
   needs the connection.

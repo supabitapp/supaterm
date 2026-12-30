@@ -1,3 +1,4 @@
+import { codexPeer } from "./codex-peer.ts";
 import { ProviderDriverKind, ProviderInstanceId } from "@supaterm/contracts/providerInstance";
 import { writeFakeCli } from "@supaterm/provider-testing/fakeCli";
 import { expect } from "e2e";
@@ -9,42 +10,6 @@ import * as Path from "effect/Path";
 import { SCENARIO_HOME } from "../e2e.config.ts";
 import { run } from "./shell.ts";
 import { rpcClient, runPromise, test, WEB } from "./supaterm.ts";
-
-const peer = `
-import { existsSync, mkdirSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
-import { createInterface } from "node:readline";
-
-const home = process.env.CODEX_HOME;
-const auth = join(home, "auth.json");
-if (process.argv[2] === "login") {
-  mkdirSync(home, { recursive: true });
-  writeFileSync(auth, "{}");
-  process.exit(0);
-}
-if (process.argv.includes("--version")) {
-  console.log("codex-cli 0.156.1");
-  process.exit(0);
-}
-if (!existsSync(home)) {
-  process.stderr.write("CODEX_HOME does not exist");
-  process.exit(1);
-}
-for await (const line of createInterface({ input: process.stdin })) {
-  const { id, method } = JSON.parse(line);
-  if (id === undefined) continue;
-  const signedIn = existsSync(auth);
-  const result = method === "initialize" ? {
-    userAgent: "codex/0.156.1", codexHome: home, platformFamily: "unix", platformOs: "linux",
-  } : method === "account/read" ? {
-    account: signedIn ? { type: "apiKey" } : null,
-    requiresOpenaiAuth: true,
-  } : method === "model/list" || method === "skills/list" ? { data: [] } : undefined;
-  console.log(JSON.stringify(result === undefined
-    ? { id, error: { code: -32601, message: "Method not found" } }
-    : { id, result }));
-}
-`;
 
 test(
   "Provider settings show a Codex CLI login after its home is created",
@@ -59,7 +24,7 @@ test(
         const binaryPath = writeFakeCli({
           directory: path.join(SCENARIO_HOME, "bin"),
           name: "codex-login-demo",
-          source: peer,
+          source: codexPeer,
           env: { CODEX_HOME: homePath },
         });
         const client = yield* rpcClient(SCENARIO_HOME, app.baseUrl ?? "");

@@ -12,7 +12,7 @@ import { Menu, MenuPopup, MenuTrigger } from "../ui/menu";
 import { SettingResetButton, SettingsRow } from "./settingsLayout";
 import { SettingsMenuTrigger } from "./SettingsMenuTrigger";
 import { useSearchableSetting } from "./settingsSearch";
-import { useGT, T, Var } from "gt-react";
+import { useGT } from "gt-react";
 
 export function ThreadDetailsItemsRow() {
   const searchableSetting = useSearchableSetting();
@@ -39,9 +39,7 @@ export function ThreadDetailsItemsRow() {
           <MenuTrigger
             render={
               <SettingsMenuTrigger label={row.title}>
-                <T>
-                  <Var>{enabled}</Var> of <Var>{THREAD_DETAILS_ITEMS.length}</Var> on
-                </T>
+                {gt`${{ enabled }} of ${{ total: THREAD_DETAILS_ITEMS.length }} on`}
               </SettingsMenuTrigger>
             }
           />

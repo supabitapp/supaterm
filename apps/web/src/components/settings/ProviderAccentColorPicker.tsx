@@ -1,3 +1,5 @@
+import { isImeComposing } from "~/lib/imeComposition";
+import { shortHexColor, typedHexColor } from "@supaterm/client-runtime/hex-color";
 import { PaletteIcon, XIcon } from "@supaterm/icons";
 import { useRef, useState, type PointerEvent } from "react";
 
@@ -56,6 +58,17 @@ function ProviderCustomColorPanel(props: {
     if (color !== null) onCommit(color);
   };
 
+  const applyHexColor = (color: string) => {
+    setHsv(hexToHsv(color));
+    onCommit(color);
+  };
+  // Shorthand is usually a longer hex mid-typing, so it waits for Enter, blur or the add button.
+  const shortDraft = hexDraft === null ? null : shortHexColor(hexDraft);
+  const settleHexDraft = () => {
+    setHexDraft(null);
+    if (shortDraft !== null) applyHexColor(shortDraft);
+  };
+
   return (
     <div className="w-56 bg-popover">
       <div onPointerDownCapture={startDrag}>
@@ -81,13 +94,24 @@ function ProviderCustomColorPanel(props: {
           size="compact"
           value={hexDraft ?? currentColor}
           onChange={(event) => {
-            const nextColor = event.currentTarget.value;
-            setHexDraft(nextColor);
-            if (!/^#[\da-f]{6}$/i.test(nextColor)) return;
-            setHsv(hexToHsv(nextColor));
-            onCommit(nextColor);
+            const nextValue = event.currentTarget.value;
+            setHexDraft(nextValue);
+            const nextColor = typedHexColor(nextValue);
+            if (nextColor !== null) applyHexColor(nextColor);
           }}
-          onBlur={() => setHexDraft(null)}
+          onBlur={settleHexDraft}
+          onKeyDown={(event) => {
+            if (isImeComposing(event)) return;
+            // Escape closes the popover, and the blur that follows must not commit the draft.
+            if (event.key === "Escape") setHexDraft(null);
+            if (
+              event.key === "Enter" &&
+              hexDraft !== null &&
+              (shortDraft !== null || typedHexColor(hexDraft) !== null)
+            ) {
+              settleHexDraft();
+            }
+          }}
           font="mono"
           aria-label={gt`Custom hex accent color`}
           spellCheck={false}
@@ -95,7 +119,16 @@ function ProviderCustomColorPanel(props: {
         {props.showAddButton ? (
           <PopoverClose
             render={
-              <Button type="button" size="compact" onClick={() => onCommit(currentColor)}>
+              <Button
+                type="button"
+                size="compact"
+                // Blurring the input commits shorthand, which would remove this button mid-click.
+                onMouseDown={(event) => event.preventDefault()}
+                onClick={() => {
+                  setHexDraft(null);
+                  onCommit(shortDraft ?? currentColor);
+                }}
+              >
                 <T>Add color</T>
               </Button>
             }

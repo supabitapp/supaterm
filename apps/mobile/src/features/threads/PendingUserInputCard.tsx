@@ -1,3 +1,4 @@
+import { deriveQuestionTextMaxHeight } from "./pendingUserInputLayout";
 import { projectPanelPath } from "@supaterm/client-runtime/project-entry-path";
 import { Button } from "../../components/ui/Button";
 import { questionAttachmentDraftKey } from "../../state/question-attachments";
@@ -275,6 +276,43 @@ function QuestionText(props: {
   );
 }
 
+function QuestionLayout(props: {
+  readonly text: ReactNode;
+  readonly cardMaxHeight: DerivedValue<number>;
+  readonly footerHeight: SharedValue<number>;
+  readonly hasNext: boolean;
+  readonly children: ReactNode;
+}) {
+  const { cardMaxHeight, footerHeight, hasNext } = props;
+  const answersHeight = useSharedValue(0);
+  const textStyle = useAnimatedStyle(() => ({
+    maxHeight: deriveQuestionTextMaxHeight({
+      cardMaxHeight: cardMaxHeight.value,
+      footerHeight: footerHeight.value,
+      answersHeight: answersHeight.value,
+      hasNext,
+    }),
+  }));
+  return (
+    <View className="gap-2 pt-1">
+      <Animated.ScrollView
+        bounces={false}
+        keyboardShouldPersistTaps="handled"
+        nestedScrollEnabled
+        style={[{ flexGrow: 0 }, textStyle]}
+      >
+        {props.text}
+      </Animated.ScrollView>
+      <View
+        className="gap-2"
+        onLayout={(event) => answersHeight.set(event.nativeEvent.layout.height)}
+      >
+        {props.children}
+      </View>
+    </View>
+  );
+}
+
 export function PendingUserInputCard(props: PendingUserInputCardProps) {
   const gt = useGT();
   const { colorScheme } = useControlTheme();
@@ -458,6 +496,7 @@ export function PendingUserInputCard(props: PendingUserInputCardProps) {
   );
   const header = question?.header.trim();
   const questionScroll = useRef<ScrollViewInstance>(null);
+  const footerHeight = useSharedValue(0);
   const [editingAnswer, setEditingAnswer] = useState(false);
   const showOptionsButton =
     editingAnswer && question && !question.multiSelect && question.options.length > 0;
@@ -565,18 +604,24 @@ export function PendingUserInputCard(props: PendingUserInputCardProps) {
             </Text>
           ) : null}
           {question ? (
-            <>
-              <View className="px-1">
-                <QuestionText
-                  markdown={question.question}
-                  environmentId={props.environmentId}
-                  threadId={props.threadId}
-                  workspaceRoot={props.workspaceRoot}
-                  setDirection={setDirection}
-                  preserveSoftBreaks
-                  editingAnswer={editingAnswer}
-                />
-              </View>
+            <QuestionLayout
+              cardMaxHeight={maxHeight}
+              footerHeight={footerHeight}
+              hasNext={!isLastQuestion}
+              text={
+                <View className="px-1">
+                  <QuestionText
+                    markdown={question.question}
+                    environmentId={props.environmentId}
+                    threadId={props.threadId}
+                    workspaceRoot={props.workspaceRoot}
+                    setDirection={setDirection}
+                    preserveSoftBreaks
+                    editingAnswer={editingAnswer}
+                  />
+                </View>
+              }
+            >
               {question.multiSelect ? (
                 <Text textRole="footnote" className="px-1 text-foreground-secondary">
                   <T>Select all that apply</T>
@@ -651,7 +696,7 @@ export function PendingUserInputCard(props: PendingUserInputCardProps) {
                   })}
                 </View>
               ) : null}
-            </>
+            </QuestionLayout>
           ) : null}
           {answerScope ? <QuestionAttachmentStrip {...answerScope} /> : null}
         </ScrollView>
@@ -681,7 +726,10 @@ export function PendingUserInputCard(props: PendingUserInputCardProps) {
           </Animated.ScrollView>
         ) : null}
       </QuestionPage>
-      <View className="flex-row items-center gap-2">
+      <View
+        onLayout={(event) => footerHeight.set(event.nativeEvent.layout.height)}
+        className="flex-row items-center gap-2"
+      >
         {props.collapsed ? null : stopButton}
         {autoDismissAt && !props.collapsed ? (
           <QuestionAutoDismissCountdown deadline={autoDismissAt} />

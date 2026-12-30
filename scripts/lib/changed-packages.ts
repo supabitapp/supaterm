@@ -224,6 +224,11 @@ export function affectedChecks(
     test_mobile: full || affected.includes("@supaterm/mobile"),
     docs: full || files.some((file) => /^(apps\/)?docs\//.test(file)),
     rust: full || files.some((file) => RUST.test(file)),
+    ghostty: files.some((file) =>
+      /^(?:native\/libghostty-vt\/|packages\/terminal-ghostty\/src\/vendor\/|apps\/mobile\/modules\/supaterm-terminal\/(?:Vendor\/|android\/src\/main\/jniLibs\/|scripts\/)|apps\/web\/scripts\/(?:build-libghostty-wasm\.sh|ghostty-write-pty\.zig)|\.github\/scripts\/ghostty-binaries\.sh)/.test(
+        file,
+      ),
+    ),
     mobile_native_static_analysis: full || files.some((file) => MOBILE_NATIVE.test(file)),
     release_smoke:
       full ||

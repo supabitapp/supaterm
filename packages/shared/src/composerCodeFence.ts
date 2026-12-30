@@ -14,3 +14,8 @@ export function isClosingFence(line: string, fence: string): boolean {
   const run = match[1]!;
   return run[0] === fence[0] && run.length >= fence.length;
 }
+
+export function nextCodeFence(line: string, fence: string | undefined): string | undefined {
+  if (!fence) return parseOpeningFence(line)?.fence;
+  return isClosingFence(line, fence) ? undefined : fence;
+}

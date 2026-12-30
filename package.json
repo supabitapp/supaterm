@@ -71,7 +71,7 @@
     "i18n:untranslated": "node scripts/i18n-untranslated.ts"
   },
   "devDependencies": {
-    "@effect/tsgo": "0.78.3",
+    "@effect/tsgo": "0.80.0",
     "@shadcn/lint": "0.1.5",
     "@types/node": "catalog:",
     "effect": "catalog:",

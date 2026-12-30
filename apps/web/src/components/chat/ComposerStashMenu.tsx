@@ -170,6 +170,13 @@ export const ComposerStashMenu = memo(function ComposerStashMenu(props: {
     onClose();
   });
 
+  const handleDelete = (entry: PromptStashEntry) => {
+    const index = entries.findIndex(({ id }) => id === entry.id);
+    const neighbor = entries[index + 1] ?? entries[index - 1];
+    setHighlightedId(neighbor?.id ?? null);
+    onDelete(entry);
+  };
+
   const handleKeyDown = useEffectEvent((event: KeyboardEvent) => {
     if (event.isComposing || event.keyCode === 229) return;
     const drawer = drawerRef.current;
@@ -248,7 +255,7 @@ export const ComposerStashMenu = memo(function ComposerStashMenu(props: {
       event.stopPropagation();
       if (event.repeat) return;
       suppressHeldKey(view, "Backspace", composerFormRef.current);
-      onDelete(highlightedEntry);
+      handleDelete(highlightedEntry);
     }
   });
 
@@ -465,7 +472,7 @@ export const ComposerStashMenu = memo(function ComposerStashMenu(props: {
                               : gt`Delete stashed prompt`
                           }
                           onPointerDown={(event) => event.preventDefault()}
-                          {...confirm.bind(entry.id, () => onDelete(entry))}
+                          {...confirm.bind(entry.id, () => handleDelete(entry))}
                         />
                       }
                     >

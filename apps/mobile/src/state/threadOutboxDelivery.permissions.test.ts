@@ -212,7 +212,11 @@ vi.mock("./use-composer-drafts", async () => {
 import { appAtomRegistry } from "./atom-registry";
 import { environmentSession } from "./session";
 import { threadComposerErrorsAtom } from "./thread-composer-error";
-import { dispatchingQueuedMessageIdsAtom, editingQueuedMessageIdsAtom } from "./use-thread-outbox";
+import {
+  dispatchingQueuedMessageIdsAtom,
+  editingQueuedMessageIdsAtom,
+  retryingQueuedMessageIdsAtom,
+} from "./use-thread-outbox";
 
 const sendingMessageIds = () => Object.keys(appAtomRegistry.get(dispatchingQueuedMessageIdsAtom));
 import { createThreadOutboxDelivery } from "./threadOutboxDelivery";
@@ -527,9 +531,19 @@ describe("queued task whose launch reply is lost", () => {
     await settled.promise.finally(release);
   }
 
-  it("resends an unedited launch instead of handing its text back", async () => {
-    await loseLaunchReply(queuedTask());
+  it("resends an unedited launch from its Unsent row instead of handing its text back", async () => {
+    const queued = queuedTask();
+    await loseLaunchReply(queued);
+    const retrying = () => appAtomRegistry.get(retryingQueuedMessageIdsAtom);
+    let retryingDuringResend = {};
+    state.start.mockImplementationOnce(async () => {
+      retryingDuringResend = retrying();
+      return AsyncResult.success({});
+    });
     await fireRetry();
+
+    expect(retryingDuringResend).toEqual({ [queued.messageId]: true });
+    expect(retrying()).toEqual({});
 
     expect(state.draftText).toBe("Keep this draft separate");
     // The resend reuses the launch's command and message ids, so the server replays it.
