@@ -1772,7 +1772,7 @@ function ThreadRouteContent(
         activityRun={composer.selectedThreadActivityRun}
         activeWorkStartedAt={
           creationState?.kind === "preparing" ||
-          (worktreeSetup !== null && setupTurnStartedAt === null)
+          (worktreeSetup?.phase === "running" && setupTurnStartedAt === null)
             ? null
             : composer.activeWorkStartedAt
         }

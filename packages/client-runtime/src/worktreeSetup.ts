@@ -24,6 +24,14 @@ export function resolveVisibleWorktreeSetup(input: {
       : input.recorded;
   if (!snapshot) return null;
   if (snapshot.phase === "running") return snapshot;
+  if (snapshot.phase === "done") {
+    const first = input.runs[0];
+    return first &&
+      input.runs.length > 1 &&
+      !input.userMessages.some((message) => message.id === first.userMessageId)
+      ? null
+      : snapshot;
+  }
   const sentAt = new Map(input.userMessages.map((message) => [message.id, message.createdAt]));
   for (const run of input.runs) {
     // Queued follow-ups live in the queue, not the transcript.
@@ -35,9 +43,7 @@ export function resolveVisibleWorktreeSetup(input: {
   const hasFollowUp = sentAt.size > 1 || input.runs.length > 1;
   const latestSentAt = Math.max(...[...sentAt.values()].map((at) => Date.parse(at)));
   if (hasFollowUp && !worktreeSetupSettledAfter(snapshot, latestSentAt)) return null;
-  if (snapshot.phase !== "done") return snapshot;
-  if (!input.runs.some((run) => run.startedAt !== null)) return snapshot;
-  return snapshot.stages.some((stage) => stage.status === "failed") ? snapshot : null;
+  return snapshot;
 }
 
 /**
@@ -77,6 +83,16 @@ function worktreeSetupSettledAfter(
 ): boolean {
   const sent = typeof sentAt === "number" ? sentAt : Date.parse(sentAt);
   return snapshot.endedAt !== null && Date.parse(snapshot.endedAt) > sent;
+}
+
+export function worktreeSetupSummaryStatus(snapshot: WorktreeSetupSnapshot) {
+  if (
+    snapshot.phase === "failed" ||
+    snapshot.phase === "cancelled" ||
+    snapshot.stages.some((stage) => stage.status === "failed")
+  )
+    return "failed";
+  return snapshot.stages.some((stage) => stage.status === "warning") ? "warning" : "done";
 }
 
 export function worktreeSetupAgentStarted(snapshot: WorktreeSetupSnapshot): boolean {

@@ -3006,11 +3006,7 @@ export function deriveMessagesTimelineRows(
     input.worktreeSetup !== undefined &&
     worktreeSetupAgentStarted(input.worktreeSetup) &&
     input.latestRun?.startedAt != null;
-  // The run can end without starting, such as when the provider fails to open after setup.
-  const setupOwnsWorkingSlot =
-    !setupHandedOff &&
-    (input.worktreeSetup?.phase === "running" ||
-      (input.worktreeSetup?.phase === "done" && input.isWorking));
+  const setupOwnsWorkingSlot = !setupHandedOff && input.worktreeSetup?.phase === "running";
   // A working row carries running background setup as a chip, so the card shows only without one.
   const workingRowCarriesSetup =
     nextRows.some((row) => row.kind === "working") ||
@@ -3024,7 +3020,7 @@ export function deriveMessagesTimelineRows(
       id: WORKTREE_SETUP_ROW_ID,
       createdAt: input.worktreeSetup.startedAt,
       snapshot: input.worktreeSetup,
-      embedded: setupHandedOff || (input.worktreeSetup.phase === "done" && !input.isWorking),
+      embedded: setupHandedOff || input.worktreeSetup.phase === "done",
     } as const;
     const userRows = nextRows.flatMap((row, index) =>
       row.kind === "message" && row.message.role === "user"
@@ -3233,7 +3229,7 @@ export function nextWorktreeSetupRowPlacement(
 }
 
 /**
- * A running or done card leaves its "Setting up worktree…" label to the working
+ * A running card leaves its "Setting up worktree…" label to the working
  * row, which exits with the card unless the background setup chip keeps it.
  */
 export function resolveWorktreeSetupLabel(
@@ -3244,7 +3240,7 @@ export function resolveWorktreeSetupLabel(
   if (preparing) return "shown";
   const row = rows.find((candidate) => candidate.kind === "worktree-setup");
   if (row?.kind !== "worktree-setup" || row.embedded) return null;
-  if (row.snapshot.phase !== "running" && row.snapshot.phase !== "done") return null;
+  if (row.snapshot.phase !== "running") return null;
   if (!row.exiting) return "shown";
   return backgroundSetup ? null : "exiting";
 }

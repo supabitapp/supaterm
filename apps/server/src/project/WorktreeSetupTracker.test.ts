@@ -1,3 +1,4 @@
+import * as KeyValueStore from "effect/persistence/KeyValueStore";
 import { describe, expect, it } from "@effect/vitest";
 import { ThreadId } from "@supaterm/contracts/baseSchemas";
 import * as Deferred from "effect/Deferred";
@@ -5,15 +6,77 @@ import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Fiber from "effect/Fiber";
 import * as Stream from "effect/Stream";
+import * as TestClock from "effect/testing/TestClock";
 
 import * as WorktreeSetupTracker from "./WorktreeSetupTracker.ts";
 
 const threadId = ThreadId.make("thread-1");
 
 describe("WorktreeSetupTracker", () => {
-  it.effect("records stage transitions, checkout progress, and the final phase", () =>
+  it.effect("reopens the finished stages after a restart and accepts a fresh attempt", () =>
+    Effect.gen(function* () {
+      const first = yield* WorktreeSetupTracker.make;
+      const input = {
+        threadId,
+        branch: "feature",
+        baseRef: "main",
+        stages: ["checkout", "agent"],
+        fiber: null,
+      } as const;
+      yield* first.begin(input);
+      yield* first.stageStatus(threadId, "checkout", "done");
+      const done = yield* first.finish(threadId, "done");
+      const reopened = yield* WorktreeSetupTracker.make;
+      const subscribed = yield* Deferred.make<void>();
+      const events = yield* reopened.stream({ threadId }).pipe(
+        Stream.tap(() => Deferred.succeed(subscribed, undefined)),
+        Stream.take(2),
+        Stream.runCollect,
+        Effect.forkChild,
+      );
+      yield* Deferred.await(subscribed);
+      yield* reopened.begin(input);
+      const [saved, running] = yield* Fiber.join(events);
+      expect(saved).toEqual(done);
+      expect(running?.phase).toBe("running");
+      expect(running?.attemptId).not.toBe(done?.attemptId);
+    }).pipe(Effect.provide(KeyValueStore.layerMemory)),
+  );
+
+  it.effect("keeps the summary in a live subscription when the tracker releases it", () =>
     Effect.gen(function* () {
       const tracker = yield* WorktreeSetupTracker.make;
+      const input = {
+        threadId,
+        branch: "feature",
+        baseRef: "main",
+        stages: ["checkout"],
+        fiber: null,
+      } as const;
+      yield* tracker.begin(input);
+      const done = yield* tracker.finish(threadId, "done");
+      const subscribed = yield* Deferred.make<void>();
+      const events = yield* tracker.stream({ threadId }).pipe(
+        Stream.tap(() => Deferred.succeed(subscribed, undefined)),
+        Stream.take(2),
+        Stream.runCollect,
+        Effect.forkChild,
+      );
+      yield* Deferred.await(subscribed);
+      yield* TestClock.adjust("1 minute");
+      expect(yield* tracker.get(threadId)).toBeNull();
+      yield* tracker.begin(input);
+      const [saved, next] = yield* Fiber.join(events);
+      expect(saved).toEqual(done);
+      expect(next?.phase).toBe("running");
+    }).pipe(Effect.provide(KeyValueStore.layerMemory)),
+  );
+
+  it.effect("records stage transitions, checkout progress, and the final phase", () =>
+    Effect.gen(function* () {
+      const tracker = yield* WorktreeSetupTracker.make.pipe(
+        Effect.provide(KeyValueStore.layerMemory),
+      );
       yield* tracker.begin({
         threadId,
         branch: "feature",
@@ -47,7 +110,9 @@ describe("WorktreeSetupTracker", () => {
 
   it.effect("stream emits the current snapshot first and then only newer ones", () =>
     Effect.gen(function* () {
-      const tracker = yield* WorktreeSetupTracker.make;
+      const tracker = yield* WorktreeSetupTracker.make.pipe(
+        Effect.provide(KeyValueStore.layerMemory),
+      );
       yield* tracker.begin({
         threadId,
         branch: null,
@@ -75,7 +140,9 @@ describe("WorktreeSetupTracker", () => {
 
   it.effect("only sends the extra project check to subscribers that understand it", () =>
     Effect.gen(function* () {
-      const tracker = yield* WorktreeSetupTracker.make;
+      const tracker = yield* WorktreeSetupTracker.make.pipe(
+        Effect.provide(KeyValueStore.layerMemory),
+      );
       yield* tracker.begin({
         threadId,
         branch: null,
@@ -96,7 +163,9 @@ describe("WorktreeSetupTracker", () => {
 
   it.effect("cancel interrupts the bootstrap fiber and reports whether one was running", () =>
     Effect.gen(function* () {
-      const tracker = yield* WorktreeSetupTracker.make;
+      const tracker = yield* WorktreeSetupTracker.make.pipe(
+        Effect.provide(KeyValueStore.layerMemory),
+      );
       const started = yield* Deferred.make<void>();
       const fiber = yield* Deferred.succeed(started, undefined).pipe(
         Effect.andThen(Effect.never),

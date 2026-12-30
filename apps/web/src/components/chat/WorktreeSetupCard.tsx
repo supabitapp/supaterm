@@ -1,7 +1,11 @@
 import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
 import { formatDuration } from "@supaterm/shared/orchestrationTimingCopy";
 import { worktreeSetupStageLabel } from "@supaterm/client-runtime/contract-labels";
-import { worktreeSetupSkip, worktreeSetupSlowAt } from "@supaterm/client-runtime/worktree-setup";
+import {
+  worktreeSetupSkip,
+  worktreeSetupSlowAt,
+  worktreeSetupSummaryStatus,
+} from "@supaterm/client-runtime/worktree-setup";
 import type { ScopedThreadRef } from "@supaterm/contracts/environment";
 import type { WorktreeSetupSnapshot, WorktreeSetupStage } from "@supaterm/contracts/worktreeSetup";
 import {
@@ -28,7 +32,7 @@ import { useDeadlinePassed } from "~/hooks/useDeadline";
 import { useFormattingLocale } from "~/i18n/I18nProvider";
 import { tickLiveDuration } from "~/lib/tickTextContent";
 import { Collapsible, CollapsiblePanel } from "../ui/collapsible";
-import { WorkLogRow } from "./WorkLog";
+import { WorkLogButton, WorkLogRow } from "./WorkLog";
 import { useWorktreeSetupTerminal, WorktreeSetupTerminal } from "./WorktreeSetupTerminal";
 import { useTimelineDisclosure } from "./timelineDisclosure";
 import { T, useGT, useMessages, msg } from "gt-react";
@@ -119,7 +123,7 @@ function headerLabel(snapshot: WorktreeSetupSnapshot, resolve: MessageResolver):
     case "running":
       return resolve(msg("Setting up worktree…"));
     case "done":
-      return snapshot.stages.some((stage) => stage.status === "failed")
+      return worktreeSetupSummaryStatus(snapshot) === "failed"
         ? resolve(msg("Worktree ready, setup script failed"))
         : resolve(msg("Worktree ready"));
     case "failed":
@@ -333,20 +337,22 @@ function SetupDetails({
 function CollapsedSummaryRow({
   environmentId,
   snapshot,
+  open,
+  onToggle,
 }: {
   environmentId: EnvironmentId;
   snapshot: WorktreeSetupSnapshot;
+  open: boolean;
+  onToggle: ReturnType<typeof useTimelineDisclosure>[1];
 }) {
   const messages = useMessages();
-  const status: WorktreeSetupStage["status"] =
-    snapshot.phase === "failed" || snapshot.phase === "cancelled"
-      ? "failed"
-      : snapshot.stages.some((stage) => stage.id === "setup-script" && stage.status === "failed")
-        ? "failed"
-        : "done";
+  const status = worktreeSetupSummaryStatus(snapshot);
   const label = headerLabel(snapshot, messages);
+  const Chevron = open ? ChevronDownIcon : ChevronRightIcon;
   return (
-    <WorkLogRow
+    <WorkLogButton
+      aria-expanded={open}
+      onClick={onToggle}
       data-worktree-setup-stage="summary"
       data-worktree-setup-status={status}
       icon={
@@ -354,7 +360,12 @@ function CollapsedSummaryRow({
           <StageIcon status={status} />
         </span>
       }
-      label={<span className={stageRowClassName(status)}>{label}</span>}
+      label={
+        <span className={cn("flex items-center gap-1", stageRowClassName(status))}>
+          <span className="truncate">{label}</span>
+          <Chevron aria-hidden className="size-3 shrink-0" />
+        </span>
+      }
       trailing={
         <span className="shrink-0 text-xs text-muted-foreground tabular-nums empty:hidden">
           <Elapsed
@@ -392,46 +403,58 @@ export function WorktreeSetupCard({
   );
   const [detailsOpen, toggleDetails] = useTimelineDisclosure();
   const setupStage = snapshot.stages.find((stage) => stage.id === "setup-script");
-  const showTerminal = onOpenTerminal && setupStage && setupStage.status !== "pending";
+  const showTerminal =
+    onOpenTerminal && (setupStage?.status === "running" || setupStage?.status === "failed");
   const skip = worktreeSetupSkip(snapshot);
   const onSkip = skip && (skip === "script" ? onSkipScript : onSkipWorktree);
   const collapsed = embedded && !running;
   const showHeader = !embedded && !running && snapshot.phase !== "done";
   const setupFailed = setupStage?.status === "failed";
   const setupTerminal = useWorktreeSetupTerminal(onOpenTerminal ? threadRef : null, snapshot);
-  const setupOutput = setupTerminal ? (
-    <WorktreeSetupTerminal terminal={setupTerminal} />
-  ) : setupStage && setupStage.tail.length > 0 ? (
-    <OutputTail lines={setupStage.tail} failed={setupFailed} />
-  ) : null;
+  const setupOutput =
+    setupTerminal && (setupFailed || running) ? (
+      <WorktreeSetupTerminal terminal={setupTerminal} />
+    ) : setupStage && setupStage.tail.length > 0 ? (
+      <OutputTail lines={setupStage.tail} failed={setupFailed} />
+    ) : null;
 
+  const stages = (
+    <div className={showHeader ? "pt-1.5" : undefined}>
+      {snapshot.stages.map((stage) => (
+        <div key={stage.id}>
+          <StageRow
+            environmentId={environmentId}
+            stage={stage}
+            setupRunning={running}
+            setupEndedAt={snapshot.endedAt}
+            scriptName={snapshot.setupScript?.name ?? null}
+          />
+          {stage.id === "setup-script" ? (
+            <Collapsible
+              open={
+                setupOutput !== null && (stage.status === "running" || setupFailed || collapsed)
+              }
+            >
+              <CollapsiblePanel>{setupOutput}</CollapsiblePanel>
+            </Collapsible>
+          ) : null}
+        </div>
+      ))}
+    </div>
+  );
   const Icon = detailsOpen ? ChevronDownIcon : ChevronRightIcon;
   return (
     <section aria-label={gt`Worktree setup`} data-worktree-setup-phase={snapshot.phase}>
       {showHeader ? <SetupHeaderRow environmentId={environmentId} snapshot={snapshot} /> : null}
       {collapsed ? (
-        <CollapsedSummaryRow environmentId={environmentId} snapshot={snapshot} />
+        <CollapsedSummaryRow
+          environmentId={environmentId}
+          snapshot={snapshot}
+          open={detailsOpen}
+          onToggle={toggleDetails}
+        />
       ) : (
-        <div className={showHeader ? "pt-1.5" : undefined}>
-          {snapshot.stages.map((stage) => (
-            <div key={stage.id}>
-              <StageRow
-                environmentId={environmentId}
-                stage={stage}
-                setupRunning={running}
-                setupEndedAt={snapshot.endedAt}
-                scriptName={snapshot.setupScript?.name ?? null}
-              />
-              {stage.id === "setup-script" ? (
-                <Collapsible
-                  open={setupOutput !== null && (stage.status === "running" || setupFailed)}
-                >
-                  <CollapsiblePanel>{setupOutput}</CollapsiblePanel>
-                </Collapsible>
-              ) : null}
-            </div>
-          ))}
-        </div>
+        stages
       )}
 
       {snapshot.phase === "failed" && snapshot.error ? (
@@ -440,35 +463,28 @@ export function WorktreeSetupCard({
 
       <Collapsible open={detailsOpen}>
         <CollapsiblePanel>
+          {collapsed ? stages : null}
           <SetupDetails
             snapshot={snapshot}
             projectRoot={checkingProject ? projectRoot : undefined}
           />
-          {collapsed && setupFailed ? (
-            <>
-              {setupStage.detail ? (
-                <p className="mb-1 ml-8 wrap-anywhere text-xs text-muted-foreground tabular-nums">
-                  {setupStage.detail}
-                </p>
-              ) : null}
-              {setupOutput}
-            </>
-          ) : null}
         </CollapsiblePanel>
       </Collapsible>
 
-      <div className="mt-0.5 ml-[calc(--spacing(6)+2px-(--spacing(2)-1px))] flex flex-wrap items-center gap-0.5">
-        <Button
-          type="button"
-          size="xs"
-          variant="ghost-muted"
-          aria-expanded={detailsOpen}
-          onClick={toggleDetails}
-        >
-          <Icon aria-hidden />
-          <T>Details</T>
-        </Button>
-        {showTerminal ? (
+      <div className="mt-0.5 ml-[calc(--spacing(6)+2px-(--spacing(2)-1px))] flex flex-wrap items-center gap-0.5 empty:hidden">
+        {!collapsed ? (
+          <Button
+            type="button"
+            size="xs"
+            variant="ghost-muted"
+            aria-expanded={detailsOpen}
+            onClick={toggleDetails}
+          >
+            <Icon aria-hidden />
+            <T>Details</T>
+          </Button>
+        ) : null}
+        {showTerminal && (!collapsed || detailsOpen) ? (
           <Button type="button" size="xs" variant="ghost-muted" onClick={onOpenTerminal}>
             <TerminalIcon aria-hidden />
             <T>Open terminal</T>

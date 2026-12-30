@@ -14,6 +14,7 @@ import {
   finishWorktreeSetupExit,
   nextWorktreeSetupPresence,
   resolveWorktreeSetupSnapshot,
+  worktreeSetupCardMode,
 } from "./worktree-setup-state";
 
 const threadId = ThreadId.make("setup-thread");
@@ -47,7 +48,7 @@ const firstMessage = { id: "first", createdAt: running.startedAt };
 const firstRun = run("first", running.startedAt, running.startedAt);
 
 describe("mobile worktree setup handoff", () => {
-  it("keeps the finished setup after its card retires once the turn starts", () => {
+  it("keeps the finished setup as a summary after handoff and follow-ups", () => {
     const done = { ...running, phase: "done" as const, sequence: 2 };
     const held = resolveWorktreeSetupSnapshot(threadId, done, hold(running));
     expect(held?.snapshot).toBe(done);
@@ -59,20 +60,21 @@ describe("mobile worktree setup handoff", () => {
         userMessages: [firstMessage],
       }),
     ).toBe(done);
-    const retired = resolveVisibleWorktreeSetup({
+    const finished = resolveVisibleWorktreeSetup({
       live: done,
       recorded: null,
       runs: [firstRun],
       userMessages: [firstMessage],
     });
-    expect(retired).toBeNull();
+    expect(finished).toBe(done);
+    expect(worktreeSetupCardMode(done, true, false)).toBe("summary");
     const afterFirstMessageEdit = {
       live: done,
       recorded: null,
       userMessages: [firstMessage],
       runs: [firstRun, run("first", running.startedAt, null)],
     };
-    expect(resolveVisibleWorktreeSetup(afterFirstMessageEdit)).toBeNull();
+    expect(resolveVisibleWorktreeSetup(afterFirstMessageEdit)).toBe(done);
     expect(resolveWorktreeSetupSnapshot(threadId, undefined, held)).toBe(held);
 
     const card = {
@@ -83,7 +85,7 @@ describe("mobile worktree setup handoff", () => {
     };
     const shown = nextWorktreeSetupPresence({ setup: null, exiting: false, generation: 0 }, card);
     expect(nextWorktreeSetupPresence(shown, { ...card, onSkipWorktree: () => {} })).toBe(shown);
-    const leaving = nextWorktreeSetupPresence(shown, retired && { ...card, snapshot: retired });
+    const leaving = nextWorktreeSetupPresence(shown, null);
     expect(leaving).toEqual({ setup: card, exiting: true, generation: 0 });
     expect(nextWorktreeSetupPresence(leaving, null)).toBe(leaving);
     expect(finishWorktreeSetupExit(leaving, 0)).toEqual({

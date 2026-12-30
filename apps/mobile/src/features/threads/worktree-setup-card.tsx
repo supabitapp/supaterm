@@ -11,6 +11,7 @@ import {
   worktreeSetupAgentStarted,
   worktreeSetupSkip,
   worktreeSetupSlowAt,
+  worktreeSetupSummaryStatus,
 } from "@supaterm/client-runtime/worktree-setup";
 import { useEffect } from "react";
 import { Platform, Pressable, ScrollView, View } from "react-native";
@@ -191,7 +192,7 @@ function SetupStages({
   compact?: boolean;
 }) {
   return snapshot.stages
-    .filter((stage) => stage.id !== "agent")
+    .filter((stage) => !compact || stage.id !== "agent")
     .map((stage) => (
       <View key={stage.id}>
         <StageRow
@@ -253,24 +254,44 @@ function WorktreeSetupSummaryRow(
 ) {
   const gt = useGT();
   const { snapshot } = props;
+  const status = worktreeSetupSummaryStatus(snapshot);
   const label =
     snapshot.phase === "failed"
       ? gt`Worktree setup failed`
       : snapshot.phase === "cancelled"
         ? gt`Worktree setup cancelled`
-        : gt`Worktree ready, setup script failed`;
+        : status === "failed"
+          ? gt`Worktree ready, setup script failed`
+          : gt`Worktree ready`;
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={gt`${{ label }}. Show setup details.`}
       onPress={props.onOpenDetails}
-      className="mb-1 min-h-8 flex-row items-center px-1 active:opacity-70"
+      className="mb-1 min-h-[44px] flex-row items-center px-1 active:opacity-70"
       style={{ columnGap: 8 }}
     >
       <View className="w-6 items-center">
-        <SymbolView name="xmark" size={14} tintColorClassName="accent-danger-foreground" />
+        <SymbolView
+          name={icons[status]}
+          size={14}
+          tintColorClassName={
+            status === "failed"
+              ? "accent-danger-foreground"
+              : status === "warning"
+                ? "accent-warning-foreground"
+                : "accent-icon-muted"
+          }
+        />
       </View>
-      <Text numberOfLines={1} className="flex-1 text-sm text-danger-foreground">
+      <Text
+        numberOfLines={1}
+        className={
+          status !== "failed"
+            ? "flex-1 text-sm text-foreground-secondary"
+            : "flex-1 text-sm text-danger-foreground"
+        }
+      >
         {label}
       </Text>
       <Elapsed
@@ -373,22 +394,7 @@ export function WorktreeSetupDetails({
           paddingBottom: Math.max(20, insets.bottom),
         }}
       >
-        {snapshot.stages
-          .filter((stage) => stage.id !== "agent")
-          .map((stage) => (
-            <View key={stage.id}>
-              <StageRow
-                environmentId={environmentId}
-                stage={stage}
-                scriptName={snapshot.setupScript?.name ?? null}
-                setupEndedAt={snapshot.endedAt}
-              />
-              {stage.id === "setup-script" &&
-              (stage.status === "running" || stage.status === "failed" || stage.tail.length > 0) ? (
-                <OutputTail lines={stage.tail} failed={stage.status === "failed"} />
-              ) : null}
-            </View>
-          ))}
+        <SetupStages environmentId={environmentId} snapshot={snapshot} />
         {snapshot.phase === "failed" && snapshot.error ? (
           <Text selectable className="ml-8 mt-2 text-xs text-danger-foreground">
             {snapshot.error}
