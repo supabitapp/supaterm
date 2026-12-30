@@ -19,8 +19,7 @@ interface UpdateManifest extends ReleaseInfo {
 }
 
 // Nightlies 432 to 434 read this feed but install only builds signed by the original Apple team.
-// Without it they read GitHub, where `<channel>-mac.yml` stays on the last such build. See "Switch
-// the macOS signing team" in docs/operations/03_release.md.
+// A 404 sends them to the plain bridge manifest. See "Preserve the macOS update bridge" in docs/operations/03_release.md.
 const FIRST_MAC_BUILD_ACCEPTING_BOTH_TEAMS = "26.12.5-nightly.20261223.437";
 
 const feedPath = /^\/updates\/((?:latest|nightly)(?:-mac|-linux(?:-arm64)?)?\.yml)$/;

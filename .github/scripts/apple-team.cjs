@@ -8,6 +8,13 @@ function resolveAppleTeamId(teamId) {
   return teamId;
 }
 
+function resolveVerificationTeamId(teamId) {
+  if (teamId !== SIGNING_TEAM_ID && teamId !== LEGACY_APPLE_TEAM_ID) {
+    throw new Error("Verification requires an explicit, known signing team ID.");
+  }
+  return teamId;
+}
+
 function matchesIosSigningTeam(build, teamId) {
   if (build.schema === 1) {
     return build.iosTeamId === undefined && teamId === LEGACY_APPLE_TEAM_ID;
@@ -15,4 +22,9 @@ function matchesIosSigningTeam(build, teamId) {
   return build.schema === 2 && build.iosTeamId === teamId;
 }
 
-module.exports = { SIGNING_TEAM_ID, resolveAppleTeamId, matchesIosSigningTeam };
+module.exports = {
+  SIGNING_TEAM_ID,
+  resolveAppleTeamId,
+  resolveVerificationTeamId,
+  matchesIosSigningTeam,
+};
