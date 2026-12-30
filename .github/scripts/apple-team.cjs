@@ -16,9 +16,6 @@ function resolveVerificationTeamId(teamId) {
 }
 
 function matchesIosSigningTeam(build, teamId) {
-  if (build.schema === 1) {
-    return build.iosTeamId === undefined && teamId === LEGACY_APPLE_TEAM_ID;
-  }
   return build.schema === 2 && build.iosTeamId === teamId;
 }
 

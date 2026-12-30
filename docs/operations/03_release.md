@@ -26,7 +26,7 @@ Set these repository variables to pause automation, for example before switching
 - `IOS_PREVIEW_HOLD` and `MACOS_PREVIEW_HOLD` pause iOS PR builds and macOS PR previews.
 - `PUSH_DEPLOY_HOLD` pauses automatic [push gateway](./05_push.md) deploys. Dispatch **Push Gateway Deploy** from `main` with an explicit `staging` or `production` target for a controlled deploy.
 
-Production and PR previews sign with team `48P5P2982K` on both macOS and iOS. Set `MACOS_SIGNING_TEAM_ID`, `MACOS_PREVIEW_SIGNING_TEAM_ID`, `IOS_SIGNING_TEAM_ID` and `IOS_PREVIEW_SIGNING_TEAM_ID` to that ID. Each path [rejects a missing or different ID](../../.github/scripts/apple-team.cjs). Keep the iOS [variant pins](../../apps/mobile/app.config.ts) and the profiles for the app and all four extensions in sync.
+Production and PR previews sign with team `48P5P2982K` on both macOS and iOS. Set `MACOS_SIGNING_TEAM_ID`, `MACOS_PREVIEW_SIGNING_TEAM_ID`, `IOS_SIGNING_TEAM_ID` and `IOS_PREVIEW_SIGNING_TEAM_ID` to that ID. Each path [rejects a missing or different ID](../../.github/scripts/apple-team.cjs). Keep the iOS [team ID](../../apps/mobile/app.config.ts) and the profiles for the app and all four extensions in sync.
 
 After rotating credentials, run **Apple Credential Access** on `main`. Both jobs check the team-specific profiles directly, so they can pass even if a repository variable is missing. Check **Mobile Production** with `mode=verify` and `platform=ios`, then **Release** with `channel=preview` and `verify_only=true`. Both use production signing. Verify PR previews separately. Never give a PR build the production Mac profile.
 
@@ -106,7 +106,7 @@ Configure `supaterm` on npm with GitHub Actions Trusted Publishing for `.github/
 ### Apple signing and notarization (macOS)
 
 - **1Password fields** in the item for the selected team: `CSC_LINK` (base64 Developer ID Application `.p12`), `CSC_KEY_PASSWORD`, `APPLE_API_KEY` (raw `.p8`), `APPLE_API_KEY_ID`, `APPLE_API_ISSUER`.
-- **Secrets:** optional `MACOS_PROVISIONING_PROFILE` (base64 Developer ID profile) and `MACOS_PREVIEW_PROVISIONING_PROFILE` for PR previews. Local packaging reads a profile path from `SUPATERM_MACOS_PROVISIONING_PROFILE`. Check an installed build with `codesign -d --entitlements :- <app-path>`.
+- **Secrets:** Trusted builds require `MACOS_PROVISIONING_PROFILE` (base64 Developer ID profile). PR previews use the optional `MACOS_PREVIEW_PROVISIONING_PROFILE`. Local packaging reads a profile path from `SUPATERM_MACOS_PROVISIONING_PROFILE`. Check an installed build with `codesign -d --entitlements :- <app-path>`.
   - The browser enables device-bound Touch ID when the profile grants `<TEAM_ID>.com.supaterm.desktop.webauthn` in `keychain-access-groups`. Builds from the original team leave it off, because those passkeys cannot follow a change of team.
   - The profile must grant `group.com.supaterm.desktop.credentials` for the [shared key](#preserve-the-macos-update-bridge).
   - Supaterm registers as a web browser on macOS. [TN3155](https://developer.apple.com/documentation/technotes/tn3155-debugging-universal-links) excludes registered browsers from `applinks`, even when the profile grants Associated Domains and the site is approved. Verify [thread links](../user/outside-agents.md#thread-links) through the default browser. Keep both teams' app IDs and the Android signing fingerprint in the [link Worker](../../apps/web/cloudflare/router.ts) up to date for mobile links.

@@ -13,9 +13,7 @@ import * as DesktopEnvironment from "../app/DesktopEnvironment.ts";
 const decodePackageMetadata = Schema.decodeEffect(
   Schema.fromJsonString(
     Schema.Struct({
-      supatermSharedKey: Schema.optional(
-        Schema.Struct({ accessGroup: Schema.String, keepElectronCopy: Schema.Boolean }),
-      ),
+      supatermSharedKey: Schema.optional(Schema.Struct({ accessGroup: Schema.String })),
     }),
   ),
 );
@@ -41,8 +39,6 @@ class MacSharedKeyUnavailableError extends Schema.TaggedError<MacSharedKeyUnavai
 export class MacSharedKey extends Context.Service<
   MacSharedKey,
   {
-    /** Whether builds without this key may still need a copy encrypted by Electron. */
-    readonly keepElectronCopy: boolean;
     readonly encryptString: (value: string) => Effect.Effect<Option.Option<Uint8Array>>;
     readonly decryptString: (value: Uint8Array) => Effect.Effect<Option.Option<string>>;
   }
@@ -119,7 +115,6 @@ const make = Effect.gen(function* () {
   );
 
   return MacSharedKey.of({
-    keepElectronCopy: metadata?.keepElectronCopy ?? true,
     encryptString: Effect.fn("MacSharedKey.encryptString")(function* (value) {
       return Option.flatMap(
         yield* key,

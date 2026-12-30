@@ -43,10 +43,9 @@ function layerSafeStorageFor(available: boolean, key: Ref.Ref<string> | null = n
   } satisfies ElectronSafeStorage.ElectronSafeStorage["Service"]);
 }
 
-function layerSharedKeyFor(key: Uint8Array | null, keepElectronCopy: boolean) {
+function layerSharedKeyFor(key: Uint8Array | null) {
   const current = Option.fromNullishOr(key);
   return Layer.succeed(MacSharedKey.MacSharedKey, {
-    keepElectronCopy,
     encryptString: (value) =>
       Effect.succeed(Option.map(current, (bytes) => MacSharedKey.encryptWithKey(bytes, value))),
     decryptString: (value) =>
@@ -72,7 +71,7 @@ function layerFor(
   encryptionAvailable = true,
   key: Ref.Ref<string> | null = null,
   fileSystemLayer: Layer.Layer<FileSystem.FileSystem> = NodeServices.layer,
-  layerSharedKey = layerSharedKeyFor(null, true),
+  layerSharedKey = layerSharedKeyFor(null),
   layerSafeStorage = layerSafeStorageFor(encryptionAvailable, key),
 ) {
   const layerEnvironment = DesktopEnvironment.layer({
@@ -234,7 +233,7 @@ describe("DesktopConnectionCatalogStore", () => {
             true,
             electronKey,
             NodeServices.layer,
-            layerSharedKeyFor(sharedKey ?? null, true),
+            layerSharedKeyFor(sharedKey ?? null),
           ),
         ),
       );
@@ -246,7 +245,7 @@ describe("DesktopConnectionCatalogStore", () => {
             true,
             null,
             NodeServices.layer,
-            layerSharedKeyFor(sharedKey, false),
+            layerSharedKeyFor(sharedKey),
             safeStorage,
           ),
         ),
@@ -272,13 +271,10 @@ describe("DesktopConnectionCatalogStore", () => {
       assert.deepStrictEqual(yield* bridge.get, Option.some(connectionsA));
       assert.deepStrictEqual(yield* newTeam.get, Option.some(connectionsA));
 
-      assert.isTrue(yield* bridge.set(connectionsB));
-      assert.deepStrictEqual(yield* released.get, Option.some(connectionsB));
-
-      assert.isTrue(yield* newTeam.set(connectionsA));
-      assert.deepStrictEqual(yield* newTeam.get, Option.some(connectionsA));
-      assert.deepStrictEqual(yield* bridge.get, Option.some(connectionsA));
-      assert.deepStrictEqual(yield* released.get, Option.some(connectionsB));
+      assert.isTrue(yield* newTeam.set(connectionsB));
+      assert.deepStrictEqual(yield* newTeam.get, Option.some(connectionsB));
+      assert.deepStrictEqual(yield* bridge.get, Option.some(connectionsB));
+      assert.deepStrictEqual(yield* released.get, Option.some(connectionsA));
     }).pipe(Effect.provide(NodeServices.layer)),
   );
 
@@ -320,7 +316,7 @@ describe("DesktopConnectionCatalogStore", () => {
             true,
             null,
             NodeServices.layer,
-            layerSharedKeyFor(null, true),
+            layerSharedKeyFor(null),
             Layer.succeed(ElectronSafeStorage.ElectronSafeStorage, {
               ...storage,
               isEncryptionAvailable: Ref.get(available),

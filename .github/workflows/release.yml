@@ -835,7 +835,7 @@ jobs:
       # Older Mac apps install only builds signed by the original team and read `<channel>-mac.yml`,
       # so it keeps describing the last of those. See docs/operations/03_release.md.
       - name: Keep older Mac apps on the last build they accept
-        if: needs.preflight.outputs.release_channel != 'preview' && needs.preflight.outputs.macos_team_id == '48P5P2982K'
+        if: needs.preflight.outputs.release_channel != 'preview'
         shell: bash
         working-directory: release-assets
         env:

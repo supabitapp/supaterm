@@ -38,6 +38,10 @@ verify_native_files() {
     done
 }
 
+has_credentials_group() {
+  jq -e 'any(."com.apple.security.application-groups"[]?; . == "group.com.supaterm.desktop.credentials")' >/dev/null
+}
+
 verify_app() {
   local root=$1
   local apps=("$root"/*.app)
@@ -50,6 +54,20 @@ verify_app() {
     echo "The app does not carry .github/macos-designated-requirement.txt." >&2
     return 1
   }
+  if [[ "${SUPATERM_DESKTOP_UNTRUSTED_BUNDLE:-}" == false ]]; then
+    if ! security cms -D -i "${apps[0]}/Contents/embedded.provisionprofile" |
+      plutil -extract Entitlements json -o - -- - |
+      has_credentials_group; then
+      echo "The embedded profile must grant the saved connections group." >&2
+      return 1
+    fi
+    if ! codesign -d --entitlements - --xml "${apps[0]}" |
+      plutil -convert json -o - -- - |
+      has_credentials_group; then
+      echo "The signed app must carry the saved connections group." >&2
+      return 1
+    fi
+  fi
   verify_native_files "${apps[0]}"
 }
 

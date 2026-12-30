@@ -431,10 +431,9 @@ export const make = Effect.gen(function* () {
     }).pipe(access.withPermits(1), Effect.withSpan("desktop.connectionCatalogStore.get")),
     set: Effect.fn("desktop.connectionCatalogStore.set")(function* (catalog) {
       const shared = yield* sharedKey.encryptString(catalog);
-      const electron =
-        Option.isNone(shared) || sharedKey.keepElectronCopy
-          ? yield* encryptWithElectron(catalog)
-          : Option.none<Uint8Array>();
+      const electron = Option.isNone(shared)
+        ? yield* encryptWithElectron(catalog)
+        : Option.none<Uint8Array>();
       if (Option.isNone(shared) && Option.isNone(electron)) {
         return false;
       }
