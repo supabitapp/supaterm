@@ -108,7 +108,6 @@ export function connectionRouteStatus(
   route: ConnectionRoute,
   input: {
     readonly enabled: boolean;
-    readonly connected: boolean;
     readonly active: ConnectionRoute | null;
     readonly refusedRouteIds: ReadonlyArray<string>;
   },
@@ -122,7 +121,7 @@ export function connectionRouteStatus(
   if (input.refusedRouteIds.includes(id)) {
     return { text: resolve(msg("Sign-in refused")), tone: "danger" };
   }
-  if (input.connected) {
+  if (input.active !== null) {
     return { text: resolve(msg({ context: "a route that can be used" })`Ready`), tone: "muted" };
   }
   return null;

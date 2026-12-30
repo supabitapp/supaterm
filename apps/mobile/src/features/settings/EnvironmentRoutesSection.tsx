@@ -172,7 +172,6 @@ export function RouteRow(props: {
     route,
     {
       enabled: presentation.entry.enabled && usable,
-      connected: props.active !== null,
       active: props.active,
       refusedRouteIds: presentation.refusedRouteIds,
     },

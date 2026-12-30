@@ -104,6 +104,14 @@ export function SettingsEnvironmentDiagnosisRouteScreen({ route }: EnvironmentPr
   );
 }
 
+const HOP_ICONS = {
+  ok: "checkmark.circle",
+  unchecked: "minus",
+  failed: "xmark.circle",
+  offline: "icloud.slash",
+  unreachable: "icloud.slash",
+} as const;
+
 function Diagnosis({ presentation }: { readonly presentation: EnvironmentPresentation }) {
   const gt = useGT();
   const m = useMessages();
@@ -118,17 +126,6 @@ function Diagnosis({ presentation }: { readonly presentation: EnvironmentPresent
       </Text>
     );
   }
-  const hopStatus = {
-    ok: { icon: "checkmark.circle", detail: gt({ context: "a connection step" })`Works` },
-    unchecked: { icon: "minus", detail: gt`Not checked` },
-    failed: {
-      icon: "xmark.circle",
-      detail: gt({ context: "a connection step" })`Failed`,
-      detailTone: "danger",
-    },
-    offline: { icon: "icloud.slash", detail: gt({ context: "connection status" })`Offline` },
-    unreachable: { icon: "icloud.slash", detail: gt`Unreachable` },
-  } as const;
   return (
     <>
       <Text
@@ -138,15 +135,15 @@ function Diagnosis({ presentation }: { readonly presentation: EnvironmentPresent
         {diagnosis.headline}
       </Text>
       <SettingsSection separated separatorInset="text">
-        {diagnosis.hops.map(({ hop, label, result }) => {
-          const status =
-            result === "failed" && !diagnosis.isError
-              ? hop === "device"
-                ? "offline"
-                : "unreachable"
-              : result;
-          return <ListRowLayout key={hop} label={label} {...hopStatus[status]} />;
-        })}
+        {diagnosis.hops.map(({ hop, label, result, detail }) => (
+          <ListRowLayout
+            key={hop}
+            label={label}
+            icon={HOP_ICONS[result]}
+            detail={detail}
+            detailTone={diagnosis.isError && result === "failed" ? "danger" : "muted"}
+          />
+        ))}
       </SettingsSection>
       <View className="gap-3 px-2">
         <Text accessibilityRole="header" textRole="headline" className="font-supaterm-medium">

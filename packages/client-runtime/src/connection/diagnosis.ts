@@ -10,12 +10,13 @@ import { isDeviceOffline, presentConnectionState } from "./presentation.ts";
 import { mSource, msg } from "gt-i18n";
 import type { M } from "gt-i18n";
 
-export type ConnectionHopResult = "ok" | "failed" | "unchecked";
+export type ConnectionHopResult = "ok" | "failed" | "unchecked" | "offline" | "unreachable";
 
 export interface ConnectionDiagnosisHop {
   readonly hop: ConnectionHop;
   readonly label: string;
   readonly result: ConnectionHopResult;
+  readonly detail: string;
 }
 
 export interface ConnectionDiagnosis {
@@ -95,6 +96,7 @@ function headline(
     case "tunnel":
       return resolve(msg`The relay connection to ${{ host }} was interrupted`);
     case "server":
+      if (failure?.reason === "remote-unavailable") return resolve(msg("Can't connect"));
       if (failure?.reason === "permission") {
         return resolve(msg`This device does not have permission to access ${{ host }}`);
       }
@@ -196,6 +198,30 @@ function hopLabel(hop: ConnectionHop, host: string, resolve: M): string {
   }
 }
 
+const HOP_DETAIL = {
+  ok: msg({ context: "a connection step" })`Works`,
+  failed: msg({ context: "a connection step" })`Failed`,
+  unchecked: msg("Not checked"),
+  offline: msg({ context: "connection status" })`Offline`,
+  unreachable: msg("Unreachable"),
+} as const;
+
+function interruptedHopResult(
+  located: Located,
+  failure: ConnectionAttemptError | null,
+): ConnectionHopResult {
+  if (located.cause === "offline" || located.cause === "host-offline") return "offline";
+  switch (failure?.reason) {
+    case "network":
+    case "timeout":
+    case "transport":
+    case "endpoint-unavailable":
+      return "unreachable";
+    default:
+      return "failed";
+  }
+}
+
 export function presentConnectionDiagnosis(
   input: ConnectionDiagnosisInput,
   resolve: M = mSource,
@@ -209,16 +235,20 @@ export function presentConnectionDiagnosis(
   const order: ReadonlyArray<ConnectionHop> = HOP_ORDER[relayPath ? "relay" : "direct"];
   const failedIndex = order.indexOf(located.hop);
   const unlocatedRelayFailure = relayPath && located.hop === "tunnel" && located.cause === null;
-  const hops = order.map((hop, index): ConnectionDiagnosisHop => ({
-    hop,
-    label: hopLabel(hop, host, resolve),
-    result:
+  const hops = order.map((hop, index): ConnectionDiagnosisHop => {
+    const result =
       index === failedIndex
-        ? "failed"
+        ? interruptedHopResult(located, failure)
         : index < failedIndex && !(unlocatedRelayFailure && hop === "relay")
           ? "ok"
-          : "unchecked",
-  }));
+          : "unchecked";
+    return {
+      hop,
+      label: hopLabel(hop, host, resolve),
+      result,
+      detail: resolve(HOP_DETAIL[result]),
+    };
+  });
   const facts: Array<readonly [string, string]> = [];
   const add = (label: string, value: string | number | null | undefined) => {
     if (value !== null && value !== undefined && value !== "") facts.push([label, String(value)]);
@@ -248,7 +278,13 @@ export function presentConnectionDiagnosis(
   };
 }
 
-const HOP_MARK = { ok: "ok", failed: "FAILED", unchecked: "not checked" } as const;
+const HOP_MARK = {
+  ok: "ok",
+  failed: "FAILED",
+  unchecked: "not checked",
+  offline: "offline",
+  unreachable: "unreachable",
+} as const;
 
 export function connectionDiagnosisText(hostLabel: string, diagnosis: ConnectionDiagnosis): string {
   return [
