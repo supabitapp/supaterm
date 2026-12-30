@@ -117,7 +117,7 @@ function Name({ presentation, access, saving, onSubmitName }: HeaderProps) {
         accessibilityLabel={access.canRename ? gt`Rename ${{ environment: label }}` : label}
         disabled={renaming || !access.canRename}
         onPress={() => startRenaming(environmentId)}
-        className="mx-4 min-h-[46px] justify-center px-3 active:opacity-70"
+        className="mx-4 min-h-12 justify-center px-3 active:opacity-70"
       >
         <Text
           className={cn(NAME_CLASS_NAME, renaming && "opacity-0")}

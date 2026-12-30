@@ -1,15 +1,25 @@
 import { EnvironmentId } from "@supaterm/contracts/baseSchemas";
-import { ORCHESTRATION_PROTOCOL_VERSION } from "@supaterm/contracts/environment";
+import {
+  type ExecutionEnvironmentCapabilities,
+  ORCHESTRATION_PROTOCOL_VERSION,
+} from "@supaterm/contracts/environment";
 import { describe, expect, it } from "vite-plus/test";
 
-import { updateServers, updateServersResultText, type UpdatableMachine } from "./updateServers.ts";
+import {
+  serverUpdatesKey,
+  updateServers,
+  updateServersResultText,
+  type UpdatableMachine,
+} from "./updateServers.ts";
 
 function machine(
   id: string,
   serverVersion: string,
-  overrides: Partial<UpdatableMachine> & { readonly selfUpdate?: "boot-service" | null } = {},
+  overrides: Partial<UpdatableMachine> & {
+    readonly capabilities?: ExecutionEnvironmentCapabilities;
+  } = {},
 ): UpdatableMachine {
-  const { selfUpdate = "boot-service", ...rest } = overrides;
+  const { capabilities = { serverSelfUpdate: "boot-service" }, ...rest } = overrides;
   const environmentId = EnvironmentId.make(id);
   return {
     environmentId,
@@ -21,7 +31,7 @@ function machine(
         platform: { os: "linux", arch: "x64" },
         orchestrationProtocolVersion: ORCHESTRATION_PROTOCOL_VERSION,
         serverVersion,
-        capabilities: selfUpdate === null ? {} : { serverSelfUpdate: selfUpdate },
+        capabilities,
       },
     },
     connected: true,
@@ -32,6 +42,15 @@ function machine(
 }
 
 describe("updateServers", () => {
+  it("refreshes the update offer when a machine changes capabilities at the same version", () => {
+    const key = (capabilities: ExecutionEnvironmentCapabilities) =>
+      serverUpdatesKey([machine("local", "2.0.0", { capabilities })]);
+    expect(key({})).not.toBe(key({ serverSelfUpdate: "boot-service" }));
+    expect(key({ serverSelfUpdate: "desktop-managed" })).not.toBe(
+      key({ serverSelfUpdate: "desktop-managed", desktopAppUpdate: true }),
+    );
+  });
+
   it("moves each server along its own channel and reports the ones it could not update", async () => {
     const newest: Record<string, string | null> = {
       "2.0.0": "2.1.0",
@@ -45,7 +64,7 @@ describe("updateServers", () => {
         machine("nightly", "2.2.0-nightly.20261201.1"),
         machine("current", "2.1.0"),
         machine("offline", "2.0.0", { connected: false }),
-        machine("manual", "2.0.0", { selfUpdate: null }),
+        machine("manual", "2.0.0", { capabilities: {} }),
         machine("viewer", "2.0.0", { canMaintain: false }),
         machine("fails", "2.0.0"),
         machine("raced", "2.0.0"),

@@ -155,6 +155,8 @@ export const serverUpdatesKey = (machines: ReadonlyArray<UpdatableMachine>): str
             [
               environmentId,
               serverConfig.environment.serverVersion,
+              serverConfig.environment.capabilities.serverSelfUpdate,
+              serverConfig.environment.capabilities.desktopAppUpdate,
               canMaintain,
               updateState.status === "running",
               serverConfig.refusedUpdates ?? null,
