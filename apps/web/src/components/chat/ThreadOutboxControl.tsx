@@ -145,6 +145,9 @@ export function ThreadOutboxControl({
     >
       <ol ref={outboxListRef} className="flex w-full flex-col items-end gap-2">
         {exits.items.map((entry) => {
+          const attachmentNames = entry.payload.localAttachments
+            .map((file) => file.name)
+            .join(", ");
           const isEditing = props.editingMessageId === entry.id;
           const deliveryError = webThreadOutbox.isSending(entry.id)
             ? slow && entry.id === actionable[0]?.id
@@ -182,14 +185,16 @@ export function ThreadOutboxControl({
                           (reference) => reference.label,
                         ) || gt`Attachment`}
                   </span>
-                  {entry.payload.localAttachments.length > 0 ? (
+                  {attachmentNames ? (
                     <span dir="auto" className="block truncate text-muted-foreground">
-                      {entry.payload.localAttachments
-                        .map((attachment) => attachment.name)
-                        .join(", ")}
+                      {attachmentNames}
                     </span>
                   ) : null}
                 </div>
+              ) : entry.status === "failed" && attachmentNames ? (
+                <span dir="auto" className="max-w-full truncate text-xs text-muted-foreground">
+                  {attachmentNames}
+                </span>
               ) : null}
               {deliveryError ? (
                 <p className="text-xs text-muted-foreground">{deliveryError}</p>
