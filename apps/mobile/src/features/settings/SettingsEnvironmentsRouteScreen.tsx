@@ -33,16 +33,14 @@ export function SettingsEnvironmentsRouteScreen() {
 
   const [refreshing, setRefreshing] = useState(false);
   const refreshPendingRef = useRef(false);
-  const refresh = async () => {
+  const refresh = () => {
     if (refreshPendingRef.current) return;
     refreshPendingRef.current = true;
     setRefreshing(true);
-    try {
-      await refreshServerUpdates();
-    } finally {
+    return refreshServerUpdates().finally(() => {
       refreshPendingRef.current = false;
       setRefreshing(false);
-    }
+    });
   };
   const openSwipe = useOpenSwipe();
   const { swipeEnabled, scrollGateHandlers } = useSwipeableScrollGate({

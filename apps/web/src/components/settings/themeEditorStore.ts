@@ -34,7 +34,10 @@ export const useThemeEditorStore = create<ThemeEditorStore>((set) => ({
       session: {
         ...session,
         id: ++nextSessionId,
-        opener: document.activeElement instanceof HTMLElement ? document.activeElement : null,
+        opener:
+          typeof document !== "undefined" && document.activeElement instanceof HTMLElement
+            ? document.activeElement
+            : null,
       },
     }),
   closeThemeEditor: () => set({ session: null }),

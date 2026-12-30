@@ -2010,7 +2010,12 @@ it.layer(testLayer)("OpenCode2 adapter", (it) => {
         thread
           .currentProviderThread()
           .pendingBackgroundTasks?.map(({ taskId, parentTaskId }) => ({ taskId, parentTaskId })),
-        [{ taskId: `${MIDDLE}:call-deep`, parentTaskId: "call-middle" }],
+        [
+          {
+            taskId: `${MIDDLE}:turn:1:tool:call-deep`,
+            parentTaskId: `attempt:${threadId}:1:call-middle`,
+          },
+        ],
       );
       assert.isTrue(
         yield* session.hasPendingBackgroundWorkForThread!(thread.currentProviderThread()),
