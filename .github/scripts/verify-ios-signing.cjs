@@ -3,10 +3,10 @@ const { createHash } = require("node:crypto");
 const { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } = require("node:fs");
 const { tmpdir } = require("node:os");
 const { join } = require("node:path");
-const { resolveVerificationTeamId } = require("./apple-team.cjs");
+const { resolveAppleTeamId } = require("./apple-team.cjs");
 
 const [ipa, bundleId, report] = process.argv.slice(2);
-const iosTeamId = resolveVerificationTeamId(process.env.IOS_SIGNING_TEAM_ID);
+const iosTeamId = resolveAppleTeamId(process.env.IOS_SIGNING_TEAM_ID);
 const run = (command, args, input) => execFileSync(command, args, { encoding: "utf8", input });
 const plist = (path, key, input) =>
   run("plutil", ["-extract", key, "raw", "-o", "-", "--", path], input).trim();

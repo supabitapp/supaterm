@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-team=$(node -p 'require("./.github/scripts/apple-team.cjs").resolveVerificationTeamId(process.env.MACOS_SIGNING_TEAM_ID)')
+team=$(node -p 'require("./.github/scripts/apple-team.cjs").resolveAppleTeamId(process.env.MACOS_SIGNING_TEAM_ID)')
 developer_id="=anchor apple generic and certificate 1[field.1.2.840.113635.100.6.2.6] exists and certificate leaf[field.1.2.840.113635.100.6.1.13] exists"
 release_signer="certificate leaf[subject.OU] = \"$team\""
 
