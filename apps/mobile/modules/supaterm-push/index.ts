@@ -8,6 +8,9 @@ type AlertRoute = { environmentId: string; threadId: string; visible: boolean };
 
 interface MobilePush extends NativeModule<PushEvents> {
   addListener<K extends keyof PushEvents>(event: K, listener: PushEvents[K]): { remove(): void };
+  configurePushDiagnostics?(enabled: boolean): Promise<void>;
+  clearPushDiagnostics?(): Promise<void>;
+  pushDiagnostics?(): Promise<readonly { at: number; reason: string }[]>;
   setActivityPreview?(id: string, preview: string | null): Promise<void>;
   startActivity(
     id: string,

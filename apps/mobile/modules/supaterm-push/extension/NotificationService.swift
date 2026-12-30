@@ -2,9 +2,22 @@ import UserNotifications
 
 final class NotificationService: UNNotificationServiceExtension {
   override func didReceive(_ request: UNNotificationRequest, withContentHandler complete: @escaping (UNNotificationContent) -> Void) {
-    guard let push = PushEnvelope(request.content.userInfo),
-          let label = push.metadata[push.alert.kind],
-          let content = request.content.mutableCopy() as? UNMutableNotificationContent else { return complete(request.content) }
+    do {
+      complete(try render(request.content))
+    } catch {
+      PushDiagnostics.record(error as? PushFailure ?? .content)
+      complete(request.content)
+    }
+  }
+
+  override func serviceExtensionTimeWillExpire() {
+    PushDiagnostics.record(.timeout)
+  }
+
+  private func render(_ original: UNNotificationContent) throws -> UNNotificationContent {
+    let push = try PushEnvelope(opening: original.userInfo)
+    guard let label = push.metadata[push.alert.kind] else { throw PushFailure.label }
+    guard let content = original.mutableCopy() as? UNMutableNotificationContent else { throw PushFailure.content }
     let alert = push.alert
     if let environment = push.metadata["environmentId"] {
       let thread = alert.kind == "batch" ? nil : alert.threadId
@@ -20,6 +33,6 @@ final class NotificationService: UNNotificationServiceExtension {
       content.title = alert.thread ?? "Supaterm"
       content.body = [label, alert.project, alert.model].compactMap { $0 }.joined(separator: " · ")
     }
-    complete(content)
+    return content
   }
 }

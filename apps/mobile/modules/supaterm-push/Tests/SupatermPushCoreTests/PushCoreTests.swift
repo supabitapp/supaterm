@@ -43,6 +43,12 @@ final class PushCoreTests: XCTestCase {
     XCTAssertNil(open(valid, purpose: .activity("card")))
     let old = try envelope(expiresAt: 1)
     XCTAssertNil(open(old))
+    XCTAssertThrowsError(try PushEnvelope(opening: old) { _ in recipient }) {
+      XCTAssertEqual($0 as? PushFailure, .expired)
+    }
+    XCTAssertThrowsError(try PushEnvelope(opening: valid) { _ in throw PushFailure.missingKey }) {
+      XCTAssertEqual($0 as? PushFailure, .missingKey)
+    }
     XCTAssertEqual(open(old, purpose: .tap)?.alert.thread, "Private")
     let now = Int(Date().timeIntervalSince1970)
     let aged = try envelope(expiresAt: now + 120, kind: "update", prefix: "supaterm-live-v2:card:", encryptionKey: cardKey,
@@ -60,6 +66,9 @@ final class PushCoreTests: XCTestCase {
     XCTAssertNil(open(clear))
     XCTAssertNil(open(valid, purpose: .clear))
     valid["eventId"] = Data(repeating: 2, count: 32).pushEncoded
+    XCTAssertThrowsError(try PushEnvelope(opening: valid) { _ in recipient }) {
+      XCTAssertEqual($0 as? PushFailure, .authentication)
+    }
     XCTAssertNil(open(valid))
     XCTAssertNil(open(valid, purpose: .tap))
   }

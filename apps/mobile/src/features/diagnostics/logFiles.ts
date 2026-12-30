@@ -1,3 +1,4 @@
+import push from "@supaterm/mobile-push";
 import * as Application from "expo-application";
 import { Directory, File, Paths } from "expo-file-system";
 import { shareAsync } from "expo-sharing";
@@ -109,6 +110,7 @@ export function writeLogs(records: readonly LogRecord[]) {
 
 export function clearLogs() {
   return serialized(async () => {
+    await push?.clearPushDiagnostics?.().catch(() => {});
     if (folder.exists) folder.delete();
     if (exportsFolder.exists) exportsFolder.delete();
     active = undefined;
@@ -119,7 +121,8 @@ export function clearLogs() {
 export async function exportLogs(settings: LogSettings) {
   const report = await serialized(async () => {
     const files = prune(Date.now());
-    if (!files.length) return undefined;
+    const fallbacks = (await push?.pushDiagnostics?.().catch(() => [])) ?? [];
+    if (!files.length && !fallbacks.length) return undefined;
     if (exportsFolder.exists) exportsFolder.delete();
     exportsFolder.create({ intermediates: true });
     const report = new File(exportsFolder, `Supaterm-logs-${Date.now()}.txt`);
@@ -133,6 +136,12 @@ export async function exportLogs(settings: LogSettings) {
     };
     await report.write(`Supaterm diagnostic logs ${JSON.stringify(context)}\n`);
     for (const file of files) await report.write(await file.text(), { append: true });
+    for (const { at, reason } of fallbacks) {
+      await report.write(
+        `${new Date(at).toISOString()} WARN push.fallback ${JSON.stringify({ reason })}\n`,
+        { append: true },
+      );
+    }
     exportExpiresAt = expiresAt;
     return report;
   });

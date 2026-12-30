@@ -1,3 +1,4 @@
+import push from "@supaterm/mobile-push";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Application from "expo-application";
 import Constants from "expo-constants";
@@ -97,6 +98,7 @@ export function installDiagnosticLogging() {
       if (current?.enabled === next.enabled && current.level === next.level) return;
       const previous = current;
       current = next;
+      void push?.configurePushDiagnostics?.(next.enabled && next.level !== "error").catch(() => {});
       if (!next.enabled) {
         session?.stop();
         session = undefined;
