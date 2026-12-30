@@ -1968,12 +1968,10 @@ export const layer: Layer.Layer<
         // buffers, session subagents) must not pin this root subscription.
         const threadHasPendingBackgroundWork = Effect.gen(function* () {
           // The live probe reads adapter state, which can be ahead of the events consumed here.
+          if (rootSnapshotPendingWork) return true;
           const providerThread = yield* Ref.get(latestProviderThread);
-          if (rootSnapshotPendingWork || (providerThread.pendingBackgroundTasks?.length ?? 0) > 0) {
-            return true;
-          }
           if (input.session.hasPendingBackgroundWorkForThread === undefined) {
-            return false;
+            return (providerThread.pendingBackgroundTasks?.length ?? 0) > 0;
           }
           return yield* input.session
             .hasPendingBackgroundWorkForThread(providerThread)
@@ -2479,7 +2477,9 @@ export const layer: Layer.Layer<
           if (event.type === "provider_thread.updated") {
             if (event.providerThread.id === input.providerThread.id && storedEventCount > 0) {
               yield* Ref.set(latestProviderThread, event.providerThread);
-              rootSnapshotPendingWork = event.pendingBackgroundWork === true;
+              rootSnapshotPendingWork =
+                event.pendingBackgroundWork === true ||
+                (event.providerThread.pendingBackgroundTasks?.length ?? 0) > 0;
             } else if (event.providerThread.id !== input.providerThread.id) {
               if (event.pendingBackgroundWork === true) {
                 childSnapshotPendingWork.add(event.providerThread.id);
