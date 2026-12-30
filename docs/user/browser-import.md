@@ -20,6 +20,8 @@ This is a one-time copy. Later login changes stay separate, and some sites may s
 
 If you granted Full Disk Access to Supaterm before 27.1.1, imports can stop working after the 27.1.8 update even when the switch is on. Turning it off and back on or reopening the app won't restore access.
 
+Wait until no local agent or terminal in the desktop app needs access to protected folders.
+
 1. Open **System Settings → Privacy & Security → Full Disk Access**.
 2. Select **Supaterm**, click **−**, and confirm removal.
 3. Click **+**, choose **Supaterm** in Applications, and allow access.
