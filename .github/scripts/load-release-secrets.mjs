@@ -19,14 +19,12 @@ if (!names || !process.env.GITHUB_ENV || !process.env.OP_SERVICE_ACCOUNT_TOKEN) 
   throw new Error("A release profile, GITHUB_ENV, and OP_SERVICE_ACCOUNT_TOKEN are required.");
 }
 
-const defaultTeamId = resolveAppleTeamId();
-const teamId =
+const fnoxProfile =
   profile === "apple"
-    ? resolveAppleTeamId(process.env.MACOS_SIGNING_TEAM_ID)
+    ? `${profile}-${resolveAppleTeamId(process.env.MACOS_SIGNING_TEAM_ID)}`
     : profile === "app-store"
-      ? resolveAppleTeamId(process.env.IOS_SIGNING_TEAM_ID)
-      : defaultTeamId;
-const fnoxProfile = teamId === defaultTeamId ? profile : `${profile}-${teamId}`;
+      ? `${profile}-${resolveAppleTeamId(process.env.IOS_SIGNING_TEAM_ID)}`
+      : profile;
 let secrets;
 try {
   secrets = JSON.parse(

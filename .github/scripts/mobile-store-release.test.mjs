@@ -1,22 +1,28 @@
 import * as NodeAssert from "node:assert/strict";
 import * as NodeTest from "node:test";
+import { SIGNING_TEAM_ID } from "./apple-team.cjs";
 import {
   androidManifestIdentity,
   selectReviewBuilds,
   validateStoreBuild,
 } from "./mobile-store-release.mjs";
 
+process.env.IOS_SIGNING_TEAM_ID = SIGNING_TEAM_ID;
 const sha = "a".repeat(40);
-const ios = {
-  schema: 1,
+const storeBuild = {
   sha,
-  platform: "ios",
   version: "26.0.10",
-  buildNumber: "10",
   identifier: "com.supaterm.mobile",
   projectFullName: "@supabitapp/supaterm",
 };
-const android = { ...ios, platform: "android", versionCode: 25 };
+const ios = {
+  ...storeBuild,
+  schema: 2,
+  platform: "ios",
+  iosTeamId: SIGNING_TEAM_ID,
+  buildNumber: "10",
+};
+const android = { ...storeBuild, schema: 1, platform: "android", versionCode: 25 };
 
 NodeTest.test("reads the exact signed Android version and package", () => {
   NodeAssert.deepEqual(

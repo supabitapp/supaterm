@@ -14,7 +14,6 @@ import {
 
 const SITE_URL = "https://supaterm.com/";
 const ANDROID_PACKAGE = "com.supaterm.mobile";
-// Either team may sign a release (docs/operations/03_release.md), so the apps of both are named.
 const APPLE_TEAMS = ["9ZLSJ2GN2B", "48P5P2982K"];
 const APPLE_BUNDLES = ["com.supaterm.mobile", "com.supaterm.desktop"];
 // Play App Signing's certificate, which signs what phones install, not the upload key.
