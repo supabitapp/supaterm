@@ -66,15 +66,12 @@ permissions:
 
 env:
   IOS_SIGNING_TEAM_ID: ${{ vars.IOS_SIGNING_TEAM_ID }}
-  IOS_MANUAL_RELEASE: ${{ inputs.manual_release || vars.IOS_RELEASE_MODE == 'manual' }}
+  IOS_MANUAL_RELEASE: ${{ inputs.manual_release || false }}
   REPLACE_WITHDRAWN_IOS: ${{ inputs.replace_withdrawn_ios }}
 
 jobs:
   prepare:
-    if: >-
-      github.repository == 'supabitapp/supaterm' && github.ref == 'refs/heads/main' &&
-      (inputs.platform == 'android' || vars.IOS_RELEASE_MODE == '' ||
-      (inputs.build_run_id != format('{0}', github.run_id) && vars.IOS_RELEASE_MODE == 'manual'))
+    if: github.repository == 'supabitapp/supaterm' && github.ref == 'refs/heads/main'
     runs-on: depot-ubuntu-24.04
     timeout-minutes: 10
     outputs:

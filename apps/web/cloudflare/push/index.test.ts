@@ -200,8 +200,9 @@ it("evicts a rejected FCM bearer and retries with the replacement", async () => 
 });
 
 it("retires APNs tokens only when Apple rejects the token itself", async () => {
-  const { call, enroll, outbound, issuer } = fixture();
+  const { call, enroll, outbound, issuer } = fixture({ APNS_PORT: "2197" });
   const { event } = await enroll();
+  expect(new URL(outbound.mock.lastCall![0]).host).toBe("api.sandbox.push.apple.com:2197");
   outbound.mockResolvedValueOnce(Response.json({ reason: "PayloadTooLarge" }, { status: 400 }));
   expect((await call("send", event, sender)).status).toBe(400);
   outbound.mockResolvedValueOnce(
@@ -213,17 +214,6 @@ it("retires APNs tokens only when Apple rejects the token itself", async () => {
   outbound.mockResolvedValueOnce(Response.json({ reason: "BadDeviceToken" }, { status: 400 }));
   expect((await call("send", { ...event, eventId: "p".repeat(43) }, sender)).status).toBe(410);
   expect((await call("send", { ...event, eventId: "m".repeat(43) }, sender)).status).toBe(403);
-});
-
-it("keeps phones and separate connections while the app changes Apple teams", async () => {
-  const { call, enroll, outbound } = fixture({ APNS_PORT: "2197", APNS_HANDOVER: "1" });
-  const { event } = await enroll();
-  outbound.mockResolvedValueOnce(Response.json({ reason: "BadDeviceToken" }, { status: 400 }));
-  expect((await call("send", event, sender)).status).toBe(503);
-  outbound.mockResolvedValueOnce(Response.json({ reason: "Unregistered" }, { status: 410 }));
-  expect((await call("send", event, sender)).status).toBe(503);
-  expect((await call("send", event, sender)).status).toBe(204);
-  expect(new URL(outbound.mock.lastCall![0]).host).toBe("api.sandbox.push.apple.com:2197");
 });
 
 it("ignores late invalidation after a device changes owners", async () => {

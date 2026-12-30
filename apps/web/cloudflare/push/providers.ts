@@ -31,7 +31,6 @@ interface Credentials {
 }
 
 export interface ProviderEnv extends Credentials {
-  APNS_HANDOVER?: string;
   TOKENS: { getByName(name: string): { fetch(url: string, init: RequestInit): Promise<Response> } };
 }
 
@@ -338,7 +337,7 @@ export async function prepareDelivery(env: ProviderEnv, device: Device) {
     if (provider.platform === "ios") {
       const reason = (await result.json().catch(() => null))?.reason;
       if (result.status === 410 || (result.status === 400 && apnsRetiredTokens.has(reason)))
-        return env.APNS_HANDOVER ? "retry" : "unregistered";
+        return "unregistered";
       if (result.status === 403 && reason === "ExpiredProviderToken") {
         await evict();
         return "retry";
