@@ -309,23 +309,28 @@ describe("durable thread outbox", () => {
     ]);
   });
 
-  it("cancels a retrying entry only when it has reached nothing yet", async () => {
-    const h = harness();
-    const outbox = h.create({ canCancelAttempted: (entry) => entry.id === "voice" });
-    h.connect();
-    await outbox.enqueueMany([
-      message("voice"),
-      message("typed", "environment:thread", "2026-10-06T00:01:00Z"),
-    ]);
-    h.deliver.mockRejectedValueOnce(new Error("Socket is not connected"));
-    await outbox.drain();
-    expect(outbox.getSnapshot()[0]).toMatchObject({ id: "voice", attempted: true });
-    expect(await h.create().cancel("voice")).toBe(false);
+  it.each([false, true])(
+    "cancels retrying voice with following messages included %s",
+    async (withFollowing) => {
+      const h = harness();
+      const outbox = h.create({ canCancelAttempted: (entry) => entry.id === "voice" });
+      h.connect();
+      await outbox.enqueueMany([
+        message("voice"),
+        message("typed", "environment:thread", "2026-10-06T00:01:00Z"),
+      ]);
+      h.deliver.mockRejectedValueOnce(new Error("Socket is not connected"));
+      await outbox.drain();
+      expect(outbox.getSnapshot()[0]).toMatchObject({ id: "voice", attempted: true });
+      expect(await h.create().cancel("voice")).toBe(false);
 
-    expect(await outbox.cancel("voice")).toBe(true);
-    await outbox.drain();
-    expect(h.delivered.map((entry) => entry.id)).toEqual(["typed"]);
-  });
+      expect(
+        await (withFollowing ? outbox.cancelWithFollowing("voice") : outbox.cancel("voice")),
+      ).toBe(true);
+      await outbox.drain();
+      expect(h.delivered.map((entry) => entry.id)).toEqual(withFollowing ? [] : ["typed"]);
+    },
+  );
 
   it("keeps all drafts unaccepted when an atomic multiple-model submission fails", async () => {
     const h = harness();

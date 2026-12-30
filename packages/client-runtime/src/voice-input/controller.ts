@@ -151,6 +151,7 @@ export type VoiceInputControllerDependencies = {
   readonly deleteRecording: (uri: string) => void;
   /** Keep a recording whose transcription failed so the next start retries it without recording again. */
   readonly retryFailedRecording?: boolean;
+  readonly retryFailedDelivery?: boolean;
   /**
    * Optional cleanup of the transcript before insertion. Returning null skips it for this
    * recording; a failure falls back to the raw transcript.
@@ -734,8 +735,21 @@ export class VoiceInputController {
           if (!uri) throw new Error("The recording has no audio to save.");
           await deliver({ uri, locale: this.transcription?.locale ?? "auto" });
         } catch {
-          if (this.isCurrent(operationToken))
-            this.setError(msg("Could not save this recording."), "retry", "save-failed");
+          if (!this.isCurrent(operationToken)) return;
+          if (
+            uri &&
+            this.dependencies.retryFailedDelivery &&
+            this.transcription &&
+            this.capturedDraft
+          ) {
+            const { locale, transcribe } = this.transcription;
+            this.retryRecording = {
+              uri,
+              ownerKey: this.capturedDraft.ownerKey,
+              transcription: { locale, transcribe },
+            };
+          }
+          this.setError(msg("Could not save this recording."), "retry", "save-failed");
           return;
         }
         if (this.isCurrent(operationToken)) this.setState(IDLE_STATE);

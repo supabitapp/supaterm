@@ -395,11 +395,24 @@ export function useComposerSend(input: ComposerSendInput) {
       annotation: PreviewAnnotationPayload;
       image: ComposerImageAttachment | null;
     },
+    recording?: { draftId: DraftId | null; voice: OutboxVoice },
   ) => {
     e?.preventDefault();
     // What the user pressed send on; declining approvals below takes a round trip, and a
     // redirect must not go out for a draft that changed meanwhile.
     let promptAtSend = promptRef.current;
+    const voice = recording?.voice;
+    if (
+      recording &&
+      (recording.draftId !== draftId ||
+        !isLocalDraftThread ||
+        queuedRunEdit.outbox.isEditing ||
+        queuedRunEdit.isEditing ||
+        activePendingUserInput ||
+        promptAtSend.trim() ||
+        composerRef.current?.getAttachmentTargetKey() !== composerTargetKey(composerDraftTarget))
+    )
+      return;
     if (queuedRunEdit.outbox.isEditing) {
       if (!directAnnotation)
         await queuedRunEdit.outbox.saveEdit({ runtimeMode, sendInFlightRef }, setThreadError);
@@ -711,6 +724,7 @@ export function useComposerSend(input: ComposerSendInput) {
               environmentUnavailable: activeEnvironmentUnavailable,
             }),
           });
+    if (voice && multipleModelSelections !== null) return;
     if (multipleModelBlock === "environment-disconnected") {
       setThreadError(
         activeThread.id,
@@ -885,7 +899,7 @@ export function useComposerSend(input: ComposerSendInput) {
       freshSessionAvailable && multipleModelSelections === null
         ? readFreshSessionArm(routeThreadKey)
         : undefined;
-    if (!hasSendableContent) {
+    if (!hasSendableContent && !voice) {
       if (expiredTerminalContextCount > 0) {
         const toastCopy = buildExpiredTerminalContextToastCopy(
           expiredTerminalContextCount,
@@ -1022,13 +1036,15 @@ export function useComposerSend(input: ComposerSendInput) {
     });
     const messageIdForSend = newMessageId();
     const messageCreatedAt = new Date().toISOString();
-    const outgoingMessageText = formatOutgoingPrompt({
-      provider: ctxSelectedProvider,
-      model: ctxSelectedModel,
-      models: ctxSelectedProviderModels,
-      effort: ctxSelectedPromptEffort,
-      text: messageTextForSend || ATTACHMENT_ONLY_BOOTSTRAP_PROMPT,
-    });
+    const outgoingMessageText = voice
+      ? ""
+      : formatOutgoingPrompt({
+          provider: ctxSelectedProvider,
+          model: ctxSelectedModel,
+          models: ctxSelectedProviderModels,
+          effort: ctxSelectedPromptEffort,
+          text: messageTextForSend || ATTACHMENT_ONLY_BOOTSTRAP_PROMPT,
+        });
     if (
       isCurrentRouteThread() &&
       composerRef.current?.validateProviderInput(outgoingMessageText) === false
@@ -1285,6 +1301,7 @@ export function useComposerSend(input: ComposerSendInput) {
               createdAt: messageCreatedAt,
             },
             localAttachments,
+            ...(voice ? { voice } : {}),
             ...(pendingWorktree ? { pendingWorktree } : {}),
             ...(localCheckoutBranchMismatch
               ? { branch: localCheckoutBranchMismatch.currentBranch }
@@ -1379,11 +1396,28 @@ export function useComposerSend(input: ComposerSendInput) {
       );
     }
     sendInFlightRef.current = false;
+    return sendResult._tag === "Success";
   };
 
-  const prepareVoiceSend = (dispatchMode: ComposerDispatchMode) => {
+  const prepareVoiceSend = (
+    dispatchMode: ComposerDispatchMode,
+    submissionIntent?: ComposerSubmissionIntent,
+  ) => {
     const sendCtx = composerRef.current?.getSendContext();
-    if (!activeThread || !isServerThread || isLocalDraftThread || !sendCtx) return null;
+    if (!activeThread || !sendCtx) return null;
+    if (isLocalDraftThread) {
+      return async (voice: OutboxVoice) => {
+        const queued = await sendWithLatestRouting(
+          undefined,
+          dispatchMode,
+          submissionIntent,
+          undefined,
+          { draftId, voice },
+        );
+        if (!queued) throw new Error("Voice message was not queued.");
+      };
+    }
+    if (!isServerThread) return null;
     const freshArm = freshSessionAvailable ? readFreshSessionArm(routeThreadKey) : undefined;
     const attachments = sendCtx.images;
     const savedDraft = useComposerDraftStore.getState().getComposerDraft(composerDraftTarget);
@@ -1451,8 +1485,11 @@ export function useComposerSend(input: ComposerSendInput) {
     if (!sameRoute) return reportDraftChangedBeforeSend();
     return sendWithEnvironmentRefreshLatest(...args);
   };
+  const sendWithLatestRouting = useStableCallback(onSendWithRouting);
   return {
-    onSend: onSendWithRouting,
+    onSend: async (...args: Parameters<typeof onSend>) => {
+      await onSendWithRouting(...args);
+    },
     prepareVoiceSend,
     awaitingLayout: awaitingLayoutFor === routeThreadKey,
   };

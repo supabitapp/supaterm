@@ -268,15 +268,6 @@ export function createBrowserThreadOutbox<Payload>(options: {
     return moved === "moved" ? editWithFollowing(id, payload, scope, retarget) : (moved ?? false);
   }
 
-  /** Cancels an entry and the entries queued behind it, those first so none is left at the head. */
-  function cancelWithFollowing(id: string) {
-    return withChangeableEntry(id, async (live) => {
-      for (const entry of queuedBehind(live)) await remove(entry.id);
-      await remove(id);
-      return true;
-    });
-  }
-
   function pause(id: string, paused: boolean) {
     return mutate(id, (entry) => ({
       ...entry,
@@ -285,10 +276,13 @@ export function createBrowserThreadOutbox<Payload>(options: {
     }));
   }
 
-  function cancel(id: string) {
+  function cancel(id: string, withFollowing = false) {
     return withChangeableEntry(
       id,
-      async () => {
+      async (live) => {
+        if (withFollowing) {
+          for (const entry of queuedBehind(live)) await remove(entry.id);
+        }
         await remove(id);
         return true;
       },
@@ -413,7 +407,7 @@ export function createBrowserThreadOutbox<Payload>(options: {
     retryUnconfirmed,
     pause,
     cancel,
-    cancelWithFollowing,
+    cancelWithFollowing: (id: string) => cancel(id, true),
     drain,
     getSnapshot,
     entriesAtom: manager.messagesAtom,

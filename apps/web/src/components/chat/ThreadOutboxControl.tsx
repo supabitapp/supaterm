@@ -72,6 +72,7 @@ export function ThreadOutboxControl({
   readonly ref?: Ref<ThreadOutboxControlHandle>;
   readonly environmentId: EnvironmentId;
   readonly threadId: ThreadId;
+  readonly transcribingId: string | undefined;
   readonly editingMessageId: string | null;
   readonly onEditMessage: (entry: PendingThreadTurn) => Promise<void>;
   readonly onCancelEdit: () => void;
@@ -80,7 +81,10 @@ export function ThreadOutboxControl({
   const m = useMessages();
   const entries = useThreadOutbox();
   const scope = scopedThreadKey(scopeThreadRef(props.environmentId, props.threadId));
-  const pending = entries.filter((entry) => entry.scope === scope && entry.status !== "delivered");
+  const pending = entries.filter(
+    (entry) =>
+      entry.scope === scope && entry.status !== "delivered" && entry.id !== props.transcribingId,
+  );
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const navigate = useNavigate();

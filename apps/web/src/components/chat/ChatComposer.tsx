@@ -677,6 +677,7 @@ export interface ChatComposerProps {
   /** Called when Send is pressed; the returned function queues the finished recording. */
   onPrepareVoiceSend: (
     dispatchMode: ComposerDispatchMode,
+    submissionIntent?: ComposerSubmissionIntent,
   ) => ((message: OutboxVoice) => Promise<void>) | null;
   onSteerNextQueuedMessage: () => boolean;
   /** Queued messages, or background work the thread waits on. */
@@ -2559,7 +2560,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
         : null;
   });
   const canSendVoiceMessage =
-    routeKind === "server" &&
+    (routeKind === "server" || _isLocalDraftThread) &&
     activeThread !== undefined &&
     !submissionBlocked &&
     !composerSendHeld &&
@@ -2984,6 +2985,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                   activeTurnDefault: followUpBehavior,
                   canSteer,
                 }),
+              sendIntent,
             )
           : null;
       if (deliverVoiceMessage) {

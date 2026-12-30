@@ -2951,8 +2951,9 @@ function renderFeedEntry(
       const pending = entry.acknowledged ? undefined : entry.pendingMessage;
       const dispatching = pending?.messageId === props.dispatchingMessageId;
       const waiting = dispatching ? undefined : pending;
+      const dashed = Boolean(waiting || pending?.voice);
       const bubbleColor =
-        waiting && themeColorContrastRatio(styles.nativeTextStyle.color, props.screenColor) >= 4.5
+        dashed && themeColorContrastRatio(styles.nativeTextStyle.color, props.screenColor) >= 4.5
           ? props.screenColor
           : userBubbleColor;
       const pendingAttachments = entry.pendingMessage?.attachments ?? [];
@@ -3049,7 +3050,7 @@ function renderFeedEntry(
                       : null),
               }}
             >
-              {waiting ? (
+              {dashed ? (
                 <View
                   pointerEvents="none"
                   className="absolute inset-0 rounded-[20px] border border-dashed opacity-35"

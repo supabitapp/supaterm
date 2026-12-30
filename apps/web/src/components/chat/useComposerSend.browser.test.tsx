@@ -6,12 +6,14 @@ import {
   ThreadId,
 } from "@supaterm/contracts/baseSchemas";
 import { ProviderDriverKind, ProviderInstanceId } from "@supaterm/contracts/providerInstance";
+import { DEFAULT_SPEECH_TRANSCRIPTION_OPTIONS } from "@supaterm/contracts/speech";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { useLayoutEffect } from "react";
 import { describe, expect, it, vi } from "vite-plus/test";
 
 import { act, render } from "../../../test/render";
 import { composerTargetKey } from "../../composerDraftStore";
+import { DraftId } from "../../draftId";
 import { setWorktreeBaseBranch } from "../../worktreeRepositoryChoiceStore";
 import type { ChatComposerHandle } from "./ChatComposer";
 import { disarmFreshSession, readFreshSessionArm } from "./freshSessionArms";
@@ -529,4 +531,62 @@ describe("useComposerSend /side", () => {
       }),
     );
   });
+});
+
+it("opens a new worktree thread with queued audio before the transcript is ready", async () => {
+  send.events = [];
+  send.enqueued = [];
+  let composerSend: ReturnType<typeof useComposerSend> | undefined;
+  const draftId = DraftId.make("voice-draft");
+  function Probe({ worktree }: { worktree: boolean }) {
+    const current = useComposerSend({
+      ...sendInput(async () => AsyncResult.success({ sequence: 1 })),
+      draftId,
+      composerDraftTarget: draftId,
+      composerRef: {
+        current: {
+          ...composer,
+          getAttachmentTargetKey: () => composerTargetKey(draftId),
+        } as ChatComposerHandle,
+      },
+      activeThreadBranch: "main",
+      isServerThread: false,
+      isLocalDraftThread: true,
+      phase: "ready",
+      sendEnvMode: worktree ? "worktree" : "local",
+      startFromOrigin: true,
+      pendingApprovals: [],
+      promptRef: { current: "" },
+    });
+    useLayoutEffect(() => {
+      composerSend = current;
+    });
+    return null;
+  }
+  await using screen = await render(<Probe worktree={false} />);
+  const deliver = composerSend?.prepareVoiceSend("auto");
+  if (!deliver) throw new Error("Missing voice delivery");
+  await act(async () => await screen.rerender(<Probe worktree />));
+  const audio = new Blob(["voice sample"]);
+  await act(async () => {
+    await deliver({
+      audio,
+      durationMs: 1,
+      locale: "en-US",
+      grantId: "grant",
+      destination: { kind: "device" },
+      transcription: DEFAULT_SPEECH_TRANSCRIPTION_OPTIONS,
+      cleanup: null,
+    });
+  });
+  expect(send.events).toEqual(["enqueue", "open:server"]);
+  expect(send.enqueued).toMatchObject([
+    {
+      voice: { audio },
+      input: {
+        message: { text: "" },
+        bootstrap: { prepareWorktree: { baseBranch: "main", startFromOrigin: true } },
+      },
+    },
+  ]);
 });

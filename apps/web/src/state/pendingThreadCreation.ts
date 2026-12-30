@@ -20,11 +20,9 @@ export function pendingThreadCreation(entry: PendingThreadTurn): WebPendingThrea
   return presented;
 }
 
-function presentPendingThreadCreation(entry: PendingThreadTurn) {
+export function pendingOutboxMessage(entry: PendingThreadTurn) {
   const { input, environmentId } = entry.payload;
-  const creation = input.bootstrap?.createThread;
-  if (!creation) return null;
-  const message = {
+  return {
     environmentId,
     threadId: input.threadId,
     messageId: input.message.messageId,
@@ -32,6 +30,15 @@ function presentPendingThreadCreation(entry: PendingThreadTurn) {
     context: input.message.context,
     createdAt: entry.createdAt,
     entry,
+  };
+}
+
+function presentPendingThreadCreation(entry: PendingThreadTurn) {
+  const { input, environmentId } = entry.payload;
+  const creation = input.bootstrap?.createThread;
+  if (!creation) return null;
+  const message = {
+    ...pendingOutboxMessage(entry),
     shell: buildPendingThreadShell({
       ...creation,
       environmentId,

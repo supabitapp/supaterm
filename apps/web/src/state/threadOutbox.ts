@@ -493,6 +493,17 @@ export function useThreadOutbox() {
   return useSyncExternalStore(webThreadOutbox.subscribe, webThreadOutbox.getSnapshot);
 }
 
+export function useTranscribingTurn(scope: string) {
+  return useSyncExternalStore(webThreadOutbox.subscribe, () =>
+    webThreadOutbox
+      .getSnapshot()
+      .find(
+        (entry) =>
+          entry.scope === scope && entry.payload.voice && webThreadOutbox.isSending(entry.id),
+      ),
+  );
+}
+
 export function usePendingThreadCreation(ref: ScopedThreadRef | null) {
   const scope = ref ? scopedThreadKey(ref) : null;
   const snapshot = () =>
