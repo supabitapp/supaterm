@@ -74,29 +74,24 @@ function orderedFailures(
   names: readonly string[],
   attemptIds: ReadonlyArray<string | null> | undefined,
 ) {
-  const previous = new Map<string, { nameIndex: number; attempts: Map<string, number> }>();
+  const byAttempt = new Map<string, number>();
+  const byName = new Map<string, number>();
+  const legacy = new Map<string, number>();
   names.forEach((name, index) => {
-    let entry = previous.get(name);
-    if (!entry) {
-      entry = { nameIndex: index, attempts: new Map() };
-      previous.set(name, entry);
-    }
     const id = attemptIds?.[index];
-    // A name-only status can share its display name with a more recent check run.
-    if (id === null) entry.nameIndex = index;
-    else if (id !== undefined) entry.attempts.set(id, index);
+    if (!byName.has(name)) byName.set(name, index);
+    if (id == null) legacy.set(name, index);
+    else byAttempt.set(id, index);
   });
 
   const newlyFailed: PullRequestCheck[] = [];
   const retained: Array<{ check: PullRequestCheck; index: number }> = [];
   for (const check of checks) {
     if (!isFailedCheck(check)) continue;
-    const prior = previous.get(check.name);
-    // Older watches and some hosts identify failures by name alone.
     const index =
-      prior && check.attemptId !== undefined && prior.attempts.size > 0
-        ? prior.attempts.get(check.attemptId)
-        : prior?.nameIndex;
+      check.attemptId === undefined
+        ? (legacy.get(check.name) ?? byName.get(check.name))
+        : (byAttempt.get(check.attemptId) ?? legacy.get(check.name));
     if (index === undefined) newlyFailed.push(check);
     else retained.push({ check, index });
   }

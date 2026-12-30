@@ -954,16 +954,18 @@ function ThreadSettingsOptionsScreen() {
                   />
                 ),
               )}
-              <ListRow
-                label={runtimeLabel}
-                detail={mode && m(mode.label)}
-                onPress={() =>
-                  navigation.navigate("ThreadSettingsChoice", {
-                    kind: "runtime",
-                    title: runtimeLabel,
-                  })
-                }
-              />
+              {session.onUpdateRuntimeMode && session.runtimeMode !== undefined ? (
+                <ListRow
+                  label={runtimeLabel}
+                  detail={mode && m(mode.label)}
+                  onPress={() =>
+                    navigation.navigate("ThreadSettingsChoice", {
+                      kind: "runtime",
+                      title: runtimeLabel,
+                    })
+                  }
+                />
+              ) : null}{" "}
             </ListSection>
           </View>
         </ScrollView>
@@ -1247,11 +1249,16 @@ function ThreadSettingsModelsScreen() {
               ? "line.3.horizontal.decrease.circle.fill"
               : "slider.horizontal.3",
             items: [
-              {
-                id: "thread-settings",
-                title: gt`Thread settings`,
-                onPress: () => navigation.navigate("ThreadSettingsOptions"),
-              },
+              ...((session.onUpdateRuntimeMode && session.runtimeMode !== undefined) ||
+              session.options.descriptors.length > 0
+                ? [
+                    {
+                      id: "thread-settings",
+                      title: gt`Thread settings`,
+                      onPress: () => navigation.navigate("ThreadSettingsOptions"),
+                    },
+                  ]
+                : []),
               {
                 id: "favorites-only",
                 title: gt`Favorites only`,

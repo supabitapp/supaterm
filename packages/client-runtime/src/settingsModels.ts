@@ -130,6 +130,9 @@ function savedModelNote(
   );
 }
 
+export const supportsTextGeneration = (model: ServerProvider["models"][number]) =>
+  model.supportsTextGeneration !== false;
+
 /** Whether `target` can run the model `selection` names on the environment shown in the picker. */
 function offersModel(
   target: ModelSettingTarget,
@@ -151,7 +154,7 @@ function offersModel(
     return false;
   }
   const listed = findModel(provider, model);
-  if (options.textGeneration === true && listed?.supportsTextGeneration === false) return false;
+  if (options.textGeneration === true && listed && !supportsTextGeneration(listed)) return false;
   if (listed !== undefined && !listed.isCustom) {
     return (
       settings.providerModelPreferences?.[instanceId]?.hiddenModels?.includes(listed.slug) !== true
@@ -224,7 +227,7 @@ export function textGenerationConfig(config: ServerConfig): ServerConfig {
           : [
               {
                 ...provider,
-                models: provider.models.filter((model) => model.supportsTextGeneration !== false),
+                models: provider.models.filter(supportsTextGeneration),
               },
             ],
       ),

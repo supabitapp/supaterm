@@ -33,7 +33,7 @@ import {
 import { readEnvironmentScope } from "../../state/session";
 import { ScreenScrollView as ScrollView } from "../../components/ui/ScreenScrollView";
 import { ENVIRONMENT_MACHINE_SYMBOLS } from "../../components/environmentMachineSymbols";
-import { Fragment, useRef, useState } from "react";
+import { Fragment, useState } from "react";
 import { ListActionRow } from "../../components/ui/ListActionRow";
 import { ListRowLayout } from "../../components/ui/ListRowLayout";
 import { ListRowSeparator } from "../../components/ui/ListSection";
@@ -232,13 +232,6 @@ function ServerSettingsDetail(props: { readonly page: SettingsPage }) {
     canWriteSettings,
   } = settingsPage;
   const [pendingWrites, setPendingWrites] = useState(0);
-  const writeInFlight = useRef(false);
-  // Closing views can save after controls disable; queue those patches behind the pending write.
-  const queuedPatch = useRef<{
-    readonly key: string;
-    readonly patch: ServerSettingsPatch;
-    readonly settle: (saved: boolean) => void;
-  } | null>(null);
   const targetsKey = targets
     .map((target) => `${target.environment.environmentId}:${target.projectId}`)
     .join(",");
@@ -268,36 +261,7 @@ function ServerSettingsDetail(props: { readonly page: SettingsPage }) {
   /** Resolves whether everything saved. */
   const runWrites = async (
     plan: (current: typeof targets) => ReturnType<typeof planMobileScopedSettingsPatch>,
-    after: () => void,
   ): Promise<boolean> => {
-    if (plan(targets).length === 0) return true;
-    writeInFlight.current = true;
-    setPendingTargets(targets);
-    setPendingWrites((count) => count + 1);
-    const saved = await writeSettings(targets, plan);
-    writeInFlight.current = false;
-    setPendingTargets(null);
-    setPendingWrites((count) => count - 1);
-    after();
-    return saved;
-  };
-  /** Resolves whether everything saved. */
-  const write = async (patch: ServerSettingsPatch): Promise<boolean> => {
-    if (writeInFlight.current) {
-      const queued = queuedPatch.current;
-      const joins = queued?.key === targetsKey;
-      if (!joins) queued?.settle(false);
-      return new Promise((resolve) => {
-        queuedPatch.current = {
-          key: targetsKey,
-          patch: joins ? { ...queued.patch, ...patch } : patch,
-          settle: (saved) => {
-            if (joins) queued.settle(saved);
-            resolve(saved);
-          },
-        };
-      });
-    }
     if (
       !hasConnectedSelection ||
       !targets.every((target) =>
@@ -305,17 +269,17 @@ function ServerSettingsDetail(props: { readonly page: SettingsPage }) {
       )
     )
       return false;
-    const plan = (current: typeof targets) =>
-      planMobileScopedSettingsPatch(current, projectSelected, patch);
-    return runWrites(plan, () => {
-      const queued = queuedPatch.current;
-      queuedPatch.current = null;
-      // These targets may not show this write yet, so send it again with the
-      // queued patch; project overrides are replaced whole.
-      if (queued?.key === targetsKey) void write({ ...patch, ...queued.patch }).then(queued.settle);
-      else queued?.settle(false);
-    });
+    if (plan(targets).length === 0) return true;
+    setPendingTargets(targets);
+    setPendingWrites((count) => count + 1);
+    try {
+      return await writeSettings(targets, plan);
+    } finally {
+      setPendingWrites((count) => count - 1);
+    }
   };
+  const write = (patch: ServerSettingsPatch) =>
+    runWrites((current) => planMobileScopedSettingsPatch(current, projectSelected, patch));
 
   const offersLocation = props.page === "worktrees" && !projectSelected && targets.length > 0;
   const texts = useWorktreeTexts({
@@ -329,21 +293,11 @@ function ServerSettingsDetail(props: { readonly page: SettingsPage }) {
   });
 
   const clearProjectOverrides = () => {
-    if (
-      writeInFlight.current ||
-      !targets.every((target) =>
-        readEnvironmentScope(target.environment.environmentId, AuthSettingsWriteScope),
-      )
-    )
-      return;
+    if (pendingWrites > 0 || !canWriteSettings) return;
     texts.discard();
-    const plan = (current: typeof targets) =>
-      planMobileScopedSettingsClear(current, PAGE_PROJECT_KEYS[props.page]);
-    void runWrites(plan, () => {
-      // Resending a draft over these pre-clear targets would undo the clear.
-      queuedPatch.current?.settle(false);
-      queuedPatch.current = null;
-    });
+    void runWrites((current) =>
+      planMobileScopedSettingsClear(current, PAGE_PROJECT_KEYS[props.page]),
+    );
   };
   const disabled = !canWriteSettings || pendingWrites > 0 || !hasConnectedSelection;
   const managed = (...keys: string[]) => managedSettingReason(targets, keys, m);

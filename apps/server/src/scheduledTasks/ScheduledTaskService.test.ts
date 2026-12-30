@@ -1199,6 +1199,8 @@ it.effect("a one-time run whose worktree fetch cannot reach the remote is tried 
 
 it.effect.each([
   { name: "prepares the same run again", next: "wait" },
+  { name: "keeps tracking a manual retry that wins after the claim", next: "claimed" },
+  { name: "expires when the server missed the retry window", next: "expired" },
   { name: "is dropped by a save", next: "save" },
   { name: "is dropped once the thread's own Retry prepares the run", next: "retry" },
   { name: "is dropped with the thread", next: "delete" },
@@ -1231,7 +1233,16 @@ it.effect.each([
           Ref.update(retries, (runIds) => [...runIds, input.runId]).pipe(
             Effect.andThen(Ref.get(prepareAgain)),
             Effect.flatten,
-            Effect.as({ sequence: 0, storedEvents: [] }),
+            Effect.andThen(
+              next === "claimed"
+                ? Effect.fail(
+                    new Orchestrator.OrchestratorDispatchError({
+                      commandId: input.commandId,
+                      commandType: "prepared-run.retry",
+                    }),
+                  )
+                : Effect.succeed({ sequence: 0, storedEvents: [] }),
+            ),
           ),
       }),
     }).pipe(
@@ -1348,7 +1359,21 @@ it.effect.each([
       const armed = Option.getOrThrow(yield* Fiber.join(waiting));
       assert.isAbove(Date.parse(armed!.nextRunAt!), DateTime.toEpochMillis(failedAt));
 
-      if (next === "wait") {
+      if (next === "expired") {
+        const expired = yield* taskWhen(
+          (status, nextRunAt) => status === "failed" && nextRunAt === null,
+        );
+        yield* sql`UPDATE scheduled_tasks SET last_run_at = '2026-10-30T07:01:00.000Z',
+          schedule_json = '{"type":"once","runAt":"2026-10-30T07:01:00.000Z"}'
+          WHERE task_id = ${task.id}`;
+        yield* TestClock.adjust("2 minutes");
+        yield* Fiber.join(expired);
+        assert.deepEqual(yield* Ref.get(retries), []);
+        const [row] =
+          yield* sql`SELECT pending_outcome_thread_id, pending_outcome_message_id FROM scheduled_tasks WHERE task_id = ${task.id}`;
+        assert.isNull(row?.pending_outcome_thread_id);
+        assert.isNull(row?.pending_outcome_message_id);
+      } else if (next === "wait" || next === "claimed") {
         const retried = yield* taskWhen(
           (status, nextRunAt) => status === "succeeded" && nextRunAt === null,
         );

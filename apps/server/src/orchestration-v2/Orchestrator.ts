@@ -12787,7 +12787,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
           });
         }
       }
-      const { handoff: _previous, ...rest } = thread;
+      const { handoff: previous, ...rest } = thread;
       yield* emit(
         events,
         command,
@@ -12798,6 +12798,9 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         occurredAt: now,
         payload: {
           ...rest,
+          ...(previous?.state === "failed" && command.handoff === null
+            ? { keptAfterHandoff: true as const }
+            : {}),
           ...(command.handoff === null ? {} : { handoff: command.handoff }),
           updatedAt: now,
         },

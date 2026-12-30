@@ -163,6 +163,7 @@ The code runs in one window and the nodes live in another, so:
   in a pop-out is a `KeyboardEvent` of that window. Key routing uses `isElementOfAnyWindow()`.
   A shadow root can lose its class too: Chromium may collect its JavaScript object and recreate it
   as the pop-out's `ShadowRoot`. Check roots with `isShadowRootOfAnyWindow()`.
+- Use `observeResize()` so the element’s own window reports its size. An observer created in the main window only reports a pop-out’s resize when the main window next draws, which can take indefinitely while it sits idle.
 - The globals `window` and `document` are the main window's. Code a pop-out can show reads sizes,
   selection, focus and listeners from `useOwnerWindow()` or from an element's `ownerDocument`.
   A shortcut scope a pop-out registers passes its window as `view`.

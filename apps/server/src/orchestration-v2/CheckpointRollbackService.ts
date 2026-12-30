@@ -178,8 +178,10 @@ export const layer: Layer.Layer<
     }) {
       const restoredHeads: Array<Parameters<typeof gitWorkflow.forgetWorktreeHead>[0]> = [];
       yield* Effect.addFinalizer(() =>
-        Effect.forEach(restoredHeads, gitWorkflow.forgetWorktreeHead, { discard: true }).pipe(
-          Effect.ignore({ log: true }),
+        Effect.forEach(
+          restoredHeads,
+          (head) => gitWorkflow.forgetWorktreeHead(head).pipe(Effect.ignore({ log: true })),
+          { discard: true },
         ),
       );
       const context = yield* projections.getCheckpointRollbackContext(input.threadId, input);

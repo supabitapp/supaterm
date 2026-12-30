@@ -69,6 +69,8 @@ Actions in the file show up in every client without an import, and an edit appli
 
 ### Approve actions that run by themselves
 
+Only one action can run when a worktree is created and only one can run when a thread is marked Done. To run multiple commands at either point, put them in the same action.
+
 Actions with `runOnWorktreeCreate` or `runOnDone` run with your account's permissions on the machine that holds the project, so Supaterm asks once per project, about all of them together, before the first one runs. It asks on web and desktop when you start a worktree thread, check out a pull request in a worktree, or mark a worktree thread Done:
 
 - **Always run** lets them run from then on, for everyone who uses the project on that environment. When the text of one changes, Supaterm asks about them all once more and marks that one **Changed**.

@@ -9,17 +9,20 @@ test(
     await supaterm.project("demo");
     await supaterm.open("/settings/appearance");
 
-    // The standard theme has no stored definition, so its copy takes its palettes another way.
-    for (const name of ["Grove", "Supaterm"]) {
-      await screen.getByRole("button", `Duplicate ${name}`, { exact: true }).tap();
+    for (const name of ["Supaterm copy", "Supaterm copy copy"]) {
+      await screen.getByRole("button", "More actions for the light theme").tap();
+      await screen.getByRole("menuitem", "Duplicate theme").tap();
       await browser
         .locator("[data-theme-editor-panel]")
         .getByRole("button", "Create theme", { exact: true })
         .tap();
-
-      await expect(screen.getByRole("button", `Use ${name} copy light mode`)).toBeVisible();
+      for (const appearance of ["Dark", "Light"]) {
+        await screen.getByRole("combobox", `${appearance} theme`).tap();
+        const copy = screen.getByRole("option", name, { exact: true });
+        await expect(copy).toBeVisible();
+        await copy.tap();
+      }
       await app.screenshot(`duplicated-${name}`);
-      await expect(screen.getByRole("button", `Use ${name} copy dark mode`)).toBeVisible();
     }
   },
 );

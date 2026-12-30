@@ -194,6 +194,7 @@ export function threadTitleMatchesQuery(title: string, query: string): boolean {
 type MovableThread = Pick<EnvironmentThreadShell, "environmentId" | "id"> & {
   readonly handoff?: EnvironmentThreadShell["handoff"] | undefined;
   readonly movedFrom?: EnvironmentThreadShell["movedFrom"];
+  readonly keptAfterHandoff?: EnvironmentThreadShell["keptAfterHandoff"];
 };
 
 export function movedThreadCopyKeys(threads: ReadonlyArray<MovableThread>): ReadonlySet<string> {
@@ -214,7 +215,7 @@ export function movedThreadCopyKeys(threads: ReadonlyArray<MovableThread>): Read
   }
   if (copies.size > 0) {
     for (const thread of threads) {
-      if (thread.handoff?.state === "failed") {
+      if (thread.keptAfterHandoff || (thread.handoff && thread.handoff.state !== "departed")) {
         copies.delete(threadKey({ environmentId: thread.environmentId, threadId: thread.id }));
       }
     }

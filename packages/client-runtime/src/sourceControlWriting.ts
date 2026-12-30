@@ -1,3 +1,4 @@
+import { supportsTextGeneration } from "./settingsModels.ts";
 import type { EnvironmentId, ProjectId } from "@supaterm/contracts/baseSchemas";
 import type { ModelSelection } from "@supaterm/contracts/modelSelection";
 import {
@@ -121,7 +122,11 @@ export function targetsWithoutModel<Target extends ModelTarget>(
       target.projectId,
       provider.instanceId,
     ) ||
-    findModel(provider, selection.model) === undefined
+    !provider.models.some(
+      (model) =>
+        (model.slug === selection.model || model.aliases?.includes(selection.model)) &&
+        supportsTextGeneration(model),
+    )
       ? [target]
       : [],
   );

@@ -219,6 +219,7 @@ import {
 import { PendingApprovalCard } from "./PendingApprovalCard";
 import { ComposerErrorNotice } from "./ComposerErrorNotice";
 import { ManagedRuntimeModeNotice } from "./ManagedRuntimeModeNotice";
+import { CodexCliNotice } from "./CodexCliNotice";
 import { FreshSessionNotice } from "./FreshSessionNotice";
 import { useForkThread } from "./useForkThread";
 import { ComposerFeedback } from "./ComposerFeedback";
@@ -2299,6 +2300,19 @@ function ThreadDetailBody(
                         onDismiss={() => props.onDismissFeedback(submission.id)}
                       />
                     ))}
+                    {providerSubagentProvider?.driver === "codex" &&
+                    props.serverConfig &&
+                    !props.draftMode &&
+                    !props.activePendingApproval &&
+                    !props.activePendingUserInput &&
+                    !usageLimitsReport &&
+                    !freshSessionAvailable ? (
+                      <CodexCliNotice
+                        environmentId={props.environmentId}
+                        provider={providerSubagentProvider}
+                        config={props.serverConfig}
+                      />
+                    ) : null}
                     {freshSessionAvailable ? (
                       <FreshSessionNotice threadKey={selectedThreadKey} />
                     ) : null}

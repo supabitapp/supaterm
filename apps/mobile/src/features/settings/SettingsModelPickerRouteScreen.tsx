@@ -1,3 +1,4 @@
+import { textGenerationConfig } from "@supaterm/client-runtime/settings-models";
 import { type StaticScreenProps, useNavigation } from "@react-navigation/native";
 import { scopedSettingsAreMixed } from "@supaterm/client-runtime/scoped-settings";
 import {
@@ -55,7 +56,10 @@ export function SettingsModelPickerRouteScreen({
 
   const offersProvider = (provider: ServerProvider) => providerFitsModelSetting(setting, provider);
   const models = buildModelOptions(
-    config && { ...config, providers: config.providers.filter(offersProvider) },
+    config && {
+      ...config,
+      providers: textGenerationConfig(config).providers.filter(offersProvider),
+    },
     selection,
     undefined,
     target.projectId,

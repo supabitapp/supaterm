@@ -180,6 +180,13 @@ it("filters out subagents, remote delegates, side chats, archived, and departed 
       },
     },
     { id: "stale-copy", archivedAt: null, lineage: listedLineage },
+    { id: "kept", archivedAt: null, lineage: listedLineage, keptAfterHandoff: true as const },
+    {
+      id: "also-imported",
+      archivedAt: null,
+      lineage: listedLineage,
+      movedFrom: { environmentId: envA, threadId: ThreadId.make("kept") },
+    },
     {
       id: "released",
       archivedAt: null,
@@ -220,10 +227,12 @@ it("filters out subagents, remote delegates, side chats, archived, and departed 
   const threads = rows.map((row) => ({
     ...row,
     id: ThreadId.make(row.id),
-    environmentId: row.id === "moved-here" || row.id === "imported" ? envB : envA,
+    environmentId: ["moved-here", "imported", "also-imported"].includes(row.id) ? envB : envA,
   }));
   expect(filterSearchableThreads(threads).map((thread) => thread.id)).toEqual([
     "ok",
+    "kept",
+    "also-imported",
     "released",
     "imported",
     "moved-here",

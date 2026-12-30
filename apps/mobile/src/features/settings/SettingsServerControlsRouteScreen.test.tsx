@@ -307,7 +307,7 @@ describe("SettingsServerControlsRouteScreen", () => {
     expect(mocks.updateSettings).toHaveBeenLastCalledWith({
       environmentId: "local",
       input: {
-        patch: { branchNamingMode: "custom", branchNameInstructions: "Use issue IDs." },
+        patch: { branchNameInstructions: "Use issue IDs." },
       },
     });
   });

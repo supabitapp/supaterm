@@ -1,7 +1,8 @@
+import { patchProjectOverrides } from "@supaterm/client-runtime/scoped-settings";
+import { environmentWorktreeCleanupPatch } from "@supaterm/client-runtime/worktree-cleanup-settings";
 import type { EnvironmentId, ProjectId } from "@supaterm/contracts/baseSchemas";
 import {
   ClientSettingsSchema,
-  isNullableProjectSettingsOverride,
   PROJECT_SCOPED_SERVER_SETTING_KEYS,
   ServerSettings,
   type ClientSettingsPatch,
@@ -20,7 +21,6 @@ import {
   clearProjectSettingsOverrides,
   projectSettingsOverridesForWrite,
   resolveProjectSettings,
-  resolveWorktreeCleanup,
   type ProjectSettingSource,
 } from "@supaterm/shared/projectSettings";
 import { applyServerSettingsPatch } from "@supaterm/shared/serverSettings";
@@ -50,10 +50,6 @@ const PROJECT_SCOPED_KEYS = new Set<string>(PROJECT_SCOPED_SERVER_SETTING_KEYS);
 
 export function isProjectScopedSettingKey(key: string): key is ProjectScopedServerSettingKey {
   return PROJECT_SCOPED_KEYS.has(key);
-}
-
-function isPlainObject(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 export function isConnectedWithConfig(
@@ -347,54 +343,9 @@ export function planScopedSettingsPatch(
       : isProjectScope
         ? unscopableKeys.length > 0
           ? []
-          : projectOverrideWrites(scope, environments, (current, settings, projectId) => {
-              // Object-valued keys arrive as partial patches (the writing style
-              // rows send one field); an override entry stores the whole value,
-              // so complete the patch from the target's effective value.
-              const effective = resolveProjectSettings(settings, projectId).settings;
-              const next: Record<string, unknown> = { ...current };
-              for (const [key, value] of Object.entries<unknown>(serverPatch)) {
-                if (key === "worktreeCleanup" && serverPatch.worktreeCleanup != null) {
-                  next[key] =
-                    serverPatch.worktreeCleanup.mode === "custom"
-                      ? {
-                          mode: "custom",
-                          rules: {
-                            ...resolveWorktreeCleanup(settings, projectId),
-                            ...serverPatch.worktreeCleanup.rules,
-                          },
-                        }
-                      : { mode: "off" };
-                  continue;
-                }
-                // A picker's "Inherit" sends null; for keys whose override
-                // cannot store null that means remove the override.
-                if (
-                  value === null &&
-                  !isNullableProjectSettingsOverride(key as ProjectScopedServerSettingKey)
-                ) {
-                  delete next[key];
-                  continue;
-                }
-                const base: unknown = effective[key as keyof ServerSettings];
-
-                if (
-                  isPlainObject(value) &&
-                  isPlainObject(base) &&
-                  (key === "defaultModelSelection" ||
-                    key === "sourceControlWriterModelSelection" ||
-                    key === "reviewGuideModelSelection" ||
-                    key === "textGenerationModelSelection") &&
-                  (value.instanceId !== undefined || value.model !== undefined)
-                ) {
-                  next[key] = { instanceId: base.instanceId, model: base.model, ...value };
-                  continue;
-                }
-                next[key] =
-                  isPlainObject(value) && isPlainObject(base) ? { ...base, ...value } : value;
-              }
-              return next as ProjectSettingsOverrides;
-            })
+          : projectOverrideWrites(scope, environments, (_current, settings, projectId) =>
+              patchProjectOverrides(settings, projectId, serverPatch),
+            )
         : scope.kind === "all" || scope.kind === "environment"
           ? connectedEnvironments.flatMap((environment) => {
               const previous = environment.serverConfig?.settings;
@@ -405,27 +356,7 @@ export function planScopedSettingsPatch(
                   label: environment.label,
                   serverVersion: environment.serverConfig?.environment?.serverVersion,
                   previous,
-                  patch:
-                    previous.worktreeCleanup != null &&
-                    serverPatch.storageCleanup &&
-                    Object.keys(serverPatch.storageCleanup).some((key) =>
-                      key.startsWith("worktree"),
-                    )
-                      ? {
-                          ...serverPatch,
-                          worktreeCleanup: {
-                            mode: "custom",
-                            rules: {
-                              ...resolveWorktreeCleanup(previous, null),
-                              ...Object.fromEntries(
-                                Object.entries(serverPatch.storageCleanup).filter(([key]) =>
-                                  key.startsWith("worktree"),
-                                ),
-                              ),
-                            },
-                          },
-                        }
-                      : serverPatch,
+                  patch: environmentWorktreeCleanupPatch(previous, serverPatch),
                 },
               ];
             })

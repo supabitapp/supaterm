@@ -1,3 +1,4 @@
+import { CodexCliNoticeDismissals } from "@supaterm/client-runtime/codex-cli-switch";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -86,6 +87,7 @@ const isIssueSavedView = Schema.is(IssueSavedView);
 
 const isIssueProjectFilter = Schema.is(Schema.NullOr(ScopedProjectRef));
 const isThreadSwipePreferences = Schema.is(ThreadSwipePreferences);
+const isCodexCliNoticeDismissals = Schema.is(CodexCliNoticeDismissals);
 const isHostPressureDismissal = Schema.is(HostPressureDismissal);
 const isReviewPromptHistory = Schema.is(ReviewPromptHistory);
 
@@ -188,8 +190,9 @@ export interface Preferences {
   readonly dismissedStoreUpdate?: string;
   readonly dismissedMacServices?: readonly EnvironmentId[];
   readonly reviewPrompt?: ReviewPromptHistory;
-  /** Hardware-keyboard Return behavior in the composer. */
   readonly hostPressureDismissals?: HostPressureDismissals;
+  readonly codexCliNoticeDismissals?: CodexCliNoticeDismissals;
+  /** Hardware-keyboard Return behavior in the composer. */
   readonly composerEnterBehavior?: ComposerEnterBehavior;
   readonly showSkillsInSlashMenu?: boolean;
   readonly followUpBehavior?: FollowUpBehavior;
@@ -335,6 +338,7 @@ function sanitizePreferences(
     mathRenderingEnabled?: boolean;
     collapsedProjectGroups?: readonly string[];
     hostPressureDismissals?: HostPressureDismissals;
+    codexCliNoticeDismissals?: CodexCliNoticeDismissals;
     dismissedStoreUpdate?: string;
     dismissedMacServices?: readonly EnvironmentId[];
     reviewPrompt?: ReviewPromptHistory;
@@ -587,6 +591,9 @@ function sanitizePreferences(
         ),
       ),
     ];
+  }
+  if (isCodexCliNoticeDismissals(parsed.codexCliNoticeDismissals)) {
+    preferences.codexCliNoticeDismissals = parsed.codexCliNoticeDismissals;
   }
   if (Array.isArray(parsed.hostPressureDismissals)) {
     preferences.hostPressureDismissals =

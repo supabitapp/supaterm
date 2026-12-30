@@ -124,7 +124,7 @@ interface ResizablePanelWidthOptions {
   readonly storageKey: string | null;
   readonly onWidthChange?: ((width: number) => void) | undefined;
   readonly defaultWidth: number;
-  readonly initialWidth?: number | undefined;
+  readonly width?: number | undefined;
   readonly minWidth: number;
   readonly maxWidth?: number | string | undefined;
   readonly open: boolean;
@@ -161,16 +161,18 @@ function useCollapsiblePanel(options: ResizablePanelWidthOptions) {
   // A callback ref re-runs the sync effect whenever the panel remounts.
   const [panel, setPanel] = usePanelCallbackRef();
   const elementRef = React.useRef<HTMLDivElement | null>(null);
-  const [localWidth, setLocalWidth] = React.useState(options.initialWidth ?? defaultWidth);
+  const [localWidth, setLocalWidth] = React.useState(options.width ?? defaultWidth);
   const readWidth = () =>
-    storageKey === null ? localWidth : readStoredWidth(storageKey, defaultWidth, minWidth);
+    storageKey === null
+      ? (options.width ?? localWidth)
+      : readStoredWidth(storageKey, defaultWidth, minWidth);
   const width = React.useSyncExternalStore(
     (notify) => (storageKey === null ? () => {} : subscribeLocalStorageKey(storageKey, notify)),
     readWidth,
     readWidth,
   );
   // Changing defaultSize re-registers the panel, so it is fixed at mount.
-  const [defaultSize] = React.useState(options.initialWidth ?? defaultWidth);
+  const [defaultSize] = React.useState(options.width ?? defaultWidth);
 
   const latest = React.useRef({ ...options, width });
   // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- mirrors the latest options into a ref read by deferred frame and group layout callbacks

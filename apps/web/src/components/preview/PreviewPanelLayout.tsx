@@ -65,7 +65,7 @@ export function PreviewPanelInline(props: {
   onWidthChange?: (width: number) => void;
   /** The initial width (px) before the user has resized the panel. */
   defaultWidth?: number;
-  initialWidth?: number;
+  width?: number;
   /** The user dragged the panel closed. */
   onCollapse: () => void;
   children: ReactNode;
@@ -76,7 +76,7 @@ export function PreviewPanelInline(props: {
     storageKey:
       props.widthStorageKey === undefined ? "supaterm:preview-panel-width" : props.widthStorageKey,
     onWidthChange: props.onWidthChange,
-    initialWidth: props.initialWidth,
+    width: props.width,
     defaultWidth: props.defaultWidth ?? PREVIEW_PANEL_DEFAULT_WIDTH,
     minWidth: PREVIEW_PANEL_MIN_WIDTH,
     maxWidth: PREVIEW_PANEL_MAX_WIDTH,

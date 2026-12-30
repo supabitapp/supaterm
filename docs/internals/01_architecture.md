@@ -51,15 +51,17 @@ default or sync promise.
 Clients send typed WebSocket requests, and the server turns each state change into a command.
 Orchestration state is decided as events, and persisted projections are the source of truth once
 applied. The [orchestrator](../../apps/server/src/orchestration-v2/Orchestrator.ts) serializes
-commands and decides events without doing I/O.
+commands and decides events from current state.
 [EventSink](../../apps/server/src/orchestration-v2/EventSink.ts) commits events, persisted
 projections, command receipts, and outbox effects in one database transaction, then notifies
 subscribers.
 
 The [effect worker](../../apps/server/src/orchestration-v2/EffectWorker.ts) runs side effects after
 commit and feeds results back as commands. A command acknowledgement therefore means intent
-committed, not that provider, checkpoint, or follow-up work finished. Never put external I/O in
-command decisions or the database transaction. Effects tied to a lost provider process are retired
+committed, not that provider, checkpoint, or follow-up work finished. Keep external I/O out of the database transaction.
+Command decisions may make short local reads to validate the request. A move checks that the
+destination exists. A rewind resolves real paths to exclude worktrees another thread shares.
+Effects tied to a lost provider process are retired
 on recovery rather than replayed. One thread's effects run in order, and different threads run in
 parallel. A provider call can hang indefinitely: it keeps blocking its own thread, but its worker
 slot moves on to other work after a short wait, and a Stop can still overtake a steer the provider

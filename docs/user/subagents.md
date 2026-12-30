@@ -19,5 +19,6 @@ A thread can split research, implementation, or review across parallel agents, e
 - **Stopping and archiving**: Pressing **Stop** on a parent thread also stops its delegated subagents. Wait for or cancel running delegated tasks before archiving the parent thread.
 - **Deleting**: On web and desktop, open the subagent in the main view and choose **Delete** from its title menu. On mobile, touch and hold a finished subagent in **Agents** and choose **Delete**.
 - **Permissions**: A delegated subagent can never use a broader [permission mode](./permission-modes.md) than its parent thread.
+- **Speed**. A task using a different Codex model from its parent does not inherit Fast or Ultrafast from `service_tier` in `config.toml`. Ask the agent to pick a speed, or save one with your default or fallback model.
 - **PR watching**: Subagents cannot watch pull requests. The parent thread watches them instead.
 - **Linked machines**: Delegating to a linked machine runs a regular thread on that host and wakes the parent when it finishes. If you ask for a separate worktree, it starts from the default branch on the linked machine. You can follow it read-only without pairing directly; see [Read a linked machine's threads](./remote-access.md#read-a-linked-machines-threads).

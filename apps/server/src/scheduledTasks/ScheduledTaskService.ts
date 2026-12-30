@@ -1643,6 +1643,24 @@ export const layer = Layer.effect(
           active.lastRunAt !== null &&
           Date.parse(active.lastRunAt) >= Date.parse(active.schedule.runAt)
         ) {
+          if (
+            Date.parse(startedAtIso) - Date.parse(active.lastRunAt) >=
+            PREPARATION_RETRY_WINDOW_MS
+          ) {
+            const expired = yield* sql`
+              UPDATE scheduled_tasks SET next_run_at = NULL,
+                pending_outcome_thread_id = NULL, pending_outcome_message_id = NULL
+              WHERE task_id = ${active.id} AND pending_outcome_message_id = ${pendingMessageId}
+                AND last_run_at = ${active.lastRunAt} AND ${awaitsPreparationRetry}
+              RETURNING task_id
+            `.pipe(
+              Effect.mapError((cause) =>
+                taskError("Could not expire scheduled task retry.", { taskId: active.id, cause }),
+              ),
+            );
+            if (expired.length > 0) yield* notifyChanged;
+            return { task: active, threadId: null, dispatchFailed: false };
+          }
           const [retry] = yield* sql<{
             readonly threadId: ThreadId;
             readonly startedAtIso: string;
@@ -1650,7 +1668,7 @@ export const layer = Layer.effect(
             UPDATE scheduled_tasks
             SET next_run_at = NULL, last_run_status = 'succeeded', last_run_error = NULL
             WHERE task_id = ${active.id} AND pending_outcome_message_id = ${pendingMessageId}
-              AND ${awaitsPreparationRetry}
+              AND last_run_at = ${active.lastRunAt} AND ${awaitsPreparationRetry}
             RETURNING pending_outcome_thread_id AS "threadId", last_run_at AS "startedAtIso"
           `.pipe(
             Effect.mapError((cause) =>
@@ -1673,7 +1691,20 @@ export const layer = Layer.effect(
                         threadId: retry.threadId,
                         runId,
                       })
-                      .pipe(Effect.as(true));
+                      .pipe(
+                        Effect.as(true),
+                        Effect.catch((error) =>
+                          threadManagement
+                            .getThreadRecords(retry.threadId, ["runs"], { runIds: [runId] })
+                            .pipe(
+                              Effect.flatMap(({ runs }) =>
+                                runs.some((run) => run.id === runId && run.status !== "failed")
+                                  ? Effect.succeed(true)
+                                  : Effect.fail(error),
+                              ),
+                            ),
+                        ),
+                      );
               }),
               Effect.catchCause((cause) =>
                 Effect.logWarning("Could not retry scheduled task workspace preparation", {
