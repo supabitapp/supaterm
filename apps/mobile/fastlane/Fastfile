@@ -43,26 +43,88 @@ def review_detail_for_qr(version, qr_path)
   detail
 end
 
-def verify_submission_item(submission, version)
-  items = Spaceship::ConnectAPI::ReviewSubmissionItem.all(
+def submission_items(submission)
+  Spaceship::ConnectAPI::ReviewSubmissionItem.all(
     review_submission_id: submission.id, includes: "appStoreVersion"
   )
+end
+
+def verify_submission_item(submission, version)
+  items = submission_items(submission)
   unless items.length == 1 && items.first.app_store_version&.id == version.id
     UI.user_error!("The iOS submission contains other review items or a different version")
   end
 end
 
-def ios_review_blocker(app, except_version: nil)
-  review = app.get_in_progress_review_submission(platform: "IOS", includes: "appStoreVersionForReview")
-  if review
+def ios_review_drafts(app, version)
+  matching = empty = nil
+  drafts = app.get_review_submissions(filter: {platform: "IOS", state: "READY_FOR_REVIEW"})
+  drafts.each do |draft|
+    items = submission_items(draft)
+    empty ||= draft if items.empty?
+    next unless items.any? { |item| item.app_store_version&.id == version.id }
+    UI.user_error!("The iOS submission contains other review items") unless items.length == 1
+    UI.user_error!("Multiple iOS submissions contain this version") if matching
+    matching = draft
+  end
+  [matching, empty]
+end
+
+def active_ios_reviews(app)
+  app.get_review_submissions(
+    filter: {platform: "IOS", state: "WAITING_FOR_REVIEW,IN_REVIEW,UNRESOLVED_ISSUES"},
+    includes: "appStoreVersionForReview"
+  )
+end
+
+def ios_item_review?(review)
+  %w[READY_FOR_DISTRIBUTION REPLACED_WITH_NEW_VERSION].include?(review.app_store_version_for_review&.app_version_state)
+end
+
+def ios_review_blocker(app, reviews, except_version: nil)
+  reviews.each do |review|
+    next if ios_item_review?(review)
     target = review.app_store_version_for_review
     return "iOS review #{review.id} is #{review.state} without an app version. Resolve it in App Store Connect." unless target
-    return if target.version_string == except_version
+    next if except_version && target.version_string == except_version
     return "iOS #{target.version_string} (#{target.get_build&.version}) is #{review.state}. Resolve or withdraw it before submitting a new version."
   end
   pending = app.get_pending_release_app_store_version(platform: "IOS")
   return unless pending && pending.version_string != except_version
   "iOS #{pending.version_string} (#{pending.get_build&.version}) is #{pending.app_version_state}. Release or withdraw it before submitting a new version."
+end
+
+def check_ios_reviews!(app)
+  reviews = active_ios_reviews(app)
+  blocker = ios_review_blocker(app, reviews)
+  UI.user_error!(blocker) if blocker
+  reviews
+end
+
+def submit_separate_ios_review(app, version, build)
+  check_ios_reviews!(app)
+  draft = app.get_edit_app_store_version(platform: "IOS")
+  UI.user_error!("Expected an editable iOS draft for #{version}") unless
+    draft&.version_string == version && draft.app_version_state != "WAITING_FOR_REVIEW"
+  UI.user_error!("Export compliance is missing for #{version} (#{build.version})") if build.uses_non_exempt_encryption.nil?
+  submission, empty = ios_review_drafts(app, draft)
+  unless submission
+    draft.select_build(build_id: build.id)
+    submission = empty || app.create_review_submission(platform: "IOS")
+    UI.user_error!("The iOS draft is no longer empty") if empty && !submission_items(empty).empty?
+    submission.add_app_store_version_to_review_items(app_store_version_id: draft.id)
+  end
+  Timeout.timeout(180, Timeout::Error, "iOS #{version} did not become ready for review") do
+    loop do
+      current = Spaceship::ConnectAPI::AppStoreVersion.get(app_store_version_id: draft.id)
+      break if current.app_version_state == "READY_FOR_REVIEW"
+      sleep(10)
+    end
+  end
+  verify_submission_item(submission, draft)
+  UI.user_error!("The ready submission uses a different iOS build") unless draft.get_build&.id == build.id
+  submission.submit_for_review
+  UI.success("Submitted iOS #{version} (#{build.version}) for separate review")
 end
 
 def prepare_ios_draft(draft, version, qr_path)
@@ -150,7 +212,7 @@ platform :ios do
       allowed: active_review_states + pending_release_states + rejected_states,
       completed: lambda do |app, state|
         state == "DEVELOPER_REJECTED" ||
-          (rejected_states.include?(state) && !app.get_in_progress_review_submission(platform: "IOS"))
+          (rejected_states.include?(state) && active_ios_reviews(app).all? { |review| ios_item_review?(review) })
       end
     ) do |app, version|
       if pending_release_states.include?(version.app_version_state)
@@ -158,7 +220,7 @@ platform :ios do
         UI.user_error!("Apple did not return a cancellable submission for this pending release") unless submission&.id
         submission.delete!
       else
-        submission = app.get_in_progress_review_submission(platform: "IOS")
+        submission = active_ios_reviews(app).find { |review| review.app_store_version_for_review&.id == version.id }
         UI.user_error!("No active iOS review was found. If cancellation is in progress, rerun this workflow later.") unless submission
         verify_submission_item(submission, version)
         submission.cancel_submission
@@ -213,7 +275,8 @@ platform :ios do
   desc "Warn if another iOS version is in review or waiting for release"
   lane :review_status do
     store_api_key
-    blocker = ios_review_blocker(find_ios_store_app, except_version: required_store_env("MOBILE_VERSION"))
+    app = find_ios_store_app
+    blocker = ios_review_blocker(app, active_ios_reviews(app), except_version: required_store_env("MOBILE_VERSION"))
     STDOUT.puts "::warning::#{blocker}" if blocker
   end
 
@@ -227,12 +290,9 @@ platform :ios do
     automatic_release = ENV["IOS_MANUAL_RELEASE"] != "true"
     release_type = automatic_release ? "AFTER_APPROVAL" : "MANUAL"
     existing = app.get_app_store_versions(filter: {versionString: version, platform: "IOS"}).first
-    submitted_states = active_review_states + pending_release_states + distributed_states + %w[ACCEPTED REPLACED_WITH_NEW_VERSION READY_FOR_SALE]
+    submitted_states = active_review_states + pending_release_states + distributed_states + %w[ACCEPTED REPLACED_WITH_NEW_VERSION]
     submitted = existing && submitted_states.include?(existing.app_version_state)
-    unless submitted
-      blocker = ios_review_blocker(app)
-      UI.user_error!(blocker) if blocker
-    end
+    separate_review = check_ios_reviews!(app).any? unless submitted
     build = Timeout.timeout(2700) do
       loop do
         candidate = Spaceship::ConnectAPI::Build.all(
@@ -260,15 +320,15 @@ platform :ios do
     qr_path = required_store_env("MOBILE_REVIEW_QR_PATH")
     if existing&.app_version_state == "READY_FOR_REVIEW"
       UI.user_error!("The ready submission uses a different iOS build") unless existing.get_build&.id == build.id
-      submission = app.get_ready_review_submission(platform: "IOS")
-      UI.user_error!("The ready iOS review submission was not found") unless submission
-      verify_submission_item(submission, existing)
+      submission, = ios_review_drafts(app, existing)
+      UI.user_error!("The ready iOS submission is missing or contains other review items") unless submission
       detail = review_detail_for_qr(existing, qr_path)
       UI.user_error!("The ready iOS submission is missing its review information") unless detail
       existing.update(attributes: {"releaseType" => release_type}) unless existing.release_type == release_type
       detail.update(attributes: {"notes" => review_notes(qr_attached: true)})
       Array(detail.app_store_review_attachments).each(&:delete!)
       detail.upload_attachment(path: qr_path)
+      verify_submission_item(submission, existing)
       submission.submit_for_review
       UI.success("Resumed review submission for #{version} (#{build_number})")
       next
@@ -291,7 +351,7 @@ platform :ios do
       overwrite_screenshots: true,
       force: true,
       reject_if_possible: false,
-      submit_for_review: true,
+      submit_for_review: !separate_review,
       automatic_release: automatic_release,
       precheck_include_in_app_purchases: false
     }
@@ -301,6 +361,7 @@ platform :ios do
       raise unless error.message.include?("Failed verification of all screenshots deleted")
       upload_to_app_store(**submission_options.merge(skip_screenshots: true))
     end
+    submit_separate_ios_review(app, version, build) if separate_review
   end
 end
 
