@@ -29,6 +29,8 @@ jobs:
 
       - name: Setup Mise
         uses: ./.github/actions/setup-mise
+        with:
+          extra-tools: rust
       - name: Select Xcode 27.1
         env:
           DEVELOPER_DIR: /Applications/Xcode_27.1.app/Contents/Developer
@@ -116,15 +118,12 @@ jobs:
 
       - name: Setup Mise
         uses: ./.github/actions/setup-mise
+        with:
+          extra-tools: rust java
       - name: Install workspace dependencies
         run: |
           mise exec -- pnpm config set virtualStoreType project --location project
           mise exec -- vp install --filter=@supaterm/mobile... --filter=@supaterm/scripts... --filter=supaterm...
-      - name: Setup Java
-        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
-        with:
-          distribution: temurin
-          java-version: 17
       - name: Enable KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS="static_node=kvm"' \

@@ -36,5 +36,6 @@ The checked-in Android shared libraries and headers are pinned to the revision r
 apps/mobile/modules/supaterm-terminal/scripts/build-libghostty-android.sh
 ```
 
-The script downloads Zig 0.17.0 when needed, checks out the pinned upstream Ghostty revision, and
-rebuilds all four Android ABIs with 16 KB page-size support.
+Run `mise install zig` from the repository root if you skipped the initial tool setup. The web and
+Android scripts use the same Zig pin from `mise.toml`. The Android build produces all four ABIs
+with 16 KB page-size support.

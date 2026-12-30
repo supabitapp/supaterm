@@ -9,8 +9,8 @@ PATCH_DIR="${SCRIPT_DIR}/libghostty-android-patches"
 
 GHOSTTY_REVISION="${GHOSTTY_REVISION:-573c4a21e02311ae87844af26b6a7a179f82858e}"
 GHOSTTY_SOURCE_DIR="${GHOSTTY_SOURCE_DIR:-${HOME}/.cache/supaterm/ghostty-${GHOSTTY_REVISION:0:8}}"
-GHOSTTY_ZIG_VERSION="${GHOSTTY_ZIG_VERSION:-0.17.0}"
-GHOSTTY_ZIG="${GHOSTTY_ZIG:-}"
+GHOSTTY_ZIG="${GHOSTTY_ZIG:-$(mise -C "${MODULE_DIR}" which zig)}"
+GHOSTTY_ZIG="$(realpath "${GHOSTTY_ZIG}")"
 ANDROID_NDK_HOME="${ANDROID_NDK_HOME:-}"
 
 log() {
@@ -24,45 +24,6 @@ die() {
 
 require_cmd() {
   command -v "$1" >/dev/null 2>&1 || die "missing required command: $1"
-}
-
-ensure_zig() {
-  if [[ -n "${GHOSTTY_ZIG}" ]]; then
-    [[ -x "${GHOSTTY_ZIG}" ]] || die "GHOSTTY_ZIG is not executable: ${GHOSTTY_ZIG}"
-    return
-  fi
-  if command -v zig >/dev/null 2>&1 && [[ "$(zig version)" == "${GHOSTTY_ZIG_VERSION}" ]]; then
-    GHOSTTY_ZIG="$(command -v zig)"
-    return
-  fi
-
-  local host_os host_arch cache_dir
-  host_os="$(uname -s | tr '[:upper:]' '[:lower:]')"
-  host_arch="$(uname -m)"
-  case "${host_os}" in
-    darwin) host_os="macos" ;;
-    linux) ;;
-    *) die "unsupported host OS for Zig download: ${host_os}" ;;
-  esac
-  case "${host_arch}" in
-    arm64) host_arch="aarch64" ;;
-    aarch64 | x86_64) ;;
-    *) die "unsupported host architecture for Zig download: ${host_arch}" ;;
-  esac
-
-  cache_dir="${HOME}/.cache/supaterm/zig-${GHOSTTY_ZIG_VERSION}"
-  GHOSTTY_ZIG="${cache_dir}/zig"
-  if [[ -x "${GHOSTTY_ZIG}" ]]; then
-    return
-  fi
-
-  require_cmd curl
-  require_cmd tar
-  mkdir -p "${cache_dir}"
-  log "downloading Zig ${GHOSTTY_ZIG_VERSION}"
-  curl -fsSL \
-    "https://ziglang.org/download/${GHOSTTY_ZIG_VERSION}/zig-${host_arch}-${host_os}-${GHOSTTY_ZIG_VERSION}.tar.xz" \
-    | tar -xJ --strip-components=1 -C "${cache_dir}"
 }
 
 ensure_ghostty_source() {
@@ -103,7 +64,6 @@ if [[ -z "${ANDROID_NDK_HOME}" ]]; then
 fi
 [[ -d "${ANDROID_NDK_HOME}" ]] || die "Android NDK not found: ${ANDROID_NDK_HOME}"
 
-ensure_zig
 ensure_ghostty_source
 apply_ghostty_patches
 

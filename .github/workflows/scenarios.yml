@@ -40,15 +40,28 @@ jobs:
         with:
           playwright: scripts/node_modules/playwright-core
 
+      - name: Resolve Rust version for native caches
+        id: rust
+        run: echo "version=$(mise current rust)" >> "$GITHUB_OUTPUT"
+
       - id: monitor
         name: Restore the resource monitor
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: &monitor native/resource-monitor/target/release/supaterm-resource-monitor
-          key: scenario-monitor-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('.cargo/config.toml', 'native/resource-monitor/**') }}
+          key: scenario-monitor-${{ runner.os }}-${{ runner.arch }}-${{ steps.rust.outputs.version }}-${{ hashFiles('.cargo/config.toml', 'native/resource-monitor/**') }}
+      - id: iroh
+        name: Restore the transport helper
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: &iroh native/iroh/target/release/supaterm-iroh
+          key: scenario-iroh-${{ runner.os }}-${{ runner.arch }}-${{ steps.rust.outputs.version }}-${{ hashFiles('.cargo/config.toml', 'native/iroh/**', '!native/iroh/tests/**') }}
+      - name: Install Rust for uncached helpers
+        if: steps.monitor.outputs.cache-hit != 'true' || steps.iroh.outputs.cache-hit != 'true'
+        run: mise install --locked rust
       - name: Build the resource monitor
         if: steps.monitor.outputs.cache-hit != 'true'
-        run: vp run build:resource-monitor
+        run: mise exec -- vp run build:resource-monitor
       # Saved here, not at the end of the job, so a failed scenario does not cost the next run a build.
       - name: Save the resource monitor
         if: steps.monitor.outputs.cache-hit != 'true'
@@ -57,15 +70,9 @@ jobs:
           path: *monitor
           key: ${{ steps.monitor.outputs.cache-primary-key }}
 
-      - id: iroh
-        name: Restore the transport helper
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: &iroh native/iroh/target/release/supaterm-iroh
-          key: scenario-iroh-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('.cargo/config.toml', 'native/iroh/**', '!native/iroh/tests/**') }}
       - name: Build the transport helper
         if: steps.iroh.outputs.cache-hit != 'true'
-        run: vp run build:iroh
+        run: mise exec -- vp run build:iroh
       - name: Save the transport helper
         if: steps.iroh.outputs.cache-hit != 'true'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0

@@ -776,7 +776,7 @@ const prepareFirstStart = Effect.fn("dev-runner.prepareFirstStart")(function* (i
       );
       if (exitCode !== 0) {
         yield* Effect.logWarning(
-          `[dev-runner] could not build the ${helper.label}; starting without ${without}. Install Rust and run \`vp run ${script}\`.`,
+          `[dev-runner] could not build the ${helper.label}; starting without ${without}. Run \`mise install rust\`, then \`vp run ${script}\`.`,
         );
       }
     }

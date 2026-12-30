@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+sudo apt-get update
+sudo apt-get install -y --no-install-recommends build-essential python3 pkg-config libssl-dev
+
 sudo install -d -o "$(id -un)" -g "$(id -gn)" "$HOME/.cache" "$HOME/.cache/pnpm"
 
 if ! command -v mise >/dev/null 2>&1; then

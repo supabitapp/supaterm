@@ -225,7 +225,7 @@ export function affectedChecks(
     docs: full || files.some((file) => /^(apps\/)?docs\//.test(file)),
     rust: full || files.some((file) => RUST.test(file)),
     ghostty: files.some((file) =>
-      /^(?:native\/libghostty-vt\/|packages\/terminal-ghostty\/src\/vendor\/|apps\/mobile\/modules\/supaterm-terminal\/(?:Vendor\/|android\/src\/main\/jniLibs\/|scripts\/)|apps\/web\/scripts\/(?:build-libghostty-wasm\.sh|ghostty-write-pty\.zig)|\.github\/scripts\/ghostty-binaries\.sh)/.test(
+      /^(?:mise\.(?:toml|lock)$|\.github\/actions\/setup-mise\/|native\/libghostty-vt\/|packages\/terminal-ghostty\/src\/vendor\/|apps\/mobile\/modules\/supaterm-terminal\/(?:Vendor\/|android\/src\/main\/jniLibs\/|scripts\/)|apps\/web\/scripts\/(?:build-libghostty-wasm\.sh|ghostty-write-pty\.zig)|\.github\/scripts\/ghostty-binaries\.sh)/.test(
         file,
       ),
     ),

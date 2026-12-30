@@ -51,6 +51,8 @@ jobs:
 
       - name: Setup Mise
         uses: ./.github/actions/setup-mise
+        with:
+          extra-tools: ${{ inputs.build_desktop && 'rust' || '' }}
       - name: Show runner capacity
         shell: pwsh
         run: |
@@ -77,13 +79,6 @@ jobs:
       - name: Ensure Electron runtime is installed
         if: inputs.build_desktop || inputs.package == '' || inputs.package == 'apps/desktop'
         run: vp run --filter "@supaterm/desktop" ensure:electron
-
-      - name: Setup Rust for desktop packaging
-        if: inputs.build_desktop
-        uses: dtolnay/rust-toolchain@6bed0761d98439e5a578e2877258200ad565ba87 # stable
-        with:
-          toolchain: stable
-          targets: x86_64-pc-windows-msvc
 
       - name: Install Spectre-mitigated MSVC libs
         if: inputs.build_desktop

@@ -1,6 +1,12 @@
 name: Setup Mise
 description: Install the project runtime tools through Mise
 inputs:
+  tools:
+    description: Tools to install from the project lockfile
+    default: node pnpm github:voidzero-dev/vite-plus hk
+  extra-tools:
+    description: Additional tools for this job
+    default: ""
   cache:
     description: Restore and save the Mise tool cache. Jobs that publish or hold secrets turn it off, because any branch can write the cache on Depot runners.
     default: "true"
@@ -10,4 +16,6 @@ runs:
     - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
       with:
         cache: ${{ inputs.cache }}
-        install_args: --locked node pnpm github:voidzero-dev/vite-plus hk
+        install_args: --locked ${{ inputs.tools }} ${{ inputs.extra-tools }}
+    - shell: bash
+      run: echo "MISE_AUTO_INSTALL=false" >> "$GITHUB_ENV"

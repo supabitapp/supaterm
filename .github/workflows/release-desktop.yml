@@ -12,6 +12,7 @@ on:
     branches: [main]
     paths:
       - .github/workflows/release-desktop.yml
+      - mise.toml
       - .cargo/config.toml
       - native/iroh/Cargo.lock
       - native/iroh/Cargo.toml
@@ -162,11 +163,30 @@ jobs:
           git fetch --no-tags --depth=1 origin "$CHECKOUT_REF"
           git -c checkout.workers=0 checkout --detach FETCH_HEAD
 
+      - &cache_resource_monitor
+        name: Cache resource monitor
+        id: resource_monitor_cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with: &resource_monitor_inputs
+          path: native/resource-monitor/target/${{ env.INPUTS_RUST_TARGET }}/release/supaterm-resource-monitor${{ env.INPUTS_PLATFORM == 'win' && '.exe' || '' }}
+          key: resource-monitor-${{ env.INPUTS_RUST_TARGET }}-${{ hashFiles('mise.toml', '.cargo/config.toml', 'native/resource-monitor/Cargo.lock', 'native/resource-monitor/Cargo.toml', 'native/resource-monitor/build.rs', 'native/resource-monitor/src/**') }}
+
+      - &cache_transport_helper
+        name: Cache transport helper
+        id: transport_helper_cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with: &transport_helper_inputs
+          path: native/iroh/target/${{ env.INPUTS_RUST_TARGET }}/release/supaterm-iroh${{ env.INPUTS_PLATFORM == 'win' && '.exe' || '' }}
+          key: transport-helper-${{ env.INPUTS_RUST_TARGET }}-${{ hashFiles('mise.toml', '.cargo/config.toml', 'native/iroh/Cargo.lock', 'native/iroh/Cargo.toml', 'native/iroh/src/**', '.github/workflows/release-desktop.yml') }}
+
       - &setup_mise
         name: Setup Mise
         uses: ./.github/actions/setup-mise
         with:
           cache: false
+          extra-tools: >-
+            ${{ (steps.resource_monitor_cache.outputs.cache-hit != 'true' || steps.transport_helper_cache.outputs.cache-hit != 'true') && 'rust' || '' }}
+            ${{ inputs.platform == 'win' && 'java' || '' }}
       - &select_xcode
         name: Select Xcode 27.1
         if: env.INPUTS_PLATFORM == 'mac'
@@ -193,26 +213,6 @@ jobs:
           pnpm_config_cache_dir: ${{ runner.temp }}/pnpm-metadata
         run: vp install --filter=@supaterm/desktop... --filter=supaterm... --filter=@supaterm/scripts...
 
-      - &cache_resource_monitor
-        name: Cache resource monitor
-        id: resource_monitor_cache
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with: &resource_monitor_inputs
-          path: native/resource-monitor/target/${{ env.INPUTS_RUST_TARGET }}/release/supaterm-resource-monitor${{ env.INPUTS_PLATFORM == 'win' && '.exe' || '' }}
-          key: resource-monitor-${{ env.INPUTS_RUST_TARGET }}-${{ hashFiles('.cargo/config.toml', 'native/resource-monitor/Cargo.lock', 'native/resource-monitor/Cargo.toml', 'native/resource-monitor/build.rs', 'native/resource-monitor/src/**') }}
-
-      # The key covers this workflow because it pins the toolchain that builds
-      # the helper. A stable release runs this workflow from the default branch
-      # on the latest nightly's commit, which can predate native/iroh; the
-      # helper's steps check for the crate so that such a commit still builds.
-      - &cache_transport_helper
-        name: Cache transport helper
-        id: transport_helper_cache
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with: &transport_helper_inputs
-          path: native/iroh/target/${{ env.INPUTS_RUST_TARGET }}/release/supaterm-iroh${{ env.INPUTS_PLATFORM == 'win' && '.exe' || '' }}
-          key: transport-helper-${{ env.INPUTS_RUST_TARGET }}-${{ hashFiles('.cargo/config.toml', 'native/iroh/Cargo.lock', 'native/iroh/Cargo.toml', 'native/iroh/src/**', '.github/workflows/release-desktop.yml') }}
-
       # Every Linux build makes electron-builder fetch the AppImage runtime, FPM
       # for the deb, and the 7-Zip that unpacks FPM from GitHub releases. It
       # checks an archive found here against the SHA-256 pinned in those toolset
@@ -230,13 +230,14 @@ jobs:
       # cargo-xwin takes llvm-lib, which archives the transport helper's C
       # objects, from the llvm-tools component.
       - &setup_rust
-        name: Setup Rust
+        name: Add Rust build target
         if: steps.resource_monitor_cache.outputs.cache-hit != 'true' || steps.transport_helper_cache.outputs.cache-hit != 'true'
-        uses: dtolnay/rust-toolchain@6bed0761d98439e5a578e2877258200ad565ba87 # stable
-        with:
-          toolchain: stable
-          targets: ${{ env.INPUTS_RUST_TARGET }}
-          components: ${{ env.INPUTS_PLATFORM == 'win' && 'llvm-tools' || '' }}
+        shell: bash
+        run: |
+          rustup target add "$INPUTS_RUST_TARGET"
+          if [[ "$INPUTS_PLATFORM" == win ]]; then
+            rustup component add llvm-tools
+          fi
 
       - &align_versions
         name: Align package versions to release version
@@ -728,12 +729,12 @@ jobs:
       INPUTS_VERSION: ${{ inputs.version }}
     steps:
       - *checkout
+      - *cache_resource_monitor
+      - *cache_transport_helper
       - *setup_mise
       - *select_xcode
       - *download_dependency_verification
       - *install_dependencies
-      - *cache_resource_monitor
-      - *cache_transport_helper
       - *setup_rust
       - *align_versions
       - *download_js_bundle
@@ -1030,6 +1031,12 @@ jobs:
       - *select_xcode
       - *cache_resource_monitor
       - *cache_transport_helper
+      - name: Setup Rust
+        if: steps.resource_monitor_cache.outputs.cache-hit != 'true' || steps.transport_helper_cache.outputs.cache-hit != 'true'
+        uses: ./.github/actions/setup-mise
+        with:
+          tools: rust
+          cache: false
       - *setup_rust
       - *build_resource_monitor
       - *build_transport_helper

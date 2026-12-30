@@ -19,6 +19,7 @@ runs:
     - uses: ./.github/actions/setup-mise
       with:
         cache: ${{ inputs.cache }}
+        extra-tools: ${{ inputs.platform == 'android' && 'rust java' || 'rust' }}
     - shell: bash
       run: |
         mise exec -- pnpm config set virtualStoreType project --location project

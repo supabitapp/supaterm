@@ -1,18 +1,10 @@
-// Dev container for Supaterm. Mirrors CI (ubuntu-24.04, Node 24, Rust stable)
+// Dev container for Supaterm. Mirrors CI (ubuntu-24.04)
 // and the canonical setup in docs/operations/00_development.md: Mise, `vp i`.
 // Contributor doc: docs/operations/01_devcontainer.md
 {
   "name": "Supaterm",
   "image": "mcr.microsoft.com/devcontainers/base:ubuntu-24.04",
   "features": {
-    // nodeGypDependencies (default true) brings python3/make/g++, which Linux
-    // needs for node-pty's node-gyp fallback (its prebuilds are mac/win only).
-    "ghcr.io/devcontainers/features/node:2": {
-      "version": "24"
-    },
-    // native/resource-monitor (edition 2024, needs stable >= 1.85). The server
-    // degrades gracefully without the binary, but CI checks cargo fmt + test.
-    "ghcr.io/devcontainers/features/rust:1": {},
     "ghcr.io/devcontainers/features/github-cli:1": {}
   },
   "hostRequirements": {

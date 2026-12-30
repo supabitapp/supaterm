@@ -39,6 +39,7 @@ jobs:
           fetch-depth: 2
           sparse-checkout-cone-mode: false
           sparse-checkout: |
+            /.github/actions/setup-mise/
             /mise.toml
             /mise.lock
             /pnpm-workspace.yaml
@@ -48,9 +49,9 @@ jobs:
             /*/*/package.json
 
       - name: Setup Node and seed the PR cache on main
-        uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
+        uses: ./.github/actions/setup-mise
         with:
-          install_args: --locked node
+          tools: node
 
       - name: Detect affected jobs
         id: detect
@@ -97,12 +98,20 @@ jobs:
         with:
           persist-credentials: false
           sparse-checkout: |
+            /.github/actions/setup-mise/
+            /mise.toml
+            /mise.lock
             /.github/scripts/ghostty-binaries.sh
             /native/libghostty-vt/
             /packages/terminal-ghostty/src/vendor/
             /apps/web/scripts/
             /apps/mobile/modules/supaterm-terminal/
           sparse-checkout-cone-mode: false
+
+      - name: Setup Zig
+        uses: ./.github/actions/setup-mise
+        with:
+          tools: zig
 
       - name: Rebuild and compare
         run: bash .github/scripts/ghostty-binaries.sh
@@ -126,9 +135,10 @@ jobs:
             exit 1
           fi
 
-      - &setup_mise
-        name: Setup Mise
+      - name: Setup Mise
         uses: ./.github/actions/setup-mise
+        with:
+          extra-tools: github:jdx/arbitre shellcheck
       - name: Lint GitHub Actions
         run: mise exec -- arbitre --format github --shellcheck=shellcheck
       - name: Install workspace dependencies
@@ -213,7 +223,9 @@ jobs:
             -o Acquire::IndexTargets::deb::CNF::DefaultEnabled=false &&
             sudo apt-get install -y libsecret-1-dev pkg-config xvfb
 
-      - *setup_mise
+      - &setup_mise
+        name: Setup Mise
+        uses: ./.github/actions/setup-mise
       - name: Install workspace dependencies
         uses: ./.github/actions/setup-ci-deps
         with:
@@ -554,10 +566,9 @@ jobs:
       - *checkout
 
       - name: Setup Rust
-        id: rust
-        uses: dtolnay/rust-toolchain@6bed0761d98439e5a578e2877258200ad565ba87 # stable
+        uses: ./.github/actions/setup-mise
         with:
-          components: rustfmt
+          tools: rust
 
       - name: Check Rust formatting
         run: |
@@ -568,7 +579,7 @@ jobs:
       - name: Cache Rust test builds
         uses: jdx/mr-boxington-action@3f106fb3da31d787c9c05b5b3fdb3f9b4ffca0b6 # v1.10.0
         env:
-          CACHE_PREFIX: rust-tests-${{ runner.os }}-${{ runner.arch }}-${{ env.MBX_VERSION }}-${{ steps.rust.outputs.cachekey }}
+          CACHE_PREFIX: rust-tests-${{ runner.os }}-${{ runner.arch }}-${{ env.MBX_VERSION }}-${{ env.RUSTUP_TOOLCHAIN }}
         with:
           version: ${{ env.MBX_VERSION }}
           github-cache-mode: objects
@@ -619,7 +630,10 @@ jobs:
         timeout-minutes: 5
         run: brew bundle install --file apps/mobile/Brewfile
 
-      - *setup_mise
+      - name: Setup Mise
+        uses: ./.github/actions/setup-mise
+        with:
+          extra-tools: java
       - name: Install workspace dependencies
         run: mise exec -- vp install --filter=@supaterm/scripts...
 
