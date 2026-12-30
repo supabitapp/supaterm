@@ -133,6 +133,10 @@ describe("resolveAddressBarInput", () => {
     expect(resolveAddressBarInput("lodash@4.17.21")).toBe(
       "https://duckduckgo.com/?q=lodash%404.17.21",
     );
+    expect(resolveAddressBarInput("react@19.0")).toBe("https://duckduckgo.com/?q=react%4019.0");
+    expect(resolveAddressBarInput("lodash@v4.17.21-beta")).toBe(
+      "https://duckduckgo.com/?q=lodash%40v4.17.21-beta",
+    );
     expect(resolveAddressBarInput("esbuild@0.21.5")).toBe(
       "https://duckduckgo.com/?q=esbuild%400.21.5",
     );

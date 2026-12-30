@@ -1,4 +1,4 @@
-import type { DeviceSummary, DeviceToolVersions } from "@supaterm/contracts/device";
+import type { DeviceToolVersions } from "@supaterm/contracts/device";
 import { WS_METHODS } from "@supaterm/contracts/rpc";
 import * as Atom from "effect/reactivity/Atom";
 
@@ -95,16 +95,6 @@ export function createDeviceEnvironmentAtoms<R, E>(
       concurrency,
     }),
   };
-}
-
-export function groupDevices(devices: ReadonlyArray<DeviceSummary>) {
-  const byName = [...devices].sort((a, b) => a.name.localeCompare(b.name));
-  return (["running", "ios", "android"] as const)
-    .map((kind) => ({
-      kind,
-      devices: byName.filter((device) => (device.booted ? "running" : device.platform) === kind),
-    }))
-    .filter((group) => group.devices.length > 0);
 }
 
 export function deviceToolVersionLabels(

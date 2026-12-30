@@ -7398,6 +7398,7 @@
     ]
   ],
   "f8e1716121f62896": "Desinstalar",
+  "d4dbd9a00b4fdd05": "Más información",
   "f8f2d030df0575d0": "Evaluar un script en el navegador de vista previa",
   "f901e7bef13c4a37": [["count", "plural", { "one": ["Intentó solicitar ", ["count"], " ejecución de tarea programada"], "other": ["Intentó solicitar ", ["count"], " ejecuciones de tareas programadas"] }]],
   "f90f0350d232b28f": "Filtrar hilos",

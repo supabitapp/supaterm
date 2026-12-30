@@ -1,17 +1,24 @@
 import { firstSentence } from "@supaterm/client-runtime/provider-page-text";
+import { splitMoreInfoLink } from "@supaterm/client-runtime/state/server";
 import { useGT } from "gt-react-native";
 
 import * as Dialog from "../../../components/ui/Dialog";
 import { ListRow } from "../../../components/ui/ListRow";
+import { tryOpenExternalUrl } from "../../../lib/openExternalUrl";
 
 /** Shows all of a message that its row has only one line for, and what can be tried again. */
 export function useReasonAlert() {
   const gt = useGT();
-  return (title: string, reason: string, retry?: () => void) =>
-    Dialog.alert(title, reason, [
+  return (title: string, reason: string, retry?: () => void) => {
+    const { text, moreInfoUrl } = splitMoreInfoLink(reason);
+    Dialog.alert(title, text, [
       { text: gt`Close`, style: "cancel" },
+      ...(moreInfoUrl
+        ? [{ text: gt`More info`, onPress: () => void tryOpenExternalUrl(moreInfoUrl) }]
+        : []),
       ...(retry === undefined ? [] : [{ text: gt`Try again`, onPress: retry }]),
     ]);
+  };
 }
 
 /** What went wrong in a section, in one line. Tapping it shows the rest. */

@@ -1,5 +1,1 @@
-import packageConfig from "../../vite.package.config.ts";
-
-const { run: _cachedTestTask, ...config } = packageConfig;
-
-export default config;
+export { testConfig as default } from "../../vite.package.config.ts";

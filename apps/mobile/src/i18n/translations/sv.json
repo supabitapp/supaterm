@@ -7179,6 +7179,7 @@
     ["status", "select", { "completed": "Begärde avbrytande av en köad körning", "declined": "Avböjde att avbryta en köad körning", "failed": "Kunde inte avbryta en köad körning", "inProgress": "Avbryter en köad körning", "other": "Avbryter en köad körning", "stopped": "Slutade avbryta en köad körning" }]
   ],
   "f8e1716121f62896": "Avinstallera",
+  "d4dbd9a00b4fdd05": "Mer information",
   "f8f2d030df0575d0": "Kör skript i förhandsvisningswebbläsaren",
   "f901e7bef13c4a37": [["count", "plural", { "one": ["Försökte begära ", ["count"], " körning av schemalagd uppgift"], "other": ["Försökte begära ", ["count"], " körningar av schemalagda uppgifter"] }]],
   "f90f0350d232b28f": "Filtrera trådar",

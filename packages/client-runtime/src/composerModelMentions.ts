@@ -181,21 +181,6 @@ export function composerModelMentionCandidates(
   });
 }
 
-const LINK_TAIL = "(?:’s|[.;:!?\\)\\]”’])";
-
-export function modelMentionLinkPattern(sources: ReadonlyArray<string>): string {
-  const known = [...sources]
-    .sort((a, b) => b.length - a.length)
-    .map(escapeRegExp)
-    .join("|");
-
-  const closed = (open: string, close: string) =>
-    `${LINK_TAIL}*(?<=${open}${DIRECTION_MARK}{0,8}model:[^\\s,"'${open}${close}]{1,256})${close}`;
-
-  const inWord = `[^\\s,(\\["'“‘\\u200E\\u200F]`;
-  return `(?<!${inWord})(?<!${inWord}${DIRECTION_MARK}{1,8})(?:${known})(?=$|[\\s,"']|${LINK_TAIL}+(?=$|[\\s,"'])|${closed("“", "”")}|${closed("‘", "’")})`;
-}
-
 export function collectModelMentionsOutsideCodeBlocks(
   text: string,
 ): ReadonlyArray<ComposerModelMentionOccurrence> {

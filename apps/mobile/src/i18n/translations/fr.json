@@ -7419,6 +7419,7 @@
     ]
   ],
   "f8e1716121f62896": "Désinstaller",
+  "d4dbd9a00b4fdd05": "En savoir plus",
   "f8f2d030df0575d0": "Évaluer un script dans le navigateur d’aperçu",
   "f901e7bef13c4a37": [["count", "plural", { "one": ["Tentative de demande de ", ["count"], " exécution de tâche planifiée"], "other": ["Tentative de demande de ", ["count"], " exécutions de tâches planifiées"] }]],
   "f90f0350d232b28f": "Filtrer les fils",

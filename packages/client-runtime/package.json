@@ -365,6 +365,7 @@
     "@tiptap/core": "^3.35.3",
     "@tiptap/pm": "^3.35.3",
     "@zip.js/zip.js": "2.25.0",
+    "diff": "8.0.3",
     "effect": "catalog:",
     "emoji-regex": "10.6.0",
     "entities": "9.0.0",
@@ -374,8 +375,7 @@
     "remark-parse": "catalog:",
     "three": "0.180.0",
     "unbash": "^5.0.0",
-    "unified": "catalog:",
-    "diff": "8.0.3"
+    "unified": "catalog:"
   },
   "devDependencies": {
     "@effect/vitest": "catalog:",

@@ -15,7 +15,6 @@ const TEST_CONFIG_PACKAGES = [
   "packages/client-runtime",
 ];
 
-// `vp test run <file>` from the repo root hands each file to its package's
 const isRepoRootTestRun = process.cwd() === import.meta.dirname;
 
 // Setting up every package's project costs 5-20 s; a run that names test files
@@ -318,7 +317,10 @@ export default defineConfig({
                     extends: true,
                     test: {
                       name: "root",
-                      exclude: [...packageConfig.test!.exclude!, ...TEST_CONFIG_PACKAGES.map((dir) => `${dir}/**`)],
+                      exclude: [
+                        ...packageConfig.test!.exclude!,
+                        ...TEST_CONFIG_PACKAGES.map((dir) => `${dir}/**`),
+                      ],
                     },
                   },
                 ]

@@ -5,19 +5,7 @@ import { testWorkerLimit } from "./packages/shared/src/testing/workerLimit.ts";
 
 const fromRoot = (path: string) => NodeURL.fileURLToPath(new URL(path, import.meta.url));
 
-export default defineConfig({
-  run: {
-    tasks: {
-      test: {
-        command: "vp test run",
-        cache: {
-          input: [{ auto: true }, "!**/node_modules/.vite/**", "!**/node_modules/.vitest-cache/**"],
-          output: [],
-          untrackedEnv: ["GITHUB_ACTIONS", "GITHUB_STEP_SUMMARY"],
-        },
-      },
-    },
-  },
+export const testConfig = defineConfig({
   resolve: { alias: { "~": fromRoot("./apps/web/src") } },
   test: {
     ...testWorkerLimit(),
@@ -57,5 +45,21 @@ export default defineConfig({
       fromRoot("./packages/shared/src/testing/gitEnv.ts"),
       fromRoot("./packages/shared/src/testing/i18n.ts"),
     ],
+  },
+});
+
+export default defineConfig({
+  ...testConfig,
+  run: {
+    tasks: {
+      test: {
+        command: "vp test run",
+        cache: {
+          input: [{ auto: true }, "!**/node_modules/.vite/**", "!**/node_modules/.vitest-cache/**"],
+          output: [],
+          untrackedEnv: ["GITHUB_ACTIONS", "GITHUB_STEP_SUMMARY"],
+        },
+      },
+    },
   },
 });

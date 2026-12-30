@@ -5482,7 +5482,7 @@
   "71012dae47a55aa3": "Übergeordneter Agent",
   "8bf485fd71d46beb": "Fork",
   "9700c9049eca60f7": "Verwandte Threads",
-  "8f3466d156903760": [["label"], " · ", ["runningCount"], " laufen"],
+  "8f3466d156903760": [["label"], " · ", ["runningCount"], " ", ["runningCount", "plural", { "one": "läuft", "other": "laufen" }]],
   "9d493783790f62ff": ["Läuft auf ", ["label"], ". Verbinde dich damit, um den Thread dort zu öffnen."],
   "a0670e2dc3d3c7af": ["Auf ", ["label"], " öffnen"],
   "658f0fb266dfb29d": "Der übergeordnete Thread konnte nicht geöffnet werden",

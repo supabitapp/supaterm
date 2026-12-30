@@ -6953,6 +6953,7 @@
   "f8dd92a3549f906f": "Failed to copy thread",
   "f8de0d417a18ae78": [["status", "select", { "completed": "Requested cancellation of a queued run", "declined": "Declined to cancel a queued run", "failed": "Failed to cancel a queued run", "inProgress": "Canceling a queued run", "other": "Canceling a queued run", "stopped": "Stopped canceling a queued run" }]],
   "f8e1716121f62896": "Uninstall",
+  "d4dbd9a00b4fdd05": "More info",
   "f8f2d030df0575d0": "Evaluate script in the preview browser",
   "f901e7bef13c4a37": [["count", "plural", { "one": ["Tried to request ", ["count"], " scheduled task run"], "other": ["Tried to request ", ["count"], " scheduled task runs"] }]],
   "f90f0350d232b28f": "Filter threads",

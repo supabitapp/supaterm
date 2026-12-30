@@ -82,25 +82,6 @@ export const selectThreadStartCheckpointInFullHistory = (structure: ThreadStruct
 export const selectThreadStartCheckpointInPagedHistory = (structure: ThreadStructure | null) =>
   hasThreadStartCheckpoint(structure, true);
 
-/**
- * What the pending handoff reads: the runs, whether any row is loaded (one kept row stands for
- * that), and user messages of scheduled tasks, which it looks for only under an unstarted fresh run.
- */
-export const selectPendingHandoffSource = (structure: ThreadStructure | null) => {
-  if (structure === null) return null;
-  const latest = structure.runs.findLast((run) => run.status !== "rolled_back");
-  const scheduled =
-    latest?.freshContext === true && latest.startedAt === null
-      ? structure.visibleTurnItems.filter(
-          ({ item }) => item.type === "user_message" && item.scheduledTaskId !== undefined,
-        )
-      : [];
-  return {
-    runs: structure.runs,
-    visibleTurnItems: scheduled.length === 0 ? structure.visibleTurnItems.slice(0, 1) : scheduled,
-  };
-};
-
 /** User messages and question cards: every row ChatView reads unless it anchors or shows feedback. */
 export const selectConversationRows = (rows: Rows) =>
   rows.filter(

@@ -330,8 +330,7 @@ export function startThreadNotifications(
         forgetNotification(tag, notification);
         openNotification(input, true);
       });
-    } catch {
-    }
+    } catch {}
   };
   const fallback = (input: DesktopThreadNotification) => {
     const current = pending.get(input.tag)?.notification;

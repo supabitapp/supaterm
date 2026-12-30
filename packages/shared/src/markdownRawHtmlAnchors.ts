@@ -5,21 +5,14 @@ type MarkdownNode = {
   children?: MarkdownNode[];
 };
 
-// Whole tags, attributes, and comments, so closing-anchor text inside them never counts as a tag.
 const RAW_HTML_TAG_PATTERN = /<!--[\s\S]*?(?:-->|$)|<\/?[A-Za-z](?:[^"'<>]|"[^"]*"|'[^']*')*>/g;
 
-/**
- * Follows raw anchors the way the browser will: a bare `<a>` that never closes stays text, and
- * text inside any other open anchor already belongs to a link.
- */
 export function scanRawHtmlAnchors(rawType: "raw" | "html") {
   return (tree: MarkdownNode) => {
     const anchors: Array<MarkdownNode | null> = [];
     const anchorAt = new Map<MarkdownNode, MarkdownNode | null>();
-    // A bare `<a>` opened in an attributed anchor closes it only if the bare one closes too.
     const nested = new Set<MarkdownNode>();
     const bare = new Set<MarkdownNode>();
-    // An attributed anchor closes the open attributed one; bare anchors inside it stay text.
     const closeAttributed = () => {
       const outer = anchors.lastIndexOf(null);
       if (outer < 0) return;
@@ -31,7 +24,6 @@ export function scanRawHtmlAnchors(rawType: "raw" | "html") {
         const tags = new RegExp(RAW_HTML_TAG_PATTERN);
         let offset = 0;
         while (rawTextTag !== "plaintext") {
-          // Raw text ends at its closing tag even inside comment-looking text.
           const matcher = rawTextTag ? new RegExp(`</${rawTextTag}\\s*>`, "gi") : tags;
           matcher.lastIndex = offset;
           const match = matcher.exec(node.value);
@@ -63,8 +55,6 @@ export function scanRawHtmlAnchors(rawType: "raw" | "html") {
       } else if (rawType === "html" && node.type === "text" && (rawTextTag || anchors.length > 0)) {
         anchorAt.set(node, rawTextTag || anchors.includes(null) ? null : anchors.at(-1)!);
       }
-      // Markdown links render as anchors: they close raw ones, including any opened in their label.
-      // The linker skips their labels.
       const link =
         node.type === "link" ||
         node.type === "linkReference" ||

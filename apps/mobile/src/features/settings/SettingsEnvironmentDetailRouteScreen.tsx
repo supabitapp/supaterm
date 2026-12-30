@@ -39,9 +39,8 @@ import { ScreenScrollView } from "../../components/ui/ScreenScrollView";
 import { copyTextWithHaptic } from "../../lib/copyTextWithHaptic";
 import { tryOpenExternalUrl } from "../../lib/openExternalUrl";
 import { appAtomRegistry } from "../../state/atom-registry";
-import { peerLinkEnvironment } from "../../state/peerLinks";
+import { useOfferedLinks } from "../../state/peerLinks";
 import { environmentPresentations } from "../../state/presentation";
-import { useEnvironmentQuery } from "../../state/query";
 import { useEnvironmentScope } from "../../state/session";
 import { useConnectionDiagnosis } from "../connection/ConnectionDiagnosisDetails";
 import { SessionPermissions } from "./access/SessionPermissions";
@@ -365,8 +364,8 @@ function LinkedEnvironmentsRow(props: {
 }) {
   const gt = useGT();
   const { environmentId } = props;
-  const { data } = useEnvironmentQuery(peerLinkEnvironment.names({ environmentId, input: {} }));
-  const count = data?.links.length;
+  const { linkRows } = useOfferedLinks(environmentId);
+  const count = linkRows?.length;
   return (
     <ListRow
       icon="link"

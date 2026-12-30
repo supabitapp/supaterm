@@ -230,7 +230,6 @@ function oklabToSrgb(lightness: number, a: number, b: number) {
   return [linearToSrgb(red), linearToSrgb(green), linearToSrgb(blue)] as const;
 }
 
-/** React Native does not accept OKLCH ColorValues, so palettes cross the app boundary as sRGB. */
 export function themeColorToNativeColor(value: string): string {
   const match = OKLCH_PATTERN.exec(value);
   if (!match) return value;
@@ -268,7 +267,6 @@ function rgbChannels(color: string): readonly [number, number, number] | null {
   return [Number.parseInt(red, 16), Number.parseInt(green, 16), Number.parseInt(blue, 16)];
 }
 
-/** Native chips require opaque hex; flatten translucent roles. */
 export function flattenThemeColor(color: string, surface: string): string {
   const alphaHex = /^#([\da-f]{6})([\da-f]{2})$/i.exec(color);
   if (alphaHex) {
@@ -377,11 +375,6 @@ export function themeColorWithContrast(
   return `#${readable.map((channel) => channel.toString(16).padStart(2, "0")).join("")}`;
 }
 
-/**
- * Unlike `themeColorWithContrast`, which blends toward black or white and greys the color out,
- * this moves only OKLCH lightness and takes the most chroma sRGB allows at each step, so a vivid
- * accent stays vivid at the contrast it needs.
- */
 export function themeAccentWithContrast(
   accent: string,
   surfaces: ReadonlyArray<string>,
@@ -437,7 +430,6 @@ export function themeAccentWithContrast(
   return lighten ? "#ffffff" : "#000000";
 }
 
-// CSS named colours, as six hex digits each.
 const NAMED_COLORS: Readonly<Record<string, string>> = {
   aliceblue: "f0f8ff",
   antiquewhite: "faebd7",
@@ -597,11 +589,6 @@ function rgbFunctionChannel(value: string): number {
   return Math.max(0, Math.min(255, Math.round(channel)));
 }
 
-/**
- * The colour at the given opacity, replacing any opacity it already has. Never append hex alpha
- * digits to a theme colour instead: a colour that is not six hex digits becomes an invalid string
- * there, which native views reject. A colour in a form not handled here comes back unchanged.
- */
 export function themeColorWithAlpha(color: string, alpha: number): string {
   const channels = rgbChannels(color);
   if (channels) {

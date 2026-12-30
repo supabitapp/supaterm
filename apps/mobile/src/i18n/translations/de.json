@@ -7559,6 +7559,7 @@
     ]
   ],
   "f8e1716121f62896": "Deinstallieren",
+  "d4dbd9a00b4fdd05": "Mehr Infos",
   "f8f2d030df0575d0": "Skript im Vorschaubrowser auswerten",
   "f901e7bef13c4a37": [["count", "plural", { "one": ["Versucht, ", ["count"], " Ausführung einer geplanten Aufgabe anzufordern"], "other": ["Versucht, ", ["count"], " Ausführungen geplanter Aufgaben anzufordern"] }]],
   "f90f0350d232b28f": "Threads filtern",

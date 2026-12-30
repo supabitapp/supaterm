@@ -3,7 +3,6 @@ import { describe, expect, it } from "vite-plus/test";
 
 import {
   composerModelMentionsToPlainText,
-  modelMentionLinkPattern,
   isMentionableProvider,
   matchComposerModelItems,
   type ComposerModelCandidate,
@@ -110,40 +109,6 @@ describe("isMentionableProvider", () => {
     ["erroring", { ...ready, status: "error" }, true, false],
   ] as const)("a %s provider is mentionable: %s", (_state, provider, enabled, expected) => {
     expect(isMentionableProvider(provider, enabled)).toBe(expected);
-  });
-});
-
-describe("modelMentionLinkPattern", () => {
-  const link = (text: string, sources: ReadonlyArray<string>) =>
-    new RegExp(modelMentionLinkPattern(sources), "u").exec(text)?.[0];
-
-  it.each([
-    ["ask model:codex/team.", "model:codex/team"],
-    ["ask \u200fmodel:codex/team.", "model:codex/team"],
-    ["“\u200emodel:codex/team”", "model:codex/team"],
-    ["word\u200fmodel:codex/team", undefined],
-    ["“model:codex/team”", "model:codex/team"],
-    ["“model:codex/team.”和", "model:codex/team"],
-    ["‘model:codex/team’s", "model:codex/team"],
-    ["“try model:codex/team.” please", "model:codex/team"],
-    ["model:codex/team’s answer", "model:codex/team"],
-    ["model:codex/team’-v2 answer", undefined],
-    ["model:codex/team”和", undefined],
-    ["“model:codex/team-v2”", undefined],
-  ])("links the known model in %s", (text, expected) => {
-    expect(link(text, ["model:codex/team"])).toBe(expected);
-  });
-
-  it("opens with a fixed-width lookbehind, or apps/mobile's renderer drops every text link", () => {
-    const [, first] = /\(\?<[=!](.*?)\)/u.exec(modelMentionLinkPattern(["model:codex/team"])) ?? [];
-    expect(first).toBeDefined();
-    expect(first).not.toMatch(/[*+{]/u);
-  });
-
-  it("links a saved model whose name ends in a curly quote or ’s before the shorter one", () => {
-    const sources = ["model:codex/team", "model:codex/team’s", "model:codex/team”"];
-    expect(link("model:codex/team’s please", sources)).toBe("model:codex/team’s");
-    expect(link("model:codex/team” please", sources)).toBe("model:codex/team”");
   });
 });
 

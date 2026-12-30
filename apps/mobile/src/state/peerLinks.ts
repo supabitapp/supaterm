@@ -80,7 +80,7 @@ const EMPTY_CONNECTED_IDS_ATOM = Atom.make<ReadonlyArray<EnvironmentId>>([]).pip
 );
 const EMPTY_LINKED_ENVIRONMENTS: ReadonlyMap<EnvironmentId, string> = new Map();
 
-function useOfferedLinks(environmentId: EnvironmentId | null) {
+export function useOfferedLinks(environmentId: EnvironmentId | null) {
   const support = useAtomValue(
     environmentId === null ? NO_PEER_LINK_SUPPORT_ATOM : peerLinkSupportAtom(environmentId),
   );
