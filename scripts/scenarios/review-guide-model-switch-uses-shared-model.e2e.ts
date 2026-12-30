@@ -10,7 +10,7 @@ import { SCENARIO_HOME } from "../e2e.config.ts";
 import { SECOND_HOME, startSecondServer } from "./second-server.ts";
 import { rpcClient, runPromise, test, WEB } from "./supaterm.ts";
 
-const claude = ProviderInstanceId.make("claudeAgent");
+const shared = ProviderInstanceId.make("shared-guide");
 const codex = ProviderInstanceId.make("codex");
 
 const setProviders = (home: string, origin: string, codexEnabled: boolean) =>
@@ -19,30 +19,28 @@ const setProviders = (home: string, origin: string, codexEnabled: boolean) =>
       const client = yield* rpcClient(home, origin);
       const path = yield* Path.Path;
       const fs = yield* FileSystem.FileSystem;
-      const homePath = path.join(home, "guide-model");
-      yield* fs.makeDirectory(homePath, { recursive: true });
-      yield* fs.writeFileString(path.join(homePath, "auth.json"), "{}");
-      const binaryPath = writeFakeCli({
-        directory: path.join(home, "bin"),
-        name: "guide-model",
-        source: codexPeer,
-        env: { CODEX_HOME: homePath },
-      });
-      for (const [instanceId, driver, enabled] of [
-        [claude, "claudeAgent", true],
-        [codex, "codex", codexEnabled],
+      for (const [instanceId, enabled] of [
+        [codex, codexEnabled],
+        [shared, true],
       ] as const) {
+        const homePath = path.join(home, `guide-model-${instanceId}`);
+        yield* fs.makeDirectory(homePath, { recursive: true });
+        yield* fs.writeFileString(path.join(homePath, "auth.json"), "{}");
+        const binaryPath = writeFakeCli({
+          directory: path.join(home, "bin"),
+          name: `guide-model-${instanceId}`,
+          source: codexPeer,
+          env: { CODEX_HOME: homePath },
+        });
         yield* client["server.updateSettings"]({
           patch: {},
           providerInstanceMutation: {
             operation: "upsert",
             instanceId,
             instance: {
-              driver: ProviderDriverKind.make(driver),
+              driver: ProviderDriverKind.make("codex"),
               enabled,
-              ...(driver === "codex"
-                ? { config: { setupMode: "existing", binaryPath, homePath } }
-                : {}),
+              config: { setupMode: "existing", binaryPath, homePath },
             },
           },
         });
@@ -57,8 +55,14 @@ const usableProviders = (home: string, origin: string) =>
       const client = yield* rpcClient(home, origin);
       const { providers } = yield* client["server.getConfig"]({});
       return providers
-        .filter(({ instanceId }) => instanceId === claude || instanceId === codex)
-        .filter((provider) => provider.enabled && provider.models.length > 0)
+        .filter(({ instanceId }) => instanceId === shared || instanceId === codex)
+        .filter(
+          (provider) =>
+            provider.enabled &&
+            provider.installed &&
+            provider.auth.status === "authenticated" &&
+            provider.models.length > 0,
+        )
         .map((provider) => provider.instanceId)
         .toSorted();
     }).pipe(Effect.scoped),
@@ -86,10 +90,10 @@ test(
       await setProviders(SECOND_HOME, host, false);
       await expect
         .poll(() => usableProviders(SCENARIO_HOME, origin), { timeout: 60_000 })
-        .toEqual([claude, codex]);
+        .toEqual([codex, shared]);
       await expect
         .poll(() => usableProviders(SECOND_HOME, host), { timeout: 60_000 })
-        .toEqual([claude]);
+        .toEqual([shared]);
 
       await supaterm.open("/settings/connections");
       await screen.getByRole("button", "Connect an environment").tap();
@@ -111,13 +115,16 @@ test(
       await app.screenshot("before-switch");
       await modelSwitch.tap();
       await expect
-        .poll(() => reviewGuideProvider(SCENARIO_HOME, origin), { timeout: 15_000 })
-        .not.toBe(null);
+        .poll(
+          () =>
+            Promise.all([
+              reviewGuideProvider(SCENARIO_HOME, origin),
+              reviewGuideProvider(SECOND_HOME, host),
+            ]),
+          { timeout: 15_000 },
+        )
+        .toEqual([shared, shared]);
       await app.screenshot("after-switch");
-      expect([
-        await reviewGuideProvider(SCENARIO_HOME, origin),
-        await reviewGuideProvider(SECOND_HOME, host),
-      ]).toEqual([claude, claude]);
       await expect(modelSwitch).toBeChecked();
     } finally {
       await server.stop();
