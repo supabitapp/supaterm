@@ -1,6 +1,7 @@
-import { play, unlock, type Handle } from "@anaarsonist/ruido";
+import { cueLength, play, unlock, type Handle } from "@anaarsonist/ruido";
+import * as themes from "@anaarsonist/ruido/themes";
 import type { EnvironmentId, ThreadId } from "@supaterm/contracts/baseSchemas";
-import type { ClientSettings } from "@supaterm/contracts/settings";
+import type { ClientSettings, NotificationSound } from "@supaterm/contracts/settings";
 import { msg, type Msg } from "gt-react";
 
 import type { ThreadNotificationKind } from "./components/ThreadNotificationCoordinator.logic";
@@ -90,11 +91,31 @@ export function unlockNotificationAudio() {
   });
 }
 
+function notificationOptions(sound: NotificationSound) {
+  return { theme: themes[sound], emphasis: "strong" } as const;
+}
+
+export function previewNotificationSound(sound: NotificationSound, onlyWhenNeeded: boolean) {
+  const options = notificationOptions(sound);
+  const { success, notify } = options.theme.cues;
+  const completion = onlyWhenNeeded ? undefined : play(success!, options);
+  const delay = completion ? cueLength(success!) + 0.1 : 0;
+  const input = play(notify!, { ...options, delay });
+  return () => {
+    completion?.stop();
+    input.stop();
+  };
+}
+
 export async function playNotificationSound(
   kind: ThreadNotificationKind,
-  shouldPlay: () => boolean,
+  readSettings: () => ClientSettings,
 ) {
   if (!primed || !(await unlock())) return;
-  if (!shouldPlay() || playing[kind]?.playing) return;
-  playing[kind] = play(kind === "completion" ? "success" : "notify", { emphasis: "strong" });
+  const { notificationMode, notificationSound } = readSettings();
+  if (!hasNotificationSound(notificationMode) || playing[kind]?.playing) return;
+  playing[kind] = play(
+    kind === "completion" ? "success" : "notify",
+    notificationOptions(notificationSound),
+  );
 }

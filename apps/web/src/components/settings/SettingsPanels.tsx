@@ -10,7 +10,7 @@ import { thrownErrorMessage } from "@supaterm/client-runtime/errors";
 
 import { useAtomValue } from "@effect/atom-react";
 import { SettingsSelectTrigger } from "./SettingsSelectTrigger";
-import { NotificationSettings } from "./NotificationSettings";
+import { NotificationSettings, NotificationSoundRow } from "./NotificationSettings";
 import { useHiddenNavigationEntries } from "../../hooks/useHiddenNavigationEntries";
 import {
   DEFAULT_RESIZE_IMAGE_ATTACHMENTS,
@@ -435,6 +435,9 @@ export function useSettingsRestore(onRestored?: () => void) {
     ...(settings.notificationMode !== DEFAULT_UNIFIED_SETTINGS.notificationMode
       ? [gt`Thread notifications`]
       : []),
+    ...(settings.notificationSound !== DEFAULT_UNIFIED_SETTINGS.notificationSound
+      ? [gt`Notification sound`]
+      : []),
     ...(settings.notificationsOnlyWhenNeeded !==
     DEFAULT_UNIFIED_SETTINGS.notificationsOnlyWhenNeeded
       ? [gt`Only when a thread needs you`]
@@ -633,6 +636,7 @@ export function useSettingsRestore(onRestored?: () => void) {
       language: DEFAULT_UNIFIED_SETTINGS.language,
       timestampFormat: DEFAULT_UNIFIED_SETTINGS.timestampFormat,
       notificationMode: DEFAULT_UNIFIED_SETTINGS.notificationMode,
+      notificationSound: DEFAULT_UNIFIED_SETTINGS.notificationSound,
       inAppNotificationsEnabled: DEFAULT_UNIFIED_SETTINGS.inAppNotificationsEnabled,
       notificationsOnlyWhenNeeded: DEFAULT_UNIFIED_SETTINGS.notificationsOnlyWhenNeeded,
       wordWrap: DEFAULT_UNIFIED_SETTINGS.wordWrap,
@@ -815,6 +819,7 @@ export function GeneralSettingsPanel() {
 
       <SettingsSection {...subsection("notifications")}>
         <NotificationSettings />
+        <NotificationSoundRow />
         <SettingsRow
           {...searchableSetting("notifications-only-when-needed")}
           aria-disabled={settings.notificationMode === "off" || undefined}
