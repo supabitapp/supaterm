@@ -10,6 +10,10 @@ inputs:
   cache:
     description: Restore and save the Mise tool cache. Jobs that publish or hold secrets turn it off, because any branch can write the cache on Depot runners.
     default: "true"
+outputs:
+  rust-version:
+    description: Pinned Rust version for native cache keys, even before installation
+    value: ${{ steps.versions.outputs.rust }}
 runs:
   using: composite
   steps:
@@ -18,5 +22,9 @@ runs:
         cache: ${{ inputs.cache }}
         install: ${{ inputs.tools != '' || inputs.extra-tools != '' }}
         install_args: --locked ${{ inputs.tools }} ${{ inputs.extra-tools }}
-    - shell: bash
-      run: echo "MISE_AUTO_INSTALL=false" >> "$GITHUB_ENV"
+    - id: versions
+      shell: bash
+      run: |
+        echo "MISE_AUTO_INSTALL=false" >> "$GITHUB_ENV"
+        rust=$(mise current rust)
+        echo "rust=${rust:?Missing Rust version in mise.lock}" >> "$GITHUB_OUTPUT"

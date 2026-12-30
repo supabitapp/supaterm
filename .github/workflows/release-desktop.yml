@@ -165,17 +165,11 @@ jobs:
 
       - &setup_mise
         name: Setup Mise
+        id: mise
         uses: ./.github/actions/setup-mise
         with:
           cache: false
           extra-tools: ${{ inputs.platform == 'win' && 'java' || '' }}
-      - &legacy_java
-        name: Setup Java for releases predating the mise pin
-        if: inputs.platform == 'win' && hashFiles('.github/actions/setup-mise/install-native.sh') == ''
-        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
-        with:
-          distribution: temurin
-          java-version: 17
       - &select_xcode
         name: Select Xcode 27.1
         if: env.INPUTS_PLATFORM == 'mac'
@@ -202,22 +196,13 @@ jobs:
           pnpm_config_cache_dir: ${{ runner.temp }}/pnpm-metadata
         run: vp install --filter=@supaterm/desktop... --filter=supaterm... --filter=@supaterm/scripts...
 
-      - &rust_version
-        name: Resolve Rust version for native caches
-        id: rust
-        if: hashFiles('.github/actions/setup-mise/install-native.sh') != ''
-        shell: bash
-        run: |
-          version=$(mise current rust)
-          echo "version=${version:?Missing Rust version in mise.lock}" >> "$GITHUB_OUTPUT"
-
       - &cache_resource_monitor
         name: Cache resource monitor
         id: resource_monitor_cache
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with: &resource_monitor_inputs
           path: native/resource-monitor/target/${{ env.INPUTS_RUST_TARGET }}/release/supaterm-resource-monitor${{ env.INPUTS_PLATFORM == 'win' && '.exe' || '' }}
-          key: resource-monitor-${{ env.INPUTS_RUST_TARGET }}-${{ steps.rust.outputs.version || 'stable' }}-${{ hashFiles('.cargo/config.toml', 'native/resource-monitor/Cargo.lock', 'native/resource-monitor/Cargo.toml', 'native/resource-monitor/build.rs', 'native/resource-monitor/src/**') }}
+          key: resource-monitor-${{ env.INPUTS_RUST_TARGET }}-${{ steps.mise.outputs.rust-version }}-${{ hashFiles('.cargo/config.toml', 'native/resource-monitor/Cargo.lock', 'native/resource-monitor/Cargo.toml', 'native/resource-monitor/build.rs', 'native/resource-monitor/src/**') }}
 
       - &cache_transport_helper
         name: Cache transport helper
@@ -225,7 +210,7 @@ jobs:
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with: &transport_helper_inputs
           path: native/iroh/target/${{ env.INPUTS_RUST_TARGET }}/release/supaterm-iroh${{ env.INPUTS_PLATFORM == 'win' && '.exe' || '' }}
-          key: transport-helper-${{ env.INPUTS_RUST_TARGET }}-${{ steps.rust.outputs.version || 'stable' }}-${{ hashFiles('.cargo/config.toml', 'native/iroh/Cargo.lock', 'native/iroh/Cargo.toml', 'native/iroh/src/**', '.github/workflows/release-desktop.yml') }}
+          key: transport-helper-${{ env.INPUTS_RUST_TARGET }}-${{ steps.mise.outputs.rust-version }}-${{ hashFiles('.cargo/config.toml', 'native/iroh/Cargo.lock', 'native/iroh/Cargo.toml', 'native/iroh/src/**', '.github/workflows/release-desktop.yml') }}
 
       # Every Linux build makes electron-builder fetch the AppImage runtime, FPM
       # for the deb, and the 7-Zip that unpacks FPM from GitHub releases. It
@@ -243,11 +228,9 @@ jobs:
 
       # cargo-xwin takes llvm-lib, which archives the transport helper's C
       # objects, from the llvm-tools component.
-      - &install_rust
+      - &setup_rust
         name: Install Rust for uncached helpers
-        if: >-
-          steps.rust.outputs.version != '' &&
-          (steps.resource_monitor_cache.outputs.cache-hit != 'true' || steps.transport_helper_cache.outputs.cache-hit != 'true')
+        if: steps.resource_monitor_cache.outputs.cache-hit != 'true' || steps.transport_helper_cache.outputs.cache-hit != 'true'
         shell: bash
         run: |
           bash .github/actions/setup-mise/install-native.sh rust
@@ -255,16 +238,6 @@ jobs:
           if [[ "$INPUTS_PLATFORM" == win ]]; then
             mise exec -- rustup component add llvm-tools
           fi
-      - &legacy_rust
-        name: Setup Rust for releases predating the mise pin
-        if: >-
-          steps.rust.outputs.version == '' &&
-          (steps.resource_monitor_cache.outputs.cache-hit != 'true' || steps.transport_helper_cache.outputs.cache-hit != 'true')
-        uses: dtolnay/rust-toolchain@6bed0761d98439e5a578e2877258200ad565ba87 # stable
-        with:
-          toolchain: stable
-          targets: ${{ env.INPUTS_RUST_TARGET }}
-          components: ${{ env.INPUTS_PLATFORM == 'win' && 'llvm-tools' || '' }}
 
       - &align_versions
         name: Align package versions to release version
@@ -309,7 +282,7 @@ jobs:
       # cargo-xwin compiles with the runner's clang.
       - &install_clang
         name: Install clang
-        if: inputs.platform == 'win' && hashFiles('native/iroh/Cargo.toml') != '' && steps.transport_helper_cache.outputs.cache-hit != 'true'
+        if: inputs.platform == 'win' && steps.transport_helper_cache.outputs.cache-hit != 'true'
         shell: bash
         run: command -v clang || { sudo apt-get update && sudo apt-get install -y clang; }
 
@@ -322,7 +295,7 @@ jobs:
       # together.
       - &seed_windows_arm64_sysroot
         name: Download Windows ARM64 sysroot
-        if: inputs.rust_target == 'aarch64-pc-windows-msvc' && hashFiles('native/iroh/Cargo.toml') != '' && steps.transport_helper_cache.outputs.cache-hit != 'true'
+        if: inputs.rust_target == 'aarch64-pc-windows-msvc' && steps.transport_helper_cache.outputs.cache-hit != 'true'
         shell: bash
         env:
           SYSROOT_URL: https://github.com/trcrsired/windows-msvc-sysroot/releases/download/2026-11-06/windows-msvc-sysroot.tar.xz
@@ -342,7 +315,7 @@ jobs:
       - &build_transport_helper
         name: Build transport helper
         id: build_transport
-        if: hashFiles('native/iroh/Cargo.toml') != '' && steps.transport_helper_cache.outputs.cache-hit != 'true'
+        if: steps.transport_helper_cache.outputs.cache-hit != 'true'
         shell: bash
         run: |
           set -euo pipefail
@@ -757,15 +730,12 @@ jobs:
     steps:
       - *checkout
       - *setup_mise
-      - *legacy_java
       - *select_xcode
       - *download_dependency_verification
       - *install_dependencies
-      - *rust_version
       - *cache_resource_monitor
       - *cache_transport_helper
-      - *install_rust
-      - *legacy_rust
+      - *setup_rust
       - *align_versions
       - *download_js_bundle
       - *restore_web_asset_manifest
@@ -1060,14 +1030,14 @@ jobs:
           persist-credentials: false
       - *select_xcode
       - name: Setup Mise
+        id: mise
         uses: ./.github/actions/setup-mise
         with:
           tools: ""
           cache: false
-      - *rust_version
       - *cache_resource_monitor
       - *cache_transport_helper
-      - *install_rust
+      - *setup_rust
       - *build_resource_monitor
       - *build_transport_helper
       - *save_resource_monitor

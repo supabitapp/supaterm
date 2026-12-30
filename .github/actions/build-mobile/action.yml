@@ -23,12 +23,6 @@ outputs:
 runs:
   using: composite
   steps:
-    - name: Setup Java for releases predating the mise pin
-      uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
-      if: inputs.platform == 'android' && hashFiles('.github/actions/setup-mise/install-native.sh') == ''
-      with:
-        distribution: temurin
-        java-version: 17
     - shell: bash
       if: inputs.platform == 'ios'
       env:
