@@ -87,11 +87,15 @@ jobs:
         run: python3 .github/scripts/fork-archives.py
 
   ghostty:
-    name: Ghostty binaries
+    name: Ghostty binaries (${{ matrix.target }})
     needs: changes
     if: ${{ !cancelled() && needs.changes.outputs.ghostty != 'false' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [web-ios, arm64-v8a, armeabi-v7a, x86, x86_64]
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -114,7 +118,7 @@ jobs:
           tools: zig
 
       - name: Rebuild and compare
-        run: bash .github/scripts/ghostty-binaries.sh
+        run: bash .github/scripts/ghostty-binaries.sh "${{ matrix.target }}"
 
   lint:
     name: Lint and typecheck

@@ -230,6 +230,13 @@ export const PreviewReportStatusInput = Schema.Struct({
 });
 export type PreviewReportStatusInput = typeof PreviewReportStatusInput.Type;
 
+export const PreviewReportOffscreenInput = Schema.Struct({
+  threadId: ThreadId,
+  tabId: PreviewTabId,
+  offscreenRevealId: TrimmedNonEmptyString,
+});
+export type PreviewReportOffscreenInput = typeof PreviewReportOffscreenInput.Type;
+
 export const PreviewResizeInput = Schema.Struct({
   threadId: ThreadId,
   tabId: PreviewTabId,

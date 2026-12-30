@@ -30,7 +30,6 @@ import {
 import { canPerformPullRequestAction } from "@supaterm/client-runtime/pull-request-actions";
 import { updatedAgo } from "@supaterm/client-runtime/relative-time";
 import { openOnProviderLabel, PR_ACTION_ICONS, pullRequestActionLabel } from "./pullRequestActions";
-import * as Clipboard from "expo-clipboard";
 import { usePullRequestPermissions } from "./usePullRequestPermissions";
 import { usePullRequestDescription } from "./usePullRequestDescription";
 import { usePullRequestAction } from "./usePullRequestAction";
@@ -57,6 +56,7 @@ import { copyPullRequestLink, sharePullRequestLink } from "./pullRequestLink";
 import { pullRequestStatus } from "./pullRequestStatus";
 import { use, useEffect, useEffectEvent, useMemo, useRef, useState, type ReactNode } from "react";
 import { Platform, Pressable, StyleSheet, View } from "react-native";
+import { copyTextWithHaptic } from "../../lib/copyTextWithHaptic";
 import { tryOpenExternalUrl } from "../../lib/openExternalUrl";
 import { RefreshControl } from "../../components/ui/RefreshControl";
 import { NativeScrollView } from "../../native/NativeScrollViewMarker";
@@ -238,7 +238,7 @@ function PullRequestIdentity(props: {
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={gt`Copy base branch ${{ branch: pr.baseBranch }}`}
-          onPress={() => void Clipboard.setStringAsync(pr.baseBranch)}
+          onPress={() => copyTextWithHaptic(pr.baseBranch, { target: "base branch" })}
           className="max-w-[50%] active:opacity-70"
           hitSlop={8}
         >
@@ -250,7 +250,7 @@ function PullRequestIdentity(props: {
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={gt`Copy head branch ${{ branch: pr.headBranch }}`}
-          onPress={() => void Clipboard.setStringAsync(pr.headBranch)}
+          onPress={() => copyTextWithHaptic(pr.headBranch, { target: "head branch" })}
           className="min-w-0 shrink active:opacity-70"
           hitSlop={8}
         >

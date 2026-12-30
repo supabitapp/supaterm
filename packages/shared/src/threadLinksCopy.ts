@@ -1,7 +1,11 @@
 import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
 import type { ScopedThreadRef } from "@supaterm/contracts/environment";
 
-import { relabelThreadLinks as relabelThreadLinksWith, type ThreadLink } from "./threadLinks.ts";
+import {
+  relabelThreadLinks as relabelThreadLinksWith,
+  type ThreadLink,
+  type ParsedThreadLinks,
+} from "./threadLinks.ts";
 import { msg, mSource } from "gt-i18n";
 import type { M } from "gt-i18n";
 
@@ -21,9 +25,9 @@ export function unknownThreadLinkLabel(
  * text, its written label or a neutral one, except a labeled v1 link, which may open elsewhere.
  */
 export function relabelThreadLinks(
-  markdown: string,
+  markdown: string | ParsedThreadLinks,
   messageEnvironmentId: EnvironmentId,
-  title: (ref: ScopedThreadRef) => string | undefined,
+  title: (ref: ScopedThreadRef, label: string | undefined) => string | undefined,
   resolve: M = mSource,
 ): string {
   return relabelThreadLinksWith(markdown, messageEnvironmentId, title, (link, environmentId) =>

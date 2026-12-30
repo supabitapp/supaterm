@@ -1,6 +1,8 @@
 import { messageDestination } from "./chat/referenceDrag";
 import { providersByEnvironmentIgnoringCheckedAtAtom } from "../state/server";
 import { minuteTick } from "@supaterm/client-runtime/clock";
+import { isEditableFocused } from "../lib/editableFocus";
+import { isScopedSelectAllEvent } from "../lib/selectAll";
 import { thrownErrorMessage } from "@supaterm/client-runtime/errors";
 import { attachSidebarTree } from "../lib/sidebarTree";
 import {
@@ -160,6 +162,7 @@ import {
 import { useThreadUndoNotice } from "../hooks/showThreadUndoNotice";
 import { startNewThread, useNewThreadHandler } from "../hooks/useHandleNewThread";
 import { useOrderWhileOpen } from "../hooks/useOrderWhileOpen";
+import { newThreadOnBranch } from "../hooks/useThreadActionMenu";
 import { useProjectPin } from "../hooks/useProjectGroupUpdate";
 import { useSidebarProjectGroups } from "../hooks/useSidebarProjectGroups";
 import { type CommandInvocation, registerCommands } from "../shortcuts/dispatcher";
@@ -3385,6 +3388,9 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
           return;
         }
         switch (clicked.value) {
+          case "new-thread-on-branch":
+            if (isMobile) setOpenMobile(false);
+            return newThreadOnBranch(thread, handleNewThread, messages);
           case "group":
             openThreadGroupDialog({ kind: "add", threads: [thread] });
             return;
@@ -3802,6 +3808,11 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
             <SortableContext items={sortableIds} strategy={sidebarSortingStrategy}>
               <ul
                 ref={attachTreeRef}
+                onKeyDown={(event) => {
+                  if (isScopedSelectAllEvent(event) && !isEditableFocused(event.target)) {
+                    event.preventDefault();
+                  }
+                }}
                 // Presentation flattens VoiceOver's list interaction boundary while preserving descendant
                 // controls.
                 role="presentation"
@@ -4286,7 +4297,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                   return items;
                 })()}
                 {doneShelfExpanded && hiddenDoneCount > 0 ? (
-                  <li className="list-none">
+                  <li className="list-none" onContextMenu={(event) => event.preventDefault()}>
                     <button
                       type="button"
                       data-sidebar-row="done:more"

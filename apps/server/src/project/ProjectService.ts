@@ -13,6 +13,7 @@ import * as HostProcess from "@supaterm/shared/HostProcess";
 import * as KeyedLock from "@supaterm/shared/KeyedLock";
 import * as Clock from "effect/Clock";
 import { isWslSharePath, normalizeProjectPathForComparison } from "@supaterm/shared/path";
+import * as CliError from "effect/cli/CliError";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
@@ -118,6 +119,10 @@ export class ProjectInvalidError extends Schema.TaggedError<ProjectInvalidError>
 ) {
   override get message(): string {
     return this.detail;
+  }
+
+  override get [CliError.userMessage]() {
+    return this.message;
   }
 }
 

@@ -176,6 +176,7 @@ export interface AntigravityInstanceDirectories {
   readonly profile: string;
   /** Per-process temp folders from earlier releases; the driver only sweeps leftovers here. */
   readonly runtimeTemp: string;
+  readonly shells: string;
 }
 
 /** Hashes the instance ID so case-only differences stay separate on case-insensitive filesystems. */
@@ -188,6 +189,7 @@ export const resolveAntigravityInstanceDirectories = Effect.fn(
   return {
     profile: path.join(stateDir, "providers", "antigravity", key),
     runtimeTemp: path.join(stateDir, "antigravity-tmp", key.slice(0, 12)),
+    shells: path.join(stateDir, "antigravity-shells"),
   } satisfies AntigravityInstanceDirectories;
 });
 
@@ -251,6 +253,20 @@ function antigravityEnvironment(
     }),
   };
 }
+
+export const splitSessionEnvironment = (
+  environment: NodeJS.ProcessEnv,
+  instanceEnvironment: NodeJS.ProcessEnv,
+) => {
+  const session: Record<string, string> = {};
+  const process: NodeJS.ProcessEnv = {};
+  for (const [name, value] of Object.entries(environment)) {
+    if (name.startsWith("SUPATERM_") && value !== instanceEnvironment[name]) {
+      if (value !== undefined) session[name] = value;
+    } else process[name] = value;
+  }
+  return { session, process };
+};
 
 /** Bundled Python may look for certificates at paths absent on this Linux distribution. */
 export const resolveAntigravityCaBundle = Effect.fn("resolveAntigravityCaBundle")(function* (

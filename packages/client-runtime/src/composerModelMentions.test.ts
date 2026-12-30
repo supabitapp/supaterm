@@ -2,6 +2,7 @@ import { ProviderDriverKind, ProviderInstanceId } from "@supaterm/contracts/prov
 import { describe, expect, it } from "vite-plus/test";
 
 import {
+  composerModelMentionsToPlainText,
   isMentionableProvider,
   matchComposerModelItems,
   type ComposerModelCandidate,
@@ -109,4 +110,41 @@ describe("isMentionableProvider", () => {
   ] as const)("a %s provider is mentionable: %s", (_state, provider, enabled, expected) => {
     expect(isMentionableProvider(provider, enabled)).toBe(expected);
   });
+});
+
+describe("composerModelMentionsToPlainText", () => {
+  it("prefers a model saved with a curly tail over the shorter model it also reads as", () => {
+    const text = "model:codex/team’s please, “model:codex/team” and model:codex/team” too";
+    const labels = (known: Record<string, string>) =>
+      composerModelMentionsToPlainText(text, (source) => known[source]);
+    expect(labels({ "model:codex/team": "Base" })).toBe("Base’s please, “Base” and Base” too");
+    expect(
+      labels({
+        "model:codex/team": "Base",
+        "model:codex/team’s": "Custom",
+        "model:codex/team”": "Quoted",
+      }),
+    ).toBe("Custom please, “Base” and Quoted too");
+  });
+
+  it("writes known models as their labels and leaves unknown ones raw", () => {
+    const labels = new Map([["model:codex/gpt-6.1", "GPT-6.1"]]);
+    expect(
+      composerModelMentionsToPlainText(
+        "Compare model:codex/gpt-6.1. with model:pi/other",
+        (source) => labels.get(source),
+      ),
+    ).toBe("Compare GPT-6.1. with model:pi/other");
+  });
+});
+
+it("keeps direction marks around a model and ignores matches inside words and code", () => {
+  expect(
+    composerModelMentionsToPlainText(
+      "Ask “\u200fmodel:codex/team” and \u200emodel:codex/team. Keep word\u200emodel:codex/team and `model:codex/team`.",
+      (_source, mention) => mention.model,
+    ),
+  ).toBe(
+    "Ask “\u200fteam” and \u200eteam. Keep word\u200emodel:codex/team and `model:codex/team`.",
+  );
 });

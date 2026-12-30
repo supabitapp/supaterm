@@ -123,6 +123,14 @@ it("advertises instanceId as a required string wherever an agent picks a model",
   }
 });
 
+it("tells agents which attachment ids supaterm_thread_launch accepts", () => {
+  expect(
+    advertisedOptions(ProjectToolkit.tools.supaterm_thread_launch, ["attachments"]),
+  ).toMatchObject({
+    description: expect.stringContaining("supaterm_attachment_prepare_upload"),
+  });
+});
+
 it("advertises null for supaterm_queue beforeRunId, which moves a queued message to the end", () => {
   const schema = advertisedJsonSchema(ThreadToolkit.tools.supaterm_queue) as {
     properties: Record<string, unknown>;

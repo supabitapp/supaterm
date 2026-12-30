@@ -69,6 +69,10 @@ export function placeLinkedPrompt(
   const id = toastManager.add({
     type: "info",
     title: m(msg("Linked prompt ready")),
+    data:
+      typeof target === "string"
+        ? { threadId: store.getDraftSession(target)?.threadId ?? null }
+        : { threadRef: target },
     description: m(msg("This thread already has a draft. Replace it with the linked prompt?")),
     timeout: 0,
     actionProps: {

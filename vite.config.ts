@@ -1,20 +1,10 @@
 import "vite-plus/test/config";
 import { defineConfig } from "vite-plus";
-import * as NodeURL from "node:url";
 import antiSlop from "ultracite/oxlint/anti-slop";
 import { reactDoctorOverrides, reactDoctorSettings } from "./oxlint-react-doctor.ts";
 import { cliTestFiles } from "./scripts/lib/cli-test-files.ts";
-import { testWorkerLimit } from "./packages/shared/src/testing/workerLimit.ts";
+import packageConfig from "./vite.package.config.ts";
 import legacyMockSoupAllowlist from "./oxlint-plugin-supaterm/legacy-mock-soup-allowlist.json" with { type: "json" };
-
-const TEST_EXCLUDE = [
-  "**/.supacode/**",
-  "**/.supaterm/**",
-  "**/node_modules/**",
-  "**/dist/**",
-  "**/dist-electron/**",
-  "**/.{idea,git,cache,output,temp}/**",
-];
 
 // Directories whose tests belong to a package's own test config.
 const TEST_CONFIG_PACKAGES = [
@@ -25,9 +15,6 @@ const TEST_CONFIG_PACKAGES = [
   "packages/client-runtime",
 ];
 
-// `vp test run <file>` from the repo root hands each file to its package's
-// config. Packages that borrow this config (`--config ../../vite.config.ts`) run
-// from their own directory, as CI does, so they keep one plain project.
 const isRepoRootTestRun = process.cwd() === import.meta.dirname;
 
 // Setting up every package's project costs 5-20 s; a run that names test files
@@ -317,47 +304,9 @@ export const untranslatedCopy = {
 };
 
 export default defineConfig({
-  resolve: {
-    alias: {
-      "~": NodeURL.fileURLToPath(new URL("./apps/web/src", import.meta.url)),
-    },
-  },
+  resolve: packageConfig.resolve!,
   test: {
-    ...testWorkerLimit(),
-    environment: "node",
-    include: ["**/*.{test,spec,story}.?(c|m)[jt]s?(x)"],
-    exclude: TEST_EXCLUDE,
-    hookTimeout: 60_000,
-    testTimeout: 60_000,
-    allowOnly: !process.env.CI,
-    // Flaky tests are fixed, not retried.
-    retry: 0,
-    fakeTimers: {
-      toFake: [
-        "setTimeout",
-        "clearTimeout",
-        "setInterval",
-        "clearInterval",
-        "setImmediate",
-        "clearImmediate",
-        "Date",
-        "performance",
-        "requestAnimationFrame",
-        "cancelAnimationFrame",
-        "requestIdleCallback",
-        "cancelIdleCallback",
-      ],
-    },
-    setupFiles: [
-      NodeURL.fileURLToPath(
-        new URL("./packages/shared/src/testing/longTempDir.ts", import.meta.url),
-      ),
-      NodeURL.fileURLToPath(
-        new URL("./packages/shared/src/testing/providerEnv.ts", import.meta.url),
-      ),
-      NodeURL.fileURLToPath(new URL("./packages/shared/src/testing/gitEnv.ts", import.meta.url)),
-      NodeURL.fileURLToPath(new URL("./packages/shared/src/testing/i18n.ts", import.meta.url)),
-    ],
+    ...packageConfig.test,
     ...(isRepoRootTestRun
       ? {
           projects: [
@@ -368,7 +317,10 @@ export default defineConfig({
                     extends: true,
                     test: {
                       name: "root",
-                      exclude: [...TEST_EXCLUDE, ...TEST_CONFIG_PACKAGES.map((dir) => `${dir}/**`)],
+                      exclude: [
+                        ...packageConfig.test!.exclude!,
+                        ...TEST_CONFIG_PACKAGES.map((dir) => `${dir}/**`),
+                      ],
                     },
                   },
                 ]

@@ -91,6 +91,7 @@ export function ThreadDetailsTasks({
     >
       <ScrollArea
         data-thread-details-task-list
+        aria-keyshortcuts="Space Shift+Space"
         scrollFade
         chainVerticalScroll
         observeContent

@@ -51,6 +51,7 @@ import {
   entryWithRoutes,
   relayRouteIdentity,
   routeHttpBaseUrl,
+  routeForTarget,
   usableRoutes,
 } from "./routes.ts";
 const ANSWERED_ROUTE_VALIDITY_NANOS = 10_000_000_000n;
@@ -386,11 +387,7 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
   | ConnectionWakeups.ConnectionWakeups
 > {
   const target = entry.target;
-  const usesRelay = connectionRoutes(entry).some((route) => relayRouteIdentity(route) !== null);
   const setupTimeout = msg`${{ host: target.label }} did not respond during connection setup.`;
-  const setupTimeoutDetail = usesRelay
-    ? translatableDetail(setupTimeout, RELAY_TIMEOUT_HINT)
-    : translatableDetail(setupTimeout);
   yield* annotateTarget(target);
 
   const supervisorScope = yield* Scope.Scope;
@@ -913,7 +910,7 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
     attempt: number,
     generation: number,
     lastFailure: ConnectionAttemptError | null,
-    preparingTarget: Ref.Ref<ConnectionTarget | undefined>,
+    setupProgress: Ref.Ref<ConnectionDriver.ConnectionDriverProgress | undefined>,
     synchronizedRoutes: Ref.Ref<number>,
     routeOpen: SubscriptionRef.SubscriptionRef<boolean>,
   ) {
@@ -928,12 +925,7 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
       "transportOpened" in progress
         ? SubscriptionRef.set(routeOpen, true)
         : SubscriptionRef.set(routeOpen, false).pipe(
-            Effect.andThen(
-              Ref.set(
-                preparingTarget,
-                progress.stage === "preparing" ? progress.target : undefined,
-              ),
-            ),
+            Effect.andThen(Ref.set(setupProgress, progress)),
             Effect.andThen(
               progress.stage === "synchronizing"
                 ? Ref.update(synchronizedRoutes, (count) => count + 1)
@@ -1606,7 +1598,9 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
     const { connected: takingOver, upgrade: upgraded } = yield* replacement.held;
     const routes = connectionRoutes(yield* Ref.get(currentEntry));
     if (!takingOver) yield* clearLease;
-    const preparingTarget = yield* Ref.make<ConnectionTarget | undefined>(undefined);
+    const setupProgress = yield* Ref.make<ConnectionDriver.ConnectionDriverProgress | undefined>(
+      undefined,
+    );
     const synchronizedRoutes = yield* Ref.make(0);
     const routeOpen = yield* SubscriptionRef.make(false);
     const wakeRecovery = yield* Ref.getAndSet(wakeRecoveryPending, false);
@@ -1615,7 +1609,7 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
         attempt,
         nextGeneration,
         lastFailure,
-        preparingTarget,
+        setupProgress,
         synchronizedRoutes,
         routeOpen,
       ),
@@ -1678,7 +1672,8 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
 
     // A stalled SSH setup can consume the whole budget on every retry. Give
     // the other routes a turn, then restore saved order if they fail too.
-    const preparing = yield* Ref.get(preparingTarget);
+    const progress = yield* Ref.get(setupProgress);
+    const preparing = progress?.stage === "preparing" ? progress.target : undefined;
     const stalledId =
       establishment._tag === "TimedOut" && preparing?._tag === "SshConnectionTarget"
         ? connectionRouteId(preparing)
@@ -1698,13 +1693,19 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
       } satisfies AttemptOutcome;
     }
     if (establishment._tag === "TimedOut") {
+      const prepared = progress?.stage === "preparing" ? undefined : progress?.prepared;
+      const attempted = routeForTarget(routes, prepared?.target ?? preparing);
+      const method = prepared?.connectionMethod ?? (attempted && connectionRouteKind(attempted));
       return {
         _tag: "Failure",
         established: false,
         stable: false,
         error: new ConnectionTransientError({
           reason: "timeout",
-          ...setupTimeoutDetail,
+          ...(method === undefined ? {} : { via: method === "relay" ? "relay" : "direct" }),
+          ...(method === "relay"
+            ? translatableDetail(setupTimeout, RELAY_TIMEOUT_HINT)
+            : translatableDetail(setupTimeout)),
         }),
       } satisfies AttemptOutcome;
     }

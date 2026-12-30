@@ -1023,7 +1023,7 @@ export const makeBackendInstance = Effect.fn("makeBackendInstance")(function* (
       ) {
         const stateDirOwned = exitCode === SERVER_EXIT_CODE_STATE_DIR_OWNED;
         const incompatibleDatabase = exitCode === SERVER_EXIT_CODE_INCOMPATIBLE_DATABASE;
-        yield* mutex.withPermits(1)(
+        const refusedOwnedHome = yield* mutex.withPermits(1)(
           Effect.gen(function* () {
             const { isCurrentRun, nextState, pid, exitObserved, stopRequested, wasReady } =
               yield* SubscriptionRef.modify(
@@ -1099,25 +1099,26 @@ export const makeBackendInstance = Effect.fn("makeBackendInstance")(function* (
                   ...latest,
                   desiredRunning: false,
                 }));
-                if (stateDirOwned) {
-                  yield* (spec.onStateDirOwned?.(config.value) ?? Effect.void).pipe(Effect.ignore);
-                } else {
-                  yield* logInstanceError("backend refused incompatible database", { reason });
-                  yield* reportStartupFailure(
-                    m(
-                      msg(
-                        "This version of Supaterm does not support the database’s migration history. Use the build that last wrote to the database or install a compatible update.",
-                      ),
+                if (stateDirOwned) return true;
+                yield* logInstanceError("backend refused incompatible database", { reason });
+                yield* reportStartupFailure(
+                  m(
+                    msg(
+                      "This version of Supaterm does not support the database’s migration history. Use the build that last wrote to the database or install a compatible update.",
                     ),
-                    "incompatible-database",
-                  );
-                }
-                return;
+                  ),
+                  "incompatible-database",
+                );
+                return false;
               }
               yield* scheduleRestart(reason, exitCode);
             }
+            return false;
           }),
         );
+        if (refusedOwnedHome) {
+          yield* (spec.onStateDirOwned?.(config.value) ?? Effect.void).pipe(Effect.ignore);
+        }
       });
 
       const program = runBackendProcess({

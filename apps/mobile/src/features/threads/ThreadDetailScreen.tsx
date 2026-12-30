@@ -46,7 +46,6 @@ import type { ComposerTextPaste } from "../../native/SupatermComposerEditor.type
 import { type EnvironmentConnectionPhase } from "@supaterm/client-runtime/connection";
 import type { ThreadStructureVisibleTurnItem } from "@supaterm/client-runtime/state/models";
 import type { EnvironmentThreadShell } from "@supaterm/client-runtime/state/shell";
-import type { HandoffEndpoints } from "@supaterm/client-runtime/handoff";
 import { cutOffRun } from "@supaterm/client-runtime/state/thread-history-merge";
 import { queuedRunEditBlockedReason } from "@supaterm/client-runtime/queued-run-edit";
 import {
@@ -157,7 +156,7 @@ import {
 import { useAppearancePreferences } from "../settings/appearance/AppearancePreferencesProvider";
 import { collectProviderUsageLimits } from "@supaterm/shared/usageLimits";
 import type { ComposerEditorHandle } from "../../components/ComposerEditor";
-import type { StatusTone } from "../../components/StatusPill";
+import type { StatusTone } from "../connection/connectionTone";
 import { getComposerDraftSnapshot, setFreshSessionPending } from "../../state/use-composer-drafts";
 import type { MarkdownTextSelection } from "../../native/SelectableMarkdownText";
 import { annotateAssistantText } from "./annotateAssistantText";
@@ -301,7 +300,6 @@ export interface ThreadDetailScreenProps {
   readonly onDismissFeedback: (id: MessageId) => void;
   readonly pendingCreationMessage?: QueuedThreadMessage | null;
   readonly selectedThreadFeed?: ReadonlyArray<ThreadFeedEntry>;
-  readonly pendingHandoff?: HandoffEndpoints | null;
   readonly activityRun: ThreadFeedLatestRun | null;
   readonly activeWorkStartedAt: string | null;
   readonly runlessWorkActive?: boolean;
@@ -2045,7 +2043,6 @@ function ThreadDetailBody(
                         }
                       : undefined
                   }
-                  pendingHandoff={props.pendingHandoff}
                   statusLines={statusLines}
                   footer={
                     props.missingWorkspace ? (
@@ -2486,7 +2483,7 @@ function ThreadDetailBody(
                             ? props.activePendingApproval.supportsFeedback
                               ? gt`Send feedback to decline this request`
                               : gt`Send a message to decline and redirect the agent`
-                            : (suggestedPrompt ?? gt`Ask anything`)
+                            : (suggestedPrompt?.text ?? gt`Ask anything`)
                         }
                         suggestedPrompt={suggestedPrompt}
                         contentMaxWidth={contentMaxWidth}

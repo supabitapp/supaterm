@@ -94,8 +94,11 @@ export function resolveUserMessageFileCards(message: {
   return remaining.trim() === "" ? files : null;
 }
 
+const MOVED_MESSAGE_ID = /^thread:import:[0-9a-f]+:\d+$/;
+
 /** Text and sender label for a user-role message. */
 export function resolveUserMessagePresentation(message: {
+  readonly id?: string;
   readonly role: string;
   readonly text: string;
   readonly createdBy?: OrchestrationV2Actor;
@@ -123,7 +126,9 @@ export function resolveUserMessagePresentation(message: {
     return {
       text: message.text,
       attribution: "automation",
-      scheduledTaskId: message.scheduledTaskId,
+      scheduledTaskId: MOVED_MESSAGE_ID.test(message.id ?? "")
+        ? undefined
+        : message.scheduledTaskId,
     };
   }
   const text = splitTriageMessage(message.text)?.text ?? message.text;

@@ -620,7 +620,9 @@ const make = Effect.gen(function* () {
     ref: PullRequestRef,
     input: { readonly expectedHeadSha: string },
   ) {
-    const read = pullRequests.stack(ref, { bypassCache: true }).pipe(Effect.mapError(forgeFailure));
+    const read = pullRequests
+      .stack(ref, { bypassCache: true, includeDetails: false })
+      .pipe(Effect.mapError(forgeFailure));
     let stack = yield* read;
     if (stack === null) {
       const linked = yield* pullRequests.linkStack(ref).pipe(Effect.mapError(forgeFailure));
@@ -1687,12 +1689,31 @@ const make = Effect.gen(function* () {
     ),
     pull_request_merge: McpToolAccess.writesWithCapability((input) =>
       Effect.gen(function* () {
-        const { target, ref } = yield* locate(input);
-        // A host whose plain merge lands the layers below takes no stack scope.
+        const { thread, target, ref } = yield* locate(input);
+        const landsStack = yield* pullRequests.mergeLandsStack(ref);
         const stack =
-          input.stack === true && !(yield* pullRequests.mergeLandsStack(ref))
-            ? yield* stackMergeScope(ref, input)
-            : undefined;
+          input.stack === true && !landsStack ? yield* stackMergeScope(ref, input) : undefined;
+        let layers: ReadonlyArray<{ readonly number: number }> = stack?.expectedStackHeads ?? [
+          target,
+        ];
+        if (landsStack) {
+          const implicit = yield* pullRequests
+            .stack(ref, { bypassCache: true, includeDetails: false })
+            .pipe(
+              Effect.catch((error) =>
+                input.markDone === undefined
+                  ? Effect.succeed(null)
+                  : Effect.fail(forgeFailure(error)),
+              ),
+            );
+          const end = implicit?.layers.findIndex((layer) => layer.number === target.number) ?? -1;
+          if (implicit && end > 0) {
+            layers = [
+              ...implicit.layers.slice(0, end).filter((layer) => layer.state === "open"),
+              target,
+            ];
+          }
+        }
         const summary = yield* pullRequests
           .runAction({
             replyWithSummary: true,
@@ -1703,16 +1724,51 @@ const make = Effect.gen(function* () {
             ...stack,
           })
           .pipe(Effect.mapError(forgeFailure));
+        const { markDone } = input;
+        const saved = yield* commandId("merge-done", thread.id).pipe(
+          Effect.flatMap((id) =>
+            engine.dispatch({
+              type: "thread.pull-request.merge-done",
+              commandId: id,
+              threadId: thread.id,
+              pullRequests: layers.map(({ number }) => ({
+                host: target.host,
+                repository: target.repository,
+                number,
+              })),
+              markDone: markDone ?? null,
+            }),
+          ),
+          Effect.as(true),
+          Effect.catchCause((cause) =>
+            Effect.logWarning(
+              "Failed to save the thread preference after the host accepted the merge request",
+              { threadId: thread.id, ...identityOf(target), markDone },
+              cause,
+            ).pipe(Effect.as(markDone === undefined)),
+          ),
+        );
         const merged = {
           ...identityOf(target),
           ...(stack === undefined
             ? {}
             : { stackNumbers: stack.expectedStackHeads.map((layer) => layer.number) }),
+          ...(!saved
+            ? {
+                next:
+                  "The host accepted the merge request but the thread preference was not saved. Do not merge again. " +
+                  (markDone === false
+                    ? "Use supaterm_thread_organize reopen to keep the thread open."
+                    : "This thread may stay open."),
+              }
+            : {}),
         };
         const mergeResult = (state: PullRequestState) => ({
           ...merged,
           state,
-          ...(state === "merged" ? { next: PULL_REQUEST_ENDED_CLOSING } : {}),
+          ...(saved && markDone !== false && state === "merged"
+            ? { next: PULL_REQUEST_ENDED_CLOSING }
+            : {}),
         });
         if (summary?.state === "merged") return mergeResult(summary.state);
         // The host has acted by now, so a failed read is not a failed merge: an error here

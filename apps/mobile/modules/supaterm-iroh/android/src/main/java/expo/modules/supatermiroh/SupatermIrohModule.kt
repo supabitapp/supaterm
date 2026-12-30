@@ -17,7 +17,7 @@ class SupatermIrohModule : Module() {
   private var pipe: IrohPipe? = null
   private var connectivity: ConnectivityManager? = null
   private var backgroundDeadline: Long? = null
-  private val release = Runnable { pipe?.suspend() }
+  private val release = Runnable { pipe?.suspend(afterDownloads = true) }
 
   // Native code cannot watch the network on Android, so the transport hears of every change here.
   private val networkCallback =
@@ -58,6 +58,9 @@ class SupatermIrohModule : Module() {
     Function("start") { pipe?.start() ?: 0 }
     Function("send") { session: Int, command: String -> pipe?.send(session, command) ?: false }
     Function("stop") { session: Int -> pipe?.stop(session) }
+    Function("downloadChanged") { session: Int, started: Boolean ->
+      pipe?.downloadChanged(session, started)
+    }
     OnActivityEntersBackground {
       main.removeCallbacks(release)
       backgroundDeadline = SystemClock.elapsedRealtime() + BACKGROUND_GRACE_MILLIS
@@ -68,7 +71,7 @@ class SupatermIrohModule : Module() {
       // The timer does not advance while the device sleeps, so the deadline is checked again here.
       val expired = backgroundDeadline?.let { SystemClock.elapsedRealtime() >= it } ?: false
       backgroundDeadline = null
-      if (expired) pipe?.suspend()
+      if (expired) pipe?.suspend(afterDownloads = true)
       pipe?.resume()
     }
     OnDestroy {

@@ -58,8 +58,9 @@ export function updateRemotePairingHost(
 export function updateRemotePairingCode(
   form: RemotePairingForm,
   pairingCode: string,
+  baseUrl: string,
 ): RemotePairingForm {
-  return { ...form, pairingCode, pairingUrl: "" };
+  return parsePairingUrlFields(pairingCode, baseUrl) ?? { ...form, pairingCode, pairingUrl: "" };
 }
 
 export function resolveRemotePairingForm(form: RemotePairingForm, irohRelayUrls?: IrohRelayUrls) {

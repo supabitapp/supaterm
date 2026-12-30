@@ -77,7 +77,6 @@ export {
   getThemeColorsForMode,
   getThemeModes,
   parseThemeFile,
-  renameTheme,
   serializeThemeFile,
   themeIdFromName,
   withInstalledThemeId,

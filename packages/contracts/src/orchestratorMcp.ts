@@ -46,6 +46,7 @@ import {
   OrchestrationV2CreationSource,
   OrchestrationV2DelegatedFrom,
   OrchestrationV2FileOperation,
+  OrchestrationV2LinkedSender,
   OrchestrationV2RunStatus,
   OrchestrationV2SecretRequestField,
   OrchestrationV2ThreadShell,
@@ -480,6 +481,7 @@ export const OrchestratorMcpThreadBackgroundTask = Schema.Struct({
   description: Schema.optional(TrimmedNonEmptyString),
   /** The agent waits on this command or monitor. Other kinds always hold the thread. */
   awaited: Schema.optional(Schema.Literal(true)),
+  needsUserAction: Schema.optional(Schema.Literal(true)),
   childThreadId: Schema.optional(ThreadId),
 });
 export type OrchestratorMcpThreadBackgroundTask = typeof OrchestratorMcpThreadBackgroundTask.Type;
@@ -591,6 +593,7 @@ export const OrchestratorMcpThreadDetail = Schema.Struct({
   status: OrchestratorMcpThreadStatus,
   latestRunId: Schema.NullOr(RunId),
   lastErrorClass: OrchestrationV2ThreadShell.fields.lastErrorClass,
+  lastErrorCode: OrchestrationV2ThreadShell.fields.lastErrorCode,
   usageLimitResetAt: OrchestrationV2ThreadShell.fields.usageLimitResetAt,
   activeRunId: Schema.NullOr(RunId),
   providerInstanceId: ProviderInstanceId,
@@ -817,6 +820,13 @@ export const OrchestratorMcpThreadWaitResult = Schema.Struct({
 });
 export type OrchestratorMcpThreadWaitResult = typeof OrchestratorMcpThreadWaitResult.Type;
 
+export const orchestratorMcpOutsideLaunchNext = (run: {
+  readonly environmentId?: EnvironmentId;
+  readonly threadId: ThreadId;
+  readonly runId: RunId;
+}) =>
+  `Nothing wakes this client when the run ends, even with \`notifyOnCompletion\`. If you owe its result, keep your turn: call \`supaterm_thread_wait\` with ${JSON.stringify({ ...run, untilDelegatedWorkSettled: true })}, again while \`timedOut\` is true, even if \`status\` is \`completed\` (its delegated work is still open). It is done only when \`timedOut\` is false. If waits keep timing out, call \`supaterm_thread_read\` on this thread and any \`childThreadId\` in its \`pendingBackgroundTasks\`: a positive \`pendingRequestCount\` or a task with \`needsUserAction\` needs the user; a \`waiting\` status alone does not. Stop sooner only for that or a limit the user set, and say where it stands. Do not wait if the user only wanted it started, someone else follows it, or you already wait on it.`;
+
 export const OrchestratorMcpThreadInterruptInput = Schema.Struct({
   environmentId: OrchestratorMcpEnvironmentTarget,
   threadId: ThreadId,
@@ -897,12 +907,22 @@ export const OrchestratorMcpProviderCapability = Schema.Struct({
 });
 export type OrchestratorMcpProviderCapability = typeof OrchestratorMcpProviderCapability.Type;
 
+export const OrchestratorMcpImportedSender = Schema.Struct({
+  createdBy: OrchestrationV2Actor,
+  creationSource: OrchestrationV2CreationSource,
+  scheduledTaskId: Schema.optional(ScheduledTaskId),
+  senderThreadId: Schema.optional(ThreadId),
+  linkedSender: Schema.optional(OrchestrationV2LinkedSender),
+});
+export type OrchestratorMcpImportedSender = typeof OrchestratorMcpImportedSender.Type;
+
 /** One message of a conversation moved here from another environment. */
 export const OrchestratorMcpImportedMessage = Schema.Struct({
   role: Schema.Literals(["user", "assistant"]),
   text: Schema.String.check(Schema.isMaxLength(200_000)),
   createdAt: IsoDateTime,
   context: Schema.optional(OrchestrationMessageContext),
+  sender: Schema.optional(OrchestratorMcpImportedSender),
 });
 export type OrchestratorMcpImportedMessage = typeof OrchestratorMcpImportedMessage.Type;
 

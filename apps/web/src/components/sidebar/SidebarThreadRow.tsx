@@ -1150,6 +1150,11 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
     }
     if (isRegeneratingTitle) return observeVisibleAnimation(element);
   };
+  const titleWraps =
+    !isParked &&
+    [props.layout.top, props.layout.middle, props.layout.bottom]
+      .flat()
+      .some((item) => item.id === "title" && item.form === "wrap");
   const title = isRenaming ? (
     <ThreadRenameInput
       title={renamingTitle}
@@ -1162,12 +1167,8 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
       ref={titleRef}
       className={cn(
         "min-w-0 flex-1 truncate text-start text-sm",
-        !isParked &&
-          [props.layout.top, props.layout.middle, props.layout.bottom]
-            .flat()
-            .some((item) => item.id === "title" && item.form === "wrap") &&
-          "line-clamp-2 whitespace-normal!",
-        standsOut ? "font-medium" : "font-normal",
+        titleWraps && "line-clamp-2 whitespace-normal!",
+        standsOut && !titleWraps ? "font-medium" : "font-normal",
         isRegeneratingTitle
           ? "relative text-muted-foreground"
           : emphasized

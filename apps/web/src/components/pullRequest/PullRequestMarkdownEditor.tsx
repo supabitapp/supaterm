@@ -1,4 +1,5 @@
 import { useId, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { AuthSourceControlWriteScope } from "@supaterm/contracts/auth";
 import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
 import type { ScopedThreadRef } from "@supaterm/contracts/environment";
@@ -11,6 +12,7 @@ import {
   TextFieldSpeechControls,
   useTextFieldSpeech,
 } from "~/speech/useTextFieldSpeech";
+import { isCommentCancelShortcut, isCommentSubmitShortcut } from "../diffs/commentSubmitShortcut";
 import { Button } from "../ui/button";
 import { Toggle, ToggleGroup } from "../ui/toggle-group";
 import { PullRequestMarkdown } from "./PullRequestMarkdown";
@@ -91,12 +93,7 @@ export function PullRequestMarkdownEditor({
       className={cn("space-y-2", className)}
       onKeyDown={(event) => {
         if (isImeComposing(event)) return;
-        if (
-          event.key === "Enter" &&
-          (event.metaKey || event.ctrlKey) &&
-          !event.shiftKey &&
-          !event.altKey
-        ) {
+        if (isCommentSubmitShortcut(event)) {
           event.preventDefault();
           event.stopPropagation();
           if (!event.repeat) save();
@@ -105,7 +102,7 @@ export function PullRequestMarkdownEditor({
         if (event.key !== "Escape" || saving) return;
         event.preventDefault();
         event.stopPropagation();
-        onCancel();
+        if (isCommentCancelShortcut(event)) onCancel();
       }}
     >
       <ToggleGroup
@@ -115,7 +112,11 @@ export function PullRequestMarkdownEditor({
         disabled={saving}
         onValueChange={(next) => {
           const mode = next[0];
-          if (mode === "write" || mode === "preview") setPreview(mode === "preview");
+          if (mode === "preview") setPreview(true);
+          if (mode === "write") {
+            flushSync(() => setPreview(false));
+            textareaRef.current?.focus();
+          }
         }}
       >
         <Toggle value="write">
@@ -140,7 +141,8 @@ export function PullRequestMarkdownEditor({
             />
           )}
         </div>
-      ) : (
+      ) : null}
+      <div hidden={preview}>
         <TextFieldDictationCover speech={speech}>
           <PullRequestMarkdownTextarea
             ref={textareaRef}
@@ -158,7 +160,7 @@ export function PullRequestMarkdownEditor({
             }}
           />
         </TextFieldDictationCover>
-      )}
+      </div>
       <div className="flex flex-wrap items-center justify-end gap-2">
         {preview ? null : <TextFieldSpeechControls speech={speech} disabled={saving} />}
         <Button size="xs" variant="ghost" disabled={saving} onClick={onCancel}>

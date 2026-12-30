@@ -347,10 +347,12 @@ export function NewTaskBranchPickerRouteScreen() {
       project={flow.selectedProject}
       branches={filterNewTaskBranches(branchState.refs, branchQuery)}
       selectedBranchName={
-        flow.selectedBranchName ??
-        flow.availableBranches.find((branch) => branch.current)?.name ??
-        flow.availableBranches.find((branch) => branch.isDefault)?.name ??
-        null
+        flow.workspaceMode === "worktree" && flow.pullRequestReference
+          ? ""
+          : (flow.selectedBranchName ??
+            flow.availableBranches.find((branch) => branch.current)?.name ??
+            flow.availableBranches.find((branch) => branch.isDefault)?.name ??
+            null)
       }
       query={branchQuery}
       onQueryChange={setBranchQuery}

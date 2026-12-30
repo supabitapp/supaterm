@@ -1,3 +1,4 @@
+import { LISTENER_OWNER_ENV, listenerOwner } from "@supaterm/provider-core/server/listenerOwner";
 import { imageMimeTypeFromBytes } from "@supaterm/shared/image";
 import * as HostProcess from "@supaterm/shared/HostProcess";
 import * as NodeUtil from "node:util";
@@ -46,6 +47,7 @@ import * as Exit from "effect/Exit";
 import * as Scope from "effect/Scope";
 import * as Fiber from "effect/Fiber";
 import * as Queue from "effect/Queue";
+import * as Ref from "effect/Ref";
 import * as Schema from "effect/Schema";
 import * as Semaphore from "effect/Semaphore";
 import * as Stream from "effect/Stream";
@@ -149,6 +151,11 @@ const PI_ASYNC_COMPLETION_WAKE_GRACE = Duration.seconds(5);
 
 const SETTLE_PROBE_RETRY_DELAY = Duration.millis(100);
 
+export interface PiExtensionFreeModels {
+  readonly listed: ReadonlySet<string> | undefined;
+  readonly rejected: ReadonlySet<string>;
+}
+
 export interface PiAdapterOptions {
   readonly instanceId: ProviderInstanceId;
   readonly settings: PiSettings;
@@ -159,6 +166,7 @@ export interface PiAdapterOptions {
       request: ProviderContinuationRequests.ProviderContinuationRequest,
     ) => Effect.Effect<void>;
   };
+  readonly extensionFreeModels?: Ref.Ref<PiExtensionFreeModels> | undefined;
 }
 
 function contentText(content: unknown): string {
@@ -455,6 +463,16 @@ export const makePiAdapter = Effect.fn("makePiAdapter")(function* (options: PiAd
   const host = yield* ProviderHost.ProviderHost;
   const mcpSessions = yield* McpProviderSessions.McpProviderSessions;
   const { continuationRequests } = options;
+  const extensionFreeModels =
+    options.extensionFreeModels ??
+    (yield* Ref.make<PiExtensionFreeModels>({ listed: undefined, rejected: new Set() }));
+  const needsExtensions = (modelKey: string) =>
+    Ref.get(extensionFreeModels).pipe(
+      Effect.map(
+        ({ listed, rejected }) =>
+          rejected.has(modelKey) || (listed !== undefined && !listed.has(modelKey)),
+      ),
+    );
 
   const protocolError = (detail: string, payload?: unknown) =>
     new ProviderAdapter.ProviderAdapterProtocolError({
@@ -537,6 +555,7 @@ export const makePiAdapter = Effect.fn("makePiAdapter")(function* (options: PiAd
               ...options.environment,
               ...ProviderAdapter.runtimePolicyEnvironment(input.runtimePolicy),
               SUPATERM_THREAD_ID: input.threadId,
+              [LISTENER_OWNER_ENV]: listenerOwner(input.providerSessionId),
             },
             mcpSession,
             extensionPath,
@@ -745,7 +764,7 @@ export const makePiAdapter = Effect.fn("makePiAdapter")(function* (options: PiAd
       let baselineThinking: string | null = null;
       let contextWindow: number | null = null;
       let compactionPoint: { readonly model: string; readonly tokens: number } | null = null;
-      const copyUnsupportedModels = new Set<string>();
+      const copyRejectedModels = new Set<string>();
       const modelContextWindows = new Map<string, number>();
       let discoveredModels: ReadonlyArray<unknown> | null = null;
       let nextPromptId = 0;
@@ -3562,17 +3581,20 @@ export const makePiAdapter = Effect.fn("makePiAdapter")(function* (options: PiAd
           Effect.forkScoped,
         );
         const { provider, modelId, key, thinkingLevel } = copyInput.model;
-        yield* copy
-          .request({ type: "set_model", provider, modelId })
-          .pipe(
-            Effect.tapError((error) =>
-              copyInput.liveLike !== true &&
-              error._tag === "PiRpcError" &&
-              error.operation === "set_model"
-                ? Effect.sync(() => copyUnsupportedModels.add(key))
-                : Effect.void,
-            ),
-          );
+        yield* copy.request({ type: "set_model", provider, modelId }).pipe(
+          Effect.tapError((error) =>
+            copyInput.liveLike !== true &&
+            error._tag === "PiRpcError" &&
+            error.operation === "set_model"
+              ? error.detail?.startsWith("Model not found") === true
+                ? Ref.update(extensionFreeModels, (models) => ({
+                    ...models,
+                    rejected: new Set(models.rejected).add(key),
+                  }))
+                : Effect.sync(() => copyRejectedModels.add(key))
+              : Effect.void,
+          ),
+        );
         if (thinkingLevel !== undefined) {
           yield* copy.request({ type: "set_thinking_level", level: thinkingLevel });
         }
@@ -3663,7 +3685,10 @@ export const makePiAdapter = Effect.fn("makePiAdapter")(function* (options: PiAd
             return yield* protocolError("Pi has no model to compact with");
           }
           const modelKey = model.key;
-          if (copyUnsupportedModels.has(modelKey)) {
+          if (copyRejectedModels.has(modelKey)) {
+            return yield* protocolError(`Pi could not select ${modelKey} in a copy`);
+          }
+          if (yield* needsExtensions(modelKey)) {
             return yield* protocolError(`Pi cannot load ${modelKey} without extensions`);
           }
           let handed = false;
@@ -4253,16 +4278,15 @@ export const makePiAdapter = Effect.fn("makePiAdapter")(function* (options: PiAd
           resolveExtractedTextPath: host.resolveExtractedTextPath,
         });
         for (const attachment of attachments) {
+          if (!isProviderNativeImageAttachment(attachment)) continue;
           const path = host.resolveAttachmentPath(attachment);
           if (path === null) continue;
-          if (isProviderNativeImageAttachment(attachment)) {
-            const bytes = yield* fileSystem.readFile(path);
-            images.push({
-              type: "image",
-              data: Buffer.from(bytes).toString("base64"),
-              mimeType: imageMimeTypeFromBytes(bytes) ?? attachment.mimeType,
-            });
-          }
+          const bytes = yield* fileSystem.readFile(path);
+          images.push({
+            type: "image",
+            data: Buffer.from(bytes).toString("base64"),
+            mimeType: imageMimeTypeFromBytes(bytes) ?? attachment.mimeType,
+          });
         }
         return { message, images };
       });
@@ -4345,14 +4369,17 @@ export const makePiAdapter = Effect.fn("makePiAdapter")(function* (options: PiAd
         discardPreparedCompaction,
         compactionThreshold: (nativeThreadId: string) =>
           backgroundCompactionEnabled.pipe(
-            Effect.map((enabled) =>
-              !enabled ||
-              threadState?.providerThread.nativeThreadRef?.nativeId !== nativeThreadId ||
-              compactionPoint === null ||
-              copyUnsupportedModels.has(compactionPoint.model)
-                ? undefined
-                : compactionPoint.tokens,
-            ),
+            Effect.flatMap((enabled) => {
+              const point = compactionPoint;
+              return !enabled ||
+                threadState?.providerThread.nativeThreadRef?.nativeId !== nativeThreadId ||
+                point === null ||
+                copyRejectedModels.has(point.model)
+                ? Effect.undefined
+                : needsExtensions(point.model).pipe(
+                    Effect.map((needed) => (needed ? undefined : point.tokens)),
+                  );
+            }),
           ),
         startTurn: Effect.fn("PiAdapter.startTurn")(
           function* (turnInput) {
@@ -5835,29 +5862,35 @@ export type PiAdapterDriverEnv =
   | McpProviderSessions.McpProviderSessions
   | ProviderHost.ProviderHost;
 
-export const PiAdapterDriver: ProviderAdapterDriver<PiSettings, PiAdapterDriverEnv> = {
-  create: Effect.fn("PiAdapterDriver.create")(
-    function* (input: ProviderAdapterDriverCreateInput<PiSettings>) {
-      const hostEnvironment = yield* HostProcess.Environment;
-      const continuationRequests = yield* ProviderContinuationRequests.ProviderContinuationRequests;
-      return yield* makePiAdapter({
-        instanceId: input.instanceId,
-        settings: { ...input.config, enabled: input.enabled },
-        environment: yield* mergeProviderInstanceEnvironment(input.environment, hostEnvironment),
-        continuationRequests,
-      });
-    },
-    (effect, input) =>
-      effect.pipe(
-        Effect.mapError(
-          (cause) =>
-            new ProviderAdapterDriverCreateError({
-              driver: PI_DRIVER_KIND,
-              instanceId: input.instanceId,
-              detail: "Failed to create Pi adapter.",
-              cause,
-            }),
-        ),
+export const createPiAdapter = Effect.fn("PiAdapterDriver.create")(
+  function* (
+    input: ProviderAdapterDriverCreateInput<PiSettings> &
+      Pick<PiAdapterOptions, "extensionFreeModels">,
+  ) {
+    const hostEnvironment = yield* HostProcess.Environment;
+    const continuationRequests = yield* ProviderContinuationRequests.ProviderContinuationRequests;
+    return yield* makePiAdapter({
+      instanceId: input.instanceId,
+      settings: { ...input.config, enabled: input.enabled },
+      environment: yield* mergeProviderInstanceEnvironment(input.environment, hostEnvironment),
+      continuationRequests,
+      extensionFreeModels: input.extensionFreeModels,
+    });
+  },
+  (effect, input) =>
+    effect.pipe(
+      Effect.mapError(
+        (cause) =>
+          new ProviderAdapterDriverCreateError({
+            driver: PI_DRIVER_KIND,
+            instanceId: input.instanceId,
+            detail: "Failed to create Pi adapter.",
+            cause,
+          }),
       ),
-  ),
+    ),
+);
+
+export const PiAdapterDriver: ProviderAdapterDriver<PiSettings, PiAdapterDriverEnv> = {
+  create: createPiAdapter,
 };

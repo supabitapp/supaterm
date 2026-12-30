@@ -1,4 +1,4 @@
-import { deadlineStore, minuteTick } from "@supaterm/client-runtime/clock";
+import { deadlineStore, minuteTick, secondTick } from "@supaterm/client-runtime/clock";
 import { useState, useSyncExternalStore } from "react";
 
 /** Re-renders once when `deadlineMs` (epoch ms) is reached; `null` never passes. */
@@ -40,5 +40,13 @@ export function useNowMinuteMs(live = true): number {
       minuteTick.getSnapshot,
       minuteTick.getSnapshot,
     ),
+  );
+}
+
+export function useNowSecondMs(live: boolean): number {
+  return useSyncExternalStore(
+    live ? secondTick.subscribe : holdMinute,
+    secondTick.getSnapshot,
+    secondTick.getSnapshot,
   );
 }

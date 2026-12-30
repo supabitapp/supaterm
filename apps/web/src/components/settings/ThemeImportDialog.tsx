@@ -1,4 +1,5 @@
 import { DownloadIcon, PlusIcon } from "@supaterm/icons";
+import { copyOfInstalledTheme, MAX_THEME_FILE_BYTES } from "@supaterm/client-runtime/theme-editor";
 import type { ChangeEvent, DragEvent, UIEvent } from "react";
 import { settlePromise } from "@supaterm/client-runtime/state/runtime";
 import { useEffect, useRef, useState } from "react";
@@ -8,21 +9,15 @@ import {
   getCustomThemes,
   installCustomTheme,
   removeCustomTheme,
-  renameTheme,
-  themeIdFromName,
   updateCustomTheme,
   withInstalledThemeId,
   type ThemeDefinition,
 } from "../../themePalette";
 import {
-  humanizeThemeName,
-  numberedThemeName,
   pairVsCodeThemes,
   parseThemeImport,
   resolveThemeLabelCollisions,
-  truncateThemeName,
 } from "@supaterm/shared/vscodeThemeImport";
-import { isReservedThemeId } from "@supaterm/shared/themeFile";
 import { Alert } from "../ui/alert";
 import { Button } from "../ui/button";
 import {
@@ -35,13 +30,6 @@ import {
 } from "../ui/dialog";
 import { ThemeSearchSection } from "./ThemeSearchSection";
 import { T, useGT, msg, type M, useMessages } from "gt-react";
-
-/**
- * The guard runs on the size before the bytes are ever read: a large file
- * would otherwise be pulled into memory, highlighted, and rendered, which
- * locks the UI for as long as that takes.
- */
-const MAX_THEME_FILE_BYTES = 256 * 1024;
 
 /** Highlighting rebuilds the whole markup on every keystroke, so oversized
  *  pastes fall back to plain text instead of freezing the editor. */
@@ -56,10 +44,6 @@ function describeOversizedThemeFile(bytes: number, m: M): string | null {
 
 function isThemeIdTaken(themeId: string): boolean {
   return getCustomThemes().some((existing) => existing.id === themeId);
-}
-
-function isCopyNameTaken(copy: ThemeDefinition): boolean {
-  return isThemeIdTaken(withInstalledThemeId(copy, getCustomThemes()).id);
 }
 
 function escapeJsonHtml(value: string): string {
@@ -163,26 +147,6 @@ function ThemeJsonEditor({
 }
 
 type ImportableThemeFile = { name: string; size: number; text: () => Promise<string> };
-
-function versionedCopy(theme: ThemeDefinition, preferredName?: string | null): ThemeDefinition {
-  // renameTheme leaves the collection behind: updating a collection replaces every theme in it.
-  if (preferredName) {
-    const name = truncateThemeName(preferredName).trimEnd();
-    if (
-      name &&
-      name.toLowerCase() !== theme.label.toLowerCase() &&
-      !isReservedThemeId(themeIdFromName(name))
-    ) {
-      const candidate = renameTheme(theme, name);
-      if (!isCopyNameTaken(candidate)) return candidate;
-    }
-  }
-  for (let copy = 1; copy < 100; copy += 1) {
-    const candidate = renameTheme(theme, numberedThemeName(theme.label, ` (${copy})`));
-    if (!isCopyNameTaken(candidate)) return candidate;
-  }
-  throw new Error(`Too many copies of "${theme.label}".`);
-}
 
 interface ThemeImportCallbacks {
   onImported: (theme: ThemeDefinition) => boolean;
@@ -396,10 +360,7 @@ function ThemeImportBody({
     if (!conflicts) return;
     const resolved: ThemeDefinition[] = [];
     const failures: string[] = [];
-    const preferredName =
-      conflicts.length === 1 && conflictFileName
-        ? humanizeThemeName(conflictFileName.replace(/\.[^.]+$/, ""))
-        : null;
+    const copyFileName = conflicts.length === 1 ? conflictFileName : null;
     for (const theme of conflicts) {
       try {
         const existingTheme =
@@ -412,7 +373,7 @@ function ThemeImportBody({
         resolved.push(
           mode === "update"
             ? updateCustomTheme(themeToUpdate)
-            : installCustomTheme(versionedCopy(theme, preferredName)),
+            : installCustomTheme(copyOfInstalledTheme(theme, getCustomThemes(), copyFileName)),
         );
       } catch (cause) {
         failures.push(`${theme.label}: ${cause instanceof Error ? cause.message : "failed"}`);

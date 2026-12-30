@@ -223,3 +223,45 @@ it.effect.each([false, true])(
       }).pipe(Effect.provide(layer), Effect.ensuring(Deferred.succeed(release, undefined)));
     }),
 );
+
+it.effect("checks inherited background tasks with the live adapter when a run completes", () =>
+  Effect.gen(function* () {
+    const turns = yield* Ref.make<ReadonlyArray<CapturedTurn>>([]);
+    const adapter = makeCapturingCodexAdapter(turns, { modelSelection, response: "Done" });
+    const checked = yield* Deferred.make<ReadonlyArray<string>>();
+    const layer = ProviderReplayHarness.layerWithRegistry(
+      { name: "inherited-roster" },
+      ProviderAdapterRegistry.layerFromAdapters([
+        {
+          ...adapter,
+          openSession: (input) =>
+            adapter.openSession(input).pipe(
+              Effect.map((session) => ({
+                ...session,
+                ensureThread: (request) =>
+                  session.ensureThread(request).pipe(
+                    Effect.map((thread) => ({
+                      ...thread,
+                      pendingBackgroundTasks: [{ taskId: "old", kind: "command" as const }],
+                    })),
+                  ),
+                hasPendingBackgroundWorkForThread: (thread) =>
+                  Deferred.succeed(
+                    checked,
+                    thread.pendingBackgroundTasks?.map((task) => task.taskId) ?? [],
+                  ).pipe(Effect.as(false)),
+              })),
+            ),
+        },
+      ]),
+      { runEffectWorker: false },
+    );
+    yield* Effect.gen(function* () {
+      yield* startRun;
+      assert.deepEqual(yield* Deferred.await(checked), ["old"]);
+      const orchestrator = yield* Orchestrator.OrchestratorV2;
+      const projection = yield* orchestrator.getThreadProjection(threadId);
+      assert.equal(projection.runs[0]?.status, "completed");
+    }).pipe(Effect.provide(layer));
+  }),
+);

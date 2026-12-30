@@ -3,6 +3,7 @@ import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
 } from "@supaterm/client-runtime/state/runtime";
+import { environmentRenameLock } from "@supaterm/client-runtime/environment-identity";
 import { AuthSettingsWriteScope } from "@supaterm/contracts/auth";
 import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
 import { ENVIRONMENT_NAME_MAX_LENGTH } from "@supaterm/contracts/environment";
@@ -46,14 +47,10 @@ function RenameEnvironmentForm({
   const m = useMessages();
   const { environmentId, serverConfig } = target;
   const canWriteSettings = useEnvironmentScope(environmentId, AuthSettingsWriteScope);
-  const blocked =
-    serverConfig === null
-      ? gt`Connect to this environment to rename it.`
-      : serverConfig.environment.capabilities.environmentName !== true
-        ? gt`Update Supaterm on this environment to rename it.`
-        : !canWriteSettings
-          ? gt`Your session on this environment cannot change its settings.`
-          : null;
+  const blocked = environmentRenameLock(
+    { environment: serverConfig?.environment ?? null, canWriteSettings },
+    m,
+  );
   // Follows the live name until edited, so a rename from another device is not undone here.
   const [draft, setDraft] = useState<string | null>(null);
   const name = draft ?? target.label;

@@ -251,11 +251,12 @@ it.effect("resets a fork's pin, snooze, done and delegation state but keeps its 
   }),
 );
 
-it.effect("leaves the source's watches behind, so only the source is woken", () =>
+it.effect("keeps the source's PR links without its watches or merge choices", () =>
   Effect.gen(function* () {
     const startedAt = "2026-07-24T09:05:00.000Z";
     const result = yield* planFork(makeSourceRun("completed"), {
       ...makeSourceThread(),
+      markDoneOnMerge: { "github.com/supabitapp/supacode-next#7": false },
       pullRequests: [
         {
           host: "github.com",
@@ -282,6 +283,7 @@ it.effect("leaves the source's watches behind, so only the source is woken", () 
     });
     assert.equal(result.targetThread.pullRequests?.[0]?.number, 7);
     assert.isUndefined(result.targetThread.pullRequests?.[0]?.watch);
+    assert.isUndefined(result.targetThread.markDoneOnMerge);
   }),
 );
 

@@ -66,6 +66,12 @@ capability and permission claims match what the protocol can enforce.
 - **Health checks must stay passive.** Background status and model probes must never open a session
   that starts MCP servers, runs hooks, or launches a login flow. Reserve heavier probes for explicit
   refresh or setup.
+- **Keep thread data out of shared processes.** Antigravity threads on the same instance can share
+  an agent through [SharedAcpProcess](../../packages/provider-acp/src/server/SharedAcpProcess.ts).
+  Pass each thread’s MCP credential only to its session’s commands. Share an agent only when sessions
+  isolate MCP headers, working directories and cancellation, and closing a session ends its background
+  work. A thread that needs an MCP command launched by the agent gets a separate process because
+  the agent keeps those commands running until it exits.
 - **Updates run only through a provably owning installer.** Prove ownership from the resolved
   executable path (or use a self-updater that checks its own install); leave ambiguous, pinned, or
   read-only installs (such as Nix) manual-only.
@@ -106,8 +112,8 @@ Traps that have broken multiple adapters:
   report after Supaterm's turn ends. Route subagent updates by subagent (not active run), request
   continuations when needed, and report pending background work so idle cleanup does not kill the
   session. A detached server the agent started, such as a dev server or a database, also ends with the
-  provider process, and no provider reports it. Check for a listening one before any optional
-  process replacement.
+  provider process. A shared process ends when its last thread closes. Providers do not report
+  detached servers, so check for listeners before replacing a process.
 - **Terminal settlement.** Every terminal path (completion, Stop, provider error, process exit) must
   settle open tool calls, subagents, and pending requests.
 - **Usage limits.** Classify quota/rate-limit errors as `usage_limit` (with reset time when

@@ -2,9 +2,12 @@ package expo.modules.supatermcomposereditor
 
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
+import android.app.AppOpsManager
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import android.os.Build
+import android.os.Process
 import org.json.JSONObject
 import org.json.JSONArray
 
@@ -70,6 +73,24 @@ internal object SupatermComposerClipboard {
       }
     }
 
+  @Suppress("DEPRECATION")
+  fun canWrite(context: Context): Boolean {
+    val appOps = context.getSystemService(Context.APP_OPS_SERVICE) as? AppOpsManager ?: return true
+    val uid = Process.myUid()
+    val mode = runCatching {
+      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+        appOps.checkOpNoThrow("android:write_clipboard", uid, context.packageName)
+      } else {
+        AppOpsManager::class
+          .java
+          .getMethod("checkOpNoThrow", Int::class.java, Int::class.java, String::class.java)
+          .invoke(appOps, 30, uid, context.packageName) as Int
+      }
+    }
+      .getOrDefault(AppOpsManager.MODE_ALLOWED)
+    return mode == AppOpsManager.MODE_ALLOWED
+  }
+
   @Synchronized
   fun write(context: Context, text: String, fragment: String) {
     val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
@@ -126,7 +147,13 @@ class SupatermComposerEditorModule : Module() {
     Name("SupatermComposerEditor")
 
     AsyncFunction("writeContextClipboard") { text: String, fragment: String ->
-      SupatermComposerClipboard.write(requireNotNull(appContext.reactContext), text, fragment)
+      val context = requireNotNull(appContext.reactContext)
+      SupatermComposerClipboard.write(context, text, fragment)
+      check(SupatermComposerClipboard.canWrite(context)) { "Android blocked the clipboard write" }
+    }
+
+    Function("canWriteClipboard") {
+      SupatermComposerClipboard.canWrite(requireNotNull(appContext.reactContext))
     }
 
     AsyncFunction("attachContextClipboard") {

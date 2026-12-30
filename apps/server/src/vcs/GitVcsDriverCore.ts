@@ -12418,6 +12418,7 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
     const scopedArgs = [
       "fetch",
       "--quiet",
+      "--no-recurse-submodules",
       "--no-tags",
       "--",
       input.remoteName,

@@ -12,6 +12,7 @@ import {
   NodeId,
   MessageId,
   ProjectId,
+  ScheduledTaskId,
   ThreadId,
   TurnItemId,
 } from "@supaterm/contracts/baseSchemas";
@@ -1015,6 +1016,68 @@ it.live("a thread moves with the conversation it shows, across forks and rewinds
         reply,
       ]);
       expect(yield* moved(threadId)).toEqual(["user: BEFORE_FORK", reply]);
+    }),
+  ).pipe(Effect.provide(layerTestHost)),
+);
+
+it.live.each([
+  { limit: "session history", count: 40, length: 3_000 },
+  { limit: "move", count: 215, length: 20_000 },
+])("a moved thread keeps the user's instructions ahead of automated prompts: $limit", (automated) =>
+  Effect.scoped(
+    Effect.gen(function* () {
+      const path = yield* Path.Path;
+      const { root, laptopRepo, boxRepo } = yield* makeRepos;
+      const boxTurns = yield* Ref.make<ReadonlyArray<CapturedTurn>>([]);
+      const laptopTurns = yield* Ref.make<ReadonlyArray<CapturedTurn>>([]);
+      const b = yield* serveBox(boxRepo, path.join(root, "box-state"), boxTurns);
+      const a = yield* makeLaptop(laptopRepo, laptopTurns);
+      yield* linkTo(a.links, b, "full-access");
+      yield* seedThread(a, laptopRepo);
+      const seeded = yield* a.orchestrator.getThreadProjection(threadId);
+      const asked = seeded.turnItems.find((item) => item.type === "user_message")!;
+      const lastOrdinal = Math.max(...seeded.turnItems.map((item) => item.ordinal));
+      const now = yield* DateTime.now;
+      const scheduled = { scheduledTaskId: ScheduledTaskId.make("scheduled-task:nightly") };
+      const fromAgent = {
+        createdBy: "agent" as const,
+        senderThreadId: ThreadId.make("thread:laptop-reviewer"),
+      };
+      const messages = [
+        { text: "SCHEDULED_BRIEF", ...scheduled },
+        { text: "USER_CORRECTION: edit only the new migration ".padEnd(3_000, "a") },
+        ...Array.from({ length: automated.count }, (_, index) => ({
+          text: `AUTOMATED_${index} `.padEnd(automated.length, "a"),
+          ...(index % 2 === 0 ? scheduled : fromAgent),
+        })),
+      ];
+      yield* a.sink.write({
+        events: messages.map((message, index) => ({
+          type: "turn-item.updated" as const,
+          id: EventId.make(`event:automated:${index}`),
+          threadId,
+          occurredAt: now,
+          payload: {
+            ...asked,
+            ...message,
+            id: TurnItemId.make(`turn-item:automated:${index}`),
+            messageId: MessageId.make(`message:automated:${index}`),
+            ordinal: lastOrdinal + index + 1,
+          },
+        })),
+      });
+
+      const moved = yield* a.handoff.start({ threadId, environmentId: box.environmentId });
+      if (moved.state !== "departed") return yield* Effect.die("the thread did not move");
+      yield* idle(b.orchestrator, moved.threadId);
+      const [firstTurn] = yield* Ref.get(boxTurns);
+      expect(firstTurn?.text).not.toContain("AUTOMATED_0 ");
+      expect(firstTurn?.text).toContain("LAPTOP_QUESTION");
+      expect(firstTurn?.text).toContain("USER_CORRECTION");
+      expect(firstTurn?.text).toContain('scheduled task "scheduled-task:nightly" sent this prompt');
+      expect(firstTurn?.text).toContain(
+        'the agent in Supaterm thread "thread:laptop-reviewer" on linked environment "environment-laptop" sent this message, not the user. You are running on "Box"',
+      );
     }),
   ).pipe(Effect.provide(layerTestHost)),
 );

@@ -2,7 +2,7 @@ import * as Schema from "effect/Schema";
 import type { DesktopDatabaseMigrationProgress } from "./server.ts";
 import type { PreviewCaptureFailureEncoded } from "./previewCapture.ts";
 
-import { EnvironmentId, PortSchema, TrimmedNonEmptyString } from "./baseSchemas.ts";
+import { EnvironmentId, PortSchema, ThreadId, TrimmedNonEmptyString } from "./baseSchemas.ts";
 import { BrowserProfileId } from "./browserProfile.ts";
 import type {
   BrowserImportResult,
@@ -974,6 +974,34 @@ export const SystemSettingsPaneSchema = Schema.Literals([
 ]);
 export type SystemSettingsPane = typeof SystemSettingsPaneSchema.Type;
 
+export const DesktopThreadNotificationTarget = Schema.Struct({
+  id: Schema.String.check(Schema.isUUID(4)),
+  environmentId: EnvironmentId.check(Schema.isMaxLength(512)),
+  threadId: ThreadId.check(Schema.isMaxLength(512)),
+  sideChatParentId: Schema.NullOr(ThreadId.check(Schema.isMaxLength(512))),
+});
+export type DesktopThreadNotificationTarget = typeof DesktopThreadNotificationTarget.Type;
+
+export const DesktopThreadNotification = Schema.Struct({
+  ...DesktopThreadNotificationTarget.fields,
+  visitedAtMs: Schema.NullOr(Schema.Finite),
+  completion: Schema.Boolean,
+  tag: Schema.String.check(Schema.isPattern(/^[a-f0-9]{16}$/)),
+  title: Schema.String.check(Schema.isMaxLength(128)),
+  body: Schema.String.check(Schema.isMaxLength(1024)),
+});
+export type DesktopThreadNotification = typeof DesktopThreadNotification.Type;
+
+export type DesktopThreadNotificationEvent =
+  | { type: "activated"; target: DesktopThreadNotificationTarget }
+  | { type: "failed"; notification: DesktopThreadNotification }
+  | {
+      type: "restore";
+      notifications: ReadonlyArray<
+        Pick<DesktopThreadNotification, "id" | "tag" | "environmentId" | "threadId" | "visitedAtMs">
+      >;
+    };
+
 export interface DesktopRelayViaChange {
   readonly recordUpdated?: true;
   readonly endpointKey?: string;
@@ -1026,6 +1054,12 @@ export interface DesktopBridge {
   restartAudioService?: () => Promise<boolean>;
   setNotificationBadge: (badge: { count: number; image: string | null }) => Promise<void>;
   onNotificationBadgeClear: (listener: () => void) => () => void;
+  threadNotifications?: {
+    show: (notification: DesktopThreadNotification) => Promise<boolean>;
+    close: (id: string) => Promise<void>;
+    setReady: (ready: boolean) => Promise<void>;
+    onEvent: (listener: (event: DesktopThreadNotificationEvent) => void) => () => void;
+  };
   onTrackpadScrollBegin: (listener: () => void) => () => void;
   onTrackpadScrollEnd: (listener: () => void) => () => void;
   /** Chromium can hold a `localStorage` write in memory for up to a minute; this commits it to disk. */

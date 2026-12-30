@@ -139,6 +139,31 @@ describe("v2 thread shell lists", () => {
     expect(groups()).toEqual([group, group]);
   });
 
+  it("lists only the latest copy after two moves when the middle machine is offline", () => {
+    const { registry, threads, snapshotAtom } = makeHarness([environmentId, remoteEnvironmentId]);
+    const middle = {
+      environmentId: EnvironmentId.make("offline"),
+      threadId: ThreadId.make("middle"),
+    };
+    registry.set(snapshotAtom(environmentId), {
+      ...v2ShellSnapshot,
+      threads: [
+        {
+          ...v2ThreadShell,
+          handoff: { ...middle, state: "departed", handoffId: "handoff-1", label: "Middle" },
+        },
+      ],
+    });
+    registry.set(snapshotAtom(remoteEnvironmentId), {
+      ...v2ShellSnapshot,
+      threads: [{ ...v2ThreadShell, id: ThreadId.make("latest"), movedFrom: middle }],
+    });
+    expect(registry.get(threads.navigationThreadShellsAtom).map((thread) => thread.id)).toEqual([
+      "latest",
+    ]);
+    registry.dispose();
+  });
+
   it("hides a moved thread's copy only once its continuation is known to be archived or deleted", () => {
     const { registry, threads, snapshotAtom, shellStateAtom, threadFamilyAtom, catalogValueAtom } =
       makeHarness([environmentId, remoteEnvironmentId]);

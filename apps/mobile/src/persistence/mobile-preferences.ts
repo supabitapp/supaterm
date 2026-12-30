@@ -26,6 +26,7 @@ import {
   SidebarThreadGrouping,
   SidebarThreadRows,
   type SidebarProjectGroupingMode,
+  type DiffColorScheme,
 } from "@supaterm/contracts/settings";
 import { ToolCallVisibility } from "@supaterm/contracts/settings";
 import type { AndroidNavigationStyle } from "../lib/androidNavigationStyle";
@@ -41,7 +42,13 @@ import {
   migrateMicrophoneOrder,
   rankBuiltInAboveBluetooth,
 } from "@supaterm/client-runtime/microphone-priority";
-import { MOBILE_THEME_IDS, type MobileThemeId, type MobileThemeMode } from "../lib/mobileTheme";
+import type { ThemeDefinition } from "@supaterm/shared/themePalettes";
+import {
+  isMobileThemeId,
+  readSavedMobileThemes,
+  type MobileThemeId,
+  type MobileThemeMode,
+} from "../lib/mobileTheme";
 import * as MobileDatabase from "./mobile-database";
 import * as MobileSecureStorage from "./mobile-secure-storage";
 import { MobileStorageDecodeError, MobileStorageEncodeError } from "./mobile-storage";
@@ -174,6 +181,7 @@ export interface Preferences {
   readonly pullRequestMergeMethod?: PullRequestMergeMethod;
   readonly lightThemeId?: MobileThemeId;
   readonly darkThemeId?: MobileThemeId;
+  readonly customThemes?: ReadonlyArray<ThemeDefinition>;
   readonly diagnosticLogging?: LogSettings;
   readonly themeMode?: MobileThemeMode;
   readonly androidNavigationStyle?: AndroidNavigationStyle;
@@ -183,6 +191,9 @@ export interface Preferences {
   readonly terminalFontSize?: number | null;
   readonly codeFontSize?: number | null;
   readonly codeWordBreak?: boolean;
+  readonly diffIgnoreWhitespace?: boolean;
+  readonly diffFilesCollapsed?: boolean;
+  readonly diffColorScheme?: DiffColorScheme;
   readonly usageLimitsShowUsed?: boolean;
   readonly mathRenderingEnabled?: boolean;
   readonly collapsedProjectGroups?: readonly string[];
@@ -325,6 +336,7 @@ function sanitizePreferences(
     pullRequestMergeMethod?: PullRequestMergeMethod;
     lightThemeId?: MobileThemeId;
     darkThemeId?: MobileThemeId;
+    customThemes?: ReadonlyArray<ThemeDefinition>;
     diagnosticLogging?: LogSettings;
     themeMode?: MobileThemeMode;
     androidNavigationStyle?: AndroidNavigationStyle;
@@ -334,6 +346,9 @@ function sanitizePreferences(
     terminalFontSize?: number | null;
     codeFontSize?: number | null;
     codeWordBreak?: boolean;
+    diffIgnoreWhitespace?: boolean;
+    diffFilesCollapsed?: boolean;
+    diffColorScheme?: DiffColorScheme;
     usageLimitsShowUsed?: boolean;
     mathRenderingEnabled?: boolean;
     collapsedProjectGroups?: readonly string[];
@@ -417,18 +432,11 @@ function sanitizePreferences(
     preferences.pullRequestMergeMethod = parsed.pullRequestMergeMethod;
   }
 
-  if (
-    typeof parsed.lightThemeId === "string" &&
-    (MOBILE_THEME_IDS as readonly string[]).includes(parsed.lightThemeId)
-  ) {
-    preferences.lightThemeId = parsed.lightThemeId as MobileThemeId;
+  if (parsed.customThemes !== undefined) {
+    preferences.customThemes = readSavedMobileThemes(parsed.customThemes);
   }
-  if (
-    typeof parsed.darkThemeId === "string" &&
-    (MOBILE_THEME_IDS as readonly string[]).includes(parsed.darkThemeId)
-  ) {
-    preferences.darkThemeId = parsed.darkThemeId as MobileThemeId;
-  }
+  if (isMobileThemeId(parsed.lightThemeId)) preferences.lightThemeId = parsed.lightThemeId;
+  if (isMobileThemeId(parsed.darkThemeId)) preferences.darkThemeId = parsed.darkThemeId;
   if (isLogSettings(parsed.diagnosticLogging))
     preferences.diagnosticLogging = parsed.diagnosticLogging;
   if (
@@ -457,6 +465,12 @@ function sanitizePreferences(
     preferences.codeFontSize = parsed.codeFontSize;
   }
   if (typeof parsed.codeWordBreak === "boolean") preferences.codeWordBreak = parsed.codeWordBreak;
+  if (typeof parsed.diffIgnoreWhitespace === "boolean")
+    preferences.diffIgnoreWhitespace = parsed.diffIgnoreWhitespace;
+  if (typeof parsed.diffFilesCollapsed === "boolean")
+    preferences.diffFilesCollapsed = parsed.diffFilesCollapsed;
+  if (parsed.diffColorScheme === "red-green" || parsed.diffColorScheme === "blue-orange")
+    preferences.diffColorScheme = parsed.diffColorScheme;
   if (typeof parsed.usageLimitsShowUsed === "boolean")
     preferences.usageLimitsShowUsed = parsed.usageLimitsShowUsed;
   if (typeof parsed.mathRenderingEnabled === "boolean")

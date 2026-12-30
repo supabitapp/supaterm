@@ -209,6 +209,7 @@ interface CheckFields {
   readonly isRequired?: boolean | null | undefined;
   readonly checkSuite?: { readonly app: { readonly databaseId: number | null } | null };
   readonly placeholder?: boolean;
+  readonly unreported?: boolean;
 }
 
 /** Where a connection carries on from, which is what every paged read follows. */
@@ -850,6 +851,7 @@ function toCheckEntries(raw: ReadonlyArray<CheckFields> | null | undefined): Rea
           ...(typeof check.isRequired === "boolean" ? { required: check.isRequired } : {}),
           ...(check.placeholder ? { placeholder: true } : {}),
           ...(completedAt === null ? {} : { completedAt }),
+          ...(check.unreported ? { unreported: true } : {}),
         },
         workflowName: trimmed(check.workflowName),
         at:
@@ -899,6 +901,7 @@ function missingRequiredChecks(
     name,
     state: "EXPECTED",
     isRequired: true,
+    unreported: true,
     description: "Waiting for this required check to report a status.",
   }));
 }

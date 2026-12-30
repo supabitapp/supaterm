@@ -24,12 +24,13 @@ import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "../ui/collaps
 import { Kbd } from "../ui/kbd";
 import { cn, isMacPlatform } from "~/lib/utils";
 import { isEditableFocused } from "~/lib/editableFocus";
-import { useOwnerWindow } from "~/lib/ownerWindow";
+import { isElementOfAnyWindow, useOwnerWindow } from "~/lib/ownerWindow";
 import { ComposerBanner } from "./ComposerBanner";
 import {
   QuestionAutoDismissAnnouncer,
   QuestionAutoDismissCountdown,
 } from "./QuestionAutoDismissTimer";
+import { ESCAPE_LAYER_SELECTOR } from "./composerFocusRedirect";
 import ChatMarkdown from "../ChatMarkdown";
 import { useIsPaneInputOwner, usePaneInputOwner } from "../../chatPanes/paneScope";
 import { useGT } from "gt-react";
@@ -229,9 +230,9 @@ const ComposerPendingUserInputCard = memo(function ComposerPendingUserInputCard(
         if (event.metaKey || event.ctrlKey || event.altKey) return;
         if (isEditableFocused(target)) return;
         if (
-          target instanceof HTMLElement &&
+          isElementOfAnyWindow(target) &&
           target.closest(
-            '[role="dialog"], [aria-modal="true"], [role="menu"], [role="combobox"], [data-slot$="popup"]',
+            '[role="dialog"], [role="alertdialog"], [aria-modal="true"], [role="menu"], [role="combobox"], [data-slot$="popup"]',
           )
         ) {
           return;
@@ -243,6 +244,7 @@ const ComposerPendingUserInputCard = memo(function ComposerPendingUserInputCard(
       if (optionIndex >= activeQuestion.options.length) return;
       const option = activeQuestion.options[optionIndex];
       if (!option) return;
+      if (ownerDocument.querySelector(ESCAPE_LAYER_SELECTOR) !== null) return;
       event.preventDefault();
       if (event.repeat) return;
       selectOptionFromShortcut(activeQuestion.id, option.value ?? option.label);

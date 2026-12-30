@@ -25,10 +25,9 @@ import {
 } from "@supaterm/client-runtime/thread-pull-requests";
 import { sourceControlClients } from "@supaterm/client-runtime/source-control-clients";
 import { changeRequestTermKind } from "../../lib/changeRequestTerm";
-import * as Clipboard from "expo-clipboard";
 
 import * as Dialog from "../../components/ui/Dialog";
-import { notifyClipboardWriteStart } from "../../lib/clipboardWriteObserver";
+import { copyTextWithHaptic } from "../../lib/copyTextWithHaptic";
 import { tryOpenExternalUrl } from "../../lib/openExternalUrl";
 import type { MenuProps } from "../../components/ui/Menu.types";
 import type { EnvironmentRuntimeState } from "../../state/remote-runtime-types";
@@ -210,10 +209,8 @@ export function useLinkedPullRequestActions(input: {
       });
       return;
     }
-    if (action === "copy") {
-      notifyClipboardWriteStart();
-      void Clipboard.setStringAsync(link.url);
-    } else if (action === "browser")
+    if (action === "copy") copyTextWithHaptic(link.url, { target: "pull request link" });
+    else if (action === "browser")
       void tryOpenExternalUrl(link.url, "pull-request").then((opened) => {
         if (!opened) {
           const term = changeRequestTermKind(

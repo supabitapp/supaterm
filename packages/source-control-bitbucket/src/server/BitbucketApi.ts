@@ -491,22 +491,12 @@ function parseBitbucketRepositorySlug(value: string): BitbucketRepositoryLocator
   return workspace && repoSlug ? { workspace, repoSlug } : null;
 }
 
-function requireRepositoryLocator(
-  repository: string,
-): Effect.Effect<BitbucketRepositoryLocator, BitbucketApiError> {
-  const locator = parseBitbucketRepositorySlug(repository);
-  return locator
-    ? Effect.succeed(locator)
-    : Effect.fail(
-        new BitbucketRepositoryLocatorError({
-          repository,
-        }),
-      );
-}
+const SCP_ADDRESS = /^[^-@/\\:\s][^/\\:\s]*@[^@:/]+:(.+)$/;
+const SCP_REPOSITORY = /^[^/\\:\s]+@[\w.-]+:\/?[^/]+\/[^/]+\/?$/u;
 
 function parseBitbucketRemoteUrl(remoteUrl: string): BitbucketRepositoryLocator | null {
   const trimmed = remoteUrl.trim();
-  const scpMatch = /^[^-@/\\:\s][^/\\:\s]*@[^@:/]+:(.+)$/.exec(trimmed);
+  const scpMatch = SCP_ADDRESS.exec(trimmed);
   if (scpMatch?.[1]) {
     return parseBitbucketRepositorySlug(scpMatch[1]);
   }
@@ -720,6 +710,20 @@ export const make = Effect.gen(function* () {
 
   const servesProvider = (provider: SourceControlProviderInfo | null) =>
     provider?.kind === "bitbucket" && servesHost(URL.parse(provider.baseUrl)?.hostname ?? "");
+
+  const requireRepositoryLocator = (
+    repository: string,
+  ): Effect.Effect<BitbucketRepositoryLocator, BitbucketApiError> => {
+    const address = repository.trim();
+    const locator = !SCP_ADDRESS.test(address)
+      ? parseBitbucketRepositorySlug(address)
+      : SCP_REPOSITORY.test(address) && servesProvider(recognizeRemoteWith(definition, address))
+        ? parseBitbucketRemoteUrl(address.replace(/\/$/u, ""))
+        : null;
+    return locator
+      ? Effect.succeed(locator)
+      : Effect.fail(new BitbucketRepositoryLocatorError({ repository }));
+  };
 
   const apiUrl = (path: string) => `${config.baseUrl.replace(/\/+$/u, "")}${path}`;
 

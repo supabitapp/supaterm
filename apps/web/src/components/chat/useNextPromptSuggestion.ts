@@ -43,7 +43,7 @@ export function useNextPromptSuggestion(input: {
   const visible = offered !== null && key !== null && dismissed.get(key) !== offered.runId;
 
   return {
-    suggestion: visible ? offered.text : null,
+    suggestion: visible ? offered : null,
     dismiss: () => {
       if (offered === null || key === null) return;
       setDismissed((current) => new Map(current).set(key, offered.runId));

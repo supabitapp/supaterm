@@ -9,6 +9,7 @@ import { Checkbox } from "../ui/checkbox";
 import { LinkSeveralEnvironmentsDialog } from "./LinkSeveralEnvironments";
 import { mintPairingCodeOn } from "~/state/peerPairingCode";
 import { useAtomValue } from "@effect/atom-react";
+import { linkFormTarget } from "@supaterm/client-runtime/link-form";
 import {
   ANOTHER_ADDRESS,
   type LinkPairingInput,
@@ -35,6 +36,7 @@ import {
 import * as DateTime from "effect/DateTime";
 import * as Option from "effect/Option";
 import { type ReactNode, useId, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { textDirection } from "../../textDirection";
 
 import { requestConfirmDialog } from "~/confirmDialog";
@@ -84,7 +86,7 @@ import { LinkAddressWarning, LinkMachineSelect, LinkPairingWait } from "./LinkMa
 import { SettingsEmptyRow, SettingsRow, SettingsSection } from "./settingsLayout";
 import { useNowMinute } from "../../hooks/useNowMinute";
 import { useSearchableSetting } from "./settingsSearch";
-import { T, useGT, Var, useMessages, getMessages } from "gt-react";
+import { T, useGT, Var, useMessages, getMessages, plural, part } from "gt-react";
 
 // Console log labels for the atom commands.
 const UNLINK_COMMAND_LABEL = "unlink environment";
@@ -130,15 +132,15 @@ export function LinkedEnvironmentsSections() {
     const list = listByHost.get(source.environmentId);
     if (list?.state !== "loaded" || list.links.length === 0) return [];
     return (
-      <LinkedEnvironmentGroup key={source.environmentId} source={source}>
-        {list.links.map((link) => (
+      <LinkedEnvironmentGroup key={source.environmentId} source={source} links={list.links}>
+        {(link) => (
           <LinkedEnvironmentRow
             key={link.environmentId}
             source={source}
             link={link}
             target={presentationById.get(link.environmentId)?.entry.target.label ?? link.label}
           />
-        ))}
+        )}
       </LinkedEnvironmentGroup>
     );
   });
@@ -217,14 +219,20 @@ function LinkedEnvironmentsTable({ children }: { readonly children: ReactNode })
   );
 }
 
+const LINKS_PER_PAGE = 100;
+
 function LinkedEnvironmentGroup({
   source,
+  links,
   children,
 }: {
   readonly source: EnvironmentPresentation;
-  readonly children: ReactNode;
+  readonly links: ReadonlyArray<PeerLinkSummary>;
+  readonly children: (link: PeerLinkSummary) => ReactNode;
 }) {
   const gt = useGT();
+  const [shown, setShown] = useState(LINKS_PER_PAGE);
+  const remaining = links.length - shown;
   return (
     <div className="group/source col-span-full grid grid-cols-subgrid py-2 @2xl/links:py-1.5">
       <h3 className="flex min-w-0 items-center gap-2 self-start py-1 text-sm font-medium @2xl/links:min-h-11 @2xl/links:pointer-fine:min-h-10">
@@ -249,7 +257,29 @@ function LinkedEnvironmentGroup({
         aria-label={source.label}
         className="grid grid-cols-[auto_minmax(0,1fr)_auto_auto] gap-x-2 @2xl/links:col-span-6 @2xl/links:grid-cols-subgrid @2xl/links:gap-x-2"
       >
-        {children}
+        {links.slice(0, shown).map(children)}
+        {remaining > 0 ? (
+          <li className="col-span-full py-2">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={(event) => {
+                const lastRow = event.currentTarget.parentElement?.previousElementSibling;
+                flushSync(() => setShown(shown + LINKS_PER_PAGE));
+                const firstNewRow = lastRow?.nextElementSibling;
+                if (firstNewRow instanceof HTMLElement) firstNewRow.focus();
+              }}
+            >
+              {gt`${plural(
+                { count: remaining },
+                {
+                  one: part`Show more (${{ count: remaining }} left)`,
+                  other: part`Show more (${{ count: remaining }} left)`,
+                },
+              )}`}
+            </Button>
+          </li>
+        ) : null}
       </ul>
     </div>
   );
@@ -322,7 +352,10 @@ function LinkedEnvironmentRow({
   const attention = linkNeedsAttention(health);
   const forgetLabel = gt`Forget link from ${{ source: source.label }} to ${{ target }}`;
   return (
-    <li className="col-span-full -mx-2 grid min-h-11 grid-cols-subgrid items-center gap-y-1 rounded-lg p-2 text-xs wrap-anywhere hover:bg-foreground/[0.035] @2xl/links:pointer-fine:min-h-10 @2xl/links:py-1">
+    <li
+      tabIndex={-1}
+      className="col-span-full -mx-2 grid min-h-11 grid-cols-subgrid items-center gap-y-1 rounded-lg p-2 text-xs wrap-anywhere hover:bg-foreground/[0.035] @2xl/links:pointer-fine:min-h-10 @2xl/links:py-1"
+    >
       <ArrowRightIcon
         role="img"
         aria-label={gt({ context: "between two machine names: A links to B" })`links to`}
@@ -525,19 +558,20 @@ export function LinkEnvironmentDialog({
   });
   const [throughFailed, setThroughFailed] = useState<ReadonlySet<EnvironmentId>>(new Set());
   const [alsoLinkBack, setAlsoLinkBack] = useState(false);
-  const selected = choice ?? (machines.length === 0 ? ANOTHER_ADDRESS : null);
+  const {
+    selected,
+    machine,
+    needsAddress,
+    key: targetKey,
+  } = linkFormTarget(machines, { choice, address });
   const prefilledAddress =
     selected === ANOTHER_ADDRESS && address.trim() === (prefill?.address ?? "").trim();
   const prefilledThrough = prefilledAddress ? (prefill?.through ?? null) : null;
   const prefilledExpected = prefilledAddress ? (prefill?.expected ?? null) : null;
-  const machine = machines.find((candidate) => candidate.environmentId === selected) ?? null;
   const targetId = machine?.environmentId ?? null;
   const prepared = usePreparedConnection(targetId);
   const mayMint = useEnvironmentScope(targetId, AuthAccessWriteScope);
   const mintDenied = useEnvironmentScopeDenied(targetId, AuthAccessWriteScope);
-  // A picked machine that left the list has no address here either.
-  const needsAddress = selected !== null && (machine === null || machine.urls.length === 0);
-  const targetKey = `${selected ?? ""}\n${needsAddress ? address.trim() : ""}`;
   const pairingCode = pasted.key === targetKey ? pasted.code : "";
   const failedHere = targetId !== null && mintFailed.has(targetId);
   const pairingInput = {

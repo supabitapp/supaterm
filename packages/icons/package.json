@@ -20,7 +20,7 @@
   },
   "scripts": {
     "sync": "node scripts/sync-phosphor-icons.ts",
-    "test": "vp test run --config ../../vite.config.ts --dir ."
+    "test": "vp test run"
   },
   "dependencies": {
     "@phosphor-icons/react": "2.1.10"

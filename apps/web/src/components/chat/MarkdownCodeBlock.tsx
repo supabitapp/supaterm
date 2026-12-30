@@ -68,7 +68,7 @@ export function MarkdownCodeBlockFrame({
   return (
     <Wrapper
       dir="ltr"
-      className="chat-markdown-codeblock my-[0.65rem] text-start overflow-clip rounded-lg border border-border/70 bg-secondary leading-snug dark:border-transparent dark:bg-input/32"
+      className="chat-markdown-codeblock my-[0.65rem] text-start overflow-clip [overflow-clip-margin:border-box] rounded-lg border border-border/70 bg-secondary leading-snug dark:border-transparent dark:bg-input/32"
       data-language={language}
       data-wrap={wrapped ? "true" : "false"}
     >
@@ -244,7 +244,11 @@ export function MarkdownCodeBlock({
       headerProps={{
         ...THREAD_FIND_IGNORE_PROPS,
         className: canWrap
-          ? "sticky top-0 z-10 bg-code in-[.messages-timeline-scroll.topbar-scroll-fade]:top-(--workspace-titlebar-scroll-fade-height)"
+          ? cn(
+              "sticky top-0 z-10 border-inherit bg-code in-[.messages-timeline-scroll.topbar-scroll-fade]:top-(--workspace-titlebar-scroll-fade-height)",
+              "before:absolute before:-inset-x-px before:-top-(--workspace-titlebar-scroll-fade-height) before:bottom-0 before:-z-1 before:hidden before:bg-(--code-block-backdrop,var(--background)) in-[.messages-timeline-scroll.topbar-scroll-fade]:before:block",
+              "after:absolute after:-inset-x-px after:-top-px after:bottom-0 after:-z-1 after:hidden after:rounded-t-lg after:border after:border-b-0 after:border-inherit after:bg-code in-[.messages-timeline-scroll.topbar-scroll-fade]:after:block",
+            )
           : undefined,
       }}
       actions={

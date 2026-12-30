@@ -8,11 +8,40 @@ export function remoteQuestionMessagePrefix(taskId: string) {
   return `message:${remoteQuestionPrefix(taskId)}`;
 }
 
+const answerIt = (environmentId: string, threadId: string, requestId: string) =>
+  `Use supaterm_pending_request with ${JSON.stringify({ environmentId, threadId, requestId })} for both actions. Read it with action read. If still pending, answer with action respond when the answer follows from the task or the user's instructions. Otherwise ask the user first.`;
+
 export function remoteQuestionNotice(
   taskId: string,
   environmentId: string,
   threadId: string,
   requestId: string,
 ) {
-  return `Delegated task ${taskId} is blocked on a question. Use supaterm_pending_request with ${JSON.stringify({ environmentId, threadId, requestId })} for both actions. Read it with action read. If still pending, answer with action respond when the answer follows from the task or the user's instructions. Otherwise ask the user first.`;
+  return `Delegated task ${taskId} has an open question. ${answerIt(environmentId, threadId, requestId)}`;
+}
+
+export function openQuestionsText(
+  tasks: ReadonlyArray<{
+    readonly id: string;
+    readonly status: string;
+    readonly remoteChild?:
+      | { readonly environmentId: string; readonly threadId: string }
+      | undefined;
+    readonly openQuestionRequestIds?: ReadonlyArray<string> | undefined;
+  }>,
+) {
+  return tasks
+    .flatMap(({ id, status, remoteChild, openQuestionRequestIds = [] }) =>
+      remoteChild === undefined || (status !== "completed" && status !== "failed")
+        ? []
+        : openQuestionRequestIds.map(
+            (requestId) =>
+              `Delegated task (…${id.slice(-4)}) left a question open. ${answerIt(remoteChild.environmentId, remoteChild.threadId, requestId)}\n\n`,
+          ),
+    )
+    .join("");
+}
+
+export function openQuestionsOpening(text: string) {
+  return /^(?:Delegated task \(….{4}\) left a question open\. .*\n\n)+/.exec(text)?.[0] ?? "";
 }

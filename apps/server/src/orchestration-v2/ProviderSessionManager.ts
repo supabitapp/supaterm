@@ -143,6 +143,7 @@ type ProviderRetryItem = ProviderErrorItem & {
   readonly providerThreadId: ProviderThreadId;
   readonly retry: NonNullable<ProviderErrorItem["retry"]>;
 };
+const MAX_BACKGROUND_TASK_OWNERS = 256;
 const IN_PROGRESS_RUN_STATUSES = OrchestrationV2RunStatus.literals.filter(
   isOrchestrationV2RunInProgress,
 );
@@ -422,6 +423,7 @@ interface LiveSessionEntry {
   readonly idleThreadUnloads: ReadonlyMap<ProviderThreadId, IdleThreadUnload>;
   /** The machine's address each thread's connection was opened from, to notice that it is dead. */
   readonly internetAddressByThread: Map<ThreadId, string | undefined>;
+  readonly backgroundTaskRuns: ReturnType<typeof makeBackgroundTaskRuns>;
   /** Scopes of the starts and rollbacks using this session, which do not count as busy turns. */
   readonly openScopes: Set<Scope.Scope>;
 }
@@ -491,6 +493,31 @@ function sessionScopedArtifactThreadId(
     default:
       return undefined;
   }
+}
+
+function makeBackgroundTaskRuns() {
+  const ordinalsByThread = new Map<ProviderThreadId, Map<string, number>>();
+  return {
+    remember: (providerThread: OrchestrationV2ProviderThread) => {
+      const tasks = providerThread.pendingBackgroundTasks ?? [];
+      if (tasks.length === 0) return;
+      const ordinals = ordinalsByThread.get(providerThread.id) ?? new Map<string, number>();
+      ordinalsByThread.set(providerThread.id, ordinals);
+      for (const { taskId } of tasks) {
+        const ordinal = ordinals.get(taskId) ?? providerThread.lastRunOrdinal;
+        if (ordinal === null) continue;
+        ordinals.delete(taskId);
+        ordinals.set(taskId, ordinal);
+      }
+      const limit = Math.max(MAX_BACKGROUND_TASK_OWNERS, tasks.length);
+      for (const taskId of ordinals.keys()) {
+        if (ordinals.size <= limit) break;
+        ordinals.delete(taskId);
+      }
+    },
+    ordinalOf: (providerThreadId: ProviderThreadId, taskId: string) =>
+      ordinalsByThread.get(providerThreadId)?.get(taskId),
+  };
 }
 
 function providerThreadRuntimeKey(
@@ -612,11 +639,15 @@ export const layerWithOptions = (
       const internetAddress = yield* HostProcess.InternetAddress;
       const networkInterfaces = yield* HostProcess.NetworkInterfaces;
       const portDiscovery = yield* Effect.serviceOption(PortScanner.PortDiscovery);
-      const listeningAgentThreads = (threadIds: ReadonlySet<ThreadId>) =>
+      const listeningAgentThreads = (
+        threadIds: ReadonlySet<ThreadId>,
+        sessionId: ProviderSessionId,
+        loadId?: string,
+      ) =>
         Option.isNone(portDiscovery) || threadIds.size === 0
           ? Effect.succeed(new Set<ThreadId>())
           : portDiscovery.value
-              .listeningAgentThreads(threadIds)
+              .listeningAgentThreads(threadIds, { sessionId, loadId })
               .pipe(Effect.catchCause(() => Effect.undefined));
       const installationGate = yield* ProviderInstallationGate.ProviderInstallationGate;
       const promptSuggestionsEnabled = Option.isNone(serverSettings)
@@ -1831,14 +1862,21 @@ export const layerWithOptions = (
             ReleasedProviderThread,
             "threadId" | "providerSessionId" | "providerThreadId" | "lostTasks" | "lostItems"
           >,
+          runOrdinalOfTask?: (taskId: string) => number | undefined,
         ) {
-          const { threadId, providerSessionId, lostTasks, lostItems } = released;
-          if (lostTasks.length === 0 && lostItems.length === 0) return;
+          const { threadId, providerSessionId, lostItems } = released;
+          if (released.lostTasks.length === 0 && lostItems.length === 0) return;
           const { runs, turnItems } = yield* projectionStore.getThreadRecords(
             threadId,
             ["runs", "turnItems"],
             { turnItemTypes: lostWorkItemTypes, turnItemStatuses: lostTurnItemStatuses },
           );
+          const lostTasks = released.lostTasks.map((task) => {
+            const ordinal = task.runId === undefined ? runOrdinalOfTask?.(task.taskId) : undefined;
+            const owner =
+              ordinal === undefined ? undefined : runs.find((run) => run.ordinal === ordinal);
+            return owner === undefined ? task : { ...task, runId: owner.id };
+          });
           // Either this release or the run's consumer ended it; a late completion means it finished.
           const lostItemIds = new Set(lostItems.map((item) => item.id));
           const coveredTasks = new Set<OrchestrationV2PendingBackgroundTask>();
@@ -2240,7 +2278,7 @@ export const layerWithOptions = (
           // dev server the agent started while its thread is still active.
           const listening = runtimeProcessBound
             ? new Set<ThreadId>()
-            : yield* listeningAgentThreads(entry.attachedThreadIds);
+            : yield* listeningAgentThreads(entry.attachedThreadIds, input.providerSessionId);
           const hasListeningAgentServer = listening !== undefined && listening.size > 0;
           const holdsSkillHooks =
             probedRuntime.holdsSkillHooks !== undefined && (yield* probedRuntime.holdsSkillHooks);
@@ -2950,7 +2988,11 @@ export const layerWithOptions = (
               if (
                 hasPendingWork ||
                 (input.archiveOnly !== true &&
-                  (yield* listeningAgentThreads(new Set([input.threadId])))?.size !== 0)
+                  (yield* listeningAgentThreads(
+                    new Set([input.threadId]),
+                    input.providerSessionId,
+                    entry.runtime.listenerLoadId?.(pending.providerThread),
+                  ))?.size !== 0)
               ) {
                 return "retry" as const;
               }
@@ -3853,13 +3895,17 @@ export const layerWithOptions = (
             }
             // A query process can exit under a live session, after the run's last event.
             if (nativeEvent.type === "background_work.lost") {
-              return writeReleasedWorkNote({
-                threadId: nativeEvent.threadId,
-                providerSessionId: entry.runtime.providerSessionId,
-                providerThreadId: nativeEvent.providerThreadId,
-                lostTasks: nativeEvent.tasks,
-                lostItems: [],
-              }).pipe(
+              return writeReleasedWorkNote(
+                {
+                  threadId: nativeEvent.threadId,
+                  providerSessionId: entry.runtime.providerSessionId,
+                  providerThreadId: nativeEvent.providerThreadId,
+                  lostTasks: nativeEvent.tasks,
+                  lostItems: [],
+                },
+                (taskId) =>
+                  entry.backgroundTaskRuns.ordinalOf(nativeEvent.providerThreadId, taskId),
+              ).pipe(
                 Effect.mapError(
                   (cause) =>
                     new ProviderAdapter.ProviderAdapterEventStreamError({
@@ -3870,6 +3916,9 @@ export const layerWithOptions = (
                     }),
                 ),
               );
+            }
+            if (nativeEvent.type === "provider_thread.updated") {
+              entry.backgroundTaskRuns.remember(nativeEvent.providerThread);
             }
             if (nativeEvent.type === "prompt_suggestion.updated") {
               return promptSuggestions.offer(nativeEvent);
@@ -4352,6 +4401,7 @@ export const layerWithOptions = (
                 pinnedSinceMs: null,
                 idleThreadUnloads: new Map(),
                 internetAddressByThread: new Map(),
+                backgroundTaskRuns: makeBackgroundTaskRuns(),
                 openScopes: new Set(),
               };
               // Publish the entry and its generation in one step, so an interruption cannot leave a
@@ -4528,7 +4578,7 @@ export const layerWithOptions = (
               if (current?.supportsMultipleProviderThreads !== true) return false;
               const others = new Set(current.attachedThreadIds);
               if (input.stoppingThreadId !== undefined) others.delete(input.stoppingThreadId);
-              const listening = yield* listeningAgentThreads(others);
+              const listening = yield* listeningAgentThreads(others, input.providerSessionId);
               return listening === undefined
                 ? input.stoppingThreadId === undefined
                 : listening.size > 0;
@@ -4549,7 +4599,7 @@ export const layerWithOptions = (
             if (entry === undefined || !entry.supportsMultipleProviderThreads) return [];
             const siblings = new Set(entry.attachedThreadIds);
             siblings.delete(input.threadId);
-            const listening = yield* listeningAgentThreads(siblings);
+            const listening = yield* listeningAgentThreads(siblings, input.providerSessionId);
             return yield* Effect.filter(siblings, (threadId) =>
               // Runs, not the shell's activeRunId: the shell omits silent runs such as idle
               // compaction. Background work outlives its run and still needs the process.

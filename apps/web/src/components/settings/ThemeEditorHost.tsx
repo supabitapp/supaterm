@@ -1,4 +1,4 @@
-import { lazy, Suspense, useSyncExternalStore } from "react";
+import { lazy, Suspense, useEffect, useRef, useSyncExternalStore } from "react";
 
 import { useTheme } from "../../hooks/useTheme";
 import {
@@ -31,6 +31,15 @@ export function ThemeEditorHost() {
   const { theme, setTheme, setThemeHalf, themeHalves, refreshTheme } = useTheme();
   const editingTheme = useThemeDefinition(session?.editingThemeId);
   const seedTheme = useThemeDefinition(session?.seedThemeId);
+  const previousSession = useRef(session);
+
+  // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- the browser drops focus to the body only once the panel has left the DOM
+  useEffect(() => {
+    const closedSession = previousSession.current;
+    previousSession.current = session;
+    if (session || document.activeElement !== document.body) return;
+    closedSession?.opener?.focus({ preventScroll: true });
+  }, [session]);
 
   const handleSaved = (
     savedTheme: ThemeDefinition,

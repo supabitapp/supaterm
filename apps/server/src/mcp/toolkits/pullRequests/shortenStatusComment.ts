@@ -1,5 +1,5 @@
-// Code comes first so that markup quoted in it stays text.
-const MARKUP = /```[\s\S]*?```|`[^`\n]*`|(<!--[\s\S]*?-->)|(<details\b[^>]*>)|(<\/details\s*>)/gi;
+const MARKUP =
+  /```[\s\S]*?```|`[^`\n]*`|(<!--[\s\S]*?-->)|(<details\b(?:[^<>"']|(?:"[^"\n]*"|'[^'\n]*')(?=[\s/>]))*>|<details\b[^>]*>)|(<\/details\s*>)/gi;
 
 const summaryOf = (details: string) =>
   /<summary\b[^>]*>([\s\S]*?)<\/summary\s*>/i
@@ -16,7 +16,7 @@ const MIN_SAVED_CHARS = 100;
 
 /**
  * Leaves out what the comment's author kept out of the first view: HTML comments, and the inside
- * of `<details>`. Each block keeps its summary and says how much is missing.
+ * of a collapsed `<details>`. Each block keeps its summary and says how much is missing.
  */
 export function shortenStatusComment(body: string): string {
   let short = "";
@@ -27,6 +27,11 @@ export function shortenStatusComment(body: string): string {
     const [text, comment, open, close] = match;
     const end = match.index + text.length;
     if (open !== undefined) {
+      if (
+        depth === 0 &&
+        /\sopen(?=[\s=/>])/i.test(open.replace(/=\s*("[^"]*"?|'[^']*'?|[^\s>]+)/g, " "))
+      )
+        continue;
       if (depth === 0) opened = match.index;
       depth += 1;
     } else if (close !== undefined && depth > 0) {

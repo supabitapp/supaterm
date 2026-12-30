@@ -1838,7 +1838,7 @@ export const make = Effect.gen(function* () {
           const latest = yield* findLatestPrForHeadContext(cwd, headContext, details.defaultBranch);
           if (latest !== null) yield* noteLookupState(latest);
           return { latest, headContext };
-        }),
+        }).pipe(Effect.provideService(SourceControlProvider.BranchLookup, {})),
       );
     },
     {
@@ -2703,7 +2703,11 @@ export const make = Effect.gen(function* () {
     );
   const withBackgroundPermit = <A, E, R>(read: Effect.Effect<A, E, R>) =>
     Effect.flatMap(GitVcsDriver.BackgroundGitWork, (background) =>
-      background ? branchPrLookups.withPermit(read) : read,
+      background
+        ? branchPrLookups.withPermit(
+            Effect.provideService(read, SourceControlProvider.BranchLookup, null),
+          )
+        : read,
     );
   const findLatestPrForHeadContext = Effect.fn("findLatestPrForHeadContext")(function* (
     cwd: string,

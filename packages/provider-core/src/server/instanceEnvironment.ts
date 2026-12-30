@@ -43,14 +43,22 @@ export const mergeProviderInstanceEnvironment = Effect.fn(function* (
   environment: ProviderInstanceEnvironment | undefined,
   baseEnv: NodeJS.ProcessEnv = process.env,
 ) {
+  const hostEnv = stripAppImageRuntimeEnv(baseEnv);
   const next: NodeJS.ProcessEnv = {
-    ...stripAppImageRuntimeEnv(baseEnv),
+    ...hostEnv,
     ELECTRON_RUN_AS_NODE: undefined,
   };
   const windows = (yield* HostProcess.Platform) === "win32";
   if (windows) {
     for (const key of Object.keys(next)) {
       if (key.toUpperCase() === "ELECTRON_RUN_AS_NODE") next[key] = undefined;
+      if (key.toUpperCase() === "PATH") {
+        Object.defineProperty(next, key, {
+          configurable: true,
+          enumerable: true,
+          get: () => hostEnv.PATH ?? hostEnv[key],
+        });
+      }
     }
   }
   if (!environment?.length) return next;

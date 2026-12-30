@@ -80,6 +80,7 @@ function composerProps(
     resolvedTheme: "light",
     settings: DEFAULT_UNIFIED_SETTINGS,
     keybindings: [],
+    scriptKeybindings: [],
     getShortcutContext: () => ({
       terminalFocus: false,
       terminalOpen: false,

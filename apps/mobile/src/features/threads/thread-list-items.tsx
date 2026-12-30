@@ -2147,7 +2147,6 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
     title: thread.title,
     titleClassName: cn(
       "text-base",
-      standsOut && "font-supaterm-medium",
       selected
         ? selectedThreadRowColors.foregroundClassName
         : standsOut

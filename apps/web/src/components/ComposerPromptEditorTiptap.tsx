@@ -240,6 +240,7 @@ export interface ComposerPromptEditorProps {
   disabled: boolean;
   workspaceUnavailable?: boolean;
   placeholder: string;
+  offerId?: string | null;
   /** Acts on the placeholder text, shown as its key after it. */
   placeholderAction?:
     | { readonly label: string; readonly shortcut: string; readonly onSelect: () => void }
@@ -1365,6 +1366,7 @@ function ComposerPromptEditorTiptapInner(
     disabled,
     workspaceUnavailable = false,
     placeholder,
+    offerId = null,
     placeholderAction,
     ariaLabel,
     suggestionListId,
@@ -1429,12 +1431,16 @@ function ComposerPromptEditorTiptapInner(
   const draftKey = props.answeringQuestion
     ? questionAnswerKey(props.draftKey ?? "")
     : (props.draftKey ?? "");
+  const [replacedOfferId, setReplacedOfferId] = useState<string | null>(null);
+  const rememberReplacedOffer = useStableCallback(() => setReplacedOfferId(offerId));
   const [renderedDraftKey, setRenderedDraftKey] = useState(draftKey);
   if (renderedDraftKey !== draftKey) {
     setRenderedDraftKey(draftKey);
     setOpenCitation(null);
     setIsEmpty(value.length === 0);
+    setReplacedOfferId(null);
   }
+  const keepsOfferSpace = !isEmpty && offerId !== null && replacedOfferId === offerId;
   const hiddenThread = use(BackgroundThreadContext);
   const appliedDraftKeyRef = useRef(draftKey);
   const draftSetAsideRef = useRef<{ key: string; state: EditorState } | null>(null);
@@ -1482,6 +1488,7 @@ function ComposerPromptEditorTiptapInner(
     selectionRangeRef.current = nextSelectionRange;
     setIsEmpty(nextValue.length === 0);
     const previousSnapshot = snapshotRef.current;
+    if (previousSnapshot.value.length === 0 && nextValue.length > 0) rememberReplacedOffer();
     const snapshotChanged = !(
       previousSnapshot.value === nextValue &&
       previousSnapshot.expandedCursor === nextExpandedCursor &&
@@ -2028,12 +2035,14 @@ function ComposerPromptEditorTiptapInner(
             }
             // Parse shown Markdown first, or the split leaves each half with one delimiter.
             if (instance) {
-              return instance
-                .chain()
-                .command(collapseShownMarkdownSource)
-                .command(({ state, dispatch }) => splitBlockKeepMarks(state, dispatch))
-                .scrollIntoView()
-                .run();
+              return (
+                instance
+                  .chain()
+                  .command(collapseShownMarkdownSource)
+                  .command(({ state, dispatch }) => splitBlockKeepMarks(state, dispatch))
+                  .scrollIntoView()
+                  .run() || instance.chain().liftEmptyBlock().scrollIntoView().run()
+              );
             }
             return splitBlockKeepMarks(view.state, (tr) => {
               view.dispatch(tr.scrollIntoView());
@@ -2324,6 +2333,9 @@ function ComposerPromptEditorTiptapInner(
     };
     selectionRangeRef.current = { start, end };
     setIsEmpty(value.length === 0);
+    if (!initialSelection && previousSnapshot.value.length === 0 && value.length > 0) {
+      rememberReplacedOffer();
+    }
     const rootElement = editor.view.dom;
     const isFocused = rootElement.ownerDocument.activeElement === rootElement;
     if (!initialSelection && previousSnapshot.value === value && !isFocused) return;
@@ -2444,6 +2456,7 @@ function ComposerPromptEditorTiptapInner(
     expandEditorCursor,
     initialExpandedCursor,
     literalText,
+    rememberReplacedOffer,
     richText,
     skillLabelFor,
     value,
@@ -2733,12 +2746,13 @@ function ComposerPromptEditorTiptapInner(
               onCopyCapture={(event) => handleCopyCut(event, false)}
               onCutCapture={(event) => handleCopyCut(event, true)}
             />
-            {isEmpty && contextRecords.size === 0 && placeholder ? (
+            {(isEmpty || keepsOfferSpace) && contextRecords.size === 0 && placeholder ? (
               <div
                 dir="auto"
                 className={cn(
                   "pointer-events-none relative col-start-1 row-start-1 select-none text-start leading-relaxed wrap-break-word text-placeholder",
                   placeholderClassName,
+                  keepsOfferSpace && "invisible",
                 )}
               >
                 {placeholder}

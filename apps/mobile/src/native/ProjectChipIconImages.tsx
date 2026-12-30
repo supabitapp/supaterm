@@ -169,11 +169,10 @@ function captureTile(svg: Svg, tile: PendingTile) {
 }
 
 function GlyphCapture(props: { readonly tile: PendingTile }) {
-  const started = useRef(false);
   const capture = (svg: Svg | null) => {
-    if (!svg || started.current) return;
-    started.current = true;
-    requestAnimationFrame(() => captureTile(svg, props.tile));
+    if (!svg) return;
+    const frame = requestAnimationFrame(() => captureTile(svg, props.tile));
+    return () => cancelAnimationFrame(frame);
   };
   return (
     <View

@@ -21,6 +21,7 @@ import { type ReactNode, useRef, useState, useSyncExternalStore } from "react";
 import { settlePromise, squashAtomCommandFailure } from "@supaterm/client-runtime/state/runtime";
 
 import { RelativeTime } from "~/components/RelativeTime";
+import { isImeComposing } from "~/lib/imeComposition";
 import { cn } from "~/lib/utils";
 import { markdownProseDirection } from "~/textDirection";
 import {
@@ -32,7 +33,7 @@ import {
 import { Button } from "../ui/button";
 import { toastManager } from "../ui/toast";
 import { PullRequestEditButton } from "./PullRequestEditButton";
-import { isCommentSubmitShortcut } from "../diffs/commentSubmitShortcut";
+import { isCommentCancelShortcut, isCommentSubmitShortcut } from "../diffs/commentSubmitShortcut";
 import {
   editPullRequestThreadComment,
   mergePullRequestThreadComments,
@@ -80,26 +81,24 @@ const CARD_CLASS =
 function submitKeys(
   event: React.KeyboardEvent<HTMLTextAreaElement>,
   input: {
-    readonly value: string;
-    readonly pending: boolean;
     readonly onSubmit: () => void;
-    readonly onCancel?: (() => void) | undefined;
-    readonly allowEmpty?: boolean;
+    readonly onCancel: () => void;
   },
 ) {
   // Unclaimed, an IME Escape would reach the pull requests page and leave it.
-  if (event.nativeEvent.isComposing || event.keyCode === 229) {
+  if (isImeComposing(event)) {
     event.stopPropagation();
     return;
   }
-  if (event.key === "Escape" && input.onCancel) {
+  if (event.key === "Escape") {
     event.preventDefault();
     event.stopPropagation();
-    input.onCancel();
+    if (isCommentCancelShortcut(event)) input.onCancel();
   }
-  if (isCommentSubmitShortcut(event, input.value, input.pending, input.allowEmpty)) {
+  if (isCommentSubmitShortcut(event)) {
     event.preventDefault();
-    input.onSubmit();
+    event.stopPropagation();
+    if (!event.repeat) input.onSubmit();
   }
 }
 
@@ -161,7 +160,7 @@ export function PendingReviewCommentCard({
         </Button>
       </div>
       <p
-        className="mt-2 whitespace-pre-wrap leading-relaxed"
+        className="mt-2 wrap-anywhere whitespace-pre-wrap leading-relaxed"
         dir={markdownProseDirection(comment.body)}
       >
         {comment.body}
@@ -522,9 +521,6 @@ export function ReviewThreadCard({
                         onValueChange={setReply}
                         onKeyDown={(event) =>
                           submitKeys(event, {
-                            value: reply,
-                            pending,
-                            allowEmpty: speech.blocksSubmission,
                             onSubmit: () => speech.submitAfterDictation((text) => void send(text)),
                             onCancel: () =>
                               speech.state.phase === "idle" ? setReplying(false) : speech.cancel(),

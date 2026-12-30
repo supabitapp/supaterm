@@ -2761,6 +2761,10 @@ code,
   padding: 0;
 }
 
+.composer-tiptap:not(:active) li[data-checked] > label {
+  user-select: none;
+}
+
 .composer-tiptap li[data-checked] > label {
   --task-box: min(1em, 0.875rem);
   display: grid;

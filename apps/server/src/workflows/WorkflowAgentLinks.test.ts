@@ -479,8 +479,28 @@ it.effect("a turn that failed there reports the turn's error, not only its statu
     assert.equal(result.ending, "failed");
     assert.match(result.detail, /^failed: .*Codex exited with code 1: connection reset/);
 
+    assert.isUndefined(result.refused);
+
     // The error comes with the status read: ending the step costs no extra call.
     assert.equal(there.calls.filter((call) => call.tool === "supaterm_thread_read").length, 1);
+
+    const refusals = [];
+    for (const latestRunId of ["turn-1", "turn-2"]) {
+      const refusing = peer({
+        supaterm_thread_wait: [{ ...waited, timedOut: false }],
+        supaterm_thread_read: [
+          { ...page, thread: { ...threadDetail, latestRunId, lastErrorCode: "refusal" } },
+        ],
+      });
+      const refused = yield* Effect.provide(
+        Effect.flatMap(WorkflowAgentLinks.make, (links) =>
+          links.result({ threadId: "thread-1", turnId: "turn-1" }, "env-b"),
+        ),
+        refusing.layer,
+      );
+      refusals.push(refused.refused);
+    }
+    assert.deepStrictEqual(refusals, [true, undefined]);
   }),
 );
 

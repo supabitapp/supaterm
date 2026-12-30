@@ -13,6 +13,7 @@ import {
 import {
   advertisedConnectionRoutes,
   advertisedIrohRelayUrls,
+  canEditRouteAddress,
   credentialAllowsAddress,
   credentialConnectionId,
   connectionRouteAddress,
@@ -330,6 +331,21 @@ describe("saved addresses key", () => {
     })!;
     expect(learned).toHaveLength(2);
     expect(savedAddressesKey(entryWithRoutes(entry, learned))).toBe(savedAddressesKey(entry));
+  });
+
+  it("only lets the user edit the paired direct address, even with a relay first", () => {
+    const relay = route(relayEndpoint, "relay");
+    const learned = mergeLearnedRoutes({
+      entry,
+      activeRoute: lan,
+      reported: [{ httpBaseUrl: "http://192.168.1.21:4389" }],
+      allowInsecure: true,
+    })!.find(isLearned)!;
+    const mixed = entryWithRoutes(entry, [relay, learned, lan]);
+    expect(canEditRouteAddress(entry, credential)).toBe(true);
+    expect(canEditRouteAddress(mixed, credential)).toBe(true);
+    expect(canEditRouteAddress(mixed, connectionRouteId(learned.target))).toBe(false);
+    expect(canEditRouteAddress(mixed, "relay")).toBe(false);
   });
 });
 

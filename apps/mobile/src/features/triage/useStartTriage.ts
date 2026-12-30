@@ -6,11 +6,11 @@ import {
   squashAtomCommandFailure,
 } from "@supaterm/client-runtime/state/runtime";
 import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
-import * as Clipboard from "expo-clipboard";
 import { useRef, useState } from "react";
 
 import { rootNavigationRef } from "../../lib/rootNavigation";
 import { uuidv4 } from "../../lib/uuid";
+import { tryCopyTextWithHaptic } from "../../lib/copyTextWithHaptic";
 import { projectEnvironment } from "../../state/projects";
 import { useAtomCommand } from "../../state/use-atom-command";
 import {
@@ -94,8 +94,11 @@ export function useStartTriage() {
           {
             text: gt`Copy command`,
             onPress: () =>
-              void Clipboard.setStringAsync(CLI_COMMAND).catch(() =>
-                Dialog.alert(gt`Could not copy`, gt`Type ${{ command: CLI_COMMAND }} instead.`),
+              void tryCopyTextWithHaptic(CLI_COMMAND, { target: "triage command" }).then(
+                (didCopy) => {
+                  if (!didCopy)
+                    Dialog.alert(gt`Could not copy`, gt`Type ${{ command: CLI_COMMAND }} instead.`);
+                },
               ),
           },
           { text: gt`OK`, style: "cancel" },

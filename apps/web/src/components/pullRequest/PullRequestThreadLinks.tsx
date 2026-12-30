@@ -138,9 +138,11 @@ function EnabledPullRequestThreadLinks({
     linkedThreads.length > 0
       ? gt`${plural({ count: linkedThreads.length }, { one: part`Linked from ${{ count: linkedThreads.length }} thread`, other: part`Linked from ${{ count: linkedThreads.length }} threads` })}`
       : gt`Linked threads`;
+  const relationsKnown = (relations.data ?? lastRelations) !== null;
   return (
     <>
-      {display === "count" && (linkedThreads.length > 0 || relations.error !== null) ? (
+      {display === "count" &&
+      (linkedThreads.length > 0 || (!relationsKnown && relations.error !== null)) ? (
         <SharedTooltipTrigger
           render={
             <Button
@@ -150,9 +152,9 @@ function EnabledPullRequestThreadLinks({
               onClick={() =>
                 openCommandPalette({
                   query: url,
-                  ...((relations.data ?? lastRelations) === null
-                    ? {}
-                    : { linkedThreads: { environmentId, threads: linkedThreads } }),
+                  ...(relationsKnown
+                    ? { linkedThreads: { environmentId, threads: linkedThreads } }
+                    : {}),
                 })
               }
             >

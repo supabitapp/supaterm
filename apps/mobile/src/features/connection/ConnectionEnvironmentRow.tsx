@@ -32,7 +32,6 @@ import { useEnvironmentConnection, useEnvironmentRename } from "./useEnvironment
 export function ConnectionEnvironmentRow(props: {
   readonly environment: ConnectedEnvironmentSummary;
   readonly expanded: boolean;
-  readonly opensDetails?: boolean;
   readonly onToggle: () => void;
   readonly onReconnect: (environmentId: EnvironmentId) => void;
   readonly onRemove: (environmentId: EnvironmentId) => void;
@@ -114,11 +113,9 @@ export function ConnectionEnvironmentRow(props: {
     props.environment.environmentLabel;
   const actionLabel =
     useAtomValue(environmentActionLabelsAtom).get(props.environment.environmentId) ?? displayLabel;
-  const toggleLabel = props.opensDetails
-    ? gt`Manage ${{ environment: actionLabel }}`
-    : props.expanded
-      ? gt`Collapse details for ${{ environment: actionLabel }}`
-      : gt`Expand details for ${{ environment: actionLabel }}`;
+  const toggleLabel = props.expanded
+    ? gt`Collapse details for ${{ environment: actionLabel }}`
+    : gt`Expand details for ${{ environment: actionLabel }}`;
 
   const statusDot = (
     <View className="-ms-1 h-[19px] justify-center">
@@ -172,7 +169,7 @@ export function ConnectionEnvironmentRow(props: {
           </Text>
         </Pressable>
 
-        {props.onSetPinned && !props.opensDetails ? (
+        {props.onSetPinned ? (
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={
@@ -212,25 +209,15 @@ export function ConnectionEnvironmentRow(props: {
           importantForAccessibility="no-hide-descendants"
           className={cn(
             "-ms-2 min-h-[44px] min-w-[44px] items-center justify-center android:min-h-[48px] android:min-w-[48px]",
-            props.opensDetails ? "-me-4 android:-me-[16px]" : "-me-[15px] android:-me-[17px]",
+            "-me-[15px] android:-me-[17px]",
             pressed && "opacity-70",
           )}
         >
-          {props.opensDetails ? (
-            <SymbolView
-              name="chevron.right"
-              size={16}
-              tintColorClassName="accent-chevron"
-              type="monochrome"
-              weight="semibold"
-            />
-          ) : (
-            <DisclosureChevron
-              expanded={props.expanded}
-              size={14}
-              tintColorClassName="accent-chevron"
-            />
-          )}
+          <DisclosureChevron
+            expanded={props.expanded}
+            size={14}
+            tintColorClassName="accent-chevron"
+          />
         </Pressable>
       </View>
       <Pressable

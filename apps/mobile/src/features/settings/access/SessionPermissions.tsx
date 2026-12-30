@@ -1,4 +1,5 @@
 import { useAtomValue } from "@effect/atom-react";
+import { useNavigation, type StaticScreenProps } from "@react-navigation/native";
 import { sessionGrantsScope } from "@supaterm/contracts/auth";
 import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
 import {
@@ -6,74 +7,80 @@ import {
   sessionPermissionsUnavailableMessage,
 } from "@supaterm/shared/authScopeOptions";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
-import { T, useGT, useMessages } from "gt-react-native";
-import { useState } from "react";
-import { View } from "react-native";
+import { useGT, useMessages } from "gt-react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { AppText as Text } from "../../../components/ui/AppText";
-import { ListActionRow } from "../../../components/ui/ListActionRow";
+import { ListRow } from "../../../components/ui/ListRow";
+import { ListRowLayout } from "../../../components/ui/ListRowLayout";
+import { ScreenScrollView } from "../../../components/ui/ScreenScrollView";
+import { environmentPresentations } from "../../../state/presentation";
 import { environmentSession } from "../../../state/session";
+import { SettingsNote } from "../components/SettingsNote";
+import { SettingsScreen } from "../components/SettingsScreen";
+import { SettingsSection } from "../components/SettingsSection";
 
-/** What this phone's own session may do on the environment, folded under a row. */
-export function SessionPermissions({
-  environmentId,
-  connected,
-  routeContext = false,
-}: {
-  readonly environmentId: EnvironmentId;
-  readonly connected: boolean;
-  readonly routeContext?: boolean;
-}) {
+export function SessionPermissions({ environmentId }: { readonly environmentId: EnvironmentId }) {
+  const gt = useGT();
+  const navigation = useNavigation();
+  return (
+    <ListRow
+      icon={{ ios: "lock.shield", android: "lock" }}
+      label={gt`Your permissions`}
+      onPress={() => navigation.navigate("SettingsAccessPermissions", { environmentId })}
+    />
+  );
+}
+
+export function SettingsAccessPermissionsRouteScreen({
+  route: {
+    params: { environmentId },
+  },
+}: StaticScreenProps<{ readonly environmentId: EnvironmentId }>) {
   const gt = useGT();
   const messages = useMessages();
-  const sessionResult = useAtomValue(environmentSession.sessionStateAtom(environmentId));
-  const session = AsyncResult.getOrElse(sessionResult, () => null);
-  const failed = sessionResult._tag === "Failure";
-  const [open, setOpen] = useState(false);
+  const insets = useSafeAreaInsets();
+  const presentation = useAtomValue(environmentPresentations.presentationAtom(environmentId));
+  const connected =
+    presentation?.entry.enabled === true && presentation.connection.phase === "connected";
+  const result = useAtomValue(environmentSession.sessionStateAtom(environmentId));
+  const session = AsyncResult.getOrElse(result, () => null);
+  const failed = AsyncResult.isFailure(result);
   return (
-    <>
-      <ListActionRow
-        icon={{ ios: "lock.shield", android: "lock" }}
-        label={gt`Your permissions`}
-        expanded={open}
-        onPress={() => setOpen((value) => !value)}
-      />
-      {open ? (
-        <View className="gap-2 pl-13 pr-4 pb-3">
-          {connected && !failed && !sessionResult.waiting && session?.authenticated ? (
-            <>
-              <Text textRole="footnote" className="text-foreground-muted">
-                {routeContext ? (
-                  <T>
-                    Applies to the route marked In use. Other routes may have different permissions
-                    and have not been checked.
-                  </T>
-                ) : (
-                  <T>These permissions apply to this client’s current connection.</T>
-                )}
-              </Text>
-              {AUTH_SCOPE_OPTIONS.map(({ scope, title }) => (
-                <Text key={scope} textRole="footnote" className="text-foreground">
-                  {sessionGrantsScope(session, scope)
-                    ? gt`${{ scope: messages(title) }}: Allowed`
-                    : gt`${{ scope: messages(title) }}: Not granted`}
-                </Text>
-              ))}
-            </>
-          ) : (
-            <Text textRole="footnote" className="text-foreground-muted">
-              {sessionPermissionsUnavailableMessage(
-                {
-                  connected,
-                  failed,
-                  rejected: !failed && !sessionResult.waiting && session?.authenticated === false,
-                },
-                messages,
-              )}
-            </Text>
-          )}
-        </View>
-      ) : null}
-    </>
+    <SettingsScreen title={gt`Your permissions`} subtitle={presentation?.entry.target.label}>
+      <ScreenScrollView
+        contentInsetAdjustmentBehavior="automatic"
+        showsVerticalScrollIndicator={false}
+        className="flex-1"
+        contentContainerClassName="gap-6 px-5 pt-4"
+        contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, 18) + 18 }}
+      >
+        {connected && !failed && !result.waiting && session?.authenticated ? (
+          <SettingsSection
+            separated
+            footer={gt`These permissions apply to this client’s current connection. Other routes may have different permissions and have not been checked.`}
+          >
+            {AUTH_SCOPE_OPTIONS.map(({ scope, title, description }) => (
+              <ListRowLayout
+                key={scope}
+                label={messages(title)}
+                description={messages(description)}
+                detail={sessionGrantsScope(session, scope) ? gt`Allowed` : gt`Not granted`}
+              />
+            ))}
+          </SettingsSection>
+        ) : (
+          <SettingsNote>
+            {sessionPermissionsUnavailableMessage(
+              {
+                connected,
+                failed,
+                rejected: !failed && !result.waiting && session?.authenticated === false,
+              },
+              messages,
+            )}
+          </SettingsNote>
+        )}
+      </ScreenScrollView>
+    </SettingsScreen>
   );
 }

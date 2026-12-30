@@ -11,12 +11,12 @@ export function useNextPromptSuggestion(input: {
   readonly threadId: ThreadId | null;
   readonly enabled: boolean;
   readonly latestRun: EnvironmentThreadShell["latestRun"];
-}): string | null {
+}) {
   const { environmentId, threadId, enabled, latestRun } = input;
   const { data } = useEnvironmentQuery(
     enabled && threadId !== null && latestRun
       ? orchestrationEnvironment.v2.promptSuggestion({ environmentId, input: { threadId } })
       : null,
   );
-  return offeredPromptSuggestion({ suggestion: data, latestRun })?.text ?? null;
+  return offeredPromptSuggestion({ suggestion: data, latestRun });
 }

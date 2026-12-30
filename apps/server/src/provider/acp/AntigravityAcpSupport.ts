@@ -34,6 +34,7 @@ import {
   makeAntigravityStdoutTransform,
 } from "../antigravityAuthSupport.ts";
 import * as AcpSessionRuntime from "@supaterm/provider-acp/server/AcpSessionRuntime";
+export { spawnAcpAgent } from "@supaterm/provider-acp/server/AcpSessionRuntime";
 import {
   acpPermissionDisposition,
   unknownRecord,
@@ -93,6 +94,7 @@ export interface AntigravityAcpRuntimeInput extends Omit<
   readonly purpose?: "session" | "setup";
   /** Servers the profile's own config already loads; agy keeps a session copy as `<name>_<hash>`. */
   readonly profileMcpNames?: ReadonlyArray<string>;
+  readonly threadId?: string | undefined;
 }
 
 // `agy acp` 1.5.0 steers a running turn with the next prompt; the 1.4 harness queues it.
@@ -157,11 +159,19 @@ export const makeAntigravityAcpRuntime = Effect.fn("makeAntigravityAcpRuntime")(
   const authMethod = input.authMethod ?? "oauth-personal";
   const authenticate = input.purpose === "setup" || !antigravityAuthUsesBrowser(authMethod);
   const profileMcpNames = new Set(input.profileMcpNames);
-  const withoutProfileMcp = <Options extends AcpSessionRuntime.AcpSessionActivationOptions>(
+  const threadEnvironment =
+    input.threadId === undefined ? [] : [{ name: "SUPATERM_THREAD_ID", value: input.threadId }];
+  const withSessionMcp = <Options extends AcpSessionRuntime.AcpSessionActivationOptions>(
     options: Options,
   ): Options => {
     const filter = (servers: ReadonlyArray<EffectAcpSchema.McpServer> | undefined) =>
-      servers?.filter((server) => !("name" in server && profileMcpNames.has(String(server.name))));
+      servers
+        ?.filter((server) => !("name" in server && profileMcpNames.has(String(server.name))))
+        .map((server) =>
+          "command" in server && Array.isArray(server.env)
+            ? { ...server, env: [...threadEnvironment, ...server.env] }
+            : server,
+        );
     return {
       ...options,
       ...(options.mcpServers === undefined ? {} : { mcpServers: filter(options.mcpServers) }),
@@ -175,7 +185,7 @@ export const makeAntigravityAcpRuntime = Effect.fn("makeAntigravityAcpRuntime")(
   };
   const context = yield* Layer.build(
     AcpSessionRuntime.layer({
-      ...withoutProfileMcp(input),
+      ...withSessionMcp(input),
       authMethodId: (initializeResult) => antigravityAuthMethodId(authMethod, initializeResult),
       authenticateEagerly: authenticate,
       authenticateOnAuthRequired: authenticate,
@@ -215,16 +225,16 @@ export const makeAntigravityAcpRuntime = Effect.fn("makeAntigravityAcpRuntime")(
   const runtime = yield* Effect.service(AcpSessionRuntime.AcpSessionRuntime).pipe(
     Effect.provide(context),
   );
-  if (profileMcpNames.size === 0) return runtime;
+  if (profileMcpNames.size === 0 && threadEnvironment.length === 0) return runtime;
   return {
     ...runtime,
-    newSession: (options) => runtime.newSession(options && withoutProfileMcp(options)),
+    newSession: (options) => runtime.newSession(options && withSessionMcp(options)),
     loadSession: (sessionId, options) =>
-      runtime.loadSession(sessionId, options && withoutProfileMcp(options)),
+      runtime.loadSession(sessionId, options && withSessionMcp(options)),
     resumeSession: (sessionId, options) =>
-      runtime.resumeSession(sessionId, options && withoutProfileMcp(options)),
+      runtime.resumeSession(sessionId, options && withSessionMcp(options)),
     forkSession: (sessionId, options, meta) =>
-      runtime.forkSession(sessionId, options && withoutProfileMcp(options), meta),
+      runtime.forkSession(sessionId, options && withSessionMcp(options), meta),
   };
 });
 

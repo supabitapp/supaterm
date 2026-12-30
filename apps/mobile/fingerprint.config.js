@@ -43,5 +43,10 @@ module.exports = {
       id: "supatermIroh",
       contents: require("./modules/supaterm-iroh/scripts/native.cjs").sourceHash(),
     },
+    {
+      type: "file",
+      filePath: "plugins/android-baseline-prof.txt",
+      reasons: ["androidBaselineProfile"],
+    },
   ],
 };

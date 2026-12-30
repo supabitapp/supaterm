@@ -103,6 +103,31 @@ export function focusedThreadPopout(): ThreadPopout | undefined {
     .popouts.find((popout) => popout.window.document.hasFocus());
 }
 
+let inputWindow: Window | null = typeof window === "undefined" ? null : window;
+const inputWindowListeners = new Set<() => void>();
+
+function trackInputWindow(view: Window): void {
+  const record = () => {
+    if (inputWindow === view) return;
+    inputWindow = view;
+    for (const listener of inputWindowListeners) listener();
+  };
+  for (const type of ["pointerdown", "keydown", "click", "contextmenu"]) {
+    view.addEventListener(type, record, { capture: true });
+  }
+}
+
+if (typeof window !== "undefined") trackInputWindow(window);
+
+export function onInputWindowChange(listener: () => void): () => void {
+  inputWindowListeners.add(listener);
+  return () => inputWindowListeners.delete(listener);
+}
+
+export function lastInputThreadPopout(): ThreadPopout | undefined {
+  return useThreadPopoutStore.getState().popouts.find((popout) => popout.window === inputWindow);
+}
+
 /**
  * The clipboard of the window the user is working in. A document can write to the clipboard only
  * while it has focus, and a click in a pop-out leaves this page's document without it.
@@ -282,6 +307,7 @@ export async function openThreadPopout(
     child.document.close();
     makeNodesWithThisDocument(child.document);
     trackPenPresses(child.document);
+    trackInputWindow(child);
     stopMirroringDocument = mirrorDocumentStyles(child.document);
     stopTrackingWindowButtons = trackWindowButtons(child.document, name);
     // A window closed while it gets ready never reports its styles as loaded.

@@ -104,6 +104,7 @@ describe("resolveAddressBarInput", () => {
     );
     expect(resolveAddressBarInput("alice@127.1")).toBe("http://alice@127.0.0.1/");
     expect(resolveAddressBarInput("alice@127.0.1")).toBe("http://alice@127.0.0.1/");
+    expect(resolveAddressBarInput("alice@10.1")).toBe("https://alice@10.0.0.1/");
     expect(resolveAddressBarInput("alice@10.0.1")).toBe("https://alice@10.0.0.1/");
     expect(resolveAddressBarInput("alice@192.168.1.5")).toBe("https://alice@192.168.1.5/");
   });
@@ -131,6 +132,10 @@ describe("resolveAddressBarInput", () => {
   it("searches for text that is not an address", () => {
     expect(resolveAddressBarInput("lodash@4.17.21")).toBe(
       "https://duckduckgo.com/?q=lodash%404.17.21",
+    );
+    expect(resolveAddressBarInput("react@19.0")).toBe("https://duckduckgo.com/?q=react%4019.0");
+    expect(resolveAddressBarInput("lodash@v4.17.21-beta")).toBe(
+      "https://duckduckgo.com/?q=lodash%40v4.17.21-beta",
     );
     expect(resolveAddressBarInput("esbuild@0.21.5")).toBe(
       "https://duckduckgo.com/?q=esbuild%400.21.5",

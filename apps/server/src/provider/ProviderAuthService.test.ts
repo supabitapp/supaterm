@@ -14,6 +14,8 @@ import type {
 import { ProviderDriverKind, ProviderInstanceId } from "@supaterm/contracts/providerInstance";
 import { ProviderSetupError, type ProviderAuthState } from "@supaterm/contracts/providerSetup";
 import type { ServerProvider } from "@supaterm/contracts/server";
+import * as HostProcess from "@supaterm/shared/HostProcess";
+import { WindowsShellEnvironment } from "@supaterm/shared/shell";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -450,6 +452,37 @@ describe("ProviderAuthService", () => {
       assert.deepStrictEqual(actions, []);
     }),
   );
+
+  it.effect("signs in with a CLI installed on Windows after launch", () => {
+    const env: NodeJS.ProcessEnv = { PATH: "C:\\Windows" };
+    const installed = "C:\\Users\\me\\AppData\\Local\\Programs\\glab";
+    return Effect.gen(function* () {
+      const { auth } = yield* makeStreamingController(owner);
+      let signInPath: string | undefined;
+      const { service } = yield* makeSubscriptionHarness(
+        makeInstance({
+          instanceId,
+          enabled: true,
+          auth: {
+            ...auth,
+            start: () =>
+              Effect.sync(() => {
+                signInPath = env.PATH;
+                return waitingAuthState;
+              }),
+          },
+        }),
+      );
+      yield* service.start({ instanceId }, owner);
+      assert.strictEqual(signInPath, `C:\\Windows;${installed}`);
+    }).pipe(
+      Effect.provideService(HostProcess.Platform, "win32"),
+      Effect.provideService(HostProcess.Environment, env),
+      Effect.provideService(WindowsShellEnvironment, () =>
+        Effect.succeed({ PATH: `C:\\Windows;${installed}` }),
+      ),
+    );
+  });
 
   it.effect("keeps sign-in state private and accepts the owner's redirect URL", () =>
     Effect.gen(function* () {

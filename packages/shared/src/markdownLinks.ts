@@ -1550,3 +1550,13 @@ export function absoluteFilePathMatches(
   }
   return paths;
 }
+
+const PIPE_TOUCHING_TEXT = /\|[^\s|:-]|[^\s|:-][:-]*\|/;
+
+export function mayHaveProseFilePath(markdown: string, windowsDrivePaths?: boolean): boolean {
+  return (
+    absoluteFilePathMatches(markdown, windowsDrivePaths, true).length > 0 ||
+    (PIPE_TOUCHING_TEXT.test(markdown) &&
+      absoluteFilePathMatches(markdown.replaceAll("|", " "), windowsDrivePaths, true).length > 0)
+  );
+}

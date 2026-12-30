@@ -1,4 +1,5 @@
 import {
+  type EnvironmentId,
   trimAsciiWhitespace,
   GitRefName,
   MessageId,
@@ -10,7 +11,10 @@ import {
   linkOriginIsFenced,
   type OrchestrationV2ThreadLaunchWorkspaceStrategy,
 } from "@supaterm/contracts/orchestrationV2";
-import { OrchestratorMcpFailure } from "@supaterm/contracts/orchestratorMcp";
+import {
+  OrchestratorMcpFailure,
+  orchestratorMcpOutsideLaunchNext,
+} from "@supaterm/contracts/orchestratorMcp";
 import type { Project as ProjectRecord } from "@supaterm/contracts/project";
 import type { ServerProvider } from "@supaterm/contracts/server";
 import { SUPATERM_PROJECT_FILE_NAME } from "@supaterm/contracts/supatermProjectFile";
@@ -211,7 +215,6 @@ const access = Effect.gen(function* () {
   return yield* Project.ProjectService;
 });
 
-/** Settings, not the project record, hold the default model and actions that new threads use. */
 const withSavedProjectSettings = Effect.gen(function* () {
   const settings = yield* ServerSettings.ServerSettingsService.pipe(
     Effect.flatMap((service) => service.getSettings),
@@ -224,6 +227,10 @@ const withSavedProjectSettings = Effect.gen(function* () {
       defaultModelSelection:
         resolved.sources.defaultModelSelection === "project"
           ? resolved.settings.defaultModelSelection
+          : null,
+      defaultThreadEnvMode:
+        resolved.sources.defaultThreadEnvMode === "project"
+          ? resolved.settings.defaultThreadEnvMode
           : null,
       scripts: savedProjectScripts(settings, project),
       autoPull: resolved.settings.defaultAutoPull,
@@ -256,6 +263,22 @@ const agentProjectRow = ({
   ...(pinnedAt == null ? {} : { pinnedAt }),
   ...(archivedAt == null ? {} : { archivedAt }),
 });
+
+const withOutsideNext = (
+  scope: McpInvocationContext.McpInvocationScope,
+  launched: Tool.Success<typeof ProjectToolkit.tools.supaterm_thread_launch>,
+  environmentId?: EnvironmentId,
+) =>
+  scope.thread !== undefined || scope.client?.linked === true || launched.runId === null
+    ? launched
+    : {
+        ...launched,
+        next: orchestratorMcpOutsideLaunchNext({
+          ...(environmentId === undefined ? {} : { environmentId }),
+          threadId: launched.threadId,
+          runId: launched.runId,
+        }),
+      };
 
 const launchesThread = McpToolAccess.startsThreads(
   (input: Tool.Parameters<typeof ProjectToolkit.tools.supaterm_thread_launch>) => input,
@@ -299,7 +322,8 @@ const launchesThread = McpToolAccess.startsThreads(
       if (attachments.some((attachment) => !Claims.attachmentIsPendingUpload(attachment)))
         return yield* new OrchestratorMcpFailure({
           code: "invalid_request",
-          message: "A new thread accepts only pending attachment uploads.",
+          message:
+            "A new thread accepts only pending attachment uploads. Upload each file with supaterm_attachment_prepare_upload and pass the returned id; ids from sent messages cannot be reused. No thread was created.",
         });
       if (
         input.scratch === true &&
@@ -704,14 +728,14 @@ const launchesThread = McpToolAccess.startsThreads(
           runId: run.id,
           link: link ?? null,
         });
-      return {
+      return withOutsideNext(scope, {
         threadId: thread.id,
         link,
         projectId: thread.projectId,
         modelSelection: thread.modelSelection,
         runId: run?.id ?? null,
         status: run?.status ?? null,
-      };
+      });
     }),
   // The launched thread carries the caller's link, if it has one.
   "stamped",
@@ -740,7 +764,7 @@ export const layer = McpToolAccess.toLayer(ProjectToolkit, {
           input.delegatedFrom !== undefined ||
           input.workflowRun !== undefined
         )
-          return launched;
+          return withOutsideNext(scope, launched, environmentId);
         // The machine there refuses while its Thread groups is off, and an older one has no such tool.
         yield* SpawnGroup.groupSpawnedThread(
           scope,

@@ -1,9 +1,11 @@
 import { useAtomValue } from "@effect/atom-react";
 import { scopeThreadRef } from "@supaterm/client-runtime/environment";
+import { guestLinkEnd, guestLinkStatus } from "@supaterm/client-runtime/shared-threads";
 import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
 import { Link } from "@tanstack/react-router";
-import { useGT } from "gt-react";
+import { useMessages } from "gt-react";
 
+import { useNowMinuteMs } from "~/hooks/useNowMinute";
 import { useEnvironmentQuery } from "~/state/query";
 import { serverEnvironment } from "~/state/server";
 import { textDirection } from "~/textDirection";
@@ -17,7 +19,8 @@ export function SharedThreadsSettings({
 }: {
   readonly environmentId: EnvironmentId;
 }) {
-  const gt = useGT();
+  const m = useMessages();
+  const nowMs = useNowMinuteMs();
   const searchableSetting = useSearchableSetting();
   const supported = useAtomValue(
     serverEnvironment.configValueAtom(environmentId),
@@ -32,7 +35,7 @@ export function SharedThreadsSettings({
       {error === null ? null : (
         <SettingsRow title={<span className="text-destructive">{error}</span>} />
       )}
-      {(error === null ? data?.shares : null)?.map(({ threadId, shareId, title }) => (
+      {(error === null ? data?.shares : null)?.map(({ threadId, shareId, title, expiresAt }) => (
         <SettingsRow
           key={threadId}
           title={
@@ -45,7 +48,9 @@ export function SharedThreadsSettings({
               {title}
             </Link>
           }
-          description={gt`Share link active`}
+          description={[guestLinkStatus(m), guestLinkEnd(environmentId, expiresAt, nowMs, m)]
+            .filter((part) => part !== null)
+            .join(" · ")}
           control={
             <StopSharingButton
               threadRef={scopeThreadRef(environmentId, threadId)}

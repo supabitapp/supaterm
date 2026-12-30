@@ -1,10 +1,15 @@
+import {
+  machineUnavailableReason,
+  serverUpdateSkipReason,
+  UPDATE_ON_THAT_MACHINE,
+  type UpdatableMachine,
+} from "@supaterm/client-runtime/update-servers";
 import { refusedUpdateReason, type ServerUpdateState } from "@supaterm/client-runtime/state/server";
 import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
 import type { ServerSelfUpdateCapability } from "@supaterm/contracts/environment";
 import type { DesktopUpdateChannel } from "@supaterm/contracts/ipc";
 import { PROVIDER_DISPLAY_NAMES } from "@supaterm/contracts/model";
 import type { ProviderDriverKind } from "@supaterm/contracts/providerInstance";
-import type { ServerConfig } from "@supaterm/contracts/server";
 import { cliReleaseChannelOf, desktopUpdateChannelOf } from "@supaterm/shared/cliRelease";
 import { compareSemverVersions } from "@supaterm/shared/semver";
 import { formatConjunctionList } from "@supaterm/client-runtime/list-format";
@@ -15,7 +20,6 @@ import {
   isServerUpdateChannelCompatible,
   resolveServerSelfUpdateCapability,
   resolveVersionMismatch,
-  serverUpdatePolicyDenial,
   supportsDesktopAppUpdate,
 } from "~/versionSkew";
 import {
@@ -25,22 +29,8 @@ import {
 import type { ServerUpdateOutcome, ServerUpdateTarget } from "../ServerUpdateAction";
 import { type MessageResolver } from "~/i18n/messages";
 
-export interface UpdateEverythingMachine {
-  readonly environmentId: EnvironmentId;
-  readonly label: string;
-  readonly serverConfig: {
-    readonly environment: ServerConfig["environment"];
-    readonly managedPolicy?: ServerConfig["managedPolicy"];
-    readonly refusedUpdates?: NonNullable<ServerConfig["refusedUpdates"]>;
-  } | null;
-  readonly connected: boolean;
-  /** Why the connection is down, when it says, in the active language. */
-  readonly connectionError?: string | null;
-  /** The saved connection is switched off in Settings, so it never connects. */
-  readonly turnedOff?: boolean;
+export interface UpdateEverythingMachine extends UpdatableMachine {
   readonly hostedByThisApp: boolean;
-  readonly canMaintain: boolean;
-  readonly updateState: ServerUpdateState;
 }
 
 export function collectRestartingMachines(
@@ -63,10 +53,6 @@ export interface SkippedMachine {
   readonly label: string;
   readonly reason: string;
 }
-
-// Desktop servers without the desktop control fd (older apps, WSL backends: wsl.exe cannot pass
-// fds) cannot be updated from here, and their desktop app is not necessarily the stale part.
-const UPDATE_ON_THAT_MACHINE = msg("update Supaterm on that machine");
 
 /** The registry can know a release this app's own check has not found yet. Only a newer release on
  * the app's track raises the version servers move to. */
@@ -106,29 +92,10 @@ export function collectServerUpdateTargets(
     }
     const skip = (reason: string) =>
       skipped.push({ environmentId: machine.environmentId, label: machine.label, reason });
-    const unavailable = unavailableReason(machine, resolve);
-    if (config === null || unavailable !== null) {
-      skip(unavailable ?? resolve(msg("not connected")));
-      continue;
-    }
+    const reason = serverUpdateSkipReason(machine, targetVersion, resolve);
     const selfUpdate = resolveServerSelfUpdateCapability(config);
-    const managedDenial = serverUpdatePolicyDenial(
-      config.managedPolicy,
-      selfUpdate,
-      targetVersion,
-      resolve,
-    );
-    if (managedDenial !== undefined) {
-      skip(managedDenial);
-      continue;
-    }
-    const desktopAppUpdate = supportsDesktopAppUpdate(config);
-    if (selfUpdate === null) {
-      skip(resolve(msg("needs a manual update")));
-      continue;
-    }
-    if (selfUpdate === "desktop-managed" && !desktopAppUpdate) {
-      skip(resolve(UPDATE_ON_THAT_MACHINE));
+    if (config === null || selfUpdate === null || reason !== null) {
+      skip(reason ?? resolve(msg("not connected")));
       continue;
     }
     const serverVersion = config.environment.serverVersion;
@@ -147,32 +114,11 @@ export function collectServerUpdateTargets(
       serverLabel: machine.label,
       selfUpdate,
       installation: config.environment.capabilities.serverInstallation,
-      desktopAppUpdate,
+      desktopAppUpdate: supportsDesktopAppUpdate(config),
       targetVersion,
     });
   }
   return { targets, skipped, hasRefusal };
-}
-
-function unavailableReason(
-  machine: UpdateEverythingMachine,
-  resolve: MessageResolver = mSource,
-): string | null {
-  if (machine.turnedOff === true) {
-    return resolve(
-      msg({ context: "why a server update was skipped: its saved connection is off" })`turned off`,
-    );
-  }
-  if (!machine.connected) return machine.connectionError ?? resolve(msg("not connected"));
-  if (machine.serverConfig === null)
-    return resolve(
-      msg({
-        context: "why a server update was skipped: its settings have not arrived yet",
-      })`still loading`,
-    );
-  if (!machine.canMaintain) return resolve(msg("no permission"));
-  if (machine.updateState.status === "running") return resolve(msg("already updating"));
-  return null;
 }
 
 /** The latest release on the track a fleet switches to, as npm reports it. */
@@ -293,14 +239,14 @@ export function collectChannelSwitchTargets(
       if (
         !("skip" in move) &&
         move.selfUpdate === "desktop-managed" &&
-        unavailableReason(machine, resolve) === null &&
+        machineUnavailableReason(machine, resolve) === null &&
         managedServerUpdateDenial(config.managedPolicy, release.version, resolve) === undefined
       ) {
         targets.push({ ...target(move.selfUpdate, serverVersion), trackOnly: true });
       }
       continue;
     }
-    const unavailable = unavailableReason(machine, resolve);
+    const unavailable = machineUnavailableReason(machine, resolve);
     if (config === null || serverVersion === undefined || unavailable !== null) {
       skip(unavailable ?? resolve(msg("not connected")));
       continue;

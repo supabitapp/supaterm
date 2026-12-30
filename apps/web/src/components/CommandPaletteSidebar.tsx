@@ -7,7 +7,7 @@ import { threadJumpCommandForIndex } from "../keybindings";
 import { ITEM_ICON_CLASS, type CommandPaletteActionItem } from "./CommandPalette.logic";
 import { sidebarJumpRow, type SidebarListItem } from "./Sidebar.logic";
 import { sidebarPickerSource } from "./sidebar/threadJumpTargets";
-import { draftPromptPreview } from "./sidebar/SidebarDraftRow";
+import { composerDraftPreview } from "~/lib/terminalContext";
 
 export function useSidebarPickerList(enabled: boolean) {
   return useSyncExternalStore(sidebarPickerSource.subscribe, () =>
@@ -50,7 +50,7 @@ export function useSidebarPickerGroups(
     let action: CommandPaletteActionItem;
     if (row.type === "draft") {
       const draft = getDraft(row.draftId);
-      const title = draft && draftPromptPreview(draft, messages);
+      const title = draft && composerDraftPreview(draft, messages);
       action = {
         kind: "action",
         value: row.key,

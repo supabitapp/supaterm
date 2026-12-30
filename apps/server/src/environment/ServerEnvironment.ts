@@ -260,6 +260,7 @@ const make = Effect.fn("ServerEnvironment.make")(function* <R>(
       ...(hostPlatform === "win32" ? {} : { localServerStop: true }),
       queuedRunStart: true,
       previewTunnelSetting: true,
+      previewOffscreenReport: true,
       threadLinksSetting: true,
       environmentName: true,
       projectOrganization: true,

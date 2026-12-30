@@ -323,7 +323,20 @@
     "./thread-jump-hints": "./src/threadJumpHints.ts",
     "./state/saved-drafts": "./src/state/savedDrafts.ts",
     "./state/triage-target": "./src/state/triageTarget.ts",
-    "./review-diff-reuse": "./src/reviewDiffReuse.ts"
+    "./review-diff-reuse": "./src/reviewDiffReuse.ts",
+    "./shared-threads": "./src/sharedThreads.ts",
+    "./whitespace-changes": "./src/whitespaceChanges.ts",
+    "./diff-colors": "./src/diffColors.ts",
+    "./keybinding-issues": "./src/keybindingIssues.ts",
+    "./environment-identity": "./src/environmentIdentity.ts",
+    "./update-servers": "./src/updateServers.ts",
+    "./refresh-providers": "./src/refreshProviders.ts",
+    "./environment-page": "./src/environmentPage.ts",
+    "./environment-editing": "./src/environmentEditing.ts",
+    "./link-form": "./src/linkForm.ts",
+    "./state/thread-links": "./src/state/threadLinks.ts",
+    "./change-request-routes": "./src/changeRequestRoutes.ts",
+    "./theme-editor": "./src/themeEditor.ts"
   },
   "scripts": {
     "test": "vp test run"
@@ -352,6 +365,7 @@
     "@tiptap/core": "^3.35.3",
     "@tiptap/pm": "^3.35.3",
     "@zip.js/zip.js": "2.25.0",
+    "diff": "8.0.3",
     "effect": "catalog:",
     "emoji-regex": "10.6.0",
     "entities": "9.0.0",

@@ -3,6 +3,7 @@ import {
   scopedThreadKey,
   scopeThreadRef,
 } from "@supaterm/client-runtime/environment";
+import { runAtomCommand } from "@supaterm/client-runtime/state/runtime";
 import type { EnvironmentId, ThreadId } from "@supaterm/contracts/baseSchemas";
 import type { DeviceServiceState } from "@supaterm/contracts/device";
 import type { ScopedThreadRef } from "@supaterm/contracts/environment";
@@ -13,6 +14,7 @@ import * as AsyncResult from "effect/reactivity/AsyncResult";
 import type * as Atom from "effect/reactivity/Atom";
 import type * as AtomRegistry from "effect/reactivity/AtomRegistry";
 
+import { rendersServerTabNatively } from "../../browser/previewRuntime";
 import { getClientSettings } from "../../hooks/useSettings";
 import {
   browserMiniPlayerSource,
@@ -38,7 +40,12 @@ import {
 import { RIGHT_PANEL_INLINE_LAYOUT_MEDIA_QUERY } from "../../rightPanelLayout";
 import { appAtomRegistry } from "../../rpc/atomRegistry";
 import { deviceEnvironment } from "../../state/device";
-import { readEnvironmentSupportsServerBrowser } from "../../state/entities";
+import {
+  readEnvironmentServerConfig,
+  readEnvironmentSupportsServerBrowser,
+} from "../../state/entities";
+import { previewEnvironment } from "../../state/preview";
+import { primaryEnvironmentIdAtom } from "../../state/primaryEnvironment";
 import { environmentSummaries } from "../../state/presentation";
 import { environmentServerConfigsAtom } from "../../state/server";
 
@@ -180,7 +187,47 @@ const currentRevealOptions = (): RevealOptions => ({
   sheetLayout: window.matchMedia(RIGHT_PANEL_INLINE_LAYOUT_MEDIA_QUERY).matches,
 });
 
-function followThread(threadKey: string, threadRef: ScopedThreadRef): () => void {
+type IsOffscreen = (host: ScopedThreadRef) => boolean;
+
+function reportOffscreenReveals(
+  threadRef: ScopedThreadRef,
+  revealed: ReadonlyArray<PreviewSessionSnapshot>,
+  state: ThreadPreviewState,
+  isOffscreen?: IsOffscreen,
+): void {
+  const { environmentId, threadId } = threadRef;
+  if (!readEnvironmentServerConfig(environmentId)?.environment.capabilities.previewOffscreenReport)
+    return;
+  for (const session of revealed) {
+    const { tabId, revealRequest } = session;
+    if (
+      !revealRequest?.force ||
+      state.desktopByTabId[tabId]?.pictureInPicture ||
+      !rendersServerTabNatively(
+        environmentId,
+        appAtomRegistry.get(primaryEnvironmentIdAtom),
+        session,
+      ) ||
+      !isOffscreen?.(threadRef)
+    )
+      continue;
+    void runAtomCommand(
+      appAtomRegistry,
+      previewEnvironment.reportStatus,
+      {
+        environmentId,
+        input: { threadId, tabId, offscreenRevealId: revealRequest.id },
+      },
+      { reportFailure: false },
+    );
+  }
+}
+
+function followThread(
+  threadKey: string,
+  threadRef: ScopedThreadRef,
+  isOffscreen?: IsOffscreen,
+): () => void {
   const atom = previewStateAtom(threadKey);
   let previous = appAtomRegistry.get(atom);
   return appAtomRegistry.subscribe(atom, (next) => {
@@ -188,7 +235,10 @@ function followThread(threadKey: string, threadRef: ScopedThreadRef): () => void
     previous = next;
     // Reveals run first so a revealed tab floats before it gains a panel tab.
     const revealed = freshlyRevealedServerTabs(before, next);
-    if (revealed.length > 0) revealServerTabs(threadRef, revealed, currentRevealOptions());
+    if (revealed.length > 0) {
+      revealServerTabs(threadRef, revealed, currentRevealOptions());
+      reportOffscreenReveals(threadRef, revealed, next, isOffscreen);
+    }
     if (
       before.sessions !== next.sessions ||
       before.listLoaded !== next.listLoaded ||
@@ -481,11 +531,12 @@ export function startEnvironmentDeviceWatches(deps: {
  * agent device access is enabled (or that currently float a device): an agent
  * in a background thread can open either.
  */
-export function startAgentOpenedPreviews(): () => void {
+export function startAgentOpenedPreviews(isOffscreen?: IsOffscreen): () => void {
   const followed = new Map<string, () => void>();
   const followNewThreads = (refs: ReadonlyMap<string, ScopedThreadRef>) => {
     for (const [threadKey, threadRef] of refs) {
-      if (!followed.has(threadKey)) followed.set(threadKey, followThread(threadKey, threadRef));
+      if (!followed.has(threadKey))
+        followed.set(threadKey, followThread(threadKey, threadRef, isOffscreen));
     }
   };
   const stopIndex = appAtomRegistry.subscribe(previewThreadRefsAtom, followNewThreads, {

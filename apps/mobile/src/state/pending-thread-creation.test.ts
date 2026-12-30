@@ -8,6 +8,7 @@ import {
 } from "@supaterm/contracts/baseSchemas";
 import { ComposerContextId } from "@supaterm/contracts/composerContext";
 import { ProviderInstanceId } from "@supaterm/contracts/providerInstance";
+import { threadKey as scopedThreadKey } from "@supaterm/client-runtime/state/entities";
 import { isThreadWorking } from "@supaterm/client-runtime/state/thread-inbox";
 import { describe, expect, it } from "vite-plus/test";
 
@@ -225,9 +226,16 @@ describe("pendingThreadCreationMessage", () => {
 });
 
 describe("withLaunchingThreads", () => {
+  it("does not restore a hidden thread while its creation is still in the outbox", () => {
+    const hiddenThreadKeys = new Set([scopedThreadKey(creation)]);
+    expect(withLaunchingThreads({ threads: [], launches: [creation], hiddenThreadKeys })).toEqual(
+      [],
+    );
+  });
+
   it("reads as working from Send until the thread's first run arrives", () => {
     const launch = (threads: Parameters<typeof withLaunchingThreads>[0]["threads"]) =>
-      withLaunchingThreads({ threads, launches: [creation] });
+      withLaunchingThreads({ threads, launches: [creation], hiddenThreadKeys: new Set() });
     // Before the shell arrives, and after the server commits the thread without its run.
     const created = { ...pendingThreadCreationShell(creation)!, title: "Server title" };
     for (const threads of [launch([]), launch([created])]) {

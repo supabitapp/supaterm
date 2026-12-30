@@ -16,6 +16,9 @@ describe("remote pairing form", () => {
   const pasted = updateRemotePairingHost(emptyRemotePairingForm, pairingUrl, "https://app.test");
 
   it("preserves identity and routes when submitting a pasted link", () => {
+    expect(updateRemotePairingCode(emptyRemotePairingForm, pairingUrl, "https://app.test")).toEqual(
+      pasted,
+    );
     expect(resolveRemotePairingTarget(resolveRemotePairingForm(pasted))).toMatchObject({
       environmentId: "paired-environment",
       routes: ["https://machine.ts.net/"],
@@ -25,7 +28,7 @@ describe("remote pairing form", () => {
 
   it("discards link metadata after editing either field", () => {
     const hostEdited = updateRemotePairingHost(pasted, "https://other.test", "https://app.test");
-    const codeEdited = updateRemotePairingCode(pasted, "new-code");
+    const codeEdited = updateRemotePairingCode(pasted, "new-code", "https://app.test");
     expect(resolveRemotePairingTarget(resolveRemotePairingForm(hostEdited))).toMatchObject({
       httpBaseUrl: "https://other.test/",
       credential: "code",

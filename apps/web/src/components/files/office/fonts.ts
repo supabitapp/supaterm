@@ -5,6 +5,7 @@ import {
   configureFontCdn,
   loadBundledFontBytes,
   resolveBundledFamilyFace,
+  resolveGlyphFallbackFace,
   resolveLastResortFace,
   resolveMetricCompatFace,
   resolveScriptFallbackFace,
@@ -30,7 +31,10 @@ export function wordFonts(): BundledFontProvider {
       Function.pipe(resolveMetricCompatFace(family, bold, italic), shippedFace, loader),
     resolveFamily: (family, bold, italic) =>
       Function.pipe(resolveBundledFamilyFace(family, bold, italic), shippedFace, loader),
-    resolveScriptFallback: (script, bold, italic) => loader(scriptFace(script, bold, italic)),
+    resolveScriptFallback: (script, bold, italic, family) =>
+      loader(scriptFace(script, bold, italic, family)),
+    resolveGlyphFallback: (family, bold, italic) =>
+      loader(shippedFace(resolveGlyphFallbackFace(family, bold, italic, "word"))),
     resolveLastResort: (family, bold, italic) => () =>
       loadFace(lastResortFace(family, bold, italic, "word")),
   };
@@ -76,8 +80,15 @@ function lastResortFace(
 }
 
 /** The face that covers a script the Latin faces lack, or undefined when the app ships none. */
-export function scriptFace(script: BundledFontScript, bold: boolean, italic: boolean) {
-  return shipped(script) ? resolveScriptFallbackFace(script, bold, italic) : undefined;
+export function scriptFace(
+  script: BundledFontScript,
+  bold: boolean,
+  italic: boolean,
+  family?: string,
+) {
+  return shipped(script)
+    ? shippedFace(resolveScriptFallbackFace(script, bold, italic, family))
+    : undefined;
 }
 
 /** The face Excel's cells draw a family with when it is missing: its metric-compatible or bundled face, if any. */

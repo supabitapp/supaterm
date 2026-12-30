@@ -36,6 +36,7 @@ export function SortableSidebarMarker(
     <li
       ref={setNodeRef}
       data-thread-selection-safe
+      onContextMenu={(event) => event.preventDefault()}
       data-sidebar-heading={props["data-sidebar-heading"]}
       data-testid={props["data-testid"]}
       className={cn("list-none", props.className)}

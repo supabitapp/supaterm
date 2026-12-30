@@ -72,12 +72,7 @@ import {
   type ThreadStatusLineModel,
 } from "./thread-context-divider";
 import { useVisibleSecondClock } from "./use-visible-second-clock";
-import {
-  ThreadHandoffDivider,
-  ThreadMovedDivider,
-  ThreadHandoffRow,
-  ThreadModelSwitchNote,
-} from "./thread-handoff-row";
+import { ThreadMovedDivider, ThreadHandoffRow, ThreadModelSwitchNote } from "./thread-handoff-row";
 import { GuestBubbleTint, GuestMessageName } from "./guestMessageStyle";
 import { LinkRequestCard } from "./LinkRequestCard";
 import { HandoffRequestCard } from "./HandoffRequestCard";
@@ -96,7 +91,6 @@ import { KeyboardAwareLegendList } from "@legendapp/list/keyboard";
 import { KeyboardController } from "react-native-keyboard-controller";
 import { useViewabilityAmount, type LegendListRef } from "@legendapp/list/react-native";
 import { scopeThreadRef } from "@supaterm/client-runtime/environment";
-import type { HandoffEndpoints } from "@supaterm/client-runtime/handoff";
 import {
   fileQuotePreview,
   isUndeliveredUserMessage,
@@ -121,7 +115,6 @@ import {
 import { encodeComposerContextFragment } from "@supaterm/shared/composerContextClipboard";
 import { threadChipOrigins } from "@supaterm/client-runtime/thread-web-links";
 import { parseThreadLinkHref } from "@supaterm/shared/threadLinks";
-import { useLinkedThreadLinkNames } from "../../state/peerLinks";
 import { PROMPT_LINK_MAX_PROMPT_LENGTH, sanitizeLinkedPrompt } from "@supaterm/shared/promptLinks";
 import { parseWorkflowRunHref } from "@supaterm/shared/workflowRunLinks";
 import {
@@ -421,9 +414,9 @@ import {
 import {
   resolveThreadLink,
   useEnvironmentPreviewTunnelOff,
-  useLiveThreadLinkLabels,
   useQuietThreadShellSelector,
 } from "../../state/entities";
+import { useLiveThreadLinkLabels } from "./useLiveThreadLinkLabels";
 import { useThreadChipIcons } from "./useThreadChipIcons";
 import { useThreadSelection } from "../../state/use-thread-selection";
 import { useEnvironmentConnection, useEnvironmentPresentation } from "../../state/presentation";
@@ -571,7 +564,6 @@ export interface ThreadFeedProps {
   readonly workspaceRoot?: string | null;
   readonly repositoryIdentity?: RepositoryIdentity | null;
   readonly feed: ReadonlyArray<ThreadFeedEntry>;
-  readonly pendingHandoff?: HandoffEndpoints | null;
   /** Thread states that close the feed: background work, then snooze or done. */
   readonly statusLines?: ReadonlyArray<ThreadStatusLineModel>;
   readonly footer?: ReactNode;
@@ -1743,7 +1735,6 @@ const AssistantMarkdownContent = memo(function AssistantMarkdownContent(props: {
 }) {
   const gt = useGT();
   const liveMarkdown = useLiveThreadLinkLabels(props.markdown, props.environmentId);
-  useLinkedThreadLinkNames(props.markdown, props.environmentId);
   const threadIcons = useThreadChipIcons(props.environmentId, liveMarkdown);
   const linkHandlers: MarkdownLinkHandlers = {
     ...useMessageLinkHandlers(props.markdown, props.linkHandlers, props.reply),
@@ -3427,7 +3418,6 @@ function UserMessageContent(props: UserMessageContentProps) {
   const openThreadLink = useOpenThreadLink(props.environmentId);
   const { selectedThread } = useThreadSelection();
   const liveText = useLiveThreadLinkLabels(props.text, props.environmentId);
-  useLinkedThreadLinkNames(props.text, props.environmentId);
   const threadIcons = useThreadChipIcons(props.environmentId, liveText, props.context?.records);
   const handlers = useMessageLinkHandlers(props.text, props.linkHandlers, props.reply);
   const displayLabel = (label: string, contextId: string) => {
@@ -5757,21 +5747,9 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
               </>
             }
             ListFooterComponent={
-              props.pendingHandoff ||
-              props.statusLines?.length ||
-              gapSeamsByRow.has(null) ||
-              props.footer ? (
+              props.statusLines?.length || gapSeamsByRow.has(null) || props.footer ? (
                 <>
                   {gapControls(null)}
-                  {props.pendingHandoff ? (
-                    <ThreadHandoffDivider
-                      environmentId={props.environmentId}
-                      endpoints={props.pendingHandoff}
-                      iconColor={iconSubtleColor}
-                      surfaceColor={screenColor}
-                      label={gt`Context handoff pending`}
-                    />
-                  ) : null}
                   {props.statusLines?.map((line) => (
                     <ThreadStatusLine key={line.key} line={line} iconColor={iconSubtleColor} />
                   ))}

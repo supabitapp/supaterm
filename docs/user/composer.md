@@ -148,7 +148,7 @@ Type `:skill-name` to use the same skill picker as a text expander on web, deskt
 - `/compact` reduces context usage when the provider supports it. Web and desktop also offer compaction from the context meter. To prepare a shorter context while the agent works, turn on **Background compaction** in **Settings → Labs** for the environment. Claude and Pi may use extra tokens to prepare a summary. Codex requires remote compaction v2 and picks up changes on the next turn. For automatic idle compaction on Claude, see [compact long conversations](./providers-claude.md#compact-long-conversations).
 - `/clear` starts a fresh provider session in the same thread. Earlier messages and diffs stay visible above a **New session** divider.
 - `/fork` forks the thread from its latest finished turn and opens the fork, like **Fork thread** in the thread details or command palette.
-- After adding or changing skills, plugins, or MCP servers, run **Restart agent session** from the command palette so your next message picks up the new config.
+- Codex picks up [MCP server changes](./tools.md#mcp-servers) from **Settings → Tools** on your next message once background work finishes. If a change to skills, plugins, or MCP servers hasn’t taken effect, run **Restart agent session** from the command palette.
 - Install Supaterm's optional `supaterm-advisor` and `supaterm-commitee` skills with **Install** in **Settings → Skills** (web and desktop) or **Settings → Threads** (mobile). They link into each provider's native skill folder on the selected environments; **Uninstall** removes them.
 
 ## Goals
@@ -186,9 +186,9 @@ When a preview asks for a file password, enter it and select **Unlock**. Supater
 
 Select an image or video attachment or link to preview it. Playback support depends on your browser or device.
 
-- **Web and desktop**: Right-click media to save it or copy its path or URL.
+- **Web and desktop**: Right-click media to save it or copy its path or URL. To copy a still image, pause the video on the frame you want, right-click it, and choose **Copy video frame**. Some video hosts block frame copying.
 - **Desktop**: Right-click media or any file link and choose **Copy file** to paste the file itself into Finder, Explorer, or another app. Supaterm downloads a file from a remote environment first. On Linux with Wayland, return to Supaterm if you switched away during the download; the copy finishes then.
-- **Mobile**: Long-press a thumbnail and choose **Save or share**.
+- **Mobile**: Long-press a thumbnail and choose **Save or share**. To copy a still image, pause the inline video and choose **Copy video frame** from the **…** menu below it, or use **File actions** in the file viewer. On iOS, exit the full-screen player first.
 
 File links point to the file on the environment's machine, so moving or deleting the original breaks the preview. Save a copy if you need to keep it.
 

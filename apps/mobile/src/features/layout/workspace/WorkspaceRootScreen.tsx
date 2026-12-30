@@ -7,7 +7,6 @@ import { WorkspaceSettingsList } from "../../settings/SettingsRouteScreen";
 import { useNavigation } from "@react-navigation/native";
 import { use, type ReactNode } from "react";
 import { View, useWindowDimensions } from "react-native";
-import { useKeyboardState } from "react-native-keyboard-controller";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { CompactBrandTitle } from "../../../components/CompactBrandTitle";
@@ -44,6 +43,7 @@ import {
 } from "./workspace-tabs-state";
 import { WorkspaceTabDock } from "./WorkspaceTabDock";
 import { useSidebarWorkspaceTabs, useSystemWorkspaceTabBar } from "./useSystemWorkspaceTabBar";
+import { usePageKeyboardHeight } from "../../keyboard/usePageKeyboardHeight";
 import { openSettings } from "../../settings/settings-navigation";
 import { msg, useGT, useMessages } from "gt-react-native";
 
@@ -104,7 +104,7 @@ function WorkspaceRootContent() {
       (nativeMetrics !== null && nativeMetrics.verticalBarEdge !== "none"));
   const width = columnMetrics?.width ?? windowWidth;
   const insets = useSafeAreaInsets();
-  const keyboardHeight = useKeyboardState((keyboard) => keyboard.height);
+  const keyboardHeight = usePageKeyboardHeight();
   const workspace = useWorkspaceTabs()!;
   const controls = useWorkspaceTabControls()!;
   const { state } = workspace;

@@ -62,16 +62,18 @@ function sheetScroll() {
 /** The scrolling body of a form in a Sheet: its ListSections, inset and spaced. */
 export function SheetFormScrollView({
   ref,
+  saving = false,
   children,
 }: {
   readonly ref?: Ref<SheetFormHandle>;
+  readonly saving?: boolean;
   readonly children: ReactNode;
 }) {
   const paddingBottom = useSheetContentBottomInset();
   const [scroll] = useState(sheetScroll);
   useImperativeHandle(ref, () => ({ scrollToSection: scroll.scrollToSection }), [scroll]);
   return (
-    <View className="flex-1">
+    <View className="flex-1" pointerEvents={saving ? "none" : "auto"}>
       <ScrollView
         ref={(next) => scroll.attach(next)}
         className="flex-1 bg-sheet-solid"

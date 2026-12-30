@@ -7,7 +7,6 @@ import {
   type MobileMonoFontId,
 } from "./fontFamilies";
 import {
-  DEFAULT_MOBILE_THEME_ID,
   mobileThemeSupportsAppearance,
   type MobileThemeAppearance,
   type MobileThemeId,
@@ -52,11 +51,10 @@ export function getMobileUniwindThemeName(
   themeId: MobileThemeId,
   appearance: MobileThemeAppearance,
 ): MobileUniwindThemeName {
-  return themeId === DEFAULT_MOBILE_THEME_ID ||
-    themeId === "material-you" ||
-    !mobileThemeSupportsAppearance(themeId, appearance)
-    ? appearance
-    : (`${themeId}-${appearance}` as MobileUniwindThemeName);
+  const builtIn = BUILT_IN_THEME_IDS.find((id) => id === themeId);
+  return builtIn !== undefined && mobileThemeSupportsAppearance(builtIn, appearance)
+    ? (`${builtIn}-${appearance}` as MobileUniwindThemeName)
+    : appearance;
 }
 
 export function createMobileThemeRuntimeOperations(

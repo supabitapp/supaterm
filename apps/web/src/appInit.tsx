@@ -1,11 +1,16 @@
 import { startReferenceDrag } from "./components/chat/referenceDrag";
-import { scopedThreadKey, scopeProjectRef } from "@supaterm/client-runtime/environment";
+import {
+  scopedThreadKey,
+  scopeProjectRef,
+  scopeThreadRef,
+} from "@supaterm/client-runtime/environment";
 import type { ScopedThreadRef } from "@supaterm/contracts/environment";
 import { createBrowserHistory, createHashHistory } from "@tanstack/react-router";
 import { scratchProjectDefaultLabel } from "@supaterm/client-runtime/state/scratch-project-title";
 import { getMessages, msg, onLocaleChange } from "gt-react";
 
 import { startElectronBrowserHost } from "./browser/ElectronBrowserHost";
+import { readShownThreadKeys } from "./chatPanes/shownThreads";
 import { startClientAppearance } from "./clientAppearance";
 import { startThreadOverlayRetention } from "./components/chat/threadOverlayRetention";
 import { startBrowserProfileReporting } from "./browser/BrowserProfileReporter";
@@ -16,7 +21,11 @@ import { startSshPasswordPromptQueue } from "./components/desktop/SshPasswordPro
 import { startKeybindingsUpdateToasts } from "./components/KeybindingsUpdateToast";
 import { startThreadNotifications } from "./components/ThreadNotificationCoordinator";
 import { startAgentOpenedPreviews } from "./components/preview/agentOpenedPreviews";
-import { startMainAppLocationTracking } from "./components/sidebar/mainAppLocation";
+import {
+  getAppModalReturnThreadTarget,
+  isAppModalPage,
+  startMainAppLocationTracking,
+} from "./components/sidebar/mainAppLocation";
 import { APP_DISPLAY_NAME, resolveWindowTitle } from "./branding";
 import { isElectron } from "./env";
 import { navigateHistory, skipEmbeddedPages } from "./navigationHistory";
@@ -71,6 +80,19 @@ function readOpenThreadRef(router: AppRouter): ScopedThreadRef | null {
       ? useComposerDraftStore.getState().getDraftSession(target.draftId)
       : null;
   return resolveActiveThreadRouteRef(target, draft);
+}
+
+function readMountedThreadRef(router: AppRouter): ScopedThreadRef | null {
+  const { matches } = router.state;
+  const target = matches.some((match) => isAppModalPage(match.pathname))
+    ? getAppModalReturnThreadTarget()
+    : resolveThreadRouteTarget(matches.at(-1)?.params ?? {});
+  if (target?.kind !== "draft") return target?.kind === "server" ? target.threadRef : null;
+  const drafts = useComposerDraftStore.getState();
+  const draft = drafts.getDraftSession(target.draftId);
+  return draft
+    ? (draft.promotedTo ?? scopeThreadRef(draft.environmentId, draft.threadId))
+    : drafts.getPromotedDraftRedirect(target.draftId);
 }
 
 /**
@@ -217,7 +239,7 @@ export function startAppServices(): AppRouter {
     void ensureClientSettingsHydrated().then(writeConnectionLabel, () => undefined);
   }
   void whenLocaleReady().then(() => startDocumentTitle(router));
-  startKeybindingsUpdateToasts();
+  startKeybindingsUpdateToasts(router);
   startThreadNotifications(appAtomRegistry, router);
   startHostEnvironmentLookup();
   startOfflineEnvironmentMemory();
@@ -226,7 +248,13 @@ export function startAppServices(): AppRouter {
   startBrowserChromeThemeSync(router);
   startDefaultThemeAdoption();
   startFollowingWorkspaceDefaults();
-  startAgentOpenedPreviews();
+  startAgentOpenedPreviews((host) => {
+    if (router.state.status !== "idle") return false;
+    const key = scopedThreadKey(host);
+    if (readShownThreadKeys(router).has(key)) return false;
+    const mounted = readMountedThreadRef(router);
+    return mounted === null || scopedThreadKey(mounted) !== key;
+  });
   if (isElectron) startElectronBrowserHost();
   startPreviewTitleRecording();
   startBrowserProfileReporting();

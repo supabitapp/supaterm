@@ -1,0 +1,184 @@
+import { useAtom, useAtomValue } from "@effect/atom-react";
+import type { EnvironmentPresentation } from "@supaterm/client-runtime/connection";
+import {
+  environmentDraftAtom,
+  iconPickerAnchor,
+  iconPickerAtom,
+  renamingAtom,
+} from "@supaterm/client-runtime/environment-editing";
+import { environmentPageLine } from "@supaterm/client-runtime/environment-page";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import { ENVIRONMENT_NAME_MAX_LENGTH } from "@supaterm/contracts/environment";
+import { resolveEnvironmentMachineKind } from "@supaterm/contracts/server";
+import { useGT, useMessages } from "gt-react-native";
+import { type RefObject, useRef } from "react";
+import { Keyboard, Pressable, View, type ViewInstance } from "react-native";
+
+import { EnvironmentMachineSymbol } from "../../components/EnvironmentMachineSymbol";
+import { SymbolView } from "../../components/ui/AppSymbol";
+import { AppText as Text, AppTextInput, PLAIN_INPUT_LINE_STYLE } from "../../components/ui/AppText";
+import { ROW_TONE_CLASS_NAMES } from "../../components/ui/ListRowLayout";
+import { useNowSecondMs } from "../../lib/clock";
+import { cn } from "../../lib/cn";
+import { appAtomRegistry } from "../../state/atom-registry";
+import type { useConnectionDiagnosis } from "../connection/ConnectionDiagnosisDetails";
+import { startRenaming, type useEnvironmentAccess } from "./environmentActions";
+
+interface HeaderProps {
+  readonly presentation: EnvironmentPresentation;
+  readonly access: ReturnType<typeof useEnvironmentAccess>;
+  readonly retryAt: ReturnType<typeof useConnectionDiagnosis>["state"]["retryAt"];
+  readonly saving: boolean;
+  readonly onSubmitName: () => void;
+  readonly pageRef: RefObject<ViewInstance | null>;
+}
+
+export function EnvironmentHeader(props: HeaderProps) {
+  return (
+    <View className="items-center gap-1 pt-2">
+      <MachineIcon {...props} />
+      <Name {...props} />
+      <StatusLine {...props} />
+    </View>
+  );
+}
+
+function MachineIcon({ presentation, access, pageRef }: HeaderProps) {
+  const gt = useGT();
+  const { entry, serverConfig } = presentation;
+  const { environmentId, label } = entry.target;
+  const picking = useAtomValue(iconPickerAtom(environmentId)) !== null;
+  const tile = useRef<ViewInstance>(null);
+  const press = () => {
+    Keyboard.dismiss();
+    const draft = environmentDraftAtom(environmentId, "name");
+    if (appAtomRegistry.get(draft) === label) appAtomRegistry.set(draft, null);
+    tile.current?.measureInWindow((x, y, width, height) => {
+      pageRef.current?.measureInWindow((pageX, pageY, pageWidth, pageHeight) => {
+        appAtomRegistry.set(
+          iconPickerAtom(environmentId),
+          iconPickerAnchor(
+            { x, y, width, height },
+            { x: pageX, y: pageY, width: pageWidth, height: pageHeight },
+          ),
+        );
+      });
+    });
+  };
+  return (
+    <Pressable
+      accessible={access.canChangeIcon}
+      accessibilityRole="button"
+      accessibilityLabel={gt`Change icon`}
+      disabled={!access.canChangeIcon}
+      onPress={press}
+      className="h-[78px] w-20 items-center active:opacity-70"
+    >
+      <View
+        ref={tile}
+        collapsable={false}
+        className={cn(
+          "size-[72px] items-center justify-center rounded-[18px] border-continuous",
+          picking ? "bg-icon-tile" : "bg-grouped-card",
+          !entry.enabled && "opacity-50",
+        )}
+      >
+        <EnvironmentMachineSymbol
+          kind={resolveEnvironmentMachineKind(serverConfig)}
+          size={34}
+          tintColorClassName="accent-foreground"
+        />
+      </View>
+      {access.canRename || access.canChangeIcon ? (
+        <View className="absolute bottom-0 right-0 size-[26px] items-center justify-center rounded-full bg-icon-tile">
+          <SymbolView
+            name="pencil"
+            size={13}
+            tintColorClassName="accent-foreground"
+            type="monochrome"
+          />
+        </View>
+      ) : null}
+    </Pressable>
+  );
+}
+
+const NAME_CLASS_NAME = "text-center text-2xl font-supaterm-bold text-foreground";
+
+function Name({ presentation, access, saving, onSubmitName }: HeaderProps) {
+  const gt = useGT();
+  const { environmentId, label } = presentation.entry.target;
+  const renaming = useAtomValue(renamingAtom(environmentId)) && access.canRename;
+  return (
+    <View className="self-stretch">
+      <Pressable
+        accessible={!renaming}
+        accessibilityRole={access.canRename ? "button" : "header"}
+        accessibilityLabel={access.canRename ? gt`Rename ${{ environment: label }}` : label}
+        disabled={renaming || !access.canRename}
+        onPress={() => startRenaming(environmentId)}
+        className="mx-4 min-h-[48px] justify-center px-3 active:opacity-70"
+      >
+        <Text
+          className={cn(NAME_CLASS_NAME, renaming && "opacity-0")}
+          style={PLAIN_INPUT_LINE_STYLE}
+          numberOfLines={1}
+        >
+          {label}
+        </Text>
+      </Pressable>
+      {renaming ? (
+        <NameField environmentId={environmentId} saving={saving} onSubmit={onSubmitName} />
+      ) : null}
+    </View>
+  );
+}
+
+function NameField(props: {
+  readonly environmentId: EnvironmentId;
+  readonly saving: boolean;
+  readonly onSubmit: () => void;
+}) {
+  const gt = useGT();
+  const [name, setName] = useAtom(environmentDraftAtom(props.environmentId, "name"));
+  return (
+    <AppTextInput
+      autoFocus
+      accessibilityLabel={gt`Name`}
+      value={name ?? ""}
+      placeholder={gt`Machine name`}
+      maxLength={ENVIRONMENT_NAME_MAX_LENGTH}
+      editable={!props.saving}
+      returnKeyType="done"
+      onChangeText={setName}
+      onSubmitEditing={props.onSubmit}
+      className={cn(
+        NAME_CLASS_NAME,
+        "absolute inset-y-0 left-4 right-4 min-h-0 rounded-[14px] border-0 bg-grouped-card px-3 py-0",
+      )}
+      style={PLAIN_INPUT_LINE_STYLE}
+    />
+  );
+}
+
+function StatusLine({ presentation, access, retryAt }: HeaderProps) {
+  const m = useMessages();
+  const { entry } = presentation;
+  const waiting = entry.enabled && !access.connected && retryAt !== null;
+  const nowMs = useNowSecondMs(waiting);
+  const line = environmentPageLine(
+    presentation,
+    access.route,
+    waiting ? Math.ceil((retryAt - nowMs) / 1000) : null,
+    m,
+  );
+  return (
+    <Text
+      textRole="footnote"
+      numberOfLines={1}
+      className={cn("max-w-full text-center", ROW_TONE_CLASS_NAMES[line.tone])}
+    >
+      {line.text}
+    </Text>
+  );
+}

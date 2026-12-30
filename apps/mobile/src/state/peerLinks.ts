@@ -1,5 +1,3 @@
-import { useFocusEffect } from "@react-navigation/native";
-import { AppState } from "react-native";
 import { RegistryContext, useAtomValue } from "@effect/atom-react";
 import {
   linkableMachines,
@@ -8,13 +6,9 @@ import {
   supportsLinkedThreadReads,
   supportsPeerLinks,
 } from "@supaterm/client-runtime/link-request";
-import {
-  createPeerLinkEnvironmentAtoms,
-  peerLinkListState,
-} from "@supaterm/client-runtime/state/peerLinks";
+import { createPeerLinkEnvironmentAtoms } from "@supaterm/client-runtime/state/peerLinks";
 import { AuthAccessReadScope } from "@supaterm/contracts/auth";
 import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
-import { hasThreadLinks, threadLinkRefs } from "@supaterm/shared/threadLinks";
 import * as Atom from "effect/reactivity/Atom";
 import { useContext, useEffect, useEffectEvent, useMemo } from "react";
 
@@ -31,46 +25,24 @@ import { environmentSession, sessionHasScope } from "./session";
 
 export const peerLinkEnvironment = createPeerLinkEnvironmentAtoms(connectionAtomRuntime);
 
-const linkListsAtom = Atom.make((get) => {
-  const presentationById = get(environmentPresentations.presentationsAtom);
-  const actionLabels = get(environmentActionLabelsAtom);
-  const labels = new Map<EnvironmentId, string>();
-  const hosts = [...presentationById].flatMap(([environmentId, host]) => {
-    const label = actionLabels.get(environmentId) ?? host.entry.target.label;
-    labels.set(environmentId, label);
-    if (host.connection.phase !== "connected" || !supportsPeerLinks(host.serverConfig)) return [];
-    const session = get(environmentSession.sessionStateAtom(environmentId));
-    const list = sessionHasScope(session, AuthAccessReadScope)
-      ? peerLinkEnvironment.list({ environmentId, input: {} })
-      : undefined;
-    return [
-      {
-        source: { environmentId, label, serverConfig: host.serverConfig },
-        canLink: get(peerLinkEnvironment.link.permissionAtom(environmentId)),
-        list,
-        outgoing: peerLinkListState(session, list && get(list)),
-      },
-    ];
+export const linkSourcesAtom = Atom.make((get) => {
+  const environments = get(environmentPresentations.presentationsAtom);
+  if (environments.size < 2) return [];
+  const labels = get(environmentActionLabelsAtom);
+  return [...environments].flatMap(([environmentId, host]) => {
+    if (
+      host.connection.phase !== "connected" ||
+      !supportsPeerLinks(host.serverConfig) ||
+      !sessionHasScope(
+        get(environmentSession.sessionStateAtom(environmentId)),
+        AuthAccessReadScope,
+      ) ||
+      !get(peerLinkEnvironment.linkInBatch.permissionAtom(environmentId))
+    )
+      return [];
+    return [{ environmentId, label: labels.get(environmentId) ?? host.entry.target.label }];
   });
-  return { hosts, labels };
-}).pipe(Atom.withLabel("mobile-peer-links:lists"));
-
-export function usePeerLinkLists() {
-  const registry = useContext(RegistryContext);
-  useFocusEffect(() => {
-    const refresh = () => {
-      for (const { list } of registry.get(linkListsAtom).hosts) {
-        if (list && !registry.get(list).waiting) registry.refresh(list);
-      }
-    };
-    refresh();
-    const subscription = AppState.addEventListener("change", (state) => {
-      if (state === "active") refresh();
-    });
-    return () => subscription.remove();
-  });
-  return useAtomValue(linkListsAtom);
-}
+}).pipe(Atom.withLabel("mobile-peer-links:sources"));
 
 type PeerLinkSupport = "none" | "list" | "names";
 
@@ -108,7 +80,7 @@ const EMPTY_CONNECTED_IDS_ATOM = Atom.make<ReadonlyArray<EnvironmentId>>([]).pip
 );
 const EMPTY_LINKED_ENVIRONMENTS: ReadonlyMap<EnvironmentId, string> = new Map();
 
-function useOfferedLinks(environmentId: EnvironmentId | null) {
+export function useOfferedLinks(environmentId: EnvironmentId | null) {
   const support = useAtomValue(
     environmentId === null ? NO_PEER_LINK_SUPPORT_ATOM : peerLinkSupportAtom(environmentId),
   );
@@ -205,15 +177,6 @@ export function useLinkedEnvironmentNameReader(environmentId: EnvironmentId | nu
               .get(environmentIdentitiesAtom)
               .find((identity) => identity.environmentId === target)?.label ?? null,
         });
-}
-
-/** Rereads `environmentId`'s link names when a message links a thread on a machine they lack. */
-export function useLinkedThreadLinkNames(markdown: string, environmentId: EnvironmentId) {
-  const linksThreads = hasThreadLinks(markdown);
-  useLinkedEnvironments(
-    linksThreads ? environmentId : null,
-    linksThreads ? threadLinkRefs(markdown, environmentId).map((ref) => ref.environmentId) : [],
-  );
 }
 
 /** Whether this app can read threads on the machines `environmentId` links to, through it. */

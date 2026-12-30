@@ -26,7 +26,8 @@ import { useAtomValue } from "@effect/atom-react";
 import { clampFileAttachmentUploadBytes } from "@supaterm/client-runtime/state/attachments";
 import { pastedTextDisposition, replaceTextSelection } from "@supaterm/client-runtime/text-paste";
 import { AuthOrchestrationOperateScope } from "@supaterm/contracts/auth";
-import type { EnvironmentId, MessageId } from "@supaterm/contracts/baseSchemas";
+import type { EnvironmentId, MessageId, RunId } from "@supaterm/contracts/baseSchemas";
+import type { OrchestrationV2PromptSuggestion } from "@supaterm/contracts/orchestrationV2";
 import {
   PROVIDER_SEND_TURN_MAX_ATTACHMENTS,
   PROVIDER_SEND_TURN_MAX_INPUT_CHARS,
@@ -182,6 +183,7 @@ function collapsedEditorInset(text: ScaledTextRole): number {
 }
 
 const EXPANDED_VERTICAL_PADDING = 40;
+const EDITOR_VERTICAL_PADDING = 4;
 export const COMPOSER_EXPANDED_CHROME =
   EDITOR_MIN_HEIGHT + composerDictationToolbarHeight(false) + EXPANDED_VERTICAL_PADDING;
 
@@ -189,7 +191,7 @@ export interface ThreadComposerProps {
   readonly canOperateThread: boolean;
   readonly placeholder: string;
   /** The predicted next prompt, shown as the placeholder; the trailing action fills it in. */
-  readonly suggestedPrompt?: string | null;
+  readonly suggestedPrompt?: OrchestrationV2PromptSuggestion;
   readonly contentMaxWidth?: number;
   readonly commandMenuMaxHeight: DerivedValue<number>;
   readonly commandMenuRoom: number;
@@ -393,7 +395,12 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
   const [resumingQueue, setResumingQueue] = useState(false);
   const showResumeAction =
     !hasContent && !showStopAction && queuedEdit === null && onResumeQueue !== null;
-  const suggestedPrompt = props.suggestedPrompt ?? null;
+  const suggestedPrompt = props.suggestedPrompt?.text ?? null;
+  const expandedEditorWidth = useRef(0);
+  const [measuredSuggestion, setMeasuredSuggestion] = useState<{
+    runId: RunId;
+    height: number;
+  } | null>(null);
   const showSuggestionAction = !hasContent && queuedEdit === null && suggestedPrompt !== null;
   const offersSuggestedPrompt =
     draftMessage.length === 0 && queuedEdit === null && suggestedPrompt !== null;
@@ -707,6 +714,13 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
       attachmentBlockReason === null &&
       stripAttachments.every(isComposerImageAttachment),
   });
+  const minEditorHeight =
+    measuredSuggestion && measuredSuggestion.runId === props.suggestedPrompt?.runId && !queuedEdit
+      ? Math.min(
+          editorMaxHeight,
+          Math.max(EDITOR_MIN_HEIGHT, measuredSuggestion.height + 2 * EDITOR_VERTICAL_PADDING),
+        )
+      : EDITOR_MIN_HEIGHT;
   const visibleThumbnails =
     attachmentLayout === "inline"
       ? stripAttachments.slice(0, 3)
@@ -1162,6 +1176,16 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
             <Animated.View
               className={isExpanded ? "min-w-0 flex-1" : "min-w-0 flex-1 px-[4px]"}
               layout={COMPOSER_LAYOUT_TRANSITION}
+              onLayout={
+                isExpanded && suggestedPrompt !== null
+                  ? ({ nativeEvent: { layout } }) => {
+                      if (!offersSuggestedPrompt && expandedEditorWidth.current !== layout.width) {
+                        setMeasuredSuggestion(null);
+                      }
+                      expandedEditorWidth.current = layout.width;
+                    }
+                  : undefined
+              }
             >
               <ComposerEditor
                 hidden={props.hidden}
@@ -1279,6 +1303,18 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
                   }
                   insertPaste();
                 }}
+                onContentSizeChange={
+                  isExpanded && offersSuggestedPrompt
+                    ? ({ height }) => {
+                        if (
+                          props.suggestedPrompt &&
+                          !getComposerDraftSnapshot(composerDraftKey).text
+                        ) {
+                          setMeasuredSuggestion({ runId: props.suggestedPrompt.runId, height });
+                        }
+                      }
+                    : undefined
+                }
                 placeholder={props.placeholder}
                 placeholderHint={isExpanded && offersSuggestedPrompt ? gt`Space to use` : undefined}
                 onFocus={handleFocus}
@@ -1310,9 +1346,9 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
                     ? {
                         minHeight: isVoiceInputPresented
                           ? DICTATION_EDITOR_HEIGHT
-                          : EDITOR_MIN_HEIGHT,
+                          : minEditorHeight,
                         maxHeight: editorMaxHeight,
-                        paddingVertical: isVoiceInputPresented ? 0 : 4,
+                        paddingVertical: isVoiceInputPresented ? 0 : EDITOR_VERTICAL_PADDING,
                       }
                     : {
                         // Large text sizes need room for one full line plus the iOS inset.

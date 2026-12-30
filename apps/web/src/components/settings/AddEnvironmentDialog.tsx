@@ -362,8 +362,11 @@ export function AddEnvironmentDialog({
       void handleAddSavedBackend();
     }
   };
-  const handleSavedBackendHostChange = (value: string) => {
-    const form = updateRemotePairingHost(savedBackendForm, value, window.location.origin);
+  const handlePairingChange = (field: "host" | "pairingCode", value: string) => {
+    const form =
+      field === "host"
+        ? updateRemotePairingHost(savedBackendForm, value, window.location.origin)
+        : updateRemotePairingCode(savedBackendForm, value, window.location.origin);
     if (form.pairingUrl && relayName(form.host)) {
       invitation.setValue(form);
       changeMode("pair");
@@ -394,7 +397,7 @@ export function AddEnvironmentDialog({
             dir="ltr"
             value={savedBackendForm.host}
             onKeyDown={handleEnter}
-            onChange={(event) => handleSavedBackendHostChange(event.target.value)}
+            onChange={(event) => handlePairingChange("host", event.target.value)}
             placeholder="http://192.168.1.100:7007"
             disabled={isAddingSavedBackend}
             spellCheck={false}
@@ -408,10 +411,7 @@ export function AddEnvironmentDialog({
             data-broadcast-field
             value={savedBackendForm.pairingCode}
             onKeyDown={handleEnter}
-            onChange={(event) => {
-              const value = event.target.value;
-              setSavedBackendForm((form) => updateRemotePairingCode(form, value));
-            }}
+            onChange={(event) => handlePairingChange("pairingCode", event.target.value)}
             placeholder={gt`PAIRCODE`}
             disabled={isAddingSavedBackend}
             spellCheck={false}

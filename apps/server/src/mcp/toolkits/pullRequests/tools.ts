@@ -217,7 +217,7 @@ export const CHILD_PULL_REQUEST_REPORT_NEXT =
 
 /** Small models link despite the standing instructions, but act on what a call just returned. */
 export const OPENED_PULL_REQUEST_NEXT =
-  "Supaterm linked this PR to the thread, so do not call link_pull_request. If the user wants this thread open after merges, make both calls before merging: unlink_pull_request, then supaterm_thread_organize reopen. If they want no PR links, call unlink_pull_request.";
+  "Already linked. Use unlink_pull_request only if the user wants no links. To keep the thread open, pass markDone:false on pull_request_merge.";
 
 export const LinkPullRequestResult = Schema.Struct({
   ...PullRequestIdentity,
@@ -245,7 +245,7 @@ export type LinkPullRequestsResult = typeof LinkPullRequestsResult.Type;
 
 /** A PR opened from a CLI never shows OPENED_PULL_REQUEST_NEXT. */
 export const UNLINKED_PULL_REQUEST_NEXT =
-  "Do not link it again. Its merge can still mark this thread done: if the user wants the thread open, call supaterm_thread_organize reopen before merging.";
+  "Do not relink. A branch merge can still mark this thread done. To keep it open, pass markDone:false on pull_request_merge.";
 
 export const UnlinkPullRequestResult = Schema.Struct({
   host: Schema.String,
@@ -378,8 +378,7 @@ const UnlinkPullRequestTool = Tool.make("unlink_pull_request", {
   .annotate(Tool.OpenWorld, false);
 
 const UnlinkPullRequestsTool = Tool.make("unlink_pull_requests", {
-  description:
-    "Unlink a thread's PRs whose last known state is in `states`. Use it instead of one `unlink_pull_request` per PR. PRs with no known state stay linked.",
+  description: "Bulk unlink PRs by last known state. Unknown states stay linked.",
   parameters: Schema.Struct({
     environmentId: OrchestratorMcpEnvironmentTarget,
     threadId: Schema.optional(ThreadId.annotate({ description: "Thread. Default: this thread." })),
@@ -549,6 +548,8 @@ const ReadComment = Schema.Struct({
   editedAt: Schema.optional(Schema.String),
 });
 
+const { unreported: _unreported, ...checkRunFields } = PullRequestCheck.fields;
+
 export const ReadPullRequestResult = Schema.Struct({
   ...PullRequestIdentity,
   title: Schema.String,
@@ -577,9 +578,7 @@ export const ReadPullRequestResult = Schema.Struct({
   }),
   body: Schema.optional(Schema.String),
   checkRuns: Schema.optional(
-    Schema.Array(
-      Schema.Struct({ ...PullRequestCheck.fields, description: Schema.optional(Schema.String) }),
-    ),
+    Schema.Array(Schema.Struct({ ...checkRunFields, description: Schema.optional(Schema.String) })),
   ),
   passedAndSkippedRunsCursor: Schema.optional(Schema.String).annotate({
     description: "Set when checkRuns leaves out passed, skipped and neutral runs. Lists every run.",
@@ -882,11 +881,12 @@ const ReviewPullRequestTool = Tool.make("pull_request_review", {
 
 const MergePullRequestTool = Tool.make("pull_request_merge", {
   description:
-    "Merge a PR. Refuses if the head moved from expectedHeadSha (headSha in pull_request_read).",
+    "Merge a PR. Copy expectedHeadSha from pull_request_read headSha. Set markDone false for work left, questions or a keep-open request, true when done.",
   parameters: Schema.Struct({
     ...ThreadPullRequestInput.fields,
     expectedHeadSha: TrimmedNonEmptyString,
     method: Schema.optional(PullRequestMergeMethod),
+    markDone: Schema.optional(Schema.Boolean),
     auto: Schema.optional(
       Schema.Boolean.annotate({
         description: "Merge when required checks pass. GitLab: a push cancels.",
@@ -894,7 +894,7 @@ const MergePullRequestTool = Tool.make("pull_request_merge", {
     ),
     stack: Schema.optional(
       Schema.Boolean.annotate({
-        description: "Merge this PR and every open stack layer below it at once.",
+        description: "Include all open layers below this PR.",
       }),
     ),
   }),

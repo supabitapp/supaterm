@@ -11,6 +11,8 @@ import * as Scope from "effect/Scope";
 import * as Semaphore from "effect/Semaphore";
 import * as Stream from "effect/Stream";
 
+import { type StreamingTextSource, streamingTextSource } from "./streamingText.ts";
+
 export class LiveStreamBufferError extends Schema.TaggedError<LiveStreamBufferError>()(
   "LiveStreamBufferError",
   { message: Schema.String },
@@ -61,6 +63,19 @@ export function jsonStringBytes(value: string): number {
   return JSON_STRING_ESCAPE.test(value) || !value.isWellFormed()
     ? Buffer.byteLength(JSON.stringify(value))
     : 2 + Buffer.byteLength(value);
+}
+
+function appendedJsonStringBytes(source: StreamingTextSource, text: string): number {
+  const start = source.sizedLength;
+  if (text.length < start) return jsonStringBytes(text);
+  if (text.length > start) {
+    const before = start === 0 ? 0 : text.charCodeAt(start - 1);
+    const after = text.charCodeAt(start);
+    const splitPair = before >= 0xd800 && before <= 0xdbff && after >= 0xdc00 && after <= 0xdfff;
+    source.sizedBytes += jsonStringBytes(text.slice(start)) - 2 - (splitPair ? 8 : 0);
+    source.sizedLength = text.length;
+  }
+  return source.sizedBytes;
 }
 
 const MAX_ESTIMATE_DEPTH = 32;
@@ -127,7 +142,12 @@ export function estimateJsonBytes(value: unknown, depth = 0, cacheNested = false
         }
         if (!first) total += 1;
         first = false;
-        total += jsonStringBytes(key) + 1 + estimateJsonBytes(entry, depth + 1, cacheNested);
+        total += jsonStringBytes(key) + 1;
+        const source = key === "text" ? streamingTextSource(value) : undefined;
+        total +=
+          source !== undefined && typeof entry === "string"
+            ? appendedJsonStringBytes(source, entry)
+            : estimateJsonBytes(entry, depth + 1, cacheNested);
       }
       if (shouldCache) serializedSizes.set(value, total);
       return total;

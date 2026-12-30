@@ -414,11 +414,16 @@ it.effect.each([
 
 it.effect("ends an open guest stream when the link expires", () =>
   Effect.gen(function* () {
-    const { guestShares, token } = yield* shareThread;
+    const { orchestrator, guestShares, token } = yield* shareThread;
+    const expiresAt = DateTime.formatIso(DateTime.add(yield* DateTime.now, { hours: 24 }));
+    assert.deepEqual(yield* orchestrator.listActiveGuestShares(), [
+      { threadId, title: "Review me", shareId: GuestShareId.make(token.split(".")[0]!), expiresAt },
+    ]);
     const collecting = yield* Stream.runCollect(yield* guestShares.stream(token)).pipe(
       Effect.forkChild,
     );
     yield* TestClock.adjust("25 hours");
+    assert.deepEqual(yield* orchestrator.listActiveGuestShares(), []);
     const received = Array.from(yield* Fiber.join(collecting));
     assert.equal(received.at(-1)?.type, "ended");
   }).pipe(Effect.provide(layerTest)),
@@ -634,6 +639,7 @@ const remoteSubagent = (nodeId: string, runId: RunId, now: DateTime.Utc) => ({
   providerThreadId: null,
   childThreadId: null,
   remoteChild,
+  openQuestionRequestIds: [RuntimeRequestId.make("request:PRIVATE-openQuestion")],
   remoteLaunch: {
     environmentId: EnvironmentId.make("environment:PRIVATE-remoteLaunch"),
     label: "PRIVATE-remoteLaunch",
@@ -761,6 +767,7 @@ it.effect("names no other thread, machine or host file in anything a guest reads
               type: "thread.metadata-updated",
               payload: {
                 ...thread,
+                markDoneOnMerge: { "example.test/PRIVATE-owner/repo#1": false },
                 launchedFrom: reference("launchedFrom"),
                 movedSubagentBranches: [GitRefName.make("PRIVATE-branch")],
                 opens,
@@ -812,6 +819,7 @@ it.effect("names no other thread, machine or host file in anything a guest reads
               runId,
               payload: {
                 ...run,
+                restartNoteRead: true,
                 workspacePreparation: {
                   type: "worktree",
                   baseRef: "main",
@@ -932,6 +940,7 @@ it.effect("names no other thread, machine or host file in anything a guest reads
     }
     assert.include(received, '"cwd":"workspace"');
     const read = `${received}${inherited}${JSON.stringify(details)}${JSON.stringify(Array.from(output))}`;
+    assert.notInclude(read, "restartNoteRead");
     assert.deepEqual([...new Set(read.match(/PRIVATE-\w+/g) ?? [])], []);
   }).pipe(Effect.provide(layerTest)),
 );

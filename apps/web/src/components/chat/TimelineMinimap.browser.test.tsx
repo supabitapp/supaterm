@@ -1,3 +1,4 @@
+import { EnvironmentId } from "@supaterm/contracts/baseSchemas";
 import { expect, it } from "vite-plus/test";
 
 import { render } from "../../../test/render";
@@ -13,6 +14,7 @@ const items = ["First prompt", "Second prompt", "Third prompt"].map((userText, r
 it("previews the active turn without re-rendering in a loop", async () => {
   await using screen = await render(
     <TimelineMinimap
+      environmentId={EnvironmentId.make("environment:test")}
       onMarksRegroup={() => {}}
       gutter={56}
       position={createTimelineMinimapPosition()}

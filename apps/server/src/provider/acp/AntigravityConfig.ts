@@ -1,4 +1,5 @@
 import type { OrchestrationV2ProviderCapabilities } from "@supaterm/contracts/orchestrationV2";
+import type { AntigravityAuthMethod } from "@supaterm/contracts/settings";
 import { AcpProviderCapabilities } from "@supaterm/provider-acp/server/capabilities";
 import type { AcpSessionModeState } from "@supaterm/provider-acp/server/sessionConfig";
 import type * as EffectAcpSchema from "effect-acp/compat";
@@ -30,6 +31,28 @@ export const OPEN_MODEL_ACCESS_RELEASE = [1, 5, 1] as const;
 export const antigravityServesSupaterm = (version: string) => {
   const parsed = parseAntigravityVersion(version);
   return parsed === undefined || compareAntigravityVersions(parsed, OPEN_MODEL_ACCESS_RELEASE) >= 0;
+};
+
+const SHARED_PROCESS_RELEASE = [1, 6, 1] as const;
+const SWITCHED_OFF = ["0", "false", "no", "off"];
+
+export const antigravitySharesProcess = (input: {
+  readonly platform: NodeJS.Platform;
+  readonly authMethod: AntigravityAuthMethod;
+  readonly version: string | null;
+  readonly environment: NodeJS.ProcessEnv;
+  readonly mcpServers: ReadonlyArray<EffectAcpSchema.McpServer>;
+}) => {
+  const parsed = parseAntigravityVersion(input.version);
+  const setting = input.environment.SUPATERM_ANTIGRAVITY_SHARED_PROCESS?.trim().toLowerCase();
+  return (
+    !SWITCHED_OFF.includes(setting ?? "") &&
+    input.platform !== "win32" &&
+    input.authMethod !== "agent-platform" &&
+    !input.mcpServers.some((server) => "command" in server) &&
+    parsed !== undefined &&
+    compareAntigravityVersions(parsed, SHARED_PROCESS_RELEASE) >= 0
+  );
 };
 
 export function antigravitySessionMode(

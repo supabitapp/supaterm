@@ -1,4 +1,4 @@
-import { Platform, View } from "react-native";
+import { Platform, type PressableProps, View } from "react-native";
 
 import { useResolveClassNames } from "uniwind";
 import { SymbolView } from "./AppSymbol";
@@ -8,18 +8,27 @@ import {
   ListRowLayout,
   type ListRowContentProps,
 } from "./ListRowLayout";
+import { HELD_ROW_PRESS } from "./HoldDragRow";
 import { RowPressable } from "./RowPressable";
 import { SelectionMark } from "./SelectionMark";
 
 export function ListRow(
-  props: ListRowContentProps & {
-    readonly accessibilityLabel?: string;
-    readonly onPress: () => void;
-    readonly tone?: "default" | "danger";
-    /** Marks the row as the chosen option while it still navigates. */
-    readonly selected?: boolean;
-    readonly accessory?: "disclosure" | "menu";
-  },
+  props: ListRowContentProps &
+    Pick<
+      PressableProps,
+      | "onLongPress"
+      | "onTouchStart"
+      | "android_disableSound"
+      | "accessibilityActions"
+      | "onAccessibilityAction"
+    > & {
+      readonly held?: boolean;
+      readonly accessibilityLabel?: string;
+      readonly onPress: () => void;
+      readonly tone?: "default" | "danger";
+      readonly selected?: boolean;
+      readonly accessory?: "disclosure" | "menu";
+    },
 ) {
   const rippleStyle = useResolveClassNames(LIST_ROW_RIPPLE_CLASS_NAME);
   return (
@@ -35,6 +44,12 @@ export function ListRow(
       }}
       disabled={props.disabled}
       onPress={props.onPress}
+      onLongPress={props.onLongPress}
+      onTouchStart={props.onTouchStart}
+      android_disableSound={props.android_disableSound}
+      accessibilityActions={props.accessibilityActions}
+      onAccessibilityAction={props.onAccessibilityAction}
+      {...(props.held ? HELD_ROW_PRESS : {})}
       android_ripple={{ color: rippleStyle.backgroundColor }}
       unstable_pressDelay={Platform.OS === "android" ? 50 : undefined}
       className={`bg-grouped-card ${LIST_ROW_PRESSED_CLASS_NAME}`}

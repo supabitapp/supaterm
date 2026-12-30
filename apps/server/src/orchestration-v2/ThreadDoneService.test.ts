@@ -240,6 +240,36 @@ describe("resolveAutoMarkDoneAt", () => {
     };
     expect(ThreadDoneService.resolveAutoMarkDoneAt(input)).toBeNull();
 
+    const upper = {
+      ...link,
+      number: 43,
+      url: "https://example.test/owner/repository/pull/43",
+      snapshot: {
+        ...link.snapshot!,
+        baseBranch: "feature",
+        headBranch: "follow-up",
+        mergedAt: DateTime.formatIso(at(-500)),
+      },
+    };
+    const optedOut = {
+      ...thread,
+      pullRequests: [link, upper],
+      markDoneOnMerge: { "example.test/owner/repository#42": false },
+    };
+    expect(ThreadDoneService.resolveAutoMarkDoneAt({ ...input, thread: optedOut })).toBeNull();
+
+    const requested = { ...thread, markDoneOnMerge: { "example.test/owner/repository#42": true } };
+    expect(ThreadDoneService.resolveAutoMarkDoneAt({ ...input, thread: requested })).toEqual(
+      thread.latestRunCompletedAt,
+    );
+    expect(
+      ThreadDoneService.resolveAutoMarkDoneAt({
+        ...input,
+        thread: requested,
+        autoMarkDoneOnMerge: false,
+      }),
+    ).toBeNull();
+
     const review = { ...link, reviewTarget: true };
     const worktree = {
       ...thread,

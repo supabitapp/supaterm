@@ -70,6 +70,7 @@ const clientLaunchHarness = (input: {
   readonly awaitFirstCheck?: Effect.Effect<Option.Option<ReadonlyArray<ServerProvider>>>;
   /** Where Settings saves a project's model; the legacy project field stays null. */
   readonly overrideModel?: ModelSelection;
+  readonly overrideThreadEnvMode?: "local" | "worktree";
   /** The environment's default model, for a project without its own, turned off in the model list. */
   readonly hiddenEnvironmentModel?: ModelSelection;
   readonly defaultAutoPull?: boolean;
@@ -126,12 +127,19 @@ const clientLaunchHarness = (input: {
       ...(input.defaultThreadEnvMode === undefined
         ? {}
         : { defaultThreadEnvMode: input.defaultThreadEnvMode }),
-      ...(input.overrideModel === undefined
+      ...(input.overrideModel === undefined && input.overrideThreadEnvMode === undefined
         ? {}
         : {
             projectSettingsFolded: true,
             projectSettingsOverrides: {
-              [projectId]: { defaultModelSelection: input.overrideModel },
+              [projectId]: {
+                ...(input.overrideModel === undefined
+                  ? {}
+                  : { defaultModelSelection: input.overrideModel }),
+                ...(input.overrideThreadEnvMode === undefined
+                  ? {}
+                  : { defaultThreadEnvMode: input.overrideThreadEnvMode }),
+              },
             },
           }),
     },
@@ -216,12 +224,38 @@ const clientLaunchHarness = (input: {
           const launchedThreadId = launch.threadId ?? ThreadId.make("thread:launched");
           return Effect.succeed({
             threadId: launchedThreadId,
-            projection: idleThreadProjection({
-              ...liveThreadShell(launchedThreadId, { runtimeMode: launch.runtimeMode }),
-              projectId: launch.projectId,
-              title: launch.title,
-              modelSelection: launch.modelSelection ?? modelSelection,
-            }),
+            projection: {
+              ...idleThreadProjection({
+                ...liveThreadShell(launchedThreadId, {
+                  runtimeMode: launch.runtimeMode,
+                }),
+                projectId: launch.projectId,
+                title: launch.title,
+                modelSelection: launch.modelSelection ?? modelSelection,
+              }),
+              runs:
+                launch.initialMessage === undefined
+                  ? []
+                  : [
+                      {
+                        id: RunId.make(`run:${launchedThreadId}`),
+                        threadId: launchedThreadId,
+                        ordinal: 1,
+                        providerInstanceId: modelSelection.instanceId,
+                        modelSelection: launch.modelSelection ?? modelSelection,
+                        providerThreadId: null,
+                        userMessageId: launch.initialMessage.messageId!,
+                        rootNodeId: null,
+                        activeAttemptId: null,
+                        status: "starting",
+                        requestedAt: DateTime.makeUnsafe(0),
+                        startedAt: null,
+                        completedAt: null,
+                        checkpointId: null,
+                        contextHandoffId: null,
+                      },
+                    ],
+            },
             resumed: false,
           });
         },
@@ -561,6 +595,39 @@ it.effect("launches a review only with PR access and a recognized URL", () =>
   ),
 );
 
+it.effect("a launch refusing a sent attachment says how to prepare a fresh upload", () =>
+  Effect.scoped(
+    Effect.gen(function* () {
+      const launched: Array<ThreadLaunch.ThreadLaunchInput> = [];
+      const { projectId, modelSelection, call } = yield* clientLaunchHarness({
+        runtimeModeCeiling: "full-access",
+        launched,
+      });
+      const result = yield* call("supaterm_thread_launch", {
+        projectId,
+        modelSelection,
+        title: "Reuse",
+        message: "Look at this",
+        attachments: [
+          {
+            type: "image",
+            id: "thread-source-c4d0134a-3f9e-4384-bcc1-74a09c5eadc7",
+            name: "shot.png",
+            mimeType: "image/png",
+            sizeBytes: 68,
+          },
+        ],
+      });
+
+      expect(launched).toHaveLength(0);
+      expect(result.at(-1)?.result).toMatchObject({
+        code: "invalid_request",
+        message: expect.stringContaining("supaterm_attachment_prepare_upload"),
+      });
+    }),
+  ),
+);
+
 it.effect(
   "a first review launch checks the repository's server path before enrichment finishes",
   () =>
@@ -615,9 +682,16 @@ it.effect("a worker launched by a thread starts with that thread's tool override
           toolOverrides,
         },
       });
-      yield* call("supaterm_thread_launch", { projectId, title: "Worker", modelSelection });
+      const result = yield* call("supaterm_thread_launch", {
+        projectId,
+        title: "Worker",
+        modelSelection,
+        message: "Fix the bug",
+      });
 
       expect(launched[0]?.toolOverrides).toEqual(toolOverrides);
+      expect(result.at(-1)?.result).toMatchObject({ runId: expect.any(String) });
+      expect(result.at(-1)?.result).not.toHaveProperty("next");
     }),
   ),
 );
@@ -886,8 +960,11 @@ it.effect("a launch retried with the same clientRequestId replays the first one"
           ...(clientRequestId === undefined ? {} : { clientRequestId }),
         });
 
-      yield* launch("fix-1");
-      yield* launch("fix-1");
+      const first = (yield* launch("fix-1")).at(-1)?.result;
+      const retried = (yield* launch("fix-1")).at(-1)?.result;
+      const { threadId, runId, next } = first as Record<string, string>;
+      expect(next).toContain(JSON.stringify({ threadId, runId, untilDelegatedWorkSettled: true }));
+      expect(retried).toEqual(first);
       yield* launch("fix-2");
       yield* launch(undefined);
       yield* launch(undefined);
@@ -899,6 +976,11 @@ it.effect("a launch retried with the same clientRequestId replays the first one"
       expect(ids[2]).not.toEqual(ids[0]);
       // Without a key every launch is new.
       expect(ids[3]).not.toEqual(ids[4]);
+
+      const idle = (yield* call("supaterm_thread_launch", { title: "Idle", projectId })).at(
+        -1,
+      )?.result;
+      expect(idle).not.toHaveProperty("next");
     }),
   ),
 );
@@ -1291,18 +1373,24 @@ it.effect("an agent cannot delete the built-in scratch project, even with force"
   ),
 );
 
-it.effect("a project read reports the automatic pull that Settings applies", () =>
+it.effect("a project read reports the workspace and automatic pull saved in Settings", () =>
   Effect.scoped(
     Effect.gen(function* () {
       const { projectId, call } = yield* clientLaunchHarness({
         runtimeModeCeiling: "full-access",
+        defaultThreadEnvMode: "local",
+        overrideThreadEnvMode: "worktree",
         defaultAutoPull: true,
         launched: [],
       });
 
       const result = yield* call("supaterm_project_read", { projectId });
 
-      expect(result.at(-1)?.result).toMatchObject({ id: projectId, autoPull: true });
+      expect(result.at(-1)?.result).toMatchObject({
+        id: projectId,
+        defaultThreadEnvMode: "worktree",
+        autoPull: true,
+      });
     }),
   ),
 );

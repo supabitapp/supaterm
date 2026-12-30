@@ -3423,8 +3423,9 @@ function OpenCommandPaletteDialog(props: {
 
   function handleKeyDown(event: KeyboardEvent<HTMLInputElement>): void {
     const highlightedItemValue = highlight.getState().value;
-    if (event.key === "Enter" && isImeComposing(event)) {
-      // Confirming an IME candidate must not submit a path or select a row.
+    const composing = isImeComposing(event);
+    if (event.key === "Enter" && (event.repeat || composing)) {
+      if (!composing) event.preventDefault();
       (event as typeof event & { preventBaseUIHandler?: () => void }).preventBaseUIHandler?.();
       return;
     }
@@ -3556,12 +3557,6 @@ function OpenCommandPaletteDialog(props: {
       }
       return;
     }
-    if (event.shiftKey && (event.key === "Home" || event.key === "End")) {
-      // Base UI's list navigation would cancel these; they extend the text selection.
-      (event as typeof event & { preventBaseUIHandler?: () => void }).preventBaseUIHandler?.();
-      return;
-    }
-
     if (event.ctrlKey || event.shiftKey || event.altKey || event.metaKey) return;
 
     if (

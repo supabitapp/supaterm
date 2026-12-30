@@ -19,6 +19,10 @@ vi.mock("gt-react-native", async (importOriginal) => {
     "raw" in first ? mark(sourceGT as Tag)(first, ...values) : mark(sourceGT(first) as Tag);
   return { ...gt, useGT: () => markedGT };
 });
+vi.mock("expo-haptics", () => ({
+  ImpactFeedbackStyle: { Light: "light" },
+  impactAsync: vi.fn().mockResolvedValue(undefined),
+}));
 vi.mock("react-native", () => ({
   Platform: { OS: "ios" },
   Share: { share: vi.fn() },

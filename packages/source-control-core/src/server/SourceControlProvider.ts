@@ -137,6 +137,11 @@ export interface CreatedChangeRequest extends ChangeRequest {
   readonly intoDefaultBranch?: boolean;
 }
 
+export const BranchLookup = Context.Reference<object | null>(
+  "@supaterm/source-control-core/server/SourceControlProvider/BranchLookup",
+  { defaultValue: () => null },
+);
+
 export class SourceControlProvider extends Context.Service<
   SourceControlProvider,
   {

@@ -53,8 +53,8 @@ Click into a diff or a PR's Code tab and press `mod+f` to search every file in i
 
 Press `Cmd+P` on iPad or `Ctrl+P` on Android to switch threads. Add `Shift` to open the current thread’s files. Add `Option` on iPad or `Alt` on Android to pin or unpin the thread.
 
-- **iPad**: `Cmd+1`–`Cmd+9` open the first nine visible threads. Hold `Cmd` to see each thread's number; the numbers stay put until you let go, even if new activity reorders the list. `Cmd+K` opens the command palette (prefix with `>` for actions only); `Cmd+Shift+H` moves a new thread to the next machine. `Return` sends (`Shift+Return` for newline; `Cmd+Return` for the opposite follow-up). Change Return behavior in **Settings → Keyboard**.
-- **Android**: `Ctrl+K` opens the command palette. `Ctrl+1`–`Ctrl+9` open threads the same way, and holding `Ctrl` shows their numbers. Same composer Return behavior using `Ctrl` instead of `Cmd`. The on-screen keyboard's Return always inserts a newline.
+- **iPad**: `Cmd+1`–`Cmd+9` open the first nine visible threads. Hold `Cmd` to see each thread's number; the numbers stay put until you let go, even if new activity reorders the list. `Cmd+K` opens the command palette (prefix with `>` for actions only); `Cmd+Shift+H` moves a new thread to the next machine. `Cmd+Option+O` opens **Arrange threads**. `Return` sends (`Shift+Return` for newline; `Cmd+Return` for the opposite follow-up). Change Return behavior in **Settings → Keyboard**.
+- **Android**: `Ctrl+K` opens the command palette. `Ctrl+1`–`Ctrl+9` open threads the same way, and holding `Ctrl` shows their numbers. `Ctrl+Alt+O` opens **Arrange threads**. Same composer Return behavior using `Ctrl` instead of `Cmd`. The on-screen keyboard's Return always inserts a newline.
 
 ## Edit the configuration file
 
@@ -67,7 +67,7 @@ Keybindings are stored on the environment's machine at `~/.supaterm/userdata/key
 ]
 ```
 
-New default bindings are added on startup without overwriting customized commands. Invalid rules are ignored; an unparseable file falls back to defaults.
+New default bindings are added on startup without overwriting customized commands. Invalid rules are ignored and listed at the top of **Settings → Keybindings**, where you can see what is wrong and remove them. An unparseable file falls back to defaults.
 
 ### Rule shape and key syntax
 

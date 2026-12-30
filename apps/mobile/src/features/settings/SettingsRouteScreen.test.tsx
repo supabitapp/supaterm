@@ -90,6 +90,7 @@ it("lists its pages in the language the shipped catalog translates them to", asy
     "Projekte",
     "Versionskontrolle & Issues",
     "Worktrees",
+    "Diffs",
     "Wartung",
     "Info",
     "Archiv",

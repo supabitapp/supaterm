@@ -59,7 +59,7 @@ The connection is saved in the desktop app. Manage or remove it in **Settings �
 
 ## Name your environments
 
-Environments use their machine's name. To rename one on every device, open **Settings → Sharing & access**, select the machine, and choose **Rename…** from its menu. On mobile, edit **Name** in the environment's details. On the host, run `supaterm environment name "Big Box"` or set `"environmentName"` in its `userdata/settings.json`. Run `supaterm environment name --reset` to use the machine's name again.
+Environments use their machine's name. To rename one on every device, open **Settings → Sharing & access**, select the machine, and choose **Rename…** from its menu. On mobile, open the machine in **Settings → Environments** and tap its name to rename it or its icon to change the icon. On the host, run `supaterm environment name "Big Box"` or set `"environmentName"` in its `userdata/settings.json`. Run `supaterm environment name --reset` to use the machine's name again.
 
 ## Get thread notifications on your phone
 
@@ -81,7 +81,7 @@ After pairing through the Encrypted Relay, you don't need to add a route for eac
 
 A machine can also have separate LAN, Tailscale, public URL, or SSH routes. When it reconnects, Supaterm usually tries the route that worked last, then moves to a route higher in your list once that one is connected, so your session stays up while it switches. After you reorder the routes, or when an SSH route is above the last one, it follows your order from the start. The Encrypted Relay comes last by default. To let other devices discover a separate LAN route, enable **Network access** on the host.
 
-On web and desktop, open **Settings → Environments → Routes** on the machine to add, reorder, or remove routes. On mobile, open the machine under **Settings → Environments** and choose **Edit**. A route your client will not use is marked **Not used** with the reason. If you see **Sign-in refused**, pair that address again with **Add route**. **Permissions** (**Your permissions** on mobile) shows what the route in use can do.
+On web and desktop, open **Settings → Environments → Routes** on the machine to add, reorder, or remove routes. On mobile, open the machine under **Settings → Environments**. Hold a route to drag it, or tap it to see its address or remove it. A route your client will not use is marked **Not used** with the reason. If you see **Sign-in refused**, pair that address again with **Add route**. **Permissions** (**Your permissions** on mobile) shows what the route in use can do.
 
 ### Tailscale HTTPS
 
@@ -144,12 +144,12 @@ Agents on your computer can start threads on the server and keep working after y
 
 If you connect over SSH, with limited access, or through `supaterm app connection add`, [link the machines manually](#link-machines-manually) to give agents access.
 
-Open **Settings → Environments → Linked environments** to see where your agents can work. To change or revoke access, open the destination's **Permissions**. Reconnecting or adding a route keeps the same permissions.
+On web and desktop, open **Settings → Environments → Linked environments** to see where your agents can work. To change or revoke access, open the destination's **Permissions**. On mobile, open the source machine under **Settings → Environments**, choose **Linked environments**, and tap the destination. Choose **Link again** to change access or **Forget** to revoke it. Reconnecting or adding a route keeps the same permissions.
 
 ### Link machines manually
 
 - On **web and desktop**, go to **Settings → Environments → Linked environments → Link**. Choose where the agents run, where they can work, and how much access they get. Select **Also link back** for access in both directions. To link several computers at once, choose **Link several…**. In **Map**, drag from one computer's **+** to another.
-- On **mobile**, go to **Settings → Environments** and tap **Link** beside **Linked environments**. Choose the computer running the agents, select one or more destinations, then pick an access level. For two-way access, repeat with the computers reversed.
+- On **mobile**, go to **Settings → Environments → Link several environments**. Choose the computer running the agents, select one or more destinations, then pick an access level. For two-way access, repeat with the computers reversed.
 - In a **terminal**, run `supaterm environment link <address> --pairing-code <code> --access <mode>`. For multiple destinations, use `--from <file>` with one `<address> <pairing-code>` per line. Add `--relay-url <relay-url>` for each self-hosted relay the destination uses.
 
 If you need a pairing code, get it from the destination. On older versions, turn on **Labs → Linked environments** on both computers first. Links expire after 30 days without use.
@@ -174,7 +174,7 @@ Choose **Continue on another machine** from an idle thread's menu or the command
 
 On a full-access link, check **Always allow moves to** before choosing **Move** to let agents on the source machine move threads to that destination without asking again. Supaterm still asks when it needs you to choose a machine or project. The move waits for the current turn to finish. Send a message before it starts to keep the thread here.
 
-To change this permission, open **Settings → Environments** and expand the destination’s **Permissions**. On mobile, or if the destination has no Permissions row, use **Linked environments** on the same page. Linking the machines again resets the permission.
+To change this permission, open **Settings → Environments** and expand the destination’s **Permissions**. If the destination has no Permissions row, use **Linked environments**. On mobile, open the source machine, choose **Linked environments**, tap the destination, and change **Automatic thread moves**. Linking the machines again resets the permission.
 
 When both machines are up to date, review comments, terminal excerpts and page annotations move with the thread.
 

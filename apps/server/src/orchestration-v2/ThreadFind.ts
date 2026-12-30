@@ -68,13 +68,14 @@ type CompletedScans = Map<
     documents: readonly FindDocument[];
   }
 >;
-// Segments may retain slices of their source text, so the budget includes both.
+type CachedFindRow = FindRow | RenderedDocument;
+
 interface RenderedSnapshot {
   current:
     | {
         key: string;
         sequence: number;
-        documents: readonly RenderedDocument[];
+        rows: readonly CachedFindRow[];
       }
     | undefined;
 }
@@ -153,6 +154,31 @@ function countSegments(segments: readonly string[], query: string) {
 }
 
 const LARGE_TEXT_CAPACITY = 32;
+const RENDERED_SNAPSHOT_MAX_ROWS = 8192;
+const RENDERED_SNAPSHOT_MAX_CHARS = 2_097_152;
+
+function cacheRenderedRows(
+  rows: readonly (FindPayload | RenderedDocument)[],
+  rendered: readonly RenderedDocument[],
+): readonly CachedFindRow[] | undefined {
+  if (rows.length > RENDERED_SNAPSHOT_MAX_ROWS) return undefined;
+  let charsLeft = RENDERED_SNAPSHOT_MAX_CHARS;
+  const kept: CachedFindRow[] = [];
+  for (const [index, doc] of rendered.entries()) {
+    const size = doc.sourceLength + doc.segments.reduce((sum, text) => sum + text.length, 0);
+    if (size <= charsLeft) {
+      charsLeft -= size;
+      kept.push(doc);
+      continue;
+    }
+    const row = rows[index]!;
+    if (!("payload" in row) || row.textKind !== null || row.type === "user_input_request")
+      return undefined;
+    const { position, visibility, sourceThreadId, sourceItemId } = row;
+    kept.push({ position, visibility, sourceThreadId, sourceItemId });
+  }
+  return kept;
+}
 
 /** Source characters counted in already rendered messages before other work gets a turn. */
 const RENDERED_SCAN_BATCH_LENGTH = 65_536;
@@ -376,6 +402,13 @@ export const makeThreadFind = Effect.fn("makeThreadFind")(function* (
           });
     });
   });
+  const loadAll = Effect.fnUntraced(function* (threadId: ThreadId, rows: readonly FindRow[]) {
+    const loaded: FindPayload[] = [];
+    for (let start = 0; start < rows.length; start += 128) {
+      loaded.push(...(yield* load(threadId, rows.slice(start, start + 128))));
+    }
+    return loaded;
+  });
 
   const parse = (key: TextKey) =>
     Effect.zipWith(windowsDrivePaths, loadThreadFindText, (drivePaths, threadFindText) =>
@@ -453,8 +486,18 @@ export const makeThreadFind = Effect.fn("makeThreadFind")(function* (
         ...(noneSelectedLabel === undefined ? {} : { noneSelectedLabel }),
       });
       const rendered = renderedSnapshot.current;
-      if (rendered?.key === documentKey && rendered.sequence === sequence)
-        return { rendered: rendered.documents, cwd, sequence, cacheKey, documentKey };
+      if (rendered?.key === documentKey && rendered.sequence === sequence) {
+        const missing = rendered.rows.filter((row) => !("segments" in row));
+        const loaded = yield* loadAll(threadId, missing);
+        let index = 0;
+        return {
+          cachedRows: rendered.rows.map((row) => ("segments" in row ? row : loaded[index++]!)),
+          cwd,
+          sequence,
+          cacheKey,
+          documentKey,
+        };
+      }
       const index = yield* readIndex(threadId);
       const sourceThreadIds = [...new Set([threadId, ...index.map((row) => row.sourceThreadId)])];
       // Only fetch output for likely visuals. The full payload can include the entire HTML source.
@@ -488,14 +531,7 @@ export const makeThreadFind = Effect.fn("makeThreadFind")(function* (
         .filter((row) =>
           ["user_message", "assistant_message", "user_input_request"].includes(row.item.type),
         );
-      const loadAll = Effect.fnUntraced(function* (rows: readonly FindRow[]) {
-        const loaded: FindPayload[] = [];
-        for (let start = 0; start < rows.length; start += 128) {
-          loaded.push(...(yield* load(threadId, rows.slice(start, start + 128))));
-        }
-        return loaded;
-      });
-      const payloads = yield* loadAll(candidates);
+      const payloads = yield* loadAll(threadId, candidates);
       const emptyReplyRunIds = new Set<OrchestrationV2TurnItem["runId"]>();
       const beforeDirective = new Set<number>();
       for (const row of payloads) {
@@ -504,6 +540,7 @@ export const makeThreadFind = Effect.fn("makeThreadFind")(function* (
         if (row.textKind === "directive") beforeDirective.add(row.position - 1);
       }
       const toolPayloads = yield* loadAll(
+        threadId,
         index
           .map((row, position) => ({ ...row, position }))
           .filter(
@@ -633,7 +670,7 @@ export const makeThreadFind = Effect.fn("makeThreadFind")(function* (
           }
           uncached.sort((a, b) => a.position - b.position);
         }
-        const rows = data.rendered ?? uncached;
+        const rows = data.cachedRows ?? uncached;
         const documents = new Map<number, FindDocument & RenderedDocument>();
         // Large bodies this scan resolved; the first LARGE_TEXT_CAPACITY are the ones it holds in
         // the LRU. Caching more would evict one the next keystroke's scan needs first, so every
@@ -694,15 +731,11 @@ export const makeThreadFind = Effect.fn("makeThreadFind")(function* (
         const finish = Effect.gen(function* () {
           for (const row of rows) yield* count(row);
           const ordered = rows.map((row) => documents.get(row.position)!);
-          renderedSnapshot.current =
-            ordered.length <= 8192 &&
-            ordered.reduce(
-              (size, doc) =>
-                size + doc.sourceLength + doc.segments.reduce((sum, text) => sum + text.length, 0),
-              0,
-            ) <= 2_097_152
-              ? { key: documentKey, sequence, documents: ordered }
-              : undefined;
+          if (data.cachedRows === undefined) {
+            const kept = cacheRenderedRows(rows, ordered);
+            renderedSnapshot.current =
+              kept === undefined ? undefined : { key: documentKey, sequence, rows: kept };
+          }
           scans.delete(cacheKey);
           scans.set(cacheKey, {
             sequence,

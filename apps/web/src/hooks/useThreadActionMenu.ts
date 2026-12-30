@@ -65,7 +65,7 @@ import {
   threadRuntimeCanArchive,
 } from "@supaterm/client-runtime/state/models";
 import { useCopyToClipboard } from "./useCopyToClipboard";
-import { useNewThreadHandler } from "./useHandleNewThread";
+import { type NewThreadHandler, useNewThreadHandler } from "./useHandleNewThread";
 import { useClientSettings } from "./useSettings";
 import { canTurnThreadIntoProject, useThreadActions } from "./useThreadActions";
 import { msg, type M, useMessages } from "gt-react";
@@ -78,6 +78,25 @@ function failureToast(title: string, error: unknown, m: M) {
       description: thrownErrorMessage(error, m) ?? m(msg("An error occurred.")),
     }),
   );
+}
+
+export async function newThreadOnBranch(
+  thread: EnvironmentThreadShell,
+  handleNewThread: NewThreadHandler,
+  m: M,
+) {
+  const result = await settlePromise(() =>
+    handleNewThread(scopeProjectRef(thread.environmentId, thread.projectId), {
+      branch: thread.branch,
+      worktreePath: thread.worktreePath,
+      envMode: thread.worktreePath ? "worktree" : "local",
+      startFromOrigin: false,
+      environmentSelection: "manual",
+    }),
+  );
+  if (result._tag === "Failure") {
+    failureToast(m(msg("Could not create thread")), squashAtomCommandFailure(result), m);
+  }
 }
 
 export function useThreadActionMenu(input: {
@@ -218,20 +237,8 @@ export function useThreadActionMenu(input: {
         });
         return;
       }
-      case "new-thread-on-branch": {
-        const result = await settlePromise(() =>
-          handleNewThread(scopeProjectRef(threadRef.environmentId, thread.projectId), {
-            branch: thread.branch,
-            worktreePath: thread.worktreePath,
-            envMode: thread.worktreePath ? "worktree" : "local",
-            startFromOrigin: false,
-          }),
-        );
-        if (result._tag === "Failure") {
-          failureToast(m(msg("Could not create thread")), squashAtomCommandFailure(result), m);
-        }
-        return;
-      }
+      case "new-thread-on-branch":
+        return newThreadOnBranch(thread, handleNewThread, m);
       case "mark-done":
       case "stop-and-mark-done": {
         const options = { stopRunning: action === "stop-and-mark-done" };

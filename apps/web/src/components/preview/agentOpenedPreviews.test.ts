@@ -3,6 +3,7 @@ import { type EnvironmentId, ThreadId } from "@supaterm/contracts/baseSchemas";
 import type { DeviceServiceState } from "@supaterm/contracts/device";
 import type { PreviewSessionSnapshot } from "@supaterm/contracts/preview";
 import type { ServerConfig } from "@supaterm/contracts/server";
+import * as Effect from "effect/Effect";
 import * as Atom from "effect/reactivity/Atom";
 import * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import { describe, expect, it, vi } from "vite-plus/test";
@@ -20,6 +21,8 @@ import {
   setActivePreviewTab,
 } from "../../previewStateStore";
 import { selectThreadRightPanelState, useRightPanelStore } from "../../rightPanelStore";
+import * as entities from "../../state/entities";
+import { previewEnvironment } from "../../state/preview";
 import {
   applyDeviceSnapshot,
   dockFloatingPreviewInPanel,
@@ -33,8 +36,10 @@ import {
 } from "./agentOpenedPreviews";
 
 vi.mock("../../state/entities", () => ({
+  readEnvironmentServerConfig: () => undefined,
   readEnvironmentSupportsServerBrowser: () => true,
 }));
+vi.mock("../../browser/previewRuntime", () => ({ rendersServerTabNatively: () => true }));
 
 const ref = scopeThreadRef("env-1" as EnvironmentId, ThreadId.make("thread-1"));
 const threadKey = scopedThreadKey(ref);
@@ -356,10 +361,10 @@ describe("startAgentOpenedPreviews", () => {
     reveal: true,
     ...overrides,
   });
-  const following = () => {
+  const following = (isOffscreen?: () => boolean) => {
     setup();
     vi.stubGlobal("window", { matchMedia: () => ({ matches: false }) });
-    const stop = startAgentOpenedPreviews();
+    const stop = startAgentOpenedPreviews(isOffscreen);
     return {
       [Symbol.dispose]: () => {
         stop();
@@ -405,6 +410,25 @@ describe("startAgentOpenedPreviews", () => {
     });
     expect(floatingTabId()).toBe("tab_agent");
     expect(panel().isOpen).toBe(false);
+  });
+
+  it("reports forced offscreen reveals only when the server supports them", () => {
+    using _following = following(() => true);
+    using config = vi.spyOn(entities, "readEnvironmentServerConfig");
+    using report = vi.spyOn(previewEnvironment.reportStatus, "run").mockReturnValue(Effect.void);
+    const tab = serverTab();
+    reconcilePreviewServerSessions(ref, { sessions: [tab], serverEpoch, revision: 1 });
+    config.mockReturnValue({ environment: { capabilities: {} } } as ServerConfig);
+    navigated(2, { ...tab, revealRequest: { id: "older", force: true } });
+    expect(report).not.toHaveBeenCalled();
+    config.mockReturnValue({
+      environment: { capabilities: { previewOffscreenReport: true } },
+    } as ServerConfig);
+    navigated(3, { ...tab, revealRequest: { id: "supported", force: true } });
+    expect(report).toHaveBeenCalledExactlyOnceWith(expect.anything(), {
+      environmentId: ref.environmentId,
+      input: { threadId: ref.threadId, tabId: tab.tabId, offscreenRevealId: "supported" },
+    });
   });
 
   it("reveals an existing tab only for a new reveal request", () => {

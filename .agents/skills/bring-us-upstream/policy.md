@@ -129,6 +129,18 @@ Change an entry when the maintainer decides otherwise, and record the deciding P
 
 ## Fork designs
 
+### settings-discovery
+
+- reason: Show tint, skipped workflow runs and update folding without a hidden search phrase. Fast checkout belongs under Worktrees.
+- decided: sweep through d40a5e9ebe
+- revisit: The settings organization changes.
+
+### pull-request-routing
+
+- reason: Automatic thread moves replaced cross-machine pull request routing in #1343. Keep link management and automatic moves when porting machine settings.
+- decided: sweep through d40a5e9ebe
+- revisit: Cross-machine routing returns.
+
 ### encrypted-peer-links
 
 - paths: `apps/server/src/**/PeerLinks.ts`, `apps/server/src/**/PeerLinks.test.ts`
@@ -230,7 +242,7 @@ Change an entry when the maintainer decides otherwise, and record the deciding P
 
 ### done-not-settled
 
-- reason: Threads are Done, Mark done and Reopen, not settled and unsettled. `scripts/rename_rules.py` maps known names and adjacent `settledOverride` comparisons, and reports every remaining `settled` string literal on stderr. Resolve each one by hand: SQL and persisted values compare at runtime, so typecheck misses them.
+- reason: Threads are Done, Mark done and Reopen, not settled and unsettled. `scripts/rename_rules.py` maps known names and adjacent `settledOverride` comparisons, and reports every remaining `settled` string literal on stderr. Resolve each one by hand because SQL and persisted values compare at runtime. The merge command and MCP tool take `markDone`, the PR link stores `markDoneOnMerge`, and the command is `thread.pull-request.merge-done`.
 - revisit: never
 
 ### send-outbox

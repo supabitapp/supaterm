@@ -8,6 +8,7 @@ import {
   toKindScopedComposerContextId,
 } from "@supaterm/shared/composerContextReferences";
 import { composerFileLinksToPlainText } from "@supaterm/shared/composerMentionTokens";
+import { composerModelMentionsToPlainText } from "../composerModelMentions.ts";
 import { flanksPunctuation, inlineMarkdownUnitMarks, RULE_LINE } from "./richText.ts";
 
 export interface ComposerContextReference {
@@ -55,17 +56,24 @@ export function stripInlineContextReferences(prompt: string): string {
   return replaceComposerContextReferences(prompt, () => "");
 }
 
+const HIDDEN_MODEL_PREFIX = "model\u0000:";
+
 /** The first line of an unsent prompt, with its chips as plain text; empty without any text. */
 export function draftPromptPreview(
   prompt: string,
   labelFor: Parameters<typeof replaceComposerContextReferences>[1],
 ): string {
-  return (
+  const firstLine = (text: string) => text.trim().split("\n", 1)[0] ?? "";
+  const prose = replaceComposerContextReferences(prompt, (reference) =>
+    labelFor(reference).replaceAll("model:", HIDDEN_MODEL_PREFIX),
+  );
+  return firstLine(
     assistantCitationsToPlainText(
-      composerFileLinksToPlainText(replaceComposerContextReferences(prompt, labelFor)),
-    )
-      .trim()
-      .split("\n", 1)[0] ?? ""
+      composerModelMentionsToPlainText(
+        firstLine(composerFileLinksToPlainText(prose)),
+        (_source, { model }) => model,
+      ).replaceAll(HIDDEN_MODEL_PREFIX, "model:"),
+    ),
   );
 }
 

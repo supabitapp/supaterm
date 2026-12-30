@@ -147,7 +147,7 @@ function useSampleContent() {
   };
   const done: ThreadRowItemContent = {
     ...full,
-    titleClassName: "text-base font-supaterm-medium text-foreground",
+    titleClassName: "text-base text-foreground",
     projectIconClassName: undefined,
     title: gt({ context: "sample thread title" })`Fix the flaky deploy check`,
     issues: undefined,

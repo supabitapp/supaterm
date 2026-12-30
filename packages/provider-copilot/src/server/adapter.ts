@@ -1,3 +1,4 @@
+import { LISTENER_OWNER_ENV, listenerOwner } from "@supaterm/provider-core/server/listenerOwner";
 import type { ThreadId } from "@supaterm/contracts/baseSchemas";
 import { mcpServerVariableRecord } from "@supaterm/contracts/agentTools";
 import type { ModelSelection } from "@supaterm/contracts/modelSelection";
@@ -667,6 +668,7 @@ export const makeCopilotAdapter = Effect.fn("makeCopilotAdapter")(function* (
         ...workspaceEnvironment(input.runtimePolicy, options.environment),
         // PortScanner.AGENT_THREAD_ENV, as a literal because this package cannot reach apps/server.
         SUPATERM_THREAD_ID: input.threadId,
+        [LISTENER_OWNER_ENV]: listenerOwner(input.providerSessionId),
       };
       const client = yield* sdk
         .open({ binaryPath: options.binaryPath, environment, cwd, threadId: input.threadId })
@@ -1681,11 +1683,6 @@ export const makeCopilotAdapter = Effect.fn("makeCopilotAdapter")(function* (
         if (status === "pending") return;
         const threadId = state.appThreadId;
         const failed = status === "failed" || status === "needs-auth";
-        const gateway = failed
-          ? (yield* mcpSessions.read(threadId))?.gatewaySignInRequired
-          : undefined;
-        const signIn =
-          status === "needs-auth" || (gateway !== undefined && (yield* gateway(server)));
         yield* mcpSessions.reportStartup(
           threadId,
           options.instanceId,
@@ -1693,12 +1690,13 @@ export const makeCopilotAdapter = Effect.fn("makeCopilotAdapter")(function* (
           failed
             ? {
                 canDisable: true,
-                ...(signIn
-                  ? { signIn: { threadId, providerThreadId: state.providerThread.id } }
-                  : {}),
+                providerThreadId: state.providerThread.id,
+                needsAuth: status === "needs-auth",
               }
             : null,
-          failed ? yield* host.settings.get.pipe(Effect.orElseSucceed(() => undefined)) : undefined,
+          failed
+            ? { settings: yield* host.settings.get.pipe(Effect.orElseSucceed(() => undefined)) }
+            : undefined,
         );
       });
 
