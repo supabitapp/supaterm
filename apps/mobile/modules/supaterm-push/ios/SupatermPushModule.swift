@@ -48,14 +48,14 @@ public final class SupatermPushModule: Module {
   public func definition() -> ModuleDefinition {
     Name("SupatermPush")
     Events("onChallenge", "onActivityToken")
-    AsyncFunction("configurePushDiagnostics") { (enabled: Bool) in
-      PushDiagnostics.configure(enabled)
+    AsyncFunction("configurePushDiagnostics") { (enabled: Bool) throws in
+      try PushDiagnostics.configure(enabled)
     }
-    AsyncFunction("clearPushDiagnostics") {
-      PushDiagnostics.clear()
+    AsyncFunction("clearPushDiagnostics") { () throws in
+      try PushDiagnostics.clear()
     }
-    AsyncFunction("pushDiagnostics") { () -> [[String: Any]] in
-      (PushDiagnostics.entries() ?? []).map { ["at": $0.at.timeIntervalSince1970 * 1000, "reason": $0.reason.rawValue] }
+    AsyncFunction("pushDiagnostics") { () throws -> [[String: Any]] in
+      try PushDiagnostics.entries().map { ["at": $0.at.timeIntervalSince1970 * 1000, "reason": $0.reason.rawValue] }
     }
     AsyncFunction("setActivityPreview") { (id: String, preview: String?) async throws in
       try await PushActivities.shared.setPreview(id, preview: preview)
