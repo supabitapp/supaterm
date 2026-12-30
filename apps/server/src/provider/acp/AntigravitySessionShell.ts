@@ -69,8 +69,10 @@ export const makeAntigravitySessionShell = Effect.fn("makeAntigravitySessionShel
         environment: Readonly<Record<string, string>>,
       ) {
         if (!/^[\w-]+$/.test(sessionId)) return;
+        const file = path.join(sessions, sessionId);
+        yield* Effect.addFinalizer(() => fs.remove(file, { force: true }).pipe(Effect.ignore));
         yield* fs.writeFileString(
-          path.join(sessions, sessionId),
+          file,
           Object.entries(environment)
             .map(([name, value]) => `export ${name}=${quote(value)}\n`)
             .join(""),

@@ -102,7 +102,7 @@ const setup = Effect.fnUntraced(function* (
   answer: Parameters<typeof makeAgent>[0] = answerLikeAnAgent,
 ) {
   const agents: Array<Effect.Success<ReturnType<typeof makeAgent>>> = [];
-  const opened: Array<string> = [];
+  const sessionEvents: Array<string> = [];
   const processes = yield* makeSharedAcpProcesses<void>();
   const connect = Effect.fnUntraced(function* (name: string, resumeSessionId?: string) {
     const scope = yield* Scope.make();
@@ -119,7 +119,13 @@ const setup = Effect.fnUntraced(function* (
             agents.push(agent);
             return { launch: undefined, agent: agent.agent };
           }),
-          onSession: (_, sessionId) => Effect.sync(() => opened.push(`${name}:${sessionId}`)),
+          onSession: (_, sessionId) =>
+            Effect.gen(function* () {
+              sessionEvents.push(`${name}:${sessionId}`);
+              yield* Effect.addFinalizer(() =>
+                Effect.sync(() => sessionEvents.push(`released:${name}:${sessionId}`)),
+              );
+            }),
         })
         .pipe(Effect.map(({ agent }) => agent)),
       cwd: `/${name}`,
@@ -150,7 +156,7 @@ const setup = Effect.fnUntraced(function* (
       close: Scope.close(scope, Exit.void),
     };
   });
-  return { agents, opened, connect };
+  return { agents, sessionEvents, connect };
 });
 
 const chunk = (sessionId: string, text: string) => ({
@@ -164,14 +170,14 @@ const chunk = (sessionId: string, text: string) => ({
 describe("makeSharedAcpProcesses", () => {
   it.effect("keeps each client's session to itself on one signed-in process", () =>
     Effect.gen(function* () {
-      const { agents, opened, connect } = yield* setup();
+      const { agents, sessionEvents, connect } = yield* setup();
       const [a, b] = yield* Effect.all([connect("a"), connect("b")]);
       yield* Effect.all([a.runtime.start(), b.runtime.start()], { concurrency: "unbounded" });
       const agent = agents[0]!;
       expect(agents).toHaveLength(1);
       expect(agent.sent("initialize")).toHaveLength(1);
       expect(agent.sent("authenticate")).toHaveLength(1);
-      expect(opened.toSorted()).toEqual(["a:session-1", "b:session-2"]);
+      expect(sessionEvents.toSorted()).toEqual(["a:session-1", "b:session-2"]);
 
       yield* a.runtime.handleRequestPermission(() =>
         Effect.succeed({ outcome: { outcome: "selected", optionId: "a" } }),
@@ -210,6 +216,8 @@ describe("makeSharedAcpProcesses", () => {
       }
       expect((yield* Fiber.join(prompts[0]!)).stopReason).toBe("end_turn");
       expect((yield* Fiber.join(prompts[1]!)).stopReason).toBe("refusal");
+      yield* a.runtime.closeSession();
+      expect(sessionEvents.at(-1)).toBe("released:a:session-1");
     }),
   );
 
@@ -255,7 +263,7 @@ describe("makeSharedAcpProcesses", () => {
     { answer: "success", late: { result: {} }, closed: [{ sessionId: "saved" }] },
   ])("reopens a session only after the late $answer of an abandoned attempt", ({ late, closed }) =>
     Effect.gen(function* () {
-      const { agents, connect } = yield* setup((message, count) =>
+      const { agents, sessionEvents, connect } = yield* setup((message, count) =>
         message.method === "session/resume" ? undefined : answerLikeAnAgent(message, count),
       );
       const other = yield* connect("other");
@@ -276,9 +284,11 @@ describe("makeSharedAcpProcesses", () => {
         .pipe(Effect.forkChild({ startImmediately: true }));
       yield* agent.next("session/prompt");
       expect(agent.sent("session/resume")).toHaveLength(1);
+      expect(sessionEvents).toEqual(["other:session-1", "a:saved"]);
 
       yield* agent.say({ id: first.id, ...late });
       const second = yield* agent.next("session/resume");
+      expect(sessionEvents).toEqual(["other:session-1", "a:saved", "released:a:saved", "a:saved"]);
       expect(agent.sent("session/close").map(({ params }) => params)).toEqual(closed);
       yield* agent.say({ id: second.id, result: {} });
       yield* Fiber.join(started);

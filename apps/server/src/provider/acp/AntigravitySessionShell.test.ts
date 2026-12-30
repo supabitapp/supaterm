@@ -18,7 +18,6 @@ layer(NodeServices.layer)("makeAntigravitySessionShell", (it) => {
       const directory = `${yield* fs.makeTempDirectoryScoped()}/it's here`;
       const PATH = "/usr/local/bin:/usr/bin:/bin";
       const shell = yield* makeAntigravitySessionShell({ directory, environment: { PATH } });
-      yield* shell.setSessionEnvironment("one", { SUPATERM_THREAD_ID: "it's $(one)" });
       yield* shell.setSessionEnvironment("two", { SUPATERM_THREAD_ID: "two" });
       const run = (session: string | undefined) =>
         spawner.string(
@@ -34,7 +33,13 @@ layer(NodeServices.layer)("makeAntigravitySessionShell", (it) => {
             },
           ),
         );
-      expect(yield* run("one")).toBe(`it's $(one)|/agy/bin:${PATH}|an arg`);
+      yield* Effect.scoped(
+        Effect.gen(function* () {
+          yield* shell.setSessionEnvironment("one", { SUPATERM_THREAD_ID: "it's $(one)" });
+          expect(yield* run("one")).toBe(`it's $(one)|/agy/bin:${PATH}|an arg`);
+        }),
+      );
+      expect(yield* run("one")).toBe(`unset|/agy/bin:${PATH}|an arg`);
       expect(yield* run("two")).toBe(`two|/agy/bin:${PATH}|an arg`);
       expect(yield* run("three")).toBe(`unset|/agy/bin:${PATH}|an arg`);
       expect(yield* run(undefined)).toBe(`unset|/agy/bin:${PATH}|an arg`);

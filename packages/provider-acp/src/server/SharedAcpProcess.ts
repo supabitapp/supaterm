@@ -27,7 +27,7 @@ interface Connection {
   readonly stdout: Queue.Queue<Uint8Array, Cause.Done>;
   readonly stderr: Queue.Queue<Uint8Array, Cause.Done>;
   readonly ended: Deferred.Deferred<void>;
-  readonly onSession: (sessionId: string) => Effect.Effect<void>;
+  readonly onSession: (sessionId: string) => Effect.Effect<void, never, Scope.Scope>;
 }
 
 interface Handshake {
@@ -51,6 +51,8 @@ type PendingRequest =
 
 interface Ownership {
   readonly connection: Connection;
+  readonly open: Effect.Effect<void>;
+  readonly close: Effect.Effect<void>;
   readonly released: Deferred.Deferred<void>;
 }
 
@@ -134,27 +136,46 @@ const serve = Effect.fnUntraced(function* (agent: AcpAgentProcess, processScope:
     );
 
   const own = (connection: Connection, sessionId: string) => {
-    owners.set(sessionId, { connection, released: Deferred.makeUnsafe<void>() });
+    const scope = Scope.forkUnsafe(processScope);
+    const lock = Semaphore.makeUnsafe(1);
+    const released = Deferred.makeUnsafe<void>();
+    const ownership: Ownership = {
+      connection,
+      released,
+      open: lock.withPermit(
+        Effect.suspend(() =>
+          owners.get(sessionId) === ownership
+            ? Scope.provide(connection.onSession(sessionId), scope)
+            : Effect.void,
+        ),
+      ),
+      close: lock.withPermit(
+        Effect.gen(function* () {
+          yield* Scope.close(scope, Exit.void);
+          if (owners.get(sessionId) === ownership) owners.delete(sessionId);
+          Deferred.doneUnsafe(released, Effect.void);
+        }),
+      ),
+    };
+    owners.set(sessionId, ownership);
+    return ownership;
   };
   const release = (connection: Connection, sessionId: string) => {
     const ownership = owners.get(sessionId);
-    if (ownership?.connection !== connection) return;
-    owners.delete(sessionId);
-    Deferred.doneUnsafe(ownership.released, Effect.void);
+    return ownership?.connection === connection ? ownership.close : Effect.void;
   };
-  const claim = (connection: Connection, sessionId: string): Effect.Effect<boolean> =>
+  const claim = (connection: Connection, sessionId: string): Effect.Effect<Ownership | undefined> =>
     Effect.suspend(() => {
       const ownership = owners.get(sessionId);
       if (ownership?.connection === connection || !connections.has(connection)) {
-        return Effect.succeed(false);
+        return Effect.undefined;
       }
       if (ownership !== undefined) {
         return Deferred.await(ownership.released).pipe(
           Effect.andThen(claim(connection, sessionId)),
         );
       }
-      own(connection, sessionId);
-      return Effect.succeed(true);
+      return Effect.succeed(own(connection, sessionId));
     });
   const closeSession = (connection: Connection, sessionId: string) =>
     Effect.suspend(() => {
@@ -227,8 +248,8 @@ const serve = Effect.fnUntraced(function* (agent: AcpAgentProcess, processScope:
           }),
         );
       }
-      claimed = outcome.value;
-      if (claimed) yield* connection.onSession(sessionId);
+      claimed = outcome.value !== undefined;
+      if (outcome.value !== undefined) yield* outcome.value.open;
     }
     yield* Effect.sync(() => {
       if (!connections.has(connection)) return;
@@ -261,9 +282,9 @@ const serve = Effect.fnUntraced(function* (agent: AcpAgentProcess, processScope:
         }
       }
     }
+    const closedSession = !failed || errorCode === RESOURCE_NOT_FOUND;
     if (request._tag === "Close") {
-      const gone = !failed || errorCode === RESOURCE_NOT_FOUND;
-      Deferred.doneUnsafe(request.confirmed, Effect.succeed(gone));
+      Deferred.doneUnsafe(request.confirmed, Effect.succeed(closedSession));
       return Effect.void;
     }
     if (request._tag === "Handshake") {
@@ -278,19 +299,16 @@ const serve = Effect.fnUntraced(function* (agent: AcpAgentProcess, processScope:
     }
     const { connection, id, method, sessionId } = request;
     const opened = opensSession(request) ? sessionIdOf(message.result) : undefined;
-    if (opened !== undefined) own(connection, opened);
-    else if (sessionId !== undefined) {
-      const ended = method === "session/close" ? !failed : request.claimed && failed;
-      if (ended) release(connection, sessionId);
-    }
     const answer = Effect.sync(() => {
       settleUnclaimed(connection, opened);
       deliver(connection, encodeMessage({ ...message, id }));
       Deferred.doneUnsafe(request.settled, Effect.void);
     });
-    return opened === undefined
-      ? answer
-      : connection.onSession(opened).pipe(Effect.andThen(answer));
+    if (opened !== undefined) return own(connection, opened).open.pipe(Effect.andThen(answer));
+    const ended = method === "session/close" ? closedSession : request.claimed && failed;
+    return ended && sessionId !== undefined
+      ? release(connection, sessionId).pipe(Effect.andThen(answer))
+      : answer;
   };
 
   const fromAgent = (line: string): Effect.Effect<void> => {
@@ -404,7 +422,7 @@ const serve = Effect.fnUntraced(function* (agent: AcpAgentProcess, processScope:
           yield* Effect.logWarning("ACP agent did not close a session; ending its shared process");
           yield* stop;
         }
-        for (const sessionId of sessions) release(connection, sessionId);
+        for (const sessionId of sessions) yield* release(connection, sessionId);
       });
       yield* opening.length === 0 ? closing : Effect.forkDetach(closing);
     }).pipe(
@@ -459,7 +477,10 @@ interface SharedAcpProcessRequest<Launch, E, R> {
     E,
     R | Scope.Scope
   >;
-  readonly onSession: (launch: Launch, sessionId: string) => Effect.Effect<void>;
+  readonly onSession: (
+    launch: Launch,
+    sessionId: string,
+  ) => Effect.Effect<void, never, Scope.Scope>;
 }
 
 export const makeSharedAcpProcesses = Effect.fn("SharedAcpProcess.make")(function* <Launch>() {
