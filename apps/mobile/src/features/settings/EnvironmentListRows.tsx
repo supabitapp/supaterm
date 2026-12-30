@@ -98,15 +98,9 @@ export function EnvironmentListRow(props: {
       : freeze !== null
         ? { text: freeze.title, tone: "warning" }
         : environmentListLine(
-            {
+            presentation ?? {
               entry: { enabled: environment.isEnabled },
-              connection: {
-                phase,
-                error: environment.connectionError,
-                ...(environment.i18nConnectionError === undefined
-                  ? {}
-                  : { i18nError: environment.i18nConnectionError }),
-              },
+              connection: { phase },
             },
             access.route,
             m,

@@ -1,6 +1,9 @@
 import { useAtomValue } from "@effect/atom-react";
 import { useNavigation, type StaticScreenProps } from "@react-navigation/native";
-import type { EnvironmentPresentation } from "@supaterm/client-runtime/connection";
+import {
+  connectionListStatus,
+  type EnvironmentPresentation,
+} from "@supaterm/client-runtime/connection";
 import { linkedEnvironmentsUnavailable } from "@supaterm/client-runtime/link-request";
 import { AuthAccessReadScope } from "@supaterm/contracts/auth";
 import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
@@ -89,7 +92,7 @@ export function SettingsEnvironmentDiagnosisRouteScreen({ route }: EnvironmentPr
     environmentPresentations.presentationAtom(route.params.environmentId),
   );
   return (
-    <Page title={gt`What went wrong`} subtitle={presentation?.entry.target.label}>
+    <Page title={gt`Diagnostics`} subtitle={presentation?.entry.target.label}>
       {presentation === null ? (
         <Text className="px-2 text-base text-foreground-muted">
           <T>This environment is no longer saved on this device.</T>
@@ -101,44 +104,49 @@ export function SettingsEnvironmentDiagnosisRouteScreen({ route }: EnvironmentPr
   );
 }
 
-const NoFailure = () => (
-  <Text className="px-2 text-base text-foreground-muted">
-    <T>Nothing is wrong with this connection now.</T>
-  </Text>
-);
-
-const HOP_ICONS = {
-  ok: "checkmark.circle",
-  failed: "xmark.circle",
-  unchecked: "minus",
-} as const;
-
 function Diagnosis({ presentation }: { readonly presentation: EnvironmentPresentation }) {
   const gt = useGT();
+  const m = useMessages();
   const { run } = useEnvironmentActions();
   const [expanded, setExpanded] = useState(false);
   const { environmentId, label } = presentation.entry.target;
   const { diagnosis } = useConnectionDiagnosis(environmentId, presentation);
-  if (diagnosis === null) return <NoFailure />;
+  if (diagnosis === null) {
+    return (
+      <Text className="px-2 text-base text-foreground-muted">
+        {connectionListStatus(presentation.connection, presentation.entry.enabled, m)}
+      </Text>
+    );
+  }
+  const hopStatus = {
+    ok: { icon: "checkmark.circle", detail: gt({ context: "a connection step" })`Works` },
+    unchecked: { icon: "minus", detail: gt`Not checked` },
+    failed: {
+      icon: "xmark.circle",
+      detail: gt({ context: "a connection step" })`Failed`,
+      detailTone: "danger",
+    },
+    offline: { icon: "icloud.slash", detail: gt({ context: "connection status" })`Offline` },
+    unreachable: { icon: "icloud.slash", detail: gt`Unreachable` },
+  } as const;
   return (
     <>
-      <Text className="px-2 text-xl font-supaterm-bold text-foreground">{diagnosis.headline}</Text>
+      <Text
+        textRole={diagnosis.isError ? "title" : "body"}
+        className={diagnosis.isError ? "px-2 font-supaterm-bold" : "px-2 text-foreground-muted"}
+      >
+        {diagnosis.headline}
+      </Text>
       <SettingsSection separated separatorInset="text">
-        {diagnosis.hops.map((hop) => (
-          <ListRowLayout
-            key={hop.hop}
-            icon={HOP_ICONS[hop.result]}
-            label={hop.label}
-            detail={
-              hop.result === "failed"
-                ? gt({ context: "a connection step" })`Failed`
-                : hop.result === "unchecked"
-                  ? gt`Not checked`
-                  : gt({ context: "a connection step" })`Works`
-            }
-            detailTone={hop.result === "failed" ? "danger" : "muted"}
-          />
-        ))}
+        {diagnosis.hops.map(({ hop, label, result }) => {
+          const status =
+            result === "failed" && !diagnosis.isError
+              ? hop === "device"
+                ? "offline"
+                : "unreachable"
+              : result;
+          return <ListRowLayout key={hop} label={label} {...hopStatus[status]} />;
+        })}
       </SettingsSection>
       <View className="gap-3 px-2">
         <Text accessibilityRole="header" textRole="headline" className="font-supaterm-medium">
@@ -157,9 +165,9 @@ function Diagnosis({ presentation }: { readonly presentation: EnvironmentPresent
       </View>
       <Button
         fullWidth
-        tone="contrast"
+        tone={diagnosis.isError ? "contrast" : "secondary"}
         icon="arrow.clockwise"
-        label={gt`Try now`}
+        label={diagnosis.isError ? gt`Try now` : gt`Reconnect`}
         onPress={() => run("reconnect", environmentId)}
       />
       <SettingsSection separated separatorInset="text">

@@ -41,7 +41,6 @@ import {
 } from "../../state/presentation";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { useRemoteConnections } from "../../state/use-remote-environment-registry";
-import { useConnectionDiagnosis } from "../connection/ConnectionDiagnosisDetails";
 import { showcaseEnvironmentDisplayUrl } from "../showcase/showcaseEnvironmentRows";
 import { useReasonAlert } from "./components/ProblemRow";
 import { SettingsScreen } from "./components/SettingsScreen";
@@ -91,7 +90,6 @@ function Route(props: {
     ({ target }) => connectionRouteId(target) === routeId,
   );
   const details = useAtomValue(environmentConnectionDetailsAtom(environmentId));
-  const { state } = useConnectionDiagnosis(environmentId, presentation);
   const { route: active } = useEnvironmentAccess(environmentId, presentation);
   const activeRelay =
     connectionRouteKind(route) === "relay" &&
@@ -184,13 +182,7 @@ function Route(props: {
               : undefined
           }
         >
-          <RouteRow
-            route={route}
-            presentation={presentation}
-            failure={state.lastFailure}
-            active={active}
-            usable={!unused}
-          />
+          <RouteRow route={route} presentation={presentation} active={active} usable={!unused} />
           <ListRowLayout
             icon="link"
             label={gt({ context: "how a route was added" })`Added`}

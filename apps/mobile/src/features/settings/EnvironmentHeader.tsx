@@ -153,7 +153,7 @@ function NameField(props: {
 function StatusLine({ presentation, access, retryAt }: HeaderProps) {
   const m = useMessages();
   const { entry } = presentation;
-  const waiting = entry.enabled && !access.connected && retryAt !== null;
+  const waiting = entry.enabled && presentation.connection.isError === true && retryAt !== null;
   const nowMs = useNowSecondMs(waiting);
   const line = environmentPageLine(
     presentation,

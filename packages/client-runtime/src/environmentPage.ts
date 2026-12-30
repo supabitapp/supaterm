@@ -3,7 +3,7 @@ import { shortReleaseVersion } from "@supaterm/shared/cliRelease";
 import { mSource, msg, type M, type Msg } from "gt-i18n";
 
 import type { ConnectionCatalogEntry, ConnectionRoute } from "./connection/catalog.ts";
-import type { ConnectionTarget, SupervisorConnectionState } from "./connection/model.ts";
+import type { ConnectionTarget } from "./connection/model.ts";
 import { connectionListStatus, type EnvironmentPresentation } from "./connection/presentation.ts";
 import {
   connectionRouteId,
@@ -50,7 +50,7 @@ export function activeConnectionRoute(
 
 interface EnvironmentStatusInput {
   readonly entry: Pick<ConnectionCatalogEntry, "enabled">;
-  readonly connection: Pick<EnvironmentPresentation["connection"], "phase" | "error" | "i18nError">;
+  readonly connection: Pick<EnvironmentPresentation["connection"], "phase" | "isError">;
 }
 
 const isThisDevice = (route: ConnectionRoute) => connectionRouteKind(route) === "loopback";
@@ -68,7 +68,7 @@ export function environmentListLine(
       tone: "muted",
     };
   }
-  const failed = entry.enabled && connection.error !== null;
+  const failed = entry.enabled && connection.isError;
   return {
     text: connectionListStatus(connection, entry.enabled, resolve),
     tone: failed || connection.phase === "unsupported" ? "danger" : "muted",
@@ -111,7 +111,6 @@ export function connectionRouteStatus(
     readonly connected: boolean;
     readonly active: ConnectionRoute | null;
     readonly refusedRouteIds: ReadonlyArray<string>;
-    readonly failure: SupervisorConnectionState["lastFailure"];
   },
   resolve: M = mSource,
 ): EnvironmentStatusLine | null {
@@ -126,12 +125,7 @@ export function connectionRouteStatus(
   if (input.connected) {
     return { text: resolve(msg({ context: "a route that can be used" })`Ready`), tone: "muted" };
   }
-  const { failure } = input;
-  if (failure?._tag !== "ConnectionTransientError") return null;
-  const relay = connectionRouteKind(route) === "relay";
-  return failure.via === undefined || (failure.via === "relay") === relay
-    ? { text: resolve(msg("No answer")), tone: "danger" }
-    : null;
+  return null;
 }
 
 export type EnvironmentAction =

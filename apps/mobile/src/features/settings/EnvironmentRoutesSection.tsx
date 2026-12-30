@@ -11,7 +11,6 @@ import {
   connectionRoutes,
   type EnvironmentPresentation,
   pendingRouteOrder,
-  type SupervisorConnectionState,
 } from "@supaterm/client-runtime/connection";
 import {
   CONNECTION_ROUTE_ICONS,
@@ -41,7 +40,6 @@ type Place = RowPlace<{ readonly group: string; readonly id: string }>;
 export function EnvironmentRoutesSection(props: {
   readonly presentation: EnvironmentPresentation;
   readonly active: ConnectionRoute | null;
-  readonly failure: SupervisorConnectionState["lastFailure"];
   readonly onDragging: (routeId: string | null) => void;
   readonly onOpen: (routeId: string) => void;
   readonly onAdd: () => void;
@@ -136,7 +134,6 @@ export function EnvironmentRoutesSection(props: {
               <RouteRow
                 route={route}
                 presentation={presentation}
-                failure={props.failure}
                 usable={usableIds.has(id)}
                 active={active}
                 held={order.length > 1}
@@ -160,7 +157,6 @@ const NO_LATENCY = Atom.make<ConnectionRouteLatency | null>(null);
 export function RouteRow(props: {
   readonly route: ConnectionRoute;
   readonly presentation: EnvironmentPresentation;
-  readonly failure: SupervisorConnectionState["lastFailure"];
   readonly usable: boolean;
   readonly active: ConnectionRoute | null;
   readonly held?: boolean;
@@ -179,7 +175,6 @@ export function RouteRow(props: {
       connected: props.active !== null,
       active: props.active,
       refusedRouteIds: presentation.refusedRouteIds,
-      failure: props.failure,
     },
     m,
   );

@@ -148,7 +148,6 @@ export function LinkedEnvironmentsList(props: {
       linkLabel(link),
       [`${linkAccessLabel(link.access, m)} · ${status}`, ...peerLinkAddresses(link)].join("\n"),
       [
-        { text: gt`Close`, style: "cancel" },
         ...(canLink
           ? [
               {
@@ -161,11 +160,11 @@ export function LinkedEnvironmentsList(props: {
           ? [
               {
                 text: gt`Forget`,
-                style: "destructive" as const,
                 onPress: () => confirmForget(link),
               },
             ]
           : []),
+        { text: gt`Close`, style: "cancel" },
       ],
     );
 
@@ -234,7 +233,12 @@ export function LinkedEnvironmentsList(props: {
         const { link } = item;
         const health = peerLinkHealth(link, now);
         const status = peerLinkHealthText(health, m);
-        const healthy = health.kind === "reachable" && health.expiresInDays === null;
+        const summary =
+          health.kind === "unreachable"
+            ? { description: gt({ context: "connection status" })`Offline` }
+            : health.kind === "reachable" && health.expiresInDays === null
+              ? { description: status }
+              : { problem: status };
         const busy = busyLinks.has(link.environmentId);
         const automatic = link.automaticThreadMoves === true;
         const label = linkLabel(link);
@@ -246,7 +250,7 @@ export function LinkedEnvironmentsList(props: {
                 label={label}
                 oneLine
                 disabled={busy}
-                {...(healthy ? { description: status } : { problem: status })}
+                {...summary}
                 onPress={() => open(link, status)}
               />
             </View>

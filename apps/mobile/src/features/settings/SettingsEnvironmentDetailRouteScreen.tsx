@@ -178,7 +178,9 @@ function Environment({ presentation }: { readonly presentation: EnvironmentPrese
     else check?.();
   };
 
-  const error = connectionErrorText(connection, m);
+  const error = connection.isError ? connectionErrorText(connection, m) : null;
+  const openDiagnostics = () =>
+    navigation.navigate("SettingsEnvironmentDiagnosis", { environmentId });
   const unsupported = connection.phase === "unsupported" && !outdated;
   const freeze =
     connected && process.env.EXPO_PUBLIC_SHOWCASE !== "1"
@@ -198,7 +200,7 @@ function Environment({ presentation }: { readonly presentation: EnvironmentPrese
       />,
     );
   }
-  if (diagnosis !== null && !outdated) {
+  if (diagnosis?.isError && !outdated) {
     problemRows.push(
       <ListRow
         key="diagnosis"
@@ -206,7 +208,7 @@ function Environment({ presentation }: { readonly presentation: EnvironmentPrese
         label={gt`What went wrong`}
         description={diagnosis.headline}
         descriptionLines={2}
-        onPress={() => navigation.navigate("SettingsEnvironmentDiagnosis", { environmentId })}
+        onPress={openDiagnostics}
       />,
     );
   } else if (error !== null && entry.enabled && !connected && !outdated) {
@@ -292,7 +294,6 @@ function Environment({ presentation }: { readonly presentation: EnvironmentPrese
         <EnvironmentRoutesSection
           presentation={presentation}
           active={access.route}
-          failure={state.lastFailure}
           onDragging={setDraggedRoute}
           onOpen={(routeId) =>
             navigation.navigate("SettingsEnvironmentRoute", { environmentId, routeId })
@@ -300,6 +301,9 @@ function Environment({ presentation }: { readonly presentation: EnvironmentPrese
           onAdd={() => navigation.navigate("SettingsEnvironmentNew", { routeFor: environmentId })}
         />
         <SettingsSection separated separatorInset="text">
+          {diagnosis && !diagnosis.isError && !outdated ? (
+            <ListRow icon="stethoscope" label={gt`Diagnostics`} onPress={openDiagnostics} />
+          ) : null}
           {connected && offersLinks ? (
             <LinkedEnvironmentsRow
               environmentId={environmentId}
