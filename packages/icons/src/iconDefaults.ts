@@ -1,4 +1,8 @@
-import type { IconProps } from "@phosphor-icons/react";
+import type { SVGProps } from "react";
+export type IconProps = SVGProps<SVGSVGElement> & {
+  size?: number | string;
+  weight?: "regular" | "bold" | "fill" | "duotone";
+};
 
 export function iconDefaults(props: IconProps): IconProps {
   const labelled =

@@ -19,14 +19,12 @@
     }
   },
   "scripts": {
-    "sync": "node scripts/sync-phosphor-icons.ts",
+    "sync": "node scripts/sync-icons.ts",
     "test": "vp test run --config ../../vite.config.ts --dir ."
   },
-  "dependencies": {
-    "@phosphor-icons/react": "2.1.10"
-  },
   "devDependencies": {
-    "@phosphor-icons/core": "2.1.1",
+    "@hugeicons/core-free-icons": "4.5.2",
+    "@napi-rs/canvas": "1.0.13",
     "@types/node": "catalog:",
     "@types/react": "catalog:",
     "react": "catalog:",

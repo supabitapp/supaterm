@@ -1,5 +1,5 @@
 import type { ThreadRowStatus as ThreadStatus } from "@supaterm/client-runtime/state/thread-row-status";
-import { Platform, View } from "react-native";
+import { View } from "react-native";
 import { SymbolView, type AppSymbolName } from "../../components/ui/AppSymbol";
 import { selectedThreadRowColors } from "./thread-list-row-appearance";
 
@@ -23,9 +23,7 @@ const STATUS_GLYPHS: Record<
   // A finished run not yet read.
   ready: { icon: "checkmark.circle", tint: "accent-adaptive-emerald-600-400" },
 };
-// Android's Phosphor glyphs fill about 20 of their 24 units; SF Symbols fill the whole box, so
-// Android draws a size up to match them.
-export const STATUS_ICON_SIZE = Platform.OS === "android" ? (14 * 24) / 20 : 14;
+export const STATUS_ICON_SIZE = (14 * 24) / 20;
 export function ThreadStatusGlyph(props: {
   readonly status: keyof typeof STATUS_GLYPHS;
   readonly selected?: boolean;

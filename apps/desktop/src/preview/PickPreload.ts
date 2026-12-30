@@ -691,7 +691,7 @@ function startAnnotation(
     createSvg(document, [
       "svg",
       { viewBox: "0 0 24 24", width: "16", height: "16", fill, "aria-hidden": "true" },
-      [["path", { d }]],
+      [["path", { d, "fill-rule": "evenodd" }]],
     ]);
   const voiceButton = createButton("", "Start voice input");
   voiceButton.replaceChildren(voiceIcon(Mic));

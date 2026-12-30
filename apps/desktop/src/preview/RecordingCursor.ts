@@ -64,7 +64,7 @@ export function installRecordingCursor(
   const agentArrow = createSvg(document, [
     "svg",
     { width: "20", height: "20", viewBox: "0 0 24 24", fill: "currentColor", stroke: "none" },
-    [["path", { d: MousePointer }]],
+    [["path", { d: MousePointer, "fill-rule": "evenodd" }]],
   ]);
   agentArrow.prepend(agentArrowFill);
   agentArrow.style.color = "var(--recording-cursor-primary,#2563eb)";

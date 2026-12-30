@@ -73,7 +73,7 @@
       context.fillStyle = "#2563eb";
       context.shadowColor = "transparent";
       // oxlint-disable-next-line unicorn/no-array-fill-with-reference-type -- This fills a canvas path.
-      context.fill(AGENT_CURSOR_PATH);
+      context.fill(AGENT_CURSOR_PATH, "evenodd");
       context.restore();
     }
   };

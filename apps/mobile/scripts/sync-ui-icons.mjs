@@ -140,7 +140,7 @@ for (const [path, node] of Object.entries({
     `<vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp" android:height="24dp"
     android:viewportWidth="24" android:viewportHeight="24">
-    <path android:fillColor="#FFFFFFFF" android:pathData="${node}" />
+    <path android:fillType="evenOdd" android:fillColor="#FFFFFFFF" android:pathData="${node}" />
 </vector>
 `,
   );

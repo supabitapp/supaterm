@@ -23,7 +23,7 @@ export function NodeIcon(props: {
       testID={props.testID}
       accessibilityLabel={props.accessibilityLabel}
     >
-      <Path d={props.node} />
+      <Path fillRule="evenodd" d={props.node} />
     </Svg>
   );
 }

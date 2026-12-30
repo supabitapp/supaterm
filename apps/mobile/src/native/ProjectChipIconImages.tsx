@@ -277,7 +277,7 @@ function IconTile(props: { readonly node: IconNode; readonly color: ProjectIconC
       fill="currentColor"
       stroke="none"
     >
-      <Path d={props.node} />
+      <Path fillRule="evenodd" d={props.node} />
     </G>
   );
 }
