@@ -1,9 +1,15 @@
+import { mSource } from "gt-i18n";
 import { describe, expect, it } from "vite-plus/test";
 
-import { GuestMessageId } from "@supaterm/contracts/baseSchemas";
+import { GuestMessageId, RunId } from "@supaterm/contracts/baseSchemas";
 import { ComposerContextId } from "@supaterm/contracts/composerContext";
 
-import { resolveUserMessageFileCards, resolveUserMessagePresentation } from "./userMessage.ts";
+import {
+  resolveUserMessageFileCards,
+  resolveUserMessagePresentation,
+  resolveUserMessageGrouping,
+  resolveUserMessageDelivery,
+} from "./userMessage.ts";
 
 describe("resolveUserMessageFileCards", () => {
   const file = {
@@ -111,4 +117,54 @@ describe("resolveUserMessagePresentation", () => {
       scheduledTaskId: undefined,
     });
   });
+});
+
+it("keeps a waiting receipt visible as adjacent steers settle independently", () => {
+  const message = {
+    role: "user",
+    text: "Follow up",
+    runId: RunId.make("turn"),
+    inputIntent: "steer",
+  } as const;
+  const receipts = (...statuses: Array<"completed" | "pending" | "cancelled" | "failed">) => {
+    const rows = statuses.map((status) => ({ message, status }));
+    return rows.map(({ status }, index) => {
+      const { steerCount } = resolveUserMessageGrouping(index, (i) => rows[i]);
+      return resolveUserMessageDelivery(message.inputIntent, status, steerCount, mSource)?.label;
+    });
+  };
+  expect(receipts("pending", "pending", "pending")).toEqual([
+    undefined,
+    undefined,
+    "3 steers waiting to be read",
+  ]);
+  expect(receipts("completed", "pending", "pending")).toEqual([
+    "Steer",
+    undefined,
+    "2 steers waiting to be read",
+  ]);
+  expect(receipts("failed", "cancelled", "cancelled", "pending")).toEqual([
+    "Not sent",
+    "Cancelled",
+    "Cancelled",
+    "Steer waiting to be read",
+  ]);
+});
+
+it("ends a steer group at a history gap or a change of turn", () => {
+  const turn = RunId.make("turn");
+  const rows = [turn, turn, turn, RunId.make("next"), null, null].map((runId) => ({
+    message: { role: "user", text: "Follow up", inputIntent: "steer" as const, runId },
+    status: "completed" as const,
+  }));
+  expect(
+    rows.map(
+      (_, index) =>
+        resolveUserMessageGrouping(
+          index,
+          (i) => rows[i],
+          (i) => i === 1,
+        ).steerCount,
+    ),
+  ).toEqual([1, 0, 2, 1, 1, 1]);
 });
