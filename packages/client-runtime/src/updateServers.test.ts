@@ -1,4 +1,5 @@
 import { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import { ORCHESTRATION_PROTOCOL_VERSION } from "@supaterm/contracts/environment";
 import { describe, expect, it } from "vite-plus/test";
 
 import { updateServers, updateServersResultText, type UpdatableMachine } from "./updateServers.ts";
@@ -9,17 +10,21 @@ function machine(
   overrides: Partial<UpdatableMachine> & { readonly selfUpdate?: "boot-service" | null } = {},
 ): UpdatableMachine {
   const { selfUpdate = "boot-service", ...rest } = overrides;
+  const environmentId = EnvironmentId.make(id);
   return {
-    environmentId: EnvironmentId.make(id),
+    environmentId,
     label: id,
     serverConfig: {
       environment: {
+        environmentId,
+        label: id,
+        platform: { os: "linux", arch: "x64" },
+        orchestrationProtocolVersion: ORCHESTRATION_PROTOCOL_VERSION,
         serverVersion,
         capabilities: {
-          repositoryIdentity: true,
           ...(selfUpdate === null ? {} : { serverSelfUpdate: selfUpdate }),
         },
-      } as NonNullable<UpdatableMachine["serverConfig"]>["environment"],
+      },
     },
     connected: true,
     canMaintain: true,
