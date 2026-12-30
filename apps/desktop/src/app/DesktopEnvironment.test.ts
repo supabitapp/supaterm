@@ -3,6 +3,7 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, describe, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
+import * as Option from "effect/Option";
 
 import * as DesktopEnvironment from "./DesktopEnvironment.ts";
 import * as DesktopConfig from "./DesktopConfig.ts";
@@ -121,6 +122,19 @@ describe("DesktopEnvironment", () => {
         assert.equal(yield* profile("/tmp/a/supaterm"), "/tmp/a/supaterm/electron");
         assert.equal(yield* profile("/tmp/b/supaterm"), "/tmp/b/supaterm/electron");
       }),
+  );
+
+  // regression: #67749
+  it.effect("expands a home-relative SUPATERM_HOME the way the server does", () =>
+    Effect.gen(function* () {
+      const nested = yield* makeEnvironment({}, { SUPATERM_HOME: "~/supaterm-data" });
+      const bare = yield* makeEnvironment({}, { SUPATERM_HOME: "~" });
+
+      assert.equal(nested.stateDir, "/Users/alice/supaterm-data/userdata");
+      assert.equal(bare.stateDir, "/Users/alice/userdata");
+      // The AppImage link handler starts the app with this one.
+      assert.deepEqual(nested.configuredSupatermHome, Option.some("/Users/alice/supaterm-data"));
+    }),
   );
 
   it.effect("ignores a relative XDG_CONFIG_HOME", () =>

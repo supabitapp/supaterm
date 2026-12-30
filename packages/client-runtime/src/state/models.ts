@@ -206,6 +206,8 @@ export interface EnvironmentThreadShell {
   /** The thread in a linked environment that delegated this one, if one did. */
   readonly delegatedFrom: OrchestrationV2ThreadShell["delegatedFrom"] | null;
   readonly handoff: NonNullable<OrchestrationV2ThreadShell["handoff"]> | null;
+  /** The thread in a linked environment that this one continues, if it was moved here. */
+  readonly movedFrom?: OrchestrationV2ThreadShell["movedFrom"];
   /** The workflow run this thread is an agent step of, if it is one. */
   readonly workflowRun: OrchestrationV2ThreadShell["workflowRun"] | null;
   readonly activeProviderThreadId: OrchestrationV2ThreadShell["activeProviderThreadId"];
@@ -396,6 +398,7 @@ export function presentThreadShell(
     linkOrigin: thread.linkOrigin ?? null,
     delegatedFrom: thread.delegatedFrom ?? null,
     handoff: thread.handoff ?? null,
+    movedFrom: thread.movedFrom,
     workflowRun: thread.workflowRun ?? null,
     activeProviderThreadId: thread.activeProviderThreadId,
     latestRun,

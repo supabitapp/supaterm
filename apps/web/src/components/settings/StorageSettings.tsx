@@ -12,6 +12,7 @@ import { formatBytes } from "../../lib/formatBytes";
 import { environmentAtomList, environmentIdsKey } from "../../state/environmentAtomList";
 import { serverEnvironment } from "../../state/server";
 import { useAtomCommand } from "../../state/use-atom-command";
+import { WORKTREE_KEEP_WHEN } from "@supaterm/client-runtime/worktree-cleanup-settings";
 import { formatRelativeTimeLabel } from "@supaterm/client-runtime/relative-time";
 import { useNowMinute } from "../../hooks/useNowMinute";
 import { InlineConfirmButton } from "../InlineConfirm";
@@ -360,6 +361,7 @@ function CleanupSection() {
   const summaries = supported.map((environment) => {
     const query = state.find((entry) => entry.environmentId === environment.environmentId);
     const report = query?.report ?? null;
+    const { removed = 0, kept = 0, failed = 0 } = report?.counts ?? {};
     return {
       environment,
       environmentId: environment.environmentId,

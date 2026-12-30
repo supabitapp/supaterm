@@ -115,6 +115,7 @@ export function ThreadRouteView({
   const navigate = useNavigate();
   // Under Settings or Usage the thread stays mounted but must not move the route.
   const background = use(BackgroundThreadContext);
+  const inert = useDeferredBackgroundInert(background);
   // Matches still name the thread being left while a navigation away from it loads.
   const navigating = useRouterState({ select: (state) => state.isLoading });
   const draftId = target.kind === "draft" ? target.draftId : null;

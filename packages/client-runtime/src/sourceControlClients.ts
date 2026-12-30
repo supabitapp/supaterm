@@ -35,6 +35,17 @@ export function isPullRequestNotFound(failure: unknown): boolean {
   return isPullRequestOperationError(failure) && failure.reason === "not-found";
 }
 
+/**
+ * What a forge is called where someone chooses or sets it up. Older servers report "Bitbucket" for
+ * one of its two products; a sentence about a repository keeps the definition's `label`.
+ */
+export function sourceControlProviderName(kind: string, reported?: string): string {
+  const definition = sourceControlClients.find(kind);
+  return definition?.edition === undefined
+    ? (reported ?? sourceControlClients.get(kind).label)
+    : definition.pickerLabel;
+}
+
 /** A project's `owner/name` on its forge host, for a project on that forge. */
 export function projectRepositoryOn(
   kind: SourceControlProviderKind,

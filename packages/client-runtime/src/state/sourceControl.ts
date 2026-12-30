@@ -11,15 +11,35 @@ import type { EnvironmentRegistry } from "../connection/registry.ts";
 import * as Persistence from "../platform/persistence.ts";
 import { vcsCommandConcurrency, vcsCommandScheduler } from "./vcsCommandScheduler.ts";
 import { invalidateCachedVcsRefs } from "./vcsRefInvalidation.ts";
+import { createEnvironmentQueriesAtom } from "./environmentQueries.ts";
 
 export function createSourceControlEnvironmentAtoms<R, E>(
   runtime: Atom.AtomRuntime<EnvironmentRegistry | Persistence.EnvironmentCacheStore | R, E>,
 ) {
   const commandScheduler = createAtomCommandScheduler();
+  const discovery = createEnvironmentRpcQueryAtomFamily(runtime, {
+    label: "environment-data:server:source-control-discovery",
+    tag: WS_METHODS.serverDiscoverSourceControl,
+  });
   return {
-    discovery: createEnvironmentRpcQueryAtomFamily(runtime, {
-      label: "environment-data:server:source-control-discovery",
-      tag: WS_METHODS.serverDiscoverSourceControl,
+    discovery,
+    discoveries: createEnvironmentQueriesAtom(discovery),
+    appAccess: createEnvironmentRpcQueryAtomFamily(runtime, {
+      label: "environment-data:source-control:app-access",
+      tag: WS_METHODS.sourceControlAppAccess,
+    }),
+    // One check, as after cloning, where no view keeps the query mounted.
+    checkAppAccess: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:source-control:check-app-access",
+      tag: WS_METHODS.sourceControlAppAccess,
+    }),
+    checkStarred: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:source-control:check-starred",
+      tag: WS_METHODS.sourceControlStarred,
+    }),
+    star: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:source-control:star",
+      tag: WS_METHODS.sourceControlStar,
     }),
     repository: createEnvironmentRpcQueryAtomFamily(runtime, {
       label: "environment-data:source-control:repository",

@@ -147,11 +147,12 @@ describe("DesktopPreReadyPlatform", () => {
         yield* Layer.build(
           DesktopPreReadyPlatform.layer.pipe(
             Layer.provide(Layer.succeed(HostProcess.Platform, "linux")),
+            Layer.provide(Layer.succeed(HostProcess.HomeDirectory, "/home/alice")),
             Layer.provide(
               DesktopConfig.layerTest({
                 XDG_DATA_HOME: "/xdg",
                 APPIMAGE: "/Applications/current.AppImage",
-                SUPATERM_HOME: " /home/alice/.supaterm-desktop ",
+                SUPATERM_HOME: " ~/.supaterm-desktop ",
               }),
             ),
           ),
@@ -162,6 +163,7 @@ describe("DesktopPreReadyPlatform", () => {
         assert.include(identity.handler ?? "", "app='/Applications/current.AppImage'");
         assert.include(identity.handler ?? "", "SUPATERM_HOME='/home/alice/.supaterm-desktop'");
         assert.include(identity.desktopEntry ?? "", "Name=Supaterm\n");
+        assert.include(identity.desktopEntry ?? "", "StartupNotify=true");
         assert.include(identity.desktopEntry ?? "", "MimeType=x-scheme-handler/supaterm;");
         assert.include(
           identity.desktopEntry ?? "",

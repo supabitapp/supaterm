@@ -29,7 +29,12 @@ import * as HttpBody from "effect/http/HttpBody";
 import * as HttpRouter from "effect/http/HttpRouter";
 import * as HttpServerRequest from "effect/http/HttpServerRequest";
 import * as HttpServerResponse from "effect/http/HttpServerResponse";
-import { AuthSessionId, type ThreadId } from "@supaterm/contracts/baseSchemas";
+import {
+  AuthSessionId,
+  ThreadId,
+  type ProjectId,
+  type RunId,
+} from "@supaterm/contracts/baseSchemas";
 import { DeviceToolError } from "@supaterm/contracts/device";
 import { managedCapabilityDenial } from "@supaterm/contracts/managedPolicy";
 import { OrchestrationV2LinkedSender } from "@supaterm/contracts/orchestrationV2";
@@ -44,6 +49,7 @@ import * as MilestoneEvents from "../milestones/MilestoneEvents.ts";
 import * as McpWebhookTransport from "./McpWebhookTransport.ts";
 import * as ServerConfig from "../config.ts";
 import * as DeviceService from "../device/DeviceService.ts";
+import * as ServerEnvironment from "../environment/ServerEnvironment.ts";
 import * as HtmlRender from "../htmlRender/HtmlRender.ts";
 import * as ThreadCommandExecutor from "../orchestration-v2/ThreadCommandExecutor.ts";
 import * as ThreadManagementService from "../orchestration-v2/ThreadManagementService.ts";
@@ -347,6 +353,27 @@ const makeMcpAuthMiddleware = Effect.gen(function* () {
   const pullRequests = yield* Effect.serviceOption(PullRequestService.PullRequestService);
   const projections = yield* Effect.serviceOption(ProjectionStore.ProjectionStoreV2);
   const sessions = yield* Effect.serviceOption(SessionStore.SessionStore);
+  const environment = yield* Effect.serviceOption(ServerEnvironment.ServerEnvironment);
+  // The descriptor reads files, and every forwarded call passes here.
+  const environmentLabel = yield* Effect.cachedWithTTL(
+    Option.isNone(environment)
+      ? Effect.undefined
+      : Effect.map(environment.value.getDescriptor, ({ label }) => label),
+    "1 minute",
+  );
+  /** Names this environment to the agent that gets the linked thread's message. */
+  const withReceiverLabel = Effect.fnUntraced(function* (
+    invocation: McpInvocationContext.McpInvocationScope,
+  ) {
+    const client = invocation.client;
+    if (client?.senderThread === undefined) return invocation;
+    const receiverLabel = yield* environmentLabel;
+    if (receiverLabel === undefined) return invocation;
+    return {
+      ...invocation,
+      client: { ...client, senderThread: { ...client.senderThread, receiverLabel } },
+    };
+  });
   // Auth runs once per request, so a response that streams on ends when the outside client's
   // session is revoked or expires. `events/stream` ends itself first with
   // `notifications/events/terminated`, which cutting the body here would lose.
@@ -371,18 +398,32 @@ const makeMcpAuthMiddleware = Effect.gen(function* () {
     );
   };
   const lookupScope = yield* Effect.scope;
+  // Sibling threads can connect together. Share the running project check, never its
+  // completed answer. Retire the shared handle after one wait so a hung CLI cannot
+  // strand every new thread in that project.
+  const projectChecks = yield* Cache.make({
+    capacity: 1_000,
+    timeToLive: FORGE_LOOKUP_WAIT,
+    lookup: (projectId: ProjectId) =>
+      Effect.cachedWithTTL(
+        Option.isSome(pullRequests)
+          ? pullRequests.value.servesProject(projectId)
+          : Effect.undefined,
+        Duration.zero,
+      ),
+  });
   // Every request reads it, and a remote added mid-thread shows the tools within a minute.
   const forgeOfThread = yield* Cache.make({
     capacity: 1_000,
     timeToLive: Duration.minutes(1),
     lookup: (threadId: ThreadId): Effect.Effect<boolean | undefined> =>
-      Option.isNone(pullRequests) || Option.isNone(projections)
+      Option.isNone(projections)
         ? Effect.undefined
         : projections.value.getThreadShell(threadId).pipe(
             Effect.flatMap((thread) =>
               thread === null
                 ? Effect.undefined
-                : pullRequests.value.servesProject(thread.projectId),
+                : Cache.get(projectChecks, thread.projectId).pipe(Effect.flatten),
             ),
             Effect.orElseSucceed(() => undefined),
           ),
@@ -461,7 +502,7 @@ const makeMcpAuthMiddleware = Effect.gen(function* () {
       });
     }
     const asked = withModeLimit(
-      withLinkLabel(withSenderThread(invocation, request), request),
+      withLinkLabel(yield* withReceiverLabel(withSenderThread(invocation, request)), request),
       request,
     );
     if (asked === undefined) return invalidModeLimit;

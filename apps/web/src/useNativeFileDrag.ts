@@ -50,6 +50,7 @@ export function useNativeFileDrag(
             title: m(msg("Unable to drag file")),
             description: error instanceof Error ? error.message : m(msg("An error occurred.")),
           });
+          const view = event.currentTarget.ownerDocument.defaultView ?? window;
         });
       };
       if (reference) followPointerFileDrag(event.nativeEvent, reference, start);

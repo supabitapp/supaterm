@@ -202,10 +202,10 @@ export const SummaryChecksContextsNodesStatusContext = Schema.Struct({
 export interface SummaryChecksContextsNodesStatusContext extends Schema.Struct.Type<typeof SummaryChecksContextsNodesStatusContext.fields> {}
 
 /** Types that can be inside a StatusCheckRollup context. */
-export const StatusCheckRollupContextOther = Schema.Struct({
+export const SummaryChecksContextsNodesStatusCheckRollupContextOther = Schema.Struct({
   __typename: GraphQL.otherTypename<Shared.Typename.StatusCheckRollupContext>()(["CheckRun", "StatusContext"])
 })
-export interface StatusCheckRollupContextOther extends Schema.Struct.Type<typeof StatusCheckRollupContextOther.fields> {}
+export interface SummaryChecksContextsNodesStatusCheckRollupContextOther extends Schema.Struct.Type<typeof SummaryChecksContextsNodesStatusCheckRollupContextOther.fields> {}
 
 /** Information about pagination in a connection. */
 export const PageInfo = Schema.Struct({
@@ -831,10 +831,11 @@ export const PullRequestWatchFingerprintLegacy = GraphQL.query("PullRequestWatch
     variables: [
       { name: "owner", body: "String!" },
       { name: "name", body: "String!" },
-      { name: "number", body: "Int!" }
+      { name: "number", body: "Int!" },
+      { name: "checkIds", body: "Boolean!" }
     ],
     selections: [
-      { name: "repository", body: ["(owner:$", "owner", " name:$", "name", "){pullRequest(number:$", "number", "){...WatchFields}}"] }
+      { name: "repository", body: ["(owner:$", "owner", " name:$", "name", "){pullRequest(number:$", "number", "){...", "WatchFields", "}}"] }
     ],
     fragments: [
       { name: "WatchFields", body: ["on PullRequest{state mergeable headRefOid comments(first:100 orderBy:{field:UPDATED_AT direction:DESC}){totalCount nodes{lastEditedAt}}reviews(last:100){totalCount nodes{lastEditedAt}}reviewThreads{totalCount}commits(last:1){nodes{commit{...WatchChecks}}}}"] },
@@ -844,7 +845,8 @@ export const PullRequestWatchFingerprintLegacy = GraphQL.query("PullRequestWatch
   variables: {
     owner: Schema.String,
     name: Schema.String,
-    number: Shared.Int
+    number: Shared.Int,
+    checkIds: Schema.Boolean
   },
   result: Schema.Struct({
     /** Lookup a given repository by the owner and repository name. */

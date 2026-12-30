@@ -48,6 +48,7 @@ import type { ProviderChangeRequestSummary } from "@supaterm/source-control-core
 
 import type * as GitHubSchema from "../../schema/github.graphql.ts";
 import type {
+  TreeEntry,
   PullRequestCommitRollup,
   PullRequestSummaryFieldsBase,
   PullRequestSummaryWithStacksRepositoryPullRequestPullRequest as LinkedPullRequest,
@@ -185,6 +186,7 @@ interface WorkflowRunFields {
  * `status` plus a `conclusion` once it has completed; a commit status a single `state`.
  */
 interface CheckFields {
+  readonly id?: string | undefined;
   readonly name?: string | null | undefined;
   readonly context?: string | null | undefined;
   readonly status?: string | null | undefined;
@@ -321,6 +323,7 @@ const RawWorkflowRunsSchema = Schema.Struct({
 });
 
 const RawPullRequestFileSchema = Schema.Struct({
+  sha: Schema.optional(Schema.NullOr(Schema.String)),
   filename: Schema.String,
   status: Schema.optional(Schema.NullOr(Schema.String)),
   previous_filename: Schema.optional(Schema.NullOr(Schema.String)),
@@ -840,6 +843,10 @@ function toCheckEntries(raw: ReadonlyArray<CheckFields> | null | undefined): Rea
           status,
           description: trimmed(check.description),
           url: trimmed(check.detailsUrl) ?? trimmed(check.targetUrl),
+          ...(check.id !== undefined &&
+            (status === "failure" || status === "cancelled") && {
+              attemptId: check.id,
+            }),
           ...(typeof check.isRequired === "boolean" ? { required: check.isRequired } : {}),
           ...(check.placeholder ? { placeholder: true } : {}),
           ...(completedAt === null ? {} : { completedAt }),
@@ -1323,6 +1330,7 @@ export function toPullRequestSummary(
 export interface GitHubPullRequestWatchFingerprint {
   readonly status: string;
   readonly remarks: string;
+  readonly checksTruncated: boolean;
 }
 
 type WatchedPullRequest = PullRequestWatchFingerprintRepositoryPullRequestPullRequest | WatchFields;
@@ -1367,6 +1375,7 @@ export function toPullRequestWatchFingerprint(
   const merge = checkedMergeCommit(pr);
   const contexts = (merge ?? pr.commits.nodes?.[0]?.commit)?.statusCheckRollup?.contexts;
   return {
+    checksTruncated: contexts?.pageInfo?.hasNextPage === true,
     status: [
       pr.state,
       pr.mergeable,
@@ -1374,9 +1383,11 @@ export function toPullRequestWatchFingerprint(
       merge?.oid ?? "",
       stateCounts(contexts?.checkRunCountsByState ?? null),
       stateCounts(contexts?.statusContextCountsByState ?? null),
-      "mergeQueueRemovals" in pr ? (pr.mergeQueueRemovals?.filteredCount ?? 0) : 0,
-      newestFinish(contexts?.nodes),
-      "autoMergeCancellations" in pr ? pr.autoMergeCancellations.filteredCount : 0,
+      nodesOf(contexts)
+        .flatMap((node) => (node.__typename === "CheckRun" ? [node.id] : []))
+        .toSorted()
+        .join(","),
+      pr.mergeQueueRemovals?.filteredCount ?? 0,
     ].join(" "),
     remarks: [
       pr.comments.totalCount,
@@ -2385,11 +2396,22 @@ export function toViewerPermissions(
   };
 }
 
-export interface GitHubPullRequestFilesPatch {
-  readonly patch: string;
-  readonly truncated: boolean;
-  readonly rawCount: number;
-  readonly omittedFileStats: ReadonlyArray<PullRequestOmittedFileStat>;
+export type GitHubDiffFile = typeof RawPullRequestFileSchema.Type & {
+  readonly before?: TreeEntry | null;
+  readonly after?: TreeEntry | null;
+};
+
+function filePage(
+  entries: ReadonlyArray<unknown>,
+  revisions?: { oldRef: string; headRef: string },
+) {
+  const files = entries.flatMap((entry) => {
+    const file = decodeFileEntry(entry);
+    return Exit.isSuccess(file)
+      ? [{ ...file.value, status: file.value.status?.trim().toLowerCase() ?? null }]
+      : [];
+  });
+  return { files, rawCount: entries.length, revisions };
 }
 
 /**
@@ -2409,17 +2431,30 @@ export function decodeCommitFilesJson(
 }
 
 const decodeCommitFiles = decodeJsonResult(
-  Schema.Struct({ files: Schema.optional(Schema.NullOr(Schema.Array(Schema.Unknown))) }),
+  Schema.Struct({
+    files: Schema.optional(Schema.NullOr(Schema.Array(Schema.Unknown))),
+    sha: Schema.optional(Schema.String),
+    parents: Schema.optional(Schema.Array(Schema.Struct({ sha: Schema.String }))),
+  }),
 );
 
-function toFilesPatch(entries: ReadonlyArray<unknown>): GitHubPullRequestFilesPatch {
+export const decodeCommitFilesJson = (raw: string) =>
+  Result.map(decodeCommitFiles(raw), (commit) =>
+    filePage(commit.files ?? [], {
+      oldRef: commit.parents?.[0]?.sha ?? "",
+      headRef: commit.sha ?? "",
+    }),
+  );
+
+const blob = (entry: TreeEntry | null | undefined) =>
+  entry?.object?.__typename === "Blob" ? entry.object : null;
+
+/** The files API omits diff --git headers; assemble them for unified-patch viewers. */
+export function toFilesPatch(files: ReadonlyArray<GitHubDiffFile>) {
   const sections: string[] = [];
   const omittedFileStats: PullRequestOmittedFileStat[] = [];
   let truncated = false;
-  for (const entry of entries) {
-    const file = decodeFileEntry(entry);
-    if (Exit.isFailure(file)) continue;
-    const value = file.value;
+  for (const value of files) {
     const hunks = value.patch ?? "";
     const status = value.status?.trim().toLowerCase();
     if (hunks.length === 0) {
@@ -2436,27 +2471,28 @@ function toFilesPatch(entries: ReadonlyArray<unknown>): GitHubPullRequestFilesPa
     }
     const oldPath =
       status === "renamed" ? value.previous_filename || value.filename : value.filename;
+    const from = status === "added" ? "/dev/null" : quoteGitPatchPath(`a/${oldPath}`);
+    const to = status === "removed" ? "/dev/null" : quoteGitPatchPath(`b/${value.filename}`);
     const header = [
       `diff --git ${quoteGitPatchPath(`a/${oldPath}`)} ${quoteGitPatchPath(`b/${value.filename}`)}`,
-      ...(status === "added" ? ["new file mode 100644"] : []),
-      ...(status === "removed" ? ["deleted file mode 100644"] : []),
+      ...(status === "added" ? [`new file mode ${newMode ?? "100644"}`] : []),
+      ...(status === "removed" ? [`deleted file mode ${oldMode ?? "100644"}`] : []),
+      ...(modeChanged ? [`old mode ${oldMode}`, `new mode ${newMode}`] : []),
       ...(status === "renamed"
         ? [
             // The files API has no similarity score; Pierre needs this header to keep the rename.
-            `similarity index ${hunks.length > 0 || (value.additions ?? 0) + (value.deletions ?? 0) > 0 ? 0 : 100}%`,
+            `similarity index ${binary || hunks || changed ? 0 : 100}%`,
             `rename from ${quoteGitPatchPath(oldPath)}`,
             `rename to ${quoteGitPatchPath(value.filename)}`,
           ]
         : []),
-      `--- ${status === "added" ? "/dev/null" : quoteGitPatchPath(`a/${oldPath}`)}`,
-      `+++ ${status === "removed" ? "/dev/null" : quoteGitPatchPath(`b/${value.filename}`)}`,
+      ...(binary ? [`Binary files ${from} and ${to} differ`] : [`--- ${from}`, `+++ ${to}`]),
     ].join("\n");
     sections.push(hunks.length === 0 ? `${header}\n` : `${header}\n${hunks.replace(/\n?$/, "\n")}`);
   }
   return {
     patch: sections.join(""),
     truncated,
-    rawCount: entries.length,
     omittedFileStats,
   };
 }

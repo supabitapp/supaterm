@@ -30,6 +30,8 @@ import * as ProviderCredentialStore from "./ProviderCredentialStore.ts";
 import { codexAppServerArgs } from "./codexLaunchArgs.ts";
 
 const encodeJson = Schema.encodeEffect(Schema.fromJsonString(Schema.Unknown));
+const decodeJson = Schema.decodeEffect(Schema.fromJsonString(Schema.Unknown));
+const decodeString = Schema.decodeSync(Schema.fromJsonString(Schema.String));
 const decodeSettings = Schema.decodeSync(CodexSettings);
 const decodeCommand = Schema.decodeUnknownSync(
   Schema.fromJsonString(Schema.Tuple([Schema.String, Schema.Array(Schema.String)])),
@@ -151,6 +153,24 @@ it.live.each([
               "--import=data:text/javascript,if(process.env.ELECTRON_RUN_AS_NODE!=='1')process.exit(9)",
           }),
         };
+        const hostSpawner = yield* ChildProcessSpawner.ChildProcessSpawner;
+        // Codex prints an empty catalog when it cannot fetch one, as the local case does here.
+        const codexModels = ChildProcessSpawner.make((command) => {
+          assert.isTrue(ChildProcess.isStandardCommand(command));
+          const { args } = command as ChildProcess.StandardCommand;
+          const catalog =
+            source === "local" && !args.includes("--bundled")
+              ? { models: [] }
+              : {
+                  models: [
+                    { slug: "hears", input_modalities: ["text", "image", "audio"], extra: [1] },
+                    { slug: "reads", input_modalities: ["text"] },
+                  ],
+                };
+          return hostSpawner.spawn(
+            ChildProcess.make(process.execPath, ["-p", `'${JSON.stringify(catalog)}'`]),
+          );
+        });
         const runtime = yield* makeCodexManagedRuntime({
           instanceId,
           enabled: true,
@@ -264,7 +284,16 @@ it.live.each([
           assert.include(args, "features.multi_agent=false");
           assert.include(args, "features.multi_agent_v2=false");
           assert.include(args, "agents.enabled=false");
-          assert.notInclude(effective.config.launchArgs, "model_catalog_json");
+          // regression: #54834 ChatGPT sharing rejects a thread for good once a tool returns audio.
+          const catalogArg = args.find((arg) => arg.startsWith("model_catalog_json="))!;
+          const catalogPath = decodeString(catalogArg.slice("model_catalog_json=".length));
+          assert.isFalse(catalogPath.startsWith(sharedHome));
+          assert.deepEqual(yield* decodeJson(yield* fs.readFileString(catalogPath)), {
+            models: [
+              { slug: "hears", input_modalities: ["text", "image"], extra: [1] },
+              { slug: "reads", input_modalities: ["text"] },
+            ],
+          });
           assert.notInclude(effective.config.launchArgs, "x-openai-chatpass-test");
           assert.include(provider, "supports_websockets=false");
           assert.include(provider, "requires_openai_auth=false");

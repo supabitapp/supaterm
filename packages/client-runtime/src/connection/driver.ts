@@ -15,6 +15,7 @@ import type {
   ConnectionAttemptError,
   ConnectionAttemptStage,
   ConnectionTransientReason,
+  ConnectionTarget,
   PreparedConnection,
 } from "./model.ts";
 import { ConnectionTransientError } from "./model.ts";
@@ -41,6 +42,7 @@ import { translatableDetail } from "../errors/translatable.ts";
 export type ConnectionDriverProgress =
   | {
       readonly stage: "preparing";
+      readonly target?: ConnectionTarget;
     }
   | {
       readonly stage: Exclude<ConnectionAttemptStage, "preparing">;

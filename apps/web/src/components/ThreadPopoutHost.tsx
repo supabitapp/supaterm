@@ -3,6 +3,7 @@ import { T } from "gt-react";
 import { useEffect } from "react";
 
 import { useClientSettings } from "../hooks/useSettings";
+import { isBrowserSurfaceFocused } from "../lib/previewFocus";
 import {
   closeAllThreadPopouts,
   closeThreadPopout,

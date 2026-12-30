@@ -480,7 +480,8 @@ describe("Simlock device host", () => {
       const failure = yield* ready.devices.boot(iphone!).pipe(Effect.flip);
       expect(String(failure.cause)).toContain("No device matches. Retry.");
       expect(pool.ran("close")).toHaveLength(1);
-      expect(yield* ready.devices.boot(iphone!).pipe(Effect.flip)).toBeDefined();
+      const retry = yield* ready.devices.boot(iphone!).pipe(Effect.flip);
+      expect(String(retry.cause)).toContain("No device matches. Retry.");
       yield* Scope.close(scope, Exit.void);
     }).pipe(Effect.scoped, Effect.provide(layer)),
   );

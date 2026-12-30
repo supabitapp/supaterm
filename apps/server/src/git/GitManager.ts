@@ -66,6 +66,7 @@ import {
   resolveProjectSettings,
 } from "@supaterm/shared/projectSettings";
 import {
+  formatGeneratedBranchName,
   mergeGitStatusParts,
   parseGitRemoteFetchUrls,
   resolveAutoFeatureBranchName,
@@ -501,7 +502,7 @@ const isCommitSha = (value: string) => /^[0-9a-f]{7,64}$/i.test(value);
 
 // Cleaning first also turns look-alikes such as the full-width slash into a plain one.
 const featureBranchNameFromSubject = (subject: string) =>
-  sanitizeFeatureBranchName(sanitizeBranchFragment(subject).replaceAll("/", "-"));
+  sanitizeFeatureBranchName(formatGeneratedBranchName(subject).replaceAll("/", "-"));
 
 function resolvePullRequestWorktreeLocalBranchName(
   pullRequest: ResolvedPullRequest & PullRequestHeadRemoteInfo,
@@ -864,7 +865,7 @@ function headBranchProbe(
 }
 
 function appendUnique(values: string[], next: string | null | undefined): void {
-  const trimmed = next?.trim() ?? "";
+  const trimmed = trimAsciiWhitespace(next ?? "");
   if (trimmed.length === 0 || values.includes(trimmed)) {
     return;
   }
@@ -897,7 +898,10 @@ function toStatusPr(pr: PullRequestInfo): {
 }
 
 function normalizePullRequestReference(reference: string): string {
-  const trimmed = reference.trim();
+  const url = reference.trim();
+  // Git forbids ":" in branch names, so only a URL can match and lose its Unicode padding.
+  if (/^https?:\/\//i.test(url)) return url;
+  const trimmed = trimAsciiWhitespace(reference);
   const hashNumber = /^#(\d+)$/.exec(trimmed);
   return hashNumber?.[1] ?? trimmed;
 }
@@ -1282,13 +1286,13 @@ export const make = Effect.gen(function* () {
           ? yield* readRepositoryInstructions(cwd, "CLAUDE.md")
           : "";
         const examples = [
-          ...(subjects.length > 0
-            ? [["Recent commit subjects from this repository:", ...subjects].join("\n")]
-            : []),
           ...(agentInstructions ? [`Local AGENTS.md:\n${agentInstructions}`] : []),
           // CLAUDE.md is often a symlink or copy of AGENTS.md; skip the duplicate.
           ...(claudeInstructions && claudeInstructions !== agentInstructions
             ? [`Local CLAUDE.md:\n${claudeInstructions}`]
+            : []),
+          ...(subjects.length > 0
+            ? [["Recent commit subjects from this repository:", ...subjects].join("\n")]
             : []),
         ].join("\n\n");
         if (!examples) {

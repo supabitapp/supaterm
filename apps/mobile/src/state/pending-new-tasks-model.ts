@@ -127,7 +127,7 @@ export interface ThreadOutboxSendGate {
   readonly heldMessageIds: Readonly<Partial<Record<MessageId, "editing" | "paused" | "deleting">>>;
 }
 
-/** The outbox drain's gate for a creation: sendable, not failed, connected, shell live, operate granted, not backing off or held. */
+/** Whether a creation is on its first send, which lists it as working; a retry stays in its Unsent row. */
 export function isQueuedCreationSending(
   message: QueuedThreadMessage,
   gate: ThreadOutboxSendGate,

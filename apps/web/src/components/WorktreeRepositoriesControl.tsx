@@ -76,6 +76,7 @@ export const WorktreeRepositoriesControl = memo(function WorktreeRepositoriesCon
   useEffect(() => {
     if (noChoice) refreshFolders();
   }, [noChoice]);
+  // oxlint-disable-next-line react/exhaustive-effect-dependencies -- another project's folders are read again even when neither project offers a choice
 
   if (choices === null || choices.length === 0) return null;
 

@@ -1,16 +1,19 @@
 import { ProjectId } from "@supaterm/contracts/baseSchemas";
 import { ProviderInstanceId } from "@supaterm/contracts/providerInstance";
-import { DEFAULT_SERVER_SETTINGS, type ServerSettingsPatch } from "@supaterm/contracts/settings";
+import { DEFAULT_SERVER_SETTINGS } from "@supaterm/contracts/settings";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import type { ReactNode } from "react";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
+import type { WorktreeTexts } from "./useWorktreeTexts";
+
 const { Children, mocks } = vi.hoisted(() => ({
   Children: ({ children }: { children?: ReactNode }) => children,
   mocks: {
-    branchNaming: { onChange: (_patch: ServerSettingsPatch) => {} },
+    worktree: { texts: null as WorktreeTexts | null },
+    selects: new Map<string, (id: string) => void>(),
     updateSettings: vi.fn(),
     alert: vi.fn(),
     targets: [] as ReturnType<typeof environment>[],
@@ -48,7 +51,12 @@ vi.mock("../../state/preferences", () => ({
   saveMobilePreferences: {},
 }));
 vi.mock("./components/AutoMarkDoneDaysField", () => ({ AutoMarkDoneDaysField: () => null }));
-vi.mock("./components/IssueTrackerSection", () => ({ IssueTrackerSection: () => null }));
+vi.mock("./components/IssueTrackerList", () => ({ IssueTrackerList: () => null }));
+vi.mock("./components/SourceControlAccounts", () => ({ ProjectAccountSection: () => null }));
+vi.mock("./components/VersionControlSection", () => ({ VersionControlSection: () => null }));
+vi.mock("./components/SourceControlProviderList", () => ({
+  SourceControlProviderList: () => null,
+}));
 vi.mock("react-native-safe-area-context", () => ({ useSafeAreaInsets: () => ({ bottom: 0 }) }));
 vi.mock("@react-navigation/native", () => ({ useNavigation: () => ({}) }));
 vi.mock("../../state/session", () => ({
@@ -133,6 +141,12 @@ vi.mock("./components/SettingsEnvironmentFilterHeader", () => ({
     items: [],
   }),
 }));
+vi.mock("./components/SourceControlWritingSections", () => ({
+  SourceControlWritingSections: () => null,
+}));
+vi.mock("./components/SettingSwitch", () => ({ SettingSwitch: () => null }));
+vi.mock("./components/SettingsSelectRow", () => ({ SettingsSelectRow: () => null }));
+vi.mock("./InstructionsSheet", () => ({ InstructionsSheet: () => null }));
 vi.mock("./components/DatabaseStorageNotice", () => ({ DatabaseStorageNotice: () => null }));
 vi.mock("./components/SettingsSection", () => ({ SettingsSection: Children }));
 vi.mock("../../components/ui/ListRowLayout", () => ({
@@ -166,19 +180,34 @@ vi.mock("./components/SettingsSwitchRow", () => ({
     </button>
   ),
 }));
-vi.mock("./components/SettingsRow", () => ({ SettingsRow: () => null }));
-vi.mock("./components/OrchestrationSkillsSection", () => ({
-  OrchestrationSkillsSection: () => null,
+vi.mock("../../components/ui/ScopedSwitchRow", () => ({
+  ScopedSwitchRow: (props: { label: string; state: { disabled: boolean } }) => (
+    <button role="switch" disabled={props.state.disabled}>
+      {props.label}
+    </button>
+  ),
 }));
-vi.mock("./components/BranchNamingSettings", () => ({
-  BranchNamingSettings: (props: { onChange: (patch: ServerSettingsPatch) => void }) => {
-    mocks.branchNaming.onChange = props.onChange;
+vi.mock("./ModelSetting", () => ({ ModelSettingRow: () => null }));
+vi.mock("./TextSetting", () => ({ TextSettingRow: () => null, TextSettingSheet: () => null }));
+vi.mock("./WorktreeSettings", () => ({
+  BRANCH_NAMING_CHOICES: [{ mode: "custom", label: "Custom", description: "" }],
+  BranchNamesSection: (props: { children: ReactNode; texts: WorktreeTexts }) => {
+    mocks.worktree.texts = props.texts;
+    return props.children;
+  },
+  WorktreeCleanupSection: () => null,
+  WorktreeLocationRow: () => null,
+}));
+vi.mock("./components/SettingsSelectRow", () => ({
+  SettingsSelectRow: (props: { label: string; onSelect: (id: string) => void }) => {
+    mocks.selects.set(props.label, props.onSelect);
     return null;
   },
 }));
 vi.mock("./components/ThreadTitleInstructionsSettings", () => ({
   ThreadTitleInstructionsSettings: () => null,
 }));
+vi.mock("./components/SettingsRow", () => ({ SettingsRow: () => null }));
 vi.mock("./settings-environment-filter", () => ({
   useSettingsEnvironmentFilter: () => ({
     selectedTargets: mocks.targets,
@@ -241,14 +270,14 @@ afterEach(() => {
 });
 
 describe("SettingsServerControlsRouteScreen", () => {
-  it("sends a draft saved during a pending write once that write settles", async () => {
+  it("sends text saved during a pending write once that write settles", async () => {
     const pending = Promise.withResolvers<AsyncResult.Success<void>>();
     mocks.updateSettings.mockReturnValueOnce(pending.promise);
     act(() => root.render(<SettingsWorktreesRouteScreen />));
 
-    act(() => mocks.branchNaming.onChange({ branchNamingMode: "custom" }));
-
-    act(() => mocks.branchNaming.onChange({ branchNameInstructions: "Use issue IDs." }));
+    await act(async () => mocks.selects.get("Naming")!("custom"));
+    act(() => mocks.worktree.texts!.field("branchNameInstructions").setText("Use issue IDs."));
+    act(() => mocks.worktree.texts!.save());
     expect(mocks.updateSettings).toHaveBeenCalledOnce();
 
     await act(async () => pending.resolve(AsyncResult.success(undefined)));
@@ -262,13 +291,27 @@ describe("SettingsServerControlsRouteScreen", () => {
     });
   });
 
+  // regression: #18381 branch naming text saves when you leave the screen
+  it("saves everything typed in one patch when the screen closes", async () => {
+    act(() => root.render(<SettingsWorktreesRouteScreen />));
+    act(() => mocks.worktree.texts!.field("branchNamePrefix").setText("feat/"));
+    act(() => mocks.worktree.texts!.field("branchNameInstructions").setText("New rules."));
+    await act(async () => root.unmount());
+    root = createRoot(container);
+
+    expect(mocks.updateSettings).toHaveBeenCalledExactlyOnceWith({
+      environmentId: "local",
+      input: { patch: { branchNamePrefix: "feat/", branchNameInstructions: "New rules." } },
+    });
+  });
+
   it("disables auto-mark-done when a selected environment cannot save settings", () => {
     mocks.targets = [environment("local", "Local"), environment("remote", "Remote")];
     mocks.readOnly = new Set(["remote"]);
     act(() => root.render(<SettingsThreadsRouteScreen />));
 
-    const autoSettle = [...container.querySelectorAll<HTMLButtonElement>('[role="switch"]')].find(
-      (button) => button.textContent === "Automatically mark merged threads as Done",
+    const autoMarkDone = [...container.querySelectorAll<HTMLButtonElement>('[role="switch"]')].find(
+      (button) => button.textContent === "Merged threads",
     )!;
     expect(autoSettle.disabled).toBe(true);
   });

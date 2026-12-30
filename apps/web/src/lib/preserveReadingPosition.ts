@@ -1,9 +1,12 @@
 import { observeResize } from "./observeResize";
+import { isElementOfAnyWindow } from "./ownerWindow";
+
+const isTextNode = (node: Node): node is Text => node.nodeType === Node.TEXT_NODE;
 
 function nodeEdgeRect(node: Node, scroller: HTMLElement, atEnd: boolean): DOMRect | null {
-  if (node instanceof Element) return node !== scroller ? node.getBoundingClientRect() : null;
-  if (!(node instanceof Text) || node.data.length === 0) return null;
-  const edge = document.createRange();
+  if (isElementOfAnyWindow(node)) return node !== scroller ? node.getBoundingClientRect() : null;
+  if (!isTextNode(node) || node.data.length === 0) return null;
+  const edge = scroller.ownerDocument.createRange();
   edge.setStart(node, atEnd ? node.data.length : 0);
   edge.collapse(true);
   return edge.getBoundingClientRect();
@@ -14,7 +17,7 @@ function collapsedRangeRect(range: Range, scroller: HTMLElement): DOMRect | null
   const rect = range.getBoundingClientRect();
   if (rect.height > 0) return rect;
   const { startContainer: el, startOffset: i } = range;
-  if (!(el instanceof Element)) return null;
+  if (!isElementOfAnyWindow(el)) return null;
   for (const [start, step] of [
     [i, 1],
     [i - 1, -1],
@@ -34,6 +37,9 @@ export function preserveReadingPosition(
   scroller: HTMLElement,
   enabled: () => boolean = () => true,
 ): () => void {
+  // A thread pop-out shows the scroller in another window's document.
+  const document = scroller.ownerDocument;
+  const view = document.defaultView ?? window;
   // Seeded by the observer's first report or an earlier scroll, never read here: that would force
   // a layout mid-commit. A resize before either is not corrected.
   let width: number | null = null;
@@ -108,9 +114,9 @@ export function preserveReadingPosition(
     }
     width = nextWidth;
     restore();
-    if (frame !== null) cancelAnimationFrame(frame);
+    if (frame !== null) view.cancelAnimationFrame(frame);
     // Virtualized rows can finish measuring in the next frame. Keep the same text anchor then.
-    frame = requestAnimationFrame(() => {
+    frame = view.requestAnimationFrame(() => {
       restore();
       frame = null;
       capture();
@@ -144,22 +150,35 @@ export function preserveReadingPosition(
     else anchor = null;
   };
   scroller.addEventListener("scroll", follow, { passive: true });
-  scroller.addEventListener("input", capture);
+  // Typing fires input, then selectionchange for the same caret. Measure it once.
+  let typedCaret: { node: Node | null; offset: number } | null = null;
+  const captureInput = () => {
+    capture();
+    const selection = scroller.isContentEditable ? document.getSelection() : null;
+    typedCaret = selection?.isCollapsed
+      ? { node: selection.anchorNode, offset: selection.anchorOffset }
+      : null;
+  };
+  scroller.addEventListener("input", captureInput);
   const captureSelection = () => {
-    if (document.activeElement === scroller) capture();
+    if (document.activeElement !== scroller) return;
+    const typed = typedCaret;
+    typedCaret = null;
+    const selection = typed && document.getSelection();
+    if (
+      selection?.isCollapsed &&
+      selection.anchorNode === typed?.node &&
+      selection.anchorOffset === typed.offset
+    )
+      return;
+    capture();
   };
   if (scroller.isContentEditable) document.addEventListener("selectionchange", captureSelection);
-  const drive = () => {
-    if (gesture === null) {
-      capture();
-      gesture = requestAnimationFrame(settled);
-    }
-    moving = true;
-    if (frame === null) return;
-    cancelAnimationFrame(frame);
+  const interrupt = () => {
+    if (frame !== null) view.cancelAnimationFrame(frame);
     anchor = null;
     // Scrolling wins over a pending resize correction; the next frame captures the reader's new place.
-    frame = requestAnimationFrame(() => {
+    frame = view.requestAnimationFrame(() => {
       frame = null;
       width = scroller.clientWidth;
       capture();
@@ -169,10 +188,10 @@ export function preserveReadingPosition(
   scroller.addEventListener("touchmove", drive, { passive: true });
   return () => {
     stop();
-    if (frame !== null) cancelAnimationFrame(frame);
+    if (frame !== null) view.cancelAnimationFrame(frame);
     if (gesture !== null) cancelAnimationFrame(gesture);
     scroller.removeEventListener("scroll", follow);
-    scroller.removeEventListener("input", capture);
+    scroller.removeEventListener("input", captureInput);
     document.removeEventListener("selectionchange", captureSelection);
     scroller.removeEventListener("wheel", drive);
     scroller.removeEventListener("touchmove", drive);

@@ -19,6 +19,8 @@ export const ModelListRow = memo(function ModelListRow(props: {
   slug: string;
   name: string;
   subProvider?: string | undefined;
+  /** Off under a heading that already names the sub-provider. */
+  showSubProvider: boolean;
   instanceId: ProviderInstanceId;
   driverKind: ProviderDriverKind;
   providerDisplayName: string;
@@ -89,6 +91,11 @@ export const ModelListRow = memo(function ModelListRow(props: {
             </Badge>
           ) : null}
         </div>
+        {props.showSubProvider && props.subProvider ? (
+          <div dir="auto" className="truncate text-xs leading-snug text-muted-foreground/70">
+            {props.subProvider}
+          </div>
+        ) : null}
         {props.notice ? (
           <div
             className="mt-1 text-xs font-normal leading-snug text-muted-foreground wrap-break-word"

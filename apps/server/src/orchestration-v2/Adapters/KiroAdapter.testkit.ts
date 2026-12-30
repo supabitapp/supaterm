@@ -40,7 +40,7 @@ function layerKiroProviderAdapterRegistryReplay(
       const path = yield* Path.Path;
       const childProcessSpawner = yield* ChildProcessSpawner.ChildProcessSpawner;
       const replayDir = yield* fileSystem
-        .makeTempDirectory({
+        .makeTempDirectoryScoped({
           prefix: `supaterm-orchestration-v2-kiro-replay-${transcript.scenario}-`,
         })
         .pipe(Effect.orDie);

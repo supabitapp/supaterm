@@ -35,6 +35,7 @@ import {
   shortcutConflictKey,
 } from "@supaterm/shared/keybindings";
 import {
+  type MouseEvent,
   type ReactNode,
   useContext,
   useEffect,

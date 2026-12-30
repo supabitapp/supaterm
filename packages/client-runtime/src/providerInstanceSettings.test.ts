@@ -1,12 +1,14 @@
 import { AuthProvidersManageScope } from "@supaterm/contracts/auth";
 import { ProjectId } from "@supaterm/contracts/baseSchemas";
 import { ProviderDriverKind, ProviderInstanceId } from "@supaterm/contracts/providerInstance";
+import type { ServerProvider } from "@supaterm/contracts/server";
 import type { ServerSettings } from "@supaterm/contracts/settings";
 import { describe, expect, it } from "vite-plus/test";
 
 import {
   buildProviderInstanceOverridePatch,
   canWriteProviderOverride,
+  planProviderInstanceUpdate,
   resolveProviderInstanceEnablement,
   resolveRemoteOperateAccess,
 } from "./providerInstanceSettings.ts";
@@ -129,5 +131,41 @@ describe("remote operate access", () => {
         hasError: false,
       }),
     ).toBe("denied");
+  });
+});
+
+describe("planProviderInstanceUpdate", () => {
+  it("keeps a text generator selection when the first enabled provider is turned off", () => {
+    const instanceId = ProviderInstanceId.make("codex");
+    const providers = ["codex", "claudeAgent"].map((id) => ({
+      instanceId: ProviderInstanceId.make(id),
+      driver: ProviderDriverKind.make(id),
+      enabled: true,
+    })) as unknown as ServerProvider[];
+    const settings = {
+      textGenerators: {
+        [ProviderInstanceId.make("my-title-generator")]: {
+          kind: "openaiCompatible",
+          baseUrl: "http://127.0.0.1:8080/v1",
+          apiKey: "",
+          enabled: true,
+        },
+      },
+      textGenerationModelSelection: {
+        instanceId: ProviderInstanceId.make("my-title-generator"),
+        model: "my-title-model",
+      },
+    } satisfies Pick<ServerSettings, "textGenerators" | "textGenerationModelSelection">;
+
+    const { patch } = planProviderInstanceUpdate({
+      settings,
+      providers,
+      instanceId,
+      previous: { driver: codex, enabled: true },
+      next: { driver: codex, enabled: false },
+      canWriteSettings: true,
+    });
+
+    expect(patch).toEqual({});
   });
 });

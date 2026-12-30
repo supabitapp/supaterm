@@ -122,6 +122,10 @@ import { SettingsProviderSessionsRouteScreen } from "./features/settings/Setting
 import { SettingsPairingLinkRouteScreen } from "./features/settings/access/SettingsPairingLinkRouteScreen";
 import { SettingsEnvironmentDetailRouteScreen } from "./features/settings/SettingsEnvironmentDetailRouteScreen";
 import { SettingsIssueTrackerRouteScreen } from "./features/settings/SettingsIssueTrackerRouteScreen";
+import {
+  SettingsIssueTrackerOverviewRouteScreen,
+  SettingsSourceControlHostRouteScreen,
+} from "./features/settings/SettingsSourceControlDetailRouteScreens";
 import { SettingsEnvironmentsRouteScreen } from "./features/settings/SettingsEnvironmentsRouteScreen";
 import { SettingsFollowUpRouteScreen } from "./features/settings/SettingsFollowUpRouteScreen";
 import {
@@ -144,6 +148,8 @@ import {
   ScheduledTaskRepositoriesPickerRouteScreen,
   ScheduledTaskThreadPickerRouteScreen,
 } from "./features/settings/ScheduledTaskPickerScreens";
+import { SettingsModelPickerRouteScreen } from "./features/settings/SettingsModelPickerRouteScreen";
+import { SettingsModelRouteScreen } from "./features/settings/ModelSetting";
 import { SettingsKeyboardRouteScreen } from "./features/settings/SettingsKeyboardRouteScreen";
 import {
   LegalDocumentRouteScreen,
@@ -198,6 +204,10 @@ const ROUTE_TITLES: Readonly<Record<string, string | Msg>> = {
   SettingsPairingLink: msg("New pairing link"),
   SettingsEnvironmentNewThreads: msg("Threads"),
   SettingsEnvironmentSourceControl: msg("Source control & issues"),
+  SettingsSourceControlHost: msg({
+    context: "settings page of one source control provider",
+  })`Provider`,
+  SettingsIssueTrackerOverview: msg("Issue tracker"),
   SettingsIssueTracker: msg("Issue tracker"),
   SettingsEnvironmentAgentBehavior: msg("Threads"),
   SettingsWorktrees: msg("Worktrees"),
@@ -307,6 +317,14 @@ const SETTINGS_SCREENS = {
   SettingsEnvironmentSourceControl: createNativeStackScreen({
     screen: SettingsEnvironmentSourceControlRouteScreen,
     linking: "settings/source-control",
+    options: settingsPage(),
+  }),
+  SettingsSourceControlHost: createNativeStackScreen({
+    screen: SettingsSourceControlHostRouteScreen,
+    options: settingsPage(),
+  }),
+  SettingsIssueTrackerOverview: createNativeStackScreen({
+    screen: SettingsIssueTrackerOverviewRouteScreen,
     options: settingsPage(),
   }),
   SettingsIssueTracker: createNativeStackScreen({
@@ -464,6 +482,14 @@ const SETTINGS_SCREENS = {
   SettingsScheduledTaskThread: createNativeStackScreen({
     screen: ScheduledTaskThreadPickerRouteScreen,
     options: settingsPage(),
+  }),
+  SettingsModelPicker: createNativeStackScreen({
+    screen: SettingsModelPickerRouteScreen,
+    options: THREAD_SETTINGS_ROUTE,
+  }),
+  SettingsModel: createNativeStackScreen({
+    screen: SettingsModelRouteScreen,
+    options: THREAD_SETTINGS_ROUTE,
   }),
   SettingsScheduledTaskModel: createNativeStackScreen({
     screen: ScheduledTaskModelPickerRouteScreen,

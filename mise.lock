@@ -44,44 +44,44 @@ url_api = "https://api.github.com/repos/jdx/arbitre/releases/assets/903431530"
 provenance = "github-attestations"
 
 [[tools."github:voidzero-dev/vite-plus"]]
-version = "1.11.1"
+version = "1.12.0"
 backend = "github:voidzero-dev/vite-plus"
-specifiers = ["1.11.1"]
+specifiers = ["1.12.0"]
 
 [tools."github:voidzero-dev/vite-plus"."platforms.linux-arm64"]
-checksum = "sha256:1fb01f2cbe2d30948a0037240d11e7db620548472cb66db7b30e73f9b62c996f"
-url = "https://github.com/voidzero-dev/vite-plus/releases/download/v1.11.1/vp-aarch64-unknown-linux-gnu.tar.gz"
-url_api = "https://api.github.com/repos/voidzero-dev/vite-plus/releases/assets/900725553"
+checksum = "sha256:3c0cbc1ea8105ed47a0e06ce4d05113851a1775cf836286a0fb86f3c20947ff8"
+url = "https://github.com/voidzero-dev/vite-plus/releases/download/v1.12.0/vp-aarch64-unknown-linux-gnu.tar.gz"
+url_api = "https://api.github.com/repos/voidzero-dev/vite-plus/releases/assets/931801634"
 provenance = "github-attestations"
 
 [tools."github:voidzero-dev/vite-plus"."platforms.linux-x64"]
-checksum = "sha256:d183089aa17a2a26b8c68cd17abbb02ebbd3ac47e9b6aa75dca69cec234ccf4c"
-url = "https://github.com/voidzero-dev/vite-plus/releases/download/v1.11.1/vp-x86_64-unknown-linux-gnu.tar.gz"
-url_api = "https://api.github.com/repos/voidzero-dev/vite-plus/releases/assets/900725549"
+checksum = "sha256:ea1b6dd803acc9c4dc4cf61725f62935e926a60925d4f60ff1d77bdd058d4c4d"
+url = "https://github.com/voidzero-dev/vite-plus/releases/download/v1.12.0/vp-x86_64-unknown-linux-gnu.tar.gz"
+url_api = "https://api.github.com/repos/voidzero-dev/vite-plus/releases/assets/931801638"
 provenance = "github-attestations"
 
 [tools."github:voidzero-dev/vite-plus"."platforms.macos-arm64"]
-checksum = "sha256:7013891a1acb31fbba40dd84931d327d824a07178844896337f3851791a5714a"
-url = "https://github.com/voidzero-dev/vite-plus/releases/download/v1.11.1/vp-aarch64-apple-darwin.tar.gz"
-url_api = "https://api.github.com/repos/voidzero-dev/vite-plus/releases/assets/900725544"
+checksum = "sha256:a15046c30d09482b484e4faba4fe5e91eabc285e2a62351dff55ab10dad999a9"
+url = "https://github.com/voidzero-dev/vite-plus/releases/download/v1.12.0/vp-aarch64-apple-darwin.tar.gz"
+url_api = "https://api.github.com/repos/voidzero-dev/vite-plus/releases/assets/931801615"
 provenance = "github-attestations"
 
 [tools."github:voidzero-dev/vite-plus"."platforms.macos-x64"]
-checksum = "sha256:7aa9ac55693793ab6c012279ad73731bb874b7f6334d01254c51d29d69c09f0a"
-url = "https://github.com/voidzero-dev/vite-plus/releases/download/v1.11.1/vp-x86_64-apple-darwin.tar.gz"
-url_api = "https://api.github.com/repos/voidzero-dev/vite-plus/releases/assets/900725548"
+checksum = "sha256:563eb3599d5619d00cd2bc90ec76420857dbbad4efbec6fa7ca877aa89891008"
+url = "https://github.com/voidzero-dev/vite-plus/releases/download/v1.12.0/vp-x86_64-apple-darwin.tar.gz"
+url_api = "https://api.github.com/repos/voidzero-dev/vite-plus/releases/assets/931801619"
 provenance = "github-attestations"
 
 [tools."github:voidzero-dev/vite-plus"."platforms.windows-arm64"]
-checksum = "sha256:08e21d6de33a5c8ae9c004b268bd86c522baef3fd85bc80745c6659bc43fa030"
-url = "https://github.com/voidzero-dev/vite-plus/releases/download/v1.11.1/vp-aarch64-pc-windows-msvc.zip"
-url_api = "https://api.github.com/repos/voidzero-dev/vite-plus/releases/assets/900725556"
+checksum = "sha256:4f179c3289048fd2d1cb5d250bfa62512f513b2b7a2662d2bbe09a9768c65bb2"
+url = "https://github.com/voidzero-dev/vite-plus/releases/download/v1.12.0/vp-aarch64-pc-windows-msvc.zip"
+url_api = "https://api.github.com/repos/voidzero-dev/vite-plus/releases/assets/931801636"
 provenance = "github-attestations"
 
 [tools."github:voidzero-dev/vite-plus"."platforms.windows-x64"]
-checksum = "sha256:b85a60c6b38e56d9987ddcb8a3a7e33f257408a336dba2e6828acf805e8f67b5"
-url = "https://github.com/voidzero-dev/vite-plus/releases/download/v1.11.1/vp-x86_64-pc-windows-msvc.zip"
-url_api = "https://api.github.com/repos/voidzero-dev/vite-plus/releases/assets/900725543"
+checksum = "sha256:1e8639b8afee495f61e56b996579c7950e50b55edf0caaab7df569bd481f7708"
+url = "https://github.com/voidzero-dev/vite-plus/releases/download/v1.12.0/vp-x86_64-pc-windows-msvc.zip"
+url_api = "https://api.github.com/repos/voidzero-dev/vite-plus/releases/assets/931801629"
 provenance = "github-attestations"
 
 [[tools.gitleaks]]

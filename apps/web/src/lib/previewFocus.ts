@@ -1,9 +1,15 @@
 export const FILE_PREVIEW_DIALOG_ID = "file-preview-dialog";
+export const COMPOSER_FILE_PREVIEW_DIALOG_ID = "composer-file-preview-dialog";
 
 export function isPreviewFocused(doc: Document = document): boolean {
-  // The file dialog is modal: keys pressed in a menu over it are not for the chat behind it either.
+  // File dialogs are modal: keys pressed in a menu over them are not for the chat behind them either.
   // Looked up by id because this runs on key presses, where a selector would walk the whole thread.
-  if (doc.getElementById(FILE_PREVIEW_DIALOG_ID)) return true;
+  if (
+    doc.getElementById(FILE_PREVIEW_DIALOG_ID) ||
+    doc.getElementById(COMPOSER_FILE_PREVIEW_DIALOG_ID)
+  ) {
+    return true;
+  }
   const activeElement = doc.activeElement;
   if (!(activeElement instanceof HTMLElement)) return false;
   if (!activeElement.isConnected) return false;

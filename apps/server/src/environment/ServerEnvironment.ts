@@ -239,6 +239,7 @@ const make = Effect.fn("ServerEnvironment.make")(function* <R>(
       artifactThumbnails: true,
       linkedThreadRefreshes: true,
       issueLinkedThreads: true,
+      gitHubIssueSummaries: true,
       guestShareList: true,
       gitLabIssueSummaries: true,
       reviewFileGroups: true,

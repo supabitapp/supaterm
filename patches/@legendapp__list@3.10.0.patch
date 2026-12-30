@@ -24,6 +24,40 @@ diff --git a/react-native.js b/react-native.js
      const size = knownSize !== void 0 ? knownSize : getItemSize(ctx, id, i, data[i], useAverageSize, preferCachedSize, notifyTotalSizeWhileCachingSizes);
      if (IS_DEV && needsIndexByKey) {
        if (indexByKeyForChecking.has(id)) {
+@@ -6076,15 +6081,29 @@
+ }) {
+   const ctx = useStateContext();
+   const [containerLayoutEpoch] = useArr$(["containerLayoutEpoch"]);
++  const layoutPasses = React2__namespace.useRef(0);
+   React2__namespace.useLayoutEffect(() => {
+     if (Platform.OS === "web") {
+       sortContainerElements(ctx);
+     }
+     if (IsNewArchitecture) {
+-      const targetContainerIds = getContainerLayoutEffectScope(ctx);
+-      if (targetContainerIds !== void 0) {
+-        measureContainersInLayoutEffect(ctx, targetContainerIds);
+-      }
++      const measure = () => {
++        const targetContainerIds = getContainerLayoutEffectScope(ctx);
++        if (targetContainerIds !== void 0) {
++          measureContainersInLayoutEffect(ctx, targetContainerIds);
++        }
++      };
++      if (layoutPasses.current === 0) {
++        setTimeout(() => {
++          layoutPasses.current = 0;
++        }, 0);
++      }
++      const pass = ++layoutPasses.current;
++      // Rows far shorter than their estimate mount one per pass. A microtask restarts React's
++      // nested update count before paint; the timer keeps a layout that never settles from hanging.
++      if (pass % 8 !== 0) measure();
++      else if (pass < 256) ctx.state.scheduledWork.microtask(measure, "containerLayout");
++      else ctx.state.scheduledWork.timeout(measure, 0, "containerLayout");
+     }
+   }, [ctx, containerLayoutEpoch]);
+   return children;
 diff --git a/react-native.mjs b/react-native.mjs
 --- a/react-native.mjs
 +++ b/react-native.mjs
@@ -75,7 +109,41 @@ diff --git a/react-native.mjs b/react-native.mjs
      if (IS_DEV && needsIndexByKey) {
        if (indexByKeyForChecking.has(id)) {
          console.error(
-@@ -7652,6 +7662,10 @@
+@@ -6055,15 +6065,29 @@
+ }) {
+   const ctx = useStateContext();
+   const [containerLayoutEpoch] = useArr$(["containerLayoutEpoch"]);
++  const layoutPasses = React2.useRef(0);
+   React2.useLayoutEffect(() => {
+     if (Platform.OS === "web") {
+       sortContainerElements(ctx);
+     }
+     if (IsNewArchitecture) {
+-      const targetContainerIds = getContainerLayoutEffectScope(ctx);
+-      if (targetContainerIds !== void 0) {
+-        measureContainersInLayoutEffect(ctx, targetContainerIds);
+-      }
++      const measure = () => {
++        const targetContainerIds = getContainerLayoutEffectScope(ctx);
++        if (targetContainerIds !== void 0) {
++          measureContainersInLayoutEffect(ctx, targetContainerIds);
++        }
++      };
++      if (layoutPasses.current === 0) {
++        setTimeout(() => {
++          layoutPasses.current = 0;
++        }, 0);
++      }
++      const pass = ++layoutPasses.current;
++      // Rows far shorter than their estimate mount one per pass. A microtask restarts React's
++      // nested update count before paint; the timer keeps a layout that never settles from hanging.
++      if (pass % 8 !== 0) measure();
++      else if (pass < 256) ctx.state.scheduledWork.microtask(measure, "containerLayout");
++      else ctx.state.scheduledWork.timeout(measure, 0, "containerLayout");
+     }
+   }, [ctx, containerLayoutEpoch]);
+   return children;
+@@ -7652,6 +7676,10 @@
      if (state) {
        const crossAxisPadding = state.props.horizontal ? (state.props.stylePaddingTop || 0) + (state.props.stylePaddingBottom || 0) : (state.props.stylePaddingLeft || 0) + (state.props.stylePaddingRight || 0);
        state.needsOtherAxisSize = otherAxisSize - crossAxisPadding < 10;
@@ -118,10 +186,49 @@ diff --git a/react-native.web.js b/react-native.web.js
    }
  }
  function findLIS(arr) {
-@@ -6491,6 +6497,19 @@
+@@ -6169,15 +6175,29 @@
+ }) {
+   const ctx = useStateContext();
+   const [containerLayoutEpoch] = useArr$(["containerLayoutEpoch"]);
++  const layoutPasses = React3__namespace.useRef(0);
+   React3__namespace.useLayoutEffect(() => {
+     {
+       sortContainerElements(ctx);
+     }
+     {
+-      const targetContainerIds = getContainerLayoutEffectScope(ctx);
+-      if (targetContainerIds !== void 0) {
+-        measureContainersInLayoutEffect(ctx, targetContainerIds);
+-      }
++      const measure = () => {
++        const targetContainerIds = getContainerLayoutEffectScope(ctx);
++        if (targetContainerIds !== void 0) {
++          measureContainersInLayoutEffect(ctx, targetContainerIds);
++        }
++      };
++      if (layoutPasses.current === 0) {
++        setTimeout(() => {
++          layoutPasses.current = 0;
++        }, 0);
++      }
++      const pass = ++layoutPasses.current;
++      // Rows far shorter than their estimate mount one per pass. A microtask restarts React's
++      // nested update count before paint; the timer keeps a layout that never settles from hanging.
++      if (pass % 8 !== 0) measure();
++      else if (pass < 256) ctx.state.scheduledWork.microtask(measure, "containerLayout");
++      else ctx.state.scheduledWork.timeout(measure, 0, "containerLayout");
+     }
+   }, [ctx, containerLayoutEpoch]);
+   return children;
+@@ -6490,10 +6510,25 @@
+ }
  
  // src/hooks/createResizeObserver.ts
- var globalResizeObserver = null;
+-var globalResizeObserver = null;
+-function getGlobalResizeObserver() {
+-  if (!globalResizeObserver) {
+-    globalResizeObserver = new ResizeObserver((entries) => {
++var resizeObservers = /* @__PURE__ */ new WeakMap();
 +function recordContainerLayoutRead(element, size) {
 +  const previous = getContainerLayoutBaseline(element);
 +  setContainerLayoutBaseline(element, size);
@@ -131,14 +238,40 @@ diff --git a/react-native.web.js b/react-native.web.js
 +}
 +function reobserveSize(element) {
 +  if (typeof ResizeObserver === "undefined" || !callbackMap.has(element)) return;
-+  const observer = getGlobalResizeObserver();
++  const observer = getResizeObserver(element);
 +  observer.unobserve(element);
 +  observer.observe(element, { box: "border-box" });
 +}
- function getGlobalResizeObserver() {
-   if (!globalResizeObserver) {
-     globalResizeObserver = new ResizeObserver((entries) => {
-@@ -6586,7 +6605,9 @@
++function getResizeObserver(element) {
++  const view = element.ownerDocument.defaultView || window;
++  let resizeObserver = resizeObservers.get(view);
++  if (!resizeObserver) {
++    resizeObserver = new view.ResizeObserver((entries) => {
+       batchItemSizeUpdates(() => {
+         for (const entry of entries) {
+           const callbacks = callbackMap.get(entry.target);
+@@ -6505,8 +6540,9 @@
+         }
+       });
+     });
+-  }
+-  return globalResizeObserver;
++    resizeObservers.set(view, resizeObserver);
++  }
++  return resizeObserver;
+ }
+ var callbackMap = /* @__PURE__ */ new WeakMap();
+ function createResizeObserver(element, callback) {
+@@ -6515,7 +6551,7 @@
+     return () => {
+     };
+   }
+-  const observer = getGlobalResizeObserver();
++  const observer = getResizeObserver(element);
+   const callbacks = (_a4 = callbackMap.get(element)) != null ? _a4 : /* @__PURE__ */ new Set();
+   if (callbacks.size === 0) {
+     callbackMap.set(element, callbacks);
+@@ -6586,7 +6622,9 @@
          top: entry.contentRect.top,
          width: borderBoxSize.inlineSize
        } : (_a5 = target == null ? void 0 : target.getBoundingClientRect()) != null ? _a5 : entry.contentRect;
@@ -149,6 +282,15 @@ diff --git a/react-native.web.js b/react-native.web.js
        const didSizeChange = previousRect === void 0 || rectObserved.width !== previousRect.width || rectObserved.height !== previousRect.height;
        prevRect = rectObserved;
        const shouldResyncLayout = !!((_c = (_b2 = callbacks.current).webLayoutResync) == null ? void 0 : _c.call(_b2));
+@@ -7188,7 +7226,7 @@
+ // src/components/observeScrollLayout.ts
+ function observeScrollLayout(element, owner, onLayout) {
+   if (owner === null) return;
+-  const resizeObserver = new ResizeObserver(onLayout);
++  const resizeObserver = new (element.ownerDocument.defaultView || window).ResizeObserver(onLayout);
+   const mutationObserver = owner === void 0 ? void 0 : new MutationObserver(observe);
+   function observe() {
+     resizeObserver.disconnect();
 diff --git a/react-native.web.mjs b/react-native.web.mjs
 --- a/react-native.web.mjs
 +++ b/react-native.web.mjs
@@ -181,10 +323,49 @@ diff --git a/react-native.web.mjs b/react-native.web.mjs
    }
  }
  function findLIS(arr) {
-@@ -6470,6 +6476,19 @@
+@@ -6148,15 +6154,29 @@
+ }) {
+   const ctx = useStateContext();
+   const [containerLayoutEpoch] = useArr$(["containerLayoutEpoch"]);
++  const layoutPasses = React3.useRef(0);
+   React3.useLayoutEffect(() => {
+     {
+       sortContainerElements(ctx);
+     }
+     {
+-      const targetContainerIds = getContainerLayoutEffectScope(ctx);
+-      if (targetContainerIds !== void 0) {
+-        measureContainersInLayoutEffect(ctx, targetContainerIds);
+-      }
++      const measure = () => {
++        const targetContainerIds = getContainerLayoutEffectScope(ctx);
++        if (targetContainerIds !== void 0) {
++          measureContainersInLayoutEffect(ctx, targetContainerIds);
++        }
++      };
++      if (layoutPasses.current === 0) {
++        setTimeout(() => {
++          layoutPasses.current = 0;
++        }, 0);
++      }
++      const pass = ++layoutPasses.current;
++      // Rows far shorter than their estimate mount one per pass. A microtask restarts React's
++      // nested update count before paint; the timer keeps a layout that never settles from hanging.
++      if (pass % 8 !== 0) measure();
++      else if (pass < 256) ctx.state.scheduledWork.microtask(measure, "containerLayout");
++      else ctx.state.scheduledWork.timeout(measure, 0, "containerLayout");
+     }
+   }, [ctx, containerLayoutEpoch]);
+   return children;
+@@ -6469,10 +6489,25 @@
+ }
  
  // src/hooks/createResizeObserver.ts
- var globalResizeObserver = null;
+-var globalResizeObserver = null;
+-function getGlobalResizeObserver() {
+-  if (!globalResizeObserver) {
+-    globalResizeObserver = new ResizeObserver((entries) => {
++var resizeObservers = /* @__PURE__ */ new WeakMap();
 +function recordContainerLayoutRead(element, size) {
 +  const previous = getContainerLayoutBaseline(element);
 +  setContainerLayoutBaseline(element, size);
@@ -194,14 +375,40 @@ diff --git a/react-native.web.mjs b/react-native.web.mjs
 +}
 +function reobserveSize(element) {
 +  if (typeof ResizeObserver === "undefined" || !callbackMap.has(element)) return;
-+  const observer = getGlobalResizeObserver();
++  const observer = getResizeObserver(element);
 +  observer.unobserve(element);
 +  observer.observe(element, { box: "border-box" });
 +}
- function getGlobalResizeObserver() {
-   if (!globalResizeObserver) {
-     globalResizeObserver = new ResizeObserver((entries) => {
-@@ -6565,7 +6584,9 @@
++function getResizeObserver(element) {
++  const view = element.ownerDocument.defaultView || window;
++  let resizeObserver = resizeObservers.get(view);
++  if (!resizeObserver) {
++    resizeObserver = new view.ResizeObserver((entries) => {
+       batchItemSizeUpdates(() => {
+         for (const entry of entries) {
+           const callbacks = callbackMap.get(entry.target);
+@@ -6484,8 +6519,9 @@
+         }
+       });
+     });
+-  }
+-  return globalResizeObserver;
++    resizeObservers.set(view, resizeObserver);
++  }
++  return resizeObserver;
+ }
+ var callbackMap = /* @__PURE__ */ new WeakMap();
+ function createResizeObserver(element, callback) {
+@@ -6494,7 +6530,7 @@
+     return () => {
+     };
+   }
+-  const observer = getGlobalResizeObserver();
++  const observer = getResizeObserver(element);
+   const callbacks = (_a4 = callbackMap.get(element)) != null ? _a4 : /* @__PURE__ */ new Set();
+   if (callbacks.size === 0) {
+     callbackMap.set(element, callbacks);
+@@ -6565,7 +6601,9 @@
          top: entry.contentRect.top,
          width: borderBoxSize.inlineSize
        } : (_a5 = target == null ? void 0 : target.getBoundingClientRect()) != null ? _a5 : entry.contentRect;
@@ -212,6 +419,15 @@ diff --git a/react-native.web.mjs b/react-native.web.mjs
        const didSizeChange = previousRect === void 0 || rectObserved.width !== previousRect.width || rectObserved.height !== previousRect.height;
        prevRect = rectObserved;
        const shouldResyncLayout = !!((_c = (_b2 = callbacks.current).webLayoutResync) == null ? void 0 : _c.call(_b2));
+@@ -7167,7 +7205,7 @@
+ // src/components/observeScrollLayout.ts
+ function observeScrollLayout(element, owner, onLayout) {
+   if (owner === null) return;
+-  const resizeObserver = new ResizeObserver(onLayout);
++  const resizeObserver = new (element.ownerDocument.defaultView || window).ResizeObserver(onLayout);
+   const mutationObserver = owner === void 0 ? void 0 : new MutationObserver(observe);
+   function observe() {
+     resizeObserver.disconnect();
 diff --git a/react.js b/react.js
 --- a/react.js
 +++ b/react.js
@@ -244,10 +460,49 @@ diff --git a/react.js b/react.js
    }
  }
  function findLIS(arr) {
-@@ -6491,6 +6497,19 @@
+@@ -6169,15 +6175,29 @@
+ }) {
+   const ctx = useStateContext();
+   const [containerLayoutEpoch] = useArr$(["containerLayoutEpoch"]);
++  const layoutPasses = React3__namespace.useRef(0);
+   React3__namespace.useLayoutEffect(() => {
+     {
+       sortContainerElements(ctx);
+     }
+     {
+-      const targetContainerIds = getContainerLayoutEffectScope(ctx);
+-      if (targetContainerIds !== void 0) {
+-        measureContainersInLayoutEffect(ctx, targetContainerIds);
+-      }
++      const measure = () => {
++        const targetContainerIds = getContainerLayoutEffectScope(ctx);
++        if (targetContainerIds !== void 0) {
++          measureContainersInLayoutEffect(ctx, targetContainerIds);
++        }
++      };
++      if (layoutPasses.current === 0) {
++        setTimeout(() => {
++          layoutPasses.current = 0;
++        }, 0);
++      }
++      const pass = ++layoutPasses.current;
++      // Rows far shorter than their estimate mount one per pass. A microtask restarts React's
++      // nested update count before paint; the timer keeps a layout that never settles from hanging.
++      if (pass % 8 !== 0) measure();
++      else if (pass < 256) ctx.state.scheduledWork.microtask(measure, "containerLayout");
++      else ctx.state.scheduledWork.timeout(measure, 0, "containerLayout");
+     }
+   }, [ctx, containerLayoutEpoch]);
+   return children;
+@@ -6490,10 +6510,25 @@
+ }
  
  // src/hooks/createResizeObserver.ts
- var globalResizeObserver = null;
+-var globalResizeObserver = null;
+-function getGlobalResizeObserver() {
+-  if (!globalResizeObserver) {
+-    globalResizeObserver = new ResizeObserver((entries) => {
++var resizeObservers = /* @__PURE__ */ new WeakMap();
 +function recordContainerLayoutRead(element, size) {
 +  const previous = getContainerLayoutBaseline(element);
 +  setContainerLayoutBaseline(element, size);
@@ -257,14 +512,40 @@ diff --git a/react.js b/react.js
 +}
 +function reobserveSize(element) {
 +  if (typeof ResizeObserver === "undefined" || !callbackMap.has(element)) return;
-+  const observer = getGlobalResizeObserver();
++  const observer = getResizeObserver(element);
 +  observer.unobserve(element);
 +  observer.observe(element, { box: "border-box" });
 +}
- function getGlobalResizeObserver() {
-   if (!globalResizeObserver) {
-     globalResizeObserver = new ResizeObserver((entries) => {
-@@ -6586,7 +6605,9 @@
++function getResizeObserver(element) {
++  const view = element.ownerDocument.defaultView || window;
++  let resizeObserver = resizeObservers.get(view);
++  if (!resizeObserver) {
++    resizeObserver = new view.ResizeObserver((entries) => {
+       batchItemSizeUpdates(() => {
+         for (const entry of entries) {
+           const callbacks = callbackMap.get(entry.target);
+@@ -6505,8 +6540,9 @@
+         }
+       });
+     });
+-  }
+-  return globalResizeObserver;
++    resizeObservers.set(view, resizeObserver);
++  }
++  return resizeObserver;
+ }
+ var callbackMap = /* @__PURE__ */ new WeakMap();
+ function createResizeObserver(element, callback) {
+@@ -6515,7 +6551,7 @@
+     return () => {
+     };
+   }
+-  const observer = getGlobalResizeObserver();
++  const observer = getResizeObserver(element);
+   const callbacks = (_a4 = callbackMap.get(element)) != null ? _a4 : /* @__PURE__ */ new Set();
+   if (callbacks.size === 0) {
+     callbackMap.set(element, callbacks);
+@@ -6586,7 +6622,9 @@
          top: entry.contentRect.top,
          width: borderBoxSize.inlineSize
        } : (_a5 = target == null ? void 0 : target.getBoundingClientRect()) != null ? _a5 : entry.contentRect;
@@ -275,6 +556,15 @@ diff --git a/react.js b/react.js
        const didSizeChange = previousRect === void 0 || rectObserved.width !== previousRect.width || rectObserved.height !== previousRect.height;
        prevRect = rectObserved;
        const shouldResyncLayout = !!((_c = (_b2 = callbacks.current).webLayoutResync) == null ? void 0 : _c.call(_b2));
+@@ -7188,7 +7226,7 @@
+ // src/components/observeScrollLayout.ts
+ function observeScrollLayout(element, owner, onLayout) {
+   if (owner === null) return;
+-  const resizeObserver = new ResizeObserver(onLayout);
++  const resizeObserver = new (element.ownerDocument.defaultView || window).ResizeObserver(onLayout);
+   const mutationObserver = owner === void 0 ? void 0 : new MutationObserver(observe);
+   function observe() {
+     resizeObserver.disconnect();
 diff --git a/react.mjs b/react.mjs
 --- a/react.mjs
 +++ b/react.mjs
@@ -316,10 +606,83 @@ diff --git a/react.mjs b/react.mjs
    }
  }
  function findLIS(arr) {
-@@ -6509,6 +6515,20 @@
+@@ -6148,15 +6154,29 @@
+ }) {
+   const ctx = useStateContext();
+   const [containerLayoutEpoch] = useArr$(["containerLayoutEpoch"]);
++  const layoutPasses = React3.useRef(0);
+   React3.useLayoutEffect(() => {
+     {
+       sortContainerElements(ctx);
+     }
+     {
+-      const targetContainerIds = getContainerLayoutEffectScope(ctx);
+-      if (targetContainerIds !== void 0) {
+-        measureContainersInLayoutEffect(ctx, targetContainerIds);
+-      }
++      const measure = () => {
++        const targetContainerIds = getContainerLayoutEffectScope(ctx);
++        if (targetContainerIds !== void 0) {
++          measureContainersInLayoutEffect(ctx, targetContainerIds);
++        }
++      };
++      if (layoutPasses.current === 0) {
++        setTimeout(() => {
++          layoutPasses.current = 0;
++        }, 0);
++      }
++      const pass = ++layoutPasses.current;
++      // Rows far shorter than their estimate mount one per pass. A microtask restarts React's
++      // nested update count before paint; the timer keeps a layout that never settles from hanging.
++      if (pass % 8 !== 0) measure();
++      else if (pass < 256) ctx.state.scheduledWork.microtask(measure, "containerLayout");
++      else ctx.state.scheduledWork.timeout(measure, 0, "containerLayout");
+     }
+   }, [ctx, containerLayoutEpoch]);
+   return children;
+@@ -6469,10 +6489,12 @@
+ }
+ 
+ // src/hooks/createResizeObserver.ts
+-var globalResizeObserver = null;
+-function getGlobalResizeObserver() {
+-  if (!globalResizeObserver) {
+-    globalResizeObserver = new ResizeObserver((entries) => {
++var resizeObservers = /* @__PURE__ */ new WeakMap();
++function getResizeObserver(element) {
++  const view = element.ownerDocument.defaultView || window;
++  let resizeObserver = resizeObservers.get(view);
++  if (!resizeObserver) {
++    resizeObserver = new view.ResizeObserver((entries) => {
+       batchItemSizeUpdates(() => {
+         for (const entry of entries) {
+           const callbacks = callbackMap.get(entry.target);
+@@ -6484,8 +6506,9 @@
+         }
+       });
+     });
+-  }
+-  return globalResizeObserver;
++    resizeObservers.set(view, resizeObserver);
++  }
++  return resizeObserver;
+ }
+ var callbackMap = /* @__PURE__ */ new WeakMap();
+ function createResizeObserver(element, callback) {
+@@ -6494,7 +6517,7 @@
+     return () => {
+     };
+   }
+-  const observer = getGlobalResizeObserver();
++  const observer = getResizeObserver(element);
+   const callbacks = (_a4 = callbackMap.get(element)) != null ? _a4 : /* @__PURE__ */ new Set();
+   if (callbacks.size === 0) {
+     callbackMap.set(element, callbacks);
+@@ -6508,6 +6531,20 @@
+       observer.unobserve(element);
      }
    };
- }
++}
 +// Supaterm patch: the baseline is the size the list last used, from a layout read or the observer.
 +// The observer only reports a size that differs from its own last one, so a layout read that moves
 +// the baseline asks for a fresh report. Otherwise a size seen for one commit could stay cached.
@@ -328,16 +691,15 @@ diff --git a/react.mjs b/react.mjs
 +  if (previous && Math.round(previous.height) === Math.round(size.height) && Math.round(previous.width) === Math.round(size.width)) return false;
 +  setContainerLayoutBaseline(element, size);
 +  if (previous && callbackMap.has(element)) {
-+    const observer = getGlobalResizeObserver();
++    const observer = getResizeObserver(element);
 +    observer.unobserve(element);
 +    observer.observe(element, { box: "border-box" });
 +  }
 +  return true;
-+}
+ }
  function useLatestRef(value) {
    const ref = React3.useRef(value);
-   ref.current = value;
-@@ -6549,11 +6569,10 @@
+@@ -6549,11 +6586,10 @@
        callbacks.current.onLayoutChange(layout, fromLayoutEffect);
        (_b2 = (_a5 = callbacks.current).onLayoutProp) == null ? void 0 : _b2.call(_a5, { nativeEvent: { layout } });
      };
@@ -350,7 +712,7 @@ diff --git a/react.mjs b/react.mjs
      }
      return createResizeObserver(element, (entry) => {
        var _a5, _b2, _c;
-@@ -6565,9 +6584,9 @@
+@@ -6565,9 +6601,9 @@
          top: entry.contentRect.top,
          width: borderBoxSize.inlineSize
        } : (_a5 = target == null ? void 0 : target.getBoundingClientRect()) != null ? _a5 : entry.contentRect;
@@ -362,7 +724,7 @@ diff --git a/react.mjs b/react.mjs
        const shouldResyncLayout = !!((_c = (_b2 = callbacks.current).webLayoutResync) == null ? void 0 : _c.call(_b2));
        if (didSizeChange || shouldResyncLayout) {
          emit(toLayout(rectObserved), false);
-@@ -6627,7 +6646,7 @@
+@@ -6627,7 +6663,7 @@
        size: layout
      });
    };
@@ -371,7 +733,7 @@ diff --git a/react.mjs b/react.mjs
    if (shouldDeferWebShrinkLayoutUpdate) {
      scheduleWebShrinkMeasurement(state, () => {
        if (state.itemKey === currentItemKey) {
-@@ -6635,6 +6654,7 @@
+@@ -6635,6 +6671,7 @@
          if (element) {
            const measured = measureContainerLayoutSize(element);
            if (!measured) return;
@@ -379,7 +741,16 @@ diff --git a/react.mjs b/react.mjs
            layout = measured;
          }
          applyLayout();
-@@ -7988,7 +8008,18 @@
+@@ -7167,7 +7204,7 @@
+ // src/components/observeScrollLayout.ts
+ function observeScrollLayout(element, owner, onLayout) {
+   if (owner === null) return;
+-  const resizeObserver = new ResizeObserver(onLayout);
++  const resizeObserver = new (element.ownerDocument.defaultView || window).ResizeObserver(onLayout);
+   const mutationObserver = owner === void 0 ? void 0 : new MutationObserver(observe);
+   function observe() {
+     resizeObserver.disconnect();
+@@ -7988,7 +8025,18 @@
  var LayoutView = ({ onLayoutChange, refView, children, ...rest }) => {
    const localRef = useRef(null);
    const ref = refView != null ? refView : localRef;
@@ -398,7 +769,7 @@ diff --git a/react.mjs b/react.mjs
    return /* @__PURE__ */ React3.createElement("div", { ...rest, ref }, children);
  };
  var subscribeScreenReader = () => () => {
-@@ -9188,7 +9219,11 @@
+@@ -9188,7 +9236,11 @@
          runScrollRequest(
            pendingScroll.token,
            state.pendingScrollResolve,
@@ -411,7 +782,7 @@ diff --git a/react.mjs b/react.mjs
            () => isScrollToIndexReady(state.props.data.length - 1, true)
          );
        }
-@@ -9303,7 +9338,10 @@
+@@ -9303,7 +9355,10 @@
        contentLength: getContentSize(ctx),
        data: state.props.data,
        dataKey: state.props.dataKey,

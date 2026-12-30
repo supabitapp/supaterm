@@ -113,6 +113,7 @@ export function ThreadHeader(props: {
       quickMenus.push({ ...snooze, separateBackground: false });
     }
     const id = menu.primary;
+    const settle = { title: gt({ context: "verb, thread action" })`Settle`, icon: "checkmark" };
     const action =
       id === "unsnoozeThread"
         ? { title: gt`Wake thread`, icon: "alarm" as const }

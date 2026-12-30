@@ -1,4 +1,5 @@
 import { revokeToolApprovalWrites } from "@supaterm/client-runtime/state/shared-settings";
+import { scopedSettingsAreMixed } from "@supaterm/client-runtime/scoped-settings";
 import { AuthSettingsWriteScope, EnvironmentAuthorizationError } from "@supaterm/contracts/auth";
 import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
 import {
@@ -29,7 +30,6 @@ import {
   planProjectOverridesClear,
   planScopedSettingsClear,
   planScopedSettingsPatch,
-  scopedSettingsAreMixed,
   scopedSettingsSource,
   settlePendingScopedWrites,
   type ProjectOverrideEntry,

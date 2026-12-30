@@ -23,7 +23,7 @@ import {
 
 import * as DateTime from "effect/DateTime";
 
-import { isLocalLoopbackHost, isWildcardHost } from "./hostClassification.ts";
+import { isMachineLocalUrlHost } from "./hostClassification.ts";
 
 const MINUTE = 60_000;
 

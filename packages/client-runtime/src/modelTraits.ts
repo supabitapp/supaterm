@@ -1,17 +1,18 @@
-import type { ProviderOptionChoice, ProviderOptionDescriptor } from "@supaterm/contracts/model";
+import type { ProviderOptionDescriptor } from "@supaterm/contracts/model";
 import type { ModelSelection } from "@supaterm/contracts/modelSelection";
 import {
   buildProviderOptionSelectionsFromDescriptors,
   getProviderOptionCurrentLabel,
   getProviderOptionCurrentValue,
   isClaudeUltrathinkPrompt,
+  serviceTierSpeed,
 } from "@supaterm/shared/model";
 import type { SpeedToggle } from "./providerSpeedToggle.ts";
 import { REASONING_EFFORT_OPTION_IDS } from "./state/threadExecution.ts";
 import { mSource, msg } from "gt-i18n";
 import type { M } from "gt-i18n";
 
-export { selectableProviderOptionChoices } from "@supaterm/shared/model";
+export { selectableProviderOptionChoices, serviceTierSpeed } from "@supaterm/shared/model";
 
 /** The model's reasoning control: a known effort id, or a select its agent marked as reasoning. */
 export function isReasoningControl(descriptor: ProviderOptionDescriptor): boolean {

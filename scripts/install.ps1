@@ -20,6 +20,8 @@ $repo = "supabitapp/supaterm"
 $baseUrl = if ($env:SUPATERM_RELEASE_BASE_URL) { $env:SUPATERM_RELEASE_BASE_URL.TrimEnd("/") } else { "https://github.com/$repo/releases/download" }
 $supatermHome = if ($env:SUPATERM_HOME) { $env:SUPATERM_HOME } else { Join-Path $HOME ".supaterm" }
 $binDir = if ($env:SUPATERM_INSTALL_BIN_DIR) { $env:SUPATERM_INSTALL_BIN_DIR } else { Join-Path $HOME ".local\bin" }
+# Expands `~` and makes the path absolute: .NET calls and supaterm.cmd take it literally, cmdlets do not.
+$supatermHome = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($supatermHome)
 # Absolute, so PATH never gets a folder that changes with the working directory.
 $binDir = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($binDir)
 

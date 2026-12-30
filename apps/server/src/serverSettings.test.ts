@@ -2660,12 +2660,9 @@ it.effect("publishes edits made before the restored settings watch is registered
                       Stream.concat(Stream.never),
                     );
                   }
-                  // A real watch can deliver the symlink's creation after start and publish early.
-                  if (directory !== active) {
-                    options?.onReady?.();
-                    return Stream.never;
-                  }
-                  if (yield* Deferred.isDone(replaced)) {
+                  // The symlink itself never changes. A late native event for its creation
+                  // would publish the old value before the simulated replacement.
+                  if (directory === active && (yield* Deferred.isDone(replaced))) {
                     yield* Deferred.succeed(registering, undefined);
                     yield* Deferred.await(allowRegistration);
                   }

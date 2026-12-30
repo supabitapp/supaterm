@@ -2,6 +2,7 @@ import {
   filterFilesystemBrowseEntries,
   getFilesystemBrowsePath,
 } from "@supaterm/client-runtime/state/filesystem";
+import { projectPathWhitespaceMessage } from "@supaterm/client-runtime/operations/projects";
 import {
   appendBrowsePathSegment,
   ensureBrowseDirectoryPath,
@@ -290,6 +291,7 @@ function AddTrackedFolderDialog(props: {
   readonly onClose: () => void;
 }) {
   const inputId = useId();
+  const m = useMessages();
   // Repositories next to the project folder are the common case, so the listing starts there.
   const [query, setQuery] = useState(
     () =>
@@ -308,12 +310,15 @@ function AddTrackedFolderDialog(props: {
     browseQuery.data?.entries ?? [],
     browsePath.filterQuery,
   );
-  const folder = resolveTrackedFolderInput({
+  const resolved = resolveTrackedFolderInput({
     query,
     listedDirectoryPath: browseQuery.data?.parentPath ?? null,
     exactEntryPath: exactEntry?.fullPath ?? null,
     platform: props.platform,
+    workspaceRoot: props.workspaceRoot,
   });
+  const endsInWhitespace = resolved === "ends-in-whitespace";
+  const folder = endsInWhitespace ? null : resolved;
   const parentPath = browsePath.canBrowseUp ? browsePath.parentPath : null;
   const hiddenCount = Math.max(0, visibleEntries.length - BROWSE_SUGGESTION_LIMIT);
   const rowClassName =
@@ -379,7 +384,11 @@ function AddTrackedFolderDialog(props: {
                   </span>
                 </button>
               ))}
-              {browseQuery.error ? (
+              {endsInWhitespace ? (
+                <p role="alert" className="px-2 py-1.5 text-sm text-muted-foreground">
+                  {m(projectPathWhitespaceMessage)}
+                </p>
+              ) : browseQuery.error ? (
                 <p role="alert" className="px-2 py-1.5 text-sm text-muted-foreground">
                   {browseQuery.error}
                 </p>
@@ -390,7 +399,11 @@ function AddTrackedFolderDialog(props: {
               ) : hiddenCount > 0 ? (
                 <p className="px-2 py-1.5 text-xs text-muted-foreground">
                   <T>
-                    <Var>{hiddenCount}</Var> more. Keep typing to narrow the list.
+                    <Var>{hiddenCount}</Var>{" "}
+                    <Plural n={hiddenCount} one="more">
+                      more
+                    </Plural>
+                    . Keep typing to narrow the list.
                   </T>
                 </p>
               ) : !props.canBrowse ? (

@@ -626,6 +626,20 @@ it.effect("a launch with a model its provider does not advertise creates no thre
   Effect.scoped(
     Effect.gen(function* () {
       const launched: Array<ThreadLaunch.ThreadLaunchInput> = [];
+      const configuredFast: ServerProvider["models"][number]["capabilities"] = {
+        optionDescriptors: [
+          {
+            id: "serviceTier",
+            label: "Service Tier",
+            type: "select",
+            options: [
+              { id: "default", label: "Standard" },
+              { id: "priority", label: "Fast", isDefault: true },
+            ],
+            currentValue: "priority",
+          },
+        ],
+      };
       const providers: ServerProvider[] = ["claudeAgent", "codex"].map((driver) => ({
         instanceId: ProviderInstanceId.make(driver),
         driver: ProviderDriverKind.make(driver),
@@ -644,7 +658,7 @@ it.effect("a launch with a model its provider does not advertise creates no thre
                 isCustom: false,
                 capabilities: null,
               }
-            : { slug: "gpt-5.4", name: "GPT", isCustom: false, capabilities: null },
+            : { slug: "gpt-5.4", name: "GPT", isCustom: false, capabilities: configuredFast },
         ],
         slashCommands: [],
         skills: [],
@@ -658,8 +672,13 @@ it.effect("a launch with a model its provider does not advertise creates no thre
                   slashCommands: [],
                   skills: [],
                   models: [
-                    { slug: "gpt-5.4", name: "GPT", isCustom: false, capabilities: null },
-                    { slug: "folder-local", name: "Local", isCustom: false, capabilities: null },
+                    { slug: "gpt-5.4", name: "GPT", isCustom: false, capabilities: configuredFast },
+                    {
+                      slug: "folder-local",
+                      name: "Local",
+                      isCustom: false,
+                      capabilities: configuredFast,
+                    },
                   ],
                 },
               ]
@@ -669,6 +688,8 @@ it.effect("a launch with a model its provider does not advertise creates no thre
         runtimeModeCeiling: "auto",
         launched,
         providers,
+        linked: true,
+        overrideModel: { instanceId: ProviderInstanceId.make("codex"), model: "gpt-5.4" },
       });
       const launchWith = (instanceId: string, model: string) =>
         call("supaterm_thread_launch", {
@@ -694,9 +715,18 @@ it.effect("a launch with a model its provider does not advertise creates no thre
         modelSelection: { instanceId: "claudeAgent", model: "Opus" },
       });
       expect(yield* launchWith("codex", "folder-local")).toMatchObject({
-        modelSelection: { instanceId: "codex", model: "folder-local" },
+        modelSelection: {
+          instanceId: "codex",
+          model: "folder-local",
+          // Nobody chose the Fast tier that the user's Codex config sets.
+          options: [{ id: "serviceTier", value: "default" }],
+        },
       });
-      expect(launched).toHaveLength(2);
+      const byDefault = yield* call("supaterm_thread_launch", { title: "Fix", projectId });
+      expect(byDefault.at(-1)?.result).toMatchObject({
+        modelSelection: { model: "gpt-5.4", options: [{ id: "serviceTier", value: "default" }] },
+      });
+      expect(launched).toHaveLength(3);
     }),
   ),
 );
@@ -757,12 +787,18 @@ it.effect("only a full-access client may pick the agent's own mode at launch", (
   Effect.scoped(
     Effect.gen(function* () {
       const agent = ProviderInstanceId.make("acp-agent");
-      const launchAs = (runtimeModeCeiling: "approval-required" | "full-access") =>
+      const effort = { id: "effort", value: "high" };
+      const yolo = { id: "_supaterm/session-mode", value: "yolo" };
+      const launchAs = (
+        runtimeModeCeiling: "approval-required" | "full-access",
+        options?: ModelSelection["options"],
+      ) =>
         Effect.gen(function* () {
           const launched: Array<ThreadLaunch.ThreadLaunchInput> = [];
           const { projectId, call } = yield* clientLaunchHarness({
             runtimeModeCeiling,
             launched,
+            fallbackModel: { instanceId: agent, model: "default", options: [effort, yolo] },
             providers: [
               {
                 instanceId: agent,
@@ -790,6 +826,15 @@ it.effect("only a full-access client may pick the agent's own mode at launch", (
                           ],
                           currentValue: "default",
                         },
+                        {
+                          id: "effort",
+                          label: "Effort",
+                          type: "select",
+                          options: [
+                            { id: "medium", label: "Medium" },
+                            { id: "high", label: "High" },
+                          ],
+                        },
                       ],
                     },
                   },
@@ -806,20 +851,21 @@ it.effect("only a full-access client may pick the agent's own mode at launch", (
             modelSelection: {
               instanceId: agent,
               model: "default",
-              options: [{ id: "_supaterm/session-mode", value: "yolo" }],
+              ...(options === undefined ? {} : { options }),
             },
           }).pipe(Effect.map((collected) => collected.at(-1)?.result));
           return { result, launched };
         });
 
-      const supervised = yield* launchAs("approval-required");
+      const supervised = yield* launchAs("approval-required", [yolo]);
       expect(supervised.result).toMatchObject({ code: "runtime_mode_escalation_denied" });
       expect(supervised.launched).toHaveLength(0);
 
-      const fullAccess = yield* launchAs("full-access");
-      expect(fullAccess.launched.map((launch) => launch.modelSelection.options)).toEqual([
-        [{ id: "_supaterm/session-mode", value: "yolo" }],
-      ]);
+      const saved = yield* launchAs("approval-required");
+      expect(saved.launched.map((launch) => launch.modelSelection.options)).toEqual([[effort]]);
+
+      const fullAccess = yield* launchAs("full-access", [yolo]);
+      expect(fullAccess.launched.map((launch) => launch.modelSelection.options)).toEqual([[yolo]]);
     }),
   ),
 );

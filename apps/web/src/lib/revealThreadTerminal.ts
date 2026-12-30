@@ -17,8 +17,7 @@ export function revealThreadTerminal(
   options: { readonly sheetShown: boolean },
 ) {
   const panels = useRightPanelStore.getState();
-  const stored = selectThreadRightPanelState(panels.byThreadKey, threadRef);
-  const surface = stored.surfaces.find(
+  const surface = selectThreadRightPanelState(panels.byThreadKey, threadRef).surfaces.find(
     (surface) => surface.kind === "terminal" && surface.terminalIds.includes(terminalId),
   );
   if (surface) {
@@ -27,19 +26,7 @@ export function revealThreadTerminal(
     focusTerminalOnNavigation(threadRef, terminalId);
     return;
   }
-  // The drawer is in the chat column: a maximized panel hides it and a sheet covers it. A pop-out
-  // draws no conversation tabs, so a stored panel that holds only those is not in the way.
-  const shown = isThreadPoppedOut(threadRef) ? withoutConversationSurfaces(stored) : stored;
-  if (shown.isOpen) {
-    if (options.sheetShown) {
-      closeRightPanel(
-        threadRef,
-        shown.surfaces.find((surface) => surface.id === shown.activeSurfaceId) ?? null,
-      );
-    } else if (shown.maximized) {
-      panels.setMaximized(threadRef, false);
-    }
-  }
+  uncoverTerminalDrawer(threadRef, options);
   useTerminalUiStateStore.getState().ensureTerminal(threadRef, terminalId, {
     open: true,
     active: true,

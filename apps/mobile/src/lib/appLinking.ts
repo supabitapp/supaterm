@@ -44,7 +44,8 @@ export async function consumeInitialAppURL(input: {
       console.warn("[app-linking] failed to clear initial URL", error);
     }
     try {
-      await input.consumeNativeLaunchIntent();
+      const consumed = await input.consumeNativeLaunchIntent(url);
+      if (!consumed && !input.isAndroid) return null;
     } catch (error) {
       console.warn("[app-linking] failed to consume native launch intent", error);
     }

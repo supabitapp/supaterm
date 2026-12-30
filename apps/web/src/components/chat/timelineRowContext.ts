@@ -23,6 +23,7 @@ import type { LegendListRef } from "@legendapp/list/react";
 import type * as AsyncResult from "effect/reactivity/AsyncResult";
 import type * as Atom from "effect/reactivity/Atom";
 import type { CommandOutputView } from "@supaterm/client-runtime/state/command-output";
+import type { AssistantCitationSourceAnchor } from "~/lib/assistantTextSelection";
 import type { CodexArtifactTemplate } from "@supaterm/shared/codexArtifactTemplates";
 import type { ChatFileAttachment } from "../../types";
 import type { ExpandedImageItem, ExpandedImagePreview } from "./ExpandedImagePreview";

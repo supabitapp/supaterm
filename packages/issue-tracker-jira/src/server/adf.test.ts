@@ -28,6 +28,11 @@ describe("adf", () => {
       { type: "taskItem", attrs: { state: "DONE" }, content: [{ text: "shipped" }] },
       { type: "taskItem", attrs: { state: "TODO" }, content: [{ text: "review" }] },
     ]);
+    const taskIds = [
+      checklist?.attrs?.["localId"],
+      ...(checklist?.content ?? []).map((item) => item.attrs?.["localId"]),
+    ];
+    expect(new Set(taskIds).size).toBe(taskIds.length);
   });
 
   it("reads what markdown cannot say as text and reports it as unwritable", () => {

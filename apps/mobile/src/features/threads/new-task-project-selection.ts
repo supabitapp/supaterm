@@ -1,6 +1,7 @@
 import type { EnvironmentConnectionPhase } from "@supaterm/client-runtime/connection";
 import { availableScratchWorkspaceRoot } from "@supaterm/client-runtime/operations/projects";
 import {
+  findSameRepositoryFolderProject,
   isPickableProjectMember,
   isRepositoryRootProject,
 } from "@supaterm/client-runtime/state/project-grouping";
@@ -75,7 +76,10 @@ export function filterProjectScopes(
   scopes: ReadonlyArray<HomeProjectScope>,
   searchText: string,
 ): ReadonlyArray<HomeProjectScope> {
-  const fold = (text: string) => foldLatinDiacritics(text).toLowerCase();
+  const fold = (text: string) =>
+    foldLatinDiacritics(text)
+      .toLowerCase()
+      .replace(/[\u2018\u2019]/g, "'");
   const query = fold(searchText.trim());
   if (!query) return scopes;
   return scopes.filter(
@@ -141,6 +145,9 @@ export function resolveEnvironmentProjectMatch(
     return repositoryKey !== null && projectKey !== null && projectKey !== repositoryKey;
   };
   return (
+    (selectedProject !== null
+      ? findSameRepositoryFolderProject(selectedProject, projectsOnTarget)
+      : undefined) ??
     (repositoryKey !== null
       ? projectsOnTarget.find(
           (project) =>

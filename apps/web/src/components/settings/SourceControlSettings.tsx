@@ -69,7 +69,12 @@ import {
 } from "./settingsLayout";
 import { useSearchableSetting, sourceControlHostSettingsSearchId } from "./settingsSearch";
 import { PullRequestGlyph } from "~/components/pullRequest/pullRequestIcons";
-import { sourceControlClients } from "@supaterm/client-runtime/source-control-clients";
+import { sourceControlInstallHintText } from "@supaterm/client-runtime/contract-labels";
+import { isSourceControlProviderOffered } from "@supaterm/client-runtime/operations/projects";
+import {
+  sourceControlClients,
+  sourceControlProviderName,
+} from "@supaterm/client-runtime/source-control-clients";
 import { sourceControlIcon } from "~/sourceControlPresentation";
 import { T, useMessages, useGT, Var } from "gt-react";
 import { type MessageResolver } from "../../i18n/messages";

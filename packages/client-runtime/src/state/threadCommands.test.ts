@@ -620,7 +620,7 @@ describe("remote thread lifecycle commands", () => {
     }),
   );
 
-  it.effect.each(["resume"])("shows restored placement after %s", (when) =>
+  it.effect("shows restored placement after resume", () =>
     Effect.scoped(
       Effect.gen(function* () {
         const h = yield* makeHarness();
@@ -640,8 +640,7 @@ describe("remote thread lifecycle commands", () => {
         yield* Fiber.join(markDone);
 
         h.registry.set(h.statusAtom(ENVIRONMENT_ID), "synchronizing");
-        if (when !== "resume") h.registry.set(source, SNAPSHOT);
-        else h.registry.set(h.history(ENVIRONMENT_ID), { synchronizedSession: {} as RpcSession });
+        h.registry.set(h.history(ENVIRONMENT_ID), { synchronizedSession: {} as RpcSession });
         h.registry.set(h.statusAtom(ENVIRONMENT_ID), "live");
 
         // The queue drops the rewound update once it reads the shell change.

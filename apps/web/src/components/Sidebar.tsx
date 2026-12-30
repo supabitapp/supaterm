@@ -426,6 +426,12 @@ type SidebarOptimisticDrop = {
   readonly group?: { readonly from: string | null; readonly to: ThreadGroup | null };
 };
 
+/** Stays in the section its rename began in, so a run or a settle does not take the typed title. */
+interface SidebarRenamingRow {
+  readonly key: string;
+  readonly section: SidebarSection;
+}
+
 interface SidebarThreadPartitionInput {
   readonly threads: readonly EnvironmentThreadShell[];
   readonly scope: SidebarScope;
@@ -440,6 +446,7 @@ interface SidebarThreadPartitionInput {
   readonly keptThreadKey: string | null;
   readonly snoozeWakeTickAt: number;
   readonly inboxReturnsVersion: number;
+  readonly renamingRow: SidebarRenamingRow | null;
 }
 
 const EMPTY_ORDER_KEYS: ReadonlyMap<string, string | null> = new Map();
@@ -528,6 +535,7 @@ function useSidebarThreads(input: {
   readonly optimisticDrop: SidebarOptimisticDrop | null;
   readonly hiddenEnvironmentIds: ReadonlySet<EnvironmentId>;
   readonly keptThreadKey: string | null;
+  readonly renamingRow: SidebarRenamingRow | null;
   readonly threads: readonly EnvironmentThreadShell[];
   readonly routeRowThreadKey: string | null;
   readonly dragging: boolean;
@@ -544,6 +552,7 @@ function useSidebarThreads(input: {
     optimisticDrop,
     hiddenEnvironmentIds,
     keptThreadKey,
+    renamingRow,
     threads,
     routeRowThreadKey,
     departingThreadKey,
@@ -613,6 +622,7 @@ function useSidebarThreads(input: {
     keptThreadKey,
     snoozeWakeTickAt,
     inboxReturnsVersion,
+    renamingRow,
   });
 
   const { pinnedThreads, activeThreads, workingThreads, snoozedThreads, doneThreads } = partition;
@@ -1307,6 +1317,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     renamingThreadRef !== null && canOperateRenamingThread
       ? scopedThreadKey(renamingThreadRef)
       : null;
+  const [renamingSection, setRenamingSection] = useState<SidebarSection>("active");
   const [renamingTitle, setRenamingTitle] = useState("");
   const projectGroupsRef = useRef(projectGroups);
   const renamingOriginalTitleRef = useRef("");
@@ -1658,6 +1669,8 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     optimisticDrop,
     hiddenEnvironmentIds,
     keptThreadKey,
+    renamingRow:
+      renamingThreadKey === null ? null : { key: renamingThreadKey, section: renamingSection },
     threads: listedThreads,
     routeRowThreadKey,
     departingThreadKey,
@@ -1799,6 +1812,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   const startThreadRename = useStableCallback((threadRef: ScopedThreadRef, title: string) => {
     if (!readEnvironmentScope(threadRef.environmentId, AuthOrchestrationOperateScope)) return;
     setRenamingThreadRef(threadRef);
+    setRenamingSection(sectionByThreadKey.get(scopedThreadKey(threadRef)) ?? "active");
     setRenamingTitle(title);
     renamingOriginalTitleRef.current = title;
   });

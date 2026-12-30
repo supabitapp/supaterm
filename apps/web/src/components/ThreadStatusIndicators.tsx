@@ -1308,7 +1308,7 @@ export function ThreadRowLeadingStatus({ thread }: { thread: SidebarThreadSummar
     linkedPullRequest?.sourceControlProvider ?? resolveDisplayedThreadPrProvider(displayedPrInput),
     m,
   );
-  const threadStatus = resolveThreadStatusPill({ thread });
+  const threadStatus = resolveThreadStatusPill({ thread, goal: thread.goal?.status === "active" });
 
   const pendingLink = pr === null ? resolveThreadCurrentPullRequestLink(thread.pullRequests) : null;
 

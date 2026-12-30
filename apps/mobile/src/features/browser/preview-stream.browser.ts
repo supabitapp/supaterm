@@ -8,6 +8,7 @@ import {
   createPreviewFramePainter,
   createPreviewStreamClient,
   previewStreamModifiers,
+  previewStreamShortcutEditsInput,
   type PreviewStreamClient,
   type PreviewStreamControl,
   type PreviewStreamInput,
@@ -551,7 +552,7 @@ export function start(configuration: PreviewStreamConfiguration) {
       action === "down" &&
       !shortcut &&
       (text !== undefined || event.key === "Backspace" || event.key === "Delete");
-    if (!shortcut) event.preventDefault();
+    if (!shortcut || previewStreamShortcutEditsInput(event)) event.preventDefault();
   };
   const resetInput = () => {
     input.value = SENTINEL;

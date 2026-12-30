@@ -21,7 +21,7 @@ import type {
 } from "@supaterm/contracts/orchestrationV2";
 import { OrchestratorMcpThreadReadPage } from "@supaterm/contracts/orchestratorMcp";
 import { ProviderInstanceId } from "@supaterm/contracts/providerInstance";
-import { SECRET_REQUEST_UNSAVED_NOTE } from "@supaterm/contracts/secretRequest";
+import { SECRET_FILE_NOTE, SECRET_REQUEST_UNSAVED_NOTE } from "@supaterm/contracts/secretRequest";
 import type { ThreadPullRequestLink } from "@supaterm/contracts/threadPullRequest";
 import * as Stream from "effect/Stream";
 import {
@@ -1281,7 +1281,7 @@ it.layer(layerBase)("OrchestratorMcpService activity", (it) => {
             value: "482916",
             clientRequestId: "pin-1",
           });
-          expect(pasted.status).toBe("saved");
+          expect(pasted).toMatchObject({ status: "saved", note: SECRET_FILE_NOTE });
           expect("file" in pasted && typeof pasted.file === "string").toBe(true);
           expect(JSON.stringify(pasted)).not.toContain("482916");
           if ("file" in pasted && pasted.file !== undefined) {

@@ -56,10 +56,6 @@ import {
   stripInlineContextReferences,
   type ComposerContextReference,
 } from "@supaterm/client-runtime/composer-editor/inline-context-references";
-import {
-  collectComposerContextReferences,
-  toKindScopedComposerContextId,
-} from "@supaterm/shared/composerContextReferences";
 import { fileContextReference, imageContextReference } from "~/lib/composerContextRecords";
 import { isMacPlatform, randomUUID } from "~/lib/utils";
 import { toastManager } from "../ui/toast";
@@ -363,31 +359,17 @@ export function useComposerAttachmentIntake(input: {
       const storedIds = new Set(addedIds);
       return batch.filter((file) => storedIds.has(file.id));
     };
-    // Inserting a chip through the prompt resets the editor's document, so no captured position
-    // survives a later attachment. Its chip in the prompt marks the place instead.
-    const beforeFirstChip = (ids: ReadonlySet<string>) => {
-      if (ids.size === 0) return undefined;
-      const contextIds = new Set(
-        [...ids].flatMap((id) => [
-          toKindScopedComposerContextId("file", id),
-          toKindScopedComposerContextId("image", id),
-        ]),
-      );
-      const chip = collectComposerContextReferences(promptRef.current).find(({ contextId }) =>
-        contextIds.has(contextId),
-      );
-      return chip && { start: chip.start, end: chip.start, keepsCaret: true };
-    };
     const insertFileReferences = (
       storedFiles: ComposerFileAttachment[],
       later: ReadonlySet<string>,
       selection?: { start: number; end: number },
     ) => {
       if (storedFiles.length > 0) {
+        const before = firstLaterAttachmentPosition(promptRef.current, later);
         insertedAny =
           insertAttachmentReferences(
             storedFiles.map(fileContextReference),
-            beforeFirstChip(later) ?? selection,
+            before === undefined ? selection : { start: before, end: before, keepsCaret: true },
             undefined,
             options?.focus,
           ) || insertedAny;

@@ -2,16 +2,17 @@ import {
   boundIssueTrackerScopes,
   issueTrackerBindInput,
   issueTrackerBindingFor,
-  issueTrackerBindings,
-  issueTrackerConnectFailure,
   issueTrackerScopeOptions,
-  issueTrackerSummary,
 } from "@supaterm/client-runtime/state/issue-trackers";
 import {
   secretRequestReference,
   type SecretRequestSource,
 } from "@supaterm/client-runtime/secret-request";
-import { squashAtomCommandFailure } from "@supaterm/client-runtime/state/runtime";
+import {
+  type MatrixEnvironment,
+  writeToEnvironments,
+} from "@supaterm/client-runtime/environment-matrix";
+import { issueTrackerSaveFailure } from "@supaterm/client-runtime/issue-tracker-hosts";
 import type { EnvironmentId, ProjectId } from "@supaterm/contracts/baseSchemas";
 import type { IssueTrackerConnection, IssueTrackerConnectionList } from "@supaterm/contracts/issue";
 import type { SecretProviderId } from "@supaterm/contracts/secretReference";
@@ -19,7 +20,7 @@ import type { SettingsSecretValue } from "@supaterm/contracts/settingsSecretValu
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { useNavigation } from "@react-navigation/native";
 import { useState } from "react";
-import { Platform, View } from "react-native";
+import { View } from "react-native";
 import { tryOpenExternalUrl } from "../../../lib/openExternalUrl";
 import Svg, { Path } from "react-native-svg";
 import { withUniwind } from "uniwind";
@@ -30,21 +31,19 @@ import { Button } from "../../../components/ui/Button";
 import { Chip } from "../../../components/ui/Chip";
 import { ListActionRow } from "../../../components/ui/ListActionRow";
 import { ListRow } from "../../../components/ui/ListRow";
+import * as Dialog from "../../../components/ui/Dialog";
 import { Menu } from "../../../components/ui/Menu";
 import { SecretTextInput } from "../../../components/ui/SecretTextInput";
 import { useProjects } from "../../../state/entities";
 import { issueTrackerEnvironment } from "../../../state/issueTrackers";
-import { useEnvironmentQuery } from "../../../state/query";
 import { useAtomCommand } from "../../../state/use-atom-command";
 import { ConnectionFormField } from "../../connection/ConnectionFormField";
-import type { SettingsTarget } from "../settings-environment-filter";
 import { SettingsRow } from "./SettingsRow";
-import { SettingsSection } from "./SettingsSection";
 import { useGT, useMessages } from "gt-react-native";
 
 const UNBOUND = "";
 const ThemedSvg = withUniwind(Svg);
-const ICON_SIZE = Platform.OS === "android" ? 20 : 18;
+const ICON_SIZE = 22;
 
 /** Art per tracker kind; the server supplies everything else about a tracker. */
 const TRACKER_MARKS: Partial<Record<string, { readonly box: number; readonly path: string }>> = {
@@ -58,87 +57,7 @@ const TRACKER_MARKS: Partial<Record<string, { readonly box: number; readonly pat
   },
 };
 
-/**
- * Standalone issue trackers, such as Linear, for each selected environment: connect one with a
- * credential, then pick which of its scopes each project lists beside its repository's issues.
- */
-export function IssueTrackerSection(props: { readonly environments: readonly SettingsTarget[] }) {
-  const gt = useGT();
-  return (
-    <>
-      {props.environments.map((environment) =>
-        environment.serverConfig.environment.capabilities.issues === true ? (
-          <EnvironmentTrackers
-            key={environment.environmentId}
-            environment={environment}
-            title={
-              props.environments.length > 1
-                ? gt`Issue trackers · ${{ environment: environment.label }}`
-                : gt`Issue trackers`
-            }
-          />
-        ) : null,
-      )}
-    </>
-  );
-}
-
-function EnvironmentTrackers(props: {
-  readonly environment: SettingsTarget;
-  readonly title: string;
-}) {
-  const messages = useMessages();
-  const gt = useGT();
-  const navigation = useNavigation();
-  const { environmentId } = props.environment;
-  const query = useEnvironmentQuery(
-    issueTrackerEnvironment.connections({ environmentId, input: {} }),
-  );
-  const firstAccounts = query.data?.trackers ?? [];
-  const trackers = firstAccounts.flatMap((tracker) => [
-    tracker,
-    ...(query.data?.accounts ?? []).filter((account) => account.tracker === tracker.tracker),
-  ]);
-  if (trackers.length === 0) {
-    return query.error ? (
-      <SettingsSection title={props.title} footer={query.error}>
-        <ListActionRow icon="arrow.clockwise" label={gt`Try again`} onPress={query.refresh} />
-      </SettingsSection>
-    ) : null;
-  }
-  return (
-    <SettingsSection title={props.title} separated separatorInset="text">
-      {trackers.map((tracker) => {
-        const label = tracker.workspace
-          ? `${tracker.displayName} · ${tracker.workspace}`
-          : tracker.displayName;
-        const description = issueTrackerSummary(
-          tracker,
-          issueTrackerBindings(query.data),
-          messages,
-        );
-        return (
-          <ListRow
-            key={`${tracker.tracker}-${tracker.accountId ?? ""}`}
-            leading={<IssueTrackerMark tracker={tracker.tracker} />}
-            label={label}
-            description={description}
-            accessibilityLabel={`${gt`Manage ${{ provider: label }}`}, ${description}`}
-            onPress={() =>
-              navigation.navigate("SettingsIssueTracker", {
-                environmentId,
-                tracker: tracker.tracker,
-                ...(tracker.accountId === undefined ? {} : { accountId: tracker.accountId }),
-              })
-            }
-          />
-        );
-      })}
-    </SettingsSection>
-  );
-}
-
-function IssueTrackerMark(props: { readonly tracker: string }) {
+export function IssueTrackerMark(props: { readonly tracker: string }) {
   const mark = TRACKER_MARKS[props.tracker];
   return mark ? (
     <ThemedSvg
@@ -154,17 +73,21 @@ function IssueTrackerMark(props: { readonly tracker: string }) {
   );
 }
 
-/** The credential field for one tracker, with what replaces, removes or creates it. */
+/**
+ * The credential field for one tracker, with what replaces, removes or creates it. It is saved on
+ * every environment given; only a tracker that isn't connected takes more than one.
+ */
 export function IssueTrackerCredentialForm(props: {
   readonly sources: readonly SecretRequestSource[];
-  readonly environmentId: EnvironmentId;
+  readonly environments: ReadonlyArray<MatrixEnvironment>;
   readonly tracker: IssueTrackerConnection;
   readonly disabled: boolean;
   /** Saves the credential as a new account instead of replacing this one's. */
   readonly addAccount?: boolean;
 }) {
   const gt = useGT();
-  const { environmentId, tracker } = props;
+  const m = useMessages();
+  const { environments, tracker } = props;
   const connect = useAtomCommand(issueTrackerEnvironment.connect, { reportFailure: false });
   const saved =
     !props.addAccount &&
@@ -188,33 +111,38 @@ export function IssueTrackerCredentialForm(props: {
     if (token !== null && !complete) return;
     setBusy(true);
     setFailure(null);
-    const result = await connect({
-      environmentId,
-      input: {
-        tracker: tracker.tracker,
-        token,
-        ...(props.addAccount ? { addAccount: true } : { accountId: tracker.accountId }),
-        ...(token === null || fields.length === 0
-          ? {}
-          : {
-              fields: Object.fromEntries(
-                fields.map((field) => [field.key, drafts[field.key]!.trim()]),
-              ),
-            }),
-      },
-    });
+    const outcome = await writeToEnvironments(environments, ({ environmentId }) =>
+      connect({
+        environmentId,
+        input: {
+          tracker: tracker.tracker,
+          token,
+          ...(props.addAccount ? { addAccount: true } : { accountId: tracker.accountId }),
+          ...(token === null || fields.length === 0
+            ? {}
+            : {
+                fields: Object.fromEntries(
+                  fields.map((field) => [field.key, drafts[field.key]!.trim()]),
+                ),
+              }),
+        },
+      }),
+    );
     setBusy(false);
-    if (!AsyncResult.isFailure(result)) {
-      setDraft(
-        typeof token === "object" && token !== null && !props.addAccount ? token.reference : "",
-      );
-      if (props.addAccount || token === null) setSourceId(null);
-      if (props.addAccount) setDrafts({});
-      return;
-    }
-    const error = squashAtomCommandFailure(result);
-    setFailure(issueTrackerConnectFailure(error) ?? gt`The request failed.`);
+    const reason = issueTrackerSaveFailure(outcome, m);
+    setFailure(reason);
+    if (reason !== null) return;
+    setDraft("");
+    if (props.addAccount) setDrafts({});
   };
+  const disconnect = () =>
+    Dialog.confirm({
+      title: gt`Disconnect ${{ tracker: tracker.displayName }}?`,
+      message: gt`This removes the credential and its project links from ${{ environment: environments[0]!.label }}.`,
+      confirmText: gt`Disconnect`,
+      destructive: true,
+      onConfirm: () => void submit(null),
+    });
   const helpUrl = tracker.credential.helpUrl;
   const locked = props.disabled || busy;
   const replacing = tracker.connected && !props.addAccount;
@@ -304,12 +232,7 @@ export function IssueTrackerCredentialForm(props: {
           />
         ) : null}
         {replacing ? (
-          <Button
-            label={gt`Disconnect`}
-            tone="secondary"
-            disabled={locked}
-            onPress={() => void submit(null)}
-          />
+          <Button label={gt`Disconnect`} tone="secondary" disabled={locked} onPress={disconnect} />
         ) : null}
         <Button
           label={

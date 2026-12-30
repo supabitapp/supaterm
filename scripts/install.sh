@@ -20,6 +20,8 @@ set -eu
 repo="supabitapp/supaterm"
 base_url="${SUPATERM_RELEASE_BASE_URL:-https://github.com/${repo}/releases/download}"
 supaterm_home="${SUPATERM_HOME:-$HOME/.supaterm}"
+# A quoted value or a service file leaves `~` for us to expand, as the server does.
+case "$supaterm_home" in \~ | \~/*) supaterm_home="$HOME${supaterm_home#"~"}" ;; esac
 case "$supaterm_home" in
   /*) ;;
   *)

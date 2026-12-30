@@ -1635,7 +1635,7 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
         let spent = 0n;
         while (true) {
           if (pausesWhilePreparing) yield* preparing(false);
-          const synchronized = BigInt(yield* Ref.get(synchronizedRoutes));
+          const synchronized = BigInt(setupProgress.synchronizedRoutes);
           const remaining =
             setup + synchronized * Duration.toNanosUnsafe(synchronizationTimeout) - spent;
           if (remaining <= 0n) {
@@ -1652,6 +1652,19 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
     // A connected replacement needs no more waiting, so a queued signal goes to its own monitor
     // rather than end it.
     const establishment = yield* takingOver ? establishing : racingEstablishment;
+
+    // A stalled SSH setup can consume the whole budget on every retry. Give
+    // the other routes a turn, then restore saved order if they fail too.
+    const preparing = setupProgress.preparingTarget;
+    const stalledId =
+      establishment._tag === "TimedOut" && preparing?._tag === "SshConnectionTarget"
+        ? connectionRouteId(preparing)
+        : undefined;
+    if (stalledId !== undefined && !stalledSshRouteIds.has(stalledId)) {
+      stalledSshRouteIds.add(stalledId);
+    } else {
+      stalledSshRouteIds.clear();
+    }
 
     if (establishment._tag === "Interrupted") {
       return {
@@ -1824,6 +1837,7 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
     let retryAfterWake = false;
     let latestFailure: ConnectionAttemptError | null = null;
     const resetRetryLadder = () => {
+      stalledSshRouteIds.clear();
       failureCount = 0;
       retryAfterWake = false;
     };

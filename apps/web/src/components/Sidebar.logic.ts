@@ -1040,6 +1040,7 @@ type ThreadStatusInput = Pick<
   | "pendingSubagentRequest"
   | "latestRun"
   | "runtime"
+  | "blockedOnThreadWait"
   | "connectionPhase"
   | "childWorking"
   | "blockedOnThreadWait"
@@ -1311,6 +1312,7 @@ export function pullRequestMatchesSearchQuery(
 /** The status a thread's row shows, in the command palette's words. */
 export function resolveThreadStatusPill(input: {
   thread: ThreadStatusInput;
+  goal?: boolean | undefined;
 }): ThreadStatusPill | null {
   const { thread } = input;
   const kind = threadPickerStatus(thread);

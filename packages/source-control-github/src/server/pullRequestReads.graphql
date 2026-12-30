@@ -70,6 +70,7 @@ fragment CheckContextBase on StatusCheckRollupContext {
     description
   }
   ... on CheckRun {
+    id
     name
     status
     conclusion

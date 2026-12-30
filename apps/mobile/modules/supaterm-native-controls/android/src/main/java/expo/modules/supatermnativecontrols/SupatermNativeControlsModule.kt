@@ -80,6 +80,12 @@ class SupatermNativeControlsModule : Module() {
       }
     }
 
+    // False when the content is longer than maxBytes; no copy is left then or after a failure.
+    AsyncFunction("copyContentWithinLimit").Coroutine { uri: String, to: String, maxBytes: Long ->
+      val context = appContext.reactContext ?: error("The app is not active.")
+      withContext(Dispatchers.IO) { copyContentWithinLimit(context, uri, to, maxBytes) }
+    }
+
     OnActivityResult { _, (requestCode) ->
       if (requestCode == 7343) {
         filePreviewPromise?.resolve(null)
@@ -180,6 +186,33 @@ internal fun isConsumableLaunchIntent(
   }
   "shortcut" -> action == "expo.modules.quickactions.SHORTCUT"
   else -> false
+}
+
+private fun copyContentWithinLimit(
+  context: Context,
+  source: String,
+  targetUri: String,
+  maxBytes: Long
+): Boolean {
+  val target = File(URI(targetUri))
+  var remaining = maxBytes
+  runCatching {
+    val input = context.contentResolver.openInputStream(Uri.parse(source))
+      ?: error("The file is no longer available.")
+    input.use { from ->
+      target.outputStream().use { to ->
+        val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+        while (remaining >= 0) {
+          val read = from.read(buffer, 0, minOf(buffer.size.toLong(), remaining + 1).toInt())
+          if (read < 0) break
+          remaining -= read
+          if (remaining >= 0) to.write(buffer, 0, read)
+        }
+      }
+    }
+  }.onFailure { target.delete() }.getOrThrow()
+  if (remaining < 0) target.delete()
+  return remaining >= 0
 }
 
 // Android 10+ lets apps add their own media without a storage permission.

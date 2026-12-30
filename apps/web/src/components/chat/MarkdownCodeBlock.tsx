@@ -1,3 +1,4 @@
+import { INLINE_CODE_POSITION_PATTERN } from "@supaterm/shared/markdownLinks";
 import { useEffect } from "react";
 import { PlayIcon, WrapTextIcon, CheckIcon, CopyIcon } from "@supaterm/icons";
 
@@ -105,9 +106,10 @@ function MarkdownCodeBlockTitleContent({
 }) {
   const gt = useGT();
   if (fenceTitle) {
+    const filePath = fenceTitle.replace(INLINE_CODE_POSITION_PATTERN, "");
     return (
       <>
-        <PierreEntryIcon pathValue={fenceTitle} kind="file" theme={theme} className="size-3.5" />
+        <PierreEntryIcon pathValue={filePath} kind="file" theme={theme} className="size-3.5" />
         <StartTruncatedPath path={fenceTitle} />
       </>
     );
@@ -191,7 +193,7 @@ export function MarkdownCodeBlock({
   const canRun =
     onRunShellCommand !== undefined &&
     !isStreaming &&
-    /^(?:sh|bash|zsh|fish|shell|powershell|pwsh)$/.test(language) &&
+    /^(?:sh|bash|zsh|fish|shell|powershell|pwsh)$/i.test(language) &&
     code.endsWith("\n") &&
     command.length > 0 &&
     !command.endsWith("\\") &&

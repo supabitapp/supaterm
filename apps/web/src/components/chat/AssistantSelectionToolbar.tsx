@@ -24,6 +24,7 @@ import { createPortal } from "react-dom";
 import {
   captureAssistantTextSelection,
   createAssistantTextSelector,
+  withCiteClick,
   type AssistantCitationSourceAnchor,
 } from "~/lib/assistantTextSelection";
 import {

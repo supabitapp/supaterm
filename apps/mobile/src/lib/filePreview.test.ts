@@ -234,6 +234,7 @@ vi.mock("../native/SelectableMarkdownText", () => ({
       embeds.map((embed) =>
         createElement(
           Fragment,
+          // oxlint-disable-next-line react/no-array-index-key -- the mock's embeds never reorder
           { key: embed.index },
           props.renderImage?.({ href: embed[2]!, alt: embed[1]!, title: null }),
         ),

@@ -17,6 +17,7 @@ import {
   turnItemOutputText,
 } from "@supaterm/client-runtime/work-log/item-detail";
 import { EnvironmentId, ThreadId } from "@supaterm/contracts/baseSchemas";
+import { markdownWithCodexArtifactTemplateNames } from "@supaterm/shared/codexArtifactTemplatesMarkdown";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import type * as React from "react";
 import { AppState, Pressable, ScrollView, View } from "react-native";
@@ -160,6 +161,7 @@ function LinkedThreadEntry(props: {
 }) {
   const { entry } = props;
   const styles = useMarkdownPreviewStyles();
+  const m = useMessages();
   if (entry.type === "activity-group") {
     return (
       <View className="gap-1.5">
@@ -171,7 +173,12 @@ function LinkedThreadEntry(props: {
   }
   // A message the agent sent with a tool reads as its own words, as on the thread screen.
   if (entry.type === "sent-message") {
-    return <SelectableMarkdownText markdown={entry.text} textStyle={styles.nativeTextStyle} />;
+    return (
+      <SelectableMarkdownText
+        markdown={markdownWithCodexArtifactTemplateNames(entry.text, m)}
+        textStyle={styles.nativeTextStyle}
+      />
+    );
   }
   if (entry.type !== "message" || entry.message.text.trim() === "") return null;
   return entry.message.role === "user" ? (
@@ -181,7 +188,10 @@ function LinkedThreadEntry(props: {
       </Text>
     </View>
   ) : (
-    <SelectableMarkdownText markdown={entry.message.text} textStyle={styles.nativeTextStyle} />
+    <SelectableMarkdownText
+      markdown={markdownWithCodexArtifactTemplateNames(entry.message.text, m)}
+      textStyle={styles.nativeTextStyle}
+    />
   );
 }
 
@@ -335,6 +345,7 @@ export function LinkedThreadView(props: {
   const connect = async () => {
     const outcome = await connection.connect();
     if (outcome.type === "unreachable" || !shown.current) return;
+    if (!inInspector && !navigation.isFocused()) return;
     // The read-only view gives way either way: the thread opens where the app is now connected,
     // or the add-environment screen takes its place. In the inspector the thread replaces it there.
     if (outcome.type === "connected") {

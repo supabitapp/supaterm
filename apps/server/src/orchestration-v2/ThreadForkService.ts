@@ -101,6 +101,7 @@ export const layer: Layer.Layer<ThreadForkServiceV2> = Layer.succeed(
         launchedFrom: _launchedFrom,
         workflowRun: _workflowRun,
         handoff: _handoff,
+        movedFrom: _movedFrom,
         movedSubagentBranches: _movedSubagentBranches,
         // The source's rewind is not the fork's to wait on.
         rollbackRequestId: _rollbackRequestId,
@@ -116,7 +117,8 @@ export const layer: Layer.Layer<ThreadForkServiceV2> = Layer.succeed(
         creationSource: input.creationSource,
         id: input.targetThreadId,
         title: input.title ?? `${input.sourceProjection.thread.title} fork`,
-        // The source's title job and rename stay with the source thread.
+        // The source's title job and rename stay with the source thread. An agent's title is a
+        // chosen name; the one a client sends is a stand-in ("X fork") the first message replaces.
         titleRegeneration: null,
         lastTitleRegeneration: null,
         titleRenamed: false,

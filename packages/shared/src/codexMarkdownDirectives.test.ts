@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vite-plus/test";
 import remarkParse from "remark-parse";
 import remarkRehype from "remark-rehype";
+import { mSource } from "gt-i18n";
 import { unified } from "unified";
 
+import { markdownWithCodexArtifactTemplateNames } from "./codexArtifactTemplatesMarkdown.ts";
 import {
   isCodexMarkerOnlyMarkdown,
   remarkCodexDirectives,
@@ -215,6 +217,29 @@ describe("directive copy adapter", () => {
       ),
     ).toBe(
       "Created [report.xlsx](<outputs/report.xlsx>).\n\nHello World (Document template)\n\n- Prepare print version",
+    );
+  });
+});
+
+describe("markdownWithCodexArtifactTemplateNames", () => {
+  it.each([
+    `<div hidden>\n${ARTIFACT_TEMPLATE}\nInternal notes\n</div>`,
+    `<pre>\n\n${ARTIFACT_TEMPLATE}\n</pre>`,
+    `<div hidden>\n<!-- note --> tail\n${ARTIFACT_TEMPLATE}\n</div>`,
+  ])("leaves a raw HTML block whole: %s", (markdown) => {
+    expect(markdownWithCodexArtifactTemplateNames(markdown, mSource)).toBe(markdown);
+  });
+
+  it("names saved templates in place, but not in code or before the directive is complete", () => {
+    const fence = `\`\`\`\n${ARTIFACT_TEMPLATE}\n\`\`\``;
+    const unfinished = ARTIFACT_TEMPLATE.slice(0, -1);
+    expect(
+      markdownWithCodexArtifactTemplateNames(
+        `Saved.\n${ARTIFACT_TEMPLATE}\nDone.\n\n- ${ARTIFACT_TEMPLATE}\n\n${fence}\n\n${unfinished}`,
+        mSource,
+      ),
+    ).toBe(
+      `Saved.\n\n**Hello World**  \nDocument template\n\nDone.\n\n- **Hello World**  \nDocument template\n\n${fence}\n\n${unfinished}`,
     );
   });
 });

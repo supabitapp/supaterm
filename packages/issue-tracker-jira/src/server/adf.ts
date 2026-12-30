@@ -354,10 +354,10 @@ function toBlocks(node: Mdast, nested: boolean): AdfNode[] {
         return [
           {
             type: "taskList",
-            attrs: { localId: localId(node) },
+            attrs: { localId: localId("list", node) },
             content: (node.children ?? []).map((item): AdfNode => ({
               type: "taskItem",
-              attrs: { localId: localId(item), state: item.checked ? "DONE" : "TODO" },
+              attrs: { localId: localId("item", item), state: item.checked ? "DONE" : "TODO" },
               content: paragraph(item.children![0]!).content ?? [],
             })),
           },

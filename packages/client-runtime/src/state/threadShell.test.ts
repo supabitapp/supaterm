@@ -1387,6 +1387,17 @@ describe("v2 thread shell lists", () => {
   });
 });
 
+// The source went offline before this client heard of the move, so only the continuation tells.
+const stale = thread(here, "thread-stale");
+const continued = {
+  ...thread(there, "thread-continued"),
+  movedFrom: { environmentId: here, threadId: stale.id },
+};
+const ids = (environmentId?: EnvironmentId) =>
+  filterVisibleThreadListThreads([stale, continued], { environmentId }).map(({ id }) => id);
+expect(ids()).toEqual(["thread-continued"]);
+expect(ids(here)).toEqual(["thread-stale"]);
+
 describe("runningSubagentCount", () => {
   it("counts the subagents a thread's subagents run, on each thread above them", () => {
     const linkedEnvironmentId = EnvironmentId.make("environment-linked");

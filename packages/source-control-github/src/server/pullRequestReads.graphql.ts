@@ -78,6 +78,8 @@ export interface CheckContextCheckSuiteCheckSuite extends Schema.Struct.Type<typ
 /** A check run. */
 export const CheckContextCheckRun = Schema.Struct({
   __typename: Schema.Literal("CheckRun"),
+  /** The Node ID of the CheckRun object */
+  id: Shared.ID,
   /** The name of the check for this check run. */
   name: Schema.String,
   /** The current status of the check run. */
@@ -136,6 +138,8 @@ export interface CheckContextBaseStatusContext extends Schema.Struct.Type<typeof
 /** A check run. */
 export const CheckContextBaseCheckRun = Schema.Struct({
   __typename: Schema.Literal("CheckRun"),
+  /** The Node ID of the CheckRun object */
+  id: Shared.ID,
   /** The name of the check for this check run. */
   name: Schema.String,
   /** The current status of the check run. */

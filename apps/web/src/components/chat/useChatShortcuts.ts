@@ -25,6 +25,8 @@ import type { BranchToolbarHandle } from "../BranchToolbar";
 import {
   ESCAPE_LAYER_SELECTOR,
   TYPE_TO_FOCUS_FLOATING_LAYER_SELECTOR,
+  eventPathContainsSelector,
+  isComposerBehindModal,
   shouldTypeToFocusComposer,
   threadFindTakesEscape,
 } from "./composerFocusRedirect";
@@ -44,6 +46,9 @@ export type ChatShortcutHandler = (context: {
 export type ChatShortcutCommands = Partial<Record<KeybindingCommand, ChatShortcutHandler>>;
 
 const OPEN_LAYER = `:is(${TYPE_TO_FOCUS_FLOATING_LAYER_SELECTOR}):not([data-slot="sheet-popup"])`;
+
+// The code editor's search panel sits in a shadow root, so match it on the event path.
+const FIND_BAR = '[role="search"], [data-search-panel]';
 
 function selectedThreadFindQuery(doc: Document, threadKey: string): string {
   const selection = doc.getSelection();
@@ -87,10 +92,14 @@ export function useChatShortcuts(input: ChatShortcutsInput) {
   const findStepRef = useRef<((delta: 1 | -1) => void) | null>(null);
   const handleFindShortcut = useEffectEvent((event: KeyboardEvent) => {
     if (!event.metaKey && !event.ctrlKey) return false;
-    const step = input.threadFindActive ? findStepFromShortcut(event) : null;
+    const step = findStepFromShortcut(event);
+    const target = isElementOfAnyWindow(event.target) ? event.target : null;
+    if (step !== null && !input.threadFindActive) {
+      // Other find bars (terminal, preview, Markdown, PDF) handle Mod+(Shift+)G before chat chords.
+      return eventPathContainsSelector(event, FIND_BAR);
+    }
     if (step === null && !isUseSelectionForFindShortcut(event)) return false;
 
-    const target = isElementOfAnyWindow(event.target) ? event.target : null;
     const doc = view.document;
     const context = input.getShortcutContext(event.target);
     const inBar = target?.closest("[data-thread-find-bar]");
@@ -102,7 +111,11 @@ export function useChatShortcuts(input: ChatShortcutsInput) {
       context.previewFocus ||
       context.modelPickerOpen ||
       doc.querySelector(OPEN_LAYER) ||
-      (!inBar && target?.closest('[role="search"], [role="searchbox"], input[type="search"]')) ||
+      (!inBar &&
+        eventPathContainsSelector(
+          event,
+          `${FIND_BAR}, [role="searchbox"], input[type="search"]`,
+        )) ||
       (context.editableFocus && (step === null || (!inBar && !context.composerFocus)))
     ) {
       // Only step shortcuts must bypass the branch picker. Cmd+E can have a custom binding.
@@ -157,6 +170,7 @@ export function useChatShortcuts(input: ChatShortcutsInput) {
       context.modelPickerOpen ||
       input.composerRef.current?.insertTextAtEnd(event.key) !== true
     ) {
+      if (isComposerBehindModal(pane.ownerDocument, { embedded: true })) return;
       return false;
     }
     event.preventDefault();

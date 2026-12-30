@@ -22,7 +22,6 @@ import {
   providerDraftProblems,
   type ProviderTextId,
   savedProviderText,
-  withoutProviderDraftText,
   withProviderDraftArguments,
   withProviderDraftText,
 } from "@supaterm/client-runtime/provider-instance-draft";
@@ -32,20 +31,19 @@ import {
 } from "@supaterm/client-runtime/provider-update";
 import { providerPageStatus } from "@supaterm/client-runtime/provider-page-text";
 import { normalizeProviderAccentColor } from "@supaterm/client-runtime/state/provider-instance-display";
-import { groupIconColorLabels } from "@supaterm/client-runtime/thread-group-editor";
 import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
-import { ProjectIconColor } from "@supaterm/contracts/project";
 import type { ProviderInstanceId } from "@supaterm/contracts/providerInstance";
 import { providerSecretSettings } from "@supaterm/client-runtime/provider-secret-forms";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
-import { T, useGT, useMessages } from "gt-react-native";
+import { useGT, useMessages } from "gt-react-native";
 import { type ReactNode, type RefObject, useRef, useState } from "react";
-import { Keyboard, Pressable, type ScrollViewInstance, View } from "react-native";
+import { Keyboard, type ScrollViewInstance, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { AppText as Text } from "../../components/ui/AppText";
 import * as Dialog from "../../components/ui/Dialog";
 import type { AppBarConfirm } from "../../components/ui/AppBar.types";
+import { ColorRow } from "../../components/ui/ColorRow";
 import { ListActionRow } from "../../components/ui/ListActionRow";
 import { ListInputRow } from "../../components/ui/ListInputRow";
 import { ListRow } from "../../components/ui/ListRow";
@@ -279,15 +277,8 @@ function ProviderDetail(props: {
   const changed = hasProviderDraft(draft);
   const changeText = (id: ProviderTextId, text: string) =>
     setDraft((current) => withProviderDraftText(current, instance, id, text));
-  const pickColor = async (color: string) => {
-    const typed = draft.texts.accentColor;
-    if (!(await saveNow(withProviderAccentColor(instance, color)))) return;
-    setDraft((current) =>
-      typed !== undefined && current.texts.accentColor === typed
-        ? withoutProviderDraftText(current, "accentColor")
-        : current,
-    );
-  };
+  const pickColor = (color: string | undefined) =>
+    saveNow(withProviderAccentColor(instance, color ?? ""));
   const saveDraft = async () => {
     Keyboard.dismiss();
     if (disabled) return;
@@ -518,49 +509,25 @@ function ProviderDetail(props: {
           disabled={disabled}
           onOpenVariable={(variable) => setSheet({ kind: "variable", name: variable })}
         />
-        <View onLayout={({ nativeEvent }) => placeSection("accentColor", nativeEvent.layout.y)}>
-          <SettingsSection
-            title={gt`Appearance`}
-            separated
-            problem={
-              problems.has("accentColor")
-                ? gt`Enter a color as six hex digits, such as ${{ example: "#2563eb" }}.`
-                : undefined
-            }
-          >
-            <ListInputRow
-              label={gt`Name`}
-              accessibilityLabel={gt`Display name`}
-              placeholder={description.definition?.label ?? gt`Instance label`}
-              value={draft.texts.displayName ?? savedProviderText(instance, "displayName")}
-              keyboard="verbatim"
-              disabled={textLocked}
-              onChangeText={(text) => changeText("displayName", text)}
-            />
-            <AccentSwatches
-              value={color}
-              disabled={disabled}
-              onPick={(picked) => void pickColor(picked)}
-            />
-            <ListInputRow
-              label={gt`Hex color`}
-              accessibilityLabel={gt`Custom hex accent color`}
-              placeholder="#2563eb"
-              value={draft.texts.accentColor ?? color ?? ""}
-              keyboard="verbatim"
-              disabled={textLocked}
-              onChangeText={(text) => changeText("accentColor", text)}
-            />
-            {color === undefined ? null : (
-              <ListActionRow
-                icon="xmark"
-                label={gt`Clear color`}
-                disabled={disabled}
-                onPress={() => void pickColor("")}
-              />
-            )}
-          </SettingsSection>
-        </View>
+        <SettingsSection title={gt`Appearance`} separated>
+          <ListInputRow
+            label={gt`Name`}
+            accessibilityLabel={gt`Display name`}
+            placeholder={description.definition?.label ?? gt`Instance label`}
+            value={draft.texts.displayName ?? savedProviderText(instance, "displayName")}
+            keyboard="verbatim"
+            disabled={textLocked}
+            onChangeText={(text) => changeText("displayName", text)}
+          />
+          <ColorRow
+            label={gt`Accent color`}
+            value={color}
+            canClear
+            disabled={disabled}
+            saves
+            onPick={pickColor}
+          />
+        </SettingsSection>
         {row.isDefault && row.explicitInstance === undefined ? null : (
           <SettingsSection footer={description.removalDenial}>
             <ListActionRow
@@ -591,58 +558,5 @@ function ProviderDetail(props: {
         />
       ) : null}
     </>
-  );
-}
-
-const SWATCHES_PER_ROW = 6;
-const SWATCH_ROWS = Array.from(
-  { length: Math.ceil(ProjectIconColor.literals.length / SWATCHES_PER_ROW) },
-  (_, row) => ProjectIconColor.literals.slice(row * SWATCHES_PER_ROW, (row + 1) * SWATCHES_PER_ROW),
-);
-
-export function AccentSwatches(props: {
-  readonly value: string | undefined;
-  readonly disabled: boolean;
-  readonly onPick: (color: string) => void;
-}) {
-  const m = useMessages();
-  const selected = props.value?.toLowerCase();
-  return (
-    <View className="gap-1 px-4 py-3">
-      <Text textRole="body" className="text-foreground">
-        <T>Accent color</T>
-      </Text>
-      <View className="-mx-1.5 max-w-[336px]">
-        {SWATCH_ROWS.map((names) => (
-          <View key={names[0]} className="flex-row justify-between">
-            {names.map((name) => {
-              const color = PROJECT_ICON_COLORS[name];
-              return (
-                <Pressable
-                  key={name}
-                  accessibilityRole="button"
-                  accessibilityLabel={m(groupIconColorLabels[name])}
-                  accessibilityState={{ selected: selected === color, disabled: props.disabled }}
-                  disabled={props.disabled}
-                  className={
-                    props.disabled
-                      ? "size-[44px] shrink items-center justify-center opacity-45"
-                      : "size-[44px] shrink items-center justify-center"
-                  }
-                  onPress={() => props.onPick(color)}
-                >
-                  <View
-                    className="size-8 items-center justify-center rounded-full"
-                    style={{ borderColor: color, borderWidth: selected === color ? 2 : 0 }}
-                  >
-                    <View className="size-6 rounded-full" style={{ backgroundColor: color }} />
-                  </View>
-                </Pressable>
-              );
-            })}
-          </View>
-        ))}
-      </View>
-    </View>
   );
 }
