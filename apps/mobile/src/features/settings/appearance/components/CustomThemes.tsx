@@ -180,6 +180,7 @@ export function ThemeEditorSheet(props: {
   const [open, setOpen] = useState(true);
   const scroll = useRef<SheetFormHandle | null>(null);
   const problem = attempted && !saving ? themeDraftProblem(draft, customThemes) : null;
+  const canChooseAppearance = draft.appearances.length > 1;
 
   const save = async () => {
     if (saving) return;
@@ -234,13 +235,37 @@ export function ThemeEditorSheet(props: {
             onChangeText={(name) => setDraft((current) => ({ ...current, name }))}
           />
         </ListSection>
-        <View accessibilityRole="radiogroup" className="flex-row gap-3">
+        <View
+          accessibilityRole={canChooseAppearance ? "radiogroup" : undefined}
+          className="flex-row gap-3"
+        >
           {draft.appearances.map((mode) => {
             const selected = mode === appearance;
             const label =
               mode === "light"
                 ? gt({ context: "light appearance" })`Light`
                 : gt({ context: "dark appearance" })`Dark`;
+            const sample = (
+              <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+                <ScopedTheme theme={mode}>
+                  <ScopedVariables
+                    variables={getCustomMobileThemeVariables(draft.colors[mode], mode)}
+                  >
+                    <ThemeSample />
+                  </ScopedVariables>
+                </ScopedTheme>
+              </View>
+            );
+            if (!canChooseAppearance) {
+              return (
+                <View key={mode} className="flex-1 gap-2">
+                  {sample}
+                  <AppText textRole="body" className="text-center font-supaterm-medium">
+                    {label}
+                  </AppText>
+                </View>
+              );
+            }
             return (
               <Pressable
                 key={mode}
@@ -251,20 +276,12 @@ export function ThemeEditorSheet(props: {
                 onPress={() => setAppearance(mode)}
               >
                 <View
-                  accessibilityElementsHidden
-                  importantForAccessibility="no-hide-descendants"
                   className={cn(
                     "rounded-[18px] border-2 p-[3px]",
                     selected ? "border-foreground" : "border-transparent",
                   )}
                 >
-                  <ScopedTheme theme={mode}>
-                    <ScopedVariables
-                      variables={getCustomMobileThemeVariables(draft.colors[mode], mode)}
-                    >
-                      <ThemeSample />
-                    </ScopedVariables>
-                  </ScopedTheme>
+                  {sample}
                 </View>
                 <View className="flex-row items-center justify-center gap-1.5">
                   <AppText textRole="body" className="shrink font-supaterm-medium">
