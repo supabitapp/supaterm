@@ -245,6 +245,7 @@ export function useComposerMenuItems({
       const threads = matchComposerThreadItems(
         {
           shells: environmentThreadShells,
+          projects,
           environmentId,
           linkedEnvironments,
           excludeThreadId: activeThreadId,

@@ -6,7 +6,6 @@ import {
   matchComposerProjectItems,
   matchComposerThreadItems,
   type ComposerEnvironmentCandidate,
-  type ComposerProjectCandidate,
   type ComposerThreadCandidate,
 } from "./composerThreadItems.ts";
 import { settleComposerSearch } from "./composerEditor/triggerContinuation.ts";
@@ -14,13 +13,18 @@ import { makeThreadOpenLedger } from "./state/threadSearch.ts";
 
 const environmentId = EnvironmentId.make("env-composer");
 
+const project = {
+  id: ProjectId.make("common"),
+  environmentId,
+  title: "Common library",
+  workspaceRoot: "/work/Shared code",
+  defaultModelSelection: null,
+  scripts: [],
+  createdAt: "2026-10-01T00:00:00.000Z",
+  updatedAt: "2026-10-01T00:00:00.000Z",
+};
+
 it("references projects by their host folder, leaving out other machines, archives and scratch", () => {
-  const project: ComposerProjectCandidate = {
-    id: ProjectId.make("common"),
-    environmentId,
-    title: "Common library",
-    workspaceRoot: "/work/Shared code",
-  };
   const projects = [
     project,
     { ...project, id: ProjectId.make("remote"), environmentId: EnvironmentId.make("other") },
@@ -83,6 +87,7 @@ function shell(
 
 it("ranks thread mentions like the palette and leaves out subagent, remote-delegate, and departed threads", () => {
   const { active: items } = matchComposerThreadItems({
+    projects: [],
     threadOpens: makeThreadOpenLedger(),
     shells: [
       shell("newer-mid-word", "Remodel the settings page", {
@@ -125,11 +130,13 @@ it("ranks thread mentions like the palette and leaves out subagent, remote-deleg
 
 it("also offers threads on linked machines, naming the machine, but no other machine's", () => {
   const vps = EnvironmentId.make("env-vps");
+  const remoteProject = { ...project, environmentId: vps, title: "Remote library" };
   const { active: items } = matchComposerThreadItems({
+    projects: [project, remoteProject],
     threadOpens: makeThreadOpenLedger(),
     shells: [
-      shell("here", "Deploy script"),
-      shell("there", "Deploy script", { environmentId: vps }),
+      shell("here", "Deploy script", { projectId: project.id }),
+      shell("there", "Deploy script", { environmentId: vps, projectId: remoteProject.id }),
       shell("unlinked", "Deploy notes", { environmentId: EnvironmentId.make("env-unlinked") }),
     ],
     environmentId,
@@ -138,6 +145,7 @@ it("also offers threads on linked machines, naming the machine, but no other mac
     query: "deploy",
     now: Date.parse("2026-10-23T00:00:00.000Z"),
   });
+  expect(items.map((item) => item.project)).toEqual([project, remoteProject]);
   expect(
     items.map(({ record, description }) => ({
       environmentId: record.environmentId,
@@ -150,6 +158,7 @@ it("also offers threads on linked machines, naming the machine, but no other mac
   ]);
 
   const { active: sameIdItems } = matchComposerThreadItems({
+    projects: [],
     threadOpens: makeThreadOpenLedger(),
     shells: [
       shell("same", "Deploy script"),
@@ -173,6 +182,7 @@ it("also offers threads on linked machines, naming the machine, but no other mac
 it("offers a thread found by a typo only when no other result holds the typed text", () => {
   const offered = (query: string, others: ReadonlyArray<{ label: string; path?: string }>) => {
     const threads = matchComposerThreadItems({
+      projects: [],
       threadOpens: makeThreadOpenLedger(),
       shells: [shell("attract", "Trial attract demos"), shell("remodel", "Remodel settings")],
       environmentId,

@@ -1,13 +1,13 @@
 import type { ComposerModelItem } from "@supaterm/client-runtime/composerModelMentions";
-import type { ComposerEnvironmentItem } from "@supaterm/client-runtime/composerThreadItems";
+import type {
+  ComposerEnvironmentItem,
+  ComposerThreadItem,
+} from "@supaterm/client-runtime/composerThreadItems";
 import {
   resolveProviderSkillSourceKind,
   type ProviderSkillSourceKind,
 } from "@supaterm/client-runtime/providerSkills";
-import type {
-  PullRequestContextMetadata,
-  ThreadContextRecord,
-} from "@supaterm/contracts/composerContext";
+import type { PullRequestContextMetadata } from "@supaterm/contracts/composerContext";
 import type { ServerProviderSkill, ServerProviderSlashCommand } from "@supaterm/contracts/server";
 import type { EnvironmentProject } from "@supaterm/client-runtime/state/models";
 import type { ComposerTriggerKind } from "@supaterm/shared/composerTrigger";
@@ -55,13 +55,7 @@ export type ComposerCommandItem =
       readonly label: string;
       readonly description: string;
     }
-  | {
-      readonly id: string;
-      readonly type: "thread";
-      readonly record: ThreadContextRecord;
-      readonly label: string;
-      readonly description: string;
-    }
+  | ComposerThreadItem
   | {
       readonly id: string;
       readonly type: "slash-command";
@@ -203,7 +197,7 @@ const CommandRow = memo(function CommandRow(props: {
         borderBottomWidth: props.isLast ? 0 : StyleSheet.hairlineWidth,
       }}
     >
-      {props.item.type === "path" && props.item.project ? (
+      {"project" in props.item && props.item.project ? (
         <MentionedProjectIcon project={props.item.project} />
       ) : props.item.type === "path" ? (
         <PierreEntryIcon path={props.item.path} kind={props.item.kind} size={16} />

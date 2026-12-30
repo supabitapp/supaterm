@@ -1,15 +1,15 @@
 import { formatProviderSkillDisplayName } from "@supaterm/shared/inlineSkills";
 import type { ComposerModelItem } from "@supaterm/client-runtime/composerModelMentions";
-import type { ComposerEnvironmentItem } from "@supaterm/client-runtime/composerThreadItems";
+import type {
+  ComposerEnvironmentItem,
+  ComposerThreadItem,
+} from "@supaterm/client-runtime/composerThreadItems";
 import type { ComposerPathSearchTarget } from "@supaterm/client-runtime/state/threads";
 import {
   resolveProviderSkillSourceKind,
   type ProviderSkillSourceKind,
 } from "@supaterm/client-runtime/providerSkills";
-import type {
-  PullRequestContextMetadata,
-  ThreadContextRecord,
-} from "@supaterm/contracts/composerContext";
+import type { PullRequestContextMetadata } from "@supaterm/contracts/composerContext";
 import type { ProjectEntry } from "@supaterm/contracts/project";
 import type { ProviderDriverKind } from "@supaterm/contracts/providerInstance";
 import type { ServerProviderSkill, ServerProviderSlashCommand } from "@supaterm/contracts/server";
@@ -89,13 +89,7 @@ export type ComposerCommandItem =
       label: string;
       description: string;
     }
-  | {
-      id: string;
-      type: "thread";
-      record: ThreadContextRecord;
-      label: string;
-      description: string;
-    }
+  | ComposerThreadItem
   | ComposerModelItem
   | ComposerEnvironmentItem;
 
@@ -399,16 +393,15 @@ const ComposerCommandMenuItem = memo(function ComposerCommandMenuItem(props: {
         props.onSelect(props.item);
       }}
     >
-      {props.item.type !== "path" ? null : props.item.project ? (
+      {"project" in props.item && props.item.project ? (
         <MentionedProjectIcon project={props.item.project} className="size-4" />
-      ) : (
+      ) : props.item.type === "path" ? (
         <PierreEntryIcon
           pathValue={props.item.path}
           kind={props.item.pathKind}
           theme={props.resolvedTheme}
         />
-      )}
-      {props.item.type === "thread" ? (
+      ) : props.item.type === "thread" ? (
         <MessagesSquareIcon aria-hidden="true" className="size-4 shrink-0 text-secondary-label" />
       ) : null}
       {props.item.type === "environment" ? (
