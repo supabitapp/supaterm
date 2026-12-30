@@ -395,9 +395,11 @@ it("a waiting send follows Auto balance to another machine, but not a project sw
       }),
     ),
   );
+  const firstLaunch = Promise.withResolvers<void>();
   const launchedOn: EnvironmentId[] = [];
   using _launch = answerRpc(ORCHESTRATION_V2_WS_METHODS.launchThread, (_input, environmentId) => {
     launchedOn.push(environmentId);
+    firstLaunch.resolve();
     return Effect.fail(new LaunchRefused());
   });
   const draftId = DraftId.make("draft-auto-moves");
@@ -444,7 +446,8 @@ it("a waiting send follows Auto balance to another machine, but not a project sw
   await insertText("run where there is room");
   busy = ENVIRONMENT_ID;
   await userEvent.keyboard("{Enter}");
-  await vi.waitFor(() => expect(launchedOn).toEqual([other]));
+  await firstLaunch.promise;
+  expect(launchedOn).toEqual([other]);
   expect(page.getByText("Message not sent").query()).toBeNull();
 
   using _files = answerRpc(WS_METHODS.projectsReadFile, () =>
