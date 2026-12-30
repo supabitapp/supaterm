@@ -163,30 +163,12 @@ jobs:
           git fetch --no-tags --depth=1 origin "$CHECKOUT_REF"
           git -c checkout.workers=0 checkout --detach FETCH_HEAD
 
-      - &cache_resource_monitor
-        name: Cache resource monitor
-        id: resource_monitor_cache
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with: &resource_monitor_inputs
-          path: native/resource-monitor/target/${{ env.INPUTS_RUST_TARGET }}/release/supaterm-resource-monitor${{ env.INPUTS_PLATFORM == 'win' && '.exe' || '' }}
-          key: resource-monitor-${{ env.INPUTS_RUST_TARGET }}-${{ hashFiles('mise.toml', '.cargo/config.toml', 'native/resource-monitor/Cargo.lock', 'native/resource-monitor/Cargo.toml', 'native/resource-monitor/build.rs', 'native/resource-monitor/src/**') }}
-
-      - &cache_transport_helper
-        name: Cache transport helper
-        id: transport_helper_cache
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with: &transport_helper_inputs
-          path: native/iroh/target/${{ env.INPUTS_RUST_TARGET }}/release/supaterm-iroh${{ env.INPUTS_PLATFORM == 'win' && '.exe' || '' }}
-          key: transport-helper-${{ env.INPUTS_RUST_TARGET }}-${{ hashFiles('mise.toml', '.cargo/config.toml', 'native/iroh/Cargo.lock', 'native/iroh/Cargo.toml', 'native/iroh/src/**', '.github/workflows/release-desktop.yml') }}
-
       - &setup_mise
         name: Setup Mise
         uses: ./.github/actions/setup-mise
         with:
           cache: false
-          extra-tools: >-
-            ${{ (steps.resource_monitor_cache.outputs.cache-hit != 'true' || steps.transport_helper_cache.outputs.cache-hit != 'true') && 'rust' || '' }}
-            ${{ inputs.platform == 'win' && 'java' || '' }}
+          extra-tools: ${{ inputs.platform == 'win' && 'java' || '' }}
       - &legacy_java
         name: Setup Java for releases predating the mise pin
         if: inputs.platform == 'win' && hashFiles('.github/actions/setup-mise/install-native.sh') == ''
@@ -220,6 +202,31 @@ jobs:
           pnpm_config_cache_dir: ${{ runner.temp }}/pnpm-metadata
         run: vp install --filter=@supaterm/desktop... --filter=supaterm... --filter=@supaterm/scripts...
 
+      - &rust_version
+        name: Resolve Rust version for native caches
+        id: rust
+        if: hashFiles('.github/actions/setup-mise/install-native.sh') != ''
+        shell: bash
+        run: |
+          version=$(mise current rust)
+          echo "version=${version:?Missing Rust version in mise.lock}" >> "$GITHUB_OUTPUT"
+
+      - &cache_resource_monitor
+        name: Cache resource monitor
+        id: resource_monitor_cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with: &resource_monitor_inputs
+          path: native/resource-monitor/target/${{ env.INPUTS_RUST_TARGET }}/release/supaterm-resource-monitor${{ env.INPUTS_PLATFORM == 'win' && '.exe' || '' }}
+          key: resource-monitor-${{ env.INPUTS_RUST_TARGET }}-${{ steps.rust.outputs.version || 'stable' }}-${{ hashFiles('.cargo/config.toml', 'native/resource-monitor/Cargo.lock', 'native/resource-monitor/Cargo.toml', 'native/resource-monitor/build.rs', 'native/resource-monitor/src/**') }}
+
+      - &cache_transport_helper
+        name: Cache transport helper
+        id: transport_helper_cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with: &transport_helper_inputs
+          path: native/iroh/target/${{ env.INPUTS_RUST_TARGET }}/release/supaterm-iroh${{ env.INPUTS_PLATFORM == 'win' && '.exe' || '' }}
+          key: transport-helper-${{ env.INPUTS_RUST_TARGET }}-${{ steps.rust.outputs.version || 'stable' }}-${{ hashFiles('.cargo/config.toml', 'native/iroh/Cargo.lock', 'native/iroh/Cargo.toml', 'native/iroh/src/**', '.github/workflows/release-desktop.yml') }}
+
       # Every Linux build makes electron-builder fetch the AppImage runtime, FPM
       # for the deb, and the 7-Zip that unpacks FPM from GitHub releases. It
       # checks an archive found here against the SHA-256 pinned in those toolset
@@ -234,26 +241,30 @@ jobs:
             ~/.cache/electron-builder/7zip@*/7zip-linux-*.tar.gz
           key: electron-builder-linux-tools-${{ inputs.arch }}-${{ hashFiles('node_modules/.pnpm/app-builder-lib@*/node_modules/app-builder-lib/out/toolsets/linux.js', 'node_modules/.pnpm/app-builder-lib@*/node_modules/app-builder-lib/out/toolsets/7zip.js') }}
 
+      # cargo-xwin takes llvm-lib, which archives the transport helper's C
+      # objects, from the llvm-tools component.
+      - &install_rust
+        name: Install Rust for uncached helpers
+        if: >-
+          steps.rust.outputs.version != '' &&
+          (steps.resource_monitor_cache.outputs.cache-hit != 'true' || steps.transport_helper_cache.outputs.cache-hit != 'true')
+        shell: bash
+        run: |
+          bash .github/actions/setup-mise/install-native.sh rust
+          mise exec -- rustup target add "$INPUTS_RUST_TARGET"
+          if [[ "$INPUTS_PLATFORM" == win ]]; then
+            mise exec -- rustup component add llvm-tools
+          fi
       - &legacy_rust
         name: Setup Rust for releases predating the mise pin
         if: >-
-          (steps.resource_monitor_cache.outputs.cache-hit != 'true' || steps.transport_helper_cache.outputs.cache-hit != 'true') &&
-          hashFiles('.github/actions/setup-mise/install-native.sh') == ''
+          steps.rust.outputs.version == '' &&
+          (steps.resource_monitor_cache.outputs.cache-hit != 'true' || steps.transport_helper_cache.outputs.cache-hit != 'true')
         uses: dtolnay/rust-toolchain@6bed0761d98439e5a578e2877258200ad565ba87 # stable
         with:
           toolchain: stable
-
-      # cargo-xwin takes llvm-lib, which archives the transport helper's C
-      # objects, from the llvm-tools component.
-      - &setup_rust
-        name: Add Rust build target
-        if: steps.resource_monitor_cache.outputs.cache-hit != 'true' || steps.transport_helper_cache.outputs.cache-hit != 'true'
-        shell: bash
-        run: |
-          rustup target add "$INPUTS_RUST_TARGET"
-          if [[ "$INPUTS_PLATFORM" == win ]]; then
-            rustup component add llvm-tools
-          fi
+          targets: ${{ env.INPUTS_RUST_TARGET }}
+          components: ${{ env.INPUTS_PLATFORM == 'win' && 'llvm-tools' || '' }}
 
       - &align_versions
         name: Align package versions to release version
@@ -745,15 +756,16 @@ jobs:
       INPUTS_VERSION: ${{ inputs.version }}
     steps:
       - *checkout
-      - *cache_resource_monitor
-      - *cache_transport_helper
       - *setup_mise
       - *legacy_java
       - *select_xcode
       - *download_dependency_verification
       - *install_dependencies
+      - *rust_version
+      - *cache_resource_monitor
+      - *cache_transport_helper
+      - *install_rust
       - *legacy_rust
-      - *setup_rust
       - *align_versions
       - *download_js_bundle
       - *restore_web_asset_manifest
@@ -1047,15 +1059,15 @@ jobs:
         with:
           persist-credentials: false
       - *select_xcode
-      - *cache_resource_monitor
-      - *cache_transport_helper
-      - name: Setup Rust
-        if: steps.resource_monitor_cache.outputs.cache-hit != 'true' || steps.transport_helper_cache.outputs.cache-hit != 'true'
+      - name: Setup Mise
         uses: ./.github/actions/setup-mise
         with:
-          tools: rust
+          tools: ""
           cache: false
-      - *setup_rust
+      - *rust_version
+      - *cache_resource_monitor
+      - *cache_transport_helper
+      - *install_rust
       - *build_resource_monitor
       - *build_transport_helper
       - *save_resource_monitor

@@ -42,7 +42,9 @@ jobs:
 
       - name: Resolve Rust version for native caches
         id: rust
-        run: echo "version=$(mise current rust)" >> "$GITHUB_OUTPUT"
+        run: |
+          version=$(mise current rust)
+          echo "version=${version:?Missing Rust version in mise.lock}" >> "$GITHUB_OUTPUT"
 
       - id: monitor
         name: Restore the resource monitor
