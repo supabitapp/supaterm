@@ -62,16 +62,7 @@ export function LinkedEnvironmentsSections() {
           <View key={source.environmentId}>
             {index > 0 ? <ListRowSeparator /> : null}
             {outgoing.state === "loaded" ? (
-              <LinkedEnvironmentGroup source={source} links={outgoing.links}>
-                {outgoing.links.map((link) => (
-                  <LinkedEnvironmentRow
-                    key={link.environmentId}
-                    source={source}
-                    link={link}
-                    label={labels.get(link.environmentId) ?? link.label}
-                  />
-                ))}
-              </LinkedEnvironmentGroup>
+              <LinkedEnvironmentGroup source={source} links={outgoing.links} labels={labels} />
             ) : outgoing.state === "unknown" ? (
               <Text textRole="footnote" className="px-4 py-3 text-foreground-secondary">
                 {gt`This app may not read the links ${{ label: source.label }} holds.`}
@@ -106,11 +97,11 @@ export function LinkedEnvironmentsSections() {
 function LinkedEnvironmentGroup({
   source,
   links,
-  children,
+  labels,
 }: {
   readonly source: Pick<EnvironmentPresentation, "environmentId" | "label" | "serverConfig">;
   readonly links: readonly PeerLinkSummary[];
-  readonly children: React.ReactNode;
+  readonly labels: ReturnType<typeof usePeerLinkLists>["labels"];
 }) {
   const gt = useGT();
   const canChange = useAtomValue(
@@ -143,14 +134,22 @@ function LinkedEnvironmentGroup({
         {canChange && links.some(canConfigureAutomaticMoves) ? (
           <Text
             textRole="caption"
-            className="max-w-[40%] text-center text-foreground-muted"
+            className="mr-2 w-28 text-center text-foreground-muted"
             lineBreakStrategyIOS="push-out"
           >
             {gt`Automatic thread moves`}
           </Text>
         ) : null}
       </View>
-      {children}
+      {links.map((link) => (
+        <LinkedEnvironmentRow
+          key={link.environmentId}
+          source={source}
+          link={link}
+          canChange={canChange && canConfigureAutomaticMoves(link)}
+          label={labels.get(link.environmentId) ?? link.label}
+        />
+      ))}
     </View>
   );
 }
@@ -158,6 +157,7 @@ function LinkedEnvironmentGroup({
 function LinkedEnvironmentRow(props: {
   readonly source: Pick<EnvironmentPresentation, "environmentId" | "label">;
   readonly link: PeerLinkSummary;
+  readonly canChange: boolean;
   readonly label: string;
 }) {
   const messages = useMessages();
@@ -167,9 +167,6 @@ function LinkedEnvironmentRow(props: {
   const gt = useGT();
   const unlink = useAtomCommand(peerLinkEnvironment.unlink, { label: "unlink environment" });
   const update = useAtomCommand(peerLinkEnvironment.setAutomaticMoves);
-  const canChange = useAtomValue(
-    peerLinkEnvironment.setAutomaticMoves.permissionAtom(environmentId),
-  );
   const [busy, setBusy] = useState(false);
   const [saving, setSaving] = useState(false);
   const automatic = link.automaticThreadMoves === true;
@@ -220,7 +217,7 @@ function LinkedEnvironmentRow(props: {
   const forgetLabel = gt({ context: "verb, removes a linked environment" })`Forget`;
   return (
     <View className="py-1">
-      <View className="flex-row items-center gap-1 pl-4 pr-1">
+      <View className="flex-row items-center pl-4">
         <View
           className="min-w-0 flex-1 flex-row items-start gap-2"
           accessible
@@ -265,14 +262,14 @@ function LinkedEnvironmentRow(props: {
             onPress={() => Dialog.alert(label, diagnostics)}
           />
         ) : null}
-        {canChange && canConfigureAutomaticMoves(link) ? (
+        {props.canChange ? (
           <Pressable
             accessibilityRole="switch"
             accessibilityLabel={gt`Allow automatic thread moves from ${{ from: source.label }} to ${{ to: label }}`}
             accessibilityState={{ checked: automatic, disabled: saving || busy }}
             disabled={saving || busy}
             onPress={change}
-            className="min-h-[48px] items-center justify-center active:opacity-70"
+            className="min-h-[48px] w-16 items-center justify-center active:opacity-70"
           >
             <View
               pointerEvents="none"
