@@ -47,16 +47,17 @@ function shortColumnLabel(label: string, first: string) {
 }
 
 function limitColumns(accounts: readonly LimitTableAccount[]) {
-  const windows = new Map(
-    accounts.flatMap((account) => account.windows).map((window) => [windowKey(window), window]),
-  );
-  const all = [...windows].map(([key, { kind, label }]) => ({ key, kind, label }));
-  const weekly = all.filter(({ kind }) => kind === "weekly");
-  return (weekly.length > 0 ? weekly : all)
+  const windows = [
+    ...new Map(
+      accounts.flatMap((account) => account.windows).map((window) => [windowKey(window), window]),
+    ).values(),
+  ];
+  const weekly = windows.filter(({ kind }) => kind === "weekly");
+  return (weekly.length > 0 ? weekly : windows)
     .slice(0, MAX_LIMIT_COLUMNS)
-    .map(({ key, label }, index, [first]) => ({
-      key,
-      label: index === 0 ? label : shortColumnLabel(label, first!.label),
+    .map((window, index, [first]) => ({
+      key: windowKey(window),
+      label: index === 0 ? window.label : shortColumnLabel(window.label, first!.label),
     }));
 }
 
