@@ -74,6 +74,7 @@ export interface ComposerThreadItem {
   readonly id: string;
   readonly type: "thread";
   readonly record: ThreadContextRecord;
+  readonly project: EnvironmentProject | undefined;
   readonly label: string;
   readonly description: string;
   /** Found only by allowing for a typo in the query. */
@@ -89,6 +90,7 @@ export interface ComposerThreadItem {
 export function matchComposerThreadItems(
   input: {
     shells: ReadonlyArray<ComposerThreadCandidate>;
+    projects: ReadonlyArray<EnvironmentProject>;
     environmentId: EnvironmentId;
     /** The machines the composer's environment links to, by name. */
     linkedEnvironments: ReadonlyMap<EnvironmentId, string>;
@@ -136,6 +138,10 @@ export function matchComposerThreadItems(
     group.push({
       id: `thread:${shell.environmentId}:${shell.id}`,
       type: "thread",
+      project: input.projects.find(
+        (project) =>
+          project.environmentId === shell.environmentId && project.id === shell.projectId,
+      ),
       matchedByTypo: score(shell, { typos: false }) === null,
       record: threadContextRecord(
         { environmentId: shell.environmentId, threadId: shell.id },

@@ -635,6 +635,7 @@ export function useComposerCommandMenu({
         ? matchComposerThreadItems(
             {
               shells: threadShells,
+              projects,
               environmentId,
               linkedEnvironments,
               excludeThreadId: currentThreadId,
