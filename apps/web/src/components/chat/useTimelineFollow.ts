@@ -170,6 +170,7 @@ interface TimelineFollowInput {
   readonly activeActivityRun: ReturnType<typeof deriveThreadActivityRun>;
   readonly activeRunningTurnId: RunId | null;
   readonly timelineEntries: ReadonlyArray<TimelineEntry>;
+  readonly hasPendingTurns?: boolean;
   readonly timelineAnchorMessageId: MessageId | null;
   readonly setTimelineAnchor: Dispatch<SetStateAction<TimelineAnchor>>;
 }
@@ -447,7 +448,10 @@ export function useTimelineFollow(input: TimelineFollowInput) {
   // The list does not follow footer layout, so growth above the composer (a new notice) would
   // cover the last rows instead. An anchored new turn keeps its place; scrolling would release it.
   const onTimelineFooterGrow = () => {
-    if (timelineAnchorMessageId === null && readFollow().mode === "following") scrollToEnd();
+    if (readFollow().mode !== "following") return;
+    if (anchorPending && input.hasPendingTurns)
+      void legendListRef.current?.scrollToEnd({ animated: false });
+    else if (timelineAnchorMessageId === null) scrollToEnd();
   };
   const onTimelineFooterGrowStable = useStableCallback(onTimelineFooterGrow);
   const followedInsetRef = useRef(composerTimelineInset);

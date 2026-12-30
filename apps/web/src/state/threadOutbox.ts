@@ -493,6 +493,17 @@ export function useThreadOutbox() {
   return useSyncExternalStore(webThreadOutbox.subscribe, webThreadOutbox.getSnapshot);
 }
 
+export function useHasPendingTurns(scope: string, transcribingId: string | undefined) {
+  return useSyncExternalStore(webThreadOutbox.subscribe, () =>
+    webThreadOutbox
+      .getSnapshot()
+      .some(
+        (entry) =>
+          entry.scope === scope && entry.status !== "delivered" && entry.id !== transcribingId,
+      ),
+  );
+}
+
 export function useTranscribingTurn(scope: string) {
   return useSyncExternalStore(webThreadOutbox.subscribe, () =>
     webThreadOutbox
