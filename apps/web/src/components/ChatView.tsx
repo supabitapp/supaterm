@@ -582,7 +582,6 @@ const DismissedFallbackWindowSchema = Schema.NullOr(Schema.String);
 const ignoreComposerFocus = () => {};
 
 function createPromptHistoryReader(input: {
-  readonly voicePlaceholderId: string | undefined;
   readonly threadRef: ScopedThreadRef | null;
   readonly entries: ReadonlyArray<TimelineEntry>;
   readonly renderedRows: ReturnType<typeof selectConversationRows>;
@@ -613,7 +612,7 @@ function createPromptHistoryReader(input: {
       entries: buildComposerPromptHistoryEntries(
         currentEntries.flatMap((entry) =>
           entry.kind === "message" &&
-          entry.message.id !== input.voicePlaceholderId &&
+          !entry.message.pendingVoice &&
           (gap === undefined ||
             entry.projectedItem === undefined ||
             entry.projectedItem.item.ordinal >= gap.ordinal)
@@ -856,6 +855,7 @@ function ChatViewContent(props: ChatViewProps) {
     return [
       {
         ...pendingThreadCreationMessage(message),
+        pendingVoice: Boolean(voice),
         text:
           transcribing && voice
             ? `${messages(msg("Transcribing…"))} · ${formatVoiceDuration(voice.durationMs)}`
@@ -2087,7 +2087,6 @@ function ChatViewContent(props: ChatViewProps) {
   );
   const timelineEntries = isServerThread ? serverTimelineEntries : draftTimelineEntries;
   const readPromptHistory = createPromptHistoryReader({
-    voicePlaceholderId: pendingMessage?.entry.payload.voice ? pendingMessage.messageId : undefined,
     threadRef: isServerThread ? routeThreadDetailRef : null,
     entries: timelineEntries,
     renderedRows: serverConversationRows,
