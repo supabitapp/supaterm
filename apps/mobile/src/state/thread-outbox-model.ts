@@ -88,6 +88,7 @@ const QueuedThreadMessageSchema = Schema.Struct({
   voice: Schema.optional(QueuedVoiceRecordingSchema),
   failure: Schema.optional(Schema.String),
   unconfirmed: Schema.optionalKey(Schema.Literal(true)),
+  triagePrompt: Schema.optional(Schema.String),
   sourceDraftKey: Schema.optional(Schema.String),
   createdAt: IsoDateTime,
 });
@@ -141,6 +142,7 @@ export interface QueuedThreadMessage {
   readonly dispatchMode?: ComposerDispatchMode;
   /** Starts a new provider session (`/clear`). */
   readonly freshContext?: boolean;
+  readonly triagePrompt?: string;
   readonly creation?: QueuedThreadCreation;
   readonly voice?: QueuedVoiceRecording;
   /**

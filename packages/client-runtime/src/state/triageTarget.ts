@@ -1,3 +1,5 @@
+import { ATTACHMENT_ONLY_BOOTSTRAP_PROMPT } from "@supaterm/shared/composerContextReferences";
+
 /**
  * The machine triage runs on: the one on screen, else the primary if it is
  * connected and supports triage, else the first connected machine that does.
@@ -20,4 +22,10 @@ export function pickTriageEnvironment<Id extends string>(input: {
     return input.primary;
   }
   return input.connected.find(input.supportsTriage) ?? null;
+}
+
+export function withTriagePrompt(text: string, triagePrompt: string | undefined) {
+  return triagePrompt
+    ? `${triagePrompt.trimEnd()}\n\n${text || ATTACHMENT_ONLY_BOOTSTRAP_PROMPT}`
+    : text;
 }

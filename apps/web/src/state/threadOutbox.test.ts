@@ -613,6 +613,26 @@ describe("web thread outbox delivery", () => {
     );
   });
 
+  it("adds the feedback instructions only when delivering the saved report", async () => {
+    const { enqueueThreadOutboxTurn, webThreadOutbox } = await import("./threadOutbox");
+    await enqueueThreadOutboxTurn({ ...target(), triagePrompt: "Read the playbook. " });
+    await webThreadOutbox.drain();
+    vi.resetModules();
+    const recovered = (await import("./threadOutbox")).webThreadOutbox;
+    harness.online = true;
+    await recovered.drain();
+    expect(harness.run).toHaveBeenCalledWith(
+      expect.anything(),
+      { label: "send", run: expect.any(Function) },
+      expect.objectContaining({
+        input: expect.objectContaining({
+          message: expect.objectContaining({ text: "Read the playbook.\n\nSaved prompt" }),
+        }),
+      }),
+      expect.anything(),
+    );
+  });
+
   it("sends a restored offline message with its original command and message IDs", async () => {
     const { enqueueThreadOutboxTurn, webThreadOutbox } = await import("./threadOutbox");
     await enqueueThreadOutboxTurn(target());

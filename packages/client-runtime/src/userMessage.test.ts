@@ -81,6 +81,17 @@ describe("resolveUserMessageFileCards", () => {
 });
 
 describe("resolveUserMessagePresentation", () => {
+  it("shows only the report when a feedback turn carries the playbook", () => {
+    const prompt = "Read [triage-playbook.md](/tmp/triage-playbook.md) and follow it.";
+    const text = "The app froze.";
+    expect(
+      resolveUserMessagePresentation({ role: "user", text: `${prompt}\n\n${text}` }).text,
+    ).toBe(text);
+    expect(resolveUserMessagePresentation({ role: "user", text: `${text} ${prompt}` }).text).toBe(
+      `${text} ${prompt}`,
+    );
+  });
+
   it("shows a guest's own words, not the attributed text the agent reads", () => {
     expect(
       resolveUserMessagePresentation({

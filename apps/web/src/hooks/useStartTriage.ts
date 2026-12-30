@@ -61,11 +61,6 @@ export function useTriageEnvironmentId(): EnvironmentId | null {
   return permitted && supportsTriage(environmentId) ? environmentId : null;
 }
 
-/**
- * In-app `supaterm triage`: the server writes the session files and starts cloning
- * the matching source, then a No project draft opens with the playbook linked.
- * The user picks a provider and describes the problem after the link.
- */
 export function useStartTriage() {
   const m = useMessages();
   const router = useRouter();
@@ -113,7 +108,7 @@ export function useStartTriage() {
     if (routeChanged()) return;
     // A null result means the user went elsewhere; only a throw is a failure.
     await handleNewThread(scopeProjectRef(project.value.environmentId, project.value.id), {
-      prompt: prepared.value.prompt,
+      triagePrompt: prepared.value.prompt,
     }).catch(() => fail(m(msg("Supaterm could not open a new thread."))));
   };
 

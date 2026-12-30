@@ -1,3 +1,4 @@
+import { withTriagePrompt } from "@supaterm/client-runtime/state/triage-target";
 import {
   resolveThreadOutboxDispatchStep,
   threadOutboxCommandIssue,
@@ -390,6 +391,7 @@ export const webThreadOutbox = createBrowserThreadOutbox<OutboxTurn>({
           ...payload.input,
           message: {
             ...message,
+            text: withTriagePrompt(message.text, payload.triagePrompt),
             attachments,
             ...(context ? { context } : {}),
           },
@@ -415,6 +417,7 @@ function prepareThreadOutboxTurn(target: {
   readonly pendingWorktree?: OutboxTurn["pendingWorktree"];
   readonly branch?: string;
   readonly draftId?: DraftId;
+  readonly triagePrompt?: string;
   readonly linkPullRequestUrl?: string;
   readonly background?: boolean;
   readonly voice?: OutboxVoice;
@@ -424,6 +427,7 @@ function prepareThreadOutboxTurn(target: {
     environmentId: target.environmentId,
     input: { ...target.input, commandId },
     localAttachments: target.localAttachments ?? [],
+    ...(target.triagePrompt ? { triagePrompt: target.triagePrompt } : {}),
     ...(target.voice ? { voice: target.voice } : {}),
     ...(target.pendingWorktree ? { pendingWorktree: target.pendingWorktree } : {}),
     ...(target.branch === undefined ? {} : { branch: target.branch }),

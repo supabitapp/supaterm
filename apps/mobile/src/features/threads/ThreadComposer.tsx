@@ -377,6 +377,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
   const readResetGeneration = useComposerDraftResetGeneration(composerDraftKey);
   const {
     text: draftMessage,
+    triagePrompt,
     attachments: draftAttachments,
     context: draftContext,
   } = useComposerDraft(composerDraftKey);
@@ -667,7 +668,10 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
   );
   const isVoiceInputPresented = voicePresentation.statusKind === "active";
   const isExpanded =
-    isVoiceInputPresented || isFocused || settingsSheetPresentation.keepsComposerExpanded;
+    Boolean(triagePrompt) ||
+    isVoiceInputPresented ||
+    isFocused ||
+    settingsSheetPresentation.keepsComposerExpanded;
   const compactMetrics = useCompactComposerMetrics();
   const rowControlSize = compactMetrics.large && !isExpanded ? "large" : "regular";
   const compactSurfaceInset = compactMetrics.inset;

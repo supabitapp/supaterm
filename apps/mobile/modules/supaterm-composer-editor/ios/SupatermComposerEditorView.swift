@@ -858,7 +858,7 @@ public final class SupatermComposerEditorView: ExpoView, UITextViewDelegate, UIT
       x: placeholderX,
       y: placeholderY,
       width: placeholderWidth(),
-      height: placeholderHint.isEmpty ? lineHeight : max(lineHeight, fittedPlaceholderSize().height)
+      height: wrapsPlaceholder ? max(lineHeight, fittedPlaceholderSize().height) : lineHeight
     )
     emitContentSizeIfNeeded()
   }
@@ -947,8 +947,10 @@ public final class SupatermComposerEditorView: ExpoView, UITextViewDelegate, UIT
     applyPlaceholder()
   }
 
-  // A hinted placeholder is an offer the user can take, so it wraps to show whole, and an empty
-  // draft reports its size. A plain one stays on the first line.
+  private var wrapsPlaceholder: Bool {
+    !placeholderHint.isEmpty || placeholder.contains("\n")
+  }
+
   private func applyPlaceholder() {
     if placeholderHint.isEmpty {
       placeholderLabel.numberOfLines = 0
@@ -1535,8 +1537,8 @@ public final class SupatermComposerEditorView: ExpoView, UITextViewDelegate, UIT
   }
 
   private func emitContentSizeIfNeeded() {
-    let nextSize = value.isEmpty && !placeholderHint.isEmpty && bounds.width > 0
-      ? hintedPlaceholderContentSize()
+    let nextSize = value.isEmpty && wrapsPlaceholder && bounds.width > 0
+      ? wrappedPlaceholderContentSize()
       : laidOutTextContentSize()
     guard abs(nextSize.width - lastContentSize.width) > 0.5 ||
       abs(nextSize.height - lastContentSize.height) > 0.5 else {
@@ -1546,7 +1548,7 @@ public final class SupatermComposerEditorView: ExpoView, UITextViewDelegate, UIT
     onComposerContentSizeChange(["width": nextSize.width, "height": nextSize.height])
   }
 
-  private func hintedPlaceholderContentSize() -> CGSize {
+  private func wrappedPlaceholderContentSize() -> CGSize {
     let fitted = fittedPlaceholderSize()
     return CGSize(
       width: fitted.height <= lineHeight + 0.5 ? ceil(fitted.width) : 0,

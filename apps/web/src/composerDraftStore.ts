@@ -412,6 +412,7 @@ type PersistedTerminalContextDraft = typeof PersistedTerminalContextDraft.Type;
 
 const PersistedComposerThreadDraftState = Schema.Struct({
   prompt: Schema.String,
+  triagePrompt: Schema.optionalKey(Schema.String),
   attachments: Schema.Array(PersistedComposerImageAttachment),
   files: Schema.optionalKey(Schema.Array(PersistedComposerDraftFileAttachment)),
   terminalContexts: Schema.optionalKey(Schema.Array(PersistedTerminalContextDraft)),
@@ -498,6 +499,7 @@ const contextInsertionHandlers = new Map<string, ComposerContextInsertionHandler
 
 export interface ComposerThreadDraftState {
   prompt: string;
+  triagePrompt?: string | undefined;
   images: ComposerImageAttachment[];
   files: ComposerFileAttachment[];
   nonPersistedImageIds: string[];
@@ -527,6 +529,7 @@ export interface ComposerThreadDraftState {
 
 function persistedComposerDraftHasUserContent(draft: PersistedComposerThreadDraftState): boolean {
   return (
+    draft.triagePrompt !== undefined ||
     draft.prompt.trim().length > 0 ||
     draft.attachments.length > 0 ||
     (draft.files?.length ?? 0) > 0 ||
@@ -563,7 +566,11 @@ export function composerDraftHasUserContent(
   if (!draft) {
     return false;
   }
-  return /\S/.test(draft.prompt) || composerDraftHasNonPromptContent(draft);
+  return (
+    draft.triagePrompt !== undefined ||
+    /\S/.test(draft.prompt) ||
+    composerDraftHasNonPromptContent(draft)
+  );
 }
 
 export interface DraftSessionState {
@@ -726,6 +733,7 @@ interface ComposerDraftStoreState {
   finalizePromotedDraftThread: (threadRef: ComposerThreadTarget) => void;
   clearDraftThread: (threadRef: ComposerThreadTarget) => void;
   setStickyModelSelection: (modelSelection: ModelSelection | null | undefined) => void;
+  setTriagePrompt: (draftId: DraftId, prompt: string) => void;
   setPrompt: (threadRef: ComposerThreadTarget, prompt: string) => void;
   setTerminalContexts: (threadRef: ComposerThreadTarget, contexts: TerminalContextDraft[]) => void;
   setModelSelection: (
@@ -988,6 +996,7 @@ const EMPTY_THREAD_DRAFT = Object.freeze<ComposerThreadDraftState>({
 function createEmptyThreadDraft(): ComposerThreadDraftState {
   return {
     prompt: "",
+    triagePrompt: undefined,
     images: EMPTY_IMAGES,
     files: EMPTY_FILES,
     nonPersistedImageIds: EMPTY_IDS,
@@ -1099,6 +1108,7 @@ function normalizeTerminalContextsForThread(
 
 function shouldRemoveDraft(draft: ComposerThreadDraftState): boolean {
   return (
+    draft.triagePrompt === undefined &&
     draft.prompt.length === 0 &&
     draft.images.length === 0 &&
     draft.files.length === 0 &&
@@ -1975,6 +1985,7 @@ export function partializeComposerDraftStoreState(
     const hasModelData =
       Object.keys(draft.modelSelectionByProvider).length > 0 || draft.activeProvider !== null;
     if (
+      draft.triagePrompt === undefined &&
       draft.prompt.length === 0 &&
       attachments.length === 0 &&
       draft.files.length === 0 &&
@@ -1990,6 +2001,7 @@ export function partializeComposerDraftStoreState(
     }
     const persistedDraft: Types.DeepMutable<PersistedComposerThreadDraftState> = {
       prompt: draft.prompt,
+      ...(draft.triagePrompt ? { triagePrompt: draft.triagePrompt } : {}),
       attachments,
       ...(draft.files.length > 0
         ? {
@@ -2283,6 +2295,7 @@ function toHydratedThreadDraft(
   const hydratedImageIds = new Set(images.map((image) => image.id));
 
   return {
+    triagePrompt: persistedDraft.triagePrompt,
     prompt: ensureInlineContextReferences(persistedDraft.prompt, [
       ...(persistedDraft.reviewComments ?? []).map(reviewCommentContextReference),
       ...(persistedDraft.previewAnnotations ?? []).map(previewAnnotationContextReference),
@@ -2897,6 +2910,17 @@ const composerDraftStore = create<ComposerDraftStoreState>()(
             }
             return { draftsByThreadKey: nextDraftsByThreadKey };
           });
+        },
+        setTriagePrompt: (draftId, triagePrompt) => {
+          set((state) => ({
+            draftsByThreadKey: {
+              ...state.draftsByThreadKey,
+              [draftId]: {
+                ...(state.draftsByThreadKey[draftId] ?? createEmptyThreadDraft()),
+                triagePrompt,
+              },
+            },
+          }));
         },
         setPrompt: (threadRef, prompt) => {
           const current = get();

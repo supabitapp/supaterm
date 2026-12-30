@@ -755,6 +755,26 @@ it("keeps a covered draft route on its own draft, project, and submission", asyn
 });
 
 describe("new-task environment switching", () => {
+  it("keeps the feedback description separate while changing the machine's playbook", async () => {
+    const draftId = flow.draftKey!;
+    await act(() => updateDraft(draftId, { triagePrompt: "Read the first playbook.", text: "" }));
+    expect(flow.buildPendingTaskMessage(metadata)).toBeNull();
+    transport.prepareTriage.mockResolvedValueOnce(
+      AsyncResult.success({ prompt: "Read the second playbook." }),
+    );
+    await act(async () => {
+      const pending = beginSwitch();
+      updateDraft(draftId, { text: "The app froze" });
+      pending.complete();
+      expect(await pending.switched).toBe(true);
+    });
+    expect(flow.buildPendingTaskMessage(metadata)).toMatchObject({
+      text: "The app froze",
+      triagePrompt: "Read the second playbook.",
+      environmentId: secondEnvironment,
+    });
+  });
+
   it("blocks an immediate submission before the pending switch rerenders", async () => {
     let pending!: ReturnType<typeof beginSwitch>;
     await act(() => {

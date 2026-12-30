@@ -1,3 +1,4 @@
+import { withTriagePrompt } from "@supaterm/client-runtime/state/triage-target";
 import {
   deliveryNotice,
   threadOutboxCommandIssue,
@@ -584,6 +585,7 @@ export const restoreRejectedQueuedMessage = Effect.fn("ThreadOutbox.restoreRejec
           attachments: queuedMessage.attachments,
         });
         updateComposerDraftSettings(draftKey, {
+          ...(queuedMessage.triagePrompt ? { triagePrompt: queuedMessage.triagePrompt } : {}),
           ...(queuedMessage.modelSelection ? { modelSelection: queuedMessage.modelSelection } : {}),
           ...(queuedMessage.runtimeMode ? { runtimeMode: queuedMessage.runtimeMode } : {}),
           ...(queuedMessage.freshContext ? { freshContext: true } : {}),
@@ -1427,7 +1429,7 @@ export function createThreadOutboxDelivery(): {
           createdAt: queuedMessage.createdAt,
           titleText: queuedMessage.text,
           ...serializeComposerMessageForServer(
-            trimMessageText(queuedMessage.text),
+            withTriagePrompt(trimMessageText(queuedMessage.text), queuedMessage.triagePrompt),
             uploadedComposerContext(
               queuedMessage.context,
               queuedMessage.attachments,

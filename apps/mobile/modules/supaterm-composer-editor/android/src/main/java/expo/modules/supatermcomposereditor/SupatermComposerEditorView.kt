@@ -690,11 +690,6 @@ internal class SelectionAwareEditText(
   // Keeps autofill services such as SMS verification codes from writing into the draft.
   override fun getAutofillType(): Int = View.AUTOFILL_TYPE_NONE
 
-  /**
-   * Editable TextView hints do not ellipsize, so long placeholders wrap and grow the composer.
-   * Truncate the hint to the measured width instead, unless it carries a `placeholderHint`: that
-   * placeholder is an offer the user can take, so it wraps to show whole.
-   */
   var placeholder = ""
     set(value) {
       field = value
@@ -707,6 +702,9 @@ internal class SelectionAwareEditText(
       applyPlaceholder()
     }
 
+  private val wrapsPlaceholder: Boolean
+    get() = placeholderHint.isNotEmpty() || placeholder.contains('\n')
+
   fun applyPlaceholder(availableWidth: Int = width - compoundPaddingLeft - compoundPaddingRight) {
     val next: CharSequence =
       if (placeholderHint.isNotEmpty()) {
@@ -715,7 +713,7 @@ internal class SelectionAwareEditText(
           HintPillSpan,
           Spanned.SPAN_EXCLUSIVE_EXCLUSIVE,
         )
-      } else if (availableWidth > 0) {
+      } else if (!wrapsPlaceholder && availableWidth > 0) {
         TextUtils.ellipsize(placeholder, paint, availableWidth.toFloat(), TextUtils.TruncateAt.END)
       } else {
         placeholder
@@ -725,7 +723,7 @@ internal class SelectionAwareEditText(
 
   /** The wrapped placeholder's layout while it shows; TextView keeps its own hint layout private. */
   fun wrappedHintLayout(): Layout? {
-    val hint = hint?.takeIf { placeholderHint.isNotEmpty() && text.isNullOrEmpty() }
+    val hint = hint?.takeIf { wrapsPlaceholder && text.isNullOrEmpty() }
     val availableWidth = width - compoundPaddingLeft - compoundPaddingRight
     return if (hint == null || availableWidth <= 0) {
       null

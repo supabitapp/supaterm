@@ -820,8 +820,9 @@ function useNewTaskFlowValue(
     // A triage draft takes its session along: the playbook and context files
     // exist only on the machine that prepared them.
     const { draftKey } = request;
+    const draft = draftKey === null ? null : getComposerDraftSnapshot(draftKey);
     const triage =
-      draftKey !== null && isTriagePrompt(getComposerDraftSnapshot(draftKey).text)
+      draft && (draft.triagePrompt || isTriagePrompt(draft.text))
         ? await prepareTriage(environmentId)
         : null;
     const result =
@@ -829,7 +830,9 @@ function useNewTaskFlowValue(
     if (readFlow().environmentSwitch !== request) return false;
     cancelEnvironmentSwitch();
     if (result._tag === "Success") {
-      if (triage?._tag === "Success" && draftKey !== null) {
+      if (triage?._tag === "Success" && draftKey !== null && draft?.triagePrompt) {
+        updateComposerDraftSettings(draftKey, { triagePrompt: triage.value.prompt });
+      } else if (triage?._tag === "Success" && draftKey !== null) {
         // Read now, so text typed while the machine prepared the session is kept.
         const text = getComposerDraftSnapshot(draftKey).text;
         const nextText = replaceTriagePlaybookLink(text, triage.value.prompt);
@@ -953,6 +956,7 @@ function useNewTaskFlowValue(
       setComposerDraftContext(draftKey, message.context);
       replaceComposerDraftAttachments(draftKey, message.attachments);
       updateComposerDraftSettings(draftKey, {
+        triagePrompt: message.triagePrompt,
         modelSelection: message.modelSelection,
         runtimeMode: message.runtimeMode,
         workspaceSelection: {
@@ -1059,6 +1063,7 @@ function useNewTaskFlowValue(
       messageId: MessageId.make(metadata.messageId),
       commandId: CommandId.make(metadata.commandId),
       text,
+      triagePrompt: draft.triagePrompt,
       attachments: draft.attachments,
       context: draft.context,
       modelSelection: draftModelSelection,

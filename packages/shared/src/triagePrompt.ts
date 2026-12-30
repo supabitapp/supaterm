@@ -2,7 +2,6 @@ import { TRIAGE_PROMPT_FILE_NAME } from "@supaterm/contracts/server";
 
 const PLAYBOOK_LINK_START = `[${TRIAGE_PROMPT_FILE_NAME}](`;
 
-/** A draft is a triage draft while its message still links the playbook file. */
 export const isTriagePrompt = (prompt: string) => prompt.includes(PLAYBOOK_LINK_START);
 
 // `serializeComposerFileLink` encodes `)` and whitespace, so the first `)` closes the link.
@@ -10,6 +9,13 @@ const playbookLinkEnd = (text: string, start: number) => {
   const close = text.indexOf(")", start + PLAYBOOK_LINK_START.length);
   return close === -1 ? null : close + 1;
 };
+
+export function withoutTriagePrompt(text: string): string {
+  if (!text.startsWith(`Read ${PLAYBOOK_LINK_START}`)) return text;
+  const end = playbookLinkEnd(text, "Read ".length);
+  const suffix = " and follow it.\n\n";
+  return end !== null && text.startsWith(suffix, end) ? text.slice(end + suffix.length) : text;
+}
 
 /**
  * Moves a triage draft to the session another machine prepared: each playbook

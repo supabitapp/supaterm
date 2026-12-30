@@ -96,6 +96,7 @@ function sameComposerContent(
   if (current === sent) return true;
   if (current === null || sent === null) return false;
   return (
+    current.triagePrompt === sent.triagePrompt &&
     current.prompt === sent.prompt &&
     sameIds(current.images, sent.images) &&
     sameIds(current.files, sent.files) &&
@@ -240,6 +241,8 @@ export function createThreadOutboxEditor(routeKey: string) {
         entry.payload.input.message.context?.records ?? [],
       );
       store.setPrompt(draftTarget, text);
+      if (entry.payload.triagePrompt)
+        store.setTriagePrompt(draftTarget, entry.payload.triagePrompt);
       if (reply) store.setReplyTo(draftTarget, reply);
       store.setModelSelection(draftTarget, entry.payload.input.modelSelection, {
         replaceOptions: true,

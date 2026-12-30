@@ -597,7 +597,9 @@ export function useDraftEnvironmentRouting(input: DraftEnvironmentRoutingInput) 
         currentDraft.workspaceExplicit || currentDraft.worktreePath !== null
           ? {}
           : defaultWorkspace;
-      if (triagePrompt !== undefined) {
+      if (triagePrompt !== undefined && getComposerDraft(draftId)?.triagePrompt) {
+        useComposerDraftStore.getState().setTriagePrompt(draftId, triagePrompt);
+      } else if (triagePrompt !== undefined) {
         // Read now, so text typed while the machine prepared the session is kept.
         const prompt = getComposerDraft(draftId)?.prompt ?? "";
         const nextPrompt = replaceTriagePlaybookLink(prompt, triagePrompt);
@@ -646,7 +648,8 @@ export function useDraftEnvironmentRouting(input: DraftEnvironmentRoutingInput) 
         project.environmentId === target.environmentId && project.id === target.projectId,
     );
     // The playbook and context files exist only on the machine that prepared them.
-    const followsTriage = isTriagePrompt(getComposerDraft(draftId)?.prompt ?? "");
+    const draftContent = getComposerDraft(draftId);
+    const followsTriage = draftContent?.triagePrompt || isTriagePrompt(draftContent?.prompt ?? "");
     if (target.projectId !== null && !knownProject) {
       finish();
       return;

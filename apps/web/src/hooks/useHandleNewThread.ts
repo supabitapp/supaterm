@@ -124,6 +124,7 @@ export function createNewThreadHandler(router: AnyRouter) {
       environmentSelection?: "manual";
       /** Composer text for the draft, set before it shows. A draft with user text keeps it. */
       prompt?: string;
+      triagePrompt?: string;
       /**
        * Opens the project's draft for this thread group, which joins the group when sent. It is
        * never the project's ordinary draft, and an ordinary call never opens or changes it.
@@ -147,6 +148,7 @@ export function createNewThreadHandler(router: AnyRouter) {
       setLogicalProjectDraftThreadId,
       setModelSelection,
       setPrompt,
+      setTriagePrompt,
     } = useComposerDraftStore.getState();
     const hasContent = (id: DraftId) =>
       hasPendingKeys(id) ||
@@ -154,9 +156,10 @@ export function createNewThreadHandler(router: AnyRouter) {
       composerDraftHasUserContent(getComposerDraft(id));
     // Never over text the user wrote: a draft can gain some while this awaits.
     const seedPrompt = (draftId: DraftId) => {
-      if (options?.prompt === undefined) return;
+      if (!options?.triagePrompt && options?.prompt === undefined) return;
       if (hasContent(draftId)) return;
-      setPrompt(draftId, options.prompt);
+      if (options.triagePrompt) setTriagePrompt(draftId, options.triagePrompt);
+      else if (options.prompt !== undefined) setPrompt(draftId, options.prompt);
     };
     const currentRouteTarget = getCurrentRouteTarget();
     const carrySourceShell =
