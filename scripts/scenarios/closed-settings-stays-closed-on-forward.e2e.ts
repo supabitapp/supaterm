@@ -26,9 +26,10 @@ test(
     const secondPath = await browser.evaluate(() => location.pathname);
 
     await screen.getByRole("button", "Settings").tap();
-    await browser.locator("[role=dialog]").waitFor();
+    const settings = screen.getByRole("dialog", "Settings", { exact: true });
+    await settings.waitFor();
     await browser.keyboard.press("Escape");
-    await browser.locator("[role=dialog]").waitFor({ state: "detached" });
+    await settings.waitFor({ state: "detached" });
 
     await browser.evaluate(() => {
       history.back();

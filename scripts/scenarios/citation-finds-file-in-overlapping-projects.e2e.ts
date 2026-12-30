@@ -30,7 +30,7 @@ test(
         await expect
           .poll(() =>
             browser.evaluate(() => {
-              const dialog = document.querySelector('[role="dialog"]');
+              const dialog = document.getElementById("file-preview-dialog");
               for (const host of dialog?.querySelectorAll("*") ?? []) {
                 const content = host.shadowRoot?.querySelector("[data-content]");
                 if (content) return content.textContent ?? "";

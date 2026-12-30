@@ -53,12 +53,10 @@ test(
     await screen.getByRole("button", "Cancel", { exact: true }).focus();
     await browser.keyboard.press("Escape");
 
-    const dialogs = () =>
-      browser.evaluate(() => document.querySelectorAll('[role="dialog"]').length);
     await expect
       .poll(() => browser.evaluate((draft) => document.querySelectorAll(draft).length, draft))
       .toBe(0);
     await app.screenshot("after-escape");
-    expect(await dialogs()).toBeGreaterThan(0);
+    await expect(screen.getByRole("dialog", "Workspace panel")).toBeVisible();
   },
 );

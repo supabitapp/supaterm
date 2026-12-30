@@ -27,7 +27,7 @@ test(
     const lineNumber = () =>
       browser.evaluate(() => {
         const box = document
-          .querySelector('[role="dialog"] diffs-container')
+          .querySelector("#file-preview-dialog diffs-container")
           ?.shadowRoot?.querySelector('[data-column-number="2"]')
           ?.getBoundingClientRect();
         return box?.width && box.height
@@ -44,9 +44,7 @@ test(
     await app.screenshot("comment-open");
 
     await screen.getByRole("button", "Quote", { exact: true }).tap();
-    await expect
-      .poll(() => browser.evaluate(() => document.querySelectorAll('[role="dialog"]').length))
-      .toBe(0);
+    await browser.locator("#file-preview-dialog").waitFor({ state: "detached" });
     await browser.keyboard.type("explain this");
     await app.screenshot("typed-after-quote");
     await expect
