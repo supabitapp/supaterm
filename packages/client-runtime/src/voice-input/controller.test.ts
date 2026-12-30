@@ -416,7 +416,7 @@ describe("VoiceInputController", () => {
   });
 
   it("reports a recording it could not save", async () => {
-    const failing = createHarness();
+    const failing = createHarness({ retryFailedDelivery: true });
     await failing.controller.start();
     await failing.controller.send(async () => {
       throw new Error("quota");
@@ -428,6 +428,10 @@ describe("VoiceInputController", () => {
       errorCode: "save-failed",
       i18nMessage: ["Could not save this recording."],
     });
+    expect(failing.deleted).toEqual([]);
+    await failing.controller.start();
+    expect(failing.recorder.record).toHaveBeenCalledOnce();
+    expect(failing.commits[0]?.text).toContain("new text");
     expect(failing.deleted).toEqual(["file:///voice.m4a"]);
 
     resetVoiceInputGlobalsForTests();

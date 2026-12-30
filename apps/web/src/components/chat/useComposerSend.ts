@@ -1407,7 +1407,7 @@ export function useComposerSend(input: ComposerSendInput) {
     if (!activeThread || !sendCtx) return null;
     if (isLocalDraftThread) {
       return async (voice: OutboxVoice) => {
-        const queued = await onSendWithRouting(
+        const queued = await sendWithLatestRouting(
           undefined,
           dispatchMode,
           submissionIntent,
@@ -1485,6 +1485,7 @@ export function useComposerSend(input: ComposerSendInput) {
     if (!sameRoute) return reportDraftChangedBeforeSend();
     return sendWithEnvironmentRefreshLatest(...args);
   };
+  const sendWithLatestRouting = useStableCallback(onSendWithRouting);
   return {
     onSend: async (...args: Parameters<typeof onSend>) => {
       await onSendWithRouting(...args);

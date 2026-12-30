@@ -242,6 +242,7 @@ export class VoiceInputSession {
     let stopCuePending = false;
     this.controller = new VoiceInputController({
       retryFailedRecording: true,
+      retryFailedDelivery: true,
       recorder: platform.recorder,
       getTranscriber: () => platform.transcriber,
       requestPermission: async () => ({ granted: true, canAskAgain: true }),

@@ -13,6 +13,7 @@ import { describe, expect, it, vi } from "vite-plus/test";
 
 import { act, render } from "../../../test/render";
 import { composerTargetKey } from "../../composerDraftStore";
+import { DraftId } from "../../draftId";
 import { setWorktreeBaseBranch } from "../../worktreeRepositoryChoiceStore";
 import type { ChatComposerHandle } from "./ChatComposer";
 import { disarmFreshSession, readFreshSessionArm } from "./freshSessionArms";
@@ -536,14 +537,23 @@ it("opens a new worktree thread with queued audio before the transcript is ready
   send.events = [];
   send.enqueued = [];
   let composerSend: ReturnType<typeof useComposerSend> | undefined;
-  function Probe() {
+  const draftId = DraftId.make("voice-draft");
+  function Probe({ worktree }: { worktree: boolean }) {
     const current = useComposerSend({
       ...sendInput(async () => AsyncResult.success({ sequence: 1 })),
+      draftId,
+      composerDraftTarget: draftId,
+      composerRef: {
+        current: {
+          ...composer,
+          getAttachmentTargetKey: () => composerTargetKey(draftId),
+        } as ChatComposerHandle,
+      },
       activeThreadBranch: "main",
       isServerThread: false,
       isLocalDraftThread: true,
       phase: "ready",
-      sendEnvMode: "worktree",
+      sendEnvMode: worktree ? "worktree" : "local",
       startFromOrigin: true,
       pendingApprovals: [],
       promptRef: { current: "" },
@@ -553,9 +563,10 @@ it("opens a new worktree thread with queued audio before the transcript is ready
     });
     return null;
   }
-  await using _screen = await render(<Probe />);
+  await using screen = await render(<Probe worktree={false} />);
   const deliver = composerSend?.prepareVoiceSend("auto");
   if (!deliver) throw new Error("Missing voice delivery");
+  await act(async () => await screen.rerender(<Probe worktree />));
   const audio = new Blob(["voice sample"]);
   await act(async () => {
     await deliver({
