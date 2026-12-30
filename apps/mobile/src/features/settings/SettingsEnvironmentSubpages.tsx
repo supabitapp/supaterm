@@ -13,7 +13,6 @@ import { AppText as Text } from "../../components/ui/AppText";
 import { ListActionRow } from "../../components/ui/ListActionRow";
 import { ListRowLayout } from "../../components/ui/ListRowLayout";
 import { ScreenScrollView } from "../../components/ui/ScreenScrollView";
-import { tryOpenExternalUrl } from "../../lib/openExternalUrl";
 import { appAtomRegistry } from "../../state/atom-registry";
 import { useEnvironmentServerConfig } from "../../state/entities";
 import { linkDraftAtom } from "../../state/linkDraft";
@@ -21,7 +20,6 @@ import { environmentPresentations } from "../../state/presentation";
 import { useEnvironmentScope } from "../../state/session";
 import { useConnectionDiagnosis } from "../connection/ConnectionDiagnosisDetails";
 import { LinkedEnvironmentsList } from "../connection/LinkedEnvironmentsList";
-import { PullRequestRoutingSettings } from "../connection/PullRequestRoutingSettings";
 import { SettingsScreen } from "./components/SettingsScreen";
 import { SettingsSection } from "./components/SettingsSection";
 import { useEnvironmentActions } from "./environmentActions";
@@ -45,17 +43,6 @@ function Page(props: { readonly title: string; readonly children: ReactNode }) {
   );
 }
 
-/** Which machines this device lets share pull request data and source control access. */
-export function SettingsPullRequestRoutingRouteScreen() {
-  const gt = useGT();
-  return (
-    <Page title={gt`Pull request routing`}>
-      <PullRequestRoutingSettings />
-    </Page>
-  );
-}
-
-/** The machines an environment's agents can work on. */
 export function SettingsLinkedEnvironmentsRouteScreen({ route }: EnvironmentProps) {
   const gt = useGT();
   const navigation = useNavigation();
@@ -91,7 +78,6 @@ export function SettingsLinkedEnvironmentsRouteScreen({ route }: EnvironmentProp
   );
 }
 
-/** Why an environment can't connect: how far it got, what to try, and the facts to send along. */
 export function SettingsEnvironmentDiagnosisRouteScreen({ route }: EnvironmentProps) {
   const gt = useGT();
   const presentation = useAtomValue(
@@ -124,11 +110,10 @@ const HOP_ICONS = {
 
 function Diagnosis({ presentation }: { readonly presentation: EnvironmentPresentation }) {
   const gt = useGT();
-  const run = useEnvironmentActions();
+  const { run } = useEnvironmentActions();
   const { environmentId, label } = presentation.entry.target;
   const { diagnosis } = useConnectionDiagnosis(environmentId, presentation);
   if (diagnosis === null) return <NoFailure />;
-  const { moreInfoUrl } = diagnosis;
   return (
     <>
       <Text className="px-2 text-xl font-supaterm-bold text-foreground">{diagnosis.headline}</Text>
@@ -174,13 +159,6 @@ function Diagnosis({ presentation }: { readonly presentation: EnvironmentPresent
           label={gt`Copy diagnostics`}
           onPress={() => run("copy-diagnostics", environmentId, { diagnosis, label })}
         />
-        {moreInfoUrl === null ? null : (
-          <ListActionRow
-            icon="safari"
-            label={gt`More info`}
-            onPress={() => void tryOpenExternalUrl(moreInfoUrl)}
-          />
-        )}
       </SettingsSection>
     </>
   );

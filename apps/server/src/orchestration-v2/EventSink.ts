@@ -463,7 +463,6 @@ const layerBase: Layer.Layer<
       runOutcomes.record(outcomes).pipe(
         Effect.andThen(
           Effect.sync(() => {
-            // Links hold on to text, so a thread nobody is subscribed to gets none.
             for (const { event } of events)
               if (threadChannelCounts.has(event.threadId)) linkStreamingText(event);
           }),

@@ -1,4 +1,5 @@
 import { useId, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { AuthSourceControlWriteScope } from "@supaterm/contracts/auth";
 import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
 import type { ScopedThreadRef } from "@supaterm/contracts/environment";
@@ -54,7 +55,6 @@ export function PullRequestMarkdownEditor({
   const gt = useGT();
   const canWriteSourceControl = useEnvironmentScope(environmentId, AuthSourceControlWriteScope);
   const [draft, setDraft] = useState(value);
-  const textarea = useRef<HTMLTextAreaElement>(null);
   const [preview, setPreview] = useState(false);
   const [seed, setSeed] = useState(value);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
@@ -115,7 +115,7 @@ export function PullRequestMarkdownEditor({
           if (mode === "preview") setPreview(true);
           if (mode === "write") {
             flushSync(() => setPreview(false));
-            textarea.current?.focus();
+            textareaRef.current?.focus();
           }
         }}
       >
@@ -141,7 +141,8 @@ export function PullRequestMarkdownEditor({
             />
           )}
         </div>
-      ) : (
+      ) : null}
+      <div hidden={preview}>
         <TextFieldDictationCover speech={speech}>
           <PullRequestMarkdownTextarea
             ref={textareaRef}
@@ -159,7 +160,7 @@ export function PullRequestMarkdownEditor({
             }}
           />
         </TextFieldDictationCover>
-      )}
+      </div>
       <div className="flex flex-wrap items-center justify-end gap-2">
         {preview ? null : <TextFieldSpeechControls speech={speech} disabled={saving} />}
         <Button size="xs" variant="ghost" disabled={saving} onClick={onCancel}>

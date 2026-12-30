@@ -13,7 +13,6 @@ export interface ImportedHistoryMessage {
   readonly text: string;
   readonly createdAt: string;
   readonly context?: OrchestrationMessageContext | undefined;
-  /** Set on a prompt the user did not type. */
   readonly sender?: OrchestratorMcpImportedSender | undefined;
 }
 

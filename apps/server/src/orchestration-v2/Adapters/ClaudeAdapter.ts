@@ -3360,7 +3360,6 @@ const decodeBackgroundWait = Schema.decodeUnknownOption(
   Schema.Struct({ taskIds: Schema.Array(Schema.String), waiting: Schema.optional(Schema.Boolean) }),
 );
 
-// The HTTP call carries the task IDs but not Claude's tool_use ID.
 function backgroundWaitKey(taskIds: ReadonlyArray<string>) {
   return JSON.stringify([...new Set(taskIds.map((id) => id.trim()))].sort());
 }
@@ -11355,8 +11354,6 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
           return liveQuery;
         });
 
-        // `scope` says the same but is missing from init, so a failure read from it on a CLI
-        // without `source` would never be cleared by the next healthy init.
         const isEveryProjectMcpSource = (source: string | undefined) =>
           source === "user" || source === "managed" || source === "enterprise";
 
@@ -13644,9 +13641,6 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
           });
         });
 
-        // Persisted before the turn ends: after a mid-turn server restart, a stale pin would drop
-        // this turn's work or name a message a compaction made unreachable. Untraced because it
-        // runs per message.
         const clearPinnedConversationHead = Effect.fnUntraced(function* (
           context: ActiveClaudeTurnContext,
         ) {
@@ -18580,7 +18574,6 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
                   ),
                 ),
               );
-              // Stop can leave the stream open until the user decides whether to Force stop.
               yield* releaseBackgroundWaits(existing);
               yield* existing.query.close.pipe(Effect.ignore);
             }
@@ -19987,7 +19980,6 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
             );
             stop.accepted = true;
           }),
-          // Claude's stream can trail the HTTP wait by 18 seconds on a busy session.
           backgroundWaitTimeoutMs: 45_000,
           awaitBackgroundTasks: Effect.fn("ClaudeAdapter.awaitBackgroundTasks")(function* ({
             providerThread,
@@ -20022,8 +20014,6 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
                 ) {
                   return { ...tasks, matched: [] };
                 }
-                // HTTP can beat the launch frame. By the time Claude's wait appears on the
-                // same stream, the launch that gave it the task ID has already been handled.
                 if (query.nativeThreadId === nativeThreadId && matched.length < requested.length) {
                   const call = [...query.openBackgroundWaits].find(([, value]) => value === key);
                   if (!call) return { changed };

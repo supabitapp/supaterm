@@ -32,7 +32,6 @@ const DONE_STEP_STATUS = 3;
 const MAX_ERROR_PAYLOAD_BYTES = 16_384;
 // Match AntigravityChildWork's per-step cap when inspecting a planner response for tool calls.
 const MAX_PLANNER_PAYLOAD_BYTES = 1024 * 1024;
-// A run_command step's metadata can pass 512 KiB. Beyond these caps the turn's usage stays unknown.
 const MAX_STEP_METADATA_BYTES = 4 * 1024 * 1024;
 const MAX_TURN_METADATA_BYTES = 16 * 1024 * 1024;
 // The Go harness's rendering of a Google API error, as the agent's api_errors.py reads it.
@@ -458,11 +457,8 @@ interface PromptBaseline {
   readonly startIndex: number;
 }
 
-// Where each check's prompt started, so a prompt-steer or a usage read can cover the whole turn.
-// A usage read adds the token for where it ended.
 const promptBaselines = new WeakMap<object, PromptBaseline>();
 
-/** The same file as before the prompt, or one this prompt created, still unlinked. */
 const sameSessionLog = Effect.fnUntraced(function* ({
   root,
   sessionId,
@@ -478,7 +474,6 @@ const sameSessionLog = Effect.fnUntraced(function* ({
     : undefined;
 });
 
-// The adapter's Gemini mapping adds cache reads to `inputTokens` itself.
 const toAcpUsage = (totals: UsageTokenTotals): EffectAcpSchema.Usage => {
   const inputTokens = totals.uncachedInputTokens + totals.cacheCreationTokens;
   return {
@@ -491,7 +486,6 @@ const toAcpUsage = (totals: UsageTokenTotals): EffectAcpSchema.Usage => {
   };
 };
 
-/** Throws on a row it cannot read, so a truncated total never passes for the turn's usage. */
 const stepUsageAfter = (startIndex: number) => (database: NodeSqlite.DatabaseSync) => {
   const entries: AntigravityStepUsageEntry[] = [];
   let endIndex = startIndex;
@@ -518,7 +512,6 @@ const stepUsageAfter = (startIndex: number) => (database: NodeSqlite.DatabaseSyn
       }
       used = decodeAntigravityStepMetadataUsage(row.metadata);
     }
-    // A model step without usage has not finished recording.
     if (row.type === PLANNER_RESPONSE_STEP_TYPE && used.length === 0) partial = true;
     entries.push(...used);
   }
@@ -526,7 +519,6 @@ const stepUsageAfter = (startIndex: number) => (database: NodeSqlite.DatabaseSyn
   return totals === undefined ? undefined : { endIndex, usage: toAcpUsage(totals), partial };
 };
 
-/** Sums the usage agy logged since `start`: a prompt's outcome check, or the `end` of an earlier read. */
 export const readAntigravityTurnUsage = Effect.fn("AntigravityTurnOutcome.readTurnUsage")(
   function* (start: object) {
     const baseline = promptBaselines.get(start);
@@ -546,10 +538,6 @@ export const readAntigravityTurnUsage = Effect.fn("AntigravityTurnOutcome.readTu
   },
 );
 
-/**
- * agy logs a steer as user input only when it takes it, which can be long after the prompt was
- * sent, and the model has read it once a later planner step is done.
- */
 export function antigravitySteerWasRead(check: PromptOutcomeCheck, text: string) {
   const baseline = promptBaselines.get(check);
   if (baseline === undefined) return undefined;

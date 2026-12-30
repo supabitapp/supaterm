@@ -360,7 +360,6 @@ export function MobileEnrichedMarkdownText(props: SelectableMarkdownTextProps) {
     () => decodeComposerContextFragment(props.contextClipboardFragment),
     [props.contextClipboardFragment],
   );
-  // The native code block has already tried to write the clipboard when this fires.
   const onCodeBlockCopy = () => {
     notifyClipboardWriteStart();
     if (!canWriteClipboard()) return;

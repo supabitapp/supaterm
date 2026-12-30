@@ -44,6 +44,7 @@ import * as SidePulseEjectGuard from "./sidePulse/SidePulseEjectGuard.ts";
 import * as DesktopAppActivation from "./app/DesktopAppActivation.ts";
 import * as DesktopAppIdentity from "./app/DesktopAppIdentity.ts";
 import * as DesktopConnectionCatalogStore from "./app/DesktopConnectionCatalogStore.ts";
+import * as DesktopThreadNotifications from "./app/DesktopThreadNotifications.ts";
 import * as DesktopWebLinks from "./app/DesktopWebLinks.ts";
 import * as DesktopDeepLinks from "./app/DesktopDeepLinks.ts";
 import * as DesktopCliCommand from "./app/DesktopCliCommand.ts";
@@ -236,7 +237,6 @@ const layerDesktopWslEnvironment = DesktopWslEnvironment.layer.pipe(
 );
 
 const layerDesktopBackend = DesktopBackendPool.layer.pipe(
-  // The same layer as the application's, so both share one quit state.
   Layer.provide(DesktopLifecycle.layer),
   Layer.provideMerge(DesktopAppIdentity.layer),
   Layer.provideMerge(DesktopBackendConfiguration.layer),
@@ -260,6 +260,7 @@ const layerDesktopLocalEnvironmentAuth = DesktopLocalEnvironmentAuth.layer.pipe(
 const layerDesktopApplication = Layer.mergeAll(
   DesktopLifecycle.layer,
   layerDesktopAppActivation,
+  DesktopThreadNotifications.layer,
   DesktopApplicationMenu.layer,
   DesktopLinuxUrlHandler.layer,
   DesktopCliCommand.layer.pipe(

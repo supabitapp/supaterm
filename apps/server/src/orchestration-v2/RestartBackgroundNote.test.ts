@@ -163,7 +163,6 @@ it("counts a prompted mid-turn or chained continuation as delivering the note", 
     );
   }
 
-  // Cut after its agent acted on the note: only the work this run itself lost is still owed.
   const command = [{ kind: "shell" as const, id: "command", label: "sleep 900" }];
   const cutAgain = {
     ...unstarted,

@@ -15,7 +15,6 @@ export function renderVisibleWhitespace(value: string): string {
   return expandedTabs.replace(/^( +)/, (leading) => leading.replaceAll(" ", "\u00A0"));
 }
 
-/** What replaces `changeTone` while diffs are blue and orange. */
 export function changeBackground(
   change: ReviewRenderableLineRow["change"],
   diffColors: ReturnType<typeof useDiffColorOverrides>,
@@ -151,7 +150,9 @@ export function DiffTokenText(props: {
               fontWeight,
               fontStyle,
               backgroundColor:
-                token.diffHighlight && props.change ? diffHighlightColor(props.change) : undefined,
+                token.diffHighlight && props.change
+                  ? diffHighlightColor(props.change, diffColors)
+                  : undefined,
               borderRadius: token.diffHighlight ? 4 : undefined,
             }}
           >

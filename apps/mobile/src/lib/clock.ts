@@ -43,7 +43,6 @@ export function useNowMinuteMs(live = true): number {
   );
 }
 
-/** Epoch ms floored to the second, advancing each second while `live`. */
 export function useNowSecondMs(live: boolean): number {
   return useSyncExternalStore(
     live ? secondTick.subscribe : holdMinute,

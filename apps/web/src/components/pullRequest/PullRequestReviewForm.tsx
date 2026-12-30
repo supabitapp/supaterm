@@ -1,4 +1,5 @@
 import { useAtomCommand } from "~/state/use-atom-command";
+import { isImeComposing } from "~/lib/imeComposition";
 import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
 import type { PullRequestRef, PullRequestReviewVerdict } from "@supaterm/contracts/pullRequest";
 import { CheckIcon, CircleXIcon, MessageSquareIcon } from "@supaterm/icons";
@@ -13,6 +14,7 @@ import { pullRequestEnvironment } from "~/state/pullRequests";
 import { squashAtomCommandFailure } from "@supaterm/client-runtime/state/runtime";
 
 import { Button } from "../ui/button";
+import { isCommentSubmitShortcut } from "../diffs/commentSubmitShortcut";
 import { Select, SelectItem, SelectPopup, SelectTrigger } from "../ui/select";
 import { toastManager } from "../ui/toast";
 import { readableFailure } from "./pullRequestDetail.logic";
@@ -179,6 +181,15 @@ export function PullRequestReviewForm({
           placeholder={placeholder}
           aria-label={gt`Review summary`}
           onValueChange={(next) => setSummary(reviewKey, next)}
+          onKeyDown={(event) => {
+            if (isImeComposing(event)) return;
+            if (selectedVerdict !== undefined && isCommentSubmitShortcut(event)) {
+              event.preventDefault();
+              event.stopPropagation();
+              if (event.repeat) return;
+              speech.submitAfterDictation((text) => void submit(selectedVerdict, text));
+            }
+          }}
         />
       </TextFieldDictationCover>
       {approvalAdvisory && selectedVerdict?.value === "approve" ? (

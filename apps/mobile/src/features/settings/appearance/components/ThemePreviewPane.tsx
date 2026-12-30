@@ -2,7 +2,6 @@ import { View } from "react-native";
 
 import { cn } from "../../../../lib/cn";
 
-/** A small screen in the colors of the theme scoped around it. */
 export function ThemePreviewPane(props: { readonly compact?: boolean }) {
   return (
     <View className="flex-1 overflow-hidden bg-screen">

@@ -119,7 +119,6 @@ final class SupatermSidebarTabBarView: ExpoView, UITabBarDelegate {
     configuration.cornerStyle = .capsule
     configuration.baseForegroundColor = .label
     configuration.image = tabIcon(UIImage(systemName: "square.and.pencil"))
-    // square.and.pencil sits about 1 pt below the center of its image; the tab symbols do not.
     configuration.contentInsets.bottom += 2
     composeButton.configuration = configuration
   }
@@ -162,8 +161,6 @@ final class SupatermSidebarTabBarView: ExpoView, UITabBarDelegate {
   }
 
   override func willMove(toWindow newWindow: UIWindow?) {
-    // UIKit's floating UITabBar leaves its pointer interaction's hover driver active after the bar
-    // leaves the window; the next hover update builds UIPreviewTarget(container: tabBar) and aborts.
     if newWindow == nil {
       disableTabBarPointerInteractions()
     }
@@ -193,7 +190,6 @@ final class SupatermSidebarTabBarView: ExpoView, UITabBarDelegate {
   }
 
   private func restorePointerInteractions() {
-    // Skip interactions UIKit removed or moved while the bar was detached.
     for interaction in disabledPointerInteractions.allObjects where interaction.view === tabBar {
       interaction.isEnabled = true
     }

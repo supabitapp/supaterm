@@ -1473,7 +1473,6 @@ it.effect("a retired run past its timeout stops no schedule, and ends once it is
         yield* workflows.sweep;
         const { runId } = yield* workflows.start("approval", {}, { idempotencyKey: "a1" });
         yield* workflows.waitFor(runId, status("waiting"));
-        // Long enough for the engine to note that the run is suspended.
         yield* TestClock.adjust("1 minute");
         return runId;
       }),
@@ -1483,7 +1482,6 @@ it.effect("a retired run past its timeout stops no schedule, and ends once it is
     yield* boot(
       Effect.gen(function* () {
         const workflows = yield* Workflows.Workflows;
-        // The engine waits a while for a workflow to register before it gives up on its runs.
         yield* TestClock.adjust("5 minutes");
         yield* workflows.sweep;
         yield* TestClock.adjust("61 minutes");
@@ -3936,7 +3934,6 @@ it.effect("a workflow can take an agent's failure as an answer and go on", () =>
           "xyz after: the agent's turn was cut short: failed: You've hit your usage limit.",
         );
 
-        // So does a prompt the model refused.
         const refused = yield* workflows.start(
           "fallback",
           { project: "p1" },

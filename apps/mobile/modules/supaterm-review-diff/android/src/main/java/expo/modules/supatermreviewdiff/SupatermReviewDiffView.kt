@@ -156,7 +156,6 @@ class SupatermReviewDiffView(
     applyTheme()
   }
 
-  // The two props can arrive in either order, so each one applies both.
   private fun applyTheme() {
     val fallback = DiffTheme.fallback(appearanceScheme)
     canvasView.theme = themeJson?.let { DiffTheme.fromJson(it, fallback) } ?: fallback

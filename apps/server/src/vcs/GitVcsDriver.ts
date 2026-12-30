@@ -1370,7 +1370,6 @@ export const makeVcsDriverShape = Effect.fn("makeGitVcsDriverShape")(function* (
     return paths;
   });
 
-  // The files clean would delete. Quoted, from the repository root; nested repositories end in "/".
   const listUntrackedPaths = Effect.fnUntraced(function* (
     operation: string,
     cwd: string,
@@ -1398,8 +1397,6 @@ export const makeVcsDriverShape = Effect.fn("makeGitVcsDriverShape")(function* (
     return paths;
   });
 
-  // Whether an untracked ignore file governs any of `paths`, given from the repository root. One can
-  // ignore itself, so ask about those above the paths rather than search ignored folders.
   const hasUntrackedRules = Effect.fnUntraced(function* (
     operation: string,
     topLevel: string,
@@ -1413,7 +1410,6 @@ export const makeVcsDriverShape = Effect.fn("makeGitVcsDriverShape")(function* (
         end = entry.lastIndexOf("/", end - 1);
       }
     }
-    // A name that is not UTF-8 decodes to one that is not on disk.
     if ([...folders].some((folder) => folder.includes("\uFFFD"))) return true;
     const ruleFiles = yield* Effect.filter(
       Array.from(folders, (folder) => `${folder}.gitignore`),
@@ -1422,7 +1418,6 @@ export const makeVcsDriverShape = Effect.fn("makeGitVcsDriverShape")(function* (
     );
     if (ruleFiles.length === 0) return false;
     const pathspecs = ruleFiles.map((file) => `:(top,literal)${file}`);
-    // Windows allows 32,767 characters for the whole command line.
     if (pathspecs.join(" ").length > 16_000) return true;
     const untracked = yield* execute({
       operation,
@@ -1434,7 +1429,6 @@ export const makeVcsDriverShape = Effect.fn("makeGitVcsDriverShape")(function* (
     return untracked.stdoutTruncated;
   });
 
-  // Entries that only hold names in an index; no command here reads their object.
   const placeholderEntries = (oid: string, paths: Iterable<string>) =>
     Array.from(paths, (entry) => `100644 ${oid}\t${entry}\n`).join("");
 
@@ -3787,7 +3781,6 @@ export const makeVcsDriverShape = Effect.fn("makeGitVcsDriverShape")(function* (
         operation: "GitVcsDriver.checkpoints.listCheckpointRefs",
         cwd,
         args: ["for-each-ref", "--format=%(committerdate:unix) %(refname)", `${prefix}*`],
-        // A cut-off list would pass for one without the ref the caller looks for.
         outputMode: "error",
       }).pipe(
         Effect.map(({ stdout }) =>
@@ -4241,8 +4234,6 @@ export const makeVcsDriverShape = Effect.fn("makeGitVcsDriverShape")(function* (
         const deletesIgnored =
           (yield* filterIgnoredPaths(input.cwd, deletions).pipe(Effect.orElseSucceed(() => [])))
             .length < deletions.length;
-        // A parent .gitignore, or one that ignores itself, is not in the scoped tree diff but still
-        // governs these paths.
         const deletesCheckpointIgnored =
           deletions.length > 0 &&
           (prepared.prefix !== "" ||
@@ -4492,8 +4483,6 @@ export const makeVcsDriverShape = Effect.fn("makeGitVcsDriverShape")(function* (
           }
         }
       }
-      // The turn's ignore rules can still apply here: in a new file clean has yet to remove, or above
-      // a nested workspace. A file they expose is in no checkpoint, so it stays indexed through clean.
       if (ignoredAtCheckpoint !== undefined && ignoredAtCheckpoint.paths.size > 0) {
         const since = prepared === undefined ? undefined : Exit.getSuccess(prepared.capturedAt);
         const exposed = new Set(
@@ -4502,7 +4491,6 @@ export const makeVcsDriverShape = Effect.fn("makeGitVcsDriverShape")(function* (
             (entry) => {
               if (!ignoredAtCheckpoint.paths.has(entry)) return Effect.succeed(false);
               if (!/(?:^"?|\/)\.gitignore"?$/i.test(entry)) return Effect.succeed(true);
-              // Kept, the turn's own rule file would go on hiding its other files.
               return fileSystem
                 .lstat(path.join(prepared?.topLevel ?? input.cwd, unquoteGitPatchPath(entry)))
                 .pipe(

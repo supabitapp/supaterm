@@ -84,7 +84,6 @@ describe("Spec: Steering & Completion Races", () => {
       Story.call(Provider.steerTurn, { threadId: caller, text: "launch completed" }),
       Story.succeed(Provider.steerTurn),
       Story.emit(Provider.turnCompleted(caller)),
-      // Only the unread notice is sent again; the user's steer never waited for a receipt.
       Story.turnStarts(caller, "launch completed"),
       Story.emit(Provider.turnCompleted(caller)),
       Story.runs(caller, ["completed", "completed"]),

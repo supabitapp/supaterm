@@ -155,7 +155,6 @@ function countSegments(segments: readonly string[], query: string) {
 
 const LARGE_TEXT_CAPACITY = 32;
 const RENDERED_SNAPSHOT_MAX_ROWS = 8192;
-// Segments may retain slices of their source text, so the budget includes both.
 const RENDERED_SNAPSHOT_MAX_CHARS = 2_097_152;
 
 function cacheRenderedRows(
@@ -173,9 +172,8 @@ function cacheRenderedRows(
       continue;
     }
     const row = rows[index]!;
-    // Cards, visuals and empty reply fallbacks depend on other rows in the snapshot.
-    // A normal message or plan can be loaded on its own for the next query.
-    if (!("payload" in row) || row.emptyText || row.type === "user_input_request") return undefined;
+    if (!("payload" in row) || row.textKind !== null || row.type === "user_input_request")
+      return undefined;
     const { position, visibility, sourceThreadId, sourceItemId } = row;
     kept.push({ position, visibility, sourceThreadId, sourceItemId });
   }

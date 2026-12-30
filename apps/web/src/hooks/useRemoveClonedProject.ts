@@ -5,7 +5,7 @@ import type { ScopedProjectRef } from "@supaterm/contracts/environment";
 import { DraftId, useComposerDraftStore } from "../composerDraftStore";
 import { resolveThreadRouteTarget } from "../threadRoutes";
 import { releaseComposerDraftUploads } from "../lib/composerDraftUploads";
-import { draftHasUnsentWork } from "../lib/moveDraftToProject";
+import { draftHasUnsentWork } from "../lib/newDraftWorkspace";
 import { waitForProjectRemoval } from "../state/entities";
 import { projectEnvironment } from "../state/projects";
 import { useAtomCommand } from "../state/use-atom-command";
@@ -18,7 +18,6 @@ export function useRemoveClonedProject() {
   const deleteProject = useAtomCommand(projectEnvironment.delete, { reportFailure: false });
 
   return async (projectRef: ScopedProjectRef) => {
-    const draftStore = useComposerDraftStore.getState();
     const result = await deleteProject({
       environmentId: projectRef.environmentId,
       // Leave deletion unforced so a thread created since the failed clone cannot be silently deleted.
@@ -40,8 +39,8 @@ export function useRemoveClonedProject() {
     const routeParams = router.state.matches[router.state.matches.length - 1]?.params ?? {};
     const routeTarget = resolveThreadRouteTarget(routeParams);
     let clearedOpenDraft = false;
-    const drafts = Object.entries(useComposerDraftStore.getState().draftThreadsByThreadKey);
-    for (const [key, draft] of drafts) {
+    const draftStore = useComposerDraftStore.getState();
+    for (const [key, draft] of Object.entries(draftStore.draftThreadsByThreadKey)) {
       if (
         draft.environmentId !== projectRef.environmentId ||
         draft.projectId !== projectRef.projectId
@@ -49,7 +48,6 @@ export function useRemoveClonedProject() {
         continue;
       }
       const draftId = DraftId.make(key);
-      // A draft without its project asks for another one before it can be sent.
       if (draft.promotedTo == null && draftHasUnsentWork(draftId)) continue;
       releaseComposerDraftUploads(draftId);
       draftStore.clearDraftThread(draftId);

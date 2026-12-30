@@ -850,8 +850,8 @@ describe("V2 thread find", () => {
       const result = yield* projection.searchThread({ threadId, query: "needle", index: 1 }).pipe(
         Effect.provideService(Statement.CurrentTransformer, (statement) => {
           const [query, params] = statement.compile();
-          if (query.includes("AS empty_text")) {
-            const rows = JSON.parse(String(params[1])) as Array<{ id: string }>;
+          if (query.includes("AS text_kind")) {
+            const rows = JSON.parse(String(params.at(-1))) as Array<{ id: string }>;
             loadedIds.push(...rows.map((row) => row.id));
           }
           return Effect.succeed(statement);

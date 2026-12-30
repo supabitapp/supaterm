@@ -373,14 +373,12 @@ export const make = Effect.gen(function* () {
       Effect.map(([remotes, resolved]) => ({
         remotes: remotes?.exitCode === 0 ? remotes.stdout : "",
         resolved: resolved?.exitCode === 0 ? resolved.stdout : "",
-        // `git config` exits 1 when no remote is marked.
         complete: remotes?.exitCode === 0 && resolved !== null && resolved.exitCode <= 1,
       })),
     );
 
   type Remotes = Effect.Success<ReturnType<typeof readRemotes>>;
   const remotesByLookup = new WeakMap<object, Remotes>();
-  /** Only the first listing takes them: a later one follows a request, and git may have changed. */
   const takeLookupRemotes = Effect.map(SourceControlProvider.BranchLookup, (lookup) => {
     if (lookup === null) return undefined;
     const remotes = remotesByLookup.get(lookup);

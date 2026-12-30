@@ -1,11 +1,16 @@
 import { startReferenceDrag } from "./components/chat/referenceDrag";
-import { scopedThreadKey, scopeProjectRef } from "@supaterm/client-runtime/environment";
+import {
+  scopedThreadKey,
+  scopeProjectRef,
+  scopeThreadRef,
+} from "@supaterm/client-runtime/environment";
 import type { ScopedThreadRef } from "@supaterm/contracts/environment";
 import { createBrowserHistory, createHashHistory } from "@tanstack/react-router";
 import { scratchProjectDefaultLabel } from "@supaterm/client-runtime/state/scratch-project-title";
 import { getMessages, msg, onLocaleChange } from "gt-react";
 
 import { startElectronBrowserHost } from "./browser/ElectronBrowserHost";
+import { readShownThreadKeys } from "./chatPanes/shownThreads";
 import { startClientAppearance } from "./clientAppearance";
 import { startThreadOverlayRetention } from "./components/chat/threadOverlayRetention";
 import { startBrowserProfileReporting } from "./browser/BrowserProfileReporter";
@@ -77,17 +82,16 @@ function readOpenThreadRef(router: AppRouter): ScopedThreadRef | null {
   return resolveActiveThreadRouteRef(target, draft);
 }
 
-/** The thread whose chat is mounted, including an unsent draft and the one under Settings or Usage. */
 function readMountedThreadRef(router: AppRouter): ScopedThreadRef | null {
   const { matches } = router.state;
   const target = matches.some((match) => isAppModalPage(match.pathname))
     ? getAppModalReturnThreadTarget()
     : resolveThreadRouteTarget(matches.at(-1)?.params ?? {});
-  if (target?.kind !== "draft") return target?.threadRef ?? null;
+  if (target?.kind !== "draft") return target?.kind === "server" ? target.threadRef : null;
   const drafts = useComposerDraftStore.getState();
   const draft = drafts.getDraftSession(target.draftId);
   return draft
-    ? scopeThreadRef(draft.environmentId, draft.threadId)
+    ? (draft.promotedTo ?? scopeThreadRef(draft.environmentId, draft.threadId))
     : drafts.getPromotedDraftRedirect(target.draftId);
 }
 
@@ -245,9 +249,11 @@ export function startAppServices(): AppRouter {
   startDefaultThemeAdoption();
   startFollowingWorkspaceDefaults();
   startAgentOpenedPreviews((host) => {
-    if (router.state.status !== "idle" || isThreadPoppedOut(host)) return false;
+    if (router.state.status !== "idle") return false;
+    const key = scopedThreadKey(host);
+    if (readShownThreadKeys(router).has(key)) return false;
     const mounted = readMountedThreadRef(router);
-    return mounted === null || scopedThreadKey(mounted) !== scopedThreadKey(host);
+    return mounted === null || scopedThreadKey(mounted) !== key;
   });
   if (isElectron) startElectronBrowserHost();
   startPreviewTitleRecording();

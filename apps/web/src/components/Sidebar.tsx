@@ -3808,6 +3808,11 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
             <SortableContext items={sortableIds} strategy={sidebarSortingStrategy}>
               <ul
                 ref={attachTreeRef}
+                onKeyDown={(event) => {
+                  if (isScopedSelectAllEvent(event) && !isEditableFocused(event.target)) {
+                    event.preventDefault();
+                  }
+                }}
                 // Presentation flattens VoiceOver's list interaction boundary while preserving descendant
                 // controls.
                 role="presentation"
@@ -4292,7 +4297,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                   return items;
                 })()}
                 {doneShelfExpanded && hiddenDoneCount > 0 ? (
-                  <li className="list-none">
+                  <li className="list-none" onContextMenu={(event) => event.preventDefault()}>
                     <button
                       type="button"
                       data-sidebar-row="done:more"

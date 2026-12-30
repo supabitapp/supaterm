@@ -24,14 +24,12 @@ it("warns about new problems only, not while the user removes them one by one", 
     controller.handle(keybindingsUpdated(messages))?._tag ?? null;
 
   expect(tag(["unknown command", "bad shortcut"])).toBe("Warn");
-  // A save and the file watcher report the same file twice.
   expect(tag(["unknown command", "bad shortcut"])).toBeNull();
   expect(tag(["bad shortcut"])).toBe("Close");
   expect(tag(["bad shortcut", "bad condition"])).toBe("Warn");
   expect(tag([])).toBe("Close");
   expect(tag([])).toBeNull();
   expect(tag(["bad shortcut"])).toBe("Warn");
-  // Two entries can share a message.
   expect(tag(["bad shortcut", "bad shortcut"])).toBe("Warn");
   expect(tag(["bad shortcut"])).toBe("Close");
 });

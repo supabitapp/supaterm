@@ -631,12 +631,13 @@ const make = Effect.gen(function* () {
           parentThreadId,
           cause,
         });
-        return yield* ToolFailures.orchestrationFailure(
-          "follow_up",
-          request.clientRequestId === undefined
-            ? "The message was sent, but its task was not recorded; read the thread for its answer instead of sending it again."
-            : "The message was sent, but its task was not recorded; send it again with the same clientRequestId to record it.",
-        );
+        return yield* new OrchestratorMcpFailure({
+          code: "orchestration_error",
+          message:
+            request.clientRequestId === undefined
+              ? "The message was sent, but its task was not recorded; read the thread for its answer instead of sending it again."
+              : "The message was sent, but its task was not recorded; send it again with the same clientRequestId to record it.",
+        });
       });
       const parent = yield* threads
         .getThreadRecords(parentThreadId, ["runs", "subagents"], {
@@ -653,7 +654,6 @@ const make = Effect.gen(function* () {
         task.remoteChild.threadId === sent.threadId;
       const there = parent?.subagents.filter(isThere) ?? [];
       if (answeredRequestId !== undefined) {
-        // That run is already a task, or already gave one its result.
         const taken = there.flatMap((task) => [task.remoteResultRunId, task.remoteChild?.runId]);
         if (taken.includes(sent.runId)) return sent;
         const open = there.filter((task) => task.result === null);
@@ -661,8 +661,6 @@ const make = Effect.gen(function* () {
           open.length > 0 &&
           !there.some((task) => task.openQuestionRequestIds?.includes(answeredRequestId))
         ) {
-          // An open task waits for the run that answers its question, unless its wait there ended
-          // just before the answer. Its follower knows which once the task ends here.
           const record = resultLocks.withLock(
             canonicalJsonDigest([parentThreadId, environmentId, sent.threadId, sent.runId]),
             Effect.suspend(() => trackRun(scope, environmentId, request, sent)),
@@ -685,7 +683,6 @@ const make = Effect.gen(function* () {
       )
         return sent;
       // The message id there is the send's, so a retry that reached the same send records once.
-      // A refused command id stays refused, so each try to record an answer has its own.
       const attempt = answeredRequestId === undefined ? "" : `:${yield* random.uuidV4()}`;
       const commandId = CommandId.make(
         `command:remote-followup:${encodeURIComponent(parentThreadId)}:${encodeURIComponent(environmentId)}:${encodeURIComponent(sent.messageId)}${attempt}`,
@@ -712,24 +709,7 @@ const make = Effect.gen(function* () {
           completionWake: "always",
           ...(sent.delivery === "queued" ? { queued: true } : {}),
         })
-        .pipe(
-          Effect.tapError((cause) =>
-            Effect.logWarning("remote-delegation.followup-record-failed", {
-              parentThreadId,
-              cause,
-            }),
-          ),
-          Effect.mapError(
-            () =>
-              new OrchestratorMcpFailure({
-                code: "orchestration_error",
-                message:
-                  request.clientRequestId === undefined
-                    ? "The message was sent, but its task was not recorded; read the thread for its answer instead of sending it again."
-                    : "The message was sent, but its task was not recorded; send it again with the same clientRequestId to record it.",
-              }),
-          ),
-        );
+        .pipe(Effect.catch(unrecorded));
       const taskEvent = recorded.storedEvents.find(
         (stored) => stored.event.type === "subagent.updated",
       );
@@ -754,7 +734,6 @@ const make = Effect.gen(function* () {
   const followUp: RemoteDelegation["Service"]["followUp"] = Effect.fn("RemoteDelegation.followUp")(
     function* (scope, environmentId, request, sent) {
       const record = trackRun(scope, environmentId, request, sent);
-      // An answer cannot be sent again, so retry in case the parent's run ended just now.
       return yield* request.answeredRequestId === undefined
         ? record
         : Effect.retry(record, { times: 2 });
@@ -1163,27 +1142,23 @@ const make = Effect.gen(function* () {
     }
   });
 
-  /** Answers sent while their task was still open here. `record` makes a task of the answer's run. */
   const lateAnswers: Array<{
     readonly taskId: NodeId;
     readonly answeredRequestId: RuntimeRequestId;
     readonly record: Effect.Effect<unknown, OrchestratorMcpFailure>;
   }> = [];
 
-  /** Once a task has ended here, records the runs that late answers to its open questions started. */
   const recordAnswers = Effect.fnUntraced(function* (parentThreadId: ThreadId, taskId: NodeId) {
     for (const answer of lateAnswers.filter((late) => late.taskId === taskId)) {
       lateAnswers.splice(lateAnswers.indexOf(answer), 1);
       yield* readTask(parentThreadId, taskId).pipe(
         Effect.flatMap(({ thread, task }) =>
           (thread.archivedAt ?? thread.deletedAt) === null &&
-          // A Stop since the task ended also stops the answer's run, so that is not recorded.
           task?.remoteChild?.stopCount === undefined &&
           task?.openQuestionRequestIds?.includes(answer.answeredRequestId) === true
             ? answer.record
             : Effect.void,
         ),
-        // Enough when the parent's run just changed. Retrying longer would hold up a Stop.
         Effect.retry({ schedule: followRetry, times: 2 }),
         Effect.ignoreCause({ log: true }),
       );
@@ -1365,7 +1340,6 @@ const make = Effect.gen(function* () {
       .pipe(Effect.raceFirst(endedHere));
     // The next look reads the result and stops it there.
     if ("endedHere" in waited) return false;
-    // Questions that come with the result go to the completion instead of a notice of their own.
     const questionsOnly =
       waited.pendingQuestionRequestIds !== undefined && waited.resultRun === undefined;
     if (questionsOnly) {

@@ -13,14 +13,22 @@ import { RowPressable } from "./RowPressable";
 import { SelectionMark } from "./SelectionMark";
 
 export function ListRow(
-  props: ListRowContentProps & {
-    readonly accessibilityLabel?: string;
-    readonly onPress: () => void;
-    readonly tone?: "default" | "danger";
-    /** Marks the row as the chosen option while it still navigates. */
-    readonly selected?: boolean;
-    readonly accessory?: "disclosure" | "menu";
-  },
+  props: ListRowContentProps &
+    Pick<
+      PressableProps,
+      | "onLongPress"
+      | "onTouchStart"
+      | "android_disableSound"
+      | "accessibilityActions"
+      | "onAccessibilityAction"
+    > & {
+      readonly held?: boolean;
+      readonly accessibilityLabel?: string;
+      readonly onPress: () => void;
+      readonly tone?: "default" | "danger";
+      readonly selected?: boolean;
+      readonly accessory?: "disclosure" | "menu";
+    },
 ) {
   const rippleStyle = useResolveClassNames(LIST_ROW_RIPPLE_CLASS_NAME);
   return (

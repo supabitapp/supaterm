@@ -248,8 +248,6 @@ const make = Effect.fn("WorkflowEngine.make")(function* (
     if (resuming.has(wait.run_id)) return;
     const run = yield* store.run(wait.run_id);
     if (run?.status === "paused") return;
-    // A retired run has no engine to wake, and trying would fail the whole sweep. The claim keeps
-    // the value, and the sweep sends it once the run's version is restored.
     if (run !== undefined && !byTag.has(run.engine_tag)) return;
     // Resumed, but held back until it has its places again: the resume sends the wake.
     if (yield* store.placesReturning(wait.run_id)) return;
@@ -449,8 +447,6 @@ const make = Effect.fn("WorkflowEngine.make")(function* (
         trigger.kind === "webhook" ? [] : [stateId(definition, trigger)],
       ),
     );
-  // A schedule taken out and put back is new again: its first run is one interval away. While a
-  // file is missing, a saved trigger may be its own, so only what ran before is known to be out.
   if (before === undefined) {
     yield* store.triggersKeep(new Set(stateIds(latestDefinitions)));
   } else if (before.length > 0) {

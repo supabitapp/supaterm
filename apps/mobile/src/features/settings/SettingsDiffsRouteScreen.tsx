@@ -37,7 +37,6 @@ function DiffColorSwatch({ scheme }: { readonly scheme: DiffColorScheme }) {
   );
 }
 
-/** How this device shows the changes of a thread or a pull request. */
 export function SettingsDiffsRouteScreen() {
   const gt = useGT();
   const m = useMessages();

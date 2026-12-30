@@ -58,10 +58,15 @@ function expectReplaceDraft(target: ComposerThreadTarget = threadRef) {
   expect(useComposerDraftStore.getState().getComposerDraft(threadRef)?.prompt ?? "").toBe("");
   const ask = vi.mocked(toastManager.add).mock.calls.at(-1)?.[0];
   expect(ask?.actionProps?.children).toBe("Replace draft");
-  expect(shouldRenderThreadScopedToast(ask?.data, threadRef)).toBe(true);
+  expect(shouldRenderThreadScopedToast(ask?.data, [threadRef])).toBe(true);
   expect(
-    shouldRenderThreadScopedToast(ask?.data, { ...threadRef, threadId: ThreadId.make("other") }),
+    shouldRenderThreadScopedToast(ask?.data, [{ ...threadRef, threadId: ThreadId.make("other") }]),
   ).toBe(false);
+  expect(
+    shouldRenderThreadScopedToast(ask?.data, [
+      scopeThreadRef(EnvironmentId.make("other"), threadId),
+    ]),
+  ).toBe(typeof target === "string");
   ask?.actionProps?.onClick?.({} as never);
   expect(useComposerDraftStore.getState().getComposerDraft(threadRef)?.prompt).toBe(linked.text);
 }

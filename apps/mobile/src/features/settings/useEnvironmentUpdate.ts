@@ -29,7 +29,6 @@ import {
   releaseCheckValue,
 } from "./environmentUpdateCheck";
 
-/** An environment's Supaterm version. Looks for a newer one once, when the page opens. */
 export function useEnvironmentUpdate(input: {
   readonly environmentId: EnvironmentId;
   readonly label: string;
@@ -50,7 +49,6 @@ export function useEnvironmentUpdate(input: {
   const updateServer = useAtomCommand(serverEnvironment.updateServer, { reportFailure: false });
   const updateOutdated = useAtomCommand(updateOutdatedServer, { reportFailure: false });
   const [checkResult, startCheck] = useAtom(environmentReleaseCheckAtom(environmentId));
-  // What an update just installed, until the reconnected server reports it itself.
   const [installed, setInstalled] = useState<string | null>(null);
   const check =
     installed === null
@@ -61,12 +59,10 @@ export function useEnvironmentUpdate(input: {
   const runCheck = () => {
     if (checkResult.waiting) return;
     setInstalled(null);
-    // The setter calls a function it is given, so the check is wrapped in one.
     startCheck(() => async () => {
       const known = appAtomRegistry.get(serverEnvironment.configValueAtom(environmentId))
         ?.environment.serverVersion;
       if (!outdated && known !== undefined) return known;
-      // A server this old only says its version when asked for an update.
       const described = await describe(environmentId);
       if (AsyncResult.isFailure(described)) throw squashAtomCommandFailure(described);
       return described.value.serverVersion;
@@ -111,8 +107,8 @@ export function useEnvironmentUpdate(input: {
           )
         : gt`This connection does not have permission to manage the environment.`;
   const mayCheck =
-    outdated ||
-    (allowed && config !== null && managedUpdatesDenial(config.managedPolicy, m) === undefined);
+    managedUpdatesDenial(config?.managedPolicy, m) === undefined &&
+    (outdated || (allowed && config !== null));
   const checkOnce = useEffectEvent(runCheck);
   const checked = useRef(false);
   // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- looks for an update once, as soon as the open page's connection allows it

@@ -101,8 +101,6 @@ export async function openWordDocument(bytes: Uint8Array, fonts: FontFaceSet | u
     mediaTokens: true,
   });
 
-  // BetterOffice justifies equal columns across the page. Its per-column path divides the available width
-  // evenly when no individual widths are supplied. Word ignores any listed beside equal columns.
   for (const section of request.regions.sections) {
     const { columnCount, equalWidth } = section.properties;
 

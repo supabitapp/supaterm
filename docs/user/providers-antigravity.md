@@ -36,6 +36,7 @@ API keys are stored outside `settings.json`, and ambient `GEMINI_API_KEY` / Goog
 - [Edit from here](./composer.md#edit-an-earlier-prompt) starts a fresh Antigravity session with the kept conversation history.
 - **Native goals**: Send `/goal <objective>` when supported by your runtime. Use **Stop** to interrupt, then tell Antigravity to stop pursuing it before starting new work (`pause`/`resume`/`clear` are not supported).
 - **Subagents**: Batched subagent activity is inspectable read-only via **Subagent work** (**Work** on mobile).
+- On macOS and Linux, threads of one Antigravity instance share a single process to save memory. This requires Antigravity **1.6.1+** without a custom **Command**. It excludes Agent Platform / Vertex AI and threads with a [command MCP server](./tools.md#mcp-servers) that starts with every session. Programs a thread leaves running in the background can keep running until the last open thread closes. To give each thread its own process again, add `SUPATERM_ANTIGRAVITY_SHARED_PROCESS=0` to the instance's **Environment variables**.
 - Antigravity creates empty `.gemini/skills` and `.agents/skills` directories in workspaces on start (untracked by Git).
 
 ### Skills and attachments

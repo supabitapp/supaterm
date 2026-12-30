@@ -47,15 +47,11 @@ import {
 } from "../../state/session";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { useRetryEnvironment } from "../connection/useRetryEnvironment";
-import { accessLabel, LINK_ACCESS_CHOICES } from "../threads/LinkRequestCard";
+import { linkAccessLabel, LINK_ACCESS_CHOICES } from "../threads/thread-settings-options";
 import { SettingsScreen } from "./components/SettingsScreen";
 import { SettingsSection } from "./components/SettingsSection";
 import { SettingsSelectRow } from "./components/SettingsSelectRow";
 
-/**
- * Links an environment to another machine. This app creates the pairing code when it is connected
- * there and may; otherwise the user pastes one, which lives only in this page's state.
- */
 export function SettingsLinkEnvironmentRouteScreen({
   route,
 }: StaticScreenProps<{ readonly environmentId: EnvironmentId }>) {
@@ -73,12 +69,10 @@ export function SettingsLinkEnvironmentRouteScreen({
   const canLink = useAtomValue(peerLinkEnvironment.link.permissionAtom(environmentId));
   const link = useAtomCommand(peerLinkEnvironment.link, {
     label: "link environment",
-    // The failure cause holds the request, and with it the code; keep it out of the console.
     reportFailure: false,
     reportDefect: false,
   });
   const [pasted, setPasted] = useState({ key: "", code: "" });
-  // The target the user chose to paste a code for while this app could not create one.
   const [manualFor, setManualFor] = useState<string | null>(null);
   const [mintFailed, setMintFailed] = useState<ReadonlySet<EnvironmentId>>(new Set());
   const [busy, setBusy] = useState(false);
@@ -132,7 +126,6 @@ export function SettingsLinkEnvironmentRouteScreen({
     inFlight.current = false;
     setBusy(false);
     if (failure === null) {
-      // The form may be open again with newer choices by now.
       setDraft((current) => (current === draft ? EMPTY_LINK_DRAFT : current));
       if (navigation.isFocused()) navigation.goBack();
     } else setError(failure);
@@ -229,7 +222,6 @@ export function SettingsLinkEnvironmentRouteScreen({
               label={gt`Address`}
               keyboard="url"
               value={draft.address}
-              // Machines found after typing began must not hide the address being typed.
               onChangeText={(address) => update({ address, choice: selected })}
               placeholder="https://box.example.ts.net"
               disabled={busy}
@@ -269,7 +261,6 @@ export function SettingsLinkEnvironmentRouteScreen({
               value={pairingCode}
               onChangeText={(code) => {
                 setPasted({ key: target.key, code });
-                // Machines found meanwhile must not take the form away from this one.
                 update({ choice: selected });
               }}
               placeholder={gt`Paste the code`}
@@ -282,7 +273,7 @@ export function SettingsLinkEnvironmentRouteScreen({
         >
           <SettingsSelectRow
             label={gt({ context: "access level" })`Access`}
-            value={accessLabel(draft.access, m)}
+            value={linkAccessLabel(draft.access, m)}
             actions={
               busy
                 ? []

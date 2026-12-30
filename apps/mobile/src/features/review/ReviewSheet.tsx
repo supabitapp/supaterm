@@ -1,6 +1,7 @@
 import type { EnvironmentId, ThreadId } from "@supaterm/contracts/baseSchemas";
 import { formatDiffCount } from "@supaterm/client-runtime/diff-count";
 import { LegendList } from "@legendapp/list/react-native";
+import { useAtomValue } from "@effect/atom-react";
 import { useNavigation, type StaticScreenProps } from "@react-navigation/native";
 import { AppBar } from "../../components/ui/AppBar";
 import type { AppBarMenuItem } from "../../components/ui/AppBar.types";

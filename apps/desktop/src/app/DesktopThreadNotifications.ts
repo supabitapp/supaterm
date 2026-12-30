@@ -91,7 +91,6 @@ const make = Effect.gen(function* () {
     for (const [tag, entry] of pending) {
       if (entry.input.id !== id) continue;
       pending.delete(tag);
-      // Windows still posts a toast closed before its "show", and then nothing can withdraw it.
       if (entry.state === "shown") entry.notification.close();
       else if (entry.state === "sending")
         entry.notification.once("show", () => entry.notification.close());
@@ -114,7 +113,6 @@ const make = Effect.gen(function* () {
     remember(target.id);
     close(target.id);
     queued = target;
-    // A listening renderer raises the window that shows the thread, which can be a pop-out.
     if (listening) {
       flush();
       return;
@@ -140,7 +138,6 @@ const make = Effect.gen(function* () {
       yield* Effect.addFinalizer(() =>
         Effect.sync(() => {
           stopListening();
-          // Timed-out notices stay in Action Center and carry their own restart destination.
           pending.clear();
         }),
       );
@@ -171,7 +168,6 @@ const make = Effect.gen(function* () {
           ...(target.sideChatParentId ? { parent: target.sideChatParentId } : {}),
         }).toString();
       const notification = yield* notifications.create({
-        // Windows closes a toast that reuses a shown toast's ID, so each gets its own.
         id: input.id,
         groupId: "supaterm-threads",
         timeoutType: "default",
@@ -183,12 +179,10 @@ const make = Effect.gen(function* () {
       notification.once("show", () => {
         entry.state = "shown";
       });
-      // WinRT can fail asynchronously after Show succeeds and Electron emits "show".
       notification.once("failed", () => {
         entry.state = "failed";
         reportFailure(entry);
       });
-      // Live WinRT body clicks can bypass the activation handler; both paths share the id.
       notification.on("click", () => activate(target));
       notification.on("close", (event) => {
         if (event.reason === "timedOut") return;

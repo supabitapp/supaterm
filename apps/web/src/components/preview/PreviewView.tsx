@@ -1143,9 +1143,7 @@ export function PreviewView({
         onToggleFloating={
           tabId && (isServerTab || previewBridge) ? toggleFloatingPreview : undefined
         }
-        floatingDisabled={
-          showEmptyState || isUnreachable || (!isServerTab && !desktopOverlay?.hasWebContents)
-        }
+        floatingDisabled={pageUnavailable}
         onPickElement={previewBridge && tabId && !isServerTab ? handlePickElement : undefined}
         pickActive={pickActive}
         pickDisabled={!pickActive && pageUnavailable}

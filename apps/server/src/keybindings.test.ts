@@ -164,6 +164,8 @@ it.layer(NodeServices.layer)("keybindings", (it) => {
           { key: "mod+", command: "sidebar.toggle" },
           { key: "mod+a+++", command: "sidebar.toggle", when: "isMac" },
           { key: "mod+shift k", command: "commandPalette.toggle" },
+          { key: "mod+y", command: "terminal.new", when: "isMac &&" },
+          { key: 5, command: "terminal.new" },
           { key: "alt+v", command: "composer.voice" },
         ]),
       );
@@ -811,7 +813,6 @@ it.layer(NodeServices.layer)("keybindings", (it) => {
         [1, 2],
       );
 
-      // Reads like the valid rule once its unusable `when` is left out, but is a separate entry.
       const badWhen = { key: "mod+shift+r", command: "script.run-tests.run", when: 5 };
       yield* fs.writeFileString(
         keybindingsConfigPath,

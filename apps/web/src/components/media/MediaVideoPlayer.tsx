@@ -223,7 +223,6 @@ export function MediaVideoPlayer({
           onPause={() => setPlaying(false)}
           onEnded={() => setPlaying(false)}
           onError={() => {
-            // External hosts can allow playback without allowing canvas access.
             if (requestCors && !actionsSource?.asset) {
               setNoCorsSrc(src);
               return;

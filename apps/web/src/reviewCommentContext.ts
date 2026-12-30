@@ -86,7 +86,6 @@ type FileCommentDocument = Pick<
   "lineCount" | "offsetAt" | "getLineLength" | "getTextSlice"
 >;
 
-/** Rebuilding comments on every edit can use the editor's line index and LF-normalized text. */
 function fileCommentDiff(
   contents: string | FileCommentDocument,
   startLine: number,
@@ -99,7 +98,6 @@ function fileCommentDiff(
     contents.offsetAt({ line: startLine - 1, character: 0 }),
     contents.offsetAt({ line: last, character: contents.getLineLength(last) }),
   );
-  // Draft comments can outlive the editor. Detach slices that would keep its file buffer alive.
   return ` ${quote}`.slice(1);
 }
 

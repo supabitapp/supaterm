@@ -92,7 +92,6 @@ jobs:
     if: ${{ !cancelled() && needs.changes.outputs.ghostty != 'false' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
-    # Each compile takes minutes, so none waits for another.
     strategy:
       fail-fast: false
       matrix:

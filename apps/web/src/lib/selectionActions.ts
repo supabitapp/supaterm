@@ -2,7 +2,6 @@ export const SELECTION_MULTI_CLICK_INTERVAL_MS = 500;
 const SELECTION_SCROLL_SETTLE_MS = 150;
 const SELECTION_TOOLBAR_GAP = 6;
 const SELECTION_TOOLBAR_MARGIN = 8;
-// Where the cursor sits across the toolbar: over its first action, past the border and padding.
 const RELEASE_INSET = 16;
 
 type SelectionToolbarSpace = {
@@ -16,12 +15,6 @@ export function resolveSelectionToolbarMaxWidth({ bounds, viewport }: SelectionT
   return Math.max(0, width - 2 * SELECTION_TOOLBAR_MARGIN);
 }
 
-/**
- * Places a selection toolbar below the selection so it never covers the selected text. It lines up
- * with `releaseX`, where a mouse drag let go, or else with `anchorLeft`. Without room below inside
- * `bounds` and the window it goes above. Only a selection that leaves no room on either side is
- * overlapped, at its bottom edge.
- */
 export function resolveSelectionToolbarPosition(
   options: SelectionToolbarSpace & {
     selection: { top: number; bottom: number };
@@ -47,6 +40,11 @@ export function resolveSelectionToolbarPosition(
 type SelectionRect = { left: number; top: number; right: number; bottom: number };
 
 export function isSelectionRectVisible(rect: SelectionRect, clips: readonly SelectionRect[]) {
+  const { left, top, right, bottom } = intersectSelectionRects(rect, clips);
+  return right > left && bottom > top;
+}
+
+export function intersectSelectionRects(rect: SelectionRect, clips: readonly SelectionRect[]) {
   let { left, top, right, bottom } = rect;
   for (const clip of clips) {
     left = Math.max(left, clip.left);
@@ -54,7 +52,7 @@ export function isSelectionRectVisible(rect: SelectionRect, clips: readonly Sele
     right = Math.min(right, clip.right);
     bottom = Math.min(bottom, clip.bottom);
   }
-  return right > left && bottom > top;
+  return { left, top, right, bottom };
 }
 
 /**
@@ -77,7 +75,6 @@ export function observeSelectionActions({
    * interval. The action must then sit clear of the spot where a following click lands.
    */
   immediateMultiClick?: boolean;
-  /** `releaseX` is where a single-click mouse or pen drag let go; null for every other selection. */
   onSelection: (releaseX: number | null) => void;
   onDismiss: (reason: "interaction" | "cancel") => void;
 }) {

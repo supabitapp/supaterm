@@ -23,7 +23,7 @@ import {
   MenuSubPopup,
   MenuSubTrigger,
 } from "../ui/menu";
-import { T, useGT, msg, useMessages, mSource } from "gt-react";
+import { T, useGT, useMessages, mSource } from "gt-react";
 import type { MessageResolver } from "~/i18n/messages";
 
 export function resolveEnvironmentIconPickerLock(
@@ -33,14 +33,16 @@ export function resolveEnvironmentIconPickerLock(
   },
   resolve: MessageResolver = mSource,
 ): string | null {
-  if (input.serverConfig === null) {
-    return resolve(msg("Connect to this environment to change its icon."));
-  }
-  if (input.operateAccess !== "granted") {
-    return resolve(msg("Your session on this environment cannot change its settings."));
-  }
   return (
-    managedSettingDenial([input.serverConfig.managedPolicy], ["environmentIcon"], resolve) ?? null
+    environmentIconLock(
+      {
+        environment: input.serverConfig?.environment ?? null,
+        canWriteSettings: input.operateAccess === "granted",
+      },
+      resolve,
+    ) ??
+    managedSettingDenial([input.serverConfig?.managedPolicy], ["environmentIcon"], resolve) ??
+    null
   );
 }
 

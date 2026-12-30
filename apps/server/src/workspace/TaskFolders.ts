@@ -691,7 +691,6 @@ const make = Effect.gen(function* () {
     return row.value;
   });
 
-  // Windows ignores letter case, and `path.relative` follows the platform's rule.
   const sameFolder = (left: string, right: string) => path.relative(left, right) === "";
 
   const plan: TaskFolders["Service"]["plan"] = Effect.fn("TaskFolders.plan")(function* (input) {

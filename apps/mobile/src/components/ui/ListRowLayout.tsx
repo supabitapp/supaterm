@@ -25,11 +25,9 @@ export interface ListRowContentProps {
   readonly leading?: ReactNode;
   /** Right before the label, such as a status dot. */
   readonly mark?: ReactNode;
-  /** In place of the icon, for a bigger mark such as a machine's tile. */
   readonly tile?: ReactNode;
   readonly label: string;
   readonly description?: string;
-  /** The description's color, where it says how something is. */
   readonly descriptionTone?: RowTone;
   /** Why the row's last action failed, in the failure color. */
   readonly problem?: string | undefined;
@@ -38,7 +36,6 @@ export interface ListRowContentProps {
   /** Rich secondary content under the description, such as scores with emphasized values. */
   readonly meta?: ReactNode;
   readonly disabled?: boolean;
-  /** Drawn as disabled while it can still be pressed. */
   readonly dimmed?: boolean;
   /** Keeps what is under the label to one line, for a row that shows all of it when tapped. */
   readonly oneLine?: boolean;
@@ -52,6 +49,7 @@ export function ListRowLayout({
   icon,
   leading,
   mark,
+  tile,
   labelAside,
   label,
   description,
@@ -84,7 +82,7 @@ export function ListRowLayout({
   const hint = description ? (
     <AppText
       textRole="footnote"
-      className="text-foreground-muted"
+      className={ROW_TONE_CLASS_NAMES[descriptionTone]}
       numberOfLines={oneLine ? 1 : descriptionLines}
       ellipsizeMode={descriptionEllipsizeMode}
       lineBreakStrategyIOS="push-out"
@@ -96,6 +94,7 @@ export function ListRowLayout({
     <View
       className={cn(
         "flex-row items-center gap-3 px-4",
+        dimmed && "opacity-45",
         descriptionBelow && description && "flex-wrap gap-y-1",
         compact ? "min-h-[44px] py-2.5 android:min-h-[48px]" : "min-h-14 py-3",
         (description || problem || meta) && (compact ? "min-h-16 py-3" : "min-h-18"),
@@ -129,7 +128,6 @@ export function ListRowLayout({
           {mark}
           <AppText
             textRole="body"
-            numberOfLines={oneLine ? 1 : undefined}
             className={cn(
               "shrink",
               disabled
@@ -138,7 +136,7 @@ export function ListRowLayout({
                   ? "text-danger-foreground"
                   : "text-foreground",
             )}
-            numberOfLines={labelLines}
+            numberOfLines={oneLine ? 1 : labelLines}
             ellipsizeMode={labelEllipsizeMode}
           >
             {label}

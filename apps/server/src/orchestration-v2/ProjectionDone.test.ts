@@ -38,6 +38,7 @@ import {
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
 import * as ProjectService from "../project/ProjectService.ts";
 import * as ServerSettings from "../serverSettings.ts";
+import * as Orchestrator from "./Orchestrator.ts";
 import * as PendingDoneScripts from "./PendingDoneScripts.ts";
 import * as ProjectionStore from "./ProjectionStore.ts";
 import * as ThreadDoneService from "./ThreadDoneService.ts";
@@ -573,6 +574,24 @@ it.effect("a shared branch lookup settles only threads that linked the PR before
       });
       const unlinked = yield* createThread("unlinked");
       const owner = yield* createThread("owner", { pullRequests: [link] });
+      const held = yield* createThread("held", { pullRequests: [link] });
+      const orchestrator = yield* Orchestrator.OrchestratorV2;
+      const canceled = { ...link, number: 43, url: pullRequestLink(43).url };
+      const choose = (markDone: boolean | null, pullRequests: ReadonlyArray<typeof link>) =>
+        orchestrator.dispatch({
+          type: "thread.pull-request.merge-done",
+          commandId: CommandId.make(`merge-choice-${markDone}-${pullRequests.length}`),
+          threadId: held,
+          pullRequests,
+          markDone,
+        });
+      yield* choose(null, [link]);
+      yield* choose(false, [link]);
+      yield* choose(true, [canceled]);
+      yield* choose(null, [link, canceled]);
+      assert.deepEqual(Object.values((yield* store.getThread(held)).markDoneOnMerge ?? {}), [
+        false,
+      ]);
       const missingTime = yield* createThread("missing-time", {
         pullRequests: [{ ...link, snapshot: { ...link.snapshot, mergedAt: null } }],
       });
@@ -621,7 +640,7 @@ it.effect("a shared branch lookup settles only threads that linked the PR before
       yield* settings.updateSettings({ sidebarAutoMarkDoneOnMerge: true });
       yield* Deferred.await(mergedLookup);
       yield* service.drain;
-      const ids = [unlinked, owner, missingTime, late, other, unfinished, stack];
+      const ids = [unlinked, owner, held, missingTime, late, other, unfinished, stack];
       const settled = yield* Effect.filter(ids, (id) =>
         store.getThread(id).pipe(Effect.map((thread) => thread.doneAt !== null)),
       );

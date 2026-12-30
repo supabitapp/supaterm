@@ -1,3 +1,4 @@
+import type { ThemeDefinition } from "@supaterm/shared/themePalettes";
 import * as Haptics from "expo-haptics";
 import { useState } from "react";
 import { Pressable, View } from "react-native";
@@ -12,9 +13,11 @@ import { SettingsSection } from "../../components/SettingsSection";
 import { SymbolView } from "../../../../components/ui/AppSymbol";
 import { AppText as Text } from "../../../../components/ui/AppText";
 import {
+  findCustomMobileTheme,
   getMobileThemePreviewColors,
   customMobileThemeId,
   MOBILE_THEME_OPTIONS,
+  mobileThemeAppearances,
   mobileThemeSupportsAppearance,
   type MobileThemeAppearance,
   type MobileThemeId,
@@ -22,10 +25,9 @@ import {
   type MobileThemeMode,
 } from "../../../../lib/mobileTheme";
 import { getMobileUniwindThemeName } from "../../../../lib/mobileThemeRuntime";
-import { cn } from "../../../../lib/cn";
 import { useAppearancePreferences } from "../AppearancePreferencesProvider";
 import { msg, useGT, useMessages } from "gt-react-native";
-import { AddThemeCard, CustomThemeMenu, ThemeEditorSheet } from "../components/CustomThemes";
+import { AddThemeRow, CustomThemeMenu, ThemeEditorSheet } from "../components/CustomThemes";
 import { ThemePreviewPane } from "../components/ThemePreviewPane";
 
 const MODE_LABELS = {
@@ -58,29 +60,6 @@ function ThemeSwatch(props: {
   );
 }
 
-function PreviewPane(props: { readonly compact?: boolean }) {
-  return (
-    <View className="flex-1 overflow-hidden bg-screen">
-      <View className={cn("h-[18px] bg-card", props.compact ? "px-1" : "px-1.5")}>
-        <View className="mt-2 flex-row items-center gap-1">
-          <View className="size-1.5 rounded-full bg-primary" />
-          <View className="h-1 flex-1 rounded-full bg-foreground-muted" />
-        </View>
-      </View>
-      <View className={cn("flex-1 justify-between py-2", props.compact ? "px-1" : "px-1.5")}>
-        <View className="gap-1">
-          <View className="h-1.5 w-[72%] rounded-full bg-subtle-strong" />
-          <View className="h-1.5 w-[46%] rounded-full bg-subtle-strong" />
-        </View>
-        <View className="items-end gap-1 pb-2">
-          <View className="h-3 w-[78%] rounded-full bg-user-bubble" />
-          <View className="h-1 w-[38%] rounded-full bg-foreground-muted" />
-        </View>
-      </View>
-    </View>
-  );
-}
-
 function ModePreview(props: { readonly mode: MobileThemeMode; readonly themeIds: MobileThemeIds }) {
   const { themeVariablesByAppearance } = useAppearancePreferences();
   const appearances = props.mode === "system" ? (["light", "dark"] as const) : [props.mode];
@@ -93,7 +72,7 @@ function ModePreview(props: { readonly mode: MobileThemeMode; readonly themeIds:
             theme={getMobileUniwindThemeName(props.themeIds[appearance], appearance)}
           >
             <ScopedVariables variables={themeVariablesByAppearance[appearance]}>
-              <PreviewPane compact={props.mode === "system"} />
+              <ThemePreviewPane compact={props.mode === "system"} />
             </ScopedVariables>
           </ScopedTheme>
         ))}
@@ -113,17 +92,25 @@ function ThemePicker(props: {
   const {
     isReady,
     themeIds,
+    customThemes,
     systemColorsAvailable,
     setThemeIdForAppearance,
     setThemeIdForBothAppearances,
   } = useAppearancePreferences();
-  const themes = MOBILE_THEME_OPTIONS.filter(
+  const themes = [
+    ...MOBILE_THEME_OPTIONS,
+    ...customThemes.map((theme) => ({ id: customMobileThemeId(theme), label: theme.label })),
+  ].filter(
     (theme) =>
       (theme.id !== "material-you" || systemColorsAvailable) &&
-      mobileThemeSupportsAppearance(theme.id, appearance),
+      mobileThemeSupportsAppearance(theme.id, appearance, customThemes),
   );
   const paired = themes.filter((theme) =>
-    mobileThemeSupportsAppearance(theme.id, appearance === "light" ? "dark" : "light"),
+    mobileThemeSupportsAppearance(
+      theme.id,
+      appearance === "light" ? "dark" : "light",
+      customThemes,
+    ),
   );
   return (
     <Sheet title={props.title} onClose={props.onClose}>
@@ -175,7 +162,9 @@ function ThemePicker(props: {
 export function ThemeAppearanceSection() {
   const gt = useGT();
   const m = useMessages();
-  const { isReady, setThemeMode, themeIds, themeMode } = useAppearancePreferences();
+  const { isReady, setThemeMode, themeIds, themeMode, customThemes, setThemeIdForBothAppearances } =
+    useAppearancePreferences();
+  const [editing, setEditing] = useState<{ readonly theme: ThemeDefinition | null } | null>(null);
   const [picker, setPicker] = useState<MobileThemeAppearance | null>(null);
   return (
     <>
@@ -222,14 +211,17 @@ export function ThemeAppearanceSection() {
       <SettingsSection title={gt`Themes`}>
         {(["light", "dark"] as const).map((id) => {
           const label = MODE_LABELS[id];
-          const theme = MOBILE_THEME_OPTIONS.find((option) => option.id === themeIds[id])!;
+          const themeId = themeIds[id];
+          const theme =
+            findCustomMobileTheme(themeId, customThemes) ??
+            MOBILE_THEME_OPTIONS.find((option) => option.id === themeId)!;
           return (
             <View key={id}>
               {id === "dark" ? <ListRowSeparator hasLeading /> : null}
               <ListRow
                 label={m(label)}
                 detail={theme.label}
-                leading={<ThemeSwatch appearance={id} themeId={theme.id} />}
+                leading={<ThemeSwatch appearance={id} themeId={themeId} />}
                 accessibilityLabel={
                   id === "light"
                     ? gt`${{ theme: theme.label }} light theme`
@@ -241,7 +233,39 @@ export function ThemeAppearanceSection() {
             </View>
           );
         })}
+        {customThemes.map((theme) => {
+          const id = customMobileThemeId(theme);
+          const selected = mobileThemeAppearances(theme).every(
+            (appearance) => themeIds[appearance] === id,
+          );
+          return (
+            <View key={id}>
+              <ListRowSeparator hasLeading />
+              <View className="flex-row items-center pr-3">
+                <View className="min-w-0 flex-1">
+                  <ListChoiceRow
+                    label={theme.label}
+                    leading={<ThemeSwatch appearance={theme.appearance} themeId={id} />}
+                    selected={selected}
+                    disabled={!isReady}
+                    onPress={() => {
+                      if (selected) return;
+                      void Haptics.selectionAsync();
+                      setThemeIdForBothAppearances(id);
+                    }}
+                  />
+                </View>
+                <CustomThemeMenu theme={theme} onEdit={() => setEditing({ theme })} />
+              </View>
+            </View>
+          );
+        })}
+        <ListRowSeparator hasLeading />
+        <AddThemeRow disabled={!isReady} onCreate={() => setEditing({ theme: null })} />
       </SettingsSection>
+      {editing === null ? null : (
+        <ThemeEditorSheet theme={editing.theme} onClose={() => setEditing(null)} />
+      )}
       {picker ? (
         <ThemePicker
           appearance={picker}

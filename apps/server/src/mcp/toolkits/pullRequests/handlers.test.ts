@@ -713,7 +713,7 @@ it.layer(layerBaseSupport)("pull requests toolkit", (it) => {
           repository: "supabitapp/supaterm",
           number: 5,
           wasLinked: true,
-          next: expect.stringContaining("supaterm_thread_organize reopen"),
+          next: expect.stringContaining("markDone:false"),
         });
         const missing = yield* harness.call("unlink_pull_request", {
           url: "https://github.com/supabitapp/supaterm/pull/9",
@@ -733,7 +733,7 @@ it.layer(layerBaseSupport)("pull requests toolkit", (it) => {
           repository: "supabitapp/supaterm",
           number: 5,
           wasLinked: true,
-          next: expect.stringContaining("supaterm_thread_organize reopen"),
+          next: expect.stringContaining("markDone:false"),
         });
         expect(
           yield* harness
@@ -1599,7 +1599,7 @@ it.layer(layerBaseSupport)("pull requests toolkit", (it) => {
       }),
     );
 
-    it.effect("a settlement write defect never turns an accepted merge into a failed merge", () =>
+    it.effect("a preference write defect never turns an accepted merge into a failed merge", () =>
       Effect.gen(function* () {
         const harness = yield* makeHarness({
           thread: branchThread,
@@ -1607,16 +1607,16 @@ it.layer(layerBaseSupport)("pull requests toolkit", (it) => {
             runAction: () => Effect.succeed(makeSummary({ state: "merged" })),
           },
           reject: () => {
-            throw new Error("Settlement write failed");
+            throw new Error("Preference write failed");
           },
         });
         const result = yield* harness.call("pull_request_merge", {
           expectedHeadSha: "abc123",
-          settleThread: true,
+          markDone: true,
         });
         expect(result.state).toBe("merged");
         expect(result.next).toContain("Do not merge again");
-        expect(result.next).not.toContain("unsettle");
+        expect(result.next).not.toContain("reopen");
       }),
     );
 
@@ -1662,7 +1662,7 @@ it.layer(layerBaseSupport)("pull requests toolkit", (it) => {
         const result = yield* harness.call("pull_request_merge", {
           expectedHeadSha: "ccc",
           stack: true,
-          settleThread: false,
+          markDone: false,
         });
         expect(result).toMatchObject({
           host: "github.com",
@@ -1671,6 +1671,14 @@ it.layer(layerBaseSupport)("pull requests toolkit", (it) => {
           stackNumbers: [41, 42],
           state: "merged",
         });
+        expect(result.next).toBeUndefined();
+        expect(yield* Ref.get(harness.commands)).toMatchObject([
+          {
+            type: "thread.pull-request.merge-done",
+            markDone: false,
+            pullRequests: [{ number: 41 }, { number: 42 }],
+          },
+        ]);
         expect(actions).toMatchObject([
           {
             number: 42,
@@ -1699,7 +1707,7 @@ it.layer(layerBaseSupport)("pull requests toolkit", (it) => {
         landsStack = true;
         yield* harness.call("pull_request_merge", {
           expectedHeadSha: fullHead,
-          settleThread: false,
+          markDone: false,
         });
         expect(actions[2]?.expectedStackHeads).toBeUndefined();
         expect((yield* Ref.get(harness.commands)).at(-1)).toMatchObject({
@@ -1708,7 +1716,7 @@ it.layer(layerBaseSupport)("pull requests toolkit", (it) => {
 
         yield* harness.call("pull_request_merge", { expectedHeadSha: fullHead });
         expect((yield* Ref.get(harness.commands)).at(-1)).toMatchObject({
-          settleThread: null,
+          markDone: null,
           pullRequests: [{ number: 41 }, { number: 42 }],
         });
       }),

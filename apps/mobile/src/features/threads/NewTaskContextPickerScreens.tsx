@@ -347,7 +347,6 @@ export function NewTaskBranchPickerRouteScreen() {
       project={flow.selectedProject}
       branches={filterNewTaskBranches(branchState.refs, branchQuery)}
       selectedBranchName={
-        // The thread starts from the pull request, not a branch; null would mark the current one.
         flow.workspaceMode === "worktree" && flow.pullRequestReference
           ? ""
           : (flow.selectedBranchName ??

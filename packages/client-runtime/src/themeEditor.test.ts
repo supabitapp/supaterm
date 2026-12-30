@@ -1,4 +1,9 @@
-import { getCustomMobileThemeVariables, readSavedMobileThemes } from "@supaterm/shared/mobileTheme";
+import {
+  customThemesPatch,
+  getCustomMobileThemeVariables,
+  readSavedMobileThemes,
+  resolveMobileThemeIds,
+} from "@supaterm/shared/mobileTheme";
 import { describe, expect, it } from "vite-plus/test";
 
 import {
@@ -23,7 +28,17 @@ describe("mobile themes", () => {
   it("reads a theme file, survives a restart, and offers a copy when it is installed", () => {
     const { theme, replaces } = readMobileThemeImport(file, []);
     expect(replaces).toBe(false);
-    expect(readSavedMobileThemes(JSON.parse(JSON.stringify([theme])))).toEqual([theme]);
+    const saved = readSavedMobileThemes(JSON.parse(JSON.stringify([theme])));
+    expect(saved).toEqual([theme]);
+    const installed = customThemesPatch({ lightThemeId: "one-light" }, saved, theme);
+    expect(resolveMobileThemeIds(installed)).toEqual({
+      light: "one-light",
+      dark: "custom:rosewood",
+    });
+    expect(resolveMobileThemeIds(customThemesPatch(installed, []))).toEqual({
+      light: "one-light",
+      dark: "supaterm",
+    });
     expect(getCustomMobileThemeVariables(theme.colors, "dark")["--color-screen"]).toBe("#20100f");
 
     const again = readMobileThemeImport(file, [theme]);

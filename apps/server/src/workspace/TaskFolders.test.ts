@@ -1953,7 +1953,6 @@ it.live.each([
   ),
 );
 
-/** The service under Windows path rules: `C:\\` is a temporary folder that ignores letter case. */
 const withWindowsPaths = <A, E>(
   state: TaskFoldersTestState,
   test: Effect.Effect<A, E, TaskFolders.TaskFolders | TaskFolderStore.TaskFolderStore>,

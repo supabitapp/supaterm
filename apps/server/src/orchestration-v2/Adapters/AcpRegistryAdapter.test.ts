@@ -1677,7 +1677,6 @@ describe("AcpRegistryAdapter", () => {
     }).pipe(Effect.provide(layerTest)),
   );
 
-  // regression: #68776 a child announced while the parent is idle stayed hidden until the next prompt
   it.effect("shows a v2 child announced after a failed turn without failing its continuation", () =>
     Effect.gen(function* () {
       const reg = yield* openRegistryHarness({

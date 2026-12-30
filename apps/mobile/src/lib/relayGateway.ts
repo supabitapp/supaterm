@@ -3,10 +3,11 @@ import * as RelayGateway from "@supaterm/client-runtime/relay";
 import { openIrohDoorway } from "@supaterm/shared/iroh/dial";
 import { relayStableLoopbackPort } from "@supaterm/shared/iroh/protocol";
 import { irohClient } from "./irohClient";
+import { liveFetch } from "./liveFetch";
 
 export const layer = RelayGateway.layer({
   available: irohClient !== undefined,
-  fetch: (input, init) => globalThis.fetch(input, init),
+  fetch: liveFetch,
   open: async (address, onPath, route) => {
     const client = irohClient;
     if (client === undefined) throw new Error("This build cannot use the Encrypted Relay.");

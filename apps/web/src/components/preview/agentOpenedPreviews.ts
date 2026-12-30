@@ -40,7 +40,10 @@ import {
 import { RIGHT_PANEL_INLINE_LAYOUT_MEDIA_QUERY } from "../../rightPanelLayout";
 import { appAtomRegistry } from "../../rpc/atomRegistry";
 import { deviceEnvironment } from "../../state/device";
-import { readEnvironmentSupportsServerBrowser } from "../../state/entities";
+import {
+  readEnvironmentServerConfig,
+  readEnvironmentSupportsServerBrowser,
+} from "../../state/entities";
 import { previewEnvironment } from "../../state/preview";
 import { primaryEnvironmentIdAtom } from "../../state/primaryEnvironment";
 import { environmentSummaries } from "../../state/presentation";
@@ -186,6 +189,40 @@ const currentRevealOptions = (): RevealOptions => ({
 
 type IsOffscreen = (host: ScopedThreadRef) => boolean;
 
+function reportOffscreenReveals(
+  threadRef: ScopedThreadRef,
+  revealed: ReadonlyArray<PreviewSessionSnapshot>,
+  state: ThreadPreviewState,
+  isOffscreen?: IsOffscreen,
+): void {
+  const { environmentId, threadId } = threadRef;
+  if (!readEnvironmentServerConfig(environmentId)?.environment.capabilities.previewOffscreenReport)
+    return;
+  for (const session of revealed) {
+    const { tabId, revealRequest } = session;
+    if (
+      !revealRequest?.force ||
+      state.desktopByTabId[tabId]?.pictureInPicture ||
+      !rendersServerTabNatively(
+        environmentId,
+        appAtomRegistry.get(primaryEnvironmentIdAtom),
+        session,
+      ) ||
+      !isOffscreen?.(threadRef)
+    )
+      continue;
+    void runAtomCommand(
+      appAtomRegistry,
+      previewEnvironment.reportStatus,
+      {
+        environmentId,
+        input: { threadId, tabId, offscreenRevealId: revealRequest.id },
+      },
+      { reportFailure: false },
+    );
+  }
+}
+
 function followThread(
   threadKey: string,
   threadRef: ScopedThreadRef,
@@ -198,7 +235,10 @@ function followThread(
     previous = next;
     // Reveals run first so a revealed tab floats before it gains a panel tab.
     const revealed = freshlyRevealedServerTabs(before, next);
-    if (revealed.length > 0) revealServerTabs(threadRef, revealed, currentRevealOptions());
+    if (revealed.length > 0) {
+      revealServerTabs(threadRef, revealed, currentRevealOptions());
+      reportOffscreenReveals(threadRef, revealed, next, isOffscreen);
+    }
     if (
       before.sessions !== next.sessions ||
       before.listLoaded !== next.listLoaded ||

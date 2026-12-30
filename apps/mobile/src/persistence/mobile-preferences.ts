@@ -26,6 +26,7 @@ import {
   SidebarThreadGrouping,
   SidebarThreadRows,
   type SidebarProjectGroupingMode,
+  type DiffColorScheme,
 } from "@supaterm/contracts/settings";
 import { ToolCallVisibility } from "@supaterm/contracts/settings";
 import type { AndroidNavigationStyle } from "../lib/androidNavigationStyle";
@@ -180,6 +181,7 @@ export interface Preferences {
   readonly pullRequestMergeMethod?: PullRequestMergeMethod;
   readonly lightThemeId?: MobileThemeId;
   readonly darkThemeId?: MobileThemeId;
+  readonly customThemes?: ReadonlyArray<ThemeDefinition>;
   readonly diagnosticLogging?: LogSettings;
   readonly themeMode?: MobileThemeMode;
   readonly androidNavigationStyle?: AndroidNavigationStyle;
@@ -334,6 +336,7 @@ function sanitizePreferences(
     pullRequestMergeMethod?: PullRequestMergeMethod;
     lightThemeId?: MobileThemeId;
     darkThemeId?: MobileThemeId;
+    customThemes?: ReadonlyArray<ThemeDefinition>;
     diagnosticLogging?: LogSettings;
     themeMode?: MobileThemeMode;
     androidNavigationStyle?: AndroidNavigationStyle;
@@ -429,18 +432,11 @@ function sanitizePreferences(
     preferences.pullRequestMergeMethod = parsed.pullRequestMergeMethod;
   }
 
-  if (
-    typeof parsed.lightThemeId === "string" &&
-    (MOBILE_THEME_IDS as readonly string[]).includes(parsed.lightThemeId)
-  ) {
-    preferences.lightThemeId = parsed.lightThemeId as MobileThemeId;
+  if (parsed.customThemes !== undefined) {
+    preferences.customThemes = readSavedMobileThemes(parsed.customThemes);
   }
-  if (
-    typeof parsed.darkThemeId === "string" &&
-    (MOBILE_THEME_IDS as readonly string[]).includes(parsed.darkThemeId)
-  ) {
-    preferences.darkThemeId = parsed.darkThemeId as MobileThemeId;
-  }
+  if (isMobileThemeId(parsed.lightThemeId)) preferences.lightThemeId = parsed.lightThemeId;
+  if (isMobileThemeId(parsed.darkThemeId)) preferences.darkThemeId = parsed.darkThemeId;
   if (isLogSettings(parsed.diagnosticLogging))
     preferences.diagnosticLogging = parsed.diagnosticLogging;
   if (

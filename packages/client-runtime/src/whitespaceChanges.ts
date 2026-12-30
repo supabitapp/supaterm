@@ -2,13 +2,11 @@ import type { FileDiffMetadata } from "@pierre/diffs/types";
 import { processFile } from "@pierre/diffs/utils/parsePatchFiles";
 import { diffArrays } from "diff";
 
-/** Runs of lines that both sides have, in order, or null when finding them takes too long. */
 export type MatchLines = (
   oldLines: ReadonlyArray<string>,
   newLines: ReadonlyArray<string>,
 ) => ReadonlyArray<{ readonly old: number; readonly new: number; readonly count: number }> | null;
 
-// Moved lines cost lines times edits, and mobile matches on the UI's own thread.
 const MAX_LINE_EDITS = 1000;
 
 const matchLinesWithJsDiff: MatchLines = (oldLines, newLines) => {
@@ -24,12 +22,8 @@ const matchLinesWithJsDiff: MatchLines = (oldLines, newLines) => {
   });
 };
 
-// Only what `git diff -w` ignores: Unicode spaces and the byte-order mark are real changes.
 export const GIT_IGNORED_WHITESPACE = /[ \t\r\n]/g;
 
-// A diff costs lines times edits, so a rewritten file would freeze the app. A line that only one
-// side has never matches: leaving those lines out and putting them back gives the same rows.
-// Context lines are always shared, so when no other line is, there is nothing to hide.
 function diffStrippedText(
   oldText: string,
   newText: string,
@@ -66,7 +60,6 @@ function diffStrippedText(
   return processFile(patch)?.hunks[0];
 }
 
-/** The file without changes that only move whitespace, for a diff the host cannot filter itself. */
 export function hideWhitespaceChanges(
   file: FileDiffMetadata,
   matchLines: MatchLines = matchLinesWithJsDiff,
@@ -79,7 +72,6 @@ export function hideWhitespaceChanges(
       splitLineStart: hunk.splitLineStart + splitDelta,
       unifiedLineStart: hunk.unifiedLineStart + unifiedDelta,
     };
-    // Re-diffing a one-sided hunk hides nothing but can move changed lines onto repeated context.
     if (hunk.additionLines === 0 || hunk.deletionLines === 0) return moved;
     const oldContents = file.deletionLines
       .slice(hunk.deletionLineIndex, hunk.deletionLineIndex + hunk.deletionCount)

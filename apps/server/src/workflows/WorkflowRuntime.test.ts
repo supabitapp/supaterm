@@ -606,7 +606,6 @@ it.effect.each([
         yield* waitForProblem(workflows, true);
         yield* workflows.sweep;
         assert.deepStrictEqual(yield* saved, first);
-        // A trigger taken out of a file that does load is gone, though the other file is not in yet.
         yield* fileSystem.writeFileString(at("other.ts"), other(""));
         yield* Queue.offer(changed, { _tag: "Update", path: at("other.ts") });
         yield* workflows.watch.pipe(
@@ -615,14 +614,12 @@ it.effect.each([
           Stream.runHead,
         );
         assert.deepStrictEqual(yield* saved, monthlyOnly);
-        // The repaired file's first engine does not start, so the one without it comes back.
         failStarts = 1;
         yield* fileSystem.writeFileString(at("monthly.ts"), monthly);
         yield* Queue.offer(changed, { _tag: "Update", path: at("monthly.ts") });
         yield* waitForProblem(workflows, false);
         yield* workflows.sweep;
         assert.deepStrictEqual(yield* saved, monthlyOnly);
-        // Taken out while every file loads, it is gone.
         yield* fileSystem.remove(at("monthly.ts"));
         yield* Queue.offer(changed, { _tag: "Remove", path: at("monthly.ts") });
         yield* workflows.watch.pipe(
@@ -680,7 +677,6 @@ it.effect.each(["file", "folder"] as const)(
           yield* workflows.sweep;
           assert.lengthOf(yield* saved, 1);
           yield* fileSystem.remove(at("monthly.ts"));
-          // With another file left, taking that one in would clear the schedule by itself.
           if (unreadable === "folder") yield* fileSystem.remove(at("hold.ts"));
           failing = false;
           yield* Queue.offer(changed, { _tag: "Remove", path: at("monthly.ts") });

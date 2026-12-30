@@ -5,7 +5,6 @@ const IDENTITY = {
 
 type RouteParams = Readonly<Record<string, unknown>> | undefined;
 
-/** Whether two routes' params name the same pull request or issue, so its open page can be reused. */
 export function sameChangeRequestRoute(
   name: keyof typeof IDENTITY,
   left: RouteParams,

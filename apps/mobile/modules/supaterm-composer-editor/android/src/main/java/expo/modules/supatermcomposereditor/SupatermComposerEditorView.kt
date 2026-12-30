@@ -754,7 +754,6 @@ internal class SelectionAwareEditText(
     return deleteChipsInRange(content, from, to)
   }
 
-  // Gboard collapses its swipe selection before asking to delete the range behind the caret.
   private fun deleteChipsBeforeCaret(beforeLength: Int): Boolean {
     val caret = selectionStart
     val content = editableText

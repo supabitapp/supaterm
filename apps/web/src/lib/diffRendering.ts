@@ -190,7 +190,6 @@ interface RenderablePatchOptions {
   source?: object | null | undefined;
 }
 
-// Much faster than jsdiff on long files. It needs WebAssembly, which mobile lacks.
 const matchLines: MatchLines = (oldLines, newLines) =>
   parseDiffFromFile(
     { name: "a", contents: oldLines.map((line) => `${line}\n`).join("") },

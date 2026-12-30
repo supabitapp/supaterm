@@ -61,6 +61,7 @@ import { selectProjectGroupingSettings } from "@supaterm/client-runtime/state/pr
 import {
   ALL_SIDEBAR_SCOPE,
   buildSidebarProjectSnapshots,
+  isInSidebarEnvironmentScope,
   isInSidebarScope,
   resolveSidebarScope,
   type SidebarScope,
@@ -78,7 +79,6 @@ interface NotificationState extends ThreadNotificationObservation {
 }
 
 type ToastId = ReturnType<typeof toastManager.add>;
-/** A shown notification; on Windows desktop it lives in the main process and has no events here. */
 type PendingNotification = Pick<Notification, "close"> &
   Partial<Pick<Notification, "addEventListener">> & { nativeId?: string };
 
@@ -144,8 +144,10 @@ export function startThreadNotifications(
     : undefined;
   let notificationSequence = 0;
   let sidebarScope: SidebarScope = ALL_SIDEBAR_SCOPE;
-  const inSidebarScope = (environmentId: EnvironmentId, thread: EnvironmentThreadShell) =>
-    isInSidebarScope(sidebarScope, environmentId, thread.projectId);
+  const inSidebarScope = (
+    environmentId: EnvironmentId,
+    thread: Pick<EnvironmentThreadShell, "projectId">,
+  ) => isInSidebarScope(sidebarScope, environmentId, thread.projectId);
 
   const activeThread = () =>
     (router.state.matches.at(-1)?.params ?? {}) as {
@@ -271,16 +273,15 @@ export function startThreadNotifications(
     const shouldClose = (key: string) => {
       if (hidden.has(key)) return true;
       const ref = parseThreadKey(key);
-      if (excludedEnvironmentIds.has(ref.environmentId)) return true;
+      if (!isInSidebarEnvironmentScope(sidebarScope, ref.environmentId)) return true;
       const entry = watched.get(ref.environmentId);
-      // Restored Windows notifications can precede both discovery and the first live snapshot.
       if (nativeNotifications && (!entry || entry.reconnecting)) return false;
       const thread =
         entry?.previous.get(ref.threadId)?.thread ?? entry?.restingSideChats.get(ref.threadId);
       return (
         (live !== null && !live.has(key)) ||
-        (sidebarScope !== ALL_SIDEBAR_SCOPE &&
-          (!state || !inSidebarScope(ref.environmentId, state.thread)))
+        (sidebarScope.memberKeys !== null &&
+          (!thread || !inSidebarScope(ref.environmentId, thread)))
       );
     };
     closeMatchingNotifications(shouldClose);
@@ -298,22 +299,16 @@ export function startThreadNotifications(
   // leaves an empty banner with no click target. Let the user open or dismiss it.
   const clearOnFocus = macDesktop ? clearBadge : clearPending;
   const openNotification = (
-    { environmentId, threadId, sideChatParentId }: Omit<DesktopThreadNotificationTarget, "id">,
+    { environmentId, threadId }: Omit<DesktopThreadNotificationTarget, "id">,
     focusBrowser: boolean,
   ) => {
     const threadRef = { environmentId, threadId };
     if (revealThreadPopout(threadRef)) return;
     if (focusBrowser) window.focus();
     void window.desktopBridge?.revealWindow().catch(() => undefined);
-    const entry = watched.get(environmentId);
-    // A notification can launch the app before this environment connects.
-    const thread =
-      entry?.previous.get(threadId)?.thread ??
-      entry?.restingSideChats.get(threadId) ??
-      (sideChatParentId ? { lineage: { sideChat: true, parentThreadId: sideChatParentId } } : null);
     void router.navigate({
       to: "/$environmentId/$threadId",
-      params: resolveThreadOpenRoute(threadRef, thread, false),
+      params: threadRef,
     });
   };
   const presentBrowserNotification = (input: Omit<DesktopThreadNotification, "id">) => {
@@ -322,13 +317,11 @@ export function startThreadNotifications(
     try {
       const notification = new Notification(input.title, {
         body: input.body,
-        // Closing the previous banner must not withdraw its replacement with the same native ID.
         tag:
           isWindowsPlatform(navigator.platform) || macDesktop
             ? `${tag}-${(notificationSequence += 1)}`
             : tag,
         silent: true,
-        // Electron on Windows drops clicks after a toast moves into Notification Center.
         requireInteraction: input.completion && windowsDesktop,
       });
       trackNotification(input, notification);
@@ -338,7 +331,6 @@ export function startThreadNotifications(
         openNotification(input, true);
       });
     } catch {
-      // Some browsers expose Notification but reject desktop presentation.
     }
   };
   const fallback = (input: DesktopThreadNotification) => {
@@ -789,6 +781,7 @@ export function startThreadNotifications(
     registry.subscribe(environmentProjects.projectConfigsReadyAtom, syncSidebarScope),
   ];
   const onSettings = () => {
+    if (nativeNotifications && !isClientSettingsHydrated()) return;
     syncSidebarScope();
     applyMode();
     if (nativeNotifications && pending.size > 0) pruneRemovedEnvironments();

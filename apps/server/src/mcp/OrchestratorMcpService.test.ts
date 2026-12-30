@@ -618,7 +618,7 @@ const layerIsolatedMcpEnvironment = (options: {
 
 it.layer(layerMcpSupportBase)("OrchestratorMcpService", (it) => {
   it.effect.each([false, true, "never-started", "queued", "rolled-back"] as const)(
-    "retries terminal acknowledgement with a fresh command id (follow-up: %s)",
+    "task_status retries with a fresh id after sending the result (follow-up: %s)",
     (followup) =>
       Effect.gen(function* () {
         const failedBeforeStart = followup === "never-started";
@@ -628,6 +628,7 @@ it.layer(layerMcpSupportBase)("OrchestratorMcpService", (it) => {
         const childThreadId = ThreadId.make("thread:mcp-ack-child");
         const childRunId = RunId.make("run:mcp-ack-child");
         const taskId = NodeId.make("node:mcp-ack-task");
+        const resultTransferId = ContextTransferId.make("transfer:mcp-ack-result");
         const acknowledgementCommandIds = yield* Ref.make<ReadonlyArray<string>>([]);
         const acknowledgementAttempts = yield* Ref.make(0);
         const completedTask = makeSubagent({
@@ -680,8 +681,26 @@ it.layer(layerMcpSupportBase)("OrchestratorMcpService", (it) => {
               targetRunId: childRunId,
               sourcePoint: { threadId: parentThreadId },
             }),
+            makeContextTransfer({
+              id: resultTransferId,
+              sourceThreadId: childThreadId,
+              targetThreadId: parentThreadId,
+              sourcePoint: { threadId: childThreadId, runId: childRunId },
+            }),
+          ],
+          messages: [
+            makeMessage({
+              id: MessageId.make("message:mcp-ack-result"),
+              threadId: childThreadId,
+              runId: childRunId,
+              role: "assistant",
+              text: "terminal result",
+              createdAt: DateTime.makeUnsafe("2026-10-03T10:10:00Z"),
+              updatedAt: DateTime.makeUnsafe("2026-10-03T10:10:00Z"),
+            }),
           ],
         });
+        let completeAfterTaskRead = false;
         let hasNestedWork = !failedBeforeStart && !queued && !rolledBack;
         const scope: McpInvocationScope = {
           environmentId: EnvironmentId.make("environment:mcp-ack"),
@@ -709,11 +728,23 @@ it.layer(layerMcpSupportBase)("OrchestratorMcpService", (it) => {
             assert.equal(pending.status, "running");
             assert.equal(pending.workState, "waiting_for_children");
             assert.isNull(pending.summary);
+            assert.isNull(pending.resultContextTransferId);
             assert.equal(yield* Ref.get(acknowledgementAttempts), 0);
             hasNestedWork = false;
           }
-          const error = yield* service.taskStatus(scope, taskId).pipe(Effect.flip);
-          assert.equal(error.code, "orchestration_error");
+          const unsent = yield* service.taskStatus(scope, taskId);
+          assert.equal(yield* Ref.get(acknowledgementAttempts), 0);
+          const sent = yield* service.taskStatus(
+            { ...scope, afterResponseSent: (work) => work },
+            taskId,
+          );
+          assert.equal(sent.summary, unsent.summary);
+          assert.equal(yield* Ref.get(acknowledgementAttempts), 1);
+          if (!failedBeforeStart && !rolledBack) {
+            assert.equal(unsent.summary, "terminal result");
+            hasNestedWork = true;
+            completeAfterTaskRead = true;
+          }
 
           const afterSend = yield* Deferred.make<Effect.Effect<void>>();
           const result = yield* service.taskStatus(
@@ -723,6 +754,9 @@ it.layer(layerMcpSupportBase)("OrchestratorMcpService", (it) => {
             },
             taskId,
           );
+          assert.equal(yield* Ref.get(acknowledgementAttempts), 1);
+          const acknowledge = yield* Deferred.await(afterSend);
+          yield* acknowledge;
           if (failedBeforeStart || rolledBack) {
             assert.equal(result.status, rolledBack ? "cancelled" : "failed");
             assert.equal(result.workState, "result_available");
@@ -730,6 +764,7 @@ it.layer(layerMcpSupportBase)("OrchestratorMcpService", (it) => {
           }
           assert.equal(result.status, "completed");
           assert.equal(result.summary, "terminal result");
+          assert.equal(result.resultContextTransferId, resultTransferId);
           assert.equal(result.latestTerminalRunId, childRunId);
           assert.equal(result.latestTerminalStatus, "completed");
           const commandIds = yield* Ref.get(acknowledgementCommandIds);
@@ -751,7 +786,7 @@ it.layer(layerMcpSupportBase)("OrchestratorMcpService", (it) => {
                   getThreadRecords: (threadId) =>
                     Effect.sync(() => {
                       if (threadId === parentThreadId) {
-                        return hasNestedWork
+                        const snapshot = hasNestedWork
                           ? {
                               ...parentProjection,
                               subagents: parentProjection.subagents.map((task) => ({
@@ -761,10 +796,18 @@ it.layer(layerMcpSupportBase)("OrchestratorMcpService", (it) => {
                               })),
                             }
                           : parentProjection;
+                        if (completeAfterTaskRead) {
+                          hasNestedWork = false;
+                          completeAfterTaskRead = false;
+                        }
+                        return snapshot;
                       }
                       return hasNestedWork
                         ? {
                             ...childProjection,
+                            contextTransfers: childProjection.contextTransfers.filter(
+                              (transfer) => transfer.type !== "subagent_result",
+                            ),
                             subagents: [
                               { ...completedTask, runId: childRunId, status: "running" as const },
                             ],
@@ -6340,8 +6383,6 @@ describe("OrchestratorMcpService thread stop", () => {
           assert.equal(wrongOwner.code, "task_not_found");
           assert.include(wrongOwner.message, parentThreadId);
 
-          // What the outside launch hint relies on: the wait says nothing of a child's question, the
-          // launched thread names the child, and the child's own read shows the request.
           const outside: McpInvocationScope = {
             ...owner,
             thread: undefined,

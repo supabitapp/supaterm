@@ -1999,6 +1999,7 @@ export function VoiceSettingsPanel() {
         </AlertDialog>
         {cleanupEnabled ? (
           <SettingsRow
+            id={catalog.loading ? undefined : setting("speech-cleanup-instructions").id}
             title={gt`Instructions`}
             devicePreference
             control={
@@ -2061,6 +2062,7 @@ export function VoiceSettingsPanel() {
         {cleanupEnabled ? (
           <SettingsRow
             {...setting("speech-correction-word")}
+            id={catalog.loading ? undefined : setting("speech-correction-word").id}
             devicePreference
             control={
               <Input

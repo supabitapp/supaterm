@@ -325,7 +325,6 @@ export const make = Effect.gen(function* () {
     },
   );
 
-  /** Whether this continuation was told of lost work, its own source's or an unfinished chain's. */
   const continuesRestartNote = Effect.fn("ProviderRuntimeRecoveryService.continuesRestartNote")(
     function* (run: OrchestrationV2Run) {
       let current = run;
@@ -351,7 +350,6 @@ export const make = Effect.gen(function* () {
     },
   );
 
-  /** The agent's own steps prove it read the prompt. Decided at the cut: retention deletes them later. */
   const agentActedInRun = Effect.fn("ProviderRuntimeRecoveryService.agentActedInRun")(function* (
     run: OrchestrationV2Run,
     openItems: OrchestrationV2ThreadProjection["turnItems"],
@@ -359,7 +357,6 @@ export const make = Effect.gen(function* () {
     const isAgentStep = (item: OrchestrationV2ThreadProjection["turnItems"][number]) =>
       item.runId === run.id && item.providerTurnId !== null && isStepNodeItem(item);
     if (openItems.some(isAgentStep)) return true;
-    // The recovery projection omits finished steps, all there is when the cut fell between two.
     const { turnItems } = yield* projections
       .getThreadRecords(run.threadId, ["turnItems"], {
         turnItemRunIds: [run.id],
@@ -1211,8 +1208,6 @@ export const make = Effect.gen(function* () {
           allocateEventId,
         })),
       );
-      // A cut turn's own command joins a note that is sent anyway. It adds none by itself: that
-      // would turn the provider's own continuation of the cut turn into a plain prompt.
       for (const item of cutCommands) {
         const awaitingId = awaitingProviderThreadId(item, projection.runs);
         if (awaitingId == null) continue;

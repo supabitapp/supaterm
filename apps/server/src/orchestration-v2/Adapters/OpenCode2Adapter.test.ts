@@ -853,7 +853,6 @@ it.layer(testLayer)("OpenCode2 adapter", (it) => {
     }),
   );
 
-  // regression: #68991
   it.effect("keeps a row per call when turns and threads repeat a model's call ID", () =>
     Effect.gen(function* () {
       const OTHER = "ses_other00000000000000000000";
@@ -3510,7 +3509,6 @@ it.layer(testLayer)("OpenCode2 adapter", (it) => {
           server === "exited" ? [[threadId, id, true]] : [],
         );
         if (server === "exited") {
-          // A delegated task whose run no longer lists the work ends before the loss can hold it.
           const events = harness.events();
           const listed = events.findLastIndex(
             (e) =>
@@ -5137,7 +5135,16 @@ it.layer(testLayer)("OpenCode2 adapter", (it) => {
           mimeType: "application/pdf",
           sizeBytes: 4,
         });
-        for (const a of [screenshot, chart, unsupported, doc])
+        const fileImage = ChatFileAttachment.make({
+          type: "file",
+          id: ChatAttachmentId.make(
+            "thread-opencode2-adapter-56789012-1234-1234-1234-123456789abc",
+          ),
+          name: "large.png",
+          mimeType: "image/png",
+          sizeBytes: 4,
+        });
+        for (const a of [screenshot, chart, unsupported, doc, fileImage])
           yield* fs.writeFileString(
             resolveAttachmentPath({ attachmentsDir, attachment: a })!,
             "data",
@@ -5159,7 +5166,7 @@ it.layer(testLayer)("OpenCode2 adapter", (it) => {
           { attachmentsDir, external, onPrompt: (i) => prompts.push(i) },
         );
         const turn = yield* thread.startTurn("What is in this image?", {
-          attachments: [screenshot, missing, unsupported, doc],
+          attachments: [screenshot, missing, unsupported, doc, fileImage],
         });
         yield* session.steerTurn({
           threadId,
@@ -5168,7 +5175,7 @@ it.layer(testLayer)("OpenCode2 adapter", (it) => {
           providerTurnId: (yield* turn.awaitStarted()).id,
           message: AdapterHarness.turnMessage("And this one?", {
             messageId: STEER_MSG_ID,
-            attachments: [chart, missing, unsupported, doc],
+            attachments: [chart, missing, unsupported, doc, fileImage],
           }),
         });
         assert.equal((yield* turn.awaitTerminal()).status, "completed");
@@ -5182,6 +5189,7 @@ it.layer(testLayer)("OpenCode2 adapter", (it) => {
               `[Attached image "missing.png" is saved at: ${attachmentsDir}/${missing.id}.png]`,
               `[Attached image "diagram.svg" is saved at: ${attachmentsDir}/${unsupported.id}.svg]`,
               `[Attached file "requirements.pdf" is saved at: ${attachmentsDir}/${doc.id}.pdf]`,
+              `[Attached file "large.png" is saved at: ${attachmentsDir}/${fileImage.id}.png]`,
             ].join("\n\n"),
           });
           if (external) assert.notProperty(prompts[i], "files");

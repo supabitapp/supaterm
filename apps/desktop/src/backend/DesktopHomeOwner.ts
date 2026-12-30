@@ -63,7 +63,6 @@ export const isHomeOwnershipLocked = Effect.fn("DesktopHomeOwner.isHomeOwnership
           db.close();
         }
       } catch (cause) {
-        // Anything but SQLITE_BUSY (a missing file included) leaves the decision to the backend.
         return cause instanceof Error && "errcode" in cause && cause.errcode === 5;
       }
     });
@@ -101,10 +100,6 @@ export const readLiveHomeOwner = Effect.fn("DesktopHomeOwner.readLiveHomeOwner")
   );
 });
 
-/**
- * The live owner once it has recorded itself. A starting server takes the lock first and writes its
- * record only when it serves HTTP, so a missing record under a held lock is given the grace to appear.
- */
 export const awaitLiveHomeOwner = Effect.fn("DesktopHomeOwner.awaitLiveHomeOwner")(function* () {
   const deadline =
     (yield* Clock.currentTimeMillis) + Duration.toMillis(HOME_OWNERSHIP_RELEASE_GRACE);

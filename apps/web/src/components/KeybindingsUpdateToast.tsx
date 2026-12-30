@@ -1,3 +1,5 @@
+import type { ServerConfigIssue } from "@supaterm/contracts/server";
+import type { AppRouter } from "../router";
 import { appAtomRegistry, subscribeAtomChanges } from "../rpc/atomRegistry";
 import { primaryEnvironmentIdAtom } from "../state/primaryEnvironment";
 import { primaryServerConfigAtom, primaryServerConfigEventAtom } from "../state/server";
@@ -37,8 +39,7 @@ export function startKeybindingsUpdateToasts(router: AppRouter): () => void {
     toastId = toastManager.add(
       stackedThreadToast({
         type: "warning",
-        timeout: 0,
-        data: { dismissAfterVisibleMs: 15_000 },
+        timeout: 15_000,
         title: issues.some((issue) => issue.kind === "keybindings.malformed-config")
           ? m(msg("Couldn’t read your keybindings"))
           : m(msg("Some keybindings were ignored")),

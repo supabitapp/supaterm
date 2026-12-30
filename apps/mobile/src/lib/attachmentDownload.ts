@@ -4,6 +4,7 @@ import type { ChatFileAttachment } from "@supaterm/contracts/chatAttachment";
 import * as Schema from "effect/Schema";
 import type { Directory, File as ExpoFile } from "expo-file-system";
 import type { SharingOptions } from "expo-sharing";
+import { Platform } from "react-native";
 
 import { beginForegroundHandoff } from "./foreground-handoff";
 import { uuidv4 } from "./uuid";
@@ -284,7 +285,6 @@ export async function downloadAttachmentForPreview(input: {
   readonly attachment: AttachmentFileMetadata;
   readonly signal: AbortSignal;
   readonly allowInlineImage?: boolean;
-  /** Keeps the download going after the app leaves the screen, until the file is disposed. */
   readonly background?: boolean;
 }): Promise<AttachmentPreviewFile | null> {
   if (input.signal.aborted) return null;
@@ -345,10 +345,6 @@ export async function downloadAttachmentForPreview(input: {
   }
 }
 
-/**
- * Android 15 and later cut the app's network seconds after it leaves the screen. From Android 14 a
- * user-initiated job keeps it, with a notification, until the returned function ends it.
- */
 async function beginBackgroundDownload(name: string): Promise<() => void> {
   if (Platform.OS !== "android") return () => {};
   try {
@@ -360,7 +356,6 @@ async function beginBackgroundDownload(name: string): Promise<() => void> {
     const id = await downloads.begin(name);
     return id === 0 ? () => {} : () => void downloads.end(id).catch(() => {});
   } catch (error) {
-    // The download still works while the app stays on screen.
     console.warn("[attachment-downloads] could not keep the network for a download", error);
     return () => {};
   }

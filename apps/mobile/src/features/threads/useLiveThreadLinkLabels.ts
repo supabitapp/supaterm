@@ -15,7 +15,6 @@ import { orchestrationEnvironment } from "../../state/orchestration";
 import { useLinkedEnvironments } from "../../state/peerLinks";
 import { environmentThreadShells } from "../../state/threads";
 
-/** Stands for the localized fallback title, resolved where the link renders. */
 const FALLBACK_THREAD_TITLE = Symbol("fallback-thread-title");
 type ThreadLinkTitle = string | typeof FALLBACK_THREAD_TITLE;
 
@@ -26,7 +25,6 @@ const EMPTY_THREAD_LINK_TITLES_ATOM = Atom.make<ReadonlyMap<string, ThreadLinkTi
 const decodeThreadKey = Schema.decodeUnknownSync(Schema.Tuple([EnvironmentId, ThreadId]));
 const threadKey = (ref: ScopedThreadRef) => JSON.stringify([ref.environmentId, ref.threadId]);
 
-// Omitted and archived targets need only a metadata lookup, not their conversation history.
 const threadTitleAtom = Atom.family((key: string) => {
   const ref = scopeThreadRef(...decodeThreadKey(JSON.parse(key)));
   return Atom.make((get): ThreadLinkTitle | null => {
@@ -38,9 +36,10 @@ const threadTitleAtom = Atom.family((key: string) => {
         input: { threadIds: [ref.threadId] },
       }),
     );
-    return AsyncResult.isSuccess(titles)
-      ? (titles.value[ref.threadId]?.title ?? (titles.waiting ? FALLBACK_THREAD_TITLE : null))
-      : FALLBACK_THREAD_TITLE;
+    const title = AsyncResult.getOrElse(titles, () => null)?.[ref.threadId]?.title;
+    return (
+      title ?? (AsyncResult.isSuccess(titles) && !titles.waiting ? null : FALLBACK_THREAD_TITLE)
+    );
   }).pipe(Atom.withLabel(`mobile-thread-title:${key}`));
 });
 
@@ -79,7 +78,6 @@ export function useLiveThreadLinkLabels(markdown: string, environmentId: Environ
     (ref, label) => {
       const title = titles.get(threadKey(ref));
       if (typeof title === "string") return title;
-      // A thread only the message's environment can reach keeps its written name.
       const machine = linked.get(ref.environmentId);
       if (machine !== undefined) {
         return label?.trim() || gt`Thread on ${{ label: machine }}`;

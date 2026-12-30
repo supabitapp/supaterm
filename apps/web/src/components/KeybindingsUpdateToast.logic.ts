@@ -1,10 +1,8 @@
 import type { ServerConfigIssue, ServerConfigStreamEvent } from "@supaterm/contracts/server";
 
-/** The section of Settings → Keybindings that lists rejected entries. */
 export const KEYBINDING_ISSUES_ANCHOR_ID = "keybindings-issues";
 
 export type KeybindingsUpdateToastDecision =
-  /** Problems went away, so a toast that lists them is out of date. */
   | { readonly _tag: "Close" }
   | { readonly _tag: "Warn"; readonly issues: ReadonlyArray<ServerConfigIssue> };
 
@@ -22,10 +20,7 @@ export function createKeybindingsUpdateToastController() {
             : null;
       if (issues === null) return null;
 
-      // Reconnects, saves and the file watcher all resend the same issues, and removing one of
-      // several leaves the rest, so only a problem not seen in the last event warns.
       const previous = known;
-      // Without the index, which shifts when an earlier entry is removed.
       known = issues.map((issue) =>
         JSON.stringify([issue.message, "entry" in issue ? issue.entry : null]),
       );

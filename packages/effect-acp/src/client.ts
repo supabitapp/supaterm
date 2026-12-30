@@ -46,7 +46,6 @@ const decodeNoticeUpdate = Schema.decodeUnknownOption(
 const decodeMessageMcpNotification = Schema.decodeUnknownEffect(AcpSchemaV2.MessageMcpNotification);
 
 export interface AcpClientOptions {
-  /** Set to false to receive notifications through handlers only. */
   readonly rawNotifications?: boolean;
   readonly logIncoming?: boolean;
   readonly logOutgoing?: boolean;

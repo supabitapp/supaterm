@@ -59,7 +59,6 @@ apply_ghostty_patches() {
   done
 }
 
-# A local build still produces all four libraries. CI builds one ABI per runner.
 requested_abi="${1-all}"
 case "$requested_abi" in
   all | arm64-v8a | armeabi-v7a | x86 | x86_64) ;;
@@ -113,7 +112,6 @@ for entry in "${targets[@]}"; do
     "${MODULE_DIR}/android/src/main/jniLibs/${abi}/libghostty-vt.so"
 done
 
-# The canonical headers come from the arm64 build.
 if [[ "$requested_abi" == all || "$requested_abi" == arm64-v8a ]]; then
   rm -rf "${VENDOR_DIR}/include/ghostty"
   cp -R "${build_root}/arm64-v8a/include/ghostty" "${VENDOR_DIR}/include/ghostty"

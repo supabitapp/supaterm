@@ -246,7 +246,6 @@ describe("citation comment Enter shortcuts", () => {
     const press = (init: KeyboardEventInit) => pressKey(textarea()!, "Enter", init);
     await press({ altKey: true });
     await press({ altKey: true, ctrlKey: true });
-    // Still prevented, so holding Enter does not add new lines to the comment.
     expect((await press({ repeat: true })).defaultPrevented).toBe(true);
     await press({ metaKey: true, repeat: true });
     expect(onSave).not.toHaveBeenCalled();

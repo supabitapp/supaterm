@@ -26,6 +26,7 @@ import {
   UserIcon,
   UsersIcon,
 } from "@supaterm/icons";
+import { useLocation } from "@tanstack/react-router";
 import { type ElementType, useState } from "react";
 
 import { useClientSettings } from "~/hooks/useSettings";
@@ -140,7 +141,6 @@ export function PullRequestSearchInput({
   onChange: (value: string) => void;
   onSubmit: (value: string) => boolean | void;
 }) {
-  // Typing replaces the current entry. Back and Forward can change the query without a blur.
   const index = useLocation({ select: (location) => location.state.__TSR_index });
   const [draftIndex, setDraftIndex] = useState(index);
   const [draft, setDraft] = useState<string | null>(null);

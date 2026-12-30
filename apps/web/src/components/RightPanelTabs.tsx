@@ -1857,7 +1857,14 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
                   clearSelection();
                 }}
               >
-                <div className="flex h-full w-max min-w-full items-center gap-1 in-data-dragging-selection:overflow-x-clip">
+                <div
+                  className={cn(
+                    "flex h-full w-max min-w-full items-center gap-1 in-data-dragging-selection:overflow-x-clip",
+                    props.onMoveSurfaces &&
+                      props.surfaces.length > 1 &&
+                      "in-[[data-right-panel-tab-list]:not([data-drag-region-clipped-no-drag])]:[touch-action:pan-y_pinch-zoom]",
+                  )}
+                >
                   <SortableTabList
                     key={props.selectionScope}
                     surfaces={props.surfaces}

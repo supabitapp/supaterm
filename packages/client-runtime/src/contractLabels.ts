@@ -205,7 +205,7 @@ export function managedCapabilityDenial(
     : undefined;
 }
 
-export const backgroundCompactionDescription = msg`Prepare context while the agent works with ${{ codex: "Codex" }}, ${{ claude: "Claude" }}, ${{ pi: "Pi" }} or ${{ openCode: "OpenCode" }}. ${{ codex: "Codex" }} requires remote compaction v2 and applies changes on the next turn. ${{ openCode: "OpenCode" }} requires 2.3.1 or later and applies changes the next time Supaterm starts its server.`;
+export const backgroundCompactionDescription = msg`Compact threads in the background to avoid pauses (${{ providers: "Codex, Claude, Pi, OpenCode" }}).`;
 
 /** The contracts `disallowedProviderMessage` English, as translatable sentences. */
 export function disallowedProviderMessage(

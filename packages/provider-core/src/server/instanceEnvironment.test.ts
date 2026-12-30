@@ -189,13 +189,18 @@ describe("mergeProviderInstanceEnvironment", () => {
   );
 
   it.effect.each([
+    {
+      label: "follows the host's PATH without overrides",
+      name: undefined,
+      expected: "C:\\Windows;C:\\glab",
+    },
     { label: "follows the host's PATH", name: "GITLAB_HOST", expected: "C:\\Windows;C:\\glab" },
     { label: "keeps the instance's own PATH", name: "Path", expected: "configured" },
   ])("$label when a CLI is installed on Windows after launch", ({ name, expected }) =>
     Effect.gen(function* () {
       const host: NodeJS.ProcessEnv = { Path: "C:\\Windows" };
       const merged = yield* mergeProviderInstanceEnvironment(
-        [{ name, value: "configured", sensitive: false }],
+        name === undefined ? undefined : [{ name, value: "configured", sensitive: false }],
         host,
       );
       setWindowsPath(host, "C:\\Windows;C:\\glab");

@@ -494,7 +494,11 @@ it.effect("saves a screenshot from a host that returns only its URL and pixels",
       const connected = yield* Deferred.make<void>();
       const png =
         "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=";
-      const events = yield* broker.connect({ clientId: "mcp-save-only-client", environmentId });
+      const events = yield* broker.connect({
+        clientId: "mcp-save-only-client",
+        environmentId,
+        supportedOperations,
+      });
       yield* Stream.runForEach(events, (event) => {
         if (event.type === "connected") return Deferred.succeed(connected, undefined);
         expect(event.request.input).toEqual({ fullScreenshot: true, pageDetailsRequired: false });

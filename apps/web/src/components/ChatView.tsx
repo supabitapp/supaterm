@@ -158,7 +158,6 @@ import {
   selectConversationRows,
   selectHasDeferredTurnWork,
   selectPendingBackgroundTasks,
-  selectPendingHandoffSource,
   selectPendingRequests,
   selectRowCounts,
   selectStopRequestedRunIds,
@@ -186,8 +185,7 @@ import {
   threadCanSteer,
   threadSupportsProviderHandoff,
 } from "@supaterm/client-runtime/state/thread-workflows";
-import { canContinueConversation, resolvePendingHandoff } from "@supaterm/client-runtime/handoff";
-import { HandoffRow } from "./chat/V2LifecycleRow";
+import { canContinueConversation } from "@supaterm/client-runtime/handoff";
 import {
   codexFeedbackMessage,
   isCompleteTurnItemRow,
@@ -3237,7 +3235,6 @@ function ChatViewContent(props: ChatViewProps) {
   const freshSessionAvailable =
     activeMessageCount > 0 && serverConfig?.environment.capabilities.freshContext === true;
   const freshSessionArmed = useFreshSessionArmed(routeThreadKey);
-  const freshSessionPending = freshSessionAvailable && freshSessionArmed;
   const pendingHandoffSelection =
     (composerModelSelectionApplies ? composerSelectedModelSelection : null) ??
     composerThreadModelSelection;
@@ -3258,13 +3255,6 @@ function ChatViewContent(props: ChatViewProps) {
       pendingHandoffSelection.instanceId,
       providerStatuses,
     );
-  const hasPendingHandoff = useHasPendingHandoff(
-    environmentId,
-    providerEnvironmentId,
-    useThreadStructureValue(routeThreadDetailRef, selectPendingHandoffSource),
-    pendingHandoffSelectionUsable ? pendingHandoffSelection : null,
-    freshSessionPending,
-  );
   const compactThreadUnavailable =
     !canOperateThread ||
     !activeThread ||
@@ -4813,6 +4803,7 @@ function ChatViewContent(props: ChatViewProps) {
                               resolvedTheme={resolvedTheme}
                               settings={settings}
                               keybindings={keybindings}
+                              scriptKeybindings={scriptKeybindings}
                               getShortcutContext={getShortcutContextStable}
                               terminalOpen={Boolean(terminalUiState.terminalOpen)}
                               gitCwd={gitCwd}
@@ -5093,21 +5084,6 @@ function ChatViewContent(props: ChatViewProps) {
       <DiffCommentSessionContext value={diffCommentSession}>{content}</DiffCommentSessionContext>
     </FileMetadataThreadProvider>
   );
-}
-
-// Keep idle-compaction checks stable when provider checks only change timestamps.
-function useHasPendingHandoff(
-  environmentId: EnvironmentId,
-  providerEnvironmentId: EnvironmentId | undefined,
-  projection: ReturnType<typeof selectPendingHandoffSource>,
-  selection: ModelSelection | null | undefined,
-  freshSession: boolean,
-) {
-  const providers = useAtomValue(
-    providersIgnoringCheckedAtAtom(providerEnvironmentId ?? environmentId),
-  );
-  const available = providerEnvironmentId === undefined ? EMPTY_PROVIDERS : providers;
-  return resolvePendingHandoff(projection, selection, available, freshSession) !== null;
 }
 
 // Chromium on Linux pastes PRIMARY into the focused editable unless the middle mouseup is cancelled.

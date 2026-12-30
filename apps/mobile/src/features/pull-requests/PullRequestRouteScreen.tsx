@@ -75,7 +75,6 @@ import { usePullRequestConnected } from "./usePullRequestConnected";
 import { usePullRequestLiveChecks } from "./usePullRequestLiveChecks";
 import { pullRequestLabelColor } from "./pullRequestList";
 import { PullRequestReactions } from "./PullRequestReactions";
-import { diffFilesCollapsedAtom } from "../../state/diff-preferences";
 import { composerPullRequests } from "../../state/pull-requests";
 import { useProject } from "../../state/entities";
 import { useEnvironmentQuery } from "../../state/query";

@@ -99,6 +99,7 @@ export const GuestShareListResult = Schema.Struct({
       threadId: ThreadId,
       shareId: GuestShareId,
       title: Schema.String,
+      expiresAt: Schema.optionalKey(ThreadGuestShare.fields.expiresAt),
     }),
   ),
 });

@@ -143,6 +143,7 @@ type ProviderRetryItem = ProviderErrorItem & {
   readonly providerThreadId: ProviderThreadId;
   readonly retry: NonNullable<ProviderErrorItem["retry"]>;
 };
+const MAX_BACKGROUND_TASK_OWNERS = 256;
 const IN_PROGRESS_RUN_STATUSES = OrchestrationV2RunStatus.literals.filter(
   isOrchestrationV2RunInProgress,
 );
@@ -494,10 +495,6 @@ function sessionScopedArtifactThreadId(
   }
 }
 
-/**
- * The run each background task first appeared under. Adapters report lost work without its run,
- * often after clearing the stored roster that had it.
- */
 function makeBackgroundTaskRuns() {
   const ordinalsByThread = new Map<ProviderThreadId, Map<string, number>>();
   return {
@@ -509,7 +506,6 @@ function makeBackgroundTaskRuns() {
       for (const { taskId } of tasks) {
         const ordinal = ordinals.get(taskId) ?? providerThread.lastRunOrdinal;
         if (ordinal === null) continue;
-        // Reinserting keeps listed tasks newest, so the cap drops only ended ones.
         ordinals.delete(taskId);
         ordinals.set(taskId, ordinal);
       }
@@ -643,11 +639,15 @@ export const layerWithOptions = (
       const internetAddress = yield* HostProcess.InternetAddress;
       const networkInterfaces = yield* HostProcess.NetworkInterfaces;
       const portDiscovery = yield* Effect.serviceOption(PortScanner.PortDiscovery);
-      const listeningAgentThreads = (threadIds: ReadonlySet<ThreadId>) =>
+      const listeningAgentThreads = (
+        threadIds: ReadonlySet<ThreadId>,
+        sessionId: ProviderSessionId,
+        loadId?: string,
+      ) =>
         Option.isNone(portDiscovery) || threadIds.size === 0
           ? Effect.succeed(new Set<ThreadId>())
           : portDiscovery.value
-              .listeningAgentThreads(threadIds)
+              .listeningAgentThreads(threadIds, { sessionId, loadId })
               .pipe(Effect.catchCause(() => Effect.undefined));
       const installationGate = yield* ProviderInstallationGate.ProviderInstallationGate;
       const promptSuggestionsEnabled = Option.isNone(serverSettings)
@@ -2278,7 +2278,7 @@ export const layerWithOptions = (
           // dev server the agent started while its thread is still active.
           const listening = runtimeProcessBound
             ? new Set<ThreadId>()
-            : yield* listeningAgentThreads(entry.attachedThreadIds);
+            : yield* listeningAgentThreads(entry.attachedThreadIds, input.providerSessionId);
           const hasListeningAgentServer = listening !== undefined && listening.size > 0;
           const holdsSkillHooks =
             probedRuntime.holdsSkillHooks !== undefined && (yield* probedRuntime.holdsSkillHooks);
@@ -2988,7 +2988,11 @@ export const layerWithOptions = (
               if (
                 hasPendingWork ||
                 (input.archiveOnly !== true &&
-                  (yield* listeningAgentThreads(new Set([input.threadId])))?.size !== 0)
+                  (yield* listeningAgentThreads(
+                    new Set([input.threadId]),
+                    input.providerSessionId,
+                    entry.runtime.listenerLoadId?.(pending.providerThread),
+                  ))?.size !== 0)
               ) {
                 return "retry" as const;
               }
@@ -4574,7 +4578,7 @@ export const layerWithOptions = (
               if (current?.supportsMultipleProviderThreads !== true) return false;
               const others = new Set(current.attachedThreadIds);
               if (input.stoppingThreadId !== undefined) others.delete(input.stoppingThreadId);
-              const listening = yield* listeningAgentThreads(others);
+              const listening = yield* listeningAgentThreads(others, input.providerSessionId);
               return listening === undefined
                 ? input.stoppingThreadId === undefined
                 : listening.size > 0;
@@ -4595,7 +4599,7 @@ export const layerWithOptions = (
             if (entry === undefined || !entry.supportsMultipleProviderThreads) return [];
             const siblings = new Set(entry.attachedThreadIds);
             siblings.delete(input.threadId);
-            const listening = yield* listeningAgentThreads(siblings);
+            const listening = yield* listeningAgentThreads(siblings, input.providerSessionId);
             return yield* Effect.filter(siblings, (threadId) =>
               // Runs, not the shell's activeRunId: the shell omits silent runs such as idle
               // compaction. Background work outlives its run and still needs the process.

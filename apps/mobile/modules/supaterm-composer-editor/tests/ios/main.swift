@@ -204,7 +204,6 @@ do {
   check(view.text.utf16.elementsEqual("@e\u{0301}".utf16), "A renormalized chip source kept the old text")
 }
 
-// The hint can make one line slightly taller than the configured line height.
 do {
   let view = makeEditor("")
   let scale: CGFloat = 14.0 / 17

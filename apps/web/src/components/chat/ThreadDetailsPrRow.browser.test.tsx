@@ -97,7 +97,11 @@ vi.mock(import("~/state/query"), async (importOriginal) => ({
 }));
 vi.mock(import("../pullRequest/usePullRequestActions"), async (importOriginal) => ({
   ...(await importOriginal()),
-  usePullRequestActionRunner: ((input: { readonly headSha?: string }) => ({
+  usePullRequestActionRunner: ((input: {
+    readonly headSha?: string;
+    readonly reference: unknown;
+  }) => ({
+    actionKey: JSON.stringify(input.reference),
     actionPending: state.pendingAction !== null,
     pendingAction: state.pendingAction,
     perform: (...args: unknown[]) => {
@@ -171,13 +175,14 @@ const repositoryProject = {
   },
 };
 
-const renderRow = () => (
+const renderRow = (repository?: string) => (
   <ThreadDetailsPrRow
     environmentId={EnvironmentId.make("environment")}
     pr={null}
     number={1}
     status={null}
-    project={null}
+    project={repository ? (repositoryProject as never) : null}
+    reference={repository ? { host: "github.com", repository, number: 1 } : null}
     title={state.title}
     composerTarget={threadRef}
     onOpen={vi.fn()}
@@ -216,6 +221,14 @@ it("merges with the last selected merge method", async () => {
   await clickMerge(start + 900);
   expect(state.perform).toHaveBeenCalledExactlyOnceWith("merge", "squash");
   expect(state.performedHeadSha).toBe("shown-head");
+
+  await act(async () => await screen.rerender(renderRow("owner/repo")));
+  await clickMerge(start + 1_800);
+  expect(screen.armed()).toBe(true);
+  await act(async () => await screen.rerender(renderRow("owner/other")));
+  expect(screen.armed()).toBe(false);
+  await clickMerge(start + 2_700);
+  expect(state.perform).toHaveBeenCalledTimes(1);
 });
 
 it("drops the checks control once the pull request merges with checks still pending", async () => {
@@ -354,12 +367,12 @@ it.each([
   state.projects = [scratchProject, repositoryProject, repositoryClone];
   state.projectMergeMethods = { scratch: "squash", repository: "rebase", clone: "merge" };
   useUiStateStore.getState().setPullRequestMergeMethod("squash");
-  const links = (repo: string) => [
+  state.pullRequests = [
     {
       host: "github.com",
-      repository: repo,
+      repository,
       number: 1,
-      url: `https://github.com/${repo}/pull/1`,
+      url: `https://github.com/${repository}/pull/1`,
       source: "manual",
       linkedAt: "2026-10-30T00:00:00.000Z",
       snapshot: null,

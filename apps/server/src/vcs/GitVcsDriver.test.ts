@@ -2124,7 +2124,6 @@ it.effect.each([
   { workspace: "pkg", restore: "prepared", rules: ".gitignore", staged: true, turn: "" },
   { workspace: "pkg", restore: "prepared", rules: ".gitignore", staged: false, turn: "" },
   { workspace: ".", restore: "prepared", rules: "app/.gitignore", staged: false, turn: "" },
-  // The new rule file ignores itself, so Git does not list it.
   {
     workspace: ".",
     restore: "prepared",
@@ -2132,7 +2131,6 @@ it.effect.each([
     staged: false,
     turn: ".gitignore",
   },
-  // The checkpoint ignores rule files, but this one is the turn's and hides another of its files.
   {
     workspace: ".",
     restore: "prepared",

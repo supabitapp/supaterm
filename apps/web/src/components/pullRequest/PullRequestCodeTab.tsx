@@ -882,7 +882,6 @@ function PullRequestCodeTab({
     : loadedFiles;
   const hiddenTestFileCount = loadedFiles.length - files.length;
   const nextCursor = loadedSlices.at(-1)?.nextCursor ?? null;
-  // Hiding whitespace rewrites a file's hunks, so a draft is checked against the unfiltered file.
   const sourceContentVersion = (file: FileDiffMetadata) =>
     buildFileDiffContentVersion(sourceFiles.get(buildFileDiffRenderKey(file)) ?? file);
   const draftFile =

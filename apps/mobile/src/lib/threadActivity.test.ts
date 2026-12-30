@@ -34,6 +34,7 @@ import {
   threadFeedEntryMatchesSource,
   createWorkRowCopyCoordinator,
   formatItemCopyText,
+  formatLiveThoughtPreview,
   resolveWorkRowCopyText,
   workEntryRowLabel,
   createThreadFeedCache,
@@ -671,6 +672,11 @@ it("keeps a long answer visible when a delegated task wakes the run after it", (
     },
     new Set(),
   ).map((entry) => entry.id);
+  expect(ids.filter((id) => id.startsWith("run-fold:"))).toEqual([
+    "run-fold:run-1",
+    "run-fold:wake",
+  ]);
+  expect(ids[ids.indexOf("run-fold:wake") - 1]).toContain("review-done");
   expect(ids.some((id) => id.includes("summary"))).toBe(true);
   expect(ids.some((id) => id.includes("status"))).toBe(true);
   expect(ids.some((id) => id.includes("read-logs"))).toBe(false);
@@ -4784,7 +4790,8 @@ it.each([false, true])(
 
 it("caps live thought previews while preserving reasoning detail", () => {
   const at = "2026-06-20T00:00:02.000Z";
-  const text = "Considering the pending approval\n".repeat(100);
+  const text = "Considering the pending approval\n".repeat(500);
+  expect(formatLiveThoughtPreview(" ".repeat(10_000) + text)).toBe(formatLiveThoughtPreview(text));
   const thought: OrchestrationV2TurnItem = {
     ...base("long-thought", at, 1),
     type: "reasoning",

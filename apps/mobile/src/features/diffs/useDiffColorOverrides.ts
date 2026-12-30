@@ -4,7 +4,6 @@ import { diffColorOverrides } from "@supaterm/client-runtime/diff-colors";
 import { diffColorSchemeAtom } from "../../state/diff-preferences";
 import { useAppearancePreferences } from "../settings/appearance/AppearancePreferencesProvider";
 
-/** What replaces the theme's red and green in diffs, or null while those are used. */
 export function useDiffColorOverrides() {
   const { themeAppearance } = useAppearancePreferences();
   return diffColorOverrides(useAtomValue(diffColorSchemeAtom), themeAppearance);

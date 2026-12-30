@@ -3,8 +3,6 @@ import { environmentDraftAtom } from "@supaterm/client-runtime/environment-editi
 import {
   connectionDiagnosisText,
   type EnvironmentPresentation,
-  environmentMcpUrl,
-  hasRelayRoute,
   hasSavedBearerRoute,
 } from "@supaterm/client-runtime/connection";
 import {
@@ -25,12 +23,10 @@ import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
 import type { ServerSettingsPatch } from "@supaterm/contracts/settings";
 import * as Option from "effect/Option";
 import { useGT, useMessages } from "gt-react-native";
-import { useState } from "react";
 
 import { environmentCatalog } from "../../connection/catalog";
 import { tryCopyTextWithHaptic } from "../../lib/copyTextWithHaptic";
 import { appAtomRegistry } from "../../state/atom-registry";
-import { relayEnvironmentDiscovery } from "../../state/relay";
 import { serverEnvironment } from "../../state/server";
 import { environmentSession, useEnvironmentScope } from "../../state/session";
 import { useAtomCommand } from "../../state/use-atom-command";
@@ -40,7 +36,6 @@ import { useReasonAlert } from "./components/ProblemRow";
 
 type Diagnosis = ReturnType<typeof useConnectionDiagnosis>["diagnosis"];
 
-/** Turns the name on the environment's page into a field, also before the page opens. */
 export function startRenaming(environmentId: EnvironmentId): void {
   const entry = appAtomRegistry.get(environmentCatalog.catalogValueAtom).entries.get(environmentId);
   const draft = environmentDraftAtom(environmentId, "name");
@@ -49,10 +44,9 @@ export function startRenaming(environmentId: EnvironmentId): void {
   }
 }
 
-/** Runs a row's or the page's action. */
 export function useEnvironmentActions() {
   const connections = useRemoteConnections();
-  return (
+  const run = (
     action: EnvironmentAction,
     environmentId: EnvironmentId,
     page: {
@@ -93,9 +87,9 @@ export function useEnvironmentActions() {
         connections.onRemoveEnvironmentPress(environmentId, page.onRemoved);
     }
   };
+  return { run, connections };
 }
 
-/** Saves the name or icon. Resolves whether it did; a failure says why. */
 export function useSaveEnvironmentIdentity() {
   const gt = useGT();
   const m = useMessages();
@@ -119,7 +113,6 @@ export function useSaveEnvironmentIdentity() {
   };
 }
 
-/** What a saved environment allows, for its row and its page. */
 export function useEnvironmentAccess(
   environmentId: EnvironmentId,
   presentation: EnvironmentPresentation | null,
@@ -147,29 +140,10 @@ export function useEnvironmentAccess(
             connected,
             Option.isSome(prepared) ? prepared.value.target : null,
           ),
-    prepared,
     actions: {
       enabled: enabled && !unsupported,
       pinned: presentation?.entry.pinned === true,
       canSwitch: !unsupported || (presentation !== null && hasSavedBearerRoute(presentation.entry)),
     },
   };
-}
-
-export function useEnvironmentMcpUrl({ entry }: EnvironmentPresentation, connected: boolean) {
-  const { environmentId } = entry.target;
-  const prepared = useAtomValue(environmentSession.preparedConnectionValueAtom(environmentId));
-  const discovered = useAtomValue(
-    relayEnvironmentDiscovery.stateValueAtom,
-    ({ environments }) => environments.get(environmentId)?.environment.endpoint.httpBaseUrl,
-  );
-  // Discovery empties its map on every refresh, so the last address stays until a new one arrives or
-  // the account no longer lists the machine, which takes its Supaterm Connect route away.
-  const [last, setLast] = useState(discovered);
-  if (discovered !== undefined && discovered !== last) setLast(discovered);
-  return environmentMcpUrl({
-    entry,
-    relayHttpBaseUrl: discovered ?? (hasRelayRoute(entry) ? last : undefined),
-    connectedTarget: connected && Option.isSome(prepared) ? prepared.value.target : null,
-  });
 }

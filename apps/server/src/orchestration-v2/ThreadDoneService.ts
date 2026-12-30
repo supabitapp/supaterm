@@ -167,7 +167,7 @@ function threadOwnsPullRequest(
     link.source === "manual" ||
     link.reviewTarget === true ||
     (link.snapshot?.state === "merged" &&
-      thread.settleOnMerge?.[threadPullRequestKeyOf(link)] === true) ||
+      thread.markDoneOnMerge?.[threadPullRequestKeyOf(link)] === true) ||
     (branch != null && threadPullRequestKeysEqual(link, branch));
 }
 
@@ -236,7 +236,7 @@ export function threadHasQueuedTurnStart(
 function pullRequestMarksDone(
   thread: Pick<
     ProjectionStore.ProjectionDoneCandidate,
-    "createdAt" | "latestResumingMessageAt" | "doneOverride" | "snoozedAt" | "settleOnMerge"
+    "createdAt" | "latestResumingMessageAt" | "doneOverride" | "snoozedAt" | "markDoneOnMerge"
   >,
   pullRequest: DonePullRequest,
   autoMarkDoneOnMerge: boolean,
@@ -244,7 +244,7 @@ function pullRequestMarksDone(
   if (pullRequest.state === "open") return false;
   if (pullRequest.state === "merged") {
     if (!autoMarkDoneOnMerge) return false;
-    if (pullRequest.key !== undefined && thread.settleOnMerge?.[pullRequest.key] === false)
+    if (pullRequest.key !== undefined && thread.markDoneOnMerge?.[pullRequest.key] === false)
       return false;
   }
   const terminalAt = pullRequest.state === "merged" ? pullRequest.mergedAt : pullRequest.closedAt;

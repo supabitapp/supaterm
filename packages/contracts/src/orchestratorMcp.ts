@@ -481,7 +481,6 @@ export const OrchestratorMcpThreadBackgroundTask = Schema.Struct({
   description: Schema.optional(TrimmedNonEmptyString),
   /** The agent waits on this command or monitor. Other kinds always hold the thread. */
   awaited: Schema.optional(Schema.Literal(true)),
-  /** Ends only after a person acts outside the thread, such as a sign-in. No pending request shows it. */
   needsUserAction: Schema.optional(Schema.Literal(true)),
   childThreadId: Schema.optional(ThreadId),
 });
@@ -594,7 +593,6 @@ export const OrchestratorMcpThreadDetail = Schema.Struct({
   status: OrchestratorMcpThreadStatus,
   latestRunId: Schema.NullOr(RunId),
   lastErrorClass: OrchestrationV2ThreadShell.fields.lastErrorClass,
-  /** The latest run's failure code. Only for clients outside a thread, and missing from older peers. */
   lastErrorCode: OrchestrationV2ThreadShell.fields.lastErrorCode,
   usageLimitResetAt: OrchestrationV2ThreadShell.fields.usageLimitResetAt,
   activeRunId: Schema.NullOr(RunId),
@@ -822,10 +820,6 @@ export const OrchestratorMcpThreadWaitResult = Schema.Struct({
 });
 export type OrchestratorMcpThreadWaitResult = typeof OrchestratorMcpThreadWaitResult.Type;
 
-/**
- * `next` for a run launched by a client outside a thread, which no completion message can reach.
- * The wait is spelled out because agents drop `untilDelegatedWorkSettled` and miss delegated work.
- */
 export const orchestratorMcpOutsideLaunchNext = (run: {
   readonly environmentId?: EnvironmentId;
   readonly threadId: ThreadId;
@@ -913,7 +907,6 @@ export const OrchestratorMcpProviderCapability = Schema.Struct({
 });
 export type OrchestratorMcpProviderCapability = typeof OrchestratorMcpProviderCapability.Type;
 
-/** `senderThreadId` names a thread in the receiving environment, `linkedSender` one elsewhere. */
 export const OrchestratorMcpImportedSender = Schema.Struct({
   createdBy: OrchestrationV2Actor,
   creationSource: OrchestrationV2CreationSource,
@@ -929,7 +922,6 @@ export const OrchestratorMcpImportedMessage = Schema.Struct({
   text: Schema.String.check(Schema.isMaxLength(200_000)),
   createdAt: IsoDateTime,
   context: Schema.optional(OrchestrationMessageContext),
-  /** Who sent a prompt the user did not type. An older receiver drops it and keeps the message. */
   sender: Schema.optional(OrchestratorMcpImportedSender),
 });
 export type OrchestratorMcpImportedMessage = typeof OrchestratorMcpImportedMessage.Type;

@@ -14,7 +14,6 @@ const DURATION_FIELDS = [
 
 /** The duration `input` is, or an error that names `what` and shows one that reads. */
 export const durationOf = (what: string, input: Duration.Input): Duration.Duration => {
-  // Effect skips a field it does not know, so `{ minute: 5 }` would read as no time at all.
   if (typeof input === "object" && !Duration.isDuration(input) && !Array.isArray(input)) {
     checkOptions(what, input, DURATION_FIELDS);
   }

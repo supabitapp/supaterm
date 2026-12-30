@@ -17,7 +17,6 @@ import { formatExpiresInLabel } from "./relativeTime.ts";
 
 type GuestShare = GuestShareListResult["shares"][number];
 
-/** A thread with a guest link that still works. */
 export interface SharedThread extends GuestShare {
   readonly key: string;
   readonly environmentId: EnvironmentId;
@@ -25,7 +24,6 @@ export interface SharedThread extends GuestShare {
   readonly canStop: boolean;
 }
 
-/** A connected environment whose shared threads couldn't be read. */
 export interface UnreadSharedThreads {
   readonly environmentId: EnvironmentId;
   readonly label: string;
@@ -38,14 +36,9 @@ export interface SharedThreads {
   readonly unread: ReadonlyArray<UnreadSharedThreads>;
 }
 
-/** By this client's clock, so environments compare. Older ones don't say, and go last. */
 const linkEndMs = ({ environmentId, expiresAt }: SharedThread) =>
   expiresAt === undefined ? 0 : Date.parse(expiresAt) - toServerClock(environmentId, 0);
 
-/**
- * The shared threads of several environments as one list, the newest link first. Environments that
- * are off, offline, too old to list them or closed to this client are left out.
- */
 export function createSharedThreadsAtom(input: {
   readonly presentationsAtom: Atom.Atom<ReadonlyMap<EnvironmentId, EnvironmentPresentation>>;
   readonly sessionStateAtom: (
@@ -71,11 +64,12 @@ export function createSharedThreadsAtom(input: {
         ) {
           continue;
         }
-        const session = AsyncResult.getOrElse(
-          get(input.sessionStateAtom(environmentId)),
-          () => null,
-        );
-        if (session === null || !sessionGrantsScope(session, AuthOrchestrationReadScope)) continue;
+        const session = get(input.sessionStateAtom(environmentId));
+        if (
+          !AsyncResult.isSuccess(session) ||
+          !sessionGrantsScope(session.value, AuthOrchestrationReadScope)
+        )
+          continue;
         const { label } = presentation.entry.target;
         const result = get(input.guestShares({ environmentId, input: {} }));
         if (result._tag === "Failure") {
@@ -87,7 +81,7 @@ export function createSharedThreadsAtom(input: {
           });
           continue;
         }
-        const canStop = sessionGrantsScope(session, AuthOrchestrationOperateScope);
+        const canStop = sessionGrantsScope(session.value, AuthOrchestrationOperateScope);
         for (const share of AsyncResult.getOrElse(result, () => null)?.shares ?? []) {
           threads.push({
             ...share,
@@ -105,13 +99,8 @@ export function createSharedThreadsAtom(input: {
   return (environmentIds) => family(JSON.stringify(environmentIds));
 }
 
-/** Who the link is with. */
-export const guestLinkStatus = (guestName: string | null, resolve: M = mSource): string =>
-  guestName === null
-    ? resolve(msg("Guest link active"))
-    : resolve(msg`${{ guestName }} is a guest`);
+export const guestLinkStatus = (resolve: M = mSource): string => resolve(msg("Share link active"));
 
-/** When the link ends, to the minute, or null where the environment doesn't say. */
 export function guestLinkEnd(
   environmentId: EnvironmentId,
   expiresAt: string | undefined,
@@ -125,28 +114,25 @@ export function guestLinkEnd(
   return formatExpiresInLabel(expiresAt, endMs - minutesLeft * minute, resolve);
 }
 
-/** The one line under a shared thread's title. */
 export function sharedThreadLine(
   thread: SharedThread,
-  /** Set while the list covers several environments. */
   named: boolean,
   nowMs: number,
   resolve: M = mSource,
 ): string {
   const status =
     guestLinkEnd(thread.environmentId, thread.expiresAt, nowMs, resolve) ??
-    guestLinkStatus(thread.guestName, resolve);
+    guestLinkStatus(resolve);
   return named ? `${thread.environmentLabel} · ${status}` : status;
 }
 
-/** What a tap on a shared thread shows under its title. */
 export function sharedThreadDetails(
   thread: SharedThread,
   nowMs: number,
   resolve: M = mSource,
 ): string {
   const end = guestLinkEnd(thread.environmentId, thread.expiresAt, nowMs, resolve);
-  return [guestLinkStatus(thread.guestName, resolve), thread.environmentLabel, end]
+  return [guestLinkStatus(resolve), thread.environmentLabel, end]
     .filter((part) => part !== null)
     .join("\n");
 }

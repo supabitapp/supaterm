@@ -9,13 +9,11 @@ const draftAtom = Atom.family((key: string) =>
   ),
 );
 
-/** A name or address being typed, or null, kept while the app runs so going back loses nothing. */
 export const environmentDraftAtom = (
   environmentId: EnvironmentId,
   field: "name" | `address:${string}`,
 ) => draftAtom(`${environmentId}\n${field}`);
 
-/** Where the environment's icon is on its page. */
 export interface IconPickerAnchor {
   readonly centerX: number;
   readonly bottom: number;
@@ -35,7 +33,6 @@ export const iconPickerAnchor = (icon: WindowFrame, page: WindowFrame): IconPick
   pageWidth: page.width,
 });
 
-/** The icon the open picker hangs from, or null while it is closed. */
 export const iconPickerAtom = Atom.family((environmentId: EnvironmentId) =>
   Atom.make<IconPickerAnchor | null>(null).pipe(
     Atom.withLabel(`client:environment-icon-picker:${environmentId}`),
@@ -46,7 +43,6 @@ export const savingNameAtom = Atom.family((environmentId: EnvironmentId) =>
   Atom.make(false).pipe(Atom.withLabel(`client:environment-saving-name:${environmentId}`)),
 );
 
-/** Whether the name is a field now. A name typed before the picker opened waits until it closes. */
 export const renamingAtom = Atom.family((environmentId: EnvironmentId) =>
   Atom.make(
     (get) =>
@@ -59,7 +55,6 @@ const COLUMNS = 4;
 const PAGE_MARGIN = 12;
 const MAX_WIDTH = 320;
 
-/** The picker's sizes. They are fixed, so it can be placed before it is drawn. */
 export const ICON_PICKER = {
   padding: 14,
   cellHeight: 72,
@@ -73,7 +68,6 @@ export const ICON_PICKER = {
   ),
 } as const;
 
-/** A card centered under the icon and kept inside the page. */
 export function iconPickerFrame({ centerX, bottom, pageWidth }: IconPickerAnchor) {
   const { padding, cellHeight, rowGap, rows } = ICON_PICKER;
   const width = Math.min(MAX_WIDTH, pageWidth - 2 * PAGE_MARGIN);

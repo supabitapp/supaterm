@@ -1,10 +1,15 @@
+import {
+  machineUnavailableReason,
+  serverUpdateSkipReason,
+  UPDATE_ON_THAT_MACHINE,
+  type UpdatableMachine,
+} from "@supaterm/client-runtime/update-servers";
 import { refusedUpdateReason, type ServerUpdateState } from "@supaterm/client-runtime/state/server";
 import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
 import type { ServerSelfUpdateCapability } from "@supaterm/contracts/environment";
 import type { DesktopUpdateChannel } from "@supaterm/contracts/ipc";
 import { PROVIDER_DISPLAY_NAMES } from "@supaterm/contracts/model";
 import type { ProviderDriverKind } from "@supaterm/contracts/providerInstance";
-import type { ServerConfig } from "@supaterm/contracts/server";
 import { cliReleaseChannelOf, desktopUpdateChannelOf } from "@supaterm/shared/cliRelease";
 import { compareSemverVersions } from "@supaterm/shared/semver";
 import { formatConjunctionList } from "@supaterm/client-runtime/list-format";
@@ -15,7 +20,6 @@ import {
   isServerUpdateChannelCompatible,
   resolveServerSelfUpdateCapability,
   resolveVersionMismatch,
-  serverUpdatePolicyDenial,
   supportsDesktopAppUpdate,
 } from "~/versionSkew";
 import {
@@ -26,11 +30,6 @@ import type { ServerUpdateOutcome, ServerUpdateTarget } from "../ServerUpdateAct
 import { type MessageResolver } from "~/i18n/messages";
 
 export interface UpdateEverythingMachine extends UpdatableMachine {
-  readonly serverConfig: {
-    readonly environment: ServerConfig["environment"];
-    readonly managedPolicy?: ServerConfig["managedPolicy"];
-    readonly refusedUpdates?: NonNullable<ServerConfig["refusedUpdates"]>;
-  } | null;
   readonly hostedByThisApp: boolean;
 }
 
@@ -95,23 +94,8 @@ export function collectServerUpdateTargets(
       skipped.push({ environmentId: machine.environmentId, label: machine.label, reason });
     const reason = serverUpdateSkipReason(machine, targetVersion, resolve);
     const selfUpdate = resolveServerSelfUpdateCapability(config);
-    const managedDenial = serverUpdatePolicyDenial(
-      config.managedPolicy,
-      selfUpdate,
-      targetVersion,
-      resolve,
-    );
-    if (managedDenial !== undefined) {
-      skip(managedDenial);
-      continue;
-    }
-    const desktopAppUpdate = supportsDesktopAppUpdate(config);
-    if (selfUpdate === null) {
-      skip(resolve(msg("needs a manual update")));
-      continue;
-    }
-    if (selfUpdate === "desktop-managed" && !desktopAppUpdate) {
-      skip(resolve(UPDATE_ON_THAT_MACHINE));
+    if (config === null || selfUpdate === null || reason !== null) {
+      skip(reason ?? resolve(msg("not connected")));
       continue;
     }
     const serverVersion = config.environment.serverVersion;
@@ -135,27 +119,6 @@ export function collectServerUpdateTargets(
     });
   }
   return { targets, skipped, hasRefusal };
-}
-
-function unavailableReason(
-  machine: UpdateEverythingMachine,
-  resolve: MessageResolver = mSource,
-): string | null {
-  if (machine.turnedOff === true) {
-    return resolve(
-      msg({ context: "why a server update was skipped: its saved connection is off" })`turned off`,
-    );
-  }
-  if (!machine.connected) return machine.connectionError ?? resolve(msg("not connected"));
-  if (machine.serverConfig === null)
-    return resolve(
-      msg({
-        context: "why a server update was skipped: its settings have not arrived yet",
-      })`still loading`,
-    );
-  if (!machine.canMaintain) return resolve(msg("no permission"));
-  if (machine.updateState.status === "running") return resolve(msg("already updating"));
-  return null;
 }
 
 /** The latest release on the track a fleet switches to, as npm reports it. */

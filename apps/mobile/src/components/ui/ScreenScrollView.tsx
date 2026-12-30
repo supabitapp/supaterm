@@ -10,7 +10,6 @@ export const ScreenScrollViewBottomInset = createContext(0);
  */
 export const ScreenScrollViewSurface = createContext<string | undefined>(undefined);
 
-/** What a screen's scrolling content must clear at the bottom besides the safe area. */
 export function useScreenScrollBottomInset(): number {
   const inset = use(ScreenScrollViewBottomInset);
   return Platform.OS === "ios" ? inset : 0;

@@ -33,12 +33,9 @@ export const antigravityServesSupaterm = (version: string) => {
   return parsed === undefined || compareAntigravityVersions(parsed, OPEN_MODEL_ACCESS_RELEASE) >= 0;
 };
 
-// 1.5.26 keeps each session's MCP headers apart, and 1.6.1 runs a resumed session's commands in its
-// new directory.
 const SHARED_PROCESS_RELEASE = [1, 6, 1] as const;
 const SWITCHED_OFF = ["0", "false", "no", "off"];
 
-/** Whether threads can share one `agy acp`. Windows has no shell shim for their variables. */
 export const antigravitySharesProcess = (input: {
   readonly platform: NodeJS.Platform;
   readonly authMethod: AntigravityAuthMethod;
@@ -51,11 +48,7 @@ export const antigravitySharesProcess = (input: {
   return (
     !SWITCHED_OFF.includes(setting ?? "") &&
     input.platform !== "win32" &&
-    // Its credentials once stopped working an hour after sign-in. Idle release hides that
-    // in a process of one thread, but not in a shared one, and nobody has tried it there yet.
     input.authMethod !== "agent-platform" &&
-    // agy runs a command server until its process ends, not until the session closes. Supaterm runs most
-    // of them itself, behind a URL. Those that start with every session stay with agy.
     !input.mcpServers.some((server) => "command" in server) &&
     parsed !== undefined &&
     compareAntigravityVersions(parsed, SHARED_PROCESS_RELEASE) >= 0

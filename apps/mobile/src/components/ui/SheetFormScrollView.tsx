@@ -66,7 +66,6 @@ export function SheetFormScrollView({
   children,
 }: {
   readonly ref?: Ref<SheetFormHandle>;
-  /** Takes no touches, so nothing is typed that a sheet closing after its save would lose. */
   readonly saving?: boolean;
   readonly children: ReactNode;
 }) {

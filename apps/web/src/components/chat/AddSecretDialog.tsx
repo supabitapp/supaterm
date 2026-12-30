@@ -13,7 +13,7 @@ import type { SecretProviderId } from "@supaterm/contracts/secretReference";
 import type { ServerSettings } from "@supaterm/contracts/settings";
 import { useAtomValue } from "@effect/atom-react";
 import { T, useGT, useMessages } from "gt-react";
-import { EyeIcon, EyeOffIcon } from "lucide-react";
+import { EyeIcon, EyeOffIcon } from "@supaterm/icons";
 import { useId, useState } from "react";
 import { serverEnvironment } from "../../state/server";
 import { useEnvironmentScope } from "../../state/session";
@@ -131,18 +131,35 @@ export function AddSecretDialog(props: {
                 ) : null}
                 <div className="min-w-0 flex-1">
                   {source === null ? (
-                    <SecretInput
-                      id={`${formId}-value`}
-                      autoFocus
-                      placeholder={gt`Paste the secret`}
-                      maxLength={4096}
-                      value={value}
-                      onChange={(event) => {
-                        const next = event.currentTarget.value;
-                        setValue(next);
-                        if (!nameEdited) setNameInput(detectPastedSecret(next)?.name ?? "");
-                      }}
-                    />
+                    <InputGroup>
+                      <SecretInput
+                        unstyled
+                        revealed={revealed}
+                        id={`${formId}-value`}
+                        autoFocus
+                        placeholder={gt`Paste the secret`}
+                        maxLength={4096}
+                        value={value}
+                        onChange={(event) => {
+                          const next = event.currentTarget.value;
+                          setValue(next);
+                          if (!nameEdited) setNameInput(detectPastedSecret(next)?.name ?? "");
+                        }}
+                      />
+                      <InputGroupAddon align="inline-end">
+                        <Button
+                          type="button"
+                          size="icon-xs"
+                          variant="ghost"
+                          aria-label={gt`Show ${{ label: valueLabel }}`}
+                          aria-pressed={revealed}
+                          onMouseDown={(event) => event.preventDefault()}
+                          onClick={() => setRevealed((current) => !current)}
+                        >
+                          {revealed ? <EyeOffIcon aria-hidden /> : <EyeIcon aria-hidden />}
+                        </Button>
+                      </InputGroupAddon>
+                    </InputGroup>
                   ) : (
                     <Input
                       key={source.id}

@@ -92,7 +92,6 @@ const MIGRATION_SNAPSHOT_PATH =
 const ROOM_SCHEMA_PATH = /(^|\/)schemas\/\w+(?:\.\w+)+\/\d+\.json$/;
 // `cargo sqlx prepare` saves one file per query for offline builds.
 const SQLX_QUERY_PATH = /(^|\/)\.sqlx\/query-[\da-f]+\.json$/;
-// Flutter regenerates these files when the desktop plugin list changes.
 const FLUTTER_PLUGIN_PATH =
   /(^|\/)(?:(?:linux|windows)\/flutter\/(?:generated_plugin_registrant\.(?:cc|h)|generated_plugins\.cmake)|macos\/Flutter\/GeneratedPluginRegistrant\.swift)$/;
 
@@ -147,7 +146,6 @@ const INTEGRATION_TEST_PATH = /^(?:(?!generators\/)[^/]+\/)*(?:e2e-tests|integra
 // Test folders in Ruby and JS projects, but `.kiro/specs/login/requirements.md` is a specification.
 const SPEC_DIRS = new Set(["spec", "specs"]);
 const SPEC_DOC_NAME = /\.(mdx?|markdown|mdown|mkd|rst|adoc)$/i;
-// `spec/openapi.yaml` is an API contract, but `spec/dummy/spec/openapi.yaml` belongs to a test app.
 const OPENAPI_NAME = /(?:^|[._-])openapi\.(?:ya?ml|json)$/i;
 // Product code in Maven, Gradle and Kotlin Multiplatform projects, where `PodSpec.java` or a `spec`
 // package is a specification. Groovy and Scala test kits do keep `FooSpec` tests in `src/main`.

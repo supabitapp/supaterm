@@ -185,7 +185,6 @@ class SupatermTerminalView(
 
   init {
     terminalCanvas.fontSizeSp = fontSize
-    // Hardware keys need input focus even while the soft keyboard stays closed.
     terminalCanvas.onRequestFocus = { if (!readOnly) inputView.requestFocus() }
     terminalCanvas.onRequestKeyboard = { requestKeyboardFocus() }
     terminalCanvas.onScrollRows = { delta ->

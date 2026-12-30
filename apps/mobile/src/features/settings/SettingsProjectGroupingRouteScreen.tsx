@@ -6,7 +6,6 @@ import { AuthSettingsWriteScope } from "@supaterm/contracts/auth";
 import { isManagedSettingPath } from "@supaterm/contracts/managedPolicy";
 import type { SidebarProjectGroupingMode } from "@supaterm/contracts/settings";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
-import { Platform } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { SettingsScreen } from "./components/SettingsScreen";
@@ -122,11 +121,7 @@ function ThreadGroupsBetaSection() {
   return (
     <SettingsSection
       title={gt`Beta: ${{ feature: gt`Thread groups` }}`}
-      footer={
-        Platform.OS === "ios"
-          ? gt`Keep a machine's related threads together in the thread list, with threads from other projects and machines. Its agents can read and change groups. Turn it on for each machine. Long-press a thread and choose More → Add to group, or More → Group if already grouped. Forks and agent-started threads join automatically. Subagents stay separate.`
-          : gt`Keep a machine's related threads together in the thread list, with threads from other projects and machines. Its agents can read and change groups. Turn it on for each machine. Long-press a thread and, under More (then Organize if shown), choose Add to group or Move to group. Forks and agent-started threads join automatically. Subagents stay separate.`
-      }
+      footer={gt`Group related threads together by long-pressing any thread. Turn this on per machine to let its agents read and change groups.`}
     >
       {supported.map((environment) => {
         const policy = environment.serverConfig?.managedPolicy;

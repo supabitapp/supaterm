@@ -375,6 +375,119 @@ const sameWord = (a: string, b: string) =>
 const sameWords = (left: ReadonlyArray<string>, right: ReadonlyArray<string>) =>
   left.every((a, k) => sameWord(a, right[k]!));
 
+const CORRECTION_START = 11;
+const CORRECTION_CONTINUE = 12;
+const CUE_START = 13;
+const CUE_CONTINUE = 14;
+
+const WEEKDAY = /^(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday)$/i;
+const NUMERAL = /^\d+(?:\.\d+)*$/;
+const CLOCK = /^(?:[01]?\d|2[0-3]):[0-5]\d$/;
+const PREPOSITION = /^(?:at|on|to|from|by|for|in)$/i;
+const NAME = /^[A-Z][a-zA-Z]+$/;
+
+const sameValueKind = (left: string, right: string) =>
+  [WEEKDAY, NUMERAL, CLOCK, /^(?:true|false)$/i].some(
+    (kind) => kind.test(left) && kind.test(right),
+  ) ||
+  (number([left]) !== undefined && number([right]) !== undefined);
+
+function substitution(words: ReadonlyArray<string>, cue: number) {
+  const right = cue + 1;
+  for (let n = Math.min(4, cue, words.length - right); n >= 2; n -= 1) {
+    const left = cue - n;
+    let same = 0;
+    while (same < n && sameWord(words[left + same]!, words[right + same]!)) same += 1;
+    if (same === n) continue;
+    const sameLast = sameWord(words[cue - 1]!, words[cue + n]!);
+    if (same === 0) {
+      if (n === 2 && sameLast && NUMERAL.test(words[left]!) && NUMERAL.test(words[right]!))
+        return { from: left, to: right, matched: true };
+      continue;
+    }
+    if (n - same > 2 || (n - same === 2 && !sameLast)) continue;
+    const at = NUMERAL.test(words[left + same - 1]!) ? same - 1 : same;
+    return { from: left + at, to: right + at, matched: true };
+  }
+  return { from: cue - 1, to: right, matched: false };
+}
+
+function hasOtherAnswer(words: ReadonlyArray<string>, cue: number): boolean {
+  const answers = (word: string) => norm(word) === "yes" || isNegation(apostrophe(word));
+  for (let i = cue - 1; i >= 0 && !endsTerminal(words[i]!); i -= 1)
+    if (answers(words[i]!)) return true;
+  for (let i = cue + 1; i < words.length; i += 1) {
+    if (answers(words[i]!)) return true;
+    if (endsTerminal(words[i]!)) return false;
+  }
+  return false;
+}
+
+function correctedValue(
+  words: ReadonlyArray<string>,
+  states: ReadonlyArray<number>,
+  start: number,
+  end: number,
+) {
+  const cue = end - 1;
+  if (
+    cue < 2 ||
+    end >= words.length ||
+    states[start] !== CORRECTION_START ||
+    states[cue] !== CUE_START ||
+    !/^(?:sorry|no),?$/i.test(words[cue]!) ||
+    states.slice(start + 1, cue).some((state) => state !== CORRECTION_CONTINUE) ||
+    words.slice(start, cue).some(endsTerminal)
+  )
+    return undefined;
+  const { from, to, matched } = substitution(words, cue);
+  if (
+    from < start ||
+    states.slice(end, to + 1).some((state) => state !== 0) ||
+    !/^[a-z0-9]+(?:[.:][0-9]+)*,?$/i.test(words[from]!) ||
+    !/^[a-z0-9]+(?:[.:][0-9]+)*[.!?,]?$/i.test(words[to]!)
+  )
+    return undefined;
+  const last = to + (cue - 1 - from);
+  const next = words[last + 1];
+  const finishes = next === undefined || endsTerminal(words[last]!);
+  const restoresInstruction = from - start > to - end;
+  if (
+    !finishes &&
+    (restoresInstruction ||
+      !(
+        words[last]!.endsWith(",") ||
+        /^(?:at|for|in|on|to|with|by|before|after|then|and|morning|afternoon|evening|instead)$/.test(
+          norm(next),
+        )
+      ))
+  )
+    return undefined;
+  const isNo = norm(words[cue]!) === "no";
+  if (!isNo) return matched ? { from, to, isNo } : undefined;
+  const old = bareCase(words[from]!);
+  const replacement = bareCase(words[to]!);
+  const replaces =
+    words[cue]!.endsWith(",") &&
+    words[cue - 1]!.endsWith(",") &&
+    !words[last]!.endsWith(",") &&
+    !(from === 1 && PREPOSITION.test(words[0]!)) &&
+    (to > end || sameValueKind(old, replacement) || (NAME.test(old) && NAME.test(replacement))) &&
+    !hasOtherAnswer(words, cue);
+  return replaces ? { from, to, isNo } : undefined;
+}
+
+function negatedWords(words: ReadonlyArray<string>): boolean[] {
+  let negated = false;
+  return words.map((word) => {
+    const before = negated;
+    negated = !endsTerminal(word) && (negated || isNegation(apostrophe(word)));
+    return before;
+  });
+}
+
+const opensOrHoldsQuote = (word: string) => containsAny(word, '"“”`') || startsWithAny(word, "'‘");
+
 function repeatedMask(
   words: ReadonlyArray<string>,
   actions: ReadonlyArray<Action>,
@@ -444,8 +557,6 @@ export function enforce(
     let correctingNo: number | undefined;
     const value = kind === "correction" ? correctedValue(words, states, start, end) : undefined;
     const cueEnd = end;
-    // Quoted text can be a literal to keep, so only the tagger edits a line with quotes.
-    // "Don't use 3.10, sorry, use 3.11" must not become "Don't use 3.11".
     if (
       value &&
       !(quoted ??= words.some(opensOrHoldsQuote)) &&
@@ -496,7 +607,6 @@ export function enforce(
             spanPaired &&
             states[i]! >= CORRECTION_START &&
             (i === correctingNo ||
-              // The label repeated after the cue survives before the value.
               i >= cueEnd ||
               pairedReplacementAllows(words, start, end, i, terms) ||
               (cueEnd < end && pairedReplacementAllows(words, start, cueEnd, i, terms)))

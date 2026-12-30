@@ -231,7 +231,6 @@ export const dispatchCommand = Effect.fn("ThreadMessageIntake.dispatchCommand")(
     }),
     (claimed, exit) => {
       if (!Exit.hasInterrupts(exit) || claimed.claimedPaths.length === 0) return Effect.void;
-      // The stored message decides, not the receipt: a failed read must keep the files.
       return Effect.gen(function* () {
         const messageId =
           command.type === "message.dispatch"

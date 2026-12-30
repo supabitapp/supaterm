@@ -130,7 +130,6 @@ final class SupatermTunnelWebView: ExpoView, WKNavigationDelegate {
     guard let environmentId else { return reloadPage() }
     SupatermEnvironmentProxy.forEnvironment(environmentId).ensureListening { [weak self] port in
       guard let self else { return }
-      // A failed listener start may have given up the initial attachment callback.
       if self.webView == nil {
         self.proxyPort = port
         self.attachWebView()
@@ -259,7 +258,6 @@ private final class SupatermEnvironmentProxy {
 
   static func forEnvironment(_ environmentId: String) -> SupatermEnvironmentProxy {
     if let proxy = proxies[environmentId] { return proxy }
-    // iOS can drop the listening socket during suspension while NWListener still reports ready.
     foregroundObserver = foregroundObserver ?? NotificationCenter.default.addObserver(
       forName: UIApplication.willEnterForegroundNotification, object: nil, queue: .main
     ) { _ in
@@ -324,10 +322,7 @@ private final class SupatermEnvironmentProxy {
       onFailed: { [weak self, weak listener] in
         guard let self, let listener, self.listener === listener else { return }
         if self.waiting.isEmpty { return self.ensureListening { _ in } }
-        // Startup failed before it was ready: try again shortly, then give the waiters up so
-        // a later reload starts over instead of queueing behind a listener that never came.
         guard attempt < 4 else {
-          // The listener still owns connections accepted before the rebind.
           self.waiting = []
           return
         }

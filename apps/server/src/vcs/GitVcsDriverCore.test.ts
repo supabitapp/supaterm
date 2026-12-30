@@ -12349,7 +12349,6 @@ it.layer(layerTest)("GitVcsDriver core integration", (it) => {
         yield* git(cwd, ["commit", "-m", "add submodule"]);
         const localHead = yield* git(cwd, ["rev-parse", "HEAD"]);
 
-        // The remote moves the submodule to a commit its repository does not have.
         yield* git(cwd, ["update-index", "--cacheinfo", `160000,${localHead},shared`]);
         yield* git(cwd, ["commit", "-m", "move submodule"]);
         const remoteHead = yield* git(cwd, ["rev-parse", "HEAD"]);

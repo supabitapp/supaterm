@@ -189,7 +189,6 @@ it("cancels dictation once on a held Escape and keeps the annotation open", () =
       );
     }
   };
-  // Dictation only accepts trusted events, which a script cannot dispatch.
   const pressEscape = (init: KeyboardEventInit) => {
     const event = new KeyboardEvent("keydown", { key: "Escape", ...init });
     onKeyDown.call(

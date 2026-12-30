@@ -2,7 +2,6 @@ import { EMPTY_LINK_DRAFT, type LinkDraft } from "@supaterm/client-runtime/link-
 import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
 import * as Atom from "effect/reactivity/Atom";
 
-/** The link form of each environment, kept while the app runs so going back loses nothing. */
 export const linkDraftAtom = Atom.family((environmentId: EnvironmentId) =>
   Atom.make<LinkDraft>(EMPTY_LINK_DRAFT).pipe(
     Atom.keepAlive,

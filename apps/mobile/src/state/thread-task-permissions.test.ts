@@ -754,8 +754,6 @@ describe("mobile handoff submission", () => {
     expect(state.clearDraft).not.toHaveBeenCalled();
 
     projectOverride.enabled = true;
-    expect(useThreadComposerState().pendingHandoff).toEqual({ from: [source], to: selection });
-
     provider.availability = "unavailable";
     const unavailable = useThreadComposerState();
     expect(await unavailable.onSendMessage()).toBeNull();

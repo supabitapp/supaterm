@@ -10,8 +10,6 @@ export {
   type TurnFoldReplyEntry,
 } from "@supaterm/shared/turnFoldReplies";
 
-/** Match wakes to the launching run first. A visible answer starts a new fold for the next
- * wake, and subsequent brief updates belong to that fold until another answer. */
 export function wakeFoldTargets<Entry>(
   groups: ReadonlyMap<
     RunId,

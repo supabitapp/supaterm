@@ -238,7 +238,6 @@ internal class ReviewDiffCanvasDrawing(context: Context) {
     )
   }
 
-  /** The paints drawCode uses, indexed by a token's bold and italic bits. */
   private fun codePaints(style: DiffStyle): List<Paint> = List(4) {
     configureCodePaint(theme.text, it, style)
     TextPaint(textPaint)

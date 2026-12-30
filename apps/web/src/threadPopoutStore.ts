@@ -106,14 +106,12 @@ export function focusedThreadPopout(): ThreadPopout | undefined {
 let inputWindow: Window | null = typeof window === "undefined" ? null : window;
 const inputWindowListeners = new Set<() => void>();
 
-/** Records presses and keys in a window; a thread pop-out's must be tracked as well as this page's. */
 function trackInputWindow(view: Window): void {
   const record = () => {
     if (inputWindow === view) return;
     inputWindow = view;
     for (const listener of inputWindowListeners) listener();
   };
-  // Assistive technology can click or open a menu without a press or key before it.
   for (const type of ["pointerdown", "keydown", "click", "contextmenu"]) {
     view.addEventListener(type, record, { capture: true });
   }
@@ -121,17 +119,11 @@ function trackInputWindow(view: Window): void {
 
 if (typeof window !== "undefined") trackInputWindow(window);
 
-/** Runs `listener` when the user presses or types in another window than the last time. */
 export function onInputWindowChange(listener: () => void): () => void {
   inputWindowListeners.add(listener);
   return () => inputWindowListeners.delete(listener);
 }
 
-/**
- * The pop-out the user last pressed or typed in, if that was not the main window. On macOS a
- * right-click in an inactive window leaves the keyboard in the active one, so focus can name a
- * window the user did not click.
- */
 export function lastInputThreadPopout(): ThreadPopout | undefined {
   return useThreadPopoutStore.getState().popouts.find((popout) => popout.window === inputWindow);
 }
@@ -315,6 +307,7 @@ export async function openThreadPopout(
     child.document.close();
     makeNodesWithThisDocument(child.document);
     trackPenPresses(child.document);
+    trackInputWindow(child);
     stopMirroringDocument = mirrorDocumentStyles(child.document);
     stopTrackingWindowButtons = trackWindowButtons(child.document, name);
     // A window closed while it gets ready never reports its styles as loaded.

@@ -1345,14 +1345,16 @@ function groupTimelineEntriesByTurn(
           isMonitorWake(wake.projectedItem?.item)))
     ) {
       wakeTargetByRunId.set(wake.runId, previousKey);
-      wakeEntryIds.add(entry.id);
-      const item = wake.projectedItem?.item;
-      if (
-        item?.type === "notification" &&
-        item.outcome === "completed" &&
-        item.source.kind === "delegated_task"
-      ) {
-        completedWakeIds.add(entry.id);
+      if (foldTargets?.get(wake.runId) !== wake.runId) {
+        wakeEntryIds.add(entry.id);
+        const item = wake.projectedItem?.item;
+        if (
+          item?.type === "notification" &&
+          item.outcome === "completed" &&
+          item.source.kind === "delegated_task"
+        ) {
+          completedWakeIds.add(entry.id);
+        }
       }
     }
     if (timelineEntryStartsResponse(entry) && !wakeEntryIds.has(entry.id)) {
@@ -1552,7 +1554,7 @@ function deriveTurnFolds(input: {
       }
     }
   }
-  const { groupsByRunId, runlessKey } = input.turnGroups;
+  const { groupsByRunId, runlessKey, completedWakeIds } = input.turnGroups;
 
   const foldsByAnchorEntryId = new Map<string, TurnFold>();
   for (const [runId, group] of groupsByRunId) {
@@ -2007,7 +2009,7 @@ function timelineRowEntries(
     input.latestRun ?? null,
     activeVisualResponseRunIds,
   );
-  const foldRetainedIds = deriveFoldRetainedAssistantEntryIds(
+  const replies = deriveFoldReplies(
     input.timelineEntries,
     separateWakeRunIds,
     retainedReplyIds,
@@ -2036,7 +2038,7 @@ function timelineRowEntries(
           (index < answeringFrom ||
             entry.attempt?.status === "superseded" ||
             (!message.streaming && index < lastSteerIndex))) ||
-        ((terminalIds.has(message.id) || foldRetainedIds.has(entry.id)) &&
+        ((terminalIds.has(message.id) || replies.retained.has(entry.id)) &&
           index < answeringFrom &&
           (answeringRunId === null || message.runId !== answeringRunId))
       );
@@ -2053,7 +2055,7 @@ function timelineRowEntries(
   return {
     entries: shown,
     retainedReplyIds,
-    foldRetainedIds,
+    replies,
     unsettledRunId,
     activeVisualResponseRunIds,
     separateWakeRunIds,
@@ -2076,7 +2078,7 @@ function deriveTimelineTurnFolds(
   if (input.toolCallVisibility === "zen") return new Map<string, TurnFold>();
   const {
     entries: timelineEntries,
-    foldRetainedIds,
+    replies,
     activeVisualResponseRunIds,
     separateWakeRunIds,
   } = timelineRowEntries(input);
@@ -2088,13 +2090,14 @@ function deriveTimelineTurnFolds(
       separateWakeRunIds,
       undefined,
       input.foldBackgroundUpdates,
+      replies.foldTargets,
     ),
     terminalAssistantMessageIds: deriveTerminalAssistantMessageIds(timelineEntries),
     latestRun: input.latestRun ?? null,
     unfoldedRunIds: activeVisualResponseRunIds,
     runlessWorkActive: input.isWorking && input.runlessWorkActive === true,
     liveSubagentEntryIds: liveSubagentCardEntryIds(timelineEntries),
-    retainedAssistantReplyEntryIds: foldRetainedIds,
+    replies,
     resolve: m,
   });
 }
@@ -2153,7 +2156,7 @@ export function deriveMessagesTimelineRows(
   const {
     entries: timelineEntries,
     retainedReplyIds: retainedAssistantReplyIds,
-    foldRetainedIds,
+    replies,
     unsettledRunId,
     activeVisualResponseRunIds,
     separateWakeRunIds,
@@ -2207,9 +2210,10 @@ export function deriveMessagesTimelineRows(
         separateWakeRunIds,
         undefined,
         input.foldBackgroundUpdates,
+        replies.foldTargets,
       );
   const foldsByAnchorEntryId =
-    turnGroups === null || replies === null
+    turnGroups === null
       ? new Map<string, TurnFold>()
       : deriveTurnFolds({
           foldBackgroundUpdates: input.foldBackgroundUpdates === true,
@@ -2221,7 +2225,7 @@ export function deriveMessagesTimelineRows(
           unfoldedRunIds: activeVisualResponseRunIds,
           runlessWorkActive,
           liveSubagentEntryIds,
-          retainedAssistantReplyEntryIds: foldRetainedIds,
+          replies,
           resolve,
         });
   const standaloneTrailingWorkEntryIds =

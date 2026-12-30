@@ -37,7 +37,6 @@ function Combobox<Value, Multiple extends boolean | undefined = false>(
   );
 }
 
-// Base UI's list navigation otherwise intercepts modified Arrow/Home/End keys.
 const MODIFIED_NAV_KEYS = new Set(["ArrowUp", "ArrowDown", "Home", "End"]);
 export function preventBaseUIModifiedNavKey(
   event: React.KeyboardEvent<HTMLInputElement> & { preventBaseUIHandler: () => void },

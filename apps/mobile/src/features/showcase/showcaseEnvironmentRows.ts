@@ -6,7 +6,7 @@ const SHOWCASE_LOCAL_ENVIRONMENT_DISPLAY_URLS: Readonly<Record<string, string>> 
   "Helsinki VPS": "https://vps.supaterm.com/",
 };
 
-function showcaseEnvironmentDisplayUrl(label: string): string | undefined {
+export function showcaseEnvironmentDisplayUrl(label: string): string | undefined {
   return SHOWCASE_LOCAL_ENVIRONMENT_DISPLAY_URLS[label];
 }
 

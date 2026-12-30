@@ -484,7 +484,6 @@ it.effect("a turn that failed there reports the turn's error, not only its statu
     // The error comes with the status read: ending the step costs no extra call.
     assert.equal(there.calls.filter((call) => call.tool === "supaterm_thread_read").length, 1);
 
-    // regression: #69022 a refusal lost on the way back has the step send the prompt again
     const refusals = [];
     for (const latestRunId of ["turn-1", "turn-2"]) {
       const refusing = peer({
@@ -501,7 +500,6 @@ it.effect("a turn that failed there reports the turn's error, not only its statu
       );
       refusals.push(refused.refused);
     }
-    // A later turn's refusal says nothing about this one.
     assert.deepStrictEqual(refusals, [true, undefined]);
   }),
 );

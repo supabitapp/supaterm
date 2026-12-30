@@ -119,8 +119,7 @@ function PdfPage(props: {
       onSize(index, natural.height / natural.width);
       const viewport = page.getViewport({ scale: width / natural.width });
       const ratio = Math.min(
-        2,
-        canvas.current.ownerDocument.defaultView?.devicePixelRatio || 1,
+        pixelRatio,
         Math.sqrt((8 * 1024 * 1024) / (viewport.width * viewport.height)),
       );
       // Resizing a canvas blanks it, so the page paints off screen and replaces the old one whole.

@@ -1,7 +1,10 @@
 import { resolveTerminalPalette } from "@supaterm/client-runtime/terminal-palette";
 import { ANSI_SLOTS } from "@supaterm/contracts/terminalPalette";
-import { BUILT_IN_THEMES, STANDARD_TERMINAL } from "@supaterm/shared/themePalettes";
-import type { ThemeDefinition } from "@supaterm/shared/themePalettes";
+import {
+  BUILT_IN_THEMES,
+  STANDARD_TERMINAL,
+  type ThemeDefinition,
+} from "@supaterm/shared/themePalettes";
 import {
   flattenThemeColor,
   getMobileThemeColors,
@@ -29,8 +32,7 @@ export function getMobileTerminalTheme(
 ): TerminalTheme {
   const paletteId = themeId === "material-you" ? "supaterm" : themeId;
   const palette = getMobileThemeColors(paletteId, scheme, customThemes);
-  const colors = getMobileThemeVariables(paletteId, scheme, customThemes);
-  // The native terminals only read opaque hex, and an added theme can have translucent colors.
+  const colors = getMobileThemeVariables(paletteId, scheme, null, customThemes);
   const background = flattenThemeColor(
     themeColorToNativeColor(palette.terminalBackground),
     themeColorToNativeColor(palette.canvas),

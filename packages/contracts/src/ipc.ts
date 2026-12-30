@@ -1054,6 +1054,12 @@ export interface DesktopBridge {
   restartAudioService?: () => Promise<boolean>;
   setNotificationBadge: (badge: { count: number; image: string | null }) => Promise<void>;
   onNotificationBadgeClear: (listener: () => void) => () => void;
+  threadNotifications?: {
+    show: (notification: DesktopThreadNotification) => Promise<boolean>;
+    close: (id: string) => Promise<void>;
+    setReady: (ready: boolean) => Promise<void>;
+    onEvent: (listener: (event: DesktopThreadNotificationEvent) => void) => () => void;
+  };
   onTrackpadScrollBegin: (listener: () => void) => () => void;
   onTrackpadScrollEnd: (listener: () => void) => () => void;
   /** Chromium can hold a `localStorage` write in memory for up to a minute; this commits it to disk. */

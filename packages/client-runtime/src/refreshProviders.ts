@@ -7,10 +7,6 @@ import {
   isAtomCommandInterrupted,
 } from "./state/runtime.ts";
 
-/**
- * Checks every provider again on these machines, with its models and secrets. Resolves what went
- * wrong, a line for each machine, or null.
- */
 export async function refreshProvidersOn(
   environments: ReadonlyArray<{ readonly environmentId: EnvironmentId; readonly label: string }>,
   refresh: (target: {

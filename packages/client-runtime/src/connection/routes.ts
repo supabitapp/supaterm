@@ -738,6 +738,19 @@ export function isLearned(route: ConnectionRoute): boolean {
   return profile?._tag === "BearerConnectionProfile" && profile.learned === true;
 }
 
+export const typedAddressRoute = (entry: ConnectionCatalogEntry): ConnectionRoute | undefined =>
+  connectionRoutes(entry).find(
+    (route) =>
+      route.target._tag === "BearerConnectionTarget" &&
+      !isLearned(route) &&
+      connectionRouteKind(route) !== "relay",
+  );
+
+export function canEditRouteAddress(entry: ConnectionCatalogEntry, routeId: string): boolean {
+  const typed = typedAddressRoute(entry);
+  return typed !== undefined && connectionRouteId(typed.target) === routeId;
+}
+
 export function routesAfterRemoving(
   routes: ReadonlyArray<ConnectionRoute>,
   removedId: string,

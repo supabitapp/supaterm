@@ -65,14 +65,12 @@ export function jsonStringBytes(value: string): number {
     : 2 + Buffer.byteLength(value);
 }
 
-/** Sizes `text`, measuring only what its source has gained since it was last sized. */
 function appendedJsonStringBytes(source: StreamingTextSource, text: string): number {
   const start = source.sizedLength;
   if (text.length < start) return jsonStringBytes(text);
   if (text.length > start) {
     const before = start === 0 ? 0 : text.charCodeAt(start - 1);
     const after = text.charCodeAt(start);
-    // Sized apart, the halves of a surrogate pair count six bytes each; the pair takes four.
     const splitPair = before >= 0xd800 && before <= 0xdbff && after >= 0xdc00 && after <= 0xdfff;
     source.sizedBytes += jsonStringBytes(text.slice(start)) - 2 - (splitPair ? 8 : 0);
     source.sizedLength = text.length;
@@ -144,16 +142,12 @@ export function estimateJsonBytes(value: unknown, depth = 0, cacheNested = false
         }
         if (!first) total += 1;
         first = false;
-        const source =
-          typeof entry === "string" && (key === "text" || key === "markdown")
-            ? streamingTextSource(value)
-            : undefined;
+        total += jsonStringBytes(key) + 1;
+        const source = key === "text" ? streamingTextSource(value) : undefined;
         total +=
-          jsonStringBytes(key) +
-          1 +
-          (source === undefined
-            ? estimateJsonBytes(entry, depth + 1, cacheNested)
-            : appendedJsonStringBytes(source, entry as string));
+          source !== undefined && typeof entry === "string"
+            ? appendedJsonStringBytes(source, entry)
+            : estimateJsonBytes(entry, depth + 1, cacheNested);
       }
       if (shouldCache) serializedSizes.set(value, total);
       return total;

@@ -14,7 +14,7 @@ import {
 } from "@supaterm/client-runtime/provider-models";
 import * as Haptics from "expo-haptics";
 import { useGT, useMessages } from "gt-react-native";
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   Animated,
   Pressable,
@@ -31,7 +31,6 @@ import { ListActionRow } from "../../components/ui/ListActionRow";
 import { LIST_SECTION_RADIUS } from "../../components/ui/ListSection";
 import { useBarOverlap, useSearchListBottomInset } from "../../components/ui/useBarInset";
 import { cn } from "../../lib/cn";
-import { useStableCallback } from "../../lib/useStableCallback";
 import { deriveTwoLineRowHeight } from "../../lib/layout";
 import { NativeScrollView } from "../../native/NativeScrollViewMarker";
 import { useAppearancePreferences } from "./appearance/AppearancePreferencesProvider";
@@ -316,58 +315,6 @@ export function ProviderModelList(props: {
         )}
       </View>
     </SettingsScreen>
-  );
-}
-
-/** A row that holding lifts. Until then a finger that moves scrolls the list. */
-function DragRow(props: {
-  readonly enabled: boolean;
-  readonly height: number;
-  readonly shift: number;
-  readonly dragging: boolean;
-  readonly lifted: boolean;
-  readonly onStart: (view: ViewInstance, translation: number) => void;
-  readonly onMove: (translation: number) => void;
-  readonly onEnd: (translation: number, cancelled: boolean) => void;
-  readonly children: ReactNode;
-}) {
-  const { shift, dragging, lifted } = props;
-  const view = useRef<ViewInstance | null>(null);
-  const onStart = useStableCallback((translation: number) => {
-    if (view.current !== null) props.onStart(view.current, translation);
-  });
-  const onMove = useStableCallback((translation: number) => props.onMove(translation));
-  const onEnd = useStableCallback((translation: number, cancelled: boolean) =>
-    props.onEnd(translation, cancelled),
-  );
-  // Built once, as a gesture replaced in the middle of a drag could lose it.
-  const [gestures] = useState(() => {
-    const pan = () =>
-      Gesture.Pan()
-        .activateAfterLongPress(HOLD_MS)
-        .shouldCancelWhenOutside(false)
-        .runOnJS(true)
-        .onStart((event) => onStart(event.translationY))
-        .onUpdate((event) => onMove(event.translationY))
-        .onFinalize((event, success) => onEnd(event.translationY, !success));
-    return { on: pan(), off: pan().enabled(false) };
-  });
-  const style = useAnimatedStyle(() => ({
-    transform: [
-      {
-        translateY: dragging
-          ? withTiming(shift, { duration: 160, reduceMotion: ReduceMotion.System })
-          : shift,
-      },
-    ],
-    opacity: lifted ? 0 : 1,
-  }));
-  return (
-    <GestureDetector gesture={props.enabled ? gestures.on : gestures.off}>
-      <Reanimated.View ref={view} collapsable={false} style={[{ height: props.height }, style]}>
-        <View className="mx-5 flex-1">{props.children}</View>
-      </Reanimated.View>
-    </GestureDetector>
   );
 }
 

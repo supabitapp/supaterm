@@ -17,9 +17,9 @@ import { Keyboard, Pressable, View } from "react-native";
 import { ScopedTheme, ScopedVariables } from "uniwind";
 
 import { SymbolView } from "../../../../components/ui/AppSymbol";
-import { AppText as Text } from "../../../../components/ui/AppText";
 import { ColorRow } from "../../../../components/ui/ColorRow";
 import * as Dialog from "../../../../components/ui/Dialog";
+import { ListRowLayout } from "../../../../components/ui/ListRowLayout";
 import { ListInputRow } from "../../../../components/ui/ListInputRow";
 import { ListSection } from "../../../../components/ui/ListSection";
 import { ListToggleRow } from "../../../../components/ui/ListToggleRow";
@@ -82,8 +82,7 @@ export function CustomThemeMenu(props: {
   );
 }
 
-/** The last tile of the theme grid; its menu creates a theme or reads one. */
-export function AddThemeCard(props: { readonly disabled: boolean; readonly onCreate: () => void }) {
+export function AddThemeRow(props: { readonly disabled: boolean; readonly onCreate: () => void }) {
   const gt = useGT();
   const m = useMessages();
   const { customThemes, saveCustomTheme } = useAppearancePreferences();
@@ -138,13 +137,13 @@ export function AddThemeCard(props: { readonly disabled: boolean; readonly onCre
 
   return (
     <Menu
-      style={{ minWidth: 144, flexGrow: 1, flexBasis: "47%" }}
       actions={[
         { id: "create", title: gt`Create theme` },
         { id: "file", title: gt`Choose file` },
         { id: "clipboard", title: gt`Paste JSON` },
       ]}
       onPressAction={({ nativeEvent }) => {
+        if (props.disabled) return;
         if (nativeEvent.event === "create") props.onCreate();
         else void addFrom(nativeEvent.event === "file" ? "file" : "clipboard");
       }}
@@ -152,23 +151,14 @@ export function AddThemeCard(props: { readonly disabled: boolean; readonly onCre
       <Pressable
         accessibilityRole="button"
         disabled={props.disabled}
-        className="min-h-16 flex-1 flex-row items-center justify-center gap-2 rounded-[24px] border border-border bg-grouped-card px-2 py-4 active:bg-subtle"
+        className="bg-grouped-card active:bg-subtle"
       >
-        <SymbolView
-          name="plus"
-          size={24}
-          tintColorClassName="accent-icon-muted"
-          type="monochrome"
-        />
-        <Text className="text-lg font-supaterm-medium" numberOfLines={1}>
-          {gt`Add theme`}
-        </Text>
+        <ListRowLayout icon="plus" label={gt`Add theme`} disabled={props.disabled} />
       </Pressable>
     </Menu>
   );
 }
 
-/** Creates a theme, or changes one: two colors that shape the rest, or every color. */
 export function ThemeEditorSheet(props: {
   readonly theme: ThemeDefinition | null;
   readonly onClose: () => void;
@@ -187,7 +177,6 @@ export function ThemeEditorSheet(props: {
   const [saving, setSaving] = useState(false);
   const [open, setOpen] = useState(true);
   const scroll = useRef<SheetFormHandle | null>(null);
-  // While it saves, the new theme is already in the list and would clash with its own draft.
   const problem = attempted && !saving ? themeDraftProblem(draft, customThemes) : null;
 
   const save = async () => {
@@ -230,7 +219,6 @@ export function ThemeEditorSheet(props: {
       open={open}
       onClose={props.onClose}
       onCloseRequest={askToClose}
-      // Discarding would not stop a save that has started.
       dismissDisabled={saving}
       confirm={{ label: gt`Save`, onPress: () => void save() }}
     >
@@ -279,7 +267,6 @@ export function ThemeEditorSheet(props: {
         {themeDraftSections(draft, appearance).map((section, index) => (
           <ListSection
             key={index === 0 ? "colors" : section.id}
-            // Always titled, so the first rows stay in place as the other colors come and go.
             title={section.title === null ? gt`Colors` : m(section.title)}
             separated
             problem={

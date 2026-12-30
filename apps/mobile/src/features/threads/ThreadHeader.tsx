@@ -1,5 +1,6 @@
 import type { EnvironmentThreadShell } from "@supaterm/client-runtime/state/shell";
 import { AuthOrchestrationOperateScope } from "@supaterm/contracts/auth";
+import { EnvironmentId, ThreadId } from "@supaterm/contracts/baseSchemas";
 import type { ThreadPinnedMessage } from "@supaterm/contracts/orchestrationV2";
 import { useState } from "react";
 import { useIsFocused } from "@react-navigation/native";
@@ -54,6 +55,13 @@ export function ThreadHeader(props: {
   const { panes } = useWorkspacePaneState();
   const gitMenu = useThreadGitMenuDefinition(props.gitControls);
   const terminalMenu = threadTerminalMenu(props.gitControls, m);
+  const serversMenu = useThreadServersMenu(
+    {
+      environmentId: EnvironmentId.make(props.gitControls.environmentId),
+      threadId: ThreadId.make(props.gitControls.threadId),
+    },
+    terminalMenu !== null,
+  );
   const environmentId = props.thread?.environmentId ?? null;
   const serverConfig = useEnvironmentServerConfig(environmentId);
   const denied = useEnvironmentScopeDenied(environmentId, AuthOrchestrationOperateScope);
@@ -171,9 +179,14 @@ export function ThreadHeader(props: {
       ? { environmentId: props.thread.environmentId, threadId: props.thread.id }
       : null,
   );
-  const menus = [pinsMenu, artifactsMenu, gitMenu, terminalMenu].filter(
-    (menu): menu is AppBarMenu => menu !== null,
-  );
+  const menus = [
+    pinsMenu,
+    artifactsMenu,
+    gitMenu,
+    terminalMenu && serversMenu
+      ? { ...terminalMenu, items: [...terminalMenu.items, serversMenu] }
+      : terminalMenu,
+  ].filter((menu): menu is AppBarMenu => menu !== null);
 
   if (quickAction && (actions.length || menus.length)) {
     quickMenus.push({

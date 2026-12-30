@@ -230,8 +230,6 @@ final class VTTerminalViewport: UIView {
     cellSize = CGSize(
       width: ceil(("M" as NSString).size(withAttributes: [.font: font]).width * scale) / scale,
       height: ceil(font.lineHeight * scale) / scale)
-    // No system font covers Nerd Font icons in the Private Use Area; the bundled Meslo does. Its
-    // advance is scaled to the cell so Powerline separators meet the next cell without a seam.
     symbolFont = UIFont(name: "MesloLGS-NF-Regular", size: font.pointSize).map {
       $0.withSize(font.pointSize * cellSize.width / ("M" as NSString).size(withAttributes: [.font: $0]).width)
     }
@@ -496,7 +494,6 @@ final class VTTerminalViewport: UIView {
     if let symbolFont, let scalar = text.unicodeScalars.first, scalar.properties.generalCategory == .privateUse,
       !Self.covers(styledFonts[index], scalar), Self.covers(symbolFont, scalar) {
       attributes[.font] = symbolFont
-      // Like a primary-font glyph, an icon may overhang its neighbors; only the row clips it.
       return Glyph(
         text: text, rect: rect.insetBy(dx: -rect.width, dy: 0),
         origin: CGPoint(x: origin.x, y: origin.y + (cellSize.height - symbolFont.lineHeight) / 2),

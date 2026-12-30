@@ -66,7 +66,6 @@
   "apps/mobile/src/features/pull-requests/usePullRequestList.test.tsx",
   "apps/mobile/src/features/review/nativeReviewDiffAdapter.test.ts",
   "apps/mobile/src/features/review/reviewFileVisibility.test.tsx",
-  "apps/mobile/src/features/settings/EnvironmentRoutesSection.test.tsx",
   "apps/mobile/src/features/settings/SettingsRouteScreen.test.tsx",
   "apps/mobile/src/features/settings/SettingsScheduledTasksRouteScreen.test.tsx",
   "apps/mobile/src/features/settings/SettingsServerControlsRouteScreen.test.tsx",

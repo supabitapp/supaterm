@@ -268,6 +268,14 @@ const SETTINGS_SEARCH_TERMS = {
     msg({ context: "settings search keyword" })`fast worktree checkout`,
     msg({ context: "settings search keyword" })`clone cache`,
   ],
+  SettingsDiffs: [
+    msg({ context: "settings search keyword" })`diffs`,
+    msg({ context: "settings search keyword" })`whitespace`,
+    msg({ context: "settings search keyword" })`collapse files`,
+    msg({ context: "settings search keyword" })`colorblind`,
+    msg({ context: "settings search keyword" })`review`,
+    msg("Diff colors"),
+  ],
   SettingsEnvironmentMaintenance: [
     msg({ context: "settings search keyword" })`updates`,
     msg({ context: "settings search keyword" })`provider updates`,

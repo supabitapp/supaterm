@@ -350,14 +350,12 @@ function rawEntryFields(entry: unknown): NonNullable<KeybindingsInvalidEntryIssu
   };
 }
 
-// Schema errors list every valid command, so name the bad field instead.
 function invalidEntryIssue(index: number, raw: unknown): KeybindingsInvalidEntryIssue {
   const entry = rawEntryFields(raw);
   const issue = { kind: "keybindings.invalid-entry", index, entry } as const;
   if (entry.key === undefined || entry.command === undefined) {
     return { ...issue, message: "A keybinding needs a key and a command." };
   }
-  // Before the command: `entry` leaves this `when` out, and clients must know it is incomplete.
   if (Predicate.hasProperty(raw, "when") && entry.when === undefined) {
     return {
       ...issue,
@@ -545,9 +543,10 @@ const make = Effect.gen(function* () {
 
     const keybindings: KeybindingRule[] = [];
     const issues: ServerConfigIssue[] = [];
-    for (const [index, entry] of decodedEntries.value.entries()) {
-      const decodedRule = decodeKeybindingRuleExit(renameSavedCommand(entry));
-      if (decodedRule._tag === "Failure") {
+    for (const [index, raw] of decodedEntries.value.entries()) {
+      const entry = renameSavedCommand(raw);
+      const rule = decodeSavedRule(entry);
+      if (rule === null) {
         const issue = invalidEntryIssue(index, entry);
         issues.push(issue);
         yield* Effect.logWarning("ignoring invalid keybinding entry", {
@@ -558,20 +557,7 @@ const make = Effect.gen(function* () {
         });
         continue;
       }
-
-      const resolvedRule = decodeResolvedKeybindingFromConfigExit(decodedRule.value);
-      if (resolvedRule._tag === "Failure") {
-        const issue = invalidEntryIssue(index, entry);
-        issues.push(issue);
-        yield* Effect.logWarning("ignoring invalid keybinding entry", {
-          path: keybindingsConfigPath,
-          index,
-          entry,
-          error: issue.message,
-        });
-        continue;
-      }
-      keybindings.push(decodedRule.value);
+      keybindings.push(rule);
     }
 
     return { keybindings, issues, entries: decodedEntries.value };
@@ -977,16 +963,7 @@ const make = Effect.gen(function* () {
       upsertSemaphore.withPermits(1)(
         Effect.gen(function* () {
           const customConfig = yield* loadWritableCustomKeybindingsConfig();
-          const target = decodeKeybindingRuleExit({
-            key: input.key,
-            command: input.command,
-            when: input.when,
-          });
-          const validTarget =
-            target._tag === "Success" &&
-            decodeResolvedKeybindingFromConfigExit(target.value)._tag === "Success"
-              ? target.value
-              : null;
+          const validTarget = decodeSavedRule(input);
           const nextConfig = customConfig.filter(({ value, rule }) => {
             if (validTarget) return !rule || !isSameKeybindingRule(rule, validTarget);
             if (rule) return true;

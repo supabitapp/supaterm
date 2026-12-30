@@ -109,7 +109,7 @@ function resolveSecondaryAction(input: {
   readonly secondaryAction: ThreadSwipeAction | null | undefined;
   readonly threadTitle: string;
   readonly resolve: MessageResolver;
-}): ThreadSwipeSecondaryAction | null {
+}): ThreadSwipeAction | null {
   if (input.secondaryAction === null) return null;
   if (input.secondaryAction === undefined) {
     return {
@@ -120,17 +120,14 @@ function resolveSecondaryAction(input: {
       onPress: input.onDelete,
     };
   }
-  return { ...input.secondaryAction, tone: "secondary" };
+  return input.secondaryAction;
 }
 
-function closeOnPress(
-  action: ThreadSwipeSecondaryAction | null,
-  close: () => void,
-): ThreadSwipeSecondaryAction | null {
-  if (action === null) return null;
+function closeOnPress(action: ThreadSwipeAction, close: () => void): ThreadSwipeSecondaryAction {
   const menu = action.menu;
   return {
     ...action,
+    tone: action.tone ?? "secondary",
     menu: menu && {
       ...menu,
       onPressAction: (event) => {
@@ -286,7 +283,6 @@ interface ThreadSwipeableProps {
   readonly threadKey: string;
   /** Omitted defaults to Delete; null removes it so gated Snooze cannot fall back to Delete. */
   readonly secondaryAction?: ThreadSwipeAction | null;
-  /** A third action, at the screen's edge, for what is asked about first. */
   readonly lastAction?: ThreadSwipeAction;
   readonly resetKey?: string;
   readonly dormant?: boolean;
@@ -569,9 +565,13 @@ function ThreadSwipeableRow(props: ThreadSwipeableProps) {
           close();
           secondary.onPress();
         }
+        if (nativeEvent.actionName === "swipeLast" && lastAction) {
+          close();
+          lastAction.onPress();
+        }
       },
     }),
-    [close, commitPrimaryAction, primaryAction.accessibilityLabel, secondary],
+    [close, commitPrimaryAction, lastAction, primaryAction.accessibilityLabel, secondary],
   );
   const actionSlotStyle = useMemo(
     () => ({ width: actionsWidth, height: "100%" as const }),
@@ -600,7 +600,8 @@ function ThreadSwipeableRow(props: ThreadSwipeableProps) {
               fullSwipeThreshold={fullSwipeThreshold}
               onFullSwipeArmedChange={handleFullSwipeArmedChange}
               primaryAction={{ ...primaryAction, onPress: commitPrimaryAction }}
-              secondaryAction={closeOnPress(secondary, () => methods.close())}
+              secondaryAction={secondary && closeOnPress(secondary, () => methods.close())}
+              lastAction={lastAction && closeOnPress(lastAction, () => methods.close())}
               translation={translation}
             />
           </SwipeActionSlot>
@@ -925,7 +926,7 @@ function ThreadSwipeActions(props: {
   readonly primaryAction: ThreadSwipeAction;
   readonly rowHeight: number;
   readonly secondaryAction: ThreadSwipeSecondaryAction | null;
-  readonly lastAction?: ThreadSwipeAction;
+  readonly lastAction: ThreadSwipeSecondaryAction | undefined;
   readonly translation: SharedValue<number>;
 }) {
   const { fullSwipeThreshold, onFullSwipeArmedChange, secondaryAction, lastAction, translation } =
@@ -998,12 +999,13 @@ function ThreadSwipeActions(props: {
         <SwipeActionButton
           accessibilityLabel={lastAction.accessibilityLabel}
           actionsWidth={actionsWidth}
-          tone={lastAction.destructive === true ? "danger" : "secondary"}
+          tone={lastAction.tone}
           compact={props.compact}
           entryRange={[8, ACTION_ITEM_WIDTH * 0.72]}
           fullSwipeThreshold={props.fullSwipeThreshold}
           icon={lastAction.icon}
           label={lastAction.label}
+          menu={lastAction.menu}
           onPress={lastAction.onPress}
           rowHeight={props.rowHeight}
           slidesUnderStretch

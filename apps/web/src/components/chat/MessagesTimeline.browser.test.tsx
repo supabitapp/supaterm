@@ -3115,6 +3115,7 @@ it("keeps the selected minimap turn on assistive activation without pointer coor
   await using _screen = await render(
     <div style={{ position: "relative", height: "240px", width: "200px" }}>
       <TimelineMinimap
+        environmentId={ENVIRONMENT_ID}
         gutter={56}
         position={position}
         items={items}
@@ -3160,6 +3161,7 @@ it("restores timeline minimap interactivity after mouse release in a thread pop-
         <PortalContainerContext value={popoutWindow.document.body}>
           <div style={{ position: "relative", height: "240px", width: "200px" }}>
             <TimelineMinimap
+              environmentId={ENVIRONMENT_ID}
               gutter={56}
               position={createTimelineMinimapPosition()}
               items={items}

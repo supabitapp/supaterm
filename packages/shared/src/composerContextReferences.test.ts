@@ -346,7 +346,6 @@ describe("provider projection", () => {
     expect(Array.from(projected.matchAll(SKILL_MENTION_PATTERN), (match) => match[2])).toEqual([
       "diagnose",
     ]);
-    // Codex accepts names SKILL_MENTION_PATTERN does not match.
     expect(projected).not.toContain("$_greet");
     expect(projected.replaceAll("\u2060", "")).toContain(`starts: ${text}`);
   });

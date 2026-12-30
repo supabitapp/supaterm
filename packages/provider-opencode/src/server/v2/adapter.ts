@@ -238,10 +238,6 @@ interface ActiveTurn {
   readonly takenSentMessages: Map<string, string | null>;
   heldEnd: (TurnTerminal & { readonly marker?: ExecutionMarker }) | undefined;
   awaitingStart: boolean;
-  /**
-   * Prefixes a subagent session's tool ids in native item ids: the model
-   * names tool calls, so a child's could repeat its parent's.
-   */
   readonly scope: string;
   usedSubagents: boolean;
 }
@@ -316,7 +312,6 @@ interface ThreadState {
   publishedBackgroundWork?: boolean;
   sessionScopedBackground?: boolean;
   readonly scriptJobs: Set<string>;
-  /** Work that died with the server, on the root thread until the agent is told. */
   readonly lostTasks: Array<OrchestrationV2PendingBackgroundTask>;
   /** Present until a resume inventory succeeds. Reports received meanwhile outrank a stale list. */
   pendingScriptDiscovery?: Set<string>;
@@ -2247,7 +2242,6 @@ export const make = Effect.fn("OpenCode2Adapter.make")(function* (instanceId: Pr
     const syncRoster = Effect.fnUntraced(function* (state: ThreadState) {
       const current = state.providerThread.pendingBackgroundTasks ?? [];
       const running = backgroundTasks(state);
-      // Leaving the roster ends the run's wait, so lost work stays listed until it is reported.
       const unreported =
         state.active === undefined
           ? state.lostTasks.filter(
@@ -3925,7 +3919,6 @@ export const make = Effect.fn("OpenCode2Adapter.make")(function* (instanceId: Pr
           if (tokens === undefined) return;
           turn.steps += 1;
           const { input, output, reasoning, cache } = tokens;
-          // A step without a model request reports zeros, which are not the context's size.
           if (input + output + reasoning + cache.read + cache.write === 0) return;
           turn.lastStep = tokens;
           turn.usage.input += tokens.input + tokens.cache.read + tokens.cache.write;
@@ -5115,7 +5108,6 @@ export const make = Effect.fn("OpenCode2Adapter.make")(function* (instanceId: Pr
           const child = call.child?.sessionId;
           return child === undefined || !(child in active);
         });
-        // A server that only dropped its stream still reports a finished subagent to the agent.
         if (serverExited) {
           state.lostTasks.unshift(
             ...roster.filter((task) => lost.some((call) => call.nativeId === task.taskId)),
@@ -5149,7 +5141,8 @@ export const make = Effect.fn("OpenCode2Adapter.make")(function* (instanceId: Pr
             }
             if (settlesLost) yield* settleLost(state, turn);
             if (ended?.outcome === "missing") {
-              return yield* finishTurn(state, turn, { status: "interrupted" }, "broken");
+              yield* finishTurn(state, turn, { status: "interrupted" }, "broken");
+              return yield* emitLost(state);
             }
             const terminal: TurnTerminal =
               ended?.outcome === "succeeded"

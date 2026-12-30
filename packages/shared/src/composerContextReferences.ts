@@ -472,7 +472,6 @@ export function formatComposerContextProviderPayload(record: KnownComposerContex
       if (record.diff.trim()) {
         const diff = record.diff.replace(/\n+$/, "");
         const quoted = separateSkillSigils(diff);
-        // Unexplained, agents report the joiner to the user as a defect in the file.
         const note =
           quoted === diff
             ? ""

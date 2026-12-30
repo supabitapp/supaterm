@@ -545,7 +545,6 @@ it.layer(layerBase)("OrchestratorMcpService activity", (it) => {
             lastErrorClass: "usage_limit",
             usageLimitResetAt: "2099-01-01T00:00:00.000Z",
           });
-          // A linked environment's workflow step decides by the code whether to try again.
           expect(failed.thread.lastErrorCode).toBeUndefined();
           const linked = yield* service.readThread(
             { ...makeScope(), thread: undefined },

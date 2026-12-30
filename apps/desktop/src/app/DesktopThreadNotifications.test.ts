@@ -27,7 +27,6 @@ const input: DesktopThreadNotification = {
 
 class NativeNotification extends NodeEvents.EventEmitter {
   closeCount = 0;
-  /** Windows creates toasts off the main thread, so "show" can come after a close request. */
   showLater = false;
   readonly options: Electron.NotificationConstructorOptions;
   constructor(options: Electron.NotificationConstructorOptions) {
@@ -43,7 +42,6 @@ class NativeNotification extends NodeEvents.EventEmitter {
   }
 }
 
-/** `initial` is an activation Windows delivers as soon as the app starts listening. */
 function setup(initial: Electron.ActivationArguments | null = null) {
   const notifications: NativeNotification[] = [];
   const native = {
@@ -163,7 +161,6 @@ it.effect(
           },
         });
         assert.strictEqual(native.mainActivations, 2);
-        // The renderer may raise a pop-out instead, so the main window stays as it is.
         yield* service.show({ ...input, id: "5b0c9c0e-3f2a-4d0e-9a55-0f2f6f7f3c11" });
         notifications[2]!.emit("click", {});
         assert.strictEqual(sent.length, 3);

@@ -12,7 +12,7 @@ Click the update button at the bottom of the sidebar (web or desktop) to update 
 - Choose **Later** on the desktop restart countdown to restart when ready.
 - A server installed with the `supaterm` command stays on its release channel. Run `supaterm update --channel nightly` on its host to switch it.
 
-On mobile, open **Settings → Providers**, choose the environments to update, and tap **Update all**. This updates providers only.
+On mobile, [update servers and providers separately](#mobile-updates).
 
 ## Switch between Stable and Nightly
 
@@ -50,7 +50,8 @@ Turn on **Automatically update provider CLIs** (**Automatic updates** on mobile)
 
 ## Mobile updates
 
-- Update connected environments and providers from **Settings → Environments** on mobile; **Check for updates** finds the latest release on that environment's channel. A provider's own page in **Settings → Providers** can also install a recommended version and copy the update command.
+- Open **Settings → Environments** to see which connected environments are behind. Choose **Update all** to update them together, or open one to update only that one.
+- In **Settings → Providers**, choose the environments to update and tap **Update all**. This skips environments you can only view and installations Supaterm can't update itself. The option is hidden while a project is selected. Open an individual provider to install a recommended version or copy the update command.
 - Update the mobile app through the App Store or Google Play. Background updates apply the next time you leave the app and keep drafts and queued messages.
 - When a newer store release has been out for about half a day and your device has not installed it, the thread list offers it. Tap **Update** to open the store, or swipe left or right to hide that release. You can still update from **Settings → About**.
 

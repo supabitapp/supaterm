@@ -139,7 +139,6 @@ export interface VcsCheckpointOps {
   readonly hasCheckpointRef: (
     input: Omit<VcsRestoreCheckpointInput, "fallbackToHead">,
   ) => Effect.Effect<boolean, VcsError>;
-  /** The folder's checkpoint refs whose full name starts with `prefix`, with their commit times. */
   readonly listCheckpointRefs: (input: {
     readonly cwd: string;
     readonly prefix: string;

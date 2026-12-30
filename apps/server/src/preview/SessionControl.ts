@@ -136,7 +136,6 @@ export class SessionControl {
     return this.agentId === null || this.agentId === agentId;
   }
 
-  /** `leavesPage` says the work navigates away, so it needs nothing from the page shown now. */
   agent<A>(agentId: string, run: () => Promise<A>, deadlineMs?: number, leavesPage = false) {
     if (!this.agentMayAct(agentId))
       return Promise.reject(

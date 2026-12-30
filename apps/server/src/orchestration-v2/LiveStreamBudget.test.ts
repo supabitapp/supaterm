@@ -85,14 +85,13 @@ describe("estimateSerializedBytes", () => {
     for (const value of values) {
       expect(estimateSerializedBytes(value)).toBe(Buffer.byteLength(JSON.stringify(value)));
     }
-    // Text sized as it grows, with a surrogate pair split across two updates, then rewritten.
     const link = makeStreamingTextLinker();
     const texts = ['"\\\n\u0000é漢\ud83d'];
     for (const delta of ["\ude00", "\udfff", "\ud800", "end"]) texts.push(texts.at(-1)! + delta);
-    for (const markdown of [...texts, "rewritten", "rewritten\n"]) {
+    for (const text of [...texts, "rewritten", "rewritten\n"]) {
       const event = {
-        type: "plan.updated",
-        payload: { id: "plan", kind: "proposed_plan", status: "active", markdown },
+        type: "turn-item.updated",
+        payload: { id: "item", type: "assistant_message", streaming: true, text },
       } as OrchestrationV2DomainEvent;
       link(event);
       expect(estimateSerializedBytes(event)).toBe(Buffer.byteLength(JSON.stringify(event)));

@@ -862,10 +862,6 @@ function continuationLookup(
 
 type ContinuationLookup = ReturnType<typeof continuationLookup>;
 
-/**
- * Running does not prove prompt acceptance; carry continuation notes until a completed turn, or
- * `restartNoteRead` on a cut one, proves delivery.
- */
 export function restartContinuationNote(
   source: OrchestrationV2Run,
   runs: ReadonlyArray<OrchestrationV2Run>,

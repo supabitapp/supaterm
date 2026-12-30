@@ -73,7 +73,6 @@ internal class CodeWrapLayout(
   }
 }
 
-/** Some phones and font weights resolve "monospace" to a proportional font. */
 internal fun Paint.hasFixedPitchAscii(): Boolean {
   val glyphs = CharArray(95) { (' '.code + it).toChar() }.concatToString()
   val advances = FloatArray(glyphs.length)
@@ -174,7 +173,6 @@ internal class CodeLayoutCache {
   private fun needsLines(row: DiffRow, fixedPitch: Boolean): Boolean =
     row.kind == "line" && !(fixedPitch && row.isPlainAscii)
 
-  /** Summed glyph widths are far cheaper than a StaticLayout and leave colors to drawing. */
   private fun asciiLines(
     row: DiffRow,
     tokens: List<DiffToken>?,

@@ -2533,7 +2533,7 @@ function FilePreviewPanelContent({
               ) : (
                 <DiffWorkerPoolProvider>
                   <EditableFileSurface
-                    key={`${threadRef.threadId}:${relativePath}:${resolvedTheme}`}
+                    key={`${threadRef.threadId}:${relativePath}`}
                     environmentId={environmentId}
                     cwd={cwd}
                     relativePath={relativePath}

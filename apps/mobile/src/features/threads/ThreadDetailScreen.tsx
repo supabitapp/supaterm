@@ -73,7 +73,6 @@ import type { RepositoryIdentity, ScopedThreadRef } from "@supaterm/contracts/en
 import type { ModelSelection } from "@supaterm/contracts/modelSelection";
 import {
   isProviderNativeSubagentThread,
-  type OrchestrationV2PromptSuggestion,
   type OrchestrationV2ProviderSession,
 } from "@supaterm/contracts/orchestrationV2";
 import type { UsageLimitsReport } from "@supaterm/contracts/providerUsageLimits";
@@ -2044,7 +2043,6 @@ function ThreadDetailBody(
                         }
                       : undefined
                   }
-                  pendingHandoff={props.pendingHandoff}
                   statusLines={statusLines}
                   footer={
                     props.missingWorkspace ? (
@@ -2485,7 +2483,7 @@ function ThreadDetailBody(
                             ? props.activePendingApproval.supportsFeedback
                               ? gt`Send feedback to decline this request`
                               : gt`Send a message to decline and redirect the agent`
-                            : (suggestedPrompt ?? gt`Ask anything`)
+                            : (suggestedPrompt?.text ?? gt`Ask anything`)
                         }
                         suggestedPrompt={suggestedPrompt}
                         contentMaxWidth={contentMaxWidth}

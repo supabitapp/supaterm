@@ -30,8 +30,6 @@ final class SupatermSocksListener {
     onReady: @escaping (UInt16) -> Void,
     onFailed: @escaping () -> Void = {}
   ) {
-    // Rebind only the listening socket. Existing previews keep their accepted connections.
-    // The old listener owns its port until cancellation completes.
     if let listener, listener.state == .ready {
       afterCancellation = { [weak self] in
         self?.start(port: port, onReady: onReady, onFailed: onFailed)

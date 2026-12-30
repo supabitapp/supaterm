@@ -374,6 +374,13 @@ function lockForReadOnly(
   });
 }
 
+function newThreadOnBranchItem(branch: string, resolve: MessageResolver) {
+  return {
+    id: "new-thread-on-branch" as const,
+    label: resolve(msg`New thread on ${{ branch }}`),
+  };
+}
+
 export function buildSidebarThreadMenuItems(
   state: SidebarThreadMenuState,
   resolve: MessageResolver = mSource,
@@ -472,6 +479,7 @@ export function buildSidebarThreadMenuItems(
       ),
     ],
     [
+      ...(state.branch ? [newThreadOnBranchItem(state.branch, resolve)] : []),
       ...(state.canOpenBeside
         ? [{ id: "open-beside" as const, label: resolve(msg("Open to the side")) }]
         : []),

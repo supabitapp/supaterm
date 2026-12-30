@@ -16,7 +16,6 @@ import * as Stream from "effect/Stream";
 import * as ChildProcess from "effect/process/ChildProcess";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 
-import { isProviderNativeImageAttachment } from "@supaterm/provider-core/server/attachmentPrompt";
 import { signalProcessGroup } from "@supaterm/provider-core/server/processGroup";
 import {
   isWindowsCommandNotFound,

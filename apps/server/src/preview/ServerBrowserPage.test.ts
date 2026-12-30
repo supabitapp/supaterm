@@ -206,7 +206,6 @@ describe("server browser element refs", () => {
     expect(full.length).toBeGreaterThan(100_000);
     expect(nativeRefs((await takeSnapshot()).accessibilityTree)).toBe(full.slice(0, 20_000));
 
-    // Hiding the password shortens the first read below the limit, so the rest is read too.
     const leaks = `<p>${secret}</p>`.repeat(300);
     await page.setContent(
       `<input type="password" value="${secret}">${leaks}<ul>${rows.join("")}</ul>`,

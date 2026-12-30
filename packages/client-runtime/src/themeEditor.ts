@@ -32,7 +32,6 @@ import { mSource, msg, type M, type Msg } from "gt-i18n";
 
 import { translatableError } from "./errors/translatable.ts";
 
-/** Checked before a file is read: a large one would lock the app while it is parsed. */
 export const MAX_THEME_FILE_BYTES = 256 * 1024;
 
 export const THEME_EDITOR_SIMPLE_ROLES: ReadonlyArray<ThemeColorRole> = ["canvas", "accent"];
@@ -258,13 +257,11 @@ export function getManagedEditorColors(
 
 const comparableName = (name: string) => name.trim().normalize("NFC").toLowerCase();
 
-/** A copy of a theme that is already installed, under a name and id no installed theme has. */
 export function copyOfInstalledTheme(
   theme: ThemeDefinition,
   installed: ReadonlyArray<ThemeDefinition>,
   fileName: string | null = null,
 ): ThemeDefinition {
-  // A copy's name can belong to a theme installed under the id that name used to derive.
   const isFree = (copy: ThemeDefinition) => {
     const { id } = withInstalledThemeId(copy, installed);
     const name = comparableName(copy.label);
@@ -272,7 +269,6 @@ export function copyOfInstalledTheme(
       (existing) => existing.id === id || comparableName(existing.label) === name,
     );
   };
-  // renameTheme leaves the collection behind: updating a collection replaces every theme in it.
   const name =
     fileName === null
       ? ""
@@ -292,10 +288,6 @@ export function copyOfInstalledTheme(
   throw translatableError(msg`Too many copies of "${{ label: theme.label }}".`);
 }
 
-/**
- * A theme as mobile keeps it. Custom CSS and code colors apply to web and desktop only, and would
- * make the preferences file large.
- */
 function mobileTheme(theme: ThemeDefinition): ThemeDefinition {
   const { id, label, appearance, colors, variants, managed } = canonicalizeThemeDefinition(theme);
   return {
@@ -308,7 +300,6 @@ function mobileTheme(theme: ThemeDefinition): ThemeDefinition {
   };
 }
 
-/** Reads a Supaterm or VS Code theme file. `replaces` is set when that theme is already installed. */
 export function readMobileThemeImport(
   source: string,
   installed: ReadonlyArray<ThemeDefinition>,
@@ -321,7 +312,6 @@ export function readMobileThemeImport(
   return { theme, replaces: installed.some((existing) => existing.id === theme.id) };
 }
 
-/** `themes` with `theme` in place of the one that has its id, or at the end. */
 export function withMobileTheme(
   themes: ReadonlyArray<ThemeDefinition>,
   theme: ThemeDefinition,
@@ -331,18 +321,16 @@ export function withMobileTheme(
     : [...themes, theme];
 }
 
-/** Mobile paints no search match colors. */
 const MOBILE_THEME_ROLE_GROUPS = THEME_EDITOR_ROLE_GROUPS.filter(({ id }) => id !== "search");
 
 export interface ThemeDraft {
-  /** The theme it changes; null for a new one. */
   readonly editing: ThemeDefinition | null;
   readonly name: string;
   readonly appearances: ReadonlyArray<ThemeAppearance>;
-  /** Off, every color follows the background and the accent. */
+
   readonly advanced: boolean;
   readonly colors: Readonly<Record<ThemeAppearance, ThemeColors>>;
-  /** What was typed into a color's field, by {@linkcode themeDraftTextKey}. */
+
   readonly texts: Readonly<Record<string, string>>;
 }
 
@@ -356,7 +344,6 @@ export function themeDraft(theme: ThemeDefinition | null): ThemeDraft {
     editing: theme,
     name: theme?.label ?? "",
     appearances: theme === null ? ["light", "dark"] : getThemeModes(theme),
-    // Imported and hand-tuned colors would be lost to the two-color form.
     advanced: theme !== null && theme.managed !== true,
     colors: { light: colorsOf("light"), dark: colorsOf("dark") },
     texts: {},
@@ -367,7 +354,7 @@ export interface ThemeDraftField {
   readonly role: ThemeColorRole;
   readonly label: string | Msg;
   readonly value: string;
-  /** The color the field stands for now, for its swatch. */
+
   readonly color: string;
   readonly invalid: boolean;
 }
@@ -431,7 +418,6 @@ export function setThemeDraftColor(
   };
 }
 
-/** Turning it off derives every color from the background and accent again, as web does. */
 export function setThemeDraftAdvanced(draft: ThemeDraft, advanced: boolean): ThemeDraft {
   if (advanced === draft.advanced) return draft;
   if (advanced) return { ...draft, advanced, texts: {} };
@@ -442,7 +428,6 @@ export function setThemeDraftAdvanced(draft: ThemeDraft, advanced: boolean): The
   return { ...draft, advanced, texts: {}, colors };
 }
 
-/** What keeps the draft from being saved, with the appearance to show when a color is the cause. */
 export function themeDraftProblem(
   draft: ThemeDraft,
   installed: ReadonlyArray<ThemeDefinition>,

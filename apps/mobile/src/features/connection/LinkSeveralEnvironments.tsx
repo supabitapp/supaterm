@@ -23,10 +23,9 @@ import { AppText as Text } from "../../components/ui/AppText";
 import { Button } from "../../components/ui/Button";
 import { ListChoiceRow } from "../../components/ui/ListChoiceRow";
 import { Menu } from "../../components/ui/Menu";
-import { RowAction } from "../../components/ui/RowActions";
+import { ListRow } from "../../components/ui/ListRow";
 import { Sheet } from "../../components/ui/Sheet";
-import type { EnvironmentPresentation } from "../../state/environments";
-import { peerLinkEnvironment, useLinkableMachines } from "../../state/peerLinks";
+import { linkSourcesAtom, peerLinkEnvironment, useLinkableMachines } from "../../state/peerLinks";
 import { mintPairingCodeOn } from "../../state/peerPairingCode";
 import { environmentActionLabelsAtom } from "../../state/presentation";
 import { useEnvironmentQuery } from "../../state/query";
@@ -38,42 +37,46 @@ import { LINK_ACCESS_CHOICES } from "../threads/thread-settings-options";
 const NO_MACHINES: ReadonlySet<EnvironmentId> = new Set();
 const NO_OUTCOMES: ReadonlyMap<EnvironmentId, LinkBatchOutcome> = new Map();
 
-export function LinkEnvironmentsAction({
-  sources,
-}: {
-  readonly sources: ReadonlyArray<Pick<EnvironmentPresentation, "environmentId" | "label">>;
-}) {
+export function LinkSeveralEnvironmentsAction(props: { readonly environmentId?: EnvironmentId }) {
   const gt = useGT();
+  const available = useAtomValue(linkSourcesAtom);
+  const sources =
+    props.environmentId === undefined
+      ? available
+      : available.filter((source) => source.environmentId === props.environmentId);
   const [sourceId, setSourceId] = useState<EnvironmentId | null>(null);
   const source = sources.find((host) => host.environmentId === sourceId);
   if (sourceId !== null && !source) setSourceId(null);
+  if (sources.length === 0) return null;
   const only = sources.length === 1 ? sources[0] : undefined;
-  const label = gt({ context: "verb, links an environment" })`Link`;
+  const label = gt`Link several environments`;
   return (
     <>
-      {only ? (
-        <RowAction variant="plain" label={label} onPress={() => setSourceId(only.environmentId)} />
-      ) : (
-        <Menu
-          accessible
-          accessibilityRole="button"
-          accessibilityLabel={label}
-          actions={sources.map((host) => ({
-            id: host.environmentId,
-            title: gt({
-              context: "menu item: choose the source of an environment link",
-            })`From ${{ source: host.label }}`,
-          }))}
-          onPressAction={({ nativeEvent }) => {
-            const picked = sources.find((host) => host.environmentId === nativeEvent.event);
-            if (picked) setSourceId(picked.environmentId);
-          }}
-        >
-          <View pointerEvents="none">
-            <RowAction variant="plain" label={label} className="my-0" onPress={() => undefined} />
-          </View>
-        </Menu>
-      )}
+      <SettingsSection>
+        {only ? (
+          <ListRow icon="link" label={label} onPress={() => setSourceId(only.environmentId)} />
+        ) : (
+          <Menu
+            accessible
+            accessibilityRole="button"
+            accessibilityLabel={label}
+            actions={sources.map((host) => ({
+              id: host.environmentId,
+              title: gt({
+                context: "menu item: choose the source of an environment link",
+              })`From ${{ source: host.label }}`,
+            }))}
+            onPressAction={({ nativeEvent }) => {
+              const picked = sources.find((host) => host.environmentId === nativeEvent.event);
+              if (picked) setSourceId(picked.environmentId);
+            }}
+          >
+            <View pointerEvents="none">
+              <ListRow icon="link" label={label} accessory="menu" onPress={() => undefined} />
+            </View>
+          </Menu>
+        )}
+      </SettingsSection>
       {source ? (
         <LinkSeveralSheet
           key={source.environmentId}

@@ -19,7 +19,6 @@ export async function copyVideoFrame(player: VideoPlayer, signal: AbortSignal) {
 }
 
 async function writeVideoFrame(player: VideoPlayer, cancelled: () => boolean) {
-  // At the exact end AVFoundation can return the first keyframe instead of the last frame.
   const { currentTime, duration } = player;
   const time =
     duration > 0 && currentTime >= duration ? Math.max(0, duration - 0.001) : currentTime;

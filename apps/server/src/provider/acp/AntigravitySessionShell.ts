@@ -15,7 +15,6 @@ const isRunning = (pid: number) => {
 
 const quote = (value: string) => `'${value.replaceAll("'", `'\\''`)}'`;
 
-// Only names no user variable has: a shell keeps exporting a variable it inherited and reassigned.
 const shimScript = (directory: string, shell: string) => `#!/bin/sh
 supaterm_shim_dir=${quote(directory)}
 supaterm_shim_path=":$PATH:"
@@ -34,18 +33,11 @@ unset supaterm_shim_dir supaterm_shim_path
 exec ${quote(shell)} "$@"
 `;
 
-/**
- * Gives the commands of each session their own variables although all sessions share one `agy`.
- * agy looks its shell up on PATH and names the session in the command's environment, so a shell
- * found there first can add the rest. An agy that finds its shell another way still runs commands,
- * without the variables.
- */
 export const makeAntigravitySessionShell = Effect.fn("makeAntigravitySessionShell")(
   function* (input: { readonly directory: string; readonly environment: NodeJS.ProcessEnv }) {
     const fs = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
     yield* fs.makeDirectory(input.directory, { recursive: true, mode: 0o700 });
-    // A server that crashed left its folders. A running one, or an instance that drains, needs its.
     for (const entry of yield* fs.readDirectory(input.directory)) {
       const owner = /^(\d+)-/.exec(entry)?.[1];
       if (owner !== undefined && !isRunning(Number(owner))) {

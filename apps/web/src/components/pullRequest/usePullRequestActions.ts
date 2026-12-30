@@ -278,7 +278,7 @@ export function usePullRequestActionRunner({
     return true;
   };
 
-  return { actionPending: pendingAction !== null, pendingAction, perform };
+  return { actionKey, actionPending: pendingAction !== null, pendingAction, perform };
 }
 
 export function usePullRequestCloseBatch(

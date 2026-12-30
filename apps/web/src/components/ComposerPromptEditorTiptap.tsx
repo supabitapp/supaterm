@@ -240,6 +240,7 @@ export interface ComposerPromptEditorProps {
   disabled: boolean;
   workspaceUnavailable?: boolean;
   placeholder: string;
+  offerId?: string | null;
   /** Acts on the placeholder text, shown as its key after it. */
   placeholderAction?:
     | { readonly label: string; readonly shortcut: string; readonly onSelect: () => void }
@@ -1365,6 +1366,7 @@ function ComposerPromptEditorTiptapInner(
     disabled,
     workspaceUnavailable = false,
     placeholder,
+    offerId = null,
     placeholderAction,
     ariaLabel,
     suggestionListId,
@@ -1430,6 +1432,7 @@ function ComposerPromptEditorTiptapInner(
     ? questionAnswerKey(props.draftKey ?? "")
     : (props.draftKey ?? "");
   const [replacedOfferId, setReplacedOfferId] = useState<string | null>(null);
+  const rememberReplacedOffer = useStableCallback(() => setReplacedOfferId(offerId));
   const [renderedDraftKey, setRenderedDraftKey] = useState(draftKey);
   if (renderedDraftKey !== draftKey) {
     setRenderedDraftKey(draftKey);
@@ -1437,6 +1440,7 @@ function ComposerPromptEditorTiptapInner(
     setIsEmpty(value.length === 0);
     setReplacedOfferId(null);
   }
+  const keepsOfferSpace = !isEmpty && offerId !== null && replacedOfferId === offerId;
   const hiddenThread = use(BackgroundThreadContext);
   const appliedDraftKeyRef = useRef(draftKey);
   const draftSetAsideRef = useRef<{ key: string; state: EditorState } | null>(null);
@@ -1484,7 +1488,7 @@ function ComposerPromptEditorTiptapInner(
     selectionRangeRef.current = nextSelectionRange;
     setIsEmpty(nextValue.length === 0);
     const previousSnapshot = snapshotRef.current;
-    if (previousSnapshot.value.length === 0 && nextValue.length > 0) setReplacedOfferId(offerId);
+    if (previousSnapshot.value.length === 0 && nextValue.length > 0) rememberReplacedOffer();
     const snapshotChanged = !(
       previousSnapshot.value === nextValue &&
       previousSnapshot.expandedCursor === nextExpandedCursor &&
@@ -2037,10 +2041,7 @@ function ComposerPromptEditorTiptapInner(
                   .command(collapseShownMarkdownSource)
                   .command(({ state, dispatch }) => splitBlockKeepMarks(state, dispatch))
                   .scrollIntoView()
-                  .run() ||
-                // An empty bullet under a checkbox can do neither. Leave the list here, or the
-                // keymap does it for Enter only and adds a line break for Shift+Enter.
-                instance.chain().liftEmptyBlock().scrollIntoView().run()
+                  .run() || instance.chain().liftEmptyBlock().scrollIntoView().run()
               );
             }
             return splitBlockKeepMarks(view.state, (tr) => {
@@ -2297,7 +2298,6 @@ function ComposerPromptEditorTiptapInner(
     },
   );
 
-  const rememberReplacedOffer = useEffectEvent(() => setReplacedOfferId(offerId));
   // The one place the controlled value reaches the editor. Imperative handlers compare against
   // the committed value, so it is recorded here even before the editor exists.
   // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- writes the controlled value and cursor into the Tiptap document before paint
@@ -2456,6 +2456,7 @@ function ComposerPromptEditorTiptapInner(
     expandEditorCursor,
     initialExpandedCursor,
     literalText,
+    rememberReplacedOffer,
     richText,
     skillLabelFor,
     value,

@@ -263,7 +263,6 @@ export function PullRequestMarkdownTextarea({
             event.nativeEvent.keyCode !== 229
           ) {
             const handled = (() => {
-              // Holding Escape after dismissing suggestions must not cancel the surrounding draft.
               if (event.key === "Escape" && (open || event.repeat)) {
                 setDismissedAt(trigger.rangeStart);
                 return true;

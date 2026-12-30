@@ -71,7 +71,6 @@ describe("renderWebhookPrompt", () => {
   });
 
   it("counts an empty list as missing in a dedupe key but prints it in a prompt", () => {
-    // GitHub sends a push without commits for every deleted branch.
     const request = { ...githubPullRequest, bodyText: JSON.stringify({ commits: [] }) };
     const expression = "body.commits[].id";
     const key = renderWebhookPrompt(`{{${expression}}}`, request, "id", true);

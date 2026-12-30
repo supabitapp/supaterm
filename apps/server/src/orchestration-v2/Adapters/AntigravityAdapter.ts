@@ -135,7 +135,6 @@ export interface AntigravityAdapterOptions {
   readonly environment?: NodeJS.ProcessEnv;
   readonly makeRuntime: (input: AntigravityAdapterRuntimeInput) => Effect.Effect<
     AcpSessionRuntime.AcpSessionRuntime["Service"] & {
-      /** The log agy writes, when it joined a process that was started with another one. */
       readonly profileMcpLogFile?: string | undefined;
     },
     EffectAcpErrors.AcpError | ProviderSetupError,

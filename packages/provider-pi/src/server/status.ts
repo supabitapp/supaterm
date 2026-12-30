@@ -238,7 +238,6 @@ const discoverPiViaRpc = Effect.fn("PiProviderStatus.discoverPiViaRpc")(function
     launchArgs,
     cwd,
   ).pipe(
-    // Before the fallback below: a probe that crashed says nothing about which models load.
     Effect.tap(onExtensionFreeModels),
     // Pi exits before answering when launch args name a provider only an extension registers.
     Effect.catchIf(

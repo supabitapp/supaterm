@@ -194,8 +194,6 @@ const isToolReply = Schema.is(
   }),
 );
 
-// Effect omits cancelled calls from a batch and can finish a cancelled POST with an
-// empty 200 event stream. Its HTTP transport emits whole JSON-RPC messages per chunk.
 const trackToolReplies = (
   response: HttpServerResponse.HttpServerResponse,
   pending: Set<McpSchema.RequestId>,
@@ -592,7 +590,6 @@ const makeMcpAuthMiddleware = Effect.gen(function* () {
               if (response.statusCode !== 200 || !response.writableEnded) {
                 return Effect.void;
               }
-              // Node can still be flushing a small response when the HTTP request scope closes.
               if (response.writableFinished) return work;
               if (response.destroyed) return Effect.void;
               return Effect.callback<void>((resume) => {

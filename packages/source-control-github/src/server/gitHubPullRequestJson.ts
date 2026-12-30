@@ -851,6 +851,7 @@ function toCheckEntries(raw: ReadonlyArray<CheckFields> | null | undefined): Rea
           ...(typeof check.isRequired === "boolean" ? { required: check.isRequired } : {}),
           ...(check.placeholder ? { placeholder: true } : {}),
           ...(completedAt === null ? {} : { completedAt }),
+          ...(check.unreported ? { unreported: true } : {}),
         },
         workflowName: trimmed(check.workflowName),
         at:

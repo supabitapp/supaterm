@@ -1,5 +1,3 @@
-// Code comes first so that markup quoted in it stays text. A quoted attribute can hold `<` and `>`;
-// the plain `<details` form after it is for a tag with an unclosed quote.
 const MARKUP =
   /```[\s\S]*?```|`[^`\n]*`|(<!--[\s\S]*?-->)|(<details\b(?:[^<>"']|(?:"[^"\n]*"|'[^'\n]*')(?=[\s/>]))*>|<details\b[^>]*>)|(<\/details\s*>)/gi;
 
@@ -29,7 +27,6 @@ export function shortenStatusComment(body: string): string {
     const [text, comment, open, close] = match;
     const end = match.index + text.length;
     if (open !== undefined) {
-      // `<details open>` is in the first view; collapsed blocks inside it are not.
       if (
         depth === 0 &&
         /\sopen(?=[\s=/>])/i.test(open.replace(/=\s*("[^"]*"?|'[^']*'?|[^\s>]+)/g, " "))

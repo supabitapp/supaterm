@@ -6668,7 +6668,6 @@ describe("ClaudeAdapter MCP apps, startup status & elicitations", () => {
           }),
         ).pipe(Effect.provide(layerAdapterTest));
 
-        // Claude's user and managed servers load in every project; both init and status say so.
         yield* Effect.scoped(
           Effect.gen(function* () {
             const sessions = yield* McpProviderSessions.McpProviderSessions;
@@ -7843,7 +7842,6 @@ describe("ClaudeAdapter streaming, thinking, tool outputs, errors, usage & compa
     }).pipe(Effect.provide(layerAdapterTest)),
   );
 
-  // regression: #69022 a workflow step repeats a refused prompt because the failure reads as a passing API error
   it.effect("tells a safeguard refusal apart from a passing API error", () =>
     Effect.gen(function* () {
       const failureOf = (result: string, stopReason: "refusal" | "stop_sequence") =>
@@ -10450,24 +10448,59 @@ describe("ClaudeAdapter background tasks, wakes, ScheduleWakeup, Monitor, Stop &
         ["dev-server", false, false],
         [WAKE_TASK_ID, false, false],
       ]);
-      assert.deepStrictEqual(
-        yield* awaitTasks({
-          providerThread: h.providerThread,
-          taskIds: ["never-listed"],
-          awaited: true,
-        }),
-        { matched: [] },
-      );
+      yield* h.claude.emitAndWait(backgroundWaitCall(["never-listed"]));
+      const guessed = yield* awaitTasks({
+        providerThread: h.providerThread,
+        taskIds: ["never-listed"],
+        awaited: true,
+      });
+      assert.deepStrictEqual(guessed, {
+        matched: [],
+      });
       yield* h.claude.emit(wakeNotification);
       yield* nextRoster((t) => t.length === 1);
-      assert.deepStrictEqual(
-        yield* awaitTasks({
-          providerThread: h.providerThread,
-          taskIds: [WAKE_TASK_ID, "never-listed"],
-          awaited: true,
-        }),
-        { matched: [] },
-      );
+      const late = yield* awaitTasks({
+        providerThread: h.providerThread,
+        taskIds: [WAKE_TASK_ID, "never-listed"],
+        awaited: true,
+      }).pipe(Effect.forkScoped({ startImmediately: true }));
+      yield* h.claude.emit(backgroundWaitCall([WAKE_TASK_ID, "never-listed"]));
+      assert.deepStrictEqual(yield* Fiber.join(late), { matched: [] });
+      yield* h.finishTurn();
+    }).pipe(Effect.provide(layerAdapterTest)),
+  );
+
+  it.effect.each([
+    {
+      name: "registers a wait that arrives before the stream delivers its task",
+      taskIds: [WAKE_TASK_ID],
+      read: [],
+      unread: [roster([WAKE_TASK_ID])],
+      matched: [WAKE_TASK_ID],
+    },
+    {
+      name: "holds a partial match until the stream delivers the other task",
+      taskIds: [WAKE_TASK_ID, "second-task"],
+      read: [
+        roster([WAKE_TASK_ID]),
+        backgroundWaitCall([WAKE_TASK_ID, "second-task"]),
+        F.toolResult({ toolUseId: "toolu-background-wait-call", content: "previous attempt" }),
+      ],
+      unread: [roster(["unrelated", WAKE_TASK_ID]), roster([WAKE_TASK_ID, "second-task"])],
+      matched: [WAKE_TASK_ID, "second-task"],
+    },
+  ])("$name", ({ taskIds, read, unread, matched }) =>
+    Effect.gen(function* () {
+      const h = yield* makeClaudeHarness();
+      yield* h.startTurn("Run the tests in the background.");
+      for (const frame of read) yield* h.claude.emitAndWait(frame);
+      const wait = yield* h.runtime.awaitBackgroundTasks!({
+        providerThread: h.providerThread,
+        taskIds,
+        awaited: true,
+      }).pipe(Effect.forkScoped({ startImmediately: true }));
+      yield* h.claude.emitAll(unread);
+      assert.deepStrictEqual((yield* Fiber.join(wait)).matched, matched);
       yield* h.finishTurn();
     }).pipe(Effect.provide(layerAdapterTest)),
   );

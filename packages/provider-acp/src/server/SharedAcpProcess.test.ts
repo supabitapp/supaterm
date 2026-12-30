@@ -21,7 +21,6 @@ interface AgentMessage {
   readonly result?: unknown;
 }
 
-/** An agent in memory. `answer` returns the result of a request, or undefined to leave it open. */
 const makeAgent = Effect.fnUntraced(function* (
   answer: (message: AgentMessage, count: number) => unknown,
 ) {
@@ -198,7 +197,6 @@ describe("makeSharedAcpProcesses", () => {
         result: { outcome: { optionId: "b" } },
       });
 
-      // Both clients number their own requests, so these two prompts carry the same ID.
       const prompts = yield* Effect.forEach([a, b], ({ runtime }) =>
         runtime.prompt({ prompt: [] }).pipe(Effect.forkChild({ startImmediately: true })),
       );
@@ -230,13 +228,11 @@ describe("makeSharedAcpProcesses", () => {
       yield* agent.say(chunk("session-2", "still here"));
       expect(yield* Queue.take(b.updates)).toBe("session-2:still here");
 
-      // As after Stop: the thread reopens its session while its old connection still closes it.
       const again = yield* connect("a", "session-1");
       const reopening = yield* again.runtime
         .start()
         .pipe(Effect.forkChild({ startImmediately: true }));
       yield* again.resuming;
-      // Sent after the resume, so it would arrive after it.
       yield* b.runtime.prompt({ prompt: [] }).pipe(Effect.forkChild({ startImmediately: true }));
       yield* agent.next("session/prompt");
       expect(agent.sent("session/resume")).toHaveLength(0);
@@ -313,7 +309,6 @@ describe("makeSharedAcpProcesses", () => {
       expect(agents).toHaveLength(2);
       yield* agents[1]!.say(chunk("saved", "mine"));
       expect(yield* Queue.take(again.updates)).toBe("saved:mine");
-      // The first process still serves whoever was on it.
       yield* agents[0]!.say(chunk("session-1", "still here"));
       expect(yield* Queue.take(other.updates)).toBe("session-1:still here");
     }),

@@ -234,7 +234,9 @@ export function useMediaActions(
                 run: () =>
                   run("attach-file", (source) =>
                     onAttachFile(async (signal) => {
-                      const file = await localMediaFile(source, signal, true);
+                      const file = await localMediaFile(source, signal, {
+                        allowInlineImage: true,
+                      });
                       return file && { ...file, name: source.name, mimeType: source.mimeType };
                     }),
                   ),
@@ -288,6 +290,18 @@ export function useMediaActions(
                     path: projectPanelPath(relativePath).split("/"),
                   });
                 },
+              },
+            ]
+          : []),
+        ...(videoPlayer
+          ? [
+              {
+                id: "copy-video-frame" as const,
+                icon: "doc.on.doc",
+                title: gt`Copy video frame`,
+                disabled: busy !== null || !canReadMedia,
+                run: () =>
+                  run("copy-video-frame", (_, signal) => copyVideoFrame(videoPlayer, signal)),
               },
             ]
           : []),

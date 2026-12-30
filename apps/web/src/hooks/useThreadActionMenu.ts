@@ -64,7 +64,6 @@ import {
   threadRuntimeBlocksDone,
   threadRuntimeCanArchive,
 } from "@supaterm/client-runtime/state/models";
-import type { EnvironmentThreadShell } from "@supaterm/client-runtime/state/shell";
 import { useCopyToClipboard } from "./useCopyToClipboard";
 import { type NewThreadHandler, useNewThreadHandler } from "./useHandleNewThread";
 import { useClientSettings } from "./useSettings";
@@ -238,20 +237,8 @@ export function useThreadActionMenu(input: {
         });
         return;
       }
-      case "new-thread-on-branch": {
-        const result = await settlePromise(() =>
-          handleNewThread(scopeProjectRef(threadRef.environmentId, thread.projectId), {
-            branch: thread.branch,
-            worktreePath: thread.worktreePath,
-            envMode: thread.worktreePath ? "worktree" : "local",
-            startFromOrigin: false,
-          }),
-        );
-        if (result._tag === "Failure") {
-          failureToast(m(msg("Could not create thread")), squashAtomCommandFailure(result), m);
-        }
-        return;
-      }
+      case "new-thread-on-branch":
+        return newThreadOnBranch(thread, handleNewThread, m);
       case "mark-done":
       case "stop-and-mark-done": {
         const options = { stopRunning: action === "stop-and-mark-done" };

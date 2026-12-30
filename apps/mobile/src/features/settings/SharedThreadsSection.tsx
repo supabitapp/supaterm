@@ -1,5 +1,4 @@
 import { useAtomValue } from "@effect/atom-react";
-import type { AccessEnvironment } from "@supaterm/client-runtime/access-matrix";
 import { errorDisplayMessage } from "@supaterm/client-runtime/errors";
 import {
   createSharedThreadsAtom,
@@ -41,9 +40,8 @@ const RowIcon = (props: { readonly name: AppSymbolName }) => (
   />
 );
 
-/** The threads with a guest link that still works, on every environment in view. */
 export function SharedThreadsSection(props: {
-  readonly environments: ReadonlyArray<AccessEnvironment>;
+  readonly environments: ReadonlyArray<{ readonly environmentId: EnvironmentId }>;
 }) {
   const gt = useGT();
   const m = useMessages();
@@ -89,25 +87,33 @@ export function SharedThreadsSection(props: {
     ]);
 
   return (
-    <SettingsSection title={gt`Shared threads`}>
-      {error === null ? null : <Text className="p-4 text-sm text-danger-foreground">{error}</Text>}
-      {(error === null ? data?.shares : null)?.map(({ threadId, shareId, title }) => (
-        <View key={threadId} className="flex-row items-center gap-3 p-4">
-          <View className="min-w-0 flex-1 gap-0.5">
-            <Text numberOfLines={1} className="text-base text-foreground">
-              {title}
-            </Text>
-            <Text numberOfLines={1} className="text-sm text-foreground-muted">
-              {gt`Share link active`}
-            </Text>
-          </View>
-          <Button
-            label={gt`Stop sharing`}
-            tone="text"
-            disabled={busy || !canOperate}
-            onPress={() => stopSharing(scopeThreadRef(environmentId, threadId), shareId)}
-          />
-        </View>
+    <SettingsSection separated title={gt`Shared threads`}>
+      {threads.map((thread) => (
+        <MatrixListRow
+          key={thread.key}
+          leading={<RowIcon name="person.2" />}
+          title={thread.title}
+          note={{
+            tone: "muted",
+            text: sharedThreadLine(thread, environments.length > 1, nowMs, m),
+          }}
+          oneLine
+          chevron
+          disabled={busy}
+          onPress={() => open(thread)}
+        />
+      ))}
+      {unread.map((environment) => (
+        <MatrixListRow
+          key={environment.environmentId}
+          leading={<RowIcon name="exclamationmark.triangle" />}
+          title={environment.label}
+          note={{ tone: "muted", text: environment.retrying ? gt`Checking…` : failed }}
+          oneLine
+          chevron
+          disabled={environment.retrying}
+          onPress={() => explain(environment)}
+        />
       ))}
     </SettingsSection>
   );

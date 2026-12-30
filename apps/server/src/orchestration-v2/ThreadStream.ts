@@ -272,7 +272,6 @@ function sameTurnItemExceptStreamingFields(
   );
 }
 
-/** Whether `next` extends `previous`, without comparing them when both come from one source. */
 function extendsText(next: object, text: string, previous: object, prefix: string): boolean {
   const source = streamingTextSource(next);
   return source !== undefined && source === streamingTextSource(previous)
@@ -340,7 +339,7 @@ function matchTurnItemDelta(
     done = true;
   }
   if (
-    !extendsPrefix(next.text, previous.text) ||
+    !extendsText(next, next.text, previous, previous.text) ||
     !sameTurnItemExceptStreamingFields(previous, next)
   ) {
     return null;

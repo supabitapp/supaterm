@@ -1,11 +1,11 @@
 import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
 import type { ExecutionEnvironmentCapabilities } from "@supaterm/contracts/environment";
 import type { ServerConfig } from "@supaterm/contracts/server";
-import { cliReleaseChannelOf, shortReleaseVersion } from "@supaterm/shared/cliRelease";
+import { shortReleaseVersion } from "@supaterm/shared/cliRelease";
 import { compareSemverVersions } from "@supaterm/shared/semver";
 import { mSource, msg, part, plural, type M } from "gt-i18n";
 
-import { managedNightlyDeniedMessage, managedUpdatesDenial } from "./contractLabels.ts";
+import { managedServerUpdateDenial } from "./managedPolicy.ts";
 import type { EnvironmentPresentation } from "./connection/presentation.ts";
 import { refusedUpdateReason, type ServerUpdateState } from "./state/server.ts";
 
@@ -21,15 +21,12 @@ export interface UpdatableMachine {
     | ({ readonly environment: ServerConfig["environment"] } & ManagedConfig)
     | null;
   readonly connected: boolean;
-  /** Why the connection is down, when it says, in the active language. */
   readonly connectionError?: string | null;
-  /** The saved connection is switched off in Settings, so it never connects. */
   readonly turnedOff?: boolean;
   readonly canMaintain: boolean;
   readonly updateState: ServerUpdateState;
 }
 
-/** One saved environment as `updateServers` reads it. */
 export function updatableMachine(
   { entry, connection, serverConfig }: EnvironmentPresentation,
   state: Pick<UpdatableMachine, "canMaintain" | "updateState">,
@@ -44,8 +41,6 @@ export function updatableMachine(
   };
 }
 
-// Desktop servers without the desktop control fd (older apps, WSL backends: wsl.exe cannot pass
-// fds) cannot be updated from here, and their desktop app is not necessarily the stale part.
 export const UPDATE_ON_THAT_MACHINE = msg("update Supaterm on that machine");
 
 export function machineUnavailableReason(
@@ -69,28 +64,6 @@ export function machineUnavailableReason(
   return null;
 }
 
-/**
- * The server refuses these with the same message; say so before the run instead of after.
- * `targetVersion` is undefined when the server picks its own version, as desktop apps do.
- */
-export function managedMachineUpdateDenial(
-  config: ManagedConfig,
-  targetVersion: string | undefined,
-  resolve: M = mSource,
-): string | undefined {
-  const policy = config.managedPolicy;
-  return (
-    managedUpdatesDenial(policy, resolve) ??
-    (policy !== undefined &&
-    policy.limits?.updates?.allowNightly === false &&
-    targetVersion !== undefined &&
-    cliReleaseChannelOf(targetVersion) !== "stable"
-      ? managedNightlyDeniedMessage(policy.organization, resolve)
-      : undefined)
-  );
-}
-
-/** Why this machine's server can't be moved to `targetVersion` from here, or null. */
 export function serverUpdateSkipReason(
   machine: UpdatableMachine,
   targetVersion: string,
@@ -100,8 +73,8 @@ export function serverUpdateSkipReason(
   const unavailable = machineUnavailableReason(machine, resolve);
   if (config === null || unavailable !== null) return unavailable ?? resolve(msg("not connected"));
   const { serverSelfUpdate, desktopAppUpdate } = config.environment.capabilities;
-  const denial = managedMachineUpdateDenial(
-    config,
+  const denial = managedServerUpdateDenial(
+    config.managedPolicy,
     serverSelfUpdate === "desktop-managed" ? undefined : targetVersion,
     resolve,
   );
@@ -112,7 +85,6 @@ export function serverUpdateSkipReason(
     : null;
 }
 
-/** Whether the server can install an update itself, or have its desktop app do it. */
 export const supportsServerUpdate = ({
   serverSelfUpdate,
   desktopAppUpdate,
@@ -137,15 +109,10 @@ export interface UpdateServersResult {
 }
 
 interface FindUpdateSteps {
-  /** The newest release on `version`'s channel, or null when it is current. */
   readonly findUpdate: (version: string) => Promise<string | null>;
   readonly errorText: (error: unknown) => string;
 }
 
-/**
- * The connected servers with a newer release on their own channel, and those that can't take it.
- * Machines that are off or offline are left out: whether they have an update is unknown.
- */
 export async function findServerUpdates(
   machines: ReadonlyArray<UpdatableMachine>,
   steps: FindUpdateSteps,
@@ -180,7 +147,6 @@ export async function findServerUpdates(
   return { plan, issues };
 }
 
-/** Changes when `findServerUpdates` may answer differently, so a list knows when to look again. */
 export const serverUpdatesKey = (machines: ReadonlyArray<UpdatableMachine>): string =>
   JSON.stringify(
     machines.flatMap(({ environmentId, connected, canMaintain, serverConfig, updateState }) =>
@@ -199,7 +165,6 @@ export const serverUpdatesKey = (machines: ReadonlyArray<UpdatableMachine>): str
     ),
   );
 
-/** The line over the list when servers are behind, or null. */
 export function serverUpdatesText(
   plan: ReadonlyArray<ServerUpdatePlanEntry>,
   resolve: M = mSource,
@@ -223,14 +188,11 @@ export function serverUpdatesText(
   };
 }
 
-/** Updates every server `findServerUpdates` finds. Resolves null when declined. */
 export async function updateServers(
   machines: ReadonlyArray<UpdatableMachine>,
   steps: FindUpdateSteps & {
     readonly confirm: (servers: ReadonlyArray<ServerUpdatePlanEntry>) => Promise<boolean>;
-    /** The version it runs by now: another client may have updated it since the plan was made. */
     readonly runningVersion: (environmentId: EnvironmentId) => string | undefined;
-    /** Resolves the failure to show, or null once updated. */
     readonly update: (server: ServerUpdatePlanEntry) => Promise<string | null>;
   },
   resolve: M = mSource,
@@ -251,7 +213,6 @@ export async function updateServers(
   return { updated: failures.filter((reason) => reason === null).length, issues };
 }
 
-/** The line under the list once a run ended, and what a tap on its problem shows. */
 export function updateServersResultText(
   { updated, issues }: UpdateServersResult,
   resolve: M = mSource,

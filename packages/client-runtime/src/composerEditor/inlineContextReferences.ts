@@ -64,7 +64,6 @@ export function draftPromptPreview(
   labelFor: Parameters<typeof replaceComposerContextReferences>[1],
 ): string {
   const firstLine = (text: string) => text.trim().split("\n", 1)[0] ?? "";
-  // Only the user's own text names models: chip labels hide `model:` from the scan, and quotes expand after it.
   const prose = replaceComposerContextReferences(prompt, (reference) =>
     labelFor(reference).replaceAll("model:", HIDDEN_MODEL_PREFIX),
   );

@@ -492,7 +492,6 @@ const attempt = Effect.fn("workflow.agent")(function* <A, I>(
     // A turn that died is not the job's fault the first time: once more, on a thread of its own,
     // or on the same thread for a step that continues one, since only that thread has its project.
     // Anything else is not tried again behind a person's back: one they stopped, one that never
-    // started, one a usage limit or a refusal ended, or one that did its work but gave no result.
     if (round % 2 === 0 && died && !lingers && !conclusive) continue;
     if (onFailure === "return") {
       yield* journaled(

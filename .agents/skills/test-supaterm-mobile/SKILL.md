@@ -7,10 +7,16 @@ description: Test Supaterm's native iOS and Android app through its Device panel
 
 ## Open the device
 
-Call `device_list`, then `device_open` with the selected host and device IDs.
-Supaterm boots the device and shows its live stream in the Device panel. Follow its
-returned `quickStart`, using the exact `agentDevice.command` and all `targetArgs`
-on every operation. Use `device_screenshot` to inspect the screen.
+Call `device_list`. Before leasing a remote device, prepare the build with
+`vp run mobile:install <ios|android> --prepare` so the lease won't expire during
+a build. Use the same Android ABI for preparation and installation (default
+`x86_64`, or `--abi arm64-v8a` for ARM).
+
+Call `device_open` with the selected host and device IDs. Supaterm boots the
+device and shows its live stream in the Device panel. Follow the returned
+`quickStart`. Store `agentDevice.command` in `agent_device_command` and all
+`targetArgs` in the Bash array `agent_device_target_args`. Use both for each
+operation. Inspect the screen with `device_screenshot`.
 
 If Supaterm device tools or the selected device are unavailable, report the blocker
 and stop verification. Do not install or switch to another automation system.
@@ -24,16 +30,16 @@ emulator, so close one you created with `device_close` and `shutdown: true` firs
 
 ## Use an isolated backend
 
-Reuse this task's healthy backend. Otherwise run `vp run dev` from the
-repository root, retain its terminal session, and read the actual backend port
-from the dev-runner output. Use the worktree's ignored `.supaterm` state. Never run
-against `~/.supaterm/userdata`. The Browser panel is not required for this workflow.
+Reuse this task's healthy backend if it uses the checkout's isolated
+`.supaterm` home. Otherwise run `vp run dev --home-dir .supaterm` from the repo
+root and keep its terminal session. Read the backend port from the dev runner.
+Never serve from `~/.supaterm/userdata`. The Browser panel is optional.
 
 Test with meaningful project and thread data. Read the shared
 [SQLite fixture reference](../test-supaterm-app/references/sqlite-fixtures.md) only
 when inspecting or seeding SQLite. Stop the test server before fixture writes.
 
-## Launch Supaterm Dev
+## Install the client
 
 From the checkout being tested on the selected device host, run:
 
@@ -41,21 +47,19 @@ From the checkout being tested on the selected device host, run:
 vp run mobile:install <ios|android> <device-id>
 ```
 
-This installs the dev client for the checkout's native fingerprint: from the
-device or the local cache in seconds, building once only when this machine
-has not built that fingerprint yet (5-15 minutes, logged to the file it
-names). The device id may be omitted when exactly one device is booted. It
-prints one JSON line; on failure it names the next command. Mobile verification
-includes that step unless the user prohibits it.
+Install before starting Metro unless the user prohibits installation. On a
+local Android emulator use the running serial from `--serial` in `targetArgs`
+(e.g. `emulator-5554`). Omit the device ID only with one booted device. The
+installer reuses a matching native fingerprint or builds once on a cache miss
+(5–15 minutes). Its JSON output names the log or the next command on failure.
 
-When the opened device is on a cloud or remote host, run
-`vp run mobile:install <ios|android> --agent-device <agentDevice.command>` from
-this checkout instead. It installs this machine's cached build through that
-session, building it here first on a cache miss (`--abi arm64-v8a` for an ARM
-Android device; `--metro <url>` also opens it against Metro). iOS builds need a
-Mac with Xcode. `vp run mobile:install <ios|android> --prepare` (with `--abi`
-for Android) reuses or builds the client without a device, so the build can
-finish before you open one.
+For a cloud or remote host, run
+`vp run mobile:install <ios|android> --agent-device <agentDevice.command>`
+from the checkout where you opened the session. This installs the local build
+through the session. Use `--abi arm64-v8a` for ARM Android. iOS builds need a
+Mac with Xcode. Pass `--metro <url>` to open an existing Metro for this checkout.
+
+## Launch and pair
 
 Start `vp run dev:client` from `apps/mobile`, or reuse a healthy Metro belonging
 to this checkout. Open its printed development-client URL with AgentDevice
@@ -65,15 +69,12 @@ Append `&disableAutoLaunch=1&disableFab=1` to the development-client URL query
 when developer chrome would obscure screenshots or taps; the SDK 58 dev client
 applies these preferences before the app loads.
 
-## Pair and verify
-
-Use the helper from the repository root, with the returned executable and target
-arguments stored in `agent_device_command` and the Bash array
-`agent_device_target_args`:
+From the repo root, pass the returned executable and target arguments to the
+pairing helper. Keep credentials out of captures and replies.
 
 ```bash
 .agents/skills/test-supaterm-mobile/scripts/pair-client.sh \
-  <server-port> <base-dir> <device-reachable-backend-origin> \
+  <server-port> .supaterm <device-reachable-backend-origin> \
   "$agent_device_command" "${agent_device_target_args[@]}"
 ```
 
@@ -81,6 +82,8 @@ It issues a fresh credential and opens Supaterm Dev's existing pairing route
 through AgentDevice. For a backend on the device host, use
 `http://127.0.0.1:<server-port>` on iOS or `http://10.0.2.2:<server-port>`
 on Android. For a remote backend, use its reachable origin.
+
+## Verify
 
 Confirm the intended projects appear, exercise the affected flow, and capture
 evidence. Actually inspect the screenshots (`device_screenshot`) as a user using

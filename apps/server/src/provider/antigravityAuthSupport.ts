@@ -176,7 +176,6 @@ export interface AntigravityInstanceDirectories {
   readonly profile: string;
   /** Per-process temp folders from earlier releases; the driver only sweeps leftovers here. */
   readonly runtimeTemp: string;
-  /** Shell shims of running shared processes. */
   readonly shells: string;
 }
 
@@ -255,10 +254,6 @@ function antigravityEnvironment(
   };
 }
 
-/**
- * Separates what belongs to one thread, which a process that serves several must not carry. That is
- * every Supaterm variable the thread adds: one left in would also keep each thread from sharing.
- */
 export const splitSessionEnvironment = (
   environment: NodeJS.ProcessEnv,
   instanceEnvironment: NodeJS.ProcessEnv,
@@ -266,7 +261,7 @@ export const splitSessionEnvironment = (
   const session: Record<string, string> = {};
   const process: NodeJS.ProcessEnv = {};
   for (const [name, value] of Object.entries(environment)) {
-    if (/^Supaterm(?:CODE)?_/.test(name) && value !== instanceEnvironment[name]) {
+    if (name.startsWith("SUPATERM_") && value !== instanceEnvironment[name]) {
       if (value !== undefined) session[name] = value;
     } else process[name] = value;
   }

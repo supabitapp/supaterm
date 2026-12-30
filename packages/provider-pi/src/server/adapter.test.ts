@@ -390,7 +390,6 @@ describe("PiAdapter", () => {
         name: string,
         mimeType: string,
         bytes: Uint8Array,
-        type: "image" | "file" = "image",
       ) {
         const attachment: ChatAttachment = {
           id: ChatAttachmentId.make(id),
@@ -424,21 +423,22 @@ describe("PiAdapter", () => {
         "image/png",
         new Uint8Array([4, 5, 6]),
       );
-      const svg = yield* writeImg(
+      const svg = yield* writeAttachment(
         "svg",
+        "file",
         "diagram.svg",
         "image/svg+xml",
         new TextEncoder().encode("<svg/>"),
-        "file",
       );
       const { fake, thread } = yield* openPi();
       yield* thread.startTurn("Hello pi", {
-        attachments: [png.attachment, mislabelled.attachment, svg.attachment],
+        attachments: [png.attachment, mislabelled.attachment, svg.attachment, fileImage.attachment],
       });
       const prompt = yield* fake.takeRequest("prompt");
       assert.include(String(prompt["message"]), png.filePath);
       assert.include(String(prompt["message"]), mislabelled.filePath);
       assert.include(String(prompt["message"]), svg.filePath);
+      assert.include(String(prompt["message"]), fileImage.filePath);
       assert.deepEqual(prompt["images"], [
         { type: "image", data: "AQID", mimeType: "image/png" },
         { type: "image", data: "iVBORw0KGgo=", mimeType: "image/png" },

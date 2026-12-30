@@ -502,7 +502,6 @@ function webpDimensions(buffer: Buffer): ImageDimensions | null {
   return null;
 }
 
-// An ICO stores the color bitmap and its mask in one DIB, so the header height covers both.
 function icoDibDimensions(buffer: Buffer): ImageDimensions | null {
   if (buffer.byteLength < 12) return null;
   const headerSize = buffer.readUInt32LE(0);

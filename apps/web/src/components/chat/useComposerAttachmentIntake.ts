@@ -81,7 +81,6 @@ export interface LocalFilePathFallbackEntry {
 }
 
 export function useComposerAttachmentIntake(input: {
-  /** Another command has the Paste as Text keys, so the large-paste toast must not suggest them. */
   readonly isPasteAsTextShortcutTaken: () => boolean;
   readonly activeThreadId: ChatComposerProps["activeThreadId"];
   readonly activePendingProgress: PendingUserInputProgress | null;

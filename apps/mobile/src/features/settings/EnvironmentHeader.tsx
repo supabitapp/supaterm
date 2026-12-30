@@ -27,18 +27,12 @@ import { startRenaming, type useEnvironmentAccess } from "./environmentActions";
 interface HeaderProps {
   readonly presentation: EnvironmentPresentation;
   readonly access: ReturnType<typeof useEnvironmentAccess>;
-  /** When the next try to connect is due, while one is. */
   readonly retryAt: ReturnType<typeof useConnectionDiagnosis>["state"]["retryAt"];
   readonly saving: boolean;
   readonly onSubmitName: () => void;
-  /** What the icon picker is placed in. */
   readonly pageRef: RefObject<ViewInstance | null>;
 }
 
-/**
- * The machine on top of its page: its icon and name, both changed right where they are. It is as
- * high in every state, so nothing under it moves.
- */
 export function EnvironmentHeader(props: HeaderProps) {
   return (
     <View className="items-center gap-1 pt-2">
@@ -58,7 +52,6 @@ function MachineIcon({ presentation, access, pageRef }: HeaderProps) {
   const press = () => {
     Keyboard.dismiss();
     const draft = environmentDraftAtom(environmentId, "name");
-    // Only a name that was changed is worth coming back to.
     if (appAtomRegistry.get(draft) === label) appAtomRegistry.set(draft, null);
     tile.current?.measureInWindow((x, y, width, height) => {
       pageRef.current?.measureInWindow((pageX, pageY, pageWidth, pageHeight) => {
@@ -112,7 +105,6 @@ function MachineIcon({ presentation, access, pageRef }: HeaderProps) {
 
 const NAME_CLASS_NAME = "text-center text-2xl font-supaterm-bold text-foreground";
 
-/** The drawn name keeps its place under the field, so both are as high and wide. */
 function Name({ presentation, access, saving, onSubmitName }: HeaderProps) {
   const gt = useGT();
   const { environmentId, label } = presentation.entry.target;
@@ -154,7 +146,6 @@ function NameField(props: {
       autoFocus
       accessibilityLabel={gt`Name`}
       value={name ?? ""}
-      // An empty name gives the environment its machine's name back.
       placeholder={gt`Machine name`}
       maxLength={ENVIRONMENT_NAME_MAX_LENGTH}
       editable={!props.saving}
@@ -170,7 +161,6 @@ function NameField(props: {
   );
 }
 
-/** Counts down to the next try by itself, so a second passing draws only this line. */
 function StatusLine({ presentation, access, retryAt }: HeaderProps) {
   const m = useMessages();
   const { entry } = presentation;

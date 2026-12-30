@@ -289,7 +289,6 @@ function parseUsageEntry(usage: Fields): AntigravityStepUsageEntry | undefined {
   return { totals, keys };
 }
 
-/** Decodes non-zero model usage entries (primary field 9 + field 28 retries) from a `steps.metadata` blob. */
 export function decodeAntigravityStepMetadataUsage(
   bytes: Uint8Array,
 ): readonly AntigravityStepUsageEntry[] {
@@ -302,7 +301,6 @@ export function decodeAntigravityStepMetadataUsage(
   return entries;
 }
 
-/** Sums usage entries, counting entries that share a request key once with per-counter max. */
 export function sumAntigravityUsageEntries(
   entries: readonly AntigravityStepUsageEntry[],
 ): UsageTokenTotals | undefined {

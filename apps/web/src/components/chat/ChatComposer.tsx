@@ -237,7 +237,7 @@ import {
 } from "../../lib/attachmentUploadQueue";
 import { attachmentUploadBlockReason } from "../../lib/attachmentUploadState";
 import type { AssistantCitationSourceAnchor } from "~/lib/assistantTextSelection";
-import type { ShortcutMatchContext } from "../../keybindings";
+import { resolveChatShortcutCommand, type ShortcutMatchContext } from "../../keybindings";
 import {
   type TerminalContextDraft,
   type TerminalContextSelection,
@@ -2359,7 +2359,6 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       removeComposerDraftFile(attachmentDraftTarget, fileId);
     }
     if (attachmentChanges.filesToRestore.length > 0) {
-      // Each returning chip names its own file, even when another file shares its name and size.
       addComposerDraftFiles(attachmentDraftTarget, attachmentChanges.filesToRestore, {
         allowDuplicates: true,
       });
@@ -3232,18 +3231,18 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     runs: activeThreadRuns,
   });
   // Matches when the editor shows its placeholder, so a key never accepts text the user cannot see.
-  const promptSuggestion =
+  const offer =
     nextPrompt.suggestion !== null &&
-    prompt === "" &&
     !speechInput.freezesEditor &&
     composerContextRecords.size === 0 &&
     !isComposerApprovalState &&
     activePendingProgress === null &&
     !projectSelectionRequired &&
     !showProviderUnavailable
-      ? { text: nextPrompt.suggestion, dismiss: nextPrompt.dismiss }
+      ? nextPrompt.suggestion
       : null;
-  const offeredPromptSuggestion = offer?.text ?? null;
+  const promptSuggestion =
+    offer !== null && prompt === "" ? { text: offer.text, dismiss: nextPrompt.dismiss } : null;
 
   const canRecallPromptHistory = useStableCallback(
     (targetKey: string, edge: "start" | "end") =>
@@ -5556,8 +5555,9 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                     onCitationDraftSave={saveCitationDraftToPromptStable}
                     citationVoiceDraft={citationVoiceDraft}
                     onPaste={onComposerPasteStable}
+                    offerId={offer?.runId ?? null}
                     placeholderAction={
-                      promptSuggestion
+                      offer
                         ? {
                             label: gt`Use suggested prompt`,
                             shortcut: "Tab",
@@ -5566,8 +5566,8 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                         : undefined
                     }
                     placeholder={
-                      promptSuggestion
-                        ? promptSuggestion.text
+                      offer
+                        ? offer.text
                         : isComposerApprovalState
                           ? activePendingApproval?.supportsFeedback
                             ? gt`Send feedback to decline this request`

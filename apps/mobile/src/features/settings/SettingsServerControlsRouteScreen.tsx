@@ -633,7 +633,7 @@ function ServerSettingsDetail(props: { readonly page: SettingsPage }) {
                           label={gt`Delete old tool calls`}
                           subtitle={managedSubtitle(
                             "deleteOldToolCalls",
-                            gt`Permanently delete tool calls and reasoning after a subagent is idle for 2 days or another thread for 30 days, and long tool input and output from before a compaction after 2 days. Messages and answers stay. Runs only when the database is over 1 GiB.`,
+                            gt`Permanently delete old tool calls and reasoning when the database exceeds 1 GiB. Keep messages and answers.`,
                           )}
                           value={uniform("deleteOldToolCalls")}
                           disabled={disabledFor("deleteOldToolCalls")}
@@ -773,7 +773,7 @@ function ServerSettingsDetail(props: { readonly page: SettingsPage }) {
                           "fastWorktreeCheckout",
                           projectSelected
                             ? gt`Environment-wide setting. Select All projects to change it.`
-                            : gt`On Windows and Linux, prepares a new thread’s worktree while you type. If you don’t send, it’s deleted after five minutes. On a Mac, clones new worktrees from a cached checkout, which is deleted when you turn this off.`,
+                            : gt`Speed up new worktrees by caching on macOS or preparing them while you type.`,
                         )}
                         value={uniform("fastWorktreeCheckout")}
                         disabled={disabledFor("fastWorktreeCheckout")}

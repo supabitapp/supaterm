@@ -3,19 +3,17 @@ import { useNavigation, type StaticScreenProps } from "@react-navigation/native"
 import { environmentDraftAtom } from "@supaterm/client-runtime/environment-editing";
 import {
   canRemoveRoute,
-  ConnectionOnboarding,
   type ConnectionRoute,
   canEditRouteAddress,
   connectionRouteAddress,
   connectionRouteId,
   connectionRouteLabelText,
+  connectionRouteKind,
+  usableRoutes,
   connectionRoutes,
   type EnvironmentPresentation,
   isLearned,
-  isPairedOverConnect,
-  isRelayLearnedRoute,
   routeHttpBaseUrl,
-  signsInThroughConnect,
 } from "@supaterm/client-runtime/connection";
 import { errorDisplayMessage } from "@supaterm/client-runtime/errors";
 import { rowMoves } from "@supaterm/client-runtime/grouped-row-drag";
@@ -25,7 +23,6 @@ import {
   squashAtomCommandFailure,
 } from "@supaterm/client-runtime/state/runtime";
 import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
-import * as Option from "effect/Option";
 import { T, useGT, useMessages } from "gt-react-native";
 import { useState } from "react";
 import { Keyboard } from "react-native";
@@ -38,16 +35,18 @@ import { ListInputRow } from "../../components/ui/ListInputRow";
 import { ListRowLayout } from "../../components/ui/ListRowLayout";
 import { ScreenScrollView } from "../../components/ui/ScreenScrollView";
 import { environmentCatalog } from "../../connection/catalog";
-import { pairRouteDirectly } from "../../connection/onboarding";
-import { environmentPresentations } from "../../state/presentation";
+import {
+  environmentConnectionDetailsAtom,
+  environmentPresentations,
+} from "../../state/presentation";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { useRemoteConnections } from "../../state/use-remote-environment-registry";
+import { showcaseEnvironmentDisplayUrl } from "../showcase/showcaseEnvironmentRows";
 import { useReasonAlert } from "./components/ProblemRow";
 import { SettingsScreen } from "./components/SettingsScreen";
 import { SettingsSection } from "./components/SettingsSection";
 import { useEnvironmentAccess } from "./environmentActions";
 
-/** One way to reach an environment: its address, where it came from, and its actions. */
 export function SettingsConnectionRouteScreen({
   route: { params },
 }: StaticScreenProps<{ readonly environmentId: EnvironmentId; readonly routeId: string }>) {
@@ -80,18 +79,28 @@ function Route(props: {
   const { onUpdateEnvironment } = useRemoteConnections();
   const reorder = useAtomCommand(environmentCatalog.reorderRoutes, "route reorder");
   const removeRoute = useAtomCommand(environmentCatalog.removeRoute, { reportFailure: false });
-  const pairDirectly = useAtomCommand(pairRouteDirectly, { reportFailure: false });
   const { presentation, routes, route } = props;
   const { environmentId } = presentation.entry.target;
   const routeId = connectionRouteId(route.target);
   const label = connectionRouteLabelText(route, m);
   const address = connectionRouteAddress(route);
-  const access = useEnvironmentAccess(environmentId, presentation);
-  // Only the address someone typed can change; Supaterm Connect keeps the others current.
   const editable = canEditRouteAddress(presentation.entry, routeId);
-  const saved = routeHttpBaseUrl(route) ?? "";
+  const unused = !usableRoutes(presentation.entry).some(
+    ({ target }) => connectionRouteId(target) === routeId,
+  );
+  const details = useAtomValue(environmentConnectionDetailsAtom(environmentId));
+  const { route: active } = useEnvironmentAccess(environmentId, presentation);
+  const activeRelay =
+    connectionRouteKind(route) === "relay" &&
+    active !== null &&
+    connectionRouteId(active.target) === routeId;
+  const showcase = process.env.EXPO_PUBLIC_SHOWCASE === "1";
+  const saved =
+    (showcase ? showcaseEnvironmentDisplayUrl(presentation.entry.target.label) : undefined) ??
+    routeHttpBaseUrl(route) ??
+    "";
   const [draft, setDraft] = useAtom(environmentDraftAtom(environmentId, `address:${routeId}`));
-  const [busy, setBusy] = useState<"save" | "pair" | null>(null);
+  const [busy, setBusy] = useState(false);
   const changed = editable && draft !== null && draft.trim() !== "" && draft.trim() !== saved;
 
   const leave = () => {
@@ -106,31 +115,15 @@ function Route(props: {
     );
   };
   const save = async () => {
-    if (!changed || busy !== null) return;
+    if (!changed || busy) return;
     Keyboard.dismiss();
-    setBusy("save");
+    setBusy(true);
     const result = await onUpdateEnvironment(environmentId, { displayUrl: draft.trim() });
-    setBusy(null);
+    setBusy(false);
     if (result._tag === "Success") {
-      // An address typed while this one was saved is kept.
       setDraft((current) => (current === draft ? null : current));
       leave();
     } else report(gt`Address not saved`, result);
-  };
-  // A code is minted over the live session, on a host that can bind it to this device.
-  const canPair =
-    isRelayLearnedRoute(route) &&
-    access.route !== null &&
-    signsInThroughConnect(access.route) &&
-    Option.isSome(access.prepared) &&
-    ConnectionOnboarding.supportsDirectPairing(access.prepared.value.descriptor);
-  const pair = async () => {
-    setBusy("pair");
-    const result = await pairDirectly({ environmentId, routeId });
-    setBusy(null);
-    // The route is saved anew under its own sign-in, so this page's one is gone.
-    if (result._tag === "Success") leave();
-    else report(gt`Could not pair directly`, result);
   };
   const confirmRemove = () =>
     void Dialog.confirm({
@@ -145,7 +138,6 @@ function Route(props: {
         }),
     });
 
-  // The order without dragging, for screen readers.
   const ids = routes.map(({ target }) => connectionRouteId(target));
   const moves = rowMoves({ index: ids.indexOf(routeId), count: ids.length }).map(
     ({ id, title, to }) => ({
@@ -165,7 +157,7 @@ function Route(props: {
       title={label}
       {...(changed
         ? {
-            confirm: { label: gt`Save`, loading: busy === "save", onPress: () => void save() },
+            confirm: { label: gt`Save`, loading: busy, onPress: () => void save() },
           }
         : moves.length === 0
           ? {}
@@ -183,8 +175,8 @@ function Route(props: {
         <SettingsSection
           separated
           footer={
-            isPairedOverConnect(route)
-              ? gt`Removed when you sign out of Supaterm Connect or switch accounts.`
+            presentation.refusedRouteIds.includes(routeId)
+              ? gt`The host refused this device's sign-in. Pair this address again with Add route.`
               : undefined
           }
         >
@@ -194,8 +186,7 @@ function Route(props: {
               keyboard="url"
               placeholder="192.168.1.100:8080"
               value={draft ?? saved}
-              disabled={busy !== null}
-              returnKeyType="done"
+              disabled={busy}
               onChangeText={setDraft}
               onSubmit={() => void save()}
             />
@@ -206,36 +197,27 @@ function Route(props: {
             label={gt({ context: "how a route was added" })`Added`}
             oneLine
             detail={
-              route.target._tag === "RelayConnectionTarget"
-                ? gt`By ${{ product: "Supaterm Connect" }}`
-                : isLearned(route)
-                  ? gt({ context: "how a route was added" })`Automatically`
-                  : isPairedOverConnect(route)
-                    ? gt`Paired directly`
-                    : gt({ context: "how a route was added" })`By pairing`
+              isLearned(route)
+                ? gt({ context: "how a route was added" })`Automatically`
+                : gt({ context: "how a route was added" })`By pairing`
             }
           />
         </SettingsSection>
-        {canPair ? (
-          <SettingsSection
-            footer={gt`Pair directly to keep working on this route when Supaterm Connect is down.`}
-          >
-            <ListActionRow
-              icon="link"
-              label={gt`Pair directly`}
-              loading={busy === "pair"}
-              disabled={busy !== null}
-              onPress={() => void pair()}
-            />
+        {activeRelay && !showcase && details?.relayPath ? (
+          <SettingsSection separated>
+            <ListRowLayout label={gt`Connection`} detail={details.address ?? label} />
+            {details.relayPath.peerIp ? (
+              <ListRowLayout label={gt`Peer address`} detail={details.relayPath.peerIp} />
+            ) : null}
           </SettingsSection>
         ) : null}
-        {canRemoveRoute(routes, route) ? (
+        {canRemoveRoute(routes, route, unused) ? (
           <SettingsSection>
             <ListActionRow
               icon="trash"
               tone="danger"
               label={gt`Remove route`}
-              disabled={busy !== null}
+              disabled={busy}
               onPress={confirmRemove}
             />
           </SettingsSection>

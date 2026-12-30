@@ -1969,8 +1969,6 @@ describe("AntigravityAdapter work after the prompt ends", () => {
       assert.equal((yield* turn.awaitTerminal()).status, "completed");
       assert.include(agy.harness.assistantText(turn), "Here is the chart.");
       assert.lengthOf(agy.offers, 0);
-      // Even though PromptResponse reported wire usage before the background hold, post-settle
-      // steps inside the same deferred turn are still folded into turnTokenUsage.
       const turnId = yield* turn.providerTurnId;
       assert.deepEqual(
         agy.harness
@@ -2103,7 +2101,6 @@ describe("AntigravityAdapter work after the prompt ends", () => {
       assert.equal((yield* turn.awaitTerminal()).status, "completed");
       assert.include(agy.harness.assistantText(turn), "All 34 tests passed.");
       assert.lengthOf(agy.offers, 0);
-      // Post-settle output ran without a readable step DB, so wire-only usage stays partial.
       const turnId = yield* turn.providerTurnId;
       assert.equal(
         agy.harness
@@ -2235,8 +2232,6 @@ describe("AntigravityAdapter work after the prompt ends", () => {
       yield* agy.send(AGY_USAGE);
       yield* agy.releaseSteer;
       assert.equal((yield* turn.awaitTerminal()).status, "completed");
-      // The steer's PromptResponse omitted usage, leaving wire usage partial; native step usage
-      // recovers the whole steered turn as complete.
       const turnId = yield* turn.providerTurnId;
       assert.deepEqual(
         agy.harness
@@ -2760,7 +2755,6 @@ describe("AntigravityAdapter work after the prompt ends", () => {
       }).pipe(Effect.provide(layerSession)),
     );
 
-    // Step order recorded from agy 1.6.5: a steer becomes user input only once agy takes it.
     it.effect.each([
       { label: "keeps a launch notice unread through the old step's own tool call", read: false },
       { label: "reports a launch notice answered in one reply after a tool", read: true },
@@ -2809,7 +2803,6 @@ describe("AntigravityAdapter work after the prompt ends", () => {
           yield* profile.appendStep(15, 3, "The launched thread is done.");
           yield* agy.send(u.msg("The launched thread is done."));
           yield* agy.send(AGY_USAGE);
-          // Reported while the turn runs, not only when it settles.
           yield* agy.harness.awaitEventOf("steer.updated", (e) => e.status === "completed");
           yield* agy.releaseSteer;
         } else {

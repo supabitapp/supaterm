@@ -11,7 +11,8 @@ import {
 } from "@supaterm/shared/pullRequestAnchor";
 import { guideFocusedRows, type GuideDiffFocus } from "./guide/guideDiffFocus";
 
-import * as Clipboard from "expo-clipboard";
+import { copyTextWithHaptic } from "../../lib/copyTextWithHaptic";
+import { diffFilesCollapsedAtom } from "../../state/diff-preferences";
 import { T, useGT, useLocale, useMessages, plural, select, part } from "gt-react-native";
 import { Button } from "../../components/ui/Button";
 import { usePullRequestReviewDraft } from "./usePullRequestReviewDraft";
@@ -40,7 +41,7 @@ import {
   reviewDraftReplacement,
 } from "@supaterm/client-runtime/pull-request-review-drafts";
 
-import { RegistryContext } from "@effect/atom-react";
+import { RegistryContext, useAtomValue } from "@effect/atom-react";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { runAtomCommand } from "@supaterm/client-runtime/state/runtime";
 import { use, useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
@@ -280,8 +281,11 @@ function PullRequestFileRouteContent({ route }: PullRequestFileRouteProps) {
       setFoldChoices((current) => withFileDiffFold(current, requestedFileId, false));
   }
   const viewedIdSet = new Set(viewedIds);
+  const startsFolded = useAtomValue(diffFilesCollapsedAtom) ? "folded" : null;
   const collapsedIds = data.files
-    .filter((file) => isFileDiffCollapsed(file.id, null, foldChoices, viewedIdSet.has(file.id)))
+    .filter((file) =>
+      isFileDiffCollapsed(file.id, startsFolded, foldChoices, viewedIdSet.has(file.id)),
+    )
     .map((file) => file.id);
   const [visibleFileId, setVisibleFileId] = useState<string | null>(null);
   const nativeView = useRef<NativeReviewDiffViewHandle>(null);
@@ -364,7 +368,11 @@ function PullRequestFileRouteContent({ route }: PullRequestFileRouteProps) {
     const id = event.nativeEvent.fileId;
     if (!id) return;
     setFoldChoices((current) =>
-      withFileDiffFold(current, id, !isFileDiffCollapsed(id, null, current, viewedIdSet.has(id))),
+      withFileDiffFold(
+        current,
+        id,
+        !isFileDiffCollapsed(id, startsFolded, current, viewedIdSet.has(id)),
+      ),
     );
   };
   const visibleFile = data.files.find((file) => file.id === visibleFileId) ?? targetFile;
@@ -464,7 +472,7 @@ function PullRequestFileRouteContent({ route }: PullRequestFileRouteProps) {
               id: "copy",
               title: gt`Copy line`,
               icon: "doc.on.doc",
-              onPress: () => void Clipboard.setStringAsync(selectedRow.content ?? ""),
+              onPress: () => copyTextWithHaptic(selectedRow.content ?? "", { target: "diff line" }),
             },
           ]
         : []),
@@ -589,7 +597,10 @@ function PullRequestFileRouteContent({ route }: PullRequestFileRouteProps) {
                   const file = data.files.find((file) => file.id === event.nativeEvent.fileId);
                   if (!file || (!commit && !viewed.canToggle)) return;
                   void Haptics.selectionAsync();
-                  setFoldChoices((current) => withFileDiffFold(current, file.id, undefined));
+                  const opens = startsFolded !== null && viewedIdSet.has(file.id);
+                  setFoldChoices((current) =>
+                    withFileDiffFold(current, file.id, opens ? false : undefined),
+                  );
                   if (commit)
                     setCommitViewedPaths((current) => {
                       const next = new Set(current);

@@ -33,7 +33,6 @@ export const recordReviewTurnDiffAnswer = (
   registry: AtomRegistry.AtomRegistry,
 ) =>
   Effect.sync(() => {
-    // A review section shows one turn, not other ranges.
     if (value.fromTurnCount !== value.toTurnCount - 1) return;
     const atom = lastReviewTurnDiffsAtom(
       target.environmentId,

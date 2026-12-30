@@ -2563,6 +2563,36 @@ describe("EnvironmentSupervisor", () => {
         );
       }),
   );
+  it.effect.each([LAN_TARGET, RELAY_TARGET])(
+    "bases setup timeout advice on the route that stalled ($connectionId)",
+    (target) =>
+      Effect.gen(function* () {
+        const harness = yield* makeHarness();
+        const entry = { ...LAN_ENTRY, alternateRoutes: [RELAY_ROUTE] };
+        const supervisor = yield* EnvironmentSupervisor.make(entry, {
+          initiallyDesired: true,
+        }).pipe(
+          Effect.provideService(ConnectionDriver.ConnectionDriver, {
+            connect: (_entry, progress) =>
+              progress({ stage: "opening", prepared: preparedFor(target) }).pipe(
+                Effect.andThen(Effect.never),
+              ),
+            checkHost: () => Effect.succeed("unchecked"),
+            checkRoute: () => Effect.succeed("unchecked"),
+            preflight: () => Effect.succeed("unchecked"),
+          }),
+          Effect.provide(harness.dependencies),
+        );
+        yield* awaitState(supervisor.state, (state) => state.stage === "opening");
+        yield* TestClock.adjust("45 seconds");
+        const failed = yield* awaitState(supervisor.state, (state) => state.lastFailure !== null);
+        expect(failed.lastFailure?.via).toBe(target === RELAY_TARGET ? "relay" : "direct");
+        expect(failed.lastFailure?.message.includes("Encrypted Relay")).toBe(
+          target === RELAY_TARGET,
+        );
+      }),
+  );
+
   it.effect("gives the last route its full setup time after slow route checks", () =>
     Effect.gen(function* () {
       const harness = yield* makeHarness({

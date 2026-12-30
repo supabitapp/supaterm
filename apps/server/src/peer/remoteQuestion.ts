@@ -20,7 +20,6 @@ export function remoteQuestionNotice(
   return `Delegated task ${taskId} has an open question. ${answerIt(environmentId, threadId, requestId)}`;
 }
 
-/** Names the questions linked tasks left open, for completion messages and task results. */
 export function openQuestionsText(
   tasks: ReadonlyArray<{
     readonly id: string;
@@ -33,7 +32,6 @@ export function openQuestionsText(
 ) {
   return tasks
     .flatMap(({ id, status, remoteChild, openQuestionRequestIds = [] }) =>
-      // Someone stopped an interrupted task on purpose, and an answer would start it again.
       remoteChild === undefined || (status !== "completed" && status !== "failed")
         ? []
         : openQuestionRequestIds.map(
@@ -44,7 +42,6 @@ export function openQuestionsText(
     .join("");
 }
 
-/** That opening, kept when a short form replaces the message. A child's result cannot fake it. */
 export function openQuestionsOpening(text: string) {
   return /^(?:Delegated task \(….{4}\) left a question open\. .*\n\n)+/.exec(text)?.[0] ?? "";
 }

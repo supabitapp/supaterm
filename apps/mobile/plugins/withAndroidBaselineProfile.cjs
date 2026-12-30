@@ -2,7 +2,6 @@ const fs = require("node:fs");
 const path = require("node:path");
 const { withAppBuildGradle, withDangerousMod } = require("expo/config-plugins");
 
-// ProfileInstaller writes the APK's baseline profile on sideloads and non-Play installs.
 const PROFILE_INSTALLER_DEPENDENCY =
   'implementation("androidx.profileinstaller:profileinstaller:1.4.1")';
 

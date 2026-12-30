@@ -3944,6 +3944,63 @@ it.live("a snapshot's console entries include what the page threw and never caug
   ).pipe(Effect.provide(layer)),
 );
 
+it.live("a desktop tab's first snapshot lists what its page logged and requested on load", () =>
+  Effect.scoped(
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const profile = yield* fs.makeTempDirectoryScoped();
+      const desktop = yield* Effect.acquireRelease(
+        Effect.promise(() =>
+          chromium.launchPersistentContext(profile, {
+            headless: true,
+            args: ["--remote-debugging-port=0"],
+          }),
+        ),
+        (context) => Effect.promise(() => context.close()),
+      );
+      const url = "http://preview.test/";
+      yield* Effect.promise(() =>
+        desktop.route(`${url}**`, (route) =>
+          route.request().url() === url
+            ? route.fulfill({
+                contentType: "text/html",
+                body: `<h1>Probe</h1><script>console.error("boom-load"); fetch("/missing.json")</script>`,
+              })
+            : route.fulfill({ status: 404 }),
+        ),
+      );
+      const [port] = (yield* fs.readFileString(`${profile}/DevToolsActivePort`)).split("\n");
+      realDesktopPage = async () => {
+        await desktop.pages()[0]!.goto(url, { waitUntil: "networkidle" });
+        const browser = await chromium.connectOverCDP(`http://127.0.0.1:${port}`);
+        return { browser, page: browser.contexts()[0]!.pages()[0]! };
+      };
+      const broker = yield* Broker.PreviewAutomationBroker;
+      yield* Effect.yieldNow;
+      desktopRendersNext = true;
+      const { tabId } = yield* broker.invoke<PreviewAutomationStatus>({
+        scope,
+        operation: "open",
+        input: { url, reuseExistingTab: false, open: false },
+      });
+      const snapshot = yield* broker.invoke<PreviewAutomationSnapshotMetadata>({
+        scope,
+        tabId: PreviewTabId.make(tabId!),
+        operation: "snapshot",
+        input: { pixelsRequired: false },
+      });
+      expect(snapshot.visibleText).toBe("Probe");
+      expect.soft(snapshot.consoleEntries.map(({ text }) => text)).toContain("boom-load");
+      expect(snapshot.networkEntries.map((entry) => [entry.url, entry.status])).toEqual(
+        expect.arrayContaining([
+          [url, 200],
+          [`${url}missing.json`, 404],
+        ]),
+      );
+    }),
+  ).pipe(Effect.provide(layer)),
+);
+
 it.live("an agent answers the page's file picker or sets files on a file input", () =>
   Effect.scoped(
     Effect.gen(function* () {

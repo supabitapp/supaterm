@@ -62,7 +62,7 @@ function platformThemeVariables(
   const usesDefaultPalette = themeId === DEFAULT_MOBILE_THEME_ID || themeId === "material-you";
   const variables = usesDefaultPalette
     ? defaults[appearance]
-    : getMobileThemeVariables(themeId, appearance, customThemes);
+    : getMobileThemeVariables(themeId, appearance, null, customThemes);
   // Android's frame surrounds the sidebar and chat panes. Light iPad sidebars
   // reuse that stronger tonal fill; dark sidebars retain the shared darker pane
   // beneath the chat canvas. System colors replace these roles later.

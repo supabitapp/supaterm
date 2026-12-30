@@ -22,9 +22,6 @@ function assignStyleItem(style, name, value) {
   }
 }
 
-// RN's WindowUtil.enableEdgeToEdge() defaults enforceNavigationBarContrast to true unless
-// AppTheme opts out, and only turns edge-to-edge on below Android 15 with edgeToEdgeEnabled=true.
-// Without both, Android 10-14 and 3-button nav bars paint a light scrim or clip above the bar.
 module.exports = function withAndroidEdgeToEdgeBars(config) {
   config = withAndroidColors(config, (nextConfig) => {
     nextConfig.modResults = AndroidConfig.Colors.assignColorValue(nextConfig.modResults, {

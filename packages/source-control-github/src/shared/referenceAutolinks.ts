@@ -48,7 +48,6 @@ export function gitHubReferenceAutolinks(
       // `@angular/*`, `@testing-library/jest-dom/vitest` and `@sveltejs/kit@3.7.0` are packages, not
       // a user or a team.
       if (text[end] === "/" || (mention.includes("/") && text[end] === "@")) continue;
-      // Dotted identifiers like `@pytest.mark` and `@components/Button.tsx` are not mentions.
       if (text[end] === "." && /\w/u.test(text[end + 1] ?? "")) continue;
       if (!mention.includes("/") && text.startsWith("[bot]", end)) continue;
       const [organization, team] = mention.split("/");

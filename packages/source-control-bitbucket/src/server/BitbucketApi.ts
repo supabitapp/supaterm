@@ -492,7 +492,6 @@ function parseBitbucketRepositorySlug(value: string): BitbucketRepositoryLocator
 }
 
 const SCP_ADDRESS = /^[^-@/\\:\s][^/\\:\s]*@[^@:/]+:(.+)$/;
-// A plain host and exactly `workspace/repository`.
 const SCP_REPOSITORY = /^[^/\\:\s]+@[\w.-]+:\/?[^/]+\/[^/]+\/?$/u;
 
 function parseBitbucketRemoteUrl(remoteUrl: string): BitbucketRepositoryLocator | null {
@@ -716,8 +715,6 @@ export const make = Effect.gen(function* () {
     repository: string,
   ): Effect.Effect<BitbucketRepositoryLocator, BitbucketApiError> => {
     const address = repository.trim();
-    // Split on "/", `git@bitbucket.org:workspace/repo.git` would name the workspace
-    // `git@bitbucket.org:workspace`. An address on a host this API does not serve is refused.
     const locator = !SCP_ADDRESS.test(address)
       ? parseBitbucketRepositorySlug(address)
       : SCP_REPOSITORY.test(address) && servesProvider(recognizeRemoteWith(definition, address))

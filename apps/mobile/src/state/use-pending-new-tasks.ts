@@ -18,7 +18,7 @@ import {
   type ThreadOutboxSendGate,
 } from "./pending-new-tasks-model";
 import { pendingThreadCreationOutcomesAtom, withLaunchingThreads } from "./pending-thread-creation";
-import { threadKey } from "@supaterm/client-runtime/state/entities";
+import { visibleThreadRefs } from "@supaterm/client-runtime/state/threads";
 import { flattenQueuedThreadMessages } from "./thread-outbox-model";
 import { environmentThreadShells } from "./threads";
 import { newTaskComposerDraftsAtom } from "./use-composer-drafts";
@@ -98,8 +98,9 @@ export function usePendingNewTasks(): ReadonlyArray<PendingNewTask> {
   }));
   const sendGate = useAtomValue(threadOutboxSendGateAtom);
   const hiddenKeys = useAtomValue(environmentThreadShells.hiddenThreadKeysAtom);
-  const visibleMessages = flattenQueuedThreadMessages(queuedMessagesByThreadKey).filter(
-    (message) => !hiddenKeys.has(threadKey(message)),
+  const visibleMessages = visibleThreadRefs(
+    flattenQueuedThreadMessages(queuedMessagesByThreadKey),
+    hiddenKeys,
   );
   return [...draftTasks, ...buildPendingQueuedTasks(visibleMessages, sendGate, resolve)];
 }
@@ -111,6 +112,7 @@ export function useLaunchingThreads(
   const resolve = useMessages();
   const queuedMessagesByThreadKey = useThreadOutboxMessages();
   const outcomes = useAtomValue(pendingThreadCreationOutcomesAtom);
+  const hiddenThreadKeys = useAtomValue(environmentThreadShells.hiddenThreadKeysAtom);
   const sendGate = useAtomValue(threadOutboxSendGateAtom);
   return useMemo(() => {
     const launches = [
@@ -121,6 +123,6 @@ export function useLaunchingThreads(
         outcome.kind === "delivered" ? [outcome.message] : [],
       ),
     ];
-    return withLaunchingThreads({ threads, launches }, resolve);
-  }, [threads, queuedMessagesByThreadKey, outcomes, sendGate, resolve]);
+    return withLaunchingThreads({ threads, launches, hiddenThreadKeys }, resolve);
+  }, [threads, queuedMessagesByThreadKey, outcomes, hiddenThreadKeys, sendGate, resolve]);
 }

@@ -354,13 +354,6 @@ export function useThreadComposerState(input: { readonly workspaceMissing?: bool
     : null;
   const modelSelection = selectedDraft.modelSelection ?? threadModelSelection;
   const providers = serverConfig?.providers;
-  const freshContext = threadDraftSettings.freshContext === true;
-  const selectPendingHandoff = useMemo(
-    () => (structure: ThreadStructure | null) =>
-      resolvePendingHandoff(structure, handoffSelection, providers ?? [], freshContext),
-    [handoffSelection, providers, freshContext],
-  );
-  const pendingHandoff = useThreadStructureValue(selectedThreadRef, selectPendingHandoff);
   const runtimeMode = threadDraftSettings.runtimeMode ?? selectedThread?.runtimeMode ?? null;
   const canSwitchThreadProvider = threadAllowsProviderSwitch({
     thread: selectedThreadShell,

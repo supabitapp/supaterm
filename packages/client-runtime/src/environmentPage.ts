@@ -11,6 +11,7 @@ import {
   type ConnectionRouteKind,
   connectionRouteLabelText,
   connectionRoutes,
+  routeForTarget,
 } from "./connection/routes.ts";
 import { managedUpdatesDenial } from "./contractLabels.ts";
 import {
@@ -18,7 +19,8 @@ import {
   serverUpdateFailureText,
   type ServerUpdateState,
 } from "./state/server.ts";
-import { managedMachineUpdateDenial, supportsServerUpdate } from "./updateServers.ts";
+import { managedServerUpdateDenial } from "./managedPolicy.ts";
+import { supportsServerUpdate } from "./updateServers.ts";
 
 export type EnvironmentTone = "good" | "danger" | "warning" | "muted";
 
@@ -28,7 +30,7 @@ export interface EnvironmentStatusLine {
 }
 
 export const CONNECTION_ROUTE_ICONS = {
-  relay: "cloud",
+  relay: "lock",
   loopback: "desktopcomputer",
   lan: "wifi",
   tailnet: "point.3.connected.trianglepath.dotted",
@@ -37,27 +39,22 @@ export const CONNECTION_ROUTE_ICONS = {
   ssh: "terminal",
 } as const satisfies Record<ConnectionRouteKind, string>;
 
-/** The route the live connection runs over, or null while there is none. */
 export function activeConnectionRoute(
   entry: ConnectionCatalogEntry,
   connected: boolean,
   target: ConnectionTarget | null,
 ): ConnectionRoute | null {
   if (!connected || target === null) return null;
-  const id = connectionRouteId(target);
-  return connectionRoutes(entry).find((route) => connectionRouteId(route.target) === id) ?? null;
+  return routeForTarget(connectionRoutes(entry), target) ?? null;
 }
 
 interface EnvironmentStatusInput {
   readonly entry: Pick<ConnectionCatalogEntry, "enabled">;
-  readonly connection: Pick<EnvironmentPresentation["connection"], "phase" | "error"> & {
-    readonly awaitingApproval?: boolean | undefined;
-  };
+  readonly connection: Pick<EnvironmentPresentation["connection"], "phase" | "error" | "i18nError">;
 }
 
 const isThisDevice = (route: ConnectionRoute) => connectionRouteKind(route) === "loopback";
 
-/** An environment's one line in the list: how it is reached, or what is wrong. */
 export function environmentListLine(
   { entry, connection }: EnvironmentStatusInput,
   route: ConnectionRoute | null,
@@ -71,18 +68,16 @@ export function environmentListLine(
       tone: "muted",
     };
   }
-  const failed = entry.enabled && connection.error !== null && connection.awaitingApproval !== true;
+  const failed = entry.enabled && connection.error !== null;
   return {
     text: connectionListStatus(connection, entry.enabled, resolve),
     tone: failed || connection.phase === "unsupported" ? "danger" : "muted",
   };
 }
 
-/** The line under an environment's name on its page. */
 export function environmentPageLine(
   presentation: EnvironmentStatusInput,
   route: ConnectionRoute | null,
-  /** Seconds until the next try, while it waits for one. */
   retryInSeconds: number | null,
   resolve: M = mSource,
 ): EnvironmentStatusLine {
@@ -109,7 +104,6 @@ export function environmentPageLine(
       };
 }
 
-/** A route's state in one or two words. Null where this device knows nothing about it. */
 export function connectionRouteStatus(
   route: ConnectionRoute,
   input: {
@@ -118,8 +112,6 @@ export function connectionRouteStatus(
     readonly active: ConnectionRoute | null;
     readonly refusedRouteIds: ReadonlyArray<string>;
     readonly failure: SupervisorConnectionState["lastFailure"];
-    /** Supaterm Connect's own word on the machine's tunnel. */
-    readonly relayOffline: boolean;
   },
   resolve: M = mSource,
 ): EnvironmentStatusLine | null {
@@ -131,23 +123,13 @@ export function connectionRouteStatus(
   if (input.refusedRouteIds.includes(id)) {
     return { text: resolve(msg("Sign-in refused")), tone: "danger" };
   }
-  const relay = route.target._tag === "RelayConnectionTarget";
-  if (relay && input.relayOffline) {
-    return { text: resolve(msg({ context: "connection status" })`Offline`), tone: "danger" };
-  }
   if (input.connected) {
     return { text: resolve(msg({ context: "a route that can be used" })`Ready`), tone: "muted" };
   }
-  // A failed try went over every route, but the failure only speaks for the kind it names.
   const { failure } = input;
-  const unanswered =
-    failure !== null &&
-    (failure.reason === "network" ||
-      failure.reason === "timeout" ||
-      failure.reason === "transport" ||
-      failure.reason === "remote-unavailable" ||
-      failure.reason === "endpoint-unavailable");
-  return unanswered && (failure.via === undefined || (failure.via === "relay") === relay)
+  if (failure?._tag !== "ConnectionTransientError") return null;
+  const relay = connectionRouteKind(route) === "relay";
+  return failure.via === undefined || (failure.via === "relay") === relay
     ? { text: resolve(msg("No answer")), tone: "danger" }
     : null;
 }
@@ -181,7 +163,6 @@ export const ENVIRONMENT_ACTIONS = {
 interface EnvironmentActionState {
   readonly enabled: boolean;
   readonly pinned: boolean;
-  /** False for a server this app can't talk to, whose switch would do nothing. */
   readonly canSwitch: boolean;
 }
 
@@ -190,12 +171,10 @@ const switchActions = ({ enabled, canSwitch }: EnvironmentActionState): Environm
 const pinAction = ({ pinned }: EnvironmentActionState): EnvironmentAction =>
   pinned ? "unpin" : "pin";
 
-/** The swipe actions of a row, the full swipe's first. */
 export const environmentSwipeActions = (
   state: EnvironmentActionState,
 ): ReadonlyArray<EnvironmentAction> => [...switchActions(state), pinAction(state), "remove"];
 
-/** What holding a row offers. */
 export const environmentRowActions = (
   state: EnvironmentActionState & { readonly canRename: boolean },
 ): ReadonlyArray<EnvironmentAction> => [
@@ -206,7 +185,6 @@ export const environmentRowActions = (
   "remove",
 ];
 
-/** What the environment page's menu offers. */
 export const environmentPageActions = (state: {
   readonly enabled: boolean;
   readonly hasMcpUrl: boolean;
@@ -223,7 +201,6 @@ export interface EnvironmentUpdateCheck {
   readonly targetVersion: string | null;
 }
 
-/** Longer text behind a tap. */
 export interface EnvironmentNote {
   readonly title: string;
   readonly text: string;
@@ -231,33 +208,27 @@ export interface EnvironmentNote {
 }
 
 export interface EnvironmentUpdateView {
-  /** The Supaterm row's value, or null before the server said its version. */
   readonly version: string | null;
   readonly note: EnvironmentNote | null;
-  /** The update section, only when there is something to do or to know about one. */
   readonly offer: {
     readonly kind: "install" | "running" | "blocked" | "required";
     readonly title: string;
     readonly line: string | null;
     readonly footer: string | null;
-    /** Why it can't be or was not installed, behind a tap. */
     readonly problem: string | null;
     readonly targetVersion: string | null;
   } | null;
 }
 
-/** What an environment's page says and offers about its Supaterm version. */
 export function environmentUpdateView(
   input: {
     readonly config: Pick<ServerConfig, "environment" | "managedPolicy" | "refusedUpdates"> | null;
     readonly connected: boolean;
-    /** A server too old for this app: it only answers for an update. */
     readonly outdated: boolean;
     readonly check: EnvironmentUpdateCheck | null;
     readonly checking: boolean;
     readonly checkError: string | null;
     readonly update: ServerUpdateState;
-    /** Why this device can't maintain the environment, or null. */
     readonly accessNote: string | null;
   },
   resolve: M = mSource,
@@ -267,7 +238,7 @@ export function environmentUpdateView(
   const release = input.check !== null && input.check.fromVersion === version ? input.check : null;
   const policy = config?.managedPolicy;
   const denial = managedUpdatesDenial(policy, resolve) ?? null;
-  const target = denial === null ? (release?.targetVersion ?? null) : null;
+  const target = release?.targetVersion ?? null;
   const upToDate = release !== null && release.targetVersion === null && input.checkError === null;
 
   const shortVersion = version === undefined ? null : shortReleaseVersion(version);
@@ -290,7 +261,6 @@ export function environmentUpdateView(
       ? null
       : { title: resolve(msg("Could not check for updates")), text: input.checkError };
   })();
-  // The row shows a nightly's short name, so a tap shows the rest of it.
   const note: EnvironmentNote | null =
     version === undefined || version === shortVersion
       ? problemNote
@@ -319,10 +289,12 @@ export function environmentUpdateView(
           ? resolve(msg("Restarting and reconnecting…"))
           : update.stage === "installing"
             ? resolve(msg("Installing update…"))
-            : resolve(msg("Downloading update…"));
+            : update.stage === "starting"
+              ? resolve(msg("Starting…"))
+              : resolve(msg("Downloading update…"));
       return { ...base, kind: "running", title };
     }
-    if (!input.connected && !outdated) return null;
+    if (denial !== null || (!input.connected && !outdated)) return null;
     if (target === null || shortTarget === null) {
       if (!outdated) return null;
       return {
@@ -345,13 +317,11 @@ export function environmentUpdateView(
           : resolve(msg`Now on ${{ version: shortVersion }}`);
     const capabilities = config?.environment.capabilities;
     const refusal =
-      (config === null
-        ? undefined
-        : managedMachineUpdateDenial(
-            config,
-            capabilities?.serverSelfUpdate === "desktop-managed" ? undefined : target,
-            resolve,
-          )) ?? refusedUpdateReason(config, target);
+      managedServerUpdateDenial(
+        policy,
+        capabilities?.serverSelfUpdate === "desktop-managed" ? undefined : target,
+        resolve,
+      ) ?? refusedUpdateReason(config, target);
     const blocked =
       refusal ??
       (outdated ? null : input.accessNote) ??
@@ -391,7 +361,6 @@ export function environmentUpdateView(
   };
 }
 
-/** Pinned environments first, then the others, each in the saved order. */
 export function groupEnvironments<Item>(
   items: Iterable<Item>,
   isPinned: (item: Item) => boolean,

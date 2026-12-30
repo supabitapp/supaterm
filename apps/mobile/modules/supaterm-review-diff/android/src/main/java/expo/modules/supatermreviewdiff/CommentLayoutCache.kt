@@ -9,13 +9,11 @@ import kotlin.math.min
 
 private const val COMMENT_MAX_LINES = 3
 
-/** Comment cards draw every frame while scrolling, so each row's text is laid out once per width and style. */
 internal class CommentLayoutCache(private val lineSpacingPx: Float) {
   private val layoutsByRowId = HashMap<String, StaticLayout>()
 
   fun clear() = layoutsByRowId.clear()
 
-  /** [paint] must already be configured for the comment text. */
   fun get(row: DiffRow, paint: Paint, width: Float): StaticLayout =
     layoutsByRowId.getOrPut(row.id) {
       val text = row.commentText.trim().ifEmpty { "Comment" }

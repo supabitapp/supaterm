@@ -59,7 +59,6 @@ const KeybindingsInvalidEntryIssue = Schema.Struct({
   kind: Schema.Literal("keybindings.invalid-entry"),
   message: TrimmedNonEmptyString,
   index: Schema.Number,
-  /** The fields as written in the file. One that is missing or not a string is left out. */
   entry: Schema.optionalKey(
     Schema.Struct({
       key: Schema.optionalKey(Schema.String),
@@ -1326,7 +1325,6 @@ export const ServerUpsertKeybindingInput = Schema.Struct({
 });
 export type ServerUpsertKeybindingInput = typeof ServerUpsertKeybindingInput.Type;
 
-/** Unvalidated, so a rule the server reported as invalid can be removed too. */
 export const ServerRemoveKeybindingInput = Schema.Struct({
   key: Schema.String,
   command: Schema.String,

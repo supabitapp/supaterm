@@ -9,6 +9,7 @@ import { useResolveClassNames } from "uniwind";
 
 import { AppText as Text } from "../../components/ui/AppText";
 import { cn } from "../../lib/cn";
+import { useDiffColorOverrides } from "../diffs/useDiffColorOverrides";
 import { EmptyState } from "../../components/ui/EmptyState";
 import { NodeIcon } from "../../components/ui/NodeIcon";
 import { changeRequestTermKind } from "../../lib/changeRequestTerm";
@@ -112,6 +113,7 @@ export function PullRequestDiffStats(props: {
             textSize,
             "font-supaterm-medium tabular-nums text-adaptive-emerald-600-400",
           )}
+          style={diffColors && { color: diffColors.addText }}
         >
           +{props.additions.toLocaleString()}
         </Text>

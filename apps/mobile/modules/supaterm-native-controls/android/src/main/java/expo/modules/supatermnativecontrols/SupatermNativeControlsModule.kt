@@ -31,7 +31,6 @@ import okhttp3.OkHttpClient
 class SupatermNativeControlsModule : Module() {
   private var filePreviewPromise: Promise? = null
 
-  // Expo keeps its fetch client private. Found by type, because release builds rename the field.
   private fun fetchClient(): OkHttpClient? {
     val fetch = appContext.registry.getModule("ExpoFetchModule")
     return fetch?.javaClass?.declaredFields.orEmpty()
@@ -53,7 +52,6 @@ class SupatermNativeControlsModule : Module() {
       DateFormat.is24HourFormat(context)
     }
 
-    // Best effort: a failure here must not fail the request that follows.
     Function("dropIdleFetchConnections") {
       runCatching { fetchClient()?.connectionPool?.evictAll() }
       Unit

@@ -7,6 +7,7 @@ import {
   ThreadId,
   TurnItemId,
   RunId,
+  NodeId,
   NonNegativeInt,
   PositiveInt,
   ProjectId,
@@ -184,7 +185,6 @@ const PendingRequestTool = Tool.make("supaterm_pending_request", {
     Schema.Struct({ requestId: RuntimeRequestId, questions: Schema.Array(question) }),
     Schema.Struct({
       ...OrchestrationV2DispatchCommandResult.fields,
-      /** For a linked caller: the run the answer started or queued, unless a running turn took it. */
       started: Schema.optional(
         Schema.Struct({
           runId: RunId,
@@ -192,7 +192,6 @@ const PendingRequestTool = Tool.make("supaterm_pending_request", {
           message: Schema.String,
         }),
       ),
-      /** The follow-up task recorded here for that run. */
       taskId: Schema.optional(NodeId),
     }),
   ]),

@@ -91,6 +91,11 @@ export function cliReleaseChannelOf(version: string): CliReleaseChannel {
   return channel === "nightly" || channel === "preview" ? channel : "stable";
 }
 
+export function shortReleaseVersion(version: string): string {
+  const channel = cliReleaseChannelOf(version);
+  return channel === "stable" ? version : `${version.slice(0, version.indexOf("-"))} ${channel}`;
+}
+
 export function cliReleaseCdnBaseUrl(version: string, mirror?: string | null) {
   if (mirror?.trim() || cliReleaseChannelOf(version) === "preview") return undefined;
   return `${RELEASE_CDN_URL}/v${version}`;

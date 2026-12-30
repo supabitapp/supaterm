@@ -3423,8 +3423,9 @@ function OpenCommandPaletteDialog(props: {
 
   function handleKeyDown(event: KeyboardEvent<HTMLInputElement>): void {
     const highlightedItemValue = highlight.getState().value;
-    if (event.key === "Enter" && isImeComposing(event)) {
-      // Confirming an IME candidate must not submit a path or select a row.
+    const composing = isImeComposing(event);
+    if (event.key === "Enter" && (event.repeat || composing)) {
+      if (!composing) event.preventDefault();
       (event as typeof event & { preventBaseUIHandler?: () => void }).preventBaseUIHandler?.();
       return;
     }

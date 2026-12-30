@@ -10,7 +10,6 @@ import * as Atom from "effect/reactivity/Atom";
 const SLICE_MS = 4;
 const empty = Atom.make<ParsedThreadLinks | null>(null);
 
-/** Scope the parse to the mounted message. A global family would retain every streamed prefix on Hermes. */
 export function createThreadLinksAtom(markdown: string) {
   if (!hasThreadLinks(markdown)) return empty;
   return Atom.make(
@@ -20,7 +19,6 @@ export function createThreadLinksAtom(markdown: string) {
       let step = task.next();
       while (!step.done) {
         if (performance.now() >= deadline) {
-          // Yield to the native event loop. A microtask would still block the next paint.
           yield* Effect.sleep(1);
           deadline = performance.now() + SLICE_MS;
         }

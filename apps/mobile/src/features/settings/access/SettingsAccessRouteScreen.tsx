@@ -173,6 +173,9 @@ export function SettingsAccessRouteScreen({
             labelled={!picking}
           />
         )}
+        <SharedThreadsSection
+          environments={requested === undefined ? choices : [{ environmentId: requested }]}
+        />
       </ScreenScrollView>
     </SettingsScreen>
   );
@@ -377,7 +380,7 @@ function EnvironmentAccess({
       )}
       <ThreadLinksSection environmentId={environmentId} />
       <SettingsSection title={gt`Permissions`}>
-        <SessionPermissions environmentId={environmentId} connected={access.connected} />
+        <SessionPermissions environmentId={environmentId} />
       </SettingsSection>
     </>
   );

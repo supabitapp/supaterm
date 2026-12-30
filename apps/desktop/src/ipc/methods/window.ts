@@ -565,7 +565,6 @@ export const revealWindow = DesktopIpc.makeIpcMethod({
     ) {
       return;
     }
-    // Unlike a plain reveal, this waits for the first paint of a window that is still loading.
     yield* (yield* DesktopWindow.DesktopWindow).activate;
   }),
 });

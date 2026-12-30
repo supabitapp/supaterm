@@ -28,6 +28,7 @@ import { threadSearchPullRequests } from "@supaterm/shared/threadPullRequests";
 
 import { threadKey } from "./entities.ts";
 import type { EnvironmentThreadShell } from "./models.ts";
+import { isRetainedThreadCopy } from "./threadTagFilter.ts";
 import { getThreadSortTimestamp } from "./threadSort.ts";
 
 /**
@@ -215,7 +216,7 @@ export function movedThreadCopyKeys(threads: ReadonlyArray<MovableThread>): Read
   }
   if (copies.size > 0) {
     for (const thread of threads) {
-      if (thread.keptAfterHandoff || (thread.handoff && thread.handoff.state !== "departed")) {
+      if (isRetainedThreadCopy(thread)) {
         copies.delete(threadKey({ environmentId: thread.environmentId, threadId: thread.id }));
       }
     }
@@ -227,7 +228,7 @@ export function movedThreadCopyKeys(threads: ReadonlyArray<MovableThread>): Read
     ),
   );
   for (const copy of departed) {
-    if (listed.has(copy.continuesAs)) copies.add(copy.key);
+    if (listed.has(copy.continuesAs) || copies.has(copy.continuesAs)) copies.add(copy.key);
   }
   return copies;
 }

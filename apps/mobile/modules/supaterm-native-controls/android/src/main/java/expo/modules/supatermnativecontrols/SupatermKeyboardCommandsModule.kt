@@ -98,6 +98,7 @@ class SupatermKeyboardCommandsView(
     val key = event.keyCode
     return when {
       event.isAltPressed -> when (key) {
+        KeyEvent.KEYCODE_O -> "arrangeThreads"
         KeyEvent.KEYCODE_P -> "toggleThreadPin"
         KeyEvent.KEYCODE_F -> "forkThread"
         else -> null
@@ -114,23 +115,6 @@ class SupatermKeyboardCommandsView(
       else -> null
     }
   }
-
-  private fun shiftCommandFor(keyCode: Int): String? =
-    when (keyCode) {
-      KeyEvent.KEYCODE_C -> "copyThreadReference"
-      KeyEvent.KEYCODE_H -> "cycleHost"
-      else -> null
-    }
-
-  private fun altCommandFor(keyCode: Int): String? =
-    if (keyCode == KeyEvent.KEYCODE_O) "arrangeThreads" else null
-
-  private fun plainCommandFor(keyCode: Int): String? =
-    if (keyCode in KeyEvent.KEYCODE_1..KeyEvent.KEYCODE_9) {
-      "thread.jump.${keyCode - KeyEvent.KEYCODE_1 + 1}"
-    } else {
-      null
-    }
 }
 
 /**

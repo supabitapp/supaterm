@@ -63,8 +63,6 @@ private final class ComposerTextAttachment: NSTextAttachment {
     super.init(data: nil, ofType: nil)
   }
 
-  // TextKit can route every tap to the next character if a chip exceeds the line by even a
-  // fraction of a point. Fit each new line width without replacing the draft or its undo history.
   override func attachmentBounds(
     for textContainer: NSTextContainer?, proposedLineFragment lineFrag: CGRect,
     glyphPosition position: CGPoint, characterIndex charIndex: Int
@@ -1384,8 +1382,6 @@ public final class SupatermComposerEditorView: ExpoView, UITextViewDelegate, UIT
     let paragraph = NSMutableParagraphStyle()
     paragraph.minimumLineHeight = lineHeight
     paragraph.maximumLineHeight = lineHeight
-    // TextKit puts extra line height above the ascender while UILabel centers the plain
-    // placeholder in the line box; raising the baseline keeps typed text aligned with it.
     let baselineOffset = max(0, (lineHeight - font.lineHeight) / 2)
     return [
       .font: font,
@@ -1552,7 +1548,7 @@ public final class SupatermComposerEditorView: ExpoView, UITextViewDelegate, UIT
   private func wrappedPlaceholderContentSize() -> CGSize {
     let fitted = fittedPlaceholderSize()
     return CGSize(
-      width: fitted.height <= lineHeight + 0.5 ? ceil(fitted.width) : 0,
+      width: ceil(fitted.width),
       height: ceil(min(lineHeight * 4, max(lineHeight, fitted.height)))
     )
   }

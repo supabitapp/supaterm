@@ -113,7 +113,12 @@ import {
 } from "./KeybindingsSettings.logic";
 import { KEYBINDING_ISSUES_ANCHOR_ID } from "../KeybindingsUpdateToast.logic";
 import { SettingsGroup } from "./SettingsGroup";
-import { SettingsPageContainer, SettingsSection, useSettingsSearchTarget } from "./settingsLayout";
+import {
+  SettingsPageContainer,
+  SettingsRow,
+  SettingsSection,
+  useSettingsSearchTarget,
+} from "./settingsLayout";
 import { keybindingSearchAnchorId, useSearchableSetting } from "./settingsSearch";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
@@ -1658,7 +1663,6 @@ function KeybindingIssueRow({
       : (entry?.command ?? gt`Entry ${{ position: issue.index + 1 }}`);
   return (
     <SettingsRow
-      className="rounded-none"
       title={<span className="font-mono break-all">{name}</span>}
       description={
         <>
@@ -1927,7 +1931,6 @@ export function KeybindingsSettingsPanel() {
     );
   };
 
-  // The list shows one environment's file, so only that file changes.
   const removeIssue = (target: ServerRemoveKeybindingInput) => {
     if (
       !primaryEnvironment ||
@@ -2026,6 +2029,11 @@ export function KeybindingsSettingsPanel() {
         </p>
       ) : null}
       <div className="flex flex-col gap-6">
+        <KeybindingIssuesSection
+          issues={primaryEnvironment?.serverConfig?.issues ?? []}
+          isRemoving={isRemovingIssue || !canWriteSettings}
+          onRemove={removeIssue}
+        />
         {canWriteSettings && isAddingBinding ? (
           <SettingsGroup>
             <NewKeybindingSettingsRow

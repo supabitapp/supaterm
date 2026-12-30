@@ -34,7 +34,6 @@ const isBrowserControlInterrupted = Schema.is(BrowserControlInterrupted);
 
 const MAX_EVALUATION_BYTES = 64_000;
 const MAX_VISIBLE_TEXT_LENGTH = 20_000;
-/** How much of the page tree to read: twice what a snapshot returns, since redacting shortens it. */
 const TREE_READ_LENGTH = 2 * MAX_VISIBLE_TEXT_LENGTH;
 const MAX_SCREENSHOT_WIDTH = 1280;
 // Two attempts must fit in a snapshot's 10-second deadline.
@@ -214,7 +213,6 @@ const targetPoint = async (
   return { x: (viewport?.width ?? 0) / 2, y: (viewport?.height ?? 0) / 2 };
 };
 
-/** Finding a locator's point costs a scroll and a box read, which the input action then repeats. */
 const pointAt = async (
   pointer: PointerReporter | undefined,
   phase: "move" | "click",
@@ -339,6 +337,52 @@ const answered = <A>(promise: Promise<A>, limitMs = FRAME_ANSWER_MS) => {
     timer = setTimeout(() => resolve(undefined), limitMs);
   });
   return Promise.race([promise.catch(() => undefined), late]).finally(() => clearTimeout(timer));
+};
+
+export const earlierRequests = async (
+  page: Page,
+  recorded: ReadonlyArray<PreviewAutomationNetworkEntry>,
+): Promise<ReadonlyArray<PreviewAutomationNetworkEntry> | undefined> => {
+  const timings = await answered(
+    page.evaluate(RESOURCE_TIMINGS_SCRIPT) as Promise<
+      ReadonlyArray<{ url: string; initiator: string; status: number; endedAt: number }>
+    >,
+  );
+  const messages = timings && (await answered(page.consoleMessages({ filter: "all" })));
+  if (!messages) return undefined;
+  const withoutHash = (url: string) => url.replace(/#.*/s, "");
+  const seen = new Map<string, number>();
+  for (const { url } of recorded) seen.set(withoutHash(url), (seen.get(withoutHash(url)) ?? 0) + 1);
+  const failures = new Map<string, { status: number | null; errorText?: string }>();
+  for (const message of messages) {
+    const [, errorText, status] =
+      /^Failed to load resource: (?:(net::\w+)|the server responded with a status of (\d+))/.exec(
+        message.text(),
+      ) ?? [];
+    const url = withoutHash(message.location().url);
+    if (errorText) failures.set(url, { status: null, errorText });
+    else if (status) failures.set(url, { status: Number(status) });
+  }
+  const earlier: Array<PreviewAutomationNetworkEntry> = [];
+  for (const { url, initiator, status, endedAt } of timings.toReversed()) {
+    if (!/^https?:/.test(url)) continue;
+    const key = withoutHash(url);
+    const count = seen.get(key) ?? 0;
+    if (count > 0) {
+      seen.set(key, count - 1);
+      continue;
+    }
+    const failure = status === 0 ? failures.get(key) : undefined;
+    earlier.push({
+      url,
+      method: /^(?:fetch|xmlhttprequest|beacon)$/.test(initiator) ? "unknown" : "GET",
+      status: failure?.status ?? (status || null),
+      failed: failure?.errorText !== undefined,
+      ...(failure?.errorText === undefined ? {} : { errorText: failure.errorText }),
+      timestamp: new Date(endedAt).toISOString(),
+    });
+  }
+  return earlier.reverse();
 };
 
 /**
@@ -896,7 +940,6 @@ const capture = async (
     }
   };
   if (parts === "pixels") {
-    // Returns no refs, so the ones the agent already holds stay valid.
     const state = refsFor(input.page);
     const { generation } = state;
     const [url, data] = await Promise.all([
@@ -913,7 +956,6 @@ const capture = async (
   // A late metrics reply must not begin a capture after viewers have resumed.
   if (Date.now() >= deadline) throw snapshotTimedOut();
   const scale = Math.min(1, MAX_SCREENSHOT_WIDTH / (viewport.width * renderScale));
-  // Only an unzoomed headless page has a size that is known to match its PNG's.
   const knownSize =
     metadataOnly && input.renderScale !== "display" && input.zoomFactor === 1
       ? { width: viewport.width * renderScale, height: viewport.height * renderScale }
@@ -933,7 +975,6 @@ const capture = async (
           Pick<PreviewAutomationSnapshot, "url" | "title" | "loading" | "visibleText">
         >,
     ),
-    // Elsewhere a cheap real frame sizes it; computing it from metrics drifted from the PNG.
     knownSize ??
       track("screenshot", async (): Promise<ImageSize | CapturedPng> => {
         if (metadataOnly)
@@ -957,7 +998,6 @@ const capture = async (
       timeout: Math.max(1, deadline - Date.now() - 2_000),
     }),
   );
-  // Only the first TREE_READ_LENGTH characters are sure to have nothing missing between them.
   const partial = !wholeTree && rendered.length >= TREE_READ_LENGTH;
   const tree = partial
     ? rendered.slice(0, Math.max(0, rendered.lastIndexOf("\n", TREE_READ_LENGTH)))
@@ -990,7 +1030,6 @@ const capture = async (
   // masking, which could hide the `data:` scheme behind a password value's dots.
   const redacted = withoutTreeDataPayloads(viewportTree);
   const masked = dotted ? maskTree(redacted, dotted) : redacted;
-  // Redacting can shorten the part that was read below what a snapshot returns.
   if (partial && masked.length < MAX_VISIBLE_TEXT_LENGTH)
     return capture(input, deadline, stages, parts, true);
   const accessibilityTree = masked
@@ -1059,7 +1098,6 @@ export const snapshot = (input: SnapshotInput) =>
 export const snapshotMetadata = (input: SnapshotInput) =>
   runSnapshot(input, "metadata") as Promise<PreviewAutomationSnapshotMetadata>;
 
-/** The page's URL and uncapped PNG; costs the same however large the document is. */
 export const snapshotPixels = (input: SnapshotInput) =>
   runSnapshot(input, "pixels") as Promise<PreviewAutomationSnapshotPixels>;
 
@@ -1081,7 +1119,6 @@ export const orDialog = async <A, B>(
 
 const interruptedPresses = new WeakMap<Page, Promise<void>>();
 
-/** A press a dialog interrupted holds its modifiers until the page resumes; later input would inherit them. */
 const interruptedPressReleased = async (page: Page, remaining: () => number) => {
   const released = interruptedPresses.get(page);
   if (released === undefined) return;
@@ -1097,7 +1134,6 @@ const interruptedPressReleased = async (page: Page, remaining: () => number) => 
 export const click = async (
   page: Page,
   input: PreviewAutomationClickInput,
-  /** Left out when nobody sees the cursor. */
   pointer?: PointerReporter,
 ): Promise<void> => {
   // One deadline across steps keeps the reply inside the broker's grace; Playwright reads 0 as none.

@@ -2703,7 +2703,6 @@ export const make = Effect.gen(function* () {
     );
   const withBackgroundPermit = <A, E, R>(read: Effect.Effect<A, E, R>) =>
     Effect.flatMap(GitVcsDriver.BackgroundGitWork, (background) =>
-      // Remotes can change while this waits, so the read must not take over earlier ones.
       background
         ? branchPrLookups.withPermit(
             Effect.provideService(read, SourceControlProvider.BranchLookup, null),

@@ -36,10 +36,6 @@ const CLOSES = {
   reduceMotion: ReduceMotion.System,
 };
 
-/**
- * Every kind at once, since an icon is chosen by looking, in a card floating over the page. The
- * system menus can't show a grid with names. One tap saves.
- */
 export function EnvironmentIconPicker({
   environmentId,
   selected,
@@ -56,7 +52,6 @@ export function EnvironmentIconPicker({
   const picker = iconPickerAtom(environmentId);
   const open = useAtomValue(picker);
   const anchor = allowed ? open : null;
-  // Drawn until it has faded out.
   const [drawn, setDrawn] = useState<IconPickerAnchor | null>(null);
   if (anchor !== null && anchor !== drawn) setDrawn(anchor);
   const close = () => appAtomRegistry.set(picker, null);
@@ -87,7 +82,6 @@ function Popover(props: {
   readonly anchor: IconPickerAnchor;
   readonly closing: boolean;
   readonly selected: EnvironmentMachineKind;
-  /** Stable, so a render of the page never starts the animation again. */
   readonly setDrawn: (drawn: null) => void;
   readonly onClose: () => void;
   readonly onPick: (kind: EnvironmentMachineKind) => void;
@@ -111,7 +105,6 @@ function Popover(props: {
   }));
   return (
     <View className="absolute inset-0" pointerEvents={closing ? "none" : "box-none"}>
-      {/* Closes as a finger lands, so a drag that would scroll the page closes it too. */}
       <View
         accessible={false}
         className="absolute inset-0"
@@ -131,7 +124,6 @@ function Popover(props: {
             padding: ICON_PICKER.padding,
             gap: ICON_PICKER.rowGap,
             elevation: 8,
-            // From the icon above it.
             transformOrigin: "top",
           },
           animated,

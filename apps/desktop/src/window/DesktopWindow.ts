@@ -242,8 +242,6 @@ function normalBoundsOnWindowDisplay(
   };
 }
 
-// Every pop-out opens at the same default place, where it would hide the one before it.
-// A step away from one pop-out must not fully cover a smaller one either.
 function cascadedPopoutBounds(
   bounds: DisplayBounds,
   openPopouts: readonly DisplayBounds[],
@@ -263,7 +261,6 @@ function cascadedPopoutBounds(
   const tried = new Set<string>();
   while (coversPopout()) {
     const position = `${x},${y}`;
-    // Wrapped back to a place already tried, so no step finds a free one.
     if (tried.has(position)) return bounds;
     tried.add(position);
     x += THREAD_POPOUT_CASCADE_PX;
@@ -1002,6 +999,7 @@ export const make = Effect.gen(function* () {
         if (!windowBoundsEqual(cascaded, bounds)) popout.setBounds(cascaded);
       }
       threadPopouts.set(frameName, popout);
+      installWindowInputHandlers(popout);
       // The app runs in this window's page. A covered or minimized page stops its frames,
       // timers and resize observers, which would freeze every pop-out it draws.
       holdBackgroundThrottlingOff(window.webContents, "thread-popouts", true);
@@ -1082,10 +1080,8 @@ export const make = Effect.gen(function* () {
         targetWindow.on("blur", altMenuTap.reset);
       }
       targetWindow.webContents.on("before-input-event", (event, input) => {
-        quitShortcutHandler(event, input);
         if (targetWindow.isDestroyed()) return;
         altMenuTap?.onKey(input);
-        // The advertised exit key takes priority over a custom binding while fullscreen.
         if (
           environment.platform !== "darwin" &&
           input.type === "keyDown" &&
@@ -1099,14 +1095,12 @@ export const make = Effect.gen(function* () {
           event.preventDefault();
           if (!input.isAutoRepeat) targetWindow.setFullScreen(false);
         }
-        // Cmd/Ctrl+W reaches the renderer; DevTools uses the native menu shortcut.
         const isCloseShortcut =
           (environment.platform === "darwin" ? input.meta : input.control) &&
           !input.alt &&
           !input.shift &&
           input.key.toLowerCase() === "w";
         targetWindow.webContents.setIgnoreMenuShortcuts(isCloseShortcut);
-        // A held Cmd/Ctrl+W closes one tab or terminal, not each one behind it.
         if (input.type === "keyDown" && input.isAutoRepeat && isCloseShortcut) {
           event.preventDefault();
         }
@@ -1122,6 +1116,9 @@ export const make = Effect.gen(function* () {
         }
       });
       return altMenuTap;
+    }
+    const altMenuTap = installWindowInputHandlers(window);
+    if (altMenuTap) {
       // A focused Browser page receives the keys instead of the app page.
       window.webContents.on("did-attach-webview", (_event, contents) => {
         contents.on("before-input-event", (_inputEvent, input) => {
@@ -1136,47 +1133,6 @@ export const make = Effect.gen(function* () {
         });
       });
     }
-    window.webContents.on("before-input-event", (event, input) => {
-      if (window.isDestroyed()) return;
-      altMenuTap?.onKey(input);
-      // The advertised exit key takes priority over a custom binding while fullscreen.
-      if (
-        environment.platform !== "darwin" &&
-        input.type === "keyDown" &&
-        input.key === "F11" &&
-        !input.control &&
-        !input.meta &&
-        !input.shift &&
-        !input.alt &&
-        (input.isAutoRepeat || window.isFullScreen())
-      ) {
-        event.preventDefault();
-        if (!input.isAutoRepeat) window.setFullScreen(false);
-      }
-      // Cmd/Ctrl+W reaches the renderer; DevTools uses the native menu shortcut.
-      window.webContents.setIgnoreMenuShortcuts(
-        (environment.platform === "darwin" ? input.meta : input.control) &&
-          !input.alt &&
-          !input.shift &&
-          input.key.toLowerCase() === "w",
-      );
-      // A held Cmd/Ctrl+W closes one tab or terminal, not each one behind it.
-      if (input.type !== "keyDown" || !input.isAutoRepeat) return;
-      const modifier = environment.platform === "darwin" ? input.meta : input.control;
-      if (modifier && !input.alt && !input.shift && input.key.toLowerCase() === "w") {
-        event.preventDefault();
-      }
-    });
-    window.webContents.on("input-event", (_event, input) => {
-      if (window.isDestroyed()) return;
-      if (input.type === "mouseDown" || input.type === "mouseWheel") altMenuTap?.disarm();
-      if (input.type === "gestureScrollBegin") {
-        window.webContents.send(TRACKPAD_SCROLL_BEGIN_CHANNEL);
-      } else if (input.type === "gestureScrollEnd") {
-        window.webContents.send(TRACKPAD_SCROLL_END_CHANNEL);
-      }
-    });
-
     window.webContents.on("zoom-changed", (_event, direction) => {
       if (window.isDestroyed()) return;
       runFork(zoomWindow(window, direction));

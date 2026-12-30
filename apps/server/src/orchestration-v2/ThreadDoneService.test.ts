@@ -254,11 +254,11 @@ describe("resolveAutoMarkDoneAt", () => {
     const optedOut = {
       ...thread,
       pullRequests: [link, upper],
-      settleOnMerge: { "example.test/owner/repository#42": false },
+      markDoneOnMerge: { "example.test/owner/repository#42": false },
     };
     expect(ThreadDoneService.resolveAutoMarkDoneAt({ ...input, thread: optedOut })).toBeNull();
 
-    const requested = { ...thread, settleOnMerge: { "example.test/owner/repository#42": true } };
+    const requested = { ...thread, markDoneOnMerge: { "example.test/owner/repository#42": true } };
     expect(ThreadDoneService.resolveAutoMarkDoneAt({ ...input, thread: requested })).toEqual(
       thread.latestRunCompletedAt,
     );

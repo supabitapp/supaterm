@@ -230,7 +230,6 @@ export const PreviewReportStatusInput = Schema.Struct({
 });
 export type PreviewReportStatusInput = typeof PreviewReportStatusInput.Type;
 
-/** A reply to one reveal, independent of the page's navigation and visibility reports. */
 export const PreviewReportOffscreenInput = Schema.Struct({
   threadId: ThreadId,
   tabId: PreviewTabId,

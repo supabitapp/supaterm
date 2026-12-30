@@ -2543,7 +2543,6 @@ const make = Effect.gen(function* () {
       observedByRunId: observingRun?.id ?? null,
     });
     if (source === "task_status") {
-      // Only the transport can tell us that the reply was written.
       if (scope.afterResponseSent === undefined) return;
       return yield* scope.afterResponseSent(
         acknowledge.pipe(
@@ -2880,7 +2879,6 @@ const make = Effect.gen(function* () {
     ) {
       yield* acknowledgeTask(scope, task.id, source);
     }
-    // A parent that reads the result here may never get the completion message that says this too.
     const next = terminal
       ? openQuestionsText([task]).trimEnd()
       : task.completionDelivery?.state === "disposed"

@@ -602,16 +602,11 @@ export const makeAcpPatchedProtocol = Effect.fn("makeAcpPatchedProtocol")(functi
     );
 
   const dispatchNotification = (notification: AcpIncomingNotification, lineLength: number) => {
-    // A failing or dying handler must not stop the reader, or every later
-    // message on the connection goes unanswered.
     const handle = options.onNotification
       ? isolateNotificationHandler(options.onNotification(notification))
       : Effect.void;
     if (!rawNotifications) return handle;
 
-    // Offer first so an ended queue rejects the notification without evicting the
-    // backlog readers are still draining. Offer and eviction share one sync block,
-    // so readers never see more than the limits allow.
     return Effect.sync(() => {
       if (!Queue.offerUnsafe(rawNotifications, { notification, lineLength })) return;
       rawNotificationsJsonLength += lineLength;

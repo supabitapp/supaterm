@@ -16,77 +16,25 @@ import {
   remarkKeepWindowsPathDestinations,
   UNFINISHED_DRIVE_PATH,
 } from "./markdownWindowsPaths.ts";
+import { scanRawHtmlAnchors } from "./markdownRawHtmlAnchors.ts";
 import { PROMPT_LINK_ORIGIN, readThreadPath } from "./promptLinks.ts";
 import { parseUrl } from "./url.ts";
 
 export const THREAD_LINK_PROTOCOL = "supaterm-thread";
 const V1_PREFIX = `${THREAD_LINK_PROTOCOL}://v1/`;
 const V2_PREFIX = `${THREAD_LINK_PROTOCOL}://v2/`;
-const THREAD_HREF = String.raw`supaterm-thread:\/\/v[12]\/`;
-// Unescaped brackets end a label, so consecutive unclosed brackets cannot restart a long scan.
-// Code spans and autolinks bind tighter than brackets, so a label holding ` or < is left to the parser.
-const LABEL = String.raw`(?:\\[^\n]|[^\\[\]\n<\`])*`;
-const FLAT_LABEL = new RegExp(`^${LABEL}$`);
-const LIST_MARKERS = String.raw`(?:(?:[-*+]|\d{1,9}[.)])[ \t]+)*`;
-const QUOTE_PREFIX = new RegExp(String.raw`^([ \t]*${LIST_MARKERS})(>(?:[ \t]*>)+)`, "gm");
-// Move inter-marker spacing before the quote so fence depth matches and offsets stay intact. A label
-// may span \r or U+2028, which multiline `^` follows, so labels and output are read from the original.
-const threadLinkSource = (markdown: string) =>
-  markdown.replace(QUOTE_PREFIX, (_source, indent: string, quote: string) => {
-    const markers = quote.replace(/[ \t]/g, "");
-    return indent + " ".repeat(quote.length - markers.length) + markers;
-  });
-// CommonMark fences start on their own line (optional blockquotes, indentation, or list markers)
-// and close on a line with at least as many of the same marker; backtick info strings hold no `.
-// Quote markers are compared from the first `>`, so lines may indent them differently.
-// Space after the markers is matched only after a `>`: two adjacent `[ \t]*` backtrack quadratically.
-const AFTER_QUOTE = String.raw`(?:(?<=>)[ \t]*)?`;
-const OPENER_LIST_MARKERS = String.raw`(?:(?:[-*+]|\d{1,9}[.)])[ \t]{1,4}(?![ \t]))*`;
-const fencedCode = (char: "`" | "~", name: string) => {
-  const bq = `${name}Bq`;
-  const info = char === "`" ? "[^`\\r\\n]*" : "[^\\r\\n]*";
-  const closer = String.raw`[ \t]*\k<${bq}>${AFTER_QUOTE}\k<${name}>${char}*(?!${char})[ \t]*\r?$`;
-  return String.raw`^[ \t]*${OPENER_LIST_MARKERS}(?<${bq}>(?:>(?:[ \t]*>)*)?)(?:(?<=>)[ \t]{0,4}(?![ \t])${OPENER_LIST_MARKERS})?(?<${name}>${char}{3,}(?!${char}))${info}(?=\r?$)(?:(?:\r\n?|\n)(?!${closer})[ \t]*\k<${bq}>[^\r\n]*)*(?:(?:\r\n?|\n)${closer})?`;
-};
-// A code span may wrap lines until its paragraph ends: a blank line, heading, list item, fence, rule,
-// setext underline, or deeper blockquote.
-const SPAN_BREAK_LINE =
-  /[ \t>]*(?:\r?$|#{1,6}(?:[ \t]|\r?$)|(?:[-*+]|\d{1,9}[.)])[ \t]|`{3,}[^`\r\n]*\r?$|~{3,})/my;
-const LINE_PREFIX = /([ \t]*)(>|(?:[-*+]|\d{1,9}[.)])[ \t]+)?/y;
-const THEMATIC_BREAK = /^(?:(?:-[ \t]*){3,}|(?:\*[ \t]*){3,}|(?:_[ \t]*){3,})\r?$/;
-const SETEXT_UNDERLINE = /^(?:-+|=+)[ \t]*\r?$/;
-// Earlier alternatives claim text so later ones cannot match inside it: an escaped character opens
-// nothing, code is literal, and a link to anywhere else keeps a thread URL in its label or href.
-const ESCAPED_CHARACTER = String.raw`\\[!-/:-@[-\`{-~]`;
-const LABEL_MARKER = new RegExp(String.raw`${ESCAPED_CHARACTER}|[[\]\n<\`]`, "g");
-// A labeled link's destination may be angle-bracketed, as CommonMark allows: [label](<href>).
-const DESTINATION_PADDING = String.raw`[ \t]*(?:(?:\r\n?|\n)[ \t]*)?`;
-const DESTINATION_END = String.raw`${DESTINATION_PADDING}\)`;
-const PADDED_DESTINATION_END = new RegExp(`^${DESTINATION_END}`);
-const THREAD_DESTINATION = String.raw`(?:(?:<(?<angleHref>${THREAD_HREF}[^\s<>]+)>)${DESTINATION_END}|(?<customHref>${THREAD_HREF}))`;
-const PARSED_THREAD_DESTINATION = new RegExp(`^${THREAD_DESTINATION}`);
-const TITLE_BREAK = String.raw`(?:\r\n?|\n)(?![ \t]*(?:\r|\n))`;
-const titleChars = (forbidden: string) =>
-  String.raw`(?:\\(?:[^\r\n]|(?=\r|\n))|[^${forbidden}\\\r\n]|${TITLE_BREAK})*`;
-const LINK_TITLE = String.raw`(?:"${titleChars('"')}"|'${titleChars("'")}'|\(${titleChars("()")}\))`;
-const TITLE_SEPARATOR = String.raw`(?=[ \t\r\n])${DESTINATION_PADDING}`;
-const LINK_TITLE_END = new RegExp(`^${TITLE_SEPARATOR}${LINK_TITLE}${DESTINATION_END}`);
 // GFM autolinks drop these after a URL, so a `?` followed only by them ends a sentence.
 const TRAILING_PUNCTUATION = String.raw`[?!.,:;*_~'")]`;
 // A redirect target belongs to the surrounding URL. Do not shorten an unrecognized URL
 // to a thread ID just because its first characters match one.
-const BARE_START = /(?<![A-Za-z0-9%/?#=&@+<\\-])(?<![\]/?#=&\\]\()/y;
+const BARE_START = String.raw`(?<![A-Za-z0-9%/?#=&@+<\\-])(?<![\]/?#=&\\]\()`;
 const BARE_END = String.raw`(?!(?:\\?${TRAILING_PUNCTUATION}|&[A-Za-z]+;)*(?:[\w%/#+=@$(-]|\\(?!${TRAILING_PUNCTUATION})|&(?![A-Za-z]+;)))`;
 // Custom IDs can contain colons and thread IDs can span path segments. Keep sentence punctuation out.
 const CUSTOM_SEGMENT = "[A-Za-z0-9_%-]+(?:[.:]+[A-Za-z0-9_%-]+)*";
 const CUSTOM_LINK = String.raw`${THREAD_LINK_PROTOCOL}://(?:v1/|v2/${CUSTOM_SEGMENT}/)${CUSTOM_SEGMENT}(?:/${CUSTOM_SEGMENT})*`;
 const WHOLE_CUSTOM_LINK = new RegExp(`^${CUSTOM_LINK}$`);
-const HOSTED_AUTOLINK = new RegExp(`^${HOSTED_LINK}${BARE_END}`);
-const BARE_LINK = new RegExp(
-  `${BARE_START.source}(?:${HOSTED_LINK}|${CUSTOM_LINK})${BARE_END}`,
-  "g",
-);
-const BARE_CUSTOM_LINK = new RegExp(`${BARE_START.source}${CUSTOM_LINK}${BARE_END}`, "g");
+const MAY_HAVE_BARE_CUSTOM_LINK = new RegExp(String.raw`(?<!<|\]\()${CUSTOM_LINK}`);
+const BARE_CUSTOM_LINK = new RegExp(`${BARE_START}${CUSTOM_LINK}${BARE_END}`, "g");
 
 /** Plain text nodes only. Markdown source goes through replaceThreadLinks to skip code and links. */
 export function bareThreadLinkMatches(text: string) {
@@ -128,120 +76,15 @@ export function joinThreadLinkEmphasis(children: Nodes[], source: string) {
 }
 
 export function autolinkBareThreads(markdown: string): string {
-  if (!markdown.includes(THREAD_LINK_PROTOCOL) || !MAY_HAVE_BARE_CUSTOM_LINK.test(markdown))
-    return markdown;
+  if (!hasThreadLinks(markdown) || !MAY_HAVE_BARE_CUSTOM_LINK.test(markdown)) return markdown;
   let result = "";
   let cursor = 0;
-  for (const [start, { label, href, end }] of parsedLinkSource(markdown).links) {
-    if (label !== undefined || !href || !parseThreadLinkHref(href)) continue;
-    result += markdown.slice(cursor, start) + "<" + href + ">";
+  for (const { start, end } of readThreadLinks(markdown).spans) {
+    if (!markdown.startsWith(`${THREAD_LINK_PROTOCOL}://`, start)) continue;
+    result += markdown.slice(cursor, start) + "<" + markdown.slice(start, end) + ">";
     cursor = end;
   }
   return cursor ? result + markdown.slice(cursor) : markdown;
-}
-
-const LINK_PATTERNS = [
-  String.raw`\[(?<label>${LABEL})\]\(${DESTINATION_PADDING}${THREAD_DESTINATION}`,
-  // A bare destination is read by readDestination, which balances nested parentheses and escapes.
-  String.raw`\[${LABEL}\]\((?:${DESTINATION_PADDING}(?:<[^<>\r\n]*>(?:${TITLE_SEPARATOR}${LINK_TITLE})?${DESTINATION_END}|${LINK_TITLE}${DESTINATION_END}|(?<siteHref>(?=[^\s)])))|${DESTINATION_END})`,
-  String.raw`<(?<autolink>${THREAD_HREF}[^\s<>]+)>`,
-].join("|");
-const THREAD_LINK = new RegExp(`${ESCAPED_CHARACTER}|${LINK_PATTERNS}`, "gm");
-const THREAD_LINK_OUTSIDE_CODE = new RegExp(
-  [
-    ESCAPED_CHARACTER,
-    fencedCode("`", "bt"),
-    fencedCode("~", "tl"),
-    String.raw`(?<spanTicks>\`+)`,
-    LINK_PATTERNS,
-  ].join("|"),
-  "gm",
-);
-
-function codeSpanLines(markdown: string) {
-  const lines: Array<{ start: number; depth: number; breaksSpan: boolean }> = [];
-  const listIndents: number[] = [];
-  let paragraphDepth: number | undefined;
-  let start = 0;
-  const endings = /\r\n?|\n/g;
-  while (start < markdown.length) {
-    const ending = endings.exec(markdown);
-    const line = markdown.slice(start, ending?.index);
-    let offset = 0;
-    let depth = 0;
-    let hasList = false;
-    let listOffset = 0;
-    while (offset < line.length) {
-      LINE_PREFIX.lastIndex = offset;
-      const prefix = LINE_PREFIX.exec(line);
-      if (prefix === null) break;
-      const indent = prefix[1]!.replace(/\t/g, "    ").length;
-      if (
-        listOffset === 0 &&
-        paragraphDepth === undefined &&
-        indent < (listIndents[depth] ?? 0) &&
-        line.trim()
-      ) {
-        listIndents.length = depth;
-      }
-      const containerIndent = listIndents[depth] ?? 0;
-      const continuedIndent = indent >= containerIndent ? containerIndent : 0;
-      if (prefix[2] === undefined || indent - continuedIndent > 3) break;
-      offset = LINE_PREFIX.lastIndex;
-      if (prefix[2] === ">") {
-        depth++;
-        listOffset = 0;
-        if (line[offset] === " " || line[offset] === "\t") offset++;
-      } else {
-        listOffset += indent + prefix[2]!.replace(/\t/g, "    ").length;
-        listIndents[depth] = listOffset;
-        hasList = true;
-      }
-    }
-    const content = line.slice(offset);
-    const text = content.trimStart();
-    const indent = content.slice(0, content.length - text.length).replace(/\t/g, "    ").length;
-    const containerIndent = hasList ? 0 : (listIndents[depth] ?? 0);
-    const lazy = indent < containerIndent || depth < (paragraphDepth ?? 0);
-    // Rules and setext underlines end a paragraph unless indented as code; a lazy line is never an underline.
-    const breaksSpan =
-      !hasList &&
-      (lazy ? indent : indent - containerIndent) <= 3 &&
-      (THEMATIC_BREAK.test(text) ||
-        (paragraphDepth !== undefined && !lazy && SETEXT_UNDERLINE.test(text)));
-    const endsParagraph =
-      breaksSpan ||
-      /^(?:[ \t\r]*$|[ \t]*#{1,6}(?:[ \t]|$)|[ \t]*`{3,}[^`]*$|[ \t]*~{3,})/.test(content);
-    const effectiveDepth = endsParagraph || hasList ? depth : Math.max(depth, paragraphDepth ?? 0);
-    lines.push({ start, depth: effectiveDepth, breaksSpan });
-    paragraphDepth = endsParagraph ? undefined : effectiveDepth;
-    start = ending ? endings.lastIndex : markdown.length;
-  }
-  return lines;
-}
-
-function findCodeSpanEnd(
-  markdown: string,
-  openIndex: number,
-  tickCount: number,
-  lines: ReturnType<typeof codeSpanLines>,
-  lineIndex: number,
-): number {
-  const openDepth = lines[lineIndex]!.depth;
-  for (let i = openIndex + tickCount; i < markdown.length; i++) {
-    if (markdown[i] === "`") {
-      let runEnd = i + 1;
-      while (markdown[runEnd] === "`") runEnd++;
-      if (runEnd - i === tickCount) return runEnd;
-      i = runEnd - 1;
-    } else if (i + 1 === lines[lineIndex + 1]?.start) {
-      lineIndex++;
-      SPAN_BREAK_LINE.lastIndex = i + 1;
-      const line = lines[lineIndex]!;
-      if (SPAN_BREAK_LINE.test(markdown) || line.breaksSpan || line.depth > openDepth) return -1;
-    }
-  }
-  return -1;
 }
 
 const decodeThreadId = Schema.decodeUnknownOption(ThreadId);
@@ -414,7 +257,7 @@ export function threadLinkRefs(
 }
 
 const extensions = unified().use(remarkGfm).use(remarkMath).freeze().data().micromarkExtensions;
-// GFM attempts an email autolink at every letter. Without an @ it can never succeed.
+
 const withoutEmail = extensions?.map((extension) => ({
   ...extension,
   text: Object.fromEntries(
@@ -428,8 +271,6 @@ const withoutEmail = extensions?.map((extension) => ({
   ),
 }));
 
-// For long unformatted paragraphs use the parser's own trigger characters. A GFM web
-// address starts with a scheme or www, so ordinary words starting in h or w are cheap.
 const inlineMarkers = Object.entries(parse({ extensions: withoutEmail }).constructs.text)
   .filter(
     ([code, rules]) =>
@@ -441,8 +282,6 @@ const inlineMarkers = Object.entries(parse({ extensions: withoutEmail }).constru
   .map(([code]) => "\\x" + Number(code).toString(16));
 const inlineSyntax = new RegExp(`[${inlineMarkers.join("")}@]|https?://|www\\.`, "i");
 
-// Let Lezer find blocks cheaply even in long lists. Only the final tree decides which
-// inline ranges to read (e.g. a tentative table header can become an ordinary paragraph).
 const blocks = markdown.configure([
   Table,
   TaskList,
@@ -465,7 +304,7 @@ const blocks = markdown.configure([
 function* threadLinkNodes(source: string) {
   const nodes: InlineNode[] = [];
   const parser = parse({ extensions: source.includes("@") ? extensions : withoutEmail });
-  // Use the renderer's full document grammar for definitions and math blocks.
+
   if (
     source.includes("]:") ||
     source.includes("$$") ||
@@ -475,7 +314,7 @@ function* threadLinkNodes(source: string) {
     appendInlineNodes(nodes, source, documentEvents(parser, source));
     return nodes;
   }
-  // Lezer splits lines on LF. Keep CRLF at its original width and read inline text from source.
+
   const blocksSource = source.includes("\r")
     ? source.replace(/\r\n?/g, (end) => (end.length === 2 ? " \n" : "\n"))
     : source;
@@ -496,7 +335,7 @@ function* threadLinkNodes(source: string) {
     }
     let text = "";
     let cursor = range.from;
-    // Preserve offsets across quote continuations without passing their markers to micromark.
+
     for (const mark of range.node.getChildren("QuoteMark")) {
       text += source.slice(cursor, mark.from) + " ";
       cursor = mark.to;
@@ -514,8 +353,7 @@ function* threadLinkNodes(source: string) {
 
 function documentEvents(parser: ReturnType<typeof parse>, source: string) {
   const events = parser.document().write(preprocess()(source, undefined, true));
-  // Resolve blocks and definitions first. Only tokenize inline content in paragraphs, headings
-  // and cells that can contain a thread link or an HTML anchor around one.
+
   subtokenize(events);
   const inline: Event[] = [];
   let include = false;
@@ -531,7 +369,7 @@ function documentEvents(parser: ReturnType<typeof parse>, source: string) {
     if (include) inline.push(event);
   }
   subtokenize(inline);
-  // Destination strings only need their own tokens to locate Markdown escapes in custom ids.
+
   if (source.includes("\\")) subtokenize(inline);
   return inline;
 }
@@ -545,7 +383,7 @@ interface ThreadLinkSpan {
 
 type InlineNode =
   | { type: "html"; value: string }
-  | { type: "text"; start: number; end: number; autolink?: boolean }
+  | { type: "text"; start: number; end: number }
   | { type: "link"; span?: ThreadLinkSpan };
 
 function labeledLink(source: string, events: Event[], index: number): InlineNode {
@@ -558,7 +396,7 @@ function labeledLink(source: string, events: Event[], index: number): InlineNode
   for (let i = index + 1; i < events.length; i++) {
     const [kind, token] = events[i]!;
     if (token === link) break;
-    // An image in the label can have a destination and title of its own.
+
     if (kind !== "enter" || token.start.offset < labelEnd) continue;
     if (token.type === "labelText") {
       labelEnd = token.end.offset;
@@ -566,38 +404,37 @@ function labeledLink(source: string, events: Event[], index: number): InlineNode
     } else if (token.type === "resourceTitle") {
       return { type: "link" };
     } else if (token.type === "resourceDestinationString") {
-      if (source.startsWith(HOSTED_PREFIX, token.start.offset)) {
-        href = decodeMarkdownString(source.slice(token.start.offset, token.end.offset));
-      } else {
-        cursor = token.start.offset;
-        destinationEnd = token.end.offset;
-      }
+      cursor = token.start.offset;
+      destinationEnd = token.end.offset;
     } else if (token.type === "escapeMarker" && token.start.offset < destinationEnd) {
-      // Custom ids keep character references verbatim, but escapes name the escaped character.
       href += source.slice(cursor, token.start.offset);
       cursor = token.end.offset;
     }
-    if (node.type === "link" || node.type === "image") {
-      if (!scanLabels) continue;
-      const resource = resourceStarts.get(node);
-      if (start !== undefined && end !== undefined && resource !== undefined) {
-        const opening = node.type === "image" ? start + 1 : start;
-        const label = markdown.slice(opening + 1, resource - 1);
-        if (!FLAT_LABEL.test(label)) {
-          // Keep the image's leading !, matching the existing flat-label behavior.
-          const range = destinationRanges.get(node);
-          const href =
-            node.title == null && range
-              ? readParsedThreadDestination(markdown.slice(range.start, range.end))
-              : undefined;
-          links.set(opening, { end, href, label });
-        }
-      }
+  }
+  href += source.slice(cursor, destinationEnd);
+  if (!href) return { type: "link" };
+  return { type: "link", span: { start: link.start.offset, end: link.end.offset, href, label } };
+}
+
+function appendInlineNodes(nodes: InlineNode[], source: string, events: Event[]) {
+  let skipUntil = 0;
+  for (const [index, [kind, token]] of events.entries()) {
+    const start = token.start.offset;
+    const end = token.end.offset;
+    if (kind !== "enter" || start < skipUntil) continue;
+
+    const type: string = token.type;
+    if (type === "link" || type === "image" || type === "gfmFootnoteCall") {
+      skipUntil = end;
+      if (type === "link") nodes.push(labeledLink(source, events, index));
+    } else if (type === "autolink") {
+      nodes.push({ type: "link", span: { start, end, href: source.slice(start + 1, end - 1) } });
+    } else if (type === "literalAutolink") {
+      skipUntil = end;
+      nodes.push({ type: "link" });
     } else if ((type === "emphasis" || type === "strong") && source[start] === "_") {
-      // Markdown can split thread:_review_:0. Keep underscores inside IDs, but leave
-      // emphasis around a whole URI to the renderer.
       const previous = nodes.at(-1);
-      if (previous?.type !== "text" || previous.autolink || previous.end !== start) continue;
+      if (previous?.type !== "text" || previous.end !== start) continue;
       const text = source.slice(previous.start, end);
       const prefix = text.lastIndexOf(`${THREAD_LINK_PROTOCOL}://`, start - previous.start);
       if (prefix >= 0 && WHOLE_CUSTOM_LINK.test(text.slice(prefix))) {
@@ -607,10 +444,8 @@ function labeledLink(source: string, events: Event[], index: number): InlineNode
     } else if (type === "htmlText") {
       nodes.push({ type: "html", value: source.slice(start, end) });
     } else if (type === "data" || type === "characterEscape" || type === "characterReference") {
-      // Micromark can split plain text at punctuation, including underscores in an id.
       const previous = nodes.at(-1);
-      if (previous?.type === "text" && !previous.autolink && previous.end === start)
-        previous.end = end;
+      if (previous?.type === "text" && previous.end === start) previous.end = end;
       else nodes.push({ type: "text", start, end });
     }
   }
@@ -623,17 +458,15 @@ export interface ParsedThreadLinks {
   readonly spans: ReadonlyArray<ParsedSpan>;
 }
 
-/** Mobile yields between batches of blocks so large lists don't occupy the render thread. */
 export function* parseThreadLinks(markdown: string): Generator<void, ParsedThreadLinks> {
   if (!hasThreadLinks(markdown)) return { markdown, spans: [] };
-  // Micromark omits a leading byte order mark from its offsets.
+
   const bom = markdown.startsWith("\uFEFF") ? 1 : 0;
   const source = markdown.slice(bom);
   let nodes: InlineNode[];
   try {
     nodes = yield* threadLinkNodes(source);
   } catch (error) {
-    // Deeply nested Markdown can exceed the parser's stack. Leave it as written.
     if (error instanceof RangeError) return { markdown, spans: [] };
     throw error;
   }
@@ -650,16 +483,7 @@ export function* parseThreadLinks(markdown: string): Generator<void, ParsedThrea
     if (node.type === "link" && node.span) add(node.span);
     if (node.type !== "text" || insideAnchor(node)) continue;
     const text = source.slice(node.start, node.end);
-    if (node.autolink) {
-      // GFM may include a closing quote or CJK punctuation in the URL.
-      BARE_START.lastIndex = node.start;
-      // GFM can leave the backslash in the URL while dropping the punctuation it escapes.
-      const candidate = text.endsWith("\\") ? source.slice(node.start, node.end + 1) : text;
-      const href = BARE_START.test(source) && HOSTED_AUTOLINK.exec(candidate)?.[0];
-      if (href) add({ start: node.start, end: node.start + href.length, href });
-      continue;
-    }
-    for (const match of text.matchAll(BARE_LINK)) {
+    for (const match of bareThreadLinkMatches(text)) {
       const start = node.start + match.index;
       add({ start, end: start + match[0].length, href: match[0] });
     }
@@ -667,10 +491,11 @@ export function* parseThreadLinks(markdown: string): Generator<void, ParsedThrea
   return { markdown, spans };
 }
 
-function readParsedThreadDestination(destination: string) {
-  const source = destination + ")";
-  const match = PARSED_THREAD_DESTINATION.exec(source);
-  return match?.groups?.customHref ? readDestination(source, match).href : match?.groups?.angleHref;
+function readThreadLinks(markdown: string) {
+  const task = parseThreadLinks(markdown);
+  let step = task.next();
+  while (!step.done) step = task.next();
+  return step.value;
 }
 
 /** Rewrites each link outside code `replace` answers for. `label` is a Markdown link's own text. */
@@ -681,40 +506,8 @@ export function replaceThreadLinks(
   const { markdown, spans } = typeof input === "string" ? readThreadLinks(input) : input;
   let result = "";
   let cursor = 0;
-  let lines: ReturnType<typeof codeSpanLines> | undefined;
-  let lineIndex = 0;
-  let rangeIndex = 0;
-  for (let match = pattern.exec(source); match !== null; match = pattern.exec(source)) {
-    while (skippedRanges?.[rangeIndex] && skippedRanges[rangeIndex]!.end <= match.index) {
-      rangeIndex++;
-    }
-    const range = skippedRanges?.[rangeIndex];
-    if (range && range.start <= match.index) {
-      pattern.lastIndex = range.end;
-      continue;
-    }
-    const spanTicks = match.groups?.spanTicks;
-    if (spanTicks !== undefined) {
-      lines ??= codeSpanLines(text);
-      while (lineIndex + 1 < lines.length && lines[lineIndex + 1]!.start <= match.index)
-        lineIndex++;
-      const spanEnd = findCodeSpanEnd(text, match.index, spanTicks.length, lines, lineIndex);
-      if (spanEnd !== -1) pattern.lastIndex = spanEnd;
-      continue;
-    }
-    const parsed = links.get(match.index);
-    let href = match.groups?.angleHref ?? match.groups?.autolink;
-    if (parsed) ({ href, end: pattern.lastIndex } = parsed);
-    else if (match.groups?.customHref)
-      ({ href, end: pattern.lastIndex } = readDestination(markdown, match));
-    else if (match.groups?.siteHref !== undefined)
-      pattern.lastIndex = readDestination(markdown, match).end;
-    const link = href === undefined ? null : parseThreadLinkHref(href);
-    const flatLabel = match.groups?.label;
-    const label =
-      parsed?.label ??
-      (flatLabel && markdown.slice(match.index + 1, match.index + 1 + flatLabel.length));
-    const rewritten = link === null ? undefined : replace(link, label);
+  for (const { start, end, link, label } of spans) {
+    const rewritten = replace(link, label);
     if (rewritten === undefined) continue;
     result += markdown.slice(cursor, start) + rewritten;
     cursor = end;
@@ -733,33 +526,26 @@ function unknownThreadLinkLabel(link: ThreadLink, messageEnvironmentId: Environm
  * text, its written label or a neutral one, except a labeled v1 link, which may open elsewhere.
  */
 export function relabelThreadLinks(
-  markdown: string,
+  markdown: string | ParsedThreadLinks,
   messageEnvironmentId: EnvironmentId,
-  title: (ref: ScopedThreadRef) => string | undefined,
+  title: (ref: ScopedThreadRef, label: string | undefined) => string | undefined,
   unknownLabel: (
     link: ThreadLink,
     messageEnvironmentId: EnvironmentId,
   ) => string = unknownThreadLinkLabel,
 ): string {
   return replaceThreadLinks(markdown, (written, label) => {
-    const environmentId = written.environmentId ?? messageEnvironmentId;
-    const decoded = percentDecodedThreadLinkId(written.threadId);
-    const threadId =
-      title({ environmentId, threadId: written.threadId }) === undefined &&
-      decoded !== null &&
-      title({ environmentId, threadId: decoded }) !== undefined
-        ? decoded
-        : written.threadId;
-    const current = title({ environmentId, threadId });
-    if (current === undefined) {
-      if (label !== undefined && written.environmentId === null) return undefined;
-      return label?.trim() || unknownLabel(written, messageEnvironmentId);
-    }
     // A title is plain text; the written label is Markdown, read as text so it is escaped once.
     const text = label === undefined ? undefined : threadLinkLabelText(label);
-    return formatThreadLink(
-      { environmentId: written.environmentId, threadId },
-      current.trim() || text || threadId,
-    );
+    for (const ref of threadLinkCandidates(written, messageEnvironmentId)) {
+      const current = title(ref, text);
+      if (current === undefined) continue;
+      return formatThreadLink(
+        { environmentId: written.environmentId, threadId: ref.threadId },
+        current.trim() || text || ref.threadId,
+      );
+    }
+    if (label !== undefined && written.environmentId === null) return undefined;
+    return label?.trim() || unknownLabel(written, messageEnvironmentId);
   });
 }

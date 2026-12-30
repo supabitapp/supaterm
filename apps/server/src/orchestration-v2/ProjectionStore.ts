@@ -324,7 +324,7 @@ export type ProjectionDoneCandidate = Pick<
   | "pendingRuntimeRequest"
   | "pendingBackgroundTasks"
 > &
-  Pick<OrchestrationV2AppThread, "lastSnoozeWakeAt" | "settleOnMerge"> & {
+  Pick<OrchestrationV2AppThread, "lastSnoozeWakeAt" | "markDoneOnMerge"> & {
     /** Latest user or MCP agent message; automatic server and provider wakes are excluded. */
     readonly latestResumingMessageAt: DateTime.Utc | null;
     /** The displayed run ended on blocked tool calls, and the thread was not opened since. */
@@ -2121,7 +2121,7 @@ const SweepThread = OrchestrationV2AppThreadJsonSchema.mapFields((fields) => ({
   snoozedUntil: fields.snoozedUntil,
   snoozedAt: fields.snoozedAt,
   lastSnoozeWakeAt: fields.lastSnoozeWakeAt,
-  settleOnMerge: fields.settleOnMerge,
+  markDoneOnMerge: fields.markDoneOnMerge,
 }));
 const decodeSweepThread = Schema.decodeUnknownEffect(Schema.fromJsonString(SweepThread));
 
@@ -15314,9 +15314,11 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
         readonly thread_id: string;
         readonly share_id: string;
         readonly title: string;
+        readonly expires_at: string;
       }>`
         SELECT thread_id, title,
-          json_extract(payload_json, '$.guestShare.id') AS share_id
+          json_extract(payload_json, '$.guestShare.id') AS share_id,
+          json_extract(payload_json, '$.guestShare.expiresAt') AS expires_at
         FROM orchestration_v2_projection_threads
         WHERE CASE WHEN json_valid(payload_json) THEN json_extract(payload_json, '$.guestShare.id') END IS NOT NULL
           AND json_extract(payload_json, '$.guestShare.expiresAt') > ${now}
@@ -15327,6 +15329,7 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
         threadId: ThreadId.make(row.thread_id),
         shareId: GuestShareId.make(row.share_id),
         title: row.title,
+        expiresAt: row.expires_at,
       }));
     }, Effect.mapError(shellSnapshotReadError));
 

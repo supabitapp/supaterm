@@ -18,15 +18,9 @@ import androidx.annotation.RequiresApi
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicInteger
 
-/**
- * Keeps the app's network while a download the user started runs. Android 15 and later cut it
- * seconds after the app leaves the screen, except during a user-initiated transfer. The download
- * itself runs in the app as before; the job only shows a notification until it ends.
- */
 @RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
 class BackgroundDownloadJob : JobService() {
   override fun onStartJob(params: JobParameters): Boolean {
-    // Android can start the job again after the app's process dies, but the download died with it.
     val name = running[params.jobId] ?: return false
     getSystemService(NotificationManager::class.java).createNotificationChannel(
       NotificationChannel(CHANNEL, "Downloads", NotificationManager.IMPORTANCE_LOW),
@@ -54,7 +48,6 @@ class BackgroundDownloadJob : JobService() {
   companion object {
     private const val CHANNEL = "supaterm_downloads"
 
-    // A range of its own, so a download never replaces one of the app's other notifications.
     private const val NOTIFICATION_ID_BASE = 0x7D10_0000
     private val nextId = AtomicInteger(1)
     private val running = ConcurrentHashMap<Int, String>()
@@ -63,7 +56,6 @@ class BackgroundDownloadJob : JobService() {
       val id = nextId.getAndIncrement()
       running[id] = name
       val result = runCatching {
-        // The default request rules out VPNs. Any network will do, validated or not.
         val network = NetworkRequest.Builder()
           .removeCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN)
           .build()
@@ -74,7 +66,6 @@ class BackgroundDownloadJob : JobService() {
         scheduler(context).schedule(job)
       }
       if (result.getOrNull() == JobScheduler.RESULT_SUCCESS) return id
-      // Without the job the download still works while the app stays on screen.
       Log.w(
         "BackgroundDownloadJob",
         "Could not keep the network for a download",
@@ -94,7 +85,6 @@ class BackgroundDownloadJob : JobService() {
   }
 }
 
-/** An id for [endBackgroundDownload], or 0 if there is no job (always before Android 14). */
 fun beginBackgroundDownload(context: Context, name: String): Int =
   if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
     BackgroundDownloadJob.begin(context, name)

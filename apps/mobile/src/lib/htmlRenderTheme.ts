@@ -13,7 +13,7 @@ import {
 /** WebViews cannot load bundled app fonts; use system stacks. */
 export function mobileHtmlRenderTheme(input: {
   readonly themeId: MobileThemeId;
-  readonly customThemes: ReadonlyArray<ThemeDefinition>;
+  readonly customThemes?: ReadonlyArray<ThemeDefinition>;
   readonly appearance: MobileThemeAppearance;
   readonly variables: MobileThemeVariables;
   readonly systemColors: boolean;

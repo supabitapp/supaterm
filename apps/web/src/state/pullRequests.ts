@@ -215,7 +215,6 @@ export interface ObservedPullRequestChecks {
   readonly readAt: number | undefined;
   /** Client arrival time. */
   readonly observedAt: number;
-  /** Shows which required checks are unreported; absent when the read cannot tell. */
   readonly rows?: ReadonlyArray<PullRequestCheck> | undefined;
 }
 
@@ -227,7 +226,6 @@ export interface ObservedPullRequestChecks {
 export interface PullRequestObservations {
   readonly metadata: ObservedPullRequestSummary | null;
   readonly checks: ObservedPullRequestChecks | null;
-  /** The newest read with rows. A list can be newer than it and still know less. */
   readonly checkRows?: ObservedPullRequestChecks | null;
 }
 
@@ -302,7 +300,6 @@ export function observePullRequestChecks(
   };
 }
 
-// The host's rollup passes while a required check has yet to report.
 function observedChecksState({ checks, checkRows }: PullRequestObservations) {
   return checks?.checksState === "passing" &&
     checkRows?.checksState !== "passing" &&
@@ -598,7 +595,6 @@ export const pullRequestEnvironment = createPullRequestEnvironmentAtoms(connecti
           checkoutObservationKey(registry, environmentId, entry),
           pullRequestListEntryToSummary(entry),
           observedAt,
-          // Nothing is awaited once a pull request is closed.
           entry.state === "open" ? undefined : [],
         );
       }
@@ -658,7 +654,6 @@ export const linkedPullRequestDetailAtom = createLinkedPullRequestSummaryAtomFam
         checkoutObservationKey(registry, environmentId, input),
         summary,
         observedAt,
-        // Linked summaries count required checks, so passing means every one reported.
         summary.checksState === "passing" ? [] : undefined,
       ),
     ),

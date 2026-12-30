@@ -43,14 +43,22 @@ export const mergeProviderInstanceEnvironment = Effect.fn(function* (
   environment: ProviderInstanceEnvironment | undefined,
   baseEnv: NodeJS.ProcessEnv = process.env,
 ) {
+  const hostEnv = stripAppImageRuntimeEnv(baseEnv);
   const next: NodeJS.ProcessEnv = {
-    ...stripAppImageRuntimeEnv(baseEnv),
+    ...hostEnv,
     ELECTRON_RUN_AS_NODE: undefined,
   };
   const windows = (yield* HostProcess.Platform) === "win32";
   if (windows) {
     for (const key of Object.keys(next)) {
       if (key.toUpperCase() === "ELECTRON_RUN_AS_NODE") next[key] = undefined;
+      if (key.toUpperCase() === "PATH") {
+        Object.defineProperty(next, key, {
+          configurable: true,
+          enumerable: true,
+          get: () => hostEnv.PATH ?? hostEnv[key],
+        });
+      }
     }
   }
   if (!environment?.length) return next;
@@ -70,18 +78,6 @@ export const mergeProviderInstanceEnvironment = Effect.fn(function* (
     // provider), and an inherited value of the same name must not stand in for it.
     if (typeof variable.value !== "string") delete next[name];
     else next[name] = expandHomeVariable(name, variable.value, home);
-  }
-  // Drivers keep this copy for the instance's lifetime, while the server re-reads its own PATH
-  // when a CLI is installed. An inherited PATH stays live so the instance finds that CLI too.
-  if (windows && !environment.some((variable) => variable.name.toUpperCase() === "PATH")) {
-    const key = Object.keys(next).find((name) => name.toUpperCase() === "PATH");
-    if (key !== undefined) {
-      Object.defineProperty(next, key, {
-        configurable: true,
-        enumerable: true,
-        get: () => hostEnv.PATH ?? hostEnv[key],
-      });
-    }
   }
   return next;
 });

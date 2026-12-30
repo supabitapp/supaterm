@@ -37,7 +37,6 @@ export function ThemeEditorHost() {
   useEffect(() => {
     const closedSession = previousSession.current;
     previousSession.current = session;
-    // Focus that is not on the body belongs to whatever else closed the editor.
     if (session || document.activeElement !== document.body) return;
     closedSession?.opener?.focus({ preventScroll: true });
   }, [session]);

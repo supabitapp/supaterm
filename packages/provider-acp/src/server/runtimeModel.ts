@@ -284,7 +284,6 @@ const boundedContentUri = (value: string | null | undefined): string => {
   return uri.toLowerCase().startsWith("data:") ? "" : uri;
 };
 
-/** The agent's own words: a message or thought is shown whole, however it is chunked. */
 export function acpContentBlockFullText(content: EffectAcpSchema.ContentBlock): string | undefined {
   switch (content.type) {
     case "text":

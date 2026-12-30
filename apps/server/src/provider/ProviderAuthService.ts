@@ -271,7 +271,6 @@ export const makeWithRelease = Effect.fn("ProviderAuthService.makeWithRelease")(
         Effect.gen(function* () {
           const { auth, snapshot } = yield* getAuthInstance(input.instanceId, "start");
           yield* checkSharedBinding(input.instanceId, "start", auth);
-          // Sign-in may need a CLI the user installed after launch, often because it just said so.
           yield* refreshWindowsPath();
           const before = yield* snapshot.getSnapshot;
           const state = yield* auth.start(

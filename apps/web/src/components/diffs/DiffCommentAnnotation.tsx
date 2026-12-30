@@ -1,6 +1,8 @@
 import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
 import { MessageCircleIcon, TrashIcon } from "@supaterm/icons";
 import { reviewCommentRangeText } from "~/lib/composerContextRecords";
+import { isImeComposing } from "~/lib/imeComposition";
+import { isElementOfAnyWindow } from "~/lib/ownerWindow";
 import { isMacPlatform } from "~/lib/utils";
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 
@@ -144,7 +146,7 @@ export function DiffCommentAnnotation({
         if (
           event.key !== "Escape" ||
           event.defaultPrevented ||
-          !(event.target instanceof Node) ||
+          !isElementOfAnyWindow(event.target) ||
           !event.currentTarget.contains(event.target)
         ) {
           return;
@@ -174,7 +176,7 @@ export function DiffCommentAnnotation({
           }}
           onKeyDown={(event) => {
             // Unclaimed, an IME Escape would close the right panel sheet or leave the pull requests page.
-            if (event.nativeEvent.isComposing || event.keyCode === 229) {
+            if (isImeComposing(event)) {
               event.stopPropagation();
               return;
             }

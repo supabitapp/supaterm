@@ -512,7 +512,6 @@ describe("DesktopBackendPool", () => {
               onMessageBox: ({ buttons = [] }) =>
                 Effect.gen(function* () {
                   assert.isNotNull(choice);
-                  // Quitting stops the backend while the prompt is still open.
                   const pool = yield* Deferred.await(poolReady);
                   yield* (yield* pool.primary).stop();
                   return { response: buttons.indexOf(choice), checkboxChecked: false };

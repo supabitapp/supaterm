@@ -964,6 +964,7 @@ const SETTINGS_ROWS = [
     title: msg("Correction phrase"),
     to: "/settings/voice",
     searchTerms: [
+      msg("Cleanup"),
       msg("Correction cue"),
       msg("speech voice cleanup sorry scratch that fix mistake"),
     ],
@@ -1102,6 +1103,10 @@ const SETTINGS_ROWS = [
       msg(
         "balanced performance battery saver advanced git fetch provider health refresh host power monitor idle policy",
       ),
+      msg("Balanced"),
+      msg("Performance"),
+      msg("Battery saver"),
+      msg({ context: "background activity power profile" })`Advanced`,
     ],
   },
   {
@@ -1965,7 +1970,6 @@ const SETTINGS_SUBSECTIONS = {
       "workflows-beta",
       "workflow-skipped-runs",
       "background-compaction-beta",
-      "worktree-fast-checkout",
       "keep-running-in-tray",
       "delete-old-tool-calls",
     ],

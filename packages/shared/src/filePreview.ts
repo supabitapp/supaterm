@@ -174,7 +174,6 @@ const OFFICE_MIME_TYPES = {
 
 export type OfficePreviewKind = keyof typeof OFFICE_MIME_TYPES;
 
-/** Files that open as their plain format. Previews never run a macro-enabled file's macros. */
 const OFFICE_FORMAT_ALIASES: {
   readonly [kind in OfficePreviewKind]?: Readonly<Record<string, string>>;
 } = {

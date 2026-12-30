@@ -157,7 +157,7 @@ function PairingForm({
     clearError();
   };
 
-  const handlePairingChange = (value: string) => {
+  const handlePairingChange = (value: string, field: "host" | "code" = "host") => {
     const next = pairingAddress(readPairingAppLink(value.trim()) ?? value.trim());
     if (next.kind === "relay" || next.code) {
       setAddress(next);
@@ -165,7 +165,7 @@ function PairingForm({
       return;
     }
     if (usingWords) setWordsInput(value);
-    else if (address.kind === "manual") setAddress({ ...address, host: value, url: "" });
+    else if (address.kind === "manual") setAddress({ ...address, [field]: value, url: "" });
     clearError();
   };
 
@@ -297,14 +297,16 @@ function PairingForm({
           ? gt`Connect to ${{ environment: linked.label }}`
           : routeFor
             ? gt`Add route`
-            : gt`Connect an environment`
+            : gt`Add environment`
       }
       onClose={inSheet ? () => navigation.goBack() : undefined}
       actions={[
         {
           accessibilityLabel: connecting
             ? gt({ context: "connection status" })`Connecting`
-            : gt`Connect an environment`,
+            : routeFor && !linked
+              ? gt`Add route`
+              : gt`Add environment`,
           loading: connecting,
           icon: "checkmark",
           tintColor: headerIconColor,
@@ -376,10 +378,7 @@ function PairingForm({
                     placeholder={gt`Pairing code`}
                     returnKeyType="go"
                     value={address.code}
-                    onChangeText={(code) => {
-                      setAddress({ ...address, code, url: "" });
-                      clearError();
-                    }}
+                    onChangeText={(code) => handlePairingChange(code, "code")}
                     onSubmitEditing={submitFromKeyboard}
                   />
                 </>

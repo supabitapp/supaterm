@@ -46,10 +46,6 @@ function isThemeIdTaken(themeId: string): boolean {
   return getCustomThemes().some((existing) => existing.id === themeId);
 }
 
-function isCopyNameTaken(copy: ThemeDefinition): boolean {
-  return isThemeIdTaken(withInstalledThemeId(copy, getCustomThemes()).id);
-}
-
 function escapeJsonHtml(value: string): string {
   return value.replace(
     /[&<>"']/g,
@@ -151,26 +147,6 @@ function ThemeJsonEditor({
 }
 
 type ImportableThemeFile = { name: string; size: number; text: () => Promise<string> };
-
-function versionedCopy(theme: ThemeDefinition, preferredName?: string | null): ThemeDefinition {
-  // renameTheme leaves the collection behind: updating a collection replaces every theme in it.
-  if (preferredName) {
-    const name = truncateThemeName(preferredName).trimEnd();
-    if (
-      name &&
-      name.toLowerCase() !== theme.label.toLowerCase() &&
-      !isReservedThemeId(themeIdFromName(name))
-    ) {
-      const candidate = renameTheme(theme, name);
-      if (!isCopyNameTaken(candidate)) return candidate;
-    }
-  }
-  for (let copy = 1; copy < 100; copy += 1) {
-    const candidate = renameTheme(theme, numberedThemeName(theme.label, ` (${copy})`));
-    if (!isCopyNameTaken(candidate)) return candidate;
-  }
-  throw new Error(`Too many copies of "${theme.label}".`);
-}
 
 interface ThemeImportCallbacks {
   onImported: (theme: ThemeDefinition) => boolean;

@@ -1,4 +1,5 @@
 import {
+  type EnvironmentId,
   trimAsciiWhitespace,
   GitRefName,
   MessageId,
@@ -214,7 +215,6 @@ const access = Effect.gen(function* () {
   return yield* Project.ProjectService;
 });
 
-/** Settings, not the project record, hold the default model, workspace and actions that new threads use. */
 const withSavedProjectSettings = Effect.gen(function* () {
   const settings = yield* ServerSettings.ServerSettingsService.pipe(
     Effect.flatMap((service) => service.getSettings),
@@ -227,6 +227,10 @@ const withSavedProjectSettings = Effect.gen(function* () {
       defaultModelSelection:
         resolved.sources.defaultModelSelection === "project"
           ? resolved.settings.defaultModelSelection
+          : null,
+      defaultThreadEnvMode:
+        resolved.sources.defaultThreadEnvMode === "project"
+          ? resolved.settings.defaultThreadEnvMode
           : null,
       scripts: savedProjectScripts(settings, project),
       autoPull: resolved.settings.defaultAutoPull,
@@ -260,7 +264,6 @@ const agentProjectRow = ({
   ...(archivedAt == null ? {} : { archivedAt }),
 });
 
-/** A linked environment gets no `next`: its own caller may be a thread, which can be woken. */
 const withOutsideNext = (
   scope: McpInvocationContext.McpInvocationScope,
   launched: Tool.Success<typeof ProjectToolkit.tools.supaterm_thread_launch>,

@@ -115,7 +115,6 @@ import {
 import { encodeComposerContextFragment } from "@supaterm/shared/composerContextClipboard";
 import { threadChipOrigins } from "@supaterm/client-runtime/thread-web-links";
 import { parseThreadLinkHref } from "@supaterm/shared/threadLinks";
-import { useLinkedThreadLinkNames } from "../../state/peerLinks";
 import { PROMPT_LINK_MAX_PROMPT_LENGTH, sanitizeLinkedPrompt } from "@supaterm/shared/promptLinks";
 import { parseWorkflowRunHref } from "@supaterm/shared/workflowRunLinks";
 import {
@@ -1736,7 +1735,6 @@ const AssistantMarkdownContent = memo(function AssistantMarkdownContent(props: {
 }) {
   const gt = useGT();
   const liveMarkdown = useLiveThreadLinkLabels(props.markdown, props.environmentId);
-  useLinkedThreadLinkNames(props.markdown, props.environmentId);
   const threadIcons = useThreadChipIcons(props.environmentId, liveMarkdown);
   const linkHandlers: MarkdownLinkHandlers = {
     ...useMessageLinkHandlers(props.markdown, props.linkHandlers, props.reply),
@@ -3420,7 +3418,6 @@ function UserMessageContent(props: UserMessageContentProps) {
   const openThreadLink = useOpenThreadLink(props.environmentId);
   const { selectedThread } = useThreadSelection();
   const liveText = useLiveThreadLinkLabels(props.text, props.environmentId);
-  useLinkedThreadLinkNames(props.text, props.environmentId);
   const threadIcons = useThreadChipIcons(props.environmentId, liveText, props.context?.records);
   const handlers = useMessageLinkHandlers(props.text, props.linkHandlers, props.reply);
   const displayLabel = (label: string, contextId: string) => {

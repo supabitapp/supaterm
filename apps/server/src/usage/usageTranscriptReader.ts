@@ -303,11 +303,6 @@ interface ZstdFrame {
   readonly end: number;
 }
 
-/**
- * Returns the first block header at or after `position` that is not three zero bytes, or the last
- * boundary before the end of the file. A zero-filled file parses as empty blocks to its end, too
- * many to walk one by one, but a valid frame may hold a long run of them too.
- */
 async function skipEmptyZstdBlocks(
   handle: NodeFSP.FileHandle,
   position: number,

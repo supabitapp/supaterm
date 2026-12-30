@@ -137,7 +137,6 @@ export const make = Effect.gen(function* PreviewManagerMake() {
   const serverEpoch = yield* random.uuidV4();
   const stateRef = yield* SynchronizedRef.make<ManagerState>(initialState);
   const eventsPubSub = yield* PubSub.unbounded<PreviewEvent>();
-  // One desktop cannot answer for another client that may be opening a stream.
   let previewClients = 0;
   const events = Stream.unwrap(
     Effect.acquireRelease(

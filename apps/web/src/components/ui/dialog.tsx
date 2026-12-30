@@ -56,7 +56,6 @@ function ignoreHeldEscape(
   onOpenChange: DialogPrimitive.Root.Props["onOpenChange"],
 ): NonNullable<DialogPrimitive.Root.Props["onOpenChange"]> {
   return (open, details) => {
-    // A nested popup may have closed on the first keydown of this same press.
     if (!open && details.reason === "escape-key" && details.event.repeat) {
       details.cancel();
       return;

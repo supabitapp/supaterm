@@ -40,7 +40,6 @@ import { findEnvironmentUpdate } from "./environment-maintenance";
 
 const RELEASE_LOOKUP_TIMEOUT_MS = 20_000;
 
-/** Whether any server is updating, also when this page didn't start it. */
 const serverUpdatingAtom = Atom.make((get) =>
   [...get(environmentCatalog.catalogValueAtom).entries.keys()].some(
     (environmentId) => get(serverEnvironment.updateStateAtom(environmentId)).status === "running",
@@ -66,16 +65,13 @@ const findUpdate = (version: string) =>
 
 const NO_UPDATES: { readonly plan: ReadonlyArray<ServerUpdatePlanEntry> } = { plan: [] };
 
-/** Looks for updates while a page shows them, and again once a server could answer differently. */
 const serverUpdatesAtom = Atom.make((get) => {
   get(updatesKeyAtom);
   return Effect.promise(() =>
-    // A failed look says nothing here: the list only speaks up when a server is behind.
     findServerUpdates(readMachines(), { findUpdate, errorText: () => "" }),
   );
 }).pipe(Atom.withLabel("mobile:server-updates"));
 
-/** Looks again, also after a look that failed. */
 export const refreshServerUpdates = () => {
   appAtomRegistry.refresh(serverUpdatesAtom);
   return Effect.runPromise(
@@ -83,7 +79,6 @@ export const refreshServerUpdates = () => {
   );
 };
 
-/** Says that servers are behind, and updates them all after asking once. Otherwise nothing. */
 export function UpdateAllServersSection() {
   const gt = useGT();
   const m = useMessages();

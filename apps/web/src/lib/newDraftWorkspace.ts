@@ -344,6 +344,16 @@ export function moveDraftToProject(input: {
   return true;
 }
 
+export function draftHasUnsentWork(draftId: DraftId): boolean {
+  const key = composerTargetKey(draftId);
+  return (
+    composerDraftHasUserContent(useComposerDraftStore.getState().getComposerDraft(draftId)) ||
+    countPreparingComposerImages(key) > 0 ||
+    hasPendingKeys(key) ||
+    hasActiveVoiceInput(key)
+  );
+}
+
 /**
  * Moves a draft with content, preparing images, pending keys or active dictation to a project
  * added for it. An empty draft with none of these stays: moving it would replace the project's
@@ -357,16 +367,8 @@ export async function moveWrittenDraftToProject(input: {
   /** Whether the caller still wants the move once the project file has loaded. */
   readonly isWanted?: () => boolean;
 }): Promise<boolean> {
-  const store = useComposerDraftStore.getState();
-  if (
-    !composerDraftHasUserContent(store.getComposerDraft(input.draftId)) &&
-    countPreparingComposerImages(composerTargetKey(input.draftId)) === 0 &&
-    !hasPendingKeys(composerTargetKey(input.draftId)) &&
-    !hasActiveVoiceInput(composerTargetKey(input.draftId))
-  ) {
-    return false;
-  }
-  const before = store.getDraftSession(input.draftId);
+  if (!draftHasUnsentWork(input.draftId)) return false;
+  const before = useComposerDraftStore.getState().getDraftSession(input.draftId);
   const workspace = await resolveNewDraftWorkspace(
     scopeProjectRef(input.project.environmentId, input.project.id),
     input.serverConfig,

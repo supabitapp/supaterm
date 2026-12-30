@@ -9,10 +9,6 @@ export const DIFF_COLOR_SCHEMES: ReadonlyArray<{
   { scheme: "blue-orange", label: msg("Blue & orange") },
 ];
 
-/**
- * The colors blue and orange diffs use in place of a client's own, opaque because the native diff
- * views disagree on where a color keeps its alpha. Web derives the same ones in CSS.
- */
 const BLUE_ORANGE = {
   light: {
     addBackground: "#e4eefe",
@@ -32,6 +28,5 @@ const BLUE_ORANGE = {
   },
 } as const;
 
-/** Null keeps the client's red and green. */
 export const diffColorOverrides = (scheme: DiffColorScheme, appearance: "light" | "dark") =>
   scheme === "blue-orange" ? BLUE_ORANGE[appearance] : null;

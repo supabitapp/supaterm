@@ -55,7 +55,6 @@ export async function extractOfficeText(path: string, extension: string) {
   if (!isOfficeExtension(extension)) throw new Error("Unsupported document type");
   await assertExpandedSize(path);
   const { markdown, truncated } = await engines[extension](await NodeFSP.readFile(path));
-  // Keep the story labels that distinguish comments and notes from the document body.
   const text = markdown.replace(/^<!-- docx-story: body body -->\n*/u, "").trimEnd();
   if (!text) throw new Error("No text extracted");
   return truncated ? `${text}\n\n[Extracted text truncated.]` : text;

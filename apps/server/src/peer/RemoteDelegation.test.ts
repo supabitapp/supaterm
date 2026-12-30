@@ -2765,7 +2765,6 @@ const endedRun = (run: OrchestrationV2Run, now: DateTime.Utc) =>
     payload: { ...run, status: "completed", startedAt: now, completedAt: now },
   }) as const;
 
-/** Opens a question card on the run there: a `live` one holds its turn, a `message` one does not. */
 const askThere = Effect.fnUntraced(function* (
   laptopEnv: Laptop,
   threadId: ThreadId,
@@ -2838,7 +2837,6 @@ const askThere = Effect.fnUntraced(function* (
   return { request, event, now };
 });
 
-/** Waits until the run that carries this question's notice here has `status`. */
 const noticeRun = (
   laptopEnv: Laptop,
   requestId: RuntimeRequestId,
@@ -2905,7 +2903,6 @@ it.effect.each(["live", "message"] as const)("a linked %s question wakes its par
           ],
         });
       } else {
-        // Its task is still open and waits for the run the answer queues, so no other task does.
         const answered = yield* answerThere(a, remoteThreadId, request.id);
         expect(answered.isError, JSON.stringify(answered.content)).toBe(false);
         expect(answered.structuredContent).not.toHaveProperty("taskId");
@@ -2936,10 +2933,7 @@ it.effect.each(["busy", "answering just then"] as const)(
           yield* a.sink.write({ events: [endedRun(run, now)] });
         });
         const boxRun = (yield* a.orchestrator.getThreadProjection(remoteThreadId)).runs[0]!;
-        // The busy parent already has the card's notice queued. The other hears of it only with
-        // the result.
         const busy = parentIs === "busy";
-        // Answers after the wait there has the result, before that reaches this side.
         const decided = yield* Deferred.make<void>();
         const early = yield* Effect.forkScoped(
           Deferred.await(decided).pipe(
@@ -2971,7 +2965,6 @@ it.effect.each(["busy", "answering just then"] as const)(
           openQuestionRequestIds: [request.id],
         });
 
-        // An answer goes once, so a refused write and then a failed read must not lose its task.
         if (busy) {
           const { dispatch } = a.orchestrator;
           let refused = false;
@@ -2992,7 +2985,6 @@ it.effect.each(["busy", "answering just then"] as const)(
             );
           });
         }
-        // The answer starts more work there, so it is a new task. It can only be sent once.
         const answered = yield* busy
           ? answerThere(a, remoteThreadId, request.id)
           : Fiber.join(early);
@@ -3014,7 +3006,6 @@ it.effect.each(["busy", "answering just then"] as const)(
             Stream.runHead,
             Effect.map(Option.getOrThrow),
           );
-        // Its task was still open here when that answer came back, so the reply could not name it.
         expect(answered.structuredContent).toEqual({
           sequence: expect.any(Number),
           ...(busy ? { taskId } : {}),
@@ -3034,7 +3025,6 @@ it.effect.each(["busy", "answering just then"] as const)(
         expect(runs.flatMap((run) => run.delegatedCompletion?.delivery?.taskIds ?? [])).toContain(
           taskId,
         );
-        // A parent that reads the result itself is told of the card too.
         const [left, none] = yield* Effect.forEach([started, taskId], (id) =>
           a.call("task_status", { taskId: id }),
         );

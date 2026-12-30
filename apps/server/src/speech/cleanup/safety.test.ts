@@ -2,7 +2,6 @@ import { expect, it } from "vite-plus/test";
 
 import { enforce, ProtectedTerms } from "./safety.ts";
 
-// Replays the tagger's states, so CI needs no model download.
 function survivors(text: string, states: ReadonlyArray<number>, terms: string[] = []) {
   const words = text.split(" ");
   const actions = states.map((state) => (state === 0 ? "keep" : "correction"));

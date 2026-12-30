@@ -1,3 +1,6 @@
+import { RegistryContext } from "@effect/atom-react";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import { providersIgnoringCheckedAtAtom } from "~/state/server";
 import { createPortal } from "react-dom";
 import {
   resolveTimelineMinimapHasPersistentGutter,
@@ -14,6 +17,7 @@ import {
   type MouseEvent,
   type ReactNode,
   type SyntheticEvent,
+  use,
   useRef,
   useState,
 } from "react";
@@ -59,6 +63,7 @@ export const createTimelineMinimapPosition = () =>
   createStore<TimelineMinimapPosition>(() => ({ currentIndex: null, atEnd: false }));
 
 export function TimelineMinimap({
+  environmentId,
   gutter,
   position,
   scrollNode,
@@ -67,6 +72,7 @@ export function TimelineMinimap({
   onMarksRegroup,
   onSelect,
 }: {
+  environmentId: EnvironmentId;
   gutter: number;
   position: StoreApi<TimelineMinimapPosition>;
   scrollNode: HTMLElement;
@@ -125,8 +131,18 @@ export function TimelineMinimap({
   const hasNavigationRoom = gutter >= 46;
   const navigationInteractive = hasNavigationRoom && !passThrough;
   const preview = usePresence(resolvedActiveIndex);
-  const previewItem =
-    preview.value === null ? null : resolveTimelineMinimapPreview(items[preview.value] ?? null);
+  const previewItem = resolveTimelineMinimapPreview(
+    preview.value === null ? null : (items[preview.value] ?? null),
+    () => {
+      const providers = registry.get(providersIgnoringCheckedAtAtom(environmentId));
+      return (instanceId, model) =>
+        providers.some(
+          (provider) =>
+            provider.instanceId === instanceId &&
+            provider.models.some((entry) => entry.slug === model),
+        );
+    },
+  );
   const activeItem = preview.exiting ? null : previewItem;
   const resolvedCurrentIndex =
     currentIndex !== null && currentIndex >= 0 && currentIndex < items.length ? currentIndex : null;

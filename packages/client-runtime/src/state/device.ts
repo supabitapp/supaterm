@@ -97,7 +97,6 @@ export function createDeviceEnvironmentAtoms<R, E>(
   };
 }
 
-/** Running devices lead, whatever their platform, so a long stopped list never buries them. */
 export function groupDevices(devices: ReadonlyArray<DeviceSummary>) {
   const byName = [...devices].sort((a, b) => a.name.localeCompare(b.name));
   return (["running", "ios", "android"] as const)

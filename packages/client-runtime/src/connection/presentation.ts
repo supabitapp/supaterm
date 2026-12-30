@@ -177,6 +177,23 @@ export function connectionStatusTitle(
   return connectionStatusText({ ...connection, error: null }, resolve);
 }
 
+export function connectionListStatus(
+  connection: Pick<EnvironmentConnectionPresentation, "phase" | "error">,
+  enabled: boolean,
+  resolve: M = mSource,
+): string {
+  if (!enabled && connection.phase !== "unsupported") {
+    return resolve(msg({ context: "environment is switched off" })`Off`);
+  }
+  if (connection.error !== null) {
+    if (connection.phase === "connecting" || connection.phase === "reconnecting") {
+      return resolve(msg("Can't connect · trying again"));
+    }
+    if (connection.phase === "error") return resolve(msg("Can't connect"));
+  }
+  return connectionStatusTitle({ phase: connection.phase, error: null, traceId: null }, resolve);
+}
+
 export interface EnvironmentMcpAddress {
   readonly url: string;
   /** Agents finish sign-in only at `loopback` or `https` addresses. */

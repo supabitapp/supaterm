@@ -92,6 +92,7 @@ export class PortDiscovery extends Context.Service<
     ) => Effect.Effect<void, PreviewStopLocalServerError>;
     readonly listeningAgentThreads: (
       threadIds: ReadonlySet<ThreadId>,
+      scope?: ListenerScope,
     ) => Effect.Effect<ReadonlySet<ThreadId> | undefined>;
   }
 >()("supaterm/preview/PortScanner/PortDiscovery") {}
@@ -102,14 +103,12 @@ export class PortDiscovery extends Context.Service<
  */
 export const AGENT_THREAD_ENV = "SUPATERM_THREAD_ID";
 
-// Session ownership narrows idle cleanup only. Preview and stop still use the app thread.
 interface ListenerScope {
   readonly sessionId: string;
   readonly loadId?: string | undefined;
 }
 
 const ownsListener = (scope: ListenerScope, marker: string | null | undefined) => {
-  // An older launch or a stripped environment cannot safely rule out this owner.
   if (!marker) return true;
   const [session, load] = marker.split("/");
   return (
@@ -513,9 +512,11 @@ const parseProcStat = (raw: string): { readonly parent: number; readonly group: 
     : null;
 };
 
-/** The value is URI-encoded, so it ends at the NUL of `environ` or the space of `ps`. */
 const LISTENER_OWNER_ASSIGNMENT = new RegExp(`(?:^|[\\s\\0])${LISTENER_OWNER_ENV}=([^\\s\\0]+)`);
-const parseListenerOwner = (raw: string) => LISTENER_OWNER_ASSIGNMENT.exec(raw)?.[1];
+const parseListenerOwner = (raw: string) => {
+  const marker = LISTENER_OWNER_ASSIGNMENT.exec(raw)?.[1];
+  return marker ? detachString(marker) : undefined;
+};
 
 interface PsEnvironmentRow {
   readonly owner: string | undefined;
@@ -540,6 +541,7 @@ const parsePsEnvironmentRows = (raw: string): ReadonlyMap<number, PsEnvironmentR
     rows.set(Number(match[1]), {
       parent: Number(match[2]),
       group: Number(match[3]),
+      owner: value ? parseListenerOwner(match[4]!) : undefined,
       threadId: value && !isDevTools ? ThreadId.make(detachString(value)) : null,
       mcpServer: AGENT_MCP_SERVER_ASSIGNMENT.test(match[4]!),
       isDevTools,
@@ -764,8 +766,6 @@ export const make = Effect.gen(function* PortDiscoveryMake() {
   // only requests made before its socket snapshot. An exit during a scan needs another.
   let requestedAgentScan = 1;
   let completedAgentScan = 0;
-  // Counts commands and reads that failed, so their scan is not shared between callers. A process
-  // that exited or belongs to another user is no failure.
   let failedProbes = 0;
   const noteOutOfFiles = ({ reason }: PlatformError.PlatformError) =>
     Effect.sync(() => {
@@ -829,8 +829,6 @@ export const make = Effect.gen(function* PortDiscoveryMake() {
           timeout: Duration.millis(PS_TIMEOUT_MS),
           maxOutputBytes: PS_MAX_OUTPUT_BYTES,
         });
-      // For the reads that can hide a server. The others look up group leaders, which have often
-      // exited, and macOS `ps` exits 1 when no process matches.
       const psOwners = (args: ReadonlyArray<string>) =>
         ps(args).pipe(
           Effect.onExit((exit) =>
@@ -1489,77 +1487,84 @@ export const make = Effect.gen(function* PortDiscoveryMake() {
     if ([...threads.values()].some((listener) => listener !== null)) requestedAgentScan += 1;
   });
 
-  const listeningAgentThreads: PortDiscovery["Service"]["listeningAgentThreads"] = Effect.fn(
-    "PortDiscovery.listeningAgentThreads",
-  )(function* (threadIds) {
-    if (threadIds.size === 0 || !listenerDiscovery) return new Set<ThreadId>();
-    return yield* scanSemaphore.withPermits(1)(
+  let ownerRequests = 0;
+  let lastOwnerScan: {
+    readonly answers: number;
+    readonly owners: ReadonlyMap<number, ServerOwner>;
+    readonly listeners: ReadonlyMap<number, AgentListener | null>;
+  } | null = null;
+
+  const scanServerOwners = Effect.gen(function* () {
+    const answers = ownerRequests;
+    const failedBefore = failedProbes;
+    const state = yield* Ref.get(stateRef);
+    const terminalOwners = terminalOwnersOf(state);
+    yield* clearOwnerCaches;
+    const request = requestedAgentScan;
+    const resolveOwners = (pids: ReadonlyArray<number>) =>
+      withAgentOwners(terminalOwners, pids, request);
+    const owners =
+      hostPlatform === "win32"
+        ? yield* WindowsTcpListeners.queryWindowsTcpListeners(processRunner, "netstat.exe").pipe(
+            Effect.orElseSucceed(() => null),
+            Effect.flatMap((listeners) => {
+              if (listeners !== null) {
+                return resolveOwners([
+                  ...new Set(listeners.flatMap(({ pid }) => (pid === null ? [] : [pid]))),
+                ]);
+              }
+              failedProbes += 1;
+              return Effect.succeed(undefined);
+            }),
+          )
+        : (yield* scanUnixListeners(resolveOwners))?.owners;
+    if (owners === undefined) return undefined;
+    const scan = { answers, owners, listeners: yield* Ref.get(agentThreadsRef) };
+    if (failedProbes === failedBefore) lastOwnerScan = scan;
+    return { ...scan, shared: false };
+  }).pipe(
+    Effect.ensuring(
       Effect.gen(function* () {
-        // Unretained caches are not polled, so leave nothing for the next check to trust.
         if ((yield* Ref.get(stateRef)).retainCount !== 0) return;
         yield* clearOwnerCaches;
-        const request = requestedAgentScan;
-        const resolveOwners = (pids: ReadonlyArray<number>) =>
-          withAgentOwners(terminalOwners, pids, request);
-        // Inspect per-PID owners before presentation port deduplication so two listeners sharing
-        // a port (e.g. IPv4 vs IPv6 or an unowned sibling) never mask a live agent server.
-        const owners =
-          hostPlatform === "win32"
-            ? yield* WindowsTcpListeners.queryWindowsTcpListeners(
-                processRunner,
-                "netstat.exe",
-              ).pipe(
-                Effect.orElseSucceed(() => null),
-                Effect.flatMap((listeners) =>
-                  listeners === null
-                    ? Effect.succeed(null)
-                    : resolveOwners([
-                        ...new Set(listeners.flatMap(({ pid }) => (pid === null ? [] : [pid]))),
-                      ]),
-                ),
-              )
-            : (yield* scanUnixListeners(resolveOwners))?.owners;
-        if (owners == null) return;
-        const listening = new Set<ThreadId>();
-        for (const owner of owners.values()) {
-          if (
-            owner.terminal === null &&
-            owner.agent != null &&
-            threadIds.has(owner.agent.threadId)
-          ) {
-            listening.add(owner.agent.threadId);
-          }
-        }
-        return listening;
-      }).pipe(
-        Effect.ensuring(
-          Effect.gen(function* () {
-            // Unretained caches are not polled, so leave nothing for the next check to trust.
-            if ((yield* Ref.get(stateRef)).retainCount !== 0) return;
-            yield* clearOwnerCaches;
-          }),
-        ),
+      }),
+    ),
+  );
+
+  const readServerOwners = Effect.suspend(() => {
+    const request = ++ownerRequests;
+    return scanSemaphore.withPermits(1)(
+      Effect.suspend(() =>
+        lastOwnerScan !== null && lastOwnerScan.answers >= request
+          ? Effect.succeed({ ...lastOwnerScan, shared: true })
+          : scanServerOwners,
       ),
     );
   });
 
-  const hasAgentServerForThreads: PortDiscovery["Service"]["hasAgentServerForThreads"] = Effect.fn(
-    "PortDiscovery.hasAgentServerForThreads",
+  const listeningAgentThreads: PortDiscovery["Service"]["listeningAgentThreads"] = Effect.fn(
+    "PortDiscovery.listeningAgentThreads",
   )(function* (threadIds, scope) {
-    if (threadIds.size === 0 || !listenerDiscovery) return false;
-    const hasServer = ({ owners, listeners }: Effect.Success<typeof readServerOwners>) =>
-      [...owners].some(
-        ([pid, owner]) =>
+    if (threadIds.size === 0 || !listenerDiscovery) return new Set<ThreadId>();
+    const listening = (scan: Effect.Success<typeof readServerOwners>) => {
+      if (scan === undefined) return undefined;
+      const found = new Set<ThreadId>();
+      for (const [pid, owner] of scan.owners) {
+        if (
           owner.terminal === null &&
           owner.agent != null &&
           threadIds.has(owner.agent.threadId) &&
-          (scope === undefined || ownsListener(scope, listeners.get(pid)?.owner)),
-      );
+          (scope === undefined || ownsListener(scope, scan.listeners.get(pid)?.owner))
+        ) {
+          found.add(owner.agent.threadId);
+        }
+      }
+      return found;
+    };
     const scan = yield* readServerOwners;
-    if (!scan.shared || hasServer(scan)) return hasServer(scan);
-    // "No server" lets a live agent be closed, and one failed file read can hide its server. So a
-    // shared scan never says it alone: a second one, shared as well, has to agree.
-    return hasServer(yield* readServerOwners);
+    const found = listening(scan);
+    if (!scan?.shared || found?.size === threadIds.size) return found;
+    return listening(yield* readServerOwners);
   });
 
   const scanSnapshot = (configuredUrls: ReadonlyArray<string>) =>

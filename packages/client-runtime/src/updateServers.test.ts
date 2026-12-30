@@ -53,7 +53,6 @@ describe("updateServers", () => {
           asked.push(servers.map(({ label, targetVersion }) => `${label} ${targetVersion}`));
           return true;
         },
-        // Another client updated this one while the question was open.
         runningVersion: (environmentId) => (environmentId === "raced" ? "2.1.0" : "2.0.0"),
         update: async ({ label }) =>
           label === "fails" || label === "raced" ? "not a newer version" : null,

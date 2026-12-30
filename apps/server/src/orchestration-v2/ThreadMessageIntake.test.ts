@@ -504,7 +504,6 @@ it.effect.each(["edit", "send", "refused send", "stored edit"] as const)(
         ).pipe(
           Effect.provideService(ThreadManagementService.ThreadManagementService, {
             ...threads,
-            // Waits like a dispatch behind the thread lock, or loses the result of a stored edit.
             dispatch: (command) =>
               (kind === "stored edit" ? threads.dispatch(command) : Effect.void).pipe(
                 Effect.andThen(Deferred.succeed(claimed, undefined)),

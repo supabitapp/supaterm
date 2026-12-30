@@ -154,7 +154,6 @@ const make = Effect.gen(function* () {
     };
   });
 
-  /** The model a step names, with the options saved for it when the step gives none. */
   const namedSelection = (
     named: AgentModel,
     models: {
@@ -370,7 +369,6 @@ const make = Effect.gen(function* () {
             detail: error ? `${run.status}: ${error}` : run.status,
             reply: "",
             ...(failure?.class === "usage_limit" ? { usageLimited: true } : {}),
-            // ACP's stop reason, which the Claude adapter reports under the same code.
             ...(failure?.code === "refusal" ? { refused: true } : {}),
           };
         }

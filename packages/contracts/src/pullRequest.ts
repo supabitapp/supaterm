@@ -149,6 +149,7 @@ export const PullRequestCheck = Schema.Struct({
   placeholder: Schema.optional(Schema.Boolean),
   /** Pending work the host has queued without starting, such as a workflow run with no job yet. */
   notStarted: Schema.optional(Schema.Boolean),
+  unreported: Schema.optional(Schema.Boolean),
 });
 export type PullRequestCheck = typeof PullRequestCheck.Type;
 

@@ -8,6 +8,7 @@ import { unified } from "unified";
 import type { M } from "gt-i18n";
 
 import {
+  autolinkBareThreads,
   bareThreadLinkHref,
   formatThreadLink,
   guessThreadLinkRef,
@@ -160,6 +161,9 @@ describe("thread links", () => {
       "```",
     ].join("\n");
     expect(threadLinkRefs(examples, local)).toEqual([]);
+    expect(autolinkBareThreads(`${examples}\n\nSee (${uri}) and [label](${uri})`)).toBe(
+      `${examples}\n\nSee (<${uri}>) and [label](${uri})`,
+    );
     const reference = `[reference ${uri}][site]`;
     expect(threadLinkRefs(reference, local)).toEqual([ref("env-1", "thread:a/b.2")]);
     expect(
@@ -382,13 +386,31 @@ describe("thread links", () => {
   });
 
   it("reads a written label as the text it shows when it stands in for the title", () => {
-    const title = () => "";
+    const title = (_ref: ScopedThreadRef, label: string | undefined) => label;
     expect(
-      relabelThreadLinks("[R&amp;D *notes*](supaterm-thread://v2/there/t1)", local, title),
-    ).toBe("[R\\&D notes](supaterm-thread://v2/there/t1)");
-    expect(relabelThreadLinks("[# Plan](supaterm-thread://v2/there/t1)", local, title)).toBe(
-      "[# Plan](supaterm-thread://v2/there/t1)",
-    );
+      relabelTranslatedThreadLinks(
+        "[R&amp;D *notes* `v2`](supaterm-thread://v2/there/t1)",
+        local,
+        title,
+      ),
+    ).toBe("[R\\&D notes v2](supaterm-thread://v2/there/t1)");
+    expect(
+      relabelTranslatedThreadLinks("[# Plan](supaterm-thread://v2/there/t1)", local, title),
+    ).toBe("[# Plan](supaterm-thread://v2/there/t1)");
+    expect(
+      relabelTranslatedThreadLinks(
+        "[first\\\nsecond](supaterm-thread://v2/there/t1)",
+        local,
+        title,
+      ),
+    ).toBe("[first second](supaterm-thread://v2/there/t1)");
+    expect(
+      relabelTranslatedThreadLinks(
+        "[![Logo](logo.png)](supaterm-thread://v2/there/t1)",
+        local,
+        title,
+      ),
+    ).toBe("[Logo](supaterm-thread://v2/there/t1)");
   });
 
   it("writes a titleless autolink that opens that exact thread", () => {

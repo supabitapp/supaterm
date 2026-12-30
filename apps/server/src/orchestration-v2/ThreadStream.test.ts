@@ -746,7 +746,6 @@ describe("withLiveTextDeltas", () => {
         const [legacyItems, deltaItems] = yield* Effect.all([
           Stream.runCollect(chunkedStream(batches).pipe(Stream.map(makeLiveBodyDeduper()))),
           Stream.runCollect(
-            // Linked as the event sink does on publication.
             chunkedStream(batches).pipe(
               Stream.map((item) => {
                 if (item.kind === "event") link(item.event);

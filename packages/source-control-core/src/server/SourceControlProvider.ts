@@ -137,10 +137,6 @@ export interface CreatedChangeRequest extends ChangeRequest {
   readonly intoDefaultBranch?: boolean;
 }
 
-/**
- * Identifies one branch lookup. A provider may hand what `createsChangeRequestsIn` read from git to
- * the listing that follows in the same lookup; null means every call reads git itself.
- */
 export const BranchLookup = Context.Reference<object | null>(
   "@supaterm/source-control-core/server/SourceControlProvider/BranchLookup",
   { defaultValue: () => null },

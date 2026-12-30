@@ -24,7 +24,6 @@ export interface WindowsProcessEnvironment {
   readonly parentPid: number;
   /** The variable's value, or null when the process does not have it. */
   readonly value: string | null;
-  /** The same for the second variable, when one was asked for. */
   readonly secondValue: string | null;
   readonly commandLine: string;
 }
@@ -223,7 +222,6 @@ foreach ($id in ([Console]::In.ReadToEnd() -split ',')) {
 
 const encodePowerShell = (source: string) => Buffer.from(source, "utf16le").toString("base64");
 
-/** Reads `pid\tparent\thas\tvalue\tcommand line` rows, with the second value last when set. */
 const parseWindowsProcessEnvironments = (
   raw: string,
 ): ReadonlyMap<number, WindowsProcessEnvironment> => {
@@ -241,7 +239,6 @@ const parseWindowsProcessEnvironments = (
   return processes;
 };
 
-/** Each readable process's parent, command line and variables, all from one read; null when PowerShell exits nonzero. */
 export const queryWindowsProcessEnvironments = Effect.fn("windowsProcessEnvironment.query")(
   function* (
     processRunner: ProcessRunner.ProcessRunner["Service"],

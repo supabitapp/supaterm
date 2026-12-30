@@ -39,7 +39,10 @@ export function useNativeReviewDiffBridge(input: {
   );
 
   const diffColors = useDiffColorOverrides();
-  const theme = useMemo(() => createNativeReviewDiffTheme(scheme, appTheme), [appTheme, scheme]);
+  const theme = useMemo(
+    () => ({ ...createNativeReviewDiffTheme(scheme, appTheme), ...diffColors }),
+    [appTheme, diffColors, scheme],
+  );
   const collapsedFileIdsSet = useMemo(() => new Set(collapsedFileIds), [collapsedFileIds]);
   const rowsJson = useMemo(() => JSON.stringify(data.rows), [data.rows]);
   const collapsedFileIdsJson = useMemo(() => JSON.stringify(collapsedFileIds), [collapsedFileIds]);

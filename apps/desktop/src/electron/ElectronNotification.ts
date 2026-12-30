@@ -12,7 +12,6 @@ export class ElectronNotification extends Context.Service<
     readonly create: (
       options: Electron.NotificationConstructorOptions,
     ) => Effect.Effect<Electron.Notification>;
-    /** Windows only. Also delivers the click that started the app. */
     readonly onActivation: (
       listener: (details: Electron.ActivationArguments) => void,
     ) => Effect.Effect<void, never, Scope.Scope>;

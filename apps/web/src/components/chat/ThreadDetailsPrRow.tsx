@@ -189,15 +189,12 @@ export function ThreadDetailsPrRow({
     checks: detail?.checks ?? [],
   });
 
-  const [confirmation, setConfirmation] = useState<{
-    key: string;
-    headSha: string | undefined;
-  } | null>(null);
+  const [armedMergeHead, setArmedMergeHead] = useState<string>();
   const { actionKey, actionPending, pendingAction, perform } = usePullRequestActionRunner({
     environmentId,
     reference,
     // The row shows no diff, so a merge lands the head it had when the confirmation opened.
-    headSha: confirmation?.headSha ?? detail?.headSha,
+    headSha: armedMergeHead ?? detail?.headSha,
     terminology,
     onSuccess: () => {
       checksQuery.refresh();
@@ -217,14 +214,17 @@ export function ThreadDetailsPrRow({
     environmentId,
     (project?.id as ProjectId | undefined) ?? null,
   );
-  const confirm = useInlineConfirm<"merge" | "enable-auto-merge" | "close">();
+  const confirm = useInlineConfirm<string>();
+  const confirmationKey = (action: string) => `${action}:${actionKey}`;
   // Arming a merge records the head on the row, which the confirming click then lands.
   const pinnedConfirm = (key: "merge" | "enable-auto-merge", run: () => void) => {
-    const control = confirm.bind(key, run);
+    const target = confirmationKey(key);
+    const control = confirm.bind(target, run);
     return {
       ...control,
       onClick: (event: Parameters<typeof control.onClick>[0]) => {
-        if (confirm.armed !== key) setArmedMergeHead(detail?.headSha);
+        if (actionKey === null) return;
+        if (confirm.armed !== target) setArmedMergeHead(detail?.headSha);
         control.onClick(event);
       },
     };
@@ -524,7 +524,7 @@ export function ThreadDetailsPrRow({
             ? {
                 label: (
                   <InlineConfirmLabel
-                    armed={confirm.armed === "merge"}
+                    armed={confirm.armed === confirmationKey("merge")}
                     idle={gt({ context: "verb, merges a pull request" })`Merge`}
                     confirm={gt({ context: "verb, confirms the armed action" })`Confirm`}
                   />
@@ -544,7 +544,7 @@ export function ThreadDetailsPrRow({
               ? {
                   label: (
                     <InlineConfirmLabel
-                      armed={confirm.armed === "enable-auto-merge"}
+                      armed={confirm.armed === confirmationKey("enable-auto-merge")}
                       idle={gt`Auto-merge`}
                       confirm={gt({ context: "verb, confirms the armed action" })`Confirm`}
                     />
@@ -658,12 +658,12 @@ export function ThreadDetailsPrRow({
             <>
               <MenuSeparator />
               <MenuItem
-                {...confirm.bind("close", () => void perform("close"))}
+                {...confirm.bind(confirmationKey("close"), () => void perform("close"))}
                 variant="destructive"
                 disabled={actionPending}
               >
                 <PullRequestGlyph.closed className="size-3.5" />
-                {confirm.armed === "close" ? (
+                {confirm.armed === confirmationKey("close") ? (
                   <T>Confirm close</T>
                 ) : (
                   gt`Close ${select({ term }, { mr: "merge request", cr: "change request", other: "pull request" })}`
@@ -741,7 +741,7 @@ export function ThreadDetailsPrRow({
             <div className="ms-auto flex shrink-0 items-center gap-0.5">
               {trailingAction ? (
                 <InlineConfirmTooltip
-                  armed={confirm.armed === rowAction}
+                  armed={rowAction !== null && confirm.armed === confirmationKey(rowAction)}
                   required={rowAction === "merge" || rowAction === "enable-auto-merge"}
                   tip={mergeBlockedReason ?? trailingAction.tooltip}
                   armedTip={trailingAction.armedTooltip}

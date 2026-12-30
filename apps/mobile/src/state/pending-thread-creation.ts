@@ -5,6 +5,7 @@ import {
 } from "@supaterm/client-runtime/pending-thread-creation";
 import { DEFAULT_RUNTIME_MODE } from "@supaterm/contracts/providerPolicy";
 import type { EnvironmentThreadShell } from "@supaterm/client-runtime/state/shell";
+import { visibleThreadRefs } from "@supaterm/client-runtime/state/threads";
 import { asLaunchingThread } from "@supaterm/client-runtime/state/thread-inbox";
 import * as Atom from "effect/reactivity/Atom";
 
@@ -51,12 +52,13 @@ export function withLaunchingThreads(
   input: {
     readonly threads: ReadonlyArray<EnvironmentThreadShell>;
     readonly launches: ReadonlyArray<QueuedThreadMessage>;
+    readonly hiddenThreadKeys: ReadonlySet<string>;
   },
   resolve: MessageResolver = mSource,
 ): ReadonlyArray<EnvironmentThreadShell> {
   if (input.launches.length === 0) return input.threads;
   const launchByKey = new Map<string, QueuedThreadMessage>();
-  for (const message of input.launches) {
+  for (const message of visibleThreadRefs(input.launches, input.hiddenThreadKeys)) {
     if (!message.creation) continue;
     launchByKey.set(scopedThreadKey(message.environmentId, message.threadId), message);
   }

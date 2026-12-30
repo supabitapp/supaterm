@@ -656,6 +656,7 @@ it.each([
   await using _screen = await render(
     <Harness
       input={{
+        isPasteAsTextShortcutTaken: () => false,
         exitImage: (_id, remove) => remove(),
         activeThreadId: ThreadId.make("thread"),
         activePendingProgress: null,

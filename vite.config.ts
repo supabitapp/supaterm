@@ -16,8 +16,6 @@ const TEST_CONFIG_PACKAGES = [
 ];
 
 // `vp test run <file>` from the repo root hands each file to its package's
-// config. Other directories that load this config, such as apps/server, keep one
-// plain project.
 const isRepoRootTestRun = process.cwd() === import.meta.dirname;
 
 // Setting up every package's project costs 5-20 s; a run that names test files

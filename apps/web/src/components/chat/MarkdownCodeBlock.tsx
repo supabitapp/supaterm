@@ -243,9 +243,6 @@ export function MarkdownCodeBlock({
       wrapped={canWrap && wrapped}
       headerProps={{
         ...THREAD_FIND_IGNORE_PROPS,
-        // In the timeline the header sticks below the top fade. ::before hides the code scrolling
-        // through that gap, in the color a surface sets as --code-block-backdrop. ::after redraws
-        // the block's top edge, which ::before covers.
         className: canWrap
           ? cn(
               "sticky top-0 z-10 border-inherit bg-code in-[.messages-timeline-scroll.topbar-scroll-fade]:top-(--workspace-titlebar-scroll-fade-height)",

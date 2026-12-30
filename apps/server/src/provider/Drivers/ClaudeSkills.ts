@@ -180,11 +180,7 @@ function claudeSettingsPaths(
   ];
 }
 
-// A message to Claude waits for discovery, and each read waits for a turn of the event loop. Reads run
-// side by side; precedence comes from applying their results in order.
 const DISCOVERY_CONCURRENCY = 16;
-// Shared by every discovery, since many threads can start at once and a read that finds no free file
-// descriptor would hide a skill.
 const openFiles = Semaphore.makeUnsafe(64);
 
 const readDiscoveryFile = Effect.fnUntraced(function* (filePath: string) {
@@ -824,7 +820,6 @@ const discoverPluginSkillRoots = Effect.fn("discoverPluginSkillRoots")(function*
     const prefix = manifest?.name ?? key.split("@")[0];
     if (!prefix || inlinePluginNames.has(pluginNameKey(prefix))) return undefined;
     return {
-      // A registry record whose install is gone loads nothing and claims no namespace.
       claimedName: Option.isSome(existing) ? pluginNameKey(prefix) : undefined,
       roots: yield* pluginSkillRoots(installPath, scope, prefix, manifest, entrySkills),
     };
@@ -1215,20 +1210,17 @@ export const discoverClaudeSkills = Effect.fn("discoverClaudeSkills")(function* 
     if (!directoryName) continue;
     let name = directoryName;
     if (!root.prefix) {
-      // Claude Code refuses local skills that claim the synced namespace by folder or name.
       const names = [directoryName, frontmatter.kind === "parsed" ? frontmatter.name : undefined];
       const reserved = (n?: string) =>
         n?.toLowerCase() === SYNCED_SKILL_PREFIX ||
         n?.toLowerCase().startsWith(`${SYNCED_SKILL_PREFIX}:`);
       if (names.some(reserved)) continue;
     } else {
-      // Native folder skills use their folder; only a single SKILL.md uses its name field.
       const declaredName = singleSkill && frontmatter.kind === "parsed" ? frontmatter.name : "";
       const unprefixedName = declaredName?.startsWith(`${root.prefix}:`)
         ? declaredName.slice(root.prefix.length + 1)
         : declaredName;
       name = `${root.prefix}:${root.synced ? entry : (unprefixedName || entry).replace(/[^a-zA-Z0-9_-]/g, "-")}`;
-      // Advertise only exact native names the shared composer grammar can invoke.
       const [mention] = `$${name}`.matchAll(SKILL_MENTION_PATTERN);
       if (mention?.[2] !== name) continue;
     }
@@ -1237,7 +1229,6 @@ export const discoverClaudeSkills = Effect.fn("discoverClaudeSkills")(function* 
       continue;
     }
 
-    // Plugin skills ignore skillOverrides; synced skills honor their prefixed or bare name.
     const override = !root.prefix
       ? skillOverrides.get(name)
       : root.synced

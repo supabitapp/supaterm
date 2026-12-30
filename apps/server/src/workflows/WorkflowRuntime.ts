@@ -400,11 +400,9 @@ export const make = Effect.fn("WorkflowRuntime.make")(function* <E, R>(
   /** Files that loaded or went away since, kept apart until the change as a whole is taken. */
   const pending = new Map<string, ReadonlyArray<WorkflowDefinition> | null>();
   const broken = new Map<string, WorkflowDefinitionProblem>();
-  /** Files that could not be read when last listed, and `directory` if it could not be at start. */
   const unread = new Set<string>();
   /** Files whose change clashes with another file or drops what a run needs, and why. */
   const held = new Map<string, Array<WorkflowDefinitionProblem>>();
-  /** A file not taken in once since the server started has its definitions missing, not removed. */
   const lacksFile = (files: ReadonlyMap<string, unknown>) =>
     [unread, broken, held].some((names) => names.keys().some((name) => !files.has(name)));
   let between: ReadonlyArray<WorkflowDefinitionProblem> = [];
@@ -488,8 +486,6 @@ export const make = Effect.fn("WorkflowRuntime.make")(function* <E, R>(
         }
         return null;
       }
-      // What ran before comes back, so definitions that cannot start take nothing down. Nor does it
-      // clear a trigger, as the ones that did not start may define it.
       const restored = yield* build(previous, []);
       if (Exit.isSuccess(restored)) {
         running = previous;

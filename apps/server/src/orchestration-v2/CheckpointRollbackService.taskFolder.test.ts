@@ -714,7 +714,6 @@ it.live("a failed rewind keeps edits made after an earlier rewind that could not
         Effect.all([write(file, contents), write(path.join(folders.api, "a.txt"), contents)]);
       yield* thread.turn(1, edit("1"));
       yield* thread.turn(2, edit("2"));
-      // Locked after preflight, web can be neither restored nor put back.
       thread.onRollbackThread(() => write(webLock, ""));
       yield* thread.rewind(1, CommandId.make("command:rewind:first")).pipe(Effect.flip);
       yield* fileSystem.remove(webLock);
@@ -727,7 +726,6 @@ it.live("a failed rewind keeps edits made after an earlier rewind that could not
 
       assert.deepEqual(yield* Effect.all([read(file), read(newer)]), ["newer edit", "newer file"]);
 
-      // The first attempt's snapshot stays until a rewind succeeds.
       const preRewindFiles = thread
         .run(folders.web, "for-each-ref", "--format=%(refname)", "refs/supaterm")
         .pipe(
@@ -744,7 +742,6 @@ it.live("a failed rewind keeps edits made after an earlier rewind that could not
   ),
 );
 
-/** A repository's file after a rewind left it partly restored and a second rewind failed. */
 const fileAfterSecondFailure = (options: {
   readonly firstByOlderServer: boolean;
   readonly secondIsNewRequest: boolean;
@@ -752,8 +749,6 @@ const fileAfterSecondFailure = (options: {
   withThread({ projectIsRepository: true }, (thread) =>
     Effect.gen(function* () {
       const { path, write, read, fileSystem, taskFolder } = thread;
-      // Repositories restore in the order the task folder lists them, and that order varies. The
-      // second rewind has to reach the first one before it fails on the last.
       const first = taskFolder.repositories[0]!.worktreePath;
       const last = taskFolder.repositories.at(-1)!.worktreePath;
       const file = path.join(first, "a.txt");
@@ -770,13 +765,11 @@ const fileAfterSecondFailure = (options: {
       const requestId = CommandId.make("command:rewind:retried");
       const requestedAt = yield* DateTime.now;
       thread.onRollbackThread(() => write(firstLock, ""));
-      // Older servers named the snapshot without the request, as a rewind without an id does.
       yield* thread
         .rewind(1, options.firstByOlderServer ? undefined : requestId, requestedAt)
         .pipe(Effect.flip);
       yield* fileSystem.remove(firstLock);
 
-      // Stands in for a folder the first attempt left partly restored.
       yield* write(file, "partly restored");
       thread.onRollbackThread(() => write(lastLock, ""));
       yield* thread

@@ -15,7 +15,6 @@ differs() {
   failed=1
 }
 
-# "web-ios" or one Android ABI. The Android build script rejects anything else.
 target="${1-all}"
 
 ios="$module/scripts/vendor-libghostty-vt-ios.sh"
@@ -30,7 +29,6 @@ export ZIG_LOCAL_PKG_DIR
 if [[ "$target" == web-ios || "$target" == all ]]; then
   revision="$(tr -d '[:space:]' < native/libghostty-vt/VERSION)"
   [[ "$(sed -n 's/^revision=//p' "$ios")" == "$revision" ]] || differs "$ios" "It pins another revision than native/libghostty-vt/VERSION."
-  # A release tag is the only link between the iOS download and the revision the other two are built from.
   tagged="$(git ls-remote https://github.com/ghostty-org/ghostty.git "refs/tags/vt-$version" "refs/tags/vt-$version^{}" | tail -1 | cut -f1)"
   [[ "$tagged" == "$revision" ]] || differs native/libghostty-vt/VERSION "Ghostty's tag vt-$version is $tagged."
 
@@ -50,7 +48,6 @@ fi
 if [[ "$target" != web-ios ]]; then
   if [[ -z "${ANDROID_NDK_HOME:-}" ]] || ! grep -q '^Pkg.Revision = 28\.2\.13676358$' "$ANDROID_NDK_HOME/source.properties"; then
     curl -fsSL --retry 3 https://dl.google.com/android/repository/android-ndk-r28c-linux.zip -o "$scratch/ndk.zip"
-    # SHA-1 is what Google publishes for it (dl.google.com/android/repository/repository2-3.xml).
     echo "a7b54a5de87fecd125a17d54f73c446199e72a64  $scratch/ndk.zip" | sha1sum -c -
     unzip -q "$scratch/ndk.zip" -d "$scratch"
     export ANDROID_NDK_HOME="$scratch/android-ndk-r28c"
@@ -59,7 +56,6 @@ if [[ "$target" != web-ios ]]; then
   cp -R "$android" "$scratch/android"
   bash "$module/scripts/build-libghostty-android.sh" "$target"
 
-  # The compiler's name in .comment depends on the machine that built it (macOS or Linux), the code does not.
   objcopy="$(find "$ANDROID_NDK_HOME/toolchains/llvm/prebuilt" -name llvm-objcopy -print -quit)"
   for file in "$android"/*/libghostty-vt.so; do
     abi="$(basename "$(dirname "$file")")"

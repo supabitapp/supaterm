@@ -124,33 +124,7 @@ export async function readMediaPng(src: string): Promise<Blob> {
         { cause },
       );
     }
-    const m = await getMessages();
-    const { naturalWidth: width, naturalHeight: height } = image;
-    if (width <= 0 || height <= 0 || width * height > 64_000_000) {
-      throw new Error(
-        m(msg("This image is too large or has no usable dimensions. Try saving it instead.")),
-      );
-    }
-    const canvas = document.createElement("canvas");
-    canvas.width = width;
-    canvas.height = height;
-    const context = canvas.getContext("2d");
-    if (!context) throw new Error(m(msg("Image copying is unavailable in this browser.")));
-    context.drawImage(image, 0, 0);
-    return await new Promise<Blob>((resolve, reject) => {
-      try {
-        canvas.toBlob(
-          (png) =>
-            png
-              ? resolve(png)
-              : reject(new Error(m(msg("The image could not be converted to PNG.")))),
-          "image/png",
-        );
-      } catch (cause) {
-        // SVG with HTML inside foreignObject, such as typeset diagram labels, taints the canvas.
-        reject(new Error(m(msg("This image cannot be copied. Try saving it instead.")), { cause }));
-      }
-    });
+    return await mediaPng(image, await getMessages());
   } finally {
     URL.revokeObjectURL(url);
   }
@@ -186,10 +160,16 @@ export function mediaPng(image: HTMLImageElement | HTMLVideoElement, m: M): Prom
   if (!context) throw new Error(m(msg("Image copying is unavailable in this browser.")));
   context.drawImage(image, 0, 0);
   return new Promise<Blob>((resolve, reject) => {
-    canvas.toBlob(
-      (png) =>
-        png ? resolve(png) : reject(new Error(m(msg("The image could not be converted to PNG.")))),
-      "image/png",
-    );
+    try {
+      canvas.toBlob(
+        (png) =>
+          png
+            ? resolve(png)
+            : reject(new Error(m(msg("The image could not be converted to PNG.")))),
+        "image/png",
+      );
+    } catch (cause) {
+      reject(new Error(m(msg("This image cannot be copied. Try saving it instead.")), { cause }));
+    }
   });
 }

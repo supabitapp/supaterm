@@ -713,7 +713,6 @@ export function buildReviewParsedDiff(
   diff: string | null | undefined,
   cacheScope: string,
   resolve: MessageResolver = mSource,
-  /** Leaves out changes that only move whitespace, for diffs a host sends as they are. */
   ignoreWhitespace = false,
 ): ReviewParsedDiff {
   if (!diff?.trim()) {
@@ -731,7 +730,6 @@ export function buildReviewParsedDiff(
 
   try {
     const cacheKey = buildPatchCacheKey(text, cacheScope);
-    // The rows differ, so a line selected with whitespace shown must not name another without it.
     const patchId = getReviewPatchId(ignoreWhitespace ? `${cacheKey}:ignore-whitespace` : cacheKey);
     const parsedPatches = runDiffParserSilently(() =>
       parsePatchFiles(text, { cacheKeyPrefix: cacheKey }),

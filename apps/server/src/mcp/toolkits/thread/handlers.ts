@@ -381,7 +381,6 @@ export const layer = McpToolAccess.toLayer(ThreadToolkit, {
         }),
       ),
     ),
-    // The answer started its run on the other machine. Only this side can record it as a task.
     ({ threadId, requestId }, environmentId, answered) =>
       Effect.gen(function* () {
         if (

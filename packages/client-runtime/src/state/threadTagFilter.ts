@@ -11,7 +11,17 @@ type FilterableThread = Pick<
   OrchestrationV2ThreadShell,
   "id" | "lineage" | "tags" | "delegatedFrom"
 > &
-  Partial<Pick<OrchestrationV2ThreadShell, "handoff" | "movedFrom">>;
+  Partial<Pick<OrchestrationV2ThreadShell, "handoff" | "movedFrom" | "keptAfterHandoff">>;
+
+export function isRetainedThreadCopy(thread: {
+  readonly handoff?: OrchestrationV2ThreadShell["handoff"] | null;
+  readonly keptAfterHandoff?: OrchestrationV2ThreadShell["keptAfterHandoff"];
+}): boolean {
+  return (
+    thread.keptAfterHandoff === true ||
+    (thread.handoff != null && thread.handoff.state !== "departed")
+  );
+}
 
 export interface TagFilteredEnvironment {
   readonly environmentId: EnvironmentId;
@@ -32,6 +42,14 @@ export function visibilityParentKey(
     return threadKey({ environmentId, threadId: parentId });
   }
   return thread.delegatedFrom === undefined ? null : threadKey(thread.delegatedFrom);
+}
+
+export function visibleThreadRefs<Row extends ScopedThreadRef>(
+  rows: ReadonlyArray<Row>,
+  hiddenKeys: ReadonlySet<string>,
+): ReadonlyArray<Row> {
+  if (hiddenKeys.size === 0) return rows;
+  return rows.filter((row) => !hiddenKeys.has(threadKey(row)));
 }
 
 export function threadRouteTagVisibility(input: {
@@ -120,7 +138,9 @@ export function hiddenThreadKeys(
   };
   for (const [key, { thread, environment }] of byKey) {
     if (thread.movedFrom !== undefined) {
-      addDependent(key, threadKey(thread.movedFrom));
+      const sourceKey = threadKey(thread.movedFrom);
+      const source = byKey.get(sourceKey);
+      if (!source || !isRetainedThreadCopy(source.thread)) addDependent(key, sourceKey);
     }
     if (thread.handoff?.state === "departed") {
       addDependent(threadKey(thread.handoff), key);
@@ -145,8 +165,10 @@ export function hiddenThreadKeys(
   for (const [key, { thread }] of byKey) {
     if (!hiddenAll.has(key)) continue;
     hidden.add(key);
-    // The copy may be loaded only by the archive, which gets these keys as `alreadyHidden`.
-    if (thread.movedFrom !== undefined) hidden.add(threadKey(thread.movedFrom));
+    if (thread.movedFrom !== undefined) {
+      const sourceKey = threadKey(thread.movedFrom);
+      if (!byKey.has(sourceKey)) hidden.add(sourceKey);
+    }
   }
   return hidden.size === 0 ? NO_HIDDEN_THREADS : hidden;
 }

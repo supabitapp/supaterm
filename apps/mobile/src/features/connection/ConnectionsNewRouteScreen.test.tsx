@@ -293,6 +293,15 @@ describe("QR pairing", () => {
       renderer!.root.findByProps({ accessibilityLabel: "Code" }).props.onChangeText("fresh"),
     );
     expect(shown("Pairing code expired.")).toBe(false);
+    expect(fieldValue("Address")).toBe("http://192.168.1.10:3773");
+    expect(fieldValue("Code")).toBe("fresh");
+    await act(() =>
+      renderer!.root
+        .findByProps({ accessibilityLabel: "Code" })
+        .props.onChangeText("https://host.example.ts.net:8443/pair#token=other-pairing-code"),
+    );
+    expect(fieldValue("Address")).toBe("https://host.example.ts.net:8443");
+    expect(fieldValue("Code")).toBe("other-pairing-code");
 
     await act(() => renderer!.unmount());
     renderer = undefined;

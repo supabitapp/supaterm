@@ -15,7 +15,7 @@ const harness = vi.hoisted(() => ({
 vi.mock("@react-navigation/native", () => ({
   useNavigation: () => ({ isFocused: () => true }),
 }));
-vi.mock("expo-clipboard", () => ({ setStringAsync: vi.fn() }));
+vi.mock("../../lib/copyTextWithHaptic", () => ({ tryCopyTextWithHaptic: vi.fn() }));
 vi.mock("expo-constants", () => ({ default: { expoConfig: { version: "1.0.0" } } }));
 vi.mock("../../components/ui/Dialog", () => ({ alert: harness.alert }));
 vi.mock("../../lib/authClientMetadata", () => ({ authClientMetadata: () => ({}) }));

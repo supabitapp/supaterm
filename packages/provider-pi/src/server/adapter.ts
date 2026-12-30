@@ -151,11 +151,8 @@ const PI_ASYNC_COMPLETION_WAKE_GRACE = Duration.seconds(5);
 
 const SETTLE_PROBE_RETRY_DELAY = Duration.millis(100);
 
-/** Which models a copy without extensions can load, shared by every session of one instance. */
 export interface PiExtensionFreeModels {
-  /** The last discovery answer; undefined until there is one. */
   readonly listed: ReadonlySet<string> | undefined;
-  /** Models a copy could not find since that answer. */
   readonly rejected: ReadonlySet<string>;
 }
 
@@ -767,7 +764,7 @@ export const makePiAdapter = Effect.fn("makePiAdapter")(function* (options: PiAd
       let baselineThinking: string | null = null;
       let contextWindow: number | null = null;
       let compactionPoint: { readonly model: string; readonly tokens: number } | null = null;
-      const copyUnsupportedModels = new Set<string>();
+      const copyRejectedModels = new Set<string>();
       const modelContextWindows = new Map<string, number>();
       let discoveredModels: ReadonlyArray<unknown> | null = null;
       let nextPromptId = 0;
@@ -4284,14 +4281,12 @@ export const makePiAdapter = Effect.fn("makePiAdapter")(function* (options: PiAd
           if (!isProviderNativeImageAttachment(attachment)) continue;
           const path = host.resolveAttachmentPath(attachment);
           if (path === null) continue;
-          if (isProviderNativeImageAttachment(attachment)) {
-            const bytes = yield* fileSystem.readFile(path);
-            images.push({
-              type: "image",
-              data: Buffer.from(bytes).toString("base64"),
-              mimeType: imageMimeTypeFromBytes(bytes) ?? attachment.mimeType,
-            });
-          }
+          const bytes = yield* fileSystem.readFile(path);
+          images.push({
+            type: "image",
+            data: Buffer.from(bytes).toString("base64"),
+            mimeType: imageMimeTypeFromBytes(bytes) ?? attachment.mimeType,
+          });
         }
         return { message, images };
       });

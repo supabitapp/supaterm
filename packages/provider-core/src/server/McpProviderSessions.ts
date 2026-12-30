@@ -1,6 +1,6 @@
 // oxlint-disable effecttsgo/node-builtin-import -- Pure synchronous hashing keeps page matching bounded without a runtime dependency.
 import * as NodeCrypto from "node:crypto";
-import type { ProviderThreadId, ThreadId } from "@supaterm/contracts/baseSchemas";
+import type { ProjectId, ProviderThreadId, ThreadId } from "@supaterm/contracts/baseSchemas";
 import type { ProviderInstanceId } from "@supaterm/contracts/providerInstance";
 import type { ProviderApprovalPushHooks } from "@supaterm/contracts/providerPolicy";
 import type { McpStartupFailure } from "@supaterm/contracts/server";
@@ -113,7 +113,6 @@ export interface StartupLoad {
 export interface StartupReportOptions {
   readonly settings?: ServerSettings | undefined;
   readonly load?: Readonly<StartupLoad> | undefined;
-  /** The agent loads this server in every project, so its failure isn't the reporting project's. */
   readonly everyProject?: boolean | undefined;
 }
 
@@ -363,11 +362,6 @@ const make = Effect.gen(function* () {
   ) =>
     waiting.threads.get(threadId)?.load?.ended !== true &&
     sessions.get(threadId)?.providerInstanceId === instanceId;
-  /**
-   * The row for the threads still waiting: `row` itself when what it shows still holds, none when
-   * nobody waits. A thread that is no longer loaded on the instance reports again when it next
-   * loads, so by default only loaded threads wait.
-   */
   const shownFailure = (
     row: StartupFailureScope | StartupFailure,
     waiting: WaitingThreads,
@@ -478,8 +472,6 @@ const make = Effect.gen(function* () {
             : sessionProjectId;
         yield* SubscriptionRef.updateSome(failures, (current) => {
           if (load?.ended) return Option.none();
-          // A server moved between the user's and the project's config leaves its old row behind.
-          // Only this project's threads leave that row: the others may still load the old server.
           const rows = current.flatMap((row) => {
             const waiting = waitingThreads.get(row);
             if (
@@ -510,8 +502,8 @@ const make = Effect.gen(function* () {
               entry.definedBy === definedBy &&
               entry.projectId === projectId,
           );
-          const row = current[index];
-          if (row === undefined && reported === null) return Option.none();
+          const row = rows[index];
+          if (row === undefined && reported === null) return unchanged;
           const waiting: WaitingThreads = (row && waitingThreads.get(row)) ?? {
             threads: new Map(),
           };
@@ -524,18 +516,21 @@ const make = Effect.gen(function* () {
           const previous = waiting.threads.get(threadId);
           if (reported === null) {
             waiting.threads.delete(threadId);
-            if (shownStays) return Option.none();
-          } else if (previous?.load === load && sameStatus(previous?.status, reported)) {
-            if (shownStays || waiting.shownBy === threadId) return Option.none();
+            if (shownStays) return unchanged;
+          } else if (
+            previous?.load === load &&
+            previous?.projectId === sessionProjectId &&
+            sameStatus(previous?.status, reported)
+          ) {
+            if (shownStays || waiting.shownBy === threadId) return unchanged;
           } else {
             waiting.threads.delete(threadId);
-            waiting.threads.set(threadId, { status: reported, load });
+            waiting.threads.set(threadId, { status: reported, load, projectId: sessionProjectId });
           }
           const next = shownFailure(
             row ?? { instanceId, name, definedBy, projectId },
             waiting,
             sessions,
-            // The reporter may wait without a session.
             (waitingThreadId) =>
               waitingThreadId === threadId ||
               isLoaded(waitingThreadId, waiting, instanceId, sessions),

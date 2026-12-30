@@ -988,7 +988,6 @@ describe("Regressions: Run Execution", () => {
           [],
         );
       }),
-      // That interrupt went unanswered, so the work stays listed and Stop asks the provider again.
       Story.shell(t1, (shell) => {
         assert.deepEqual(
           shell.pendingBackgroundTasks?.map((task) => task.taskId),

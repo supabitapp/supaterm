@@ -91,18 +91,15 @@ it.effect("a server the agent loads in every project shares one failure across p
     yield* report(a, "user");
     yield* report(b, "user");
     assert.deepEqual(yield* projects, [null]);
-    // The failing threads still run without the server.
     yield* report(c, "user", true);
     assert.deepEqual(yield* projects, [null]);
     yield* sessions.clear(a);
     yield* sessions.clear(b);
-    // Another project's own server of that name is a different one.
     yield* report(c, "local", true);
     assert.deepEqual(yield* projects, [null]);
     yield* report(c, "user", true);
     assert.deepEqual(yield* projects, []);
 
-    // Moving the server from the project's config to the user's replaces the project's row.
     yield* open(a);
     yield* report(a, "local");
     yield* report(c, "user", true);
@@ -111,7 +108,6 @@ it.effect("a server the agent loads in every project shares one failure across p
     yield* report(a2, "user");
     assert.deepEqual(yield* projects, [null]);
 
-    // Moving it back takes only that project's threads off the shared row.
     yield* open(b);
     yield* report(b, "user");
     yield* sessions.clear(b);

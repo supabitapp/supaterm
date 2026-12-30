@@ -67,7 +67,7 @@ export function LabsSettingsPanel() {
             serverScoped
             {...searchableSetting("thread-groups")}
             settingKeys={["threadGroupsEnabled"]}
-            description={gt`Group sidebar threads across projects and machines. Right-click a thread and choose Add to group or Move to group; forks and agent-started threads join automatically. Agents on enabled machines can view and edit groups. Turning this off hides groups without deleting them.`}
+            description={gt`Group related threads together in the sidebar.`}
             control={
               <ScopedSwitch
                 settingKeys={["threadGroupsEnabled"]}
@@ -99,7 +99,7 @@ export function LabsSettingsPanel() {
         <SettingsRow
           {...searchableSetting("broadcast-mode")}
           devicePreference
-          description={gt`Hide detected emails, IP addresses and API keys on screen. Some details may still be visible. Sent and copied text stays unchanged.`}
+          description={gt`Mask emails, IP addresses, and API keys on screen.`}
           control={
             <SettingsSwitch
               checked={settings.broadcastMode}
@@ -112,7 +112,7 @@ export function LabsSettingsPanel() {
           <SettingsRow
             {...searchableSetting("thread-popout-windows")}
             devicePreference
-            description={gt`Open a thread in its own window, from its title or right-click menu.`}
+            description={gt`Open any thread in its own window from the header or right-click menu.`}
             control={
               <SettingsSwitch
                 checked={settings.threadPopoutWindowsEnabled}
@@ -266,7 +266,7 @@ function ShareLinksRow() {
       settingKeys={["guestSharingEnabled"]}
       // Turning them off still works under such a policy.
       managed={settings.guestSharingEnabled ? undefined : denial}
-      description={gt`Open a thread on another device with a link that works in any browser, with no pairing. Follow it live or work with the agent from there. Turning it off pauses every link.`}
+      description={gt`Share a thread in any browser without pairing. Turning this off pauses every link.`}
       control={
         <ScopedSwitch
           settingKeys={["guestSharingEnabled"]}
@@ -300,7 +300,7 @@ function DeleteOldToolCallsRow() {
       serverScoped
       {...searchableSetting("delete-old-tool-calls")}
       settingKeys={["deleteOldToolCalls"]}
-      description={gt`Permanently delete tool calls and reasoning after a subagent is idle for 2 days or another thread for 30 days, and long tool input and output from before a compaction after 2 days. Messages and answers stay. Runs only when the database is over 1 GiB.`}
+      description={gt`Permanently delete old tool calls and reasoning when the database exceeds 1 GiB. Keep messages and answers.`}
       control={
         <ScopedSwitch
           settingKeys={["deleteOldToolCalls"]}
@@ -325,8 +325,8 @@ function KeepRunningInTrayRow() {
       devicePreference
       description={
         navigator.platform.toLowerCase().includes("linux")
-          ? gt`Closing the window keeps Supaterm running in the system tray, so agents and remote connections keep working. Open or quit it from the tray icon. If your desktop has no system tray, closing the window quits Supaterm.`
-          : gt`Closing the window keeps Supaterm running in the system tray, so agents and remote connections keep working. Open or quit it from the tray icon.`
+          ? gt`Keep Supaterm in the system tray when closed. Quits normally if no tray exists.`
+          : gt`Keep Supaterm in the system tray when closed so agents stay active.`
       }
       status={permissionMessage}
       control={
@@ -365,7 +365,7 @@ function FoldBackgroundUpdatesRow() {
     <SettingsRow
       {...searchableSetting("fold-background-updates")}
       devicePreference
-      description={gt`Fold short subagent and pull request updates once a newer reply replaces them. Expand the work duration to see them again.`}
+      description={gt`Collapse short subagent and PR updates once a newer reply arrives.`}
       control={
         <SettingsSwitch
           checked={settings.foldBackgroundUpdates}

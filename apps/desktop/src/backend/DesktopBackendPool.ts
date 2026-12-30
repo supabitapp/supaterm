@@ -295,7 +295,6 @@ export const layer = Layer.effect(
         let message: string;
         if (run.runningDistro === undefined) {
           const owner = yield* DesktopHomeOwner.awaitLiveHomeOwner();
-          // Services older than 0.1.0 do not hold the lock, and only uninstalling them helps.
           if (
             Option.isSome(owner) &&
             owner.value.serviceManaged === true &&
@@ -313,7 +312,6 @@ export const layer = Layer.effect(
           }
           message = DesktopHomeOwner.homeOwnedMessage(owner, environment.baseDir);
         } else {
-          // A WSL primary owns the distro's home, so the desktop home's owner record says nothing about it.
           message = DesktopHomeOwner.unknownHomeOwnerMessage(run.wslSupatermHome ?? null);
         }
         yield* electronDialog.showErrorBox(m(msg("This Supaterm home is unavailable")), message);

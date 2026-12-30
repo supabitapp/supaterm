@@ -11,19 +11,17 @@ export const ENVIRONMENT_MACHINE_KIND_LABELS: Record<EnvironmentMachineKind, str
   linux: msg("Linux/WSL"),
   desktop: msg({ context: "machine type" })`Desktop`,
   laptop: msg("Laptop"),
-  "mac-mini": msg("Mini PC"),
-  "mac-studio": msg("Workstation"),
+  "mac-mini": "Mac mini",
+  "mac-studio": "Mac Studio",
 };
 
 interface EnvironmentIdentityAccess {
-  /** Null while this device is not connected to the environment. */
   readonly environment: Pick<ExecutionEnvironmentDescriptor, "capabilities"> | null;
   readonly canWriteSettings: boolean;
 }
 
 const NO_PERMISSION = msg("Your session on this environment cannot change its settings.");
 
-/** Why the environment can't be renamed from here, or null. */
 export function environmentRenameLock(
   { environment, canWriteSettings }: EnvironmentIdentityAccess,
   resolve: M = mSource,
@@ -34,7 +32,6 @@ export function environmentRenameLock(
   return canWriteSettings ? null : resolve(NO_PERMISSION);
 }
 
-/** Why the environment's icon can't be changed from here, or null. */
 export function environmentIconLock(
   { environment, canWriteSettings }: EnvironmentIdentityAccess,
   resolve: M = mSource,
@@ -43,10 +40,6 @@ export function environmentIconLock(
   return canWriteSettings ? null : resolve(NO_PERMISSION);
 }
 
-/**
- * The name to save for what was typed, or null when it changes nothing. An empty name is valid: it
- * gives the environment its machine's name.
- */
 export function environmentNameToSave(typed: string, currentLabel: string): string | null {
   const name = typed.trim().slice(0, ENVIRONMENT_NAME_MAX_LENGTH).trim();
   return name === currentLabel ? null : name;

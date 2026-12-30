@@ -355,7 +355,6 @@ describe("PiProvider", () => {
       );
       assert.equal(snapshot.supportsTextGeneration, undefined);
 
-      // A probe that exits unanswered rules out text generation, not background compaction.
       assert.equal((yield* check(exitsWithoutExtensions)).supportsTextGeneration, false);
       assert.deepEqual(listed, [["anthropic/claude-sonnet-4"]]);
     }).pipe(Effect.provide(NodeServices.layer)),

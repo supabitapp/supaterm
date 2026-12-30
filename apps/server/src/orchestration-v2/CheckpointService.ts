@@ -296,9 +296,7 @@ export interface CheckpointServiceV2Shape {
     readonly targets: ReadonlyArray<CheckpointRestoreTarget>;
     /** Every folder of the thread with checkpoints of its own; a restore leaves the others' alone. */
     readonly scopes: ReadonlyArray<Pick<OrchestrationV2CheckpointScope, "id" | "cwd">>;
-    /** Retries of one request share its first snapshot; another request takes its own. */
     readonly requestId?: CommandId;
-    /** When the request was made. Tells whether an older server already began this rewind. */
     readonly requestedAt?: DateTime.Utc;
   }) => Effect.Effect<void, CheckpointServiceV2Error>;
   readonly deleteStaleRefs: (input: {
@@ -1173,7 +1171,6 @@ export const layer: Layer.Layer<
           readonly cwd: string;
           readonly checkpointRef: CheckpointRef;
         }> = [];
-        // Left by earlier rewinds that failed; kept until one succeeds.
         const olderRefs: typeof preRewindRefs = [];
         // A snapshot that could not be put back is the only copy of the folder's pre-rewind state.
         const unrecovered = new Set<string>();
@@ -1219,8 +1216,6 @@ export const layer: Layer.Layer<
                   cwd: folder.cwd,
                   prefix: sharedRef,
                 });
-                // Older servers gave every request the same ref. One taken since this request was
-                // made is its own, from before the server was updated and replayed it.
                 const preRewindRef = leftovers.some(
                   (left) =>
                     left.checkpointRef === sharedRef &&
@@ -1228,7 +1223,6 @@ export const layer: Layer.Layer<
                 )
                   ? sharedRef
                   : requestRef;
-                // One this rewind's failed attempt left is still the only copy of how the folder was.
                 const kept = leftovers.some((left) => left.checkpointRef === preRewindRef);
                 for (const { checkpointRef } of leftovers) {
                   if (checkpointRef !== preRewindRef) {

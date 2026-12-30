@@ -440,12 +440,13 @@ it.effect("prefers an explicit repository and uses context when the repository i
     for (const repository of [
       "supabitapp/supacode-next",
       "https://bitbucket.org/supabitapp/supacode-next.git",
+      "git@bitbucket.org:supabitapp/supacode-next.git",
     ]) {
       yield* bitbucket.getRepositoryCloneUrls({ cwd: "/repo", context, repository });
     }
     for (const repository of [
-      "git@gitlab.com:supabitapp/supaterm.git",
-      "git@bitbucket.org:supabitapp/supaterm/src",
+      "git@gitlab.com:supabitapp/supacode-next.git",
+      "git@bitbucket.org:supabitapp/supacode-next/src",
     ]) {
       const refused = yield* Effect.flip(
         bitbucket.getRepositoryCloneUrls({ cwd: "/repo", context, repository }),
@@ -457,6 +458,7 @@ it.effect("prefers an explicit repository and uses context when the repository i
     assert.deepStrictEqual(
       execute.mock.calls.map(([request]) => request.url).toSorted(),
       [
+        "https://api.test.local/2.0/repositories/supabitapp/supacode-next",
         "https://api.test.local/2.0/repositories/supabitapp/supacode-next",
         "https://api.test.local/2.0/repositories/supabitapp/supacode-next",
         "https://api.test.local/2.0/repositories/another/context",

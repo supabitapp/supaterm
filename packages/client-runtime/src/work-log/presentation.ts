@@ -1217,8 +1217,6 @@ const plainText = (unlinked: string) =>
     .replace(/(^|\W)_(?![\s_])((?:[^_\n]|(?<=\w)_(?=\w))+)(?<![\s_])_(?!\w)/g, "$1$2")
     .replace(/\s+/g, " ");
 
-// Keep only the latest result of each scan. A provider can rewrite earlier lines,
-// so reuse it only when the entire scanned prefix still matches.
 function matchingPrefix<T extends { source: string }>(source: string, cached: T | undefined) {
   return cached && source.slice(0, cached.source.length) === cached.source ? cached : undefined;
 }
@@ -1227,7 +1225,6 @@ let lastWorkEntry: { source: string; text: string } | undefined;
 
 export function collapseWorkEntryWhitespace(value: string): string {
   const source = value.trim();
-  // Trimming before caching means a whitespace run never straddles the join.
   const previous = matchingPrefix(source, lastWorkEntry);
   const text =
     (previous?.text ?? "") + source.slice(previous?.source.length ?? 0).replace(/\s+/g, " ");
@@ -1294,8 +1291,6 @@ function latestThoughtHeading(markdown: string): string | undefined {
 
 let completedLines: { source: string; text: string; hasSentence: boolean } | undefined;
 
-// Markdown cannot change complete lines that come before any link or bold. Keep the last partial
-// line out of the cache because a delimiter or list marker can still close there.
 function streamedThoughtText(markdown: string): string {
   const previous = matchingPrefix(markdown, completedLines);
   if (previous?.hasSentence) return previous.text;
@@ -1323,8 +1318,6 @@ function streamedThoughtText(markdown: string): string {
   return tail ? text + (firstSentence(tail) ?? tail) : text.trimEnd();
 }
 
-// When the caller will truncate, two UTF-16 units per code point plus one extra
-// code point suffice to detect overflow and locate the final grapheme boundary.
 export function liveThoughtLine(
   detail: string,
   sliceSource?: (text: string) => string,
@@ -1335,10 +1328,6 @@ export function liveThoughtLine(
   const source = heading ?? detail;
   const markdown = sliceSource ? sliceSource(source) : source;
   if (heading !== undefined) return plainText(unlinkedText(markdown)).trim();
-  // Read short prefixes, doubling in length, until one shows the first sentence. Only links and code
-  // spans reach across a blank line, and bold across a single newline, so a prefix with none left
-  // open reads the same as the whole text up to its end. One that fails costs a full parse on top,
-  // so prefixes stay short.
   const start = markdown.slice(0, maxThoughtPrefix);
   for (const boundary of [/\n[ \t]*\n/g, /\n/g]) {
     while (boundary.exec(start) && boundary.lastIndex * 2 < markdown.length) {
@@ -1349,7 +1338,6 @@ export function liveThoughtLine(
       if (unlinked.includes("[")) continue;
       if (unlinked.includes("**")) {
         if (!/\n[ \t]*\n$/.test(prefix)) break;
-        // Code spans only decide which `**` are kept, so they matter only when the prefix has some.
         if (unlinked.replace(codeSpanPattern, "").includes("`")) continue;
       }
       const text = plainText(unlinked).trimStart();
@@ -1358,8 +1346,6 @@ export function liveThoughtLine(
       if (text.trimEnd().length >= enough) return text;
     }
   }
-  // In plain prose even a single space is a safe boundary. Keep the whitespace
-  // so a list marker or sentence at the cut is read with its following delimiter.
   if (markdown.length > start.length && !/[[*_]/.test(start)) {
     const end =
       Math.max(start.lastIndexOf(" "), start.lastIndexOf("\n"), start.lastIndexOf("\t")) + 1;

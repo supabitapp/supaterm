@@ -28,7 +28,6 @@ const askQuestion = (thread: Parameters<typeof Provider.userInputRequest>[0], id
   });
 };
 
-/** An agent process that dies under a live session clears its roster, then reports what it lost. */
 const loseBackgroundTasks = (
   thread: Parameters<typeof Provider.backgroundTasks>[0],
   tasks: Parameters<typeof Provider.backgroundTasks>[1],
@@ -221,7 +220,6 @@ describe("Spec: Delegated Completion Delivery", () => {
             RuntimeRequestId.make("node"),
           ]),
         ),
-        // The result names the card, in the turn that is already running.
         Story.call(Provider.steerTurn, {
           threadId: parent,
           text: /^Delegated task \(….{4}\) left a question open\. .*"requestId":"node".*\n\nDelegated task finished\. /,

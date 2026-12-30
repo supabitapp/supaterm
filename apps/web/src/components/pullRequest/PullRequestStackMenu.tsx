@@ -94,10 +94,13 @@ export function PullRequestStackMenu({
     mergeLayers.length === 0 ||
     mergeLayers.some((layer) => layer.isDraft);
   const staleReason = notice ?? gt`Checking the stack with the host…`;
-  const rebaseDisabled = pending || stale || hasUnknownHead || hasClosed || unmerged.length === 0;
+  const rebaseDisabled =
+    pending || stale || !top?.headSha || hasUnknownHead || hasClosed || unmerged.length === 0;
   const run = async (action: "merge" | "enable-auto-merge" | "update-branch") => {
+    const merging = action !== "update-branch";
+    const confirmTarget = merging ? selectedLayer : top;
     if (
-      pending ||
+      !confirmTarget?.headSha ||
       (action === "merge"
         ? !canMerge || mergeDisabled
         : action === "enable-auto-merge"
@@ -105,9 +108,6 @@ export function PullRequestStackMenu({
           : !canRebase || rebaseDisabled)
     )
       return;
-    const merging = action !== "update-branch";
-    const target = merging ? selectedLayer : top;
-    if (!target?.headSha) return;
     const actionHeads = (merging ? mergeLayers : unmerged).flatMap((layer) =>
       layer.headSha ? [{ number: layer.number, headSha: layer.headSha }] : [],
     );
@@ -125,7 +125,7 @@ export function PullRequestStackMenu({
       environmentId,
       input: {
         ...reference,
-        number: target.number,
+        number: confirmTarget.number,
         stackNumber: stack.number,
         expectedStackHeads: actionHeads,
         ...mergeHeadPin(action, shownHeadSha),

@@ -87,7 +87,6 @@ export function pasteList(tr: Transaction, pastedList: ListPaste): void {
   const marker = String($from.node(-1).attrs.marker ?? "-");
   const pasted = tr.doc.type.schema.nodeFromJSON(pastedList);
   if (pastedList.wholeTasks && tr.selection.empty && $from.index(-1) === 0) {
-    // The final newline ends the pasted tasks. Leave the original item and its checkmark intact.
     tr.insert($from.before(-1), pasted.content.content.slice(0, -1));
     return;
   }

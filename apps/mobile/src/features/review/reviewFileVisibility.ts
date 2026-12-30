@@ -75,7 +75,6 @@ export function useReviewFileVisibility(input: {
   /** Every file of the section; `files` is part of it under a repository filter. */
   readonly sectionFiles: ReadonlyArray<ReviewRenderableFile>;
   readonly cachedExpandedFileIds: ReadonlyArray<string> | undefined;
-  /** Files start folded, except the one the diff was opened at. */
   readonly startsFolded: boolean;
   readonly openedPath?: string | undefined;
   readonly cachedViewedFileIds: ReadonlyArray<string> | undefined;
@@ -92,7 +91,6 @@ export function useReviewFileVisibility(input: {
   } = input;
 
   const expansionKeys = useMemo(() => getReviewFileExpansionKeys(files), [files]);
-  // Nothing stored means every file is as it starts, which the first change has to write down.
   const sectionExpansionKeys = useMemo(() => {
     const keys = getReviewFileExpansionKeys(sectionFiles);
     return startsFolded

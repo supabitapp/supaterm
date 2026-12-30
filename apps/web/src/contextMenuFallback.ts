@@ -315,7 +315,6 @@ export function showContextMenuFallback<T extends string>(
 
     const onContextMenu = (event: MouseEvent) => {
       if (isNodeWithinMenuStack(event.target, menuStack)) {
-        // Windows sends this when the Applications key that opened the menu is released.
         event.preventDefault();
         return;
       }
@@ -681,7 +680,6 @@ export function showContextMenuFallback<T extends string>(
       });
     };
 
-    // An inactive window can hold the menu, and reports no blur when the user moves on.
     const stopWatchingInputWindow = onInputWindowChange(onWindowBlur);
     ownerDocument.addEventListener("keydown", onKeyDown, true);
     ownerDocument.addEventListener("pointerdown", onPointerDown, true);

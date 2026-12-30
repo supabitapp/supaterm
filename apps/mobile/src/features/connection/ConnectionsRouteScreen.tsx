@@ -8,7 +8,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { AppBar } from "../../components/ui/AppBar";
 import { useRemoteConnections } from "../../state/use-remote-environment-registry";
-import { LinkedEnvironmentsSections } from "./LinkedEnvironmentsSection";
+import { LinkSeveralEnvironmentsAction } from "./LinkSeveralEnvironments";
 import { LocalEnvironmentList } from "./LocalEnvironmentList";
 import { useGT } from "gt-react-native";
 
@@ -51,7 +51,7 @@ export function ConnectionsRouteScreen() {
         closeAccessibilityLabel={gt`Close environments`}
         actions={[
           {
-            accessibilityLabel: gt`Connect an environment`,
+            accessibilityLabel: gt`Add environment`,
             icon: "plus",
             onPress: () => navigation.navigate("ConnectionsNew"),
           },
@@ -98,7 +98,7 @@ export function ConnectionsRouteScreen() {
             onUpdate={onUpdateEnvironment}
           />
         ) : null}
-        <LinkedEnvironmentsSections />
+        <LinkSeveralEnvironmentsAction />
       </ScrollView>
     </View>
   );

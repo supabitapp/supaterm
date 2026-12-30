@@ -124,11 +124,6 @@ const isAntigravityHelperResourceError = Schema.is(AntigravityHelperResourceErro
 const isAcpRequestError = Schema.is(AcpErrors.AcpRequestError);
 const isProviderSetupError = Schema.is(ProviderSetupError);
 const isAcpErrorDetails = Schema.is(Schema.Struct({ details: Schema.String }));
-/**
- * Threads that agree on this share a process. While agy connects a session's HTTP MCP servers it
- * starts no turn in any session, for up to 10 seconds, so a dead server only slows its own users.
- * Supaterm's own address for a server differs per worktree, so its name counts there.
- */
 const sharedProcessKey = (
   executable: AntigravityInstallation.AntigravityExecutable,
   { process, session }: ReturnType<typeof splitSessionEnvironment>,
@@ -878,7 +873,6 @@ export const AntigravityDriver: ProviderDriver<
                   key: sharedProcessKey(executable, shared, mcpServers),
                   start: startSharedProcess(
                     spawnAcpAgent,
-                    // The process outlives this thread, so it must not hold on to its worktree.
                     { ...spawn, cwd: profileDirectory, env: shared.process },
                     profileMcpLogFile,
                   ),

@@ -73,7 +73,6 @@ internal object SupatermComposerClipboard {
       }
     }
 
-  /** Whether Android accepts clipboard writes from this app. A blocked write is dropped without an error. */
   @Suppress("DEPRECATION")
   fun canWrite(context: Context): Boolean {
     val appOps = context.getSystemService(Context.APP_OPS_SERVICE) as? AppOpsManager ?: return true
@@ -82,7 +81,6 @@ internal object SupatermComposerClipboard {
       if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
         appOps.checkOpNoThrow("android:write_clipboard", uid, context.packageName)
       } else {
-        // Android 8 enforces this op but has no name for it, only the hidden number 30.
         AppOpsManager::class
           .java
           .getMethod("checkOpNoThrow", Int::class.java, Int::class.java, String::class.java)

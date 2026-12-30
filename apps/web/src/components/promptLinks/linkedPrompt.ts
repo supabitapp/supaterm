@@ -69,7 +69,6 @@ export function placeLinkedPrompt(
   const id = toastManager.add({
     type: "info",
     title: m(msg("Linked prompt ready")),
-    // A new draft keeps its reserved thread ID when the user changes machines.
     data:
       typeof target === "string"
         ? { threadId: store.getDraftSession(target)?.threadId ?? null }

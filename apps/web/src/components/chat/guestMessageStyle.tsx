@@ -4,7 +4,9 @@ import { createContext, use } from "react";
 
 /** Bubble classes for a message sent through a share link. A queued one is dashed and unfilled. */
 export function guestBubbleClassName(queued: boolean): string {
-  return queued ? "border border-dashed border-guest/50 bg-transparent" : "bg-guest-surface";
+  return queued
+    ? "border border-dashed border-guest/50 bg-transparent"
+    : "bg-guest-surface [--code-block-backdrop:var(--guest-surface)]";
 }
 
 const NO_MESSAGES: ReadonlySet<GuestMessageId> = new Set();

@@ -1021,9 +1021,7 @@ it.live("a thread moves with the conversation it shows, across forks and rewinds
 );
 
 it.live.each([
-  // More than the history handed to a new session holds.
   { limit: "session history", count: 40, length: 3_000 },
-  // More than a move carries.
   { limit: "move", count: 215, length: 20_000 },
 ])("a moved thread keeps the user's instructions ahead of automated prompts: $limit", (automated) =>
   Effect.scoped(
@@ -1047,7 +1045,6 @@ it.live.each([
       };
       const messages = [
         { text: "SCHEDULED_BRIEF", ...scheduled },
-        // As long as the others, so it cannot slip into room they leave over.
         { text: "USER_CORRECTION: edit only the new migration ".padEnd(3_000, "a") },
         ...Array.from({ length: automated.count }, (_, index) => ({
           text: `AUTOMATED_${index} `.padEnd(automated.length, "a"),
@@ -1074,7 +1071,6 @@ it.live.each([
       if (moved.state !== "departed") return yield* Effect.die("the thread did not move");
       yield* idle(b.orchestrator, moved.threadId);
       const [firstTurn] = yield* Ref.get(boxTurns);
-      // The history was cut, and what was cut is not what the user typed first or last.
       expect(firstTurn?.text).not.toContain("AUTOMATED_0 ");
       expect(firstTurn?.text).toContain("LAPTOP_QUESTION");
       expect(firstTurn?.text).toContain("USER_CORRECTION");

@@ -317,14 +317,8 @@ const updateBearerConnection = Effect.fn(
   const registry = yield* EnvironmentRegistry.EnvironmentRegistry;
   const credentials = yield* ConnectionCredentialStore.ConnectionCredentialStore;
   const saved = (yield* SubscriptionRef.get(registry.entries)).get(input.environmentId);
-  const route =
-    saved === undefined
-      ? undefined
-      : connectionRoutes(saved).find(
-          (candidate) =>
-            candidate.target._tag === "BearerConnectionTarget" && !isLearned(candidate),
-        );
-  const entry = saved === undefined || route === undefined ? saved : routeEntry(saved, route);
+  const route = saved === undefined ? undefined : typedAddressRoute(saved);
+  const entry = saved === undefined || route === undefined ? undefined : routeEntry(saved, route);
   const credential =
     entry?.target._tag === "BearerConnectionTarget"
       ? yield* credentials.get(entry.target.connectionId)

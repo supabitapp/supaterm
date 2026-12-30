@@ -117,6 +117,7 @@ import { SettingsProviderEnvironmentsRouteScreen } from "./features/settings/Set
 import { SettingsProviderAccountsRouteScreen } from "./features/settings/SettingsProviderAccountsRouteScreen";
 import { SettingsProviderModelsRouteScreen } from "./features/settings/SettingsProviderModelsRouteScreen";
 import { SettingsProviderRouteScreen } from "./features/settings/SettingsProviderRouteScreen";
+import { SettingsAccessPermissionsRouteScreen } from "./features/settings/access/SessionPermissions";
 import { SettingsAccessRouteScreen } from "./features/settings/access/SettingsAccessRouteScreen";
 import { SettingsProviderSessionsRouteScreen } from "./features/settings/SettingsProviderSessionsRouteScreen";
 import { SettingsPairingLinkRouteScreen } from "./features/settings/access/SettingsPairingLinkRouteScreen";
@@ -132,9 +133,9 @@ import { SettingsConnectionRouteScreen } from "./features/settings/SettingsConne
 import {
   SettingsEnvironmentDiagnosisRouteScreen,
   SettingsLinkedEnvironmentsRouteScreen,
-  SettingsPullRequestRoutingRouteScreen,
 } from "./features/settings/SettingsEnvironmentSubpages";
 import { SettingsDiffsRouteScreen } from "./features/settings/SettingsDiffsRouteScreen";
+import { SettingsLinkEnvironmentRouteScreen } from "./features/settings/SettingsLinkEnvironmentRouteScreen";
 import { SettingsFollowUpRouteScreen } from "./features/settings/SettingsFollowUpRouteScreen";
 import {
   SettingsEnvironmentMaintenanceRouteScreen,
@@ -209,12 +210,12 @@ const ROUTE_TITLES: Readonly<Record<string, string | Msg>> = {
   SettingsEnvironments: msg("Environments"),
   SettingsEnvironmentDetail: msg("Environment"),
   SettingsAccess: msg("Sharing & access"),
+  SettingsAccessPermissions: msg("Your permissions"),
   SettingsPairingLink: msg("New pairing link"),
   SettingsLinkEnvironment: msg("Link an environment"),
   SettingsLinkedEnvironments: msg("Linked environments"),
   SettingsEnvironmentRoute: msg({ context: "a way to reach a machine" })`Route`,
   SettingsEnvironmentDiagnosis: msg("What went wrong"),
-  SettingsPullRequestRouting: msg("Pull request routing"),
   SettingsEnvironmentNewThreads: msg("Threads"),
   SettingsEnvironmentSourceControl: msg("Source control & issues"),
   SettingsSourceControlHost: msg({
@@ -227,6 +228,7 @@ const ROUTE_TITLES: Readonly<Record<string, string | Msg>> = {
   SettingsIssueTracker: msg("Issue tracker"),
   SettingsEnvironmentAgentBehavior: msg("Threads"),
   SettingsWorktrees: msg("Worktrees"),
+  SettingsDiffs: msg("Diffs"),
   SettingsProviderAccounts: msg("Providers"),
   SettingsProviderEnvironments: msg("Account"),
   SettingsUsageSource: msg("Usage source"),
@@ -320,6 +322,10 @@ const SETTINGS_SCREENS = {
     linking: "settings/access",
     options: settingsPage(),
   }),
+  SettingsAccessPermissions: createNativeStackScreen({
+    screen: SettingsAccessPermissionsRouteScreen,
+    options: settingsPage(),
+  }),
   SettingsPairingLink: createNativeStackScreen({
     screen: SettingsPairingLinkRouteScreen,
     options: settingsPage(),
@@ -338,10 +344,6 @@ const SETTINGS_SCREENS = {
   }),
   SettingsEnvironmentDiagnosis: createNativeStackScreen({
     screen: SettingsEnvironmentDiagnosisRouteScreen,
-    options: settingsPage(),
-  }),
-  SettingsPullRequestRouting: createNativeStackScreen({
-    screen: SettingsPullRequestRoutingRouteScreen,
     options: settingsPage(),
   }),
   // Old links to New threads and Agent behavior open Threads, which absorbed them.
@@ -379,6 +381,11 @@ const SETTINGS_SCREENS = {
   SettingsWorktrees: createNativeStackScreen({
     screen: SettingsWorktreesRouteScreen,
     linking: "settings/worktrees",
+    options: settingsPage(),
+  }),
+  SettingsDiffs: createNativeStackScreen({
+    screen: SettingsDiffsRouteScreen,
+    linking: "settings/diffs",
     options: settingsPage(),
   }),
   SettingsProviderAccounts: createNativeStackScreen({

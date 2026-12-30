@@ -94,7 +94,6 @@ export interface AntigravityAcpRuntimeInput extends Omit<
   readonly purpose?: "session" | "setup";
   /** Servers the profile's own config already loads; agy keeps a session copy as `<name>_<hash>`. */
   readonly profileMcpNames?: ReadonlyArray<string>;
-  /** Named to the session's stdio MCP servers, which cannot inherit it from a shared agy. */
   readonly threadId?: string | undefined;
 }
 

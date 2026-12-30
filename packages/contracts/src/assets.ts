@@ -18,7 +18,6 @@ import { ToolActivityNativeAppReference } from "./providerRuntime.ts";
 import { EnvironmentThemeId } from "./server.ts";
 
 const ASSET_PATH_MAX_LENGTH = 4096;
-// Real file names and directories can begin or end with spaces; trimming resolves a different entry.
 const AssetFilePath = Schema.NonEmptyString.check(Schema.isMaxLength(ASSET_PATH_MAX_LENGTH));
 const AssetWorkspacePath = NonBlankString.check(Schema.isMaxLength(ASSET_PATH_MAX_LENGTH));
 

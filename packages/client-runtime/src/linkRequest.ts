@@ -38,6 +38,25 @@ export const supportsPeerLinks = (
   config.settings.linkedEnvironmentsEnabled &&
   config.managedPolicy?.limits?.linkedEnvironments !== false;
 
+export function linkedEnvironmentsUnavailable(
+  input: {
+    readonly saved: boolean;
+    readonly connected: boolean;
+    readonly canRead: boolean;
+    readonly config: Parameters<typeof supportsPeerLinks>[0];
+  },
+  resolve: M = mSource,
+): string | null {
+  if (!input.saved) return resolve(msg("This environment is no longer saved on this device."));
+  if (!input.connected) return resolve(msg("Connect this environment to manage it."));
+  if (!input.canRead) {
+    return resolve(msg("This connection does not have permission to manage the environment."));
+  }
+  return supportsPeerLinks(input.config)
+    ? null
+    : resolve(msg("Linked environments are not available on this environment."));
+}
+
 export const supportsThreadHandoff = (
   config: Pick<ServerConfig, "environment" | "settings" | "managedPolicy"> | null | undefined,
 ): boolean => config?.environment.capabilities.threadImport === true && supportsPeerLinks(config);

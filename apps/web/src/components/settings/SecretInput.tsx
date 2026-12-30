@@ -5,7 +5,6 @@ import { useGT } from "gt-react";
 type SecretInputProps = Omit<InputProps, "type" | "autoComplete" | "defaultValue" | "value"> & {
   /** Pass only the replacement draft as `value`. */
   readonly configured?: boolean;
-  /** Shows the value unmasked, for a caller that renders its own reveal button. */
   readonly revealed?: boolean;
   readonly value: string;
   readonly onCommit?: DraftInputProps["onCommit"];
@@ -21,11 +20,11 @@ export function SecretInput({
   const gt = useGT();
   const shared = {
     ...props,
-    type: "password" as const,
+    type: revealed ? "text" : "password",
     autoComplete: "off",
     spellCheck: false,
     placeholder: configured ? gt`Saved, type to replace` : (placeholder ?? gt`Not set`),
-  };
+  } satisfies InputProps;
   if (onCommit) {
     return (
       <DraftInput

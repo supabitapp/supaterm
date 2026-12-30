@@ -206,7 +206,9 @@ export function useRemoteConnections() {
           text: m(msg("Remove")),
           style: "destructive",
           onPress: () => {
-            void controller.removeEnvironment(environmentId);
+            void controller.removeEnvironment(environmentId).then((result) => {
+              if (result._tag === "Success") onRemoved?.();
+            });
           },
         },
       ],

@@ -1422,23 +1422,62 @@ effectIt.effect.each(["linux-proc", "linux-lsof", "darwin", "win32"] as const)(
         processIds: [4400],
       });
 
+      const hasServer = (
+        threadId: ThreadId,
+        scope?: { sessionId: string; loadId?: string | undefined },
+      ) =>
+        scanner
+          .listeningAgentThreads(new Set([threadId]), scope)
+          .pipe(Effect.map((found) => found?.has(threadId)));
       // Both threads sharing port 43130 with an unowned listener are still detected.
-      expect((yield* scanner.listeningAgentThreads(new Set([threadA])))?.has(threadA)).toBe(true);
-      expect((yield* scanner.listeningAgentThreads(new Set([threadB])))?.has(threadB)).toBe(true);
+      expect(yield* hasServer(threadA)).toBe(true);
+      expect(yield* hasServer(threadB)).toBe(true);
+      const owns = (sessionId: string, loadId?: string) =>
+        hasServer(threadA, { sessionId, loadId });
+      expect(yield* owns("session-a")).toBe(true);
+      expect(yield* owns("session-b")).toBe(false);
+      expect(yield* owns("session-a", "load-1")).toBe(true);
+      expect(yield* owns("session-a", "load-2")).toBe(false);
+      expect(yield* hasServer(threadB, { sessionId: "session-b" })).toBe(true);
       // Agent CLI and terminal-owned servers remain excluded.
-      expect((yield* scanner.listeningAgentThreads(new Set([cliThread])))?.has(cliThread)).toBe(
-        false,
-      );
-      expect(
-        (yield* scanner.listeningAgentThreads(new Set([terminalThread])))?.has(terminalThread),
-      ).toBe(false);
+      expect(yield* hasServer(cliThread)).toBe(false);
+      expect(yield* hasServer(terminalThread)).toBe(false);
 
       // Even while retained, lifecycle checks re-read ownership so a reused PID cannot pin a session.
       yield* scanner.retain;
-      expect((yield* scanner.listeningAgentThreads(new Set([threadA])))?.has(threadA)).toBe(true);
+      expect(yield* hasServer(threadA)).toBe(true);
       reused = true;
-      expect((yield* scanner.listeningAgentThreads(new Set([threadA])))?.has(threadA)).toBe(false);
-      expect((yield* scanner.listeningAgentThreads(new Set([threadB])))?.has(threadB)).toBe(true);
+      expect(yield* hasServer(threadA)).toBe(false);
+      expect(yield* hasServer(threadB)).toBe(true);
+
+      const together = Effect.fnUntraced(function* (failed: ReadonlyArray<number>) {
+        [reused, portReads, failedReads] = [false, 0, failed];
+        const stopAgent = scanner.trackAgent();
+        onSecondRead = () => {
+          reused = true;
+          stopAgent();
+        };
+        return yield* Effect.forEach(
+          [threadA, threadB, threadA, threadB, threadA, threadB],
+          (threadId) => hasServer(threadId),
+          { concurrency: "unbounded" },
+        );
+      });
+      expect(yield* together([])).toEqual([true, true, false, true, false, true]);
+      expect(portReads).toBe(3);
+      expect(yield* together([2])).toEqual([true, false, false, true, false, true]);
+      expect(portReads).toBe(3);
+      failedExit = 1;
+      for (const step of ["listeners", "owners"] as const) {
+        if (mode === "linux-proc" && step === "listeners") continue;
+        failedStep = step;
+        expect(yield* together([2, 3])).toEqual(
+          mode === "win32" && step === "listeners"
+            ? [true, undefined, undefined, true, false, true]
+            : [true, false, false, true, false, true],
+        );
+        expect(portReads).toBe(5);
+      }
     }).pipe(
       Effect.scoped,
       Effect.provide(layer),
@@ -1473,27 +1512,25 @@ effectIt.effect("finds an agent's macOS server whose process.title hides its env
             const pidsAt = input.args.indexOf("-p");
             const pids = pidsAt === -1 ? null : input.args[pidsAt + 1]!.split(",").map(Number);
             const columns = input.args[input.args.indexOf("-o") + 1]!.split(",");
-            return Effect.succeed(
-              processOutput(
-                processes
-                  .values()
-                  .filter(({ pid }) => pids === null || pids.includes(pid))
-                  .map((row) =>
-                    columns
-                      .map((column) => {
-                        if (column === "pid=") return row.pid;
-                        if (column === "ppid=") return row.parent;
-                        if (column === "pgid=") return row.group;
-                        return input.args.includes("-E")
-                          ? `${row.command} ${row.environment}`
-                          : row.command;
-                      })
-                      .join(" "),
-                  )
-                  .toArray()
-                  .join("\n"),
-              ),
-            );
+            const output = processes
+              .values()
+              .filter(({ pid }) => pids === null || pids.includes(pid))
+              .map((row) =>
+                columns
+                  .map((column) => {
+                    if (column === "pid=") return row.pid;
+                    if (column === "ppid=") return row.parent;
+                    if (column === "pgid=") return row.group;
+                    return input.args.includes("-E")
+                      ? `${row.command} ${row.environment}`
+                      : row.command;
+                  })
+                  .join(" "),
+              )
+              .toArray()
+              .join("\n");
+            const code = ChildProcessSpawner.ExitCode(output === "" ? 1 : 0);
+            return Effect.succeed({ ...processOutput(output), code });
           },
         }),
         Layer.succeed(HostProcess.Platform, "darwin"),
@@ -1506,7 +1543,16 @@ effectIt.effect("finds an agent's macOS server whose process.title hides its env
   return Effect.gen(function* () {
     const scanner = yield* PortScanner.PortDiscovery;
     // Without this the idle release closes the session and kills the server with it.
-    expect((yield* scanner.listeningAgentThreads(new Set([thread])))?.has(thread)).toBe(true);
+    const answers = yield* Effect.forEach(
+      Array.from({ length: 4 }),
+      () =>
+        scanner
+          .listeningAgentThreads(new Set([thread]))
+          .pipe(Effect.map((found) => found?.has(thread))),
+      { concurrency: "unbounded" },
+    );
+    expect(answers).toEqual([true, true, true, true]);
+    expect(portReads).toBe(2);
   }).pipe(Effect.provide(layer), Effect.provideService(MacProcessEnvironment.NativeBinding, null));
 });
 

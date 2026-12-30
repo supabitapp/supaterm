@@ -946,7 +946,6 @@ export const layer: Layer.Layer<
         readonly openRunOwnedSubagentsTerminal?: ProviderTerminalEvent;
         // Root turn snapshot written with the run when Supaterm ends the run itself.
         readonly abandonedProviderTurn?: OrchestrationV2ProviderTurn;
-        // Stored root tool calls whose endings can no longer be recorded; nothing else ends them.
         readonly lostToolCalls?: ReadonlyArray<OrchestrationV2TurnItem>;
         readonly openStreamedSteps?: OpenStreamedSteps | undefined;
         readonly handoffTool?: WorktreeHandoffTool;
@@ -1969,14 +1968,15 @@ export const layer: Layer.Layer<
         // buffers, session subagents) must not pin this root subscription.
         const threadHasPendingBackgroundWork = Effect.gen(function* () {
           // The live probe reads adapter state, which can be ahead of the events consumed here.
-          if (rootSnapshotPendingWork) {
+          const providerThread = yield* Ref.get(latestProviderThread);
+          if (rootSnapshotPendingWork || (providerThread.pendingBackgroundTasks?.length ?? 0) > 0) {
             return true;
           }
           if (input.session.hasPendingBackgroundWorkForThread === undefined) {
             return false;
           }
           return yield* input.session
-            .hasPendingBackgroundWorkForThread(yield* Ref.get(latestProviderThread))
+            .hasPendingBackgroundWorkForThread(providerThread)
             .pipe(Effect.catchCause(() => Effect.succeed(false)));
         });
         const shouldStopProviderEventIngestion = Effect.gen(function* () {
@@ -2479,9 +2479,7 @@ export const layer: Layer.Layer<
           if (event.type === "provider_thread.updated") {
             if (event.providerThread.id === input.providerThread.id && storedEventCount > 0) {
               yield* Ref.set(latestProviderThread, event.providerThread);
-              rootSnapshotPendingWork =
-                event.pendingBackgroundWork === true ||
-                (event.providerThread.pendingBackgroundTasks?.length ?? 0) > 0;
+              rootSnapshotPendingWork = event.pendingBackgroundWork === true;
             } else if (event.providerThread.id !== input.providerThread.id) {
               if (event.pendingBackgroundWork === true) {
                 childSnapshotPendingWork.add(event.providerThread.id);
@@ -2735,12 +2733,9 @@ export const layer: Layer.Layer<
                     droppedPrompt && input.loadDroppedInlineHandoffs !== undefined
                       ? yield* input.loadDroppedInlineHandoffs()
                       : undefined;
-                  // After a failed write, the interrupt above ends the open turn's tool calls unrecorded.
-                  // A turn that had already ended keeps its background work for the next run to track.
                   const toolCallsLost =
                     runtimeLost || (streamError === undefined && openRootTurnId !== null);
                   let toolCallsReadFailureLogged = false;
-                  // Read again on each write retry: the database that failed the run may fail this too.
                   const loadLostToolCalls = toolCallsLost
                     ? loadLostRootToolCalls.pipe(
                         Effect.catchCauseIf(
@@ -2797,8 +2792,6 @@ export const layer: Layer.Layer<
                       run: input.run,
                       rootNode: input.rootNode,
                       checkpointScope: input.checkpointScope,
-                      // Work the provider never confirmed stopping stays listed, so Stop can reach it
-                      // again. Unlike the ended items, the provider's next roster replaces the list.
                       providerThread:
                         interruptUnconfirmed && !runtimeLost && lostToolCalls.length > 0
                           ? {

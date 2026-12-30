@@ -378,7 +378,6 @@ export const make = Effect.gen(function* () {
           ending: status === "failed" ? "failed" : "stopped",
           detail: error ? `${status}: ${error}` : status,
           reply: "",
-          // The thread's code is its latest run's, which may be a later turn than this one.
           ...(status === "failed" &&
           read.thread.latestRunId === turnId &&
           read.thread.lastErrorCode === "refusal"

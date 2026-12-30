@@ -532,7 +532,6 @@ const make = Effect.gen(function* () {
     return reportMessages(summary, [...sections, ...missing, ...inventory]);
   };
 
-  /** Who sent a prompt the user did not type, as `destination` can name them. */
   const senderFor = Effect.fnUntraced(function* (
     item: Extract<OrchestrationV2TurnItem, { readonly type: "user_message" }>,
     destination: MoveDestination,
@@ -544,7 +543,6 @@ const make = Effect.gen(function* () {
     if (from === undefined && senderThreadId !== undefined) {
       let title = titles.get(senderThreadId);
       if (title === undefined) {
-        // Only a label: clients show a generic name without it.
         const shell = yield* threads
           .getThreadShell(senderThreadId)
           .pipe(Effect.orElseSucceed(() => null));
@@ -620,8 +618,6 @@ const make = Effect.gen(function* () {
         const sizeOf = (message: OrchestratorMcpImportedMessage) =>
           Buffer.byteLength(JSON.stringify(message)) + 1;
         let room = 4 * 1024 * 1024 - chunks.reduce((sum, message) => sum + sizeOf(message), 0);
-        // Automated prompts can fill a move by themselves. Hold room for the instructions the
-        // agent's history protects there: the first and the last the user typed.
         const held = new Set<OrchestratorMcpImportedMessage>();
         if (items.some((item) => item.sender !== undefined)) {
           const typed = (item: OrchestratorMcpImportedMessage) =>

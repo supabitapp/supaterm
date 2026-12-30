@@ -321,17 +321,15 @@ export function AssistantSelectionToolbar({
           ...captured.selector,
         },
         placement: {
-          // The toolbar may cover the composer to stay below text at the end of the timeline.
           bounds: {
             left: viewportRect.left,
             top: viewportRect.top,
             right: viewportRect.right,
             bottom: view.innerHeight,
           },
-          // Text scrolled out of a code block must not push the toolbar away from the rest.
           selection: intersectSelectionRects(rect, [
             viewportRect,
-            ...selectionClipRects(
+            ...ancestorClips(
               common.nodeType === Node.ELEMENT_NODE ? (common as Element) : common.parentElement,
               viewport,
             ),

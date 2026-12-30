@@ -20,7 +20,6 @@ layer(NodeServices.layer)("makeAntigravitySessionShell", (it) => {
       const shell = yield* makeAntigravitySessionShell({ directory, environment: { PATH } });
       yield* shell.setSessionEnvironment("one", { SUPATERM_THREAD_ID: "it's $(one)" });
       yield* shell.setSessionEnvironment("two", { SUPATERM_THREAD_ID: "two" });
-      // As agy runs a command: it finds a shell on its own PATH, which can start with its own folder.
       const run = (session: string | undefined) =>
         spawner.string(
           ChildProcess.make(

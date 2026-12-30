@@ -1389,7 +1389,6 @@ const make = Effect.gen(function* () {
     // Set once the wait depends on the answer to a cut run's question.
     let followsAnswers = false;
     // Work counts from the run that answers, so sends queued after it are left out.
-    // Refreshed on each read: a queued run gets a later ordinal when it starts behind a newer one.
     let anchorRun = selectedRun;
     const untilDelegatedWorkSettled = input.untilDelegatedWorkSettled === true;
     /** The runs, with their continuations, that the answers to a cut run's questions started. */
@@ -1757,8 +1756,6 @@ const make = Effect.gen(function* () {
         runs: records.runs,
       };
     });
-    // A live question holds its run, so it counts while that run works. A message question's answer
-    // can start a run of its own, so it also counts after the run that asked it ended.
     const openQuestions = Effect.fnUntraced(function* (
       runs: ReadonlyArray<OrchestrationV2Run>,
       runtimeRequests: Effect.Success<ReturnType<typeof readDelegatedWork>>["runtimeRequests"],
@@ -1789,8 +1786,6 @@ const make = Effect.gen(function* () {
       const delegated =
         work === undefined ? undefined : yield* delegatedWorkResult(current.run, work);
       if (input.questionCursor !== undefined && !current.held) {
-        // A question answered after the result was read still counts as open. Otherwise no task
-        // would follow the run its answer started.
         const requests =
           current.run.status === "queued"
             ? []

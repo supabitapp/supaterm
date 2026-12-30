@@ -3109,7 +3109,6 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
         >();
         // Codex answers thread/archive for an archived thread with "no rollout found".
         const archivedThreads = new Set<string>();
-        // Codex allocates the native ID after start/fork, too late to put it in the environment.
         let loadSequence = 0;
         const withListenerOwner = (
           params: ReturnType<typeof codexThreadRuntimeParams>,
@@ -3138,7 +3137,6 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
             backgroundCompaction: previous?.backgroundCompaction ?? backgroundCompaction,
             hasSupatermMcp: previous?.hasSupatermMcp ?? mcpSession !== undefined,
             toolsFingerprint: previous?.toolsFingerprint ?? mcpSession?.tools?.fingerprint ?? "",
-            // An in-place resume keeps the environment its shells already have.
             loadId: previous?.loadId ?? loadId,
           });
         };
@@ -6792,6 +6790,11 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
                     updated.delete(context.nativeTurnId);
                     return updated;
                   });
+                  yield* Ref.update(unknownOutcomeCommandItemsByTurn, (current) => {
+                    const updated = new Map(current);
+                    updated.delete(context.nativeTurnId);
+                    return updated;
+                  });
                   yield* terminalizeRunningDynamicTools(
                     context,
                     context.nativeTurnId,
@@ -9437,8 +9440,6 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
               turnInput.resume !== true &&
               turnInput.restartContinuationOfRunId === undefined &&
               !turnContinuations.has(threadId) &&
-              // Unloading ends commands and subagents that still run between turns, and new
-              // gateway routes drop the MCP sessions they hold.
               !(yield* runtime.hasPendingBackgroundWorkForThread!(turnInput.providerThread))
             ) {
               if (mcpSession.refreshGatewayTools) {
@@ -9456,7 +9457,6 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
                 [...pinned.servers].some((name) => !mcpServerNames.all.includes(name)) ||
                 reloadTools)
             ) {
-              // Only a fresh load replaces the pinned MCP routes or changes async compaction.
               // Like withLoadedThread, resume with the thread's saved model and cwd.
               yield* unsubscribeNativeThread(threadId);
               loadedConfig.delete(threadId);

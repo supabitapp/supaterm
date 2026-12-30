@@ -115,6 +115,7 @@ describe("hiddenThreadKeys", () => {
             },
           },
           thread("private-copy", ["private"]),
+          { ...thread("kept-copy", []), keptAfterHandoff: true },
         ],
       },
       {
@@ -124,6 +125,7 @@ describe("hiddenThreadKeys", () => {
           { ...thread("second-copy", []), ...movedFrom(local, "first-copy") },
           { ...thread("continuation", ["private"]), ...movedFrom(linked, "second-copy") },
           { ...thread("visible-continuation", []), ...movedFrom(local, "private-copy") },
+          { ...thread("import", ["private"]), ...movedFrom(local, "kept-copy") },
         ],
       },
     ]);
@@ -135,6 +137,7 @@ describe("hiddenThreadKeys", () => {
         key(local, "private-copy"),
         key(linked, "second-copy"),
         key(linked, "continuation"),
+        key(linked, "import"),
       ].toSorted(),
     );
   });
