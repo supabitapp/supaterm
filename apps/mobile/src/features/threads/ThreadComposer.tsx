@@ -714,13 +714,21 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
       attachmentBlockReason === null &&
       stripAttachments.every(isComposerImageAttachment),
   });
+  const dictationInset = Math.max(
+    0,
+    Math.round((DICTATION_EDITOR_HEIGHT - bodyText.lineHeight) / 2),
+  );
+  const baseEditorHeight = isVoiceInputPresented ? DICTATION_EDITOR_HEIGHT : EDITOR_MIN_HEIGHT;
+  const editorPadding = isVoiceInputPresented ? dictationInset : EDITOR_VERTICAL_PADDING;
   const minEditorHeight =
-    measuredSuggestion && measuredSuggestion.runId === props.suggestedPrompt?.runId && !queuedEdit
+    measuredSuggestion &&
+    measuredSuggestion.runId === props.suggestedPrompt?.runId &&
+    (isVoiceInputPresented ? offersSuggestedPrompt : !queuedEdit)
       ? Math.min(
           editorMaxHeight,
-          Math.max(EDITOR_MIN_HEIGHT, measuredSuggestion.height + 2 * EDITOR_VERTICAL_PADDING),
+          Math.max(baseEditorHeight, measuredSuggestion.height + 2 * editorPadding),
         )
-      : EDITOR_MIN_HEIGHT;
+      : baseEditorHeight;
   const visibleThumbnails =
     attachmentLayout === "inline"
       ? stripAttachments.slice(0, 3)
@@ -1336,7 +1344,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
                 singleLineCentered={!isExpanded}
                 contentInsetVertical={
                   isVoiceInputPresented
-                    ? Math.max(0, Math.round((DICTATION_EDITOR_HEIGHT - bodyText.lineHeight) / 2))
+                    ? dictationInset
                     : isExpanded || Platform.OS === "android"
                       ? 0
                       : collapsedEditorInset(bodyText)
@@ -1344,9 +1352,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
                 style={
                   isExpanded
                     ? {
-                        minHeight: isVoiceInputPresented
-                          ? DICTATION_EDITOR_HEIGHT
-                          : minEditorHeight,
+                        minHeight: minEditorHeight,
                         maxHeight: editorMaxHeight,
                         paddingVertical: isVoiceInputPresented ? 0 : EDITOR_VERTICAL_PADDING,
                       }
