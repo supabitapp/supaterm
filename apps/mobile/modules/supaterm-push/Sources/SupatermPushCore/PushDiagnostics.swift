@@ -30,8 +30,11 @@ enum PushDiagnostics {
 
   static func configure(_ enabled: Bool) throws {
     guard Bundle.main.infoDictionary?["SupatermPushKeychainGroup"] != nil else { return }
-    if enabled { try add(permission(), data: Data([1])) }
-    else { try remove(permission()) }
+    if enabled {
+      try add(permission(), data: Data([1]))
+    } else {
+      try remove(permission())
+    }
   }
 
   static func entries() throws -> [Entry] {

@@ -89,8 +89,11 @@ extension PushRecipient {
   static func query(_ id: String?, service: String = PushRecipient.service) throws -> [String: Any] {
     guard let group = Bundle.main.infoDictionary?["SupatermPushKeychainGroup"] as? String,
           !group.contains("$(") else { throw CocoaError(.featureUnsupported) }
-    var query: [String: Any] = [kSecClass as String: kSecClassGenericPassword,
-                               kSecAttrService as String: service, kSecAttrAccessGroup as String: group]
+    var query: [String: Any] = [
+      kSecClass as String: kSecClassGenericPassword,
+      kSecAttrService as String: service,
+      kSecAttrAccessGroup as String: group
+    ]
     query[kSecAttrAccount as String] = id
     return query
   }
