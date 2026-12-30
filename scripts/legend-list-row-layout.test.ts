@@ -17,10 +17,11 @@ function createMeasurements(initialHeight: number) {
     source.indexOf("// src/core/containerItemMetadata.ts"),
   );
   const observe = source.slice(
-    source.indexOf("var globalResizeObserver ="),
+    source.indexOf("// src/hooks/createResizeObserver.ts"),
     source.indexOf("// src/hooks/useContainerMeasurement.tsx"),
   );
   class Element {
+    readonly ownerDocument = { defaultView: { ResizeObserver } };
     height = initialHeight;
     get offsetHeight() {
       return this.height;
@@ -30,6 +31,31 @@ function createMeasurements(initialHeight: number) {
     }
     getBoundingClientRect() {
       return { height: this.height, width: 400, left: 0, top: 0 };
+    }
+  }
+  class ResizeObserver {
+    constructor(callback: (entries: unknown[]) => void) {
+      deliver = () => {
+        const entries = [...observed].flatMap(([target, previous]) => {
+          if (previous === target.height) return [];
+          observed.set(target, target.height);
+          return [
+            {
+              target,
+              borderBoxSize: [{ blockSize: target.height, inlineSize: 400 }],
+              contentRect: target.getBoundingClientRect(),
+            },
+          ];
+        });
+        deliveries += entries.length;
+        if (entries.length) callback(entries);
+      };
+    }
+    observe(target: Element) {
+      if (!observed.has(target)) observed.set(target, undefined);
+    }
+    unobserve(target: Element) {
+      observed.delete(target);
     }
   }
   const element = new Element();
@@ -56,31 +82,7 @@ function createMeasurements(initialHeight: number) {
       React3: { useCallback, useLayoutEffect, useRef },
       useCallback,
       isContainerItemCurrent: () => true,
-      ResizeObserver: class {
-        constructor(callback: (entries: unknown[]) => void) {
-          deliver = () => {
-            const entries = [...observed].flatMap(([target, previous]) => {
-              if (previous === target.height) return [];
-              observed.set(target, target.height);
-              return [
-                {
-                  target,
-                  borderBoxSize: [{ blockSize: target.height, inlineSize: 400 }],
-                  contentRect: target.getBoundingClientRect(),
-                },
-              ];
-            });
-            deliveries += entries.length;
-            if (entries.length) callback(entries);
-          };
-        }
-        observe(target: Element) {
-          if (!observed.has(target)) observed.set(target, undefined);
-        }
-        unobserve(target: Element) {
-          observed.delete(target);
-        }
-      },
+      ResizeObserver,
       useLayoutEffect,
       batchItemSizeUpdates: (run: () => void) => run(),
       peek$: () => "row-0",
