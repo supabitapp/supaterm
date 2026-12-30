@@ -223,6 +223,10 @@ describe("composer wire context", () => {
       text: ATTACHMENT_ONLY_BOOTSTRAP_PROMPT,
       context,
     });
+    expect(serializeComposerMessageForServer(reference, context, "Read the playbook. ")).toEqual({
+      text: `Read the playbook.\n\n${ATTACHMENT_ONLY_BOOTSTRAP_PROMPT}`,
+      context,
+    });
     const withProse = `${reference} what is this?`;
     expect(serializeComposerMessageForServer(withProse, context)).toEqual({
       text: withProse,

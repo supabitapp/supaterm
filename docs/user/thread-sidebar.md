@@ -32,7 +32,7 @@ Threads don't require a project. Pick **No project** (or press `mod+alt+n` on we
 
 ### Send feedback
 
-Choose **Help → Send feedback** at the bottom of the sidebar or in the command palette (on mobile, **Settings → About → Send feedback**). Supaterm opens a **No project** thread with the triage playbook linked. Pick a provider, describe what happened, and send. The agent reads that machine's logs and state, checks the source, and can help you write a GitHub issue. It asks before it applies a fix or posts anything.
+Choose **Help → Send feedback** at the bottom of the sidebar or in the command palette (on mobile, **Settings → About → Send feedback**). Supaterm opens a **No project** thread for your report. Pick a provider, describe what happened, and send. The agent reads that machine's logs and state, checks the source, and can help you write a GitHub issue. It asks before it applies a fix or posts anything.
 
 If the app cannot open, run `supaterm triage` on the affected machine. It starts Claude Code, Codex, or Antigravity there with the same instructions; pass `--agent` or `--model` to choose.
 

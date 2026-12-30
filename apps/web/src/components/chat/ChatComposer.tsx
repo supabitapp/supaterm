@@ -5556,7 +5556,9 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                               ? gt`Choose a project above to start a thread`
                               : showProviderUnavailable
                                 ? gt`Enable a provider in Settings to send a message`
-                                : m(COMPOSER_PLACEHOLDER)
+                                : composerDraft.triagePrompt
+                                  ? gt`Please describe your problem with Supaterm here. The agent will help you file a GitHub issue.`
+                                  : m(COMPOSER_PLACEHOLDER)
                     }
                     disabled={
                       projectSelectionRequired ||

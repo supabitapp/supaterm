@@ -584,6 +584,7 @@ export const restoreRejectedQueuedMessage = Effect.fn("ThreadOutbox.restoreRejec
           attachments: queuedMessage.attachments,
         });
         updateComposerDraftSettings(draftKey, {
+          ...(queuedMessage.triagePrompt ? { triagePrompt: queuedMessage.triagePrompt } : {}),
           ...(queuedMessage.modelSelection ? { modelSelection: queuedMessage.modelSelection } : {}),
           ...(queuedMessage.runtimeMode ? { runtimeMode: queuedMessage.runtimeMode } : {}),
           ...(queuedMessage.freshContext ? { freshContext: true } : {}),
@@ -1433,6 +1434,7 @@ export function createThreadOutboxDelivery(): {
               queuedMessage.attachments,
               prepared.attachments,
             ),
+            queuedMessage.triagePrompt,
           ),
           uploadedAttachments: prepared.attachments,
           modelSelection: sendSettings.modelSelection,

@@ -237,6 +237,11 @@ export function ComposerEditor({
       <NativeComposerEditor
         key={hidden ? "hidden" : "visible"}
         {...props}
+        placeholder={
+          draft.triagePrompt
+            ? gt`Please describe your problem with Supaterm here.\nThe agent will help you file a GitHub issue.`
+            : props.placeholder
+        }
         enterBehavior={props.enterBehavior ?? preferredEnterBehavior}
         onChangeText={changeText}
         readResetGeneration={readResetGeneration}

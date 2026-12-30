@@ -33,7 +33,7 @@ vi.mock("../../state/use-atom-command", () => ({
 }));
 vi.mock("../../state/use-composer-drafts", () => ({
   createNewTaskDraft: () => "draft",
-  setComposerDraftText: vi.fn(),
+  updateComposerDraftSettings: vi.fn(),
   waitForComposerDraftsLoaded: () => harness.draftsLoaded,
 }));
 vi.mock("../layout/workspace/useSelectWorkspaceDetail", () => ({

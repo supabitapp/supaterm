@@ -1,3 +1,4 @@
+import { buildTriageAppPrompt, withTriagePrompt } from "@supaterm/shared/triagePrompt";
 import { mSource } from "gt-i18n";
 import { describe, expect, it } from "vite-plus/test";
 
@@ -81,6 +82,17 @@ describe("resolveUserMessageFileCards", () => {
 });
 
 describe("resolveUserMessagePresentation", () => {
+  it("shows only the report when a feedback turn carries the playbook", () => {
+    const prompt = buildTriageAppPrompt("/tmp/triage/2026-12-30T12-00-00-000Z/triage-playbook.md");
+    const text = "The app froze.";
+    expect(
+      resolveUserMessagePresentation({ role: "user", text: withTriagePrompt(text, prompt) }).text,
+    ).toBe(text);
+    expect(resolveUserMessagePresentation({ role: "user", text: `${text} ${prompt}` }).text).toBe(
+      `${text} ${prompt}`,
+    );
+  });
+
   it("shows a guest's own words, not the attributed text the agent reads", () => {
     expect(
       resolveUserMessagePresentation({

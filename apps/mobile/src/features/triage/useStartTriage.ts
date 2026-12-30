@@ -15,7 +15,7 @@ import { projectEnvironment } from "../../state/projects";
 import { useAtomCommand } from "../../state/use-atom-command";
 import {
   createNewTaskDraft,
-  setComposerDraftText,
+  updateComposerDraftSettings,
   waitForComposerDraftsLoaded,
 } from "../../state/use-composer-drafts";
 import { useSelectWorkspaceDetail } from "../layout/workspace/useSelectWorkspaceDetail";
@@ -61,7 +61,7 @@ export function useStartTriage() {
         return;
       }
       const draftId = createNewTaskDraft({ environmentId, projectId: scratch.value.id });
-      setComposerDraftText(draftId, prepared.value.prompt);
+      updateComposerDraftSettings(draftId, { triagePrompt: prepared.value.prompt });
       selectDetail({
         name: "Thread",
         params: {

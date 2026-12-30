@@ -21,7 +21,7 @@ import type { ModelSelection } from "@supaterm/contracts/modelSelection";
 import type { ThreadGroup } from "@supaterm/contracts/orchestrationV2";
 import { type RuntimeMode, DEFAULT_RUNTIME_MODE } from "@supaterm/contracts/providerPolicy";
 import { threadContextsOutsideEnvironment } from "@supaterm/shared/composerContextReferences";
-import { isTriagePrompt, replaceTriagePlaybookLink } from "@supaterm/shared/triagePrompt";
+import { isTriageDraft, retargetTriageDraft } from "@supaterm/client-runtime/state/triage-target";
 import * as Arr from "effect/Array";
 import * as Function from "effect/Function";
 
@@ -820,8 +820,9 @@ function useNewTaskFlowValue(
     // A triage draft takes its session along: the playbook and context files
     // exist only on the machine that prepared them.
     const { draftKey } = request;
+    const draft = draftKey === null ? null : getComposerDraftSnapshot(draftKey);
     const triage =
-      draftKey !== null && isTriagePrompt(getComposerDraftSnapshot(draftKey).text)
+      draft && isTriageDraft(draft.text, draft.triagePrompt)
         ? await prepareTriage(environmentId)
         : null;
     const result =
@@ -830,10 +831,11 @@ function useNewTaskFlowValue(
     cancelEnvironmentSwitch();
     if (result._tag === "Success") {
       if (triage?._tag === "Success" && draftKey !== null) {
-        // Read now, so text typed while the machine prepared the session is kept.
-        const text = getComposerDraftSnapshot(draftKey).text;
-        const nextText = replaceTriagePlaybookLink(text, triage.value.prompt);
-        if (nextText !== text) setComposerDraftText(draftKey, nextText);
+        const current = getComposerDraftSnapshot(draftKey);
+        const update = retargetTriageDraft(current.text, current.triagePrompt, triage.value.prompt);
+        if (update?.triagePrompt)
+          updateComposerDraftSettings(draftKey, { triagePrompt: update.triagePrompt });
+        if (update?.text !== undefined) setComposerDraftText(draftKey, update.text);
       }
       setProject(result.value);
       return true;
@@ -953,6 +955,7 @@ function useNewTaskFlowValue(
       setComposerDraftContext(draftKey, message.context);
       replaceComposerDraftAttachments(draftKey, message.attachments);
       updateComposerDraftSettings(draftKey, {
+        triagePrompt: message.triagePrompt,
         modelSelection: message.modelSelection,
         runtimeMode: message.runtimeMode,
         workspaceSelection: {
@@ -1059,6 +1062,7 @@ function useNewTaskFlowValue(
       messageId: MessageId.make(metadata.messageId),
       commandId: CommandId.make(metadata.commandId),
       text,
+      triagePrompt: draft.triagePrompt,
       attachments: draft.attachments,
       context: draft.context,
       modelSelection: draftModelSelection,

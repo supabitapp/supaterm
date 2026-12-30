@@ -119,6 +119,7 @@ export const OutboxTurn = Schema.Struct({
     }),
   ),
   branch: Schema.optionalKey(Schema.String),
+  triagePrompt: Schema.optionalKey(Schema.String),
   draftId: Schema.optionalKey(Schema.String),
   linkPullRequestUrl: Schema.optionalKey(Schema.String),
   background: Schema.optionalKey(Schema.Boolean),

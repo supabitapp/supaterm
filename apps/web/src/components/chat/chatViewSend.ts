@@ -1,3 +1,4 @@
+import { splitTriageMessage } from "@supaterm/shared/triagePrompt";
 import { CommandId, type EnvironmentId, type ThreadId } from "@supaterm/contracts/baseSchemas";
 import { PROVIDER_SEND_TURN_MAX_ATTACHMENTS } from "@supaterm/contracts/chatAttachment";
 import type { ScopedThreadRef } from "@supaterm/contracts/environment";
@@ -266,7 +267,11 @@ export async function rewindToMessage(input: {
       );
     }
     const currentPrompt = store.getComposerDraft(draftTarget)?.prompt ?? "";
-    const { prompt: restoredPrompt, mentions } = recallComposerMessage(message, attachmentChips);
+    const triage = splitTriageMessage(message.text);
+    const { prompt: restoredPrompt, mentions } = recallComposerMessage(
+      triage ? { ...message, text: triage.text } : message,
+      attachmentChips,
+    );
     const nextPrompt =
       restoredPrompt.length === 0
         ? currentPrompt
@@ -274,6 +279,7 @@ export async function rewindToMessage(input: {
           ? `${currentPrompt}\n\n${restoredPrompt}`
           : restoredPrompt;
     store.setPrompt(draftTarget, nextPrompt);
+    if (triage) store.setTriagePrompt(draftTarget, triage.triagePrompt);
     // The restored prompt already carries the chips; these add only their records.
     store.addReferenceContexts(draftTarget, mentions.referenceContexts, {
       appendReference: false,

@@ -15,7 +15,8 @@ import * as Semaphore from "effect/Semaphore";
 import packageJson from "../../package.json" with { type: "json" };
 import * as ServerConfig from "../config.ts";
 import * as GitVcsDriver from "../vcs/GitVcsDriver.ts";
-import { buildTriageAppPrompt, type TriageSourceClone } from "./triagePrompt.ts";
+import { buildTriageAppPrompt } from "@supaterm/shared/triagePrompt";
+import type { TriageSourceClone } from "./triagePrompt.ts";
 import { triageSourceCacheDir, writeTriageSession } from "./triageSession.ts";
 
 const SUPATERM_REPOSITORY_URL = "https://github.com/supabitapp/supaterm";

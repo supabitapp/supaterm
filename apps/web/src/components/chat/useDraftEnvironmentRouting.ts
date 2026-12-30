@@ -19,7 +19,7 @@ import {
   squashAtomCommandFailure,
 } from "@supaterm/client-runtime/state/runtime";
 import { resolveDefaultWorktreeBaseBranch } from "@supaterm/shared/git";
-import { isTriagePrompt, replaceTriagePlaybookLink } from "@supaterm/shared/triagePrompt";
+import { isTriageDraft, retargetTriageDraft } from "@supaterm/client-runtime/state/triage-target";
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { shallow } from "zustand/vanilla/shallow";
@@ -598,10 +598,15 @@ export function useDraftEnvironmentRouting(input: DraftEnvironmentRoutingInput) 
           ? {}
           : defaultWorkspace;
       if (triagePrompt !== undefined) {
-        // Read now, so text typed while the machine prepared the session is kept.
-        const prompt = getComposerDraft(draftId)?.prompt ?? "";
-        const nextPrompt = replaceTriagePlaybookLink(prompt, triagePrompt);
-        if (nextPrompt !== prompt) setPrompt(draftId, nextPrompt);
+        const content = getComposerDraft(draftId);
+        const update = retargetTriageDraft(
+          content?.prompt ?? "",
+          content?.triagePrompt,
+          triagePrompt,
+        );
+        if (update?.triagePrompt)
+          useComposerDraftStore.getState().setTriagePrompt(draftId, update.triagePrompt);
+        if (update?.text !== undefined) setPrompt(draftId, update.text);
       }
       const moved = changesProject(currentDraft, projectRef);
       const keptBase =
@@ -646,7 +651,8 @@ export function useDraftEnvironmentRouting(input: DraftEnvironmentRoutingInput) 
         project.environmentId === target.environmentId && project.id === target.projectId,
     );
     // The playbook and context files exist only on the machine that prepared them.
-    const followsTriage = isTriagePrompt(getComposerDraft(draftId)?.prompt ?? "");
+    const draftContent = getComposerDraft(draftId);
+    const followsTriage = isTriageDraft(draftContent?.prompt ?? "", draftContent?.triagePrompt);
     if (target.projectId !== null && !knownProject) {
       finish();
       return;

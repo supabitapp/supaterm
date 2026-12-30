@@ -1,3 +1,5 @@
+import { isTriagePrompt, replaceTriagePlaybookLink } from "@supaterm/shared/triagePrompt";
+
 /**
  * The machine triage runs on: the one on screen, else the primary if it is
  * connected and supports triage, else the first connected machine that does.
@@ -20,4 +22,18 @@ export function pickTriageEnvironment<Id extends string>(input: {
     return input.primary;
   }
   return input.connected.find(input.supportsTriage) ?? null;
+}
+
+export function isTriageDraft(text: string, triagePrompt: string | undefined) {
+  return triagePrompt !== undefined || isTriagePrompt(text);
+}
+
+export function retargetTriageDraft(
+  text: string,
+  triagePrompt: string | undefined,
+  prepared: string,
+) {
+  if (triagePrompt !== undefined) return { triagePrompt: prepared };
+  const replaced = replaceTriagePlaybookLink(text, prepared);
+  return replaced === text ? null : { text: replaced };
 }

@@ -9,7 +9,7 @@ import { describe, expect, it, vi } from "vite-plus/test";
 import { userEvent } from "vite-plus/test/browser";
 
 import { act, render } from "../../../test/render";
-import { useComposerDraftStore } from "../../composerDraftStore";
+import { DraftId, useComposerDraftStore } from "../../composerDraftStore";
 import { ChatComposer, type ChatComposerHandle } from "./ChatComposer";
 import { buildComposerPromptHistoryEntries } from "./composerPromptHistory";
 
@@ -158,6 +158,30 @@ function readyProvider(
     ...overrides,
   };
 }
+
+it("keeps feedback instructions out of the editor while the user describes the problem", async () => {
+  const draftId = DraftId.make("feedback");
+  const composerRef = createRef<ChatComposerHandle | null>();
+  const store = useComposerDraftStore.getState();
+  store.setTriagePrompt(draftId, "Read the playbook.");
+  await using screen = await render(
+    <ChatComposer
+      {...composerProps(composerRef)}
+      composerDraftTarget={draftId}
+      routeKind="draft"
+      draftId={draftId}
+      isLocalDraftThread
+      providerStatuses={[readyProvider("codex", "codex", { slug: "gpt-5.4", name: "GPT-5.4" })]}
+    />,
+  );
+  const hint = screen.getByText(/Please describe your problem with Supaterm/);
+  await expect.element(hint).toBeVisible();
+  expect(store.getComposerDraft(draftId)?.prompt).toBe("");
+  await act(async () => composerRef.current!.focusAtEnd());
+  await userEvent.keyboard("The app froze");
+  await expect.element(hint).not.toBeInTheDocument();
+  expect(store.getComposerDraft(draftId)?.prompt).toBe("The app froze");
+});
 
 describe("ChatComposer model mentions", () => {
   it("names a model from the @ menu without switching the thread's model", async () => {

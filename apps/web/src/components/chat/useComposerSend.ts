@@ -1301,6 +1301,7 @@ export function useComposerSend(input: ComposerSendInput) {
               createdAt: messageCreatedAt,
             },
             localAttachments,
+            ...(savedDraft?.triagePrompt ? { triagePrompt: savedDraft.triagePrompt } : {}),
             ...(voice ? { voice } : {}),
             ...(pendingWorktree ? { pendingWorktree } : {}),
             ...(localCheckoutBranchMismatch

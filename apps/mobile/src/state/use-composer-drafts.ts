@@ -524,6 +524,7 @@ export class ComposerDraftPersistenceError extends Schema.TaggedError<ComposerDr
 const isComposerDraftPersistenceError = Schema.is(ComposerDraftPersistenceError);
 
 export interface ComposerDraft {
+  readonly triagePrompt?: string;
   readonly text: string;
   readonly context?: OrchestrationMessageContext;
   readonly attachments: ReadonlyArray<DraftComposerAttachment>;
@@ -572,7 +573,13 @@ export interface ComposerDraftWorkspaceSelection {
 
 export type ComposerDraftSettingsUpdate = Pick<
   ComposerDraft,
-  "modelSelection" | "runtimeMode" | "freshContext" | "workspaceSelection" | "project" | "group"
+  | "modelSelection"
+  | "runtimeMode"
+  | "freshContext"
+  | "triagePrompt"
+  | "workspaceSelection"
+  | "project"
+  | "group"
 >;
 
 const ComposerDraftWorkspaceSelectionSchema = Schema.Struct({
@@ -600,6 +607,7 @@ const PersistedComposerContextSchema = Schema.Struct({
 
 const ComposerDraftSchema = Schema.Struct({
   text: Schema.String,
+  triagePrompt: Schema.optional(Schema.String),
   context: Schema.optional(PersistedComposerContextSchema),
   attachments: Schema.Array(DraftComposerAttachmentSchema),
   importedShareIds: Schema.optional(Schema.Array(Schema.String)),
@@ -828,6 +836,7 @@ export function isComposerDraftEmpty(draft: ComposerDraft): boolean {
 
 function isEmptyDraft(draft: ComposerDraft): boolean {
   return (
+    draft.triagePrompt === undefined &&
     draft.text.length === 0 &&
     draft.attachments.length === 0 &&
     draft.modelSelection === undefined &&
@@ -902,6 +911,7 @@ export function decodePersistedComposerState(value: unknown): {
             // the draft after a restart.
             isNewTaskDraftKey(key) &&
               draft.modelSelection &&
+              draft.triagePrompt === undefined &&
               draft.text.length === 0 &&
               draft.attachments.length === 0 &&
               draft.runtimeMode === undefined &&
@@ -1759,6 +1769,7 @@ export function clearComposerDraftContentState(
     workspaceSelection,
     project: _project,
     group: _group,
+    triagePrompt: _triagePrompt,
     ...retained
   } = existing;
   const draft = {
@@ -1930,6 +1941,7 @@ export function captureComposerDraftMerge(
 
 export function sameComposerDraftState(a: ComposerDraft, b: ComposerDraft): boolean {
   return (
+    a.triagePrompt === b.triagePrompt &&
     a.text === b.text &&
     a.attachments === b.attachments &&
     a.context === b.context &&
@@ -1944,6 +1956,7 @@ export function sameComposerDraftState(a: ComposerDraft, b: ComposerDraft): bool
 /** Whether `b` still holds the message `a` held; an upload finishing in between does not count. */
 export function sameComposerDraftContent(a: ComposerDraft, b: ComposerDraft): boolean {
   return (
+    a.triagePrompt === b.triagePrompt &&
     a.text === b.text &&
     a.context === b.context &&
     a.attachments.length === b.attachments.length &&
@@ -1975,7 +1988,12 @@ export function undoComposerDraftMergeState(
       .map((attachment) => attachment.id),
   );
   const undoSetting = <
-    K extends "modelSelection" | "runtimeMode" | "freshContext" | "workspaceSelection",
+    K extends
+      | "modelSelection"
+      | "runtimeMode"
+      | "freshContext"
+      | "triagePrompt"
+      | "workspaceSelection",
   >(
     key: K,
   ): ComposerDraft[K] => (existing[key] === merged[key] ? snapshot[key] : existing[key]);
@@ -1995,6 +2013,7 @@ export function undoComposerDraftMergeState(
     modelSelection: undoSetting("modelSelection"),
     runtimeMode: undoSetting("runtimeMode"),
     freshContext: undoSetting("freshContext"),
+    triagePrompt: undoSetting("triagePrompt"),
     workspaceSelection: undoSetting("workspaceSelection"),
   };
   return withComposerDraft(current, draftKey, draft);
