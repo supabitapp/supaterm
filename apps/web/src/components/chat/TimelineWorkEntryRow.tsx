@@ -1,3 +1,5 @@
+import { useWorkGroupImages } from "./useWorkGroupImages";
+import { observeIntersection } from "~/lib/observeIntersection";
 import { TimelinePendingApprovalRow } from "./TimelinePendingApprovalRow";
 import {
   type TimelineWorkEntry,
@@ -42,6 +44,7 @@ import {
   toolGroupAction,
   workEntryViewedImageDimensions,
   type ViewedImageAsset,
+  type WorkGroupImage,
 } from "@supaterm/client-runtime/work-log/presentation";
 import { supatermToolResultIndicatesFailure } from "@supaterm/client-runtime/supatermToolSummary";
 import {
@@ -369,29 +372,43 @@ export const SimpleWorkEntryRow = memo(function SimpleWorkEntryRow(props: WorkEn
   return props.headless ? <WorkLogList>{link}</WorkLogList> : link;
 });
 
+function VisibleToolThumbnail({ children }: { children: React.ReactNode }) {
+  const [visible, setVisible] = useState(false);
+  return visible ? (
+    children
+  ) : (
+    <span
+      className="size-6 shrink-0 rounded-sm bg-muted/60"
+      ref={(node) => {
+        if (!node) return;
+        return observeIntersection(node, (entry) => {
+          if (entry.isIntersecting) setVisible(true);
+        });
+      }}
+    />
+  );
+}
+
 export function ViewedImageThumbnails({
-  paths,
+  images,
   pendingPaths,
   live,
 }: {
-  paths: readonly string[];
+  images: readonly WorkGroupImage[];
   pendingPaths?: readonly string[] | undefined;
   live?: boolean;
 }) {
   const { threadRef, workspaceRoot, onImageExpand } = use(TimelineRowCtx);
+  const viewed = useWorkGroupImages(images);
   const gt = useGT();
   if (!threadRef) return null;
   return (
     <div className="ms-auto flex max-w-[min(45%,11rem)] shrink-0 flex-row-reverse overflow-x-auto [scrollbar-width:none]">
-      <div className="flex shrink-0 gap-1 py-0.5" data-image-gallery>
-        {paths.map((path) => {
-          const image = resolveViewedImageAsset(path, {
-            threadId: threadRef.threadId,
-            workspaceRoot,
-          });
-          return image ? (
+      <div className="flex shrink-0 gap-1 py-0.5">
+        {viewed.map(({ key, asset: image }) => {
+          const thumbnail = (
             <ChatMarkdownAssetImage
-              key={path}
+              key={key}
               environmentId={threadRef.environmentId}
               resource={image.resource}
               alt={image.alt}
@@ -404,9 +421,16 @@ export function ViewedImageThumbnails({
                 live &&
                   "motion-safe:transition-[opacity,scale] motion-safe:duration-200 motion-safe:ease-out motion-safe:starting:scale-90 motion-safe:starting:opacity-0",
               )}
-              onImageExpand={onImageExpand}
+              onImageExpand={(preview) =>
+                onImageExpand(workGroupImageGallery(viewed, key, preview))
+              }
             />
-          ) : null;
+          );
+          return image.resource._tag === "tool-output-image" ? (
+            <VisibleToolThumbnail key={key}>{thumbnail}</VisibleToolThumbnail>
+          ) : (
+            thumbnail
+          );
         })}
         {pendingPaths?.map((path) => (
           <span
@@ -1010,11 +1034,10 @@ function WorkEntryLogDetails({
   const ctx = use(TimelineRowCtx);
   const groupViewedImages = use(WorkGroupViewCtx)?.viewedImages;
   // Images in this entry's expanded body page through the group's viewed images, like its strip.
-  const expandImage =
-    viewedImage && groupViewedImages
-      ? (preview: ExpandedImagePreview) =>
-          ctx.onImageExpand(workGroupImageGallery(groupViewedImages, viewedImagePath, preview))
-      : ctx.onImageExpand;
+  const expandImage = groupViewedImages?.length
+    ? (preview: ExpandedImagePreview) =>
+        ctx.onImageExpand(workGroupImageGallery(groupViewedImages, viewedImagePath, preview))
+    : ctx.onImageExpand;
   const isReasoning = workEntry.itemType === "reasoning";
   const expandedBody =
     isReasoning || (plainOutput === undefined && workEntry.projectedItem !== undefined)

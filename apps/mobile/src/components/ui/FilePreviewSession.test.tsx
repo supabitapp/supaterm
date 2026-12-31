@@ -3,7 +3,7 @@ import { createRoot } from "react-dom/client";
 import { expect, it, vi } from "vite-plus/test";
 import { SOURCE_CONTROL_MEDIA_ASSET } from "@supaterm/contracts/assets";
 import { AuthFilesystemReadScope } from "@supaterm/contracts/auth";
-import { EnvironmentId, ThreadId } from "@supaterm/contracts/baseSchemas";
+import { EnvironmentId, ThreadId, TurnItemId } from "@supaterm/contracts/baseSchemas";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import type { downloadAttachmentForPreview } from "../../lib/attachmentDownload";
 import type { downloadAndShareAttachment } from "../../lib/attachmentDownload";
@@ -121,6 +121,7 @@ vi.mock("react-native-safe-area-context", () => ({ useSafeAreaInsets: () => ({ t
 vi.mock("react-native-image-viewing", () => ({
   default: function ImageViewing(props: {
     images: readonly { uri?: string }[];
+    keyExtractor: (item: unknown, index: number) => string;
     imageIndex: number;
     HeaderComponent?: ComponentType<{ imageIndex: number }>;
     FooterComponent?: ComponentType<{ imageIndex: number; onSelectImage: (index: number) => void }>;
@@ -138,8 +139,12 @@ vi.mock("react-native-image-viewing", () => ({
       <>
         {Header && <Header imageIndex={index} />}
         {Footer && <Footer imageIndex={index} onSelectImage={setIndex} />}
-        {props.images.map(({ uri }, imageIndex) => (
-          <button key={uri} data-page={imageIndex} onClick={() => setIndex(imageIndex)} />
+        {props.images.map((item, imageIndex) => (
+          <button
+            key={props.keyExtractor(item, imageIndex)}
+            data-page={imageIndex}
+            onClick={() => setIndex(imageIndex)}
+          />
         ))}
       </>
     );
@@ -270,6 +275,37 @@ it.each([
     });
   },
 );
+
+it("opens a long tool gallery on the tapped image before resolving distant pages", async () => {
+  const images = Array.from({ length: 40 }, (_, index) => ({
+    kind: "image" as const,
+    environmentId,
+    name: `Preview ${index}`,
+    resource: {
+      _tag: "tool-output-image" as const,
+      threadId: ThreadId.make("thread"),
+      itemId: TurnItemId.make(`item-${index}`),
+      index: 0,
+    },
+  }));
+  const slow = Promise.withResolvers<string>();
+  harness.refreshAssetUrl
+    .mockClear()
+    .mockImplementation(async (_id, resource) =>
+      Object.is(resource, images[32]!.resource)
+        ? "https://signed.test/current.png"
+        : slow.promise.then(
+            (url) => url + images.findIndex((image) => Object.is(image.resource, resource)),
+          ),
+    );
+  await using preview = await openGallery(images[32]!, images, false);
+  expect(harness.refreshAssetUrl.mock.calls[0]?.[1]).toBe(images[32]!.resource);
+  expect(harness.refreshAssetUrl.mock.calls.length).toBeLessThanOrEqual(4);
+  expect(harness.previews.at(-1)).toMatchObject({ selectedIndex: 32 });
+  expect(preview.container.querySelector('[data-page="32"]')).not.toBeNull();
+  await act(async () => slow.resolve("https://signed.test/other.png"));
+  expect(harness.mounts).toBe(1);
+});
 
 it("jumps between Android thumbnails without reopening the modal and follows swipes", async () => {
   const images = ["a", "b", "c"].map((name) => ({

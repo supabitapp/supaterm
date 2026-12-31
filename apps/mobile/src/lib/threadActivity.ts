@@ -72,7 +72,8 @@ import {
   summarizeToolGroup,
   toolGroupSummaryKind,
   latestRunningWork,
-  workEntriesViewedImagePaths,
+  workEntriesViewedImages,
+  type WorkGroupImage,
   workGroupImages,
   type ToolGroupSummaryKind,
   type WorkLogPresentationEntry,
@@ -278,6 +279,7 @@ type ThreadFeedEntryContent =
   | Extract<RawThreadFeedEntry, { type: "message" | "html-render" | "sent-message" | "mcp-app" }>
   | {
       readonly type: "activity-group";
+      readonly galleryImages?: readonly WorkGroupImage[];
       readonly agentToggle?: {
         readonly groupId: string;
         readonly count: number;
@@ -292,7 +294,7 @@ type ThreadFeedEntryContent =
   | {
       readonly type: "work-toggle";
       readonly pendingImagePaths?: readonly string[];
-      readonly viewedImagePaths?: readonly string[];
+      readonly viewedImages?: readonly WorkGroupImage[];
       readonly id: string;
       readonly createdAt: string;
       readonly runId: RunId | null;
@@ -315,7 +317,7 @@ type ThreadFeedEntryContent =
     }
   | {
       readonly type: "run-fold";
-      readonly viewedImagePaths?: readonly string[];
+      readonly viewedImages?: readonly WorkGroupImage[];
       readonly deferredWorkItemIds?: ReadonlyArray<string>;
       readonly workingSince?: string;
       readonly agents?: { readonly active: number; readonly total: number };
@@ -1420,7 +1422,7 @@ export function threadFeedActivityIsVisible(
 }
 
 interface ThreadFeedRunFold {
-  readonly viewedImagePaths?: readonly string[];
+  readonly viewedImages?: readonly WorkGroupImage[];
   readonly deferredWorkItemIds?: ReadonlyArray<string>;
   readonly runId: RunId;
   readonly createdAt: string;
@@ -1981,7 +1983,7 @@ function deriveThreadFeedRunFolds(
             )
           : [],
       );
-      const viewedImagePaths = workEntriesViewedImagePaths(
+      const viewedImages = workEntriesViewedImages(
         segment.entries.flatMap((entry) =>
           entry.type === "activity-group" && hiddenEntryIds.has(entry.id)
             ? entry.activities.map((activity) => activity.workEntry)
@@ -1989,7 +1991,7 @@ function deriveThreadFeedRunFolds(
         ),
       );
       foldsByAnchorId.set(firstHiddenEntry.id, {
-        viewedImagePaths,
+        viewedImages,
         ...(deferredWorkItemIds.length > 0 ? { deferredWorkItemIds } : {}),
         runId: segment.runId,
         createdAt: firstHiddenEntry.createdAt,
@@ -2770,12 +2772,12 @@ export function deriveThreadFeedPresentation(
       const historyEndOrdinal = expanded
         ? feedEntryHistoryEndOrdinal(entry)
         : fold.historyEndOrdinal;
-      const viewedImagePaths = expanded ? undefined : fold.viewedImagePaths;
+      const viewedImages = expanded ? undefined : fold.viewedImages;
       let row = runFoldRowsCache.get(entry);
       if (
         !row ||
-        row.viewedImagePaths?.length !== viewedImagePaths?.length ||
-        row.viewedImagePaths?.some((path, index) => path !== viewedImagePaths?.[index]) ||
+        row.viewedImages?.length !== viewedImages?.length ||
+        row.viewedImages?.some((path, index) => path !== viewedImages?.[index]) ||
         row.runId !== fold.runId ||
         row.createdAt !== fold.createdAt ||
         row.historyEndOrdinal !== historyEndOrdinal ||
@@ -2788,7 +2790,7 @@ export function deriveThreadFeedPresentation(
         row = {
           type: "run-fold",
           id: `run-fold:${fold.runId}`,
-          ...(viewedImagePaths && { viewedImagePaths }),
+          ...(viewedImages && { viewedImages }),
           ...(fold.deferredWorkItemIds ? { deferredWorkItemIds: fold.deferredWorkItemIds } : {}),
           createdAt: fold.createdAt,
           historyEndOrdinal,
@@ -3288,7 +3290,7 @@ function appendToolGroupRows(
   const shimmer = activeTail && (active || latestActivity.status === "success");
   const singleActivity = activities.length === 1 ? latestActivity : null;
   const workEntries = activities.map((activity) => activity.workEntry);
-  const { viewedImagePaths, pendingImagePaths } = workGroupImages(workEntries);
+  const { viewedImages, pendingImagePaths } = workGroupImages(workEntries);
   const groupSummary = summarizeToolGroup(workEntries, resolve, locale);
   let thought = "";
   let streamingThoughtItemId: TurnItemId | undefined;
@@ -3329,7 +3331,7 @@ function appendToolGroupRows(
   const id = shimmer ? LIVE_ACTIVITY_ROW_ID : `${live ? "work-live" : "work-toggle"}:${groupId}`;
 
   if (
-    !viewedImagePaths.length &&
+    !viewedImages.length &&
     !pendingImagePaths.length &&
     singleActivity !== null &&
     singleActivity.workEntry.itemType !== "reasoning"
@@ -3371,7 +3373,7 @@ function appendToolGroupRows(
     : undefined;
   result.push({
     type: "work-toggle",
-    viewedImagePaths,
+    viewedImages,
     pendingImagePaths,
     id,
     historyEndOrdinal: activities.at(-1)?.projectedItem.item.ordinal,
@@ -3402,6 +3404,7 @@ function appendToolGroupRows(
   result.push({
     type: "activity-group",
     id: `work-details:${groupId}`,
+    galleryImages: viewedImages,
     createdAt: activities[0]!.createdAt,
     runId: activities[0]!.runId,
     activities: activities.map((activity) =>
