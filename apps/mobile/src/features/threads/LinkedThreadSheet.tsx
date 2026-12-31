@@ -1,3 +1,4 @@
+import { composerPreviewText } from "@supaterm/shared/composerPreview";
 import { resolveUserMessagePresentation } from "@supaterm/client-runtime/user-message";
 import {
   StackActions,
@@ -187,7 +188,7 @@ function LinkedThreadEntry(props: {
   return entry.message.role === "user" ? (
     <View className="max-w-[88%] self-end rounded-2xl bg-user-bubble px-3.5 py-2.5">
       <Text selectable className="text-sm text-user-bubble-foreground">
-        {text}
+        {composerPreviewText(text)}
       </Text>
     </View>
   ) : (

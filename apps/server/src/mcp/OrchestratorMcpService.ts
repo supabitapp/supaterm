@@ -1,3 +1,4 @@
+import { composerSummary } from "@supaterm/shared/composerPreview";
 import { graphemePrefix } from "@supaterm/shared/graphemes";
 
 import {
@@ -227,7 +228,7 @@ const THREAD_PULL_REQUEST_PREVIEW_LIMIT = 5;
 const THREAD_RESULT_MAX_BYTES = 30_000;
 
 function promptTitle(prompt: string): string {
-  return graphemePrefix(firstLineTitle(prompt) ?? "", 80);
+  return graphemePrefix(composerSummary(prompt), 80);
 }
 
 interface ResolvedTarget {
@@ -1167,12 +1168,7 @@ function threadTitle(input: {
   readonly title: string | undefined;
   readonly index: number;
 }): string {
-  const detail =
-    firstLineTitle(input.title) ||
-    input.prompt
-      ?.trim()
-      .split(/[\r\n\u2028\u2029]/, 1)[0]
-      ?.trim();
+  const detail = firstLineTitle(input.title) || composerSummary(input.prompt ?? "");
   if (!detail) return placeholderThreadTitle(input.parentTitle, input.index);
   return detail.length <= 80 ? detail : `${graphemePrefix(detail, 77)}...`;
 }

@@ -4,7 +4,7 @@ import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
 import { CircleAlertIcon, Clock3Icon, PencilIcon, RotateCwIcon, XIcon } from "@supaterm/icons";
 import { type ReactNode, type Ref, useImperativeHandle, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
-import { replaceComposerContextReferences } from "@supaterm/shared/composerContextReferences";
+import { queuedMessagePreview } from "@supaterm/client-runtime/user-message";
 import { settlePromise, squashAtomCommandFailure } from "@supaterm/client-runtime/state/runtime";
 
 import { deliveryNotice, SLOW_MESSAGE_DELAY_MS } from "@supaterm/client-runtime/thread-outbox";
@@ -185,10 +185,7 @@ export function ThreadOutboxControl({
                         ? gt`Voice message · ${{
                             duration: formatVoiceDuration(entry.payload.voice.durationMs),
                           }}`
-                        : replaceComposerContextReferences(
-                            entry.payload.input.message.text,
-                            (reference) => reference.label,
-                          ) || gt`Attachment`
+                        : queuedMessagePreview(entry.payload.input.message.text) || gt`Attachment`
                     }
                   />
                   {attachmentNames ? (

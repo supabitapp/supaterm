@@ -552,7 +552,7 @@ function SubagentTimelineLink(props: {
   const progress = (agent?.progress ?? props.progress)?.trim();
   const settled = SETTLED_SUBAGENT_STATUSES.has(status ?? liveStatus);
   const rawDetail = settled ? result || progress : progress || result;
-  const detail = subagentCardDetail(rawDetail || props.background?.prompt.slice(0, 500));
+  const detail = subagentCardDetail(rawDetail, props.background?.prompt);
   const failed = status === "failed";
   const timing = {
     status: liveStatus,

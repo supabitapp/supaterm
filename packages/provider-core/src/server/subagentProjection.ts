@@ -1,3 +1,4 @@
+import { composerPreviewText } from "@supaterm/shared/composerPreview";
 import { graphemePrefix } from "@supaterm/shared/graphemes";
 
 import type {
@@ -43,7 +44,7 @@ export function subagentThreadTitle(input: {
   readonly prompt: string;
   readonly ordinal: number;
 }): string {
-  const detail = trimmed(input.title) ?? trimmed(input.prompt);
+  const detail = trimmed(input.title) ?? trimmed(composerPreviewText(input.prompt, "label"));
   if (detail === undefined) {
     return `${input.parentTitle} subagent ${input.ordinal}`;
   }

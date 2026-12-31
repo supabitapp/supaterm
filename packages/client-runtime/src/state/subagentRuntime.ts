@@ -10,6 +10,7 @@ import {
   isOrchestrationV2WorkActive,
   isProviderNativeSubagentThread,
 } from "@supaterm/contracts/orchestrationV2";
+import { composerPreviewText } from "@supaterm/shared/composerPreview";
 import { graphemeCutIndex } from "@supaterm/shared/String";
 import { mSource, msg, plural, part } from "gt-i18n";
 import type { M } from "gt-i18n";
@@ -235,7 +236,7 @@ function workflowMembersToRuntime(
       status,
       activationCount: agent.attempt ?? 1,
       usage: workflowUsage(agent),
-      progress: agent.prompt ?? null,
+      progress: agent.prompt == null ? null : composerPreviewText(agent.prompt, "label"),
       result: failed ? null : (agent.result ?? null),
       error: failed ? (agent.result ?? null) : null,
       parentAgentId: coordinator.id,
@@ -255,7 +256,8 @@ function workflowMembersToRuntime(
   });
 }
 
-export function promptTitle(prompt: string): string {
+export function promptTitle(text: string): string {
+  const prompt = composerPreviewText(text, "label");
   if (prompt.length <= 80) return prompt;
   // The limit counts UTF-16 units, so find the last code point that fits.
   const characters = Array.from(prompt.slice(0, 79));

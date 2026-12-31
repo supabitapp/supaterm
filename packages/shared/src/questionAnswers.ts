@@ -1,6 +1,7 @@
 import type { OrchestrationV2UserInputQuestion } from "@supaterm/contracts/orchestrationV2";
 import type { UserInputAttachmentAnswerPayload } from "@supaterm/contracts/providerPolicy";
 import { composerContextProviderTextForDisplay } from "./composerContextReferences.ts";
+import { composerPreviewText } from "./composerPreview.ts";
 
 function record(value: unknown): Record<string, unknown> | undefined {
   return value !== null && typeof value === "object" && !Array.isArray(value)
@@ -18,7 +19,9 @@ export function getQuestionAnswerText(
     // Options with an explicit value were submitted as that value, not their label.
     const option = question?.options.find((candidate) => candidate.value === value);
     // Answers holding context chips are stored in provider form.
-    return option ? option.label : composerContextProviderTextForDisplay(value);
+    return option
+      ? option.label
+      : composerPreviewText(composerContextProviderTextForDisplay(value));
   }
   if (Array.isArray(value)) {
     return value

@@ -11,18 +11,16 @@ import {
   QUEUED_MESSAGE_ALREADY_NEXT,
   queuedRunMoves,
 } from "@supaterm/client-runtime/state/thread-workflows";
-import { assistantCitationsToPlainText } from "@supaterm/shared/assistantCitations";
+import { composerSummary } from "@supaterm/shared/composerPreview";
 import { isSlashCommand } from "@supaterm/shared/composerTrigger";
-import {
-  isAttachmentOnlyBootstrapPrompt,
-  replaceComposerContextReferences,
-} from "@supaterm/shared/composerContextReferences";
-import { composerFileLinksToPlainText } from "@supaterm/shared/composerMentionTokens";
 import type { EnvironmentId, MessageId, RunId, ThreadId } from "@supaterm/contracts/baseSchemas";
 import type { ChatAttachment as ContractChatAttachment } from "@supaterm/contracts/chatAttachment";
 import type { KeybindingShortcut } from "@supaterm/contracts/keybindings";
 import { parseGoalCommand } from "@supaterm/contracts/orchestrationV2";
-import { resolveUserMessagePresentation } from "@supaterm/client-runtime/user-message";
+import {
+  queuedMessagePreview,
+  resolveUserMessagePresentation,
+} from "@supaterm/client-runtime/user-message";
 import { Link } from "@tanstack/react-router";
 import {
   ArrowUpIcon,
@@ -53,7 +51,6 @@ import { useAtomCommand } from "../../state/use-atom-command";
 import { isImageAttachment, type ChatImageAttachment } from "../../types";
 import { cn } from "~/lib/utils";
 import { InlineConfirmButton } from "../InlineConfirm";
-import { trimMessageText } from "@supaterm/shared/messageText";
 import { formatShortcutKeyParts, formatShortcutLabel } from "../../keybindings";
 import { Button, InlineButton } from "../ui/button";
 import { Kbd, KbdGroup } from "../ui/kbd";
@@ -321,13 +318,7 @@ export function QueuedRunsControl({
           {exits.items.map((item) => {
             const position = actionable.indexOf(item);
             const lastCollapsedRow = visibleItems !== items && item === visibleItems.at(-1);
-            const previewText = isAttachmentOnlyBootstrapPrompt(item.text)
-              ? ""
-              : trimMessageText(
-                  composerFileLinksToPlainText(
-                    replaceComposerContextReferences(item.text, (reference) => reference.label),
-                  ),
-                );
+            const previewText = queuedMessagePreview(item.text);
             const isEditing = item.run.id === props.editingRunId;
             // The server decides on the agent's text, and a goal command can stop the turn.
             const sentText = {
@@ -563,17 +554,13 @@ function QueuedMessage(props: {
   const [expanded, setExpanded] = useState(false);
   const taskTitle = useScheduledTaskTitle(props.environmentId, scheduledTaskId);
   const senderTitle = useThreadTitle(senderRef, props.environmentId) || sender?.title?.trim();
-  const summaryText =
-    attribution === "automation" || attribution === "agent"
-      ? assistantCitationsToPlainText(props.previewText).trim()
-      : "";
   const fold =
     attribution === "automation"
       ? {
           icon: CalendarClockIcon,
           label: gt`Automation`,
           fitLabel: true,
-          summary: taskTitle ?? summaryText.split(/\r?\n/, 1)[0] ?? "",
+          summary: taskTitle ?? composerSummary(props.previewText),
         }
       : attribution === "agent"
         ? {
@@ -582,7 +569,7 @@ function QueuedMessage(props: {
               senderTitle ||
               gt({ context: "fallback name of the agent that sent a message" })`Agent`,
             fitLabel: !senderTitle,
-            summary: summaryText.split(/\r?\n/).find((line) => line.trim()) ?? "",
+            summary: composerSummary(props.previewText),
           }
         : null;
   const bodyVisible = fold === null || expanded;

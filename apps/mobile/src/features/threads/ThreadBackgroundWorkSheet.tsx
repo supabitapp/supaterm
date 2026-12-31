@@ -172,7 +172,7 @@ export function ThreadBackgroundWorkSheet({ route }: StaticScreenProps<Backgroun
                 );
                 const info = agent ? resolveSubagentRowPresentation(agent, !!child, m) : null;
                 const title = agent?.title ? info?.title : item.label;
-                const progress = subagentCardDetail(info?.detail || agent?.prompt.slice(0, 500));
+                const progress = subagentCardDetail(info?.detail, agent?.prompt);
                 const status =
                   request && child
                     ? request.hasPendingApprovals

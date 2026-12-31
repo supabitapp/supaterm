@@ -1,3 +1,4 @@
+import { composerPreviewText } from "@supaterm/shared/composerPreview";
 import { APP_DISPLAY_NAME, WEBSITE_URL } from "~/branding";
 import { useBroadcastModeEnabled } from "~/hooks/useBroadcastMode";
 import { GuestMessageId, type RunId, type RuntimeRequestId } from "@supaterm/contracts/baseSchemas";
@@ -615,7 +616,7 @@ function QueuedMessage({
           }}
           onOpenFile={onFileOpen}
         />
-        {message.text ? <span>{message.text}</span> : null}
+        {message.text ? <span>{composerPreviewText(message.text)}</span> : null}
       </div>
       <div className="me-1 flex items-center gap-2 text-2xs text-muted-foreground">
         {error === null ? (

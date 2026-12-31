@@ -3,6 +3,7 @@ import type {
   OrchestrationV2GetNativeChildWorkResult,
   OrchestrationV2NativeChildWork,
 } from "@supaterm/contracts/orchestrationV2";
+import { assistantCitationsToPlainText } from "@supaterm/shared/assistantCitations";
 import { ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -84,7 +85,7 @@ function NativeChild(props: { readonly child: OrchestrationV2NativeChildWork }) 
         {child.role || gt`Subagent`}
       </Text>
       <Text selectable className="font-sans text-sm text-foreground-secondary">
-        {child.prompt}
+        {assistantCitationsToPlainText(child.prompt)}
       </Text>
       {child.truncated ? (
         <Text className="font-sans text-xs text-foreground-secondary">
