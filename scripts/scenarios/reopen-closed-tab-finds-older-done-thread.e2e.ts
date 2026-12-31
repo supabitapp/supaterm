@@ -37,10 +37,13 @@ test(
       title: "Ancient design notes",
       messages: ["Ancient work"],
     });
-    const newer = [];
-    for (let index = 1; index <= NEWER_DONE; index++) {
-      newer.push(await supaterm.thread({ project, title: `Newer ${index}`, messages: ["first"] }));
-    }
+    const newer = await runPromise(
+      Effect.forEach(
+        Array.from({ length: NEWER_DONE }, (_, index) => `Newer ${index + 1}`),
+        (title) => Effect.promise(() => supaterm.thread({ project, title, messages: ["first"] })),
+        { concurrency: 4 },
+      ),
+    );
     // Done first, so the newer ones push it out of the shell.
     await runPromise(
       markDone(app.baseUrl ?? "", [ancient.threadId, ...newer.map((thread) => thread.threadId)]),
