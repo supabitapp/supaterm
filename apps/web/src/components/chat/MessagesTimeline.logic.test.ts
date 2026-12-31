@@ -1598,7 +1598,7 @@ describe("deriveMessagesTimelineRows", () => {
     ]);
   });
 
-  it("shows images the agent viewed outside their collapsed tool group", () => {
+  it("keeps viewed images on the visible work summary as a turn folds and expands", () => {
     const threadId = ThreadId.make("viewed-images-thread");
     const runId = RunId.make("viewed-images-run");
     const at = (second: number) =>
@@ -1692,18 +1692,15 @@ describe("deriveMessagesTimelineRows", () => {
         turnDiffSummaries: [],
         supportsConversationRollback: false,
       });
-      return rows.flatMap((row, index) =>
-        row.kind === "viewed-images"
-          ? [{ after: rows[index - 1]?.kind, paths: row.images.map(({ path }) => path) }]
-          : [],
+      return rows.flatMap((row) =>
+        row.viewedImagePaths?.length ? [{ on: row.kind, paths: row.viewedImagePaths }] : [],
       );
     };
     const paths = ["/repo/docs/sidebar.png", "/repo/docs/topbar.png"];
 
-    expect(viewedImages(false)).toEqual([{ after: "work-live", paths }]);
-    // A settled turn's fold keeps hiding its work, images included, until it is opened.
-    expect(viewedImages(true)).toEqual([]);
-    expect(viewedImages(true, new Set([runId]))).toEqual([{ after: "work-toggle", paths }]);
+    expect(viewedImages(false)).toEqual([{ on: "work-live", paths }]);
+    expect(viewedImages(true)).toEqual([{ on: "turn-fold", paths }]);
+    expect(viewedImages(true, new Set([runId]))).toEqual([{ on: "work-toggle", paths }]);
   });
 
   it("shows a provider-native subagent's runless tools as live work while it works", () => {

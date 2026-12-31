@@ -50,6 +50,7 @@ const DEFAULT_OUTPUT = NodePath.join(REPO_ROOT, "apps/marketing/src/assets/app-d
 const VIEWPORT = { width: 1440, height: 900 };
 const MAX_HERO_BYTES = 512 * 1024;
 
+const HERO_IMAGES = HERO_THREAD.turns.flatMap((turn) => turn.images ?? []);
 const NOW = Date.now();
 const isoMinutesAgo = (minutes: number) => new Date(NOW - minutes * 60_000).toISOString();
 
@@ -95,6 +96,14 @@ async function createWorkspace(root: string): Promise<Workspace> {
       NodePath.join(REPO_ROOT, project.icon),
       NodePath.join(projectRoot, `favicon${NodePath.extname(project.icon)}`),
     );
+    if (project.title === HERO_THREAD.project) {
+      for (const image of HERO_IMAGES) {
+        await NodeFSP.copyFile(
+          NodePath.join(REPO_ROOT, image),
+          NodePath.join(projectRoot, NodePath.basename(image)),
+        );
+      }
+    }
     git(projectRoot, "add", "-A");
     git(projectRoot, "commit", "-q", "-m", "Initial commit");
     if (project.repository) {
@@ -428,15 +437,31 @@ function seed(db: NodeSqlite.DatabaseSync, workspace: Workspace): void {
       completedAt,
     });
     const workAt = new Date(Date.parse(startedAt) + 2_000).toISOString();
-    for (const [commandIndex, command] of turn.commands.entries()) {
+    const work = [
+      ...turn.commands.map((command) => ({
+        type: "command_execution",
+        input: command,
+        exitCode: 0,
+      })),
+      ...(turn.images ?? []).map((image) => {
+        const path = NodePath.join(workspace.heroWorktree, NodePath.basename(image));
+        return {
+          type: "dynamic_tool",
+          toolName: "Read",
+          viewedImagePath: path,
+          input: { file_path: path },
+        };
+      }),
+    ];
+    for (const [workIndex, item] of work.entries()) {
       insertTurnItem({
         threadId: hero.id,
         runId,
         nodeId,
-        ordinal: ordinal * 1_000_000 + 2 + commandIndex,
+        ordinal: ordinal * 1_000_000 + 2 + workIndex,
         startedAt: workAt,
         completedAt: workAt,
-        item: { type: "command_execution", input: command, exitCode: 0 },
+        item,
       });
     }
     const assistantMessageId = `message:${NodeCrypto.randomUUID()}`;
@@ -817,6 +842,22 @@ async function capture(page: Page, pairingUrl: string): Promise<Buffer> {
   await page.waitForFunction(
     "[...document.images].every((image) => image.complete || image.getBoundingClientRect().top > innerHeight)",
   );
+  for (const image of HERO_IMAGES) {
+    const preview = page.getByRole("button", {
+      name: `Preview ${NodePath.basename(image)}`,
+      exact: true,
+    });
+    const bounds = await preview.boundingBox();
+    if (
+      !bounds ||
+      bounds.y < 0 ||
+      bounds.y + bounds.height > VIEWPORT.height ||
+      bounds.x < 0 ||
+      bounds.x + bounds.width > VIEWPORT.width
+    ) {
+      throw new Error(`Thumbnail outside the hero capture: ${image}`);
+    }
+  }
   return await page.screenshot({ type: "png" });
 }
 

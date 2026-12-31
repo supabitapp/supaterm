@@ -59,7 +59,7 @@ import {
   type PendingApproval,
 } from "../../session-logic";
 import type { Root } from "mdast";
-import { ViewedImagesTimelineRow } from "./TimelineWorkEntryRow";
+import { ViewedImageThumbnails } from "./TimelineWorkEntryRow";
 import {
   escapeAsterisksOutsideMath,
   remarkThoughtPreview,
@@ -2385,20 +2385,12 @@ describe("MessagesTimeline attachments", () => {
           } as never
         }
       >
-        <ViewedImagesTimelineRow
-          row={{
-            kind: "viewed-images",
-            id: "viewed",
-            createdAt: CREATED_AT,
-            images: ["/repo/first.png", "/repo/second.png", "/repo/third.png"].map((path) => ({
-              path,
-              pending: false,
-            })),
-          }}
-        />
+        <ViewedImageThumbnails paths={["/repo/first.png", "/repo/second.png", "/repo/third.png"]} />
       </TimelineRowCtx>,
     );
-    await screen.getByRole("button", { name: "Preview second.png" }).click();
+    const preview = screen.getByRole("button", { name: "Preview second.png" });
+    await expect.element(preview).toHaveStyle({ objectFit: "contain" });
+    await preview.click();
     expect(onImageExpand).toHaveBeenCalledExactlyOnceWith(
       expect.objectContaining({
         index: 1,

@@ -99,8 +99,6 @@ function HighlightedCodeText({
 export type ViewedImageRenderer = (
   path: string,
   storedSize: AssetImageDimensions | undefined,
-  /** Defaults to the feed's content width, which an expanded row spans. */
-  availableWidth?: number,
 ) => ReactNode;
 
 /** Mounted by MotionPresence, so fetched output survives a closing or reversed fade. */

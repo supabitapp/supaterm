@@ -663,10 +663,15 @@ function computeToolGroupAction(entry: WorkLogPresentationEntry): ToolGroupActio
 }
 
 export function workEntryViewedImagePath(entry: WorkLogPresentationEntry): string | null {
-  // The file may not exist until the call runs, and an open row never retries a failed asset URL.
-  return entry.toolLifecycleStatus === "failed" || entry.toolLifecycleStatus === "inProgress"
-    ? null
-    : viewedImagePathOf(entry);
+  return entry.toolLifecycleStatus === "completed" ? imageReadPath(entry) : null;
+}
+
+function imageReadPath(entry: WorkLogPresentationEntry): string | null {
+  return (
+    viewedImagePreviewPath(entry.viewedImagePath) ??
+    (toolGroupAction(entry) === "read" ? viewedImagePreviewPath(entry.detail) : undefined) ??
+    null
+  );
 }
 
 /** The size the image's tool call recorded, used until the asset URL brings the file's own. */
@@ -677,47 +682,26 @@ export function workEntryViewedImageDimensions(
   return item?.type === "dynamic_tool" ? item.viewedImageDimensions : undefined;
 }
 
-function viewedImagePathOf(entry: WorkLogPresentationEntry): string | null {
-  return (
-    viewedImagePreviewPath(entry.viewedImagePath) ??
-    (toolGroupAction(entry) === "read" ? viewedImagePreviewPath(entry.detail) : undefined) ??
-    null
-  );
+export function workGroupImages(entries: ReadonlyArray<WorkLogPresentationEntry>) {
+  const viewed = new Set<string>();
+  const pending = new Set<string>();
+  for (const entry of entries) {
+    if (entry.toolLifecycleStatus === "inProgress") {
+      const path = imageReadPath(entry);
+      if (path && !viewed.has(path)) pending.add(path);
+    } else {
+      const path = workEntryViewedImagePath(entry);
+      if (!path) continue;
+      viewed.add(path);
+      pending.delete(path);
+    }
+  }
+  return { viewedImagePaths: [...viewed], pendingImagePaths: [...pending] };
 }
 
 /** Distinct images the agent opened across a tool group, in viewing order. */
-export function workEntriesViewedImagePaths(
-  entries: ReadonlyArray<WorkLogPresentationEntry>,
-): string[] {
-  return workEntriesViewedImages(entries).flatMap(({ path, pending }) => (pending ? [] : path));
-}
-
-export interface ViewedImage {
-  readonly path: string;
-  /** Only running Reads opened it, so its file may not exist yet; show a placeholder, not a request. */
-  readonly pending: boolean;
-  readonly dimensions?: AssetImageDimensions;
-}
-
-/** {@link workEntriesViewedImagePaths}, plus the images a running Read is opening. */
-export function workEntriesViewedImages(
-  entries: ReadonlyArray<WorkLogPresentationEntry>,
-): ViewedImage[] {
-  const imagesByPath = new Map<string, ViewedImage>();
-  for (const entry of entries) {
-    if (entry.toolLifecycleStatus === "failed") continue;
-    const path = viewedImagePathOf(entry);
-    if (path === null) continue;
-    const pending = entry.toolLifecycleStatus === "inProgress";
-    const earlier = imagesByPath.get(path);
-    const dimensions = workEntryViewedImageDimensions(entry) ?? earlier?.dimensions;
-    imagesByPath.set(path, {
-      path,
-      pending: (earlier?.pending ?? true) && pending,
-      ...(dimensions ? { dimensions } : {}),
-    });
-  }
-  return [...imagesByPath.values()];
+export function workEntriesViewedImagePaths(entries: ReadonlyArray<WorkLogPresentationEntry>) {
+  return workGroupImages(entries).viewedImagePaths;
 }
 
 export interface ViewedImageAsset {

@@ -137,8 +137,6 @@ const workGroupOverflowAllowanceVar = "--work-group-overflow-allowance";
 // Outlasts the collapsible panel's 150ms close.
 const closingWorkEntryRoomMs = 300;
 
-// The thumbnail strip below the group is its own virtualized row, so the gallery an expanded
-// entry opens is built from the same entries rather than from the strip's mounted images.
 function useWorkGroupViewedImages(
   groupedEntries: ReadonlyArray<TimelineWorkEntry>,
 ): ReadonlyArray<WorkGroupViewedImage> {
