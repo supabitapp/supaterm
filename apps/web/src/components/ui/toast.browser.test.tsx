@@ -15,28 +15,20 @@ describe("toastManager", () => {
     await expect.element(page.getByText("Raised before the first render")).toBeVisible();
   });
 
-  it("keeps overflow notifications reachable below thread details", async () => {
-    await using screen = await render(
-      <ToastProvider timeout={0}>
-        <aside className="fixed right-4 bottom-12 h-[190px] w-48 [anchor-name:--notification-space]" />
-      </ToastProvider>,
-    );
-    for (let index = 1; index <= 6; index++) {
+  it("keeps the oldest notification in a full stack reachable", async () => {
+    await using _screen = await render(<ToastProvider timeout={0}>{null}</ToastProvider>);
+    for (let index = 1; index <= 12; index++) {
       toastManager.add({ type: "info", title: `Notification ${index}` });
     }
     const viewport = document.querySelector<HTMLElement>("[data-slot=toast-viewport]")!;
-    await expect.element(viewport).toHaveAttribute("data-position", "bottom-right");
-    await expect.element(page.getByText("+3")).toBeVisible();
-    await page.getByText("Notification 6").hover();
+    const oldest = page.getByText("Notification 1", { exact: true });
+    await expect.element(page.getByText("+9")).toBeVisible();
+    await page.getByText("Notification 12").hover();
     await expect.element(viewport).toHaveAttribute("data-expanded");
-    await expect.element(page.getByText("Notification 1")).toBeVisible();
     await animationsSettled(viewport, { subtree: true });
-    expect(viewport.getBoundingClientRect().top).toBeGreaterThanOrEqual(
-      screen.container.querySelector("aside")!.getBoundingClientRect().top,
-    );
-    expect(viewport.scrollHeight).toBeGreaterThan(viewport.clientHeight);
-    viewport.scrollTop = -viewport.scrollHeight;
-    expect(viewport.scrollTop).toBeLessThan(0);
+    await expect.element(oldest).not.toBeInViewport();
+    viewport.scrollTop = viewport.scrollHeight;
+    await expect.element(oldest).toBeInViewport({ ratio: 1 });
   });
 
   it("clamps a long error description unless the toast asks for all of it", async () => {

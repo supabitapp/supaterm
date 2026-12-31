@@ -57,10 +57,8 @@ test(
       const toastTitle = (title: string) =>
         browser.locator(`[data-slot="toast-title"]:text-is("${title}")`);
       const dismiss = async (title: string) => {
-        await browser
-          .locator(
-            `[data-position]:has(> div > [data-slot="toast-close"]):has([data-slot="toast-title"]:text-is("${title}"))`,
-          )
+        await screen
+          .getByRole("dialog", title, { exact: true })
           .getByRole("button", "Dismiss notification", { exact: true })
           .tap();
         await toastTitle(title).waitFor({ state: "detached" });
