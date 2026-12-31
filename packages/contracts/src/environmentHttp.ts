@@ -72,6 +72,16 @@ import {
   EnvironmentSpeechTranscriptionResult,
 } from "./speech.ts";
 import { PeerLinkClientPairingCredential, PeerLinkClientPairingRequest } from "./peerLink.ts";
+import {
+  FleetChallengeResult,
+  FleetChangesResult,
+  FleetError,
+  FleetJoinRequest,
+  FleetLinkResult,
+  FleetSessionRequest,
+  FleetSessionResult,
+  FleetSyncRequest,
+} from "./fleet.ts";
 import { SecretReference } from "./secretReference.ts";
 import { RelayConnectionInfo, RelayPairingWords, RelayPreparationError } from "./relay.ts";
 import {
@@ -893,6 +903,41 @@ class EnvironmentPeerLinkHttpApi extends HttpApiGroup.make("peerLink").add(
   }),
 ) {}
 
+/**
+ * What Fleet members ask of each other. No session is needed: every request proves a member's key
+ * against a challenge this host signed, or spends an invitation it handed out.
+ */
+export class EnvironmentFleetHttpApi extends HttpApiGroup.make("fleet")
+  .add(HttpApiEndpoint.post("challenge", "/api/fleet/challenge", { success: FleetChallengeResult }))
+  .add(
+    HttpApiEndpoint.post("join", "/api/fleet/join", {
+      payload: FleetJoinRequest,
+      success: FleetChangesResult,
+      error: FleetError,
+    }),
+  )
+  .add(
+    HttpApiEndpoint.post("sync", "/api/fleet/sync", {
+      payload: FleetSyncRequest,
+      success: FleetChangesResult,
+      error: FleetError,
+    }),
+  )
+  .add(
+    HttpApiEndpoint.post("session", "/api/fleet/session", {
+      payload: FleetSessionRequest,
+      success: FleetSessionResult,
+      error: FleetError,
+    }),
+  )
+  .add(
+    HttpApiEndpoint.post("link", "/api/fleet/link", {
+      payload: FleetSyncRequest,
+      success: FleetLinkResult,
+      error: FleetError,
+    }),
+  ) {}
+
 const isRelayPreparationError = Schema.is(RelayPreparationError);
 const isEnvironmentInternalError = Schema.is(EnvironmentInternalError);
 
@@ -951,4 +996,10 @@ export class EnvironmentHttpApi extends HttpApi.make("environment")
   .add(EnvironmentProjectsHttpApi)
   .add(EnvironmentVoiceHttpApi)
   .add(EnvironmentWebhooksHttpApi)
-  .add(EnvironmentPeerLinkHttpApi) {}
+  .add(EnvironmentPeerLinkHttpApi)
+  .add(EnvironmentFleetHttpApi) {}
+
+/** Only the routes Fleet members call on each other. */
+export const FleetHttpApi = HttpApi.make(EnvironmentHttpApi.identifier)
+  .add(EnvironmentFleetHttpApi)
+  .annotateMerge(EnvironmentHttpApi.annotations);

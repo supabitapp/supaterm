@@ -102,6 +102,10 @@ import * as McpHttpServer from "./mcp/McpHttpServer.ts";
 import * as PeerForwarding from "./peer/PeerForwarding.ts";
 import * as PeerClientPairing from "./peer/PeerClientPairing.ts";
 import * as PeerClientPairingHttp from "./peer/http.ts";
+import * as Fleet from "./fleet/Fleet.ts";
+import * as FleetHttp from "./fleet/http.ts";
+import * as FleetPeers from "./fleet/FleetPeers.ts";
+import * as FleetRelay from "./fleet/FleetRelay.ts";
 import * as PeerLinkRequests from "./peer/PeerLinkRequests.ts";
 import * as HandoffGit from "./peer/handoff/HandoffGit.ts";
 import * as HandoffImport from "./peer/handoff/HandoffImport.ts";
@@ -934,6 +938,7 @@ const layerMakeRoutes = Layer.mergeAll(
       Layer.provide(RelayHttp.layer.pipe(Layer.provide(PairingWords.layer))),
       Layer.provide(McpOAuthHttp.layer.pipe(Layer.provide(McpOAuth.layer))),
       Layer.provide(PeerClientPairingHttp.layer.pipe(Layer.provide(PeerClientPairing.layerIssuer))),
+      Layer.provide(FleetHttp.layer),
       Layer.provide(OrchestrationHttp.layer),
       Layer.provide(PullRequestHttp.layer),
       Layer.provide(PreviewHttp.layer.pipe(Layer.provide(ThreadBrowser.layer))),
@@ -981,6 +986,8 @@ const layerMakeRoutes = Layer.mergeAll(
   Layer.effectDiscard(
     ThreadHandoff.ThreadHandoff.pipe(Effect.flatMap((handoff) => handoff.start_())),
   ),
+  // Trades membership with the other Fleet computers and keeps their agent links.
+  Layer.effectDiscard(Fleet.Fleet.pipe(Effect.flatMap((fleet) => fleet.start))),
   // Shares the WebSocket's ProviderMaintenanceRunner, so its updates queue behind manual ones.
   ProviderAutoUpdate.layer,
 ).pipe(
@@ -1017,7 +1024,16 @@ const layerMakeRoutes = Layer.mergeAll(
   Layer.provide(PreviewBrowser.layer),
   // Links to other environments, shared by clients (WebSocket) and agents (/mcp).
   Layer.provide(
-    Layer.mergeAll(PeerForwarding.layer, PeerThreadRelay.layer, PeerClientPairing.layer).pipe(
+    Layer.mergeAll(
+      PeerForwarding.layer,
+      PeerThreadRelay.layer,
+      PeerClientPairing.layer,
+      Fleet.layer.pipe(
+        Layer.provide(FleetPeers.layer.pipe(Layer.provide(layerRelayCompanion))),
+        Layer.provide(FleetRelay.layer),
+        Layer.provide(ManagedPolicy.layer),
+      ),
+    ).pipe(
       Layer.provideMerge(PeerMcpClient.layer),
       Layer.provideMerge(
         PeerLinks.layer.pipe(

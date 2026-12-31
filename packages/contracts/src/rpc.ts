@@ -554,6 +554,16 @@ import {
   SourceControlRepositoryLookupInput,
 } from "./sourceControl.ts";
 import { VcsError } from "./vcs.ts";
+import {
+  FleetCancelInvitationInput,
+  FleetError,
+  FleetInvitation,
+  FleetJoinInput,
+  FleetRemoveInput,
+  FleetSignInInput,
+  FleetSignInResult,
+  FleetView,
+} from "./fleet.ts";
 import { Project, ProjectMutation, ProjectMutationError } from "./project.ts";
 
 export const WS_METHODS = {
@@ -827,6 +837,13 @@ export const WS_METHODS = {
   subscribeRelayStatus: "subscribeRelayStatus",
   prepareRelay: "relay.prepare",
   subscribeResourceTelemetry: "subscribeResourceTelemetry",
+  fleetSubscribe: "fleet.subscribe",
+  fleetInvite: "fleet.invite",
+  fleetCancelInvitation: "fleet.cancelInvitation",
+  fleetJoin: "fleet.join",
+  fleetRemove: "fleet.remove",
+  fleetLeave: "fleet.leave",
+  fleetSignIn: "fleet.signIn",
 } as const;
 
 const WsServerUpsertKeybindingRpc = Rpc.make(WS_METHODS.serverUpsertKeybinding, {
@@ -2805,6 +2822,42 @@ const WsSubscribeAuthAccessRpc = Rpc.make(WS_METHODS.subscribeAuthAccess, {
   stream: true,
 });
 
+const fleetErrors = Schema.Union([FleetError, EnvironmentAuthorizationError]);
+const WsFleetSubscribeRpc = Rpc.make(WS_METHODS.fleetSubscribe, {
+  payload: Schema.Struct({}),
+  success: FleetView,
+  error: EnvironmentAuthorizationError,
+  stream: true,
+});
+const WsFleetInviteRpc = Rpc.make(WS_METHODS.fleetInvite, {
+  payload: Schema.Struct({}),
+  success: FleetInvitation,
+  error: fleetErrors,
+});
+const WsFleetCancelInvitationRpc = Rpc.make(WS_METHODS.fleetCancelInvitation, {
+  payload: FleetCancelInvitationInput,
+  error: fleetErrors,
+});
+const WsFleetJoinRpc = Rpc.make(WS_METHODS.fleetJoin, {
+  payload: FleetJoinInput,
+  success: FleetView,
+  error: fleetErrors,
+});
+const WsFleetRemoveRpc = Rpc.make(WS_METHODS.fleetRemove, {
+  payload: FleetRemoveInput,
+  success: FleetView,
+  error: fleetErrors,
+});
+const WsFleetLeaveRpc = Rpc.make(WS_METHODS.fleetLeave, {
+  payload: Schema.Struct({}),
+  error: fleetErrors,
+});
+const WsFleetSignInRpc = Rpc.make(WS_METHODS.fleetSignIn, {
+  payload: FleetSignInInput,
+  success: FleetSignInResult,
+  error: fleetErrors,
+});
+
 const WsSubscribeRelayStatusRpc = Rpc.make(WS_METHODS.subscribeRelayStatus, {
   payload: Schema.Struct({}),
   success: RelayHostStatus,
@@ -3081,6 +3134,13 @@ export const WsRpcGroup = RpcGroup.make(
   WsSubscribeServerLifecycleRpc,
   WsSubscribeAuthAccessRpc,
   WsSubscribeRelayStatusRpc,
+  WsFleetSubscribeRpc,
+  WsFleetInviteRpc,
+  WsFleetCancelInvitationRpc,
+  WsFleetJoinRpc,
+  WsFleetRemoveRpc,
+  WsFleetLeaveRpc,
+  WsFleetSignInRpc,
   WsPrepareRelayRpc,
   WsSubscribeResourceTelemetryRpc,
   WsOrchestrationV2DispatchCommandRpc,

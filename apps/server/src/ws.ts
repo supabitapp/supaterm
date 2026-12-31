@@ -146,6 +146,7 @@ import * as AgentTools from "./mcp/AgentTools.ts";
 import * as Orchestrator from "./orchestration-v2/Orchestrator.ts";
 import { CanRememberProjectApproval } from "./orchestration-v2/CommandPolicy.ts";
 import * as PeerClientPairing from "./peer/PeerClientPairing.ts";
+import * as Fleet from "./fleet/Fleet.ts";
 import * as PeerLinkRequests from "./peer/PeerLinkRequests.ts";
 import * as PeerLinks from "./peer/PeerLinks.ts";
 import * as ShellSyncGeneration from "./orchestration-v2/ShellSyncGeneration.ts";
@@ -3480,6 +3481,7 @@ export const layerWsRpc = (
         const peerLinkRequests = yield* PeerLinkRequests.PeerLinkRequests;
         const peerThreadRelay = yield* PeerThreadRelay.PeerThreadRelay;
         const peerClientPairing = yield* PeerClientPairing.PeerClientPairing;
+        const fleet = yield* Fleet.Fleet;
         const threadHandoff = yield* ThreadHandoff.ThreadHandoff;
         const startup = yield* ServerRuntimeStartup.ServerRuntimeStartup;
         const workspaceEntries = yield* WorkspaceEntries.WorkspaceEntries;
@@ -4367,6 +4369,14 @@ export const layerWsRpc = (
             peerClientPairing.request(input, currentSession),
           [WS_METHODS.peerLinksPairLink]: (input) =>
             peerClientPairing.requestForLink(input, currentSession),
+          [WS_METHODS.fleetSubscribe]: (_input) =>
+            Stream.concat(Stream.fromEffect(fleet.view), fleet.changes),
+          [WS_METHODS.fleetInvite]: (_input) => fleet.invite,
+          [WS_METHODS.fleetCancelInvitation]: (input) => fleet.cancelInvitation(input.id),
+          [WS_METHODS.fleetJoin]: (input) => fleet.join(input.invitationUrl),
+          [WS_METHODS.fleetRemove]: (input) => fleet.remove(input.key),
+          [WS_METHODS.fleetLeave]: (_input) => fleet.leave,
+          [WS_METHODS.fleetSignIn]: (input) => fleet.signIn(input.key, currentSession),
           [WS_METHODS.peerLinksAnswerRequest]: (input) =>
             Effect.annotateCurrentSpan({ "orchestration_v2.thread_id": input.threadId }).pipe(
               Effect.andThen(peerLinkRequests.answer(input)),
@@ -5125,6 +5135,7 @@ export const layer = Layer.unwrap(
     const peerLinkRequests = yield* PeerLinkRequests.PeerLinkRequests;
     const peerThreadRelay = yield* PeerThreadRelay.PeerThreadRelay;
     const peerClientPairing = yield* PeerClientPairing.PeerClientPairing;
+    const fleet = yield* Fleet.Fleet;
     const threadHandoff = yield* ThreadHandoff.ThreadHandoff;
     const sql = yield* SqlClient.SqlClient;
     return makeWsRoute((connection) =>
@@ -5178,6 +5189,7 @@ export const layer = Layer.unwrap(
               Layer.provide(Layer.succeed(PeerLinkRequests.PeerLinkRequests, peerLinkRequests)),
               Layer.provide(Layer.succeed(PeerThreadRelay.PeerThreadRelay, peerThreadRelay)),
               Layer.provide(Layer.succeed(PeerClientPairing.PeerClientPairing, peerClientPairing)),
+              Layer.provide(Layer.succeed(Fleet.Fleet, fleet)),
               Layer.provide(Layer.succeed(ThreadHandoff.ThreadHandoff, threadHandoff)),
               Layer.provide(SourceControlDiscovery.layer),
             ),

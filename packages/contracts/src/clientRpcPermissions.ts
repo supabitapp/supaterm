@@ -122,6 +122,13 @@ export const CLIENT_GUARDED_RPC_SCOPES = {
   [WS_METHODS.threadHandoffStart]: AuthOrchestrationOperateScope,
   [WS_METHODS.threadHandoffCancel]: AuthOrchestrationOperateScope,
   [WS_METHODS.threadHandoffAdopt]: AuthOrchestrationOperateScope,
+  // A Fleet member controls every Fleet computer, so each of these hands out full access.
+  [WS_METHODS.fleetInvite]: AuthAccessWriteScope,
+  [WS_METHODS.fleetCancelInvitation]: AuthAccessWriteScope,
+  [WS_METHODS.fleetJoin]: AuthAccessWriteScope,
+  [WS_METHODS.fleetRemove]: AuthAccessWriteScope,
+  [WS_METHODS.fleetLeave]: AuthAccessWriteScope,
+  [WS_METHODS.fleetSignIn]: AuthAccessWriteScope,
 } as const;
 export type ClientGuardedRpcTag = keyof typeof CLIENT_GUARDED_RPC_SCOPES;
 

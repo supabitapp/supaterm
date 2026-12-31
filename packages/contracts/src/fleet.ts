@@ -107,3 +107,107 @@ export const FleetState = Schema.Struct({
   removals: Schema.Array(FleetRemoval),
 });
 export type FleetState = typeof FleetState.Type;
+
+export const FleetErrorReason = Schema.Literals([
+  "not_in_fleet",
+  "already_in_fleet",
+  "invitation_invalid",
+  "not_a_member",
+  "unreachable",
+  "relay_unavailable",
+  "incompatible",
+  "forbidden",
+  "storage",
+]);
+export type FleetErrorReason = typeof FleetErrorReason.Type;
+
+export class FleetError extends Schema.TaggedError<FleetError>()(
+  "FleetError",
+  { reason: FleetErrorReason, message: Schema.String, cause: Schema.optionalKey(Schema.Defect()) },
+  { httpApiStatus: 403 },
+) {}
+
+/** Which Fleet this installation belongs to, as its clients see it. */
+export const FleetView = Schema.Struct({
+  self: Schema.NullOr(FleetMemberKey),
+  state: Schema.NullOr(FleetState),
+});
+export type FleetView = typeof FleetView.Type;
+
+export const FleetInvitation = Schema.Struct({
+  id: Schema.String,
+  words: Schema.String,
+  /** The same invitation as a link, for the QR code. */
+  invitationUrl: Schema.String,
+  expiresAt: Schema.DateTimeUtc,
+});
+export type FleetInvitation = typeof FleetInvitation.Type;
+
+export const FleetJoinInput = Schema.Struct({ invitationUrl: Schema.String });
+export const FleetRemoveInput = Schema.Struct({ key: FleetMemberKey });
+export const FleetCancelInvitationInput = Schema.Struct({ id: Schema.String });
+
+/** A session on another Fleet computer, for a client of this one. */
+export const FleetSignInInput = Schema.Struct({ key: FleetMemberKey });
+export const FleetSignInResult = Schema.Struct({
+  key: FleetMemberKey,
+  environmentId: EnvironmentId,
+  label: Schema.String,
+  relayAddress: Schema.String,
+  irohRelayUrls: Schema.optionalKey(IrohRelayUrls),
+  token: Schema.String,
+  expiresAt: Schema.DateTimeUtc,
+});
+export type FleetSignInResult = typeof FleetSignInResult.Type;
+
+export const FleetProof = Schema.Struct({
+  key: FleetMemberKey,
+  challenge: Schema.String,
+  signature: FleetSignature,
+});
+export type FleetProof = typeof FleetProof.Type;
+
+export const FleetChallengeResult = Schema.Struct({ challenge: Schema.String });
+
+export const FleetJoinRequest = Schema.Struct({
+  invitation: Schema.String,
+  member: FleetMember,
+  /** The joining key signing the invitation itself, so only its holder can be added. */
+  signature: FleetSignature,
+});
+export type FleetJoinRequest = typeof FleetJoinRequest.Type;
+
+export const FleetSyncRequest = Schema.Struct({
+  fleetId: FleetId,
+  changes: FleetChanges,
+  proof: FleetProof,
+});
+export type FleetSyncRequest = typeof FleetSyncRequest.Type;
+
+export const FleetSessionRequest = Schema.Struct({
+  ...FleetSyncRequest.fields,
+  /** Who the session is for: the member itself, or a client it signs in for. */
+  label: Schema.String.check(Schema.isMaxLength(200)),
+});
+export type FleetSessionRequest = typeof FleetSessionRequest.Type;
+
+export const FleetChangesResult = Schema.Struct({ changes: FleetChanges });
+export const FleetSessionResult = Schema.Struct({
+  changes: FleetChanges,
+  token: Schema.String,
+  expiresAt: Schema.String,
+});
+export type FleetSessionResult = typeof FleetSessionResult.Type;
+export const FleetLinkResult = Schema.Struct({
+  changes: FleetChanges,
+  token: Schema.String,
+  expiresInSeconds: Schema.Number,
+});
+export type FleetLinkResult = typeof FleetLinkResult.Type;
+
+export const FLEET_PROOF_PURPOSES = {
+  join: "join",
+  sync: "sync",
+  session: "session",
+  link: "link",
+} as const;

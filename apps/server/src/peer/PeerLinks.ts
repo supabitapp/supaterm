@@ -94,6 +94,16 @@ const certificateErrorCode = (error: unknown) => {
   return undefined;
 };
 
+export type PeerLinkTarget = Omit<PeerLinkCreateInput, "pairingCode">;
+export interface PeerLinkToken {
+  readonly access_token: string;
+  readonly expires_in: number;
+}
+type ObtainPeerLinkToken = (
+  origin: string,
+  clientName: string,
+) => Effect.Effect<PeerLinkToken, PeerLinkError>;
+
 /** One making of a link. Linking again makes another, with its own session on the peer. */
 export type PeerLinkGeneration = Pick<PeerLink, "environmentId" | "linkedAt">;
 
@@ -129,6 +139,11 @@ export class PeerLinks extends Context.Service<
     readonly link: (input: PeerLinkCreateInput) => Effect.Effect<PeerLink, PeerLinkError>;
     readonly linkUnlessLinked: (
       input: PeerLinkCreateInput,
+    ) => Effect.Effect<{ readonly link: PeerLink; readonly alreadyLinked: boolean }, PeerLinkError>;
+    /** Links unless already linked, with a session the caller obtains at the peer's checked origin. */
+    readonly linkThrough: (
+      input: PeerLinkTarget,
+      signIn: (origin: string) => Effect.Effect<PeerLinkToken, PeerLinkError>,
     ) => Effect.Effect<{ readonly link: PeerLink; readonly alreadyLinked: boolean }, PeerLinkError>;
     readonly list: Effect.Effect<ReadonlyArray<PeerLinkSummary>, PeerLinkError>;
     /** Emits after a link is made or forgotten through this server. */
@@ -590,6 +605,11 @@ const make = Effect.gen(function* () {
       ),
   );
 
+  const withCode =
+    (input: PeerLinkCreateInput): ObtainPeerLinkToken =>
+    (origin, clientName) =>
+      signIn(origin, input, clientName);
+
   /**
    * The addresses that answer as `environmentId`, in the order given, with
    * what the first one answered. Addresses this environment would not send
@@ -659,9 +679,10 @@ const make = Effect.gen(function* () {
   const changes = yield* PubSub.sliding<void>(1);
   const linkGates = yield* RcMap.make({ lookup: (_id: EnvironmentId) => Semaphore.make(1) });
   const saveLink = Effect.fn("PeerLinks.saveLink")(function* (
-    input: PeerLinkCreateInput,
+    input: PeerLinkTarget,
     { primary, peer, origins }: Effect.Success<ReturnType<typeof answeringAt>>,
     keepLinked: boolean,
+    obtain: ObtainPeerLinkToken,
   ) {
     const row = yield* readRow(peer.environmentId);
     const stored = Option.isSome(row) ? yield* toLink(row.value) : undefined;
@@ -693,9 +714,8 @@ const make = Effect.gen(function* () {
         message: `${peer.label} runs a Supaterm version that cannot keep a linked agent's limits. Update it, then link again.`,
       });
     }
-    const issued = yield* signIn(
+    const issued = yield* obtain(
       yield* reach(primary, input.irohRelayUrls),
-      input,
       `${LINK_CLIENT_NAME_PREFIX}${self.label}`,
     );
     const irohRelayUrls = origins.some(isRelayAddress) ? input.irohRelayUrls : undefined;
@@ -772,9 +792,10 @@ const make = Effect.gen(function* () {
   });
 
   const linkAt = Effect.fn("PeerLinks.linkAt")(function* (
-    input: PeerLinkCreateInput,
+    input: PeerLinkTarget,
     urls: ReadonlyArray<string>,
     keepLinked: boolean,
+    obtain: ObtainPeerLinkToken,
   ) {
     // The user picked a machine: link through the addresses that answer as
     // it, so one that now answers as another never receives the pairing code.
@@ -788,12 +809,13 @@ const make = Effect.gen(function* () {
             input.irohRelayUrls,
           );
     const gate = yield* RcMap.get(linkGates, target.peer.environmentId);
-    return yield* gate.withPermits(1)(saveLink(input, target, keepLinked));
+    return yield* gate.withPermits(1)(saveLink(input, target, keepLinked, obtain));
   }, Effect.scoped);
 
   const linkWith = Effect.fn("PeerLinks.linkWith")(function* (
-    input: PeerLinkCreateInput,
+    input: PeerLinkTarget,
     keepLinked: boolean,
+    obtain: ObtainPeerLinkToken,
   ) {
     if (disabled !== undefined) {
       return yield* new PeerLinkError({ reason: "disabled", message: disabled });
@@ -806,7 +828,7 @@ const make = Effect.gen(function* () {
       return yield* relayRefused;
     }
     // A tunnel opened for an address that never became a link has no one to close it.
-    return yield* linkAt(input, urls, keepLinked).pipe(
+    return yield* linkAt(input, urls, keepLinked, obtain).pipe(
       Effect.ensuring(releaseUnlinked(urls.flatMap((url) => relayAddressOf(url) ?? []))),
     );
   });
@@ -1085,9 +1107,16 @@ const make = Effect.gen(function* () {
     setAutomaticMoves,
     disabled,
     link: Effect.fn("PeerLinks.link")((input) =>
-      linkWith(input, input.createOnly === true).pipe(Effect.map((result) => result.link)),
+      linkWith(input, input.createOnly === true, withCode(input)).pipe(
+        Effect.map((result) => result.link),
+      ),
     ),
-    linkUnlessLinked: Effect.fn("PeerLinks.linkUnlessLinked")((input) => linkWith(input, true)),
+    linkUnlessLinked: Effect.fn("PeerLinks.linkUnlessLinked")((input) =>
+      linkWith(input, true, withCode(input)),
+    ),
+    linkThrough: Effect.fn("PeerLinks.linkThrough")((input, obtain) =>
+      linkWith(input, true, (origin) => obtain(origin)),
+    ),
     list,
     changes: Stream.fromPubSub(changes),
     names,

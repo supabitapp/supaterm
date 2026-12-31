@@ -12,7 +12,10 @@ import {
   type FleetRemoval,
   type FleetState,
 } from "@supaterm/contracts/fleet";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import { type IrohRelayUrls, normalizeIrohRelayUrls } from "@supaterm/contracts/relay";
 import * as Schema from "effect/Schema";
+import { relayAddressOf } from "./relay/protocol.ts";
 import { stableStringify } from "./stableStringify.ts";
 
 const encoder = new TextEncoder();
@@ -284,5 +287,53 @@ export const resolveFleet = (
     heads: order.flatMap((change) => (referenced.has(change.id) ? [] : [change.id])).sort(),
     removedKeys,
     member: (key) => memberByKey.get(key),
+  };
+};
+
+export interface FleetInvitationLink {
+  /** The inviting computer's relay address. */
+  readonly address: string;
+  readonly token: string;
+  readonly environmentId: EnvironmentId;
+  readonly irohRelayUrls?: IrohRelayUrls | undefined;
+}
+
+const INVITATION_PATH = "/fleet";
+
+export const buildFleetInvitationUrl = (link: FleetInvitationLink): string => {
+  const url = new URL(link.address);
+  url.pathname = INVITATION_PATH;
+  const hash = new URLSearchParams([
+    ["invite", link.token],
+    ["env", link.environmentId],
+  ]);
+  for (const relay of link.irohRelayUrls ?? []) hash.append("iroh", relay);
+  url.hash = hash.toString();
+  return url.toString();
+};
+
+/** Null for anything that is not a Fleet invitation to a relay address. */
+export const readFleetInvitationUrl = (value: string): FleetInvitationLink | null => {
+  let url: URL;
+  try {
+    url = new URL(value.trim());
+  } catch {
+    return null;
+  }
+  if (url.pathname !== INVITATION_PATH) return null;
+  const address = relayAddressOf(url.href);
+  if (address === null) return null;
+  const hash = new URLSearchParams(url.hash.slice(1));
+  const token = hash.get("invite") ?? "";
+  const environmentId = hash.get("env") ?? "";
+  if (token === "" || environmentId === "") return null;
+  const relays = hash.getAll("iroh");
+  const irohRelayUrls = relays.length === 0 ? undefined : normalizeIrohRelayUrls(relays);
+  if (irohRelayUrls === null) return null;
+  return {
+    address: `${address}/`,
+    token,
+    environmentId: environmentId as EnvironmentId,
+    ...(irohRelayUrls === undefined ? {} : { irohRelayUrls }),
   };
 };
