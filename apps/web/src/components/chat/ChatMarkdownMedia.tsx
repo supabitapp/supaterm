@@ -237,6 +237,7 @@ const CHAT_MARKDOWN_IMAGE_FRAME_CLASS_NAME = cn(
  * and a different file starts from the slot again.
  */
 export function ChatMarkdownImage(props: {
+  readonly thumbnail?: boolean | undefined;
   readonly src: string | null;
   readonly sourceFailed?: boolean | undefined;
   readonly unavailableDetail?: string | undefined;
@@ -284,6 +285,7 @@ export function ChatMarkdownImage(props: {
     },
   });
 
+  if (props.thumbnail && failed) return null;
   if (settled) {
     return (
       <MediaActions source={props.actionsSource}>
@@ -447,8 +449,6 @@ export function assetMediaActionsSource(input: {
   readonly workspaceRoot?: string | undefined;
   readonly originalUrl?: string | undefined;
   readonly downloadable?: boolean | undefined;
-  /** The file may not exist yet: keep only actions that do not read it. */
-  readonly pending?: boolean | undefined;
 }): MediaActionSource {
   const { environmentId, resource } = input;
   const path =
@@ -467,13 +467,9 @@ export function assetMediaActionsSource(input: {
     kind: input.kind,
     name: input.name,
     src: input.src,
-    ...(input.downloadable === false || input.pending
-      ? {}
-      : { asset: { environmentId, resource } }),
+    ...(input.downloadable === false ? {} : { asset: { environmentId, resource } }),
     ...(reference ? { reference } : {}),
-    ...(relativePath &&
-    !input.pending &&
-    (resource._tag === "media-file" || resource._tag === "workspace-file")
+    ...(relativePath && (resource._tag === "media-file" || resource._tag === "workspace-file")
       ? {
           onOpenFile: () => {
             const target = { environmentId, threadId: resource.threadId };
@@ -490,10 +486,9 @@ export function assetMediaActionsSource(input: {
 }
 
 export const ChatMarkdownAssetImage = memo(function ChatMarkdownAssetImage(props: {
+  readonly thumbnail?: boolean;
   readonly environmentId: EnvironmentId;
   readonly resource: ChatMarkdownAssetResource;
-  /** Hold the loading frame without asking for the file, which may not exist yet. */
-  readonly pending?: boolean | undefined;
   readonly kind?: "image" | "video";
   readonly alt: string;
   readonly copyMarkdown?: string;
@@ -520,7 +515,7 @@ export const ChatMarkdownAssetImage = memo(function ChatMarkdownAssetImage(props
   const workspaceMutationId = props.workspaceMutationId ?? threadWorkspaceMutationId;
   const liveAssetUrl = useAssetUrlState(
     props.environmentId,
-    props.pending ? null : resource,
+    resource,
     workspaceMutationId !== undefined &&
       props.kind !== "video" &&
       (resource._tag === "media-file" ||
@@ -567,7 +562,6 @@ export const ChatMarkdownAssetImage = memo(function ChatMarkdownAssetImage(props
     workspaceRoot: props.workspaceRoot,
     originalUrl: props.originalUrl,
     downloadable: fallbackSrc === undefined,
-    pending: props.pending,
   });
 
   if (props.kind === "video") {
@@ -596,6 +590,7 @@ export const ChatMarkdownAssetImage = memo(function ChatMarkdownAssetImage(props
       unavailableDetail={unavailableDetail}
       alt={props.alt}
       copyMarkdown={props.copyMarkdown}
+      thumbnail={props.thumbnail}
       standalone={props.standalone ?? true}
       className={cn(
         props.framed === false ? undefined : CHAT_MARKDOWN_WORKSPACE_IMAGE_CLASS_NAME,

@@ -30,7 +30,7 @@ import {
   WorkingTimelineRow,
   WorkDisclosure,
 } from "./TimelineWorkGroupRows";
-import { ViewedImagesTimelineRow } from "./TimelineWorkEntryRow";
+import { ViewedImageThumbnails } from "./TimelineWorkEntryRow";
 import { UserMessageRow } from "./TimelineUserMessageRow";
 import {
   AssistantTimelineRow,
@@ -2084,8 +2084,7 @@ const TimelineRowContent = memo(function TimelineRowContent({ row }: { row: Time
                   row.kind === "html-render" ||
                   row.kind === "sent-message" ||
                   row.kind === "created-threads" ||
-                  row.kind === "mcp-app" ||
-                  row.kind === "viewed-images"
+                  row.kind === "mcp-app"
                 ? "pb-2"
                 : "pb-4",
         (row.kind === "message" && row.message.role === "assistant") ||
@@ -2109,7 +2108,14 @@ const TimelineRowContent = memo(function TimelineRowContent({ row }: { row: Time
           />
         </WorkLogGroupContent>
       ) : usesWorkLogBlock ? (
-        <WorkLogBlock continues={row.continuesWorkLog}>
+        <WorkLogBlock
+          continues={row.continuesWorkLog}
+          trailing={
+            row.viewedImagePaths?.length ? (
+              <ViewedImageThumbnails paths={row.viewedImagePaths} live={row.kind === "work-live"} />
+            ) : null
+          }
+        >
           {row.kind === "work" ? (
             <WorkGroupSection
               anchorKey={row.id}
@@ -2135,7 +2141,6 @@ const TimelineRowContent = memo(function TimelineRowContent({ row }: { row: Time
       {row.kind === "assistant-meta" ? <AssistantMetaTimelineRow row={row} /> : null}
       {row.kind === "html-render" ? <HtmlRenderTimelineRow row={row} /> : null}
       {row.kind === "sent-message" ? <SentMessageTimelineRow row={row} /> : null}
-      {row.kind === "viewed-images" ? <ViewedImagesTimelineRow row={row} /> : null}
       {row.kind === "mcp-app" ? <McpAppTimelineRow row={row} /> : null}
       {row.kind === "working" ? <WorkingTimelineRow row={row} /> : null}
       {row.kind === "worktree-setup" ? <WorktreeSetupTimelineRow row={row} /> : null}
@@ -2325,6 +2330,9 @@ function TurnFoldTimelineRow({ row }: { row: Extract<TimelineRow, { kind: "turn-
           timestampFormat={ctx.timestampFormat}
           className="ms-auto"
         />
+        {row.viewedImagePaths?.length ? (
+          <ViewedImageThumbnails paths={row.viewedImagePaths} />
+        ) : null}
       </div>
       {loading ? <WorkHistorySkeleton /> : null}
     </div>
