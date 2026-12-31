@@ -290,7 +290,7 @@ function ThreadMarkdownImageRequest(props: {
     <>
       <Image
         source={{ uri: props.uri, cacheKey: props.cacheKey }}
-        contentFit={props.thumbnail ? "cover" : "contain"}
+        contentFit="contain"
         transition={props.thumbnail === "live" ? 200 : 0}
         cachePolicy="memory-disk"
         accessible={false}

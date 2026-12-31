@@ -398,9 +398,9 @@ export function ViewedImageThumbnails({
               srcFragment={image.srcFragment}
               workspaceRoot={workspaceRoot}
               thumbnail
-              style={{ width: "2.5rem", height: "1.5rem" }}
+              style={{ width: "auto", height: "1.5rem", minWidth: "1.5rem", maxWidth: "4rem" }}
               className={cn(
-                "shrink-0 rounded-sm object-cover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring",
+                "shrink-0 rounded-sm bg-muted/60 object-contain focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring",
                 live &&
                   "motion-safe:transition-[opacity,scale] motion-safe:duration-200 motion-safe:ease-out motion-safe:starting:scale-90 motion-safe:starting:opacity-0",
               )}

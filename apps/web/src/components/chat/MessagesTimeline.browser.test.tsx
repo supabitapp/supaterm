@@ -2388,7 +2388,9 @@ describe("MessagesTimeline attachments", () => {
         <ViewedImageThumbnails paths={["/repo/first.png", "/repo/second.png", "/repo/third.png"]} />
       </TimelineRowCtx>,
     );
-    await screen.getByRole("button", { name: "Preview second.png" }).click();
+    const preview = screen.getByRole("button", { name: "Preview second.png" });
+    await expect.element(preview).toHaveStyle({ objectFit: "contain" });
+    await preview.click();
     expect(onImageExpand).toHaveBeenCalledExactlyOnceWith(
       expect.objectContaining({
         index: 1,
