@@ -99,6 +99,35 @@ Keep app names in the `project` list stable, because projects persist them.
 - `vp run check` is the one static check: format, lint, type errors and the Effect rules in Oxlint's type-aware pass. Pass paths to check part of the workspace. It runs `effect-tsgo vp check`, the Effect build of Oxlint; stock `vp lint` and `vp check` reject the config's `effecttsgo` plugin. On Windows, open the workspace through WSL for VS Code's `.vscode/tsdk/tsgo`.
 - `apps/docs` and `apps/infra` sit outside the pnpm workspace with their own lockfiles. Install one with `pnpm install --ignore-workspace` in its directory. `vp run lint:standalone` lints both without type information.
 
+### CI timings
+
+[Check](../../.github/workflows/ci.yml) and [Web Scenarios](../../.github/workflows/scenarios.yml) run in parallel. Match successful PR runs by head SHA. Measure from the first workflow's creation to the last required check's completion. Include queue and retry delays. Sum job durations for runner time. All times are in minutes and seconds unless marked otherwise.
+
+| Baseline through (UTC) | PR heads | Runnable Linux web files | Median PR |  p90 | Median per 100 files |
+| ---------------------- | -------: | -----------------------: | --------: | ---: | -------------------: |
+| 2026-12-31 13:04:31    |       20 |                      378 |    2:19.5 | 3:07 |                  37s |
+
+Web Scenarios finished last on 18 heads (median 2:19, p90 2:49, median runner time 81:58). Check had a median of 2:00.5 and p90 of 2:15. For p90, use the 18th shortest of 20 times. Linux gained five web cases in a week. Recheck after 30 more (around 2027-02-11 at that rate) or if the 20-head median passes 2:30.
+
+Shard 60 finished last on 13 heads. In [52969708438](https://github.com/supabitapp/supaterm/actions/runs/52969708438), two worksheet timeouts took 68s alongside four other cases. The matrix now runs the two timeouts together, the scheduler alone and the remaining cases on 57 numbered shards. Each extra shard costs about 28s of setup plus 4s of server startup.
+
+| Run                                                                                       | Last shard    | Allocation | Setup | Run (offset) | Cleanup + gate | Wall | Runner time |
+| ----------------------------------------------------------------------------------------- | ------------- | ---------: | ----: | -----------: | -------------: | ---: | ----------: |
+| [Parent](https://github.com/supabitapp/supaterm/actions/runs/52972429982)                 | 41            |        10s |   24s |   98s (+34s) |        3s + 6s | 2:21 |       82:08 |
+| [New shards and waits](https://github.com/supabitapp/supaterm/actions/runs/52974523993)   | Sheets and 38 |         4s |   27s |   83s (+31s) |        2s + 5s | 2:01 |       79:28 |
+| [Repeat](https://github.com/supabitapp/supaterm/actions/runs/52974847510)                 | 51            |        72s |   24s |   35s (+96s) |        1s + 5s | 2:17 |       75:18 |
+| [Parallel history setup](https://github.com/supabitapp/supaterm/actions/runs/52975310455) | Sheets        |         3s |   29s |   82s (+32s) |        2s + 5s | 2:01 |       79:34 |
+
+The branch runs measured Web Scenarios alone. Each ran the parent's 378 files exactly once. The median was 2:01 against a projection of 2:02 to 2:07. On the slower repeat, shard 51 queued for 68s after GitHub created the job.
+
+- The CLI checked for pending input every 15s. Waiting for request events cut the 11 approval and question cases from 302s combined to 152–154s.
+- Starting four independent threads at a time cut history setup and assertions from 24.7–26.2s to 14.8s. Shard 38 finished 6s before the worksheets on the final run. The two real worksheet timeouts and the scheduler tick now set the pace.
+
+Before adding runners, compare per-file times in `Run web scenarios` with setup and check for Rust cache misses. Verify [test discovery](../../scripts/lib/changed-packages.ts) for new packages. Split a package out of Test only when it repeatedly delays the final check.
+
+- If Check starts finishing last on PRs, profile the server tests. In [52969708370](https://github.com/supabitapp/supaterm/actions/runs/52969708370), Changes took 12s, Test Server 1 took 112s (84s testing) and Check took 4s, with 7s for scheduling. Vitest spent 98% of its time in tests.
+- Measure pushes to main separately. The 13 runs with separate architecture jobs among the last 20 successful CI pushes had a median of 4:17 and p90 of 4:21. In [52970087627](https://github.com/supabitapp/supaterm/actions/runs/52970087627), the arm64-v8a rebuild and comparison alone took 225s. Revisit it if main becomes the priority.
+
 ## Desktop artifacts
 
 Unsigned local builds write to `release/`:
