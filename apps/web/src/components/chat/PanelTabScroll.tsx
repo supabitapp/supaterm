@@ -1,5 +1,5 @@
 import { ChevronLeftIcon, ChevronRightIcon } from "@supaterm/icons";
-import { useEffect, useRef, useState, type RefObject } from "react";
+import { useRef, useState, type RefObject } from "react";
 import { T, useGT } from "gt-react";
 import { useOwnerWindow } from "../../lib/ownerWindow";
 import { observeResize } from "../../lib/observeResize";
@@ -10,8 +10,10 @@ const TAB_SCROLL_EDGE_TOLERANCE = 1;
 
 export function PanelTabScroll({
   activeId,
+  tabCount,
   listRef,
 }: {
+  tabCount: number;
   activeId: string | null | undefined;
   listRef?: RefObject<HTMLDivElement | null>;
 }) {
@@ -52,16 +54,6 @@ export function PanelTabScroll({
     });
   };
 
-  // A newly active tab, or tabs that start overflowing, can sit outside the scrolled strip.
-  // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- scrolls the active tab DOM node into view after it changes or the tab strip starts overflowing
-  useEffect(() => {
-    if (!activeId || !tabScrollState.hasOverflow) return;
-    const activeTab = viewportRef.current?.querySelector<HTMLElement>(
-      "[data-active-tab='true'], [aria-selected=true]",
-    );
-    activeTab?.scrollIntoView({ block: "nearest", inline: "nearest" });
-  }, [activeId, tabScrollState.hasOverflow]);
-
   const attach = (controls: HTMLDivElement | null) => {
     if (!controls) return;
     const strip = controls.closest<HTMLElement>("[data-panel-tab-strip], [data-tabset-header]");
@@ -100,13 +92,20 @@ export function PanelTabScroll({
       update();
     };
 
-    const stopObserving = observeResize(
-      [strip, viewport, ...Array.from(viewport.children)],
-      update,
-    );
+    const fit = () => {
+      if (activeId && tabCount > 0 && viewport.scrollWidth > viewport.clientWidth) {
+        viewport.querySelector<HTMLElement>("[data-active-tab='true']")?.scrollIntoView({
+          block: "nearest",
+          inline: "nearest",
+        });
+      }
+      update();
+    };
+    const row = listRef ? viewport.firstElementChild : viewport;
+    const stopObserving = observeResize([strip, viewport, ...Array.from(row?.children ?? [])], fit);
     viewport.addEventListener("scroll", update, { passive: true });
     viewport.addEventListener("wheel", handleWheel, { passive: false });
-    update();
+    fit();
 
     return () => {
       if (listRef) listRef.current = null;
@@ -119,7 +118,6 @@ export function PanelTabScroll({
 
   return (
     <div ref={attach} className="flex shrink-0 empty:hidden">
-      {" "}
       {tabScrollState.hasOverflow ? (
         <div
           className="flex shrink-0 items-center gap-0.5 [-webkit-app-region:no-drag]"

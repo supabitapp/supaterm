@@ -1069,14 +1069,14 @@ function RightPanelTab(
     subagentsTabState === null
       ? title
       : gt`${{ title }}, ${{ state: messages(SUBAGENTS_TAB_STATE_LABELS[subagentsTabState]) }}`;
+  const titleClassName = cn(
+    "max-w-full shrink-0",
+    !props.active &&
+      "max-w-[calc(100%+1.25rem)] group-hover/tab:max-w-full group-focus-within/tab:max-w-full pointer-coarse:max-w-full",
+  );
   const content = (
     <>
-      <PanelTabCloseButton
-        label={gt`Close ${{ title }}`}
-        onClick={() => onClose(surface)}
-        tooltip={gt`Close tab`}
-        shortcut={props.active ? props.closeShortcut : null}
-      >
+      <span className="pointer-events-none relative flex size-3 shrink-0 items-center justify-center">
         <SurfaceIcon
           surface={surface}
           previewUrl={props.previewUrl}
@@ -1092,7 +1092,7 @@ function RightPanelTab(
             aria-hidden
           />
         ) : null}
-      </PanelTabCloseButton>
+      </span>
       {audio === "none" || !audioRuntimeTabId ? null : (
         <SharedTooltipTrigger
           render={
@@ -1152,7 +1152,7 @@ function RightPanelTab(
                 }
               }}
               className={cn(
-                "cursor-pointer flex min-w-0 items-center before:absolute before:inset-0 before:-z-10 before:rounded-md",
+                "cursor-pointer flex min-w-0 flex-auto items-center before:absolute before:inset-0 before:-z-10 before:rounded-md",
                 isPreviewFileSurface(surface) && "italic",
               )}
               aria-pressed={props.tabProps ? undefined : props.active || props.selected}
@@ -1164,10 +1164,10 @@ function RightPanelTab(
               onClick={props.tabProps ? undefined : (event) => onActivate(surface, event.shiftKey)}
             >
               {surface.kind === "file" ? (
-                <MiddleTruncate value={title} showTitle={false} />
+                <MiddleTruncate value={title} showTitle={false} className={titleClassName} />
               ) : (
                 <span
-                  className="truncate"
+                  className={cn("truncate", titleClassName)}
                   dir={
                     surface.kind === "linked-thread" || surface.kind === "device"
                       ? textDirection(title)
@@ -1196,6 +1196,12 @@ function RightPanelTab(
           }
         />
       )}
+      <PanelTabCloseButton
+        label={gt`Close ${{ title }}`}
+        onClick={() => onClose(surface)}
+        tooltip={gt`Close tab`}
+        shortcut={props.active ? props.closeShortcut : null}
+      />
     </>
   );
   return (
@@ -1220,7 +1226,8 @@ function RightPanelTab(
       style={props.tabProps?.style ?? { transform: translation, transition }}
       className={cn(
         props.tabProps?.className,
-        "cursor-pointer group/tab relative isolate flex h-6 max-w-36 shrink-0 items-center gap-0.5 rounded-md pr-2 pl-1.5 text-xs",
+        "cursor-pointer group/tab relative isolate flex h-6 max-w-36 items-center gap-1 rounded-md px-1.5 text-xs",
+        props.active || props.renaming ? "min-w-24" : audio === "none" ? "min-w-16" : "min-w-20",
         props.ownsDesktopTitleBar && "[-webkit-app-region:no-drag]",
         props.active
           ? "bg-accent text-foreground"
@@ -1859,7 +1866,7 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
               >
                 <div
                   className={cn(
-                    "flex h-full w-max min-w-full items-center gap-1 in-data-dragging-selection:overflow-x-clip",
+                    "flex h-full w-full items-center gap-1 in-data-dragging-selection:overflow-x-clip",
                     props.onMoveSurfaces &&
                       props.surfaces.length > 1 &&
                       "in-[[data-right-panel-tab-list]:not([data-drag-region-clipped-no-drag])]:[touch-action:pan-y_pinch-zoom]",
@@ -1878,7 +1885,11 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
                   {renderAdd(true)}
                 </div>
               </ScrollArea>
-              <PanelTabScroll activeId={props.activeSurfaceId} listRef={tabListRef} />
+              <PanelTabScroll
+                activeId={props.activeSurfaceId}
+                tabCount={props.surfaces.length}
+                listRef={tabListRef}
+              />
             </div>
             {props.layoutControls}
             {ownsDesktopTitleBar && !props.layoutControls ? (

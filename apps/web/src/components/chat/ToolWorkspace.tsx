@@ -182,7 +182,7 @@ export function ToolWorkspace({
         onFocusCapture={(event) => activateGroup(event.target)}
         renderTabsetToolbar={(group) => (
           <>
-            <PanelTabScroll activeId={group.selectedId} />
+            <PanelTabScroll activeId={group.selectedId} tabCount={group.tabs.length} />
             {renderAdd(group.id === active)}
             <RightPanelMaximizeControl
               maximized={maximized}
