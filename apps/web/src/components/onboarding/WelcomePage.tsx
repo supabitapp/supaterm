@@ -880,7 +880,7 @@ function AgentsSection({
               open
               environmentId={environmentId}
               environmentLabel={label}
-              showMoreProviders
+              startInRegistry
               onOpenChange={setAddingProvider}
               offerChatGptAccount={false}
               onCreated={(_instanceId, driver) => {
