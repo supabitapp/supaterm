@@ -4,23 +4,35 @@ import { useOrchestrationSkills } from "../../state/useOrchestrationSkills";
 import { serverEnvironment } from "../../state/server";
 import { Button } from "../ui/button";
 import { useSearchableSetting } from "./settingsSearch";
-import { SettingsPageContainer, SettingsRow, SettingsSection } from "./settingsLayout";
+import { SettingsRow } from "./settingsLayout";
 import { useSettingsScope } from "./SettingsScopeContext";
 import { T, useGT } from "gt-react";
 
 function SelectedEnvironmentSkills({
   environments,
+  offline,
 }: {
   environments: readonly OrchestrationSkillsEnvironment[];
+  offline: readonly { readonly label: string }[];
 }) {
   const gt = useGT();
   const skills = useOrchestrationSkills(environments, serverEnvironment);
   const busy = skills.pending !== null;
+  const searchableSetting = useSearchableSetting();
+  const { id, title } = searchableSetting("orchestration-skills");
+  const notices =
+    offline.length > 0
+      ? [
+          ...skills.notices,
+          gt`Skipped: ${{ environments: offline.map((environment) => environment.label).join(", ") }}. Reconnect and install again to include them.`,
+        ]
+      : skills.notices;
   return (
     <SettingsRow
+      id={id}
       title={
         <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-          {gt`Committee and advisor`}
+          {title}
           {skills.pending === "Status" ? (
             <span className="text-xs font-normal text-muted-foreground">{gt`Checking…`}</span>
           ) : !busy && skills.installed ? (
@@ -33,11 +45,11 @@ function SelectedEnvironmentSkills({
       }
       description={gt`Skills that let your agents ask other agents for a second opinion or a plan.`}
       status={
-        skills.notices.length > 0 ? (
+        notices.length > 0 ? (
           <div className="flex items-start gap-1.5 leading-normal" role="status">
             <InfoIcon aria-hidden="true" className="mt-0.5 size-3.5 shrink-0" />
             <div className="max-w-prose space-y-1 text-pretty">
-              {skills.notices.map((notice) => (
+              {notices.map((notice) => (
                 <p key={notice}>{notice}</p>
               ))}
             </div>
@@ -79,40 +91,30 @@ function SelectedEnvironmentSkills({
   );
 }
 
-export function SkillsSettingsPanel() {
+export function CommitteeAndAdvisorRow() {
   const searchableSetting = useSearchableSetting();
   const gt = useGT();
   const { environments, connectedEnvironments } = useSettingsScope();
-  const offline = environments.filter(
-    (environment) =>
-      !connectedEnvironments.some(
-        (connected) => connected.environmentId === environment.environmentId,
-      ),
-  );
+  if (connectedEnvironments.length === 0)
+    return (
+      <SettingsRow
+        {...searchableSetting("orchestration-skills")}
+        description={gt`Connect to an environment to install supaterm-commitee and supaterm-advisor skills.`}
+      />
+    );
   return (
-    <SettingsPageContainer>
-      <SettingsSection {...searchableSetting("orchestration-skills")}>
-        {connectedEnvironments.length === 0 ? (
-          <SettingsRow
-            title={gt`Committee and advisor`}
-            description={gt`Connect to an environment to install supaterm-commitee and supaterm-advisor skills.`}
-          />
-        ) : (
-          <SelectedEnvironmentSkills
-            key={connectedEnvironments
-              .map((environment) => environment.environmentId)
-              .sort()
-              .join(",")}
-            environments={connectedEnvironments}
-          />
-        )}
-        {offline.length > 0 ? (
-          <SettingsRow
-            title={gt`Offline environments`}
-            description={gt`Skipped: ${{ environments: offline.map((environment) => environment.label).join(", ") }}. Reconnect and install again to include them.`}
-          />
-        ) : null}
-      </SettingsSection>
-    </SettingsPageContainer>
+    <SelectedEnvironmentSkills
+      key={connectedEnvironments
+        .map((environment) => environment.environmentId)
+        .sort()
+        .join(",")}
+      environments={connectedEnvironments}
+      offline={environments.filter(
+        (environment) =>
+          !connectedEnvironments.some(
+            (connected) => connected.environmentId === environment.environmentId,
+          ),
+      )}
+    />
   );
 }

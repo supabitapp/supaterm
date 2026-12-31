@@ -43,7 +43,6 @@ export type SettingsPath =
   | "/settings/providers"
   | "/settings/tools"
   | "/settings/threads"
-  | "/settings/skills"
   | "/settings/voice"
   | "/settings/browser"
   | "/settings/devices"
@@ -121,7 +120,6 @@ export const SETTINGS_SECTION_LABELS: Readonly<Record<SettingsPath, string | Msg
   "/settings/providers": msg("Providers"),
   "/settings/threads": msg("Threads"),
   "/settings/tools": msg("Tools"),
-  "/settings/skills": msg("Skills"),
   "/settings/voice": msg("Voice"),
   "/settings/browser": msg("Browser"),
   "/settings/devices": msg("Devices"),
@@ -159,7 +157,6 @@ export const SETTINGS_NAV_GROUPS: ReadonlyArray<{
     paths: [
       "/settings/providers",
       "/settings/tools",
-      "/settings/skills",
       "/settings/threads",
       "/settings/archived",
       "/settings/browser",
@@ -673,6 +670,17 @@ const SETTINGS_ROWS = [
     title: msg("Fold background updates"),
     to: "/settings/labs",
     searchTerms: [msg("beta collapse hide subagent review pull request watch status replies chat")],
+  },
+  {
+    id: "orchestration-skills",
+    title: msg("Committee and advisor"),
+    to: "/settings/labs",
+    searchTerms: [
+      msg("Orchestration skills"),
+      msg(
+        "committee and advisor supaterm commitee install uninstall native skills agents delegation",
+      ),
+    ],
   },
   {
     id: "delete-old-tool-calls",
@@ -1341,16 +1349,6 @@ const SETTINGS_ROWS = [
     providerSettingsOnly: true,
   },
   {
-    id: "orchestration-skills",
-    title: msg("Orchestration skills"),
-    to: "/settings/skills",
-    searchTerms: [
-      msg(
-        "committee and advisor supaterm commitee install uninstall native skills agents delegation",
-      ),
-    ],
-  },
-  {
     id: "mcp-servers",
     requiresAgentMcpServerUpdates: true,
     title: msg("MCP servers"),
@@ -1964,6 +1962,7 @@ const SETTINGS_SUBSECTIONS = {
       "workflow-skipped-runs",
       "background-compaction-beta",
       "keep-running-in-tray",
+      "orchestration-skills",
       "delete-old-tool-calls",
     ],
   },
@@ -2015,7 +2014,6 @@ const SETTINGS_CATEGORY_SCOPES: Readonly<Record<SettingsPath, SettingsSearchScop
   "/settings/providers": null,
   "/settings/threads": null,
   "/settings/tools": null,
-  "/settings/skills": null,
   "/settings/voice": null,
   "/settings/browser": null,
   "/settings/devices": null,
@@ -2033,6 +2031,7 @@ const SETTINGS_CATEGORY_SCOPES: Readonly<Record<SettingsPath, SettingsSearchScop
 const RENAMED_SETTINGS_PATHS: ReadonlyMap<string, SettingsPath> = new Map([
   ["/settings/integrations", "/settings/browser"],
   ["/settings/storage", "/settings/maintenance"],
+  ["/settings/skills", "/settings/labs"],
 ]);
 const SPLIT_SETTINGS_PATHS: ReadonlySet<string> = new Set([
   "/settings/general",

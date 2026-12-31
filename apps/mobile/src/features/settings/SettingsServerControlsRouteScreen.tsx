@@ -6,7 +6,7 @@ import {
   managedCapabilityDenial,
 } from "@supaterm/client-runtime/contract-labels";
 import { firstManagedDenial } from "@supaterm/client-runtime/managed-policy";
-import { OrchestrationSkillsSection } from "./components/OrchestrationSkillsSection";
+import { CommitteeAndAdvisorRow } from "./components/CommitteeAndAdvisorRow";
 import { ThreadBehaviorSettingsRows } from "./ThreadSettingsSections";
 import { AUTO_MARK_DONE_KEYS } from "./autoMarkDoneSettingsSync";
 import { useNavigation } from "@react-navigation/native";
@@ -531,13 +531,6 @@ function ServerSettingsDetail(props: { readonly page: SettingsPage }) {
                   disabled={disabledFor("threadTitleInstructions")}
                   onChange={write}
                 />
-                <OrchestrationSkillsSection
-                  key={selectedTargets
-                    .map((target) => target.environmentId)
-                    .sort()
-                    .join(",")}
-                  environments={selectedTargets}
-                />
                 <ThreadBehaviorSettingsRows
                   targets={displayTargets}
                   projectSelected={projectSelected}
@@ -623,6 +616,14 @@ function ServerSettingsDetail(props: { readonly page: SettingsPage }) {
                         <ListRowSeparator />
                       </>
                     )}
+                    <CommitteeAndAdvisorRow
+                      key={selectedTargets
+                        .map((target) => target.environmentId)
+                        .sort()
+                        .join(",")}
+                      environments={selectedTargets}
+                    />
+                    <ListRowSeparator />
                     {displayTargets.every(
                       (target) =>
                         target.environment.serverConfig.environment.capabilities

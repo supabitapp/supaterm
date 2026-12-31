@@ -157,6 +157,7 @@ const SETTINGS_SEARCH_TERMS = {
     msg("Background compaction"),
     msg("Delete old tool calls"),
     msg("Open on another device"),
+    msg("Committee and advisor"),
     msg({ context: "settings search keyword" })`another device`,
     msg({ context: "settings search keyword" })`share link`,
     msg({ context: "settings search keyword" })`new threads`,
