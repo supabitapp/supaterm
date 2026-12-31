@@ -22,6 +22,7 @@ import {
   type ScopedMobileSettingsTarget,
 } from "./settings-scoped-server";
 import { T, useGT, useMessages } from "gt-react-native";
+import { useFleetToggle } from "../fleet/useFleetToggle";
 
 const AUTO_MARK_DONE_DEFAULT_DAYS = DEFAULT_SERVER_SETTINGS.sidebarAutoMarkDoneAfterDays ?? 7;
 
@@ -154,16 +155,24 @@ export function NewThreadSettingsSection() {
   const preferences = useAtomValue(mobilePreferencesAtom);
   const useLastProject =
     AsyncResult.isSuccess(preferences) && preferences.value.useLastProjectForNewThreads !== false;
+  const fleetToggle = useFleetToggle();
 
   return (
     <>
-      <SettingsSection title={gt`Labs`}>
+      <SettingsSection title={gt`Labs`} problem={fleetToggle.problem ?? undefined} separated>
         <SettingsSwitchRow
           label={gt`Fold background updates`}
           value={
             AsyncResult.isSuccess(preferences) && preferences.value.foldBackgroundUpdates === true
           }
           onValueChange={(value) => void savePreferences({ foldBackgroundUpdates: value })}
+        />
+        <SettingsSwitchRow
+          label={gt`Fleet`}
+          subtitle={gt`Connect all your computers and devices without an account.`}
+          value={fleetToggle.enabled}
+          disabled={fleetToggle.enrolling}
+          onValueChange={(value) => void fleetToggle.setEnabled(value)}
         />
       </SettingsSection>
       <SettingsSection title={gt`New threads`}>
