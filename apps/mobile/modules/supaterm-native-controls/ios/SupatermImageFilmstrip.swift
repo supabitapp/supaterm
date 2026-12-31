@@ -8,6 +8,12 @@ final class SupatermImageFilmstrip: UICollectionView, UICollectionViewDataSource
   private let navigate: (Int) -> Void
   private var current: Int
   private var lastWidth: CGFloat = 0
+  private lazy var registration = UICollectionView.CellRegistration<ThumbnailCell, Int> { [weak self] cell, _, index in
+    guard let self else { return }
+    cell.accessibilityLabel = labels[index]
+    cell.accessibilityValue = "\(index + 1)/\(labels.count)"
+    cell.show(thumbnail(index), file: file(index))
+  }
 
   init(labels: [String], index: Int, thumbnail: @escaping (Int) -> UIImage?,
        file: @escaping (Int) -> URL?, navigate: @escaping (Int) -> Void) {
@@ -24,7 +30,6 @@ final class SupatermImageFilmstrip: UICollectionView, UICollectionViewDataSource
     backgroundColor = .clear
     contentInsetAdjustmentBehavior = .never
     showsHorizontalScrollIndicator = false
-    register(ThumbnailCell.self, forCellWithReuseIdentifier: "thumbnail")
     dataSource = self
     delegate = self
   }
@@ -59,11 +64,7 @@ final class SupatermImageFilmstrip: UICollectionView, UICollectionViewDataSource
   }
 
   func collectionView(_ collectionView: UICollectionView, cellForItemAt path: IndexPath) -> UICollectionViewCell {
-    let cell = dequeueReusableCell(withReuseIdentifier: "thumbnail", for: path) as! ThumbnailCell
-    cell.accessibilityLabel = labels[path.item]
-    cell.accessibilityValue = "\(path.item + 1)/\(labels.count)"
-    cell.show(thumbnail(path.item), file: file(path.item))
-    return cell
+    dequeueConfiguredReusableCell(using: registration, for: path, item: path.item)
   }
 
   func collectionView(_ collectionView: UICollectionView, didSelectItemAt path: IndexPath) {

@@ -42,7 +42,10 @@ final class SupatermNativeImageViewer: NSObject {
     currentIndex = selectedIndex
     let viewer = SupatermImageViewerController(titles: titles, selectedIndex: selectedIndex)
     viewer.sourceView = { [weak self] index in self?.sourceView(index) }
-    viewer.thumbnail = { [weak self] index in self?.placeholders[safe: index] ?? nil }
+    viewer.thumbnail = { [weak self] index in
+      guard let self, placeholders.indices.contains(index) else { return nil }
+      return placeholders[index]
+    }
     viewer.fileForPage = { [weak self] index in self?.file(at: index) }
     viewer.onRetry = { [weak self] index in self?.load(index, retry: true) }
     viewer.onDismissed = { [weak self] in self?.finish() }
