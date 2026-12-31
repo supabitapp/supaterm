@@ -357,7 +357,11 @@ import {
   type RenderReasoning,
   WORK_GROUP_TOGGLE_HEIGHT,
 } from "./thread-work-log";
-import { ViewedImageThumbnails, viewedImageSource } from "./ViewedImageThumbnails";
+import {
+  ViewedImageThumbnails,
+  viewedImageSource,
+  workGroupImageSources,
+} from "./ViewedImageThumbnails";
 import type { ViewedImageRenderer } from "./thread-work-log-detail";
 import { ThreadSubagentGroup } from "./thread-subagent-group";
 import {
@@ -2479,9 +2483,9 @@ function renderFeedEntry(
   const { markdownStyles, iconSubtleColor, userBubbleColor } = props;
   const pendingImagePaths = entry.type === "work-toggle" ? entry.pendingImagePaths : undefined;
   const thumbnails =
-    "viewedImagePaths" in entry && (entry.viewedImagePaths?.length || pendingImagePaths?.length) ? (
+    "viewedImages" in entry && (entry.viewedImages?.length || pendingImagePaths?.length) ? (
       <ViewedImageThumbnails
-        paths={entry.viewedImagePaths ?? []}
+        images={entry.viewedImages ?? []}
         pendingPaths={pendingImagePaths}
         environmentId={props.environmentId}
         threadId={props.threadId}
@@ -5308,7 +5312,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
   // estimatedItemSize tall, and scrolling up through unmeasured content
   // corrects each row's height as it mounts — the feed visibly jumps.
   const getFixedItemSize = (entry: ThreadFeedRow, index: number) => {
-    if ("viewedImagePaths" in entry && entry.viewedImagePaths?.length) return undefined;
+    if ("viewedImages" in entry && entry.viewedImages?.length) return undefined;
     if (entry.type === "work-toggle" && entry.pendingImagePaths?.length) return undefined;
     if (gapSeamsByRow.has(entry.id)) return undefined;
     if (entry.type === "pending-fold") {
@@ -5821,6 +5825,7 @@ function MessageImageGalleryScope(props: {
   children: ReactNode;
 }) {
   const { entry, environmentId, threadId, workspaceRoot, windowsDrivePaths } = props;
+  const gt = useGT();
   const images =
     entry.type === "message"
       ? [
@@ -5832,6 +5837,8 @@ function MessageImageGalleryScope(props: {
           }),
           ...composerImageGallery(entry.pendingMessage?.attachments ?? [], environmentId),
         ]
-      : [];
+      : entry.type === "activity-group"
+        ? workGroupImageSources(entry.galleryImages ?? [], props, gt`Image`)
+        : [];
   return <FilePreviewGallery value={images}>{props.children}</FilePreviewGallery>;
 }

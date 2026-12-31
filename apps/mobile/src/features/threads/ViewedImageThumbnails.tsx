@@ -1,9 +1,14 @@
-import { resolveViewedImageAsset } from "@supaterm/client-runtime/work-log/presentation";
+import {
+  resolveViewedImageAsset,
+  workGroupImageKey,
+  type WorkGroupImage,
+} from "@supaterm/client-runtime/work-log/presentation";
 import type { EnvironmentId, ThreadId } from "@supaterm/contracts/baseSchemas";
 import { viewedImageMarkdownSource } from "@supaterm/shared/markdownLinks";
 import { useRef } from "react";
 import { useGT } from "gt-react-native";
-import { ScrollView, type ScrollViewInstance, View } from "react-native";
+import { View } from "react-native";
+import { LegendList, type LegendListRef } from "@legendapp/list/react-native";
 import { FilePreviewGallery } from "../../components/ui/FilePreviewGallery";
 import type { FilePreviewSource } from "../../components/ui/FilePreviewModal.types";
 import { resolveMarkdownMediaPreview } from "../../lib/markdownMedia";
@@ -37,50 +42,87 @@ export function viewedImageSource(path: string, context: ImageContext) {
   };
 }
 
+export function workGroupImageSources(
+  images: readonly WorkGroupImage[],
+  context: ImageContext,
+  name: string,
+) {
+  return images.flatMap((image, index) => {
+    const source =
+      typeof image === "string"
+        ? viewedImageSource(image, context)
+        : {
+            kind: "image" as const,
+            environmentId: context.environmentId,
+            resource: image,
+            name: `${name} ${index + 1}`,
+          };
+    return source ? [{ ...source, key: workGroupImageKey(image) }] : [];
+  });
+}
+
+const thumbnailWidth = viewedImageThumbnailStyle.width + 6;
+
 export function ViewedImageThumbnails(
   props: ImageContext & {
-    paths: readonly string[];
+    images: readonly WorkGroupImage[];
     pendingPaths?: readonly string[] | undefined;
     animate: boolean;
     onPressPreview: (source: FilePreviewSource) => void;
   },
 ) {
   const gt = useGT();
-  const scroll = useRef<ScrollViewInstance>(null);
-  const images = props.paths.flatMap((path) => {
-    const image = viewedImageSource(path, props);
-    return image ? [image] : [];
-  });
+  const scroll = useRef<LegendListRef>(null);
+  const images = workGroupImageSources(props.images, props, gt`Image`);
+  const items = [...images, ...(props.pendingPaths ?? [])];
+  if (!items.length) return null;
   return (
     <FilePreviewGallery value={images}>
-      <ScrollView
+      {/* oxlint-disable-next-line supaterm/require-registered-list-scroll -- This horizontal strip scrolls independently inside a thread row. */}
+      <LegendList
         horizontal
+        recycleItems={false}
         ref={scroll}
-        style={{ maxWidth: "50%", flexGrow: 0 }}
-        contentContainerStyle={{ alignItems: "center", gap: 6 }}
+        data={items}
+        extraData={{ animate: props.animate, onPressPreview: props.onPressPreview }}
+        style={{
+          maxWidth: "50%",
+          flexGrow: 0,
+          width: items.length * thumbnailWidth,
+          height: viewedImageThumbnailStyle.height,
+        }}
+        initialScrollIndex={{ index: items.length - 1, viewPosition: 1 }}
+        drawDistance={thumbnailWidth * 2}
+        getFixedItemSize={() => thumbnailWidth}
+        keyExtractor={(item) => (typeof item === "string" ? item : item.key)}
         showsHorizontalScrollIndicator={false}
-        onContentSizeChange={() => scroll.current?.scrollToEnd({ animated: false })}
-      >
-        {images.map((image) => (
-          <ThreadMarkdownImage
-            key={image.resource.path + image.srcFragment}
-            {...image}
-            alt={image.name}
-            thumbnail={props.animate ? "live" : "static"}
-            showCaption={false}
-            onPressPreview={props.onPressPreview}
-          />
-        ))}
-        {props.pendingPaths?.map((path) => (
-          <View
-            key={path}
-            accessible
-            accessibilityLabel={gt`Loading image…`}
-            className="bg-md-code-bg"
-            style={viewedImageThumbnailStyle}
-          />
-        ))}
-      </ScrollView>
+        onContentSizeChange={() => void scroll.current?.scrollToEnd({ animated: false })}
+        renderItem={({ item }) => (
+          <View style={{ width: thumbnailWidth, alignItems: "center" }}>
+            {typeof item === "string" ? (
+              <View
+                accessible
+                accessibilityLabel={gt`Loading image…`}
+                className="bg-md-code-bg"
+                style={viewedImageThumbnailStyle}
+              />
+            ) : (
+              <ThreadMarkdownImage
+                environmentId={item.environmentId}
+                resource={item.resource}
+                {...("srcFragment" in item && {
+                  srcFragment: item.srcFragment,
+                  actionsSource: item.actionsSource,
+                })}
+                alt={item.name}
+                thumbnail={props.animate ? "live" : "static"}
+                showCaption={false}
+                onPressPreview={props.onPressPreview}
+              />
+            )}
+          </View>
+        )}
+      />
     </FilePreviewGallery>
   );
 }

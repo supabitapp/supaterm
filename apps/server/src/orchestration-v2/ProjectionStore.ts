@@ -134,7 +134,11 @@ import * as SqlClient from "effect/sql/SqlClient";
 import type * as Statement from "effect/sql/Statement";
 
 import { MCP_APP_OUTPUT_KEY } from "@supaterm/shared/mcpApp";
-import { htmlRenderFromToolItem, sentMessageFromToolItem } from "@supaterm/shared/toolOutput";
+import {
+  htmlRenderFromToolItem,
+  sentMessageFromToolItem,
+  toolOutputImages,
+} from "@supaterm/shared/toolOutput";
 import { normalizeProjectPathForComparison } from "@supaterm/shared/path";
 import { TURN_FOLD_CLASSIFICATION_TEXT_MAX_CHARS } from "@supaterm/shared/turnFoldReplies";
 import { threadHtmlRenderAttachmentIds } from "../attachmentStore.ts";
@@ -3166,8 +3170,8 @@ const INLINE_WORK_OUTPUT = new RegExp(
 const TOOL_NAME_PREFIX = /"toolName":"/i;
 const INLINE_TOOL_NAME = /(?:delegate.task|send.to.user)"/is;
 
-const isInlineWorkOutput = (payloadJson: string) => {
-  if (INLINE_WORK_OUTPUT.test(payloadJson)) return true;
+const isInlineWorkOutput = (payloadJson: string, output: unknown) => {
+  if (toolOutputImages(output).length > 0 || INLINE_WORK_OUTPUT.test(payloadJson)) return true;
   const toolName = TOOL_NAME_PREFIX.exec(payloadJson);
   return (
     toolName !== null &&
@@ -4430,7 +4434,7 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
                 ${event.payload.status},
                 ${updatedAt},
                 ${payload},
-                ${event.payload.type === "dynamic_tool" && isInlineWorkOutput(payloadJson) ? 1 : 0}
+                ${event.payload.type === "dynamic_tool" && isInlineWorkOutput(payloadJson, event.payload.output) ? 1 : 0}
             `;
               const full = sql`
               ON CONFLICT(turn_item_id)
