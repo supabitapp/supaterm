@@ -85,6 +85,9 @@ import { McpAppFullscreenScreen } from "./features/threads/McpAppFullscreenScree
 import { MermaidDiagramScreen } from "./features/diagrams/MermaidDiagramScreen";
 import { ConnectionsRouteScreen } from "./features/connection/ConnectionsRouteScreen";
 import { ConnectionsNewRouteScreen } from "./features/connection/ConnectionsNewRouteScreen";
+import { FleetInviteRouteScreen } from "./features/fleet/FleetInviteRouteScreen";
+import { FleetJoinRouteScreen } from "./features/fleet/FleetJoinRouteScreen";
+import { SettingsFleetRouteScreen } from "./features/fleet/SettingsFleetRouteScreen";
 import { WelcomeRouteScreen } from "./features/welcome/WelcomeRouteScreen";
 import { AddProjectDestinationRoute } from "./features/projects/AddProjectDestinationRoute";
 import {
@@ -209,6 +212,7 @@ const ROUTE_TITLES: Readonly<Record<string, string | Msg>> = {
   SettingsNotifications: msg("Notifications"),
   SettingsEnvironments: msg("Environments"),
   SettingsEnvironmentDetail: msg("Environment"),
+  SettingsFleet: msg("Fleet"),
   SettingsAccess: msg("Sharing & access"),
   SettingsAccessPermissions: msg("Your permissions"),
   SettingsPairingLink: msg("New pairing link"),
@@ -278,6 +282,8 @@ const ROUTE_TITLES: Readonly<Record<string, string | Msg>> = {
   SettingsLegal: msg("Legal"),
   Connections: msg("Environments"),
   ConnectionsNew: msg("Connect an environment"),
+  FleetInvite: msg("Add device"),
+  FleetJoin: msg("Join a Fleet"),
 };
 
 // Thread settings keep the Duo's vertical bar so close, search and filter sit in the rail.
@@ -315,6 +321,11 @@ const SETTINGS_SCREENS = {
   SettingsEnvironmentDetail: createNativeStackScreen({
     screen: SettingsEnvironmentDetailRouteScreen,
     linking: "settings/environments/:environmentId",
+    options: settingsPage(),
+  }),
+  SettingsFleet: createNativeStackScreen({
+    screen: SettingsFleetRouteScreen,
+    linking: "settings/fleet",
     options: settingsPage(),
   }),
   SettingsAccess: createNativeStackScreen({
@@ -1033,6 +1044,14 @@ const RootStackConfig = createWorkspaceStackNavigator({
     ConnectionsNew: createNativeStackScreen({
       screen: ConnectionsNewRouteScreen,
       linking: "connections/new",
+      options: sheetRoute({ detent: 0.55, maxDetent: 0.7 }),
+    }),
+    FleetInvite: createNativeStackScreen({
+      screen: FleetInviteRouteScreen,
+      options: sheetRoute({ detent: 0.9, android: "fullScreen" }),
+    }),
+    FleetJoin: createNativeStackScreen({
+      screen: FleetJoinRouteScreen,
       options: sheetRoute({ detent: 0.55, maxDetent: 0.7 }),
     }),
     NotFound: createNativeStackScreen({

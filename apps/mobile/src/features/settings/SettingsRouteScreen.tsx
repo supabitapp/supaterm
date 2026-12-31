@@ -16,6 +16,7 @@ import { ListRowSeparator } from "../../components/ui/ListSection";
 import { ScreenScrollView as ScrollView } from "../../components/ui/ScreenScrollView";
 import { EmptyState } from "../../components/ui/EmptyState";
 import { useNavigationState } from "@react-navigation/native";
+import { useAtomValue } from "@effect/atom-react";
 import { use, type ComponentProps } from "react";
 import { Platform, View } from "react-native";
 import { useNativeColumnLayoutMetrics } from "../../native/native-layout-metrics";
@@ -24,6 +25,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { useAdaptiveWorkspaceLayout } from "../layout/adaptive-workspace-context";
 import { useSavedRemoteConnections } from "../../state/use-remote-environment-registry";
+import { fleetEnabledAtom } from "../../state/fleet";
 import { SettingsRow } from "./components/SettingsRow";
 import { SettingsSection, SettingsSidebarContext } from "./components/SettingsSection";
 import { SettingsScreen } from "./components/SettingsScreen";
@@ -165,6 +167,7 @@ function SettingsListContent() {
 function useSettingsIndexSections(): SettingsListSection[] {
   const gt = useGT();
   const { savedConnectionsById } = useSavedRemoteConnections();
+  const fleetEnabled = useAtomValue(fleetEnabledAtom);
   const { selectedTargets, projectGroups, selectedProjectKey } = useSettingsEnvironmentFilter();
   const noServerTargets = selectedTargets.length === 0;
   const selectedProject = projectGroups.find((group) => group.key === selectedProjectKey);
@@ -197,6 +200,9 @@ function useSettingsIndexSections(): SettingsListSection[] {
           value: String(Object.keys(savedConnectionsById).length),
           valuePosition: "trailing",
         }),
+        ...(fleetEnabled
+          ? [page("SettingsFleet", "point.3.connected.trianglepath.dotted", gt`Fleet`)]
+          : []),
         page("SettingsAccess", "person.2", gt`Sharing & access`, {
           disabled: Object.keys(savedConnectionsById).length === 0,
         }),

@@ -136,8 +136,16 @@ const SETTINGS_SEARCH_TERMS = {
     msg("Archive project"),
     msg("Unarchive project"),
   ],
+  SettingsFleet: [
+    msg({ context: "settings search keyword" })`add device`,
+    msg({ context: "settings search keyword" })`join`,
+    msg({ context: "settings search keyword" })`invitation`,
+    msg({ context: "settings search keyword" })`computers`,
+    msg({ context: "settings search keyword" })`devices`,
+  ],
   SettingsOrganization: [
     msg("Fold background updates"),
+    msg("Fleet"),
     msg({ context: "settings search keyword" })`language`,
     msg({ context: "settings search keyword" })`locale`,
     msg({ context: "settings search keyword" })`translation`,

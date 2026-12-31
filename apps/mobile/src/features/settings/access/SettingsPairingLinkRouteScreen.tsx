@@ -403,14 +403,20 @@ function SharePairingLink({
   );
 }
 
-function PairingQrCode({ url }: { readonly url: string }) {
+export function PairingQrCode({
+  url,
+  accessibilityLabel,
+}: {
+  readonly url: string;
+  readonly accessibilityLabel?: string;
+}) {
   const gt = useGT();
   const { path, size } = qrCodePath(url, "M", 2);
   return (
     <View
       accessible
       accessibilityRole="image"
-      accessibilityLabel={gt`Pairing link. Scan to open on another device`}
+      accessibilityLabel={accessibilityLabel ?? gt`Pairing link. Scan to open on another device`}
       className="self-center overflow-hidden rounded-2xl bg-white p-2"
     >
       <Svg width={232} height={232} viewBox={`0 0 ${size} ${size}`}>

@@ -22,6 +22,7 @@ export function ListActionRow({
   problem,
   oneLine,
   detail,
+  detailTone,
   meta,
   labelLines,
   labelEllipsizeMode,
@@ -69,6 +70,7 @@ export function ListActionRow({
         problem={problem}
         oneLine={oneLine}
         detail={detail}
+        detailTone={detailTone}
         meta={meta}
         labelLines={labelLines}
         labelEllipsizeMode={labelEllipsizeMode}
