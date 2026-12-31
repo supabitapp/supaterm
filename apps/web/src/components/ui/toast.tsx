@@ -430,7 +430,9 @@ function Toasts() {
     <ToastWindowPortal data-slot="toast-portal" container={workingPopout?.popups}>
       <Toast.Viewport
         aria-label={gt({ context: "screen reader name of the toast area" })`Notifications`}
-        className="fixed top-[calc(8px+var(--workspace-topbar-height))] left-1/2 z-100 flex w-[calc(100%-1rem)] max-w-94 -translate-x-1/2 data-expanded:h-(--stack-height) data-expanded:max-h-[min(50dvh,calc(100dvh-var(--workspace-topbar-height)-2rem))] data-expanded:overflow-y-auto data-expanded:overscroll-contain [scrollbar-width:none]"
+        // Expanding never clips the front toast: a pointer over the clipped part would leave the
+        // viewport, collapse it, and expand it again in a loop.
+        className="fixed top-[calc(8px+var(--workspace-topbar-height))] left-1/2 z-100 w-[calc(100%-1rem)] max-w-94 -translate-x-1/2 data-expanded:h-(--stack-height) data-expanded:max-h-[clamp(50dvh,calc(var(--toast-frontmost-height)+16px),calc(100dvh-var(--workspace-topbar-height)-8px))] data-expanded:overflow-y-auto data-expanded:overscroll-contain [scrollbar-width:none]"
         data-slot="toast-viewport"
         style={
           {
@@ -442,8 +444,7 @@ function Toasts() {
         {liveCount > 3 && (
           <span
             aria-hidden
-            className="absolute right-5 z-10000 rounded-full border bg-popover px-2 text-xs tabular-nums in-data-expanded:hidden"
-            style={{ top: "calc(var(--toast-frontmost-height) + 24px)" }}
+            className="absolute top-[calc(var(--toast-frontmost-height)+24px)] right-5 z-10000 rounded-full border bg-popover px-2 text-xs tabular-nums in-data-expanded:hidden"
           >
             +{liveCount - 3}
           </span>
@@ -480,7 +481,6 @@ function Toasts() {
                 "data-ending-style:data-swipe-direction:[transition-timing-function:var(--ease-out)]",
                 "data-ending-style:not-data-limited:not-data-swipe-direction:transform-[translateY(var(--toast-calc-offset-y))]",
                 "data-ending-style:data-[swipe-direction=up]:transform-[translateY(calc(var(--toast-swipe-movement-y)-100%-16px))]",
-                "data-expanded:data-ending-style:data-[swipe-direction=up]:transform-[translateY(calc(var(--toast-swipe-movement-y)-100%-16px))]",
               )}
               key={toast.id}
               onKeyDown={toast.transitionStatus === "ending" ? undefined : consumeToastEscape}

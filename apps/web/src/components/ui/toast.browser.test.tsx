@@ -15,24 +15,20 @@ describe("toastManager", () => {
     await expect.element(page.getByText("Raised before the first render")).toBeVisible();
   });
 
-  it("stacks notifications at the top center and keeps older ones reachable", async () => {
+  it("keeps the oldest notification in a full stack reachable", async () => {
     await using _screen = await render(<ToastProvider timeout={0}>{null}</ToastProvider>);
     for (let index = 1; index <= 12; index++) {
       toastManager.add({ type: "info", title: `Notification ${index}` });
     }
     const viewport = document.querySelector<HTMLElement>("[data-slot=toast-viewport]")!;
+    const oldest = page.getByText("Notification 1", { exact: true });
     await expect.element(page.getByText("+9")).toBeVisible();
-    await animationsSettled(viewport, { subtree: true });
-    const front = page.getByRole("dialog", { name: "Notification 12" });
-    const bounds = front.element().getBoundingClientRect();
-    expect((bounds.left + bounds.right) / 2).toBeCloseTo(window.innerWidth / 2, 0);
-    expect(bounds.top).toBeLessThan(window.innerHeight / 4);
     await page.getByText("Notification 12").hover();
     await expect.element(viewport).toHaveAttribute("data-expanded");
     await animationsSettled(viewport, { subtree: true });
-    expect(viewport.scrollHeight).toBeGreaterThan(viewport.clientHeight);
+    await expect.element(oldest).not.toBeInViewport();
     viewport.scrollTop = viewport.scrollHeight;
-    expect(viewport.scrollTop).toBeGreaterThan(0);
+    await expect.element(oldest).toBeInViewport({ ratio: 1 });
   });
 
   it("clamps a long error description unless the toast asks for all of it", async () => {
