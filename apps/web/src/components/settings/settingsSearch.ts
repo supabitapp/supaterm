@@ -49,6 +49,7 @@ export type SettingsPath =
   | "/settings/devices"
   | "/settings/source-control"
   | "/settings/worktrees"
+  | "/settings/fleet"
   | "/settings/connections"
   | "/settings/access"
   | "/settings/secrets"
@@ -84,6 +85,8 @@ export interface SettingsSearchItem {
   readonly fastWorktreeCheckoutOnly?: boolean;
   readonly deleteOldToolCallsOnly?: boolean;
   readonly peerLinksOnly?: boolean;
+  /** Only while Fleet is turned on in Labs. */
+  readonly fleetOnly?: boolean;
   readonly requiresToolApprovals?: boolean;
   readonly requiresAgentMcpServerUpdates?: boolean;
   readonly secretProvidersOnly?: boolean;
@@ -102,6 +105,7 @@ export interface SettingsSearchAvailability {
   readonly hasFastWorktreeCheckoutEnvironment?: boolean;
   readonly hasDeleteOldToolCallsEnvironment?: boolean;
   readonly hasPeerLinkHost?: boolean;
+  readonly fleetEnabled?: boolean;
   readonly hasToolApprovals?: boolean;
   readonly hasPrimaryEnvironment?: boolean;
   readonly hasSecretProvidersEnvironment?: boolean;
@@ -127,6 +131,7 @@ export const SETTINGS_SECTION_LABELS: Readonly<Record<SettingsPath, string | Msg
   "/settings/devices": msg("Devices"),
   "/settings/source-control": msg("Source control & issues"),
   "/settings/worktrees": msg("Worktrees"),
+  "/settings/fleet": msg("Fleet"),
   "/settings/connections": msg("Environments"),
   "/settings/access": msg("Sharing & access"),
   "/settings/secrets": msg("Secrets"),
@@ -179,7 +184,7 @@ export const SETTINGS_NAV_GROUPS: ReadonlyArray<{
   {
     heading: msg("Connections"),
     foldable: true,
-    paths: ["/settings/connections", "/settings/access", "/settings/secrets"],
+    paths: ["/settings/fleet", "/settings/connections", "/settings/access", "/settings/secrets"],
   },
   {
     heading: msg("App"),
@@ -654,6 +659,19 @@ const SETTINGS_ROWS = [
         "beta group related threads sidebar machines add to group move to group organize projects forks",
       ),
     ],
+  },
+  {
+    id: "fleet-labs",
+    title: msg("Fleet"),
+    to: "/settings/labs",
+    searchTerms: [msg("fleet devices computers account join invite sync all machines")],
+  },
+  {
+    id: "fleet",
+    title: msg("Fleet"),
+    to: "/settings/fleet",
+    searchTerms: [msg("fleet join invite computers phone leave")],
+    fleetOnly: true,
   },
   {
     id: "broadcast-mode",
@@ -1957,6 +1975,7 @@ const SETTINGS_SUBSECTIONS = {
     title: msg("Beta"),
     rows: [
       "thread-groups",
+      "fleet-labs",
       "broadcast-mode",
       "thread-popout-windows",
       "fold-background-updates",
@@ -2021,6 +2040,7 @@ const SETTINGS_CATEGORY_SCOPES: Readonly<Record<SettingsPath, SettingsSearchScop
   "/settings/devices": null,
   "/settings/source-control": "environment-defaults",
   "/settings/worktrees": "project-defaults",
+  "/settings/fleet": null,
   "/settings/connections": null,
   "/settings/access": null,
   "/settings/secrets": null,
@@ -2162,6 +2182,7 @@ export function filterAvailableSettingsSearchItems(
         availability.hasFastWorktreeCheckoutEnvironment === true) &&
       (!item.requiresToolApprovals || availability.hasToolApprovals === true) &&
       (!item.peerLinksOnly || availability.hasPeerLinkHost === true) &&
+      (!item.fleetOnly || availability.fleetEnabled === true) &&
       (!item.deleteOldToolCallsOnly || availability.hasDeleteOldToolCallsEnvironment === true) &&
       (!item.requiresAgentMcpServerUpdates || availability.hasAgentMcpServerUpdates === true) &&
       (!item.secretProvidersOnly || availability.hasSecretProvidersEnvironment === true),

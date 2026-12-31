@@ -24,7 +24,7 @@ import { useNowSecond } from "~/hooks/useNowSecond";
 import { formatExpiresInLabel } from "@supaterm/client-runtime/relative-time";
 
 /** The words in order, with keys that stay unique when a word repeats. */
-function numberedWords(value: string) {
+export function numberedWords(value: string) {
   const seen = new Map<string, number>();
   return value.split("-").map((word, index) => {
     const earlier = seen.get(word) ?? 0;

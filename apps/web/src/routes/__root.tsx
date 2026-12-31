@@ -1,3 +1,4 @@
+import { FleetCoordinator } from "../components/fleet/FleetCoordinator";
 import { ThreadHandoffDialogHost } from "../components/chat/ThreadHandoffDialog";
 import { ThreadWorkspaceDialogHost } from "../components/chat/ThreadWorkspaceDialog";
 import { CheckIcon, CopyIcon } from "@supaterm/icons";
@@ -188,6 +189,7 @@ function RootRouteBranch() {
       {primaryEnvironmentAuthenticated || localEnvironmentDisabled ? (
         <>
           <DesktopWebLinkCoordinator />
+          <FleetCoordinator />
         </>
       ) : null}
       {isElectron ? <RunningThreadKeepAlive /> : null}

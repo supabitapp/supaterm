@@ -1,3 +1,4 @@
+import { useFleetEnabled } from "~/state/fleet";
 import { useAtomValue } from "@effect/atom-react";
 import { scopeProjectRef } from "@supaterm/client-runtime/environment";
 import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
@@ -32,6 +33,7 @@ import {
   PlugIcon,
   PuzzleIcon,
   SearchIcon,
+  NetworkIcon,
   ServerIcon,
   ShieldCheckIcon,
   ChevronRightIcon,
@@ -110,6 +112,7 @@ const SETTINGS_SECTION_ICONS: Readonly<
   "/settings/devices": SmartphoneIcon,
   "/settings/source-control": GitBranchIcon,
   "/settings/worktrees": FolderTreeIcon,
+  "/settings/fleet": NetworkIcon,
   "/settings/connections": ServerIcon,
   "/settings/access": ShieldCheckIcon,
   "/settings/secrets": KeyIcon,
@@ -130,10 +133,17 @@ const SETTINGS_NAV_SECTIONS = SETTINGS_NAV_GROUPS.map((group) => ({
   paths: group.paths.filter(isSettingsSectionAvailable),
 })).filter((group) => group.paths.length > 0);
 
-const SETTINGS_NAV_SECTIONS_WITHOUT_SECRETS = SETTINGS_NAV_SECTIONS.map((group) => ({
-  ...group,
-  paths: group.paths.filter((path) => path !== "/settings/secrets"),
-}));
+const withoutPaths = (hidden: ReadonlySet<SettingsPath>) =>
+  SETTINGS_NAV_SECTIONS.map((group) => ({
+    ...group,
+    paths: group.paths.filter((path) => !hidden.has(path)),
+  }));
+const SETTINGS_NAV_VARIANTS = {
+  all: SETTINGS_NAV_SECTIONS,
+  withoutSecrets: withoutPaths(new Set(["/settings/secrets"])),
+  withoutFleet: withoutPaths(new Set(["/settings/fleet"])),
+  withoutSecretsOrFleet: withoutPaths(new Set(["/settings/secrets", "/settings/fleet"])),
+};
 
 function scrollResultIntoView(row: HTMLElement | null) {
   row?.scrollIntoView({ block: "nearest" });
@@ -171,9 +181,15 @@ export function SettingsSidebarNav({
   const [scrollActiveResult, setScrollActiveResult] = useState(true);
   const searchableItems = useAvailableSettingsSearchItems();
   const hasTools = searchableItems.some((item) => item.to === "/settings/tools");
-  const navSections = useHasSecretProvidersEnvironment()
-    ? SETTINGS_NAV_SECTIONS
-    : SETTINGS_NAV_SECTIONS_WITHOUT_SECRETS;
+  const hasSecrets = useHasSecretProvidersEnvironment();
+  const fleetEnabled = useFleetEnabled();
+  const navSections = hasSecrets
+    ? fleetEnabled
+      ? SETTINGS_NAV_VARIANTS.all
+      : SETTINGS_NAV_VARIANTS.withoutFleet
+    : fleetEnabled
+      ? SETTINGS_NAV_VARIANTS.withoutSecrets
+      : SETTINGS_NAV_VARIANTS.withoutSecretsOrFleet;
   const results = searchSettings(query, searchableItems, messages);
   const isSearching = query.trim().length > 0;
   const hasResults = results.length > 0;

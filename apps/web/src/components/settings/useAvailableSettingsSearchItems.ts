@@ -1,3 +1,4 @@
+import { useFleetEnabled } from "~/state/fleet";
 import { AuthEnvironmentMaintainScope } from "@supaterm/contracts/auth";
 
 import { isElectron } from "~/env";
@@ -48,6 +49,7 @@ export function useAvailableSettingsSearchItems() {
       environment.serverConfig?.environment.capabilities.deleteOldToolCalls === true,
   );
   const hasPeerLinkHost = usePeerLinkHosts().length > 0;
+  const fleetEnabled = useFleetEnabled();
   const hasSecretProvidersEnvironment = useHasSecretProvidersEnvironment();
   const hasThreadAutoMarkDone =
     getThreadAutoMarkDoneSearchAvailability(environments).eligibleEnvironmentIds.length > 0;
@@ -72,6 +74,7 @@ export function useAvailableSettingsSearchItems() {
     hasFastWorktreeCheckoutEnvironment,
     hasDeleteOldToolCallsEnvironment,
     hasPeerLinkHost,
+    fleetEnabled,
     hasToolApprovals: environments.some(
       (environment) => environment.serverConfig?.settings.codexMcpToolApprovals.length,
     ),

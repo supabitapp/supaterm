@@ -34,6 +34,13 @@ import { hasDesktopNotifications, hasNotificationSound } from "~/threadNotificat
 import { useNotificationMode } from "./useNotificationMode";
 
 import { Button } from "../ui/button";
+import { toastManager } from "../ui/toast";
+import {
+  atomCommandFailureMessage,
+  isAtomCommandInterrupted,
+} from "@supaterm/client-runtime/state/runtime";
+import { fleet, useFleetCandidates } from "~/state/fleet";
+import { useAtomCommand } from "~/state/use-atom-command";
 /** Features still settling in. */
 export function LabsSettingsPanel() {
   const gt = useGT();
@@ -54,6 +61,7 @@ export function LabsSettingsPanel() {
   return (
     <SettingsPageContainer>
       <SettingsSection {...subsection("beta")}>
+        <FleetRow />
         <FoldBackgroundUpdatesRow />
         {isElectron && !isMacPlatform(navigator.platform) ? <KeepRunningInTrayRow /> : null}
         {supported("workflows") ? (
@@ -355,6 +363,62 @@ function FoldBackgroundUpdatesRow() {
           checked={settings.foldBackgroundUpdates}
           onCheckedChange={(checked) => updateSettings({ foldBackgroundUpdates: Boolean(checked) })}
           aria-label={gt`Fold background updates`}
+        />
+      }
+    />
+  );
+}
+
+/** Turning Fleet on enrolls every computer this client holds full access on, once. */
+function FleetRow() {
+  const searchableSetting = useSearchableSetting();
+  const settings = useScopedSettings();
+  const updateSettings = useUpdateScopedSettings();
+  const candidates = useFleetCandidates();
+  const migrate = useAtomCommand(fleet.migrateConnected, { reportFailure: false });
+  const m = useMessages();
+  const gt = useGT();
+  const turnOn = async () => {
+    updateSettings({ fleetEnabled: true });
+    const result = await migrate(
+      candidates.flatMap((candidate) =>
+        candidate.fullAccess && candidate.supportsFleet
+          ? [{ environmentId: candidate.environmentId, local: candidate.local }]
+          : [],
+      ),
+    );
+    if (result._tag === "Failure" && !isAtomCommandInterrupted(result)) {
+      toastManager.add({
+        type: "error",
+        title: gt`Could not add your computers to a Fleet`,
+        description: atomCommandFailureMessage(result, m),
+      });
+    }
+  };
+  return (
+    <SettingsRow
+      {...searchableSetting("fleet-labs")}
+      devicePreference
+      description={
+        <>
+          {gt`Connect all your computers and devices without an account. Turning it on adds the computers you have full access to.`}
+          {settings.fleetEnabled ? (
+            <>
+              {" "}
+              <Link to="/settings/fleet" className="underline underline-offset-2">
+                <T>Open Fleet</T>
+              </Link>
+            </>
+          ) : null}
+        </>
+      }
+      control={
+        <SettingsSwitch
+          checked={settings.fleetEnabled}
+          onCheckedChange={(checked) =>
+            checked ? void turnOn() : updateSettings({ fleetEnabled: false })
+          }
+          aria-label={gt`Fleet`}
         />
       }
     />
