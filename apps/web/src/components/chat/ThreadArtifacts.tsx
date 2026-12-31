@@ -1,3 +1,4 @@
+import { ResizableDetails, ThreadDetailsPresence } from "./ThreadDetailsMotion";
 import { useAtomValue } from "@effect/atom-react";
 import {
   artifactFileExtension,
@@ -364,8 +365,8 @@ export function ThreadArtifacts({ threadRef }: { threadRef: ScopedThreadRef }) {
       }
     }
   }, [groups, loadedSources, visible]);
-  if (!groups.length && !errors.length) return null;
-  return (
+  if (!groups.length && !errors.length) return <ThreadDetailsPresence />;
+  const section = (
     <ThreadDetailsSection
       headingId="thread-details-artifacts-heading"
       title={gt`Artifacts`}
@@ -399,21 +400,24 @@ export function ThreadArtifacts({ threadRef }: { threadRef: ScopedThreadRef }) {
         </ThreadDetailsControl>
       </div>
 
-      {expanded && (
-        <div ref={list} data-thread-details-artifact-list>
-          {visible.map((group) => (
-            <ArtifactRow theme={resolvedTheme} key={group.key} group={group} onOpen={open} />
-          ))}
-          {groups.length > COMPACT_ROW_LIMIT && (
-            <ThreadDetailsMoreButton
-              expanded={more}
-              remaining={groups.length - COMPACT_ROW_LIMIT}
-              onToggle={() => setMore(!more)}
-            />
-          )}
-          {errors}
-        </div>
-      )}
+      <ResizableDetails>
+        {expanded ? (
+          <div ref={list} data-thread-details-artifact-list>
+            {visible.map((group) => (
+              <ArtifactRow theme={resolvedTheme} key={group.key} group={group} onOpen={open} />
+            ))}
+            {groups.length > COMPACT_ROW_LIMIT && (
+              <ThreadDetailsMoreButton
+                expanded={more}
+                remaining={groups.length - COMPACT_ROW_LIMIT}
+                onToggle={() => setMore(!more)}
+              />
+            )}
+            {errors}
+          </div>
+        ) : null}
+      </ResizableDetails>
     </ThreadDetailsSection>
   );
+  return <ThreadDetailsPresence>{section}</ThreadDetailsPresence>;
 }

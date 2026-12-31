@@ -5,6 +5,7 @@ import * as DateTime from "effect/DateTime";
 import {
   deriveThreadRelationshipGraph,
   immediateThreadRelationships,
+  orderWebThreadLineageRows,
   selectLatestSubagentsByChildThread,
   subagentChildTitles,
   threadRelationshipRowStatus,
@@ -159,6 +160,39 @@ describe("subagentChildTitles", () => {
 });
 
 describe("web thread lineage ordering", () => {
+  it("keeps new and returning agents in place as their thread shells arrive", () => {
+    const first = ThreadId.make("a");
+    const newest = ThreadId.make("b");
+    const earlier = DateTime.makeUnsafe("2026-06-01T10:00:00Z");
+    const later = DateTime.makeUnsafe("2026-06-01T10:01:00Z");
+    const followup = DateTime.makeUnsafe("2026-06-01T10:02:00Z");
+    const subagents = [
+      { childThreadId: first, status: "running", startedAt: followup },
+      { childThreadId: newest, status: "running", startedAt: later },
+      { childThreadId: first, status: "completed", startedAt: earlier },
+    ];
+    const lineage = { parentThreadId: current, relationshipToParent: "subagent" };
+    const a = { id: first, createdAt: earlier, lineage };
+    const b = { id: newest, createdAt: later, lineage };
+    for (const threads of [[], [a], [b], [a, b]]) {
+      const graph = deriveThreadRelationshipGraph({
+        threads: threads as never,
+        projection: {
+          thread: { id: current, lineage: { parentThreadId: null } },
+          subagents,
+          contextTransfers: [],
+        } as never,
+      });
+      const rows = orderWebThreadLineageRows({
+        graph,
+        currentThreadId: current,
+        rows: immediateThreadRelationships(graph, current),
+        subagents,
+      });
+      expect(rows.map((row) => row.threadId)).toEqual([newest, first]);
+    }
+  });
+
   it("prefers a newer pending follow-up over a completed task, but keeps a running task over a queued follow-up stamped later", () => {
     const childA = ThreadId.make("thread-child-followup");
     const childB = ThreadId.make("thread-child-running");

@@ -1,4 +1,5 @@
-import { StrictMode } from "react";
+import "~/index.css";
+import { StrictMode, type ComponentProps } from "react";
 import { EnvironmentId, ThreadId } from "@supaterm/contracts/baseSchemas";
 import type { ScopedThreadRef } from "@supaterm/contracts/environment";
 import { expect, it, vi } from "vite-plus/test";
@@ -10,6 +11,7 @@ import { PopoverCreateHandle } from "../ui/popover";
 import { ChatCanvasContext } from "./ChatCanvasContext";
 import { resolveChatCanvasLayout } from "./chatCanvasLayout";
 import { ThreadDetailsCard } from "./ThreadDetailsCard";
+import { ThreadDetailsPresence } from "./ThreadDetailsMotion";
 
 vi.mock(import("~/state/query"), async (original) => ({
   ...(await original()),
@@ -43,6 +45,8 @@ function Card({
   threadRef,
   inline,
   fixture,
+  height = placement.height,
+  children,
   rows = 1,
   automationRows = 0,
   serverOverflowRows = 0,
@@ -51,6 +55,8 @@ function Card({
   threadRef: ScopedThreadRef;
   inline: boolean;
   fixture: ReturnType<typeof setup>;
+  height?: number;
+  children?: ComponentProps<typeof ThreadDetailsCard>["children"];
   /** Rows of 100px shown at full density. Compact always takes 50px. */
   rows?: number;
   /** Rows of 100px in an automations list shown at full density. */
@@ -72,7 +78,7 @@ function Card({
           measureDetailsCard: () => {},
           detailsPopoverSideOffset: 0,
           preferredDetailsCard: placement,
-          detailsCardPlacement: inline ? placement : null,
+          detailsCardPlacement: inline ? { ...placement, height } : null,
         }}
       >
         <ThreadDetailsCard
@@ -81,28 +87,29 @@ function Card({
           handle={fixture.handle}
           contentKey={String(rows)}
         >
-          {(density) => (
-            <>
-              <p style={{ height: density === "full" ? rows * 100 : 50 }}>
-                Details for {threadRef.threadId}
-              </p>
-              <button type="button" aria-roledescription="sortable" aria-pressed="false">
-                Grip
-              </button>
-              {density === "full" && automationRows > 0 ? (
-                <section data-thread-automations-panel style={{ height: automationRows * 100 }} />
-              ) : null}
-              {density === "full" && serverOverflowRows > 0 ? (
-                <div
-                  data-thread-details-server-overflow
-                  style={{ height: serverOverflowRows * 100 }}
-                />
-              ) : null}
-              {issueListRows > 0 ? (
-                <div data-thread-details-issue-list style={{ height: issueListRows * 100 }} />
-              ) : null}
-            </>
-          )}
+          {children ??
+            ((density) => (
+              <>
+                <p style={{ height: density === "full" ? rows * 100 : 50 }}>
+                  Details for {threadRef.threadId}
+                </p>
+                <button type="button" aria-roledescription="sortable" aria-pressed="false">
+                  Grip
+                </button>
+                {density === "full" && automationRows > 0 ? (
+                  <section data-thread-automations-panel style={{ height: automationRows * 100 }} />
+                ) : null}
+                {density === "full" && serverOverflowRows > 0 ? (
+                  <div
+                    data-thread-details-server-overflow
+                    style={{ height: serverOverflowRows * 100 }}
+                  />
+                ) : null}
+                {issueListRows > 0 ? (
+                  <div data-thread-details-issue-list style={{ height: issueListRows * 100 }} />
+                ) : null}
+              </>
+            ))}
         </ThreadDetailsCard>
       </ChatCanvasContext>
     </StrictMode>
@@ -134,4 +141,26 @@ it("keeps details hidden in every thread once hidden in one", async () => {
 
   await act(() => setThreadDetailsOpen(true));
   await expect.element(page.getByText("Details for thread-a")).toBeVisible();
+});
+
+it("keeps repositories in compact mode when the server block is still exiting", async () => {
+  using fixture = setup();
+  const card = (height: number) => (
+    <Card inline threadRef={threadA} fixture={fixture} height={height}>
+      {(density) => (
+        <>
+          <div style={{ height: 220 }} />
+          <ThreadDetailsPresence>
+            {density === "full" ? <div style={{ height: 60 }}>Dev server</div> : null}
+          </ThreadDetailsPresence>
+          {density !== "essential" ? <div style={{ height: 32 }}>Pinned repository</div> : null}
+        </>
+      )}
+    </Card>
+  );
+  await using screen = await render(card(360));
+  await expect.element(page.getByText("Dev server")).toBeVisible();
+  await screen.rerender(card(300));
+  await expect.element(page.getByText("Dev server")).not.toBeInTheDocument();
+  await expect.element(page.getByText("Pinned repository")).toBeVisible();
 });

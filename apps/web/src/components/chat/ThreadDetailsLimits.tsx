@@ -1,3 +1,4 @@
+import { ResizableDetails } from "./ThreadDetailsMotion";
 import {
   nextPoolReset,
   poolSources,
@@ -99,7 +100,7 @@ export function ThreadDetailsLimits({
     (account) => account.windows.length > 0,
   );
   const provider = providers.find((entry) => entry.instanceId === providerInstanceId);
-  if (!resolved && !quotas.length) return null;
+  if (!resolved && !quotas.length) return <ResizableDetails />;
   const limits = resolved?.kind === "instance" ? resolved.limits : undefined;
   const notice = limits && limitsNotice(limits, m);
   const instanceLabel = provider?.displayName?.trim();
@@ -142,7 +143,7 @@ export function ThreadDetailsLimits({
       : []),
   ];
 
-  return (
+  const section = (
     <ThreadDetailsSection
       headingId="thread-details-limits-heading"
       title={gt({ context: "thread details section heading" })`Usage`}
@@ -178,6 +179,7 @@ export function ThreadDetailsLimits({
       </div>
     </ThreadDetailsSection>
   );
+  return <ResizableDetails>{section}</ResizableDetails>;
 }
 
 function poolWindow(pool: LimitPoolWindow, now: number): ServerProviderUsageWindow {

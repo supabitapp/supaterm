@@ -27,7 +27,9 @@ export function ThreadDetailsSection({
       // collapses, and a divider only follows a section that has content.
       className={cn(
         "px-1.5 py-1 has-[>div:last-child:empty]:hidden",
-        separated && "border-border/65 [section:not(:has(>div:last-child:empty))~&]:border-t",
+        separated
+          ? "border-border/65 [section:not(:has(>div:last-child:empty))~&]:border-t"
+          : "transition-[padding-block] duration-200 ease-out motion-reduce:transition-none has-[[data-enter]]:starting:py-0 not-has-[[data-thread-details-block-id]:not([inert])_[data-thread-details-block]>:not([inert])]:py-0",
       )}
     >
       <div

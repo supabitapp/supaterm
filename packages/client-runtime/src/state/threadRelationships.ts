@@ -217,15 +217,21 @@ export function threadRelationshipRowStatus(
 }
 
 export function orderWebThreadLineageRows(input: {
-  readonly latestByChild: ReadonlyMap<ThreadId, OrchestrationV2Subagent>;
+  readonly subagents: ReadonlyArray<Pick<OrchestrationV2Subagent, "childThreadId" | "startedAt">>;
   readonly graph: ThreadRelationshipGraph;
   readonly rows: ReadonlyArray<ThreadRelationshipWalkRow>;
   readonly currentThreadId: ThreadId;
 }): ReadonlyArray<ThreadRelationshipWalkRow> {
+  const firstStarts = new Map<ThreadId, number>();
+  for (const { childThreadId, startedAt } of input.subagents) {
+    if (childThreadId === null || !DateTime.isDateTime(startedAt)) continue;
+    const start = DateTime.toEpochMillis(startedAt);
+    if (start < (firstStarts.get(childThreadId) ?? Infinity)) firstStarts.set(childThreadId, start);
+  }
   const createdAtMillis = (threadId: ThreadId) => {
-    const createdAt =
-      input.graph.nodes.get(threadId)?.thread?.createdAt ??
-      input.latestByChild.get(threadId)?.startedAt;
+    const firstStart = firstStarts.get(threadId);
+    if (firstStart !== undefined) return firstStart;
+    const createdAt = input.graph.nodes.get(threadId)?.thread?.createdAt;
     if (!DateTime.isDateTime(createdAt)) return null;
     const millis = DateTime.toEpochMillis(createdAt);
     return Number.isFinite(millis) ? millis : null;

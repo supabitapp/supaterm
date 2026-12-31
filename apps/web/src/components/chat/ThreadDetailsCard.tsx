@@ -147,7 +147,7 @@ export function ThreadDetailsCard({
     };
     let settling = false;
     let disposed = false;
-    measure();
+    if (!element.querySelector("[data-ending-style]")) measure();
     const stopObserving = observeResize(element, () => {
       if (settling) return;
       settling = true;

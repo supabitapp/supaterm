@@ -1,3 +1,4 @@
+import { ThreadDetailsPresence } from "./ThreadDetailsMotion";
 import { useAtomValue } from "@effect/atom-react";
 import {
   type HostStorageSummary,
@@ -216,7 +217,8 @@ export function ThreadDetailsMachineLoad({
   if (!connected && sample !== null && sample.snapshot !== staleSnapshot) {
     setStaleSnapshot(sample.snapshot);
   }
-  if (!connected || sample === null || sample.snapshot === staleSnapshot) return null;
+  if (!connected || sample === null || sample.snapshot === staleSnapshot)
+    return <ThreadDetailsPresence />;
   const { snapshot, storage, history } = sample;
   const usedMemory = snapshot.totalMemoryBytes - snapshot.availableMemoryBytes;
   const availableMemory = formatBytes(snapshot.availableMemoryBytes);
@@ -224,7 +226,7 @@ export function ThreadDetailsMachineLoad({
   const ioToneClass = toneClassOf(pressure?.io);
   const memoryToneClass = toneClassOf(pressure?.memory);
   const cpus = gt`${plural({ count: snapshot.cpuCount }, { one: part`${{ count: snapshot.cpuCount }} CPU`, other: part`${{ count: snapshot.cpuCount }} CPUs` })}`;
-  return (
+  const section = (
     <ThreadDetailsSection
       headingId="thread-details-machine-load-heading"
       title={gt`Machine load`}
@@ -263,40 +265,45 @@ export function ThreadDetailsMachineLoad({
             </span>
           }
         />
-        {storage !== null ? (
-          <UsageRow
-            icon={HardDriveIcon}
-            label={gt({ context: "machine load row label" })`Disk`}
-            history={historyOf(history, "disk")}
-            toneClass={toneClassOf(pressure?.disk)}
-            value={formatBytesRatio(storage.primary.usedBytes, storage.primary.totalBytes)}
-            ariaValue={gt`${{ used: formatBytes(storage.primary.usedBytes) }} of ${{ total: formatBytes(storage.primary.totalBytes) }} used, ${{ free: formatBytes(storage.primary.freeBytes) }} free`}
-            tooltip={
-              <DiskTooltip
-                storage={storage}
-                diskPressure={pressure?.disk}
-                pressureFreeBytes={pressure?.diskFreeBytes}
-              />
-            }
-          />
-        ) : null}
-        {ioToneClass !== null ? (
-          <UsageRow
-            icon={HardDriveIcon}
-            label={gt({ context: "machine load row label" })`Disk I/O`}
-            history={null}
-            toneClass={ioToneClass}
-            value={
-              pressure?.io === "severe"
-                ? gt({ context: "disk I/O wait time" })`High wait time`
-                : gt({ context: "disk I/O wait time" })`Elevated wait time`
-            }
-            tooltip={gt`Some tasks are waiting for disk reads or writes.`}
-          />
-        ) : null}
+        <ThreadDetailsPresence subgrid>
+          {storage !== null ? (
+            <UsageRow
+              icon={HardDriveIcon}
+              label={gt({ context: "machine load row label" })`Disk`}
+              history={historyOf(history, "disk")}
+              toneClass={toneClassOf(pressure?.disk)}
+              value={formatBytesRatio(storage.primary.usedBytes, storage.primary.totalBytes)}
+              ariaValue={gt`${{ used: formatBytes(storage.primary.usedBytes) }} of ${{ total: formatBytes(storage.primary.totalBytes) }} used, ${{ free: formatBytes(storage.primary.freeBytes) }} free`}
+              tooltip={
+                <DiskTooltip
+                  storage={storage}
+                  diskPressure={pressure?.disk}
+                  pressureFreeBytes={pressure?.diskFreeBytes}
+                />
+              }
+            />
+          ) : null}
+        </ThreadDetailsPresence>
+        <ThreadDetailsPresence subgrid>
+          {ioToneClass !== null ? (
+            <UsageRow
+              icon={HardDriveIcon}
+              label={gt({ context: "machine load row label" })`Disk I/O`}
+              history={null}
+              toneClass={ioToneClass}
+              value={
+                pressure?.io === "severe"
+                  ? gt({ context: "disk I/O wait time" })`High wait time`
+                  : gt({ context: "disk I/O wait time" })`Elevated wait time`
+              }
+              tooltip={gt`Some tasks are waiting for disk reads or writes.`}
+            />
+          ) : null}
+        </ThreadDetailsPresence>
       </div>
     </ThreadDetailsSection>
   );
+  return <ThreadDetailsPresence>{section}</ThreadDetailsPresence>;
 }
 
 const historyOf = (history: HostLoadHistory, metric: HostLoadMetric) =>

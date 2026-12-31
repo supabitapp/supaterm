@@ -1,3 +1,4 @@
+import { ResizableDetails } from "./ThreadDetailsMotion";
 import {
   addableTaskFolderRepositories,
   pinnableThreadRepositories,
@@ -350,9 +351,15 @@ export function ThreadRepositorySections(props: ThreadRepositorySectionsProps) {
     />
   );
 
-  return (
+  const explainEmpty = sections.visible.length === 0 && props.explainsEmpty && props.reachesTracked;
+  const showPicker =
+    props.reachesTracked &&
+    canReadFiles &&
+    (taskFolder === null || (props.isServerThread && canAddWorktree));
+  if (!sections.visible.length && !explainEmpty && !showPicker) return <ResizableDetails />;
+  const content = (
     <>
-      {sections.visible.length === 0 && props.explainsEmpty && props.reachesTracked ? (
+      {explainEmpty ? (
         <p className="px-2.5 py-2 text-xs/5 text-muted-foreground">
           {taskFolder === null
             ? gt`Repositories appear here once this thread changes them.`
@@ -375,9 +382,7 @@ export function ThreadRepositorySections(props: ThreadRepositorySectionsProps) {
           </span>
         </ThreadDetailsControl>
       ) : null}
-      {props.reachesTracked &&
-      canReadFiles &&
-      (taskFolder === null || (props.isServerThread && canAddWorktree)) ? (
+      {showPicker ? (
         <Menu open={isPickerOpen} onOpenChange={setIsPickerOpen}>
           <MenuTrigger
             render={<ThreadDetailsControl size="sm" variant="ghost" part="row" tone="muted" />}
@@ -415,4 +420,5 @@ export function ThreadRepositorySections(props: ThreadRepositorySectionsProps) {
       ) : null}
     </>
   );
+  return <ResizableDetails>{content}</ResizableDetails>;
 }

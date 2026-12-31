@@ -90,7 +90,8 @@ import { useEnvironmentQuery } from "../../state/query";
 import { AgentElapsed } from "./AgentElapsed";
 import { deriveSubagentElapsedMs } from "@supaterm/shared/orchestrationTiming";
 import { ThreadRelationshipIcon, threadRelationshipStatusLabel } from "./ThreadRelationshipIcon";
-import { LineagePresence, LineageRows } from "./ThreadLineageMotion";
+import { ThreadDetailsPresence } from "./ThreadDetailsMotion";
+import { LineageRows } from "./ThreadLineageMotion";
 import { ThreadLineageWorkflowRow } from "./ThreadLineageWorkflowRow";
 
 import { Tooltip, TooltipPopup, TooltipProvider, TooltipTrigger } from "../ui/tooltip";
@@ -150,7 +151,7 @@ function ThreadLineageRowList(props: {
           props.children
         )}
       </ul>
-      <LineagePresence>
+      <ThreadDetailsPresence>
         {!props.loadOnScroll && props.hiddenCount > 0 ? (
           <ThreadDetailsControl onClick={showMore} tone="muted">
             <PlusIcon aria-hidden className="size-3.5 shrink-0" />
@@ -159,7 +160,7 @@ function ThreadLineageRowList(props: {
             </T>
           </ThreadDetailsControl>
         ) : null}
-      </LineagePresence>
+      </ThreadDetailsPresence>
     </>
   );
 }
@@ -203,7 +204,7 @@ function ThreadLineageGroup(props: {
     const status = lineageRowStatus(row);
     return status === "failed" || status === "error";
   }).length;
-  if (count === 0) return <LineagePresence>{null}</LineagePresence>;
+  if (count === 0) return <ThreadDetailsPresence>{null}</ThreadDetailsPresence>;
   const content = (
     <Collapsible open={expanded}>
       <CollapsibleSectionHeader
@@ -243,7 +244,7 @@ function ThreadLineageGroup(props: {
       </CollapsiblePanel>
     </Collapsible>
   );
-  return <LineagePresence>{content}</LineagePresence>;
+  return <ThreadDetailsPresence>{content}</ThreadDetailsPresence>;
 }
 
 function relationshipLabel(
@@ -649,7 +650,7 @@ export const ThreadRelationshipsPanel = memo(function ThreadRelationshipsPanel(p
   const currentProject = projects.find((project) => project.id === currentThread?.projectId);
   const relationshipRows = orderWebThreadLineageRows({
     graph,
-    latestByChild,
+    subagents: projected,
     rows: immediateThreadRelationships(graph, props.threadId),
     currentThreadId: props.threadId,
   })
@@ -1157,5 +1158,5 @@ export const ThreadRelationshipsPanel = memo(function ThreadRelationshipsPanel(p
       </ThreadDetailsSection>
     </TooltipProvider>
   );
-  return <LineagePresence key={threadScopeKey}>{panel}</LineagePresence>;
+  return <ThreadDetailsPresence key={threadScopeKey}>{panel}</ThreadDetailsPresence>;
 });

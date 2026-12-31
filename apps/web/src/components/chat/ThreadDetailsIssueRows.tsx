@@ -1,3 +1,5 @@
+import { ResizableDetails } from "./ThreadDetailsMotion";
+import { Collapsible, CollapsiblePanel } from "../ui/collapsible";
 import { referenceActions } from "./referenceDrag";
 import { useAtomValue } from "@effect/atom-react";
 import type { ScopedThreadRef } from "@supaterm/contracts/environment";
@@ -237,11 +239,13 @@ export function ThreadDetailsIssueRows({
   return (
     <>
       {row(first)}
-      {expanded ? (
-        <div data-thread-details-issue-list className="flex flex-col">
-          {rest.map(row)}
-        </div>
-      ) : null}
+      <Collapsible open={expanded}>
+        <CollapsiblePanel>
+          <div data-thread-details-issue-list className="flex flex-col">
+            {rest.map(row)}
+          </div>
+        </CollapsiblePanel>
+      </Collapsible>
       <ThreadDetailsMoreButton
         expanded={expanded}
         remaining={rest.length}
@@ -255,7 +259,11 @@ export function ThreadDetailsIssueRows({
 export const ThreadDetailsThreadIssueRows = memo(
   function ThreadDetailsThreadIssueRows({ threadRef }: { threadRef: ScopedThreadRef }) {
     const links = useThreadIssueLinks(threadRef);
-    return <ThreadDetailsIssueRows links={links} threadRef={threadRef} />;
+    return (
+      <ResizableDetails>
+        {links.length ? <ThreadDetailsIssueRows links={links} threadRef={threadRef} /> : null}
+      </ResizableDetails>
+    );
   },
   (previous, next) =>
     previous.threadRef.environmentId === next.threadRef.environmentId &&

@@ -1,19 +1,7 @@
 import { useEffect, useState, type ReactElement, type RefObject } from "react";
 
-import { usePresence } from "~/hooks/usePresence";
+import { detailsTransition } from "./ThreadDetailsMotion";
 import { animationsSettled, placeRetained } from "~/lib/motion";
-
-const transition =
-  "grid grid-rows-[1fr] transition-[grid-template-rows,opacity] duration-200 ease-out data-enter:starting:grid-rows-[0fr] data-enter:starting:opacity-0 data-ending-style:grid-rows-[0fr] data-ending-style:opacity-0 motion-reduce:transition-none";
-
-export function LineagePresence({ children }: { children: ReactElement | null }) {
-  const presence = usePresence(children);
-  return presence.value ? (
-    <div {...presence.props} inert={presence.exiting} className={transition}>
-      <div className="min-h-0 overflow-clip">{presence.value}</div>
-    </div>
-  ) : null;
-}
 
 const rowId = (row: ReactElement) => String(row.key);
 
@@ -66,7 +54,7 @@ export function LineageRows({
         inert={exiting}
         data-enter={rows.entering.has(id) ? "" : undefined}
         data-ending-style={exiting ? "" : undefined}
-        className={transition}
+        className={detailsTransition}
       >
         <div className="min-h-0 overflow-clip">{row}</div>
       </li>
