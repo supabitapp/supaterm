@@ -320,6 +320,7 @@ export function ProviderModelsSection({
   return (
     <SettingsSection
       title={gt`Models`}
+      heading="pane"
       description={
         rows.length === 0 ? (
           <T>No models yet. They appear here once this provider is set up.</T>
@@ -352,7 +353,12 @@ export function ProviderModelsSection({
         </div>
       }
     >
-      <div className="@container/models flex flex-col gap-2 px-3 pb-3 sm:px-4">
+      <div
+        className={cn(
+          "@container/models flex flex-col gap-2 px-3 pb-4 sm:px-4",
+          (rows.length > 0 || isAdding) && "pt-3",
+        )}
+      >
         {canAddModels && isAdding ? (
           <div
             ref={addFormRef}

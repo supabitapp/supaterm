@@ -7,6 +7,8 @@ import { describe, expect, it } from "vite-plus/test";
 import {
   buildProviderInstanceOverridePatch,
   canWriteProviderOverride,
+  deriveProviderInstanceRows,
+  providerInstanceRemovalKind,
   resolveProviderInstanceEnablement,
   resolveRemoteOperateAccess,
 } from "./providerInstanceSettings.ts";
@@ -49,6 +51,34 @@ describe("buildProviderInstanceOverridePatch", () => {
     ).toEqual({
       [projectId]: { newWorktreesStartFromOrigin: true, providerInstances: {} },
     });
+  });
+});
+
+describe("provider removal", () => {
+  it("offers to remove exactly the providers that leave the list once their settings are gone", () => {
+    const drivers = ["codex", "claudeAgent", "cursor", "grok", "acpRegistry"];
+    const providers = drivers.map((id) => ({ instanceId: ProviderInstanceId.make(id) }));
+    const saved = Object.fromEntries(
+      [...drivers, "codex_work"].map((id) => [
+        ProviderInstanceId.make(id),
+        { driver: ProviderDriverKind.make(id === "codex_work" ? "codex" : id) },
+      ]),
+    );
+    const kinds = deriveProviderInstanceRows({ providerInstances: saved }, providers).map(
+      (row) => [String(row.instanceId), providerInstanceRemovalKind(row)] as const,
+    );
+    const left = deriveProviderInstanceRows({ providerInstances: {} }, providers);
+
+    expect(Object.fromEntries(kinds)).toEqual({
+      codex: "reset",
+      codex_work: "remove",
+      claudeAgent: "reset",
+      cursor: "remove",
+      grok: "remove",
+      acpRegistry: "remove",
+    });
+    expect(left.map((row) => String(row.instanceId)).sort()).toEqual(["claudeAgent", "codex"]);
+    expect(left.map(providerInstanceRemovalKind)).toEqual([null, null]);
   });
 });
 

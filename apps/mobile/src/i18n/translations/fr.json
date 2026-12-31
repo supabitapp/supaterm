@@ -2599,7 +2599,6 @@
   "5887433c45d03e78": "Fil copié",
   "589c51f650ba0b4d": [["count", "plural", { "one": ["Impossible d’épingler ", ["count"], " fil"], "other": ["Impossible d’épingler ", ["count"], " fils"] }]],
   "589d377cc1945adc": ["Réinitialiser le fournisseur ", ["provider"], " à ses valeurs par défaut ?"],
-  "5331d5657b1f0a31": "Ses paramètres enregistrés, y compris une éventuelle commande personnalisée, seront supprimés. Il sera aussi désactivé.",
   "434e8eab2cae6cc0": ["Impossible de démarrer ", ["command"]],
   "19f8f13ec6f2eb91": ["Installez ", ["provider"], " ou saisissez son chemin complet."],
   "6fb46dcb3fdcdc6b": ["Modifiez la commande ou effacez-la pour utiliser ", ["command"], "."],

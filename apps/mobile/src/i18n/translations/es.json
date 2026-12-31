@@ -2566,7 +2566,6 @@
   "5887433c45d03e78": "Hilo copiado",
   "589c51f650ba0b4d": [["count", "plural", { "one": ["No se pudo fijar ", ["count"], " hilo"], "other": ["No se pudieron fijar ", ["count"], " hilos"] }]],
   "589d377cc1945adc": ["¿Restablecer el proveedor ", ["provider"], " a sus valores predeterminados?"],
-  "5331d5657b1f0a31": "Se quitarán sus ajustes guardados, incluido cualquier comando personalizado. También se desactivará.",
   "434e8eab2cae6cc0": ["No se puede iniciar ", ["command"]],
   "19f8f13ec6f2eb91": ["Instala ", ["provider"], " o introduce su ruta completa."],
   "6fb46dcb3fdcdc6b": ["Cambia el comando o bórralo para usar ", ["command"], "."],

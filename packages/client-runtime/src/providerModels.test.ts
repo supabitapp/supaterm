@@ -79,7 +79,7 @@ describe("provider models", () => {
 
     const { rows } = listProviderModels(lists, new Map(), "");
     const folded = foldProviderModels(rows, new Set(["m30"])).map(({ model: { slug } }) => slug);
-    expect(folded).toHaveLength(22);
+    expect(folded).toHaveLength(10);
     expect(folded).toEqual(expect.arrayContaining(["m39", "m-gone", "m30", "m-mine"]));
   });
 

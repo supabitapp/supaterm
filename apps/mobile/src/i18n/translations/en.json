@@ -2437,7 +2437,6 @@
   "5887433c45d03e78": "Thread copied",
   "589c51f650ba0b4d": [["count", "plural", { "one": ["Could not pin ", ["count"], " thread"], "other": ["Could not pin ", ["count"], " threads"] }]],
   "589d377cc1945adc": ["Reset the ", ["provider"], " provider to its defaults?"],
-  "5331d5657b1f0a31": "Its saved settings, including any custom command, will be removed. It will also be turned off.",
   "434e8eab2cae6cc0": ["Can't start ", ["command"]],
   "19f8f13ec6f2eb91": ["Install ", ["provider"], ", or enter the full path to it."],
   "6fb46dcb3fdcdc6b": ["Change the command, or clear it to use ", ["command"], "."],

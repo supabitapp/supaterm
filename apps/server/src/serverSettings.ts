@@ -297,11 +297,15 @@ export function applyProviderInstanceMutation(
   }
   const driver = providerInstances[mutation.instanceId]?.driver;
   delete providerInstances[mutation.instanceId];
-  // Resetting a built-in default keeps its per-project switches; a custom id may be reused.
-  if (driver === undefined || mutation.instanceId === defaultInstanceIdForDriver(driver)) {
+  // A default that is on without settings is only reset, so it keeps its per-project switches.
+  if (
+    driver === undefined ||
+    (mutation.instanceId === defaultInstanceIdForDriver(driver) &&
+      resolveProviderInstanceEnabled({ driver }))
+  ) {
     return { ...settings, providerInstances };
   }
-  // A new instance given the same id must not inherit anything that named the removed one.
+  // An instance added later under the same id must not inherit anything that named the removed one.
   const names = (selection: ModelSelection | null | undefined) =>
     selection?.instanceId === mutation.instanceId;
   const projectSettingsOverrides = { ...settings.projectSettingsOverrides };

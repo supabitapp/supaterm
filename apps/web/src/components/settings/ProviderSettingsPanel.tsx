@@ -1,7 +1,10 @@
 import { useNavigate, useRouter } from "@tanstack/react-router";
 import { applyServerSettingsPatch } from "@supaterm/shared/serverSettings";
 import { ensureLocalApi } from "../../localApi";
-import { providerInstanceRemovalPrompt } from "@supaterm/client-runtime/provider-instance-settings";
+import {
+  providerInstanceRemovalKind,
+  providerInstanceRemovalPrompt,
+} from "@supaterm/client-runtime/provider-instance-settings";
 import { settlePromise } from "@supaterm/client-runtime/state/runtime";
 import { getMessages } from "gt-react";
 import { type ProviderOperateAccess } from "@supaterm/client-runtime/provider-instance-settings";
@@ -625,6 +628,7 @@ export function EnvironmentProviderSettings({
 
   const removeInstance = useStableCallback(async (row: ProviderInstanceRowModel) => {
     const { instanceId } = row;
+    const kind = providerInstanceRemovalKind(row);
     if (!(await confirmProviderInstanceRemoval(row))) return;
     const result = await persistProviderInstance({ operation: "remove", instanceId });
     if (result._tag === "Failure") {
@@ -632,7 +636,7 @@ export function EnvironmentProviderSettings({
       if (error === null) return;
       toastManager.add({
         type: "error",
-        title: row.isDefault ? gt`Could not reset provider` : gt`Could not remove provider`,
+        title: kind === "reset" ? gt`Could not reset provider` : gt`Could not remove provider`,
         description: error,
       });
       return;
@@ -640,16 +644,15 @@ export function EnvironmentProviderSettings({
     const name = providerInstanceName(row.explicitInstance ?? { driver: row.driver });
     toastManager.add({
       type: "success",
-      title: row.isDefault
-        ? gt`${{ provider: name }} reset to its defaults`
-        : gt`Removed ${{ provider: name }}`,
+      title:
+        kind === "reset"
+          ? gt`${{ provider: name }} reset to its defaults`
+          : gt`Removed ${{ provider: name }}`,
     });
     // The confirm and the save may outlast the page they were started from.
-    if (!row.isDefault && readOpenInstance() === instanceId) onOpenInstance(null);
+    if (kind === "remove" && readOpenInstance() === instanceId) onOpenInstance(null);
     const agentId =
-      row.isDefault || row.explicitInstance === undefined
-        ? null
-        : removedInstanceManagedAgent(row.explicitInstance);
+      row.explicitInstance === undefined ? null : removedInstanceManagedAgent(row.explicitInstance);
     if (agentId === null) return;
 
     // The server decides from its latest settings whether this was the last
@@ -846,7 +849,7 @@ export function EnvironmentProviderSettings({
                 chainVerticalScroll
                 className="@min-[48rem]/providers:h-full"
               >
-                <div className="space-y-6 py-4">{renderOpenProvider(openRow)}</div>
+                {renderOpenProvider(openRow)}
               </ScrollArea>
             ) : (
               <p className="px-3 py-6 text-sm text-muted-foreground sm:px-4">
@@ -1109,6 +1112,8 @@ function ProviderInstanceEntry({
   if (saves !== storedSaves) setSaves(saves);
   const instance = (saves.reply ? saves.reply.instance : explicitInstance) ?? { driver };
   const driverOption = providerClients.get(driver);
+  const row = { instanceId, driver, explicitInstance, isDefault };
+  const removalKind = providerInstanceRemovalKind(row);
   const hiddenModels = modelPreferences?.hiddenModels ?? NO_MODELS;
   const modelOrder = modelPreferences?.modelOrder ?? NO_MODELS;
   const favoriteModels = Arr.filterMap(favorites, (favorite) =>
@@ -1272,13 +1277,9 @@ function ProviderInstanceEntry({
       isUpdateDispatching={isUpdateDispatching}
       onUpdate={onUpdate}
       onRemove={
-        isDefault && explicitInstance === undefined
+        removalKind === null
           ? undefined
-          : {
-              kind: isDefault ? "reset" : "remove",
-              run: () =>
-                void actions.removeInstance({ instanceId, driver, explicitInstance, isDefault }),
-            }
+          : { kind: removalKind, run: () => void actions.removeInstance(row) }
       }
       programActions={programActions}
       onRunUpdate={onRunUpdate}

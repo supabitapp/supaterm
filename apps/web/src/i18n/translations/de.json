@@ -8096,7 +8096,6 @@
   "d6cd96276e3373fc": "Seine gespeicherten Einstellungen, einschließlich eines benutzerdefinierten Befehls, werden entfernt.",
   "2d27e987622232bd": ["Den Anbieter ", ["provider"], " entfernen?"],
   "589d377cc1945adc": ["Den Anbieter ", ["provider"], " auf die Standardwerte zurücksetzen?"],
-  "5331d5657b1f0a31": "Seine gespeicherten Einstellungen, einschließlich eines benutzerdefinierten Befehls, werden entfernt. Er wird außerdem ausgeschaltet.",
   "434e8eab2cae6cc0": [["command"], " kann nicht gestartet werden"],
   "19f8f13ec6f2eb91": ["Installiere ", ["provider"], " oder gib den vollständigen Pfad ein."],
   "6fb46dcb3fdcdc6b": ["Ändere den Befehl oder leere das Feld, um ", ["command"], " zu verwenden."],
@@ -10186,7 +10185,6 @@
   "f5b66c481aa3e4df": "Bearbeiten",
   "086f5a6d6476d383": [{ "i": 1, "v": "v" }, " entfernen?"],
   "0d5b3b39f92c04e4": "Anbieter entfernen",
-  "1730d6b8786f9dd9": "Auf Standardwerte zurücksetzen",
   "8e69856c7c280228": "Der Schalter gilt für dieses Projekt. Alles darunter gilt für die gesamte Umgebung.",
   "b55c4d86905fe4d2": "Zum Fortfahren anmelden",
   "7702fc857b2ebb7c": ["Nichts liest aus ", { "i": 1, "v": "v" }, ". Die Geheimnisse selbst bleiben unberührt."],
@@ -12562,5 +12560,10 @@
   "d75acd90f16377c3": ["In ", ["project"], " auschecken"],
   "5211108f81659cde": [["term", "select", { "cr": "Diese Änderungsanfrage", "mr": "Dieser Merge Request", "other": "Dieser Pull Request" }], " stammt aus ", ["repository"]],
   "83e7fe6401f0176f": "Link",
-  "8952c7b5414527c2": "Zur Nachricht hinzufügen"
+  "8952c7b5414527c2": "Zur Nachricht hinzufügen",
+  "7471dec1deaa688e": "Anbieter entfernen",
+  "90078c14e75a9abf": "Auf Standardwerte zurücksetzen",
+  "91b03ada2938b1ce": "Löscht seine gespeicherten Einstellungen und entfernt ihn aus dieser Liste.",
+  "2ab6a4e462b25390": "Löscht seine gespeicherten Einstellungen. Der Anbieter bleibt in dieser Liste.",
+  "f96e428a9455fea1": "Zurücksetzen"
 }

@@ -348,16 +348,24 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("server settings"
     ).pipe(Effect.provide(layerServerSettings())),
   );
 
-  it.effect("removing a custom provider instance drops the preferences that name it", () =>
+  it.effect.each([
+    { kind: "custom", id: "pi_work", driver: "pi" },
+    { kind: "off-by-default built-in", id: "cursor", driver: "cursor" },
+  ])("removing a $kind provider instance drops the preferences that name it", ({ id, driver }) =>
     Effect.gen(function* () {
       const service = yield* ServerSettingsModule.ServerSettingsService;
-      const removed = ProviderInstanceId.make("pi_work");
+      const removed = ProviderInstanceId.make(id);
       const kept = ProviderInstanceId.make("codex");
       const projectId = ProjectId.make("project-a");
       yield* service.updateProviderInstance({
         operation: "create",
         instanceId: removed,
-        instance: { driver: ProviderDriverKind.make("pi"), enabled: true },
+        instance: { driver: ProviderDriverKind.make(driver), enabled: true },
+      });
+      yield* service.updateProviderInstance({
+        operation: "create",
+        instanceId: kept,
+        instance: { driver: ProviderDriverKind.make("codex"), enabled: false },
       });
       yield* service.updateSettings({
         favorites: [
@@ -371,13 +379,16 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("server settings"
         projectSettingsOverrides: {
           [projectId]: {
             defaultModelSelection: createModelSelection(removed, "anthropic/claude-fable-5-2"),
+            providerInstances: { [removed]: { enabled: true }, [kept]: { enabled: true } },
           },
         },
       });
 
+      yield* service.updateProviderInstance({ operation: "remove", instanceId: removed });
+      // Codex is only reset, so what names it stays.
       const settings = yield* service.updateProviderInstance({
         operation: "remove",
-        instanceId: removed,
+        instanceId: kept,
       });
 
       assert.isUndefined(settings.providerInstances[removed]);
@@ -386,6 +397,9 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("server settings"
         [kept]: { hiddenModels: ["astra"], modelOrder: [] },
       });
       assert.isUndefined(settings.projectSettingsOverrides[projectId]?.defaultModelSelection);
+      assert.deepEqual(settings.projectSettingsOverrides[projectId]?.providerInstances, {
+        [kept]: { enabled: true },
+      });
     }).pipe(Effect.provide(layerServerSettings())),
   );
 

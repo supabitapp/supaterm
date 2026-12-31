@@ -16,9 +16,9 @@ import { isReasoningControl } from "./modelTraits.ts";
 import type { ProviderInstanceDescription } from "./providerInstanceSettings.ts";
 
 const FILTER_THRESHOLD = 8;
-const FOLD_ROWS = 20;
+const FOLD_ROWS = 8;
 // Folding away only a few rows costs a click and saves no space.
-const FOLD_THRESHOLD = 25;
+const FOLD_THRESHOLD = 12;
 
 const PROVIDER_ALIAS_SLUGS = new Set(["default", "auto"]);
 

@@ -2505,7 +2505,6 @@
   "5887433c45d03e78": "Tråden kopierades",
   "589c51f650ba0b4d": [["count", "plural", { "one": ["Kunde inte fästa ", ["count"], " tråd"], "other": ["Kunde inte fästa ", ["count"], " trådar"] }]],
   "589d377cc1945adc": ["Återställa leverantören ", ["provider"], " till standardvärdena?"],
-  "5331d5657b1f0a31": "Dess sparade inställningar, inklusive ett eventuellt anpassat kommando, tas bort. Den stängs också av.",
   "434e8eab2cae6cc0": ["Det går inte att starta ", ["command"]],
   "19f8f13ec6f2eb91": ["Installera ", ["provider"], " eller ange den fullständiga sökvägen."],
   "6fb46dcb3fdcdc6b": ["Ändra kommandot eller rensa det för att använda ", ["command"], "."],

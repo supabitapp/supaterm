@@ -7853,7 +7853,6 @@
   "d6cd96276e3373fc": "Se quitarán sus ajustes guardados, incluido cualquier comando personalizado.",
   "2d27e987622232bd": ["¿Quitar el proveedor ", ["provider"], "?"],
   "589d377cc1945adc": ["¿Restablecer el proveedor ", ["provider"], " a sus valores predeterminados?"],
-  "5331d5657b1f0a31": "Se quitarán sus ajustes guardados, incluido cualquier comando personalizado. También se desactivará.",
   "434e8eab2cae6cc0": ["No se puede iniciar ", ["command"]],
   "19f8f13ec6f2eb91": ["Instala ", ["provider"], " o introduce su ruta completa."],
   "6fb46dcb3fdcdc6b": ["Cambia el comando o bórralo para usar ", ["command"], "."],
@@ -9929,7 +9928,6 @@
   "f5b66c481aa3e4df": "Editar",
   "086f5a6d6476d383": ["¿Quitar ", { "i": 1, "v": "v" }, "?"],
   "0d5b3b39f92c04e4": "Quitar proveedor",
-  "1730d6b8786f9dd9": "Restablecer valores predeterminados",
   "8e69856c7c280228": "El interruptor se aplica a este proyecto. Todo lo de abajo se aplica a todo el entorno.",
   "b55c4d86905fe4d2": "Inicia sesión para continuar",
   "7702fc857b2ebb7c": ["Nada lee de ", { "i": 1, "v": "v" }, ". Los secretos en sí no se tocan."],
@@ -12304,5 +12302,10 @@
   "d75acd90f16377c3": ["Hacer checkout en ", ["project"]],
   "5211108f81659cde": ["Esta ", ["term", "select", { "cr": "solicitud de cambios", "mr": "merge request", "other": "pull request" }], " es de ", ["repository"]],
   "83e7fe6401f0176f": "Enlace",
-  "8952c7b5414527c2": "Añadir al mensaje"
+  "8952c7b5414527c2": "Añadir al mensaje",
+  "7471dec1deaa688e": "Quitar proveedor",
+  "90078c14e75a9abf": "Restablecer valores predeterminados",
+  "91b03ada2938b1ce": "Borra sus ajustes guardados y lo quita de esta lista.",
+  "2ab6a4e462b25390": "Borra sus ajustes guardados. El proveedor permanece en esta lista.",
+  "f96e428a9455fea1": "Restablecer"
 }

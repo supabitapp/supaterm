@@ -2616,7 +2616,6 @@
   "5887433c45d03e78": "Thread kopiert",
   "589c51f650ba0b4d": [["count", "plural", { "one": [["count"], " Thread konnte nicht angeheftet werden"], "other": [["count"], " Threads konnten nicht angeheftet werden"] }]],
   "589d377cc1945adc": ["Den Anbieter ", ["provider"], " auf die Standardwerte zurücksetzen?"],
-  "5331d5657b1f0a31": "Seine gespeicherten Einstellungen, einschließlich eines benutzerdefinierten Befehls, werden entfernt. Er wird außerdem ausgeschaltet.",
   "434e8eab2cae6cc0": [["command"], " kann nicht gestartet werden"],
   "19f8f13ec6f2eb91": ["Installiere ", ["provider"], " oder gib den vollständigen Pfad ein."],
   "6fb46dcb3fdcdc6b": ["Ändere den Befehl oder leere das Feld, um ", ["command"], " zu verwenden."],
