@@ -15,6 +15,7 @@ import { Link } from "@tanstack/react-router";
 import { T, useGT, useMessages } from "gt-react";
 
 import { threadPopoutsSupported } from "~/threadPopoutStore";
+import { CommitteeAndAdvisorRow } from "./CommitteeAndAdvisorRow";
 import { SettingsSwitch } from "./SettingsSwitch";
 import { ScopedSwitch } from "./ScopedSwitch";
 import { useSettingsScope } from "./SettingsScopeContext";
@@ -127,6 +128,7 @@ export function LabsSettingsPanel() {
           />
         ) : null}
         {showShareLinks ? <ShareLinksRow /> : null}
+        <CommitteeAndAdvisorRow />
         <DeleteOldToolCallsRow />
       </SettingsSection>
     </SettingsPageContainer>

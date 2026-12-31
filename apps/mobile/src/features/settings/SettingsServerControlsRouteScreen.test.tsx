@@ -213,8 +213,8 @@ vi.mock("./components/SettingsSelectRow", () => ({
     return null;
   },
 }));
-vi.mock("./components/OrchestrationSkillsSection", () => ({
-  OrchestrationSkillsSection: () => null,
+vi.mock("./components/CommitteeAndAdvisorRow", () => ({
+  CommitteeAndAdvisorRow: () => null,
 }));
 vi.mock("./components/BranchNamingSettings", () => ({
   BranchNamingSettings: ({ onChange }: { onChange: NonNullable<typeof mocks.branch.change> }) => {

@@ -10,7 +10,7 @@ import { useGT } from "gt-react-native";
  * undone. Before any pick, it sets the value on everywhere.
  */
 export function ListToggleRow(
-  props: Pick<ListRowContentProps, "icon" | "label" | "description" | "disabled"> & {
+  props: Pick<ListRowContentProps, "icon" | "label" | "description" | "meta" | "disabled"> & {
     readonly descriptionBelow?: boolean;
     readonly value: boolean | null;
     readonly onValueChange: (value: boolean) => void;
@@ -28,6 +28,7 @@ export function ListToggleRow(
       label={props.label}
       description={props.description}
       descriptionBelow={props.descriptionBelow}
+      meta={props.meta}
       disabled={props.disabled}
       accessory={
         props.value === null ? (

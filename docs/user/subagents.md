@@ -22,3 +22,15 @@ A thread can split research, implementation, or review across parallel agents, e
 - **Speed**. A task using a different Codex model from its parent does not inherit Fast or Ultrafast from `service_tier` in `config.toml`. Ask the agent to pick a speed, or save one with your default or fallback model.
 - **PR watching**: Subagents cannot watch pull requests. The parent thread watches them instead.
 - **Linked machines**: Delegating to a linked machine runs a regular thread on that host and wakes the parent when it finishes. If you ask for a separate worktree, it starts from the default branch on the linked machine. You can follow it read-only without pairing directly; see [Read a linked machine's threads](./remote-access.md#read-a-linked-machines-threads).
+
+## Committee and advisor
+
+Two optional skills let your agent consult other agents about the task at hand. The agents they consult only analyze; they are told not to edit files or write code.
+
+- **`/supaterm-advisor <question>`** asks one agent for a second opinion. Your agent briefs it, then reports its verdict along with its own recommendation. Name a provider or model to choose who answers.
+- **`/supaterm-commitee <problem>`** asks two agents, from different providers when possible, to plan a solution in parallel. Your agent passes their disagreements back and forth until they agree, then shares the plan. Use it when you're stuck or facing a hard planning problem. It can take a while.
+
+To add them, turn on **Committee and advisor** in **Settings → Labs** (web and desktop) or **Settings → Threads → Labs** (mobile). Then type `/` at the start of a message, or `$` anywhere, to [pick a skill](./composer.md#commands-and-skills).
+
+- The setting adds both skills to Antigravity, Claude, Codex, Cursor, Grok, OpenCode, and Pi on the selected environments. Turning it on replaces any skill already using one of these names. Turning it off removes only the skills Supaterm added.
+- The agents run as Supaterm-delegated subagents and count toward the usage of the providers they run on.

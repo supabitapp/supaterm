@@ -1,6 +1,4 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { SkillsSettingsPanel } from "../components/settings/SkillsSettings";
 
-export const Route = createFileRoute("/_chat/settings/skills")({
-  component: SkillsSettingsPanel,
-});
+// Moved to /settings/labs; the settings route redirects old links.
+export const Route = createFileRoute("/_chat/settings/skills")({});
