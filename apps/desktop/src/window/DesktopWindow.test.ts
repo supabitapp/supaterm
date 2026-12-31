@@ -146,6 +146,7 @@ function makeFakeBrowserWindow() {
     setTitleBarOverlay: vi.fn(),
     setWindowButtonPosition: vi.fn(),
     show: vi.fn(),
+    showInactive: vi.fn(),
     unmaximize: vi.fn(),
     webContents,
   };

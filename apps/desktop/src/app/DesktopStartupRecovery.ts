@@ -229,7 +229,7 @@ export const listen: Effect.Effect<
   });
 
   const show = Effect.fn("desktop.startupRecovery.show")(
-    function* () {
+    function* (inBackground: boolean) {
       if (yield* Ref.get(quitting)) return;
       // A visible boot shell still needs recovery if the backend has never started.
       const main = yield* electronWindow.main;
@@ -247,7 +247,7 @@ export const listen: Effect.Effect<
       const existing = yield* Ref.get(windowRef);
       if (Option.isSome(existing) && !existing.value.isDestroyed()) {
         yield* render;
-        yield* electronWindow.reveal(existing.value);
+        if (!inBackground) yield* electronWindow.reveal(existing.value);
         return;
       }
       const shouldUseDarkColors = yield* electronTheme.shouldUseDarkColors;
@@ -277,7 +277,9 @@ export const listen: Effect.Effect<
         if (action !== undefined) runFork(runAction(action));
       });
       window.once("ready-to-show", () => {
-        if (!window.isDestroyed()) window.show();
+        if (window.isDestroyed()) return;
+        if (inBackground) window.showInactive();
+        else window.show();
       });
       window.once("closed", () => {
         runFork(
@@ -336,7 +338,7 @@ export const listen: Effect.Effect<
         yield* Ref.set(failureRef, Option.some(failure));
         // The backend manager already logs each failure's reason.
         yield* logWarning("primary backend failing to start");
-        yield* show();
+        yield* show(environment.isDevelopment);
         if (!(yield* Ref.getAndSet(checkedRef, true))) {
           yield* updates.check("startup-recovery").pipe(Effect.forkScoped);
         }
@@ -354,7 +356,7 @@ export const listen: Effect.Effect<
   yield* electronApp.on("activate", () => {
     runFork(
       Ref.get(failureRef).pipe(
-        Effect.flatMap((failure) => (Option.isSome(failure) ? show() : Effect.void)),
+        Effect.flatMap((failure) => (Option.isSome(failure) ? show(false) : Effect.void)),
       ),
     );
   });
