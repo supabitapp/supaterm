@@ -70,7 +70,8 @@ sessions to members that prove their key. No server holds the membership.
   client; a removed computer that rejoins needs a fresh member key without breaking them.
 - **Only full access mints Fleet access.** Inviting, joining and signing in for a client each hand
   out every standard scope on every Fleet computer, so they require a caller holding all of them.
-  Invitations stay in memory: a restart ends them.
+  Invitations stay in memory: a restart ends them. Like peer-link client pairing, inviting and
+  joining stay human-triggered routes with no MCP tool, since an agent could hand out full access.
 - **Removal is eventual.** Computers trade changes on change, on a timer and whenever a member
   signs in, and enforce a removal when it arrives, before publishing the new membership. Each
   session and agent link a computer grants a member is recorded against that member's key so the

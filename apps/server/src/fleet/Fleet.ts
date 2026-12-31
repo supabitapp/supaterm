@@ -493,7 +493,7 @@ const make = Effect.gen(function* () {
       }),
     );
 
-  /** Hands the removal of this computer to the others before forgetting the Fleet, as Deadbolt does. */
+  /** Hands the removal of this computer to the others first, or they would keep letting it in. */
   const leave: Fleet["Service"]["leave"] = Effect.gen(function* () {
     const membership = yield* requireMembership;
     const removal = signFleetChange(membership.secret, {
