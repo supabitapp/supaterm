@@ -32,3 +32,17 @@ export async function findPairingLink(client: IrohHelperClient, words: string) {
     return { _tag: "Failed", reason: irohJoinFailureOf(cause) } as const;
   }
 }
+
+/**
+ * The words of an invitation in order, keyed so a repeated word stays unique; null when they
+ * name their own lookup service, which only reads as one line of text.
+ */
+export function numberedPairingWords(value: string) {
+  if (value.includes("@")) return null;
+  const seen = new Map<string, number>();
+  return value.split("-").map((word, index) => {
+    const earlier = seen.get(word) ?? 0;
+    seen.set(word, earlier + 1);
+    return { key: `${word}:${earlier}`, word, position: index + 1 };
+  });
+}
