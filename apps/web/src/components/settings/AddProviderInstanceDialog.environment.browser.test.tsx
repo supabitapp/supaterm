@@ -57,7 +57,6 @@ vi.mock(import("./AcpRegistrySearchStep"), async (original) => ({
   AcpRegistrySearchStep: ((props: {
     onPrepared: (agent: AcpRegistrySearchAgent) => void;
     onManualConfiguration: () => void;
-    onLocalConfiguration: () => void;
   }) => (
     <div>
       <button type="button" onClick={() => props.onPrepared(preparedAgent)}>
@@ -65,9 +64,6 @@ vi.mock(import("./AcpRegistrySearchStep"), async (original) => ({
       </button>
       <button type="button" onClick={props.onManualConfiguration}>
         Enter registry agent
-      </button>
-      <button type="button" onClick={props.onLocalConfiguration}>
-        Use local command
       </button>
     </div>
   )) as never,
@@ -208,6 +204,7 @@ describe("AddProviderInstanceDialog environment routing", () => {
     const mutation = deferred<{ readonly _tag: "Success"; readonly value: unknown }>();
     settingsHooks.mutate.mockReturnValueOnce(mutation.promise);
     await using _screen = await render(dialog());
+    await click("Browse the ACP Registry");
     await click("Use Kilo Code");
 
     expect(document.body.textContent).toContain("Version 4.2.0");
@@ -239,7 +236,7 @@ describe("AddProviderInstanceDialog environment routing", () => {
   it("creates a local command in the selected environment without a sign-in step", async () => {
     setup();
     await using _screen = await render(dialog());
-    await click("Use local command");
+    await click("Run a local command");
     await type("#add-provider-label", "Deepseek Harness");
     await click("Add provider");
     expect(document.body.textContent).toContain("Enter the command that starts the agent.");

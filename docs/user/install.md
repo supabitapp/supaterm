@@ -124,7 +124,7 @@ Open **Settings → Providers**, select the environment, and enable the provider
 | **Muse Code**      | Install [Muse Code](https://dev.meta.ai/docs/muse-code) and run `muse login`.                                                           | [Muse Code](./providers-muse.md)          |
 | **fx**             | Install [fx](https://fx.sh) and run `fx login`.                                                                                         | [fx](./providers-fx.md)                   |
 | **GitHub Copilot** | Install the Copilot CLI with `npm install -g @github/copilot`, then enable it and sign in under **Settings → Providers**.               | [GitHub Copilot](./providers-copilot.md)  |
-| **ACP Registry**   | Add other agents in **Settings → Providers → Add provider → More agents**.                                                              | [ACP](./providers-acp.md)                 |
+| **ACP Registry**   | Add other agents in **Settings → Providers → Add provider → Browse the ACP Registry**.                                                  | [ACP](./providers-acp.md)                 |
 
 - **Command**: If a CLI isn't on the server's `PATH` (common with version managers), set **Command** in the provider's settings. Cursor's executable is `cursor-agent`, although it signs in with `agent login`.
 - **Updates**: Select an outdated provider and click **Update**. It runs the installer that owns the CLI (Homebrew, mise `latest`, npm, pnpm, Yarn, Bun, Volta, or Vite+) or the CLI's own updater; update Nix, Chocolatey, or pinned mise installs yourself.

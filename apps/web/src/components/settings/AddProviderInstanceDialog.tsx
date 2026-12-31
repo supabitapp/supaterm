@@ -27,8 +27,8 @@ import {
 } from "@supaterm/contracts/providerInstance";
 import type { ProviderClientDefinition } from "@supaterm/provider-core/client";
 import * as Schema from "effect/Schema";
-import { CheckIcon, ChevronRightIcon, ExternalLinkIcon } from "@supaterm/icons";
-import { type FormEvent, type KeyboardEvent, useId, useRef, useState } from "react";
+import { CheckIcon, ChevronRightIcon, ExternalLinkIcon, TerminalIcon } from "@supaterm/icons";
+import { type FormEvent, type KeyboardEvent, type ReactNode, useId, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 
 import {
@@ -41,6 +41,7 @@ import { useManagedPolicy } from "../../state/managedPolicy";
 import { providersIgnoringCheckedAtAtom } from "../../state/server";
 import { readEnvironmentScope, useEnvironmentScope } from "../../state/session";
 import { ProviderInstanceIcon } from "../chat/ProviderInstanceIcon";
+import { ACPRegistryIcon } from "../Icons";
 import { Alert, AlertAction, AlertDescription, AlertTitle } from "../ui/alert";
 import { Badge } from "../ui/badge";
 import { Button, InlineButton } from "../ui/button";
@@ -123,31 +124,28 @@ function ProviderOptionGrid({
   options,
   added,
   value,
-  disabled,
   onValueChange,
 }: {
   readonly options: ReadonlyArray<ProviderClientDefinition>;
   readonly added: ReadonlySet<string>;
   readonly value: ProviderDriverKind | null;
-  readonly disabled: boolean;
   readonly onValueChange: (value: string) => void;
 }) {
   const gt = useGT();
   return (
     <RadioGroup
       aria-label={gt({ context: "wizard step" })`Provider`}
-      disabled={disabled}
       value={value}
       onValueChange={(next) => {
         if (next !== null) onValueChange(next);
       }}
-      className="grid grid-cols-1 sm:grid-cols-2"
+      className="grid grid-cols-1 sm:grid-cols-3"
     >
       {options.map((option) => (
         <RadioPrimitive.Root
           key={option.driverKind}
           value={option.driverKind}
-          className="relative flex min-h-11 cursor-pointer items-center gap-3 rounded-lg bg-card px-3 py-2 text-left text-muted-foreground outline-none ring-1 ring-black/5 hover:bg-muted focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring data-checked:bg-primary/8 data-checked:text-foreground data-checked:ring-2 data-checked:ring-inset data-checked:ring-primary data-checked:hover:bg-primary/8 dark:bg-white/3 dark:ring-white/5 dark:hover:bg-white/5 dark:data-checked:bg-primary/15 dark:data-checked:ring-primary dark:data-checked:hover:bg-primary/15"
+          className="relative flex min-h-11 cursor-pointer items-center gap-2 rounded-lg bg-card px-3 py-2 text-left text-muted-foreground outline-none ring-1 ring-black/5 hover:bg-muted focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring data-checked:bg-primary/8 data-checked:text-foreground data-checked:ring-2 data-checked:ring-inset data-checked:ring-primary data-checked:hover:bg-primary/8 dark:bg-white/3 dark:ring-white/5 dark:hover:bg-white/5 dark:data-checked:bg-primary/15 dark:data-checked:ring-primary dark:data-checked:hover:bg-primary/15"
         >
           <ProviderInstanceIcon
             driverKind={option.driverKind}
@@ -176,6 +174,28 @@ function ProviderOptionGrid({
         </RadioPrimitive.Root>
       ))}
     </RadioGroup>
+  );
+}
+
+function AgentSourceTile({
+  icon,
+  label,
+  onClick,
+}: {
+  readonly icon: ReactNode;
+  readonly label: string;
+  readonly onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className="flex min-h-11 cursor-pointer items-center gap-2 rounded-lg bg-card px-3 py-2 text-left text-muted-foreground outline-none ring-1 ring-black/5 hover:bg-muted focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring dark:bg-white/3 dark:ring-white/5 dark:hover:bg-white/5"
+    >
+      {icon}
+      <span className="min-w-0 flex-1 truncate text-sm font-medium text-foreground">{label}</span>
+      <ChevronRightIcon aria-hidden className="size-4 shrink-0" />
+    </button>
   );
 }
 
@@ -270,7 +290,7 @@ interface AddProviderInstanceDialogProps {
   readonly environmentLabel: string;
   readonly onOpenChange: (open: boolean) => void;
   readonly onCreated?: (instanceId: ProviderInstanceId, driver: ProviderDriverKind) => void;
-  /** Opens at the agent search instead of the built-in providers. */
+  /** Opens at the ACP Registry instead of the built-in providers. */
   readonly showMoreProviders?: boolean;
   /** False leaves out the choice to connect a ChatGPT account, as the Welcome page does. */
   readonly offerChatGptAccount?: boolean;
@@ -307,13 +327,15 @@ export function AddProviderInstanceDialog({
   );
 
   const [step, setStep] = useState(0);
+  const [registryOpen, setRegistryOpen] = useState(showMoreProviders);
+  const browsingRegistry = agentsAllowed && registryOpen;
   const [choice, setChoice] = useState<Choice>(() => ({
     kind: "provider",
     driver:
       (options.find((option) => !addedDrivers.has(option.driverKind)) ?? options[0])?.driverKind ??
       CODEX_DRIVER_KIND,
   }));
-  // The tile Back returns to after an agent was opened from the list below the tiles.
+  // Kept apart from the choice, so the tiles still show it after an agent was opened instead.
   const [selectedDriver, setSelectedDriver] = useState(
     choice.kind === "provider" ? choice.driver : CODEX_DRIVER_KIND,
   );
@@ -338,7 +360,7 @@ export function AddProviderInstanceDialog({
 
   const registry = useAcpRegistrySearch(
     environmentId,
-    agentsAllowed && step === 0 && !addingChatGptAccount,
+    browsingRegistry && step === 0 && !addingChatGptAccount,
   );
   const isPreparingAgent = registry.preparingId !== null;
 
@@ -419,9 +441,16 @@ export function AddProviderInstanceDialog({
     nameRef.current?.select();
   };
 
+  const browseRegistry = () => {
+    // Rendered before focusing: the search exists only once the registry shows.
+    flushSync(() => setRegistryOpen(true));
+    searchRef.current?.focus();
+  };
+
   const goBack = () => {
     if (isSaving) return;
-    setStep(0);
+    if (step === 0) setRegistryOpen(false);
+    else setStep(0);
   };
 
   const handleSave = async () => {
@@ -535,7 +564,7 @@ export function AddProviderInstanceDialog({
         initialFocus={(openType) =>
           openType === "touch"
             ? popupRef.current
-            : ((showMoreProviders
+            : ((browsingRegistry
                 ? searchRef.current
                 : popupRef.current?.querySelector<HTMLElement>('[role="radio"][data-checked]')) ??
               true)
@@ -570,7 +599,9 @@ export function AddProviderInstanceDialog({
                 summaries={[choiceName, null]}
                 showSummaries
                 isStepDisabled={(index) =>
-                  isSaving || isPreparingAgent || (index === 1 && options.length === 0)
+                  isSaving ||
+                  isPreparingAgent ||
+                  (index === 1 && step === 0 && (browsingRegistry || options.length === 0))
                 }
                 onStepChange={(next) => {
                   if (next === step) return;
@@ -581,27 +612,47 @@ export function AddProviderInstanceDialog({
             </WizardHeader>
 
             <WizardPanel>
-              {step === 0 ? (
-                <div className="grid gap-6">
+              {step === 0 && browsingRegistry ? (
+                <AcpRegistrySearchStep
+                  environmentId={environmentId}
+                  registry={registry}
+                  providerInstances={settings.providerInstances}
+                  onPrepared={(agent) => openDetails({ kind: "agent", agent })}
+                  onManualConfiguration={() => openDetails({ kind: "agentId" })}
+                  searchInputRef={searchRef}
+                />
+              ) : null}
+              {step === 0 && !browsingRegistry ? (
+                <div className="grid gap-5">
                   {options.length > 0 ? (
                     <ProviderOptionGrid
                       options={options}
                       added={addedDrivers}
                       value={selectedDriver}
-                      disabled={isPreparingAgent}
                       onValueChange={(value) => setSelectedDriver(ProviderDriverKind.make(value))}
                     />
                   ) : null}
                   {agentsAllowed ? (
-                    <AcpRegistrySearchStep
-                      environmentId={environmentId}
-                      registry={registry}
-                      providerInstances={settings.providerInstances}
-                      onPrepared={(agent) => openDetails({ kind: "agent", agent })}
-                      onManualConfiguration={() => openDetails({ kind: "agentId" })}
-                      onLocalConfiguration={() => openDetails({ kind: "command" })}
-                      searchInputRef={searchRef}
-                    />
+                    <section className="grid gap-2" aria-labelledby="add-provider-more-agents">
+                      <h3
+                        id="add-provider-more-agents"
+                        className="text-xs font-medium text-muted-foreground"
+                      >
+                        <T>More agents</T>
+                      </h3>
+                      <div className="grid gap-3 sm:grid-cols-2">
+                        <AgentSourceTile
+                          icon={<ACPRegistryIcon className="size-4 shrink-0" />}
+                          label={gt`Browse the ACP Registry`}
+                          onClick={browseRegistry}
+                        />
+                        <AgentSourceTile
+                          icon={<TerminalIcon aria-hidden className="size-4 shrink-0" />}
+                          label={gt`Run a local command`}
+                          onClick={() => openDetails({ kind: "command" })}
+                        />
+                      </div>
+                    </section>
                   ) : null}
                 </div>
               ) : null}
@@ -829,10 +880,10 @@ export function AddProviderInstanceDialog({
               <Button
                 size="sm"
                 variant="ghost"
-                disabled={isSaving}
-                onClick={step === 0 ? close : goBack}
+                disabled={isSaving || isPreparingAgent}
+                onClick={step === 0 && !browsingRegistry ? close : goBack}
               >
-                {step === 0 ? gt`Cancel` : gt`Back`}
+                {step === 0 && !browsingRegistry ? gt`Cancel` : gt`Back`}
               </Button>
               {step === 1 ? (
                 <Button
@@ -853,11 +904,10 @@ export function AddProviderInstanceDialog({
                     <T>Add provider</T>
                   )}
                 </Button>
-              ) : options.length > 0 ? (
+              ) : options.length > 0 && !browsingRegistry ? (
                 <Button
                   key="next"
                   size="sm"
-                  disabled={isPreparingAgent}
                   onClick={() => openDetails({ kind: "provider", driver: selectedDriver })}
                 >
                   <T>Next</T>

@@ -19,7 +19,7 @@ import {
   isConfiguredAcpRegistryAgent,
   isFirstClassAcpAgent,
 } from "@supaterm/client-runtime/acp-agents";
-import { ChevronDownIcon, ExternalLinkIcon } from "@supaterm/icons";
+import { ChevronRightIcon, ExternalLinkIcon } from "@supaterm/icons";
 import { type M, msg, T, useGT, useMessages, Var, plural, part } from "gt-react";
 import { type FormEvent, type Ref, useState } from "react";
 
@@ -27,10 +27,11 @@ import { useDeadlinePassed } from "../../hooks/useDeadline";
 import { serverEnvironment } from "../../state/server";
 import { useEnvironmentQuery } from "../../state/query";
 import { useAtomCommand } from "../../state/use-atom-command";
+import { cn } from "../../lib/utils";
 import { Alert, AlertAction, AlertDescription } from "../ui/alert";
 import { Button } from "../ui/button";
+import { ScrollArea } from "../ui/scroll-area";
 import { SearchField } from "../ui/search-field";
-import { Menu, MenuItem, MenuPopup, MenuTrigger } from "../ui/menu";
 import { Spinner } from "../ui/spinner";
 import { ProviderInstanceIcon } from "../chat/ProviderInstanceIcon";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
@@ -140,7 +141,6 @@ interface AcpRegistrySearchStepProps {
   readonly providerInstances: Readonly<Record<string, ProviderInstanceConfig>>;
   readonly onPrepared: (agent: AcpRegistrySearchAgent) => void;
   readonly onManualConfiguration: () => void;
-  readonly onLocalConfiguration: () => void;
   readonly searchInputRef?: Ref<HTMLInputElement>;
 }
 
@@ -150,7 +150,6 @@ export function AcpRegistrySearchStep({
   providerInstances,
   onPrepared,
   onManualConfiguration,
-  onLocalConfiguration,
   searchInputRef,
 }: AcpRegistrySearchStepProps) {
   const gt = useGT();
@@ -172,7 +171,7 @@ export function AcpRegistrySearchStep({
   const resultCount = results?.length ?? 0;
 
   return (
-    <section className="grid gap-3" aria-labelledby="acp-registry-search-heading">
+    <section className="grid grid-cols-1 gap-3" aria-labelledby="acp-registry-search-heading">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <h3 className="text-sm font-medium text-foreground" id="acp-registry-search-heading">
@@ -182,22 +181,14 @@ export function AcpRegistrySearchStep({
             <T>Agents from the ACP Registry, an open list of coding agents.</T>
           </p>
         </div>
-        <Menu>
-          <MenuTrigger
-            render={<Button size="sm" variant="outline" disabled={preparingId !== null} />}
-          >
-            <T>Set up manually</T>
-            <ChevronDownIcon aria-hidden />
-          </MenuTrigger>
-          <MenuPopup align="end">
-            <MenuItem onClick={onLocalConfiguration}>
-              <T>Run a local command</T>
-            </MenuItem>
-            <MenuItem onClick={onManualConfiguration}>
-              <T>Enter a registry ID</T>
-            </MenuItem>
-          </MenuPopup>
-        </Menu>
+        <Button
+          size="sm"
+          variant="outline"
+          disabled={preparingId !== null}
+          onClick={onManualConfiguration}
+        >
+          <T>Enter a registry ID</T>
+        </Button>
       </div>
 
       <form onSubmit={handleSearch}>
@@ -229,55 +220,60 @@ export function AcpRegistrySearchStep({
               : ""}
       </div>
 
-      {search.error ? (
-        <Alert variant="error" role="status" aria-live="polite">
-          <AlertDescription>{search.error}</AlertDescription>
-          <AlertAction>
-            <Button
-              size="xs"
-              variant="outline"
-              disabled={search.isPending}
-              onClick={search.refresh}
-            >
-              <T>Try again</T>
-            </Button>
-          </AlertAction>
-        </Alert>
-      ) : null}
-
-      {isInitialSearch ? (
-        <div className="flex min-h-28 items-center justify-center gap-2 text-sm text-muted-foreground">
-          <Spinner aria-hidden size="sm" />
-          <T>Loading agents…</T>
-        </div>
-      ) : null}
-
-      {results ? (
-        results.length === 0 ? (
-          <div className="flex min-h-28 flex-col items-center justify-center rounded-2xl border border-dashed px-4 text-center">
-            <p className="text-sm font-medium">
-              <T>No compatible agents found</T>
-            </p>
-            <p className="mt-1 text-xs text-muted-foreground">
-              <T>Try a broader search.</T>
-            </p>
+      {/* One height for every state, so the dialog doesn't resize while someone types. */}
+      <div className="-mx-2 flex h-[min(20rem,40dvh)] flex-col gap-3">
+        {search.error ? (
+          <div className="px-2">
+            <Alert variant="error" role="status" aria-live="polite">
+              <AlertDescription>{search.error}</AlertDescription>
+              <AlertAction>
+                <Button
+                  size="xs"
+                  variant="outline"
+                  disabled={search.isPending}
+                  onClick={search.refresh}
+                >
+                  <T>Try again</T>
+                </Button>
+              </AlertAction>
+            </Alert>
           </div>
-        ) : (
-          <div>
-            {results.map((agent) => (
-              <AcpRegistryAgentRow
-                agent={agent}
-                alreadyAdded={isConfiguredAcpRegistryAgent(providerInstances, agent.id)}
-                canAdd={canManageProviders && preparingId === null}
-                error={prepareError?.agentId === agent.id ? prepareError.message : null}
-                isPreparing={preparingId === agent.id}
-                key={agent.id}
-                onChoose={handlePrepare}
-              />
-            ))}
+        ) : null}
+
+        {isInitialSearch ? (
+          <div className="flex flex-1 items-center justify-center gap-2 text-sm text-muted-foreground">
+            <Spinner aria-hidden size="sm" />
+            <T>Loading agents…</T>
           </div>
-        )
-      ) : null}
+        ) : null}
+
+        {results ? (
+          results.length === 0 ? (
+            <div className="flex flex-1 flex-col items-center justify-center px-4 text-center">
+              <p className="text-sm font-medium">
+                <T>No compatible agents found</T>
+              </p>
+              <p className="mt-1 text-xs text-muted-foreground">
+                <T>Try a broader search.</T>
+              </p>
+            </div>
+          ) : (
+            <ScrollArea scrollFade observeContent className="flex-1">
+              {results.map((agent) => (
+                <AcpRegistryAgentRow
+                  agent={agent}
+                  alreadyAdded={isConfiguredAcpRegistryAgent(providerInstances, agent.id)}
+                  canAdd={canManageProviders && preparingId === null}
+                  error={prepareError?.agentId === agent.id ? prepareError.message : null}
+                  isPreparing={preparingId === agent.id}
+                  key={agent.id}
+                  onChoose={handlePrepare}
+                />
+              ))}
+            </ScrollArea>
+          )
+        ) : null}
+      </div>
     </section>
   );
 }
@@ -301,27 +297,61 @@ function AcpRegistryAgentRow({
   const progressLabel = agent.distribution === "binary" ? gt`Downloading…` : gt`Preparing…`;
   const aboutUrl = agent.website || agent.repository;
   return (
-    <article className="min-w-0 py-2.5">
-      <div className="flex min-w-0 items-center justify-between gap-3">
-        <div className="grid min-w-0 flex-1 grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3">
-          <ProviderInstanceIcon
-            driverKind={ProviderDriverKind.make("acpRegistry")}
-            displayName={agent.name}
-            acpRegistryAgentId={agent.id}
-            acpRegistryIconUrl={agent.icon ?? undefined}
-            iconClassName="size-6 rounded-md text-muted-foreground"
-          />
-          <h4 dir="auto" className="min-w-0 truncate text-sm font-medium text-foreground">
-            {agent.name}
+    <article
+      className={cn(
+        "relative rounded-lg py-2 ps-2 pe-3",
+        canAdd && !alreadyAdded && "hover:bg-muted dark:hover:bg-white/5",
+      )}
+    >
+      <div className="flex min-w-0 items-center gap-3">
+        <ProviderInstanceIcon
+          driverKind={ProviderDriverKind.make("acpRegistry")}
+          displayName={agent.name}
+          acpRegistryAgentId={agent.id}
+          acpRegistryIconUrl={agent.icon ?? undefined}
+          iconClassName="size-5 rounded-md text-muted-foreground"
+        />
+        <div className="min-w-0 flex-1">
+          <h4 dir="auto" className="truncate text-sm font-medium text-foreground">
+            {alreadyAdded ? (
+              agent.name
+            ) : (
+              // Stretched over the row, so all of it chooses the agent except the link.
+              <button
+                type="button"
+                aria-label={
+                  isPreparing
+                    ? agent.distribution === "binary"
+                      ? gt`Downloading ${{ name: agent.name }}`
+                      : gt`Preparing ${{ name: agent.name }}`
+                    : gt({ context: "verb, adds an agent" })`Choose ${{ name: agent.name }}`
+                }
+                disabled={!canAdd}
+                onClick={() => onChoose(agent)}
+                className="cursor-pointer outline-none after:absolute after:inset-0 after:rounded-lg focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-ring disabled:cursor-default"
+              >
+                {agent.name}
+              </button>
+            )}
           </h4>
           {agent.description ? (
-            <p dir="auto" className="col-start-2 mt-0.5 truncate text-xs text-muted-foreground">
+            <p dir="auto" className="truncate text-xs text-muted-foreground">
               {agent.description}
             </p>
           ) : null}
         </div>
-        <div className="flex shrink-0 items-center gap-1.5">
-          {aboutUrl ? (
+        {isPreparing ? (
+          <span className="flex shrink-0 items-center gap-1.5 text-xs text-muted-foreground">
+            <Spinner aria-hidden size="sm" />
+            {progressLabel}
+          </span>
+        ) : alreadyAdded ? (
+          <span className="shrink-0 text-xs text-muted-foreground">
+            {gt({ context: "provider is already set up" })`Added`}
+          </span>
+        ) : null}
+        {aboutUrl ? (
+          <div className="relative z-10 shrink-0">
             <SharedTooltipTrigger
               render={
                 <Button
@@ -339,39 +369,18 @@ function AcpRegistryAgentRow({
                 </T>
               }
             />
-          ) : null}
-          {alreadyAdded ? (
-            <span className="px-2 text-xs text-muted-foreground">
-              {gt({ context: "provider is already set up" })`Added`}
-            </span>
-          ) : (
-            <Button
-              aria-label={
-                isPreparing
-                  ? agent.distribution === "binary"
-                    ? gt`Downloading ${{ name: agent.name }}`
-                    : gt`Preparing ${{ name: agent.name }}`
-                  : gt({ context: "verb, adds an agent" })`Choose ${{ name: agent.name }}`
-              }
-              disabled={!canAdd}
-              onClick={() => onChoose(agent)}
-              size="sm"
-              variant="outline"
-            >
-              {isPreparing ? (
-                <>
-                  <Spinner aria-hidden />
-                  {progressLabel}
-                </>
-              ) : (
-                gt({ context: "verb, picks an agent" })`Choose`
-              )}
-            </Button>
+          </div>
+        ) : null}
+        <ChevronRightIcon
+          aria-hidden
+          className={cn(
+            "size-4 shrink-0 text-muted-foreground",
+            (alreadyAdded || isPreparing) && "invisible",
           )}
-        </div>
+        />
       </div>
       {error ? (
-        <p role="alert" className="mt-1 ps-9 text-xs text-destructive">
+        <p role="alert" className="mt-1 ps-8 text-xs text-destructive">
           {error}
         </p>
       ) : null}
