@@ -185,12 +185,14 @@ const handleCheckForUpdatesClick = Effect.fn("desktop.menu.handleCheckForUpdates
   const updates = yield* DesktopUpdates.DesktopUpdates;
   const electronDialog = yield* ElectronDialog.ElectronDialog;
   const desktopWindow = yield* DesktopWindow.DesktopWindow;
+  // The fallback dialogs need no main window. Opening one before the backend
+  // answers strands the renderer on a failed auth bootstrap.
+  yield* desktopWindow.activate;
   const disabledReason = yield* updates.disabledReason;
   if (Option.isSome(disabledReason)) {
     yield* logUpdaterInfo("manual update check requested, but updates are disabled", {
       disabledReason: disabledReason.value,
     });
-    yield* desktopWindow.activate;
     if (yield* desktopWindow.showUpdateStatus) return;
     yield* electronDialog.showMessageBox({
       type: "info",
@@ -202,9 +204,6 @@ const handleCheckForUpdatesClick = Effect.fn("desktop.menu.handleCheckForUpdates
     return;
   }
 
-  // The fallback dialogs need no main window. Opening one before the backend
-  // answers strands the renderer on a failed auth bootstrap.
-  yield* desktopWindow.activate;
   yield* checkForUpdatesFromMenu(checkLock);
 });
 
