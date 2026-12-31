@@ -6,6 +6,7 @@ import {
   isMessagePhraseMatch,
   isNamePhraseMatch,
   PALETTE_SECONDARY_LIMIT,
+  PALETTE_MESSAGE_LIMIT,
   PALETTE_THREAD_LIMIT,
   rankSearchGroups,
   scoreSearchTerms,
@@ -154,7 +155,10 @@ export function filterCommandPaletteItems(
   }
   if (newestFirst) {
     const threads = newestSearchResults(
-      [...ranked.filter((item) => item.kind === "thread"), ...fromMessages],
+      [
+        ...ranked.filter((item) => item.kind === "thread"),
+        ...fromMessages.slice(0, PALETTE_MESSAGE_LIMIT),
+      ],
       (item) =>
         (item.fromMessages ? currentMessageMatches?.get(item.key)?.messageCreatedAt : null) ??
         item.searchTimestamp,

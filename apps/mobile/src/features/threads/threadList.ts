@@ -1235,20 +1235,23 @@ function buildThreadListSearchLayout(
   const searchableThreads = filterSearchableThreads(listedThreads);
   // The same matches as the command palette, typo fallback included. Only
   // listed threads are ranked: a hidden exact match must not turn typos off.
-  const rankedMatches = rankSearchItems(searchableThreads, (thread, options) =>
-    scoreThreadSearch(
-      query,
-      threadSearchSubject(
-        thread,
-        input.projectTitleByKey?.get(`${thread.environmentId}:${thread.projectId}`) ?? null,
-        input.environmentLabelById?.get(thread.environmentId) ?? null,
+  const rankedMatches = rankSearchItems(
+    searchableThreads,
+    (thread, options) =>
+      scoreThreadSearch(
+        query,
+        threadSearchSubject(
+          thread,
+          input.projectTitleByKey?.get(`${thread.environmentId}:${thread.projectId}`) ?? null,
+          input.environmentLabelById?.get(thread.environmentId) ?? null,
+        ),
+        nowMs,
+        {
+          ...options,
+          picks: false,
+        },
       ),
-      nowMs,
-      {
-        ...options,
-        picks: false,
-      },
-    ),
+    input.newestFirst ? "input" : "ranked",
   );
   const rankedThreads = new Set(rankedMatches.map(({ item }) => item));
   const threadByKey = new Map(

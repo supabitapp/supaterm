@@ -31,6 +31,7 @@ import {
   foldSearchQuery,
   isMessageWordMatch,
   PALETTE_MESSAGE_LIMIT,
+  PALETTE_THREAD_LIMIT,
   projectSearchPathTerm,
   rankMessageMatches,
   pickedQuery,
@@ -591,7 +592,7 @@ function PaletteContent(
     shownOrder,
     search.query,
     rankedMessageKeys,
-    PALETTE_MESSAGE_LIMIT,
+    newestFirst ? PALETTE_MESSAGE_LIMIT + PALETTE_THREAD_LIMIT : PALETTE_MESSAGE_LIMIT,
     {
       newestFirst,
       locked: selection !== null || search.isSettled,

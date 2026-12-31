@@ -31,6 +31,24 @@ const keys = (results: ReadonlyArray<{ readonly key: string }>) =>
   results.map((entry) => entry.key);
 
 describe("filterCommandPaletteItems", () => {
+  it("keeps ten snippets after a typo match also appears as a title", () => {
+    const matches = Array.from({ length: 12 }, (_, index) =>
+      item(String(index), index === 0 ? "Releaze" : "Notes", "thread"),
+    );
+    const results = filterCommandPaletteItems(
+      matches,
+      "release",
+      keys(matches),
+      NOW,
+      undefined,
+      null,
+      false,
+      true,
+    );
+    expect(keys(results)).toEqual(keys(matches.slice(0, 11)));
+    expect(results.filter((row) => row.fromMessages)).toHaveLength(10);
+  });
+
   it("ranks like the web palette, whole words first, with every token required", () => {
     // A thread active today outranks a project that matches as well, but not
     // one whose whole name was typed.

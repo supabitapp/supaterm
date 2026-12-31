@@ -100,6 +100,7 @@ export function useThreadListSearchMatches(input: {
   );
   const rankedKeys = useMemo(() => {
     if (search.matches.length === 0) return [];
+    if (sort.newestFirst) return search.matches.map(threadSearchMatchKey);
     return rankMessageMatches(
       search.matches,
       (match) => subjectByKey.get(threadSearchMatchKey(match)),
@@ -107,7 +108,7 @@ export function useThreadListSearchMatches(input: {
       now,
       { picks: false },
     ).map(threadSearchMatchKey);
-  }, [now, search.matches, search.query, subjectByKey]);
+  }, [now, search.matches, search.query, sort.newestFirst, subjectByKey]);
   const matchByKey = useMemo(
     () => new Map(search.matches.map((match) => [threadSearchMatchKey(match), match])),
     [search.matches],

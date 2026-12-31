@@ -5,6 +5,7 @@ import {
   isMessagePhraseMatch,
   isNamePhraseMatch,
   PALETTE_SECONDARY_LIMIT,
+  PALETTE_MESSAGE_LIMIT,
   PALETTE_THREAD_LIMIT,
   projectSearchPathTerm,
   rankSearchGroups,
@@ -807,7 +808,7 @@ export function filterCommandPaletteGroups(
       value: "threads-search",
       label: resolve(msg("Threads")),
       items: newestSearchResults(
-        [...(threads?.items ?? []), ...unlistedMessages],
+        [...(threads?.items ?? []), ...unlistedMessages.slice(0, PALETTE_MESSAGE_LIMIT)],
         (item) => item.searchTimestamp,
       ),
     };

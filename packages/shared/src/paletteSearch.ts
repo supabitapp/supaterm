@@ -2856,6 +2856,7 @@ export function rankSearchGroups<G, T, M extends SearchGroupMatch>(
     readonly limit?: number;
   }>,
   score: (item: T, options: { readonly typos: boolean }, group: G) => M | null,
+  order: "ranked" | "input" = "ranked",
 ): Array<{ readonly group: G; readonly ranked: ReadonlyArray<RankedSearchItem<T, M>> }> {
   const rank = (typos: boolean) => {
     const options = { typos };
@@ -2922,7 +2923,9 @@ export function rankSearchGroups<G, T, M extends SearchGroupMatch>(
   result.matchedGroups.sort((left, right) => right.best - left.best || left.order - right.order);
   return result.matchedGroups.map(({ group, items }) => ({
     group,
-    ranked: items.sort(compareIndexedSearchItems).map(({ item, match }) => ({ item, match })),
+    ranked: (order === "ranked" ? items.sort(compareIndexedSearchItems) : items).map(
+      ({ item, match }) => ({ item, match }),
+    ),
   }));
 }
 
@@ -2933,8 +2936,9 @@ export function rankSearchItems<
 >(
   items: ReadonlyArray<T>,
   score: (item: T, options: { readonly typos: boolean }) => M | null,
+  order: "ranked" | "input" = "ranked",
 ): ReadonlyArray<RankedSearchItem<T, M>> {
-  return rankSearchGroups([{ group: null, items }], score)[0]?.ranked ?? [];
+  return rankSearchGroups([{ group: null, items }], score, order)[0]?.ranked ?? [];
 }
 
 export interface SearchTermsMatch {

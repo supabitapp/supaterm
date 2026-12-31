@@ -10,6 +10,7 @@ import {
   foldSearchQuery,
   isMessageWordMatch,
   PALETTE_MESSAGE_LIMIT,
+  PALETTE_THREAD_LIMIT,
   pickedQuery,
   rankMessageMatches,
 } from "@supaterm/shared/paletteSearch";
@@ -362,7 +363,7 @@ export function useCommandPaletteThreadItems(input: {
     shownOrder,
     messageSearch.query,
     rankedMessageItems.map((item) => item.value),
-    PALETTE_MESSAGE_LIMIT,
+    input.newestFirst ? PALETTE_MESSAGE_LIMIT + PALETTE_THREAD_LIMIT : PALETTE_MESSAGE_LIMIT,
     {
       newestFirst: input.newestFirst,
       locked: hasInteractedWithResults || messageSearch.isSettled,

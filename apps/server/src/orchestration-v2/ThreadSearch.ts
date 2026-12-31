@@ -1126,13 +1126,16 @@ export const make = Effect.gen(function* () {
     // Filter matches first so latestUserMessageAt only scans matched threads, not all history.
     const noTypoOptions = { typos: false, picks: input.picks } as const;
     const typoOptions = { typos: true, picks: input.picks } as const;
-    const matched = rankSearchItems(input.candidates, (row, options) =>
-      scoreThreadSearch(
-        input.normalizedQuery,
-        row.base,
-        input.now,
-        options.typos ? typoOptions : noTypoOptions,
-      ),
+    const matched = rankSearchItems(
+      input.candidates,
+      (row, options) =>
+        scoreThreadSearch(
+          input.normalizedQuery,
+          row.base,
+          input.now,
+          options.typos ? typoOptions : noTypoOptions,
+        ),
+      input.newestFirst ? "input" : "ranked",
     );
     if (input.newestFirst && matched.length) {
       const ids = encodeThreadIds(matched.map(({ item }) => item.base.id));
