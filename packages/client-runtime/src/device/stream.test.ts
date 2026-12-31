@@ -206,6 +206,38 @@ describe("native device stream transport", () => {
     client.stop();
   });
 
+  it("shows the Android keyframe that opened the decoder instead of asking for another", async () => {
+    const { client, opened } = setup("android");
+    vi.stubGlobal(
+      "VideoDecoder",
+      class {
+        static isConfigSupported = async () => ({ supported: true });
+        state = "unconfigured";
+        decodeQueueSize = 0;
+        configure() {
+          this.state = "configured";
+        }
+        decode() {}
+        close() {}
+      },
+    );
+    client.start();
+    const socket = await opened;
+    const keyframe = Uint8Array.of(0, 0, 0, 1, 0x67, 0x64, 0, 0x1f, 0, 0, 1, 0x65, 0xaa);
+    const delta = Uint8Array.of(0, 0, 1, 0x41, 0xbb);
+    socket.onmessage?.({ data: keyframe.buffer });
+    socket.onmessage?.({ data: delta.buffer });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(vi.mocked(EncodedVideoChunk).mock.calls.map(([{ type, data }]) => [type, data])).toEqual(
+      [
+        ["key", keyframe],
+        ["delta", delta],
+      ],
+    );
+    expect(socket.send).not.toHaveBeenCalled();
+    client.stop();
+  });
+
   it("renews an expired Android ticket when the HTTP upgrade is rejected instead of retrying it forever", async () => {
     const { client, opened, events } = setup("android");
     client.start();

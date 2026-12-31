@@ -370,6 +370,7 @@ it.effect("encodes only frames it sends, and sends images when encoding is slow 
     });
     let motionLevel: () => number | null = () => 0;
     const opened = yield* Deferred.make<string>();
+    const ready = yield* Deferred.make<void>();
     const encoding = yield* Queue.unbounded<number>();
     const encoded = yield* Queue.unbounded<void>();
     const browser = ServerBrowser.ServerBrowser.of({
@@ -379,6 +380,7 @@ it.effect("encodes only frames it sends, and sends images when encoding is slow 
       answerFileChooser: () => Effect.succeed(false),
       openVideoEncoder: (codec) =>
         Deferred.succeed(opened, codec).pipe(
+          Effect.andThen(Deferred.await(ready)),
           Effect.as(
             Option.some<PreviewVideoEncode>((jpeg, options) =>
               Queue.offer(encoding, jpeg[1]!).pipe(
@@ -419,6 +421,7 @@ it.effect("encodes only frames it sends, and sends images when encoding is slow 
     const { ticket } = yield* issueMediaTicket(auth, [AuthOrchestrationReadScope]);
     const origin = HttpServer.formatAddress(server.address).replace(/^http/, "ws");
     const received = yield* Queue.unbounded<ReadonlyArray<number>>();
+    const viewports = yield* Queue.unbounded<void>();
     const socket = yield* Effect.acquireRelease(
       Effect.sync(
         () =>
@@ -430,14 +433,20 @@ it.effect("encodes only frames it sends, and sends images when encoding is slow 
     );
     socket.binaryType = "arraybuffer";
     socket.addEventListener("message", (event) => {
-      if (typeof event.data === "string") return;
+      if (typeof event.data === "string") {
+        if (event.data.includes("viewport")) Queue.offerUnsafe(viewports, undefined);
+        return;
+      }
       socket.send(JSON.stringify({ type: "ack" }));
       const data = new Uint8Array(event.data as ArrayBuffer);
       if (data.byteLength > 0) Queue.offerUnsafe(received, [...data]);
     });
     expect(yield* Deferred.await(opened)).toBe("av1");
 
-    yield* Queue.offer(output, frame(1));
+    // The first picture waits for the encoder, or the first interaction would pay for a keyframe.
+    yield* Queue.offerAll(output, [frame(1), { _tag: "viewport", width: 1, height: 1 }]);
+    yield* Queue.take(viewports);
+    yield* Deferred.succeed(ready, undefined);
     expect(yield* Queue.take(encoding)).toBe(1);
     // Frames 2 and 3 arrive while 1 encodes, so 2 is dropped before it reaches the encoder.
     yield* Queue.offerAll(output, [frame(2), frame(3)]);

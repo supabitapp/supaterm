@@ -3,12 +3,14 @@ import { AuthPreviewOperateScope, AuthOrchestrationReadScope } from "@supaterm/c
 import {
   PREVIEW_STREAM_HOST_SETUP_CLOSE_CODE,
   PREVIEW_STREAM_UNAVAILABLE_CLOSE_CODE,
+  PREVIEW_STREAM_VIDEO_DELTA,
   PREVIEW_STREAM_VIDEO_KEY,
   PreviewStreamCodec,
   PreviewStreamHostSetup,
 } from "@supaterm/contracts/preview";
 import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
+import * as Fiber from "effect/Fiber";
 import * as Option from "effect/Option";
 import * as Queue from "effect/Queue";
 import * as Schema from "effect/Schema";
@@ -26,12 +28,9 @@ import * as SessionStore from "../auth/SessionStore.ts";
 import { assetResponseHeaders } from "../http.ts";
 import * as PreviewBrowser from "./PreviewBrowser.ts";
 import * as PreviewBrowserHost from "./PreviewBrowserHost.ts";
-import {
-  FRAME_INTERVAL_MS,
-  MAX_VIDEO_BITRATE,
-  makePreviewFrameWindow,
-} from "./PreviewFrameWindow.ts";
+import { MAX_VIDEO_BITRATE, makePreviewFrameWindow } from "./PreviewFrameWindow.ts";
 import type { PreviewVideoEncode } from "./PreviewVideoEncoder.ts";
+import { makePreviewVideoPace } from "./PreviewVideoPace.ts";
 import * as ServerBrowser from "./ServerBrowser.ts";
 import { tunnelTransportOfSocket } from "../relay/tunnelPeer.ts";
 import { payloadBytes, recordMediaBytes } from "../observability/Metrics.ts";
@@ -43,8 +42,8 @@ const TAB_GONE_CODE = 4404;
 const DEFAULT_QUALITY = 70;
 const MAX_SOCKET_BUFFER_BYTES = 8 * 1024 * 1024;
 const LATENCY_PROBE = new Uint8Array(0);
-const SLOW_ENCODES_TO_STOP = 3;
 const SHARPEN_AFTER_MS = 200;
+const ENCODER_OPEN_ALLOWANCE = "250 millis";
 // AV1 keyframes measured smaller and closer to the page at this rate than at higher ones.
 const SHARP_KEYFRAME_BITRATE = 1_500_000;
 const textDecoder = new TextDecoder();
@@ -132,28 +131,27 @@ const makeHandler = Effect.fnUntraced(function* (browser: ServerBrowser.ServerBr
       // Null while JPEGs go out as they are: before video starts, or once it has failed.
       let encode: PreviewVideoEncode | null = null;
       let encoding = false;
-      let slowEncodes = 0;
       const codec = decodeCodec(params.get("codec"));
       // AV1 keeps the page's full size and fits the link by bitrate: at one bitrate a smaller
-      // picture is no fewer bytes, and each resize costs a keyframe. Null where pictures are
-      // resized instead: H.264, which measured no better at full size, and for the rest of the
-      // session a host too slow to encode that size.
-      let fullSize: {
+      // picture is no fewer bytes, and each resize costs a keyframe. Pictures are resized instead
+      // for H.264, which measured no better at full size, and on a host too slow for that size.
+      const av1 = Option.getOrNull(codec) === "av1";
+      const pace = makePreviewVideoPace(av1);
+      const video: {
         last: Uint8Array | null;
         /** Motion left `last` coarse and no keyframe has replaced it yet. */
         coarse: boolean;
         waitingToSharpen: boolean;
-      } | null =
-        Option.getOrNull(codec) === "av1"
-          ? { last: null, coarse: false, waitingToSharpen: false }
-          : null;
+      } = { last: null, coarse: false, waitingToSharpen: false };
+      // A first picture sent as an image leaves the first interaction to pay for a keyframe.
+      let awaitingEncoder = av1;
       let activeAt = 0;
       const attached = yield* browser
         .attachViewer({
           threadId,
           tabId,
           canOperate,
-          motionLevel: () => (encode && fullSize ? null : window.motionLevel()),
+          motionLevel: () => (encode && pace.keepsPageSize() ? null : window.motionLevel()),
           relayed: () => tunnelTransportOfSocket(transport) === "relay",
           maxWidth: intParam(params, "maxWidth", 1280, MAX_FRAME_WIDTH),
           maxHeight: intParam(params, "maxHeight", 800, MAX_FRAME_HEIGHT),
@@ -243,28 +241,22 @@ const makeHandler = Effect.fnUntraced(function* (browser: ServerBrowser.ServerBr
         now: number,
         sharpen = false,
       ): ReturnType<typeof writeFrame> => {
-        // A small host can take longer to encode a busy animation than its frames take to
-        // arrive. Images carry the rest of that motion; video resumes once the page settles.
-        if (frame.motionLevel === null && !fullSize) slowEncodes = 0;
-        if (!encode || slowEncodes === SLOW_ENCODES_TO_STOP) {
-          return writeFrame(frame, frame.data, now);
-        }
+        const pageSize = frame.motionLevel === null;
+        if (!encode || !pace.canEncode(now, pageSize)) return writeFrame(frame, frame.data, now);
         encoding = true;
-        const video = fullSize;
+        const fullSize = pace.fullSize();
         // The first picture is a settled page too.
-        const keyFrame = video !== null && (sharpen || video.last === null);
+        const keyFrame = fullSize && (sharpen || video.last === null);
         const bitrate = keyFrame
           ? SHARP_KEYFRAME_BITRATE
-          : video
+          : fullSize
             ? window.bitrate()
             : MAX_VIDEO_BITRATE;
         return encode(frame.data, { bitrate, keyFrame }).pipe(
           Effect.map((encoded) => {
-            if (video) {
-              video.last = frame.data;
-              video.coarse =
-                encoded.data[0] !== PREVIEW_STREAM_VIDEO_KEY && (video.coarse || encoded.moved);
-            }
+            video.last = frame.data;
+            video.coarse =
+              encoded.data[0] !== PREVIEW_STREAM_VIDEO_KEY && (video.coarse || encoded.moved);
             return encoded.data;
           }),
           Effect.catch((cause) => {
@@ -275,10 +267,9 @@ const makeHandler = Effect.fnUntraced(function* (browser: ServerBrowser.ServerBr
           }),
           Effect.zip(Clock.currentTimeMillis),
           Effect.flatMap(([data, sentAt]) => {
-            slowEncodes = sentAt - now > FRAME_INTERVAL_MS ? slowEncodes + 1 : 0;
-            if (fullSize && slowEncodes === SLOW_ENCODES_TO_STOP) {
-              fullSize = null;
-              slowEncodes = 0;
+            if (data[0] === PREVIEW_STREAM_VIDEO_DELTA) {
+              const { captureMs } = frame;
+              pace.encoded({ startedAt: now, endedAt: sentAt, pageSize, captureMs });
             }
             return writeFrame(frame, data, sentAt);
           }),
@@ -292,7 +283,7 @@ const makeHandler = Effect.fnUntraced(function* (browser: ServerBrowser.ServerBr
       };
       const sendPending: ReturnType<typeof writeFrame> = Clock.currentTimeMillis.pipe(
         Effect.flatMap((now) => {
-          if (encoding || !window.canSend(now)) return Effect.void;
+          if (encoding || awaitingEncoder || !window.canSend(now)) return Effect.void;
           if (pending !== null) {
             const next = pending;
             pending = null;
@@ -302,8 +293,8 @@ const makeHandler = Effect.fnUntraced(function* (browser: ServerBrowser.ServerBr
           // stays coarse until its periodic refresh repays it in one large frame at a moment of
           // its own choosing. A keyframe of the last picture, once nothing has moved for a
           // while, repays it while nobody waits on the link.
-          const video = fullSize;
-          if (!video?.coarse || video.last === null || streamPaused || !encode) return Effect.void;
+          if (!pace.fullSize() || !video.coarse || video.last === null || streamPaused || !encode)
+            return Effect.void;
           const wait = activeAt + SHARPEN_AFTER_MS - now;
           if (wait <= 0) {
             const still: Frame = {
@@ -403,9 +394,17 @@ const makeHandler = Effect.fnUntraced(function* (browser: ServerBrowser.ServerBr
         );
       });
       if (Option.isSome(codec)) {
-        yield* browser.openVideoEncoder(codec.value).pipe(
+        const opening = yield* browser.openVideoEncoder(codec.value).pipe(
           Effect.map((opened) => {
             encode = Option.getOrNull(opened);
+          }),
+          Effect.forkScoped,
+        );
+        yield* Fiber.await(opening).pipe(
+          Effect.timeoutOption(ENCODER_OPEN_ALLOWANCE),
+          Effect.andThen(() => {
+            awaitingEncoder = false;
+            return sendPending;
           }),
           Effect.forkScoped,
         );
