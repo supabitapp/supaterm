@@ -99,6 +99,7 @@
     "./composerCodeFence": "./src/composerCodeFence.ts",
     "./composerInlineTokens": "./src/composerInlineTokens.ts",
     "./composerMentionTokens": "./src/composerMentionTokens.ts",
+    "./composerPreview": "./src/composerPreview.ts",
     "./composerPromptTokens": "./src/composerPromptTokens.ts",
     "./assistantCitations": "./src/assistantCitations.ts",
     "./promptLinks": "./src/promptLinks.ts",

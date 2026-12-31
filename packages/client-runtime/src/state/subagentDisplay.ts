@@ -5,6 +5,7 @@ import type {
   OrchestrationV2ThreadShell,
 } from "@supaterm/contracts/orchestrationV2";
 import type { ServerProvider } from "@supaterm/contracts/server";
+import { composerPreviewText } from "@supaterm/shared/composerPreview";
 import { formatModelSlugName, resolveSelectableModel } from "@supaterm/shared/model";
 import { fileDisplayName } from "@supaterm/shared/path";
 import { graphemeCutIndex, trimCutPrefix } from "@supaterm/shared/String";
@@ -234,7 +235,11 @@ function markdownText(markdown: string): string {
   );
 }
 
-export function subagentCardDetail(detail: string | null | undefined): string | null {
+export function subagentCardDetail(
+  progress: string | null | undefined,
+  prompt?: string,
+): string | null {
+  const detail = progress || (prompt && composerPreviewText(prompt, "label").slice(0, 500));
   if (!detail || CHILD_TASK_ENDED.test(detail)) return null;
   return markdownText(detail).replace(/\s+/g, " ").trim() || null;
 }

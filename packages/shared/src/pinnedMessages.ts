@@ -3,10 +3,8 @@ import type {
   OrchestrationV2TurnItem,
   ThreadPinnedMessage,
 } from "@supaterm/contracts/orchestrationV2";
-import {
-  isAttachmentOnlyBootstrapPrompt,
-  replaceComposerContextReferences,
-} from "./composerContextReferences.ts";
+import { isAttachmentOnlyBootstrapPrompt } from "./composerContextReferences.ts";
+import { composerPreviewText } from "./composerPreview.ts";
 import * as DateTime from "effect/DateTime";
 
 const PREVIEW_LENGTH = 160;
@@ -28,7 +26,7 @@ export function isPinnableMessageItem(item: OrchestrationV2TurnItem): item is Pi
 function pinnedMessagePreview(text: string): string {
   // Clients hide the stand-in prompt of an attachment-only message, so the pin does too.
   if (isAttachmentOnlyBootstrapPrompt(text)) return "";
-  const plain = replaceComposerContextReferences(text, (reference) => reference.label);
+  const plain = composerPreviewText(text, "label");
   for (const line of plain.split("\n")) {
     const clipped = line.length > PREVIEW_SOURCE_LENGTH;
     const preview = line

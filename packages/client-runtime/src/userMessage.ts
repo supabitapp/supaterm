@@ -18,11 +18,20 @@ import {
   isAttachmentOnlyBootstrapPrompt,
   replaceComposerContextReferences,
 } from "@supaterm/shared/composerContextReferences";
+import { composerPreviewWithCitations } from "@supaterm/shared/composerPreview";
 import { filePreviewKind } from "@supaterm/shared/filePreview";
 import { imageMimeType } from "@supaterm/shared/image";
+import { trimMessageText } from "@supaterm/shared/messageText";
 import { isFileQuoteReviewComment } from "@supaterm/shared/reviewCommentFormat";
 import { splitTriageMessage } from "@supaterm/shared/triagePrompt";
 import { videoMimeType } from "@supaterm/shared/video";
+import { linkPastedSecretReferences } from "./secretRequest.ts";
+
+export function queuedMessagePreview(text: string) {
+  return isAttachmentOnlyBootstrapPrompt(text)
+    ? ""
+    : trimMessageText(composerPreviewWithCitations(linkPastedSecretReferences(text).text));
+}
 
 export function fileQuotePreview(record: ReviewCommentContextRecord) {
   // A selection within an excerpt can have a zero-based index relative to that excerpt.

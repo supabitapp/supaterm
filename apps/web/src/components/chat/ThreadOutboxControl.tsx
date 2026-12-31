@@ -4,7 +4,7 @@ import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
 import { CircleAlertIcon, Clock3Icon, PencilIcon, RotateCwIcon, XIcon } from "@supaterm/icons";
 import { type ReactNode, type Ref, useImperativeHandle, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
-import { replaceComposerContextReferences } from "@supaterm/shared/composerContextReferences";
+import { queuedMessagePreview } from "@supaterm/client-runtime/user-message";
 import { settlePromise, squashAtomCommandFailure } from "@supaterm/client-runtime/state/runtime";
 
 import { deliveryNotice, SLOW_MESSAGE_DELAY_MS } from "@supaterm/client-runtime/thread-outbox";
@@ -25,6 +25,7 @@ import {
 } from "../../state/threadOutbox";
 import { Button } from "../ui/button";
 import { Spinner } from "../ui/spinner";
+import { QueuedMessageText } from "./QueuedMessageText";
 import { resolveThreadOutboxStatus, type ThreadOutboxStatus } from "./ThreadOutboxControl.logic";
 import { useThreadOutboxVisibility } from "./useThreadOutboxVisibility";
 import { formatVoiceDuration } from "../../speech/formatVoiceDuration";
@@ -173,21 +174,20 @@ export function ThreadOutboxControl({
                     isEditing ? "border-primary/60 text-foreground" : "border-muted-foreground/40",
                   )}
                 >
-                  <span dir="auto" className="block whitespace-pre-wrap wrap-anywhere">
-                    {isEditing ? (
-                      <span className="sr-only">
-                        <T>Editing:</T>{" "}
-                      </span>
-                    ) : null}
-                    {entry.payload.voice
-                      ? gt`Voice message · ${{
-                          duration: formatVoiceDuration(entry.payload.voice.durationMs),
-                        }}`
-                      : replaceComposerContextReferences(
-                          entry.payload.input.message.text,
-                          (reference) => reference.label,
-                        ) || gt`Attachment`}
-                  </span>
+                  {isEditing ? (
+                    <span className="sr-only">
+                      <T>Editing:</T>{" "}
+                    </span>
+                  ) : null}
+                  <QueuedMessageText
+                    text={
+                      entry.payload.voice
+                        ? gt`Voice message · ${{
+                            duration: formatVoiceDuration(entry.payload.voice.durationMs),
+                          }}`
+                        : queuedMessagePreview(entry.payload.input.message.text) || gt`Attachment`
+                    }
+                  />
                   {attachmentNames ? (
                     <span dir="auto" className="block truncate text-muted-foreground">
                       {attachmentNames}

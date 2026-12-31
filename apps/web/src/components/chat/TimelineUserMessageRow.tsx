@@ -48,7 +48,7 @@ import { useEnvironmentLabel, useEnvironmentMachine } from "../../state/environm
 import { EnvironmentMachineIcon } from "../EnvironmentMachineIcon";
 import { useEnvironmentQuery } from "../../state/query";
 import { serverEnvironment } from "../../state/server";
-import { composerFileLinksToPlainText } from "@supaterm/shared/composerMentionTokens";
+import { composerSummary } from "@supaterm/shared/composerPreview";
 import {
   collectComposerContextReferences,
   formatComposerContextReference,
@@ -550,9 +550,7 @@ function AutomationMessageRow({
   const revealRef = findRevealRef(() => setExpanded(true));
   const { text, scheduledTaskId } = resolveUserMessagePresentation(row.message);
   const summary =
-    useScheduledTaskTitle(ctx.activeThreadEnvironmentId, scheduledTaskId) ??
-    text.trim().split(/\r?\n/, 1)[0] ??
-    "";
+    useScheduledTaskTitle(ctx.activeThreadEnvironmentId, scheduledTaskId) ?? composerSummary(text);
 
   const revertTurnCount = row.revertTurnCount;
   const promptLink = promptLinkFor(text);
@@ -876,14 +874,7 @@ function UserTimelineRow({
     (reference) => reference.label,
   );
   const promptLink = promptLinkFor(plainText);
-  const foldSummary = folded
-    ? composerFileLinksToPlainText(
-        plainText
-          .split(/\r?\n/)
-          .find((line) => line.trim().length > 0)
-          ?.trim() ?? "",
-      ).trim()
-    : "";
+  const foldSummary = folded ? composerSummary(resolvedContext.text) : "";
   const mediaCopyRecords = mediaOnly
     ? resolvedContext.records.flatMap((record) => {
         const known = asKnownContextRecord(record);

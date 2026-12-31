@@ -44,6 +44,7 @@ import {
   ServerToolsErrors,
   withServerTools,
 } from "./serverTools.ts";
+import { composerSummary } from "@supaterm/shared/composerPreview";
 import { graphemePrefix } from "@supaterm/shared/graphemes";
 
 /**
@@ -513,11 +514,7 @@ const finishRun = Effect.fn("cli.thread.finishRun")(function* (
 });
 
 const titleFromMessage = (message: string) => {
-  const firstLine =
-    message
-      .trim()
-      .split(/[\r\n\u2028\u2029]/, 1)[0]
-      ?.trim() ?? "";
+  const firstLine = composerSummary(message);
   if (firstLine.length <= TITLE_MAX_CHARS) return firstLine;
   return `${graphemePrefix(firstLine, TITLE_MAX_CHARS - 1).trimEnd()}…`;
 };

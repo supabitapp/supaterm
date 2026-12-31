@@ -142,10 +142,14 @@ export function collectAssistantCitations(text: string) {
   return citations;
 }
 
-export function assistantCitationsToPlainText(prompt: string): string {
+export function assistantCitationsToPlainText(
+  prompt: string,
+  style: "full" | "label" = "full",
+): string {
   return prompt.replace(CITATION_LINK, (source: string, href: string) => {
     const citation = parseAssistantCitationHref(href);
     if (!citation) return source;
+    if (style === "label") return assistantCitationLabel(citation);
     return citation.comment === undefined
       ? citation.text
       : `${citation.text}\nComment: ${citation.comment}`;

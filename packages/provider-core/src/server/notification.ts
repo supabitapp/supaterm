@@ -1,3 +1,4 @@
+import { composerSummary } from "@supaterm/shared/composerPreview";
 import { graphemePrefix } from "@supaterm/shared/graphemes";
 import type { ThreadId } from "@supaterm/contracts/baseSchemas";
 import type {
@@ -24,11 +25,15 @@ export type BackgroundWorkReport = BackgroundWork & { readonly outcome: Notifica
 
 const LABEL_MAX_LENGTH = 80;
 
-export function reportLabel(label: string | undefined): string | undefined {
+function reportLabel(label: string | undefined): string | undefined {
   const firstLine = label?.trim().split("\n")[0]?.trim();
   if (firstLine === undefined || firstLine.length === 0) return undefined;
   if (firstLine.length <= LABEL_MAX_LENGTH) return firstLine;
   return `${graphemePrefix(firstLine, LABEL_MAX_LENGTH - 1)}…`;
+}
+
+export function subagentReportLabel(task: OrchestrationV2Subagent | undefined) {
+  return task && reportLabel(task.title?.trim() || composerSummary(task.prompt));
 }
 
 const KIND_NOUN: Record<BackgroundWork["kind"], readonly [string, string]> = {
@@ -191,7 +196,7 @@ function delegatedTaskReport(
           : "unknown";
   return {
     kind: "subagent",
-    label: task?.title?.trim() || task?.prompt,
+    label: subagentReportLabel(task),
     outcome,
     ...(task?.childThreadId == null ? {} : { childThreadId: task.childThreadId }),
   };
@@ -218,7 +223,7 @@ function delegatedCompletionNotification(
   );
   const threads = namedTaskIds.flatMap((taskId): Array<OrchestrationV2ThreadReference> => {
     const task = tasks.find((candidate) => candidate.id === taskId);
-    const title = reportLabel(task?.title?.trim() || task?.prompt);
+    const title = subagentReportLabel(task);
     const named = title === undefined ? {} : { title };
     if (task?.childThreadId != null) return [{ threadId: task.childThreadId, ...named }];
     if (task?.remoteChild === undefined) return [];
@@ -227,7 +232,7 @@ function delegatedCompletionNotification(
   });
   const [only] = reports;
   if (reports.length === 1 && only !== undefined) {
-    const label = reportLabel(only.label);
+    const label = only.label;
     return {
       source: {
         kind: "delegated_task",
@@ -241,7 +246,7 @@ function delegatedCompletionNotification(
   }
   const groups = OUTCOME_GROUPS.flatMap((group) => {
     const members = reports.filter((report) => groupOf(report) === group);
-    const labels = members.flatMap((report) => reportLabel(report.label) ?? []);
+    const labels = members.flatMap((report) => report.label ?? []);
     return members.length === 0 ? [] : [{ group, count: members.length, labels }];
   });
   const partial = delegatedByRun > taskIds.length;

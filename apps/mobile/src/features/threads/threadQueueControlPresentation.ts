@@ -1,10 +1,6 @@
 import type { EnvironmentId, RunId, ThreadId } from "@supaterm/contracts/baseSchemas";
 import { assistantCitationsToPlainText } from "@supaterm/shared/assistantCitations";
-import {
-  isAttachmentOnlyBootstrapPrompt,
-  replaceComposerContextReferences,
-} from "@supaterm/shared/composerContextReferences";
-import { composerFileLinksToPlainText } from "@supaterm/shared/composerMentionTokens";
+import { queuedMessagePreview } from "@supaterm/client-runtime/user-message";
 import { msg } from "gt-react-native";
 
 export const REMOVE_QUEUED_MESSAGE_ACCESSIBILITY_LABEL = msg("Remove queued message");
@@ -52,13 +48,7 @@ export function resolveThreadQueueRowControls(input: {
       (isEditing || input.isSavingEdit !== true),
     canSend: mutationEnabled && (input.canPromoteToSteer || input.canSendNow) && !isEditing,
     dismissAccessibilityLabel: REMOVE_QUEUED_MESSAGE_ACCESSIBILITY_LABEL,
-    displayText: isAttachmentOnlyBootstrapPrompt(input.text)
-      ? ""
-      : assistantCitationsToPlainText(
-          composerFileLinksToPlainText(
-            replaceComposerContextReferences(input.text, (reference) => reference.label),
-          ),
-        ).trim(),
+    displayText: assistantCitationsToPlainText(queuedMessagePreview(input.text)).trim(),
     isEditing,
   };
 }

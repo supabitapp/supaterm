@@ -15,7 +15,7 @@ import * as Layer from "effect/Layer";
 import type * as Scope from "effect/Scope";
 import * as Stream from "effect/Stream";
 
-import { reportLabel } from "@supaterm/provider-core/server/notification";
+import { subagentReportLabel } from "@supaterm/provider-core/server/notification";
 import * as KeyedLock from "@supaterm/shared/KeyedLock";
 
 import { forkParked } from "../serverActivation.ts";
@@ -45,7 +45,7 @@ const make = Effect.gen(function* () {
   ) {
     if (task.childThreadId === null) return;
     const key = `${task.threadId}:${request.id}`;
-    const label = reportLabel(task.title?.trim() || task.prompt);
+    const label = subagentReportLabel(task);
     const situation =
       request.responseCapability.type === "message"
         ? `Delegated task ${task.id} asked a question and is still working.`

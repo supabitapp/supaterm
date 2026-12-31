@@ -2,6 +2,7 @@
  * Translatable copies of the English labels in `@supaterm/contracts` helpers. Same ids, same
  * English; apps call these instead of the contracts helpers so the text follows the UI language.
  */
+import { assistantCitationsToPlainText } from "@supaterm/shared/assistantCitations";
 import type { BrowserImportFailureReason } from "@supaterm/contracts/browserImport";
 import {
   managedCapabilityDenial as contractsManagedCapabilityDenial,
@@ -50,7 +51,6 @@ export function runStopReasonLabel(reason: string, resolve: M = mSource): string
   return label === undefined ? reason : resolve(label);
 }
 
-/** Other notices are the server's or an agent's own words and show as written. */
 export function systemNoticeLabel(message: string, resolve: M = mSource): string {
   return message === CHECKPOINT_TOO_LARGE_NOTICE
     ? resolve(
@@ -58,7 +58,7 @@ export function systemNoticeLabel(message: string, resolve: M = mSource): string
           "Checkpoint skipped: over 256 MB of new data in a project folder. Its changes in this turn can't be shown as a diff, and a rewind may not restore it. To save checkpoints again, add large build or cache folders to .gitignore.",
         ),
       )
-    : message;
+    : assistantCitationsToPlainText(message);
 }
 
 const PROJECT_CLONE_STAGE_LABELS: Record<ProjectCloneStage, string | Msg> = {

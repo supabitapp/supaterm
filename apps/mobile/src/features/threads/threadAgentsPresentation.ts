@@ -18,6 +18,7 @@ import {
 } from "@supaterm/contracts/orchestrationV2";
 import type { ServerProvider } from "@supaterm/contracts/server";
 import { splitsSurrogatePair } from "@supaterm/shared/assistantCitations";
+import { composerPreviewText } from "@supaterm/shared/composerPreview";
 import { resolveSelectableModel } from "@supaterm/shared/model";
 import { mSource, msg } from "gt-react-native";
 
@@ -82,7 +83,7 @@ function rowTitle(
 ): string {
   const title = subagent.title?.trim();
   if (title) return formatSubagentDisplayTitle(title);
-  const prompt = subagent.prompt.trim();
+  const prompt = composerPreviewText(subagent.prompt, "label").trim();
   if (prompt.length === 0) return resolve(msg("Subagent"));
   if (prompt.length <= PROMPT_TITLE_LIMIT) return prompt;
   const end = PROMPT_TITLE_LIMIT - 1;

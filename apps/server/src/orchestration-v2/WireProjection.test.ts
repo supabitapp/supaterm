@@ -741,12 +741,14 @@ describe("compactItemBodies wire projection", () => {
     }
 
     // Untitled subagents retain a <=280-char prompt preview so title fallback stays intact.
-    const untitled = makeSubagentItem({ title: null });
-    const compactedUntitled = projectTurnItemForWire(untitled, { compactItemBodies: true });
-    if (compactedUntitled.type === "subagent") {
-      expect(compactedUntitled.prompt.length).toBeGreaterThan(0);
-      expect(compactedUntitled.prompt.length).toBeLessThanOrEqual(280);
-      expect(compactedUntitled.promptOmitted).toBe(true);
+    for (const length of [300, 4000]) {
+      const prompt = `[Assistant quote](supaterm-citation://v1/env/thread/message?text=${"%E5%A0%B1".repeat(length)}&start=0&end=${length}&prefix=&suffix=&comment=Why%3F)`;
+      const untitled = makeSubagentItem({ title: null, prompt });
+      expect(projectTurnItemForWire(untitled, { compactItemBodies: true })).toMatchObject({
+        prompt: "Why?",
+        promptOmitted: true,
+      });
+      expect(projectTurnItemForDetail(untitled)).toMatchObject({ prompt });
     }
 
     for (const activeStatus of ["pending", "running", "waiting", "idle"] as const) {

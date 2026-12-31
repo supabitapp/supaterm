@@ -1,9 +1,7 @@
 import { graphemePrefix } from "@supaterm/shared/graphemes";
 import { ArrowUpIcon, BookmarkIcon, FileIcon, FileTextIcon, XIcon } from "@supaterm/icons";
 import { memo, useEffect, useEffectEvent, useRef, useState, type RefObject } from "react";
-import { assistantCitationsToPlainText } from "@supaterm/shared/assistantCitations";
-import { replaceComposerContextReferences } from "@supaterm/shared/composerContextReferences";
-import { composerFileLinksToPlainText } from "@supaterm/shared/composerMentionTokens";
+import { composerPreviewText } from "@supaterm/shared/composerPreview";
 
 import { useInlineConfirm } from "~/hooks/useInlineConfirm";
 import { RelativeTime } from "../RelativeTime";
@@ -71,11 +69,7 @@ export function stashEntrySnippet(
   entry: PromptStashEntry,
   resolve: MessageResolver = mSource,
 ): { readonly text: string; readonly direction: TextDirection | undefined } {
-  const lines = assistantCitationsToPlainText(
-    composerFileLinksToPlainText(
-      replaceComposerContextReferences(entry.prompt, (reference) => reference.label),
-    ),
-  )
+  const lines = composerPreviewText(entry.prompt)
     .trim()
     .replace(/\s+/g, (space) => (/[\r\n]/.test(space) ? "\n" : " "));
   if (lines.length > 0) {

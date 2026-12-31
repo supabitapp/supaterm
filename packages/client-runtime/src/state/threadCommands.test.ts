@@ -824,7 +824,7 @@ describe("message pins", () => {
       type: "user_message",
       messageId: MessageId.make("message"),
       inputIntent: "turn_start",
-      text: "Ship the **fix**",
+      text: `Ship the **fix** [Assistant quote](supaterm-citation://v1/env/thread/message?text=${"x".repeat(2100)}&start=0&end=2100&prefix=&suffix=&comment=Why%3F)`,
       attachments: [],
     },
   } satisfies OrchestrationV2ThreadProjection["visibleTurnItems"][number];
@@ -833,7 +833,7 @@ describe("message pins", () => {
     messageId: MessageId.make("message"),
     sourceThreadId: THREAD_ID,
     role: "user",
-    preview: "Ship the fix",
+    preview: "Ship the fix Why?",
     sentAt: DateTime.formatIso(NOW),
   };
   const threadState = (
