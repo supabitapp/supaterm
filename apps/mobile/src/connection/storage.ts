@@ -11,6 +11,8 @@ import {
   replaceCatalogValue,
   Persistence,
   ThreadTriageOutboxStore,
+  FleetDeviceStore,
+  makeFleetDeviceStore,
 } from "@supaterm/client-runtime/platform";
 import {
   ConnectionTransientError,
@@ -175,6 +177,7 @@ export const layer = Layer.effectContext(
       Context.add(ProfileStore.ConnectionProfileStore, profileStore),
       Context.add(CredentialStore.ConnectionCredentialStore, credentialStore),
       Context.add(ThreadTriageOutboxStore, mobileThreadTriageOutboxStore),
+      Context.add(FleetDeviceStore, makeFleetDeviceStore(catalog)),
     );
   }),
 );

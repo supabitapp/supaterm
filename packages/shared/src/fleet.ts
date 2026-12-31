@@ -30,6 +30,10 @@ export interface VerifiedFleetChange {
 
 export const newFleetSecret = (): Uint8Array => ed25519.utils.randomSecretKey();
 
+/** How a client stores its key: in the same place, and as safely, as its bearer tokens. */
+export const encodeFleetSecret = (secret: Uint8Array) => bytesToHex(secret);
+export const decodeFleetSecret = (encoded: string) => hexToBytes(encoded);
+
 export const fleetMemberKey = (secret: Uint8Array) =>
   bytesToHex(ed25519.getPublicKey(secret)) as FleetMemberKey;
 

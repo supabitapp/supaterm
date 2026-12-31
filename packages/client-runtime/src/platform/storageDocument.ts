@@ -1,4 +1,5 @@
 import { EnvironmentId, ForwardCompatibleArray } from "@supaterm/contracts/baseSchemas";
+import { FleetChanges, FleetId } from "@supaterm/contracts/fleet";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 
@@ -27,6 +28,15 @@ export const StoredLastConnectedRoute = Schema.Struct({
 });
 export type StoredLastConnectedRoute = typeof StoredLastConnectedRoute.Type;
 
+/** This device's Fleet key and the changes it last saw, kept beside the tokens it protects. */
+export const FleetDeviceIdentity = Schema.Struct({
+  secret: Schema.String,
+  label: Schema.String,
+  fleetId: FleetId,
+  changes: FleetChanges,
+});
+export type FleetDeviceIdentity = typeof FleetDeviceIdentity.Type;
+
 export const ConnectionCatalogDocument = Schema.Struct({
   schemaVersion: Schema.Literal(1),
   targets: ForwardCompatibleArray(PersistedConnectionTarget),
@@ -39,6 +49,7 @@ export const ConnectionCatalogDocument = Schema.Struct({
     Schema.withDecodingDefaultKey(Effect.succeed([])),
   ),
   lastConnectedRoutes: Schema.optionalKey(Schema.Array(StoredLastConnectedRoute)),
+  fleetDevice: Schema.optionalKey(FleetDeviceIdentity),
 });
 export type ConnectionCatalogDocument = typeof ConnectionCatalogDocument.Type;
 

@@ -75,6 +75,14 @@ export interface SshConnectionInput {
   readonly expectedEnvironmentId?: EnvironmentId;
 }
 
+/** A session another service already obtained, such as a Fleet computer's. */
+export interface IssuedBearerConnectionInput {
+  readonly environmentId: EnvironmentId;
+  readonly httpBaseUrl: string;
+  readonly irohRelayUrls?: IrohRelayUrls | undefined;
+  readonly token: string;
+}
+
 export interface BearerConnectionUpdateInput {
   readonly environmentId: EnvironmentId;
   readonly httpBaseUrl: string;
@@ -98,6 +106,13 @@ export class ConnectionOnboarding extends Context.Service<
     readonly updateBearer: (
       input: BearerConnectionUpdateInput,
     ) => Effect.Effect<void, ConnectionAttemptError | Persistence.ConnectionPersistenceError>;
+    /** Saves `token` once its address answers as the environment it is for. */
+    readonly registerIssued: (
+      input: IssuedBearerConnectionInput,
+    ) => Effect.Effect<
+      EnvironmentId,
+      ConnectionAttemptError | Persistence.ConnectionPersistenceError
+    >;
     /** Whether `host` answers this device as `environmentId`. Nothing is sent but the question. */
     readonly reaches: (input: EnvironmentReachabilityInput) => Effect.Effect<boolean>;
   }
@@ -138,6 +153,33 @@ function pairingConnectionId(
     : connectionRouteId(paired.target);
 }
 
+/** The host just answered, so its descriptor outranks the relays the address was found with. */
+const bearerRoute = (
+  descriptor: { readonly environmentId: EnvironmentId; readonly label: string } & Parameters<
+    typeof advertisedIrohRelayUrls
+  >[1],
+  connectionId: string,
+  httpBaseUrl: string,
+  hinted: IrohRelayUrls | undefined,
+) => {
+  const irohRelayUrls = advertisedIrohRelayUrls(httpBaseUrl, descriptor) ?? hinted;
+  return {
+    target: new BearerConnectionTarget({
+      environmentId: descriptor.environmentId,
+      label: descriptor.label,
+      connectionId,
+    }),
+    profile: new BearerConnectionProfile({
+      connectionId,
+      environmentId: descriptor.environmentId,
+      label: descriptor.label,
+      httpBaseUrl,
+      wsBaseUrl: deriveWsBaseUrl(httpBaseUrl),
+      ...(irohRelayUrls === undefined ? {} : { iroh: { relayUrls: irohRelayUrls } }),
+    }),
+  };
+};
+
 export const preparePairingRegistration = Effect.fn(
   "clientRuntime.connection.onboarding.preparePairingRegistration",
 )(
@@ -173,25 +215,12 @@ export const preparePairingRegistration = Effect.fn(
       descriptor.environmentId,
       registrationHttpBaseUrl,
     );
-    // The host just answered, so its descriptor outranks the hint the link was made with.
-    const irohRelayUrls =
-      advertisedIrohRelayUrls(registrationHttpBaseUrl, descriptor) ??
-      (registrationHttpBaseUrl === target.httpBaseUrl ? target.irohRelayUrls : undefined);
-    const route = {
-      target: new BearerConnectionTarget({
-        environmentId: descriptor.environmentId,
-        label: descriptor.label,
-        connectionId,
-      }),
-      profile: new BearerConnectionProfile({
-        connectionId,
-        environmentId: descriptor.environmentId,
-        label: descriptor.label,
-        httpBaseUrl: registrationHttpBaseUrl,
-        wsBaseUrl: deriveWsBaseUrl(registrationHttpBaseUrl),
-        ...(irohRelayUrls === undefined ? {} : { iroh: { relayUrls: irohRelayUrls } }),
-      }),
-    };
+    const route = bearerRoute(
+      descriptor,
+      connectionId,
+      registrationHttpBaseUrl,
+      registrationHttpBaseUrl === target.httpBaseUrl ? target.irohRelayUrls : undefined,
+    );
     // A link may claim any saved environment's id. Only a saved route proves the identity, so
     // any other address must already be known; adding one goes through Add route instead.
     const knownAddressOnly =
@@ -284,6 +313,45 @@ const registerPairingConnection = Effect.fn(
     .pipe(Effect.catchTags({ EnvironmentNotRegisteredError: () => Effect.void }));
   return registration.target.environmentId;
 });
+
+const registerIssuedConnection = Effect.fn(
+  "clientRuntime.connection.onboarding.registerIssuedConnection",
+)(
+  function* (input: IssuedBearerConnectionInput) {
+    const registry = yield* EnvironmentRegistry.EnvironmentRegistry;
+    const entries = yield* SubscriptionRef.get(registry.entries);
+    const reached = yield* reachPairingServer({
+      httpBaseUrl: input.httpBaseUrl,
+      irohRelayUrls: input.irohRelayUrls,
+      expectedEnvironmentId: input.environmentId,
+      fallback: null,
+      routes: [],
+    });
+    const { descriptor } = reached;
+    const route = bearerRoute(
+      descriptor,
+      pairingConnectionId(
+        entries.get(descriptor.environmentId),
+        descriptor.environmentId,
+        input.httpBaseUrl,
+      ),
+      input.httpBaseUrl,
+      input.irohRelayUrls,
+    );
+    const registration = new BearerConnectionRegistration({
+      ...route,
+      credential: new BearerConnectionCredential({ token: input.token }),
+    });
+    yield* refreshReachedRouteCredential(registration, reached.httpBaseUrl);
+    if (!(yield* registry.register(registration))) return descriptor.environmentId;
+    yield* registry.setCompatibility(descriptor.environmentId, null);
+    yield* registry
+      .setEnabled(descriptor.environmentId, true)
+      .pipe(Effect.catchTags({ EnvironmentNotRegisteredError: () => Effect.void }));
+    return descriptor.environmentId;
+  },
+  Effect.provideService(FetchHttpClient.RequestInit, { redirect: "error" }),
+);
 
 const REACHABILITY_TIMEOUT_MS = 6_000;
 
@@ -511,6 +579,14 @@ export const make = Effect.gen(function* () {
         return yield* reachesEnvironment(input);
       },
       Effect.provideService(HttpClient.HttpClient, httpClient),
+    ),
+    registerIssued: Effect.fnUntraced(
+      function* (input) {
+        return yield* registerIssuedConnection(input);
+      },
+      Effect.provideService(EnvironmentRegistry.EnvironmentRegistry, registry),
+      Effect.provideService(HttpClient.HttpClient, httpClient),
+      Effect.provideService(ConnectionCredentialStore.ConnectionCredentialStore, credentials),
     ),
   });
 });

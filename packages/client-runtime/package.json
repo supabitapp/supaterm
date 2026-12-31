@@ -48,6 +48,8 @@
     "./link-batch": "./src/linkBatch.ts",
     "./link-request": "./src/linkRequest.ts",
     "./state/peerLinks": "./src/state/peerLinks.ts",
+    "./state/fleet": "./src/state/fleet.ts",
+    "./fleet": "./src/fleet.ts",
     "./state/peerPairingCode": "./src/state/peerPairingCode.ts",
     "./composerThreadItems": "./src/composerThreadItems.ts",
     "./composerModelMentions": "./src/composerModelMentions.ts",

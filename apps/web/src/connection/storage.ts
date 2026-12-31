@@ -22,6 +22,8 @@ import {
   makeStoredThreadSnapshotEncoder,
   makeThreadCacheWriteOrder,
   storedThreadIsOlderThan,
+  FleetDeviceStore,
+  makeFleetDeviceStore,
 } from "@supaterm/client-runtime/platform";
 import {
   ConnectionTransientError,
@@ -1112,6 +1114,7 @@ export const layer = Layer.effectContext(
       Context.add(Persistence.EnvironmentCacheStore, cacheStore),
       Context.add(ThreadTriageOutboxStore, browserThreadTriageOutboxStore),
       Context.add(EnvironmentQueryStore, queryStore),
+      Context.add(FleetDeviceStore, makeFleetDeviceStore(catalog)),
     );
   }),
 );
