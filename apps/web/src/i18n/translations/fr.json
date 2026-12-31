@@ -9313,6 +9313,7 @@
   "3f5ba23b6fb41bbc": "Ajoutez un appareil pour démarrer votre flotte. Chaque ordinateur ajouté ensuite apparaît partout, sans compte.",
   "b700919b0b439148": "En ligne",
   "e544353b2d8a5979": "Ouverture…",
+  "4565e1ceae43700d": "S’ouvre dans l’app de bureau, ou dans ce navigateur avec supaterm relay-client",
   "7bbee1ba8a0cc74b": ["Retirer ", ["member"], " de votre flotte"],
   "542c426f19d70b10": "Ordinateurs",
   "ee2be7c33de53420": "Chaque ordinateur ici s’ouvre sur chaque appareil de la flotte, et ses agents peuvent travailler sur les autres avec votre approbation.",

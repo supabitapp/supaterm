@@ -14,6 +14,8 @@ import type { FleetInvitation, FleetView } from "@supaterm/contracts/fleet";
 import { LaptopIcon, SmartphoneIcon } from "@supaterm/icons";
 import { Link } from "@tanstack/react-router";
 import { T, useGT, useMessages } from "gt-react";
+import { useAtomValue } from "@effect/atom-react";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { useRef, useState } from "react";
 
 import { requestConfirmDialog } from "~/confirmDialog";
@@ -98,10 +100,14 @@ function FleetMembers({
   const [busyKey, setBusyKey] = useState<string | null>(null);
   const addButtonRef = useRef<HTMLButtonElement | null>(null);
   const joinButtonRef = useRef<HTMLButtonElement | null>(null);
+  const canOpenComputers = useAtomValue(fleet.canOpenComputers, (result) =>
+    AsyncResult.getOrElse(result, () => true),
+  );
   const rows = fleetMemberRows(
     view,
     (id) => (connected.has(id) ? "connected" : saved.has(id) ? "saved" : null),
     null,
+    canOpenComputers,
   );
   const self = rows.find((row) => row.status === "this-computer");
   const computerLabel =
@@ -236,6 +242,8 @@ The other Fleet computers and devices lose access to it, and it loses access to 
         return gt`Offline`;
       case "opening":
         return gt`Opening…`;
+      case "needs-relay":
+        return gt`Opens in the desktop app, or in this browser with supaterm relay-client`;
       case null:
         return undefined;
     }

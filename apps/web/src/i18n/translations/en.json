@@ -8752,6 +8752,7 @@
   "3f5ba23b6fb41bbc": "Add a device to start your Fleet. Every computer you add later shows up everywhere, with no account.",
   "b700919b0b439148": "Online",
   "e544353b2d8a5979": "Opening…",
+  "4565e1ceae43700d": "Opens in the desktop app, or in this browser with supaterm relay-client",
   "7bbee1ba8a0cc74b": ["Remove ", ["member"], " from your Fleet"],
   "542c426f19d70b10": "Computers",
   "ee2be7c33de53420": "Each computer here opens on every Fleet device, and its agents can work on the others with your approval.",
