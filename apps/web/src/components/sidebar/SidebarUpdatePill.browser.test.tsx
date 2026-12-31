@@ -1,4 +1,4 @@
-import type { DesktopUpdateState } from "@supaterm/contracts/ipc";
+import { DESKTOP_SHOW_UPDATE_STATUS, type DesktopUpdateState } from "@supaterm/contracts/ipc";
 import { getMessages } from "gt-react";
 import type { CSSProperties } from "react";
 import { describe, expect, it, vi } from "vite-plus/test";
@@ -6,8 +6,11 @@ import { page, userEvent } from "vite-plus/test/browser";
 
 import "~/index.css";
 import { act, render, stubGlobal } from "../../../test/render";
+import { AppAtomRegistryProvider } from "../../rpc/atomRegistry";
 import { ConfirmDialogHost } from "../ConfirmDialogHost";
+import { DesktopUpdateStatusPresenter } from "../desktop/DesktopUpdateStatusPresenter";
 import { Sidebar, SidebarProvider } from "../ui/sidebar";
+import { ToastProvider } from "../ui/toast";
 import { SidebarChromeFooter } from "./SidebarChrome";
 import { SidebarUpdatePill } from "./SidebarUpdatePill";
 import type { UpdateEverythingRow } from "./updateEverything.logic";
@@ -231,6 +234,65 @@ describe("SidebarUpdatePill install", () => {
       )
       .toBeVisible();
     await expect.element(notes).toHaveLength(1);
+  });
+});
+
+describe("SidebarUpdatePill after a menu check", () => {
+  it("opens a hidden sidebar on the update's card and installs from it", async () => {
+    await page.viewport(1280, 800);
+    const downloaded: DesktopUpdateState = {
+      ...nightlyUpdate([]),
+      status: "downloaded",
+      downloadedVersion: "0.0.50-nightly.2",
+    };
+    using _bridge = stubGlobal("desktopBridge", {
+      getLocalEnvironmentBootstraps: () => [],
+      getUpdateState: async () => downloaded,
+    });
+    setup(downloaded);
+    await using _screen = await render(
+      <AppAtomRegistryProvider>
+        <SidebarProvider defaultOpen={false}>
+          <DesktopUpdateStatusPresenter />
+          <Sidebar>
+            <SidebarUpdatePill />
+          </Sidebar>
+          <ConfirmDialogHost />
+        </SidebarProvider>
+      </AppAtomRegistryProvider>,
+    );
+
+    await act(async () => {
+      expect(await Reflect.get(globalThis, DESKTOP_SHOW_UPDATE_STATUS)()).toBe(true);
+    });
+    await expect.element(page.getByText("Update ready to install")).toBeVisible();
+    await expect.element(page.getByRole("button", { name: "Install", exact: true })).toHaveFocus();
+
+    await userEvent.keyboard("{Enter}");
+    await expect.element(page.getByRole("button", { name: "Confirm" })).toHaveFocus();
+    await expect.element(page.getByText("Update ready to install")).not.toBeInTheDocument();
+  });
+
+  it("says so in the app when there is nothing to install", async () => {
+    const upToDate: DesktopUpdateState = {
+      ...nightlyUpdate([]),
+      status: "up-to-date",
+      availableVersion: null,
+    };
+    using _bridge = stubGlobal("desktopBridge", { getUpdateState: async () => upToDate });
+    setup(upToDate);
+    await using _screen = await render(
+      <ToastProvider>
+        <SidebarProvider>
+          <DesktopUpdateStatusPresenter />
+        </SidebarProvider>
+      </ToastProvider>,
+    );
+
+    await act(async () => {
+      expect(await Reflect.get(globalThis, DESKTOP_SHOW_UPDATE_STATUS)()).toBe(true);
+    });
+    await expect.element(page.getByText("You're up to date!")).toBeVisible();
   });
 });
 

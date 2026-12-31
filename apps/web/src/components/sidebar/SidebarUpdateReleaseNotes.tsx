@@ -14,6 +14,7 @@ import { formatRelativeTimeLabel } from "@supaterm/client-runtime/relative-time"
 import { openDesktopUpdateReleaseNotes } from "../desktopUpdate.toast";
 import { msg, T, useGT, useMessages, plural, part } from "gt-react";
 import type { MessageResolver } from "../../i18n/messages";
+import type { ReactNode } from "react";
 
 type DesktopUpdateShell = Pick<DesktopBridge, "openExternal">;
 
@@ -104,9 +105,10 @@ export function UpdateReleaseNotesDisclosure({ shell, state }: ReleaseNotesProps
 
 export function SidebarUpdateReleaseNotes({
   embedded = false,
+  footer,
   shell,
   state,
-}: ReleaseNotesProps & { readonly embedded?: boolean }) {
+}: ReleaseNotesProps & { readonly embedded?: boolean; readonly footer?: ReactNode }) {
   const messages = useMessages();
   const version = getDesktopUpdateDownloadedVersion(state);
   const hasCurrentNote = state.releaseNotes.some((note) => note.version === version);
@@ -142,6 +144,7 @@ export function SidebarUpdateReleaseNotes({
       >
         <ReleaseHistory shell={shell} state={state} />
       </div>
+      {footer ? <div className="flex shrink-0 justify-end px-1 pb-1">{footer}</div> : null}
     </div>
   );
 }

@@ -1209,6 +1209,12 @@ export interface DesktopBridge {
   sidePulse?: DesktopSidePulseBridge;
 }
 
+/**
+ * Renderer callback Electron invokes to show the update state in the app. Resolves to true once
+ * shown; missing until the sidebar is mounted, so Electron falls back to a native dialog.
+ */
+export const DESKTOP_SHOW_UPDATE_STATUS = "__supatermDesktopShowUpdateStatus";
+
 /** Renderer callback invoked by Electron with a fresh user gesture before display-media capture. */
 export const DESKTOP_PREVIEW_RECORDING_CAPTURE_TRIGGER = "__supatermDesktopPreviewRecordingCapture";
 
