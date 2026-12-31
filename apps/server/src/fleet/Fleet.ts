@@ -67,9 +67,6 @@ const CHALLENGE_TTL_MS = 2 * 60 * 1000;
 const MAX_CHALLENGES = 256;
 const SYNC_INTERVAL = Duration.minutes(15);
 const RETRY_INTERVAL = Duration.minutes(2);
-const SESSION_SUBJECT_PREFIX = "fleet:";
-
-const fleetSessionSubject = (key: FleetMemberKey) => `${SESSION_SUBJECT_PREFIX}${key}`;
 
 interface Membership {
   readonly secret: Uint8Array;
@@ -698,7 +695,7 @@ const make = Effect.gen(function* () {
       const label = request.label.trim() || member.label;
       const issued = yield* auth
         .issueSession({
-          subject: fleetSessionSubject(member.key),
+          subject: `fleet:${member.key}`,
           label,
           scopes: AuthStandardClientScopes,
         })

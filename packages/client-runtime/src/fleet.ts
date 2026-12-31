@@ -357,7 +357,7 @@ export const fleetConnectPlan = (
  * Puts `base` in a Fleet, creating it there if it has none, then has each of `others` join it
  * with an invitation `base` mints for it. Returns the computers that joined.
  */
-export const migrateToFleet = Effect.fn("clientRuntime.fleet.migrate")(function* (
+const migrateToFleet = Effect.fn("clientRuntime.fleet.migrateTo")(function* (
   base: EnvironmentId,
   others: ReadonlyArray<EnvironmentId>,
 ) {
@@ -399,18 +399,6 @@ export const fleetBaseEnvironment = (candidates: ReadonlyArray<FleetCandidate>) 
     (byLocal.find((candidate) => candidate.view?.self != null) ?? byLocal[0])?.environmentId ?? null
   );
 };
-
-/** The computers a client can enroll when Fleet is turned on: full access, and in no Fleet yet. */
-export const fleetEnrollable = (candidates: ReadonlyArray<FleetCandidate>, base: EnvironmentId) =>
-  candidates.flatMap((candidate) =>
-    candidate.environmentId !== base &&
-    candidate.fullAccess &&
-    candidate.supportsFleet &&
-    candidate.view !== undefined &&
-    candidate.view.self === null
-      ? [candidate.environmentId]
-      : [],
-  );
 
 export type FleetMemberStatus =
   | "this-computer"
@@ -504,13 +492,14 @@ export const fleetPendingRemovals = (view: FleetView) => {
 
 /**
  * Turns Fleet on for the computers this client holds full access on: the one already in a Fleet
- * (this computer first) becomes the base, or this computer starts one, and the rest join it.
+ * (this computer first) becomes the base, or this computer starts one, and the rest join it. Each
+ * is asked which Fleet it is in, so none starts a second one.
  */
-export const migrateConnectedToFleet = Effect.fn("clientRuntime.fleet.migrateConnected")(function* (
-  candidates: ReadonlyArray<{ readonly environmentId: EnvironmentId; readonly local: boolean }>,
+export const migrateToOneFleet = Effect.fn("clientRuntime.fleet.migrate")(function* (
+  candidates: ReadonlyArray<FleetCandidate>,
 ) {
   const viewed = yield* Effect.forEach(
-    candidates,
+    candidates.filter((candidate) => candidate.fullAccess && candidate.supportsFleet),
     (candidate) =>
       runEnvironmentRpcCommand(candidate.environmentId, WS_METHODS.fleetGet, {}).pipe(
         Effect.option,

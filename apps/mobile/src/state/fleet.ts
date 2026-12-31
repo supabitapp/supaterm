@@ -1,14 +1,11 @@
 import {
-  fleetBaseEnvironment,
   fleetComputersToConnect,
   fleetConnectPlan,
-  fleetEnrollable,
   type FleetCandidate,
   type FleetHostView,
 } from "@supaterm/client-runtime/fleet";
 import { createFleetAtoms } from "@supaterm/client-runtime/state/fleet";
 import { runAtomCommand } from "@supaterm/client-runtime/state/runtime";
-import { waitForAtomValue } from "@supaterm/client-runtime/state/wait-for-atom-value";
 import { sessionHasFullAccess } from "@supaterm/contracts/auth";
 import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
@@ -81,34 +78,8 @@ export const fleetConnectPlanAtom = Atom.make((get) => {
   return { plan, missing };
 }).pipe(Atom.withLabel("mobile-fleet:connect-plan"));
 
-const CANDIDATES_ANSWER_MS = 15_000;
-
-/**
- * Puts the connected computers in one Fleet: the one already in a Fleet, or else the first, and
- * every other one in none yet. Waits for each to say which Fleet it is in, since choosing before
- * then could start a second Fleet.
- */
-export async function enrollConnectedComputers(registry: AtomRegistry.AtomRegistry) {
-  const release = registry.mount(fleetCandidatesAtom);
-  try {
-    const answered = await waitForAtomValue({
-      registry,
-      atom: fleetCandidatesAtom,
-      predicate: ({ loading }) => !loading,
-      timeoutMs: CANDIDATES_ANSWER_MS,
-    });
-    if (!answered) return { _tag: "Unanswered" } as const;
-    const { candidates } = registry.get(fleetCandidatesAtom);
-    const base = fleetBaseEnvironment(candidates);
-    if (base === null) return { _tag: "NoComputer" } as const;
-    const result = await runAtomCommand(
-      registry,
-      fleet.migrate,
-      { base, others: fleetEnrollable(candidates, base) },
-      { reportFailure: false },
-    );
-    return { _tag: "Migrated", result } as const;
-  } finally {
-    release();
-  }
-}
+/** Puts the connected computers in one Fleet; each is asked which Fleet it is in first. */
+export const enrollConnectedComputers = (registry: AtomRegistry.AtomRegistry) =>
+  runAtomCommand(registry, fleet.migrate, registry.get(fleetCandidatesAtom).candidates, {
+    reportFailure: false,
+  });

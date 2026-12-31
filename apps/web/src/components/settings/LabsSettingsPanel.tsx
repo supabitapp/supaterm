@@ -375,18 +375,12 @@ function FleetRow() {
   const settings = useScopedSettings();
   const updateSettings = useUpdateScopedSettings();
   const candidates = useFleetCandidates();
-  const migrate = useAtomCommand(fleet.migrateConnected, { reportFailure: false });
+  const migrate = useAtomCommand(fleet.migrate, { reportFailure: false });
   const m = useMessages();
   const gt = useGT();
   const turnOn = async () => {
     updateSettings({ fleetEnabled: true });
-    const result = await migrate(
-      candidates.flatMap((candidate) =>
-        candidate.fullAccess && candidate.supportsFleet
-          ? [{ environmentId: candidate.environmentId, local: candidate.local }]
-          : [],
-      ),
-    );
+    const result = await migrate(candidates);
     if (result._tag === "Failure" && !isAtomCommandInterrupted(result)) {
       toastManager.add({
         type: "error",

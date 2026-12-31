@@ -16,8 +16,8 @@ import {
   connectFleetThrough,
   joinFleetAsDevice,
   leaveFleetAsDevice,
-  migrateConnectedToFleet,
-  migrateToFleet,
+  migrateToOneFleet,
+  type FleetCandidate,
 } from "../fleet.ts";
 import type * as ClientCapabilities from "../platform/capabilities.ts";
 import { FleetDeviceStore } from "../platform/fleetDevice.ts";
@@ -98,23 +98,10 @@ export function createFleetAtoms<R, E>(
     migrate: createRuntimeCommand(runtime, {
       label: "fleet:migrate",
       concurrency: { mode: "singleFlight", key: () => "migrate" },
-      execute: (input: {
-        readonly base: EnvironmentId;
-        readonly others: ReadonlyArray<EnvironmentId>;
-      }) => migrateToFleet(input.base, input.others),
+      execute: (candidates: ReadonlyArray<FleetCandidate>) => migrateToOneFleet(candidates),
     }),
     canOpenComputers: runtime.atom(canOpenFleetComputers),
     /** This device's member key, or null when it is not a Fleet device itself. */
-    migrateConnected: createRuntimeCommand(runtime, {
-      label: "fleet:migrate-connected",
-      concurrency: { mode: "singleFlight", key: () => "migrate" },
-      execute: (
-        candidates: ReadonlyArray<{
-          readonly environmentId: EnvironmentId;
-          readonly local: boolean;
-        }>,
-      ) => migrateConnectedToFleet(candidates),
-    }),
     deviceKey: createRuntimeCommand(runtime, {
       label: "fleet:device-key",
       execute: () =>

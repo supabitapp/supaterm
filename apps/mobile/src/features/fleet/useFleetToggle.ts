@@ -26,17 +26,11 @@ export function useFleetToggle() {
     void savePreferences({ fleetEnabled: value });
     if (!value) return;
     setEnrolling(true);
-    const outcome = await enrollConnectedComputers(registry);
+    const result = await enrollConnectedComputers(registry);
     setEnrolling(false);
-    if (outcome._tag === "Unanswered") {
-      setProblem(gt`Some computers did not answer. Turn Fleet off and on again to retry.`);
-    } else if (
-      outcome._tag === "Migrated" &&
-      outcome.result._tag === "Failure" &&
-      !isAtomCommandInterrupted(outcome.result)
-    ) {
+    if (result._tag === "Failure" && !isAtomCommandInterrupted(result)) {
       setProblem(
-        errorDisplayMessage(squashAtomCommandFailure(outcome.result), messages) ??
+        errorDisplayMessage(squashAtomCommandFailure(result), messages) ??
           gt`Could not put your computers in a Fleet.`,
       );
     }
