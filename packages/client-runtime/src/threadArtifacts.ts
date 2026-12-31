@@ -3,12 +3,27 @@ import type { ThreadArtifact } from "@supaterm/contracts/orchestrationV2";
 
 export type ArtifactVersion = Exclude<ThreadArtifact, { kind: "remote" }> & {
   readonly environmentId: EnvironmentId;
+  readonly sourceKey: string;
 };
 export interface ArtifactGroup {
   readonly key: string;
   readonly title: string;
   readonly latest: ArtifactVersion;
   readonly versions: ReadonlyArray<ArtifactVersion>;
+}
+
+export function artifactFileExtension(path: string) {
+  return path.match(/\.([a-z0-9]{1,10})$/i)?.[1]?.toUpperCase();
+}
+
+export function filterArtifactGroups(groups: ArtifactGroup[], search: string) {
+  const query = search.trim().toLowerCase();
+  if (!query) return groups;
+  return groups.filter(
+    ({ title, latest }) =>
+      title.toLowerCase().includes(query) ||
+      (latest.kind === "file" && latest.path.toLowerCase().includes(query)),
+  );
 }
 
 function newestFirst(a: ArtifactVersion, b: ArtifactVersion) {

@@ -26,6 +26,7 @@ import {
   type ArtifactVersion,
 } from "../threadArtifacts.ts";
 export type { ArtifactGroup, ArtifactVersion } from "../threadArtifacts.ts";
+export { artifactFileExtension, filterArtifactGroups } from "../threadArtifacts.ts";
 
 const hasProjection = (projection: ThreadStructure | null) => projection !== null;
 
@@ -72,6 +73,7 @@ export function createThreadArtifacts<R, E>(
     Atom.make((get) => {
       const pending: Array<ScopedThreadRef & { label?: string }> = [parseThreadKey(key)];
       const visited = new Set<string>();
+      const loadedSources = new Set<string>();
       const items: ArtifactVersion[] = [];
       const failures: Failure[] = [];
       for (const ref of pending) {
@@ -85,6 +87,7 @@ export function createThreadArtifacts<R, E>(
         if (owner === key && !get(details.structureValueAtom(ref, hasProjection))) continue;
         const atom = query({ environmentId, input: { threadId, remote: owner !== key } });
         const answer = available ? get(atom) : null;
+        if (answer?._tag === "Success") loadedSources.add(owner);
         if (!answer || answer._tag === "Failure") {
           const entry = get(catalog).entries.get(environmentId);
           failures.push({
@@ -99,7 +102,7 @@ export function createThreadArtifacts<R, E>(
         if (!answer) continue;
         for (const item of AsyncResult.getOrElse(answer, () => [])) {
           if (item.kind === "remote") pending.push(item);
-          else items.push({ ...item, environmentId });
+          else items.push({ ...item, environmentId, sourceKey: owner });
         }
       }
       const ownerTitles = new Map<EnvironmentId, Map<ThreadId, string>>();
@@ -112,10 +115,11 @@ export function createThreadArtifacts<R, E>(
         }
         return titles.get(threadId);
       });
-      return { groups, failures };
+      return { groups, failures, loadedSources };
     }).pipe(Atom.setIdleTTL(0), Atom.withLabel("thread-artifacts:list")),
   );
   const empty = Atom.make({
+    loadedSources: new Set<string>(),
     groups: [] as ArtifactGroup[],
     failures: [] as Failure[],
   });
