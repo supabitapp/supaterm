@@ -76,11 +76,15 @@ import {
   FleetChallengeResult,
   FleetChangesResult,
   FleetError,
+  FleetInvitation,
+  FleetJoinInput,
   FleetJoinRequest,
   FleetLinkResult,
+  FleetRemoveInput,
   FleetSessionRequest,
   FleetSessionResult,
   FleetSyncRequest,
+  FleetView,
 } from "./fleet.ts";
 import { SecretReference } from "./secretReference.ts";
 import { RelayConnectionInfo, RelayPairingWords, RelayPreparationError } from "./relay.ts";
@@ -938,6 +942,45 @@ export class EnvironmentFleetHttpApi extends HttpApiGroup.make("fleet")
     }),
   ) {}
 
+/** What this computer's own clients ask of its Fleet. */
+class EnvironmentFleetAccessHttpApi extends HttpApiGroup.make("fleetAccess")
+  .add(
+    HttpApiEndpoint.get("state", "/api/fleet/state", {
+      headers: OptionalBearerHeaders,
+      success: FleetView,
+      error: EnvironmentScopedOperationErrors,
+    }).middleware(EnvironmentAuthenticatedAuth),
+  )
+  .add(
+    HttpApiEndpoint.post("invite", "/api/fleet/invite", {
+      headers: OptionalBearerHeaders,
+      success: FleetInvitation,
+      error: [FleetError, ...EnvironmentScopedOperationErrors],
+    }).middleware(EnvironmentAuthenticatedAuth),
+  )
+  .add(
+    HttpApiEndpoint.post("join", "/api/fleet/join-fleet", {
+      headers: OptionalBearerHeaders,
+      payload: FleetJoinInput,
+      success: FleetView,
+      error: [FleetError, ...EnvironmentScopedOperationErrors],
+    }).middleware(EnvironmentAuthenticatedAuth),
+  )
+  .add(
+    HttpApiEndpoint.post("remove", "/api/fleet/remove", {
+      headers: OptionalBearerHeaders,
+      payload: FleetRemoveInput,
+      success: FleetView,
+      error: [FleetError, ...EnvironmentScopedOperationErrors],
+    }).middleware(EnvironmentAuthenticatedAuth),
+  )
+  .add(
+    HttpApiEndpoint.post("leave", "/api/fleet/leave", {
+      headers: OptionalBearerHeaders,
+      error: [FleetError, ...EnvironmentScopedOperationErrors],
+    }).middleware(EnvironmentAuthenticatedAuth),
+  ) {}
+
 const isRelayPreparationError = Schema.is(RelayPreparationError);
 const isEnvironmentInternalError = Schema.is(EnvironmentInternalError);
 
@@ -997,7 +1040,8 @@ export class EnvironmentHttpApi extends HttpApi.make("environment")
   .add(EnvironmentVoiceHttpApi)
   .add(EnvironmentWebhooksHttpApi)
   .add(EnvironmentPeerLinkHttpApi)
-  .add(EnvironmentFleetHttpApi) {}
+  .add(EnvironmentFleetHttpApi)
+  .add(EnvironmentFleetAccessHttpApi) {}
 
 /** Only the routes Fleet members call on each other. */
 export const FleetHttpApi = HttpApi.make(EnvironmentHttpApi.identifier)
