@@ -1,3 +1,4 @@
+import { ResizableDetails } from "./ThreadDetailsMotion";
 import { useAtomValue } from "@effect/atom-react";
 import { ThreadDetailsControl } from "./ThreadDetailsControl";
 import { useNavigate } from "@tanstack/react-router";
@@ -113,7 +114,7 @@ export function ThreadAutomationsPanel(props: {
     (task) => task.threadId === props.threadId,
   );
 
-  if (tasksQuery.error === null && boundTasks.length === 0) return null;
+  if (tasksQuery.error === null && boundTasks.length === 0) return <ResizableDetails />;
 
   const reportFailure = (title: string, error: unknown) => {
     toastManager.add(
@@ -154,7 +155,7 @@ export function ThreadAutomationsPanel(props: {
     }
   };
 
-  return (
+  const section = (
     <ThreadDetailsSection
       headingId="thread-details-automations-heading"
       title={gt`Automations`}
@@ -285,4 +286,5 @@ export function ThreadAutomationsPanel(props: {
       ) : null}
     </ThreadDetailsSection>
   );
+  return <ResizableDetails>{section}</ResizableDetails>;
 }

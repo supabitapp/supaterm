@@ -1,3 +1,4 @@
+import { ResizableDetails } from "./ThreadDetailsMotion";
 import { ThreadDetailsMoreButton } from "./ThreadDetailsControl";
 import type { EnvironmentId, ProjectId } from "@supaterm/contracts/baseSchemas";
 import type { ScopedThreadRef } from "@supaterm/contracts/environment";
@@ -189,8 +190,8 @@ export function ThreadDetailsThreadPrRows({
           projects.filter((candidate) => candidate.environmentId === threadRef.environmentId),
           parsed,
         ) ?? project);
-  if (number === undefined || url === undefined) return null;
-  return (
+  if (number === undefined || url === undefined) return <ResizableDetails />;
+  const row = (
     <ThreadDetailsPrRows
       threadRef={threadRef}
       projectId={thread?.projectId ?? null}
@@ -209,4 +210,5 @@ export function ThreadDetailsThreadPrRows({
       {...(onActed ? { onActed } : {})}
     />
   );
+  return <ResizableDetails>{row}</ResizableDetails>;
 }

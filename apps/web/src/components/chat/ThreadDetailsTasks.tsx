@@ -5,6 +5,7 @@ import { useState } from "react";
 import { textDirection } from "~/textDirection";
 import { cn } from "../../lib/utils";
 import { type TaskListPlan } from "../../session-logic";
+import { AnimatedHeight } from "../AnimatedHeight";
 import { Button } from "../ui/button";
 import { ScrollArea } from "../ui/scroll-area";
 import { PLAN_STEP_STATUS_ICON, PLAN_STEP_STATUS_LABEL } from "./planStepStatus";
@@ -65,7 +66,7 @@ export function ThreadDetailsTasks({
     );
   }
 
-  return (
+  const section = (
     <ThreadDetailsSection
       headingId="thread-details-tasks-heading"
       title={gt`Tasks`}
@@ -84,7 +85,10 @@ export function ThreadDetailsTasks({
           {count}
           <ChevronDownIcon
             aria-hidden
-            className={cn("size-3 shrink-0 transition-transform", !expanded && "-rotate-90")}
+            className={cn(
+              "size-3 shrink-0 transition-transform motion-reduce:transition-none",
+              !expanded && "-rotate-90",
+            )}
           />
         </Button>
       }
@@ -134,4 +138,5 @@ export function ThreadDetailsTasks({
       </ScrollArea>
     </ThreadDetailsSection>
   );
+  return <AnimatedHeight>{section}</AnimatedHeight>;
 }

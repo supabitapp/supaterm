@@ -47,6 +47,7 @@ import {
   withoutParentCheckoutItems,
   type ThreadDetailsBlockId,
 } from "./threadDetailsItems";
+import { ThreadDetailsPresence } from "./ThreadDetailsMotion";
 import { ThreadDetailsBlocks } from "./ThreadDetailsBlocks";
 import { useAtomValue } from "@effect/atom-react";
 import * as Atom from "effect/reactivity/Atom";
@@ -286,9 +287,11 @@ export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
           branch:
             show.branch || show.pullRequests ? (
               <>
-                {show.branch ? (
-                  <BranchToolbar layout="panel" panelSection="branch" {...branchToolbarProps} />
-                ) : null}
+                <ThreadDetailsPresence>
+                  {show.branch ? (
+                    <BranchToolbar layout="panel" panelSection="branch" {...branchToolbarProps} />
+                  ) : null}
+                </ThreadDetailsPresence>
                 {show.pullRequests ? (
                   <>
                     <ThreadDetailsThreadPrRows

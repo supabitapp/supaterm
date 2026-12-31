@@ -1,3 +1,5 @@
+import { usePresence } from "~/hooks/usePresence";
+import { detailsTransition } from "./ThreadDetailsMotion";
 import {
   type Announcements,
   closestCenter,
@@ -57,12 +59,10 @@ export function ThreadDetailsBlocks(props: {
   const listRef = useRef<HTMLDivElement>(null);
   const [hiddenWhileDragging, setHiddenWhileDragging] = useState<ReadonlySet<string>>(new Set());
   const [dragged, setDragged] = useState<Block | null>(null);
-  const shown = props.order
-    .filter((id) => props.blocks[id] !== null)
-    .map((id) => THREAD_DETAILS_BLOCKS.find((block) => block.id === id)!);
+  const ordered = props.order.map((id) => THREAD_DETAILS_BLOCKS.find((block) => block.id === id)!);
   // Neighbors of one group share a section, as the card laid them out before blocks could move.
   const runs: Block[][] = [];
-  for (const block of shown) {
+  for (const block of ordered) {
     const last = runs.at(-1);
     if (last && block.group !== null && last[0]!.group === block.group) last.push(block);
     else runs.push([block]);
@@ -94,7 +94,7 @@ export function ThreadDetailsBlocks(props: {
   };
   const groupTitles = { workspace: gt`Workspace`, versionControl: gt`Version Control` };
   const sortableIds = sameIdsAsBefore(
-    shown.map((block) => block.id).filter((id) => !hiddenWhileDragging.has(id)),
+    props.order.filter((id) => props.blocks[id] !== null && !hiddenWhileDragging.has(id)),
   );
   const blockName = (id: string | number) => {
     const block = THREAD_DETAILS_BLOCKS.find((candidate) => candidate.id === id);
@@ -150,20 +150,13 @@ export function ThreadDetailsBlocks(props: {
           {runs.map((run, index) => {
             const group = run[0]!.group;
             const rows = run.map((block) => (
-              // Plain DOM around the block: a wrapper component would re-render with every card render,
-              // since the block's content is a new element each time. Only the grip uses the drag state.
-              <div
+              <DetailsBlock
                 key={block.id}
-                data-thread-details-block-id={block.id}
-                className="group/block relative has-[>div:last-child:empty]:hidden has-[>button[data-dragging]]:opacity-40"
+                block={block}
+                disabled={hiddenWhileDragging.has(block.id)}
               >
-                <BlockGrip
-                  block={block}
-                  inset={group === null ? "section" : "row"}
-                  disabled={hiddenWhileDragging.has(block.id)}
-                />
-                <div data-thread-details-block>{props.blocks[block.id]}</div>
-              </div>
+                {props.blocks[block.id]}
+              </DetailsBlock>
             ));
             return (
               <div
@@ -219,6 +212,39 @@ export function ThreadDetailsBlocks(props: {
   );
 }
 
+function DetailsBlock({
+  block,
+  disabled,
+  children,
+}: {
+  block: Block;
+  disabled: boolean;
+  children: ReactNode;
+}) {
+  const presence = usePresence(children);
+  if (!presence.value) return null;
+  return (
+    <div
+      {...presence.props}
+      inert={presence.exiting}
+      data-thread-details-block-id={block.id}
+      className={cn(
+        "group/block relative grid-cols-1 motion-reduce:[&_[data-slot=animated-height]]:h-auto! has-[>div:last-child:empty]:hidden has-[>button[data-dragging]]:opacity-40",
+        detailsTransition,
+      )}
+    >
+      <BlockGrip
+        block={block}
+        inset={block.group === null ? "section" : "row"}
+        disabled={disabled || presence.exiting}
+      />
+      <div data-thread-details-block className="min-h-0 min-w-0 overflow-clip">
+        {presence.value}
+      </div>
+    </div>
+  );
+}
+
 // Memoized: grips are built in a loop, where the compiler cannot cache their elements.
 const BlockGrip = memo(function BlockGrip(props: {
   readonly block: Block;
@@ -271,7 +297,7 @@ const BlockGrip = memo(function BlockGrip(props: {
           // A section's grip centers on its first row, which is 24px tall in compact sections.
           props.inset === "section"
             ? "start-0 top-2 group-has-[[data-thread-details-compact-rows]]/block:h-6"
-            : "-start-2 top-0",
+            : "-start-2 top-0 max-h-full",
           isDragging && "opacity-100",
         )}
       >

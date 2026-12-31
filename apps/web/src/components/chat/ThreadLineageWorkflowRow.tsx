@@ -178,7 +178,7 @@ export function ThreadLineageWorkflowRow({
   const label = group.workflow.workflowName ?? group.workflow.title;
   const phases = group.phases.filter((phase) => phase.members.length > 0);
   return (
-    <li className="group" data-workflow-expanded={expanded ? "" : undefined}>
+    <div className="group" data-workflow-expanded={expanded ? "" : undefined}>
       <div
         className={cn(
           "relative",
@@ -317,6 +317,6 @@ export function ThreadLineageWorkflowRow({
           </ul>
         </CollapsiblePanel>
       </Collapsible>
-    </li>
+    </div>
   );
 }

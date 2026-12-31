@@ -16,7 +16,7 @@ export function ThreadDetailsMeter({
     >
       <span
         className={cn(
-          "block h-full rounded-full forced-colors:bg-[Highlight]!",
+          "block h-full rounded-full transition-[width,background-color] duration-200 ease-out motion-reduce:transition-none forced-colors:bg-[Highlight]!",
           tone === "error"
             ? "bg-error"
             : tone === "warning"

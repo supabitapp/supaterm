@@ -1,3 +1,4 @@
+import { ResizableDetails } from "./ThreadDetailsMotion";
 import { useAtomValue } from "@effect/atom-react";
 import { scopeThreadRef } from "@supaterm/client-runtime/environment";
 import { AuthPreviewOperateScope, AuthTerminalOperateScope } from "@supaterm/contracts/auth";
@@ -95,7 +96,7 @@ function ThreadServersList(props: ThreadServersPanelProps) {
   const [forwardingPort, setForwardingPort] = useState<number | null>(null);
   const [visibleCount, setVisibleCount] = useState(SERVER_PAGE_COUNT);
 
-  if (servers.length === 0) return null;
+  if (servers.length === 0) return <ResizableDetails />;
   const externalClickLabel = isMacPlatform(navigator.platform) ? "⌘-click" : "Ctrl-click";
   const threadRef = scopeThreadRef(props.environmentId, props.threadId);
   const hiddenCount = Math.max(0, servers.length - visibleCount);
@@ -180,7 +181,7 @@ function ThreadServersList(props: ThreadServersPanelProps) {
     setForwardingPort(null);
   };
 
-  return (
+  const section = (
     <ThreadDetailsSection
       headingId="thread-details-servers-heading"
       title={gt({ context: "thread details section: running dev servers" })`Servers`}
@@ -354,4 +355,5 @@ function ThreadServersList(props: ThreadServersPanelProps) {
       ) : null}
     </ThreadDetailsSection>
   );
+  return <ResizableDetails>{section}</ResizableDetails>;
 }
