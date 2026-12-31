@@ -273,13 +273,14 @@ describe("SidebarUpdatePill after a menu check", () => {
     await expect.element(page.getByText("Update ready to install")).not.toBeInTheDocument();
   });
 
-  it("says so in the app when there is nothing to install", async () => {
+  it("keeps one toast across checks and drops it once an update turns up", async () => {
     const upToDate: DesktopUpdateState = {
       ...nightlyUpdate([]),
       status: "up-to-date",
       availableVersion: null,
     };
-    using _bridge = stubGlobal("desktopBridge", { getUpdateState: async () => upToDate });
+    let latest = upToDate;
+    using _bridge = stubGlobal("desktopBridge", { getUpdateState: async () => latest });
     setup(upToDate);
     await using _screen = await render(
       <ToastProvider>
@@ -289,10 +290,19 @@ describe("SidebarUpdatePill after a menu check", () => {
       </ToastProvider>,
     );
 
-    await act(async () => {
-      expect(await Reflect.get(globalThis, DESKTOP_SHOW_UPDATE_STATUS)()).toBe(true);
-    });
-    await expect.element(page.getByText("You're up to date!")).toBeVisible();
+    const check = () =>
+      act(async () => {
+        expect(await Reflect.get(globalThis, DESKTOP_SHOW_UPDATE_STATUS)()).toBe(true);
+      });
+    await check();
+    await check();
+    const toast = page.getByRole("dialog").filter({ hasText: "You're up to date!" });
+    await expect.element(toast).toBeVisible();
+    await expect.element(toast).toHaveLength(1);
+
+    latest = nightlyUpdate([]);
+    await check();
+    await expect.element(toast).not.toBeInTheDocument();
   });
 });
 

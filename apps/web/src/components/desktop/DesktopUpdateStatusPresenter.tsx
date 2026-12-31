@@ -15,6 +15,8 @@ import { useUpdateEverythingRun } from "../sidebar/updateEverythingRun";
 import { useSidebar } from "../ui/sidebar";
 import { stackedThreadToast, toastManager } from "../ui/toast";
 
+const UPDATE_STATUS_TOAST_ID = "desktop-update-status";
+
 /** Answers the desktop menu's update check in the sidebar, or in a toast with nothing to install. */
 export function DesktopUpdateStatusPresenter() {
   const gt = useGT();
@@ -33,19 +35,21 @@ export function DesktopUpdateStatusPresenter() {
       state.status === "downloading" ||
       state.status === "manual";
     if (denial === undefined && isOffered && version !== null) {
+      toastManager.close(UPDATE_STATUS_TOAST_ID);
       if (isMobile) setOpenMobile(true);
       else setOpen(true);
       if (run === null) revealDesktopUpdate(version);
       return true;
     }
     if (denial === undefined && state.status === "up-to-date") {
-      toastManager.add(
-        stackedThreadToast({
+      toastManager.add({
+        ...stackedThreadToast({
           type: "success",
           title: gt`You're up to date!`,
           description: gt`Supaterm ${{ version: state.currentVersion }} is currently the newest version available.`,
         }),
-      );
+        id: UPDATE_STATUS_TOAST_ID,
+      });
       return true;
     }
     const problem =
@@ -53,13 +57,14 @@ export function DesktopUpdateStatusPresenter() {
       getDesktopUpdateDisabledReason(state, messages) ??
       (state.status === "error" ? getDesktopUpdateButtonTooltip(state, messages) : null);
     if (problem === null) return false;
-    toastManager.add(
-      stackedThreadToast({
+    toastManager.add({
+      ...stackedThreadToast({
         type: "error",
         title: gt`Could not check for updates`,
         description: problem,
       }),
-    );
+      id: UPDATE_STATUS_TOAST_ID,
+    });
     return true;
   });
 
