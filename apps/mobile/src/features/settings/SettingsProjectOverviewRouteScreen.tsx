@@ -214,11 +214,24 @@ function ProjectRow(props: {
   const lastActive = useRelativeTime(
     props.lastActive === null ? null : DateTime.formatIso(DateTime.makeUnsafe(props.lastActive)),
   );
+  const name = archived ? gt`${{ project: label }} · Archived` : label;
   return (
     <ListRow
-      label={archived ? gt`${{ project: label }} · Archived` : label}
-      description={[props.environments, representative.workspaceRoot].filter(Boolean).join("\n")}
+      label={name}
+      accessibilityLabel={[name, props.environments, representative.workspaceRoot, lastActive]
+        .filter(Boolean)
+        .join(", ")}
+      description={representative.workspaceRoot}
+      descriptionLines={1}
+      descriptionEllipsizeMode="head"
       detail={lastActive ?? undefined}
+      meta={
+        props.environments ? (
+          <Text textRole="footnote" className="text-foreground-muted" numberOfLines={1}>
+            {props.environments}
+          </Text>
+        ) : null
+      }
       onPress={props.onPress}
     />
   );
