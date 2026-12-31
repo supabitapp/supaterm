@@ -556,6 +556,7 @@ export const make = Effect.gen(function* () {
   const backendReadyRef = yield* Ref.make(false);
   let backendHasStarted = false;
   let mainClosedDuringStartup = false;
+  let launchingInBackground = environment.isDevelopment;
   const splashWindowRef = yield* Ref.make<Option.Option<Electron.BrowserWindow>>(Option.none());
   const context = yield* Effect.context<DesktopWindowRuntimeServices>();
   const runFork = Effect.runForkWith(context);
@@ -564,7 +565,10 @@ export const make = Effect.gen(function* () {
   const mainWindowMutex = yield* Semaphore.make(1);
   const pendingMainReveals = new WeakMap<Electron.BrowserWindow, Effect.Effect<void>>();
   const revealMain = Effect.fn("desktop.window.revealMain")((window: Electron.BrowserWindow) =>
-    Effect.suspend(() => pendingMainReveals.get(window) ?? electronWindow.reveal(window)),
+    Effect.suspend(() => {
+      launchingInBackground = false;
+      return pendingMainReveals.get(window) ?? electronWindow.reveal(window);
+    }),
   );
   let flushMainWindowBounds: Effect.Effect<void> = Effect.void;
   let remoteRequestHeaderOwner: Electron.BrowserWindow | null = null;
@@ -1378,7 +1382,9 @@ export const make = Effect.gen(function* () {
       pendingMainReveals.delete(window);
       window.webContents.setBackgroundThrottling(true);
       if (persistedSettings.mainWindowMaximized) window.maximize();
-      yield* electronWindow.reveal(window);
+      if (launchingInBackground) window.showInactive();
+      else yield* electronWindow.reveal(window);
+      launchingInBackground = false;
       yield* dismissConnectingSplash;
       yield* launchIcon.settle;
     });
@@ -1404,7 +1410,7 @@ export const make = Effect.gen(function* () {
     );
     loadApplication();
     if (environment.isDevelopment) {
-      window.webContents.openDevTools({ mode: "detach" });
+      window.webContents.openDevTools({ mode: "detach", activate: false });
     }
 
     window.on("closed", () => {
@@ -1538,6 +1544,7 @@ export const make = Effect.gen(function* () {
     revealOrCreateMain,
     activate: Effect.gen(function* () {
       if (yield* Ref.get(desktopState.quitting)) return;
+      launchingInBackground = false;
       const existingWindow = yield* currentMainWindow;
       if (Option.isSome(existingWindow)) {
         yield* revealMain(existingWindow.value);
