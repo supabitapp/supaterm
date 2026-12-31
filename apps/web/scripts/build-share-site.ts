@@ -22,6 +22,9 @@ const run = (command: string, args: ReadonlyArray<string>, env: NodeJS.ProcessEn
   });
 
 run("vp", ["build"], { SUPATERM_WEB_TARGET: "share", SUPATERM_WEB_SOURCEMAP: "false" });
+for (const file of ["LICENSE", "THIRD_PARTY_NOTICES.md"]) {
+  NodeFS.copyFileSync(NodePath.resolve(webDir, "../..", file), NodePath.join(outDir, file));
+}
 for (const icon of resolveWebIconOverrides("production", outDir)) {
   NodeFS.copyFileSync(
     NodePath.resolve(webDir, "../..", icon.sourceRelativePath),

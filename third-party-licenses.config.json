@@ -1,6 +1,12 @@
 {
   "customNotices": [
     {
+      "bundles": ["desktop", "mobile", "server", "web"],
+      "license": "MIT",
+      "name": "T3 Tools Inc.",
+      "noticeFile": "THIRD_PARTY_NOTICES.md"
+    },
+    {
       "bundles": ["desktop", "mobile", "web"],
       "license": "MIT",
       "name": "GitHub gemoji alias data",

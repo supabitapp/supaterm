@@ -4,6 +4,8 @@ on:
   push:
     branches: [main]
     paths:
+      - LICENSE
+      - THIRD_PARTY_NOTICES.md
       - apps/web/**
       - packages/**
       - assets/prod/**
@@ -13,6 +15,8 @@ on:
       - .github/workflows/share-deploy.yml
   pull_request:
     paths:
+      - LICENSE
+      - THIRD_PARTY_NOTICES.md
       - apps/web/share.html
       - apps/web/public/share-home.js
       - apps/web/src/share*
