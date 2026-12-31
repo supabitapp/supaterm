@@ -100,9 +100,7 @@ export function ThreadRelationshipIcon({
             ? "bg-muted-foreground"
             : status === "failed" || status === "error"
               ? "bg-destructive"
-              : status === "completed"
-                ? "bg-success"
-                : "bg-muted-foreground/45",
+              : "bg-muted-foreground/45",
         )}
         aria-hidden="true"
       />

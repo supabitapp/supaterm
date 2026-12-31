@@ -124,7 +124,9 @@ import { vcsActionManager, vcsEnvironment, vcsStatusRevalidation } from "~/state
 import { joinDiffFilePath } from "~/diffFileActions";
 import { type DraftId, useComposerDraftStore } from "~/composerDraftStore";
 import {
+  THREAD_DETAILS_PANEL_ADDITION_CLASS,
   THREAD_DETAILS_PANEL_CHEVRON_CLASS,
+  THREAD_DETAILS_PANEL_DELETION_CLASS,
   THREAD_DETAILS_PANEL_ICON_CLASS,
   THREAD_DETAILS_PANEL_SPLIT_GROUP_CLASS,
   THREAD_DETAILS_PANEL_SPLIT_SEPARATOR_CLASS,
@@ -1810,7 +1812,7 @@ function CheckoutGitActionsControl({
                   aria-hidden="true"
                   className={
                     changesTotals.insertions
-                      ? "text-diff-addition-foreground"
+                      ? THREAD_DETAILS_PANEL_ADDITION_CLASS
                       : "text-muted-foreground"
                   }
                 >
@@ -1820,7 +1822,7 @@ function CheckoutGitActionsControl({
                   aria-hidden="true"
                   className={
                     changesTotals.deletions
-                      ? "text-diff-deletion-foreground"
+                      ? THREAD_DETAILS_PANEL_DELETION_CLASS
                       : "text-muted-foreground"
                   }
                 >
