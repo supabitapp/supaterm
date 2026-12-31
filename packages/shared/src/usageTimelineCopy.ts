@@ -6,6 +6,7 @@ import {
   dateTimeFormatter,
   enumerateDays,
   formatDayShort,
+  formatUsageRange,
   formatHourShort,
   formatLocale,
   formatPercent,
@@ -47,7 +48,7 @@ const dayName = (day: string, locale: string) =>
 
 /** Labels for the round marks inside a timeline: hours, weekdays, Mondays, or months. */
 export function usageTicks(
-  { unit, periods, ends, timeZone, labelsBars }: UsageTimeline,
+  { unit, periods, ends, timeZone, labelsBars, sinceDay, untilDay }: UsageTimeline,
   { locale, hour12 }: UsageClock,
 ): readonly { readonly index: number; readonly label: string }[] {
   const every = (label: (period: string) => string | null) =>
@@ -64,26 +65,31 @@ export function usageTicks(
     );
   }
   if (unit === "week") {
-    const month = dayFormat(locale, { month: "short" });
-    return periods.flatMap((start, index) => {
+    const crossesYear = sinceDay.slice(0, 4) !== untilDay.slice(0, 4);
+    const month = dayFormat(
+      locale,
+      crossesYear ? { month: "short", year: "2-digit" } : { month: "short" },
+    );
+    const ticks = periods.flatMap((start, index) => {
       const first = enumerateDays(start, ends[index] ?? start).find((day) => day.endsWith("-01"));
       return first === undefined ? [] : [{ index, label: month(first) }];
     });
+    const stride = Math.ceil(ticks.length / 4);
+    return ticks.filter((_, index) => index % stride === 0);
   }
   if (labelsBars) return every(dayFormat(locale, { weekday: "short" }));
   return every((day) => (utc(day).getUTCDay() === 1 ? formatDayShort(day, locale) : null));
 }
 
-/** The oldest week can start midweek, so it names the days it holds. */
 function weekLabel(
-  { periods, ends, complete }: UsageTimeline,
+  { periods, ends, complete, includesToday }: UsageTimeline,
   index: number,
   locale: string,
   resolve: M,
 ): string {
   const start = periods[index] ?? "";
   const end = ends[index] ?? start;
-  if (index > 0 || complete[index] === true) {
+  if (complete[index] === true || (includesToday && index > 0)) {
     return resolve(msg`Week of ${{ day: formatDayShort(start, locale) }}`);
   }
   return start === end
@@ -115,7 +121,9 @@ export function usagePeriodLabel(
   }
   const day =
     unit === "week" ? weekLabel(timeline, index, locale, resolve) : dayName(period, locale);
-  return index === periods.length - 1 ? resolve(msg`${{ day }} so far`) : day;
+  return timeline.includesToday && index === periods.length - 1
+    ? resolve(msg`${{ day }} so far`)
+    : day;
 }
 
 /** One calendar day and what it came to. */
@@ -292,7 +300,13 @@ export function usageDisplay(
     title:
       unit === "hour"
         ? resolve(msg("Past 24 hours"))
-        : resolve(msg`Past ${{ count: timeline.partCount }} days`),
+        : timeline.includesToday && timeline.partCount > 1
+          ? resolve(msg`Past ${{ count: timeline.partCount }} days`)
+          : formatUsageRange(
+              new Date(timeline.sinceDay + "T00:00:00"),
+              new Date(timeline.untilDay + "T00:00:00"),
+              locale,
+            ),
     typical:
       typical <= 0
         ? null

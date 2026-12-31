@@ -4,6 +4,7 @@ import {
   buildUsageCalendar,
   enumerateDays,
   enumerateHourStarts,
+  usageDayInZone,
   type UsageCalendar,
 } from "./usageFormat.ts";
 import type { MergedUsage, ModelTotals, ProviderTotals, UsageAmount } from "./usageMerge.ts";
@@ -81,21 +82,20 @@ interface UsageBin {
 
 function usageBins(
   parts: readonly string[],
-  hourly: boolean,
+  includesToday: boolean,
   calendar: UsageCalendar | null,
 ): readonly UsageBin[] {
-  // Today is still filling up.
   if (calendar === null) {
     return parts.map((part, index) => ({
       parts: [part],
-      complete: hourly || index < parts.length - 1,
+      complete: !includesToday || index < parts.length - 1,
     }));
   }
   return calendar.weeks.map((week, index) => {
     const days = week.flatMap((cell) => (cell === null ? [] : [cell.day]));
     return {
       parts: days,
-      complete: days.length === WEEK_DAYS && index < calendar.weeks.length - 1,
+      complete: days.length === WEEK_DAYS && (!includesToday || index < calendar.weeks.length - 1),
     };
   });
 }
@@ -138,10 +138,11 @@ export function usageTimeline(
     const amount = byPart.get(part);
     return amount === undefined ? 0 : usageAmount(amount, metric);
   });
-  const settledParts = hourly ? partValues : partValues.slice(0, -1);
+  const includesToday = !hourly && window.untilDay === usageDayInZone(window.timeZone);
+  const settledParts = includesToday ? partValues.slice(0, -1) : partValues;
   /** Weekly bars hide single days, so the same columns also list each day. */
   const calendar = shownUnit === "week" ? buildUsageCalendar(parts, partValues) : null;
-  const bins = usageBins(parts, hourly, calendar);
+  const bins = usageBins(parts, includesToday, calendar);
   const binned = (read: (part: string) => UsageAmount | undefined) =>
     bins.map((bin): UsageAmount => {
       let costUsd = 0;
@@ -193,6 +194,9 @@ export function usageTimeline(
     /** The last hour or day inside each bar. */
     ends: bins.map((bin) => bin.parts.at(-1) ?? ""),
     complete: bins.map((bin) => bin.complete),
+    includesToday,
+    sinceDay: window.sinceDay,
+    untilDay: window.untilDay,
     partCount: parts.length,
     activeParts: partValues.filter(isActive).length,
     timeZone: window.timeZone,

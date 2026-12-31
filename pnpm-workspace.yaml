@@ -98,6 +98,7 @@ overrides:
   "@e2e-dev/mobile@0.12.6>agent-device": 0.22.0
   # Pin every patched package, including transitive dependencies, so lockfile-free
   # release installs cannot drift past the patch. Update these with patchedDependencies.
+  react-native-ui-datepicker: 3.3.0
   react-native-image-viewing: 0.2.2
   "@react-native/normalize-colors": 0.88.2
   "@exodus/bytes": 1.15.1
@@ -200,6 +201,9 @@ overrides:
   yaml: "catalog:"
 
 packageExtensions:
+  jalali-plugin-dayjs@1.1.4:
+    dependencies:
+      dayjs: ^1.11.13
   react-native-pdf-jsi@6.2.2:
     peerDependencies:
       "@types/react": "*"
@@ -229,6 +233,7 @@ packageExtensions:
       expo-image: "*"
 
 patchedDependencies:
+  react-native-ui-datepicker@3.3.0: patches/react-native-ui-datepicker@3.3.0.patch
   playwright-core@1.64.1: patches/playwright-core@1.64.1.patch
   expo-document-picker@58.0.5: patches/expo-document-picker@58.0.5.patch
   react-native-screens@5.0.0-supacode.64: patches/react-native-screens@5.0.0-supacode.64.patch

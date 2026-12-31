@@ -55,6 +55,7 @@ function PopoverPopup({
   alignOffset = 0,
   collisionAvoidance,
   tooltipStyle = false,
+  autoSize = false,
   layoutWhileClosed = false,
   keepMounted = false,
   anchor,
@@ -72,6 +73,7 @@ function PopoverPopup({
   tooltipStyle?: boolean;
   /** While `keepMounted` holds a closed popup, lay it out invisibly so opening only reveals it. */
   layoutWhileClosed?: boolean;
+  autoSize?: boolean;
   keepMounted?: PopoverPrimitive.Portal.Props["keepMounted"];
   anchor?: PopoverPrimitive.Positioner.Props["anchor"];
   scrollAnchor?: { element: HTMLElement; name: string } | undefined;
@@ -118,7 +120,8 @@ function PopoverPopup({
         collisionAvoidance={collisionAvoidance}
         collisionPadding={variant === "panel" ? 0 : undefined}
         className={cn(
-          "h-(--positioner-height) max-h-(--available-height) w-(--positioner-width) max-w-(--available-width) data-anchor-hidden:pointer-events-none data-anchor-hidden:opacity-0",
+          !autoSize && "h-(--positioner-height) w-(--positioner-width)",
+          "max-h-(--available-height) max-w-(--available-width) data-anchor-hidden:pointer-events-none data-anchor-hidden:opacity-0",
           layoutWhileClosed && "aria-hidden:[&_svg:not([tabindex])]:visible",
           // A panel opened as a popover joins the popover tier (50), so a resized preview
           // mini-player (47–49) never paints over it.

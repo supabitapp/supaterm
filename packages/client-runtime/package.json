@@ -198,6 +198,7 @@
     "./state/usage-access": "./src/state/usageAccess.ts",
     "./managed-policy": "./src/managedPolicy.ts",
     "./state/client-state": "./src/state/clientState.ts",
+    "./state/usage-period": "./src/state/usagePeriod.ts",
     "./state/usage-selection": "./src/state/usageSelection.ts",
     "./state/shell": "./src/state/shell.ts",
     "./state/unstarted-thread-model": "./src/state/unstartedThreadModel.ts",

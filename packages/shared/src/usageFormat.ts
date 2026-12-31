@@ -196,6 +196,17 @@ export function formatDayShort(day: string, locale?: string): string {
   return `${MONTHS[month - 1] ?? ""} ${dayOfMonth}`;
 }
 
+export function formatUsageRange(from: Date, to: Date, locale?: string) {
+  const format = new Intl.DateTimeFormat(formatLocale(locale), {
+    calendar: "gregory",
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  });
+  if (from.toDateString() === to.toDateString()) return format.format(from);
+  return format.formatRange?.(from, to) ?? `${format.format(from)} – ${format.format(to)}`;
+}
+
 export function enumerateDays(sinceDay: string, untilDay: string): readonly string[] {
   const days: string[] = [];
   const start = Date.parse(`${sinceDay}T00:00:00Z`);
@@ -418,29 +429,34 @@ export function formatRelativeHourShort(
   return formatDateTimeShort(hourStart, timeZone, hour12, locale);
 }
 
+function usageDayFormatter(timeZone: string) {
+  return dateTimeFormatter("en-CA", {
+    timeZone,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  });
+}
+
+export function usageDayInZone(timeZone: string, at: Date | number = Date.now()) {
+  return formatUsageDay(usageDayFormatter(timeZone), at);
+}
+
+export function usageTimeZone() {
+  const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
+  try {
+    return { timeZone, format: usageDayFormatter(timeZone) };
+  } catch {
+    return { timeZone: "UTC", format: usageDayFormatter("UTC") };
+  }
+}
+
 export function makeWindow(
   days: number,
   now = new Date(),
   resolution: UsageResolution = "day",
 ): UsageSummaryInput {
-  let timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
-  let format: Intl.DateTimeFormat;
-  try {
-    format = dateTimeFormatter("en-CA", {
-      timeZone,
-      year: "numeric",
-      month: "2-digit",
-      day: "2-digit",
-    });
-  } catch {
-    timeZone = "UTC";
-    format = dateTimeFormatter("en-CA", {
-      timeZone: "UTC",
-      year: "numeric",
-      month: "2-digit",
-      day: "2-digit",
-    });
-  }
+  const { timeZone, format } = usageTimeZone();
   const untilDay = formatUsageDay(format, now);
   if (resolution === "hour") {
     const untilTimeMs = Math.floor(now.getTime() / 60_000) * 60_000;

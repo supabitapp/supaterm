@@ -13,7 +13,12 @@ import {
   usageProgress,
 } from "@supaterm/client-runtime/state/usage-progress";
 import { isCompatibleUsageContractVersion } from "@supaterm/shared/usageMerge";
-import { makeWindow } from "@supaterm/shared/usageFormat";
+import {
+  refreshUsageWindow,
+  usageWindow,
+  type UsagePeriod,
+} from "@supaterm/client-runtime/state/usage-period";
+import { UsageDatePicker } from "./UsageDatePicker";
 import type { UsageTimelineMetric } from "@supaterm/shared/usageTimeline";
 import { use, useRef, useState, type ReactNode } from "react";
 import { View } from "react-native";
@@ -47,29 +52,6 @@ const VIEW_OPTIONS = [
   { value: "limits", label: msg({ context: "usage view tab, subscription limits" })`Limits` },
 ] as const satisfies readonly { value: UsageView; label: string | Msg }[];
 
-const WINDOW_OPTIONS = [
-  {
-    value: 1,
-    label: msg({ context: "short label for the past 24 hours" })`24h`,
-    accessibilityLabel: msg("Past 24 hours"),
-  },
-  {
-    value: 7,
-    label: msg({ context: "short label for the past 7 days" })`7d`,
-    accessibilityLabel: msg("Past 7 days"),
-  },
-  {
-    value: 30,
-    label: msg({ context: "short label for the past 30 days" })`30d`,
-    accessibilityLabel: msg("Past 30 days"),
-  },
-  {
-    value: 90,
-    label: msg({ context: "short label for the past 90 days" })`90d`,
-    accessibilityLabel: msg("Past 90 days"),
-  },
-] as const;
-
 // Below this the page keeps the phone's single column.
 const WIDE_WIDTH = 600;
 // Room for seven labeled bars between the label and outcome columns.
@@ -91,11 +73,6 @@ function UsageScreen(props: {
   const gt = useGT();
   const m = useMessages();
   const viewOptions = VIEW_OPTIONS.map((option) => ({ ...option, label: m(option.label) }));
-  const windowOptions = WINDOW_OPTIONS.map((option) => ({
-    ...option,
-    label: m(option.label),
-    accessibilityLabel: m(option.accessibilityLabel),
-  }));
   const insets = useSafeAreaInsets();
   const headerOnly = use(NativeWorkspaceTabActivityContext)?.headerOnly === true;
   const [selection, setSelection] = useState(() => ({
@@ -114,12 +91,8 @@ function UsageScreen(props: {
   // A workspace pane knows its width in the render that resizes it; measuring lags a frame.
   const width = useWorkspaceSettledContentWidth() ?? measuredWidth;
   const wide = width >= WIDE_WIDTH;
-  const [windowSelection, setWindowSelection] = useState(() => ({
-    days: 30,
-    window: makeWindow(30),
-  }));
-  const { days: windowDays, window } = windowSelection;
-  const isPast24Hours = windowDays === 1;
+  const [period, setPeriod] = useState<UsagePeriod>(30);
+  const [window, setWindow] = useState(() => usageWindow(period));
   const [selectedEnvironmentIds, setSelectedEnvironmentIds] =
     useState<ReadonlySet<EnvironmentId> | null>(null);
   const [hiddenProviders, setHiddenProviders] = useState<ReadonlySet<UsageProviderKind>>(
@@ -163,23 +136,14 @@ function UsageScreen(props: {
     },
     m,
   );
-  const selectWindow = (days: number) => {
-    setWindowSelection({
-      days,
-      window: makeWindow(days, undefined, days === 1 ? "hour" : "day"),
-    });
+  const selectWindow = (next: UsagePeriod) => {
+    setPeriod(next);
+    setWindow(usageWindow(next));
   };
   const refreshWindow = () => {
     if (refreshingRef.current) return;
-    const nextWindow = makeWindow(windowDays, undefined, isPast24Hours ? "hour" : "day");
-    if (
-      nextWindow.sinceDay !== window.sinceDay ||
-      nextWindow.untilDay !== window.untilDay ||
-      nextWindow.sinceTime !== window.sinceTime ||
-      nextWindow.untilTime !== window.untilTime
-    ) {
-      setWindowSelection({ days: windowDays, window: nextWindow });
-    }
+    const nextWindow = refreshUsageWindow(period, window);
+    setWindow(nextWindow);
     refreshingRef.current = true;
     setRefreshingUsage(true);
     void refresh(nextWindow).finally(() => {
@@ -258,17 +222,11 @@ function UsageScreen(props: {
           >
             {wide ? (
               <View className="flex-row items-center gap-3">
-                {showingLimits ? (
-                  <View className="flex-1" />
-                ) : (
-                  <SegmentedControl
-                    options={windowOptions}
-                    selected={windowDays}
-                    onSelect={selectWindow}
-                    size="comfortable"
-                    className="flex-1"
-                  />
-                )}
+                <View className="flex-1">
+                  {showingLimits ? null : (
+                    <UsageDatePicker period={period} onApply={selectWindow} />
+                  )}
+                </View>
                 <SegmentedControl
                   options={viewOptions}
                   selected={view}
@@ -302,14 +260,7 @@ function UsageScreen(props: {
                 />
               ) : accessPrompts.length > 0 ? null : (
                 <>
-                  {wide ? null : (
-                    <SegmentedControl
-                      options={windowOptions}
-                      selected={windowDays}
-                      onSelect={selectWindow}
-                      size="comfortable"
-                    />
-                  )}
+                  {wide ? null : <UsageDatePicker period={period} onApply={selectWindow} />}
                   {hiddenProviders.has("codex") ? null : (
                     <ChatGptUsageSummary selectedEnvironmentIds={selectedEnvironmentIds} />
                   )}

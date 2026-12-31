@@ -6,7 +6,7 @@ import { useFormattingLocale } from "~/i18n/I18nProvider";
 import { cn } from "~/lib/utils";
 
 const buttonClassNames =
-  "relative flex size-(--cell-size) text-base sm:text-sm items-center justify-center rounded-lg text-foreground not-in-data-selected:hover:bg-accent disabled:pointer-events-none disabled:opacity-64 [&_svg:not([class*='opacity-'])]:opacity-80 [&_svg:not([class*='size-'])]:size-4.5 sm:[&_svg:not([class*='size-'])]:size-4 [&_svg]:pointer-events-none [&_svg]:shrink-0";
+  "relative flex size-(--cell-size) text-base sm:text-sm items-center justify-center rounded-lg text-foreground not-in-data-selected:hover:bg-accent disabled:pointer-events-none disabled:opacity-64 aria-disabled:pointer-events-none aria-disabled:opacity-30 [&_svg:not([class*='opacity-'])]:opacity-80 [&_svg:not([class*='size-'])]:size-4.5 sm:[&_svg:not([class*='size-'])]:size-4 [&_svg]:pointer-events-none [&_svg]:shrink-0";
 
 function resolvedLocale(locale: string | undefined) {
   return new Intl.DateTimeFormat(locale).resolvedOptions().locale;
@@ -140,7 +140,7 @@ export function Calendar({
       "forced-colors:*:after:bg-[CanvasText]! forced-colors:[&[data-selected]>*]:after:bg-[HighlightText]!",
     ),
     week_number: "size-(--cell-size) p-0 text-xs font-medium text-muted-foreground/72",
-    weekday: "size-(--cell-size) p-0 text-xs font-medium text-muted-foreground/72",
+    weekday: "size-(--cell-size) p-0 text-xs font-medium text-muted-foreground",
   };
   const mergedClassNames: typeof defaultClassNames = Object.keys(defaultClassNames).reduce(
     (acc, key) => {
@@ -161,7 +161,13 @@ export function Calendar({
   };
 
   const dayPickerProps = {
-    className: cn("w-fit [--cell-size:--spacing(10)] sm:[--cell-size:--spacing(9)]", className),
+    className: cn(
+      "w-fit tabular-nums",
+      mode === "range"
+        ? "[--cell-size:min(--spacing(11),calc((100vw-2rem)/7))] sm:pointer-fine:[--cell-size:--spacing(10)]"
+        : "[--cell-size:--spacing(10)] sm:[--cell-size:--spacing(9)]",
+      className,
+    ),
     classNames: mergedClassNames,
     components: mergedComponents,
     "data-slot": "calendar",

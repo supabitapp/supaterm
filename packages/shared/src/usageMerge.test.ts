@@ -8,13 +8,13 @@ import {
   type UsageDay,
   type UsageProviderKind,
 } from "@supaterm/contracts/usage";
-import { describe, expect, it } from "vite-plus/test";
+import { describe, expect, it, vi } from "vite-plus/test";
 import * as Schema from "effect/Schema";
 
 import { makeWindow } from "./usageFormat.ts";
 import { mergeUsage, type EnvironmentUsage } from "./usageMerge.ts";
 import { usageMix, usageTimeline } from "./usageTimeline.ts";
-import { usageRows, usageTicks } from "./usageTimelineCopy.ts";
+import { usageDisplay, usagePeriodLabel, usageRows, usageTicks } from "./usageTimelineCopy.ts";
 
 const decodeSummary = Schema.decodeUnknownSync(UsageSummary);
 
@@ -455,6 +455,7 @@ describe("usage timeline", () => {
     usageTimeline(merge(buckets), window(days), "cost");
 
   it("calls a week typical only from full weeks of real history, leaving today out", () => {
+    using _clock = vi.spyOn(Date, "now").mockReturnValue(now.getTime());
     const spiky = daily(29, (ago) => (ago === 0 ? 500 : ago === 20 ? 90 : ago <= 7 ? 15 : 10));
 
     expect(timelineOf(spiky, 30).week).toEqual({ recent: 105, typical: 70 });
@@ -465,6 +466,19 @@ describe("usage timeline", () => {
       ).week,
     ).toBeNull();
     expect(timelineOf(spiky, 7).week).toBeNull();
+  });
+
+  it("includes the final day of a historical range in the chart and median", () => {
+    using _clock = vi
+      .spyOn(Date, "now")
+      .mockReturnValue(new Date("2026-08-21T12:00:00Z").getTime());
+    const merged = merge([on(18, 1), on(19, 9), on(20, 4)]);
+    const timeline = usageTimeline(merged, window(3), "cost");
+    const clock = { locale: "en-US", hour12: true };
+    expect(timeline.complete).toEqual([true, true, true]);
+    expect(timeline.typicalDay).toBe(4);
+    expect(usagePeriodLabel(timeline, 2, clock)).not.toContain("so far");
+    expect(usageDisplay(merged, timeline, clock).title).toContain("2026");
   });
 
   it("ignores idle days when it names a typical one", () => {
@@ -483,6 +497,13 @@ describe("usage timeline", () => {
     expect(costs.reduce((sum, cost) => sum + cost, 0)).toBe(90);
     expect(costs.filter((_, index) => complete[index])).toEqual(Array(12).fill(7));
     expect(models[0]?.amounts).toEqual(amounts);
+  });
+
+  it("spaces the month labels apart and distinguishes years in long custom ranges", () => {
+    const ticks = usageTicks(timelineOf([], 730), { locale: "en-US", hour12: true });
+    expect(ticks.length).toBeLessThanOrEqual(4);
+    expect(ticks[0]?.label).toContain("24");
+    expect(ticks.at(-1)?.label).toContain("26");
   });
 
   it("only names a month that has started", () => {

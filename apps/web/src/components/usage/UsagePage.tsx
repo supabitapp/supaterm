@@ -1,3 +1,10 @@
+import {
+  USAGE_PRESETS,
+  refreshUsageWindow,
+  usageWindow,
+  type UsagePeriod,
+} from "@supaterm/client-runtime/state/usage-period";
+import { UsageDatePicker } from "./UsageDatePicker";
 import { formatUsageContractMismatch } from "@supaterm/shared/usageFormatCopy";
 import { usesChatGptSharing } from "@supaterm/shared/usageLimits";
 import { RefreshIcon } from "~/components/ui/refresh-icon";
@@ -38,7 +45,7 @@ import { shortcutLabelForCommand } from "../../keybindings";
 import type { EnvironmentUsageStatus } from "@supaterm/client-runtime/state/usage-selection";
 import { useUsage } from "../../state/usage";
 import { useAtomCommand } from "../../state/use-atom-command";
-import { formatDateTimeShort, formatDayShort, makeWindow } from "@supaterm/shared/usageFormat";
+import { formatDateTimeShort, formatDayShort } from "@supaterm/shared/usageFormat";
 import { Button, InlineButton } from "../ui/button";
 import { Kbd } from "../ui/kbd";
 import { ProjectPinButton } from "../ProjectPinButton";
@@ -69,12 +76,7 @@ import { UsageLimitsSection } from "./UsageLimitsPooled";
 import { UsagePriceOverrides } from "./UsagePriceOverrides";
 import { UsageModelDialog } from "./UsageModelDialog";
 import { UsageSkeleton, UsageSpend } from "./UsageSpend";
-import {
-  METRIC_OPTIONS,
-  WINDOW_OPTIONS,
-  resolveUsageShortcut,
-  type UsageMetric,
-} from "./usageShortcuts";
+import { METRIC_OPTIONS, resolveUsageShortcut, type UsageMetric } from "./usageShortcuts";
 import { PROVIDER_ORDER, PROVIDER_PRESENTATION } from "./usageProviders";
 import {
   readUsagePagePreferences,
@@ -85,10 +87,6 @@ import { T, useMessages, useGT, useLocale, plural, part } from "gt-react";
 
 function isUsageMetric(value: string | null | undefined): value is UsageMetric {
   return METRIC_OPTIONS.some((option) => option.value === value);
-}
-
-function isUsageWindowDays(value: number): value is UsagePagePreferences["windowDays"] {
-  return WINDOW_OPTIONS.some((option) => option.days === value);
 }
 
 interface ShortcutOptionProps {
@@ -171,16 +169,9 @@ export function UsagePage() {
   const [preferences, setPreferences] = useState(readUsagePagePreferences);
   const keybindings = useAtomValue(primaryServerKeybindingsAtom);
   const hour12 = usePrimarySettings((settings) => resolveHour12(settings.timestampFormat));
-  const shortcutFor = (option: (typeof METRIC_OPTIONS)[number] | (typeof WINDOW_OPTIONS)[number]) =>
+  const shortcutFor = (option: (typeof METRIC_OPTIONS)[number] | (typeof USAGE_PRESETS)[number]) =>
     shortcutLabelForCommand(keybindings, option.command, { context: { usagePageOpen: true } });
-  const [windowSelection, setWindowSelection] = useState(() => ({
-    days: preferences.windowDays,
-    window: makeWindow(
-      preferences.windowDays,
-      undefined,
-      preferences.windowDays === 1 ? "hour" : "day",
-    ),
-  }));
+  const [window, setWindow] = useState(() => usageWindow(preferences.windowDays));
   const metric = preferences.metric;
   const showingLimits = metric === "limits";
   const [isRefreshing, setIsRefreshing] = useState(false);
@@ -193,8 +184,6 @@ export function UsagePage() {
   );
   const selectedEnvironmentIds = showingLimits ? null : environmentFilter;
   const hiddenProviders = new Set(showingLimits ? [] : preferences.hiddenProviders);
-  const { days: windowDays, window } = windowSelection;
-  const isPast24Hours = windowDays === 1;
   const {
     merged: answeredUsage,
     environments,
@@ -241,13 +230,9 @@ export function UsagePage() {
     setPreferences(nextPreferences);
     saveUsagePagePreferences(nextPreferences);
   };
-  const selectWindow = (days: number) => {
-    if (!isUsageWindowDays(days)) return;
-    updatePreferences({ windowDays: days });
-    setWindowSelection({
-      days,
-      window: makeWindow(days, undefined, days === 1 ? "hour" : "day"),
-    });
+  const selectWindow = (period: UsagePeriod) => {
+    updatePreferences({ windowDays: period });
+    setWindow(usageWindow(period));
   };
   const selectMetric = (nextMetric: UsageMetric) => {
     if (nextMetric === "limits") setLimitsNow(Date.now());
@@ -293,7 +278,7 @@ export function UsagePage() {
       return;
     }
     const metricOption = METRIC_OPTIONS.find((option) => option.command === command);
-    const periodOption = WINDOW_OPTIONS.find((option) => option.command === command);
+    const periodOption = USAGE_PRESETS.find((option) => option.command === command);
     if (!metricOption && !periodOption) return;
 
     event.preventDefault();
@@ -320,15 +305,8 @@ export function UsagePage() {
       });
       return;
     }
-    const nextWindow = makeWindow(windowDays, undefined, isPast24Hours ? "hour" : "day");
-    if (
-      nextWindow.sinceDay !== window.sinceDay ||
-      nextWindow.untilDay !== window.untilDay ||
-      nextWindow.sinceTime !== window.sinceTime ||
-      nextWindow.untilTime !== window.untilTime
-    ) {
-      setWindowSelection({ days: windowDays, window: nextWindow });
-    }
+    const nextWindow = refreshUsageWindow(preferences.windowDays, window);
+    setWindow(nextWindow);
     refreshingRef.current = true;
     setIsRefreshing(true);
     void refresh(nextWindow).finally(() => {
@@ -390,7 +368,7 @@ export function UsagePage() {
     </Button>
   ) : null;
   const topbarContent = (
-    <div className="grid w-full min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 py-2 @4xl/usage-header:flex">
+    <div className="flex w-full min-w-0 flex-wrap items-center gap-2 py-2 @2xl/usage-header:flex-nowrap">
       <WorkspaceBreadcrumb ariaLabel={gt`Usage breadcrumb`} className="min-w-0">
         <WorkspaceBreadcrumbItem>
           <h1>
@@ -423,117 +401,70 @@ export function UsagePage() {
           </>
         )}
       </WorkspaceBreadcrumb>
-      {showingLimits ? null : (
+      {showingLimits || typeof preferences.windowDays !== "number" ? null : (
         <span className="hidden min-w-0 truncate text-xs text-muted-foreground @7xl/usage-header:block">
           {windowLabel}
         </span>
       )}
-      <div className="ms-auto hidden shrink-0 items-center justify-end gap-2 @4xl/usage-header:flex">
+      <div className="ms-auto flex max-w-full shrink-0 items-center gap-1 @4xl/usage-header:gap-2">
         {showingLimits ? (
           providerSettings
         ) : (
+          <UsageDatePicker
+            period={preferences.windowDays}
+            onApply={selectWindow}
+            shortcutFor={shortcutFor}
+          />
+        )}
+        <div className="hidden @4xl/usage-header:flex">
           <ToggleGroup
-            aria-label={gt`Usage period`}
+            aria-label={gt`Usage metric`}
             variant="segmented"
-            value={[String(windowDays)]}
+            value={[metric]}
             onValueChange={(next) => {
               const value = next[0];
-              if (value) selectWindow(Number(value));
+              if (isUsageMetric(value)) selectMetric(value);
             }}
           >
-            {WINDOW_OPTIONS.map((option) => (
-              <ShortcutToggle
-                key={option.days}
-                value={String(option.days)}
-                label={m(option.label)}
-                shortcut={shortcutFor(option)}
-              />
-            ))}
-          </ToggleGroup>
-        )}
-        <ToggleGroup
-          aria-label={gt`Usage metric`}
-          variant="segmented"
-          value={[metric]}
-          onValueChange={(next) => {
-            const value = next[0];
-            if (isUsageMetric(value)) selectMetric(value);
-          }}
-        >
-          {METRIC_OPTIONS.map((option) => (
-            <ShortcutToggle
-              key={option.value}
-              value={option.value}
-              label={m(option.label)}
-              shortcut={shortcutFor(option)}
-            />
-          ))}
-        </ToggleGroup>
-        <Button
-          onClick={refreshWindow}
-          aria-label={showingLimits ? gt`Refresh limits` : gt`Refresh usage`}
-          aria-busy={isRefreshing}
-          disabled={isRefreshing || (!showingLimits && !canReadDiagnostics)}
-          size="icon-sm"
-          variant="ghost"
-        >
-          <RefreshIcon size="sm" refreshing={isRefreshing} />
-        </Button>
-      </div>
-      <div className="ms-auto flex shrink-0 items-center justify-end gap-1 @4xl/usage-header:hidden">
-        {showingLimits ? (
-          providerSettings
-        ) : (
-          <Select value={String(windowDays)} onValueChange={(value) => selectWindow(Number(value))}>
-            <SelectTrigger
-              aria-label={gt`Usage period`}
-              size="compact"
-              variant="ghost"
-              className="w-auto min-w-0"
-            >
-              <SelectValue>
-                {m(WINDOW_OPTIONS.find((option) => option.days === windowDays)?.label ?? "")}
-              </SelectValue>
-            </SelectTrigger>
-            <SelectPopup align="end" alignItemWithTrigger={false}>
-              {WINDOW_OPTIONS.map((option) => (
-                <ShortcutSelectItem
-                  key={option.days}
-                  value={String(option.days)}
-                  label={m(option.label)}
-                  shortcut={shortcutFor(option)}
-                />
-              ))}
-            </SelectPopup>
-          </Select>
-        )}
-        <Select
-          value={metric}
-          onValueChange={(value) => {
-            if (isUsageMetric(value)) selectMetric(value);
-          }}
-        >
-          <SelectTrigger
-            aria-label={gt`Usage metric`}
-            size="compact"
-            variant="ghost"
-            className="w-auto min-w-0"
-          >
-            <SelectValue>
-              {m(METRIC_OPTIONS.find((option) => option.value === metric)?.label ?? "")}
-            </SelectValue>
-          </SelectTrigger>
-          <SelectPopup align="end" alignItemWithTrigger={false}>
             {METRIC_OPTIONS.map((option) => (
-              <ShortcutSelectItem
+              <ShortcutToggle
                 key={option.value}
                 value={option.value}
                 label={m(option.label)}
                 shortcut={shortcutFor(option)}
               />
             ))}
-          </SelectPopup>
-        </Select>
+          </ToggleGroup>
+        </div>
+        <div className="@4xl/usage-header:hidden">
+          <Select
+            value={metric}
+            onValueChange={(value) => {
+              if (isUsageMetric(value)) selectMetric(value);
+            }}
+          >
+            <SelectTrigger
+              aria-label={gt`Usage metric`}
+              size="compact"
+              variant="ghost"
+              className="w-auto min-w-0"
+            >
+              <SelectValue>
+                {m(METRIC_OPTIONS.find((option) => option.value === metric)?.label ?? "")}
+              </SelectValue>
+            </SelectTrigger>
+            <SelectPopup align="end" alignItemWithTrigger={false}>
+              {METRIC_OPTIONS.map((option) => (
+                <ShortcutSelectItem
+                  key={option.value}
+                  value={option.value}
+                  label={m(option.label)}
+                  shortcut={shortcutFor(option)}
+                />
+              ))}
+            </SelectPopup>
+          </Select>
+        </div>
         <Button
           onClick={refreshWindow}
           aria-label={showingLimits ? gt`Refresh limits` : gt`Refresh usage`}

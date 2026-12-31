@@ -72,7 +72,7 @@ export function Sheet(props: SheetProps) {
   return (
     <FormSheet
       isOpen={isOpen}
-      detents={props.fullHeight ? [1] : formSheetDetents(0.5, 0.9)}
+      detents={props.fullHeight ? [1] : formSheetDetents(props.initialDetent ?? 0.5, 0.9)}
       prefersGrabberVisible
       preventNativeDismiss={props.dismissDisabled || props.onCloseRequest !== undefined}
       onNativeDismissPrevented={props.dismissDisabled ? undefined : props.onCloseRequest}

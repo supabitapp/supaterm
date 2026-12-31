@@ -52,6 +52,7 @@ const ANDROID_ICON_BY_SF_SYMBOL = {
   "circle.dashed": IconNodes.CircleDashed,
   "circle.inset.filled": IconNodes.CircleDot,
   "circle.dashed.inset.filled": IconNodes.CircleDot,
+  calendar: IconNodes.Calendar,
   "calendar.badge.clock": IconNodes.CalendarClock,
   alarm: IconNodes.AlarmClock,
   clock: IconNodes.Clock,
