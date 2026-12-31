@@ -27,7 +27,7 @@ async function workbook() {
 
 test(
   "Another sheet opens after a sheet switch times out",
-  WEB,
+  { ...WEB, tags: ["sheet-timeout"] },
   async ({ supaterm, app, browser, screen }) => {
     await supaterm.project("demo", { "budget.xlsx": await workbook() });
     await supaterm.open();

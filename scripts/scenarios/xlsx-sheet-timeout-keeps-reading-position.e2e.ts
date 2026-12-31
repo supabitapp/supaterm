@@ -27,7 +27,7 @@ async function workbook() {
 
 test(
   "A failed sheet switch keeps the original worksheet scroll position and selection",
-  WEB,
+  { ...WEB, tags: ["sheet-timeout"] },
   async ({ supaterm, app, browser, screen }) => {
     await supaterm.project("demo", { "budget.xlsx": await workbook() });
     await supaterm.open();
