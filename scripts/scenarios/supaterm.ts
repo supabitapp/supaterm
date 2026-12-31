@@ -5,9 +5,10 @@ import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as NodeWS from "@effect/platform-node/NodeWS";
 import { test as base, type Cookie } from "@e2e-dev/web";
-import { CommandId, ProjectId } from "@supaterm/contracts/baseSchemas";
+import { CommandId, ProjectId, ThreadId } from "@supaterm/contracts/baseSchemas";
 import { ORCHESTRATION_PROTOCOL_VERSION } from "@supaterm/contracts/environment";
 import { EnvironmentHttpApi } from "@supaterm/contracts/environmentHttp";
+import { isOrchestrationV2RunSettled } from "@supaterm/contracts/orchestrationV2";
 import type { ProjectMutation } from "@supaterm/contracts/project";
 import { WsRpcGroup } from "@supaterm/contracts/rpc";
 import type { ClientSettings } from "@supaterm/contracts/settings";
@@ -22,6 +23,7 @@ import * as Layer from "effect/Layer";
 import * as Path from "effect/Path";
 import * as Schedule from "effect/Schedule";
 import * as Schema from "effect/Schema";
+import * as Stream from "effect/Stream";
 import * as Cookies from "effect/http/Cookies";
 import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import * as HttpClient from "effect/http/HttpClient";
@@ -45,11 +47,6 @@ export interface SupatermState {
     title: string,
     files?: Readonly<Record<string, string | Uint8Array>>,
   ) => Promise<string>;
-  /**
-   * Starts a thread in a project and plays one replayed turn per message before returning.
-   * `model` is a dev replay recording: showcase, todo-list, approval, question, multi-turn,
-   * command-output.
-   */
   readonly thread: (input: {
     readonly project: string;
     readonly title: string;
@@ -62,7 +59,17 @@ export interface SupatermThread {
   readonly threadId: string;
 }
 
+interface WaitingThreadInput {
+  readonly project: string;
+  readonly message: string;
+  readonly model: string;
+  readonly provider?: string;
+  readonly title: string;
+}
+
 export interface Supaterm extends SupatermState {
+  readonly requireApproval: () => Promise<AsyncDisposable>;
+  readonly waitingThread: (input: WaitingThreadInput) => Promise<SupatermThread>;
   readonly connectEnvironment: (host: string, code: string) => Promise<void>;
   /**
    * Opens the app, signed in, at a path or on a thread `supaterm.thread` returned. Opening the thread
@@ -79,7 +86,7 @@ export const runPromise = <A, E>(effect: Effect.Effect<A, E, NodeServices.NodeSe
   Effect.runPromise(effect.pipe(Effect.provide(NodeServices.layer)));
 
 const decodeLaunched = Schema.decodeUnknownEffect(
-  Schema.fromJsonString(Schema.Struct({ threadId: Schema.String })),
+  Schema.fromJsonString(Schema.Struct({ threadId: ThreadId })),
 );
 
 const decodeRuntimeState = Schema.decodeUnknownEffect(
@@ -205,9 +212,7 @@ export function makeState(home: string, env: NodeJS.ProcessEnv = {}) {
     readonly messages: ReadonlyArray<string>;
     readonly model?: string;
   }) {
-    // Exit code 2 means the turn waits for an answer, which a scenario may want to start from.
-    const turn = (args: ReadonlyArray<string>) =>
-      cli(["thread", ...args, "--wait", "--json"], [0, 2]);
+    const turn = (args: ReadonlyArray<string>) => cli(["thread", ...args, "--wait", "--json"]);
     const [first = "Start", ...rest] = input.messages;
     const replay = ["--provider", "devReplay", "--model", input.model ?? "multi-turn"];
     const started = yield* turn(["start", input.project, first, "--title", input.title, ...replay]);
@@ -218,6 +223,7 @@ export function makeState(home: string, env: NodeJS.ProcessEnv = {}) {
 
   return {
     cli,
+    thread,
     state: {
       project: (title, files = {}) => runPromise(project(title, files)),
       thread: (input) => runPromise(thread(input)),
@@ -334,6 +340,66 @@ export const rpcClient = Effect.fn("scenario.rpcClient")(function* (home: string
   return yield* RpcClient.make(WsRpcGroup).pipe(Effect.provideContext(protocol));
 });
 
+const requireApproval = Effect.fn("scenario.requireApproval")(function* (origin: string) {
+  const client = yield* rpcClient(SCENARIO_HOME, origin);
+  const { defaultRuntimeMode } = (yield* client["server.getConfig"]({})).settings;
+  yield* client["server.updateSettings"]({ patch: { defaultRuntimeMode: "approval-required" } });
+  const restore = Effect.gen(function* () {
+    const client = yield* rpcClient(SCENARIO_HOME, origin);
+    yield* client["server.updateSettings"]({ patch: { defaultRuntimeMode } });
+  });
+  return { [Symbol.asyncDispose]: () => runPromise(Effect.scoped(restore)) };
+}, Effect.scoped);
+
+const waitingThread = Effect.fn("scenario.waitingThread")(function* (
+  origin: string,
+  input: WaitingThreadInput,
+) {
+  const { stdout } = yield* makeState(SCENARIO_HOME).cli([
+    "thread",
+    "start",
+    input.project,
+    input.message,
+    "--provider",
+    input.provider ?? "devReplay",
+    "--model",
+    input.model,
+    "--title",
+    input.title,
+    "--json",
+  ]);
+  const { threadId } = yield* decodeLaunched(stdout);
+  const client = yield* rpcClient(SCENARIO_HOME, origin);
+  const outcome = yield* client["orchestration.subscribeThread"]({ threadId }).pipe(
+    Stream.map((item) => {
+      if (item.kind === "snapshot") {
+        if (item.projection.runtimeRequests.some((request) => request.status === "pending")) {
+          return "pending";
+        }
+        return item.projection.runs.at(-1)?.status;
+      }
+      if (item.kind !== "event") return;
+      if (item.event.type === "run.updated") return item.event.payload.status;
+      if (
+        item.event.type === "runtime-request.updated" &&
+        item.event.payload.status === "pending"
+      ) {
+        return "pending";
+      }
+    }),
+    Stream.filter((status) => status === "pending" || isOrchestrationV2RunSettled(status)),
+    Stream.runHead,
+    Effect.flatMap(Effect.fromOption),
+    Effect.timeout("30 seconds"),
+  );
+  if (outcome !== "pending") {
+    return yield* new ScenarioError({
+      message: `Thread ${threadId} ended with status ${outcome} before requesting input.`,
+    });
+  }
+  return { threadId };
+}, Effect.scoped);
+
 declare global {
   interface Window {
     /** Calls `listener` with each whole text frame `socket` receives, its parts joined. */
@@ -367,6 +433,8 @@ export const test = base.extend<{ supaterm: Supaterm }>({
     await browser.addInitScript(installSocketFrameReader, SOCKET_FRAME_PART_PREFIX);
     await use({
       ...state,
+      requireApproval: () => runPromise(requireApproval(app.baseUrl)),
+      waitingThread: (input) => runPromise(waitingThread(app.baseUrl, input)),
       connectEnvironment: async (host, code) => {
         await screen.getByRole("button", "Connect an environment").tap();
         const dialog = screen.getByRole("dialog", "Connect an environment", { exact: true });
@@ -394,29 +462,6 @@ export const test = base.extend<{ supaterm: Supaterm }>({
     });
     await runPromise(cleanup);
   },
-});
-
-/** The terminal's select-all and copy keys, which differ between macOS and Linux browsers. */
-const SettingsJson = Schema.fromJsonString(Schema.Record(Schema.String, Schema.Unknown));
-const decodeSettings = Schema.decodeEffect(SettingsJson);
-const encodeSettings = Schema.encodeEffect(SettingsJson);
-
-/** Puts new threads in approval-required mode, where an approval recording holds its turn open. */
-export const approvalRequiredThreads = Effect.gen(function* () {
-  const fs = yield* FileSystem.FileSystem;
-  const settingsPath = (yield* Path.Path).join(SCENARIO_HOME, "userdata/settings.json");
-  const original = yield* fs.readFileString(settingsPath);
-  const settings = yield* decodeSettings(original);
-  return {
-    apply: fs.writeFileString(
-      settingsPath,
-      yield* encodeSettings({
-        ...settings,
-        defaultRuntimeMode: "approval-required",
-      }),
-    ),
-    restore: fs.writeFileString(settingsPath, original),
-  };
 });
 
 /** The machine the app and its browser run on. */

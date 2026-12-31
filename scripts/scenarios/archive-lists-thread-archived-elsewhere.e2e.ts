@@ -6,7 +6,7 @@ import * as HttpClientRequest from "effect/http/HttpClientRequest";
 
 import { SCENARIO_HOME } from "../e2e.config.ts";
 import { ScenarioError } from "./shell.ts";
-import { approvalRequiredThreads, makeState, runPromise, test, WEB } from "./supaterm.ts";
+import { makeState, runPromise, test, WEB } from "./supaterm.ts";
 
 /** Archives a thread as an outside agent does: `supaterm_thread_organize` on the server's MCP endpoint. */
 const archiveOverMcp = Effect.fn("scenario.archiveOverMcp")(function* (
@@ -71,24 +71,19 @@ test(
   WEB,
   async ({ supaterm, app, screen }) => {
     // A token from `auth session issue` acts at most in approval-required mode, so the thread must too.
-    const settings = await runPromise(approvalRequiredThreads);
-    try {
-      await runPromise(settings.apply);
-      const project = await supaterm.project("demo");
-      const thread = await supaterm.thread({
-        project,
-        title: "Archived elsewhere",
-        messages: ["first"],
-      });
-      await supaterm.open("/settings/archived");
-      await expect(screen.getByText("No archived threads")).toBeVisible();
+    await using _approval = await supaterm.requireApproval();
+    const project = await supaterm.project("demo");
+    const thread = await supaterm.thread({
+      project,
+      title: "Archived elsewhere",
+      messages: ["first"],
+    });
+    await supaterm.open("/settings/archived");
+    await expect(screen.getByText("No archived threads")).toBeVisible();
 
-      await runPromise(archiveOverMcp(app.baseUrl ?? "", thread.threadId));
+    await runPromise(archiveOverMcp(app.baseUrl ?? "", thread.threadId));
 
-      await expect(screen.getByRole("button", "Unarchive Archived elsewhere")).toBeVisible();
-      await app.screenshot("archived-list");
-    } finally {
-      await runPromise(settings.restore);
-    }
+    await expect(screen.getByRole("button", "Unarchive Archived elsewhere")).toBeVisible();
+    await app.screenshot("archived-list");
   },
 );

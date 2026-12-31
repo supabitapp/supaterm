@@ -5,7 +5,7 @@ import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Effect from "effect/Effect";
 
 import { SCENARIO_HOME } from "../e2e.config.ts";
-import { rpcClient, runPromise, test, WEB } from "./supaterm.ts";
+import { makeState, rpcClient, runPromise, test, WEB } from "./supaterm.ts";
 
 // A shell keeps an environment's 25 newest done threads; older ones are paged in.
 const NEWER_DONE = 25;
@@ -37,10 +37,14 @@ test(
       title: "Ancient design notes",
       messages: ["Ancient work"],
     });
-    const newer = [];
-    for (let index = 1; index <= NEWER_DONE; index++) {
-      newer.push(await supaterm.thread({ project, title: `Newer ${index}`, messages: ["first"] }));
-    }
+    const { thread } = makeState(SCENARIO_HOME);
+    const newer = await runPromise(
+      Effect.forEach(
+        Array.from({ length: NEWER_DONE }, (_, index) => `Newer ${index + 1}`),
+        (title) => thread({ project, title, messages: ["first"] }),
+        { concurrency: 4 },
+      ),
+    );
     // Done first, so the newer ones push it out of the shell.
     await runPromise(
       markDone(app.baseUrl ?? "", [ancient.threadId, ...newer.map((thread) => thread.threadId)]),

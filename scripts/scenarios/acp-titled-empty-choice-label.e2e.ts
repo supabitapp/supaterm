@@ -88,10 +88,10 @@ test(
           commandArgs: [NodePath.join(project, "replay.ts")],
         },
       });
-      const thread = await supaterm.thread({
+      const thread = await supaterm.waitingThread({
         project,
         title: "Choose a value",
-        messages: ["Ask which value to save."],
+        message: "Ask which value to save.",
         model: "showcase",
       });
       await supaterm.open(thread);
