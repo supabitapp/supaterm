@@ -3,19 +3,25 @@
 Track token usage, cache savings, estimated API-equivalent cost, and pooled subscription limits across your connected environments.
 
 - **Open Usage**: Click **Usage** in the sidebar or the command palette, press `mod+u` on web and desktop when the terminal is not focused, or choose **Usage** in the mobile workspace navigation.
-- **Shortcuts on Usage** (web and desktop): `C` (Cost), `T` (Tokens), `L` (Limits), `mod+shift+1/2/3/4` (24 hours, 7 days, 30 days, 90 days), and `Escape` to go back. Customize them in **Settings → Keybindings**.
+- **Shortcuts on Usage** (web and desktop): `C` (Cost), `T` (Tokens), `L` (Limits), and `Escape` to go back. Press `mod+shift+1/2/3/4` for the past 24 hours, 7 days, 30 days, or 90 days. On Mac, use `⌥⌘3` and `⌥⌘4` for 30 and 90 days. Customize them in **Settings → Keybindings**.
+
+## Choose a date range
+
+In **Cost** or **Tokens**, open the date picker. Choose a preset or select the first and last dates on the calendar, then choose **Apply** (the checkmark on mobile). Both dates count. To see a single day, select it twice.
+
+When you refresh, presets move with the current date and time. Custom dates stay fixed. **Past 24 hours** shows hourly usage, while a single calendar day covers that date in your local time zone.
 
 ## Understand your usage
 
 Usage combines Codex, Claude Code, Grok, Cursor, OpenCode, Antigravity, GitHub Copilot, Pi, and Muse Code history from your selected environments. Estimates use API-equivalent rates and are not your subscription bill. **Extra for speed** is what Fast and Ultrafast requests cost above standard rates, and **Other** is provider-reported cost that cannot be split. On web and desktop, select a model for its trend, cache hit rate, and cost per million tokens.
 
 - **Read one day or hour**: Every agent and model shares one timeline. On web and desktop, hover a bar to see what each one used. On mobile, touch and hold a chart, then slide. Faded bars cover an incomplete day or week.
-- **90 days**: Bars add up whole weeks, starting on Monday. The grid below them shows each day; brighter days in the dark theme, or darker ones in the light theme, had more usage.
+- For **ranges longer than 31 days**, bars group usage by week starting on Monday. The grid below them shows each day. Brighter days in the dark theme, or darker ones in the light theme, had more usage.
 - **Typical day and week**: Half of your active days came to more than the typical day, and half to less, so a few heavy days do not skew it. The typical week works the same way and needs at least four full weeks of history.
 - **Cache savings** compare the price of cached input with the full input price. A provider can report the total charge even when those rates are missing. Usage then shows **Unavailable** for savings. A partial amount covers only the cached input with known rates.
 - **Show in Usage**: Supaterm includes enabled agents by default. It reads local session history, including sessions outside Supaterm, and may use the agent's sign-in to check account limits or reset credits. To exclude an agent, turn off **Usage access** with **Show in Usage** in **Settings → Providers** on web or desktop. Each environment remembers its own choices.
 - **Environments**: On web and desktop, the environment dropdown filters costs and tokens. Results appear as each environment responds. Refresh to rescan history when recent work or a new model's cost is missing.
-- **Retention**: Servers keep scanned usage history for 92 days by default, which preserves Claude history after Claude Code deletes its own transcripts at 30 days. Set `usageHistoryRetentionDays` in `<Supaterm home>/userdata/settings.json` to a number of days such as `365`, or to `"unlimited"`. Usage views show at most 90 days, and lowering the value prunes history for good.
+- **Retention**: Servers keep scanned usage history for 92 days by default, which preserves Claude history after Claude Code deletes its own transcripts at 30 days. Set `usageHistoryRetentionDays` in `<Supaterm home>/userdata/settings.json` to a number of days such as `365`, or to `"unlimited"`. Older dates can be empty if the server no longer has the history. Lowering the value prunes history for good.
 - **Custom data directories**: Usage follows each account's home setting or its `CODEX_HOME`, `CLAUDE_CONFIG_DIR`, or `GROK_HOME`, plus `PI_CODING_AGENT_DIR` / `PI_CODING_AGENT_SESSION_DIR`, `OPENCODE_DATA_DIR`, `COPILOT_HOME`, `ANTIGRAVITY_DATA_DIR`, and `XDG_DATA_HOME` (Muse Code). Use absolute or `~/` paths. Accounts sharing a history directory count once.
 - **Cursor**: Reads account usage from Cursor's API for the account you signed in with or set as `CURSOR_API_KEY`, so the same account counts once across environments.
 - **Host identity**: The server saves its usage identity in `<Supaterm home>/usage-host-id`, so a recreated container keeps it when Supaterm home is persisted. Set `SUPATERM_HOST_ID` to choose it explicitly.

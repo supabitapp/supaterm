@@ -1,0 +1,83 @@
+diff --git a/src/index.ts b/src/index.ts
+--- a/src/index.ts
++++ b/src/index.ts
+@@ -1,3 +1,2 @@
+ import './locales';
+-import './polyfill';
+ import DateTimePicker from './datetime-picker';
+diff --git a/lib/module/index.js b/lib/module/index.js
+--- a/lib/module/index.js
++++ b/lib/module/index.js
+@@ -1,3 +1,2 @@
+ import './locales';
+-import './polyfill';
+ import DateTimePicker from './datetime-picker';
+diff --git a/lib/commonjs/index.js b/lib/commonjs/index.js
+--- a/lib/commonjs/index.js
++++ b/lib/commonjs/index.js
+@@ -19,3 +19,2 @@
+ require("./locales");
+-require("./polyfill");
+ var _datetimePicker = _interopRequireDefault(require("./datetime-picker"));
+diff --git a/src/datetime-picker.tsx b/src/datetime-picker.tsx
+--- a/src/datetime-picker.tsx
++++ b/src/datetime-picker.tsx
+@@ -153,2 +153,2 @@
+   const initialState: LocalState = useMemo(() => {
+-    let initialDate = dayjs().tz(timeZone);
++    let initialDate = timeZone ? dayjs().tz(timeZone) : dayjs();
+@@ -300,3 +300,3 @@
+     if (prevTimezone !== timeZone) {
+-      const newDate = dayjs().tz(timeZone);
++      const newDate = timeZone ? dayjs().tz(timeZone) : dayjs();
+       dispatch({
+diff --git a/src/components/days.tsx b/src/components/days.tsx
+--- a/src/components/days.tsx
++++ b/src/components/days.tsx
+@@ -65,3 +65,3 @@
+   const daysGrid = useMemo(() => {
+-    const today = dayjs().tz(timeZone);
++    const today = timeZone ? dayjs().tz(timeZone) : dayjs();
+     dayjs.tz.setDefault(timeZone);
+diff --git a/lib/module/datetime-picker.js b/lib/module/datetime-picker.js
+--- a/lib/module/datetime-picker.js
++++ b/lib/module/datetime-picker.js
+@@ -79,3 +79,3 @@
+   const initialState = useMemo(() => {
+-    let initialDate = dayjs().tz(timeZone);
++    let initialDate = timeZone ? dayjs().tz(timeZone) : dayjs();
+     if (mode === 'single' && date) {
+@@ -199,3 +199,3 @@
+     if (prevTimezone !== timeZone) {
+-      const newDate = dayjs().tz(timeZone);
++      const newDate = timeZone ? dayjs().tz(timeZone) : dayjs();
+       dispatch({
+diff --git a/lib/module/components/days.js b/lib/module/components/days.js
+--- a/lib/module/components/days.js
++++ b/lib/module/components/days.js
+@@ -49,3 +49,3 @@
+   const daysGrid = useMemo(() => {
+-    const today = dayjs().tz(timeZone);
++    const today = timeZone ? dayjs().tz(timeZone) : dayjs();
+     dayjs.tz.setDefault(timeZone);
+diff --git a/lib/commonjs/datetime-picker.js b/lib/commonjs/datetime-picker.js
+--- a/lib/commonjs/datetime-picker.js
++++ b/lib/commonjs/datetime-picker.js
+@@ -87,3 +87,3 @@
+   const initialState = (0, _react.useMemo)(() => {
+-    let initialDate = (0, _dayjs.default)().tz(timeZone);
++    let initialDate = timeZone ? (0, _dayjs.default)().tz(timeZone) : (0, _dayjs.default)();
+     if (mode === 'single' && date) {
+@@ -207,3 +207,3 @@
+     if (prevTimezone !== timeZone) {
+-      const newDate = (0, _dayjs.default)().tz(timeZone);
++      const newDate = timeZone ? (0, _dayjs.default)().tz(timeZone) : (0, _dayjs.default)();
+       dispatch({
+diff --git a/lib/commonjs/components/days.js b/lib/commonjs/components/days.js
+--- a/lib/commonjs/components/days.js
++++ b/lib/commonjs/components/days.js
+@@ -58,3 +58,3 @@
+   const daysGrid = (0, _react.useMemo)(() => {
+-    const today = (0, _dayjs.default)().tz(timeZone);
++    const today = timeZone ? (0, _dayjs.default)().tz(timeZone) : (0, _dayjs.default)();
+     _dayjs.default.tz.setDefault(timeZone);

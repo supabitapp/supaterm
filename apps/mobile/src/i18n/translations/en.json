@@ -945,6 +945,10 @@
   "25acf871e04fd9e1": ["Moving to ", ["machine"], " when this turn ends"],
   "25bc8f4994a218fc": "next prompt suggestions",
   "25c7d7571a5d3ccf": "Don't allow",
+  "7d8ffe2859155d11": "Custom",
+  "a6fd0595bcaef333": "Custom range",
+  "eb14c247c5ea90a1": "Date range",
+  "3b27a6a490c52fa4": "Apply",
   "25d6c1f546c3d157": "Document template",
   "25d88defe97b83fd": "Turn it on to open this thread.",
   "25e08b65af7e6c86": ["Supaterm on ", ["host"], " did not answer"],
@@ -1511,6 +1515,8 @@
   "39b2599ab56ad7c3": "This file may be missing, unsupported, or unavailable on this environment.",
   "39c008a0b477ef12": "This provider already has a variable with that name.",
   "39c50a06a75ce971": "90d",
+  "22e134dd7c1d64f2": "Choose a start date",
+  "b04673c045fb8abb": [["date"], " – Choose an end date"],
   "39ca41c35271387c": "At a time",
   "39d9f538dcb99b23": [
     [

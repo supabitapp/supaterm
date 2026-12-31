@@ -1021,6 +1021,10 @@
   "25acf871e04fd9e1": ["Se moverá a ", ["machine"], " cuando termine este turno"],
   "25bc8f4994a218fc": "sugerencias del siguiente prompt",
   "25c7d7571a5d3ccf": "No permitir",
+  "7d8ffe2859155d11": "Otro",
+  "a6fd0595bcaef333": "Intervalo personalizado",
+  "eb14c247c5ea90a1": "Intervalo de fechas",
+  "3b27a6a490c52fa4": "Aplicar",
   "25d6c1f546c3d157": "Plantilla de documento",
   "25d88defe97b83fd": "Actívalo para abrir este hilo.",
   "25e08b65af7e6c86": ["Supaterm en ", ["host"], " no respondió"],
@@ -1605,6 +1609,8 @@
   "39b2599ab56ad7c3": "Puede que este archivo falte, no sea compatible o no esté disponible en este entorno.",
   "39c008a0b477ef12": "Este proveedor ya tiene una variable con ese nombre.",
   "39c50a06a75ce971": "90 d",
+  "22e134dd7c1d64f2": "Elige la fecha de inicio",
+  "b04673c045fb8abb": [["date"], " – Elige la fecha de fin"],
   "39ca41c35271387c": "A una hora",
   "39d9f538dcb99b23": [
     [

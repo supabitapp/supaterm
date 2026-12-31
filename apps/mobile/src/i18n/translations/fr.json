@@ -1032,6 +1032,10 @@
   "25acf871e04fd9e1": ["Déplacement vers ", ["machine"], " à la fin de ce tour"],
   "25bc8f4994a218fc": "suggestions de prompt suivant",
   "25c7d7571a5d3ccf": "Ne pas autoriser",
+  "7d8ffe2859155d11": "Autre",
+  "a6fd0595bcaef333": "Période personnalisée",
+  "eb14c247c5ea90a1": "Période",
+  "3b27a6a490c52fa4": "Appliquer",
   "25d6c1f546c3d157": "Modèle de document",
   "25d88defe97b83fd": "Activez-le pour ouvrir ce fil.",
   "25e08b65af7e6c86": ["Supaterm sur ", ["host"], " n’a pas répondu"],
@@ -1642,6 +1646,8 @@
   "39b2599ab56ad7c3": "Ce fichier est peut-être manquant, non pris en charge ou indisponible dans cet environnement.",
   "39c008a0b477ef12": "Ce fournisseur a déjà une variable portant ce nom.",
   "39c50a06a75ce971": "90 j",
+  "22e134dd7c1d64f2": "Choisir une date de début",
+  "b04673c045fb8abb": [["date"], " – Choisir une date de fin"],
   "39ca41c35271387c": "À une heure",
   "39d9f538dcb99b23": [
     [

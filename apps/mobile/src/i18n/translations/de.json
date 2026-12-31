@@ -1034,6 +1034,10 @@
   "25acf871e04fd9e1": ["Wird nach ", ["machine"], " verschoben, sobald diese Runde endet"],
   "25bc8f4994a218fc": "vorschläge für den nächsten prompt",
   "25c7d7571a5d3ccf": "Nicht erlauben",
+  "7d8ffe2859155d11": "Eigene",
+  "a6fd0595bcaef333": "Eigener Zeitraum",
+  "eb14c247c5ea90a1": "Zeitraum",
+  "3b27a6a490c52fa4": "Anwenden",
   "25d6c1f546c3d157": "Dokumentvorlage",
   "25d88defe97b83fd": "Schalte sie ein, um diesen Thread zu öffnen.",
   "25e08b65af7e6c86": ["Supaterm auf ", ["host"], " hat nicht geantwortet"],
@@ -1643,6 +1647,8 @@
   "39b2599ab56ad7c3": "Diese Datei fehlt möglicherweise, wird nicht unterstützt oder ist in dieser Umgebung nicht verfügbar.",
   "39c008a0b477ef12": "Dieser Anbieter hat bereits eine Variable mit diesem Namen.",
   "39c50a06a75ce971": "90 T.",
+  "22e134dd7c1d64f2": "Startdatum auswählen",
+  "b04673c045fb8abb": [["date"], " – Enddatum auswählen"],
   "39ca41c35271387c": "Zu einer Uhrzeit",
   "39d9f538dcb99b23": [
     [

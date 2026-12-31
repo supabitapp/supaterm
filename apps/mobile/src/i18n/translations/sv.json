@@ -981,6 +981,10 @@
   "25acf871e04fd9e1": ["Flyttas till ", ["machine"], " när den här omgången är klar"],
   "25bc8f4994a218fc": "förslag på nästa prompt",
   "25c7d7571a5d3ccf": "Tillåt inte",
+  "7d8ffe2859155d11": "Eget",
+  "a6fd0595bcaef333": "Eget intervall",
+  "eb14c247c5ea90a1": "Datumintervall",
+  "3b27a6a490c52fa4": "Tillämpa",
   "25d6c1f546c3d157": "Dokumentmall",
   "25d88defe97b83fd": "Slå på den för att öppna tråden.",
   "25e08b65af7e6c86": ["Supaterm på ", ["host"], " svarade inte"],
@@ -1550,6 +1554,8 @@
   "39b2599ab56ad7c3": "Filen kan saknas, inte stödjas eller inte vara tillgänglig i den här miljön.",
   "39c008a0b477ef12": "Den här leverantören har redan en variabel med det namnet.",
   "39c50a06a75ce971": "90 d",
+  "22e134dd7c1d64f2": "Välj startdatum",
+  "b04673c045fb8abb": [["date"], " – Välj slutdatum"],
   "39ca41c35271387c": "Vid en tid",
   "39d9f538dcb99b23": [
     [

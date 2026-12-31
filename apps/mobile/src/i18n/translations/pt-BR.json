@@ -992,6 +992,10 @@
   "25acf871e04fd9e1": ["Será movida para ", ["machine"], " quando este turno terminar"],
   "25bc8f4994a218fc": "sugestões do próximo prompt",
   "25c7d7571a5d3ccf": "Não permitir",
+  "7d8ffe2859155d11": "Outro",
+  "a6fd0595bcaef333": "Período personalizado",
+  "eb14c247c5ea90a1": "Período",
+  "3b27a6a490c52fa4": "Aplicar",
   "25d6c1f546c3d157": "Modelo de documento",
   "25d88defe97b83fd": "Ative-o para abrir esta thread.",
   "25e08b65af7e6c86": ["O Supaterm em ", ["host"], " não respondeu"],
@@ -1593,6 +1597,8 @@
   "39b2599ab56ad7c3": "Este arquivo pode estar ausente, sem suporte ou indisponível neste ambiente.",
   "39c008a0b477ef12": "Este provedor já tem uma variável com esse nome.",
   "39c50a06a75ce971": "90 d",
+  "22e134dd7c1d64f2": "Escolha a data de início",
+  "b04673c045fb8abb": [["date"], " – Escolha a data de término"],
   "39ca41c35271387c": "Em um horário",
   "39d9f538dcb99b23": [
     [

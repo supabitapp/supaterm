@@ -1,3 +1,4 @@
+import { UsagePeriod } from "@supaterm/client-runtime/state/usage-period";
 import { UsageProviderKind } from "@supaterm/contracts/usage";
 import * as Schema from "effect/Schema";
 
@@ -6,8 +7,7 @@ import { getLocalStorageItem, setLocalStorageItem } from "../../hooks/useLocalSt
 const STORAGE_KEY = "supaterm:usage-page-preferences:v1";
 const UsagePagePreferencesSchema = Schema.Struct({
   metric: Schema.Literals(["cost", "tokens", "limits"]),
-  windowDays: Schema.Literals([1, 7, 30, 90]),
-
+  windowDays: UsagePeriod,
   hiddenProviders: Schema.optional(Schema.Array(UsageProviderKind)),
 });
 export type UsagePagePreferences = typeof UsagePagePreferencesSchema.Type;
