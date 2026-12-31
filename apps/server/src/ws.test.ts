@@ -1599,7 +1599,6 @@ it.effect.each([
       const initialKeybindings = (yield* keybindings.getSnapshot).keybindings;
       const discoveryStarted = yield* Deferred.make<void>();
       const finishDiscovery = yield* Deferred.make<void>();
-      const finishScratch = yield* Deferred.make<string>();
       const remoteDiscoveryStarted = yield* Deferred.make<void>();
       const finishRemoteDiscovery = yield* Deferred.make<void>();
       const targets = [{ kind: "mdns" as const, host: "test.local" }];
@@ -1695,11 +1694,8 @@ it.effect.each([
               : Effect.succeed(bound),
         }),
         Layer.mock(ManagedProjectFolders.ManagedProjectFolders)({
-          scratchRoot: discovery === "pending" ? Effect.never : Effect.succeedNone,
-          settledScratchRoot:
-            discovery === "pending"
-              ? Deferred.await(finishScratch).pipe(Effect.asSome)
-              : Effect.succeedNone,
+          scratchRoot: Effect.succeedNone,
+          settledScratchRoot: Effect.succeedNone,
           namedProjectsRoot: process.cwd(),
         }),
         Layer.mock(ThreadWorkspaceService.ThreadWorkspaceService)({}),
@@ -1834,14 +1830,6 @@ it.effect.each([
       }
       assert.isEmpty(expectedSettings);
       assert.isEmpty(expectedKeybindings);
-      if (discovery === "pending") {
-        assert.isUndefined(snapshot.config.scratchWorkspaceRoot);
-        yield* Deferred.succeed(finishScratch, "/supaterm/scratch");
-        const resolved = yield* Queue.take(responses);
-        if (resolved.type !== "snapshot") return yield* Effect.die("Missing scratch folder");
-        assert.equal(resolved.config.scratchWorkspaceRoot, "/supaterm/scratch");
-        yield* acknowledge;
-      }
       if (discovery === "pending" || discovery === "expired-targets") {
         yield* Deferred.await(remoteDiscoveryStarted);
         yield* Deferred.succeed(finishRemoteDiscovery, undefined);

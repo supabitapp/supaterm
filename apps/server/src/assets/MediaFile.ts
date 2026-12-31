@@ -3,16 +3,14 @@
 import * as NodeFS from "node:fs";
 import * as NodeFSP from "node:fs/promises";
 
+import * as NodeStream from "@effect/platform-node/NodeStream";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
-import * as Stream from "effect/Stream";
 import {
   IMAGE_DIMENSIONS_HEADER_BYTES,
   readImageDimensions,
   type ImageDimensions,
 } from "@supaterm/shared/imageDimensions";
-
-import * as ProjectFileIo from "../projectFileIo.ts";
 
 class MediaFileOpenError extends Schema.TaggedError<MediaFileOpenError>()("MediaFileOpenError", {
   path: Schema.String,
@@ -53,7 +51,7 @@ const realpathLikeFileSystem = (filePath: string) =>
 
 /** Null when the path cannot be resolved. */
 export const realPathWithoutNativeResolver = (filePath: string) =>
-  ProjectFileIo.readPromise(() => realpathLikeFileSystem(filePath).catch(() => null));
+  Effect.promise(() => realpathLikeFileSystem(filePath).catch(() => null));
 
 export const openMediaFile = Effect.fn("openMediaFile")(function* (
   filePath: string,
@@ -101,7 +99,7 @@ export const openMediaFile = Effect.fn("openMediaFile")(function* (
       catch: (cause) => new MediaFileOpenError({ path: filePath, cause }),
     }),
     (file) => (file ? Effect.promise(() => file.handle.close()) : Effect.void),
-  ).pipe(ProjectFileIo.withSlot);
+  );
 });
 
 /** Identity, size and nanosecond times, so it moves whenever the file is edited or replaced. */
@@ -110,29 +108,24 @@ export const mediaFileRevision = (info: NodeFS.BigIntStats) =>
 
 /** Follows links, as serving the path does. Null when nothing can be read there. */
 export const readFileRevision = (filePath: string) =>
-  ProjectFileIo.readPromise(() =>
+  Effect.promise(() =>
     NodeFSP.stat(filePath, { bigint: true }).then(mediaFileRevision, () => null),
   );
 
-const readMediaFile = (
-  filePath: string,
-  file: OpenMediaFile,
-  byteCount: number,
-  position: number,
-) =>
+const readMediaFileHeader = (filePath: string, file: OpenMediaFile, byteCount: number) =>
   Effect.tryPromise({
     try: async () => {
       const buffer = new Uint8Array(byteCount);
-      const { bytesRead } = await file.handle.read(buffer, 0, byteCount, position);
+      const { bytesRead } = await file.handle.read(buffer, 0, byteCount, 0);
       return buffer.subarray(0, bytesRead);
     },
     catch: (cause) => new MediaFileReadError({ path: filePath, cause }),
-  }).pipe(ProjectFileIo.withSlot);
+  });
 
 export const HEADER_IMAGE_EXTENSIONS = new Set([".png", ".jpg", ".jpeg", ".gif", ".webp"]);
 
 export const readImageDimensionsFromOpenFile = (filePath: string, file: OpenMediaFile) =>
-  readMediaFile(filePath, file, IMAGE_DIMENSIONS_HEADER_BYTES, 0).pipe(
+  readMediaFileHeader(filePath, file, IMAGE_DIMENSIONS_HEADER_BYTES).pipe(
     Effect.map(readImageDimensions),
     Effect.orElseSucceed((): ImageDimensions | null => null),
   );
@@ -154,32 +147,21 @@ export const statMediaFile = Effect.fn("statMediaFile")(function* (
   return yield* Effect.tryPromise({
     try: () => file.handle.stat({ bigint: true }),
     catch: (cause) => new MediaFileStatError({ path: filePath, cause }),
-  }).pipe(ProjectFileIo.withSlot);
+  });
 });
 
-export const streamMediaFile = (
-  filePath: string,
-  file: OpenMediaFile,
-  offset: bigint,
-  bytesToRead: bigint,
-) => {
+export const streamMediaFile = (file: OpenMediaFile, offset: bigint, bytesToRead: bigint) => {
   const start = Number(offset);
   const end = Number(offset + bytesToRead - 1n);
   if (!Number.isSafeInteger(start) || !Number.isSafeInteger(end) || start < 0 || end < start) {
     return null;
   }
-  return Stream.unfold(
-    start,
-    Effect.fnUntraced(function* (position: number) {
-      if (position > end) return;
-      const bytes = yield* readMediaFile(
-        filePath,
-        file,
-        Math.min(65_536, end - position + 1),
-        position,
-      );
-      if (bytes.length === 0) return;
-      return [bytes, position + bytes.length] as const;
-    }),
-  );
+  return NodeStream.fromReadable<Uint8Array>({
+    evaluate: () =>
+      file.handle.createReadStream({
+        autoClose: false,
+        start,
+        end,
+      }),
+  });
 };

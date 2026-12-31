@@ -67,7 +67,6 @@ import { resolveSpawnCommand, runsGitWithoutConsole } from "@supaterm/shared/she
 import { parseSupatermProjectFile } from "@supaterm/shared/supatermProjectFile";
 import { resolveProjectFileBackedSetting } from "@supaterm/shared/projectSettings";
 import { gitCommandDuration, gitCommandsTotal, withMetrics } from "../observability/Metrics.ts";
-import * as ProjectFileIo from "../projectFileIo.ts";
 import { collapseBinaryFormatPatches, isBinaryFormat } from "./binaryFormatDiff.ts";
 import { gitBool } from "./checkpointCaptureIndex.ts";
 import { indexLockIdentity, releaseIndexLock } from "./gitIndexLock.ts";
@@ -3330,7 +3329,7 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
   // Git reports physical roots in the letter case on disk. On macOS, Effect's realPath follows
   // symlinks but keeps the case it was given, so a project saved in another case never matched.
   const resolvePhysicalCwd = (cwd: string) =>
-    ProjectFileIo.readPromise(() => NodeFS.promises.realpath(cwd).catch(() => null));
+    Effect.promise(() => NodeFS.promises.realpath(cwd).catch(() => null));
 
   const resolveRepositoryPathsUncached = Effect.fn("resolveRepositoryPathsUncached")(function* (
     cwd: string,
@@ -5114,7 +5113,7 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
   // Every status read stats the index, and a slow or network disk can take seconds to answer.
   // Asynchronous, so that only this read waits and not the whole server.
   const indexFileStamp = async (file: string) =>
-    indexStampOf(await ProjectFileIo.run(() => NodeFS.promises.stat(file, { bigint: true })));
+    indexStampOf(await NodeFS.promises.stat(file, { bigint: true }));
   const lockedIndexKey = (file: string) =>
     indexStampOf(NodeFS.statSync(file, { bigint: true })).key;
 
@@ -5172,9 +5171,7 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
         try: async () => {
           const original = await indexFileStamp(indexPath);
           const copyPath = indexRefreshCopyPath(indexPath, now, ++indexRefreshCopies);
-          await ProjectFileIo.run(() =>
-            NodeFS.promises.copyFile(indexPath, copyPath, NodeFS.constants.COPYFILE_EXCL),
-          );
+          await NodeFS.promises.copyFile(indexPath, copyPath, NodeFS.constants.COPYFILE_EXCL);
           return { copyPath, original };
         },
         catch: saveFailed,
@@ -5186,11 +5183,11 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
               // A newer timestamp can make Git trust racily clean entries. Round down again
               // to whole seconds if the filesystem rounds the subsecond timestamp up.
               const mtime = Number(original.mtimeNs / 1000n) / 1e6;
-              await ProjectFileIo.run(() => NodeFS.promises.utimes(copyPath, mtime, mtime));
+              await NodeFS.promises.utimes(copyPath, mtime, mtime);
               const copied = await indexFileStamp(copyPath);
               if (copied.mtimeNs <= original.mtimeNs) return copied;
               const seconds = Math.floor(mtime);
-              await ProjectFileIo.run(() => NodeFS.promises.utimes(copyPath, seconds, seconds));
+              await NodeFS.promises.utimes(copyPath, seconds, seconds);
               return indexFileStamp(copyPath);
             },
             catch: saveFailed,
@@ -7843,9 +7840,9 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
       if (hostPlatform !== "linux" || !(yield* gitAtLeast(cwd, 41))) return null;
       const device = yield* Effect.tryPromise({
         try: async () => {
-          const { type } = await ProjectFileIo.run(() => NodeFS.promises.statfs(cwd));
+          const { type } = await NodeFS.promises.statfs(cwd);
           if (!REVIEW_LOCAL_FILESYSTEMS.has(type)) return null;
-          return (await ProjectFileIo.run(() => NodeFS.promises.stat(cwd))).dev;
+          return (await NodeFS.promises.stat(cwd)).dev;
         },
         catch: (cause) =>
           new GitCommandError({
@@ -8076,9 +8073,7 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
         (file) =>
           Effect.tryPromise({
             try: async () => {
-              const stat = await ProjectFileIo.run(() =>
-                NodeFS.promises.lstat(path.join(cwd, file)),
-              );
+              const stat = await NodeFS.promises.lstat(path.join(cwd, file));
               return stat.dev === inputs.device && stat.ctimeMs < refreshSecond * 1000;
             },
             catch: (cause) =>

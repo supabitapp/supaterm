@@ -33,7 +33,6 @@ import {
 import { PATH_QUERY_PREFIX_PATTERN } from "@supaterm/shared/searchRanking";
 
 import { expandHomePath } from "@supaterm/provider-core/server/pathExpansion";
-import * as ProjectFileIo from "../projectFileIo.ts";
 import * as VcsProcess from "../vcs/VcsProcess.ts";
 import * as WorkspacePaths from "./WorkspacePaths.ts";
 import * as WorkspaceSearchIndex from "./WorkspaceSearchIndex.ts";
@@ -181,15 +180,12 @@ export const make = Effect.gen(function* () {
   const workspacePaths = yield* WorkspacePaths.WorkspacePaths;
   const workspaceSearchIndexes = yield* WorkspaceSearchIndex.WorkspaceSearchIndexMap;
   let pendingSymlinkTargetStats = 0;
-  const statSymlinkTarget = (
-    candidate: { readonly name: string; readonly fullPath: string },
-    signal: AbortSignal,
-  ) => {
+  const statSymlinkTarget = (candidate: { readonly name: string; readonly fullPath: string }) => {
     if (pendingSymlinkTargetStats >= MAX_PENDING_SYMLINK_TARGET_STATS) {
       return Promise.resolve(null);
     }
     pendingSymlinkTargetStats++;
-    return ProjectFileIo.run(() => NodeFSP.stat(candidate.fullPath), signal)
+    return NodeFSP.stat(candidate.fullPath)
       .then(
         (stats) => (stats.isDirectory() ? candidate : null),
         () => null,
@@ -351,7 +347,6 @@ export const make = Effect.gen(function* () {
             cause,
           }),
       }).pipe(
-        ProjectFileIo.read,
         Effect.catchIf(
           (error) => {
             const code = (error.cause as NodeJS.ErrnoException | undefined)?.code;
@@ -386,7 +381,7 @@ export const make = Effect.gen(function* () {
         const resolvedSymlinks = yield* Effect.forEach(
           symlinkCandidates,
           (candidate) =>
-            Effect.promise((signal) => statSymlinkTarget(candidate, signal)).pipe(
+            Effect.promise(() => statSymlinkTarget(candidate)).pipe(
               Effect.timeoutOption(SYMLINK_TARGET_STAT_TIMEOUT),
               Effect.map(Option.getOrNull),
             ),
@@ -455,7 +450,7 @@ export const make = Effect.gen(function* () {
     ) {
       return [];
     }
-    if (yield* ProjectFileIo.readPromise(() => isPlainMainCheckout(cwd))) return [];
+    if (yield* Effect.promise(() => isPlainMainCheckout(cwd))) return [];
     const listWorktrees = (args: ReadonlyArray<string>) =>
       vcsProcess
         .run({
@@ -478,7 +473,7 @@ export const make = Effect.gen(function* () {
           ? plain.stdout.replaceAll("\n", "\0")
           : undefined;
     if (listed === undefined) return [];
-    const realCwd = yield* ProjectFileIo.readPromise(() => NodeFSP.realpath(cwd).catch(() => cwd));
+    const realCwd = yield* Effect.promise(() => NodeFSP.realpath(cwd).catch(() => cwd));
     const worktreeRoots = listed.split("\0\0").flatMap((record) => {
       const fields = record.split("\0");
       const worktree = fields.find((field) => field.startsWith("worktree "));
@@ -494,7 +489,7 @@ export const make = Effect.gen(function* () {
         : [relativeRoot.split(path.sep).join("/")];
     });
     const isFile = (candidate: string) =>
-      ProjectFileIo.readPromise(async () => {
+      Effect.promise(async () => {
         const stat = await NodeFSP.stat(path.join(realCwd, candidate)).catch(() => null);
         return stat?.isFile() ? candidate : null;
       });
@@ -561,9 +556,8 @@ export const make = Effect.gen(function* () {
                 })
                 .pipe(Effect.mapError(toError));
         const { entries, throughSymlink, nestedGitRoots } = yield* Effect.tryPromise({
-          try: async (signal) => {
-            const read = <A>(operation: () => Promise<A>) => ProjectFileIo.run(operation, signal);
-            const root = await read(() => NodeFSP.realpath(normalizedCwd));
+          try: async () => {
+            const root = await NodeFSP.realpath(normalizedCwd);
             const isSameOrInside = (parent: string, child: string) => {
               const relativeChild = path.relative(parent, child);
               return (
@@ -578,12 +572,12 @@ export const make = Effect.gen(function* () {
               isSameOrInside(root, resolved)
                 ? !path.relative(root, resolved).split(path.sep).includes(".git")
                 : !isNetworkPath(resolved) && !resolved.split(path.sep).includes(".git");
-            const directory = await read(() => NodeFSP.realpath(target.absolutePath));
+            const directory = await NodeFSP.realpath(target.absolutePath);
             const relative = path.relative(root, directory);
             if (!isListable(directory) || target.relativePath.split("/").includes(".git")) {
               throw new Error("Directory must not be a network share or inside .git.");
             }
-            const children = await read(() => NodeFSP.readdir(directory, { withFileTypes: true }));
+            const children = await NodeFSP.readdir(directory, { withFileTypes: true });
             // Reject canonical ancestors so "Expand all folders" cannot follow a cycle.
             let visitedFolders: Promise<ReadonlyArray<string>> | undefined;
             const loadVisitedFolders = () =>
@@ -592,18 +586,18 @@ export const make = Effect.gen(function* () {
                 let current = normalizedCwd;
                 for (const segment of target.relativePath.split("/").filter(Boolean)) {
                   current = path.join(current, segment);
-                  folders.push(await read(() => NodeFSP.realpath(current)));
+                  folders.push(await NodeFSP.realpath(current));
                 }
                 return folders;
               })());
             const resolveSymlinkKind = async (
               name: string,
             ): Promise<ProjectEntry["kind"] | undefined> => {
-              const resolved = await read(() => NodeFSP.realpath(path.join(directory, name))).catch(
+              const resolved = await NodeFSP.realpath(path.join(directory, name)).catch(
                 () => undefined,
               );
               if (resolved === undefined || !isListable(resolved)) return undefined;
-              const stat = await read(() => NodeFSP.stat(resolved)).catch(() => undefined);
+              const stat = await NodeFSP.stat(resolved).catch(() => undefined);
               if (stat?.isFile()) return "file";
               if (!stat?.isDirectory()) return undefined;
               const folders = await loadVisitedFolders();
@@ -614,7 +608,6 @@ export const make = Effect.gen(function* () {
             // Bound filesystem work for directories such as pnpm node_modules.
             const kinds: Array<ProjectEntry["kind"] | undefined> = [];
             for (let offset = 0; offset < children.length; offset += SYMLINK_RESOLVE_BATCH_SIZE) {
-              signal.throwIfAborted();
               kinds.push(
                 // oxlint-disable-next-line effecttsgo/promise-all-in-effect -- already batched; resolveSymlinkKind shares this async function's memoized realpaths
                 ...(await Promise.all(
@@ -633,9 +626,9 @@ export const make = Effect.gen(function* () {
             const segments = target.relativePath.split("/").filter(Boolean);
             for (let index = 1; index <= segments.length; index += 1) {
               const candidate = segments.slice(0, index).join("/");
-              const dotGit = await read(() =>
-                NodeFSP.lstat(path.join(normalizedCwd, candidate, ".git")),
-              ).catch(() => null);
+              const dotGit = await NodeFSP.lstat(path.join(normalizedCwd, candidate, ".git")).catch(
+                () => null,
+              );
               if (dotGit) nestedGitRoots.push(candidate);
             }
             return {
@@ -893,7 +886,7 @@ export const make = Effect.gen(function* () {
     const files = yield* Effect.forEach(
       paths,
       (relativePath) =>
-        ProjectFileIo.readPromise(async () => {
+        Effect.promise(async () => {
           // lstat: following a link could stall on a slow or remote target.
           const stat = await NodeFSP.lstat(path.join(normalizedCwd, relativePath)).catch(
             () => null,

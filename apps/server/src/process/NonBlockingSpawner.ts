@@ -14,8 +14,6 @@ import * as ChildProcess from "effect/process/ChildProcess";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import * as CommandLine from "effect/process/CommandLine";
 
-import * as ProjectFileIo from "../projectFileIo.ts";
-
 // libuv's _PATH_DEFPATH, searched when the child environment has no PATH.
 const DEFAULT_PATH = "/usr/bin:/bin";
 
@@ -200,12 +198,7 @@ const check = (directory: string, path: string, mode: number, cwd?: string) =>
       const entry: PendingCheck = shared ?? {
         key,
         directory,
-        run: (signal) =>
-          ProjectFileIo.run(() =>
-            signal.aborted
-              ? Promise.resolve(undefined)
-              : access(path, mode, cwd, probeAccess, signal),
-          ),
+        run: (signal) => access(path, mode, cwd, probeAccess, signal),
         abort: new AbortController(),
         callers: new Set(),
       };

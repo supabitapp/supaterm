@@ -59,7 +59,6 @@ import * as Orchestrator from "./orchestration-v2/Orchestrator.ts";
 import * as ProjectionStore from "./orchestration-v2/ProjectionStore.ts";
 import * as ProviderSessionManager from "./orchestration-v2/ProviderSessionManager.ts";
 import { checkpointRefForScopeOrdinal } from "./orchestration-v2/CheckpointService.ts";
-import * as ProjectFileIo from "./projectFileIo.ts";
 import { providerThreadLogPath } from "./provider/EventNdjsonLogger.ts";
 import * as PendingDoneScripts from "./orchestration-v2/PendingDoneScripts.ts";
 import * as ThreadCommandExecutor from "./orchestration-v2/ThreadCommandExecutor.ts";
@@ -403,10 +402,7 @@ const make = Effect.gen(function* () {
       ? Effect.tryPromise({
           try: () => NodeFSP.realpath(target),
           catch: (cause) => new WorktreeDirectoryReadError({ cause }),
-        }).pipe(
-          ProjectFileIo.read,
-          Effect.catch(() => fs.realPath(target)),
-        )
+        }).pipe(Effect.catch(() => fs.realPath(target)))
       : fs.realPath(target);
   const pathKey = (target: string) => {
     const resolved = path.resolve(target);
@@ -612,7 +608,6 @@ const make = Effect.gen(function* () {
           try: () => NodeFSP.readdir(target, { withFileTypes: true }),
           catch: (cause) => new WorktreeDirectoryReadError({ cause }),
         }).pipe(
-          ProjectFileIo.read,
           Effect.map((dirents) => ({
             target,
             bytes: 0,

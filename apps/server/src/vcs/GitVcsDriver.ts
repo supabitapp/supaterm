@@ -60,7 +60,6 @@ import { isMissingExecutable } from "@supaterm/source-control-core/server/discov
 import * as HostProcess from "@supaterm/shared/HostProcess";
 import { quoteGitPatchPath, unquoteGitPatchPath } from "@supaterm/shared/gitPatchPath";
 import { parseGitfileTarget } from "../project/worktreeContainer.ts";
-import * as ProjectFileIo from "../projectFileIo.ts";
 import {
   makeGitVcsDriverCore,
   PATCH_RENDER_PREFIX_ARGS,
@@ -3488,7 +3487,7 @@ export const makeVcsDriverShape = Effect.fn("makeGitVcsDriverShape")(function* (
       // cat-file reads one path per line and drops a carriage return at its end.
       rewritePaths.filter((entry) => !/[\r\n]/.test(entry)),
       (entry) =>
-        ProjectFileIo.readPromise(() =>
+        Effect.promise(() =>
           NodeFSP.lstat(path.join(topLevel, entry)).then(
             (info) => info.isFile() && Math.max(info.mtimeMs, info.ctimeMs) < capturedAt.value,
             () => false,

@@ -4,8 +4,6 @@ import * as NodeFSP from "node:fs/promises";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 
-import * as ProjectFileIo from "../projectFileIo.ts";
-
 export class RemoveEmptyDirectoryError extends Schema.TaggedError<RemoveEmptyDirectoryError>()(
   "RemoveEmptyDirectoryError",
   { path: Schema.String, cause: Schema.Defect() },
@@ -25,7 +23,6 @@ export const removeEmptyDirectory = (path: string) =>
     try: () => NodeFSP.rmdir(path),
     catch: (cause) => new RemoveEmptyDirectoryError({ path, cause }),
   }).pipe(
-    ProjectFileIo.withSlot,
     Effect.as(true),
     Effect.catchIf(
       (error) => (error.cause as NodeJS.ErrnoException | undefined)?.code === "ENOTEMPTY",

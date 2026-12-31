@@ -10,8 +10,6 @@ import type * as FileSystem from "effect/FileSystem";
 import type * as Path from "effect/Path";
 import * as Semaphore from "effect/Semaphore";
 
-import * as ProjectFileIo from "../projectFileIo.ts";
-
 const EXCLUSIVE = Number.MAX_SAFE_INTEGER;
 
 // Resolve symlinks on the nearest existing ancestor so symlinked parents and
@@ -59,9 +57,7 @@ const leaseKey = (cwd: string) =>
   Effect.promise(() => {
     const pending = pendingKeys.get(cwd);
     if (pending) return pending;
-    const key = ProjectFileIo.run(() => canonicalizeLeaseKey(cwd)).finally(() =>
-      pendingKeys.delete(cwd),
-    );
+    const key = canonicalizeLeaseKey(cwd).finally(() => pendingKeys.delete(cwd));
     pendingKeys.set(cwd, key);
     return key;
   });

@@ -41,7 +41,6 @@ import { createAttachmentId, removeAttachmentFiles } from "../attachmentStore.ts
 import { makeIsServerInternalPath } from "../auth/serverInternalPaths.ts";
 import { resolveRootCliCommand } from "../cli/invocation.ts";
 import * as ServerConfig from "../config.ts";
-import * as ProjectFileIo from "../projectFileIo.ts";
 import { decodeHtmlAttribute } from "../project/ProjectFaviconResolver.ts";
 import * as HeadlessChrome from "./headlessChrome.ts";
 import * as ThreadViewers from "../orchestration-v2/ThreadViewers.ts";
@@ -706,7 +705,7 @@ const make = Effect.gen(function* () {
             return buffer.toString("utf8", 0, filled);
           },
           catch: (cause) => new HtmlRenderFileError({ path: filePath, cause }),
-        }).pipe(ProjectFileIo.withSlot);
+        });
       }),
     );
     return HTML_DOCUMENT_START.test(html) ? html : yield* unreadable;

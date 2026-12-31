@@ -14,7 +14,6 @@ import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
 import * as Semaphore from "effect/Semaphore";
 
-import * as ProjectFileIo from "../projectFileIo.ts";
 import { WORKTREE_CHECKOUT_CACHE_PREFIX } from "../worktreesDirectory.ts";
 import * as CheckoutCloner from "./CheckoutCloner.ts";
 import type * as GitVcsDriver from "./GitVcsDriver.ts";
@@ -351,7 +350,7 @@ export const makeWorktreeCheckoutCache = Effect.fn("WorktreeCheckoutCache.make")
     Clock.currentTimeMillis.pipe(
       Effect.flatMap((now) =>
         Effect.tryPromise({
-          try: () => ProjectFileIo.run(() => NodeFSP.utimes(target, now / 1000, now / 1000)),
+          try: () => NodeFSP.utimes(target, now / 1000, now / 1000),
           catch: (cause) =>
             new WorktreeCheckoutCacheError({ detail: `could not touch ${target}: ${cause}` }),
         }),
@@ -368,7 +367,7 @@ export const makeWorktreeCheckoutCache = Effect.fn("WorktreeCheckoutCache.make")
           // oxlint-disable-next-line effecttsgo/promise-all-in-effect -- one stat per tracked file; a fiber each is too slow here
           const batch = await Promise.all(
             paths.slice(start, start + STAT_BATCH).map((entryPath) =>
-              ProjectFileIo.run(() => NodeFSP.lstat(`${root}/${entryPath}`, { bigint: true })).then(
+              NodeFSP.lstat(`${root}/${entryPath}`, { bigint: true }).then(
                 indexEntryStat,
                 (error) => {
                   if (error?.code === "ENOENT") return undefined;
@@ -422,9 +421,7 @@ export const makeWorktreeCheckoutCache = Effect.fn("WorktreeCheckoutCache.make")
         // oxlint-disable-next-line effecttsgo/promise-all-in-effect -- one stat per tracked file; a fiber each is too slow here
         Promise.all(
           directories.map((directory) =>
-            ProjectFileIo.run(() =>
-              NodeFSP.lstat(directory === "" ? root : `${root}/${directory}`, { bigint: true }),
-            ).then(
+            NodeFSP.lstat(directory === "" ? root : `${root}/${directory}`, { bigint: true }).then(
               (stat) => String(stat.mtimeNs),
               () => "missing",
             ),
@@ -460,13 +457,7 @@ export const makeWorktreeCheckoutCache = Effect.fn("WorktreeCheckoutCache.make")
         // oxlint-disable-next-line effecttsgo/promise-all-in-effect -- one stat per tracked file; a fiber each is too slow here
         Promise.all(
           list.map((directory) =>
-            ProjectFileIo.run(() =>
-              NodeFSP.utimes(
-                directory === "" ? root : `${root}/${directory}`,
-                1_000_000,
-                1_000_000,
-              ),
-            ),
+            NodeFSP.utimes(directory === "" ? root : `${root}/${directory}`, 1_000_000, 1_000_000),
           ),
         ),
       catch: (cause) =>
