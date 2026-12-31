@@ -448,7 +448,7 @@ const SCAN_RETICLE_SIZE = 150;
 const SCAN_RETICLE_TOP = (SCAN_CARD_HEIGHT - SCAN_RETICLE_SIZE) / 2;
 const SCAN_RETICLE_RADIUS = 28;
 
-function PairingScanCard(props: {
+export function PairingScanCard(props: {
   readonly cameraActive: boolean;
   readonly onScan: (result: { readonly data: string }) => void;
   readonly onScanPress: () => void;
@@ -500,7 +500,7 @@ function PairingScanCard(props: {
   );
 }
 
-function PairingInputRow({
+export function PairingInputRow({
   label,
   hideLabel,
   ...inputProps

@@ -19,6 +19,10 @@ vi.mock("../../native/native-layout-metrics", () => ({ useNativeColumnLayoutMetr
 vi.mock("../../state/use-remote-environment-registry", () => ({
   useSavedRemoteConnections: () => ({ savedConnectionsById: {} }),
 }));
+vi.mock("../../state/fleet", async () => {
+  const Atom = await import("effect/reactivity/Atom");
+  return { fleetEnabledAtom: Atom.make(false) };
+});
 vi.mock("../layout/adaptive-workspace-context", () => ({
   useAdaptiveWorkspaceLayout: () => ({ layout: { usesSplitView: false } }),
 }));
