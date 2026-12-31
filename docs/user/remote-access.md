@@ -183,6 +183,7 @@ A **No project** thread continues in its own new folder under **No project** on 
 A Git checkout continues in a new worktree with your unpushed commits, uncommitted edits, and new files. After either kind of move, the copy here becomes read-only and links to the destination thread.
 
 - Ignored files such as `.env` stay behind, and scheduled tasks that send to the thread turn off; create them again on the destination. A long conversation arrives with its most recent messages.
+- In a multi-repository project, commit and push changes in the other repositories before moving. The move carries only the main repository’s checkout.
 - If the bundle exceeds 50 MiB, push the branch and retry. Moving a Git repository requires at least one commit.
 - If the branch is already checked out on the destination, the new worktree starts at the incoming commit with a detached HEAD. The existing checkout stays intact. A diverged branch that is free to check out blocks the move.
 - Commit and push changes inside submodules first; the destination checks them out from their remotes. Stage renames or deletions of Git LFS files and push new LFS content first; LFS files arrive as pointers.
