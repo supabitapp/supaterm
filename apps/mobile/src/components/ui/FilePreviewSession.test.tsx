@@ -89,7 +89,30 @@ vi.mock("../../state/atom-registry", () => ({
 vi.mock("expo", () => ({ requireNativeModule: vi.fn() }));
 vi.mock("expo-clipboard", () => ({ setStringAsync: vi.fn() }));
 vi.mock("expo-haptics", () => ({ notificationAsync: vi.fn() }));
+vi.mock("expo-image", () => ({ Image: () => null }));
+vi.mock("@legendapp/list/react-native", () => ({
+  LegendList: ({
+    data,
+    renderItem,
+  }: {
+    data: FilePreviewImages["images"];
+    renderItem: (row: { item: FilePreviewImages["images"][number]; index: number }) => ReactNode;
+  }) => data.map((item, index) => <div key={item.uri}>{renderItem({ item, index })}</div>),
+}));
 vi.mock("react-native", () => ({
+  Pressable: ({
+    onPress,
+    accessibilityLabel,
+    accessibilityState,
+  }: {
+    onPress: () => void;
+    accessibilityLabel: string;
+    accessibilityState: { selected: boolean };
+  }) => (
+    <button aria-pressed={accessibilityState.selected} onClick={onPress}>
+      {accessibilityLabel}
+    </button>
+  ),
   Modal: ({ children }: { children: ReactNode }) => children,
   Platform: { OS: "android", Version: 35 },
   View: ({ children }: { children: ReactNode }) => children,
@@ -100,6 +123,7 @@ vi.mock("react-native-image-viewing", () => ({
     images: readonly { uri?: string }[];
     imageIndex: number;
     HeaderComponent?: ComponentType<{ imageIndex: number }>;
+    FooterComponent?: ComponentType<{ imageIndex: number; onSelectImage: (index: number) => void }>;
   }) {
     useState(() => harness.mounts++);
     harness.previews.push({
@@ -109,10 +133,11 @@ vi.mock("react-native-image-viewing", () => ({
     });
     const [index, setIndex] = useState(props.imageIndex);
     const Header = props.HeaderComponent;
-    if (!Header) return null;
+    const Footer = props.FooterComponent;
     return (
       <>
-        <Header imageIndex={index} />
+        {Header && <Header imageIndex={index} />}
+        {Footer && <Footer imageIndex={index} onSelectImage={setIndex} />}
         {props.images.map(({ uri }, imageIndex) => (
           <button key={uri} data-page={imageIndex} onClick={() => setIndex(imageIndex)} />
         ))}
@@ -122,7 +147,11 @@ vi.mock("react-native-image-viewing", () => ({
 }));
 
 import { FilePreviewModal as AndroidFilePreviewModal } from "./FilePreviewModal.android";
-import type { FilePreviewItem, FilePreviewViewerProps } from "./FilePreviewModal.types";
+import type {
+  FilePreviewImages,
+  FilePreviewItem,
+  FilePreviewViewerProps,
+} from "./FilePreviewModal.types";
 import { FilePreviewSession } from "./FilePreviewSession";
 
 function Viewer(props: FilePreviewViewerProps) {
@@ -241,6 +270,24 @@ it.each([
     });
   },
 );
+
+it("jumps between Android thumbnails without reopening the modal and follows swipes", async () => {
+  const images = ["a", "b", "c"].map((name) => ({
+    kind: "image" as const,
+    name,
+    uri: `file:///${name}.png`,
+  }));
+  await using preview = await openGallery(images[0]!, images, false);
+  const buttons = preview.container.querySelectorAll<HTMLButtonElement>("button[aria-pressed]");
+  expect(buttons).toHaveLength(3);
+  await act(async () => buttons[2]!.click());
+  expect(buttons[2]!.getAttribute("aria-pressed")).toBe("true");
+  await act(async () =>
+    preview.container.querySelector<HTMLButtonElement>('[data-page="1"]')!.click(),
+  );
+  expect(buttons[1]!.getAttribute("aria-pressed")).toBe("true");
+  expect(harness.mounts).toBe(1);
+});
 
 it("closes the preview when the selected image cannot be resolved", async () => {
   harness.refreshAssetUrl.mockImplementation(async (_environmentId, resource) => {

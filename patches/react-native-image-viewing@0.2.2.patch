@@ -1,5 +1,17 @@
+diff --git a/dist/ImageViewing.d.ts b/dist/ImageViewing.d.ts
+index b27950495a8a92f3f6dd41b07b7907703d80e8ae..2b53a7f87f1dd03f8688105e3cb7b6c2a06264c4 100644
+--- a/dist/ImageViewing.d.ts
++++ b/dist/ImageViewing.d.ts
+@@ -27,6 +27,7 @@ declare type Props = {
+     }>;
+     FooterComponent?: ComponentType<{
+         imageIndex: number;
++        onSelectImage: (index: number) => void;
+     }>;
+ };
+ declare const EnhancedImageViewing: (props: Props) => JSX.Element;
 diff --git a/dist/ImageViewing.js b/dist/ImageViewing.js
-index 3d7641a9a94864415d207c678b71f8c592c90aa1..160afbcbb74776e2a706817b5448a36e078ea0bc 100644
+index 3d7641a9a94864415d207c678b71f8c592c90aa1..c5e1d3a2440aa645145d369822c8fb5124cf9769 100644
 --- a/dist/ImageViewing.js
 +++ b/dist/ImageViewing.js
 @@ -5,8 +5,8 @@
@@ -68,6 +80,14 @@ index 3d7641a9a94864415d207c678b71f8c592c90aa1..160afbcbb74776e2a706817b5448a36e
      //@ts-ignore
      keyExtractor={(imageSrc, index) => keyExtractor
          ? keyExtractor(imageSrc, index)
+@@ -59,6 +71,7 @@ function ImageViewing({ images, keyExtractor, imageIndex, visible, onRequestClos
+         {typeof FooterComponent !== "undefined" && (<Animated.View style={[styles.footer, { transform: footerTransform }]}>
+             {React.createElement(FooterComponent, {
+         imageIndex: currentImageIndex,
++        onSelectImage: (index) => imageList.current?.scrollToIndex({ index, animated: false }),
+     })}
+           </Animated.View>)}
+       </View>
 diff --git a/dist/components/ImageItem/ImageItem.android.d.ts b/dist/components/ImageItem/ImageItem.android.d.ts
 index 0b1aa96dce0f1f9336934be1f44c4e30687454e5..cba7d2d28e1435f37d4287e20c4d02f30ea4940a 100644
 --- a/dist/components/ImageItem/ImageItem.android.d.ts
