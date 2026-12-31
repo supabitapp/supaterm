@@ -780,8 +780,9 @@ const readRawLinesForMatches = Effect.fn("WorkspaceSearchIndex.readRawLinesForMa
     for (const [relativePath, fileMatches] of Map.groupBy(items, (match) => match.relativePath)) {
       if (signal.aborted) break;
       try {
-        const handle = await ProjectFileIo.run(() =>
-          NodeFSP.open(path.join(cwd, relativePath), "r"),
+        const handle = await ProjectFileIo.run(
+          () => NodeFSP.open(path.join(cwd, relativePath), "r"),
+          signal,
         );
         try {
           let windowStart = 0;
@@ -794,8 +795,9 @@ const readRawLinesForMatches = Effect.fn("WorkspaceSearchIndex.readRawLinesForMa
             const reused = cached?.includes(0x0a) ? cached : undefined;
             let read = reused ? buffer.length : 0;
             while (read < buffer.length && !signal.aborted) {
-              const { bytesRead } = await ProjectFileIo.run(() =>
-                handle.read(buffer, read, buffer.length - read, match.byteOffset + read),
+              const { bytesRead } = await ProjectFileIo.run(
+                () => handle.read(buffer, read, buffer.length - read, match.byteOffset + read),
+                signal,
               );
               if (bytesRead === 0) break;
               read += bytesRead;
@@ -984,10 +986,8 @@ const scanDirectory = Effect.fnUntraced(function* (
   stamp: string | undefined,
 ) {
   // Effect's readDirectory returns bare names; one lstat per child would cost far more.
-  const children = yield* Effect.promise(() =>
-    ProjectFileIo.run(() =>
-      NodeFSP.readdir(path.join(cwd, directory), { withFileTypes: true }),
-    ).catch(() => undefined),
+  const children = yield* ProjectFileIo.readPromise(() =>
+    NodeFSP.readdir(path.join(cwd, directory), { withFileTypes: true }).catch(() => undefined),
   );
   let readable = children !== undefined;
   const links: ProjectEntry[] = [];

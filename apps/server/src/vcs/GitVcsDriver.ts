@@ -3488,8 +3488,8 @@ export const makeVcsDriverShape = Effect.fn("makeGitVcsDriverShape")(function* (
       // cat-file reads one path per line and drops a carriage return at its end.
       rewritePaths.filter((entry) => !/[\r\n]/.test(entry)),
       (entry) =>
-        Effect.promise(() =>
-          ProjectFileIo.run(() => NodeFSP.lstat(path.join(topLevel, entry))).then(
+        ProjectFileIo.readPromise(() =>
+          NodeFSP.lstat(path.join(topLevel, entry)).then(
             (info) => info.isFile() && Math.max(info.mtimeMs, info.ctimeMs) < capturedAt.value,
             () => false,
           ),

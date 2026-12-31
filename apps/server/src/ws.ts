@@ -509,7 +509,6 @@ export const withLateConfig = <E, R>(
     Stream.map((endpoints) => ({ type: "directEndpointsResolved" as const, endpoints })),
   );
 
-  // A Git check that timed out during the snapshot left scratch off; deliver it once Git answers.
   const lateScratchRoot =
     config.scratchWorkspaceRoot === undefined
       ? Stream.fromEffect(scratchRoot).pipe(
@@ -2361,7 +2360,9 @@ export const layerServerConfigWsRpc = (connection: {
             currentSettings: serverSettings.getSettings,
             environment: serverEnvironment.getDescriptor,
             auth: serverAuth.getDescriptor(),
-            scratchWorkspaceRoot: managedFolders.scratchRoot,
+            scratchWorkspaceRoot: options.deferOpenDiscovery
+              ? Effect.succeedNone
+              : resolveDiscoveryForConfig(managedFolders.scratchRoot, Option.none),
             lastEventLoopStall: eventLoopMonitor.latestNoticeableStall,
             refusedUpdates: SubscriptionRef.get(refusedUpdatesRef),
           },
@@ -2524,6 +2525,9 @@ export const layerServerConfigWsRpc = (connection: {
                 ? Stream.empty
                 : yield* keybindings.subscribeChanges;
               const settingsChanges = yield* serverSettings.subscribeChanges;
+              const scratchRoot = yield* Effect.forkScoped(managedFolders.settledScratchRoot, {
+                startImmediately: true,
+              });
               const remoteTargets = yield* Effect.forkScoped(remoteOpenTargets.resolveTargets(), {
                 startImmediately: true,
               });
@@ -2655,10 +2659,14 @@ export const layerServerConfigWsRpc = (connection: {
                 { concurrency: "unbounded" },
               );
 
+              const scratch = scratchRoot.pollUnsafe();
               const editors = editorResult.pollUnsafe();
               const remoteResult = remoteTargets.pollUnsafe();
               const initialConfig = {
                 ...config,
+                ...(scratch?._tag === "Success" && Option.isSome(scratch.value)
+                  ? { scratchWorkspaceRoot: scratch.value.value }
+                  : {}),
                 ...(editors?._tag === "Success" ? editors.value : {}),
                 ...(remoteResult?._tag === "Success"
                   ? { remoteOpenTargets: remoteResult.value }
@@ -2676,7 +2684,7 @@ export const layerServerConfigWsRpc = (connection: {
                 { resolveTargets: () => remoteOpenTargets.resolveSettledTargets() },
                 { resolve: () => directDiscovery.settled },
                 serverEnvironment.getDescriptor.pipe(Effect.map((descriptor) => descriptor.label)),
-                managedFolders.settledScratchRoot,
+                Fiber.join(scratchRoot),
                 // Only a server that stages updates in the background can refuse one.
                 initialConfig.environment.capabilities.serverUpdateStaging === true
                   ? SubscriptionRef.changes(refusedUpdatesRef)

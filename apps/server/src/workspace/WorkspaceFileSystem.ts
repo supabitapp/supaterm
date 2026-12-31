@@ -28,7 +28,6 @@ import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import * as Schema from "effect/Schema";
-import * as Semaphore from "effect/Semaphore";
 
 import { makeIsServerInternalPath } from "../auth/serverInternalPaths.ts";
 import * as ProjectFileIo from "../projectFileIo.ts";
@@ -41,10 +40,6 @@ import { toHostDrivePath } from "./hostDrivePath.ts";
 const PROJECT_READ_FILE_MAX_BYTES = 1024 * 1024;
 // A file that was opened below the read limit can grow past it while somebody types.
 const SAVE_COMPARE_MAX_BYTES = 8 * PROJECT_READ_FILE_MAX_BYTES;
-// Reading a file whose bytes never arrive (macOS evicted it to iCloud and the sync is stalled) holds a
-// libuv pool thread until the OS answers; no timeout or interruption frees it. Two lanes leave half of
-// the default four-thread pool to the rest of the server.
-const FILE_READ_LANES = 2;
 const FILE_READ_TIMEOUT = "10 seconds";
 const decodeBase64 = Schema.decodeUnknownSync(Schema.Uint8ArrayFromBase64);
 
@@ -293,18 +288,8 @@ export const make = Effect.gen(function* () {
       Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, spawner),
     );
 
-  const readLanes = yield* Semaphore.make(FILE_READ_LANES);
-
-  // The read runs detached, so one the caller stopped waiting for keeps its lane until the OS call returns.
-  const inReadLane = <A, E>(read: Effect.Effect<A, E>) =>
-    Effect.uninterruptibleMask((restore) =>
-      restore(readLanes.take(1)).pipe(
-        Effect.andThen(
-          Effect.forkDetach(Effect.ensuring(ProjectFileIo.withSlot(read), readLanes.release(1))),
-        ),
-        Effect.flatMap((fiber) => restore(Fiber.join(fiber))),
-      ),
-    ).pipe(Effect.timeout(FILE_READ_TIMEOUT));
+  const readWithTimeout = <A, E>(read: Effect.Effect<A, E>) =>
+    ProjectFileIo.read(read).pipe(Effect.timeout(FILE_READ_TIMEOUT));
 
   const metadataForPath = Effect.fnUntraced(function* (requestedPath: string) {
     const expandedPath = expandHomePath(
@@ -321,7 +306,7 @@ export const make = Effect.gen(function* () {
     if (stat.value.type !== "File") return { kind: "other" } as const;
     let mimeType: string | undefined;
     if (path.extname(expandedPath) === "" && stat.value.size > 0) {
-      mimeType = yield* inReadLane(
+      mimeType = yield* readWithTimeout(
         Effect.tryPromise({
           try: async () => {
             const handle = await NodeFSP.open(
@@ -667,7 +652,7 @@ export const make = Effect.gen(function* () {
                 }),
             }),
     );
-    return yield* inReadLane(read).pipe(
+    return yield* readWithTimeout(read).pipe(
       Effect.catchTags({
         TimeoutError: (cause) =>
           Effect.fail(
@@ -785,7 +770,7 @@ export const make = Effect.gen(function* () {
       !base64 &&
       replacesFile &&
       !input.contents.startsWith(UTF8_BOM) &&
-      (yield* Effect.promise(() => ProjectFileIo.run(() => startsWithUtf8Bom(realTargetPath))));
+      (yield* ProjectFileIo.readPromise(() => startsWithUtf8Bom(realTargetPath)));
     const contents = keepsBom ? UTF8_BOM + input.contents : input.contents;
 
     let compared: ProjectReadFileResult | null = null;
@@ -840,7 +825,7 @@ export const make = Effect.gen(function* () {
           cause,
         }),
       // An interrupted write goes on in the OS, so the lock is kept until it is done.
-    }).pipe(ProjectFileIo.withSlot, Effect.uninterruptible);
+    }).pipe(ProjectFileIo.withSlot);
     // Editor autosave overwrites existing files, which leaves the indexed paths unchanged, and
     // fff's watcher applies the new contents on its own. A forced rescan re-walks the whole
     // workspace, and the save would wait for it.

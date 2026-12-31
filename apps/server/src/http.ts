@@ -457,7 +457,7 @@ export const assetFileResponse = Effect.fn("assetFileResponse")(function* (
     if (method === "HEAD" || size === 0n) {
       return HttpServerResponse.stream(Stream.empty, { status, headers });
     }
-    const body = streamMediaFile(mediaFile, offset, size);
+    const body = streamMediaFile(asset.path, mediaFile, offset, size);
     if (!body) {
       return HttpServerResponse.text("File is too large to preview.", { status: 413 });
     }

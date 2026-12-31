@@ -401,9 +401,12 @@ const make = Effect.gen(function* () {
   const canonicalDirectory = (target: string) =>
     platform === "linux"
       ? Effect.tryPromise({
-          try: () => ProjectFileIo.run(() => NodeFSP.realpath(target)),
+          try: () => NodeFSP.realpath(target),
           catch: (cause) => new WorktreeDirectoryReadError({ cause }),
-        }).pipe(Effect.catch(() => fs.realPath(target)))
+        }).pipe(
+          ProjectFileIo.read,
+          Effect.catch(() => fs.realPath(target)),
+        )
       : fs.realPath(target);
   const pathKey = (target: string) => {
     const resolved = path.resolve(target);
@@ -606,9 +609,10 @@ const make = Effect.gen(function* () {
       let bytesExceeded = false;
       const readDirectoriesOnly = (target: string) =>
         Effect.tryPromise({
-          try: () => ProjectFileIo.run(() => NodeFSP.readdir(target, { withFileTypes: true })),
+          try: () => NodeFSP.readdir(target, { withFileTypes: true }),
           catch: (cause) => new WorktreeDirectoryReadError({ cause }),
         }).pipe(
+          ProjectFileIo.read,
           Effect.map((dirents) => ({
             target,
             bytes: 0,

@@ -16,9 +16,12 @@ export const read = <A, E>(operation: Effect.Effect<A, E>) =>
     (fiber) => Effect.sync(() => fiber.interruptUnsafe()),
   );
 
-export const run = async <A>(operation: () => Promise<A>) => {
-  await Effect.runPromise(slots.take(1));
+export const readPromise = <A>(operation: () => Promise<A>) => read(Effect.promise(operation));
+
+export const run = async <A>(operation: () => Promise<A>, signal?: AbortSignal) => {
+  await Effect.runPromise(slots.take(1), { signal });
   try {
+    signal?.throwIfAborted();
     return await operation();
   } finally {
     Effect.runSync(slots.release(1));

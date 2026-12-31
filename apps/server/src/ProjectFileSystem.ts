@@ -23,8 +23,7 @@ export const layer = Layer.effect(
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
-    const { stateDir, staticDir, baseDir } = yield* ServerConfig.ServerConfig;
-    const scratch = path.resolve(baseDir, "scratch");
+    const { stateDir, staticDir } = yield* ServerConfig.ServerConfig;
     const roots = staticDir === undefined ? [stateDir] : [stateDir, staticDir];
     const isInternal = (target: string) => {
       const absolute = path.resolve(target);
@@ -47,7 +46,7 @@ export const layer = Layer.effect(
       readDirectoryEntries: (file) => read(file, fs.readDirectoryEntries(file)),
       readFile: (file) => read(file, fs.readFile(file)),
       readLink: (file) => read(file, fs.readLink(file)),
-      realPath: (file) => (file === scratch ? fs.realPath(file) : read(file, fs.realPath(file))),
+      realPath: (file) => read(file, fs.realPath(file)),
       open: (file, options) => {
         const open = fs.open(file, options);
         return isInternal(file) ? open : ProjectFileIo.withSlot(open).pipe(Effect.map(limitFile));

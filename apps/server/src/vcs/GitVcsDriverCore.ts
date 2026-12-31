@@ -3330,7 +3330,7 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
   // Git reports physical roots in the letter case on disk. On macOS, Effect's realPath follows
   // symlinks but keeps the case it was given, so a project saved in another case never matched.
   const resolvePhysicalCwd = (cwd: string) =>
-    Effect.promise(() => ProjectFileIo.run(() => NodeFS.promises.realpath(cwd)).catch(() => null));
+    ProjectFileIo.readPromise(() => NodeFS.promises.realpath(cwd).catch(() => null));
 
   const resolveRepositoryPathsUncached = Effect.fn("resolveRepositoryPathsUncached")(function* (
     cwd: string,

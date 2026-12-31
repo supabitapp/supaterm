@@ -3,9 +3,9 @@
 import * as NodeFS from "node:fs";
 import * as NodeFSP from "node:fs/promises";
 
-import * as NodeStream from "@effect/platform-node/NodeStream";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
+import * as Stream from "effect/Stream";
 import {
   IMAGE_DIMENSIONS_HEADER_BYTES,
   readImageDimensions,
@@ -53,7 +53,7 @@ const realpathLikeFileSystem = (filePath: string) =>
 
 /** Null when the path cannot be resolved. */
 export const realPathWithoutNativeResolver = (filePath: string) =>
-  Effect.promise(() => realpathLikeFileSystem(filePath).catch(() => null)).pipe(ProjectFileIo.read);
+  ProjectFileIo.readPromise(() => realpathLikeFileSystem(filePath).catch(() => null));
 
 export const openMediaFile = Effect.fn("openMediaFile")(function* (
   filePath: string,
@@ -110,15 +110,20 @@ export const mediaFileRevision = (info: NodeFS.BigIntStats) =>
 
 /** Follows links, as serving the path does. Null when nothing can be read there. */
 export const readFileRevision = (filePath: string) =>
-  Effect.promise(() =>
+  ProjectFileIo.readPromise(() =>
     NodeFSP.stat(filePath, { bigint: true }).then(mediaFileRevision, () => null),
-  ).pipe(ProjectFileIo.read);
+  );
 
-const readMediaFileHeader = (filePath: string, file: OpenMediaFile, byteCount: number) =>
+const readMediaFile = (
+  filePath: string,
+  file: OpenMediaFile,
+  byteCount: number,
+  position: number,
+) =>
   Effect.tryPromise({
     try: async () => {
       const buffer = new Uint8Array(byteCount);
-      const { bytesRead } = await file.handle.read(buffer, 0, byteCount, 0);
+      const { bytesRead } = await file.handle.read(buffer, 0, byteCount, position);
       return buffer.subarray(0, bytesRead);
     },
     catch: (cause) => new MediaFileReadError({ path: filePath, cause }),
@@ -127,7 +132,7 @@ const readMediaFileHeader = (filePath: string, file: OpenMediaFile, byteCount: n
 export const HEADER_IMAGE_EXTENSIONS = new Set([".png", ".jpg", ".jpeg", ".gif", ".webp"]);
 
 export const readImageDimensionsFromOpenFile = (filePath: string, file: OpenMediaFile) =>
-  readMediaFileHeader(filePath, file, IMAGE_DIMENSIONS_HEADER_BYTES).pipe(
+  readMediaFile(filePath, file, IMAGE_DIMENSIONS_HEADER_BYTES, 0).pipe(
     Effect.map(readImageDimensions),
     Effect.orElseSucceed((): ImageDimensions | null => null),
   );
@@ -152,18 +157,29 @@ export const statMediaFile = Effect.fn("statMediaFile")(function* (
   }).pipe(ProjectFileIo.withSlot);
 });
 
-export const streamMediaFile = (file: OpenMediaFile, offset: bigint, bytesToRead: bigint) => {
+export const streamMediaFile = (
+  filePath: string,
+  file: OpenMediaFile,
+  offset: bigint,
+  bytesToRead: bigint,
+) => {
   const start = Number(offset);
   const end = Number(offset + bytesToRead - 1n);
   if (!Number.isSafeInteger(start) || !Number.isSafeInteger(end) || start < 0 || end < start) {
     return null;
   }
-  return NodeStream.fromReadable<Uint8Array>({
-    evaluate: () =>
-      file.handle.createReadStream({
-        autoClose: false,
-        start,
-        end,
-      }),
-  });
+  return Stream.unfold(
+    start,
+    Effect.fnUntraced(function* (position: number) {
+      if (position > end) return;
+      const bytes = yield* readMediaFile(
+        filePath,
+        file,
+        Math.min(65_536, end - position + 1),
+        position,
+      );
+      if (bytes.length === 0) return;
+      return [bytes, position + bytes.length] as const;
+    }),
+  );
 };
