@@ -19,6 +19,7 @@ export function PullRequestReadStatus(props: {
   readonly error: string | null;
   readonly notFoundNumber?: number | undefined;
   readonly terminology: ChangeRequestTerminology;
+  readonly onRetry?: () => void;
   readonly onOpenSettings?: () => void;
 }) {
   const gt = useGT();
@@ -47,8 +48,11 @@ export function PullRequestReadStatus(props: {
         },
       )}`}
       detail={props.error}
+      detailRole="alert"
       {...(props.onOpenSettings === undefined
-        ? {}
+        ? props.onRetry
+          ? { actionLabel: gt`Retry`, onAction: props.onRetry }
+          : {}
         : { actionLabel: gt`Open settings`, onAction: props.onOpenSettings })}
       variant="plain"
     />

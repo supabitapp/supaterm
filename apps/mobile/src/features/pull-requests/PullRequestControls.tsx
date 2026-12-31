@@ -29,7 +29,7 @@ export function PullRequestCardGroup(props: { readonly children: ReactNode }) {
   return (
     <Animated.View
       layout={PR_ROW_LAYOUT}
-      className="overflow-hidden rounded-[22px] border border-composer-border border-continuous bg-grouped-card"
+      className="overflow-hidden rounded-2xl border border-border border-continuous bg-card"
     >
       {props.children}
     </Animated.View>
@@ -61,7 +61,7 @@ export function PullRequestCardRow(props: {
       accessibilityState={props.expanded === undefined ? undefined : { expanded: props.expanded }}
       onPress={props.onPress}
       disabled={!props.onPress && !props.menu}
-      className={`${sizing} flex-row items-center gap-3 px-4 ${props.last || props.compact ? "" : "border-b border-border-subtle"} ${props.onPress ? "active:opacity-70" : ""}`}
+      className={`${sizing} flex-row items-center gap-2.5 px-3.5 ${props.last || props.compact ? "" : "border-b border-border-subtle"} ${props.onPress ? "active:opacity-70" : ""}`}
     >
       <SymbolView
         name={props.icon}
@@ -89,7 +89,7 @@ export function PullRequestCardRow(props: {
       {props.children ??
         (props.value ? (
           <Text
-            className={`${props.compact ? "max-w-[38%] text-2xs" : "max-w-[60%] text-xs"} shrink text-right text-foreground-muted`}
+            className={`${props.compact ? "max-w-[38%] text-2xs" : "max-w-[60%] text-xs"} shrink text-right tabular-nums text-foreground-muted`}
             numberOfLines={2}
           >
             {props.value}
@@ -203,14 +203,18 @@ export function PullRequestActionToolbar(props: {
             {showAgentControls ? (
               <Menu
                 title={gt`AI helpers`}
+                accessibilityLabel={agentActionsLabel}
                 actions={agentActions.map((action) => agent.menuAction(action.task))}
                 onPressAction={({ nativeEvent }) => agent.select(nativeEvent.event)}
               >
-                <View pointerEvents="none">
-                  <IconButton
-                    icon="ellipsis.bubble"
-                    accessibilityLabel={agentActionsLabel}
-                    disabled={agent.disabled}
+                <View
+                  accessibilityState={{ disabled: agent.disabled }}
+                  className="size-[48px] items-center justify-center"
+                >
+                  <SymbolView
+                    name="ellipsis.bubble"
+                    size={22}
+                    tintColorClassName={agent.disabled ? "accent-icon-subtle" : "accent-foreground"}
                   />
                 </View>
               </Menu>
