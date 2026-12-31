@@ -39,6 +39,7 @@ import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import * as Atom from "effect/reactivity/Atom";
 import { useState, useSyncExternalStore } from "react";
+import { shallow } from "zustand/vanilla/shallow";
 
 import { appAtomRegistry } from "../rpc/atomRegistry";
 import {
@@ -508,32 +509,32 @@ export function useHasPendingTurns(scope: string, transcribingId: string | undef
   );
 }
 
-export function useInlineOutboxTurn(
-  scope: string,
-  committedIds: ReadonlySet<string>,
-  queuedRuns: ReadonlyArray<{ readonly userMessageId: string }>,
-) {
+export function useInlineOutboxTurns(scope: string, serverIds: ReadonlySet<string>) {
   const head = useSyncExternalStore(webThreadOutbox.subscribe, () =>
     webThreadOutbox
       .getSnapshot()
       .find((entry) => entry.scope === scope && entry.status !== "delivered"),
   );
-  const [previous, setPrevious] = useState<PendingThreadTurn>();
-  const candidate =
-    head ??
-    (previous?.scope === scope && previous.attempted && previous.status === "pending"
-      ? previous
-      : undefined);
-  const inline =
-    candidate &&
-    !candidate.payload.input.bootstrap?.createThread &&
-    !candidate.payload.voice &&
-    candidate.payload.input.dispatchMode === "auto" &&
-    !committedIds.has(candidate.id) &&
-    !queuedRuns.some((run) => run.userMessageId === candidate.id)
-      ? candidate
-      : undefined;
-  if (previous !== inline) setPrevious(inline);
+  const [previous, setPrevious] = useState<ReadonlyArray<PendingThreadTurn>>([]);
+  const inline = previous.filter(
+    (entry) =>
+      entry.scope === scope &&
+      entry.id !== head?.id &&
+      entry.attempted &&
+      entry.status === "pending" &&
+      !serverIds.has(entry.id),
+  );
+  if (
+    head &&
+    !head.payload.input.bootstrap?.createThread &&
+    !head.payload.voice &&
+    head.payload.input.dispatchMode === "auto" &&
+    !serverIds.has(head.id)
+  ) {
+    inline.push(head);
+  }
+  if (shallow(previous, inline)) return previous;
+  setPrevious(inline);
   return inline;
 }
 

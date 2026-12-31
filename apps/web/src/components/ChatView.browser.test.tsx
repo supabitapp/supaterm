@@ -619,6 +619,32 @@ it("a message sends in browsers without Promise.withResolvers, such as Safari be
   await expect.element(editor).not.toHaveTextContent("Hi?");
 });
 
+it("keeps acknowledged messages visible until their timeline rows arrive", async () => {
+  const thread = threadWithHistory("send-before-projection", 1);
+  using _environment = installFakeEnvironment([thread], { acceptCommands: true });
+  await using _app = await openApp(`/${ENVIRONMENT_ID}/${thread.id}`);
+  await expect.element(page.getByText(`Answer 0 for ${thread.id}.`)).toBeVisible();
+  const prompts = ["Check the layout", "Check the spacing too"];
+  for (const [index, prompt] of prompts.entries()) {
+    await userEvent.click(page.getByTestId("composer-editor"));
+    await insertText(prompt);
+    await userEvent.keyboard("{Enter}");
+    await vi.waitFor(() =>
+      expect(
+        dispatchedCommands().filter((command) => command.type === "message.dispatch"),
+      ).toHaveLength(index + 1),
+    );
+    await vi.waitFor(async () =>
+      expect(
+        (await browserThreadOutboxStorage.load()).some(
+          (entry) => entry.payload.input.threadId === thread.id,
+        ),
+      ).toBe(false),
+    );
+  }
+  for (const prompt of prompts) await expect.element(page.getByText(prompt)).toBeVisible();
+});
+
 it("a send leaves a queued message alone that was opened for an edit before it ended", async () => {
   const history = threadWithHistory("send-during-edit", 1);
   const queuedRun = {

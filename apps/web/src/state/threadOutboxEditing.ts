@@ -10,6 +10,7 @@ import {
   collectComposerContextReferences,
 } from "@supaterm/shared/composerContextReferences";
 import * as Schema from "effect/Schema";
+import { shallow } from "zustand/vanilla/shallow";
 import { useEffect, useState, useSyncExternalStore } from "react";
 
 import {
@@ -313,42 +314,45 @@ export function useThreadOutboxEditor(routeKey: string) {
     }, 20_000);
     return () => clearInterval(timer);
   }, [editingId]);
-  const previews = useThreadOutboxAttachments(entry);
+  const previews = useThreadOutboxAttachments(entry ? [entry] : [])[0]?.attachments ?? [];
   const attachments = editing
     ? previews.filter(({ attachment }) => editing.keptAttachmentIds.includes(attachment.id))
     : null;
   return { editor, editing, attachments };
 }
 
-function threadOutboxAttachmentPreviews(entry: PendingThreadTurn | undefined) {
-  return entry
-    ? threadOutboxEditAttachments(entry).map((item) => ({
-        attachment: item.attachment,
-        url:
-          item.bytes &&
-          (item.attachment.type === "image" ||
-            (isFileAttachment(item.attachment) && isVideoAttachment(item.attachment)))
-            ? URL.createObjectURL(item.bytes)
-            : item.url,
-      }))
-    : [];
+function threadOutboxAttachmentPreviews(entry: PendingThreadTurn) {
+  return {
+    entry,
+    attachments: threadOutboxEditAttachments(entry).map((item) => ({
+      attachment: item.attachment,
+      url:
+        item.bytes &&
+        (item.attachment.type === "image" ||
+          (isFileAttachment(item.attachment) && isVideoAttachment(item.attachment)))
+          ? URL.createObjectURL(item.bytes)
+          : item.url,
+    })),
+  };
 }
 
-export function useThreadOutboxAttachments(entry: PendingThreadTurn | undefined) {
-  // The effect revokes each preview set's object URLs, so a set is rebuilt only for a new entry.
+export function useThreadOutboxAttachments(entries: ReadonlyArray<PendingThreadTurn>) {
   const [current, setCurrent] = useState(() => ({
-    entry,
-    previews: threadOutboxAttachmentPreviews(entry),
+    entries,
+    previews: entries.map(threadOutboxAttachmentPreviews),
   }));
   let previews = current.previews;
-  if (current.entry !== entry) {
-    previews = threadOutboxAttachmentPreviews(entry);
-    setCurrent({ entry, previews });
+  if (!shallow(current.entries, entries)) {
+    previews = entries.map(threadOutboxAttachmentPreviews);
+    setCurrent({ entries, previews });
   }
   // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- revokes the replaced or unmounted preview set's blob object URLs
   useEffect(
     () => () => {
-      for (const item of previews) if (item.url?.startsWith("blob:")) URL.revokeObjectURL(item.url);
+      for (const { attachments } of previews) {
+        for (const item of attachments)
+          if (item.url?.startsWith("blob:")) URL.revokeObjectURL(item.url);
+      }
     },
     [previews],
   );
