@@ -1,6 +1,6 @@
 ---
 import { ArrowRight, ArrowUpRight, EyeOff, iconSvgElements, Smartphone } from "@supaterm/icons/nodes";
-// Regenerate with `vp run screenshots:marketing` (scene: scripts/marketing-hero.scene.ts).
+// `vp run screenshots:marketing --keep` captures desktop. Pair iOS with the retained server and capture the same React thread.
 import desktopScreenshot from "../assets/app-desktop.webp";
 import mobileScreenshot from "../assets/app-mobile.webp";
 import ConnectionDiagram from "../components/ConnectionDiagram.astro";
@@ -121,7 +121,7 @@ const description = "An open-source agentic development environment for desktop,
         <img
           class="hero-phone"
           src={mobileScreenshot.src}
-          alt="Supaterm on mobile showing an agent explaining why a paired machine is offline"
+          alt="Supaterm on mobile showing the same React thread and how the dialog fix was tested"
           width={mobileScreenshot.width}
           height={mobileScreenshot.height}
           decoding="async"
