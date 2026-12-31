@@ -51,6 +51,8 @@ type VisibleToastLayoutItem<TToast extends object> = {
 export function buildVisibleToastLayout<TToast extends object>(
   visibleToasts: readonly (TToast & ToastWithLayoutProps)[],
 ): {
+  liveCount: number;
+  totalHeight: number;
   frontmostHeight: number;
   items: VisibleToastLayoutItem<TToast & ToastWithLayoutProps>[];
 } {
@@ -91,6 +93,8 @@ export function buildVisibleToastLayout<TToast extends object>(
   const frontmostLiveToast = visibleToasts.find((toast) => toast.transitionStatus !== "ending");
 
   return {
+    liveCount: liveIndex,
+    totalHeight: liveOffsetY,
     frontmostHeight: normalizeToastHeight(frontmostLiveToast?.height),
     items,
   };
