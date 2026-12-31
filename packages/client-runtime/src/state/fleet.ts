@@ -1,6 +1,7 @@
 import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
 import type { FleetView } from "@supaterm/contracts/fleet";
 import { WS_METHODS } from "@supaterm/contracts/rpc";
+import { decodeFleetSecret, fleetMemberKey } from "@supaterm/shared/fleet";
 import * as Effect from "effect/Effect";
 import type * as HttpClient from "effect/http/HttpClient";
 import type * as Atom from "effect/reactivity/Atom";
@@ -95,12 +96,17 @@ export function createFleetAtoms<R, E>(
         readonly others: ReadonlyArray<EnvironmentId>;
       }) => migrateToFleet(input.base, input.others),
     }),
-    deviceIdentity: createRuntimeCommand(runtime, {
-      label: "fleet:device-identity",
+    /** This device's member key, or null when it is not a Fleet device itself. */
+    deviceKey: createRuntimeCommand(runtime, {
+      label: "fleet:device-key",
       execute: () =>
         FleetDeviceStore.pipe(
           Effect.flatMap((store) => store.get),
-          Effect.map((identity) => identity._tag === "Some"),
+          Effect.map((identity) =>
+            identity._tag === "Some"
+              ? fleetMemberKey(decodeFleetSecret(identity.value.secret))
+              : null,
+          ),
         ),
     }),
   };

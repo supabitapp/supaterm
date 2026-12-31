@@ -343,3 +343,108 @@ export const migrateToFleet = Effect.fn("clientRuntime.fleet.migrate")(function*
   }
   return joined;
 });
+
+export interface FleetCandidate {
+  readonly environmentId: EnvironmentId;
+  /** The computer this app runs on, as the desktop app's own server is. */
+  readonly local: boolean;
+  /** Whether this client holds full access there, which every Fleet change needs. */
+  readonly fullAccess: boolean;
+  readonly supportsFleet: boolean;
+  readonly view: FleetView | undefined;
+}
+
+/** Which computer's Fleet a client shows and changes: one already in a Fleet, this one first. */
+export const fleetBaseEnvironment = (candidates: ReadonlyArray<FleetCandidate>) => {
+  const usable = candidates.filter((candidate) => candidate.fullAccess && candidate.supportsFleet);
+  const byLocal = [...usable].sort((left, right) => Number(right.local) - Number(left.local));
+  return (
+    (byLocal.find((candidate) => candidate.view?.self != null) ?? byLocal[0])?.environmentId ?? null
+  );
+};
+
+/** The computers a client can enroll when Fleet is turned on: full access, and in no Fleet yet. */
+export const fleetEnrollable = (candidates: ReadonlyArray<FleetCandidate>, base: EnvironmentId) =>
+  candidates.flatMap((candidate) =>
+    candidate.environmentId !== base &&
+    candidate.fullAccess &&
+    candidate.supportsFleet &&
+    candidate.view !== undefined &&
+    candidate.view.self === null
+      ? [candidate.environmentId]
+      : [],
+  );
+
+export type FleetMemberStatus = "this-computer" | "this-device" | "online" | "offline" | "opening";
+
+export interface FleetMemberRow {
+  readonly key: FleetComputer["key"];
+  readonly label: string;
+  readonly kind: "computer" | "device";
+  readonly status: FleetMemberStatus | null;
+  readonly environmentId: EnvironmentId | null;
+}
+
+/**
+ * The Fleet as rows: this computer first, then the other computers, then devices. A computer is
+ * online when this client is connected to it, and opening while it has no saved connection yet.
+ */
+export const fleetMemberRows = (
+  view: FleetView,
+  connection: (environmentId: EnvironmentId) => "connected" | "saved" | null,
+  deviceKey: FleetComputer["key"] | null,
+): ReadonlyArray<FleetMemberRow> => {
+  const rows = (view.state?.members ?? []).map(({ member }): FleetMemberRow => {
+    if (member.kind === "device") {
+      return {
+        key: member.key,
+        label: member.label,
+        kind: "device",
+        status: member.key === deviceKey ? "this-device" : null,
+        environmentId: null,
+      };
+    }
+    const reached = connection(member.environmentId);
+    return {
+      key: member.key,
+      label: member.label,
+      kind: "computer",
+      status:
+        member.key === view.self
+          ? "this-computer"
+          : reached === "connected"
+            ? "online"
+            : reached === "saved"
+              ? "offline"
+              : "opening",
+      environmentId: member.environmentId,
+    };
+  });
+  const rank = (row: FleetMemberRow) =>
+    row.status === "this-computer" || row.status === "this-device"
+      ? 0
+      : row.kind === "computer"
+        ? 1
+        : 2;
+  return rows.sort(
+    (left, right) => rank(left) - rank(right) || left.label.localeCompare(right.label),
+  );
+};
+
+/** Removals some computer has not confirmed yet, with the names of those computers. */
+export const fleetPendingRemovals = (view: FleetView) => {
+  const labels = new Map(
+    (view.state?.members ?? []).map(({ member }) => [member.key, member.label] as const),
+  );
+  return (view.state?.removals ?? []).flatMap((removal) =>
+    removal.waitingFor.length === 0
+      ? []
+      : [
+          {
+            key: removal.key,
+            label: removal.label,
+            waitingFor: removal.waitingFor.map((key) => labels.get(key) ?? key.slice(0, 8)),
+          },
+        ],
+  );
+};
