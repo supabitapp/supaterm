@@ -652,9 +652,7 @@ export function EnvironmentProviderSettings({
     // The confirm and the save may outlast the page they were started from.
     if (kind === "remove" && readOpenInstance() === instanceId) onOpenInstance(null);
     const agentId =
-      row.isDefault || row.explicitInstance === undefined
-        ? null
-        : removedInstanceManagedAgent(row.explicitInstance);
+      row.explicitInstance === undefined ? null : removedInstanceManagedAgent(row.explicitInstance);
     if (agentId === null) return;
 
     // The server decides from its latest settings whether this was the last

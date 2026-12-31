@@ -159,7 +159,7 @@ export function useProviderInstanceEditor(
         return false;
       }
       const agentId =
-        row.isDefault || row.explicitInstance === undefined
+        row.explicitInstance === undefined
           ? null
           : removedInstanceManagedAgent(row.explicitInstance);
       if (agentId === null) return true;

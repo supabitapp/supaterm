@@ -284,7 +284,6 @@ export const canManageProviderAccount = (
 
 const CURSOR_DRIVER = ProviderDriverKind.make("cursor");
 const ACP_REGISTRY_DRIVER = ProviderDriverKind.make("acpRegistry");
-const ALWAYS_LISTED_DRIVERS: ReadonlySet<string> = new Set(["codex", "claudeAgent"]);
 
 export interface ProviderInstanceRow {
   readonly instanceId: ProviderInstanceId;
@@ -296,7 +295,8 @@ export interface ProviderInstanceRow {
 
 /** A driver whose default slot stays in the list even with no saved settings. */
 const keepsDefaultRow = (driver: ProviderDriverKind): boolean =>
-  ALWAYS_LISTED_DRIVERS.has(driver) || resolveProviderInstanceEnabled({ driver });
+  providerClients.get(driver)?.hasDefaultInstance !== false &&
+  resolveProviderInstanceEnabled({ driver });
 
 /**
  * What clearing a provider's saved settings does to its row: "reset" keeps the row, "remove" drops

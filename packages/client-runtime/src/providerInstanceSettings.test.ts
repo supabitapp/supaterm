@@ -56,7 +56,7 @@ describe("buildProviderInstanceOverridePatch", () => {
 
 describe("provider removal", () => {
   it("offers to remove exactly the providers that leave the list once their settings are gone", () => {
-    const drivers = ["codex", "claudeAgent", "cursor", "grok"];
+    const drivers = ["codex", "claudeAgent", "cursor", "grok", "acpRegistry"];
     const providers = drivers.map((id) => ({ instanceId: ProviderInstanceId.make(id) }));
     const saved = Object.fromEntries(
       [...drivers, "codex_work"].map((id) => [
@@ -75,6 +75,7 @@ describe("provider removal", () => {
       claudeAgent: "reset",
       cursor: "remove",
       grok: "remove",
+      acpRegistry: "remove",
     });
     expect(left.map((row) => String(row.instanceId)).sort()).toEqual(["claudeAgent", "codex"]);
     expect(left.map(providerInstanceRemovalKind)).toEqual([null, null]);

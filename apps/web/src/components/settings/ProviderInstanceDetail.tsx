@@ -1,4 +1,5 @@
 import { managedInstanceLocks } from "@supaterm/client-runtime/managed-policy";
+import { deriveProviderSettingsFields } from "@supaterm/client-runtime/provider-settings-form";
 import { usageAccessReadsSentence } from "@supaterm/client-runtime/state/usage-access";
 import {
   readInstanceCustomModels,
@@ -340,6 +341,11 @@ export function ProviderInstanceDetail({
         />
       ) : undefined,
   });
+  const hasSignInFields =
+    driverOption !== undefined &&
+    deriveProviderSettingsFields(driverOption, instance.config ?? {}, m).some(
+      (field) => field.signIn,
+    );
   const inertWhenReadOnly = {
     inert: readOnly,
     "aria-disabled": readOnly || undefined,
@@ -584,12 +590,12 @@ export function ProviderInstanceDetail({
       <SettingsSection
         title={gt`Account`}
         hideTitle
-        className="has-[>[data-slot=settings-group]:empty]:hidden [&>[data-slot=settings-group]>:empty:first-child+*]:border-t-0"
+        className="has-[>[data-slot=settings-group]:empty]:hidden"
       >
         {accountRows}
         {codexCliSwitch.switchBack}
-        {driverOption ? (
-          <div {...inertWhenReadOnly} className={cn("empty:hidden", inertWhenReadOnly.className)}>
+        {driverOption && hasSignInFields ? (
+          <div {...inertWhenReadOnly}>
             <ProviderSettingsForm
               definition={driverOption}
               part="signIn"
@@ -760,33 +766,28 @@ export function ProviderInstanceDetail({
       ) : null}
 
       {!readOnly && onRemove ? (
-        <SettingsSection
+        <SettingsRow
           title={onRemove.kind === "remove" ? gt`Remove provider` : gt`Reset to defaults`}
-          hideTitle
-        >
-          <SettingsRow
-            title={onRemove.kind === "remove" ? gt`Remove provider` : gt`Reset to defaults`}
-            description={
-              onRemove.kind === "remove"
-                ? gt`Clears its saved settings and takes it off this list.`
-                : gt`Clears its saved settings. The provider stays in this list.`
-            }
-            control={
-              <ManagedControl reason={removalDenial}>
-                <Button
-                  size="sm"
-                  variant="destructive-outline"
-                  disabled={removalDenial !== undefined}
-                  onClick={onRemove.run}
-                >
-                  {onRemove.kind === "remove"
-                    ? gt`Remove`
-                    : gt({ context: "verb, restore the default settings" })`Reset`}
-                </Button>
-              </ManagedControl>
-            }
-          />
-        </SettingsSection>
+          description={
+            onRemove.kind === "remove"
+              ? gt`Clears its saved settings and takes it off this list.`
+              : gt`Clears its saved settings. The provider stays in this list.`
+          }
+          control={
+            <ManagedControl reason={removalDenial}>
+              <Button
+                size="sm"
+                variant="destructive-outline"
+                disabled={removalDenial !== undefined}
+                onClick={onRemove.run}
+              >
+                {onRemove.kind === "remove"
+                  ? gt`Remove`
+                  : gt({ context: "verb, restore the default settings" })`Reset`}
+              </Button>
+            </ManagedControl>
+          }
+        />
       ) : null}
     </SettingsGroup>
   );
