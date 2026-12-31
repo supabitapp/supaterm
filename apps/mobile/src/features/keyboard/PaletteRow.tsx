@@ -155,12 +155,7 @@ export function PaletteRow(props: {
               />
             )}
             {props.item.machine ? (
-              <View
-                className={cn(
-                  "absolute start-3 -bottom-1.5 size-3.5 items-center justify-center rounded-full",
-                  props.selected ? "bg-thread-selected" : "bg-sheet-solid",
-                )}
-              >
+              <View className="absolute start-3 -bottom-1.5 size-3.5 items-center justify-center rounded-full bg-thread-selected">
                 <EnvironmentMachineSymbol
                   kind={props.item.machine}
                   size={10}
