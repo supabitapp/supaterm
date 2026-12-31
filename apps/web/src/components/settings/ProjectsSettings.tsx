@@ -2,6 +2,7 @@ import { AuthOrchestrationOperateScope } from "@supaterm/contracts/auth";
 import { EnvironmentId } from "@supaterm/contracts/baseSchemas";
 import { Link } from "@tanstack/react-router";
 import { T, useGT } from "gt-react";
+import { useState } from "react";
 import {
   ChevronRightIcon,
   DownloadIcon,
@@ -16,6 +17,7 @@ import { useRemoveProjectMembers } from "../../hooks/useRemoveProjectMembers";
 import { useEnvironmentsWithScope } from "../../state/session";
 import { PageEmptyState } from "../PageEmptyState";
 import { Button } from "../ui/button";
+import { SearchField } from "../ui/search-field";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { ProjectActionsSettings } from "./ProjectActionsSettings";
 import { ProjectSettingsPanel } from "./ProjectSettingsPanel";
@@ -26,6 +28,7 @@ import { SettingsPageContainer, SettingsSection } from "./settingsLayout";
 import {
   ALL_ENVIRONMENTS_VALUE,
   projectScopeMenuGroups,
+  SCOPE_SEARCH_THRESHOLD,
   selectEnvironmentAxis,
 } from "./settingsScopeAxis";
 import { textDirection } from "~/textDirection";
@@ -110,44 +113,53 @@ export function ProjectsSettings() {
 function ProjectList() {
   const gt = useGT();
   const { search, groups } = useSettingsScope();
+  const [query, setQuery] = useState("");
+  const searchable =
+    query !== "" || projectScopeMenuGroups(groups, search).length > SCOPE_SEARCH_THRESHOLD;
   const removeProjectMembers = useRemoveProjectMembers();
   const editableIds = useEnvironmentsWithScope(
     groups.flatMap((group) => group.memberProjects),
     AuthOrchestrationOperateScope,
   );
   return (
-    <SettingsScopeNotice
-      inline
-      target="project"
-      renderProjectAction={(group) => {
-        const members = group.memberProjects.filter(
-          (member) => search.machine === undefined || member.environmentId === search.machine,
-        );
-        if (!members.every((member) => editableIds.has(member.environmentId))) return null;
-        const scopedGroup = scopeProjectSettingsGroup(group, members);
-        return (
-          <SharedTooltipTrigger
-            render={
-              <Button
-                size="icon-xs"
-                variant="ghost-destructive"
-                aria-label={gt`Remove ${{ name: scopedGroup.displayName }}`}
-                onClick={() =>
-                  void removeProjectMembers(members, scopedGroup, group.memberProjects)
-                }
-              />
-            }
-            label={
-              members.length < group.memberProjects.length
-                ? gt`Remove checkout`
-                : gt`Remove project`
-            }
-          >
-            <Trash2Icon />
-          </SharedTooltipTrigger>
-        );
-      }}
-    />
+    <div className="space-y-2">
+      {searchable ? (
+        <SearchField label={gt`Search projects`} value={query} onValueChange={setQuery} />
+      ) : null}
+      <SettingsScopeNotice
+        inline
+        target="project"
+        query={query}
+        renderProjectAction={(group) => {
+          const members = group.memberProjects.filter(
+            (member) => search.machine === undefined || member.environmentId === search.machine,
+          );
+          if (!members.every((member) => editableIds.has(member.environmentId))) return null;
+          const scopedGroup = scopeProjectSettingsGroup(group, members);
+          return (
+            <SharedTooltipTrigger
+              render={
+                <Button
+                  size="icon-xs"
+                  variant="ghost-destructive"
+                  aria-label={gt`Remove ${{ name: scopedGroup.displayName }}`}
+                  onClick={() =>
+                    void removeProjectMembers(members, scopedGroup, group.memberProjects)
+                  }
+                />
+              }
+              label={
+                members.length < group.memberProjects.length
+                  ? gt`Remove checkout`
+                  : gt`Remove project`
+              }
+            >
+              <Trash2Icon />
+            </SharedTooltipTrigger>
+          );
+        }}
+      />
+    </div>
   );
 }
 

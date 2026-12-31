@@ -1,7 +1,8 @@
 import { textDirection } from "~/textDirection";
 import { useAtomValue } from "@effect/atom-react";
 import { resolveEnvironmentMachineKind } from "@supaterm/contracts/server";
-import { fileBasename, foldSearchText } from "@supaterm/shared/path";
+import { fileBasename } from "@supaterm/shared/path";
+import { rankByName } from "@supaterm/shared/searchRanking";
 import { CheckIcon, ChevronDownIcon, FolderIcon, LayersIcon } from "@supaterm/icons";
 import { Fragment, useState, type ReactNode } from "react";
 import { T, useGT } from "gt-react";
@@ -49,6 +50,7 @@ import {
   environmentAxisValue,
   projectAxisValue,
   projectScopeMenuGroups,
+  SCOPE_SEARCH_THRESHOLD,
   selectCheckoutAxis,
   selectEnvironmentAxis,
   selectProjectAxis,
@@ -207,7 +209,7 @@ function ScopeMenu({
   const pinShortcutLabel = hasPopupContent
     ? shortcutLabelForCommand(keybindings, "thread.pin")
     : null;
-  const useCombobox = optionValues.length > 6;
+  const useCombobox = optionValues.length > SCOPE_SEARCH_THRESHOLD;
   const Trigger = useCombobox ? ComboboxTrigger : MenuTrigger;
   const trigger = (
     <Trigger
@@ -244,19 +246,16 @@ function ScopeMenu({
     const breakOptionIndex = hasPopupContent ? findPinnedSectionBreakIndex(orderedOptions) : -1;
     const pinnedBreakChoiceIndex =
       breakOptionIndex <= 0 ? -1 : allOption ? breakOptionIndex + 1 : breakOptionIndex;
-    const needle = hasPopupContent ? foldSearchText(query.trim()) : "";
+    const needle = hasPopupContent ? query.trim() : "";
     const filteredValues =
       needle.length === 0
         ? choiceValues
-        : choiceValues.filter((choiceValue) => {
-            const option = optionByValue.get(choiceValue);
-            return (
-              option !== undefined &&
-              foldSearchText(`${option.label} ${option.secondary ?? ""} ${option.value}`).includes(
-                needle,
-              )
-            );
-          });
+        : rankByName(
+            choices,
+            needle,
+            (option) => option.label,
+            (option) => `${option.secondary ?? ""} ${option.value}`,
+          ).map(getScopeOptionValue);
     const selectedValue = choiceValues.includes(value) ? value : null;
     const initialSelectedIndex =
       hasPopupContent && selectedValue !== null ? choiceValues.indexOf(selectedValue) : -1;

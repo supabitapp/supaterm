@@ -9,7 +9,8 @@ import type { EnvironmentProject } from "@supaterm/client-runtime/state/shell";
 import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
 import { repositoryGroupingKeyOf } from "@supaterm/contracts/environment";
 import type { ServerConfig } from "@supaterm/contracts/server";
-import { fileBasename, foldLatinDiacritics } from "@supaterm/shared/path";
+import { fileBasename } from "@supaterm/shared/path";
+import { rankByName } from "@supaterm/shared/searchRanking";
 
 import { scopedProjectKey } from "../../lib/scopedEntities";
 import { findHomeProjectScope, type HomeProjectScope } from "../home/homeThreadList";
@@ -76,19 +77,12 @@ export function filterProjectScopes(
   scopes: ReadonlyArray<HomeProjectScope>,
   searchText: string,
 ): ReadonlyArray<HomeProjectScope> {
-  const fold = (text: string) =>
-    foldLatinDiacritics(text)
-      .toLowerCase()
-      .replace(/[\u2018\u2019]/g, "'");
-  const query = fold(searchText.trim());
-  if (!query) return scopes;
-  return scopes.filter(
+  return rankByName(
+    scopes,
+    searchText,
+    (scope) => scope.title,
     (scope) =>
-      fold(scope.title).includes(query) ||
-      scope.projects.some(
-        (project) =>
-          fold(project.title).includes(query) || fold(project.workspaceRoot).includes(query),
-      ),
+      scope.projects.map((project) => `${project.title} ${project.workspaceRoot}`).join(" "),
   );
 }
 

@@ -1,15 +1,14 @@
 import type { DeviceHostSummary, DeviceSummary } from "@supaterm/contracts/device";
-import { PlayIcon, PowerIcon, SearchIcon, SmartphoneIcon, TabletIcon } from "@supaterm/icons";
+import { PlayIcon, PowerIcon, SmartphoneIcon, TabletIcon } from "@supaterm/icons";
 import { T, useGT } from "gt-react";
 import { type ReactNode, useState } from "react";
 
 import { Button } from "~/components/ui/button";
 import { DiscoveryList } from "~/components/ui/discovery-list";
-import { InputGroup, InputGroupAddon, InputGroupInput } from "~/components/ui/input-group";
+import { SearchField } from "~/components/ui/search-field";
 import { RefreshIcon } from "~/components/ui/refresh-icon";
 import { Spinner } from "~/components/ui/spinner";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "~/components/ui/tooltip";
-import { isImeComposing } from "~/lib/imeComposition";
 import { platformName } from "./DeviceSetup";
 
 export const deviceKey = (device: Pick<DeviceSummary, "hostId" | "id">) =>
@@ -49,25 +48,12 @@ export function DeviceList(props: {
     <div className="flex size-full min-h-0 flex-col text-sm">
       <div className="scrollbar-gutter-both shrink-0 overflow-hidden px-5 pt-5 pb-3">
         <div className="mx-auto flex w-full max-w-xl items-center gap-2">
-          <InputGroup>
-            <InputGroupAddon>
-              <SearchIcon aria-hidden />
-            </InputGroupAddon>
-            <InputGroupInput
-              type="search"
-              size="sm"
-              value={query}
-              aria-label={gt`Search devices`}
-              placeholder={gt`Search devices`}
-              onChange={(event) => props.onQueryChange(event.currentTarget.value)}
-              onKeyDown={(event) => {
-                if (isImeComposing(event) || event.key !== "Escape" || query === "") return;
-                event.preventDefault();
-                event.stopPropagation();
-                props.onQueryChange("");
-              }}
-            />
-          </InputGroup>
+          <SearchField
+            label={gt`Search devices`}
+            size="sm"
+            value={query}
+            onValueChange={props.onQueryChange}
+          />
           <Tooltip>
             <TooltipTrigger
               render={

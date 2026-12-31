@@ -2,6 +2,7 @@ import { connectionAddressLabel } from "@supaterm/client-runtime/connection";
 import { ScreenScrollView as ScrollView } from "../../components/ui/ScreenScrollView";
 import { AppText as Text } from "../../components/ui/AppText";
 import { Button } from "../../components/ui/Button";
+import { useSearchListBottomInset } from "../../components/ui/useBarInset";
 import { ProjectFavicon } from "../../components/ProjectFavicon";
 import * as Dialog from "../../components/ui/Dialog";
 import { AuthOrchestrationOperateScope } from "@supaterm/contracts/auth";
@@ -18,6 +19,7 @@ import {
   type EnvironmentProject,
   shellSnapshotSequence,
 } from "@supaterm/client-runtime/state/shell";
+import { rankByName } from "@supaterm/shared/searchRanking";
 import { useNavigation } from "@react-navigation/native";
 import { useRef, useState } from "react";
 import { View } from "react-native";
@@ -99,28 +101,52 @@ export function SettingsProjectOverviewRouteScreen() {
       .map((entry) => entry.project)
       .filter((project) => selectedEnvironmentIds.has(project.environmentId)) ?? [];
 
+  const [query, setQuery] = useState("");
+  const search =
+    selectedProjectKey === null && selectableProjectGroups.length > 0
+      ? { value: query, onChangeText: setQuery, placeholder: gt`Search projects` }
+      : undefined;
+  // The native search bar comes back empty after it was hidden.
+  if (search === undefined && query !== "") setQuery("");
+  const searchListBottomInset = useSearchListBottomInset(search);
+  const matchingProjectGroups = rankByName(
+    selectableProjectGroups,
+    query,
+    (entry) => entry.label,
+    (entry) =>
+      entry.members.map(({ project }) => `${project.title} ${project.workspaceRoot}`).join(" "),
+  );
+
   return (
-    <SettingsScreen title={gt`Projects`} menus={[environmentMenu]}>
+    <SettingsScreen title={gt`Projects`} menus={[environmentMenu]} search={search ?? null}>
       <ScrollView
         key={selectedProjectKey}
         contentInsetAdjustmentBehavior="automatic"
+        keyboardDismissMode={search ? "on-drag" : "none"}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
         className="flex-1"
         contentContainerClassName="gap-6 px-5 pt-4"
-        contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, 18) + 18 }}
+        contentContainerStyle={{
+          paddingBottom: search ? searchListBottomInset : Math.max(insets.bottom, 18) + 18,
+        }}
       >
         {selectedProjectKey === null ? (
-          selectableProjectGroups.length ? (
+          matchingProjectGroups.length ? (
             <SettingsSection title={gt`Choose a project`} separated>
-              {selectableProjectGroups.map(({ key, label, archived }) => (
+              {matchingProjectGroups.map(({ key, label, archived, representative }) => (
                 <ListRow
                   key={key}
                   label={archived ? gt`${{ project: label }} · Archived` : label}
+                  description={representative.workspaceRoot}
+                  descriptionLines={1}
+                  descriptionEllipsizeMode="head"
                   onPress={() => selectProject(key)}
                 />
               ))}
             </SettingsSection>
+          ) : search ? (
+            <SettingsNote live>{gt`No matches found.`}</SettingsNote>
           ) : (
             <View className="gap-3">
               <SettingsNote>{gt`No projects available`}</SettingsNote>

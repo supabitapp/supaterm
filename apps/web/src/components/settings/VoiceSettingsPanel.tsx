@@ -53,7 +53,6 @@ import {
   MicIcon,
   PlusIcon,
   RefreshCwIcon,
-  SearchIcon,
   StarIcon,
   Trash2Icon,
   UnlinkIcon,
@@ -117,7 +116,7 @@ import {
 import { Button } from "../ui/button";
 import { Skeleton } from "../ui/skeleton";
 import { Input } from "../ui/input";
-import { InputGroup, InputGroupAddon, InputGroupInput } from "../ui/input-group";
+import { SearchField } from "../ui/search-field";
 import {
   Menu,
   MenuCheckboxItem,
@@ -1087,30 +1086,13 @@ function SpeechModelBrowser(props: {
       className="@container/voice-models"
     >
       <div className="mt-3 flex min-w-0 gap-2">
-        <InputGroup className="min-w-0 flex-1 **:[input]:h-9 sm:**:[input]:h-8">
-          <InputGroupAddon>
-            <SearchIcon aria-hidden />
-          </InputGroupAddon>
-          {/* Native search inputs clear on Escape even during IME composition. */}
-          <InputGroupInput
-            type="text"
-            role="searchbox"
-            aria-label={gt`Search transcription models`}
-            placeholder={gt`Search models`}
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            onKeyDown={(event) => {
-              if (event.key !== "Escape" || event.defaultPrevented) return;
-              if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
-              const composing = event.nativeEvent.isComposing || event.keyCode === 229;
-              if (!composing && !search && !event.repeat) return;
-              event.stopPropagation();
-              if (composing) return;
-              event.preventDefault();
-              setSearch("");
-            }}
-          />
-        </InputGroup>
+        <SearchField
+          className="min-w-0 flex-1 **:[input]:h-9 sm:**:[input]:h-8"
+          label={gt`Search transcription models`}
+          placeholder={gt`Search models`}
+          value={search}
+          onValueChange={setSearch}
+        />
         <MenuPrimitive.FilterProvider filter={null}>
           <Menu onOpenChange={(open) => (open ? undefined : setLanguageSearch(""))}>
             <MenuTrigger

@@ -2,6 +2,7 @@ import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
 import { resolveEnvironmentMachineKind } from "@supaterm/contracts/server";
 import { useNavigate } from "@tanstack/react-router";
 import { ChevronRightIcon, LayersIcon } from "@supaterm/icons";
+import { rankByName } from "@supaterm/shared/searchRanking";
 import type { ReactNode } from "react";
 
 import { cn } from "../../lib/utils";
@@ -42,6 +43,7 @@ export function SettingsScopeNotice({
   targetId,
   eligibleEnvironmentIds,
   renderProjectAction,
+  query = "",
   inline = false,
 }: {
   children?: string;
@@ -51,6 +53,7 @@ export function SettingsScopeNotice({
   eligibleEnvironmentIds?: readonly EnvironmentId[];
   /** A project row's own control, shown on hover, on focus and always on touch. Phones leave it out. */
   renderProjectAction?: (group: SidebarProjectSnapshot) => ReactNode;
+  query?: string;
 }) {
   const gt = useGT();
   const { selectScope, search, groups } = useSettingsScope();
@@ -139,7 +142,20 @@ export function SettingsScopeNotice({
                 search: {},
               },
             ];
-    return choices.map((choice) => {
+    const matches = rankByName(
+      choices,
+      query,
+      (choice) => choice.label,
+      (choice) => choice.secondary ?? "",
+    );
+    if (matches.length === 0 && query.trim() !== "") {
+      return (
+        <p role="status" className={cn(ITEM_ROW_CLASSNAME, "text-sm text-muted-foreground")}>
+          {gt`No matches found.`}
+        </p>
+      );
+    }
+    return matches.map((choice) => {
       const key = JSON.stringify(choice.search);
       const row = (
         <button

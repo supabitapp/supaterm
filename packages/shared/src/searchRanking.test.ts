@@ -91,4 +91,22 @@ describe("rankByName", () => {
   it("finds a name typed without its special letters", () => {
     expect(rankByName(["Release", "Straße"], "strasse", (name) => name)).toEqual(["Straße"]);
   });
+
+  it("finds items by their details after every name match", () => {
+    const projects = [
+      { name: "website", details: "mini /code/acme/website" },
+      { name: "website", details: "laptop /code/acme/website" },
+      { name: "acme/tools", details: "/code/acme/tools" },
+    ];
+    const search = (query: string) =>
+      rankByName(
+        projects,
+        query,
+        (project) => project.name,
+        (project) => project.details,
+      );
+    expect(search("acme")).toEqual([projects[2], projects[0], projects[1]]);
+    expect(search("website laptop")).toEqual([projects[1]]);
+    expect(search("missing")).toEqual([]);
+  });
 });

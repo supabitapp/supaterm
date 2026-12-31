@@ -196,15 +196,18 @@ export function scoreQueryMatch(input: {
 
 /**
  * Items whose name fits the query, best first; ties keep their order. Letters in order are enough
- * and spaces stand for any separator, so "bb2" and "build 02" both find "build-box-02".
+ * and spaces stand for any separator, so "bb2" and "build 02" both find "build-box-02". Items whose
+ * words are only complete with their details, such as a path or machine, follow every name match.
  */
 export function rankByName<T>(
   items: ReadonlyArray<T>,
   query: string,
   nameOf: (item: T) => string,
+  detailsOf?: (item: T) => string,
 ): ReadonlyArray<T> {
   const typed = normalizeSearchText(query);
   if (typed === "") return items;
+  const words = typed.split(" ");
   const letters = typed.replaceAll(" ", "");
   return items
     .flatMap((item) => {
@@ -221,7 +224,12 @@ export function rankByName<T>(
       });
       const fuzzy = direct === null ? scoreSubsequenceMatch(value, letters) : null;
       const score = direct ?? (fuzzy === null ? null : 1_000 + fuzzy);
-      return score === null ? [] : [{ item, score }];
+      if (score !== null) return [{ item, score }];
+      if (detailsOf === undefined) return [];
+      const text = `${value} ${normalizeSearchText(detailsOf(item))}`;
+      return words.every((word) => text.includes(word))
+        ? [{ item, score: Number.MAX_SAFE_INTEGER }]
+        : [];
     })
     .sort((left, right) => left.score - right.score)
     .map(({ item }) => item);

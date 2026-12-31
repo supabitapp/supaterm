@@ -15,15 +15,12 @@ import {
   LayersIcon,
   LayoutGridIcon,
   MenuIcon,
-  SearchIcon,
-  XIcon,
 } from "@supaterm/icons";
 import { htmlRenderFileName } from "@supaterm/shared/htmlRender";
 import { useGT } from "gt-react";
 import { useLayoutEffect, useRef, useState } from "react";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
-import { Button } from "../ui/button";
-import { InputGroup, InputGroupAddon, InputGroupInput } from "../ui/input-group";
+import { SearchField } from "../ui/search-field";
 import { Toggle, ToggleGroup } from "../ui/toggle-group";
 import { useTheme } from "../../hooks/useTheme";
 import { PierreEntryIcon } from "./PierreEntryIcon";
@@ -244,49 +241,20 @@ export function ThreadArtifactGallery({ threadRef }: { threadRef: ScopedThreadRe
   const { resolvedTheme } = useTheme();
   const [view, setView] = useState<GalleryView>("grid");
   const [search, setSearch] = useState("");
-  const input = useRef<HTMLInputElement>(null);
   const results = filterArtifactGroups(groups, search);
   if (!groups.length && !errors.length)
     return <div className="m-auto p-6 text-sm text-muted-foreground">{gt`No artifacts yet`}</div>;
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="flex items-center gap-3 px-4 py-3">
-        <InputGroup variant="subtle" className="h-8 min-w-0 max-w-sm flex-1">
-          <InputGroupAddon>
-            <SearchIcon aria-hidden className="size-3.5" />
-          </InputGroupAddon>
-          <InputGroupInput
-            ref={input}
-            role="searchbox"
-            size="sm"
-            placeholder={gt`Search artifacts`}
-            aria-label={gt`Search artifacts`}
-            spellCheck={false}
-            value={search}
-            onChange={(event) => setSearch(event.target.value)}
-            onKeyDown={(event) => {
-              if (event.key !== "Escape" || !search || event.nativeEvent.isComposing) return;
-              event.preventDefault();
-              event.stopPropagation();
-              setSearch("");
-            }}
-          />
-          {search && (
-            <InputGroupAddon align="inline-end">
-              <Button
-                size="icon-xs"
-                variant="ghost"
-                aria-label={gt`Clear search`}
-                onClick={() => {
-                  setSearch("");
-                  input.current?.focus();
-                }}
-              >
-                <XIcon />
-              </Button>
-            </InputGroupAddon>
-          )}
-        </InputGroup>
+        <SearchField
+          variant="subtle"
+          className="h-8 min-w-0 max-w-sm flex-1"
+          size="sm"
+          label={gt`Search artifacts`}
+          value={search}
+          onValueChange={setSearch}
+        />
         <div className="ms-auto">
           <ToggleGroup
             aria-label={gt`Artifacts`}

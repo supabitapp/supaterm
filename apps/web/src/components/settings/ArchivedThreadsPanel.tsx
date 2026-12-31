@@ -5,7 +5,7 @@ import type { ContextMenuSource } from "@supaterm/contracts/ipc";
 import { contextMenuSourceOf } from "../../contextMenuSource";
 import { settingsScopeEnvironmentLabels } from "./settingsScopeAxis";
 import { Spinner } from "~/components/ui/spinner";
-import { ArchiveIcon, ArchiveXIcon, SearchIcon, TrashIcon, XIcon } from "@supaterm/icons";
+import { ArchiveIcon, ArchiveXIcon, TrashIcon, XIcon } from "@supaterm/icons";
 import { scopeThreadRef, scopedThreadKey } from "@supaterm/client-runtime/environment";
 import { presentThreadShell } from "@supaterm/client-runtime/state/shell";
 import { threadSearchSubject } from "@supaterm/client-runtime/state/thread-search";
@@ -33,7 +33,7 @@ import { RelativeTime } from "../RelativeTime";
 import { deleteSelectedThreadEntries } from "../../lib/threadBatchDelete";
 import { Button } from "../ui/button";
 import { Checkbox } from "../ui/checkbox";
-import { InputGroup, InputGroupAddon, InputGroupInput } from "../ui/input-group";
+import { SearchField } from "../ui/search-field";
 import { Separator } from "../ui/separator";
 import { Table, TableCell, TableHead, TableHeader, TableRow } from "../ui/table";
 import { stackedThreadToast, toastManager } from "../ui/toast";
@@ -560,25 +560,14 @@ export function ArchivedThreadsPanel() {
                 ? gt`${plural({ count: rows.length }, { one: part`${{ formatted: rows.length.toLocaleString() }} thread`, other: part`${{ formatted: rows.length.toLocaleString() }} threads` })}`
                 : gt`${{ visible: visibleRows.length.toLocaleString() }} of ${{ total: rows.length.toLocaleString() }}`}
             </span>
-            <InputGroup className="w-[100cqw] @sm/archive:w-40 @lg/archive:w-52">
-              <InputGroupAddon>
-                <SearchIcon aria-hidden className="size-3" />
-              </InputGroupAddon>
-              <InputGroupInput
-                aria-label={gt`Search archived threads`}
-                onChange={(event) => setQuery(event.currentTarget.value)}
-                onKeyDown={(event) => {
-                  if (event.key !== "Escape" || query === "") return;
-                  event.preventDefault();
-                  event.stopPropagation();
-                  setQuery("");
-                }}
-                placeholder={gt({ context: "placeholder" })`Search`}
-                size="sm"
-                type="search"
-                value={query}
-              />
-            </InputGroup>
+            <SearchField
+              className="w-[100cqw] @sm/archive:w-40 @lg/archive:w-52"
+              label={gt`Search archived threads`}
+              onValueChange={setQuery}
+              placeholder={gt({ context: "placeholder" })`Search`}
+              size="sm"
+              value={query}
+            />
           </div>
         }
       >
