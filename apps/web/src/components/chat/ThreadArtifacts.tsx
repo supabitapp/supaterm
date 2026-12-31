@@ -14,8 +14,9 @@ import {
 } from "@supaterm/icons";
 import { htmlRenderFileName } from "@supaterm/shared/htmlRender";
 import { useGT } from "gt-react";
-import { useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { usePaneThreadNavigation } from "../../chatPanes/paneScope";
+import { EASE_DRAWER, prefersReducedMotion } from "../../lib/motion";
 import { observeIntersection } from "../../lib/observeIntersection";
 import { useRightPanelStore } from "../../rightPanelStore";
 import { environmentCatalog } from "../../connection/catalog";
@@ -23,6 +24,11 @@ import { useAtomCommand } from "../../state/use-atom-command";
 import { appAtomRegistry } from "../../rpc/atomRegistry";
 import { artifactThumbnailAtom, threadArtifactsAtom } from "../../state/threadArtifacts";
 import { ThreadDetailsControl } from "./ThreadDetailsControl";
+import { ThreadDetailsSection } from "./ThreadDetailsSection";
+import {
+  THREAD_DETAILS_PANEL_CHEVRON_CLASS,
+  THREAD_DETAILS_PANEL_ICON_CLASS,
+} from "./threadDetailsPanelStyles";
 
 function RenderThumbnail({ item }: { item: Extract<ArtifactVersion, { kind: "render" }> }) {
   const image = useAtomValue(artifactThumbnailAtom(item));
@@ -92,7 +98,7 @@ function ArtifactRow({
           </button>
         ) : (
           <ThreadDetailsControl className="min-w-0 flex-1" title={hint} onClick={open}>
-            <FileTextIcon className="text-muted-foreground" />
+            <FileTextIcon className={THREAD_DETAILS_PANEL_ICON_CLASS} />
             <span className="truncate">{title}</span>
           </ThreadDetailsControl>
         )}
@@ -121,7 +127,7 @@ function ArtifactRow({
 }
 
 function useThreadArtifacts(threadRef: ScopedThreadRef) {
-  const { groups, failures } = useAtomValue(threadArtifactsAtom(threadRef));
+  const { groups, failures, loaded } = useAtomValue(threadArtifactsAtom(threadRef));
   const retryEnvironment = useAtomCommand(environmentCatalog.retryNow, { reportFailure: false });
   const gt = useGT();
   const navigate = usePaneThreadNavigation();
@@ -156,7 +162,7 @@ function useThreadArtifacts(threadRef: ScopedThreadRef) {
       {f.canRetry && <span className="ml-auto">{gt`Retry`}</span>}
     </ThreadDetailsControl>
   ));
-  return { groups, errors, open };
+  return { groups, errors, open, loaded };
 }
 
 export function ThreadArtifactGallery({ threadRef }: { threadRef: ScopedThreadRef }) {
@@ -178,36 +184,64 @@ export function ThreadArtifactGallery({ threadRef }: { threadRef: ScopedThreadRe
 
 export function ThreadArtifacts({ threadRef }: { threadRef: ScopedThreadRef }) {
   const gt = useGT();
-  const { groups, errors, open } = useThreadArtifacts(threadRef);
-  const [expanded, setExpanded] = useState(false);
+  const { groups, errors, open, loaded } = useThreadArtifacts(threadRef);
+  const [expanded, setExpanded] = useState(true);
   const [more, setMore] = useState(false);
+  const visible = more ? groups : groups.slice(0, 5);
+  const list = useRef<HTMLDivElement>(null);
+  const known = useRef<Set<string> | null>(null);
+  // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- Start the entrance on newly committed rows before the browser paints.
+  useLayoutEffect(() => {
+    const previous = known.current;
+    known.current = loaded ? new Set(groups.map((group) => group.key)) : null;
+    if (!loaded || !previous || !list.current || prefersReducedMotion()) return;
+    for (const [index, group] of visible.entries()) {
+      if (!previous.has(group.key)) {
+        list.current.children[index]?.animate(
+          { opacity: [0, 1], transform: ["translateY(-4px)", "none"] },
+          { duration: 180, easing: EASE_DRAWER },
+        );
+      }
+    }
+  }, [groups, loaded, visible]);
   if (!groups.length && !errors.length) return null;
   return (
-    <>
-      <div className="flex items-center">
-        <ThreadDetailsControl
-          className="min-w-0 flex-1"
-          aria-expanded={expanded}
-          onClick={() => setExpanded(!expanded)}
-        >
-          <LayersIcon className="text-muted-foreground" />
-          <span className="flex-1">{gt`Artifacts`}</span>
-          <span className="tabular-nums text-muted-foreground">{groups.length}</span>
-          {expanded ? <ChevronDownIcon /> : <ChevronRightIcon />}
+    <ThreadDetailsSection
+      headingId="thread-details-artifacts-heading"
+      title={gt`Artifacts`}
+      showHeading={false}
+      data-thread-details-compact-rows
+    >
+      <div className="relative flex items-center">
+        <ThreadDetailsControl aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
+          <LayersIcon className={THREAD_DETAILS_PANEL_ICON_CLASS} />
+          <span className="truncate">{gt`Artifacts`}</span>
+          <span className="me-10 tabular-nums text-muted-foreground pointer-coarse:me-20">
+            {groups.length}
+          </span>
+          <span className="absolute -end-px grid w-6 place-items-center pointer-coarse:w-11">
+            {expanded ? (
+              <ChevronDownIcon className={THREAD_DETAILS_PANEL_CHEVRON_CLASS} />
+            ) : (
+              <ChevronRightIcon className={THREAD_DETAILS_PANEL_CHEVRON_CLASS} />
+            )}
+          </span>
         </ThreadDetailsControl>
         <ThreadDetailsControl
           part="icon"
+          tone="muted"
+          className="absolute end-6 pointer-coarse:end-11"
           title={gt`Open in side panel`}
           aria-label={gt`Open in side panel`}
           onClick={() => useRightPanelStore.getState().open(threadRef, "artifacts")}
         >
-          <LayoutGridIcon />
+          <LayoutGridIcon className="size-3.5" />
         </ThreadDetailsControl>
       </div>
 
       {expanded && (
-        <>
-          {(more ? groups : groups.slice(0, 5)).map((group) => (
+        <div ref={list}>
+          {visible.map((group) => (
             <ArtifactRow key={group.key} group={group} onOpen={open} />
           ))}
           {groups.length > 5 && (
@@ -216,8 +250,8 @@ export function ThreadArtifacts({ threadRef }: { threadRef: ScopedThreadRef }) {
             </ThreadDetailsControl>
           )}
           {errors}
-        </>
+        </div>
       )}
-    </>
+    </ThreadDetailsSection>
   );
 }

@@ -373,6 +373,34 @@ describe("makeEnvironmentThreadState text-delta resync", () => {
       };
     });
 
+  it.effect("refreshes artifacts when a completed reply reuses its message text", () =>
+    Effect.gen(function* () {
+      const stream = yield* Queue.unbounded<OrchestrationV2ThreadStreamItem>();
+      const harness = yield* makeDeltaHarness(() => Stream.fromQueue(stream), {
+        initialText: "See [results](./results.txt)",
+      });
+      const item = streamingProjection("", false).turnItems.find(
+        (row) => row.type === "assistant_message",
+      )!;
+      yield* Queue.offerAll(stream, [
+        { kind: "synchronized" },
+        {
+          kind: "event",
+          sequence: 11,
+          event: {
+            id: EventId.make("completed-reply"),
+            threadId: v2ThreadId,
+            type: "turn-item.updated",
+            occurredAt: LATER,
+            payload: { ...item, textOmitted: true },
+          },
+        },
+      ]);
+      const state = yield* harness.waitForState((value) => value.sequence === 11);
+      expect(state.artifactRevision).toBe(11);
+    }),
+  );
+
   it.effect("opts into acceptTextDeltas and forces a snapshot resync on offset mismatch", () =>
     Effect.gen(function* () {
       const firstStream = yield* Queue.unbounded<OrchestrationV2ThreadStreamItem>();

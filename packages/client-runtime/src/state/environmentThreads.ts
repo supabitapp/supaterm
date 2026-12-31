@@ -850,8 +850,15 @@ export const makeEnvironmentThreadState = Effect.fn("EnvironmentThreadState.make
         event.type === "subagent.updated"
           ? current.data.value.subagents.find((child) => child.id === event.payload.id)
           : undefined;
+      const updatedItem = event.type === "turn-item.updated" ? event.payload : undefined;
+      const artifactCandidate =
+        updatedItem?.type === "assistant_message" &&
+        updatedItem.status === "completed" &&
+        updatedItem.textOmitted
+          ? next.turnItems.findLast((row) => row.id === updatedItem.id)
+          : updatedItem;
       const affectsArtifacts =
-        (event.type === "turn-item.updated" && mayAddThreadArtifact(event.payload)) ||
+        (artifactCandidate && mayAddThreadArtifact(artifactCandidate)) ||
         (event.type === "run.updated" && event.payload.status === "rolled_back") ||
         (event.type === "subagent.updated" &&
           (previousChild?.status !== event.payload.status ||

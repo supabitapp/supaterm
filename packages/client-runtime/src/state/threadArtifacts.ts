@@ -72,6 +72,7 @@ export function createThreadArtifacts<R, E>(
     Atom.make((get) => {
       const pending: Array<ScopedThreadRef & { label?: string }> = [parseThreadKey(key)];
       const visited = new Set<string>();
+      let loaded = false;
       const items: ArtifactVersion[] = [];
       const failures: Failure[] = [];
       for (const ref of pending) {
@@ -85,6 +86,8 @@ export function createThreadArtifacts<R, E>(
         if (owner === key && !get(details.structureValueAtom(ref, hasProjection))) continue;
         const atom = query({ environmentId, input: { threadId, remote: owner !== key } });
         const answer = available ? get(atom) : null;
+        if (owner === key) loaded = answer?._tag === "Success";
+        else if (answer?._tag === "Initial") loaded = false;
         if (!answer || answer._tag === "Failure") {
           const entry = get(catalog).entries.get(environmentId);
           failures.push({
@@ -112,10 +115,11 @@ export function createThreadArtifacts<R, E>(
         }
         return titles.get(threadId);
       });
-      return { groups, failures };
+      return { groups, failures, loaded };
     }).pipe(Atom.setIdleTTL(0), Atom.withLabel("thread-artifacts:list")),
   );
   const empty = Atom.make({
+    loaded: false,
     groups: [] as ArtifactGroup[],
     failures: [] as Failure[],
   });
