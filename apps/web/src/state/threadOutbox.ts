@@ -38,7 +38,8 @@ import { attachmentUploadError } from "@supaterm/client-runtime/state/attachment
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import * as Atom from "effect/reactivity/Atom";
-import { useSyncExternalStore } from "react";
+import { useState, useSyncExternalStore } from "react";
+import { shallow } from "zustand/vanilla/shallow";
 
 import { appAtomRegistry } from "../rpc/atomRegistry";
 import {
@@ -506,6 +507,35 @@ export function useHasPendingTurns(scope: string, transcribingId: string | undef
           entry.scope === scope && entry.status !== "delivered" && entry.id !== transcribingId,
       ),
   );
+}
+
+export function useInlineOutboxTurns(scope: string, serverIds: ReadonlySet<string>) {
+  const head = useSyncExternalStore(webThreadOutbox.subscribe, () =>
+    webThreadOutbox
+      .getSnapshot()
+      .find((entry) => entry.scope === scope && entry.status !== "delivered"),
+  );
+  const [previous, setPrevious] = useState<ReadonlyArray<PendingThreadTurn>>([]);
+  const inline = previous.filter(
+    (entry) =>
+      entry.scope === scope &&
+      entry.id !== head?.id &&
+      entry.attempted &&
+      entry.status === "pending" &&
+      !serverIds.has(entry.id),
+  );
+  if (
+    head &&
+    !head.payload.input.bootstrap?.createThread &&
+    !head.payload.voice &&
+    head.payload.input.dispatchMode === "auto" &&
+    !serverIds.has(head.id)
+  ) {
+    inline.push(head);
+  }
+  if (shallow(previous, inline)) return previous;
+  setPrevious(inline);
+  return inline;
 }
 
 export function useTranscribingTurn(scope: string) {

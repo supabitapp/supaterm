@@ -71,7 +71,7 @@ export function ThreadOutboxControl({
   readonly committedIds: ReadonlySet<string>;
   readonly transcribingId: string | undefined;
   readonly onDiscard: (exit: Promise<boolean>) => void;
-  readonly inlineId: string | undefined;
+  readonly inlineIds: ReadonlySet<string>;
   readonly editingMessageId: string | null;
   readonly onEditMessage: (entry: PendingThreadTurn) => Promise<void>;
   readonly onCancelEdit: () => void;
@@ -137,14 +137,17 @@ export function ThreadOutboxControl({
     },
   }));
 
-  if (!exits.items.length) return null;
+  const visible = open
+    ? exits.items
+    : exits.items.filter((entry) => !props.inlineIds.has(entry.id));
+  if (!visible.length) return null;
   return (
     <section
       aria-label={gt`${plural({ count: actionable.length }, { one: part`${{ count: actionable.length }} pending message`, other: part`${{ count: actionable.length }} pending messages` })}`}
       className="relative mx-auto flex w-full max-w-(--chat-content-max-width) flex-col items-end gap-1 py-2"
     >
       <ol ref={outboxListRef} className="flex w-full flex-col items-end gap-2">
-        {exits.items.map((entry) => {
+        {visible.map((entry) => {
           const attachmentNames = entry.payload.localAttachments
             .map((file) => file.name)
             .join(", ");
@@ -163,7 +166,7 @@ export function ThreadOutboxControl({
               {...exits.presence(entry.id)}
               className="flex max-w-[80%] flex-col items-end gap-1 transition-[opacity,scale] duration-150 ease-in motion-reduce:transition-none data-ending-style:pointer-events-none data-ending-style:scale-[0.98] data-ending-style:opacity-0"
             >
-              {props.inlineId !== entry.payload.input.message.messageId ? (
+              {!props.inlineIds.has(entry.id) ? (
                 <div
                   className={cn(
                     "min-w-0 rounded-2xl border border-dashed px-3 py-2 text-sm text-muted-foreground",

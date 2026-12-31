@@ -1171,13 +1171,13 @@ function UserTimelineRow({
           row.groupedWithNext && "rounded-br-md",
           BUBBLE_CHIP_CLASS_NAME,
           row.message.pendingOutbox || isUndeliveredUserMessage(row.projectedItem?.item.status)
-            ? "border border-dashed border-muted-foreground/40 text-muted-foreground"
+            ? "message-surface message-surface-pending text-muted-foreground"
             : userMessage.attribution === "guest"
               ? guestBubbleClassName(false)
               : !mediaOnly &&
                 !fileCardsOnly &&
                 !audioOnly &&
-                "bg-message [--code-block-backdrop:var(--message-surface)]",
+                "message-surface [--code-block-backdrop:var(--message-surface)]",
           !folded && !mediaOnly && !fileCardsOnly && !audioOnly && "p-3",
           folded && expanded && "w-full",
         )}

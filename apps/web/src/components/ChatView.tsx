@@ -490,6 +490,7 @@ import {
   usePendingThreadCreation,
   useTranscribingTurn,
   useHasPendingTurns,
+  useInlineOutboxTurns,
   webThreadOutbox,
 } from "../state/threadOutbox";
 import { ThreadOutboxControl, type ThreadOutboxControlHandle } from "./chat/ThreadOutboxControl";
@@ -841,34 +842,43 @@ function ChatViewContent(props: ChatViewProps) {
     detail: serverProjection,
   });
   if (previousCreation !== pendingThreadCreation) setPreviousCreation(pendingThreadCreation);
+  const serverConversationRows = useQuietThreadVisibleTurnItemsValue(
+    routeThreadDetailRef,
+    selectConversationRows,
+  );
+  const committedServerMessageIds = deriveCommittedServerUserMessageIds(serverConversationRows);
+  const queuedRuns = serverProjection ? getUserQueuedThreadRuns(serverProjection) : [];
+  const serverOutboxIds = queuedRuns.length
+    ? new Set([...committedServerMessageIds, ...queuedRuns.map((run) => run.userMessageId)])
+    : committedServerMessageIds;
+  const inlineTurns = useInlineOutboxTurns(routeThreadKey, serverOutboxIds);
   const transcribing = useTranscribingTurn(routeThreadKey);
   const hasPendingTurns = useHasPendingTurns(routeThreadKey, transcribing?.id);
-  const pendingMessage = transcribing
-    ? pendingOutboxMessage(transcribing)
-    : pendingThreadCreation?.message;
-  const pendingAttachments = useThreadOutboxAttachments(pendingMessage?.entry);
-  const pendingMessages = ((): ChatMessage[] => {
-    const message = pendingMessage;
-    if (!message || serverProjection?.messages.some((item) => item.id === message.messageId))
-      return [];
-    const voice = message.entry.payload.voice;
-    return [
-      {
+  const initialTurn = transcribing ?? pendingThreadCreation?.message.entry;
+  const pendingTurns =
+    initialTurn && !serverOutboxIds.has(initialTurn.payload.input.message.messageId)
+      ? [initialTurn, ...inlineTurns]
+      : inlineTurns;
+  const pendingMessages = useThreadOutboxAttachments(pendingTurns).map(
+    ({ entry, attachments }): ChatMessage => {
+      const message = pendingOutboxMessage(entry);
+      const voice = entry.payload.voice;
+      return {
         ...pendingThreadCreationMessage(message),
-        pendingOutbox: message.entry.status !== "delivered",
+        pendingOutbox: entry.status !== "delivered",
         text:
           transcribing && voice
             ? `${messages(msg("Transcribing…"))} · ${formatVoiceDuration(voice.durationMs)}`
             : voice
               ? gt`Voice message · ${{ duration: formatVoiceDuration(voice.durationMs) }}`
               : message.text,
-        attachments: pendingAttachments.map(({ attachment, url }) => ({
+        attachments: attachments.map(({ attachment, url }) => ({
           ...attachment,
           ...(url ? { previewUrl: url } : {}),
         })),
-      },
-    ];
-  })();
+      };
+    },
+  );
   const reportedModelSelection = serverProjection
     ? deriveReportedModelSelection(serverProjection)
     : null;
@@ -902,10 +912,6 @@ function ChatViewContent(props: ChatViewProps) {
     serverProjection ? keptProviderTurns(serverProjection) : [],
     serverProjection,
     activeProviderThread,
-  );
-  const serverConversationRows = useQuietThreadVisibleTurnItemsValue(
-    routeThreadDetailRef,
-    selectConversationRows,
   );
   const serverCompactionRows = useQuietThreadVisibleTurnItemsValue(
     routeThreadDetailRef,
@@ -960,7 +966,6 @@ function ChatViewContent(props: ChatViewProps) {
         }),
     };
   })();
-  const committedServerMessageIds = deriveCommittedServerUserMessageIds(serverConversationRows);
   const settings = useEnvironmentSettings(environmentId);
   const clientSettingsHydrated = useClientSettingsHydrated();
   const timestampFormat = settings.timestampFormat;
@@ -3928,7 +3933,7 @@ function ChatViewContent(props: ChatViewProps) {
         pendingDraftWork.end(draftKey);
       });
   });
-  const queuedRunCount = serverProjection ? getUserQueuedThreadRuns(serverProjection).length : 0;
+  const queuedRunCount = queuedRuns.length;
   const queueShortcutContext = useComposerDraftStore(
     useShallow((store) => {
       if (queuedRunCount === 0) return null;
@@ -3960,9 +3965,9 @@ function ChatViewContent(props: ChatViewProps) {
         key={`outbox:${routeThreadKey}`}
         scope={routeThreadKey}
         transcribingId={transcribing?.id}
-        committedIds={committedServerMessageIds}
+        committedIds={serverOutboxIds}
         onDiscard={trackQueueExit}
-        inlineId={pendingMessages[0]?.id}
+        inlineIds={new Set(pendingMessages.map((message) => message.id))}
         environmentId={environmentId}
         editingMessageId={queuedRunEdit.outbox.editingMessageId}
         onEditMessage={queuedRunEdit.outbox.beginEdit}
