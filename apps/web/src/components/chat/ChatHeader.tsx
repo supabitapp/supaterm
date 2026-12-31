@@ -46,12 +46,8 @@ import { primaryServerKeybindingsAtom } from "../../state/server";
 import { useAtomValue } from "@effect/atom-react";
 import { useOrchestrationCommand } from "../../state/use-orchestration-command";
 import { readEnvironmentScope, useEnvironmentScope } from "../../state/session";
-import {
-  useEnvironmentIdentities,
-  useEnvironmentLabel,
-  useEnvironmentMachine,
-} from "../../state/environments";
-import { EnvironmentMachineIcon } from "../EnvironmentMachineIcon";
+import { useEnvironmentIdentities, useEnvironmentLabel } from "../../state/environments";
+import { MachineBadgedIcon } from "../MachineBadgedIcon";
 import { ProjectFavicon } from "../ProjectFavicon";
 import {
   WorkspaceBreadcrumb,
@@ -137,7 +133,6 @@ export const ChatHeader = memo(function ChatHeader({
   const machineLabel = useEnvironmentLabel(
     isServerThread && hasSeveralMachines ? activeThreadEnvironmentId : null,
   );
-  const machineKind = useEnvironmentMachine(activeThreadEnvironmentId);
   const newThreadShortcut = useShortcutLabel("chat.newLocal");
   const interfaceFont = useClientSettings((settings) => settings.fontFamilySans);
   const breadcrumbContainerRef = useRef<HTMLDivElement>(null);
@@ -215,7 +210,6 @@ export const ChatHeader = memo(function ChatHeader({
     originTitle,
     // oxlint-disable-next-line react/exhaustive-effect-dependencies -- Each value changes the breadcrumb's width without resizing the list, so it is measured again.
     activeProjectName,
-    machineLabel,
     activeThreadTitle,
     interfaceFont,
     isRenamingTitle,
@@ -343,13 +337,24 @@ export const ChatHeader = memo(function ChatHeader({
       closeRename();
     }
   };
+  const machineDescription = machineLabel ? gt`Machine, ${{ label: machineLabel }}` : undefined;
+  const machineTooltipLine = machineLabel ? (
+    <div className="text-muted-foreground" dir={textDirection(machineLabel)}>
+      {machineLabel}
+    </div>
+  ) : null;
+  const projectIcon = activeProject ? (
+    <ProjectFavicon project={activeProject} fallbackProjects={iconFallbacks} className="size-4" />
+  ) : null;
   const projectLabel = activeProject ? (
     <>
-      <ProjectFavicon
-        project={activeProject}
-        fallbackProjects={iconFallbacks}
-        className="size-3.5"
-      />
+      {isServerThread ? (
+        <MachineBadgedIcon environmentId={activeThreadEnvironmentId}>
+          {projectIcon}
+        </MachineBadgedIcon>
+      ) : (
+        projectIcon
+      )}
       <MiddleTruncate
         data-slot="workspace-breadcrumb-text"
         value={activeProjectName ?? ""}
@@ -370,15 +375,28 @@ export const ChatHeader = memo(function ChatHeader({
       >
         {activeProject ? (
           <>
-            <WorkspaceBreadcrumbItem className="min-w-3.5 shrink-[3]">
+            <WorkspaceBreadcrumbItem className="min-w-4 shrink-[3]">
               {onNewThreadInProject === undefined ? (
                 <SharedTooltipTrigger
                   render={
-                    <span className="inline-flex min-w-0 max-w-full items-center gap-1.5 text-muted-foreground" />
+                    <span
+                      className={cn(
+                        BREADCRUMB_HIT_AREA_CLASS,
+                        "relative inline-flex min-w-0 max-w-full items-center gap-2 text-muted-foreground",
+                      )}
+                    />
                   }
-                  label={activeProjectName}
+                  label={
+                    <>
+                      {activeProjectName}
+                      {machineTooltipLine}
+                    </>
+                  }
                 >
                   {projectLabel}
+                  {machineDescription ? (
+                    <span className="sr-only">{machineDescription}</span>
+                  ) : null}
                 </SharedTooltipTrigger>
               ) : (
                 <SharedTooltipTrigger
@@ -386,43 +404,31 @@ export const ChatHeader = memo(function ChatHeader({
                     <button
                       type="button"
                       aria-label={gt`New thread in ${{ project: activeProjectName }}`}
+                      aria-description={machineDescription}
                       onClick={onNewThreadInProject}
                       className={cn(
                         BREADCRUMB_HIT_AREA_CLASS,
                         !isElectron && "before:-inset-y-3.5",
-                        "relative inline-flex min-w-0 max-w-full cursor-pointer items-center gap-1.5 rounded-sm text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+                        "relative inline-flex min-w-0 max-w-full cursor-pointer items-center gap-2 rounded-sm text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
                       )}
                       data-abandons-rename
                     />
                   }
                   label={
-                    <TooltipShortcutLabel shortcut={newThreadShortcut}>
-                      <T>
-                        New thread in <Var>{activeProjectName}</Var>
-                      </T>
-                    </TooltipShortcutLabel>
+                    <>
+                      <TooltipShortcutLabel shortcut={newThreadShortcut}>
+                        <T>
+                          New thread in <Var>{activeProjectName}</Var>
+                        </T>
+                      </TooltipShortcutLabel>
+                      {machineTooltipLine}
+                    </>
                   }
                 >
                   {projectLabel}
                 </SharedTooltipTrigger>
               )}
             </WorkspaceBreadcrumbItem>
-            {machineLabel ? (
-              <WorkspaceBreadcrumbItem>
-                <SharedTooltipTrigger
-                  render={
-                    <span
-                      role="img"
-                      aria-label={gt`Machine, ${{ label: machineLabel }}`}
-                      className="relative inline-flex before:absolute before:-inset-1.5 before:[-webkit-app-region:no-drag]"
-                    />
-                  }
-                  label={<div dir={textDirection(machineLabel)}>{machineLabel}</div>}
-                >
-                  <EnvironmentMachineIcon kind={machineKind} aria-hidden className="size-3.5" />
-                </SharedTooltipTrigger>
-              </WorkspaceBreadcrumbItem>
-            ) : null}
             <WorkspaceBreadcrumbSeparator>
               <WorkspaceBreadcrumbText>/</WorkspaceBreadcrumbText>
             </WorkspaceBreadcrumbSeparator>

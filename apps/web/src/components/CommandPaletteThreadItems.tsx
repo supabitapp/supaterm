@@ -41,6 +41,7 @@ import type { SidebarThreadSummary } from "../types";
 import { buildThreadActionItems, ITEM_ICON_CLASS } from "./CommandPalette.logic";
 import { useEnvironmentLookups, useProjectLookups } from "./CommandPaletteLookups";
 import { useSidebarPickerGroups, useSidebarPickerList } from "./CommandPaletteSidebar";
+import { MachineBadgedIcon } from "./MachineBadgedIcon";
 import { ProjectFavicon } from "./ProjectFavicon";
 import { ThreadCommandSubtitle } from "./ThreadCommandSubtitle";
 import {
@@ -192,16 +193,18 @@ function useThreadActionItems(input: {
         const project = projectByKey.get(key);
         return (
           <span className="flex h-7 w-5 items-center justify-center">
-            {project && !project.isScratch ? (
-              <ProjectFavicon
-                project={project}
-                fallbackProjects={projectIconFallbacksByKey.get(key) ?? []}
-                className="size-4"
-                defer
-              />
-            ) : (
-              fallback
-            )}
+            <MachineBadgedIcon environmentId={thread.environmentId}>
+              {project && !project.isScratch ? (
+                <ProjectFavicon
+                  project={project}
+                  fallbackProjects={projectIconFallbacksByKey.get(key) ?? []}
+                  className="size-4"
+                  defer
+                />
+              ) : (
+                fallback
+              )}
+            </MachineBadgedIcon>
           </span>
         );
       },

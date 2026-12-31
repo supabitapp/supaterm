@@ -5,6 +5,7 @@ import { searchMatchHintLabel } from "@supaterm/shared/paletteSearchCopy";
 import { POP_DIRECTIONAL_ISOLATE, textDirectionIsolate } from "@supaterm/shared/textDirection";
 import { Platform, Text as NativeText, View } from "react-native";
 import { useGT, useMessages } from "gt-react-native";
+import { EnvironmentMachineSymbol } from "../../components/EnvironmentMachineSymbol";
 import { ProjectFavicon } from "../../components/ProjectFavicon";
 import { RowPressable } from "../../components/ui/RowPressable";
 import { AppText as Text } from "../../components/ui/AppText";
@@ -153,6 +154,17 @@ export function PaletteRow(props: {
                 }
               />
             )}
+            {props.item.machine ? (
+              <View className="absolute start-3 -bottom-1.5 size-3.5 items-center justify-center rounded-full bg-thread-selected">
+                <EnvironmentMachineSymbol
+                  kind={props.item.machine}
+                  size={10}
+                  tintColorClassName={
+                    props.selected ? "accent-thread-selected-foreground" : "accent-foreground"
+                  }
+                />
+              </View>
+            ) : null}
           </View>
           <View className="min-w-0 flex-1 flex-row items-baseline gap-2">
             <Text numberOfLines={1} className={cn("shrink text-base", foregroundClassName)}>

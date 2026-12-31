@@ -1,4 +1,5 @@
 import type { EnvironmentProject } from "@supaterm/client-runtime/state/shell";
+import type { EnvironmentMachineKind } from "@supaterm/contracts/environment";
 import type { ThreadRowStatus } from "@supaterm/client-runtime/state/thread-row-status";
 import { insertLead, newestSearchResults } from "@supaterm/client-runtime/state/thread-search";
 import {
@@ -21,6 +22,8 @@ export interface CommandPaletteItem {
   readonly key: string;
   readonly kind: "action" | "project" | "thread";
   readonly project?: EnvironmentProject;
+  /** The machine a thread runs on, badged on its icon when there are several. */
+  readonly machine?: EnvironmentMachineKind;
   readonly status?: ThreadRowStatus | null;
   readonly title: string;
   readonly detail?: string;
