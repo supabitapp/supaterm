@@ -278,7 +278,7 @@ export default function VirtualTablePreview(props: {
           {!props.source ? (
             <div
               role="row"
-              className="relative z-10 flex min-h-[29px] shrink-0 border-b border-border bg-muted/60 font-medium backdrop-blur"
+              className="relative z-10 flex min-h-[29px] shrink-0 border-b border-border/60 bg-foreground/4 font-medium text-muted-foreground"
             >
               <div
                 className="sticky left-0 z-10 shrink-0 border-r border-border bg-background"
@@ -358,7 +358,7 @@ function RowPage(
             className={
               props.source
                 ? `flex min-h-[29px] font-mono ${props.revealLine != null && Math.min(props.count, Math.max(1, props.revealLine)) === index + 1 ? "bg-primary/10" : ""}`
-                : `flex min-h-[29px] border-b border-border/60 ${(index - (props.header ? 1 : 0)) % 2 ? "bg-muted/30" : ""}`
+                : "flex min-h-[29px] border-b border-border/60"
             }
             style={rowMinHeight ? { minHeight: rowMinHeight } : undefined}
             data-preview-reveal={

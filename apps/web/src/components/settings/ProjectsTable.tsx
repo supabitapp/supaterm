@@ -40,8 +40,7 @@ import {
   settingsScopeProjectMachines,
 } from "./settingsScopeAxis";
 
-const ESTIMATED_PROJECT_ROW_PX = 57;
-const WIDE_COLUMN = "hidden @xl/projects:table-cell";
+const ESTIMATED_PROJECT_ROW_PX = 49;
 
 type ProjectSort = {
   readonly column: "name" | "lastActive";
@@ -105,7 +104,7 @@ export function ProjectsTable() {
         <SearchField label={gt`Search projects`} value={query} onValueChange={setQuery} />
       ) : null}
       <SettingsGroup>
-        <div className="@container/projects overflow-hidden rounded-[inherit]">
+        <div className="overflow-hidden rounded-[inherit]">
           <Table aria-label={gt`Your projects`} className="table-fixed">
             <TableHeader>
               <TableRow>
@@ -113,19 +112,17 @@ export function ProjectsTable() {
                   direction={directionOf("name")}
                   onSort={sortBy("name", "ascending")}
                 >
-                  <span className="ms-2">
-                    <T context="table column">Project</T>
-                  </span>
+                  <T context="table column">Project</T>
                 </SortableTableHead>
                 {showEnvironment ? (
-                  <TableHead className={`w-36 ${WIDE_COLUMN}`}>
+                  <TableHead className="w-36" showFrom="xl">
                     <T context="table column">Environment</T>
                   </TableHead>
                 ) : null}
                 <SortableTableHead
                   direction={directionOf("lastActive")}
                   onSort={sortBy("lastActive", "descending")}
-                  align="end"
+                  numeric
                   className="w-28"
                 >
                   <T context="table column, when someone last used the project">Last active</T>
@@ -184,7 +181,7 @@ function ProjectRow({
       }}
     >
       <TableCell>
-        <span className="ms-2 my-0.5 flex min-w-0 items-center gap-3">
+        <span className="flex min-w-0 items-center gap-3">
           <ProjectFavicon project={group} className="size-5 shrink-0" defer />
           <span className="flex min-w-0 flex-1 flex-col">
             <span className="flex min-w-0 items-center gap-2">
@@ -192,7 +189,7 @@ function ProjectRow({
                 type="button"
                 onClick={open}
                 dir={textDirection(group.displayName)}
-                className="min-w-0 cursor-pointer truncate rounded-sm text-start text-sm font-medium outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+                className="min-w-0 cursor-pointer truncate rounded-sm text-start font-medium outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
               >
                 {group.displayName}
               </button>
@@ -202,20 +199,20 @@ function ProjectRow({
             </span>
             {showEnvironment ? (
               <span
-                className="truncate text-muted-foreground @xl/projects:hidden"
+                className="truncate text-xs text-muted-foreground @xl/table:hidden"
                 dir={textDirection(environments)}
               >
                 {environments}
               </span>
             ) : null}
-            <span className="flex min-w-0 text-muted-foreground">
+            <span className="flex min-w-0 text-xs text-muted-foreground">
               <MiddleTruncate dir="ltr" value={group.workspaceRoot} />
             </span>
           </span>
         </span>
       </TableCell>
       {showEnvironment ? (
-        <TableCell className={WIDE_COLUMN}>
+        <TableCell showFrom="xl">
           <SharedTooltipTrigger
             label={environments}
             render={
@@ -229,8 +226,8 @@ function ProjectRow({
           </SharedTooltipTrigger>
         </TableCell>
       ) : null}
-      <TableCell className="text-right">
-        <span className="tabular-nums text-muted-foreground">
+      <TableCell numeric>
+        <span className={lastActive === null ? "text-muted-foreground" : undefined}>
           {lastActive === null ? (
             gt({ context: "when a project was last used" })`Not recently`
           ) : (
@@ -239,7 +236,7 @@ function ProjectRow({
         </span>
       </TableCell>
       <TableCell>
-        <span className="me-2 flex items-center justify-end gap-2">
+        <span className="flex items-center justify-end gap-2">
           {canRemove ? (
             <span className="hidden opacity-0 transition-opacity group-focus-within/row:opacity-100 group-hover/row:opacity-100 pointer-coarse:opacity-100 sm:flex">
               <SharedTooltipTrigger

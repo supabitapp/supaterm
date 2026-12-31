@@ -3,20 +3,66 @@ import * as React from "react";
 
 import { cn } from "~/lib/utils";
 
-function Table({ className, ...props }: React.ComponentProps<"table">) {
+/** Columns that hide while the table is narrower than this, instead of making it scroll sideways. */
+const SHOW_FROM = {
+  xl: "hidden @xl/table:table-cell",
+  "3xl": "hidden @3xl/table:table-cell",
+  "4xl": "hidden @4xl/table:table-cell",
+} as const;
+
+interface TableColumnProps {
+  readonly numeric?: boolean;
+  readonly showFrom?: keyof typeof SHOW_FROM | undefined;
+}
+
+function Table({
+  className,
+  density = "default",
+  scroll = true,
+  ...props
+}: React.ComponentProps<"table"> & {
+  /** `compact` is for monitoring tables, whose rows are read together. */
+  density?: "default" | "compact";
+  /** False inside a scroller of its own, which a sticky header needs. */
+  scroll?: boolean;
+}) {
   return (
-    <div data-slot="table-container" className="relative w-full overflow-x-auto">
+    <div
+      data-slot="table-container"
+      className={cn("@container/table relative w-full", scroll && "overflow-x-auto")}
+    >
       <table
         data-slot="table"
-        className={cn("w-full caption-bottom text-xs", className)}
+        data-density={density}
+        className={cn(
+          "group/table w-full caption-bottom",
+          density === "compact" ? "text-xs" : "text-[0.8125rem]/5",
+          className,
+        )}
         {...props}
       />
     </div>
   );
 }
 
-function TableHeader({ className, ...props }: React.ComponentProps<"thead">) {
-  return <thead data-slot="table-header" className={cn("[&_tr]:border-b", className)} {...props} />;
+function TableHeader({
+  className,
+  sticky = false,
+  ...props
+}: React.ComponentProps<"thead"> & { sticky?: boolean }) {
+  return (
+    <thead
+      data-slot="table-header"
+      className={cn(
+        "[&_tr]:border-0 [&_tr]:hover:bg-transparent",
+        // Rows scroll under a sticky header, so it paints the card's surface below its own tint.
+        sticky &&
+          "sticky top-0 z-10 bg-background bg-linear-to-b from-(--settings-surface,transparent) to-(--settings-surface,transparent)",
+        className,
+      )}
+      {...props}
+    />
+  );
 }
 
 function TableBody({ className, ...props }: React.ComponentProps<"tbody">) {
@@ -34,7 +80,7 @@ function TableRow({ className, ...props }: React.ComponentProps<"tr">) {
     <tr
       data-slot="table-row"
       className={cn(
-        "border-b transition-colors hover:bg-muted/50 has-aria-expanded:bg-muted/50 data-[state=selected]:bg-muted",
+        "border-b border-border/60 transition-colors hover:bg-foreground/4 has-aria-expanded:bg-foreground/4 data-[state=selected]:bg-foreground/8",
         className,
       )}
       {...props}
@@ -42,12 +88,20 @@ function TableRow({ className, ...props }: React.ComponentProps<"tr">) {
   );
 }
 
-function TableHead({ className, ...props }: React.ComponentProps<"th">) {
+function TableHead({
+  className,
+  numeric = false,
+  showFrom,
+  ...props
+}: React.ComponentProps<"th"> & TableColumnProps) {
   return (
     <th
       data-slot="table-head"
+      scope="col"
       className={cn(
-        "h-10 px-2 text-left align-middle font-medium whitespace-nowrap text-foreground [&:has([role=checkbox])]:pr-0",
+        "h-8 bg-foreground/4 px-2 text-left align-middle text-xs font-medium whitespace-nowrap text-muted-foreground first:ps-3.5 last:pe-3.5 [&:has([role=checkbox])]:pr-0",
+        numeric && "text-right",
+        showFrom && SHOW_FROM[showFrom],
         className,
       )}
       {...props}
@@ -61,14 +115,12 @@ type SortDirection = "ascending" | "descending";
 function SortableTableHead({
   direction,
   onSort,
-  align = "start",
-  className,
+  numeric = false,
   children,
   ...props
-}: Omit<React.ComponentProps<"th">, "align" | "aria-sort"> & {
+}: Omit<React.ComponentProps<typeof TableHead>, "aria-sort"> & {
   direction: SortDirection | null;
   onSort: (() => void) | null;
-  align?: "start" | "end";
 }) {
   const Icon =
     direction === null
@@ -77,18 +129,15 @@ function SortableTableHead({
         ? ArrowUpIcon
         : ArrowDownIcon;
   return (
-    <TableHead
-      aria-sort={onSort && direction ? direction : undefined}
-      className={cn(align === "end" && "text-right", className)}
-      {...props}
-    >
+    <TableHead aria-sort={onSort && direction ? direction : undefined} numeric={numeric} {...props}>
       {onSort ? (
         <button
           type="button"
           onClick={onSort}
           className={cn(
-            "group/sort inline-flex h-8 cursor-pointer items-center gap-1 rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
-            align === "end" && "flex-row-reverse",
+            "group/sort inline-flex h-7 cursor-pointer items-center gap-1 rounded-sm outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+            numeric && "flex-row-reverse",
+            direction !== null && "text-foreground",
           )}
         >
           {children}
@@ -108,11 +157,28 @@ function SortableTableHead({
   );
 }
 
-function TableCell({ className, ...props }: React.ComponentProps<"td">) {
+function TableCell({
+  className,
+  numeric = false,
+  showFrom,
+  tone = "default",
+  ...props
+}: React.ComponentProps<"td"> &
+  TableColumnProps & {
+    /** `strong` names the row; `muted` recedes behind the figures being compared. */
+    tone?: "default" | "strong" | "muted";
+  }) {
   return (
     <td
       data-slot="table-cell"
-      className={cn("p-2 align-middle whitespace-nowrap [&:has([role=checkbox])]:pr-0", className)}
+      className={cn(
+        "h-10 px-2 py-1.5 align-middle whitespace-nowrap group-data-[density=compact]/table:h-8 group-data-[density=compact]/table:py-1 first:ps-3.5 last:pe-3.5 [&:has([role=checkbox])]:pr-0",
+        numeric && "text-right tabular-nums",
+        tone === "strong" && "font-medium",
+        tone === "muted" && "text-muted-foreground",
+        showFrom && SHOW_FROM[showFrom],
+        className,
+      )}
       {...props}
     />
   );

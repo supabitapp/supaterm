@@ -139,7 +139,8 @@ describe("bounded binary previews", () => {
           <BinaryViewer src={src} name="deep.zip" kind="archive" />
         </div>,
       );
-      const list = () => screen.container.querySelector("tbody")!.closest<HTMLElement>("div")!;
+      const list = () =>
+        screen.container.querySelector("tbody")!.closest<HTMLElement>("[tabindex]")!;
       const button = (name: string) =>
         [...screen.container.querySelectorAll<HTMLButtonElement>("tbody button")].find(
           (candidate) => candidate.textContent === name,

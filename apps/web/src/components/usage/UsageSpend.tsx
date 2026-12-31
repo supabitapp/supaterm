@@ -29,6 +29,7 @@ import { ChatGptUsageButton } from "../settings/ChatGptUsageButton";
 import { Button, InlineButton } from "../ui/button";
 import { Popover, PopoverPopup, PopoverTrigger } from "../ui/popover";
 import { Skeleton } from "../ui/skeleton";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "../ui/table";
 import { Toggle, ToggleGroup } from "../ui/toggle-group";
 import {
   figureClass,
@@ -449,64 +450,53 @@ function PeriodTable({
   );
   const showProviders = providers.length > 1;
   return (
-    <div
-      className="overflow-x-auto border-y border-border/60 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
-      role="region"
-      aria-label={gt`Usage breakdown by time`}
-      tabIndex={0}
-    >
-      <table className="w-full text-sm whitespace-nowrap">
+    <div className="overflow-hidden rounded-xl bg-foreground/4">
+      <Table aria-label={gt`Usage breakdown by time`}>
         <colgroup>
           <col className="w-2/5" />
         </colgroup>
-        <thead>
-          <tr className="border-b border-border/60 text-right text-xs text-muted-foreground">
-            <th className="py-2 text-left font-normal">{unit === "hour" ? gt`Hour` : gt`Day`}</th>
+        <TableHeader>
+          <TableRow>
+            <TableHead>{unit === "hour" ? gt`Hour` : gt`Day`}</TableHead>
             {showProviders
               ? providers.map(({ totals: { provider } }) => (
-                  <th key={provider} className="py-2 pl-4 font-normal">
+                  <TableHead key={provider} numeric>
                     {PROVIDER_PRESENTATION[provider].label}
-                  </th>
+                  </TableHead>
                 ))
               : null}
-            <th className="py-2 pl-4 font-normal">
+            <TableHead numeric>
               <T>Total</T>
-            </th>
-            <th className="py-2 pl-4 font-normal">{metric === "cost" ? gt`Tokens` : gt`Cost`}</th>
-          </tr>
-        </thead>
-        <tbody>
+            </TableHead>
+            <TableHead numeric>{metric === "cost" ? gt`Tokens` : gt`Cost`}</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
           {rows.toReversed().map((index) => {
             const total = usageFigures(amounts[index]!, metric, locale, m);
             return (
-              <tr
-                key={periods[index]}
-                className="border-b border-border/60 text-right text-muted-foreground tabular-nums last:border-b-0 hover:bg-muted/50"
-              >
-                <td className="py-2 text-left text-foreground">
-                  {usagePeriodLabel(timeline, index, clock, m)}
-                </td>
+              <TableRow key={periods[index]}>
+                <TableCell tone="strong">{usagePeriodLabel(timeline, index, clock, m)}</TableCell>
                 {showProviders
                   ? providers.map(({ totals: { provider }, amounts: split }) => (
-                      <td
-                        key={provider}
-                        className={cn("py-2 pl-4", figureClass(loadingProviders.has(provider)))}
-                      >
-                        {usageFigures(split[index]!, metric, locale, m).value}
-                      </td>
+                      <TableCell key={provider} numeric tone="muted">
+                        <span className={figureClass(loadingProviders.has(provider))}>
+                          {usageFigures(split[index]!, metric, locale, m).value}
+                        </span>
+                      </TableCell>
                     ))
                   : null}
-                <td className="py-2 pl-4 text-foreground">{total.value}</td>
-                <td className="py-2 pl-4">
+                <TableCell numeric>{total.value}</TableCell>
+                <TableCell numeric tone="muted">
                   {metric === "cost"
                     ? formatTokens(amounts[index]!.totalTokens, locale)
                     : total.other}
-                </td>
-              </tr>
+                </TableCell>
+              </TableRow>
             );
           })}
-        </tbody>
-      </table>
+        </TableBody>
+      </Table>
     </div>
   );
 }

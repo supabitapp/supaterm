@@ -66,7 +66,7 @@ function toastFailure(title: string, failure: AsyncResult.Failure<unknown, unkno
   );
 }
 
-const ESTIMATED_ARCHIVED_ROW_PX = 41;
+const ESTIMATED_ARCHIVED_ROW_PX = 49;
 
 export function ArchivedThreadsPanel() {
   const searchableSetting = useSearchableSetting();
@@ -341,7 +341,7 @@ export function ArchivedThreadsPanel() {
         }}
       >
         <TableCell>
-          <span className="ms-1 flex size-6 items-center justify-center">
+          <span className="flex size-6 items-center justify-center">
             <Checkbox
               aria-label={gt`Select ${{ title: row.title }}`}
               checked={selected}
@@ -363,7 +363,7 @@ export function ArchivedThreadsPanel() {
             label={row.title}
             render={
               <span
-                className="block truncate text-sm text-foreground @max-sm/archive:line-clamp-2 @max-sm/archive:whitespace-normal @max-sm/archive:wrap-anywhere"
+                className="block truncate font-medium text-foreground @max-sm/archive:line-clamp-2 @max-sm/archive:whitespace-normal @max-sm/archive:wrap-anywhere"
                 dir={textDirection(row.title)}
               />
             }
@@ -371,7 +371,7 @@ export function ArchivedThreadsPanel() {
             {row.title}
           </SharedTooltipTrigger>
           {showProject || hasMultipleEnvironments ? (
-            <span className="block truncate text-muted-foreground @3xl/archive:hidden">
+            <span className="block truncate text-xs text-muted-foreground @3xl/archive:hidden">
               {showProject ? (
                 <bdi dir={textDirection(row.projectTitle)}>{row.projectTitle}</bdi>
               ) : null}
@@ -402,15 +402,13 @@ export function ArchivedThreadsPanel() {
             </span>
           </TableCell>
         ) : null}
-        <TableCell className="text-right">
-          <span className="block tabular-nums text-muted-foreground @max-sm/archive:mt-8 @max-sm/archive:whitespace-normal">
+        <TableCell numeric>
+          <span className="block @max-sm/archive:mt-8 @max-sm/archive:whitespace-normal">
             <RelativeTime timestamp={row.archivedAt} />
           </span>
         </TableCell>
-        <TableCell className="hidden text-right @xl/archive:table-cell">
-          <span className="tabular-nums text-muted-foreground">
-            <RelativeTime timestamp={row.createdAt} />
-          </span>
+        <TableCell numeric className="hidden @xl/archive:table-cell">
+          <RelativeTime timestamp={row.createdAt} />
         </TableCell>
         <TableCell>
           <span className="-my-0.5 flex justify-end gap-1 opacity-0 transition-opacity duration-150 group-hover/row:opacity-100 group-focus-within/row:opacity-100 pointer-coarse:gap-4 pointer-coarse:opacity-100 @max-sm/archive:absolute @max-sm/archive:end-2 @max-sm/archive:top-2 @max-sm/archive:opacity-100">
@@ -536,7 +534,7 @@ export function ArchivedThreadsPanel() {
             <TableHeader>
               <TableRow>
                 <TableHead className="w-11">
-                  <span className="ms-1 flex size-6 items-center justify-center">
+                  <span className="flex size-6 items-center justify-center">
                     <Checkbox
                       aria-label={gt`Select all`}
                       checked={allVisibleSelected}
@@ -563,10 +561,10 @@ export function ArchivedThreadsPanel() {
                     <T context="table column">Environment</T>
                   </TableHead>
                 ) : null}
-                <TableHead className="w-24 text-right @max-sm/archive:w-20">
+                <TableHead numeric className="w-24 @max-sm/archive:w-20">
                   <T context="table column, when the thread was archived">Archived</T>
                 </TableHead>
-                <TableHead className="hidden w-24 text-right @xl/archive:table-cell">
+                <TableHead numeric className="hidden w-24 @xl/archive:table-cell">
                   <T context="table column, when the thread was created">Created</T>
                 </TableHead>
                 <TableHead className="w-px @sm/archive:w-20 @sm/archive:pointer-coarse:w-24">

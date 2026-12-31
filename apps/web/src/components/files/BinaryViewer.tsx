@@ -8,6 +8,14 @@ import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { useFormattingLocale } from "~/i18n/I18nProvider";
 import { lazyPanel } from "~/lib/lazyPanel";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "~/components/ui/table";
 import { textDirection } from "~/textDirection";
 
 import {
@@ -385,33 +393,27 @@ export default function BinaryViewer(props: {
           onKeyDown={selectRenderedContentOnSelectAll}
           className="scrollbar-gutter-both min-h-0 flex-1 overflow-auto outline-none"
         >
-          <table
-            aria-label={gt`Archive entries`}
-            className="w-full border-separate border-spacing-0 text-xs"
-          >
-            <thead className="sticky top-0 bg-background text-muted-foreground">
-              <tr>
-                <th scope="col" className="px-3 py-2 text-left font-normal">
+          <Table scroll={false} aria-label={gt`Archive entries`}>
+            <TableHeader sticky>
+              <TableRow>
+                <TableHead>
                   <T context="column header, file name">Name</T>
-                </th>
-                <th scope="col" className="px-3 py-2 text-right font-normal">
+                </TableHead>
+                <TableHead numeric>
                   <T context="column header, file size">Size</T>
-                </th>
-                <th scope="col" className="px-3 py-2 text-right font-normal">
+                </TableHead>
+                <TableHead numeric>
                   <T context="column header, last modified date">Modified</T>
-                </th>
-              </tr>
-            </thead>
-            <tbody>
+                </TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
               {archiveRows.map((item) => (
-                <tr
-                  key={item.directory ? `d:${item.path}` : `f:${item.entryPath}`}
-                  className="hover:bg-muted/40"
-                >
-                  <td className="max-w-0 border-b border-border/60">
+                <TableRow key={item.directory ? `d:${item.path}` : `f:${item.entryPath}`}>
+                  <TableCell className="max-w-0">
                     <button
                       type="button"
-                      className="flex w-full items-center gap-2 px-3 py-2 text-left hover:text-primary focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+                      className="flex w-full items-center gap-2 rounded-sm py-1 text-left outline-none hover:text-primary focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
                       onClick={() => {
                         flushSync(() => {
                           if (item.directory) setFolder(`${item.path}/`);
@@ -444,17 +446,17 @@ export default function BinaryViewer(props: {
                         {item.path.slice(folder.length)}
                       </span>
                     </button>
-                  </td>
-                  <td className="w-20 border-b border-border/60 px-3 py-2 text-right whitespace-nowrap text-muted-foreground tabular-nums">
+                  </TableCell>
+                  <TableCell numeric tone="muted" className="w-20">
                     {formatAttachmentSize(item.size, messages, locale)}
-                  </td>
-                  <td className="w-28 border-b border-border/60 px-3 py-2 text-right whitespace-nowrap text-muted-foreground">
+                  </TableCell>
+                  <TableCell numeric tone="muted" className="w-28">
                     {formatArchiveModifiedDate(item.modified)}
-                  </td>
-                </tr>
+                  </TableCell>
+                </TableRow>
               ))}
-            </tbody>
-          </table>
+            </TableBody>
+          </Table>
           {archiveRows.length === 0 ? (
             <p className="p-6 text-xs text-muted-foreground">
               <T>This folder is empty.</T>
@@ -478,7 +480,7 @@ export default function BinaryViewer(props: {
                   <th
                     key={name}
                     scope="col"
-                    className="border-r border-b border-border/60 px-3 py-2 text-left font-medium whitespace-nowrap"
+                    className="h-8 border-r border-b border-border/60 bg-foreground/4 px-3 text-left font-medium whitespace-nowrap text-muted-foreground"
                   >
                     {name}
                   </th>
@@ -487,7 +489,7 @@ export default function BinaryViewer(props: {
             </thead>
             <tbody>
               {rows.rows.map((row, index) => (
-                <tr key={index} className="even:bg-muted/30">
+                <tr key={index}>
                   {row.map((cell, column) => (
                     <td
                       key={column}

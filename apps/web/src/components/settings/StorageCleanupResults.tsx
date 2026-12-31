@@ -98,7 +98,7 @@ function CleanupRows({
               <SharedTooltipTrigger
                 render={
                   <span
-                    className="min-w-0 truncate text-sm font-medium text-foreground select-text"
+                    className="min-w-0 truncate font-medium text-foreground select-text"
                     dir={textDirection(name)}
                   />
                 }
@@ -115,7 +115,7 @@ function CleanupRows({
                 )}
               </SharedTooltipTrigger>
               {project || machine ? (
-                <span className="max-w-[50%] shrink-0 truncate text-muted-foreground select-text">
+                <span className="max-w-[50%] shrink-0 truncate text-xs text-muted-foreground select-text">
                   {project ? <bdi>{project}</bdi> : null}
                   {project && machine ? " · " : null}
                   {machine ? <bdi>{machine}</bdi> : null}
@@ -124,7 +124,7 @@ function CleanupRows({
             </span>
             <span
               className={cn(
-                "block wrap-anywhere select-text",
+                "block text-xs wrap-anywhere select-text",
                 entry.outcome === "failed" ? "text-destructive" : "text-muted-foreground",
               )}
             >
@@ -144,9 +144,9 @@ function CleanupRows({
           </div>
         </TableCell>
         {showsSize ? (
-          <TableCell className="text-right align-top">
+          <TableCell numeric className="align-top">
             {entry.outcome !== "failed" && (
-              <span className="tabular-nums text-muted-foreground">
+              <span className="text-xs text-muted-foreground">
                 {entry.bytes !== null && <span className="block">{formatBytes(entry.bytes)}</span>}
                 {entry.bytesFreed !== undefined && (
                   <span className="block">{gt`${{ size: formatBytes(entry.bytesFreed) }} freed`}</span>
@@ -206,7 +206,7 @@ export function CleanupResults({
   return (
     <>
       {entries.length > 0 && (
-        <div className="px-1 sm:px-2">
+        <div className="overflow-hidden rounded-[inherit]">
           <Table aria-label={gt`Last run results`} className="table-fixed">
             <TableHeader className={showsSize ? undefined : "sr-only"}>
               <TableRow>
@@ -214,7 +214,7 @@ export function CleanupResults({
                   <T context="table column, the folder or files cleanup looked at">Item</T>
                 </TableHead>
                 {showsSize ? (
-                  <TableHead className="w-24 text-right">
+                  <TableHead numeric className="w-24">
                     <T context="table column, disk space">Size</T>
                   </TableHead>
                 ) : null}

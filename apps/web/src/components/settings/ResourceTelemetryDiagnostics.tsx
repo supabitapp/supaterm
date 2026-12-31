@@ -28,7 +28,7 @@ import {
 import * as DateTime from "effect/DateTime";
 import * as Option from "effect/Option";
 import { RegistryContext } from "@effect/atom-react";
-import { useContext, useRef, useState, type ReactNode } from "react";
+import { useContext, useRef, useState, type ReactNode, type ComponentProps } from "react";
 import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
@@ -46,6 +46,7 @@ import { useAtomCommand } from "../../state/use-atom-command";
 import { useRelativeTimeState } from "../../hooks/useRelativeTimeState";
 import { Button } from "../ui/button";
 import { ScrollArea } from "../ui/scroll-area";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "../ui/table";
 import { Toggle, ToggleGroup } from "../ui/toggle-group";
 import { toastManager } from "../ui/toast";
 import {
@@ -61,12 +62,6 @@ import {
   shouldShowResourceMonitorRetry,
   visibleResourceTelemetryProcesses,
 } from "./ResourceTelemetryDiagnostics.logic";
-import {
-  DIAGNOSTICS_STICKY_CELL_CLASS,
-  DIAGNOSTICS_WIDE_ONLY_CELL_CLASS,
-  DiagnosticsTableHead,
-  diagnosticsZeroClass,
-} from "./DiagnosticsTableHead";
 import { StatBlock } from "./StatBlock";
 import { SettingsSection } from "./settingsLayout";
 import { T, useGT, msg, useMessages, Var, plural, part, mSource } from "gt-react";
@@ -79,9 +74,6 @@ const HISTORY_WINDOWS = [
   { windowMs: 30 * 60_000, bucketMs: 60_000 },
   { windowMs: 60 * 60_000, bucketMs: 2 * 60_000 },
 ] as const;
-
-// Below this width a PID column leaves the name column under 220px, which truncates nested names.
-const TREE_PID_CELL_CLASS = "hidden @min-[59rem]/diagnostics:table-cell";
 
 function formatRate(value: number): string {
   return `${formatBytes(value)}/s`;
@@ -484,7 +476,7 @@ function ProcessTreeName({
           label={process.command || process.name}
           variant="code"
         />
-        <span className="block tabular-nums text-muted-foreground @min-[59rem]/diagnostics:hidden">
+        <span className="block tabular-nums text-muted-foreground @4xl/table:hidden">
           {gt`PID ${{ pid: process.identity.pid }}`}
         </span>
       </div>
@@ -502,23 +494,24 @@ function IoRateCell({
   semantics: string;
 }) {
   return (
-    <td
-      className={cn(
-        "px-3 py-2 text-right font-mono tabular-nums",
-        diagnosticsZeroClass(bytesPerSecond),
-      )}
-    >
+    <TableCell numeric showFrom="3xl" tone={bytesPerSecond > 0 ? "default" : "muted"}>
       <SharedTooltipTrigger render={<span>{formatRate(bytesPerSecond)}</span>} label={semantics} />
       <span className="block text-muted-foreground">{formatBytes(totalBytes)}</span>
-    </td>
+    </TableCell>
   );
 }
 
-function BytesCell({ bytes }: { bytes: number }) {
+function BytesCell({
+  bytes,
+  showFrom,
+}: {
+  bytes: number;
+  showFrom?: ComponentProps<typeof TableCell>["showFrom"];
+}) {
   return (
-    <td className={cn("px-3 py-2 text-right font-mono tabular-nums", diagnosticsZeroClass(bytes))}>
+    <TableCell numeric showFrom={showFrom} tone={bytes > 0 ? "default" : "muted"}>
       {formatBytes(bytes)}
-    </td>
+    </TableCell>
   );
 }
 
@@ -565,6 +558,7 @@ function ProcessTable({
   signalingKeys: ReadonlySet<string>;
   onSignal: (process: ResourceTelemetryProcess, signal: ServerProcessSignal) => void;
 }) {
+  const gt = useGT();
   const messages = useMessages();
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(() => new Set());
   const visible = visibleResourceTelemetryProcesses(processes, collapsed);
@@ -588,73 +582,76 @@ function ProcessTable({
         hideScrollbars
         className="max-h-[min(68vh,48rem)] w-full max-w-full"
       >
-        <table className="w-full min-w-[54rem] table-fixed text-left text-xs">
-          <DiagnosticsTableHead sticky>
-            <tr>
-              <th className="px-4 sm:pl-5">
+        <Table
+          density="compact"
+          scroll={false}
+          aria-label={gt`Process tree`}
+          className="min-w-104 table-fixed"
+        >
+          <TableHeader sticky>
+            <TableRow>
+              <TableHead>
                 <T>Process</T>
-              </th>
-              <th className="w-28 px-3">
+              </TableHead>
+              <TableHead showFrom="4xl" className="w-28">
                 <T>Category</T>
-              </th>
-              <th className="w-18 px-3 text-right">
+              </TableHead>
+              <TableHead numeric className="w-18">
                 <T>CPU</T>
-              </th>
-              <th className="w-20 px-3 text-right">
+              </TableHead>
+              <TableHead numeric showFrom="xl" className="w-20">
                 <T>CPU time</T>
-              </th>
-              <th className="w-22 px-3 text-right">
+              </TableHead>
+              <TableHead numeric className="w-22">
                 <T>Memory</T>
-              </th>
-              <th className="w-24 px-3 text-right">
+              </TableHead>
+              <TableHead numeric showFrom="3xl" className="w-24">
                 <T>Read/s</T>
-                <span className="block font-normal">
+                <span className="block">
                   <T context="bytes since the process started">Total</T>
                 </span>
-              </th>
-              <th className="w-24 px-3 text-right">
+              </TableHead>
+              <TableHead numeric showFrom="3xl" className="w-24">
                 <T>Write/s</T>
-                <span className="block font-normal">
+                <span className="block">
                   <T context="bytes since the process started">Total</T>
                 </span>
-              </th>
-              <th className={cn("w-20 px-3 text-right", TREE_PID_CELL_CLASS)}>
+              </TableHead>
+              <TableHead numeric showFrom="4xl" className="w-20">
                 <T>PID</T>
-              </th>
-              <th className={cn("w-24 px-2 text-right sm:pr-4", DIAGNOSTICS_STICKY_CELL_CLASS)}>
+              </TableHead>
+              <TableHead numeric className="w-24">
                 <T>Kill</T>
-              </th>
-            </tr>
-          </DiagnosticsTableHead>
-          <tbody className="divide-y divide-border/50">
+              </TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
             {visible.length === 0 ? (
-              <tr>
-                <td colSpan={9} className="px-4 py-5 text-xs text-muted-foreground sm:px-5">
+              <TableRow>
+                <TableCell colSpan={9} tone="muted" className="whitespace-normal">
                   <T>Waiting for the native process monitor.</T>
-                </td>
-              </tr>
+                </TableCell>
+              </TableRow>
             ) : null}
             {visible.map((process) => (
-              <tr key={processIdentityKey(process)} className="hover:bg-muted/20">
-                <td className="px-4 py-2 sm:pl-5">
+              <TableRow key={processIdentityKey(process)}>
+                <TableCell>
                   <ProcessTreeName
                     process={process}
                     collapsed={collapsed.has(processIdentityKey(process))}
                     onToggle={toggle}
                   />
-                </td>
-                <td className="truncate px-3 py-2 text-2xs text-muted-foreground">
-                  {categoryLabel(process.category, messages)}
-                </td>
-                <td className="px-3 py-2 text-right font-mono tabular-nums">
-                  {formatCpuPercent(process.cpuPercent)}%
-                </td>
-                <td className="px-3 py-2 text-right font-mono tabular-nums">
+                </TableCell>
+                <TableCell showFrom="4xl" tone="muted">
+                  <span className="block truncate">
+                    {categoryLabel(process.category, messages)}
+                  </span>
+                </TableCell>
+                <TableCell numeric>{formatCpuPercent(process.cpuPercent)}%</TableCell>
+                <TableCell numeric showFrom="xl">
                   {formatCpuTime(process.cpuTimeMs / 1_000, messages)}
-                </td>
-                <td className="px-3 py-2 text-right font-mono tabular-nums">
-                  {formatBytes(process.residentBytes)}
-                </td>
+                </TableCell>
+                <TableCell numeric>{formatBytes(process.residentBytes)}</TableCell>
                 <IoRateCell
                   bytesPerSecond={process.ioReadBytesPerSecond}
                   totalBytes={process.ioReadBytes}
@@ -665,26 +662,21 @@ function ProcessTable({
                   totalBytes={process.ioWriteBytes}
                   semantics={ioSemanticsLabel(process.ioSemantics, messages)}
                 />
-                <td
-                  className={cn(
-                    "px-3 py-2 text-right font-mono tabular-nums text-muted-foreground",
-                    TREE_PID_CELL_CLASS,
-                  )}
-                >
+                <TableCell numeric showFrom="4xl" tone="muted">
                   {process.identity.pid}
-                </td>
-                <td className={cn("px-2 py-2 text-right sm:pr-4", DIAGNOSTICS_STICKY_CELL_CLASS)}>
+                </TableCell>
+                <TableCell numeric>
                   <ProcessActions
                     process={process}
                     canMaintainEnvironment={canMaintainEnvironment}
                     signalingKeys={signalingKeys}
                     onSignal={onSignal}
                   />
-                </td>
-              </tr>
+                </TableCell>
+              </TableRow>
             ))}
-          </tbody>
-        </table>
+          </TableBody>
+        </Table>
       </ScrollArea>
     </div>
   );
@@ -695,6 +687,7 @@ function HistoryProcessTable({
 }: {
   processes: ReadonlyArray<ResourceTelemetryProcessSummary> | null;
 }) {
+  const gt = useGT();
   const messages = useMessages();
   return (
     <div className="border-t border-border/60">
@@ -704,88 +697,86 @@ function HistoryProcessTable({
         hideScrollbars
         className="max-h-[28rem] w-full max-w-full"
       >
-        <table className="w-full min-w-[52rem] table-fixed text-left text-xs">
-          <DiagnosticsTableHead sticky>
-            <tr>
-              <th className="px-4 sm:pl-5">
+        <Table
+          density="compact"
+          scroll={false}
+          aria-label={gt`Process history`}
+          className="min-w-80 table-fixed"
+        >
+          <TableHeader sticky>
+            <TableRow>
+              <TableHead>
                 <T>Process</T>
-              </th>
-              <th className="w-32 px-3">
+              </TableHead>
+              <TableHead showFrom="4xl" className="w-32">
                 <T>Category</T>
-              </th>
-              <th className="w-20 px-3 text-right">
+              </TableHead>
+              <TableHead numeric showFrom="xl" className="w-20">
                 <T>CPU time</T>
-              </th>
-              <th className="w-20 px-3 text-right">
+              </TableHead>
+              <TableHead numeric className="w-20">
                 <T>Peak CPU</T>
-              </th>
-              <th className="w-24 px-3 text-right">
+              </TableHead>
+              <TableHead numeric className="w-26">
                 <T>Peak memory</T>
-              </th>
-              <th className="w-22 px-3 text-right">
+              </TableHead>
+              <TableHead numeric showFrom="xl" className="w-20">
                 <T>Read</T>
-              </th>
-              <th className="w-22 px-3 text-right">
+              </TableHead>
+              <TableHead numeric showFrom="xl" className="w-20">
                 <T>Write</T>
-              </th>
-              <th className="w-20 px-3 text-right">
+              </TableHead>
+              <TableHead numeric showFrom="3xl" className="w-20">
                 <T>Samples</T>
-              </th>
-              <th className={cn("w-20 px-3 text-right sm:pr-5", DIAGNOSTICS_WIDE_ONLY_CELL_CLASS)}>
+              </TableHead>
+              <TableHead numeric showFrom="4xl" className="w-20">
                 <T>PID</T>
-              </th>
-            </tr>
-          </DiagnosticsTableHead>
-          <tbody className="divide-y divide-border/50">
+              </TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
             {processes !== null && processes.length === 0 ? (
-              <tr>
-                <td colSpan={9} className="px-4 py-5 text-xs text-muted-foreground sm:px-5">
+              <TableRow>
+                <TableCell colSpan={9} tone="muted" className="whitespace-normal">
                   <T>No retained process samples in this window.</T>
-                </td>
-              </tr>
+                </TableCell>
+              </TableRow>
             ) : null}
             {processes?.map((process) => (
-              <tr key={processIdentityKey(process)} className="hover:bg-muted/20">
-                <td className="px-4 py-2 sm:pl-5">
+              <TableRow key={processIdentityKey(process)}>
+                <TableCell>
                   <SharedTooltipTrigger
                     render={
-                      <span dir="ltr" className="block truncate font-medium text-foreground">
+                      <span dir="ltr" className="block truncate font-medium">
                         {process.name || process.command}
                       </span>
                     }
                     label={process.command || process.name}
                     variant="code"
                   />
-                </td>
-                <td className="truncate px-3 py-2 text-2xs text-muted-foreground">
-                  {categoryLabel(process.category, messages)}
-                </td>
-                <td className="px-3 py-2 text-right font-mono tabular-nums">
+                </TableCell>
+                <TableCell showFrom="4xl" tone="muted">
+                  <span className="block truncate">
+                    {categoryLabel(process.category, messages)}
+                  </span>
+                </TableCell>
+                <TableCell numeric showFrom="xl">
                   {formatCpuTime(process.cpuTimeMs / 1_000, messages)}
-                </td>
-                <td className="px-3 py-2 text-right font-mono tabular-nums">
-                  {formatCpuPercent(process.maxCpuPercent)}%
-                </td>
-                <td className="px-3 py-2 text-right font-mono tabular-nums">
-                  {formatBytes(process.peakRssBytes)}
-                </td>
-                <BytesCell bytes={process.ioReadBytes} />
-                <BytesCell bytes={process.ioWriteBytes} />
-                <td className="px-3 py-2 text-right font-mono tabular-nums text-muted-foreground">
+                </TableCell>
+                <TableCell numeric>{formatCpuPercent(process.maxCpuPercent)}%</TableCell>
+                <TableCell numeric>{formatBytes(process.peakRssBytes)}</TableCell>
+                <BytesCell bytes={process.ioReadBytes} showFrom="xl" />
+                <BytesCell bytes={process.ioWriteBytes} showFrom="xl" />
+                <TableCell numeric showFrom="3xl" tone="muted">
                   {process.sampleCount}
-                </td>
-                <td
-                  className={cn(
-                    "px-3 py-2 text-right font-mono tabular-nums text-muted-foreground sm:pr-5",
-                    DIAGNOSTICS_WIDE_ONLY_CELL_CLASS,
-                  )}
-                >
+                </TableCell>
+                <TableCell numeric showFrom="4xl" tone="muted">
                   {process.identity.pid}
-                </td>
-              </tr>
+                </TableCell>
+              </TableRow>
             ))}
-          </tbody>
-        </table>
+          </TableBody>
+        </Table>
       </ScrollArea>
     </div>
   );
@@ -796,55 +787,60 @@ function AttributionTable({
 }: {
   entries: ReadonlyArray<ResourceAttributionEntry> | null;
 }) {
+  const gt = useGT();
   return (
-    <div className="overflow-x-auto border-t border-border/60">
-      <table className="w-full min-w-[40rem] table-fixed text-left text-xs">
-        <DiagnosticsTableHead>
-          <tr>
-            <th className="w-[24%] px-4 sm:pl-5">
+    <div className="overflow-hidden rounded-b-xl border-t border-border/60">
+      <Table density="compact" aria-label={gt`Application I/O`} className="min-w-80 table-fixed">
+        <TableHeader>
+          <TableRow>
+            <TableHead className="w-[24%]">
               <T>Component</T>
-            </th>
-            <th className="px-3">
+            </TableHead>
+            <TableHead>
               <T>Operation</T>
-            </th>
-            <th className="w-24 px-3 text-right">
+            </TableHead>
+            <TableHead numeric className="w-24">
               <T>Logical read</T>
-            </th>
-            <th className="w-24 px-3 text-right">
+            </TableHead>
+            <TableHead numeric className="w-26">
               <T>Logical write</T>
-            </th>
-            <th className="w-20 px-3 text-right">
+            </TableHead>
+            <TableHead numeric showFrom="xl" className="w-20">
               <T>Count</T>
-            </th>
-            <th className="w-20 px-3 text-right sm:pr-5">
+            </TableHead>
+            <TableHead numeric showFrom="xl" className="w-20">
               <T>Time</T>
-            </th>
-          </tr>
-        </DiagnosticsTableHead>
-        <tbody className="divide-y divide-border/50">
+            </TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
           {entries !== null && entries.length === 0 ? (
-            <tr>
-              <td colSpan={6} className="px-4 py-5 text-xs text-muted-foreground sm:px-5">
+            <TableRow>
+              <TableCell colSpan={6} tone="muted" className="whitespace-normal">
                 <T>No instrumented application I/O has been recorded yet.</T>
-              </td>
-            </tr>
+              </TableCell>
+            </TableRow>
           ) : null}
           {entries?.map((entry) => (
-            <tr key={`${entry.component}:${entry.operation}`} className="hover:bg-muted/20">
-              <td className="truncate px-4 py-2 font-medium text-foreground sm:pl-5">
-                {entry.component}
-              </td>
-              <td className="truncate px-3 py-2 text-muted-foreground">{entry.operation}</td>
+            <TableRow key={`${entry.component}:${entry.operation}`}>
+              <TableCell tone="strong">
+                <span className="block truncate">{entry.component}</span>
+              </TableCell>
+              <TableCell tone="muted">
+                <span className="block truncate">{entry.operation}</span>
+              </TableCell>
               <BytesCell bytes={entry.logicalReadBytes} />
               <BytesCell bytes={entry.logicalWriteBytes} />
-              <td className="px-3 py-2 text-right font-mono tabular-nums">{entry.count}</td>
-              <td className="px-3 py-2 text-right font-mono tabular-nums text-muted-foreground sm:pr-5">
+              <TableCell numeric showFrom="xl">
+                {entry.count}
+              </TableCell>
+              <TableCell numeric showFrom="xl" tone="muted">
                 {formatDurationSeconds(entry.durationMs / 1_000)}s
-              </td>
-            </tr>
+              </TableCell>
+            </TableRow>
           ))}
-        </tbody>
-      </table>
+        </TableBody>
+      </Table>
     </div>
   );
 }
