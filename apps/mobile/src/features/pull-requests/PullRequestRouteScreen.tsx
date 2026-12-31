@@ -24,13 +24,12 @@ import {
   PR_POSITION_LAYOUT,
 } from "./pullRequestAnimations";
 import { canPerformPullRequestAction } from "@supaterm/client-runtime/pull-request-actions";
-import { updatedAgo } from "@supaterm/client-runtime/relative-time";
 import { openOnProviderLabel, PR_ACTION_ICONS, pullRequestActionLabel } from "./pullRequestActions";
 import { usePullRequestPermissions } from "./usePullRequestPermissions";
 import { usePullRequestDescription } from "./usePullRequestDescription";
 import { usePullRequestAction } from "./usePullRequestAction";
 import { useFocusEffect, useNavigation, type StaticScreenProps } from "@react-navigation/native";
-import { RegistryContext, useAtomRefresh, useAtomValue } from "@effect/atom-react";
+import { RegistryContext, useAtomValue } from "@effect/atom-react";
 import {
   pullRequestArtifactPage,
   type PullRequestArtifactSelection,
@@ -43,14 +42,11 @@ import { EnvironmentId, ProjectId } from "@supaterm/contracts/baseSchemas";
 import {
   pullRequestConversationThreads,
   type PullRequestDetail,
-  type PullRequestListEntry,
-  type PullRequestSummary,
 } from "@supaterm/contracts/pullRequest";
 import { PullRequestOverviewLoading } from "./PullRequestOverviewLoading";
 import { copyPullRequestLink, sharePullRequestLink } from "./pullRequestLink";
 import { use, useEffect, useEffectEvent, useMemo, useRef, useState, type ReactNode } from "react";
-import { Platform, Pressable, StyleSheet, View } from "react-native";
-import { copyTextWithHaptic } from "../../lib/copyTextWithHaptic";
+import { Platform, StyleSheet, View } from "react-native";
 import { tryOpenExternalUrl } from "../../lib/openExternalUrl";
 import { RefreshControl } from "../../components/ui/RefreshControl";
 import { NativeScrollView } from "../../native/NativeScrollViewMarker";
@@ -62,9 +58,7 @@ import { useContentTopInset, useContentBottomInset } from "../../components/ui/u
 import { useAdaptiveWorkspaceLayout } from "../layout/AdaptiveWorkspaceLayout";
 import { useAndroidWorkspaceBack } from "../layout/workspace/useAndroidWorkspaceNavigation";
 import { SegmentedControl } from "../../components/ui/SegmentedControl";
-import { SymbolView } from "../../components/ui/AppSymbol";
 import { ScreenContent } from "../../components/ui/ScreenContent";
-import { RelativeTime } from "../../components/RelativeTime";
 import { usePullRequestConnected } from "./usePullRequestConnected";
 import { usePullRequestLiveChecks } from "./usePullRequestLiveChecks";
 import { pullRequestLabelColor } from "./pullRequestList";
@@ -84,11 +78,7 @@ import {
   pullRequestTarget as requestTarget,
   type PullRequestParams,
 } from "./usePullRequestDiff";
-import {
-  PullRequestAvatar,
-  PullRequestDiffStats,
-  PullRequestReadStatus,
-} from "./PullRequestPresentation";
+import { PullRequestReadStatus } from "./PullRequestPresentation";
 import { usePullRequestFilesSection } from "./PullRequestFiles";
 import { usePullRequestMaintainerEdits } from "./usePullRequestMaintainerEdits";
 import { PullRequestDescription } from "./PullRequestDescription";
@@ -97,7 +87,7 @@ import { PullRequestArtifacts } from "./PullRequestArtifacts";
 import { PullRequestTabLoading, PullRequestTabMessage } from "./PullRequestTabStatus";
 import { PullRequestMarkdownRepository } from "./PullRequestMarkdown";
 import {
-  PullRequestStatusMenu,
+  PullRequestIdentity,
   PullRequestChecksRow,
   PullRequestBranchRow,
   PullRequestReviewersRow,
@@ -113,7 +103,7 @@ import {
 } from "@supaterm/client-runtime/source-control-clients";
 import { changeRequestTermKind } from "../../lib/changeRequestTerm";
 import { WorkflowRunsAbout } from "../workflows/WorkflowRunsAbout";
-import { useGT, useMessages, plural, part, select } from "gt-react-native";
+import { useGT, useMessages, select } from "gt-react-native";
 
 function usePullRequestActivityRows(
   params: PullRequestParams,
@@ -168,84 +158,8 @@ function usePullRequestActivityRows(
     hiddenCount: filtered?.hiddenCount ?? 0,
     empty: filtered !== null && rows.length === 0,
     pending: result.isPending && !result.data,
-    error: result.error,
+    query: result,
   };
-}
-
-function PullRequestIdentity(props: {
-  readonly pr: PullRequestDetail | PullRequestListEntry | PullRequestSummary;
-  readonly params: PullRequestParams;
-}) {
-  const gt = useGT();
-  const { pr } = props;
-  return (
-    <View className="gap-2.5">
-      <View className="flex-row flex-wrap items-center justify-between gap-2">
-        <PullRequestStatusMenu pr={pr} params={props.params} />
-        <View className="max-w-full flex-row flex-wrap items-center gap-2">
-          <PullRequestDiffStats
-            additions={pr.additions ?? 0}
-            deletions={pr.deletions ?? 0}
-            compact
-          />
-          {"changedFiles" in pr && pr.changedFiles !== undefined ? (
-            <Text className="text-2xs text-foreground-muted">
-              {gt`${plural(
-                { count: pr.changedFiles },
-                {
-                  one: part`${{ count: pr.changedFiles }} file`,
-                  other: part`${{ count: pr.changedFiles }} files`,
-                },
-              )}`}
-            </Text>
-          ) : null}
-        </View>
-      </View>
-      <Text selectable className="text-lg font-supaterm-semibold leading-6">
-        {pr.title}
-      </Text>
-      <View className="flex-row items-center gap-2">
-        <PullRequestAvatar actor={pr.author ?? null} size={20} />
-        <Text className="min-w-0 flex-1 text-xs font-supaterm-medium" numberOfLines={1}>
-          {pr.author?.login ?? gt`Unknown author`}
-        </Text>
-        <Text className="shrink text-right text-2xs text-foreground-muted" numberOfLines={1}>
-          <RelativeTime timestamp={pr.updatedAt} sentence={updatedAgo} />
-        </Text>
-      </View>
-      <View className="-mt-2 flex-row items-center gap-1.5">
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={gt`Copy base branch ${{ branch: pr.baseBranch }}`}
-          onPress={() => copyTextWithHaptic(pr.baseBranch, { target: "base branch" })}
-          className="max-w-[50%] min-h-[44px] min-w-[44px] justify-center active:opacity-70 android:min-h-[48px] android:min-w-[48px]"
-        >
-          <Text
-            numberOfLines={1}
-            ellipsizeMode="middle"
-            className="rounded-md bg-subtle px-2 py-1 text-center font-mono text-2xs text-foreground-muted"
-          >
-            {pr.baseBranch}
-          </Text>
-        </Pressable>
-        <SymbolView name="arrow.left" size={11} tintColorClassName="accent-icon-muted" />
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={gt`Copy head branch ${{ branch: pr.headBranch }}`}
-          onPress={() => copyTextWithHaptic(pr.headBranch, { target: "head branch" })}
-          className="shrink min-h-[44px] min-w-[44px] justify-center active:opacity-70 android:min-h-[48px] android:min-w-[48px]"
-        >
-          <Text
-            numberOfLines={1}
-            ellipsizeMode="middle"
-            className="rounded-md bg-subtle px-2 py-1 text-center font-mono text-2xs text-foreground-muted"
-          >
-            {pr.headBranch}
-          </Text>
-        </Pressable>
-      </View>
-    </View>
-  );
 }
 
 function PullRequestLabels(props: {
@@ -555,7 +469,6 @@ export function PullRequestRouteScreen({ route }: StaticScreenProps<PullRequestP
     revealActivity();
     // oxlint-disable-next-line react/exhaustive-effect-dependencies -- reruns when activity resolves the URL target, even a thread the filter hides
   }, [params.navigationUrl, params.navigationId, activityTargetIndex, targetThreadId]);
-  const tabContent = activityContent;
   const descriptionY = useRef(0);
   const pendingDescriptionJump = useRef(false);
   const link =
@@ -592,7 +505,6 @@ export function PullRequestRouteScreen({ route }: StaticScreenProps<PullRequestP
       gt`Delete ${{ branch: pr.headBranch }} from ${{ repository: pr.headRepositoryNameWithOwner ?? pr.repository }}? Local branches and worktrees are not changed.`,
     );
   const stack = usePullRequestStack(params, pr);
-  const refreshActivity = useAtomRefresh(composerPullRequests.activity(target));
   const registry = use(RegistryContext);
   const refresh = async () => {
     await pullRefresh.onRefresh(async (signal) => {
@@ -605,7 +517,7 @@ export function PullRequestRouteScreen({ route }: StaticScreenProps<PullRequestP
       if (signal.aborted) return;
       if (guidesEnabled) registry.refresh(composerPullRequests.reviewGuide(target));
       stack.refresh();
-      refreshActivity();
+      activityContent.query.refresh();
       filesContent.refresh();
     });
     if (section !== "artifacts" || !artifacts) return;
@@ -800,22 +712,24 @@ export function PullRequestRouteScreen({ route }: StaticScreenProps<PullRequestP
       <PullRequestActivityFilters
         value={activityFilter}
         onChange={activity.setFilter}
-        hiddenCount={tabContent.hiddenCount}
+        hiddenCount={activityContent.hiddenCount}
       />
-      {tabContent.error ? (
+      {activityContent.query.error ? (
         <PullRequestTabMessage
           title={gt`Could not load activity`}
-          error={tabContent.error}
-          onRetry={refreshActivity}
+          error={activityContent.query.error}
+          retry={activityContent.query}
           icon="text.bubble"
         />
-      ) : tabContent.pending ? (
+      ) : activityContent.pending ? (
         <PullRequestTabLoading label={gt`Loading activity`} />
-      ) : tabContent.empty ? (
+      ) : activityContent.empty ? (
         <PullRequestTabMessage
           icon="text.bubble"
           title={
-            tabContent.hiddenCount ? gt`No activity matches these filters.` : gt`No activity yet`
+            activityContent.hiddenCount
+              ? gt`No activity matches these filters.`
+              : gt`No activity yet`
           }
         />
       ) : null}
@@ -928,7 +842,7 @@ export function PullRequestRouteScreen({ route }: StaticScreenProps<PullRequestP
                     ...(tab === "code"
                       ? filesContent.rows
                       : tab === "activity"
-                        ? tabContent.rows
+                        ? activityContent.rows
                         : NO_TAB_ROWS),
                   ]}
                   keyExtractor={(row) => row.key}
@@ -973,7 +887,7 @@ export function PullRequestRouteScreen({ route }: StaticScreenProps<PullRequestP
                             setHeaderHeight(event.nativeEvent.layout.height);
                           }}
                         >
-                          <PullRequestIdentity pr={identity} params={params} />
+                          <PullRequestIdentity pr={identity} action={action} />
                           {/* UIKit draws the tapped control's glass lens outside the hidden
                               tab's opacity, so only the visible tab mounts the control. */}
                           {Platform.OS !== "ios" || section === tab ? (
@@ -993,7 +907,7 @@ export function PullRequestRouteScreen({ route }: StaticScreenProps<PullRequestP
                         </View>
                       ) : null}
                       <PullRequestReadStatus
-                        pending={result.isPending && !identity}
+                        pending={result.isPending && (!identity || !!result.error)}
                         onRetry={refreshDetail}
                         error={result.error}
                         notFoundNumber={

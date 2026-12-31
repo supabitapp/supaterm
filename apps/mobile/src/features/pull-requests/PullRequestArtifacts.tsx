@@ -32,19 +32,20 @@ function HtmlArtifact({
 }) {
   const gt = useGT();
   const [approved, setApproved] = useState<string | null>(null);
-  const { data, error, refresh } = useEnvironmentQuery(
+  const query = useEnvironmentQuery(
     composerPullRequests.artifacts({
       ...target,
       input: { ...target.input, html: { number, updatedAt } },
     }),
   );
+  const { data, error } = query;
   const html = data?.html;
   if (html === undefined) {
     return error || data ? (
       <PullRequestTabMessage
         icon="doc.text"
         title={gt`Preview unavailable`}
-        {...(error ? { error, onRetry: refresh } : {})}
+        {...(error ? { error, retry: query } : {})}
       />
     ) : (
       <AppActivityIndicator />
@@ -93,9 +94,8 @@ export function PullRequestArtifacts({
   const { url, revision, expanded, target } = view;
   const { page } = target.input;
   const select = (page: number, expanded: number | null) => onSelect({ revision, page, expanded });
-  const { data, error, refresh, isPending } = useEnvironmentQuery(
-    composerPullRequests.artifacts(target),
-  );
+  const query = useEnvironmentQuery(composerPullRequests.artifacts(target));
+  const { data, error } = query;
   return (
     <View className="gap-3">
       {error ? (
@@ -103,7 +103,7 @@ export function PullRequestArtifacts({
           icon="archivebox"
           title={gt`Could not load artifacts`}
           error={error}
-          {...(isPending ? {} : { onRetry: refresh })}
+          retry={query}
         />
       ) : !data ? (
         <PullRequestTabLoading label={gt`Loading artifacts`} />

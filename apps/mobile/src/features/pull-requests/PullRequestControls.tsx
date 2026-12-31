@@ -207,7 +207,10 @@ export function PullRequestActionToolbar(props: {
                 actions={agentActions.map((action) => agent.menuAction(action.task))}
                 onPressAction={({ nativeEvent }) => agent.select(nativeEvent.event)}
               >
-                <View className="size-[48px] items-center justify-center">
+                <View
+                  accessibilityState={{ disabled: agent.disabled }}
+                  className="size-[48px] items-center justify-center"
+                >
                   <SymbolView
                     name="ellipsis.bubble"
                     size={22}

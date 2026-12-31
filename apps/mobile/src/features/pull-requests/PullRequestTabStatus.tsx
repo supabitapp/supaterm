@@ -3,17 +3,18 @@ import { View } from "react-native";
 import { AppText as Text } from "../../components/ui/AppText";
 import { SymbolView, type AppSymbolName } from "../../components/ui/AppSymbol";
 import { Button } from "../../components/ui/Button";
+import type { EnvironmentQueryView } from "../../state/query";
 
 export function PullRequestTabMessage({
   icon,
   title,
   error,
-  onRetry,
+  retry,
 }: {
   readonly icon: AppSymbolName;
   readonly title: string;
   readonly error?: string;
-  readonly onRetry?: () => void;
+  readonly retry?: Pick<EnvironmentQueryView<unknown>, "refresh" | "isPending"> | undefined;
 }) {
   const gt = useGT();
   return (
@@ -33,9 +34,14 @@ export function PullRequestTabMessage({
           {error}
         </Text>
       ) : null}
-      {onRetry ? (
+      {retry ? (
         <View className="pt-2">
-          <Button label={gt`Retry`} tone="secondary" onPress={onRetry} />
+          <Button
+            label={gt`Retry`}
+            tone="secondary"
+            onPress={retry.refresh}
+            loading={retry.isPending}
+          />
         </View>
       ) : null}
     </View>

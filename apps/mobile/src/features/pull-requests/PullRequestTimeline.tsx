@@ -271,7 +271,7 @@ export function pullRequestTimelineRows(
                 <>
                   <SymbolView name="doc.text" size={14} tintColorClassName="accent-icon-muted" />
                   <Text className="flex-1 font-mono text-xs" ellipsizeMode="head" numberOfLines={1}>
-                    {thread.path.split("/").at(-1)}
+                    {thread.path}
                     {thread.line ? `:${thread.line}` : ""}
                   </Text>
                 </>

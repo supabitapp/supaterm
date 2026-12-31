@@ -304,7 +304,7 @@ function FilesError({ files: { diff } }: { readonly files: ChangedFiles }) {
       icon="file.diff"
       title={gt`Could not load changed files`}
       error={diff.error}
-      {...(diff.nextCursor ? {} : { onRetry: diff.retry })}
+      retry={diff.nextCursor ? undefined : { refresh: diff.retry, isPending: diff.isPending }}
     />
   ) : null;
 }

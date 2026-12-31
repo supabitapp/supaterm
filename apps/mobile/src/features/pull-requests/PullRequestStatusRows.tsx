@@ -1,3 +1,6 @@
+import { updatedAgo } from "@supaterm/client-runtime/relative-time";
+import { RelativeTime } from "../../components/RelativeTime";
+import { copyTextWithHaptic } from "../../lib/copyTextWithHaptic";
 import { parsePullRequestAnchor } from "@supaterm/shared/pullRequestAnchor";
 import { usePullRequestConnected } from "./usePullRequestConnected";
 import { useAtomValue } from "@effect/atom-react";
@@ -19,7 +22,7 @@ import { tryOpenExternalUrl } from "../../lib/openExternalUrl";
 import { AppText as Text } from "../../components/ui/AppText";
 import { SymbolView } from "../../components/ui/AppSymbol";
 import { Menu } from "../../components/ui/Menu";
-import { PullRequestAvatar } from "./PullRequestPresentation";
+import { PullRequestAvatar, PullRequestDiffStats } from "./PullRequestPresentation";
 import { PullRequestCardRow } from "./PullRequestControls";
 import { PullRequestAgentRow } from "./PullRequestAgentRow";
 import { PullRequestGlyph } from "./pullRequestGlyphs";
@@ -58,17 +61,86 @@ const CHECK_PRIORITY = {
   success: 6,
 };
 
-export function PullRequestStatusMenu(props: {
+type IdentityProps = {
   readonly pr: PullRequestDetail | PullRequestListEntry | PullRequestSummary;
-  readonly params: PullRequestParams;
-}) {
+  readonly action: ReturnType<typeof usePullRequestAction>;
+};
+
+function BranchChip({ branch, side }: { readonly branch: string; readonly side: "base" | "head" }) {
+  const gt = useGT();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={
+        side === "base" ? gt`Copy base branch ${{ branch }}` : gt`Copy head branch ${{ branch }}`
+      }
+      onPress={() => copyTextWithHaptic(branch, { target: `${side} branch` })}
+      className={`${side === "base" ? "max-w-[50%]" : "shrink"} min-h-[44px] min-w-[44px] justify-center active:opacity-70 android:min-h-[48px] android:min-w-[48px]`}
+    >
+      <Text
+        numberOfLines={1}
+        ellipsizeMode="middle"
+        className="rounded-md bg-subtle px-2 py-1 text-center font-mono text-2xs text-foreground-muted"
+      >
+        {branch}
+      </Text>
+    </Pressable>
+  );
+}
+
+export function PullRequestIdentity(props: IdentityProps) {
+  const gt = useGT();
   const { pr } = props;
-  const action = usePullRequestAction(props.params, "capabilities" in pr ? pr : null);
+  return (
+    <View className="gap-2.5">
+      <View className="flex-row flex-wrap items-center justify-between gap-2">
+        <PullRequestStatusMenu {...props} />
+        <View className="max-w-full flex-row flex-wrap items-center gap-2">
+          <PullRequestDiffStats
+            additions={pr.additions ?? 0}
+            deletions={pr.deletions ?? 0}
+            compact
+          />
+          {"changedFiles" in pr && pr.changedFiles !== undefined ? (
+            <Text className="text-2xs text-foreground-muted">
+              {gt`${plural(
+                { count: pr.changedFiles },
+                {
+                  one: part`${{ count: pr.changedFiles }} file`,
+                  other: part`${{ count: pr.changedFiles }} files`,
+                },
+              )}`}
+            </Text>
+          ) : null}
+        </View>
+      </View>
+      <Text selectable className="text-lg font-supaterm-semibold leading-6">
+        {pr.title}
+      </Text>
+      <View className="flex-row items-center gap-2">
+        <PullRequestAvatar actor={pr.author ?? null} size={20} />
+        <Text className="min-w-0 flex-1 text-xs font-supaterm-medium" numberOfLines={1}>
+          {pr.author?.login ?? gt`Unknown author`}
+        </Text>
+        <Text className="shrink text-right text-2xs text-foreground-muted" numberOfLines={1}>
+          <RelativeTime timestamp={pr.updatedAt} sentence={updatedAgo} />
+        </Text>
+      </View>
+      <View className="-mt-2 flex-row items-center gap-1.5">
+        <BranchChip side="base" branch={pr.baseBranch} />
+        <SymbolView name="arrow.left" size={11} tintColorClassName="accent-icon-muted" />
+        <BranchChip side="head" branch={pr.headBranch} />
+      </View>
+    </View>
+  );
+}
+
+function PullRequestStatusMenu({ pr, action }: IdentityProps) {
   const actions = STATUS_ACTIONS.filter(action.available);
   const gt = useGT();
   const m = useMessages();
   const status = pullRequestStatus({ state: pr.state, isDraft: pr.isDraft === true }, m);
-  const terminology = sourceControlClients.get(props.pr.provider).changeRequest;
+  const terminology = sourceControlClients.get(pr.provider).changeRequest;
   const term = changeRequestTermKind(terminology);
   const trigger = (
     <Pressable
