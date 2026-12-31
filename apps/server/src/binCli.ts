@@ -24,6 +24,7 @@ import * as CliOutputLive from "./cli/cliOutput.ts";
 import { closestCommand } from "./cli/closestCommand.ts";
 import type { doctorCommand } from "./cli/doctor.ts";
 import type { environmentCommand } from "./cli/environment.ts";
+import type { fleetCommand } from "./cli/fleet.ts";
 import type { installCommand } from "./cli/install.ts";
 import type { mcpCommand } from "./cli/mcp.ts";
 import type { pairCommand } from "./cli/pair.ts";
@@ -142,6 +143,7 @@ type LoadedCliSubcommand =
   | typeof pairCommand
   | typeof authCommand
   | typeof environmentCommand
+  | typeof fleetCommand
   | typeof mcpCommand
   | typeof browserCommand
   | typeof projectCommand
@@ -219,6 +221,12 @@ const subcommandEntries: ReadonlyArray<CliSubcommand | LazySubcommandDescriptor>
     name: "pair",
     description: "Connect another device with a QR code, a link, or four words.",
     load: () => import("./cli/pair.ts").then((m) => m.pairCommand),
+  },
+  {
+    name: "fleet",
+    description:
+      "Group your computers and phones so each can open every Fleet computer, without an account.",
+    load: () => import("./cli/fleet.ts").then((m) => m.fleetCommand),
   },
   {
     name: "auth",
@@ -347,7 +355,7 @@ const subcommandEntries: ReadonlyArray<CliSubcommand | LazySubcommandDescriptor>
 ];
 
 const subcommandGroups = [
-  ["Run and connect", ["up", "pair", "status", "start", "serve", "app", "relay-client"]],
+  ["Run and connect", ["up", "pair", "fleet", "status", "start", "serve", "app", "relay-client"]],
   ["Projects and automation", ["project", "thread", "workflow", "mcp", "browser"]],
   ["Settings and access", ["settings", "theme", "environment", "auth", "policy"]],
   ["Install and update", ["service", "install", "update", "uninstall"]],
