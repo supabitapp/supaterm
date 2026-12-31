@@ -3,6 +3,7 @@ import { ScreenScrollView as ScrollView } from "../../components/ui/ScreenScroll
 import { AppText as Text } from "../../components/ui/AppText";
 import { Button } from "../../components/ui/Button";
 import { useSearchListBottomInset } from "../../components/ui/useBarInset";
+import { useRelativeTime } from "../../components/RelativeTime";
 import { ProjectFavicon } from "../../components/ProjectFavicon";
 import * as Dialog from "../../components/ui/Dialog";
 import { AuthOrchestrationOperateScope } from "@supaterm/contracts/auth";
@@ -19,7 +20,10 @@ import {
   type EnvironmentProject,
   shellSnapshotSequence,
 } from "@supaterm/client-runtime/state/shell";
+import { lastActiveTime } from "@supaterm/client-runtime/state/thread-sort";
 import { rankByName } from "@supaterm/shared/searchRanking";
+import { useAtomValue } from "@effect/atom-react";
+import * as DateTime from "effect/DateTime";
 import { useNavigation } from "@react-navigation/native";
 import { useRef, useState } from "react";
 import { View } from "react-native";
@@ -109,12 +113,27 @@ export function SettingsProjectOverviewRouteScreen() {
   // The native search bar comes back empty after it was hidden.
   if (search === undefined && query !== "") setQuery("");
   const searchListBottomInset = useSearchListBottomInset(search);
-  const matchingProjectGroups = rankByName(
-    selectableProjectGroups,
+  const lastActiveTimes = useAtomValue(environmentThreadShells.projectLastActiveTimesAtom);
+  const projectRows = selectableProjectGroups.map((entry) => {
+    const refs = entry.memberProjectRefs.filter((ref) =>
+      selectedEnvironmentIds.has(ref.environmentId),
+    );
+    const environmentIds = new Set(refs.map((ref) => ref.environmentId));
+    return {
+      group: entry,
+      environments: selectedTargets
+        .filter((target) => environmentIds.has(target.environmentId))
+        .map((target) => target.label)
+        .join(", "),
+      lastActive: lastActiveTime(lastActiveTimes, refs),
+    };
+  });
+  const matchingProjectRows = rankByName(
+    projectRows,
     query,
-    (entry) => entry.label,
-    (entry) =>
-      entry.members.map(({ project }) => `${project.title} ${project.workspaceRoot}`).join(" "),
+    ({ group }) => group.label,
+    ({ group, environments }) =>
+      `${environments} ${group.members.map(({ project }) => `${project.title} ${project.workspaceRoot}`).join(" ")}`,
   );
 
   return (
@@ -132,16 +151,15 @@ export function SettingsProjectOverviewRouteScreen() {
         }}
       >
         {selectedProjectKey === null ? (
-          matchingProjectGroups.length ? (
+          matchingProjectRows.length ? (
             <SettingsSection title={gt`Choose a project`} separated>
-              {matchingProjectGroups.map(({ key, label, archived, representative }) => (
-                <ListRow
-                  key={key}
-                  label={archived ? gt`${{ project: label }} · Archived` : label}
-                  description={representative.workspaceRoot}
-                  descriptionLines={1}
-                  descriptionEllipsizeMode="head"
-                  onPress={() => selectProject(key)}
+              {matchingProjectRows.map(({ group, environments, lastActive }) => (
+                <ProjectRow
+                  key={group.key}
+                  group={group}
+                  environments={selectedTargets.length > 1 ? environments : null}
+                  lastActive={lastActive}
+                  onPress={() => selectProject(group.key)}
                 />
               ))}
             </SettingsSection>
@@ -182,6 +200,27 @@ export function SettingsProjectOverviewRouteScreen() {
         )}
       </ScrollView>
     </SettingsScreen>
+  );
+}
+
+function ProjectRow(props: {
+  readonly group: ProjectGroup;
+  readonly environments: string | null;
+  readonly lastActive: number | null;
+  readonly onPress: () => void;
+}) {
+  const gt = useGT();
+  const { label, archived, representative } = props.group;
+  const lastActive = useRelativeTime(
+    props.lastActive === null ? null : DateTime.formatIso(DateTime.makeUnsafe(props.lastActive)),
+  );
+  return (
+    <ListRow
+      label={archived ? gt`${{ project: label }} · Archived` : label}
+      description={[props.environments, representative.workspaceRoot].filter(Boolean).join("\n")}
+      detail={lastActive ?? undefined}
+      onPress={props.onPress}
+    />
   );
 }
 

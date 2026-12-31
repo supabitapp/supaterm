@@ -22,8 +22,7 @@ import {
 import * as HashMap from "effect/HashMap";
 import * as Option from "effect/Option";
 import type * as AsyncResult from "effect/reactivity/AsyncResult";
-import { type ReactNode, useState } from "react";
-import { observeIntersection } from "~/lib/observeIntersection";
+import { useState } from "react";
 import { useSettingsScope } from "./SettingsScopeContext";
 import { useThreadActions } from "../../hooks/useThreadActions";
 import { useClientSettings } from "../../hooks/useSettings";
@@ -34,6 +33,7 @@ import { deleteSelectedThreadEntries } from "../../lib/threadBatchDelete";
 import { Button } from "../ui/button";
 import { Checkbox } from "../ui/checkbox";
 import { SearchField } from "../ui/search-field";
+import { LazyTableRows } from "./LazyTableRows";
 import { Separator } from "../ui/separator";
 import { Table, TableCell, TableHead, TableHeader, TableRow } from "../ui/table";
 import { stackedThreadToast, toastManager } from "../ui/toast";
@@ -66,47 +66,7 @@ function toastFailure(title: string, failure: AsyncResult.Failure<unknown, unkno
   );
 }
 
-const ARCHIVED_ROW_CHUNK_SIZE = 50;
 const ESTIMATED_ARCHIVED_ROW_PX = 41;
-
-// Thousands of archived threads would mount at once, so each chunk of rows mounts only near the
-// visible part of the settings scroller and otherwise keeps its last measured height.
-function ArchivedThreadChunk(props: {
-  readonly rowCount: number;
-  readonly initiallyMounted: boolean;
-  readonly renderRows: () => ReactNode;
-}) {
-  const { rowCount } = props;
-  const [view, setView] = useState({
-    near: props.initiallyMounted,
-    rowHeight: ESTIMATED_ARCHIVED_ROW_PX,
-  });
-  return (
-    <tbody
-      ref={(node) => {
-        if (!node) return;
-        return observeIntersection(
-          node,
-          (entry) =>
-            setView({
-              near: entry.isIntersecting,
-              rowHeight: entry.boundingClientRect.height / rowCount,
-            }),
-          { root: node.closest("[data-settings-page-scroll]"), rootMargin: "1200px 0px" },
-        );
-      }}
-      className="[&:last-child_tr:last-child]:border-0"
-    >
-      {view.near ? (
-        props.renderRows()
-      ) : (
-        <tr aria-hidden className="border-b">
-          <td style={{ height: view.rowHeight * rowCount }} />
-        </tr>
-      )}
-    </tbody>
-  );
-}
 
 export function ArchivedThreadsPanel() {
   const searchableSetting = useSearchableSetting();
@@ -616,21 +576,11 @@ export function ArchivedThreadsPanel() {
                 </TableHead>
               </TableRow>
             </TableHeader>
-            {Array.from(
-              { length: Math.ceil(visibleRows.length / ARCHIVED_ROW_CHUNK_SIZE) },
-              (_, chunkIndex) => {
-                const start = chunkIndex * ARCHIVED_ROW_CHUNK_SIZE;
-                const chunk = visibleRows.slice(start, start + ARCHIVED_ROW_CHUNK_SIZE);
-                return (
-                  <ArchivedThreadChunk
-                    key={chunkIndex}
-                    rowCount={chunk.length}
-                    initiallyMounted={chunkIndex === 0}
-                    renderRows={() => chunk.map(renderRow)}
-                  />
-                );
-              },
-            )}
+            <LazyTableRows
+              items={visibleRows}
+              estimatedRowHeight={ESTIMATED_ARCHIVED_ROW_PX}
+              renderRow={renderRow}
+            />
           </Table>
           {visibleRows.length === 0 ? (
             <p className="px-4 py-8 text-center text-xs text-muted-foreground wrap-anywhere">

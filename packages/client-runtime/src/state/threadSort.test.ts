@@ -1,14 +1,17 @@
-import { RunId } from "@supaterm/contracts/baseSchemas";
+import { EnvironmentId, ProjectId, RunId } from "@supaterm/contracts/baseSchemas";
 import { describe, expect, it } from "vite-plus/test";
 
 import {
   activeSortKeys,
   activeThreadSortKey,
   generateSpreadPinOrderKeys,
+  lastActiveTime,
   pinOrderKeyBetween,
   planPinnedReorder,
+  projectLastActiveTimes,
   resolveDoneThreadTimestamp,
   sortActiveThreadsByOrderKey,
+  sortByLastActive,
   sortDoneThreads,
   sortThreads,
   type DoneThreadTimestampInput,
@@ -253,5 +256,32 @@ describe("sortActiveThreadsByOrderKey", () => {
         movedD,
       ]).map((thread) => thread.id),
     ).toEqual(["b", "d", "c"]);
+  });
+});
+
+describe("project activity", () => {
+  it("takes the newest unarchived thread and keeps projects without one last", () => {
+    const environmentId = EnvironmentId.make("mac");
+    const thread = (project: string, latestUserMessageAt: string, archivedAt: string | null) => ({
+      ...makeThread({ latestUserMessageAt }),
+      environmentId,
+      projectId: ProjectId.make(project),
+      archivedAt,
+    });
+    const times = projectLastActiveTimes([
+      thread("old", "2026-01-01T00:00:00.000Z", null),
+      thread("busy", "2026-02-01T00:00:00.000Z", null),
+      thread("busy", "2026-03-01T00:00:00.000Z", null),
+      thread("archived", "2026-04-01T00:00:00.000Z", "2026-04-02T00:00:00.000Z"),
+    ]);
+    const rows = ["archived", "old", "busy"].map((project) => ({
+      project,
+      lastActive: lastActiveTime(times, [{ environmentId, projectId: ProjectId.make(project) }]),
+    }));
+    const order = (direction: "ascending" | "descending") =>
+      sortByLastActive(rows, direction).map((row) => row.project);
+    expect(rows[2]?.lastActive).toBe(Date.parse("2026-03-01T00:00:00.000Z"));
+    expect(order("descending")).toEqual(["busy", "old", "archived"]);
+    expect(order("ascending")).toEqual(["old", "busy", "archived"]);
   });
 });

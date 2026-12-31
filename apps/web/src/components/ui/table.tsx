@@ -1,3 +1,4 @@
+import { ArrowDownIcon, ArrowUpIcon, ChevronsUpDownIcon } from "@supaterm/icons";
 import * as React from "react";
 
 import { cn } from "~/lib/utils";
@@ -54,6 +55,59 @@ function TableHead({ className, ...props }: React.ComponentProps<"th">) {
   );
 }
 
+type SortDirection = "ascending" | "descending";
+
+/** Without `onSort` the label stays in place as plain text, for rows in an order of their own. */
+function SortableTableHead({
+  direction,
+  onSort,
+  align = "start",
+  className,
+  children,
+  ...props
+}: Omit<React.ComponentProps<"th">, "align" | "aria-sort"> & {
+  direction: SortDirection | null;
+  onSort: (() => void) | null;
+  align?: "start" | "end";
+}) {
+  const Icon =
+    direction === null
+      ? ChevronsUpDownIcon
+      : direction === "ascending"
+        ? ArrowUpIcon
+        : ArrowDownIcon;
+  return (
+    <TableHead
+      aria-sort={onSort && direction ? direction : undefined}
+      className={cn(align === "end" && "text-right", className)}
+      {...props}
+    >
+      {onSort ? (
+        <button
+          type="button"
+          onClick={onSort}
+          className={cn(
+            "group/sort inline-flex h-8 cursor-pointer items-center gap-1 rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+            align === "end" && "flex-row-reverse",
+          )}
+        >
+          {children}
+          <Icon
+            aria-hidden
+            className={cn(
+              "size-3 shrink-0 text-muted-foreground",
+              direction === null &&
+                "opacity-0 group-hover/sort:opacity-100 group-focus-visible/sort:opacity-100",
+            )}
+          />
+        </button>
+      ) : (
+        children
+      )}
+    </TableHead>
+  );
+}
+
 function TableCell({ className, ...props }: React.ComponentProps<"td">) {
   return (
     <td
@@ -64,4 +118,13 @@ function TableCell({ className, ...props }: React.ComponentProps<"td">) {
   );
 }
 
-export { Table, TableHeader, TableBody, TableHead, TableRow, TableCell };
+export {
+  type SortDirection,
+  SortableTableHead,
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+};
