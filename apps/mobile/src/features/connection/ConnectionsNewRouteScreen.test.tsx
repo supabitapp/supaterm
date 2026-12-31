@@ -29,6 +29,7 @@ const state = vi.hoisted(() => ({
   irohClient: undefined as (() => string) | undefined,
   findPairingLink:
     vi.fn<(client: unknown, words: string) => Promise<{ _tag: "Joined"; pairingUrl: string }>>(),
+  joinFleet: vi.fn<(invitationUrl: string) => Promise<string | null>>(),
 }));
 
 vi.mock("../../components/ui/ScreenScrollView", () => ({ ScreenScrollView: "ScrollView" }));
@@ -111,6 +112,7 @@ vi.mock("@supaterm/client-runtime/pairingWords", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@supaterm/client-runtime/pairingWords")>()),
   findPairingLink: state.findPairingLink,
 }));
+vi.mock("../fleet/useJoinFleet", () => ({ useJoinFleet: () => state.joinFleet }));
 vi.mock("../../lib/rootNavigation", () => ({
   rootNavigationRef: {},
   whenRootNavigationReady: vi.fn(),
@@ -344,6 +346,38 @@ describe("QR pairing", () => {
     });
     await act(() => scanner()({ data: pairingUrl }));
     expect(state.goBack).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("Fleet invitations", () => {
+  const invitation = `https://${"a".repeat(32)}.${"b".repeat(32)}.relay.supaterm.alt/fleet#invite=token&env=machine`;
+
+  it("joins the Fleet a scanned invitation is from instead of pairing with it", async () => {
+    state.joinFleet.mockResolvedValue(null);
+    await mount();
+
+    await act(() => scanner()({ data: invitation }));
+    expect(state.joinFleet).toHaveBeenCalledExactlyOnceWith(invitation);
+    expect(state.onConnectPress).not.toHaveBeenCalled();
+    expect(state.goBack).toHaveBeenCalledTimes(1);
+  });
+
+  it("joins through the invitation four words unlock and keeps the form open when that fails", async () => {
+    state.irohClient = () => "client";
+    state.findPairingLink.mockResolvedValue({ _tag: "Joined", pairingUrl: invitation });
+    state.joinFleet.mockResolvedValue("This device is already in a Fleet. Leave it first.");
+    await mount();
+
+    await act(() =>
+      renderer!.root
+        .findByProps({ accessibilityLabel: "Words" })
+        .props.onChangeText("best estate rare flavor"),
+    );
+    await act(() => connectAction().onPress());
+    expect(state.joinFleet).toHaveBeenCalledExactlyOnceWith(invitation);
+    expect(state.onConnectPress).not.toHaveBeenCalled();
+    expect(state.goBack).not.toHaveBeenCalled();
+    expect(shown("This device is already in a Fleet. Leave it first.")).toBe(true);
   });
 });
 

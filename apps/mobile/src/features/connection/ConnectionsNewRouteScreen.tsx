@@ -33,6 +33,8 @@ import { FrostedCutout } from "../../components/ui/FrostedCutout";
 import { ListRowSeparator } from "../../components/ui/ListSection";
 import { RowAction } from "../../components/ui/RowActions";
 import { readPairingAppLink } from "@supaterm/shared/remote";
+import { readFleetInvitationUrl } from "@supaterm/shared/fleet";
+import { useJoinFleet } from "../fleet/useJoinFleet";
 import { ENCRYPTED_RELAY_LABEL } from "@supaterm/client-runtime/connection";
 import { isRelayAddress } from "@supaterm/shared/relay/protocol";
 import { pairingUrlForFields, extractPairingUrlFromQrPayload, parsePairingUrl } from "./pairing";
@@ -96,6 +98,7 @@ function PairingForm({
   const gt = useGT();
   const { connectionPairingUrl, onChangeConnectionPairingUrl, onConnectPress } =
     useRemoteConnections();
+  const joinFleet = useJoinFleet();
   const navigation = useNavigation();
   const inSheet = useRoute().name === "ConnectionsNew";
   const insets = useSafeAreaInsets();
@@ -188,33 +191,48 @@ function PairingForm({
     );
   };
 
-  const connectAndClose = async (pairingUrl: string) => {
+  const startAttempt = () => {
     const attempt = {};
     currentAttemptRef.current = attempt;
     setOwnAttempt(true);
     setSubmitError(null);
     setIsSubmitting(true);
+    return attempt;
+  };
+
+  const finishAttempt = (outcome: { readonly ok: boolean; readonly error: string | null }) => {
+    setSubmitError(outcome.error);
+    if (!navigation.isFocused()) return;
+    void Haptics.notificationAsync(
+      outcome.ok
+        ? Haptics.NotificationFeedbackType.Success
+        : Haptics.NotificationFeedbackType.Error,
+    );
+    if (!outcome.ok) return;
+    // Return to whatever opened the sheet. Replacing it with Home would
+    // nest Home inside any sheet still below it.
+    if (!navigation.canGoBack()) {
+      navigation.dispatch(StackActions.replace("Home"));
+    } else {
+      // Added from the Settings list, the new environment shows on Environments.
+      leaveSettingsPage(navigation, workspaceHasColumns(), "SettingsEnvironments");
+    }
+  };
+
+  const joinFleetAndClose = async (invitationUrl: string) => {
+    const attempt = startAttempt();
+    const error = await joinFleet(invitationUrl).finally(() => setIsSubmitting(false));
+    if (currentAttemptRef.current === attempt) finishAttempt({ ok: error === null, error });
+  };
+
+  const connectAndClose = async (pairingUrl: string) => {
+    if (readFleetInvitationUrl(pairingUrl) !== null) return joinFleetAndClose(pairingUrl);
+    const attempt = startAttempt();
     onChangeConnectionPairingUrl(pairingUrl);
     const connect = async () => {
       const outcome = await onConnectPress(pairingUrl, routeFor);
       if (currentAttemptRef.current !== attempt) return;
-      setSubmitError(outcome.error);
-      if (!navigation.isFocused()) return;
-      void Haptics.notificationAsync(
-        outcome.ok
-          ? Haptics.NotificationFeedbackType.Success
-          : Haptics.NotificationFeedbackType.Error,
-      );
-      if (outcome.ok) {
-        // Return to whatever opened the sheet. Replacing it with Home would
-        // nest Home inside any sheet still below it.
-        if (!navigation.canGoBack()) {
-          navigation.dispatch(StackActions.replace("Home"));
-        } else {
-          // Added from the Settings list, the new environment shows on Environments.
-          leaveSettingsPage(navigation, workspaceHasColumns(), "SettingsEnvironments");
-        }
-      }
+      finishAttempt(outcome);
     };
     await connect().finally(() => setIsSubmitting(false));
   };
@@ -228,8 +246,10 @@ function PairingForm({
 
     try {
       const pairingUrl = extractPairingUrlFromQrPayload(data);
-      setAddress(pairingAddress(pairingUrl));
-      setEntry("address");
+      if (readFleetInvitationUrl(pairingUrl) === null) {
+        setAddress(pairingAddress(pairingUrl));
+        setEntry("address");
+      }
       void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
       setScanComplete(true);
       void connectAndClose(pairingUrl);
@@ -248,11 +268,7 @@ function PairingForm({
   };
 
   const joinWithWords = async (client: NonNullable<typeof irohClient>, words: string) => {
-    const attempt = {};
-    currentAttemptRef.current = attempt;
-    setOwnAttempt(true);
-    setSubmitError(null);
-    setIsSubmitting(true);
+    const attempt = startAttempt();
     const joined = await findPairingLink(client(), words);
     if (currentAttemptRef.current !== attempt) return;
     if (joined._tag === "Joined") {
@@ -266,6 +282,9 @@ function PairingForm({
   };
 
   const handleSubmit = async () => {
+    if (usingWords && readFleetInvitationUrl(wordsInput) !== null) {
+      return joinFleetAndClose(wordsInput.trim());
+    }
     if (usingWords && irohClient !== undefined) {
       const words = wordsInput.trim();
       if (looksLikePairingWords(words)) return joinWithWords(irohClient, words);
