@@ -111,6 +111,7 @@ describe("global voice input", () => {
     await session.controller.stop();
     expect(audio.setActive).toHaveBeenLastCalledWith(false);
     expect(audio.setActive).toHaveBeenCalledBefore(audio.setMode);
+    expect(audio.setMode).toHaveBeenCalledWith({ allowsRecording: false });
     expect(isAudioSessionOwner(recording)).toBe(false);
     const replay = acquireAudioSession("playback");
     expect(await activateAudioSession(replay)).toBe(true);
