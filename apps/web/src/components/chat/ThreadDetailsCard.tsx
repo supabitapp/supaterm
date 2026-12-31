@@ -232,16 +232,7 @@ export function ThreadDetailsCard({
             maxHeight: height,
           }}
         >
-          {(motionProps) => (
-            <>
-              {renderCard(motionProps)}
-              <div
-                aria-hidden
-                className="pointer-events-none absolute inset-x-0 top-full [anchor-name:--notification-space]"
-                style={{ height: `max(0px, calc(${height}px - 100%))` }}
-              />
-            </>
-          )}
+          {renderCard}
         </InlineThreadDetails>
       ) : null}
       {/* Rendered in both modes: base-ui keeps a popup that unmounts mid-open

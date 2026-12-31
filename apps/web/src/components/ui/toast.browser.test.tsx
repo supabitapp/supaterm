@@ -15,28 +15,24 @@ describe("toastManager", () => {
     await expect.element(page.getByText("Raised before the first render")).toBeVisible();
   });
 
-  it("keeps overflow notifications reachable below thread details", async () => {
-    await using screen = await render(
-      <ToastProvider timeout={0}>
-        <aside className="fixed right-4 bottom-12 h-[190px] w-48 [anchor-name:--notification-space]" />
-      </ToastProvider>,
-    );
-    for (let index = 1; index <= 6; index++) {
+  it("stacks notifications at the top center and keeps older ones reachable", async () => {
+    await using _screen = await render(<ToastProvider timeout={0}>{null}</ToastProvider>);
+    for (let index = 1; index <= 12; index++) {
       toastManager.add({ type: "info", title: `Notification ${index}` });
     }
     const viewport = document.querySelector<HTMLElement>("[data-slot=toast-viewport]")!;
-    await expect.element(viewport).toHaveAttribute("data-position", "bottom-right");
-    await expect.element(page.getByText("+3")).toBeVisible();
-    await page.getByText("Notification 6").hover();
-    await expect.element(viewport).toHaveAttribute("data-expanded");
-    await expect.element(page.getByText("Notification 1")).toBeVisible();
+    await expect.element(page.getByText("+9")).toBeVisible();
     await animationsSettled(viewport, { subtree: true });
-    expect(viewport.getBoundingClientRect().top).toBeGreaterThanOrEqual(
-      screen.container.querySelector("aside")!.getBoundingClientRect().top,
-    );
+    const front = page.getByRole("dialog", { name: "Notification 12" });
+    const bounds = front.element().getBoundingClientRect();
+    expect((bounds.left + bounds.right) / 2).toBeCloseTo(window.innerWidth / 2, 0);
+    expect(bounds.top).toBeLessThan(window.innerHeight / 4);
+    await page.getByText("Notification 12").hover();
+    await expect.element(viewport).toHaveAttribute("data-expanded");
+    await animationsSettled(viewport, { subtree: true });
     expect(viewport.scrollHeight).toBeGreaterThan(viewport.clientHeight);
-    viewport.scrollTop = -viewport.scrollHeight;
-    expect(viewport.scrollTop).toBeLessThan(0);
+    viewport.scrollTop = viewport.scrollHeight;
+    expect(viewport.scrollTop).toBeGreaterThan(0);
   });
 
   it("clamps a long error description unless the toast asks for all of it", async () => {
