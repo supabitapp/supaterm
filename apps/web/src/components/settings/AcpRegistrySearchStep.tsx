@@ -380,7 +380,7 @@ function AcpRegistryAgentRow({
         />
       </div>
       {error ? (
-        <p role="alert" className="mt-1 ps-8 text-xs text-destructive">
+        <p role="alert" className="relative z-10 mt-1 ms-8 text-xs text-destructive">
           {error}
         </p>
       ) : null}

@@ -83,6 +83,9 @@ const ACP_COMMAND_FORM = pickAcpFields("commandPath");
 const ACP_ID_FORM = pickAcpFields("agentId");
 const ACP_ID_ADVANCED_FORM = pickAcpFields("commandPath", "authMethodId");
 
+/** The registry is part of the first step, behind the built-in providers. */
+type View = "providers" | "registry" | "details";
+
 /** What is being added: a built-in provider, or one of the three ways to add another agent. */
 type Choice =
   | { readonly kind: "provider"; readonly driver: ProviderDriverKind }
@@ -120,6 +123,9 @@ const newDraft = (choice: Choice): Draft => ({
   environment: [],
 });
 
+const TILE_CLASS =
+  "flex min-h-11 cursor-pointer items-center gap-2 rounded-lg bg-card px-3 py-2 text-left text-muted-foreground outline-none ring-1 ring-black/5 hover:bg-muted focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring dark:bg-white/3 dark:ring-white/5 dark:hover:bg-white/5";
+
 function ProviderOptionGrid({
   options,
   added,
@@ -139,13 +145,16 @@ function ProviderOptionGrid({
       onValueChange={(next) => {
         if (next !== null) onValueChange(next);
       }}
-      className="grid grid-cols-1 sm:grid-cols-3"
+      className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3"
     >
       {options.map((option) => (
         <RadioPrimitive.Root
           key={option.driverKind}
           value={option.driverKind}
-          className="relative flex min-h-11 cursor-pointer items-center gap-2 rounded-lg bg-card px-3 py-2 text-left text-muted-foreground outline-none ring-1 ring-black/5 hover:bg-muted focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring data-checked:bg-primary/8 data-checked:text-foreground data-checked:ring-2 data-checked:ring-inset data-checked:ring-primary data-checked:hover:bg-primary/8 dark:bg-white/3 dark:ring-white/5 dark:hover:bg-white/5 dark:data-checked:bg-primary/15 dark:data-checked:ring-primary dark:data-checked:hover:bg-primary/15"
+          className={cn(
+            TILE_CLASS,
+            "relative data-checked:bg-primary/8 data-checked:text-foreground data-checked:ring-2 data-checked:ring-inset data-checked:ring-primary data-checked:hover:bg-primary/8 dark:data-checked:bg-primary/15 dark:data-checked:ring-primary dark:data-checked:hover:bg-primary/15",
+          )}
         >
           <ProviderInstanceIcon
             driverKind={option.driverKind}
@@ -161,7 +170,7 @@ function ProviderOptionGrid({
             </Badge>
           ) : null}
           {added.has(option.driverKind) ? (
-            <span className="text-xs text-muted-foreground">
+            <span className="text-xs text-muted-foreground in-data-checked:sr-only">
               {gt({ context: "provider is already set up" })`Added`}
             </span>
           ) : null}
@@ -187,11 +196,7 @@ function AgentSourceTile({
   readonly onClick: () => void;
 }) {
   return (
-    <button
-      type="button"
-      onClick={onClick}
-      className="flex min-h-11 cursor-pointer items-center gap-2 rounded-lg bg-card px-3 py-2 text-left text-muted-foreground outline-none ring-1 ring-black/5 hover:bg-muted focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring dark:bg-white/3 dark:ring-white/5 dark:hover:bg-white/5"
-    >
+    <button type="button" onClick={onClick} className={TILE_CLASS}>
       {icon}
       <span className="min-w-0 flex-1 truncate text-sm font-medium text-foreground">{label}</span>
       <ChevronRightIcon aria-hidden className="size-4 shrink-0" />
@@ -291,7 +296,7 @@ interface AddProviderInstanceDialogProps {
   readonly onOpenChange: (open: boolean) => void;
   readonly onCreated?: (instanceId: ProviderInstanceId, driver: ProviderDriverKind) => void;
   /** Opens at the ACP Registry instead of the built-in providers. */
-  readonly showMoreProviders?: boolean;
+  readonly startInRegistry?: boolean;
   /** False leaves out the choice to connect a ChatGPT account, as the Welcome page does. */
   readonly offerChatGptAccount?: boolean;
   /** False where `onCreated` opens the new provider's page, which has its own sign-in. */
@@ -304,7 +309,7 @@ export function AddProviderInstanceDialog({
   environmentLabel,
   onOpenChange,
   onCreated,
-  showMoreProviders = false,
+  startInRegistry = false,
   offerChatGptAccount = true,
   signInAfterAdding = true,
 }: AddProviderInstanceDialogProps) {
@@ -326,9 +331,10 @@ export function AddProviderInstanceDialog({
     deriveProviderInstanceRows(settings, serverProviders).map((row) => row.driver),
   );
 
-  const [step, setStep] = useState(0);
-  const [registryOpen, setRegistryOpen] = useState(showMoreProviders);
-  const browsingRegistry = agentsAllowed && registryOpen;
+  const [openView, setView] = useState<View>(startInRegistry ? "registry" : "providers");
+  // A policy can rule agents out while the dialog is open.
+  const view = openView === "registry" && !agentsAllowed ? "providers" : openView;
+  const step = view === "details" ? 1 : 0;
   const [choice, setChoice] = useState<Choice>(() => ({
     kind: "provider",
     driver:
@@ -360,7 +366,7 @@ export function AddProviderInstanceDialog({
 
   const registry = useAcpRegistrySearch(
     environmentId,
-    browsingRegistry && step === 0 && !addingChatGptAccount,
+    view === "registry" && !addingChatGptAccount,
   );
   const isPreparingAgent = registry.preparingId !== null;
 
@@ -433,7 +439,7 @@ export function AddProviderInstanceDialog({
         setAttempted(false);
       }
       setSaveError(null);
-      setStep(1);
+      setView("details");
     });
     // From the top, so a narrow screen doesn't open past what comes before the name.
     formRef.current?.scrollIntoView({ block: "start" });
@@ -443,14 +449,15 @@ export function AddProviderInstanceDialog({
 
   const browseRegistry = () => {
     // Rendered before focusing: the search exists only once the registry shows.
-    flushSync(() => setRegistryOpen(true));
+    flushSync(() => setView("registry"));
     searchRef.current?.focus();
   };
 
   const goBack = () => {
     if (isSaving) return;
-    if (step === 0) setRegistryOpen(false);
-    else setStep(0);
+    const fromRegistry =
+      view === "details" && (choice.kind === "agent" || choice.kind === "agentId");
+    setView(fromRegistry ? "registry" : "providers");
   };
 
   const handleSave = async () => {
@@ -548,6 +555,8 @@ export function AddProviderInstanceDialog({
         : choice.kind === "command"
           ? gt`Local command`
           : gt`Registry ID`;
+  // Going back mid-download would let the finished agent pull the user into its details.
+  const closesFromFooter = view === "providers" || isPreparingAgent;
   const managedFields = driverLocks && { keys: driverLocks.configKeys, reason: driverLocks.reason };
   const setConfig = (config: Record<string, unknown> | undefined) => updateDraft({ config });
 
@@ -564,7 +573,7 @@ export function AddProviderInstanceDialog({
         initialFocus={(openType) =>
           openType === "touch"
             ? popupRef.current
-            : ((browsingRegistry
+            : ((view === "registry"
                 ? searchRef.current
                 : popupRef.current?.querySelector<HTMLElement>('[role="radio"][data-checked]')) ??
               true)
@@ -601,7 +610,8 @@ export function AddProviderInstanceDialog({
                 isStepDisabled={(index) =>
                   isSaving ||
                   isPreparingAgent ||
-                  (index === 1 && step === 0 && (browsingRegistry || options.length === 0))
+                  (index === 1 &&
+                    (view === "registry" || (view === "providers" && options.length === 0)))
                 }
                 onStepChange={(next) => {
                   if (next === step) return;
@@ -612,7 +622,7 @@ export function AddProviderInstanceDialog({
             </WizardHeader>
 
             <WizardPanel>
-              {step === 0 && browsingRegistry ? (
+              {view === "registry" ? (
                 <AcpRegistrySearchStep
                   environmentId={environmentId}
                   registry={registry}
@@ -622,7 +632,7 @@ export function AddProviderInstanceDialog({
                   searchInputRef={searchRef}
                 />
               ) : null}
-              {step === 0 && !browsingRegistry ? (
+              {view === "providers" ? (
                 <div className="grid gap-5">
                   {options.length > 0 ? (
                     <ProviderOptionGrid
@@ -642,7 +652,7 @@ export function AddProviderInstanceDialog({
                       </h3>
                       <div className="grid gap-3 sm:grid-cols-2">
                         <AgentSourceTile
-                          icon={<ACPRegistryIcon className="size-4 shrink-0" />}
+                          icon={<ACPRegistryIcon aria-hidden className="size-4 shrink-0" />}
                           label={gt`Browse the ACP Registry`}
                           onClick={browseRegistry}
                         />
@@ -663,7 +673,7 @@ export function AddProviderInstanceDialog({
                 id={formId}
                 ref={formRef}
                 noValidate
-                className={cn("grid scroll-mt-5 gap-4", step === 0 && "hidden")}
+                className={cn("grid scroll-mt-5 gap-4", view !== "details" && "hidden")}
                 onSubmit={handleSubmit}
                 onKeyDown={handleFormKeyDown}
               >
@@ -880,12 +890,12 @@ export function AddProviderInstanceDialog({
               <Button
                 size="sm"
                 variant="ghost"
-                disabled={isSaving || isPreparingAgent}
-                onClick={step === 0 && !browsingRegistry ? close : goBack}
+                disabled={isSaving}
+                onClick={closesFromFooter ? close : goBack}
               >
-                {step === 0 && !browsingRegistry ? gt`Cancel` : gt`Back`}
+                {closesFromFooter ? gt`Cancel` : gt`Back`}
               </Button>
-              {step === 1 ? (
+              {view === "details" ? (
                 <Button
                   key="add"
                   type="submit"
@@ -904,7 +914,7 @@ export function AddProviderInstanceDialog({
                     <T>Add provider</T>
                   )}
                 </Button>
-              ) : options.length > 0 && !browsingRegistry ? (
+              ) : view === "providers" && options.length > 0 ? (
                 <Button
                   key="next"
                   size="sm"
