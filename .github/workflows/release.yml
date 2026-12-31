@@ -1085,16 +1085,6 @@ jobs:
           gh workflow run mobile-eas-production.yml --ref main \
             -f mode=build -f platform=all -f version="$RELEASE_VERSION" -f source_sha="$RELEASE_SHA"
 
-  publish_aur:
-    name: Publish AUR package
-    needs: [preflight, release]
-    if: ${{ !failure() && !cancelled() && vars.MACOS_RELEASE_HOLD == '' && needs.preflight.result == 'success' && needs.release.result == 'success' && needs.preflight.outputs.release_channel != 'preview' }}
-    uses: ./.github/workflows/publish-aur.yml
-    with:
-      release_tag: ${{ needs.preflight.outputs.tag }}
-    secrets:
-      AUR_SSH_PRIVATE_KEY: ${{ secrets.AUR_SSH_PRIVATE_KEY }}
-
   deploy_web:
     name: Deploy app.supaterm.com link forwarding
     needs: [preflight, release]
