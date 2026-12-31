@@ -102,6 +102,12 @@ export const DEFAULT_SIDEBAR_THREAD_GROUPING: SidebarThreadGrouping = "none";
 export const SidebarThreadRows = Schema.Literals(["compact", "detailed"]);
 export type SidebarThreadRows = typeof SidebarThreadRows.Type;
 
+export const ThreadSearchSort = Schema.Struct({
+  newestFirst: Schema.Boolean,
+  changedAt: Schema.Int.check(Schema.isGreaterThanOrEqualTo(0)),
+});
+export type ThreadSearchSort = typeof ThreadSearchSort.Type;
+
 export const SidebarThreadSortOrder = Schema.Literals(["updated_at", "created_at"]);
 export type SidebarThreadSortOrder = typeof SidebarThreadSortOrder.Type;
 const DEFAULT_SIDEBAR_THREAD_SORT_ORDER: SidebarThreadSortOrder = "updated_at";
@@ -508,6 +514,9 @@ export const ClientSettingsSchema = Schema.Struct({
   ).pipe(Schema.withDecodingDefault(Effect.succeed({}))),
   sidebarProjectSortOrder: SidebarProjectSortOrder.pipe(
     Schema.withDecodingDefault(Effect.succeed(DEFAULT_SIDEBAR_PROJECT_SORT_ORDER)),
+  ),
+  localThreadSearchSort: Schema.NullOr(ThreadSearchSort).pipe(
+    Schema.withDecodingDefault(Effect.succeed(null)),
   ),
   sidebarThreadSortOrder: SidebarThreadSortOrder.pipe(
     Schema.withDecodingDefault(Effect.succeed(DEFAULT_SIDEBAR_THREAD_SORT_ORDER)),
@@ -1424,6 +1433,9 @@ export function codexMcpToolApprovalKey(approval: CodexMcpToolApproval): string 
 }
 
 export const ServerSettings = Schema.Struct({
+  threadSearchSort: Schema.NullOr(ThreadSearchSort).pipe(
+    Schema.withDecodingDefault(Effect.succeed(null)),
+  ),
   idleCompaction: IdleCompactionMode.pipe(
     Schema.withDecodingDefault(Effect.succeed("onReturn" as const)),
   ),
@@ -2033,6 +2045,7 @@ const ModelSelectionPatch = Schema.Struct({
 });
 
 export const ServerSettingsPatch = Schema.Struct({
+  threadSearchSort: Schema.optionalKey(ThreadSearchSort),
   idleCompaction: Schema.optionalKey(IdleCompactionMode),
   publicRelayEnabled: Schema.optionalKey(Schema.Boolean),
   irohLookupUrl: Schema.optionalKey(IrohLookupUrlSetting),

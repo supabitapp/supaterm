@@ -31,6 +31,7 @@ import { canMarkThreadUnread } from "@supaterm/client-runtime/state/thread-selec
 import {
   filterSearchableThreads,
   insertLead,
+  newestSearchResults,
   threadSearchMatchKey,
   threadSearchSubject,
   type EnvironmentThreadSearchMatch,
@@ -560,6 +561,7 @@ interface ThreadListGroupListItem {
 }
 
 export interface ThreadListItem {
+  readonly searchTimestamp?: string;
   readonly shelf: ThreadListShelf;
   /** The row lists under a thread group heading. */
   readonly grouped?: boolean | undefined;
@@ -849,7 +851,9 @@ function createThreadListTimeLabelResolver(resolve: MessageResolver) {
   const elapsedLabels = new Map<number, string>();
   return (item: ThreadListItem, showSnoozeWakeLabel: boolean): string => {
     if (showSnoozeWakeLabel || (item.variant === "card" && item.wokeAt !== null)) return "";
-    const timestampMs = threadTimeLabelTimestampMs(item);
+    const timestampMs = item.searchTimestamp
+      ? Date.parse(item.searchTimestamp)
+      : threadTimeLabelTimestampMs(item);
     if (timestampMs === null) return "";
     const elapsedMs = relativeTimeElapsedMs(timestampMs);
     if (elapsedMs === null) return "";
@@ -1073,7 +1077,10 @@ function buildShelfListItems(
 const sortDoneThreadsReusingLast = createMemoizedDoneThreadSorter<EnvironmentThreadShell>();
 
 /** Message matches by `threadSearchMatchKey`, best first; `leads` marks `leadFor`. */
-export type ThreadListMessageMatches = ReadonlyMap<string, { readonly leads?: boolean }>;
+export type ThreadListMessageMatches = ReadonlyMap<
+  string,
+  { readonly leads?: boolean; readonly messageCreatedAt?: string | null }
+>;
 
 const NO_MESSAGE_MATCHES: ThreadListMessageMatches = new Map();
 
@@ -1090,6 +1097,7 @@ interface ThreadListItemsInput {
   }> | null;
   readonly searchQuery: string;
   readonly messageMatches?: ThreadListMessageMatches;
+  readonly newestFirst?: boolean;
   readonly projectTitleByKey?: ReadonlyMap<string, string>;
   readonly environmentLabelById?: ReadonlyMap<EnvironmentId, string>;
   /** Max done rows to render; the rest are counted, not built. */
@@ -1263,7 +1271,7 @@ function buildThreadListSearchLayout(
     contentOnly.push(thread);
   }
   let rows: ReadonlyArray<EnvironmentThreadShell> = [...rankedThreads, ...contentOnly];
-  if (lead !== undefined) {
+  if (!input.newestFirst && lead !== undefined) {
     const byName = new Set(
       rankedMatches.flatMap(({ item, match }) => (match.contextOnly ? [item] : [])),
     );
@@ -1272,14 +1280,21 @@ function buildThreadListSearchLayout(
     if (led !== rows) contentOnlyThreadKeys.add(lead.key);
     rows = led;
   }
-  const results = rows.map((thread) => ({
-    thread,
-    shelf: resolveThreadListShelf(thread, input),
-  }));
+  const results = rows.map((thread) => {
+    const item = threadListItem(thread, resolveThreadListShelf(thread, input), input.now);
+    if (!input.newestFirst) return item;
+    const key = threadSearchMatchKey({ environmentId: thread.environmentId, threadId: thread.id });
+    const match = contentOnlyThreadKeys.has(key) ? input.messageMatches?.get(key) : undefined;
+    return {
+      ...item,
+      searchTimestamp:
+        match?.messageCreatedAt ?? resolveThreadActivityTimestamp(thread) ?? thread.createdAt,
+    };
+  });
   return {
     kind: "search",
     items: withLastItem(
-      results.map(({ thread, shelf }) => threadListItem(thread, shelf, input.now)),
+      input.newestFirst ? newestSearchResults(results, (item) => item.searchTimestamp) : results,
     ),
     nextSnoozeWakeAt: soonestSnoozeWake(
       results.flatMap(({ thread, shelf }) => (shelf === "snoozed" ? [thread] : [])),

@@ -368,6 +368,11 @@ it.layer(layerTest)("ThreadSearch", (it) => {
         ],
       );
       assert.lengthOf((yield* search.search({ query: "needle", limit: 1 })).matches, 1);
+      const newest = yield* search.search({ query: "needle", newestFirst: true, limit: 1 });
+      assert.deepEqual(
+        newest.matches.map((match) => match.messageId),
+        [MessageId.make("both-assistant")],
+      );
       assert.deepEqual((yield* search.search({ query: "ne%le" })).matches, []);
     }),
   );
@@ -1146,7 +1151,7 @@ it.layer(layerTest)("ThreadSearch.searchThreads", (it) => {
           thread(midWord, project, { title: "Fix oauth redirect" }),
           thread(wordStart, project, { title: "Clean up auth tokens" }),
           thread(messageOnly, project, { title: "Unrelated" }),
-          message(messageOnly, "message-only", "user", "the auth flow broke again"),
+          message(messageOnly, "message-only", "user", "the auth flow broke again", { minute: 5 }),
           thread(elsewhere, otherProject, { title: "Auth everywhere" }),
         ],
         projections.apply,
@@ -1173,6 +1178,16 @@ it.layer(layerTest)("ThreadSearch.searchThreads", (it) => {
           [midWord, "title"],
           [messageOnly, "user"],
         ],
+      );
+      const newest = yield* search.searchThreads({
+        query: "auth",
+        projectId: project,
+        limit: 1,
+        newestFirst: true,
+      });
+      assert.deepEqual(
+        newest.matches.map((match) => match.threadId),
+        [messageOnly],
       );
       // With one slot, an exact title keeps it.
       assert.deepEqual(

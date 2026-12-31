@@ -3089,6 +3089,7 @@
   "a43f59dc4c63b58f": "Umschalten",
   "31b2ff2fd55d999b": "Auswählen",
   "fbe4817d2282af64": ["In ", ["app"], " öffnen"],
+  "a8cf1d2b74d931de": "Suchreihenfolge wechseln",
   "dacf5e91681c0bf1": "Zurück",
   "187648445dbb3bbb": "Gib eine Git-Klon-URL ein und drücke Enter, um fortzufahren.",
   "1ba8526e25ddf11d": "Gib einen Repository-Pfad ein und drücke Enter, um ihn nachzuschlagen.",
@@ -7481,6 +7482,7 @@
   "832f247e367dae53": "Älteste Aktivität zuerst anzeigen",
   "97c62fbe95afd1cf": "Neueste Aktivität zuerst anzeigen",
   "d17f0d32825215a6": "Neueste zuerst",
+  "222a33217f2128a2": "Beste Übereinstimmung",
   "fec209115d4b4c5c": "Älteste zuerst",
   "23858658171de9af": [["term", "select", { "cr": ["Änderungsanfrage #", ["number"], " nicht gefunden"], "mr": ["Merge Request #", ["number"], " nicht gefunden"], "other": ["Pull Request #", ["number"], " nicht gefunden"] }]],
   "5f9284ed52ff7256": [

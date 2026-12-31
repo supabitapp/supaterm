@@ -108,6 +108,7 @@ class SupatermKeyboardCommandsView(
 
   private fun controlAltCommand(key: Int): String? =
     when (key) {
+      KeyEvent.KEYCODE_S -> "toggleSearchSort"
       KeyEvent.KEYCODE_O -> "arrangeThreads"
       KeyEvent.KEYCODE_P -> "toggleThreadPin"
       KeyEvent.KEYCODE_F -> "forkThread"

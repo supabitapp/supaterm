@@ -35,6 +35,15 @@ const decodeServerSettingsPatch = Schema.decodeUnknownSync(ServerSettingsPatch);
 
 const FOLDED_SERVER_SETTINGS = { ...DEFAULT_SERVER_SETTINGS, projectSettingsFolded: true };
 
+it("keeps a newer search order when an earlier update arrives late", () => {
+  const threadSearchSort = { newestFirst: false, changedAt: 20 };
+  const current = applyServerSettingsPatch(DEFAULT_SERVER_SETTINGS, { threadSearchSort });
+  const result = applyServerSettingsPatch(current, {
+    threadSearchSort: { newestFirst: true, changedAt: 10 },
+  });
+  expect(result.threadSearchSort).toEqual(threadSearchSort);
+});
+
 describe("resolveReviewGuideModelSelection", () => {
   const snapshot = (instanceId: string, supportsReviewGuides: boolean): ServerProvider => ({
     instanceId: ProviderInstanceId.make(instanceId),

@@ -22,6 +22,7 @@ export const OrchestrationSearchThreadsInput = Schema.Struct({
     Schema.isMinLength(2),
     Schema.isMaxLength(THREAD_SEARCH_QUERY_MAX_LENGTH),
   ),
+  newestFirst: Schema.optionalKey(Schema.Boolean),
   limit: Schema.optionalKey(Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 50 }))),
 });
 export type OrchestrationSearchThreadsInput = typeof OrchestrationSearchThreadsInput.Type;

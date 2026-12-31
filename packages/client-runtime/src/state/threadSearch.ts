@@ -1,3 +1,5 @@
+import type { ThreadSearchSort } from "@supaterm/contracts/settings";
+import { msg } from "gt-i18n";
 import { EnvironmentId, ProjectId } from "@supaterm/contracts/baseSchemas";
 import {
   isListedThreadLineage,
@@ -52,6 +54,42 @@ export interface ThreadOpenLedger {
   ) => ThreadSearchSubject;
   /** A thread's recency alone, for callers that rank without searching. */
   readonly recency: (thread: ThreadSearchShell) => ThreadRecency;
+}
+
+export const threadSearchSortLabel = (newestFirst: boolean) =>
+  newestFirst ? msg("Newest first") : msg("Best match");
+
+export function threadSearchSortPreference(
+  local: ThreadSearchSort | null | undefined,
+  configs: ReadonlyMap<
+    EnvironmentId,
+    { readonly settings: { readonly threadSearchSort: ThreadSearchSort | null } }
+  >,
+  writable: ReadonlySet<EnvironmentId>,
+) {
+  let latest = local ?? { newestFirst: false, changedAt: 0 };
+  for (const id of writable) {
+    const remote = configs.get(id)?.settings.threadSearchSort;
+    if (remote && remote.changedAt > latest.changedAt) latest = remote;
+  }
+  return latest;
+}
+
+export function toggleThreadSearchSort(current: ThreadSearchSort, now: number) {
+  return {
+    newestFirst: !current.newestFirst,
+    changedAt: Math.max(now, current.changedAt + 1),
+  };
+}
+
+export function newestSearchResults<T>(
+  items: readonly T[],
+  timestamp: (item: T) => string | null | undefined,
+) {
+  return items
+    .map((item) => ({ item, time: Date.parse(timestamp(item) ?? "") || 0 }))
+    .sort((a, b) => b.time - a.time)
+    .map(({ item }) => item);
 }
 
 interface PaletteThreadRow {
@@ -277,6 +315,7 @@ export function filterSearchableThreads<
  * environments, which its own ranking matches, and whether to skip message search.
  */
 export const ThreadSearchScope = Schema.Struct({
+  newestFirst: Schema.optionalKey(Schema.Boolean),
   /** Per-environment project filter; environments absent from this map are skipped. */
   projectIdsByEnvironment: Schema.optionalKey(
     Schema.Record(Schema.String, Schema.Array(ProjectId)),
@@ -381,6 +420,7 @@ export function createThreadSearchResultsAtomFamily<E>(options: {
         const result = get(
           options.getSearchAtom(environmentId, {
             query,
+            ...(scope.newestFirst ? { newestFirst: true } : {}),
             ...(envProjectIds === undefined ? {} : { projectIds: envProjectIds }),
             ...(before === null
               ? {}
@@ -504,6 +544,7 @@ function buildThreadSearchSubject(
 
 /** Message result keys in the order a search box last showed them for `query`. */
 export interface ShownOrder {
+  readonly newestFirst?: boolean;
   readonly query: string;
   readonly keys: ReadonlyArray<string>;
   /** How many of `keys` are on screen; only those hold their places. */
@@ -557,16 +598,19 @@ export function nextShownOrder(
   ranked: ReadonlyArray<string>,
   limit: number,
   options?: {
+    readonly newestFirst?: boolean;
     readonly locked?: boolean;
     /** Whether a match may lead: a word match in another thread than the open and listed ones. */
     readonly canLead?: (key: string) => boolean;
   },
 ): ShownOrder {
-  const locked = options?.locked ?? previous?.query === query;
+  const newestFirst = options?.newestFirst === true;
+  if (newestFirst !== (previous?.newestFirst === true)) previous = null;
+  const locked = !newestFirst && (options?.locked ?? previous?.query === query);
   const heldLead = previous?.query === query ? previous.lead : null;
   const lead =
     ranked.find((key) => (locked ? key === heldLead : options?.canLead?.(key) === true)) ?? null;
-  if (previous?.query !== query || options?.locked === false) {
+  if (previous?.query !== query || !locked) {
     const shown = Math.min(limit, ranked.length);
     if (
       previous?.query === query &&
@@ -577,7 +621,7 @@ export function nextShownOrder(
     ) {
       return previous;
     }
-    return { query, keys: ranked, shown, lead };
+    return { query, keys: ranked, shown, lead, ...(newestFirst ? { newestFirst } : {}) };
   }
   const listed = new Set(ranked);
   const kept = previous.keys.slice(0, previous.shown).filter((key) => listed.has(key));

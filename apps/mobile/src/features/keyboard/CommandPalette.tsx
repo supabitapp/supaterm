@@ -19,6 +19,8 @@ import { uuidv4 } from "../../lib/uuid";
 import { useNavigation } from "@react-navigation/native";
 import {
   compareRecentThreads,
+  newestSearchResults,
+  threadSearchSortLabel,
   filterSearchableThreads,
   leadFor,
   nextShownOrder,
@@ -88,7 +90,9 @@ import { threadJumpIndex, threadPickerSource } from "./threadKeyboardShortcuts";
 import { openSettings } from "../settings/settings-navigation";
 import { useSelectWorkspaceTab } from "../layout/workspace/useSelectWorkspaceTab";
 import { useSelectWorkspaceDetail } from "../layout/workspace/useSelectWorkspaceDetail";
-import { T, useGT } from "gt-react-native";
+import { resolveThreadActivityTimestamp } from "@supaterm/client-runtime/state/thread-sort";
+import { useThreadSearchSort } from "../threads/useThreadSearchSort";
+import { T, useGT, useMessages } from "gt-react-native";
 import { useProjectsInSidebarOrder } from "../home/projects-in-sidebar-order";
 import { threadOpens } from "../../state/threadOpens";
 
@@ -96,6 +100,7 @@ const PALETTE_COMMANDS: ReadonlyArray<HardwareKeyboardCommand> = [
   "commandPalette",
   "threadPicker",
   "paletteDismiss",
+  "toggleSearchSort",
   "paletteNext",
   "palettePrevious",
   ...THREAD_JUMP_KEYBINDING_COMMANDS,
@@ -123,6 +128,8 @@ function PaletteContent(
   props: PaletteProps & { readonly draftEnvironmentId: EnvironmentId | null },
 ) {
   const gt = useGT();
+  const messages = useMessages();
+  const { newestFirst, toggle } = useThreadSearchSort();
   const navigation = useNavigation();
   const selectTab = useSelectWorkspaceTab();
   const { themeVariables } = useAppearancePreferences();
@@ -186,6 +193,7 @@ function PaletteContent(
   const actionsOnly = !threadsOnly && query.startsWith(">");
   const search = useThreadSearch(searchEnvironmentIds, actionsOnly ? "" : query, {
     titlesOnly: threadsOnly,
+    newestFirst,
     ...(environmentLabels === undefined ? {} : { environmentLabels }),
   });
   const serverConfigs = useAtomValue(environmentPresentations.serverConfigsAtom);
@@ -248,6 +256,7 @@ function PaletteContent(
               ...(project && !project.isScratch ? { project } : {}),
             }
           : {}),
+        searchTimestamp: resolveThreadActivityTimestamp(thread) ?? thread.createdAt,
         threadSearch: threadOpens.subject(
           thread,
           project?.isScratch ? null : project?.title,
@@ -566,14 +575,17 @@ function PaletteContent(
     );
     const keyOf = (match: EnvironmentThreadSearchMatch) =>
       scopedThreadKey(match.environmentId, match.threadId);
-    return rankMessageMatches(
+    const ranked = rankMessageMatches(
       search.matches,
       (match) => subjectByKey.get(keyOf(match)),
       foldSearchQuery(query),
       now,
       { withoutTitleMatches: true },
+    );
+    return (
+      newestFirst ? newestSearchResults(ranked, (match) => match.messageCreatedAt) : ranked
     ).map(keyOf);
-  }, [threadsOnly, items, now, query, search.matches]);
+  }, [threadsOnly, items, now, query, search.matches, newestFirst]);
   // Rows already shown keep their places when a slower environment answers.
   const [shownOrder, setShownOrder] = useState<ShownOrder | null>(null);
   const messageOrder = nextShownOrder(
@@ -582,6 +594,7 @@ function PaletteContent(
     rankedMessageKeys,
     PALETTE_MESSAGE_LIMIT,
     {
+      newestFirst,
       locked: selection !== null || search.isSettled,
       canLead: (key) =>
         isMessageWordMatch(contentMatchByKey.get(key)?.quality) &&
@@ -605,11 +618,13 @@ function PaletteContent(
       !threadsOnly && search.query === query.trim() ? contentMatchByKey : undefined,
       leadKey,
       actionsOnly,
+      newestFirst,
     );
     return threadsOnly || query.trim() ? ranked : ranked.filter((item) => !item.secondary);
   }, [
     sidebar,
     actionsOnly,
+    newestFirst,
     threadsOnly,
     contentMatchByKey,
     items,
@@ -694,8 +709,16 @@ function PaletteContent(
     dismissFallback.current = setTimeout(handleDismissed, 400);
   }
 
+  function toggleSort() {
+    toggle();
+    setSelection(null);
+    listRef.current?.scrollToOffset({ offset: 0, animated: false });
+  }
+
   function onCommand(command: HardwareKeyboardCommand) {
-    if (command === mode || command === "paletteDismiss") {
+    if (command === "toggleSearchSort") {
+      if (!actionsOnly && query.trim()) toggleSort();
+    } else if (command === mode || command === "paletteDismiss") {
       close();
     } else if (command === "threadPicker" || command === "commandPalette") {
       setMode(command);
@@ -791,6 +814,22 @@ function PaletteContent(
                       if (item) close(() => runResult(item));
                     }}
                   />
+                  {!actionsOnly && query.trim() ? (
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel={gt`Toggle search order`}
+                      accessibilityValue={{ text: messages(threadSearchSortLabel(newestFirst)) }}
+                      className="min-h-11 max-w-[48%] justify-center px-2"
+                      onPress={toggleSort}
+                    >
+                      <Text
+                        numberOfLines={1}
+                        className="text-sm font-supaterm-medium text-foreground-muted"
+                      >
+                        {messages(threadSearchSortLabel(newestFirst))}
+                      </Text>
+                    </Pressable>
+                  ) : null}
                 </View>
               </View>
               {/* oxlint-disable-next-line supaterm/require-registered-list-scroll -- The palette is a modal with no navigation header to register with. */}
@@ -837,7 +876,10 @@ function PaletteContent(
                         {item.heading}
                       </Text>
                     ) : null}
-                    {item.fromMessages && !item.leads && !results[index - 1]?.fromMessages ? (
+                    {!newestFirst &&
+                    item.fromMessages &&
+                    !item.leads &&
+                    !results[index - 1]?.fromMessages ? (
                       <Text
                         className="px-5 pt-2 text-xs text-foreground-muted"
                         style={{ minHeight: 26 }}

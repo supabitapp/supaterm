@@ -303,6 +303,25 @@ describe("search lists ranked matches", () => {
     expect([...layout.contentOnlyThreadKeys]).toEqual([matchKey("mentioned")]);
   });
 
+  it("orders snippets by message time alongside title matches in newest first", () => {
+    const { items } = buildThreadListItems({
+      threads: [
+        makeThread({ id: ThreadId.make("title"), title: "Deploy", latestUserMessageAt: NOW }),
+        makeThread({ id: ThreadId.make("old"), title: "Notes", latestUserMessageAt: NOW }),
+        makeThread({ id: ThreadId.make("recent"), title: "Review" }),
+      ],
+      environmentId: null,
+      searchQuery: "deploy",
+      newestFirst: true,
+      messageMatches: new Map([
+        [matchKey("old"), { messageCreatedAt: "2026-06-01T10:00:00.000Z" }],
+        [matchKey("recent"), { messageCreatedAt: "2026-06-02T01:00:00.000Z" }],
+      ]),
+      now: "2026-06-02T02:00:00.000Z",
+    });
+    expect(items.map((item) => item.thread.id)).toEqual(["recent", "title", "old"]);
+  });
+
   it("lists the leading message match above threads matched only by project name", () => {
     const { items } = buildThreadListItems({
       threads: [

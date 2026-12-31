@@ -23,6 +23,7 @@ import {
   PullRequestMergeMethod,
 } from "@supaterm/contracts/pullRequest";
 import {
+  ThreadSearchSort,
   SidebarThreadGrouping,
   SidebarThreadRows,
   type SidebarProjectGroupingMode,
@@ -155,6 +156,7 @@ const WorkspaceSelections = Schema.Struct({
 });
 export type WorkspaceSelections = typeof WorkspaceSelections.Type;
 
+const isThreadSearchSort = Schema.is(ThreadSearchSort);
 const isThreadGrouping = Schema.is(SidebarThreadGrouping);
 const isThreadRows = Schema.is(SidebarThreadRows);
 const PullRequestActivityVisibility = Schema.Struct({
@@ -194,6 +196,7 @@ export interface Preferences {
   readonly diffIgnoreWhitespace?: boolean;
   readonly diffFilesCollapsed?: boolean;
   readonly diffColorScheme?: DiffColorScheme;
+  readonly threadSearchSort?: ThreadSearchSort;
   readonly usageLimitsShowUsed?: boolean;
   readonly mathRenderingEnabled?: boolean;
   readonly collapsedProjectGroups?: readonly string[];
@@ -348,6 +351,7 @@ function sanitizePreferences(
     diffIgnoreWhitespace?: boolean;
     diffFilesCollapsed?: boolean;
     diffColorScheme?: DiffColorScheme;
+    threadSearchSort?: ThreadSearchSort;
     usageLimitsShowUsed?: boolean;
     mathRenderingEnabled?: boolean;
     collapsedProjectGroups?: readonly string[];
@@ -469,6 +473,8 @@ function sanitizePreferences(
     preferences.diffFilesCollapsed = parsed.diffFilesCollapsed;
   if (parsed.diffColorScheme === "red-green" || parsed.diffColorScheme === "blue-orange")
     preferences.diffColorScheme = parsed.diffColorScheme;
+  if (isThreadSearchSort(parsed.threadSearchSort))
+    preferences.threadSearchSort = parsed.threadSearchSort;
   if (typeof parsed.usageLimitsShowUsed === "boolean")
     preferences.usageLimitsShowUsed = parsed.usageLimitsShowUsed;
   if (typeof parsed.mathRenderingEnabled === "boolean")

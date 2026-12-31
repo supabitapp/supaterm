@@ -1,3 +1,4 @@
+import { threadSearchSortLabel } from "@supaterm/client-runtime/state/thread-search";
 import { THREAD_GROUPING_OPTIONS } from "@supaterm/client-runtime/state/thread-grouping";
 import { THREAD_ROWS_OPTIONS } from "@supaterm/client-runtime/thread-row-layout";
 import { orderPinnedEnvironmentsFirst } from "@supaterm/client-runtime/state/presentation";
@@ -73,6 +74,7 @@ export interface HomeListFilterMenu {
 }
 
 export interface HomeListFilterMenuInput {
+  readonly searchSort?: { readonly newestFirst: boolean; readonly toggle: () => void };
   readonly grouping: SidebarThreadGrouping;
   readonly onGroupingChange: (grouping: SidebarThreadGrouping) => void;
   readonly rows: SidebarThreadRows;
@@ -95,6 +97,22 @@ export function buildHomeListFilterMenu(
 ): HomeListFilterMenu {
   const items: Array<HomeListFilterMenuAction | HomeListFilterMenuSubmenu> = [];
 
+  const sort = props.searchSort;
+  if (sort) {
+    items.push({
+      type: "submenu",
+      title: resolve(msg("Search order")),
+      items: [false, true].map((newestFirst) => ({
+        type: "action",
+        id: newestFirst ? "search:newest" : "search:best",
+        title: resolve(threadSearchSortLabel(newestFirst)),
+        state: sort.newestFirst === newestFirst ? "on" : "off",
+        onPress: () => {
+          if (sort.newestFirst !== newestFirst) sort.toggle();
+        },
+      })),
+    });
+  }
   if (props.onSelectThreads) {
     items.push({
       type: "action",

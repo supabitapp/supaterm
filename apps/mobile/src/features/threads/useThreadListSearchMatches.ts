@@ -18,6 +18,8 @@ import { useMemo, useState } from "react";
 
 import { scopedProjectKey } from "../../lib/scopedEntities";
 import { useThreadSearch } from "../../state/queries";
+import { useThreadSearchSort } from "./useThreadSearchSort";
+import { useHardwareKeyboardCommand } from "../keyboard/hardwareKeyboardCommands";
 import { canLeadThreadList } from "./threadList";
 
 const NO_MATCHES: ReadonlyMap<string, EnvironmentThreadSearchMatch & { readonly leads: boolean }> =
@@ -42,6 +44,8 @@ export function useThreadListSearchMatches(input: {
   readonly query: string;
   readonly selectedThreadKey: string | null;
 }) {
+  const sort = useThreadSearchSort();
+  useHardwareKeyboardCommand(input.query.trim() ? "toggleSearchSort" : [], sort.toggle);
   const [now] = useState(() => Date.now());
   const [shownOrder, setShownOrder] = useState<ShownOrder | null>(null);
   const environmentLabelById =
@@ -69,6 +73,7 @@ export function useThreadListSearchMatches(input: {
           }),
         );
   const search = useThreadSearch(input.environmentIds, input.query, {
+    newestFirst: sort.newestFirst,
     ...(input.projectRefs === null
       ? {}
       : { projectIdsByEnvironment: groupProjectIdsByEnvironment(input.projectRefs) }),
@@ -105,6 +110,7 @@ export function useThreadListSearchMatches(input: {
   );
   // A list shows every match, so nothing is cut; late ones go below once settled.
   const order = nextShownOrder(shownOrder, search.query, rankedKeys, Number.POSITIVE_INFINITY, {
+    newestFirst: sort.newestFirst,
     locked: search.isSettled,
     canLead: (key) =>
       canLeadThreadList({
@@ -127,6 +133,7 @@ export function useThreadListSearchMatches(input: {
     );
   }, [leadKey, matchByKey, order]);
   return {
+    sort,
     search,
     searchMatches,
     projectTitleByKey,

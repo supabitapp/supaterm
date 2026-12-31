@@ -432,6 +432,7 @@ export function HomeScreen(props: HomeScreenProps) {
   const projectDisplayNameByKey = projectDisplay.names;
   const environmentLabelsById = useSavedEnvironmentLabels();
   const {
+    sort: searchSort,
     search: threadSearch,
     searchMatches: threadSearchMatchByKey,
     projectTitleByKey: searchProjectTitleByKey,
@@ -564,6 +565,7 @@ export function HomeScreen(props: HomeScreenProps) {
     environmentId: props.selectedEnvironmentId,
     projectRefs: scopedProjectGroup === null ? null : scopedProjectGroup.projectRefs,
     searchQuery: props.searchQuery,
+    newestFirst: searchSort.newestFirst,
     searchMatches: threadSearchMatchByKey,
     projectTitleByKey: searchProjectTitleByKey,
     ...(searchEnvironmentLabelById === undefined

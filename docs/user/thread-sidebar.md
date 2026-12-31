@@ -131,7 +131,9 @@ An agent can also designate a PR for review when it launches a dedicated thread.
 
 ## Find and reference work
 
-- **Command palette** (`Cmd/Ctrl+K`): Searches threads across connected environments by title, branch, PR, and project. Threads whose messages contain your words appear under **In messages** and open at the match (use `"exact phrase"` for exact matches). On mobile, use the thread list search (or `Cmd+K` on iPad with a keyboard).
+- Press `Cmd/Ctrl+K` to search threads across connected environments by title, branch, PR, project, or message. Put an exact phrase in quotes. Choose a message snippet to open the thread at that message. On mobile, use thread list search or press `Cmd+K` on iPad.
+- **Best match** ranks results by relevance. To see the latest matches together, choose **Best match** in the palette footer or press `Cmd+Option+S` on Mac and iPad or `Ctrl+Alt+S` on Windows, Linux, and Android. **Newest first** uses thread activity for title matches and the time of the matching message for snippets. Use the same control to switch back.
+- On mobile, choose **Search order** in the thread list options. Your choice is saved on the device and shared through connected environments where you can edit settings.
 - **Copy reference**: Copies the linked PR URL if one exists, otherwise a thread link that pastes into any composer as a thread chip. Use **Copy link** in the thread menu (or **Copy thread** on mobile) to force a thread link, or **Copy other → Thread ID** for scripts and the `supaterm` CLI.
 
 ## Pin messages
