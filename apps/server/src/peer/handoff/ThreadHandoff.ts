@@ -62,7 +62,7 @@ import {
   makeFindRemovedWorktree,
   ThreadWorktreeRestore,
 } from "../../workspace/restoreMissingWorktree.ts";
-import { withWorkspaceLease } from "../../workspace/workspaceLease.ts";
+import { withWorkspaceLease, workspaceKey } from "../../workspace/workspaceLease.ts";
 import * as TaskFolders from "../../workspace/TaskFolders.ts";
 import { projectFolders } from "../../workspace/WorkspaceFolders.ts";
 import * as PeerForwarding from "../PeerForwarding.ts";
@@ -1329,9 +1329,11 @@ const make = Effect.gen(function* () {
         ),
       );
       const { worktreePath, projectId } = records.thread;
+      const removed = Option.getOrNull(yield* findRemovedWorktree(records.thread));
       const cwd =
         worktreePath === null ||
-        Option.contains(yield* findRemovedWorktree(records.thread), worktreePath)
+        removed === worktreePath ||
+        (removed !== null && (yield* workspaceKey(removed)) === (yield* workspaceKey(worktreePath)))
           ? yield* projects.getById(projectId).pipe(
               Effect.map((project) => Option.getOrUndefined(project)?.workspaceRoot),
               Effect.orElseSucceed(() => undefined),

@@ -71,7 +71,7 @@ import * as SqlitePersistence from "../../persistence/Sqlite.ts";
 import * as DocumentText from "../../provider/DocumentText.ts";
 import * as ServerSettings from "../../serverSettings.ts";
 import * as VcsProcess from "../../vcs/VcsProcess.ts";
-import * as TaskFolders from "../../workspace/TaskFolders.ts";
+import * as TaskFolderStore from "../../workspace/TaskFolderStore.ts";
 import * as PeerForwarding from "../PeerForwarding.ts";
 import * as PeerLinks from "../PeerLinks.ts";
 import {
@@ -331,7 +331,6 @@ const makeLaptop = (
   lostImportReplies?: Ref.Ref<number>,
   pauseFirstPack?: Effect.Effect<void>,
   laptopProjects: ReadonlyArray<Project> = [projectAt("project:laptop", laptopRepo)],
-  taskFolder?: TaskFolder,
   // Runs after each settle reads a thread's turns, before it acts on them.
   afterSettleReadsTurns?: Effect.Effect<void>,
   // An import argument the box is too old to know.
@@ -443,24 +442,10 @@ const makeLaptop = (
               });
             }),
           ).pipe(Layer.provide(Layer.succeedContext(core)));
-    const layerTaskFolders =
-      taskFolder === undefined
-        ? Layer.empty
-        : Layer.effect(
-            TaskFolders.TaskFolders,
-            Effect.map(TaskFolders.TaskFolders, (real) =>
-              TaskFolders.TaskFolders.of({
-                ...real,
-                find: (target) =>
-                  Effect.succeed(target.startsWith(taskFolder.root) ? taskFolder : null),
-              }),
-            ),
-          );
     const layerHere = ThreadHandoff.layer.pipe(
       Layer.provideMerge(forwarding),
       Layer.provide(handoffGit),
-      Layer.provide(layerTaskFolders),
-      Layer.provide(McpToolkitSupport.layerMcpToolkitSupport),
+      Layer.provideMerge(McpToolkitSupport.layerMcpToolkitSupport),
       Layer.provide(seedProjects(laptopProjects)),
       Layer.provide(
         Layer.succeed(ServerEnvironment.ServerEnvironment, {
@@ -483,6 +468,7 @@ const makeLaptop = (
       sink: Context.get(core, EventSink.EventSinkV2),
       orchestrator: Context.get(core, Orchestrator.OrchestratorV2),
       threads: Context.get(core, ThreadManagement.ThreadManagementService),
+      taskFolders: Context.get(here, TaskFolderStore.TaskFolderStore),
       handoff: Context.get(here, ThreadHandoff.ThreadHandoff),
     };
   });
@@ -851,7 +837,6 @@ it.live("a move to an older machine leaves the context behind, not the messages"
       const a = yield* makeLaptop(
         laptopRepo,
         laptopTurns,
-        undefined,
         undefined,
         undefined,
         undefined,
@@ -1399,36 +1384,53 @@ it.live(
     ).pipe(Effect.provide(layerTestHost)),
 );
 
-it.live("moving a cleaned-up worktree carries its unpushed commit without a local turn", () =>
-  Effect.scoped(
-    Effect.gen(function* () {
-      const fs = yield* FileSystem.FileSystem;
-      const path = yield* Path.Path;
-      const { root, laptopRepo, boxRepo } = yield* makeRepos;
-      const turns = yield* Ref.make<ReadonlyArray<CapturedTurn>>([]);
-      const b = yield* serveBox(boxRepo, path.join(root, "box-state"), turns);
-      const a = yield* makeLaptop(laptopRepo, turns);
-      yield* linkTo(a.links, b, "full-access");
-      const checkout = path.join(root, "laptop-state", "worktrees", "app", "login");
-      const branch = "supaterm/login";
-      yield* git(laptopRepo, ["worktree", "add", "-b", branch, checkout]);
-      yield* createThread(a, checkout, threadId, branch);
-      yield* fs.writeFileString(path.join(checkout, "app.ts"), "export const version = 2;\n");
-      yield* git(checkout, ["commit", "-am", "update app"]);
-      const tip = yield* git(checkout, ["rev-parse", "HEAD"]);
-      yield* git(laptopRepo, ["worktree", "remove", checkout]);
+it.live.each(["worktree", "symlinked task folder"] as const)(
+  "moving a cleaned-up %s carries its unpushed commit without a local turn",
+  (kind) =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const { root, laptopRepo, boxRepo } = yield* makeRepos;
+        const turns = yield* Ref.make<ReadonlyArray<CapturedTurn>>([]);
+        const b = yield* serveBox(boxRepo, path.join(root, "box-state"), turns);
+        const worktrees = path.join(root, "laptop-state", "worktrees");
+        const checkout = path.join(worktrees, "app", "login");
+        const a = yield* makeLaptop(laptopRepo, turns);
+        if (kind === "symlinked task folder") {
+          const alias = path.join(root, "alias");
+          yield* fs.makeDirectory(worktrees, { recursive: true });
+          yield* fs.symlink(worktrees, alias);
+          yield* a.taskFolders.put({
+            root: path.join(alias, "app"),
+            projectId: ProjectId.make("project:laptop"),
+            projectRoot: laptopRepo,
+            anchor: root,
+            projectPath: path.join(alias, "app", "login"),
+            projectIsWorktree: true,
+            repositories: [],
+          });
+        }
+        yield* linkTo(a.links, b, "full-access");
+        const branch = "supaterm/login";
+        yield* git(laptopRepo, ["worktree", "add", "-b", branch, checkout]);
+        yield* createThread(a, checkout, threadId, branch);
+        yield* fs.writeFileString(path.join(checkout, "app.ts"), "export const version = 2;\n");
+        yield* git(checkout, ["commit", "-am", "update app"]);
+        const tip = yield* git(checkout, ["rev-parse", "HEAD"]);
+        yield* git(laptopRepo, ["worktree", "remove", checkout]);
 
-      expect((yield* a.handoff.options(threadId)).options).toMatchObject([
-        { environmentId: box.environmentId, projectId: "project:box", reason: null },
-      ]);
-      expect(yield* fs.exists(checkout)).toBe(false);
+        expect((yield* a.handoff.options(threadId)).options).toMatchObject([
+          { environmentId: box.environmentId, projectId: "project:box", reason: null },
+        ]);
+        expect(yield* fs.exists(checkout)).toBe(false);
 
-      const moved = yield* a.handoff.start({ threadId, environmentId: box.environmentId });
-      if (moved.state !== "departed") return yield* Effect.die("the thread did not move");
-      const there = yield* idle(b.orchestrator, moved.threadId);
-      expect(yield* git(there.thread.worktreePath!, ["rev-parse", "HEAD"])).toBe(tip);
-    }),
-  ).pipe(Effect.provide(layerTestHost)),
+        const moved = yield* a.handoff.start({ threadId, environmentId: box.environmentId });
+        if (moved.state !== "departed") return yield* Effect.die("the thread did not move");
+        const there = yield* idle(b.orchestrator, moved.threadId);
+        expect(yield* git(there.thread.worktreePath!, ["rev-parse", "HEAD"])).toBe(tip);
+      }),
+    ).pipe(Effect.provide(layerTestHost)),
 );
 
 it.live("a thread outside git does not arrive without its files", () =>
@@ -1579,15 +1581,10 @@ it.live("a worktree thread is held to its own task folder's repositories", () =>
       const b = yield* serveBox(boxRepo, path.join(root, "box-state"), turns, [
         trackLib(projectAt("project:box", boxRepo), boxLib),
       ]);
-      const a = yield* makeLaptop(
-        laptopRepo,
-        turns,
-        undefined,
-        undefined,
-        undefined,
-        [trackLib(projectAt("project:laptop", laptopRepo), laptopLib)],
-        taskFolder,
-      );
+      const a = yield* makeLaptop(laptopRepo, turns, undefined, undefined, undefined, [
+        trackLib(projectAt("project:laptop", laptopRepo), laptopLib),
+      ]);
+      yield* a.taskFolders.put(taskFolder);
       yield* linkTo(a.links, b, "full-access");
       yield* seedThread(a, taskApp);
       // Someone else's work in the lib's own checkout is not this thread's to carry.
@@ -2405,7 +2402,6 @@ it.live("a move accepted while startup recovery runs departs when its turn ends"
         laptopRepo,
         turns,
         Deferred.await(turnEnds),
-        undefined,
         undefined,
         undefined,
         undefined,
