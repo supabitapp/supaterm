@@ -5,6 +5,7 @@ import * as Effect from "effect/Effect";
 import * as Path from "effect/Path";
 
 import * as ServerConfig from "../config.ts";
+import * as ProjectFileIo from "../projectFileIo.ts";
 import { isWithinRoot } from "../workspace/KnownWorkspaces.ts";
 
 /** Builds a check for the server's own state files, which client file reads do not serve. */
@@ -16,7 +17,11 @@ export const makeIsServerInternalPath = Effect.gen(function* () {
     Effect.promise(() => NodeFSP.realpath(value).catch(() => path.resolve(value)));
   return Effect.fn("ServerInternalPaths.isServerInternalPath")(function* (filePath: string) {
     const [file, stateDir, secretsDir] = yield* Effect.all(
-      [realPath(filePath), realPath(config.stateDir), realPath(config.secretsDir)],
+      [
+        ProjectFileIo.read(realPath(filePath)),
+        realPath(config.stateDir),
+        realPath(config.secretsDir),
+      ],
       { concurrency: "unbounded" },
     );
     return (

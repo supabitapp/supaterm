@@ -12,6 +12,8 @@ import {
   type ImageDimensions,
 } from "@supaterm/shared/imageDimensions";
 
+import * as ProjectFileIo from "../projectFileIo.ts";
+
 class MediaFileOpenError extends Schema.TaggedError<MediaFileOpenError>()("MediaFileOpenError", {
   path: Schema.String,
   cause: Schema.Defect(),
@@ -51,7 +53,7 @@ const realpathLikeFileSystem = (filePath: string) =>
 
 /** Null when the path cannot be resolved. */
 export const realPathWithoutNativeResolver = (filePath: string) =>
-  Effect.promise(() => realpathLikeFileSystem(filePath).catch(() => null));
+  Effect.promise(() => realpathLikeFileSystem(filePath).catch(() => null)).pipe(ProjectFileIo.read);
 
 export const openMediaFile = Effect.fn("openMediaFile")(function* (
   filePath: string,
@@ -97,7 +99,7 @@ export const openMediaFile = Effect.fn("openMediaFile")(function* (
         }
       },
       catch: (cause) => new MediaFileOpenError({ path: filePath, cause }),
-    }),
+    }).pipe(ProjectFileIo.withSlot),
     (file) => (file ? Effect.promise(() => file.handle.close()) : Effect.void),
   );
 });
@@ -110,7 +112,7 @@ export const mediaFileRevision = (info: NodeFS.BigIntStats) =>
 export const readFileRevision = (filePath: string) =>
   Effect.promise(() =>
     NodeFSP.stat(filePath, { bigint: true }).then(mediaFileRevision, () => null),
-  );
+  ).pipe(ProjectFileIo.read);
 
 const readMediaFileHeader = (filePath: string, file: OpenMediaFile, byteCount: number) =>
   Effect.tryPromise({
@@ -120,7 +122,7 @@ const readMediaFileHeader = (filePath: string, file: OpenMediaFile, byteCount: n
       return buffer.subarray(0, bytesRead);
     },
     catch: (cause) => new MediaFileReadError({ path: filePath, cause }),
-  });
+  }).pipe(ProjectFileIo.withSlot);
 
 export const HEADER_IMAGE_EXTENSIONS = new Set([".png", ".jpg", ".jpeg", ".gif", ".webp"]);
 
@@ -147,7 +149,7 @@ export const statMediaFile = Effect.fn("statMediaFile")(function* (
   return yield* Effect.tryPromise({
     try: () => file.handle.stat({ bigint: true }),
     catch: (cause) => new MediaFileStatError({ path: filePath, cause }),
-  });
+  }).pipe(ProjectFileIo.withSlot);
 });
 
 export const streamMediaFile = (file: OpenMediaFile, offset: bigint, bytesToRead: bigint) => {

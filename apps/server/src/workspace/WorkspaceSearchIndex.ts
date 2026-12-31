@@ -40,6 +40,7 @@ import { splitFilePathPosition } from "@supaterm/shared/fileLinks";
 import { PROJECT_FAVICON_EXTENSIONS, isProjectFaviconPath } from "@supaterm/shared/projectFavicon";
 import { scoreSubsequenceMatch } from "@supaterm/shared/searchRanking";
 
+import * as ProjectFileIo from "../projectFileIo.ts";
 import * as VcsProcess from "../vcs/VcsProcess.ts";
 import {
   type IgnoreDecision,
@@ -779,7 +780,9 @@ const readRawLinesForMatches = Effect.fn("WorkspaceSearchIndex.readRawLinesForMa
     for (const [relativePath, fileMatches] of Map.groupBy(items, (match) => match.relativePath)) {
       if (signal.aborted) break;
       try {
-        const handle = await NodeFSP.open(path.join(cwd, relativePath), "r");
+        const handle = await ProjectFileIo.run(() =>
+          NodeFSP.open(path.join(cwd, relativePath), "r"),
+        );
         try {
           let windowStart = 0;
           let windowSize = 0;
@@ -791,11 +794,8 @@ const readRawLinesForMatches = Effect.fn("WorkspaceSearchIndex.readRawLinesForMa
             const reused = cached?.includes(0x0a) ? cached : undefined;
             let read = reused ? buffer.length : 0;
             while (read < buffer.length && !signal.aborted) {
-              const { bytesRead } = await handle.read(
-                buffer,
-                read,
-                buffer.length - read,
-                match.byteOffset + read,
+              const { bytesRead } = await ProjectFileIo.run(() =>
+                handle.read(buffer, read, buffer.length - read, match.byteOffset + read),
               );
               if (bytesRead === 0) break;
               read += bytesRead;
@@ -985,7 +985,9 @@ const scanDirectory = Effect.fnUntraced(function* (
 ) {
   // Effect's readDirectory returns bare names; one lstat per child would cost far more.
   const children = yield* Effect.promise(() =>
-    NodeFSP.readdir(path.join(cwd, directory), { withFileTypes: true }).catch(() => undefined),
+    ProjectFileIo.run(() =>
+      NodeFSP.readdir(path.join(cwd, directory), { withFileTypes: true }),
+    ).catch(() => undefined),
   );
   let readable = children !== undefined;
   const links: ProjectEntry[] = [];

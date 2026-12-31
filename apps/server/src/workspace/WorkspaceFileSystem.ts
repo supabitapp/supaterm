@@ -31,6 +31,7 @@ import * as Schema from "effect/Schema";
 import * as Semaphore from "effect/Semaphore";
 
 import { makeIsServerInternalPath } from "../auth/serverInternalPaths.ts";
+import * as ProjectFileIo from "../projectFileIo.ts";
 import * as KnownWorkspaces from "./KnownWorkspaces.ts";
 import * as WorkspaceEntries from "./WorkspaceEntries.ts";
 import * as WorkspacePaths from "./WorkspacePaths.ts";
@@ -56,12 +57,14 @@ const isGitMetadataName = (segment: string) => {
 // Windows' native realpath fails with UNKNOWN on some FUSE drives (rclone over WinFsp)
 // whose files open fine; Node's JS realpath walks the path with lstat and resolves them.
 const realpathWithFallback = (target: string) =>
-  NodeFSP.realpath(target).catch((error: NodeJS.ErrnoException) => {
-    if (error.code === "ENOENT" || error.code === "ENOTDIR") throw error;
-    return new Promise<string>((resolve, reject) =>
-      NodeFS.realpath(target, (cause, resolved) => (cause ? reject(cause) : resolve(resolved))),
-    );
-  });
+  ProjectFileIo.run(() =>
+    NodeFSP.realpath(target).catch((error: NodeJS.ErrnoException) => {
+      if (error.code === "ENOENT" || error.code === "ENOTDIR") throw error;
+      return new Promise<string>((resolve, reject) =>
+        NodeFS.realpath(target, (cause, resolved) => (cause ? reject(cause) : resolve(resolved))),
+      );
+    }),
+  );
 
 export const Realpath = Context.Reference<(target: string) => Promise<string>>(
   "supaterm/workspace/WorkspaceFileSystem/Realpath",
@@ -296,7 +299,9 @@ export const make = Effect.gen(function* () {
   const inReadLane = <A, E>(read: Effect.Effect<A, E>) =>
     Effect.uninterruptibleMask((restore) =>
       restore(readLanes.take(1)).pipe(
-        Effect.andThen(Effect.forkDetach(Effect.ensuring(read, readLanes.release(1)))),
+        Effect.andThen(
+          Effect.forkDetach(Effect.ensuring(ProjectFileIo.withSlot(read), readLanes.release(1))),
+        ),
         Effect.flatMap((fiber) => restore(Fiber.join(fiber))),
       ),
     ).pipe(Effect.timeout(FILE_READ_TIMEOUT));
@@ -381,11 +386,13 @@ export const make = Effect.gen(function* () {
     for (let folder = path.dirname(absolutePath); ; folder = path.dirname(folder)) {
       const [head, commondir, objects, refs, dotGit] = await Promise.all(
         ["HEAD", "commondir", "objects", "refs", ".git"].map((name) =>
-          NodeFSP.lstat(path.join(folder, name)).catch((error: NodeJS.ErrnoException) => {
-            // Any other failure leaves the folder unknown, so the write is refused.
-            if (error.code === "ENOENT" || error.code === "ENOTDIR") return null;
-            throw error;
-          }),
+          ProjectFileIo.run(() => NodeFSP.lstat(path.join(folder, name))).catch(
+            (error: NodeJS.ErrnoException) => {
+              // Any other failure leaves the folder unknown, so the write is refused.
+              if (error.code === "ENOENT" || error.code === "ENOTDIR") return null;
+              throw error;
+            },
+          ),
         ),
       );
       // Git recognizes HEAD with commondir or objects/refs as a repository.
@@ -489,7 +496,7 @@ export const make = Effect.gen(function* () {
             }
             // Like writes, missing reads must check the nearest existing ancestor.
             // An existing entry that cannot resolve is a dangling link, not absence.
-            const exists = await NodeFSP.lstat(candidate).then(
+            const exists = await ProjectFileIo.run(() => NodeFSP.lstat(candidate)).then(
               () => true,
               (cause: NodeJS.ErrnoException) => {
                 if (cause.code !== "ENOENT") throw cause;
@@ -716,7 +723,7 @@ export const make = Effect.gen(function* () {
             return path.join(await realpathWithFallback(candidate), ...segments.slice(depth));
           } catch (error) {
             // Only a missing entry is skipped; one that exists but cannot resolve is a dangling link.
-            const exists = await NodeFSP.lstat(candidate).then(
+            const exists = await ProjectFileIo.run(() => NodeFSP.lstat(candidate)).then(
               () => true,
               () => false,
             );
@@ -778,7 +785,7 @@ export const make = Effect.gen(function* () {
       !base64 &&
       replacesFile &&
       !input.contents.startsWith(UTF8_BOM) &&
-      (yield* Effect.promise(() => startsWithUtf8Bom(realTargetPath)));
+      (yield* Effect.promise(() => ProjectFileIo.run(() => startsWithUtf8Bom(realTargetPath))));
     const contents = keepsBom ? UTF8_BOM + input.contents : input.contents;
 
     let compared: ProjectReadFileResult | null = null;
@@ -833,7 +840,7 @@ export const make = Effect.gen(function* () {
           cause,
         }),
       // An interrupted write goes on in the OS, so the lock is kept until it is done.
-    }).pipe(Effect.uninterruptible);
+    }).pipe(ProjectFileIo.withSlot, Effect.uninterruptible);
     // Editor autosave overwrites existing files, which leaves the indexed paths unchanged, and
     // fff's watcher applies the new contents on its own. A forced rescan re-walks the whole
     // workspace, and the save would wait for it.

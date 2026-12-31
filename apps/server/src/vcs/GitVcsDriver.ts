@@ -60,6 +60,7 @@ import { isMissingExecutable } from "@supaterm/source-control-core/server/discov
 import * as HostProcess from "@supaterm/shared/HostProcess";
 import { quoteGitPatchPath, unquoteGitPatchPath } from "@supaterm/shared/gitPatchPath";
 import { parseGitfileTarget } from "../project/worktreeContainer.ts";
+import * as ProjectFileIo from "../projectFileIo.ts";
 import {
   makeGitVcsDriverCore,
   PATCH_RENDER_PREFIX_ARGS,
@@ -3488,7 +3489,7 @@ export const makeVcsDriverShape = Effect.fn("makeGitVcsDriverShape")(function* (
       rewritePaths.filter((entry) => !/[\r\n]/.test(entry)),
       (entry) =>
         Effect.promise(() =>
-          NodeFSP.lstat(path.join(topLevel, entry)).then(
+          ProjectFileIo.run(() => NodeFSP.lstat(path.join(topLevel, entry))).then(
             (info) => info.isFile() && Math.max(info.mtimeMs, info.ctimeMs) < capturedAt.value,
             () => false,
           ),

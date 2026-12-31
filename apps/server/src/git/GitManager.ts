@@ -78,6 +78,7 @@ import {
   type ChangeRequestTerminology,
   UNKNOWN_SOURCE_CONTROL_CLIENT,
 } from "@supaterm/source-control-core/shared/definition";
+import * as ProjectFileIo from "../projectFileIo.ts";
 import {
   normalizeThreadPullRequestKey,
   threadPullRequestKeyOf,
@@ -3606,7 +3607,9 @@ export const make = Effect.gen(function* () {
         );
         // Git records a worktree's repository in the letter case on disk; native realpath corrects
         // a project path stored in another case.
-        return yield* Effect.promise(() => NodeFSP.realpath(resolved).catch(() => null));
+        return yield* Effect.promise(() =>
+          ProjectFileIo.run(() => NodeFSP.realpath(resolved)).catch(() => null),
+        );
       },
       Effect.orElseSucceed(() => null),
     );
