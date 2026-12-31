@@ -1,3 +1,4 @@
+import * as Device from "expo-device";
 import { ClientCapabilities, PlatformConnectionSource } from "@supaterm/client-runtime/platform";
 import { ConnectionBlockedError, Wakeups } from "@supaterm/client-runtime/connection";
 import { msg } from "gt-react-native";
@@ -61,6 +62,7 @@ const layerCapabilities = Layer.succeedContext(
       ClientCapabilities.ClientPresentation,
       ClientCapabilities.ClientPresentation.of({
         metadata: authClientMetadata(Constants.expoConfig?.version),
+        deviceName: Device.deviceName ?? Device.modelName ?? undefined,
       }),
     ),
     Context.add(

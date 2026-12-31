@@ -107,8 +107,9 @@ const merged = (identity: FleetDeviceIdentity, incoming: ReadonlyArray<FleetChan
 };
 
 const deviceLabel = Effect.gen(function* () {
-  const { metadata } = yield* ClientCapabilities.ClientPresentation;
-  return (metadata.label ?? metadata.os ?? metadata.browser ?? "Device").slice(0, 80);
+  const { metadata, deviceName } = yield* ClientCapabilities.ClientPresentation;
+  const label = (deviceName?.trim() || metadata.label || metadata.os || metadata.browser) ?? "";
+  return label.slice(0, 80).trim() || metadata.deviceType || "phone";
 });
 
 /** Whether this client reaches relay addresses, the only address a Fleet computer is known by. */

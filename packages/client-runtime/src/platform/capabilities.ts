@@ -35,6 +35,8 @@ export class ClientPresentation extends Context.Service<
   ClientPresentation,
   {
     readonly metadata: AuthClientPresentationMetadata;
+    /** What the user calls this device, such as its phone name, where the platform knows it. */
+    readonly deviceName?: string | undefined;
   }
 >()("@supaterm/client-runtime/platform/capabilities/ClientPresentation") {}
 
