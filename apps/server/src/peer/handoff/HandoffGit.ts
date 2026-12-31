@@ -142,7 +142,7 @@ export type HandoffGitError =
 export class HandoffGit extends Context.Service<
   HandoffGit,
   {
-    readonly canPack: (cwd: string) => Effect.Effect<boolean>;
+    readonly canPack: (cwd: string, removedBranch?: string | null) => Effect.Effect<boolean>;
     readonly pack: (input: {
       readonly cwd: string;
       readonly handoffId: string;
@@ -1068,6 +1068,22 @@ const make = Effect.gen(function* () {
           detail: `Tracked repository ${folder.name} has uncommitted changes that a move would leave behind. Commit and push them there, then move again.`,
         });
       }
+      const unpushed = yield* out(folder.path, [
+        "rev-list",
+        "-n",
+        "1",
+        "--ignore-missing",
+        "HEAD",
+        "--not",
+        "--remotes",
+        "--",
+      ]);
+      if (unpushed !== "") {
+        return yield* new HandoffGitStepError({
+          step: "status",
+          detail: `Tracked repository ${folder.name} has unpushed commits that a move would leave behind. Push them there, then move again.`,
+        });
+      }
     },
   );
 
@@ -1415,8 +1431,16 @@ const make = Effect.gen(function* () {
     };
   });
 
-  const canPack: HandoffGit["Service"]["canPack"] = (cwd) =>
-    ok(cwd, ["rev-parse", "--verify", "HEAD"]).pipe(Effect.orElseSucceed(() => false));
+  const canPack: HandoffGit["Service"]["canPack"] = Effect.fn("HandoffGit.canPack")(
+    function* (cwd, removedBranch) {
+      if (yield* ok(cwd, ["rev-parse", "--verify", "HEAD"])) return true;
+      return (
+        removedBranch != null &&
+        (yield* ok(cwd, ["show-ref", "--verify", "--quiet", `refs/heads/${removedBranch}`]))
+      );
+    },
+    Effect.orElseSucceed(() => false),
+  );
 
   const pack: HandoffGit["Service"]["pack"] = Effect.fn("HandoffGit.pack")(function* (input) {
     if (!(yield* canPack(input.cwd))) {

@@ -1330,17 +1330,22 @@ const make = Effect.gen(function* () {
       );
       const { worktreePath, projectId } = records.thread;
       const removed = Option.getOrNull(yield* findRemovedWorktree(records.thread));
+      const checkoutRemoved =
+        removed !== null &&
+        worktreePath !== null &&
+        (removed === worktreePath ||
+          (yield* workspaceKey(removed)) === (yield* workspaceKey(worktreePath)));
       const cwd =
-        worktreePath === null ||
-        removed === worktreePath ||
-        (removed !== null && (yield* workspaceKey(removed)) === (yield* workspaceKey(worktreePath)))
+        worktreePath === null || checkoutRemoved
           ? yield* projects.getById(projectId).pipe(
               Effect.map((project) => Option.getOrUndefined(project)?.workspaceRoot),
               Effect.orElseSucceed(() => undefined),
             )
           : worktreePath;
       // The move would refuse it once accepted, so no destination is offered.
-      const notGit = cwd !== undefined && !(yield* git.canPack(cwd));
+      const notGit =
+        cwd !== undefined &&
+        !(yield* git.canPack(cwd, checkoutRemoved ? records.thread.branch : null));
       const scratch =
         notGit && worktreePath !== null && (yield* managedFolders.isScratchProject(projectId));
       const options = yield* Effect.forEach(

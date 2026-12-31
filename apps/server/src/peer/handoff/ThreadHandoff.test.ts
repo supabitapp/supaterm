@@ -1419,6 +1419,7 @@ it.live.each(["worktree", "symlinked task folder"] as const)(
         yield* git(checkout, ["commit", "-am", "update app"]);
         const tip = yield* git(checkout, ["rev-parse", "HEAD"]);
         yield* git(laptopRepo, ["worktree", "remove", checkout]);
+        if (kind === "worktree") yield* git(laptopRepo, ["switch", "--orphan", "empty"]);
 
         expect((yield* a.handoff.options(threadId)).options).toMatchObject([
           { environmentId: box.environmentId, projectId: "project:box", reason: null },
@@ -1586,7 +1587,7 @@ it.live("a worktree thread is held to its own task folder's repositories", () =>
       ]);
       yield* a.taskFolders.put(taskFolder);
       yield* linkTo(a.links, b, "full-access");
-      yield* seedThread(a, taskApp);
+      yield* createThread(a, taskApp, threadId, "supaterm/task");
       // Someone else's work in the lib's own checkout is not this thread's to carry.
       yield* fileSystem.writeFileString(path.join(laptopLib, "notes.md"), "unrelated\n");
       yield* fileSystem.writeFileString(
@@ -1608,6 +1609,13 @@ it.live("a worktree thread is held to its own task folder's repositories", () =>
       // A stash is saved work, not a change left in the working tree.
       yield* git(taskLib, ["config", "status.showStash", "true"]);
       yield* git(taskLib, ["stash", "push", "--quiet"]);
+      yield* git(taskLib, ["stash", "apply"]);
+      yield* git(taskLib, ["commit", "-am", "local commit"]);
+      yield* git(laptopLib, ["worktree", "remove", taskLib]);
+      yield* git(laptopRepo, ["worktree", "remove", taskApp]);
+      const unpushed = yield* Effect.flip(move);
+      expect(unpushed.message).toContain("Tracked repository lib has unpushed commits");
+      yield* git(taskLib, ["push", "origin", "HEAD"]);
       yield* move;
       const departed = yield* until(
         a.orchestrator,
