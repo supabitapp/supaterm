@@ -33,10 +33,10 @@ test(
     try {
       await runPromise(settings.supervise);
       const project = await supaterm.project("demo");
-      const thread = await supaterm.thread({
+      const thread = await supaterm.waitingThread({
         project,
         title: "Queued model",
-        messages: ["Change the file"],
+        message: "Change the file",
         model: "approval",
       });
       const { cli } = makeState(SCENARIO_HOME);

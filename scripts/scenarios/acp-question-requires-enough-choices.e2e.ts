@@ -7,7 +7,7 @@ import { expect } from "e2e";
 import * as Effect from "effect/Effect";
 
 import { SCENARIO_HOME } from "../e2e.config.ts";
-import { makeState, rpcClient, runPromise, test, WEB } from "./supaterm.ts";
+import { rpcClient, runPromise, test, WEB } from "./supaterm.ts";
 
 const recording = [
   { type: "expect_outbound", frame: { kind: "request", method: "session/prompt" } },
@@ -81,28 +81,14 @@ test(
     );
     // The copy lists the replay agent's models; left registered, later scenarios pick them by name.
     try {
-      const { cli } = makeState(SCENARIO_HOME);
-      const started = await runPromise(
-        cli(
-          [
-            "thread",
-            "start",
-            project,
-            "Ask me where to run the tests.",
-            "--title",
-            "Choose test targets",
-            "--provider",
-            instanceId,
-            "--model",
-            "default",
-            "--wait",
-            "--json",
-          ],
-          [2],
-        ),
-      );
-      const { threadId } = JSON.parse(started.stdout) as { threadId: string };
-      await supaterm.open({ threadId });
+      const thread = await supaterm.waitingThread({
+        project,
+        message: "Ask me where to run the tests.",
+        title: "Choose test targets",
+        provider: instanceId,
+        model: "default",
+      });
+      await supaterm.open(thread);
 
       const web = screen.getByRole("button", { name: /^Web\b/ });
       const submit = screen.getByRole("button", { name: "Submit", exact: true });

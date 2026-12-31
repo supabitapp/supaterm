@@ -12,10 +12,10 @@ test(
       await runPromise(settings.apply);
       const project = await supaterm.project("scheduled-hold");
       await supaterm.thread({ project, title: "Earlier work", messages: ["Start"] });
-      const thread = await supaterm.thread({
+      const thread = await supaterm.waitingThread({
         project,
         title: "Waiting scheduled thread",
-        messages: ["Ask a question"],
+        message: "Ask a question",
         model: "approval",
       });
 

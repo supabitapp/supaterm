@@ -5,7 +5,7 @@ import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as NodeWS from "@effect/platform-node/NodeWS";
 import { test as base, type Cookie } from "@e2e-dev/web";
-import { CommandId, ProjectId } from "@supaterm/contracts/baseSchemas";
+import { CommandId, ProjectId, ThreadId } from "@supaterm/contracts/baseSchemas";
 import { ORCHESTRATION_PROTOCOL_VERSION } from "@supaterm/contracts/environment";
 import { EnvironmentHttpApi } from "@supaterm/contracts/environmentHttp";
 import type { ProjectMutation } from "@supaterm/contracts/project";
@@ -22,6 +22,7 @@ import * as Layer from "effect/Layer";
 import * as Path from "effect/Path";
 import * as Schedule from "effect/Schedule";
 import * as Schema from "effect/Schema";
+import * as Stream from "effect/Stream";
 import * as Cookies from "effect/http/Cookies";
 import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import * as HttpClient from "effect/http/HttpClient";
@@ -62,7 +63,17 @@ export interface SupatermThread {
   readonly threadId: string;
 }
 
+interface WaitingThreadInput {
+  readonly project: string;
+  readonly message: string;
+  readonly model: string;
+  readonly provider?: string;
+  readonly title?: string;
+  readonly worktree?: string;
+}
+
 export interface Supaterm extends SupatermState {
+  readonly waitingThread: (input: WaitingThreadInput) => Promise<SupatermThread>;
   readonly connectEnvironment: (host: string, code: string) => Promise<void>;
   /**
    * Opens the app, signed in, at a path or on a thread `supaterm.thread` returned. Opening the thread
@@ -79,7 +90,7 @@ export const runPromise = <A, E>(effect: Effect.Effect<A, E, NodeServices.NodeSe
   Effect.runPromise(effect.pipe(Effect.provide(NodeServices.layer)));
 
 const decodeLaunched = Schema.decodeUnknownEffect(
-  Schema.fromJsonString(Schema.Struct({ threadId: Schema.String })),
+  Schema.fromJsonString(Schema.Struct({ threadId: ThreadId })),
 );
 
 const decodeRuntimeState = Schema.decodeUnknownEffect(
@@ -334,6 +345,40 @@ export const rpcClient = Effect.fn("scenario.rpcClient")(function* (home: string
   return yield* RpcClient.make(WsRpcGroup).pipe(Effect.provideContext(protocol));
 });
 
+const waitingThread = Effect.fn("scenario.waitingThread")(function* (
+  origin: string,
+  input: WaitingThreadInput,
+) {
+  const { stdout } = yield* makeState(SCENARIO_HOME).cli([
+    "thread",
+    "start",
+    input.project,
+    input.message,
+    "--provider",
+    input.provider ?? "devReplay",
+    "--model",
+    input.model,
+    ...(input.title ? ["--title", input.title] : []),
+    ...(input.worktree ? ["--worktree", input.worktree] : []),
+    "--json",
+  ]);
+  const { threadId } = yield* decodeLaunched(stdout);
+  const client = yield* rpcClient(SCENARIO_HOME, origin);
+  yield* client["orchestration.subscribeThread"]({ threadId }).pipe(
+    Stream.filter((item) =>
+      item.kind === "snapshot"
+        ? item.projection.runtimeRequests.some((request) => request.status === "pending")
+        : item.kind === "event" &&
+          item.event.type === "runtime-request.updated" &&
+          item.event.payload.status === "pending",
+    ),
+    Stream.runHead,
+    Effect.flatMap(Effect.fromOption),
+    Effect.timeout("30 seconds"),
+  );
+  return { threadId };
+}, Effect.scoped);
+
 declare global {
   interface Window {
     /** Calls `listener` with each whole text frame `socket` receives, its parts joined. */
@@ -367,6 +412,7 @@ export const test = base.extend<{ supaterm: Supaterm }>({
     await browser.addInitScript(installSocketFrameReader, SOCKET_FRAME_PART_PREFIX);
     await use({
       ...state,
+      waitingThread: (input) => runPromise(waitingThread(app.baseUrl, input)),
       connectEnvironment: async (host, code) => {
         await screen.getByRole("button", "Connect an environment").tap();
         const dialog = screen.getByRole("dialog", "Connect an environment", { exact: true });

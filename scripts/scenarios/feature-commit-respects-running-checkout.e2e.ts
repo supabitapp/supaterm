@@ -42,10 +42,10 @@ test(
       title: "Commit here",
       messages: ["Start"],
     });
-    const running = await supaterm.thread({
+    const running = await supaterm.waitingThread({
       project,
       title: "Waiting for input",
-      messages: ["Ask me a question"],
+      message: "Ask me a question",
       model: "question",
     });
     await supaterm.open(running);

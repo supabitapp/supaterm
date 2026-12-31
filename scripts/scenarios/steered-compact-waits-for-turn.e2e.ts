@@ -33,10 +33,10 @@ test(
     try {
       // An approval holds this turn open, so the queued command stays put while Send now is hovered.
       await runPromise(settings.apply);
-      const waiting = await supaterm.thread({
+      const waiting = await supaterm.waitingThread({
         project,
         title: "Waiting work",
-        messages: ["Change the file"],
+        message: "Change the file",
         model: "approval",
       });
       await runPromise(

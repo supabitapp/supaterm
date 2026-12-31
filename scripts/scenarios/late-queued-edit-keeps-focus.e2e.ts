@@ -33,10 +33,10 @@ test(
     const previousMode = await setRuntimeMode("approval-required");
     try {
       const project = await supaterm.project("demo");
-      const source = await supaterm.thread({
+      const source = await supaterm.waitingThread({
         project,
         title: "Queued work",
-        messages: ["Change the file"],
+        message: "Change the file",
         model: "approval",
       });
       await supaterm.thread({ project, title: "Other work", messages: ["Second thread prompt"] });

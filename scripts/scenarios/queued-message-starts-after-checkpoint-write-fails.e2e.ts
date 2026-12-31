@@ -20,10 +20,10 @@ test(
     await updateRuntimeMode("approval-required");
     try {
       const project = await supaterm.project("checkpoint-storage-failure");
-      const thread = await supaterm.thread({
+      const thread = await supaterm.waitingThread({
         project,
         title: "Follow-up after a checkpoint failure",
-        messages: ["Change the file"],
+        message: "Change the file",
         model: "approval",
       });
       await runPromise(
