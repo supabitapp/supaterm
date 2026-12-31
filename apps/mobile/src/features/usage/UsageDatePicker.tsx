@@ -24,8 +24,8 @@ import { useControlTheme } from "../../components/ui/useControlTheme";
 import { useFormattingLocale } from "../../i18n/formattingLocale";
 
 const navigationTarget = {
-  minWidth: 44,
-  minHeight: 44,
+  minWidth: 48,
+  minHeight: 48,
   alignItems: "center",
   justifyContent: "center",
 } as const;
@@ -113,7 +113,7 @@ function DateRangeSheet({ period, onApply, onClose }: PickerProps & { onClose: (
             maxDate={today}
             startDate={draft.from && localUsageDay(draft.from)}
             endDate={draft.to && localUsageDay(draft.to)}
-            containerHeight={318}
+            containerHeight={337}
             onChange={({ startDate, endDate }) => {
               if (startDate instanceof Date) {
                 setDraft({ from: startDate, to: endDate instanceof Date ? endDate : undefined });

@@ -17,8 +17,9 @@ vi.mock("@react-navigation/native", () => ({
 vi.mock("./AndroidScreenHeader.android", () => ({
   AndroidScreenHeader: (props: { readonly title: string }) => <h1>{props.title}</h1>,
 }));
+const hasWorkspaceBar = vi.fn(() => false);
 vi.mock("./WorkspaceAppBar.android", () => ({
-  useHasWorkspaceAppBar: () => false,
+  useHasWorkspaceAppBar: () => hasWorkspaceBar(),
   WorkspaceAppBar: () => null,
 }));
 vi.mock("./AndroidAnchoredMenu.android", () => ({
@@ -71,6 +72,14 @@ it("renders a sheet bar without search outside a navigation container", () => {
   const container = render(<AppBar sheet title="Arrange threads" />);
 
   expect(container.textContent).toBe("Arrange threads");
+});
+
+it("keeps a sheet header inside the sheet when opened from a workspace tab", () => {
+  hasWorkspaceBar.mockReturnValueOnce(true);
+  const container = render(
+    <AppBar sheet title="Date range" confirm={{ label: "Apply", onPress: () => {} }} />,
+  );
+  expect(container.querySelector("h1")?.textContent).toBe("Date range");
 });
 
 it("keeps the refresh button while searching in a bottom sheet", () => {
