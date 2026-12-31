@@ -13,8 +13,8 @@ import {
   worktreeSetupSlowAt,
   worktreeSetupSummaryStatus,
 } from "@supaterm/client-runtime/worktree-setup";
-import { useEffect } from "react";
-import { Platform, Pressable, ScrollView, View } from "react-native";
+import { useEffect, useState } from "react";
+import { Pressable, View } from "react-native";
 import Animated, {
   Easing,
   FadeIn,
@@ -22,16 +22,17 @@ import Animated, {
   useSharedValue,
   withTiming,
 } from "react-native-reanimated";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { DisclosureChevron } from "../../components/ui/DisclosureChevron";
+import * as Haptics from "expo-haptics";
 import { useDeadlinePassed } from "../../lib/clock";
 import { useReduceMotion } from "../../lib/useReducedMotionPreference";
 import { AppActivityIndicator } from "../../components/ui/AppActivityIndicator";
 import { AppText as Text } from "../../components/ui/AppText";
 import { SymbolView, type AppSymbolName } from "../../components/ui/AppSymbol";
-import { Sheet } from "../../components/ui/Sheet";
+import { WorkLogBlock, WorkLogRows, WorkLogLabel, WorkLogIconSlot } from "./work-log-layout";
 import { ShimmeringWorkContent } from "./thread-work-log";
 import { useVisibleElapsedClock } from "./use-visible-second-clock";
-import { T, useGT, useMessages } from "gt-react-native";
+import { useGT, useMessages } from "gt-react-native";
 import { useFormattingLocale } from "../../i18n/formattingLocale";
 
 import { worktreeSetupCardMode, type WorktreeSetupCardProps } from "./worktree-setup-state";
@@ -73,22 +74,16 @@ const icons: Record<WorktreeSetupStage["status"], AppSymbolName> = {
   warning: "exclamationmark.triangle",
 };
 
-interface SetupDetailsControl {
-  readonly onOpenDetails: () => void;
-}
-
 export const WORKTREE_SETUP_EXIT_MS = 200;
 const EXIT_EASING = Easing.bezier(0.32, 0.72, 0, 1);
 
 export function WorktreeSetupCard({
   exiting,
   ...props
-}: WorktreeSetupCardProps &
-  SetupDetailsControl & {
-    readonly environmentId: EnvironmentId;
-    readonly exiting: boolean;
-    readonly chipCarried: boolean;
-  }) {
+}: WorktreeSetupCardProps & {
+  readonly environmentId: EnvironmentId;
+  readonly exiting: boolean;
+}) {
   const reduceMotion = useReduceMotion();
   const height = useSharedValue(0);
   const progress = useSharedValue(1);
@@ -118,16 +113,16 @@ export function WorktreeSetupCard({
 }
 
 function SetupCard(
-  props: WorktreeSetupCardProps &
-    SetupDetailsControl & { readonly environmentId: EnvironmentId; readonly chipCarried: boolean },
+  props: WorktreeSetupCardProps & {
+    readonly environmentId: EnvironmentId;
+  },
 ) {
   const mode = worktreeSetupCardMode(
     props.snapshot,
-    worktreeSetupHandedOff(props),
-    props.chipCarried,
+    props.turnStarted && worktreeSetupAgentStarted(props.snapshot),
   );
   if (mode === "summary") return <WorktreeSetupSummaryRow {...props} />;
-  return mode === "card" ? <WorktreeSetupHeaderCard {...props} /> : null;
+  return <WorktreeSetupHeaderCard {...props} />;
 }
 
 function WorktreeSetupHeaderCard(
@@ -212,51 +207,17 @@ function SetupStages({
     ));
 }
 
-/** True once the agent has the turn; the turn's fold row then carries the setup instead of the card. */
-export function worktreeSetupHandedOff(props: WorktreeSetupCardProps): boolean {
-  return props.turnStarted && worktreeSetupAgentStarted(props.snapshot);
-}
-
-/** The card's state on the turn's fold row: setup still running, or a failure to look at. */
-export function WorktreeSetupFoldChip(props: WorktreeSetupCardProps & SetupDetailsControl) {
-  const gt = useGT();
-  const scriptName = props.snapshot.setupScript?.name ?? gt`Setup script`;
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={gt`Background setup is still running: ${{ scriptName }}. Show setup progress.`}
-      onPress={props.onOpenDetails}
-      hitSlop={8}
-      className="ml-2 min-w-0 max-w-[55%] flex-row items-center gap-1 rounded-full border border-border px-2 py-1 active:opacity-70"
-    >
-      <AppActivityIndicator
-        size={Platform.OS === "android" ? 12 : "small"}
-        colorClassName="accent-icon-muted"
-        style={{
-          width: 12,
-          height: 12,
-          transform: Platform.OS === "android" ? undefined : [{ scale: 0.65 }],
-        }}
-      />
-      <Text numberOfLines={1} className="shrink text-2xs text-foreground-secondary">
-        <T>Background setup</T>
-      </Text>
-    </Pressable>
-  );
-}
-
-/**
- * Setup that ended after the agent took the turn, as one row under the prompt, like web's
- * collapsed summary. Tapping it opens the details.
- */
 function WorktreeSetupSummaryRow(
-  props: WorktreeSetupCardProps & SetupDetailsControl & { readonly environmentId: EnvironmentId },
+  props: WorktreeSetupCardProps & { readonly environmentId: EnvironmentId },
 ) {
   const gt = useGT();
   const { snapshot } = props;
-  const status = worktreeSetupSummaryStatus(snapshot);
-  const label =
-    snapshot.phase === "failed"
+  const [expanded, setExpanded] = useState(false);
+  const running = snapshot.phase === "running";
+  const status = running ? "running" : worktreeSetupSummaryStatus(snapshot);
+  const label = running
+    ? gt`Setting up worktree…`
+    : snapshot.phase === "failed"
       ? gt`Worktree setup failed`
       : snapshot.phase === "cancelled"
         ? gt`Worktree setup cancelled`
@@ -264,44 +225,55 @@ function WorktreeSetupSummaryRow(
           ? gt`Worktree ready, setup script failed`
           : gt`Worktree ready`;
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={gt`${{ label }}. Show setup details.`}
-      onPress={props.onOpenDetails}
-      className="mb-1 min-h-[44px] flex-row items-center px-1 active:opacity-70"
-      style={{ columnGap: 8 }}
-    >
-      <View className="w-6 items-center">
-        <SymbolView
-          name={icons[status]}
-          size={14}
-          tintColorClassName={
-            status === "failed"
-              ? "accent-danger-foreground"
-              : status === "warning"
-                ? "accent-warning-foreground"
-                : "accent-icon-muted"
-          }
-        />
-      </View>
-      <Text
-        numberOfLines={1}
-        className={
-          status !== "failed"
-            ? "flex-1 text-sm text-foreground-secondary"
-            : "flex-1 text-sm text-danger-foreground"
-        }
+    <WorkLogBlock>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={label}
+        accessibilityState={{ expanded }}
+        onPress={() => {
+          void Haptics.selectionAsync();
+          setExpanded(!expanded);
+        }}
+        className="min-h-[44px] flex-row items-center gap-1.5 rounded-md px-0.5 active:bg-subtle"
       >
-        {label}
-      </Text>
-      <Elapsed
-        environmentId={props.environmentId}
-        startedAt={snapshot.startedAt}
-        endedAt={snapshot.endedAt}
-        live={false}
-      />
-      <SymbolView name="chevron.right" size={10} tintColorClassName="accent-icon-muted" />
-    </Pressable>
+        <WorkLogIconSlot>
+          {running ? (
+            <AppActivityIndicator size="small" colorClassName="accent-icon-muted" />
+          ) : (
+            <SymbolView name={icons[status]} size={14} tintColorClassName="accent-icon-subtle" />
+          )}
+        </WorkLogIconSlot>
+        <WorkLogLabel
+          tone={status === "failed" ? "danger" : status === "warning" ? "warning" : "default"}
+        >
+          {label}
+        </WorkLogLabel>
+        <Elapsed
+          environmentId={props.environmentId}
+          startedAt={snapshot.startedAt}
+          endedAt={snapshot.endedAt}
+          live={running}
+        />
+        <DisclosureChevron
+          expanded={expanded}
+          collapsedDirection="down"
+          size={11}
+          tintColorClassName="accent-icon-subtle"
+        />
+      </Pressable>
+      {expanded ? (
+        <View className="ml-4">
+          <WorkLogRows>
+            <SetupStages environmentId={props.environmentId} snapshot={snapshot} />
+            {snapshot.phase === "failed" && snapshot.error ? (
+              <Text selectable className="ml-8 mt-2 text-xs text-danger-foreground">
+                {snapshot.error}
+              </Text>
+            ) : null}
+          </WorkLogRows>
+        </View>
+      ) : null}
+    </WorkLogBlock>
   );
 }
 
@@ -369,39 +341,6 @@ function HeaderLabel({
     >
       {label}
     </Text>
-  );
-}
-
-export function WorktreeSetupDetails({
-  environmentId,
-  snapshot,
-  onClose,
-}: {
-  readonly environmentId: EnvironmentId;
-  readonly snapshot: WorktreeSetupSnapshot;
-  readonly onClose: () => void;
-}) {
-  const gt = useGT();
-  const insets = useSafeAreaInsets();
-  return (
-    <Sheet title={gt`Worktree setup`} onClose={onClose}>
-      <ScrollView
-        contentInsetAdjustmentBehavior="automatic"
-        bounces={false}
-        contentContainerStyle={{
-          paddingHorizontal: 20,
-          paddingTop: 12,
-          paddingBottom: Math.max(20, insets.bottom),
-        }}
-      >
-        <SetupStages environmentId={environmentId} snapshot={snapshot} />
-        {snapshot.phase === "failed" && snapshot.error ? (
-          <Text selectable className="ml-8 mt-2 text-xs text-danger-foreground">
-            {snapshot.error}
-          </Text>
-        ) : null}
-      </ScrollView>
-    </Sheet>
   );
 }
 

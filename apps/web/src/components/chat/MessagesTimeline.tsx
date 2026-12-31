@@ -164,7 +164,6 @@ import {
   timelineRowHistoryEndOrdinal,
   timelineEntryRunId,
 } from "./MessagesTimeline.logic";
-import { worktreeSetupAgentStarted } from "@supaterm/client-runtime/worktree-setup";
 import type { ThreadFindMatch } from "./threadFind";
 import { useThreadFindNavigation } from "./useThreadFindNavigation";
 import { useTimelineMessageJump } from "./useTimelineMessageJump";
@@ -1390,26 +1389,14 @@ const ConversationTimeline = memo(function ConversationTimeline({
   };
   const compactionAwaitingRow =
     isCompacting && !rows.some((row) => row.kind === "context-compaction" && row.active);
-  const backgroundWorktreeSetup =
-    worktreeSetup !== null &&
-    worktreeSetup.phase === "running" &&
-    worktreeSetupAgentStarted(worktreeSetup) &&
-    latestRun?.startedAt != null
-      ? worktreeSetup
-      : null;
   const activityState: TimelineRowActivityState = {
     isWorking,
     isCompacting: compactionAwaitingRow,
     compactionStartedAt,
     isRevertingCheckpoint,
-    backgroundWorktreeSetup,
     awaitingUser: awaitingUser !== null,
     isPreparingWorktree,
-    worktreeSetupLabel: resolveWorktreeSetupLabel(
-      rows,
-      isPreparingWorktree,
-      backgroundWorktreeSetup !== null,
-    ),
+    worktreeSetupLabel: resolveWorktreeSetupLabel(rows, isPreparingWorktree),
     providerStartingLabel,
     providerStarting,
     latestRunId: latestRun?.runId ?? null,

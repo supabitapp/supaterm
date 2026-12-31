@@ -33,7 +33,6 @@ it("counts how long compaction has been running", async () => {
           providerStarting: null,
           worktreeSetupLabel: null,
           latestRunId: null,
-          backgroundWorktreeSetup: null,
           liveAnswerPreview: null,
         }}
       >

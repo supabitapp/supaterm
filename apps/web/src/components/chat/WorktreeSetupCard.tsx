@@ -32,7 +32,7 @@ import { useDeadlinePassed } from "~/hooks/useDeadline";
 import { useFormattingLocale } from "~/i18n/I18nProvider";
 import { tickLiveDuration } from "~/lib/tickTextContent";
 import { Collapsible, CollapsiblePanel } from "../ui/collapsible";
-import { WorkLogButton, WorkLogRow } from "./WorkLog";
+import { WorkLogButton, WorkLogRow, WorkLogList } from "./WorkLog";
 import { useWorktreeSetupTerminal, WorktreeSetupTerminal } from "./WorktreeSetupTerminal";
 import { useTimelineDisclosure } from "./timelineDisclosure";
 import { T, useGT, useMessages, msg } from "gt-react";
@@ -346,9 +346,9 @@ function CollapsedSummaryRow({
   onToggle: ReturnType<typeof useTimelineDisclosure>[1];
 }) {
   const messages = useMessages();
-  const status = worktreeSetupSummaryStatus(snapshot);
+  const status = snapshot.phase === "running" ? "running" : worktreeSetupSummaryStatus(snapshot);
   const label = headerLabel(snapshot, messages);
-  const Chevron = open ? ChevronDownIcon : ChevronRightIcon;
+
   return (
     <WorkLogButton
       aria-expanded={open}
@@ -360,19 +360,14 @@ function CollapsedSummaryRow({
           <StageIcon status={status} />
         </span>
       }
-      label={
-        <span className={cn("flex items-center gap-1", stageRowClassName(status))}>
-          <span className="truncate">{label}</span>
-          <Chevron aria-hidden className="size-3 shrink-0" />
-        </span>
-      }
+      label={<span className={cn("block truncate", stageRowClassName(status))}>{label}</span>}
       trailing={
         <span className="shrink-0 text-xs text-muted-foreground tabular-nums empty:hidden">
           <Elapsed
             environmentId={environmentId}
             startedAt={snapshot.startedAt}
             endedAt={snapshot.endedAt}
-            live={false}
+            live={snapshot.phase === "running"}
           />
         </span>
       }
@@ -407,7 +402,7 @@ export function WorktreeSetupCard({
     onOpenTerminal && (setupStage?.status === "running" || setupStage?.status === "failed");
   const skip = worktreeSetupSkip(snapshot);
   const onSkip = skip && (skip === "script" ? onSkipScript : onSkipWorktree);
-  const collapsed = embedded && !running;
+  const collapsed = embedded;
   const showHeader = !embedded && !running && snapshot.phase !== "done";
   const setupFailed = setupStage?.status === "failed";
   const setupTerminal = useWorktreeSetupTerminal(onOpenTerminal ? threadRef : null, snapshot);
@@ -463,7 +458,7 @@ export function WorktreeSetupCard({
 
       <Collapsible open={detailsOpen}>
         <CollapsiblePanel>
-          {collapsed ? stages : null}
+          {collapsed ? <WorkLogList>{stages}</WorkLogList> : null}
           <SetupDetails
             snapshot={snapshot}
             projectRoot={checkingProject ? projectRoot : undefined}

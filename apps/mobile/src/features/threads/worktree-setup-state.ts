@@ -63,12 +63,8 @@ export function finishWorktreeSetupExit(
 export function worktreeSetupCardMode(
   snapshot: WorktreeSetupSnapshot,
   handedOff: boolean,
-  chipCarried: boolean,
-): "card" | "summary" | null {
-  if (snapshot.phase === "done") return "summary";
-  if (!handedOff) return "card";
-  if (snapshot.phase === "running") return chipCarried ? null : "card";
-  return "summary";
+): "card" | "summary" {
+  return snapshot.phase === "done" || handedOff ? "summary" : "card";
 }
 
 /** The feed row the setup card renders below, as on web; -1 when the feed has no prompt yet. */

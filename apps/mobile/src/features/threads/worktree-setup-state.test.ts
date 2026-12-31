@@ -67,7 +67,7 @@ describe("mobile worktree setup handoff", () => {
       userMessages: [firstMessage],
     });
     expect(finished).toBe(done);
-    expect(worktreeSetupCardMode(done, true, false)).toBe("summary");
+    expect(worktreeSetupCardMode(done, true)).toBe("summary");
     const afterFirstMessageEdit = {
       live: done,
       recorded: null,

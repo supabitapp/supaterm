@@ -16,7 +16,6 @@ import type { ResponseContextRecord } from "@supaterm/contracts/composerContext"
 import type { ScopedThreadRef } from "@supaterm/contracts/environment";
 import type { OrchestrationV2TurnItem } from "@supaterm/contracts/orchestrationV2";
 import type { ProviderApprovalDecision } from "@supaterm/contracts/providerPolicy";
-import type { WorktreeSetupSnapshot } from "@supaterm/contracts/worktreeSetup";
 import type { WorkflowOpening } from "@supaterm/client-runtime/state/subagentRuntime";
 import { type MouseEvent, type ReactNode, createContext } from "react";
 import type { LegendListRef } from "@legendapp/list/react";
@@ -136,7 +135,6 @@ export interface TimelineRowActivityState {
   providerStarting: NonNullable<ThreadRunSummary["providerStarting"]> | null;
   worktreeSetupLabel: "shown" | "exiting" | null;
   latestRunId: RunId | null;
-  backgroundWorktreeSetup: WorktreeSetupSnapshot | null;
   liveAnswerPreview: string | null;
 }
 

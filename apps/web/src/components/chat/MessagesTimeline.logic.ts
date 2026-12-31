@@ -3007,14 +3007,7 @@ export function deriveMessagesTimelineRows(
     worktreeSetupAgentStarted(input.worktreeSetup) &&
     input.latestRun?.startedAt != null;
   const setupOwnsWorkingSlot = !setupHandedOff && input.worktreeSetup?.phase === "running";
-  // A working row carries running background setup as a chip, so the card shows only without one.
-  const workingRowCarriesSetup =
-    nextRows.some((row) => row.kind === "working") ||
-    (input.isWorking && !workingRowSuppressed && activeTurnHeaderIndex === timelineEntries.length);
-  if (
-    input.worktreeSetup &&
-    (!setupHandedOff || input.worktreeSetup.phase !== "running" || !workingRowCarriesSetup)
-  ) {
+  if (input.worktreeSetup) {
     const setupRow = {
       kind: "worktree-setup",
       id: WORKTREE_SETUP_ROW_ID,
@@ -3230,19 +3223,18 @@ export function nextWorktreeSetupRowPlacement(
 
 /**
  * A running card leaves its "Setting up worktree…" label to the working
- * row, which exits with the card unless the background setup chip keeps it.
+ * row, which exits with the card.
  */
 export function resolveWorktreeSetupLabel(
   rows: ReadonlyArray<MessagesTimelineRow>,
   preparing: boolean,
-  backgroundSetup: boolean,
 ): "shown" | "exiting" | null {
   if (preparing) return "shown";
   const row = rows.find((candidate) => candidate.kind === "worktree-setup");
   if (row?.kind !== "worktree-setup" || row.embedded) return null;
   if (row.snapshot.phase !== "running") return null;
   if (!row.exiting) return "shown";
-  return backgroundSetup ? null : "exiting";
+  return "exiting";
 }
 
 export function withExitingWorktreeSetupRow(
