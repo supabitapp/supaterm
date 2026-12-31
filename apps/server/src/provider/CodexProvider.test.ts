@@ -27,10 +27,16 @@ import {
 
 const defaultCodexSettings = Schema.decodeSync(CodexSettings)({});
 
-it("only discovers a bearer key for a route selected and defined in user config", () => {
+it("discovers a user-configured quota key even when the route requires OpenAI auth", () => {
   const config = {
     model_provider: "pool",
-    model_providers: { pool: { base_url: "https://pool.test/v1", env_key: "POOL_KEY" } },
+    model_providers: {
+      pool: {
+        base_url: "https://pool.test/v1",
+        env_key: "POOL_KEY",
+        requires_openai_auth: true,
+      },
+    },
   };
   const user = { name: { type: "user", file: "/home/config.toml" }, version: "1" } as const;
   const project = {
