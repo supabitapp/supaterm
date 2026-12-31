@@ -4,13 +4,13 @@ import type { FleetMember, FleetView } from "@supaterm/contracts/fleet";
 import {
   fleetChangeWire,
   fleetMemberKey,
-  newFleetSecret,
   readFleetInvitationUrl,
   signFleetProof,
   verifyFleetChange,
 } from "@supaterm/shared/fleet";
 import { type AuthEnvironmentScope, AuthStandardClientScopes } from "@supaterm/contracts/auth";
 import { AuthSessionId } from "@supaterm/contracts/baseSchemas";
+import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Effect from "effect/Effect";
 import * as Stream from "effect/Stream";
 import * as FetchHttpClient from "effect/http/FetchHttpClient";
@@ -52,7 +52,7 @@ it.effect(
         expect(labels(joined)).toEqual(["MacBook", "VPS"]);
         expect(labels(yield* macbook.fleet.view)).toEqual(["MacBook", "VPS"]);
         // The invitation was spent by the VPS, so nobody else gets in with it.
-        const stranger = newFleetSecret();
+        const stranger = SecureRandom.randomBytesUnsafe(32);
         const spent = readFleetInvitationUrl(invitation.invitationUrl)!.token;
         const reused = yield* macbook.peers
           .join(macbook.peer, {
@@ -64,7 +64,7 @@ it.effect(
         expect(reused.reason).toBe("invitation_invalid");
 
         // A phone joins through the VPS: the MacBook that started the Fleet plays no part.
-        const phone = newFleetSecret();
+        const phone = SecureRandom.randomBytesUnsafe(32);
         const phoneMember: FleetMember = {
           kind: "device",
           key: fleetMemberKey(phone),

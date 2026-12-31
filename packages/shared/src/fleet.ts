@@ -14,6 +14,8 @@ import {
 } from "@supaterm/contracts/fleet";
 import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
 import { type IrohRelayUrls, normalizeIrohRelayUrls } from "@supaterm/contracts/relay";
+import * as SecureRandom from "effect/crypto/SecureRandom";
+import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import { relayAddressOf } from "./relay/protocol.ts";
 import { stableStringify } from "./stableStringify.ts";
@@ -28,7 +30,11 @@ export interface VerifiedFleetChange {
   readonly signature: string;
 }
 
-export const newFleetSecret = (): Uint8Array => ed25519.utils.randomSecretKey();
+/** A member's secret key: 32 bytes from the platform's own secure randomness, which Hermes needs. */
+export const newFleetSecret = Effect.gen(function* () {
+  const random = yield* SecureRandom.SecureRandom;
+  return yield* random.randomBytes(32);
+});
 
 /** How a client stores its key: in the same place, and as safely, as its bearer tokens. */
 export const encodeFleetSecret = (secret: Uint8Array) => bytesToHex(secret);

@@ -3,6 +3,7 @@ import type { FleetView } from "@supaterm/contracts/fleet";
 import { WS_METHODS } from "@supaterm/contracts/rpc";
 import { decodeFleetSecret, fleetMemberKey } from "@supaterm/shared/fleet";
 import * as Effect from "effect/Effect";
+import type * as SecureRandom from "effect/crypto/SecureRandom";
 import type * as HttpClient from "effect/http/HttpClient";
 import type * as Atom from "effect/reactivity/Atom";
 
@@ -35,6 +36,7 @@ export function createFleetAtoms<R, E>(
     | EnvironmentSessions.EnvironmentSessions
     | ClientCapabilities.ClientPresentation
     | HttpClient.HttpClient
+    | SecureRandom.SecureRandom
     | R,
     E
   >,

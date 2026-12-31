@@ -304,7 +304,9 @@ const make = Effect.gen(function* () {
     locked(requireMembership.pipe(Effect.flatMap(change)));
 
   const create = Effect.gen(function* () {
-    const secret = newFleetSecret();
+    const secret = yield* newFleetSecret.pipe(
+      Effect.provideService(SecureRandom.SecureRandom, random),
+    );
     const key = fleetMemberKey(secret);
     const member = yield* selfComputer(key);
     const genesis = signFleetChange(secret, {
@@ -402,7 +404,9 @@ const make = Effect.gen(function* () {
     }
     // A key is kept across a lost reply, so asking again is answered as the member already added.
     const pending = yield* secrets.get(IDENTITY_SECRET).pipe(Effect.mapError(storageError));
-    const secret = Option.isSome(pending) ? pending.value : newFleetSecret();
+    const secret = Option.isSome(pending)
+      ? pending.value
+      : yield* newFleetSecret.pipe(Effect.provideService(SecureRandom.SecureRandom, random));
     if (Option.isNone(pending)) {
       yield* secrets.set(IDENTITY_SECRET, secret).pipe(Effect.mapError(storageError));
     }

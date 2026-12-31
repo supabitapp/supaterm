@@ -194,7 +194,7 @@ export const joinFleetAsDevice = Effect.fn("clientRuntime.fleet.joinAsDevice")(f
       ...translatableMessage(msg("This device is already in a Fleet. Leave it first.")),
     });
   }
-  const secret = newFleetSecret();
+  const secret = yield* newFleetSecret;
   const label = yield* deviceLabel;
   const member = { kind: "device" as const, key: fleetMemberKey(secret), label };
   const changes = yield* fleetAt(

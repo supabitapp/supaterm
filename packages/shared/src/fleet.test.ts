@@ -1,11 +1,11 @@
 import { describe, expect, it } from "@effect/vitest";
+import * as SecureRandom from "effect/crypto/SecureRandom";
 import type { FleetId, FleetMember } from "@supaterm/contracts/fleet";
 import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
 
 import {
   fleetChangeWire,
   fleetMemberKey,
-  newFleetSecret,
   resolveFleet,
   signFleetChange,
   signFleetProof,
@@ -54,10 +54,10 @@ const labels = (changes: ReadonlyArray<VerifiedFleetChange>, fleetId: FleetId) =
     .toSorted();
 
 describe("resolveFleet", () => {
-  const macbook = newFleetSecret();
-  const phone = newFleetSecret();
-  const vps = newFleetSecret();
-  const laptop = newFleetSecret();
+  const macbook = SecureRandom.randomBytesUnsafe(32);
+  const phone = SecureRandom.randomBytesUnsafe(32);
+  const vps = SecureRandom.randomBytesUnsafe(32);
+  const laptop = SecureRandom.randomBytesUnsafe(32);
   const genesis = create(macbook, "MacBook");
   const fleetId = genesis.id as unknown as FleetId;
 
@@ -72,7 +72,7 @@ describe("resolveFleet", () => {
     });
     const outsider = change(laptop, fleetId, [addVps], {
       type: "add",
-      member: device(newFleetSecret(), "Stranger"),
+      member: device(SecureRandom.randomBytesUnsafe(32), "Stranger"),
     });
     const all = [genesis, addPhone, addVps, outsider];
     expect(labels(all, fleetId)).toEqual(["MacBook", "VPS", "iPhone"]);
@@ -179,7 +179,7 @@ describe("resolveFleet", () => {
 
 describe("verifyFleetChange", () => {
   it("rejects a change whose body no longer matches its signature", () => {
-    const secret = newFleetSecret();
+    const secret = SecureRandom.randomBytesUnsafe(32);
     const wire = fleetChangeWire(create(secret, "MacBook"));
     expect(verifyFleetChange(wire)?.id).toBe(create(secret, "MacBook").id);
     const tampered = {
@@ -196,7 +196,7 @@ describe("verifyFleetChange", () => {
   });
 
   it("binds a proof to its purpose and challenge", () => {
-    const secret = newFleetSecret();
+    const secret = SecureRandom.randomBytesUnsafe(32);
     const proof = signFleetProof(secret, "session", "abc");
     expect(verifyFleetProof(proof, "session", "abc")).toBe(true);
     expect(verifyFleetProof(proof, "sync", "abc")).toBe(false);
