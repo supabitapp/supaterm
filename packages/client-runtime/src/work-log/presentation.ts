@@ -40,7 +40,6 @@ import {
   type SupatermToolSummaryCall,
 } from "@supaterm/client-runtime/supatermToolSummary";
 
-import { turnItemOutputImages } from "./itemDetail.ts";
 import { supatermToolSentence } from "./supatermToolSentences.ts";
 import { msg, plural, part, n, mSource } from "gt-i18n";
 import type { M } from "gt-i18n";
@@ -683,19 +682,8 @@ export function workEntryViewedImageDimensions(
   return item?.type === "dynamic_tool" ? item.viewedImageDimensions : undefined;
 }
 
-type ToolImage = ReturnType<typeof turnItemOutputImages>[number];
-export type WorkGroupImage = string | ToolImage;
-
-export function workGroupImageKey(image: WorkGroupImage) {
-  return typeof image === "string"
-    ? image
-    : JSON.stringify([image.threadId, image.itemId, image.index]);
-}
-
-const outputImagesByItem = new WeakMap<OrchestrationV2TurnItem, readonly ToolImage[]>();
-
 export function workGroupImages(entries: ReadonlyArray<WorkLogPresentationEntry>) {
-  const viewed = new Map<string, WorkGroupImage>();
+  const viewed = new Set<string>();
   const pending = new Set<string>();
   for (const entry of entries) {
     if (entry.toolLifecycleStatus === "inProgress") {
@@ -703,27 +691,17 @@ export function workGroupImages(entries: ReadonlyArray<WorkLogPresentationEntry>
       if (path && !viewed.has(path)) pending.add(path);
     } else {
       const path = workEntryViewedImagePath(entry);
-      if (path) {
-        viewed.set(path, path);
-        pending.delete(path);
-        continue;
-      }
-      const item = entry.structuredPayload;
-      if (entry.toolLifecycleStatus !== "completed" || item?.type !== "dynamic_tool") continue;
-      let images = outputImagesByItem.get(item);
-      if (!images) {
-        images = turnItemOutputImages(item);
-        outputImagesByItem.set(item, images);
-      }
-      for (const image of images) viewed.set(workGroupImageKey(image), image);
+      if (!path) continue;
+      viewed.add(path);
+      pending.delete(path);
     }
   }
-  return { viewedImages: [...viewed.values()], pendingImagePaths: [...pending] };
+  return { viewedImagePaths: [...viewed], pendingImagePaths: [...pending] };
 }
 
-/** Distinct images the agent opened or received across a tool group, in viewing order. */
-export function workEntriesViewedImages(entries: ReadonlyArray<WorkLogPresentationEntry>) {
-  return workGroupImages(entries).viewedImages;
+/** Distinct images the agent opened across a tool group, in viewing order. */
+export function workEntriesViewedImagePaths(entries: ReadonlyArray<WorkLogPresentationEntry>) {
+  return workGroupImages(entries).viewedImagePaths;
 }
 
 export interface ViewedImageAsset {

@@ -275,13 +275,13 @@ describe("workGroupImages", () => {
         read("queued", "/repo/f.png", "idle"),
         read("again", "/repo/a.png", "inProgress"),
       ]),
-    ).toEqual({ viewedImages: ["/repo/a.png"], pendingImagePaths: ["/repo/b.png"] });
+    ).toEqual({ viewedImagePaths: ["/repo/a.png"], pendingImagePaths: ["/repo/b.png"] });
     expect(
       workGroupImages([
         read("running", "/repo/b.png", "inProgress"),
         read("done", "/repo/b.png", "completed"),
       ]),
-    ).toEqual({ viewedImages: ["/repo/b.png"], pendingImagePaths: [] });
+    ).toEqual({ viewedImagePaths: ["/repo/b.png"], pendingImagePaths: [] });
   });
 });
 

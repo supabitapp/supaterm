@@ -6,6 +6,7 @@ import {
 } from "@supaterm/client-runtime/work-log/entry-icon";
 import {
   TimelineRowCtx,
+  type WorkGroupViewedImage,
   type TimelineWorkEntry,
   WorkGroupViewCtx,
   type TimelineRow,
@@ -43,11 +44,12 @@ import { WorkLogList, WorkLogRow, WorkLogButton, workLogButtonClassName } from "
 import type { ToolActivityIcon } from "@supaterm/contracts/providerRuntime";
 import {
   liveThoughtLine,
-  workEntriesViewedImages,
+  resolveViewedImageAsset,
+  workEntriesViewedImagePaths,
 } from "@supaterm/client-runtime/work-log/presentation";
 import { resolveWorkGroupScrollAnchor } from "@supaterm/client-runtime/work-log/scroll-anchor";
 import { toServerClock } from "@supaterm/client-runtime/clock";
-import { useWorkGroupImages } from "./useWorkGroupImages";
+import { useAssetUrls } from "~/assets/assetUrls";
 import { useStableCallback } from "~/hooks/useStableCallback";
 import { observeResize } from "~/lib/observeResize";
 import { tickTextContent } from "~/lib/tickTextContent";
@@ -57,6 +59,7 @@ import { memo, use, useRef, useEffect, useState, useLayoutEffect, type ReactNode
 import { type LegendListRef, LegendList } from "@legendapp/list/react";
 import { workEntryDisplayIndicatesToolFailure } from "../../session-logic";
 import ChatMarkdown from "../ChatMarkdown";
+import { assetMediaActionsSource } from "./ChatMarkdownMedia";
 import { DisclosureChevron } from "../ui/disclosure-chevron";
 import { ShrinkIcon, XIcon } from "@supaterm/icons";
 import { getVirtualizedScrollFadeClassName } from "../ui/scroll-area";
@@ -79,9 +82,7 @@ export const WorkGroupSection = memo(function WorkGroupSection({
   displayLabel?: string | undefined;
 }) {
   const gt = useGT();
-  const { workspaceRoot, routeThreadKey, workGroupViewState, onToggleWorkEntry } =
-    use(TimelineRowCtx);
-  const viewedImages = useWorkGroupImages(workEntriesViewedImages(groupedEntries));
+  const { workspaceRoot, routeThreadKey } = use(TimelineRowCtx);
   const nonEmptyEntries = groupedEntries.filter(
     (entry) => entry.itemType !== "reasoning" || workEntryIsVisibleInGroup(entry),
   );
@@ -90,38 +91,42 @@ export const WorkGroupSection = memo(function WorkGroupSection({
   if (isExpandedToolGroup && nonEmptyEntries.every((entry) => entry.itemType === "reasoning")) {
     return <ReasoningTraceContent entries={nonEmptyEntries} />;
   }
-  if (isExpandedToolGroup && nonEmptyEntries.length > 1) {
+  const [firstEntry] = nonEmptyEntries;
+  if (isExpandedToolGroup && firstEntry && nonEmptyEntries.length === 1) {
+    return (
+      <SimpleWorkEntryRow
+        key={firstEntry.id}
+        workEntry={firstEntry}
+        workspaceRoot={workspaceRoot}
+        groupAnchorKey={anchorKey}
+        headless
+      />
+    );
+  }
+  if (isExpandedToolGroup) {
     return (
       <ExpandedWorkGroupEntries
         key={`${routeThreadKey}:${anchorKey}`}
         anchorKey={anchorKey}
         entries={nonEmptyEntries}
-        viewedImages={viewedImages}
+        groupedEntries={groupedEntries}
         workspaceRoot={workspaceRoot}
       />
     );
   }
 
-  const rows = nonEmptyEntries.map((workEntry) => (
-    <SimpleWorkEntryRow
-      key={workEntry.id}
-      workEntry={workEntry}
-      workspaceRoot={workspaceRoot}
-      displayLabel={displayLabel}
-      groupAnchorKey={anchorKey}
-      headless={isExpandedToolGroup}
-    />
-  ));
   return (
-    <WorkGroupViewCtx
-      value={{
-        state: workGroupViewState,
-        viewedImages,
-        onToggleEntry: (_, collapsed) => onToggleWorkEntry(anchorKey, collapsed),
-      }}
-    >
-      {isExpandedToolGroup ? rows : <section aria-label={gt`Activity`}>{rows}</section>}
-    </WorkGroupViewCtx>
+    <section aria-label={gt`Activity`}>
+      {nonEmptyEntries.map((workEntry) => (
+        <SimpleWorkEntryRow
+          key={workEntry.id}
+          workEntry={workEntry}
+          workspaceRoot={workspaceRoot}
+          displayLabel={displayLabel}
+          groupAnchorKey={anchorKey}
+        />
+      ))}
+    </section>
   );
 });
 
@@ -132,15 +137,58 @@ const workGroupOverflowAllowanceVar = "--work-group-overflow-allowance";
 // Outlasts the collapsible panel's 150ms close.
 const closingWorkEntryRoomMs = 300;
 
+function useWorkGroupViewedImages(
+  groupedEntries: ReadonlyArray<TimelineWorkEntry>,
+): ReadonlyArray<WorkGroupViewedImage> {
+  const { threadRef, workspaceRoot, activeThreadEnvironmentId } = use(TimelineRowCtx);
+  const gt = useGT();
+  const fallbackName = gt({ context: "fallback name of an image without alt text" })`image`;
+  const viewed = threadRef
+    ? workEntriesViewedImagePaths(groupedEntries).flatMap((path) => {
+        const asset = resolveViewedImageAsset(path, {
+          threadId: threadRef.threadId,
+          workspaceRoot,
+        });
+        return asset ? [{ path, asset }] : [];
+      })
+    : [];
+  const environmentId = threadRef?.environmentId ?? activeThreadEnvironmentId;
+  const urls = useAssetUrls(
+    environmentId,
+    viewed.map(({ asset }) => asset.resource),
+  );
+  return viewed.map(({ path, asset }, index) => {
+    const url = urls[index];
+    if (!url) return { path, item: null };
+    const src = url + asset.srcFragment;
+    const name = asset.alt.trim() || fallbackName;
+    return {
+      path,
+      item: {
+        src,
+        name,
+        actionsSource: assetMediaActionsSource({
+          environmentId,
+          resource: asset.resource,
+          kind: "image",
+          name: asset.alt || fallbackName,
+          src,
+          workspaceRoot,
+        }),
+      },
+    };
+  });
+}
+
 function ExpandedWorkGroupEntries({
   anchorKey,
   entries,
-  viewedImages,
+  groupedEntries,
   workspaceRoot,
 }: {
   anchorKey: string;
   entries: TimelineWorkEntry[];
-  viewedImages: ReturnType<typeof useWorkGroupImages>;
+  groupedEntries: ReadonlyArray<TimelineWorkEntry>;
   workspaceRoot: string | undefined;
 }) {
   const gt = useGT();
@@ -189,6 +237,7 @@ function ExpandedWorkGroupEntries({
     setExpandedContentHeight(height);
   };
 
+  const viewedImages = useWorkGroupViewedImages(groupedEntries);
   const groupView = {
     state: viewState,
     viewedImages,

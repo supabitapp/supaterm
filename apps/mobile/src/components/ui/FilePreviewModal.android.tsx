@@ -295,7 +295,7 @@ function ImagePreview(props: ImagePreviewProps) {
         onRequestClose={props.onRequestClose}
         swipeToCloseEnabled={false}
         doubleTapToZoomEnabled
-        {...(props.source.images.some((image) => image.actionsSource) && {
+        {...(props.source.images[props.source.selectedIndex]?.actionsSource && {
           HeaderComponent: ImagePreviewHeader,
         })}
         {...(props.source.images.length > 1 && { FooterComponent: ImagePreviewFooter })}
@@ -308,9 +308,12 @@ function AndroidFilePreview(props: FilePreviewViewerProps) {
   const { source } = props;
   if (source.kind === "pdf") return <PdfDocumentPreview {...props} source={source} />;
   if (source.kind !== "image") return <DocumentPreview {...props} source={source} />;
+  const selected = source.images[source.selectedIndex]!;
+  const images = source.images.filter((image) => !image.failed);
+  const gallery = { ...source, images, selectedIndex: images.indexOf(selected) };
   return (
     <ImagePreview
-      source={source}
+      source={gallery}
       onRequestClose={props.onRequestClose}
       onAttachFile={props.onAttachFile}
     />

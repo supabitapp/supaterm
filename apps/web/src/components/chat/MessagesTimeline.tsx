@@ -2112,9 +2112,9 @@ const TimelineRowContent = memo(function TimelineRowContent({ row }: { row: Time
         <WorkLogBlock
           continues={row.continuesWorkLog}
           trailing={
-            row.viewedImages?.length || pendingImagePaths?.length ? (
+            row.viewedImagePaths?.length || pendingImagePaths?.length ? (
               <ViewedImageThumbnails
-                images={row.viewedImages ?? []}
+                paths={row.viewedImagePaths ?? []}
                 pendingPaths={pendingImagePaths}
                 live={row.kind === "work-live"}
               />
@@ -2335,7 +2335,9 @@ function TurnFoldTimelineRow({ row }: { row: Extract<TimelineRow, { kind: "turn-
           timestampFormat={ctx.timestampFormat}
           className="ms-auto"
         />
-        {row.viewedImages?.length ? <ViewedImageThumbnails images={row.viewedImages} /> : null}
+        {row.viewedImagePaths?.length ? (
+          <ViewedImageThumbnails paths={row.viewedImagePaths} />
+        ) : null}
       </div>
       {loading ? <WorkHistorySkeleton /> : null}
     </div>

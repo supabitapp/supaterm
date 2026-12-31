@@ -53,8 +53,7 @@ import {
   toolGroupSummaryKind,
   contextCompactionTokenCounts,
   latestRunningWork,
-  workEntriesViewedImages,
-  type WorkGroupImage,
+  workEntriesViewedImagePaths,
   workGroupImages,
   liveThoughtLine,
   collapseWorkEntryWhitespace,
@@ -642,7 +641,7 @@ type AgentDisclosure = {
 const LIVE_ACTIVITY_ROW_ID = "live-activity-row";
 
 export type MessagesTimelineRow = MessagesTimelineRowContent & {
-  readonly viewedImages?: readonly WorkGroupImage[];
+  readonly viewedImagePaths?: readonly string[];
   readonly continuesWorkLog?: boolean;
   readonly historyEndOrdinal?: number | undefined;
 };
@@ -2585,7 +2584,7 @@ export function deriveMessagesTimelineRows(
       }
       nextRows.push({
         kind: "turn-fold",
-        viewedImages: workEntriesViewedImages(hiddenWork),
+        viewedImagePaths: workEntriesViewedImagePaths(hiddenWork),
         id: `turn-fold:${turnFold.runId}`,
         ...(deferredWorkItemIds.length > 0 ? { deferredWorkItemIds } : {}),
         createdAt: turnFold.createdAt,
@@ -2773,7 +2772,7 @@ export function deriveMessagesTimelineRows(
         ),
       );
       if (visibleGroupedEntries.length > 0) {
-        const { viewedImages, pendingImagePaths } = workGroupImages(visibleGroupedEntries);
+        const { viewedImagePaths, pendingImagePaths } = workGroupImages(visibleGroupedEntries);
         const latestActiveToolEntry = latestRunningWork(visibleGroupedEntries, (entry) =>
           workEntryIsInActiveRun(entry) ? entry : null,
         );
@@ -2785,7 +2784,7 @@ export function deriveMessagesTimelineRows(
             createdAt: timelineEntry.createdAt,
             entry: latestActiveToolEntry,
             groupedEntries: visibleGroupedEntries,
-            viewedImages,
+            viewedImagePaths,
             pendingImagePaths,
             groupId,
             expanded: workGroupExpanded(groupId),
@@ -2808,7 +2807,7 @@ export function deriveMessagesTimelineRows(
             id: timelineEntry.id,
             createdAt: timelineEntry.createdAt,
             groupedEntries: visibleGroupedEntries,
-            viewedImages,
+            viewedImagePaths,
             groupDisclosure: null,
             ...(displayLabel === undefined ? {} : { displayLabel }),
           });
@@ -2836,7 +2835,7 @@ export function deriveMessagesTimelineRows(
             visibleGroupedEntries.length === 1 ? (visibleGroupedEntries[0] ?? null) : null;
           nextRows.push({
             kind: "work-toggle",
-            viewedImages,
+            viewedImagePaths,
             id: `work-toggle:${timelineEntry.id}`,
             historyEndOrdinal: visibleGroupedEntries.at(-1)?.projectedItem?.item.ordinal,
             createdAt: timelineEntry.createdAt,
@@ -3063,7 +3062,7 @@ export function deriveMessagesTimelineRows(
         createdAt: input.activeTurnStartedAt ?? null,
         active,
         groupId,
-        viewedImages: workEntriesViewedImages(groupedEntries),
+        viewedImagePaths: workEntriesViewedImagePaths(groupedEntries),
         expanded: workGroupExpanded(groupId),
       });
       appendWorkGroupDetails(groupId, failedGroupAnchor.createdAt, groupedEntries);
@@ -3494,7 +3493,7 @@ function isRowUnchanged(a: MessagesTimelineRow, b: MessagesTimelineRow): boolean
     a.kind !== b.kind ||
     a.id !== b.id ||
     a.continuesWorkLog !== b.continuesWorkLog ||
-    !shallow(a.viewedImages, b.viewedImages)
+    !shallow(a.viewedImagePaths, b.viewedImagePaths)
   )
     return false;
 
