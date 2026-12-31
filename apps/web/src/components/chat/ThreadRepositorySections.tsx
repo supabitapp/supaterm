@@ -41,7 +41,9 @@ import { stackedThreadToast, toastManager } from "../ui/toast";
 import { useDiffTotalFormat } from "./DiffStatLabel";
 import { ThreadDetailsControl } from "./ThreadDetailsControl";
 import {
+  THREAD_DETAILS_PANEL_ADDITION_CLASS,
   THREAD_DETAILS_PANEL_CHEVRON_CLASS,
+  THREAD_DETAILS_PANEL_DELETION_CLASS,
   THREAD_DETAILS_PANEL_ICON_CLASS,
 } from "./threadDetailsPanelStyles";
 import { T, useGT, msg, useMessages } from "gt-react";
@@ -175,10 +177,10 @@ const RepositorySection = memo(function RepositorySection(props: {
                   aria-label={gt`${{ additions: summary.insertions }} additions, ${{ deletions: summary.deletions }} deletions`}
                   className="flex items-baseline gap-2"
                 >
-                  <span aria-hidden="true" className="text-diff-addition-foreground">
+                  <span aria-hidden="true" className={THREAD_DETAILS_PANEL_ADDITION_CLASS}>
                     +{formatDiffTotal(summary.insertions)}
                   </span>
-                  <span aria-hidden="true" className="text-diff-deletion-foreground">
+                  <span aria-hidden="true" className={THREAD_DETAILS_PANEL_DELETION_CLASS}>
                     -{formatDiffTotal(summary.deletions)}
                   </span>
                 </span>

@@ -43,6 +43,12 @@ export const THREAD_DETAILS_PANEL_GRID_ROW_CLASS = `col-span-full grid h-6 grid-
 export const THREAD_DETAILS_PANEL_ICON_CLASS =
   "pointer-events-none size-3.5 shrink-0 text-muted-foreground";
 
+export const THREAD_DETAILS_PANEL_ADDITION_CLASS =
+  "text-[color-mix(in_oklab,var(--diff-addition-foreground)_35%,var(--contrast-muted-foreground))]";
+
+export const THREAD_DETAILS_PANEL_DELETION_CLASS =
+  "text-[color-mix(in_oklab,var(--diff-deletion-foreground)_35%,var(--contrast-muted-foreground))]";
+
 export const THREAD_DETAILS_PANEL_CHEVRON_CLASS = "size-3.5 shrink-0 text-muted-foreground";
 
 export const THREAD_DETAILS_PANEL_ICON_ACTION_CLASS = `size-6 pointer-coarse:size-11 justify-center rounded-md border-transparent bg-transparent p-0 ${THREAD_DETAILS_PANEL_ROW_SURFACE_CLASS}`;
