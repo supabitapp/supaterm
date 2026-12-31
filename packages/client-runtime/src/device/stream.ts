@@ -153,6 +153,7 @@ const SEMU_MAGIC = 0x53454d55;
 const SEMU_HEADER_BYTES = 16;
 const SEMU_FLAG_KEY = 1;
 const SOFT_DECODE_QUEUE = 8;
+const STARTING_DECODE_QUEUE = 120;
 // expo-device-hub 0.19.0 serve-emu input.js MAX_TEXT_BYTES limits packets to 300 UTF-8 bytes.
 const ANDROID_MAX_TEXT_BYTES = 300;
 // The pinned hub queue depth is 128; the client does not read queue rejections.
@@ -438,6 +439,7 @@ export function createDeviceStreamClient(
   let iosInputUnavailable = false;
   let timestamp = 0;
   let awaitingKeyframe = true;
+  let decoderCaughtUp = false;
   let screen: DeviceScreenSize | null = null;
   let firstFrame = false;
   // While an Android decoder opens, the units since the last keyframe that decodes alone.
@@ -613,6 +615,7 @@ export function createDeviceStreamClient(
     } catch {}
     videoDecoder = null;
     awaitingKeyframe = true;
+    decoderCaughtUp = false;
     opening = null;
   };
 
@@ -678,8 +681,10 @@ export function createDeviceStreamClient(
       if (!isKey) return;
       awaitingKeyframe = false;
     }
-    // An Android decoder still starting has a queue too; closing it then would never let it start.
-    if (videoDecoder.decodeQueueSize > SOFT_DECODE_QUEUE && (avcc || firstFrame)) {
+    if (firstFrame && videoDecoder.decodeQueueSize <= SOFT_DECODE_QUEUE) decoderCaughtUp = true;
+    // An Android decoder queues units while it starts. Closing it for that would start another.
+    const queueLimit = avcc || decoderCaughtUp ? SOFT_DECODE_QUEUE : STARTING_DECODE_QUEUE;
+    if (videoDecoder.decodeQueueSize > queueLimit) {
       if (!avcc) {
         recoverDecoder();
         return;
