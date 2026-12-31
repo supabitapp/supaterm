@@ -73,9 +73,9 @@ export interface ThreadDetailsLimitsInput {
 
 function limitValueColor(tone: LimitTone) {
   return tone === "error"
-    ? "text-[color-mix(in_oklab,var(--error-foreground)_35%,var(--muted-foreground))]"
+    ? "text-[color-mix(in_oklab,var(--error-foreground)_35%,var(--contrast-muted-foreground))]"
     : tone === "warning"
-      ? "text-[color-mix(in_oklab,var(--warning-foreground)_35%,var(--muted-foreground))]"
+      ? "text-[color-mix(in_oklab,var(--warning-foreground)_35%,var(--contrast-muted-foreground))]"
       : null;
 }
 
