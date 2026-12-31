@@ -159,6 +159,24 @@ type InstallState =
   | { readonly _tag: "installed"; readonly executable: string }
   | { readonly _tag: "failed"; readonly error: PreviewBrowserInstallError };
 
+/**
+ * macOS asks for consent before a program on a removable volume may read its own file. Chrome's GPU
+ * process asks as itself rather than as Supaterm, and hangs unanswered before it can draw a frame.
+ */
+const toolsDirectory = Effect.fn("PreviewBrowser.toolsDirectory")(function* (baseDir: string) {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const tools = path.join(baseDir, "tools");
+  if ((yield* HostProcess.Platform) !== "darwin") return tools;
+  const home = yield* HostProcess.HomeDirectory;
+  const sameVolume = yield* Effect.zipWith(
+    fs.stat(baseDir),
+    fs.stat(home),
+    (base, user) => base.dev === user.dev,
+  ).pipe(Effect.orElseSucceed(() => true));
+  return sameVolume ? tools : path.join(home, "Library", "Caches", "supaterm", "tools");
+});
+
 export const makePreviewBrowser = Effect.fn("PreviewBrowser.make")(function* (
   options: PreviewBrowserOptions,
 ) {
@@ -173,8 +191,7 @@ export const makePreviewBrowser = Effect.fn("PreviewBrowser.make")(function* (
     options.release === undefined ? previewBrowserRelease(platform, arch) : options.release;
   const wait = options.wait ?? "45 seconds";
   const installRoot = path.join(
-    options.baseDir,
-    "tools",
+    yield* toolsDirectory(options.baseDir),
     "chrome-headless-shell",
     release?.platform ?? `${platform}-${arch}`,
   );
@@ -301,9 +318,7 @@ export const makePreviewBrowser = Effect.fn("PreviewBrowser.make")(function* (
     },
     Effect.scoped,
     Effect.mapError(
-      wrapFailure(
-        "Could not unpack the browser. Check free disk space in Supaterm's home directory.",
-      ),
+      wrapFailure(`Could not unpack the browser. Check free disk space for ${installRoot}.`),
     ),
   );
 
@@ -354,7 +369,7 @@ export const makePreviewBrowser = Effect.fn("PreviewBrowser.make")(function* (
       );
       return path.join(installRoot, release.version, executableName);
     },
-    Effect.mapError(wrapFailure("Could not save the browser in Supaterm's home directory.")),
+    Effect.mapError(wrapFailure(`Could not save the browser in ${installRoot}.`)),
   );
 
   const join = (release: PreviewBrowserRelease) =>

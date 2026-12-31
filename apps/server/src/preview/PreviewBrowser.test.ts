@@ -118,6 +118,52 @@ const makeHarness = Effect.fn("test.makePreviewBrowser")(function* (
 });
 
 it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("PreviewBrowser", (it) => {
+  it.effect.each([
+    { name: "keeps the browser in a Mac's Supaterm home", supatermVolume: 1n, external: false },
+    { name: "moves the browser off a Mac's external drive", supatermVolume: 2n, external: true },
+  ])("$name", ({ supatermVolume, external }) =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const home = yield* fs.makeTempDirectoryScoped();
+      const baseDir = yield* fs.makeTempDirectoryScoped();
+      const tools = external
+        ? path.join(home, "Library", "Caches", "supaterm", "tools")
+        : path.join(baseDir, "tools");
+      const directory = path.join(
+        tools,
+        "chrome-headless-shell",
+        "mac-arm64",
+        PreviewBrowser.VERSION,
+      );
+      const executable = path.join(directory, "chrome-headless-shell");
+      yield* fs.makeDirectory(directory, { recursive: true });
+      yield* fs.writeFileString(executable, "", { mode: 0o755 });
+
+      const browser = yield* PreviewBrowser.makePreviewBrowser({ baseDir }).pipe(
+        Effect.provideService(HostProcess.Platform, "darwin"),
+        Effect.provideService(HostProcess.Architecture, "arm64"),
+        Effect.provideService(HostProcess.HomeDirectory, home),
+        Effect.provideService(
+          HttpClient.HttpClient,
+          HttpClient.make(() => Effect.die("The browser is already installed.")),
+        ),
+        Effect.provideService(FileSystem.FileSystem, {
+          ...fs,
+          stat: (target) =>
+            fs.stat(target).pipe(
+              Effect.map((info) => ({
+                ...info,
+                dev: target.startsWith(baseDir) ? supatermVolume : 1n,
+              })),
+            ),
+        }),
+      );
+
+      expect(yield* browser.executable).toBe(executable);
+    }),
+  );
+
   it.effect("retains another version when installing 1.2.3", () =>
     Effect.gen(function* () {
       const current = "1.2.3";
