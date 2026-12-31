@@ -134,6 +134,33 @@ export const connectFleetAsDevice = Effect.fn("clientRuntime.fleet.connectAsDevi
   const secret = decodeFleetSecret(identity.secret);
   const key = fleetMemberKey(secret);
   const saved = yield* savedEnvironments;
+  // What this device last heard can be old: a computer may have joined since, or this device left.
+  const known = resolveFleet(identity.fleetId, verified(identity.changes));
+  for (const { member } of known?.state.members ?? []) {
+    if (member.kind !== "computer") continue;
+    const current = identity;
+    const heard = yield* fleetAt(member, (client) =>
+      client.challenge().pipe(
+        Effect.flatMap(({ challenge }) =>
+          client.sync({
+            payload: {
+              fleetId: current.fleetId,
+              changes: current.changes,
+              proof: {
+                key,
+                challenge,
+                signature: signFleetProof(secret, FLEET_PROOF_PURPOSES.sync, challenge).signature,
+              },
+            },
+          }),
+        ),
+      ),
+    ).pipe(Effect.option);
+    if (Option.isNone(heard)) continue;
+    identity = merged(identity, heard.value.changes);
+    yield* store.set(identity);
+    break;
+  }
   const resolution = resolveFleet(identity.fleetId, verified(identity.changes));
   if (resolution === null || resolution.removedKeys.has(key)) {
     yield* store.clear;
@@ -286,6 +313,9 @@ export const connectFleetThrough = Effect.fn("clientRuntime.fleet.connectThrough
   const onboarding = yield* ConnectionOnboarding.ConnectionOnboarding;
   const connected: Array<EnvironmentId> = [];
   if (!(yield* canOpenFleetComputers)) return connected;
+  // A session opened through another computer is tied to that computer's key, so removing this
+  // device would leave it open. A device with a key of its own signs in with that key instead.
+  if (Option.isSome(yield* (yield* FleetDeviceStore).get)) return yield* connectFleetAsDevice();
   for (const computer of fleetComputersToConnect(view, yield* savedEnvironments)) {
     const issued = yield* runEnvironmentRpcCommand(environmentId, WS_METHODS.fleetSignIn, {
       key: computer.key,

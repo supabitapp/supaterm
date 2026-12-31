@@ -3,6 +3,7 @@ import type { FleetView } from "@supaterm/contracts/fleet";
 import { WS_METHODS } from "@supaterm/contracts/rpc";
 import { decodeFleetSecret, fleetMemberKey } from "@supaterm/shared/fleet";
 import * as Effect from "effect/Effect";
+import * as Semaphore from "effect/Semaphore";
 import type * as SecureRandom from "effect/crypto/SecureRandom";
 import type * as HttpClient from "effect/http/HttpClient";
 import type * as Atom from "effect/reactivity/Atom";
@@ -41,6 +42,8 @@ export function createFleetAtoms<R, E>(
     E
   >,
 ) {
+  // Both ways of opening computers sign in, so two at once would each mint a session for the same one.
+  const opening = Semaphore.makeUnsafe(1);
   return {
     view: createEnvironmentRpcSubscriptionAtomFamily(runtime, {
       label: "environment-data:fleet:view",
@@ -75,7 +78,7 @@ export function createFleetAtoms<R, E>(
         key: ({ environmentId }: { readonly environmentId: EnvironmentId }) => environmentId,
       },
       execute: (input: { readonly environmentId: EnvironmentId; readonly view: FleetView }) =>
-        connectFleetThrough(input.environmentId, input.view),
+        opening.withPermits(1)(connectFleetThrough(input.environmentId, input.view)),
     }),
     joinAsDevice: createRuntimeCommand(runtime, {
       label: "fleet:join-as-device",
@@ -85,7 +88,7 @@ export function createFleetAtoms<R, E>(
     connectAsDevice: createRuntimeCommand(runtime, {
       label: "fleet:connect-as-device",
       concurrency: { mode: "singleFlight", key: () => "device" },
-      execute: () => connectFleetAsDevice(),
+      execute: () => opening.withPermits(1)(connectFleetAsDevice()),
     }),
     leaveAsDevice: createRuntimeCommand(runtime, {
       label: "fleet:leave-as-device",
