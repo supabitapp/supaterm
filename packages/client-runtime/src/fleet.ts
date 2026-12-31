@@ -35,7 +35,7 @@ import * as ConnectionOnboarding from "./connection/onboarding.ts";
 import * as EnvironmentRegistry from "./connection/registry.ts";
 import { FleetDeviceStore } from "./platform/fleetDevice.ts";
 import type { FleetDeviceIdentity } from "./platform/storageDocument.ts";
-import { leaseRelayOrigin } from "./relay/gateway.ts";
+import { leaseRelayOrigin, RelayGateway } from "./relay/gateway.ts";
 import { MarkedText, translatableMessage } from "./errors/translatable.ts";
 import { makeEnvironmentHttpApiGroupClient } from "./rpc/http.ts";
 import { runEnvironmentRpcCommand } from "./state/runtime.ts";
@@ -111,6 +111,11 @@ const deviceLabel = Effect.gen(function* () {
   return (metadata.label ?? metadata.os ?? metadata.browser ?? "Device").slice(0, 80);
 });
 
+/** Whether this client reaches relay addresses, the only address a Fleet computer is known by. */
+export const canOpenFleetComputers = Effect.serviceOption(RelayGateway).pipe(
+  Effect.map((gateway) => gateway._tag === "Some" && gateway.value.available),
+);
+
 const savedEnvironments = Effect.gen(function* () {
   const registry = yield* EnvironmentRegistry.EnvironmentRegistry;
   return new Set((yield* SubscriptionRef.get(registry.entries)).keys());
@@ -124,7 +129,7 @@ export const connectFleetAsDevice = Effect.fn("clientRuntime.fleet.connectAsDevi
   const store = yield* FleetDeviceStore;
   const onboarding = yield* ConnectionOnboarding.ConnectionOnboarding;
   let identity = Option.getOrUndefined(yield* store.get);
-  if (identity === undefined) return [];
+  if (identity === undefined || !(yield* canOpenFleetComputers)) return [];
   const secret = decodeFleetSecret(identity.secret);
   const key = fleetMemberKey(secret);
   const saved = yield* savedEnvironments;
@@ -279,6 +284,7 @@ export const connectFleetThrough = Effect.fn("clientRuntime.fleet.connectThrough
 ) {
   const onboarding = yield* ConnectionOnboarding.ConnectionOnboarding;
   const connected: Array<EnvironmentId> = [];
+  if (!(yield* canOpenFleetComputers)) return connected;
   for (const computer of fleetComputersToConnect(view, yield* savedEnvironments)) {
     const issued = yield* runEnvironmentRpcCommand(environmentId, WS_METHODS.fleetSignIn, {
       key: computer.key,
@@ -375,7 +381,13 @@ export const fleetEnrollable = (candidates: ReadonlyArray<FleetCandidate>, base:
       : [],
   );
 
-export type FleetMemberStatus = "this-computer" | "this-device" | "online" | "offline" | "opening";
+export type FleetMemberStatus =
+  | "this-computer"
+  | "this-device"
+  | "online"
+  | "offline"
+  | "opening"
+  | "needs-relay";
 
 export interface FleetMemberRow {
   readonly key: FleetComputer["key"];
@@ -393,6 +405,8 @@ export const fleetMemberRows = (
   view: FleetView,
   connection: (environmentId: EnvironmentId) => "connected" | "saved" | null,
   deviceKey: FleetComputer["key"] | null,
+  /** Whether this client reaches relay addresses, which a plain browser does not. */
+  canOpenComputers: boolean,
 ): ReadonlyArray<FleetMemberRow> => {
   const rows = (view.state?.members ?? []).map(({ member }): FleetMemberRow => {
     if (member.kind === "device") {
@@ -416,7 +430,9 @@ export const fleetMemberRows = (
             ? "online"
             : reached === "saved"
               ? "offline"
-              : "opening",
+              : canOpenComputers
+                ? "opening"
+                : "needs-relay",
       environmentId: member.environmentId,
     };
   });

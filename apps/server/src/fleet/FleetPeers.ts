@@ -54,7 +54,6 @@ export class FleetPeers extends Context.Service<
 type FleetClient = HttpApiClient.ForApi<typeof FleetHttpApi>;
 type CallError = FleetError | HttpClientError.HttpClientError | Schema.SchemaError;
 
-const LEASE_OWNER = "fleet";
 const CALL_TIMEOUT = Duration.seconds(20);
 
 const unreachable = (address: string) => (cause: unknown) =>
@@ -92,20 +91,19 @@ const make = Effect.gen(function* () {
       Effect.provideService(HttpClient.HttpClient, httpClient),
     );
 
-  const through = <A>(
-    peer: FleetPeer,
-    use: Parameters<typeof at<A>>[1],
-  ): Effect.Effect<A, FleetError> =>
-    Effect.acquireUseRelease(
-      relay
-        .open(
-          peer.relayAddress,
-          LEASE_OWNER,
-          peer.irohRelayUrls && { iroh: { relayUrls: peer.irohRelayUrls } },
-        )
-        .pipe(Effect.mapError(unreachable(peer.relayAddress))),
-      (origin) => at(origin, use),
-      () => relay.close(peer.relayAddress, LEASE_OWNER).pipe(Effect.ignore),
+  /** Each call holds the tunnel under its own lease, so one finishing never closes another's. */
+  const through = <A>(peer: FleetPeer, use: Parameters<typeof at<A>>[1]) =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        const session = yield* relay.session;
+        const origin = yield* session
+          .open(
+            peer.relayAddress,
+            peer.irohRelayUrls && { iroh: { relayUrls: peer.irohRelayUrls } },
+          )
+          .pipe(Effect.mapError(unreachable(peer.relayAddress)));
+        return yield* at(origin, use);
+      }),
     );
 
   const challenged = <Request, A>(

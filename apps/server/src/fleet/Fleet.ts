@@ -458,10 +458,15 @@ const make = Effect.gen(function* () {
       yield* leave;
       return viewOf(null);
     }
-    if (membership.resolution.member(key) === undefined) {
+    const removed = membership.resolution.member(key);
+    if (removed === undefined) {
       return yield* fail("not_a_member", "That device is not in this Fleet.");
     }
     const next = yield* mutate((latest) => author(latest, { type: "remove", key }));
+    // The others hear of it as they sync, but nobody syncs with a computer no longer in the Fleet.
+    if (next !== null && removed.kind === "computer") {
+      runFork(peers.sync(removed, proofFor(next, FLEET_PROOF_PURPOSES.sync)).pipe(Effect.ignore));
+    }
     yield* wake;
     return viewOf(next);
   });
@@ -580,11 +585,14 @@ const make = Effect.gen(function* () {
         if (applied.membership === null) {
           return yield* fail("not_in_fleet", "This computer is no longer in that Fleet.");
         }
-        const member = applied.membership.resolution.member(request.proof.key);
-        if (member === undefined) {
+        const learned = applied.membership;
+        const member = learned.resolution.member(request.proof.key);
+        // A removed member may still learn of its removal, so it stops calling itself a member.
+        const learning = learned.resolution.removedKeys.has(request.proof.key);
+        if (member === undefined && !(learning && purpose === FLEET_PROOF_PURPOSES.sync)) {
           return yield* fail("not_a_member", "That device is not in this Fleet.");
         }
-        return { membership: applied.membership, member, added: applied.added };
+        return { membership: learned, member, added: applied.added };
       }),
     ).pipe(Effect.tap(({ added }) => (added > 0 ? wake : Effect.void)));
 
@@ -681,6 +689,8 @@ const make = Effect.gen(function* () {
         );
       }
       const { membership, member } = yield* acceptMember(request, FLEET_PROOF_PURPOSES.session);
+      if (member === undefined)
+        return yield* fail("not_a_member", "That device is not in this Fleet.");
       const label = request.label.trim() || member.label;
       const issued = yield* auth
         .issueSession({
@@ -704,7 +714,7 @@ const make = Effect.gen(function* () {
         return yield* fail("forbidden", peerLinks.disabled);
       }
       const { membership, member } = yield* acceptMember(request, FLEET_PROOF_PURPOSES.link);
-      if (member.kind !== "computer" || member.key === membership.key) {
+      if (member?.kind !== "computer" || member.key === membership.key) {
         return yield* fail("forbidden", "Only another Fleet computer can link its agents here.");
       }
       const label = `${PeerLinks.LINK_CLIENT_NAME_PREFIX}${member.label}`;

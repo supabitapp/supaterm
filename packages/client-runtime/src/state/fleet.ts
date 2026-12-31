@@ -9,6 +9,7 @@ import type * as Atom from "effect/reactivity/Atom";
 import type * as ConnectionOnboarding from "../connection/onboarding.ts";
 import type { EnvironmentRegistry } from "../connection/registry.ts";
 import {
+  canOpenFleetComputers,
   connectFleetAsDevice,
   connectFleetThrough,
   joinFleetAsDevice,
@@ -97,6 +98,7 @@ export function createFleetAtoms<R, E>(
         readonly others: ReadonlyArray<EnvironmentId>;
       }) => migrateToFleet(input.base, input.others),
     }),
+    canOpenComputers: runtime.atom(canOpenFleetComputers),
     /** This device's member key, or null when it is not a Fleet device itself. */
     migrateConnected: createRuntimeCommand(runtime, {
       label: "fleet:migrate-connected",

@@ -10,6 +10,7 @@ import {
   verifyFleetChange,
 } from "@supaterm/shared/fleet";
 import { type AuthEnvironmentScope, AuthStandardClientScopes } from "@supaterm/contracts/auth";
+import { AuthSessionId } from "@supaterm/contracts/baseSchemas";
 import * as Effect from "effect/Effect";
 import * as Stream from "effect/Stream";
 import * as FetchHttpClient from "effect/http/FetchHttpClient";
@@ -124,6 +125,21 @@ it.effect(
             ? linked.value.value.access
             : undefined,
         ).toBe("approval-required");
+
+        // A client of the MacBook opens the VPS through it, on a session the VPS ties to the MacBook.
+        const macbookKey = (yield* macbook.fleet.view).self!;
+        const vpsKey = (yield* vps.fleet.view).self!;
+        const opened = yield* macbook.fleet.signIn(vpsKey, {
+          scopes: AuthStandardClientScopes,
+          sessionId: AuthSessionId.make("browser"),
+        });
+        expect(opened.environmentId).toBe(vps.descriptor.environmentId);
+        expect(yield* fleetSessions(vps, macbookKey)).toHaveLength(1);
+
+        // Nobody syncs with a removed computer, so the one that removed it tells it, and it leaves.
+        yield* macbook.fleet.remove(vpsKey);
+        yield* until(vps, (view) => view.self === null);
+        expect(yield* fleetSessions(vps, macbookKey)).toHaveLength(0);
       }),
     ),
 );

@@ -5,7 +5,11 @@ import {
   normalizeIrohLookupUrl,
   publishesIrohHomeRelay,
 } from "@supaterm/contracts/relay";
-import { formatPairingWords, parsePairingWords } from "@supaterm/shared/iroh/protocol";
+import {
+  formatPairingWords,
+  pairingBootstrapRelays,
+  parsePairingWords,
+} from "@supaterm/shared/iroh/protocol";
 import * as Context from "effect/Context";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
@@ -58,19 +62,22 @@ const make = Effect.gen(function* () {
     Effect.orElseSucceed(() => DEFAULT_IROH_LOOKUP_URL),
   );
 
+  const prepared = relay.prepare.pipe(
+    Effect.mapError(
+      unavailable(
+        "Fleet computers reach each other through the Encrypted Relay, which is off or unreachable here.",
+      ),
+    ),
+  );
+
   return FleetRelay.of({
-    self: relay.prepare.pipe(
+    self: prepared.pipe(
       Effect.map((prepared) => ({
         relayAddress: prepared.relayEndpoint,
         ...(publishesIrohHomeRelay(prepared.irohRelayUrls)
           ? {}
           : { irohRelayUrls: prepared.irohRelayUrls }),
       })),
-      Effect.mapError(
-        unavailable(
-          "Fleet computers reach each other through the Encrypted Relay, which is off or unreachable here.",
-        ),
-      ),
     ),
     offerWords: Effect.fn("FleetRelay.offerWords")(function* (payload, ttl) {
       const lookup = yield* lookupUrl;
@@ -89,6 +96,11 @@ const make = Effect.gen(function* () {
       const client = yield* helper.client.pipe(
         Effect.mapError(unavailable("The invitation words cannot be looked up here.")),
       );
+      // Words are looked up from the dialing endpoint, which the relay host does not start.
+      yield* Effect.tryPromise({
+        try: () => client.start(pairingBootstrapRelays(words.lookupUrl)),
+        catch: unavailable("The invitation words cannot be looked up here."),
+      });
       const joined = client.join(words);
       return yield* Effect.tryPromise({
         try: () => joined.payload,
