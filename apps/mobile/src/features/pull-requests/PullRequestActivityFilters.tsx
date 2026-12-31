@@ -20,8 +20,9 @@ export function PullRequestActivityFilters({
     { id: "comments", title: gt({ context: "activity filter" })`Comments` },
     { id: "commits", title: gt({ context: "activity filter" })`Commits` },
   ] as const;
+  const selectedKind = kinds.find((kind) => kind.id === value.kind)?.title;
   return (
-    <View className="mb-3 flex-row flex-wrap items-center justify-between gap-x-2 border-b border-border-subtle">
+    <View className="mb-4 flex-row flex-wrap items-center justify-between gap-x-3 border-b border-border-subtle">
       <Menu
         title={gt`Activity`}
         actions={kinds.map((kind) => ({ ...kind, state: value.kind === kind.id ? "on" : "off" }))}
@@ -32,16 +33,14 @@ export function PullRequestActivityFilters({
       >
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={gt`Activity type, ${{ kind: kinds.find((kind) => kind.id === value.kind)?.title }}`}
+          accessibilityLabel={gt`Activity type, ${{ kind: selectedKind }}`}
           className="min-h-[44px] flex-row android:min-h-[48px] items-center gap-2 active:opacity-60"
         >
-          <Text className="text-sm font-supaterm-semibold">
-            {kinds.find((kind) => kind.id === value.kind)?.title}
-          </Text>
-          <SymbolView name="chevron.down" size={11} tintColorClassName="accent-icon-muted" />
+          <Text className="text-sm font-supaterm-semibold">{selectedKind}</Text>
+          <SymbolView name="chevron.down" size={12} tintColorClassName="accent-icon-muted" />
         </Pressable>
       </Menu>
-      <View className="ml-auto flex-row flex-wrap items-center gap-x-2">
+      <View className="ml-auto flex-row flex-wrap items-center gap-x-3">
         <Menu
           title={gt`Show in activity`}
           actions={[
@@ -69,7 +68,7 @@ export function PullRequestActivityFilters({
             className="min-h-[44px] min-w-[44px] android:min-h-[48px] android:min-w-[48px] flex-row items-center justify-center gap-1.5 active:opacity-60"
           >
             {hiddenCount > 0 ? (
-              <Text className="text-xs text-foreground-muted">
+              <Text className="text-xs font-supaterm-medium text-foreground-muted">
                 {gt`${plural(
                   { count: hiddenCount },
                   {
@@ -81,7 +80,7 @@ export function PullRequestActivityFilters({
             ) : null}
             <SymbolView
               name="line.3.horizontal.decrease"
-              size={18}
+              size={16}
               tintColorClassName="accent-icon-muted"
             />
           </Pressable>
@@ -94,10 +93,10 @@ export function PullRequestActivityFilters({
         >
           <SymbolView
             name={value.newestFirst ? "arrow.down" : "arrow.up"}
-            size={18}
+            size={16}
             tintColorClassName="accent-icon-muted"
           />
-          <Text className="text-xs text-foreground-muted">
+          <Text className="text-xs font-supaterm-medium text-foreground-muted">
             {value.newestFirst
               ? gt({ context: "sort order" })`Newest`
               : gt({ context: "sort order" })`Oldest`}

@@ -6,11 +6,7 @@ import {
   pullRequestLinkCommit,
   resolvePullRequestReviewAnchor,
 } from "@supaterm/shared/pullRequestAnchor";
-import { pullRequestArtifactDocument } from "@supaterm/shared/pullRequestArtifact";
-import { WebView } from "react-native-webview";
 import { usePullRequestToolbarHeight } from "./usePullRequestToolbarHeight";
-import { AppActivityIndicator } from "../../components/ui/AppActivityIndicator";
-import { Button } from "../../components/ui/Button";
 import { Chip } from "../../components/ui/Chip";
 import { pullRequestTabOffset } from "./pullRequestTabScroll";
 import { PullRequestGuideContent } from "./guide/PullRequestGuideScreen";
@@ -37,7 +33,6 @@ import { useFocusEffect, useNavigation, type StaticScreenProps } from "@react-na
 import { RegistryContext, useAtomRefresh, useAtomValue } from "@effect/atom-react";
 import {
   pullRequestArtifactPage,
-  type PullRequestArtifactPage,
   type PullRequestArtifactSelection,
 } from "@supaterm/client-runtime/state/pull-requests";
 import { runAtomCommand } from "@supaterm/client-runtime/state/runtime";
@@ -63,7 +58,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { AppText as Text } from "../../components/ui/AppText";
 import { AppBar, type AppBarMenu } from "../../components/ui/AppBar";
-import { useContentTopInset } from "../../components/ui/useBarInset";
+import { useContentTopInset, useContentBottomInset } from "../../components/ui/useBarInset";
 import { useAdaptiveWorkspaceLayout } from "../layout/AdaptiveWorkspaceLayout";
 import { useAndroidWorkspaceBack } from "../layout/workspace/useAndroidWorkspaceNavigation";
 import { SegmentedControl } from "../../components/ui/SegmentedControl";
@@ -82,7 +77,6 @@ import { pullRequestTimelineRows } from "./PullRequestTimeline";
 import {
   PullRequestActionToolbar,
   PullRequestCardGroup,
-  PullRequestCardRow,
   usePullRequestVerticalControls,
 } from "./PullRequestControls";
 import {
@@ -99,7 +93,9 @@ import { usePullRequestFilesSection } from "./PullRequestFiles";
 import { usePullRequestMaintainerEdits } from "./usePullRequestMaintainerEdits";
 import { PullRequestDescription } from "./PullRequestDescription";
 import { PullRequestMediaVisibleContext } from "./PullRequestMedia";
-import { PullRequestMarkdown, PullRequestMarkdownRepository } from "./PullRequestMarkdown";
+import { PullRequestArtifacts } from "./PullRequestArtifacts";
+import { PullRequestTabLoading, PullRequestTabMessage } from "./PullRequestTabStatus";
+import { PullRequestMarkdownRepository } from "./PullRequestMarkdown";
 import {
   PullRequestStatusMenu,
   PullRequestChecksRow,
@@ -117,7 +113,7 @@ import {
 } from "@supaterm/client-runtime/source-control-clients";
 import { changeRequestTermKind } from "../../lib/changeRequestTerm";
 import { WorkflowRunsAbout } from "../workflows/WorkflowRunsAbout";
-import { T, useGT, useMessages, plural, part, select } from "gt-react-native";
+import { useGT, useMessages, plural, part, select } from "gt-react-native";
 
 function usePullRequestActivityRows(
   params: PullRequestParams,
@@ -130,28 +126,16 @@ function usePullRequestActivityRows(
   const result = useEnvironmentQuery(composerPullRequests.activity(requestTarget(params)));
   const filtered =
     result.data && provider ? filterPullRequestActivity(result.data, filter, provider) : null;
-  const rows = (() => {
-    if (!filtered) return [];
-    const rows = pullRequestTimelineRows(
-      filtered.activity,
-      params,
-      navigation,
-      { permissions, onChanged: result.refresh, provider },
-      filter.newestFirst,
-      messages,
-    );
-    if (!rows.length)
-      rows.push({
-        key: "empty",
-        date: "",
-        content: (
-          <Text className="py-8 text-center text-sm text-foreground-muted">
-            <T>No activity matches these filters.</T>
-          </Text>
-        ),
-      });
-    return rows;
-  })();
+  const rows = filtered
+    ? pullRequestTimelineRows(
+        filtered.activity,
+        params,
+        navigation,
+        { permissions, onChanged: result.refresh, provider },
+        filter.newestFirst,
+        messages,
+      )
+    : [];
   const location = parsePullRequestAnchor(params.navigationUrl);
   const anchor =
     location?.kind !== "timeline"
@@ -182,6 +166,7 @@ function usePullRequestActivityRows(
     targetKey,
     targetThread,
     hiddenCount: filtered?.hiddenCount ?? 0,
+    empty: filtered !== null && rows.length === 0,
     pending: result.isPending && !result.data,
     error: result.error,
   };
@@ -373,155 +358,6 @@ function PullRequestOverview(props: {
   );
 }
 
-function HtmlArtifact({
-  target,
-  number,
-  updatedAt,
-}: {
-  target: PullRequestArtifactPage["target"];
-  number: number;
-  updatedAt: string;
-}) {
-  const gt = useGT();
-  const [approved, setApproved] = useState<string | null>(null);
-  const { data, error } = useEnvironmentQuery(
-    composerPullRequests.artifacts({
-      ...target,
-      input: { ...target.input, html: { number, updatedAt } },
-    }),
-  );
-  const html = data?.html;
-  if (html === undefined) {
-    return error || data ? (
-      <Text className="text-sm text-foreground-muted">{error ?? gt`Preview unavailable`}</Text>
-    ) : (
-      <AppActivityIndicator />
-    );
-  }
-  const preview = approved === html;
-  return (
-    <>
-      <SegmentedControl
-        options={[
-          { value: "source", label: gt({ context: "file view mode, raw source text" })`Source` },
-          { value: "preview", label: gt({ context: "file view mode" })`Preview` },
-        ]}
-        selected={preview ? "preview" : "source"}
-        onSelect={(mode) => setApproved(mode === "preview" ? html : null)}
-      />
-      <View className="h-96 overflow-hidden rounded-xl">
-        <WebView
-          key={preview ? "preview" : "source"}
-          source={{ html: pullRequestArtifactDocument(html, preview) }}
-          javaScriptEnabled={preview}
-          allowFileAccess={false}
-          incognito={Platform.OS === "ios"}
-          cacheEnabled={false}
-          nestedScrollEnabled
-          originWhitelist={["*"]}
-          onShouldStartLoadWithRequest={({ url }) =>
-            url === "about:blank" || url === "about:srcdoc"
-          }
-        />
-      </View>
-    </>
-  );
-}
-
-function PullRequestArtifacts({
-  view,
-  onSelect,
-}: {
-  readonly view: PullRequestArtifactPage;
-  readonly onSelect: (selection: PullRequestArtifactSelection) => void;
-}) {
-  const gt = useGT();
-  const messages = useMessages();
-  const { url, revision, expanded, target } = view;
-  const { page } = target.input;
-  const select = (page: number, expanded: number | null) => onSelect({ revision, page, expanded });
-  const { data, error, refresh, isPending } = useEnvironmentQuery(
-    composerPullRequests.artifacts(target),
-  );
-  return (
-    <View className="gap-3">
-      {error ? (
-        <PullRequestCardGroup>
-          <PullRequestCardRow
-            title={gt`Could not load artifacts`}
-            detail={error}
-            tint="accent-danger-foreground"
-            value={isPending ? gt`Loading…` : gt`Retry`}
-            icon="arrow.clockwise"
-            onPress={isPending ? undefined : refresh}
-            last
-          />
-        </PullRequestCardGroup>
-      ) : !data ? (
-        <AppActivityIndicator className="my-8" colorClassName="accent-icon" />
-      ) : !data.items.length ? (
-        <Text className="py-8 text-center text-sm text-foreground-muted">
-          {gt`No artifacts for this revision`}
-        </Text>
-      ) : null}
-      {data?.items.map((item) => {
-        const expandable = item.markdown !== null || item.htmlUpdatedAt !== undefined;
-        const open = expandable && expanded === item.number;
-        const artifactUrl = `${url}/${item.number}`;
-        const openLink = () => void tryOpenExternalUrl(artifactUrl, "pull-request");
-        return (
-          <PullRequestCardGroup key={item.number}>
-            <PullRequestCardRow
-              title={item.name}
-              icon={expandable ? "doc.text" : "arrow.up.right"}
-              detail={[item.author && `@${item.author}`, item.commitSha?.slice(0, 7)]
-                .filter(Boolean)
-                .join(" · ")}
-              expanded={expandable ? open : undefined}
-              onPress={expandable ? () => select(page, open ? null : item.number) : openLink}
-              last={!open}
-            />
-            {open ? (
-              <View className="gap-3 p-4">
-                {item.htmlUpdatedAt !== undefined ? (
-                  <HtmlArtifact
-                    key={item.htmlUpdatedAt}
-                    target={target}
-                    number={item.number}
-                    updatedAt={item.htmlUpdatedAt}
-                  />
-                ) : item.markdown !== null ? (
-                  <PullRequestMarkdown markdown={item.markdown} artifactUrl={artifactUrl} />
-                ) : null}
-                <Button
-                  label={openOnProviderLabel(view.provider, messages)}
-                  tone="text"
-                  icon="arrow.up.right"
-                  onPress={openLink}
-                />
-              </View>
-            ) : null}
-          </PullRequestCardGroup>
-        );
-      })}
-      {page > 1 || data?.hasNextPage ? (
-        <View className="flex-row justify-between">
-          <Button
-            label={gt`Previous`}
-            disabled={page === 1}
-            onPress={() => select(page - 1, null)}
-          />
-          <Button
-            label={gt({ context: "pagination" })`Next`}
-            disabled={!data?.hasNextPage}
-            onPress={() => select(page + 1, null)}
-          />
-        </View>
-      ) : null}
-    </View>
-  );
-}
-
 const NO_TAB_ROWS: ReadonlyArray<{ readonly key: string; readonly content: ReactNode }> = [];
 
 export function PullRequestRouteScreen({ route }: StaticScreenProps<PullRequestParams>) {
@@ -533,8 +369,7 @@ export function PullRequestRouteScreen({ route }: StaticScreenProps<PullRequestP
   const insets = useSafeAreaInsets();
   const [toolbarHeight, setToolbarHeight] = usePullRequestToolbarHeight(insets.bottom);
   const contentTopInset = useContentTopInset();
-  // Only iOS lists run under the bottom safe area; Android's floating toolbar pads its own.
-  const contentBottomInset = Platform.OS === "ios" ? insets.bottom : 0;
+  const contentBottomInset = useContentBottomInset();
   // A link's query lands on this route; only the pull request's own fields go further.
   const params = useMemo(() => pullRequestParams(route.params), [route.params]);
   usePullRequestEnvironmentFallback(params);
@@ -967,12 +802,23 @@ export function PullRequestRouteScreen({ route }: StaticScreenProps<PullRequestP
         onChange={activity.setFilter}
         hiddenCount={tabContent.hiddenCount}
       />
-      <PullRequestReadStatus
-        pending={tabContent.pending}
-        onRetry={refreshActivity}
-        error={tabContent.error}
-        terminology={terminology}
-      />
+      {tabContent.error ? (
+        <PullRequestTabMessage
+          title={gt`Could not load activity`}
+          error={tabContent.error}
+          onRetry={refreshActivity}
+          icon="text.bubble"
+        />
+      ) : tabContent.pending ? (
+        <PullRequestTabLoading label={gt`Loading activity`} />
+      ) : tabContent.empty ? (
+        <PullRequestTabMessage
+          icon="text.bubble"
+          title={
+            tabContent.hiddenCount ? gt`No activity matches these filters.` : gt`No activity yet`
+          }
+        />
+      ) : null}
     </View>
   );
   const tabBodies = {
@@ -1115,7 +961,7 @@ export function PullRequestRouteScreen({ route }: StaticScreenProps<PullRequestP
                     </Animated.View>
                   )}
                   recycleItems={false}
-                  estimatedItemSize={tab === "code" ? 64 : 220}
+                  estimatedItemSize={tab === "code" ? 48 : 220}
                   maintainVisibleContentPosition={false}
                   ListHeaderComponent={
                     <>

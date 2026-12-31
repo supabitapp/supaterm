@@ -1,6 +1,6 @@
 import type { ReviewRenderableFile } from "../review/reviewModel";
 
-export function fileDirectory(path: string) {
+function fileDirectory(path: string) {
   const separator = path.lastIndexOf("/");
   return separator < 0 ? "" : path.slice(0, separator);
 }

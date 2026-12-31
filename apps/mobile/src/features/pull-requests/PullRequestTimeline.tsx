@@ -5,20 +5,19 @@ import {
 import { PullRequestEntryRow } from "./PullRequestEntryRow";
 import { PullRequestBodyToggle } from "./PullRequestBodyToggle";
 import { useAppearancePreferences } from "../settings/appearance/AppearancePreferencesProvider";
-import { GitCommit } from "@supaterm/icons/nodes";
 import {
   pullRequestConversationThreads,
   type PullRequestActivity,
+  type PullRequestActor,
   type PullRequestComment,
 } from "@supaterm/contracts/pullRequest";
 import type { SourceControlProviderKind } from "@supaterm/contracts/sourceControl";
 import { StackActions, type NavigationProp } from "@react-navigation/native";
 import { useMemo, useState, type ComponentProps, type ReactNode } from "react";
-import { Pressable, View } from "react-native";
+import { Platform, Pressable, View } from "react-native";
 import { parseMarkdownDocument } from "../../lib/markdownDocument";
 import { AppText as Text } from "../../components/ui/AppText";
-import { SymbolView, type AppSymbolName } from "../../components/ui/AppSymbol";
-import { NodeIcon } from "../../components/ui/NodeIcon";
+import { SymbolView } from "../../components/ui/AppSymbol";
 import { orderByTime } from "@supaterm/client-runtime/time-order";
 import { RelativeTime } from "../../components/RelativeTime";
 import { PullRequestAvatar } from "./PullRequestPresentation";
@@ -33,42 +32,35 @@ import { discussionCommentCountLabel } from "./pullRequestDiffComments";
 import { msg, T, useGT, Var } from "gt-react-native";
 import type { MessageResolver } from "../../i18n/messages";
 
+const EVENT_BADGES = {
+  success: { name: "checkmark.circle.fill", tint: "accent-adaptive-emerald-600-400" },
+  changes: { name: "exclamationmark.circle", tint: "accent-danger-foreground" },
+  commit: { name: "git.commit", tint: "accent-icon" },
+} as const;
+
 function TimelineEvent(props: {
-  icon: AppSymbolName | "commit";
-  tone?: "success" | "danger";
+  actor: PullRequestActor | null;
+  badge?: keyof typeof EVENT_BADGES | undefined;
   children: ReactNode;
 }) {
-  const { themeVariables: colors } = useAppearancePreferences();
+  const badge = props.badge && EVENT_BADGES[props.badge];
   return (
     <PullRequestEntryRow
       leading={
         <>
-          <View className="absolute top-0 bottom-0 w-px bg-border-subtle" />
-          <View className="size-8 items-center justify-center rounded-full border border-border-subtle bg-grouped-card">
-            {props.icon === "commit" ? (
-              <NodeIcon
-                node={GitCommit}
-                size={17}
-                color={colors["--color-foreground-muted"] ?? "#838383"}
-              />
-            ) : (
-              <SymbolView
-                name={props.icon}
-                size={15}
-                tintColorClassName={
-                  props.tone === "success"
-                    ? "accent-adaptive-emerald-600-400"
-                    : props.tone === "danger"
-                      ? "accent-danger-foreground"
-                      : "accent-icon-muted"
-                }
-              />
-            )}
+          <View className="absolute top-10 bottom-2 w-px bg-border-subtle" />
+          <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+            <PullRequestAvatar actor={props.actor} size={32} />
+            {badge ? (
+              <View className="absolute -right-1 top-5 size-[18px] items-center justify-center rounded-full android:bg-header ios:bg-screen">
+                <SymbolView name={badge.name} size={15} tintColorClassName={badge.tint} />
+              </View>
+            ) : null}
           </View>
         </>
       }
     >
-      <View className="gap-2 pt-1 pb-6">{props.children}</View>
+      <View className="gap-1.5 pt-1 pb-5">{props.children}</View>
     </PullRequestEntryRow>
   );
 }
@@ -106,7 +98,7 @@ function TimelineComment({
     hasBody && long ? (
       <PullRequestBodyToggle
         expanded={expanded}
-        fadeColor={colors["--color-grouped-card"]}
+        fadeColor={colors[Platform.OS === "android" ? "--color-sheet-solid" : "--color-screen"]}
         onPress={() => setExpanded(!expanded)}
       />
     ) : null;
@@ -116,11 +108,10 @@ function TimelineComment({
   const changes = state === "CHANGES_REQUESTED";
   return (
     <TimelineEvent
-      icon={approved ? "checkmark" : changes ? "doc.text" : "text.bubble"}
-      tone={approved && !historical ? "success" : changes ? "danger" : undefined}
+      actor={comment.author}
+      badge={approved && !historical ? "success" : changes ? "changes" : undefined}
     >
       <View accessible accessibilityRole="header" className="flex-row items-center gap-2">
-        <PullRequestAvatar actor={comment.author} size={22} />
         <View className="min-w-0 flex-1">
           <Text className="text-sm">
             {historical ? (
@@ -161,7 +152,7 @@ function TimelineComment({
             )}
           </Text>
         </View>
-        <Text className="text-2xs text-foreground-tertiary">
+        <Text className="text-2xs text-foreground-muted">
           <RelativeTime timestamp={comment.createdAt} />
         </Text>
       </View>
@@ -175,7 +166,7 @@ function TimelineComment({
           className={
             linked
               ? "gap-2 overflow-hidden rounded-2xl border border-primary bg-primary/10 p-3"
-              : "gap-2 overflow-hidden rounded-2xl bg-grouped-card p-3"
+              : "gap-2 overflow-hidden"
           }
         >
           <View style={collapsed ? { maxHeight: 240, overflow: "hidden" } : undefined}>
@@ -236,9 +227,11 @@ export function pullRequestTimelineRows(
       key: `discussion:${thread.id}`,
       date: thread.comments[0]?.createdAt ?? "",
       content: (
-        <TimelineEvent icon="text.bubble" tone={thread.isResolved ? "success" : undefined}>
+        <TimelineEvent
+          actor={thread.comments[0]?.author ?? null}
+          badge={thread.isResolved ? "success" : undefined}
+        >
           <View accessible accessibilityRole="header" className="flex-row items-center gap-2">
-            <PullRequestAvatar actor={thread.comments[0]?.author ?? null} size={22} />
             <Text className="flex-1 text-sm">
               <T>
                 <Text className="font-supaterm-medium">
@@ -248,7 +241,7 @@ export function pullRequestTimelineRows(
               </T>
             </Text>
             {thread.comments[0] ? (
-              <Text className="text-2xs text-foreground-tertiary">
+              <Text className="text-2xs text-foreground-muted">
                 <RelativeTime timestamp={thread.comments[0].createdAt} />
               </Text>
             ) : null}
@@ -267,7 +260,7 @@ export function pullRequestTimelineRows(
             onPress={() =>
               navigation.navigate("PullRequestDiscussion", { ...params, discussionId: thread.id })
             }
-            className="gap-2 rounded-2xl bg-grouped-card p-3 active:opacity-70"
+            className="min-h-[48px] gap-1.5 rounded-xl border border-border-subtle bg-subtle p-3 active:opacity-70"
           >
             <View className="flex-row items-center gap-2">
               {thread.path === null ? (
@@ -277,8 +270,8 @@ export function pullRequestTimelineRows(
               ) : (
                 <>
                   <SymbolView name="doc.text" size={14} tintColorClassName="accent-icon-muted" />
-                  <Text className="flex-1 font-mono text-xs" numberOfLines={2}>
-                    {thread.path}
+                  <Text className="flex-1 font-mono text-xs" ellipsizeMode="head" numberOfLines={1}>
+                    {thread.path.split("/").at(-1)}
                     {thread.line ? `:${thread.line}` : ""}
                   </Text>
                 </>
@@ -303,26 +296,41 @@ export function pullRequestTimelineRows(
       key: `commit:${commit.oid}`,
       date: commit.committedDate,
       content: (
-        <TimelineEvent icon="commit">
+        <TimelineEvent actor={commit.authors?.[0] ?? null} badge="commit">
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel={resolve(
-              msg`View commit ${{ sha: commit.oid.slice(0, 7) }}, ${{ headline: commit.messageHeadline }}`,
-            )}
+            accessibilityLabel={[
+              commit.authors?.[0]?.login,
+              resolve(
+                msg`View commit ${{ sha: commit.oid.slice(0, 7) }}, ${{ headline: commit.messageHeadline }}`,
+              ),
+            ]
+              .filter(Boolean)
+              .join(", ")}
             onPress={() =>
               navigation.dispatch(
                 StackActions.push("PullRequestFile", { ...params, commit: commit.oid, path: "" }),
               )
             }
-            className="flex-row items-center gap-2 active:opacity-70"
+            className="min-h-[48px] gap-1.5 active:opacity-60"
           >
-            <PullRequestAvatar actor={commit.authors?.[0] ?? null} size={22} />
-            <Text className="min-w-0 flex-1 text-sm" numberOfLines={1}>
-              {commit.messageHeadline}
-            </Text>
-            <Text className="font-mono text-2xs text-foreground-muted">
-              {commit.oid.slice(0, 7)}
-            </Text>
+            <View className="flex-row items-center gap-2">
+              <Text className="min-w-0 shrink text-sm font-supaterm-medium" numberOfLines={1}>
+                {commit.authors?.[0]?.login ?? resolve(msg("Unknown author"))}
+              </Text>
+              <Text className="rounded-md bg-subtle px-1.5 py-0.5 font-mono text-2xs text-foreground-muted">
+                {commit.oid.slice(0, 7)}
+              </Text>
+              <Text className="ml-auto text-2xs text-foreground-muted">
+                <RelativeTime timestamp={commit.committedDate} />
+              </Text>
+            </View>
+            <View className="flex-row items-center gap-2">
+              <Text className="min-w-0 flex-1 text-sm leading-5" numberOfLines={3}>
+                {commit.messageHeadline}
+              </Text>
+              <SymbolView name="chevron.right" size={12} tintColorClassName="accent-icon-muted" />
+            </View>
           </Pressable>
         </TimelineEvent>
       ),

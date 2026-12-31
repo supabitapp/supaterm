@@ -1,9 +1,10 @@
 import { NativeScrollView } from "../../native/NativeScrollViewMarker";
+import { pullRequestReviewKey } from "@supaterm/client-runtime/pull-request-review-drafts";
 import { sourceControlClients } from "@supaterm/client-runtime/source-control-clients";
 import { AnimatedLegendList } from "@legendapp/list/reanimated";
 import { StackActions, useNavigation, type StaticScreenProps } from "@react-navigation/native";
 import type { PullRequestChangeBreakdown } from "@supaterm/contracts/pullRequest";
-import { memo, useState, type ReactNode } from "react";
+import { memo, useState } from "react";
 import { View } from "react-native";
 import Animated from "react-native-reanimated";
 import { PierreEntryIcon } from "../../components/PierreEntryIcon";
@@ -20,8 +21,8 @@ import { composerPullRequests } from "../../state/pull-requests";
 import { useEnvironmentQuery } from "../../state/query";
 import type { ReviewParsedDiff, ReviewRenderableFile } from "../review/reviewModel";
 import { PR_ROW_ENTER, PR_ROW_EXIT, PR_ROW_LAYOUT } from "./pullRequestAnimations";
-import { PullRequestDiffStats, PullRequestReadStatus } from "./PullRequestPresentation";
-import { PullRequestSectionHeading } from "./PullRequestSectionHeading";
+import { PullRequestDiffStats } from "./PullRequestPresentation";
+import { PullRequestTabMessage } from "./PullRequestTabStatus";
 import {
   pullRequestTarget,
   usePullRequestDiff,
@@ -32,7 +33,7 @@ import { usePullRequestFileFilter } from "./usePullRequestFileFilter";
 import { usePullRequestFilesViewed } from "./usePullRequestFilesViewed";
 import { usePullRequestReviewDraft } from "./usePullRequestReviewDraft";
 import { requestPullRequestFileJump } from "./pullRequestFileJump";
-import { fileDirectory, groupByDirectory } from "./pullRequestFileSections";
+import { groupByDirectory } from "./pullRequestFileSections";
 import { T, useGT, Var, msg, useMessages, plural, part, type Msg } from "gt-react-native";
 import type { MessageResolver } from "../../i18n/messages";
 
@@ -61,13 +62,23 @@ function useChangedFiles(params: PullRequestDiffParams) {
     reviewDraft.draft.comments.map((comment) => comment.path),
   );
   const parsed = filter.parsed;
+  const scope = pullRequestReviewKey(params);
+  const [folders, setFolders] = useState(() => ({ scope, collapsed: new Set<string>() }));
+  if (folders.scope !== scope) setFolders({ scope, collapsed: new Set() });
+  const toggleDirectory = (directory: string) =>
+    setFolders((current) => {
+      const next = new Set(current.collapsed);
+      if (!next.delete(directory)) next.add(directory);
+      return { scope, collapsed: next };
+    });
   return {
     diff,
     filter,
     viewed,
     pr,
-    terminology,
     parsed,
+    items: parsed.kind === "files" ? groupByDirectory(parsed.files, folders.collapsed) : [],
+    toggleDirectory,
     loading: diff.isPending && parsed.kind === "empty" && !diff.error,
   };
 }
@@ -117,7 +128,7 @@ function describeFiles(
       ? resolve(
           msg`${plural({ count: filter.hiddenCount }, { one: part`${{ count: filter.hiddenCount }} test file hidden`, other: part`${{ count: filter.hiddenCount }} test files hidden` })}`,
         )
-      : resolve(msg("Test files included")),
+      : null,
   ]
     .filter(Boolean)
     .join(" · ");
@@ -127,8 +138,6 @@ function describeFiles(
 const FileRow = memo(function FileRow(props: {
   readonly file: ReviewRenderableFile;
   readonly viewed: boolean;
-  /** Shown under the file name where files aren't grouped by directory. */
-  readonly directory?: string;
   readonly onPress: (path: string) => void;
 }) {
   const { file } = props;
@@ -167,23 +176,21 @@ const FileRow = memo(function FileRow(props: {
             )}`
       }
       onPress={() => props.onPress(file.path)}
-      className="min-h-14 flex-row items-center gap-2.5 border-b border-border-subtle py-3 active:opacity-70"
+      className="min-h-[48px] flex-row items-center gap-2.5 border-b border-border-subtle py-2 active:opacity-70"
     >
-      <PierreEntryIcon kind="file" path={file.path} size={20} />
+      {props.viewed ? (
+        <SymbolView
+          name="checkmark.circle.fill"
+          size={18}
+          tintColorClassName="accent-adaptive-emerald-600-400"
+        />
+      ) : (
+        <PierreEntryIcon kind="file" path={file.path} size={18} />
+      )}
       <View className="min-w-0 flex-1 gap-0.5">
         <Text textRole="footnote" className="font-supaterm-medium" numberOfLines={2}>
           {file.path.split("/").at(-1)}
         </Text>
-        {props.directory ? (
-          <Text
-            textRole="caption"
-            className="text-foreground-muted"
-            numberOfLines={1}
-            ellipsizeMode="head"
-          >
-            {props.directory}
-          </Text>
-        ) : null}
         {file.previousPath ? (
           <Text
             textRole="caption"
@@ -198,13 +205,6 @@ const FileRow = memo(function FileRow(props: {
         ) : null}
       </View>
       <PullRequestDiffStats additions={file.additions} deletions={file.deletions} compact />
-      {props.viewed ? (
-        <SymbolView
-          name="checkmark.circle.fill"
-          size={18}
-          tintColorClassName="accent-adaptive-emerald-600-400"
-        />
-      ) : null}
       <SymbolView name="chevron.right" size={12} tintColorClassName="accent-icon-muted" />
     </RowPressable>
   );
@@ -215,15 +215,14 @@ function FileRowSkeleton(props: { readonly index: number }) {
     <View
       accessible={false}
       importantForAccessibility="no-hide-descendants"
-      className="min-h-14 flex-row items-center gap-2.5 border-b border-border-subtle py-3"
+      className="min-h-[48px] flex-row items-center gap-2.5 border-b border-border-subtle py-2"
     >
       <View className="size-5 rounded-md bg-subtle-strong" />
-      <View className="flex-1 gap-2">
+      <View className="flex-1">
         <View
           className="h-3.5 rounded bg-subtle-strong"
           style={{ width: props.index % 2 ? "65%" : "80%" }}
         />
-        <View className="h-2.5 w-2/5 rounded bg-subtle-strong" />
       </View>
       <View className="h-3 w-7 rounded bg-subtle-strong" />
     </View>
@@ -294,9 +293,19 @@ function NoVisibleFiles({ files }: { readonly files: ChangedFiles }) {
     ) : null;
   }
   return !diff.isPending && !diff.error ? (
-    <Text textRole="footnote" className="py-8 text-center text-foreground-muted">
-      <T>No text changes available.</T>
-    </Text>
+    <PullRequestTabMessage icon="file.diff" title={gt`No text changes available.`} />
+  ) : null;
+}
+
+function FilesError({ files: { diff } }: { readonly files: ChangedFiles }) {
+  const gt = useGT();
+  return diff.error ? (
+    <PullRequestTabMessage
+      icon="file.diff"
+      title={gt`Could not load changed files`}
+      error={diff.error}
+      {...(diff.nextCursor ? {} : { onRetry: diff.retry })}
+    />
   ) : null;
 }
 
@@ -342,43 +351,31 @@ function ChangeBreakdownLine(props: {
           ];
     },
   );
-  return (
-    <Text textRole="caption" className="tabular-nums text-foreground-muted" numberOfLines={2}>
+  const hasCode = props.breakdown.code.additions > 0 || props.breakdown.code.deletions > 0;
+  return parts.length > (hasCode ? 1 : 0) ? (
+    <Text textRole="caption" className="pb-2 tabular-nums text-foreground-muted">
       {parts.join(" · ")}
     </Text>
-  );
+  ) : null;
 }
 
-function ChangedFilesHeader(props: {
-  readonly loading?: boolean;
-  readonly stats: { readonly additions: number; readonly deletions: number } | null;
-  readonly filter: ReactNode;
-  readonly children: ReactNode;
+function ChangedFileItem({
+  item,
+  files,
+  onPress,
+}: {
+  readonly item: ChangedFiles["items"][number];
+  readonly files: ChangedFiles;
+  readonly onPress: (path: string) => void;
 }) {
-  const gt = useGT();
-  return (
-    <View
-      accessibilityLabel={props.loading ? gt`Loading changed files` : undefined}
-      accessibilityState={props.loading ? { busy: true } : undefined}
-      className="gap-1 pt-1 pb-3"
-    >
-      <View className="flex-row items-center gap-2">
-        <View className="min-w-0 flex-1">
-          <PullRequestSectionHeading>
-            <T>Changed files</T>
-          </PullRequestSectionHeading>
-        </View>
-        {props.stats ? (
-          <PullRequestDiffStats
-            additions={props.stats.additions}
-            deletions={props.stats.deletions}
-            compact
-          />
-        ) : null}
-        <View className="-my-2.5 -mr-[10px]">{props.filter}</View>
-      </View>
-      {props.children}
-    </View>
+  return item.kind === "directory" ? (
+    <DirectoryRow
+      directory={item.directory}
+      collapsed={item.collapsed}
+      onPress={() => files.toggleDirectory(item.directory)}
+    />
+  ) : (
+    <FileRow file={item.file} viewed={files.viewed.isViewed(item.file.path)} onPress={onPress} />
   );
 }
 
@@ -387,7 +384,7 @@ export function usePullRequestFilesSection(params: PullRequestParams) {
   const gt = useGT();
   const navigation = useNavigation();
   const files = useChangedFiles(params);
-  const { diff, filter, viewed, pr, parsed, loading } = files;
+  const { diff, filter, pr, parsed, loading } = files;
   const breakdown = useEnvironmentQuery(
     composerPullRequests.changeBreakdown(pullRequestTarget(params)),
   ).data;
@@ -397,52 +394,48 @@ export function usePullRequestFilesSection(params: PullRequestParams) {
     refresh: diff.refresh,
     header: (
       <>
-        <PullRequestReadStatus
-          pending={false}
-          error={diff.error}
-          {...(diff.nextCursor ? {} : { onRetry: diff.retry })}
-          terminology={files.terminology}
-        />
-        {loading ? (
-          <ChangedFilesHeader
-            loading
-            stats={
-              expected?.additions !== undefined && expected.deletions !== undefined
-                ? { additions: expected.additions, deletions: expected.deletions }
-                : null
-            }
-            filter={
-              <IconButton
-                icon="line.3.horizontal.decrease"
-                accessibilityLabel={gt`Filter review files`}
-                disabled
-              />
-            }
-          >
-            {pr ? (
-              <Text textRole="caption" className="text-foreground-muted">
-                {gt`${plural(
-                  { count: pr.changedFiles },
-                  {
-                    one: part`${{ count: pr.changedFiles }} file`,
-                    other: part`${{ count: pr.changedFiles }} files`,
-                  },
-                )}`}
-              </Text>
-            ) : (
-              <View className="h-2.5 w-28 rounded bg-subtle-strong" />
-            )}
-          </ChangedFilesHeader>
-        ) : parsed.kind === "files" ? (
-          <ChangedFilesHeader
-            stats={{ additions: parsed.additions, deletions: parsed.deletions }}
-            filter={<FileFilterMenu filter={filter} />}
-          >
-            <Text textRole="caption" className="text-foreground-muted">
-              {describeFiles(parsed, files, m)}
-            </Text>
-            {breakdown ? <ChangeBreakdownLine breakdown={breakdown} /> : null}
-          </ChangedFilesHeader>
+        <FilesError files={files} />
+        {loading || parsed.kind === "files" ? (
+          <View className="border-b border-border-subtle">
+            <View className="min-h-[48px] flex-row items-center gap-2">
+              <View className="min-w-0 flex-1 py-2">
+                {parsed.kind === "files" ? (
+                  <Text textRole="footnote" className="font-supaterm-medium">
+                    {describeFiles(parsed, files, m)}
+                  </Text>
+                ) : (
+                  <Text
+                    accessibilityState={{ busy: true }}
+                    textRole="footnote"
+                    className="text-foreground-muted"
+                  >
+                    {gt`Loading changed files`}
+                  </Text>
+                )}
+              </View>
+              {parsed.kind === "files" &&
+              (parsed.additions !== expected?.additions ||
+                parsed.deletions !== expected?.deletions) ? (
+                <PullRequestDiffStats
+                  additions={parsed.additions}
+                  deletions={parsed.deletions}
+                  compact
+                />
+              ) : null}
+              {loading ? (
+                <IconButton
+                  icon="line.3.horizontal.decrease"
+                  accessibilityLabel={gt`Filter review files`}
+                  disabled
+                />
+              ) : (
+                <FileFilterMenu filter={filter} />
+              )}
+            </View>
+            {breakdown && !filter.hiddenCount && !filter.hiddenViewedCount ? (
+              <ChangeBreakdownLine breakdown={breakdown} />
+            ) : null}
+          </View>
         ) : null}
         <NoVisibleFiles files={files} />
       </>
@@ -452,16 +445,9 @@ export function usePullRequestFilesSection(params: PullRequestParams) {
           key: `loading-file:${index}`,
           content: <FileRowSkeleton index={index} />,
         }))
-      : (parsed.kind === "files" ? parsed.files : []).map((file) => ({
-          key: file.id,
-          content: (
-            <FileRow
-              file={file}
-              directory={fileDirectory(file.path)}
-              viewed={viewed.isViewed(file.path)}
-              onPress={openFile}
-            />
-          ),
+      : files.items.map((item) => ({
+          key: item.key,
+          content: <ChangedFileItem item={item} files={files} onPress={openFile} />,
         })),
     footer: <FilesFooter files={files} />,
   };
@@ -480,7 +466,7 @@ function DirectoryRow(props: {
       accessibilityLabel={label}
       accessibilityState={{ expanded: !props.collapsed }}
       onPress={props.onPress}
-      className="min-h-11 flex-row items-center gap-2 pt-4 pb-2 active:opacity-70"
+      className="min-h-[44px] flex-row items-center gap-2 py-2 android:min-h-[48px] active:opacity-70"
     >
       <SymbolView
         name={props.collapsed ? "chevron.right" : "chevron.down"}
@@ -488,7 +474,12 @@ function DirectoryRow(props: {
         tintColorClassName="accent-icon-muted"
       />
       <SymbolView name="folder" size={16} tintColorClassName="accent-icon-muted" />
-      <Text textRole="label" className="min-w-0 flex-1 text-foreground-muted" numberOfLines={2}>
+      <Text
+        textRole="label"
+        className="min-w-0 flex-1 font-supaterm-medium text-foreground-muted"
+        numberOfLines={2}
+        ellipsizeMode="head"
+      >
         {label}
       </Text>
     </RowPressable>
@@ -502,15 +493,8 @@ export function PullRequestFilesSheet({ route }: StaticScreenProps<PullRequestDi
   const params = route.params;
   const navigation = useNavigation();
   const files = useChangedFiles(params);
-  const { diff, filter, viewed, parsed, loading } = files;
-  const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(() => new Set());
+  const { filter, parsed, loading } = files;
   const [animationsReady, setAnimationsReady] = useState(false);
-  const toggleDirectory = (directory: string) =>
-    setCollapsed((current) => {
-      const next = new Set(current);
-      if (!next.delete(directory)) next.add(directory);
-      return next;
-    });
   return (
     <View collapsable={false} className="flex-1 bg-sheet">
       <SheetHeader
@@ -548,7 +532,7 @@ export function PullRequestFilesSheet({ route }: StaticScreenProps<PullRequestDi
         <AnimatedLegendList
           renderScrollComponent={NativeScrollView}
           className="flex-1"
-          data={parsed.kind === "files" ? groupByDirectory(parsed.files, collapsed) : []}
+          data={files.items}
           keyExtractor={(item) => item.key}
           getItemType={(item) => item.kind}
           itemLayoutAnimation={PR_ROW_LAYOUT}
@@ -558,37 +542,24 @@ export function PullRequestFilesSheet({ route }: StaticScreenProps<PullRequestDi
               entering={animationsReady ? PR_ROW_ENTER : undefined}
               exiting={animationsReady ? PR_ROW_EXIT : undefined}
             >
-              {item.kind === "directory" ? (
-                <DirectoryRow
-                  directory={item.directory}
-                  collapsed={item.collapsed}
-                  onPress={() => toggleDirectory(item.directory)}
-                />
-              ) : (
-                <FileRow
-                  file={item.file}
-                  viewed={viewed.isViewed(item.file.path)}
-                  onPress={(path) => {
-                    requestPullRequestFileJump(navigation.getState()?.routes ?? [], path);
-                    navigation.dispatch(
-                      StackActions.popTo("PullRequestFile", { ...params, path, focus: undefined }),
-                    );
-                  }}
-                />
-              )}
+              <ChangedFileItem
+                item={item}
+                files={files}
+                onPress={(path) => {
+                  requestPullRequestFileJump(navigation.getState()?.routes ?? [], path);
+                  navigation.dispatch(
+                    StackActions.popTo("PullRequestFile", { ...params, path, focus: undefined }),
+                  );
+                }}
+              />
             </Animated.View>
           )}
           contentInsetAdjustmentBehavior="automatic"
           recycleItems={false}
-          estimatedItemSize={64}
+          estimatedItemSize={48}
           ListHeaderComponent={
             <>
-              <PullRequestReadStatus
-                pending={false}
-                error={diff.error}
-                {...(diff.nextCursor ? {} : { onRetry: diff.retry })}
-                terminology={files.terminology}
-              />
+              <FilesError files={files} />
               {parsed.kind === "files" ? (
                 <View className="flex-row items-center gap-2 py-2">
                   <Text textRole="caption" className="min-w-0 flex-1 text-foreground-muted">
