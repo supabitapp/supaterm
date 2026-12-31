@@ -10,10 +10,8 @@ const TAB_SCROLL_EDGE_TOLERANCE = 1;
 
 export function PanelTabScroll({
   activeId,
-  tabCount,
   listRef,
 }: {
-  tabCount: number;
   activeId: string | null | undefined;
   listRef?: RefObject<HTMLDivElement | null>;
 }) {
@@ -93,7 +91,7 @@ export function PanelTabScroll({
     };
 
     const fit = () => {
-      if (activeId && tabCount > 0 && viewport.scrollWidth > viewport.clientWidth) {
+      if (activeId && viewport.scrollWidth > viewport.clientWidth) {
         viewport.querySelector<HTMLElement>("[data-active-tab='true']")?.scrollIntoView({
           block: "nearest",
           inline: "nearest",
@@ -102,14 +100,23 @@ export function PanelTabScroll({
       update();
     };
     const row = listRef ? viewport.firstElementChild : viewport;
-    const stopObserving = observeResize([strip, viewport, ...Array.from(row?.children ?? [])], fit);
+    if (!row) return;
+    let stopObserving = () => {};
+    const observeTabs = () => {
+      stopObserving();
+      stopObserving = observeResize([strip, viewport, ...row.children], fit);
+      fit();
+    };
+    const mutations = new MutationObserver(observeTabs);
+    mutations.observe(row, { childList: true });
+    observeTabs();
     viewport.addEventListener("scroll", update, { passive: true });
     viewport.addEventListener("wheel", handleWheel, { passive: false });
-    fit();
 
     return () => {
       if (listRef) listRef.current = null;
       viewportRef.current = null;
+      mutations.disconnect();
       stopObserving();
       viewport.removeEventListener("scroll", update);
       viewport.removeEventListener("wheel", handleWheel);
@@ -117,7 +124,7 @@ export function PanelTabScroll({
   };
 
   return (
-    <div ref={attach} className="flex shrink-0 empty:hidden">
+    <div ref={attach} className="flex shrink-0">
       {tabScrollState.hasOverflow ? (
         <div
           className="flex shrink-0 items-center gap-0.5 [-webkit-app-region:no-drag]"

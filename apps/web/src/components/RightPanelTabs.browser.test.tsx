@@ -43,7 +43,7 @@ function panel(
       isWeb: true,
       isDesktop: false,
     }),
-    surfaces: [BROWSER_SURFACE, DIFF_SURFACE],
+    surfaces,
     environmentId: EnvironmentId.make("environment-local"),
     activeSurfaceId: activeSurface.id,
     pendingSurfaceIds: new Set(),
@@ -224,6 +224,35 @@ describe("add surface launcher", () => {
     });
     await expect.element(menu).not.toBeInTheDocument();
   });
+});
+
+it("fits file tabs before scrolling and keeps the selected file reachable as the panel narrows", async () => {
+  const files = [
+    "package.json",
+    "bootstrap.ts",
+    "binMain.ts",
+    "eventStreamResponse.ts",
+    "vite.config.ts",
+  ].map((relativePath): RightPanelSurface => ({
+    id: `file:${relativePath}`,
+    kind: "file",
+    relativePath,
+    revealLine: null,
+    revealRequestId: 1,
+  }));
+  const view = (width: number) => <div style={{ width }}>{panel(files.at(-1)!, files)}</div>;
+  await using screen = await render(view(560));
+  const close = screen.getByRole("button", { name: "Close vite.config.ts" });
+  const arrows = screen.getByRole("group", { name: "Scroll panel tabs" });
+  await expect.element(arrows).not.toBeInTheDocument();
+  await expect.element(close).toBeInViewport();
+
+  await screen.rerender(view(430));
+  await expect.element(arrows).toBeVisible();
+  await screen.rerender(view(360));
+  await expect.element(close).toBeInViewport({ ratio: 1 });
+  await screen.rerender(view(560));
+  await expect.element(arrows).not.toBeInTheDocument();
 });
 
 describe("preview file tab context menu", () => {
