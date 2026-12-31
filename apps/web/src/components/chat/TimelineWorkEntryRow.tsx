@@ -19,7 +19,7 @@ import { workEntryDisplay, workEntryReadOutput } from "./MessagesTimeline.logic"
 import { inspectorHasDetail, inspectorRepeatsLabel } from "./V2ItemInspector.logic";
 import { workEntryIconName } from "@supaterm/client-runtime/work-log/entry-icon";
 import { WorkLogDetails, WorkLogList, WorkLogRow } from "./WorkLog";
-import type { EnvironmentId, ThreadId } from "@supaterm/contracts/baseSchemas";
+import type { EnvironmentId, RunId, ThreadId } from "@supaterm/contracts/baseSchemas";
 import {
   type OrchestrationV2ThreadReference,
   type OrchestrationV2TurnItem,
@@ -58,10 +58,13 @@ import {
   workLogEntryIsToolLike,
 } from "../../session-logic";
 import ChatMarkdown from "../ChatMarkdown";
-import { ChatMarkdownAssetImage } from "./ChatMarkdownMedia";
+import { assetMediaActionsSource, ChatMarkdownAssetImage } from "./ChatMarkdownMedia";
 import type { ExpandedImagePreview } from "./ExpandedImagePreview";
 import { findRevealRef } from "./markdownFindContext";
-import { workGroupImageGallery } from "./markdownImageGallery";
+import { viewedImageGallery } from "./markdownImageGallery";
+import { assetEnvironment } from "~/state/assets";
+import { useAtomQueryRunner } from "~/state/use-atom-query-runner";
+import { readPreparedConnection } from "~/state/session";
 import { CircleAlertIcon, ExternalLinkIcon, RotateCcwIcon, XIcon } from "@supaterm/icons";
 import { McpSignInAction } from "./McpSignInAction";
 import { useMcpServerIcon } from "./McpServerIconsContext";
@@ -70,7 +73,7 @@ import * as DateTime from "effect/DateTime";
 import type { SideThreadOpenIntent } from "@supaterm/client-runtime/side-thread";
 import { Button, InlineButton } from "../ui/button";
 import { SideThreadsOpenContext, useSideThreadTrigger } from "../../hooks/useSideThreadTrigger";
-import { useAssetUrls } from "../../assets/assetUrls";
+import { resolveAssetUrl, useAssetUrls } from "../../assets/assetUrls";
 import { observeResize } from "../../lib/observeResize";
 import { useThreadTitle } from "../../state/threadTitles";
 import { useAtomValue } from "@effect/atom-react";
@@ -369,16 +372,63 @@ export const SimpleWorkEntryRow = memo(function SimpleWorkEntryRow(props: WorkEn
   return props.headless ? <WorkLogList>{link}</WorkLogList> : link;
 });
 
+function useViewedImageExpand(runId: RunId | null | undefined, groupPaths?: readonly string[]) {
+  const { threadRef, workspaceRoot, onImageExpand, turnImagePaths } = use(TimelineRowCtx);
+  const gt = useGT();
+  const createUrl = useAtomQueryRunner(assetEnvironment.createUrl, { reportFailure: false });
+  return (path: string, preview: ExpandedImagePreview) => {
+    const paths = (runId ? turnImagePaths(runId) : undefined) ?? new Set(groupPaths);
+    if (!threadRef || preview.images.length >= paths.size) return onImageExpand(preview);
+    const { environmentId, threadId } = threadRef;
+    onImageExpand(
+      viewedImageGallery(paths, path, preview, (otherPath) => {
+        const image = resolveViewedImageAsset(otherPath, { threadId, workspaceRoot });
+        if (!image) return null;
+        const name =
+          image.alt.trim() || gt({ context: "fallback name of an image without alt text" })`image`;
+        const resource = image.resource;
+        const actionsSource = assetMediaActionsSource({
+          environmentId,
+          resource,
+          kind: "image",
+          name,
+          src: null,
+          workspaceRoot,
+        });
+        return {
+          name,
+          src: null,
+          actionsSource,
+          srcFragment: image.srcFragment,
+          load: async () => {
+            const connection = readPreparedConnection(environmentId);
+            if (!connection) return null;
+            const result = await createUrl({ environmentId, input: { resource } });
+            if (result._tag === "Failure") return null;
+            const url = resolveAssetUrl(connection.httpBaseUrl, result.value.relativeUrl);
+            if (!url) return null;
+            const src = url + image.srcFragment;
+            return { name, src, actionsSource: { ...actionsSource, src } };
+          },
+        };
+      }),
+    );
+  };
+}
+
 export function ViewedImageThumbnails({
   paths,
+  runId,
   pendingPaths,
   live,
 }: {
   paths: readonly string[];
+  runId?: RunId | null | undefined;
   pendingPaths?: readonly string[] | undefined;
   live?: boolean;
 }) {
-  const { threadRef, workspaceRoot, onImageExpand } = use(TimelineRowCtx);
+  const { threadRef, workspaceRoot } = use(TimelineRowCtx);
+  const expandImage = useViewedImageExpand(runId, paths);
   const gt = useGT();
   if (!threadRef) return null;
   return (
@@ -404,7 +454,7 @@ export function ViewedImageThumbnails({
                 live &&
                   "motion-safe:transition-[opacity,scale] motion-safe:duration-200 motion-safe:ease-out motion-safe:starting:scale-90 motion-safe:starting:opacity-0",
               )}
-              onImageExpand={onImageExpand}
+              onImageExpand={(preview) => expandImage(path, preview)}
             />
           ) : null;
         })}
@@ -1008,13 +1058,10 @@ function WorkEntryLogDetails({
 }) {
   const m = useMessages();
   const ctx = use(TimelineRowCtx);
-  const groupViewedImages = use(WorkGroupViewCtx)?.viewedImages;
-  // Images in this entry's expanded body page through the group's viewed images, like its strip.
-  const expandImage =
-    viewedImage && groupViewedImages
-      ? (preview: ExpandedImagePreview) =>
-          ctx.onImageExpand(workGroupImageGallery(groupViewedImages, viewedImagePath, preview))
-      : ctx.onImageExpand;
+  const expandViewedImage = useViewedImageExpand(
+    workEntry.runId,
+    use(WorkGroupViewCtx)?.viewedImagePaths,
+  );
   const isReasoning = workEntry.itemType === "reasoning";
   const expandedBody =
     isReasoning || (plainOutput === undefined && workEntry.projectedItem !== undefined)
@@ -1036,7 +1083,7 @@ function WorkEntryLogDetails({
   return (
     // A formatting context keeps child margins inside the measured panel height.
     <div className="flow-root">
-      {viewedImage && ctx.threadRef ? (
+      {viewedImage && viewedImagePath && ctx.threadRef ? (
         <WorkLogDetails kind="media">
           <ChatMarkdownAssetImage
             environmentId={ctx.threadRef.environmentId}
@@ -1046,7 +1093,7 @@ function WorkEntryLogDetails({
             knownSize={workEntryViewedImageDimensions(workEntry)}
             workspaceRoot={workspaceRoot}
             maxHeightRem={16}
-            onImageExpand={expandImage}
+            onImageExpand={(preview) => expandViewedImage(viewedImagePath, preview)}
           />
         </WorkLogDetails>
       ) : null}
@@ -1066,7 +1113,7 @@ function WorkEntryLogDetails({
               cwd={ctx.markdownCwd}
               workspaceRoot={workspaceRoot}
               onOpenToolDiff={ctx.onOpenToolDiff}
-              onImageExpand={expandImage}
+              onImageExpand={ctx.onImageExpand}
               rowLabel={previewText}
             />
           ) : showsPlainToolOutput && workEntry.projectedItem ? (
@@ -1077,7 +1124,7 @@ function WorkEntryLogDetails({
               cwd={ctx.markdownCwd ?? workspaceRoot}
               workspaceRoot={workspaceRoot}
               fallbackBody={plainBody}
-              onImageExpand={expandImage}
+              onImageExpand={ctx.onImageExpand}
               source={ctx.turnItemSource}
               showsViewedImage={Boolean(viewedImage)}
             />

@@ -6,7 +6,6 @@ import {
 } from "@supaterm/client-runtime/work-log/entry-icon";
 import {
   TimelineRowCtx,
-  type WorkGroupViewedImage,
   type TimelineWorkEntry,
   WorkGroupViewCtx,
   type TimelineRow,
@@ -44,12 +43,10 @@ import { WorkLogList, WorkLogRow, WorkLogButton, workLogButtonClassName } from "
 import type { ToolActivityIcon } from "@supaterm/contracts/providerRuntime";
 import {
   liveThoughtLine,
-  resolveViewedImageAsset,
   workEntriesViewedImagePaths,
 } from "@supaterm/client-runtime/work-log/presentation";
 import { resolveWorkGroupScrollAnchor } from "@supaterm/client-runtime/work-log/scroll-anchor";
 import { toServerClock } from "@supaterm/client-runtime/clock";
-import { useAssetUrls } from "~/assets/assetUrls";
 import { useStableCallback } from "~/hooks/useStableCallback";
 import { observeResize } from "~/lib/observeResize";
 import { tickTextContent } from "~/lib/tickTextContent";
@@ -59,7 +56,6 @@ import { memo, use, useRef, useEffect, useState, useLayoutEffect, type ReactNode
 import { type LegendListRef, LegendList } from "@legendapp/list/react";
 import { workEntryDisplayIndicatesToolFailure } from "../../session-logic";
 import ChatMarkdown from "../ChatMarkdown";
-import { assetMediaActionsSource } from "./ChatMarkdownMedia";
 import { DisclosureChevron } from "../ui/disclosure-chevron";
 import { ShrinkIcon, XIcon } from "@supaterm/icons";
 import { getVirtualizedScrollFadeClassName } from "../ui/scroll-area";
@@ -137,49 +133,6 @@ const workGroupOverflowAllowanceVar = "--work-group-overflow-allowance";
 // Outlasts the collapsible panel's 150ms close.
 const closingWorkEntryRoomMs = 300;
 
-function useWorkGroupViewedImages(
-  groupedEntries: ReadonlyArray<TimelineWorkEntry>,
-): ReadonlyArray<WorkGroupViewedImage> {
-  const { threadRef, workspaceRoot, activeThreadEnvironmentId } = use(TimelineRowCtx);
-  const gt = useGT();
-  const fallbackName = gt({ context: "fallback name of an image without alt text" })`image`;
-  const viewed = threadRef
-    ? workEntriesViewedImagePaths(groupedEntries).flatMap((path) => {
-        const asset = resolveViewedImageAsset(path, {
-          threadId: threadRef.threadId,
-          workspaceRoot,
-        });
-        return asset ? [{ path, asset }] : [];
-      })
-    : [];
-  const environmentId = threadRef?.environmentId ?? activeThreadEnvironmentId;
-  const urls = useAssetUrls(
-    environmentId,
-    viewed.map(({ asset }) => asset.resource),
-  );
-  return viewed.map(({ path, asset }, index) => {
-    const url = urls[index];
-    if (!url) return { path, item: null };
-    const src = url + asset.srcFragment;
-    const name = asset.alt.trim() || fallbackName;
-    return {
-      path,
-      item: {
-        src,
-        name,
-        actionsSource: assetMediaActionsSource({
-          environmentId,
-          resource: asset.resource,
-          kind: "image",
-          name: asset.alt || fallbackName,
-          src,
-          workspaceRoot,
-        }),
-      },
-    };
-  });
-}
-
 function ExpandedWorkGroupEntries({
   anchorKey,
   entries,
@@ -237,10 +190,9 @@ function ExpandedWorkGroupEntries({
     setExpandedContentHeight(height);
   };
 
-  const viewedImages = useWorkGroupViewedImages(groupedEntries);
   const groupView = {
     state: viewState,
-    viewedImages,
+    viewedImagePaths: workEntriesViewedImagePaths(groupedEntries),
     onToggleEntry: (entryId: string, collapsed: boolean) => {
       const timers = closingEntryTimersRef.current;
       window.clearTimeout(timers.get(entryId));

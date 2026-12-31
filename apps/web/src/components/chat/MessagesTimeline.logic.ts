@@ -710,6 +710,7 @@ type MessagesTimelineRowContent =
     }
   | {
       kind: "thinking";
+      runId?: RunId | null;
       id: string;
       createdAt: string | null;
       active: boolean;
@@ -3062,6 +3063,7 @@ export function deriveMessagesTimelineRows(
         createdAt: input.activeTurnStartedAt ?? null,
         active,
         groupId,
+        runId: unsettledRunId,
         viewedImagePaths: workEntriesViewedImagePaths(groupedEntries),
         expanded: workGroupExpanded(groupId),
       });
@@ -3505,6 +3507,7 @@ function isRowUnchanged(a: MessagesTimelineRow, b: MessagesTimelineRow): boolean
       return (
         a.createdAt === bt.createdAt &&
         a.active === bt.active &&
+        a.runId === bt.runId &&
         a.groupId === bt.groupId &&
         a.expanded === bt.expanded &&
         a.label === bt.label

@@ -43,25 +43,23 @@ export function markdownImageGallery(
   return index < 0 ? { images: [selected], index: 0 } : { images, index };
 }
 
-/**
- * Widens the single-image preview of an image in an expanded tool row to the images its group
- * viewed. Built from the group's entries: its thumbnail strip can be virtualized out of the DOM.
- */
-export function workGroupImageGallery(
-  viewedImages: ReadonlyArray<{ readonly path: string; readonly item: ExpandedImageItem | null }>,
-  clickedPath: string | null,
+export function viewedImageGallery(
+  paths: Iterable<string>,
+  clickedPath: string,
   preview: ExpandedImagePreview,
+  resolve: (path: string) => ExpandedImageItem | null,
 ): ExpandedImagePreview {
   const selected = preview.images[preview.index];
-  if (preview.images.length !== 1 || !selected) return preview;
+  if (!selected) return preview;
   const images: ExpandedImageItem[] = [];
   let index = -1;
-  for (const viewed of viewedImages) {
-    if (viewed.path === clickedPath) {
+  for (const path of paths) {
+    if (path === clickedPath) {
       index = images.length;
       images.push(selected);
-    } else if (viewed.item) {
-      images.push(viewed.item);
+    } else {
+      const item = resolve(path);
+      if (item) images.push(item);
     }
   }
   return index < 0 ? preview : { images, index };

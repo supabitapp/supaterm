@@ -59,13 +59,11 @@ import {
   type PendingApproval,
 } from "../../session-logic";
 import type { Root } from "mdast";
-import { ViewedImageThumbnails } from "./TimelineWorkEntryRow";
 import {
   escapeAsterisksOutsideMath,
   remarkThoughtPreview,
   THOUGHT_PREVIEW_MAX_LENGTH,
 } from "./TimelineWorkEntryRow.logic";
-import { TimelineRowCtx } from "./timelineRowContext";
 import { parseMarkdownWithMath } from "@supaterm/shared/markdownMath";
 import { collectThreadFindRanges } from "./threadFindHighlights";
 import { __setClientSettingsForTests } from "../../hooks/useSettings";
@@ -2368,25 +2366,35 @@ describe("MessagesTimeline attachments", () => {
     await vi.waitFor(() => expect(one!.isConnected).toBe(false));
   });
 
-  it("opens a viewed image as a gallery of the images beside it", async () => {
+  it("opens a viewed image with the other tool reads in that turn across separate rows", async () => {
     stubbedAsset.url =
       "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=";
     onTestFinished(() => {
       stubbedAsset.url = "";
     });
     const onImageExpand = vi.fn<ComponentProps<typeof MessagesTimeline>["onImageExpand"]>();
-    await using screen = await renderElement(
-      <TimelineRowCtx
-        value={
-          {
-            threadRef: { environmentId: ENVIRONMENT_ID, threadId: ThreadId.make("thread-1") },
-            workspaceRoot: "/repo",
-            onImageExpand,
-          } as never
-        }
-      >
-        <ViewedImageThumbnails paths={["/repo/first.png", "/repo/second.png", "/repo/third.png"]} />
-      </TimelineRowCtx>,
+    const runId = RunId.make("viewed-images");
+    const read = (name: string, run = runId, id = name) =>
+      work(id, {
+        runId: run,
+        tone: "tool",
+        label: "Read " + name,
+        itemType: "dynamic_tool",
+        toolLifecycleStatus: "completed",
+        viewedImagePath: "/repo/" + name,
+      });
+    await using screen = await renderTimeline(
+      [
+        read("unrelated.png", RunId.make("earlier-run")),
+        message("Compare screenshots", { runId }, "prompt"),
+        read("first.png"),
+        message("Checking alignment", { role: "assistant", runId }, "progress"),
+        read("second.png"),
+        message("Verifying the fix", { role: "assistant", runId }, "follow-up"),
+        read("third.png"),
+        read("first.png", runId, "repeat-first"),
+      ],
+      { onImageExpand, workspaceRoot: "/repo" },
     );
     const preview = screen.getByRole("button", { name: "Preview second.png" });
     await expect.element(preview).toHaveStyle({ objectFit: "contain" });

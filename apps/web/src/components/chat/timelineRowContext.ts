@@ -24,7 +24,7 @@ import type * as Atom from "effect/reactivity/Atom";
 import type { CommandOutputView } from "@supaterm/client-runtime/state/command-output";
 import type { CodexArtifactTemplate } from "@supaterm/shared/codexArtifactTemplates";
 import type { ChatFileAttachment } from "../../types";
-import type { ExpandedImageItem, ExpandedImagePreview } from "./ExpandedImagePreview";
+import type { ExpandedImagePreview } from "./ExpandedImagePreview";
 import type { AssistantCitationTarget } from "./AssistantCitationSource";
 import type { TimestampFormat } from "@supaterm/contracts/settings";
 import type { HandoffTimelineRun } from "./V2LifecycleRow";
@@ -90,6 +90,7 @@ export interface TimelineRowSharedState {
   onRunShellCommand: ((command: string) => void) | undefined;
   findActive: boolean;
   onImageExpand: (preview: ExpandedImagePreview) => void;
+  turnImagePaths: (runId: RunId) => ReadonlySet<string> | undefined;
   displayThreadKey?: string;
   subagentRequests?: ReadonlyMap<ThreadId, "approval" | "user_input"> | undefined;
   onOpenToolDiff: ((target: ToolCallDiffTarget) => void) | undefined;
@@ -147,15 +148,9 @@ export interface WorkGroupViewState {
   expandedEntries: Set<string>;
 }
 
-/** One image the group's agent viewed; `item` is null until its URL resolves. */
-export interface WorkGroupViewedImage {
-  readonly path: string;
-  readonly item: ExpandedImageItem | null;
-}
-
 export const WorkGroupViewCtx = createContext<{
   state: WorkGroupViewState;
-  viewedImages: ReadonlyArray<WorkGroupViewedImage>;
+  viewedImagePaths: readonly string[];
   onToggleEntry: (entryId: string, collapsed: boolean) => void;
 } | null>(null);
 

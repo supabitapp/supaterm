@@ -91,6 +91,7 @@ import type {
 import type { WorktreeSetupSnapshot } from "@supaterm/contracts/worktreeSetup";
 import { deriveTimelineMinimapItems, type TimelineMinimapItem } from "./timelineMinimapItems";
 import { parseScopedThreadKey } from "@supaterm/client-runtime/environment";
+import { createTurnImageLookup } from "@supaterm/client-runtime/work-log/presentation";
 import { resolveWorkGroupScrollAnchor } from "@supaterm/client-runtime/work-log/scroll-anchor";
 import type { WorkflowOpening } from "@supaterm/client-runtime/state/subagentRuntime";
 import type { ThreadRunSummary } from "@supaterm/client-runtime/state/models";
@@ -1335,6 +1336,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
       .filter(isVisiblePendingApproval)
       .map((approval) => [approval.requestId, approval]),
   );
+  const turnImagePaths = useStableCallback(createTurnImageLookup(rows, viewedImageRunId));
   const sharedState: TimelineRowSharedState = {
     pendingApprovals: pendingApprovalsByRequestId,
     respondingRequestIds,
@@ -1361,6 +1363,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
     onRunShellCommand,
     findActive,
     onImageExpand,
+    turnImagePaths,
     onFileOpen,
     onUseArtifactTemplate,
     onSendAppMessage,
@@ -2059,6 +2062,11 @@ function getItemType(item: MessagesTimelineRow) {
     : `message:${item.message.id}`;
 }
 
+function viewedImageRunId(row: TimelineRow) {
+  if (row.kind === "work" || row.kind === "work-live") return row.groupedEntries[0]?.runId;
+  return "runId" in row ? row.runId : undefined;
+}
+
 const TimelineRowContent = memo(function TimelineRowContent({ row }: { row: TimelineRow }) {
   const pendingImagePaths = row.kind === "work-live" ? row.pendingImagePaths : undefined;
   const usesWorkLogBlock =
@@ -2115,6 +2123,7 @@ const TimelineRowContent = memo(function TimelineRowContent({ row }: { row: Time
             row.viewedImagePaths?.length || pendingImagePaths?.length ? (
               <ViewedImageThumbnails
                 paths={row.viewedImagePaths ?? []}
+                runId={viewedImageRunId(row)}
                 pendingPaths={pendingImagePaths}
                 live={row.kind === "work-live"}
               />
@@ -2336,7 +2345,7 @@ function TurnFoldTimelineRow({ row }: { row: Extract<TimelineRow, { kind: "turn-
           className="ms-auto"
         />
         {row.viewedImagePaths?.length ? (
-          <ViewedImageThumbnails paths={row.viewedImagePaths} />
+          <ViewedImageThumbnails paths={row.viewedImagePaths} runId={row.runId} />
         ) : null}
       </div>
       {loading ? <WorkHistorySkeleton /> : null}

@@ -1,5 +1,5 @@
 import type { AssetImageDimensions, AssetResource } from "@supaterm/contracts/assets";
-import type { ThreadId } from "@supaterm/contracts/baseSchemas";
+import type { RunId, ThreadId } from "@supaterm/contracts/baseSchemas";
 import {
   isOrchestrationV2WorkActive,
   type OrchestrationV2TurnItem,
@@ -702,6 +702,26 @@ export function workGroupImages(entries: ReadonlyArray<WorkLogPresentationEntry>
 /** Distinct images the agent opened across a tool group, in viewing order. */
 export function workEntriesViewedImagePaths(entries: ReadonlyArray<WorkLogPresentationEntry>) {
   return workGroupImages(entries).viewedImagePaths;
+}
+
+export function createTurnImageLookup<
+  Row extends { readonly id: string; readonly viewedImagePaths?: readonly string[] },
+>(rows: readonly Row[], runIdOf: (row: Row) => RunId | null | undefined) {
+  let index: Map<RunId, Set<string>> | undefined;
+  return (runId: RunId): ReadonlySet<string> | undefined => {
+    if (!index) {
+      index = new Map();
+      for (const row of rows) {
+        if (!row.viewedImagePaths?.length) continue;
+        const id = runIdOf(row);
+        if (!id) continue;
+        const paths = index.get(id) ?? new Set<string>();
+        for (const path of row.viewedImagePaths) paths.add(path);
+        index.set(id, paths);
+      }
+    }
+    return index.get(runId);
+  };
 }
 
 export interface ViewedImageAsset {

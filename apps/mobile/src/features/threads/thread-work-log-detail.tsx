@@ -1,7 +1,7 @@
 import { useMemo, type ReactNode } from "react";
 import { ScrollView, Text as RNText, View } from "react-native";
 import type { AssetImageDimensions } from "@supaterm/contracts/assets";
-import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import type { EnvironmentId, RunId } from "@supaterm/contracts/baseSchemas";
 import { withOccurrenceKeys } from "@supaterm/shared/occurrenceKeys";
 import {
   isJsonToolText,
@@ -99,6 +99,7 @@ function HighlightedCodeText({
 export type ViewedImageRenderer = (
   path: string,
   storedSize: AssetImageDimensions | undefined,
+  runId: RunId | null,
 ) => ReactNode;
 
 /** Mounted by MotionPresence, so fetched output survives a closing or reversed fade. */
@@ -197,7 +198,11 @@ export function ThreadWorkLogDetail(props: {
       ) : null}
       {viewedImagePath ? (
         <View className="pb-1.5">
-          {props.renderImage(viewedImagePath, workEntryViewedImageDimensions(row.workEntry))}
+          {props.renderImage(
+            viewedImagePath,
+            workEntryViewedImageDimensions(row.workEntry),
+            row.runId,
+          )}
         </View>
       ) : null}
       {outputImages.map((resource) => (

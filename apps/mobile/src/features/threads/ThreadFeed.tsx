@@ -134,7 +134,10 @@ import {
 } from "@supaterm/client-runtime/state/runtime";
 import { classifyMarkdownImageSource } from "@supaterm/client-runtime/markdown-images";
 import { markdownImageSizeKey } from "@supaterm/shared/markdownLinks";
-import { contextCompactionTokenCounts } from "@supaterm/client-runtime/work-log/presentation";
+import {
+  contextCompactionTokenCounts,
+  createTurnImageLookup,
+} from "@supaterm/client-runtime/work-log/presentation";
 import {
   renderCodexDirectivesForCopy,
   renderCodexInlineDirectivesAsMarkdown,
@@ -2457,6 +2460,7 @@ function renderFeedEntry(
     readonly markdownLinkHandlers: MarkdownLinkHandlers;
     readonly renderMarkdownImage: MarkdownImageRenderer;
     readonly renderViewedImage: ViewedImageRenderer;
+    readonly onPressViewedImage: (source: FilePreviewSource, runId: RunId | null) => void;
     readonly renderReasoning: RenderReasoning;
     readonly iconSubtleColor: string | import("react-native").ColorValue;
     readonly replyActionSize: { readonly button: number; readonly icon: number };
@@ -2487,7 +2491,7 @@ function renderFeedEntry(
         threadId={props.threadId}
         workspaceRoot={props.workspaceRoot}
         animate={props.motionEnabled && entry.type === "work-toggle" && entry.live}
-        onPressPreview={props.onPressPreview}
+        onPressPreview={(source) => props.onPressViewedImage(source, entry.runId)}
       />
     ) : null;
 
@@ -4564,19 +4568,6 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
       />
     );
   };
-  const renderViewedImage: ViewedImageRenderer = (path, storedSize) => {
-    const source = viewedImageSource(path, props);
-    return source ? (
-      <MarkdownImageAvailableWidthContext value={contentWidth}>
-        <ThreadMarkdownImage
-          {...source}
-          alt={source.name}
-          storedSize={storedSize}
-          onPressPreview={onPressPreview}
-        />
-      </MarkdownImageAvailableWidthContext>
-    ) : null;
-  };
   const markdownStyles = useMarkdownStyles();
   const renderReasoning: RenderReasoning = (text, options) => (
     <AssistantMarkdownContent
@@ -5304,6 +5295,32 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
     openPreview(markdownLinkScope, { file: source });
   });
 
+  const lookupTurnImages = useMemo(
+    () =>
+      createTurnImageLookup(presentedFeed, (entry) => ("runId" in entry ? entry.runId : undefined)),
+    [presentedFeed],
+  );
+  const onPressViewedImage = useStableCallback((source: FilePreviewSource, runId: RunId | null) => {
+    const paths = runId && lookupTurnImages(runId);
+    if (!paths || paths.size < 2) return onPressPreview(source);
+    const images = Array.from(paths, (path) => viewedImageSource(path, props)).filter(
+      (image) => image !== null,
+    );
+    onPressPreview({ ...source, gallery: images });
+  });
+  const renderViewedImage: ViewedImageRenderer = (path, storedSize, runId) => {
+    const source = viewedImageSource(path, props);
+    return source ? (
+      <MarkdownImageAvailableWidthContext value={contentWidth}>
+        <ThreadMarkdownImage
+          {...source}
+          alt={source.name}
+          storedSize={storedSize}
+          onPressPreview={(item) => onPressViewedImage(item, runId)}
+        />
+      </MarkdownImageAvailableWidthContext>
+    ) : null;
+  };
   // Without this, every row above the viewport is assumed to be
   // estimatedItemSize tall, and scrolling up through unmeasured content
   // corrects each row's height as it mounts — the feed visibly jumps.
@@ -5514,6 +5531,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
             markdownLinkHandlers,
             renderMarkdownImage,
             renderViewedImage,
+            onPressViewedImage,
             renderReasoning,
             iconSubtleColor,
             replyActionSize,
