@@ -138,6 +138,7 @@ export function ThreadOutboxControl({
   }));
 
   if (!exits.items.length) return null;
+  if (!open && exits.items.length === 1 && exits.items[0]?.id === props.inlineId) return null;
   return (
     <section
       aria-label={gt`${plural({ count: actionable.length }, { one: part`${{ count: actionable.length }} pending message`, other: part`${{ count: actionable.length }} pending messages` })}`}

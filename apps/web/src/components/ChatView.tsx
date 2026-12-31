@@ -490,6 +490,7 @@ import {
   usePendingThreadCreation,
   useTranscribingTurn,
   useHasPendingTurns,
+  useInlineOutboxTurn,
   webThreadOutbox,
 } from "../state/threadOutbox";
 import { ThreadOutboxControl, type ThreadOutboxControlHandle } from "./chat/ThreadOutboxControl";
@@ -841,16 +842,23 @@ function ChatViewContent(props: ChatViewProps) {
     detail: serverProjection,
   });
   if (previousCreation !== pendingThreadCreation) setPreviousCreation(pendingThreadCreation);
+  const serverConversationRows = useQuietThreadVisibleTurnItemsValue(
+    routeThreadDetailRef,
+    selectConversationRows,
+  );
+  const committedServerMessageIds = deriveCommittedServerUserMessageIds(serverConversationRows);
+  const queuedRuns = serverProjection ? getUserQueuedThreadRuns(serverProjection) : [];
+  const inlineTurn = useInlineOutboxTurn(routeThreadKey, committedServerMessageIds, queuedRuns);
   const transcribing = useTranscribingTurn(routeThreadKey);
   const hasPendingTurns = useHasPendingTurns(routeThreadKey, transcribing?.id);
   const pendingMessage = transcribing
     ? pendingOutboxMessage(transcribing)
-    : pendingThreadCreation?.message;
+    : (pendingThreadCreation?.message ??
+      (inlineTurn ? pendingOutboxMessage(inlineTurn) : undefined));
   const pendingAttachments = useThreadOutboxAttachments(pendingMessage?.entry);
   const pendingMessages = ((): ChatMessage[] => {
     const message = pendingMessage;
-    if (!message || serverProjection?.messages.some((item) => item.id === message.messageId))
-      return [];
+    if (!message || committedServerMessageIds.has(message.messageId)) return [];
     const voice = message.entry.payload.voice;
     return [
       {
@@ -902,10 +910,6 @@ function ChatViewContent(props: ChatViewProps) {
     serverProjection ? keptProviderTurns(serverProjection) : [],
     serverProjection,
     activeProviderThread,
-  );
-  const serverConversationRows = useQuietThreadVisibleTurnItemsValue(
-    routeThreadDetailRef,
-    selectConversationRows,
   );
   const serverCompactionRows = useQuietThreadVisibleTurnItemsValue(
     routeThreadDetailRef,
@@ -960,7 +964,6 @@ function ChatViewContent(props: ChatViewProps) {
         }),
     };
   })();
-  const committedServerMessageIds = deriveCommittedServerUserMessageIds(serverConversationRows);
   const settings = useEnvironmentSettings(environmentId);
   const clientSettingsHydrated = useClientSettingsHydrated();
   const timestampFormat = settings.timestampFormat;
@@ -3928,7 +3931,7 @@ function ChatViewContent(props: ChatViewProps) {
         pendingDraftWork.end(draftKey);
       });
   });
-  const queuedRunCount = serverProjection ? getUserQueuedThreadRuns(serverProjection).length : 0;
+  const queuedRunCount = queuedRuns.length;
   const queueShortcutContext = useComposerDraftStore(
     useShallow((store) => {
       if (queuedRunCount === 0) return null;

@@ -38,7 +38,7 @@ import { attachmentUploadError } from "@supaterm/client-runtime/state/attachment
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import * as Atom from "effect/reactivity/Atom";
-import { useSyncExternalStore } from "react";
+import { useState, useSyncExternalStore } from "react";
 
 import { appAtomRegistry } from "../rpc/atomRegistry";
 import {
@@ -506,6 +506,35 @@ export function useHasPendingTurns(scope: string, transcribingId: string | undef
           entry.scope === scope && entry.status !== "delivered" && entry.id !== transcribingId,
       ),
   );
+}
+
+export function useInlineOutboxTurn(
+  scope: string,
+  committedIds: ReadonlySet<string>,
+  queuedRuns: ReadonlyArray<{ readonly userMessageId: string }>,
+) {
+  const head = useSyncExternalStore(webThreadOutbox.subscribe, () =>
+    webThreadOutbox
+      .getSnapshot()
+      .find((entry) => entry.scope === scope && entry.status !== "delivered"),
+  );
+  const [previous, setPrevious] = useState<PendingThreadTurn>();
+  const candidate =
+    head ??
+    (previous?.scope === scope && previous.attempted && previous.status === "pending"
+      ? previous
+      : undefined);
+  const inline =
+    candidate &&
+    !candidate.payload.input.bootstrap?.createThread &&
+    !candidate.payload.voice &&
+    candidate.payload.input.dispatchMode === "auto" &&
+    !committedIds.has(candidate.id) &&
+    !queuedRuns.some((run) => run.userMessageId === candidate.id)
+      ? candidate
+      : undefined;
+  if (previous !== inline) setPrevious(inline);
+  return inline;
 }
 
 export function useTranscribingTurn(scope: string) {
