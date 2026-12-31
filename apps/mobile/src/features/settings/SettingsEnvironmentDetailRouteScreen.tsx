@@ -178,7 +178,9 @@ function Environment({ presentation }: { readonly presentation: EnvironmentPrese
     else check?.();
   };
 
-  const error = connectionErrorText(connection, m);
+  const error = connection.isError ? connectionErrorText(connection, m) : null;
+  const openDiagnostics = () =>
+    navigation.navigate("SettingsEnvironmentDiagnosis", { environmentId });
   const unsupported = connection.phase === "unsupported" && !outdated;
   const freeze =
     connected && process.env.EXPO_PUBLIC_SHOWCASE !== "1"
@@ -198,15 +200,15 @@ function Environment({ presentation }: { readonly presentation: EnvironmentPrese
       />,
     );
   }
-  if (diagnosis !== null && !outdated) {
+  if (diagnosis?.isError && !outdated) {
     problemRows.push(
       <ListRow
         key="diagnosis"
         icon="exclamationmark.triangle"
         label={gt`What went wrong`}
         description={diagnosis.headline}
-        oneLine
-        onPress={() => navigation.navigate("SettingsEnvironmentDiagnosis", { environmentId })}
+        descriptionLines={2}
+        onPress={openDiagnostics}
       />,
     );
   } else if (error !== null && entry.enabled && !connected && !outdated) {
@@ -235,7 +237,7 @@ function Environment({ presentation }: { readonly presentation: EnvironmentPrese
 
   return (
     <SettingsScreen
-      title=""
+      title={gt`Environment`}
       {...(!renaming
         ? {
             menus: [
@@ -289,8 +291,35 @@ function Environment({ presentation }: { readonly presentation: EnvironmentPrese
         {problemRows.length === 0 ? null : (
           <SettingsSection separated>{problemRows}</SettingsSection>
         )}
+        <EnvironmentRoutesSection
+          presentation={presentation}
+          active={access.route}
+          onDragging={setDraggedRoute}
+          onOpen={(routeId) =>
+            navigation.navigate("SettingsEnvironmentRoute", { environmentId, routeId })
+          }
+          onAdd={() => navigation.navigate("SettingsEnvironmentNew", { routeFor: environmentId })}
+        />
+        <SettingsSection separated separatorInset="text">
+          {diagnosis && !diagnosis.isError && !outdated ? (
+            <ListRow icon="stethoscope" label={gt`Diagnostics`} onPress={openDiagnostics} />
+          ) : null}
+          {connected && offersLinks ? (
+            <LinkedEnvironmentsRow
+              environmentId={environmentId}
+              onOpen={() => navigation.navigate("SettingsLinkedEnvironments", { environmentId })}
+            />
+          ) : null}
+          <ListRow
+            icon="person.2"
+            label={gt`Sharing & access`}
+            onPress={() => navigation.navigate("SettingsAccess", { environmentId })}
+          />
+          <SessionPermissions environmentId={environmentId} />
+        </SettingsSection>
         <SettingsSection
           separated
+          separatorInset="text"
           footer={
             entry.enabled
               ? undefined
@@ -315,35 +344,9 @@ function Environment({ presentation }: { readonly presentation: EnvironmentPrese
             }
           />
         </SettingsSection>
-        <EnvironmentRoutesSection
-          presentation={presentation}
-          active={access.route}
-          failure={state.lastFailure}
-          onDragging={setDraggedRoute}
-          onOpen={(routeId) =>
-            navigation.navigate("SettingsEnvironmentRoute", { environmentId, routeId })
-          }
-          onAdd={() => navigation.navigate("SettingsEnvironmentNew", { routeFor: environmentId })}
-        />
-        <SettingsSection separated>
-          <SessionPermissions environmentId={environmentId} />
-          <ListRow
-            icon="person.2"
-            label={gt`Sharing & access`}
-            onPress={() => navigation.navigate("SettingsAccess", { environmentId })}
-          />
-        </SettingsSection>
-        {connected && (offersLinks || update.version !== null) ? (
-          <SettingsSection separated>
-            {offersLinks ? (
-              <LinkedEnvironmentsRow
-                environmentId={environmentId}
-                onOpen={() => navigation.navigate("SettingsLinkedEnvironments", { environmentId })}
-              />
-            ) : null}
-            {update.version === null ? null : (
-              <VersionRow version={update.version} note={update.note} onCheck={check} />
-            )}
+        {connected && update.version !== null ? (
+          <SettingsSection>
+            <VersionRow version={update.version} note={update.note} onCheck={check} />
           </SettingsSection>
         ) : null}
       </ScreenScrollView>

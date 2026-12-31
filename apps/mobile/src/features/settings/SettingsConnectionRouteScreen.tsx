@@ -45,6 +45,7 @@ import { showcaseEnvironmentDisplayUrl } from "../showcase/showcaseEnvironmentRo
 import { useReasonAlert } from "./components/ProblemRow";
 import { SettingsScreen } from "./components/SettingsScreen";
 import { SettingsSection } from "./components/SettingsSection";
+import { RouteRow } from "./EnvironmentRoutesSection";
 import { useEnvironmentAccess } from "./environmentActions";
 
 export function SettingsConnectionRouteScreen({
@@ -154,7 +155,8 @@ function Route(props: {
 
   return (
     <SettingsScreen
-      title={label}
+      title={gt({ context: "a way to reach a machine" })`Route`}
+      subtitle={presentation.entry.target.label}
       {...(changed
         ? {
             confirm: { label: gt`Save`, loading: busy, onPress: () => void save() },
@@ -180,20 +182,9 @@ function Route(props: {
               : undefined
           }
         >
-          {editable ? (
-            <ListInputRow
-              label={gt`Address`}
-              keyboard="url"
-              placeholder="192.168.1.100:8080"
-              value={draft ?? saved}
-              disabled={busy}
-              onChangeText={setDraft}
-              onSubmit={() => void save()}
-            />
-          ) : address === null ? null : (
-            <ListRowLayout label={gt`Address`} detail={address} oneLine />
-          )}
+          <RouteRow route={route} presentation={presentation} active={active} usable={!unused} />
           <ListRowLayout
+            icon="link"
             label={gt({ context: "how a route was added" })`Added`}
             oneLine
             detail={
@@ -203,6 +194,25 @@ function Route(props: {
             }
           />
         </SettingsSection>
+        {editable || address !== null ? (
+          <SettingsSection title={gt`Address`}>
+            {editable ? (
+              <ListInputRow
+                accessibilityLabel={gt`Address`}
+                keyboard="url"
+                placeholder="192.168.1.100:8080"
+                value={draft ?? saved}
+                disabled={busy}
+                onChangeText={setDraft}
+                onSubmit={() => void save()}
+              />
+            ) : (
+              <Text selectable textRole="body" className="p-4">
+                {address}
+              </Text>
+            )}
+          </SettingsSection>
+        ) : null}
         {activeRelay && !showcase && details?.relayPath ? (
           <SettingsSection separated>
             <ListRowLayout label={gt`Connection`} detail={details.address ?? label} />

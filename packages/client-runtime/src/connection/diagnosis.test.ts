@@ -54,7 +54,7 @@ it("locates an offline host beyond the reachable relay", () => {
   expect(diagnosis?.hops.map(({ hop, result }) => `${hop}:${result}`)).toEqual([
     "device:ok",
     "relay:ok",
-    "tunnel:failed",
+    "tunnel:offline",
     "server:unchecked",
   ]);
   expect(diagnosis?.steps.join(" ")).toContain("Mac mini is awake");
@@ -66,7 +66,7 @@ it("reports an unreachable relay at the relay", () => {
     headline: "This device can't reach the relay",
     isError: false,
   });
-  expect(diagnosis?.hops[1]).toMatchObject({ hop: "relay", result: "failed" });
+  expect(diagnosis?.hops[1]).toMatchObject({ hop: "relay", result: "unreachable" });
   expect(diagnosis?.hops[2]?.result).toBe("unchecked");
 });
 
@@ -81,7 +81,21 @@ it("does not claim that the relay answered a request that timed out", () => {
   const diagnosis = diagnose(backoff(failure), "direct");
   expect(diagnosis?.headline).toBe("The relay connection to Mac mini was interrupted");
   expect(diagnosis?.hops[1]).toMatchObject({ hop: "relay", result: "unchecked" });
+  expect(diagnosis?.hops[2]).toMatchObject({ hop: "tunnel", result: "unreachable" });
   expect(diagnosis?.facts).toContainEqual(["Route", "Relay"]);
+});
+
+it("does not describe an unexpected server response as an unreachable host", () => {
+  const failure = mapRemoteEnvironmentError(
+    new RemoteEnvironmentAuthUndeclaredStatusError({
+      requestUrl: "https://host.example.test",
+      status: 502,
+    }),
+    "direct",
+  );
+  const diagnosis = diagnose(backoff(failure), "direct");
+  expect(diagnosis?.hops.at(-1)).toMatchObject({ hop: "server", result: "failed" });
+  expect(diagnosis?.headline).not.toContain("did not answer");
 });
 
 it("locates a host authentication rejection after the working relay path", () => {
@@ -139,6 +153,7 @@ it("locates missing saved credentials on this device", () => {
 it("reports this device offline before an earlier host failure", () => {
   const state = { ...backoff(relayFailure("host-offline")), network: "offline" as const };
   expect(diagnose(state)).toMatchObject({ headline: "This device is offline", isError: false });
+  expect(diagnose(state)?.hops[0]).toMatchObject({ hop: "device", result: "offline" });
 });
 
 it("directs protocol incompatibility to a host update", () => {
@@ -164,7 +179,7 @@ it("includes every hop and fact in copied diagnostics", () => {
   const diagnosis = diagnose(backoff(relayFailure("host-offline")));
   if (diagnosis === null) throw new Error("Expected a diagnosis");
   const text = connectionDiagnosisText("Mac mini", diagnosis);
-  expect(text).toContain("Mac mini connection: FAILED");
+  expect(text).toContain("Mac mini connection: offline");
   expect(text).toContain("Supaterm on Mac mini: not checked");
   expect(text).toContain("Cause: host-offline");
   expect(text).toContain("Attempts: 3");

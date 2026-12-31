@@ -46,6 +46,7 @@ export function ListInputRow(props: ListInputRowProps) {
   const placeholder = props.stored ? gt`Saved. Type to replace it.` : (props.placeholder ?? "");
   const verbatim = props.keyboard !== undefined;
   const stacked = fontScale >= 1.5;
+  const singleLine = !multiline && props.secret === undefined;
   const change = (next: string) => {
     if (disabled) return;
     props.onChangeText(
@@ -59,7 +60,8 @@ export function ListInputRow(props: ListInputRowProps) {
       disabled={disabled}
       onPress={() => input.current?.focus()}
       className={cn(
-        "min-h-14 px-4 py-3",
+        "min-h-14 px-4",
+        singleLine ? stacked && label !== undefined && "pt-3" : "py-3",
         label !== undefined && !stacked ? "flex-row items-center gap-3" : "justify-center gap-1",
       )}
     >
@@ -92,7 +94,7 @@ export function ListInputRow(props: ListInputRowProps) {
             className={cn(
               PLAIN_INPUT_CLASS_NAME,
               "flex-1",
-              multiline && "min-h-24",
+              multiline ? "min-h-24" : "min-h-[44px] android:min-h-[48px]",
               disabled && "text-foreground-muted",
             )}
             style={multiline ? undefined : PLAIN_INPUT_LINE_STYLE}

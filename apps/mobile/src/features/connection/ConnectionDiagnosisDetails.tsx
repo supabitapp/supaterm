@@ -20,7 +20,7 @@ import { cn } from "../../lib/cn";
 import { copyTextWithHaptic } from "../../lib/copyTextWithHaptic";
 import { T, useGT, useMessages } from "gt-react-native";
 
-const HOP_MARK = { ok: "✓", failed: "✕", unchecked: "–" } as const;
+const HOP_MARK = { ok: "✓", failed: "✕", unchecked: "–", offline: "–", unreachable: "–" } as const;
 
 /** Same model as the web Settings row; null while connected, off, or not failed. */
 export function useConnectionDiagnosis(
@@ -73,13 +73,7 @@ export function ConnectionDiagnosisDetails(props: {
                 : "text-foreground-muted",
             )}
           >
-            {`${HOP_MARK[hop.result]}  ${hop.label}${
-              hop.result === "failed"
-                ? ` · ${gt({ context: "connection check result" })`Failed`}`
-                : hop.result === "unchecked"
-                  ? ` · ${gt({ context: "connection check result" })`Not checked`}`
-                  : ""
-            }`}
+            {`${HOP_MARK[hop.result]}  ${hop.label}${hop.result === "ok" ? "" : ` · ${hop.detail}`}`}
           </Text>
         ))}
       </View>

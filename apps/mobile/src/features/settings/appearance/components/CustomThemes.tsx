@@ -24,7 +24,9 @@ import { ListInputRow } from "../../../../components/ui/ListInputRow";
 import { ListSection } from "../../../../components/ui/ListSection";
 import { ListToggleRow } from "../../../../components/ui/ListToggleRow";
 import { Menu } from "../../../../components/ui/Menu";
-import { SegmentedControl } from "../../../../components/ui/SegmentedControl";
+import { AppText } from "../../../../components/ui/AppText";
+import { SelectionMark } from "../../../../components/ui/SelectionMark";
+import { cn } from "../../../../lib/cn";
 import { Sheet } from "../../../../components/ui/Sheet";
 import {
   type SheetFormHandle,
@@ -36,7 +38,6 @@ import {
 } from "../../../../lib/mobileTheme";
 import { useAppearancePreferences } from "../AppearancePreferencesProvider";
 import { pickThemeFile } from "../pickThemeFile";
-import { ThemePreviewPane } from "./ThemePreviewPane";
 
 export function CustomThemeMenu(props: {
   readonly theme: ThemeDefinition;
@@ -150,6 +151,7 @@ export function AddThemeRow(props: { readonly disabled: boolean; readonly onCrea
     >
       <Pressable
         accessibilityRole="button"
+        accessibilityLabel={gt`Add theme`}
         disabled={props.disabled}
         className="bg-grouped-card active:bg-subtle"
       >
@@ -178,6 +180,7 @@ export function ThemeEditorSheet(props: {
   const [open, setOpen] = useState(true);
   const scroll = useRef<SheetFormHandle | null>(null);
   const problem = attempted && !saving ? themeDraftProblem(draft, customThemes) : null;
+  const canChooseAppearance = draft.appearances.length > 1;
 
   const save = async () => {
     if (saving) return;
@@ -223,10 +226,7 @@ export function ThemeEditorSheet(props: {
       confirm={{ label: gt`Save`, onPress: () => void save() }}
     >
       <SheetFormScrollView ref={scroll} saving={saving}>
-        <ListSection
-          separated
-          problem={problem?.appearance === null ? m(problem.message) : undefined}
-        >
+        <ListSection problem={problem?.appearance === null ? m(problem.message) : undefined}>
           <ListInputRow
             label={gt`Name`}
             value={draft.name}
@@ -234,6 +234,66 @@ export function ThemeEditorSheet(props: {
             placeholder={gt`e.g. Rosewood`}
             onChangeText={(name) => setDraft((current) => ({ ...current, name }))}
           />
+        </ListSection>
+        <View
+          accessibilityRole={canChooseAppearance ? "radiogroup" : undefined}
+          className="flex-row gap-3"
+        >
+          {draft.appearances.map((mode) => {
+            const selected = mode === appearance;
+            const label =
+              mode === "light"
+                ? gt({ context: "light appearance" })`Light`
+                : gt({ context: "dark appearance" })`Dark`;
+            const sample = (
+              <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+                <ScopedTheme theme={mode}>
+                  <ScopedVariables
+                    variables={getCustomMobileThemeVariables(draft.colors[mode], mode)}
+                  >
+                    <ThemeSample />
+                  </ScopedVariables>
+                </ScopedTheme>
+              </View>
+            );
+            if (!canChooseAppearance) {
+              return (
+                <View key={mode} className="flex-1 gap-2">
+                  {sample}
+                  <AppText textRole="body" className="text-center font-supaterm-medium">
+                    {label}
+                  </AppText>
+                </View>
+              );
+            }
+            return (
+              <Pressable
+                key={mode}
+                accessibilityRole="radio"
+                accessibilityLabel={label}
+                accessibilityState={{ checked: selected }}
+                className="min-w-0 flex-1 gap-2 active:opacity-70"
+                onPress={() => setAppearance(mode)}
+              >
+                <View
+                  className={cn(
+                    "rounded-[18px] border-2 p-[3px]",
+                    selected ? "border-foreground" : "border-transparent",
+                  )}
+                >
+                  {sample}
+                </View>
+                <View className="flex-row items-center justify-center gap-1.5">
+                  <AppText textRole="body" className="shrink font-supaterm-medium">
+                    {label}
+                  </AppText>
+                  <SelectionMark selected={selected} />
+                </View>
+              </Pressable>
+            );
+          })}
+        </View>
+        <ListSection>
           <ListToggleRow
             label={gt`Edit every color`}
             value={draft.advanced}
@@ -242,28 +302,6 @@ export function ThemeEditorSheet(props: {
             }
           />
         </ListSection>
-        <View className="items-center gap-4">
-          <ScopedTheme theme={appearance}>
-            <ScopedVariables
-              variables={getCustomMobileThemeVariables(draft.colors[appearance], appearance)}
-            >
-              <View className="h-40 w-24 overflow-hidden rounded-[20px] border-[1.5px] border-border">
-                <ThemePreviewPane />
-              </View>
-            </ScopedVariables>
-          </ScopedTheme>
-          {draft.appearances.length > 1 ? (
-            <SegmentedControl
-              className="w-full"
-              options={[
-                { value: "light", label: gt({ context: "light appearance" })`Light` },
-                { value: "dark", label: gt({ context: "dark appearance" })`Dark` },
-              ]}
-              selected={appearance}
-              onSelect={setAppearance}
-            />
-          ) : null}
-        </View>
         {themeDraftSections(draft, appearance).map((section, index) => (
           <ListSection
             key={index === 0 ? "colors" : section.id}
@@ -289,5 +327,39 @@ export function ThemeEditorSheet(props: {
         ))}
       </SheetFormScrollView>
     </Sheet>
+  );
+}
+
+function ThemeSample() {
+  return (
+    <View className="gap-3 overflow-hidden rounded-[13px] border border-border bg-screen p-3">
+      <View className="flex-row items-center gap-1.5">
+        <SymbolView name="arrow.triangle.branch" size={14} tintColorClassName="accent-icon" />
+        <AppText textRole="caption" numberOfLines={1} className="flex-1 font-mono">
+          {"main"}
+        </AppText>
+        <SymbolView name="ellipsis" size={16} tintColorClassName="accent-icon-muted" />
+      </View>
+      <View className="self-end rounded-xl bg-user-bubble px-2.5 py-1.5">
+        <AppText
+          textRole="caption"
+          numberOfLines={1}
+          className="font-mono text-user-bubble-foreground"
+        >
+          {/* oxlint-disable-next-line supaterm/no-untranslated-copy -- Literal shell command in the theme preview. */}
+          {"git status"}
+        </AppText>
+      </View>
+      <View className="gap-1.5">
+        <View className="h-1 w-[82%] rounded-full bg-foreground-muted" />
+        <View className="h-1 w-[52%] rounded-full bg-foreground-muted" />
+      </View>
+      <View className="flex-row items-center justify-between rounded-full border border-border bg-card p-1.5">
+        <SymbolView name="plus" size={15} tintColorClassName="accent-icon-muted" />
+        <View className="size-6 items-center justify-center rounded-full bg-primary">
+          <SymbolView name="arrow.up" size={14} tintColorClassName="accent-primary-foreground" />
+        </View>
+      </View>
+    </View>
   );
 }

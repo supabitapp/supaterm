@@ -1,7 +1,27 @@
 import type { ServerConfig } from "@supaterm/contracts/server";
 import { expect, it } from "vite-plus/test";
 
-import { environmentUpdateView } from "./environmentPage.ts";
+import {
+  environmentListLine,
+  environmentPageLine,
+  environmentUpdateView,
+} from "./environmentPage.ts";
+
+it("keeps ordinary retries quiet without hiding a server error during the same retry phase", () => {
+  const entry = { enabled: true };
+  const connection = { phase: "reconnecting", error: "Socket closed" } as const;
+  const retrying = { entry, connection };
+  const offline = { text: "Reconnecting", tone: "muted" };
+  expect(environmentListLine(retrying, null)).toEqual(offline);
+  expect(environmentPageLine(retrying, null, 15)).toEqual(offline);
+
+  const failed = {
+    entry,
+    connection: { ...connection, error: "Server error", isError: true as const },
+  };
+  expect(environmentListLine(failed, null).tone).toBe("danger");
+  expect(environmentPageLine(failed, null, 15).tone).toBe("danger");
+});
 
 const view = (over: Partial<Parameters<typeof environmentUpdateView>[0]>, refused = false) =>
   environmentUpdateView({

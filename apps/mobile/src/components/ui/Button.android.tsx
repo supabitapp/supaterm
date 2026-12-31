@@ -45,23 +45,28 @@ export function Button(props: ButtonProps) {
           : tone === "text"
             ? colors["--color-primary-text"]
             : colors["--color-secondary-foreground"];
+  const customAccessibility = Boolean(
+    props.accessibilityLabel || props.accessibilityHint || props.loading,
+  );
   return (
     <View
-      accessible
-      accessibilityRole="button"
-      accessibilityLabel={props.accessibilityLabel ?? props.label}
-      accessibilityHint={props.accessibilityHint}
-      accessibilityState={{
-        disabled: Boolean(props.disabled || props.loading),
-        busy: Boolean(props.loading),
-      }}
-      accessibilityActions={[{ name: "activate" }]}
-      onAccessibilityAction={() => {
-        if (!props.disabled && !props.loading) props.onPress();
-      }}
+      {...(customAccessibility && {
+        accessible: true,
+        accessibilityRole: "button" as const,
+        accessibilityLabel: props.accessibilityLabel ?? props.label,
+        accessibilityHint: props.accessibilityHint,
+        accessibilityState: {
+          disabled: Boolean(props.disabled || props.loading),
+          busy: Boolean(props.loading),
+        },
+        accessibilityActions: [{ name: "activate" }],
+        onAccessibilityAction: () => {
+          if (!props.disabled && !props.loading) props.onPress();
+        },
+      })}
       style={props.fullWidth ? { width: "100%" } : { alignSelf: "flex-start" }}
     >
-      <View importantForAccessibility="no-hide-descendants">
+      <View importantForAccessibility={customAccessibility ? "no-hide-descendants" : "auto"}>
         <NativeThemeHost
           matchContents={props.fullWidth ? { vertical: true } : true}
           ignoreSafeAreaKeyboardInsets

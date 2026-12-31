@@ -36,6 +36,7 @@ import { useEnvironmentQuery } from "../../state/query";
 import { useEnvironmentScope } from "../../state/session";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { NativeScrollView } from "../../native/NativeScrollViewMarker";
+import { EnvironmentEmptyState } from "../settings/EnvironmentEmptyState";
 import { ProblemRow } from "../settings/components/ProblemRow";
 import { LINK_SYMBOL } from "../threads/LinkRequestCard";
 import { linkAccessLabel } from "../threads/thread-settings-options";
@@ -147,7 +148,6 @@ export function LinkedEnvironmentsList(props: {
       linkLabel(link),
       [`${linkAccessLabel(link.access, m)} · ${status}`, ...peerLinkAddresses(link)].join("\n"),
       [
-        { text: gt`Close`, style: "cancel" },
         ...(canLink
           ? [
               {
@@ -160,11 +160,11 @@ export function LinkedEnvironmentsList(props: {
           ? [
               {
                 text: gt`Forget`,
-                style: "destructive" as const,
                 onPress: () => confirmForget(link),
               },
             ]
           : []),
+        { text: gt`Close`, style: "cancel" },
       ],
     );
 
@@ -173,8 +173,9 @@ export function LinkedEnvironmentsList(props: {
     links.data?.links.some(
       (link) => canConfigureAutomaticMoves(link) && peerLinkHealth(link, now).kind !== "expired",
     );
+  const empty = !links.error && links.data?.links.length === 0;
   const items: ReadonlyArray<ListItem> = [
-    ...(canLink ? [{ kind: "add" } as const] : []),
+    ...(canLink && !empty ? [{ kind: "add" } as const] : []),
     ...(links.error
       ? [{ kind: "problem", reason: links.error } as const]
       : links.data === null
@@ -232,7 +233,12 @@ export function LinkedEnvironmentsList(props: {
         const { link } = item;
         const health = peerLinkHealth(link, now);
         const status = peerLinkHealthText(health, m);
-        const healthy = health.kind === "reachable" && health.expiresInDays === null;
+        const summary =
+          health.kind === "unreachable"
+            ? { description: gt({ context: "connection status" })`Offline` }
+            : health.kind === "reachable" && health.expiresInDays === null
+              ? { description: status }
+              : { problem: status };
         const busy = busyLinks.has(link.environmentId);
         const automatic = link.automaticThreadMoves === true;
         const label = linkLabel(link);
@@ -244,7 +250,7 @@ export function LinkedEnvironmentsList(props: {
                 label={label}
                 oneLine
                 disabled={busy}
-                {...(healthy ? { description: status } : { problem: status })}
+                {...summary}
                 onPress={() => open(link, status)}
               />
             </View>
@@ -294,11 +300,19 @@ export function LinkedEnvironmentsList(props: {
         canUnlink,
         known,
       }}
-      ListHeaderComponent={
-        canLink && known.size > 1 ? (
-          <View className="pb-4">
-            <LinkSeveralEnvironmentsAction environmentId={props.environmentId} />
-          </View>
+      ListEmptyComponent={
+        empty ? (
+          <EnvironmentEmptyState
+            linked
+            title={gt`No linked environments`}
+            detail={
+              canLink
+                ? gt`Link another machine so agents on ${{ environment: props.environmentLabel }} can work with its threads.`
+                : undefined
+            }
+            action={gt`Link an environment`}
+            onPress={canLink ? () => props.onLink(null) : undefined}
+          />
         ) : null
       }
       estimatedItemSize={66}
@@ -308,9 +322,16 @@ export function LinkedEnvironmentsList(props: {
       }
       renderItem={renderItem}
       ListFooterComponent={
-        <Text textRole="footnote" className="px-4 pt-2 text-foreground-muted">
-          {gt`Agents on ${{ environment: props.environmentLabel }} can work with threads there.`}
-        </Text>
+        <View className="gap-6">
+          {empty ? null : (
+            <Text textRole="footnote" className="px-4 pt-2 text-foreground-muted">
+              {gt`Agents on ${{ environment: props.environmentLabel }} can work with threads there.`}
+            </Text>
+          )}
+          {canLink && known.size > 1 ? (
+            <LinkSeveralEnvironmentsAction environmentId={props.environmentId} />
+          ) : null}
+        </View>
       }
     />
   );

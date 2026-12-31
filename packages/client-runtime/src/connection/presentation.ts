@@ -178,14 +178,14 @@ export function connectionStatusTitle(
 }
 
 export function connectionListStatus(
-  connection: Pick<EnvironmentConnectionPresentation, "phase" | "error">,
+  connection: Pick<EnvironmentConnectionPresentation, "phase" | "isError">,
   enabled: boolean,
   resolve: M = mSource,
 ): string {
   if (!enabled && connection.phase !== "unsupported") {
     return resolve(msg({ context: "environment is switched off" })`Off`);
   }
-  if (connection.error !== null) {
+  if (connection.isError) {
     if (connection.phase === "connecting" || connection.phase === "reconnecting") {
       return resolve(msg("Can't connect · trying again"));
     }

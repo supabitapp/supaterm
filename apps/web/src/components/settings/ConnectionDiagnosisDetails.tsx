@@ -64,12 +64,7 @@ export function ConnectionDiagnosisHeadline({
   return diagnosis?.isError ? diagnosis.headline : null;
 }
 
-const HOP_MARK = { ok: "✓", failed: "✕", unchecked: "–" } as const;
-const HOP_NOTE = {
-  ok: "",
-  failed: msg({ context: "connection hop status" })`Failed`,
-  unchecked: msg("Not checked"),
-} as const;
+const HOP_MARK = { ok: "✓", failed: "✕", unchecked: "–", offline: "–", unreachable: "–" } as const;
 
 /** Ticks once per second, and only while a retry is scheduled, so the list around it does not re-render. */
 function RetryCountdown({ retryAt }: { readonly retryAt: number }) {
@@ -173,7 +168,7 @@ export function ConnectionDiagnosisPanel({
               {HOP_MARK[hop.result]}
             </span>
             <span className={cn(hop.result === "ok" && "text-foreground")}>{hop.label}</span>
-            <span>{m(HOP_NOTE[hop.result])}</span>
+            {hop.result === "ok" ? null : <span>{hop.detail}</span>}
           </li>
         ))}
       </ol>

@@ -33,6 +33,7 @@ import {
   ENVIRONMENT_MACHINE_SYMBOLS,
   EnvironmentMachineSymbol,
 } from "../../components/EnvironmentMachineSymbol";
+import { ListChoiceRow } from "../../components/ui/ListChoiceRow";
 import { ListActionRow } from "../../components/ui/ListActionRow";
 import { ListInputRow } from "../../components/ui/ListInputRow";
 import { ScreenScrollView } from "../../components/ui/ScreenScrollView";
@@ -47,7 +48,7 @@ import {
 } from "../../state/session";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { useRetryEnvironment } from "../connection/useRetryEnvironment";
-import { linkAccessLabel, LINK_ACCESS_CHOICES } from "../threads/thread-settings-options";
+import { LINK_ACCESS_CHOICES } from "../threads/thread-settings-options";
 import { SettingsScreen } from "./components/SettingsScreen";
 import { SettingsSection } from "./components/SettingsSection";
 import { SettingsSelectRow } from "./components/SettingsSelectRow";
@@ -149,10 +150,10 @@ export function SettingsLinkEnvironmentRouteScreen({
       : linkFailureMessage(squashAtomCommandFailure(result), m);
   };
 
-  const selectedAccess = LINK_ACCESS_CHOICES.find((choice) => choice.access === draft.access);
   return (
     <SettingsScreen
       title={gt`Link an environment`}
+      subtitle={sourceLabel ? gt`From ${{ source: sourceLabel }}` : undefined}
       confirm={{
         label: gt({ context: "verb, links an environment" })`Link`,
         disabled: !ready,
@@ -170,6 +171,7 @@ export function SettingsLinkEnvironmentRouteScreen({
         contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, 18) + 18 }}
       >
         <SettingsSection
+          title={machines.length === 0 ? gt`Address` : undefined}
           separated
           problem={error ?? undefined}
           footer={
@@ -179,47 +181,52 @@ export function SettingsLinkEnvironmentRouteScreen({
                 ? gt`Other machines can't reach ${{ label: machine.label }} at its saved address. Enter another.`
                 : needsAddress && draft.address.trim() !== ""
                   ? gt`The code is sent to ${{ destination: linkDestination(draft.address) }}. Check that it's your machine.`
-                  : gt`Agents on ${{ environment: sourceLabel }} can then work with threads there.`
+                  : gt`Agents on ${{ environment: sourceLabel }} will be able to work with threads on the other machine.`
           }
         >
-          <SettingsSelectRow
-            label={gt`Machine`}
-            value={
-              machine?.label ??
-              (selected === ANOTHER_ADDRESS ? gt`Another address…` : gt`Choose a machine`)
-            }
-            valueIcon={
-              machine === null ? undefined : (
-                <EnvironmentMachineSymbol
-                  kind={machine.machine}
-                  size={18}
-                  tintColorClassName="accent-foreground-muted"
-                />
-              )
-            }
-            actions={
-              busy || machines.length === 0
-                ? []
-                : [
-                    ...machines.map((candidate) => ({
-                      id: candidate.environmentId,
-                      title: candidate.label,
-                      subtitle: linkableMachineStatus(candidate, m) ?? undefined,
-                      image: ENVIRONMENT_MACHINE_SYMBOLS[candidate.machine],
-                      state: candidate.environmentId === selected ? ("on" as const) : undefined,
-                    })),
-                    {
-                      id: ANOTHER_ADDRESS,
-                      title: gt`Another address…`,
-                      state: selected === ANOTHER_ADDRESS ? ("on" as const) : undefined,
-                    },
-                  ]
-            }
-            onSelect={(choice) => update({ choice })}
-          />
+          {machines.length > 0 ? (
+            <SettingsSelectRow
+              icon={machine === null ? "desktopcomputer" : undefined}
+              label={gt`Machine`}
+              value={
+                machine?.label ??
+                (selected === ANOTHER_ADDRESS ? gt`Another address…` : gt`Choose a machine`)
+              }
+              valueIcon={
+                machine === null ? undefined : (
+                  <EnvironmentMachineSymbol
+                    kind={machine.machine}
+                    size={18}
+                    tintColorClassName="accent-foreground-muted"
+                  />
+                )
+              }
+              actions={
+                busy
+                  ? []
+                  : [
+                      ...machines.map((candidate) => ({
+                        id: candidate.environmentId,
+                        title: candidate.label,
+                        subtitle: linkableMachineStatus(candidate, m) ?? undefined,
+                        image: ENVIRONMENT_MACHINE_SYMBOLS[candidate.machine],
+                        state: candidate.environmentId === selected ? ("on" as const) : undefined,
+                      })),
+                      {
+                        id: ANOTHER_ADDRESS,
+                        title: gt`Another address…`,
+                        state: selected === ANOTHER_ADDRESS ? ("on" as const) : undefined,
+                      },
+                    ]
+              }
+              onSelect={(choice) => update({ choice })}
+            />
+          ) : null}
           {needsAddress ? (
             <ListInputRow
-              label={gt`Address`}
+              {...(machines.length === 0
+                ? { accessibilityLabel: gt`Address` }
+                : { label: gt`Address` })}
               keyboard="url"
               value={draft.address}
               onChangeText={(address) => update({ address, choice: selected })}
@@ -249,6 +256,7 @@ export function SettingsLinkEnvironmentRouteScreen({
           </SettingsSection>
         ) : (
           <SettingsSection
+            title={gt`Pairing code`}
             footer={
               machine === null
                 ? gt`Create a pairing link there: Settings → Sharing & access.`
@@ -256,7 +264,7 @@ export function SettingsLinkEnvironmentRouteScreen({
             }
           >
             <ListInputRow
-              label={gt`Pairing code`}
+              accessibilityLabel={gt`Pairing code`}
               keyboard="verbatim"
               value={pairingCode}
               onChangeText={(code) => {
@@ -268,27 +276,17 @@ export function SettingsLinkEnvironmentRouteScreen({
             />
           </SettingsSection>
         )}
-        <SettingsSection
-          footer={selectedAccess === undefined ? undefined : m(selectedAccess.description)}
-        >
-          <SettingsSelectRow
-            label={gt({ context: "access level" })`Access`}
-            value={linkAccessLabel(draft.access, m)}
-            actions={
-              busy
-                ? []
-                : LINK_ACCESS_CHOICES.map((choice) => ({
-                    id: choice.access,
-                    title: m(choice.label),
-                    subtitle: m(choice.description),
-                    state: choice.access === draft.access ? ("on" as const) : undefined,
-                  }))
-            }
-            onSelect={(id) => {
-              const choice = LINK_ACCESS_CHOICES.find(({ access }) => access === id);
-              if (choice) update({ access: choice.access });
-            }}
-          />
+        <SettingsSection title={gt({ context: "access level" })`Access`} separated>
+          {LINK_ACCESS_CHOICES.map((choice) => (
+            <ListChoiceRow
+              key={choice.access}
+              label={m(choice.label)}
+              description={m(choice.description)}
+              selected={choice.access === draft.access}
+              disabled={busy}
+              onPress={() => update({ access: choice.access })}
+            />
+          ))}
         </SettingsSection>
       </ScreenScrollView>
     </SettingsScreen>
