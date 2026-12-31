@@ -3461,7 +3461,7 @@ function OpenCommandPaletteDialog(props: {
       canSortSearch &&
       !composing &&
       isPrimaryModifierPressed(event) &&
-      event.altKey &&
+      !event.altKey &&
       !event.shiftKey &&
       event.code === "KeyS"
     ) {
@@ -3992,7 +3992,7 @@ function OpenCommandPaletteDialog(props: {
       onMouseDown={(event) => event.preventDefault()}
       onClick={toggleSort}
     >
-      <CommandShortcut>{useMetaForMod ? "⌘⌥S" : "Ctrl+Alt+S"}</CommandShortcut>
+      <CommandShortcut>{useMetaForMod ? "⌘S" : "Ctrl+S"}</CommandShortcut>
       {messages(threadSearchSortLabel(searchSort.newestFirst))}
     </CommandFooterAction>
   ) : searchShortcut ? (

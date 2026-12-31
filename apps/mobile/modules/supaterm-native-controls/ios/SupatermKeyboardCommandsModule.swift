@@ -46,7 +46,7 @@ public final class SupatermKeyboardCommandsView: ExpoView {
       enabledCommand("threadPicker", input: "p", modifiers: .command, action: #selector(openThreadPicker), title: "Search Threads"),
       enabledCommand("toggleThreadPin", input: "p", modifiers: [.command, .alternate], action: #selector(toggleThreadPin), title: "Pin or Unpin Thread"),
       enabledCommand("files", input: "p", modifiers: [.command, .shift], action: #selector(openFiles), title: "Open Files"),
-      enabledCommand("toggleSearchSort", input: "s", modifiers: [.command, .alternate], action: #selector(toggleSearchSort), title: "Toggle Search Order"),
+      enabledCommand("toggleSearchSort", input: "s", modifiers: .command, action: #selector(toggleSearchSort), title: "Toggle Search Order"),
       enabledCommand("paletteNext", input: UIKeyCommand.inputDownArrow, modifiers: [], action: #selector(paletteNext), title: "Next Result"),
       enabledCommand("palettePrevious", input: UIKeyCommand.inputUpArrow, modifiers: [], action: #selector(palettePrevious), title: "Previous Result"),
       enabledCommand("paletteDismiss", input: UIKeyCommand.inputEscape, modifiers: [], action: #selector(paletteDismiss), title: "Close Command Palette"),

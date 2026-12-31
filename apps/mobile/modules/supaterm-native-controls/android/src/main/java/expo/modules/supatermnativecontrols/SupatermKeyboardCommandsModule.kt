@@ -100,6 +100,7 @@ class SupatermKeyboardCommandsView(
       event.isAltPressed -> controlAltCommand(key)
       event.isShiftPressed -> controlShiftCommand(key)
       key == KeyEvent.KEYCODE_K -> "commandPalette"
+      key == KeyEvent.KEYCODE_S -> "toggleSearchSort"
       key == KeyEvent.KEYCODE_P -> "threadPicker"
       key in KeyEvent.KEYCODE_1..KeyEvent.KEYCODE_9 -> "thread.jump.${key - KeyEvent.KEYCODE_1 + 1}"
       else -> null
@@ -108,7 +109,6 @@ class SupatermKeyboardCommandsView(
 
   private fun controlAltCommand(key: Int): String? =
     when (key) {
-      KeyEvent.KEYCODE_S -> "toggleSearchSort"
       KeyEvent.KEYCODE_O -> "arrangeThreads"
       KeyEvent.KEYCODE_P -> "toggleThreadPin"
       KeyEvent.KEYCODE_F -> "forkThread"
