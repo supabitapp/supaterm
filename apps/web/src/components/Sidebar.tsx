@@ -175,6 +175,7 @@ import { useCopyToClipboard } from "../hooks/useCopyToClipboard";
 import { useLocalStorage } from "../hooks/useLocalStorage";
 import { useMediaQuery } from "../hooks/useMediaQuery";
 import {
+  useClientHostEnvironmentId,
   useConnectedEnvironmentIds,
   useEnvironmentIdentities,
   useEnvironmentMachines,
@@ -1248,6 +1249,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     openCommandPalette({ open: "add-project" });
   };
   const primaryEnvironmentId = usePrimaryEnvironmentId();
+  const clientHostEnvironmentId = useClientHostEnvironmentId();
   const clearSelection = useThreadSelectionStore((s) => s.clearSelection);
   const toggleThreadSelection = useThreadSelectionStore((s) => s.toggleThread);
   const rangeSelectTo = useThreadSelectionStore((s) => s.rangeSelectTo);
@@ -3903,6 +3905,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                         readOpensPullRequestsInRightPanel={readOpensPullRequestsInRightPanel}
                         jumpLabel={showJumpHints ? (jumpLabelByKey.get(threadKey) ?? null) : null}
                         currentEnvironmentId={primaryEnvironmentId}
+                        isRemoteHost={thread.environmentId !== clientHostEnvironmentId}
                         environmentLabel={environmentLabelById.get(thread.environmentId) ?? null}
                         environmentMachine={
                           environmentMachineById.get(thread.environmentId) ?? "server"
