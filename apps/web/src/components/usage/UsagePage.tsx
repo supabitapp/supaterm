@@ -406,7 +406,7 @@ export function UsagePage() {
           {windowLabel}
         </span>
       )}
-      <div className="ms-auto flex shrink-0 items-center gap-1 @4xl/usage-header:gap-2">
+      <div className="ms-auto flex max-w-full shrink-0 items-center gap-1 @4xl/usage-header:gap-2">
         {showingLimits ? (
           providerSettings
         ) : (

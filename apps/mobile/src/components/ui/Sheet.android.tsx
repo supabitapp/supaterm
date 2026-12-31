@@ -24,7 +24,7 @@ export function Sheet(props: SheetProps) {
   return (
     <FormSheet
       isOpen={isOpen}
-      detents={props.fullHeight ? [0.9] : [0.5, 0.9]}
+      detents={props.fullHeight ? [0.9] : [props.initialDetent ?? 0.5, 0.9]}
       prefersGrabberVisible={false}
       // Back and a swipe leave the pushed page first.
       preventNativeDismiss={

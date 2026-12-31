@@ -69,7 +69,7 @@ function DateRangeSheet({ period, onApply, onClose }: PickerProps & { onClose: (
   return (
     <Sheet
       title={gt`Date range`}
-      fullHeight
+      initialDetent={0.75}
       open={!closing}
       onClose={onClose}
       confirm={{
@@ -98,7 +98,7 @@ function DateRangeSheet({ period, onApply, onClose }: PickerProps & { onClose: (
           />
           <AppText
             accessibilityLiveRegion="polite"
-            className="text-center text-base font-supaterm-medium text-foreground"
+            className="text-center text-base font-supaterm-medium tabular-nums text-foreground"
           >
             {usageDateLabel(draft, locale, m)}
           </AppText>
@@ -127,7 +127,11 @@ function DateRangeSheet({ period, onApply, onClose }: PickerProps & { onClose: (
               button_next: navigationTarget,
               month_selector: navigationTarget,
               year_selector: navigationTarget,
-              day_label: foreground,
+              day_label: { ...foreground, fontSize: 16, fontVariant: ["tabular-nums"] },
+              weekday_label: {
+                ...defaults.weekday_label,
+                color: colors["--color-foreground-muted"],
+              },
               month_selector_label: { ...defaults.month_selector_label, ...foreground },
               year_selector_label: { ...defaults.year_selector_label, ...foreground },
               range_fill: { backgroundColor: colors["--color-secondary"] },
