@@ -36,6 +36,13 @@ function modelMatchesCatalogQuery(input: {
   ].some((value) => value.toLocaleLowerCase().normalize("NFC").includes(query));
 }
 
+export function hasAvailableSubProvider(group: ProviderGroup, model: ModelOption) {
+  return !group.subProviders?.some(
+    (subProvider) =>
+      subProvider.name === model.subtitle && subProvider.unavailableReason !== undefined,
+  );
+}
+
 export function favoriteCatalogModels(
   providerGroups: ReadonlyArray<ProviderGroup>,
   favoriteKeys: ReadonlySet<string>,
@@ -45,12 +52,7 @@ export function favoriteCatalogModels(
   }
   return providerGroups.flatMap((group) =>
     group.models.filter(
-      (model) =>
-        favoriteKeys.has(model.key) &&
-        !group.subProviders?.some(
-          (subProvider) =>
-            subProvider.name === model.subtitle && subProvider.unavailableReason !== undefined,
-        ),
+      (model) => favoriteKeys.has(model.key) && hasAvailableSubProvider(group, model),
     ),
   );
 }
