@@ -12,6 +12,7 @@ import {
   classifyProviderEnvironmentAccess,
   describeProviderInstance,
   providerEnvironmentUnavailableText,
+  providerInstanceRemovalKind,
   providerInstanceRemovalPrompt,
   readCodexSetupMode,
   resolveRemoteOperateAccess,
@@ -334,20 +335,22 @@ function ProviderDetail(props: {
       },
     });
   };
+  const removalKind = providerInstanceRemovalKind(row);
   const confirmRemoval = () => {
     const { question, consequence } = providerInstanceRemovalPrompt(row, m);
     void Dialog.confirm({
       title: question,
       message: consequence,
-      confirmText: row.isDefault
-        ? gt({ context: "verb, restore the default settings" })`Reset`
-        : gt`Remove`,
+      confirmText:
+        removalKind === "reset"
+          ? gt({ context: "verb, restore the default settings" })`Reset`
+          : gt`Remove`,
       destructive: true,
       onConfirm: () => {
         void remove().then((removed) => {
           if (!removed) return;
           setDraft(clearedProviderDraft);
-          if (!row.isDefault && navigation.isFocused()) {
+          if (removalKind === "remove" && navigation.isFocused()) {
             leavingRef.current = true;
             leaveSettingsPage(navigation, workspaceHasColumns(), "SettingsProviderAccounts");
           }
@@ -560,12 +563,12 @@ function ProviderDetail(props: {
             onPick={pickColor}
           />
         </SettingsSection>
-        {row.isDefault && row.explicitInstance === undefined ? null : (
+        {removalKind === null ? null : (
           <SettingsSection footer={description.removalDenial}>
             <ListActionRow
-              icon={row.isDefault ? "arrow.uturn.backward" : "trash"}
+              icon={removalKind === "reset" ? "arrow.uturn.backward" : "trash"}
               tone="danger"
-              label={row.isDefault ? gt`Reset to defaults` : gt`Remove provider`}
+              label={removalKind === "reset" ? gt`Reset to defaults` : gt`Remove provider`}
               disabled={disabled || description.removalDenial !== undefined}
               onPress={confirmRemoval}
             />

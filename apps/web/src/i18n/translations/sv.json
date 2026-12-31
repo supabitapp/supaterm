@@ -7602,7 +7602,6 @@
   "d6cd96276e3373fc": "Dess sparade inställningar, inklusive ett eventuellt anpassat kommando, tas bort.",
   "2d27e987622232bd": ["Ta bort leverantören ", ["provider"], "?"],
   "589d377cc1945adc": ["Återställa leverantören ", ["provider"], " till standardvärdena?"],
-  "5331d5657b1f0a31": "Dess sparade inställningar, inklusive ett eventuellt anpassat kommando, tas bort. Den stängs också av.",
   "434e8eab2cae6cc0": ["Det går inte att starta ", ["command"]],
   "19f8f13ec6f2eb91": ["Installera ", ["provider"], " eller ange den fullständiga sökvägen."],
   "6fb46dcb3fdcdc6b": ["Ändra kommandot eller rensa det för att använda ", ["command"], "."],
@@ -9678,7 +9677,6 @@
   "f5b66c481aa3e4df": "Redigera",
   "086f5a6d6476d383": ["Ta bort ", { "i": 1, "v": "v" }, "?"],
   "0d5b3b39f92c04e4": "Ta bort leverantör",
-  "1730d6b8786f9dd9": "Återställ till standard",
   "8e69856c7c280228": "Reglaget gäller det här projektet. Allt nedanför gäller hela miljön.",
   "b55c4d86905fe4d2": "Logga in för att fortsätta",
   "7702fc857b2ebb7c": ["Inget läser från ", { "i": 1, "v": "v" }, ". Själva hemligheterna påverkas inte."],
@@ -12054,5 +12052,10 @@
   "d75acd90f16377c3": ["Checka ut i ", ["project"]],
   "5211108f81659cde": ["Denna ", ["term", "select", { "cr": "ändringsbegäran", "mr": "merge request", "other": "pull request" }], " kommer från ", ["repository"]],
   "83e7fe6401f0176f": "Länk",
-  "8952c7b5414527c2": "Lägg till i meddelandet"
+  "8952c7b5414527c2": "Lägg till i meddelandet",
+  "7471dec1deaa688e": "Ta bort leverantör",
+  "90078c14e75a9abf": "Återställ till standard",
+  "91b03ada2938b1ce": "Rensar dess sparade inställningar och tar bort den från listan.",
+  "2ab6a4e462b25390": "Rensar dess sparade inställningar. Leverantören finns kvar i listan.",
+  "f96e428a9455fea1": "Återställ"
 }

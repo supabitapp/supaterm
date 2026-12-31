@@ -7335,7 +7335,6 @@
   "d6cd96276e3373fc": "Its saved settings, including any custom command, will be removed.",
   "2d27e987622232bd": ["Remove the ", ["provider"], " provider?"],
   "589d377cc1945adc": ["Reset the ", ["provider"], " provider to its defaults?"],
-  "5331d5657b1f0a31": "Its saved settings, including any custom command, will be removed. It will also be turned off.",
   "434e8eab2cae6cc0": ["Can't start ", ["command"]],
   "19f8f13ec6f2eb91": ["Install ", ["provider"], ", or enter the full path to it."],
   "6fb46dcb3fdcdc6b": ["Change the command, or clear it to use ", ["command"], "."],
@@ -9399,7 +9398,6 @@
   "f5b66c481aa3e4df": "Edit",
   "086f5a6d6476d383": ["Remove ", { "i": 1, "v": "v" }, "?"],
   "0d5b3b39f92c04e4": "Remove provider",
-  "1730d6b8786f9dd9": "Reset to defaults",
   "8e69856c7c280228": "Turning it on or off applies to this project. Everything below applies to the whole environment.",
   "b55c4d86905fe4d2": "Sign in to continue",
   "7702fc857b2ebb7c": ["Nothing reads from ", { "i": 1, "v": "v" }, ". The secrets themselves are untouched."],
@@ -11775,5 +11773,10 @@
   "d75acd90f16377c3": ["Check out in ", ["project"]],
   "5211108f81659cde": ["This ", ["term", "select", { "cr": "change request", "mr": "merge request", "other": "pull request" }], " is from ", ["repository"]],
   "83e7fe6401f0176f": "Link",
-  "8952c7b5414527c2": "Add to message"
+  "8952c7b5414527c2": "Add to message",
+  "7471dec1deaa688e": "Remove provider",
+  "90078c14e75a9abf": "Reset to defaults",
+  "91b03ada2938b1ce": "Clears its saved settings and takes it off this list.",
+  "2ab6a4e462b25390": "Clears its saved settings. The provider stays in this list.",
+  "f96e428a9455fea1": "Reset"
 }

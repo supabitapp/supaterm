@@ -7824,7 +7824,6 @@
   "d6cd96276e3373fc": "As configurações salvas dele, incluindo qualquer comando personalizado, serão removidas.",
   "2d27e987622232bd": ["Remover o provedor ", ["provider"], "?"],
   "589d377cc1945adc": ["Redefinir o provedor ", ["provider"], " para os padrões?"],
-  "5331d5657b1f0a31": "As configurações salvas dele, incluindo qualquer comando personalizado, serão removidas. Ele também será desativado.",
   "434e8eab2cae6cc0": ["Não foi possível iniciar ", ["command"]],
   "19f8f13ec6f2eb91": ["Instale o ", ["provider"], " ou informe o caminho completo."],
   "6fb46dcb3fdcdc6b": ["Altere o comando ou limpe-o para usar ", ["command"], "."],
@@ -9900,7 +9899,6 @@
   "f5b66c481aa3e4df": "Editar",
   "086f5a6d6476d383": ["Remover ", { "i": 1, "v": "v" }, "?"],
   "0d5b3b39f92c04e4": "Remover provedor",
-  "1730d6b8786f9dd9": "Redefinir para o padrão",
   "8e69856c7c280228": "O interruptor vale para este projeto. Tudo abaixo vale para o ambiente inteiro.",
   "b55c4d86905fe4d2": "Entre para continuar",
   "7702fc857b2ebb7c": ["Nada lê de ", { "i": 1, "v": "v" }, ". Os segredos em si não são afetados."],
@@ -12276,5 +12274,10 @@
   "d75acd90f16377c3": ["Fazer checkout em ", ["project"]],
   "5211108f81659cde": [["term", "select", { "cr": "Esta solicitação de alteração", "mr": "Este merge request", "other": "Este pull request" }], " é de ", ["repository"]],
   "83e7fe6401f0176f": "Link",
-  "8952c7b5414527c2": "Adicionar à mensagem"
+  "8952c7b5414527c2": "Adicionar à mensagem",
+  "7471dec1deaa688e": "Remover provedor",
+  "90078c14e75a9abf": "Redefinir para o padrão",
+  "91b03ada2938b1ce": "Apaga as configurações salvas dele e o tira desta lista.",
+  "2ab6a4e462b25390": "Apaga as configurações salvas dele. O provedor continua nesta lista.",
+  "f96e428a9455fea1": "Redefinir"
 }

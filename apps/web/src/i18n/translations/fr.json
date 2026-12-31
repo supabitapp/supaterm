@@ -7876,7 +7876,6 @@
   "d6cd96276e3373fc": "Ses paramètres enregistrés, y compris une éventuelle commande personnalisée, seront supprimés.",
   "2d27e987622232bd": ["Supprimer le fournisseur ", ["provider"], " ?"],
   "589d377cc1945adc": ["Réinitialiser le fournisseur ", ["provider"], " à ses valeurs par défaut ?"],
-  "5331d5657b1f0a31": "Ses paramètres enregistrés, y compris une éventuelle commande personnalisée, seront supprimés. Il sera aussi désactivé.",
   "434e8eab2cae6cc0": ["Impossible de démarrer ", ["command"]],
   "19f8f13ec6f2eb91": ["Installez ", ["provider"], " ou saisissez son chemin complet."],
   "6fb46dcb3fdcdc6b": ["Modifiez la commande ou effacez-la pour utiliser ", ["command"], "."],
@@ -9964,7 +9963,6 @@
   "f5b66c481aa3e4df": "Modifier",
   "086f5a6d6476d383": ["Supprimer ", { "i": 1, "v": "v" }, " ?"],
   "0d5b3b39f92c04e4": "Supprimer le fournisseur",
-  "1730d6b8786f9dd9": "Rétablir les valeurs par défaut",
   "8e69856c7c280228": "L’interrupteur s’applique à ce projet. Tout ce qui suit s’applique à l’ensemble de l’environnement.",
   "b55c4d86905fe4d2": "Connectez-vous pour continuer",
   "7702fc857b2ebb7c": ["Rien ne lit depuis ", { "i": 1, "v": "v" }, ". Les secrets eux-mêmes ne sont pas touchés."],
@@ -12340,5 +12338,10 @@
   "d75acd90f16377c3": ["Extraire dans ", ["project"]],
   "5211108f81659cde": ["Cette ", ["term", "select", { "cr": "demande de modification", "mr": "merge request", "other": "pull request" }], " vient de ", ["repository"]],
   "83e7fe6401f0176f": "Lien",
-  "8952c7b5414527c2": "Ajouter au message"
+  "8952c7b5414527c2": "Ajouter au message",
+  "7471dec1deaa688e": "Supprimer le fournisseur",
+  "90078c14e75a9abf": "Rétablir les valeurs par défaut",
+  "91b03ada2938b1ce": "Efface ses paramètres enregistrés et le retire de cette liste.",
+  "2ab6a4e462b25390": "Efface ses paramètres enregistrés. Le fournisseur reste dans cette liste.",
+  "f96e428a9455fea1": "Réinitialiser"
 }

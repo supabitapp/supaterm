@@ -449,8 +449,7 @@ describe("EnvironmentProviderSettings instance removal", () => {
     };
     await using _screen = await render(panel({ openInstanceId: instanceId }));
 
-    await userEvent.click(page.getByRole("button", { name: "More actions for Antigravity" }));
-    await expect.element(page.getByRole("menuitem", { name: "Remove provider" })).toBeVisible();
+    await expect.element(page.getByRole("button", { name: "Remove", exact: true })).toBeVisible();
   });
 
   it("deletes a custom instance only once the user confirms", async () => {
@@ -462,10 +461,7 @@ describe("EnvironmentProviderSettings instance removal", () => {
       },
     };
     await using _screen = await render(panel({ openInstanceId: customId }));
-    const remove = async () => {
-      await userEvent.click(page.getByRole("button", { name: "More actions for Codex" }));
-      await userEvent.click(page.getByRole("menuitem", { name: "Remove provider" }));
-    };
+    const remove = () => userEvent.click(page.getByRole("button", { name: "Remove", exact: true }));
     await remove();
 
     expect(state.mutateProviderInstance).not.toHaveBeenCalled();

@@ -1291,7 +1291,7 @@ html[data-mobile-composer-route-transition="true"]::view-transition-new(supaterm
 /* Sections in the provider detail pane sit flat in its card instead of nesting cards inside
    it. Headings and row dividers still separate them. */
 [data-provider-detail] [data-slot="settings-group"] {
-  border-color: transparent;
+  border-width: 0;
   background: transparent;
   box-shadow: none;
 }

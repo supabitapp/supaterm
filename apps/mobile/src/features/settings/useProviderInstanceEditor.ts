@@ -10,6 +10,7 @@ import {
   buildProviderInstanceOverridePatch,
   canWriteProviderOverride,
   deriveProviderInstanceRows,
+  providerInstanceRemovalKind,
   planProviderInstanceUpdate,
   providerInstanceFailureText,
   removedInstanceManagedAgent,
@@ -149,7 +150,9 @@ export function useProviderInstanceEditor(
         const error = providerInstanceFailureText(result, m);
         if (error !== null) {
           Dialog.alert(
-            row.isDefault ? gt`Could not reset provider` : gt`Could not remove provider`,
+            providerInstanceRemovalKind(row) === "reset"
+              ? gt`Could not reset provider`
+              : gt`Could not remove provider`,
             error,
           );
         }

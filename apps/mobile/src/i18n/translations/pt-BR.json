@@ -2553,7 +2553,6 @@
   "5887433c45d03e78": "Thread copiada",
   "589c51f650ba0b4d": [["count", "plural", { "one": ["Não foi possível fixar ", ["count"], " thread"], "other": ["Não foi possível fixar ", ["count"], " threads"] }]],
   "589d377cc1945adc": ["Redefinir o provedor ", ["provider"], " para os padrões?"],
-  "5331d5657b1f0a31": "As configurações salvas dele, incluindo qualquer comando personalizado, serão removidas. Ele também será desativado.",
   "434e8eab2cae6cc0": ["Não foi possível iniciar ", ["command"]],
   "19f8f13ec6f2eb91": ["Instale o ", ["provider"], " ou informe o caminho completo."],
   "6fb46dcb3fdcdc6b": ["Altere o comando ou limpe-o para usar ", ["command"], "."],

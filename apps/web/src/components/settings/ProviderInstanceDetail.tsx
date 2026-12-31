@@ -58,7 +58,7 @@ import { Alert, AlertAction, AlertDescription, AlertTitle } from "../ui/alert";
 import { Badge } from "../ui/badge";
 import { Button } from "../ui/button";
 import { DraftInput } from "../ui/draft-input";
-import { Menu, MenuItem, MenuPopup, MenuSeparator, MenuTrigger } from "../ui/menu";
+import { Menu, MenuItem, MenuPopup, MenuTrigger } from "../ui/menu";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { Switch } from "../ui/switch";
 import { stackedThreadToast, toastManager } from "../ui/toast";
@@ -91,6 +91,7 @@ import type { ProviderMenuAction } from "./ProviderSetupSection";
 import { RedactedSensitiveText } from "./RedactedSensitiveText";
 import { SaveMark, useSaveFeedback } from "./SaveFeedback";
 import type { SecretSource } from "./SecretSourceInput";
+import { SettingsGroup } from "./SettingsGroup";
 import { SettingsRow, SettingsSection } from "./settingsLayout";
 
 const NO_PROJECTS: ReadonlyArray<{
@@ -346,45 +347,45 @@ export function ProviderInstanceDetail({
   };
 
   return (
-    <>
-      <header className="flex items-center gap-3 px-3 sm:px-4">
-        <ProviderTitleIcon instance={instance} />
-        <div className="min-w-0 flex-1">
-          <div className="flex min-w-0 items-center gap-2">
-            <h2 dir="auto" className="truncate text-base font-semibold text-foreground">
-              {name}
-            </h2>
-            {driverOption?.badgeLabel ? (
-              <Badge variant="warning" size="sm" className="shrink-0">
-                {driverOption.badgeLabel}
-              </Badge>
-            ) : null}
+    <SettingsGroup>
+      <div className="flex flex-col gap-4 py-4">
+        <header className="flex items-center gap-3 px-3 sm:px-4">
+          <ProviderTitleIcon instance={instance} />
+          <div className="min-w-0 flex-1">
+            <div className="flex min-w-0 items-center gap-2">
+              <h2 dir="auto" className="truncate text-base font-semibold text-foreground">
+                {name}
+              </h2>
+              {driverOption?.badgeLabel ? (
+                <Badge variant="warning" size="sm" className="shrink-0">
+                  {driverOption.badgeLabel}
+                </Badge>
+              ) : null}
+            </div>
+            <div aria-live="polite" className="text-xs text-muted-foreground">
+              <span>{progress ?? summary.headline}</span>
+              {!accountRows && email && enabled && provider?.auth.status === "authenticated" ? (
+                <>
+                  <span aria-hidden> · </span>
+                  <RedactedSensitiveText
+                    value={email}
+                    ariaLabel={gt`Toggle account email visibility`}
+                    revealTooltip={gt`Click to reveal email`}
+                    hideTooltip={gt`Click to hide email`}
+                    className="inline-block max-w-full truncate align-bottom"
+                  />
+                </>
+              ) : null}
+              {versionLabel ? (
+                <>
+                  <span aria-hidden> · </span>
+                  <span className="tabular-nums">{versionLabel}</span>
+                </>
+              ) : null}
+            </div>
           </div>
-          <div aria-live="polite" className="text-xs text-muted-foreground">
-            <span>{progress ?? summary.headline}</span>
-            {!accountRows && email && enabled && provider?.auth.status === "authenticated" ? (
-              <>
-                <span aria-hidden> · </span>
-                <RedactedSensitiveText
-                  value={email}
-                  ariaLabel={gt`Toggle account email visibility`}
-                  revealTooltip={gt`Click to reveal email`}
-                  hideTooltip={gt`Click to hide email`}
-                  className="inline-block max-w-full truncate align-bottom"
-                />
-              </>
-            ) : null}
-            {versionLabel ? (
-              <>
-                <span aria-hidden> · </span>
-                <span className="tabular-nums">{versionLabel}</span>
-              </>
-            ) : null}
-          </div>
-        </div>
-        <div className="flex shrink-0 items-center gap-2">
-          {!readOnly && (onRemove || programActions.length > 0) ? (
-            <ManagedControl reason={programActions.length > 0 ? undefined : removalDenial}>
+          <div className="flex shrink-0 items-center gap-2">
+            {!readOnly && programActions.length > 0 ? (
               <Menu>
                 <SharedTooltipTrigger
                   render={
@@ -413,191 +414,177 @@ export function ProviderInstanceDetail({
                       {label}
                     </MenuItem>
                   ))}
-                  {programActions.length > 0 && onRemove ? <MenuSeparator /> : null}
-                  {onRemove ? (
-                    <MenuItem
-                      variant="destructive"
-                      disabled={removalDenial !== undefined}
-                      onClick={onRemove.run}
-                    >
-                      {onRemove.kind === "remove" ? (
-                        <T>Remove provider</T>
-                      ) : (
-                        <T>Reset to defaults</T>
-                      )}
-                    </MenuItem>
-                  ) : null}
                 </MenuPopup>
               </Menu>
-            </ManagedControl>
+            ) : null}
+            <ProviderEnableControl
+              environmentId={environmentId}
+              instance={instance}
+              projectOverride={projectOverride}
+              readOnly={readOnly}
+              onUpdate={onUpdate}
+            />
+          </div>
+        </header>
+
+        <div className="space-y-3 px-3 empty:hidden sm:px-4">
+          {projectOverride ? (
+            <p className="text-xs text-muted-foreground">
+              <T>
+                Turning it on or off applies to this project. Everything below applies to the whole
+                environment.
+              </T>
+            </p>
           ) : null}
-          <ProviderEnableControl
-            environmentId={environmentId}
-            instance={instance}
-            projectOverride={projectOverride}
-            readOnly={readOnly}
-            onUpdate={onUpdate}
-          />
-        </div>
-      </header>
+          {codexCliSwitch.notice}
 
-      <div className="space-y-3 px-3 empty:hidden sm:px-4">
-        {projectOverride ? (
-          <p className="text-xs text-muted-foreground">
-            <T>
-              Turning it on or off applies to this project. Everything below applies to the whole
-              environment.
-            </T>
-          </p>
-        ) : null}
-        {codexCliSwitch.notice}
+          {projectOverride && accountRows && !resolveProviderInstanceEnabled(instance) ? (
+            <Alert variant="info" role="note">
+              <InfoIcon />
+              <AlertDescription>
+                {gt`${{ provider: name }} is off for this environment. Turn it on there to install it or sign in.`}
+              </AlertDescription>
+              <AlertAction>
+                <ManagedControl reason={enableDenial}>
+                  <Button
+                    size="xs"
+                    variant="outline"
+                    disabled={readOnly}
+                    onClick={() => void onUpdate(withProviderEnabled(instance, true))}
+                  >
+                    {gt({ context: "verb, enables a provider" })`Turn on`}
+                  </Button>
+                </ManagedControl>
+              </AlertAction>
+            </Alert>
+          ) : null}
 
-        {projectOverride && accountRows && !resolveProviderInstanceEnabled(instance) ? (
-          <Alert variant="info" role="note">
-            <InfoIcon />
-            <AlertDescription>
-              {gt`${{ provider: name }} is off for this environment. Turn it on there to install it or sign in.`}
-            </AlertDescription>
-            <AlertAction>
-              <ManagedControl reason={enableDenial}>
+          {urlAuthAction && onAcceptUrlAuth ? (
+            <Alert variant="warning">
+              <KeyIcon />
+              <AlertTitle>
+                <T>Sign in to continue</T>
+              </AlertTitle>
+              <AlertDescription>
+                <p>
+                  <InlineCodeText>{urlAuthAction.message}</InlineCodeText>
+                </p>
+                <code dir="ltr" className="font-mono text-xs break-all">
+                  {urlAuthAction.url}
+                </code>
+              </AlertDescription>
+              <AlertAction>
                 <Button
+                  render={
+                    <a
+                      href={urlAuthAction.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      onClick={() => onAcceptUrlAuth(urlAuthAction)}
+                    />
+                  }
                   size="xs"
                   variant="outline"
-                  disabled={readOnly}
-                  onClick={() => void onUpdate(withProviderEnabled(instance, true))}
                 >
-                  {gt({ context: "verb, enables a provider" })`Turn on`}
+                  <ExternalLinkIcon />
+                  <T>Continue authentication</T>
                 </Button>
-              </ManagedControl>
-            </AlertAction>
-          </Alert>
-        ) : null}
+              </AlertAction>
+            </Alert>
+          ) : showsProblem ? (
+            <Alert variant={tone === "danger" ? "error" : "warning"} controlAlignment="first-line">
+              <TriangleAlertIcon />
+              <AlertTitle>
+                <span className="text-foreground [overflow-wrap:anywhere]">
+                  <InlineCodeText>{missing?.title ?? summary.headline}</InlineCodeText>
+                </span>
+              </AlertTitle>
+              {problemDetail ? (
+                <AlertDescription>
+                  <p className="text-muted-foreground [overflow-wrap:anywhere]">
+                    <InlineCodeText>{problemDetail}</InlineCodeText>
+                  </p>
+                  {missing?.installCommand ? (
+                    <ManualCommand command={missing.installCommand} name={name} installs />
+                  ) : null}
+                </AlertDescription>
+              ) : null}
+              {missing && !readOnly ? (
+                <AlertAction>
+                  <Button
+                    size="xs"
+                    variant="outline"
+                    onClick={() =>
+                      document.getElementById(`provider-instance-${instanceId}-binaryPath`)?.focus()
+                    }
+                  >
+                    <T>Edit command</T>
+                  </Button>
+                </AlertAction>
+              ) : null}
+            </Alert>
+          ) : null}
 
-        {urlAuthAction && onAcceptUrlAuth ? (
-          <Alert variant="warning">
-            <KeyIcon />
-            <AlertTitle>
-              <T>Sign in to continue</T>
-            </AlertTitle>
-            <AlertDescription>
-              <p>
-                <InlineCodeText>{urlAuthAction.message}</InlineCodeText>
-              </p>
-              <code dir="ltr" className="font-mono text-xs break-all">
-                {urlAuthAction.url}
-              </code>
-            </AlertDescription>
-            <AlertAction>
-              <Button
-                render={
-                  <a
-                    href={urlAuthAction.url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    onClick={() => onAcceptUrlAuth(urlAuthAction)}
-                  />
-                }
-                size="xs"
-                variant="outline"
-              >
-                <ExternalLinkIcon />
-                <T>Continue authentication</T>
-              </Button>
-            </AlertAction>
-          </Alert>
-        ) : showsProblem ? (
-          <Alert variant={tone === "danger" ? "error" : "warning"} controlAlignment="first-line">
-            <TriangleAlertIcon />
-            <AlertTitle>
-              <span className="text-foreground [overflow-wrap:anywhere]">
-                <InlineCodeText>{missing?.title ?? summary.headline}</InlineCodeText>
-              </span>
-            </AlertTitle>
-            {problemDetail ? (
+          {advisory ? (
+            <Alert variant={strongAdvisory ? "warning" : "info"} role="status">
+              {strongAdvisory ? (
+                <TriangleAlertIcon />
+              ) : advisory.checkFailed ? (
+                <InfoIcon />
+              ) : (
+                <CircleArrowUpIcon />
+              )}
+              <AlertTitle>{advisory.title}</AlertTitle>
               <AlertDescription>
-                <p className="text-muted-foreground [overflow-wrap:anywhere]">
-                  <InlineCodeText>{problemDetail}</InlineCodeText>
-                </p>
-                {missing?.installCommand ? (
-                  <ManualCommand command={missing.installCommand} name={name} installs />
+                {advisory.detail ? (
+                  <p className="[overflow-wrap:anywhere]">
+                    <InlineCodeText>{advisory.detail}</InlineCodeText>
+                  </p>
+                ) : null}
+                {isReinstall && summary.detail ? (
+                  <p className="text-xs [overflow-wrap:anywhere]">
+                    <InlineCodeText>{summary.detail}</InlineCodeText>
+                  </p>
+                ) : null}
+                {problem ? (
+                  <p className="text-warning [overflow-wrap:anywhere]">
+                    <InlineCodeText>{problem}</InlineCodeText>
+                  </p>
+                ) : null}
+                {/* Shown where Supaterm can't run it, or its own try did not work. */}
+                {advisory.updateCommand && (!canRunUpdate || problem) ? (
+                  <ManualCommand command={advisory.updateCommand} name={name} />
                 ) : null}
               </AlertDescription>
-            ) : null}
-            {missing && !readOnly ? (
-              <AlertAction>
-                <Button
-                  size="xs"
-                  variant="outline"
-                  onClick={() =>
-                    document.getElementById(`provider-instance-${instanceId}-binaryPath`)?.focus()
-                  }
-                >
-                  <T>Edit command</T>
-                </Button>
-              </AlertAction>
-            ) : null}
-          </Alert>
-        ) : null}
+              {canRunUpdate ? (
+                <AlertAction>
+                  <ProviderUpdateButton
+                    label={run.label}
+                    isUpdating={isUpdating}
+                    onRun={() => onRunUpdate(run.targetVersion)}
+                  />
+                </AlertAction>
+              ) : null}
+            </Alert>
+          ) : null}
 
-        {advisory ? (
-          <Alert variant={strongAdvisory ? "warning" : "info"} role="status">
-            {strongAdvisory ? (
-              <TriangleAlertIcon />
-            ) : advisory.checkFailed ? (
+          {restartNotice ? (
+            <Alert variant="info" role="status">
               <InfoIcon />
-            ) : (
-              <CircleArrowUpIcon />
-            )}
-            <AlertTitle>{advisory.title}</AlertTitle>
-            <AlertDescription>
-              {advisory.detail ? (
+              <AlertDescription>
                 <p className="[overflow-wrap:anywhere]">
-                  <InlineCodeText>{advisory.detail}</InlineCodeText>
+                  <InlineCodeText>{restartNotice}</InlineCodeText>
                 </p>
-              ) : null}
-              {isReinstall && summary.detail ? (
-                <p className="text-xs [overflow-wrap:anywhere]">
-                  <InlineCodeText>{summary.detail}</InlineCodeText>
-                </p>
-              ) : null}
-              {problem ? (
-                <p className="text-warning [overflow-wrap:anywhere]">
-                  <InlineCodeText>{problem}</InlineCodeText>
-                </p>
-              ) : null}
-              {/* Shown where Supaterm can't run it, or its own try did not work. */}
-              {advisory.updateCommand && (!canRunUpdate || problem) ? (
-                <ManualCommand command={advisory.updateCommand} name={name} />
-              ) : null}
-            </AlertDescription>
-            {canRunUpdate ? (
-              <AlertAction>
-                <ProviderUpdateButton
-                  label={run.label}
-                  isUpdating={isUpdating}
-                  onRun={() => onRunUpdate(run.targetVersion)}
-                />
-              </AlertAction>
-            ) : null}
-          </Alert>
-        ) : null}
-
-        {restartNotice ? (
-          <Alert variant="info" role="status">
-            <InfoIcon />
-            <AlertDescription>
-              <p className="[overflow-wrap:anywhere]">
-                <InlineCodeText>{restartNotice}</InlineCodeText>
-              </p>
-            </AlertDescription>
-          </Alert>
-        ) : null}
+              </AlertDescription>
+            </Alert>
+          ) : null}
+        </div>
       </div>
 
       <SettingsSection
         title={gt`Account`}
         hideTitle
-        className="has-[>[data-slot=settings-group]:empty]:hidden"
+        className="has-[>[data-slot=settings-group]:empty]:hidden [&>[data-slot=settings-group]>:empty:first-child+*]:border-t-0"
       >
         {accountRows}
         {codexCliSwitch.switchBack}
@@ -641,7 +628,26 @@ export function ProviderInstanceDetail({
         ) : null}
       </SettingsSection>
 
-      <SettingsSection title={gt`Launch settings`} {...inertWhenReadOnly}>
+      {driverOption !== undefined ? (
+        <ProviderModelsSection
+          canManageCustomModels={!readOnly}
+          canWritePreferences={canWriteSettings}
+          instanceId={instanceId}
+          driverKind={isProviderDriverKind(instance.driver) ? instance.driver : null}
+          models={providerModelsForDisplay(provider?.models, customModels)}
+          customModels={customModels}
+          hiddenModels={hiddenModels}
+          favoriteModels={favoriteModels}
+          modelOrder={modelOrder}
+          onChange={updateCustomModels}
+          onHiddenModelsChange={onHiddenModelsChange}
+          onFavoriteModelsChange={onFavoriteModelsChange}
+          onToggleFavorite={onToggleFavorite}
+          onModelOrderChange={onModelOrderChange}
+        />
+      ) : null}
+
+      <SettingsSection title={gt`Launch settings`} heading="pane" {...inertWhenReadOnly}>
         {managedRuntime ??
           (driverOption ? (
             <ProviderSettingsForm
@@ -701,7 +707,7 @@ export function ProviderInstanceDetail({
         </div>
       </SettingsSection>
 
-      <SettingsSection title={gt`Appearance`}>
+      <SettingsSection title={gt`Appearance`} heading="pane">
         <SettingsRow
           title={
             <>
@@ -753,24 +759,35 @@ export function ProviderInstanceDetail({
         />
       ) : null}
 
-      {driverOption !== undefined ? (
-        <ProviderModelsSection
-          canManageCustomModels={!readOnly}
-          canWritePreferences={canWriteSettings}
-          instanceId={instanceId}
-          driverKind={isProviderDriverKind(instance.driver) ? instance.driver : null}
-          models={providerModelsForDisplay(provider?.models, customModels)}
-          customModels={customModels}
-          hiddenModels={hiddenModels}
-          favoriteModels={favoriteModels}
-          modelOrder={modelOrder}
-          onChange={updateCustomModels}
-          onHiddenModelsChange={onHiddenModelsChange}
-          onFavoriteModelsChange={onFavoriteModelsChange}
-          onToggleFavorite={onToggleFavorite}
-          onModelOrderChange={onModelOrderChange}
-        />
+      {!readOnly && onRemove ? (
+        <SettingsSection
+          title={onRemove.kind === "remove" ? gt`Remove provider` : gt`Reset to defaults`}
+          hideTitle
+        >
+          <SettingsRow
+            title={onRemove.kind === "remove" ? gt`Remove provider` : gt`Reset to defaults`}
+            description={
+              onRemove.kind === "remove"
+                ? gt`Clears its saved settings and takes it off this list.`
+                : gt`Clears its saved settings. The provider stays in this list.`
+            }
+            control={
+              <ManagedControl reason={removalDenial}>
+                <Button
+                  size="sm"
+                  variant="destructive-outline"
+                  disabled={removalDenial !== undefined}
+                  onClick={onRemove.run}
+                >
+                  {onRemove.kind === "remove"
+                    ? gt`Remove`
+                    : gt({ context: "verb, restore the default settings" })`Reset`}
+                </Button>
+              </ManagedControl>
+            }
+          />
+        </SettingsSection>
       ) : null}
-    </>
+    </SettingsGroup>
   );
 }
