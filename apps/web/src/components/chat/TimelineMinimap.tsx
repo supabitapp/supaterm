@@ -1,5 +1,7 @@
 import { RegistryContext } from "@effect/atom-react";
 import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import type { ThreadPinnedMessage } from "@supaterm/contracts/orchestrationV2";
+import type { TimestampFormat } from "@supaterm/contracts/settings";
 import { providersIgnoringCheckedAtAtom } from "~/state/server";
 import { createPortal } from "react-dom";
 import {
@@ -11,6 +13,7 @@ import {
   TIMELINE_MINIMAP_MIN_ITEMS,
   resolveTimelineMinimapHeightStyle,
 } from "./MessagesTimeline.logic";
+import { PinnedMessageSummary } from "./PinnedMessages";
 import { type TimelineMinimapItem, resolveTimelineMinimapPreview } from "./timelineMinimapItems";
 import {
   type ComponentProps,
@@ -22,7 +25,7 @@ import {
   useState,
 } from "react";
 import { createStore, useStore, type StoreApi } from "zustand";
-import { ChevronDownIcon, ChevronUpIcon } from "@supaterm/icons";
+import { ChevronDownIcon, ChevronUpIcon, PinIcon } from "@supaterm/icons";
 import { Button } from "../ui/button";
 import { Tooltip, TooltipTrigger, TooltipPopup } from "../ui/tooltip";
 import { cn } from "~/lib/utils";
@@ -51,6 +54,14 @@ function onMouseButtonsReleased(target: HTMLElement, onRelease: () => void): () 
   return stop;
 }
 
+const MAX_PREVIEWED_PINS = 3;
+
+const TURN_STRIP = {
+  idle: "bg-muted-foreground/35 after:bg-foreground/90",
+  active: "bg-muted-foreground/75 after:bg-foreground/90",
+};
+const PINNED_STRIP = { idle: "bg-info/60 after:bg-info", active: "bg-info after:bg-info" };
+
 type MinimapControl = "rail" | "previous" | "next";
 
 interface TimelineMinimapPosition {
@@ -69,8 +80,11 @@ export function TimelineMinimap({
   scrollNode,
   items,
   stripMap,
+  timestampFormat,
+  footer = null,
   onMarksRegroup,
   onSelect,
+  onSelectPin,
 }: {
   environmentId: EnvironmentId;
   gutter: number;
@@ -78,9 +92,13 @@ export function TimelineMinimap({
   scrollNode: HTMLElement;
   items: ReadonlyArray<TimelineMinimapItem>;
   stripMap: Map<string, HTMLSpanElement>;
+  timestampFormat: TimestampFormat;
+  /** Sits below the marks. */
+  footer?: ReactNode;
   /** A rail resize moved items to other strips, so their in-view state is stale. */
   onMarksRegroup: () => void;
   onSelect: (item: TimelineMinimapItem) => void;
+  onSelectPin?: ((pin: ThreadPinnedMessage) => void) | undefined;
 }) {
   const gt = useGT();
   const registry = use(RegistryContext);
@@ -169,12 +187,17 @@ export function TimelineMinimap({
 
   const resolveActiveIndexFromPointer = (event: MouseEvent<HTMLElement>) => {
     const rect = event.currentTarget.getBoundingClientRect();
-    return resolveTimelineMinimapIndexFromPointer({
+    const index = resolveTimelineMinimapIndexFromPointer({
       itemCount: items.length,
       railTop: rect.top,
       railHeight: rect.height,
       pointerY: event.clientY,
     });
+    if (index === null || items[index]?.pins.length) return index;
+    // Turns sharing a strip with a pinned one give way to it, so a blue strip always finds its pin.
+    const mark = marks[resolveTimelineMinimapMarkIndex(index, items.length, markCount)];
+    const pinned = mark?.find((item) => item.pins.length > 0);
+    return pinned ? items.indexOf(pinned) : index;
   };
 
   const updateActiveIndexFromPointer = (event: MouseEvent<HTMLElement>) => {
@@ -193,6 +216,7 @@ export function TimelineMinimap({
     return null;
   }
 
+  const activePin = activeItem?.pins[0];
   const railControl = trackControl("rail");
   const hitArea = (
     <div
@@ -238,7 +262,11 @@ export function TimelineMinimap({
             }}
           />
           <button
-            aria-label={gt`Jump to message: ${{ text: activeItem?.userText ?? gt`User message` }}`}
+            aria-label={
+              activePin
+                ? gt`Jump to pinned message: ${{ preview: activePin.preview || gt`Message with attachments` }}`
+                : gt`Jump to message: ${{ text: activeItem?.userText ?? gt`User message` }}`
+            }
             className="absolute inset-y-0 left-0 w-full cursor-pointer bg-transparent before:absolute before:inset-x-0 before:-inset-y-1 before:content-[''] focus-visible:outline-none"
             onBlur={() => {
               railControl.onBlur();
@@ -250,9 +278,9 @@ export function TimelineMinimap({
                 ? (resolvedActiveIndex ?? resolvedCurrentIndex ?? 0)
                 : resolveActiveIndexFromPointer(event);
               const selectedItem = nextIndex === null ? null : (items[nextIndex] ?? null);
-              if (selectedItem) {
-                onSelect(selectedItem);
-              }
+              const pin = selectedItem?.pins[0];
+              if (pin && onSelectPin) onSelectPin(pin);
+              else if (selectedItem) onSelect(selectedItem);
               if (!withoutPointer) event.currentTarget.blur();
             }}
             onFocus={(event) => {
@@ -350,6 +378,8 @@ export function TimelineMinimap({
               const top = `${resolveTimelineMinimapTopPercent(index, markCount)}%`;
               const activeDistance =
                 activeMarkIndex === null ? null : Math.abs(index - activeMarkIndex);
+              const pinned = markItems.some((item) => item.pins.length > 0);
+              const strip = pinned ? PINNED_STRIP : TURN_STRIP;
               return (
                 // Compositor-friendly on purpose: in-view state and the hover
                 // fisheye animate constantly (every scroll tick and streaming
@@ -358,11 +388,11 @@ export function TimelineMinimap({
                 <span
                   aria-hidden="true"
                   className={cn(
-                    "pointer-events-none absolute left-0 h-0.5 w-6 origin-left -translate-y-1/2 rounded-full transition-transform duration-150 after:absolute after:inset-0 after:rounded-full after:bg-foreground/90 after:opacity-0 after:transition-opacity after:duration-150 data-[in-view=true]:after:opacity-100",
-                    activeDistance === 0 ? "bg-muted-foreground/75" : "bg-muted-foreground/35",
+                    "pointer-events-none absolute left-0 h-0.5 w-6 origin-left -translate-y-1/2 rounded-full transition-transform duration-150 after:absolute after:inset-0 after:rounded-full after:opacity-0 after:transition-opacity after:duration-150 data-[in-view=true]:after:opacity-100",
+                    activeDistance === 0 ? strip.active : strip.idle,
                     activeDistance === 0
                       ? "scale-x-100"
-                      : activeDistance === 1
+                      : activeDistance === 1 || pinned
                         ? "scale-x-[0.667]"
                         : activeDistance === 2
                           ? "scale-x-[0.417]"
@@ -384,6 +414,11 @@ export function TimelineMinimap({
                 />
               );
             })}
+            {footer ? (
+              <div className="pointer-events-auto absolute -left-2 right-0 top-[calc(100%+2rem)] @container/minimap-footer">
+                {footer}
+              </div>
+            ) : null}
           </div>
         </TimelineMinimapRailLane>
       </div>
@@ -403,20 +438,42 @@ export function TimelineMinimap({
                 {...preview.props}
                 className={cn(PRESENCE_POPUP_CLASS, "block origin-left rounded-xl p-3 text-left")}
               >
-                <span
-                  dir="auto"
-                  className="block max-w-full truncate text-sm font-medium leading-5"
-                >
-                  {previewItem.userText ?? <T>User message</T>}
-                </span>
-                {previewItem.assistantText ? (
-                  <span
-                    dir="auto"
-                    className="mt-1 line-clamp-3 max-h-[3.75rem] text-muted-foreground text-sm leading-5"
-                  >
-                    {previewItem.assistantText}
+                {previewItem.pins.length > 0 ? (
+                  <span className="flex flex-col gap-2.5">
+                    {previewItem.pins.slice(0, MAX_PREVIEWED_PINS).map((pin) => (
+                      <span key={pin.itemId} className="flex gap-2">
+                        <PinIcon
+                          aria-hidden
+                          weight="fill"
+                          className="mt-1 size-3 shrink-0 text-info"
+                        />
+                        <PinnedMessageSummary pin={pin} timestampFormat={timestampFormat} />
+                      </span>
+                    ))}
+                    {previewItem.pins.length > MAX_PREVIEWED_PINS ? (
+                      <span dir="ltr" className="ps-5 text-muted-foreground text-xs tabular-nums">
+                        +{previewItem.pins.length - MAX_PREVIEWED_PINS}
+                      </span>
+                    ) : null}
                   </span>
-                ) : null}
+                ) : (
+                  <>
+                    <span
+                      dir="auto"
+                      className="block max-w-full truncate text-sm font-medium leading-5"
+                    >
+                      {previewItem.userText ?? <T>User message</T>}
+                    </span>
+                    {previewItem.assistantText ? (
+                      <span
+                        dir="auto"
+                        className="mt-1 line-clamp-3 max-h-[3.75rem] text-muted-foreground text-sm leading-5"
+                      >
+                        {previewItem.assistantText}
+                      </span>
+                    ) : null}
+                  </>
+                )}
               </span>
             </span>
           </div>

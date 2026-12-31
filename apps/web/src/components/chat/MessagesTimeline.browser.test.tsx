@@ -3102,6 +3102,7 @@ it("keeps the selected minimap turn on assistive activation without pointer coor
     rowIndex: index,
     userText: `Prompt ${index + 1}`,
     assistantText: null,
+    pins: [],
   }));
   const position = createTimelineMinimapPosition();
   await using _screen = await render(
@@ -3112,6 +3113,7 @@ it("keeps the selected minimap turn on assistive activation without pointer coor
         position={position}
         items={items}
         stripMap={new Map()}
+        timestampFormat="locale"
         onMarksRegroup={() => {}}
         scrollNode={document.body}
         onSelect={onSelect}
@@ -3146,6 +3148,7 @@ it("restores timeline minimap interactivity after mouse release in a thread pop-
     rowIndex: index,
     userText: `Prompt ${index + 1}`,
     assistantText: `Reply ${index + 1}`,
+    pins: [],
   }));
   await using _screen = await render(
     createPortal(
@@ -3158,6 +3161,7 @@ it("restores timeline minimap interactivity after mouse release in a thread pop-
               position={createTimelineMinimapPosition()}
               items={items}
               stripMap={new Map()}
+              timestampFormat="locale"
               onMarksRegroup={() => {}}
               scrollNode={popoutWindow.document.body}
               onSelect={vi.fn()}
