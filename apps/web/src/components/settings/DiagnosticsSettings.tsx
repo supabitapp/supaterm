@@ -447,6 +447,20 @@ function ProcessResourceHistoryTable({
             ),
           },
           {
+            title: gt`Command`,
+            showFrom: "4xl",
+            tone: "muted",
+            renderCell: (process) => <TruncatedText text={process.command} />,
+          },
+          {
+            title: gt`PID`,
+            numeric: true,
+            showFrom: "4xl",
+            tone: "muted",
+            className: "w-20",
+            renderCell: (process) => process.pid,
+          },
+          {
             title: gt`CPU time`,
             numeric: true,
             showFrom: "xl",
@@ -478,20 +492,6 @@ function ProcessResourceHistoryTable({
             numeric: true,
             className: "w-26",
             renderCell: (process) => formatBytes(process.maxRssBytes),
-          },
-          {
-            title: gt`Command`,
-            showFrom: "4xl",
-            tone: "muted",
-            renderCell: (process) => <TruncatedText text={process.command} />,
-          },
-          {
-            title: gt`PID`,
-            numeric: true,
-            showFrom: "4xl",
-            tone: "muted",
-            className: "w-20",
-            renderCell: (process) => process.pid,
           },
         ]}
       />
