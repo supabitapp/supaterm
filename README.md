@@ -46,4 +46,4 @@ The [documentation index](./docs/README.md) for all pages.
 
 ## Attribution
 
-Supaterm is a fork of https://github.com/pingdotgg/t3code
+Supaterm is a fork of https://github.com/pingdotgg/t3code. See the [original MIT license](./THIRD_PARTY_NOTICES.md).
