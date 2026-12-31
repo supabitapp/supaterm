@@ -3451,7 +3451,6 @@
   "76a4114404a71d1e": "Jemand",
   "76a590ec14e574b9": "Die Anbieter-Dokumentation konnte nicht geöffnet werden.",
   "76d0678dd81c7248": [["count", "plural", { "one": [["count"], " eingereihte Nachricht bearbeitet"], "other": [["count"], " eingereihte Nachrichten bearbeitet"] }]],
-  "76d55f86413808ad": "Gruppenfarbe als Hintergrund",
   "76db937530aeb1a3": ["Videodecoder: ", ["message"]],
   "76dd7a460d949bda": "Der Server hat kein PDF zurückgegeben. Prüfe die Verbindung und versuche es erneut.",
   "76e9afff0ee7238b": "Nutzung wird aktualisiert…",

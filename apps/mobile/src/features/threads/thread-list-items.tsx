@@ -41,7 +41,6 @@ import type { EnvironmentThreadSearchMatch } from "@supaterm/client-runtime/stat
 import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
 import type { EnvironmentMachineKind, ScopedProjectRef } from "@supaterm/contracts/environment";
 import type { ThreadGroup } from "@supaterm/contracts/orchestrationV2";
-import type { ProjectIconColor } from "@supaterm/contracts/project";
 import {
   isThreadStarting,
   resolveThreadListDurationStartedAt,
@@ -103,7 +102,7 @@ import { SymbolView } from "../../components/ui/AppSymbol";
 import { AppText as Text } from "../../components/ui/AppText";
 import { Menu } from "../../components/ui/Menu";
 import { EnvironmentMachineSymbol } from "../../components/EnvironmentMachineSymbol";
-import { ThreadGroupIcon, ThreadGroupTint } from "./ThreadGroupEditSheet";
+import { ThreadGroupIcon } from "./ThreadGroupEditSheet";
 import { ProjectFavicon } from "../../components/ProjectFavicon";
 import { ProviderInstanceIcon, providerInstanceNameLabel } from "../../components/ProviderIcon";
 import { useNowAfter } from "../../lib/clock";
@@ -790,9 +789,6 @@ export const ThreadListThreadGroupHeader = memo(function ThreadListThreadGroupHe
         ...(sidebarPane ? { paddingLeft: THREAD_LIST_SIDEBAR_ROW_STYLE.paddingHorizontal } : {}),
       }}
     >
-      {heading.group.icon && heading.group.icon.kind !== "emoji" ? (
-        <ThreadGroupTint color={heading.group.icon.color} heading end={!showsMembers} />
-      ) : null}
       {showsMembers ? (
         <ThreadGroupRail
           segment="heading"
@@ -1294,8 +1290,6 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
   readonly messageDraftKey?: string | null;
   /** The row lists under a thread group heading. */
   readonly grouped?: boolean | undefined;
-  /** The group icon's color, drawn behind the row. */
-  readonly groupColor?: ProjectIconColor | undefined;
   readonly groupEnd?: boolean | undefined;
   readonly groupActive?: boolean | undefined;
   readonly thread: EnvironmentThreadShell;
@@ -2398,9 +2392,6 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
       {...rowPress(close)}
       style={cardStyle}
     >
-      {props.groupColor ? (
-        <ThreadGroupTint color={props.groupColor} end={props.groupEnd === true} />
-      ) : null}
       {sidebarPane ? (
         selectableCardContent
       ) : (

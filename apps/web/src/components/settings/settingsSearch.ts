@@ -656,12 +656,6 @@ const SETTINGS_ROWS = [
     ],
   },
   {
-    id: "thread-group-tint",
-    title: msg("Group color background"),
-    to: "/settings/labs",
-    searchTerms: [msg("beta thread group tint colour background highlight sidebar")],
-  },
-  {
     id: "broadcast-mode",
     title: msg("Broadcast mode"),
     to: "/settings/labs",
@@ -1963,7 +1957,6 @@ const SETTINGS_SUBSECTIONS = {
     title: msg("Beta"),
     rows: [
       "thread-groups",
-      "thread-group-tint",
       "broadcast-mode",
       "thread-popout-windows",
       "fold-background-updates",
