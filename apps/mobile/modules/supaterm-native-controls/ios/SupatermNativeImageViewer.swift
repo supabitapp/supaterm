@@ -42,6 +42,10 @@ final class SupatermNativeImageViewer: NSObject {
     currentIndex = selectedIndex
     let viewer = SupatermImageViewerController(titles: titles, selectedIndex: selectedIndex)
     viewer.sourceView = { [weak self] index in self?.sourceView(index) }
+    viewer.thumbnail = { [weak self] index in
+      guard let self, placeholders.indices.contains(index) else { return nil }
+      return placeholders[index]
+    }
     viewer.fileForPage = { [weak self] index in self?.file(at: index) }
     viewer.onRetry = { [weak self] index in self?.load(index, retry: true) }
     viewer.onDismissed = { [weak self] in self?.finish() }
@@ -100,6 +104,7 @@ final class SupatermNativeImageViewer: NSObject {
         guard !finished, !Task.isCancelled else { Self.remove(file); return }
         if let previous = files[index] { Self.remove(previous) }
         files[index] = file
+        controller?.filmstrip?.refresh(index)
         decoded.remove(index)
         if isNearCurrent(index) { decode(index) }
       } catch {
@@ -473,6 +478,8 @@ private final class SupatermImageViewerNavigation: UINavigationController {
 
 final class SupatermImageViewerController: UIViewController, UIScrollViewDelegate, UIGestureRecognizerDelegate {
   var sourceView: (Int) -> UIView? = { _ in nil }
+  var thumbnail: (Int) -> UIImage? = { _ in nil }
+  private(set) var filmstrip: SupatermImageFilmstrip?
   var fileForPage: (Int) -> URL? = { _ in nil }
   var onRetry: (Int) -> Void = { _ in }
   var onPageChange: (Int) -> Void = { _ in }
@@ -533,7 +540,8 @@ final class SupatermImageViewerController: UIViewController, UIScrollViewDelegat
     view.addSubview(pager)
     for index in titles.indices {
       let page = SupatermImageViewerPage()
-      page.imageView.accessibilityLabel = titles[index]
+      page.imageView.accessibilityLabel = titles[index].replacingOccurrences(
+        of: "[-_.]+", with: " ", options: .regularExpression)
       page.onRetry = { [weak self] in self?.onRetry(index) }
       page.scroll.panGestureRecognizer.require(toFail: dismissPan)
       page.setLoading()
@@ -550,6 +558,27 @@ final class SupatermImageViewerController: UIViewController, UIScrollViewDelegat
     let singleTap = UITapGestureRecognizer(target: self, action: #selector(handleSingleTap))
     singleTap.require(toFail: doubleTap)
     pager.addGestureRecognizer(singleTap)
+    if titles.count > 1 {
+      let strip = SupatermImageFilmstrip(
+        labels: pages.map { $0.imageView.accessibilityLabel ?? "" }, index: currentIndex,
+        thumbnail: thumbnail, file: fileForPage
+      ) { [weak self] index in self?.scroll(to: index) }
+      filmstrip = strip
+      strip.alpha = 0
+      strip.translatesAutoresizingMaskIntoConstraints = false
+      view.addSubview(strip)
+      let guide = view.safeAreaLayoutGuide
+      NSLayoutConstraint.activate([
+        strip.centerXAnchor.constraint(equalTo: guide.centerXAnchor),
+        strip.widthAnchor.constraint(lessThanOrEqualTo: guide.widthAnchor, constant: -16),
+        strip.widthAnchor.constraint(lessThanOrEqualToConstant: CGFloat(titles.count * 50)),
+        strip.bottomAnchor.constraint(equalTo: guide.bottomAnchor, constant: -6),
+        strip.heightAnchor.constraint(equalToConstant: 48),
+      ])
+      let width = strip.widthAnchor.constraint(equalTo: guide.widthAnchor, constant: -16)
+      width.priority = .defaultHigh
+      width.isActive = true
+    }
     configureChrome()
     updateTitle()
   }
@@ -579,6 +608,7 @@ final class SupatermImageViewerController: UIViewController, UIScrollViewDelegat
 
   /// Shows or hides the bars through UIKit, which also moves them out of an iPhone Duo's side bar.
   private func setBarsVisible(_ visible: Bool) {
+    UIView.animate(withDuration: 0.18) { self.filmstrip?.alpha = visible ? 1 : 0 }
     navigationController?.setNavigationBarHidden(!visible, animated: true)
     navigationController?.setToolbarHidden(!visible, animated: true)
   }
@@ -838,13 +868,15 @@ final class SupatermImageViewerController: UIViewController, UIScrollViewDelegat
     guard pages.indices.contains(index), index != currentIndex else { return }
     pages[currentIndex].resetZoom(animated: false)
     currentIndex = index
+    filmstrip?.select(index, animated: !reduceMotion)
     updateTitle()
     onPageChange(index)
   }
 
   private func scroll(to index: Int) {
     guard pages.indices.contains(index), !transitioning else { return }
-    pager.setContentOffset(CGPoint(x: CGFloat(index) * pager.bounds.width, y: 0), animated: !reduceMotion)
+    pager.setContentOffset(CGPoint(x: CGFloat(index) * pager.bounds.width, y: 0),
+                           animated: !reduceMotion && abs(index - currentIndex) == 1)
   }
 
   // MARK: Share, keyboard and accessibility

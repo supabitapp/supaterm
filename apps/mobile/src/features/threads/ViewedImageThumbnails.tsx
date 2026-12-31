@@ -7,7 +7,7 @@ import { ScrollView, type ScrollViewInstance, View } from "react-native";
 import { FilePreviewGallery } from "../../components/ui/FilePreviewGallery";
 import type { FilePreviewSource } from "../../components/ui/FilePreviewModal.types";
 import { resolveMarkdownMediaPreview } from "../../lib/markdownMedia";
-import { ThreadMarkdownImage } from "./ThreadMarkdownImage";
+import { ThreadMarkdownImage, viewedImageThumbnailStyle } from "./ThreadMarkdownImage";
 
 interface ImageContext {
   readonly environmentId: EnvironmentId;
@@ -57,7 +57,7 @@ export function ViewedImageThumbnails(
         horizontal
         ref={scroll}
         style={{ maxWidth: "50%", flexGrow: 0 }}
-        contentContainerStyle={{ alignItems: "center", gap: 4 }}
+        contentContainerStyle={{ alignItems: "center", gap: 6 }}
         showsHorizontalScrollIndicator={false}
         onContentSizeChange={() => scroll.current?.scrollToEnd({ animated: false })}
       >
@@ -76,8 +76,8 @@ export function ViewedImageThumbnails(
             key={path}
             accessible
             accessibilityLabel={gt`Loading image…`}
-            className="rounded-[10px] bg-md-code-bg"
-            style={{ width: 40, height: 40 }}
+            className="bg-md-code-bg"
+            style={viewedImageThumbnailStyle}
           />
         ))}
       </ScrollView>

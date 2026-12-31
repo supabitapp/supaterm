@@ -1,13 +1,18 @@
-import { memo, useRef, useState, type ReactNode, type KeyboardEvent } from "react";
+import { memo, useLayoutEffect, useRef, useState, type ReactNode, type KeyboardEvent } from "react";
 import { flushSync } from "react-dom";
 import {
   ChevronLeftIcon,
   ChevronRightIcon,
+  ImageIcon,
+  PlayIcon,
   MessageSquarePlusIcon,
   PencilIcon,
   XIcon,
 } from "@supaterm/icons";
 
+import { useStableCallback } from "~/hooks/useStableCallback";
+import { observeIntersection } from "~/lib/observeIntersection";
+import { AttachmentImage } from "../media/AttachmentImage";
 import { useOwnerWindow } from "~/lib/ownerWindow";
 import { cn } from "~/lib/utils";
 import { Button } from "../ui/button";
@@ -35,6 +40,7 @@ import { appAtomRegistry } from "~/rpc/atomRegistry";
 import { expandedImageKey } from "./ExpandedImagePreview";
 import { registerChatOverlay } from "./threadOverlayRetention";
 import { mediaReferenceFileName } from "@supaterm/client-runtime/media-reference";
+import { withOccurrenceKeys } from "@supaterm/shared/occurrenceKeys";
 import { mediaMimeType, mediaMimeTypeFromExtension } from "@supaterm/shared/mediaPreview";
 import { useGT } from "gt-react";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
@@ -132,6 +138,73 @@ function ExpandedVideo({ item }: { readonly item: ExpandedImageItem }) {
   );
 }
 
+function GalleryThumbnail({
+  item,
+  selected,
+  position,
+  onSelect,
+  onVisible,
+}: {
+  item: ExpandedImageItem;
+  selected: boolean;
+  position: string;
+  onSelect: () => void;
+  onVisible: () => void;
+}) {
+  const button = useRef<HTMLButtonElement>(null);
+  // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- keep the selected button in view when the portal mounts and the user changes pages
+  useLayoutEffect(() => {
+    const node = button.current;
+    if (!selected || !node) return;
+    if (node.parentElement?.contains(node.ownerDocument.activeElement))
+      node.focus({ preventScroll: true });
+    node.scrollIntoView({ block: "nearest", inline: "center", behavior: "instant" });
+  }, [selected]);
+  const load = useStableCallback(onVisible);
+  // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- resolve only links whose thumbnail is visible in the scrolling strip
+  useLayoutEffect(() => {
+    if (!item.load || !button.current) return;
+    return observeIntersection(button.current, (entry) => {
+      if (entry.isIntersecting) load();
+    });
+  }, [item.load, load]);
+  const [failedSrc, setFailedSrc] = useState<string | null>(null);
+  return (
+    <button
+      type="button"
+      aria-label={`${item.name} (${position})`}
+      aria-current={selected ? "true" : undefined}
+      tabIndex={selected ? 0 : -1}
+      onClick={onSelect}
+      ref={button}
+      className={cn(
+        "flex size-12 shrink-0 cursor-pointer touch-manipulation items-center justify-center overflow-hidden rounded-lg border-2 bg-black/80 text-white -outline-offset-4 focus-visible:outline-2 focus-visible:outline-white",
+        selected
+          ? "border-white"
+          : "border-transparent opacity-70 hover:opacity-100 focus-visible:opacity-100",
+      )}
+    >
+      {item.type === "video" ? (
+        <PlayIcon aria-hidden="true" className="size-4" />
+      ) : item.src && failedSrc !== item.src ? (
+        <AttachmentImage
+          name={item.name}
+          mimeType={itemMimeType(item)}
+          alt=""
+          src={item.src}
+          loading="lazy"
+          decoding="async"
+          draggable={false}
+          className="size-full object-contain"
+          onError={() => setFailedSrc(item.src)}
+        />
+      ) : (
+        <ImageIcon aria-hidden="true" className="size-4" />
+      )}
+    </button>
+  );
+}
+
 export const ExpandedImageDialog = memo(function ExpandedImageDialog({
   preview,
   onClose,
@@ -142,6 +215,7 @@ export const ExpandedImageDialog = memo(function ExpandedImageDialog({
   const [loaded, setLoaded] = useState<ReadonlyMap<ExpandedImageItem, ExpandedImageItem>>(
     () => new Map(),
   );
+  const loading = useRef(new Set<ExpandedImageItem>());
   const [failedImageSrc, setFailedImageSrc] = useState<string | null>(null);
   const zoomableImageRef = useRef<ZoomableImageHandle>(null);
   const [editing, setEditing] = useState(false);
@@ -223,24 +297,32 @@ export const ExpandedImageDialog = memo(function ExpandedImageDialog({
   // A save cannot be cancelled. Its own watcher takes that Back, so drawing watches again if it fails.
   useCloseOnBack(editStatus.saving, () => {});
 
-  const navigateImage = (direction: -1 | 1) => {
-    if (editing) {
-      if (editStatus.dirty) return;
-      exitEdit();
-    }
-    setImageOffset((current) => current + direction);
-    const next = preview.images[(index + direction + imageCount) % imageCount];
-    if (!next?.load || loaded.has(next)) return;
-    setLoaded((current) => new Map(current).set(next, next));
+  const loadImage = (next: ExpandedImageItem) => {
+    if (!next.load || loaded.get(next)?.src || loading.current.has(next)) return;
+    if (loaded.has(next)) setLoaded((current) => new Map(current).set(next, next));
+    loading.current.add(next);
     void next
       .load()
       .catch(() => null)
       .then((resolved) => {
+        loading.current.delete(next);
         setLoaded((current) =>
           new Map(current).set(next, resolved ?? { name: next.name, src: null }),
         );
       });
   };
+
+  const selectImage = (nextIndex: number) => {
+    if (editing) {
+      if (editStatus.dirty) return;
+      exitEdit();
+    }
+    setImageOffset(nextIndex - preview.index);
+    const next = preview.images[nextIndex];
+    if (next) loadImage(next);
+  };
+  const navigateImage = (direction: -1 | 1) =>
+    selectImage((index + direction + imageCount) % imageCount);
 
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     if (event.defaultPrevented || isContextMenuOpen() || event.target instanceof HTMLVideoElement)
@@ -296,7 +378,10 @@ export const ExpandedImageDialog = memo(function ExpandedImageDialog({
         mediaControlsPlacement="inside"
         showCloseButton={false}
         bottomStickOnMobile={false}
-        className="row-start-1 h-full max-h-[92vh] w-[92vw] max-w-[92vw] items-center justify-center overflow-visible [--media-width:92vw] [--media-height:min(calc((100vh-var(--native-titlebar-height,0px))*0.86),calc(100vh-var(--native-titlebar-height,0px)-160px))] sm:[--media-width:calc(92vw-96px)]"
+        className={cn(
+          "row-start-1 h-full w-[92vw] max-w-[92vw] items-center justify-center overflow-visible [--media-width:92vw] [--media-height:min(calc((100vh-var(--native-titlebar-height,0px))*0.86),calc(100vh-var(--native-titlebar-height,0px)-160px))] sm:[--media-width:calc(92vw-96px)]",
+          imageCount > 1 && "max-h-full",
+        )}
         onKeyDown={onKeyDown}
         initialFocus={closeButtonRef}
         finalFocus={() => returnFocus.target}
@@ -342,7 +427,12 @@ export const ExpandedImageDialog = memo(function ExpandedImageDialog({
           </Button>
         )}
         <MediaActions source={actionsSource} showTooltip={false}>
-          <div className="relative isolate z-10 flex max-h-full max-w-[var(--media-width)] flex-col items-center">
+          <div
+            className={cn(
+              "relative isolate z-10 flex max-h-full max-w-[var(--media-width)] flex-col items-center",
+              imageCount > 1 && !editing && "mb-14",
+            )}
+          >
             <div
               className={cn(
                 "mb-2 flex w-full min-w-[min(14rem,var(--media-width))] items-center gap-2 contain-inline-size",
@@ -442,6 +532,26 @@ export const ExpandedImageDialog = memo(function ExpandedImageDialog({
             )}
           </div>
         </MediaActions>
+        {imageCount > 1 && !editing && (
+          <div className="absolute bottom-0 left-1/2 z-20 flex w-max max-w-[calc(100%-6rem)] -translate-x-1/2 gap-1.5 overflow-x-auto overscroll-x-contain p-1 [scrollbar-width:none] sm:max-w-full">
+            {withOccurrenceKeys(preview.images, (image) => image.name).map(
+              ({ item: image, key }, i) => {
+                const resolved = loaded.get(image) ?? image;
+                const edited = editedImages[i];
+                return (
+                  <GalleryThumbnail
+                    key={key}
+                    item={edited ? { ...resolved, src: edited.src } : resolved}
+                    selected={i === index}
+                    position={`${i + 1}/${imageCount}`}
+                    onSelect={() => selectImage(i)}
+                    onVisible={() => loadImage(image)}
+                  />
+                );
+              },
+            )}
+          </div>
+        )}
         {imageCount > 1 && (
           <Button
             type="button"

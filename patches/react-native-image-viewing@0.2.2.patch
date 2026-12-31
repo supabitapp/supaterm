@@ -1,5 +1,17 @@
+diff --git a/dist/ImageViewing.d.ts b/dist/ImageViewing.d.ts
+index b27950495a8a92f3f6dd41b07b7907703d80e8ae..2b53a7f87f1dd03f8688105e3cb7b6c2a06264c4 100644
+--- a/dist/ImageViewing.d.ts
++++ b/dist/ImageViewing.d.ts
+@@ -27,6 +27,7 @@ declare type Props = {
+     }>;
+     FooterComponent?: ComponentType<{
+         imageIndex: number;
++        onSelectImage: (index: number) => void;
+     }>;
+ };
+ declare const EnhancedImageViewing: (props: Props) => JSX.Element;
 diff --git a/dist/ImageViewing.js b/dist/ImageViewing.js
-index 3d7641a9a94864415d207c678b71f8c592c90aa1..160afbcbb74776e2a706817b5448a36e078ea0bc 100644
+index 3d7641a9a94864415d207c678b71f8c592c90aa1..1dfe8a68fb752beeec1d9dd2c54b279c44a73b39 100644
 --- a/dist/ImageViewing.js
 +++ b/dist/ImageViewing.js
 @@ -5,8 +5,8 @@
@@ -13,7 +25,7 @@ index 3d7641a9a94864415d207c678b71f8c592c90aa1..160afbcbb74776e2a706817b5448a36e
  import ImageItem from "./components/ImageItem/ImageItem";
  import ImageDefaultHeader from "./components/ImageDefaultHeader";
  import StatusBarManager from "./components/StatusBarManager";
-@@ -17,23 +17,34 @@ const DEFAULT_ANIMATION_TYPE = "fade";
+@@ -17,23 +17,38 @@ const DEFAULT_ANIMATION_TYPE = "fade";
  const DEFAULT_BG_COLOR = "#000";
  const DEFAULT_DELAY_LONG_PRESS = 800;
  const SCREEN = Dimensions.get("screen");
@@ -36,6 +48,8 @@ index 3d7641a9a94864415d207c678b71f8c592c90aa1..160afbcbb74776e2a706817b5448a36e
      }, [currentImageIndex]);
 -    const onZoom = useCallback((isScaled) => {
 +    const activeZoom = useRef(null);
++    const zoomed = useRef(false);
++    const [zoomKey, resetZoom] = React.useReducer(key => key + 1, 0);
 +    const onZoom = useCallback(function handleZoom(isScaled) {
 +        if (Platform.OS === "android" && activeZoom.current !== handleZoom) {
 +            return;
@@ -43,17 +57,19 @@ index 3d7641a9a94864415d207c678b71f8c592c90aa1..160afbcbb74776e2a706817b5448a36e
          var _a, _b;
          // @ts-ignore
          (_b = (_a = imageList) === null || _a === void 0 ? void 0 : _a.current) === null || _b === void 0 ? void 0 : _b.setNativeProps({ scrollEnabled: !isScaled });
++        zoomed.current = isScaled;
          toggleBarsVisible(!isScaled);
 -    }, [imageList]);
-+    }, [imageList, toggleBarsVisible]);
++    }, [imageList, toggleBarsVisible, zoomKey]);
 +    useLayoutEffect(() => {
++        zoomed.current = false;
 +        activeZoom.current = onZoom;
 +        return () => { activeZoom.current = null; };
 +    }, [onZoom]);
      if (!visible) {
          return null;
      }
-@@ -45,11 +56,12 @@ function ImageViewing({ images, keyExtractor, imageIndex, visible, onRequestClos
+@@ -45,11 +60,12 @@ function ImageViewing({ images, keyExtractor, imageIndex, visible, onRequestClos
          imageIndex: currentImageIndex,
      })) : (<ImageDefaultHeader onRequestClose={onRequestCloseEnhanced}/>)}
          </Animated.View>
@@ -64,10 +80,25 @@ index 3d7641a9a94864415d207c678b71f8c592c90aa1..160afbcbb74776e2a706817b5448a36e
          offset: SCREEN_WIDTH * index,
          index,
 -    })} renderItem={({ item: imageSrc }) => (<ImageItem onZoom={onZoom} imageSrc={imageSrc} onRequestClose={onRequestCloseEnhanced} onLongPress={onLongPress} delayLongPress={delayLongPress} swipeToCloseEnabled={swipeToCloseEnabled} doubleTapToZoomEnabled={doubleTapToZoomEnabled}/>)} onMomentumScrollEnd={onScroll} 
-+    })} renderItem={({ item: imageSrc }) => (<ImageItem onZoom={onZoom} imageSrc={imageSrc} onRequestClose={onRequestCloseEnhanced} onLongPress={onLongPress} delayLongPress={delayLongPress} swipeToCloseEnabled={swipeToCloseEnabled} doubleTapToZoomEnabled={doubleTapToZoomEnabled} onTap={toggleBars}/>)} onMomentumScrollEnd={onScroll} 
++    })} renderItem={({ item: imageSrc }) => (<ImageItem key={zoomKey} onZoom={onZoom} imageSrc={imageSrc} onRequestClose={onRequestCloseEnhanced} onLongPress={onLongPress} delayLongPress={delayLongPress} swipeToCloseEnabled={swipeToCloseEnabled} doubleTapToZoomEnabled={doubleTapToZoomEnabled} onTap={toggleBars}/>)} onMomentumScrollEnd={onScroll}
      //@ts-ignore
      keyExtractor={(imageSrc, index) => keyExtractor
          ? keyExtractor(imageSrc, index)
+@@ -59,6 +75,14 @@ function ImageViewing({ images, keyExtractor, imageIndex, visible, onRequestClos
+         {typeof FooterComponent !== "undefined" && (<Animated.View style={[styles.footer, { transform: footerTransform }]}>
+             {React.createElement(FooterComponent, {
+         imageIndex: currentImageIndex,
++        onSelectImage: (index) => {
++            if (index === currentImageIndex) return;
++            if (zoomed.current) {
++                onZoom(false);
++                resetZoom();
++            }
++            imageList.current?.scrollToIndex({ index, animated: false });
++        },
+     })}
+           </Animated.View>)}
+       </View>
 diff --git a/dist/components/ImageItem/ImageItem.android.d.ts b/dist/components/ImageItem/ImageItem.android.d.ts
 index 0b1aa96dce0f1f9336934be1f44c4e30687454e5..cba7d2d28e1435f37d4287e20c4d02f30ea4940a 100644
 --- a/dist/components/ImageItem/ImageItem.android.d.ts
