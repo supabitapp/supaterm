@@ -8,12 +8,7 @@ final class SupatermImageFilmstrip: UICollectionView, UICollectionViewDataSource
   private let navigate: (Int) -> Void
   private var current: Int
   private var lastWidth: CGFloat = 0
-  private lazy var registration = UICollectionView.CellRegistration<ThumbnailCell, Int> { [weak self] cell, _, index in
-    guard let self else { return }
-    cell.accessibilityLabel = labels[index]
-    cell.accessibilityValue = "\(index + 1)/\(labels.count)"
-    cell.show(thumbnail(index), file: file(index))
-  }
+  private let registration: UICollectionView.CellRegistration<ThumbnailCell, Int>
 
   init(labels: [String], index: Int, thumbnail: @escaping (Int) -> UIImage?,
        file: @escaping (Int) -> URL?, navigate: @escaping (Int) -> Void) {
@@ -22,6 +17,11 @@ final class SupatermImageFilmstrip: UICollectionView, UICollectionViewDataSource
     self.file = file
     self.navigate = navigate
     current = index
+    registration = UICollectionView.CellRegistration { cell, _, index in
+      cell.accessibilityLabel = labels[index]
+      cell.accessibilityValue = "\(index + 1)/\(labels.count)"
+      cell.show(thumbnail(index), file: file(index))
+    }
     let layout = UICollectionViewFlowLayout()
     layout.scrollDirection = .horizontal
     layout.itemSize = CGSize(width: 48, height: 48)
