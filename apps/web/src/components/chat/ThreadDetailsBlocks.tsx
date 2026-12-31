@@ -296,12 +296,15 @@ const BlockGrip = memo(function BlockGrip(props: {
           "z-10 flex h-8 w-2.5 cursor-grab touch-none items-center justify-center rounded-sm text-muted-foreground/70 opacity-0 outline-none hover:text-foreground focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring group-hover/block:opacity-100 active:cursor-grabbing pointer-coarse:hidden",
           // A section's grip centers on its first row, which is 24px tall in compact sections.
           props.inset === "section"
-            ? "start-0 top-2 group-has-[[data-thread-details-compact-rows]]/block:h-6"
+            ? "start-0 top-1 group-has-[[data-thread-details-compact-rows]]/block:h-6"
             : "-start-2 top-0 max-h-full",
           isDragging && "opacity-100",
         )}
       >
-        <GripVerticalIcon className="size-3" aria-hidden />
+        <GripVerticalIcon
+          className={cn("size-3", props.inset === "section" && "relative -start-0.5")}
+          aria-hidden
+        />
       </button>
     </>
   );
