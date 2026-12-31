@@ -7,9 +7,15 @@ test(
   "Widening the side panel reveals all tabs that fit",
   WEB,
   async ({ supaterm, app, browser, screen }) => {
-    const names = ["architecture", "configuration", "implementation", "troubleshooting"].map(
-      (section) => `workspace-${section}-notes.txt`,
-    );
+    const names = [
+      "architecture-overview.md",
+      "configuration-reference.txt",
+      "database-schema.sql",
+      "implementation-notes.md",
+      "keyboard-shortcuts.json",
+      "release-checklist.txt",
+      "troubleshooting-guide.md",
+    ];
     const project = await supaterm.project(
       "demo",
       Object.fromEntries(names.map((name) => [name, name])),
@@ -57,13 +63,12 @@ test(
     await browser.mouse.down();
     await browser.mouse.move(drag.x - drag.extraWidth, drag.y);
     await browser.mouse.up();
+    await expect(arrows).toHaveCount(0);
     await app.screenshot("tabs-after-widening-panel");
     const clipped = await browser.evaluate(() => {
       const viewport = document.querySelector("#right-panel [data-tab-list]")!;
-      const arrows = document.querySelector('[aria-label="Scroll panel tabs"]');
       const strip = viewport.getBoundingClientRect();
-      const availableWidth = strip.width + (arrows?.getBoundingClientRect().width ?? 0);
-      if (viewport.scrollWidth > availableWidth + 1) {
+      if (viewport.scrollWidth > strip.width + 1) {
         throw new Error("The resize did not leave enough room for the tabs");
       }
       return Array.from(viewport.querySelectorAll("[data-active-tab]")).some((tab) => {
