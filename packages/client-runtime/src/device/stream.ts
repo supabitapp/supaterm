@@ -440,7 +440,8 @@ export function createDeviceStreamClient(
   let awaitingKeyframe = true;
   let screen: DeviceScreenSize | null = null;
   let firstFrame = false;
-  let configuring = false;
+  // While an Android decoder opens, the units since the last keyframe that decodes alone.
+  let opening: Array<{ isKey: boolean; data: Uint8Array; timestamp: number | null }> | null = null;
   let mjpeg = false;
   // Without WebCodecs an iOS feed tries WebRTC before MJPEG and drops to MJPEG once if a
   // first-frame window passes without video. Cleared then, so MJPEG errors cannot bounce it.
@@ -612,6 +613,7 @@ export function createDeviceStreamClient(
     } catch {}
     videoDecoder = null;
     awaitingKeyframe = true;
+    opening = null;
   };
 
   const recoverDecoder = () => {
@@ -676,7 +678,8 @@ export function createDeviceStreamClient(
       if (!isKey) return;
       awaitingKeyframe = false;
     }
-    if (videoDecoder.decodeQueueSize > SOFT_DECODE_QUEUE) {
+    // An Android decoder still starting has a queue too; closing it then would never let it start.
+    if (videoDecoder.decodeQueueSize > SOFT_DECODE_QUEUE && (avcc || firstFrame)) {
       if (!avcc) {
         recoverDecoder();
         return;
@@ -1301,7 +1304,6 @@ export function createDeviceStreamClient(
         // next keyframe carries a fresh SPS, so the decoder is rebuilt from it.
         if (isVideoSessionMessage(event.data)) {
           closeDecoder();
-          configuring = false;
           connecting();
           requestKeyframe();
         }
@@ -1314,23 +1316,34 @@ export function createDeviceStreamClient(
         (packet.isKey && (!videoDecoder || videoDecoder.state !== "configured"));
       const scanned = needsScan ? scanAccessUnit(packet.data) : null;
       const isKey = packet.isKey ?? scanned?.isKey ?? false;
-      if (scanned?.sps && (!videoDecoder || videoDecoder.state !== "configured")) {
-        if (configuring) return;
-        configuring = true;
+      if (!videoDecoder || videoDecoder.state !== "configured") {
+        const unit = { isKey, data: packet.data, timestamp: packet.timestamp };
+        const decodesAlone = scanned?.sps && scanned.isKey;
+        if (opening) {
+          if (decodesAlone) opening = [unit];
+          else if (opening.length === SOFT_DECODE_QUEUE) opening = [];
+          else if (opening.length > 0) opening.push(unit);
+          return;
+        }
+        if (!scanned?.sps) {
+          if (!isKey) requestKeyframe();
+          return;
+        }
+        opening = decodesAlone ? [unit] : [];
         const epoch = decoderEpoch;
         const isCurrent = () => !stopped && socket === ws;
         void configureDecoder({ codec: avcCodecString(scanned.sps) }, isCurrent).then(
           (configured) => {
             if (!isCurrent() || epoch !== decoderEpoch) return;
-            configuring = false;
+            const units = opening ?? [];
+            opening = null;
             awaitingKeyframe = true;
-            if (configured) requestKeyframe();
+            if (!configured) return;
+            // The hub rate-limits keyframe requests, so another one here would delay the picture.
+            if (units.length === 0) requestKeyframe();
+            for (const held of units) decode(held.isKey, held.data, held.timestamp);
           },
         );
-        return;
-      }
-      if (!videoDecoder || videoDecoder.state !== "configured") {
-        if (!isKey) requestKeyframe();
         return;
       }
       decode(isKey, packet.data, packet.timestamp);
@@ -1347,10 +1360,7 @@ export function createDeviceStreamClient(
         (event.code === 1006 && !opened && access.query.wsTicket)
       )
         return handleUnauthorized();
-      if (!inputOnly) {
-        configuring = false;
-        connecting(event.reason || undefined);
-      }
+      if (!inputOnly) connecting(event.reason || undefined);
       // A full socket re-probes, so one failed /api read does not pin SEMU on a WebRTC host.
       scheduleRetry("input", () => (inputOnly ? connectAndroid(true) : void startAndroid()));
     };
@@ -1379,7 +1389,6 @@ export function createDeviceStreamClient(
     if (!stopped) return;
     stopped = false;
     generation++;
-    configuring = false;
     iosInputAdmitted = false;
     iosInputUnavailable = false;
     connecting();
