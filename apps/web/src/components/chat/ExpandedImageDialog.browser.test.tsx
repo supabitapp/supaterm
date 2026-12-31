@@ -10,6 +10,38 @@ import { PortalContainerContext } from "../ui/portal-container";
 import { ExpandedImageDialog } from "./ExpandedImageDialog";
 
 describe("ExpandedImageDialog", () => {
+  it("jumps to a thumbnail, keeps keyboard navigation in sync and hides the strip while drawing", async () => {
+    const src = document.createElement("canvas").toDataURL();
+    const file = new File([await (await fetch(src)).blob()], "first.png", { type: "image/png" });
+    const edit = { file, name: file.name, mimeType: file.type, save: vi.fn() };
+    const load = vi.fn(async () => ({ src, name: "last.png" }));
+    await using screen = await render(
+      <ExpandedImageDialog
+        preview={{
+          images: [
+            { src, name: file.name, edit },
+            { src, name: "middle.png" },
+            { src: null, name: "last.png", load },
+          ],
+          index: 0,
+        }}
+        onClose={vi.fn()}
+      />,
+    );
+    const first = screen.getByRole("button", { name: "first.png (1/3)" });
+    const last = screen.getByRole("button", { name: "last.png (3/3)" });
+    await expect.element(first).toHaveAttribute("aria-current", "true");
+    await userEvent.click(last);
+    await expect.element(screen.getByText("last.png (3/3)")).toBeVisible();
+    await expect.element(last).toHaveAttribute("aria-current", "true");
+    expect(load).toHaveBeenCalledOnce();
+    await userEvent.keyboard("{ArrowRight}");
+    await expect.element(first).toHaveFocus();
+    await expect.element(first).toHaveAttribute("aria-current", "true");
+    await userEvent.click(screen.getByRole("button", { name: "Draw on image" }));
+    await expect.element(last).not.toBeInTheDocument();
+  });
+
   it("disables Draw on image when the image fails to load", async () => {
     const file = new File(["not an image"], "shot.png", { type: "image/png" });
     const edit = { file, name: "shot.png", mimeType: "image/png", save: vi.fn() };
@@ -25,6 +57,7 @@ describe("ExpandedImageDialog", () => {
       />,
     );
 
+    await expect.element(screen.getByRole("button", { name: /shot.png/ })).not.toBeInTheDocument();
     await expect.element(screen.getByText(/could not be loaded|Image unavailable/)).toBeVisible();
     await expect.element(screen.getByRole("button", { name: "Draw on image" })).toBeDisabled();
   });

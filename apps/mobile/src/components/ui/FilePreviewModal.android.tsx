@@ -1,7 +1,9 @@
 import { Button } from "./Button";
 import * as Dialog from "./Dialog";
-import { createContext, useContext, useEffect, useEffectEvent } from "react";
-import { Modal, View } from "react-native";
+import { createContext, useContext, useEffect, useEffectEvent, useRef } from "react";
+import { Image } from "expo-image";
+import { LegendList, type LegendListRef } from "@legendapp/list/react-native";
+import { Modal, Pressable, View } from "react-native";
 import ImageViewing from "react-native-image-viewing";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -204,6 +206,75 @@ function ImagePreviewPageHeader(header: { readonly imageIndex: number }) {
   );
 }
 
+const thumbnailWidth = 54;
+
+function ImagePreviewFooter({
+  imageIndex,
+  onSelectImage,
+}: {
+  imageIndex: number;
+  onSelectImage: (index: number) => void;
+}) {
+  const { images } = useContext(ImagePreviewContext)!.source;
+  const list = useRef<LegendListRef>(null);
+  const insets = useSafeAreaInsets();
+  const gt = useGT();
+  const reveal = () => {
+    void list.current?.scrollToIndex({ index: imageIndex, viewPosition: 0.5, animated: false });
+  };
+
+  // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- keep the native strip aligned with swipes in the viewer
+  useEffect(reveal, [imageIndex]);
+
+  return (
+    <View className="bg-black/70 pt-2" style={{ paddingBottom: insets.bottom + 8 }}>
+      {/* oxlint-disable-next-line supaterm/require-registered-list-scroll -- The horizontal strip lives inside a fullscreen Android modal with its own header. */}
+      <LegendList
+        ref={list}
+        style={{
+          height: 48,
+          width: images.length * thumbnailWidth,
+          maxWidth: "100%",
+          alignSelf: "center",
+        }}
+        data={images}
+        extraData={{ imageIndex, onSelectImage }}
+        initialScrollIndex={{ index: imageIndex, viewPosition: 0.5 }}
+        horizontal
+        onLayout={reveal}
+        showsHorizontalScrollIndicator={false}
+        getFixedItemSize={() => thumbnailWidth}
+        keyExtractor={(_, index) => String(index)}
+        renderItem={({ item, index }) => (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`${item.name ?? gt`Image`} (${index + 1}/${images.length})`}
+            accessibilityState={{ selected: imageIndex === index }}
+            onPress={() => onSelectImage(index)}
+            style={{ width: thumbnailWidth, alignItems: "center" }}
+          >
+            <View
+              className="size-12 overflow-hidden rounded-lg border-2 bg-zinc-900"
+              style={{
+                borderColor: imageIndex === index ? "white" : "transparent",
+                opacity: imageIndex === index ? 1 : 0.7,
+              }}
+            >
+              {item.uri && (
+                <Image
+                  source={{ uri: nativeSvgPreviewUri(item.uri) }}
+                  contentFit="contain"
+                  style={{ flex: 1 }}
+                />
+              )}
+            </View>
+          </Pressable>
+        )}
+      />
+    </View>
+  );
+}
+
 // Images still resolving show the viewer's loading page, and remount by key once their URL arrives.
 function imageViewingProps(source: FilePreviewImages) {
   return {
@@ -224,7 +295,10 @@ function ImagePreview(props: ImagePreviewProps) {
         onRequestClose={props.onRequestClose}
         swipeToCloseEnabled={false}
         doubleTapToZoomEnabled
-        HeaderComponent={ImagePreviewHeader}
+        {...(props.source.images[props.source.selectedIndex]?.actionsSource && {
+          HeaderComponent: ImagePreviewHeader,
+        })}
+        {...(props.source.images.length > 1 && { FooterComponent: ImagePreviewFooter })}
       />
     </ImagePreviewContext>
   );
@@ -237,21 +311,11 @@ function AndroidFilePreview(props: FilePreviewViewerProps) {
   const selected = source.images[source.selectedIndex]!;
   const images = source.images.filter((image) => !image.failed);
   const gallery = { ...source, images, selectedIndex: images.indexOf(selected) };
-  if (selected.actionsSource)
-    return (
-      <ImagePreview
-        source={gallery}
-        onRequestClose={props.onRequestClose}
-        onAttachFile={props.onAttachFile}
-      />
-    );
   return (
-    <ImageViewing
-      {...imageViewingProps(gallery)}
-      visible
+    <ImagePreview
+      source={gallery}
       onRequestClose={props.onRequestClose}
-      swipeToCloseEnabled={false}
-      doubleTapToZoomEnabled
+      onAttachFile={props.onAttachFile}
     />
   );
 }
