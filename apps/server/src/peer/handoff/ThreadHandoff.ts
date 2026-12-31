@@ -58,6 +58,11 @@ import * as ManagedProjectFolders from "../../project/ManagedProjectFolders.ts";
 import * as ProjectService from "../../project/ProjectService.ts";
 import * as RepositoryIdentityResolver from "../../project/RepositoryIdentityResolver.ts";
 import { forkParked } from "../../serverActivation.ts";
+import {
+  makeFindRemovedWorktree,
+  ThreadWorktreeRestore,
+} from "../../workspace/restoreMissingWorktree.ts";
+import { withWorkspaceLease } from "../../workspace/workspaceLease.ts";
 import * as TaskFolders from "../../workspace/TaskFolders.ts";
 import { projectFolders } from "../../workspace/WorkspaceFolders.ts";
 import * as PeerForwarding from "../PeerForwarding.ts";
@@ -257,6 +262,8 @@ const make = Effect.gen(function* () {
   const links = yield* PeerLinks.PeerLinks;
   const git = yield* HandoffGit.HandoffGit;
   const taskFolders = yield* TaskFolders.TaskFolders;
+  const findRemovedWorktree = yield* makeFindRemovedWorktree();
+  const worktreeRestore = yield* ThreadWorktreeRestore;
   const httpClient = yield* HttpClient.HttpClient;
   const fileSystem = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
@@ -953,9 +960,18 @@ const make = Effect.gen(function* () {
                 extras: requested,
               })
               .pipe(
-                // A folder outside git is refused too: moving only the conversation leaves its files behind.
+                (pack) =>
+                  thread.worktreePath !== null &&
+                  thread.branch !== null &&
+                  !handoff.confirmingImport
+                    ? withWorkspaceLease(
+                        cwd,
+                        worktreeRestore.restoreLeased(thread).pipe(Effect.andThen(pack)),
+                      )
+                    : pack,
                 Effect.mapError(
-                  (error) => new ThreadHandoffError({ reason: "refused", message: error.message }),
+                  (cause) =>
+                    new ThreadHandoffError({ reason: "refused", message: cause.message, cause }),
                 ),
               );
       if (packed !== undefined) {
@@ -1312,18 +1328,19 @@ const make = Effect.gen(function* () {
           (cause) => new ThreadHandoffError({ reason: "failed", message: cause.message, cause }),
         ),
       );
+      const { worktreePath, projectId } = records.thread;
       const cwd =
-        records.thread.worktreePath ??
-        (yield* projects.getById(records.thread.projectId).pipe(
-          Effect.map((project) => Option.getOrUndefined(project)?.workspaceRoot),
-          Effect.orElseSucceed(() => undefined),
-        ));
+        worktreePath === null ||
+        Option.contains(yield* findRemovedWorktree(records.thread), worktreePath)
+          ? yield* projects.getById(projectId).pipe(
+              Effect.map((project) => Option.getOrUndefined(project)?.workspaceRoot),
+              Effect.orElseSucceed(() => undefined),
+            )
+          : worktreePath;
       // The move would refuse it once accepted, so no destination is offered.
       const notGit = cwd !== undefined && !(yield* git.canPack(cwd));
       const scratch =
-        notGit &&
-        records.thread.worktreePath !== null &&
-        (yield* managedFolders.isScratchProject(records.thread.projectId));
+        notGit && worktreePath !== null && (yield* managedFolders.isScratchProject(projectId));
       const options = yield* Effect.forEach(
         listed,
         (link) =>
@@ -1359,7 +1376,7 @@ const make = Effect.gen(function* () {
             return yield* inspectRemoteProject(
               scopeFor(records.thread),
               link.environmentId,
-              records.thread.projectId,
+              projectId,
             ).pipe(
               Effect.map((match) => ({
                 ...destination,

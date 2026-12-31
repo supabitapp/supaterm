@@ -493,6 +493,7 @@ const createThread = (
   laptopEnv: Effect.Success<ReturnType<typeof makeLaptop>>,
   laptopRepo: string,
   id = threadId,
+  branch: string | null = null,
 ) =>
   laptopEnv.orchestrator.dispatch({
     type: "thread.create",
@@ -504,7 +505,7 @@ const createThread = (
     title: "Flaky login test",
     modelSelection,
     runtimeMode: "full-access",
-    branch: null,
+    branch,
     worktreePath: laptopRepo,
   });
 
@@ -1396,6 +1397,38 @@ it.live(
         );
       }),
     ).pipe(Effect.provide(layerTestHost)),
+);
+
+it.live("moving a cleaned-up worktree carries its unpushed commit without a local turn", () =>
+  Effect.scoped(
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const { root, laptopRepo, boxRepo } = yield* makeRepos;
+      const turns = yield* Ref.make<ReadonlyArray<CapturedTurn>>([]);
+      const b = yield* serveBox(boxRepo, path.join(root, "box-state"), turns);
+      const a = yield* makeLaptop(laptopRepo, turns);
+      yield* linkTo(a.links, b, "full-access");
+      const checkout = path.join(root, "laptop-state", "worktrees", "app", "login");
+      const branch = "supaterm/login";
+      yield* git(laptopRepo, ["worktree", "add", "-b", branch, checkout]);
+      yield* createThread(a, checkout, threadId, branch);
+      yield* fs.writeFileString(path.join(checkout, "app.ts"), "export const version = 2;\n");
+      yield* git(checkout, ["commit", "-am", "update app"]);
+      const tip = yield* git(checkout, ["rev-parse", "HEAD"]);
+      yield* git(laptopRepo, ["worktree", "remove", checkout]);
+
+      expect((yield* a.handoff.options(threadId)).options).toMatchObject([
+        { environmentId: box.environmentId, projectId: "project:box", reason: null },
+      ]);
+      expect(yield* fs.exists(checkout)).toBe(false);
+
+      const moved = yield* a.handoff.start({ threadId, environmentId: box.environmentId });
+      if (moved.state !== "departed") return yield* Effect.die("the thread did not move");
+      const there = yield* idle(b.orchestrator, moved.threadId);
+      expect(yield* git(there.thread.worktreePath!, ["rev-parse", "HEAD"])).toBe(tip);
+    }),
+  ).pipe(Effect.provide(layerTestHost)),
 );
 
 it.live("a thread outside git does not arrive without its files", () =>
