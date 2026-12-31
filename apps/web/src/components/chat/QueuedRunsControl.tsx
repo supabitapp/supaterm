@@ -11,10 +11,7 @@ import {
   QUEUED_MESSAGE_ALREADY_NEXT,
   queuedRunMoves,
 } from "@supaterm/client-runtime/state/thread-workflows";
-import {
-  assistantCitationsToPlainText,
-  collectAssistantCitations,
-} from "@supaterm/shared/assistantCitations";
+import { assistantCitationsToPlainText } from "@supaterm/shared/assistantCitations";
 import { isSlashCommand } from "@supaterm/shared/composerTrigger";
 import {
   isAttachmentOnlyBootstrapPrompt,
@@ -55,7 +52,6 @@ import { messageSenderReference, threadReferenceRef } from "@supaterm/client-run
 import { useAtomCommand } from "../../state/use-atom-command";
 import { isImageAttachment, type ChatImageAttachment } from "../../types";
 import { cn } from "~/lib/utils";
-import { markdownProseDirection } from "~/textDirection";
 import { InlineConfirmButton } from "../InlineConfirm";
 import { trimMessageText } from "@supaterm/shared/messageText";
 import { formatShortcutKeyParts, formatShortcutLabel } from "../../keybindings";
@@ -65,7 +61,7 @@ import { toastManager } from "../ui/toast";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { TooltipShortcutLabel } from "../ui/tooltip";
 import type { TimestampFormat } from "@supaterm/contracts/settings";
-import { AssistantCitationChip } from "./AssistantCitationChip";
+import { QueuedMessageText } from "./QueuedMessageText";
 import { GuestMessageName } from "./guestMessageStyle";
 import { TimelineRowTimestamp } from "./TimelineRowParts";
 import { FoldedMessageHeader, useScheduledTaskTitle } from "./TimelineUserMessageRow";
@@ -544,25 +540,6 @@ export function QueuedRunsControl({
 }
 
 type QueuedRunMessage = NonNullable<QueuedThreadRun["message"]>;
-
-function QueuedMessageText({ text }: { readonly text: string }) {
-  const parts: ReactNode[] = [];
-  let cursor = 0;
-  for (const { citation, start, end } of collectAssistantCitations(text)) {
-    parts.push(
-      text.slice(cursor, start),
-      <AssistantCitationChip key={start} citation={citation} />,
-    );
-    cursor = end;
-  }
-  parts.push(text.slice(cursor));
-  const prose = parts.filter((part) => typeof part === "string").join(" ");
-  return (
-    <p className="whitespace-pre-wrap wrap-anywhere" dir={markdownProseDirection(prose)}>
-      {parts}
-    </p>
-  );
-}
 
 /** A queued turn wears its sent form's attribution; only the dashed edge and controls differ. */
 function QueuedMessage(props: {
