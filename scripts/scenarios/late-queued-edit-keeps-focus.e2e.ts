@@ -1,10 +1,8 @@
 /// <reference lib="dom" />
-import type { RuntimeMode } from "@supaterm/contracts/providerPolicy";
 import { expect } from "e2e";
-import * as Effect from "effect/Effect";
 
 import { SCENARIO_HOME } from "../e2e.config.ts";
-import { makeState, rpcClient, runPromise, test, WEB } from "./supaterm.ts";
+import { makeState, runPromise, test, WEB } from "./supaterm.ts";
 
 declare global {
   interface Window {
@@ -19,18 +17,7 @@ test(
   "Saving a queued edit leaves keyboard focus in the thread just opened",
   WEB,
   async ({ supaterm, app, browser, screen }) => {
-    // Returns the previous mode so the shared scenario server can be put back afterwards.
-    const setRuntimeMode = (mode: RuntimeMode) =>
-      runPromise(
-        Effect.gen(function* () {
-          const client = yield* rpcClient(SCENARIO_HOME, app.baseUrl ?? "");
-          const previous = (yield* client["server.getConfig"]({})).settings.defaultRuntimeMode;
-          yield* client["server.updateSettings"]({ patch: { defaultRuntimeMode: mode } });
-          return previous;
-        }).pipe(Effect.scoped),
-      );
-    // Supervised mode makes the approval recording wait for an answer, which keeps the run queued.
-    const previousMode = await setRuntimeMode("approval-required");
+    const previousMode = await supaterm.setRuntimeMode("approval-required");
     try {
       const project = await supaterm.project("demo");
       const source = await supaterm.waitingThread({
@@ -105,7 +92,7 @@ test(
       await app.screenshot("other-thread-after-queued-edit-saves");
       await expect(focusedComposer).toBeHidden({ timeout: 3000 });
     } finally {
-      await setRuntimeMode(previousMode);
+      await supaterm.setRuntimeMode(previousMode);
     }
   },
 );

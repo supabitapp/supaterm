@@ -6,7 +6,7 @@ import * as HttpClientRequest from "effect/http/HttpClientRequest";
 
 import { SCENARIO_HOME } from "../e2e.config.ts";
 import { ScenarioError } from "./shell.ts";
-import { approvalRequiredThreads, makeState, runPromise, test, WEB } from "./supaterm.ts";
+import { makeState, runPromise, test, WEB } from "./supaterm.ts";
 
 /** Archives a thread as an outside agent does: `supaterm_thread_organize` on the server's MCP endpoint. */
 const archiveOverMcp = Effect.fn("scenario.archiveOverMcp")(function* (
@@ -71,9 +71,8 @@ test(
   WEB,
   async ({ supaterm, app, screen }) => {
     // A token from `auth session issue` acts at most in approval-required mode, so the thread must too.
-    const settings = await runPromise(approvalRequiredThreads);
+    const previousMode = await supaterm.setRuntimeMode("approval-required");
     try {
-      await runPromise(settings.apply);
       const project = await supaterm.project("demo");
       const thread = await supaterm.thread({
         project,
@@ -88,7 +87,7 @@ test(
       await expect(screen.getByRole("button", "Unarchive Archived elsewhere")).toBeVisible();
       await app.screenshot("archived-list");
     } finally {
-      await runPromise(settings.restore);
+      await supaterm.setRuntimeMode(previousMode);
     }
   },
 );

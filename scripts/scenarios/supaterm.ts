@@ -9,6 +9,7 @@ import { CommandId, ProjectId, ThreadId } from "@supaterm/contracts/baseSchemas"
 import { ORCHESTRATION_PROTOCOL_VERSION } from "@supaterm/contracts/environment";
 import { EnvironmentHttpApi } from "@supaterm/contracts/environmentHttp";
 import type { ProjectMutation } from "@supaterm/contracts/project";
+import type { RuntimeMode } from "@supaterm/contracts/providerPolicy";
 import { WsRpcGroup } from "@supaterm/contracts/rpc";
 import type { ClientSettings } from "@supaterm/contracts/settings";
 import * as HostProcess from "@supaterm/shared/HostProcess";
@@ -46,11 +47,6 @@ export interface SupatermState {
     title: string,
     files?: Readonly<Record<string, string | Uint8Array>>,
   ) => Promise<string>;
-  /**
-   * Starts a thread in a project and plays one replayed turn per message before returning.
-   * `model` is a dev replay recording: showcase, todo-list, approval, question, multi-turn,
-   * command-output.
-   */
   readonly thread: (input: {
     readonly project: string;
     readonly title: string;
@@ -73,6 +69,7 @@ interface WaitingThreadInput {
 }
 
 export interface Supaterm extends SupatermState {
+  readonly setRuntimeMode: (mode: RuntimeMode) => Promise<RuntimeMode>;
   readonly waitingThread: (input: WaitingThreadInput) => Promise<SupatermThread>;
   readonly connectEnvironment: (host: string, code: string) => Promise<void>;
   /**
@@ -216,9 +213,7 @@ export function makeState(home: string, env: NodeJS.ProcessEnv = {}) {
     readonly messages: ReadonlyArray<string>;
     readonly model?: string;
   }) {
-    // Exit code 2 means the turn waits for an answer, which a scenario may want to start from.
-    const turn = (args: ReadonlyArray<string>) =>
-      cli(["thread", ...args, "--wait", "--json"], [0, 2]);
+    const turn = (args: ReadonlyArray<string>) => cli(["thread", ...args, "--wait", "--json"]);
     const [first = "Start", ...rest] = input.messages;
     const replay = ["--provider", "devReplay", "--model", input.model ?? "multi-turn"];
     const started = yield* turn(["start", input.project, first, "--title", input.title, ...replay]);
@@ -229,6 +224,7 @@ export function makeState(home: string, env: NodeJS.ProcessEnv = {}) {
 
   return {
     cli,
+    thread,
     state: {
       project: (title, files = {}) => runPromise(project(title, files)),
       thread: (input) => runPromise(thread(input)),
@@ -345,6 +341,16 @@ export const rpcClient = Effect.fn("scenario.rpcClient")(function* (home: string
   return yield* RpcClient.make(WsRpcGroup).pipe(Effect.provideContext(protocol));
 });
 
+const setRuntimeMode = Effect.fn("scenario.setRuntimeMode")(function* (
+  origin: string,
+  mode: RuntimeMode,
+) {
+  const client = yield* rpcClient(SCENARIO_HOME, origin);
+  const previous = (yield* client["server.getConfig"]({})).settings.defaultRuntimeMode;
+  yield* client["server.updateSettings"]({ patch: { defaultRuntimeMode: mode } });
+  return previous;
+}, Effect.scoped);
+
 const waitingThread = Effect.fn("scenario.waitingThread")(function* (
   origin: string,
   input: WaitingThreadInput,
@@ -412,6 +418,7 @@ export const test = base.extend<{ supaterm: Supaterm }>({
     await browser.addInitScript(installSocketFrameReader, SOCKET_FRAME_PART_PREFIX);
     await use({
       ...state,
+      setRuntimeMode: (mode) => runPromise(setRuntimeMode(app.baseUrl, mode)),
       waitingThread: (input) => runPromise(waitingThread(app.baseUrl, input)),
       connectEnvironment: async (host, code) => {
         await screen.getByRole("button", "Connect an environment").tap();
@@ -440,29 +447,6 @@ export const test = base.extend<{ supaterm: Supaterm }>({
     });
     await runPromise(cleanup);
   },
-});
-
-/** The terminal's select-all and copy keys, which differ between macOS and Linux browsers. */
-const SettingsJson = Schema.fromJsonString(Schema.Record(Schema.String, Schema.Unknown));
-const decodeSettings = Schema.decodeEffect(SettingsJson);
-const encodeSettings = Schema.encodeEffect(SettingsJson);
-
-/** Puts new threads in approval-required mode, where an approval recording holds its turn open. */
-export const approvalRequiredThreads = Effect.gen(function* () {
-  const fs = yield* FileSystem.FileSystem;
-  const settingsPath = (yield* Path.Path).join(SCENARIO_HOME, "userdata/settings.json");
-  const original = yield* fs.readFileString(settingsPath);
-  const settings = yield* decodeSettings(original);
-  return {
-    apply: fs.writeFileString(
-      settingsPath,
-      yield* encodeSettings({
-        ...settings,
-        defaultRuntimeMode: "approval-required",
-      }),
-    ),
-    restore: fs.writeFileString(settingsPath, original),
-  };
 });
 
 /** The machine the app and its browser run on. */

@@ -1,7 +1,7 @@
 import { expect } from "e2e";
 
 import { SCENARIO_HOME } from "../e2e.config.ts";
-import { approvalRequiredThreads, makeState, runPromise, test, WEB } from "./supaterm.ts";
+import { makeState, runPromise, test, WEB } from "./supaterm.ts";
 
 test(
   "/compact sent while the agent works waits for the turn",
@@ -17,31 +17,28 @@ test(
     });
     await supaterm.open(thread);
 
-    const composer = screen.getByRole("textbox");
-    await composer.tap();
-    await composer.pressSequentially("Show me again");
-    await composer.press("Enter");
+    const { cli } = makeState(SCENARIO_HOME);
+    await runPromise(cli(["thread", "send", thread.threadId, "Show me again"]));
     await expect(screen.getByRole("button", "Stop generation")).toBeVisible();
 
     // The trailing space closes the slash menu so Enter sends instead of picking a command.
+    const composer = screen.getByRole("textbox");
+    await composer.tap();
     await composer.pressSequentially("/compact ");
     await composer.press("Enter");
     await app.screenshot("compact-sent");
     await expect(screen.getByRole("button", "Edit queued message")).toBeVisible();
 
-    const settings = await runPromise(approvalRequiredThreads);
+    const previousMode = await supaterm.setRuntimeMode("approval-required");
     try {
       // An approval holds this turn open, so the queued command stays put while Send now is hovered.
-      await runPromise(settings.apply);
       const waiting = await supaterm.waitingThread({
         project,
         title: "Waiting work",
         message: "Change the file",
         model: "approval",
       });
-      await runPromise(
-        makeState(SCENARIO_HOME).cli(["thread", "send", waiting.threadId, "/compact"]),
-      );
+      await runPromise(cli(["thread", "send", waiting.threadId, "/compact"]));
       await supaterm.open(waiting);
       // The approval renders last and moves the queue; hover once it is in place.
       await screen.getByRole("button", "Approve", { exact: true }).waitFor({ timeout: 30_000 });
@@ -53,7 +50,7 @@ test(
       ).toBeVisible();
       await app.screenshot("send-now-tooltip");
     } finally {
-      await runPromise(settings.restore);
+      await supaterm.setRuntimeMode(previousMode);
     }
   },
 );

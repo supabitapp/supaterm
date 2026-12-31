@@ -4,20 +4,13 @@ import * as Effect from "effect/Effect";
 import * as Path from "effect/Path";
 
 import { SCENARIO_HOME } from "../e2e.config.ts";
-import { makeState, rpcClient, runPromise, test, WEB } from "./supaterm.ts";
+import { makeState, runPromise, test, WEB } from "./supaterm.ts";
 
 test(
   "A queued message starts after checkpoint storage gives up",
   WEB,
   async ({ supaterm, app, screen }) => {
-    const updateRuntimeMode = (mode: "approval-required" | "full-access") =>
-      runPromise(
-        Effect.gen(function* () {
-          const client = yield* rpcClient(SCENARIO_HOME, app.baseUrl);
-          yield* client["server.updateSettings"]({ patch: { defaultRuntimeMode: mode } });
-        }).pipe(Effect.scoped),
-      );
-    await updateRuntimeMode("approval-required");
+    const previousMode = await supaterm.setRuntimeMode("approval-required");
     try {
       const project = await supaterm.project("checkpoint-storage-failure");
       const thread = await supaterm.waitingThread({
@@ -73,7 +66,7 @@ test(
         db.exec("DROP TRIGGER reject_first_turn_checkpoint");
       }
     } finally {
-      await updateRuntimeMode("full-access");
+      await supaterm.setRuntimeMode(previousMode);
     }
   },
 );

@@ -1,37 +1,14 @@
 import { expect } from "e2e";
-import * as Effect from "effect/Effect";
-import * as FileSystem from "effect/FileSystem";
-import * as Path from "effect/Path";
-import * as Schema from "effect/Schema";
 
 import { SCENARIO_HOME } from "../e2e.config.ts";
 import { makeState, runPromise, test, WEB } from "./supaterm.ts";
-
-const SettingsJson = Schema.fromJsonString(Schema.Record(Schema.String, Schema.Unknown));
-const decodeSettings = Schema.decodeEffect(SettingsJson);
-const encodeSettings = Schema.encodeEffect(SettingsJson);
-
-const threadRuntimeSettings = Effect.gen(function* () {
-  const fs = yield* FileSystem.FileSystem;
-  const settingsPath = (yield* Path.Path).join(SCENARIO_HOME, "userdata/settings.json");
-  const original = yield* fs.readFileString(settingsPath);
-  const settings = yield* decodeSettings(original);
-  return {
-    supervise: fs.writeFileString(
-      settingsPath,
-      yield* encodeSettings({ ...settings, defaultRuntimeMode: "approval-required" }),
-    ),
-    restore: fs.writeFileString(settingsPath, original),
-  };
-});
 
 test(
   "A queued message runs with the model chosen while editing it",
   WEB,
   async ({ supaterm, app, screen, browser }) => {
-    const settings = await runPromise(threadRuntimeSettings);
+    const previousMode = await supaterm.setRuntimeMode("approval-required");
     try {
-      await runPromise(settings.supervise);
       const project = await supaterm.project("demo");
       const thread = await supaterm.waitingThread({
         project,
@@ -63,7 +40,7 @@ test(
         .toBe("showcase");
       await app.screenshot("queued-model");
     } finally {
-      await runPromise(settings.restore);
+      await supaterm.setRuntimeMode(previousMode);
     }
   },
 );

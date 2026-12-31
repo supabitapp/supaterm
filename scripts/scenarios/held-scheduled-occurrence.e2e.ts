@@ -1,15 +1,13 @@
 import { expect } from "e2e";
 
-import { approvalRequiredThreads, runPromise, test, WEB } from "./supaterm.ts";
+import { test, WEB } from "./supaterm.ts";
 
 test(
   "A recurring task reports when its queued occurrence is held",
   { ...WEB, tags: ["scheduled-interval"] },
   async ({ supaterm, app, screen }) => {
-    const settings = await runPromise(approvalRequiredThreads);
+    const previousMode = await supaterm.setRuntimeMode("approval-required");
     try {
-      // Supervised mode makes the approval recording wait for an answer, which holds its turn open.
-      await runPromise(settings.apply);
       const project = await supaterm.project("scheduled-hold");
       await supaterm.thread({ project, title: "Earlier work", messages: ["Start"] });
       const thread = await supaterm.waitingThread({
@@ -49,7 +47,7 @@ test(
       ).toBeVisible({ timeout: 100_000 });
       await app.screenshot("held-scheduled-task");
     } finally {
-      await runPromise(settings.restore);
+      await supaterm.setRuntimeMode(previousMode);
     }
   },
 );
