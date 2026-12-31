@@ -44,7 +44,6 @@ export function useWorktreeSetup(input: {
   if (next !== current) setHeld(next ? { key, hold: next } : null);
   return resolveVisibleWorktreeSetup({
     live: next?.snapshot ?? null,
-    recorded: null,
     runs: input.runs,
     userMessages: input.userMessages,
   });

@@ -15,7 +15,7 @@ import {
   type TurnFoldReplyEntry,
 } from "@supaterm/client-runtime/turn-fold-replies";
 import {
-  worktreeSetupAgentStarted,
+  worktreeSetupIsSummary,
   worktreeSetupPlacement,
 } from "@supaterm/client-runtime/worktree-setup";
 import { resolveUserMessageGrouping, isSteerIntent } from "@supaterm/client-runtime/user-message";
@@ -3001,19 +3001,17 @@ export function deriveMessagesTimelineRows(
     });
   }
 
-  const setupHandedOff =
-    input.worktreeSetup !== null &&
-    input.worktreeSetup !== undefined &&
-    worktreeSetupAgentStarted(input.worktreeSetup) &&
-    input.latestRun?.startedAt != null;
-  const setupOwnsWorkingSlot = !setupHandedOff && input.worktreeSetup?.phase === "running";
+  const setupSummary =
+    input.worktreeSetup != null &&
+    worktreeSetupIsSummary(input.worktreeSetup, input.latestRun?.startedAt != null);
+  const setupOwnsWorkingSlot = !setupSummary && input.worktreeSetup?.phase === "running";
   if (input.worktreeSetup) {
     const setupRow = {
       kind: "worktree-setup",
       id: WORKTREE_SETUP_ROW_ID,
       createdAt: input.worktreeSetup.startedAt,
       snapshot: input.worktreeSetup,
-      embedded: setupHandedOff || input.worktreeSetup.phase === "done",
+      embedded: setupSummary,
     } as const;
     const userRows = nextRows.flatMap((row, index) =>
       row.kind === "message" && row.message.role === "user"

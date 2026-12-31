@@ -225,7 +225,7 @@ function StageRow({
       }
       trailing={
         <>
-          {trailing ? (
+          {trailing && stage.status !== "failed" ? (
             <span
               dir="ltr"
               className="max-w-1/2 min-w-0 truncate text-xs text-muted-foreground tabular-nums"
@@ -424,6 +424,11 @@ export function WorktreeSetupCard({
             setupEndedAt={snapshot.endedAt}
             scriptName={snapshot.setupScript?.name ?? null}
           />
+          {stage.status === "failed" && stage.detail ? (
+            <p className="mb-1 ml-8 wrap-anywhere text-xs text-destructive-foreground">
+              {stage.detail}
+            </p>
+          ) : null}
           {stage.id === "setup-script" ? (
             <Collapsible
               open={

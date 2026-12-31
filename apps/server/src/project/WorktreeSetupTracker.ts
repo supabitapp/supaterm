@@ -26,6 +26,8 @@ import * as KeyValueStore from "effect/persistence/KeyValueStore";
 import * as ServerConfig from "../config.ts";
 import * as PubSub from "effect/PubSub";
 import * as Queue from "effect/Queue";
+import * as RcMap from "effect/RcMap";
+import * as Semaphore from "effect/Semaphore";
 import * as Ref from "effect/Ref";
 import type * as Scope from "effect/Scope";
 import * as Stream from "effect/Stream";
@@ -134,6 +136,16 @@ interface TrackedSetup {
 }
 
 export const make = Effect.gen(function* () {
+  const attempts = yield* RcMap.make({ lookup: (_id: ThreadId) => Semaphore.make(1) });
+  const serialize = <A>(
+    effect: Effect.Effect<A>,
+    key: ThreadId | { readonly threadId: ThreadId },
+  ) =>
+    Effect.scoped(
+      Effect.flatMap(RcMap.get(attempts, typeof key === "string" ? key : key.threadId), (gate) =>
+        gate.withPermits(1)(effect),
+      ),
+    );
   const history = KeyValueStore.toSchemaStore(
     yield* KeyValueStore.KeyValueStore,
     WorktreeSetupSnapshot,
@@ -192,7 +204,6 @@ export const make = Effect.gen(function* () {
       return next;
     }).pipe(
       Effect.andThen(publish(threadId, null)),
-      // After retention, subscribers see null and accept any sequence; the counter can reset.
       Effect.tap(() => Effect.sync(() => lastSequenceByThread.delete(threadId))),
     );
 
@@ -213,7 +224,7 @@ export const make = Effect.gen(function* () {
     yield* publish(threadId, snapshot);
     if (snapshot.phase === "running") yield* history.remove(threadId).pipe(Effect.ignore);
     else yield* save(snapshot);
-  });
+  }, serialize);
 
   const begin: WorktreeSetupTracker["Service"]["begin"] = Effect.fn("WorktreeSetupTracker.begin")(
     function* (input) {
@@ -347,7 +358,7 @@ export const make = Effect.gen(function* () {
     );
     retentionFibers.set(threadId, fiber);
     return snapshot;
-  });
+  }, serialize);
 
   const recordFailedScript: WorktreeSetupTracker["Service"]["recordFailedScript"] = Effect.fn(
     "WorktreeSetupTracker.recordFailedScript",
@@ -601,7 +612,11 @@ const historyLayer = Layer.unwrap(
           Layer.succeed(FileSystem.FileSystem, fs.value),
         ),
       ),
-      Layer.catch(() => KeyValueStore.layerMemory),
+      Layer.catch(() =>
+        Layer.effectDiscard(
+          Effect.logWarning("Worktree setup history is unavailable on disk"),
+        ).pipe(Layer.provideMerge(KeyValueStore.layerMemory)),
+      ),
     );
   }),
 );

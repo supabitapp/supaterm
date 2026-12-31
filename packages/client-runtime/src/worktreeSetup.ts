@@ -9,28 +9,28 @@ import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
 import * as DateTime from "effect/DateTime";
 import { toServerClock } from "./clock.ts";
 
-type SetupRun = Pick<OrchestrationV2Run, "startedAt" | "status" | "userMessageId" | "requestedAt">;
+type SetupRun = Pick<OrchestrationV2Run, "status" | "userMessageId" | "requestedAt">;
 
 export function resolveVisibleWorktreeSetup(input: {
   live: WorktreeSetupSnapshot | null;
-  recorded: WorktreeSetupSnapshot | null;
   runs: ReadonlyArray<SetupRun>;
   /** User messages the client shows or has submitted, including optimistic and steering sends. */
   userMessages: ReadonlyArray<{ readonly id: string; readonly createdAt: string }>;
 }): WorktreeSetupSnapshot | null {
-  const snapshot =
-    input.live && (!input.recorded || input.live.sequence >= input.recorded.sequence)
-      ? input.live
-      : input.recorded;
+  const snapshot = input.live;
   if (!snapshot) return null;
   if (snapshot.phase === "running") return snapshot;
   if (snapshot.phase === "done") {
     const first = input.runs[0];
-    return first &&
-      input.runs.length > 1 &&
-      !input.userMessages.some((message) => message.id === first.userMessageId)
-      ? null
-      : snapshot;
+    if (!first || input.runs.length === 1) return snapshot;
+    const anchor = agentWaitedForScript(snapshot) ? snapshot.startedAt : snapshot.endedAt;
+    return input.userMessages.some(
+      (message) =>
+        message.id === first.userMessageId ||
+        (anchor !== null && Date.parse(message.createdAt) <= Date.parse(anchor)),
+    )
+      ? snapshot
+      : null;
   }
   const sentAt = new Map(input.userMessages.map((message) => [message.id, message.createdAt]));
   for (const run of input.runs) {
@@ -83,6 +83,10 @@ function worktreeSetupSettledAfter(
 ): boolean {
   const sent = typeof sentAt === "number" ? sentAt : Date.parse(sentAt);
   return snapshot.endedAt !== null && Date.parse(snapshot.endedAt) > sent;
+}
+
+export function worktreeSetupIsSummary(snapshot: WorktreeSetupSnapshot, turnStarted: boolean) {
+  return snapshot.phase === "done" || (turnStarted && worktreeSetupAgentStarted(snapshot));
 }
 
 export function worktreeSetupSummaryStatus(snapshot: WorktreeSetupSnapshot) {

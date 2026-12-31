@@ -60,13 +60,6 @@ export function finishWorktreeSetupExit(
     : presence;
 }
 
-export function worktreeSetupCardMode(
-  snapshot: WorktreeSetupSnapshot,
-  handedOff: boolean,
-): "card" | "summary" {
-  return snapshot.phase === "done" || handedOff ? "summary" : "card";
-}
-
 /** The feed row the setup card renders below, as on web; -1 when the feed has no prompt yet. */
 export function resolveWorktreeSetupAnchorIndex(
   feed: ReadonlyArray<ThreadFeedRow>,

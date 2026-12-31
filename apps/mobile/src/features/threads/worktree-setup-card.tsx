@@ -8,7 +8,7 @@ import {
 } from "@supaterm/contracts/worktreeSetup";
 import { worktreeSetupStageLabel } from "@supaterm/client-runtime/contract-labels";
 import {
-  worktreeSetupAgentStarted,
+  worktreeSetupIsSummary,
   worktreeSetupSkip,
   worktreeSetupSlowAt,
   worktreeSetupSummaryStatus,
@@ -35,7 +35,7 @@ import { useVisibleElapsedClock } from "./use-visible-second-clock";
 import { useGT, useMessages } from "gt-react-native";
 import { useFormattingLocale } from "../../i18n/formattingLocale";
 
-import { worktreeSetupCardMode, type WorktreeSetupCardProps } from "./worktree-setup-state";
+import type { WorktreeSetupCardProps } from "./worktree-setup-state";
 
 function Elapsed({
   environmentId,
@@ -107,22 +107,13 @@ export function WorktreeSetupCard({
       accessibilityElementsHidden={exiting}
       importantForAccessibility={exiting ? "no-hide-descendants" : "auto"}
     >
-      <SetupCard {...props} />
+      {worktreeSetupIsSummary(props.snapshot, props.turnStarted) ? (
+        <WorktreeSetupSummaryRow {...props} />
+      ) : (
+        <WorktreeSetupHeaderCard {...props} />
+      )}
     </Animated.View>
   );
-}
-
-function SetupCard(
-  props: WorktreeSetupCardProps & {
-    readonly environmentId: EnvironmentId;
-  },
-) {
-  const mode = worktreeSetupCardMode(
-    props.snapshot,
-    props.turnStarted && worktreeSetupAgentStarted(props.snapshot),
-  );
-  if (mode === "summary") return <WorktreeSetupSummaryRow {...props} />;
-  return <WorktreeSetupHeaderCard {...props} />;
 }
 
 function WorktreeSetupHeaderCard(
@@ -197,6 +188,11 @@ function SetupStages({
           setupEndedAt={snapshot.endedAt}
           compact={compact}
         />
+        {stage.status === "failed" && stage.detail ? (
+          <Text selectable className="ml-8 text-xs text-danger-foreground">
+            {stage.detail}
+          </Text>
+        ) : null}
         {stage.id === "setup-script" &&
         (stage.status === "running" ||
           stage.status === "failed" ||
@@ -417,7 +413,7 @@ function StageRow({
           {label}
         </Text>
       )}
-      {detail ? (
+      {detail && stage.status !== "failed" ? (
         <Text numberOfLines={1} className="max-w-[25%] shrink text-2xs text-foreground-secondary">
           {detail}
         </Text>
