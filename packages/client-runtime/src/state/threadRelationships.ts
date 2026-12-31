@@ -216,24 +216,26 @@ export function threadRelationshipRowStatus(
   return thread?.activityRunStatus ?? thread?.status ?? null;
 }
 
-function threadCreatedAtMillis(node: ThreadRelationshipNode | undefined): number | null {
-  const createdAt: unknown = node?.thread?.createdAt;
-  if (!DateTime.isDateTime(createdAt)) return null;
-  const millis = DateTime.toEpochMillis(createdAt);
-  return Number.isFinite(millis) ? millis : null;
-}
-
 export function orderWebThreadLineageRows(input: {
+  readonly latestByChild: ReadonlyMap<ThreadId, OrchestrationV2Subagent>;
   readonly graph: ThreadRelationshipGraph;
   readonly rows: ReadonlyArray<ThreadRelationshipWalkRow>;
   readonly currentThreadId: ThreadId;
 }): ReadonlyArray<ThreadRelationshipWalkRow> {
+  const createdAtMillis = (threadId: ThreadId) => {
+    const createdAt =
+      input.graph.nodes.get(threadId)?.thread?.createdAt ??
+      input.latestByChild.get(threadId)?.startedAt;
+    if (!DateTime.isDateTime(createdAt)) return null;
+    const millis = DateTime.toEpochMillis(createdAt);
+    return Number.isFinite(millis) ? millis : null;
+  };
   return [...input.rows].sort((left, right) => {
     const leftIsParent = isParentThreadRelationship(left.edge, input.currentThreadId);
     const rightIsParent = isParentThreadRelationship(right.edge, input.currentThreadId);
     if (leftIsParent !== rightIsParent) return leftIsParent ? -1 : 1;
-    const leftCreatedAt = threadCreatedAtMillis(input.graph.nodes.get(left.threadId));
-    const rightCreatedAt = threadCreatedAtMillis(input.graph.nodes.get(right.threadId));
+    const leftCreatedAt = createdAtMillis(left.threadId);
+    const rightCreatedAt = createdAtMillis(right.threadId);
     if (leftCreatedAt !== rightCreatedAt) {
       if (leftCreatedAt === null) return 1;
       if (rightCreatedAt === null) return -1;

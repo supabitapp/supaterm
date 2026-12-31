@@ -157,7 +157,7 @@ async function setup() {
       screen.rerender(cloneElement(current));
     });
   const click = async (element: HTMLElement) => await act(async () => element.click());
-  const buttons = () => [...container.querySelectorAll("button")];
+  const buttons = () => [...container.querySelectorAll<HTMLButtonElement>("button:not([inert] *)")];
   const allByLabel = (label: string) =>
     buttons().filter((button) => button.getAttribute("aria-label") === label);
   function byLabel(label: string) {
@@ -412,7 +412,7 @@ it("shows the matching child agent details and refreshes them when the agent set
   expect(text()).toContain("Previous agents");
   expect(text()).toMatch(/Checker 2m$/);
   expect(text()).not.toContain("(1)");
-  expect(text()).not.toContain("running");
+  await vi.waitFor(() => expect(text()).not.toContain("running"));
   expect(text()).not.toContain("Worker");
   await click(sectionToggle(true));
   await vi.waitFor(() => expect(text()).not.toContain("Checker"));

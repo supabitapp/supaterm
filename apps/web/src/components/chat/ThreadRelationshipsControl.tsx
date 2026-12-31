@@ -48,7 +48,7 @@ import {
   PlusIcon,
   SquareIcon,
 } from "@supaterm/icons";
-import { memo, useId, useRef, useState, type ComponentProps, type ReactNode } from "react";
+import { memo, useId, useRef, useState, type ComponentProps, type ReactElement } from "react";
 
 import { cn } from "~/lib/utils";
 import { textDirection } from "~/textDirection";
@@ -90,6 +90,7 @@ import { useEnvironmentQuery } from "../../state/query";
 import { AgentElapsed } from "./AgentElapsed";
 import { deriveSubagentElapsedMs } from "@supaterm/shared/orchestrationTiming";
 import { ThreadRelationshipIcon, threadRelationshipStatusLabel } from "./ThreadRelationshipIcon";
+import { LineagePresence, LineageRows } from "./ThreadLineageMotion";
 import { ThreadLineageWorkflowRow } from "./ThreadLineageWorkflowRow";
 
 import { Tooltip, TooltipPopup, TooltipProvider, TooltipTrigger } from "../ui/tooltip";
@@ -108,7 +109,8 @@ function ThreadLineageRowList(props: {
   readonly hiddenCount: number;
   readonly loadOnScroll?: boolean;
   readonly onShowMore: () => void;
-  readonly children: ReactNode;
+  readonly children: ReactElement | ReactElement[];
+  readonly pageSize?: number | undefined;
 }) {
   const gt = useGT();
   const listRef = useRef<HTMLUListElement>(null);
@@ -140,16 +142,24 @@ function ThreadLineageRowList(props: {
             : "max-h-[13.5rem] [scrollbar-width:none] has-data-workflow-expanded:max-h-[min(28rem,55dvh)] [&::-webkit-scrollbar]:hidden",
         )}
       >
-        {props.children}
+        {Array.isArray(props.children) ? (
+          <LineageRows listRef={listRef} pageSize={props.pageSize}>
+            {props.children}
+          </LineageRows>
+        ) : (
+          props.children
+        )}
       </ul>
-      {!props.loadOnScroll && props.hiddenCount > 0 ? (
-        <ThreadDetailsControl onClick={showMore} tone="muted">
-          <PlusIcon aria-hidden className="size-3.5 shrink-0" />
-          <T>
-            Show <Var>{Math.min(props.hiddenCount, THREAD_LINEAGE_PAGE_COUNT)}</Var> more
-          </T>
-        </ThreadDetailsControl>
-      ) : null}
+      <LineagePresence>
+        {!props.loadOnScroll && props.hiddenCount > 0 ? (
+          <ThreadDetailsControl onClick={showMore} tone="muted">
+            <PlusIcon aria-hidden className="size-3.5 shrink-0" />
+            <T>
+              Show <Var>{Math.min(props.hiddenCount, THREAD_LINEAGE_PAGE_COUNT)}</Var> more
+            </T>
+          </ThreadDetailsControl>
+        ) : null}
+      </LineagePresence>
     </>
   );
 }
@@ -175,7 +185,7 @@ function ThreadLineageGroup(props: {
   readonly runningCount?: number;
   readonly pendingCount?: number;
   readonly onExpandedChange?: ((expanded: boolean) => void) | undefined;
-  readonly children: (rows: ReadonlyArray<LineageRow>) => ReactNode;
+  readonly children: (rows: ReadonlyArray<LineageRow>) => ReactElement[];
 }) {
   const gt = useGT();
   const [uncontrolledExpanded, setUncontrolledExpanded] = useState(props.expanded);
@@ -193,8 +203,8 @@ function ThreadLineageGroup(props: {
     const status = lineageRowStatus(row);
     return status === "failed" || status === "error";
   }).length;
-  if (count === 0) return null;
-  return (
+  if (count === 0) return <LineagePresence>{null}</LineagePresence>;
+  const content = (
     <Collapsible open={expanded}>
       <CollapsibleSectionHeader
         size="sm"
@@ -224,6 +234,7 @@ function ThreadLineageGroup(props: {
         <ThreadLineageRowList
           label={props.label}
           loadOnScroll={props.loadOnScroll}
+          pageSize={props.loadOnScroll ? visibleCount : undefined}
           hiddenCount={props.rows.length - visibleRows.length}
           onShowMore={() => setVisibleCount((count) => count + THREAD_LINEAGE_PAGE_COUNT)}
         >
@@ -232,6 +243,7 @@ function ThreadLineageGroup(props: {
       </CollapsiblePanel>
     </Collapsible>
   );
+  return <LineagePresence>{content}</LineagePresence>;
 }
 
 function relationshipLabel(
@@ -345,7 +357,7 @@ function RemoteSubagentRow(props: {
   const trigger = useSideThreadTrigger();
   const opener = useLinkedThreadOpener(props.parentRef, remoteChild, title);
   return (
-    <li
+    <div
       className={cn(
         "group relative flex items-center rounded-lg",
         !isFinishedAgentStatus(status) && "h-8",
@@ -419,7 +431,7 @@ function RemoteSubagentRow(props: {
           />
         </TooltipPopup>
       </Tooltip>
-    </li>
+    </div>
   );
 }
 
@@ -599,25 +611,24 @@ export const ThreadRelationshipsPanel = memo(function ThreadRelationshipsPanel(p
   const projected = projection?.subagents ?? [];
   const runtimeSubagents = projectedSubagentsToRuntime(projected);
   const byId = new Map(runtimeSubagents.map((agent) => [agent.id, agent]));
+  const latestByChild = selectLatestSubagentsByChildThread(projected);
   const subagentsByThreadId = new Map(
-    [...selectLatestSubagentsByChildThread(projected).entries()].map(
-      ([childThreadId, subagent]) => [
-        childThreadId,
-        {
-          ...byId.get(subagent.id)!,
-          id: subagent.id,
-          threadId: subagent.threadId,
-          runId: subagent.runId,
-          nativeTaskRef: subagent.nativeTaskRef,
-          nativeStatus: subagent.status,
-          parked: subagent.status === "idle" && subagent.parked === true,
-          driver: subagent.driver,
-          providerInstanceId: subagent.providerInstanceId,
-          origin: subagent.origin,
-          modelSelection: subagent.modelSelection,
-        },
-      ],
-    ),
+    [...latestByChild.entries()].map(([childThreadId, subagent]) => [
+      childThreadId,
+      {
+        ...byId.get(subagent.id)!,
+        id: subagent.id,
+        threadId: subagent.threadId,
+        runId: subagent.runId,
+        nativeTaskRef: subagent.nativeTaskRef,
+        nativeStatus: subagent.status,
+        parked: subagent.status === "idle" && subagent.parked === true,
+        driver: subagent.driver,
+        providerInstanceId: subagent.providerInstanceId,
+        origin: subagent.origin,
+        modelSelection: subagent.modelSelection,
+      },
+    ]),
   );
   const workflowGroupsById = new Map(
     deriveWorkflowGroups(runtimeSubagents).map((group) => [group.workflow.id, group]),
@@ -638,6 +649,7 @@ export const ThreadRelationshipsPanel = memo(function ThreadRelationshipsPanel(p
   const currentProject = projects.find((project) => project.id === currentThread?.projectId);
   const relationshipRows = orderWebThreadLineageRows({
     graph,
+    latestByChild,
     rows: immediateThreadRelationships(graph, props.threadId),
     currentThreadId: props.threadId,
   })
@@ -807,13 +819,10 @@ export const ThreadRelationshipsPanel = memo(function ThreadRelationshipsPanel(p
       : []),
   ];
 
-  if (
+  const empty =
     groups.every((group) => group.rows.length === 0) &&
     (!props.showLineage || runningCount === 0) &&
-    delegatedFrom == null
-  ) {
-    return null;
-  }
+    delegatedFrom == null;
 
   const sideChatParentId = currentThread?.lineage.sideChat
     ? currentThread.lineage.parentThreadId
@@ -865,7 +874,7 @@ export const ThreadRelationshipsPanel = memo(function ThreadRelationshipsPanel(p
     }
   };
 
-  return (
+  const panel = empty ? null : (
     <TooltipProvider>
       <ThreadDetailsSection
         headingId="thread-details-lineage-heading"
@@ -1105,7 +1114,7 @@ export const ThreadRelationshipsPanel = memo(function ThreadRelationshipsPanel(p
                   );
                 }
                 return (
-                  <li
+                  <div
                     key={threadId}
                     className={`group relative flex items-center rounded-lg ${THREAD_DETAILS_PANEL_ROW_HEIGHT_CLASS}`}
                   >
@@ -1139,7 +1148,7 @@ export const ThreadRelationshipsPanel = memo(function ThreadRelationshipsPanel(p
                         </SharedTooltipTrigger>
                       </div>
                     ) : null}
-                  </li>
+                  </div>
                 );
               })
             }
@@ -1148,4 +1157,5 @@ export const ThreadRelationshipsPanel = memo(function ThreadRelationshipsPanel(p
       </ThreadDetailsSection>
     </TooltipProvider>
   );
+  return <LineagePresence key={threadScopeKey}>{panel}</LineagePresence>;
 });
