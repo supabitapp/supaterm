@@ -13,6 +13,7 @@ import {
   connectFleetThrough,
   joinFleetAsDevice,
   leaveFleetAsDevice,
+  migrateConnectedToFleet,
   migrateToFleet,
 } from "../fleet.ts";
 import type * as ClientCapabilities from "../platform/capabilities.ts";
@@ -97,6 +98,16 @@ export function createFleetAtoms<R, E>(
       }) => migrateToFleet(input.base, input.others),
     }),
     /** This device's member key, or null when it is not a Fleet device itself. */
+    migrateConnected: createRuntimeCommand(runtime, {
+      label: "fleet:migrate-connected",
+      concurrency: { mode: "singleFlight", key: () => "migrate" },
+      execute: (
+        candidates: ReadonlyArray<{
+          readonly environmentId: EnvironmentId;
+          readonly local: boolean;
+        }>,
+      ) => migrateConnectedToFleet(candidates),
+    }),
     deviceKey: createRuntimeCommand(runtime, {
       label: "fleet:device-key",
       execute: () =>

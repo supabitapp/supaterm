@@ -838,6 +838,7 @@ export const WS_METHODS = {
   prepareRelay: "relay.prepare",
   subscribeResourceTelemetry: "subscribeResourceTelemetry",
   fleetSubscribe: "fleet.subscribe",
+  fleetGet: "fleet.get",
   fleetInvite: "fleet.invite",
   fleetCancelInvitation: "fleet.cancelInvitation",
   fleetJoin: "fleet.join",
@@ -2829,6 +2830,11 @@ const WsFleetSubscribeRpc = Rpc.make(WS_METHODS.fleetSubscribe, {
   error: EnvironmentAuthorizationError,
   stream: true,
 });
+const WsFleetGetRpc = Rpc.make(WS_METHODS.fleetGet, {
+  payload: Schema.Struct({}),
+  success: FleetView,
+  error: EnvironmentAuthorizationError,
+});
 const WsFleetInviteRpc = Rpc.make(WS_METHODS.fleetInvite, {
   payload: Schema.Struct({}),
   success: FleetInvitation,
@@ -3135,6 +3141,7 @@ export const WsRpcGroup = RpcGroup.make(
   WsSubscribeAuthAccessRpc,
   WsSubscribeRelayStatusRpc,
   WsFleetSubscribeRpc,
+  WsFleetGetRpc,
   WsFleetInviteRpc,
   WsFleetCancelInvitationRpc,
   WsFleetJoinRpc,

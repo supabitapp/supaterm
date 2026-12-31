@@ -448,3 +448,33 @@ export const fleetPendingRemovals = (view: FleetView) => {
         ],
   );
 };
+
+/**
+ * Turns Fleet on for the computers this client holds full access on: the one already in a Fleet
+ * (this computer first) becomes the base, or this computer starts one, and the rest join it.
+ */
+export const migrateConnectedToFleet = Effect.fn("clientRuntime.fleet.migrateConnected")(function* (
+  candidates: ReadonlyArray<{ readonly environmentId: EnvironmentId; readonly local: boolean }>,
+) {
+  const viewed = yield* Effect.forEach(
+    candidates,
+    (candidate) =>
+      runEnvironmentRpcCommand(candidate.environmentId, WS_METHODS.fleetGet, {}).pipe(
+        Effect.option,
+        Effect.map((view) => ({ ...candidate, view: Option.getOrUndefined(view) })),
+      ),
+    { concurrency: 4 },
+  );
+  const reachable = viewed.filter((candidate) => candidate.view !== undefined);
+  const ordered = [...reachable].sort((left, right) => Number(right.local) - Number(left.local));
+  const base = ordered.find((candidate) => candidate.view?.self != null) ?? ordered[0];
+  if (base === undefined) return [];
+  return yield* migrateToFleet(
+    base.environmentId,
+    reachable.flatMap((candidate) =>
+      candidate.environmentId !== base.environmentId && candidate.view?.self === null
+        ? [candidate.environmentId]
+        : [],
+    ),
+  );
+});
