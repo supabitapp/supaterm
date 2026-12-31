@@ -79,6 +79,7 @@
     "./orchestrationTiming": "./src/orchestrationTiming.ts",
     "./remote": "./src/remote.ts",
     "./stableStringify": "./src/stableStringify.ts",
+    "./fleet": "./src/fleet.ts",
     "./desktopBootstrapToken": "./src/desktopBootstrapToken.ts",
     "./desktopReadinessProof": "./src/desktopReadinessProof.ts",
     "./oauthScope": "./src/oauthScope.ts",
