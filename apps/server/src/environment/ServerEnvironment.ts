@@ -253,6 +253,7 @@ const make = Effect.fn("ServerEnvironment.make")(function* <R>(
       // A Mac clones its cached checkout instead, which is about as fast.
       ...(hostPlatform === "darwin" ? {} : { createWorktreeAhead: true }),
       threadForceStop: true,
+      fleet: true,
       hostPressure: true,
       usageLimitSources: true,
       modelCatalogRefresh: true,

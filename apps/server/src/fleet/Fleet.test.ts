@@ -8,10 +8,13 @@ import {
   signFleetProof,
   verifyFleetChange,
 } from "@supaterm/shared/fleet";
+import { AuthStandardClientScopes } from "@supaterm/contracts/auth";
 import * as Effect from "effect/Effect";
 import * as Stream from "effect/Stream";
 
 import { makeWords, serveFleetHost, type FleetHost } from "./Fleet.testkit.ts";
+
+const owner = { scopes: AuthStandardClientScopes };
 
 const labels = (view: FleetView) =>
   (view.state?.members ?? []).map(({ member }) => member.label).toSorted();
@@ -35,8 +38,11 @@ it.effect(
         const macbook = yield* serveFleetHost("MacBook", words);
         const vps = yield* serveFleetHost("VPS", words);
 
-        const invitation = yield* macbook.fleet.invite;
-        const joined = yield* vps.fleet.join(invitation.words);
+        // An invitation hands out full access, so a narrower session cannot mint one.
+        const narrow = yield* macbook.fleet.invite({ scopes: ["access:write"] }).pipe(Effect.flip);
+        expect(narrow.reason).toBe("forbidden");
+        const invitation = yield* macbook.fleet.invite(owner);
+        const joined = yield* vps.fleet.join(invitation.words, owner);
         expect(labels(joined)).toEqual(["MacBook", "VPS"]);
         expect(labels(yield* macbook.fleet.view)).toEqual(["MacBook", "VPS"]);
         // The invitation was spent by the VPS, so nobody else gets in with it.
@@ -58,7 +64,7 @@ it.effect(
           key: fleetMemberKey(phone),
           label: "iPhone",
         };
-        const second = readFleetInvitationUrl((yield* vps.fleet.invite).invitationUrl)!;
+        const second = readFleetInvitationUrl((yield* vps.fleet.invite(owner)).invitationUrl)!;
         const request = {
           invitation: second.token,
           member: phoneMember,

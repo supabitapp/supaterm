@@ -90,16 +90,19 @@ export class Fleet extends Context.Service<
     readonly view: Effect.Effect<FleetView>;
     readonly changes: Stream.Stream<FleetView>;
     /** Creates the Fleet on first use, then hands out a five-minute, single-use invitation. */
-    readonly invite: Effect.Effect<FleetInvitation, FleetError>;
+    readonly invite: (caller: FleetCaller) => Effect.Effect<FleetInvitation, FleetError>;
     readonly cancelInvitation: (id: string) => Effect.Effect<void>;
     /** Joins the Fleet an invitation link or its four words come from. */
-    readonly join: (invitation: string) => Effect.Effect<FleetView, FleetError>;
+    readonly join: (
+      invitation: string,
+      caller: FleetCaller,
+    ) => Effect.Effect<FleetView, FleetError>;
     readonly remove: (key: FleetMemberKey) => Effect.Effect<FleetView, FleetError>;
     readonly leave: Effect.Effect<void, FleetError>;
     /** A session on another Fleet computer for a full-access client of this one. */
     readonly signIn: (
       key: FleetMemberKey,
-      caller: EnvironmentAuth.AuthenticatedSession,
+      caller: FleetCaller & Pick<EnvironmentAuth.AuthenticatedSession, "sessionId">,
     ) => Effect.Effect<FleetSignInResult, FleetError>;
     readonly challenge: Effect.Effect<string>;
     readonly acceptJoin: (
@@ -117,8 +120,16 @@ export class Fleet extends Context.Service<
   }
 >()("supaterm/fleet/Fleet") {}
 
+/** Who asks. Every Fleet member holds full access on every Fleet computer, so only full access may add one. */
+export type FleetCaller = Pick<EnvironmentAuth.AuthenticatedSession, "scopes">;
+
 const fail = (reason: FleetError["reason"], message: string, cause?: unknown) =>
   Effect.fail(new FleetError({ reason, message, ...(cause === undefined ? {} : { cause }) }));
+
+const requireFullAccess = (caller: FleetCaller) =>
+  AuthStandardClientScopes.every((scope) => caller.scopes.includes(scope))
+    ? Effect.void
+    : fail("forbidden", "Only a client with full access here can add or open Fleet devices.");
 
 const storageError = (cause: unknown) =>
   new FleetError({ reason: "storage", message: "The Fleet could not be saved here.", cause });
@@ -321,7 +332,8 @@ const make = Effect.gen(function* () {
     }
   });
 
-  const invite: Fleet["Service"]["invite"] = Effect.gen(function* () {
+  const invite: Fleet["Service"]["invite"] = Effect.fn("Fleet.invite")(function* (caller) {
+    yield* requireFullAccess(caller);
     const membership = yield* locked(
       SubscriptionRef.get(current).pipe(
         Effect.filterOrElse(
@@ -361,7 +373,7 @@ const make = Effect.gen(function* () {
       invitationUrl,
       expiresAt,
     };
-  }).pipe(Effect.withSpan("Fleet.invite"));
+  });
 
   const cancelInvitation: Fleet["Service"]["cancelInvitation"] = (id) =>
     Effect.sync(() => {
@@ -372,7 +384,8 @@ const make = Effect.gen(function* () {
       }
     });
 
-  const join: Fleet["Service"]["join"] = Effect.fn("Fleet.join")(function* (invitation) {
+  const join: Fleet["Service"]["join"] = Effect.fn("Fleet.join")(function* (invitation, caller) {
+    yield* requireFullAccess(caller);
     if ((yield* SubscriptionRef.get(current)) !== null) {
       return yield* fail(
         "already_in_fleet",
@@ -501,12 +514,7 @@ const make = Effect.gen(function* () {
   }).pipe(Effect.withSpan("Fleet.leave"));
 
   const signIn: Fleet["Service"]["signIn"] = Effect.fn("Fleet.signIn")(function* (key, caller) {
-    if (!AuthStandardClientScopes.every((scope) => caller.scopes.includes(scope))) {
-      return yield* fail(
-        "forbidden",
-        "Only a client with full access here can open the other Fleet computers.",
-      );
-    }
+    yield* requireFullAccess(caller);
     const membership = yield* requireMembership;
     const target = membership.resolution.member(key);
     if (target?.kind !== "computer" || key === membership.key) {

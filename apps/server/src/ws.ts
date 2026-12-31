@@ -4371,9 +4371,9 @@ export const layerWsRpc = (
             peerClientPairing.requestForLink(input, currentSession),
           [WS_METHODS.fleetSubscribe]: (_input) =>
             Stream.concat(Stream.fromEffect(fleet.view), fleet.changes),
-          [WS_METHODS.fleetInvite]: (_input) => fleet.invite,
+          [WS_METHODS.fleetInvite]: (_input) => fleet.invite(currentSession),
           [WS_METHODS.fleetCancelInvitation]: (input) => fleet.cancelInvitation(input.id),
-          [WS_METHODS.fleetJoin]: (input) => fleet.join(input.invitationUrl),
+          [WS_METHODS.fleetJoin]: (input) => fleet.join(input.invitationUrl, currentSession),
           [WS_METHODS.fleetRemove]: (input) => fleet.remove(input.key),
           [WS_METHODS.fleetLeave]: (_input) => fleet.leave,
           [WS_METHODS.fleetSignIn]: (input) => fleet.signIn(input.key, currentSession),
