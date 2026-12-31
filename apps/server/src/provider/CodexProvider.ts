@@ -86,7 +86,6 @@ const CodexRoutingConfig = Schema.Struct({
       Schema.Struct({
         base_url: Schema.optionalKey(Schema.NullOr(Schema.String)),
         env_key: Schema.optionalKey(Schema.NullOr(Schema.String)),
-        requires_openai_auth: Schema.optionalKey(Schema.Boolean),
       }),
     ),
   ),
@@ -122,8 +121,7 @@ export function codexQuotaEnvKey({ config, origins }: CodexSchema.V2ConfigReadRe
   if (Option.isNone(routing)) return undefined;
   const route = routing.value.model_providers?.[id];
   const url = URL.parse(route?.base_url ?? "");
-  if (!url || url.username || url.password || url.search || url.hash || route?.requires_openai_auth)
-    return undefined;
+  if (!url || url.username || url.password || url.search || url.hash) return undefined;
   const prefix = `model_providers.${id}`;
   const selected = origins.model_provider?.name;
   const origin = origins[`${prefix}.base_url`]?.name;
