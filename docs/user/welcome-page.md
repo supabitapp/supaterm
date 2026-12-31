@@ -38,7 +38,7 @@ After pairing, open Supaterm on your phone and turn on **Device notifications** 
 
 Once projects open, **Extras** offers optional features you can turn off later in Settings:
 
-- **Committee and advisor**: Installs skills that let your agents ask other agents for a second opinion or a plan.
+- [**Committee and advisor**](./subagents.md#committee-and-advisor): Installs skills that let your agents ask other agents for a second opinion or a plan.
 - **Simulators**: Lets you open iOS Simulators or Android Emulators in Supaterm and lets agents control them. Shown only when this computer can run one. See [Devices](./devices.md).
 
 ## Projects and conversation import

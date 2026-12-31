@@ -1,12 +1,18 @@
-import type { OrchestrationSkillsEnvironment } from "@supaterm/client-runtime/orchestrationSkills";
-import { CheckIcon, InfoIcon } from "@supaterm/icons";
+import {
+  ORCHESTRATION_SKILLS_DOCS_URL,
+  orchestrationSkillsDescription,
+  orchestrationSkillsSwitch,
+  type OrchestrationSkillsEnvironment,
+} from "@supaterm/client-runtime/orchestrationSkills";
+import { InfoIcon } from "@supaterm/icons";
 import { useOrchestrationSkills } from "../../state/useOrchestrationSkills";
 import { serverEnvironment } from "../../state/server";
 import { Button } from "../ui/button";
+import { SettingsSwitch } from "./SettingsSwitch";
 import { useSearchableSetting } from "./settingsSearch";
 import { SettingsRow } from "./settingsLayout";
 import { useSettingsScope } from "./SettingsScopeContext";
-import { T, useGT } from "gt-react";
+import { T, useGT, useMessages } from "gt-react";
 
 function SelectedEnvironmentSkills({
   environments,
@@ -16,34 +22,35 @@ function SelectedEnvironmentSkills({
   offline: readonly { readonly label: string }[];
 }) {
   const gt = useGT();
+  const m = useMessages();
   const skills = useOrchestrationSkills(environments, serverEnvironment);
-  const busy = skills.pending !== null;
+  const toggle = orchestrationSkillsSwitch(skills);
   const searchableSetting = useSearchableSetting();
   const { id, title } = searchableSetting("orchestration-skills");
   const notices =
     offline.length > 0
       ? [
           ...skills.notices,
-          gt`Skipped: ${{ environments: offline.map((environment) => environment.label).join(", ") }}. Reconnect and install again to include them.`,
+          gt`Offline: ${{ environments: offline.map((environment) => environment.label).join(", ") }}. Reconnect to change them.`,
         ]
       : skills.notices;
   return (
     <SettingsRow
       id={id}
-      title={
-        <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-          {title}
-          {skills.pending === "Status" ? (
-            <span className="text-xs font-normal text-muted-foreground">{gt`Checking…`}</span>
-          ) : !busy && skills.installed ? (
-            <span className="inline-flex items-center gap-1 text-xs text-success-foreground">
-              <CheckIcon aria-hidden="true" className="size-3.5" />
-              {gt`Installed`}
-            </span>
-          ) : null}
-        </span>
+      title={title}
+      description={
+        <>
+          {m(orchestrationSkillsDescription("/supaterm-commitee", "/supaterm-advisor"))}{" "}
+          <a
+            href={ORCHESTRATION_SKILLS_DOCS_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="underline underline-offset-2"
+          >
+            <T>Learn more</T>
+          </a>
+        </>
       }
-      description={gt`Skills that let your agents ask other agents for a second opinion or a plan.`}
       status={
         notices.length > 0 ? (
           <div className="flex items-start gap-1.5 leading-normal" role="status">
@@ -57,35 +64,26 @@ function SelectedEnvironmentSkills({
         ) : undefined
       }
       control={
-        skills.canUninstall || skills.canInstall || skills.error ? (
-          <div className="flex flex-wrap items-center gap-2">
-            {skills.canUninstall ? (
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={busy}
-                onClick={() => void skills.request("Uninstall")}
-              >
-                {skills.pending === "Uninstall" ? gt`Uninstalling…` : gt`Uninstall`}
-              </Button>
-            ) : null}
-            {skills.canInstall ? (
-              <Button size="sm" disabled={busy} onClick={() => void skills.request("Install")}>
-                {skills.pending === "Install" ? gt`Installing…` : gt`Install`}
-              </Button>
-            ) : null}
-            {skills.error ? (
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={busy}
-                onClick={() => void skills.request("Status")}
-              >
-                <T>Retry</T>
-              </Button>
-            ) : null}
-          </div>
-        ) : undefined
+        <>
+          {skills.error && skills.pending === null ? (
+            <Button variant="outline" size="sm" onClick={() => void skills.request("Status")}>
+              <T>Retry</T>
+            </Button>
+          ) : null}
+          {skills.pending === "Status" ? (
+            <span className="text-xs text-muted-foreground">
+              <T>Checking…</T>
+            </span>
+          ) : (
+            <SettingsSwitch
+              mixed={toggle.value === null}
+              checked={toggle.value ?? false}
+              disabled={toggle.disabled}
+              onCheckedChange={(checked) => void skills.request(checked ? "Install" : "Uninstall")}
+              aria-label={title}
+            />
+          )}
+        </>
       }
     />
   );

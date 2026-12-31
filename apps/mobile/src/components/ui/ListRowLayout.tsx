@@ -158,7 +158,7 @@ export function ListRowLayout({
             {detail}
           </AppText>
         ) : null}
-        {meta}
+        {descriptionBelow ? null : meta}
       </View>
       {detail && !stackDetail ? (
         <AppText
@@ -172,7 +172,10 @@ export function ListRowLayout({
       ) : null}
       {accessory}
       {descriptionBelow && hint ? (
-        <View className={cn("w-full", Boolean(icon || leading) && "pl-9")}>{hint}</View>
+        <View className={cn("w-full gap-0.5", Boolean(icon || leading) && "pl-9")}>
+          {hint}
+          {meta}
+        </View>
       ) : null}
     </View>
   );

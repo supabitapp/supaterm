@@ -88,6 +88,13 @@ export function useOrchestrationSkills(
       ...(!entry.canManage
         ? [prefixed(gt`This connection does not have permission to manage provider skills.`)]
         : []),
+      ...(entry.canManage && entry.conflict
+        ? [
+            prefixed(
+              gt`Turning this on replaces an existing supaterm-commitee or supaterm-advisor skill.`,
+            ),
+          ]
+        : []),
       ...(entry.status.targets.length === 0
         ? [prefixed(gt`No providers support native skill installation.`)]
         : []),

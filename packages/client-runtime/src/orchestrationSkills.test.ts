@@ -1,7 +1,11 @@
 import { describe, expect, it } from "vite-plus/test";
 import { EnvironmentId } from "@supaterm/contracts/baseSchemas";
 import type { OrchestrationSkillsStatus } from "@supaterm/contracts/orchestrationSkills";
-import { runOrchestrationSkillsAction, orchestrationSkillsView } from "./orchestrationSkills.ts";
+import {
+  orchestrationSkillsSwitch,
+  orchestrationSkillsView,
+  runOrchestrationSkillsAction,
+} from "./orchestrationSkills.ts";
 
 const environments = ["local", "remote"].map((label) => ({
   label,
@@ -57,5 +61,28 @@ describe("orchestration skill scope", () => {
       installed: false,
       conflict: true,
     });
+  });
+
+  it.each([
+    ["on once nothing is left to install", null, false, true, { value: true, disabled: false }],
+    ["mixed when only some are installed", null, true, true, { value: null, disabled: false }],
+    ["off when none are installed", null, true, false, { value: false, disabled: false }],
+    ["held on while installing", "Install", true, false, { value: true, disabled: true }],
+    ["held off while uninstalling", "Uninstall", false, true, { value: false, disabled: true }],
+  ] as const)("is %s", (_name, pending, canInstall, canUninstall, expected) => {
+    expect(
+      orchestrationSkillsSwitch({ pending, installed: false, canInstall, canUninstall }),
+    ).toEqual(expected);
+  });
+
+  it("shows installed skills as on but locked without permission to change them", () => {
+    expect(
+      orchestrationSkillsSwitch({
+        pending: null,
+        installed: true,
+        canInstall: false,
+        canUninstall: false,
+      }),
+    ).toEqual({ value: true, disabled: true });
   });
 });

@@ -1,8 +1,19 @@
-import type { OrchestrationSkillsEnvironment } from "@supaterm/client-runtime/orchestrationSkills";
-import { useGT } from "gt-react-native";
+import {
+  ORCHESTRATION_SKILLS_DOCS_URL,
+  orchestrationSkillsDescription,
+  orchestrationSkillsSwitch,
+  type OrchestrationSkillsEnvironment,
+} from "@supaterm/client-runtime/orchestrationSkills";
+import { useGT, useMessages } from "gt-react-native";
+import { Pressable } from "react-native";
 import { AppActivityIndicator } from "../../../components/ui/AppActivityIndicator";
+import { AppText } from "../../../components/ui/AppText";
+import { ListActionRow } from "../../../components/ui/ListActionRow";
 import { ListRowLayout } from "../../../components/ui/ListRowLayout";
-import { RowActions } from "../../../components/ui/RowActions";
+import { ListRowSeparator } from "../../../components/ui/ListSection";
+import { ListToggleRow } from "../../../components/ui/ListToggleRow";
+import { tryOpenExternalUrl } from "../../../lib/openExternalUrl";
+import { WORD_JOINER } from "../../../lib/typography";
 import { serverEnvironment } from "../../../state/server";
 import { useOrchestrationSkills } from "../../../state/useOrchestrationSkills";
 
@@ -12,59 +23,52 @@ export function CommitteeAndAdvisorRow({
   environments: readonly OrchestrationSkillsEnvironment[];
 }) {
   const gt = useGT();
+  const m = useMessages();
   const skills = useOrchestrationSkills(environments, serverEnvironment);
-  const label = gt`Committee and advisor`;
-  const actions = [
-    ...(skills.canInstall
-      ? [
-          {
-            id: "install",
-            label: gt({ context: "verb, installs the skills" })`Install`,
-            primary: true,
-            onPress: () => void skills.request("Install"),
-          },
-        ]
-      : []),
-    ...(skills.error
-      ? [
-          {
-            id: "retry",
-            label: gt`Retry`,
-            primary: !skills.canInstall,
-            onPress: () => void skills.request("Status"),
-          },
-        ]
-      : []),
-    ...(skills.canUninstall
-      ? [
-          {
-            id: "uninstall",
-            label: gt({ context: "verb, removes the skills" })`Uninstall`,
-            destructive: true,
-            onPress: () => void skills.request("Uninstall"),
-          },
-        ]
-      : []),
-  ];
+  const toggle = orchestrationSkillsSwitch(skills);
+  const row = {
+    descriptionBelow: true,
+    label: gt`Committee and advisor`,
+    description: [
+      m(
+        orchestrationSkillsDescription(
+          `/supaterm-${WORD_JOINER}commitee`,
+          `/supaterm-${WORD_JOINER}advisor`,
+        ),
+      ),
+      ...skills.notices,
+    ].join("\n"),
+    meta: (
+      <Pressable
+        accessibilityRole="link"
+        hitSlop={12}
+        className="self-start active:opacity-60"
+        onPress={() => void tryOpenExternalUrl(ORCHESTRATION_SKILLS_DOCS_URL)}
+      >
+        <AppText textRole="footnote" className="text-primary-text underline">
+          {gt`Learn more`}
+        </AppText>
+      </Pressable>
+    ),
+  };
   return (
-    <ListRowLayout
-      label={label}
-      description={[
-        gt`Skills that let your agents ask other agents for a second opinion or a plan.`,
-        ...skills.notices,
-      ].join("\n")}
-      detail={
-        skills.pending === null && skills.installed && !skills.canUninstall
-          ? gt`Installed`
-          : undefined
-      }
-      accessory={
-        skills.pending === null ? (
-          <RowActions name={label} actions={actions} />
-        ) : (
-          <AppActivityIndicator colorClassName="accent-icon" />
-        )
-      }
-    />
+    <>
+      {skills.pending === "Status" ? (
+        <ListRowLayout {...row} accessory={<AppActivityIndicator colorClassName="accent-icon" />} />
+      ) : (
+        <ListToggleRow
+          {...row}
+          value={toggle.value}
+          disabled={toggle.disabled}
+          onValueChange={(value) => void skills.request(value ? "Install" : "Uninstall")}
+        />
+      )}
+      {skills.error && skills.pending === null ? (
+        <>
+          <ListRowSeparator />
+          <ListActionRow label={gt`Retry`} onPress={() => void skills.request("Status")} />
+        </>
+      ) : null}
+    </>
   );
 }

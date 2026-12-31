@@ -149,7 +149,7 @@ Type `:skill-name` to use the same skill picker as a text expander on web, deskt
 - `/clear` starts a fresh provider session in the same thread. Earlier messages and diffs stay visible above a **New session** divider.
 - `/fork` forks the thread from its latest finished turn and opens the fork, like **Fork thread** in the thread details or command palette.
 - Codex picks up [MCP server changes](./tools.md#mcp-servers) from **Settings → Tools** on your next message once background work finishes. If a change to skills, plugins, or MCP servers hasn’t taken effect, run **Restart agent session** from the command palette.
-- Install Supaterm's optional `supaterm-advisor` and `supaterm-commitee` skills with **Install** in **Settings → Labs** (web and desktop) or **Settings → Threads → Labs** (mobile). They link into each provider's native skill folder on the selected environments; **Uninstall** removes them.
+- `/supaterm-commitee` and `/supaterm-advisor` ask other agents for a plan or a second opinion once you turn on [Committee and advisor](./subagents.md#committee-and-advisor).
 
 ## Goals
 
