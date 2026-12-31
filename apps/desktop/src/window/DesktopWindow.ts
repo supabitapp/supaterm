@@ -12,7 +12,7 @@ import * as Semaphore from "effect/Semaphore";
 
 import * as Electron from "electron";
 
-import { DESKTOP_SHOW_UPDATE_STATUS } from "@supaterm/contracts/ipc";
+import { DESKTOP_SHOW_UPDATE_STATUS, type DesktopUpdateState } from "@supaterm/contracts/ipc";
 import type { DatabaseMigrationProgress } from "@supaterm/contracts/server";
 import { describeDatabaseUpgrade } from "./DatabaseUpgrade.ts";
 
@@ -57,7 +57,10 @@ import { renderHtml } from "../DesktopHtml.ts";
 import connectingTemplate from "./connecting.html?raw";
 
 const WINDOWS_TITLEBAR_HEIGHT = 40;
-const SHOW_UPDATE_STATUS_SCRIPT = `globalThis[${JSON.stringify(DESKTOP_SHOW_UPDATE_STATUS)}]?.()`;
+const SHOW_UPDATE_STATUS_TIMEOUT_MS = 3_000;
+// A blocked page runs the script late, when the fallback dialog is already open.
+const showUpdateStatusExpression = (state: DesktopUpdateState, deadline: number) =>
+  `Date.now() < ${deadline} && globalThis[${JSON.stringify(DESKTOP_SHOW_UPDATE_STATUS)}]?.(${JSON.stringify(state)})`;
 class ContextMenuImageCopyError extends Schema.TaggedError<ContextMenuImageCopyError>()(
   "ContextMenuImageCopyError",
   { cause: Schema.Defect() },
@@ -150,7 +153,7 @@ export class DesktopWindow extends Context.Service<
       options?: { readonly reveal?: boolean },
     ) => Effect.Effect<void, DesktopWindowError>;
     /** Whether the main window showed the update state itself. */
-    readonly showUpdateStatus: Effect.Effect<boolean>;
+    readonly showUpdateStatus: (state: DesktopUpdateState) => Effect.Effect<boolean>;
     // The Electron `zoomIn`/`zoomOut` menu roles act on whichever webContents
     // has keyboard focus, so with an embedded preview WebContentsView (or
     // DevTools) focused they zoom the guest page instead of the app UI.
@@ -1600,21 +1603,25 @@ export const make = Effect.gen(function* () {
       }
       yield* dispatch;
     }),
-    showUpdateStatus: Effect.gen(function* () {
+    showUpdateStatus: Effect.fn("desktop.window.showUpdateStatus")(function* (state) {
       const main = yield* electronWindow.main;
       if (Option.isNone(main) || main.value.isDestroyed()) return false;
       const { webContents } = main.value;
+      const deadline = (yield* Clock.currentTimeMillis) + SHOW_UPDATE_STATUS_TIMEOUT_MS;
       return yield* Effect.promise(() =>
-        webContents.executeJavaScript(SHOW_UPDATE_STATUS_SCRIPT).then(
+        webContents.executeJavaScript(showUpdateStatusExpression(state, deadline)).then(
           (shown) => shown === true,
           () => false,
         ),
       ).pipe(
         // A window the menu click just opened has yet to mount its sidebar.
         Effect.repeat({ until: (shown) => shown, schedule: Schedule.spaced("500 millis") }),
-        Effect.timeoutOrElse({ duration: "3 seconds", orElse: () => Effect.succeed(false) }),
+        Effect.timeoutOrElse({
+          duration: SHOW_UPDATE_STATUS_TIMEOUT_MS,
+          orElse: () => Effect.succeed(false),
+        }),
       );
-    }).pipe(Effect.withSpan("desktop.window.showUpdateStatus")),
+    }),
     zoomMain: Effect.fn("desktop.window.zoomMain")(function* (direction) {
       yield* Effect.annotateCurrentSpan({ direction });
       const window = yield* electronWindow.main;

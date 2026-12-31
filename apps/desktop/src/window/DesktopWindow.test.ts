@@ -2,6 +2,7 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, describe, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
+import * as Fiber from "effect/Fiber";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Ref from "effect/Ref";
@@ -50,6 +51,7 @@ import * as ElectronTheme from "../electron/ElectronTheme.ts";
 import * as ElectronWindow from "../electron/ElectronWindow.ts";
 import { MENU_ACTION_CHANNEL } from "../ipc/channels.ts";
 import * as DesktopServerExposure from "../backend/DesktopServerExposure.ts";
+import { createInitialDesktopUpdateState } from "../updates/updateMachine.ts";
 import * as DesktopWindow from "./DesktopWindow.ts";
 import * as PreviewPasskeys from "../preview/Passkeys.ts";
 import {
@@ -86,6 +88,7 @@ function makeFakeBrowserWindow() {
       },
     },
     copyImageAt: vi.fn(),
+    executeJavaScript: vi.fn<(script: string) => Promise<unknown>>(),
     focus: vi.fn(),
     isDestroyed: vi.fn(() => false),
     getURL: vi.fn(() => "supaterm-dev://app/"),
@@ -161,6 +164,7 @@ function makeFakeBrowserWindow() {
     maximize: window.maximize,
     setBounds: window.setBounds,
     unmaximize: window.unmaximize,
+    executeJavaScript: webContents.executeJavaScript,
     openDevTools: webContents.openDevTools,
     reload: webContents.reload,
     reloadIgnoringCache: webContents.reloadIgnoringCache,
@@ -671,6 +675,39 @@ describe("DesktopWindow", () => {
         yield* openSettingsWhileLoading;
         assert.equal(fakeWindow.send.mock.calls.length, 2);
         assert.equal(fakeWindow.loadURL.mock.lastCall?.[0], "supaterm-dev://app/#/settings");
+      }).pipe(Effect.provide(layer));
+    }),
+  );
+
+  it.effect("waits for the page to show the update state, and gives up on one that never can", () =>
+    Effect.gen(function* () {
+      const fake = makeFakeBrowserWindow();
+      const layer = layerTest({
+        window: fake.window,
+        createCount: yield* Ref.make(0),
+        mainWindow: yield* Ref.make<Option.Option<Electron.BrowserWindow>>(
+          Option.some(fake.window),
+        ),
+      });
+      const state = createInitialDesktopUpdateState(
+        "1.2.3",
+        { hostArch: "arm64", appArch: "arm64", runningUnderArm64Translation: false },
+        "latest",
+      );
+
+      yield* Effect.gen(function* () {
+        const { showUpdateStatus } = yield* DesktopWindow.DesktopWindow;
+
+        fake.executeJavaScript.mockResolvedValueOnce(undefined).mockResolvedValueOnce(true);
+        const mounting = yield* Effect.forkChild(showUpdateStatus(state));
+        yield* TestClock.adjust("1 second");
+        assert.isTrue(yield* Fiber.join(mounting));
+        assert.equal(fake.executeJavaScript.mock.calls.length, 2);
+
+        fake.executeJavaScript.mockReturnValue(new Promise(() => {}));
+        const blocked = yield* Effect.forkChild(showUpdateStatus(state));
+        yield* TestClock.adjust("3 seconds");
+        assert.isFalse(yield* Fiber.join(blocked));
       }).pipe(Effect.provide(layer));
     }),
   );

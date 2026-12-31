@@ -28,6 +28,7 @@ import {
   getDesktopUpdateDownloadedVersion,
   getDesktopUpdateInstallConfirmationMessage,
   getDesktopUpdateReleasesBehindLabel,
+  getOfferedDesktopUpdateVersion,
   isDesktopUpdateButtonDisabled,
   manualUpdateGuidance,
   resolveDesktopUpdateButtonAction,
@@ -234,7 +235,6 @@ function ManualUpdateNotice({
     "",
     Schema.String,
   );
-  const [isOpen, setIsOpen] = useState(false);
   const isRevealed = useIsDesktopUpdateRevealed(version);
   if (dismissed === version && !isRevealed) return null;
   const title = gt`Update ${{ version }} available`;
@@ -243,11 +243,8 @@ function ManualUpdateNotice({
   return (
     <SidebarMenuItem data-sidebar-update="" className="shrink-0">
       <Popover
-        open={isOpen || isRevealed}
-        onOpenChange={(open) => {
-          setIsOpen(open);
-          if (!open) revealDesktopUpdate(null);
-        }}
+        open={isRevealed}
+        onOpenChange={(open) => revealDesktopUpdate(open ? version : null)}
       >
         <PopoverTrigger
           openOnHover
@@ -367,7 +364,9 @@ function SidebarUpdateControl() {
     !isRunningEverything && iconStatus !== null && shouldUseSidebarUpdateReleaseNotesPopover(state);
 
   const isRevealed = useIsDesktopUpdateRevealed(
-    state && (action !== "none" || isDownloading) ? getDesktopUpdateDownloadedVersion(state) : null,
+    state && state.status !== "manual" && !localUpdatesDenied
+      ? getOfferedDesktopUpdateVersion(state)
+      : null,
   );
   const showCard = showReleaseNotesPopover || isRevealed;
 
@@ -642,9 +641,16 @@ function SidebarUpdateControl() {
                       ref={cardActionRef}
                       size="xs"
                       disabled={isInteractionDisabled}
-                      onClick={() => void handleAction()}
+                      onClick={() => {
+                        suppressReleaseNotesFocusOpen.current = true;
+                        void handleAction();
+                      }}
                     >
-                      {action === "install" ? gt`Install` : gt`Download`}
+                      {confirmsEverything
+                        ? gt`Update`
+                        : action === "install"
+                          ? gt`Install`
+                          : gt`Download`}
                     </Button>
                   ) : null
                 }

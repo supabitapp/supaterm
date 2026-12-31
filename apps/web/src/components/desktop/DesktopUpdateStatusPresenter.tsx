@@ -1,4 +1,8 @@
-import { DESKTOP_SHOW_UPDATE_STATUS } from "@supaterm/contracts/ipc";
+import {
+  DESKTOP_SHOW_UPDATE_STATUS,
+  type DesktopShowUpdateStatus,
+  type DesktopUpdateState,
+} from "@supaterm/contracts/ipc";
 import { managedUpdatesDenial } from "@supaterm/client-runtime/contract-labels";
 import { useGT, useMessages } from "gt-react";
 import { useEffect, useEffectEvent } from "react";
@@ -7,9 +11,9 @@ import { revealDesktopUpdate } from "../../state/desktopUpdate";
 import { usePrimaryManagedPolicy } from "../../state/managedPolicy";
 import {
   getDesktopUpdateButtonTooltip,
+  getDesktopUpdateCardTitle,
   getDesktopUpdateDisabledReason,
-  getDesktopUpdateDownloadedVersion,
-  resolveDesktopUpdateButtonAction,
+  getOfferedDesktopUpdateVersion,
 } from "../desktopUpdate.logic";
 import { useUpdateEverythingRun } from "../sidebar/updateEverythingRun";
 import { useSidebar } from "../ui/sidebar";
@@ -25,20 +29,25 @@ export function DesktopUpdateStatusPresenter() {
   const denial = managedUpdatesDenial(usePrimaryManagedPolicy(), messages);
   const run = useUpdateEverythingRun();
 
-  const showUpdateStatus = useEffectEvent(async (): Promise<boolean> => {
-    const state = await window.desktopBridge?.getUpdateState();
-    if (!state) return false;
-
-    const version = getDesktopUpdateDownloadedVersion(state);
-    const isOffered =
-      resolveDesktopUpdateButtonAction(state) !== "none" ||
-      state.status === "downloading" ||
-      state.status === "manual";
-    if (denial === undefined && isOffered && version !== null) {
-      toastManager.close(UPDATE_STATUS_TOAST_ID);
+  const showUpdateStatus = useEffectEvent((state: DesktopUpdateState): boolean => {
+    const version = denial === undefined ? getOfferedDesktopUpdateVersion(state) : null;
+    if (version !== null) {
       if (isMobile) setOpenMobile(true);
       else setOpen(true);
-      if (run === null) revealDesktopUpdate(version);
+      if (run === null) {
+        toastManager.close(UPDATE_STATUS_TOAST_ID);
+        revealDesktopUpdate(version);
+        return true;
+      }
+      // The run takes the update button's place in the sidebar, so there is no card to open.
+      toastManager.add({
+        ...stackedThreadToast({
+          type: "info",
+          title: getDesktopUpdateCardTitle(state, messages),
+          description: gt`Finish or dismiss the updates in the sidebar first.`,
+        }),
+        id: UPDATE_STATUS_TOAST_ID,
+      });
       return true;
     }
     if (denial === undefined && state.status === "up-to-date") {
@@ -72,7 +81,7 @@ export function DesktopUpdateStatusPresenter() {
   useEffect(() => {
     Object.defineProperty(globalThis, DESKTOP_SHOW_UPDATE_STATUS, {
       configurable: true,
-      value: () => showUpdateStatus(),
+      value: ((state) => showUpdateStatus(state)) satisfies DesktopShowUpdateStatus,
     });
     return () => {
       Reflect.deleteProperty(globalThis, DESKTOP_SHOW_UPDATE_STATUS);

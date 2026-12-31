@@ -95,7 +95,8 @@ const checkForUpdatesFromMenu = Effect.fn("desktop.menu.checkForUpdates")(functi
   );
   // While an earlier click waits, show what is known now. "checking" has no dialog of its own.
   let updateState = Option.isSome(checked) ? checked.value : yield* updates.getState;
-  if (updateState.status === "checking" || (yield* desktopWindow.showUpdateStatus)) return;
+  if (updateState.status === "checking" || (yield* desktopWindow.showUpdateStatus(updateState)))
+    return;
   while (updateState.status === "downloaded") {
     const version = updateState.downloadedVersion ?? updateState.availableVersion;
     const { response } = yield* electronDialog.showMessageBox({
@@ -193,7 +194,7 @@ const handleCheckForUpdatesClick = Effect.fn("desktop.menu.handleCheckForUpdates
     yield* logUpdaterInfo("manual update check requested, but updates are disabled", {
       disabledReason: disabledReason.value,
     });
-    if (yield* desktopWindow.showUpdateStatus) return;
+    if (yield* desktopWindow.showUpdateStatus(yield* updates.getState)) return;
     yield* electronDialog.showMessageBox({
       type: "info",
       title: m(msg("Updates unavailable")),
