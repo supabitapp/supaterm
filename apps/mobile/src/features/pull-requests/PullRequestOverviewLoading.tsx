@@ -61,7 +61,9 @@ export function PullRequestOverviewLoading({
               ? "accent-adaptive-emerald-600-400"
               : summary.checksState === "failing"
                 ? "accent-danger-foreground"
-                : "accent-icon-muted"
+                : summary.checksState === "pending"
+                  ? "accent-warning-foreground"
+                  : "accent-icon-muted"
           }
         >
           <View className="h-3 w-16 rounded bg-subtle-strong" />
@@ -74,29 +76,37 @@ export function PullRequestOverviewLoading({
         >
           <View className="h-3 w-20 rounded bg-subtle-strong" />
         </PullRequestCardRow>
-        <PullRequestCardRow
-          compact
-          title={
-            conflicting
-              ? gt`Conflicts with ${{ branch: summary.baseBranch }}`
-              : clean
-                ? gt`No conflicts with ${{ branch: summary.baseBranch }}`
-                : gt({ context: "git branch" })`Branch`
-          }
-          icon={
-            conflicting ? PullRequestGlyph.conflicting : clean ? "checkmark.circle" : "arrow.branch"
-          }
-          tint={
-            conflicting
-              ? "accent-danger-foreground"
-              : clean
-                ? "accent-adaptive-emerald-600-400"
-                : undefined
-          }
-        />
-        <View className="border-t border-border-subtle p-3">
-          <View className="h-11 rounded-xl bg-subtle-strong" />
-        </View>
+        {summary.state === "open" ? (
+          <PullRequestCardRow
+            compact
+            title={
+              conflicting
+                ? gt`Conflicts with ${{ branch: summary.baseBranch }}`
+                : clean
+                  ? gt`No conflicts with ${{ branch: summary.baseBranch }}`
+                  : gt({ context: "git branch" })`Branch`
+            }
+            icon={
+              conflicting
+                ? PullRequestGlyph.conflicting
+                : clean
+                  ? "checkmark.circle"
+                  : "arrow.branch"
+            }
+            tint={
+              conflicting
+                ? "accent-danger-foreground"
+                : clean
+                  ? "accent-adaptive-emerald-600-400"
+                  : undefined
+            }
+          />
+        ) : null}
+        {summary.state !== "merged" ? (
+          <View className="border-t border-border-subtle p-3">
+            <View className="h-11 rounded-xl bg-subtle-strong" />
+          </View>
+        ) : null}
       </PullRequestCardGroup>
       {"labels" in summary && summary.labels.length ? (
         <View className="flex-row flex-wrap gap-2">

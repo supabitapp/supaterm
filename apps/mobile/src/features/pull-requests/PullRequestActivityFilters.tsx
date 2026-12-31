@@ -21,7 +21,7 @@ export function PullRequestActivityFilters({
     { id: "commits", title: gt({ context: "activity filter" })`Commits` },
   ] as const;
   return (
-    <View className="mb-4 flex-row items-center justify-between gap-3">
+    <View className="mb-3 flex-row flex-wrap items-center justify-between gap-x-2 border-b border-border-subtle">
       <Menu
         title={gt`Activity`}
         actions={kinds.map((kind) => ({ ...kind, state: value.kind === kind.id ? "on" : "off" }))}
@@ -33,7 +33,7 @@ export function PullRequestActivityFilters({
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={gt`Activity type, ${{ kind: kinds.find((kind) => kind.id === value.kind)?.title }}`}
-          className="min-h-11 flex-row items-center gap-2 active:opacity-60"
+          className="min-h-[44px] flex-row android:min-h-[48px] items-center gap-2 active:opacity-60"
         >
           <Text className="text-sm font-supaterm-semibold">
             {kinds.find((kind) => kind.id === value.kind)?.title}
@@ -41,7 +41,7 @@ export function PullRequestActivityFilters({
           <SymbolView name="chevron.down" size={11} tintColorClassName="accent-icon-muted" />
         </Pressable>
       </Menu>
-      <View className="flex-row items-center gap-3">
+      <View className="ml-auto flex-row flex-wrap items-center gap-x-2">
         <Menu
           title={gt`Show in activity`}
           actions={[
@@ -66,7 +66,7 @@ export function PullRequestActivityFilters({
                 other: part`Filter activity, ${{ count: hiddenCount }} hidden`,
               },
             )}`}
-            className="min-h-[44px] min-w-[44px] flex-row items-center justify-center gap-1.5 active:opacity-60"
+            className="min-h-[44px] min-w-[44px] android:min-h-[48px] android:min-w-[48px] flex-row items-center justify-center gap-1.5 active:opacity-60"
           >
             {hiddenCount > 0 ? (
               <Text className="text-xs text-foreground-muted">
@@ -90,7 +90,7 @@ export function PullRequestActivityFilters({
           accessibilityRole="button"
           accessibilityLabel={value.newestFirst ? gt`Newest first` : gt`Oldest first`}
           onPress={() => onChange({ ...value, newestFirst: !value.newestFirst })}
-          className="h-11 flex-row items-center gap-1 active:opacity-60"
+          className="min-h-[44px] flex-row android:min-h-[48px] items-center gap-1 active:opacity-60"
         >
           <SymbolView
             name={value.newestFirst ? "arrow.down" : "arrow.up"}

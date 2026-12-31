@@ -247,6 +247,14 @@ export function PullRequestMergeControls(props: {
       : scope
         ? gt`Merge ${{ layers: scope.layers.map((layer) => `#${layer.number}`).join(" → ") }} into ${{ base: stack.stack?.base ?? "" }} using ${select({ kind: mergeMethodKind(method) }, { squash: "squash", merge: "merge", rebase: "rebase", fastForward: "fast-forward", other: part`${{ method: method ?? "" }}` })}. Layers above #${{ number: pr.number }} stay open.`
         : gt`Merge #${{ number: pr.number }} into ${{ branch: pr.baseBranch }} using ${select({ kind: mergeMethodKind(method) }, { squash: "squash", merge: "merge", rebase: "rebase", fastForward: "fast-forward", other: part`${{ method: method ?? "" }}` })}.`;
+  if (
+    status?.final &&
+    !stateChange &&
+    !stateAction.busy &&
+    !busy &&
+    !(stack.error && stack.supportsStackActions)
+  )
+    return null;
   const buttonLabel =
     busy || stateAction.busy
       ? gt`Working…`

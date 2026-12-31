@@ -167,7 +167,7 @@ const FileRow = memo(function FileRow(props: {
             )}`
       }
       onPress={() => props.onPress(file.path)}
-      className="min-h-14 flex-row items-center gap-3 border-b border-border-subtle py-3 active:opacity-70"
+      className="min-h-14 flex-row items-center gap-2.5 border-b border-border-subtle py-3 active:opacity-70"
     >
       <PierreEntryIcon kind="file" path={file.path} size={20} />
       <View className="min-w-0 flex-1 gap-0.5">
@@ -215,7 +215,7 @@ function FileRowSkeleton(props: { readonly index: number }) {
     <View
       accessible={false}
       importantForAccessibility="no-hide-descendants"
-      className="min-h-14 flex-row items-center gap-3 border-b border-border-subtle py-3"
+      className="min-h-14 flex-row items-center gap-2.5 border-b border-border-subtle py-3"
     >
       <View className="size-5 rounded-md bg-subtle-strong" />
       <View className="flex-1 gap-2">
@@ -294,7 +294,7 @@ function NoVisibleFiles({ files }: { readonly files: ChangedFiles }) {
     ) : null;
   }
   return !diff.isPending && !diff.error ? (
-    <Text textRole="footnote" className="py-6 text-foreground-muted">
+    <Text textRole="footnote" className="py-8 text-center text-foreground-muted">
       <T>No text changes available.</T>
     </Text>
   ) : null;
@@ -360,7 +360,7 @@ function ChangedFilesHeader(props: {
     <View
       accessibilityLabel={props.loading ? gt`Loading changed files` : undefined}
       accessibilityState={props.loading ? { busy: true } : undefined}
-      className="gap-1 py-3"
+      className="gap-1 pt-1 pb-3"
     >
       <View className="flex-row items-center gap-2">
         <View className="min-w-0 flex-1">
@@ -397,7 +397,12 @@ export function usePullRequestFilesSection(params: PullRequestParams) {
     refresh: diff.refresh,
     header: (
       <>
-        <PullRequestReadStatus pending={false} error={diff.error} terminology={files.terminology} />
+        <PullRequestReadStatus
+          pending={false}
+          error={diff.error}
+          {...(diff.nextCursor ? {} : { onRetry: diff.retry })}
+          terminology={files.terminology}
+        />
         {loading ? (
           <ChangedFilesHeader
             loading
@@ -581,6 +586,7 @@ export function PullRequestFilesSheet({ route }: StaticScreenProps<PullRequestDi
               <PullRequestReadStatus
                 pending={false}
                 error={diff.error}
+                {...(diff.nextCursor ? {} : { onRetry: diff.retry })}
                 terminology={files.terminology}
               />
               {parsed.kind === "files" ? (

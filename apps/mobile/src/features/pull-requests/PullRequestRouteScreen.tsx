@@ -53,7 +53,6 @@ import {
 } from "@supaterm/contracts/pullRequest";
 import { PullRequestOverviewLoading } from "./PullRequestOverviewLoading";
 import { copyPullRequestLink, sharePullRequestLink } from "./pullRequestLink";
-import { pullRequestStatus } from "./pullRequestStatus";
 import { use, useEffect, useEffectEvent, useMemo, useRef, useState, type ReactNode } from "react";
 import { Platform, Pressable, StyleSheet, View } from "react-native";
 import { copyTextWithHaptic } from "../../lib/copyTextWithHaptic";
@@ -146,7 +145,7 @@ function usePullRequestActivityRows(
         key: "empty",
         date: "",
         content: (
-          <Text className="py-6 text-sm text-foreground-muted">
+          <Text className="py-8 text-center text-sm text-foreground-muted">
             <T>No activity matches these filters.</T>
           </Text>
         ),
@@ -194,35 +193,30 @@ function PullRequestIdentity(props: {
 }) {
   const gt = useGT();
   const { pr } = props;
-  const messages = useMessages();
-  const status = pullRequestStatus({ state: pr.state, isDraft: pr.isDraft === true }, messages);
   return (
-    <View className="gap-3">
-      <View className="flex-row flex-wrap items-center gap-2">
-        {"capabilities" in pr ? (
-          <PullRequestStatusMenu pr={pr} params={props.params} />
-        ) : (
-          <View className="min-h-8 flex-row items-center gap-1.5">
-            <SymbolView name={status.icon} size={14} tintColorClassName={status.tint} />
-            <Text className={`text-xs font-supaterm-medium ${status.text}`}>{status.label}</Text>
-          </View>
-        )}
-        <PullRequestDiffStats additions={pr.additions ?? 0} deletions={pr.deletions ?? 0} compact />
-        {"changedFiles" in pr && pr.changedFiles !== undefined ? (
-          <Text className="text-2xs text-foreground-muted">
-            {gt`${plural(
-              { count: pr.changedFiles },
-              {
-                one: part`${{ count: pr.changedFiles }} file`,
-                other: part`${{ count: pr.changedFiles }} files`,
-              },
-            )}`}
-          </Text>
-        ) : (
-          <View className="h-3 w-12 rounded bg-subtle-strong" />
-        )}
+    <View className="gap-2.5">
+      <View className="flex-row flex-wrap items-center justify-between gap-2">
+        <PullRequestStatusMenu pr={pr} params={props.params} />
+        <View className="max-w-full flex-row flex-wrap items-center gap-2">
+          <PullRequestDiffStats
+            additions={pr.additions ?? 0}
+            deletions={pr.deletions ?? 0}
+            compact
+          />
+          {"changedFiles" in pr && pr.changedFiles !== undefined ? (
+            <Text className="text-2xs text-foreground-muted">
+              {gt`${plural(
+                { count: pr.changedFiles },
+                {
+                  one: part`${{ count: pr.changedFiles }} file`,
+                  other: part`${{ count: pr.changedFiles }} files`,
+                },
+              )}`}
+            </Text>
+          ) : null}
+        </View>
       </View>
-      <Text selectable className="text-xl font-supaterm-bold leading-7">
+      <Text selectable className="text-lg font-supaterm-semibold leading-6">
         {pr.title}
       </Text>
       <View className="flex-row items-center gap-2">
@@ -234,27 +228,35 @@ function PullRequestIdentity(props: {
           <RelativeTime timestamp={pr.updatedAt} sentence={updatedAgo} />
         </Text>
       </View>
-      <View className="flex-row items-start gap-1.5">
+      <View className="-mt-2 flex-row items-center gap-1.5">
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={gt`Copy base branch ${{ branch: pr.baseBranch }}`}
           onPress={() => copyTextWithHaptic(pr.baseBranch, { target: "base branch" })}
-          className="max-w-[50%] active:opacity-70"
-          hitSlop={8}
+          className="max-w-[50%] min-h-[44px] min-w-[44px] justify-center active:opacity-70 android:min-h-[48px] android:min-w-[48px]"
         >
-          <Text className="font-mono text-2xs text-foreground-muted">{pr.baseBranch}</Text>
+          <Text
+            numberOfLines={1}
+            ellipsizeMode="middle"
+            className="rounded-md bg-subtle px-2 py-1 text-center font-mono text-2xs text-foreground-muted"
+          >
+            {pr.baseBranch}
+          </Text>
         </Pressable>
-        <View className="pt-0.5">
-          <SymbolView name="arrow.left" size={11} tintColorClassName="accent-icon-muted" />
-        </View>
+        <SymbolView name="arrow.left" size={11} tintColorClassName="accent-icon-muted" />
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={gt`Copy head branch ${{ branch: pr.headBranch }}`}
           onPress={() => copyTextWithHaptic(pr.headBranch, { target: "head branch" })}
-          className="min-w-0 shrink active:opacity-70"
-          hitSlop={8}
+          className="shrink min-h-[44px] min-w-[44px] justify-center active:opacity-70 android:min-h-[48px] android:min-w-[48px]"
         >
-          <Text className="font-mono text-2xs text-foreground-muted">{pr.headBranch}</Text>
+          <Text
+            numberOfLines={1}
+            ellipsizeMode="middle"
+            className="rounded-md bg-subtle px-2 py-1 text-center font-mono text-2xs text-foreground-muted"
+          >
+            {pr.headBranch}
+          </Text>
         </Pressable>
       </View>
     </View>
@@ -331,9 +333,11 @@ function PullRequestOverview(props: {
       <PullRequestCardGroup>
         <PullRequestChecksRow pr={pr} params={props.params} />
         <PullRequestReviewersRow pr={pr} params={props.params} />
-        <Animated.View layout={PR_ROW_LAYOUT}>
-          <PullRequestBranchRow pr={pr} params={props.params} />
-        </Animated.View>
+        {pr.state === "open" ? (
+          <Animated.View layout={PR_ROW_LAYOUT}>
+            <PullRequestBranchRow pr={pr} params={props.params} />
+          </Animated.View>
+        ) : null}
         <Animated.View layout={PR_ROW_LAYOUT}>
           <PullRequestMergeControls pr={pr} params={props.params} stack={props.stack} />
         </Animated.View>
@@ -446,15 +450,18 @@ function PullRequestArtifacts({
           <PullRequestCardRow
             title={gt`Could not load artifacts`}
             detail={error}
-            value={gt`Retry`}
+            tint="accent-danger-foreground"
+            value={isPending ? gt`Loading…` : gt`Retry`}
             icon="arrow.clockwise"
             onPress={isPending ? undefined : refresh}
             last
           />
         </PullRequestCardGroup>
-      ) : !data || !data.items.length ? (
-        <Text className="py-6 text-center text-sm text-foreground-muted">
-          {data ? gt`No artifacts for this revision` : gt`Loading…`}
+      ) : !data ? (
+        <AppActivityIndicator className="my-8" colorClassName="accent-icon" />
+      ) : !data.items.length ? (
+        <Text className="py-8 text-center text-sm text-foreground-muted">
+          {gt`No artifacts for this revision`}
         </Text>
       ) : null}
       {data?.items.map((item) => {
@@ -939,7 +946,7 @@ export function PullRequestRouteScreen({ route }: StaticScreenProps<PullRequestP
             pendingDescriptionJump.current = true;
           }}
         />
-      ) : summary ? (
+      ) : summary && result.isPending && !result.error ? (
         <PullRequestOverviewLoading summary={summary} params={params} stack={stack} />
       ) : null}
     </View>
@@ -962,6 +969,7 @@ export function PullRequestRouteScreen({ route }: StaticScreenProps<PullRequestP
       />
       <PullRequestReadStatus
         pending={tabContent.pending}
+        onRetry={refreshActivity}
         error={tabContent.error}
         terminology={terminology}
       />
@@ -1111,23 +1119,9 @@ export function PullRequestRouteScreen({ route }: StaticScreenProps<PullRequestP
                   maintainVisibleContentPosition={false}
                   ListHeaderComponent={
                     <>
-                      <PullRequestReadStatus
-                        pending={result.isPending && !identity}
-                        error={result.error}
-                        notFoundNumber={
-                          isPullRequestNotFound(result.failure) ? params.number : undefined
-                        }
-                        terminology={terminology}
-                        {...(settingsProvider === undefined
-                          ? {}
-                          : {
-                              onOpenSettings: () =>
-                                navigation.navigate("SettingsEnvironmentSourceControl"),
-                            })}
-                      />
                       {identity ? (
                         <View
-                          className="gap-5 pb-5"
+                          className="gap-1 pb-4"
                           onLayout={(event) => {
                             bodyY.current = event.nativeEvent.layout.height;
                             setHeaderHeight(event.nativeEvent.layout.height);
@@ -1144,14 +1138,29 @@ export function PullRequestRouteScreen({ route }: StaticScreenProps<PullRequestP
                                 selected={section}
                                 onSelect={selectSection}
                                 role="tab"
-                                size="compact"
+                                size="comfortable"
                               />
                             </View>
                           ) : (
-                            <View style={{ height: 32 }} />
+                            <View style={{ height: 48 }} />
                           )}
                         </View>
                       ) : null}
+                      <PullRequestReadStatus
+                        pending={result.isPending && !identity}
+                        onRetry={refreshDetail}
+                        error={result.error}
+                        notFoundNumber={
+                          isPullRequestNotFound(result.failure) ? params.number : undefined
+                        }
+                        terminology={terminology}
+                        {...(settingsProvider === undefined
+                          ? {}
+                          : {
+                              onOpenSettings: () =>
+                                navigation.navigate("SettingsEnvironmentSourceControl"),
+                            })}
+                      />
                     </>
                   }
                   ListFooterComponent={tab === "code" ? filesContent.footer : null}
