@@ -35,6 +35,7 @@ import { BackgroundThreadAnnouncer } from "./BackgroundThreadAnnouncer";
 import { HistorySwipeNavigation } from "./HistorySwipeNavigation";
 import { navigateHistory } from "../navigationHistory";
 import { RecentThreadSwitcher } from "./recentThreads/RecentThreadSwitcher";
+import { DesktopUpdateStatusPresenter } from "./desktop/DesktopUpdateStatusPresenter";
 import ThreadSidebar from "./Sidebar";
 import { MainSidebarToggle, SidebarHeaderWidthProbe } from "./sidebar/SidebarChrome";
 import { isAppModalPage } from "./sidebar/mainAppLocation";
@@ -375,6 +376,7 @@ export function AppSidebarLayout({
           <BackgroundThreadAnnouncer />
           <RecentThreadSwitcher />
           {isElectron ? <HistorySwipeNavigation /> : null}
+          {isElectron && showSidebar ? <DesktopUpdateStatusPresenter /> : null}
         </SidebarInsetPanel>
         <div className="contents">
           {/* Electron applies app-region rects in DOM order, so the toggle's hole must follow the headers' drag rects. */}

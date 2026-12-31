@@ -128,6 +128,7 @@ function layerDesktopWindow(
     handleBackendNotReady: Effect.void,
     flushMainWindowBounds: input.flushMainWindowBounds ?? Effect.void,
     dispatchMenuAction: () => Effect.void,
+    showUpdateStatus: () => Effect.succeed(false),
     zoomMain: () => Effect.void,
     allowThreadPopout: () => Effect.void,
     revealThreadPopout: () => Effect.void,

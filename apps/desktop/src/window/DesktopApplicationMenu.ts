@@ -80,6 +80,7 @@ const checkForUpdatesFromMenu = Effect.fn("desktop.menu.checkForUpdates")(functi
 ) {
   const updates = yield* DesktopUpdates.DesktopUpdates;
   const electronDialog = yield* ElectronDialog.ElectronDialog;
+  const desktopWindow = yield* DesktopWindow.DesktopWindow;
   const checked = yield* updates.check("menu").pipe(
     Effect.andThen(
       // Another check may already be running. A background one can go on to download what it
@@ -94,6 +95,8 @@ const checkForUpdatesFromMenu = Effect.fn("desktop.menu.checkForUpdates")(functi
   );
   // While an earlier click waits, show what is known now. "checking" has no dialog of its own.
   let updateState = Option.isSome(checked) ? checked.value : yield* updates.getState;
+  if (updateState.status === "checking" || (yield* desktopWindow.showUpdateStatus(updateState)))
+    return;
   while (updateState.status === "downloaded") {
     const version = updateState.downloadedVersion ?? updateState.availableVersion;
     const { response } = yield* electronDialog.showMessageBox({
@@ -182,11 +185,16 @@ const handleCheckForUpdatesClick = Effect.fn("desktop.menu.handleCheckForUpdates
 ) {
   const updates = yield* DesktopUpdates.DesktopUpdates;
   const electronDialog = yield* ElectronDialog.ElectronDialog;
+  const desktopWindow = yield* DesktopWindow.DesktopWindow;
+  // The fallback dialogs need no main window. Opening one before the backend
+  // answers strands the renderer on a failed auth bootstrap.
+  yield* desktopWindow.activate;
   const disabledReason = yield* updates.disabledReason;
   if (Option.isSome(disabledReason)) {
     yield* logUpdaterInfo("manual update check requested, but updates are disabled", {
       disabledReason: disabledReason.value,
     });
+    if (yield* desktopWindow.showUpdateStatus(yield* updates.getState)) return;
     yield* electronDialog.showMessageBox({
       type: "info",
       title: m(msg("Updates unavailable")),
@@ -197,10 +205,6 @@ const handleCheckForUpdatesClick = Effect.fn("desktop.menu.handleCheckForUpdates
     return;
   }
 
-  // The result dialogs need no main window. Opening one before the backend
-  // answers strands the renderer on a failed auth bootstrap.
-  const desktopWindow = yield* DesktopWindow.DesktopWindow;
-  yield* desktopWindow.activate;
   yield* checkForUpdatesFromMenu(checkLock);
 });
 

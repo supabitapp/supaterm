@@ -7,6 +7,8 @@ import * as Stream from "effect/Stream";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Atom from "effect/reactivity/Atom";
 
+import { appAtomRegistry } from "~/rpc/atomRegistry";
+
 type DesktopUpdateBridge = Pick<DesktopBridge, "getUpdateState" | "onUpdateState">;
 
 const INITIAL_STATE_READ_ATTEMPT_COUNT = 3;
@@ -80,6 +82,21 @@ function createDesktopUpdateStateAtom(getBridge: () => DesktopUpdateBridge | und
 }
 
 export const desktopUpdateStateAtom = createDesktopUpdateStateAtom(getDesktopUpdateBridge);
+
+/** The version whose sidebar card opens without a hover, after an explicit update check. */
+const revealedDesktopUpdateAtom = Atom.make<string | null>(null).pipe(
+  Atom.keepAlive,
+  Atom.withLabel("desktop:revealed-update"),
+);
+
+export function revealDesktopUpdate(version: string | null): void {
+  appAtomRegistry.set(revealedDesktopUpdateAtom, version);
+}
+
+export function useIsDesktopUpdateRevealed(version: string | null): boolean {
+  const revealed = useAtomValue(revealedDesktopUpdateAtom);
+  return version !== null && revealed === version;
+}
 
 export function useDesktopUpdateState(): DesktopUpdateState | null {
   return AsyncResult.getOrElse(useAtomValue(desktopUpdateStateAtom), () => null);

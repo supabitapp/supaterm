@@ -1,4 +1,4 @@
-import type { DesktopUpdateState } from "@supaterm/contracts/ipc";
+import { DESKTOP_SHOW_UPDATE_STATUS, type DesktopUpdateState } from "@supaterm/contracts/ipc";
 import { getMessages } from "gt-react";
 import type { CSSProperties } from "react";
 import { describe, expect, it, vi } from "vite-plus/test";
@@ -6,11 +6,15 @@ import { page, userEvent } from "vite-plus/test/browser";
 
 import "~/index.css";
 import { act, render, stubGlobal } from "../../../test/render";
+import { AppAtomRegistryProvider } from "../../rpc/atomRegistry";
 import { ConfirmDialogHost } from "../ConfirmDialogHost";
+import { DesktopUpdateStatusPresenter } from "../desktop/DesktopUpdateStatusPresenter";
 import { Sidebar, SidebarProvider } from "../ui/sidebar";
+import { ToastProvider } from "../ui/toast";
 import { SidebarChromeFooter } from "./SidebarChrome";
 import { SidebarUpdatePill } from "./SidebarUpdatePill";
 import type { UpdateEverythingRow } from "./updateEverything.logic";
+import { setUpdateEverythingRun } from "./updateEverythingRun";
 
 const mocks = vi.hoisted(() => {
   const listeners = new Set<() => void>();
@@ -111,6 +115,12 @@ function publish(update: DesktopUpdateState | null) {
   return act(() => {
     mocks.update = update;
     mocks.notify();
+  });
+}
+
+async function checkFromMenu(state: DesktopUpdateState) {
+  await act(() => {
+    expect(Reflect.get(globalThis, DESKTOP_SHOW_UPDATE_STATUS)(state)).toBe(true);
   });
 }
 
@@ -231,6 +241,109 @@ describe("SidebarUpdatePill install", () => {
       )
       .toBeVisible();
     await expect.element(notes).toHaveLength(1);
+  });
+});
+
+describe("SidebarUpdatePill after a menu check", () => {
+  it("opens a hidden sidebar on the update's card and installs from it", async () => {
+    await page.viewport(1280, 800);
+    const downloaded: DesktopUpdateState = {
+      ...nightlyUpdate([]),
+      status: "downloaded",
+      downloadedVersion: "0.0.50-nightly.2",
+    };
+    using _bridge = stubGlobal("desktopBridge", { getLocalEnvironmentBootstraps: () => [] });
+    setup(downloaded);
+    await using _screen = await render(
+      <AppAtomRegistryProvider>
+        <SidebarProvider defaultOpen={false}>
+          <DesktopUpdateStatusPresenter />
+          <Sidebar>
+            <SidebarUpdatePill />
+          </Sidebar>
+          <ConfirmDialogHost />
+        </SidebarProvider>
+      </AppAtomRegistryProvider>,
+    );
+
+    await checkFromMenu(downloaded);
+    await expect.element(page.getByText("Update ready to install")).toBeVisible();
+    await expect.element(page.getByRole("button", { name: "Install", exact: true })).toHaveFocus();
+
+    await userEvent.keyboard("{Enter}");
+    await expect.element(page.getByRole("button", { name: "Confirm" })).toHaveFocus();
+    await expect.element(page.getByText("Update ready to install")).not.toBeInTheDocument();
+  });
+
+  it("keeps one toast across checks and drops it once an update turns up", async () => {
+    const upToDate: DesktopUpdateState = {
+      ...nightlyUpdate([]),
+      status: "up-to-date",
+      availableVersion: null,
+    };
+    setup(upToDate);
+    await using _screen = await render(
+      <ToastProvider>
+        <SidebarProvider>
+          <DesktopUpdateStatusPresenter />
+        </SidebarProvider>
+      </ToastProvider>,
+    );
+
+    await checkFromMenu(upToDate);
+    await checkFromMenu(upToDate);
+    const toast = page.getByRole("dialog").filter({ hasText: "You're up to date!" });
+    await expect.element(toast).toBeVisible();
+    await expect.element(toast).toHaveLength(1);
+
+    await checkFromMenu(nightlyUpdate([]));
+    await expect.element(toast).not.toBeInTheDocument();
+  });
+
+  it("stays closed after Download, though focus returns to its button", async () => {
+    const available = nightlyUpdate([
+      { version: "0.0.50-nightly.2", items: ["Faster sidebar scrolling."], totalItems: 1 },
+    ]);
+    const downloadUpdate = vi.fn(() => new Promise<never>(() => {}));
+    using _bridge = stubGlobal("desktopBridge", { downloadUpdate });
+    setup(available);
+    await using screen = await render(
+      <AppAtomRegistryProvider>
+        <SidebarProvider>
+          <DesktopUpdateStatusPresenter />
+          <SidebarUpdatePill />
+        </SidebarProvider>
+      </AppAtomRegistryProvider>,
+    );
+    await checkFromMenu(available);
+    await expect.element(page.getByRole("button", { name: "Download", exact: true })).toHaveFocus();
+
+    await userEvent.keyboard("{Enter}");
+    await expect.element(screen.getByRole("button", { name: /ready to download/ })).toHaveFocus();
+    await expect.element(page.getByText("Faster sidebar scrolling.")).not.toBeInTheDocument();
+    expect(downloadUpdate).toHaveBeenCalledOnce();
+  });
+
+  it("points at an unfinished update run that hides the card", async () => {
+    setup(nightlyUpdate([]));
+    setUpdateEverythingRun(() => ({ localVersion: null, machines: [] }) as never);
+    try {
+      await using _screen = await render(
+        <AppAtomRegistryProvider>
+          <ToastProvider>
+            <SidebarProvider>
+              <DesktopUpdateStatusPresenter />
+            </SidebarProvider>
+          </ToastProvider>
+        </AppAtomRegistryProvider>,
+      );
+      await checkFromMenu(nightlyUpdate([]));
+      await expect
+        .element(page.getByText("Finish or dismiss the updates in the sidebar first."))
+        .toBeVisible();
+    } finally {
+      setUpdateEverythingRun(() => null);
+    }
   });
 });
 

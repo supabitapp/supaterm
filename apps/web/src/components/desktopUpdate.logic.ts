@@ -74,6 +74,15 @@ export function resolveDesktopUpdateButtonAction(
   return "none";
 }
 
+/** The version the sidebar has a card for, or null with nothing to download or install. */
+export function getOfferedDesktopUpdateVersion(state: DesktopUpdateState): string | null {
+  return resolveDesktopUpdateButtonAction(state) !== "none" ||
+    state.status === "downloading" ||
+    state.status === "manual"
+    ? getDesktopUpdateDownloadedVersion(state)
+    : null;
+}
+
 export function shouldShowArm64IntelBuildWarning(state: DesktopUpdateState | null): boolean {
   return state?.hostArch === "arm64" && state.appArch === "x64";
 }

@@ -64,6 +64,7 @@ const layerElectronApp = Layer.succeed(ElectronApp.ElectronApp, {
 interface MenuServices {
   readonly updates?: Partial<DesktopUpdates.DesktopUpdates["Service"]>;
   readonly showMessageBox?: (options: Electron.MessageBoxOptions) => Effect.Effect<number>;
+  readonly showUpdateStatus?: DesktopWindow.DesktopWindow["Service"]["showUpdateStatus"];
 }
 
 const layerElectronDialog = ({ showMessageBox }: MenuServices) =>
@@ -95,7 +96,10 @@ const layerDesktopUpdates = ({ updates }: MenuServices) =>
     ...updates,
   } satisfies DesktopUpdates.DesktopUpdates["Service"]);
 
-const layerDesktopWindow = (selectedAction: Deferred.Deferred<string>) =>
+const layerDesktopWindow = (
+  selectedAction: Deferred.Deferred<string>,
+  { showUpdateStatus = () => Effect.succeed(false) }: MenuServices,
+) =>
   Layer.succeed(DesktopWindow.DesktopWindow, {
     createMain: Effect.die("unexpected createMain"),
     ensureMain: Effect.die("unexpected ensureMain"),
@@ -107,6 +111,7 @@ const layerDesktopWindow = (selectedAction: Deferred.Deferred<string>) =>
     handleBackendNotReady: Effect.void,
     flushMainWindowBounds: Effect.void,
     dispatchMenuAction: (action) => Deferred.succeed(selectedAction, action).pipe(Effect.asVoid),
+    showUpdateStatus,
     allowThreadPopout: () => Effect.void,
     revealThreadPopout: () => Effect.void,
     threadPopout: () => Effect.succeedNone,
@@ -150,7 +155,7 @@ const configureMenu = (
             environment.platform ?? environmentInput.platform,
           ),
         ),
-        Layer.provideMerge(layerDesktopWindow(selectedAction)),
+        Layer.provideMerge(layerDesktopWindow(selectedAction, services)),
         Layer.provideMerge(layerDesktopUpdates(services)),
         Layer.provideMerge(layerElectronDialog(services)),
         Layer.provideMerge(ElectronShell.layer),
@@ -418,6 +423,33 @@ describe("DesktopApplicationMenu", () => {
       yield* Deferred.await(downloadStarted);
       click();
       assert.equal((yield* Queue.take(shown)).title, "Update downloading");
+      assert.equal(yield* Queue.size(shown), 0);
+    }),
+  );
+
+  it.effect("leaves a finished check to the main window, with a dialog only when it cannot", () =>
+    Effect.gen(function* () {
+      const shown = yield* Queue.unbounded<Electron.MessageBoxOptions>();
+      const asked = yield* Queue.unbounded<DesktopUpdateState>();
+      const state = updateState({ status: "downloaded", downloadedVersion: "0.1.7" });
+      let windowAnswers = true;
+      const click = yield* checkForUpdatesMenuItem({
+        showMessageBox: (options) => Queue.offer(shown, options).pipe(Effect.as(1)),
+        showUpdateStatus: (offered) => Queue.offer(asked, offered).pipe(Effect.as(windowAnswers)),
+        updates: {
+          getState: Effect.succeed(state),
+          check: () => Effect.succeed({ checked: true, state }),
+        },
+      });
+
+      click();
+      assert.deepEqual(yield* Queue.take(asked), state);
+      yield* TestClock.adjust("1 second");
+      assert.equal(yield* Queue.size(shown), 0);
+
+      windowAnswers = false;
+      click();
+      assert.equal((yield* Queue.take(shown)).title, "Update ready");
       assert.equal(yield* Queue.size(shown), 0);
     }),
   );

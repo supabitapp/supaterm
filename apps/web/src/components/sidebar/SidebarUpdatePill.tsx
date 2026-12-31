@@ -13,7 +13,11 @@ import { useLocalStorage } from "../../hooks/useLocalStorage";
 import { cn } from "../../lib/utils";
 import { ensureLocalApi } from "../../localApi";
 import { desktopUpdateRestart } from "../../state/desktopUpdateRestart";
-import { useDesktopUpdateState } from "../../state/desktopUpdate";
+import {
+  revealDesktopUpdate,
+  useDesktopUpdateState,
+  useIsDesktopUpdateRevealed,
+} from "../../state/desktopUpdate";
 import { usePrimaryManagedPolicy } from "../../state/managedPolicy";
 import { stackedThreadToast, toastManager } from "../ui/toast";
 import {
@@ -24,6 +28,7 @@ import {
   getDesktopUpdateDownloadedVersion,
   getDesktopUpdateInstallConfirmationMessage,
   getDesktopUpdateReleasesBehindLabel,
+  getOfferedDesktopUpdateVersion,
   isDesktopUpdateButtonDisabled,
   manualUpdateGuidance,
   resolveDesktopUpdateButtonAction,
@@ -230,13 +235,17 @@ function ManualUpdateNotice({
     "",
     Schema.String,
   );
-  if (dismissed === version) return null;
+  const isRevealed = useIsDesktopUpdateRevealed(version);
+  if (dismissed === version && !isRevealed) return null;
   const title = gt`Update ${{ version }} available`;
   const behindLabel =
     releasesBehind && getDesktopUpdateReleasesBehindLabel(releasesBehind, messages);
   return (
     <SidebarMenuItem data-sidebar-update="" className="shrink-0">
-      <Popover>
+      <Popover
+        open={isRevealed}
+        onOpenChange={(open) => revealDesktopUpdate(open ? version : null)}
+      >
         <PopoverTrigger
           openOnHover
           render={
@@ -257,7 +266,14 @@ function ManualUpdateNotice({
           ) : null}
           <p className="mt-2 text-sm text-muted-foreground">{messages(manualUpdateGuidance)}</p>
           <div className="mt-3 flex justify-end gap-2">
-            <Button size="sm" variant="ghost" onClick={() => dismiss(version)}>
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={() => {
+                revealDesktopUpdate(null);
+                dismiss(version);
+              }}
+            >
               <T>Dismiss</T>
             </Button>
             <Button
@@ -291,6 +307,7 @@ function SidebarUpdateControl() {
   const [releaseNotesPopoverHandle] = useState(() => PopoverCreateHandle());
   const suppressReleaseNotesFocusOpen = useRef(false);
   const releaseNotesPopupRef = useRef<HTMLDivElement>(null);
+  const cardActionRef = useRef<HTMLButtonElement>(null);
   const releaseNotesTriggerId = useId();
 
   // The desktop updates this machine, whose policy the primary environment reports.
@@ -346,6 +363,13 @@ function SidebarUpdateControl() {
   const showReleaseNotesPopover =
     !isRunningEverything && iconStatus !== null && shouldUseSidebarUpdateReleaseNotesPopover(state);
 
+  const isRevealed = useIsDesktopUpdateRevealed(
+    state && state.status !== "manual" && !localUpdatesDenied
+      ? getOfferedDesktopUpdateVersion(state)
+      : null,
+  );
+  const showCard = showReleaseNotesPopover || isRevealed;
+
   const [releaseNotesOpen, setReleaseNotesOpen] = useState(false);
   const [releaseNotesTriggerFocusVisible, setReleaseNotesTriggerFocusVisible] = useState(false);
   // Release notes close when they stop applying, and open when they start
@@ -359,6 +383,7 @@ function SidebarUpdateControl() {
   const handleAction = async () => {
     const bridge = window.desktopBridge;
     if (isInteractionDisabled) return;
+    revealDesktopUpdate(null);
 
     if (confirmsEverything) {
       // A screen reader's press can move focus to the dialog without Base UI closing the popover.
@@ -551,7 +576,7 @@ function SidebarUpdateControl() {
       <SidebarMenuItem data-sidebar-update="" className="shrink-0">
         <Popover
           handle={releaseNotesPopoverHandle}
-          open={releaseNotesOpen && showReleaseNotesPopover}
+          open={(releaseNotesOpen && showReleaseNotesPopover) || isRevealed}
           triggerId={releaseNotesTriggerId}
           onOpenChange={(open, details) => {
             if (open && !showReleaseNotesPopover) {
@@ -559,15 +584,17 @@ function SidebarUpdateControl() {
               return;
             }
             handleSidebarUpdateReleaseNotesPopoverOpenChange(open, details);
-            if (!details.isCanceled) setReleaseNotesOpen(open);
+            if (details.isCanceled) return;
+            setReleaseNotesOpen(open);
+            if (!open) revealDesktopUpdate(null);
           }}
         >
-          <Tooltip disabled={showReleaseNotesPopover}>
+          <Tooltip disabled={showCard}>
             <TooltipTrigger
               id={releaseNotesTriggerId}
               render={
                 <PopoverTrigger
-                  {...(!showReleaseNotesPopover
+                  {...(!showCard
                     ? {
                         "aria-controls": undefined,
                         "aria-expanded": undefined,
@@ -582,17 +609,17 @@ function SidebarUpdateControl() {
                 />
               }
             />
-            {!showReleaseNotesPopover ? (
+            {!showCard ? (
               <TooltipPopup align="center" side="top" variant="glass">
                 <span className="whitespace-pre-line">{tooltip}</span>
               </TooltipPopup>
             ) : null}
           </Tooltip>
-          {showReleaseNotesPopover && state ? (
+          {showCard && state ? (
             <PopoverPopup
               align="center"
               aria-label={gt`Update release notes`}
-              initialFocus={false}
+              initialFocus={isRevealed ? cardActionRef : false}
               onKeyDownCapture={(event) => {
                 if (
                   event.key === "Escape" &&
@@ -605,7 +632,29 @@ function SidebarUpdateControl() {
               side="top"
               tooltipStyle
             >
-              <SidebarUpdateReleaseNotes shell={window.desktopBridge} state={state} />
+              <SidebarUpdateReleaseNotes
+                shell={window.desktopBridge}
+                state={state}
+                footer={
+                  isRevealed && action !== "none" ? (
+                    <Button
+                      ref={cardActionRef}
+                      size="xs"
+                      disabled={isInteractionDisabled}
+                      onClick={() => {
+                        suppressReleaseNotesFocusOpen.current = true;
+                        void handleAction();
+                      }}
+                    >
+                      {confirmsEverything
+                        ? gt`Update`
+                        : action === "install"
+                          ? gt`Install`
+                          : gt`Download`}
+                    </Button>
+                  ) : null
+                }
+              />
             </PopoverPopup>
           ) : null}
         </Popover>
