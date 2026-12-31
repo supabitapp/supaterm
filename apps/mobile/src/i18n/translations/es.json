@@ -3392,7 +3392,6 @@
   "76a4114404a71d1e": "Alguien",
   "76a590ec14e574b9": "No se pudo abrir la documentación del proveedor.",
   "76d0678dd81c7248": [["count", "plural", { "one": ["Editó ", ["count"], " mensaje en cola"], "other": ["Editó ", ["count"], " mensajes en cola"] }]],
-  "76d55f86413808ad": "Fondo con el color del grupo",
   "76db937530aeb1a3": ["Decodificador de vídeo: ", ["message"]],
   "76dd7a460d949bda": "El servidor no devolvió un PDF. Comprueba la conexión y vuelve a intentarlo.",
   "76e9afff0ee7238b": "Actualizando el uso…",

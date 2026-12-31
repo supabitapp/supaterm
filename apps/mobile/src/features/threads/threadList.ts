@@ -67,7 +67,6 @@ import {
 } from "@supaterm/client-runtime/state/thread-sort";
 import { ThreadId, type EnvironmentId, type ProjectId } from "@supaterm/contracts/baseSchemas";
 import { isListedThreadLineage, sameThreadGroup } from "@supaterm/contracts/orchestrationV2";
-import type { ProjectIconColor } from "@supaterm/contracts/project";
 import type { MenuAction } from "@react-native-menu/menu";
 import { msg, plural, part as gtPart, mSource, type M } from "gt-react-native";
 
@@ -564,8 +563,6 @@ export interface ThreadListItem {
   readonly shelf: ThreadListShelf;
   /** The row lists under a thread group heading. */
   readonly grouped?: boolean | undefined;
-  /** The group icon's color, drawn behind the row. */
-  readonly groupColor?: ProjectIconColor | undefined;
   readonly groupEnd?: boolean | undefined;
   readonly groupActive?: boolean | undefined;
   readonly thread: EnvironmentThreadShell;
@@ -773,7 +770,6 @@ export function threadListRowsAreEqual(
         previous.key === item.key &&
         previous.item.thread === item.item.thread &&
         previous.item.grouped === item.item.grouped &&
-        previous.item.groupColor === item.item.groupColor &&
         previous.item.groupEnd === item.item.groupEnd &&
         previous.item.groupActive === item.item.groupActive &&
         previous.item.variant === item.item.variant &&
@@ -1451,14 +1447,11 @@ function buildThreadListShelfLayout(
         },
       });
       if (heading.collapsed && !selected) continue;
-      const { icon } = heading.group;
-      const groupColor = icon && icon.kind !== "emoji" ? icon.color : undefined;
       const shown = heading.collapsed && selected ? [selected] : members;
       for (const member of shown) {
         items.push({
           ...threadListItem(member, shelf, now),
           grouped: true,
-          groupColor,
           groupEnd: member === shown.at(-1),
           groupActive: heading.active,
         });

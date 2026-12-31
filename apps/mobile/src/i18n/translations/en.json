@@ -3221,7 +3221,6 @@
   "76a4114404a71d1e": "Someone",
   "76a590ec14e574b9": "Could not open the provider docs.",
   "76d0678dd81c7248": [["count", "plural", { "one": ["Edited ", ["count"], " queued message"], "other": ["Edited ", ["count"], " queued messages"] }]],
-  "76d55f86413808ad": "Group color background",
   "76db937530aeb1a3": ["Video decoder: ", ["message"]],
   "76dd7a460d949bda": "The server did not return a PDF. Check the connection and try again.",
   "76e9afff0ee7238b": "Updating usage…",

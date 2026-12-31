@@ -3427,7 +3427,6 @@
   "76a4114404a71d1e": "Quelqu’un",
   "76a590ec14e574b9": "Impossible d’ouvrir la documentation du fournisseur.",
   "76d0678dd81c7248": [["count", "plural", { "one": [["count"], " message en file d’attente modifié"], "other": [["count"], " messages en file d’attente modifiés"] }]],
-  "76d55f86413808ad": "Fond à la couleur du groupe",
   "76db937530aeb1a3": ["Décodeur vidéo : ", ["message"]],
   "76dd7a460d949bda": "Le serveur n’a pas renvoyé de PDF. Vérifiez la connexion et réessayez.",
   "76e9afff0ee7238b": "Mise à jour de l’utilisation…",

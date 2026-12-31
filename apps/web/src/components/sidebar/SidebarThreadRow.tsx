@@ -18,7 +18,6 @@ import { asLaunchingThread } from "@supaterm/client-runtime/state/thread-inbox";
 import { ThreadHoverCard, ThreadHoverCardTrigger } from "../ThreadHoverCard";
 import { discardComposerDraft } from "../../lib/discardComposerDraft";
 import { contextMenuSourceOf } from "../../contextMenuSource";
-import { projectIconTintClassName } from "../../projectIconColors";
 import { resolveThreadCurrentPullRequestLink } from "@supaterm/client-runtime/thread-pull-requests";
 import { formatModelSlugName, getProviderOptionDescriptors } from "@supaterm/shared/model";
 import { formatModelSelectionEffort } from "@supaterm/client-runtime/state/thread-execution";
@@ -48,7 +47,6 @@ import { toServerClock } from "@supaterm/client-runtime/clock";
 import { AuthOrchestrationOperateScope } from "@supaterm/contracts/auth";
 import type { EnvironmentMachineKind, ScopedThreadRef } from "@supaterm/contracts/environment";
 import type { ContextMenuSource } from "@supaterm/contracts/ipc";
-import type { ProjectIconColor } from "@supaterm/contracts/project";
 import {
   AlarmClockIcon,
   ArrowRightLeftIcon,
@@ -644,8 +642,6 @@ type SidebarThreadRowProps = {
   dragInGroup?: boolean | null | undefined;
   /** Grouped rows: the open thread is in this group. */
   activeGroup?: boolean | undefined;
-  /** Grouped rows: the group's color, drawn behind the row. */
-  groupTint?: ProjectIconColor | undefined;
   preview?: boolean;
   thread: SidebarThreadSummary;
   navigationParent?: string | undefined;
@@ -1269,15 +1265,6 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
     // A dragged row sits at the depth the drop gives it.
     (props.dragInGroup ?? grouped) && "ps-6",
     grouped && "relative",
-    // A thread dragged on its own can land in another group, so it drops its tint.
-    grouped &&
-      props.groupTint &&
-      props.dragInGroup == null &&
-      cn(
-        "isolate before:absolute before:inset-x-0 before:-top-px before:bottom-0 before:-z-10",
-        props.lastInGroup && "before:rounded-b-md",
-        projectIconTintClassName(props.groupTint),
-      ),
   );
 
   const showsDestination = sortable?.isDragging === true || props.sweepAction !== null;

@@ -131,7 +131,7 @@ Change an entry when the maintainer decides otherwise, and record the deciding P
 
 ### settings-discovery
 
-- reason: Show tint, skipped workflow runs and update folding without a hidden search phrase. Fast checkout belongs under Worktrees.
+- reason: Show skipped workflow runs and update folding without a hidden search phrase. Fast checkout belongs under Worktrees.
 - decided: sweep through d40a5e9ebe
 - revisit: The settings organization changes.
 

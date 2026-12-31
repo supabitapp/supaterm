@@ -121,7 +121,6 @@ import {
   type AtomCommandResult,
 } from "@supaterm/client-runtime/state/runtime";
 import { isElectron } from "../env";
-import { groupIconColor } from "../projectIconColors";
 import {
   shortcutLabelForCommand,
   threadJumpCommandForIndex,
@@ -1148,7 +1147,6 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   const confirmThreadDelete = useClientSettings((s) => s.confirmThreadDelete);
   const confirmThreadArchive = useClientSettings((s) => s.confirmThreadArchive);
   const timestampFormat = useClientSettings((s) => s.timestampFormat);
-  const groupTintEnabled = useClientSettings((s) => s.sidebarThreadGroupTint);
   const storedRowLayout = useClientSettings((s) => s.sidebarRowLayout);
   const detailedRows = useClientSettings(resolveSidebarThreadRows) === "detailed";
   const coarsePointer = useMediaQuery({ pointer: "coarse" });
@@ -3871,9 +3869,6 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                             : null
                         }
                         activeGroup={outline?.active}
-                        groupTint={
-                          groupTintEnabled ? groupIconColor(outline?.group.icon) : undefined
-                        }
                         section={section}
                         navigationParent={outline?.id ?? `shelf:${section}`}
                         // Snoozed rows wake, done rows reopen, and active rows become done.
@@ -4027,7 +4022,6 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                                   projectDisplay,
                                 )
                           }
-                          tint={groupTintEnabled ? groupIconColor(outline.group.icon) : undefined}
                           canEdit={canOperateThreads(outline.members)}
                           canTriage={canOperateThreads(outline.members, true)}
                           canPin={

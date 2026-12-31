@@ -3317,7 +3317,6 @@
   "76a4114404a71d1e": "Någon",
   "76a590ec14e574b9": "Kunde inte öppna leverantörens dokumentation.",
   "76d0678dd81c7248": [["count", "plural", { "one": ["Redigerade ", ["count"], " köat meddelande"], "other": ["Redigerade ", ["count"], " köade meddelanden"] }]],
-  "76d55f86413808ad": "Gruppfärg som bakgrund",
   "76db937530aeb1a3": ["Videoavkodare: ", ["message"]],
   "76dd7a460d949bda": "Servern returnerade ingen PDF. Kontrollera anslutningen och försök igen.",
   "76e9afff0ee7238b": "Uppdaterar användning…",
