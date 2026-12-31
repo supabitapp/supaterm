@@ -855,6 +855,7 @@ function PreviewSidebar(props: { layout: SidebarRowLayout }) {
                 projectDisplayName={sample.project.title}
                 providerEntryByInstanceId={entries}
                 currentEnvironmentId={environmentId}
+                isRemoteHost={showsEnvironments && sample.remote}
                 scratchMachineLabel={null}
                 inOtherPane={false}
                 doneShortcut={null}
