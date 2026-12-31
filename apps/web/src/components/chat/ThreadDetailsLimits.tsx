@@ -73,10 +73,10 @@ export interface ThreadDetailsLimitsInput {
 
 function limitValueColor(tone: LimitTone) {
   return tone === "error"
-    ? "text-error-foreground"
+    ? "text-[color-mix(in_oklab,var(--error-foreground)_35%,var(--muted-foreground))]"
     : tone === "warning"
-      ? "text-warning-foreground"
-      : "text-foreground";
+      ? "text-[color-mix(in_oklab,var(--warning-foreground)_35%,var(--muted-foreground))]"
+      : null;
 }
 
 function openUsageLimits() {
@@ -355,7 +355,7 @@ function LimitTableRow({
         <span
           className={cn(
             "text-end font-normal whitespace-nowrap",
-            spent ? "text-foreground" : "text-muted-foreground",
+            !spent && "text-muted-foreground",
           )}
         >
           {resetsAt === null ? null : formatDuration(resetsAt - now, m)}
