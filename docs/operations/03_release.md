@@ -12,7 +12,7 @@ Unified release workflow: `.github/workflows/release.yml`. Channels are `stable`
 
 ## Publishing failures
 
-**Publish GitHub Release** retries GitHub errors. If it still fails, the run fails and removes its draft, plus the git tag for a nightly. Choose **Re-run failed jobs** to publish the finished builds. If a newer nightly is already out, leave the old one unpublished.
+**Publish GitHub Release** retries creating, uploading and publishing the release. If that still fails, the run fails and removes its draft and any git tag it created, but never a tag someone pushed. Choose **Re-run failed jobs** to publish the finished builds. If the log says cleanup failed, delete both by hand first. If a newer nightly is already out, leave the old one unpublished.
 
 ## Release notes failures
 

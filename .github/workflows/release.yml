@@ -175,7 +175,7 @@ jobs:
             # Manual-only test train: exercises the release flow up to a draft
             # release for a commit end users must never receive.
             # Same versioning as nightly under its own prerelease identifier.
-            # A preview release stays a draft (see "Publish prerelease"), its
+            # A preview release stays a draft (see "Publish release"), its
             # desktop builds carry no update feed, no updater manifest is
             # attached, and npm gets nothing, so no install can be offered one.
             # Its dist-tag only names the npm publish dry run.
@@ -906,20 +906,21 @@ jobs:
             done
             return 1
           }
-          create_draft() {
-            gh release view "$RELEASE_TAG" --json url > /dev/null 2>&1 ||
-              timeout 1m gh release create "$RELEASE_TAG" --draft --prerelease="$IS_PRERELEASE" \
-                --target "$RELEASE_REF" --title "$RELEASE_NAME" --notes-file release-notes.md
+          details=(--prerelease="$IS_PRERELEASE" --target "$RELEASE_REF" --title "$RELEASE_NAME" --notes-file release-notes.md)
+          prepare_draft() {
+            timeout 1m gh release edit "$RELEASE_TAG" "${details[@]}" 2> /dev/null ||
+              timeout 1m gh release create "$RELEASE_TAG" --draft "${details[@]}"
           }
 
-          retry create_draft
+          retry prepare_draft
           retry timeout 8m gh release upload "$RELEASE_TAG" "${files[@]}" --clobber
           if [[ "$RELEASE_CHANNEL" != "preview" ]]; then
             retry timeout 1m gh release edit "$RELEASE_TAG" --draft=false --latest="$MAKE_LATEST"
           fi
 
-      # A failed publish can leave a git tag as well as a draft, and a nightly tag without a public
-      # release hides older nightlies in releases.atom. Re-running the failed job recreates both.
+      # GitHub can create the git tag and still fail to publish the draft. A nightly tag without a public
+      # release hides older nightlies in releases.atom, and a stable one pins its version to this commit.
+      # The tag goes first, because a retry finds it through the draft. A tag someone pushed stays.
       - name: Remove the unpublished release
         if: failure() || cancelled()
         shell: bash
@@ -927,29 +928,28 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           RELEASE_TAG: ${{ needs.preflight.outputs.tag }}
-          RELEASE_CHANNEL: ${{ needs.preflight.outputs.release_channel }}
+          RELEASE_REF: ${{ needs.preflight.outputs.ref }}
         run: |
           remove_draft() {
-            local ids id tag
-            ids=$(gh api "repos/$GH_REPO/releases?per_page=100" \
-              --jq '.[] | select(.draft and .tag_name == env.RELEASE_TAG) | .id') || return
-            for id in $ids; do
-              if [[ "$RELEASE_CHANNEL" == "nightly" ]]; then
-                tag=$(gh api "repos/$GH_REPO/git/matching-refs/tags/$RELEASE_TAG" \
-                  --jq '.[].ref | select(. == "refs/tags/" + env.RELEASE_TAG)') || return
-                if [[ -n "$tag" ]]; then
-                  gh api -X DELETE "repos/$GH_REPO/git/$tag" || return
-                fi
-              fi
-              gh api -X DELETE "repos/$GH_REPO/releases/$id" || return
-              echo "::error::$RELEASE_TAG was not published. Its draft was removed. Re-run failed jobs to publish the finished builds."
+            local releases drafts refs="" path
+            releases=$(timeout 1m gh api "repos/$GH_REPO/releases?per_page=100" \
+              --jq '.[] | select(.tag_name == env.RELEASE_TAG) | "draft=\(.draft) releases/\(.id)"') || return
+            drafts=$(sed -n 's/^draft=true //p' <<< "$releases")
+            if [[ -z "$drafts" ]]; then return; fi
+            if [[ "$GITHUB_EVENT_NAME" != "push" && "$releases" != *draft=false* ]]; then
+              refs=$(timeout 1m gh api "repos/$GH_REPO/git/matching-refs/tags/$RELEASE_TAG" \
+                --jq '.[] | select(.ref == "refs/tags/" + env.RELEASE_TAG and .object.sha == env.RELEASE_REF) | "git/\(.ref)"') || return
+            fi
+            for path in $refs $drafts; do
+              timeout 1m gh api -X DELETE "repos/$GH_REPO/$path" || return
             done
+            echo "::error::$RELEASE_TAG was not published. Its draft was removed. Re-run failed jobs to publish the finished builds."
           }
           for attempt in 1 2 3; do
             remove_draft && exit
-            sleep $((attempt * 10))
+            if (( attempt < 3 )); then sleep $((attempt * 10)); fi
           done
-          echo "::error::$RELEASE_TAG was not published and its draft could not be removed. Delete the draft by hand."
+          echo "::error::Could not clean up after $RELEASE_TAG. If it is still a draft, delete the draft and the git tag this run created."
           exit 1
 
   # A nightly install finds updates in releases.atom, which holds the 10 newest git tags of any
