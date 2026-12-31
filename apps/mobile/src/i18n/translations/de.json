@@ -1240,6 +1240,7 @@
   "2bc2042ad0d9099f": "Angehängter Thread nicht verfügbar",
   "2bc57a197d6e6d26": "Anweisungen an den Prompt für die Namensgebung anhängen.",
   "a43f00d6cfff77db": "Mehr erfahren",
+  "26abfc897b8d52db": "Ausschalten",
   "2bd5ef6aa4afc5f4": "Blende einen Bereich ein, um ihn wieder zur Navigation hinzuzufügen.",
   "2be7f1602b4bb46c": [["count", "plural", { "one": ["Wähle ein Projekt für das ", ["count"], " geteilte Bild"], "other": ["Wähle ein Projekt für die ", ["count"], " geteilten Bilder"] }]],
   "2bf8727fc8b84460": "Datei wird geöffnet...",

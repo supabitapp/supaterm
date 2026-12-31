@@ -675,6 +675,7 @@ const SETTINGS_ROWS = [
     id: "orchestration-skills",
     title: msg("Committee and advisor"),
     to: "/settings/labs",
+    scope: "environment-defaults",
     searchTerms: [
       msg("Orchestration skills"),
       msg(

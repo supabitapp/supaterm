@@ -32,5 +32,5 @@ Two optional skills let your agent consult other agents about the task at hand. 
 
 To add them, turn on **Committee and advisor** in **Settings → Labs** (web and desktop) or **Settings → Threads → Labs** (mobile). Then type `/` at the start of a message, or `$` anywhere, to [pick a skill](./composer.md#commands-and-skills).
 
-- The setting adds both skills to every provider on the selected environments that supports native skills. Turning it on replaces any skill already using one of these names. Turning it off removes only the skills Supaterm added.
+- The setting adds both skills to Antigravity, Claude, Codex, Cursor, Grok, OpenCode, and Pi on the selected environments. Turning it on replaces any skill already using one of these names. Turning it off removes only the skills Supaterm added.
 - The agents run as Supaterm-delegated subagents and count toward the usage of the providers they run on.

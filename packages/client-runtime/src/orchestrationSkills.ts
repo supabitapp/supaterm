@@ -39,16 +39,27 @@ export function orchestrationSkillsView(status: OrchestrationSkillsStatus | null
   };
 }
 
-/** `null` is mixed: some skills can still be added while others can be removed. */
+/**
+ * A `null` value is mixed: some skills can still be added while others can be removed. Hidden while
+ * the state is unknown, so a failed request never reads as off.
+ */
 export function orchestrationSkillsSwitch(skills: {
   readonly pending: "Status" | "Install" | "Uninstall" | null;
+  readonly error: boolean;
   readonly installed: boolean;
   readonly canInstall: boolean;
   readonly canUninstall: boolean;
-}): { readonly value: boolean | null; readonly disabled: boolean } {
-  const disabled = skills.pending !== null || !(skills.canInstall || skills.canUninstall);
-  if (skills.pending === "Install") return { value: true, disabled };
-  if (skills.pending === "Uninstall") return { value: false, disabled };
-  if (skills.canInstall && skills.canUninstall) return { value: null, disabled };
-  return { value: skills.installed || skills.canUninstall, disabled };
+}): { readonly visible: boolean; readonly value: boolean | null; readonly disabled: boolean } {
+  const { pending, canInstall, canUninstall } = skills;
+  const changeable = canInstall || canUninstall;
+  return {
+    visible: pending !== "Status" && (changeable || !skills.error),
+    value:
+      pending === "Install" || pending === "Uninstall"
+        ? pending === "Install"
+        : canInstall && canUninstall
+          ? null
+          : skills.installed || canUninstall,
+    disabled: pending !== null || !changeable,
+  };
 }

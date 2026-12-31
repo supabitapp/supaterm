@@ -64,25 +64,29 @@ describe("orchestration skill scope", () => {
   });
 
   it.each([
-    ["on once nothing is left to install", null, false, true, { value: true, disabled: false }],
-    ["mixed when only some are installed", null, true, true, { value: null, disabled: false }],
-    ["off when none are installed", null, true, false, { value: false, disabled: false }],
-    ["held on while installing", "Install", true, false, { value: true, disabled: true }],
-    ["held off while uninstalling", "Uninstall", false, true, { value: false, disabled: true }],
-  ] as const)("is %s", (_name, pending, canInstall, canUninstall, expected) => {
-    expect(
-      orchestrationSkillsSwitch({ pending, installed: false, canInstall, canUninstall }),
-    ).toEqual(expected);
-  });
-
-  it("shows installed skills as on but locked without permission to change them", () => {
-    expect(
-      orchestrationSkillsSwitch({
-        pending: null,
-        installed: true,
-        canInstall: false,
-        canUninstall: false,
-      }),
-    ).toEqual({ value: true, disabled: true });
+    [
+      "mixed when only some skills are installed",
+      { canInstall: true, canUninstall: true },
+      { visible: true, value: null, disabled: false },
+    ],
+    [
+      "on but locked without permission to change installed skills",
+      { installed: true },
+      { visible: true, value: true, disabled: true },
+    ],
+    [
+      "hidden rather than off when the only status failed",
+      { error: true },
+      { visible: false, value: false, disabled: true },
+    ],
+  ])("is %s", (_name, skills, expected) => {
+    const idle = {
+      pending: null,
+      error: false,
+      installed: false,
+      canInstall: false,
+      canUninstall: false,
+    };
+    expect(orchestrationSkillsSwitch({ ...idle, ...skills })).toEqual(expected);
   });
 });

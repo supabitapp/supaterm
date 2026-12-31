@@ -65,16 +65,22 @@ function SelectedEnvironmentSkills({
       }
       control={
         <>
-          {skills.error && skills.pending === null ? (
-            <Button variant="outline" size="sm" onClick={() => void skills.request("Status")}>
-              <T>Retry</T>
-            </Button>
-          ) : null}
           {skills.pending === "Status" ? (
             <span className="text-xs text-muted-foreground">
               <T>Checking…</T>
             </span>
-          ) : (
+          ) : null}
+          {skills.pending === null && toggle.value === null ? (
+            <Button variant="outline" size="sm" onClick={() => void skills.request("Uninstall")}>
+              {gt({ context: "verb, turns a setting off" })`Turn off`}
+            </Button>
+          ) : null}
+          {skills.pending === null && skills.error ? (
+            <Button variant="outline" size="sm" onClick={() => void skills.request("Status")}>
+              <T>Retry</T>
+            </Button>
+          ) : null}
+          {toggle.visible ? (
             <SettingsSwitch
               mixed={toggle.value === null}
               checked={toggle.value ?? false}
@@ -82,7 +88,7 @@ function SelectedEnvironmentSkills({
               onCheckedChange={(checked) => void skills.request(checked ? "Install" : "Uninstall")}
               aria-label={title}
             />
-          )}
+          ) : null}
         </>
       }
     />
@@ -90,16 +96,9 @@ function SelectedEnvironmentSkills({
 }
 
 export function CommitteeAndAdvisorRow() {
-  const searchableSetting = useSearchableSetting();
-  const gt = useGT();
-  const { environments, connectedEnvironments } = useSettingsScope();
-  if (connectedEnvironments.length === 0)
-    return (
-      <SettingsRow
-        {...searchableSetting("orchestration-skills")}
-        description={gt`Connect to an environment to install supaterm-commitee and supaterm-advisor skills.`}
-      />
-    );
+  const { scope, environments, connectedEnvironments } = useSettingsScope();
+  if (scope.kind === "project" || scope.kind === "checkout" || connectedEnvironments.length === 0)
+    return null;
   return (
     <SelectedEnvironmentSkills
       key={connectedEnvironments

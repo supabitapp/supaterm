@@ -1221,6 +1221,7 @@
   "2bc2042ad0d9099f": "Hilo adjunto no disponible",
   "2bc57a197d6e6d26": "Añade instrucciones al prompt de nombres.",
   "a43f00d6cfff77db": "Más información",
+  "26abfc897b8d52db": "Desactivar",
   "2bd5ef6aa4afc5f4": "Muestra una sección para volver a añadirla a la navegación.",
   "2be7f1602b4bb46c": [["count", "plural", { "one": "Elige un proyecto para la imagen que compartiste", "other": ["Elige un proyecto para las ", ["count"], " imágenes que compartiste"] }]],
   "2bf8727fc8b84460": "Abriendo archivo...",

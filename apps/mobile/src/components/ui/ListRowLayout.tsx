@@ -95,7 +95,7 @@ export function ListRowLayout({
       className={cn(
         "flex-row items-center gap-3 px-4",
         dimmed && "opacity-45",
-        descriptionBelow && description && "flex-wrap gap-y-1",
+        descriptionBelow && (description || meta) && "flex-wrap gap-y-1",
         compact ? "min-h-[44px] py-2.5 android:min-h-[48px]" : "min-h-14 py-3",
         (description || problem || meta) && (compact ? "min-h-16 py-3" : "min-h-18"),
       )}
@@ -171,7 +171,7 @@ export function ListRowLayout({
         </AppText>
       ) : null}
       {accessory}
-      {descriptionBelow && hint ? (
+      {descriptionBelow && (hint || meta) ? (
         <View className={cn("w-full gap-0.5", Boolean(icon || leading) && "pl-9")}>
           {hint}
           {meta}

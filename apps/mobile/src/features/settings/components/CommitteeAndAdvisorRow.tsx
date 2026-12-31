@@ -53,17 +53,33 @@ export function CommitteeAndAdvisorRow({
   };
   return (
     <>
-      {skills.pending === "Status" ? (
-        <ListRowLayout {...row} accessory={<AppActivityIndicator colorClassName="accent-icon" />} />
-      ) : (
+      {toggle.visible ? (
         <ListToggleRow
           {...row}
           value={toggle.value}
           disabled={toggle.disabled}
           onValueChange={(value) => void skills.request(value ? "Install" : "Uninstall")}
         />
+      ) : (
+        <ListRowLayout
+          {...row}
+          accessory={
+            skills.pending === "Status" ? (
+              <AppActivityIndicator colorClassName="accent-icon" />
+            ) : undefined
+          }
+        />
       )}
-      {skills.error && skills.pending === null ? (
+      {skills.pending === null && toggle.value === null ? (
+        <>
+          <ListRowSeparator />
+          <ListActionRow
+            label={gt({ context: "verb, turns a setting off" })`Turn off`}
+            onPress={() => void skills.request("Uninstall")}
+          />
+        </>
+      ) : null}
+      {skills.pending === null && skills.error ? (
         <>
           <ListRowSeparator />
           <ListActionRow label={gt`Retry`} onPress={() => void skills.request("Status")} />
