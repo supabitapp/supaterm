@@ -395,19 +395,26 @@ export interface FleetMemberRow {
   readonly kind: "computer" | "device";
   readonly status: FleetMemberStatus | null;
   readonly environmentId: EnvironmentId | null;
+  /** The computer whose Fleet this is, which this client manages it through. */
+  readonly base: boolean;
 }
 
 /**
- * The Fleet as rows: this computer first, then the other computers, then devices. A computer is
- * online when this client is connected to it, and opening while it has no saved connection yet.
+ * The Fleet as rows: the base computer first, then the other computers, then devices. A computer
+ * is online when this client is connected to it, and opening while it has no saved connection yet.
  */
 export const fleetMemberRows = (
   view: FleetView,
-  connection: (environmentId: EnvironmentId) => "connected" | "saved" | null,
-  deviceKey: FleetComputer["key"] | null,
-  /** Whether this client reaches relay addresses, which a plain browser does not. */
-  canOpenComputers: boolean,
+  options: {
+    readonly connection: (environmentId: EnvironmentId) => "connected" | "saved" | null;
+    readonly deviceKey: FleetComputer["key"] | null;
+    /** Whether this client reaches relay addresses, which a plain browser does not. */
+    readonly canOpenComputers: boolean;
+    /** Whether this client runs on the base computer, as the desktop app does on its own. */
+    readonly onBase: boolean;
+  },
 ): ReadonlyArray<FleetMemberRow> => {
+  const { connection, deviceKey, canOpenComputers, onBase } = options;
   const rows = (view.state?.members ?? []).map(({ member }): FleetMemberRow => {
     if (member.kind === "device") {
       return {
@@ -416,15 +423,17 @@ export const fleetMemberRows = (
         kind: "device",
         status: member.key === deviceKey ? "this-device" : null,
         environmentId: null,
+        base: false,
       };
     }
     const reached = connection(member.environmentId);
+    const base = member.key === view.self;
     return {
       key: member.key,
       label: member.label,
       kind: "computer",
       status:
-        member.key === view.self
+        base && onBase
           ? "this-computer"
           : reached === "connected"
             ? "online"
@@ -434,14 +443,11 @@ export const fleetMemberRows = (
                 ? "opening"
                 : "needs-relay",
       environmentId: member.environmentId,
+      base,
     };
   });
   const rank = (row: FleetMemberRow) =>
-    row.status === "this-computer" || row.status === "this-device"
-      ? 0
-      : row.kind === "computer"
-        ? 1
-        : 2;
+    row.base || row.status === "this-device" ? 0 : row.kind === "computer" ? 1 : 2;
   return rows.sort(
     (left, right) => rank(left) - rank(right) || left.label.localeCompare(right.label),
   );

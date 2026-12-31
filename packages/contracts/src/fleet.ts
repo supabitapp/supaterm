@@ -81,7 +81,7 @@ export const FleetChange = Schema.Struct({
 });
 export type FleetChange = typeof FleetChange.Type;
 
-export const MAX_FLEET_CHANGES = 4096;
+const MAX_FLEET_CHANGES = 4096;
 export const FleetChanges = Schema.Array(FleetChange).check(Schema.isMaxLength(MAX_FLEET_CHANGES));
 
 export const FleetMemberSummary = Schema.Struct({

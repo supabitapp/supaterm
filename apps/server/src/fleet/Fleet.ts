@@ -69,7 +69,7 @@ const SYNC_INTERVAL = Duration.minutes(15);
 const RETRY_INTERVAL = Duration.minutes(2);
 const SESSION_SUBJECT_PREFIX = "fleet:";
 
-export const fleetSessionSubject = (key: FleetMemberKey) => `${SESSION_SUBJECT_PREFIX}${key}`;
+const fleetSessionSubject = (key: FleetMemberKey) => `${SESSION_SUBJECT_PREFIX}${key}`;
 
 interface Membership {
   readonly secret: Uint8Array;

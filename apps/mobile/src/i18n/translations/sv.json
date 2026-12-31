@@ -5081,6 +5081,7 @@
   "6d563ba5c6215dc2": "Online",
   "e620f8e2989335d8": "Offline",
   "9bc1fd1e1803fd2c": "Öppnar…",
+  "6bc307dd280517e5": "Den här datorn",
   "33c5e417a2f8ee06": ["Ta bort ", ["label"], " från Fleet?"],
   "63f3ef8e5501e168": [["label"], " förlorar åtkomsten till varje Fleet-dator så snart den får veta det."],
   "0a841b5e2b25c5cf": "Ta bort",

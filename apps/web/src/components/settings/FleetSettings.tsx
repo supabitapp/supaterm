@@ -19,7 +19,12 @@ import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { useRef, useState } from "react";
 
 import { requestConfirmDialog } from "~/confirmDialog";
-import { useConnectedEnvironmentIds, useEnvironments } from "~/state/environments";
+import { isElectron } from "~/env";
+import {
+  useConnectedEnvironmentIds,
+  useEnvironments,
+  usePrimaryEnvironmentId,
+} from "~/state/environments";
 import { fleet, useFleetCandidates, useFleetEnabled } from "~/state/fleet";
 import { useAtomCommand } from "~/state/use-atom-command";
 import { Button } from "../ui/button";
@@ -88,6 +93,7 @@ function FleetMembers({
   const gt = useGT();
   const m = useMessages();
   const { environments } = useEnvironments();
+  const primaryEnvironmentId = usePrimaryEnvironmentId();
   const connected = new Set(useConnectedEnvironmentIds());
   const saved = new Set(environments.map((environment) => environment.environmentId));
   const invite = useAtomCommand(fleet.invite, { reportFailure: false });
@@ -103,19 +109,19 @@ function FleetMembers({
   const canOpenComputers = useAtomValue(fleet.canOpenComputers, (result) =>
     AsyncResult.getOrElse(result, () => true),
   );
-  const rows = fleetMemberRows(
-    view,
-    (id) => (connected.has(id) ? "connected" : saved.has(id) ? "saved" : null),
-    null,
+  const rows = fleetMemberRows(view, {
+    connection: (id) => (connected.has(id) ? "connected" : saved.has(id) ? "saved" : null),
+    deviceKey: null,
     canOpenComputers,
-  );
-  const self = rows.find((row) => row.status === "this-computer");
+    onBase: isElectron && environmentId === primaryEnvironmentId,
+  });
+  const self = rows.find((row) => row.base);
   const computerLabel =
     environments.find((environment) => environment.environmentId === environmentId)?.label ??
     gt`This computer`;
   const pending = fleetPendingRemovals(view);
   // Starting the Fleet adds this computer, so only the others count as someone joining.
-  const others = rows.filter((row) => row.status !== "this-computer");
+  const others = rows.filter((row) => !row.base);
   const [invitedWith, setInvitedWith] = useState<ReadonlySet<string>>(new Set());
   const joined = invitation === null ? undefined : others.find((row) => !invitedWith.has(row.key));
 
@@ -263,7 +269,7 @@ The other Fleet computers and devices lose access to it, and it loses access to 
       }
       description={statusLabel(row.status)}
       control={
-        row.status === "this-computer" ? null : (
+        row.base ? null : (
           <Button
             size="sm"
             variant="ghost-destructive"

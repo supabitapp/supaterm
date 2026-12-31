@@ -41,7 +41,7 @@ export function FleetInvitationDialog({
   const copyButtonRef = useRef<HTMLButtonElement | null>(null);
   const expired = joined === null && now >= invitation.expiresAt.epochMilliseconds;
   const ended = expired || joined !== null;
-  const showWordGrid = !invitation.words.includes("@");
+  const wordGrid = numberedPairingWords(invitation.words);
   const { copyToClipboard, isCopied } = useCopyToClipboard({
     target: {
       target: "Fleet invitation words",
@@ -91,13 +91,13 @@ export function FleetInvitationDialog({
                 title={gt`Fleet invitation QR code`}
               />
             </div>
-            {showWordGrid ? (
+            {wordGrid !== null ? (
               <ol
                 data-broadcast-private
                 aria-label={gt`Invitation words`}
                 className="grid grid-cols-2 gap-2"
               >
-                {numberedPairingWords(invitation.words).map(({ key, word, position }) => (
+                {wordGrid.map(({ key, word, position }) => (
                   <li
                     key={key}
                     className="flex items-baseline gap-3 rounded-lg border border-border/70 bg-muted/40 px-3 py-2"

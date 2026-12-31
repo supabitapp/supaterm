@@ -152,13 +152,14 @@ function FleetEmptyState({ base }: { readonly base: EnvironmentId | null }) {
 
 function useStatusLabel() {
   const gt = useGT();
-  // The phone is never a Fleet computer, so the computer it reads the Fleet through is one it reaches.
+  const opening = gt({ context: "Fleet computer status" })`Opening…`;
   const labels: Record<FleetMemberStatus, string> = {
-    "this-computer": gt({ context: "Fleet computer status" })`Online`,
+    "this-computer": gt({ context: "Fleet computer status" })`This computer`,
     "this-device": gt`This device`,
     online: gt({ context: "Fleet computer status" })`Online`,
     offline: gt({ context: "Fleet computer status" })`Offline`,
-    opening: gt({ context: "Fleet computer status" })`Opening…`,
+    opening,
+    "needs-relay": opening,
   };
   return (status: FleetMemberStatus | null) => (status === null ? undefined : labels[status]);
 }
@@ -202,18 +203,19 @@ function FleetMembers({
   const rows =
     view === null
       ? []
-      : fleetMemberRows(
-          view,
-          (environmentId) => {
+      : fleetMemberRows(view, {
+          connection: (environmentId) => {
             const host = presentations.get(environmentId);
             if (host === undefined) return null;
             return host.connection.phase === "connected" ? "connected" : "saved";
           },
           deviceKey,
-        );
+          canOpenComputers: true,
+          onBase: false,
+        });
   const computers = rows.filter((row) => row.kind === "computer");
   const devices = rows.filter((row) => row.kind === "device");
-  const self = computers.find((row) => row.status === "this-computer");
+  const self = computers.find((row) => row.base);
   const exit: FleetExit | null =
     deviceKey !== null
       ? { kind: "device" }

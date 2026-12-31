@@ -911,7 +911,7 @@ class EnvironmentPeerLinkHttpApi extends HttpApiGroup.make("peerLink").add(
  * What Fleet members ask of each other. No session is needed: every request proves a member's key
  * against a challenge this host signed, or spends an invitation it handed out.
  */
-export class EnvironmentFleetHttpApi extends HttpApiGroup.make("fleet")
+class EnvironmentFleetHttpApi extends HttpApiGroup.make("fleet")
   .add(HttpApiEndpoint.post("challenge", "/api/fleet/challenge", { success: FleetChallengeResult }))
   .add(
     HttpApiEndpoint.post("join", "/api/fleet/join", {

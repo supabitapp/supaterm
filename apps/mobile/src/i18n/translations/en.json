@@ -4935,6 +4935,7 @@
   "6d563ba5c6215dc2": "Online",
   "e620f8e2989335d8": "Offline",
   "9bc1fd1e1803fd2c": "Opening…",
+  "6bc307dd280517e5": "This computer",
   "33c5e417a2f8ee06": ["Remove ", ["label"], " from Fleet?"],
   "63f3ef8e5501e168": [["label"], " loses access to every Fleet computer once each one hears about it."],
   "0a841b5e2b25c5cf": "Remove",
