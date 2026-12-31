@@ -3,7 +3,6 @@ import { findForMessageMatch, openThreadFindOnQuery } from "./chat/threadFindSto
 import {
   leadFor,
   nextShownOrder,
-  newestSearchResults,
   type EnvironmentThreadSearchMatch,
   type ShownOrder,
 } from "@supaterm/client-runtime/state/thread-search";
@@ -323,11 +322,9 @@ export function useCommandPaletteThreadItems(input: {
     (match) => itemForMatch(match)?.threadSearch,
     foldSearchQuery(threadSearchQuery),
     now,
-    { withoutTitleMatches: true },
+    { withoutTitleMatches: true, newestFirst: input.newestFirst },
   );
-  const rankedMessageItems = (
-    input.newestFirst ? newestSearchResults(ranked, (match) => match.messageCreatedAt) : ranked
-  ).flatMap((match) => {
+  const rankedMessageItems = ranked.flatMap((match) => {
     const item = itemForMatch(match);
     if (!item) return [];
     // The snippet replaces the project line, so a message row is as tall as a title row.

@@ -20,6 +20,7 @@ import {
   nextShownOrder,
   threadSearchSortPreference,
   toggleThreadSearchSort,
+  visibleThreadSearch,
   type ShownOrder,
   threadSearchMatchKey,
   threadTitleMatchesQuery,
@@ -44,6 +45,8 @@ it("uses the last search order saved locally or on a writable environment", () =
 });
 
 it("resets the order held by keyboard navigation when toggling search order", () => {
+  const previous = { query: "find", matches: [], newestFirst: true };
+  expect(visibleThreadSearch("find", null, previous, false).query).toBe("");
   const ranked = ["best", "recent"];
   const initial = nextShownOrder(null, "find", ranked, 2);
   const recent = nextShownOrder(initial, "find", ["recent", "best"], 2, {

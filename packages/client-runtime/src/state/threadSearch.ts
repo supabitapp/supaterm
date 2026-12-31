@@ -644,6 +644,7 @@ export function nextShownOrder(
 }
 
 export interface SettledThreadSearch {
+  readonly newestFirst?: boolean;
   readonly query: string;
   readonly matches: ReadonlyArray<EnvironmentThreadSearchMatch>;
 }
@@ -658,11 +659,13 @@ export function visibleThreadSearch(
   query: string,
   ready: SettledThreadSearch | null,
   previous: SettledThreadSearch | null,
+  newestFirst = false,
 ): SettledThreadSearch {
   if (ready !== null) return ready;
   const current = foldSearchQuery(query);
   const before = foldSearchQuery(previous?.query ?? "");
   return previous !== null &&
+    (previous.newestFirst ?? false) === newestFirst &&
     current.length > 0 &&
     before.length > 0 &&
     (current.startsWith(before) || before.startsWith(current))

@@ -668,6 +668,23 @@ describe("rankMessageMatches", () => {
     ).not.toContain("c-titled");
   });
 
+  it("leaves room for message-only hits when newer exact phrases also match titles", () => {
+    const overlaps = Array.from({ length: 10 }, () => ({
+      title: "Search the release notes",
+      quality: 1.25,
+      messageCreatedAt: "2026-03-03",
+    }));
+    const only = { title: "Planning", quality: 1, messageCreatedAt: "2026-03-01" };
+    const ranked = rankMessageMatches(
+      [...overlaps, only],
+      (match) => thread(match.title),
+      "release search",
+      NOW,
+      { newestFirst: true, withoutTitleMatches: true },
+    );
+    expect(ranked).toEqual([only]);
+  });
+
   it("ranks user-authored message matches ahead of verbose assistant mentions", () => {
     const subjects = new Map([
       ["user-asked", thread("Search notes", { activityAt: NOW - DAY })],
@@ -760,6 +777,19 @@ describe("rankSearchGroups", () => {
       ["actions", ["Open settings"]],
       ["projects", ["Settings app"]],
     ]);
+
+    const newest = rankSearchGroups(
+      [
+        {
+          group: "threads",
+          items: ["Settings", "Open settings"],
+          limit: 1,
+          timestamp: (title) => (title === "Settings" ? "2026-03-01" : "2026-03-02"),
+        },
+      ],
+      (item, options) => scoreSearchTerms("settings", [item], options),
+    );
+    expect(newest[0]?.ranked.map(({ item }) => item)).toEqual(["Open settings"]);
 
     const topThree = rankSearchGroups(
       [{ group: "scores", items: [1, 4, 2, 3, 2.5], limit: 3 }],

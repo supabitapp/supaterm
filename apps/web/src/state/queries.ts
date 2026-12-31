@@ -174,13 +174,13 @@ export function useThreadSearch(
   const ready =
     settledQuery !== null &&
     (!result.isLoading || result.matches.length > 0 || result.rows.length > 0)
-      ? { query: settledQuery, matches: result.matches }
+      ? { query: settledQuery, matches: result.matches, newestFirst: scope.newestFirst ?? false }
       : null;
   // Kept from earlier renders: React's pattern for information from previous renders.
   const [previous, setPrevious] = useState<SettledThreadSearch | null>(null);
   if (ready !== null && previous?.matches !== ready.matches) setPrevious(ready);
   const visible = canSearch
-    ? visibleThreadSearch(normalizedQuery, ready, previous)
+    ? visibleThreadSearch(normalizedQuery, ready, previous, scope.newestFirst)
     : { query: "", matches: EMPTY_THREAD_SEARCH_MATCHES };
   // The shown results' rows stay mounted until newer results replace them.
   const shownKey = visible.query === "" ? null : searchKeyOf(visible.query);

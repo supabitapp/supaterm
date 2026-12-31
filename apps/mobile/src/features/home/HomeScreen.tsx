@@ -438,6 +438,7 @@ export function HomeScreen(props: HomeScreenProps) {
     projectTitleByKey: searchProjectTitleByKey,
     environmentLabelById: searchEnvironmentLabelById,
   } = useThreadListSearchMatches({
+    searchActive: props.visible && props.searchActive === true,
     threads: props.threads,
     projects: props.projects,
     projectDisplayNameByKey,

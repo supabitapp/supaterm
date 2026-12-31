@@ -1179,6 +1179,12 @@ it.layer(layerTest)("ThreadSearch.searchThreads", (it) => {
           [messageOnly, "user"],
         ],
       );
+      const sql = yield* SqlClient.SqlClient;
+      yield* sql`
+        INSERT INTO orchestration_v2_projection_runs
+          (run_id, thread_id, ordinal, provider, status, requested_at, payload_json)
+        VALUES ('held', ${wordStart}, 1, 'codex', 'queued', ${DateTime.formatIso(at(8))}, '{"queueHeld":true}')
+      `;
       const newest = yield* search.searchThreads({
         query: "auth",
         projectId: project,
@@ -1205,7 +1211,6 @@ it.layer(layerTest)("ThreadSearch.searchThreads", (it) => {
       );
 
       // Repeated searches follow renames, project titles, hidden threads and the scope.
-      const sql = yield* SqlClient.SqlClient;
       const titleIds = (query: string, projectId?: ProjectId) =>
         search
           .searchThreads({ query, ...(projectId === undefined ? {} : { projectId }) })

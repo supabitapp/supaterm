@@ -50,6 +50,7 @@ import {
   plainSearchText,
   searchableThreadCondition,
 } from "./messageSearchIndex.ts";
+import { shellActivitySql } from "./shellActivitySql.ts";
 import { loadOlderDoneThreadsPage } from "./ShellStream.ts";
 import { withoutWebhookUrlToken } from "../scheduledTasks/webhookUrlToken.ts";
 
@@ -1120,7 +1121,7 @@ export const make = Effect.gen(function* () {
     readonly normalizedQuery: string;
     readonly now: number;
     readonly picks: boolean;
-    readonly newest?: Map<ThreadId, number> | undefined;
+    readonly newestFirst?: boolean | undefined;
   }) {
     // Filter matches first so latestUserMessageAt only scans matched threads, not all history.
     const noTypoOptions = { typos: false, picks: input.picks } as const;
@@ -1133,35 +1134,37 @@ export const make = Effect.gen(function* () {
         options.typos ? typoOptions : noTypoOptions,
       ),
     );
-    if (input.newest && matched.length) {
+    if (input.newestFirst && matched.length) {
       const ids = encodeThreadIds(matched.map(({ item }) => item.base.id));
+      const { latestUserMessageAt, presentedShellRunId } = shellActivitySql(sql);
       const times = yield* read(sql<{ readonly id: ThreadId; readonly activity: string }>`
-        SELECT threads.thread_id AS id, COALESCE(NULLIF(MAX(
-          COALESCE(${latestUserMessageAt(sql)}, ''),
-          COALESCE((SELECT COALESCE(r.completed_at, json_extract(r.payload_json, '$.startedAt'), r.requested_at)
-            FROM orchestration_v2_projection_runs r WHERE r.thread_id = threads.thread_id
-            ORDER BY r.ordinal DESC LIMIT 1), '')
-        ), ''), threads.updated_at) AS activity
-        FROM orchestration_v2_projection_threads threads
-        WHERE threads.thread_id IN (SELECT value FROM json_each(${ids}))
+        SELECT t.thread_id AS id, COALESCE(NULLIF(MAX(
+          COALESCE(${latestUserMessageAt}, ''),
+          COALESCE(r.requested_at, ''),
+          COALESCE(json_extract(r.payload_json, '$.startedAt'), ''),
+          COALESCE(r.completed_at, '')
+        ), ''), t.updated_at) AS activity
+        FROM orchestration_v2_projection_threads t
+        LEFT JOIN orchestration_v2_projection_runs r ON r.run_id = ${presentedShellRunId(sql.literal("t.thread_id"))}
+        WHERE t.thread_id IN (SELECT value FROM json_each(${ids}))
       `);
-      const newest = input.newest;
-      for (const row of times) newest.set(row.id, Date.parse(row.activity));
-      return matched.toSorted(
-        (a, b) => (newest.get(b.item.base.id) ?? 0) - (newest.get(a.item.base.id) ?? 0),
+      const activityById = new Map(times.map((row) => [row.id, Date.parse(row.activity)]));
+      const ranked = matched.toSorted(
+        (a, b) => (activityById.get(b.item.base.id) ?? 0) - (activityById.get(a.item.base.id) ?? 0),
       );
+      return { ranked, activityById };
     }
-    if (matched.length <= 1) return matched;
+    if (matched.length <= 1) return { ranked: matched, activityById: undefined };
     const latestRows = yield* read(
       latestUserMessagesByThread({ threadIds: matched.map(({ item }) => item.base.id) }),
     );
     if (
       latestRows.every((row) => row.latestUserMessageAt === null && row.hasAnyUserRoleMessage === 0)
     ) {
-      return matched;
+      return { ranked: matched, activityById: undefined };
     }
     const latestById = new Map(latestRows.map((row) => [row.threadId, row] as const));
-    return rankSearchItems(
+    const ranked = rankSearchItems(
       matched.map(({ item }) => item),
       (row, options) => {
         const latest = latestById.get(row.base.id);
@@ -1173,6 +1176,7 @@ export const make = Effect.gen(function* () {
         );
       },
     );
+    return { ranked, activityById: undefined };
   });
 
   let titleCandidateSubjects = new Map<ThreadId, TitleCandidateSubject>();
@@ -1243,9 +1247,8 @@ export const make = Effect.gen(function* () {
     const titleById = new Map(
       candidates.map((subject) => [subject.base.id, subject.title] as const),
     );
-    const newest = input.newestFirst ? new Map<ThreadId, number>() : undefined;
-    const titleRanked = yield* rankTitles({
-      newest,
+    const { ranked: titleRanked, activityById } = yield* rankTitles({
+      newestFirst: input.newestFirst,
       candidates,
       normalizedQuery,
       now,
@@ -1275,12 +1278,12 @@ export const make = Effect.gen(function* () {
         ...match,
         title: titleById.get(match.threadId)!,
       }));
-    if (newest) {
-      for (const match of messageHits)
-        newest.set(match.threadId, Date.parse(match.messageCreatedAt ?? "") || 0);
+    if (input.newestFirst) {
+      const timeOf = (hit: ThreadSearchHit) =>
+        activityById?.get(hit.threadId) ?? (Date.parse(hit.messageCreatedAt ?? "") || 0);
       return {
         matches: [...titleHits, ...messageHits]
-          .sort((a, b) => (newest.get(b.threadId) ?? 0) - (newest.get(a.threadId) ?? 0))
+          .sort((a, b) => timeOf(b) - timeOf(a))
           .slice(0, limit),
       };
     }
@@ -1407,12 +1410,12 @@ export const make = Effect.gen(function* () {
             : null;
       }
     }
-    const ranked = yield* rankTitles({
+    const { ranked } = yield* rankTitles({
       candidates,
       normalizedQuery,
       now,
       picks: true,
-      newest: newestFirst ? new Map() : undefined,
+      newestFirst,
     });
     const titleIds = ranked.slice(0, OLDER_DONE_TITLE_ROWS).map(({ item }) => item.base.id);
     const shown = new Set(titleIds);

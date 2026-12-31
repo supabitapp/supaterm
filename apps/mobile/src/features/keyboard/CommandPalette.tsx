@@ -19,7 +19,6 @@ import { uuidv4 } from "../../lib/uuid";
 import { useNavigation } from "@react-navigation/native";
 import {
   compareRecentThreads,
-  newestSearchResults,
   threadSearchSortLabel,
   filterSearchableThreads,
   leadFor,
@@ -100,7 +99,6 @@ const PALETTE_COMMANDS: ReadonlyArray<HardwareKeyboardCommand> = [
   "commandPalette",
   "threadPicker",
   "paletteDismiss",
-  "toggleSearchSort",
   "paletteNext",
   "palettePrevious",
   ...THREAD_JUMP_KEYBINDING_COMMANDS,
@@ -191,6 +189,10 @@ function PaletteContent(
     [environments.length, savedConnectionsById, searchEnvironmentIds],
   );
   const actionsOnly = !threadsOnly && query.startsWith(">");
+  const canSort = !actionsOnly && query.trim().length > 0;
+  const enabledCommands: HardwareKeyboardCommand[] = [...PALETTE_COMMANDS];
+  if (activeThreadRef) enabledCommands.push("files");
+  if (canSort) enabledCommands.push("toggleSearchSort");
   const search = useThreadSearch(searchEnvironmentIds, actionsOnly ? "" : query, {
     titlesOnly: threadsOnly,
     newestFirst,
@@ -575,15 +577,12 @@ function PaletteContent(
     );
     const keyOf = (match: EnvironmentThreadSearchMatch) =>
       scopedThreadKey(match.environmentId, match.threadId);
-    const ranked = rankMessageMatches(
+    return rankMessageMatches(
       search.matches,
       (match) => subjectByKey.get(keyOf(match)),
       foldSearchQuery(query),
       now,
-      { withoutTitleMatches: true },
-    );
-    return (
-      newestFirst ? newestSearchResults(ranked, (match) => match.messageCreatedAt) : ranked
+      { withoutTitleMatches: true, newestFirst },
     ).map(keyOf);
   }, [threadsOnly, items, now, query, search.matches, newestFirst]);
   // Rows already shown keep their places when a slower environment answers.
@@ -717,7 +716,7 @@ function PaletteContent(
 
   function onCommand(command: HardwareKeyboardCommand) {
     if (command === "toggleSearchSort") {
-      if (!actionsOnly && query.trim()) toggleSort();
+      if (canSort) toggleSort();
     } else if (command === mode || command === "paletteDismiss") {
       close();
     } else if (command === "threadPicker" || command === "commandPalette") {
@@ -748,10 +747,7 @@ function PaletteContent(
       onDismiss={handleDismissed}
     >
       <GestureHandlerRootView className="flex-1">
-        <SupatermKeyboardCommands
-          enabledCommands={activeThreadRef ? [...PALETTE_COMMANDS, "files"] : PALETTE_COMMANDS}
-          onCommand={onCommand}
-        >
+        <SupatermKeyboardCommands enabledCommands={enabledCommands} onCommand={onCommand}>
           <KeyboardAvoidingView
             behavior="padding"
             className="flex-1 items-center justify-center py-4"
@@ -814,7 +810,7 @@ function PaletteContent(
                       if (item) close(() => runResult(item));
                     }}
                   />
-                  {!actionsOnly && query.trim() ? (
+                  {canSort ? (
                     <Pressable
                       accessibilityRole="button"
                       accessibilityLabel={gt`Toggle search order`}

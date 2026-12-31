@@ -71,7 +71,16 @@ export function filterCommandPaletteItems(
   // On equal match classes, groups keep this order, as on web.
   const kinds = ["action", "thread", "project"] as const;
   const groups = rankSearchGroups(
-    kinds.map((kind) => ({ group: kind, items: candidates.filter((item) => item.kind === kind) })),
+    kinds.map((kind) => ({
+      group: kind,
+      items: candidates.filter((item) => item.kind === kind),
+      ...(newestFirst && kind === "thread"
+        ? {
+            limit: PALETTE_THREAD_LIMIT,
+            timestamp: (item: CommandPaletteItem) => item.searchTimestamp,
+          }
+        : {}),
+    })),
     (
       item,
       options,
@@ -108,7 +117,7 @@ export function filterCommandPaletteItems(
     let remaining = limit;
     const ordered =
       newestFirst && group === "thread"
-        ? newestSearchResults(entries, ({ item }) => item.searchTimestamp)
+        ? entries
         : [...entries].sort(
             (left, right) =>
               Number(left.item.secondary ?? false) - Number(right.item.secondary ?? false),

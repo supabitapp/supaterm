@@ -635,6 +635,7 @@ function OpenCommandPaletteDialog(props: {
         void updateSettings({ environmentId, input: { patch: { threadSearchSort } } });
       }
     }
+    setInteractedSearchQuery(null);
     highlightItem(null);
     resultListRef.current?.scrollToOffset({ offset: 0, animated: false });
   }

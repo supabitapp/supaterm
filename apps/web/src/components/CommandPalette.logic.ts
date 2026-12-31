@@ -735,8 +735,14 @@ export function filterCommandPaletteGroups(
   const now = input.now ?? Date.now();
   const ranked = rankSearchGroups(
     searchableGroups.map((group) => {
-      if (group.value !== "threads-search" || input.newestFirst)
-        return { group, items: group.items };
+      if (group.value !== "threads-search") return { group, items: group.items };
+      if (input.newestFirst)
+        return {
+          group,
+          items: group.items,
+          limit: PALETTE_THREAD_LIMIT,
+          timestamp: (item: CommandPaletteItem) => item.searchTimestamp,
+        };
       let secondaryCount = 0;
       for (const item of group.items) {
         if (item.secondary) secondaryCount += 1;
@@ -766,7 +772,7 @@ export function filterCommandPaletteGroups(
     const items: Array<CommandPaletteActionItem | CommandPaletteSubmenuItem> = [];
     const ordered =
       input.newestFirst && group.value === "threads-search"
-        ? newestSearchResults(entries, ({ item }) => item.searchTimestamp)
+        ? entries
         : entries.toSorted(
             (left, right) =>
               Number(left.item.secondary ?? false) - Number(right.item.secondary ?? false),

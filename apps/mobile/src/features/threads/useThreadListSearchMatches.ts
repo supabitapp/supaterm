@@ -42,10 +42,14 @@ export function useThreadListSearchMatches(input: {
     readonly projectId: ProjectId;
   }> | null;
   readonly query: string;
+  readonly searchActive: boolean;
   readonly selectedThreadKey: string | null;
 }) {
   const sort = useThreadSearchSort();
-  useHardwareKeyboardCommand(input.query.trim() ? "toggleSearchSort" : [], sort.toggle);
+  useHardwareKeyboardCommand(
+    input.searchActive && input.query.trim() ? "toggleSearchSort" : [],
+    sort.toggle,
+  );
   const [now] = useState(() => Date.now());
   const [shownOrder, setShownOrder] = useState<ShownOrder | null>(null);
   const environmentLabelById =
