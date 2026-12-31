@@ -6,6 +6,7 @@ import { threadEnvironment } from "../../state/threads";
 import { useAtomCommand } from "../../state/use-atom-command";
 import type { ToolCallDiffTarget } from "../../diffPanelStore";
 import { AudioPreviewUnmountContext } from "../files/AudioPreview";
+import { createPortal } from "react-dom";
 import { createTimelineMinimapPosition, TimelineMinimap } from "./TimelineMinimap";
 import {
   expandRunFold,
@@ -159,7 +160,9 @@ import {
   isTimelineMinimapTurnVisible,
   resolveTimelineMinimapCurrentIndex,
   resolveTimelineTurnStep,
+  TIMELINE_MINIMAP_MIN_ITEMS,
   TIMELINE_MINIMAP_TARGET_OFFSET,
+  resolveTimelineMinimapHasPersistentGutter,
   resolveWorktreeSetupLabel,
   timelineRowHistoryEndOrdinal,
   timelineEntryRunId,
@@ -168,7 +171,11 @@ import type { ThreadFindMatch } from "./threadFind";
 import { useThreadFindNavigation } from "./useThreadFindNavigation";
 import { useTimelineMessageJump } from "./useTimelineMessageJump";
 import type { MessageJump, MessageJumpHandlers } from "@supaterm/client-runtime/message-jump";
-import type { PinnableProjectedItem } from "./PinnedMessages";
+import {
+  type PinNavigation,
+  type PinnableProjectedItem,
+  PinnedMessagesMenu,
+} from "./PinnedMessages";
 import { TooltipProvider, TooltipScrollDismissArea } from "../ui/tooltip";
 import { WorktreeSetupCard } from "./WorktreeSetupCard";
 import { useOpenPrLink } from "~/lib/openPullRequestLink";
@@ -394,6 +401,7 @@ interface MessagesTimelineProps {
   turnItemSource?: TimelineRowSharedState["turnItemSource"];
   pinnedMessages?: ReadonlyArray<ThreadPinnedMessage>;
   onTogglePinnedMessage?: (projectedItem: PinnableProjectedItem, pinned: boolean) => void;
+  pinNavigation?: PinNavigation;
   messageJump?: MessageJump | null;
   onMessageJumpFailed?: MessageJumpHandlers["fail"];
   shortcutsRef?: Ref<TimelineShortcuts | null>;
@@ -516,6 +524,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
   turnItemSource,
   pinnedMessages = EMPTY_PINNED_MESSAGES,
   onTogglePinnedMessage,
+  pinNavigation,
   messageJump = null,
   onMessageJumpFailed = NOOP_MESSAGE_JUMP_FAILED,
   shortcutsRef,
@@ -868,7 +877,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
   // must not change with them or every timeline row re-renders per event.
   const runs = useStableHandoffRuns(runsProp);
   const pinnedItemIds = new Set(pinnedMessages.map((pin) => pin.itemId));
-  const minimapItems = deriveTimelineMinimapItems(rows);
+  const minimapItems = deriveTimelineMinimapItems(rows, timelineEntries, pinnedMessages);
   const minimapRowIndices = minimapItems.map((item) => item.rowIndex);
 
   const restoreRowIndex = restoringThreadPosition
@@ -1124,7 +1133,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
           ...(alwaysRenderIndices.length === 0 ? {} : { indices: alwaysRenderIndices }),
           ...(alwaysRenderKeys.length === 0 ? {} : { keys: alwaysRenderKeys }),
         };
-  const [minimapGutter, setMinimapGutter] = useState(0);
+  const [minimapGutter, setMinimapGutter] = useState<number | null>(null);
   const handleAnchorReady = (info: { anchorIndex: number | undefined }) => {
     if (anchorMessageId !== null && info.anchorIndex !== undefined) {
       onAnchorReady(anchorMessageId, info.anchorIndex);
@@ -1289,7 +1298,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
     // ChatCanvas can shift the lane off center, so measure the gutter the minimap sits in.
     const sideGutter = lane
       ? lane.getBoundingClientRect().left - viewportElement.getBoundingClientRect().left
-      : 0;
+      : null;
     setMinimapGutter(sideGutter);
   };
   // Rows added, removed or rewrapped change the content size, which moves the
@@ -1567,6 +1576,8 @@ const ConversationTimeline = memo(function ConversationTimeline({
           index,
           animated: !prefersReducedMotion,
           viewOffset: TIMELINE_MINIMAP_TARGET_OFFSET,
+          // LegendList shows the end of the last row unless told otherwise.
+          viewPosition: 0,
         }),
       unfold: (messageId) => {
         const entry = timelineEntries.find(
@@ -1748,6 +1759,24 @@ const ConversationTimeline = memo(function ConversationTimeline({
     },
   }));
 
+  const pinsInMinimap =
+    minimapGutter !== null &&
+    resolveTimelineMinimapHasPersistentGutter(minimapGutter) &&
+    minimapItems.length >= TIMELINE_MINIMAP_MIN_ITEMS;
+  const pinsMenu =
+    // Until the gutter is measured there is no telling where the list goes.
+    pinNavigation && pinnedMessages.length > 0 && minimapGutter !== null ? (
+      <PinnedMessagesMenu
+        key={listIdentityKey}
+        pins={pinnedMessages}
+        lastJumpId={messageJump?.messageId}
+        placement={pinsInMinimap ? "minimap" : "header"}
+        timestampFormat={timestampFormat}
+        onJump={pinNavigation.onJump}
+        onUnpin={pinNavigation.onUnpin}
+      />
+    ) : null;
+
   if (loadingTimeline && !listMounted) {
     return <ThreadTimelineLoading bottomInset={contentInsetEndAdjustment} />;
   }
@@ -1874,13 +1903,19 @@ const ConversationTimeline = memo(function ConversationTimeline({
                   environmentId={activeThreadEnvironmentId}
                   onMarksRegroup={scheduleMinimapRefresh}
                   items={minimapItems}
-                  gutter={minimapGutter}
+                  gutter={minimapGutter ?? 0}
                   position={minimapPosition}
                   stripMap={minimapStripMap}
+                  timestampFormat={timestampFormat}
+                  footer={pinsInMinimap ? pinsMenu : null}
+                  onSelectPin={pinNavigation?.onJump}
                   scrollNode={timelineScrollNode}
                   onSelect={scrollToMinimapTurn}
                 />
               ) : null}
+              {pinNavigation?.headerSlot && !pinsInMinimap
+                ? createPortal(pinsMenu, pinNavigation.headerSlot)
+                : null}
             </TooltipScrollDismissArea>
           </TimelineDisclosureContext>
         </TimelineRowActivityCtx>

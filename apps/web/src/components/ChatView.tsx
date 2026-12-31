@@ -413,7 +413,7 @@ import { DeviceSetupDialogHost, RevertConfirmHost } from "./chat/ChatOverlayHost
 import type { AssistantCitationRequest } from "./chat/AssistantCitationSource";
 import { useCitedHistory } from "./chat/citationProcedure";
 import type { MessagesTimelineHistoryControls, TimelineShortcuts } from "./chat/MessagesTimeline";
-import { PinnedMessagesBar, type PinnableProjectedItem } from "./chat/PinnedMessages";
+import type { PinnableProjectedItem } from "./chat/PinnedMessages";
 import type { MessageJump, MessageJumpFailure } from "@supaterm/client-runtime/message-jump";
 import { ThreadTimeline } from "./chat/ThreadTimeline";
 import { NativeChildWorkDialog } from "./chat/NativeChildWorkDialog";
@@ -741,6 +741,7 @@ function ChatViewContent(props: ChatViewProps) {
   const serverThreadProjection = useThreadOutline(routeThreadDetailRef);
   const serverProjection = serverThreadProjection?.projection ?? null;
   const pinnedMessages = serverProjection?.thread.pinnedMessages ?? EMPTY_PINNED_MESSAGES;
+  const [pinnedMessagesSlot, setPinnedMessagesSlot] = useState<HTMLElement | null>(null);
   const [pinnedMessageJump, setPinnedMessageJump] = useState<
     (MessageJump & { readonly threadKey: string }) | null
   >(null);
@@ -4399,6 +4400,7 @@ function ChatViewContent(props: ChatViewProps) {
                 ) : null
               }
             />
+            <div ref={setPinnedMessagesSlot} className="me-1 flex shrink-0 empty:hidden" />
             {panelTogglesInMenu ? null : (
               <PanelLayoutControls {...panelToggleControlProps} showRightPanelControl={false} />
             )}
@@ -4437,16 +4439,6 @@ function ChatViewContent(props: ChatViewProps) {
             onDrop={(event) => makeWorkspaceFileDropHandlers(workspaceFileDropHost).onDrop(event)}
           >
             <WorkspaceDropOverlay active={isWorkspaceFileDragActive} />
-            {pinnedMessages.length > 0 ? (
-              <PinnedMessagesBar
-                key={routeThreadKey}
-                pins={pinnedMessages}
-                lastJumpId={threadPinJump?.messageId}
-                timestampFormat={timestampFormat}
-                onJump={jumpToPinnedMessageStable}
-                onUnpin={canOperateThread ? unpinMessageStable : undefined}
-              />
-            ) : null}
             <div
               {...conversationArea}
               onPointerDownCapture={(event) => {
@@ -4603,6 +4595,11 @@ function ChatViewContent(props: ChatViewProps) {
                   {...(canOperateThread
                     ? { onTogglePinnedMessage: togglePinnedMessageStable }
                     : {})}
+                  pinNavigation={{
+                    onJump: jumpToPinnedMessageStable,
+                    onUnpin: canOperateThread ? unpinMessageStable : undefined,
+                    headerSlot: pinnedMessagesSlot,
+                  }}
                   messageJump={threadPinJump}
                   onMessageJumpFailed={reportPinnedMessageJumpFailureStable}
                 />

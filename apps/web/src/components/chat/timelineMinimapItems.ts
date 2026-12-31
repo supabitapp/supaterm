@@ -20,6 +20,8 @@ import remarkParse from "remark-parse";
 import { unified } from "unified";
 import { composerModelMentionsToPlainText } from "@supaterm/client-runtime/composerModelMentions";
 
+import type { ThreadPinnedMessage } from "@supaterm/contracts/orchestrationV2";
+import type { TimelineEntry } from "../../session-logic";
 import type { MessagesTimelineRow } from "./MessagesTimeline.logic";
 
 export type KnowsModel = (instanceId: string, model: string) => boolean;
@@ -36,12 +38,16 @@ export interface TimelineMinimapItem {
   readonly rowIndex: number;
   readonly userText: string | null;
   readonly assistantText: string | null;
+  /** The turn's pinned messages, oldest first. */
+  readonly pins: ReadonlyArray<ThreadPinnedMessage>;
 }
 
 export function deriveTimelineMinimapItems(
   rows: ReadonlyArray<MessagesTimelineRow>,
+  entries: ReadonlyArray<TimelineEntry> = [],
+  pins: ReadonlyArray<ThreadPinnedMessage> = [],
 ): TimelineMinimapItem[] {
-  const items: TimelineMinimapItem[] = [];
+  const items: (TimelineMinimapItem & { pins: ThreadPinnedMessage[] })[] = [];
   for (let index = 0; index < rows.length; index += 1) {
     const row = rows[index];
     if (row?.kind !== "message" || row.message.role !== "user") {
@@ -53,7 +59,19 @@ export function deriveTimelineMinimapItems(
       rowIndex: index,
       userText: isAttachmentOnlyBootstrapPrompt(row.message.text) ? "" : row.message.text,
       assistantText: resolveFinalAssistantTextForTurn(rows, index),
+      pins: [],
     });
+  }
+  if (pins.length === 0) return items;
+  // Entries, not rows: a finished turn folds its earlier messages out of the rows.
+  const itemsById = new Map(items.map((item) => [item.id, item]));
+  const pinsByMessageId = new Map(pins.map((pin) => [pin.messageId, pin]));
+  let turn: (typeof items)[number] | undefined;
+  for (const entry of entries) {
+    if (entry.kind !== "message") continue;
+    turn = itemsById.get(entry.id) ?? turn;
+    const pin = pinsByMessageId.get(entry.message.id);
+    if (pin) turn?.pins.push(pin);
   }
   return items;
 }
@@ -251,10 +269,9 @@ function userMessagePreview(text: string, catalog: (() => KnowsModel) | undefine
   return line ? line.slice(0, splitsSurrogatePair(line, 1_500) ? 1_499 : 1_500) : null;
 }
 
-export function resolveTimelineMinimapPreview(
-  item: TimelineMinimapItem | null,
-  catalog?: () => KnowsModel,
-): TimelineMinimapItem | null {
+export function resolveTimelineMinimapPreview<
+  Item extends Pick<TimelineMinimapItem, "userText" | "assistantText">,
+>(item: Item | null, catalog?: () => KnowsModel): Item | null {
   return item === null
     ? null
     : {

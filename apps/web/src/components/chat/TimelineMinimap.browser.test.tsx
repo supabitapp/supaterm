@@ -9,6 +9,7 @@ const items = ["First prompt", "Second prompt", "Third prompt"].map((userText, r
   rowIndex,
   userText,
   assistantText: null,
+  pins: [],
 }));
 
 it("previews the active turn without re-rendering in a loop", async () => {
@@ -20,6 +21,7 @@ it("previews the active turn without re-rendering in a loop", async () => {
       position={createTimelineMinimapPosition()}
       items={items}
       stripMap={new Map()}
+      timestampFormat="locale"
       scrollNode={document.body}
       onSelect={() => undefined}
     />,
