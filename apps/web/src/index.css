@@ -704,6 +704,21 @@ html[data-mobile-composer-route-transition="true"]::view-transition-new(supaterm
   }
 }
 
+/* Clears the corner under MachineBadgedIcon's badge. A filled badge would show as a disc on
+   translucent and highlighted rows. */
+@utility machine-badge-notch {
+  -webkit-mask-image: radial-gradient(
+    circle at calc(100% - 0.0625rem) 100%,
+    transparent 0.36rem,
+    black 0.39rem
+  );
+  mask-image: radial-gradient(
+    circle at calc(100% - 0.0625rem) 100%,
+    transparent 0.36rem,
+    black 0.39rem
+  );
+}
+
 @utility live-activity-focus {
   --live-activity-focus-width: 4.5rem;
 

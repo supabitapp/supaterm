@@ -1,24 +1,31 @@
-import type { EnvironmentMachineKind } from "@supaterm/contracts/environment";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
 import type { ReactNode } from "react";
+import { cn } from "~/lib/utils";
+import {
+  useClientHostEnvironmentId,
+  useEnvironmentIdentities,
+  useEnvironmentMachine,
+} from "../state/environments";
 import { EnvironmentMachineIcon } from "./EnvironmentMachineIcon";
 
-/** Cuts a notch for the badge, so it reads on any background: translucent, highlighted or plain. */
+/** Badges an icon with the machine it belongs to, when that is not the one this client runs on. */
 export function MachineBadgedIcon(props: {
-  readonly machine: EnvironmentMachineKind | null;
+  readonly environmentId: EnvironmentId;
   readonly children: ReactNode;
 }) {
-  if (props.machine === null) return props.children;
+  const machine = useEnvironmentMachine(props.environmentId);
+  const isRemoteHost = useClientHostEnvironmentId() !== props.environmentId;
+  const showBadge = useEnvironmentIdentities().length > 1 && isRemoteHost;
   return (
     <span className="relative flex shrink-0">
-      <span className="flex mask-[radial-gradient(circle_at_calc(100%-1px)_100%,transparent_5.75px,black_6.25px)]">
-        {props.children}
-      </span>
-      <EnvironmentMachineIcon
-        aria-hidden
-        data-machine-badge={props.machine}
-        kind={props.machine}
-        className="pointer-events-none absolute -right-1 -bottom-1.25 size-2.5 text-foreground"
-      />
+      <span className={cn("flex", showBadge && "machine-badge-notch")}>{props.children}</span>
+      {showBadge ? (
+        <EnvironmentMachineIcon
+          aria-hidden
+          kind={machine}
+          className="pointer-events-none absolute -right-1 -bottom-1.25 size-2.5 text-foreground"
+        />
+      ) : null}
     </span>
   );
 }

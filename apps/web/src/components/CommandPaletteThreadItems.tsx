@@ -27,7 +27,7 @@ import {
   type ProviderInstanceEntry,
 } from "../providerInstances";
 import { readThreadShell, usePaletteThreadShells } from "../state/entities";
-import { useClientHostEnvironmentId, useEnvironments } from "../state/environments";
+import { useEnvironments } from "../state/environments";
 import { environmentPresentations } from "../state/presentation";
 import { primaryEnvironmentIdAtom } from "../state/primaryEnvironment";
 import { useThreadSearch } from "../state/queries";
@@ -167,7 +167,6 @@ function useThreadActionItems(input: {
     providerEntryByEnvironmentAndInstanceIdAtom,
   );
   const { projectByKey, projectIconFallbacksByKey } = useProjectLookups();
-  const clientHostEnvironmentId = useClientHostEnvironmentId();
   return buildThreadActionItems(
     {
       threads,
@@ -192,14 +191,9 @@ function useThreadActionItems(input: {
         if (!input.threadPicker) return fallback;
         const key = `${thread.environmentId}:${thread.projectId}`;
         const project = projectByKey.get(key);
-        const machine =
-          projectEnvironmentLocationById.size > 1 &&
-          thread.environmentId !== clientHostEnvironmentId
-            ? (projectEnvironmentLocationById.get(thread.environmentId)?.machine ?? null)
-            : null;
         return (
           <span className="flex h-7 w-5 items-center justify-center">
-            <MachineBadgedIcon machine={machine}>
+            <MachineBadgedIcon environmentId={thread.environmentId}>
               {project && !project.isScratch ? (
                 <ProjectFavicon
                   project={project}

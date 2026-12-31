@@ -46,12 +46,7 @@ import { primaryServerKeybindingsAtom } from "../../state/server";
 import { useAtomValue } from "@effect/atom-react";
 import { useOrchestrationCommand } from "../../state/use-orchestration-command";
 import { readEnvironmentScope, useEnvironmentScope } from "../../state/session";
-import {
-  useClientHostEnvironmentId,
-  useEnvironmentIdentities,
-  useEnvironmentLabel,
-  useEnvironmentMachine,
-} from "../../state/environments";
+import { useEnvironmentIdentities, useEnvironmentLabel } from "../../state/environments";
 import { MachineBadgedIcon } from "../MachineBadgedIcon";
 import { ProjectFavicon } from "../ProjectFavicon";
 import {
@@ -138,8 +133,6 @@ export const ChatHeader = memo(function ChatHeader({
   const machineLabel = useEnvironmentLabel(
     isServerThread && hasSeveralMachines ? activeThreadEnvironmentId : null,
   );
-  const machineKind = useEnvironmentMachine(activeThreadEnvironmentId);
-  const isRemoteHost = useClientHostEnvironmentId() !== activeThreadEnvironmentId;
   const newThreadShortcut = useShortcutLabel("chat.newLocal");
   const interfaceFont = useClientSettings((settings) => settings.fontFamilySans);
   const breadcrumbContainerRef = useRef<HTMLDivElement>(null);
@@ -350,15 +343,18 @@ export const ChatHeader = memo(function ChatHeader({
       {machineLabel}
     </div>
   ) : null;
+  const projectIcon = activeProject ? (
+    <ProjectFavicon project={activeProject} fallbackProjects={iconFallbacks} className="size-4" />
+  ) : null;
   const projectLabel = activeProject ? (
     <>
-      <MachineBadgedIcon machine={machineLabel && isRemoteHost ? machineKind : null}>
-        <ProjectFavicon
-          project={activeProject}
-          fallbackProjects={iconFallbacks}
-          className="size-4"
-        />
-      </MachineBadgedIcon>
+      {isServerThread ? (
+        <MachineBadgedIcon environmentId={activeThreadEnvironmentId}>
+          {projectIcon}
+        </MachineBadgedIcon>
+      ) : (
+        projectIcon
+      )}
       <MiddleTruncate
         data-slot="workspace-breadcrumb-text"
         value={activeProjectName ?? ""}
@@ -383,7 +379,12 @@ export const ChatHeader = memo(function ChatHeader({
               {onNewThreadInProject === undefined ? (
                 <SharedTooltipTrigger
                   render={
-                    <span className="inline-flex min-w-0 max-w-full items-center gap-2 text-muted-foreground" />
+                    <span
+                      className={cn(
+                        BREADCRUMB_HIT_AREA_CLASS,
+                        "relative inline-flex min-w-0 max-w-full items-center gap-2 text-muted-foreground",
+                      )}
+                    />
                   }
                   label={
                     <>
