@@ -71,23 +71,19 @@ test(
   WEB,
   async ({ supaterm, app, screen }) => {
     // A token from `auth session issue` acts at most in approval-required mode, so the thread must too.
-    const previousMode = await supaterm.setRuntimeMode("approval-required");
-    try {
-      const project = await supaterm.project("demo");
-      const thread = await supaterm.thread({
-        project,
-        title: "Archived elsewhere",
-        messages: ["first"],
-      });
-      await supaterm.open("/settings/archived");
-      await expect(screen.getByText("No archived threads")).toBeVisible();
+    await using _approval = await supaterm.requireApproval();
+    const project = await supaterm.project("demo");
+    const thread = await supaterm.thread({
+      project,
+      title: "Archived elsewhere",
+      messages: ["first"],
+    });
+    await supaterm.open("/settings/archived");
+    await expect(screen.getByText("No archived threads")).toBeVisible();
 
-      await runPromise(archiveOverMcp(app.baseUrl ?? "", thread.threadId));
+    await runPromise(archiveOverMcp(app.baseUrl ?? "", thread.threadId));
 
-      await expect(screen.getByRole("button", "Unarchive Archived elsewhere")).toBeVisible();
-      await app.screenshot("archived-list");
-    } finally {
-      await supaterm.setRuntimeMode(previousMode);
-    }
+    await expect(screen.getByRole("button", "Unarchive Archived elsewhere")).toBeVisible();
+    await app.screenshot("archived-list");
   },
 );

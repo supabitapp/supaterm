@@ -10,63 +10,59 @@ test(
   "A queued message starts after checkpoint storage gives up",
   WEB,
   async ({ supaterm, app, screen }) => {
-    const previousMode = await supaterm.setRuntimeMode("approval-required");
-    try {
-      const project = await supaterm.project("checkpoint-storage-failure");
-      const thread = await supaterm.waitingThread({
-        project,
-        title: "Follow-up after a checkpoint failure",
-        message: "Change the file",
-        model: "approval",
-      });
-      await runPromise(
-        makeState(SCENARIO_HOME).cli(["thread", "send", thread.threadId, "Review the change"]),
-      );
-      await supaterm.open(thread);
-      const queued = screen.getByRole("button", "Edit queued message");
-      await queued.waitFor();
+    await using _approval = await supaterm.requireApproval();
+    const project = await supaterm.project("checkpoint-storage-failure");
+    const thread = await supaterm.waitingThread({
+      project,
+      title: "Follow-up after a checkpoint failure",
+      message: "Change the file",
+      model: "approval",
+    });
+    await runPromise(
+      makeState(SCENARIO_HOME).cli(["thread", "send", thread.threadId, "Review the change"]),
+    );
+    await supaterm.open(thread);
+    const queued = screen.getByRole("button", "Edit queued message");
+    await queued.waitFor();
 
-      const databasePath = await runPromise(
-        Effect.map(Path.Path, (path) => path.join(SCENARIO_HOME, "userdata", "statev2.sqlite")),
-      );
-      using db = new NodeSqlite.DatabaseSync(databasePath);
-      // The running server writes to this database too, so wait for its lock instead of failing.
-      db.exec("PRAGMA busy_timeout = 10000");
-      db.exec(`
+    const databasePath = await runPromise(
+      Effect.map(Path.Path, (path) => path.join(SCENARIO_HOME, "userdata", "statev2.sqlite")),
+    );
+    using db = new NodeSqlite.DatabaseSync(databasePath);
+    // The running server writes to this database too, so wait for its lock instead of failing.
+    db.exec("PRAGMA busy_timeout = 10000");
+    db.exec(`
         DROP TRIGGER IF EXISTS reject_first_turn_checkpoint;
         CREATE TRIGGER reject_first_turn_checkpoint
         BEFORE INSERT ON orchestration_v2_projection_checkpoints
         WHEN NEW.app_run_ordinal = 1 AND NEW.thread_id = '${thread.threadId.replaceAll("'", "''")}'
         BEGIN SELECT RAISE(ABORT, 'Could not write checkpoint'); END;
       `);
-      try {
-        const capture = db.prepare(`
+    try {
+      const capture = db.prepare(`
           SELECT status FROM orchestration_v2_effect_outbox
           WHERE thread_id = ? AND effect_type = 'checkpoint.capture'
           ORDER BY created_at LIMIT 1
         `);
-        await screen.getByRole("button", "Approve", { exact: true }).tap();
-        await expect.poll(() => capture.get(thread.threadId)?.status).toBe("failed");
-        try {
-          await expect(queued).toHaveCount(0);
-          const followUp = db.prepare(`
+      await screen.getByRole("button", "Approve", { exact: true }).tap();
+      await expect.poll(() => capture.get(thread.threadId)?.status).toBe("failed");
+      try {
+        await expect(queued).toHaveCount(0);
+        const followUp = db.prepare(`
             SELECT status FROM orchestration_v2_projection_runs
             WHERE thread_id = ? AND ordinal = 2
           `);
-          await expect
-            .poll(() => {
-              const status = followUp.get(thread.threadId)?.status;
-              return status !== undefined && status !== "queued" && status !== "cancelled";
-            })
-            .toBe(true);
-        } finally {
-          await app.screenshot("queued-follow-up-after-checkpoint-failure");
-        }
+        await expect
+          .poll(() => {
+            const status = followUp.get(thread.threadId)?.status;
+            return status !== undefined && status !== "queued" && status !== "cancelled";
+          })
+          .toBe(true);
       } finally {
-        db.exec("DROP TRIGGER reject_first_turn_checkpoint");
+        await app.screenshot("queued-follow-up-after-checkpoint-failure");
       }
     } finally {
-      await supaterm.setRuntimeMode(previousMode);
+      db.exec("DROP TRIGGER reject_first_turn_checkpoint");
     }
   },
 );

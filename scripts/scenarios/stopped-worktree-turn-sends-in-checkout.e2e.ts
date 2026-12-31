@@ -1,19 +1,34 @@
 import { expect } from "e2e";
 
-import { test, WEB } from "./supaterm.ts";
+import { SCENARIO_HOME } from "../e2e.config.ts";
+import { makeState, runPromise, test, WEB } from "./supaterm.ts";
 
 test(
   "A worktree thread stopped mid-turn and moved to the project checkout runs its next message",
   WEB,
   async ({ supaterm, app, browser, screen }) => {
     const project = await supaterm.project("demo");
-    const thread = await supaterm.waitingThread({
-      project,
-      message: "Ask me something",
-      worktree: "main",
-      model: "question",
-    });
-    await supaterm.open(thread);
+    // The question recording waits for an answer, so the turn is running in its new worktree.
+    const started = await runPromise(
+      makeState(SCENARIO_HOME).cli(
+        [
+          "thread",
+          "start",
+          project,
+          "Ask me something",
+          "--worktree",
+          "main",
+          "--provider",
+          "devReplay",
+          "--model",
+          "question",
+          "--wait",
+          "--json",
+        ],
+        [2],
+      ),
+    );
+    await supaterm.open(JSON.parse(started.stdout) as { threadId: string });
 
     const stop = screen.getByRole("button", "Stop generation");
     await stop.waitFor({ timeout: 60_000 });

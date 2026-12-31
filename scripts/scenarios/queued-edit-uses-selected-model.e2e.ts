@@ -7,40 +7,36 @@ test(
   "A queued message runs with the model chosen while editing it",
   WEB,
   async ({ supaterm, app, screen, browser }) => {
-    const previousMode = await supaterm.setRuntimeMode("approval-required");
-    try {
-      const project = await supaterm.project("demo");
-      const thread = await supaterm.waitingThread({
-        project,
-        title: "Queued model",
-        message: "Change the file",
-        model: "approval",
-      });
-      const { cli } = makeState(SCENARIO_HOME);
-      await runPromise(cli(["thread", "send", thread.threadId, "Queued message"]));
-      await supaterm.open(thread);
-      await screen.getByRole("button", "Edit queued message").tap();
-      await browser.locator("[data-chat-provider-model-picker-label]").first().tap();
-      await browser.keyboard.type("Showcase");
-      // Choosing a model closes the picker; Escape would then cancel the edit.
-      await browser.keyboard.press("Enter");
-      await screen.getByRole("button", "Update queued message", { exact: false }).tap();
-      await screen.getByRole("button", "Approve", { exact: true }).tap();
-      await expect
-        .poll(async () => {
-          const shown = await runPromise(cli(["thread", "show", thread.threadId, "--json"]));
-          const result = JSON.parse(shown.stdout) as {
-            thread: { model: string };
-            messages: Array<{ text: string }>;
-          };
-          return result.messages.some((message) => message.text === "Queued message")
-            ? result.thread.model
-            : null;
-        })
-        .toBe("showcase");
-      await app.screenshot("queued-model");
-    } finally {
-      await supaterm.setRuntimeMode(previousMode);
-    }
+    await using _approval = await supaterm.requireApproval();
+    const project = await supaterm.project("demo");
+    const thread = await supaterm.waitingThread({
+      project,
+      title: "Queued model",
+      message: "Change the file",
+      model: "approval",
+    });
+    const { cli } = makeState(SCENARIO_HOME);
+    await runPromise(cli(["thread", "send", thread.threadId, "Queued message"]));
+    await supaterm.open(thread);
+    await screen.getByRole("button", "Edit queued message").tap();
+    await browser.locator("[data-chat-provider-model-picker-label]").first().tap();
+    await browser.keyboard.type("Showcase");
+    // Choosing a model closes the picker; Escape would then cancel the edit.
+    await browser.keyboard.press("Enter");
+    await screen.getByRole("button", "Update queued message", { exact: false }).tap();
+    await screen.getByRole("button", "Approve", { exact: true }).tap();
+    await expect
+      .poll(async () => {
+        const shown = await runPromise(cli(["thread", "show", thread.threadId, "--json"]));
+        const result = JSON.parse(shown.stdout) as {
+          thread: { model: string };
+          messages: Array<{ text: string }>;
+        };
+        return result.messages.some((message) => message.text === "Queued message")
+          ? result.thread.model
+          : null;
+      })
+      .toBe("showcase");
+    await app.screenshot("queued-model");
   },
 );

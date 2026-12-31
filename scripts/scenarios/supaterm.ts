@@ -8,8 +8,8 @@ import { test as base, type Cookie } from "@e2e-dev/web";
 import { CommandId, ProjectId, ThreadId } from "@supaterm/contracts/baseSchemas";
 import { ORCHESTRATION_PROTOCOL_VERSION } from "@supaterm/contracts/environment";
 import { EnvironmentHttpApi } from "@supaterm/contracts/environmentHttp";
+import { isOrchestrationV2RunSettled } from "@supaterm/contracts/orchestrationV2";
 import type { ProjectMutation } from "@supaterm/contracts/project";
-import type { RuntimeMode } from "@supaterm/contracts/providerPolicy";
 import { WsRpcGroup } from "@supaterm/contracts/rpc";
 import type { ClientSettings } from "@supaterm/contracts/settings";
 import * as HostProcess from "@supaterm/shared/HostProcess";
@@ -64,12 +64,11 @@ interface WaitingThreadInput {
   readonly message: string;
   readonly model: string;
   readonly provider?: string;
-  readonly title?: string;
-  readonly worktree?: string;
+  readonly title: string;
 }
 
 export interface Supaterm extends SupatermState {
-  readonly setRuntimeMode: (mode: RuntimeMode) => Promise<RuntimeMode>;
+  readonly requireApproval: () => Promise<AsyncDisposable>;
   readonly waitingThread: (input: WaitingThreadInput) => Promise<SupatermThread>;
   readonly connectEnvironment: (host: string, code: string) => Promise<void>;
   /**
@@ -341,14 +340,15 @@ export const rpcClient = Effect.fn("scenario.rpcClient")(function* (home: string
   return yield* RpcClient.make(WsRpcGroup).pipe(Effect.provideContext(protocol));
 });
 
-const setRuntimeMode = Effect.fn("scenario.setRuntimeMode")(function* (
-  origin: string,
-  mode: RuntimeMode,
-) {
+const requireApproval = Effect.fn("scenario.requireApproval")(function* (origin: string) {
   const client = yield* rpcClient(SCENARIO_HOME, origin);
-  const previous = (yield* client["server.getConfig"]({})).settings.defaultRuntimeMode;
-  yield* client["server.updateSettings"]({ patch: { defaultRuntimeMode: mode } });
-  return previous;
+  const { defaultRuntimeMode } = (yield* client["server.getConfig"]({})).settings;
+  yield* client["server.updateSettings"]({ patch: { defaultRuntimeMode: "approval-required" } });
+  const restore = Effect.gen(function* () {
+    const client = yield* rpcClient(SCENARIO_HOME, origin);
+    yield* client["server.updateSettings"]({ patch: { defaultRuntimeMode } });
+  });
+  return { [Symbol.asyncDispose]: () => runPromise(Effect.scoped(restore)) };
 }, Effect.scoped);
 
 const waitingThread = Effect.fn("scenario.waitingThread")(function* (
@@ -364,24 +364,39 @@ const waitingThread = Effect.fn("scenario.waitingThread")(function* (
     input.provider ?? "devReplay",
     "--model",
     input.model,
-    ...(input.title ? ["--title", input.title] : []),
-    ...(input.worktree ? ["--worktree", input.worktree] : []),
+    "--title",
+    input.title,
     "--json",
   ]);
   const { threadId } = yield* decodeLaunched(stdout);
   const client = yield* rpcClient(SCENARIO_HOME, origin);
-  yield* client["orchestration.subscribeThread"]({ threadId }).pipe(
-    Stream.filter((item) =>
-      item.kind === "snapshot"
-        ? item.projection.runtimeRequests.some((request) => request.status === "pending")
-        : item.kind === "event" &&
-          item.event.type === "runtime-request.updated" &&
-          item.event.payload.status === "pending",
-    ),
+  const outcome = yield* client["orchestration.subscribeThread"]({ threadId }).pipe(
+    Stream.map((item) => {
+      if (item.kind === "snapshot") {
+        if (item.projection.runtimeRequests.some((request) => request.status === "pending")) {
+          return "pending";
+        }
+        return item.projection.runs.at(-1)?.status;
+      }
+      if (item.kind !== "event") return;
+      if (item.event.type === "run.updated") return item.event.payload.status;
+      if (
+        item.event.type === "runtime-request.updated" &&
+        item.event.payload.status === "pending"
+      ) {
+        return "pending";
+      }
+    }),
+    Stream.filter((status) => status === "pending" || isOrchestrationV2RunSettled(status)),
     Stream.runHead,
     Effect.flatMap(Effect.fromOption),
     Effect.timeout("30 seconds"),
   );
+  if (outcome !== "pending") {
+    return yield* new ScenarioError({
+      message: `Thread ${threadId} ended with status ${outcome} before requesting input.`,
+    });
+  }
   return { threadId };
 }, Effect.scoped);
 
@@ -418,7 +433,7 @@ export const test = base.extend<{ supaterm: Supaterm }>({
     await browser.addInitScript(installSocketFrameReader, SOCKET_FRAME_PART_PREFIX);
     await use({
       ...state,
-      setRuntimeMode: (mode) => runPromise(setRuntimeMode(app.baseUrl, mode)),
+      requireApproval: () => runPromise(requireApproval(app.baseUrl)),
       waitingThread: (input) => runPromise(waitingThread(app.baseUrl, input)),
       connectEnvironment: async (host, code) => {
         await screen.getByRole("button", "Connect an environment").tap();
