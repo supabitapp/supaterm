@@ -237,17 +237,18 @@ const make = Effect.gen(function* () {
     if (added.length === 0) return { membership, added: 0 };
     yield* insertChanges(membership.fleetId, added).pipe(Effect.mapError(storageError));
     const next = { ...membership, resolution };
-    yield* SubscriptionRef.set(current, next);
-    const newlyRemoved = [...resolution.removedKeys].filter(
-      (key) => !membership.resolution.removedKeys.has(key),
-    );
     if (resolution.removedKeys.has(membership.key)) {
       yield* dissolve().pipe(Effect.mapError(storageError));
       return { membership: null, added: added.length };
     }
+    // Access ends before anyone is shown the member as gone.
+    const newlyRemoved = [...resolution.removedKeys].filter(
+      (key) => !membership.resolution.removedKeys.has(key),
+    );
     yield* Effect.forEach(newlyRemoved, revokeMember, { discard: true }).pipe(
       Effect.mapError(storageError),
     );
+    yield* SubscriptionRef.set(current, next);
     const owesAck = resolution.state.removals.some((removal) =>
       removal.waitingFor.includes(membership.key),
     );
