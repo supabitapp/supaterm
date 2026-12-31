@@ -1,7 +1,7 @@
 import { graphemePrefix } from "@supaterm/shared/graphemes";
 import type { ThreadId } from "@supaterm/contracts/baseSchemas";
 import {
-  type WorktreeSetupSnapshot,
+  WorktreeSetupSnapshot,
   type WorktreeSetupStage,
   type WorktreeSetupStageId,
   type WorktreeSetupStageStatus,
@@ -19,8 +19,15 @@ import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import * as Layer from "effect/Layer";
+import * as FileSystem from "effect/FileSystem";
+import * as Option from "effect/Option";
+import * as Path from "effect/Path";
+import * as KeyValueStore from "effect/persistence/KeyValueStore";
+import * as ServerConfig from "../config.ts";
 import * as PubSub from "effect/PubSub";
 import * as Queue from "effect/Queue";
+import * as RcMap from "effect/RcMap";
+import * as Semaphore from "effect/Semaphore";
 import * as Ref from "effect/Ref";
 import type * as Scope from "effect/Scope";
 import * as Stream from "effect/Stream";
@@ -129,6 +136,24 @@ interface TrackedSetup {
 }
 
 export const make = Effect.gen(function* () {
+  const attempts = yield* RcMap.make({ lookup: (_id: ThreadId) => Semaphore.make(1) });
+  const serialize = <A>(
+    effect: Effect.Effect<A>,
+    key: ThreadId | { readonly threadId: ThreadId },
+  ) =>
+    Effect.scoped(
+      Effect.flatMap(RcMap.get(attempts, typeof key === "string" ? key : key.threadId), (gate) =>
+        gate.withPermits(1)(effect),
+      ),
+    );
+  const history = KeyValueStore.toSchemaStore(
+    yield* KeyValueStore.KeyValueStore,
+    WorktreeSetupSnapshot,
+  );
+  const save = (snapshot: WorktreeSetupSnapshot) =>
+    history
+      .set(snapshot.threadId, snapshot)
+      .pipe(Effect.catch(() => Effect.logWarning("Could not save worktree setup")));
   const setups = yield* Ref.make(new Map<ThreadId, TrackedSetup>());
   const workspaceHolds = new Map<
     ThreadId,
@@ -179,7 +204,6 @@ export const make = Effect.gen(function* () {
       return next;
     }).pipe(
       Effect.andThen(publish(threadId, null)),
-      // After retention, subscribers see null and accept any sequence; the counter can reset.
       Effect.tap(() => Effect.sync(() => lastSequenceByThread.delete(threadId))),
     );
 
@@ -198,7 +222,9 @@ export const make = Effect.gen(function* () {
     lastSequenceByThread.set(threadId, snapshot.sequence);
     yield* Ref.update(setups, (current) => new Map(current).set(threadId, { snapshot, fiber }));
     yield* publish(threadId, snapshot);
-  });
+    if (snapshot.phase === "running") yield* history.remove(threadId).pipe(Effect.ignore);
+    else yield* save(snapshot);
+  }, serialize);
 
   const begin: WorktreeSetupTracker["Service"]["begin"] = Effect.fn("WorktreeSetupTracker.begin")(
     function* (input) {
@@ -320,9 +346,7 @@ export const make = Effect.gen(function* () {
     }));
     if (!snapshot) return null;
     yield* clearRetention(threadId);
-    // No failed run records this, so a client that opens the thread later still needs it.
-    if (phase === "done" && snapshot.stages.some((entry) => entry.status === "failed"))
-      return snapshot;
+    if (phase === "done") yield* save(snapshot);
     const fiber = yield* remove(threadId).pipe(
       Effect.delay(FINISHED_RETENTION),
       Effect.ensuring(
@@ -334,7 +358,7 @@ export const make = Effect.gen(function* () {
     );
     retentionFibers.set(threadId, fiber);
     return snapshot;
-  });
+  }, serialize);
 
   const recordFailedScript: WorktreeSetupTracker["Service"]["recordFailedScript"] = Effect.fn(
     "WorktreeSetupTracker.recordFailedScript",
@@ -512,16 +536,26 @@ export const make = Effect.gen(function* () {
       (mailbox) =>
         Effect.gen(function* () {
           const subscription = yield* PubSub.subscribe(changes);
-          const initial = yield* get(threadId);
+          const live = yield* get(threadId);
+          const saved = live
+            ? null
+            : yield* history.get(threadId).pipe(
+                Effect.map(Option.getOrNull),
+                Effect.orElseSucceed(() => null),
+              );
+          const initial = live ?? (yield* get(threadId));
           // The initial snapshot already includes queued changes; drop them to avoid stale replay.
           let lastSequence = initial?.sequence ?? -1;
-          Queue.offerUnsafe(mailbox, initial);
+          let completed = (initial ?? saved)?.phase === "done";
+          Queue.offerUnsafe(mailbox, initial ?? saved);
           yield* Stream.fromSubscription(subscription).pipe(
             Stream.runForEach((change) =>
               Effect.sync(() => {
                 if (change.threadId !== threadId) return;
                 if (change.snapshot !== null && change.snapshot.sequence <= lastSequence) return;
                 lastSequence = change.snapshot?.sequence ?? -1;
+                if (change.snapshot === null && completed) return;
+                completed = change.snapshot?.phase === "done";
                 Queue.offerUnsafe(mailbox, change.snapshot);
               }),
             ),
@@ -562,4 +596,29 @@ export const make = Effect.gen(function* () {
   });
 });
 
-export const layer = Layer.effect(WorktreeSetupTracker, make);
+const historyLayer = Layer.unwrap(
+  Effect.gen(function* () {
+    const config = yield* Effect.serviceOption(ServerConfig.ServerConfig);
+    const path = yield* Effect.serviceOption(Path.Path);
+    const fs = yield* Effect.serviceOption(FileSystem.FileSystem);
+    if (Option.isNone(config) || Option.isNone(path) || Option.isNone(fs))
+      return KeyValueStore.layerMemory;
+    return KeyValueStore.layerFileSystem(
+      path.value.join(config.value.stateDir, "worktree-setup"),
+    ).pipe(
+      Layer.provide(
+        Layer.merge(
+          Layer.succeed(Path.Path, path.value),
+          Layer.succeed(FileSystem.FileSystem, fs.value),
+        ),
+      ),
+      Layer.catch(() =>
+        Layer.effectDiscard(
+          Effect.logWarning("Worktree setup history is unavailable on disk"),
+        ).pipe(Layer.provideMerge(KeyValueStore.layerMemory)),
+      ),
+    );
+  }),
+);
+
+export const layer = Layer.effect(WorktreeSetupTracker, make).pipe(Layer.provide(historyLayer));

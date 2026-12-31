@@ -42,7 +42,6 @@ import {
 } from "./MessagesTimeline.logic";
 import { WorkLogList, WorkLogRow, WorkLogButton, workLogButtonClassName } from "./WorkLog";
 import type { ToolActivityIcon } from "@supaterm/contracts/providerRuntime";
-import type { WorktreeSetupSnapshot } from "@supaterm/contracts/worktreeSetup";
 import {
   liveThoughtLine,
   resolveViewedImageAsset,
@@ -63,12 +62,8 @@ import ChatMarkdown from "../ChatMarkdown";
 import { assetMediaActionsSource } from "./ChatMarkdownMedia";
 import { DisclosureChevron } from "../ui/disclosure-chevron";
 import { ShrinkIcon, XIcon } from "@supaterm/icons";
-import { Button } from "../ui/button";
 import { getVirtualizedScrollFadeClassName } from "../ui/scroll-area";
-import { Popover, PopoverTrigger, PopoverPopup } from "../ui/popover";
-import { Spinner } from "../ui/spinner";
 import { TimelineRowExit } from "./TimelineRowExit";
-import { WorktreeSetupCard } from "./WorktreeSetupCard";
 import { cn } from "~/lib/utils";
 import { textDirection, type TextDirection } from "~/textDirection";
 import type { TimestampFormat } from "@supaterm/contracts/settings";
@@ -428,8 +423,7 @@ export function WorkDisclosure({
 export function WorkingTimelineRow({ row }: { row?: Extract<TimelineRow, { kind: "working" }> }) {
   const { onToggleWorkGroup } = use(TimelineRowCtx);
   const agents = row?.agents;
-  const { isCompacting, compactionStartedAt, worktreeSetupLabel, backgroundWorktreeSetup } =
-    use(TimelineRowActivityCtx);
+  const { isCompacting, compactionStartedAt, worktreeSetupLabel } = use(TimelineRowActivityCtx);
   const label = worktreeSetupLabel ? (
     <T>Setting up worktree…</T>
   ) : isCompacting ? (
@@ -437,7 +431,7 @@ export function WorkingTimelineRow({ row }: { row?: Extract<TimelineRow, { kind:
   ) : agents ? (
     <T>Working</T>
   ) : null;
-  if (!label && !backgroundWorktreeSetup) return null;
+  if (!label) return null;
   return (
     <TimelineRowExit exiting={worktreeSetupLabel === "exiting"}>
       <div className="pb-1.5">
@@ -464,53 +458,10 @@ export function WorkingTimelineRow({ row }: { row?: Extract<TimelineRow, { kind:
                 <ActivityShimmerOverlay>{label}</ActivityShimmerOverlay>
               </span>
             ) : null}
-            {backgroundWorktreeSetup ? (
-              <BackgroundWorktreeSetupChip snapshot={backgroundWorktreeSetup} />
-            ) : null}
           </div>
         </div>
       </div>
     </TimelineRowExit>
-  );
-}
-
-function BackgroundWorktreeSetupChip({ snapshot }: { snapshot: WorktreeSetupSnapshot }) {
-  const gt = useGT();
-  const ctx = use(TimelineRowCtx);
-  const terminalId = snapshot.setupScript?.terminalId ?? null;
-  const openTerminal = ctx.onOpenWorktreeSetupTerminal;
-  const onOpenTerminal = openTerminal && terminalId ? () => openTerminal(terminalId) : null;
-  const scriptName = snapshot.setupScript?.name ?? gt`Setup script`;
-  return (
-    <Popover>
-      <PopoverTrigger
-        render={
-          <Button
-            variant="ghost-muted"
-            size="micro"
-            className="ml-auto min-w-0 shrink-0"
-            aria-label={gt`Background setup is still running: ${{ scriptName }}. Show setup progress.`}
-          />
-        }
-      >
-        <Spinner className="size-3 shrink-0" />
-        <span className="truncate">
-          <T>Background setup</T>
-        </span>
-      </PopoverTrigger>
-      <PopoverPopup side="bottom" align="end" width="lg" padding="compact">
-        <WorktreeSetupCard
-          environmentId={ctx.activeThreadEnvironmentId}
-          snapshot={snapshot}
-          embedded
-          onCancel={null}
-          onSkipWorktree={null}
-          onSkipScript={null}
-          onOpenTerminal={onOpenTerminal}
-          threadRef={ctx.threadRef}
-        />
-      </PopoverPopup>
-    </Popover>
   );
 }
 

@@ -7,6 +7,7 @@ import {
   resolveVisibleWorktreeSetup,
   skippableWorktreePrompt,
   worktreeSetupSkip,
+  worktreeSetupIsSummary,
 } from "@supaterm/client-runtime/worktree-setup";
 import { describe, expect, it } from "vite-plus/test";
 import * as DateTime from "effect/DateTime";
@@ -47,32 +48,30 @@ const firstMessage = { id: "first", createdAt: running.startedAt };
 const firstRun = run("first", running.startedAt, running.startedAt);
 
 describe("mobile worktree setup handoff", () => {
-  it("keeps the finished setup after its card retires once the turn starts", () => {
+  it("keeps the finished setup as a summary after handoff and follow-ups", () => {
     const done = { ...running, phase: "done" as const, sequence: 2 };
     const held = resolveWorktreeSetupSnapshot(threadId, done, hold(running));
     expect(held?.snapshot).toBe(done);
     expect(
       resolveVisibleWorktreeSetup({
         live: done,
-        recorded: null,
         runs: [],
         userMessages: [firstMessage],
       }),
     ).toBe(done);
-    const retired = resolveVisibleWorktreeSetup({
+    const finished = resolveVisibleWorktreeSetup({
       live: done,
-      recorded: null,
       runs: [firstRun],
       userMessages: [firstMessage],
     });
-    expect(retired).toBeNull();
+    expect(finished).toBe(done);
+    expect(worktreeSetupIsSummary(done, true)).toBe(true);
     const afterFirstMessageEdit = {
       live: done,
-      recorded: null,
       userMessages: [firstMessage],
       runs: [firstRun, run("first", running.startedAt, null)],
     };
-    expect(resolveVisibleWorktreeSetup(afterFirstMessageEdit)).toBeNull();
+    expect(resolveVisibleWorktreeSetup(afterFirstMessageEdit)).toBe(done);
     expect(resolveWorktreeSetupSnapshot(threadId, undefined, held)).toBe(held);
 
     const card = {
@@ -83,7 +82,7 @@ describe("mobile worktree setup handoff", () => {
     };
     const shown = nextWorktreeSetupPresence({ setup: null, exiting: false, generation: 0 }, card);
     expect(nextWorktreeSetupPresence(shown, { ...card, onSkipWorktree: () => {} })).toBe(shown);
-    const leaving = nextWorktreeSetupPresence(shown, retired && { ...card, snapshot: retired });
+    const leaving = nextWorktreeSetupPresence(shown, null);
     expect(leaving).toEqual({ setup: card, exiting: true, generation: 0 });
     expect(nextWorktreeSetupPresence(leaving, null)).toBe(leaving);
     expect(finishWorktreeSetupExit(leaving, 0)).toEqual({
@@ -101,6 +100,28 @@ describe("mobile worktree setup handoff", () => {
     expect(finishWorktreeSetupExit(leavingAgain, 0)).toBe(leavingAgain);
   });
 
+  it("shows a restored setup failure when only its follow-up prompt is loaded", () => {
+    const latest = { id: "latest", createdAt: "2026-09-18T00:00:00.000Z" };
+    const live = {
+      ...running,
+      phase: "done" as const,
+      startedAt: latest.createdAt,
+      endedAt: "2026-09-18T00:00:02.000Z",
+      stages: [{ ...pendingWorktreeSetupStage("setup-script"), status: "failed" as const }],
+    };
+    const input = {
+      runs: [firstRun, run(latest.id, latest.createdAt, latest.createdAt)],
+      userMessages: [latest],
+    };
+    expect(resolveVisibleWorktreeSetup({ ...input, live })).toBe(live);
+    expect(
+      resolveVisibleWorktreeSetup({
+        ...input,
+        live: { ...live, startedAt: running.startedAt, endedAt: "2026-09-17T00:00:02.000Z" },
+      }),
+    ).toBeNull();
+  });
+
   it.each(["failed"] as const)("retains %s details after the stream closes", (phase) => {
     const settled = { ...running, phase, sequence: 3, endedAt: "2026-09-17T00:00:30.000Z" };
     const held = resolveWorktreeSetupSnapshot(threadId, settled, hold(running));
@@ -109,7 +130,6 @@ describe("mobile worktree setup handoff", () => {
     expect(
       resolveVisibleWorktreeSetup({
         live: settled,
-        recorded: null,
         runs: [],
         userMessages: [firstMessage],
       }),
@@ -117,7 +137,6 @@ describe("mobile worktree setup handoff", () => {
     expect(
       resolveVisibleWorktreeSetup({
         live: settled,
-        recorded: null,
         runs: [],
         userMessages: [firstMessage, { id: "follow-up", createdAt: "2026-09-17T00:01:00.000Z" }],
       }),
@@ -126,7 +145,6 @@ describe("mobile worktree setup handoff", () => {
     expect(
       resolveVisibleWorktreeSetup({
         live: settled,
-        recorded: null,
         runs: [firstRun, run(latest.id, latest.createdAt, latest.createdAt)],
         userMessages: [latest],
       }),
@@ -135,7 +153,6 @@ describe("mobile worktree setup handoff", () => {
     expect(
       resolveVisibleWorktreeSetup({
         live: settled,
-        recorded: null,
         runs: [firstRun, run("wake-up", latest.createdAt, latest.createdAt)],
         userMessages: [firstMessage],
       }),

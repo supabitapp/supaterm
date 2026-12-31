@@ -112,7 +112,7 @@ process.exitCode = 1;`,
     await app.screenshot("restored-worktree");
     await expect(failedSetup).toBeVisible();
     await expect(screen.getByText("Couldn't set up restored workspace")).toHaveCount(0);
-    await screen.getByRole("button", { name: "Details", exact: true }).click();
+    await failedSetup.click();
     await screen.getByText("The encryption key", { exact: false }).last().waitFor();
     await app.screenshot("restored-worktree-details");
   },

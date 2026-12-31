@@ -78,13 +78,7 @@ import { LinkRequestCard } from "./LinkRequestCard";
 import { HandoffRequestCard } from "./HandoffRequestCard";
 import { SecretRequestCard } from "./SecretRequestCard";
 import { AppActivityIndicator } from "../../components/ui/AppActivityIndicator";
-import {
-  WorktreePreparingHeader,
-  WorktreeSetupCard,
-  WorktreeSetupDetails,
-  WorktreeSetupFoldChip,
-  worktreeSetupHandedOff,
-} from "./worktree-setup-card";
+import { WorktreePreparingHeader, WorktreeSetupCard } from "./worktree-setup-card";
 import { useExitingWorktreeSetup } from "./use-exiting-worktree-setup";
 import * as Haptics from "expo-haptics";
 import { KeyboardAwareLegendList } from "@legendapp/list/keyboard";
@@ -2437,11 +2431,7 @@ function renderFeedEntry(
     | "dispatchingMessageId"
     | "onEditPendingMessage"
     | "threadId"
-    | "worktreeSetup"
   > & {
-    /** The fold row of the turn the worktree setup handed off to. */
-    readonly setupFoldRowId: string | null;
-    readonly onOpenSetupDetails: () => void;
     readonly pendingActivityMessageId: string | undefined;
     readonly slowMessageId: MessageId | null;
     readonly formatMessageTime: (input: string) => string;
@@ -2565,12 +2555,6 @@ function renderFeedEntry(
             </Text>
             <SymbolView name="chevron.right" size={12} tintColor={iconSubtleColor} />
           </Pressable>
-        ) : null}
-        {props.worktreeSetup && entry.id === props.setupFoldRowId ? (
-          <WorktreeSetupFoldChip
-            {...props.worktreeSetup}
-            onOpenDetails={props.onOpenSetupDetails}
-          />
         ) : null}
       </View>
     );
@@ -4647,10 +4631,6 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
     ? props.latestRun.runId
     : null;
   const runlessWorkActive = props.runlessWorkActive ?? false;
-  // One sheet for the setup's chip and summary row, so it stays open as setup moves between them.
-  const [setupDetailsThreadId, setSetupDetailsThreadId] = useState<string | null>(null);
-  const setupDetailsOpen = setupDetailsThreadId === props.threadId && !!props.worktreeSetup;
-  const openSetupDetails = () => setSetupDetailsThreadId(props.threadId);
   const worktreeSetup = useExitingWorktreeSetup(props.worktreeSetup ?? null);
   // LegendList caches rows across renderItem changes. Keep their shared inputs current,
   // including turn completion when the last message arrives before the turn settles.
@@ -4723,32 +4703,16 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
     expandedWorkGroups,
     revealedMessageId,
   );
-  const handedOffSetup =
-    props.worktreeSetup && worktreeSetupHandedOff(props.worktreeSetup)
-      ? props.worktreeSetup.snapshot
-      : null;
   const setupAnchorIndex =
     worktreeSetup || props.preparingWorktree
       ? resolveWorktreeSetupAnchorIndex(presentedFeed, worktreeSetup?.card.snapshot ?? null)
       : -1;
-  // As on web, setup still running after the agent took the turn rides on the live Working row.
-  const setupFoldRowId =
-    handedOffSetup?.phase === "running"
-      ? (presentedFeed.find(
-          (entry, index) =>
-            index > setupAnchorIndex &&
-            entry.type === "run-fold" &&
-            entry.workingSince !== undefined,
-        )?.id ?? null)
-      : null;
   const worktreeSetupCard = worktreeSetup ? (
     <WorktreeSetupCard
       key={`${props.threadId}:${worktreeSetup.generation}`}
       {...worktreeSetup.card}
       environmentId={props.environmentId}
       exiting={worktreeSetup.exiting}
-      chipCarried={setupFoldRowId !== null}
-      onOpenDetails={openSetupDetails}
     />
   ) : null;
   const setupAnchorContent =
@@ -4897,7 +4861,6 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
     pendingActivityMessageId,
     slowMessageId,
     setupAnchorId: presentedFeed[setupAnchorIndex]?.id,
-    setupFoldRowId,
     gapRowsKey,
   };
   const onLoadGap = props.historyControls?.onLoadGap;
@@ -5553,9 +5516,6 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
             dispatchingMessageId: props.dispatchingMessageId,
             pendingActivityMessageId,
             slowMessageId,
-            setupFoldRowId,
-            worktreeSetup: props.worktreeSetup,
-            onOpenSetupDetails: openSetupDetails,
             onEditPendingMessage: props.onEditPendingMessage,
             onOpenAgents: props.onOpenAgents,
             onUseArtifactTemplate: props.onUseArtifactTemplate,
@@ -5807,13 +5767,6 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
           onRequestClose={closeVideoPreview}
           onAttachFile={props.onAttachPreviewFile}
         />
-        {setupDetailsOpen && props.worktreeSetup ? (
-          <WorktreeSetupDetails
-            environmentId={props.environmentId}
-            snapshot={props.worktreeSetup.snapshot}
-            onClose={() => setSetupDetailsThreadId(null)}
-          />
-        ) : null}
         <FilePreviewModal
           source={expandedFile}
           onRequestClose={closeFilePreview}

@@ -15,7 +15,7 @@ import {
   type TurnFoldReplyEntry,
 } from "@supaterm/client-runtime/turn-fold-replies";
 import {
-  worktreeSetupAgentStarted,
+  worktreeSetupIsSummary,
   worktreeSetupPlacement,
 } from "@supaterm/client-runtime/worktree-setup";
 import { resolveUserMessageGrouping, isSteerIntent } from "@supaterm/client-runtime/user-message";
@@ -3001,30 +3001,17 @@ export function deriveMessagesTimelineRows(
     });
   }
 
-  const setupHandedOff =
-    input.worktreeSetup !== null &&
-    input.worktreeSetup !== undefined &&
-    worktreeSetupAgentStarted(input.worktreeSetup) &&
-    input.latestRun?.startedAt != null;
-  // The run can end without starting, such as when the provider fails to open after setup.
-  const setupOwnsWorkingSlot =
-    !setupHandedOff &&
-    (input.worktreeSetup?.phase === "running" ||
-      (input.worktreeSetup?.phase === "done" && input.isWorking));
-  // A working row carries running background setup as a chip, so the card shows only without one.
-  const workingRowCarriesSetup =
-    nextRows.some((row) => row.kind === "working") ||
-    (input.isWorking && !workingRowSuppressed && activeTurnHeaderIndex === timelineEntries.length);
-  if (
-    input.worktreeSetup &&
-    (!setupHandedOff || input.worktreeSetup.phase !== "running" || !workingRowCarriesSetup)
-  ) {
+  const setupSummary =
+    input.worktreeSetup != null &&
+    worktreeSetupIsSummary(input.worktreeSetup, input.latestRun?.startedAt != null);
+  const setupOwnsWorkingSlot = !setupSummary && input.worktreeSetup?.phase === "running";
+  if (input.worktreeSetup) {
     const setupRow = {
       kind: "worktree-setup",
       id: WORKTREE_SETUP_ROW_ID,
       createdAt: input.worktreeSetup.startedAt,
       snapshot: input.worktreeSetup,
-      embedded: setupHandedOff || (input.worktreeSetup.phase === "done" && !input.isWorking),
+      embedded: setupSummary,
     } as const;
     const userRows = nextRows.flatMap((row, index) =>
       row.kind === "message" && row.message.role === "user"
@@ -3233,20 +3220,19 @@ export function nextWorktreeSetupRowPlacement(
 }
 
 /**
- * A running or done card leaves its "Setting up worktree…" label to the working
- * row, which exits with the card unless the background setup chip keeps it.
+ * A running card leaves its "Setting up worktree…" label to the working
+ * row, which exits with the card.
  */
 export function resolveWorktreeSetupLabel(
   rows: ReadonlyArray<MessagesTimelineRow>,
   preparing: boolean,
-  backgroundSetup: boolean,
 ): "shown" | "exiting" | null {
   if (preparing) return "shown";
   const row = rows.find((candidate) => candidate.kind === "worktree-setup");
   if (row?.kind !== "worktree-setup" || row.embedded) return null;
-  if (row.snapshot.phase !== "running" && row.snapshot.phase !== "done") return null;
+  if (row.snapshot.phase !== "running") return null;
   if (!row.exiting) return "shown";
-  return backgroundSetup ? null : "exiting";
+  return "exiting";
 }
 
 export function withExitingWorktreeSetupRow(

@@ -74,9 +74,6 @@ export function useWorktreeSetup(input: {
     readonly threadId: ThreadId;
     readonly ownerKey: string;
   } | null>(null);
-  // Last live snapshot from the setup stream. The server drops a finished
-  // snapshot after a grace period and emits null; holding it here bridges the
-  // gap until the settled activity arrives on the thread projection.
   const [held, setHeld] = useState<HeldWorktreeSetup | null>(null);
   const heldSnapshot = held?.snapshot ?? null;
   const started = startedSetup !== null && startedSetup.ownerKey === ownerKey;
@@ -162,7 +159,6 @@ export function useWorktreeSetup(input: {
     projectCheck ??
     resolveVisibleWorktreeSetup({
       live: liveSnapshot,
-      recorded: null,
       runs,
       userMessages,
     });

@@ -4994,7 +4994,12 @@ it("keeps the working header in place across worktree setup handoff", () => {
     supportsConversationRollback: false,
     worktreeSetup: asyncSnapshot,
   });
-  expect(asyncRows.map((row) => row.kind)).toEqual(["message", "working", "thinking"]);
+  expect(asyncRows.map((row) => row.kind)).toEqual([
+    "message",
+    "worktree-setup",
+    "working",
+    "thinking",
+  ]);
 
   const endedTurnRows = deriveMessagesTimelineRows({
     timelineEntries: [userEntry],
@@ -5046,7 +5051,12 @@ it("keeps the working header in place across worktree setup handoff", () => {
       stages: [stage("setup-script", "done"), stage("agent", "done")],
     },
   });
-  expect(settledRows.map((row) => row.kind)).toEqual(["message", "working", "worktree-setup"]);
+  expect(settledRows.map((row) => row.kind)).toEqual([
+    "message",
+    "worktree-setup",
+    "working",
+    "thinking",
+  ]);
 
   const finishedRows = deriveMessagesTimelineRows({
     timelineEntries: [userEntry],
@@ -5055,10 +5065,7 @@ it("keeps the working header in place across worktree setup handoff", () => {
     activeTurnStartedAt: "2026-01-01T00:00:00Z",
     turnDiffSummaries: [],
     supportsConversationRollback: false,
-    worktreeSetup: {
-      ...asyncSnapshot,
-      stages: [stage("setup-script", "done"), stage("agent", "done")],
-    },
+    worktreeSetup: null,
   });
   expect(finishedRows.map((row) => row.kind)).toEqual(["message", "working", "thinking"]);
 
@@ -5146,13 +5153,13 @@ it("keeps the working header in place across worktree setup handoff", () => {
     });
     return {
       rows: rows.map((row) => (row.kind === "message" ? row.message.id : row.kind)),
-      label: resolveWorktreeSetupLabel(rows, false, false),
+      label: resolveWorktreeSetupLabel(rows, false),
     };
   };
   const conversation = ["user-1", "assistant-1", "user-2"];
   expect(beforeTurnStarts("starting")).toEqual({
-    rows: [...conversation, "working", "worktree-setup"],
-    label: "shown",
+    rows: [...conversation, "worktree-setup", "working", "thinking"],
+    label: null,
   });
   expect(beforeTurnStarts("failed")).toEqual({
     rows: [...conversation, "worktree-setup"],
@@ -5172,7 +5179,7 @@ it("keeps the working header in place across worktree setup handoff", () => {
     withExitingWorktreeSetupRow(finishedRows, exitingPlacement).map((row) =>
       row.kind === "worktree-setup" ? `${row.kind}:${row.exiting}` : row.kind,
     ),
-  ).toEqual(["message", "working", "worktree-setup:true", "thinking"]);
+  ).toEqual(["message", "worktree-setup:true", "working", "thinking"]);
   const returnedPlacement = nextWorktreeSetupRowPlacement(exitingPlacement, settledRows);
   expect(withExitingWorktreeSetupRow(settledRows, returnedPlacement)).toBe(settledRows);
 
@@ -5200,7 +5207,7 @@ it("keeps the working header in place across worktree setup handoff", () => {
   expect(afterTurn.result.find((row) => row.kind === "worktree-setup")).toMatchObject({
     embedded: true,
   });
-  expect(resolveWorktreeSetupLabel(afterTurn.result, false, false)).toBeNull();
+  expect(resolveWorktreeSetupLabel(afterTurn.result, false)).toBeNull();
 });
 
 describe("failed turn transcript", () => {
