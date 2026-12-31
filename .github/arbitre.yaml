@@ -28,9 +28,6 @@ ignores:
   - rule: secrets-inherit
     uses: ./.github/workflows/release-desktop.yml
     reason: The called job's release environment secrets resolve empty unless the caller passes secrets, so signing never loads.
-  - rule: superfluous-actions
-    uses: softprops/action-gh-release
-    reason: A rerun updates the existing release and replaces its assets, which gh release create does not do.
   - rule: unpinned-images
     file: .github/workflows/publish-aur.yml
     reason: Arch is rolling and the job upgrades the whole image with pacman -Syu; a pinned digest would only age its keyring with nothing to bump it.

@@ -761,7 +761,7 @@ jobs:
       ]
     if: ${{ !failure() && !cancelled() && !inputs.verify_only && vars.MACOS_RELEASE_HOLD == '' && needs.preflight.result == 'success' && needs.quality.result == 'success' && needs.test.result == 'success' && needs.test_web.result == 'success' && needs.test_mobile.result == 'success' && needs.test_server.result == 'success' && needs.check_cli_publish.result == 'success' && (needs.release_notes.result == 'success' || needs.preflight.outputs.release_channel == 'preview') && needs.desktop_mac_arm64.result == 'success' && needs.desktop_mac_x64.result == 'success' && needs.desktop_linux_x64.result == 'success' && needs.desktop_linux_arm64.result == 'success' && needs.desktop_win_x64.result == 'success' && needs.desktop_win_arm64.result == 'success' }}
     runs-on: depot-ubuntu-24.04-8
-    timeout-minutes: 30
+    timeout-minutes: 45
     permissions:
       contents: write
     steps:
@@ -849,28 +849,6 @@ jobs:
           sed -i "s#url: supaterm-#url: ../$PREVIOUS_TAG/supaterm-#" "$MANIFEST"
           grep "url: \.\./v" "$MANIFEST"
 
-      # Updater manifests and blockmaps are what electron-updater consumes.
-      # They are only listed for channels an updater is meant to follow.
-      - id: release_files
-        name: Resolve release asset list
-        shell: bash
-        run: |
-          {
-            echo 'files<<EOF'
-            echo 'release-assets/*.dmg'
-            echo 'release-assets/*.zip'
-            echo 'release-assets/*.AppImage'
-            echo 'release-assets/*.deb'
-            echo 'release-assets/*.exe'
-            if [[ "${{ needs.preflight.outputs.release_channel }}" != "preview" ]]; then
-              echo 'release-assets/*.blockmap'
-              echo 'release-assets/*.yml'
-            fi
-            echo 'release-assets/*.tar.gz'
-            echo 'release-assets/SHA256SUMS'
-            echo 'EOF'
-          } >> "$GITHUB_OUTPUT"
-
       - name: Download release notes
         if: needs.preflight.outputs.release_channel != 'preview'
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
@@ -895,32 +873,84 @@ jobs:
           Built from `${{ needs.preflight.outputs.ref }}`.
           EOF
 
-      - name: Publish release
-        uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60 # v3.0.5
-        with:
-          tag_name: ${{ needs.preflight.outputs.tag }}
-          target_commitish: ${{ needs.preflight.outputs.ref }}
-          name: ${{ needs.preflight.outputs.release_name }}
-          body_path: release-notes.md
-          prerelease: ${{ needs.preflight.outputs.is_prerelease }}
-          draft: ${{ needs.preflight.outputs.is_prerelease }}
-          make_latest: ${{ needs.preflight.outputs.make_latest }}
-          files: ${{ steps.release_files.outputs.files }}
-          fail_on_unmatched_files: true
-          token: ${{ github.token }}
-
-      # The action keeps a stable release a draft until its assets finish uploading, but publishes a
-      # prerelease first. Desktop clients update connected servers from the CLI archives as soon as
-      # they see the release, so a prerelease also goes public only once every asset is attached.
+      # Desktop clients update connected servers from the CLI archives as soon as they see the
+      # release, so it goes public only once every asset is attached.
       # Previews stay drafts, because a draft has no git tag. releases.atom lists the 10 newest tags,
       # a day's `preview` tags can sort above its `nightly` ones, and older updaters find nightlies only there.
-      - name: Publish prerelease
-        if: needs.preflight.outputs.is_prerelease == 'true' && needs.preflight.outputs.release_channel != 'preview'
+      - name: Publish release
+        timeout-minutes: 30
+        shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           RELEASE_TAG: ${{ needs.preflight.outputs.tag }}
-        run: gh release edit "$RELEASE_TAG" --draft=false
+          RELEASE_REF: ${{ needs.preflight.outputs.ref }}
+          RELEASE_NAME: ${{ needs.preflight.outputs.release_name }}
+          RELEASE_CHANNEL: ${{ needs.preflight.outputs.release_channel }}
+          IS_PRERELEASE: ${{ needs.preflight.outputs.is_prerelease }}
+          MAKE_LATEST: ${{ needs.preflight.outputs.make_latest }}
+        run: |
+          set -euo pipefail
+          shopt -s failglob
+          files=(release-assets/*.{dmg,zip,AppImage,deb,exe,tar.gz} release-assets/SHA256SUMS)
+          if [[ "$RELEASE_CHANNEL" != "preview" ]]; then
+            files+=(release-assets/*.{blockmap,yml})
+          fi
+
+          retry() {
+            local attempt
+            for attempt in 1 2 3; do
+              "$@" && return
+              echo "::warning::Attempt $attempt of 3 failed: ${*:1:6}"
+              if (( attempt < 3 )); then sleep $((attempt * 15)); fi
+            done
+            return 1
+          }
+          create_draft() {
+            gh release view "$RELEASE_TAG" --json url > /dev/null 2>&1 ||
+              timeout 1m gh release create "$RELEASE_TAG" --draft --prerelease="$IS_PRERELEASE" \
+                --target "$RELEASE_REF" --title "$RELEASE_NAME" --notes-file release-notes.md
+          }
+
+          retry create_draft
+          retry timeout 8m gh release upload "$RELEASE_TAG" "${files[@]}" --clobber
+          if [[ "$RELEASE_CHANNEL" != "preview" ]]; then
+            retry timeout 1m gh release edit "$RELEASE_TAG" --draft=false --latest="$MAKE_LATEST"
+          fi
+
+      # A failed publish can leave a git tag as well as a draft, and a nightly tag without a public
+      # release hides older nightlies in releases.atom. Re-running the failed job recreates both.
+      - name: Remove the unpublished release
+        if: failure() || cancelled()
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RELEASE_TAG: ${{ needs.preflight.outputs.tag }}
+          RELEASE_CHANNEL: ${{ needs.preflight.outputs.release_channel }}
+        run: |
+          remove_draft() {
+            local ids id tag
+            ids=$(gh api "repos/$GH_REPO/releases?per_page=100" \
+              --jq '.[] | select(.draft and .tag_name == env.RELEASE_TAG) | .id') || return
+            for id in $ids; do
+              if [[ "$RELEASE_CHANNEL" == "nightly" ]]; then
+                tag=$(gh api "repos/$GH_REPO/git/matching-refs/tags/$RELEASE_TAG" \
+                  --jq '.[].ref | select(. == "refs/tags/" + env.RELEASE_TAG)') || return
+                if [[ -n "$tag" ]]; then
+                  gh api -X DELETE "repos/$GH_REPO/git/$tag" || return
+                fi
+              fi
+              gh api -X DELETE "repos/$GH_REPO/releases/$id" || return
+              echo "::error::$RELEASE_TAG was not published. Its draft was removed. Re-run failed jobs to publish the finished builds."
+            done
+          }
+          for attempt in 1 2 3; do
+            remove_draft && exit
+            sleep $((attempt * 10))
+          done
+          echo "::error::$RELEASE_TAG was not published and its draft could not be removed. Delete the draft by hand."
+          exit 1
 
   # A nightly install finds updates in releases.atom, which holds the 10 newest git tags of any
   # kind, so a burst of other tags hides every nightly. The `update-feed` release is the fixed URL
