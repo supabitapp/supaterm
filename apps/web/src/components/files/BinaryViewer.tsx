@@ -393,8 +393,8 @@ export default function BinaryViewer(props: {
           onKeyDown={selectRenderedContentOnSelectAll}
           className="scrollbar-gutter-both min-h-0 flex-1 overflow-auto outline-none"
         >
-          <Table scroll={false} aria-label={gt`Archive entries`}>
-            <TableHeader sticky>
+          <Table stickyHeader aria-label={gt`Archive entries`}>
+            <TableHeader>
               <TableRow>
                 <TableHead>
                   <T context="column header, file name">Name</T>

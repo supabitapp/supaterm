@@ -65,6 +65,7 @@
   "025dcc42eb22e58a": "Open threads at your last message",
   "026237597d7cf82d": "Waiting on a monitor",
   "02696cd6db3aca1f": "All connected environments",
+  "8bdd27c49a402225": "Not recently",
   "0271e6dad3cf4bac": "Choose an option in the preview browser",
   "027d07300132b7bb": "Close device preview",
   "027f403ccd41459f": "Open VSX search is unavailable right now.",
@@ -4236,6 +4237,9 @@
   "9853fc48123a72bc": ["Failed · ", ["label"]],
   "9857884318f5d36c": ["Runs ", ["run"]],
   "985e9f1dac7c604e": "Search projects",
+  "a3907d9f1f40a10b": "Sort projects",
+  "05973de0cacc9fb3": "Name",
+  "06cf9c2c4b25cf45": "Last active",
   "9865ef96a2e58157": [
     ["status", "select", { "completed": "Read thread configuration", "declined": "Declined to read thread configuration", "failed": "Failed to read thread configuration", "inProgress": "Reading thread configuration", "other": "Reading thread configuration", "stopped": "Stopped reading thread configuration" }]
   ],
@@ -4672,6 +4676,7 @@
   "a5da2235db62fa30": ["Argument ", ["number"]],
   "a5df4321e1820773": "Agents here can then launch, message and wait on threads there. It appears under Authorized clients in that machine's Sharing & access, where it can be revoked.",
   "a5e29a3587e3625c": [["project"], " · Archived"],
+  "9df9033e632e4ce2": ["Last active: ", ["time"]],
   "c4ada8b454345c84": "No matches found.",
   "a5f1381358ff85c4": "Low on memory",
   "a5f8407d3022c4c2": "Code",

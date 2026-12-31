@@ -28,7 +28,7 @@ import {
 import * as DateTime from "effect/DateTime";
 import * as Option from "effect/Option";
 import { RegistryContext } from "@effect/atom-react";
-import { useContext, useRef, useState, type ReactNode, type ComponentProps } from "react";
+import { useContext, useRef, useState, type ReactNode } from "react";
 import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
@@ -45,10 +45,9 @@ import { readEnvironmentScope, useEnvironmentScope } from "../../state/session";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { useRelativeTimeState } from "../../hooks/useRelativeTimeState";
 import { Button } from "../ui/button";
-import { ScrollArea } from "../ui/scroll-area";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "../ui/table";
 import { Toggle, ToggleGroup } from "../ui/toggle-group";
 import { toastManager } from "../ui/toast";
+import { DiagnosticsTable, TruncatedText } from "./DiagnosticsTable";
 import {
   formatCpuPercent,
   formatCpuTime,
@@ -476,7 +475,7 @@ function ProcessTreeName({
           label={process.command || process.name}
           variant="code"
         />
-        <span className="block tabular-nums text-muted-foreground @4xl/table:hidden">
+        <span className="block tabular-nums text-muted-foreground @5xl/table:hidden">
           {gt`PID ${{ pid: process.identity.pid }}`}
         </span>
       </div>
@@ -484,7 +483,7 @@ function ProcessTreeName({
   );
 }
 
-function IoRateCell({
+function IoRate({
   bytesPerSecond,
   totalBytes,
   semantics,
@@ -494,25 +493,20 @@ function IoRateCell({
   semantics: string;
 }) {
   return (
-    <TableCell numeric showFrom="3xl" tone={bytesPerSecond > 0 ? "default" : "muted"}>
-      <SharedTooltipTrigger render={<span>{formatRate(bytesPerSecond)}</span>} label={semantics} />
+    <>
+      <SharedTooltipTrigger
+        render={<span className={zeroClass(bytesPerSecond)}>{formatRate(bytesPerSecond)}</span>}
+        label={semantics}
+      />
       <span className="block text-muted-foreground">{formatBytes(totalBytes)}</span>
-    </TableCell>
+    </>
   );
 }
 
-function BytesCell({
-  bytes,
-  showFrom,
-}: {
-  bytes: number;
-  showFrom?: ComponentProps<typeof TableCell>["showFrom"];
-}) {
-  return (
-    <TableCell numeric showFrom={showFrom} tone={bytes > 0 ? "default" : "muted"}>
-      {formatBytes(bytes)}
-    </TableCell>
-  );
+const zeroClass = (value: number) => (value > 0 ? undefined : "text-muted-foreground");
+
+function Bytes({ bytes }: { bytes: number }) {
+  return <span className={zeroClass(bytes)}>{formatBytes(bytes)}</span>;
 }
 
 function canSignalProcess(process: ResourceTelemetryProcess): boolean {
@@ -535,7 +529,7 @@ function ProcessActions({
   onSignal: (process: ResourceTelemetryProcess, signal: ServerProcessSignal) => void;
 }) {
   if (!canSignalProcess(process)) {
-    return <span className="text-xs text-muted-foreground">-</span>;
+    return <span className="block text-right text-muted-foreground">-</span>;
   }
   const isSignaling = signalingKeys.has(processIdentityKey(process));
   return (
@@ -577,107 +571,99 @@ function ProcessTable({
 
   return (
     <div className="border-t border-border/60">
-      <ScrollArea
-        chainVerticalScroll
-        hideScrollbars
-        className="max-h-[min(68vh,48rem)] w-full max-w-full"
-      >
-        <Table
-          density="compact"
-          scroll={false}
-          aria-label={gt`Process tree`}
-          className="min-w-104 table-fixed"
-        >
-          <TableHeader sticky>
-            <TableRow>
-              <TableHead>
-                <T>Process</T>
-              </TableHead>
-              <TableHead showFrom="4xl" className="w-28">
-                <T>Category</T>
-              </TableHead>
-              <TableHead numeric className="w-18">
-                <T>CPU</T>
-              </TableHead>
-              <TableHead numeric showFrom="xl" className="w-20">
-                <T>CPU time</T>
-              </TableHead>
-              <TableHead numeric className="w-22">
-                <T>Memory</T>
-              </TableHead>
-              <TableHead numeric showFrom="3xl" className="w-24">
-                <T>Read/s</T>
-                <span className="block">
-                  <T context="bytes since the process started">Total</T>
-                </span>
-              </TableHead>
-              <TableHead numeric showFrom="3xl" className="w-24">
-                <T>Write/s</T>
-                <span className="block">
-                  <T context="bytes since the process started">Total</T>
-                </span>
-              </TableHead>
-              <TableHead numeric showFrom="4xl" className="w-20">
-                <T>PID</T>
-              </TableHead>
-              <TableHead numeric className="w-24">
-                <T>Kill</T>
-              </TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {visible.length === 0 ? (
-              <TableRow>
-                <TableCell colSpan={9} tone="muted" className="whitespace-normal">
-                  <T>Waiting for the native process monitor.</T>
-                </TableCell>
-              </TableRow>
-            ) : null}
-            {visible.map((process) => (
-              <TableRow key={processIdentityKey(process)}>
-                <TableCell>
-                  <ProcessTreeName
-                    process={process}
-                    collapsed={collapsed.has(processIdentityKey(process))}
-                    onToggle={toggle}
-                  />
-                </TableCell>
-                <TableCell showFrom="4xl" tone="muted">
-                  <span className="block truncate">
-                    {categoryLabel(process.category, messages)}
-                  </span>
-                </TableCell>
-                <TableCell numeric>{formatCpuPercent(process.cpuPercent)}%</TableCell>
-                <TableCell numeric showFrom="xl">
-                  {formatCpuTime(process.cpuTimeMs / 1_000, messages)}
-                </TableCell>
-                <TableCell numeric>{formatBytes(process.residentBytes)}</TableCell>
-                <IoRateCell
-                  bytesPerSecond={process.ioReadBytesPerSecond}
-                  totalBytes={process.ioReadBytes}
-                  semantics={ioSemanticsLabel(process.ioSemantics, messages)}
-                />
-                <IoRateCell
-                  bytesPerSecond={process.ioWriteBytesPerSecond}
-                  totalBytes={process.ioWriteBytes}
-                  semantics={ioSemanticsLabel(process.ioSemantics, messages)}
-                />
-                <TableCell numeric showFrom="4xl" tone="muted">
-                  {process.identity.pid}
-                </TableCell>
-                <TableCell numeric>
-                  <ProcessActions
-                    process={process}
-                    canMaintainEnvironment={canMaintainEnvironment}
-                    signalingKeys={signalingKeys}
-                    onSignal={onSignal}
-                  />
-                </TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
-      </ScrollArea>
+      <DiagnosticsTable
+        label={gt`Process tree`}
+        rows={visible}
+        rowKey={processIdentityKey}
+        empty={gt`Waiting for the native process monitor.`}
+        columns={[
+          {
+            title: gt`Process`,
+            renderCell: (process) => (
+              <ProcessTreeName
+                process={process}
+                collapsed={collapsed.has(processIdentityKey(process))}
+                onToggle={toggle}
+              />
+            ),
+          },
+          {
+            title: gt`Category`,
+            showFrom: "4xl",
+            tone: "muted",
+            className: "w-28",
+            renderCell: (process) => categoryLabel(process.category, messages),
+          },
+          {
+            title: gt`CPU`,
+            numeric: true,
+            className: "w-18",
+            renderCell: (process) => `${formatCpuPercent(process.cpuPercent)}%`,
+          },
+          {
+            title: gt`CPU time`,
+            numeric: true,
+            showFrom: "xl",
+            className: "w-20",
+            renderCell: (process) => formatCpuTime(process.cpuTimeMs / 1_000, messages),
+          },
+          {
+            title: gt`Memory`,
+            numeric: true,
+            showFrom: "md",
+            className: "w-22",
+            renderCell: (process) => formatBytes(process.residentBytes),
+          },
+          {
+            title: gt`Read/s`,
+            subtitle: gt({ context: "bytes since the process started" })`Total`,
+            numeric: true,
+            showFrom: "3xl",
+            className: "w-24",
+            renderCell: (process) => (
+              <IoRate
+                bytesPerSecond={process.ioReadBytesPerSecond}
+                totalBytes={process.ioReadBytes}
+                semantics={ioSemanticsLabel(process.ioSemantics, messages)}
+              />
+            ),
+          },
+          {
+            title: gt`Write/s`,
+            subtitle: gt({ context: "bytes since the process started" })`Total`,
+            numeric: true,
+            showFrom: "3xl",
+            className: "w-24",
+            renderCell: (process) => (
+              <IoRate
+                bytesPerSecond={process.ioWriteBytesPerSecond}
+                totalBytes={process.ioWriteBytes}
+                semantics={ioSemanticsLabel(process.ioSemantics, messages)}
+              />
+            ),
+          },
+          {
+            title: gt`PID`,
+            numeric: true,
+            showFrom: "5xl",
+            tone: "muted",
+            className: "w-20",
+            renderCell: (process) => process.identity.pid,
+          },
+          {
+            title: gt`Kill`,
+            className: "w-24 text-right",
+            renderCell: (process) => (
+              <ProcessActions
+                process={process}
+                canMaintainEnvironment={canMaintainEnvironment}
+                signalingKeys={signalingKeys}
+                onSignal={onSignal}
+              />
+            ),
+          },
+        ]}
+      />
     </div>
   );
 }
@@ -691,93 +677,80 @@ function HistoryProcessTable({
   const messages = useMessages();
   return (
     <div className="border-t border-border/60">
-      <ScrollArea
-        chainVerticalScroll
-        scrollFade
-        hideScrollbars
-        className="max-h-[28rem] w-full max-w-full"
-      >
-        <Table
-          density="compact"
-          scroll={false}
-          aria-label={gt`Process history`}
-          className="min-w-80 table-fixed"
-        >
-          <TableHeader sticky>
-            <TableRow>
-              <TableHead>
-                <T>Process</T>
-              </TableHead>
-              <TableHead showFrom="4xl" className="w-32">
-                <T>Category</T>
-              </TableHead>
-              <TableHead numeric showFrom="xl" className="w-20">
-                <T>CPU time</T>
-              </TableHead>
-              <TableHead numeric className="w-20">
-                <T>Peak CPU</T>
-              </TableHead>
-              <TableHead numeric className="w-26">
-                <T>Peak memory</T>
-              </TableHead>
-              <TableHead numeric showFrom="xl" className="w-20">
-                <T>Read</T>
-              </TableHead>
-              <TableHead numeric showFrom="xl" className="w-20">
-                <T>Write</T>
-              </TableHead>
-              <TableHead numeric showFrom="3xl" className="w-20">
-                <T>Samples</T>
-              </TableHead>
-              <TableHead numeric showFrom="4xl" className="w-20">
-                <T>PID</T>
-              </TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {processes !== null && processes.length === 0 ? (
-              <TableRow>
-                <TableCell colSpan={9} tone="muted" className="whitespace-normal">
-                  <T>No retained process samples in this window.</T>
-                </TableCell>
-              </TableRow>
-            ) : null}
-            {processes?.map((process) => (
-              <TableRow key={processIdentityKey(process)}>
-                <TableCell>
-                  <SharedTooltipTrigger
-                    render={
-                      <span dir="ltr" className="block truncate font-medium">
-                        {process.name || process.command}
-                      </span>
-                    }
-                    label={process.command || process.name}
-                    variant="code"
-                  />
-                </TableCell>
-                <TableCell showFrom="4xl" tone="muted">
-                  <span className="block truncate">
-                    {categoryLabel(process.category, messages)}
-                  </span>
-                </TableCell>
-                <TableCell numeric showFrom="xl">
-                  {formatCpuTime(process.cpuTimeMs / 1_000, messages)}
-                </TableCell>
-                <TableCell numeric>{formatCpuPercent(process.maxCpuPercent)}%</TableCell>
-                <TableCell numeric>{formatBytes(process.peakRssBytes)}</TableCell>
-                <BytesCell bytes={process.ioReadBytes} showFrom="xl" />
-                <BytesCell bytes={process.ioWriteBytes} showFrom="xl" />
-                <TableCell numeric showFrom="3xl" tone="muted">
-                  {process.sampleCount}
-                </TableCell>
-                <TableCell numeric showFrom="4xl" tone="muted">
-                  {process.identity.pid}
-                </TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
-      </ScrollArea>
+      <DiagnosticsTable
+        label={gt`Process history`}
+        rows={processes ?? []}
+        rowKey={processIdentityKey}
+        empty={processes === null ? null : gt`No retained process samples in this window.`}
+        columns={[
+          {
+            title: gt`Process`,
+            tone: "strong",
+            renderCell: (process) => (
+              <TruncatedText
+                text={process.name || process.command}
+                tooltip={process.command || process.name}
+              />
+            ),
+          },
+          {
+            title: gt`Category`,
+            showFrom: "4xl",
+            tone: "muted",
+            className: "w-28",
+            renderCell: (process) => categoryLabel(process.category, messages),
+          },
+          {
+            title: gt`CPU time`,
+            numeric: true,
+            showFrom: "xl",
+            className: "w-20",
+            renderCell: (process) => formatCpuTime(process.cpuTimeMs / 1_000, messages),
+          },
+          {
+            title: gt`Peak CPU`,
+            numeric: true,
+            className: "w-20",
+            renderCell: (process) => `${formatCpuPercent(process.maxCpuPercent)}%`,
+          },
+          {
+            title: gt`Peak memory`,
+            numeric: true,
+            className: "w-26",
+            renderCell: (process) => formatBytes(process.peakRssBytes),
+          },
+          {
+            title: gt({ context: "table column, bytes a process moved" })`Read`,
+            numeric: true,
+            showFrom: "xl",
+            className: "w-20",
+            renderCell: (process) => <Bytes bytes={process.ioReadBytes} />,
+          },
+          {
+            title: gt({ context: "table column, bytes a process moved" })`Write`,
+            numeric: true,
+            showFrom: "xl",
+            className: "w-20",
+            renderCell: (process) => <Bytes bytes={process.ioWriteBytes} />,
+          },
+          {
+            title: gt`Samples`,
+            numeric: true,
+            showFrom: "3xl",
+            tone: "muted",
+            className: "w-20",
+            renderCell: (process) => process.sampleCount,
+          },
+          {
+            title: gt`PID`,
+            numeric: true,
+            showFrom: "4xl",
+            tone: "muted",
+            className: "w-20",
+            renderCell: (process) => process.identity.pid,
+          },
+        ]}
+      />
     </div>
   );
 }
@@ -790,57 +763,53 @@ function AttributionTable({
   const gt = useGT();
   return (
     <div className="overflow-hidden rounded-b-xl border-t border-border/60">
-      <Table density="compact" aria-label={gt`Application I/O`} className="min-w-80 table-fixed">
-        <TableHeader>
-          <TableRow>
-            <TableHead className="w-[24%]">
-              <T>Component</T>
-            </TableHead>
-            <TableHead>
-              <T>Operation</T>
-            </TableHead>
-            <TableHead numeric className="w-24">
-              <T>Logical read</T>
-            </TableHead>
-            <TableHead numeric className="w-26">
-              <T>Logical write</T>
-            </TableHead>
-            <TableHead numeric showFrom="xl" className="w-20">
-              <T>Count</T>
-            </TableHead>
-            <TableHead numeric showFrom="xl" className="w-20">
-              <T>Time</T>
-            </TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {entries !== null && entries.length === 0 ? (
-            <TableRow>
-              <TableCell colSpan={6} tone="muted" className="whitespace-normal">
-                <T>No instrumented application I/O has been recorded yet.</T>
-              </TableCell>
-            </TableRow>
-          ) : null}
-          {entries?.map((entry) => (
-            <TableRow key={`${entry.component}:${entry.operation}`}>
-              <TableCell tone="strong">
-                <span className="block truncate">{entry.component}</span>
-              </TableCell>
-              <TableCell tone="muted">
-                <span className="block truncate">{entry.operation}</span>
-              </TableCell>
-              <BytesCell bytes={entry.logicalReadBytes} />
-              <BytesCell bytes={entry.logicalWriteBytes} />
-              <TableCell numeric showFrom="xl">
-                {entry.count}
-              </TableCell>
-              <TableCell numeric showFrom="xl" tone="muted">
-                {formatDurationSeconds(entry.durationMs / 1_000)}s
-              </TableCell>
-            </TableRow>
-          ))}
-        </TableBody>
-      </Table>
+      <DiagnosticsTable
+        label={gt`Application I/O`}
+        rows={entries ?? []}
+        rowKey={(entry) => `${entry.component}:${entry.operation}`}
+        empty={entries === null ? null : gt`No instrumented application I/O has been recorded yet.`}
+        columns={[
+          {
+            title: gt`Component`,
+            tone: "strong",
+            className: "@xl/table:w-[24%]",
+            renderCell: (entry) => <TruncatedText text={entry.component} />,
+          },
+          {
+            title: gt`Operation`,
+            tone: "muted",
+            renderCell: (entry) => <TruncatedText text={entry.operation} />,
+          },
+          {
+            title: gt`Logical read`,
+            numeric: true,
+            className: "w-24",
+            renderCell: (entry) => <Bytes bytes={entry.logicalReadBytes} />,
+          },
+          {
+            title: gt`Logical write`,
+            numeric: true,
+            showFrom: "md",
+            className: "w-26",
+            renderCell: (entry) => <Bytes bytes={entry.logicalWriteBytes} />,
+          },
+          {
+            title: gt`Count`,
+            numeric: true,
+            showFrom: "xl",
+            className: "w-20",
+            renderCell: (entry) => entry.count,
+          },
+          {
+            title: gt({ context: "table column, how long it took" })`Time`,
+            numeric: true,
+            showFrom: "xl",
+            tone: "muted",
+            className: "w-20",
+            renderCell: (entry) => `${formatDurationSeconds(entry.durationMs / 1_000)}s`,
+          },
+        ]}
+      />
     </div>
   );
 }

@@ -3,6 +3,8 @@ import { type ReactNode, useState } from "react";
 import { observeIntersection } from "~/lib/observeIntersection";
 
 const CHUNK_SIZE = 50;
+/** A two-line row, until a chunk is measured. */
+const ESTIMATED_ROW_PX = 49;
 
 /**
  * Table bodies for a long settings list. Each chunk of rows mounts only near the visible part of
@@ -10,11 +12,9 @@ const CHUNK_SIZE = 50;
  */
 export function LazyTableRows<T>({
   items,
-  estimatedRowHeight,
   renderRow,
 }: {
   readonly items: ReadonlyArray<T>;
-  readonly estimatedRowHeight: number;
   readonly renderRow: (item: T) => ReactNode;
 }) {
   return Array.from({ length: Math.ceil(items.length / CHUNK_SIZE) }, (_, index) => {
@@ -24,7 +24,6 @@ export function LazyTableRows<T>({
         key={index}
         rowCount={chunk.length}
         initiallyMounted={index === 0}
-        estimatedRowHeight={estimatedRowHeight}
         renderRows={() => chunk.map(renderRow)}
       />
     );
@@ -34,15 +33,13 @@ export function LazyTableRows<T>({
 function LazyTableChunk({
   rowCount,
   initiallyMounted,
-  estimatedRowHeight,
   renderRows,
 }: {
   readonly rowCount: number;
   readonly initiallyMounted: boolean;
-  readonly estimatedRowHeight: number;
   readonly renderRows: () => ReactNode;
 }) {
-  const [view, setView] = useState({ near: initiallyMounted, rowHeight: estimatedRowHeight });
+  const [view, setView] = useState({ near: initiallyMounted, rowHeight: ESTIMATED_ROW_PX });
   return (
     <tbody
       ref={(node) => {

@@ -71,6 +71,7 @@
   "025dcc42eb22e58a": "Ouvrir les fils à votre dernier message",
   "026237597d7cf82d": "En attente d’un moniteur",
   "02696cd6db3aca1f": "Tous les environnements connectés",
+  "8bdd27c49a402225": "Pas récemment",
   "0271e6dad3cf4bac": "Choisir une option dans le navigateur d’aperçu",
   "027d07300132b7bb": "Fermer l’aperçu de l’appareil",
   "027f403ccd41459f": "La recherche Open VSX est indisponible pour le moment.",
@@ -4485,6 +4486,9 @@
   "9853fc48123a72bc": ["Échec · ", ["label"]],
   "9857884318f5d36c": ["Exécute ", ["run"]],
   "985e9f1dac7c604e": "Rechercher des projets",
+  "a3907d9f1f40a10b": "Trier les projets",
+  "05973de0cacc9fb3": "Nom",
+  "06cf9c2c4b25cf45": "Dernière activité",
   "9865ef96a2e58157": [
     [
       "status",
@@ -4969,6 +4973,7 @@
   "a5da2235db62fa30": ["Argument ", ["number"]],
   "a5df4321e1820773": "Les agents d’ici pourront alors lancer des fils là-bas, leur envoyer des messages et les attendre. L’association apparaît sous Clients autorisés dans Partage et accès de cette machine, où elle peut être révoquée.",
   "a5e29a3587e3625c": [["project"], " · Archivé"],
+  "9df9033e632e4ce2": ["Dernière activité : ", ["time"]],
   "c4ada8b454345c84": "Aucun résultat trouvé.",
   "a5f1381358ff85c4": "Mémoire insuffisante",
   "a5f8407d3022c4c2": "Code",

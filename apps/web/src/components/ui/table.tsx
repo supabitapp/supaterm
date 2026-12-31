@@ -5,35 +5,38 @@ import { cn } from "~/lib/utils";
 
 /** Columns that hide while the table is narrower than this, instead of making it scroll sideways. */
 const SHOW_FROM = {
+  md: "hidden @md/table:table-cell",
   xl: "hidden @xl/table:table-cell",
   "3xl": "hidden @3xl/table:table-cell",
   "4xl": "hidden @4xl/table:table-cell",
+  "5xl": "hidden @5xl/table:table-cell",
 } as const;
 
 interface TableColumnProps {
-  readonly numeric?: boolean;
+  readonly numeric?: boolean | undefined;
   readonly showFrom?: keyof typeof SHOW_FROM | undefined;
 }
 
 function Table({
   className,
   density = "default",
-  scroll = true,
+  stickyHeader = false,
   ...props
 }: React.ComponentProps<"table"> & {
   /** `compact` is for monitoring tables, whose rows are read together. */
   density?: "default" | "compact";
-  /** False inside a scroller of its own, which a sticky header needs. */
-  scroll?: boolean;
+  /** For a table inside a scroller of its own, which then also scrolls it sideways. */
+  stickyHeader?: boolean;
 }) {
   return (
     <div
       data-slot="table-container"
-      className={cn("@container/table relative w-full", scroll && "overflow-x-auto")}
+      className={cn("@container/table relative w-full", !stickyHeader && "overflow-x-auto")}
     >
       <table
         data-slot="table"
         data-density={density}
+        data-sticky-header={stickyHeader || undefined}
         className={cn(
           "group/table w-full caption-bottom",
           density === "compact" ? "text-xs" : "text-[0.8125rem]/5",
@@ -45,19 +48,14 @@ function Table({
   );
 }
 
-function TableHeader({
-  className,
-  sticky = false,
-  ...props
-}: React.ComponentProps<"thead"> & { sticky?: boolean }) {
+function TableHeader({ className, ...props }: React.ComponentProps<"thead">) {
   return (
     <thead
       data-slot="table-header"
       className={cn(
         "[&_tr]:border-0 [&_tr]:hover:bg-transparent",
         // Rows scroll under a sticky header, so it paints the card's surface below its own tint.
-        sticky &&
-          "sticky top-0 z-10 bg-background bg-linear-to-b from-(--settings-surface,transparent) to-(--settings-surface,transparent)",
+        "group-data-sticky-header/table:sticky group-data-sticky-header/table:top-0 group-data-sticky-header/table:z-10 group-data-sticky-header/table:bg-background group-data-sticky-header/table:bg-linear-to-b group-data-sticky-header/table:from-(--settings-surface,transparent) group-data-sticky-header/table:to-(--settings-surface,transparent)",
         className,
       )}
       {...props}
@@ -166,7 +164,7 @@ function TableCell({
 }: React.ComponentProps<"td"> &
   TableColumnProps & {
     /** `strong` names the row; `muted` recedes behind the figures being compared. */
-    tone?: "default" | "strong" | "muted";
+    tone?: "default" | "strong" | "muted" | undefined;
   }) {
   return (
     <td
@@ -186,6 +184,7 @@ function TableCell({
 
 export {
   type SortDirection,
+  type TableColumnProps,
   SortableTableHead,
   Table,
   TableBody,

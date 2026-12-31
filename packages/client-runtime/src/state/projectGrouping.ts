@@ -519,6 +519,13 @@ export interface ProjectGroup<TProject extends EnvironmentProject = EnvironmentP
   readonly archived: boolean;
 }
 
+/** What finds a project besides its label, for `rankByName`: every checkout's own name and folder. */
+export function projectSearchDetails(
+  checkouts: ReadonlyArray<Pick<EnvironmentProject, "title" | "workspaceRoot">>,
+): string {
+  return checkouts.map((checkout) => `${checkout.title} ${checkout.workspaceRoot}`).join(" ");
+}
+
 /** The groups a project picker offers: archived groups left out, pinned ones first. */
 export function pickableProjectGroups<
   TGroup extends { readonly pinned: boolean; readonly archived: boolean },

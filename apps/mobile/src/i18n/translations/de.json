@@ -78,6 +78,7 @@
   "025dcc42eb22e58a": "Threads bei deiner letzten Nachricht öffnen",
   "026237597d7cf82d": "Wartet auf einen Monitor",
   "02696cd6db3aca1f": "Alle verbundenen Umgebungen",
+  "8bdd27c49a402225": "Länger her",
   "0271e6dad3cf4bac": "Option im Vorschaubrowser auswählen",
   "027d07300132b7bb": "Gerätevorschau schließen",
   "027f403ccd41459f": "Die Open-VSX-Suche ist gerade nicht verfügbar.",
@@ -4544,6 +4545,9 @@
   "9853fc48123a72bc": ["Fehlgeschlagen · ", ["label"]],
   "9857884318f5d36c": ["Führt ", ["run"], " aus"],
   "985e9f1dac7c604e": "Projekte durchsuchen",
+  "a3907d9f1f40a10b": "Projekte sortieren",
+  "05973de0cacc9fb3": "Name",
+  "06cf9c2c4b25cf45": "Zuletzt aktiv",
   "9865ef96a2e58157": [
     [
       "status",
@@ -5034,6 +5038,7 @@
   "a5da2235db62fa30": ["Argument ", ["number"]],
   "a5df4321e1820773": "Agenten hier können dort dann Threads starten, ihnen Nachrichten senden und auf sie warten. Sie erscheint unter „Autorisierte Clients“ in „Freigabe & Zugriff“ dieses Rechners und kann dort widerrufen werden.",
   "a5e29a3587e3625c": [["project"], " · Archiviert"],
+  "9df9033e632e4ce2": ["Zuletzt aktiv: ", ["time"]],
   "c4ada8b454345c84": "Keine Treffer gefunden.",
   "a5f1381358ff85c4": "Wenig Arbeitsspeicher",
   "a5f8407d3022c4c2": "Code",

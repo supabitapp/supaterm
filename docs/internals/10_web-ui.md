@@ -9,9 +9,10 @@ Put layout classes on the parent. Never restyle a primitive or imitate it with a
 treatments in the feature. Raw elements suit distinct behavior or geometry such as tabs, semantic
 rows, swatches, resize handles and editor surfaces.
 
-Build tables from [`ui/table`](../../apps/web/src/components/ui/table.tsx), which owns their look. Use
-`density="compact"` for monitoring tables. Give a column that matters less `showFrom`, on its header
-and its cells, so a narrow table hides it instead of cutting it off. Chat Markdown tables and
+Build tables from [`ui/table`](../../apps/web/src/components/ui/table.tsx), which owns their look. Give
+a column that matters less `showFrom`, on its header and its cells, so a narrow table hides it
+instead of cutting it off. Diagnostics tables declare each column once through
+[`DiagnosticsTable`](../../apps/web/src/components/settings/DiagnosticsTable.tsx). Chat Markdown tables and
 spreadsheet-like file previews keep their own markup.
 
 Icons come from `@supaterm/icons` ([`packages/icons`](../../packages/icons)), the catalog

@@ -4,6 +4,7 @@ import {
   findSameRepositoryFolderProject,
   isPickableProjectMember,
   isRepositoryRootProject,
+  projectSearchDetails,
 } from "@supaterm/client-runtime/state/project-grouping";
 import type { EnvironmentProject } from "@supaterm/client-runtime/state/shell";
 import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
@@ -81,8 +82,7 @@ export function filterProjectScopes(
     scopes,
     searchText,
     (scope) => scope.title,
-    (scope) =>
-      scope.projects.map((project) => `${project.title} ${project.workspaceRoot}`).join(" "),
+    (scope) => projectSearchDetails(scope.projects),
   );
 }
 

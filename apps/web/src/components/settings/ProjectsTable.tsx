@@ -1,4 +1,5 @@
 import { useAtomValue } from "@effect/atom-react";
+import { projectSearchDetails } from "@supaterm/client-runtime/state/project-grouping";
 import { lastActiveTime, sortByLastActive } from "@supaterm/client-runtime/state/thread-sort";
 import { AuthOrchestrationOperateScope } from "@supaterm/contracts/auth";
 import { ChevronRightIcon, Trash2Icon } from "@supaterm/icons";
@@ -40,8 +41,6 @@ import {
   settingsScopeProjectMachines,
 } from "./settingsScopeAxis";
 
-const ESTIMATED_PROJECT_ROW_PX = 49;
-
 type ProjectSort = {
   readonly column: "name" | "lastActive";
   readonly direction: SortDirection;
@@ -58,7 +57,7 @@ function useProjectRows() {
     search.machine === undefined || member.environmentId === search.machine;
   return projectScopeMenuGroups(groups, search).map((group) => ({
     group,
-    members: group.memberProjects.filter(inScope),
+    scopedGroup: scopeProjectSettingsGroup(group, group.memberProjects.filter(inScope)),
     environments: settingsScopeProjectMachines(group, environments).join(", "),
     lastActive: lastActiveTime(lastActiveTimes, group.memberProjectRefs.filter(inScope)),
   }));
@@ -88,7 +87,7 @@ export function ProjectsTable() {
     sorted,
     query,
     (row) => row.group.displayName,
-    (row) => `${row.environments} ${row.group.workspaceRoot}`,
+    (row) => `${row.environments} ${projectSearchDetails(row.scopedGroup.memberProjects)}`,
   );
   const directionOf = (column: ProjectSort["column"]) =>
     sort.column === column ? sort.direction : null;
@@ -136,13 +135,14 @@ export function ProjectsTable() {
             </TableHeader>
             <LazyTableRows
               items={visible}
-              estimatedRowHeight={ESTIMATED_PROJECT_ROW_PX}
               renderRow={(row) => (
                 <ProjectRow
                   key={row.group.projectKey}
                   row={row}
                   showEnvironment={showEnvironment}
-                  canRemove={row.members.every((member) => editableIds.has(member.environmentId))}
+                  canRemove={row.scopedGroup.memberProjects.every((member) =>
+                    editableIds.has(member.environmentId),
+                  )}
                 />
               )}
             />
@@ -159,7 +159,7 @@ export function ProjectsTable() {
 }
 
 function ProjectRow({
-  row: { group, members, environments, lastActive },
+  row: { group, scopedGroup, environments, lastActive },
   showEnvironment,
   canRemove,
 }: {
@@ -171,7 +171,7 @@ function ProjectRow({
   const { search, selectScope } = useSettingsScope();
   const removeProjectMembers = useRemoveProjectMembers();
   const open = () => selectScope(selectProjectAxis(search, group.projectKey));
-  const scopedGroup = scopeProjectSettingsGroup(group, members);
+  const members = scopedGroup.memberProjects;
   return (
     <TableRow
       className="group/row cursor-pointer"
@@ -182,7 +182,7 @@ function ProjectRow({
     >
       <TableCell>
         <span className="flex min-w-0 items-center gap-3">
-          <ProjectFavicon project={group} className="size-5 shrink-0" defer />
+          <ProjectFavicon project={scopedGroup} className="size-5 shrink-0" defer />
           <span className="flex min-w-0 flex-1 flex-col">
             <span className="flex min-w-0 items-center gap-2">
               <button
@@ -206,7 +206,7 @@ function ProjectRow({
               </span>
             ) : null}
             <span className="flex min-w-0 text-xs text-muted-foreground">
-              <MiddleTruncate dir="ltr" value={group.workspaceRoot} />
+              <MiddleTruncate dir="ltr" value={scopedGroup.workspaceRoot} />
             </span>
           </span>
         </span>

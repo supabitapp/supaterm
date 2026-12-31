@@ -36,6 +36,7 @@ import {
   pickableProjectGroups,
   resolveProjectDisplayTitle,
   selectProjectGroupingSettings,
+  projectSearchDetails,
 } from "@supaterm/client-runtime/state/project-grouping";
 import { buildSidebarProjectPickerEntries } from "~/sidebarProjectGrouping";
 import { useProjects } from "~/state/entities";
@@ -260,11 +261,7 @@ export function DraftProjectPicker({
     pickerItems,
     pickerQuery,
     (item) => item.label,
-    (item) =>
-      projectEntryByKey
-        .get(item.value)
-        ?.group.memberProjects.map((project) => project.workspaceRoot)
-        .join(" ") ?? "",
+    (item) => projectSearchDetails(projectEntryByKey.get(item.value)?.group.memberProjects ?? []),
   );
   const pickerItemByValue = new Map(pickerItems.map((item) => [item.value, item] as const));
   const pickerValues = pickerItems.map((item) => item.value);

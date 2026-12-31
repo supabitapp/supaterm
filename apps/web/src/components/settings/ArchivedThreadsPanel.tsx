@@ -66,8 +66,6 @@ function toastFailure(title: string, failure: AsyncResult.Failure<unknown, unkno
   );
 }
 
-const ESTIMATED_ARCHIVED_ROW_PX = 49;
-
 export function ArchivedThreadsPanel() {
   const searchableSetting = useSearchableSetting();
   const gt = useGT();
@@ -371,7 +369,7 @@ export function ArchivedThreadsPanel() {
             {row.title}
           </SharedTooltipTrigger>
           {showProject || hasMultipleEnvironments ? (
-            <span className="block truncate text-xs text-muted-foreground @3xl/archive:hidden">
+            <span className="block truncate text-xs text-muted-foreground @3xl/table:hidden">
               {showProject ? (
                 <bdi dir={textDirection(row.projectTitle)}>{row.projectTitle}</bdi>
               ) : null}
@@ -383,7 +381,7 @@ export function ArchivedThreadsPanel() {
           ) : null}
         </TableCell>
         {showProject ? (
-          <TableCell className="hidden @3xl/archive:table-cell">
+          <TableCell showFrom="3xl">
             <span className="flex min-w-0 items-center gap-1.5 text-muted-foreground">
               <ProjectFavicon project={row.project} />
               <span className="truncate" dir={textDirection(row.projectTitle)}>
@@ -393,7 +391,7 @@ export function ArchivedThreadsPanel() {
           </TableCell>
         ) : null}
         {hasMultipleEnvironments ? (
-          <TableCell className="hidden @3xl/archive:table-cell">
+          <TableCell showFrom="3xl">
             <span
               className="block truncate text-muted-foreground"
               dir={textDirection(row.environmentLabel)}
@@ -407,7 +405,7 @@ export function ArchivedThreadsPanel() {
             <RelativeTime timestamp={row.archivedAt} />
           </span>
         </TableCell>
-        <TableCell numeric className="hidden @xl/archive:table-cell">
+        <TableCell numeric showFrom="xl">
           <RelativeTime timestamp={row.createdAt} />
         </TableCell>
         <TableCell>
@@ -552,19 +550,19 @@ export function ArchivedThreadsPanel() {
                   <T context="table column">Thread</T>
                 </TableHead>
                 {showProject ? (
-                  <TableHead className="hidden w-40 @3xl/archive:table-cell">
+                  <TableHead showFrom="3xl" className="w-40">
                     <T context="table column">Project</T>
                   </TableHead>
                 ) : null}
                 {hasMultipleEnvironments ? (
-                  <TableHead className="hidden w-36 @3xl/archive:table-cell">
+                  <TableHead showFrom="3xl" className="w-36">
                     <T context="table column">Environment</T>
                   </TableHead>
                 ) : null}
                 <TableHead numeric className="w-24 @max-sm/archive:w-20">
                   <T context="table column, when the thread was archived">Archived</T>
                 </TableHead>
-                <TableHead numeric className="hidden w-24 @xl/archive:table-cell">
+                <TableHead numeric showFrom="xl" className="w-24">
                   <T context="table column, when the thread was created">Created</T>
                 </TableHead>
                 <TableHead className="w-px @sm/archive:w-20 @sm/archive:pointer-coarse:w-24">
@@ -574,11 +572,7 @@ export function ArchivedThreadsPanel() {
                 </TableHead>
               </TableRow>
             </TableHeader>
-            <LazyTableRows
-              items={visibleRows}
-              estimatedRowHeight={ESTIMATED_ARCHIVED_ROW_PX}
-              renderRow={renderRow}
-            />
+            <LazyTableRows items={visibleRows} renderRow={renderRow} />
           </Table>
           {visibleRows.length === 0 ? (
             <p className="px-4 py-8 text-center text-xs text-muted-foreground wrap-anywhere">

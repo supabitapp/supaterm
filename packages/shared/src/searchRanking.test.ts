@@ -92,11 +92,12 @@ describe("rankByName", () => {
     expect(rankByName(["Release", "Straße"], "strasse", (name) => name)).toEqual(["Straße"]);
   });
 
-  it("finds items by their details after every name match", () => {
+  it("ranks details between direct and scattered name matches", () => {
     const projects = [
       { name: "website", details: "mini /code/acme/website" },
       { name: "website", details: "laptop /code/acme/website" },
       { name: "acme/tools", details: "/code/acme/tools" },
+      { name: "admin-ui", details: "laptop /code/work/admin-ui" },
     ];
     const search = (query: string) =>
       rankByName(
@@ -106,6 +107,7 @@ describe("rankByName", () => {
         (project) => project.details,
       );
     expect(search("acme")).toEqual([projects[2], projects[0], projects[1]]);
+    expect(search("mini")).toEqual([projects[0], projects[3]]);
     expect(search("website laptop")).toEqual([projects[1]]);
     expect(search("missing")).toEqual([]);
   });

@@ -450,8 +450,13 @@ function PeriodTable({
   );
   const showProviders = providers.length > 1;
   return (
-    <div className="overflow-hidden rounded-xl bg-foreground/4">
-      <Table aria-label={gt`Usage breakdown by time`}>
+    <div
+      className="overflow-x-auto rounded-xl bg-foreground/4 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+      role="region"
+      aria-label={gt`Usage breakdown by time`}
+      tabIndex={0}
+    >
+      <Table stickyHeader>
         <colgroup>
           <col className="w-2/5" />
         </colgroup>

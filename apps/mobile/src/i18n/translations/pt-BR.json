@@ -67,6 +67,7 @@
   "025dcc42eb22e58a": "Abrir conversas na sua última mensagem",
   "026237597d7cf82d": "Aguardando um monitor",
   "02696cd6db3aca1f": "Todos os ambientes conectados",
+  "8bdd27c49a402225": "Não recentemente",
   "0271e6dad3cf4bac": "Escolher uma opção no navegador de pré-visualização",
   "027d07300132b7bb": "Fechar pré-visualização do dispositivo",
   "027f403ccd41459f": "A pesquisa do Open VSX não está disponível no momento.",
@@ -4443,6 +4444,9 @@
   "9853fc48123a72bc": ["Falha · ", ["label"]],
   "9857884318f5d36c": ["Executa ", ["run"]],
   "985e9f1dac7c604e": "Pesquisar projetos",
+  "a3907d9f1f40a10b": "Ordenar projetos",
+  "05973de0cacc9fb3": "Nome",
+  "06cf9c2c4b25cf45": "Última atividade",
   "9865ef96a2e58157": [
     [
       "status",
@@ -4927,6 +4931,7 @@
   "a5da2235db62fa30": ["Argumento ", ["number"]],
   "a5df4321e1820773": "Os agentes daqui poderão então iniciar threads lá, enviar mensagens e aguardá-las. Ele aparece em Clientes autorizados em Compartilhamento e acesso daquela máquina, onde pode ser revogado.",
   "a5e29a3587e3625c": [["project"], " · Arquivado"],
+  "9df9033e632e4ce2": ["Última atividade: ", ["time"]],
   "c4ada8b454345c84": "Nenhum resultado encontrado.",
   "a5f1381358ff85c4": "Pouca memória",
   "a5f8407d3022c4c2": "Código",

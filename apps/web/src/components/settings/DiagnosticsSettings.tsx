@@ -27,7 +27,7 @@ import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
 } from "@supaterm/client-runtime/state/runtime";
-import { useRef, useState, type ComponentProps, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import * as DateTime from "effect/DateTime";
 import * as Option from "effect/Option";
 
@@ -40,8 +40,6 @@ import { useCopyToClipboard } from "../../hooks/useCopyToClipboard";
 import { Badge } from "../ui/badge";
 import { Button } from "../ui/button";
 import { MiddleTruncate } from "../ui/middle-truncate";
-import { ScrollArea } from "../ui/scroll-area";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "../ui/table";
 import { Toggle, ToggleGroup } from "../ui/toggle-group";
 import { toastManager } from "../ui/toast";
 import {
@@ -49,6 +47,7 @@ import {
   formatProcessName,
   formatShortProcessName,
 } from "./DiagnosticsSettings.logic";
+import { DiagnosticsTable, TruncatedText } from "./DiagnosticsTable";
 import { ExpandableText } from "./ExpandableText";
 import { StatBlock } from "./StatBlock";
 import { ResourceTelemetryDiagnostics } from "./ResourceTelemetryDiagnostics";
@@ -75,37 +74,6 @@ function RelativeTimeNoWrap(props: { value: DateTime.Utc }) {
 
 function StatsGrid({ children }: { children: ReactNode }) {
   return <div className="grid grid-cols-2 @min-[36rem]/diagnostics:grid-cols-4">{children}</div>;
-}
-
-function EmptyRows({ label }: { label: string }) {
-  return <div className="px-4 py-4 text-xs text-muted-foreground sm:px-5">{label}</div>;
-}
-
-function DiagnosticsTable({
-  label,
-  columns,
-  children,
-}: {
-  label: string;
-  columns: ReadonlyArray<ComponentProps<typeof TableHead> & { readonly title: string }>;
-  children: ReactNode;
-}) {
-  return (
-    <div className="overflow-hidden rounded-[inherit]">
-      <Table density="compact" aria-label={label} className="min-w-80 table-fixed">
-        <TableHeader>
-          <TableRow>
-            {columns.map(({ title, ...column }) => (
-              <TableHead key={title} {...column}>
-                {title}
-              </TableHead>
-            ))}
-          </TableRow>
-        </TableHeader>
-        <TableBody>{children}</TableBody>
-      </Table>
-    </div>
-  );
 }
 
 function TraceIdCell({ traceId }: { traceId: string }) {
@@ -231,7 +199,7 @@ function ProcessDiagnosticsTable({
   canMaintainEnvironment: boolean;
   signalingPid: number | null;
   onSignal: (process: ServerProcessDiagnosticsEntry, signal: ServerProcessSignal) => void;
-  emptyLabel?: string;
+  emptyLabel: string;
 }) {
   const gt = useGT();
   const m = useMessages();
@@ -252,98 +220,71 @@ function ProcessDiagnosticsTable({
 
   return (
     <div className="overflow-hidden rounded-b-xl border-t border-border/60">
-      <ScrollArea
-        radius="none"
-        chainVerticalScroll
-        hideScrollbars
-        className="max-h-[min(64vh,44rem)] w-full max-w-full"
-      >
-        <Table
-          density="compact"
-          scroll={false}
-          aria-label={gt`Live processes`}
-          className="min-w-104 table-fixed"
-        >
-          <TableHeader sticky>
-            <TableRow>
-              <TableHead className="@3xl/table:w-[26%]">
-                <T>Name</T>
-              </TableHead>
-              <TableHead numeric className="w-18">
-                <T>CPU</T>
-              </TableHead>
-              <TableHead numeric className="w-22">
-                <T>Memory</T>
-              </TableHead>
-              <TableHead showFrom="3xl">
-                <T>Command</T>
-              </TableHead>
-              <TableHead numeric showFrom="xl" className="w-20">
-                <T>PID</T>
-              </TableHead>
-              <TableHead showFrom="3xl" className="w-28">
-                <T>Type</T>
-              </TableHead>
-              <TableHead numeric className="w-24">
-                <T>Kill</T>
-              </TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {visibleProcesses.length === 0 ? (
-              <TableRow>
-                <TableCell colSpan={7} tone="muted" className="whitespace-normal">
-                  {emptyLabel ?? gt`No live descendant processes found.`}
-                </TableCell>
-              </TableRow>
-            ) : null}
-            {visibleProcesses.map((process) => (
-              <TableRow key={`${process.pid}:${process.startTimeMs}`}>
-                <TableCell>
-                  <ProcessNameCell
-                    process={process}
-                    isExpanded={!collapsedPids.has(process.pid)}
-                    onToggle={toggleProcess}
-                  />
-                </TableCell>
-                <TableCell numeric>{formatCpuPercent(process.cpuPercent)}%</TableCell>
-                <TableCell numeric>{formatBytes(process.rssBytes)}</TableCell>
-                <TableCell showFrom="3xl">
-                  <CommandText command={process.command} />
-                </TableCell>
-                <TableCell numeric showFrom="xl" tone="muted">
-                  {process.pid}
-                </TableCell>
-                <TableCell showFrom="3xl" tone="muted">
-                  <span className="block truncate">{formatProcessType(process, m)}</span>
-                </TableCell>
-                <TableCell>
-                  <ProcessSignalActions
-                    pid={process.pid}
-                    disabled={!canMaintainEnvironment || signalingPid === process.pid}
-                    onSignal={(signal) => onSignal(process, signal)}
-                  />
-                </TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
-      </ScrollArea>
+      <DiagnosticsTable
+        label={gt`Live processes`}
+        rows={visibleProcesses}
+        rowKey={(process) => `${process.pid}:${process.startTimeMs}`}
+        empty={emptyLabel}
+        columns={[
+          {
+            title: gt`Name`,
+            className: "@3xl/table:w-[26%]",
+            renderCell: (process) => (
+              <ProcessNameCell
+                process={process}
+                isExpanded={!collapsedPids.has(process.pid)}
+                onToggle={toggleProcess}
+              />
+            ),
+          },
+          {
+            title: gt`CPU`,
+            numeric: true,
+            className: "w-18",
+            renderCell: (process) => `${formatCpuPercent(process.cpuPercent)}%`,
+          },
+          {
+            title: gt`Memory`,
+            numeric: true,
+            showFrom: "md",
+            className: "w-22",
+            renderCell: (process) => formatBytes(process.rssBytes),
+          },
+          {
+            title: gt`Command`,
+            showFrom: "3xl",
+            tone: "muted",
+            renderCell: (process) => <TruncatedText text={process.command} />,
+          },
+          {
+            title: gt`PID`,
+            numeric: true,
+            showFrom: "xl",
+            tone: "muted",
+            className: "w-20",
+            renderCell: (process) => process.pid,
+          },
+          {
+            title: gt`Type`,
+            showFrom: "3xl",
+            tone: "muted",
+            className: "w-28",
+            renderCell: (process) => formatProcessType(process, m),
+          },
+          {
+            title: gt`Kill`,
+            className: "w-24 text-right",
+            renderCell: (process) => (
+              <ProcessSignalActions
+                pid={process.pid}
+                disabled={!canMaintainEnvironment || signalingPid === process.pid}
+                onSignal={(signal) => onSignal(process, signal)}
+              />
+            ),
+          },
+        ]}
+      />
     </div>
-  );
-}
-
-function CommandText({ command }: { command: string }) {
-  return (
-    <SharedTooltipTrigger
-      render={
-        <span dir="ltr" className="block truncate text-muted-foreground">
-          {command}
-        </span>
-      }
-      label={command}
-      variant="code"
-    />
   );
 }
 
@@ -484,89 +425,76 @@ function ProcessResourceHistoryTable({
   }, null);
 
   return (
-    <div className="border-t border-border/60">
-      <ScrollArea
-        chainVerticalScroll
-        scrollFade
-        hideScrollbars
-        className="max-h-[min(64vh,44rem)] w-full max-w-full"
-      >
-        <Table
-          density="compact"
-          scroll={false}
-          aria-label={gt`Process resource history`}
-          className="min-w-80 table-fixed"
-        >
-          <TableHeader sticky>
-            <TableRow>
-              <TableHead className="@4xl/table:w-[26%]">
-                <T>Process</T>
-              </TableHead>
-              <TableHead numeric showFrom="xl" className="w-20">
-                <T>CPU time</T>
-              </TableHead>
-              <TableHead numeric showFrom="xl" className="w-18">
-                <T>Current</T>
-              </TableHead>
-              <TableHead numeric showFrom="xl" className="w-18">
-                <T>Average</T>
-              </TableHead>
-              <TableHead numeric className="w-18">
-                <T>Peak</T>
-              </TableHead>
-              <TableHead numeric className="w-26">
-                <T>Max memory</T>
-              </TableHead>
-              <TableHead showFrom="4xl">
-                <T>Command</T>
-              </TableHead>
-              <TableHead numeric showFrom="4xl" className="w-20">
-                <T>PID</T>
-              </TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {processes.length === 0 ? (
-              <TableRow>
-                <TableCell colSpan={8} tone="muted" className="whitespace-normal">
-                  {emptyLabel}
-                </TableCell>
-              </TableRow>
-            ) : null}
-            {processes.map((process) => (
-              <TableRow key={process.processKey}>
-                <TableCell>
-                  <ResourceHistoryProcessNameCell
-                    process={process}
-                    visualDepth={
-                      process.isServerRoot || shallowestChildDepth === null
-                        ? 0
-                        : Math.max(1, process.depth - shallowestChildDepth + 1)
-                    }
-                  />
-                </TableCell>
-                <TableCell numeric showFrom="xl">
-                  {formatCpuTime(process.cpuSecondsApprox, m)}
-                </TableCell>
-                <TableCell numeric showFrom="xl">
-                  {formatCpuPercent(process.currentCpuPercent)}%
-                </TableCell>
-                <TableCell numeric showFrom="xl">
-                  {formatCpuPercent(process.avgCpuPercent)}%
-                </TableCell>
-                <TableCell numeric>{formatCpuPercent(process.maxCpuPercent)}%</TableCell>
-                <TableCell numeric>{formatBytes(process.maxRssBytes)}</TableCell>
-                <TableCell showFrom="4xl">
-                  <CommandText command={process.command} />
-                </TableCell>
-                <TableCell numeric showFrom="4xl" tone="muted">
-                  {process.pid}
-                </TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
-      </ScrollArea>
+    <div className="overflow-hidden rounded-b-xl border-t border-border/60">
+      <DiagnosticsTable
+        label={gt`Process resource history`}
+        rows={processes}
+        rowKey={(process) => process.processKey}
+        empty={emptyLabel}
+        columns={[
+          {
+            title: gt`Process`,
+            className: "@4xl/table:w-[26%]",
+            renderCell: (process) => (
+              <ResourceHistoryProcessNameCell
+                process={process}
+                visualDepth={
+                  process.isServerRoot || shallowestChildDepth === null
+                    ? 0
+                    : Math.max(1, process.depth - shallowestChildDepth + 1)
+                }
+              />
+            ),
+          },
+          {
+            title: gt`CPU time`,
+            numeric: true,
+            showFrom: "xl",
+            className: "w-20",
+            renderCell: (process) => formatCpuTime(process.cpuSecondsApprox, m),
+          },
+          {
+            title: gt`Current`,
+            numeric: true,
+            showFrom: "xl",
+            className: "w-18",
+            renderCell: (process) => `${formatCpuPercent(process.currentCpuPercent)}%`,
+          },
+          {
+            title: gt`Average`,
+            numeric: true,
+            showFrom: "xl",
+            className: "w-18",
+            renderCell: (process) => `${formatCpuPercent(process.avgCpuPercent)}%`,
+          },
+          {
+            title: gt`Peak`,
+            numeric: true,
+            className: "w-18",
+            renderCell: (process) => `${formatCpuPercent(process.maxCpuPercent)}%`,
+          },
+          {
+            title: gt`Max memory`,
+            numeric: true,
+            className: "w-26",
+            renderCell: (process) => formatBytes(process.maxRssBytes),
+          },
+          {
+            title: gt`Command`,
+            showFrom: "4xl",
+            tone: "muted",
+            renderCell: (process) => <TruncatedText text={process.command} />,
+          },
+          {
+            title: gt`PID`,
+            numeric: true,
+            showFrom: "4xl",
+            tone: "muted",
+            className: "w-20",
+            renderCell: (process) => process.pid,
+          },
+        ]}
+      />
     </div>
   );
 }
@@ -1070,184 +998,209 @@ function DiagnosticsSettingsBody() {
       </SettingsSection>
 
       <SettingsSection title={gt`Latest failures`}>
-        {data && data.latestFailures.length > 0 ? (
-          <DiagnosticsTable
-            label={gt`Latest failures`}
-            columns={[
-              { title: gt`Span`, className: "w-1/3" },
-              { title: gt`Cause` },
-              { title: gt`Duration`, numeric: true, showFrom: "xl", className: "w-20" },
-              { title: gt`Ended`, numeric: true, className: "w-22" },
-            ]}
-          >
-            {data.latestFailures.map((failure) => (
-              <TableRow key={`${failure.traceId}:${failure.spanId}`}>
-                <TableCell tone="strong" className="align-top whitespace-normal wrap-anywhere">
-                  {failure.name}
-                </TableCell>
-                <TableCell tone="muted" className="align-top whitespace-normal">
-                  <ExpandableText text={failure.cause} />
-                </TableCell>
-                <TableCell numeric showFrom="xl" className="align-top">
-                  {formatDiagnosticsDuration(failure.durationMs)}
-                </TableCell>
-                <TableCell numeric className="align-top">
-                  <RelativeTimeNoWrap value={failure.endedAt} />
-                </TableCell>
-              </TableRow>
-            ))}
-          </DiagnosticsTable>
-        ) : (
-          <EmptyRows
-            label={isInitialLoading ? gt`Loading failures...` : gt`No failed spans found.`}
-          />
-        )}
+        <DiagnosticsTable
+          label={gt`Latest failures`}
+          align="top"
+          rows={data?.latestFailures ?? []}
+          rowKey={(row) => `${row.traceId}:${row.spanId}`}
+          empty={isInitialLoading ? gt`Loading failures...` : gt`No failed spans found.`}
+          columns={[
+            {
+              title: gt`Span`,
+              tone: "strong",
+              className: "w-1/3",
+              wrap: true,
+              renderCell: (row) => row.name,
+            },
+            {
+              title: gt`Cause`,
+              tone: "muted",
+              wrap: true,
+              renderCell: (row) => <ExpandableText text={row.cause} />,
+            },
+            {
+              title: gt`Duration`,
+              numeric: true,
+              showFrom: "xl",
+              className: "w-20",
+              renderCell: (row) => formatDiagnosticsDuration(row.durationMs),
+            },
+            {
+              title: gt`Ended`,
+              numeric: true,
+              className: "w-22",
+              renderCell: (row) => <RelativeTimeNoWrap value={row.endedAt} />,
+            },
+          ]}
+        />
       </SettingsSection>
 
       <SettingsSection title={gt`Most common failures`}>
-        {data && data.commonFailures.length > 0 ? (
-          <DiagnosticsTable
-            label={gt`Most common failures`}
-            columns={[
-              { title: gt`Span`, className: "w-1/3" },
-              { title: gt`Cause` },
-              { title: gt`Count`, numeric: true, className: "w-16" },
-              { title: gt`Last seen`, numeric: true, showFrom: "xl", className: "w-22" },
-            ]}
-          >
-            {data.commonFailures.map((failure) => (
-              <TableRow key={`${failure.name}:${failure.cause}`}>
-                <TableCell tone="strong" className="align-top whitespace-normal wrap-anywhere">
-                  {failure.name}
-                </TableCell>
-                <TableCell tone="muted" className="align-top whitespace-normal">
-                  <ExpandableText text={failure.cause} />
-                </TableCell>
-                <TableCell numeric className="align-top">
-                  {countFormat.format(failure.count)}
-                </TableCell>
-                <TableCell numeric showFrom="xl" className="align-top">
-                  <RelativeTimeNoWrap value={failure.lastSeenAt} />
-                </TableCell>
-              </TableRow>
-            ))}
-          </DiagnosticsTable>
-        ) : (
-          <EmptyRows
-            label={
-              isInitialLoading ? gt`Loading failure groups...` : gt`No repeated failures found.`
-            }
-          />
-        )}
+        <DiagnosticsTable
+          label={gt`Most common failures`}
+          align="top"
+          rows={data?.commonFailures ?? []}
+          rowKey={(row) => `${row.name}:${row.cause}`}
+          empty={isInitialLoading ? gt`Loading failure groups...` : gt`No repeated failures found.`}
+          columns={[
+            {
+              title: gt`Span`,
+              tone: "strong",
+              className: "w-1/3",
+              wrap: true,
+              renderCell: (row) => row.name,
+            },
+            {
+              title: gt`Cause`,
+              tone: "muted",
+              wrap: true,
+              renderCell: (row) => <ExpandableText text={row.cause} />,
+            },
+            {
+              title: gt`Count`,
+              numeric: true,
+              className: "w-16",
+              renderCell: (row) => countFormat.format(row.count),
+            },
+            {
+              title: gt`Last seen`,
+              numeric: true,
+              showFrom: "xl",
+              className: "w-22",
+              renderCell: (row) => <RelativeTimeNoWrap value={row.lastSeenAt} />,
+            },
+          ]}
+        />
       </SettingsSection>
 
       <SettingsSection title={gt`Slowest spans`}>
-        {data && data.slowestSpans.length > 0 ? (
-          <DiagnosticsTable
-            label={gt`Slowest spans`}
-            columns={[
-              { title: gt`Span` },
-              { title: gt`Trace`, showFrom: "xl", className: "w-48" },
-              { title: gt`Duration`, numeric: true, className: "w-20" },
-              { title: gt`Ended`, numeric: true, className: "w-22" },
-            ]}
-          >
-            {data.slowestSpans.map((span) => (
-              <TableRow key={`${span.traceId}:${span.spanId}`}>
-                <TableCell tone="strong" className="whitespace-normal wrap-anywhere">
-                  {span.name}
-                </TableCell>
-                <TableCell showFrom="xl" tone="muted">
-                  <TraceIdCell traceId={span.traceId} />
-                </TableCell>
-                <TableCell numeric>{formatDiagnosticsDuration(span.durationMs)}</TableCell>
-                <TableCell numeric>
-                  <RelativeTimeNoWrap value={span.endedAt} />
-                </TableCell>
-              </TableRow>
-            ))}
-          </DiagnosticsTable>
-        ) : (
-          <EmptyRows label={isInitialLoading ? gt`Loading slow spans...` : gt`No spans found.`} />
-        )}
+        <DiagnosticsTable
+          label={gt`Slowest spans`}
+          align="top"
+          rows={data?.slowestSpans ?? []}
+          rowKey={(row) => `${row.traceId}:${row.spanId}`}
+          empty={isInitialLoading ? gt`Loading slow spans...` : gt`No spans found.`}
+          columns={[
+            {
+              title: gt`Span`,
+              tone: "strong",
+              wrap: true,
+              renderCell: (row) => row.name,
+            },
+            {
+              title: gt`Trace`,
+              showFrom: "xl",
+              tone: "muted",
+              className: "w-48",
+              renderCell: (row) => <TraceIdCell traceId={row.traceId} />,
+            },
+            {
+              title: gt`Duration`,
+              numeric: true,
+              className: "w-20",
+              renderCell: (row) => formatDiagnosticsDuration(row.durationMs),
+            },
+            {
+              title: gt`Ended`,
+              numeric: true,
+              className: "w-22",
+              renderCell: (row) => <RelativeTimeNoWrap value={row.endedAt} />,
+            },
+          ]}
+        />
       </SettingsSection>
 
       <SettingsSection title={gt`Span logs`}>
-        {data && data.latestWarningAndErrorLogs.length > 0 ? (
-          <DiagnosticsTable
-            label={gt`Span logs`}
-            columns={[
-              { title: gt`Span` },
-              { title: gt`Level`, className: "w-18" },
-              { title: gt`Trace`, showFrom: "xl", className: "w-48" },
-              { title: gt`Time`, numeric: true, className: "w-22" },
-            ]}
-          >
-            {data.latestWarningAndErrorLogs.map((event) => (
-              <TableRow
-                key={`${event.traceId}:${event.spanId}:${DateTime.formatIso(event.seenAt)}:${event.message}`}
-              >
-                <TableCell className="align-top whitespace-normal">
-                  <span className="block font-medium wrap-anywhere">{event.spanName}</span>
+        <DiagnosticsTable
+          label={gt`Span logs`}
+          align="top"
+          rows={data?.latestWarningAndErrorLogs ?? []}
+          rowKey={(row) =>
+            `${row.traceId}:${row.spanId}:${DateTime.formatIso(row.seenAt)}:${row.message}`
+          }
+          empty={isInitialLoading ? gt`Loading recent logs...` : gt`No warnings or errors found.`}
+          columns={[
+            {
+              title: gt`Span`,
+              wrap: true,
+              renderCell: (row) => (
+                <>
+                  <span className="block font-medium wrap-anywhere">{row.spanName}</span>
                   <ExpandableText
                     className="text-muted-foreground"
                     collapsedClassName="line-clamp-2"
                     expandLabel={gt`Show full message`}
-                    text={event.message}
+                    text={row.message}
                   />
-                </TableCell>
-                <TableCell className="align-top">
-                  <Badge variant={/warn/i.test(event.level) ? "warning" : "error"}>
-                    {event.level}
-                  </Badge>
-                </TableCell>
-                <TableCell showFrom="xl" tone="muted" className="align-top">
-                  <TraceIdCell traceId={event.traceId} />
-                </TableCell>
-                <TableCell numeric className="align-top">
-                  <RelativeTimeNoWrap value={event.seenAt} />
-                </TableCell>
-              </TableRow>
-            ))}
-          </DiagnosticsTable>
-        ) : (
-          <EmptyRows
-            label={isInitialLoading ? gt`Loading recent logs...` : gt`No warnings or errors found.`}
-          />
-        )}
+                </>
+              ),
+            },
+            {
+              title: gt`Level`,
+              className: "w-18",
+              renderCell: (row) => (
+                <Badge variant={/warn/i.test(row.level) ? "warning" : "error"}>{row.level}</Badge>
+              ),
+            },
+            {
+              title: gt`Trace`,
+              showFrom: "xl",
+              tone: "muted",
+              className: "w-48",
+              renderCell: (row) => <TraceIdCell traceId={row.traceId} />,
+            },
+            {
+              title: gt`Time`,
+              numeric: true,
+              className: "w-22",
+              renderCell: (row) => <RelativeTimeNoWrap value={row.seenAt} />,
+            },
+          ]}
+        />
       </SettingsSection>
 
       <SettingsSection title={gt`Top span names`}>
-        {data && data.topSpansByCount.length > 0 ? (
-          <DiagnosticsTable
-            label={gt`Top span names`}
-            columns={[
-              { title: gt`Span` },
-              { title: gt`Count`, numeric: true, className: "w-20" },
-              { title: gt`Failures`, numeric: true, className: "w-20" },
-              { title: gt`Average`, numeric: true, showFrom: "xl", className: "w-20" },
-              { title: gt`Max`, numeric: true, showFrom: "xl", className: "w-20" },
-            ]}
-          >
-            {data.topSpansByCount.map((span) => (
-              <TableRow key={span.name}>
-                <TableCell tone="strong" className="whitespace-normal wrap-anywhere">
-                  {span.name}
-                </TableCell>
-                <TableCell numeric>{countFormat.format(span.count)}</TableCell>
-                <TableCell numeric>{countFormat.format(span.failureCount)}</TableCell>
-                <TableCell numeric showFrom="xl">
-                  {formatDiagnosticsDuration(span.averageDurationMs)}
-                </TableCell>
-                <TableCell numeric showFrom="xl">
-                  {formatDiagnosticsDuration(span.maxDurationMs)}
-                </TableCell>
-              </TableRow>
-            ))}
-          </DiagnosticsTable>
-        ) : (
-          <EmptyRows label={isInitialLoading ? gt`Loading span names...` : gt`No spans found.`} />
-        )}
+        <DiagnosticsTable
+          label={gt`Top span names`}
+          align="top"
+          rows={data?.topSpansByCount ?? []}
+          rowKey={(row) => row.name}
+          empty={isInitialLoading ? gt`Loading span names...` : gt`No spans found.`}
+          columns={[
+            {
+              title: gt`Span`,
+              tone: "strong",
+              wrap: true,
+              renderCell: (row) => row.name,
+            },
+            {
+              title: gt`Count`,
+              numeric: true,
+              className: "w-20",
+              renderCell: (row) => countFormat.format(row.count),
+            },
+            {
+              title: gt`Failures`,
+              numeric: true,
+              className: "w-20",
+              renderCell: (row) => countFormat.format(row.failureCount),
+            },
+            {
+              title: gt`Average`,
+              numeric: true,
+              showFrom: "xl",
+              className: "w-20",
+              renderCell: (row) => formatDiagnosticsDuration(row.averageDurationMs),
+            },
+            {
+              title: gt`Max`,
+              numeric: true,
+              showFrom: "xl",
+              className: "w-20",
+              renderCell: (row) => formatDiagnosticsDuration(row.maxDurationMs),
+            },
+          ]}
+        />
       </SettingsSection>
       {exportFormEnvironmentId === environmentId && <TelemetryExportSettings />}
     </SettingsPageContainer>
