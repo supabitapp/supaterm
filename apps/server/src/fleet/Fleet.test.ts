@@ -1,4 +1,5 @@
 import { expect, it } from "@effect/vitest";
+import { EnvironmentHttpApi } from "@supaterm/contracts/environmentHttp";
 import type { FleetMember, FleetView } from "@supaterm/contracts/fleet";
 import {
   fleetChangeWire,
@@ -8,9 +9,13 @@ import {
   signFleetProof,
   verifyFleetChange,
 } from "@supaterm/shared/fleet";
-import { AuthStandardClientScopes } from "@supaterm/contracts/auth";
+import { type AuthEnvironmentScope, AuthStandardClientScopes } from "@supaterm/contracts/auth";
 import * as Effect from "effect/Effect";
 import * as Stream from "effect/Stream";
+import * as FetchHttpClient from "effect/http/FetchHttpClient";
+import * as HttpClient from "effect/http/HttpClient";
+import * as HttpClientRequest from "effect/http/HttpClientRequest";
+import * as HttpApiClient from "effect/http-api/HttpApiClient";
 
 import { makeWords, serveFleetHost, type FleetHost } from "./Fleet.testkit.ts";
 
@@ -121,4 +126,32 @@ it.effect(
         ).toBe("approval-required");
       }),
     ),
+);
+
+it.effect("lets only a session with full access here invite or join over HTTP", () =>
+  Effect.scoped(
+    Effect.gen(function* () {
+      const host = yield* serveFleetHost("MacBook", makeWords());
+      const clientWith = Effect.fnUntraced(function* (scopes: ReadonlyArray<AuthEnvironmentScope>) {
+        const { token } = yield* host.auth.issueSession({ scopes, subject: "test", label: "test" });
+        return yield* HttpApiClient.make(EnvironmentHttpApi, {
+          baseUrl: host.origin,
+          transformClient: HttpClient.mapRequest(HttpClientRequest.bearerToken(token)),
+        });
+      });
+
+      const narrow = yield* clientWith(["access:read", "access:write"]);
+      const invite = yield* narrow.fleetAccess.invite({ headers: {} }).pipe(Effect.flip);
+      expect(invite).toMatchObject({ _tag: "FleetError", reason: "forbidden" });
+      const join = yield* narrow.fleetAccess
+        .join({ headers: {}, payload: { invitationUrl: "fleet-words-0" } })
+        .pipe(Effect.flip);
+      expect(join).toMatchObject({ _tag: "FleetError", reason: "forbidden" });
+      expect(yield* narrow.fleetAccess.state({ headers: {} })).toEqual({ self: null, state: null });
+
+      const full = yield* clientWith(AuthStandardClientScopes);
+      yield* full.fleetAccess.invite({ headers: {} });
+      expect(labels(yield* full.fleetAccess.state({ headers: {} }))).toEqual(["MacBook"]);
+    }),
+  ).pipe(Effect.provide(FetchHttpClient.layer)),
 );

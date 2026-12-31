@@ -8,6 +8,7 @@ import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as HttpRouter from "effect/http/HttpRouter";
+import * as HttpServer from "effect/http/HttpServer";
 import * as HttpApi from "effect/http-api/HttpApi";
 import * as HttpApiBuilder from "effect/http-api/HttpApiBuilder";
 
@@ -35,7 +36,8 @@ const OWN_RELAYS: IrohRelayUrls = ["https://relay.example/"];
 
 class FleetTestApi extends HttpApi.make("environment")
   .add(EnvironmentHttpApi.groups.metadata)
-  .add(EnvironmentHttpApi.groups.fleet) {}
+  .add(EnvironmentHttpApi.groups.fleet)
+  .add(EnvironmentHttpApi.groups.fleetAccess) {}
 
 /** Invitation words every host in one test can look up, as the lookup service would answer them. */
 export const makeWords = () => new Map<string, string>();
@@ -71,7 +73,7 @@ const layerWords = (
 
 /**
  * One Fleet computer as it runs: its own database, sessions and relay identity, its Fleet
- * and peer-link services, and the `/api/fleet` routes answering through its relay tunnel.
+ * and peer-link services, and the `/api/fleet` routes answering locally and through its relay tunnel.
  */
 export const serveFleetHost = Effect.fnUntraced(function* (
   label: string,
@@ -99,6 +101,7 @@ export const serveFleetHost = Effect.fnUntraced(function* (
   );
   const routes = HttpApiBuilder.layer(FleetTestApi).pipe(
     Layer.provide(FleetHttp.layer),
+    Layer.provide(FleetHttp.layerAccess),
     Layer.provide(ServerHttp.layerServerEnvironmentHttpApi),
     Layer.provide(ServerSettings.layerTest()),
     Layer.provide(AuthHttp.layerAuthenticatedAuth),
@@ -119,6 +122,7 @@ export const serveFleetHost = Effect.fnUntraced(function* (
   );
   return {
     descriptor,
+    origin: HttpServer.formatAddress(Context.get(listening, HttpServer.HttpServer).address),
     peer: { relayAddress, irohRelayUrls: OWN_RELAYS },
     fleet: Context.get(fleetContext, Fleet.Fleet),
     peers: Context.get(
