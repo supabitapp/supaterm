@@ -172,6 +172,7 @@ import {
   type BackgroundWork,
   type BackgroundWorkReport,
   backgroundWorkNotification,
+  subagentReportLabel,
 } from "@supaterm/provider-core/server/notification";
 import {
   makeProviderFailure,
@@ -10157,7 +10158,7 @@ export const makeAcpAdapter = Effect.fn("makeAcpAdapter")(function* (options: Ac
           if (known !== undefined && acpSubagentStatusBlocksTurnSettlement(known.task.status)) {
             yield* recordWakeReport(notice.childSessionId, {
               kind: "subagent",
-              label: known.task.title ?? known.task.prompt,
+              label: subagentReportLabel(known.task),
               outcome: notice.status,
               childThreadId: known.childThreadId,
             });

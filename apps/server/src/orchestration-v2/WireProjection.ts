@@ -26,6 +26,7 @@ import {
   toolOutputImages,
 } from "@supaterm/shared/toolOutput";
 
+import { composerPreviewText } from "@supaterm/shared/composerPreview";
 import { graphemePrefix } from "@supaterm/shared/graphemes";
 
 // A checkpoint over vendored or generated trees can list 15k+ files; the card needs a prefix.
@@ -125,7 +126,10 @@ function compactSettledSubagentBodies<T extends CompactableSubagent>(value: T): 
       nextPromptOmitted = true;
     }
   } else if (value.prompt.length > COMPACT_SUBAGENT_PROMPT_PREVIEW_CHARS) {
-    nextPrompt = compactSingleLinePreview(value.prompt, COMPACT_SUBAGENT_PROMPT_PREVIEW_CHARS);
+    nextPrompt = compactSingleLinePreview(
+      composerPreviewText(value.prompt, "label"),
+      COMPACT_SUBAGENT_PROMPT_PREVIEW_CHARS,
+    );
     nextPromptOmitted = true;
   }
 
@@ -335,16 +339,15 @@ export function compactThreadStreamItemForWire(
   }
 }
 
+function exceedsDetailLimit(value: string, maxBytes: number) {
+  return value.length > maxBytes || Buffer.byteLength(value, "utf8") > maxBytes;
+}
+
 function truncateDetail(
   value: string | undefined,
   maxBytes = MAX_DETAIL_STRING_BYTES,
 ): string | undefined {
-  if (
-    value === undefined ||
-    (value.length <= maxBytes && Buffer.byteLength(value, "utf8") <= maxBytes)
-  ) {
-    return value;
-  }
+  if (value === undefined || !exceedsDetailLimit(value, maxBytes)) return value;
   // The marker counts toward the cap, so projecting truncated text again leaves it unchanged.
   const budget = maxBytes - TRUNCATION_MARKER_BYTES;
   // UTF-8 needs at least one byte per UTF-16 unit; encode only a potentially fitting prefix.
@@ -502,7 +505,12 @@ function projectTurnItemForWireBase(item: OrchestrationV2TurnItem): Orchestratio
     case "subagent":
       return {
         ...item,
-        prompt: truncateDetail(item.prompt) ?? "",
+        ...(exceedsDetailLimit(item.prompt, MAX_DETAIL_STRING_BYTES)
+          ? {
+              prompt: truncateDetail(composerPreviewText(item.prompt, "label")) ?? "",
+              promptOmitted: true,
+            }
+          : {}),
         progress: truncateDetail(item.progress),
         result: item.result === null ? null : (truncateDetail(item.result) ?? null),
       };

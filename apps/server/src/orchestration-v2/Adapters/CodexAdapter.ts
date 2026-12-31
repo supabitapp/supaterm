@@ -214,7 +214,10 @@ import {
   type ProviderAdapterDriverCreateInput,
 } from "@supaterm/provider-core/server/adapterDriver";
 import * as ProviderContinuationRequests from "@supaterm/provider-core/server/ProviderContinuationRequests";
-import { backgroundWorkNotification } from "@supaterm/provider-core/server/notification";
+import {
+  backgroundWorkNotification,
+  subagentReportLabel,
+} from "@supaterm/provider-core/server/notification";
 import {
   makeProviderFailure,
   makeProviderFailureTurnItem,
@@ -596,13 +599,9 @@ function codexBackgroundCommandDetail(item: {
   return outputTail.length === 0 ? header : `${header}\n\nOutput tail:\n${outputTail}`;
 }
 
-// Codex spawns can omit the prompt, which registers as an empty string.
-function codexNativeSubagentLabel(task: OrchestrationV2Subagent): string | undefined {
-  return task.title?.trim() || task.prompt.trim() || undefined;
-}
-
 function codexNativeSubagentDetail(task: OrchestrationV2Subagent): string {
-  const header = `Subagent ${task.status}: ${codexNativeSubagentLabel(task) ?? task.id}`;
+  const label = task.title?.trim() || task.prompt.trim() || task.id;
+  const header = `Subagent ${task.status}: ${label}`;
   return task.result == null || task.result.length === 0
     ? header
     : `${header}\n\nResult:\n${task.result}`;
@@ -8682,7 +8681,7 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
                     notification: backgroundWorkNotification([
                       {
                         kind: "subagent",
-                        label: codexNativeSubagentLabel(task),
+                        label: subagentReportLabel(task),
                         outcome: input.status,
                         childThreadId: input.context.subagent.childThreadId,
                       },
