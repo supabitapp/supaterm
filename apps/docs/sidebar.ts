@@ -68,6 +68,7 @@ export const SIDEBAR = [
     label: "Remote and integrations",
     items: [
       "remote-access",
+      "fleet",
       "share-links",
       "mobile-notifications",
       "outside-agents",

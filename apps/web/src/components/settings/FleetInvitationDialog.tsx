@@ -25,10 +25,13 @@ import { numberedWords } from "./PairingLinkCreatedDialog";
 /** One invitation into the Fleet: its QR code and four words, until it is used or expires. */
 export function FleetInvitationDialog({
   invitation,
+  joined,
   onClose,
   finalFocus,
 }: {
   readonly invitation: FleetInvitation;
+  /** The device that joined with this invitation, once one has. */
+  readonly joined: string | null;
   readonly onClose: () => void;
   readonly finalFocus: RefObject<HTMLButtonElement | null>;
 }) {
@@ -36,7 +39,8 @@ export function FleetInvitationDialog({
   const messages = useMessages();
   const now = useNowSecond();
   const copyButtonRef = useRef<HTMLButtonElement | null>(null);
-  const expired = now >= invitation.expiresAt.epochMilliseconds;
+  const expired = joined === null && now >= invitation.expiresAt.epochMilliseconds;
+  const ended = expired || joined !== null;
   const showWordGrid = !invitation.words.includes("@");
   const { copyToClipboard, isCopied } = useCopyToClipboard({
     target: {
@@ -62,15 +66,21 @@ export function FleetInvitationDialog({
       <DialogPopup className="max-w-md" finalFocus={finalFocus} initialFocus={copyButtonRef}>
         <DialogHeader>
           <DialogTitle>
-            {expired ? gt`Invitation expired` : gt`Add a device to your Fleet`}
+            {joined !== null
+              ? gt`${{ device: joined }} joined your Fleet`
+              : expired
+                ? gt`Invitation expired`
+                : gt`Add a device to your Fleet`}
           </DialogTitle>
           <DialogDescription>
-            {expired
-              ? gt`Close this and add the device again for a new invitation.`
-              : gt`On the new device, choose Join a Fleet in Settings, then scan the code or enter the four words. On a server, run supaterm fleet join.`}
+            {joined !== null
+              ? gt`It can open every Fleet computer now, and they show up on it as it connects.`
+              : expired
+                ? gt`Close this and add the device again for a new invitation.`
+                : gt`On the new device, choose Join a Fleet in Settings, then scan the code or enter the four words. On a server, run supaterm fleet join.`}
           </DialogDescription>
         </DialogHeader>
-        {expired ? null : (
+        {ended ? null : (
           <DialogPanel>
             <div className="mx-auto w-fit rounded-xl bg-white p-3">
               <QRCodeSvg
@@ -116,14 +126,10 @@ export function FleetInvitationDialog({
           </DialogPanel>
         )}
         <DialogFooter variant="bare">
-          <Button
-            variant="outline"
-            className={expired ? undefined : "sm:me-auto"}
-            onClick={onClose}
-          >
+          <Button variant="outline" className={ended ? undefined : "sm:me-auto"} onClick={onClose}>
             <T context="closes the Fleet invitation dialog">Done</T>
           </Button>
-          {expired ? null : (
+          {ended ? null : (
             <>
               <CopyRelayInvitation
                 value={invitation.invitationUrl}

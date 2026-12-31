@@ -12,6 +12,7 @@ export const SETTINGS_DEVICE_ONLY_PATHS: ReadonlySet<string> = new Set([
   "/settings/diffs",
   "/settings/codex-micro",
   "/settings/sidepulse",
+  "/settings/fleet",
   "/settings/connections",
   "/settings/access",
   "/settings/about",

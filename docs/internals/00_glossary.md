@@ -16,6 +16,8 @@ Shared vocabulary across Supaterm. Architecture and lifecycle constraints belong
 | Turn               | One user-to-agent cycle (a run). Provider work can end before checkpoint and diff work settles.                               |
 | Supaterm home      | The base data directory. Runtime state normally lives under its `userdata` directory.                                         |
 | Linked environment | Another environment this one signed in to as an outside agent, so its agents can work there. Code calls the link a peer link. |
+| Fleet              | A user's own computers and devices that share full access with no account; each computer in it is an environment.             |
+| Fleet member       | A computer or device in a Fleet, known by its member key. A computer member is one Supaterm home, app and service alike.      |
 
 ## Orchestration
 

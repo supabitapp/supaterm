@@ -55,6 +55,31 @@ expiry/renewal.
 - A link to a relay address goes through the Encrypted Relay; see
   [Peer links over the relay](./06_encrypted-relay.md#peer-links-over-the-relay).
 
+## Fleet
+
+A [Fleet](../../apps/server/src/fleet/Fleet.ts) is a user's own computers and devices sharing full
+access with no account. Membership is a log of Ed25519-signed changes that every member folds the
+same way ([`resolveFleet`](../../packages/shared/src/fleet.ts)), and each computer issues its own
+sessions to members that prove their key. No server holds the membership.
+
+- **A change counts only through its causal past.** Its author must have been added in the changes
+  it names as parents. A removal cuts its subject off at what the remover had seen, so a lost
+  device that never hears of its removal cannot keep inviting others. Mutual removals remove both,
+  and a removed key never returns, so rejoining takes a new key.
+- **The member key is not the relay key.** A computer's relay identity is pinned by every paired
+  client; a removed computer that rejoins needs a fresh member key without breaking them.
+- **Only full access mints Fleet access.** Inviting, joining and signing in for a client each hand
+  out every standard scope on every Fleet computer, so they require a caller holding all of them.
+  Invitations stay in memory: a restart ends them.
+- **Removal is eventual.** Computers trade changes on change, on a timer and whenever a member
+  signs in, and enforce a removal when it arrives, before publishing the new membership. Each
+  session and agent link a computer grants a member is recorded against that member's key so the
+  removal revokes it; independent pairings are untouched. A computer confirms a removal by signing
+  a change after it, which is how clients show which computers have not caught up.
+- **Agents link at Approval required.** Each pair of computers links both ways through the
+  Fleet-authenticated `/api/fleet/link` route instead of a pairing code, as an ordinary
+  [peer link](#peer-links).
+
 ## app.supaterm.com only forwards links
 
 `app.supaterm.com` serves no client. A [Worker](../../apps/web/cloudflare/router.ts) forwards prompt

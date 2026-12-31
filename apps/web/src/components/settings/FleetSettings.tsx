@@ -108,13 +108,10 @@ function FleetMembers({
     environments.find((environment) => environment.environmentId === environmentId)?.label ??
     gt`This computer`;
   const pending = fleetPendingRemovals(view);
-  const memberCount = rows.length;
-  const [invitedWith, setInvitedWith] = useState(memberCount);
-  if (invitation !== null && memberCount > invitedWith) {
-    setInvitation(null);
-    setInvitedWith(memberCount);
-    toastManager.add({ type: "success", title: gt`Device added to your Fleet` });
-  }
+  // Starting the Fleet adds this computer, so only the others count as someone joining.
+  const others = rows.filter((row) => row.status !== "this-computer");
+  const [invitedWith, setInvitedWith] = useState<ReadonlySet<string>>(new Set());
+  const joined = invitation === null ? undefined : others.find((row) => !invitedWith.has(row.key));
 
   const failed = (title: string, result: Parameters<typeof atomCommandFailureMessage>[0]) =>
     toastManager.add({ type: "error", title, description: atomCommandFailureMessage(result, m) });
@@ -127,12 +124,14 @@ function FleetMembers({
       if (!isAtomCommandInterrupted(result)) failed(gt`Could not add a device`, result);
       return;
     }
-    setInvitedWith(memberCount);
+    setInvitedWith(new Set(others.map((row) => row.key)));
     setInvitation(result.value);
   };
 
   const closeInvitation = () => {
-    if (invitation !== null) void cancelInvitation({ environmentId, input: { id: invitation.id } });
+    if (invitation !== null && joined === undefined) {
+      void cancelInvitation({ environmentId, input: { id: invitation.id } });
+    }
     setInvitation(null);
   };
 
@@ -170,6 +169,7 @@ The other Fleet computers and devices lose access to it, and it loses access to 
     invitation === null ? null : (
       <FleetInvitationDialog
         invitation={invitation}
+        joined={joined?.label ?? null}
         onClose={closeInvitation}
         finalFocus={addButtonRef}
       />
