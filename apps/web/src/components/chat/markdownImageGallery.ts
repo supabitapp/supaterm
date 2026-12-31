@@ -1,4 +1,3 @@
-import { workGroupImageKey } from "@supaterm/client-runtime/work-log/presentation";
 import { mediaKindFromPath } from "@supaterm/shared/mediaPreview";
 import {
   mediaReferenceFileName,
@@ -49,22 +48,19 @@ export function markdownImageGallery(
  * viewed. Built from the group's entries: its thumbnail strip can be virtualized out of the DOM.
  */
 export function workGroupImageGallery(
-  viewedImages: ReadonlyArray<{ readonly key: string; readonly item: ExpandedImageItem }>,
+  viewedImages: ReadonlyArray<{ readonly path: string; readonly item: ExpandedImageItem | null }>,
   clickedPath: string | null,
   preview: ExpandedImagePreview,
 ): ExpandedImagePreview {
   const selected = preview.images[preview.index];
   if (preview.images.length !== 1 || !selected) return preview;
-  const resource = selected.actionsSource?.asset?.resource;
-  const clickedKey =
-    resource?._tag === "tool-output-image" ? workGroupImageKey(resource) : clickedPath;
   const images: ExpandedImageItem[] = [];
   let index = -1;
   for (const viewed of viewedImages) {
-    if (viewed.key === clickedKey) {
+    if (viewed.path === clickedPath) {
       index = images.length;
       images.push(selected);
-    } else {
+    } else if (viewed.item) {
       images.push(viewed.item);
     }
   }

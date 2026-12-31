@@ -6260,10 +6260,6 @@ it.layer(layerTest)("ProjectionStoreV2", (it) => {
         { toolName: "mcp__supaterm__delegate_task" },
         { toolName: "mcp__docs__search", output: { next: "Delegate-Task" } },
         { toolName: "view_image", viewedImagePath: "/repo/screenshot.png" },
-        {
-          toolName: "preview",
-          output: { content: [{ type: "image", mimeType: "image/png", data: "AAAA" }] },
-        },
         { toolName: "mcp__docs__chart", output: { [MCP_APP_OUTPUT_KEY]: { uri: "ui://chart" } } },
         { toolName: "mcp__supaterm__send_to_user" },
         // OpenCode Code Mode reports a nested send_to_user call as one `execute` item.

@@ -691,14 +691,12 @@ export function turnItemOutputImages(
 ): ReadonlyArray<Extract<AssetResource, { readonly _tag: "tool-output-image" }>> {
   if (
     item.type !== "dynamic_tool" ||
-    item.outputExpired === true ||
+    item.outputOmitted === true ||
     viewedImagePreviewPath(item.viewedImagePath) !== undefined
   ) {
     return [];
   }
-  const count =
-    item.outputImageCount ?? (item.outputOmitted ? 0 : toolOutputImages(item.output).length);
-  return Array.from({ length: count }, (_, index) => ({
+  return toolOutputImages(item.output).map((_, index) => ({
     _tag: "tool-output-image",
     threadId: item.threadId,
     itemId: item.id,

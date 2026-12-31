@@ -151,28 +151,22 @@ function ResolvedFilePreview(
     const leases: (() => void)[] = [];
     const resolveAt = (index: number, uri: string | null) =>
       setUris((current) => current.map((value, at) => (at === index ? uri : value)));
-    const pending = items.flatMap((item, index) => ("uri" in item ? [] : [{ item, index }]));
-    pending.sort((a, b) => Math.abs(a.index - selectedIndex) - Math.abs(b.index - selectedIndex));
-    const queue = pending.values();
-    const resolveNext = async () => {
-      for (const { item, index } of queue) {
-        if (controller.signal.aborted) return;
-        await resolvePreviewUri(item, controller.signal).then(
-          (resolved) => {
-            if (controller.signal.aborted) return resolved?.dispose?.();
-            if (resolved?.dispose) leases.push(resolved.dispose);
-            resolveAt(index, resolved?.uri ?? null);
-          },
-          (error: unknown) => {
-            if (controller.signal.aborted) return;
-            if (index !== selectedIndex) return resolveAt(index, null);
-            controller.abort();
-            onResolutionError(error);
-          },
-        );
-      }
-    };
-    for (let worker = 0; worker < Math.min(pending.length, 3); worker++) void resolveNext();
+    items.forEach((item, index) => {
+      if ("uri" in item) return;
+      void resolvePreviewUri(item, controller.signal).then(
+        (resolved) => {
+          if (controller.signal.aborted) return resolved?.dispose?.();
+          if (resolved?.dispose) leases.push(resolved.dispose);
+          resolveAt(index, resolved?.uri ?? null);
+        },
+        (error: unknown) => {
+          if (controller.signal.aborted) return;
+          if (index !== selectedIndex) return resolveAt(index, null);
+          controller.abort();
+          onResolutionError(error);
+        },
+      );
+    });
     return () => {
       controller.abort();
       for (const dispose of leases) dispose();
@@ -191,15 +185,11 @@ function ResolvedFilePreview(
         ...(uri ? { uri } : uri === null ? { failed: true } : {}),
       };
     });
-    if (
-      progressiveGallery ||
-      items.some((item) => "resource" in item && item.resource._tag === "tool-output-image")
-    ) {
+    if (progressiveGallery) {
       return (
         <Viewer
           source={{ kind: "image", images, selectedIndex }}
           onRequestClose={props.onRequestClose}
-          onAttachFile={props.onAttachFile}
           onPresent={props.onPresent}
           {...(props.onOpenError ? { onOpenError: props.onOpenError } : {})}
         />

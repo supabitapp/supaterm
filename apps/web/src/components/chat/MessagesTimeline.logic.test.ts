@@ -1649,26 +1649,18 @@ describe("deriveMessagesTimelineRows", () => {
         read("read-sidebar", 1, "/repo/docs/sidebar.png"),
         read("read-notes", 2, "/repo/docs/notes.md"),
         read("read-missing", 3, "/repo/docs/missing.png", "failed"),
-        {
-          ...base("preview", 4),
-          type: "dynamic_tool" as const,
-          input: {},
-          toolName: "render_preview",
-          outputOmitted: true as const,
-          outputImageCount: 2,
-        },
-        read("read-sidebar-again", 5, "/repo/docs/sidebar.png"),
-        read("read-topbar", 6, "/repo/docs/topbar.png"),
+        read("read-sidebar-again", 4, "/repo/docs/sidebar.png"),
+        read("read-topbar", 5, "/repo/docs/topbar.png"),
         settled
           ? {
-              ...base("answer", 7),
+              ...base("answer", 6),
               type: "assistant_message" as const,
               messageId: MessageId.make("answer"),
               text: "Here are both layouts",
               streaming: false,
             }
           : {
-              ...base("ask-again", 7),
+              ...base("ask-again", 6),
               status: "waiting" as const,
               completedAt: null,
               type: "user_input_request" as const,
@@ -1701,19 +1693,10 @@ describe("deriveMessagesTimelineRows", () => {
         supportsConversationRollback: false,
       });
       return rows.flatMap((row) =>
-        row.viewedImages?.length ? [{ on: row.kind, paths: row.viewedImages }] : [],
+        row.viewedImagePaths?.length ? [{ on: row.kind, paths: row.viewedImagePaths }] : [],
       );
     };
-    const paths = [
-      "/repo/docs/sidebar.png",
-      ...[0, 1].map((index) => ({
-        _tag: "tool-output-image",
-        threadId,
-        itemId: TurnItemId.make("preview"),
-        index,
-      })),
-      "/repo/docs/topbar.png",
-    ];
+    const paths = ["/repo/docs/sidebar.png", "/repo/docs/topbar.png"];
 
     expect(viewedImages(false)).toEqual([{ on: "work-live", paths }]);
     expect(viewedImages(true)).toEqual([{ on: "turn-fold", paths }]);

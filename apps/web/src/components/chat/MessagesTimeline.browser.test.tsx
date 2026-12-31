@@ -2368,43 +2368,7 @@ describe("MessagesTimeline attachments", () => {
     await vi.waitFor(() => expect(one!.isConnected).toBe(false));
   });
 
-  it("opens the second image of a single expanded tool in its two-image gallery", async () => {
-    setup();
-    stubbedAsset.url =
-      "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=";
-    onTestFinished(() => {
-      stubbedAsset.url = "";
-    });
-    const onImageExpand = vi.fn<ComponentProps<typeof MessagesTimeline>["onImageExpand"]>();
-    const now = DateTime.makeUnsafe(CREATED_AT);
-    const entries = deriveTimelineEntriesFromVisibleTurnItems({
-      visibleTurnItems: [
-        v2Item("dynamic_tool", {
-          toolName: "render_preview",
-          input: { frame: 7 },
-          outputImageCount: 2,
-          outputOmitted: true,
-          startedAt: now,
-          updatedAt: now,
-          completedAt: now,
-        }),
-      ],
-    });
-    await using screen = await renderTimeline(entries, {
-      onImageExpand,
-      isWorking: true,
-      routeThreadKey: "environment-local:thread-1",
-    });
-    await vi.waitFor(() => expect(screen.text()).toContain("Worked"));
-    await click(screen.button(/^Worked/));
-    await screen.getByRole("button", { name: "Render_preview" }).click();
-    await vi.waitFor(() => expect(screen.buttons(/^Preview Tool output image$/)).toHaveLength(2));
-    await click(screen.buttons(/^Preview Tool output image$/)[1]!);
-    expect(onImageExpand.mock.calls[0]?.[0].index).toBe(1);
-    expect(onImageExpand.mock.calls[0]?.[0].images).toHaveLength(2);
-  });
-
-  it("keeps both neighboring files when a tool preview opens before their gallery URLs resolve", async () => {
+  it("opens a viewed image as a gallery of the images beside it", async () => {
     stubbedAsset.url =
       "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=";
     onTestFinished(() => {
@@ -2421,33 +2385,18 @@ describe("MessagesTimeline attachments", () => {
           } as never
         }
       >
-        <div className="flex w-80">
-          <ViewedImageThumbnails
-            images={[
-              "/repo/first.png",
-              {
-                _tag: "tool-output-image",
-                threadId: ThreadId.make("thread-1"),
-                itemId: TurnItemId.make("preview"),
-                index: 0,
-              },
-              "/repo/third.png",
-            ]}
-          />
-        </div>
+        <ViewedImageThumbnails paths={["/repo/first.png", "/repo/second.png", "/repo/third.png"]} />
       </TimelineRowCtx>,
     );
-    const preview = screen.getByRole("button", { name: "Preview Tool output image 2" });
+    const preview = screen.getByRole("button", { name: "Preview second.png" });
     await expect.element(preview).toHaveStyle({ objectFit: "contain" });
     await preview.click();
     expect(onImageExpand).toHaveBeenCalledExactlyOnceWith(
       expect.objectContaining({
         index: 1,
-        images: [
-          expect.objectContaining({ name: "first.png", load: expect.any(Function) }),
-          expect.objectContaining({ name: "Tool output image 2", src: stubbedAsset.url }),
-          expect.objectContaining({ name: "third.png", load: expect.any(Function) }),
-        ],
+        images: ["first.png", "second.png", "third.png"].map((name) =>
+          expect.objectContaining({ name }),
+        ),
       }),
     );
   });
