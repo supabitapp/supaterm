@@ -128,7 +128,7 @@ Browser tabs belong to the host environment, so you and your agents share them f
 
 ### Browser host setup
 
-The first browser tab downloads a headless Chrome (about 120 MB, shared with [HTML renders](./html-renders.md)). If your Supaterm home folder is on another drive on a Mac, Chrome is kept in `~/Library/Caches/supaterm` instead, because macOS stops it from drawing pages when it runs from a removable drive. Ubuntu 23.10 and later block its sandbox, and minimal images lack libraries and fonts. When that happens, the server says so and shows the command to run on the host:
+The first browser tab downloads a headless Chrome (about 120 MB, shared with [HTML renders](./html-renders.md)). On a Mac whose Supaterm home is on another drive, it is stored in `~/Library/Caches/supaterm`. Ubuntu 23.10 and later block its sandbox, and minimal images lack libraries and fonts. When that happens, the server says so and shows the command to run on the host:
 
 ```sh
 sudo supaterm browser setup

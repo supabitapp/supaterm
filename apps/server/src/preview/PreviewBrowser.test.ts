@@ -119,9 +119,9 @@ const makeHarness = Effect.fn("test.makePreviewBrowser")(function* (
 
 it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("PreviewBrowser", (it) => {
   it.effect.each([
-    { name: "keeps the browser in a Mac's Supaterm home", supatermVolume: 1n, external: false },
-    { name: "moves the browser off a Mac's external drive", supatermVolume: 2n, external: true },
-  ])("$name", ({ supatermVolume, external }) =>
+    { name: "keeps the browser in a Mac's Supaterm home", external: false },
+    { name: "moves the browser off a Mac's external drive", external: true },
+  ])("$name", ({ external }) =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
       const path = yield* Path.Path;
@@ -138,7 +138,7 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("PreviewBrowser",
       );
       const executable = path.join(directory, "chrome-headless-shell");
       yield* fs.makeDirectory(directory, { recursive: true });
-      yield* fs.writeFileString(executable, "", { mode: 0o755 });
+      yield* fs.writeFileString(executable, "");
 
       const browser = yield* PreviewBrowser.makePreviewBrowser({ baseDir }).pipe(
         Effect.provideService(HostProcess.Platform, "darwin"),
@@ -154,7 +154,8 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("PreviewBrowser",
             fs.stat(target).pipe(
               Effect.map((info) => ({
                 ...info,
-                dev: target.startsWith(baseDir) ? supatermVolume : 1n,
+                mode: 0o755,
+                dev: external && target.startsWith(baseDir) ? 2n : 1n,
               })),
             ),
         }),

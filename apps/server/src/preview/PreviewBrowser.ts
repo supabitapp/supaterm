@@ -160,10 +160,13 @@ type InstallState =
   | { readonly _tag: "failed"; readonly error: PreviewBrowserInstallError };
 
 /**
- * macOS asks for consent before a program on a removable volume may read its own file. Chrome's GPU
- * process asks as itself rather than as Supaterm, and hangs unanswered before it can draw a frame.
+ * macOS asks for consent before a program opens files on a removable volume. Chrome's GPU process
+ * asks as itself rather than as Supaterm, and hangs before it draws. Any volume other than the
+ * user's home counts as removable here.
  */
-const toolsDirectory = Effect.fn("PreviewBrowser.toolsDirectory")(function* (baseDir: string) {
+const browserToolsDirectory = Effect.fn("PreviewBrowser.browserToolsDirectory")(function* (
+  baseDir: string,
+) {
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
   const tools = path.join(baseDir, "tools");
@@ -191,7 +194,7 @@ export const makePreviewBrowser = Effect.fn("PreviewBrowser.make")(function* (
     options.release === undefined ? previewBrowserRelease(platform, arch) : options.release;
   const wait = options.wait ?? "45 seconds";
   const installRoot = path.join(
-    yield* toolsDirectory(options.baseDir),
+    yield* browserToolsDirectory(options.baseDir),
     "chrome-headless-shell",
     release?.platform ?? `${platform}-${arch}`,
   );
@@ -336,6 +339,8 @@ export const makePreviewBrowser = Effect.fn("PreviewBrowser.make")(function* (
         yield* download(release, archivePath);
         progress.unpacking = true;
         yield* extract(release, archivePath, unpacked);
+        // Another server sharing this directory may have published the same version meanwhile.
+        if (Option.isSome(yield* installedExecutable(release))) return;
         const destination = path.join(installRoot, release.version);
         yield* fs.remove(destination, { recursive: true, force: true });
         yield* fs.rename(unpacked, destination);
