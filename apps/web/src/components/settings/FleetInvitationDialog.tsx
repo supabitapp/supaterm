@@ -1,3 +1,4 @@
+import { numberedPairingWords } from "@supaterm/client-runtime/pairingWords";
 import { formatExpiresInLabel } from "@supaterm/client-runtime/relative-time";
 import type { FleetInvitation } from "@supaterm/contracts/fleet";
 import { CheckIcon, CopyIcon } from "@supaterm/icons";
@@ -20,7 +21,6 @@ import {
 import { QRCodeSvg } from "../ui/qr-code";
 import { toastManager } from "../ui/toast";
 import { CopyRelayInvitation } from "./CopyRelayInvitation";
-import { numberedWords } from "./PairingLinkCreatedDialog";
 
 /** One invitation into the Fleet: its QR code and four words, until it is used or expires. */
 export function FleetInvitationDialog({
@@ -97,7 +97,7 @@ export function FleetInvitationDialog({
                 aria-label={gt`Invitation words`}
                 className="grid grid-cols-2 gap-2"
               >
-                {numberedWords(invitation.words).map(({ key, word, position }) => (
+                {numberedPairingWords(invitation.words).map(({ key, word, position }) => (
                   <li
                     key={key}
                     className="flex items-baseline gap-3 rounded-lg border border-border/70 bg-muted/40 px-3 py-2"

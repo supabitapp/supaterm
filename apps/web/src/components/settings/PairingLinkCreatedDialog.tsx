@@ -22,16 +22,7 @@ import { type RefObject, useEffect, useRef, useState } from "react";
 import { msg, T, useGT, useMessages } from "gt-react";
 import { useNowSecond } from "~/hooks/useNowSecond";
 import { formatExpiresInLabel } from "@supaterm/client-runtime/relative-time";
-
-/** The words in order, with keys that stay unique when a word repeats. */
-export function numberedWords(value: string) {
-  const seen = new Map<string, number>();
-  return value.split("-").map((word, index) => {
-    const earlier = seen.get(word) ?? 0;
-    seen.set(word, earlier + 1);
-    return { key: `${word}:${earlier}`, word, position: index + 1 };
-  });
-}
+import { numberedPairingWords } from "@supaterm/client-runtime/pairingWords";
 
 export function PairingLinkCreatedDialog({
   result,
@@ -79,13 +70,13 @@ export function PairingLinkCreatedDialog({
       }),
   });
   const qrUrl = kind === "words" ? result.qrUrl : result.qrShareable ? value : undefined;
-  const showWordGrid = kind === "words" && !value.includes("@");
+  const wordGrid = kind === "words" ? numberedPairingWords(value) : null;
   const invitation = kind === "words" ? displayPairingWords(value) : value;
   const fieldLabel =
     kind === "words" ? gt`Invitation` : kind === "link" ? gt`Pairing link` : gt`Pairing code`;
   const instructions = () => {
     if (ended) return gt`This invitation has been used or closed.`;
-    if (showWordGrid) {
+    if (wordGrid !== null) {
       return gt`In Connect an environment, scan the QR code, paste the link, or enter the four words.`;
     }
     if (kind === "relay" || kind === "words")
@@ -120,13 +111,13 @@ export function PairingLinkCreatedDialog({
                 />
               </div>
             ) : null}
-            {showWordGrid ? (
+            {wordGrid !== null ? (
               <ol
                 data-broadcast-private
                 aria-label={gt`Pairing words`}
                 className="grid grid-cols-2 gap-2"
               >
-                {numberedWords(value).map(({ key, word, position }) => (
+                {wordGrid.map(({ key, word, position }) => (
                   <li
                     key={key}
                     className="flex items-baseline gap-3 rounded-lg border border-border/70 bg-muted/40 px-3 py-2"
