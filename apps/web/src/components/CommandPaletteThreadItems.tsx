@@ -27,7 +27,7 @@ import {
   type ProviderInstanceEntry,
 } from "../providerInstances";
 import { readThreadShell, usePaletteThreadShells } from "../state/entities";
-import { useEnvironments } from "../state/environments";
+import { useClientHostEnvironmentId, useEnvironments } from "../state/environments";
 import { environmentPresentations } from "../state/presentation";
 import { primaryEnvironmentIdAtom } from "../state/primaryEnvironment";
 import { useThreadSearch } from "../state/queries";
@@ -41,6 +41,7 @@ import type { SidebarThreadSummary } from "../types";
 import { buildThreadActionItems, ITEM_ICON_CLASS } from "./CommandPalette.logic";
 import { useEnvironmentLookups, useProjectLookups } from "./CommandPaletteLookups";
 import { useSidebarPickerGroups, useSidebarPickerList } from "./CommandPaletteSidebar";
+import { MachineBadgedIcon } from "./MachineBadgedIcon";
 import { ProjectFavicon } from "./ProjectFavicon";
 import { ThreadCommandSubtitle } from "./ThreadCommandSubtitle";
 import {
@@ -166,6 +167,7 @@ function useThreadActionItems(input: {
     providerEntryByEnvironmentAndInstanceIdAtom,
   );
   const { projectByKey, projectIconFallbacksByKey } = useProjectLookups();
+  const clientHostEnvironmentId = useClientHostEnvironmentId();
   return buildThreadActionItems(
     {
       threads,
@@ -190,18 +192,25 @@ function useThreadActionItems(input: {
         if (!input.threadPicker) return fallback;
         const key = `${thread.environmentId}:${thread.projectId}`;
         const project = projectByKey.get(key);
+        const machine =
+          projectEnvironmentLocationById.size > 1 &&
+          thread.environmentId !== clientHostEnvironmentId
+            ? (projectEnvironmentLocationById.get(thread.environmentId)?.machine ?? null)
+            : null;
         return (
           <span className="flex h-7 w-5 items-center justify-center">
-            {project && !project.isScratch ? (
-              <ProjectFavicon
-                project={project}
-                fallbackProjects={projectIconFallbacksByKey.get(key) ?? []}
-                className="size-4"
-                defer
-              />
-            ) : (
-              fallback
-            )}
+            <MachineBadgedIcon machine={machine}>
+              {project && !project.isScratch ? (
+                <ProjectFavicon
+                  project={project}
+                  fallbackProjects={projectIconFallbacksByKey.get(key) ?? []}
+                  className="size-4"
+                  defer
+                />
+              ) : (
+                fallback
+              )}
+            </MachineBadgedIcon>
           </span>
         );
       },

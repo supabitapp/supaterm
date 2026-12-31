@@ -65,7 +65,7 @@ import {
   useQuietThreadShell,
 } from "../../state/entities";
 import { readNewThreadProject } from "../../state/new-thread-project";
-import { environmentPresentations } from "../../state/presentation";
+import { environmentPresentations, threadListEnvironmentsAtom } from "../../state/presentation";
 import { useThreadSearch } from "../../state/queries";
 import { serverEnvironment } from "../../state/server";
 import { useThreadHasForkSource } from "../../state/use-thread-detail";
@@ -148,6 +148,10 @@ function PaletteContent(
   const sideChat = useSideChat(activeThreadRef?.environmentId ?? null, activeThread);
   const visitThread = useAtomCommand(threadEnvironment.visit, { reportFailure: false });
   const environments = useWorkspaceEnvironments();
+  const machineByEnvironmentId = useAtomValue(
+    threadListEnvironmentsAtom,
+    (state) => state.machineByEnvironmentId,
+  );
   const { savedConnectionsById } = useSavedRemoteConnections();
   const [mode, setMode] = useState(props.initialMode);
   const threadsOnly = mode === "threadPicker";
@@ -256,6 +260,9 @@ function PaletteContent(
         ...(threadsOnly
           ? {
               status: threadPickerStatus(thread),
+              ...(environments.length > 1
+                ? { machine: machineByEnvironmentId.get(thread.environmentId) ?? "server" }
+                : {}),
               ...(project && !project.isScratch ? { project } : {}),
             }
           : {}),
@@ -556,6 +563,7 @@ function PaletteContent(
     canShareWithGuest,
     canMoveThreads,
     environments.length,
+    machineByEnvironmentId,
     canMoveWorkspace,
     navigation,
     projects,
