@@ -54,6 +54,7 @@ import {
   contextCompactionTokenCounts,
   latestRunningWork,
   workEntriesViewedImagePaths,
+  workGroupImages,
   liveThoughtLine,
   collapseWorkEntryWhitespace,
   workEntryHiddenByToolCallVisibility,
@@ -690,6 +691,7 @@ type MessagesTimelineRowContent =
     }
   | {
       kind: "work-live";
+      pendingImagePaths?: readonly string[];
       id: string;
       createdAt: string;
       entry: WorkLogEntry;
@@ -2525,7 +2527,7 @@ export function deriveMessagesTimelineRows(
     if (activeWorkRow === null) return;
     nextRows.push({
       ...activeWorkRow,
-      viewedImagePaths: workEntriesViewedImagePaths(activeWorkRow.groupedEntries),
+      ...workGroupImages(activeWorkRow.groupedEntries),
     });
     hasActivityRow ||= activeWorkRow.active;
     appendWorkGroupDetails(
@@ -2770,7 +2772,7 @@ export function deriveMessagesTimelineRows(
         ),
       );
       if (visibleGroupedEntries.length > 0) {
-        const viewedImagePaths = workEntriesViewedImagePaths(visibleGroupedEntries);
+        const { viewedImagePaths, pendingImagePaths } = workGroupImages(visibleGroupedEntries);
         const latestActiveToolEntry = latestRunningWork(visibleGroupedEntries, (entry) =>
           workEntryIsInActiveRun(entry) ? entry : null,
         );
@@ -2783,6 +2785,7 @@ export function deriveMessagesTimelineRows(
             entry: latestActiveToolEntry,
             groupedEntries: visibleGroupedEntries,
             viewedImagePaths,
+            pendingImagePaths,
             groupId,
             expanded: workGroupExpanded(groupId),
             active: true,

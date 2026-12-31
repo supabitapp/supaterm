@@ -2477,10 +2477,12 @@ function renderFeedEntry(
 ) {
   const entry = info.item;
   const { markdownStyles, iconSubtleColor, userBubbleColor } = props;
+  const pendingImagePaths = entry.type === "work-toggle" ? entry.pendingImagePaths : undefined;
   const thumbnails =
-    "viewedImagePaths" in entry && entry.viewedImagePaths?.length ? (
+    "viewedImagePaths" in entry && (entry.viewedImagePaths?.length || pendingImagePaths?.length) ? (
       <ViewedImageThumbnails
-        paths={entry.viewedImagePaths}
+        paths={entry.viewedImagePaths ?? []}
+        pendingPaths={pendingImagePaths}
         environmentId={props.environmentId}
         threadId={props.threadId}
         workspaceRoot={props.workspaceRoot}
@@ -5307,6 +5309,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
   // corrects each row's height as it mounts — the feed visibly jumps.
   const getFixedItemSize = (entry: ThreadFeedRow, index: number) => {
     if ("viewedImagePaths" in entry && entry.viewedImagePaths?.length) return undefined;
+    if (entry.type === "work-toggle" && entry.pendingImagePaths?.length) return undefined;
     if (gapSeamsByRow.has(entry.id)) return undefined;
     if (entry.type === "pending-fold") {
       return workRowSizing.fixedRowHeight === undefined

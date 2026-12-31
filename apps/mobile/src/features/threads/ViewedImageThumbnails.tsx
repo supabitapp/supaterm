@@ -2,7 +2,8 @@ import { resolveViewedImageAsset } from "@supaterm/client-runtime/work-log/prese
 import type { EnvironmentId, ThreadId } from "@supaterm/contracts/baseSchemas";
 import { viewedImageMarkdownSource } from "@supaterm/shared/markdownLinks";
 import { useRef } from "react";
-import { ScrollView, type ScrollViewInstance } from "react-native";
+import { useGT } from "gt-react-native";
+import { ScrollView, type ScrollViewInstance, View } from "react-native";
 import { FilePreviewGallery } from "../../components/ui/FilePreviewGallery";
 import type { FilePreviewSource } from "../../components/ui/FilePreviewModal.types";
 import { resolveMarkdownMediaPreview } from "../../lib/markdownMedia";
@@ -39,10 +40,12 @@ export function viewedImageSource(path: string, context: ImageContext) {
 export function ViewedImageThumbnails(
   props: ImageContext & {
     paths: readonly string[];
+    pendingPaths?: readonly string[] | undefined;
     animate: boolean;
     onPressPreview: (source: FilePreviewSource) => void;
   },
 ) {
+  const gt = useGT();
   const scroll = useRef<ScrollViewInstance>(null);
   const images = props.paths.flatMap((path) => {
     const image = viewedImageSource(path, props);
@@ -66,6 +69,15 @@ export function ViewedImageThumbnails(
             thumbnail={props.animate ? "live" : "static"}
             showCaption={false}
             onPressPreview={props.onPressPreview}
+          />
+        ))}
+        {props.pendingPaths?.map((path) => (
+          <View
+            key={path}
+            accessible
+            accessibilityLabel={gt`Loading image…`}
+            className="rounded-[10px] bg-md-code-bg"
+            style={{ width: 40, height: 40 }}
           />
         ))}
       </ScrollView>

@@ -73,6 +73,7 @@ import {
   toolGroupSummaryKind,
   latestRunningWork,
   workEntriesViewedImagePaths,
+  workGroupImages,
   type ToolGroupSummaryKind,
   type WorkLogPresentationEntry,
   type WorkLogToolLifecycleStatus,
@@ -290,6 +291,7 @@ type ThreadFeedEntryContent =
     }
   | {
       readonly type: "work-toggle";
+      readonly pendingImagePaths?: readonly string[];
       readonly viewedImagePaths?: readonly string[];
       readonly id: string;
       readonly createdAt: string;
@@ -3286,7 +3288,7 @@ function appendToolGroupRows(
   const shimmer = activeTail && (active || latestActivity.status === "success");
   const singleActivity = activities.length === 1 ? latestActivity : null;
   const workEntries = activities.map((activity) => activity.workEntry);
-  const viewedImagePaths = workEntriesViewedImagePaths(workEntries);
+  const { viewedImagePaths, pendingImagePaths } = workGroupImages(workEntries);
   const groupSummary = summarizeToolGroup(workEntries, resolve, locale);
   let thought = "";
   let streamingThoughtItemId: TurnItemId | undefined;
@@ -3328,6 +3330,7 @@ function appendToolGroupRows(
 
   if (
     !viewedImagePaths.length &&
+    !pendingImagePaths.length &&
     singleActivity !== null &&
     singleActivity.workEntry.itemType !== "reasoning"
   ) {
@@ -3369,6 +3372,7 @@ function appendToolGroupRows(
   result.push({
     type: "work-toggle",
     viewedImagePaths,
+    pendingImagePaths,
     id,
     historyEndOrdinal: activities.at(-1)?.projectedItem.item.ordinal,
     createdAt: sourceGroup.createdAt,

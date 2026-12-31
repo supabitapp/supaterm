@@ -15,7 +15,7 @@ import {
   type WorkLogPresentationEntry,
   workEntryIndicatesToolFailure,
   workEntryDisplayIndicatesToolFailure,
-  workEntriesViewedImagePaths,
+  workGroupImages,
 } from "./presentation.js";
 
 describe("contextCompactionTokenCounts", () => {
@@ -249,7 +249,7 @@ describe("resolveWorkEntryToolPresentation", () => {
   );
 });
 
-describe("workEntriesViewedImagePaths", () => {
+describe("workGroupImages", () => {
   const read = (
     id: string,
     path: string,
@@ -266,7 +266,7 @@ describe("workEntriesViewedImagePaths", () => {
 
   it("shows distinct images only after a read succeeds", () => {
     expect(
-      workEntriesViewedImagePaths([
+      workGroupImages([
         read("done", "/repo/a.png", "completed"),
         read("running", "/repo/b.png", "inProgress"),
         read("missing", "/repo/c.png", "failed"),
@@ -275,13 +275,13 @@ describe("workEntriesViewedImagePaths", () => {
         read("queued", "/repo/f.png", "idle"),
         read("again", "/repo/a.png", "inProgress"),
       ]),
-    ).toEqual(["/repo/a.png"]);
+    ).toEqual({ viewedImagePaths: ["/repo/a.png"], pendingImagePaths: ["/repo/b.png"] });
     expect(
-      workEntriesViewedImagePaths([
+      workGroupImages([
         read("running", "/repo/b.png", "inProgress"),
         read("done", "/repo/b.png", "completed"),
       ]),
-    ).toEqual(["/repo/b.png"]);
+    ).toEqual({ viewedImagePaths: ["/repo/b.png"], pendingImagePaths: [] });
   });
 });
 

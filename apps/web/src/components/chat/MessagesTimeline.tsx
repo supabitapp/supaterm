@@ -2060,6 +2060,7 @@ function getItemType(item: MessagesTimelineRow) {
 }
 
 const TimelineRowContent = memo(function TimelineRowContent({ row }: { row: TimelineRow }) {
+  const pendingImagePaths = row.kind === "work-live" ? row.pendingImagePaths : undefined;
   const usesWorkLogBlock =
     row.kind === "work" ||
     row.kind === "work-live" ||
@@ -2111,8 +2112,12 @@ const TimelineRowContent = memo(function TimelineRowContent({ row }: { row: Time
         <WorkLogBlock
           continues={row.continuesWorkLog}
           trailing={
-            row.viewedImagePaths?.length ? (
-              <ViewedImageThumbnails paths={row.viewedImagePaths} live={row.kind === "work-live"} />
+            row.viewedImagePaths?.length || pendingImagePaths?.length ? (
+              <ViewedImageThumbnails
+                paths={row.viewedImagePaths ?? []}
+                pendingPaths={pendingImagePaths}
+                live={row.kind === "work-live"}
+              />
             ) : null
           }
         >

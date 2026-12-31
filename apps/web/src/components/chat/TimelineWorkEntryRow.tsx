@@ -371,13 +371,16 @@ export const SimpleWorkEntryRow = memo(function SimpleWorkEntryRow(props: WorkEn
 
 export function ViewedImageThumbnails({
   paths,
+  pendingPaths,
   live,
 }: {
   paths: readonly string[];
+  pendingPaths?: readonly string[] | undefined;
   live?: boolean;
 }) {
   const { threadRef, workspaceRoot, onImageExpand } = use(TimelineRowCtx);
-  if (!threadRef || !paths.length) return null;
+  const gt = useGT();
+  if (!threadRef) return null;
   return (
     <div className="ms-auto flex max-w-[min(45%,11rem)] shrink-0 flex-row-reverse overflow-x-auto [scrollbar-width:none]">
       <div className="flex shrink-0 gap-1 py-0.5" data-image-gallery>
@@ -405,6 +408,14 @@ export function ViewedImageThumbnails({
             />
           ) : null;
         })}
+        {pendingPaths?.map((path) => (
+          <span
+            key={path}
+            role="status"
+            aria-label={gt`Loading image`}
+            className="h-6 w-10 shrink-0 rounded-sm border border-border/40 bg-muted/60"
+          />
+        ))}
       </div>
     </div>
   );
