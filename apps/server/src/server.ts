@@ -54,6 +54,7 @@ import * as Ws from "./ws.ts";
 import * as AgentScopeLive from "./process/agentScope.ts";
 import * as ExternalLauncher from "./process/externalLauncher.ts";
 import * as AsarSafeFileSystem from "./AsarSafeFileSystem.ts";
+import * as GitFileReads from "./GitFileReads.ts";
 import * as ProcessLauncher from "./process/ProcessLauncher.ts";
 import * as SpawnWorker from "./process/SpawnWorker.ts";
 import * as WatchWorker from "./process/WatchWorker.ts";
@@ -364,6 +365,7 @@ const layerResourceDiagnostics = Layer.mergeAll(
 // NodeServices and NodeHttpServer each output Node's own spawner and file system, so each is
 // followed by these.
 const layerFileSystem = WatchWorker.layer.pipe(
+  Layer.provide(GitFileReads.layer),
   Layer.provide(AsarSafeFileSystem.layer),
   Layer.provide(NodeServices.layer),
 );
