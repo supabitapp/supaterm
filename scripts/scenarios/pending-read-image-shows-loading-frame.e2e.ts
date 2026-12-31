@@ -122,7 +122,9 @@ test(
       await supaterm.open({ threadId });
       await screen.getByText("Read demo/later.png", { exact: true }).waitFor({ timeout: 60_000 });
       // The strip's frame shows either state; the bug is which one it is while the Read runs.
-      const frame = browser.locator('[data-image-gallery] :is([role="status"], [role="alert"])');
+      const frame = browser.locator(
+        '[data-timeline-row-kind="work-live"] :is([role="status"], [role="alert"])',
+      );
       await frame.first().waitFor({ timeout: 10_000 });
       await app.screenshot("while-reading");
       await expect(frame).toHaveAttribute("aria-label", "Loading image");
