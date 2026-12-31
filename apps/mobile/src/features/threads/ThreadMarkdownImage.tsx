@@ -39,6 +39,8 @@ import {
 } from "./markdownImageSize";
 import { T, useGT, useMessages } from "gt-react-native";
 
+export const viewedImageThumbnailStyle = { width: 26, height: 26, borderRadius: 6 };
+
 /** Use known feed width immediately; later image measurement would move already-positioned rows. */
 export const MarkdownImageAvailableWidthContext = createContext(0);
 
@@ -168,7 +170,7 @@ export function ThreadMarkdownImageView(props: {
     availableWidth > 0 ? Math.min(availableWidth, MARKDOWN_IMAGE_MAX_WIDTH) : "100%";
   if (props.thumbnail && failed) return null;
   const frameStyle: ViewStyle = props.thumbnail
-    ? { width: 40, height: 40 }
+    ? viewedImageThumbnailStyle
     : (displaySize ?? { width: placeholderWidth, aspectRatio: 16 / 9 });
 
   return (
@@ -204,7 +206,7 @@ export function ThreadMarkdownImageView(props: {
             <MediaActionsMenu media={mediaActions}>
               <ZoomableImagePressable
                 key={props.sourceKey}
-                hitSlop={props.thumbnail ? 2 : undefined}
+                hitSlop={props.thumbnail ? 9 : undefined}
                 accessibilityRole="imagebutton"
                 accessibilityLabel={
                   props.thumbnail && props.alt

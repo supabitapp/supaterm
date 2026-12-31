@@ -2,16 +2,16 @@ import ImageIO
 import UIKit
 
 final class SupatermImageFilmstrip: UICollectionView, UICollectionViewDataSource, UICollectionViewDelegate {
-  private let titles: [String]
+  private let labels: [String]
   private let thumbnail: (Int) -> UIImage?
   private let file: (Int) -> URL?
   private let navigate: (Int) -> Void
   private var current: Int
   private var lastWidth: CGFloat = 0
 
-  init(titles: [String], index: Int, thumbnail: @escaping (Int) -> UIImage?,
+  init(labels: [String], index: Int, thumbnail: @escaping (Int) -> UIImage?,
        file: @escaping (Int) -> URL?, navigate: @escaping (Int) -> Void) {
-    self.titles = titles
+    self.labels = labels
     self.thumbnail = thumbnail
     self.file = file
     self.navigate = navigate
@@ -55,13 +55,13 @@ final class SupatermImageFilmstrip: UICollectionView, UICollectionViewDataSource
   }
 
   func collectionView(_ collectionView: UICollectionView, numberOfItemsInSection section: Int) -> Int {
-    titles.count
+    labels.count
   }
 
   func collectionView(_ collectionView: UICollectionView, cellForItemAt path: IndexPath) -> UICollectionViewCell {
     let cell = dequeueReusableCell(withReuseIdentifier: "thumbnail", for: path) as! ThumbnailCell
-    cell.accessibilityLabel = titles[path.item]
-    cell.accessibilityValue = "\(path.item + 1)/\(titles.count)"
+    cell.accessibilityLabel = labels[path.item]
+    cell.accessibilityValue = "\(path.item + 1)/\(labels.count)"
     cell.show(thumbnail(path.item), file: file(path.item))
     return cell
   }

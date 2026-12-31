@@ -42,6 +42,29 @@ describe("ExpandedImageDialog", () => {
     await expect.element(last).not.toBeInTheDocument();
   });
 
+  it("reveals the last page on open and retries a failed thumbnail when selected", async () => {
+    const src = document.createElement("canvas").toDataURL();
+    const load = vi
+      .fn(async () => ({ src, name: "retry.png" }))
+      .mockRejectedValueOnce(new Error("offline"));
+    const images = Array.from({ length: 60 }, (_, i) => ({ src, name: `${i}.png` }));
+    await using screen = await render(
+      <ExpandedImageDialog
+        preview={{
+          images: [...images, { name: "retry.png", src: null, load }, { name: "last.png", src }],
+          index: 61,
+        }}
+        onClose={vi.fn()}
+      />,
+    );
+    const last = screen.getByRole("button", { name: "last.png (62/62)" });
+    await expect.element(last).toBeInViewport();
+    await vi.waitFor(() => expect(load).toHaveBeenCalledOnce());
+    await userEvent.click(screen.getByRole("button", { name: "retry.png (61/62)" }));
+    await expect.element(screen.getByRole("img", { name: "retry.png" })).toBeVisible();
+    expect(load).toHaveBeenCalledTimes(2);
+  });
+
   it("disables Draw on image when the image fails to load", async () => {
     const file = new File(["not an image"], "shot.png", { type: "image/png" });
     const edit = { file, name: "shot.png", mimeType: "image/png", save: vi.fn() };

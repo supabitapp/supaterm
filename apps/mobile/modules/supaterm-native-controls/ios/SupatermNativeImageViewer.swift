@@ -537,7 +537,8 @@ final class SupatermImageViewerController: UIViewController, UIScrollViewDelegat
     view.addSubview(pager)
     for index in titles.indices {
       let page = SupatermImageViewerPage()
-      page.imageView.accessibilityLabel = titles[index]
+      page.imageView.accessibilityLabel = titles[index].replacingOccurrences(
+        of: "[-_.]+", with: " ", options: .regularExpression)
       page.onRetry = { [weak self] in self?.onRetry(index) }
       page.scroll.panGestureRecognizer.require(toFail: dismissPan)
       page.setLoading()
@@ -555,8 +556,10 @@ final class SupatermImageViewerController: UIViewController, UIScrollViewDelegat
     singleTap.require(toFail: doubleTap)
     pager.addGestureRecognizer(singleTap)
     if titles.count > 1 {
-      let strip = SupatermImageFilmstrip(titles: titles, index: currentIndex, thumbnail: thumbnail,
-                                         file: fileForPage) { [weak self] index in self?.scroll(to: index) }
+      let strip = SupatermImageFilmstrip(
+        labels: pages.map { $0.imageView.accessibilityLabel ?? "" }, index: currentIndex,
+        thumbnail: thumbnail, file: fileForPage
+      ) { [weak self] index in self?.scroll(to: index) }
       filmstrip = strip
       strip.alpha = 0
       strip.translatesAutoresizingMaskIntoConstraints = false

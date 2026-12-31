@@ -10,6 +10,9 @@ import {
   XIcon,
 } from "@supaterm/icons";
 
+import { useStableCallback } from "~/hooks/useStableCallback";
+import { observeIntersection } from "~/lib/observeIntersection";
+import { AttachmentImage } from "../media/AttachmentImage";
 import { useOwnerWindow } from "~/lib/ownerWindow";
 import { cn } from "~/lib/utils";
 import { Button } from "../ui/button";
@@ -148,6 +151,23 @@ function GalleryThumbnail({
   onSelect: () => void;
   onVisible: () => void;
 }) {
+  const button = useRef<HTMLButtonElement>(null);
+  // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- keep the selected button in view when the portal mounts and the user changes pages
+  useLayoutEffect(() => {
+    const node = button.current;
+    if (!selected || !node) return;
+    if (node.parentElement?.contains(node.ownerDocument.activeElement))
+      node.focus({ preventScroll: true });
+    node.scrollIntoView({ block: "nearest", inline: "center", behavior: "instant" });
+  }, [selected]);
+  const load = useStableCallback(onVisible);
+  // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- resolve only links whose thumbnail is visible in the scrolling strip
+  useLayoutEffect(() => {
+    if (!item.load || !button.current) return;
+    return observeIntersection(button.current, (entry) => {
+      if (entry.isIntersecting) load();
+    });
+  }, [item.load, load]);
   const [failedSrc, setFailedSrc] = useState<string | null>(null);
   return (
     <button
@@ -156,21 +176,7 @@ function GalleryThumbnail({
       aria-current={selected ? "true" : undefined}
       tabIndex={selected ? 0 : -1}
       onClick={onSelect}
-      ref={
-        item.load
-          ? (node) => {
-              if (!node) return;
-              const observer = new IntersectionObserver(([entry]) => {
-                if (entry?.isIntersecting) {
-                  observer.disconnect();
-                  onVisible();
-                }
-              });
-              observer.observe(node);
-              return () => observer.disconnect();
-            }
-          : undefined
-      }
+      ref={button}
       className={cn(
         "flex size-12 shrink-0 cursor-pointer touch-manipulation items-center justify-center overflow-hidden rounded-lg border-2 bg-black/80 text-white -outline-offset-4 focus-visible:outline-2 focus-visible:outline-white",
         selected
@@ -181,7 +187,9 @@ function GalleryThumbnail({
       {item.type === "video" ? (
         <PlayIcon aria-hidden="true" className="size-4" />
       ) : item.src && failedSrc !== item.src ? (
-        <img
+        <AttachmentImage
+          name={item.name}
+          mimeType={itemMimeType(item)}
           alt=""
           src={item.src}
           loading="lazy"
@@ -208,7 +216,6 @@ export const ExpandedImageDialog = memo(function ExpandedImageDialog({
     () => new Map(),
   );
   const loading = useRef(new Set<ExpandedImageItem>());
-  const strip = useRef<HTMLDivElement>(null);
   const [failedImageSrc, setFailedImageSrc] = useState<string | null>(null);
   const zoomableImageRef = useRef<ZoomableImageHandle>(null);
   const [editing, setEditing] = useState(false);
@@ -236,15 +243,6 @@ export const ExpandedImageDialog = memo(function ExpandedImageDialog({
   const imageCount = preview.images.length;
   const index =
     imageCount > 0 ? (((preview.index + imageOffset) % imageCount) + imageCount) % imageCount : 0;
-  // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- keep keyboard focus and the visible strip aligned with the selected page
-  useLayoutEffect(() => {
-    if (editing) return;
-    const row = strip.current;
-    const active = row?.querySelectorAll("button")[index];
-    if (!row || !active) return;
-    if (row.contains(row.ownerDocument.activeElement)) active.focus({ preventScroll: true });
-    active.scrollIntoView({ block: "nearest", inline: "center", behavior: "instant" });
-  }, [index, editing]);
   const page = preview.images[index];
   const previewItem = page && (loaded.get(page) ?? page);
   const editedImage = editedImages[index];
@@ -300,12 +298,14 @@ export const ExpandedImageDialog = memo(function ExpandedImageDialog({
   useCloseOnBack(editStatus.saving, () => {});
 
   const loadImage = (next: ExpandedImageItem) => {
-    if (!next.load || loaded.has(next) || loading.current.has(next)) return;
+    if (!next.load || loaded.get(next)?.src || loading.current.has(next)) return;
+    if (loaded.has(next)) setLoaded((current) => new Map(current).set(next, next));
     loading.current.add(next);
     void next
       .load()
       .catch(() => null)
       .then((resolved) => {
+        loading.current.delete(next);
         setLoaded((current) =>
           new Map(current).set(next, resolved ?? { name: next.name, src: null }),
         );
@@ -533,10 +533,7 @@ export const ExpandedImageDialog = memo(function ExpandedImageDialog({
           </div>
         </MediaActions>
         {imageCount > 1 && !editing && (
-          <div
-            ref={strip}
-            className="absolute bottom-0 left-1/2 z-20 flex w-max max-w-[calc(100%-6rem)] -translate-x-1/2 gap-1.5 overflow-x-auto overscroll-x-contain p-1 [scrollbar-width:none] sm:max-w-full"
-          >
+          <div className="absolute bottom-0 left-1/2 z-20 flex w-max max-w-[calc(100%-6rem)] -translate-x-1/2 gap-1.5 overflow-x-auto overscroll-x-contain p-1 [scrollbar-width:none] sm:max-w-full">
             {withOccurrenceKeys(preview.images, (image) => image.name).map(
               ({ item: image, key }, i) => {
                 const resolved = loaded.get(image) ?? image;
