@@ -35,7 +35,7 @@ Remap under **Copy Link or Thread** and **Copy Number** in **Settings → Keybin
 
 ## Switch threads and find files
 
-Press `mod+p` to switch threads. The picker follows the sidebar’s order and groups, including the same numbered shortcuts. Type to search across groups, including collapsed ones. The numbers then follow the results. Press `Enter` to open the selected thread. Use `mod+k` to include commands and message matches. Press `mod+alt+p` to pin or unpin the current thread.
+Press `mod+p` to switch threads. The picker follows the sidebar’s order and groups, including the same numbered shortcuts. Type to search across groups, including collapsed ones. The numbers then follow the results. Press `Enter` to open the selected thread. Use `mod+k` to include commands and message matches. While searching, press `mod+s` to switch between **Best match** and **Newest first**. Press `mod+alt+p` to pin or unpin the current thread.
 
 Press `mod+shift+p` to find a file by name or `mod+shift+f` to search file contents.
 

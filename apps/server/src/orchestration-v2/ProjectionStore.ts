@@ -24,7 +24,6 @@ import {
   findProviderHandoffAtRewindBoundary,
   applyOrchestrationV2ThreadVisit,
   isQueuedProviderThreadPlaceholder,
-  IDLE_COMPACTION_TEXT,
   idleCompactionOf,
   isProviderNativeSubagentThread,
   OrchestrationV2AppThreadJson as OrchestrationV2AppThreadJsonSchema,
@@ -147,6 +146,7 @@ import {
   DEFERRED_COMMAND_MESSAGE_CONDITION,
   JAVASCRIPT_TRIM_WHITESPACE,
 } from "./deferredCommandMessage.ts";
+import { shellActivitySql } from "./shellActivitySql.ts";
 import { cjkSearchPairs, readableSearchText } from "./messageSearchIndex.ts";
 import { PULL_REQUEST_WATCH_CANDIDATE_CONDITION } from "./pullRequestWatch.ts";
 import {
@@ -13308,76 +13308,14 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
           ),
         );
 
-    // A message's text trimmed of JavaScript trim whitespace.
-    const trimmedMessageText = (alias: string) =>
-      sql`trim(json_extract(${sql.literal(`${alias}.payload_json`)}, '$.text'),
-        char(9, 10, 11, 12, 13, 32, 160, 5760, 8192, 8193, 8194, 8195,
-          8196, 8197, 8198, 8199, 8200, 8201, 8202, 8232, 8233, 8239, 8287, 12288, 65279)
-      )`;
-    const isIdleCompactionMessage = (alias: string) => {
-      const payload = sql.literal(`${alias}.payload_json`);
-      return sql`(
-        ${sql.literal(`${alias}.role`)} = 'user'
-        AND lower(${trimmedMessageText(alias)}) = ${IDLE_COMPACTION_TEXT}
-        AND coalesce(json_array_length(${payload}, '$.attachments'), 0) = 0
-        AND (
-          json_extract(${payload}, '$.idleCompaction') IS NOT NULL
-          OR (
-            json_extract(${payload}, '$.createdBy') = 'agent'
-            AND json_extract(${payload}, '$.creationSource') = 'server'
-          )
-        )
-      )`;
-    };
-    const isSilentShellRun = (alias: string) => {
-      const run = sql.literal(alias);
-      return sql`(
-        ${run}.status <> 'failed'
-        AND EXISTS (
-          SELECT 1 FROM orchestration_v2_projection_messages prompt
-          WHERE prompt.message_id = json_extract(${run}.payload_json, '$.userMessageId')
-            AND ${isIdleCompactionMessage("prompt")}
-        ) AND NOT EXISTS (
-          SELECT 1 FROM orchestration_v2_projection_turn_items compaction
-          WHERE compaction.thread_id = ${run}.thread_id AND compaction.run_id = ${run}.run_id
-            AND compaction.type = 'compaction'
-            AND compaction.status = 'failed'
-        )
-      )`;
-    };
-    // The newest run not held or outlived before it started, matching latestUnheldRun.
-    const presentedShellRunId = (threadId: Statement.Fragment) => sql`(
-      SELECT candidate.run_id
-      FROM orchestration_v2_projection_runs candidate
-      WHERE candidate.thread_id = ${threadId}
-        AND NOT (
-          candidate.status = 'queued'
-          AND json_extract(candidate.payload_json, '$.queueHeld') IS 1
-        )
-        AND NOT (
-          candidate.status = 'cancelled'
-          AND json_extract(candidate.payload_json, '$.startedAt') IS NULL
-          AND candidate.completed_at IS NOT NULL
-          -- A scalar subquery keeps ORDER BY, so the walk starts at the nearest earlier run,
-          -- which usually settles it; EXISTS would scan from the oldest.
-          AND (
-            SELECT 1 FROM orchestration_v2_projection_runs earlier
-            WHERE earlier.thread_id = candidate.thread_id
-              AND earlier.ordinal < candidate.ordinal
-              AND earlier.status <> 'queued'
-              AND NOT ${isSilentShellRun("earlier")}
-              AND (
-                earlier.completed_at IS NULL
-                OR julianday(earlier.completed_at) >= julianday(candidate.completed_at)
-              )
-            ORDER BY earlier.ordinal DESC
-            LIMIT 1
-          ) IS NOT NULL
-        )
-        AND NOT ${isSilentShellRun("candidate")}
-      ORDER BY candidate.ordinal DESC, candidate.run_id DESC
-      LIMIT 1
-    )`;
+    const {
+      trimmedMessageText,
+      isIdleCompactionMessage,
+      isSilentShellRun,
+      presentedShellRunId,
+      latestUserMessageAt,
+      latestUserAuthoredMessageAt,
+    } = shellActivitySql(sql);
 
     const permissionDeniedShellRun = (alias: string) => {
       const run = sql.literal(alias);
@@ -13530,24 +13468,6 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
         AND kind = 'root_turn' AND run_id IS NULL
     `;
 
-    const latestUserMessage = (authored: boolean) => sql`(
-      SELECT message.updated_at
-      FROM orchestration_v2_projection_messages message
-      WHERE message.thread_id = t.thread_id
-        AND message.role = 'user'
-        ${
-          authored
-            ? sql`AND json_valid(message.payload_json)
-                  AND json_extract(message.payload_json, '$.createdBy') = 'user'
-                  AND json_extract(message.payload_json, '$.scheduledTaskId') IS NULL`
-            : sql``
-        }
-        AND NOT ${isIdleCompactionMessage("message")}
-      ORDER BY message.updated_at DESC, message.message_id DESC
-      LIMIT 1
-    )`;
-    const latestUserMessageAt = latestUserMessage(false);
-    const latestUserAuthoredMessageAt = latestUserMessage(true);
     const linkReplyAt = sql`CASE WHEN EXISTS (
       SELECT 1 FROM orchestration_v2_projection_turn_items link
         INDEXED BY orchestration_v2_projection_turn_items_waiting_link_idx

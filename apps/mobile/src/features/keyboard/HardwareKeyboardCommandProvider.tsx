@@ -134,6 +134,7 @@ export function HardwareKeyboardCommandProvider({
       commands.add("threadPicker");
     } else {
       commands.delete("toggleThreadPin");
+      commands.delete("toggleSearchSort");
     }
     if ((pathname !== "/" && !pathname.startsWith("/threads/")) || terminalTakesControl) {
       for (const command of commands) {

@@ -18,6 +18,9 @@ import {
   makeThreadSearchKey,
   leadFor,
   nextShownOrder,
+  threadSearchSortPreference,
+  toggleThreadSearchSort,
+  visibleThreadSearch,
   type ShownOrder,
   threadSearchMatchKey,
   threadTitleMatchesQuery,
@@ -25,6 +28,34 @@ import {
 
 const envA = EnvironmentId.make("env-a");
 const envB = EnvironmentId.make("env-b");
+
+it("uses the last search order saved locally or on a writable environment", () => {
+  const local = { newestFirst: false, changedAt: 10 };
+  const shared = { newestFirst: true, changedAt: 20 };
+  const configs = new Map([
+    [envA, { settings: { threadSearchSort: shared } }],
+    [envB, { settings: { threadSearchSort: { newestFirst: false, changedAt: 30 } } }],
+  ]);
+  const writable = new Set([envA]);
+  const current = threadSearchSortPreference(local, configs, writable);
+  expect(current).toEqual(shared);
+  const updated = toggleThreadSearchSort(current, 15);
+  expect(updated.newestFirst).toBe(false);
+  expect(threadSearchSortPreference(updated, configs, writable)).toEqual(updated);
+});
+
+it("resets the order held by keyboard navigation when toggling search order", () => {
+  const previous = { query: "find", matches: [], newestFirst: true };
+  expect(visibleThreadSearch("find", null, previous, false).query).toBe("");
+  const ranked = ["best", "recent"];
+  const initial = nextShownOrder(null, "find", ranked, 2);
+  const recent = nextShownOrder(initial, "find", ["recent", "best"], 2, {
+    locked: true,
+    newestFirst: true,
+  });
+  expect(recent.keys).toEqual(["recent", "best"]);
+  expect(nextShownOrder(recent, "find", ranked, 2, { locked: true }).keys).toEqual(ranked);
+});
 
 it("matches thread titles regardless of accents and case, like the server search", () => {
   expect(threadTitleMatchesQuery("Résumé draft", "resume")).toBe(true);

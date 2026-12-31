@@ -18,6 +18,8 @@ import { useMemo, useState } from "react";
 
 import { scopedProjectKey } from "../../lib/scopedEntities";
 import { useThreadSearch } from "../../state/queries";
+import { useThreadSearchSort } from "./useThreadSearchSort";
+import { useHardwareKeyboardCommand } from "../keyboard/hardwareKeyboardCommands";
 import { canLeadThreadList } from "./threadList";
 
 const NO_MATCHES: ReadonlyMap<string, EnvironmentThreadSearchMatch & { readonly leads: boolean }> =
@@ -40,8 +42,14 @@ export function useThreadListSearchMatches(input: {
     readonly projectId: ProjectId;
   }> | null;
   readonly query: string;
+  readonly searchActive: boolean;
   readonly selectedThreadKey: string | null;
 }) {
+  const sort = useThreadSearchSort();
+  useHardwareKeyboardCommand(
+    input.searchActive && input.query.trim() ? "toggleSearchSort" : [],
+    sort.toggle,
+  );
   const [now] = useState(() => Date.now());
   const [shownOrder, setShownOrder] = useState<ShownOrder | null>(null);
   const environmentLabelById =
@@ -69,6 +77,7 @@ export function useThreadListSearchMatches(input: {
           }),
         );
   const search = useThreadSearch(input.environmentIds, input.query, {
+    newestFirst: sort.newestFirst,
     ...(input.projectRefs === null
       ? {}
       : { projectIdsByEnvironment: groupProjectIdsByEnvironment(input.projectRefs) }),
@@ -91,6 +100,7 @@ export function useThreadListSearchMatches(input: {
   );
   const rankedKeys = useMemo(() => {
     if (search.matches.length === 0) return [];
+    if (sort.newestFirst) return search.matches.map(threadSearchMatchKey);
     return rankMessageMatches(
       search.matches,
       (match) => subjectByKey.get(threadSearchMatchKey(match)),
@@ -98,13 +108,14 @@ export function useThreadListSearchMatches(input: {
       now,
       { picks: false },
     ).map(threadSearchMatchKey);
-  }, [now, search.matches, search.query, subjectByKey]);
+  }, [now, search.matches, search.query, sort.newestFirst, subjectByKey]);
   const matchByKey = useMemo(
     () => new Map(search.matches.map((match) => [threadSearchMatchKey(match), match])),
     [search.matches],
   );
   // A list shows every match, so nothing is cut; late ones go below once settled.
   const order = nextShownOrder(shownOrder, search.query, rankedKeys, Number.POSITIVE_INFINITY, {
+    newestFirst: sort.newestFirst,
     locked: search.isSettled,
     canLead: (key) =>
       canLeadThreadList({
@@ -127,6 +138,7 @@ export function useThreadListSearchMatches(input: {
     );
   }, [leadKey, matchByKey, order]);
   return {
+    sort,
     search,
     searchMatches,
     projectTitleByKey,

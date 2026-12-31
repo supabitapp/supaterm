@@ -9,6 +9,7 @@ import { searchThreadShellsAtom, steadyNavigationThreadShellsAtom } from "../../
 import { useLaunchingThreads } from "../../state/use-pending-new-tasks";
 import { useWorkspaceState } from "../../state/workspace";
 import type { WorkspaceListHeaderProps } from "../layout/workspace/WorkspaceListHeader.types";
+import { useThreadSearchSort } from "../threads/useThreadSearchSort";
 import { useThreadRows } from "../threads/thread-row-layout";
 import { buildHomeListFilterMenuItems, homeListFilterEnvironments } from "./home-list-filter-menu";
 import { useHomeListOptions } from "./home-list-options";
@@ -26,6 +27,7 @@ export function useThreadListFilter(
   onSelectThreads?: () => void,
 ) {
   const messages = useMessages();
+  const searchSort = useThreadSearchSort();
   const threads = useLaunchingThreads(
     useAtomValueWhileVisible(
       searching ? searchThreadShellsAtom : steadyNavigationThreadShellsAtom,
@@ -83,6 +85,7 @@ export function useThreadListFilter(
     customized: selectedEnvironmentId !== null || selectedProjectKey !== null,
     items: buildHomeListFilterMenuItems(
       {
+        searchSort,
         grouping: listOptions.threadGrouping,
         onGroupingChange: setThreadGrouping,
         rows,

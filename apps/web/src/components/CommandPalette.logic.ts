@@ -5,6 +5,7 @@ import {
   isMessagePhraseMatch,
   isNamePhraseMatch,
   PALETTE_SECONDARY_LIMIT,
+  PALETTE_MESSAGE_LIMIT,
   PALETTE_THREAD_LIMIT,
   projectSearchPathTerm,
   rankSearchGroups,
@@ -17,6 +18,7 @@ import {
 import {
   filterSearchableThreads,
   insertLead,
+  newestSearchResults,
   threadSearchSubject,
 } from "@supaterm/client-runtime/state/thread-search";
 import type { PaneSplitEdge } from "../chatPanes/layout";
@@ -241,6 +243,7 @@ export interface CommandPaletteItem {
   readonly descriptionBelow?: boolean;
   readonly threadContentMatch?: CommandPaletteThreadContentMatch;
   readonly timestamp?: string;
+  readonly searchTimestamp?: string;
   /** Thread rows rank by this, with use history, instead of by `searchTerms`. */
   readonly threadSearch?: ThreadSearchSubject;
   readonly threadGroupName?: string;
@@ -539,6 +542,7 @@ export function buildThreadActionItems<TThread extends BuildThreadActionItemsThr
       descriptionParts.push("Current thread");
     }
 
+    const searchTimestamp = resolveThreadActivityTimestamp(thread) ?? thread.createdAt;
     const leadingContent = input.renderLeadingContent?.(thread);
     const trailingContent = input.renderTrailingContent?.(thread);
     const description = input.renderDescription
@@ -550,6 +554,7 @@ export function buildThreadActionItems<TThread extends BuildThreadActionItemsThr
         kind: "action" as const,
         value: `thread:${thread.environmentId}:${thread.id}`,
         threadRef: { environmentId: thread.environmentId, threadId: thread.id },
+        searchTimestamp,
         searchTerms: [thread.title],
         ...(thread.group ? { threadGroupName: thread.group.name } : {}),
         // The shell itself keys the subject cache, so a copy would rebuild it every time.
@@ -564,10 +569,7 @@ export function buildThreadActionItems<TThread extends BuildThreadActionItemsThr
           ? { threadPicker: "search" as const }
           : {
               descriptionBelow: true,
-              timestamp: formatRelativeTimeLabel(
-                resolveThreadActivityTimestamp(thread) ?? thread.createdAt,
-                resolve,
-              ),
+              timestamp: formatRelativeTimeLabel(searchTimestamp, resolve),
             }),
         icon: typeof input.icon === "function" ? input.icon(thread) : input.icon,
       },
@@ -649,6 +651,7 @@ export function filterCommandPaletteGroups(
     threadMessageItems?: ReadonlyArray<CommandPaletteActionItem>;
     /** The value of the message item that leads; see `leadFor`. */
     leadingMessageValue?: string | null;
+    newestFirst?: boolean;
     now?: number;
   },
   resolve: MessageResolver = mSource,
@@ -722,16 +725,25 @@ export function filterCommandPaletteGroups(
 
   const messageItems = searchesEverything ? (input.threadMessageItems ?? []) : [];
   const currentQuery = searchQuery.trim();
-  const phraseItems = messageItems.filter(
-    (item) =>
-      item.threadContentMatch?.query === currentQuery &&
-      isMessagePhraseMatch(item.threadContentMatch.quality),
-  );
+  const phraseItems = input.newestFirst
+    ? []
+    : messageItems.filter(
+        (item) =>
+          item.threadContentMatch?.query === currentQuery &&
+          isMessagePhraseMatch(item.threadContentMatch.quality),
+      );
   const phraseValues = new Set(phraseItems.map((item) => item.value));
   const now = input.now ?? Date.now();
   const ranked = rankSearchGroups(
     searchableGroups.map((group) => {
       if (group.value !== "threads-search") return { group, items: group.items };
+      if (input.newestFirst)
+        return {
+          group,
+          items: group.items,
+          limit: PALETTE_THREAD_LIMIT,
+          timestamp: (item: CommandPaletteItem) => item.searchTimestamp,
+        };
       let secondaryCount = 0;
       for (const item of group.items) {
         if (item.secondary) secondaryCount += 1;
@@ -759,9 +771,14 @@ export function filterCommandPaletteGroups(
     // Hints are built only for the rows shown.
     const exactItems: Array<CommandPaletteActionItem | CommandPaletteSubmenuItem> = [];
     const items: Array<CommandPaletteActionItem | CommandPaletteSubmenuItem> = [];
-    for (const { item, match } of entries.toSorted(
-      (left, right) => Number(left.item.secondary ?? false) - Number(right.item.secondary ?? false),
-    )) {
+    const ordered =
+      input.newestFirst && group.value === "threads-search"
+        ? entries
+        : entries.toSorted(
+            (left, right) =>
+              Number(left.item.secondary ?? false) - Number(right.item.secondary ?? false),
+          );
+    for (const { item, match } of ordered) {
       if (exactItems.length + items.length >= limit) break;
       const namePhrase =
         !item.secondary && phraseValues.size > 0 && isNamePhraseMatch(match.quality);
@@ -785,6 +802,20 @@ export function filterCommandPaletteGroups(
   const unlistedMessages = messageItems.filter(
     (item) => !listed.has(item.value) && !phraseValues.has(item.value),
   );
+  if (input.newestFirst && unlistedMessages.length > 0) {
+    const threads = groups.find((group) => group.value === "threads-search");
+    const combined = {
+      value: "threads-search",
+      label: resolve(msg("Threads")),
+      items: newestSearchResults(
+        [...(threads?.items ?? []), ...unlistedMessages.slice(0, PALETTE_MESSAGE_LIMIT)],
+        (item) => item.searchTimestamp,
+      ),
+    };
+    return threads
+      ? groups.map((group) => (group === threads ? combined : group))
+      : [...groups, combined];
+  }
   const lead =
     contextOnly.size === 0
       ? undefined

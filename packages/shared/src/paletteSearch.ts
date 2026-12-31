@@ -2687,8 +2687,24 @@ export function rankMessageMatches<
   subjectOf: (match: T) => ThreadSearchSubject | undefined,
   normalizedQuery: string,
   now: number,
-  options?: { readonly picks?: boolean; readonly withoutTitleMatches?: boolean },
+  options?: {
+    readonly picks?: boolean;
+    readonly withoutTitleMatches?: boolean;
+    readonly newestFirst?: boolean;
+  },
 ): T[] {
+  if (options?.newestFirst) {
+    return matches
+      .filter((match) => {
+        const subject = subjectOf(match);
+        return (
+          subject &&
+          (!options.withoutTitleMatches ||
+            scoreThreadSearch(normalizedQuery, subject, now, { picks: false }) === null)
+        );
+      })
+      .sort((a, b) => (b.messageCreatedAt ?? "").localeCompare(a.messageCreatedAt ?? ""));
+  }
   return matches
     .flatMap((match) => {
       const subject = subjectOf(match);
@@ -2750,6 +2766,7 @@ export interface RankedSearchItem<T, M> {
 }
 
 type SearchGroupMatch = {
+  readonly newestAt?: number;
   readonly score: number;
   readonly quality: number;
   readonly strong: boolean;
@@ -2765,6 +2782,8 @@ type SearchGroupMatch = {
 // Linked threads lead; picks reorder word matches without passing whole-name matches.
 // Use reorders equal match classes without crossing classes or lifting prefixes over whole words.
 function compareSearchGroupMatches(left: SearchGroupMatch, right: SearchGroupMatch): number {
+  const byTime = (right.newestAt ?? 0) - (left.newestAt ?? 0);
+  if (byTime) return byTime;
   let delta = (right.linked ? 1 : 0) - (left.linked ? 1 : 0);
   if (delta) return delta;
   const rightClass = matchClass(right.quality);
@@ -2833,9 +2852,11 @@ export function rankSearchGroups<G, T, M extends SearchGroupMatch>(
   groups: ReadonlyArray<{
     readonly group: G;
     readonly items: ReadonlyArray<T>;
+    readonly timestamp?: (item: T) => string | undefined;
     readonly limit?: number;
   }>,
   score: (item: T, options: { readonly typos: boolean }, group: G) => M | null,
+  order: "ranked" | "input" = "ranked",
 ): Array<{ readonly group: G; readonly ranked: ReadonlyArray<RankedSearchItem<T, M>> }> {
   const rank = (typos: boolean) => {
     const options = { typos };
@@ -2848,7 +2869,7 @@ export function rankSearchGroups<G, T, M extends SearchGroupMatch>(
     }> = [];
 
     for (let groupIndex = 0; groupIndex < groups.length; groupIndex += 1) {
-      const { group, items, limit } = groups[groupIndex]!;
+      const { group, items, limit, timestamp } = groups[groupIndex]!;
       const normalizedLimit =
         limit === undefined || limit === Infinity || Number.isNaN(limit)
           ? undefined
@@ -2863,8 +2884,11 @@ export function rankSearchGroups<G, T, M extends SearchGroupMatch>(
       let best = -1;
       for (let itemIndex = 0; itemIndex < items.length; itemIndex += 1) {
         const item = items[itemIndex]!;
-        const match = score(item, options, group);
-        if (match === null) continue;
+        const result = score(item, options, group);
+        if (result === null) continue;
+        const match = timestamp
+          ? { ...result, newestAt: Date.parse(timestamp(item) ?? "") || 0 }
+          : result;
         if (match.strong) hasStrong = true;
         best = Math.max(best, matchClass(match.groupQuality ?? match.quality));
         if (bound === undefined || kept.length < bound) {
@@ -2899,7 +2923,9 @@ export function rankSearchGroups<G, T, M extends SearchGroupMatch>(
   result.matchedGroups.sort((left, right) => right.best - left.best || left.order - right.order);
   return result.matchedGroups.map(({ group, items }) => ({
     group,
-    ranked: items.sort(compareIndexedSearchItems).map(({ item, match }) => ({ item, match })),
+    ranked: (order === "ranked" ? items.sort(compareIndexedSearchItems) : items).map(
+      ({ item, match }) => ({ item, match }),
+    ),
   }));
 }
 
@@ -2910,8 +2936,9 @@ export function rankSearchItems<
 >(
   items: ReadonlyArray<T>,
   score: (item: T, options: { readonly typos: boolean }) => M | null,
+  order: "ranked" | "input" = "ranked",
 ): ReadonlyArray<RankedSearchItem<T, M>> {
-  return rankSearchGroups([{ group: null, items }], score)[0]?.ranked ?? [];
+  return rankSearchGroups([{ group: null, items }], score, order)[0]?.ranked ?? [];
 }
 
 export interface SearchTermsMatch {

@@ -248,7 +248,7 @@ const ThreadTransferTool = Tool.make("supaterm_thread_transfer", {
 const ThreadSearchTool = Tool.make("supaterm_thread_search", {
   ...commandTool,
   description:
-    "Search active non-subagent threads by title, branch, PR, project, then messages. `projectId`: one project, else yours, else all outside a thread. Not exhaustive.",
+    "Search active non-subagent threads by title, branch, PR, project or message. Defaults to current project or all. Not exhaustive.",
   parameters: Schema.Struct({
     environmentId: OrchestratorMcpEnvironmentTarget,
     ...OrchestrationSearchThreadsInput.fields,

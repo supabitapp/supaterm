@@ -9,6 +9,7 @@ export type HardwareKeyboardCommand =
   | "commandPalette"
   | "threadPicker"
   | "toggleThreadPin"
+  | "toggleSearchSort"
   | "paletteNext"
   | "palettePrevious"
   | "paletteDismiss"

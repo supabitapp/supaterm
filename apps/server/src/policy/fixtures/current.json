@@ -390,6 +390,13 @@
       "value": true,
       "locked": true
     },
+    "threadSearchSort": {
+      "value": {
+        "newestFirst": true,
+        "changedAt": 1
+      },
+      "locked": true
+    },
     "threadTitleInstructions": {
       "value": "",
       "locked": true

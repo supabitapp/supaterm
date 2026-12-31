@@ -50,6 +50,7 @@ import {
   plainSearchText,
   searchableThreadCondition,
 } from "./messageSearchIndex.ts";
+import { shellActivitySql } from "./shellActivitySql.ts";
 import { loadOlderDoneThreadsPage } from "./ShellStream.ts";
 import { withoutWebhookUrlToken } from "../scheduledTasks/webhookUrlToken.ts";
 
@@ -87,6 +88,7 @@ export class ThreadSearchError extends Schema.TaggedError<ThreadSearchError>()(
 
 // Token lists bind as JSON arrays, so any number of them is one parameter.
 const TokenList = Schema.fromJsonString(Schema.Array(Schema.String));
+const encodeThreadIds = Schema.encodeSync(TokenList);
 const SearchRequest = Schema.Struct({
   /** The trigram index's FTS5 query, or null when it cannot serve the query. */
   match: Schema.NullOr(Schema.String),
@@ -705,6 +707,7 @@ export class ThreadSearch extends Context.Service<
       readonly projectIds?: ReadonlyArray<ProjectId> | undefined;
       /** The caller's name for this environment, which its palette also matches. */
       readonly environmentLabel?: string | undefined;
+      readonly newestFirst?: boolean | undefined;
       readonly messageThreadIds: ReadonlyArray<ThreadId>;
     }) => Effect.Effect<ReadonlyArray<ThreadId>, ThreadSearchError>;
   }
@@ -1025,6 +1028,13 @@ export const make = Effect.gen(function* () {
       const match = matchMessage(text);
       if (match === null) continue;
       const current = best.get(row.threadId);
+      if (input.newestFirst) {
+        if (current) hitCounts.set(row.threadId, hitCount(row.threadId) + 1);
+        if (!current || (row.messageCreatedAt ?? "") > (current.row.messageCreatedAt ?? "")) {
+          best.set(row.threadId, { row, text, quality: match.quality, offset: match.offset });
+        }
+        continue;
+      }
       if (current === undefined || match.quality > current.quality) {
         hitCounts.set(row.threadId, 1);
         best.set(row.threadId, { row, text, quality: match.quality, offset: match.offset });
@@ -1040,6 +1050,25 @@ export const make = Effect.gen(function* () {
           best.set(row.threadId, { row, text, quality: match.quality, offset: match.offset });
         }
       }
+    }
+    const resultFor = (ranked: readonly Hit[]) => ({
+      matches: ranked.slice(0, limit).map(({ row, text, quality, offset }) => ({
+        hits: hitCount(row.threadId),
+        threadId: row.threadId,
+        messageId: row.messageId,
+        projectId: row.projectId,
+        source: row.source,
+        snippet: buildSearchSnippet(text, offset),
+        messageCreatedAt: row.messageCreatedAt,
+        quality,
+      })),
+    });
+    if (input.newestFirst) {
+      return resultFor(
+        [...best.values()].sort((a, b) =>
+          (b.row.messageCreatedAt ?? "").localeCompare(a.row.messageCreatedAt ?? ""),
+        ),
+      );
     }
     // Ranked as clients rank them, with picks and use, before the limit cuts:
     // a thread picked for this query must come back even when it only
@@ -1079,18 +1108,7 @@ export const make = Effect.gen(function* () {
       now,
       { picks: input.picks ?? true },
     );
-    return {
-      matches: ranked.slice(0, limit).map(({ row, text, quality, offset }) => ({
-        hits: hitCount(row.threadId),
-        threadId: row.threadId,
-        messageId: row.messageId,
-        projectId: row.projectId,
-        source: row.source,
-        snippet: buildSearchSnippet(text, offset),
-        messageCreatedAt: row.messageCreatedAt,
-        quality,
-      })),
-    };
+    return resultFor(ranked);
   });
 
   const search: ThreadSearch["Service"]["search"] = (input) =>
@@ -1103,29 +1121,53 @@ export const make = Effect.gen(function* () {
     readonly normalizedQuery: string;
     readonly now: number;
     readonly picks: boolean;
+    readonly newestFirst?: boolean | undefined;
   }) {
     // Filter matches first so latestUserMessageAt only scans matched threads, not all history.
     const noTypoOptions = { typos: false, picks: input.picks } as const;
     const typoOptions = { typos: true, picks: input.picks } as const;
-    const matched = rankSearchItems(input.candidates, (row, options) =>
-      scoreThreadSearch(
-        input.normalizedQuery,
-        row.base,
-        input.now,
-        options.typos ? typoOptions : noTypoOptions,
-      ),
+    const matched = rankSearchItems(
+      input.candidates,
+      (row, options) =>
+        scoreThreadSearch(
+          input.normalizedQuery,
+          row.base,
+          input.now,
+          options.typos ? typoOptions : noTypoOptions,
+        ),
+      input.newestFirst ? "input" : "ranked",
     );
-    if (matched.length <= 1) return matched;
+    if (input.newestFirst && matched.length) {
+      const ids = encodeThreadIds(matched.map(({ item }) => item.base.id));
+      const { latestUserMessageAt, presentedShellRunId } = shellActivitySql(sql);
+      const times = yield* read(sql<{ readonly id: ThreadId; readonly activity: string }>`
+        SELECT t.thread_id AS id, COALESCE(NULLIF(MAX(
+          COALESCE(${latestUserMessageAt}, ''),
+          COALESCE(r.requested_at, ''),
+          COALESCE(json_extract(r.payload_json, '$.startedAt'), ''),
+          COALESCE(r.completed_at, '')
+        ), ''), t.updated_at) AS activity
+        FROM orchestration_v2_projection_threads t
+        LEFT JOIN orchestration_v2_projection_runs r ON r.run_id = ${presentedShellRunId(sql.literal("t.thread_id"))}
+        WHERE t.thread_id IN (SELECT value FROM json_each(${ids}))
+      `);
+      const activityById = new Map(times.map((row) => [row.id, Date.parse(row.activity)]));
+      const ranked = matched.toSorted(
+        (a, b) => (activityById.get(b.item.base.id) ?? 0) - (activityById.get(a.item.base.id) ?? 0),
+      );
+      return { ranked, activityById };
+    }
+    if (matched.length <= 1) return { ranked: matched, activityById: undefined };
     const latestRows = yield* read(
       latestUserMessagesByThread({ threadIds: matched.map(({ item }) => item.base.id) }),
     );
     if (
       latestRows.every((row) => row.latestUserMessageAt === null && row.hasAnyUserRoleMessage === 0)
     ) {
-      return matched;
+      return { ranked: matched, activityById: undefined };
     }
     const latestById = new Map(latestRows.map((row) => [row.threadId, row] as const));
-    return rankSearchItems(
+    const ranked = rankSearchItems(
       matched.map(({ item }) => item),
       (row, options) => {
         const latest = latestById.get(row.base.id);
@@ -1137,6 +1179,7 @@ export const make = Effect.gen(function* () {
         );
       },
     );
+    return { ranked, activityById: undefined };
   });
 
   let titleCandidateSubjects = new Map<ThreadId, TitleCandidateSubject>();
@@ -1207,7 +1250,8 @@ export const make = Effect.gen(function* () {
     const titleById = new Map(
       candidates.map((subject) => [subject.base.id, subject.title] as const),
     );
-    const titleRanked = yield* rankTitles({
+    const { ranked: titleRanked, activityById } = yield* rankTitles({
+      newestFirst: input.newestFirst,
       candidates,
       normalizedQuery,
       now,
@@ -1226,6 +1270,7 @@ export const make = Effect.gen(function* () {
     const { matches } = yield* searchMessages({
       query: input.query,
       limit: 50,
+      ...(input.newestFirst ? { newestFirst: true } : {}),
       projectIds: input.projectId === undefined ? null : [input.projectId],
       excludedThreadIds: shown,
       picks: false,
@@ -1236,6 +1281,15 @@ export const make = Effect.gen(function* () {
         ...match,
         title: titleById.get(match.threadId)!,
       }));
+    if (input.newestFirst) {
+      const timeOf = (hit: ThreadSearchHit) =>
+        activityById?.get(hit.threadId) ?? (Date.parse(hit.messageCreatedAt ?? "") || 0);
+      return {
+        matches: [...titleHits, ...messageHits]
+          .sort((a, b) => timeOf(b) - timeOf(a))
+          .slice(0, limit),
+      };
+    }
     // Titles come first, but a fifth of the slots stay for message matches,
     // as the palette keeps its "In messages" section.
     const messageSlots = Math.min(messageHits.length, Math.floor(limit / 5));
@@ -1302,7 +1356,7 @@ export const make = Effect.gen(function* () {
 
   const searchOlderDone: ThreadSearch["Service"]["searchOlderDone"] = Effect.fn(
     "ThreadSearch.searchOlderDone",
-  )(function* ({ query, before, projectIds, environmentLabel, messageThreadIds }) {
+  )(function* ({ query, before, projectIds, environmentLabel, messageThreadIds, newestFirst }) {
     const normalizedQuery = foldSearchQuery(query);
     const now = DateTime.toEpochMillis(yield* DateTime.now);
     const label = environmentLabel ?? null;
@@ -1359,11 +1413,12 @@ export const make = Effect.gen(function* () {
             : null;
       }
     }
-    const ranked = yield* rankTitles({
+    const { ranked } = yield* rankTitles({
       candidates,
       normalizedQuery,
       now,
       picks: true,
+      newestFirst,
     });
     const titleIds = ranked.slice(0, OLDER_DONE_TITLE_ROWS).map(({ item }) => item.base.id);
     const shown = new Set(titleIds);
@@ -1416,6 +1471,7 @@ export const searchThreadsWithOlderDoneRows = Effect.fn(
   const threadIds = yield* input.searchOlderDone({
     query: request.query,
     before: olderDoneBefore,
+    newestFirst: request.newestFirst,
     projectIds: request.projectIds,
     environmentLabel,
     messageThreadIds: messages.matches.map((match) => match.threadId),

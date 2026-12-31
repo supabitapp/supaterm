@@ -27,7 +27,7 @@ public final class SupatermKeyboardCommandsView: ExpoView {
   public override var inputView: UIView? { shortcutInputView }
 
   public override func canPerformAction(_ action: Selector, withSender sender: Any?) -> Bool {
-    if action == #selector(openCommandPalette) || action == #selector(openThreadPicker) || action == #selector(paletteNext) || action == #selector(palettePrevious) || action == #selector(paletteDismiss),
+    if action == #selector(openCommandPalette) || action == #selector(openThreadPicker) || action == #selector(toggleSearchSort) || action == #selector(paletteNext) || action == #selector(palettePrevious) || action == #selector(paletteDismiss),
        let input = window?.supatermFirstResponder as? UITextInput,
        input.markedTextRange != nil {
       return false
@@ -46,6 +46,7 @@ public final class SupatermKeyboardCommandsView: ExpoView {
       enabledCommand("threadPicker", input: "p", modifiers: .command, action: #selector(openThreadPicker), title: "Search Threads"),
       enabledCommand("toggleThreadPin", input: "p", modifiers: [.command, .alternate], action: #selector(toggleThreadPin), title: "Pin or Unpin Thread"),
       enabledCommand("files", input: "p", modifiers: [.command, .shift], action: #selector(openFiles), title: "Open Files"),
+      enabledCommand("toggleSearchSort", input: "s", modifiers: .command, action: #selector(toggleSearchSort), title: "Toggle Search Order"),
       enabledCommand("paletteNext", input: UIKeyCommand.inputDownArrow, modifiers: [], action: #selector(paletteNext), title: "Next Result"),
       enabledCommand("palettePrevious", input: UIKeyCommand.inputUpArrow, modifiers: [], action: #selector(palettePrevious), title: "Previous Result"),
       enabledCommand("paletteDismiss", input: UIKeyCommand.inputEscape, modifiers: [], action: #selector(paletteDismiss), title: "Close Command Palette"),
@@ -157,6 +158,7 @@ public final class SupatermKeyboardCommandsView: ExpoView {
   @objc private func openCommandPalette() { emit("commandPalette") }
   @objc private func toggleThreadPin() { emit("toggleThreadPin") }
   @objc private func openThreadPicker() { emit("threadPicker") }
+  @objc private func toggleSearchSort() { emit("toggleSearchSort") }
   @objc private func paletteNext() { emit("paletteNext") }
   @objc private func palettePrevious() { emit("palettePrevious") }
   @objc private func paletteDismiss() { emit("paletteDismiss") }

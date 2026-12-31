@@ -139,7 +139,7 @@ import {
   restoreWorkspaceFocusFromPalette,
 } from "../lib/workspaceFocus";
 import { composerPromptLink, copyPromptLink } from "./promptLinks/copyPromptLink";
-import { getClientSettings, useClientSettings } from "../hooks/useSettings";
+import { getClientSettings, useClientSettings, updateClientSettings } from "../hooks/useSettings";
 import { useStableCallback } from "../hooks/useStableCallback";
 import { readLocalApi } from "../localApi";
 import { filesystemEnvironment, useFilesystemReadAccess } from "../state/filesystem";
@@ -148,7 +148,11 @@ import { useEnvironmentQuery } from "../state/query";
 import { serverEnvironment } from "../state/server";
 import { primaryServerKeybindingsAtom } from "../state/server";
 import { threadEnvironment } from "../state/threads";
-import { readEnvironmentScope, useEnvironmentScope } from "~/state/session";
+import {
+  readEnvironmentScope,
+  useEnvironmentScope,
+  useEnvironmentsWithScope,
+} from "~/state/session";
 import { sourceControlEnvironment } from "../state/sourceControl";
 import { useAtomCommand } from "../state/use-atom-command";
 import { errorDisplayMessage, thrownErrorMessage } from "@supaterm/client-runtime/errors";
@@ -340,7 +344,13 @@ import {
   focusAdjacentPaneFromKeyboard,
   openThreadPickerBeside,
 } from "../chatPanes/actions";
-import { compareRecentThreads } from "@supaterm/client-runtime/state/thread-search";
+import { AuthSettingsWriteScope } from "@supaterm/contracts/auth";
+import {
+  compareRecentThreads,
+  threadSearchSortPreference,
+  toggleThreadSearchSort,
+  threadSearchSortLabel,
+} from "@supaterm/client-runtime/state/thread-search";
 import { isImeComposing } from "~/lib/imeComposition";
 import { T, useGT, useMessages, msg, Var } from "gt-react";
 import type { MessageResolver } from "~/i18n/messages";
@@ -613,6 +623,22 @@ function OpenCommandPaletteDialog(props: {
     : undefined;
   const workflowsReachable = useWorkflowEnvironmentIds().length > 0;
   const serverConfigs = useServerConfigs();
+  const writable = useEnvironmentsWithScope(environments, AuthSettingsWriteScope);
+  const localSort = useClientSettings((settings) => settings.localThreadSearchSort);
+  const searchSort = threadSearchSortPreference(localSort, serverConfigs, writable);
+  const updateSettings = useAtomCommand(serverEnvironment.updateSettings);
+  function toggleSort() {
+    const threadSearchSort = toggleThreadSearchSort(searchSort, Date.now());
+    void updateClientSettings({ localThreadSearchSort: threadSearchSort });
+    for (const { environmentId, connection } of environments) {
+      if (connection.phase === "connected" && writable.has(environmentId)) {
+        void updateSettings({ environmentId, input: { patch: { threadSearchSort } } });
+      }
+    }
+    setInteractedSearchQuery(null);
+    highlightItem(null);
+    resultListRef.current?.scrollToOffset({ offset: 0, animated: false });
+  }
   const activeThreadServerConfig = serverConfigs.get(
     activeThread?.environmentId ?? ("" as EnvironmentId),
   );
@@ -1274,6 +1300,7 @@ function OpenCommandPaletteDialog(props: {
     activeThread: activeThread ?? null,
     threadSearchQuery,
     titlesOnly: threadsOnly,
+    newestFirst: searchSort.newestFirst,
     hasInteractedWithResults:
       threadSearchQuery.length > 0 && interactedSearchQuery === threadSearchQuery,
   });
@@ -2473,6 +2500,7 @@ function OpenCommandPaletteDialog(props: {
           : allThreadItems,
       threadMessageItems: isLinkedThreadSearch ? [] : threadMessageItems,
       leadingMessageValue,
+      newestFirst: searchSort.newestFirst,
       now: searchNow,
     },
     messages,
@@ -3421,9 +3449,28 @@ function OpenCommandPaletteDialog(props: {
     return useMetaForMod ? event.metaKey && !event.ctrlKey : event.ctrlKey && !event.metaKey;
   }
 
+  const canSortSearch =
+    !isSubmenu &&
+    !isBrowsing &&
+    !isActionsOnly &&
+    !isLinkedThreadSearch &&
+    threadSearchQuery.trim().length > 0;
   function handleKeyDown(event: KeyboardEvent<HTMLInputElement>): void {
     const highlightedItemValue = highlight.getState().value;
     const composing = isImeComposing(event);
+    if (
+      canSortSearch &&
+      !composing &&
+      isPrimaryModifierPressed(event) &&
+      !event.altKey &&
+      !event.shiftKey &&
+      event.code === "KeyS"
+    ) {
+      event.preventDefault();
+      event.stopPropagation();
+      if (!event.repeat) toggleSort();
+      return;
+    }
     if (event.key === "Enter" && (event.repeat || composing)) {
       if (!composing) event.preventDefault();
       (event as typeof event & { preventBaseUIHandler?: () => void }).preventBaseUIHandler?.();
@@ -3939,6 +3986,16 @@ function OpenCommandPaletteDialog(props: {
     <span className="text-muted-foreground text-xs">
       <T>Searching messages…</T>
     </span>
+  ) : canSortSearch ? (
+    <CommandFooterAction
+      aria-label={gt`Toggle search order`}
+      aria-pressed={searchSort.newestFirst}
+      onMouseDown={(event) => event.preventDefault()}
+      onClick={toggleSort}
+    >
+      <CommandShortcut>{useMetaForMod ? "⌘S" : "Ctrl+S"}</CommandShortcut>
+      {messages(threadSearchSortLabel(searchSort.newestFirst))}
+    </CommandFooterAction>
   ) : searchShortcut ? (
     <span className="hidden items-center gap-1 sm:flex">
       <CommandShortcut>{searchShortcut}</CommandShortcut>

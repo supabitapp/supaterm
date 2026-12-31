@@ -10,6 +10,7 @@ import {
   foldSearchQuery,
   isMessageWordMatch,
   PALETTE_MESSAGE_LIMIT,
+  PALETTE_THREAD_LIMIT,
   pickedQuery,
   rankMessageMatches,
 } from "@supaterm/shared/paletteSearch";
@@ -118,7 +119,7 @@ function PaletteThreadPullRequestNumber({ thread }: { thread: SidebarThreadSumma
   );
 }
 
-function useConnectedThreadSearch(query: string, titlesOnly: boolean) {
+function useConnectedThreadSearch(query: string, titlesOnly: boolean, newestFirst: boolean) {
   const { environments } = useEnvironments();
   const { projectEnvironmentLocationById } = useEnvironmentLookups();
   const environmentIds: ReadonlyArray<EnvironmentId> = environments
@@ -136,6 +137,7 @@ function useConnectedThreadSearch(query: string, titlesOnly: boolean) {
       : undefined;
   return useThreadSearch(environmentIds, query, {
     titlesOnly,
+    newestFirst,
     ...(environmentLabels === undefined ? {} : { environmentLabels }),
   });
 }
@@ -261,12 +263,17 @@ export function useCommandPaletteThreadItems(input: {
   readonly activeThread: PaletteActiveThread | null;
   readonly threadSearchQuery: string;
   readonly titlesOnly: boolean;
+  readonly newestFirst: boolean;
   readonly hasInteractedWithResults?: boolean;
 }) {
   const { activeThread, threadSearchQuery, hasInteractedWithResults = false } = input;
   const messages = useMessages();
   const navigate = useNavigate();
-  const messageSearch = useConnectedThreadSearch(threadSearchQuery, input.titlesOnly);
+  const messageSearch = useConnectedThreadSearch(
+    threadSearchQuery,
+    input.titlesOnly,
+    input.newestFirst,
+  );
   const visitThread = useAtomCommand(threadEnvironment.visit, { reportFailure: false });
   // Ranking is relative to when the palette opened, so rows do not reorder as time passes.
   const [now] = useState(() => Date.now());
@@ -311,13 +318,14 @@ export function useCommandPaletteThreadItems(input: {
   const sidebarGroups = useSidebarPickerGroups(sidebar, itemByValue);
   const itemForMatch = (match: EnvironmentThreadSearchMatch) =>
     itemByValue.get(`thread:${match.environmentId}:${match.threadId}`);
-  const rankedMessageItems = rankMessageMatches(
+  const ranked = rankMessageMatches(
     messageSearch.matches,
     (match) => itemForMatch(match)?.threadSearch,
     foldSearchQuery(threadSearchQuery),
     now,
-    { withoutTitleMatches: true },
-  ).flatMap((match) => {
+    { withoutTitleMatches: true, newestFirst: input.newestFirst },
+  );
+  const rankedMessageItems = ranked.flatMap((match) => {
     const item = itemForMatch(match);
     if (!item) return [];
     // The snippet replaces the project line, so a message row is as tall as a title row.
@@ -327,7 +335,10 @@ export function useCommandPaletteThreadItems(input: {
         ...rest,
         // When the matching message was written, not when the thread last moved.
         ...(match.messageCreatedAt
-          ? { timestamp: formatRelativeTimeLabel(match.messageCreatedAt, messages) }
+          ? {
+              searchTimestamp: match.messageCreatedAt,
+              timestamp: formatRelativeTimeLabel(match.messageCreatedAt, messages),
+            }
           : {}),
         threadContentMatch: {
           source: match.source,
@@ -352,8 +363,9 @@ export function useCommandPaletteThreadItems(input: {
     shownOrder,
     messageSearch.query,
     rankedMessageItems.map((item) => item.value),
-    PALETTE_MESSAGE_LIMIT,
+    input.newestFirst ? PALETTE_MESSAGE_LIMIT + PALETTE_THREAD_LIMIT : PALETTE_MESSAGE_LIMIT,
     {
+      newestFirst: input.newestFirst,
       locked: hasInteractedWithResults || messageSearch.isSettled,
       canLead: (value) => {
         const item = messageItemByValue.get(value);

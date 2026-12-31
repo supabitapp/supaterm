@@ -1088,7 +1088,11 @@ export function useComposerStash(input: {
     // Always claim the shortcut so the browser save dialog never opens,
     // even when the composer is in a state that can't stash.
     if (repeat) return;
-    if (isCommandPaletteOpen(view) || isRevertingCheckpoint || isModalLayerOpen(view)) return;
+    if (isCommandPaletteOpen(view)) {
+      event?.preventDefault();
+      return false;
+    }
+    if (isRevertingCheckpoint || isModalLayerOpen(view)) return;
     if (
       event?.target instanceof Element &&
       isEditableFocused(event.target) &&

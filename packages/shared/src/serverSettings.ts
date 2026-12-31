@@ -570,6 +570,12 @@ export function applyServerSettingsPatch(
   );
   const nextWithReplacementsBase = {
     ...next,
+    threadSearchSort:
+      current.threadSearchSort &&
+      patch.threadSearchSort &&
+      current.threadSearchSort.changedAt > patch.threadSearchSort.changedAt
+        ? current.threadSearchSort
+        : next.threadSearchSort,
     disabledAgentMcpServers: setAgentMcpServerOff
       ? setMembership(
           next.disabledAgentMcpServers,
