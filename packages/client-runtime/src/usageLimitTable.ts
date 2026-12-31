@@ -60,8 +60,12 @@ function limitColumns(accounts: readonly LimitTableAccount[]) {
       accounts.flatMap((account) => account.windows).map((window) => [windowKey(window), window]),
     ).values(),
   ];
-  const weekly = windows.filter(({ kind }) => kind === "weekly");
-  return (weekly.length > 0 ? weekly : windows)
+  const preferred = windows.filter(({ kind }) => kind === "weekly");
+  if (preferred.length === 1) {
+    const session = windows.find(({ kind }) => kind === "session");
+    if (session) preferred.push(session);
+  }
+  return (preferred.length > 0 ? preferred : windows)
     .slice(0, MAX_LIMIT_COLUMNS)
     .map((window, index, [first]) => ({
       key: windowKey(window),
