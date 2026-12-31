@@ -276,6 +276,8 @@ export type ServerBrowserViewerOutput =
       readonly data: Uint8Array;
       readonly ack: Effect.Effect<void>;
       readonly motionLevel: number | null;
+      /** From Chromium drawing it to its arrival. Unknown for a still. */
+      readonly captureMs?: number | undefined;
       /** Called once the viewer has the frame, unlike `ack`, which a fast link runs early. */
       readonly onReceived?: () => void;
     }
@@ -4174,6 +4176,7 @@ const make = Effect.gen(function* () {
       size: PageSize | null,
       ack: Effect.Effect<void>,
       motionLevel: number | null,
+      captureMs?: number,
     ) => {
       if (isDuplicateFrame(data, size)) {
         runFork(ack);
@@ -4183,7 +4186,9 @@ const make = Effect.gen(function* () {
       const onReceived = () => {
         receivedFrame = sent;
       };
-      if (Queue.offerUnsafe(output, { _tag: "frame", data, ack, motionLevel, onReceived })) {
+      if (
+        Queue.offerUnsafe(output, { _tag: "frame", data, ack, motionLevel, captureMs, onReceived })
+      ) {
         if (data.byteLength > 0) lastFrameData = data;
         lastFrame = sent;
         return "queued" as const;
@@ -4441,8 +4446,16 @@ const make = Effect.gen(function* () {
         void startScreencast(null);
       }
       if (stillTwin) runFork(ack);
-      if (pushFrame(data, size, stillTwin ? Effect.void : ack, appliedLevel) === "dropped")
-        stillNeeded = true;
+      const captureMs = arrivedAt - capturedAt * 1000;
+      const pushed = pushFrame(
+        data,
+        size,
+        stillTwin ? Effect.void : ack,
+        appliedLevel,
+        // Chromium's clock can run ahead of ours, which says nothing about the capture.
+        captureMs < 0 ? undefined : captureMs,
+      );
+      if (pushed === "dropped") stillNeeded = true;
       scheduleSettle();
     });
     void broadcastViewport(tab).catch(Function.constVoid);
