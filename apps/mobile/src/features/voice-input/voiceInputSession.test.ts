@@ -75,7 +75,10 @@ describe("global voice input", () => {
       configureRecording: async () => {
         recording = acquireAudioSession("recording");
         try {
-          await activateAudioSession(recording, { allowBluetoothRecording: false });
+          await activateAudioSession(recording, {
+            allowBluetoothRecording: false,
+            interruptionMode: "duckOthers",
+          });
         } catch (error) {
           await releaseAudioSession(recording);
           throw error;
@@ -86,7 +89,11 @@ describe("global voice input", () => {
 
     await session.start(createVoiceInputTarget("first", () => "", vi.fn(), { start: 0, end: 0 }));
     expect(audio.setMode).toHaveBeenCalledWith(
-      expect.objectContaining({ allowsRecording: true, allowBluetoothRecording: false }),
+      expect.objectContaining({
+        allowsRecording: true,
+        allowBluetoothRecording: false,
+        interruptionMode: "duckOthers",
+      }),
     );
     expect(pause).toHaveBeenCalledOnce();
     expect(isAudioSessionOwner(playback)).toBe(false);
@@ -103,6 +110,8 @@ describe("global voice input", () => {
     expect(isAudioSessionOwner(recording)).toBe(true);
     await session.controller.stop();
     expect(audio.setActive).toHaveBeenLastCalledWith(false);
+    expect(audio.setActive).toHaveBeenCalledBefore(audio.setMode);
+    expect(audio.setMode).toHaveBeenCalledWith({ allowsRecording: false });
     expect(isAudioSessionOwner(recording)).toBe(false);
     const replay = acquireAudioSession("playback");
     expect(await activateAudioSession(replay)).toBe(true);
