@@ -99,9 +99,9 @@ export const openMediaFile = Effect.fn("openMediaFile")(function* (
         }
       },
       catch: (cause) => new MediaFileOpenError({ path: filePath, cause }),
-    }).pipe(ProjectFileIo.withSlot),
+    }),
     (file) => (file ? Effect.promise(() => file.handle.close()) : Effect.void),
-  );
+  ).pipe(ProjectFileIo.withSlot);
 });
 
 /** Identity, size and nanosecond times, so it moves whenever the file is edited or replaced. */

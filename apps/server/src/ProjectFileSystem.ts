@@ -32,8 +32,12 @@ export const layer = Layer.effect(
 
     const read = <A, E>(target: string, operation: Effect.Effect<A, E>) =>
       isInternal(target) ? operation : ProjectFileIo.read(operation);
-    const change = <A, E>(target: string, operation: Effect.Effect<A, E>, other?: string) =>
-      isInternal(target) && (other === undefined || isInternal(other))
+    const change = <A, E, R>(
+      target: string | undefined,
+      operation: Effect.Effect<A, E, R>,
+      other?: string,
+    ) =>
+      (target === undefined || isInternal(target)) && (other === undefined || isInternal(other))
         ? operation
         : ProjectFileIo.withSlot(operation);
 
@@ -53,6 +57,11 @@ export const layer = Layer.effect(
       },
       writeFile: (file, data, options) => change(file, fs.writeFile(file, data, options)),
       makeDirectory: (file, options) => change(file, fs.makeDirectory(file, options)),
+      makeTempDirectory: (options) => change(options?.directory, fs.makeTempDirectory(options)),
+      makeTempDirectoryScoped: (options) =>
+        change(options?.directory, fs.makeTempDirectoryScoped(options)),
+      makeTempFile: (options) => change(options?.directory, fs.makeTempFile(options)),
+      makeTempFileScoped: (options) => change(options?.directory, fs.makeTempFileScoped(options)),
       remove: (file, options) => change(file, fs.remove(file, options)),
       copy: (from, to, options) => change(from, fs.copy(from, to, options), to),
       copyFile: (from, to) => change(from, fs.copyFile(from, to), to),

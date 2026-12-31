@@ -19,6 +19,7 @@ import { fileContentRevision } from "@supaterm/shared/fileContentRevision";
 import * as HostProcess from "@supaterm/shared/HostProcess";
 import * as KeyedLock from "@supaterm/shared/KeyedLock";
 import { isNetworkPath } from "@supaterm/shared/path";
+import * as Cause from "effect/Cause";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
@@ -51,17 +52,19 @@ const isGitMetadataName = (segment: string) => {
 
 // Windows' native realpath fails with UNKNOWN on some FUSE drives (rclone over WinFsp)
 // whose files open fine; Node's JS realpath walks the path with lstat and resolves them.
-const realpathWithFallback = (target: string) =>
-  ProjectFileIo.run(() =>
-    NodeFSP.realpath(target).catch((error: NodeJS.ErrnoException) => {
-      if (error.code === "ENOENT" || error.code === "ENOTDIR") throw error;
-      return new Promise<string>((resolve, reject) =>
-        NodeFS.realpath(target, (cause, resolved) => (cause ? reject(cause) : resolve(resolved))),
-      );
-    }),
+const realpathWithFallback = (target: string, signal?: AbortSignal) =>
+  ProjectFileIo.run(
+    () =>
+      NodeFSP.realpath(target).catch((error: NodeJS.ErrnoException) => {
+        if (error.code === "ENOENT" || error.code === "ENOTDIR") throw error;
+        return new Promise<string>((resolve, reject) =>
+          NodeFS.realpath(target, (cause, resolved) => (cause ? reject(cause) : resolve(resolved))),
+        );
+      }),
+    signal,
   );
 
-export const Realpath = Context.Reference<(target: string) => Promise<string>>(
+export const Realpath = Context.Reference<typeof realpathWithFallback>(
   "supaterm/workspace/WorkspaceFileSystem/Realpath",
   {
     defaultValue: () => realpathWithFallback,
@@ -288,9 +291,6 @@ export const make = Effect.gen(function* () {
       Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, spawner),
     );
 
-  const readWithTimeout = <A, E>(read: Effect.Effect<A, E>) =>
-    ProjectFileIo.read(read).pipe(Effect.timeout(FILE_READ_TIMEOUT));
-
   const metadataForPath = Effect.fnUntraced(function* (requestedPath: string) {
     const expandedPath = expandHomePath(
       yield* toHostPath(requestedPath),
@@ -306,7 +306,7 @@ export const make = Effect.gen(function* () {
     if (stat.value.type !== "File") return { kind: "other" } as const;
     let mimeType: string | undefined;
     if (path.extname(expandedPath) === "" && stat.value.size > 0) {
-      mimeType = yield* readWithTimeout(
+      mimeType = yield* ProjectFileIo.read(
         Effect.tryPromise({
           try: async () => {
             const handle = await NodeFSP.open(
@@ -324,7 +324,10 @@ export const make = Effect.gen(function* () {
           },
           catch: () => undefined,
         }),
-      ).pipe(Effect.orElseSucceed(() => undefined));
+      ).pipe(
+        Effect.timeout(FILE_READ_TIMEOUT),
+        Effect.orElseSucceed(() => undefined),
+      );
     }
     return {
       kind: "file",
@@ -416,7 +419,7 @@ export const make = Effect.gen(function* () {
       // Others keep POSIX `link/..` semantics, which resolving first would change.
       const absolutePath = isNetworkPath(hostPath) ? path.resolve(hostPath) : hostPath;
       const realTargetPath = yield* Effect.tryPromise({
-        try: () => resolveRealpath(absolutePath),
+        try: (signal) => resolveRealpath(absolutePath, signal),
         catch: (cause) =>
           new WorkspaceFileSystemOperationError({
             workspaceRoot: input.cwd,
@@ -442,7 +445,7 @@ export const make = Effect.gen(function* () {
     });
 
     const realWorkspaceRoot = yield* Effect.tryPromise({
-      try: () => resolveRealpath(path.resolve(input.cwd)),
+      try: (signal) => resolveRealpath(path.resolve(input.cwd), signal),
       catch: (cause) =>
         new WorkspaceFileSystemOperationError({
           workspaceRoot: input.cwd,
@@ -464,13 +467,13 @@ export const make = Effect.gen(function* () {
       return { relativePath: target.relativePath, realTargetPath: null, outsideRoot: false };
     }
     const resolved = yield* Effect.tryPromise({
-      try: async () => {
+      try: async (signal) => {
         let candidate = target.absolutePath;
         for (;;) {
           try {
             return {
               realTargetPath: path.join(
-                await resolveRealpath(candidate),
+                await resolveRealpath(candidate, signal),
                 path.relative(candidate, target.absolutePath),
               ),
               exists: candidate === target.absolutePath,
@@ -481,7 +484,7 @@ export const make = Effect.gen(function* () {
             }
             // Like writes, missing reads must check the nearest existing ancestor.
             // An existing entry that cannot resolve is a dangling link, not absence.
-            const exists = await ProjectFileIo.run(() => NodeFSP.lstat(candidate)).then(
+            const exists = await ProjectFileIo.run(() => NodeFSP.lstat(candidate), signal).then(
               () => true,
               (cause: NodeJS.ErrnoException) => {
                 if (cause.code !== "ENOENT") throw cause;
@@ -652,29 +655,33 @@ export const make = Effect.gen(function* () {
                 }),
             }),
     );
-    return yield* readWithTimeout(read).pipe(
-      Effect.catchTags({
-        TimeoutError: (cause) =>
-          Effect.fail(
-            new WorkspaceFileSystemOperationError({
-              workspaceRoot: input.cwd,
-              relativePath: input.relativePath,
-              resolvedPath: realTargetPath,
-              operationPath: realTargetPath,
-              operation: "read",
-              cause,
-            }),
-          ),
-      }),
-    );
+    return yield* ProjectFileIo.read(read);
   });
+
+  const readDeadline = (input: ProjectReadFileInput, resolvedPath: string) =>
+    Effect.timeoutOrElse({
+      duration: FILE_READ_TIMEOUT,
+      orElse: () =>
+        Effect.fail(
+          new WorkspaceFileSystemOperationError({
+            workspaceRoot: input.cwd,
+            relativePath: input.relativePath,
+            resolvedPath,
+            operationPath: resolvedPath,
+            operation: "read",
+            cause: new Cause.TimeoutError(),
+          }),
+        ),
+    });
 
   const readFile: WorkspaceFileSystem["Service"]["readFile"] = Effect.fn(
     "WorkspaceFileSystem.readFile",
-  )(function* (input) {
-    const target = yield* resolveReadTarget(input);
-    return yield* readTarget(input, target, PROJECT_READ_FILE_MAX_BYTES);
-  });
+  )((input) =>
+    resolveReadTarget(input).pipe(
+      Effect.flatMap((target) => readTarget(input, target, PROJECT_READ_FILE_MAX_BYTES)),
+      readDeadline(input, path.resolve(input.cwd, input.relativePath)),
+    ),
+  );
 
   // Resolve existing ancestors and reject dangling links so creation cannot follow symlinks outside root.
   const resolveWriteTarget = Effect.fn("WorkspaceFileSystem.resolveWriteTarget")(function* (
@@ -781,7 +788,10 @@ export const make = Effect.gen(function* () {
         { ...input, allowMissing: true },
         { ...target, outsideRoot: false },
         SAVE_COMPARE_MAX_BYTES,
-      ).pipe(Effect.catchTags({ WorkspaceBinaryFileError: () => Effect.succeed(null) }));
+      ).pipe(
+        readDeadline(input, realTargetPath),
+        Effect.catchTags({ WorkspaceBinaryFileError: () => Effect.succeed(null) }),
+      );
       if (
         compared === null ||
         compared.exists === false ||

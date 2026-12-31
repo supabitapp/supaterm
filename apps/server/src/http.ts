@@ -451,34 +451,24 @@ export const assetFileResponse = Effect.fn("assetFileResponse")(function* (
       }
     }
   }
-  if (mediaFile && mediaInfo) {
-    const size = bytesToRead ?? mediaInfo.size;
-    headers["Content-Length"] = String(size);
-    if (method === "HEAD" || size === 0n) {
-      return HttpServerResponse.stream(Stream.empty, { status, headers });
-    }
-    const body = streamMediaFile(asset.path, mediaFile, offset, size);
-    if (!body) {
-      return HttpServerResponse.text("File is too large to preview.", { status: 413 });
-    }
-    return HttpServerResponse.stream(body, {
+  const fs = yield* FileSystem.FileSystem;
+  const size =
+    bytesToRead ?? mediaInfo?.size ?? fileInfo?.size ?? (yield* fs.stat(asset.path)).size;
+  headers["Content-Length"] = String(size);
+  if (method === "HEAD" || size === 0n) {
+    return HttpServerResponse.stream(Stream.empty, { status, headers });
+  }
+  if (!mediaFile) {
+    return HttpServerResponse.stream(fs.stream(asset.path, { offset, bytesToRead: size }), {
       status,
       headers,
     });
   }
-  const response = yield* HttpServerResponse.file(asset.path, {
-    status,
-    offset,
-    bytesToRead,
-    headers,
-  });
-  if (isMedia || headers.ETag === undefined) {
-    return response.pipe(
-      HttpServerResponse.removeHeader("etag"),
-      HttpServerResponse.removeHeader("last-modified"),
-    );
+  const body = streamMediaFile(asset.path, mediaFile, offset, size);
+  if (!body) {
+    return HttpServerResponse.text("File is too large to preview.", { status: 413 });
   }
-  return HttpServerResponse.setHeader(response, "etag", headers.ETag);
+  return HttpServerResponse.stream(body, { status, headers });
 });
 
 // The default body limit for API routes. Routes that take more set their own limit.
