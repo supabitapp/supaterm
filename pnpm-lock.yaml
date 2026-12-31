@@ -389,7 +389,7 @@ patchedDependencies:
   app-builder-lib@26.17.0: eab5bfdc24b5694c45323f11a73ac909ac88d68819a2b778aa65466a7ad88238
   effect@4.2.2: 56284d6ab36bc45823fbb5f078926d462f6a3c6e566c5eeefc6b1808d67156cf
   electron-updater@6.8.9: cfc1bddd92eef86bb6feacd443f00dc667fdd8f86f19342ede504284a210e5cd
-  expo-audio@58.0.12: 38491381ef69233080adc5853c3dcbb9754d6dc169258e5603c698c3e2c5d837
+  expo-audio@58.0.12: 2b8d368c5aec19c762b079343d0668741388bbd59b5a06b784fa821acfe88995
   expo-camera@58.0.15: 1764985677bc2215652889506d6505cfed4b3d83b706ce69456cf9865c261c1b
   expo-document-picker@58.0.5: b2fbdb3c261f81a1e292b9dbf514ba1d14c1bf223a51b3c27aee1cf94a211399
   expo-image-manipulator@58.0.16: f287251b6a1a6977d3caf5e65cfb48c4660637f812dbc0ecf2b5e44b46082b66
@@ -698,7 +698,7 @@ importers:
         version: 58.0.21(@types/react@19.3.0)(expo@58.1.5)(react-native@0.88.2(@babel/core@7.29.7(supports-color@8.1.1))(@react-native/metro-config@0.88.2(@babel/core@7.29.7(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.0)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0)(supports-color@8.1.1)(typescript@6.0.3)
       expo-audio:
         specifier: 58.0.12
-        version: 58.0.12(patch_hash=38491381ef69233080adc5853c3dcbb9754d6dc169258e5603c698c3e2c5d837)(@types/react@19.3.0)(expo-asset@58.0.21(@types/react@19.3.0)(expo@58.1.5)(react-native@0.88.2(@babel/core@7.29.7(supports-color@8.1.1))(@react-native/metro-config@0.88.2(@babel/core@7.29.7(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.0)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0)(supports-color@8.1.1)(typescript@6.0.3))(expo@58.1.5)(react-native@0.88.2(@babel/core@7.29.7(supports-color@8.1.1))(@react-native/metro-config@0.88.2(@babel/core@7.29.7(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.0)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0)
+        version: 58.0.12(patch_hash=2b8d368c5aec19c762b079343d0668741388bbd59b5a06b784fa821acfe88995)(@types/react@19.3.0)(expo-asset@58.0.21(@types/react@19.3.0)(expo@58.1.5)(react-native@0.88.2(@babel/core@7.29.7(supports-color@8.1.1))(@react-native/metro-config@0.88.2(@babel/core@7.29.7(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.0)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0)(supports-color@8.1.1)(typescript@6.0.3))(expo@58.1.5)(react-native@0.88.2(@babel/core@7.29.7(supports-color@8.1.1))(@react-native/metro-config@0.88.2(@babel/core@7.29.7(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.0)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0)
       expo-blur:
         specifier: 58.0.7
         version: 58.0.7(@types/react@19.3.0)(expo@58.1.5)(react-native@0.88.2(@babel/core@7.29.7(supports-color@8.1.1))(@react-native/metro-config@0.88.2(@babel/core@7.29.7(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.0)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0)
@@ -20542,7 +20542,7 @@ snapshots:
       - supports-color
       - typescript
 
-  expo-audio@58.0.12(patch_hash=38491381ef69233080adc5853c3dcbb9754d6dc169258e5603c698c3e2c5d837)(@types/react@19.3.0)(expo-asset@58.0.21(@types/react@19.3.0)(expo@58.1.5)(react-native@0.88.2(@babel/core@7.29.7(supports-color@8.1.1))(@react-native/metro-config@0.88.2(@babel/core@7.29.7(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.0)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0)(supports-color@8.1.1)(typescript@6.0.3))(expo@58.1.5)(react-native@0.88.2(@babel/core@7.29.7(supports-color@8.1.1))(@react-native/metro-config@0.88.2(@babel/core@7.29.7(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.0)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0):
+  expo-audio@58.0.12(patch_hash=2b8d368c5aec19c762b079343d0668741388bbd59b5a06b784fa821acfe88995)(@types/react@19.3.0)(expo-asset@58.0.21(@types/react@19.3.0)(expo@58.1.5)(react-native@0.88.2(@babel/core@7.29.7(supports-color@8.1.1))(@react-native/metro-config@0.88.2(@babel/core@7.29.7(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.0)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0)(supports-color@8.1.1)(typescript@6.0.3))(expo@58.1.5)(react-native@0.88.2(@babel/core@7.29.7(supports-color@8.1.1))(@react-native/metro-config@0.88.2(@babel/core@7.29.7(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.0)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0):
     dependencies:
       '@types/react': 19.3.0
       expo: 58.1.5(b86df3c1071bb0f017daf9d0cb1c4c7b)

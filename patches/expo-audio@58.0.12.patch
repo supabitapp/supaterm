@@ -474,6 +474,15 @@ index 6d26c72148005a36361168310dca6ebdeead8d85..ebc1003f45987414f4e42f7543e53f6a
            deactivateSessionOnFailure: deactivateSessionOnFailure
          )
          recordSessionActive(true)
+@@ -885,7 +897,7 @@ public class AudioModule: Module {
+       case .doNotMix, .doNotMixPersistent:
+         break
+       case .duckOthers:
+-        categoryOptions.insert(.duckOthers)
++        categoryOptions.formUnion([.mixWithOthers, .duckOthers])
+       case .mixWithOthers:
+         categoryOptions.insert(.mixWithOthers)
+       }
 @@ -895,22 +907,29 @@ public class AudioModule: Module {
          if !mode.shouldRouteThroughEarpiece {
            categoryOptions.insert(.defaultToSpeaker)
