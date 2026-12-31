@@ -2,6 +2,7 @@
 import { ArrowRight, ArrowUpRight, EyeOff, iconSvgElements, Smartphone } from "@supaterm/icons/nodes";
 // Regenerate with `vp run screenshots:marketing` (scene: scripts/marketing-hero.scene.ts).
 import desktopScreenshot from "../assets/app-desktop.webp";
+import mobileScreenshot from "../assets/app-mobile.webp";
 import ConnectionDiagram from "../components/ConnectionDiagram.astro";
 import CommandLine from "../components/CommandLine.astro";
 import StoreBadges from "../components/StoreBadges.astro";
@@ -103,23 +104,28 @@ const description = "An open-source agentic development environment for desktop,
       </div>
 
       <div class="hero-preview" data-rise style="--d:520ms">
-        <figure class="hero-screenshot-frame">
-          <picture>
-            <!-- Match the hidden mobile layout without requesting a screenshot. -->
-            <source
-              media="(max-width: 820px)"
-              srcset="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"
-            />
-            <img
-              src={desktopScreenshot.src}
-              alt="Supaterm with threads from six open-source projects, and an agent explaining a React fix beside its pull request"
-              width={desktopScreenshot.width}
-              height={desktopScreenshot.height}
-              loading="eager"
-              decoding="async"
-            />
-          </picture>
-        </figure>
+        <picture class="hero-desktop">
+          <source
+            media="(max-width: 820px)"
+            srcset="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"
+          />
+          <img
+            src={desktopScreenshot.src}
+            alt="Supaterm with threads from six open-source projects, and an agent explaining a React fix beside its pull request"
+            width={desktopScreenshot.width}
+            height={desktopScreenshot.height}
+            loading="eager"
+            decoding="async"
+          />
+        </picture>
+        <img
+          class="hero-phone"
+          src={mobileScreenshot.src}
+          alt="Supaterm on mobile showing an agent explaining why a paired machine is offline"
+          width={mobileScreenshot.width}
+          height={mobileScreenshot.height}
+          decoding="async"
+        />
       </div>
     </div>
   </section>
@@ -312,19 +318,31 @@ const description = "An open-source agentic development environment for desktop,
   .hero-preview {
     position: relative;
     z-index: calc(var(--grain-layer) + 1);
+    display: grid;
+    grid-template-columns: 78fr 22fr;
+    align-items: center;
+    gap: clamp(24px, 3vw, 40px);
   }
 
-  .hero-screenshot-frame {
+  .hero-desktop {
     overflow: hidden;
-    margin-inline: auto;
     border-radius: 14px;
     background: var(--sidebar);
     box-shadow: 0 28px 64px -28px rgba(0, 0, 0, 0.75);
   }
 
-  .hero-screenshot-frame img {
+  .hero-preview img {
     width: 100%;
     height: auto;
+  }
+
+  .hero-phone {
+    --bezel: clamp(5px, 0.55vw, 7px);
+    border-radius: 12.5% / 5.76%;
+    box-shadow:
+      0 0 0 var(--bezel) #0c0c0e,
+      0 0 0 calc(var(--bezel) + 1px) #55565a,
+      0 24px 48px -16px rgba(0, 0, 0, 0.7);
   }
 
   /* ── Relay ────────────────────────────────────────────── */
@@ -373,13 +391,10 @@ const description = "An open-source agentic development environment for desktop,
   }
 
   /* ── Responsive ────────────────────────────────────────── */
-  @media (max-width: 960px) {
-    .hero-preview { margin-inline: -20px; }
-    .hero-screenshot-frame { max-width: 860px; }
-  }
-
   @media (max-width: 820px) {
     .container { padding-left: 20px; padding-right: 20px; }
-    .hero-preview { display: none; }
+    .hero-preview { grid-template-columns: min(80vw, 300px); justify-content: center; }
+    .hero-desktop { display: none; }
+    .hero-phone { --bezel: 8px; }
   }
 </style>
