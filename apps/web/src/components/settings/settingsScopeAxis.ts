@@ -74,6 +74,8 @@ export function settingsScopeProjectMachines(
   return Array.from(new Set(machines));
 }
 
+export const SCOPE_SEARCH_THRESHOLD = 6;
+
 export const ALL_ENVIRONMENTS_VALUE = "all";
 export const ALL_PROJECTS_VALUE = "all";
 export const ALL_CHECKOUTS_VALUE = "all";

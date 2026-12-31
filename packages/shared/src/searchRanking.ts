@@ -196,15 +196,19 @@ export function scoreQueryMatch(input: {
 
 /**
  * Items whose name fits the query, best first; ties keep their order. Letters in order are enough
- * and spaces stand for any separator, so "bb2" and "build 02" both find "build-box-02".
+ * and spaces stand for any separator, so "bb2" and "build 02" both find "build-box-02". Items whose
+ * words are only complete with their details, such as a path or machine, follow direct name matches
+ * and come before names that merely hold the letters in order.
  */
 export function rankByName<T>(
   items: ReadonlyArray<T>,
   query: string,
   nameOf: (item: T) => string,
+  detailsOf?: (item: T) => string,
 ): ReadonlyArray<T> {
   const typed = normalizeSearchText(query);
   if (typed === "") return items;
+  const words = typed.split(" ");
   const letters = typed.replaceAll(" ", "");
   return items
     .flatMap((item) => {
@@ -219,9 +223,13 @@ export function rankByName<T>(
         boundaryBase: 200,
         includesBase: 500,
       });
-      const fuzzy = direct === null ? scoreSubsequenceMatch(value, letters) : null;
-      const score = direct ?? (fuzzy === null ? null : 1_000 + fuzzy);
-      return score === null ? [] : [{ item, score }];
+      if (direct !== null) return [{ item, score: direct }];
+      if (detailsOf !== undefined) {
+        const text = `${value} ${normalizeSearchText(detailsOf(item))}`;
+        if (words.every((word) => text.includes(word))) return [{ item, score: 1_000 }];
+      }
+      const fuzzy = scoreSubsequenceMatch(value, letters);
+      return fuzzy === null ? [] : [{ item, score: 1_001 + fuzzy }];
     })
     .sort((left, right) => left.score - right.score)
     .map(({ item }) => item);

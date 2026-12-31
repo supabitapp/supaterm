@@ -28,6 +28,7 @@ import {
 } from "./models.ts";
 import { createListedThreadGroupsCache } from "./threadGroups.ts";
 import { hasUnseenPermissionDenial } from "./models.ts";
+import { projectLastActiveTimes } from "./threadSort.ts";
 import { hiddenThreadKeys, NO_HIDDEN_THREADS } from "./threadTagFilter.ts";
 import { type EnvironmentCatalogState, enabledEnvironmentIds } from "./connections.ts";
 import type { EnvironmentConnectionPhase } from "../connection/presentation.ts";
@@ -1287,6 +1288,16 @@ export function createEnvironmentThreadShellAtoms(input: {
     sameQuietThreadShell,
   ).pipe(Atom.withLabel("environment-quiet-thread-shell-list"));
 
+  const projectLastActiveTimesAtom = Atom.make((get) =>
+    projectLastActiveTimes(get(quietThreadShellsAtom)),
+  ).pipe(
+    Atom.withEquality<ReadonlyMap<string, number>>(
+      (previous, next) =>
+        previous.size === next.size && [...next].every(([key, time]) => previous.get(key) === time),
+    ),
+    Atom.withLabel("environment-project-last-active-times"),
+  );
+
   let previousDelegatedUnderParent: ReadonlySet<string> = new Set();
   const delegatedUnderParentAtom = Atom.make((get) => {
     const environmentIds = new Set(enabledEnvironmentIds(get(input.catalogValueAtom)));
@@ -1432,6 +1443,7 @@ export function createEnvironmentThreadShellAtoms(input: {
     hiddenThreadKeysAtom,
     anyEnvironmentHidingAtom,
     quietThreadShellsAtom,
+    projectLastActiveTimesAtom,
     liveNavigationThreadShellsAtom,
     navigationThreadShellsAtom,
     listedThreadGroupsAtom,

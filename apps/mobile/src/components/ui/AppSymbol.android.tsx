@@ -26,6 +26,7 @@ const ANDROID_ICON_BY_SF_SYMBOL = {
   "square.3.layers.3d": IconNodes.Layers,
   "arrow.turn.left.up": IconNodes.Undo,
   "arrow.up": IconNodes.ArrowUp,
+  "arrow.up.arrow.down": IconNodes.ArrowDownUp,
   "arrow.up.circle": IconNodes.CircleArrowUp,
   "arrow.up.left.and.arrow.down.right": IconNodes.Expand,
   "arrow.down.right.and.arrow.up.left": IconNodes.Shrink,

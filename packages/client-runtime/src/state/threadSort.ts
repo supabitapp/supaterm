@@ -1,10 +1,12 @@
 import type { ProjectId } from "@supaterm/contracts/baseSchemas";
+import type { ScopedProjectRef } from "@supaterm/contracts/environment";
 import type { SidebarProjectSortOrder, SidebarThreadSortOrder } from "@supaterm/contracts/settings";
 import {
   generateSpreadPinOrderKeys,
   LEADING_ORDER_TIER,
   pinOrderKeyBetween,
 } from "@supaterm/shared/pinOrderKey";
+import { scopedProjectKey } from "../environment/scoped.ts";
 import type { EnvironmentThreadShell } from "./models.ts";
 
 export { generateSpreadPinOrderKeys, pinOrderKeyBetween } from "@supaterm/shared/pinOrderKey";
@@ -232,6 +234,54 @@ export function getThreadSortTimestamp(
     );
   }
   return getLatestUserMessageTimestamp(thread);
+}
+
+/**
+ * When each project's newest thread last heard from its user, by `scopedProjectKey`. Archived and
+ * unloaded older threads do not count, so a missing project may still have some.
+ */
+export function projectLastActiveTimes(
+  threads: ReadonlyArray<
+    ThreadSortInput & ScopedProjectRef & { readonly archivedAt: string | null }
+  >,
+): ReadonlyMap<string, number> {
+  const times = new Map<string, number>();
+  for (const thread of threads) {
+    if (thread.archivedAt !== null) continue;
+    const timestamp = getThreadSortTimestamp(thread, "updated_at");
+    if (!Number.isFinite(timestamp)) continue;
+    const key = scopedProjectKey(thread);
+    times.set(key, Math.max(timestamp, times.get(key) ?? timestamp));
+  }
+  return times;
+}
+
+/** The newest of these checkouts' times, or null when none has one. */
+export function lastActiveTime(
+  times: ReadonlyMap<string, number>,
+  refs: ReadonlyArray<ScopedProjectRef>,
+): number | null {
+  let latest: number | null = null;
+  for (const ref of refs) {
+    const time = times.get(scopedProjectKey(ref));
+    if (time !== undefined && (latest === null || time > latest)) latest = time;
+  }
+  return latest;
+}
+
+/** Rows without a time stay last in both directions; ties keep their order. */
+export function sortByLastActive<T extends { readonly lastActive: number | null }>(
+  rows: ReadonlyArray<T>,
+  direction: "ascending" | "descending",
+): T[] {
+  return [...rows].sort((left, right) => {
+    if (left.lastActive === null || right.lastActive === null) {
+      return Number(left.lastActive === null) - Number(right.lastActive === null);
+    }
+    return direction === "ascending"
+      ? left.lastActive - right.lastActive
+      : right.lastActive - left.lastActive;
+  });
 }
 
 /**

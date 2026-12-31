@@ -1,7 +1,10 @@
 import { connectionAddressLabel } from "@supaterm/client-runtime/connection";
 import { ScreenScrollView as ScrollView } from "../../components/ui/ScreenScrollView";
 import { AppText as Text } from "../../components/ui/AppText";
+import type { AppBarMenu } from "../../components/ui/AppBar.types";
 import { Button } from "../../components/ui/Button";
+import { useSearchListBottomInset } from "../../components/ui/useBarInset";
+import { useRelativeTime } from "../../components/RelativeTime";
 import { ProjectFavicon } from "../../components/ProjectFavicon";
 import * as Dialog from "../../components/ui/Dialog";
 import { AuthOrchestrationOperateScope } from "@supaterm/contracts/auth";
@@ -12,12 +15,17 @@ import {
 } from "@supaterm/client-runtime/state/runtime";
 import {
   deriveProjectGroupLabel,
+  projectSearchDetails,
   type ProjectGroup,
 } from "@supaterm/client-runtime/state/project-grouping";
 import {
   type EnvironmentProject,
   shellSnapshotSequence,
 } from "@supaterm/client-runtime/state/shell";
+import { lastActiveTime, sortByLastActive } from "@supaterm/client-runtime/state/thread-sort";
+import { rankByName } from "@supaterm/shared/searchRanking";
+import { useAtomValue } from "@effect/atom-react";
+import * as DateTime from "effect/DateTime";
 import { useNavigation } from "@react-navigation/native";
 import { useRef, useState } from "react";
 import { View } from "react-native";
@@ -99,28 +107,95 @@ export function SettingsProjectOverviewRouteScreen() {
       .map((entry) => entry.project)
       .filter((project) => selectedEnvironmentIds.has(project.environmentId)) ?? [];
 
+  const [query, setQuery] = useState("");
+  const [sortByActivity, setSortByActivity] = useState(false);
+  const search =
+    selectedProjectKey === null && selectableProjectGroups.length > 0
+      ? { value: query, onChangeText: setQuery, placeholder: gt`Search projects` }
+      : undefined;
+  // The native search bar comes back empty after it was hidden.
+  if (search === undefined && query !== "") setQuery("");
+  const searchListBottomInset = useSearchListBottomInset(search);
+  const lastActiveTimes = useAtomValue(environmentThreadShells.projectLastActiveTimesAtom);
+  const projectRows = selectableProjectGroups.map((entry) => {
+    const refs = entry.memberProjectRefs.filter((ref) =>
+      selectedEnvironmentIds.has(ref.environmentId),
+    );
+    const environmentIds = new Set(refs.map((ref) => ref.environmentId));
+    const inScope = entry.members.flatMap(({ project }) =>
+      selectedEnvironmentIds.has(project.environmentId) ? [project] : [],
+    );
+    return {
+      group: entry,
+      checkouts: inScope.includes(entry.representative)
+        ? [entry.representative, ...inScope.filter((project) => project !== entry.representative)]
+        : inScope,
+      environments: selectedTargets
+        .filter((target) => environmentIds.has(target.environmentId))
+        .map((target) => target.label)
+        .join(", "),
+      lastActive: lastActiveTime(lastActiveTimes, refs),
+    };
+  });
+  const matchingProjectRows = rankByName(
+    sortByActivity ? sortByLastActive(projectRows, "descending") : projectRows,
+    query,
+    ({ group }) => group.label,
+    ({ checkouts, environments }) => `${environments} ${projectSearchDetails(checkouts)}`,
+  );
+  const sortMenu: AppBarMenu = {
+    title: gt`Sort projects`,
+    icon: "arrow.up.arrow.down",
+    items: [
+      {
+        id: "name",
+        title: gt({ context: "sort projects by their name" })`Name`,
+        selected: !sortByActivity,
+        onPress: () => setSortByActivity(false),
+      },
+      {
+        id: "last-active",
+        title: gt({ context: "sort projects by when someone last used them" })`Last active`,
+        selected: sortByActivity,
+        onPress: () => setSortByActivity(true),
+      },
+    ],
+  };
+
   return (
-    <SettingsScreen title={gt`Projects`} menus={[environmentMenu]}>
+    <SettingsScreen
+      title={gt`Projects`}
+      menus={search ? [environmentMenu, sortMenu] : [environmentMenu]}
+      search={search ?? null}
+    >
       <ScrollView
         key={selectedProjectKey}
         contentInsetAdjustmentBehavior="automatic"
+        keyboardDismissMode={search ? "on-drag" : "none"}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
         className="flex-1"
         contentContainerClassName="gap-6 px-5 pt-4"
-        contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, 18) + 18 }}
+        contentContainerStyle={{
+          paddingBottom: search ? searchListBottomInset : Math.max(insets.bottom, 18) + 18,
+        }}
       >
         {selectedProjectKey === null ? (
-          selectableProjectGroups.length ? (
+          matchingProjectRows.length ? (
             <SettingsSection title={gt`Choose a project`} separated>
-              {selectableProjectGroups.map(({ key, label, archived }) => (
-                <ListRow
-                  key={key}
-                  label={archived ? gt`${{ project: label }} · Archived` : label}
-                  onPress={() => selectProject(key)}
+              {matchingProjectRows.map(({ group, checkouts, environments, lastActive }) => (
+                <ProjectRow
+                  key={group.key}
+                  group={group}
+                  workspaceRoot={(checkouts[0] ?? group.representative).workspaceRoot}
+                  environments={selectedTargets.length > 1 ? environments : null}
+                  lastActive={lastActive}
+                  onPress={() => selectProject(group.key)}
                 />
               ))}
             </SettingsSection>
+          ) : search ? (
+            <SettingsNote live>{gt`No matches found.`}</SettingsNote>
           ) : (
             <View className="gap-3">
               <SettingsNote>{gt`No projects available`}</SettingsNote>
@@ -156,6 +231,47 @@ export function SettingsProjectOverviewRouteScreen() {
         )}
       </ScrollView>
     </SettingsScreen>
+  );
+}
+
+function ProjectRow(props: {
+  readonly group: ProjectGroup;
+  readonly workspaceRoot: string;
+  readonly environments: string | null;
+  readonly lastActive: number | null;
+  readonly onPress: () => void;
+}) {
+  const gt = useGT();
+  const { label, archived } = props.group;
+  const lastActive =
+    useRelativeTime(
+      props.lastActive === null ? null : DateTime.formatIso(DateTime.makeUnsafe(props.lastActive)),
+    ) ?? gt({ context: "when a project was last used" })`Not recently`;
+  const name = archived ? gt`${{ project: label }} · Archived` : label;
+  return (
+    <ListRow
+      label={name}
+      accessibilityLabel={[
+        name,
+        props.environments,
+        props.workspaceRoot,
+        gt`Last active: ${{ time: lastActive }}`,
+      ]
+        .filter(Boolean)
+        .join(", ")}
+      description={props.workspaceRoot}
+      descriptionLines={1}
+      descriptionEllipsizeMode="head"
+      detail={lastActive}
+      meta={
+        props.environments ? (
+          <Text textRole="footnote" className="text-foreground-muted" numberOfLines={1}>
+            {props.environments}
+          </Text>
+        ) : null
+      }
+      onPress={props.onPress}
+    />
   );
 }
 

@@ -36,6 +36,7 @@ import {
   pickableProjectGroups,
   resolveProjectDisplayTitle,
   selectProjectGroupingSettings,
+  projectSearchDetails,
 } from "@supaterm/client-runtime/state/project-grouping";
 import { buildSidebarProjectPickerEntries } from "~/sidebarProjectGrouping";
 import { useProjects } from "~/state/entities";
@@ -58,7 +59,7 @@ import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import { Kbd } from "../ui/kbd";
 import { ComposerControl } from "./ComposerControl";
 import { useComposerMenuProps } from "./composerEventScope";
-import { normalizeSearchQuery, scoreQueryMatch } from "@supaterm/shared/searchRanking";
+import { rankByName } from "@supaterm/shared/searchRanking";
 
 // Menu value for "No project"; real entries are keyed by logical project key.
 const NO_PROJECT_VALUE = "no-project";
@@ -255,31 +256,13 @@ export function DraftProjectPicker({
     (item) => item.value,
     projectMenuOpen,
   );
-  const pickerQuery = normalizeSearchQuery(projectQuery);
-  const filteredPickerItems = pickerQuery
-    ? pickerItems
-        .flatMap((item) => {
-          const entry = projectEntryByKey.get(item.value);
-          const searchText = [
-            item.label,
-            ...(entry?.group.memberProjects.map((project) => project.workspaceRoot) ?? []),
-          ]
-            .join(" ")
-            .toLowerCase();
-          const score = scoreQueryMatch({
-            value: searchText,
-            query: pickerQuery,
-            exactBase: 0,
-            prefixBase: 10,
-            boundaryBase: 20,
-            includesBase: 40,
-            fuzzyBase: 100,
-          });
-          return score === null ? [] : [{ item, score }];
-        })
-        .toSorted((left, right) => left.score - right.score)
-        .map((result) => result.item)
-    : pickerItems;
+  const pickerQuery = projectQuery.trim();
+  const filteredPickerItems = rankByName(
+    pickerItems,
+    pickerQuery,
+    (item) => item.label,
+    (item) => projectSearchDetails(projectEntryByKey.get(item.value)?.group.memberProjects ?? []),
+  );
   const pickerItemByValue = new Map(pickerItems.map((item) => [item.value, item] as const));
   const pickerValues = pickerItems.map((item) => item.value);
   const filteredPickerValues = filteredPickerItems.map((item) => item.value);

@@ -33,7 +33,6 @@ interface ScopeChoice {
   secondary?: string;
   icon: ReactNode;
   search: SettingsScopeSearch;
-  action?: ReactNode;
 }
 
 export function SettingsScopeNotice({
@@ -41,7 +40,6 @@ export function SettingsScopeNotice({
   target,
   targetId,
   eligibleEnvironmentIds,
-  renderProjectAction,
   inline = false,
 }: {
   children?: string;
@@ -49,8 +47,6 @@ export function SettingsScopeNotice({
   target: "environment" | "all" | "project" | "checkout";
   targetId?: string;
   eligibleEnvironmentIds?: readonly EnvironmentId[];
-  /** A project row's own control, shown on hover, on focus and always on touch. Phones leave it out. */
-  renderProjectAction?: (group: SidebarProjectSnapshot) => ReactNode;
 }) {
   const gt = useGT();
   const { selectScope, search, groups } = useSettingsScope();
@@ -70,7 +66,6 @@ export function SettingsScopeNotice({
       ? groups.filter((group) => !search.project || group.projectKey === search.project)
       : [null];
   const projectGroups = target === "project" ? projectScopeMenuGroups(groups, search) : [];
-  const projectList = inline && target === "project";
   const projectNameCounts =
     target === "project" ? countProjectDisplayNames(projectGroups) : undefined;
   const renderChoices = (group: SidebarProjectSnapshot | null) => {
@@ -106,15 +101,8 @@ export function SettingsScopeNotice({
                 : []),
               group.workspaceRoot,
             ].join(" · "),
-            icon: (
-              <ProjectFavicon
-                project={group}
-                className={projectList ? "size-5 shrink-0" : "size-4 shrink-0"}
-                defer
-              />
-            ),
+            icon: <ProjectFavicon project={group} className="size-4 shrink-0" defer />,
             search: selectProjectAxis(search, group.projectKey),
-            action: renderProjectAction?.(group),
           }))
         : target === "environment"
           ? environments
@@ -141,19 +129,15 @@ export function SettingsScopeNotice({
             ];
     return choices.map((choice) => {
       const key = JSON.stringify(choice.search);
-      const row = (
+      return (
         <button
           key={key}
           type="button"
           className={cn(
             ITEM_ROW_CLASSNAME,
             "flex w-full min-w-0 cursor-pointer items-center gap-3 text-left outline-none hover:bg-accent/50 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
-            target === "project" && "[content-visibility:auto]",
             target === "project" &&
-              (projectList
-                ? "py-2.5 [contain-intrinsic-block-size:auto_56px]"
-                : "[contain-intrinsic-block-size:auto_44px]"),
-            choice.action && "first:rounded-[inherit] group-hover/choice:bg-accent/50",
+              "[content-visibility:auto] [contain-intrinsic-block-size:auto_44px]",
           )}
           onClick={() => {
             if (targetId)
@@ -171,9 +155,7 @@ export function SettingsScopeNotice({
           }}
         >
           {choice.icon}
-          <span
-            className={cn("flex min-w-0 flex-1", projectList ? "flex-col" : "items-baseline gap-2")}
-          >
+          <span className="flex min-w-0 flex-1 items-baseline gap-2">
             <span
               className="min-w-0 truncate text-sm font-medium"
               dir={textDirection(choice.label)}
@@ -189,18 +171,8 @@ export function SettingsScopeNotice({
               </SharedTooltipTrigger>
             ) : null}
           </span>
-          {choice.action ? <span aria-hidden className="hidden w-6 shrink-0 sm:block" /> : null}
           <ChevronRightIcon aria-hidden className="size-4 shrink-0 text-muted-foreground" />
         </button>
-      );
-      if (!choice.action) return row;
-      return (
-        <div key={key} className="group/choice relative first:rounded-t-xl last:rounded-b-xl">
-          {row}
-          <span className="absolute inset-y-0 end-11 hidden items-center opacity-0 transition-opacity group-focus-within/choice:opacity-100 group-hover/choice:opacity-100 pointer-coarse:opacity-100 sm:flex">
-            {choice.action}
-          </span>
-        </div>
       );
     });
   };

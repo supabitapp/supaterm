@@ -54,8 +54,6 @@ const RUN_STATUS_BADGE = {
   running: { Icon: SendIcon, variant: "secondary" },
 } as const;
 
-const WIDE_COLUMN = "hidden @4xl/automations:table-cell";
-
 export interface AutomationTableEntry {
   readonly environmentId: EnvironmentId;
   readonly environmentLabel: string;
@@ -79,26 +77,24 @@ export function AutomationTable({
   const gt = useGT();
   const now = useNowMinuteMs();
   return (
-    <div className="@container/automations overflow-hidden rounded-[inherit]">
+    <div className="overflow-hidden rounded-[inherit]">
       <Table aria-label={gt`Automations`}>
         <TableHeader>
           <TableRow>
             <TableHead className="w-full">
-              <span className="ms-2">
-                <T>Automation</T>
-              </span>
+              <T>Automation</T>
             </TableHead>
             {showProject ? (
-              <TableHead className={WIDE_COLUMN}>
+              <TableHead showFrom="4xl">
                 <T>Project</T>
               </TableHead>
             ) : null}
             {showEnvironment ? (
-              <TableHead className={WIDE_COLUMN}>
+              <TableHead showFrom="4xl">
                 <T>Environment</T>
               </TableHead>
             ) : null}
-            <TableHead className={WIDE_COLUMN}>
+            <TableHead showFrom="4xl">
               <Popover>
                 <PopoverTrigger
                   openOnHover
@@ -118,7 +114,7 @@ export function AutomationTable({
                 </PopoverPopup>
               </Popover>
             </TableHead>
-            <TableHead className={WIDE_COLUMN}>
+            <TableHead showFrom="4xl">
               <T>Last run</T>
             </TableHead>
             <TableHead>
@@ -225,7 +221,7 @@ function AutomationRow({
       );
     },
     className: cn(
-      "block max-w-full truncate rounded-sm text-start text-sm outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+      "block max-w-full truncate rounded-sm text-start font-medium outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
       canEdit && "cursor-pointer",
       task.enabled ? "text-foreground" : "text-muted-foreground",
     ),
@@ -249,7 +245,7 @@ function AutomationRow({
       }}
     >
       <TableCell className="max-w-0">
-        <div className="ms-2">
+        <div>
           <SharedTooltipTrigger
             render={
               canEdit ? (
@@ -264,7 +260,7 @@ function AutomationRow({
           >
             {task.title}
           </SharedTooltipTrigger>
-          <span className="block truncate text-muted-foreground @4xl/automations:hidden">
+          <span className="block truncate text-muted-foreground @4xl/table:hidden">
             {showProject ? (
               <>
                 <bdi dir={textDirection(projectLabel)}>{projectLabel}</bdi>
@@ -315,7 +311,7 @@ function AutomationRow({
         </div>
       </TableCell>
       {showProject ? (
-        <TableCell className={WIDE_COLUMN}>
+        <TableCell showFrom="4xl">
           <span className="flex max-w-40 items-center gap-1.5 text-muted-foreground">
             {project ? (
               <ProjectFavicon project={project} className="pointer-events-none" />
@@ -329,7 +325,7 @@ function AutomationRow({
         </TableCell>
       ) : null}
       {showEnvironment ? (
-        <TableCell className={WIDE_COLUMN}>
+        <TableCell showFrom="4xl">
           <span
             className="block max-w-36 truncate text-muted-foreground"
             dir={textDirection(environmentLabel)}
@@ -338,10 +334,10 @@ function AutomationRow({
           </span>
         </TableCell>
       ) : null}
-      <TableCell className={WIDE_COLUMN}>
+      <TableCell showFrom="4xl">
         <span className="tabular-nums text-muted-foreground">{schedule}</span>
       </TableCell>
-      <TableCell className={WIDE_COLUMN}>
+      <TableCell showFrom="4xl">
         <LastRunStatus task={task} now={now} />
       </TableCell>
       <TableCell>
@@ -477,7 +473,7 @@ function ThreadReferenceLink({
 export function AutomationTableSkeleton() {
   return (
     <div aria-hidden className="divide-y divide-border/50">
-      <div className="flex h-10 items-center px-4">
+      <div className="flex h-8 items-center bg-foreground/4 px-3.5">
         <div className="h-3 w-20 rounded bg-muted/60" />
       </div>
       {[0, 1].map((index) => (

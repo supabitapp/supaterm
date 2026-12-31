@@ -1,4 +1,3 @@
-import { AuthOrchestrationOperateScope } from "@supaterm/contracts/auth";
 import { EnvironmentId } from "@supaterm/contracts/baseSchemas";
 import { Link } from "@tanstack/react-router";
 import { T, useGT } from "gt-react";
@@ -8,20 +7,15 @@ import {
   FolderOpenIcon,
   FolderPlusIcon,
   LayersIcon,
-  Trash2Icon,
 } from "@supaterm/icons";
 
 import { openCommandPalette } from "../../commandPaletteBus";
-import { useRemoveProjectMembers } from "../../hooks/useRemoveProjectMembers";
-import { useEnvironmentsWithScope } from "../../state/session";
 import { PageEmptyState } from "../PageEmptyState";
 import { Button } from "../ui/button";
-import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { ProjectActionsSettings } from "./ProjectActionsSettings";
 import { ProjectSettingsPanel } from "./ProjectSettingsPanel";
-import { scopeProjectSettingsGroup } from "./ProjectSettingsPanel.logic";
+import { ProjectsTable } from "./ProjectsTable";
 import { useSettingsScope } from "./SettingsScopeContext";
-import { SettingsScopeNotice } from "./SettingsScopeNotice";
 import { SettingsPageContainer, SettingsSection } from "./settingsLayout";
 import {
   ALL_ENVIRONMENTS_VALUE,
@@ -85,7 +79,7 @@ export function ProjectsSettings() {
               headerAction={addProject}
               variant="plain"
             >
-              <ProjectList />
+              <ProjectsTable />
               <ImportProjectsLink />
             </SettingsSection>
           ) : (
@@ -104,50 +98,6 @@ export function ProjectsSettings() {
         </SettingsPageContainer>
       )}
     </div>
-  );
-}
-
-function ProjectList() {
-  const gt = useGT();
-  const { search, groups } = useSettingsScope();
-  const removeProjectMembers = useRemoveProjectMembers();
-  const editableIds = useEnvironmentsWithScope(
-    groups.flatMap((group) => group.memberProjects),
-    AuthOrchestrationOperateScope,
-  );
-  return (
-    <SettingsScopeNotice
-      inline
-      target="project"
-      renderProjectAction={(group) => {
-        const members = group.memberProjects.filter(
-          (member) => search.machine === undefined || member.environmentId === search.machine,
-        );
-        if (!members.every((member) => editableIds.has(member.environmentId))) return null;
-        const scopedGroup = scopeProjectSettingsGroup(group, members);
-        return (
-          <SharedTooltipTrigger
-            render={
-              <Button
-                size="icon-xs"
-                variant="ghost-destructive"
-                aria-label={gt`Remove ${{ name: scopedGroup.displayName }}`}
-                onClick={() =>
-                  void removeProjectMembers(members, scopedGroup, group.memberProjects)
-                }
-              />
-            }
-            label={
-              members.length < group.memberProjects.length
-                ? gt`Remove checkout`
-                : gt`Remove project`
-            }
-          >
-            <Trash2Icon />
-          </SharedTooltipTrigger>
-        );
-      }}
-    />
   );
 }
 
