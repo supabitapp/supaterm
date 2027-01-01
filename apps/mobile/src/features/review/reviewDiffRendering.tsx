@@ -101,14 +101,16 @@ export function DiffTokenText(props: {
   readonly className?: string;
   readonly fontSize?: number;
   readonly lineHeight?: number;
+  readonly wrap?: boolean;
 }) {
+  const numberOfLines = props.wrap ? undefined : 1;
   const fontSize = props.fontSize ?? MOBILE_CODE_SURFACE.fontSize;
   const lineHeight = props.lineHeight ?? MOBILE_CODE_SURFACE.rowHeight;
   const diffColors = useDiffColorOverrides();
   if (!props.tokens || props.tokens.length === 0) {
     return (
       <NativeText
-        numberOfLines={1}
+        numberOfLines={numberOfLines}
         selectable
         className={cn("font-mono font-normal text-foreground", props.className)}
         style={{
@@ -123,7 +125,7 @@ export function DiffTokenText(props: {
 
   return (
     <NativeText
-      numberOfLines={1}
+      numberOfLines={numberOfLines}
       selectable
       className={cn("font-mono font-normal text-foreground", props.className)}
       style={{

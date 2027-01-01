@@ -13,6 +13,7 @@ import {
   buildReviewCommentTarget,
   clearReviewCommentTarget,
   completeReviewCommentRange,
+  finishReviewCommentTarget,
   formatReviewSelectedRangeLabel,
   getSelectedReviewCommentLines,
   nextReviewSheetId,
@@ -66,13 +67,6 @@ export function useReviewCommentSelectionController(input: ReviewSelectionInput)
   const messages = useMessages();
   const navigation = useNavigation();
   const [sheetId] = useState(nextReviewSheetId);
-  const [quotedToastCount, setQuotedToastCount] = useState(0);
-  // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- auto-dismisses the quote confirmation toast after a short delay
-  useEffect(() => {
-    if (quotedToastCount === 0) return;
-    const timer = setTimeout(() => setQuotedToastCount(0), 2200);
-    return () => clearTimeout(timer);
-  }, [quotedToastCount]);
   // Scoping the selection to this sheet, thread, section and diff drops it when the sheet
   // reopens, either changes, or a section comes back with different lines.
   const scope = reviewCommentSelectionScope(
@@ -88,7 +82,17 @@ export function useReviewCommentSelectionController(input: ReviewSelectionInput)
               : (selectedSection.source?.diffHash ?? selectedSection.diff),
         },
   );
-  const { target: activeCommentTarget, pending: pendingRange } = useReviewCommentSelection(scope);
+  const {
+    target: activeCommentTarget,
+    pending: pendingRange,
+    added,
+  } = useReviewCommentSelection(scope);
+  // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- auto-dismisses the confirmation toast after a short delay
+  useEffect(() => {
+    if (added === undefined) return;
+    const timer = setTimeout(clearReviewCommentTarget, 2200);
+    return () => clearTimeout(timer);
+  }, [added]);
   const hasActiveTarget =
     activeCommentTarget !== null &&
     (selectionMode === "file" || activeCommentTarget.startIndex !== activeCommentTarget.endIndex);
@@ -121,8 +125,7 @@ export function useReviewCommentSelectionController(input: ReviewSelectionInput)
     ) {
       return;
     }
-    clearReviewCommentTarget();
-    setQuotedToastCount((count) => count + 1);
+    finishReviewCommentTarget("quote");
   };
 
   const selectedRowIds = hasActiveTarget
@@ -152,7 +155,7 @@ export function useReviewCommentSelectionController(input: ReviewSelectionInput)
           title: rangeText,
           subtitle:
             selectionMode === "file" && lineCount === 1
-              ? gt`Tap another line to select a range`
+              ? gt`Tap a line to extend`
               : gt`${plural(
                   { count: lineCount },
                   {
@@ -230,7 +233,12 @@ export function useReviewCommentSelectionController(input: ReviewSelectionInput)
 
   return {
     selectedRowIds,
-    showQuoteConfirmation: quotedToastCount > 0,
+    confirmation:
+      added === "quote"
+        ? gt`Quoted in draft`
+        : added === "comment"
+          ? gt`Comment added to draft`
+          : null,
     selectionAction,
     pressLine,
     onPressLine,

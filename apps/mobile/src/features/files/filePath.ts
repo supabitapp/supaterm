@@ -152,11 +152,12 @@ export function needsWorkspaceFileContents(input: {
   );
 }
 
+export function parentDirectory(path: string): string {
+  return path.slice(0, Math.max(path.lastIndexOf("/"), path.lastIndexOf("\\"), 0));
+}
+
 export function fileHeaderSubtitle(projectName: string, relativePath: string): string {
-  const parentDir = relativePath.slice(
-    0,
-    Math.max(relativePath.lastIndexOf("/"), relativePath.lastIndexOf("\\"), 0),
-  );
+  const parentDir = parentDirectory(relativePath);
   return isAbsolutePath(relativePath)
     ? parentDir
     : [projectName, parentDir].filter(Boolean).join(" · ");

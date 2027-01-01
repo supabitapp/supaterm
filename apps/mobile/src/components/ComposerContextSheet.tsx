@@ -19,7 +19,9 @@ import { videoMimeType } from "@supaterm/shared/video";
 import { useState } from "react";
 import { Pressable, ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { ReviewCommentCard, useReviewCommentColors } from "../features/review/ReviewCommentCard";
+import { fileCommentFirstLine } from "@supaterm/client-runtime/user-message";
+import { isFileReviewSectionId } from "@supaterm/shared/reviewCommentFormat";
+import { ReviewCommentDetail } from "../features/review/ReviewCommentDetail";
 import { reviewCommentRangeText } from "../features/review/reviewCommentSelection";
 import {
   composerAttachmentInlineUri,
@@ -106,6 +108,7 @@ export function ComposerContextSheet(props: {
   readonly skillDescription?: string;
   readonly onOpenSkill?: () => void;
   readonly onOpenThread?: (thread: ScopedThreadRef) => void;
+  readonly onOpenFile?: (path: string, line: number) => void;
   readonly environmentId?: EnvironmentId;
   readonly projectId?: ProjectId;
   readonly records?: ReadonlyArray<ComposerContextRecord>;
@@ -120,7 +123,6 @@ export function ComposerContextSheet(props: {
   });
   const messages = useMessages();
   const locale = useFormattingLocale();
-  const reviewColors = useReviewCommentColors();
   const insets = useSafeAreaInsets();
   const { themeId, customThemes, themeAppearance } = useAppearancePreferences();
   const terminalTheme = getMobileTerminalTheme(themeId, themeAppearance, customThemes);
@@ -220,6 +222,12 @@ export function ComposerContextSheet(props: {
       sourceControlClients.get(undefined)
     ).changeRequest,
   );
+  const fileComment =
+    record?.kind === "review-comment" &&
+    "sectionId" in record &&
+    isFileReviewSectionId(record.sectionId)
+      ? record
+      : null;
   const terminal = record?.kind === "terminal" && !("payload" in record) ? record : null;
   return (
     <Sheet title={terminal?.terminalLabel ?? props.label} onClose={props.onClose}>
@@ -300,16 +308,14 @@ export function ComposerContextSheet(props: {
                 {link ? (
                   <ContextField label={gt`URL`} value={record.text} />
                 ) : !record.sectionId.startsWith("pull-request:") ? (
-                  <>
-                    <ReviewCommentCard
-                      comment={{
-                        ...record,
-                        id: record.contextId,
-                        rangeLabel: reviewCommentRangeText(record.rangeLabel, messages),
-                      }}
-                      colors={reviewColors}
-                    />
-                  </>
+                  <ReviewCommentDetail
+                    firstLine={fileCommentFirstLine(record)}
+                    comment={{
+                      ...record,
+                      id: record.contextId,
+                      rangeLabel: reviewCommentRangeText(record.rangeLabel, messages),
+                    }}
+                  />
                 ) : null}
               </>
             ) : null}
@@ -533,13 +539,31 @@ export function ComposerContextSheet(props: {
             fullWidth
           />
         ) : null}
-        {props.onRemove ? (
-          <Button
-            label={gt`Remove from draft`}
-            tone="secondary"
-            onPress={props.onRemove}
-            fullWidth
-          />
+        {(fileComment && props.onOpenFile) || props.onRemove ? (
+          <View className="flex-row gap-3">
+            {props.onRemove ? (
+              <View className="flex-1">
+                <Button
+                  label={gt`Remove from draft`}
+                  tone="text"
+                  onPress={props.onRemove}
+                  fullWidth
+                />
+              </View>
+            ) : null}
+            {fileComment && props.onOpenFile ? (
+              <View className="flex-1">
+                <Button
+                  label={gt`Open file`}
+                  tone="secondary"
+                  onPress={() =>
+                    props.onOpenFile?.(fileComment.filePath, fileCommentFirstLine(fileComment))
+                  }
+                  fullWidth
+                />
+              </View>
+            ) : null}
+          </View>
         ) : null}
       </ScrollView>
     </Sheet>

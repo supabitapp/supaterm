@@ -8,7 +8,7 @@ import { useNavigation, type StaticScreenProps } from "@react-navigation/native"
 import { TextInputWrapper } from "expo-paste-input";
 import type { EnvironmentId, ThreadId } from "@supaterm/contracts/baseSchemas";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ScrollView, View, useWindowDimensions } from "react-native";
+import { ScrollView, View } from "react-native";
 import Animated, { FadeOut } from "react-native-reanimated";
 import * as Dialog from "../../components/ui/Dialog";
 import { FilePreviewModal, type FilePreviewSource } from "../../components/ui/FilePreviewModal";
@@ -18,7 +18,6 @@ import { KeyboardSheetBody } from "../../components/ui/KeyboardSheetBody";
 import { SheetHeader } from "../../components/ui/SheetHeader";
 import { ComposerAttachmentStrip } from "../../components/ComposerAttachmentStrip";
 import { ControlPill } from "../../components/ui/ControlPill";
-import { cn } from "../../lib/cn";
 import { ComposerAttachmentButton } from "../threads/ComposerAttachmentButton";
 import type { ComposerMediaSource, DraftComposerImageAttachment } from "../../lib/composerImages";
 import { convertPastedImagesToAttachments, pickComposerImages } from "../../lib/composerImages";
@@ -29,25 +28,24 @@ import { setPendingConnectionError } from "../../state/use-remote-environment-re
 import { appendReviewCommentToDraft } from "../../state/use-thread-composer-state";
 import {
   clearReviewCommentTarget,
+  finishReviewCommentTarget,
+  formatReviewSelectedRangeLabel,
   reviewCommentComposerDraft,
+  reviewCommentRangeText,
   getReviewUnifiedLineNumber,
   getSelectedReviewCommentLines,
   useReviewCommentTarget,
 } from "./reviewCommentSelection";
 import { useAppearanceCodeSurface } from "../settings/appearance/useAppearanceCodeSurface";
 import { useAppearancePreferences } from "../settings/appearance/AppearancePreferencesProvider";
-import {
-  changeBackground,
-  changeTone,
-  DiffTokenText,
-  ReviewChangeBar,
-} from "./reviewDiffRendering";
-import { useDiffColorOverrides } from "../diffs/useDiffColorOverrides";
+import { basename, parentDirectory } from "../files/filePath";
+import { ReviewSnippet } from "./ReviewSnippet";
 import { highlightReviewSelectedLines } from "./highlightReviewSelectedLines";
 import type { ReviewRenderableLineRow } from "./reviewModel";
-import { T, useGT, plural, part, useMessages } from "gt-react-native";
+import { T, useGT, useMessages } from "gt-react-native";
 
-const REVIEW_COMMENT_PREVIEW_MAX_LINES = 5;
+/** The half line shows that the rest scrolls. */
+const SNIPPET_MAX_LINES = 4.5;
 const NO_LINES: ReadonlyArray<ReviewRenderableLineRow> = [];
 const NO_HIGHLIGHTS: ReturnType<typeof highlightReviewSelectedLines> = {};
 
@@ -57,11 +55,9 @@ type ReviewCommentComposerSheetProps = StaticScreenProps<{
 }>;
 
 export function ReviewCommentComposerSheet(props: ReviewCommentComposerSheetProps) {
-  const diffColors = useDiffColorOverrides();
   const gt = useGT();
   const m = useMessages();
   const navigation = useNavigation();
-  const { width } = useWindowDimensions();
   const { themeAppearance: selectedTheme } = useAppearancePreferences();
   const target = useReviewCommentTarget();
   const { codeSurface } = useAppearanceCodeSurface();
@@ -111,31 +107,11 @@ export function ReviewCommentComposerSheet(props: ReviewCommentComposerSheetProp
       }),
     };
   }, [selectedTheme, target]);
-  const firstLine = selectedLines[0] ?? null;
-  const lastLine = selectedLines[selectedLines.length - 1] ?? null;
-  const firstNumber = firstLine ? getReviewUnifiedLineNumber(firstLine) : null;
-  const lastNumber = lastLine ? getReviewUnifiedLineNumber(lastLine) : null;
   const canQuote = !pickingImages && target !== null && !!environmentId && !!threadId;
-  const canSubmit = commentText.trim().length > 0 && canQuote;
-  const selectionLabel =
-    selectedLines.length === 1
-      ? firstNumber !== null
-        ? gt`Line ${{ line: firstNumber }}`
-        : gt`File comment`
-      : firstNumber !== null && lastNumber !== null && firstNumber < lastNumber
-        ? gt`Lines ${{ first: firstNumber }}-${{ last: lastNumber }}`
-        : gt`${plural(
-            { count: selectedLines.length },
-            {
-              one: part`${{ count: selectedLines.length }} lines selected`,
-              other: part`${{ count: selectedLines.length }} lines selected`,
-            },
-          )}`;
-  const previewHeight = Math.max(
-    Math.min(selectedLines.length, REVIEW_COMMENT_PREVIEW_MAX_LINES) * codeSurface.rowHeight,
-    codeSurface.rowHeight,
-  );
-  const previewViewportWidth = Math.max(width - 40, 280);
+  const hasComment = commentText.trim().length > 0;
+  const selectionLabel = target
+    ? reviewCommentRangeText(formatReviewSelectedRangeLabel(target), m)
+    : "";
   const dismissComposer = () => {
     clearReviewCommentTarget();
     navigation.goBack();
@@ -182,7 +158,7 @@ export function ReviewCommentComposerSheet(props: ReviewCommentComposerSheetProp
       });
   }
 
-  const commitReviewComment = (text: string) => {
+  const addToDraft = () => {
     if (!canQuote) {
       return;
     }
@@ -192,7 +168,7 @@ export function ReviewCommentComposerSheet(props: ReviewCommentComposerSheetProp
         {
           environmentId,
           threadId,
-          draft: reviewCommentComposerDraft(target, text),
+          draft: reviewCommentComposerDraft(target, commentText),
           attachments: attachmentsRef.current,
         },
         m,
@@ -202,23 +178,21 @@ export function ReviewCommentComposerSheet(props: ReviewCommentComposerSheetProp
     }
     scheduleUnusedComposerAttachmentCleanup(attachmentsRef.current);
     replaceAttachments([]);
-    dismissComposer();
+    finishReviewCommentTarget(hasComment ? "comment" : "quote");
+    navigation.goBack();
   };
 
-  const handleQuote = () => {
-    commitReviewComment(commentText);
-  };
-
-  const handleSubmit = () => {
-    if (commentText.trim().length === 0) {
-      return;
-    }
-    commitReviewComment(commentText);
-  };
+  const directory = target ? parentDirectory(target.filePath) : "";
 
   return (
     <View className="flex-1 bg-sheet">
-      <SheetHeader title={gt`Add Comment`} onClose={dismissComposer} />
+      <SheetHeader
+        title={target ? basename(target.filePath) : gt`Add Comment`}
+        {...(target
+          ? { subtitle: directory ? `${selectionLabel} · ${directory}` : selectionLabel }
+          : {})}
+        onClose={dismissComposer}
+      />
       <KeyboardSheetBody
         toolbar={
           target ? (
@@ -232,21 +206,14 @@ export function ReviewCommentComposerSheet(props: ReviewCommentComposerSheetProp
               </ComposerAttachmentButton>
               <View className="flex-1" />
               <ControlPill
-                accessibilityLabel={gt({
-                  context: "verb, quotes selected code into the prompt",
-                })`Quote`}
-                icon="quote.bubble"
-                label={gt({ context: "verb, quotes selected code into the prompt" })`Quote`}
+                label={
+                  hasComment
+                    ? gt({ context: "verb, submit button" })`Comment`
+                    : gt({ context: "verb, quotes selected code into the prompt" })`Quote`
+                }
+                variant={hasComment ? "primary" : "pill"}
                 disabled={!canQuote}
-                onPress={handleQuote}
-              />
-              <ControlPill
-                accessibilityLabel={gt({ context: "verb, submit button" })`Comment`}
-                icon="arrow.up"
-                label={gt({ context: "verb, submit button" })`Comment`}
-                variant="primary"
-                disabled={!canSubmit}
-                onPress={handleSubmit}
+                onPress={addToDraft}
               />
             </>
           ) : undefined
@@ -263,110 +230,57 @@ export function ReviewCommentComposerSheet(props: ReviewCommentComposerSheetProp
           </View>
         ) : (
           <View className="min-h-0 flex-1 gap-4">
-            <View className="gap-1 px-1">
-              <Text className="text-2xs font-supaterm-bold text-foreground-muted">
-                {selectionLabel.toUpperCase()}
-              </Text>
-              <Text
-                className="font-mono text-xs leading-snug text-foreground-muted"
-                ellipsizeMode="middle"
-                numberOfLines={2}
-              >
-                {target.filePath}
-              </Text>
-            </View>
+            <ScrollView
+              bounces={false}
+              keyboardShouldPersistTaps="always"
+              className="shrink grow-0 rounded-xl border-continuous bg-subtle"
+              style={{ maxHeight: codeSurface.rowHeight * SNIPPET_MAX_LINES + 8 }}
+            >
+              <ReviewSnippet
+                lines={selectedLines.map((line) => ({
+                  id: line.id,
+                  lineNumber: getReviewUnifiedLineNumber(line),
+                  change: line.change,
+                  content: line.content,
+                  tokens: highlightedLinesById[line.id] ?? null,
+                }))}
+              />
+            </ScrollView>
 
-            <View className="overflow-hidden rounded-[22px] border border-border bg-card">
-              <ScrollView
-                horizontal
-                bounces={false}
-                keyboardShouldPersistTaps="always"
-                showsHorizontalScrollIndicator={false}
-              >
-                <ScrollView
-                  bounces={false}
-                  scrollEnabled={selectedLines.length > REVIEW_COMMENT_PREVIEW_MAX_LINES}
-                  nestedScrollEnabled
-                  keyboardShouldPersistTaps="always"
-                  showsVerticalScrollIndicator={
-                    selectedLines.length > REVIEW_COMMENT_PREVIEW_MAX_LINES
-                  }
-                  style={{ height: previewHeight }}
-                >
-                  <View style={{ minWidth: previewViewportWidth }}>
-                    {selectedLines.map((line) => {
-                      const lineNumber = getReviewUnifiedLineNumber(line);
-
-                      return (
-                        <View
-                          key={line.id}
-                          className={cn("flex-row items-start", changeTone(line.change))}
-                          style={[
-                            { height: codeSurface.rowHeight },
-                            changeBackground(line.change, diffColors),
-                          ]}
-                        >
-                          <ReviewChangeBar change={line.change} height={codeSurface.rowHeight} />
-                          <Text className="w-9 py-1 pr-1 text-right text-2xs font-mono text-foreground-muted">
-                            {lineNumber ?? ""}
-                          </Text>
-                          <View className="min-w-0 flex-1 shrink-0 px-1 py-1">
-                            <DiffTokenText
-                              fallback={line.content}
-                              tokens={highlightedLinesById[line.id] ?? null}
-                              change={line.change}
-                              fontSize={codeSurface.fontSize}
-                              lineHeight={codeSurface.rowHeight}
-                            />
-                          </View>
-                        </View>
-                      );
-                    })}
-                  </View>
-                </ScrollView>
-              </ScrollView>
+            <View className="min-h-20 flex-1 px-1">
+              <TextInputWrapper onPaste={handleNativePaste} style={{ flex: 1, minHeight: 0 }}>
+                <TextInput
+                  autoFocus
+                  multiline
+                  scrollEnabled
+                  accessibilityLabel={gt({ context: "noun, field label" })`Comment`}
+                  placeholder={gt`Leave a comment`}
+                  textAlignVertical="top"
+                  value={commentText}
+                  onChangeText={setCommentText}
+                  className="h-full min-h-0 flex-1 border-0 bg-transparent px-0 py-0 font-sans text-base"
+                />
+              </TextInputWrapper>
             </View>
-
-            <View className="min-h-0 flex-1 gap-2">
-              <Text className="text-sm font-supaterm-bold text-foreground">
-                <T context="noun, field label">Comment</T>
-              </Text>
-              <View className="min-h-[132px] flex-1 overflow-hidden rounded-[20px] border border-border bg-card">
-                <View className="min-h-0 flex-1 px-4 pt-3.5">
-                  <TextInputWrapper onPaste={handleNativePaste} style={{ flex: 1, minHeight: 0 }}>
-                    <TextInput
-                      autoFocus
-                      multiline
-                      scrollEnabled
-                      placeholder={gt`Leave a comment...`}
-                      textAlignVertical="top"
-                      value={commentText}
-                      onChangeText={setCommentText}
-                      className="h-full min-h-0 flex-1 border-0 bg-transparent px-0 py-0 font-sans text-base"
-                    />
-                  </TextInputWrapper>
-                </View>
-                {attachments.length > 0 ? (
-                  <Animated.View className="px-4 pb-3 pt-2" exiting={FadeOut.duration(120)}>
-                    <ComposerAttachmentStrip
-                      attachments={attachments}
-                      imageBorderRadius={16}
-                      imageSize={60}
-                      onPressPreview={setPreviewFile}
-                      removeButtonPlacement="gutter"
-                      onRemove={(imageId) => {
-                        const current = attachmentsRef.current;
-                        const removed = current.find((image) => image.id === imageId);
-                        replaceAttachments(current.filter((image) => image.id !== imageId));
-                        if (removed) {
-                          scheduleUnusedComposerAttachmentCleanup([removed]);
-                        }
-                      }}
-                    />
-                  </Animated.View>
-                ) : null}
-              </View>
-            </View>
+            {attachments.length > 0 ? (
+              <Animated.View className="px-1 pb-2" exiting={FadeOut.duration(120)}>
+                <ComposerAttachmentStrip
+                  attachments={attachments}
+                  imageBorderRadius={16}
+                  imageSize={60}
+                  onPressPreview={setPreviewFile}
+                  removeButtonPlacement="gutter"
+                  onRemove={(imageId) => {
+                    const current = attachmentsRef.current;
+                    const removed = current.find((image) => image.id === imageId);
+                    replaceAttachments(current.filter((image) => image.id !== imageId));
+                    if (removed) {
+                      scheduleUnusedComposerAttachmentCleanup([removed]);
+                    }
+                  }}
+                />
+              </Animated.View>
+            ) : null}
           </View>
         )}
       </KeyboardSheetBody>

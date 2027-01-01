@@ -1205,7 +1205,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
                 hidden={props.hidden}
                 draftKey={composerDraftKey}
                 environmentId={props.environmentId}
-                onOpenMention={(path) => {
+                onOpenMention={(path, line) => {
                   Keyboard.dismiss();
                   if (props.isDraft) {
                     navigation.navigate("NewTaskFile", {
@@ -1218,6 +1218,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
                       environmentId: String(props.environmentId),
                       threadId: String(props.selectedThread.id),
                       path: fileRoutePathSegments(path),
+                      ...(line === undefined ? {} : { line: String(line) }),
                     });
                   }
                 }}

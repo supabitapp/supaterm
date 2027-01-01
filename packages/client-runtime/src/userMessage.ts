@@ -41,9 +41,15 @@ export function withLiteralBareMarkers(text: string): string {
   return BARE_MARKERS.test(text) ? text.replace(/[-+*>#.)]+/g, "\\$&") : text;
 }
 
-export function fileQuotePreview(record: ReviewCommentContextRecord) {
+export function fileCommentFirstLine(
+  record: Pick<ReviewCommentContextRecord, "rangeLabel" | "startIndex">,
+): number {
   // A selection within an excerpt can have a zero-based index relative to that excerpt.
-  const firstLine = Number(/^L(\d+)/u.exec(record.rangeLabel)?.[1]) || record.startIndex + 1;
+  return Number(/^L(\d+)/u.exec(record.rangeLabel)?.[1]) || record.startIndex + 1;
+}
+
+export function fileQuotePreview(record: ReviewCommentContextRecord) {
+  const firstLine = fileCommentFirstLine(record);
   const lines = record.diff.split(/\r?\n/, 2).map((text, offset) => ({
     number: firstLine + offset,
     text,

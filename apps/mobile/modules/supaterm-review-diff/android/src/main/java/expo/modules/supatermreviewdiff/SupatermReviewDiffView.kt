@@ -1346,6 +1346,14 @@ private class DiffCanvasView(context: Context) : View(context) {
     }
     val selected = selectedRowIds.contains(row.id)
     if (selected) {
+      fill(
+        canvas,
+        withAlpha(theme.hunkText, 20),
+        0f,
+        top.toFloat(),
+        width.toFloat(),
+        bottom.toFloat()
+      )
       // Source files hide the change bar (width 0); the selection marker still needs to show.
       fill(
         canvas,

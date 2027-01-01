@@ -3582,6 +3582,19 @@ function UserMessageContent(props: UserMessageContentProps) {
           records={props.context?.records}
           attachments={props.attachments}
           record={props.context?.records.find((record) => record.contextId === selected.contextId)}
+          {...(selectedThread
+            ? {
+                onOpenFile: (path: string, line: number) => {
+                  setSelected(null);
+                  navigation.navigate("ThreadFile", {
+                    environmentId: String(props.environmentId),
+                    threadId: String(selectedThread.id),
+                    path: fileRoutePathSegments(projectPanelPath(path)),
+                    line: String(line),
+                  });
+                },
+              }
+            : {})}
           onClose={() => setSelected(null)}
         />
       ) : null}

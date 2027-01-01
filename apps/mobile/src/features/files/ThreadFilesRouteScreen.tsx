@@ -1277,18 +1277,13 @@ export function ThreadFileScreen(props: ThreadFileRouteScreenProps) {
         source={fullScreenPreview}
         onRequestClose={() => setFullScreenPreview(null)}
       />
-      {commentSelection.showQuoteConfirmation || (Platform.OS === "ios" && mediaActions.saved) ? (
+      {commentSelection.confirmation || (Platform.OS === "ios" && mediaActions.saved) ? (
         <View
           pointerEvents="none"
           className="absolute inset-x-6 z-50"
           style={{ bottom: insets.bottom + 12 }}
         >
-          <Toast
-            message={
-              commentSelection.showQuoteConfirmation ? gt`Quoted in draft` : gt`Saved to Photos`
-            }
-            singleLine
-          />
+          <Toast message={commentSelection.confirmation ?? gt`Saved to Photos`} singleLine />
         </View>
       ) : null}
     </View>,
