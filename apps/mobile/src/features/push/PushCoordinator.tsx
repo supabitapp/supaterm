@@ -19,6 +19,7 @@ import {
   noteActivitySend,
   pushPreferences,
 } from "./subscriptions";
+import { liveActivityEnvironmentAtom, liveActivityShows } from "./liveActivityEnvironment";
 import { environmentPresentations } from "../../state/presentation";
 import { liveActivityPreview } from "../../widgets/agentActivitySnapshot";
 import * as Option from "effect/Option";
@@ -297,6 +298,9 @@ function RefreshRegistration({ id }: { id: EnvironmentId }) {
   const locale = useLocale();
   const supported = useAtomValue(serverEnvironment.configValueAtom(id), supportsLiveUpdates);
   const keyId = useAtomValue(activePushHosts, (hosts) => hosts.get(id));
+  const onCard = useAtomValue(liveActivityEnvironmentAtom, (filter) =>
+    liveActivityShows(filter, id),
+  );
   // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- apply device preferences and labels to each newly connected host
   useEffect(() => {
     if (!preferences?.enabled || !locale) return;
@@ -311,7 +315,7 @@ function RefreshRegistration({ id }: { id: EnvironmentId }) {
       clearTimeout(timer);
     };
   }, [preferences, id, locale]);
-  return preferences?.enabled && preferences.live && supported && keyId ? (
+  return preferences?.enabled && preferences.live && supported && onCard && keyId ? (
     <LiveActivity key={keyId} id={id} keyId={keyId} />
   ) : null;
 }
@@ -324,6 +328,7 @@ export function PushCoordinator() {
   const environments = useAtomValue(eligiblePushHosts);
   const catalog = useAtomValue(environmentCatalog.catalogValueAtom);
   const network = useAtomValue(environmentCatalog.networkStatusValueAtom);
+  const cardFilter = useAtomValue(liveActivityEnvironmentAtom);
   // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- gateway revocation survives removing a saved environment while offline
   useEffect(() => {
     if (!gateway || !catalog.isReady) return;
@@ -352,7 +357,7 @@ export function PushCoordinator() {
       device.remove();
       sends();
     };
-  }, [catalog, network]);
+  }, [catalog, network, cardFilter]);
   if (!gateway || !catalog.isReady) return null;
   return environments.map(({ environmentId: id }) => <RefreshRegistration key={id} id={id} />);
 }

@@ -100,6 +100,7 @@ const make = Effect.fn("MobilePush.make")(function* (
           );
           if (rows.get(sessionId)?.publicKey !== input.publicKey)
             return yield* new MobilePushError({ reason: "not_enrolled" });
+          if (!channel) yield* tracker.forgetCard(sessionId);
           yield* tracker.wake();
           break;
         }

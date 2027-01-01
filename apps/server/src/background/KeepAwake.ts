@@ -17,7 +17,7 @@ import * as NodeSqliteClient from "@supaterm/shared/nodeSqliteClient";
 
 import { PULL_REQUEST_WATCH_CANDIDATE_CONDITION } from "../orchestration-v2/pullRequestWatch.ts";
 import * as OrchestrationEventStore from "../persistence/OrchestrationEventStore.ts";
-import { PHONE_ALERT_HOLD_MS } from "../relay/AgentAwarenessRelay.ts";
+import { PHONE_ALERT_HOLD_MS } from "../push/heldAlerts.ts";
 import { windowsPowerShellPath } from "@supaterm/shared/windowsSystem";
 import { forkParked } from "../serverActivation.ts";
 import * as Settings from "../serverSettings.ts";

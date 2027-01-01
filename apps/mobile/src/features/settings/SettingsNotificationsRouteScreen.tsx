@@ -1,15 +1,30 @@
 import { useAtomValue } from "@effect/atom-react";
+import {
+  environmentWriteFailure,
+  writeToEnvironments,
+} from "@supaterm/client-runtime/environment-matrix";
+import {
+  PHONE_ALERT_HOLD_DESCRIPTION,
+  PHONE_ALERT_HOLD_TITLE,
+  phoneAlertHoldTargets,
+} from "@supaterm/client-runtime/phone-alert-hold";
+import { scopedSwitch } from "@supaterm/client-runtime/scoped-switch";
 import type { EnvironmentConnectionSummary } from "@supaterm/client-runtime/state/presentation";
+import { AuthSettingsWriteScope } from "@supaterm/contracts/auth";
 import { resolveEnvironmentMachineKind } from "@supaterm/contracts/server";
 import native from "@supaterm/mobile-push";
-import { useGT } from "gt-react-native";
+import { useGT, useMessages } from "gt-react-native";
 import { Fragment, useEffect, useState } from "react";
 import { AccessibilityInfo, AppState, Linking, Platform } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { logDiagnostic } from "../../lib/diagnosticLog";
+import { useEnvironments } from "../../state/environments";
 import { serverEnvironment } from "../../state/server";
+import { useEnvironmentsWithScope } from "../../state/session";
+import { useAtomCommand } from "../../state/use-atom-command";
 import { workspaceConnections } from "../../state/workspace";
 import { ENVIRONMENT_MACHINE_SYMBOLS } from "../../components/EnvironmentMachineSymbol";
+import * as Dialog from "../../components/ui/Dialog";
 import { ListRowSeparator } from "../../components/ui/ListSection";
 import { ListActionRow } from "../../components/ui/ListActionRow";
 import { ListRowLayout } from "../../components/ui/ListRowLayout";
@@ -54,14 +69,17 @@ function PhoneAlertHoldRow() {
     if (failure !== null) Dialog.alert(failure.title, failure.message);
   };
   return (
-    <SettingsSwitchRow
-      icon="desktopcomputer"
-      label={m(PHONE_ALERT_HOLD_TITLE)}
-      subtitle={[m(PHONE_ALERT_HOLD_DESCRIPTION), state.note].filter(Boolean).join("\n")}
-      disabled={state.disabled || saving !== null}
-      value={saving ?? (state.mixed ? null : state.value)}
-      onValueChange={(on) => void save(on)}
-    />
+    <>
+      <ListRowSeparator hasLeading />
+      <SettingsSwitchRow
+        icon="desktopcomputer"
+        label={m(PHONE_ALERT_HOLD_TITLE)}
+        subtitle={[m(PHONE_ALERT_HOLD_DESCRIPTION), state.note].filter(Boolean).join("\n")}
+        disabled={state.disabled || saving !== null}
+        value={saving ?? (state.mixed ? null : state.value)}
+        onValueChange={(on) => void save(on)}
+      />
+    </>
   );
 }
 
@@ -186,10 +204,10 @@ export function SettingsNotificationsRouteScreen() {
             value={values.onlyWhenNeeded === true}
             onValueChange={(value) => void save({ onlyWhenNeeded: value })}
           />
+          <PhoneAlertHoldRow />
           {supportsLiveActivity ? (
             <>
               <ListRowSeparator hasLeading />
-              <PhoneAlertHoldRow />
               <SettingsSwitchRow
                 icon="terminal"
                 label={liveLabel}

@@ -30,6 +30,7 @@ import {
   type SubscriptionStore,
   type Subscription,
 } from "./subscriptions";
+import { liveActivityEnvironmentAtom, liveActivityShows } from "./liveActivityEnvironment";
 import { getMessages, msg, part, plural, type M } from "gt-react-native";
 import { Platform } from "react-native";
 import { environmentCatalog } from "../../connection/catalog";
@@ -515,6 +516,9 @@ export async function setPushPreferences(changes: PreferenceChanges) {
   await Promise.all(forget);
 }
 
+const onCard = (id: EnvironmentId) =>
+  liveActivityShows(appAtomRegistry.get(liveActivityEnvironmentAtom), id);
+
 export const retireSubscriptions = (saved: () => ReadonlyMap<EnvironmentId, unknown> | null) =>
   withSubscriptions(async (store) => {
     if (!store.preferences.enabled) {
@@ -541,7 +545,11 @@ export const retireSubscriptions = (saved: () => ReadonlyMap<EnvironmentId, unkn
       if (record.phase === "revoking" || saved()?.has(id) === false) {
         if (saved()?.has(id) === false) void native?.clearAlerts(id);
         await revoke(store, id, record).catch(() => logDiagnostic("push.revocation"));
-      } else if (record.phase === "active" && record.activityChannel && !store.preferences.live) {
+      } else if (
+        record.phase === "active" &&
+        record.activityChannel &&
+        (!store.preferences.live || onCard(id) === false)
+      ) {
         await clearActivity(store, id, record).catch(() => logDiagnostic("push.activity"));
       }
     }
@@ -580,9 +588,10 @@ export const refreshActivity = (
       !store.preferences.live
     )
       return;
+    const live = () => appAtomRegistry.get(pushPreferences)?.live && onCard(id) !== false;
     const ensureLive = () => {
       store.ensureCurrent();
-      if (!appAtomRegistry.get(pushPreferences)?.live) throw new Error("Live activity disabled");
+      if (!live()) throw new Error("Live activity disabled");
     };
     const nextChannel =
       record.activityChannel && Platform.OS === "android"
@@ -632,8 +641,7 @@ export const refreshActivity = (
       if (Platform.OS === "ios") await native.activityBound?.(channel);
       return "bound" as const;
     } catch (cause) {
-      if ((current() && newCard) || !appAtomRegistry.get(pushPreferences)?.live)
-        await native.setActivity(record.keyId, null);
+      if ((current() && newCard) || !live()) await native.setActivity(record.keyId, null);
       throw cause;
     }
   });

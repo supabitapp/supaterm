@@ -20,22 +20,16 @@ export const PHONE_ALERT_HOLD_DESCRIPTION = msg(
   "A finished turn waits up to two minutes, and reading it first skips the alert. Approvals, questions and failures alert right away.",
 );
 
-/**
- * The environments the switch covers, all at once: those that publish activity and can hold alerts.
- * The server names `agentActivityPublishing` once per connection, so a client that knows better says
- * so with `publishingId`.
- */
+/** The environments the switch covers, all at once: those that send phone alerts and can hold them. */
 export function phoneAlertHoldTargets<Environment extends PhoneAlertEnvironment>(
   environments: ReadonlyArray<Environment>,
   canWrite: (environmentId: EnvironmentId) => boolean,
-  publishingId: EnvironmentId | null = null,
 ): ReadonlyArray<SwitchTarget<Environment>> {
   return environments.flatMap((environment) => {
     const { connection, environmentId, label, serverConfig } = environment;
     if (connection.phase !== "connected" || serverConfig === null) return [];
-    const { agentActivityPublishing, phoneAlertHold } = serverConfig.environment.capabilities;
-    if (phoneAlertHold !== true) return [];
-    if (agentActivityPublishing !== true && environmentId !== publishingId) return [];
+    if (serverConfig.mobilePush !== true) return [];
+    if (serverConfig.environment.capabilities.phoneAlertHold !== true) return [];
     return settingSwitchTargets(
       [
         {
