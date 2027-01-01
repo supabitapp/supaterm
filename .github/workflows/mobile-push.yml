@@ -1,7 +1,7 @@
 name: Mobile Push
 
 # Hosts and phones update separately. These jobs open the messages hosts send with the
-# decoders in the app, and the server tests check that hosts still send those messages.
+# decoders in the app, and the server tests check that hosts can still seal them.
 on:
   pull_request:
     paths: &inputs

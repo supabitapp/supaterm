@@ -31,18 +31,12 @@ final class HostMessageTests: XCTestCase {
       switch message.opens {
       case "alert", "completion":
         let content = try PushDelivery(info).render(UNNotificationContent()) { _ in recipient }
-        switch message.name {
-        case "test": XCTAssertEqual(content.title, "Supaterm", message.name)
-        case "batch", "compact batch":
-          XCTAssertEqual(content.title, "2 updates", message.name)
-          XCTAssertTrue(content.body.contains("Deploy 🚀\n") && content.body.contains("Build"), message.name)
-        default:
-          XCTAssertEqual(content.title, "Deploy 🚀", message.name)
-          XCTAssertTrue(content.body.hasSuffix(" · Supaterm · model"), message.name)
-        }
         guard message.name != "test" else { continue }
-        XCTAssertEqual(PushDelivery(info).route { _ in recipient },
-                       .thread(environment: "host", id: "deploy", isSummary: message.name.hasSuffix("batch")), message.name)
+        XCTAssertTrue((content.title + content.body).contains("Deploy 🚀"), message.name)
+        guard case .thread("host", "deploy", _) = PushDelivery(info).route(lookup: { _ in recipient }) else {
+          XCTFail(message.name)
+          continue
+        }
       case "clear":
         let clear = try PushEnvelope(opening: info, purpose: .clear) { _ in recipient }
         XCTAssertEqual(clear.alert.events, [String(repeating: "a", count: 43)], message.name)

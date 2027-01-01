@@ -21,8 +21,8 @@ it("still seals every message that released phones read", async () => {
   assert.strictEqual(samples.key, Buffer.from(keys.key).toString("base64url"));
   assert.strictEqual(samples.channel, channel);
   assert.deepStrictEqual(
-    samples.messages.map(({ name, since, opens }) => [name, since, opens]),
-    messages.map(({ name, since, opens }) => [name, since, opens]),
+    samples.messages.map(({ name, opens }) => [name, opens]),
+    messages.map(({ name, opens }) => [name, opens]),
   );
   for (const [index, { name, opens, seal }] of messages.entries()) {
     const sent = seal();

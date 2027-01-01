@@ -13,5 +13,5 @@ echo "3cf6cd6892e32e2b4c1c39e0f52f5248a2f5b37646fdfbb79a66b46b618414ed  ${json}"
 
 kotlinc "${module_dir}/android/src/main/java/expo/modules/supatermpush/PushEnvelope.kt" \
   "${module_dir}/Tests/android/HostMessageTest.kt" -classpath "${json}" -include-runtime -d "${work}/test.jar"
-java -Dfile.encoding=UTF-8 -cp "${work}/test.jar:${json}" expo.modules.supatermpush.HostMessageTestKt \
+java -Dfile.encoding=UTF-8 -cp "${work}/test.jar:${json}" HostMessageTestKt \
   "${module_dir}/../../../server/src/push/testing/messages.json"

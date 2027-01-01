@@ -108,18 +108,34 @@ class PushService : ExpoFirebaseMessagingService() {
     require(manager.areNotificationsEnabled())
     val combined = envelopes.size > 1
     synchronized(ActivityDismissed::class.java) {
-      val opened = envelopes.map { (eventId, ciphertext) ->
+      val unreadable = mutableListOf<Pair<String, String>>()
+      val pushes = envelopes.filterNot { wasHandled(it.first) }.mapNotNull { envelope ->
         runCatching {
-          open(eventId, ciphertext)?.takeIf { (it.completion || !combined) && admit(it) }
-        }
+          open(envelope.first, envelope.second)
+            ?.takeIf { (it.completion || !combined) && admit(it) }
+        }.onFailure { unreadable += envelope }.getOrNull()
       }
-      val pushes = opened.mapNotNull { it.getOrNull() }
-      when {
-        pushes.size > 1 -> showCompletions(manager, pushes)
-        pushes.size == 1 -> showAlert(manager, pushes.first())
-        !silent && opened.all { it.isFailure } -> showUnreadable(manager, envelopes.first())
+      if (pushes.size > 1) {
+        showCompletions(manager, pushes)
+      } else {
+        val fallback = unreadable.takeUnless { silent }?.firstOrNull()
+        (pushes.firstOrNull() ?: fallback?.let(::unreadableAlert))?.let { showAlert(manager, it) }
       }
     }
+  }
+
+  private fun wasHandled(eventId: String) =
+    pushPrefs().contains("seen.$eventId") || wasCleared(eventId)
+
+  /** Matches the fallback iOS shows, for alerts only a newer app can read. */
+  private fun unreadableAlert(envelope: Pair<String, String>): Push? {
+    val (eventId, ciphertext) = envelope
+    val id = Base64.encodeToString(Base64.decode(ciphertext, ENCODING), 0, 16, ENCODING)
+    val metadata = JSONObject(pushPrefs().getString(id, null) ?: return null)
+    val now = System.currentTimeMillis() / 1000
+    val alert = JSONObject().put("kind", "update").put("expiresAt", now + UNREADABLE_SECONDS)
+    return Push(id, eventId, metadata, alert, false)
+      .takeIf { claimAlert(it.tag, eventId, alert, now) }
   }
 
   /** Null when nothing is left to show. Throws when this build cannot read the message. */
@@ -130,13 +146,12 @@ class PushService : ExpoFirebaseMessagingService() {
     val id = Base64.encodeToString(raw, 0, 16, ENCODING)
     val prefs = pushPrefs()
     val metadata = JSONObject(prefs.getString(id, null) ?: return null)
-    if (prefs.contains("seen.$eventId") || wasCleared(eventId)) return null
     val key = requireNotNull(keyStore().getKey("push.$id", null))
     val alert = openPush(raw, eventId, key, channel)
     val now = System.currentTimeMillis() / 1000
-    if (alert.getLong("expiresAt") <= now) return null
-    require(alert.getInt("version") == 1 && (!completion || isCompletion(alert)))
-    return Push(id, eventId, metadata, alert, completion)
+    val expired = alert.getLong("expiresAt") <= now
+    if (!expired) require(alert.getInt("version") == 1 && (!completion || isCompletion(alert)))
+    return if (expired) null else Push(id, eventId, metadata, alert, completion)
   }
 
   private fun admit(push: Push): Boolean {
@@ -164,30 +179,7 @@ class PushService : ExpoFirebaseMessagingService() {
     val notification = buildNotification(manager, push)
     manager.notify(push.tag, 0, notification)
     if (coversCard(manager, push.alert, notification)) recordCoveredResult(push.id, push.alert)
-    if (push.thread.isNotEmpty()) {
-      updateSummary(manager, push.environment, push.metadata, push.tag, false)
-    }
-  }
-
-  /** Matches the fallback iOS shows, for alerts only a newer app can read. */
-  private fun showUnreadable(manager: NotificationManager, envelope: Pair<String, String>) {
-    val (eventId, ciphertext) = envelope
-    val id = Base64.encodeToString(Base64.decode(ciphertext, ENCODING), 0, 16, ENCODING)
-    val metadata = JSONObject(pushPrefs().getString(id, null) ?: return)
-    val now = System.currentTimeMillis() / 1000
-    val claim = JSONObject().put("expiresAt", now + UNREADABLE_SECONDS)
-    if (!claimAlert(eventId, eventId, claim, now)) return
-    val environment = metadata.getString("environmentId")
-    val notification = alertBuilder(manager, metadata, completed = false)
-      .setGroup("threads.$environment")
-      .addExtras(Bundle().apply { putString(EVENT_ID, eventId) })
-      .setSmallIcon(notificationIcon()).apply { notificationColor()?.let { setColor(it) } }
-      .setContentTitle("Supaterm")
-      .setContentText(metadata.optString("update", "You have an update"))
-      .setContentIntent(tapIntent(metadata, JSONObject())).setAutoCancel(true)
-      .setVisibility(Notification.VISIBILITY_PRIVATE).build()
-    manager.notify(eventId, 0, notification)
-    updateSummary(manager, environment, metadata, eventId, false)
+    updateSummary(manager, push.environment, push.metadata, push.tag, false)
   }
 
   private fun showCompletions(manager: NotificationManager, pushes: List<Push>) {
@@ -236,7 +228,8 @@ class PushService : ExpoFirebaseMessagingService() {
     val metadata = push.metadata
     val alert = push.alert
     val kind = push.kind
-    val label = metadata.getString(kind)
+    // Labels saved by an older app have no "update".
+    val label = metadata.optString(kind, "You have an update")
     val tap = tapIntent(metadata, alert)
     val items = alert.optJSONArray("items")
     val lines = items?.let { list ->
@@ -263,11 +256,8 @@ class PushService : ExpoFirebaseMessagingService() {
           (0 until items.length()).all { items.getJSONArray(it).getString(0) == "completed" }
         )
     val builder = alertBuilder(manager, metadata, completed)
-    if (alert.has("threadId")) {
-      builder.setGroup("threads.${push.environment}")
-      if (items == null) builder.addThreadAction(metadata, kind, tap)
-    }
-    return builder
+    if (alert.has("threadId") && items == null) builder.addThreadAction(metadata, kind, tap)
+    return builder.setGroup("threads.${push.environment}")
       .addExtras(Bundle().apply { putString(EVENT_ID, push.eventId) })
       .setStyle(Notification.BigTextStyle().bigText(body))
       .setSmallIcon(notificationIcon()).apply { notificationColor()?.let { setColor(it) } }

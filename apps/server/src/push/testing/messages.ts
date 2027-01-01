@@ -58,24 +58,20 @@ const snapshot: LiveSnapshot = {
 type Opens = "alert" | "completion" | "clear" | "iosCard" | "androidCard";
 interface Message {
   readonly name: string;
-  /** First client revision whose phones must read it. */
-  readonly since: number;
   readonly opens: Opens;
   readonly seal: () => { eventId: string; ciphertext: string };
 }
 
-const card = (since: number): Message[] => [
+const card = (revision: number): Message[] => [
   {
-    name: `iPhone card, revision ${since}`,
-    since,
+    name: `iPhone card, revision ${revision}`,
     opens: "iosCard",
-    seal: () => sealActivity(keys, snapshot, channel, now, "grouped-v2", since),
+    seal: () => sealActivity(keys, snapshot, channel, now, "grouped-v2", revision),
   },
   {
-    name: `Android card, revision ${since}`,
-    since,
+    name: `Android card, revision ${revision}`,
     opens: "androidCard",
-    seal: () => sealActivity(keys, snapshot, channel, now, undefined, since),
+    seal: () => sealActivity(keys, snapshot, channel, now, undefined, revision),
   },
 ];
 
@@ -83,20 +79,17 @@ const card = (since: number): Message[] => [
 export const messages: ReadonlyArray<Message> = [
   ...(["completed", "failed", "approval", "user_input"] as const).map((kind): Message => ({
     name: kind,
-    since: 1,
     opens: "alert",
     seal: () => sealAlert(keys, item(kind, "deploy", "Deploy 🚀"), expiresAt),
   })),
   {
     name: "test",
-    since: 1,
     opens: "alert",
     seal: () => sealAlert(keys, { kind: "test" }, expiresAt),
   },
   ...card(1),
   {
     name: "batch",
-    since: 2,
     opens: "alert",
     seal: () =>
       sealAlert(
@@ -108,19 +101,16 @@ export const messages: ReadonlyArray<Message> = [
   ...card(2),
   {
     name: "clear",
-    since: 4,
     opens: "clear",
     seal: () => sealAlert(keys, { kind: "clear", events: ["a".repeat(43)] }, expiresAt),
   },
   {
     name: "compact completion",
-    since: 5,
     opens: "completion",
     seal: () => sealCompletion(keys, item("completed", "deploy", "Deploy 🚀"), expiresAt)!,
   },
   {
     name: "compact batch",
-    since: 5,
     opens: "completion",
     seal: () =>
       sealCompletion(
@@ -133,7 +123,6 @@ export const messages: ReadonlyArray<Message> = [
 
 export interface Sample {
   readonly name: string;
-  readonly since: number;
   readonly opens: Opens;
   readonly eventId: string;
   readonly ciphertext: string;
@@ -152,11 +141,9 @@ if (import.meta.main) {
   const samples: Samples = {
     key: Buffer.from(keys.key).toString("base64url"),
     channel,
-    messages: messages.map(({ name, since, opens, seal }) => {
+    messages: messages.map(({ name, opens, seal }) => {
       const { eventId, ciphertext } = seal();
-      return (
-        saved.find((sample) => sample.name === name) ?? { name, since, opens, eventId, ciphertext }
-      );
+      return saved.find((sample) => sample.name === name) ?? { name, opens, eventId, ciphertext };
     }),
   };
   NodeFS.writeFileSync(file, JSON.stringify(samples, null, 2) + "\n");

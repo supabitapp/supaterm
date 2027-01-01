@@ -50,7 +50,7 @@ Removing a platform's credentials disables its sends. Before enabling clients, c
 
 Hosts and phones update separately, so a host keeps sending each phone the newest format it reported it can read. Released phones cannot be fixed, so never change a format they already read.
 
-Add a new format to [messages.ts](../../apps/server/src/push/testing/messages.ts) and run `node apps/server/src/push/testing/messages.ts`. It seals a sample of the new message and keeps the committed ones. The server test checks that hosts still send every sample, and [Mobile Push](../../.github/workflows/mobile-push.yml) opens them with the iOS and Android decoders. They do not cover the gateway, Apple or Google.
+Add a new format to [messages.ts](../../apps/server/src/push/testing/messages.ts) and run `node apps/server/src/push/testing/messages.ts`. It seals a sample of the new message and keeps the committed ones. The server test checks that hosts can still seal every sample, and [Mobile Push](../../.github/workflows/mobile-push.yml) opens them with the iOS and Android decoders. They do not cover the gateway, Apple or Google.
 
 ## Completion summaries
 
