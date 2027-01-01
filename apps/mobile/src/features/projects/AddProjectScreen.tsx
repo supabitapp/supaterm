@@ -1065,6 +1065,7 @@ function FolderBrowser(props: {
         <ListActionRow
           icon="arrow.turn.left.up"
           label=".."
+          disabled={props.disabled}
           onPress={() => {
             if (browsePath.parentPath) {
               void props.navigateToBrowsePath({
@@ -1079,6 +1080,7 @@ function FolderBrowser(props: {
           key={entry.fullPath}
           icon="folder"
           label={entry.name}
+          disabled={props.disabled}
           onPress={() => {
             void props.navigateToBrowsePath({
               browseDirectoryPath: browsePath.directoryPath,

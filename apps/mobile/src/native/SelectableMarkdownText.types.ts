@@ -1,6 +1,5 @@
-import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
-
 import type { AppLinkContext } from "@supaterm/client-runtime/app-links";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
 
 export interface NativeMarkdownTextStyle {
   readonly selectionColor?: string;

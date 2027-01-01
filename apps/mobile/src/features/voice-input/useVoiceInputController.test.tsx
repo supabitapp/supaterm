@@ -9,6 +9,9 @@ const harness = vi.hoisted(() => {
   return {
     session: null as import("./voiceInputSession").VoiceInputSession | null,
     focused: true,
+    disconnectedDestination: null as string | null,
+    alert: vi.fn(),
+    navigate: vi.fn(),
     subscribe(listener: () => void) {
       listeners.add(listener);
       return () => listeners.delete(listener);
@@ -23,7 +26,12 @@ const harness = vi.hoisted(() => {
 
 vi.mock("react-native", () => ({ Keyboard: { dismiss: vi.fn() } }));
 vi.mock("expo-haptics", () => ({ impactAsync: vi.fn(), ImpactFeedbackStyle: { Light: "light" } }));
+vi.mock("../layout/workspace-inspector-sheet", async () => ({
+  InspectorSheetContext: (await import("react")).createContext(null),
+}));
+vi.mock("../../components/ui/Dialog", () => ({ alert: harness.alert }));
 vi.mock("@react-navigation/native", () => ({
+  useNavigation: () => ({ navigate: harness.navigate }),
   createNavigationContainerRef: () => ({}),
   useRoute: () => ({ key: "test", name: "Thread" }),
   useFocusEffect: (callback: () => void | (() => void)) => {
@@ -41,6 +49,7 @@ vi.mock("./VoiceInputProvider", () => ({
       ...snapshot,
       isAvailable: true,
       isBusy: false,
+      disconnectedDestination: harness.disconnectedDestination,
       session,
       cancel: () => session.controller.cancel(),
     };
@@ -54,6 +63,7 @@ function setup() {
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
   resetVoiceInputGlobalsForTests();
   harness.focused = true;
+  harness.disconnectedDestination = null;
   const drafts = new Map([
     ["first", "Draft"],
     ["second", "Other"],
@@ -198,6 +208,28 @@ describe("dictation submission", () => {
     expect(voice.transcribe).not.toHaveBeenCalled();
     expect(voice.sends).not.toHaveBeenCalled();
     expect(voice.control().state.phase).toBe("idle");
+  });
+
+  it("explains an offline destination before dictating, but still records a voice message", async () => {
+    using voice = setup();
+    harness.disconnectedDestination = "Studio";
+    voice.update();
+    act(() => voice.control().start());
+    expect(voice.control().state.phase).toBe("idle");
+    expect(harness.alert).toHaveBeenCalledWith(
+      "Studio is not connected.",
+      expect.any(String),
+      expect.any(Array),
+    );
+    harness.alert.mock.lastCall?.[2][1].onPress();
+    expect(harness.navigate).toHaveBeenCalledWith("SettingsVoice");
+
+    harness.alert.mockClear();
+    voice.drafts.set("first", "");
+    voice.update();
+    await voice.start();
+    expect(voice.control().state.phase).toBe("recording");
+    expect(harness.alert).not.toHaveBeenCalled();
   });
 
   it.each(["same", "remounted"] as const)(

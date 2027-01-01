@@ -24,7 +24,8 @@ import {
 import { isWindowsAbsolutePath, isWindowsDrivePath } from "@supaterm/shared/path";
 import { mayContainMath } from "@supaterm/shared/markdownDisplayMath";
 import { mathKind, parseMarkdownWithMath } from "@supaterm/shared/markdownMath";
-import { taskListMarkerOffset } from "@supaterm/shared/markdownTaskEdits";
+import { taskListMarkerOffset } from "@supaterm/shared/markdownTaskList";
+import { scriptNumber } from "@supaterm/shared/scriptNumber";
 import {
   DIRECTION_MARK,
   hasRightToLeftLetter,
@@ -32,7 +33,6 @@ import {
 } from "@supaterm/shared/textDirection";
 
 export { markdownWithAuthoredWindowsPaths };
-import { scriptNumber } from "@supaterm/shared/scriptNumber";
 
 const parser = unified().use(remarkParse).use(remarkGfm).use(remarkKeepWindowsProsePaths);
 export type MarkdownNode = Root | RootContent;

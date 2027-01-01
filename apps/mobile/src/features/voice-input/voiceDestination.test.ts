@@ -7,6 +7,7 @@ import { appAtomRegistry } from "../../state/atom-registry";
 import {
   chooseVoiceDestination,
   dictationActiveAtom,
+  disconnectedVoiceDestinationAtom,
   localVoiceTranscriberAtom,
   queuedVoiceTranscriptionInputsAtom,
   resolveQueuedVoiceTranscriber,

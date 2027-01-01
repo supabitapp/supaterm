@@ -29,7 +29,7 @@ import { lastReviewTurnDiffsAtom } from "../../state/reviewTurnDiffs";
 import { environmentSession } from "../../state/session";
 import { environmentThreadDetails } from "../../state/threads";
 import { filesystemEnvironment } from "../../state/filesystem";
-import { useThreadOutline } from "../../state/use-thread-detail";
+import { useSelectedThreadOutline } from "../../state/use-thread-detail";
 import { useSelectedThreadWorktree } from "../../state/use-selected-thread-worktree";
 import { useThreadSelection } from "../../state/use-thread-selection";
 import { vcsEnvironment } from "../../state/vcs";
@@ -94,7 +94,7 @@ export function useReviewSections(input: {
     useSelectedThreadWorktree();
   const { selectedThreadRef: selectedThreadDetailRef, selectedThreadProject } =
     useThreadSelection();
-  const thread = useThreadOutline(selectedThreadDetailRef);
+  const thread = useSelectedThreadOutline();
   const readFolders = enabled && canReadFiles && environmentId !== undefined;
   const taskFolder = useEnvironmentQuery(
     readFolders && worktreePath !== null

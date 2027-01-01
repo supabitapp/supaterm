@@ -6,6 +6,7 @@ import * as Dialog from "../../components/ui/Dialog";
 import { ConnectionTraceId } from "./ConnectionTraceId";
 import { SymbolView } from "../../components/ui/AppSymbol";
 import { relayName } from "@supaterm/shared/relay/name";
+import { resolveEnvironmentNameEdit } from "@supaterm/client-runtime/environment-identity";
 import type { AtomCommandResult } from "@supaterm/client-runtime/state/runtime";
 import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
 import { ENVIRONMENT_NAME_MAX_LENGTH } from "@supaterm/contracts/environment";
@@ -301,12 +302,20 @@ export function ConnectionEnvironmentRow(props: {
               autoCapitalize="words"
               autoCorrect={false}
               placeholder={gt`Machine name`}
-              maxLength={ENVIRONMENT_NAME_MAX_LENGTH}
               editable={nameBlocked === null}
               value={name}
-              onChangeText={(next) =>
-                setNameDraft(next === props.environment.environmentLabel ? null : next)
-              }
+              onChange={({ nativeEvent: { text: proposedText, selection } }) => {
+                const label = props.environment.environmentLabel;
+                const hint = selection && { afterCaret: proposedText.length - selection.end };
+                setNameDraft((draft) => {
+                  const next = resolveEnvironmentNameEdit({
+                    text: draft ?? label,
+                    proposedText,
+                    ...hint,
+                  });
+                  return next === label ? null : next;
+                });
+              }}
             />
             {nameBlocked !== null ? (
               <Text textRole="footnote" className="text-foreground-muted">

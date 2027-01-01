@@ -1,6 +1,5 @@
 import { useAtomValue } from "@effect/atom-react";
 import { appLinkIcon } from "@supaterm/client-runtime/app-links";
-import { assetEnvironment } from "../state/assets";
 import { useMemo } from "react";
 import { Image } from "react-native";
 import type { LinkPillContent, MarkdownStyle } from "react-native-enriched-markdown";
@@ -17,6 +16,7 @@ import { useAppearancePreferences } from "../features/settings/appearance/Appear
 import { contextChipIconSource } from "../lib/contextChipIconSource";
 import { markdownFileIconSource } from "../lib/markdownFileIcons";
 import { markdownLinkIcon } from "../lib/markdownLinkIcons";
+import { assetEnvironment } from "../state/assets";
 import { useInlineLinkStates } from "../state/inline-link-states";
 import { useUniwindTheme } from "../lib/useUniwindTheme";
 import { resolveMarkdownFileIcon, resolveMarkdownLinkPresentation } from "../lib/markdownLinks";
@@ -150,7 +150,7 @@ export function useEnrichedLinkVariants(
               link?.kind === "file" ? link.icon : resolveMarkdownFileIcon(label),
             ),
           }
-        : presentation(url, bareUrls.includes(url), {
+        : presentation(url, bareUrls.includes(url), appIcons.get(url), {
             linkCustomization,
             repositoryIdentity,
             skills,

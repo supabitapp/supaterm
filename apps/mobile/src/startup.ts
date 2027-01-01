@@ -6,7 +6,6 @@ import { AppState, Dimensions, Platform } from "react-native";
 
 import { installDiagnosticLogging } from "./features/diagnostics/diagnosticLogging";
 import { environmentCatalog } from "./connection/catalog";
-import { relaySessionRestore } from "./features/cloud/relaySessionRestore";
 import {
   disposeOnFoundationReplace,
   type FoundationHotModule,
@@ -79,24 +78,6 @@ function startRememberedThreadPreopen(): () => void {
   return stop;
 }
 
-/** Names the last signed-in account once the saved machines are known, before any answers. */
-function startRelaySessionRestore(): () => void {
-  let unsubscribe: (() => void) | null = null;
-  const stop = () => {
-    unsubscribe?.();
-    unsubscribe = null;
-  };
-  const onCatalog = () => {
-    const catalog = appAtomRegistry.get(environmentCatalog.catalogValueAtom);
-    if (!catalog.isReady) return;
-    stop();
-    relaySessionRestore.restore(catalog.entries.values());
-  };
-  unsubscribe = appAtomRegistry.subscribe(environmentCatalog.catalogValueAtom, onCatalog);
-  onCatalog();
-  return stop;
-}
-
 /** Android stops JS timers in the background, where a queued message still waits to be sent. */
 function pauseUpdateGroupsInBackground(): () => void {
   if (Platform.OS !== "android") return () => {};
@@ -113,7 +94,6 @@ const startupDisposers = [
   appAtomRegistry.mount(shellCachesReadAtom),
   appAtomRegistry.mount(mobilePreferencesAtom),
   installDiagnosticLogging(),
-  startRelaySessionRestore(),
   startRememberedThreadPreopen(),
 ];
 

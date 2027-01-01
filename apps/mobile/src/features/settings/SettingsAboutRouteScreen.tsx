@@ -160,12 +160,15 @@ function AppSettingsSection() {
         {versionRow}
       </Pressable>
       {commitShown && commit ? (
-        <SettingsRow
-          icon="git.commit"
-          label={gt({ context: "a git commit" })`Commit`}
-          value={commit}
-          onPress={() => void tryOpenExternalUrl(appCommitUrl(commit))}
-        />
+        <>
+          <ListRowSeparator hasLeading />
+          <SettingsRow
+            icon="git.commit"
+            label={gt({ context: "a git commit" })`Commit`}
+            value={commit}
+            onPress={() => void tryOpenExternalUrl(appCommitUrl(commit))}
+          />
+        </>
       ) : null}
       {storeUpdate === null ? null : (
         <>

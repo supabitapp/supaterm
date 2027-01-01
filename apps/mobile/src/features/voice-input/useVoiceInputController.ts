@@ -1,6 +1,7 @@
-import { StackActions, useRoute, useFocusEffect } from "@react-navigation/native";
+import { StackActions, useFocusEffect, useNavigation, useRoute } from "@react-navigation/native";
 import * as Haptics from "expo-haptics";
-import { useCallback, useEffect, useLayoutEffect, useRef } from "react";
+import { useGT } from "gt-react-native";
+import { use, useCallback, useEffect, useLayoutEffect, useRef } from "react";
 
 import {
   voiceInputBlocksSubmission,
@@ -13,6 +14,7 @@ import * as Dialog from "../../components/ui/Dialog";
 import { rootNavigationRef } from "../../lib/rootNavigation";
 import { isNewTaskDraftKey } from "../../state/new-task-draft-key";
 import { selectedIssueKeyOf } from "../issues/issueParams";
+import { InspectorSheetContext } from "../layout/workspace-inspector-sheet";
 import { useVoicePrewarm, useGlobalVoiceInput } from "./VoiceInputProvider";
 import { currentVoiceDestination } from "./voiceDestination";
 import {
@@ -95,7 +97,8 @@ export function useVoiceInputController(input: {
     const captured = latestInput.current;
     const { ownerKey } = captured;
     if (!ownerKey || captured.disabled) return;
-    if (!captured.recordingHandler && disconnectedDestination !== null) {
+    // A voice message waits in the queue for its machine, so only dictation needs it now.
+    if (disconnectedDestination !== null && !captured.voiceMessage?.accepts()) {
       // Never another machine or this device: the person chose where their audio goes.
       const openVoice = () => navigation.navigate("SettingsVoice");
       Dialog.alert(
@@ -162,7 +165,16 @@ export function useVoiceInputController(input: {
         rootNavigationRef.dispatch(StackActions.push(route.name, params));
       },
     });
-  }, [route.key, route.name, route.params, session]);
+  }, [
+    closeInspectorSheet,
+    disconnectedDestination,
+    gt,
+    navigation,
+    route.key,
+    route.name,
+    route.params,
+    session,
+  ]);
   const owns = global.ownerKey === input.ownerKey;
   const globalNote = !global.ownerFocused && global.state.errorCode === "no-speech";
   const state = owns && !globalNote ? global.state : IDLE_STATE;

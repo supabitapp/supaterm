@@ -129,6 +129,7 @@ async function prepareMermaidWorklet() {
 
 module.exports = Promise.all([
   generateMobileThirdPartyLicenses(),
+  generateBuildInfo(),
   prepareStreamScripts(),
   prepareMermaidWorklet(),
 ]).then(() => config);
