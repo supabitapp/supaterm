@@ -1,0 +1,194 @@
+// Regenerate these WAVs here with Blood 0.0.29 and `blood --frozen run`.
+namespace cues
+
+// A short physical contact under the tuned body. Keep the exciter mono so phone
+// speakers and headphones get the same balance.
+priv fn contact(
+    ms: f64, preset: sounds.TactilePreset, amount: f32, second_ms: f64,
+) -> sounds.AudioBuffer {
+    let events = sounds.SfxTimeline.new(ms / 1000.0)
+    events.push(preset.cue_sized(0.0, 0.53, 0.048, 0.64, 13))
+    if second_ms > 0.0 {
+        events.push(preset.cue_sized(second_ms / 1000.0, 0.47, 0.042, 0.56, 23))
+    }
+    let synth = sounds.TactileSynth.new()
+    let raw = sounds.render_sfx_timeline(mut synth, events, 781)
+    let tap = sounds.normalize_sfx_peak_rms(raw, -8.0, -1.0)
+    let lp = sounds.RateBiquad.lowpass(sounds.SampleRate.studio(), 3600.0, 0.64)
+    let hp = sounds.RateBiquad.highpass(sounds.SampleRate.studio(), 170.0, 0.70)
+    for i in 0..tap.frames() {
+        let x = (tap.samples[2 * i] + tap.samples[2 * i + 1]) * 0.5
+        let y = hp.step(lp.step(x)) * amount
+        tap.samples[2 * i] = y
+        tap.samples[2 * i + 1] = y
+    }
+    tap
+}
+
+priv fn glide(
+    mut buf: sounds.AudioBuffer, at_ms: f64, hz: f64, level: f64,
+    attack_ms: f64, decay_ms: f64, offset_hz: f64, travel_ms: f64,
+) {
+    let start = (at_ms * sounds.SR_F64 / 1000.0).to_u64()
+    let omega = if travel_ms > 0.0 { std.f64.TAU * 0.5 / travel_ms } else { 0.0 }
+    for i in start..buf.frames() {
+        let t = (i - start).to_f64() * 1000.0 / sounds.SR_F64
+        let env = (1.0 - std.f64.exp(-t / attack_ms)) * std.f64.exp(-t / decay_ms)
+        // Integrate the pitch curve so the phase stays continuous when the glide ends.
+        let phase = if travel_ms > 0.0 {
+            let ramp = if t < travel_ms { t + std.f64.sin(t * omega) / omega } else { travel_ms }
+            hz * t + offset_hz * 0.5 * ramp
+        } else {
+            hz * t + offset_hz * 22.0 * (1.0 - std.f64.exp(-t / 22.0))
+        }
+        let y = (level * env * std.f64.sin(std.f64.TAU * phase / 1000.0)).to_f32()
+        buf.samples[2 * i] += y
+        buf.samples[2 * i + 1] += y
+    }
+}
+
+priv fn ring(
+    mut buf: sounds.AudioBuffer, at_ms: f64, hz: f64, level: f64,
+    attack_ms: f64, decay_ms: f64, bend_hz: f64,
+) {
+    glide(mut buf, at_ms, hz, level, attack_ms, decay_ms, bend_hz, 0.0)
+}
+
+priv fn save(
+    name: str, buf: sounds.AudioBuffer, rms: f32, peak: f32,
+) needs { std.sys.Fs } fails { std.sys.IoError } {
+    let result = sounds.normalize_sfx_peak_rms(buf, rms, peak)
+    sounds.apply_tail_fade(mut result, 18.0)
+    std.sys.Fs.write("${name}.wav", sounds.encode_wav_mono_i16(result))?
+}
+
+@derive(Copy)
+priv struct Theme {
+    preset: sounds.TactilePreset
+    touch: f32
+    root: f64
+    step: f64
+    finish: f64
+    spacing: f64
+    sustain: f64
+}
+
+priv fn note(mut buf: sounds.AudioBuffer, t: Theme, at: f64, hz: f64, gain: f64, decay: f64) {
+    match t.preset {
+        .GlassTap => {
+            ring(mut buf, at, hz, gain, 2.8, decay, 0.0)
+            ring(mut buf, at + 1.0, hz * 2.71, gain * 0.28, 1.8, decay * 0.28, 4.0)
+            ring(mut buf, at + 3.2, hz * 1.004, gain * 0.21, 11.0, decay * 0.83, 0.0)
+        }
+        .WoodTap => {
+            ring(mut buf, at, hz, gain, 1.4, decay * 0.78, 0.0)
+            ring(mut buf, at, 1060.0, gain * 0.74, 0.8, 15.0, 7.0)
+            ring(mut buf, at + 1.0, 382.0, gain * 0.53, 1.7, 17.0, 0.0)
+            ring(mut buf, at, hz * 2.78, gain * 0.22, 1.4, 8.0, 0.0)
+        }
+        .PopIn => {
+            glide(mut buf, at, hz, gain, 8.0, decay, -47.0, 35.0)
+            glide(mut buf, at, hz * 0.5, gain * 0.46, 11.0, decay * 0.90, -23.5, 35.0)
+            glide(mut buf, at + 3.0, hz * 1.5, gain * 0.29, 10.0, decay * 0.70, -70.5, 35.0)
+        }
+        .Detent => {
+            ring(mut buf, at, hz, gain, 2.1, decay, 0.0)
+            ring(mut buf, at, hz * 1.57, gain * 0.37, 1.1, 9.0, 0.0)
+            ring(mut buf, at + 1.6, hz * 2.01, gain * 0.21, 1.8, 12.0, 0.0)
+        }
+        _ => {
+            ring(mut buf, at, hz, gain, 4.6, decay, 0.0)
+            ring(mut buf, at, hz * 2.0, gain * 0.58, 2.2, decay * 0.48, 0.0)
+            ring(mut buf, at, hz * 3.0, gain * 0.17, 1.6, decay * 0.25, 0.0)
+        }
+    }
+}
+
+priv fn alerts(name: str, t: Theme) needs { std.sys.Fs } fails { std.sys.IoError } {
+    // A major chord under the high note gives the rise a definite ending.
+    let threeNotes = t.preset == .SoftThud || t.preset == .Detent
+    let arrival = t.spacing * (if threeNotes { 2.15 } else { 1.64 })
+    let done = contact(arrival + t.sustain * 5.6 + 8.0, t.preset, t.touch, arrival)
+    if threeNotes {
+        note(mut done, t, 0.0, t.root, 0.76, t.sustain * 0.68)
+        note(mut done, t, t.spacing, t.root * t.step, 0.75, t.sustain * 0.62)
+    } else {
+        note(mut done, t, 0.0, t.root * t.step, 0.80, t.sustain * 0.60)
+        ring(mut done, 9.0, t.root, 0.28, 12.0, t.sustain * 0.61, 0.0)
+    }
+    note(mut done, t, arrival, t.root * t.finish, 1.0, t.sustain)
+    if threeNotes {
+        ring(mut done, arrival, t.root, 0.44, 7.0, t.sustain * 0.94, 0.0)
+        ring(mut done, arrival + 4.0, t.root * 1.25, 0.28, 12.0, t.sustain * 0.80, 0.0)
+    } else {
+        ring(mut done, arrival, t.root, 0.51, 6.0, t.sustain * 0.94, 0.0)
+        ring(mut done, arrival + 4.0, t.root * 1.25, 0.32, 13.0, t.sustain * 0.79, 0.0)
+        ring(mut done, arrival + 9.0, t.root * 1.5, 0.29, 15.0, t.sustain * 0.74, 0.0)
+    }
+    save("${name}_completion", done, -27.0, -12.0)?
+
+    let gap = 154.0
+    let length = 16.0 + t.sustain * 0.18
+    let ask = contact(gap + 5.6 * length + 8.0, t.preset, t.touch, gap)
+    let pitch = t.root * 1.58
+    note(mut ask, t, 0.0, pitch, 1.0, length)
+    note(mut ask, t, gap, pitch, 1.0, length)
+    save("${name}_input", ask, -25.0, -11.0)?
+}
+
+priv fn render() needs { std.sys.Fs } fails { std.sys.IoError } {
+    alerts("glass", Theme {
+        preset: .GlassTap, touch: 0.53, root: 493.88, step: 1.25, finish: 2.0,
+        spacing: 68.0, sustain: 74.0,
+    })?
+    alerts("wood", Theme {
+        preset: .WoodTap, touch: 1.46, root: 523.25, step: 1.0, finish: 1.5,
+        spacing: 74.0, sustain: 50.0,
+    })?
+    alerts("synth", Theme {
+        preset: .PopIn, touch: 0.18, root: 415.30, step: 1.25, finish: 2.0,
+        spacing: 66.0, sustain: 67.0,
+    })?
+    alerts("plastic", Theme {
+        preset: .Detent, touch: 0.58, root: 554.37, step: 1.25, finish: 1.5,
+        spacing: 62.0, sustain: 43.0,
+    })?
+    alerts("classic", Theme {
+        preset: .SoftThud, touch: 0.28, root: 392.0, step: 1.5, finish: 2.0,
+        spacing: 79.0, sustain: 69.0,
+    })?
+
+    let start = contact(163.0, .Detent, 0.56, 0.0)
+    ring(mut start, 0.0, 880.0, 1.0, 2.8, 29.0, -98.0)
+    ring(mut start, 0.0, 440.0, 0.46, 3.6, 24.0, -49.0)
+    ring(mut start, 0.0, 2015.0, 0.28, 1.7, 10.0, -12.0)
+    save("voice_input_start", start, -33.0, -22.0)?
+
+    let stop = contact(148.0, .WoodTap, 0.50, 0.0)
+    ring(mut stop, 0.0, 587.33, 1.0, 2.0, 26.0, 6.0)
+    ring(mut stop, 0.0, 1174.66, 0.28, 1.8, 19.0, 2.0)
+    ring(mut stop, 0.0, 1594.0, 0.16, 1.0, 12.0, 0.0)
+    save("voice_input_stop", stop, -34.0, -23.0)?
+
+    let discard = contact(114.0, .TabSwitch, 0.64, 0.0)
+    glide(mut discard, 0.0, 415.30, 1.0, 2.7, 24.0, 114.0, 45.0)
+    glide(mut discard, 0.0, 830.60, 0.35, 3.0, 17.5, 228.0, 45.0)
+    ring(mut discard, 27.0, 1245.90, 0.15, 1.7, 9.0, 3.0)
+    save("voice_input_discard", discard, -36.5, -25.4)?
+
+    let error = contact(205.0, .UiClick, 0.50, 68.0)
+    ring(mut error, 0.0, 523.25, 1.0, 2.5, 21.0, 8.0)
+    ring(mut error, 0.0, 1203.0, 0.24, 1.2, 12.0, 6.0)
+    ring(mut error, 68.0, 415.30, 0.91, 2.7, 28.0, 6.0)
+    ring(mut error, 68.0, 1245.90, 0.29, 1.5, 18.0, 0.0)
+    save("voice_input_error", error, -31.0, -21.0)?
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.SystemFs, std.sys.SystemStdio } {
+        render() catch {
+            e => { std.sys.Stdio.eprintln(e.kind.message()); return 1u8 }
+        }
+        0u8
+    }
+}
