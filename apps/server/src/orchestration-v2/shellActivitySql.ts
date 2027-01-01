@@ -3,12 +3,11 @@ import type * as SqlClient from "effect/sql/SqlClient";
 import type * as Statement from "effect/sql/Statement";
 
 export function shellActivitySql(sql: SqlClient.SqlClient) {
+  const trimWhitespace = sql`char(9, 10, 11, 12, 13, 32, 160, 5760, 8192, 8193, 8194, 8195,
+      8196, 8197, 8198, 8199, 8200, 8201, 8202, 8232, 8233, 8239, 8287, 12288, 65279)`;
   // A message's text trimmed of JavaScript trim whitespace.
   const trimmedMessageText = (alias: string) =>
-    sql`trim(json_extract(${sql.literal(`${alias}.payload_json`)}, '$.text'),
-        char(9, 10, 11, 12, 13, 32, 160, 5760, 8192, 8193, 8194, 8195,
-          8196, 8197, 8198, 8199, 8200, 8201, 8202, 8232, 8233, 8239, 8287, 12288, 65279)
-      )`;
+    sql`trim(json_extract(${sql.literal(`${alias}.payload_json`)}, '$.text'), ${trimWhitespace})`;
   const isIdleCompactionMessage = (alias: string) => {
     const payload = sql.literal(`${alias}.payload_json`);
     return sql`(
@@ -24,13 +23,24 @@ export function shellActivitySql(sql: SqlClient.SqlClient) {
         )
       )`;
   };
+  // One malformed payload aborts the whole statement, so every run a list or sweep reads goes
+  // through here: a damaged run loses its details, not the list. SQLite flattens the subquery.
+  const readableRunPayload = (alias: string) => {
+    const payload = sql.literal(`${alias}.payload_json`);
+    return sql`CASE WHEN json_valid(${payload}) THEN ${payload} END`;
+  };
+  const readableRuns = sql`(
+      SELECT stored.rowid AS rowid, stored.run_id, stored.thread_id, stored.ordinal, stored.status,
+        stored.requested_at, stored.completed_at, ${readableRunPayload("stored")} AS payload_json
+      FROM orchestration_v2_projection_runs stored
+    )`;
   const isSilentShellRun = (alias: string) => {
     const run = sql.literal(alias);
     return sql`(
         ${run}.status <> 'failed'
         AND EXISTS (
           SELECT 1 FROM orchestration_v2_projection_messages prompt
-          WHERE prompt.message_id = json_extract(${run}.payload_json, '$.userMessageId')
+          WHERE prompt.message_id = json_extract(${readableRunPayload(alias)}, '$.userMessageId')
             AND ${isIdleCompactionMessage("prompt")}
         ) AND NOT EXISTS (
           SELECT 1 FROM orchestration_v2_projection_turn_items compaction
@@ -47,11 +57,11 @@ export function shellActivitySql(sql: SqlClient.SqlClient) {
       WHERE candidate.thread_id = ${threadId}
         AND NOT (
           candidate.status = 'queued'
-          AND json_extract(candidate.payload_json, '$.queueHeld') IS 1
+          AND json_extract(${readableRunPayload("candidate")}, '$.queueHeld') IS 1
         )
         AND NOT (
           candidate.status = 'cancelled'
-          AND json_extract(candidate.payload_json, '$.startedAt') IS NULL
+          AND json_extract(${readableRunPayload("candidate")}, '$.startedAt') IS NULL
           AND candidate.completed_at IS NOT NULL
           -- A scalar subquery keeps ORDER BY, so the walk starts at the nearest earlier run,
           -- which usually settles it; EXISTS would scan from the oldest.
@@ -93,6 +103,9 @@ export function shellActivitySql(sql: SqlClient.SqlClient) {
   const latestUserMessageAt = latestUserMessage(false);
   const latestUserAuthoredMessageAt = latestUserMessage(true);
   return {
+    trimWhitespace,
+    readableRunPayload,
+    readableRuns,
     trimmedMessageText,
     isIdleCompactionMessage,
     isSilentShellRun,

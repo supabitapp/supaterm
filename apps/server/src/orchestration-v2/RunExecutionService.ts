@@ -75,6 +75,7 @@ import {
 } from "@supaterm/provider-core/server/failure";
 import { makeInterruptResultTurnItem } from "./runInterruptResult.ts";
 import * as RunFinalizationService from "./RunFinalizationService.ts";
+import { isSlashCommandMessage } from "./ContextHandoffDelivery.ts";
 import * as ThreadCommandExecutor from "./ThreadCommandExecutor.ts";
 import * as TurnItemPositionStore from "./TurnItemPositionStore.ts";
 import { userFacingDatabaseErrorMessage } from "./UserFacingErrors.ts";
@@ -2503,7 +2504,7 @@ export const layer: Layer.Layer<
               rootTurn.model &&
               !rootTurn.promptDropped &&
               usage?.usageStatus === "complete" &&
-              !usage.localCommand &&
+              !isSlashCommandMessage({ role: "user", text: input.message.text }) &&
               ((usage.inputTokens ?? 0) > 0 || (usage.outputTokens ?? 0) > 0)
               ? {
                   instanceId: input.run.providerInstanceId,

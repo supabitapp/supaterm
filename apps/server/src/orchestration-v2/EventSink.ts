@@ -498,6 +498,7 @@ const layerBase: Layer.Layer<
         Effect.andThen(
           Effect.sync(() => {
             for (const { event } of events) {
+              if (event.type === "thread.created") rememberLineage(event.payload);
               if (threadChannelCounts.has(event.threadId)) linkStreamingText(event);
             }
           }),
@@ -1659,7 +1660,6 @@ const layerBase: Layer.Layer<
     ) {
       if (
         input.commandType !== "thread.fork" &&
-        input.commandType !== "thread.merge_back" &&
         input.commandType !== "thread.background-work.settle" &&
         input.updateDelegatedCompletionOnlyRunId === undefined &&
         input.cancelUnsettledEffects === undefined &&

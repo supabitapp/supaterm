@@ -13,6 +13,9 @@ import {
   TurnItemId,
 } from "@supaterm/contracts/baseSchemas";
 import { ProviderDriverKind, ProviderInstanceId } from "@supaterm/contracts/providerInstance";
+import { UsageLimitSourceId } from "@supaterm/contracts/usageLimitSourceId";
+import type { UsageLimitSourceSnapshot } from "@supaterm/contracts/providerUsageLimits";
+import * as UsageLimitSources from "../usage/UsageLimitSources.ts";
 import type { ServerProvider } from "@supaterm/contracts/server";
 import { VcsProcessExitError } from "@supaterm/contracts/vcs";
 import type { ProviderInstance } from "@supaterm/provider-core/server/driver";
@@ -253,7 +256,7 @@ it.effect(
     }).pipe(
       Effect.scoped,
       Effect.provide(
-        DelegateLaunches.layer.pipe(Layer.provide(ProviderInstanceRegistry.layerEmpty)),
+        Layer.unwrap(makeLaunchRegistry(["codex"]).pipe(Effect.map(({ layer }) => layer))),
       ),
     ),
 );
@@ -301,7 +304,9 @@ it.effect("only the exhausted model fails fast and short account holds still exp
     assert.isTrue(yield* Fiber.join(other));
   }).pipe(
     Effect.scoped,
-    Effect.provide(DelegateLaunches.layer.pipe(Layer.provide(ProviderInstanceRegistry.layerEmpty))),
+    Effect.provide(
+      Layer.unwrap(makeLaunchRegistry(["claude"]).pipe(Effect.map(({ layer }) => layer))),
+    ),
   ),
 );
 
@@ -401,7 +406,7 @@ it.effect("releases the parked resend when its provider instance is removed", ()
           message: "Allowance exhausted",
           code: "usage_limit",
           retryable: true,
-          resetAt: DateTime.formatIso(DateTime.add(now, { hours: 1 })),
+          resetAt: DateTime.formatIso(DateTime.add(now, { minutes: 4 })),
         },
       });
       const waiting = yield* Ref.make(false);
@@ -888,20 +893,26 @@ it.effect("only custom endpoints without quota support shorten long delegate wai
             resetAt: DateTime.formatIso(DateTime.add(now, reset)),
           },
         });
-        yield* launches
-          .acquire(
-            instanceId,
-            threadId,
-            RunAttemptId.make(instanceId),
-            { capacity: 1, release: Effect.void },
-            "other",
-          )
-          .pipe(
-            Effect.flatMap((admission) => admission.valid),
-            Effect.scoped,
-            Effect.flatMap((valid) => Effect.sync(() => valid && started.push(instanceId))),
-            Effect.forkScoped,
-          );
+        const admission = launches.acquire(
+          instanceId,
+          threadId,
+          RunAttemptId.make(instanceId),
+          { capacity: 1, release: Effect.void },
+          "other",
+        );
+        if (instanceId !== endpoint.instanceId && instanceId !== cooling.instanceId) {
+          assert.deepInclude(yield* Effect.flip(admission), {
+            _tag: "DelegateQuotaExceeded",
+            resetAt: DateTime.formatIso(DateTime.add(now, reset)),
+          });
+          continue;
+        }
+        yield* admission.pipe(
+          Effect.flatMap((grant) => grant.valid),
+          Effect.scoped,
+          Effect.flatMap((valid) => Effect.sync(() => valid && started.push(instanceId))),
+          Effect.forkScoped,
+        );
       }
       yield* TestClock.adjust(1_999);
       assert.deepEqual(started, []);
@@ -911,15 +922,11 @@ it.effect("only custom endpoints without quota support shorten long delegate wai
       assert.deepEqual(started, ["endpoint"]);
       yield* TestClock.adjust(1);
       assert.deepEqual(started, ["endpoint", "cooling"]);
-      yield* TestClock.adjust(3 * 86_400_000 - 60_000 - 1);
-      assert.deepEqual(started, ["endpoint", "cooling"]);
-      yield* TestClock.adjust(1);
-      assert.sameMembers(started, ["endpoint", "cooling", "direct", "failed", "metered"]);
     }).pipe(Effect.provide(layer.pipe(Layer.provide(layerReports))));
   }),
 );
 
-it.effect("an endpoint without usage windows holds the refused model to its reset", () =>
+it.effect("an endpoint whose usage check failed holds only the refused model to its reset", () =>
   Effect.gen(function* () {
     const now = yield* DateTime.now;
     const checkedAt = DateTime.formatIso(now);
@@ -935,7 +942,7 @@ it.effect("an endpoint without usage windows holds the refused model to its rese
       models: [],
       slashCommands: [],
       skills: [],
-      usageLimits: { checkedAt, windows: [], unavailable: { reason: "unsupported" } },
+      usageLimits: { checkedAt, windows: [], unavailable: { reason: "probeFailed" } },
     });
     const origin = "http://127.0.0.1:8317";
     const endpoint = provider("endpoint", { status: "unknown", endpoint: origin });
@@ -950,6 +957,7 @@ it.effect("an endpoint without usage windows holds the refused model to its rese
         }),
       ),
     ).pipe(Layer.provide(ProviderRegistry.layerEmpty));
+    const { layer } = yield* makeLaunchRegistry(["endpoint", "cooling", "direct"]);
     yield* Effect.gen(function* () {
       const launches = yield* DelegateLaunches.DelegateLaunches;
       const started: string[] = [];
@@ -1042,13 +1050,7 @@ it.effect("an endpoint without usage windows holds the refused model to its rese
       assert.deepInclude(yield* Effect.flip(attempt), {
         resetAt: DateTime.formatIso(DateTime.add(now, { days: 3 })),
       });
-    }).pipe(
-      Effect.provide(
-        DelegateLaunches.layer.pipe(
-          Layer.provide(Layer.merge(ProviderInstanceRegistry.layerEmpty, layerReports)),
-        ),
-      ),
-    );
+    }).pipe(Effect.provide(layer.pipe(Layer.provide(layerReports))));
   }),
 );
 
@@ -1111,27 +1113,27 @@ it.effect("a hub refill releases a held model before the reset it reported", () 
         ]);
         yield* TestClock.adjust(1);
       });
-    const layer = DelegateLaunches.layer.pipe(
+    const launchRegistry = yield* makeLaunchRegistry(["codex-hub"]);
+    const layer = launchRegistry.layer.pipe(
       Layer.provide(
         Layer.merge(
-          Layer.merge(
-            ProviderInstanceRegistry.layerEmpty,
-            Layer.effect(
-              ProviderRegistry.ProviderRegistry,
-              Effect.map(ProviderRegistry.ProviderRegistry, (empty) =>
-                ProviderRegistry.ProviderRegistry.of({
-                  ...empty,
-                  getProviders: Effect.succeed([provider]),
-                }),
-              ),
-            ).pipe(Layer.provide(ProviderRegistry.layerEmpty)),
-          ),
+          Layer.effect(
+            ProviderRegistry.ProviderRegistry,
+            Effect.map(ProviderRegistry.ProviderRegistry, (empty) =>
+              ProviderRegistry.ProviderRegistry.of({
+                ...empty,
+                getProviders: Effect.succeed([provider]),
+              }),
+            ),
+          ).pipe(Layer.provide(ProviderRegistry.layerEmpty)),
           Layer.succeed(
             UsageLimitSources.UsageLimitSources,
             UsageLimitSources.UsageLimitSources.of({
               current: Effect.succeed([]),
               streamChanges: Stream.fromPubSub(hubChanges),
               refresh: Effect.void,
+              refreshFresh: Effect.void,
+              refreshHubs: () => Effect.void,
               consumeResetCredit: () => Effect.die("unused"),
             }),
           ),

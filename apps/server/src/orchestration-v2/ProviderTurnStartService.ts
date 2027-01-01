@@ -3693,8 +3693,6 @@ export const layer: Layer.Layer<
           handoff.toProviderThreadId !== providerThread.id
         )
           return [];
-        // Merge-back ranges number another thread's runs, so only this thread's provider
-        // threads count. The destination's own answers still end what is owed.
         const covered = deliveryRuns.filter(
           (source) =>
             source.ordinal >= handoff.coveredRunOrdinals.from &&
@@ -3725,21 +3723,7 @@ export const layer: Layer.Layer<
         switched.flatMap(({ answers }) => answers.map((source) => source.userMessageId)),
       );
       const unansweredRunIds = new Set(
-        effectiveHandoffs.flatMap((handoff) => {
-          if (
-            handoff.threadId !== projection.thread.id ||
-            handoff.toProviderThreadId !== providerThread.id
-          )
-            return [];
-          const covered = deliveryRuns.filter(
-            (source) =>
-              source.ordinal >= handoff.coveredRunOrdinals.from &&
-              source.ordinal <= handoff.coveredRunOrdinals.to &&
-              source.ordinal < run.ordinal &&
-              source.providerThreadId !== null &&
-              (source.providerThreadId === providerThread.id ||
-                handoff.fromProviderThreadIds.includes(source.providerThreadId)),
-          );
+        switched.flatMap(({ missed, answers }) => {
           const lastAnswered = Math.max(
             0,
             ...answers

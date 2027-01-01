@@ -602,6 +602,11 @@ it.layer(layerTest)("a delegated task in a linked environment", (it) => {
     Effect.gen(function* () {
       const projections = yield* ProjectionStore.ProjectionStoreV2;
       const { orchestrator, parent, taskOf, taskId } = yield* recordLaunch("launch-refused");
+      const recorded = projections.findRecordedRemoteChildren(parent.threadId, [
+        remoteChild.threadId,
+      ]);
+      // Until the launch is answered, nobody knows which thread it started there.
+      assert.isNull(yield* recorded);
       yield* orchestrator.dispatch({
         type: "delegated_task.remote.complete",
         commandId: CommandId.make("command:remote-task-abandon:launch-refused"),
@@ -615,6 +620,7 @@ it.layer(layerTest)("a delegated task in a linked environment", (it) => {
       assert.equal(refused.status, "failed");
       assert.equal(refused.result, "No project there has this repository.");
       assert.isTrue(refused.remoteLaunch?.abandoned);
+      assert.equal((yield* recorded)?.size, 0);
       const open = yield* projections.getOpenRemoteDelegatedTasks;
       assert.deepEqual(
         open.filter((entry) => entry.parentThreadId === parent.threadId),
@@ -823,7 +829,7 @@ it.layer(layerTest)("a delegated task in a linked environment", (it) => {
         task: "Run the suite there.",
         driver: ProviderDriverKind.make("remote"),
         modelSelection,
-        remoteChild,
+        remote: { remoteChild },
         completionWake: "always",
       });
       const projection = yield* orchestrator.getThreadProjection(parent.threadId);
@@ -912,7 +918,6 @@ it.layer(layerTest)("a delegated task in a linked environment", (it) => {
         title: "Worker",
         modelSelection,
         runtimeMode: "full-access",
-        interactionMode: "default",
         branch: null,
         worktreePath: null,
       });
@@ -943,8 +948,8 @@ it.layer(layerTest)("a delegated task in a linked environment", (it) => {
         ],
       });
       yield* orchestrator.dispatch({
-        type: "thread.settle",
-        commandId: CommandId.make("command:settle:claimed"),
+        type: "thread.mark-done",
+        commandId: CommandId.make("command:mark-done:claimed"),
         threadId,
       });
       const before = yield* projections.getThread(threadId);

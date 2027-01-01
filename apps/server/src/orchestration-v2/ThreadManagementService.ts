@@ -1891,7 +1891,7 @@ const make = Effect.gen(function* () {
               ? ([
                   "run.created",
                   "thread.metadata-updated",
-                  "thread.settled",
+                  "thread.marked-done",
                   "thread.archived",
                   "subagent.updated",
                   "provider-thread.updated",

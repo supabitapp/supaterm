@@ -14,7 +14,7 @@ const GENERIC_ERROR_PREFIXES = [
 ];
 
 export const SKILL_REQUIRES_NEW_TURN =
-  "Skills can't join a running turn; this message will run when the turn ends.";
+  "This skill can't join a running turn; this message will run when the turn ends.";
 
 export const BACKGROUND_WORK_REFUSALS = {
   sessionChange:

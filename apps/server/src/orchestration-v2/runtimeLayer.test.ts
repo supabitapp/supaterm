@@ -4249,7 +4249,7 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
         assert.equal(error._tag, "OrchestratorDispatchError");
         assert.equal(
           error.cause,
-          `Thread ${threadId} is still running background agents or commands, and marking it as Done would end them. Wait for them to finish, or press Stop, then mark it as Done.`,
+          "This thread is still running background agents or commands, and marking it as Done would end them. Wait for them to finish, open the thread to stop them, or snooze it instead.",
         );
         const projection = yield* orchestrator.getThreadProjection(threadId);
         assert.isNull(projection.thread.doneOverride);
@@ -4411,7 +4411,7 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
       assert.equal(error._tag, "OrchestratorDispatchError");
       assert.equal(
         error.cause,
-        `Thread ${threadId} has a queued message. Send it or remove it from the queue before marking it as Done.`,
+        "This thread has a queued message. Send it or remove it from the queue before marking it as Done.",
       );
       const blocked = yield* orchestrator.getThreadProjection(threadId);
       assert.isNull(blocked.thread.doneAt);
@@ -6040,16 +6040,25 @@ const SCRATCH_ROOT = "/tmp/runtime-layer-promotion-scratch";
 const SCRATCH_PROJECT_ID = ProjectId.make("runtime-layer-promotion-scratch");
 const layerScratchPromotionTest = ThreadWorkspaceService.layer.pipe(
   Layer.provide(
-    Layer.succeed(ManagedProjectFolders.ManagedProjectFolders, {
-      scratchRoot: Effect.succeedSome(SCRATCH_ROOT),
-      relocateScratchProject: Effect.void,
-      settledScratchRoot: Effect.succeedSome(SCRATCH_ROOT),
-      ensureScratchProject: Effect.succeed({ projectId: SCRATCH_PROJECT_ID }),
-      isScratchProject: (projectId) => Effect.succeed(projectId === SCRATCH_PROJECT_ID),
-      folderForThread: () => Effect.succeedNone,
-      namedProjectsRoot: "/projects",
-      createNamedProject: () => Effect.die("unused createNamedProject"),
-    }),
+    Layer.effect(
+      ManagedProjectFolders.ManagedProjectFolders,
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const recoveryFolder = yield* fs.makeTempDirectoryScoped({
+          prefix: "supaterm-scratch-recovery-",
+        });
+        return ManagedProjectFolders.ManagedProjectFolders.of({
+          scratchRoot: Effect.succeedSome(SCRATCH_ROOT),
+          settledScratchRoot: Effect.succeedSome(SCRATCH_ROOT),
+          relocateScratchProject: Effect.void,
+          ensureScratchProject: Effect.succeed({ projectId: SCRATCH_PROJECT_ID }),
+          isScratchProject: (projectId) => Effect.succeed(projectId === SCRATCH_PROJECT_ID),
+          folderForThread: () => Effect.succeedSome(recoveryFolder),
+          namedProjectsRoot: "/projects",
+          createNamedProject: () => Effect.die("unused createNamedProject"),
+        });
+      }),
+    ),
   ),
   Layer.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)),
   Layer.provideMerge(layerProjectDeletionTest),
@@ -6198,7 +6207,6 @@ it.layer(layerScratchPromotionTest)("turning a No project thread into a project"
         workspaceStrategy: { type: "root" },
         modelSelection,
         runtimeMode: "full-access",
-        interactionMode: "default",
         createdBy: "user",
         creationSource: "web",
       });
@@ -6397,7 +6405,6 @@ it.layer(layerScratchPromotionTest)("turning a No project thread into a project"
         workspaceStrategy: { type: "root" },
         modelSelection,
         runtimeMode: "full-access",
-        interactionMode: "default",
         createdBy: "user",
         creationSource: "web",
       });
@@ -7790,10 +7797,10 @@ it.layer(layerTest)("usage-limit recovery", (it) => {
     "auto-mark-done",
     "auto-mark-done-disabled",
     "stop-before-arm-mismatched-recovery",
-    "parent-settled",
+    "parent-done",
     "parent-archived",
     "parent-reopened",
-    "parent-settled-explicit-resume",
+    "parent-done-explicit-resume",
     "workflow-step",
   ] as const)("guards a scheduled usage-limit continuation against %s", (scenario) =>
     Effect.gen(function* () {
@@ -7921,14 +7928,11 @@ it.layer(layerTest)("usage-limit recovery", (it) => {
         assert.equal(resumeHeldQueue._tag, "Failure");
         assert.isTrue((yield* orchestrator.getThreadProjection(threadId)).runs[1]?.queueHeld);
       }
-      const delegated = scenario === "auto-mark-done" || scenario === "auto-mark-done-disabled";
-      if (delegated) {
-        const settings = yield* ServerSettings.ServerSettingsService;
-        yield* settings.updateSettings({ autoResumeLimitedThreads: scenario === "auto-mark-done" });
-        yield* Effect.addFinalizer(() =>
-          settings.updateSettings({ autoResumeLimitedThreads: false }).pipe(Effect.ignore),
-        );
-        const parentThreadId = ThreadId.make(`recovery:parent:${scenario}`);
+      const parentThreadId = ThreadId.make(`recovery:parent:${scenario}`);
+      const checkAutoMarkDone =
+        scenario === "auto-mark-done" || scenario === "auto-mark-done-disabled";
+      const changeParent = scenario.startsWith("parent-");
+      if (checkAutoMarkDone || changeParent) {
         yield* orchestrator.dispatch({
           type: "thread.create",
           commandId: CommandId.make(`recovery:create-parent:${scenario}`),
@@ -7980,7 +7984,7 @@ it.layer(layerTest)("usage-limit recovery", (it) => {
         assert.equal(current.doneOverride, scenario === "auto-mark-done" ? null : "done");
         if (scenario === "auto-mark-done-disabled") return;
       }
-      const explicitResume = scenario === "parent-settled-explicit-resume";
+      const explicitResume = scenario === "parent-done-explicit-resume";
       const shell = (yield* orchestrator.getShellSnapshot()).threads.find(
         (thread) => thread.id === threadId,
       )!;
@@ -8048,6 +8052,96 @@ it.layer(layerTest)("usage-limit recovery", (it) => {
         threadId,
         limitRecovery: arm.limitRecovery,
       };
+      if (scenario === "workflow-step") {
+        const current = (yield* orchestrator.getThreadProjection(threadId)).thread;
+        yield* events.write({
+          events: [
+            {
+              id: EventId.make("recovery:lineage:workflow-step"),
+              type: "thread.metadata-updated",
+              threadId,
+              occurredAt: now,
+              payload: { ...current, lineage: { ...current.lineage, workflowStep: true } },
+            },
+          ],
+        });
+        yield* orchestrator.autoArmLimitRecovery(automaticArm);
+        assert.isTrue(
+          (yield* orchestrator.getThreadProjection(threadId)).thread.limitRecovery == null,
+        );
+        const projections = yield* ProjectionStore.ProjectionStoreV2;
+        const sweep = (at: DateTime.Utc) =>
+          Effect.gen(function* () {
+            const [candidate] = yield* projections.getLimitRecoveryCandidates({
+              threadId,
+              now: at,
+              autoResume: true,
+              snooze: true,
+            });
+            const command =
+              candidate && limitRecoveryCommand(candidate, true, DateTime.toEpochMillis(at), true);
+            if (command?.type === "thread.metadata.update" && command.limitRecovery) {
+              yield* orchestrator.autoArmLimitRecovery({
+                ...command,
+                limitRecovery: command.limitRecovery,
+              });
+            }
+            return command?.type;
+          });
+        // An older server armed the step by itself; clients must stop promising that resume.
+        yield* events.write({
+          events: [
+            {
+              id: EventId.make("recovery:legacy-arm:workflow-step"),
+              type: "thread.metadata-updated",
+              threadId,
+              occurredAt: now,
+              payload: {
+                ...(yield* orchestrator.getThreadProjection(threadId)).thread,
+                limitRecovery: {
+                  runId: run.id,
+                  resetAt,
+                  autoResume: true,
+                  snooze: false,
+                  requestId: arm.commandId,
+                },
+              },
+            },
+          ],
+        });
+        assert.equal(yield* sweep(now), "thread.metadata.update");
+        const retired = (yield* orchestrator.getThreadProjection(threadId)).thread;
+        assert.isFalse(retired.limitRecovery?.autoResume);
+        assert.isUndefined(yield* sweep(now));
+        // Snooze until limits reset still applies, and the reset starts nothing.
+        yield* events.write({
+          events: [
+            {
+              id: EventId.make("recovery:clear-arm:workflow-step"),
+              type: "thread.metadata-updated",
+              threadId,
+              occurredAt: now,
+              payload: { ...retired, limitRecovery: null },
+            },
+          ],
+        });
+        assert.equal(yield* sweep(now), "thread.metadata.update");
+        const snoozed = (yield* orchestrator.getThreadProjection(threadId)).thread;
+        assert.equal(snoozed.snoozedUntil && DateTime.formatIso(snoozed.snoozedUntil), resetAt);
+        assert.isFalse(snoozed.limitRecovery?.autoResume);
+        assert.isUndefined(yield* sweep(DateTime.add(now, { minutes: 2 })));
+        yield* orchestrator.dispatch({
+          type: "thread.metadata.update",
+          commandId: CommandId.make("recovery:explicit:workflow-step"),
+          threadId,
+          limitRecovery: automaticArm.limitRecovery,
+        });
+        assert.equal(
+          (yield* orchestrator.getThreadProjection(threadId)).thread.limitRecovery?.explicitResume,
+          true,
+        );
+        return;
+      }
       const stopBeforeArm =
         scenario === "stop-before-arm" || scenario === "stop-before-arm-mismatched-recovery";
       if (stopBeforeArm) {
@@ -8090,98 +8184,6 @@ it.layer(layerTest)("usage-limit recovery", (it) => {
           (thread) => thread.id === threadId,
         )!;
         assert.isNull(limitRecoveryCommand(stoppedShell, true, DateTime.toEpochMillis(now)));
-        if (scenario === "workflow-step") {
-          const current = (yield* orchestrator.getThreadProjection(threadId)).thread;
-          yield* events.write({
-            events: [
-              {
-                id: EventId.make("recovery:lineage:workflow-step"),
-                type: "thread.metadata-updated",
-                threadId,
-                occurredAt: now,
-                payload: { ...current, lineage: { ...current.lineage, workflowStep: true } },
-              },
-            ],
-          });
-          yield* orchestrator.autoArmLimitRecovery(automaticArm);
-          assert.isTrue(
-            (yield* orchestrator.getThreadProjection(threadId)).thread.limitRecovery == null,
-          );
-          const projections = yield* ProjectionStore.ProjectionStoreV2;
-          const sweep = (at: DateTime.Utc) =>
-            Effect.gen(function* () {
-              const [candidate] = yield* projections.getLimitRecoveryCandidates({
-                threadId,
-                now: at,
-                autoResume: true,
-                snooze: true,
-              });
-              const command =
-                candidate &&
-                limitRecoveryCommand(candidate, true, DateTime.toEpochMillis(at), true);
-              if (command?.type === "thread.metadata.update" && command.limitRecovery) {
-                yield* orchestrator.autoArmLimitRecovery({
-                  ...command,
-                  limitRecovery: command.limitRecovery,
-                });
-              }
-              return command?.type;
-            });
-          // An older server armed the step by itself; clients must stop promising that resume.
-          yield* events.write({
-            events: [
-              {
-                id: EventId.make("recovery:legacy-arm:workflow-step"),
-                type: "thread.metadata-updated",
-                threadId,
-                occurredAt: now,
-                payload: {
-                  ...(yield* orchestrator.getThreadProjection(threadId)).thread,
-                  limitRecovery: {
-                    runId: run.id,
-                    resetAt,
-                    autoResume: true,
-                    snooze: false,
-                    requestId: arm.commandId,
-                  },
-                },
-              },
-            ],
-          });
-          assert.equal(yield* sweep(now), "thread.metadata.update");
-          const retired = (yield* orchestrator.getThreadProjection(threadId)).thread;
-          assert.isFalse(retired.limitRecovery?.autoResume);
-          assert.isUndefined(yield* sweep(now));
-          // Snooze until limits reset still applies, and the reset starts nothing.
-          yield* events.write({
-            events: [
-              {
-                id: EventId.make("recovery:clear-arm:workflow-step"),
-                type: "thread.metadata-updated",
-                threadId,
-                occurredAt: now,
-                payload: { ...retired, limitRecovery: null },
-              },
-            ],
-          });
-          assert.equal(yield* sweep(now), "thread.metadata.update");
-          const snoozed = (yield* orchestrator.getThreadProjection(threadId)).thread;
-          assert.equal(snoozed.snoozedUntil && DateTime.formatIso(snoozed.snoozedUntil), resetAt);
-          assert.isFalse(snoozed.limitRecovery?.autoResume);
-          assert.isUndefined(yield* sweep(DateTime.add(now, { minutes: 2 })));
-          yield* orchestrator.dispatch({
-            type: "thread.metadata.update",
-            commandId: CommandId.make("recovery:explicit:workflow-step"),
-            threadId,
-            limitRecovery: automaticArm.limitRecovery,
-          });
-          assert.equal(
-            (yield* orchestrator.getThreadProjection(threadId)).thread.limitRecovery
-              ?.explicitResume,
-            true,
-          );
-          return;
-        }
         yield* orchestrator.autoArmLimitRecovery(automaticArm);
         assert.deepEqual((yield* orchestrator.getThreadProjection(threadId)).thread.limitRecovery, {
           runId: run.id,
@@ -8197,7 +8199,7 @@ it.layer(layerTest)("usage-limit recovery", (it) => {
       if (stopBeforeArm) yield* orchestrator.dispatch(armCommand);
       else yield* orchestrator.autoArmLimitRecovery(automaticArm);
       if (changeParent) {
-        if (scenario === "parent-settled") yield* writeLegacyRecovery(threadId);
+        if (scenario === "parent-done") yield* writeLegacyRecovery(threadId);
         if (explicitResume) {
           yield* orchestrator.dispatch({
             type: "thread.metadata.update",
@@ -8215,13 +8217,13 @@ it.layer(layerTest)("usage-limit recovery", (it) => {
           });
         }
         yield* orchestrator.dispatch({
-          type: scenario === "parent-archived" ? "thread.archive" : "thread.settle",
-          commandId: CommandId.make(`recovery:settle-parent:${scenario}`),
+          type: scenario === "parent-archived" ? "thread.archive" : "thread.mark-done",
+          commandId: CommandId.make(`recovery:end-parent:${scenario}`),
           threadId: parentThreadId,
         });
         if (scenario === "parent-reopened") {
           yield* orchestrator.dispatch({
-            type: "thread.unsettle",
+            type: "thread.reopen",
             commandId: CommandId.make(`recovery:reopen-parent:${scenario}`),
             threadId: parentThreadId,
             reason: "user",
@@ -8231,13 +8233,16 @@ it.layer(layerTest)("usage-limit recovery", (it) => {
       let armedShell = (yield* orchestrator.getShellSnapshot()).threads.find(
         (thread) => thread.id === threadId,
       )!;
-      assert.deepEqual(armedShell.limitRecovery, {
-        runId: run.id,
-        resetAt,
-        autoResume,
-        snooze,
-        requestId: armCommand.commandId,
-      });
+      if (!changeParent) {
+        assert.deepEqual(armedShell.limitRecovery, {
+          runId: run.id,
+          resetAt,
+          autoResume,
+          explicitResume: stopBeforeArm,
+          snooze,
+          requestId: armCommand.commandId,
+        });
+      }
       if (checkAutoMarkDone) {
         assert.equal(DateTime.toEpochMillis(armedShell.updatedAt), DateTime.toEpochMillis(now));
         const error = yield* orchestrator
@@ -8662,6 +8667,8 @@ it.layer(layerTest)("usage-limit recovery", (it) => {
           scenario === "resume-started" ||
           scenario === "resume-untagged" ||
           scenario === "auto-mark-done" ||
+          scenario === "parent-reopened" ||
+          explicitResume ||
           stopBeforeArm ||
           scenario === "queued-resume" ||
           scenario === "snooze-resume" ||
@@ -8679,6 +8686,8 @@ it.layer(layerTest)("usage-limit recovery", (it) => {
           scenario === "resume-started" ||
           scenario === "resume-untagged" ||
           scenario === "auto-mark-done" ||
+          scenario === "parent-reopened" ||
+          explicitResume ||
           stopBeforeArm ||
           scenario === "queued-resume" ||
           scenario === "snooze-resume" ||
@@ -8688,6 +8697,9 @@ it.layer(layerTest)("usage-limit recovery", (it) => {
             ? 1
             : 0),
       );
+      if (changeParent && scenario !== "parent-reopened" && !explicitResume) {
+        assert.isFalse(after.thread.limitRecovery?.autoResume);
+      }
       if (scenario === "stop") {
         assert.deepInclude(after.thread.limitRecovery, { runId: run.id, autoResume: false });
         const projections = yield* ProjectionStore.ProjectionStoreV2;
@@ -8745,7 +8757,7 @@ it.layer(layerTest)("usage-limit recovery", (it) => {
       if (explicitResume) {
         // The choice covers one limit: with the defaults off, a new reset waits for the user.
         yield* orchestrator.dispatch({
-          type: "thread.unsettle",
+          type: "thread.reopen",
           commandId: CommandId.make(`recovery:reopen-parent:${scenario}`),
           threadId: parentThreadId,
           reason: "user",
@@ -9001,7 +9013,6 @@ it.layer(layerTest)("usage-limit recovery", (it) => {
               title: "Delegating parent",
               modelSelection,
               runtimeMode: "full-access",
-              interactionMode: "default",
               branch: null,
               worktreePath: null,
               createdBy: "user",
@@ -9013,7 +9024,7 @@ it.layer(layerTest)("usage-limit recovery", (it) => {
               relationshipToParent: "subagent",
             });
             yield* orchestrator.dispatch({
-              type: "thread.settle",
+              type: "thread.mark-done",
               commandId: CommandId.make(`refused-resume:settle-parent:${scenario}`),
               threadId: parentThreadId,
             });
@@ -9042,7 +9053,7 @@ it.layer(layerTest)("usage-limit recovery", (it) => {
           }
           if (legacy) {
             yield* orchestrator.dispatch({
-              type: "thread.unsettle",
+              type: "thread.reopen",
               commandId: CommandId.make(`refused-resume:reopen-parent:${scenario}`),
               threadId: parentThreadId,
               reason: "user",
@@ -9480,6 +9491,8 @@ it.layer(layerSharedApplicationDataPlaneTest)("workflow agent steps", (it) => {
     { name: "unrecorded", outcome: "starting", cancelled: false, recorded: false },
     { name: "cancelled", outcome: "cancelled", cancelled: true, recorded: true },
     { name: "cancelled-unrecorded", outcome: "cancelled", cancelled: true, recorded: false },
+    { name: "preparing", outcome: "preparing", cancelled: false, recorded: true },
+    { name: "queued", outcome: "cancelled", cancelled: false, recorded: true },
   ] as const)(
     "leaves a workflow step's unstarted prompt $outcome after a restart: $name",
     ({ name: kind, outcome, cancelled, recorded }) =>
@@ -9500,7 +9513,8 @@ it.layer(layerSharedApplicationDataPlaneTest)("workflow agent steps", (it) => {
           title: "Workflow resend",
           workspaceRoot: `/tmp/${projectId}`,
         });
-        if (kind !== "new") {
+        const launched = kind === "new" || kind === "preparing";
+        if (!launched) {
           yield* orchestrator.dispatch({
             type: "thread.create",
             createdBy: "user",
@@ -9522,9 +9536,9 @@ it.layer(layerSharedApplicationDataPlaneTest)("workflow agent steps", (it) => {
           prompt: "Do the step.",
           outputSchema: undefined,
           model: modelSelection,
-          project: kind === "new" ? projectId : undefined,
+          project: launched ? projectId : undefined,
           environment: undefined,
-          thread: kind !== "new" ? continuedThreadId : undefined,
+          thread: launched ? undefined : continuedThreadId,
         };
         yield* store.runStarted({
           runId,
@@ -9549,21 +9563,33 @@ it.layer(layerSharedApplicationDataPlaneTest)("workflow agent steps", (it) => {
           Stream.runHead,
         );
 
+        const stepRun = Effect.map(orchestrator.getThreadProjection(threadId), ({ runs }) =>
+          runs.find((run) => run.id === turn.turnId)!,
+        );
+        if (kind === "preparing" || kind === "queued") {
+          yield* eventSink.write({
+            events: [
+              {
+                id: EventId.make(`${threadId}:${kind}`),
+                type: "run.updated",
+                threadId,
+                runId: RunId.make(turn.turnId),
+                occurredAt: yield* DateTime.now,
+                payload: { ...(yield* stepRun), status: kind },
+              },
+            ],
+          });
+        }
+
         yield* recovery.recover;
 
-        assert.deepEqual(
-          (yield* orchestrator.getThreadProjection(threadId)).runs.map((run) => [
-            run.id,
-            run.status,
-          ]),
-          [[turn.turnId, outcome]],
-        );
+        assert.equal((yield* stepRun).status, outcome);
         const resends = yield* outbox.listByCommandId(
           CommandId.make(`command:restart-resend:${turn.turnId}`),
         );
         assert.deepEqual(
           resends.map((effect) => [effect.status, effect.request]),
-          cancelled
+          outcome === "cancelled"
             ? []
             : [["pending", { type: "provider-turn.start", runId: RunId.make(turn.turnId) }]],
         );
@@ -9571,6 +9597,16 @@ it.layer(layerSharedApplicationDataPlaneTest)("workflow agent steps", (it) => {
           assert.deepEqual(yield* store.runningThreads(runId), [
             { name: "step", turn: { threadId, turnId: turn.turnId } },
           ]);
+        }
+        if (kind === "preparing") {
+          const afterSequence = yield* orchestrator.getThreadEventSequence(threadId);
+          yield* Effect.forkScoped(agents.result(turn));
+          yield* eventSink.stream({ threadId, afterSequence }).pipe(
+            Stream.filter(
+              ({ event }) => event.type === "run.updated" && event.payload.status === "starting",
+            ),
+            Stream.runHead,
+          );
         }
         assert.deepEqual(yield* agents.start(step), turn);
       }).pipe(

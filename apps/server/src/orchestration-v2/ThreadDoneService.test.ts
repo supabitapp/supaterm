@@ -791,8 +791,8 @@ interface HarnessOptions {
   readonly onCommandStart?: (
     input: ProjectSetupScriptRunner.ProjectSetupScriptRunnerInput,
   ) => Effect.Effect<void>;
-  /** Threads a done script finds in its worktree. */
-  readonly worktreeThreads?: Effect.Effect<ReadonlyArray<OrchestrationV2ThreadShell>>;
+  /** A worktree that a thread with a damaged row may still use. */
+  readonly damagedWorktreePath?: string;
   readonly onScriptRunnerReturn?: (
     input: ProjectSetupScriptRunner.ProjectSetupScriptRunnerInput,
   ) => Effect.Effect<void>;
@@ -973,15 +973,12 @@ const makeHarness = Effect.fn("makeThreadDoneHarness")(function* (options: Harne
               .map((thread) => ({ ...thread, pullRequests: thread.pullRequests ?? [] })),
           ),
         ),
-      getShellSnapshot: () =>
-        (options.worktreeThreads ?? Effect.succeed([])).pipe(
-          Effect.map((threads) => ({
-            schemaVersion: 1,
-            snapshotSequence: 0,
-            threads,
-            archivedThreads: [],
-          })),
-        ),
+      getWorktreeUse: (_projectId, worktreePath) =>
+        Effect.succeed({
+          worktree: { schemaVersion: 1, snapshotSequence: 0, threads: [], archivedThreads: [] },
+          unknownThreadIds:
+            worktreePath === options.damagedWorktreePath ? [ThreadId.make("damaged-thread")] : [],
+        }),
       ...options.projections,
       getAutoMarkDoneCandidates: (threadId) =>
         Ref.update(candidateReads, (reads) => [...reads, threadId]).pipe(
@@ -2944,6 +2941,27 @@ describe("ThreadDoneServiceV2 terminals", () => {
     }),
   );
 
+  it.effect("holds the done script while a damaged thread may use the worktree", () =>
+    Effect.gen(function* () {
+      const held = appThread("held-thread", "done", "/worktrees/held");
+      const marker = appThread("marker-thread", "done", "/worktrees/marker");
+      const fixture = yield* makeHarness({
+        snapshot: makeSnapshot([]),
+        currentThreads: [held, marker],
+        existingWorktreePaths: ["/worktrees/held", "/worktrees/marker"],
+        damagedWorktreePath: "/worktrees/held",
+      });
+
+      yield* Effect.gen(function* () {
+        const service = yield* ThreadDoneService.make;
+        yield* startHarness(service, fixture.activation, fixture.snapshotReads);
+        yield* fixture.publishEvent(doneEvent(held));
+        yield* fixture.publishEvent(doneEvent(marker));
+        assert.strictEqual((yield* Queue.take(fixture.scriptRuns)).threadId, marker.id);
+      }).pipe(Effect.provide(fixture.layer));
+    }),
+  );
+
   it.effect.each(["re-engaged", "deleted"] as const)(
     "skips the done script for a thread %s while its shells close",
     (state) =>
@@ -3482,8 +3500,8 @@ describe("isSnoozed", () => {
           },
         ],
       });
-    expect(ThreadDoneService.isSnoozed(waiting(snoozed.snoozedAt), NOW_MS)).toBe(true);
-    expect(ThreadDoneService.isSnoozed(waiting(at(-DAY_MS)), NOW_MS)).toBe(false);
+    expect(ProjectionStore.isSnoozed(waiting(snoozed.snoozedAt), NOW_MS)).toBe(true);
+    expect(ProjectionStore.isSnoozed(waiting(at(-DAY_MS)), NOW_MS)).toBe(false);
   });
   it("keeps a run completed after snoozing parked until the timer or a merge", () => {
     const thread = shell({

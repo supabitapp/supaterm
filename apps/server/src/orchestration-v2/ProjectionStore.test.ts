@@ -2374,7 +2374,7 @@ it.effect(
           },
         });
       yield* setWorkflowAgents(["completed", "running", "running", "running", "queued"]);
-      yield* assertCount(3);
+      yield* assertCount(4);
       yield* setWorkflowAgents(["completed", "completed"]);
       yield* assertCount(1);
 
@@ -3763,7 +3763,8 @@ it.effect(
           'waiting', ${DateTime.formatIso(yield* DateTime.now)}, '{}')`;
       yield* sql`UPDATE orchestration_v2_projection_threads SET payload_json = json_set(payload_json,
         '$.creationSource', 'provider', '$.lineage.relationshipToParent', 'subagent',
-        '$.lineage.parentThreadId', ${forkThreadId}, '$.lineage.rootThreadId', ${forkThreadId})
+        '$.lineage.parentThreadId', ${forkThreadId}, '$.lineage.rootThreadId', ${forkThreadId},
+        '$.issues', json('[{"unread":"by activity"}]'))
         WHERE thread_id = ${activeThreadId}`;
       yield* sql`INSERT INTO orchestration_v2_projection_nodes
         (node_id, thread_id, root_node_id, kind, status, payload_json)

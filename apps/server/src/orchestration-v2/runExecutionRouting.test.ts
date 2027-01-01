@@ -581,9 +581,9 @@ describe("RunExecutionService provider event routing", () => {
       thread: ThreadId,
       runs: ReadonlyArray<readonly [ProviderEventRouteIdentity, ProviderEventRoutingState]>,
     ) =>
-      runs
-        .filter(([identity, state]) => accepts(assistantMessage(thread, null), identity, state))
-        .map(([identity]) => identity.runId);
+      runs.flatMap(([identity, state]) =>
+        accepts(assistantMessage(thread, null), identity, state) ? [identity.runId] : [],
+      );
 
     const call = subagent({ threadId: root, runId: second.runId, childThreadId: child });
     const handoff = subagentUpdated(call);
@@ -705,9 +705,7 @@ describe("RunExecutionService provider event routing", () => {
     ];
     for (const update of childUpdates) {
       assert.deepEqual(
-        runs
-          .filter(([identity, state]) => accepts(update, identity, state))
-          .map(([run]) => run.runId),
+        runs.flatMap(([run, state]) => (accepts(update, run, state) ? [run.runId] : [])),
         [newer.runId],
         update.type,
       );

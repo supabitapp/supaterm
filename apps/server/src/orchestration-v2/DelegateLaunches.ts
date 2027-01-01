@@ -347,14 +347,17 @@ function limit(account: Account, now: number, until = now) {
   });
 }
 
-function modelBlocked({ modelResets }: Account, model: string | undefined) {
-  if (!model || !modelResets.size) return false;
-  if (modelResets.has(model)) return true;
-  for (const { model: window } of modelResets.values()) {
-    if (typeof window !== "object") continue;
-    if (window.modelIds?.includes(model) ?? windowLimitsModel(window, model)) return true;
+function modelReset({ modelResets }: Account, model: string | undefined) {
+  if (!model || !modelResets.size) return 0;
+  let reset = modelResets.get(model)?.reset ?? 0;
+  for (const { model: window, reset: end } of modelResets.values()) {
+    if (
+      typeof window === "object" &&
+      (window.modelIds?.includes(model) ?? windowLimitsModel(window, model))
+    )
+      reset = Math.max(reset, end);
   }
-  return false;
+  return reset;
 }
 
 function nextJob(account: Account, waiting: ReadonlySet<string>) {

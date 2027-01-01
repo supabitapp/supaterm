@@ -1027,14 +1027,19 @@ export const make = Effect.gen(function* () {
       // A thread whose damaged row hides its worktree may work in this one.
       const damageLogged = heldIn !== undefined && held?.damageLogged === true;
       if (unknownThreadIds.length > 0 && !damageLogged) {
-        yield* Effect.logWarning(
-          "settle script waits: a damaged thread may still use the worktree",
-          { threadId, worktreePath, damagedThreadIds: unknownThreadIds },
-        );
+        yield* Effect.logWarning("done script waits: a damaged thread may still use the worktree", {
+          threadId,
+          worktreePath,
+          damagedThreadIds: unknownThreadIds,
+        });
       }
       // Stays queued: the last thread to leave the worktree retries it.
-      if (worktreeUsedByOtherThread(threadId, worktree)) {
-        heldDoneScripts.set(threadId, { worktreePath, doneAt: queuedAt });
+      if (unknownThreadIds.length > 0 || isUsed(worktree)) {
+        heldDoneScripts.set(threadId, {
+          worktreePath,
+          doneAt: queuedAt,
+          damageLogged: damageLogged || unknownThreadIds.length > 0,
+        });
         return;
       }
       const run = yield* projectScripts.runForThread({

@@ -440,9 +440,9 @@ it.effect("startup keeps other usage limits when one limited thread cannot be de
       UPDATE orchestration_v2_projection_turn_items SET payload_json = '{'
       WHERE thread_id = ${malformedError}
     `;
-    // The thread list and the settlement sweep read the same rows once startup is done.
+    // The thread list and the auto mark done sweep read the same rows once startup is done.
     const listed = (yield* projections.getShellSnapshot()).threads.map((thread) => thread.id);
-    const swept = (yield* projections.getSettlementCandidates()).map((thread) => thread.id);
+    const swept = (yield* projections.getAutoMarkDoneCandidates()).map((thread) => thread.id);
     assert.sameMembers(listed, [unreadable, readable, malformed, malformedError, held]);
     assert.sameMembers(swept, [unreadable, readable, malformed, malformedError, held]);
     // Resuming would fail on the damaged source run, so only the intact thread is planned.

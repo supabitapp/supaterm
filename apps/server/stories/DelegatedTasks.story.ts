@@ -1141,9 +1141,9 @@ describe("Regressions: Delegated Completion & Restart Recovery", () => {
     );
   });
 
-  it.effect("a queued result cannot reopen a settled parent with an undated limit", () => {
-    const parent = Thread.ref("settled-limited-parent");
-    const child = Thread.ref("settled-limited-child");
+  it.effect("a queued result cannot reopen a Done parent with an undated limit", () => {
+    const parent = Thread.ref("done-limited-parent");
+    const child = Thread.ref("done-limited-child");
     return noContinueStory(
       Story.runningTurn(parent, "Delegate a job"),
       Story.when(Thread.delegate(parent, "Do it", { as: child, completionWake: "always" })),
@@ -1151,7 +1151,7 @@ describe("Regressions: Delegated Completion & Restart Recovery", () => {
       Story.emit(
         Provider.turnFailed(parent, { class: "usage_limit", message: "Sharing cap reached" }),
       ),
-      Story.when(Thread.settle(parent)),
+      Story.when(Thread.markDone(parent)),
       Story.call(Provider.unloadThread, { threadId: parent }),
       Story.succeed(Provider.unloadThread),
       Story.emit(Provider.turnCompleted(child)),
@@ -1163,7 +1163,7 @@ describe("Regressions: Delegated Completion & Restart Recovery", () => {
 
   it.effect.each([
     "its auto-resume is cancelled",
-    "its owner settles before reset",
+    "its owner is marked Done before reset",
     "its resumed turn fails",
     "a queued result hits a limit",
   ] as const)(
@@ -1197,9 +1197,9 @@ describe("Regressions: Delegated Completion & Restart Recovery", () => {
               Story.emit(Provider.turnCompleted(child)),
               Story.runs(parent, ["failed", "queued:held"]),
               Story.runs(outer, ["completed"]),
-              ...(ending === "its owner settles before reset"
+              ...(ending === "its owner is marked Done before reset"
                 ? [
-                    Story.when(Thread.settle(outer)),
+                    Story.when(Thread.markDone(outer)),
                     Story.call(Provider.unloadThread, { threadId: outer }),
                     Story.succeed(Provider.unloadThread),
                     Story.advance("61 minutes"),

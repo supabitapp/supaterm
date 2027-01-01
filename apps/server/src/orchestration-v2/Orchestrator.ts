@@ -36,6 +36,7 @@ import {
   isListedThreadLineage,
   sameThreadGroup,
   ORCHESTRATION_V2_HANDOFF_BLOCKING_RUN_STATUSES,
+  ORCHESTRATION_V2_BACKGROUND_WORK_RUNNING_CODE,
   ORCHESTRATION_V2_WORKSPACE_PREPARATION_FAILURE_CODE,
   linkOriginIsFenced,
   isMovedThreadId,
@@ -635,8 +636,17 @@ export type QueuedRunEditCommand = Extract<
 type DispatchCommand =
   | Exclude<
       OrchestrationV2ServerCommand,
-      { readonly type: "run.interrupt" | "queued-run.edit" | "thread.auto-mark-done" }
+      {
+        readonly type:
+          | "run.interrupt"
+          | "queued-run.edit"
+          | "thread.auto-mark-done"
+          | "thread.metadata.update";
+      }
     >
+  | (Extract<OrchestrationV2ServerCommand, { readonly type: "thread.metadata.update" }> & {
+      readonly automaticLimitRecovery?: true;
+    })
   | AutoMarkDoneCommand
   | RunInterruptCommand
   | QueuedRunEditCommand;
@@ -6293,13 +6303,13 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
           }),
         );
       const blocker = blockingRequestExists
-        ? "is waiting on an approval or question. Answer it before marking it as Done."
+        ? "This thread is waiting on an approval or question. Answer it before marking it as Done."
         : runningRunExists
-          ? "is still running. Stop it before marking it as Done."
+          ? "This thread is still running. Stop it before marking it as Done."
           : queuedMessageExists
-            ? "has a queued message. Send it or remove it from the queue before marking it as Done."
+            ? "This thread has a queued message. Send it or remove it from the queue before marking it as Done."
             : awaitedSessionWorkExists
-              ? "is still running background agents or commands, and marking it as Done would end them. Wait for them to finish, or press Stop, then mark it as Done."
+              ? "This thread is still running background agents or commands, and marking it as Done would end them. Wait for them to finish, open the thread to stop them, or snooze it instead."
               : null;
       if (blocker !== null) {
         return yield* new OrchestratorDispatchError({
@@ -9665,8 +9675,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
     // Queuing a result cannot reopen a settled thread or replace the run a resume targets.
     // Nothing would release any other result, and its limit may have lifted early.
     const limited =
-      command.delegatedCompletion !== undefined &&
-      pendingMergeBackTransfersForThread(projection).length === 0
+      command.delegatedCompletion !== undefined
         ? usageLimitBlockedRun(projection.runs, projection.turnItems, null)
         : null;
     const limitedRun =
@@ -13827,7 +13836,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
           )
         : undefined;
     const completionPlan =
-      planRecords?.parentRun !== undefined && isInterruptibleRun(planRecords.parentRun)
+      planRecords?.parentRun !== undefined && planRecords.parentRun.status !== "rolled_back"
         ? yield* planDelegatedCompletionDelivery({
             parentProjection: planRecords,
             parentRun: planRecords.parentRun,
@@ -15307,7 +15316,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       restartAttempt !== undefined &&
       (command.unattended === true ||
         target === undefined ||
-        !isLiveRun(target) ||
+        !isInterruptibleRun(target) ||
         queuedRun.queueHeld === true ||
         (targetMessage !== undefined && isCompactionCommandMessage(targetMessage)))
     ) {
@@ -15454,7 +15463,9 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
             ? "Commands can't be sent into a running turn; it will run next."
             : answerForAnotherSession
               ? "An answer to a scheduled task's question can't join the running turn; it will run next."
-              : "This skill can't join a running turn; this message will run when the turn ends.",
+              : queue[0]?.id === queuedRun.id
+                ? SKILL_REQUIRES_NEW_TURN
+                : "This skill will run after earlier queued work finishes.",
         });
       }
       return yield* stopRunForQueuedCommand({
@@ -17549,7 +17560,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
     // Validate the same snapshot that selects the provider turn to interrupt.
     if (
       skillRestart !== undefined &&
-      (run?.activeAttemptId !== skillRestart.attemptId || !isLiveRun(run))
+      (run?.activeAttemptId !== skillRestart.attemptId || !isInterruptibleRun(run))
     ) {
       return yield* skillRestart.stale();
     }
@@ -21193,7 +21204,9 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
           command.type === "thread.guest-share.close" ||
           command.type === "queued-run.reorder" ||
           // A group the thread already has changes nothing; a launch claims its command id this way.
-          command.type === "thread.group.set",
+          command.type === "thread.group.set" ||
+          // A claim released before, or one that no longer matches, changes nothing.
+          command.type === "thread.delegated-from.release",
         (_planned) =>
           new OrchestratorDispatchError({
             commandId: command.commandId,
