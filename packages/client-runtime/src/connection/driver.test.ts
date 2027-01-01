@@ -19,6 +19,7 @@ import {
   ConnectionBlockedError,
   ConnectionTransientError,
   type PreparedConnection,
+  SshConnectionTarget,
 } from "./model.ts";
 import {
   connectOverRoutes,
@@ -54,6 +55,14 @@ function route(id: string, host: string): ConnectionRoute {
 const lan = route("lan", "192.168.1.2:4389");
 const tailnet = route("tailnet", "100.100.1.2:4389");
 const relay = route("relay", `https://${"11".repeat(16)}.${"22".repeat(16)}.relay.supaterm.alt/`);
+const ssh: ConnectionRoute = {
+  target: new SshConnectionTarget({
+    connectionId: "ssh",
+    environmentId: EnvironmentId.make("test"),
+    label: "Test",
+  }),
+  profile: Option.none(),
+};
 const entry = { ...lan, enabled: true, alternateRoutes: [tailnet] };
 const opened: EnvironmentConnectionLease["session"]["opened"] = Effect.void;
 const lease = (
@@ -567,7 +576,7 @@ describe("direct route connection attempts", () => {
     }),
   );
 
-  it.effect("times out a stalled LAN setup and still reaches Tailscale", () =>
+  it.effect("reaches Tailscale beside a stalled LAN setup and then closes it", () =>
     Effect.gen(function* () {
       const started = yield* Deferred.make<void>();
       const released = yield* Deferred.make<void>();
@@ -583,9 +592,154 @@ describe("direct route connection attempts", () => {
             : Effect.succeed(lease(route)),
       ).pipe(Effect.forkChild);
       yield* Deferred.await(started);
-      yield* TestClock.adjust("15 seconds");
+      yield* TestClock.adjust("3 seconds");
       expect((yield* Fiber.join(fiber)).prepared.target).toEqual(tailnet.target);
       yield* Deferred.await(released);
+    }),
+  );
+
+  it.effect("keeps a slow first route that is ready before the one started beside it", () =>
+    Effect.gen(function* () {
+      const closed: string[] = [];
+      const fiber = yield* connectOverRoutes(
+        entry,
+        () => Effect.succeed("answered"),
+        (route) =>
+          Effect.addFinalizer(() =>
+            Effect.sync(() => closed.push(connectionRouteId(route.target))),
+          ).pipe(
+            Effect.andThen(Effect.sleep(route.target === lan.target ? "4 seconds" : "2 seconds")),
+            Effect.as(lease(route)),
+          ),
+      ).pipe(Effect.forkChild);
+      yield* Effect.yieldNow;
+      yield* TestClock.adjust("4 seconds");
+      expect((yield* Fiber.join(fiber)).prepared.target).toEqual(lan.target);
+      yield* TestClock.adjust("2 seconds");
+      expect(closed).toEqual(["tailnet"]);
+    }),
+  );
+
+  it.effect("tries a failed route again while another route's check hangs", () =>
+    Effect.gen(function* () {
+      let reachable = false;
+      const fiber = yield* connectOverRoutes(
+        entry,
+        (route) =>
+          route.target === lan.target
+            ? Effect.never
+            : Effect.sync(() => (reachable ? "answered" : "silent")),
+        (route) => Effect.succeed(lease(route)),
+      ).pipe(Effect.forkChild);
+      yield* Effect.yieldNow;
+      yield* TestClock.adjust("2 seconds");
+      expect(fiber.pollUnsafe()).toBeUndefined();
+      reachable = true;
+      yield* TestClock.adjust("2 seconds");
+      expect((yield* Fiber.join(fiber)).prepared.target).toEqual(tailnet.target);
+    }),
+  );
+
+  it.effect("dials a recovered route once while it is still connecting", () =>
+    Effect.gen(function* () {
+      let reachable = false;
+      const dialed: string[] = [];
+      const fiber = yield* connectOverRoutes(
+        entry,
+        (route) =>
+          Effect.sync(() => (route.target === lan.target || reachable ? "answered" : "silent")),
+        (route) => {
+          dialed.push(connectionRouteId(route.target));
+          return route.target === lan.target
+            ? Effect.sleep("5 seconds").pipe(Effect.andThen(Effect.fail(transient())))
+            : Effect.sleep("8 seconds").pipe(Effect.as(lease(route)));
+        },
+      ).pipe(Effect.forkChild);
+      yield* Effect.yieldNow;
+      yield* TestClock.adjust("1 second");
+      reachable = true;
+      yield* TestClock.adjust("20 seconds");
+      expect((yield* Fiber.join(fiber)).prepared.target).toEqual(tailnet.target);
+      expect(dialed.filter((id) => id === "tailnet")).toHaveLength(1);
+    }),
+  );
+
+  it.effect("starts a cooled-down route only after a slow healthy one has finished", () =>
+    Effect.gen(function* () {
+      const attempted: ConnectionRoute[] = [];
+      const fiber = yield* connectOverRoutes(
+        entry,
+        () => Effect.succeed("answered"),
+        (route) =>
+          Effect.sync(() => attempted.push(route)).pipe(
+            Effect.andThen(Effect.sleep("4 seconds")),
+            Effect.as(lease(route)),
+          ),
+        undefined,
+        { cooledDownRouteIds: new Set(["tailnet"]) },
+      ).pipe(Effect.forkChild);
+      yield* Effect.yieldNow;
+      yield* TestClock.adjust("4 seconds");
+      expect((yield* Fiber.join(fiber)).prepared.target).toEqual(lan.target);
+      expect(attempted).toEqual([lan]);
+    }),
+  );
+
+  it.effect("reports one attempt at a time and hands over when it ends", () =>
+    Effect.gen(function* () {
+      const reported: string[] = [];
+      const fiber = yield* connectOverRoutes(
+        entry,
+        () => Effect.succeed("answered"),
+        (route, report) => {
+          const progress = report({ stage: "preparing", target: route.target });
+          return route.target === lan.target
+            ? progress.pipe(
+                Effect.andThen(Effect.sleep("5 seconds")),
+                Effect.andThen(Effect.fail(transient())),
+              )
+            : progress.pipe(Effect.as(lease(route, Effect.sleep("10 seconds"))));
+        },
+        (progress) =>
+          Effect.sync(() => {
+            reported.push(
+              "target" in progress && progress.target
+                ? connectionRouteId(progress.target)
+                : "transportOpened" in progress
+                  ? "opened"
+                  : progress.stage,
+            );
+          }),
+      ).pipe(Effect.forkChild);
+      yield* Effect.yieldNow;
+      yield* TestClock.adjust("4 seconds");
+      expect(reported).toEqual(["lan"]);
+      yield* TestClock.adjust("1 second");
+      expect(reported).toEqual(["lan", "preparing", "tailnet", "opened"]);
+      yield* TestClock.adjust("8 seconds");
+      expect((yield* Fiber.join(fiber)).prepared.target).toEqual(tailnet.target);
+    }),
+  );
+
+  it.effect.each([
+    { first: ssh, second: lan },
+    { first: lan, second: ssh },
+  ])("never overlaps SSH with another route: %#", ({ first, second }) =>
+    Effect.gen(function* () {
+      const attempted: ConnectionRoute[] = [];
+      const fiber = yield* connectOverRoutes(
+        { ...first, enabled: true, alternateRoutes: [second] },
+        (route) => Effect.succeed(route.target === ssh.target ? "unchecked" : "answered"),
+        (route) =>
+          Effect.sync(() => attempted.push(route)).pipe(
+            Effect.andThen(Effect.sleep("10 seconds")),
+            Effect.as(lease(route)),
+          ),
+      ).pipe(Effect.forkChild);
+      yield* Effect.yieldNow;
+      yield* TestClock.adjust("10 seconds");
+      expect((yield* Fiber.join(fiber)).prepared.target).toEqual(first.target);
+      expect(attempted).toEqual([first]);
     }),
   );
 
