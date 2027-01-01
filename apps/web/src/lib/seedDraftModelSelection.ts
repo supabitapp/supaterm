@@ -17,8 +17,13 @@ export function seedDraftModelSelection(draftId: DraftId, projectRef: ScopedProj
   const settings = readEnvironment(projectRef.environmentId)?.serverConfig?.settings;
   const providers = readEnvironmentProviders(projectRef.environmentId) ?? [];
   const defaultSelection = settings
-    ? resolveProjectSettings(settings, projectRef.projectId, project ?? undefined).settings
-        .defaultModelSelection
+    ? resolveProjectSettings(
+        settings,
+        projectRef.projectId,
+        project ?? undefined,
+        undefined,
+        providers,
+      ).settings.defaultModelSelection
     : (project?.defaultModelSelection ?? null);
   const resolution = resolveNewThreadModelSelection({
     defaultSelection:

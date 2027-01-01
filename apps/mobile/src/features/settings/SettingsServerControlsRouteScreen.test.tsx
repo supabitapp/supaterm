@@ -48,7 +48,7 @@ vi.mock("react-native", () => ({
   ),
 }));
 vi.mock("@effect/atom-react", () => ({
-  useAtomValue: () => AsyncResult.success({}),
+  useAtomValue: (atom: unknown) => (atom instanceof Map ? atom : AsyncResult.success({})),
   useAtomSet: () => () => {},
 }));
 vi.mock("../../state/preferences", () => ({
@@ -73,6 +73,9 @@ vi.mock("../../state/session", () => ({
         .map((target) => target.environmentId)
         .filter((environmentId) => !mocks.readOnly.has(environmentId)),
     ),
+}));
+vi.mock("../../state/presentation", () => ({
+  environmentPresentations: { providersByEnvironmentAtom: new Map() },
 }));
 vi.mock("../../state/server", () => ({
   serverEnvironment: {

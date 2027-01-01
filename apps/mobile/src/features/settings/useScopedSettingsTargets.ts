@@ -1,9 +1,11 @@
+import { useAtomValue } from "@effect/atom-react";
 import { type SettingAccess, settingAvailability } from "@supaterm/client-runtime/setting-switch";
 import { AuthSettingsWriteScope } from "@supaterm/contracts/auth";
 import type { ServerSettingsPatch } from "@supaterm/contracts/settings";
 import { useGT, useMessages } from "gt-react-native";
 
 import * as Dialog from "../../components/ui/Dialog";
+import { environmentPresentations } from "../../state/presentation";
 import { useEnvironmentsWithScope } from "../../state/session";
 import { useSettingsEnvironmentFilter } from "./settings-environment-filter";
 import {
@@ -25,7 +27,8 @@ export function useScopedSettingsTargets() {
   const checkouts = projectSelected
     ? (selectedProject?.members.map((member) => member.project) ?? [])
     : null;
-  const targets = resolveMobileSettingsTargets(selectedTargets, checkouts);
+  const providersByEnvironment = useAtomValue(environmentPresentations.providersByEnvironmentAtom);
+  const targets = resolveMobileSettingsTargets(selectedTargets, checkouts, providersByEnvironment);
   const access: SettingAccess = {
     checkouts,
     canWrite: (environmentId) => writableEnvironments.has(environmentId),

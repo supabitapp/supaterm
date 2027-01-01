@@ -56,7 +56,7 @@ export function isModelSelectionProviderEnabled(
 }
 
 /** What the server reports outranks this version's settings rules, when it reports the provider. */
-function isInstanceEnabled(
+export function isInstanceEnabled(
   settings: ServerSettings,
   providers: ReadonlyArray<ServerProvider> | undefined,
   projectId: ProjectId | null,

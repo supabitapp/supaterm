@@ -6,6 +6,7 @@ import {
   type ServerSettings,
   type ServerSettingsPatch,
 } from "@supaterm/contracts/settings";
+import type { ServerProvider } from "@supaterm/contracts/server";
 import { managedSettingDenial } from "@supaterm/client-runtime/managed-policy";
 import * as Equal from "effect/Equal";
 import {
@@ -41,6 +42,7 @@ export function managedSettingReason(
 export function resolveMobileSettingsTargets(
   environments: readonly SettingsTarget[],
   members: readonly { readonly environmentId: EnvironmentId; readonly id: ProjectId }[] | null,
+  providersByEnvironment?: ReadonlyMap<EnvironmentId, ReadonlyArray<ServerProvider>>,
 ): readonly ScopedMobileSettingsTarget[] {
   if (members === null) {
     return environments.map((environment) => ({
@@ -57,7 +59,13 @@ export function resolveMobileSettingsTargets(
       {
         environment,
         projectId: member.id,
-        ...resolveProjectSettings(environment.serverConfig.settings, member.id),
+        ...resolveProjectSettings(
+          environment.serverConfig.settings,
+          member.id,
+          undefined,
+          undefined,
+          providersByEnvironment?.get(member.environmentId),
+        ),
       },
     ];
   });

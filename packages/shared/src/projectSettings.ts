@@ -8,9 +8,9 @@ import type {
 import type { ProjectId } from "@supaterm/contracts/baseSchemas";
 import type { ThreadEnvMode } from "@supaterm/contracts/environment";
 import type { ModelSelection } from "@supaterm/contracts/modelSelection";
+import type { ServerProvider } from "@supaterm/contracts/server";
 import {
   PROJECT_SCOPED_SERVER_SETTING_KEYS,
-  resolveProjectProviderInstanceEnabled,
   type ProjectScopedServerSettingKey,
   type ProjectSettingsOverrides,
   type ServerSettings,
@@ -24,7 +24,7 @@ import {
 } from "@supaterm/contracts/supatermProjectFile";
 import { readCustomModelEntries } from "./model.ts";
 import { isWindowsAbsolutePath, normalizeProjectPathForComparison } from "./path.ts";
-import { fallbackTextGenerationModelSelection } from "./serverSettings.ts";
+import { fallbackTextGenerationModelSelection, isInstanceEnabled } from "./serverSettings.ts";
 
 export type ProjectSettingSource = "environment" | "project" | "supaterm.json";
 
@@ -60,24 +60,29 @@ export interface LegacyProjectSettingsFields {
   readonly defaultThreadEnvMode?: ThreadEnvMode | null | undefined;
 }
 
+/** Clients pass `providers`, so a provider only their server still runs keeps its saved choices. */
 export function resolveProjectSettings(
   settings: ServerSettings,
   projectId: ProjectId | null,
   project?: LegacyProjectSettingsFields | null,
+  projectFile?: undefined,
+  providers?: ReadonlyArray<ServerProvider>,
 ): ResolvedProjectSettings;
 export function resolveProjectSettings(
   settings: ServerSettings,
   projectId: ProjectId | null,
   project: LegacyProjectSettingsFields | null | undefined,
   projectFile: SupatermProjectFile | null,
+  providers?: ReadonlyArray<ServerProvider>,
 ): ResolvedProjectSettings<ResolvedServerSettings>;
 export function resolveProjectSettings(
   settings: ServerSettings,
   projectId: ProjectId | null,
   project?: LegacyProjectSettingsFields | null,
   projectFile?: SupatermProjectFile | null,
+  providers?: ReadonlyArray<ServerProvider>,
 ): ResolvedProjectSettings {
-  const resolved = resolveProjectOverrides(settings, projectId, project);
+  const resolved = resolveProjectOverrides(settings, projectId, project, providers);
   return projectFile === undefined ? resolved : applyProjectFile(resolved, projectFile);
 }
 
@@ -118,7 +123,8 @@ export function resolveProjectFileBackedSetting<K extends ProjectFileBackedSetti
 function resolveProjectOverrides(
   settings: ServerSettings,
   projectId: ProjectId | null,
-  project?: LegacyProjectSettingsFields | null,
+  project: LegacyProjectSettingsFields | null | undefined,
+  providers: ReadonlyArray<ServerProvider> | undefined,
 ): ResolvedProjectSettings {
   const stored = projectId === null ? undefined : settings.projectSettingsOverrides[projectId];
   const overrides: ProjectSettingsOverrides =
@@ -165,11 +171,7 @@ function resolveProjectOverrides(
         key === "defaultModelSelection") &&
       value !== undefined &&
       value !== null &&
-      !resolveProjectProviderInstanceEnabled(
-        settings,
-        projectId,
-        (value as ModelSelection).instanceId,
-      )
+      !isInstanceEnabled(settings, providers, projectId, (value as ModelSelection).instanceId)
     ) {
       continue;
     }
@@ -192,10 +194,10 @@ function resolveProjectOverrides(
     sources[key] = "project";
   }
   const textGeneration = effective.textGenerationModelSelection as ModelSelection;
-  if (!resolveProjectProviderInstanceEnabled(settings, projectId, textGeneration.instanceId)) {
+  if (!isInstanceEnabled(settings, providers, projectId, textGeneration.instanceId)) {
     const fallback = fallbackTextGenerationModelSelection(
       settings.providerInstances,
-      (instanceId) => resolveProjectProviderInstanceEnabled(settings, projectId, instanceId),
+      (instanceId) => isInstanceEnabled(settings, providers, projectId, instanceId),
       { defaultModelSelection: effective.defaultModelSelection as ModelSelection | null },
     );
     if (fallback !== null) effective.textGenerationModelSelection = fallback;

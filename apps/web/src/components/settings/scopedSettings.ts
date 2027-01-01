@@ -10,6 +10,7 @@ import {
   type ProjectSettingsOverrides,
   type ServerSettingsPatch,
 } from "@supaterm/contracts/settings";
+import type { ServerProvider } from "@supaterm/contracts/server";
 import type { SupatermProjectFile } from "@supaterm/contracts/supatermProjectFile";
 import type { EnvironmentConnectionPhase } from "@supaterm/client-runtime/connection";
 import { isSettingsConfigPending } from "@supaterm/client-runtime/state/shared-settings";
@@ -159,6 +160,7 @@ export function resolveScopedSettingsTargets(
   connectedEnvironments: readonly ScopedSettingsEnvironment[],
   // A member absent here has no file tier yet; null is a missing or invalid file.
   projectFiles?: ReadonlyMap<string, SupatermProjectFile | null>,
+  providersByEnvironment?: ReadonlyMap<EnvironmentId, ReadonlyArray<ServerProvider>>,
 ): readonly ScopedSettingsTarget[] {
   const byId = new Map(
     connectedEnvironments.map((environment) => [environment.environmentId, environment]),
@@ -168,10 +170,12 @@ export function resolveScopedSettingsTargets(
       const environment = byId.get(member.environmentId);
       if (!environment?.serverConfig) return [];
       const projectFile = projectFiles?.get(member.physicalProjectKey);
+      const { settings } = environment.serverConfig;
+      const providers = providersByEnvironment?.get(member.environmentId);
       const resolved =
         projectFile === undefined
-          ? resolveProjectSettings(environment.serverConfig.settings, member.id)
-          : resolveProjectSettings(environment.serverConfig.settings, member.id, null, projectFile);
+          ? resolveProjectSettings(settings, member.id, null, undefined, providers)
+          : resolveProjectSettings(settings, member.id, null, projectFile, providers);
       return [
         {
           environmentId: member.environmentId,
