@@ -7,7 +7,11 @@ import { useEffect, useRef, type ReactNode, type RefObject } from "react";
 
 import { Button } from "~/components/ui/button";
 import { SharedTooltipTrigger } from "~/components/ui/shared-tooltip";
-import { ComposerSpeechButton, VoiceLevelMeter } from "~/components/chat/ComposerSpeechButton";
+import {
+  ComposerSpeechButton,
+  MicrophoneName,
+  VoiceLevelMeter,
+} from "~/components/chat/ComposerSpeechButton";
 import { VoiceInputSetup } from "~/components/chat/VoiceInputSetup";
 import { cn } from "~/lib/utils";
 import { primaryServerKeybindingsAtom } from "~/state/server";
@@ -180,17 +184,19 @@ export function TextFieldDictationCover({
       {speech && covers ? (
         <div
           className={cn(
-            "pointer-events-none absolute inset-0 flex items-center",
+            "pointer-events-none absolute inset-0 flex items-center justify-center gap-2",
             inset === "field" ? "px-3" : "px-1",
           )}
         >
           <VoiceLevelMeter size="row" activity={speech.activity} live={phase === "recording"} />
+          <MicrophoneName name={speech.microphone} />
         </div>
       ) : null}
       {speech && levelFloats ? (
         <div className="pointer-events-none absolute inset-x-0 bottom-full z-20 mb-1 flex justify-center">
-          <div className="rounded-full bg-popover px-3 py-1.5 shadow-lg ring-1 ring-border">
+          <div className="flex max-w-full items-center gap-2 rounded-full bg-popover px-3 py-1.5 shadow-lg ring-1 ring-border">
             <VoiceLevelMeter activity={speech.activity} live={phase === "recording"} />
+            <MicrophoneName name={speech.microphone} />
           </div>
         </div>
       ) : null}

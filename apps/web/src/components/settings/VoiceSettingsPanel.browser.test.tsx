@@ -298,6 +298,7 @@ it("tests the selected model after download and preserves its transcript across 
             state,
             activity: { subscribeActivity: () => () => {}, getActivity: () => SILENT },
             recordingStartedAt: null,
+            microphone: null,
             preparing: false,
             busyElsewhere: false,
             blocksSubmission: false,

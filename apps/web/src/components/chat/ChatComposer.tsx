@@ -5721,6 +5721,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                       state={speechInput.state}
                       activity={speechInput.activity}
                       recordingStartedAt={speechInput.recordingStartedAt}
+                      microphone={speechInput.microphone}
                       shortcutLabel={dictationShortcutLabel}
                       sendsVoiceMessage={canSendVoiceMessage}
                       onStop={() => void speechInput.stop()}

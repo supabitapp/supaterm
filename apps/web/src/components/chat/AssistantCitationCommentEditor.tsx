@@ -29,7 +29,7 @@ import { ComposerContextActionsContext } from "../composerContextPresentation";
 import { Button } from "../ui/button";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { assistantCitationCommentChanged } from "./assistantCitationCommentDismissal";
-import { VoiceLevelMeter } from "./ComposerSpeechButton";
+import { MicrophoneName, VoiceLevelMeter } from "./ComposerSpeechButton";
 
 /** Lets the popover settle the editor's draft when the popover itself is dismissed. */
 export type AssistantCitationCommentEditorHandle = {
@@ -237,11 +237,14 @@ export function AssistantCitationCommentEditor({
         ) : null}
         {speech.hasText &&
         (speech.state.phase === "recording" || speech.state.phase === "transcribing") ? (
-          <VoiceLevelMeter
-            activity={speech.activity}
-            live={speech.state.phase === "recording"}
-            size="compact"
-          />
+          <>
+            <VoiceLevelMeter
+              activity={speech.activity}
+              live={speech.state.phase === "recording"}
+              size="compact"
+            />
+            <MicrophoneName name={speech.microphone} />
+          </>
         ) : null}
         <TextFieldSpeechControls speech={speech} />
         {confirmingDiscard ? (

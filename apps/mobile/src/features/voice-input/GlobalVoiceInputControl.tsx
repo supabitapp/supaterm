@@ -18,6 +18,8 @@ import {
   CompactVoiceWaveform,
   ComposerDictationError,
   DictationElapsedTime,
+  DictationMicrophoneName,
+  useMicrophoneLabel,
 } from "./ComposerDictationControl";
 import { useGlobalVoiceInput } from "./VoiceInputProvider";
 import { resolveVoiceComposerPresentation } from "./voiceInputPresentation";
@@ -57,6 +59,7 @@ function FloatingDictationPill({ voice }: { readonly voice: VoiceInput }) {
     voice.elapsedSeconds,
     resolveMessage,
   );
+  const microphoneName = useMicrophoneLabel(voice.microphone);
   const phase = voice.state.phase;
   const isError = phase === "error";
   const noSpeech = isError && voice.state.errorCode === "no-speech";
@@ -117,18 +120,22 @@ function FloatingDictationPill({ voice }: { readonly voice: VoiceInput }) {
             <Pressable
               accessibilityLabel={isError ? (statusLabel ?? label) : label}
               accessibilityValue={!isError && statusLabel ? { text: statusLabel } : undefined}
+              accessibilityHint={phase === "recording" ? (microphoneName ?? undefined) : undefined}
               accessibilityRole="button"
               className="min-w-[44px] shrink flex-row items-center justify-center gap-2 self-stretch px-2 active:opacity-70 android:min-w-[48px]"
               onPress={() => voice.session.openDraft()}
             >
               {phase === "recording" ? (
-                <>
-                  <DictationElapsedTime
-                    className="shrink text-base font-semibold text-foreground"
-                    seconds={voice.elapsedSeconds}
-                  />
-                  <CompactVoiceWaveform audioLevels={voice.audioLevels} />
-                </>
+                <View className="min-w-0 shrink items-center">
+                  <View className="flex-row items-center gap-2">
+                    <DictationElapsedTime
+                      className="shrink text-base font-semibold text-foreground"
+                      seconds={voice.elapsedSeconds}
+                    />
+                    <CompactVoiceWaveform audioLevels={voice.audioLevels} />
+                  </View>
+                  <DictationMicrophoneName name={microphoneName} />
+                </View>
               ) : (
                 <Text
                   className={isError ? "text-sm text-danger-foreground" : "text-sm font-medium"}

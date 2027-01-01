@@ -152,6 +152,7 @@ export const voiceInputAtom = Atom.make((get) => {
         url: status.url,
       });
     },
+    readsLiveInput: Platform.OS === "ios",
     selectInput: (inputs) => {
       const order = rememberMicrophones(recordingMicrophoneOrder, inputs);
       if (order !== recordingMicrophoneOrder) {
@@ -209,6 +210,7 @@ export const voiceInputAtom = Atom.make((get) => {
         ? { durationMillis: status.durationMillis, metering: status.metering }
         : null;
     },
+    readMicrophone: recorder.readInput,
     publishAudioLevels: (levels) => audioLevels.set(levels),
     keepAwake: () => keepScreenAwake(`voice-input:${++keepAwakeSequence}`),
   });

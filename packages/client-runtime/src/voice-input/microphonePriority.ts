@@ -31,6 +31,10 @@ const KIND_BY_PORT_TYPE: Readonly<Record<string, MicrophoneKind>> = {
 
 const DEVICE_KINDS: ReadonlySet<MicrophoneKind> = new Set(["wired", "bluetooth"]);
 
+export function microphoneInputKind(input: MicrophoneInput): MicrophoneKind | null {
+  return KIND_BY_PORT_TYPE[input.type] ?? null;
+}
+
 export function isMicrophoneKind(value: unknown): value is MicrophoneKind {
   return (IOS_DEFAULT as ReadonlyArray<unknown>).includes(value);
 }
