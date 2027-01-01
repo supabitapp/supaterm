@@ -571,6 +571,87 @@ async fn a_host_that_vanished_and_came_back_is_reached_before_its_old_connection
     drop(vanishing);
 }
 
+/// A network that can be cut off from a relay whose hosts stay up.
+async fn cuttable(relay: &RelayUrl) -> (RelayUrl, tokio::sync::watch::Sender<bool>) {
+    let port = relay.port().unwrap();
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let url = format!(
+        "https://localhost:{}",
+        listener.local_addr().unwrap().port()
+    );
+    let (up, state) = tokio::sync::watch::channel(true);
+    tokio::spawn(async move {
+        while let Ok((mut socket, _)) = listener.accept().await {
+            let mut up = state.clone();
+            if !*up.borrow() {
+                continue;
+            }
+            tokio::spawn(async move {
+                let mut relay = TcpStream::connect(("127.0.0.1", port)).await.unwrap();
+                tokio::select! {
+                    _ = tokio::io::copy_bidirectional(&mut socket, &mut relay) => {}
+                    _ = up.wait_for(|up| !*up) => {}
+                }
+            });
+        }
+    });
+    (url.parse().unwrap(), up)
+}
+
+const PLAIN_GET: &str = "GET /api/x HTTP/1.1\r\nHost: {host}\r\n\r\n";
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_dial_after_an_outage_gets_a_new_endpoint_and_open_connections_keep_theirs() {
+    let (_map, relay, _server) = iroh::test_utils::run_relay_server().await.unwrap();
+    let ingress = ingress().await;
+    let (_open_host, open_id) = host(&relay, [101; 32], &ingress).await;
+    let (_waiting, waiting_id) = host(&relay, [102; 32], &ingress).await;
+    let (network, up) = cuttable(&relay).await;
+    let (mut client, _) = client(&network).await;
+    let open = dial(&mut client, &[&network], &open_id).await;
+    let response = exchange(&open, PLAIN_GET).await;
+    assert!(response.starts_with("HTTP/1.1 200 OK\r\n"), "{response}");
+
+    up.send_replace(false);
+    // iroh waits 5 to 10 seconds between its tries by the end of this.
+    tokio::time::sleep(Duration::from_secs(10)).await;
+    up.send_replace(true);
+    client.send(json!({
+        "type": "dial.open",
+        "id": "waiting",
+        "endpointId": waiting_id,
+        "relayUrls": urls(&[&network]),
+    }));
+    let waiting = client.next("dial.ready").await["origin"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    for origin in [&waiting, &open] {
+        let response = exchange(origin, PLAIN_GET).await;
+        assert!(response.starts_with("HTTP/1.1 200 OK\r\n"), "{response}");
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_network_change_forgets_that_a_host_was_unreachable() {
+    let (_map, relay, _server) = iroh::test_utils::run_relay_server().await.unwrap();
+    let ingress = ingress().await;
+    let (_host, id) = host(&relay, [104; 32], &ingress).await;
+    let (network, up) = cuttable(&relay).await;
+    up.send_replace(false);
+    let (mut client, _) = client(&network).await;
+    let origin = dial(&mut client, &[&network], &id).await;
+    let response = exchange(&origin, PLAIN_GET).await;
+    assert!(response.starts_with("HTTP/1.1 502"), "{response}");
+
+    up.send_replace(true);
+    client.send(json!({ "type": "network.change" }));
+    client.send(json!({ "type": "dial.close", "id": "handled" }));
+    client.next("dial.closed").await;
+    let response = exchange(&origin, PLAIN_GET).await;
+    assert!(response.starts_with("HTTP/1.1 200 OK\r\n"), "{response}");
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn only_a_dial_by_id_asks_the_lookup_service_and_only_a_listed_relay_is_trusted() {
     let mut lookup = lookup().await;
@@ -883,7 +964,7 @@ async fn a_share_carries_guests_through_the_relay_and_refuses_every_other_protoc
         .addr(node::parse_endpoint_id(&id).unwrap(), &relays, &[])
         .await;
     let connection = guest
-        .endpoint
+        .endpoint()
         .connect(share.clone(), node::GUEST_ALPN)
         .await
         .unwrap();
@@ -897,11 +978,11 @@ async fn a_share_carries_guests_through_the_relay_and_refuses_every_other_protoc
         .unwrap();
     assert!(String::from_utf8(response).unwrap().ends_with("hi"));
     let preamble = ingress.preambles.recv().await.unwrap();
-    assert_eq!(preamble["endpointId"], guest.endpoint.id().to_string());
+    assert_eq!(preamble["endpointId"], guest.endpoint().id().to_string());
     assert_eq!(preamble["via"], "relay");
     assert!(connection.paths().iter().all(|path| path.is_relay()));
 
     for alpn in [node::TUNNEL_ALPN, node::PAIR_ALPN, node::PROBE_ALPN] {
-        assert!(guest.endpoint.connect(share.clone(), alpn).await.is_err());
+        assert!(guest.endpoint().connect(share.clone(), alpn).await.is_err());
     }
 }
