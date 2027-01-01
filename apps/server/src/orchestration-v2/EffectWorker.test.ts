@@ -1057,7 +1057,8 @@ it.effect("an endpoint whose usage check failed holds only the refused model to 
 it.effect("a hub refill releases a held model before the reset it reported", () =>
   Effect.gen(function* () {
     const instanceId = ProviderInstanceId.make("codex-hub");
-    const endpoint = "http://hub.test";
+    const origin = "http://hub.test";
+    const endpoint = origin + "/team-a/v1";
     const driver = ProviderDriverKind.make("codex");
     const provider: ServerProvider = {
       instanceId,
@@ -1073,7 +1074,7 @@ it.effect("a hub refill releases a held model before the reset it reported", () 
       skills: [],
     };
     const hubChanges = yield* PubSub.unbounded<ReadonlyArray<UsageLimitSourceSnapshot>>();
-    const hub = (usedPercent: number, resetsAt: DateTime.Utc, model = "gpt-a") =>
+    const hub = (usedPercent: number, resetsAt: DateTime.Utc, model = "gpt-a", route = "/team-a") =>
       Effect.gen(function* () {
         const checkedAt = DateTime.formatIso(yield* DateTime.now);
         yield* PubSub.publish(hubChanges, [
@@ -1081,7 +1082,8 @@ it.effect("a hub refill releases a held model before the reset it reported", () 
             id: UsageLimitSourceId.make("hub"),
             kind: "cliproxy",
             label: "hub",
-            origin: endpoint,
+            origin,
+            endpoint: origin + route,
             checkedAt,
             accounts: [
               {
@@ -1176,6 +1178,8 @@ it.effect("a hub refill releases a held model before the reset it reported", () 
           Effect.scoped,
           Effect.forkScoped,
         );
+      yield* hub(0, reset, "gpt-a", "/team-b");
+      assert.isUndefined(delegate.pollUnsafe());
       yield* hub(0, reset, "gpt-b");
       assert.isUndefined(delegate.pollUnsafe());
       const other = yield* launches

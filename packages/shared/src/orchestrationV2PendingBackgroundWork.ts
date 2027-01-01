@@ -548,7 +548,12 @@ const epochMillis = (value: DateTime.Utc | null | undefined) =>
 export function isSnoozed(
   thread: Pick<
     OrchestrationV2ThreadShell,
-    "snoozedUntil" | "snoozedAt" | "latestRunCompletedAt" | "status" | "pendingRuntimeRequest"
+    | "snoozedUntil"
+    | "snoozedAt"
+    | "latestRunCompletedAt"
+    | "status"
+    | "pendingRuntimeRequest"
+    | "pendingBackgroundTasks"
   >,
   nowMs: number,
 ): boolean {
@@ -560,6 +565,18 @@ export function isSnoozed(
     (thread.pendingRuntimeRequest.kind !== "user_input" ||
       snoozedAtMs === null ||
       DateTime.toEpochMillis(thread.pendingRuntimeRequest.createdAt) > snoozedAtMs)
+  ) {
+    return false;
+  }
+  // An unreadable or missing mark time must not hide a new request.
+  if (
+    thread.pendingBackgroundTasks?.some(
+      (task) =>
+        task.needsUserAction === true &&
+        (snoozedAtMs === null ||
+          task.needsUserActionAt === undefined ||
+          !(Date.parse(task.needsUserActionAt) <= snoozedAtMs)),
+    )
   ) {
     return false;
   }

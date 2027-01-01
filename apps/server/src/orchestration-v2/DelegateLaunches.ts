@@ -11,7 +11,11 @@ import {
   usageReports,
   workspaceUsage,
 } from "@supaterm/provider-core/server/usageLimits";
-import { exhaustedUsageWindow, windowLimitsModel } from "@supaterm/shared/usageLimits";
+import {
+  endpointHubs,
+  exhaustedUsageWindow,
+  windowLimitsModel,
+} from "@supaterm/shared/usageLimits";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
@@ -765,7 +769,7 @@ const make = Effect.gen(function* () {
               const driver = hold.source?.driver;
               if (!endpoint || !driver || typeof hold.model !== "string" || hold.confirmed)
                 continue;
-              const routed = sources.filter((source) => source.origin === endpoint);
+              const routed = endpointHubs(endpoint, sources);
               if (!UsageLimitSources.hubRouteOpen(routed, driver, hold.model, hold.at, now))
                 continue;
               account.modelResets.delete(id);

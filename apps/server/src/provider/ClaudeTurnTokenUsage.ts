@@ -81,7 +81,13 @@ export function claudeReportedContextWindow(
 }
 
 export function normalizeClaudeTurnTokenUsage(
-  result: { readonly subtype: SDKResultMessage["subtype"]; readonly usage?: unknown } | undefined,
+  result:
+    | {
+        readonly subtype: SDKResultMessage["subtype"];
+        readonly usage?: unknown;
+        readonly local_command?: unknown;
+      }
+    | undefined,
   hasSubagents: boolean,
   terminalStatus: RuntimeTurnState,
   earlierSegmentUsage: ReadonlyArray<unknown> = [],
@@ -115,15 +121,18 @@ export function normalizeClaudeTurnTokenUsage(
       (rawOutputTokens ?? 0) >
     0;
 
+  const localCommand = typeof result?.local_command === "string" && result.local_command.length > 0;
   if (!hasKnownUsage || (result?.subtype !== "success" && !hasPositiveUsage)) {
     return {
       usageStatus: "unavailable",
+      ...(localCommand ? { localCommand: true } : {}),
       usageScope: "main_agent",
       hasSubagents,
     };
   }
 
   const commonUsage = {
+    ...(localCommand ? { localCommand: true } : {}),
     usageScope: "main_agent",
     ...(cachedInputTokens !== undefined ? { cachedInputTokens } : {}),
     ...(cacheCreationTokens !== undefined ? { cacheCreationTokens } : {}),

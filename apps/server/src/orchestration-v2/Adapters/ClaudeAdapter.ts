@@ -3888,6 +3888,7 @@ const resolveClaudeForkUpToMessageId = Effect.fn("ClaudeAdapter.resolveForkUpToM
       input.message.creationSource === "provider" &&
       usage !== undefined &&
       !usage.hasSubagents &&
+      !usage.localCommand &&
       (usage.usageStatus === "unavailable" ||
         (usage.usageStatus === "complete" && usage.inputTokens === 0 && usage.outputTokens === 0))
     ) {
