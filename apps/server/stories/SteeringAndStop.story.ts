@@ -538,7 +538,7 @@ describe("Spec: Steering & Completion Races", () => {
       Story.when(Thread.queue(t1, "$review changes")),
       Story.when(Thread.queue(t1, "$review tests")),
       Story.when(Thread.promoteQueued(t1)),
-      Story.rejected("OrchestratorDispatchError", /This skill can't join/),
+      Story.rejected("OrchestratorDispatchError", /Skills can't join/),
       Story.when(Thread.promoteQueued(t1, 0, { restartForSkill: RunAttemptId.make("stale") })),
       Story.rejected("OrchestratorDispatchError", /turn or queue changed/),
       Story.when(Thread.promoteQueued(t1, 1, { restartForSkill: "current" })),
