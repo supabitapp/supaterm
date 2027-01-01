@@ -1435,7 +1435,6 @@
   "33bc2aeaf6694cf8": "Stack",
   "33be20f36a2d2d7d": "Supaterm-Threads auflisten",
   "33c02c55555d380f": "Dieser Installation fehlen Dateien, die zum Starten benötigt werden. Installiere sie erneut, um das Problem zu beheben.",
-  "33ceaf55cd028504": "Eine neue Version wurde heruntergeladen und wird automatisch installiert, wenn du die App das nächste Mal verlässt. Stattdessen jetzt installieren?",
   "33d20d9ca15c2e17": ["Keine Dateien entsprechen „", ["query"], "“"],
   "33daf35a0a576a16": "Anhanglimit erreicht",
   "33e408bae9e1a5dc": "als fertig markieren",
@@ -4515,6 +4514,8 @@
   "96dc28272eccf6df": "Geräte ansehen",
   "96e261ec462ae465": "Abgeschlossen",
   "96e3b0357ff09b65": ["Gib stattdessen ", ["command"], " ein."],
+  "2e94acf239f9443d": "OTA-Updates installiert",
+  "69cb80e41f69901b": "Neu starten",
   "96e7eff0afd7ffac": "Aktuellen Diff aktualisieren",
   "96e93f6b3214eaaf": "Quelle",
   "97041f24cb34b781": "Das Reset-Guthaben konnte nicht verwendet werden.",
@@ -7075,7 +7076,6 @@
     { "t": "Text", "i": 3, "c": " hat eine Diskussion gestartet" }
   ],
   "e8218ab1e3f848fe": ["vor ", ["count"], " Min."],
-  "e821adbeb7085e2f": "Später",
   "e829707b333ba513": [["item"], " anzeigen als"],
   "e855a298a345f695": "Warte darauf, dass der Server Installations- und Authentifizierungsdetails meldet.",
   "e85e3bb3fc18125d": "Weitere Limits",
@@ -7533,7 +7533,6 @@
       }
     ]
   ],
-  "f6b7dae49b652100": "Jetzt installieren",
   "f6c74e8a09b35ab9": "Änderungen",
   "f6cda4f7a8ff1ba6": "Testdateien ausblenden",
   "f6ee86dff72ea9ff": "Anbieter",

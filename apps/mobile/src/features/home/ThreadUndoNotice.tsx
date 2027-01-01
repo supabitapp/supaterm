@@ -14,6 +14,7 @@ import type { AppSymbolName } from "../../components/ui/AppSymbol";
 import { Button } from "../../components/ui/Button";
 import { Toast } from "../../components/ui/Toast";
 import { StoreUpdateToast } from "../app-store/StoreUpdateToast";
+import { AppUpdateToast } from "../updates/AppUpdateToast";
 import { HostPressurePill, type OpenThread } from "./HostPressurePill";
 import {
   dismissThreadUndoNotice,
@@ -37,7 +38,8 @@ const NOTICE_CONTENT = {
 } satisfies Record<Notice["action"], { message: string | Msg; icon: AppSymbolName }>;
 
 /**
- * The bottom notice slot: undo, machine load, Mac service access, then a store update.
+ * The bottom notice slot: undo, machine load, Mac service access, a downloaded app update,
+ * then a store update.
  * `onClearanceChange` reports how far above the bottom a list must end to stay clear of the
  * pill. The brief undo notice keeps what was reserved, so the list does not jump around it.
  */
@@ -107,7 +109,14 @@ function ServiceNotice(props: {
         preferences.value.dismissedMacServices ?? [],
       )
     : null;
-  if (!notice) return <StoreUpdateToast onCollapsedHeightChange={props.onCollapsedHeightChange} />;
+  if (!notice) {
+    return (
+      <AppUpdateToast
+        onCollapsedHeightChange={props.onCollapsedHeightChange}
+        fallback={<StoreUpdateToast onCollapsedHeightChange={props.onCollapsedHeightChange} />}
+      />
+    );
+  }
   const dismiss = () =>
     void savePreferences({
       transform: (current) => ({

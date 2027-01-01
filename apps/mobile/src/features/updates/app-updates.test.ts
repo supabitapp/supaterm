@@ -43,23 +43,17 @@ function makeUpdateClient(overrides: Partial<AppUpdateClient> = {}): AppUpdateCl
 function makeUpdateEnvironment(overrides: Partial<AppUpdateEnvironment> = {}): {
   readonly backgroundCallbacks: Array<() => void>;
   readonly environment: AppUpdateEnvironment;
-  readonly foregroundStayCallbacks: Array<() => void>;
 } {
   const backgroundCallbacks: Array<() => void> = [];
-  const foregroundStayCallbacks: Array<() => void> = [];
   return {
     backgroundCallbacks,
-    foregroundStayCallbacks,
     environment: {
-      confirmInstallNow: vi.fn(async () => true),
       flushPendingWrites: vi.fn(async () => {}),
       isSafeToRestartInBackground: vi.fn(async () => true),
       onNextBackground: vi.fn((apply: () => void, _includeCurrent: boolean) => {
         backgroundCallbacks.push(apply);
       }),
-      onForegroundStay: vi.fn((apply: () => void) => {
-        foregroundStayCallbacks.push(apply);
-      }),
+      setInstallOffered: vi.fn(),
       ...overrides,
     },
   };
@@ -120,8 +114,25 @@ describe("runAppUpdateCheck", () => {
     await runAppUpdateCheck({ client, deferral: createAppUpdateDeferral(), environment });
 
     expect(client.fetchUpdateAsync).toHaveBeenCalledOnce();
-    expect(environment.confirmInstallNow).not.toHaveBeenCalled();
+    expect(environment.setInstallOffered).not.toHaveBeenCalled();
     expect(client.reloadAsync).toHaveBeenCalledOnce();
+  });
+
+  it("offers a downloaded update and withdraws it when the restart fails", async () => {
+    const client = makeAvailableUpdateClient({
+      reloadAsync: vi.fn(async () => {
+        throw new Error("no restart");
+      }),
+    });
+    const { environment } = makeUpdateEnvironment();
+    const deferral = createAppUpdateDeferral();
+
+    await runAppUpdateCheck({ client, deferral, environment });
+    expect(environment.setInstallOffered).toHaveBeenLastCalledWith(true);
+    expect(client.reloadAsync).not.toHaveBeenCalled();
+
+    await runAppUpdateCheck({ applyMode: "immediate", client, deferral, environment });
+    expect(environment.setInstallOffered).toHaveBeenLastCalledWith(false);
   });
 
   it("coalesces overlapping launch and manual checks", async () => {

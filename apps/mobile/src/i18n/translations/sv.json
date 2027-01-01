@@ -1361,7 +1361,6 @@
   "33bc2aeaf6694cf8": "Stack",
   "33be20f36a2d2d7d": "Lista Supaterm-trådar",
   "33c02c55555d380f": "Den här installationen saknar filer som behövs för att starta. Installera om den för att åtgärda problemet.",
-  "33ceaf55cd028504": "En ny version har laddats ned och installeras automatiskt nästa gång du lämnar appen. Vill du installera den nu i stället?",
   "33d20d9ca15c2e17": ["Inga filer matchar ”", ["query"], "”"],
   "33daf35a0a576a16": "Gränsen för bilagor har nåtts",
   "33e408bae9e1a5dc": "markera som klar",
@@ -4322,6 +4321,8 @@
   "96dc28272eccf6df": "Visa enheter",
   "96e261ec462ae465": "Klar",
   "96e3b0357ff09b65": ["Skriv ", ["command"], " i stället."],
+  "2e94acf239f9443d": "OTA-uppdateringar installerade",
+  "69cb80e41f69901b": "Starta om",
   "96e7eff0afd7ffac": "Uppdatera aktuell diff",
   "96e93f6b3214eaaf": "Källa",
   "97041f24cb34b781": "Kunde inte använda återställningskrediten.",
@@ -6783,7 +6784,6 @@
     { "t": "Text", "i": 3, "c": " startade en diskussion" }
   ],
   "e8218ab1e3f848fe": [["count"], " min sedan"],
-  "e821adbeb7085e2f": "Senare",
   "e829707b333ba513": ["Visa ", ["item"], " som"],
   "e855a298a345f695": "Väntar på att servern rapporterar detaljer om installation och autentisering.",
   "e85e3bb3fc18125d": "Övriga gränser",
@@ -7175,7 +7175,6 @@
       }
     ]
   ],
-  "f6b7dae49b652100": "Installera nu",
   "f6c74e8a09b35ab9": "Ändringar",
   "f6cda4f7a8ff1ba6": "Dölj testfiler",
   "f6ee86dff72ea9ff": "Leverantör",

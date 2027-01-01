@@ -54,7 +54,7 @@ Turn on **Automatically update provider CLIs** (**Automatic updates** on mobile)
 
 - Open **Settings → Environments** to see which connected environments are behind. Choose **Update all** to update them together, or open one to update only that one.
 - In **Settings → Providers**, choose the environments to update and tap **Update all**. This skips environments you can only view and installations Supaterm can't update itself. The option is hidden while a project is selected. Open an individual provider to install a recommended version or copy the update command.
-- Update the mobile app through the App Store or Google Play. Background updates apply the next time you leave the app and keep drafts and queued messages.
+- Update the mobile app through the App Store or Google Play. Background updates apply the next time you leave the app and keep drafts and queued messages. To apply one sooner, tap **Restart** when the thread list offers it.
 - When a newer store release has been out for about half a day and your device has not installed it, the thread list offers it. Tap **Update** to open the store, or swipe left or right to hide that release. You can still update from **Settings → About**.
 
 ## Troubleshooting

@@ -1396,7 +1396,6 @@
   "33bc2aeaf6694cf8": "Pilha",
   "33be20f36a2d2d7d": "Listar threads do Supaterm",
   "33c02c55555d380f": "Faltam arquivos necessários para iniciar esta instalação. Reinstale-a para corrigir o problema.",
-  "33ceaf55cd028504": "Uma nova versão foi baixada e será instalada automaticamente na próxima vez que você sair do app. Instalar agora?",
   "33d20d9ca15c2e17": ["Nenhum arquivo corresponde a “", ["query"], "”"],
   "33daf35a0a576a16": "Limite de anexos atingido",
   "33e408bae9e1a5dc": "marcar como concluído",
@@ -4414,6 +4413,8 @@
   "96dc28272eccf6df": "Ver dispositivos",
   "96e261ec462ae465": "Concluída",
   "96e3b0357ff09b65": ["Digite ", ["command"], "."],
+  "2e94acf239f9443d": "Atualizações OTA instaladas",
+  "69cb80e41f69901b": "Reiniciar",
   "96e7eff0afd7ffac": "Atualizar o diff atual",
   "96e93f6b3214eaaf": "Origem",
   "97041f24cb34b781": "Não foi possível usar o crédito de redefinição.",
@@ -6926,7 +6927,6 @@
     { "t": "Text", "i": 3, "c": " iniciou uma discussão" }
   ],
   "e8218ab1e3f848fe": ["há ", ["count"], "min"],
-  "e821adbeb7085e2f": "Depois",
   "e829707b333ba513": ["Mostrar ", ["item"], " como"],
   "e855a298a345f695": "Aguardando o servidor informar os detalhes de instalação e autenticação.",
   "e85e3bb3fc18125d": "Outros limites",
@@ -7353,7 +7353,6 @@
       }
     ]
   ],
-  "f6b7dae49b652100": "Instalar agora",
   "f6c74e8a09b35ab9": "Alterações",
   "f6cda4f7a8ff1ba6": "Ocultar arquivos de teste",
   "f6ee86dff72ea9ff": "Provedor",

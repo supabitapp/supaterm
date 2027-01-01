@@ -1438,7 +1438,6 @@
   "33bc2aeaf6694cf8": "Pile",
   "33be20f36a2d2d7d": "Lister les fils Supaterm",
   "33c02c55555d380f": "Il manque à cette installation des fichiers nécessaires à son démarrage. Réinstallez-la pour résoudre le problème.",
-  "33ceaf55cd028504": "Une nouvelle version a été téléchargée et s’installera automatiquement la prochaine fois que vous quitterez l’app. L’installer maintenant ?",
   "33d20d9ca15c2e17": ["Aucun fichier ne correspond à « ", ["query"], " »"],
   "33daf35a0a576a16": "Limite de pièces jointes atteinte",
   "33e408bae9e1a5dc": "marquer comme terminé",
@@ -4456,6 +4455,8 @@
   "96dc28272eccf6df": "Voir les appareils",
   "96e261ec462ae465": "Terminée",
   "96e3b0357ff09b65": ["Tapez plutôt ", ["command"], "."],
+  "2e94acf239f9443d": "Mises à jour OTA installées",
+  "69cb80e41f69901b": "Redémarrer",
   "96e7eff0afd7ffac": "Actualiser le diff actuel",
   "96e93f6b3214eaaf": "Source",
   "97041f24cb34b781": "Impossible d’utiliser le crédit de réinitialisation.",
@@ -6983,7 +6984,6 @@
     { "t": "Text", "i": 3, "c": " a lancé une discussion" }
   ],
   "e8218ab1e3f848fe": ["il y a ", ["count"], " min"],
-  "e821adbeb7085e2f": "Plus tard",
   "e829707b333ba513": ["Afficher ", ["item"], " comme"],
   "e855a298a345f695": "En attente des détails d’installation et d’authentification du serveur.",
   "e85e3bb3fc18125d": "Autres limites",
@@ -7406,7 +7406,6 @@
       }
     ]
   ],
-  "f6b7dae49b652100": "Installer maintenant",
   "f6c74e8a09b35ab9": "Modifications",
   "f6cda4f7a8ff1ba6": "Masquer les fichiers de test",
   "f6ee86dff72ea9ff": "Fournisseur",

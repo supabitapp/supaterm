@@ -1,5 +1,6 @@
 import { errorDisplayMessage } from "@supaterm/client-runtime/errors";
 import { logDiagnostic } from "../../lib/diagnosticLog";
+import * as Atom from "effect/reactivity/Atom";
 import * as Updates from "expo-updates";
 // Metro namespace imports evaluate unrelated React Native getters, including unavailable native modules.
 import { AppState } from "react-native";
@@ -12,6 +13,8 @@ import {
   squashAtomCommandFailure,
 } from "@supaterm/client-runtime/state/runtime";
 import { msg, type M, getMessages } from "gt-react-native";
+
+import { appAtomRegistry } from "../../state/atom-registry";
 
 export type AppUpdateCheckState =
   | "idle"
@@ -35,13 +38,12 @@ export interface AppUpdateClient {
 }
 
 export interface AppUpdateEnvironment {
-  readonly confirmInstallNow: () => Promise<boolean>;
   readonly flushPendingWrites: () => Promise<void>;
   /** Re-check background state after flushing; exclude app-initiated handoffs such as image pickers. */
   readonly isSafeToRestartInBackground: () => Promise<boolean>;
   /** includeCurrent covers module-load backgrounding; omit after failure to prevent tight same-session retries. */
   readonly onNextBackground: (apply: () => void, includeCurrent: boolean) => void;
-  readonly onForegroundStay: (apply: () => void) => void;
+  readonly setInstallOffered: (offered: boolean) => void;
 }
 
 export interface AppUpdateDeferral {
@@ -54,6 +56,15 @@ export function createAppUpdateDeferral(): AppUpdateDeferral {
 }
 
 const appUpdateDeferral = createAppUpdateDeferral();
+
+export const appUpdateOfferedAtom = Atom.make(false).pipe(
+  Atom.keepAlive,
+  Atom.withLabel("mobile:app-update-offered"),
+);
+
+export function setAppUpdateOffered(offered: boolean): void {
+  appAtomRegistry.set(appUpdateOfferedAtom, offered);
+}
 
 interface AppUpdateCheckOptions {
   readonly applyMode?: "background" | "immediate";
@@ -321,6 +332,7 @@ async function installPendingAppUpdate(
   const outcome = await installAppUpdate(client, environment, deferral, options, true);
   if (outcome === "restart-failed") {
     deferral.pendingInstall = false;
+    environment.setInstallOffered(false);
   }
 }
 
@@ -332,22 +344,7 @@ function armDeferredAppUpdateInstall(
   if (deferral.pendingInstall) return;
   deferral.pendingInstall = true;
   scheduleDeferredAppUpdateInstall(client, environment, deferral, true);
-  environment.onForegroundStay(() => {
-    void promptDeferredAppUpdateInstall(client, environment, deferral);
-  });
-}
-
-async function promptDeferredAppUpdateInstall(
-  client: AppUpdateClient,
-  environment: AppUpdateEnvironment,
-  deferral: AppUpdateDeferral,
-): Promise<void> {
-  if (!deferral.pendingInstall || deferral.installInProgress) return;
-  const installNow = await settlePromise(() => environment.confirmInstallNow());
-  if (installNow._tag !== "Success" || !installNow.value) return;
-  // Backgrounding may already have started deferred restart while the alert was open; ignore stale acceptance.
-  if (!deferral.pendingInstall || deferral.installInProgress) return;
-  await installPendingAppUpdate(client, environment, deferral, {});
+  environment.setInstallOffered(true);
 }
 
 function scheduleDeferredAppUpdateInstall(
@@ -390,27 +387,8 @@ async function applyDeferredAppUpdateInstall(
     );
     deferral.installInProgress = false;
     deferral.pendingInstall = false;
+    environment.setInstallOffered(false);
   }
-}
-
-async function defaultConfirmInstallNow(): Promise<boolean> {
-  const m = await getMessages();
-  const Dialog = await import("../../components/ui/Dialog");
-  return new Promise<boolean>((resolve) => {
-    Dialog.alert(
-      m(msg("Update ready")),
-      m(
-        msg(
-          "A new version has been downloaded and installs automatically the next time you leave the app. Install it now instead?",
-        ),
-      ),
-      [
-        { onPress: () => resolve(false), style: "cancel", text: m(msg("Later")) },
-        { onPress: () => resolve(true), text: m(msg("Install Now")) },
-      ],
-      { cancelable: true, onDismiss: () => resolve(false) },
-    );
-  });
 }
 
 async function defaultFlushPendingWrites(): Promise<void> {
@@ -442,35 +420,11 @@ function defaultOnNextBackground(apply: () => void, includeCurrent: boolean): vo
   }
 }
 
-const DEFERRED_INSTALL_PROMPT_AFTER_MS = 30 * 60 * 1000;
-
-/** iOS inactive blips, including the app switcher, leave this timer running. */
-function defaultOnForegroundStay(apply: () => void): void {
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const arm = () => {
-    timer ??= setTimeout(() => {
-      subscription.remove();
-      apply();
-    }, DEFERRED_INSTALL_PROMPT_AFTER_MS);
-  };
-  const disarm = () => {
-    if (timer === undefined) return;
-    clearTimeout(timer);
-    timer = undefined;
-  };
-  const subscription = AppState.addEventListener("change", (state) => {
-    if (state === "active") arm();
-    else if (state === "background") disarm();
-  });
-  if (AppState.currentState === "active") arm();
-}
-
 const defaultAppUpdateEnvironment: AppUpdateEnvironment = {
-  confirmInstallNow: defaultConfirmInstallNow,
   flushPendingWrites: defaultFlushPendingWrites,
   isSafeToRestartInBackground: defaultIsSafeToRestartInBackground,
   onNextBackground: defaultOnNextBackground,
-  onForegroundStay: defaultOnForegroundStay,
+  setInstallOffered: setAppUpdateOffered,
 };
 
 function reportUpdateFailure(
