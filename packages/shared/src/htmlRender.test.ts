@@ -17,17 +17,6 @@ import { htmlRenderFromToolItem } from "./toolOutput.ts";
 const reference = { attachmentId: "thread-abc-123.html", title: "Chart", height: 420 };
 
 describe("htmlRenderFrameHeight", () => {
-  const responsive = {
-    attachmentId: "a",
-    title: "Report",
-    height: 600,
-    heights: [
-      [728, 350],
-      [1000, 700],
-      [1144, 250],
-    ],
-  } as const;
-
   it("preserves tall measurements through tool output while keeping scrolling frames capped", () => {
     const render = htmlRenderFromToolItem({
       toolName: "html_render",
@@ -50,10 +39,19 @@ describe("htmlRenderFrameHeight", () => {
     expect(htmlRenderFrameHeight(render, 488)).toBe(2000);
   });
 
-  it("uses the last measured height at and above the widest sampled width", () => {
-    expect(
-      [1143, 1144, 1145, 1300].map((width) => htmlRenderFrameHeight(responsive, width)),
-    ).toEqual([700, 250, 250, 250]);
+  it("caps a scrolling frame at the page's real height", () => {
+    const render = {
+      attachmentId: "a",
+      title: "Report",
+      height: 886,
+      heights: [
+        [520, 1263],
+        [640, 886],
+        [728, 868],
+      ],
+    } as const;
+    expect(htmlRenderFrameHeight(render, 558, 2326)).toBe(2000);
+    expect(htmlRenderFrameHeight({ ...render, height: 600 }, 558, 881.5)).toBe(600);
   });
 });
 

@@ -383,7 +383,6 @@ import {
 } from "./thread-feed-item-size";
 import { ThreadFeedLoading } from "./thread-feed-loading";
 import { useThreadFeedLoading } from "./use-thread-feed-loading";
-import { htmlRenderFrameHeight } from "@supaterm/shared/htmlRender";
 import { htmlRenderRowHeight, ThreadHtmlRender } from "./HtmlRenderWebView";
 import { ThreadMcpApp } from "./McpAppWebView";
 
@@ -2448,7 +2447,7 @@ function renderFeedEntry(
     readonly workRowSizing: ReturnType<typeof deriveThreadWorkLogSizing>;
     readonly workGroupScrollPositions: Map<string, ThreadWorkGroupScrollPosition>;
     readonly expandedWorkRowHeights: Map<string, number>;
-    readonly onWorkGroupResize: (key: string, height: number) => void;
+    readonly onFixedRowResize: (key: string, height: number) => void;
     readonly inProgressTurnId: RunId | null;
     readonly runlessWorkActive: boolean;
     readonly compactionIdleAgesByEntryId: ReadonlyMap<string, string>;
@@ -2597,6 +2596,12 @@ function renderFeedEntry(
         annotationDraftKey={props.annotationDraftKey}
         frameWidth={props.contentWidth}
         iconColor={iconSubtleColor}
+        onResize={(height) => props.onFixedRowResize(entry.id, height)}
+        holdPosition={() => {
+          const list = props.listRef.current;
+          list?.cancelScroll();
+          list?.anchorVisibleContent({ key: entry.id });
+        }}
       />
     );
   }
@@ -3311,7 +3316,7 @@ function renderFeedEntry(
   }
   return (
     <ThreadWorkLog
-      onGroupResize={props.onWorkGroupResize}
+      onGroupResize={props.onFixedRowResize}
       activities={entry.activities}
       continuesWorkLog={entry.continuesWorkLog}
       detailRef={props.detailRef}
@@ -5338,7 +5343,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
         : resolveThreadFeedFixedItemSize("run-fold");
     }
     if (entry.type === "html-render") {
-      return htmlRenderRowHeight(htmlRenderFrameHeight(entry.render, contentWidth));
+      return htmlRenderRowHeight(props.environmentId, entry.render, contentWidth);
     }
     if (workRowSizing.fixedRowHeight === undefined) {
       return undefined;
@@ -5500,7 +5505,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
           ) : null}
           {renderFeedEntry(info, {
             listRef,
-            onWorkGroupResize: (key, height) => {
+            onFixedRowResize: (key, height) => {
               if (gapSeamsByRow.has(key) || info.index === setupAnchorIndex) return;
               listRef.current?.setItemSize(key, { width: 0, height });
             },

@@ -5,21 +5,30 @@ import {
   htmlRenderCiteTop,
   htmlRenderCitation,
 } from "@supaterm/client-runtime/html-render-citation";
+import { createHtmlRenderHeights } from "@supaterm/client-runtime/html-render-heights";
 import { AppActivityIndicator } from "../../components/ui/AppActivityIndicator";
 import { useNavigation } from "@react-navigation/native";
 import type { EnvironmentId, ThreadId, TurnItemId } from "@supaterm/contracts/baseSchemas";
 import {
   HTML_RENDER_NATIVE_OPEN_IMAGE_SCRIPT,
+  HTML_RENDER_NATIVE_REPORT_SIZE_SCRIPT,
+  readHtmlRenderContentSize,
   readHtmlRenderSelectionEvent,
   htmlRenderFileName,
-  htmlRenderFrameHeight,
   htmlRenderThemeFragment,
   htmlRenderThemeMessage,
   readHtmlRenderImageRequest,
   type HtmlRenderReference,
   type HtmlRenderTheme,
 } from "@supaterm/shared/htmlRender";
-import { useEffect, useRef, useState } from "react";
+import {
+  useEffect,
+  useEffectEvent,
+  useLayoutEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import {
   Dimensions,
   Platform,
@@ -49,8 +58,16 @@ const ROW_BOTTOM_MARGIN = 8;
 const ACTION_ROW_HEIGHT = 32;
 const FULL_SCREEN_GUTTER = 16;
 
-export function htmlRenderRowHeight(frameHeight: number) {
-  return ACTION_ROW_HEIGHT + frameHeight + ROW_BOTTOM_MARGIN;
+const htmlRenderHeights = createHtmlRenderHeights();
+
+const rowHeight = (frameHeight: number) => ACTION_ROW_HEIGHT + frameHeight + ROW_BOTTOM_MARGIN;
+
+export function htmlRenderRowHeight(
+  environmentId: EnvironmentId,
+  render: HtmlRenderReference,
+  frameWidth: number,
+) {
+  return rowHeight(htmlRenderHeights.frameHeight(environmentId, render, frameWidth));
 }
 
 export function useHtmlRenderTheme() {
@@ -125,6 +142,9 @@ export function HtmlRenderWebView(props: {
   readonly annotation?: HtmlRenderAnnotation | undefined;
   readonly onLoad?: () => void;
   readonly onLoadError?: () => void;
+  /** Starts following the height of one load of the page. */
+  readonly followSize?: () => ReturnType<typeof htmlRenderHeights.follow>;
+  readonly onReaderResize?: () => void;
 }) {
   const gt = useGT();
   const locale = useFormattingLocale();
@@ -137,6 +157,7 @@ export function HtmlRenderWebView(props: {
   const openLink = useOpenPullRequest();
   const [initialTheme] = useState(theme);
   const [generation, setGeneration] = useState(0);
+  const [reportSize, setReportSize] = useState(() => props.followSize?.());
   const [loaded, setLoaded] = useState(false);
   const [overflow, setOverflow] = useState(NO_OVERFLOW);
   const [preview, setPreview] = useState<FilePreviewSource | null>(null);
@@ -160,6 +181,7 @@ export function HtmlRenderWebView(props: {
     shownTheme.current = null;
     setLoaded(false);
     setOverflow(NO_OVERFLOW);
+    setReportSize(() => props.followSize?.());
     setGeneration((value) => value + 1);
   };
   const cutLoad = useCutWebViewLoad(() => props.onLoadError?.());
@@ -236,13 +258,24 @@ export function HtmlRenderWebView(props: {
             }
           : {})}
         injectedJavaScript={
-          (props.nested ? OVERFLOW_SCRIPT : "") + HTML_RENDER_NATIVE_OPEN_IMAGE_SCRIPT
+          (props.nested ? OVERFLOW_SCRIPT + HTML_RENDER_NATIVE_REPORT_SIZE_SCRIPT : "") +
+          HTML_RENDER_NATIVE_OPEN_IMAGE_SCRIPT
         }
         onMessage={(event: WebViewMessageEvent) => {
           const message = parseMessage(event.nativeEvent.data);
           const image = imagePreviewSource(message);
           if (image !== null) {
             setPreview(image);
+            return;
+          }
+          const size = readHtmlRenderContentSize(message);
+          if (size?.width !== undefined) {
+            const view = webView.current;
+            const resized = reportSize?.(
+              { ...size, width: size.width },
+              () => webView.current === view,
+            );
+            if (resized && size.byReader) props.onReaderResize?.();
             return;
           }
           const report = readHtmlRenderSelectionEvent(message);
@@ -324,6 +357,10 @@ export function ThreadHtmlRender(props: {
   readonly annotationDraftKey: string | undefined;
   readonly frameWidth: number;
   readonly iconColor: ColorValue;
+  /** The page's height changed while the row kept its width. */
+  readonly onResize: (rowHeight: number) => void;
+  /** Keeps the row in place while the reader opens or closes part of the page. */
+  readonly holdPosition: () => void;
 }) {
   const gt = useGT();
   const navigation = useNavigation();
@@ -337,7 +374,20 @@ export function ThreadHtmlRender(props: {
           draftKey: props.annotationDraftKey,
         };
   const { attachmentId, title } = props.render;
-  const height = htmlRenderFrameHeight(props.render, props.frameWidth);
+  const { environmentId, render, frameWidth } = props;
+  const height = useSyncExternalStore(htmlRenderHeights.subscribe, () =>
+    htmlRenderHeights.frameHeight(environmentId, render, frameWidth),
+  );
+  const reportResize = useEffectEvent((frameHeight: number) =>
+    props.onResize(rowHeight(frameHeight)),
+  );
+  const sizedWidth = useRef(frameWidth);
+  // The feed re-sizes every row itself on a width change, and reads the old sizes first.
+  // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- tells the list about a fixed size that changed without new row data
+  useLayoutEffect(() => {
+    if (sizedWidth.current === frameWidth) reportResize(height);
+    sizedWidth.current = frameWidth;
+  }, [height, frameWidth]);
   const fileName = htmlRenderFileName(title);
   const resource = {
     _tag: "attachment" as const,
@@ -418,6 +468,8 @@ export function ThreadHtmlRender(props: {
             nested
             annotation={annotation}
             onLoadError={handleLoadError}
+            followSize={() => htmlRenderHeights.follow(environmentId, render)}
+            onReaderResize={props.holdPosition}
           />
         ) : failed || asset._tag === "Failure" ? (
           <>

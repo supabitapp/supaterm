@@ -11,6 +11,7 @@
     "./workflows": "./src/workflows.ts",
     "./thread-message-jump": "./src/threadMessageJump.ts",
     "./html-render-citation": "./src/htmlRenderCitation.ts",
+    "./html-render-heights": "./src/htmlRenderHeights.ts",
     "./scoped-switch": "./src/scopedSwitch.ts",
     "./machine-symbols": "./src/machineSymbols.ts",
     "./scoped-choice": "./src/scopedChoice.ts",
