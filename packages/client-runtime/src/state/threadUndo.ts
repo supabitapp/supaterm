@@ -8,7 +8,7 @@ const currentActions = new Map<string, symbol>();
 const listeners = new Set<() => void>();
 let actionSequence = 0;
 
-/** Monotonic token captured when an undoable action starts so slower batches cannot replace newer notices. */
+/** Monotonic token captured when an undoable action starts, so notices stay in that order when a slower batch finishes late. */
 export function nextSequence(): number {
   actionSequence += 1;
   return actionSequence;

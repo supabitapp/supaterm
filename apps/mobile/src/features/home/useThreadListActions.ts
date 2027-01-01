@@ -433,6 +433,7 @@ export function useThreadListActions(): {
   ) =>
     showThreadUndoNotice({
       action,
+      title: thread.title,
       sequence,
       claim,
       undo: async () => {
@@ -474,6 +475,7 @@ export function useThreadListActions(): {
     };
     showThreadUndoNotice({
       action,
+      title: currentEntries.map((entry) => entry.thread.title).join(", "),
       count: currentEntries.length,
       sequence,
       claim,
@@ -754,6 +756,8 @@ export function useThreadListActions(): {
     selectionHaptic();
     const sequence = ThreadUndo.nextSequence();
     const plan = ThreadUndo.planThreadUndo("unpin", undoSnapshot(thread));
+    // Undoing the unpin restores the snooze, so an older Snoozed undo must not also apply.
+    ThreadUndo.invalidate("snooze", scopedThreadKey(thread.environmentId, thread.id));
     const claim = ThreadUndo.begin("pin", scopedThreadKey(thread.environmentId, thread.id));
     const result = await withThreadDismissal(
       scopedThreadKey(thread.environmentId, thread.id),
@@ -1436,6 +1440,7 @@ export function useThreadListActions(): {
       eligible.map(async (thread) => {
         const key = scopedThreadKey(thread.environmentId, thread.id);
         const plan = ThreadUndo.planThreadUndo("unpin", undoSnapshot(thread));
+        ThreadUndo.invalidate("snooze", key);
         const claim = ThreadUndo.begin("pin", key);
         const result = await unpinMutation({
           environmentId: thread.environmentId,

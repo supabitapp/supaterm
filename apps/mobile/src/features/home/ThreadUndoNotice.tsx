@@ -7,9 +7,9 @@ import { tryOpenExternalUrl } from "../../lib/openExternalUrl";
 import { mobilePreferencesAtom, saveMobilePreferences } from "../../state/preferences";
 import { environmentPresentations } from "../../state/presentation";
 import { useAtomCommand } from "../../state/use-atom-command";
-import { SwipeableNotice, useNoticeBottom } from "./SwipeableNotice";
+import { SwipeableNotice, useNoticeBottom, type NoticeStackPlace } from "./SwipeableNotice";
 import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from "react";
-import { View } from "react-native";
+import { Pressable, View } from "react-native";
 import type { AppSymbolName } from "../../components/ui/AppSymbol";
 import { Button } from "../../components/ui/Button";
 import { Toast } from "../../components/ui/Toast";
@@ -18,12 +18,14 @@ import { AppUpdateToast } from "../updates/AppUpdateToast";
 import { HostPressurePill, type OpenThread } from "./HostPressurePill";
 import {
   dismissThreadUndoNotice,
-  readThreadUndoNotice,
-  useThreadUndoNotice,
+  extendThreadUndoNotices,
+  useThreadUndoNotices,
 } from "./thread-undo-notice";
 import { msg, part, plural, useGT, useMessages, type Msg } from "gt-react-native";
 
-type Notice = NonNullable<ReturnType<typeof useThreadUndoNotice>>;
+type Notice = ReturnType<typeof useThreadUndoNotices>[number];
+
+const NOTICE_GAP = 8;
 
 const NOTICE_CONTENT = {
   Done: { message: msg("Marked as Done"), icon: "checkmark.circle" },
@@ -38,32 +40,31 @@ const NOTICE_CONTENT = {
 } satisfies Record<Notice["action"], { message: string | Msg; icon: AppSymbolName }>;
 
 /**
- * The bottom notice slot: undo, machine load, Mac service access, a downloaded app update,
- * then a store update.
+ * The bottom notice slot: machine load, Mac service access, a downloaded app update, then a store
+ * update, with brief undo notices stacked above it.
  * `onClearanceChange` reports how far above the bottom a list must end to stay clear of the
- * pill. The brief undo notice keeps what was reserved, so the list does not jump around it.
+ * pill. Undo notices reserve nothing, so the list does not jump around them.
  */
 export function ThreadUndoNotice(props: {
   readonly visible: boolean;
   readonly onOpenThread: OpenThread;
   readonly onClearanceChange: (clearance: number) => void;
-  /** Shown in place of the load pill and undo toast while selecting threads. */
+  /** Shown in place of the load pill and undo toasts while selecting threads. */
   readonly selectionBar?: ReactNode;
 }) {
-  const notice = useThreadUndoNotice();
   const bottom = useNoticeBottom();
   const pillHeight = useRef<number | null>(null);
+  const [undoLift, setUndoLift] = useState(0);
   const hasSelectionBar = props.selectionBar !== undefined && props.selectionBar !== null;
   const reportClearance = (slotBottom: number) =>
-    props.onClearanceChange(pillHeight.current === null ? 0 : slotBottom + pillHeight.current + 8);
+    props.onClearanceChange(
+      pillHeight.current === null ? 0 : slotBottom + pillHeight.current + NOTICE_GAP,
+    );
   const slotMoved = useEffectEvent(reportClearance);
   // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- the slot moves with the keyboard and bars without the pill relaying out, and leaving selection hands the slot back to the pill, so the list's clearance follows it here
   useEffect(() => {
     if (!hasSelectionBar) slotMoved(bottom);
   }, [bottom, hasSelectionBar]);
-  // Replacing a notice must also cancel the native gesture tracking the old one.
-  const [instance, setInstance] = useState({ notice, key: 0 });
-  if (instance.notice !== notice) setInstance({ notice, key: instance.key + 1 });
   if (!props.visible) return null;
   if (hasSelectionBar) {
     return (
@@ -73,27 +74,59 @@ export function ThreadUndoNotice(props: {
         pointerEvents="box-none"
         onLayout={(event) => {
           const { height } = event.nativeEvent.layout;
-          props.onClearanceChange(height > 0 ? bottom + height + 8 : 0);
+          props.onClearanceChange(height > 0 ? bottom + height + NOTICE_GAP : 0);
         }}
       >
         {props.selectionBar}
       </View>
     );
   }
-  if (notice === null) {
-    const reportPillHeight = (height: number | null) => {
-      pillHeight.current = height;
-      reportClearance(bottom);
-    };
-    return (
+  const reportPillHeight = (height: number | null) => {
+    pillHeight.current = height;
+    setUndoLift(height === null ? 0 : height + NOTICE_GAP);
+    reportClearance(bottom);
+  };
+  return (
+    <>
       <HostPressurePill
         onOpenThread={props.onOpenThread}
         onCollapsedHeightChange={reportPillHeight}
+        onHeightChange={(height) => setUndoLift(height + NOTICE_GAP)}
         fallback={<ServiceNotice onCollapsedHeightChange={reportPillHeight} />}
       />
+      <UndoNoticeStack lift={undoLift} />
+    </>
+  );
+}
+
+/** Undo notices, newest in front. Tapping the stack spreads it out to choose an older one. */
+function UndoNoticeStack(props: { readonly lift: number }) {
+  const notices = useThreadUndoNotices();
+  const [spread, setSpread] = useState(false);
+  const [height, setHeight] = useState(0);
+  const stacked = notices.length > 1;
+  if (spread && !stacked) setSpread(false);
+  if (height > 0 && notices.length === 0) setHeight(0);
+  const toggle = () => {
+    if (!spread) extendThreadUndoNotices();
+    setSpread(!spread);
+  };
+  return notices.map((notice, index) => {
+    const behind = notices.length - 1 - index;
+    return (
+      <SwipeableUndoNotice
+        key={notice.sequence}
+        notice={notice}
+        stack={{
+          lift: props.lift + behind * (spread ? height + NOTICE_GAP : NOTICE_GAP),
+          depth: spread ? 0 : behind,
+          spread,
+          onToggle: stacked ? toggle : undefined,
+        }}
+        onHeightChange={(next) => setHeight((tallest) => Math.max(tallest, next))}
+      />
     );
-  }
-  return <SwipeableUndoNotice key={instance.key} notice={notice} />;
+  });
 }
 
 function ServiceNotice(props: {
@@ -129,7 +162,6 @@ function ServiceNotice(props: {
     <SwipeableNotice
       key={notice.environmentId}
       label={`${title}. ${description}`}
-      wide
       onDismiss={dismiss}
     >
       <Toast
@@ -153,7 +185,11 @@ function ServiceNotice(props: {
   );
 }
 
-function SwipeableUndoNotice(props: { readonly notice: Notice }) {
+function SwipeableUndoNotice(props: {
+  readonly notice: Notice;
+  readonly stack: NoticeStackPlace;
+  readonly onHeightChange: (height: number) => void;
+}) {
   const gt = useGT();
   const m = useMessages();
   const { notice } = props;
@@ -185,18 +221,23 @@ function SwipeableUndoNotice(props: { readonly notice: Notice }) {
                 other: part`Unpinned ${{ count }} threads`,
               },
             )}`;
-  const dismiss = () => {
-    // A newer action can replace the notice while the swipe is animating out.
-    if (readThreadUndoNotice() === notice) dismissThreadUndoNotice();
-  };
   return (
-    <SwipeableNotice label={message} onDismiss={dismiss}>
-      <Toast
-        variant="capsule"
-        message={message}
-        icon={content.icon}
-        action={<Button label={gt`Undo`} onPress={() => void notice.undo()} />}
-      />
+    <SwipeableNotice
+      label={`${message}. ${notice.title}`}
+      stack={props.stack}
+      onDismiss={() => dismissThreadUndoNotice(notice)}
+    >
+      <Pressable accessible={false} disabled={!props.stack.onToggle} onPress={props.stack.onToggle}>
+        <Toast
+          variant="capsule"
+          message={message}
+          description={notice.title}
+          recessed={props.stack.depth > 0}
+          onCollapsedHeightChange={props.onHeightChange}
+          icon={content.icon}
+          action={<Button label={gt`Undo`} onPress={() => void notice.undo()} />}
+        />
+      </Pressable>
     </SwipeableNotice>
   );
 }

@@ -63,6 +63,8 @@ const CollapseWarning = createContext<() => void>(() => {});
 export function HostPressurePill(props: {
   readonly onOpenThread: OpenThread;
   readonly onCollapsedHeightChange: (height: number | null) => void;
+  /** Includes the open details, so undo notices stay above them. */
+  readonly onHeightChange: (height: number) => void;
   /** Shown while no machine is strained. It reports a null height when it shows nothing. */
   readonly fallback: ReactNode;
 }) {
@@ -135,7 +137,7 @@ export function HostPressurePill(props: {
   return (
     <SwipeableNotice
       label={description ? `${title} · ${description}` : title}
-      wide
+      onHeightChange={props.onHeightChange}
       onDismiss={() => hide(canHideUntilClear ? "untilClear" : "hour")}
       key={strained.map((entry) => `${entry.environmentId}:${entry.kinds.join()}`).join(" ")}
     >

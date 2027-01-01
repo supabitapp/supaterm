@@ -1,6 +1,7 @@
 import { Platform, StyleSheet, View } from "react-native";
 import { GestureDetector, usePanGesture } from "react-native-gesture-handler";
 import Animated, {
+  cubicBezier,
   Easing,
   FadeInDown,
   FadeOut,
@@ -11,7 +12,7 @@ import Animated, {
 } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { MOBILE_MOTION } from "../../lib/designTokens";
-import { useReduceMotion } from "../../lib/useReducedMotionPreference";
+import { useReducedMotionPreference, useReduceMotion } from "../../lib/useReducedMotionPreference";
 import { useNativeColumnLayoutMetrics } from "../../native/native-layout-metrics";
 import { useWorkspaceTabControls } from "../layout/workspace/WorkspaceTabsContext";
 import { FabTopContext } from "./FabScrollContext";
@@ -34,15 +35,33 @@ export function useNoticeBottom() {
     : clearance;
 }
 
+/** How many notices a collapsed stack shows, counting the one in front. */
+const VISIBLE_STACK_DEPTH = 3;
+const STACK_EASING = cubicBezier(0.77, 0, 0.175, 1);
+
+export interface NoticeStackPlace {
+  /** How far above the slot's bottom the notice rests. */
+  readonly lift: number;
+  /** How many notices are in front of this one in a collapsed stack. */
+  readonly depth: number;
+  readonly spread: boolean;
+  /** Opens or closes the stack. Absent when there is nothing to open. */
+  readonly onToggle?: () => void;
+}
+
 export function SwipeableNotice(props: {
   readonly label: string;
-  readonly wide?: boolean;
   readonly swipeDirection?: "down" | "horizontal";
   readonly onDismiss: () => void;
+  readonly stack?: NoticeStackPlace;
+  /** The notice's full height, including any open details. */
+  readonly onHeightChange?: (height: number) => void;
   readonly children: ReactNode;
 }) {
   const gt = useGT();
   const reduceMotion = useReduceMotion();
+  const motionReduced = useReducedMotionPreference();
+  const { lift = 0, depth = 0, spread = false, onToggle } = props.stack ?? {};
   const exitTiming = {
     duration: MOBILE_MOTION.exit,
     easing: Easing.in(Easing.cubic),
@@ -80,7 +99,7 @@ export function SwipeableNotice(props: {
       }
       const target = horizontal
         ? Math.sign(event.translationX) * (extent.get() + 24)
-        : bottom + extent.get();
+        : bottom + lift + extent.get();
       translation.set(
         withTiming(target, exitTiming, (finished) => {
           if (finished) runOnJS(onDismiss)();
@@ -97,36 +116,59 @@ export function SwipeableNotice(props: {
   return (
     <Animated.View
       className="absolute inset-x-3 z-[100]"
-      style={{ bottom }}
-      pointerEvents="box-none"
-      entering={FadeInDown.duration(MOBILE_MOTION.enter)
-        .easing(Easing.out(Easing.cubic))
-        .reduceMotion(reduceMotion)}
-      exiting={FadeOut.duration(MOBILE_MOTION.exit).reduceMotion(reduceMotion)}
+      style={{
+        bottom,
+        opacity: depth < VISIBLE_STACK_DEPTH ? 1 : 0,
+        // The top edge is what shows behind the notice in front, so scaling keeps it in place.
+        transformOrigin: "top",
+        transform: [{ translateY: -lift }, { scale: 1 - depth * 0.05 }],
+        transitionProperty: ["transform", "opacity"],
+        transitionDuration: motionReduced ? 0 : MOBILE_MOTION.enter,
+        transitionTimingFunction: STACK_EASING,
+      }}
+      pointerEvents={depth > 0 ? "none" : "box-none"}
+      accessibilityElementsHidden={depth > 0}
+      importantForAccessibility={depth > 0 ? "no-hide-descendants" : "auto"}
     >
-      <GestureDetector gesture={gesture}>
-        <Animated.View
-          collapsable={false}
-          className={props.wide ? "w-full" : "max-w-full self-center"}
-          style={animatedStyle}
-          onLayout={(event) => {
-            const { width, height } = event.nativeEvent.layout;
-            extent.set(horizontal ? width : height);
-          }}
-          onAccessibilityEscape={props.onDismiss}
-        >
-          <View
-            accessible
-            accessibilityRole="alert"
-            accessibilityLabel={props.label}
-            accessibilityActions={[{ name: "dismiss", label: gt`Dismiss` }]}
-            onAccessibilityAction={props.onDismiss}
-            pointerEvents="none"
-            style={StyleSheet.absoluteFill}
-          />
-          {props.children}
-        </Animated.View>
-      </GestureDetector>
+      <Animated.View
+        pointerEvents="box-none"
+        entering={FadeInDown.duration(MOBILE_MOTION.enter)
+          .easing(Easing.out(Easing.cubic))
+          .reduceMotion(reduceMotion)}
+        exiting={FadeOut.duration(MOBILE_MOTION.exit).reduceMotion(reduceMotion)}
+      >
+        <GestureDetector gesture={gesture}>
+          <Animated.View
+            collapsable={false}
+            className="w-full"
+            style={animatedStyle}
+            onLayout={(event) => {
+              const { width, height } = event.nativeEvent.layout;
+              extent.set(horizontal ? width : height);
+              props.onHeightChange?.(height);
+            }}
+            onAccessibilityEscape={props.onDismiss}
+          >
+            <View
+              accessible
+              accessibilityRole="alert"
+              accessibilityLabel={props.label}
+              accessibilityActions={[
+                { name: "dismiss", label: gt`Dismiss` },
+                ...(onToggle
+                  ? [{ name: "toggle", label: spread ? gt`Show less` : gt`Show all` }]
+                  : []),
+              ]}
+              onAccessibilityAction={(event) =>
+                event.nativeEvent.actionName === "toggle" ? onToggle?.() : props.onDismiss()
+              }
+              pointerEvents="none"
+              style={StyleSheet.absoluteFill}
+            />
+            {props.children}
+          </Animated.View>
+        </GestureDetector>
+      </Animated.View>
     </Animated.View>
   );
 }

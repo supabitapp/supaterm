@@ -36,7 +36,6 @@ export function StoreUpdateToast(props: {
     <SwipeableNotice
       key={update.id}
       label={message}
-      wide
       swipeDirection="horizontal"
       onDismiss={() => void savePreferences({ dismissedStoreUpdate: update.id })}
     >
