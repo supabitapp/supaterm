@@ -2,9 +2,11 @@ import { requireOptionalNativeModule } from "expo";
 
 const IDLE_LIMIT_MS = 20_000;
 
-const native = requireOptionalNativeModule<{ dropIdleFetchConnections?(): void }>(
-  "SupatermNativeControls",
-);
+const native = requireOptionalNativeModule<{
+  dropIdleFetchConnections?(): void;
+  shareFetchLimitAcrossHosts?(): void;
+}>("SupatermNativeControls");
+native?.shareFetchLimitAcrossHosts?.();
 
 const answeredAt = new Map<string, number>();
 
