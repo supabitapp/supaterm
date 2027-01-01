@@ -25,11 +25,12 @@ const PROJECT_OVERRIDE_KEYS: ReadonlySet<string> = new Set(
 );
 /**
  * The per-project store, where admins lock the top-level key and the lock reaches every project,
- * and the server's record that it folded older project settings in.
+ * and the server's records that it folded older project settings in and renamed old providers.
  */
 const UNMANAGEABLE_KEYS: ReadonlySet<string> = new Set([
   "projectSettingsOverrides",
   "projectSettingsFolded",
+  "providerDisplayNamesMigrated",
 ]);
 
 /**

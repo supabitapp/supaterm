@@ -1,6 +1,7 @@
 import type { McpServerProjectOverride, McpServerName } from "@supaterm/contracts/agentTools";
 import { ProjectId } from "@supaterm/contracts/baseSchemas";
 import type { ManagedPolicySummary } from "@supaterm/contracts/managedPolicy";
+import { PROVIDER_DISPLAY_NAMES } from "@supaterm/contracts/model";
 import { ModelSelection } from "@supaterm/contracts/modelSelection";
 import { ProjectScript } from "@supaterm/contracts/project";
 import {
@@ -136,6 +137,25 @@ const foldProviderInstanceEnabledFlags = (settings: ServerSettings): ServerSetti
     providerInstances: providerInstances as ServerSettings["providerInstances"],
   };
 };
+
+// Older builds named these providers "Cursor" and "Grok". The flag is saved with the next write,
+// so the rename happens once and users can pick those names again.
+function migrateProviderDisplayNames(settings: ServerSettings): ServerSettings {
+  if (settings.providerDisplayNamesMigrated) return settings;
+  const providerInstances = Object.fromEntries(
+    Object.entries(settings.providerInstances).map(([instanceId, instance]) => [
+      instanceId,
+      (instance.driver === "cursor" && instance.displayName === "Cursor") ||
+      (instance.driver === "grok" && instance.displayName === "Grok")
+        ? {
+            ...instance,
+            displayName: PROVIDER_DISPLAY_NAMES[instance.driver] ?? instance.displayName,
+          }
+        : instance,
+    ]),
+  );
+  return { ...settings, providerInstances, providerDisplayNamesMigrated: true };
+}
 
 /**
  * Links have no switch here; the legacy field stays on so older clients keep their link UI.
@@ -1259,7 +1279,7 @@ const make = Effect.gen(function* () {
             ),
           );
 
-    const loaded = protectMcpCredentials(foldLegacyFlags(settings));
+    const loaded = migrateProviderDisplayNames(protectMcpCredentials(foldLegacyFlags(settings)));
     const folded = settingsFileTrusted
       ? foldLegacyProjectSettings(loaded, legacyProjectRows)
       : loaded;
