@@ -91,7 +91,7 @@ On web and desktop, press `ArrowUp` in an empty composer to recall earlier promp
 
 ## Suggested next prompt
 
-After a turn completes, the empty composer can suggest your next message, for providers that support it. Press `Tab` or `ArrowRight` to accept it or `Escape` to dismiss it; on mobile, tap the suggestion button beside the composer. A suggestion is never sent for you.
+After a turn completes, the empty composer can suggest your next message, for providers that support it. On web and desktop, press `Tab` or `ArrowRight` to accept it or `Escape` to dismiss it. On mobile, tap **Send** beside the suggestion to send it as is, or tap its text to edit it first. With the keyboard open, press space in the empty composer to accept it. Suggestions are never sent automatically.
 
 - Suggestions are on by default. Turn them off in **Settings → Threads → Suggest next prompt** (**Next prompt suggestions** on mobile). Each environment keeps its own setting.
 - Suggestions use a little of your plan and never run tools. Codex makes one small extra request after each completed reply. Claude skips the start of a thread.

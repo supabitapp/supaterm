@@ -141,6 +141,7 @@ import {
   composerLayout,
 } from "./composerLayout";
 import { ComposerPopoverAnchor } from "./ComposerPopoverAnchor";
+import { ComposerSuggestionChip } from "./ComposerSuggestionChip";
 import { ComposerQueuedEditAttachments } from "./ComposerQueuedEdit";
 import { useComposerCommandMenu } from "./use-composer-command-menu";
 import type { ComposerEnvironmentCandidate } from "@supaterm/client-runtime/composerThreadItems";
@@ -190,7 +191,7 @@ export const COMPOSER_EXPANDED_CHROME =
 export interface ThreadComposerProps {
   readonly canOperateThread: boolean;
   readonly placeholder: string;
-  /** The predicted next prompt, shown as the placeholder; the trailing action fills it in. */
+  /** The predicted next prompt. */
   readonly suggestedPrompt?: OrchestrationV2PromptSuggestion;
   readonly contentMaxWidth?: number;
   readonly commandMenuMaxHeight: DerivedValue<number>;
@@ -755,6 +756,14 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
         onDismiss={voiceInput.cancel}
       />
     ) : null;
+  const showSuggestionChip =
+    offersSuggestedPrompt &&
+    !hasContent &&
+    !preparingAttachments &&
+    !isExpanded &&
+    !showStopAction &&
+    !showResumeAction &&
+    dictationError === null;
   const { onCommandMenuOpenChange } = props;
   // Report closed on unmount too, so the host never keeps its chrome hidden.
   // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- reports the command menu open to the host and closed again on close or unmount
@@ -808,15 +817,20 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
     }
     onEditorFocusChange?.(false);
   };
-  const handleSend = async (followUp?: ActiveTurnComposerAction) => {
+  const fillSuggestion = (text: string) => {
+    onChangeDraftMessage(text);
+    composerMenu.onSelectionChange({ start: text.length, end: text.length });
+  };
+  const handleSend = async (followUp?: ActiveTurnComposerAction, suggestion?: string) => {
+    const message = suggestion ?? draftMessage;
     if (isSubmissionLocked || sendBlockedReason !== null) return;
     // Sending now would leave a still-converting pasted image out of the turn, so wait for it.
     if (nativePasteSubmit.deferSend(followUp)) return;
-    if (usageLimitsOffered && isUsageLimitsCommand(draftMessage) && draftAttachments.length === 0) {
+    if (usageLimitsOffered && isUsageLimitsCommand(message) && draftAttachments.length === 0) {
       if (openUsageLimits()) onChangeDraftMessage("");
       return;
     }
-    const sideChatCommand = resolveSideChatCommand(draftMessage, sideChat.disabledReason);
+    const sideChatCommand = resolveSideChatCommand(message, sideChat.disabledReason);
     if (sideChatCommand.kind === "refuse") {
       Dialog.alert(gt`Side chat not started`, sideChatCommand.reason);
       return;
@@ -841,6 +855,14 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
     if (inFlightThreadIdsRef.current.has(threadKey)) return;
     inFlightThreadIdsRef.current.add(threadKey);
     await inputRef.current?.flushPendingInput();
+    if (suggestion !== undefined) {
+      // Written after the flush, which would put the editor's still-empty text back over it.
+      if (getComposerDraftSnapshot(composerDraftKey).text.length > 0) {
+        inFlightThreadIdsRef.current.delete(threadKey);
+        return;
+      }
+      fillSuggestion(suggestion);
+    }
     const draftAtSend = getComposerDraftSnapshot(composerDraftKey);
     if (
       handlesFork &&
@@ -976,7 +998,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
             void handleResumeQueue();
           }}
         />
-      ) : showSuggestionAction ? (
+      ) : showSuggestionAction && isExpanded ? (
         <ComposerActionButton
           size={rowControlSize}
           accessibilityLabel={gt`Use suggested prompt`}
@@ -985,7 +1007,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
           variant="primary"
           onPress={pressSuggestedPrompt}
         />
-      ) : hasContent || !voiceInput.isAvailable ? (
+      ) : hasContent || (!voiceInput.isAvailable && !showSuggestionChip) ? (
         <SendActionButton
           size={rowControlSize}
           accessibilityLabel={sendBlockedReason ?? sendLabel}
@@ -1021,8 +1043,30 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
         }
         pointerEvents="none"
       />
+      {showSuggestionChip ? (
+        <View className="w-full self-center" style={{ maxWidth: props.contentMaxWidth }}>
+          <ComposerSuggestionChip
+            suggestion={suggestedPrompt}
+            sendLabel={sendLabel}
+            sendBlockedReason={sendBlockedReason}
+            editDisabled={isSubmissionLocked}
+            sendDisabled={isSubmissionLocked || !canSubmitDraft}
+            onEdit={() => {
+              void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+              fillSuggestion(suggestedPrompt);
+            }}
+            onSend={() => {
+              void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+              void handleSend(undefined, suggestedPrompt);
+            }}
+          />
+        </View>
+      ) : null}
+      {/* The dock animates its top as the chip comes and goes. The same transition here cancels
+          that out; without it Send jumps up under a finger still on the chip. */}
       <Animated.View
         className="relative w-full self-center"
+        layout={COMPOSER_LAYOUT_TRANSITION}
         style={{ maxWidth: props.contentMaxWidth }}
       >
         {commandMenuTrigger ? (
@@ -1334,7 +1378,9 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
                       }
                     : undefined
                 }
-                placeholder={props.placeholder}
+                placeholder={
+                  offersSuggestedPrompt && !isExpanded ? gt`Ask anything` : props.placeholder
+                }
                 placeholderHint={isExpanded && offersSuggestedPrompt ? gt`Space to use` : undefined}
                 onFocus={handleFocus}
                 onBlur={handleBlur}
