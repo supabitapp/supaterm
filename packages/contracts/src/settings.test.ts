@@ -517,6 +517,8 @@ describe("resolveReportedProviderEnabled", () => {
     };
     expect(resolveReportedProviderEnabled(projectOnly, projectId, live)).toBe(true);
     expect(resolveReportedProviderEnabled(projectOnly, null, live)).toBe(false);
+    // Once the server retires Grok, the project's switch no longer turns it on.
+    expect(resolveProjectProviderInstanceEnabled(projectOnly, projectId, instanceId)).toBe(false);
   });
 });
 

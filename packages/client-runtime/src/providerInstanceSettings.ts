@@ -379,7 +379,7 @@ export function deriveProviderInstanceRows(
   for (const provider of serverProviders) {
     if (
       provider.driver !== undefined &&
-      provider.enabled === true &&
+      (provider.enabled === true || provider.instanceId === targetInstanceId) &&
       serverRunsLegacyGrok(provider.driver, provider) &&
       settings.providerInstances?.[provider.instanceId] === undefined
     ) {

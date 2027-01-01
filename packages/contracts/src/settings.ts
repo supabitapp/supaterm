@@ -1955,7 +1955,8 @@ export const resolveProjectProviderInstanceEnabled = (
   const instanceConfig = Object.hasOwn(settings.providerInstances, instanceId)
     ? settings.providerInstances[instanceId]
     : undefined;
-  if (instanceConfig?.driver === "grok") return false;
+  // The built-in Grok CLI instance is retired too, and a project could turn it on without saving it.
+  if ((instanceConfig?.driver ?? instanceId) === "grok") return false;
   const override =
     projectId === null
       ? undefined
