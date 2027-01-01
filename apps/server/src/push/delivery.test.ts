@@ -1,7 +1,7 @@
 import { assert, it } from "@effect/vitest";
 import { pushKeys, pushPublicKey } from "@supaterm/shared/mobilePush";
-import { sealActivity } from "./delivery.ts";
-import { decrypt, openGroupedActivity } from "./testing/crypto.ts";
+import { type AlertItem, sealActivity, sealCompletion } from "./delivery.ts";
+import { decrypt, openCompletion, openGroupedActivity } from "./testing/crypto.ts";
 
 it("bounds multi-thread activity without truncating the primary request or expiring active work early", async () => {
   const keys = pushKeys(
@@ -57,4 +57,52 @@ it("bounds multi-thread activity without truncating the primary request or expir
     1000,
   );
   assert.strictEqual(final.expiresAt, 76);
+});
+
+it("seals only finished turns that stay readable in a compact push", async () => {
+  const keys = pushKeys(
+    new Uint8Array(32).fill(1),
+    pushPublicKey(new Uint8Array(32).fill(2)),
+    "ab".repeat(32),
+  );
+  const finished = (index: number): AlertItem => ({
+    kind: "completed",
+    occurredAt: 1_767_225_600_000 + index,
+    threadId: `${index}`.repeat(36),
+    thread: "🔒".repeat(128),
+    project: '"'.repeat(80),
+    model: "m".repeat(64),
+    run: "r".repeat(58),
+  });
+  const expiresAt = 1_767_225_780;
+  const single = sealCompletion(keys, finished(1), expiresAt)!;
+  assert.strictEqual(single.ciphertext.length, 678);
+  const alert = await openCompletion(keys, single);
+  assert.deepStrictEqual(
+    [alert.version, alert.kind, alert.threadId, alert.run, alert.expiresAt],
+    [1, "completed", "1".repeat(36), "r".repeat(58), expiresAt],
+  );
+  assert.match(alert.thread, /^(🔒){16,}$/u);
+
+  const items = [1, 2, 3, 4, 5].map(finished);
+  const batch = await openCompletion(
+    keys,
+    sealCompletion(keys, { kind: "batch", items }, expiresAt)!,
+  );
+  assert.deepStrictEqual(
+    [batch.version, batch.kind, batch.count, batch.threadId, batch.occurredAt],
+    [1, "batch", 5, "1".repeat(36), items[4]!.occurredAt],
+  );
+  assert.isAtLeast(batch.items.length, 2);
+  assert.deepStrictEqual(batch.items[1].slice(0, 2), ["completed", "2".repeat(36)]);
+
+  const failed = { ...finished(6), kind: "failed" } as const;
+  const long = { ...finished(7), threadId: "t".repeat(282), run: "r".repeat(162) };
+  for (const full of [
+    { kind: "test" } as const,
+    failed,
+    long,
+    { kind: "batch", items: [finished(1), failed] } as const,
+  ])
+    assert.isUndefined(sealCompletion(keys, full, expiresAt));
 });

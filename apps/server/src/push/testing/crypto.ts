@@ -2,13 +2,25 @@ import * as NodeZlib from "node:zlib";
 import { assert } from "@effect/vitest";
 import type { pushKeys } from "@supaterm/shared/mobilePush";
 
-export async function decrypt(
+interface Message {
+  ciphertext: string;
+  eventId: string;
+}
+
+export const decrypt = (keys: ReturnType<typeof pushKeys>, message: Message, channel?: string) =>
+  open(keys, message, channel ? "supaterm-live-v1:" + channel + ":" : "supaterm-push-v1:", 2092);
+
+export const openCompletion = (keys: ReturnType<typeof pushKeys>, message: Message) =>
+  open(keys, message, "supaterm-completion-v1:", 508);
+
+async function open(
   keys: ReturnType<typeof pushKeys>,
-  message: { ciphertext: string; eventId: string },
-  channel?: string,
+  message: Message,
+  prefix: string,
+  size: number,
 ) {
   const raw = Buffer.from(message.ciphertext, "base64url");
-  assert.strictEqual(raw.length, 2092);
+  assert.strictEqual(raw.length, size);
   assert.deepStrictEqual(new Uint8Array(raw.subarray(0, 16)), keys.keyId);
   const key = await crypto.subtle.importKey("raw", new Uint8Array(keys.key), "AES-GCM", false, [
     "decrypt",
@@ -17,9 +29,7 @@ export async function decrypt(
     {
       name: "AES-GCM",
       iv: raw.subarray(16, 28),
-      additionalData: new TextEncoder().encode(
-        (channel ? "supaterm-live-v1:" + channel + ":" : "supaterm-push-v1:") + message.eventId,
-      ),
+      additionalData: new TextEncoder().encode(prefix + message.eventId),
     },
     key,
     raw.subarray(28),

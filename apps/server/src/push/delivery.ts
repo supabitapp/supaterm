@@ -52,6 +52,25 @@ interface ClearMessage {
 
 const activitySize = 464;
 const alertSize = 2048;
+const completionSize = 464;
+
+type BatchLimits = ReadonlyArray<readonly [count: number, size: number]>;
+const batchLimits: BatchLimits = [
+  [4, 128],
+  [4, 64],
+  [4, 32],
+  [3, 24],
+  [2, 16],
+];
+const completionBatchLimits: BatchLimits = [
+  [4, 32],
+  [4, 20],
+  [3, 32],
+  [3, 20],
+  [2, 32],
+  [2, 16],
+  [2, 12],
+];
 
 function serialize(content: object, expiresAt: number) {
   return Buffer.from(JSON.stringify({ ...content, expiresAt, version: 1 }));
@@ -62,32 +81,57 @@ const clip = (value: string, size: number) =>
     .slice(0, size)
     .join("");
 
-function serializeAlert(alert: Alert | ClearMessage, expiresAt: number) {
-  if (alert.kind !== "batch") return serialize(alert, expiresAt);
-  const [top] = alert.items;
-  for (const [count, size] of [
-    [4, 128],
-    [4, 64],
-    [4, 32],
-    [3, 24],
-    [2, 16],
-  ] as const) {
-    const items = alert.items.slice(0, count);
+function serializeBatch(
+  { items }: Extract<Alert, { kind: "batch" }>,
+  expiresAt: number,
+  limits: BatchLimits,
+  maxBytes: number,
+) {
+  const [top] = items;
+  for (const [count, size] of limits) {
     const bytes = serialize(
       {
         kind: "batch",
-        occurredAt: Math.max(...alert.items.map((item) => item.occurredAt)),
-        count: alert.items.length,
+        occurredAt: Math.max(...items.map((item) => item.occurredAt)),
+        count: items.length,
         threadId: top?.threadId,
         thread: clip(top?.thread ?? "", size),
         project: clip(top?.project ?? "", size),
-        items: items.map((item) => [item.kind, item.threadId, clip(item.thread, size)]),
+        items: items
+          .slice(0, count)
+          .map((item) => [item.kind, item.threadId, clip(item.thread, size)]),
       },
       expiresAt,
     );
-    if (bytes.length <= alertSize) return bytes;
+    if (bytes.length <= maxBytes) return bytes;
   }
-  throw new Error("Batch alert is too large");
+}
+
+function serializeAlert(alert: Alert | ClearMessage, expiresAt: number) {
+  if (alert.kind !== "batch") return serialize(alert, expiresAt);
+  const bytes = serializeBatch(alert, expiresAt, batchLimits, alertSize);
+  if (!bytes) throw new Error("Batch alert is too large");
+  return bytes;
+}
+
+function serializeCompletion(alert: Alert, expiresAt: number) {
+  if (alert.kind === "batch")
+    return alert.items.every((item) => item.kind === "completed")
+      ? serializeBatch(alert, expiresAt, completionBatchLimits, completionSize)
+      : undefined;
+  if (alert.kind !== "completed") return;
+  for (const size of [128, 64, 48, 32, 16]) {
+    const bytes = serialize(
+      {
+        ...alert,
+        thread: clip(alert.thread, size),
+        project: clip(alert.project, size),
+        model: clip(alert.model, size),
+      },
+      expiresAt,
+    );
+    if (bytes.length <= completionSize) return bytes;
+  }
 }
 
 export function sealAlert(
@@ -96,6 +140,12 @@ export function sealAlert(
   expiresAt: number,
 ) {
   return seal(keys, serializeAlert(alert, expiresAt), expiresAt, "supaterm-push-v1:", alertSize);
+}
+
+/** Seals finished turns small enough to share a push, or nothing when they need a full alert. */
+export function sealCompletion(keys: ReturnType<typeof pushKeys>, alert: Alert, expiresAt: number) {
+  const bytes = serializeCompletion(alert, expiresAt);
+  return bytes && seal(keys, bytes, expiresAt, "supaterm-completion-v1:", completionSize);
 }
 
 const attentionLifetime = 86_400;
@@ -225,7 +275,7 @@ function seal(
 
 async function postPush(
   fetch: typeof globalThis.fetch,
-  path: "send" | "live" | "clear",
+  path: "send" | "completion" | "live" | "clear",
   target: { gateway: keyof typeof pushGateways; installation: string },
   sender: string,
   envelope: ReturnType<typeof sealAlert> & { urgent?: boolean },
@@ -242,7 +292,7 @@ async function postPush(
   const retryAfter = Number(response.headers.get("retry-after"));
   return {
     status: response.status,
-    ...(retryAfter > 0 && retryAfter <= 300 ? { retryAfter: retryAfter * 1000 } : {}),
+    ...(retryAfter > 0 ? { retryAfter: Math.min(retryAfter, 300) * 1000 } : {}),
   };
 }
 

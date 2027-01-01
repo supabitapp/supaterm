@@ -39,7 +39,7 @@ import * as Stream from "effect/Stream";
 import * as TestClock from "effect/testing/TestClock";
 import * as ProjectStore from "../orchestration-v2/ProjectStore.ts";
 import * as ProjectionStore from "../orchestration-v2/ProjectionStore.ts";
-import { decrypt, openGroupedActivity } from "./testing/crypto.ts";
+import { decrypt, openCompletion, openGroupedActivity } from "./testing/crypto.ts";
 import { layerFromEvents, MobilePush } from "./MobilePush.ts";
 import { makeRegistrations, type Registration } from "./registrations.ts";
 
@@ -1022,6 +1022,7 @@ it.effect("clears a phone's alerts once every thread they name is read", () =>
 const atDesk = Effect.gen(function* () {
   const { events, scene: s } = yield* scene;
   const sent: Request[] = [];
+  const refusals: Response[] = [];
   const phone = new Uint8Array(32).fill(7);
   const installation = "de".repeat(32);
   const { sessionId } = yield* (yield* SessionStore.SessionStore).issue({
@@ -1033,7 +1034,7 @@ const atDesk = Effect.gen(function* () {
     Layer.provide(
       Layer.succeed(FetchHttpClient.Fetch, async (url, init) => {
         sent.push(new Request(url, init));
-        return new Response(null, { status: 204 });
+        return refusals.shift() ?? new Response(null, { status: 204 });
       }),
     ),
   );
@@ -1053,14 +1054,14 @@ const atDesk = Effect.gen(function* () {
         }),
       ),
     );
-  const enroll = Effect.gen(function* () {
+  const enroll = Effect.fnUntraced(function* (clientRevision = 4) {
     const service = yield* MobilePush;
     const { publicKey } = yield* service.configure(sessionId, {
       action: "enable",
       publicKey: pushPublicKey(phone),
       gateway: "preview",
       installation,
-      clientRevision: 4,
+      clientRevision,
     });
     return pushKeys(phone, publicKey, installation);
   });
@@ -1083,9 +1084,87 @@ const atDesk = Effect.gen(function* () {
     enroll,
     visit,
     thread,
+    sent,
+    refusals,
     alerts: () => sent.filter((request) => request.url.endsWith("/send")),
   };
 });
+
+const refusal = (retryAfter: number) =>
+  new Response(null, { status: 429, headers: { "retry-after": `${retryAfter}` } });
+
+it.effect.each([
+  { name: "a finished turn", revision: 5, outcomes: ["completed"], path: "completion" },
+  {
+    name: "turns that finish together",
+    revision: 5,
+    outcomes: ["completed", "completed"],
+    path: "completion",
+  },
+  { name: "a failure", revision: 5, outcomes: ["failed"], path: "send" },
+  {
+    name: "a finished turn on an older phone",
+    revision: 4,
+    outcomes: ["completed"],
+    path: "send",
+  },
+] as const)("repeats the same push when the gateway is ready for $name", (testCase) =>
+  Effect.gen(function* () {
+    const { revision, outcomes, path } = testCase;
+    const desk = yield* atDesk;
+    yield* Effect.gen(function* () {
+      const keys = yield* desk.enroll(revision);
+      desk.refusals.push(refusal(60));
+      const threads = yield* Effect.forEach(outcomes, (_, index) => desk.s.thread(`${index}`));
+      yield* Effect.forEach(threads, (id, index) => desk.s.run(id, `${index}`, "running"));
+      yield* TestClock.adjust("2 seconds");
+      yield* Effect.forEach(threads, (id, index) => desk.s.run(id, `${index}`, outcomes[index]!));
+      yield* TestClock.adjust("8 seconds");
+      assert.lengthOf(desk.sent, 1);
+      yield* TestClock.adjust("50 seconds");
+      assert.lengthOf(desk.sent, 1);
+      yield* TestClock.adjust("10 seconds");
+      yield* TestClock.adjust("10 minutes");
+      assert.deepStrictEqual(
+        desk.sent.map((request) => new URL(request.url).pathname),
+        [`/v1/${path}`, `/v1/${path}`],
+      );
+      const [first, second] = yield* Effect.forEach(desk.sent, (request) =>
+        Effect.promise(() => request.json()),
+      );
+      assert.deepStrictEqual(second, first);
+      const open = path === "completion" ? openCompletion : decrypt;
+      const alert = yield* Effect.promise(() => open(keys, first));
+      assert.strictEqual(alert.kind, outcomes.length > 1 ? "batch" : outcomes[0]);
+      assert.strictEqual(alert.count, outcomes.length > 1 ? outcomes.length : undefined);
+    }).pipe(Effect.provide(desk.push));
+  }).pipe(Effect.provide(Layer.provideMerge(memorySecrets, dependencies))),
+);
+
+it.effect("sends other alerts while refused ones wait, and drops one that would expire", () =>
+  Effect.gen(function* () {
+    const desk = yield* atDesk;
+    yield* Effect.gen(function* () {
+      yield* desk.enroll(1);
+      desk.refusals.push(...[60, 60, 60, 60, 600].map(refusal));
+      const threads = yield* Effect.forEach([1, 2, 3, 4, 5], (key) => desk.s.thread(`${key}`));
+      yield* Effect.forEach(threads, (id) => desk.s.run(id, id, "running"));
+      yield* TestClock.adjust("2 seconds");
+      yield* Effect.forEach(threads, (id) => desk.s.run(id, id, "failed"));
+      yield* TestClock.adjust("5 seconds");
+      yield* TestClock.adjust("5 seconds");
+      const eventIds = () =>
+        Effect.forEach(desk.alerts(), (request) =>
+          Effect.promise(async () => (await request.clone().json()).eventId as string),
+        );
+      const attempted = yield* eventIds();
+      assert.strictEqual(new Set(attempted).size, 5);
+      yield* TestClock.adjust("60 seconds");
+      yield* TestClock.adjust("10 minutes");
+      assert.deepStrictEqual((yield* eventIds()).slice(5).sort(), attempted.slice(0, 4).sort());
+    }).pipe(Effect.provide(desk.push));
+  }).pipe(Effect.provide(Layer.provideMerge(memorySecrets, dependencies))),
+);
 
 it.effect.each([
   { name: "waits two minutes for an unread finished turn", held: true },
@@ -1100,7 +1179,7 @@ it.effect.each([
     const desk = yield* atDesk;
     const { s, thread, alerts } = desk;
     yield* Effect.gen(function* () {
-      const keys = yield* desk.enroll;
+      const keys = yield* desk.enroll();
       if (name === "does not wait when the setting is off")
         yield* (yield* ServerSettings.ServerSettingsService).updateSettings({
           holdPhoneAlertsAtComputer: false,
@@ -1176,7 +1255,7 @@ it.effect("keeps a held alert through a next turn, which cannot postpone it", ()
     const desk = yield* atDesk;
     const { s, thread, alerts } = desk;
     yield* Effect.gen(function* () {
-      const keys = yield* desk.enroll;
+      const keys = yield* desk.enroll();
       yield* s.run(thread, "first", "running");
       yield* TestClock.adjust("2 seconds");
       yield* desk.report();
@@ -1223,14 +1302,19 @@ it.effect("keeps a held alert through a next turn, which cannot postpone it", ()
       yield* s.run(thread, "quiet", "completed", true, 4);
       yield* TestClock.adjust("48 seconds");
       assert.lengthOf(alerts(), 1);
+      desk.refusals.push(refusal(60), refusal(60));
       yield* TestClock.adjust("3 seconds");
       assert.lengthOf(alerts(), 2);
+      yield* TestClock.adjust("65 seconds");
+      yield* s.run(yield* s.thread("other"), "other", "running");
+      yield* TestClock.adjust("10 seconds");
+      yield* TestClock.adjust("50 seconds");
       const runs = yield* Effect.forEach(alerts(), (request) =>
         Effect.promise(async () => (await decrypt(keys, await request.clone().json())).run),
       );
-      assert.deepStrictEqual(runs, ["run:second", "run:third"]);
+      assert.deepStrictEqual(runs, ["run:second", "run:third", "run:third", "run:third"]);
       yield* TestClock.adjust("10 minutes");
-      assert.lengthOf(alerts(), 2);
+      assert.lengthOf(alerts(), 4);
     }).pipe(Effect.provide(desk.push));
   }).pipe(Effect.provide(Layer.provideMerge(memorySecrets, dependencies))),
 );
@@ -1254,7 +1338,7 @@ it.effect.each([
     const desk = yield* atDesk;
     const { s, thread, alerts } = desk;
     yield* Effect.gen(function* () {
-      yield* desk.enroll;
+      yield* desk.enroll();
       yield* s.run(thread, "held", "running");
       yield* TestClock.adjust("2 seconds");
       yield* desk.report();
