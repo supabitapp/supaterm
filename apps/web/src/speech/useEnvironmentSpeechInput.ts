@@ -1,4 +1,3 @@
-import { unlock } from "@anaarsonist/ruido";
 import { useAtomValue } from "@effect/atom-react";
 import {
   cancelEnvironmentSpeechModelDownload,
@@ -53,6 +52,7 @@ import {
 } from "../state/session";
 import type { OutboxVoice } from "../state/threadOutboxSchema";
 import { useAppleSpeechLocales } from "./appleSpeech";
+import { prepareVoiceInputCues } from "./voiceInputCues";
 import { microphoneWarmth, retainWarmMicrophone } from "./warmMicrophone";
 import { preferredSpeechLanguages } from "./preferredSpeechLanguages";
 import { runEnvironmentSpeech } from "./runEnvironmentSpeech";
@@ -607,7 +607,7 @@ export function useEnvironmentSpeechInput(input: HookInput) {
       return;
     }
     // The start cue plays after the microphone opens, outside this gesture.
-    void unlock();
+    prepareVoiceInputCues();
     if (grantId) return startGranted();
     if (firstRun?.kind === "local") {
       const id = flushSync(() => chooseFirstLocalDestination(firstRun.host));

@@ -474,7 +474,7 @@ const SETTINGS_ROWS = [
     id: "notification-sound",
     title: msg("Notification sound"),
     to: "/settings/general",
-    searchTerms: [msg("Thread notifications"), "Ruido", ...NotificationSound.literals],
+    searchTerms: [msg("Thread notifications"), ...NotificationSound.literals],
   },
   {
     id: "notifications-only-when-needed",

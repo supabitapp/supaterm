@@ -7,6 +7,7 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.media.AudioAttributes
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -111,18 +112,23 @@ class PushService : ExpoFirebaseMessagingService() {
     if (suppress) {
       manager.cancel(tag, 0)
     } else {
-      manager.notify(tag, 0, buildNotification(manager, metadata, alert, eventId))
-      if (coversCard(manager, alert)) recordCoveredResult(id, alert)
+      val notification = buildNotification(manager, metadata, alert, eventId)
+      manager.notify(tag, 0, notification)
+      if (coversCard(manager, alert, notification)) recordCoveredResult(id, alert)
     }
     if (thread.isNotEmpty()) updateSummary(manager, environment, metadata, tag, suppress)
   }
 
-  private fun coversCard(manager: NotificationManager, alert: JSONObject) =
+  private fun coversCard(
+    manager: NotificationManager,
+    alert: JSONObject,
+    notification: Notification
+  ) =
     alert.has("run") && alert.getString("kind") in setOf("completed", "failed") &&
       manager.areNotificationsEnabled() &&
       (
         Build.VERSION.SDK_INT < 26 ||
-          manager.getNotificationChannel("thread-updates")?.importance !=
+          manager.getNotificationChannel(notification.channelId)?.importance !=
           NotificationManager.IMPORTANCE_NONE
         )
 
@@ -142,6 +148,33 @@ class PushService : ExpoFirebaseMessagingService() {
     return edit.putLong("seen.$eventId", alert.getLong("expiresAt")).commit()
   }
 
+  @Suppress("DEPRECATION")
+  private fun alertBuilder(
+    manager: NotificationManager,
+    metadata: JSONObject,
+    completed: Boolean
+  ): Notification.Builder {
+    val sound = if (completed) "glass_completion" else "glass_input"
+    val uri = Uri.parse("android.resource://$packageName/raw/$sound")
+    if (Build.VERSION.SDK_INT < 26) return Notification.Builder(this).setSound(uri)
+
+    // Keep using the original channel on upgrades, including its user-selected sound or mute.
+    val legacy = manager.getNotificationChannel("thread-updates")
+    val channel = if (completed) "thread-completed" else "thread-attention"
+    if (legacy == null) {
+      val label = if (completed) "completed" else "waiting"
+      val name = metadata.optString(label, metadata.getString("channel"))
+      val attributes =
+        AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_NOTIFICATION).build()
+      manager.createNotificationChannel(
+        NotificationChannel(channel, name, NotificationManager.IMPORTANCE_HIGH).apply {
+          setSound(uri, attributes)
+        }
+      )
+    }
+    return Notification.Builder(this, legacy?.id ?: channel)
+  }
+
   private fun buildNotification(
     manager: NotificationManager,
     metadata: JSONObject,
@@ -151,16 +184,6 @@ class PushService : ExpoFirebaseMessagingService() {
     val kind = alert.getString("kind")
     val label = metadata.getString(kind)
     val environment = metadata.getString("environmentId")
-    val channel = "thread-updates"
-    if (Build.VERSION.SDK_INT >= 26) {
-      manager.createNotificationChannel(
-        NotificationChannel(
-          channel,
-          metadata.getString("channel"),
-          NotificationManager.IMPORTANCE_HIGH
-        )
-      )
-    }
     val tap = tapIntent(metadata, alert)
     val items = alert.optJSONArray("items")
     val lines = items?.let { list ->
@@ -181,14 +204,12 @@ class PushService : ExpoFirebaseMessagingService() {
       alert.optString("thread", "Supaterm")
     }
 
-    @Suppress("DEPRECATION")
-    val builder = if (Build.VERSION.SDK_INT >=
-      26
-    ) {
-      Notification.Builder(this, channel)
-    } else {
-      Notification.Builder(this)
-    }
+    val completed = kind == "completed" || kind == "test" ||
+      (
+        items != null && items.length() == alert.optInt("count") &&
+          (0 until items.length()).all { items.getJSONArray(it).getString(0) == "completed" }
+        )
+    val builder = alertBuilder(manager, metadata, completed)
     if (alert.has("threadId")) {
       builder.setGroup("threads.$environment")
       if (items == null) builder.addThreadAction(metadata, kind, tap)
@@ -210,17 +231,15 @@ class PushService : ExpoFirebaseMessagingService() {
     suppressed: Boolean
   ) {
     val group = "threads.$environment"
-    val remaining = manager.activeNotifications.count {
+    val remaining = manager.activeNotifications.firstOrNull {
       it.id == 0 && it.notification.group == group && it.tag != tag
     }
-    if (remaining == 0 && suppressed) manager.cancel(environment, 2)
-    if (remaining == 0 || suppressed) return
+    if (remaining == null && suppressed) manager.cancel(environment, 2)
+    if (remaining == null || suppressed) return
     @Suppress("DEPRECATION")
     val summary = if (Build.VERSION.SDK_INT >= 26) {
-      Notification.Builder(
-        this,
-        "thread-updates"
-      ).setGroupAlertBehavior(Notification.GROUP_ALERT_CHILDREN)
+      Notification.Builder(this, remaining.notification.channelId)
+        .setGroupAlertBehavior(Notification.GROUP_ALERT_CHILDREN)
     } else {
       Notification.Builder(this).setPriority(Notification.PRIORITY_LOW).setSound(null)
     }

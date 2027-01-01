@@ -1,0 +1,15 @@
+Package {
+    name: "cues"
+    entry: "cues.main"
+    caps: [.Fs, .Stdio]
+    deps: [
+        Dep {
+            name: "sounds"
+            source: .Git {
+                url: "https://github.com/anomalyco/blood-sound.git"
+                rev: "c0155f535fda8efbaa5f46a69abca7a0a6095132"
+                path: "pkg/sounds"
+            }
+        }
+    ]
+}

@@ -32,6 +32,12 @@ module.exports = {
   extraSources: [
     { type: "contents", id: "appMajorVersion", contents: majorVersion },
     ...nativePatchSources,
+    // These are copied into the native app by expo-notifications, outside the JS bundle.
+    ...["glass_completion", "glass_input"].map((name) => ({
+      type: /** @type {const} */ ("file"),
+      filePath: `../../assets/sounds/${name}.wav`,
+      reasons: ["notificationSound"],
+    })),
     // Expo skips symlinks when hashing local modules.
     {
       type: "file",

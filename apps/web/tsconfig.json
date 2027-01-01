@@ -26,7 +26,6 @@
     "cloudflare",
     "test",
     "scripts/build-share-site.ts",
-    "scripts/render-voice-input-cues.ts",
     "scripts/verify-built-boot.ts",
     "scripts/verify-eager-chunks.ts",
     "scripts/warm-dep-cache.ts",

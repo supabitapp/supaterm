@@ -19,6 +19,12 @@ final class NotificationService: UNNotificationServiceExtension {
     guard let label = push.metadata[push.alert.kind] else { throw PushFailure.label }
     guard let content = original.mutableCopy() as? UNMutableNotificationContent else { throw PushFailure.content }
     let alert = push.alert
+    if original.sound != nil {
+      let completed = alert.kind == "completed" || alert.kind == "test" ||
+        (alert.items?.allSatisfy { $0.kind == "completed" } == true && alert.count == alert.items?.count)
+      let file = completed ? "glass_completion.wav" : "glass_input.wav"
+      content.sound = UNNotificationSound(named: UNNotificationSoundName(rawValue: file))
+    }
     if let environment = push.metadata["environmentId"] {
       let thread = alert.kind == "batch" ? nil : alert.threadId
       content.threadIdentifier = [environment, thread].compactMap { $0 }.joined(separator: "/")

@@ -1,11 +1,9 @@
-import { cueLength, play, unlock, type Handle } from "@anaarsonist/ruido";
-import * as themes from "@anaarsonist/ruido/themes";
 import { resolveThreadAlertKinds } from "@supaterm/client-runtime/state/thread-alert-kinds";
 import type { EnvironmentId, ThreadId } from "@supaterm/contracts/baseSchemas";
 import type { ClientSettings, NotificationSound } from "@supaterm/contracts/settings";
 import { msg, type Msg } from "gt-react";
 
-import { classicNotificationTheme } from "./classicNotificationTheme";
+import { playInterruptibleCues, playSoundCues, prepareSoundCues } from "./soundCues";
 import type { ThreadNotificationKind } from "./components/ThreadNotificationCoordinator.logic";
 import { isElectron } from "./env";
 
@@ -89,38 +87,24 @@ export function setNotificationBadge(count: number) {
   void bridge?.setNotificationBadge({ count, image }).catch(() => undefined);
 }
 
-const playing: Partial<Record<ThreadNotificationKind, Handle>> = {};
+const playing: Partial<Record<ThreadNotificationKind, ReturnType<typeof playSoundCues>>> = {};
 let primed = false;
 
 export function unlockNotificationAudio() {
   // Chromium's audio process starts with the first AudioContext and stays until the app quits, so
   // desktop, which needs no gesture, waits for the first alert.
   if (primed || isElectron) return;
-  void unlock().then((ready) => {
+  void prepareSoundCues().then((ready) => {
     if (ready) primed = true;
   });
 }
 
-async function notificationOptions(sound: NotificationSound) {
-  const theme = sound === "classic" ? await classicNotificationTheme() : themes[sound];
-  return { theme, emphasis: "strong" } as const;
-}
-
 export function previewNotificationSound(sound: NotificationSound, onlyWhenNeeded: boolean) {
-  let cancelled = false;
-  const handles: Handle[] = [];
-  void notificationOptions(sound).then((options) => {
-    if (cancelled) return;
-    const { success, notify } = options.theme.cues;
-    const { notifyOnCompletion } = resolveThreadAlertKinds(onlyWhenNeeded);
-    if (notifyOnCompletion) handles.push(play(success!, options));
-    const delay = notifyOnCompletion ? cueLength(success!) + 0.1 : 0;
-    handles.push(play(notify!, { ...options, delay }));
-  });
-  return () => {
-    cancelled = true;
-    for (const handle of handles) handle.stop();
-  };
+  const { notifyOnCompletion } = resolveThreadAlertKinds(onlyWhenNeeded);
+  return playInterruptibleCues(
+    notifyOnCompletion ? [`${sound}_completion`, `${sound}_input`] : [`${sound}_input`],
+    0.1,
+  );
 }
 
 export async function playNotificationSound(
@@ -139,7 +123,7 @@ export async function playNotificationSound(
     );
   };
   if (!shouldPlay()) return;
-  const options = await notificationOptions(sound);
-  if (!shouldPlay() || !(await unlock()) || !shouldPlay()) return;
-  playing[kind] = play(kind === "completion" ? "success" : "notify", options);
+  const prepared = await prepareSoundCues([`${sound}_${kind}`]);
+  if (!prepared || !shouldPlay()) return;
+  playing[kind] = playSoundCues(prepared);
 }
