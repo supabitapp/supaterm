@@ -228,6 +228,7 @@ export const layerUnusedConfigRpcServices = Layer.mergeAll(
   Layer.mock(ThreadSearch.ThreadSearch)({}),
   Layer.mock(PromptSuggestionHub.PromptSuggestionHub)({}),
   Layer.mock(UsageService.UsageService)({}),
+  Layer.mock(VcsProcess.VcsProcess)({}),
   Layer.mock(VcsProvisioningService.VcsProvisioningService)({}),
   Layer.mock(VcsStatusBroadcaster.VcsStatusBroadcaster)({}),
   Layer.mock(WorkspaceEntries.WorkspaceEntries)({}),

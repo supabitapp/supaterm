@@ -1,5 +1,5 @@
 import * as NodeOS from "node:os";
-import { isSameOrInsideProjectPath } from "@supaterm/shared/path";
+import { isSameOrInsideProjectPath, workspaceRelativeFilePath } from "@supaterm/shared/path";
 import type { EnvironmentId, ThreadId, TurnItemId } from "@supaterm/contracts/baseSchemas";
 import type { ThreadArtifact } from "@supaterm/contracts/orchestrationV2";
 import { filePreviewKind } from "@supaterm/shared/filePreview";
@@ -16,11 +16,26 @@ import * as Schema from "effect/Schema";
 import type * as SqlClient from "effect/sql/SqlClient";
 import * as Stream from "effect/Stream";
 
+import * as VcsProcess from "../vcs/VcsProcess.ts";
+
+interface ProjectFile {
+  readonly root: string;
+  readonly relativePath: string;
+  /** The project's own checkout, when `root` is a worktree that can be removed. */
+  readonly mainRoot: string | null;
+}
+type ListedFile = Extract<ThreadArtifact, { kind: "file" }> & {
+  /** Null outside the project. The wire schema drops it. */
+  readonly project: ProjectFile | null;
+};
+export type ListedThreadArtifact = Exclude<ThreadArtifact, { kind: "file" }> | ListedFile;
+
 type Candidate = {
   threadId: ThreadId;
   itemId: TurnItemId;
   updatedAt: string;
   cwd: string | null;
+  workspaceRoot: string | null;
   text: string | null;
   toolName: string | null;
   output: string | null;
@@ -30,7 +45,24 @@ const homeDirectory = NodeOS.homedir();
 const decodeOutput = Schema.decodeUnknownOption(Schema.fromJsonString(Schema.Unknown));
 const dataExport = /\.(?:csv|tsv|jsonl?|ndjson|parquet|txt|rtf|tar|gz|tgz|7z|rar)$/i;
 
-function collect(row: Candidate, attachmentsDir: string, add: (artifact: ThreadArtifact) => void) {
+function projectFile(
+  path: string,
+  cwd: string | null,
+  workspaceRoot: string | null,
+): ProjectFile | null {
+  for (const root of [cwd, workspaceRoot]) {
+    const relativePath = workspaceRelativeFilePath(path, root);
+    if (root === null || relativePath === null) continue;
+    return { root, relativePath, mainRoot: root === workspaceRoot ? null : workspaceRoot };
+  }
+  return null;
+}
+
+function collect(
+  row: Candidate,
+  attachmentsDir: string,
+  add: (artifact: ListedThreadArtifact) => void,
+) {
   const { threadId, itemId, updatedAt, toolName } = row;
   let text = row.text;
   if (toolName !== null) {
@@ -71,9 +103,65 @@ function collect(row: Candidate, attachmentsDir: string, add: (artifact: ThreadA
       (kind === "text" && !dataExport.test(path))
     )
       continue;
-    add({ kind: "file", threadId, itemId, updatedAt, path });
+    add({
+      kind: "file",
+      threadId,
+      itemId,
+      updatedAt,
+      path,
+      project: projectFile(path, row.cwd, row.workspaceRoot),
+    });
   }
 }
+
+/** Drops linked files that the project's Git tracks: the diff already shows their edits. */
+export const omitTrackedFiles = Effect.fn("ThreadArtifacts.omitTrackedFiles")(function* (
+  artifacts: ReadonlyArray<ListedThreadArtifact>,
+) {
+  const vcs = yield* VcsProcess.VcsProcess;
+  const listTracked = (root: string, pathspecs: ReadonlyArray<string>) =>
+    vcs
+      .run({
+        operation: "ThreadArtifacts.omitTrackedFiles",
+        command: "git",
+        args: [
+          "-C",
+          root,
+          ...VcsProcess.WORKSPACE_GIT_HARDENED_CONFIG_ARGS,
+          "ls-files",
+          "-z",
+          "--",
+          ...pathspecs,
+        ],
+        cwd: root,
+        // Spawning inside a folder on a hung mount would block the server, past any timeout.
+        spawnCwd: process.cwd(),
+        allowNonZeroExit: true,
+        timeoutMs: 10_000,
+      })
+      .pipe(
+        Effect.map((result) => (result.exitCode === 0 ? new Set(result.stdout.split("\0")) : null)),
+        Effect.orElseSucceed(() => null),
+      );
+  const files = artifacts.flatMap((item) =>
+    item.kind === "file" && item.project ? [{ item, ...item.project }] : [],
+  );
+  const tracked = new Set<ListedThreadArtifact>();
+  yield* Effect.forEach(
+    Map.groupBy(files, (file) => file.root),
+    Effect.fnUntraced(function* ([root, group]) {
+      const pathspecs = group.map((file) => `:(literal)${file.relativePath}`);
+      const mainRoot = group[0]!.mainRoot;
+      // Git can't answer for a removed worktree, so ask the project's checkout.
+      const paths =
+        (yield* listTracked(root, pathspecs)) ??
+        (mainRoot === null ? null : yield* listTracked(mainRoot, pathspecs));
+      for (const file of group) if (paths?.has(file.relativePath)) tracked.add(file.item);
+    }),
+    { concurrency: 4, discard: true },
+  );
+  return artifacts.filter((item) => !tracked.has(item));
+});
 
 const encodeIds = Schema.encodeSync(Schema.fromJsonString(Schema.Array(Schema.Number)));
 
@@ -82,11 +170,11 @@ export function makeThreadArtifacts(sql: SqlClient.SqlClient) {
     threadId: ThreadId,
     attachmentsDir: string,
   ) {
-    const chunks: ThreadArtifact[][] = [];
+    const chunks: ListedThreadArtifact[][] = [];
     let bytes = 1;
-    const files = new Map<string, Extract<ThreadArtifact, { kind: "file" }>>();
-    const append = (item: ThreadArtifact) => {
-      const size = Buffer.byteLength(JSON.stringify(item)) + 1;
+    const files = new Map<string, ListedFile>();
+    const append = (item: ListedThreadArtifact) => {
+      const size = Buffer.byteLength(JSON.stringify({ ...item, project: undefined })) + 1;
       if (size + 1 > 64 * 1024) return;
       if (!chunks.length || bytes + size > 64 * 1024) {
         chunks.push([]);
@@ -95,7 +183,7 @@ export function makeThreadArtifacts(sql: SqlClient.SqlClient) {
       chunks[chunks.length - 1]!.push(item);
       bytes += size;
     };
-    const add = (item: ThreadArtifact) => {
+    const add = (item: ListedThreadArtifact) => {
       if (item.kind !== "file") return append(item);
       const prior = files.get(item.path);
       if (
@@ -178,6 +266,7 @@ export function makeThreadArtifacts(sql: SqlClient.SqlClient) {
       const rows = yield* sql<Candidate>`
         SELECT i.thread_id AS threadId, i.turn_item_id AS itemId, i.updated_at AS updatedAt,
           COALESCE(json_extract(t.payload_json, '$.worktreePath'), p.workspace_root) AS cwd,
+          p.workspace_root AS workspaceRoot,
           json_extract(i.payload_json,'$.text') AS text, json_extract(i.payload_json,'$.toolName') AS toolName,
           CASE WHEN i.type = 'dynamic_tool' THEN i.payload_json -> '$.output' END AS output
         FROM orchestration_v2_projection_turn_items i

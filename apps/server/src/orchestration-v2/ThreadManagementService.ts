@@ -1,4 +1,4 @@
-import type { ThreadArtifact } from "@supaterm/contracts/orchestrationV2";
+import type { ListedThreadArtifact } from "./ThreadArtifacts.ts";
 import { turnItemUpdateCanEndBackgroundWork } from "@supaterm/shared/orchestrationV2PendingBackgroundWork";
 import {
   CommandId,
@@ -475,7 +475,7 @@ export interface ThreadManagementServiceShape {
   readonly listThreadArtifacts: (
     threadId: ThreadId,
     attachmentsDir: string,
-  ) => Stream.Stream<ReadonlyArray<ThreadArtifact>, Orchestrator.OrchestratorV2Error>;
+  ) => Stream.Stream<ReadonlyArray<ListedThreadArtifact>, Orchestrator.OrchestratorV2Error>;
   readonly searchThreadStream: (
     input: OrchestrationV2SearchThreadInput,
   ) => Stream.Stream<OrchestrationV2SearchThreadResult, Orchestrator.OrchestratorV2Error>;

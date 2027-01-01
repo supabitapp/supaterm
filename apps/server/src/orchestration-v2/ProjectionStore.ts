@@ -1,5 +1,4 @@
-import { makeThreadArtifacts } from "./ThreadArtifacts.ts";
-import type { ThreadArtifact } from "@supaterm/contracts/orchestrationV2";
+import { makeThreadArtifacts, type ListedThreadArtifact } from "./ThreadArtifacts.ts";
 import {
   type PlanId,
   type ProviderSessionId,
@@ -896,7 +895,7 @@ export interface ProjectionStoreV2Shape {
   readonly listThreadArtifacts: (
     threadId: ThreadId,
     attachmentsDir: string,
-  ) => Stream.Stream<ReadonlyArray<ThreadArtifact>, ProjectionStoreV2Error>;
+  ) => Stream.Stream<ReadonlyArray<ListedThreadArtifact>, ProjectionStoreV2Error>;
   readonly searchThreadStream: (
     input: OrchestrationV2SearchThreadInput,
   ) => Stream.Stream<OrchestrationV2SearchThreadResult, ProjectionStoreV2Error>;
