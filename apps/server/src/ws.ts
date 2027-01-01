@@ -1,4 +1,5 @@
 import { mayAddThreadArtifact } from "@supaterm/shared/toolOutput";
+import { omitTrackedFiles } from "./orchestration-v2/ThreadArtifacts.ts";
 import * as RelayAccess from "./relay/RelayAccess.ts";
 import * as OrchestrationSkills from "./provider/OrchestrationSkills.ts";
 import {
@@ -310,6 +311,7 @@ import * as KnownWorkspaces from "./workspace/KnownWorkspaces.ts";
 import * as WorkspaceFileSystem from "./workspace/WorkspaceFileSystem.ts";
 import { readWorkflowScript } from "./orchestration-v2/workflowScriptQuery.ts";
 import * as WorkspacePaths from "./workspace/WorkspacePaths.ts";
+import * as VcsProcess from "./vcs/VcsProcess.ts";
 import * as VcsStatusBroadcaster from "./vcs/VcsStatusBroadcaster.ts";
 import * as VcsProvisioningService from "./vcs/VcsProvisioningService.ts";
 import * as GitWorkflowService from "./git/GitWorkflowService.ts";
@@ -3434,6 +3436,7 @@ export const layerWsRpc = (
         const environmentTheme = yield* EnvironmentTheme.EnvironmentThemeService;
         const externalLauncher = yield* ExternalLauncher.ExternalLauncher;
         const gitWorkflow = yield* GitWorkflowService.GitWorkflowService;
+        const vcsProcess = yield* VcsProcess.VcsProcess;
         const review = yield* ReviewService.ReviewService;
         const vcsProvisioning = yield* VcsProvisioningService.VcsProvisioningService;
         const vcsStatusBroadcaster = yield* VcsStatusBroadcaster.VcsStatusBroadcaster;
@@ -3715,6 +3718,11 @@ export const layerWsRpc = (
             getArtifactThumbnail?.(input) ?? Effect.succeed(null),
           [ORCHESTRATION_V2_WS_METHODS.listThreadArtifacts]: ({ threadId }) =>
             threadManagement.listThreadArtifacts(threadId, config.attachmentsDir).pipe(
+              Stream.mapEffect((artifacts) =>
+                omitTrackedFiles(artifacts).pipe(
+                  Effect.provideService(VcsProcess.VcsProcess, vcsProcess),
+                ),
+              ),
               Stream.mapError(
                 (cause) =>
                   new OrchestrationV2GetThreadProjectionError({

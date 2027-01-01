@@ -1,4 +1,4 @@
-import type { ThreadArtifact } from "@supaterm/contracts/orchestrationV2";
+import type { ListedThreadArtifact } from "./ThreadArtifacts.ts";
 import { projectComposerContextForProvider } from "@supaterm/shared/composerContextReferences";
 import { graphemeSegmenter } from "@supaterm/shared/graphemes";
 
@@ -762,7 +762,7 @@ export interface OrchestratorV2Shape {
   readonly listThreadArtifacts: (
     threadId: ThreadId,
     attachmentsDir: string,
-  ) => Stream.Stream<ReadonlyArray<ThreadArtifact>, OrchestratorV2Error>;
+  ) => Stream.Stream<ReadonlyArray<ListedThreadArtifact>, OrchestratorV2Error>;
   readonly searchThreadStream: (
     input: OrchestrationV2SearchThreadInput,
   ) => Stream.Stream<OrchestrationV2SearchThreadResult, OrchestratorV2Error>;
