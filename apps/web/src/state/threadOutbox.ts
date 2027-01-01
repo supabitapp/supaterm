@@ -34,7 +34,11 @@ import { resolveDefaultWorktreeBaseBranch } from "@supaterm/shared/git";
 import { resolveAssetUrl } from "@supaterm/client-runtime/state/assets";
 import { sourceControlClients } from "@supaterm/client-runtime/source-control-clients";
 import { normalizeThreadPullRequestKey } from "@supaterm/client-runtime/thread-pull-requests";
-import { attachmentUploadError } from "@supaterm/client-runtime/state/attachment-uploads";
+import { translatableError } from "@supaterm/client-runtime/errors";
+import {
+  attachmentUploadAdvice,
+  attachmentUploadError,
+} from "@supaterm/client-runtime/state/attachment-uploads";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import * as Atom from "effect/reactivity/Atom";
@@ -103,12 +107,15 @@ async function postAttachmentBytes(
   } catch (error) {
     throw new Error("Attachment upload disconnected.", { cause: error });
   }
-  if (!response.ok)
+  if (!response.ok) {
+    const advice = attachmentUploadAdvice(response.status);
+    if (advice) throw translatableError(advice);
     throw new Error(
       response.status >= 500 || response.status === 408 || response.status === 429
         ? `Attachment upload (${response.status}) disconnected.`
         : `Attachment upload failed (${response.status}).`,
     );
+  }
 }
 
 async function uploadAttachment(

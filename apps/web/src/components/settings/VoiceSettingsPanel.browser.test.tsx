@@ -276,6 +276,7 @@ it("tests the selected model after download and preserves its transcript across 
           });
           return {
             available: true,
+            destinationDisconnected: false,
             status,
             transcriptionEnvironmentId: target.environmentId,
             transcriptionEnvironmentLabel: target.label,
