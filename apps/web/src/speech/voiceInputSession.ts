@@ -36,6 +36,7 @@ import {
 } from "./browserVoiceInput";
 import { runEnvironmentSpeech } from "./runEnvironmentSpeech";
 import { bindAudioGrant, readCleanupGrant } from "./voiceConsent";
+import { cleanupContext, type DraftInput } from "./cleanupContext";
 import { playVoiceInputCue } from "./voiceInputCues";
 import { msg, getMessages, useMessages } from "gt-react";
 import { translatableError } from "@supaterm/client-runtime/errors";
@@ -43,12 +44,6 @@ import { translatableError } from "@supaterm/client-runtime/errors";
 const isEnvironmentInternalError = Schema.is(EnvironmentInternalError);
 
 export const IDLE_VOICE_STATE: VoiceInputState = { phase: "idle", error: null, errorAction: null };
-
-type DraftInput = {
-  readonly text: string;
-  readonly selection: { readonly start: number; readonly end: number };
-  readonly appendBoundary?: VoiceDraftSnapshot["appendBoundary"];
-};
 
 /** What a recording needs from its editor, read once when it starts. */
 export type VoiceRecordingContext = {
@@ -102,19 +97,6 @@ type RecordingOptions = Pick<OutboxVoice, "transcription" | "cleanup">;
 const FLOAT32_PCM_16KHZ_BYTES_PER_MS = 64;
 
 export const SILENT_ACTIVITY: VoiceInputSessionActivity = { level: 0, preview: null };
-
-/** The text around the caret, which is all that transcript cleanup needs of a draft. */
-export function cleanupContext({ text, selection }: DraftInput): DraftInput {
-  const limit = 1_024;
-  const start = Math.max(0, Math.min(selection.start, text.length));
-  const end = Math.max(start, Math.min(selection.end, text.length));
-  const before = text.slice(Math.max(0, start - limit), start);
-  const selected = text.slice(start, Math.min(end, start + limit));
-  return {
-    text: before + selected + text.slice(end, end + limit),
-    selection: { start: before.length, end: before.length + selected.length },
-  };
-}
 
 /**
  * The browser has one microphone, so every editor shares one dictation per destination. The

@@ -15,9 +15,9 @@ import { environmentSession, readPreparedConnection } from "../state/session";
 import { VoiceMessageError, type QueuedVoiceTranscriber } from "../state/threadOutboxVoice";
 import type { OutboxVoice } from "../state/threadOutboxSchema";
 import { readAppleSpeechLocales, resolveAppleSpeechLocale } from "./appleSpeech";
+import { cleanupContext } from "./cleanupContext";
 import { runEnvironmentSpeech } from "./runEnvironmentSpeech";
 import { bindAudioGrant, readCleanupGrant } from "./voiceConsent";
-import { cleanupContext } from "./voiceInputSession";
 
 const waitingToConnect = (m: M) =>
   new VoiceMessageError({
