@@ -433,6 +433,7 @@ export function useThreadListActions(): {
   ) =>
     showThreadUndoNotice({
       action,
+      title: thread.title,
       sequence,
       claim,
       undo: async () => {
@@ -474,6 +475,7 @@ export function useThreadListActions(): {
     };
     showThreadUndoNotice({
       action,
+      title: currentEntries.map((entry) => entry.thread.title).join(", "),
       count: currentEntries.length,
       sequence,
       claim,

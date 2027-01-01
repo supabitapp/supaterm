@@ -203,11 +203,14 @@ vi.mock("../../state/threads", () => ({
 
 import { appAtomRegistry } from "../../state/atom-registry";
 import { composerDraftsAtom } from "../../state/use-composer-drafts";
-import { dismissThreadUndoNotice, readThreadUndoNotice } from "./thread-undo-notice";
+import { dismissThreadUndoNotice, readThreadUndoNotices } from "./thread-undo-notice";
 import { useThreadListActions } from "./useThreadListActions";
 
 const primaryEnvironmentId = EnvironmentId.make("primary");
 const otherEnvironmentId = EnvironmentId.make("other");
+
+const readThreadUndoNotice = () => readThreadUndoNotices().at(-1) ?? null;
+const dismissAllUndoNotices = () => readThreadUndoNotices().forEach(dismissThreadUndoNotice);
 
 function makeThread(input: Partial<EnvironmentThreadShell> = {}): EnvironmentThreadShell {
   return makeThreadShellFixture({
@@ -256,7 +259,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  dismissThreadUndoNotice();
+  dismissAllUndoNotices();
   vi.useRealTimers();
   vi.unstubAllEnvs();
 });
@@ -507,6 +510,22 @@ describe("thread action undo", () => {
     state.failedAction = "markDone";
     expect(await useThreadListActions().markThreadDone(makeThread())).toBe(false);
     expect(readThreadUndoNotice()).toBeNull();
+  });
+
+  it("keeps an undo for each thread marked Done in a row", async () => {
+    const actions = useThreadListActions();
+    const first = makeThread({ id: ThreadId.make("first"), title: "First" });
+    const second = makeThread({ id: ThreadId.make("second"), title: "Second" });
+    await actions.markThreadDone(first);
+    await actions.markThreadDone(second);
+    expect(readThreadUndoNotices().map(({ title }) => title)).toEqual(["First", "Second"]);
+
+    await readThreadUndoNotices()[0]!.undo();
+    expect(state.requests.at(-1)).toMatchObject({
+      action: "reopen",
+      input: { threadId: first.id },
+    });
+    expect(readThreadUndoNotices().map(({ title }) => title)).toEqual(["Second"]);
   });
 
   it("expires undo after five seconds", async () => {
@@ -828,7 +847,7 @@ describe("bulk thread actions", () => {
     releaseSlowUnpin!();
     expect(await slowUnpin).toBe(2);
     expect(readThreadUndoNotice()?.action).toBe("Snoozed");
-    dismissThreadUndoNotice();
+    dismissAllUndoNotices();
     state.heldActions.clear();
 
     // 2. Bulk snooze on A + C (with C still pending) retires A's Unpin claim while keeping B undoable.
