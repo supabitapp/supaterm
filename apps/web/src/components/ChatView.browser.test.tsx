@@ -299,7 +299,7 @@ it("a first New worktree send reaches launch while Git status is pending", async
   await expect.element(setup.getByText("Check out files")).toBeVisible();
   await expect.element(setup.getByText("Start agent")).toBeVisible();
   await expect.element(setup.getByText(/^\d\.\ds$/).first()).toBeVisible();
-  await userEvent.click(setup.getByRole("button", { name: "Details" }));
+  await userEvent.click(setup.getByRole("button", { name: /^Check project and base branch/ }));
   await expect.element(setup.getByText("Project", { exact: true })).toBeVisible();
   launch.release();
   await expect.element(projectCheck).not.toBeInTheDocument();

@@ -74,6 +74,8 @@ export interface TimelineRowSharedState {
   markdownCwd: string | undefined;
   resolvedTheme: "light" | "dark";
   workspaceRoot: string | undefined;
+  /** The project's own folder, where `workspaceRoot` is the thread's worktree. */
+  projectRoot: string | null;
   /** Bare commands on this host run in cmd or PowerShell. */
   windowsHost?: boolean;
   skills: ReadonlyArray<ProviderMentionSkill>;
@@ -145,6 +147,8 @@ export const TimelineRowActivityCtx = createContext<TimelineRowActivityState>(nu
 export interface WorkGroupViewState {
   scrollPositions: Map<string, WorkGroupScrollAnchor>;
   expandedEntries: Set<string>;
+  /** Worktree setup rows the reader opened or closed; the others keep their default. */
+  openSetupRows: Map<string, boolean>;
 }
 
 /** One image the group's agent viewed; `item` is null until its URL resolves. */

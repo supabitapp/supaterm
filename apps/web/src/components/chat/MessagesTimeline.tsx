@@ -218,6 +218,7 @@ function timelineListStateFor(identity: string): {
     workGroupViewState: rememberedPosition?.disclosures?.workGroupState ?? {
       scrollPositions: new Map(),
       expandedEntries: new Set(),
+      openSetupRows: new Map(),
     },
   };
 }
@@ -371,6 +372,7 @@ interface MessagesTimelineProps {
   resolvedTheme: "light" | "dark";
   timestampFormat: TimestampFormat;
   workspaceRoot: string | undefined;
+  projectRoot?: string | null;
   skills?: ReadonlyArray<ProviderMentionSkill>;
   runs: ReadonlyArray<OrchestrationV2Run>;
   anchorMessageId: MessageId | null;
@@ -502,6 +504,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
   resolvedTheme,
   timestampFormat,
   workspaceRoot,
+  projectRoot = null,
   skills = EMPTY_TIMELINE_SKILLS,
   runs: runsProp,
   anchorMessageId,
@@ -1362,6 +1365,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
     markdownCwd,
     resolvedTheme,
     workspaceRoot,
+    projectRoot,
     windowsHost,
     skills,
     runs,
@@ -2203,7 +2207,8 @@ function WorktreeSetupTimelineRow({
         <WorktreeSetupCard
           environmentId={ctx.activeThreadEnvironmentId}
           snapshot={row.snapshot}
-          projectRoot={ctx.workspaceRoot}
+          projectRoot={ctx.projectRoot}
+          openRows={ctx.workGroupViewState.openSetupRows}
           embedded={row.embedded}
           onCancel={row.embedded ? null : ctx.onCancelWorktreeSetup}
           onSkipWorktree={row.embedded ? null : ctx.onSkipWorktree}
