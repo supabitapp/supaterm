@@ -1,13 +1,16 @@
 use std::{
     net::{IpAddr, Ipv4Addr},
-    sync::{Arc, Mutex as StdMutex},
+    sync::{
+        Arc, Mutex as StdMutex,
+        atomic::{AtomicBool, Ordering},
+    },
     time::{Duration, Instant},
 };
 
 use bytes::Bytes;
 use iroh::{
-    Endpoint, EndpointAddr,
-    endpoint::{Connection, RecvStream, SendStream},
+    EndpointAddr,
+    endpoint::{ConnectError, Connection, RecvStream, SendStream},
 };
 use n0_future::{FuturesUnordered, StreamExt};
 use tokio::{
@@ -20,7 +23,7 @@ use tokio::{
 use crate::{
     discovery::{self, Lookup, Record, Watch},
     guard::HostGuard,
-    node::{PathListener, TUNNEL_ALPN, watch_path},
+    node::{Bound, Dialer, MIN_ENDPOINT_AGE, PathListener, TUNNEL_ALPN, watch_path},
     protocol::Via,
     tunnel::reset,
 };
@@ -41,6 +44,7 @@ const ACCEPT_RETRY: Duration = Duration::from_millis(100);
 const ANSWER_WITHIN: Duration = Duration::from_secs(2);
 const ANSWER_CHECK: Duration = Duration::from_millis(20);
 const ANSWER_HEAD_START: Duration = Duration::from_millis(100);
+const STRANDED_CHECK: Duration = Duration::from_secs(1);
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Failure {
@@ -73,6 +77,8 @@ struct Unanswered {
 /// first. Streams already open keep the old connection, which may still recover.
 struct Live {
     conn: Connection,
+    /// Dropping the endpoint a connection was dialed on ends the connection.
+    _endpoint: Arc<Bound>,
     unanswered: StdMutex<Option<Unanswered>>,
 }
 
@@ -129,7 +135,9 @@ pub struct Target {
 }
 
 struct Shared {
-    endpoint: Endpoint,
+    dialer: Dialer,
+    /// Set until the next dial begins, which then ignores an earlier failure.
+    network_changed: AtomicBool,
     target: StdMutex<Target>,
     reset: Arc<Notify>,
     authority: String,
@@ -173,6 +181,7 @@ impl Doorway {
     /// so it is doubted until the host acknowledges a datagram. The host reads none.
     pub fn network_changed(&self) {
         self.shared.reset.notify_waiters();
+        self.shared.network_changed.store(true, Ordering::Relaxed);
         if let Ok(session) = self.shared.session.try_lock()
             && let Some((live, _)) = &session.live
             && live.conn.send_datagram(Bytes::from_static(&[0])).is_ok()
@@ -183,7 +192,7 @@ impl Doorway {
 }
 
 pub async fn open(
-    endpoint: Endpoint,
+    dialer: Dialer,
     target: Target,
     preferred_port: Option<u16>,
     on_path: impl Fn(Option<Via>, Option<IpAddr>) + Send + Sync + 'static,
@@ -195,7 +204,8 @@ pub async fn open(
     };
     let authority = format!("127.0.0.1:{}", listener.local_addr()?.port());
     let shared = Arc::new(Shared {
-        endpoint,
+        dialer,
+        network_changed: AtomicBool::new(false),
         target: StdMutex::new(target),
         reset: Arc::default(),
         authority: authority.clone(),
@@ -230,9 +240,20 @@ pub async fn open(
 }
 
 impl Shared {
-    async fn dial(&self, target: Target, mut watch: Option<&mut Watch>) -> Option<Connection> {
+    async fn dial(
+        &self,
+        target: Target,
+        mut watch: Option<&mut Watch>,
+    ) -> Option<(Arc<Bound>, Connection)> {
         let id = target.addr.id;
-        let connect = |addr| self.endpoint.connect(addr, TUNNEL_ALPN);
+        let mut replacements = self.dialer.replacements();
+        let connect = |addr| {
+            let endpoint = self.dialer.endpoint();
+            async move {
+                let conn = endpoint.connect(addr, TUNNEL_ALPN).await?;
+                Ok::<_, ConnectError>((endpoint, conn))
+            }
+        };
         let mut attempts = FuturesUnordered::new();
         let mut nearby = target.nearby;
         let mut fallback_relays = target.lookup.map(|lookup| lookup.relays);
@@ -249,6 +270,7 @@ impl Shared {
         let mut pending = false;
         let mut unavailable = false;
         let mut received_snapshot = false;
+        let mut stranded = tokio::time::interval(STRANDED_CHECK);
         let wait = tokio::time::sleep(NEARBY_AFTER);
         tokio::pin!(wait);
         loop {
@@ -279,7 +301,11 @@ impl Shared {
             }
             tokio::select! {
                 Some(dialed) = attempts.next() => {
-                    if let Ok(conn) = dialed { return Some(conn); }
+                    if let Ok(dialed) = dialed { return Some(dialed); }
+                }
+                _ = stranded.tick() => self.dialer.revive(MIN_ENDPOINT_AGE).await,
+                Ok(()) = replacements.changed() => {
+                    if !current.is_empty() { attempts.push(connect(current.clone())); }
                 }
                 Some(found) = probes.next() => {
                     if let Some(addr) = found { attempts.push(connect(addr)); }
@@ -324,13 +350,16 @@ impl Shared {
             (Some(lookup), _) => *watch = Some(lookup.clone().start(id, self.reset.clone())),
             (None, _) => *watch = None,
         }
+        let network_changed = self.network_changed.swap(false, Ordering::Relaxed);
         if let Some((failure, at)) = *failed
             && !watch.as_mut().is_some_and(Watch::take_fresh_home)
+            && !network_changed
             && at.elapsed() < FAILURE_MEMORY
         {
             return Err(failure);
         }
         *failed = None;
+        self.dialer.revive(MIN_ENDPOINT_AGE).await;
         let dial = tokio::time::timeout(CONNECT_TIMEOUT, self.dial(target, watch.as_mut()));
         let dialed = match live {
             Some((quiet, _)) => tokio::select! {
@@ -343,7 +372,7 @@ impl Shared {
             None => dial.await,
         };
         match dialed {
-            Ok(Some(conn)) => {
+            Ok(Some((endpoint, conn))) => {
                 session.watch = None;
                 if let Some((_, watcher)) = session.live.take() {
                     watcher.abort();
@@ -351,6 +380,7 @@ impl Shared {
                 let watcher = tokio::spawn(watch_path(conn.clone(), self.on_path.clone()));
                 let live = Arc::new(Live {
                     conn,
+                    _endpoint: endpoint,
                     unanswered: StdMutex::default(),
                 });
                 session.live = Some((live.clone(), watcher));
@@ -359,7 +389,8 @@ impl Shared {
             _ => {
                 // A fresh endpoint may still be choosing its relay, so give it a
                 // moment before blaming the network for a host that is offline.
-                let online = tokio::time::timeout(ONLINE_GRACE, self.endpoint.online());
+                let endpoint = self.dialer.endpoint();
+                let online = tokio::time::timeout(ONLINE_GRACE, endpoint.online());
                 let missing = watch
                     .as_ref()
                     .is_some_and(|w| *w.record.borrow() == Record::Missing);

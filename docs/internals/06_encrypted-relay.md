@@ -71,6 +71,15 @@ else cannot reach a relay host as a paired client.
   old connection. It never closes the old one, whose open streams may still recover. iroh sends the
   new dial along the old connection's path, so if that path is what died, the dial waits for iroh
   to drop it.
+- **A client endpoint that lost its relay is replaced, not waited for.** iroh's relay retry delay
+  grows past 16 seconds and nothing can cut it short. All of a client's hosts share one endpoint, so
+  after an outage every one of them would look offline on a working network. New and waiting dials
+  move to a fresh endpoint, which has a new client ID and knows no old paths. Open connections keep
+  the endpoint they were dialed on, which still hears of network changes and closes after the last of
+  them ([`node.rs`](../../native/iroh/src/node.rs)).
+- **Android counts all doorways as one host.** OkHttp limits running requests per host name and
+  ignores the port, so the app raises that limit. Otherwise a few sleeping machines would hold up
+  requests to the ones that are awake.
 - **Tunnels never retry on their own.** The
   [supervisor](./09_connection-runtime.md#one-transport-retry-owner) does. A tunnel cannot see a
   client abandon a loopback request, so a retry loop there would keep dialing an offline host long

@@ -214,7 +214,7 @@ impl Runtime {
                     node::bind_client(&node::parse_relay_urls(&relay_urls)?, lookup.transpose()?)
                         .await?;
                 (self.emit)(Event::Ready {
-                    endpoint_id: dialer.endpoint.id().to_string(),
+                    endpoint_id: dialer.endpoint().id().to_string(),
                 });
                 self.client = Some(dialer);
             }
@@ -273,13 +273,16 @@ impl Runtime {
                             |url| iroh::EndpointAddr::new(host).with_relay_url(url),
                         ),
                         nearby: node::nearby(host, &direct_addrs),
-                        lookup: dialer.lookup.map(|client| crate::discovery::Lookup {
-                            client,
-                            relays,
-                            updated: Arc::new(move || {
-                                emit(Event::DialUpdated { id: dial.clone() })
+                        lookup: dialer
+                            .lookup
+                            .clone()
+                            .map(|client| crate::discovery::Lookup {
+                                client,
+                                relays,
+                                updated: Arc::new(move || {
+                                    emit(Event::DialUpdated { id: dial.clone() })
+                                }),
                             }),
-                        }),
                     }
                 } else {
                     Target {
@@ -297,7 +300,7 @@ impl Runtime {
                 }
                 let emit = self.emit.clone();
                 let dial = id.clone();
-                let doorway = doorway::open(dialer.endpoint, target, port, move |via, peer_ip| {
+                let doorway = doorway::open(dialer, target, port, move |via, peer_ip| {
                     emit(Event::DialPath {
                         id: dial.clone(),
                         via,
@@ -361,7 +364,7 @@ impl Runtime {
             }
             Command::NetworkChange => {
                 if let Some(dialer) = &self.client {
-                    dialer.endpoint.network_change().await;
+                    dialer.network_changed().await;
                 }
                 for doorway in self.dials.values() {
                     doorway.network_changed();
@@ -493,6 +496,7 @@ impl Runtime {
     }
 
     async fn shutdown(mut self) {
+        let dialed = self.client.take().map(|dialer| dialer.endpoints());
         self.dials.clear();
         for (_, task) in self.joins.drain() {
             task.abort();
@@ -503,8 +507,8 @@ impl Runtime {
         if let Some(share) = self.share.take() {
             share.stop().await;
         }
-        if let Some(dialer) = self.client.take() {
-            dialer.endpoint.close().await;
+        for endpoint in dialed.into_iter().flatten() {
+            endpoint.close().await;
         }
     }
 }

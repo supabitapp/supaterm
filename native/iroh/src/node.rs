@@ -1,17 +1,21 @@
 use std::{
     collections::HashSet,
     net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr},
-    sync::Arc,
+    sync::{Arc, Mutex as StdMutex, Weak},
     time::Duration,
 };
 
 use futures_lite::StreamExt;
 use iroh::{
     Endpoint, EndpointAddr, EndpointId, RelayConfig, RelayMode, RelayUrl, SecretKey, TransportAddr,
+    Watcher,
     endpoint::{Connection, IdleTimeout, Path, QuicTransportConfig, VarInt, presets},
 };
 use thiserror::Error;
-use tokio::sync::Mutex;
+use tokio::{
+    sync::{Mutex, watch},
+    time::Instant,
+};
 use url::Url;
 
 use crate::protocol::Via;
@@ -35,6 +39,15 @@ const MAX_STREAMS: u32 = 256;
 const MAX_STREAMS_PER_GUEST: u32 = 32;
 const KEEP_ALIVE: Duration = Duration::from_secs(15);
 const IDLE_TIMEOUT: Duration = Duration::from_secs(45);
+/// How long a new endpoint gets to reach a relay before a dial may replace it. Counted from its
+/// bind, not from when it lost the relay.
+#[cfg(not(test))]
+pub const MIN_ENDPOINT_AGE: Duration = Duration::from_secs(10);
+#[cfg(test)]
+pub const MIN_ENDPOINT_AGE: Duration = Duration::from_secs(1);
+/// A network change is evidence that the relay's retry delay is stale, so it waits only long
+/// enough to treat a burst of them as one.
+pub const MIN_ENDPOINT_AGE_ON_NETWORK_CHANGE: Duration = Duration::from_secs(1);
 
 #[derive(Debug, Error)]
 pub enum NodeError {
@@ -118,22 +131,98 @@ fn relay_config(relay: RelayUrl) -> RelayConfig {
 }
 
 type Listed = Arc<Mutex<HashSet<RelayUrl>>>;
-/// A client endpoint. iroh sends a relay its token only when the relay is in the
+
+/// An endpoint that says goodbye to its hosts once nothing dials or holds a connection on it.
+pub struct Bound(Endpoint);
+
+impl std::ops::Deref for Bound {
+    type Target = Endpoint;
+
+    fn deref(&self) -> &Endpoint {
+        &self.0
+    }
+}
+
+impl Drop for Bound {
+    fn drop(&mut self) {
+        if let Ok(runtime) = tokio::runtime::Handle::try_current() {
+            let endpoint = self.0.clone();
+            runtime.spawn(async move { endpoint.close().await });
+        }
+    }
+}
+
+/// The client's endpoint. iroh sends a relay its token only when the relay is in the
 /// endpoint's own list, and a dial can name one that is not, so `addr` lists it
 /// first. Listing a relay makes iroh measure the network again, so it is done once.
 #[derive(Clone)]
 pub struct Dialer {
-    pub endpoint: Endpoint,
+    current: Arc<watch::Sender<Arc<Bound>>>,
+    /// Endpoints that were replaced and may still carry connections.
+    replaced: Arc<StdMutex<Vec<Weak<Bound>>>>,
+    bound_at: Arc<Mutex<Instant>>,
     listed: Listed,
     pub lookup: Option<crate::pkarr::Client>,
 }
 
 impl Dialer {
+    pub fn endpoint(&self) -> Arc<Bound> {
+        self.current.borrow().clone()
+    }
+
+    pub fn replacements(&self) -> watch::Receiver<Arc<Bound>> {
+        self.current.subscribe()
+    }
+
+    /// The current endpoint and every replaced one still in use.
+    pub fn endpoints(&self) -> Vec<Arc<Bound>> {
+        let mut endpoints = vec![self.endpoint()];
+        if let Ok(mut replaced) = self.replaced.lock() {
+            replaced.retain(|endpoint| endpoint.strong_count() > 0);
+            endpoints.extend(replaced.iter().filter_map(Weak::upgrade));
+        }
+        endpoints
+    }
+
+    pub async fn network_changed(&self) {
+        self.revive(MIN_ENDPOINT_AGE_ON_NETWORK_CHANGE).await;
+        for endpoint in self.endpoints() {
+            endpoint.network_change().await;
+        }
+    }
+
+    /// Replaces an endpoint that lost its relay. iroh retries a relay after a delay that grows
+    /// past 16 seconds and cannot be cut short, so after an outage every host would wait it out
+    /// on a network that works. Open connections keep the endpoint they were dialed on.
+    pub async fn revive(&self, min_age: Duration) {
+        let mut bound_at = self.bound_at.lock().await;
+        if bound_at.elapsed() < min_age {
+            return;
+        }
+        let online = self
+            .endpoint()
+            .home_relay_status()
+            .get()
+            .iter()
+            .any(|relay| relay.is_connected());
+        let listed = self.listed.lock().await;
+        if online || listed.is_empty() {
+            return;
+        }
+        if let Ok(endpoint) = builder(listed.iter().cloned()).bind().await {
+            *bound_at = Instant::now();
+            let previous = self.current.send_replace(Arc::new(Bound(endpoint)));
+            if let Ok(mut replaced) = self.replaced.lock() {
+                replaced.push(Arc::downgrade(&previous));
+            }
+        }
+    }
+
     pub async fn list(&self, relays: &Relays) {
         let mut listed = self.listed.lock().await;
         for relay in relays.iter() {
             if listed.insert(relay.clone()) {
-                self.endpoint
+                self.endpoint()
                     .insert_relay(relay.clone(), Arc::new(relay_config(relay.clone())))
                     .await;
             }
@@ -192,7 +281,9 @@ pub async fn bind_client(relays: &[RelayUrl], lookup: Option<Url>) -> Result<Dia
         .map_err(|e| NodeError::Bind(e.to_string()))?;
     Ok(Dialer {
         lookup: lookup.map(|url| crate::pkarr::Client::new(&endpoint, url)),
-        endpoint,
+        current: Arc::new(watch::Sender::new(Arc::new(Bound(endpoint)))),
+        replaced: Arc::default(),
+        bound_at: Arc::new(Mutex::new(Instant::now())),
         listed,
     })
 }

@@ -52,6 +52,13 @@ class SupatermNativeControlsModule : Module() {
       DateFormat.is24HourFormat(context)
     }
 
+    // OkHttp runs 5 requests per host name and ignores the port. Every relay machine is a port on
+    // 127.0.0.1, so a few that are asleep would hold up requests to the ones that are awake.
+    Function("shareFetchLimitAcrossHosts") {
+      runCatching { fetchClient()?.dispatcher?.run { maxRequestsPerHost = maxRequests } }
+      Unit
+    }
+
     Function("dropIdleFetchConnections") {
       runCatching { fetchClient()?.connectionPool?.evictAll() }
       Unit
