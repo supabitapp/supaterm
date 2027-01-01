@@ -74,8 +74,6 @@ import {
   summarizeToolGroup,
   toolGroupSummaryKind,
   latestRunningWork,
-  workEntriesViewedImagePaths,
-  workGroupImages,
   type ToolGroupSummaryKind,
   type WorkLogPresentationEntry,
   type WorkLogToolLifecycleStatus,
@@ -293,8 +291,6 @@ type ThreadFeedEntryContent =
     }
   | {
       readonly type: "work-toggle";
-      readonly pendingImagePaths?: readonly string[];
-      readonly viewedImagePaths?: readonly string[];
       readonly id: string;
       readonly createdAt: string;
       readonly runId: RunId | null;
@@ -317,7 +313,6 @@ type ThreadFeedEntryContent =
     }
   | {
       readonly type: "run-fold";
-      readonly viewedImagePaths?: readonly string[];
       readonly deferredWorkItemIds?: ReadonlyArray<string>;
       readonly workingSince?: string;
       readonly agents?: { readonly active: number; readonly total: number };
@@ -1424,7 +1419,6 @@ export function threadFeedActivityIsVisible(
 }
 
 interface ThreadFeedRunFold {
-  readonly viewedImagePaths?: readonly string[];
   readonly deferredWorkItemIds?: ReadonlyArray<string>;
   readonly runId: RunId;
   readonly createdAt: string;
@@ -1982,15 +1976,7 @@ function deriveThreadFeedRunFolds(
             )
           : [],
       );
-      const viewedImagePaths = workEntriesViewedImagePaths(
-        segment.entries.flatMap((entry) =>
-          entry.type === "activity-group" && hiddenEntryIds.has(entry.id)
-            ? entry.activities.map((activity) => activity.workEntry)
-            : [],
-        ),
-      );
       foldsByAnchorId.set(firstHiddenEntry.id, {
-        viewedImagePaths,
         ...(deferredWorkItemIds.length > 0 ? { deferredWorkItemIds } : {}),
         runId: segment.runId,
         createdAt: firstHiddenEntry.createdAt,
@@ -2791,12 +2777,9 @@ export function deriveThreadFeedPresentation(
       const historyEndOrdinal = expanded
         ? feedEntryHistoryEndOrdinal(entry)
         : fold.historyEndOrdinal;
-      const viewedImagePaths = expanded ? undefined : fold.viewedImagePaths;
       let row = runFoldRowsCache.get(entry);
       if (
         !row ||
-        row.viewedImagePaths?.length !== viewedImagePaths?.length ||
-        row.viewedImagePaths?.some((path, index) => path !== viewedImagePaths?.[index]) ||
         row.runId !== fold.runId ||
         row.createdAt !== fold.createdAt ||
         row.historyEndOrdinal !== historyEndOrdinal ||
@@ -2809,7 +2792,6 @@ export function deriveThreadFeedPresentation(
         row = {
           type: "run-fold",
           id: `run-fold:${fold.runId}`,
-          ...(viewedImagePaths && { viewedImagePaths }),
           ...(fold.deferredWorkItemIds ? { deferredWorkItemIds: fold.deferredWorkItemIds } : {}),
           createdAt: fold.createdAt,
           historyEndOrdinal,
@@ -3370,7 +3352,6 @@ function appendToolGroupRows(
   const shimmer = activeTail && (active || latestActivity.status === "success");
   const singleActivity = activities.length === 1 ? latestActivity : null;
   const workEntries = activities.map((activity) => activity.workEntry);
-  const { viewedImagePaths, pendingImagePaths } = workGroupImages(workEntries);
   const groupSummary = summarizeToolGroup(workEntries, resolve, locale);
   let thought = "";
   let streamingThoughtItemId: TurnItemId | undefined;
@@ -3410,12 +3391,7 @@ function appendToolGroupRows(
         : groupSummary.summary;
   const id = shimmer ? LIVE_ACTIVITY_ROW_ID : `${live ? "work-live" : "work-toggle"}:${groupId}`;
 
-  if (
-    !viewedImagePaths.length &&
-    !pendingImagePaths.length &&
-    singleActivity !== null &&
-    singleActivity.workEntry.itemType !== "reasoning"
-  ) {
+  if (singleActivity !== null && singleActivity.workEntry.itemType !== "reasoning") {
     result.push({
       type: "activity-group",
       id,
@@ -3453,8 +3429,6 @@ function appendToolGroupRows(
     : undefined;
   result.push({
     type: "work-toggle",
-    viewedImagePaths,
-    pendingImagePaths,
     id,
     historyEndOrdinal: activities.at(-1)?.projectedItem.item.ordinal,
     createdAt: sourceGroup.createdAt,

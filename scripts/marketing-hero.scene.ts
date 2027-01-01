@@ -18,7 +18,6 @@ interface SceneTurn {
   readonly workedSeconds: number;
   /** The folded work log. A turn needs one entry to show its "Worked for …" row. */
   readonly commands: ReadonlyArray<string>;
-  readonly images?: ReadonlyArray<string>;
 }
 
 interface SceneHeroThread {
@@ -59,18 +58,11 @@ export const HERO_THREAD: SceneHeroThread = {
   pullRequest: 37262,
   turns: [
     {
-      prompt:
-        "Our image preview dialog opens, but onToggle never fires after hydration. Is that us or React?",
+      prompt: "Our dialog's onToggle never fires after hydration. Is that us or React?",
       reply:
         "It was React. `toggle` and `beforetoggle` do not bubble up to the root, so React has to listen on each `<dialog>` itself. It did that for dialogs rendered on the client, but not for hydrated ones.\n\nThis is already fixed in [#37262](https://github.com/react/react/pull/37262).",
       startedMinutesAgo: 14,
       workedSeconds: 96,
-      images: [
-        "assets/dev/blueprint-universal-1024.png",
-        "assets/nightly/nightly-universal-1024.png",
-        "assets/prod/black-universal-1024.png",
-        "apps/marketing/public/og.jpg",
-      ],
       commands: ['gh search prs --repo react/react "onToggle dialog"'],
     },
     {

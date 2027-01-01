@@ -6447,7 +6447,6 @@
   "e2d0451ba6d5d4b9": ["The theme's \"", ["name"], "\" must be a literal CSS color."],
   "e2db09d45261fa19": ["Comments can contain up to ", ["count"], " characters."],
   "e2dd1df33d37f171": "ChatGPT usage limit reached",
-  "b2c0f3e7631946a4": "Loading image…",
   "e2e8254c030c566c": "Hidden from agent",
   "e2fb20ffcf133b45": "Changed files",
   "e302d19ce54a659b": "Open a device in the Device panel",

@@ -360,7 +360,7 @@ import {
   type RenderReasoning,
   WORK_GROUP_TOGGLE_HEIGHT,
 } from "./thread-work-log";
-import { ViewedImageThumbnails, viewedImageSource } from "./ViewedImageThumbnails";
+import { viewedImageSource } from "./viewedImageSource";
 import type { ViewedImageRenderer } from "./thread-work-log-detail";
 import { SubagentStatusDot } from "./SubagentStatusDot";
 import { ThreadSubagentGroup } from "./thread-subagent-group";
@@ -2437,7 +2437,6 @@ function renderFeedEntry(
     | "onEditPendingMessage"
     | "threadId"
   > & {
-    readonly workspaceRoot: string | null | undefined;
     readonly pendingActivityMessageId: string | undefined;
     readonly slowMessageId: MessageId | null;
     readonly formatMessageTime: (input: string) => string;
@@ -2485,19 +2484,6 @@ function renderFeedEntry(
 ) {
   const entry = info.item;
   const { markdownStyles, iconSubtleColor, userBubbleColor } = props;
-  const pendingImagePaths = entry.type === "work-toggle" ? entry.pendingImagePaths : undefined;
-  const thumbnails =
-    "viewedImagePaths" in entry && (entry.viewedImagePaths?.length || pendingImagePaths?.length) ? (
-      <ViewedImageThumbnails
-        paths={entry.viewedImagePaths ?? []}
-        pendingPaths={pendingImagePaths}
-        environmentId={props.environmentId}
-        threadId={props.threadId}
-        workspaceRoot={props.workspaceRoot}
-        animate={props.motionEnabled && entry.type === "work-toggle" && entry.live}
-        onPressPreview={props.onPressPreview}
-      />
-    ) : null;
 
   if (entry.type === "pending-fold") {
     return (
@@ -2567,7 +2553,6 @@ function renderFeedEntry(
             <SymbolView name="chevron.right" size={12} tintColor={iconSubtleColor} />
           </Pressable>
         ) : null}
-        {thumbnails}
       </View>
     );
   }
@@ -2656,7 +2641,6 @@ function renderFeedEntry(
   if (entry.type === "work-toggle") {
     return (
       <ThreadWorkGroupToggle
-        trailing={thumbnails}
         detailRef={props.detailRef}
         environmentId={props.environmentId}
         rowSizing={props.workRowSizing}
@@ -4588,12 +4572,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
     const source = viewedImageSource(path, props);
     return source ? (
       <MarkdownImageAvailableWidthContext value={contentWidth}>
-        <ThreadMarkdownImage
-          {...source}
-          alt={source.name}
-          storedSize={storedSize}
-          onPressPreview={onPressPreview}
-        />
+        <ThreadMarkdownImage {...source} storedSize={storedSize} onPressPreview={onPressPreview} />
       </MarkdownImageAvailableWidthContext>
     ) : null;
   };
@@ -5347,8 +5326,6 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
   // corrects each row's height as it mounts — the feed visibly jumps.
   const getFixedItemSize = (entry: ThreadFeedRow, index: number) => {
     if (index === setupAnchorIndex) return undefined;
-    if ("viewedImagePaths" in entry && entry.viewedImagePaths?.length) return undefined;
-    if (entry.type === "work-toggle" && entry.pendingImagePaths?.length) return undefined;
     if (gapSeamsByRow.has(entry.id)) return undefined;
     if (entry.type === "pending-fold") {
       return workRowSizing.fixedRowHeight === undefined
@@ -5528,7 +5505,6 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
             dispatchingMessageId: props.dispatchingMessageId,
             pendingActivityMessageId,
             slowMessageId,
-            workspaceRoot: props.workspaceRoot,
             onEditPendingMessage: props.onEditPendingMessage,
             onOpenAgents: props.onOpenAgents,
             onUseArtifactTemplate: props.onUseArtifactTemplate,

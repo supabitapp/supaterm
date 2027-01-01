@@ -369,58 +369,6 @@ export const SimpleWorkEntryRow = memo(function SimpleWorkEntryRow(props: WorkEn
   return props.headless ? <WorkLogList>{link}</WorkLogList> : link;
 });
 
-export function ViewedImageThumbnails({
-  paths,
-  pendingPaths,
-  live,
-}: {
-  paths: readonly string[];
-  pendingPaths?: readonly string[] | undefined;
-  live?: boolean;
-}) {
-  const { threadRef, workspaceRoot, onImageExpand } = use(TimelineRowCtx);
-  const gt = useGT();
-  if (!threadRef) return null;
-  return (
-    <div className="ms-auto flex max-w-[min(45%,11rem)] shrink-0 flex-row-reverse overflow-x-auto [scrollbar-width:none]">
-      <div className="flex shrink-0 gap-1 py-0.5" data-image-gallery>
-        {paths.map((path) => {
-          const image = resolveViewedImageAsset(path, {
-            threadId: threadRef.threadId,
-            workspaceRoot,
-          });
-          return image ? (
-            <ChatMarkdownAssetImage
-              key={path}
-              environmentId={threadRef.environmentId}
-              resource={image.resource}
-              alt={image.alt}
-              srcFragment={image.srcFragment}
-              workspaceRoot={workspaceRoot}
-              thumbnail
-              style={{ width: "auto", height: "1.5rem", minWidth: "1.5rem", maxWidth: "4rem" }}
-              className={cn(
-                "shrink-0 rounded-sm bg-muted/60 object-contain focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring",
-                live &&
-                  "motion-safe:transition-[opacity,scale] motion-safe:duration-200 motion-safe:ease-out motion-safe:starting:scale-90 motion-safe:starting:opacity-0",
-              )}
-              onImageExpand={onImageExpand}
-            />
-          ) : null;
-        })}
-        {pendingPaths?.map((path) => (
-          <span
-            key={path}
-            role="status"
-            aria-label={gt`Loading image`}
-            className="h-6 w-10 shrink-0 rounded-sm border border-border/40 bg-muted/60"
-          />
-        ))}
-      </div>
-    </div>
-  );
-}
-
 function WorkEntryLogRow(props: WorkEntryRowProps) {
   const messages = useMessages();
   const gt = useGT();
@@ -989,7 +937,7 @@ function WorkEntryLogDetails({
   const m = useMessages();
   const ctx = use(TimelineRowCtx);
   const groupViewedImages = use(WorkGroupViewCtx)?.viewedImages;
-  // Images in this entry's expanded body page through the group's viewed images, like its strip.
+  // Images in this entry's expanded body page through the group's viewed images.
   const expandImage =
     viewedImage && groupViewedImages
       ? (preview: ExpandedImagePreview) =>

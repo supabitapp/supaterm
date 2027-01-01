@@ -210,8 +210,7 @@ jobs:
             /apps/mobile/deps/
             !/apps/docs/
             !/apps/infra/
-            !/assets/nightly/*
-            /assets/nightly/nightly-universal-1024.png
+            !/assets/nightly/
             !/docs/
         run: &shallow_checkout |
           export GIT_TERMINAL_PROMPT=0
