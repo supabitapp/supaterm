@@ -16,10 +16,7 @@ import {
   type ServerProvider,
   isProviderAvailable,
 } from "@supaterm/contracts/server";
-import {
-  type ServerSettings,
-  resolveProjectProviderInstanceEnabled,
-} from "@supaterm/contracts/settings";
+import { type ServerSettings, resolveReportedProviderEnabled } from "@supaterm/contracts/settings";
 
 import * as DateTime from "effect/DateTime";
 
@@ -179,11 +176,7 @@ export function resolveNewThreadModelSelection(input: {
     !isProviderAvailable(fallback) ||
     exhaustedUsageWindow(fallback, input.now, input.fallbackSelection.model) ||
     (input.settings &&
-      !resolveProjectProviderInstanceEnabled(
-        input.settings,
-        input.projectId ?? null,
-        fallback.instanceId,
-      ))
+      !resolveReportedProviderEnabled(input.settings, input.projectId ?? null, fallback))
   )
     return unchanged;
   return {

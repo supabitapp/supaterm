@@ -3,10 +3,7 @@ import { repositoryGroupingKeyOf, type RepositoryIdentity } from "@supaterm/cont
 import type { ModelSelection } from "@supaterm/contracts/modelSelection";
 import type { PullRequestLinkedThreadsResult } from "@supaterm/contracts/pullRequest";
 import type { ServerProvider } from "@supaterm/contracts/server";
-import {
-  type ServerSettings,
-  resolveProjectProviderInstanceEnabled,
-} from "@supaterm/contracts/settings";
+import { type ServerSettings, resolveReportedProviderEnabled } from "@supaterm/contracts/settings";
 import type {
   ThreadLinkedPullRequest,
   ThreadPullRequestLink,
@@ -323,7 +320,10 @@ const PROVIDER_ALIASES: Record<string, string> = {
  */
 export function resolvePromptLinkModelSelection(
   providers: ReadonlyArray<
-    Pick<ServerProvider, "instanceId" | "driver" | "enabled" | "availability" | "status"> & {
+    Pick<
+      ServerProvider,
+      "instanceId" | "driver" | "enabled" | "installed" | "auth" | "availability" | "status"
+    > & {
       readonly models: ReadonlyArray<
         SelectableModelOption & { readonly isDefault?: boolean | undefined }
       >;
@@ -340,11 +340,7 @@ export function resolvePromptLinkModelSelection(
     (provider) =>
       provider.driver.toLowerCase() === driver &&
       (context
-        ? resolveProjectProviderInstanceEnabled(
-            context.settings,
-            context.projectId,
-            provider.instanceId,
-          )
+        ? resolveReportedProviderEnabled(context.settings, context.projectId, provider)
         : provider.enabled) &&
       provider.availability !== "unavailable",
   );

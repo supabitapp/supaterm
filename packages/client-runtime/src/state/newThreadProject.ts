@@ -2,7 +2,7 @@ import type { ProjectId } from "@supaterm/contracts/baseSchemas";
 import { isManagedDriverAllowed } from "@supaterm/contracts/managedPolicy";
 import { isProviderDriverKind } from "@supaterm/contracts/providerInstance";
 import type { ServerConfig, ServerProvider } from "@supaterm/contracts/server";
-import { resolveProjectProviderInstanceEnabled } from "@supaterm/contracts/settings";
+import { resolveReportedProviderEnabled } from "@supaterm/contracts/settings";
 
 import type { EnvironmentProject } from "./models.ts";
 import {
@@ -47,7 +47,7 @@ export function projectHasReadyProvider(
       (!isProviderDriverKind(provider.driver) ||
         isManagedDriverAllowed(managedPolicy, provider.driver)) &&
       (settings
-        ? resolveProjectProviderInstanceEnabled(settings, projectId, provider.instanceId)
+        ? resolveReportedProviderEnabled(settings, projectId, provider)
         : provider.enabled) &&
       provider.availability !== "unavailable" &&
       provider.auth.status !== "unauthenticated",

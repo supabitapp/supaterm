@@ -8,7 +8,7 @@ import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
 import type { ThreadContextRecord } from "@supaterm/contracts/composerContext";
 import type { ScopedProjectRef } from "@supaterm/contracts/environment";
 import { type ProviderDriverKind, ProviderInstanceId } from "@supaterm/contracts/providerInstance";
-import { resolveProjectProviderInstanceEnabled } from "@supaterm/contracts/settings";
+import { resolveReportedProviderEnabled } from "@supaterm/contracts/settings";
 import {
   scopedThreadKey,
   scopeProjectRef,
@@ -166,10 +166,10 @@ export function useDraftEnvironmentRouting(input: DraftEnvironmentRoutingInput) 
                     provider.instanceId === activeProviderInstanceId) &&
                   provider.driver === selectedProvider &&
                   (environment.serverConfig?.settings
-                    ? resolveProjectProviderInstanceEnabled(
+                    ? resolveReportedProviderEnabled(
                         environment.serverConfig.settings,
                         candidate.projectId,
-                        provider.instanceId,
+                        provider,
                       )
                     : provider.enabled) &&
                   provider.installed &&
