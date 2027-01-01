@@ -46,6 +46,12 @@ Removing a platform's credentials disables its sends. Before enabling clients, c
 - Each paired environment gets its own sender secret. The phone grants it by digest and hands it to that environment over the authenticated pairing channel. Encryption keys stay independent of both credentials.
 - Senders retry 409, 429 and 503 with the same event ID and deadline. A 410 retires the registration or live activity on the host. A 502 means the provider rejected the gateway's credentials, so check the gateway configuration before retrying. The phone still deduplicates events and rejects expired or unauthenticated content.
 
+## Change a message format
+
+Hosts and phones update separately, so a host keeps sending each phone the newest format it reported it can read. Released phones cannot be fixed, so never change a format they already read.
+
+Add a new format to [messages.ts](../../apps/server/src/push/testing/messages.ts) and run `node apps/server/src/push/testing/messages.ts`. It seals a sample of the new message and keeps the committed ones. The server test checks that hosts still send every sample, and [Mobile Push](../../.github/workflows/mobile-push.yml) opens them with the iOS and Android decoders. They do not cover the gateway, Apple or Google.
+
 ## Completion summaries
 
 Deploy the Worker before releasing the hosts and native clients. Verify both gateway deployments before enabling the new route. Only clients with native summary support advertise revision 5. Older clients keep using `/v1/send`.
