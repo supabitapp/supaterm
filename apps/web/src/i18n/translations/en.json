@@ -674,7 +674,7 @@
   "8eb5980e1f2660c1": "This thread is waiting on an approval or question. Answer it before marking it as Done.",
   "c2c7d82232b1d94c": "This thread is still running. Stop it before marking it as Done.",
   "bbf2bed3210c865f": "This thread has a queued message. Send it or remove it from the queue before marking it as Done.",
-  "ef19d5d66b543450": "This thread is still running background agents or commands, and marking it as Done would end them. Wait for them to finish, or press Stop, then mark it as Done.",
+  "0271954f50f1d060": "This thread is still running background agents or commands, and marking it as Done would end them. Wait for them to finish, open the thread to stop them, or snooze it instead.",
   "669668ea8e247f9b": ["Update Supaterm on ", ["environment"], " to change a queued message's model. Your edit is still in the composer."],
   "43f8b64a91308514": "Git URL",
   "6e7f53f8debf9323": "URL",

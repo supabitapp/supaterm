@@ -4341,7 +4341,7 @@
   "8eb5980e1f2660c1": "Este hilo espera una aprobación o una respuesta. Responde antes de marcarlo como terminado.",
   "c2c7d82232b1d94c": "Este hilo sigue en ejecución. Detenlo antes de marcarlo como terminado.",
   "bbf2bed3210c865f": "Hay un mensaje en la cola de este hilo. Envíalo o quítalo de la cola antes de marcar el hilo como terminado.",
-  "ef19d5d66b543450": "Hay agentes o comandos en segundo plano en este hilo. Si lo marcas como terminado, se detendrán. Espera a que terminen o pulsa Detener y luego marca el hilo como terminado.",
+  "0271954f50f1d060": "Hay agentes o comandos en segundo plano en este hilo. Si lo marcas como terminado, se detendrán. Espera a que terminen, abre el hilo para detenerlos o posponlo en su lugar.",
   "94cdb67e3a37baf6": "Mostrar detalles de la cuenta",
   "94cfaf9b5d917194": "Asignado…",
   "94d9357656f20c22": ["Esperándote · ", ["tasks"]],

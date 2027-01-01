@@ -677,7 +677,7 @@
   "8eb5980e1f2660c1": "Dieser Thread wartet auf eine Genehmigung oder Antwort. Reagiere darauf, bevor du ihn als erledigt markierst.",
   "c2c7d82232b1d94c": "Dieser Thread läuft noch. Stoppe ihn, bevor du ihn als erledigt markierst.",
   "bbf2bed3210c865f": "In der Warteschlange dieses Threads ist noch eine Nachricht. Sende oder entferne sie, bevor du den Thread als erledigt markierst.",
-  "ef19d5d66b543450": "In diesem Thread laufen noch Agenten oder Befehle im Hintergrund. Wenn du ihn als erledigt markierst, werden sie beendet. Warte, bis sie fertig sind, oder drücke „Stoppen“ und markiere den Thread dann als erledigt.",
+  "0271954f50f1d060": "In diesem Thread laufen noch Agenten oder Befehle im Hintergrund. Wenn du ihn als erledigt markierst, werden sie beendet. Warte, bis sie fertig sind, öffne den Thread, um sie zu stoppen, oder stelle ihn stattdessen zurück.",
   "669668ea8e247f9b": ["Aktualisiere Supaterm auf ", ["environment"], ", um das Modell einer Nachricht in der Warteschlange zu ändern. Deine Bearbeitung ist noch im Eingabefeld."],
   "43f8b64a91308514": "Git-URL",
   "6e7f53f8debf9323": "URL",

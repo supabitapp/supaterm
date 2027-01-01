@@ -677,7 +677,7 @@
   "8eb5980e1f2660c1": "Den här tråden väntar på ett godkännande eller svar på en fråga. Svara innan du markerar den som klar.",
   "c2c7d82232b1d94c": "Den här tråden körs fortfarande. Stoppa den innan du markerar den som klar.",
   "bbf2bed3210c865f": "Det finns ett meddelande i trådens kö. Skicka det eller ta bort det ur kön innan du markerar tråden som klar.",
-  "ef19d5d66b543450": "Agenter eller kommandon körs fortfarande i bakgrunden i den här tråden. Om du markerar den som klar avbryts de. Vänta tills de är färdiga eller tryck på Stoppa och markera sedan tråden som klar.",
+  "0271954f50f1d060": "Agenter eller kommandon körs fortfarande i bakgrunden i den här tråden. Om du markerar den som klar avbryts de. Vänta tills de är klara, öppna tråden för att stoppa dem eller snooza den i stället.",
   "669668ea8e247f9b": ["Uppdatera Supaterm på ", ["environment"], " för att byta modell för ett köat meddelande. Din redigering finns kvar i inmatningsfältet."],
   "43f8b64a91308514": "Git-URL",
   "6e7f53f8debf9323": "URL",

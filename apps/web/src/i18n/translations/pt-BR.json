@@ -677,7 +677,7 @@
   "8eb5980e1f2660c1": "Esta conversa aguarda uma aprovação ou resposta. Responda antes de marcá-la como concluída.",
   "c2c7d82232b1d94c": "Esta conversa ainda está em execução. Pare a execução antes de marcar a conversa como concluída.",
   "bbf2bed3210c865f": "Há uma mensagem na fila desta conversa. Envie ou remova a mensagem da fila antes de marcar a conversa como concluída.",
-  "ef19d5d66b543450": "Ainda há agentes ou comandos em execução em segundo plano nesta conversa. Marcar a conversa como concluída encerraria essas atividades. Aguarde o fim da execução ou pressione Parar e marque a conversa como concluída.",
+  "0271954f50f1d060": "Ainda há agentes ou comandos em execução em segundo plano nesta conversa. Marcar a conversa como concluída encerraria essas atividades. Aguarde a conclusão, abra a conversa para interromper as atividades ou adie a conversa.",
   "669668ea8e247f9b": ["Atualize o Supaterm em ", ["environment"], " para mudar o modelo de uma mensagem na fila. Sua edição continua no editor de mensagens."],
   "43f8b64a91308514": "URL do Git",
   "6e7f53f8debf9323": "URL",

@@ -699,7 +699,7 @@ const MARK_DONE_BLOCKER_MESSAGES: ReadonlyArray<readonly [string, string]> = [
   [
     "is still running background agents or commands, and marking it as Done would end them.",
     msg(
-      "This thread is still running background agents or commands, and marking it as Done would end them. Wait for them to finish, or press Stop, then mark it as Done.",
+      "This thread is still running background agents or commands, and marking it as Done would end them. Wait for them to finish, open the thread to stop them, or snooze it instead.",
     ),
   ],
 ];

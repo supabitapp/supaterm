@@ -4361,7 +4361,7 @@
   "8eb5980e1f2660c1": "Ce fil attend une approbation ou une réponse. Répondez avant de le marquer comme terminé.",
   "c2c7d82232b1d94c": "Ce fil est toujours en cours. Arrêtez-le avant de le marquer comme terminé.",
   "bbf2bed3210c865f": "Un message est en attente dans ce fil. Envoyez-le ou retirez-le de la file avant de marquer le fil comme terminé.",
-  "ef19d5d66b543450": "Des agents ou des commandes sont encore actifs en arrière-plan dans ce fil. Le marquer comme terminé les arrêterait. Attendez la fin de leur exécution ou appuyez sur Arrêter, puis marquez le fil comme terminé.",
+  "0271954f50f1d060": "Des agents ou des commandes sont encore actifs en arrière-plan dans ce fil. Le marquer comme terminé les arrêterait. Attendez qu’ils se terminent, ouvrez le fil pour les arrêter ou reportez-le plutôt.",
   "94cdb67e3a37baf6": "Afficher les détails du compte",
   "94cfaf9b5d917194": "Assigné…",
   "94d9357656f20c22": ["En attente de toi · ", ["tasks"]],
