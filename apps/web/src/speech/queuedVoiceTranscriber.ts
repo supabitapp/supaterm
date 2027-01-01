@@ -2,15 +2,23 @@ import {
   postProcessEnvironmentTranscript,
   transcribeCloudPcm,
   transcribeEnvironmentPcm,
+  whileConnected,
 } from "@supaterm/client-runtime/voice-input";
 import { getMessages, msg, type M } from "gt-react";
 
-import { readPreparedConnection } from "../state/session";
+import { appAtomRegistry } from "../rpc/atomRegistry";
+import { environmentSession, readPreparedConnection } from "../state/session";
 import { VoiceMessageError, type QueuedVoiceTranscriber } from "../state/threadOutboxVoice";
 import type { OutboxVoice } from "../state/threadOutboxSchema";
 import { readAppleSpeechLocales, resolveAppleSpeechLocale } from "./appleSpeech";
 import { runEnvironmentSpeech } from "./runEnvironmentSpeech";
 import { bindAudioGrant, readCleanupGrant } from "./voiceConsent";
+
+const waitingToConnect = (m: M) =>
+  new VoiceMessageError({
+    message: m(msg("Waiting for the voice destination to connect.")),
+    retryable: true,
+  });
 
 const consentWithdrawn = (m: M) =>
   new VoiceMessageError({
@@ -66,23 +74,26 @@ export const queuedVoiceTranscriber: QueuedVoiceTranscriber = {
     if (destination.kind === "device")
       return transcribeWithAppleSpeech(voice, pcm, hasAudioConsent, m);
     const prepared = readPreparedConnection(destination.environmentId);
-    if (!prepared)
-      throw new VoiceMessageError({
-        message: m(msg("Waiting for the voice destination to connect.")),
-        retryable: true,
-      });
-    const result = await runEnvironmentSpeech(
-      destination.kind === "cloud"
-        ? transcribeCloudPcm(
-            prepared,
-            destination.provider,
-            pcm,
-            voice.transcription,
-            hasAudioConsent,
-            destination.provider === "openrouter" ? destination.model : undefined,
-          )
-        : transcribeEnvironmentPcm(prepared, pcm, voice.transcription, hasAudioConsent),
-    );
+    if (!prepared) throw waitingToConnect(m);
+    const result = await whileConnected({
+      registry: appAtomRegistry,
+      sessionAtom: environmentSession.transportSessionAtom(destination.environmentId),
+      disconnected: () => waitingToConnect(m),
+      run: (signal) =>
+        runEnvironmentSpeech(
+          destination.kind === "cloud"
+            ? transcribeCloudPcm(
+                prepared,
+                destination.provider,
+                pcm,
+                voice.transcription,
+                hasAudioConsent,
+                destination.provider === "openrouter" ? destination.model : undefined,
+              )
+            : transcribeEnvironmentPcm(prepared, pcm, voice.transcription, hasAudioConsent),
+          { signal },
+        ),
+    });
     return result.text;
   },
   cleanUp: (transcript, voice, environmentId) => {
@@ -91,14 +102,21 @@ export const queuedVoiceTranscriber: QueuedVoiceTranscriber = {
     const hasAudioConsent = bindAudioGrant(voice.grantId);
     const prepared = readPreparedConnection(environmentId);
     if (!prepared || !hasAudioConsent()) return null;
-    return runEnvironmentSpeech(
-      postProcessEnvironmentTranscript(
-        prepared,
-        transcript,
-        { text: "", selection: { start: 0, end: 0 } },
-        cleanup.options,
-        () => hasAudioConsent() && cleanup.grantId === readCleanupGrant(),
-      ),
-    ).then((result) => result.text);
+    return whileConnected({
+      registry: appAtomRegistry,
+      sessionAtom: environmentSession.transportSessionAtom(environmentId),
+      disconnected: () => new Error("The environment disconnected during cleanup."),
+      run: (signal) =>
+        runEnvironmentSpeech(
+          postProcessEnvironmentTranscript(
+            prepared,
+            transcript,
+            { text: "", selection: { start: 0, end: 0 } },
+            cleanup.options,
+            () => hasAudioConsent() && cleanup.grantId === readCleanupGrant(),
+          ),
+          { signal },
+        ),
+    }).then((result) => result.text);
   },
 };

@@ -1,9 +1,11 @@
 import { EnvironmentId } from "@supaterm/contracts/baseSchemas";
 import { decodeSpeechUpload } from "@supaterm/shared/speech";
+import * as Option from "effect/Option";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Atom from "effect/reactivity/Atom";
 import { expect, it, vi } from "vite-plus/test";
 import { appAtomRegistry } from "../../state/atom-registry";
+import { environmentSession } from "../../state/session";
 import {
   chooseVoiceDestination,
   dictationActiveAtom,
@@ -96,8 +98,11 @@ vi.mock("../../state/session", async () => {
         ),
       ),
       sessionStateAtom: Atom.family((_id: string) => Atom.make(true)),
+      transportSessionAtom: Atom.family((id: string) =>
+        Atom.make(AsyncResult.success(Option.some({ id }))),
+      ),
     },
-    sessionHasScope: () => true,
+    sessionHasScope: (granted: boolean) => granted,
   };
 });
 
@@ -376,6 +381,49 @@ it("transcribes a queued recording only where it was sent, once nothing else is 
       }),
     ).toEqual({ status: "wait" });
   } finally {
+    appAtomRegistry.reset();
+  }
+});
+
+it("ends a stalled upload when the connection drops, not when a permission recheck fails", async () => {
+  const host = EnvironmentId.make("flaky");
+  const transport = environmentSession.transportSessionAtom(host) as unknown as Atom.Writable<
+    AsyncResult.AsyncResult<Option.Option<object>>,
+    unknown
+  >;
+  const permissions = environmentSession.sessionStateAtom(host) as unknown as Atom.Writable<
+    unknown,
+    unknown
+  >;
+  const options = { signal: new AbortController().signal };
+  const stalledUpload = async () => {
+    mocks.fetch.mockResolvedValueOnce(Response.json({ openai: false, xai: true }));
+    const recording = await appAtomRegistry.get(voiceRouteAtom)!.transcriber!.prepare(options);
+    await recording.start?.("file:///voice.m4a", options);
+    const uploading = Promise.withResolvers<void>();
+    const response = Promise.withResolvers<Response>();
+    mocks.fetch.mockImplementationOnce(() => {
+      uploading.resolve();
+      return response.promise;
+    });
+    const transcript = recording.transcribe("file:///voice.m4a", options);
+    await uploading.promise;
+    return { transcript, response };
+  };
+  const unmount = [transport, permissions].map((atom) => appAtomRegistry.mount(atom));
+  try {
+    chooseVoiceDestination(host, "xai");
+    const healthy = await stalledUpload();
+    appAtomRegistry.set(permissions, false);
+    healthy.response.resolve(Response.json({ text: "hello" }));
+    await expect(healthy.transcript).resolves.toBe("hello");
+    appAtomRegistry.set(permissions, true);
+
+    const stalled = await stalledUpload();
+    appAtomRegistry.set(transport, AsyncResult.success(Option.none()));
+    await expect(stalled.transcript).rejects.toMatchObject({ code: "disconnected" });
+  } finally {
+    for (const stop of unmount) stop();
     appAtomRegistry.reset();
   }
 });

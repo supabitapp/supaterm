@@ -631,7 +631,8 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
             accepts: () => {
               const draft = getComposerDraftSnapshot(composerDraftKey);
               return (
-                canSubmitDraft &&
+                draftReady &&
+                !(props.connectionState === "connected" && operateDenied) &&
                 props.interactionLocked !== true &&
                 pendingNativeImageCount === 0 &&
                 !hasComposerAttachmentImports(composerDraftKey) &&
@@ -669,11 +670,11 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
     props.sendBlockedReason ??
     (pendingPastedTextAttachmentCount > 0 ? gt`Attaching pasted text` : null) ??
     attachmentBlockReason;
+  const draftReady =
+    !contextImports[composerDraftKey] && sendBlockedReason === null && !modelUnavailable;
   const canSubmitDraft =
-    (props.canOperateThread || props.connectionState !== "connected") &&
-    !contextImports[composerDraftKey] &&
-    sendBlockedReason === null &&
-    !modelUnavailable;
+    (props.canOperateThread || props.connectionState !== "connected") && draftReady;
+  const sendsVoiceMessage = voiceInput.canSendVoiceMessage?.() ?? false;
   const voicePresentation = resolveVoiceComposerPresentation(
     voiceInput.state,
     voiceInput.elapsedSeconds,
@@ -1442,8 +1443,8 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
                   finishRef={dictationFinishRef}
                   presentation={voicePresentation}
                   voice={voiceInput}
-                  sendsVoiceMessage={voiceInput.canSendVoiceMessage?.() ?? false}
-                  disabled={!canSubmitDraft}
+                  sendsVoiceMessage={sendsVoiceMessage}
+                  disabled={!canSubmitDraft && !sendsVoiceMessage}
                   onSubmit={voiceInput.stopAndSubmit}
                 />
               ) : (

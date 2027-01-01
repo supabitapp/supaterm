@@ -280,7 +280,7 @@ export function resolveQueuedVoiceTranscription(
   if ("error" in outcome) {
     const { error } = outcome;
     if (isVoiceTranscriptionError(error))
-      return onDeviceSpeechBusy(error)
+      return error.code === "disconnected" || onDeviceSpeechBusy(error)
         ? { step: "retry" }
         : hold(errorDisplayMessage(error, m) ?? error.message);
     return shouldRetryVoiceTranscription(error)

@@ -76,3 +76,26 @@ it("uploads an odd-length M4A intact and rechecks the grant after reading it", a
   expect(upload).toHaveBeenCalledTimes(1);
   expect(decode).not.toHaveBeenCalled();
 });
+
+it("keeps recording when the environment is unreachable and asks it again to transcribe", async () => {
+  const unreachable = {
+    _tag: "RemoteEnvironmentAuthTimeoutError",
+    requestUrl: "https://host.test",
+    timeoutMs: 1,
+  };
+  const prepare = vi
+    .fn<() => Promise<string>>()
+    .mockRejectedValueOnce(unreachable)
+    .mockResolvedValue("en");
+  const transcriber = createEnvironmentTranscriber({
+    canSend: () => true,
+    prepare,
+    decode: async () => new Uint8Array([0, 128]),
+    upload: async () => "hello",
+  });
+  const options = { signal: new AbortController().signal };
+  const recording = await transcriber.prepare(options);
+  await expect(recording.start?.("file:///draft.m4a", options)).resolves.toBeNull();
+  await expect(recording.transcribe("file:///draft.m4a", options)).resolves.toBe("hello");
+  expect(prepare).toHaveBeenCalledTimes(2);
+});

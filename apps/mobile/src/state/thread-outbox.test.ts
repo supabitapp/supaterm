@@ -329,6 +329,7 @@ describe("thread outbox", () => {
         timeoutMs: 130_000,
       }),
       new Error("Socket is not connected"),
+      new VoiceTranscriptionError({ code: "disconnected", message: "Reconnect to transcribe." }),
       new VoiceTranscriptionError({
         code: "preparation-failed",
         message: "On-device speech is busy.",

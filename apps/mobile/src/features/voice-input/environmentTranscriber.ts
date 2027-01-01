@@ -1,6 +1,7 @@
 import { translatableMessage } from "@supaterm/client-runtime/errors";
 import { msg } from "gt-react-native";
 
+import { shouldRetryVoiceTranscription } from "@supaterm/client-runtime/thread-outbox";
 import {
   VoiceTranscriptionError,
   throwIfVoiceTranscriptionAborted,
@@ -28,21 +29,33 @@ export function createEnvironmentTranscriber(input: {
     async prepare({ signal }) {
       check(signal);
       let locale = "auto";
-      const ready = input.prepare(signal).then((resolved) => {
-        check(signal);
-        locale = resolved;
-      });
-      void ready.catch(() => {});
+      let unreachable = false;
+      const ask = (signal: AbortSignal) => {
+        unreachable = false;
+        const answer = input.prepare(signal).then((resolved) => {
+          check(signal);
+          locale = resolved;
+        });
+        void answer.catch((error) => {
+          unreachable = shouldRetryVoiceTranscription(error);
+        });
+        return answer;
+      };
+      let ready = ask(signal);
       return {
         get locale() {
           return locale;
         },
         async start(_uri, { signal }) {
-          await ready;
+          // A rejection discards the recording, and a lost connection is no reason to.
+          await ready.catch((error) => {
+            if (!shouldRetryVoiceTranscription(error)) throw error;
+          });
           check(signal);
           return null;
         },
         async transcribe(uri, { signal }) {
+          if (unreachable) ready = ask(signal);
           await ready;
           check(signal);
           const m4a = uri.endsWith(".m4a") ? input.readM4a : undefined;

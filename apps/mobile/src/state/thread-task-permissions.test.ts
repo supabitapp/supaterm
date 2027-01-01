@@ -26,6 +26,7 @@ import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 const state = vi.hoisted(() => ({
   grantedEnvironments: new Set<string>(),
+  permissionsPending: false,
   connectionState: "connected",
   draft: {
     text: "Keep my draft",
@@ -118,6 +119,8 @@ vi.mock("./server", async () => {
 vi.mock("./session", () => ({
   readEnvironmentScope: (environmentId: string, scope: string) =>
     scope === AuthOrchestrationOperateScope && state.grantedEnvironments.has(environmentId),
+  readEnvironmentScopeDenied: (environmentId: string) =>
+    !state.permissionsPending && !state.grantedEnvironments.has(environmentId),
 }));
 vi.mock("./use-thread-selection", () => ({
   useThreadSelection: () => ({
@@ -236,6 +239,7 @@ import { makeThreadRequestsResolvedAnnouncer } from "@supaterm/client-runtime/st
 
 beforeEach(() => {
   state.grantedEnvironments = new Set(["primary"]);
+  state.permissionsPending = false;
   state.connectionState = "connected";
   state.draft = { text: "Keep my draft", attachments: [], modelSelection: undefined };
   state.freshPending = false;
@@ -358,6 +362,21 @@ describe("mobile task permissions", () => {
     save.resolve(undefined);
     expect(await sent).toBe("message");
     expect(state.clearDraft).toHaveBeenCalledTimes(1);
+  });
+
+  it("queues a recording while a flaky connection has not confirmed permissions yet", async () => {
+    state.draft.text = "";
+    const recording = {
+      uri: "file:///note.m4a",
+      durationMs: 1200,
+      locale: "en-US",
+      destination: null,
+    };
+    expect(await useThreadComposerState().onSendVoiceMessage(recording)).toBeNull();
+    expect(state.enqueue).not.toHaveBeenCalled();
+    state.permissionsPending = true;
+    expect(await useThreadComposerState().onSendVoiceMessage(recording)).toBe("message");
+    expect(state.enqueue).toHaveBeenCalledOnce();
   });
 
   it("sends an empty thread's first message to an installed agent when its stored one is missing", async () => {
