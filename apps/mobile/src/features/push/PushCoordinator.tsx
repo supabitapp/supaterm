@@ -328,7 +328,6 @@ export function PushCoordinator() {
   const environments = useAtomValue(eligiblePushHosts);
   const catalog = useAtomValue(environmentCatalog.catalogValueAtom);
   const network = useAtomValue(environmentCatalog.networkStatusValueAtom);
-  const cardFilter = useAtomValue(liveActivityEnvironmentAtom);
   // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- gateway revocation survives removing a saved environment while offline
   useEffect(() => {
     if (!gateway || !catalog.isReady) return;
@@ -337,7 +336,13 @@ export function PushCoordinator() {
         const current = appAtomRegistry.get(environmentCatalog.catalogValueAtom);
         return current.isReady ? current.entries : null;
       }).catch(() => logDiagnostic("push.revocation"));
-    if (network !== "offline" || !appAtomRegistry.get(pushPreferences)) retire();
+    const stopFilter = appAtomRegistry.subscribe(
+      liveActivityEnvironmentAtom,
+      () => {
+        if (network !== "offline" || !appAtomRegistry.get(pushPreferences)) retire();
+      },
+      { immediate: true },
+    );
     const refreshAll = () => {
       if (appAtomRegistry.get(pushPreferences)?.enabled)
         appAtomRegistry.get(eligiblePushHosts).forEach((env) => refresh(env.environmentId));
@@ -356,8 +361,9 @@ export function PushCoordinator() {
       app.remove();
       device.remove();
       sends();
+      stopFilter();
     };
-  }, [catalog, network, cardFilter]);
+  }, [catalog, network]);
   if (!gateway || !catalog.isReady) return null;
   return environments.map(({ environmentId: id }) => <RefreshRegistration key={id} id={id} />);
 }

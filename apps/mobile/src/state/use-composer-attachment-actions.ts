@@ -188,6 +188,7 @@ export function useComposerAttachmentActions(props: {
     if (!key || props.locked || !uris.length) return false;
     const insertion = captureComposerDraftInsertion(key);
     const fileUris = uris.filter(isPastedFileUri);
+    const maxBytes = maxUploadBytes === undefined ? undefined : PROVIDER_SEND_TURN_MAX_FILE_BYTES;
     const failureTitle = fileUris.length
       ? m(msg("Could not attach file"))
       : m(msg("Could not paste images"));
@@ -201,7 +202,7 @@ export function useComposerAttachmentActions(props: {
         });
         const files = await convertPastedFilesToAttachments({
           uris: fileUris,
-          maxBytes: maxUploadBytes === undefined ? undefined : PROVIDER_SEND_TURN_MAX_FILE_BYTES,
+          maxBytes,
         });
         const attachments = [...images.attachments, ...files.attachments];
         const problems = [images.error, files.error].filter((problem) => problem !== null);

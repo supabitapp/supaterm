@@ -15,17 +15,6 @@ import * as Ref from "effect/Ref";
 import type * as Electron from "electron";
 import { vi } from "vite-plus/test";
 
-const { setDesktopNameMock } = vi.hoisted(() => ({ setDesktopNameMock: vi.fn() }));
-
-vi.mock("electron", () => ({
-  app: {
-    setDesktopName: setDesktopNameMock,
-    getVersion: () => "1.0.0",
-    isPackaged: false,
-    commandLine: { hasSwitch: () => false, getSwitchValue: () => "" },
-  },
-}));
-
 import * as ElectronApp from "../electron/ElectronApp.ts";
 import * as ElectronDialog from "../electron/ElectronDialog.ts";
 import * as ElectronShell from "../electron/ElectronShell.ts";
@@ -80,9 +69,6 @@ const makeDesktopDeepLinksLayer = ({
     path: NodePath.posix,
   } as unknown as DesktopEnvironment.DesktopEnvironment["Service"]);
 
-  setDesktopNameMock.mockReset().mockImplementation(() => {
-    events.push("setDesktopName");
-  });
   const electronApp = {
     setPath: (name: string, value: string) =>
       Effect.sync(() => {
@@ -109,20 +95,12 @@ const makeDesktopDeepLinksLayer = ({
       Layer.mergeAll(
         Layer.succeed(DesktopEnvironment.DesktopEnvironment, environment),
         Layer.succeed(DesktopPreReadyElectronOptions, {
-          linux:
-            platform === "linux"
-              ? {
-                  isDevelopment,
-                  linuxDesktopEntryName: "com.supaterm.desktop.desktop",
-                  passwordStore: null,
-                }
-              : null,
+          linux: null,
           linuxPasswordStoreCommandLine: "basic",
           completeForwardedLaunch: Effect.void,
         }),
         Layer.succeed(ElectronApp.ElectronApp, electronApp),
         Layer.succeed(ElectronShell.ElectronShell, shell),
-        // Nothing can be written below /dev/null.
         Layer.succeed(HostProcess.HomeDirectory, "/dev/null"),
         DesktopConfig.layerTest({ XDG_DATA_HOME: "/dev/null" }),
       ),
@@ -152,7 +130,7 @@ const makeListenerApp = (listeners: Map<string, (...args: unknown[]) => void>) =
   }) as unknown as ElectronApp.ElectronApp["Service"];
 
 describe("DesktopDeepLinks", () => {
-  it.effect("prepares the Linux desktop entry between the lock and the scheme registration", () => {
+  it.effect("sets userData before acquiring the single-instance lock", () => {
     const events: string[] = [];
 
     return Effect.gen(function* () {
@@ -161,7 +139,6 @@ describe("DesktopDeepLinks", () => {
       assert.deepEqual(events, [
         "setPath:userData:/tmp/app-data/supaterm-dev",
         "requestSingleInstanceLock",
-        "setDesktopName",
         "setAsDefaultProtocolClient:supaterm-dev",
       ]);
     });
