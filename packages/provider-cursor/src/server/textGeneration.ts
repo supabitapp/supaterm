@@ -40,7 +40,7 @@ function cursorSdkResultDetail(result: RunResult): string {
       return "Cursor SDK request was cancelled.";
     case "error":
       return CursorAgentSdk.isCursorUsageLimitError(result.error)
-        ? "Cursor usage limit reached. Try again later or choose another text-generation provider."
+        ? "Grok Build usage limit reached. Try again later or choose another text-generation provider."
         : "Cursor SDK request finished with an error.";
     case "finished":
       return "Cursor SDK returned empty output.";
@@ -192,7 +192,7 @@ export const makeCursorTextGeneration = Effect.fn("makeCursorTextGeneration")(fu
     if (!cursorSettings.enabled) {
       return yield* new TextGenerationError({
         operation,
-        detail: "Cursor is disabled in Supaterm settings.",
+        detail: "Grok Build is disabled in Supaterm settings.",
       });
     }
 
@@ -202,7 +202,7 @@ export const makeCursorTextGeneration = Effect.fn("makeCursorTextGeneration")(fu
     if (!apiKey) {
       return yield* new TextGenerationError({
         operation,
-        detail: "Sign in with Cursor or add CURSOR_API_KEY in provider settings.",
+        detail: "Sign in with Grok Build or add CURSOR_API_KEY in provider settings.",
       });
     }
 
@@ -223,7 +223,7 @@ export const makeCursorTextGeneration = Effect.fn("makeCursorTextGeneration")(fu
         return yield* new TextGenerationError({
           operation,
           detail:
-            "Cursor text generation cannot enforce workspace isolation with a custom ~/.cursor/sandbox.json. Use another text-generation provider.",
+            "Grok Build text generation cannot enforce workspace isolation with a custom ~/.cursor/sandbox.json. Use another text-generation provider.",
         });
       }
       const cwd = yield* fs.makeTempDirectoryScoped({ prefix: "supaterm-cursor-text-" });
@@ -333,6 +333,6 @@ export const makeCursorTextGeneration = Effect.fn("makeCursorTextGeneration")(fu
 
   return TextGenerationOperations.fromRunner(
     "CursorTextGeneration",
-    TextGenerationOperations.withoutInvestigation("Cursor", runCursorJson),
+    TextGenerationOperations.withoutInvestigation("Grok Build", runCursorJson),
   );
 });

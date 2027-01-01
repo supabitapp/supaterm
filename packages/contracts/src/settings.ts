@@ -1521,6 +1521,10 @@ export const ServerSettings = Schema.Struct({
    * next server start.
    */
   projectSettingsFolded: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
+  /** Rename old default provider names once so users can choose them again. */
+  providerDisplayNamesMigrated: Schema.Boolean.pipe(
+    Schema.withDecodingDefault(Effect.succeed(false)),
+  ),
 
   enableAgentDeviceAccess: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
   /**
@@ -1917,8 +1921,8 @@ export const providerInstanceConfigEnabledFlag = (config: unknown): boolean | un
 };
 
 const DEFAULT_DISABLED_PROVIDER_DRIVERS: ReadonlySet<ProviderDriverKind> = new Set(
-  ["cursor", "githubCopilot", "grok", "fx", "kiro", "muse", "pi", "opencode", "antigravity"].map(
-    (driver) => ProviderDriverKind.make(driver),
+  ["cursor", "githubCopilot", "fx", "kiro", "muse", "pi", "opencode", "antigravity"].map((driver) =>
+    ProviderDriverKind.make(driver),
   ),
 );
 
@@ -1935,6 +1939,7 @@ const defaultEnabledForDriver = (driver: ProviderDriverKind): boolean =>
 export const resolveProviderInstanceEnabled = (
   instance: Pick<ProviderInstanceConfig, "driver" | "enabled" | "config">,
 ): boolean => {
+  if (instance.driver === "grok") return false;
   const configEnabled = providerInstanceConfigEnabledFlag(instance.config);
   if (instance.enabled === false || configEnabled === false) {
     return false;
@@ -1947,17 +1952,85 @@ export const resolveProjectProviderInstanceEnabled = (
   projectId: ProjectId | null,
   instanceId: ProviderInstanceId,
 ): boolean => {
+  const instanceConfig = Object.hasOwn(settings.providerInstances, instanceId)
+    ? settings.providerInstances[instanceId]
+    : undefined;
+  // The built-in Grok CLI instance is retired too, and a project could turn it on without saving it.
+  if ((instanceConfig?.driver ?? instanceId) === "grok") return false;
   const override =
     projectId === null
       ? undefined
       : settings.projectSettingsOverrides[projectId]?.providerInstances?.[instanceId]?.enabled;
   if (override !== undefined) return override;
-  const instanceConfig = Object.hasOwn(settings.providerInstances, instanceId)
-    ? settings.providerInstances[instanceId]
-    : undefined;
   return instanceConfig !== undefined
     ? resolveProviderInstanceEnabled(instanceConfig)
     : isUnconfiguredDefaultInstanceEnabled(instanceId);
+};
+
+/** The saved switch of a retired Grok CLI instance, which was off until someone turned it on. */
+export const legacyGrokInstanceEnabled = (
+  instance: Pick<ProviderInstanceConfig, "enabled" | "config"> | undefined,
+): boolean => {
+  const configEnabled = providerInstanceConfigEnabledFlag(instance?.config);
+  return (
+    instance?.enabled !== false &&
+    configEnabled !== false &&
+    (instance?.enabled === true || configEnabled === true)
+  );
+};
+
+/** An older server still ships the Grok CLI driver; a newer one reports it as unavailable. */
+export const serverRunsLegacyGrok = (
+  driver: string,
+  provider: Pick<ReportedProvider, "availability"> | undefined,
+): boolean =>
+  driver === "grok" && provider !== undefined && provider.availability !== "unavailable";
+
+/**
+ * A provider snapshot the connected server is actually running.
+ * `availability` is absent on snapshots from before that field existed.
+ */
+export interface ReportedProvider {
+  readonly instanceId: ProviderInstanceId;
+  readonly driver: string;
+  readonly enabled: boolean;
+  readonly installed: boolean;
+  readonly availability?: "available" | "unavailable" | undefined;
+  readonly auth: { readonly status: string };
+}
+
+/**
+ * This client retires the legacy Grok driver. An older server can still have it
+ * signed in and ready. That snapshot outranks the retirement.
+ */
+const reportedLegacyGrokStillRuns = (provider: ReportedProvider): boolean =>
+  serverRunsLegacyGrok(provider.driver, provider) &&
+  provider.enabled &&
+  provider.installed &&
+  // Older Grok drivers report "unknown" when the CLI authenticates through its own config.
+  provider.auth.status !== "unauthenticated";
+
+/** Settings enablement, except a live legacy Grok snapshot stays selectable. */
+export const resolveReportedProviderEnabled = (
+  settings: Pick<ServerSettings, "providerInstances" | "projectSettingsOverrides">,
+  projectId: ProjectId | null,
+  provider: ReportedProvider,
+): boolean => {
+  if (!reportedLegacyGrokStillRuns(provider)) {
+    return resolveProjectProviderInstanceEnabled(settings, projectId, provider.instanceId);
+  }
+  const override =
+    projectId === null
+      ? undefined
+      : settings.projectSettingsOverrides[projectId]?.providerInstances?.[provider.instanceId]
+          ?.enabled;
+  if (override !== undefined) return override;
+  // The snapshot can be on for one project only, so the device's own switch decides elsewhere.
+  return legacyGrokInstanceEnabled(
+    Object.hasOwn(settings.providerInstances, provider.instanceId)
+      ? settings.providerInstances[provider.instanceId]
+      : undefined,
+  );
 };
 
 const decodeClaudeSettings = Schema.decodeUnknownOption(ClaudeSettings);

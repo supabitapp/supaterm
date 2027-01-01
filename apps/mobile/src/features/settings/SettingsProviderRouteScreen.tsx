@@ -11,6 +11,7 @@ import {
   canManageProviderAccount,
   classifyProviderEnvironmentAccess,
   describeProviderInstance,
+  isProviderSwitchFixed,
   providerEnvironmentUnavailableText,
   providerInstanceRemovalKind,
   providerInstanceRemovalPrompt,
@@ -425,7 +426,7 @@ function ProviderDetail(props: {
           <SettingsSwitchRow
             label={gt({ context: "setting state" })`Enabled`}
             value={enablement.enabled}
-            disabled={enableLocked || denied}
+            disabled={enableLocked || denied || isProviderSwitchFixed(row.driver, provider)}
             onValueChange={(enabled) =>
               projectScoped
                 ? setProjectEnabled(enabled && enableDenial === undefined)

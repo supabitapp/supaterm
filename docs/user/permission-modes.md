@@ -37,11 +37,11 @@ When an agent below **Full access** opens a PR using Supaterm's built-in pull re
 
 Providers enforce permissions differently, and some read-only actions proceed even in **Supervised**:
 
-- **Auto mode**: Supported by Codex, Claude, Cursor, Grok, Antigravity, Muse Code, fx, and GitHub Copilot. Providers without an equivalent, including OpenCode, fall back to asking. On Grok, Antigravity, and fx, actions their review does not approve come to you.
+- **Auto mode**: Supported by Codex, Claude, Grok Build, Antigravity, Muse Code, fx, and GitHub Copilot. Providers without an equivalent, including OpenCode, fall back to asking. On Antigravity and fx, actions their review does not approve come to you.
 - **Claude**: In **Auto**, asks about actions its review leaves open; Auto shows as unavailable where Claude's settings or the model turn it off. If a rule or an automatic review blocks an action, the thread shows why. When Claude stops there, the thread stays in **Needs you** until you open it. A delegated thread reports the block to its parent. In **Full access**, Supaterm approves every permission request Claude forwards, including its own safety checks and ask rules. While an approval is pending, typing a reply declines it with feedback directly to that agent or subagent.
 - **Codex**: In **Full access**, skips dangerous-command prompts, though managed network restrictions can still prompt unless commands were allowed for the session.
   Codex offers only the modes your organization's `requirements.toml` or device management allows. If it rules out `danger-full-access`, **Full access** is unavailable and a thread already set to it runs in **Supervised**; if it also rules out `read-only`, pick a mode Codex offers. This covers sandbox requirements only, not approval-policy requirements, and when Codex can't report its requirements every mode stays offered.
-- **Grok**: No **Auto-accept edits** (falls back to Supervised). File-change approvals offer **Allow all edits this session**; command approvals have no session-wide choice.
+- **Grok Build**: Restricted modes enable the SDK sandbox where supported. See the [Windows permission limits](./providers-grok.md#capabilities-and-limits).
 - **fx**: No **Auto-accept edits**; **Full access** requires fx 0.0.14+ (otherwise falls back to Supervised).
 - **Muse Code**: No **Auto-accept edits** (falls back to Supervised).
 - **Kiro**: Only **Supervised** and **Full access** (other modes fall back to Supervised). In Supervised, Kiro also asks you to review turn file changes; see [Kiro](./providers-kiro.md#permission-modes).

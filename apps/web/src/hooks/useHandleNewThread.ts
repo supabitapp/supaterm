@@ -191,6 +191,8 @@ export function createNewThreadHandler(router: AnyRouter) {
       targetServerSettings,
       project?.id ?? null,
       project,
+      undefined,
+      environmentServerConfigs.get(projectRef.environmentId)?.providers,
     );
     const configuredDefaultModelSelection = projectSettings.settings.defaultModelSelection ?? null;
     const fallbackResolution = resolveNewThreadModelSelection({

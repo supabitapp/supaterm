@@ -6,10 +6,7 @@ import {
 import type { ModelSelection } from "@supaterm/contracts/modelSelection";
 import { isProviderDriverKind } from "@supaterm/contracts/providerInstance";
 import type { ServerProvider } from "@supaterm/contracts/server";
-import {
-  resolveProjectProviderInstanceEnabled,
-  type ServerSettings,
-} from "@supaterm/contracts/settings";
+import { resolveReportedProviderEnabled, type ServerSettings } from "@supaterm/contracts/settings";
 import { readCustomModelEntries } from "./model.ts";
 
 export type ModelListSource = {
@@ -55,7 +52,7 @@ export function isProviderRunnable(
   return (
     (!isProviderDriverKind(provider.driver) ||
       isManagedDriverAllowed(managedPolicy, provider.driver)) &&
-    resolveProjectProviderInstanceEnabled(settings, projectId, provider.instanceId) &&
+    resolveReportedProviderEnabled(settings, projectId, provider) &&
     provider.installed &&
     provider.auth.status !== "unauthenticated" &&
     provider.availability !== "unavailable"

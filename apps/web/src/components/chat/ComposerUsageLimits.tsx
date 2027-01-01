@@ -7,7 +7,7 @@ import { GaugeIcon } from "@supaterm/icons";
 import { ensureLocalApi } from "../../localApi";
 import { formatUpcomingTimestamp } from "../../timestampFormat";
 import { Button } from "../ui/button";
-import { providerClients } from "../settings/providerDriverMeta";
+import { providerLabel } from "@supaterm/client-runtime/provider-clients";
 import { RedactedSensitiveText } from "../settings/RedactedSensitiveText";
 import { LimitWindows, ResetCredits } from "../usage/UsageLimits";
 import { ComposerBanner } from "./ComposerBanner";
@@ -17,7 +17,7 @@ import { type MessageResolver } from "../../i18n/messages";
 
 function accountLabel(account: UsageLimitsReport["accounts"][number]): string {
   if (account.sourceLabel) return account.label;
-  const driver = providerClients.get(account.driver)?.label ?? String(account.driver);
+  const driver = providerLabel(account.driver);
   const instance =
     account.displayName?.trim() ||
     (String(account.instanceId) !== String(account.driver) ? account.instanceId : "");

@@ -27,7 +27,7 @@ import {
   type OrchestrationV2Run,
   type OrchestrationV2TurnItem,
 } from "@supaterm/contracts/orchestrationV2";
-import { ProviderInstanceId } from "@supaterm/contracts/providerInstance";
+import { type ProviderDriverKind, ProviderInstanceId } from "@supaterm/contracts/providerInstance";
 import type { ServerSettings as ServerSettingsValue } from "@supaterm/contracts/settings";
 import type { ThreadPullRequestWatch } from "@supaterm/contracts/threadPullRequest";
 import * as Cause from "effect/Cause";
@@ -296,6 +296,7 @@ export interface ProviderSessionManagerV2Shape {
     readonly providerSessionId: ProviderSessionId;
     readonly modelSelection: ModelSelection;
     readonly runtimePolicy: ProviderAdapter.ProviderAdapterRuntimePolicy;
+    readonly expectedDriver?: ProviderDriverKind;
     readonly initialTurnAllowsPromptSuggestions?: boolean;
     readonly resumeFromSession?: OrchestrationV2ProviderSession;
     readonly initialNativeThreadId?: string;
@@ -307,6 +308,12 @@ export interface ProviderSessionManagerV2Shape {
     // Until it closes, another thread's open keeps this process, even after an outside update.
     Scope.Scope
   >;
+  /** Refuses, before any workspace change, a session `open` would refuse for its driver. */
+  readonly checkCompatible: (input: {
+    readonly providerSessionId: ProviderSessionId;
+    readonly instanceId: ProviderInstanceId;
+    readonly expectedDriver: ProviderDriverKind;
+  }) => Effect.Effect<void, ProviderSessionOpenError>;
   readonly get: (
     providerSessionId: ProviderSessionId,
     options?: { readonly touchActivity?: boolean },
@@ -4138,8 +4145,43 @@ export const layerWithOptions = (
         ),
       );
 
+      const checkDriver = (
+        input: {
+          readonly providerSessionId: ProviderSessionId;
+          readonly instanceId: ProviderInstanceId;
+          readonly expectedDriver?: ProviderDriverKind | undefined;
+        },
+        driver: ProviderDriverKind,
+      ) =>
+        input.expectedDriver !== undefined && input.expectedDriver !== driver
+          ? new ProviderSessionOpenError({
+              instanceId: input.instanceId,
+              providerSessionId: input.providerSessionId,
+              cause:
+                "This thread belongs to a different provider integration. Choose another provider to continue.",
+            })
+          : Effect.void;
+      const lookupAdapter = (input: {
+        readonly providerSessionId: ProviderSessionId;
+        readonly instanceId: ProviderInstanceId;
+      }) =>
+        registry.get(input.instanceId).pipe(
+          Effect.mapError(
+            (cause) =>
+              new ProviderSessionOpenError({
+                instanceId: input.instanceId,
+                providerSessionId: input.providerSessionId,
+                cause,
+              }),
+          ),
+        );
+
       return ProviderSessionManagerV2.of({
         shutdown,
+        checkCompatible: Effect.fn("ProviderSessionManagerV2.checkCompatible")(function* (input) {
+          const live = (yield* Ref.get(sessions)).get(sessionKey(input.providerSessionId));
+          yield* checkDriver(input, live?.runtime.driver ?? (yield* lookupAdapter(input)).driver);
+        }),
         open: (input) =>
           sessionOpen.withLock(
             input.providerSessionId,
@@ -4172,6 +4214,14 @@ export const layerWithOptions = (
               }
               const key = sessionKey(input.providerSessionId);
               let existing = (yield* Ref.get(sessions)).get(key);
+              const target = {
+                providerSessionId: input.providerSessionId,
+                instanceId: input.modelSelection.instanceId,
+                expectedDriver: input.expectedDriver,
+              };
+              if (existing !== undefined) {
+                yield* checkDriver(target, existing.runtime.driver);
+              }
               if (existing?.runtime.releaseOnNetworkChange) {
                 const now = yield* internetAddress;
                 const last = existing.internetAddressByThread.get(input.threadId) ?? now;
@@ -4252,16 +4302,8 @@ export const layerWithOptions = (
                 // Released before the attach could hold it: open a fresh session instead.
               }
 
-              const adapter = yield* registry.get(input.modelSelection.instanceId).pipe(
-                Effect.mapError(
-                  (cause) =>
-                    new ProviderSessionOpenError({
-                      instanceId: input.modelSelection.instanceId,
-                      providerSessionId: input.providerSessionId,
-                      cause,
-                    }),
-                ),
-              );
+              const adapter = yield* lookupAdapter(target);
+              yield* checkDriver(target, adapter.driver);
               const prepared = yield* prepareMcpSession(
                 input.threadId,
                 input.modelSelection.instanceId,

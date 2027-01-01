@@ -9,6 +9,7 @@ import {
   canWriteProviderOverride,
   deriveProviderInstanceRows,
   providerInstanceRemovalKind,
+  isProviderSwitchFixed,
   resolveProviderInstanceEnablement,
   resolveRemoteOperateAccess,
 } from "./providerInstanceSettings.ts";
@@ -96,20 +97,63 @@ describe("project scoped enablement", () => {
   };
 
   it("describes every checkout the switch writes and never falls back to the device", () => {
-    expect(resolveProviderInstanceEnablement(settings, row, [first, second], true)).toMatchObject({
+    expect(
+      resolveProviderInstanceEnablement(settings, row, [first, second], true, undefined),
+    ).toMatchObject({
       enabled: false,
       mixed: true,
       overridden: true,
       projectScoped: true,
     });
-    expect(resolveProviderInstanceEnablement(settings, row, [], true)).toMatchObject({
+    expect(resolveProviderInstanceEnablement(settings, row, [], true, undefined)).toMatchObject({
       projectScoped: true,
       projectDenial: "no-checkout",
     });
-    expect(resolveProviderInstanceEnablement(settings, row, [first], false)).toMatchObject({
+    expect(
+      resolveProviderInstanceEnablement(settings, row, [first], false, undefined),
+    ).toMatchObject({
       projectScoped: true,
       projectDenial: "unsupported",
     });
+  });
+
+  it("shows the saved switch of a legacy Grok an older server still runs", () => {
+    const grok = ProviderInstanceId.make("grok");
+    const instance = { driver: ProviderDriverKind.make("grok"), enabled: true };
+    const grokRow = {
+      ...row,
+      instanceId: grok,
+      driver: instance.driver,
+      explicitInstance: instance,
+    };
+    const grokSettings = {
+      providerInstances: { [grok]: instance },
+      projectSettingsOverrides: {
+        [second]: { providerInstances: { [grok]: { enabled: false } } },
+      },
+    };
+    const enabled = (projectIds: ProjectId[] | null, provider: { availability?: "unavailable" }) =>
+      resolveProviderInstanceEnablement(grokSettings, grokRow, projectIds, true, provider).enabled;
+
+    expect(enabled(null, {})).toBe(true);
+    expect(enabled([first], {})).toBe(true);
+    expect(enabled([second], {})).toBe(false);
+    expect(enabled(null, { availability: "unavailable" })).toBe(false);
+    expect(isProviderSwitchFixed(instance.driver, {})).toBe(false);
+    expect(isProviderSwitchFixed(instance.driver, { availability: "unavailable" })).toBe(true);
+    expect(isProviderSwitchFixed(instance.driver, undefined)).toBe(true);
+
+    // Turned on for one project only, it has no saved instance of its own.
+    const listed = (provider: { enabled: boolean; availability?: "unavailable" }, open?: boolean) =>
+      deriveProviderInstanceRows(
+        { providerInstances: {} },
+        [{ instanceId: grok, driver: instance.driver, ...provider }],
+        open ? grok : undefined,
+      ).some((listedRow) => listedRow.instanceId === grok);
+    expect(listed({ enabled: true })).toBe(true);
+    expect(listed({ enabled: true, availability: "unavailable" })).toBe(false);
+    // Turning it off keeps its open page, so it can be turned back on.
+    expect(listed({ enabled: false }, true)).toBe(true);
   });
 
   it("needs providers:manage, and more only when the project's entry carries more", () => {

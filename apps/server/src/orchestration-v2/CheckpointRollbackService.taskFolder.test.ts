@@ -311,14 +311,17 @@ const taskFolderThread = Effect.fn(function* (state: State, options: Options) {
       activeProviderThreadId: providerThreadId,
     }),
   });
-  yield* apply({
-    type: "provider-thread.updated",
-    payload: makeProviderThread(threadId, providerThreadId, now, {
-      driver,
-      providerInstanceId,
-      providerSessionId: ProviderSessionId.make("provider-session:rewind"),
-    }),
-  });
+  /** Which provider integration the thread's conversation belongs to. */
+  const setDriver = (kind: string) =>
+    apply({
+      type: "provider-thread.updated",
+      payload: makeProviderThread(threadId, providerThreadId, now, {
+        driver: ProviderDriverKind.make(kind),
+        providerInstanceId,
+        providerSessionId: ProviderSessionId.make("provider-session:rewind"),
+      }),
+    });
+  yield* setDriver("codex");
   yield* apply({ type: "checkpoint-scope.created", payload: rootScope });
 
   /** One turn: baseline, the turn's edits, then the capture. Returns the files each folder recorded. */
@@ -465,6 +468,7 @@ const taskFolderThread = Effect.fn(function* (state: State, options: Options) {
     recorded,
     records,
     apply,
+    setDriver,
   };
 });
 
@@ -836,6 +840,12 @@ it.live("restores a task folder storage cleanup removed before rewinding it", ()
       });
       assert.deepEqual(removal.kept, []);
       assert.isFalse(yield* fileSystem.exists(taskFolder.root));
+
+      // A provider that cannot open the thread, such as a retired one, stops before any checkout.
+      yield* thread.setDriver("grok");
+      yield* thread.rewind(1).pipe(Effect.flip);
+      assert.isFalse(yield* fileSystem.exists(taskFolder.root));
+      yield* thread.setDriver("codex");
 
       yield* thread.rewind(1);
 

@@ -10,7 +10,10 @@ import * as Atom from "effect/reactivity/Atom";
 import { createContext, type ReactNode, useContext } from "react";
 
 import { environmentCatalog } from "../../connection/catalog";
-import { useEnvironments } from "../../state/environments";
+import {
+  useEnvironmentProvidersIgnoringCheckedAt,
+  useEnvironments,
+} from "../../state/environments";
 import { localEnvironmentIdAtom } from "../../state/primaryEnvironment";
 import { getProjectFileQueryAtom, optimisticFileAtom } from "../files/projectFilesQueryState";
 import { useSettingsProjectGroups } from "./useSettingsProjectGroups";
@@ -96,6 +99,7 @@ function useResolvedSettingsScope(rawSearch: SettingsScopeSearch, singleEnvironm
     : rawSearch;
   const scope = resolveSettingsScope(search, groups, availableEnvironments, m);
   const projectFiles = useMemberProjectFiles(scope);
+  const providersByEnvironment = useEnvironmentProvidersIgnoringCheckedAt();
   const pendingWrites = useAtomValue(pendingScopedWritesAtom);
   const selected = selectScopedSettingsEnvironments(
     scope,
@@ -106,6 +110,7 @@ function useResolvedSettingsScope(rawSearch: SettingsScopeSearch, singleEnvironm
     scope,
     applyPendingScopedWrites(selected.connectedEnvironments, pendingWrites),
     projectFiles,
+    providersByEnvironment,
   );
   const target =
     targets.find((candidate) => candidate.environmentId === selected.environment?.environmentId) ??

@@ -543,7 +543,7 @@ it.layer(layerPolicy)("ManagedPolicy.load", (it) => {
       });
       assert.equal(
         disallowedDriverReason(policy.summary, ProviderDriverKind.make("cursor")),
-        "Example Corp's policy does not allow the Cursor provider.",
+        "Example Corp's policy does not allow the Grok Build provider.",
       );
       assert.isUndefined(disallowedDriverReason(policy.summary, ProviderDriverKind.make("codex")));
     }),

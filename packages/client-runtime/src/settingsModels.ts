@@ -4,7 +4,7 @@ import type { ProviderInstanceId } from "@supaterm/contracts/providerInstance";
 import type { ServerConfig, ServerProvider } from "@supaterm/contracts/server";
 import {
   DEFAULT_SERVER_SETTINGS,
-  resolveProjectProviderInstanceEnabled,
+  resolveReportedProviderEnabled,
   type ServerSettings,
 } from "@supaterm/contracts/settings";
 import { readCustomModelEntries } from "@supaterm/shared/model";
@@ -123,7 +123,7 @@ function savedModelNote(
   return modelProviderNote(
     provider && {
       displayName: resolveProviderInstanceDisplayName(provider),
-      enabled: resolveProjectProviderInstanceEnabled(settings, projectId, provider.instanceId),
+      enabled: resolveReportedProviderEnabled(settings, projectId, provider),
       isAvailable: provider.availability !== "unavailable",
     },
     resolve,
@@ -148,7 +148,7 @@ function offersModel(
     provider === undefined ||
     provider.driver !== findProvider(shown.providers, instanceId)?.driver ||
     provider.availability === "unavailable" ||
-    !resolveProjectProviderInstanceEnabled(settings, target.projectId, provider.instanceId) ||
+    !resolveReportedProviderEnabled(settings, target.projectId, provider) ||
     (options.textGeneration === true && provider.supportsTextGeneration === false)
   ) {
     return false;

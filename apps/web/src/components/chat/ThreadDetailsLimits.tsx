@@ -36,7 +36,7 @@ import { useNowMinute } from "../../hooks/useNowMinute";
 import { cn } from "../../lib/utils";
 import { useEnvironmentScope } from "../../state/session";
 import { formatUpcomingTimestamp } from "../../timestampFormat";
-import { providerClients } from "../settings/providerDriverMeta";
+import { providerLabel } from "@supaterm/client-runtime/provider-clients";
 import { Button } from "../ui/button";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import { UsageAccessDialog } from "../usage/UsageAccessDialog";
@@ -168,9 +168,7 @@ export function ThreadDetailsLimits({
           <LimitTableView
             key={key}
             driver={driver}
-            label={
-              label || (driver ? (providerClients.get(driver)?.label ?? driver) : gt`Usage limits`)
-            }
+            label={label || (driver ? providerLabel(driver) : gt`Usage limits`)}
             source={source || null}
             table={table}
             now={now}

@@ -10,6 +10,8 @@ import type { ProviderInstance } from "@supaterm/provider-core/server/driver";
 import * as ProviderInstanceRegistry from "./ProviderInstanceRegistry.ts";
 import * as ProviderRegistry from "./ProviderRegistry.ts";
 import * as ServerConfig from "../config.ts";
+import * as ServerSettings from "../serverSettings.ts";
+import * as HostProcess from "@supaterm/shared/HostProcess";
 import { symlinksSupported } from "@supaterm/shared/testing/symlinks";
 import * as OrchestrationSkills from "./OrchestrationSkills.ts";
 import {
@@ -54,6 +56,16 @@ const fixture = Effect.gen(function* () {
               return [];
             }),
         }),
+        ServerSettings.layerTest({
+          providerInstances: {
+            [ProviderInstanceId.make("grok")]: {
+              driver: ProviderDriverKind.make("grok"),
+              environment: [
+                { name: "GROK_HOME", value: path.join(home, "work-grok"), sensitive: false },
+              ],
+            },
+          },
+        }),
       ),
     ),
     Layer.provideMerge(ServerConfig.layerTest(home, path.join(home, "app"))),
@@ -69,6 +81,7 @@ const fixture = Effect.gen(function* () {
     claudeHome,
     claude,
     codex,
+    grok: ["work-grok", ".grok"].map((directory) => path.join(home, directory, "skills")),
     service: Context.get(context, OrchestrationSkills.OrchestrationSkills),
     refreshes: () => refreshes,
   };
@@ -138,7 +151,16 @@ it.layer(NodeServices.layer)("native orchestration skill installation", (it) => 
         yield* test.service.install;
         const link = test.path.join(test.claude, "supaterm-advisor");
         const target = yield* test.fs.readLink(link);
-        const status = yield* test.service.uninstall;
+        // An earlier version linked skills for the Grok CLI, whose provider is retired.
+        for (const directory of test.grok) {
+          yield* test.fs.makeDirectory(test.path.join(directory, "mine"), { recursive: true });
+          yield* test.fs.symlink(target, test.path.join(directory, "supaterm-advisor"));
+        }
+        const status = yield* test.service.uninstall.pipe(
+          Effect.provideService(HostProcess.Environment, { HOME: test.home }),
+        );
+        for (const directory of test.grok)
+          assert.deepEqual(yield* test.fs.readDirectory(directory), ["mine"]);
         assert.isTrue(
           status.targets.every((target) =>
             target.skills.every((skill) => skill.state === "not-installed"),

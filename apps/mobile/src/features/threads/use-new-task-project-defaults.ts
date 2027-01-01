@@ -23,6 +23,7 @@ export function useNewTaskProjectDefaults(project: EnvironmentProject | null) {
     project?.id ?? null,
     project,
     projectFile.file,
+    serverConfig?.providers,
   );
   const projectHasThreads = useProjectHasThreads(project);
   const defaultWorkspaceMode = isScratch

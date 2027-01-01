@@ -1248,45 +1248,45 @@ it.layer(
       ]);
     });
 
-    it.each([
-      ["grok", "warning"],
-      ["cursor", "error"],
-    ] as const)("drops %s models a completed listing no longer returns", (driver, failedStatus) => {
-      const previousProvider = {
-        instanceId: ProviderInstanceId.make(driver),
-        driver: ProviderDriverKind.make(driver),
-        status: "ready",
-        enabled: true,
-        installed: true,
-        auth: { status: "authenticated" },
-        checkedAt: "2026-10-30T00:00:00.000Z",
-        version: "1.0.0",
-        models: [
-          { slug: "current-model", name: "Current", isCustom: false, capabilities: null },
-          { slug: "retired-model", name: "Retired", isCustom: false, capabilities: null },
-        ],
-        slashCommands: [],
-        skills: [],
-      } as const satisfies ServerProvider;
-      const refreshedProvider = {
-        ...previousProvider,
-        checkedAt: "2026-10-30T00:01:00.000Z",
-        models: [previousProvider.models[0]],
-      } satisfies ServerProvider;
-      const failedProvider = {
-        ...refreshedProvider,
-        status: failedStatus,
-      } satisfies ServerProvider;
+    it.each([["cursor", "error"]] as const)(
+      "drops %s models a completed listing no longer returns",
+      (driver, failedStatus) => {
+        const previousProvider = {
+          instanceId: ProviderInstanceId.make(driver),
+          driver: ProviderDriverKind.make(driver),
+          status: "ready",
+          enabled: true,
+          installed: true,
+          auth: { status: "authenticated" },
+          checkedAt: "2026-10-30T00:00:00.000Z",
+          version: "1.0.0",
+          models: [
+            { slug: "current-model", name: "Current", isCustom: false, capabilities: null },
+            { slug: "retired-model", name: "Retired", isCustom: false, capabilities: null },
+          ],
+          slashCommands: [],
+          skills: [],
+        } as const satisfies ServerProvider;
+        const refreshedProvider = {
+          ...previousProvider,
+          checkedAt: "2026-10-30T00:01:00.000Z",
+          models: [previousProvider.models[0]],
+        } satisfies ServerProvider;
+        const failedProvider = {
+          ...refreshedProvider,
+          status: failedStatus,
+        } satisfies ServerProvider;
 
-      assert.deepStrictEqual(
-        ProviderRegistry.mergeProviderSnapshot(previousProvider, refreshedProvider).models,
-        [previousProvider.models[0]],
-      );
-      assert.deepStrictEqual(
-        ProviderRegistry.mergeProviderSnapshot(previousProvider, failedProvider).models,
-        [...previousProvider.models],
-      );
-    });
+        assert.deepStrictEqual(
+          ProviderRegistry.mergeProviderSnapshot(previousProvider, refreshedProvider).models,
+          [previousProvider.models[0]],
+        );
+        assert.deepStrictEqual(
+          ProviderRegistry.mergeProviderSnapshot(previousProvider, failedProvider).models,
+          [...previousProvider.models],
+        );
+      },
+    );
 
     it("marks a ready catalog retained for one failed check", () => {
       const readyProvider = {
@@ -3742,7 +3742,7 @@ it.layer(
           decodeServerSettings(
             deepMerge(encodedDefaultServerSettings, {
               providerInstances: {
-                ...disabledDefaultSlots("claudeAgent", "cursor", "grok", "opencode"),
+                ...disabledDefaultSlots("claudeAgent", "cursor", "opencode"),
                 [ProviderInstanceId.make("codex")]: {
                   driver: ProviderDriverKind.make("codex"),
                   enabled: true,
@@ -3845,7 +3845,7 @@ it.layer(
           );
           yield* serverSettings.updateSettings({
             providerInstances: {
-              ...disabledDefaultSlots("claudeAgent", "cursor", "grok", "opencode"),
+              ...disabledDefaultSlots("claudeAgent", "cursor", "opencode"),
               [ProviderInstanceId.make("codex")]: {
                 driver: ProviderDriverKind.make("codex"),
                 enabled: true,

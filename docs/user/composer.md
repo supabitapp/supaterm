@@ -130,7 +130,7 @@ Queued messages appear at the end of the thread (web and desktop) or above the c
 - **Edit**: Opens the message and its attachments in the composer without losing your existing draft. Save with the checkmark, or press `Escape` to leave it unchanged.
 - **Remove**: Discards the queued message (press its **X** twice on web and desktop).
 
-Queued messages pause in order when you stop the agent, the server restarts, or you choose **Edit from here** on a turn that hit a usage limit. Press **Resume** in an empty composer, or send a new message, to continue. Claude, Codex, Cursor, and OpenCode continue natively without a new prompt; other providers receive "Continue where you left off."
+Queued messages pause in order when you stop the agent, the server restarts, or you choose **Edit from here** on a turn that hit a usage limit. Press **Resume** in an empty composer, or send a new message, to continue. Claude, Codex, Grok Build, and OpenCode continue natively without a new prompt; other providers receive "Continue where you left off."
 
 An agent that doesn't respond to **Stop**, for example because the machine is out of memory, shows **Agent not responding to Stop** with a **Force stop** button that ends the turn and kills its processes.
 

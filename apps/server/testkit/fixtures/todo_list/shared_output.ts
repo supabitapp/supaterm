@@ -6,7 +6,6 @@ import {
   assertAssistantTextIncludes,
   assertBaseProjection,
   assertExecutionNodeKinds,
-  assertNoAcpClientFileOrTerminalRequests,
   assertSemanticProjectionIntegrity,
   assertTurnItemTypes,
   assertUserMessagesInclude,
@@ -15,7 +14,7 @@ import {
   TODO_LIST_PROMPT,
 } from "../shared.ts";
 
-export function assertTodoListGrokOutput(
+export function assertTodoListRegistryOutput(
   result: OrchestratorV2ScenarioResult,
   transcript: ProviderReplayTranscript,
 ) {
@@ -33,7 +32,6 @@ export function assertTodoListGrokOutput(
   ]);
   assertUserMessagesInclude(projection, [TODO_LIST_PROMPT]);
   assertAssistantTextIncludes(projection, "todo list fixture complete");
-  if (transcript.provider === "grok") assertNoAcpClientFileOrTerminalRequests(transcript);
 
   const planEvents = result.domainEvents.filter((event) => event.type === "plan.updated");
   assert.lengthOf(planEvents, 2);

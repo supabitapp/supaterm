@@ -454,7 +454,7 @@ describe("EnvironmentProviderSettings instance removal", () => {
 
   it.each([
     ["a custom instance", customId, "codex"],
-    ["a built-in that is off by default", ProviderInstanceId.make("grok"), "grok"],
+    ["the retired Grok CLI, which no longer runs", ProviderInstanceId.make("grok"), "grok"],
   ])("removes %s only once the user confirms", async (_name, instanceId, driver) => {
     await setup();
     state.settings = {

@@ -49,7 +49,7 @@ export { KIRO_AGENT_CONFIG_ID, KIRO_SUPPORTED_RUNTIME_MODES } from "./constants.
  * Autopilot is on only for an unrestricted Full access thread. An explicit
  * approval or sandbox override keeps Kiro Supervised, so its end-of-turn
  * review still reaches the user and every tool prompt reaches Supaterm's policy
- * check (the same rule as Grok's `grokLaunchRuntimeMode`).
+ * check.
  */
 export function kiroAutopilotValue(policy: {
   readonly runtimeMode: RuntimeMode;

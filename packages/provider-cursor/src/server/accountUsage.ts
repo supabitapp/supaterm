@@ -240,7 +240,7 @@ export const makeCursorAccountUsageReader = Effect.gen(function* () {
                 accountKey,
                 records: [],
                 missing: false,
-                error: "Sign in to Cursor again to read account usage.",
+                error: "Sign in to Grok Build again to read account usage.",
               } satisfies CursorAccountUsageReadResult;
             }
             if (response.status < 200 || response.status >= 300)
@@ -459,7 +459,7 @@ export const makeCursorAccountUsageReader = Effect.gen(function* () {
             accountKey,
             records: [],
             missing: false,
-            error: "Cursor account usage could not be read.",
+            error: "Grok Build account usage could not be read.",
           }) satisfies CursorAccountUsageReadResult,
       ),
     );

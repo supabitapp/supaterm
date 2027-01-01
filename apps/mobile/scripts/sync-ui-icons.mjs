@@ -17,7 +17,7 @@ const sharp = requireFromScripts("sharp");
 const icons = await import(
   NodeURL.pathToFileURL(NodePath.join(repositoryRoot, "packages/icons/src/nodes.ts")).href
 );
-const { claudeIcon, openAIIcon, providerClients } = await import(
+const { claudeIcon, getProviderIcon, openAIIcon, providerClients } = await import(
   NodeURL.pathToFileURL(
     NodePath.join(repositoryRoot, "packages/client-runtime/src/providerClients.ts"),
   ).href
@@ -83,6 +83,8 @@ await renderIcon("skill", iconSvg(icons.Box));
 const providerIcons = new Map([
   ["codex", openAIIcon],
   ["claudeAgent", claudeIcon],
+  // Retired, but its threads and usage still show its mark.
+  ["grok", getProviderIcon("grok")],
   ...providerClients.definitions.flatMap((client) =>
     client.icon ? [[client.driverKind, client.icon]] : [],
   ),

@@ -7,7 +7,7 @@ import {
   type ServerProvider,
 } from "@supaterm/contracts/server";
 import {
-  resolveProjectProviderInstanceEnabled,
+  resolveReportedProviderEnabled,
   type ServerSettings,
   type SourceControlWritingStyleMode,
   type SourceControlWritingStyleSettings,
@@ -117,11 +117,7 @@ export function targetsWithoutModel<Target extends ModelTarget>(
     provider.auth.status === "unauthenticated" ||
     provider.availability === "unavailable" ||
     !providerFitsModelSetting(setting, provider) ||
-    !resolveProjectProviderInstanceEnabled(
-      target.settings,
-      target.projectId,
-      provider.instanceId,
-    ) ||
+    !resolveReportedProviderEnabled(target.settings, target.projectId, provider) ||
     !provider.models.some(
       (model) =>
         (model.slug === selection.model || model.aliases?.includes(selection.model)) &&

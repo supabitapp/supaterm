@@ -487,6 +487,8 @@ describe("resolvePromptLinkModelSelection", () => {
     instanceId: ProviderInstanceId.make(instanceId),
     driver: ProviderDriverKind.make(driver),
     enabled: true,
+    installed: true,
+    auth: { status: "authenticated" as const },
     status,
     models,
   });

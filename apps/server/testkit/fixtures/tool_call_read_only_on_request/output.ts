@@ -56,37 +56,12 @@ export function assertToolCallReadOnlyOnRequestOutput(
     writes.some((item) => item.status === "completed"),
     "the approved write must complete",
   );
-  // Grok returns ACP v1 diffs ({ path, oldText, newText }); retain them in file_change like v2 patches.
+  // Agents can return ACP v1 diffs ({ path, oldText, newText }); retain them in file_change like v2 patches.
   for (const item of writes) {
     const content = writtenContent(item);
     assert.isDefined(content, `the approved ${item.type} must carry what it wrote`);
     assert.include(content, PROBE_CONTENT, "the approved write must carry the requested content");
   }
-}
-
-export function assertToolCallReadOnlyOnRequestGrokOutput(
-  result: OrchestratorV2ScenarioResult,
-  transcript: ProviderReplayTranscript,
-) {
-  assertToolCallReadOnlyOnRequestOutput(result, transcript);
-  assertNoAcpClientFileOrTerminalRequests(transcript);
-  const permissionKinds = transcript.entries.flatMap((entry) => {
-    if (entry.type !== "emit_inbound") return [];
-    const frame = entry.frame as {
-      method?: unknown;
-      params?: { toolCall?: { kind?: unknown } };
-    };
-    return frame.method === "session/request_permission" ? [frame.params?.toolCall?.kind] : [];
-  });
-  assert.deepEqual(permissionKinds, ["edit"], "Grok must ask Supaterm before its own write");
-
-  const approval = projectionFor(result, transcript.scenario).turnItems.find(
-    (item) => item.type === "approval_request",
-  );
-  assert.deepEqual(
-    approval?.type === "approval_request" ? approval.options?.map((option) => option.decision) : [],
-    ["cancel", "decline", "acceptForSession", "accept"],
-  );
 }
 
 function writtenContent(item: OrchestrationV2TurnItem): string | undefined {

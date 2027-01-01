@@ -1,5 +1,6 @@
 import { type CSSProperties, memo, useId } from "react";
 
+import { getProviderIcon } from "@supaterm/client-runtime/provider-clients";
 import {
   normalizeProviderAccentColor,
   providerAccentForegroundColor,
@@ -12,7 +13,6 @@ import { AntigravityIcon, ClaudeAI, Icon, OpenAI } from "../Icons";
 
 import { cn } from "~/lib/utils";
 import { CurrentColorFilter } from "../CurrentColorFilter";
-import { providerClients } from "../settings/providerDriverMeta";
 import { ProviderPackageIcon } from "./ProviderPackageIcon";
 import {
   AcpRegistryAgentIcon,
@@ -65,7 +65,7 @@ export const ProviderInstanceIcon = memo(function ProviderInstanceIcon(props: {
   const Icon = Object.hasOwn(PROVIDER_ICON_BY_PROVIDER, props.driverKind)
     ? PROVIDER_ICON_BY_PROVIDER[props.driverKind]
     : undefined;
-  const packageIcon = providerClients.get(props.driverKind)?.icon;
+  const packageIcon = getProviderIcon(props.driverKind);
   const indicatorBackground = props.indicatorBackground ?? "var(--card)";
   const accentColor = normalizeProviderAccentColor(props.accentColor);
   const accentStyle = accentColor

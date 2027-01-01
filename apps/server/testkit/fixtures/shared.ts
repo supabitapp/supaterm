@@ -290,11 +290,6 @@ export const MUSE_MODEL_SELECTION = {
   model: "muse-spark-1.3-contributor",
 } satisfies ModelSelection;
 
-export const GROK_MODEL_SELECTION = {
-  instanceId: ProviderInstanceId.make("grok"),
-  model: "grok-build",
-} satisfies ModelSelection;
-
 /** fx fixtures run on fx's Default; the replay adapter has no probed model, so it writes none. */
 export const FX_MODEL_SELECTION = {
   instanceId: ProviderInstanceId.make("fx"),

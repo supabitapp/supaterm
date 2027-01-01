@@ -21,9 +21,11 @@ import type { ModelSelection } from "@supaterm/contracts/modelSelection";
 import type { ServerConfig, ServerProvider } from "@supaterm/contracts/server";
 import {
   DEFAULT_SERVER_SETTINGS,
+  legacyGrokInstanceEnabled,
   requiredScopesForServerSettingsPatch,
   resolveProjectProviderInstanceEnabled,
   resolveProviderInstanceEnabled,
+  serverRunsLegacyGrok,
   type ProjectSettingsOverrides,
   type ServerSettings,
   type ServerSettingsPatch,
@@ -40,7 +42,7 @@ import {
 import { disallowedProviderMessage } from "./contractLabels.ts";
 import { thrownErrorMessage } from "./errors/index.ts";
 import { managedByMessage, managedInstanceLocks } from "./managedPolicy.ts";
-import { providerClients } from "./providerClients.ts";
+import { providerClients, providerLabel } from "./providerClients.ts";
 import { providerEnvironmentWithoutNames } from "./providerEnvironmentVariables.ts";
 import { deriveProviderSettingsFields, packageFieldText } from "./providerSettingsForm.ts";
 import { getProviderInstanceSummary, installedProviderVersion } from "./providerStatus.ts";
@@ -175,11 +177,7 @@ export function managedProviderEnableDenial(
 ): string | undefined {
   return isManagedDriverAllowed(policy, driver)
     ? undefined
-    : disallowedProviderMessage(
-        policy?.organization,
-        providerClients.get(driver)?.label ?? String(driver),
-        resolve,
-      );
+    : disallowedProviderMessage(policy?.organization, providerLabel(driver), resolve);
 }
 
 export interface ProviderInstanceEnablement {
@@ -215,15 +213,26 @@ export function selectedProjectIds(
     .map(({ project }) => project.id);
 }
 
+/** The device's switch. An older server can still run the Grok CLI this version retired. */
+export const isProviderInstanceOn = (
+  instance: ProviderInstanceConfig,
+  provider: Pick<ServerProvider, "availability"> | undefined,
+): boolean =>
+  serverRunsLegacyGrok(instance.driver, provider)
+    ? legacyGrokInstanceEnabled(instance)
+    : resolveProviderInstanceEnabled(instance);
+
 /** Null `projectIds` is the device scope. */
 export function resolveProviderInstanceEnablement(
   settings: Pick<ServerSettings, "providerInstances" | "projectSettingsOverrides">,
   row: ProviderInstanceRow,
   projectIds: ReadonlyArray<ProjectId> | null,
   supportsProjectOverrides: boolean,
+  provider: Pick<ServerProvider, "availability"> | undefined,
 ): ProviderInstanceEnablement {
-  const deviceEnabled = resolveProviderInstanceEnabled(
+  const deviceEnabled = isProviderInstanceOn(
     row.explicitInstance ?? { driver: row.driver },
+    provider,
   );
   const device = { enabled: deviceEnabled, mixed: false, deviceEnabled, overridden: false };
   if (projectIds === null) return { ...device, projectScoped: false, projectDenial: undefined };
@@ -235,7 +244,10 @@ export function resolveProviderInstanceEnablement(
     };
   }
   const values = projectIds.map((id) =>
-    resolveProjectProviderInstanceEnabled(settings, id, row.instanceId),
+    serverRunsLegacyGrok(row.driver, provider)
+      ? (settings.projectSettingsOverrides[id]?.providerInstances?.[row.instanceId]?.enabled ??
+        deviceEnabled)
+      : resolveProjectProviderInstanceEnabled(settings, id, row.instanceId),
   );
   const enabled = values.every(Boolean);
   return {
@@ -315,7 +327,10 @@ export function providerInstanceRemovalKind({
 /** Every instance Settings → Providers lists for an environment; `targetInstanceId` always shows. */
 export function deriveProviderInstanceRows(
   settings: Pick<ServerSettings, "providerInstances">,
-  serverProviders: ReadonlyArray<Pick<ServerProvider, "instanceId">>,
+  serverProviders: ReadonlyArray<
+    Pick<ServerProvider, "instanceId"> &
+      Partial<Pick<ServerProvider, "driver" | "enabled" | "availability">>
+  >,
   targetInstanceId?: ProviderInstanceId,
 ): ReadonlyArray<ProviderInstanceRow> {
   const byDriver = new Map<ProviderDriverKind, ProviderInstanceRow[]>();
@@ -360,16 +375,28 @@ export function deriveProviderInstanceRows(
     );
     byDriver.delete(driver);
   }
+  // An older server can run its unsaved Grok CLI instance for a single project.
+  for (const provider of serverProviders) {
+    if (
+      provider.driver !== undefined &&
+      (provider.enabled === true || provider.instanceId === targetInstanceId) &&
+      serverRunsLegacyGrok(provider.driver, provider) &&
+      settings.providerInstances?.[provider.instanceId] === undefined
+    ) {
+      rows.push({
+        instanceId: provider.instanceId,
+        explicitInstance: undefined,
+        driver: provider.driver,
+        isDefault: true,
+      });
+    }
+  }
   // Drivers this build does not know keep their rows, so a fork's instances stay reachable.
   return [...rows, ...[...byDriver.values()].flat()];
 }
 
 export function providerInstanceName(instance: ProviderInstanceConfig): string {
-  return (
-    instance.displayName?.trim() ||
-    providerClients.get(instance.driver)?.label ||
-    String(instance.driver)
-  );
+  return instance.displayName?.trim() || providerLabel(instance.driver);
 }
 
 export function readProviderConfigText(config: unknown, key: string): string | null {
@@ -399,6 +426,12 @@ export function withProviderEnabled(
     ...(enabled && configOff ? { config: { ...config, enabled: true } } : {}),
   };
 }
+
+/** A leftover `grok` instance stays off on a server that retired it, so its switch is locked. */
+export const isProviderSwitchFixed = (
+  driver: string,
+  provider: Pick<ServerProvider, "availability"> | undefined,
+): boolean => driver === "grok" && !serverRunsLegacyGrok(driver, provider);
 
 export function withProviderDisplayName(
   instance: ProviderInstanceConfig,
@@ -503,7 +536,10 @@ export function planProviderInstanceUpdate(input: {
   const resetsTextGeneration =
     input.canWriteSettings &&
     next.enabled === false &&
-    resolveProviderInstanceEnabled(previous) &&
+    isProviderInstanceOn(
+      previous,
+      providers.find((provider) => provider.instanceId === instanceId),
+    ) &&
     resolveTextGenerationProvider(settings.textGenerationModelSelection.instanceId, providers)
       ?.instanceId === instanceId;
   return {
@@ -636,7 +672,7 @@ export function describeProviderInstance(
   const instance = row.explicitInstance ?? { driver };
   const definition = providerClients.get(driver);
   const provider = providers.find((candidate) => candidate.instanceId === instanceId);
-  const enablement = resolveProviderInstanceEnablement(settings, row, projectIds, true);
+  const enablement = resolveProviderInstanceEnablement(settings, row, projectIds, true, provider);
   const key = definition?.signInKey;
   const environmentFieldNames = new Set(key === undefined ? [] : [key.name]);
   return {

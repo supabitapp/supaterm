@@ -26,8 +26,8 @@ export function scheduledTaskDefaultModel(
   const { settings, providers } = source;
   const projectId = project?.id ?? null;
 
-  const configured = resolveProjectSettings(settings, projectId, project).settings
-    .defaultModelSelection;
+  const configured = resolveProjectSettings(settings, projectId, project, undefined, providers)
+    .settings.defaultModelSelection;
   let hiddenDefaultInstanceId: ModelSelection["instanceId"] | null = null;
   for (const selection of [configured, settings.defaultModelSelection]) {
     if (!selection) continue;

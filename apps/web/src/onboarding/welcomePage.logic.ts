@@ -1,10 +1,7 @@
 import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
 import { ProviderDriverKind, ProviderInstanceId } from "@supaterm/contracts/providerInstance";
 import { isProviderAvailable, type ServerProvider } from "@supaterm/contracts/server";
-import {
-  resolveProjectProviderInstanceEnabled,
-  type ServerSettings,
-} from "@supaterm/contracts/settings";
+import { resolveReportedProviderEnabled, type ServerSettings } from "@supaterm/contracts/settings";
 
 import { getOnboardingProviderState } from "./providerReadiness.logic";
 
@@ -31,7 +28,7 @@ export function welcomeAgentState(
   settings: ComputerSettings | null | undefined,
 ) {
   if (!isProviderAvailable(provider)) return "attention";
-  if (settings && !resolveProjectProviderInstanceEnabled(settings, null, provider.instanceId)) {
+  if (settings && !resolveReportedProviderEnabled(settings, null, provider)) {
     return "disabled";
   }
   const state = getOnboardingProviderState(provider);

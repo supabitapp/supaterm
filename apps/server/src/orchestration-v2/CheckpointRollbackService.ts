@@ -15,7 +15,6 @@ import { VcsProcessExitError } from "@supaterm/contracts/vcs";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
-import * as Exit from "effect/Exit";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
@@ -178,14 +177,44 @@ export const layer: Layer.Layer<
       readonly requestId?: CommandId;
       readonly requestedAt?: DateTime.Utc;
     }) {
+      // A leftover folder set aside for a new checkout, kept until the session opens: the
+      // provider can still change (reconcile) until then, and any failure puts the folder back.
+      let setAside:
+        | {
+            readonly cwd: string;
+            readonly worktreePath: string;
+            readonly branch: string;
+            readonly aside: string;
+          }
+        | undefined;
       const restoredHeads: Array<Parameters<typeof gitWorkflow.forgetWorktreeHead>[0]> = [];
-      yield* Effect.addFinalizer(() =>
-        Effect.forEach(
-          restoredHeads,
-          (head) => gitWorkflow.forgetWorktreeHead(head).pipe(Effect.ignore({ log: true })),
-          { discard: true },
-        ),
-      );
+      yield* Effect.addFinalizer(() => {
+        if (setAside === undefined)
+          return Effect.forEach(
+            restoredHeads,
+            (head) => gitWorkflow.forgetWorktreeHead(head).pipe(Effect.ignore({ log: true })),
+            { discard: true },
+          );
+        const { cwd, worktreePath, branch, aside } = setAside;
+        return fileSystem.remove(worktreePath, { recursive: true, force: true }).pipe(
+          // Git forgets a checkout only while its folder is gone, and would otherwise keep the
+          // branch checked out there.
+          Effect.andThen(
+            gitWorkflow
+              .pruneWorktrees({ cwd, path: worktreePath, branch })
+              .pipe(Effect.ignore({ log: true })),
+          ),
+          Effect.andThen(fileSystem.rename(path.join(aside, "folder"), worktreePath)),
+          Effect.andThen(fileSystem.remove(aside, { recursive: true, force: true })),
+          Effect.catchCause((cause) =>
+            Effect.logWarning("Edit from here left a worktree folder set aside", {
+              worktreePath,
+              setAside: path.join(aside, "folder"),
+              cause,
+            }),
+          ),
+        );
+      });
       const context = yield* projections.getCheckpointRollbackContext(input.threadId, input);
       if (context.thread.deletedAt !== null) return;
       if (context.hasActiveRun === true) {
@@ -299,6 +328,15 @@ export const layer: Layer.Layer<
           blockingSideChats,
         });
 
+      const expectedDriver = providerThread.nativeThreadRef?.driver ?? providerThread.driver;
+      // Recreating a checkout renames and removes files, so a provider that cannot open
+      // this thread (a retired adapter, or its instance id now another driver's) stops first.
+      const ensureProviderCanOpen = sessions.checkCompatible({
+        providerSessionId: providerThread.providerSessionId,
+        instanceId: context.thread.modelSelection.instanceId,
+        expectedDriver,
+      });
+
       const recreateCheckout = Effect.fnUntraced(function* (checkout: {
         readonly cwd: string;
         readonly worktreePath: string;
@@ -314,6 +352,7 @@ export const layer: Layer.Layer<
       });
 
       if (taskFolder !== null && branch != null) {
+        yield* ensureProviderCanOpen;
         // Cleanup can remove any of the folder's checkouts; the linked project folder has none.
         yield* taskFolders.restore({
           taskFolder,
@@ -333,6 +372,7 @@ export const layer: Layer.Layer<
           (leftover || !(yield* fileSystem.exists(worktreePath))) &&
           (yield* isManagedWorktreePath(worktreePath))
         ) {
+          yield* ensureProviderCanOpen;
           const project = yield* projects.get(context.thread.projectId);
           if (Option.isSome(project)) {
             const recreate = recreateCheckout({
@@ -343,38 +383,17 @@ export const layer: Layer.Layer<
             if (leftover) {
               const checked = yield* isolation;
               if (!checked.isolated) return yield* sharedWorkspace(checked.blockingSideChats);
-              // Set aside, not removed: a checkout that fails puts the folder and its files back.
-              yield* Effect.acquireUseRelease(
+              yield* Effect.uninterruptible(
                 Effect.gen(function* () {
                   const aside = yield* fileSystem.makeTempDirectory({
                     directory: path.dirname(worktreePath),
                     prefix: ".supaterm-replaced-",
                   });
                   yield* fileSystem.rename(worktreePath, path.join(aside, "folder"));
-                  return aside;
+                  setAside = { cwd: project.value.workspaceRoot, worktreePath, branch, aside };
                 }),
-                () => recreate,
-                (aside, exit) =>
-                  (Exit.isSuccess(exit)
-                    ? moveMissingEntries(path.join(aside, "folder"), worktreePath)
-                    : fileSystem
-                        .remove(worktreePath, { recursive: true, force: true })
-                        .pipe(
-                          Effect.andThen(
-                            fileSystem.rename(path.join(aside, "folder"), worktreePath),
-                          ),
-                        )
-                  ).pipe(
-                    Effect.andThen(fileSystem.remove(aside, { recursive: true, force: true })),
-                    Effect.catchCause((cause) =>
-                      Effect.logWarning("Edit from here left a worktree folder set aside", {
-                        worktreePath,
-                        setAside: path.join(aside, "folder"),
-                        cause,
-                      }),
-                    ),
-                  ),
               );
+              yield* recreate;
             } else {
               yield* recreate;
             }
@@ -483,6 +502,7 @@ export const layer: Layer.Layer<
         existingSession.capabilities.checkpointing.providerCanRollbackConversation === false;
       let session: ProviderAdapter.ProviderAdapterSessionRuntime | undefined;
       if (nonTruncatingProvider) {
+        yield* ensureProviderCanOpen;
         session = Option.getOrUndefined(yield* sessions.get(providerThread.providerSessionId));
       } else {
         const resolvedRuntimePolicy = yield* runtimePolicy.resolve({
@@ -494,6 +514,7 @@ export const layer: Layer.Layer<
           providerSessionId: providerThread.providerSessionId,
           modelSelection,
           runtimePolicy: resolvedRuntimePolicy,
+          expectedDriver,
           ...(existingSession === undefined ? {} : { resumeFromSession: existingSession }),
           ...(providerThread.nativeThreadRef?.nativeId == null
             ? {}
@@ -505,6 +526,25 @@ export const layer: Layer.Layer<
                   providerThread.nativeMetadata.itemIdentityVersion,
               }),
         });
+      }
+
+      if (setAside !== undefined) {
+        const { aside } = setAside;
+        const recreated = setAside.worktreePath;
+        setAside = undefined;
+        // The restore below resets tracked and untracked files, so ignored ones such as
+        // .env.local survive as in any file rewind; a failed move keeps the set-aside copy.
+        yield* moveMissingEntries(path.join(aside, "folder"), recreated).pipe(
+          Effect.andThen(fileSystem.remove(aside, { recursive: true, force: true })),
+          Effect.catchCause((cause) =>
+            Effect.logWarning("Edit from here left a worktree folder set aside", {
+              worktreePath: recreated,
+              setAside: path.join(aside, "folder"),
+              cause,
+            }),
+          ),
+          Effect.uninterruptible,
+        );
       }
 
       const clearedNonTruncatingThread = () => {

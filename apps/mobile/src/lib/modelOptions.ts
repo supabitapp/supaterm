@@ -11,7 +11,7 @@ import type { ModelSelection } from "@supaterm/contracts/modelSelection";
 import { isProviderDriverKind } from "@supaterm/contracts/providerInstance";
 import type { RuntimeMode } from "@supaterm/contracts/providerPolicy";
 import type { ServerConfig as SupatermServerConfig } from "@supaterm/contracts/server";
-import { resolveProjectProviderInstanceEnabled } from "@supaterm/contracts/settings";
+import { resolveReportedProviderEnabled } from "@supaterm/contracts/settings";
 import { disallowedProviderMessage } from "@supaterm/client-runtime/contract-labels";
 import { normalizeSelectionOptions } from "@supaterm/shared/model";
 import { withStoredModelOptions } from "@supaterm/client-runtime/model-option-memory";
@@ -73,16 +73,14 @@ function providerDisplayLabel(provider: {
 
 function isProviderEnabledForProject(
   config: SupatermServerConfig | null | undefined,
-  provider:
-    | { readonly instanceId: ModelSelection["instanceId"]; readonly enabled: boolean }
-    | undefined,
+  provider: SupatermServerConfig["providers"][number] | undefined,
   projectId: ProjectId | null,
 ): boolean {
   if (!provider) {
     return false;
   }
   return config?.settings
-    ? resolveProjectProviderInstanceEnabled(config.settings, projectId, provider.instanceId)
+    ? resolveReportedProviderEnabled(config.settings, projectId, provider)
     : provider.enabled;
 }
 
@@ -102,9 +100,7 @@ function isProjectDisabledOverride(
 
 function isDisabledForProject(
   config: SupatermServerConfig | null | undefined,
-  provider:
-    | { readonly instanceId: ModelSelection["instanceId"]; readonly enabled: boolean }
-    | undefined,
+  provider: SupatermServerConfig["providers"][number] | undefined,
   instanceId: ModelSelection["instanceId"],
   projectId: ProjectId | null,
 ): boolean {

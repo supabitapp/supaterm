@@ -6,6 +6,7 @@ import {
   DEFAULT_SERVER_SETTINGS,
   requiredScopesForServerSettingsPatch,
 } from "@supaterm/contracts/settings";
+import type { ServerProvider } from "@supaterm/contracts/server";
 import { describe, expect, it } from "vite-plus/test";
 import { createModelSelection } from "./model.ts";
 import {
@@ -114,6 +115,39 @@ describe("resolveProjectSettings", () => {
     expect(resolved.sources.sourceControlWriterModelSelection).toBe("environment");
     expect(resolved.settings.reviewGuideModelSelection).toEqual(envSelection);
     expect(resolved.sources.reviewGuideModelSelection).toBe("environment");
+  });
+
+  it("keeps a project's legacy Grok model only while the server still runs it", () => {
+    const instanceId = ProviderInstanceId.make("grok");
+    const driver = ProviderDriverKind.make("grok");
+    const selection = createModelSelection(instanceId, "grok-build");
+    const settings = applyServerSettingsPatch(DEFAULT_SERVER_SETTINGS, {
+      providerInstances: { [instanceId]: { driver, enabled: true } },
+      projectSettingsOverrides: {
+        [projectId]: { defaultModelSelection: selection, textGenerationModelSelection: selection },
+      },
+    });
+    const live: ServerProvider = {
+      instanceId,
+      driver,
+      enabled: true,
+      installed: true,
+      version: null,
+      status: "ready",
+      auth: { status: "authenticated" },
+      checkedAt: "2026-12-30T00:00:00.000Z",
+      models: [],
+      slashCommands: [],
+      skills: [],
+    };
+    const resolve = (provider: ServerProvider) =>
+      resolveProjectSettings(settings, projectId, undefined, undefined, [provider]).settings;
+
+    expect(resolve(live).defaultModelSelection).toEqual(selection);
+    expect(resolve(live).textGenerationModelSelection).toEqual(selection);
+    const retired = resolve({ ...live, enabled: false, availability: "unavailable" });
+    expect(retired.defaultModelSelection).toBeNull();
+    expect(retired.textGenerationModelSelection.instanceId).not.toBe(instanceId);
   });
 
   // regression: #17556 a hidden project default silently became the catalog's first model

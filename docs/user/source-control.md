@@ -36,7 +36,7 @@ On github.com and GHE.com, agents use the login you chose too, so their `gh` com
 
 - Repositories where you chose no login, or the login is no longer signed in.
 - Hosts where Supaterm uses a saved token or `GH_TOKEN`.
-- Cursor and OpenCode, where one process serves several threads.
+- Grok Build and OpenCode, where one process serves several threads.
 - GitHub Copilot, unless the instance sets `COPILOT_GITHUB_TOKEN`. In that case, `gh` uses the repository login and Copilot uses the token.
 - GitHub Enterprise Server, where agents use the `gh` login for that host.
 - A provider with its own `GH_TOKEN` or `GITHUB_TOKEN` in Settings.

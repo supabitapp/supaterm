@@ -13,7 +13,7 @@ When you refresh, presets move with the current date and time. Custom dates stay
 
 ## Understand your usage
 
-Usage combines Codex, Claude Code, Grok, Cursor, OpenCode, Antigravity, GitHub Copilot, Pi, and Muse Code history from your selected environments. Estimates use API-equivalent rates and are not your subscription bill. **Extra for speed** is what Fast and Ultrafast requests cost above standard rates, and **Other** is provider-reported cost that cannot be split. On web and desktop, select a model for its trend, cache hit rate, and cost per million tokens.
+Usage combines Codex, Claude Code, Grok Build, OpenCode, Antigravity, GitHub Copilot, Pi, and Muse Code history from your selected environments. Estimates use API-equivalent rates and are not your subscription bill. **Extra for speed** is what Fast and Ultrafast requests cost above standard rates, and **Other** is provider-reported cost that cannot be split. On web and desktop, select a model for its trend, cache hit rate, and cost per million tokens.
 
 - **Read one day or hour**: Every agent and model shares one timeline. On web and desktop, hover a bar to see what each one used. On mobile, touch and hold a chart, then slide. Faded bars cover an incomplete day or week.
 - For **ranges longer than 31 days**, bars group usage by week starting on Monday. The grid below them shows each day. Brighter days in the dark theme, or darker ones in the light theme, had more usage.
@@ -23,7 +23,8 @@ Usage combines Codex, Claude Code, Grok, Cursor, OpenCode, Antigravity, GitHub C
 - **Environments**: On web and desktop, the environment dropdown filters costs and tokens. Results appear as each environment responds. Refresh to rescan history when recent work or a new model's cost is missing.
 - **Retention**: Servers keep scanned usage history for 92 days by default, which preserves Claude history after Claude Code deletes its own transcripts at 30 days. Set `usageHistoryRetentionDays` in `<Supaterm home>/userdata/settings.json` to a number of days such as `365`, or to `"unlimited"`. Older dates can be empty if the server no longer has the history. Lowering the value prunes history for good.
 - **Custom data directories**: Usage follows each account's home setting or its `CODEX_HOME`, `CLAUDE_CONFIG_DIR`, or `GROK_HOME`, plus `PI_CODING_AGENT_DIR` / `PI_CODING_AGENT_SESSION_DIR`, `OPENCODE_DATA_DIR`, `COPILOT_HOME`, `ANTIGRAVITY_DATA_DIR`, and `XDG_DATA_HOME` (Muse Code). Use absolute or `~/` paths. Accounts sharing a history directory count once.
-- **Cursor**: Reads account usage from Cursor's API for the account you signed in with or set as `CURSOR_API_KEY`, so the same account counts once across environments.
+- **Grok Build**: Reads usage from your account, the one you signed in with or set as `CURSOR_API_KEY`, so the same account counts once across environments.
+- **Legacy Grok Build ACP**: History from the retired Grok CLI integration stays visible if you had turned that provider on, for as long as it stays in your settings.
 - **Host identity**: The server saves its usage identity in `<Supaterm home>/usage-host-id`, so a recreated container keeps it when Supaterm home is persisted. Set `SUPATERM_HOST_ID` to choose it explicitly.
 - **Exclusions**: Text generation (thread titles, branch names, commit messages, pull request text, and review guides) is not counted for Codex or Claude Code 2.0.63 and newer, because those runs save no session history.
 
@@ -72,8 +73,7 @@ On web and desktop, Limits shows all connected environments together. The same a
 - **Provider notes**:
   - **OpenCode**: OpenCode 2 servers that report usage show the connected workspace's Go allowances and Console budgets, including external servers. A local OpenCode can also report Go usage from a Go API key, such as `OPENCODE_API_KEY` in the instance's **Environment variables**.
   - **GitHub Copilot** shows the monthly premium request and chat allowances included with your plan.
-  - **Cursor**: Reports its monthly allowance, with separate Auto and API usage, for `CURSOR_AUTH_TOKEN` when set, otherwise for your sign-in or `CURSOR_API_KEY` on Cursor's default endpoint.
-  - **Grok**: Reports the billing period's remaining allowance after `grok login`. `XAI_API_KEY` and custom endpoint connections do not report limits.
+  - **Grok Build**: Reports its monthly allowance, with separate Auto and API usage, for `CURSOR_AUTH_TOKEN` when set, otherwise for your sign-in or `CURSOR_API_KEY` on Cursor's default endpoint.
   - **Antigravity**: Google sign-ins report five-hour and weekly limits through `agy usage`, which needs Antigravity 1.5.22 or newer. Gemini has its own limits, and Claude and GPT share a separate allowance. Supaterm matches the account across machines when each reports the same email. Without an email, the account can appear once per machine.
   - **Muse Code**: Reports session and weekly limits once it has run in a thread. Readings are not kept across a server restart.
   - API-key accounts, including Claude through a proxy with `ANTHROPIC_AUTH_TOKEN`, generally do not report subscription limits.

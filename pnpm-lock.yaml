@@ -960,9 +960,6 @@ importers:
       '@supaterm/provider-fx':
         specifier: workspace:*
         version: link:../../packages/provider-fx
-      '@supaterm/provider-grok':
-        specifier: workspace:*
-        version: link:../../packages/provider-grok
       '@supaterm/provider-kiro':
         specifier: workspace:*
         version: link:../../packages/provider-kiro
@@ -1521,9 +1518,6 @@ importers:
       '@supaterm/provider-fx':
         specifier: workspace:*
         version: link:../provider-fx
-      '@supaterm/provider-grok':
-        specifier: workspace:*
-        version: link:../provider-grok
       '@supaterm/provider-kiro':
         specifier: workspace:*
         version: link:../provider-kiro
@@ -1977,43 +1971,6 @@ importers:
       '@effect/vitest':
         specifier: 4.2.0
         version: 4.2.0(effect@4.2.2(patch_hash=56284d6ab36bc45823fbb5f078926d462f6a3c6e566c5eeefc6b1808d67156cf))(vitest@5.1.2)
-      '@types/node':
-        specifier: 24.12.4
-        version: 24.12.4
-      effect-acp:
-        specifier: workspace:*
-        version: link:../effect-acp
-      vite-plus:
-        specifier: 1.12.0
-        version: 1.12.0(@astrojs/compiler-rs@0.6.0(@typescript-eslint/types@8.73.0))(@types/jsdom@30.0.0)(@types/node@24.12.4)(@vitest/browser-playwright@5.1.2)(@vitest/ui@5.1.2)(@volar/typescript@2.4.28(typescript@6.0.3))(esbuild@0.28.2)(jiti@2.7.0)(jsdom@30.1.0(@noble/hashes@1.8.0))(playwright@1.64.1)(terser@5.51.4)(typescript@6.0.3)(yaml@2.9.0)
-
-  packages/provider-grok:
-    dependencies:
-      '@supaterm/contracts':
-        specifier: workspace:*
-        version: link:../contracts
-      '@supaterm/provider-acp':
-        specifier: workspace:*
-        version: link:../provider-acp
-      '@supaterm/provider-core':
-        specifier: workspace:*
-        version: link:../provider-core
-      '@supaterm/shared':
-        specifier: workspace:*
-        version: link:../shared
-      effect:
-        specifier: 4.2.2
-        version: 4.2.2(patch_hash=56284d6ab36bc45823fbb5f078926d462f6a3c6e566c5eeefc6b1808d67156cf)
-    devDependencies:
-      '@effect/platform-node':
-        specifier: 4.2.0
-        version: 4.2.0(effect@4.2.2(patch_hash=56284d6ab36bc45823fbb5f078926d462f6a3c6e566c5eeefc6b1808d67156cf))(redis@6.2.1)
-      '@effect/vitest':
-        specifier: 4.2.0
-        version: 4.2.0(effect@4.2.2(patch_hash=56284d6ab36bc45823fbb5f078926d462f6a3c6e566c5eeefc6b1808d67156cf))(vitest@5.1.2)
-      '@supaterm/provider-testing':
-        specifier: workspace:*
-        version: link:../provider-testing
       '@types/node':
         specifier: 24.12.4
         version: 24.12.4

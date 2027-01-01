@@ -167,7 +167,7 @@ See [Remote access](./remote-access.md) for the relay and Tailscale.
 
 ### Providers
 
-- `providers.allowedDrivers`: Allowlist of driver IDs (`codex`, `claudeAgent`, `cursor`, `grok`, `opencode`, `githubCopilot`, `antigravity`, `fx`, `kiro`, `pi`, `muse`, `acpRegistry`). Others disappear from the model picker.
+- `providers.allowedDrivers`: Allowlist of driver IDs (`codex`, `claudeAgent`, `cursor` (Grok Build), `opencode`, `githubCopilot`, `antigravity`, `fx`, `kiro`, `pi`, `muse`, `acpRegistry`). Others disappear from the model picker.
 - `providers.instances`: Sets (`"locked": false`, fills only empty fields) or locks (`"locked": true`) `binaryPath`, `launchArgs`, and `environment` across all instances of a driver (for example Bedrock or gateway variables). Locking `codex` disables **Connect with ChatGPT**; locking `opencode` disables an external **Server URL**.
 
 ### Updates

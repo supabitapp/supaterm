@@ -1,7 +1,7 @@
 import type { UsageProviderKind } from "@supaterm/contracts/usage";
 import type { TranscriptUsageFormat } from "@supaterm/provider-core/server/usage";
 import { piUsageFormat } from "@supaterm/provider-pi/server/usage";
-import { grokUsageFormat } from "@supaterm/provider-grok/server/usage";
+import { grokUsageFormat } from "./grokTranscriptUsage.ts";
 import { museUsageFormat } from "@supaterm/provider-muse/server/usage";
 
 import { claudeUsageFormat } from "../provider/Drivers/claudeUsage.ts";
