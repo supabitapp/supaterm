@@ -327,7 +327,10 @@ export function providerInstanceRemovalKind({
 /** Every instance Settings → Providers lists for an environment; `targetInstanceId` always shows. */
 export function deriveProviderInstanceRows(
   settings: Pick<ServerSettings, "providerInstances">,
-  serverProviders: ReadonlyArray<Pick<ServerProvider, "instanceId">>,
+  serverProviders: ReadonlyArray<
+    Pick<ServerProvider, "instanceId"> &
+      Partial<Pick<ServerProvider, "driver" | "enabled" | "availability">>
+  >,
   targetInstanceId?: ProviderInstanceId,
 ): ReadonlyArray<ProviderInstanceRow> {
   const byDriver = new Map<ProviderDriverKind, ProviderInstanceRow[]>();
@@ -371,6 +374,22 @@ export function deriveProviderInstanceRows(
       ...(byDriver.get(driver) ?? []).filter((row) => row.instanceId !== defaultInstanceId),
     );
     byDriver.delete(driver);
+  }
+  // An older server can run its unsaved Grok CLI instance for a single project.
+  for (const provider of serverProviders) {
+    if (
+      provider.driver !== undefined &&
+      provider.enabled === true &&
+      serverRunsLegacyGrok(provider.driver, provider) &&
+      settings.providerInstances?.[provider.instanceId] === undefined
+    ) {
+      rows.push({
+        instanceId: provider.instanceId,
+        explicitInstance: undefined,
+        driver: provider.driver,
+        isDefault: true,
+      });
+    }
   }
   // Drivers this build does not know keep their rows, so a fork's instances stay reachable.
   return [...rows, ...[...byDriver.values()].flat()];
@@ -517,7 +536,10 @@ export function planProviderInstanceUpdate(input: {
   const resetsTextGeneration =
     input.canWriteSettings &&
     next.enabled === false &&
-    resolveProviderInstanceEnabled(previous) &&
+    isProviderInstanceOn(
+      previous,
+      providers.find((provider) => provider.instanceId === instanceId),
+    ) &&
     resolveTextGenerationProvider(settings.textGenerationModelSelection.instanceId, providers)
       ?.instanceId === instanceId;
   return {

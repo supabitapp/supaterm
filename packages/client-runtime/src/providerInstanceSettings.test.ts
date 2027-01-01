@@ -142,6 +142,14 @@ describe("project scoped enablement", () => {
     expect(isProviderSwitchFixed(instance.driver, {})).toBe(false);
     expect(isProviderSwitchFixed(instance.driver, { availability: "unavailable" })).toBe(true);
     expect(isProviderSwitchFixed(instance.driver, undefined)).toBe(true);
+
+    // Turned on for one project only, it has no saved instance of its own.
+    const listed = (availability?: "unavailable") =>
+      deriveProviderInstanceRows({ providerInstances: {} }, [
+        { instanceId: grok, driver: instance.driver, enabled: true, availability },
+      ]).some((listedRow) => listedRow.instanceId === grok);
+    expect(listed()).toBe(true);
+    expect(listed("unavailable")).toBe(false);
   });
 
   it("needs providers:manage, and more only when the project's entry carries more", () => {
