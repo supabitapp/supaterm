@@ -81,7 +81,10 @@ import {
   useComposerDraftResetGeneration,
 } from "../../state/use-composer-drafts";
 import { keptQueuedEditAttachments, type QueuedRunEdit } from "../../state/queued-run-edit";
-import type { ComposerDocumentAttachment } from "../../lib/composerContext";
+import {
+  composerContextSendBlockReason,
+  type ComposerDocumentAttachment,
+} from "../../lib/composerContext";
 import { useProject, useProjects, useVisibleThreadShells } from "../../state/entities";
 import { useMentionableEnvironments } from "../../state/environments";
 import { useLinkedEnvironments } from "../../state/peerLinks";
@@ -640,8 +643,8 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
                 canQueueVoiceMessage({
                   text: draft.text,
                   attachments: draft.attachments,
-                  contextCount: draft.context?.records.length ?? 0,
-                })
+                }) &&
+                composerContextSendBlockReason(draft.context, messages) === null
               );
             },
             send: onSendVoiceMessage,

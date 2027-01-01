@@ -17,6 +17,7 @@ import type { OutboxVoice } from "../state/threadOutboxSchema";
 import { readAppleSpeechLocales, resolveAppleSpeechLocale } from "./appleSpeech";
 import { runEnvironmentSpeech } from "./runEnvironmentSpeech";
 import { bindAudioGrant, readCleanupGrant } from "./voiceConsent";
+import { cleanupContext } from "./voiceInputSession";
 
 const waitingToConnect = (m: M) =>
   new VoiceMessageError({
@@ -122,7 +123,7 @@ export const queuedVoiceTranscriber: QueuedVoiceTranscriber = {
       postProcessEnvironmentTranscript(
         prepared,
         transcript,
-        { text: "", selection: { start: 0, end: 0 } },
+        cleanupContext(voice.draft ?? { text: "", selection: { start: 0, end: 0 } }),
         cleanup.options,
         () => hasAudioConsent() && cleanup.grantId === readCleanupGrant(),
       ),

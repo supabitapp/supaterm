@@ -103,7 +103,8 @@ const FLOAT32_PCM_16KHZ_BYTES_PER_MS = 64;
 
 export const SILENT_ACTIVITY: VoiceInputSessionActivity = { level: 0, preview: null };
 
-function cleanupContext({ text, selection }: DraftInput): DraftInput {
+/** The text around the caret, which is all that transcript cleanup needs of a draft. */
+export function cleanupContext({ text, selection }: DraftInput): DraftInput {
   const limit = 1_024;
   const start = Math.max(0, Math.min(selection.start, text.length));
   const end = Math.max(start, Math.min(selection.end, text.length));
@@ -247,7 +248,6 @@ export class VoiceInputSession {
     let stopCuePending = false;
     this.controller = new VoiceInputController({
       retryFailedRecording: true,
-      retryFailedDelivery: true,
       recorder: platform.recorder,
       getTranscriber: () => platform.transcriber,
       requestPermission: async () => ({ granted: true, canAskAgain: true }),
@@ -404,7 +404,7 @@ export class VoiceInputSession {
     this.pendingSubmission = null;
     const options = this.recordingOptions;
     const { grantId } = this.key;
-    return this.controller.send(async ({ uri, locale }) => {
+    return this.controller.send(async ({ uri, locale, draft }) => {
       if (!options) throw new Error("The recording has no transcription options.");
       const audio = await (await fetch(uri)).blob();
       await deliver({
@@ -412,6 +412,7 @@ export class VoiceInputSession {
         durationMs: Math.round(audio.size / FLOAT32_PCM_16KHZ_BYTES_PER_MS),
         locale,
         grantId,
+        draft,
         ...options,
       });
     });

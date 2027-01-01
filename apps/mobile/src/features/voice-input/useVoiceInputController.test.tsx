@@ -204,7 +204,15 @@ describe("dictation submission", () => {
     act(() => voice.control().stopAndSubmit());
     await voice.settled();
     expect(voice.voiceSends.mock.calls).toEqual([
-      [{ uri: "file:///recording.m4a", locale: "en-US", durationMs: 12_345, destination: null }],
+      [
+        {
+          uri: "file:///recording.m4a",
+          locale: "en-US",
+          durationMs: 12_345,
+          destination: null,
+          draft: { text: "", selection: expect.anything() },
+        },
+      ],
     ]);
     expect(voice.transcribe).not.toHaveBeenCalled();
     expect(voice.sends).not.toHaveBeenCalled();

@@ -22,6 +22,7 @@ import {
 import * as Schema from "effect/Schema";
 
 import { ThreadOutboxIssue } from "@supaterm/client-runtime/thread-outbox";
+import { VoiceMessageDraft } from "@supaterm/client-runtime/voice-input";
 import { AudioDestination } from "../speech/audioDestination";
 
 const CreateThread = Schema.Struct({
@@ -101,6 +102,8 @@ export const OutboxVoice = Schema.Struct({
   cleanup: Schema.NullOr(
     Schema.Struct({ options: SpeechPostProcessingOptions, grantId: Schema.String }),
   ),
+  /** The text and caret the recording was made with; absent on rows from older builds. */
+  draft: Schema.optionalKey(VoiceMessageDraft),
 });
 export type OutboxVoice = typeof OutboxVoice.Type;
 
@@ -127,7 +130,7 @@ export const OutboxTurn = Schema.Struct({
 export type OutboxTurn = typeof OutboxTurn.Type;
 
 export const StoredOutboxEntry = Schema.Struct({
-  schemaVersion: Schema.Literals([1, 2, 4]),
+  schemaVersion: Schema.Literals([1, 2, 4, 5]),
   id: Schema.String,
   scope: Schema.String,
   createdAt: Schema.String,
@@ -143,9 +146,12 @@ export const StoredOutboxEntry = Schema.Struct({
   pauseUntil: Schema.Number,
 });
 
-// Builds that read only versions 1 and 2 skip a voice message instead of sending it as an empty prompt.
+// Older builds skip a version they cannot read. They would send a voice message as an empty prompt
+// (4), or replace the text sent with it (5).
 export function encodeStoredOutboxEntry(
   entry: Omit<typeof StoredOutboxEntry.Type, "schemaVersion">,
 ) {
-  return { schemaVersion: entry.payload.voice ? (4 as const) : (2 as const), ...entry };
+  const { voice, input } = entry.payload;
+  const schemaVersion = voice === undefined ? 2 : input.message.text ? 5 : 4;
+  return { schemaVersion, ...entry } as const;
 }

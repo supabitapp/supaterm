@@ -54,7 +54,7 @@ function harness() {
   const create = (
     extra: Pick<
       Parameters<typeof createBrowserThreadOutbox<Payload>>[0],
-      "canCancelAttempted"
+      "canChangeAttempted"
     > = {},
   ) =>
     createBrowserThreadOutbox({
@@ -313,7 +313,7 @@ describe("durable thread outbox", () => {
     "cancels retrying voice with following messages included %s",
     async (withFollowing) => {
       const h = harness();
-      const outbox = h.create({ canCancelAttempted: (entry) => entry.id === "voice" });
+      const outbox = h.create({ canChangeAttempted: (entry) => entry.id === "voice" });
       h.connect();
       await outbox.enqueueMany([
         message("voice"),
@@ -323,6 +323,9 @@ describe("durable thread outbox", () => {
       await outbox.drain();
       expect(outbox.getSnapshot()[0]).toMatchObject({ id: "voice", attempted: true });
       expect(await h.create().cancel("voice")).toBe(false);
+      const edited = { ...message("voice").payload, text: "edited" };
+      expect(await outbox.edit("voice", edited)).toBe(true);
+      expect(outbox.getSnapshot()[0]).toMatchObject({ payload: edited, attempted: false });
 
       expect(
         await (withFollowing ? outbox.cancelWithFollowing("voice") : outbox.cancel("voice")),

@@ -98,6 +98,19 @@ describe("queued voice transcription", () => {
     expect(raw.input.message.text).toBe("raw words");
   });
 
+  it("puts the transcript where the caret was in the text sent with it", async () => {
+    const text = "Fix this: then test it";
+    const sent = await transcribeQueuedVoiceTurn(
+      {
+        ...turn,
+        input: { ...turn.input, message: { ...turn.input.message, text } },
+        voice: { ...turn.voice!, draft: { text, selection: { start: 9, end: 9 } } },
+      },
+      { transcribe: async () => "the login bug", cleanUp: () => null },
+    );
+    expect(sent.input.message.text).toBe("Fix this: the login bug then test it");
+  });
+
   it("reports silence as a voice message error the user must resolve", async () => {
     await expect(
       transcribeQueuedVoiceTurn(turn, { transcribe: async () => " ", cleanUp: () => null }),

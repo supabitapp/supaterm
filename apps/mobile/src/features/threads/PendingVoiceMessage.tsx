@@ -1,5 +1,6 @@
 import { useAtomValue } from "@effect/atom-react";
 import type { MessageId } from "@supaterm/contracts/baseSchemas";
+import * as Effect from "effect/Effect";
 import { msg, part, plural, T, useGT, useMessages, type M } from "gt-react-native";
 import { useNavigation } from "@react-navigation/native";
 import { Pressable, View, type ColorValue } from "react-native";
@@ -9,6 +10,8 @@ import { AppText as Text } from "../../components/ui/AppText";
 import * as Dialog from "../../components/ui/Dialog";
 import { DictationElapsedTime } from "../voice-input/ComposerDictationControl";
 import { currentVoiceDestination } from "../voice-input/voiceDestination";
+import { editPendingThreadMessage } from "../../state/edit-pending-thread-message";
+import { restoreRejectedQueuedMessage } from "../../state/threadOutboxDelivery";
 import { retryHeldThreadOutboxMessage, threadOutboxRevision } from "../../state/thread-outbox";
 import type { QueuedThreadMessage, QueuedVoiceRecording } from "../../state/thread-outbox-model";
 import {
@@ -57,6 +60,10 @@ export function PendingVoiceMessageBody(props: {
 }
 
 function discard(message: QueuedThreadMessage, m: M, leaveThread: () => void) {
+  const hasDraft =
+    message.voice !== undefined && (message.text.trim() !== "" || message.attachments.length > 0);
+  // A thread that has not started has no composer to return to until its message has failed.
+  const returnsDraft = hasDraft && (!message.creation || message.failure !== undefined);
   const failed = (error?: unknown) =>
     Dialog.alert(
       m(msg("Could not discard the message")),
@@ -77,9 +84,13 @@ function discard(message: QueuedThreadMessage, m: M, leaveThread: () => void) {
                 "This removes the local copy and any queued replies. The server may already have received your message.",
               ),
             )
-        : message.creation
-          ? m(msg("The recording and this unsent thread will be deleted."))
-          : m(msg("The recording will be deleted.")),
+        : returnsDraft
+          ? m(msg("The recording will be deleted. Your draft goes back to the composer."))
+          : message.creation
+            ? hasDraft
+              ? m(msg("This message, its recording and the unsent thread will be deleted."))
+              : m(msg("The recording and this unsent thread will be deleted."))
+            : m(msg("The recording will be deleted.")),
       confirmText: message.voice
         ? m(msg({ context: "verb, deletes the voice recording" })`Discard`)
         : m(msg("Remove from queue")),
@@ -90,9 +101,22 @@ function discard(message: QueuedThreadMessage, m: M, leaveThread: () => void) {
       },
     });
   const messageId = message.messageId;
+  if (message.creation && returnsDraft) {
+    confirm(async () => {
+      const outcome = await Effect.runPromise(
+        restoreRejectedQueuedMessage(message, message.failure ?? ""),
+      );
+      return outcome === "restored";
+    });
+    return;
+  }
   if (!message.creation) {
     const revision = threadOutboxRevision(messageId);
-    confirm(() => removeThreadOutboxMessage(message, revision));
+    confirm(() =>
+      returnsDraft
+        ? editPendingThreadMessage(message)
+        : removeThreadOutboxMessage(message, revision),
+    );
     return;
   }
   // A recording that starts its thread takes the thread and its queued follow-ups with it,

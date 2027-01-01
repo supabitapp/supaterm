@@ -42,7 +42,8 @@ export async function enqueueVoiceThreadOutboxMessage(
   try {
     await enqueueThreadOutboxMessage({ ...draft, voice: recording });
   } catch (error) {
-    if (destination.exists) destination.delete();
+    // The composer still offers to retry this recording.
+    if (destination.exists) destination.moveSync(new File(recordingUri));
     throw error;
   }
 }

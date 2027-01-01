@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import {
   resetVoiceInputGlobalsForTests,
   resolveTranscriptCommit,
+  insertQueuedTranscript,
   resolveVoiceInputState,
   VoiceInputController,
   voiceInputCue,
@@ -392,6 +393,50 @@ describe("VoiceInputController", () => {
     expect(harness.controller.currentState.phase).toBe("idle");
   });
 
+  it.each([
+    { name: "a recording on its own", text: "", draft: undefined, sent: "the login bug" },
+    {
+      name: "text with the caret in the middle",
+      text: "Fix  and test it",
+      draft: { text: "Fix  and test it", selection: { start: 4, end: 4 } },
+      sent: "Fix the login bug and test it",
+    },
+    {
+      name: "text that gained a prefix after the recording",
+      text: "Ultrathink:\nFix this:",
+      draft: { text: "Fix this:", selection: { start: 9, end: 9 } },
+      sent: "Ultrathink:\nFix this: the login bug",
+    },
+    {
+      name: "a new line at the end, which sending trims",
+      text: "Steps:",
+      draft: { text: "Steps:\n", selection: { start: 7, end: 7 } },
+      sent: "Steps:\nthe login bug",
+    },
+    {
+      name: "a selected word behind a prefix, with a trimmed end",
+      text: "Ultrathink:\nFix this: then test it",
+      draft: { text: "Fix this: then test it ", selection: { start: 4, end: 8 } },
+      sent: "Ultrathink:\nFix the login bug: then test it",
+    },
+    {
+      name: "text typed after the recording started",
+      text: "Fix this:",
+      draft: undefined,
+      sent: "Fix this: the login bug",
+    },
+    {
+      name: "text that is all selected",
+      text: "Fix this:",
+      draft: { text: "Fix this:", selection: { start: 0, end: 9 } },
+      sent: "Fix this: the login bug",
+    },
+  ])("puts a queued transcript into $name", ({ text, draft, sent }) => {
+    expect(
+      insertQueuedTranscript({ text, draft, transcript: "the login bug", locale: "en-US" }),
+    ).toBe(sent);
+  });
+
   it("stops a live stream and still hands over the recorded file", async () => {
     let streamSignal: AbortSignal | undefined;
     const finish = vi.fn(async () => "never");
@@ -416,7 +461,7 @@ describe("VoiceInputController", () => {
   });
 
   it("reports a recording it could not save", async () => {
-    const failing = createHarness({ retryFailedDelivery: true });
+    const failing = createHarness();
     await failing.controller.start();
     await failing.controller.send(async () => {
       throw new Error("quota");

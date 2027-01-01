@@ -85,14 +85,12 @@ export function shouldRetryThreadOutboxDelivery(error: unknown): boolean {
 
 export function canQueueVoiceMessage(draft: {
   readonly text: string;
-  readonly attachments: ReadonlyArray<{ readonly type: string }>;
-  readonly contextCount: number;
+  readonly attachments: ReadonlyArray<unknown>;
 }): boolean {
   return (
-    draft.text.trim() === "" &&
-    draft.contextCount === 0 &&
-    draft.attachments.length <= PROVIDER_SEND_TURN_MAX_ATTACHMENTS &&
-    draft.attachments.every((attachment) => attachment.type === "image")
+    // A command runs in the composer, which needs the spoken part of its text first.
+    !draft.text.trimStart().startsWith("/") &&
+    draft.attachments.length <= PROVIDER_SEND_TURN_MAX_ATTACHMENTS
   );
 }
 

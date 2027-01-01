@@ -800,6 +800,7 @@ export function NewTaskDraftScreen(props: {
             durationMs: recording.durationMs,
             language: recording.locale,
             destination: recording.destination,
+            draft: recording.draft,
           })
         : enqueueThreadOutboxMessage(message),
     );

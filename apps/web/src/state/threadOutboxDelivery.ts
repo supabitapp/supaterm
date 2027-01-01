@@ -62,8 +62,8 @@ export function createBrowserThreadOutbox<Payload>(options: {
     savePayload: (payload: Payload) => Promise<void>,
   ) => Promise<void>;
   readonly shouldRetry?: (error: unknown) => boolean;
-  /** An attempted entry that has reached nothing yet, so cancelling it loses no sent work. */
-  readonly canCancelAttempted?: (entry: ThreadOutboxEntry<Payload>) => boolean;
+  /** An attempted entry that has reached nothing yet, so it can still be edited or cancelled. */
+  readonly canChangeAttempted?: (entry: ThreadOutboxEntry<Payload>) => boolean;
 }) {
   const queueOrder = (a: ThreadOutboxEntry<Payload>, b: ThreadOutboxEntry<Payload>) =>
     a.createdAt.localeCompare(b.createdAt) || a.position - b.position;
@@ -185,7 +185,6 @@ export function createBrowserThreadOutbox<Payload>(options: {
   async function withChangeableEntry(
     id: string,
     action: (entry: ThreadOutboxEntry<Payload>) => Promise<boolean>,
-    allowAttempted: (entry: ThreadOutboxEntry<Payload>) => boolean = () => false,
   ) {
     await load();
     const candidate = getEntries().find((entry) => entry.id === id);
@@ -197,7 +196,7 @@ export function createBrowserThreadOutbox<Payload>(options: {
         if (
           !live ||
           live.status === "delivered" ||
-          (live.attempted && live.status !== "failed" && !allowAttempted(live))
+          (live.attempted && live.status !== "failed" && !options.canChangeAttempted?.(live))
         )
           return false;
         return action(live);
@@ -277,17 +276,13 @@ export function createBrowserThreadOutbox<Payload>(options: {
   }
 
   function cancel(id: string, withFollowing = false) {
-    return withChangeableEntry(
-      id,
-      async (live) => {
-        if (withFollowing) {
-          for (const entry of queuedBehind(live)) await remove(entry.id);
-        }
-        await remove(id);
-        return true;
-      },
-      (entry) => options.canCancelAttempted?.(entry) ?? false,
-    );
+    return withChangeableEntry(id, async (live) => {
+      if (withFollowing) {
+        for (const entry of queuedBehind(live)) await remove(entry.id);
+      }
+      await remove(id);
+      return true;
+    });
   }
 
   async function deliverScope(scope: string): Promise<number | null> {

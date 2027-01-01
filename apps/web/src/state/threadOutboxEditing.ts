@@ -134,7 +134,9 @@ export function buildEditedThreadOutboxTurn(input: {
   readonly addedAttachments: OutboxTurn["localAttachments"];
   readonly context?: OrchestrationMessageContext | undefined;
 }) {
-  const { payload } = input.entry;
+  const { voice, ...turn } = input.entry.payload;
+  // A recording that could not be transcribed would fail again, so its text goes without it.
+  const payload = { ...turn, ...(voice && input.entry.status !== "failed" ? { voice } : {}) };
   const kept = new Set(input.keptAttachmentIds);
   const localAttachments = [
     ...payload.localAttachments.filter((attachment) => kept.has(attachment.id)),
@@ -157,7 +159,8 @@ export function buildEditedThreadOutboxTurn(input: {
     if ("attachmentId" in record && !attachmentIds.has(record.attachmentId))
       text = removeInlineContextReference(text, record.contextId).prompt;
   }
-  if (!text && count === 0) throw new Error("Enter a message or keep an attachment.");
+  if (!text && count === 0 && !payload.voice)
+    throw new Error("Enter a message or keep an attachment.");
   const references = new Set(
     collectComposerContextReferences(text).map((reference) => reference.contextId),
   );
@@ -179,7 +182,7 @@ export function buildEditedThreadOutboxTurn(input: {
       ...payload.input,
       message: {
         ...message,
-        text: text || ATTACHMENT_ONLY_BOOTSTRAP_PROMPT,
+        text: text || (payload.voice ? "" : ATTACHMENT_ONLY_BOOTSTRAP_PROMPT),
         attachments,
         ...(records.length > 0 ? { context: { version: 1 as const, records } } : {}),
       },

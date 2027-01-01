@@ -352,6 +352,7 @@ describe("mobile task permissions", () => {
       durationMs: 1200,
       locale: "en-US",
       destination: null,
+      draft: { text: "", selection: { start: 0, end: 0 } },
     });
     expect(state.enqueue).toHaveBeenCalledWith(
       "file:///note.m4a",
@@ -364,6 +365,27 @@ describe("mobile task permissions", () => {
     expect(state.clearDraft).toHaveBeenCalledTimes(1);
   });
 
+  it("queues typed text with its recording and where the transcript goes", async () => {
+    state.grantedEnvironments.add("secondary");
+    state.draft.text = "Fix this:";
+    const draft = { text: "Fix this:", selection: { start: 9, end: 9 } };
+    expect(
+      await useThreadComposerState().onSendVoiceMessage({
+        uri: "file:///note.m4a",
+        durationMs: 1200,
+        locale: "en-US",
+        destination: null,
+        draft,
+      }),
+    ).toBe("message");
+    expect(state.enqueue).toHaveBeenCalledWith(
+      "file:///note.m4a",
+      expect.objectContaining({ text: "Fix this:" }),
+      expect.objectContaining({ draft }),
+    );
+    expect(state.clearDraft).toHaveBeenCalledOnce();
+  });
+
   it("queues a recording while a flaky connection has not confirmed permissions yet", async () => {
     state.draft.text = "";
     const recording = {
@@ -371,6 +393,7 @@ describe("mobile task permissions", () => {
       durationMs: 1200,
       locale: "en-US",
       destination: null,
+      draft: { text: "", selection: { start: 0, end: 0 } },
     };
     expect(await useThreadComposerState().onSendVoiceMessage(recording)).toBeNull();
     expect(state.enqueue).not.toHaveBeenCalled();

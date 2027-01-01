@@ -1,5 +1,7 @@
 export {
   VoiceInputController,
+  VoiceMessageDraft,
+  insertQueuedTranscript,
   resolveVoiceInputState,
   MICROPHONE_PERMISSION_ERROR,
   voiceInputBlocksSubmission,

@@ -696,6 +696,11 @@ export function resolvePromptInjectedEffort(
   return null;
 }
 
+const CLAUDE_ULTRATHINK_PREFIX = "Ultrathink:\n";
+
+export const stripClaudePromptEffortPrefix = (text: string): string =>
+  text.startsWith(CLAUDE_ULTRATHINK_PREFIX) ? text.slice(CLAUDE_ULTRATHINK_PREFIX.length) : text;
+
 export function applyClaudePromptEffortPrefix(
   text: string,
   effort: string | null | undefined,
@@ -708,5 +713,5 @@ export function applyClaudePromptEffortPrefix(
   if (trimmed.trimStart().startsWith("Ultrathink:")) {
     return trimmed;
   }
-  return `Ultrathink:\n${trimmed}`;
+  return `${CLAUDE_ULTRATHINK_PREFIX}${trimmed}`;
 }

@@ -1,3 +1,4 @@
+import { filterTerminalContextsWithText } from "../../lib/terminalContext";
 import { useNavigate } from "@tanstack/react-router";
 import * as Equal from "effect/Equal";
 import { readWorktreeBaseBranch } from "../../worktreeRepositoryChoiceStore";
@@ -409,7 +410,6 @@ export function useComposerSend(input: ComposerSendInput) {
         queuedRunEdit.outbox.isEditing ||
         queuedRunEdit.isEditing ||
         activePendingUserInput ||
-        promptAtSend.trim() ||
         composerRef.current?.getAttachmentTargetKey() !== composerTargetKey(composerDraftTarget))
     )
       return;
@@ -1036,15 +1036,13 @@ export function useComposerSend(input: ComposerSendInput) {
     });
     const messageIdForSend = newMessageId();
     const messageCreatedAt = new Date().toISOString();
-    const outgoingMessageText = voice
-      ? ""
-      : formatOutgoingPrompt({
-          provider: ctxSelectedProvider,
-          model: ctxSelectedModel,
-          models: ctxSelectedProviderModels,
-          effort: ctxSelectedPromptEffort,
-          text: messageTextForSend || ATTACHMENT_ONLY_BOOTSTRAP_PROMPT,
-        });
+    const outgoingMessageText = formatOutgoingPrompt({
+      provider: ctxSelectedProvider,
+      model: ctxSelectedModel,
+      models: ctxSelectedProviderModels,
+      effort: ctxSelectedPromptEffort,
+      text: messageTextForSend || (voice ? "" : ATTACHMENT_ONLY_BOOTSTRAP_PROMPT),
+    });
     if (
       isCurrentRouteThread() &&
       composerRef.current?.validateProviderInput(outgoingMessageText) === false
@@ -1406,6 +1404,16 @@ export function useComposerSend(input: ComposerSendInput) {
   ) => {
     const sendCtx = composerRef.current?.getSendContext();
     if (!activeThread || !sendCtx) return null;
+    // Dictating into the draft instead lets its own send explain the problem.
+    if (
+      threadContextsOutsideEnvironment({
+        text: sendCtx.prompt,
+        records: sendCtx.referenceContexts,
+        environmentId,
+        linkedEnvironments,
+      }).length > 0
+    )
+      return null;
     if (isLocalDraftThread) {
       return async (voice: OutboxVoice) => {
         const queued = await sendWithLatestRouting(
@@ -1420,10 +1428,15 @@ export function useComposerSend(input: ComposerSendInput) {
     }
     if (!isServerThread) return null;
     const freshArm = freshSessionAvailable ? readFreshSessionArm(routeThreadKey) : undefined;
-    const attachments = sendCtx.images;
+    const sent = snapshotComposerSend({
+      ...sendCtx,
+      prompt: withReplyReference(sendCtx.prompt, sendCtx.replyTo),
+      sendableTerminalContexts: filterTerminalContextsWithText(sendCtx.terminalContexts),
+    });
+    const { attachments } = sent;
     const savedDraft = useComposerDraftStore.getState().getComposerDraft(composerDraftTarget);
     const context = buildMessageContext({
-      ...sendCtx,
+      ...sent,
       attachments: attachments.map((attachment) => ({ attachment, attachmentId: attachment.id })),
     });
     const input = {
@@ -1431,7 +1444,13 @@ export function useComposerSend(input: ComposerSendInput) {
       message: {
         messageId: newMessageId(),
         role: "user" as const,
-        text: "",
+        text: formatOutgoingPrompt({
+          provider: sendCtx.selectedProvider,
+          model: sendCtx.selectedModel,
+          models: sendCtx.selectedProviderModels,
+          effort: sendCtx.selectedPromptEffort,
+          text: sent.messageText,
+        }),
         attachments: [],
         ...(context ? { context } : {}),
       },
@@ -1454,9 +1473,12 @@ export function useComposerSend(input: ComposerSendInput) {
         localAttachments: captureOutboxAttachments(environmentId, attachments),
         ...(branch === undefined ? {} : { branch }),
       });
-      if (attachments.length > 0) {
-        releaseSentComposerDraft({ target: composerDraftTarget, sent: savedDraft, attachments });
-      }
+      const cleared = releaseSentComposerDraft({
+        target: composerDraftTarget,
+        sent: savedDraft,
+        attachments,
+      });
+      if (cleared) clearEditor();
       if (freshArm !== undefined) disarmFreshSession(routeThreadKey, freshArm);
     };
   };
