@@ -1,5 +1,7 @@
+import * as Cause from "effect/Cause";
 import * as Context from "effect/Context";
 import * as Clock from "effect/Clock";
+import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Equal from "effect/Equal";
 import * as Exit from "effect/Exit";
@@ -122,6 +124,9 @@ const ROUTE_PREFERENCE_WAIT_MS = 250;
 // check timeout for a LAN the device has already left. A route that misses it
 // connects over a fallback, then upgrades beside the live session.
 const ROUTE_CHECK_HEAD_START_MS = 500;
+/** How long a route may take to connect before the next one starts beside it. */
+const STALLED_ATTEMPT_MS = 3_000;
+const FAILED_ROUTE_RECHECK_MS = 1_000;
 const PREFLIGHT_VALIDITY_NANOS = 10_000_000_000n;
 
 export class ConnectionDriver extends Context.Service<
@@ -183,6 +188,7 @@ type CheckRoute = (route: ConnectionRoute) => Effect.Effect<RouteCheck, never, S
 /** Resolves once the route's session is open; the driver then waits for its first snapshot. */
 type ConnectRoute<R> = (
   route: ConnectionRoute,
+  reportProgress: ReportProgress,
 ) => Effect.Effect<RouteConnection, ConnectionAttemptError, R | Scope.Scope>;
 
 export const connectOverRoutes = Effect.fn("ConnectionDriver.connectOverRoutes")(function* <R>(
@@ -236,8 +242,17 @@ const selectAndConnect = Effect.fnUntraced(function* <R>(
   const tiers = routeTiers(allRoutes, options);
   let failure: ConnectionAttemptError | undefined;
   const refusedRouteIds: Array<string> = [];
+  const winner = yield* Deferred.make<EnvironmentConnectionLease, ConnectionAttemptError>();
+  const attempts = yield* Scope.fork(connectionScope);
+  const running: Array<Fiber.Fiber<void>> = [];
+  const failedForNow = new Set<ConnectionRoute>();
+  let reportingAttempt = 0;
   // Each route gets its own scope so a half-open session closes before the next try.
-  const attempt = Effect.fnUntraced(function* (route: ConnectionRoute, silent = false) {
+  const runAttempt = Effect.fnUntraced(function* (route: ConnectionRoute, silent: boolean) {
+    const attemptNumber = ++reportingAttempt;
+    // Attempts can overlap, and the supervisor shows one.
+    const report: ReportProgress = (progress) =>
+      attemptNumber === reportingAttempt ? reportProgress(progress) : Effect.void;
     const routeScope = yield* Scope.fork(connectionScope);
     const timeout = (duration: number) =>
       Effect.timeoutOrElse({
@@ -256,13 +271,13 @@ const selectAndConnect = Effect.fnUntraced(function* <R>(
     // release; the supervisor times the rest of an SSH route.
     const setup =
       connectionRouteKind(route) === "ssh"
-        ? connectRoute(route)
-        : connectRoute(route).pipe(timeout(ROUTE_SETUP_TIMEOUT_MS));
+        ? connectRoute(route, report)
+        : connectRoute(route, report).pipe(timeout(ROUTE_SETUP_TIMEOUT_MS));
     const result = yield* setup.pipe(
       Effect.tap((lease) =>
         lease.session.opened.pipe(
           Effect.andThen(
-            reportProgress({
+            report({
               stage: "synchronizing",
               prepared: lease.prepared,
               session: lease.session,
@@ -278,10 +293,16 @@ const selectAndConnect = Effect.fnUntraced(function* <R>(
       Effect.result,
     );
     if (result._tag === "Success") {
-      return Option.some({ ...result.success, refusedRouteIds });
+      const won = yield* Deferred.succeed(winner, { ...result.success, refusedRouteIds });
+      if (!won) yield* Scope.close(routeScope, Exit.void);
+      return;
     }
     // An incompatible server is the same server on every route.
-    if (result.failure.reason === "unsupported") return yield* result.failure;
+    if (result.failure.reason === "unsupported") {
+      yield* Deferred.fail(winner, result.failure);
+      return;
+    }
+    if (result.failure._tag === "ConnectionTransientError") failedForNow.add(route);
     if (isHostCredentialRefusal(result.failure))
       refusedRouteIds.push(connectionRouteId(route.target));
     // A route that never answered cannot explain why a host that answered refused.
@@ -292,29 +313,44 @@ const selectAndConnect = Effect.fnUntraced(function* <R>(
     )
       failure = result.failure;
     // The failed route may have opened its socket; the next route starts over.
-    yield* reportProgress({ stage: "preparing" });
-    return Option.none();
+    yield* report({ stage: "preparing" });
+  });
+  const attemptsSettled = Effect.suspend(() => Fiber.awaitAll(running));
+  const attempt = Effect.fnUntraced(function* (route: ConnectionRoute, silent = false) {
+    // An SSH tunnel costs too much to open on speculation, and no check can find its route again
+    // once another one wins, so SSH neither overlaps an attempt nor is overlapped.
+    const overlaps = connectionRouteKind(route) !== "ssh";
+    if (!overlaps) yield* attemptsSettled;
+    failedForNow.delete(route);
+    const fiber = yield* runAttempt(route, silent).pipe(
+      Effect.onError((cause) =>
+        Cause.hasInterruptsOnly(cause) ? Effect.void : Deferred.failCause(winner, cause),
+      ),
+      Effect.forkIn(attempts, { startImmediately: true }),
+    );
+    running.push(fiber);
+    const settled = Fiber.await(fiber);
+    yield* overlaps ? settled.pipe(Effect.timeoutOption(STALLED_ATTEMPT_MS)) : settled;
+    if (Deferred.isDoneUnsafe(winner)) return yield* Effect.never;
   });
   const slow = new Map<ConnectionRoute, Fiber.Fiber<RouteCheck>>();
   const silent = new Set<ConnectionRoute>();
   const attemptChecked = (route: ConnectionRoute, check: RouteCheck) => {
     if (check !== "silent") return attempt(route);
     silent.add(route);
-    return Effect.succeedNone;
+    failedForNow.add(route);
+    return Effect.void;
   };
   const attemptSettled = Effect.fnUntraced(function* () {
     for (const [route, fiber] of slow) {
       const settled = fiber.pollUnsafe();
       if (settled === undefined) continue;
       slow.delete(route);
-      const lease = yield* attemptChecked(route, yield* settled);
-      if (Option.isSome(lease)) return lease;
+      yield* attemptChecked(route, yield* settled);
     }
-    return Option.none<EnvironmentConnectionLease>();
   });
   const attemptTier = Effect.fnUntraced(function* (routes: ReadonlyArray<ConnectionRoute>) {
-    const earlier = yield* attemptSettled();
-    if (Option.isSome(earlier)) return earlier;
+    yield* attemptSettled();
     const checks =
       allRoutes.length === 1
         ? []
@@ -365,46 +401,69 @@ const selectAndConnect = Effect.fnUntraced(function* <R>(
           slowInTier.push(index);
           continue;
         }
-        if (check.value !== "silent" && slow.size > 0) {
-          const earlier = yield* attemptSettled();
-          if (Option.isSome(earlier)) return earlier;
-        }
-        const lease = yield* attemptChecked(routes[index]!, check.value);
-        if (Option.isSome(lease)) return lease;
+        if (check.value !== "silent" && slow.size > 0) yield* attemptSettled();
+        yield* attemptChecked(routes[index]!, check.value);
       }
     }
     for (const index of slowInTier) slow.set(routes[index]!, checks[index]!);
-    return Option.none<EnvironmentConnectionLease>();
   });
-  for (const tier of tiers) {
-    const lease = yield* attemptTier(tier);
-    if (Option.isSome(lease)) return lease.value;
-  }
-  while (slow.size > 0) {
-    const [route, check] = yield* Effect.raceAll(
-      Array.from(slow, ([route, fiber]) =>
-        Fiber.join(fiber).pipe(Effect.map((check) => [route, check] as const)),
-      ),
-    );
-    slow.delete(route);
-    const lease = yield* attemptChecked(route, check);
-    if (Option.isSome(lease)) return lease.value;
-  }
-  for (const tier of tiers) {
-    for (const route of tier) {
-      if (!silent.has(route)) continue;
-      const lease = yield* attempt(route, true);
-      if (Option.isSome(lease)) return lease.value;
+  const attemptSlow = Effect.fnUntraced(function* () {
+    while (slow.size > 0) {
+      const [route, check] = yield* Effect.raceAll(
+        Array.from(slow, ([route, fiber]) =>
+          Fiber.join(fiber).pipe(Effect.map((check) => [route, check] as const)),
+        ),
+      );
+      slow.delete(route);
+      yield* attemptChecked(route, check);
     }
-  }
-  return yield* (
-    failure ??
-    new ConnectionTransientError({
-      reason: "endpoint-unavailable",
-      ...translatableDetail(
-        msg`${{ host: entry.target.label }} did not answer on any saved route.`,
+    yield* attemptsSettled;
+  });
+  // A route can fail only because its network or host was still coming up, so it is checked again
+  // for as long as another route keeps this attempt waiting.
+  const recheckFailed = Effect.fnUntraced(function* () {
+    for (let delay = FAILED_ROUTE_RECHECK_MS; ; delay *= 2) {
+      yield* Effect.sleep(delay);
+      yield* Effect.forEach(
+        Array.from(failedForNow),
+        (route) =>
+          checkRoute(route).pipe(
+            Effect.timeoutOption(ROUTE_CHECK_TIMEOUT_MS),
+            Effect.scoped,
+            Effect.flatMap((check) =>
+              Option.contains(check, "answered") ? attempt(route) : Effect.void,
+            ),
+          ),
+        { concurrency: "unbounded", discard: true },
+      );
+    }
+  });
+  const select = Effect.gen(function* () {
+    for (const tier of tiers) yield* attemptTier(tier);
+    yield* Effect.raceFirst(attemptSlow(), recheckFailed());
+    for (const tier of tiers) {
+      for (const route of tier) {
+        if (silent.has(route)) yield* attempt(route, true);
+      }
+    }
+    yield* attemptsSettled;
+    return yield* (
+      failure ??
+      new ConnectionTransientError({
+        reason: "endpoint-unavailable",
+        ...translatableDetail(
+          msg`${{ host: entry.target.label }} did not answer on any saved route.`,
+        ),
+      })
+    );
+  });
+  return yield* Effect.raceFirst(Deferred.await(winner), select).pipe(
+    // A losing socket can take a second to close, which the winner need not wait for.
+    Effect.ensuring(
+      Scope.close(attempts, Exit.void).pipe(
+        Effect.forkIn(connectionScope, { startImmediately: true }),
       ),
-    })
+    ),
   );
 });
 
@@ -581,7 +640,7 @@ export const make = Effect.gen(function* () {
         (answered !== undefined && Equal.equals(answered.route, route))
           ? Effect.succeed<RouteCheck>("answered")
           : checkRoute(entry, route, LATE_ROUTE_CHECK_TIMEOUT_MS),
-      Effect.fnUntraced(function* (route) {
+      Effect.fnUntraced(function* (route, reportProgress) {
         yield* reportProgress({ stage: "preparing", target: route.target });
         const cached = preparationFor(route);
         const prepared =
