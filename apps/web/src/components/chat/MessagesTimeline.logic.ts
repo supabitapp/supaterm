@@ -55,8 +55,6 @@ import {
   toolGroupSummaryKind,
   contextCompactionTokenCounts,
   latestRunningWork,
-  workEntriesViewedImagePaths,
-  workGroupImages,
   liveThoughtLine,
   collapseWorkEntryWhitespace,
   workEntryHiddenByToolCallVisibility,
@@ -643,7 +641,6 @@ type AgentDisclosure = {
 const LIVE_ACTIVITY_ROW_ID = "live-activity-row";
 
 export type MessagesTimelineRow = MessagesTimelineRowContent & {
-  readonly viewedImagePaths?: readonly string[];
   readonly continuesWorkLog?: boolean;
   readonly historyEndOrdinal?: number | undefined;
 };
@@ -693,7 +690,6 @@ type MessagesTimelineRowContent =
     }
   | {
       kind: "work-live";
-      pendingImagePaths?: readonly string[];
       id: string;
       createdAt: string;
       entry: WorkLogEntry;
@@ -2549,10 +2545,7 @@ export function deriveMessagesTimelineRows(
     activeCompactionEntry !== undefined || (activeRunIsCompaction && !compactionRunFinished);
   const appendActiveWorkRows = () => {
     if (activeWorkRow === null) return;
-    nextRows.push({
-      ...activeWorkRow,
-      ...workGroupImages(activeWorkRow.groupedEntries),
-    });
+    nextRows.push(activeWorkRow);
     hasActivityRow ||= activeWorkRow.active;
     appendWorkGroupDetails(
       activeWorkRow.groupId,
@@ -2586,18 +2579,9 @@ export function deriveMessagesTimelineRows(
           ? [String(entry.entry.projectedItem.sourceItemId)]
           : [];
       });
-      const hiddenWork: WorkLogEntry[] = [];
       let hiddenLiveAgents = 0;
       for (const entryId of turnFold.hiddenEntryIds) {
         const entry = timelineEntryById.get(entryId);
-        if (
-          !expanded &&
-          entry?.kind === "work" &&
-          !collapsedSupersededEntryIds.has(entryId) &&
-          !isHiddenDeferredTurnAnchor(entry.entry)
-        ) {
-          hiddenWork.push(entry.entry);
-        }
         if (
           entry?.kind === "event" &&
           collapsedEntryIds.has(entryId) &&
@@ -2608,7 +2592,6 @@ export function deriveMessagesTimelineRows(
       }
       nextRows.push({
         kind: "turn-fold",
-        viewedImagePaths: workEntriesViewedImagePaths(hiddenWork),
         id: `turn-fold:${turnFold.runId}`,
         ...(deferredWorkItemIds.length > 0 ? { deferredWorkItemIds } : {}),
         createdAt: turnFold.createdAt,
@@ -2796,7 +2779,6 @@ export function deriveMessagesTimelineRows(
         ),
       );
       if (visibleGroupedEntries.length > 0) {
-        const { viewedImagePaths, pendingImagePaths } = workGroupImages(visibleGroupedEntries);
         const latestActiveToolEntry = latestRunningWork(visibleGroupedEntries, (entry) =>
           workEntryIsInActiveRun(entry) ? entry : null,
         );
@@ -2808,8 +2790,6 @@ export function deriveMessagesTimelineRows(
             createdAt: timelineEntry.createdAt,
             entry: latestActiveToolEntry,
             groupedEntries: visibleGroupedEntries,
-            viewedImagePaths,
-            pendingImagePaths,
             groupId,
             expanded: workGroupExpanded(groupId),
             active: true,
@@ -2831,7 +2811,6 @@ export function deriveMessagesTimelineRows(
             id: timelineEntry.id,
             createdAt: timelineEntry.createdAt,
             groupedEntries: visibleGroupedEntries,
-            viewedImagePaths,
             groupDisclosure: null,
             ...(displayLabel === undefined ? {} : { displayLabel }),
           });
@@ -2859,7 +2838,6 @@ export function deriveMessagesTimelineRows(
             visibleGroupedEntries.length === 1 ? (visibleGroupedEntries[0] ?? null) : null;
           nextRows.push({
             kind: "work-toggle",
-            viewedImagePaths,
             id: `work-toggle:${timelineEntry.id}`,
             historyEndOrdinal: visibleGroupedEntries.at(-1)?.projectedItem?.item.ordinal,
             createdAt: timelineEntry.createdAt,
@@ -3086,7 +3064,6 @@ export function deriveMessagesTimelineRows(
         createdAt: input.activeTurnStartedAt ?? null,
         active,
         groupId,
-        viewedImagePaths: workEntriesViewedImagePaths(groupedEntries),
         expanded: workGroupExpanded(groupId),
       });
       appendWorkGroupDetails(groupId, failedGroupAnchor.createdAt, groupedEntries);
@@ -3582,13 +3559,7 @@ function sameWorkEntries(a: ReadonlyArray<WorkLogEntry>, b: ReadonlyArray<WorkLo
 }
 
 function isRowUnchanged(a: MessagesTimelineRow, b: MessagesTimelineRow): boolean {
-  if (
-    a.kind !== b.kind ||
-    a.id !== b.id ||
-    a.continuesWorkLog !== b.continuesWorkLog ||
-    !shallow(a.viewedImagePaths, b.viewedImagePaths)
-  )
-    return false;
+  if (a.kind !== b.kind || a.id !== b.id || a.continuesWorkLog !== b.continuesWorkLog) return false;
 
   switch (a.kind) {
     case "working":

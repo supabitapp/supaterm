@@ -237,7 +237,6 @@ const CHAT_MARKDOWN_IMAGE_FRAME_CLASS_NAME = cn(
  * and a different file starts from the slot again.
  */
 export function ChatMarkdownImage(props: {
-  readonly thumbnail?: boolean | undefined;
   readonly src: string | null;
   readonly sourceFailed?: boolean | undefined;
   readonly unavailableDetail?: string | undefined;
@@ -285,7 +284,6 @@ export function ChatMarkdownImage(props: {
     },
   });
 
-  if (props.thumbnail && failed) return null;
   if (settled) {
     return (
       <MediaActions source={props.actionsSource}>
@@ -486,7 +484,6 @@ export function assetMediaActionsSource(input: {
 }
 
 export const ChatMarkdownAssetImage = memo(function ChatMarkdownAssetImage(props: {
-  readonly thumbnail?: boolean;
   readonly environmentId: EnvironmentId;
   readonly resource: ChatMarkdownAssetResource;
   readonly kind?: "image" | "video";
@@ -590,7 +587,6 @@ export const ChatMarkdownAssetImage = memo(function ChatMarkdownAssetImage(props
       unavailableDetail={unavailableDetail}
       alt={props.alt}
       copyMarkdown={props.copyMarkdown}
-      thumbnail={props.thumbnail}
       standalone={props.standalone ?? true}
       className={cn(
         props.framed === false ? undefined : CHAT_MARKDOWN_WORKSPACE_IMAGE_CLASS_NAME,

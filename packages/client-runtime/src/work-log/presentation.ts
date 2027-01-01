@@ -675,10 +675,7 @@ function computeToolGroupAction(entry: WorkLogPresentationEntry): ToolGroupActio
 }
 
 export function workEntryViewedImagePath(entry: WorkLogPresentationEntry): string | null {
-  return entry.toolLifecycleStatus === "completed" ? imageReadPath(entry) : null;
-}
-
-function imageReadPath(entry: WorkLogPresentationEntry): string | null {
+  if (entry.toolLifecycleStatus !== "completed") return null;
   return (
     viewedImagePreviewPath(entry.viewedImagePath) ??
     (toolGroupAction(entry) === "read" ? viewedImagePreviewPath(entry.detail) : undefined) ??
@@ -694,26 +691,9 @@ export function workEntryViewedImageDimensions(
   return item?.type === "dynamic_tool" ? item.viewedImageDimensions : undefined;
 }
 
-export function workGroupImages(entries: ReadonlyArray<WorkLogPresentationEntry>) {
-  const viewed = new Set<string>();
-  const pending = new Set<string>();
-  for (const entry of entries) {
-    if (entry.toolLifecycleStatus === "inProgress") {
-      const path = imageReadPath(entry);
-      if (path && !viewed.has(path)) pending.add(path);
-    } else {
-      const path = workEntryViewedImagePath(entry);
-      if (!path) continue;
-      viewed.add(path);
-      pending.delete(path);
-    }
-  }
-  return { viewedImagePaths: [...viewed], pendingImagePaths: [...pending] };
-}
-
 /** Distinct images the agent opened across a tool group, in viewing order. */
 export function workEntriesViewedImagePaths(entries: ReadonlyArray<WorkLogPresentationEntry>) {
-  return workGroupImages(entries).viewedImagePaths;
+  return [...new Set(entries.flatMap((entry) => workEntryViewedImagePath(entry) ?? []))];
 }
 
 export interface ViewedImageAsset {

@@ -19,20 +19,13 @@ const GroupedRows = createContext(false);
 
 /** Groups may span virtualized timeline items. Each part owns its trailing space. */
 export function WorkLogBlock({
-  trailing,
   continues = false,
   children,
 }: {
   continues?: boolean | undefined;
-  trailing?: ReactNode;
   children: ReactNode;
 }) {
-  return (
-    <div className={cn(!continues && "pb-2", trailing && "flex items-start gap-2")}>
-      <div className="min-w-0 flex-1">{children}</div>
-      {trailing}
-    </div>
-  );
+  return <div className={continues ? "pb-0" : "pb-2"}>{children}</div>;
 }
 
 const groupContentRows: Record<WorkGroupDisclosure, string> = {

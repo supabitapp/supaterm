@@ -7,7 +7,6 @@ import * as Schema from "effect/Schema";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Atom from "effect/reactivity/Atom";
 import { Image } from "expo-image";
-import Animated, { FadeIn } from "react-native-reanimated";
 import { createContext, useContext, useId, useState, type ReactElement } from "react";
 import { fetch } from "expo/fetch";
 import { parse, SvgAst, type JsxAST, type Middleware } from "react-native-svg";
@@ -38,8 +37,6 @@ import {
   resolveSvgImageSize,
 } from "./markdownImageSize";
 import { T, useGT, useMessages } from "gt-react-native";
-
-export const viewedImageThumbnailStyle = { width: 26, height: 26, borderRadius: 6 };
 
 /** Use known feed width immediately; later image measurement would move already-positioned rows. */
 export const MarkdownImageAvailableWidthContext = createContext(0);
@@ -127,8 +124,6 @@ export function ThreadMarkdownImageView(props: {
   readonly unavailable: boolean;
   readonly unavailableDetail?: string | undefined;
   readonly alt: string | null;
-  readonly showCaption?: boolean;
-  readonly thumbnail?: "live" | "static" | undefined;
   readonly knownSize?: { readonly width: number; readonly height: number } | undefined;
   readonly format?: "svg";
   readonly actionsSource?: MediaActionsSource;
@@ -174,10 +169,7 @@ export function ThreadMarkdownImageView(props: {
     AsyncResult.isFailure(svg);
   const placeholderWidth: ViewStyle["width"] =
     availableWidth > 0 ? Math.min(availableWidth, MARKDOWN_IMAGE_MAX_WIDTH) : "100%";
-  if (props.thumbnail && failed) return null;
-  const frameStyle: ViewStyle = props.thumbnail
-    ? viewedImageThumbnailStyle
-    : (displaySize ?? { width: placeholderWidth, aspectRatio: 16 / 9 });
+  const frameStyle: ViewStyle = displaySize ?? { width: placeholderWidth, aspectRatio: 16 / 9 };
 
   return (
     <View
@@ -212,13 +204,8 @@ export function ThreadMarkdownImageView(props: {
             <MediaActionsMenu media={mediaActions}>
               <ZoomableImagePressable
                 key={props.sourceKey}
-                hitSlop={props.thumbnail ? 9 : undefined}
                 accessibilityRole="imagebutton"
-                accessibilityLabel={
-                  props.thumbnail && props.alt
-                    ? props.alt.replace(/[-_.]+/g, " ")
-                    : (props.alt ?? gt`Markdown image`)
-                }
+                accessibilityLabel={props.alt ?? gt`Markdown image`}
                 accessibilityHint={
                   mediaActions.actions.length > 0 ? gt`Touch and hold for media actions` : undefined
                 }
@@ -237,10 +224,9 @@ export function ThreadMarkdownImageView(props: {
                 style={{ alignSelf, ...frameStyle }}
               >
                 {props.format === "svg" ? (
-                  <ThreadMarkdownSvg ast={svgDocument?.ast ?? null} thumbnail={props.thumbnail} />
+                  <ThreadMarkdownSvg ast={svgDocument?.ast ?? null} />
                 ) : (
                   <ThreadMarkdownImageRequest
-                    thumbnail={props.thumbnail}
                     uri={props.uri}
                     cacheKey={props.cacheKey}
                     onLoad={(size) =>
@@ -261,7 +247,7 @@ export function ThreadMarkdownImageView(props: {
           </PresentationSource>
         </GalleryPresentationSource>
       )}
-      {props.showCaption !== false && props.alt ? (
+      {props.alt ? (
         <Text
           selectable
           className="text-xs text-foreground-muted"
@@ -291,7 +277,6 @@ function GalleryPresentationSource(props: {
 }
 
 function ThreadMarkdownImageRequest(props: {
-  readonly thumbnail?: "live" | "static" | undefined;
   readonly uri: string;
   readonly cacheKey: string | undefined;
   readonly onLoad: (sourceSize: ImageSize) => void;
@@ -304,7 +289,6 @@ function ThreadMarkdownImageRequest(props: {
       <Image
         source={{ uri: props.uri, cacheKey: props.cacheKey }}
         contentFit="contain"
-        transition={props.thumbnail === "live" ? 200 : 0}
         cachePolicy="memory-disk"
         accessible={false}
         onLoad={(event) => {
@@ -312,9 +296,9 @@ function ThreadMarkdownImageRequest(props: {
           props.onLoad(event.source);
         }}
         onError={props.onError}
-        style={{ width: "100%", height: "100%", opacity: loaded || props.thumbnail ? 1 : 0 }}
+        style={{ width: "100%", height: "100%", opacity: loaded ? 1 : 0 }}
       />
-      {loaded || props.thumbnail ? null : <ThreadMarkdownImageLoading />}
+      {loaded ? null : <ThreadMarkdownImageLoading />}
     </>
   );
 }
@@ -332,21 +316,9 @@ function ThreadMarkdownImageLoading() {
   );
 }
 
-function ThreadMarkdownSvg(props: {
-  readonly ast: JsxAST | null;
-  readonly thumbnail?: "live" | "static" | undefined;
-}) {
-  if (!props.ast) return props.thumbnail ? null : <ThreadMarkdownImageLoading />;
-  const image = (
-    <SvgAst ast={props.ast} override={{ width: "100%", height: "100%", accessible: false }} />
-  );
-  return props.thumbnail === "live" ? (
-    <Animated.View entering={FadeIn.duration(200)} style={StyleSheet.absoluteFill}>
-      {image}
-    </Animated.View>
-  ) : (
-    image
-  );
+function ThreadMarkdownSvg(props: { readonly ast: JsxAST | null }) {
+  if (!props.ast) return <ThreadMarkdownImageLoading />;
+  return <SvgAst ast={props.ast} override={{ width: "100%", height: "100%", accessible: false }} />;
 }
 
 export function ThreadMarkdownImage(props: {
@@ -356,8 +328,6 @@ export function ThreadMarkdownImage(props: {
     { readonly _tag: "attachment" | "media-file" | "draft-workspace-file" | "tool-output-image" }
   >;
   readonly alt: string | null;
-  readonly showCaption?: boolean;
-  readonly thumbnail?: "live" | "static" | undefined;
   /** The size its message recorded, used until the asset URL brings the file's own. */
   readonly storedSize?: { readonly width: number; readonly height: number } | undefined;
   readonly srcFragment?: string;
@@ -415,8 +385,6 @@ export function ThreadMarkdownImage(props: {
           : undefined
       }
       alt={props.alt}
-      thumbnail={props.thumbnail}
-      showCaption={props.showCaption}
       actionsSource={props.actionsSource}
       onPressPreview={(source) => {
         const { uri: _uri, ...rest } = source as FilePreviewSource & { uri?: string };

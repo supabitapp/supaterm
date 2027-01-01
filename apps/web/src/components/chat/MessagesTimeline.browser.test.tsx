@@ -59,13 +59,11 @@ import {
   type PendingApproval,
 } from "../../session-logic";
 import type { Root } from "mdast";
-import { ViewedImageThumbnails } from "./TimelineWorkEntryRow";
 import {
   escapeAsterisksOutsideMath,
   remarkThoughtPreview,
   THOUGHT_PREVIEW_MAX_LENGTH,
 } from "./TimelineWorkEntryRow.logic";
-import { TimelineRowCtx } from "./timelineRowContext";
 import { parseMarkdownWithMath } from "@supaterm/shared/markdownMath";
 import { collectThreadFindRanges } from "./threadFindHighlights";
 import { __setClientSettingsForTests } from "../../hooks/useSettings";
@@ -2374,35 +2372,41 @@ describe("MessagesTimeline attachments", () => {
     await vi.waitFor(() => expect(one!.isConnected).toBe(false));
   });
 
-  it("opens a viewed image as a gallery of the images beside it", async () => {
+  it("shows viewed images only in an expanded tool row, opening the group's gallery", async () => {
     stubbedAsset.url =
       "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=";
     onTestFinished(() => {
       stubbedAsset.url = "";
     });
     const onImageExpand = vi.fn<ComponentProps<typeof MessagesTimeline>["onImageExpand"]>();
-    await using screen = await renderElement(
-      <TimelineRowCtx
-        value={
-          {
-            threadRef: { environmentId: ENVIRONMENT_ID, threadId: ThreadId.make("thread-1") },
-            workspaceRoot: "/repo",
-            onImageExpand,
-          } as never
-        }
-      >
-        <ViewedImageThumbnails paths={["/repo/first.png", "/repo/second.png", "/repo/third.png"]} />
-      </TimelineRowCtx>,
+    const names = ["first.png", "second.png", "third.png"];
+    await using screen = await renderTimeline(
+      names.map((name) =>
+        work(`read-${name}`, {
+          label: `Read ${name}`,
+          toolTitle: "Read",
+          tone: "tool",
+          itemType: "dynamic_tool",
+          toolLifecycleStatus: "completed",
+          viewedImagePath: `/repo/${name}`,
+        }),
+      ),
+      { onImageExpand, workspaceRoot: "/repo" },
     );
-    const preview = screen.getByRole("button", { name: "Preview second.png" });
-    await expect.element(preview).toHaveStyle({ objectFit: "contain" });
-    await preview.click();
+    const images = () =>
+      [...screen.container.querySelectorAll("img")].filter((image) => names.includes(image.alt));
+    const group = screen.button(/^Read 3 files/);
+    expect(images()).toHaveLength(0);
+    await click(group);
+    await vi.waitFor(() => expect(screen.buttons("Read")).toHaveLength(3));
+    expect(images()).toHaveLength(0);
+    await click(screen.buttons("Read")[1]!);
+    await screen.getByRole("button", { name: "Preview second.png" }).click();
+    expect(images().map(({ alt }) => alt)).toEqual(["second.png"]);
     expect(onImageExpand).toHaveBeenCalledExactlyOnceWith(
       expect.objectContaining({
         index: 1,
-        images: ["first.png", "second.png", "third.png"].map((name) =>
-          expect.objectContaining({ name }),
-        ),
+        images: names.map((name) => expect.objectContaining({ name })),
       }),
     );
   });

@@ -6816,7 +6816,6 @@
   "e2d0451ba6d5d4b9": ["El \"", ["name"], "\" del tema debe ser un color CSS literal."],
   "e2db09d45261fa19": ["Los comentarios pueden tener hasta ", ["count"], " caracteres."],
   "e2dd1df33d37f171": "Se alcanzó el límite de uso de ChatGPT",
-  "b2c0f3e7631946a4": "Cargando la imagen…",
   "e2e8254c030c566c": "Oculto para el agente",
   "e2fb20ffcf133b45": "Archivos modificados",
   "e302d19ce54a659b": "Abrir un dispositivo en el panel Dispositivo",
