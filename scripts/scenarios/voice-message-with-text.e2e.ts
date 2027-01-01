@@ -5,7 +5,7 @@ import { expect } from "e2e";
 import { test, WEB } from "./supaterm.ts";
 
 test(
-  "Sending a recording with typed text frees the composer and keeps the text in place",
+  "Sending a recording with text and a file frees the composer and keeps them together",
   WEB,
   async ({ supaterm, app, browser, screen }) => {
     const project = await supaterm.project("demo");
@@ -48,6 +48,15 @@ test(
     const editor = screen.getByRole("textbox");
     await editor.tap();
     await editor.fill("Fix this:");
+    await browser.evaluate(() => {
+      const clipboardData = new DataTransfer();
+      clipboardData.items.add(new File(["Login fails"], "notes.txt", { type: "text/plain" }));
+      document.activeElement?.dispatchEvent(
+        new ClipboardEvent("paste", { clipboardData, bubbles: true, cancelable: true }),
+      );
+      return null;
+    });
+    await expect(editor).toContainText("notes.txt");
     const microphone = screen.getByRole("button", "Voice input", { exact: true });
     await microphone.tap();
     await screen.getByRole("button", "Stop and review").waitFor();
@@ -62,10 +71,8 @@ test(
     } finally {
       release.resolve();
     }
-    const sent = browser
-      .locator('[data-message-role="user"]')
-      .filter({ hasText: "Fix this: the login bug" });
-    await expect(sent).toBeVisible();
+    const sent = browser.locator('[data-message-role="user"]').filter({ hasText: "the login bug" });
+    await expect(sent).toContainText(/Fix this:.*notes\.txt.*the login bug/s);
     await expect(editor).toHaveText("Next message");
     await app.screenshot("delivered-with-text");
   },
