@@ -15,6 +15,7 @@ import {
   digest,
   type Device,
   type ProviderEnv,
+  type Result,
 } from "./providers";
 
 export { PushProviderTokens } from "./providers";
@@ -51,10 +52,23 @@ const clockSkew = 30;
 const challengeLifetime = 300;
 const challengeRetry = 60;
 const registrationLifetime = 90 * 86400;
+const completionWindowMs = 2000;
+const maxCompletions = 5;
 
 type Envelope = { eventId: string; ciphertext: string; expiresAt: number };
 type LiveTarget = { channel: string };
-const groupedCiphertextLength = 678;
+const compactCiphertextLength = 678;
+
+type SendOperation = { type: "send"; silent: boolean } & Envelope;
+type CompletionOperation = { type: "completion" } & Envelope;
+type LiveOperation = {
+  type: "live";
+  channel: string;
+  phase: "update" | "end";
+  urgent: boolean;
+  attention: boolean;
+} & Envelope;
+type DeliveryOperation = SendOperation | CompletionOperation | LiveOperation;
 
 type Operation =
   | { type: "register"; device: Device }
@@ -64,14 +78,7 @@ type Operation =
   | { type: "remove" }
   | { type: "activity"; grant: string; target: LiveTarget | null }
   | { type: "bindCard"; grant: string; channel: string; token: string; arm: boolean }
-  | ({ type: "send"; silent: boolean } & Envelope)
-  | ({
-      type: "live";
-      channel: string;
-      phase: "update" | "end";
-      urgent: boolean;
-      attention: boolean;
-    } & Envelope);
+  | DeliveryOperation;
 
 interface Command {
   installation: string;
@@ -131,6 +138,7 @@ function parseOperation(path: string, body: Record<string, unknown>): Operation 
       return { type: "remove" };
     case "/v1/live":
     case "/v1/clear":
+    case "/v1/completion":
     case "/v1/send":
       if (
         isId(eventId) &&
@@ -139,6 +147,10 @@ function parseOperation(path: string, body: Record<string, unknown>): Operation 
         typeof expiresAt === "number" &&
         Number.isSafeInteger(expiresAt)
       ) {
+        if (path === "/v1/completion")
+          return ciphertext.length === compactCiphertextLength
+            ? { type: "completion", eventId, ciphertext, expiresAt }
+            : undefined;
         if (path !== "/v1/live")
           return { type: "send", silent: path === "/v1/clear", eventId, ciphertext, expiresAt };
         const { channel, phase, urgent = false, attention = false } = body;
@@ -209,7 +221,9 @@ export default {
         }
       }
       const auth = await scopedDigest(
-        operation.type === "send" || operation.type === "live" ? "send" : "manage",
+        operation.type === "send" || operation.type === "completion" || operation.type === "live"
+          ? "send"
+          : "manage",
         bearer,
       );
       const command: Command = { installation: phoneId.toString(), auth, operation };
@@ -248,7 +262,36 @@ function liveTarget(registration: Registration, sender: string) {
   return card?.members[sender] ? card : registration.activities?.[sender];
 }
 
+interface Attempt<Op extends DeliveryOperation = DeliveryOperation> {
+  sender: string;
+  key: string;
+  op: Op;
+  priority: boolean;
+  deadline: number;
+  rememberUntil: number;
+}
+type Attempts<Op extends DeliveryOperation> = Map<string, Attempt<Op>>;
+type Responses = Map<string, Response>;
+interface Batch<Op extends DeliveryOperation> {
+  active: Registration;
+  attempts: Attempts<Op>;
+  result: Promise<Responses>;
+}
+
+function replaced(active: Registration, next: Registration, { sender, op }: Attempt) {
+  if (op.type !== "live") return false;
+  return (
+    liveTarget(next, sender)?.channel !== op.channel || next.card?.token !== active.card?.token
+  );
+}
+
+async function join<Op extends DeliveryOperation>(batch: Batch<Op>, attempt: Attempt<Op>) {
+  if (!batch.attempts.has(attempt.key)) batch.attempts.set(attempt.key, attempt);
+  return (await batch.result).get(attempt.key)?.clone() ?? status(503);
+}
+
 type Delivery = { key: string; expiresAt: number; state: "inflight" | "accepted" };
+type Bucket = "history" | "liveHistory";
 interface History {
   events: Delivery[];
   window: number;
@@ -302,6 +345,8 @@ function refusal(history: History, sender: string, key: string, priority: boolea
 
 export class PushInstallation {
   private readonly storage: PhoneStorage;
+  private completions: (Batch<CompletionOperation> & { close: () => void }) | undefined;
+  private cardUpdates: Batch<LiveOperation> | undefined;
   constructor(
     state: { storage: PhoneStorage },
     private readonly env: ProviderEnv,
@@ -359,10 +404,11 @@ export class PushInstallation {
     this.storage.kv.put("registration", latest);
   }
 
-  private async paced(deadline: number) {
+  private async paced() {
     let current = this.live("registration");
     while (current?.card?.lastSent && current.card.lastSent >= nowSeconds()) {
-      if (!(await this.waitForApnsSecond(current.card.lastSent, deadline))) return false;
+      const delay = (current.card.lastSent + 1) * 1000 - Date.now();
+      await new Promise((resolve) => setTimeout(resolve, delay));
       current = this.live("registration");
     }
     return current;
@@ -372,8 +418,7 @@ export class PushInstallation {
     const push = await prepareDelivery(this.env, { platform: "ios", token: active.card!.token });
     if (!push) return "retry";
     const deadline = nowSeconds() + maxDeliveryAge;
-    const current = await this.paced(deadline);
-    if (current === false) return "retry";
+    const current = await this.paced();
     if (!current?.card || !sameCard(current, active)) return null;
     const message = cardPayload(current.card, nowSeconds());
     if (!message) return null;
@@ -414,6 +459,7 @@ export class PushInstallation {
       case "confirm":
         return this.confirm(auth, op.challenge);
       case "live":
+      case "completion":
       case "send":
         return this.send(auth, op);
       case "activity":
@@ -538,13 +584,7 @@ export class PushInstallation {
     return status(204);
   }
 
-  private claim(
-    sender: string,
-    key: string,
-    expiresAt: number,
-    bucket: "history" | "liveHistory",
-    priority: boolean,
-  ) {
+  private claim(sender: string, key: string, expiresAt: number, bucket: Bucket, priority: boolean) {
     const { kv } = this.storage;
     const now = nowSeconds();
     if (expiresAt <= now) return status(400);
@@ -559,94 +599,203 @@ export class PushInstallation {
     return lease;
   }
 
-  private async waitForApnsSecond(lastSent: number, deadline: number) {
-    if (lastSent + 1 >= deadline) return false;
-    const delay = (lastSent + 1) * 1000 - Date.now();
-    await new Promise((resolve) => setTimeout(resolve, delay));
-    return true;
-  }
-
-  private async send(sender: string, op: Extract<Operation, { type: "send" | "live" }>) {
+  private async send(sender: string, op: DeliveryOperation) {
+    // A read can race the two-second hold. Keep this host's clear behind its pending alert.
+    const pending = this.completions;
+    if (
+      op.type === "send" &&
+      op.silent &&
+      pending &&
+      [...pending.attempts.values()].some((attempt) => attempt.sender === sender)
+    )
+      await pending.result;
     const active = this.live("registration");
     if (!active?.grants.includes(sender)) return status(403);
-    if (op.type === "send" && active.muted?.includes(sender)) return status(204);
+    if (op.type !== "live" && active.muted?.includes(sender)) return status(204);
     const now = nowSeconds();
     const silent = op.type === "send" && op.silent;
     const maxAge = silent ? maxSilentAge : maxDeliveryAge;
     if (op.expiresAt <= now || op.expiresAt > now + maxAge + clockSkew) return status(400);
-    const providerDeadline = Math.min(op.expiresAt, now + maxAge);
     const target = op.type === "live" ? liveTarget(active, sender) : undefined;
     if (op.type === "live" && target?.channel !== op.channel) return status(410);
     const grouped = target !== undefined && isCard(target);
-    if (grouped && op.ciphertext.length !== groupedCiphertextLength) return status(400);
-    const bucket = target ? "liveHistory" : "history";
+    if (grouped && op.ciphertext.length !== compactCiphertextLength) return status(400);
+    const bucket = op.type === "live" ? "liveHistory" : "history";
     const key = sender + ":" + op.eventId;
     const priority = op.type === "live" && (op.phase === "end" || op.urgent);
     const refused = refusal(windowed(this.storage.kv.get(bucket), now), sender, key, priority, now);
     if (refused) return refused;
-    const push = await prepareDelivery(
-      this.env,
-      target && isCard(target) ? { platform: "ios", token: target.token } : active.device,
-    );
+    const attempt = {
+      sender,
+      key,
+      priority,
+      deadline: Math.min(op.expiresAt, now + maxAge),
+      rememberUntil: Math.min(op.expiresAt, now + maxDeliveryAge + clockSkew),
+    };
+    if (op.type === "completion") return this.joinCompletions(active, { ...attempt, op });
+    if (op.type === "live" && grouped) return this.joinCard(active, { ...attempt, op });
+    const push = await prepareDelivery(this.env, active.device);
     if (!push) return status(503);
-    const current = grouped ? await this.paced(providerDeadline) : this.live("registration");
-    if (current === false) return status(409);
-    if (current?.generation !== active.generation || !current.grants.includes(sender))
-      return status(403);
-    const replaced = (registration: Registration) => {
-      if (!target) return false;
-      const next = liveTarget(registration, sender);
-      if (next?.channel !== target.channel || isCard(next) !== grouped) return true;
-      return isCard(next) && isCard(target) && next.token !== target.token;
-    };
-    if (replaced(current)) return status(409);
-    const lease = this.claim(sender, key, providerDeadline, bucket, priority);
-    if (lease instanceof Response) return lease;
-    const envelope = { eventId: op.eventId, ciphertext: op.ciphertext };
-    const payload = () => {
-      if (op.type === "send") return envelope;
-      if (!grouped || !current.card) return { ...envelope, phase: op.phase, channel: op.channel };
+    const { eventId, ciphertext } = op;
+    const message =
+      op.type === "live"
+        ? { eventId, ciphertext, phase: op.phase, channel: op.channel }
+        : { eventId, ciphertext };
+    const responses = await this.deliver(active, bucket, [{ ...attempt, op }], () =>
+      push(message, attempt.deadline, { silent }),
+    );
+    return responses.get(key)!;
+  }
+
+  private joinCompletions(active: Registration, attempt: Attempt<CompletionOperation>) {
+    let batch = this.completions;
+    if (batch?.active.generation !== active.generation) {
+      const attempts: Attempts<CompletionOperation> = new Map();
+      const closed = Promise.withResolvers<void>();
+      const close = () => {
+        clearTimeout(timer);
+        if (this.completions?.attempts === attempts) this.completions = undefined;
+        closed.resolve();
+      };
+      const timer = setTimeout(close, completionWindowMs);
+      const result = this.runCompletions(active, attempts, closed.promise);
+      batch = this.completions = { active, attempts, close, result };
+    }
+    const response = join(batch, attempt);
+    if (batch.attempts.size >= maxCompletions) batch.close();
+    return response;
+  }
+
+  private async runCompletions(
+    active: Registration,
+    attempts: Attempts<CompletionOperation>,
+    closed: Promise<void>,
+  ) {
+    const [push] = await Promise.all([prepareDelivery(this.env, active.device), closed]);
+    if (!push) return new Map<string, Response>();
+    const muted = new Set(this.live("registration")?.muted);
+    const pending = [...attempts.values()];
+    const responses = await this.deliver(
+      active,
+      "history",
+      pending.filter(({ sender }) => !muted.has(sender)),
+      async (claimed) => {
+        const [first, ...more] = claimed.map(({ op: { eventId, ciphertext } }) => ({
+          eventId,
+          ciphertext,
+        }));
+        // A retry can arrive in a different order after the provider response is lost.
+        const collapseId =
+          more.length && active.device.platform === "ios"
+            ? await digest(
+                claimed
+                  .map(({ key }) => key)
+                  .sort()
+                  .join(","),
+              )
+            : first!.eventId;
+        return push(
+          { ...first!, ...(more.length ? { moreCompletions: JSON.stringify(more) } : {}) },
+          // Phones discard expired entries individually. A retry must not shorten a fresh alert.
+          Math.max(...claimed.map(({ deadline }) => deadline)),
+          { collapseId },
+        );
+      },
+    );
+    for (const { key, sender } of pending) if (muted.has(sender)) responses.set(key, status(204));
+    return responses;
+  }
+
+  private joinCard(active: Registration, attempt: Attempt<LiveOperation>) {
+    let batch = this.cardUpdates;
+    if (!batch || !sameCard(batch.active, active)) {
+      const attempts: Attempts<LiveOperation> = new Map();
+      batch = this.cardUpdates = { active, attempts, result: this.runCard(active, attempts) };
+    }
+    return join(batch, attempt);
+  }
+
+  private async runCard(active: Registration, attempts: Attempts<LiveOperation>) {
+    let push: Awaited<ReturnType<typeof prepareDelivery>>;
+    try {
+      push = await prepareDelivery(this.env, { platform: "ios", token: active.card!.token });
+      if (push) await this.paced();
+    } finally {
+      if (this.cardUpdates?.attempts === attempts) this.cardUpdates = undefined;
+    }
+    if (!push) return new Map<string, Response>();
+    const send = push;
+    return this.deliver(active, "liveHistory", [...attempts.values()], async (claimed) => {
+      const current = this.live("registration")!;
       const now = nowSeconds();
-      current.card = applyLive(current.card, sender, op, now);
-      const message = cardPayload(current.card, now);
-      if (message) current.card.lastSent = now;
+      const card = claimed.reduce(
+        (next, { sender, op }) => applyLive(next, sender, op, now),
+        current.card!,
+      );
+      const message = cardPayload(card, now);
+      current.card = message ? { ...card, lastSent: now } : card;
       this.storage.kv.put("registration", current);
-      return message;
+      if (!message) return "accepted";
+      return send(message, Math.max(...claimed.map(({ deadline }) => deadline)), {
+        urgent: claimed.some(({ op }) => op.phase === "update" && op.urgent),
+      });
+    });
+  }
+
+  private async deliver<Op extends DeliveryOperation>(
+    active: Registration,
+    bucket: Bucket,
+    attempts: Attempt<Op>[],
+    push: (claimed: Attempt<Op>[]) => Promise<Result>,
+  ) {
+    const { kv } = this.storage;
+    const responses: Responses = new Map();
+    const refused = (registration: Registration | undefined, attempt: Attempt<Op>) => {
+      if (registration?.generation !== active.generation) return 403;
+      if (!registration.grants.includes(attempt.sender)) return 403;
+      return replaced(active, registration, attempt) ? 409 : undefined;
     };
-    const message = payload();
-    const [result] = await Promise.all([
-      message
-        ? push(message, providerDeadline, {
-            urgent: op.type === "live" && op.phase === "update" && op.urgent,
-            silent,
-          })
-        : ("accepted" as const),
-      this.scheduleCleanup(),
-    ]);
+    const current = this.live("registration");
+    const claimed = attempts.flatMap((attempt) => {
+      const code = refused(current, attempt);
+      const lease = code
+        ? status(code)
+        : this.claim(attempt.sender, attempt.key, attempt.deadline, bucket, attempt.priority);
+      if (!(lease instanceof Response)) return [{ ...attempt, lease }];
+      responses.set(attempt.key, lease);
+      return [];
+    });
+    if (!claimed.length) return responses;
+    const [result] = await Promise.all([push(claimed), this.scheduleCleanup()]);
     const latest = this.live("registration");
-    if (latest?.generation !== active.generation) return status(403);
-    const changed = replaced(latest);
+    for (const attempt of claimed)
+      responses.set(attempt.key, status(refused(latest, attempt) ?? deliveryStatus[result]));
+    if (latest?.generation !== active.generation) return responses;
+    const grouped = bucket === "liveHistory" && active.card !== undefined;
     if (result === "unregistered" && !grouped) {
       this.retire();
       await this.scheduleCleanup();
-    } else {
-      const { kv } = this.storage;
-      const history = kv.get(bucket);
-      const event = history?.events.find((entry) => entry.key === key && entry.expiresAt === lease);
-      if (history && event) {
-        if (result === "accepted" && !changed) {
-          event.state = "accepted";
-          event.expiresAt = Math.min(op.expiresAt, now + maxDeliveryAge + clockSkew);
-        } else history.events = history.events.filter((entry) => entry !== event);
-        kv.put(bucket, history);
-      }
+      return responses;
     }
-    if (!latest.grants.includes(sender)) return status(403);
-    if (changed) return status(409);
-    if (grouped && (result === "unregistered" || (op.type === "live" && op.phase === "end"))) {
-      this.settle(latest, result);
+    const history = kv.get(bucket);
+    if (history) {
+      for (const attempt of claimed) {
+        const event = history.events.find(
+          ({ key, expiresAt }) => key === attempt.key && expiresAt === attempt.lease,
+        );
+        if (!event) continue;
+        if (result === "accepted" && !replaced(active, latest, attempt)) {
+          event.state = "accepted";
+          event.expiresAt = attempt.rememberUntil;
+        } else history.events = history.events.filter((entry) => entry !== event);
+      }
+      kv.put(bucket, history);
+    }
+    const ended = claimed.some(({ op }) => op.type === "live" && op.phase === "end");
+    if (grouped && (result === "unregistered" || ended)) {
+      this.settle(active, result);
       await this.scheduleCleanup();
     }
-    return status(deliveryStatus[result]);
+    return responses;
   }
 }
