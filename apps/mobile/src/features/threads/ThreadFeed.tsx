@@ -5317,6 +5317,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
   // estimatedItemSize tall, and scrolling up through unmeasured content
   // corrects each row's height as it mounts — the feed visibly jumps.
   const getFixedItemSize = (entry: ThreadFeedRow, index: number) => {
+    if (index === setupAnchorIndex) return undefined;
     if ("viewedImagePaths" in entry && entry.viewedImagePaths?.length) return undefined;
     if (entry.type === "work-toggle" && entry.pendingImagePaths?.length) return undefined;
     if (gapSeamsByRow.has(entry.id)) return undefined;
@@ -5349,15 +5350,13 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
         // The nested list can still be showing its expanded height during a collapse, so it is
         // measured. Until then, the list would guess a new group's height from earlier groups.
         if (entry.activities[0]?.groupedToolDetail) {
-          return index === setupAnchorIndex
-            ? undefined
-            : joinedWorkGroupHeight(
-                entry.activities,
-                expandedWorkRows,
-                expandedWorkRowHeights,
-                workRowSizing.estimatedRowHeight,
-                entry.continuesWorkLog,
-              );
+          return joinedWorkGroupHeight(
+            entry.activities,
+            expandedWorkRows,
+            expandedWorkRowHeights,
+            workRowSizing.estimatedRowHeight,
+            entry.continuesWorkLog,
+          );
         }
         // Once opened, keep details measured through their closing fade.
         // Unopened work rows retain their premeasured fast path.
