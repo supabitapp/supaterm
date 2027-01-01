@@ -1023,6 +1023,7 @@ describe("MessagesTimeline work rows", () => {
 
   it("does not keep showing the full provider retry delay while the wait runs down", async () => {
     setup();
+    await using _motion = await reduceMotion();
     using _timers = fakeTimers();
     vi.setSystemTime(CREATED_AT);
     const at = DateTime.makeUnsafe(CREATED_AT);
@@ -1047,8 +1048,13 @@ describe("MessagesTimeline work rows", () => {
     );
     await click(screen.button(/Retrying provider/));
     await act(() => vi.advanceTimersByTimeAsync(100));
-    if (!screen.text().includes("Provider unreachable."))
-      await click(screen.buttons(/Retrying provider/).at(-1)!);
+    if (!screen.text().includes("Provider unreachable.")) {
+      const details = screen
+        .buttons(/Retrying provider/)
+        .find((row) => row.hasAttribute("aria-controls"));
+      expect(details).toBeDefined();
+      await click(details!);
+    }
     expect(screen.text()).toContain("Provider unreachable.");
 
     await act(() => vi.advanceTimersByTimeAsync(20_000));
