@@ -4,14 +4,13 @@ Supaterm runs OpenAI's Codex CLI on your environment and uses the CLI's own sign
 
 ## Set up Codex
 
-Click **Set up** next to Codex on the Welcome page, or select Codex in **Settings → Providers** and choose **Sign in**. For a remote machine, select that environment first. Supaterm installs the Codex CLI if it is missing, then signs you in.
+Click **Set up** next to Codex on the Welcome page, or select Codex in **Settings → Providers** and choose **Sign in**. For a remote machine, select that environment first. Supaterm installs the Codex CLI if it is missing, then opens OpenAI's sign-in page.
 
-- **Same computer**: OpenAI's sign-in page opens in your browser. Sign in with your ChatGPT account and Supaterm updates.
-- **Another device**: Supaterm shows a code. Open the link, enter the code, and sign in. The first time, turn on device code sign-in in your ChatGPT security settings.
+- **Another device**: Open the link, enter the code Supaterm shows, and sign in. The first time, turn on device code sign-in in your ChatGPT security settings.
 - **API key**: Choose **Use API key** instead of **Sign in** and paste your key.
 - **Your own login**: You can also run `codex login` on the environment's machine. To use a custom binary or `CODEX_HOME`, set **Command** or **Config folder** in a Codex provider's settings. See [provider setup](./install.md#providers).
 
-If provider status checks time out on a slower machine, set `SUPATERM_CODEX_PROBE_TIMEOUT_MS=60000` in the server environment and restart. See [Provider check timeouts](./install.md#provider-check-timeouts).
+If status checks time out on a slower machine, see [Provider check timeouts](./install.md#provider-check-timeouts).
 
 ## Use multiple accounts
 
@@ -45,11 +44,11 @@ If the switch is unavailable, update the environment and check whether your admi
 
 ## Features and options
 
-- Choose **Persistent** in the **Reasoning** menu to let Codex work longer on a task. This can use up your limits faster. Choose another level to turn it off. Only models and accounts that offer Persistent show it.
+- Choose **Persistent** in the **Reasoning** menu to let Codex work longer on a task. This can use up your limits faster.
 - **Default reasoning**: New threads and delegated tasks start at `model_reasoning_effort` from `config.toml` when the model offers that level. Otherwise they use the model's own default. A level you choose or save as a default in Supaterm wins.
 - **Image generation**: Supported when your Codex version, model, and account allow it. If disabled in Codex config, add `-c features.image_generation=true` to the instance's **Launch arguments** (applies to new sessions).
-- To generate audio, type `$sound` in a Codex thread, select **Sound**, and describe the clip. Try “Make a five-second stereo loop of rain falling on a tent.” Supaterm saves the WAV in the thread. Open it to play or download it. The Sound plugin must be installed and enabled for the Codex account on that environment.
-- **Async questions**: Codex can ask a question while continuing to work. Answer to steer the active turn, or choose **Skip** to dismiss the question without replying. Untouched questions close when the turn ends. If you started answering, you can finish afterward and send your reply as a new turn.
+- **Audio**: Type `$sound` in a Codex thread, select **Sound**, and describe the clip. The WAV appears in the thread. The Sound plugin must be installed and enabled for the Codex account on that environment.
+- **Async questions**: Codex can ask a question while continuing to work. Answer to steer the active turn, or choose **Skip** to dismiss the question without replying. Untouched questions close when the turn ends. An answer you started can go out afterward as a new turn.
 - **App access approvals**: Respond to external app access requests directly in chat (one-time, session, or permanent depending on the tool).
 - **MCP OAuth sign-in**: Open **Settings → Tools**, select **Sign in** next to the server, approve in your browser, and paste the final redirect URL into **Finish sign-in** (requires provider management permission).
 - **Daybreak**: Models with cyber access programs show a **Cyber Access** option (`Standard` or `Daybreak`, initialized from `daybreak = true` in `config.toml`).

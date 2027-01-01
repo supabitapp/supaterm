@@ -1,10 +1,8 @@
 # Install Supaterm
 
-Supaterm runs coding agents on your computer (or server) and lets you control them from the desktop, web, or mobile app. Install Supaterm on the machine where your agents will run first.
+Install Supaterm on the machine where your agents will run, then control them from the desktop, web, or mobile app.
 
-## Requirements
-
-You need at least one installed, authenticated coding agent (provider) before starting a thread. You can launch Supaterm first and set up providers from the [Welcome page](./welcome-page.md) or **Settings → Providers**.
+You need at least one installed, signed-in coding agent before you start a thread. Launch Supaterm first, then set one up from the [Welcome page](./welcome-page.md) or **Settings → Providers**.
 
 ## Command line
 
@@ -20,7 +18,7 @@ curl -fsSL https://supaterm.com/install.sh | sh
 irm https://supaterm.com/install.ps1 | iex
 ```
 
-The installer tells you if `~/.local/bin` is not on your `PATH` yet, and stops rather than replace a `supaterm` command it did not create. Set `SUPATERM_CHANNEL=nightly` for nightly builds or `SUPATERM_VERSION=<version>` to pin a version. On macOS and Linux, if the desktop app already set up a newer `supaterm`, the script keeps it unless you set one of these. To try Supaterm without installing, run `npx supaterm@latest` with Node.js 24.24 or later in the 24.x series, or Node.js 26.15 or newer.
+The installer never replaces a `supaterm` command it did not create. Set `SUPATERM_CHANNEL=nightly` for nightly builds or `SUPATERM_VERSION=<version>` to pin a version. On macOS and Linux, if the desktop app already set up a newer `supaterm`, the script keeps it unless you set one of these. To try Supaterm without installing, run `npx supaterm@latest` with Node.js 24.24 or later in the 24.x series, or Node.js 26.15 or newer.
 
 | Task                          | Command                                                                       |
 | ----------------------------- | ----------------------------------------------------------------------------- |
@@ -99,7 +97,7 @@ The desktop app bundles `supaterm` and sets it up on first launch, keeping any `
 
 ### Windows Subsystem for Linux
 
-Select a WSL distro in **Settings → Sharing & access → Network & server** to run agents and projects inside WSL (install provider CLIs inside that distro). Supaterm manages its server runtime inside WSL. The first launch after an app update can take longer. With **WSL only** on, the `supaterm` command installs in that distro and uses the same server and data as the desktop app.
+Select a WSL distro in **Settings → Sharing & access → Network & server** to run agents and projects inside WSL (install provider CLIs inside that distro). The first launch after an app update can take longer. With **WSL only** on, the `supaterm` command installs in that distro and uses the same server and data as the desktop app.
 
 ## Mobile app
 
@@ -109,7 +107,7 @@ If the mobile app crashes on launch, open **Settings → Diagnostics** on the ne
 
 ## Providers
 
-Open **Settings → Providers**, select the environment, and enable the providers you use. Installation and sign-in always happen on the **environment's machine**. The mobile app lists each account once for all your environments: tap one, then an environment, to turn it on, sign in, or change its settings and environment variables. **Add provider** adds another account or provider to the environments you choose. If Codex, Claude or Antigravity is missing on an environment, you can install it there as you sign in. The same page updates a provider that is behind, or shows the command to run when Supaterm can't update that installation.
+Open **Settings → Providers**, select the environment, and enable the providers you use. Installation and sign-in always happen on the **environment's machine**. On mobile, tap an account, then an environment, to turn it on, sign in, or change its settings. **Add provider** adds another account or provider. If Codex, Claude or Antigravity is missing on an environment, you can install it there as you sign in.
 
 | Provider           | Install and authenticate                                                                                                                | Guide                                     |
 | ------------------ | --------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------- |
@@ -126,32 +124,18 @@ Open **Settings → Providers**, select the environment, and enable the provider
 | **ACP Registry**   | Add other agents in **Settings → Providers → Add provider → Browse the ACP Registry**.                                                  | [ACP](./providers-acp.md)                 |
 
 - **Command**: If a CLI isn't on the server's `PATH` (common with version managers), set **Command** in the provider's settings.
-- **Updates**: Select an outdated provider and click **Update**. It runs the installer that owns the CLI (Homebrew, mise `latest`, npm, pnpm, Yarn, Bun, Volta, or Vite+) or the CLI's own updater; update Nix, Chocolatey, or pinned mise installs yourself.
+- **Updates**: Select an outdated provider and click **Update**. It runs the installer that owns the CLI, or the CLI's own updater. Update Nix, Chocolatey, and pinned mise installs yourself.
 - **Multiple instances**: Add extra provider instances for separate accounts, API keys, or custom endpoints (mark secret environment variables as sensitive).
 
 ### Provider check timeouts
 
-If a working CLI times out during Supaterm's readiness check, increase its probe deadline (in milliseconds) in the server's environment (or a systemd override or `service.env`) and restart:
+If a working CLI times out during Supaterm's readiness check, raise its deadline in milliseconds in the server's environment or [`service.env`](./background-service.md#configure-the-service-environment), then restart:
 
 ```bash
-SUPATERM_CODEX_PROBE_TIMEOUT_MS=60000 SUPATERM_CLAUDE_PROBE_TIMEOUT_MS=60000 supaterm serve
+SUPATERM_CODEX_PROBE_TIMEOUT_MS=60000 supaterm serve
 ```
 
-| Provider     | Environment variable                     |
-| ------------ | ---------------------------------------- |
-| Codex        | `SUPATERM_CODEX_PROBE_TIMEOUT_MS`        |
-| Claude       | `SUPATERM_CLAUDE_PROBE_TIMEOUT_MS`       |
-| Grok Build   | `SUPATERM_CURSOR_PROBE_TIMEOUT_MS`       |
-| Antigravity  | `SUPATERM_ANTIGRAVITY_PROBE_TIMEOUT_MS`  |
-| Kiro         | `SUPATERM_KIRO_PROBE_TIMEOUT_MS`         |
-| fx           | `SUPATERM_FX_PROBE_TIMEOUT_MS`           |
-| Pi           | `SUPATERM_PI_PROBE_TIMEOUT_MS`           |
-| Muse Code    | `SUPATERM_MUSE_PROBE_TIMEOUT_MS`         |
-| Copilot      | `SUPATERM_COPILOT_PROBE_TIMEOUT_MS`      |
-| OpenCode     | `SUPATERM_OPENCODE_PROBE_TIMEOUT_MS`     |
-| ACP Registry | `SUPATERM_ACP_REGISTRY_PROBE_TIMEOUT_MS` |
-
-Values only extend the default deadlines, up to 2147483647; invalid values keep the defaults.
+For other providers, replace `CODEX` with `CLAUDE`, `CURSOR` (Grok Build), `ANTIGRAVITY`, `KIRO`, `FX`, `PI`, `MUSE`, `COPILOT`, `OPENCODE`, or `ACP_REGISTRY`. Values only extend the default deadlines.
 
 ## Next steps
 

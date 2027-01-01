@@ -4,9 +4,7 @@ Short answers to common questions about what Supaterm is, what it costs, where y
 
 ## Is Supaterm a harness?
 
-No. A harness turns a model into an agent with tools, an execution loop, and results. Supaterm drives the harnesses you already have through one fast interface, and it does not work without at least one installed agent.
-
-Bring your own: Codex, Claude Code, Grok Build, OpenCode, Antigravity, Kiro, Pi, Muse Code, fx, [GitHub Copilot](./providers-copilot.md), or any [ACP agent](./providers-acp.md). See [Provider setup](./install.md#providers).
+No. Supaterm drives the coding agents you already have through one fast interface, and it needs at least one of them installed. Bring your own: Codex, Claude Code, Grok Build, OpenCode, Antigravity, Kiro, Pi, Muse Code, fx, [GitHub Copilot](./providers-copilot.md), or any [ACP agent](./providers-acp.md). See [Provider setup](./install.md#providers).
 
 ## Why use Supaterm instead of a single agent's own app?
 
@@ -25,11 +23,11 @@ Nothing. Supaterm is free and open source; you pay your own model and agent prov
 
 ## How do I use Supaterm remotely?
 
-Your agents run wherever the Supaterm server runs, such as your desktop, a server, or a VPS. For unattended access, run `supaterm up` on the host to choose how to connect and start the background service. Choose **Settings → Sharing & access → Pair a device** on that machine or run `supaterm pair`. Scan the QR code in the mobile app or enter the four words from the desktop invitation in **Connect an environment**. You can also connect over your local network, Tailscale, or SSH. See [Remote access](./remote-access.md).
+Your agents run wherever the Supaterm server runs, such as your desktop or a VPS. Choose **Settings → Sharing & access → Pair a device** on that machine, or run `supaterm up` there for unattended access and then `supaterm pair`. See [Remote access](./remote-access.md) for the relay, your local network, Tailscale, and SSH.
 
 ## How do I use Supaterm on my phone?
 
-Install the [iOS](https://apps.apple.com/app/supaterm/id6823077549) or [Android](https://play.google.com/store/apps/details?id=com.supaterm.mobile) app and pair it with your computer by scanning a pairing QR code in the app or entering four pairing words. The phone is a remote control: your host computer runs the agents and must stay on. See [Mobile app](./install.md#mobile-app) and [Remote access](./remote-access.md).
+Install the [iOS](https://apps.apple.com/app/supaterm/id6823077549) or [Android](https://play.google.com/store/apps/details?id=com.supaterm.mobile) app and [pair it](./remote-access.md#pair-through-the-encrypted-relay) with your computer. The phone is a remote control: your computer runs the agents and must stay on.
 
 ## Can I add more than one account for a provider?
 
@@ -59,7 +57,7 @@ Yes. Transcribe on-device on iOS, Android, and macOS 26+ desktop, on a connected
 
 ## Does it work on Windows, Mac, and Linux?
 
-Yes, all three, with both the desktop app and the `supaterm` command. There is no standalone `supaterm` command for Intel Macs (use the desktop app there), and Windows users can also run agents inside WSL. See [Install](./install.md).
+Yes, with both the desktop app and the `supaterm` command. Intel Macs have only the desktop app. Windows users can also run agents inside WSL. See [Install](./install.md).
 
 ## Why is my provider not showing up?
 

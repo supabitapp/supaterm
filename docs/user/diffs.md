@@ -11,7 +11,7 @@ On web and desktop, open the Diff pane in the right panel and choose what to com
 - **Latest turn** or **Turn**: the files one turn edited, committed, or fixed a conflict in. Files brought in by a pull, merge, or rebase during the turn are left out. Restoring a turn still returns the complete saved workspace.
 - **Commits**: one of the newest 100 local commits on the branch. A merge commit shows its changes against its first parent.
 
-Supaterm remembers your last choice of **Changes**, **Uncommitted**, or **Latest turn** on this device. A thread with its own selection keeps it. On web and desktop, right-click a file link in chat to open that file in the thread’s diff.
+Right-click a file link in chat to open that file in the thread’s diff.
 
 The pane's toolbar switches between stacked and split views, wraps long lines, hides whitespace changes or test files, and shows a file tree. Click into a diff and press `mod+f` to [search every file in it](./keybindings.md#find-in-a-diff).
 

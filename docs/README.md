@@ -31,44 +31,20 @@
 
 ## Working on Supaterm
 
-Start with the [development runbook](./operations/00_development.md) and
-[contribution policy](../CONTRIBUTING.md).
-
-Internal docs preserve architectural decisions, trust boundaries, conventions, and cross-cutting
-traps that the source alone does not explain. Most code changes do not need an internal
-documentation update. Follow the [documentation rules](../AGENTS.md#documentation) before adding
-anything.
+[Development](./operations/00_development.md) · [Dev container](./operations/01_devcontainer.md) · [Contributing](../CONTRIBUTING.md) · [Documentation policy](../AGENTS.md#documentation)
 
 `apps/docs` publishes `docs/user/` at supaterm.com/docs. Each page starts with its `# Title`, and its
 first paragraph becomes the page description. List a new page in
 [`apps/docs/sidebar.ts`](../apps/docs/sidebar.ts); the docs build fails on a page missing from it.
 
-### Internals (in reading order)
+### Internals
 
-- [00 · Glossary](./internals/00_glossary.md)
-- [01 · Architecture](./internals/01_architecture.md)
-- [02 · Effect services](./internals/02_effect-services.md)
-- [03 · Providers](./internals/03_providers.md)
-- [04 · Environment auth](./internals/04_environment-auth.md)
-- [05 · Remote environments](./internals/05_remote.md)
-- [06 · Encrypted Relay](./internals/06_encrypted-relay.md)
-- [07 · Server updates](./internals/07_server-updates.md)
-- [09 · Connection runtime](./internals/09_connection-runtime.md)
-- [10 · Web UI](./internals/10_web-ui.md)
-- [11 · Mobile layout](./internals/11_mobile-layout.md)
-- [12 · Mobile navigation](./internals/12_mobile-navigation.md)
-- [13 · Mobile development lifecycle](./internals/13_mobile-development.md)
-- [14 · Translating the UI (i18n)](./internals/14_i18n.md)
-- [15 · Testing](./internals/15_testing.md)
-- [16 · Performance regression checks](./internals/16_performance-regressions.md)
-- [17 · Scripts](./internals/17_scripts.md)
-- [18 · Client parity](./internals/18_client-parity.md)
+- [Glossary](./internals/00_glossary.md) · [Architecture](./internals/01_architecture.md) · [Effect services](./internals/02_effect-services.md) · [Providers](./internals/03_providers.md) · [Scripts](./internals/17_scripts.md)
+- [Environment auth](./internals/04_environment-auth.md) · [Remote environments](./internals/05_remote.md) · [Encrypted Relay](./internals/06_encrypted-relay.md) · [Server updates](./internals/07_server-updates.md)
+- [Connection runtime](./internals/09_connection-runtime.md) · [Web UI](./internals/10_web-ui.md) · [Translation](./internals/14_i18n.md) · [Client parity](./internals/18_client-parity.md)
+- Mobile: [layout](./internals/11_mobile-layout.md) · [navigation](./internals/12_mobile-navigation.md) · [development lifecycle](./internals/13_mobile-development.md)
+- [Testing](./internals/15_testing.md) · [Performance](./internals/16_performance-regressions.md)
 
 ### Runbooks
 
-- [00 · Development and local builds](./operations/00_development.md)
-- [01 · Dev container](./operations/01_devcontainer.md)
-- [02 · Relay infrastructure](./operations/02_infrastructure.md)
-- [03 · Release](./operations/03_release.md)
-- [04 · Observability](./operations/04_observability.md)
-- [05 · Mobile push gateway](./operations/05_push.md)
+[Relay infrastructure](./operations/02_infrastructure.md) · [Release](./operations/03_release.md) · [Server diagnostics](./operations/04_observability.md) · [Mobile push gateway](./operations/05_push.md)

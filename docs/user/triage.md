@@ -4,7 +4,7 @@ Let your own coding agent investigate a Supaterm problem: it reads local logs an
 
 ## In the app
 
-Choose **Send feedback** from the sidebar's **Help** menu or the command palette (`Cmd/Ctrl+K`). On mobile, open **Settings → About → Send feedback**. A thread without a project opens on the active machine. Pick any provider, describe the problem, and send.
+Choose **Send feedback** from the sidebar's **Help** menu or the command palette (`Cmd/Ctrl+K`). On mobile, open **Settings → About → Send feedback**. A thread without a project opens on the active machine. Pick any provider, describe the problem, and send. Check the draft for private details before you share it.
 
 ## In a terminal
 

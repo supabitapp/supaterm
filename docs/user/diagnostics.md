@@ -23,11 +23,11 @@ Open **Settings → Maintenance → Diagnostics** and select an environment to i
 
 ## Mobile diagnostics
 
-Open **Settings → About → Diagnostics** and turn on **Enable logging** before reproducing a problem. Choose **Info** for everyday troubleshooting or **Debug** for connection details. **Trace** records request names and timings for routine calls. Slow requests are also recorded at **Warning**. Choose **Error** to keep only the most serious events. Your choice stays on this device across restarts.
+Open **Settings → About → Diagnostics** and turn on **Enable logging** before reproducing a problem. Choose **Info** for everyday troubleshooting, **Debug** for connection details, or **Trace** for request names and timings.
 
-Tap **Export logs** to share a text file. The file includes the app build, operating system version, and logging settings at export. Review it before sharing. Logs include app activity, connection changes, and delivery outcomes. They omit message content, credentials, and server addresses. Supaterm never uploads them automatically.
+Tap **Export logs** to share a text file, and review it first. Logs cover app activity, connection changes, and delivery outcomes. They omit message content, credentials, and server addresses. Supaterm never uploads them automatically.
 
-The app keeps up to 5 MB of logs for up to 7 days in its cache. Turning logging off stops new entries. **Clear logs** removes the app’s saved copies. Your device manages its own system log separately.
+The app keeps up to 5 MB of logs for up to 7 days in its cache. **Clear logs** removes them.
 
 You can also copy a startup crash report from the last 7 days, even when logging is off.
 

@@ -12,47 +12,39 @@ One benchmark per surface, a CI gate on wire size, and a startup profiler:
 | Web startup chunks     | CI (`ci.yml` Build job)           | [`apps/web/scripts/verify-eager-chunks.ts`](../../apps/web/scripts/verify-eager-chunks.ts) |
 | Cold start             | `vp run profile:startup`          | [`scripts/profile-startup.mjs`](../../scripts/profile-startup.mjs)                         |
 
-The server, web and mobile benchmarks take `run`, `ab <checkoutA> <checkoutB>` and `compare`, and
-`--help` says what each case measures. Isolated runs on a loaded machine say nothing: compare refs
-with `ab` on one machine, which alternates them (A B, then B A) so drift lands on both sides.
-
-[`scripts/metrics/core`](../../scripts/metrics/core) is what the benchmarks share: the alternating
-rounds, the machine watcher that warns when other processes competed with a run, the bootstrap
-comparison and A/A noise floors, the fake GitHub, and the 40-file branch the web and mobile runs
-seed. A benchmark imports shared code from `core`, never from another benchmark. Mobile render
-counts in a running dev client come from
+The server, web and mobile benchmarks take `run`, `ab <checkoutA> <checkoutB>` and `compare`.
+`--help` says what each case measures and which to trust for what. Isolated runs on a loaded machine
+say nothing: compare refs with `ab` on one machine, which alternates them so drift lands on both
+sides. Shared code lives in [`scripts/metrics/core`](../../scripts/metrics/core); a benchmark never
+imports from another benchmark. For render counts in a running dev client, use
 [`measure-renders.mts`](./13_mobile-development.md#measuring-renders).
 
 ## Wire and payload budgets
 
-Payload budgets are enforced in
-[`transferBudgetV2.integration.test.ts`](../../apps/server/benchmarks/transferBudgetV2.integration.test.ts)
-(whose opt-in objects are typed `Required` against contracts so new client opt-ins must be tested)
-and reported on PRs by `TransferBudgetReport.integration.ts`. Broad bidirectional (RX + TX) wire
-transfer across real HTTP, SSE, and WebSocket handlers (in both `remote` compressed and
-`uncompressed` modes) is enforced in
-[`wireTransferBenchmark.integration.test.ts`](../../apps/server/benchmarks/wireTransferBenchmark.integration.test.ts),
-and client-side subscription, prefetch, Ack, and refetch efficiency is enforced in
-[`wireEfficiency.test.ts`](../../packages/client-runtime/benchmarks/wireEfficiency.test.ts). Run
-`vp run report:wire run --out <path>` and `vp run report:wire compare <before> <after>` locally
-whenever changing wire schemas, RPC streaming, compression, config/settings/shell sync, or client
-query/subscription wiring; CI publishes all three measurements in the single PR comment managed by
-[`thread-transfer-report.yml`](../../.github/workflows/thread-transfer-report.yml).
+Run the wire report in both checkouts when changing wire schemas, RPC streaming, compression,
+config, settings or shell sync, or client subscriptions. CI enforces the budgets in
+[`apps/server/benchmarks`](../../apps/server/benchmarks) and
+[`wireEfficiency.test.ts`](../../packages/client-runtime/benchmarks/wireEfficiency.test.ts), and
+[`thread-transfer-report.yml`](../../.github/workflows/thread-transfer-report.yml) posts the result.
+
+```sh
+vp run report:wire run --out /tmp/before.json
+# In the changed checkout
+vp run report:wire run --out /tmp/after.json
+vp run report:wire compare /tmp/before.json /tmp/after.json
+```
 
 Core wire invariants:
 
-- **Bounded windows.** Cold opens, history pages, and resume catch-ups enforce byte and row bounds
-  before decoding full payloads, and exclude finished runs and duplicate message tables outside the
-  active window.
-- **Skipped rows are a gap, not a load.** Reaching an old entry by loading every row after it costs
-  seconds on a long thread, so a client that sends `detach` gets the page around the entry and
-  records the rows it skipped as a gap
-  ([`threadHistoryMerge.ts`](../../packages/client-runtime/src/state/threadHistoryMerge.ts)). A
-  cold open whose newest turn is longer than the window does the same for a client that accepts
-  `historyGapCursor`: it gets the turn's prompt, a gap, and the turn's latest rows. Only a timeline
-  that draws gaps may ask: the web chat view and the mobile thread feed do (`TimelineHistoryGaps`).
-  Pages beside a gap are placed by turn-item ordinal, so the server never detaches a thread that
-  shows a fork's ancestry. Rows below a jump's gap can start mid-run, with their prompt unloaded.
+- **Bounded windows.** Cold opens, history pages and resume catch-ups bound bytes and rows before
+  decoding full payloads, and exclude finished runs outside the active window.
+- **Skipped rows are a gap, not a load.** A client that sends `detach` gets the page around an old
+  entry and records the rows it skipped
+  ([`threadHistoryMerge.ts`](../../packages/client-runtime/src/state/threadHistoryMerge.ts)). A cold
+  open whose newest turn is longer than the window does the same for a client that accepts
+  `historyGapCursor`. Only a timeline that draws gaps may ask (`TimelineHistoryGaps`). The server
+  never detaches a thread that shows a fork's ancestry. Rows below a jump's gap can start mid-run,
+  with their prompt unloaded.
 - **No raw tool bodies on thread snapshots.** Raw command output, dynamic-tool result bodies, and
   inline file-change bodies are omitted at the wire boundary (diffs and explicit transcript exports
   fetch full data on demand).
@@ -67,124 +59,70 @@ Core wire invariants:
 
 ## Server process metrics
 
-`report:server` measures server CPU, wakeups, RSS, heap, and first-request latency against a fake
-Anthropic API and the real `claude` CLI:
+`report:server` measures CPU, wakeups, memory and first-request latency against a fake Anthropic API
+and the real `claude` CLI.
 
-- Use `scaling` to separate per-thread cost from fixed server overhead, and `--soak <minutes>` to
-  spot rising heap slopes (leaks). A leak only shows in code the soak drives, so give a new
-  subsystem with long-lived state a part in its workload.
-- Steer server work by `working`: many worktree threads editing files at once with one client
-  subscribed to all of them. Turns per minute that stay flat as threads are added mean the
-  server, not the agents, is the bottleneck.
-- Upper bounds no user hits daily, such as 20 clients reconnecting at once, run only with
-  `--stress`; the default reconnect is a user's 3 devices holding 10 threads each.
-- `--quick` shortens every window for a per-PR or nightly check; `compare` refuses to mix quick
-  and full runs. `--help` says which scenario to trust for what.
-- Run it on macOS and Windows too, and on Linux with `--no-agent-scope`: Linux systemd agent
-  scopes hide per-process polling paths that other platforms run.
+- Steer server work by `working`: many worktree threads editing files with one client subscribed to
+  all of them. Turns per minute that stay flat as threads are added mean the server is the
+  bottleneck. `scaling` separates per-thread cost from fixed overhead.
+- `--soak <minutes>` finds leaks only in code it drives, so give a new subsystem with long-lived
+  state a part in its workload.
+- Run it on macOS and Windows too, and on Linux with `--no-agent-scope`: systemd agent scopes hide
+  per-process polling that other platforms run.
+- Upper bounds no user hits daily run only with `--stress`. `--quick` shortens every window, and
+  `compare` refuses to mix quick and full runs.
 
 ## Client switch metrics
 
-`report:client` builds the web app for production, seeds a server with replayed threads (no paid
-model), a large diff, a pull request on a fake GitHub and a local page, and drives headless Chromium
-like a person. `--help` lists the cases and groups `--cases` takes. It launches Playwright's
-Chromium headless shell, which installing dependencies does not download; install it once per
-machine for the pinned `playwright-core` with `node scripts/node_modules/playwright-core/cli.js
-install --only-shell chromium`.
+`report:client` builds the web app for production, seeds a server with replayed threads and drives
+Playwright's Chromium headless shell. Install that once per machine:
+`node scripts/node_modules/playwright-core/cli.js install --only-shell chromium`.
 
-- The harness, seed and replay agent come from the script, so an older checkout works as A; a case
-  it cannot run is skipped and named. `compare` refuses files whose workload (cases, rounds, long
-  thread length) differs, and takes each run's median as one sample: samples from one page are not
-  independent, so it gates only with 2+ runs a side.
-- `--loads thread,welcome` measures cold and cached page loads. Compare script counts and
-  unpacked KiB to catch bundle growth. Use `--loads none` to skip page loads.
-- **Switches** are sidebar clicks from a small hub thread. A case's first visit and its revisits
-  are separate metrics, since a first visit is the thread's first open in that page. Paints under
-  Event Timing's 16 ms threshold count as 16 ms.
-- The Device surface has no device stream in the harness, so its case measures the empty state, not
-  a streaming device. Panel cases also record the open surface's DOM size, which is deterministic;
-  `*.census.json` in the artifacts says what dominates it.
-- Memory (heap and DOM after GC) is sampled on load, after the first visits, and after every
-  measured round has run, not per switch. Renderer CPU is sampled while the working thread streams
-  its replayed turn; a window the turn ended before or during is skipped and named. `--soak <n>`
-  repeats every case n times and fits heap, DOM and listener growth per iteration over the soak's
-  later half. It runs in a second browser with V8's compiling tiers off: compiled code keeps
-  growing for dozens of iterations as more functions get hot, which reads as a leak when it is
-  only warm-up.
-
-`--renders` counts React commits and component renders per step, the subtrees React bailed out
-of not counted, with the top components and a cause per render (`mount`, `state#<hook slot>`,
-`props:<changed keys>`, `parent-same-props<-Parent`, `context`). It also counts them in the two
-streaming windows, where nothing is clicked or typed; their CPU then includes the probe, so
-`compare` leaves it out. Step and switch counts barely move between runs, so `compare` gates on
-them and they catch what timing noise hides. A window's count follows how many of the replay's
-bursts it catches, which varies run to run; `compare` gates on it all the same, so trust it only
-across repeated runs or with `noise` floors.
-The probe slows commits, so compare renders runs with renders runs. Names need `--unminified`;
-`--slot-diff A,B` diffs those components' changed hook slots into `renders.ndjson`.
-
-`--trace` traces one extra round with a CPU profile and maps it through the build's sourcemaps.
-Per step, the task that ran its input splits into forced style and layout (top call sites at the
-end) and JS: self time by package, then inclusive time by source file and by library, each counted
-once per sample, since summing nested frames counts a library many times. Long tasks before the
-step settled follow with their top sources. A keyboard shortcut usually renders in a later task,
-so read its long tasks, not its input task.
-
-`noise <ab dirs of one checkout against itself> --out floors.json` measures each metric's A/A
-spread and writes a floor per metric, and which are too noisy to gate on; pass it to `compare` or
-`ab` with `--floors`. Calibrate per machine; without floors, defaults apply.
+- The harness, seed and replay agent come from the script, so an older checkout works as A. A case it
+  cannot run is skipped and named.
+- Samples from one page are not independent. `compare` takes each run's median as one sample, so it
+  gates only with two or more runs a side, and refuses files whose workload differs.
+- A first visit is the thread's first open in that page, so it is a separate metric from revisits.
+  Paints under Event Timing's 16 ms threshold count as 16 ms.
+- The Device case measures the empty state, because the harness has no device stream.
+- `--loads thread,welcome` measures cold and cached page loads and catches bundle growth.
+- `--soak <n>` runs in a second browser with V8's compiling tiers off, because warm-up reads as a
+  leak. `*.census.json` says what dominates a panel's DOM.
+- `--renders` counts React commits and component renders per step with a cause for each. Step and
+  switch counts barely move between runs, so they catch what timing noise hides. Streaming-window
+  counts vary, so trust them only across repeated runs or with `noise` floors. The probe slows
+  commits, so compare renders runs only with each other. Names need `--unminified`.
+- `--trace` splits each step into style, layout and JS by source file. A keyboard shortcut usually
+  renders in a later task, so read its long tasks, not its input task.
+- `noise <ab dirs of one checkout against itself> --out floors.json` measures each metric's own
+  spread. Pass it to `compare` or `ab` with `--floors`, and calibrate per machine.
 
 ## Mobile switch metrics
 
-`mobile:metrics` is the mobile counterpart of `report:client`, built on
-[mobile:behavior](../../scripts/mobile-behavior/README.md)'s stack: a Simlock iOS simulator, a
-server whose only provider is the scripted `evalbot`, a Metro serving the checkout with the
-behavior probe, and the shared 40-file branch with its pull request on the fake GitHub. Every step
-is a real tap, swipe or typed string through agent-device inside a probe window that records the
-app's touches, React commits, the commit that first shows the target thread's rows, composer keys,
-and JS and UI frames. Start with `vp run mobile:metrics run --cases switch-short,thread-row-settings`
-on a [Simlock pool](./15_testing.md#mobile-device-checks).
+`mobile:metrics` drives real taps, swipes and typing on
+[mobile:behavior](../../scripts/mobile-behavior/README.md)'s stack. Start with
+`vp run mobile:metrics run --cases switch-short,thread-row-settings` on a
+[Simlock pool](./15_testing.md#mobile-device-checks). Use one device model, matching native
+fingerprints and `--ab-rounds 2` or more, because each app launch's median is one sample.
 
-- The pool installs only the dev client. `--build dev` (default) runs the development bundle:
-  commit and render counts (`--renders`) and A/B differences are representative, absolute times
-  are not. `--build release` runs the production bundle as `hermesc -O` bytecode on that same
-  client ([release-bytecode.ts](../../scripts/mobile-behavior/release-bytecode.ts)), with the
-  probe kept by its env flag rather than `__DEV__`. It has no commit ms (React's profiling
-  fields), no `--renders`, and minified component names in soak retention.
-- `--device-target` takes the `command` and `targetArgs` returned by `device_open` for a
-  [dedicated device session](./15_testing.md#mobile-device-checks). The runner installs the
-  checkout's dev client, so both A/B checkouts need the same model and native fingerprint.
-  `--device` gives that device's model label. The caller owns the device session. An
-  attached Android emulator takes `--platform android --build dev` and defaults to `fling-home`,
-  which also measures rendered-frame deadline misses from Android's native counters.
-  `UI dropped %` estimates dropped frames from Reanimated UI-worklet callbacks.
-- `scroll-home` seeds 60 additional chats and measures scrolling the populated list. `fling-home`
-  uses the same fixture and sends four swipes in one device command, so gaps between host
-  commands do not dominate the frame sample. It checks that the visible rows advanced.
-- `beside-stream` streams a thread and counts what each screen in front renders untouched, ending on
-  the streaming thread. Row refreshes on Home land in some windows and swamp the totals, so compare
-  the components a change targets.
-- `startup` runs only on its own. It relaunches the app each round (a JS reload in a dev build)
-  and reports the probe's milestones from index imports to Home rows and the splash hiding. Time
-  it with `--build release`.
-- `compare` gates like the web one: each app launch's median is one sample, so gate only with
-  `--ab-rounds 2` or more, on one simulator model. `noise` calibrates floors from A/A runs.
-- Latency counts from the touch's end as JS sees it, so a JS thread too busy to take the touch
-  hides part of the delay. A tap on a native menu item (the Git controls' Review changes, the
-  list switcher's Issues) never reaches JS as a touch, so it counts from the item's JS handler,
-  which the shared `Menu` and native header menu report to the probe: later than the finger.
-- iOS XCTest can snapshot the accessibility tree around coordinate gestures. Those snapshots run on
-  the app's main thread and can delay UI frame callbacks even before touch-down. Disabling
-  post-gesture stabilization reduces this overhead, and Instruments stacks can identify the
-  snapshots that remain. Treat simulator frame gaps around automated gestures accordingly.
-- A side chat is seeded with one exchange, since an empty one shows a placeholder rather than a
-  timeline and would never count as content.
-- `--soak <n>` repeats `switch-short` and `switch-long` and samples the Hermes heap after each
-  one, with growth per iteration after warm-up and per case. Soak with `--build release` on iOS:
-  development tools retain objects and read as heap growth.
-- `settled` is the last commit before a second of quiet, or shortly after the target thread's
-  rows appear. Any streaming thread keeps Home committing, so only `switch-working` streams, and
-  it stops its thread when done.
+- `--build dev` (default) gives representative commit and render counts and A/B differences, but not
+  absolute times. `--build release` runs the production bundle on the same client, without commit
+  times or `--renders`.
+- Soak with `--build release` on iOS. Development tools retain objects and read as heap growth.
+- `--device-target` takes the `command` and `targetArgs` from `device_open` for a
+  [dedicated device session](./15_testing.md#mobile-device-checks), and `--device` its model label.
+  The caller owns that session. An attached Android emulator takes `--platform android --build dev`
+  and defaults to `fling-home`, which also counts missed frame deadlines natively.
+- `fling-home` sends four swipes in one device command, so gaps between host commands do not dominate
+  the frame sample. `scroll-home` scrolls the same populated list.
+- In `beside-stream`, row refreshes on Home swamp the totals, so compare the components a change
+  targets.
+- `startup` runs alone and relaunches the app each round. Time it with `--build release`.
+- Latency counts from the touch's end as JS sees it, so a busy JS thread hides part of the delay. A
+  native menu item never reaches JS as a touch and counts from its handler, later than the finger.
+- XCTest can snapshot the accessibility tree on the app's main thread around coordinate gestures,
+  which delays UI frames even before touch-down. Discount simulator frame gaps there.
+- Any streaming thread keeps Home committing and delays `settled`, so only `switch-working` streams.
 
 ## Persistence and background work invariants
 

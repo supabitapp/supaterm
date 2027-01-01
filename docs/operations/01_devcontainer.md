@@ -1,24 +1,14 @@
 # Dev container
 
-`.devcontainer/` provides a Linux development environment matching CI, with the same Mise toolchain as a local checkout. It installs the GitHub CLI and workspace dependencies before you attach. Mise's shims are on `PATH`, so bare `vp` works in container terminals. Open the repo in VS Code ("Reopen in Container") or create a GitHub Codespace.
+Open the repo in the [container](../../.devcontainer/devcontainer.json) with VS Code ("Reopen in Container") or a GitHub Codespace. It has the same Mise toolchain as a local checkout, and bare `vp` works in its terminals.
 
-## What works
+Run `vp run dev` and open the printed pairing URL through the forwarded web port. If Codespaces rejects it, set `SUPATERM_DEV_ALLOWED_ORIGINS` to the forwarded origin and restart. Focused tests, `vp run check <paths>`, `vp run build:desktop` and the resource-monitor Cargo build also work.
 
-- `vp run dev` (open the printed pairing URL through the forwarded web port; in browser Codespaces, pass the forwarded origin via `SUPATERM_DEV_ALLOWED_ORIGINS` if rejected).
-- Linux CI checks: focused `vp test run <files>`, `vp run check <paths>`, `vp run build:desktop`, and the resource-monitor Cargo build and tests.
+State lives in the workspace's `.supaterm`. Named volumes hold the pnpm store and root `node_modules`, so the host and prebuild snapshots see them empty. Run tooling inside the container. A prebuild-first workflow may prefer to drop the volume mounts.
 
-## State and caching
+Use the host for windowed Electron, mobile native builds and `vp run dev --share`, which needs Tailscale.
 
-`SUPATERM_HOME` points at the workspace's gitignored `.supaterm`. Named Docker volumes hold the pnpm store and root `node_modules` so container rebuilds stay fast and off slow host bind mounts. The host sees an empty `node_modules`; run tooling inside the container.
-
-## Out of scope
-
-- Windowed Electron development and mobile native builds (Xcode / Android SDK) are host-only; headless desktop bundles and static checks run in the container.
-- `vp run dev --share` requires Tailscale, which is not provisioned here.
-
-## Prebuilds
-
-Codespaces prebuilds bake in `onCreateCommand` and `updateContentCommand` automatically. Note that prebuild snapshots exclude named caching volumes, so a prebuild-first workflow may prefer dropping the volume mounts. Outside Codespaces, push a prebuilt image with:
+To push a prebuilt image outside Codespaces:
 
 ```bash
 devcontainer build --workspace-folder . --push true --image-name <registry>/supaterm-devcontainer:latest

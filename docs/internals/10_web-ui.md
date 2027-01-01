@@ -149,6 +149,9 @@ The code runs in one window and the nodes live in another, so:
   A shadow root can lose its class too: Chromium may collect its JavaScript object and recreate it
   as the pop-out's `ShadowRoot`. Check roots with `isShadowRootOfAnyWindow()`.
 - Use `observeResize()` so the element’s own window reports its size. An observer created in the main window only reports a pop-out’s resize when the main window next draws, which can take indefinitely while it sits idle.
+- A plain `requestAnimationFrame` waits for the main window too, and a Wayland compositor sends a
+  hidden window no frames, even with throttling off. Request frames from the owner window, and
+  cancel them there: handles are per window.
 - The globals `window` and `document` are the main window's. Code a pop-out can show reads sizes,
   selection, focus and listeners from `useOwnerWindow()` or from an element's `ownerDocument`.
   A shortcut scope a pop-out registers passes its window as `view`.

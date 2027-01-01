@@ -1,27 +1,25 @@
 # Observability
 
-Server observability has three outputs: pretty stdout logs (not persisted locally, except SSH-managed launches at `~/.supaterm/ssh-launch/<state>/server.log`), a local NDJSON trace file (always on), and optional OTLP export (traces, metrics, logs).
-
 ## Local traces and event-loop stalls
 
-Default trace paths (`server.trace.ndjson`):
+Choose the server's state directory first. Local traces are always on. Stdout is not saved, except for SSH launches (`~/.supaterm/ssh-launch/<state>/server.log`).
 
-- Production / explicit `--home-dir` / `SUPATERM_HOME`: `<home>/userdata/logs/server.trace.ndjson`
-- Linked worktree dev run: `<worktree>/.supaterm/userdata/logs/server.trace.ndjson`
-- Non-worktree dev run: `~/.supaterm/dev/logs/server.trace.ndjson`
+| Server                      | State directory                              |
+| --------------------------- | -------------------------------------------- |
+| Linked worktree             | `$PWD/.supaterm/userdata` from the repo root |
+| Plain dev                   | `$HOME/.supaterm/dev`                        |
+| Production or explicit home | `<home>/userdata`                            |
 
-Summarize counts, rates, and latency percentiles offline (even while a server is stalled or stopped):
+Summarize counts, rates and latency percentiles offline, even while the server is stalled. `supaterm trace summary` reads the production trace by default. For a linked worktree, run:
 
 ```sh
-supaterm trace summary --since 30m --limit 40
-# Set SUPATERM_TRACE_FILE=/path/to/server.trace.ndjson for dev or copied traces
+SUPATERM_TRACE_FILE="$PWD/.supaterm/userdata/logs/server.trace.ndjson" supaterm trace summary --since 30m --limit 40
 ```
 
-Logs emitted inside an active span (`Effect.log*`) attach as span events unless `SUPATERM_OTLP_LOGS_URL` is configured (which exports all log records directly to avoid duplicates).
-
-Event-loop stalls (>2 s) write `server.eventLoop.stall` spans and append to `event-loop-stalls.ndjson` beside the trace file. SQLite spans carry `db.connection` (`writer`/`reader`) and `db.lock_wait_ms` (queue wait off the event loop; subtract it before blaming query speed). Metrics live only in-process unless OTLP export is enabled.
-
-At trace level Info or above (the default), with timing enabled, the local trace file samples routine spans: SQLite, and spans marked with `routineSpan` from `@supaterm/shared/observability` (high-volume lookups and sweeps). A routine span that succeeds in under 10 ms without events is kept only when its own span ID ends in `00` (about one in 256). The key is per span, not per trace or parent, because background fibers share the server's boot trace and recurring ticks reuse one parent span. Counts and averages for these spans in the local file and the Settings diagnostics view are therefore a biased sample. `SUPATERM_TRACE_MIN_LEVEL=Debug` keeps everything. This sampling does not apply to OTLP export.
+- Stalls over two seconds write `server.eventLoop.stall` spans and append to `event-loop-stalls.ndjson` beside the trace. For SQLite, check `db.connection` (`writer` or `reader`) and subtract `db.lock_wait_ms`, the queue wait, before blaming query speed.
+- At trace level Info or above (the default) with timing enabled, local traces and the Settings diagnostics view keep about one in 256 successful, event-free routine spans under 10 ms: SQLite and spans marked with `routineSpan`. Their counts and averages are a biased sample. `SUPATERM_TRACE_MIN_LEVEL=Debug` keeps everything. OTLP export is not sampled.
+- The sampling key is the span's own ID, not its trace or parent, because background fibers share the boot trace and recurring ticks reuse one parent.
+- Metrics stay in-process without OTLP export. Logs inside an active span become span events unless `SUPATERM_OTLP_LOGS_URL` exports them directly.
 
 ## Local OTLP stack (Grafana LGTM)
 
@@ -49,13 +47,13 @@ vp run dev
 
 ## Heap snapshots
 
-On macOS and Linux (not Windows), send `SIGUSR2` to the server PID from `server-runtime.json` (in the server's state dir beside `logs/`) to write `<logsDir>/server-<pid>-<timestamp>.heapsnapshot` for the Chrome DevTools Memory tab:
+On macOS and Linux, choose the state directory above and verify the process before signaling it. Never signal Electron or the launcher.
 
 ```sh
-pid="$(jq .pid "${SUPATERM_HOME:-$HOME/.supaterm}/userdata/server-runtime.json")"
-ps -p "$pid" -o command=   # verify it is the Supaterm server; never signal desktop or launcher
-kill -USR2 "$pid"
+state="$PWD/.supaterm/userdata"
+pid="$(jq -er '.pid' "$state/server-runtime.json")" && ps -p "$pid" -o command=
 ```
 
-- Writing pauses the server (up to a minute or more on large heaps) and needs roughly as much free RAM as the heap. Send once, and avoid it on a swapping host.
-- Snapshots contain tokens, secrets, and thread content. Never share them publicly, and delete them manually when finished.
+Only after confirming the target server, run `kill -USR2 "$pid"` **once**. Writing can pause the server for over a minute and needs roughly one heap's worth of free RAM. Avoid it on a swapping host.
+
+Open `$state/logs/server-<pid>-<timestamp>.heapsnapshot` in the Chrome DevTools Memory tab. It contains tokens, secrets and thread content. Never share it publicly, and delete it when finished.

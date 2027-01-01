@@ -1,6 +1,8 @@
 # Outside agents
 
-Connect agents that Supaterm did not start, such as Claude Code or Codex in your terminal, ChatGPT, or any OAuth-capable MCP client, to an environment over MCP. They can read projects and threads, start and message threads, and follow their progress.
+Connect agents that Supaterm did not start, such as Claude Code or Codex in your terminal, ChatGPT, or any OAuth-capable MCP client, to an environment over MCP. For the reverse direction, see [MCP servers and skills](./tools.md).
+
+**Access covers the whole environment.** Don't authorize a client that should only see one project.
 
 ## Quick setup
 
@@ -52,7 +54,7 @@ When an outside agent mentions a thread, it gets a link on `app.supaterm.com`, b
 - On iPhone, iPad and Android, the installed app can open the thread directly.
 - Without the app, choose **Get Supaterm** or, if the link includes your server address, **Open in browser**.
 
-When the page shows a server address, select **Remember for this server** before choosing how to open the thread. On a computer, the page tries your choice automatically for later links to that address. Your browser may still ask for permission. To undo the choice, select **Stop opening in the app** or **Stop opening in the browser**.
+When the page shows a server address, select **Remember for this server** to reuse your choice for later links on a computer. To undo the choice, select **Stop opening in the app** or **Stop opening in the browser**.
 
 The app must already be connected to the environment the thread is on. A link never connects or pairs anything.
 
@@ -82,7 +84,7 @@ supaterm thread list
 - Pass `--fresh` to `supaterm thread send` to start a new provider session in the same thread. It exits with an error while the thread waits on a question. The composer's `/clear` does not work here: the provider receives it as ordinary text.
 - `supaterm thread configure <id>` shows the current provider and model. Pass `--provider` and `--model` together to change them, with optional `--option id=value` settings. A running turn keeps its model. Wait for it to finish before switching providers.
 - `supaterm thread done <id>` moves a finished thread out of the active list, as **Mark done** does in the app. A new message brings it back, or run `supaterm thread reopen <id>`.
-- `supaterm thread show --json` gives each message `createdBy` (`user`, `agent`, or `system`), `creationSource`, and `senderThreadId`. `creationSource` records how the message reached the thread (`web`, `mobile`, `mcp`, `provider`, or `server`). For messages sent from the composer, the web and desktop apps use `web` and the mobile app uses `mobile`. `mcp` covers sends from another thread, an outside agent, or a `supaterm thread` command. A person's answer to an agent's question can have `creationSource` set to `server`. A `null` `createdBy` or `creationSource` means that detail is unknown. A `null` `senderThreadId` means no thread on this machine is recorded as the sender. A sender on a linked machine is not shown.
+- `supaterm thread show --json` gives each message `createdBy` (`user`, `agent`, or `system`), `creationSource`, and `senderThreadId`. `creationSource` is `web` (also desktop), `mobile`, `mcp`, `provider`, or `server`. `mcp` covers sends from another thread, an outside agent, or a `supaterm thread` command. A person's answer to an agent's question can have `creationSource` set to `server`. A `null` value means that detail is unknown, and a sender on a linked machine is not shown.
 - The CLI must come from the same Supaterm release as the running server.
 
 See the [CLI reference](./cli.md) for the other `supaterm` commands.

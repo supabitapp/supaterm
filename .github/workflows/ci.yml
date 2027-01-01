@@ -187,6 +187,15 @@ jobs:
       - name: Check
         run: vp run check
 
+      # Runs even when a check above failed, so one run reports both.
+      - name: Require GitHub to credit every co-author
+        if: ${{ !cancelled() && github.event_name == 'pull_request' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BASE_REF: ${{ github.event.pull_request.base.ref }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: node .github/scripts/co-author-credit.mjs
+
   build:
     name: Build
     runs-on: depot-ubuntu-24.04-8

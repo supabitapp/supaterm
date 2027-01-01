@@ -1,14 +1,15 @@
 # Updating Supaterm
 
-Supaterm clients and servers can run on different machines and must share a compatible orchestration protocol. Use the sidebar update button to update them together or update a single server in Settings.
+Apps and servers can run on different machines and must be on compatible versions. Use the sidebar update button to update them together, or update a single server in Settings.
 
 ## Update everything at once
 
-On a machine that is always on (up about 22 hours a day for two of the last three days), the desktop app and the Supaterm background service download updates for their current track in advance. On other machines, such as laptops and new installs, updates download when you choose to update. Preparing an update leaves the app and server running. Choose when to install it, since restarting can interrupt work. Nightly builds can download several times a day. The desktop app also waits for you when Windows or NetworkManager marks the connection as metered.
+Machines that are always on download updates for their current track in advance, unless the connection is metered. Other machines, such as laptops and new installs, download when you choose to update. Installing restarts the app and server, which can interrupt work, so you choose when.
+
 Click the update button at the bottom of the sidebar (web or desktop) to update outdated providers, behind servers, and the desktop app in one step. On Nightly, the number on the button is how many desktop releases you are behind; a `+` means there may be more.
 
 - To look for a desktop update now, choose **Check for Updates...** in the app menu (macOS) or **Help**. If one is ready, its details open on the update button.
-- Hover to preview what will update; click while it runs to view per-machine progress or **Retry** failures.
+- Hover to preview what will update; click while it runs to see progress per machine or **Retry** failures.
 - The confirmation lists machines it skips (offline, manual-only, or already refused by the server's own check) and how many running threads the restarts will interrupt and resume.
 - Choose **Later** on the desktop restart countdown to restart when ready.
 - A server installed with the `supaterm` command stays on its release channel. Run `supaterm update --channel nightly` on its host to switch it.
@@ -67,7 +68,7 @@ Turn on **Automatically update provider CLIs** (**Automatic updates** on mobile)
 
 ### Update refused: old service launcher
 
-An app update replaces the server process, but an older background service launcher keeps running until the service restarts. Launchers from before `26.12.2-nightly.20261220.424` (or launchers whose version cannot be verified) can damage the database if an update rolls back, so Supaterm refuses the remote update and leaves everything running unchanged.
+An app update does not replace the background service's launcher. Launchers from before `26.12.2-nightly.20261220.424` (or launchers whose version cannot be verified) can damage the database if an update rolls back, so Supaterm refuses the remote update and leaves everything running unchanged.
 
 #### If the error gives a `supaterm service restart` command
 
@@ -90,7 +91,7 @@ First, identify the Supaterm home directory (`<Supaterm home>`) and database pat
 
 Then follow these steps in order:
 
-1. **Disconnect all Supaterm SSH environments for this home** on every desktop before stopping the service. Keep them disconnected on every desktop until recovery is complete, so a desktop SSH environment does not reconnect and start another server against the same database while the service is stopped. Regular SSH terminals can stay open.
+1. **Disconnect all Supaterm SSH environments for this home** on every desktop before stopping the service. Keep them disconnected until recovery is complete, or one can start another server against the same database. Regular SSH terminals can stay open.
 2. **Stop the running service** while keeping its service definition installed:
    - If you started `__service-launcher` in the foreground, press `Ctrl-C` in its terminal.
    - **Linux**: Run `systemctl --user stop supaterm.service`. Keep the unit installed.

@@ -17,5 +17,5 @@ When you switch providers mid-thread, continue after a portable restart, or fork
 If the target session doesn't have enough context room, Supaterm automatically starts a fresh provider session with a bounded history selection and sends your request. You don't need to compact manually. If your request and attachments alone exceed the model's window, shorten the message or choose a larger-context model.
 
 - **History budget**: Server operators can set `SUPATERM_CONTEXT_HANDOFF_TOKEN_CAP` (default `16000`, clamped to `1024`–`64000`) to adjust the initial history allowance. It is an upper bound, not a context-window guarantee. Imported history has a separate 64,000-byte ceiling.
-- **Fallback estimates**: When a model doesn't report its capacity, Supaterm assumes a 128,000-token window, reserves at least 16,000 tokens (or a quarter of the window) for instructions, tools, and work, and conservatively estimates 1 token per UTF-8 byte, 8,192 tokens per image, and 4,096 tokens per other attachment. The provider may still reject an input these estimates allowed.
+- **Unknown capacity**: When a model doesn't report its capacity, Supaterm assumes a 128,000-token window. The provider may still reject an input that fits this estimate.
 - **Background work**: Running background work stays intact during recovery. Let it finish or stop it before retrying a handoff.

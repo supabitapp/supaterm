@@ -7,7 +7,7 @@ Run **OpenCode 2.0.18+** in Supaterm. Install and authenticate OpenCode on the s
 Supaterm no longer runs OpenCode 1.x. The provider reports that 1.x is unsupported, and OpenCode threads cannot run until you move to OpenCode 2.
 
 - OpenCode 2 ships as a separate package. Run `npm uninstall -g opencode-ai`, then `npm install -g @opencode/cli`, and refresh provider status. If Supaterm still finds 1.x, set **Command** to the OpenCode 2 executable.
-- When you steer an active turn in OpenCode 2, Supaterm asks OpenCode to move blocking shell commands and eligible Code Mode scripts to the background. OpenCode can then read your message while the work continues. Queuing a message leaves the work in the foreground.
+- When you steer an active turn, blocking shell commands move to the background so OpenCode can read your message. Queuing a message leaves them in the foreground.
 - Do not run 1.x and 2.x side by side on the same machine. OpenCode 2 converts the shared database on first run. Existing 1.x threads continue on 2.x.
 
 ## Local or external server
@@ -16,7 +16,7 @@ Supaterm no longer runs OpenCode 1.x. The provider reports that 1.x is unsupport
 - **External server**: Set **Server URL** and **Server password** in provider settings. Supaterm uses only that configured password and does not read one from the environment.
 - **Updating a local service**: When **Server URL** points to this machine's OpenCode background service (using its exact protocol, host, and port: `127.0.0.1` for `0.0.0.0`, `[::1]` for `[::]`, not `localhost`), Supaterm upgrades the CLI and restarts the service. Restarting interrupts running turns; set the service's variables with `opencode service set env <name> <value>`. Restart other servers yourself.
 
-If a local server Supaterm started loses its connection, Supaterm waits for it to recover. If it cannot, send another prompt to resume the same OpenCode session.
+If a local server Supaterm started loses its connection and cannot recover, send another prompt to resume the same OpenCode session.
 
 ## Compaction, approvals, and catalog refresh
 

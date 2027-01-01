@@ -4,7 +4,7 @@ Customize keyboard shortcuts in **Settings → Keybindings** on web and desktop.
 
 To free a default shortcut, choose **Unassign** from its row menu (**Reset to default** restores it).
 
-> Note: `mod` means `Cmd` on macOS and `Ctrl` on Windows and Linux, including GNOME, KDE Plasma, Niri, and Hyprland.
+> Note: `mod` means `Cmd` on macOS and `Ctrl` on Windows and Linux.
 
 ## Common composer shortcuts
 
@@ -24,18 +24,19 @@ To free a default shortcut, choose **Unassign** from its row menu (**Reset to de
 
 Configure whether `Enter` sends or requires `mod+Enter` in **Settings → Chat → Send shortcut** (`Shift+Enter` always inserts a newline). These composer bindings take priority over the send shortcut.
 
-In the model picker, type to search across providers. Use `Up` and `Down` to highlight a model, then `Enter` to select it. Press `Shift+Tab` or `Left` from an empty search to focus the providers. Use `Left` and `Right` to move between providers and `Enter` to browse one. To return to search, press `Up` if the search field is above the providers or `Down` if it’s below.
+In the model picker, type to search across providers. From an empty search, press `Shift+Tab` or `Left` to focus the providers, arrows to move between them, and `Enter` to browse one.
 
 ## Copy pull request and thread references
 
 - `mod+shift+c`: Copies the open PR's URL, or copies the thread itself (it pastes into a composer as a thread chip) when no PR is open.
 - `mod+shift+k`: Copies the open PR's `#number`.
+- `mod+c` in the command palette: Copies the highlighted thread and closes the palette. If you select search text, it copies just that text and leaves the palette open. Use `Cmd+C` on an iPad keyboard.
 
 Remap under **Copy Link or Thread** and **Copy Number** in **Settings → Keybindings**.
 
 ## Switch threads and find files
 
-Press `mod+p` to switch threads. The picker follows the sidebar’s order and groups, including the same numbered shortcuts. Type to search across groups, including collapsed ones. The numbers then follow the results. Press `Enter` to open the selected thread. Use `mod+k` to include commands and message matches. While searching, press `mod+s` to switch between **Best match** and **Newest first**. Press `mod+alt+p` to pin or unpin the current thread.
+Press `mod+p` to switch threads. The picker follows the sidebar’s order, groups, and numbered shortcuts. Type to search, including collapsed groups. Use `mod+k` to include commands and message matches. While searching, press `mod+s` to switch between **Best match** and **Newest first**. Press `mod+alt+p` to pin or unpin the current thread.
 
 Press `mod+shift+p` to find a file by name or `mod+shift+f` to search file contents.
 
@@ -104,8 +105,8 @@ The last matching rule in `keybindings.json` wins, even across different command
 - `conversation.previousTurn` (`alt+arrowup`) / `conversation.nextTurn` (`alt+arrowdown`): Jump to the previous or next prompt in the open thread, like the minimap arrows, when focus is outside a text field.
 - `pane.focus.1`–`pane.focus.4` (`mod+alt+1`–`mod+alt+4`) and `pane.close` (`mod+w`): Work when [threads are side by side](./thread-sidebar.md#open-threads-side-by-side).
 - `thread.approve`, `thread.decline`, `composer.submit`, `composer.toggleFastMode`, and `conversation.scroll*`: Unbound by default; a [Codex Micro](./codex-micro.md) uses them.
-- On desktop, `Ctrl+Tab` (`thread.next`) and `Ctrl+Shift+Tab` (`thread.previous`) cycle through the sidebar in the same order as `mod+1` through `mod+9`. Browsers reserve these shortcuts for tabs.
-- To switch by visit history, assign shortcuts to `thread.recent.next` and `thread.recent.previous` in **Settings → Keybindings**. With a Ctrl shortcut, hold Ctrl to see the list, press Tab to move, then release Ctrl to open the selected thread. Press Escape to cancel.
+- On desktop, `Ctrl+Tab` (`thread.next`) and `Ctrl+Shift+Tab` (`thread.previous`) cycle through the sidebar in order.
+- To switch by visit history, assign shortcuts to `thread.recent.next` and `thread.recent.previous` in **Settings → Keybindings**. With a Ctrl shortcut, hold Ctrl to see the list and release it to open the selected thread.
 - `chat.new` / `chat.newLocal` / `chat.newWithoutProject` (`mod+alt+n`): Start new threads using your [new-thread defaults](./thread-sidebar.md#start-a-thread) or [without a project](./thread-sidebar.md#start-without-a-project).
 
 ## Reserved and platform shortcuts

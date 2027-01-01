@@ -12,7 +12,9 @@ Set this up once per phone. Notifications apply to all compatible environments, 
 
 Turn on **Only when a thread needs you** to skip successful runs and keep approvals, questions, and failures. Each environment picks up changes when it connects. Supaterm skips banners for the thread you’re viewing on this phone. When several threads change at once, you get one notification that lists them.
 
-Reading a thread on any device removes its notifications from your phone, including requests that still need an answer. A notification that lists several threads goes away once you’ve read them all. If you read a thread before its alert is sent, your phone stays quiet. iOS can delay removal while Supaterm is in the background, and skips it if you force-quit the app. Opening Supaterm catches up.
+While you use Supaterm on a computer, an alert for a finished turn waits up to two minutes. Reading the thread on any device first skips it. Approvals, questions, and failures always alert right away. To get finished-turn alerts right away too, turn off **Hold phone alerts while you're at your computer** in **Settings → General** on a computer or **Settings → Notifications** on the phone.
+
+Reading a thread on any device removes its notifications from your phone, including requests that still need an answer. iOS can delay this while Supaterm is in the background, and skips it if you force-quit the app.
 
 ## Live updates and widgets
 

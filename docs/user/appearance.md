@@ -14,9 +14,7 @@ Customize Supaterm's theme, light/dark appearance, math rendering, and custom CS
 
 Turn on **Settings → Appearance → Render math** (per device) to render LaTeX in agent replies and Markdown previews on web, desktop, and mobile.
 
-- Supports `$…$`, `$$…$$`, `\(…\)`, `\[…\]`, and fenced `math` blocks outside of code.
-- Currency like `$5 and $10` stays plain text; use `\$` to escape other literal dollar signs.
-- Copying a formula or exporting a table preserves the raw TeX. The composer and sent prompts do not typeset math.
+Write `$…$`, `$$…$$`, `\(…\)`, `\[…\]`, or fenced `math` blocks. Currency like `$5 and $10` stays plain text; use `\$` to escape other literal dollar signs.
 
 ## Motion
 
@@ -24,7 +22,7 @@ Panel motion follows your operating system's **Reduce Motion** preference. Turn 
 
 ## Custom themes
 
-On web and desktop, choose **Create theme** in **Settings → Appearance** to edit a palette, import a Supaterm or VS Code theme, or export your theme as JSON. The editor's color picker can select an area of the app to find the color to change. An imported VS Code theme also colors code with its syntax colors.
+On web and desktop, choose **Create theme** in **Settings → Appearance** to edit a palette, import a Supaterm or VS Code theme, or export your theme as JSON. An imported VS Code theme also colors code with its syntax colors.
 
 On mobile, choose **Add theme** in **Settings → Appearance** to create a theme, or to add a Supaterm or VS Code theme from a file or copied JSON. It stays on that device. Custom CSS and syntax colors do not apply on mobile.
 
@@ -57,7 +55,7 @@ Open **Custom CSS** in the theme editor for styling beyond palette colors. Custo
 
 ### Ask an agent
 
-An agent running on the same machine as the server in **Full access** can restyle Supaterm for you (for example, "give Supaterm a solarized theme"). It publishes an [environment theme](#environment-themes) and switches connected web and desktop clients to it. Ask the agent to switch back to a built-in theme to undo. It can also arrange thread rows in the sidebar and the mobile thread list (for example, "put the branch on the top line and hide the project name"). Each device applies the layout once; your own later edits in **Settings → Appearance → Sidebar thread rows** (mobile: **Settings → Thread rows**) win.
+An agent running on the same machine as the server in **Full access** can restyle Supaterm for you (for example, "give Supaterm a solarized theme"). It publishes an [environment theme](#environment-themes) and switches connected web and desktop clients to it. Ask the agent to switch back to a built-in theme to undo. It can also arrange thread rows in the sidebar and the mobile thread list (for example, "put the branch on the top line and hide the project name"). Change rows afterward in **Settings → Appearance → Sidebar thread rows** (mobile: **Settings → Thread rows**).
 
 ## Environment themes
 

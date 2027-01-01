@@ -4,40 +4,39 @@ Use the composer to send prompts, attach files, reference threads or pull reques
 
 ## Limits and large pastes
 
-- **Message length**: Up to 120,000 characters. Longer drafts stay in the composer so you can shorten or split them.
-- **Large pastes**: Pasting 32 KiB or more of text (or any paste that would exceed the message limit) turns it into a text-file attachment so it doesn't fill the model context. Use `Cmd+Shift+V` (Apple) or `Ctrl+Shift+V` (elsewhere) to paste inline instead.
+- **Message length**: Up to 120,000 characters.
+- **Large pastes**: Pasting 32 KiB or more of text (or any paste that would exceed the message limit) turns it into a text-file attachment. Use `Cmd+Shift+V` (Apple) or `Ctrl+Shift+V` (elsewhere) to paste inline instead, which also skips [secret detection](./secrets.md).
 - **Tables in replies**: On web and desktop, open a table's copy menu and choose **Copy as PNG** or **Copy for chat apps**.
 
 ## Formatting
 
-The composer renders Markdown as you type and shows the raw markers when your cursor enters styled text. The agent receives exactly the Markdown you typed, and `#1234` without a space still looks up a pull request.
+The composer renders Markdown as you type, and the agent receives exactly what you typed. Turn this off in **Settings → Chat → Rich text composer**.
 
-- Turn off live styling, list continuation and nesting, and wrapping of selected text in **Settings → Chat → Rich text composer**.
 - Lines starting with `- `, `1. `, `- [ ] `, `> `, `# `, or `---` become lists, task lists, quotes, headings, and rules. ` ``` ` followed by Enter opens a code block.
 - In lists and quotes, `Shift+Enter` continues (or moves out a level on an empty line), and `Tab` / `Shift+Tab` nests or un-nests the item.
-- In code blocks, `Enter` keeps indentation, `Tab` / `Shift+Tab` indents the selected lines, and a closing ` ``` ` plus Enter (or two blank lines) leaves the block. `Backspace` at the start turns it back into plain lines. Choose the language in the block's corner.
+- In code blocks, `Enter` keeps indentation, `Tab` / `Shift+Tab` indents the selected lines, and a closing ` ``` ` plus Enter (or two blank lines) leaves the block. Choose the language in the block's corner.
 
 ## Attach files
 
 Attach up to **100 files** per message:
 
-- **Images**: Up to 10 MiB each, 80 MiB total per message. HEIC/HEIF photos are converted to JPEG, and large images are resized by default. To keep the original dimensions when the file fits, turn off **Resize image attachments** in **Settings → Chat** on this device.
+- **Images**: Up to 10 MiB each, 80 MiB total per message. HEIC/HEIF photos are converted to JPEG. To keep the original dimensions when the file fits, turn off **Resize image attachments** in **Settings → Chat** on this device.
 - **WAV audio** goes directly to Codex models that accept audio, up to 50 MiB in total. Other models receive the file path.
 - **Other files (including videos)**: Up to 50 MiB each, subject to the environment's limit. On web and desktop, you can attach files up to 2 GiB each on this computer or over a direct LAN or Tailscale connection. Video attachments pass a file path. Only [Antigravity](./providers-antigravity.md#skills-and-attachments) sends supported videos natively to Gemini models.
 
-Files upload to the environment's machine as soon as you attach them. Provider and model limits still apply, including images already in the conversation.
+Files upload to the environment's machine as soon as you attach them. Wait for uploads to finish before you send or reload. Provider and model limits still apply, including images already in the conversation.
 
-- **Web and desktop**: Drag, paste, or pick files. Reloading before an upload finishes requires attaching that file again. To mark up an image, open its preview and choose **Draw on image**.
+- **Web and desktop**: Drag, paste, or pick files. To mark up an image, open its preview and choose **Draw on image**.
 - **Mobile**: Choose **Take photo** to capture an image in the composer. You can also pick files, share into Supaterm from another app's share sheet, or drag images in Android split screen.
 
-In the desktop app, when the thread's environment runs on this computer, drag a folder onto the composer or choose **Folder…** from the attach button to add its path. Nothing is uploaded, so there is no size limit; the agent reads the folder in place.
+In the desktop app, when the thread's environment runs on this computer, drag a folder onto the composer or choose **Folder…** from the attach button to add its path. Nothing is uploaded.
 
 ## Send while the agent is working
 
 Choose your default in **Settings → Chat → Follow-up behavior** (per client, also on mobile):
 
 - **Queue**: Holds the message on the server for a later turn. You can edit or remove it before it sends. Use **Move up** or **Move down** to change the order of queued messages.
-- **Steer**: Injects the message into the running turn when the agent supports it. Agents that read steers between steps may finish a command first. If you send several steers in a row, the label below the last one tells you how many are still waiting to be read. Failed and cancelled messages have their own labels.
+- **Steer**: Injects the message into the running turn when the agent supports it. Agents that read steers between steps may finish a command first.
 
 Shortcuts while a turn is running:
 
@@ -49,17 +48,17 @@ Slash commands such as `/compact` or `/context` wait for the current turn to fin
 
 ## Queue messages offline
 
-Web, desktop, and mobile save sent messages locally until the environment accepts them, so you can queue messages in an existing thread or start a task in a project you have already opened. Pending messages and their attachments survive app restarts and send after reconnecting. Approvals and question answers need a live connection.
+Web, desktop, and mobile save sent messages locally until the environment accepts them. Queue messages in an existing thread, or start a task in a project you have already opened. They survive app restarts and send after reconnecting. Approvals and question answers need a live connection.
 
 - Messages sent into a task that hasn't started yet follow it once it starts, and are removed if you cancel or delete the task.
-- Edit or cancel a pending message before delivery starts. If a connection drops mid-send, Supaterm keeps the message until it can confirm delivery.
+- Edit or cancel a pending message before delivery starts.
 - When an offline worktree task's base branch is unavailable, Supaterm uses the repository's default branch after reconnecting. An explicit branch choice stays selected.
 
 ## Custom models and defaults
 
-On mobile, tap the model name to search or filter by provider. Star a model to keep it at the top. Tap the reasoning level beside the model to change it without switching models. For other provider options and permissions, tap the model name and choose **Options → Thread settings**.
+On mobile, tap the model name to search or filter by provider, and star a model to keep it at the top. Tap the reasoning level beside the model to change it. For other provider options and permissions, choose **Options → Thread settings**.
 
-- **New thread model**: New threads use the project's default model, or the environment's if the project has none or its provider is turned off. Set either in **Settings → Threads** on web or desktop. With no default set, web and desktop reuse the current thread's model or your last pick, and mobile reuses the last model you picked for a new thread. If there is nothing to reuse, Supaterm chooses a model automatically.
+- **New thread model**: New threads use the project's default model, or the environment's if the project has none or its provider is turned off. Set either in **Settings → Threads** on web or desktop. With no default set, Supaterm reuses the current thread's model or your last pick.
 - **Remembered options**: Supaterm remembers the options you last used with a model. Leaving reasoning level or service tier unset uses the provider's default.
 - **Fast modes**: Click the bolt to toggle fast mode. On web and desktop, when a model offers both Fast and Ultrafast, clicking lets you pick one, and `Option`-click (`Alt`-click) toggles Ultrafast directly. On mobile, long-press the bolt to choose a service tier.
 - **Custom models**: Add unlisted models under **Models** on a provider's page in **Settings → Providers** (not supported for Antigravity, which uses its account catalog).
@@ -80,43 +79,41 @@ On mobile, tap the model name to search or filter by provider. Star a model to k
 
 Select a passage in an assistant response or a [page the agent published](./html-renders.md) and choose **Quote**. Add a comment if you want to explain what to change. Your message shows a short excerpt followed by your comment.
 
-On web and desktop, hover over the excerpt to read the full quote, select it to return to the source, or use the pencil to edit your comment. On mobile, tap the excerpt to read the quote or choose **Go to message**. You can edit the comment while the quote is in your draft.
-
-Quoted text and comments count toward the message length limit and are preserved across copy/paste and [stashed prompts](#prompt-stash). If the source changes, the saved quote stays readable.
+Select the excerpt to read the full quote or return to the source, and edit your comment while the quote is in your draft. If the source changes, the saved quote stays readable.
 
 ## Reply to an assistant response
 
-On web and desktop, hover an assistant response and choose **Reply**. A **Replying to** bar above the composer previews the response; close it to cancel. The agent gets the response's opening plus a way to read the whole thing, so replying to a long response costs no more than a short one. Mobile shows replies but cannot start one.
+On web and desktop, hover an assistant response and choose **Reply**. Close the **Replying to** bar to cancel. The agent can read the whole response, so replying to a long one costs no more than a short one. Mobile shows replies but cannot start one.
 
 ## Recall a sent prompt
 
-On web and desktop, press `ArrowUp` in an empty composer to recall earlier prompts in the thread. Older prompts load as you reach them. Press `ArrowDown` to move forward. Recall restores the prompt text with its thread, machine, and model mentions, but not attachments or other context. While messages are queued, `ArrowUp` edits the newest [queued message](#queued-messages) instead. Editing a recalled prompt turns it into a normal draft.
+On web and desktop, press `ArrowUp` in an empty composer to recall earlier prompts and `ArrowDown` to move forward. Recall restores the text with its thread, machine, and model mentions, but not attachments. While messages are queued, `ArrowUp` edits the newest [queued message](#queued-messages) instead.
 
 ## Suggested next prompt
 
-After a turn completes, the empty composer can show the message you are likely to send next, for providers that support it. Press `Tab` or `ArrowRight` to accept it or `Escape` to dismiss it; on mobile, tap the suggestion button beside the composer. A suggestion only fills the draft; it is never sent for you.
+After a turn completes, the empty composer can suggest your next message, for providers that support it. Press `Tab` or `ArrowRight` to accept it or `Escape` to dismiss it; on mobile, tap the suggestion button beside the composer. A suggestion is never sent for you.
 
 - Suggestions are on by default. Turn them off in **Settings → Threads → Suggest next prompt** (**Next prompt suggestions** on mobile). Each environment keeps its own setting.
-- Each suggestion reuses the turn's prompt cache, so it costs little, and predictions never run tools. Codex makes one small extra request after each completed reply. Claude skips the start of a thread.
-- No suggestion appears after an error or in a thread another agent delegated.
+- Suggestions use a little of your plan and never run tools. Codex makes one small extra request after each completed reply. Claude skips the start of a thread.
+- None appears after an error or in a delegated thread.
 
 ## Edit an earlier prompt
 
 On web and desktop, select **Edit from here** under a sent message to rewind the conversation to before that message and return it, with its attachments, to the composer:
 
 - **Revert and keep changes**: Rewinds the conversation only.
-- **Revert files too** (**Revert repositories too** in a [multi-repo project](./multi-repo-projects.md)): Also restores workspace files to the checkpoint before that message, including your own edits. Only offered for worktree threads, and refused when another thread or agent session uses that directory, a folder inside it, or a folder containing it.
+- **Revert files too** (**Revert repositories too** in a [multi-repo project](./multi-repo-projects.md)): Also restores workspace files to the checkpoint before that message, **discarding your own later edits**. Only offered for worktree threads, and refused when another thread or agent session uses that directory, a folder inside it, or a folder containing it.
 
 Rewinding removes later messages from the active thread and provider history (requires provider rewind support), but cannot undo external actions or separate provider memory.
 
 ## Prompt stash
 
-On web and desktop, press `Cmd+S` (macOS) or `Ctrl+S` (Windows/Linux) to stash the current draft and its attachments (wait for uploads to finish first). Press the same shortcut in an empty composer to restore the stash, or open the stash menu if you have several. While editing a [queued message](#queued-messages), the shortcut moves it from the queue into the stash.
+On web and desktop, press `Cmd+S` (macOS) or `Ctrl+S` (Windows/Linux) to stash the current draft after its uploads finish. Press it in an empty composer to restore the stash, or open the stash menu if you have several. While editing a [queued message](#queued-messages), the shortcut moves it from the queue into the stash.
 
 - **Send all** (press twice) in the stash menu sends each stash as its own queued message, oldest first.
 - Delete a stash by pressing its **X** twice.
-- Holds up to 100 prompts in browser storage; stashes are never deleted automatically.
-- Stashes with uploaded files must be restored in their original environment. Uploads expire after 24 hours; use **Attach again** or remove expired files before sending.
+- Holds up to 100 prompts on this device. Stashes are never deleted automatically.
+- Restore stashes with uploaded files in their original environment. Uploads expire after 24 hours; use **Attach again** if needed.
 
 ## Voice input
 
@@ -142,10 +139,10 @@ If a restart interrupts `/compact` and [**Continue threads after restarts**](./u
 
 Type `/` at the start of a message for commands, or `$` anywhere for skills from the selected environment and provider. Later in a message, `/` suggests skills and [`/secret`](./secrets.md#add-a-secret-to-a-message), so paths like `/tmp` stay as typed unless you pick a suggestion.
 
-Type `:skill-name` to use the same skill picker as a text expander on web, desktop, or mobile. Choosing a local skill inserts its instructions into your draft, without the YAML metadata. Edit or remove the text before sending; the skill file stays available for reuse. Unreadable or truncated files leave your draft unchanged. Remote-only skills still use `$` invocation.
+Type `:skill-name` to use the same skill picker as a text expander on web, desktop, or mobile. Choosing a local skill inserts its instructions into your draft, where you can edit them before sending. Remote-only skills still use `$`.
 
 - Skills also appear in the `/` menu unless you turn off **Settings → Chat → Show skills in slash menu**.
-- `/compact` reduces context usage when the provider supports it. Web and desktop also offer compaction from the context meter. To prepare a shorter context while the agent works, turn on **Background compaction** in **Settings → Labs** for the environment. Claude and Pi may use extra tokens to prepare a summary. Codex requires remote compaction v2 and picks up changes on the next turn. For automatic idle compaction on Claude, see [compact long conversations](./providers-claude.md#compact-long-conversations).
+- `/compact` reduces context usage when the provider supports it. Web and desktop also offer compaction from the context meter. To prepare a shorter context while the agent works, turn on **Background compaction** in **Settings → Labs** for the environment. Claude and Pi may use extra tokens. Codex requires remote compaction v2. For automatic idle compaction on Claude, see [compact long conversations](./providers-claude.md#compact-long-conversations).
 - `/clear` starts a fresh provider session in the same thread. Earlier messages and diffs stay visible above a **New session** divider.
 - `/fork` forks the thread from its latest finished turn and opens the fork, like **Fork thread** in the thread details or command palette.
 - Codex picks up [MCP server changes](./tools.md#mcp-servers) from **Settings → Tools** on your next message once background work finishes. If a change to skills, plugins, or MCP servers hasn’t taken effect, run **Restart agent session** from the command palette.
@@ -153,7 +150,7 @@ Type `:skill-name` to use the same skill picker as a text expander on web, deskt
 
 ## Goals
 
-With Codex, Claude, and OpenCode 2.2.5+, send `/goal <criteria>` (for example, `/goal all tests in packages/api pass`) so the agent keeps working across turns until the goal is met. The thread shows the goal and its progress while it works.
+With Codex, Claude, and OpenCode 2.2.5+, send `/goal <criteria>` (for example, `/goal all tests in packages/api pass`) so the agent keeps working across turns until the goal is met.
 
 - `/goal` shows the current goal; `/goal clear` removes it.
 - Codex and OpenCode support `/goal pause` and `/goal resume` (stopping pauses the goal).
@@ -166,19 +163,19 @@ On web and desktop, drag a file from an answer or the file tree, a thread, a sid
 
 You can also choose **Add to message** from the item’s menu. On mobile, touch and hold a link or side chat to open its menu.
 
-Attached context (files, terminal excerpts, diff and file review comments, preview annotations, pull requests, and threads) appears as inline chips at your cursor. Select a chip to inspect or open its source. Copy/paste and the [prompt stash](#prompt-stash) carry chips across drafts; a chip whose context is no longer available shows a dashed outline.
+Attached context appears as inline chips. Select a chip to inspect or open its source. Copy/paste and the [prompt stash](#prompt-stash) carry chips across drafts. A dashed outline means the context is no longer available.
 
 - **Pull requests (`#`)**: On web and desktop, type `#` to browse recent PRs in the current repository (linked PRs appear first), type digits to match by number, or type a word to search by text. You can also drag a PR from the thread's linked pull requests panel.
-- **Threads (`@`)**: Type `@` and part of a thread title to reference a thread on the same server or a linked machine. On web and desktop you can also drag threads from the sidebar, or paste a thread copied with **Copy thread**. The prompt carries only a reference; the agent reads the thread on demand. Dropping a thread from an unlinked environment attaches a transcript file instead.
+- **Threads (`@`)**: Type `@` and part of a thread title to reference a thread on the same server or a linked machine. On web and desktop you can also drag threads from the sidebar, or paste a thread copied with **Copy thread**. The agent reads the thread on demand. Dropping a thread from an unlinked environment attaches a transcript file instead.
 - **Machines (`@`)**: Type `@` and part of a machine's name so a prompt like "run the suite on @vps" works there once the machine is [linked](./remote-access.md#link-another-environment).
 - **Projects (`@`)**: Type `@` and part of a project name to insert its folder path, even outside the current workspace. The thread keeps its own workspace, and the agent's file access permissions still apply.
 - **Files (`@`)**: Type `@` and part of a path to reference a file or folder in the workspace.
 - **Models (`@`)**: Type `@` and part of a model or provider name (for example `@opus` or `@claude:opus`) to name a model in your prompt, such as for delegation, without changing the thread's model.
-- **Images vs. files**: Images keep a thumbnail shelf above the composer plus inline chips; files live only as inline chips (deleting the last chip removes the file).
+- **Files you attached**: Deleting a file's last chip removes the file.
 
 ## Attached files
 
-Select any file chip in a draft or sent message to preview it: syntax-highlighted code and JSON, rendered or raw Markdown, HTML, CSV, and TSV, audio playback, and ZIP folder browsing. Select **Load anyway** when a file exceeds the preview limit. On mobile, documents open in the file screen with **Copy contents**, **Save or share**, and **Open in file viewer**.
+Select a file chip to preview code, Markdown, HTML, tables, audio, or ZIP folders. Select **Load anyway** when a file exceeds the preview limit. On mobile, documents open in the file screen with **Copy contents**, **Save or share**, and **Open in file viewer**.
 
 When a preview asks for a file password, enter it and select **Unlock**. Supaterm uses the password on your device. Web and desktop can unlock supported PDF, ZIP, Office, and OpenDocument files. The mobile app can unlock ZIP attachments, and Android can unlock PDFs. Ebooks protected by DRM need a compatible reader.
 
@@ -187,14 +184,14 @@ When a preview asks for a file password, enter it and select **Unlock**. Supater
 Select an image or video attachment or link to preview it. Playback support depends on your browser or device.
 
 - **Web and desktop**: Right-click media to save it or copy its path or URL. To copy a still image, pause the video on the frame you want, right-click it, and choose **Copy video frame**. Some video hosts block frame copying.
-- **Desktop**: Right-click media or any file link and choose **Copy file** to paste the file itself into Finder, Explorer, or another app. Supaterm downloads a file from a remote environment first. On Linux with Wayland, return to Supaterm if you switched away during the download; the copy finishes then.
+- **Desktop**: Right-click media or any file link and choose **Copy file** to paste the file itself into Finder, Explorer, or another app. On Linux with Wayland, stay in Supaterm until a remote file finishes downloading.
 - **Mobile**: Long-press a thumbnail and choose **Save or share**. To copy a still image, pause the inline video and choose **Copy video frame** from the **…** menu below it, or use **File actions** in the file viewer. On iOS, exit the full-screen player first.
 
 File links point to the file on the environment's machine, so moving or deleting the original breaks the preview. Save a copy if you need to keep it.
 
 ## Files outside the workspace
 
-Following an agent's file link to a file outside the workspace opens it read-only. External HTML files cannot load neighboring scripts, styles, or images.
+A file link to a file outside the workspace opens it read-only. External HTML files cannot load neighboring scripts, styles, or images.
 
 ## HTML and PDF files in the file viewer
 
