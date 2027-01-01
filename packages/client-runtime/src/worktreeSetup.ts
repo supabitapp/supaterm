@@ -6,7 +6,9 @@ import {
 } from "@supaterm/contracts/orchestrationV2";
 import type { WorktreeSetupSnapshot, WorktreeSetupStage } from "@supaterm/contracts/worktreeSetup";
 import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import { formatDuration } from "@supaterm/shared/orchestrationTimingCopy";
 import * as DateTime from "effect/DateTime";
+import { mSource, msg, type M } from "gt-i18n";
 import { toServerClock } from "./clock.ts";
 
 type SetupRun = Pick<OrchestrationV2Run, "status" | "userMessageId" | "requestedAt">;
@@ -103,9 +105,88 @@ export function worktreeSetupAgentStarted(snapshot: WorktreeSetupSnapshot): bool
   return snapshot.stages.some((stage) => stage.id === "agent" && stage.status === "done");
 }
 
+export function worktreeSetupRowKey(
+  snapshot: WorktreeSetupSnapshot,
+  row: WorktreeSetupStage["id"] | "summary",
+): string {
+  return `worktree-setup:${snapshot.attemptId ?? snapshot.startedAt}:${row}`;
+}
+
+export function worktreeSetupStageNote(
+  stage: WorktreeSetupStage,
+  resolve: M = mSource,
+): string | null {
+  switch (stage.status) {
+    case "skipped":
+      return stage.detail ?? resolve(msg({ context: "worktree setup stage status" })`skipped`);
+    case "running":
+      return stage.id === "checkout" && stage.percent !== null ? `${stage.percent}%` : stage.detail;
+    case "warning":
+      return stage.detail;
+    case "pending":
+    case "done":
+    case "failed":
+      return null;
+  }
+}
+
+function stageStatusLabel(status: WorktreeSetupStage["status"], resolve: M): string | null {
+  switch (status) {
+    case "pending":
+      return resolve(msg({ context: "worktree setup stage status" })`pending`);
+    case "running":
+      return resolve(msg({ context: "worktree setup stage status" })`running`);
+    case "failed":
+      return resolve(msg({ context: "worktree setup stage status" })`failed`);
+    case "skipped":
+    case "warning":
+    case "done":
+      return null;
+  }
+}
+
+/** Only a finished time: a label that ticked would re-render its row every second. */
+function finishedDuration(
+  startedAt: string | null,
+  endedAt: string | null,
+  resolve: M,
+): string | null {
+  const elapsed = Date.parse(endedAt ?? "") - Date.parse(startedAt ?? "");
+  return Number.isFinite(elapsed) ? formatDuration(Math.max(0, elapsed), resolve) : null;
+}
+
+const joinLabel = (parts: ReadonlyArray<string | null>) =>
+  parts.filter((part) => part !== null).join(", ");
+
+export function worktreeSetupSummaryAccessibleLabel(
+  snapshot: WorktreeSetupSnapshot,
+  label: string,
+  resolve: M = mSource,
+): string {
+  return joinLabel([label, finishedDuration(snapshot.startedAt, snapshot.endedAt, resolve)]);
+}
+
+export function worktreeSetupStageAccessibleLabel(
+  {
+    stage,
+    label,
+    setupEndedAt,
+  }: { stage: WorktreeSetupStage; label: string; setupEndedAt: string | null },
+  resolve: M = mSource,
+): string {
+  return joinLabel([
+    label,
+    stageStatusLabel(stage.status, resolve),
+    worktreeSetupStageNote(stage, resolve),
+    stage.status === "pending" || stage.status === "skipped"
+      ? null
+      : finishedDuration(stage.startedAt, stage.endedAt ?? setupEndedAt, resolve),
+  ]);
+}
+
 export interface WorktreeSetupStageDetail {
   readonly facts: ReadonlyArray<{
-    readonly kind: "branch" | "base" | "path";
+    readonly kind: "project" | "branch" | "base" | "path";
     readonly value: string;
   }>;
   readonly command: string | null;
@@ -117,23 +198,28 @@ export interface WorktreeSetupStageDetail {
 export function worktreeSetupStageDetail(
   snapshot: WorktreeSetupSnapshot,
   stage: WorktreeSetupStage,
+  projectRoot: string | null = null,
 ): WorktreeSetupStageDetail | null {
-  const skipped = stage.status === "skipped";
-  // A skipped checkout reused a worktree, whose branch and path are still worth showing.
-  if (stage.status === "pending" || (skipped && stage.id !== "checkout")) return null;
+  if (stage.status === "pending") return null;
   // Like a tool call, a script that succeeded does not report its exit code.
   const succeeded = stage.id === "setup-script" && stage.status === "done";
-  const message = skipped || succeeded ? null : stage.detail;
+  const message = stage.status === "skipped" || succeeded ? null : stage.detail;
+  // A reused or restored worktree is not checked out, so its script is the first step to use it.
+  const worktreeStage = snapshot.stages.some(({ id }) => id === "checkout")
+    ? "checkout"
+    : "setup-script";
   const facts = (
-    stage.id === "fetch"
-      ? [{ kind: "base" as const, value: snapshot.baseRef }]
-      : stage.id === "checkout"
-        ? [
-            { kind: "branch" as const, value: snapshot.branch },
-            { kind: "base" as const, value: snapshot.baseRef },
-            { kind: "path" as const, value: snapshot.worktreePath },
-          ]
-        : []
+    stage.id === "check-project"
+      ? [{ kind: "project" as const, value: projectRoot }]
+      : stage.id === "fetch"
+        ? [{ kind: "base" as const, value: snapshot.baseRef }]
+        : stage.id === worktreeStage
+          ? [
+              { kind: "branch" as const, value: snapshot.branch },
+              { kind: "base" as const, value: snapshot.baseRef },
+              { kind: "path" as const, value: snapshot.worktreePath },
+            ]
+          : []
   ).flatMap(({ kind, value }) => (value === null ? [] : [{ kind, value }]));
   const command = stage.id === "setup-script" ? (snapshot.setupScript?.command ?? null) : null;
   const firstLine = stage.tail.findIndex((line) => line.trim() !== "");

@@ -3,16 +3,19 @@ import { Button } from "../../components/ui/Button";
 import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
 import {
   WORKTREE_SETUP_STAGE_ORDER,
-  type WorktreeSetupSnapshot,
   type WorktreeSetupStage,
 } from "@supaterm/contracts/worktreeSetup";
 import { worktreeSetupStageLabel } from "@supaterm/client-runtime/contract-labels";
 import {
   worktreeSetupIsSummary,
+  worktreeSetupRowKey,
   worktreeSetupSkip,
   worktreeSetupSlowAt,
+  worktreeSetupStageAccessibleLabel,
   worktreeSetupStageDetail,
+  worktreeSetupStageNote,
   worktreeSetupStageStartsOpen,
+  worktreeSetupSummaryAccessibleLabel,
   worktreeSetupSummaryStatus,
   type WorktreeSetupStageDetail,
 } from "@supaterm/client-runtime/worktree-setup";
@@ -39,6 +42,7 @@ import {
   WorkLogDisclosureSlot,
   WorkLogIconSlot,
   WorkLogLabel,
+  WorkLogPlainRow,
   WorkLogPressable,
   WorkLogRows,
 } from "./work-log-layout";
@@ -99,9 +103,6 @@ interface SetupViewProps extends SetupRowProps {
   readonly expandedRows: Readonly<Record<string, boolean>>;
   readonly onToggleRow: (rowId: string, expanded: boolean) => void;
 }
-
-const setupRowId = (snapshot: WorktreeSetupSnapshot, row: WorktreeSetupStage["id"] | "summary") =>
-  `worktree-setup:${snapshot.attemptId ?? snapshot.startedAt}:${row}`;
 
 export const WORKTREE_SETUP_EXIT_MS = 200;
 const EXIT_EASING = Easing.bezier(0.32, 0.72, 0, 1);
@@ -194,16 +195,18 @@ function WorktreeSetupHeaderCard(props: WorktreeSetupCardProps & SetupViewProps)
 
 function SetupStages({
   snapshot,
+  projectRoot,
   omitAgent = false,
   ...view
-}: SetupViewProps & { snapshot: WorktreeSetupSnapshot; omitAgent?: boolean }) {
+}: SetupViewProps &
+  Pick<WorktreeSetupCardProps, "snapshot" | "projectRoot"> & { omitAgent?: boolean }) {
   return (
     <WorkLogRows>
       {snapshot.stages
         .filter((stage) => !omitAgent || stage.id !== "agent")
         .map((stage) => {
-          const rowId = setupRowId(snapshot, stage.id);
-          const detail = worktreeSetupStageDetail(snapshot, stage);
+          const rowId = worktreeSetupRowKey(snapshot, stage.id);
+          const detail = worktreeSetupStageDetail(snapshot, stage, projectRoot);
           const expanded = view.expandedRows[rowId] ?? worktreeSetupStageStartsOpen(stage);
           return (
             <View key={stage.id}>
@@ -237,8 +240,9 @@ function SetupStages({
 
 function WorktreeSetupSummaryRow(props: WorktreeSetupCardProps & SetupViewProps) {
   const gt = useGT();
+  const m = useMessages();
   const { snapshot } = props;
-  const rowId = setupRowId(snapshot, "summary");
+  const rowId = worktreeSetupRowKey(snapshot, "summary");
   const expanded = props.expandedRows[rowId] ?? false;
   const running = snapshot.phase === "running";
   const status = running ? "running" : worktreeSetupSummaryStatus(snapshot);
@@ -255,7 +259,7 @@ function WorktreeSetupSummaryRow(props: WorktreeSetupCardProps & SetupViewProps)
     <WorkLogBlock>
       <SetupRow
         label={label}
-        accessibilityLabel={label}
+        accessibilityLabel={worktreeSetupSummaryAccessibleLabel(snapshot, label, m)}
         status={status}
         iconSubtleColor={props.iconSubtleColor}
         rowSizing={props.rowSizing}
@@ -378,18 +382,8 @@ function SetupRow({
   children?: ReactNode;
 }) {
   const tone = status === "failed" ? "danger" : status === "warning" ? "warning" : "default";
-  return (
-    <WorkLogPressable
-      rowSizing={rowSizing}
-      accessibilityRole={expanded === null ? undefined : "button"}
-      accessibilityLabel={accessibilityLabel}
-      accessibilityState={expanded === null ? undefined : { expanded }}
-      onPress={() => {
-        if (expanded === null) return;
-        void Haptics.selectionAsync();
-        onToggle?.();
-      }}
-    >
+  const content = (
+    <>
       <View
         className="min-w-0 flex-1 flex-row items-center gap-1.5"
         style={status === "pending" ? { opacity: 0.4 } : undefined}
@@ -428,6 +422,24 @@ function SetupRow({
       </View>
       {children}
       <WorkLogDisclosureSlot expanded={expanded} color={iconSubtleColor} />
+    </>
+  );
+  return expanded === null ? (
+    <WorkLogPlainRow rowSizing={rowSizing} accessibilityLabel={accessibilityLabel}>
+      {content}
+    </WorkLogPlainRow>
+  ) : (
+    <WorkLogPressable
+      rowSizing={rowSizing}
+      accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel}
+      accessibilityState={{ expanded }}
+      onPress={() => {
+        void Haptics.selectionAsync();
+        onToggle?.();
+      }}
+    >
+      {content}
     </WorkLogPressable>
   );
 }
@@ -452,19 +464,12 @@ function StageRow({
     stage.id === "setup-script"
       ? (scriptName ?? worktreeSetupStageLabel(stage.id, m))
       : worktreeSetupStageLabel(stage.id, m);
-  const note =
-    stage.status === "skipped"
-      ? (stage.detail ?? "skipped")
-      : stage.id === "checkout" && stage.status === "running" && stage.percent !== null
-        ? `${stage.percent}%`
-        : stage.status === "running" || stage.status === "warning"
-          ? stage.detail
-          : null;
+  const note = worktreeSetupStageNote(stage, m);
   return (
     <SetupRow
       {...row}
       label={label}
-      accessibilityLabel={`${label}, ${stage.status}`}
+      accessibilityLabel={worktreeSetupStageAccessibleLabel({ stage, label, setupEndedAt }, m)}
       status={stage.status}
     >
       {note ? (
@@ -498,6 +503,7 @@ function StageDetail({
 }) {
   const gt = useGT();
   const factLabels = {
+    project: gt`Project`,
     branch: gt`Branch`,
     base: gt({ context: "git base branch" })`Base`,
     path: gt`Path`,
@@ -506,13 +512,17 @@ function StageDetail({
   return (
     <View className="pb-1 pt-0.5">
       <WorkLogDetailScroll>
-        {command ? <CommandCodeText command={command} theme={themeAppearance} /> : null}
         {facts.map(({ kind, value }) => (
           <Text key={kind} selectable className={`${DETAIL_TEXT} text-foreground`}>
             <Text className={`${DETAIL_TEXT} text-foreground-muted`}>{factLabels[kind]}</Text>{" "}
             {value}
           </Text>
         ))}
+        {command ? (
+          <View className={facts.length > 0 ? "mt-1.5" : undefined}>
+            <CommandCodeText command={command} theme={themeAppearance} />
+          </View>
+        ) : null}
         {command !== null && status === "running" ? (
           // A fixed height keeps the rows below still while the script prints.
           <View accessibilityLabel={gt`Setup script output`} className="mt-1.5">

@@ -76,6 +76,7 @@ describe("mobile worktree setup handoff", () => {
 
     const card = {
       snapshot: done,
+      projectRoot: null,
       turnStarted: false,
       onSkipWorktree: null,
       onSkipScript: null,

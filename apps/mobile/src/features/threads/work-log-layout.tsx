@@ -111,6 +111,40 @@ export function WorkLogStaticRow({
   );
 }
 
+function WorkLogLine({
+  children,
+  rowSizing,
+}: {
+  children: ReactNode;
+  rowSizing: ReturnType<typeof deriveThreadWorkLogSizing> | undefined;
+}) {
+  return (
+    <View
+      className="flex-row items-center gap-1.5"
+      style={{ minHeight: rowSizing?.estimatedRowHeight ?? THREAD_WORK_ROW_MIN_HEIGHT }}
+    >
+      {children}
+    </View>
+  );
+}
+
+/** A `WorkLogPressable` row with nothing to press, still read out as one element. */
+export function WorkLogPlainRow({
+  children,
+  rowSizing,
+  accessibilityLabel,
+}: {
+  children: ReactNode;
+  rowSizing?: ReturnType<typeof deriveThreadWorkLogSizing>;
+  accessibilityLabel: string;
+}) {
+  return (
+    <View accessible accessibilityLabel={accessibilityLabel} className="px-0.5">
+      <WorkLogLine rowSizing={rowSizing}>{children}</WorkLogLine>
+    </View>
+  );
+}
+
 export function WorkLogPressable({
   children,
   rowSizing,
@@ -123,12 +157,7 @@ export function WorkLogPressable({
 }) {
   const pressable = (
     <Pressable {...props} hitSlop={4} className="rounded-md px-0.5 py-0 active:bg-subtle">
-      <View
-        className="flex-row items-center gap-1.5"
-        style={{ minHeight: rowSizing?.estimatedRowHeight ?? THREAD_WORK_ROW_MIN_HEIGHT }}
-      >
-        {children}
-      </View>
+      <WorkLogLine rowSizing={rowSizing}>{children}</WorkLogLine>
     </Pressable>
   );
   return trailing ? (
