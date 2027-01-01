@@ -68,7 +68,6 @@ private struct Summary: Equatable {
   let items: [Item]
   let ready: [Count]
   let running: [Count]
-  let headlines: [Headline]
   let starting: Bool
   let more: Bool
   let labels: [String: String]
@@ -77,11 +76,6 @@ private struct Summary: Equatable {
     let status: String
     let value: Int
     var id: String { status }
-  }
-
-  struct Headline: Equatable {
-    let name: String
-    let value: Int
   }
 
   private struct Source {
@@ -152,15 +146,10 @@ private struct Summary: Equatable {
       Count(status: "working", value: working - stale),
       Count(status: "stale", value: stale),
     ].filter { $0.value > 0 }
-    headlines = [
-      Headline(name: "attention", value: waiting + failed),
-      Headline(name: "ready", value: completed),
-      Headline(name: "active", value: working),
-    ].filter { $0.value > 0 }
   }
 
-  private func badges(_ counts: ArraySlice<Count>) -> some View {
-    HStack(spacing: 5) {
+  private func badges(_ counts: ArraySlice<Count>, spacing: CGFloat) -> some View {
+    HStack(spacing: spacing) {
       ForEach(counts) { count in
         let style = StatusStyle(status: count.status)
         let number = String(count.value) + (more ? "+" : "")
@@ -176,19 +165,23 @@ private struct Summary: Equatable {
     }
   }
 
-  var compact: some View { indicators((ready.isEmpty ? running : ready).prefix(2)) }
-  var expanded: some View { indicators((ready + running)[...]) }
+  var compact: some View { indicators((ready.isEmpty ? running : ready).prefix(2), size: 12, spacing: 5) }
 
-  @ViewBuilder private func indicators(_ values: ArraySlice<Count>) -> some View {
+  @ViewBuilder var counts: some View {
+    if !ready.isEmpty || !running.isEmpty { indicators((ready + running)[...], size: 13, spacing: 6) }
+  }
+
+  @ViewBuilder private func indicators(_ values: ArraySlice<Count>, size: CGFloat, spacing: CGFloat) -> some View {
     if values.isEmpty {
       Image(systemName: starting ? "cloud" : "icloud.slash").foregroundStyle(Color.secondary).accessibilityLabel(status)
     } else {
       ViewThatFits(in: .horizontal) {
-        badges(values).fixedSize()
-        if values.count > 2 { badges(values.prefix(2)).fixedSize() }
-        badges(values.prefix(1)).minimumScaleFactor(0.7)
+        badges(values, spacing: spacing).fixedSize()
+        if values.count > 3 { badges(values.prefix(3), spacing: spacing).fixedSize() }
+        if values.count > 2 { badges(values.prefix(2), spacing: spacing).fixedSize() }
+        badges(values.prefix(1), spacing: spacing).minimumScaleFactor(0.7)
       }
-      .font(.system(size: 12, weight: .semibold))
+      .font(.system(size: size, weight: .semibold))
       .lineLimit(1).privacySensitive()
     }
   }
@@ -197,16 +190,6 @@ private struct Summary: Equatable {
     if starting { return labels["starting"] ?? "Connecting" }
     return items.first?.label ?? labels["stale"] ?? "Agent status out of date"
   }
-
-  private func text(_ headline: Headline) -> String {
-    if !more, let exact = labels[headline.name + String(headline.value)] { return exact }
-    let value = String(headline.value) + (more ? "+" : "")
-    let fallbacks = ["attention": "waiting", "ready": "short_completed", "active": "working"]
-    let label = fallbacks[headline.name].flatMap { labels[$0] } ?? ""
-    return "\(value) \(label)"
-  }
-
-  var title: String { headlines.first.map(text) ?? status }
 
   private static let logo = UIImage(named: "ActivityMark")?.preparingThumbnail(of: CGSize(width: 48, height: 48))
 
@@ -245,16 +228,21 @@ private struct Summary: Equatable {
     }.padding(.vertical, -3).privacySensitive()
   }
 
-  var header: some View {
+  var brand: some View {
     HStack(spacing: 8) {
       mark
-      Text(title)
-      if headlines.count > 1 {
-        Spacer(minLength: 12)
-        Text(text(headlines[1])).foregroundStyle(Color.secondary)
+      // The mark already reads as "Supaterm" in VoiceOver.
+      Text("Supaterm").font(.system(size: 13, weight: .semibold)).accessibilityHidden(true)
+    }.fixedSize()
+  }
+
+  func content(_ limit: Int) -> some View {
+    VStack(alignment: .leading, spacing: 0) {
+      if ready.isEmpty && running.isEmpty {
+        Text(status).font(.system(size: 13)).foregroundStyle(Color.secondary)
       }
-    }.font(.system(size: 13, weight: .semibold)).monospacedDigit()
-      .lineLimit(1).minimumScaleFactor(0.75).privacySensitive()
+      rows(limit)
+    }
   }
 }
 
@@ -263,19 +251,22 @@ private struct ActivityBanner: View {
   @Environment(\.isLuminanceReduced) private var dimmed
   let summary: Summary
 
+  private func header(_ leading: some View) -> some View {
+    HStack(spacing: 0) {
+      leading
+      Spacer(minLength: 12)
+      summary.counts.layoutPriority(1)
+    }
+  }
+
   var body: some View {
     let small = family == .small
     VStack(alignment: .leading, spacing: small ? 6 : 10) {
-      if small {
-        HStack {
-          summary.mark
-          Text(summary.title)
-            .font(.caption.bold()).lineLimit(1).minimumScaleFactor(0.7)
-        }.privacySensitive()
-      } else {
-        summary.header
+      ViewThatFits(in: .horizontal) {
+        header(summary.brand)
+        header(summary.mark)
       }
-      summary.rows(small ? 1 : 5)
+      summary.content(small ? 1 : 5)
     }.frame(maxWidth: .infinity, alignment: .leading)
       .padding(small ? 10 : 14)
       // Live Activities have no Transaction; keying only while dimmed keeps the system animation when bright.
@@ -297,17 +288,13 @@ private struct ActivityWidget: Widget {
       let summary = Summary(context)
       return DynamicIsland {
         DynamicIslandExpandedRegion(.leading) {
-          summary.mark.padding(4)
+          summary.brand.padding(.horizontal, 8).padding(.vertical, 4)
         }
         DynamicIslandExpandedRegion(.trailing) {
-          if summary.headlines.isEmpty {
-            Text(summary.status).font(.caption).foregroundStyle(Color.secondary).padding(4)
-          } else {
-            summary.expanded.padding(4)
-          }
+          summary.counts.padding(.horizontal, 8).padding(.vertical, 4)
         }
         DynamicIslandExpandedRegion(.bottom) {
-          summary.rows(3).padding(.horizontal, 8).frame(maxWidth: .infinity, alignment: .leading)
+          summary.content(3).padding(.horizontal, 8).frame(maxWidth: .infinity, alignment: .leading)
         }
       } compactLeading: {
         summary.mark
