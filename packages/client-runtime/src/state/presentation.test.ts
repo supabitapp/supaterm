@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "@effect/vitest";
+import { afterEach, describe, expect, it, vi } from "@effect/vitest";
 import { EnvironmentId, ThreadId } from "@supaterm/contracts/baseSchemas";
 import type { ServerConfig } from "@supaterm/contracts/server";
 import * as Option from "effect/Option";

@@ -9,6 +9,7 @@ import * as EnvironmentRegistry from "../connection/registry.ts";
 import type { ConnectionCatalogEntry } from "../connection/catalog.ts";
 import { AVAILABLE_CONNECTION_STATE } from "../connection/model.ts";
 import * as EnvironmentSupervisor from "../connection/supervisor.ts";
+import { groupUpdates } from "./groupedUpdates.ts";
 import {
   createAtomCommandScheduler,
   createRuntimeCommand,

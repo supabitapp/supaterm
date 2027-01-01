@@ -394,10 +394,9 @@ export const makeEnvironmentShellState = Effect.fn("EnvironmentShellState.make")
   // those fibers first and this flush sees a stable latestLive.
   yield* Effect.addFinalizer(() => flushLiveShellSnapshot);
 
-  yield* runCachePersistence(persistence, persist, "10 seconds", {
-    after: SAVE_AFTER_LAUNCH,
-    orOnce: ConnectionWakeups.awaitAppClosed(Option.getOrUndefined(wakeups)?.appState),
-  }).pipe(Effect.forkScoped);
+  yield* runCachePersistence(persistence, persist, "10 seconds", SAVE_AFTER_LAUNCH).pipe(
+    Effect.forkScoped,
+  );
 
   // Every supervisor stage lands in one of these, and each publish wakes every reader of the
   // shell, so a stage that changes nothing here publishes nothing.
@@ -671,7 +670,8 @@ export const makeEnvironmentShellState = Effect.fn("EnvironmentShellState.make")
           fromHttp && disconnected ? "cached" : waiting || fromHttp ? "synchronizing" : "live",
         error: Option.none(),
         generation,
-        ...(authoritative ? { resumedFromCache: false, removedAt: EMPTY_REMOVALS } : {}),
+        resumedFromCache: !authoritative && next.resumedFromCache === true,
+        removedAt: authoritative ? EMPTY_REMOVALS : next.removedAt,
         ...(commandHistory === undefined ? {} : { commandHistory }),
       };
     }
@@ -929,7 +929,7 @@ export const makeEnvironmentShellState = Effect.fn("EnvironmentShellState.make")
         if (
           supervisor.openingSession !== undefined &&
           Option.isSome((yield* SubscriptionRef.get(state)).snapshot) &&
-          canResumeFrom(yield* Ref.get(origin), identity, yield* Clock.currentTimeMillis)
+          originMayResume(yield* Ref.get(origin), omissions, yield* Clock.currentTimeMillis)
         ) {
           return [null, { prepared, fiber: null }] as const;
         }
@@ -942,14 +942,22 @@ export const makeEnvironmentShellState = Effect.fn("EnvironmentShellState.make")
             ? held.snapshot.value
             : undefined;
         const session = yield* Ref.make(claim);
+        const responseStarted = yield* Deferred.make<void>();
         const fiber = yield* loadOverHttp(
           prepared,
           omissions,
           resumable,
           null,
           Ref.get(session),
+          Deferred.succeed(responseStarted, undefined).pipe(Effect.asVoid),
         ).pipe(Effect.forkIn(stateScope));
-        const next: EarlyShellLoad = { prepared, omissions, fiber, session };
+        const next: ActiveEarlyShellLoad = {
+          prepared,
+          omissions,
+          fiber,
+          responseStarted,
+          session,
+        };
         return [next, next] as const;
       }),
     ).pipe(
@@ -971,7 +979,7 @@ export const makeEnvironmentShellState = Effect.fn("EnvironmentShellState.make")
     const answered = early.fiber.pollUnsafe();
     if (answered !== undefined) return answered;
     if (!heldRowsResume && sameOmissions(early.omissions, omissions)) {
-      const grace = session.socketOpened.pipe(
+      const grace = session.opened.pipe(
         Effect.matchEffect({
           onSuccess: () =>
             Deferred.await(early.responseStarted).pipe(
@@ -1135,7 +1143,9 @@ export const makeEnvironmentShellState = Effect.fn("EnvironmentShellState.make")
         });
         const early = yield* useEarlyLoad(currentPrepared, session);
         const earlyExit =
-          early === null ? null : yield* awaitEarlyLoad(early, yield* heldRowsResume, config);
+          early === null
+            ? null
+            : yield* awaitEarlyLoad(early, yield* heldRowsResume, config, session);
         if (verification !== undefined) {
           const settled = yield* pollOpeningVerification(verification);
           if (Option.isSome(settled)) {

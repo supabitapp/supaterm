@@ -24,8 +24,7 @@ import * as ThreadCommandQueue from "../src/state/threadCommandQueue.ts";
 import { recordRpcStream } from "../testkit/story/Runner.ts";
 import * as Story from "../testkit/story/Story.ts";
 
-const { Rpc, Shell } = Story;
-const { Activity } = Rpc;
+const { Connection, Shell } = Story;
 const {
   CACHED_SEQUENCE,
   CURRENT_ORIGIN,
@@ -285,7 +284,7 @@ describe("Spec: Environment Shell Synchronization", () => {
       Shell.expectLive(box, { sequence: 1 }),
       Story.advance("1 second"),
       Shell.expectSaves(box, []),
-      Activity.setAppState("background"),
+      Story.do("close the app", (state) => state.platform.appState.set("background")),
       Story.settle(),
       Shell.expectSaves(box, [[1, v2Project.title]]),
     );
@@ -611,7 +610,6 @@ describe("Spec: Environment Shell Synchronization", () => {
 
       return Story.make({
         name: "shell-cold-relay-overlaps-ws-open",
-        initialCloudAccount: { accountId: "account-1" },
         hosts: [relay, streamingRelay],
       })(
         Shell.setClock(NOW),
@@ -717,17 +715,22 @@ describe("Spec: Environment Shell Synchronization", () => {
         hosts: [remote],
       })(
         Shell.setClock(NOW),
-        Shell.open(remote, { transport: "relay", http: { kind: "custom", gate: true } }),
+        Connection.setEndpoint(remote, { socketOpenDelay: "120 millis" }),
+        Shell.open(remote, {
+          transport: "relay",
+          holdConfig: true,
+          http: { kind: "custom", gate: true },
+        }),
         Shell.awaitHttpStarted(remote),
         Story.advance("120 millis"),
         Story.do("HTTP is still alive at socket open before the 30ms grace elapses", (state) => {
-          expect(state.host(relay).endpointBehavior().abortedHttpCount).toBe(0);
+          expect(state.host(remote).endpointBehavior().abortedHttpCount).toBe(0);
         }),
         Story.advance("30 millis"),
         Shell.acceptSub(remote, {
           exact: { ...FAMILY_FLAGS, ...SHELL_WIRE_FLAGS, requestCompletionMarker: true },
         }),
-        Shell.releaseConfig(relay, { awaitPhase: "connected" }),
+        Shell.releaseConfig(remote, { awaitPhase: "connected" }),
         Shell.push(remote, Shell.snapshot(HTTP_SEQUENCE + 1), Shell.synced()),
         Shell.expectLive(remote, { sequence: HTTP_SEQUENCE + 1 }),
         Shell.releaseHttp(remote),

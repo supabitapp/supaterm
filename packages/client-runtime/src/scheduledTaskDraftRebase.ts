@@ -133,7 +133,12 @@ export function rebaseScheduledTaskSchedule<
       ? filtersChanged
       : !sameValue(base[key], remote[key]);
   if (draft[mode] === remote[mode] && (base[mode] === draft[mode] || draft[mode] === "webhook")) {
-    return rebaseFields(groups, { base: { ...base, [mode]: remote[mode] }, draft }, remote);
+    return rebaseFields(
+      groups,
+      { ...session, base: { ...base, [mode]: remote[mode] } },
+      remote,
+      movedElsewhere,
+    );
   }
   // Fields of different schedule types do not combine, so a type change moves the schedule whole.
   const keys = [mode, ...groups.flat()];

@@ -554,6 +554,8 @@ describe("repositorySectionSummary", () => {
       branch: "feature/summary",
       isRepository: true,
       changedFiles: 1,
+      insertions: 3,
+      deletions: 1,
       pullRequest: null,
     });
     expect(
@@ -571,6 +573,8 @@ describe("repositorySectionSummary", () => {
       branch: "feature/summary",
       isRepository: true,
       changedFiles: 7,
+      insertions: 12,
+      deletions: 4,
       pullRequest: null,
     });
   });

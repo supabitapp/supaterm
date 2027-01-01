@@ -10,6 +10,7 @@ import {
 import type { RepositoryIdentity } from "@supaterm/contracts/environment";
 import {
   PullRequestOperationError,
+  type PullRequestReferenceSigil,
   PullRequestUnavailableError,
 } from "@supaterm/contracts/pullRequest";
 import type { ServerSettings } from "@supaterm/contracts/settings";

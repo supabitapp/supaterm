@@ -840,6 +840,8 @@ export interface RepositorySectionSummary {
   readonly branch: string | null;
   readonly isRepository: boolean;
   readonly changedFiles: number;
+  readonly insertions: number;
+  readonly deletions: number;
   /** The branch's pull request, from the last remote read anyone made of this folder. */
   readonly pullRequest: NonNullable<VcsStatusResult["pr"]> | null;
 }
@@ -852,6 +854,8 @@ export function repositorySectionSummary(
     branch: status.refName,
     isRepository: status.isRepo,
     changedFiles: status.workingTree.fileCount ?? status.workingTree.files.length,
+    insertions: status.workingTree.insertions,
+    deletions: status.workingTree.deletions,
     pullRequest: status.pr,
   };
 }

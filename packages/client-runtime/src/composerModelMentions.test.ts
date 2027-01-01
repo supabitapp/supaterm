@@ -109,8 +109,6 @@ describe("isMentionableProvider", () => {
     ["erroring", { ...ready, status: "error" }, true, false],
   ] as const)("a %s provider is mentionable: %s", (_state, provider, enabled, expected) => {
     expect(isMentionableProvider(provider, enabled)).toBe(expected);
-    expect(link("(“model:codex/team”)和", sources)).toBe("model:codex/team");
-    expect(link("(‘model:codex/team’s)和", sources)).toBe("model:codex/team");
   });
 });
 

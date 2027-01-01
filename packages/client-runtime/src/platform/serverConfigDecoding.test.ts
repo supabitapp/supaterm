@@ -1,4 +1,5 @@
 import { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import { ORCHESTRATION_PROTOCOL_VERSION } from "@supaterm/contracts/environment";
 import { expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
@@ -83,6 +84,7 @@ it.effect("reads stored providers as the server config contract does", () =>
           label: "Host",
           platform: { os: "linux", arch: "x64" },
           serverVersion: "1.0.0",
+          orchestrationProtocolVersion: ORCHESTRATION_PROTOCOL_VERSION,
           capabilities: { repositoryIdentity: true },
         },
         auth: {

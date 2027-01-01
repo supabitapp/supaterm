@@ -326,8 +326,8 @@ export function stepSteadyShells(
 
   for (const input of inputs) {
     const current = previous.shells.get(input.environmentId);
-    // Only the probe's answer confirms a socket, or a new one that finished synchronizing. Server data does not: a socket the supervisor
-    // gave up on can still deliver some while it closes. A replacement's shell synchronizes.
+    // Only the probe's answer confirms a socket, or a new one that finished synchronizing. Server
+    // data does not: a socket the supervisor gave up on can still deliver some while it closes.
     const unconfirmed =
       current !== undefined &&
       input.status === "live" &&

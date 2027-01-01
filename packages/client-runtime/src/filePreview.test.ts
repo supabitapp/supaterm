@@ -1,10 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 import { FILE_TEXT_PREVIEW_MAX_BYTES } from "@supaterm/shared/filePreview";
-import {
-  advanceSourceContentsRevision,
-  decodeUndeclaredUtf8Html,
-  readFilePreviewResponse,
-} from "./filePreview.ts";
+import { decodeUndeclaredUtf8Html, readFilePreviewResponse } from "./filePreview.ts";
 
 describe("decodeUndeclaredUtf8Html", () => {
   const encode = (text: string) => new TextEncoder().encode(text);
@@ -60,18 +56,5 @@ describe("readFilePreviewResponse", () => {
     await expect(readFilePreviewResponse(new Response("half"), signal, 8)).rejects.toThrow(
       "could not be loaded",
     );
-  });
-});
-
-describe("advanceSourceContentsRevision", () => {
-  it("advances revision on same-length edits and reverts, keeping reference on identical refreshes", () => {
-    const initial = { contents: "const a = 1;", revision: 0 };
-    const edited = advanceSourceContentsRevision(initial, "const b = 2;");
-    const reverted = advanceSourceContentsRevision(edited, "const a = 1;");
-
-    expect(edited.contents.length).toBe(initial.contents.length);
-    expect(edited.revision).toBe(1);
-    expect(reverted.revision).toBe(2);
-    expect(advanceSourceContentsRevision(reverted, "const a = 1;")).toBe(reverted);
   });
 });

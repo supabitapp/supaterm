@@ -1,4 +1,4 @@
-import type { PullRequestListFilters } from "@supaterm/contracts/pullRequest";
+import type { PullRequestListEntry, PullRequestListFilters } from "@supaterm/contracts/pullRequest";
 import { splitsSurrogatePair } from "@supaterm/shared/assistantCitations";
 
 const REVIEW_VALUES: Record<string, PullRequestListFilters["review"]> = {
@@ -65,6 +65,14 @@ function boundedNames(names: ReadonlyArray<string>): string[] {
     }),
     labelKey,
   ).slice(0, MAX_QUALIFIER_VALUES);
+}
+
+/** An entry without a review decision has no reviews, so it matches only that filter. */
+export function matchesPullRequestReviewFilter(
+  entry: Pick<PullRequestListEntry, "reviewDecision">,
+  review: PullRequestListFilters["review"],
+): boolean {
+  return review === undefined || (entry.reviewDecision ?? "none") === review;
 }
 
 export function parsePullRequestQuery(raw: string): {

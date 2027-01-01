@@ -62,7 +62,7 @@ import {
 } from "../rpc/client.ts";
 import type { RpcSession } from "../rpc/session.ts";
 import { deriveThreadQueueWorkflowState } from "../state/threadWorkflows.ts";
-import { translatableMessage } from "../errors/translatable.ts";
+import { translatableMessage, withI18nMessage } from "../errors/translatable.ts";
 import { msg } from "gt-i18n";
 import { EnvironmentThreads } from "../state/environmentThreads.ts";
 import { findRevertCheckpoint } from "../state/threadCheckpoints.ts";
@@ -681,36 +681,38 @@ export const unarchiveThread = Effect.fn("EnvironmentCommands.unarchiveThread")(
 const isOrchestrationDispatchCommandError = Schema.is(OrchestrationDispatchCommandError);
 const isOrchestrationV2DispatchCommandError = Schema.is(OrchestrationV2DispatchCommandError);
 
-const SETTLE_BLOCKER_MESSAGES: ReadonlyArray<readonly [string, string]> = [
+const MARK_DONE_BLOCKER_MESSAGES: ReadonlyArray<readonly [string, string]> = [
   [
-    "is waiting on an approval or question. Answer it before settling.",
-    msg("This thread is waiting on an approval or question. Answer it before settling."),
+    "is waiting on an approval or question. Answer it before marking it as Done.",
+    msg("This thread is waiting on an approval or question. Answer it before marking it as Done."),
   ],
   [
-    "is still running. Stop it before settling.",
-    msg("This thread is still running. Stop it before settling."),
+    "is still running. Stop it before marking it as Done.",
+    msg("This thread is still running. Stop it before marking it as Done."),
   ],
   [
-    "has a queued message. Send it or remove it from the queue before settling.",
-    msg("This thread has a queued message. Send it or remove it from the queue before settling."),
-  ],
-  [
-    "is still running background agents or commands, and settling would end them.",
+    "has a queued message. Send it or remove it from the queue before marking it as Done.",
     msg(
-      "This thread is still running background agents or commands, and settling would end them. Wait for them to finish, open the thread to stop them, or snooze it instead.",
+      "This thread has a queued message. Send it or remove it from the queue before marking it as Done.",
+    ),
+  ],
+  [
+    "is still running background agents or commands, and marking it as Done would end them.",
+    msg(
+      "This thread is still running background agents or commands, and marking it as Done would end them. Wait for them to finish, or press Stop, then mark it as Done.",
     ),
   ],
 ];
 
-/** Localizes refused `thread.settle` errors, including older servers that prefix the thread id. */
-function localizeSettleThreadError<E>(error: E): E {
+/** Localizes refused `thread.mark-done` errors, including older servers that prefix the thread id. */
+function localizeMarkDoneError<E>(error: E): E {
   if (
     !isOrchestrationV2DispatchCommandError(error) &&
     !isOrchestrationDispatchCommandError(error)
   ) {
     return error;
   }
-  for (const [needle, localized] of SETTLE_BLOCKER_MESSAGES) {
+  for (const [needle, localized] of MARK_DONE_BLOCKER_MESSAGES) {
     if (error.message.includes(needle)) {
       return withI18nMessage(error, localized);
     }
@@ -721,7 +723,9 @@ function localizeSettleThreadError<E>(error: E): E {
 export const markThreadDone = Effect.fn("EnvironmentCommands.markThreadDone")(function* (
   input: MarkThreadDoneInput,
 ) {
-  return yield* simpleThreadCommand("thread.mark-done", input);
+  return yield* simpleThreadCommand("thread.mark-done", input).pipe(
+    Effect.mapError(localizeMarkDoneError),
+  );
 });
 
 export const pinThread = Effect.fn("EnvironmentCommands.pinThread")(function* (

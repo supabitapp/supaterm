@@ -99,7 +99,8 @@ function structReader(
         // A key with an encoding can have a decoding default, which only the codec fills in.
         optional:
           retired !== undefined ||
-          (type.context?.isOptional === true && type.encoding === undefined),
+          (type.context?.isOptional === true &&
+            (type.encoding === undefined || optionalLeaves.has(type))),
         read: fieldReaders?.[String(name)] ?? readerFor(retired ?? type),
       };
     });

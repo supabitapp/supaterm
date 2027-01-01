@@ -29,7 +29,6 @@ import * as SubscriptionRef from "effect/SubscriptionRef";
 import type { ConnectionTarget } from "../connection/model.ts";
 import * as EnvironmentRegistry from "../connection/registry.ts";
 import * as EnvironmentSupervisor from "../connection/supervisor.ts";
-import * as ConnectionWakeups from "../connection/wakeups.ts";
 import { safeErrorLogAttributes } from "../errors/safeLog.ts";
 import * as Persistence from "../platform/persistence.ts";
 import { hasStoredServerConfigDigest } from "../platform/serverConfigDigest.ts";
@@ -155,7 +154,6 @@ export const makeEnvironmentServerConfigState = Effect.fn("EnvironmentServerConf
   ) {
     const supervisor = yield* EnvironmentSupervisor.EnvironmentSupervisor;
     const cache = yield* Persistence.EnvironmentCacheStore;
-    const wakeups = yield* Effect.serviceOption(ConnectionWakeups.ConnectionWakeups);
     const environmentId = supervisor.target.environmentId;
     const cachedConfig = yield* cache.loadServerConfig(environmentId).pipe(
       Effect.catch((error) =>
@@ -249,10 +247,9 @@ export const makeEnvironmentServerConfigState = Effect.fn("EnvironmentServerConf
       ),
     );
 
-    yield* runCachePersistence(persistence, persistPending, "10 seconds", {
-      after: SAVE_AFTER_LAUNCH,
-      orOnce: ConnectionWakeups.awaitAppClosed(Option.getOrUndefined(wakeups)?.appState),
-    }).pipe(Effect.forkScoped);
+    yield* runCachePersistence(persistence, persistPending, "10 seconds", SAVE_AFTER_LAUNCH).pipe(
+      Effect.forkScoped,
+    );
 
     type Update = (
       current: Option.Option<ServerConfigProjection>,

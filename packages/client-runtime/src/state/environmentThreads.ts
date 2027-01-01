@@ -2189,7 +2189,7 @@ const make = Effect.gen(function* () {
       yield* Deferred.await(active.closed);
       return false;
     }
-    const settled = yield* SubscriptionRef.changes(reader.value).pipe(
+    const settled = yield* SubscriptionRef.changes(reader.value.state).pipe(
       Stream.filter(
         (state) =>
           state.status === "deleted" ||
@@ -2214,12 +2214,16 @@ const make = Effect.gen(function* () {
               Effect.map(
                 Option.match({
                   onNone: () => Stream.empty,
-                  onSome: SubscriptionRef.changes,
+                  onSome: ({ state }) => SubscriptionRef.changes(state),
                 }),
               ),
             ),
           )
-        : Stream.unwrap(Effect.map(RcMap.get(states, threadKey(ref)), SubscriptionRef.changes)),
+        : Stream.unwrap(
+            Effect.map(RcMap.get(states, threadKey(ref)), ({ state }) =>
+              SubscriptionRef.changes(state),
+            ),
+          ),
     loadEarlier: Effect.fn("EnvironmentThreads.loadEarlier")(function* (ref, options) {
       if (Option.isNone(historyController)) return { _tag: "noop" } as const;
       // A thread kept in memory shows before its sync registers the history loader. Wait without

@@ -18,9 +18,7 @@ export const runCachePersistence = Effect.fn("runCachePersistence")(function* <A
   queue: Queue.Queue<A>,
   persist: (value: A) => Effect.Effect<void, E, R>,
   interval: Duration.Input = "10 seconds",
-  first: { readonly after: Duration.Input; readonly orOnce?: Effect.Effect<void> } = {
-    after: "500 millis",
-  },
+  firstSaveAfter: Duration.Input = "500 millis",
 ) {
   // The OS may end a backgrounded app before a throttled write runs, so going to
   // the background cuts the current wait short.
@@ -37,7 +35,8 @@ export const runCachePersistence = Effect.fn("runCachePersistence")(function* <A
     Queue.take(backgrounded).pipe(Effect.timeoutOrElse({ duration, orElse: () => Effect.void }));
 
   let next = yield* Queue.take(queue);
-  yield* wait("500 millis");
+  const { appState } = Option.getOrElse(wakeups, () => ({ appState: undefined }));
+  yield* Effect.raceFirst(wait(firstSaveAfter), ConnectionWakeups.awaitAppClosed(appState));
   next = Option.getOrElse(yield* Queue.poll(queue), () => next);
   while (true) {
     yield* persist(next);

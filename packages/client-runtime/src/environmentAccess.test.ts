@@ -278,8 +278,7 @@ describe("connectedPairingEndpoints", () => {
           { kind: "lan", httpBaseUrl: "http://172.28.112.5:3774" },
           { kind: "tailnet", httpBaseUrl: "http://100.64.0.10:3774/" },
         ],
-        prepared: { target: wsl.target, httpBaseUrl: "http://172.28.112.5:3774/" },
-        connectHttpBaseUrl: undefined,
+        prepared: { httpBaseUrl: "http://172.28.112.5:3774/" },
         hostOnlyHttpBaseUrl: "http://172.28.112.5:3774/",
       }),
     ).toEqual(["http://100.64.0.10:3774/pair#token=CODE"]);

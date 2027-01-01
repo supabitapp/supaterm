@@ -244,6 +244,7 @@ const makeBoxContext = Effect.fn("VcsStory.makeBoxContext")(function* () {
     restartCalls: 0,
     restartInterruptions: 0,
     refsDigest: undefined as string | undefined,
+    listRefsFailure: null as string | null,
     refreshFails: false,
     refreshInputs: [] as Array<RefreshStatusInput>,
     cachedRefsPulls: new Map<

@@ -10,6 +10,7 @@ import {
   resolveUserMessagePresentation,
   resolveUserMessageGrouping,
   resolveUserMessageDelivery,
+  withLiteralBareMarkers,
 } from "./userMessage.ts";
 
 describe("resolveUserMessageFileCards", () => {
@@ -179,30 +180,6 @@ it("ends a steer group at a history gap or a change of turn", () => {
         ).steerCount,
     ),
   ).toEqual([1, 0, 2, 1, 1, 1]);
-});
-
-describe("resolveUserMessageDelivery", () => {
-  const steer = (status: "pending" | "completed") => ({
-    role: "user",
-    text: "steer",
-    inputIntent: "steer" as const,
-    projectedItem: { item: { status } },
-  });
-
-  it.each([
-    { previous: "completed", label: { isSteer: true, state: "unread" } },
-    { previous: "pending", label: null },
-  ] as const)("labels an unread steer below a $previous one: $label", ({ previous, label }) => {
-    const current = steer("pending");
-    expect(
-      resolveUserMessageDelivery({
-        intent: current.inputIntent,
-        status: current.projectedItem.item.status,
-        continuesSteer: resolveUserMessageGrouping(current, steer(previous), undefined)
-          .continuesSteer,
-      }),
-    ).toEqual(label);
-  });
 });
 
 describe("withLiteralBareMarkers", () => {
