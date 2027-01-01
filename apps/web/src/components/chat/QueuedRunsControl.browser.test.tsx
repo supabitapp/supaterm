@@ -258,6 +258,14 @@ describe("QueuedRunsControl send", () => {
   });
 });
 
+const text = (row: Element) => row.querySelector("p")?.textContent;
+const discard = (container: HTMLElement, id: string) =>
+  pressTwice(
+    [...container.querySelectorAll("li")]
+      .find((row) => text(row) === id)!
+      .querySelector<HTMLElement>("[aria-label='Remove queued message']")!,
+  );
+
 describe("QueuedRunsControl discard", () => {
   const queue = (...ids: string[]) => ({
     activeRun: { id: "run:active" },
@@ -268,18 +276,11 @@ describe("QueuedRunsControl discard", () => {
       attachments: [],
     })),
   });
-  const text = (row: Element) => row.querySelector("p")?.textContent;
   const rows = (container: HTMLElement) =>
     [...container.querySelectorAll<HTMLLIElement>("li")].map((row) => [
       text(row),
       row.hasAttribute("data-ending-style") && row.inert ? "exiting" : "shown",
     ]);
-  const discard = (container: HTMLElement, id: string) =>
-    pressTwice(
-      [...container.querySelectorAll("li")]
-        .find((row) => text(row) === id)!
-        .querySelector<HTMLElement>("[aria-label='Remove queued message']")!,
-    );
   const holdExits = (id: string) => {
     const exits: Array<PromiseWithResolvers<void>> = [];
     const spy = vi.spyOn(Element.prototype, "getAnimations").mockImplementation(function (
@@ -644,7 +645,7 @@ it("keeps a blocked skill confirmation available and blocks edits during the sen
     .mockReturnValueOnce(retry.promise);
   const ref = createRef<QueuedRunsControlHandle>();
   const onEditQueuedRun = vi.fn();
-  await using _screen = await renderUi(
+  await using screen = await renderUi(
     <ToastProvider>
       <QueuedRunsControl {...baseProps} ref={ref} onEditQueuedRun={onEditQueuedRun} />
     </ToastProvider>,
@@ -653,7 +654,8 @@ it("keeps a blocked skill confirmation available and blocks edits during the sen
     ref.current?.steerNext(false);
   });
   const confirm = page.getByRole("button", { name: "Stop turn and send" });
-  await page.getByRole("button", { name: "Remove queued message" }).nth(1).click();
+  await discard(screen.container, "Later");
+  expect(state.commands[1]?.command).toBe(threadEnvironment.cancelQueuedRun);
   await confirm.click();
   expect(state.command).toHaveBeenCalledTimes(2);
   await act(async () => {
@@ -662,6 +664,7 @@ it("keeps a blocked skill confirmation available and blocks edits during the sen
   const edit = page.getByRole("button", { name: "Edit queued message" }).first();
   await expect.element(edit).toBeEnabled();
   await confirm.click();
+  expect(state.commands[2]?.command).toBe(threadEnvironment.promoteQueuedRun);
   expect(state.command).toHaveBeenCalledTimes(3);
   ref.current?.editLatest(false);
   expect(onEditQueuedRun).not.toHaveBeenCalled();
