@@ -3895,7 +3895,6 @@ it.effect("releases only the claims on the box that a readable parent here has n
           title: threadId,
           modelSelection,
           runtimeMode: "full-access",
-          interactionMode: "default",
           branch: null,
           worktreePath: null,
           ...(parent === undefined

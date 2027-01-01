@@ -1838,7 +1838,7 @@ it.layer(layerMcpSupportBase)("OrchestratorMcpService provider resolution", (it)
     "child question",
     "child approval",
     "thread.metadata-updated",
-    "thread.settled",
+    "thread.marked-done",
     "Node fetch's 300 s idle timeout",
   ] as const)("a task wait still returns on %s", (wake) =>
     Effect.gen(function* () {
@@ -1848,7 +1848,7 @@ it.layer(layerMcpSupportBase)("OrchestratorMcpService provider resolution", (it)
       const childRunId = RunId.make("run:mcp-wait-child");
       const childRootId = NodeId.make("node:mcp-wait-child-root");
       const eventThreadId = wake === "parent completion" ? parentThreadId : childThreadId;
-      const stopsRecovery = wake === "thread.metadata-updated" || wake === "thread.settled";
+      const stopsRecovery = wake === "thread.metadata-updated" || wake === "thread.marked-done";
       const eventType = stopsRecovery
         ? wake
         : wake === "child run completion"

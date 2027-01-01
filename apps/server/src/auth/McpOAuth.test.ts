@@ -5,6 +5,7 @@ import {
   MCP_PEER_LINK_SOFTWARE_ID,
   type AuthCreatePairingCredentialInput,
 } from "@supaterm/contracts/auth";
+import { EnvironmentId } from "@supaterm/contracts/baseSchemas";
 import { EnvironmentHttpApi } from "@supaterm/contracts/environmentHttp";
 import type { ManagedPolicySummary } from "@supaterm/contracts/managedPolicy";
 import { expect, it } from "@effect/vitest";
@@ -23,6 +24,7 @@ import * as ServerConfig from "../config.ts";
 import * as ServerEnvironment from "../environment/ServerEnvironment.ts";
 import * as ServerHttp from "../http.ts";
 import * as Sqlite from "../persistence/Sqlite.ts";
+import * as McpHttpServer from "../mcp/McpHttpServer.ts";
 import * as ManagedPolicy from "../policy/ManagedPolicy.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import * as EnvironmentAuth from "./EnvironmentAuth.ts";
@@ -772,6 +774,38 @@ it.effect("one-click approves only access the browser session holds the scopes f
       );
       expect(new URL(readOnly.redirectTo!).searchParams.get("code")).toEqual(expect.any(String));
     }),
+  ),
+);
+
+it.effect("gives outside clients issue access", () =>
+  Effect.gen(function* () {
+    const auth = yield* EnvironmentAuth.EnvironmentAuth;
+    const authenticator = yield* McpHttpServer.McpClientAuthenticator;
+    const client = yield* auth.issueMcpClientSession({
+      label: "Script",
+      access: "full-access",
+      peerLink: false,
+      client: { deviceType: "bot" },
+    });
+    const scope = yield* authenticator.authenticate(
+      HttpServerRequest.fromWeb(
+        at("/mcp", { headers: { authorization: `Bearer ${client.token}` } }),
+      ),
+    );
+    expect(scope?.capabilities.has("issues")).toBe(true);
+  }).pipe(
+    Effect.provide(
+      McpOAuth.layerMcpClientAuthenticator.pipe(
+        Layer.provide(
+          Layer.succeed(ServerEnvironment.ServerEnvironment, {
+            getEnvironmentId: Effect.succeed(EnvironmentId.make("environment-1")),
+            getDescriptor: Effect.die("unused"),
+          }),
+        ),
+        Layer.provideMerge(layerEnvironmentAuth),
+        Layer.provideMerge(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)),
+      ),
+    ),
   ),
 );
 

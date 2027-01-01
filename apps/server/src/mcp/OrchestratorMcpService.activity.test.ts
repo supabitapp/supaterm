@@ -1006,8 +1006,8 @@ it.layer(layerBase)("OrchestratorMcpService activity", (it) => {
             }
             expect(outputs.length).toBeGreaterThan(1);
             expect(inputs.join("")).toBe(input);
-            expect(outputs.join("")).toBe(output);
-            if (scope === outsideScope) expect(texts.join("")).toBe(`$ ${input}\n${output}`);
+            expect(outputs.join("")).toBe(shownOutput);
+            if (scope === outsideScope) expect(texts.join("")).toBe(`$ ${input}\n${shownOutput}`);
             else expect(texts.every((text) => text === undefined)).toBe(true);
           }
 

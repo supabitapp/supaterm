@@ -216,7 +216,7 @@ const TASK_WAKE_EVENTS = [
   { thread: "child", eventType: "run.updated" },
   { thread: "child", eventType: "run.created" },
   { thread: "child", eventType: "thread.metadata-updated" },
-  { thread: "child", eventType: "thread.settled" },
+  { thread: "child", eventType: "thread.marked-done" },
   { thread: "child", eventType: "thread.archived" },
   { thread: "child", eventType: "subagent.updated" },
   { thread: "child", eventType: "provider-thread.updated" },
@@ -3591,7 +3591,11 @@ const make = Effect.gen(function* () {
         yield* Effect.forEach(
           fresh === undefined ? toScan : toScan.slice(1),
           (provider) =>
-            scanWorkspace(provider.instanceId, cwd, { modelsOnly: fresh === undefined }),
+            scanWorkspace(
+              provider.instanceId,
+              cwd,
+              fresh === undefined ? { modelLookup: "list" } : undefined,
+            ),
           { concurrency: "unbounded", discard: true },
         );
       }

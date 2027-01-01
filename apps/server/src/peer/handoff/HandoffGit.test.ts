@@ -2123,17 +2123,22 @@ it.layer(layer)("handing a thread's git work to another checkout", (it) => {
         });
         assert.equal(yield* sh(worktree, ["rev-parse", "HEAD"]), packed.tip);
 
-        const occupied = yield* handoff
-          .apply({
-            repoRoot: box,
-            worktreePath: worktree,
-            handoffId: "h6",
-            bundlePath: packed.bundlePath,
-            branch: packed.branch,
-            tip: packed.tip,
-            snapshot: packed.snapshot,
-          })
-          .pipe(Effect.flip);
+        // Another move aimed at the same path lands beside the checkout there, in a folder of its
+        // own. When that is taken too, the apply fails without touching either.
+        const again = handoff.apply({
+          repoRoot: box,
+          worktreePath: worktree,
+          handoffId: "h6",
+          bundlePath: packed.bundlePath,
+          branch: packed.branch,
+          tip: packed.tip,
+          snapshot: packed.snapshot,
+        });
+        const beside = yield* again;
+        assert.equal(applied.worktreePath, worktree);
+        assert.equal(beside.worktreePath, `${worktree}-h6`);
+        assert.isNull(beside.branch);
+        const occupied = yield* again.pipe(Effect.flip);
         assert.equal(occupied._tag, "HandoffGitStepError");
         assert.include(occupied.message, "already sits");
         assert.equal(yield* sh(beside.worktreePath, ["rev-parse", "HEAD"]), packed.tip);

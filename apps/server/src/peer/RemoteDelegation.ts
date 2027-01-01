@@ -10,10 +10,11 @@ import {
 } from "@supaterm/contracts/baseSchemas";
 import { canonicalJsonDigest } from "@supaterm/contracts/canonicalDigest";
 import { repositoryGroupingKeyOf } from "@supaterm/contracts/environment";
-import type {
-  OrchestrationV2RemoteTaskChild,
-  OrchestrationV2RemoteTaskLaunch,
-  OrchestrationV2Subagent,
+import {
+  ORCHESTRATION_V2_BACKGROUND_WORK_RUNNING_CODE,
+  type OrchestrationV2RemoteTaskChild,
+  type OrchestrationV2RemoteTaskLaunch,
+  type OrchestrationV2Subagent,
 } from "@supaterm/contracts/orchestrationV2";
 import {
   MAX_DELEGATION_CLAIMS_RELEASED,

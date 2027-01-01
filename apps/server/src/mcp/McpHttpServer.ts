@@ -752,10 +752,11 @@ const boundSnapshotMetadata = (metadata: SnapshotMetadata) => {
     } else if (key === "accessibilityTree") {
       ariaTreeChars = halveToFloor(ariaTreeChars);
     } else {
-      const keep = Math.floor(lists[key].length / 2);
-      dropped[key] += lists[key].length - keep;
-      // slice(-0) keeps everything, so spell out the empty case.
-      lists[key] = keep === 0 ? [] : lists[key].slice(-keep);
+      const spare = lists[key].filter(isSpare);
+      const candidates = spare.length > 0 ? spare : lists[key];
+      const shed = new Set(candidates.slice(0, Math.ceil(candidates.length / 2)));
+      dropped[key] += shed.size;
+      lists[key] = lists[key].filter((entry) => !shed.has(entry));
     }
     text = encodeJsonText(value());
   }

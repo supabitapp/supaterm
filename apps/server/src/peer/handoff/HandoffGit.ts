@@ -2410,37 +2410,68 @@ const make = Effect.gen(function* () {
               ),
             );
           }
-          if (yield* fileSystem.exists(input.worktreePath).pipe(Effect.orElseSucceed(() => true))) {
-            return yield* new HandoffGitStepError({
-              step: "worktree",
-              detail: "A checkout already sits where this one would go.",
-            });
-          }
-          // Registered first: a failing checkout leaves the worktree behind.
-          undo.push(
-            git(repoRoot, [...NO_HOOKS_ARGS, "worktree", "remove", "--force", input.worktreePath], {
-              env: noHooksEnv,
-            }).pipe(Effect.ignore),
-          );
-          // Create without checking out first so worktree-scoped includeIf hooks are read before
-          // any checkout runs inside the new worktree.
-          yield* git(
-            repoRoot,
-            [
-              ...NO_HOOKS_ARGS,
-              ...(targetBranch === null
-                ? [
-                    "worktree",
-                    "add",
-                    "--no-checkout",
-                    "--detach",
-                    "--",
-                    input.worktreePath,
-                    input.tip,
-                  ]
-                : ["worktree", "add", "--no-checkout", "--", input.worktreePath, targetBranch]),
-            ],
-            { env: noHooksEnv },
+          const worktreePath = yield* folderLock.withPermit(
+            Effect.gen(function* () {
+              // Git keeps a worktree whose folder was deleted or is on an unplugged drive. Its path
+              // is refused, and the removal below would drop that record with its only commit.
+              const parent = path.dirname(input.worktreePath);
+              yield* fileSystem.makeDirectory(parent, { recursive: true }).pipe(Effect.ignore);
+              const realParent = yield* fileSystem
+                .realPath(parent)
+                .pipe(Effect.orElseSucceed(() => parent));
+              const registered = new Set<string>();
+              yield* streamNullRecords(
+                repoRoot,
+                ["worktree", "list", "--porcelain"],
+                (line) => {
+                  if (line.startsWith("worktree "))
+                    registered.add(path.resolve(line.slice("worktree ".length)).toLowerCase());
+                },
+                { separator: "\n" },
+              );
+              const taken = (target: string) =>
+                registered.has(path.join(realParent, path.basename(target)).toLowerCase())
+                  ? Effect.succeed(true)
+                  : fileSystem.exists(target).pipe(Effect.orElseSucceed(() => true));
+              // Chosen under the lock: another move of the same branch may have just taken the folder.
+              const worktreePath = (yield* taken(input.worktreePath))
+                ? `${input.worktreePath}-${input.handoffId.replace(/[/\\]/g, "-").slice(0, 8)}`
+                : input.worktreePath;
+              // The removal below is forced, so it must never meet a checkout that was already there.
+              if (yield* taken(worktreePath)) {
+                return yield* new HandoffGitStepError({
+                  step: "worktree",
+                  detail: "A checkout already sits where this one would go.",
+                });
+              }
+              // Registered first: a failing checkout leaves the worktree behind.
+              undo.push(
+                git(repoRoot, [...NO_HOOKS_ARGS, "worktree", "remove", "--force", worktreePath], {
+                  env: noHooksEnv,
+                }).pipe(Effect.ignore),
+              );
+              // Create without checking out first so worktree-scoped includeIf hooks are read before
+              // any checkout runs inside the new worktree.
+              yield* git(
+                repoRoot,
+                [
+                  ...NO_HOOKS_ARGS,
+                  ...(targetBranch === null
+                    ? [
+                        "worktree",
+                        "add",
+                        "--no-checkout",
+                        "--detach",
+                        "--",
+                        worktreePath,
+                        input.tip,
+                      ]
+                    : ["worktree", "add", "--no-checkout", "--", worktreePath, targetBranch]),
+                ],
+                { env: noHooksEnv },
+              );
+              return worktreePath;
+            }),
           );
           // The branch may have moved between the check above and the checkout.
           if ((yield* out(worktreePath, ["rev-parse", "HEAD"])) !== input.tip) {

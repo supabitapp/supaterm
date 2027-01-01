@@ -922,7 +922,21 @@ it.effect("launches in a linked environment with the caller's modes, retry-safe"
           ...args,
         });
 
-      const first = yield* launch("thread:laptop-supervised", { notifyOnCompletion: true });
+      // Only this server's own services may name a parent or a workflow run there.
+      const first = yield* launch("thread:laptop-supervised", {
+        notifyOnCompletion: true,
+        delegatedFrom: {
+          environmentId: laptop.environmentId,
+          threadId: "thread:laptop-supervised",
+          title: "Laptop thread",
+        },
+        workflowRun: {
+          environmentId: laptop.environmentId,
+          runId: "run",
+          workflow: "fix",
+          step: "write",
+        },
+      });
       expect(first.isError).toBe(false);
       expect(first.structuredContent).toMatchObject({
         projectId: boxProject,
