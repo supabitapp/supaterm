@@ -1,6 +1,9 @@
 import { StackActions, useNavigation } from "@react-navigation/native";
 import { Platform } from "react-native";
-import { resolveThreadReferenceCopyTarget } from "@supaterm/client-runtime/thread-reference";
+import {
+  resolveThreadReferenceCopyTarget,
+  type ThreadReferenceCopyTarget,
+} from "@supaterm/client-runtime/thread-reference";
 import { AuthOrchestrationOperateScope } from "@supaterm/contracts/auth";
 import {
   createContext,
@@ -120,6 +123,28 @@ export function HardwareKeyboardCommandProvider({
     },
     [],
   );
+  const copyReference = useCallback(
+    (target: ThreadReferenceCopyTarget) => {
+      const requestId = ++copyRequestIdRef.current;
+      void copyThreadReference(target).then((didCopy) => {
+        if (requestId !== copyRequestIdRef.current) return;
+        showCopyFeedback(
+          didCopy
+            ? {
+                phase: "success",
+                label: target.successTitle,
+                description: target.description,
+              }
+            : {
+                phase: "error",
+                label: target.failureTitle,
+                description: messages(msg("Try again.")),
+              },
+        );
+      });
+    },
+    [messages, showCopyFeedback],
+  );
   const registeredCommands = useSyncExternalStore(
     subscribeToHardwareKeyboardCommandRegistrations,
     getRegisteredHardwareKeyboardCommands,
@@ -183,23 +208,7 @@ export function HardwareKeyboardCommandProvider({
 
       if (command === "copyThreadReference") {
         if (copyTarget === null) return;
-        const requestId = ++copyRequestIdRef.current;
-        void copyThreadReference(copyTarget).then((didCopy) => {
-          if (requestId !== copyRequestIdRef.current) return;
-          showCopyFeedback(
-            didCopy
-              ? {
-                  phase: "success",
-                  label: copyTarget.successTitle,
-                  description: copyTarget.description,
-                }
-              : {
-                  phase: "error",
-                  label: copyTarget.failureTitle,
-                  description: messages(msg("Try again.")),
-                },
-          );
-        });
+        copyReference(copyTarget);
         return;
       }
 
@@ -245,12 +254,11 @@ export function HardwareKeyboardCommandProvider({
       activeThread,
       activeThreadRef,
       canFork,
+      copyReference,
       copyTarget,
       forkThread,
-      messages,
       navigation,
       pathname,
-      showCopyFeedback,
     ],
   );
 
@@ -262,9 +270,10 @@ export function HardwareKeyboardCommandProvider({
           pathname={pathname}
           onClose={closePalette}
           onCommand={onCommand}
+          onCopyThread={copyReference}
         />
       ) : null,
-    [closePalette, onCommand, palette, pathname],
+    [closePalette, copyReference, onCommand, palette, pathname],
   );
 
   return (

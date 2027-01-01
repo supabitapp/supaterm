@@ -245,7 +245,7 @@ export function useThreadSearch(
   readonly isPending: boolean;
   /** False until the final response (or settle window) has rendered once, so all timely environments rank fairly. */
   readonly isSettled: boolean;
-  /** Locks the order until the query changes, for when the user touches the results. Undefined with nothing to lock. */
+  /** Locks the order until the query or sort changes, for when the user touches the results. Undefined with nothing to lock. */
   readonly holdOrder: (() => void) | undefined;
   /** No environment could run the search for the current query, so an empty result is not "no matches". */
   readonly failed: boolean;
@@ -298,9 +298,10 @@ export function useThreadSearch(
   if (settledKey !== null && settledKey !== shownKey) {
     setSettledKey(null);
   }
-  // By query, not key: the key changes when another environment connects, and touched rows stay put.
-  const [heldQuery, setHeldQuery] = useState<string | null>(null);
-  if (heldQuery !== null && heldQuery !== visible.query) setHeldQuery(null);
+  // Not the search key: that changes when another environment connects, and touched rows stay put.
+  const holdKey = JSON.stringify([visible.query, scope.newestFirst === true]);
+  const [heldKey, setHeldKey] = useState<string | null>(null);
+  if (heldKey !== null && heldKey !== holdKey) setHeldKey(null);
   // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- mounts the shown search results' rows into the shared thread registry until newer results replace them
   useEffect(() => {
     if (shownKey === null) return;
@@ -336,14 +337,14 @@ export function useThreadSearch(
       clearTimeout(timer);
     };
   }, [settleDelayMs, shownKey]);
-  const isHeld = heldQuery === visible.query;
+  const isHeld = heldKey === holdKey;
   const isSettled = isHeld || (shownKey !== null && settledKey === shownKey);
   return {
     matches: visible.matches,
     query: visible.query,
     isPending,
     isSettled,
-    holdOrder: shownKey === null || isHeld ? undefined : () => setHeldQuery(visible.query),
+    holdOrder: shownKey === null || isHeld ? undefined : () => setHeldKey(holdKey),
     failed,
   };
 }
