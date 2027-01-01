@@ -160,18 +160,19 @@ class PushService : ExpoFirebaseMessagingService() {
 
     // Keep using the original channel on upgrades, including its user-selected sound or mute.
     val legacy = manager.getNotificationChannel("thread-updates")
-    if (legacy != null) return Notification.Builder(this, legacy.id)
-
     val channel = if (completed) "thread-completed" else "thread-attention"
-    val label = if (completed) "completed" else "waiting"
-    val name = metadata.optString(label, metadata.getString("channel"))
-    val attributes = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_NOTIFICATION).build()
-    manager.createNotificationChannel(
-      NotificationChannel(channel, name, NotificationManager.IMPORTANCE_HIGH).apply {
-        setSound(uri, attributes)
-      }
-    )
-    return Notification.Builder(this, channel)
+    if (legacy == null) {
+      val label = if (completed) "completed" else "waiting"
+      val name = metadata.optString(label, metadata.getString("channel"))
+      val attributes =
+        AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_NOTIFICATION).build()
+      manager.createNotificationChannel(
+        NotificationChannel(channel, name, NotificationManager.IMPORTANCE_HIGH).apply {
+          setSound(uri, attributes)
+        }
+      )
+    }
+    return Notification.Builder(this, legacy?.id ?: channel)
   }
 
   private fun buildNotification(
