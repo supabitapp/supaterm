@@ -143,16 +143,18 @@ export const useDiffPanelStore = create<DiffPanelStoreState>()(
       defaultScope: "branch",
       branchBaseRefByThreadKey: {},
       gitRepositoryPathByThreadKey: {},
-      selectGitScope: (ref, scope) => setThread(ref, (state) => withScope(state, ref, scope)),
-      selectDefaultScope: (ref) => {
+      selectGitScope: (ref, scope, repositoryPath) =>
+        setThread(ref, (state) => withScope(state, ref, scope, repositoryPath)),
+      selectDefaultScope: (ref, repositoryPath) => {
         const state = get();
         const selection = state.byThreadKey[scopedThreadKey(ref)];
         if (
+          repositoryPath !== undefined ||
           selection?.kind === "tool-call" ||
           selection?.kind === "turn" ||
           selection?.kind === "commit"
         ) {
-          setThread(ref, () => withScope(state, ref, state.defaultScope));
+          setThread(ref, () => withScope(state, ref, state.defaultScope, repositoryPath));
         }
       },
       pickScope: (ref, scope) => {

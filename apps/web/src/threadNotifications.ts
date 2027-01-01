@@ -93,7 +93,7 @@ const playing: Partial<Record<ThreadNotificationKind, Handle>> = {};
 let primed = false;
 
 export function unlockNotificationAudio() {
-  if (primed) return;
+  if (isElectron || primed) return;
   void unlock().then((ready) => {
     if (ready) primed = true;
   });
@@ -126,7 +126,7 @@ export async function playNotificationSound(
   readSettings: () => ClientSettings,
   source: "thread" | "guide" = "thread",
 ) {
-  if (!primed || !(await unlock())) return;
+  if ((!isElectron && !primed) || !(await unlock())) return;
   const sound = readSettings().notificationSound;
   const options = await notificationOptions(sound);
   const settings = readSettings();

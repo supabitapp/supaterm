@@ -197,7 +197,7 @@ describe("diffPanelStore", () => {
     const ref = { environmentId: EnvironmentId.make("env"), threadId: ThreadId.make("thread") };
     const store = useDiffPanelStore.getState();
     const selection = () => selectThreadDiffPanelSelection(useDiffPanelStore.getState(), ref);
-    store.setDefaultScope("latest-turn");
+    store.pickScope(ref, "latest-turn");
     store.selectBranchBaseRef(ref, "release");
     store.selectCommit(ref, "abc123", null);
     store.selectGitScope(ref, "unstaged", "/work/tracks");
