@@ -108,7 +108,7 @@ it("toggles the highlighted model with Shift+Enter", async () => {
   const onToggleModel = vi.fn();
   await using _screen = await render(<Picker onToggleModel={onToggleModel} />);
   await page.getByRole("button", { name: "Fallback model: Original model" }).click();
-  const search = page.getByPlaceholder("Search models...");
+  const search = page.getByPlaceholder("Search models…");
   await search.fill("Target");
   await userEvent.keyboard("{Shift>}{Enter}{/Shift}");
   expect(onToggleModel).toHaveBeenCalledExactlyOnceWith(instanceId, "target");

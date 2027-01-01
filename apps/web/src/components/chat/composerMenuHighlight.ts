@@ -42,8 +42,9 @@ export function useComposerMenuActiveItemId(
   highlight: ComposerMenuHighlight,
   items: ReadonlyArray<{ id: string }>,
   currentSearchKey: string | null,
+  defaultToFirst: boolean,
 ) {
   return useStore(highlight, (state) =>
-    resolveComposerMenuActiveItemId({ items, currentSearchKey, ...state }),
+    resolveComposerMenuActiveItemId({ items, currentSearchKey, defaultToFirst, ...state }),
   );
 }

@@ -11,6 +11,7 @@ import {
   WorkGroupViewCtx,
   type TimelineRow,
   TimelineRowActivityCtx,
+  SelectedTimelineRowIdsCtx,
 } from "./timelineRowContext";
 import { ProviderStartingIcon } from "./ProviderStartingIcon";
 import { ActivityShimmerOverlay, TimelineRowTimestamp } from "./TimelineRowParts";
@@ -38,6 +39,7 @@ import {
   workEntryIsVisibleInGroup,
   resolveWorkGroupScrollIndex,
   shouldFollowWorkGroupAppend,
+  timelineRowSpanIndices,
   liveWorkEntryLabel,
 } from "./MessagesTimeline.logic";
 import { WorkLogList, WorkLogRow, WorkLogButton, workLogButtonClassName } from "./WorkLog";

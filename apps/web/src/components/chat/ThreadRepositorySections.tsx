@@ -40,9 +40,7 @@ import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { stackedThreadToast, toastManager } from "../ui/toast";
 import { ThreadDetailsControl } from "./ThreadDetailsControl";
 import {
-  THREAD_DETAILS_PANEL_ADDITION_CLASS,
   THREAD_DETAILS_PANEL_CHEVRON_CLASS,
-  THREAD_DETAILS_PANEL_DELETION_CLASS,
   THREAD_DETAILS_PANEL_ICON_CLASS,
 } from "./threadDetailsPanelStyles";
 import { T, useGT, msg, useMessages } from "gt-react";
@@ -169,27 +167,9 @@ const RepositorySection = memo(function RepositorySection(props: {
           >
             {detail}
           </span>
-          {summary?.isRepository ? (
-            <span className="ml-auto flex shrink-0 items-baseline gap-2 ps-2 font-mono tabular-nums">
-              {summary.pullRequest ? (
-                <span className="font-sans font-normal text-muted-foreground">
-                  #{summary.pullRequest.number}
-                </span>
-              ) : null}
-              {summary.changedFiles > 0 ? (
-                <span
-                  role="group"
-                  aria-label={gt`${{ additions: summary.insertions }} additions, ${{ deletions: summary.deletions }} deletions`}
-                  className="flex items-baseline gap-2"
-                >
-                  <span aria-hidden="true" className={THREAD_DETAILS_PANEL_ADDITION_CLASS}>
-                    +{formatDiffTotal(summary.insertions)}
-                  </span>
-                  <span aria-hidden="true" className={THREAD_DETAILS_PANEL_DELETION_CLASS}>
-                    -{formatDiffTotal(summary.deletions)}
-                  </span>
-                </span>
-              ) : null}
+          {summary?.isRepository && summary.pullRequest ? (
+            <span className="ms-auto shrink-0 font-normal text-muted-foreground">
+              #{summary.pullRequest.number}
             </span>
           ) : null}
         </span>

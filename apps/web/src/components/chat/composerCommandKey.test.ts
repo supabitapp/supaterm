@@ -180,7 +180,7 @@ describe("composer menu arrows", () => {
       const { onKey, onSelectComposerItem, submitComposer } = setupOpenMenu({
         sendShortcut: "mod-enter",
         routeKind: "server",
-        activeComposerMenuItemRef: { current: modelItem },
+        readActiveComposerMenuItemId: () => modelItem.id,
       });
       expect(onKey("Enter", { ...keyEvent("Enter", false), [modifier]: true })).toBe(true);
       expect(onSelectComposerItem).not.toHaveBeenCalled();

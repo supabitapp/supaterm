@@ -128,6 +128,7 @@ function ThreadLineageRowList(props: {
         ref={listRef}
         tabIndex={-1}
         aria-label={props.label ?? gt`Related threads`}
+        aria-keyshortcuts="Space Shift+Space"
         onScroll={
           props.loadOnScroll && props.hiddenCount > 0
             ? ({ currentTarget: list }) => {

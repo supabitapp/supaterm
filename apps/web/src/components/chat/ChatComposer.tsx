@@ -102,7 +102,7 @@ import {
 } from "./folderDrop";
 import { wslImagePasteReader } from "./composerFocusRedirect";
 import { splitTransferredFiles } from "./workspaceFileDrop";
-import { BackgroundThreadContext } from "./backgroundThread";
+import { BackgroundThreadContext, useHiddenUnderAppModal } from "./backgroundThread";
 import { createModelSelection, normalizeModelSlug } from "@supaterm/shared/model";
 import { USAGE_LIMITS_COMMAND } from "@supaterm/shared/usageLimits";
 import {
@@ -152,7 +152,6 @@ import {
   useComposerDraftStore,
   useComposerThreadDraft,
 } from "../../composerDraftStore";
-import { onDragEndInAnyWindow } from "../../threadPopoutStore";
 import { ComposerStashBadge } from "./ComposerStashBadge";
 import { ComposerStashMenu } from "./ComposerStashMenu";
 import { useComposerTriggerState } from "./useComposerTriggerState";
@@ -734,15 +733,22 @@ function ComposerMenuPromptEditor({
   highlight,
   suggestions,
   searchKey,
+  defaultToFirst,
   suggestionListId,
   ...editor
 }: Omit<ComposerPromptEditorProps, "activeSuggestionId" | "suggestionListId"> & {
   highlight: ComposerMenuHighlight;
   suggestions: ReadonlyArray<ComposerCommandItem>;
   searchKey: string | null;
+  defaultToFirst: boolean;
   suggestionListId: string;
 }) {
-  const activeItemId = useComposerMenuActiveItemId(highlight, suggestions, searchKey);
+  const activeItemId = useComposerMenuActiveItemId(
+    highlight,
+    suggestions,
+    searchKey,
+    defaultToFirst,
+  );
   return (
     <ComposerPromptEditor
       {...editor}
@@ -823,6 +829,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
   const gt = useGT();
   const m = useMessages();
   const backgroundThread = use(BackgroundThreadContext);
+  const hiddenThread = useHiddenUnderAppModal();
   const {
     composerDraftTarget,
     environmentId,
@@ -1686,15 +1693,16 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
   const composerMenuSearchKey = composerTrigger
     ? `${composerSessionKey}:${composerTrigger.kind}:${composerTrigger.query.trim().toLowerCase()}`
     : null;
-  const activeComposerMenuItemId = resolveComposerMenuActiveItemId({
-    items: composerMenuItems,
-    highlightedItemId: composerHighlightedItemId,
-    currentSearchKey: composerMenuSearchKey,
-    highlightedSearchKey: composerHighlightedSearchKey,
-    defaultToFirst: !isSlashSkillTrigger || composerMenuItems[0]?.type === "slash-command",
-  });
-  const activeComposerMenuItem =
-    composerMenuItems.find((item) => item.id === activeComposerMenuItemId) ?? null;
+  const composerMenuDefaultsToFirst =
+    !isSlashSkillTrigger || composerMenuItems[0]?.type === "slash-command";
+  /** Reads past the last render: a key can follow the highlight before React commits it. */
+  const readActiveComposerMenuItemId = () =>
+    resolveComposerMenuActiveItemId({
+      items: composerMenuItems,
+      currentSearchKey: composerMenuSearchKey,
+      defaultToFirst: composerMenuDefaultsToFirst,
+      ...composerMenuHighlight.getState(),
+    });
 
   // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- publishes committed composer menu state to refs and the highlight store read by editor key handlers
   useLayoutEffect(() => {
@@ -1721,7 +1729,6 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     ? "steer"
     : settings.followUpBehavior;
   const composerSuggestionsVisible = composerMenuOpen;
-  const composerSuggestionListVisible = composerSuggestionsVisible && composerMenuItems.length > 0;
   const activePendingUserInput = pendingUserInputs[0] ?? null;
   const isChoiceOnlyPendingQuestion =
     activePendingProgress?.activeQuestion?.allowCustomAnswer === false;
@@ -2542,9 +2549,13 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
           commitStoredText: (text) => setComposerDraftPrompt(composerDraftTarget, text),
           open: openDraftRoute,
         },
+    appendBoundary:
+      settings.composerRichTextEnabled && !isLiteralPendingAnswer
+        ? richTextAppendBoundary
+        : undefined,
     readDraft: () => ({
       text: promptRef.current,
-      selection: composerEditorRef.current?.readSelectionRange() ?? {
+      selection: composerEditorRef.current?.readSelectionRange("dictation") ?? {
         start: promptRef.current.length,
         end: promptRef.current.length,
       },
@@ -2611,10 +2622,11 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
         composerReviewComments.length +
         composerReferenceContexts.length,
     });
+  const micDisabled = dictationDisabled && !speechInput.destinationDisconnected;
   const dictationShortcutLabel = useDictationShortcut({
     keybindings,
     speech: speechInput,
-    disabled: dictationDisabled,
+    disabled: micDisabled,
     terminalOpen,
     isModelPickerOpen: modelPickerOpen.getState,
     ...(backgroundThread ? { targetRef: composerFormRef } : {}),
@@ -2909,12 +2921,6 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
   };
   const onSelectComposerItemStable = useStableCallback(onSelectComposerItem);
 
-  const onComposerMenuItemHighlighted = (itemId: string | null) => {
-    if (isSlashSkillTrigger) return;
-    setComposerHighlightedItemId(itemId);
-    setComposerHighlightedSearchKey(composerMenuSearchKey);
-  };
-  const onComposerMenuItemHighlightedStable = useStableCallback(onComposerMenuItemHighlighted);
   const onDismissComposerMenuStable = useStableCallback(() => {
     dismissComposerTrigger(composerTrigger);
   });
@@ -4744,6 +4750,9 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     focusAtEnd: () => {
       composerEditorRef.current?.focusAtEnd();
     },
+    focusWhereLeft: () => {
+      composerEditorRef.current?.focusWhereLeft();
+    },
     focusAt: (cursor: number) => {
       composerEditorRef.current?.focusAt(cursor);
     },
@@ -4966,7 +4975,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
         options?.cursor ?? 0,
         isLiteralPendingAnswer,
       );
-      setComposerHighlightedItemId(null);
+      clearComposerHighlight();
       setComposerCursor(cursor);
       resetComposerTrigger(
         options?.detectTrigger && !isLiteralPendingAnswer
@@ -5389,7 +5398,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                       stopping={collapsedComposerPrimaryAction.stop === "stopping"}
                       insidePendingAction={false}
                       preserveComposerFocusOnPointerDown
-                      onStop={collapsedComposerStop.request}
+                      onStop={collapsedComposerStop.clickStop}
                     />
                   </span>
                 ) : (
@@ -5404,6 +5413,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                     onClick={(event) => {
                       event.stopPropagation();
                       if (collapsedComposerPrimaryAction.guarded) return;
+                      collapsedComposerStop.noteSendClick(event);
                       if (collapsedComposerResumes) onResume();
                       else submitComposer();
                     }}
@@ -5493,6 +5503,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                   emptyStateText={composerMenuEmptyState}
                   highlight={composerMenuHighlight}
                   searchKey={composerMenuSearchKey}
+                  defaultToFirst={composerMenuDefaultsToFirst}
                   onSelect={onSelectComposerItemStable}
                   onDismiss={onDismissComposerMenuStable}
                 />
@@ -5544,6 +5555,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                     highlight={composerMenuHighlight}
                     suggestions={composerSuggestionsVisible ? composerMenuItems : NO_SUGGESTIONS}
                     searchKey={composerMenuSearchKey}
+                    defaultToFirst={composerMenuDefaultsToFirst}
                     draftKey={composerDraftTargetKey}
                     answeringQuestion={activePendingProgress !== null}
                     // Switching threads lands focus here, so the label names the thread.
@@ -5734,7 +5746,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                           destinationLabel={speechInput.transcriptionEnvironmentLabel}
                           unavailable={speechInput.unavailable}
                           shortcutLabel={dictationShortcutLabel}
-                          disabled={dictationDisabled}
+                          disabled={micDisabled}
                           onPrewarm={speechInput.prewarm}
                           onStart={() => void speechInput.start()}
                         />

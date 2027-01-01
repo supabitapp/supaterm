@@ -1162,7 +1162,7 @@ export function shouldRefocusComposerOnWindowFocus(
   }
   return (
     activeElement.closest(
-      '[data-workspace-keyboard-focus], [data-sidebar-row]:focus-visible, [data-selection-action], [role="dialog"], [role="alertdialog"], [role="application"], [role="menu"], [role="listbox"], [data-slot$="-popup"], [data-terminal-owner], [aria-keyshortcuts], [data-assistant-selection-menu]',
+      '[data-workspace-keyboard-focus], [data-sidebar-row]:focus-visible, [data-selection-action], [role="dialog"], [role="alertdialog"], [role="application"], [role="menu"], [role="listbox"], [data-slot$="-popup"], [data-terminal-owner], [aria-keyshortcuts]:not([data-thread-details-card] *, [data-slot="composer-banner"] *), [aria-keyshortcuts]:focus-visible, [data-assistant-selection-menu]',
     ) === null
   );
 }

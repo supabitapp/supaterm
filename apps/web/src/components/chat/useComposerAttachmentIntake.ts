@@ -809,14 +809,7 @@ export function useComposerAttachmentIntake(input: {
       return true;
     }
 
-    const draftFiles = getComposerDraft(attachmentDraftTarget)?.files ?? [];
-    const foldedFileName = nextPastedTextFileName([
-      ...(existingAttachmentNames ?? []),
-      ...draftFiles.map((file) => file.name),
-    ]);
-    const foldedFile = new File([plainText], foldedFileName, {
-      type: "text/plain;charset=utf-8",
-    });
+    const foldedFile = pastedTextFile(plainText);
     if (foldedFile.size > fileStagingLimit) {
       if (!wouldExceedInputLimit) return false;
       toastManager.add({

@@ -90,29 +90,6 @@ import { usePaneInputOwner } from "../../chatPanes/paneScope";
 import { msg, useMessages, getMessages } from "gt-react";
 import type { QueuedMessageStashMove } from "./useComposerStash";
 
-interface EditingQueuedRun {
-  readonly threadId: ThreadId;
-  readonly runId: RunId;
-  readonly messageId: MessageId;
-  readonly originalText: string;
-  readonly originalModelSelection?: ModelSelection;
-  readonly followsThreadSelection: boolean;
-  readonly originalAttachments: ReadonlyArray<ChatAttachment>;
-  readonly existingAttachments: ReadonlyArray<ChatAttachment>;
-  readonly context?: OrchestrationMessageContext | undefined;
-  /** The reply the edit draft owns, so a cancelled or replaced one is not kept from `context`. */
-  readonly originalReply?: ResponseContextRecord | undefined;
-  readonly originalContextRecords: ReadonlyArray<ComposerContextRecord>;
-  readonly originalPreviewAnnotations: HydratedQueuedEditContext["originalPreviewAnnotations"];
-  readonly lossyAnnotationIds: HydratedQueuedEditContext["lossyAnnotationIds"];
-}
-
-// Keyed by the route thread, so an edit survives navigating away and back.
-const queuedRunEdits = makeQueuedRunEditStore<EditingQueuedRun>({
-  registry: appAtomRegistry,
-  label: "web-queued-run-edits",
-});
-
 export interface QueuedRunEditContent {
   readonly modelSelection: ModelSelection;
   readonly prompt: string;

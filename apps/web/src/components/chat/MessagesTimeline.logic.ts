@@ -2318,7 +2318,11 @@ export function deriveMessagesTimelineRows(
     const groupId = `collapsed-work:${runId}`;
     const collapsed = active && workGroupExpanded(groupId);
     if (active)
-      workingAgents = { running: countLiveSubagentTurnItems(items), groupId, expanded: !collapsed };
+      workingAgents = {
+        running: countLiveSubagentTurnItems(items, input.workflowAgents),
+        groupId,
+        expanded: !collapsed,
+      };
     if (collapsed) {
       for (const id of [...running, ...settled]) collapsedEntryIds.add(id);
       for (const entry of group.entries) {
@@ -3346,7 +3350,7 @@ function updateTimelineRows(
   }
   const recounted = changedWorkflowAgents(previousWorkflowAgents, workflowAgents);
   if (recounted.size === 0 && timelineEntries.length === previousEntries.length) {
-    const patched = replaceStreamingMessageRows(timelineEntries, previous);
+    const patched = replaceStreamingMessageRows(input, previous);
     if (patched !== null) return patched;
   }
 
@@ -3386,7 +3390,9 @@ function updateTimelineRows(
   const rowStart = previous.rows.findLastIndex(
     (row) => row.kind === "message" && row.message === prompt.message,
   );
-  if (rowStart <= 0 || timelineRowIsOwnUserMessage(previous.rows[rowStart - 1])) return null;
+  const before = previous.rows[rowStart - 1];
+  // User messages group across the boundary, so the prompt can restyle the one above it.
+  if (!before || (before.kind === "message" && before.message.role === "user")) return null;
   return previous.rows
     .slice(0, rowStart)
     .concat(
@@ -3404,7 +3410,7 @@ function timelineEntryOwnRunId(entry: TimelineEntry): RunId | null {
 }
 
 function replaceStreamingMessageRows(
-  timelineEntries: ReadonlyArray<TimelineEntry>,
+  { timelineEntries, toolCallVisibility }: MessagesTimelineRowsInput,
   previous: MessagesTimelineRowsProjection,
 ): MessagesTimelineRow[] | null {
   const previousEntries = previous.input.timelineEntries;
@@ -3501,7 +3507,7 @@ function replaceStreamingMessageRows(
   // Only a live row holds thinking without deriving a label from its text. Done
   // groups, folded turns, and work toggles summarize it, so they need the full rebuild.
   // Zen drops thinking before rows are built, so no row reads it.
-  if (input.toolCallVisibility !== "zen") {
+  if (toolCallVisibility !== "zen") {
     for (const id of thoughts.keys()) if (!patchedLiveThoughtIds.has(id)) return null;
   }
   return rows;

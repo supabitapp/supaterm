@@ -57,6 +57,7 @@ import {
 import type * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Stream from "effect/Stream";
+import type { ScopedThreadRef } from "@supaterm/contracts/environment";
 import { expect, it, vi } from "vite-plus/test";
 import { cdp, commands, page, userEvent } from "vite-plus/test/browser";
 
@@ -73,6 +74,7 @@ import { environmentThreadDetails } from "~/state/threads";
 import { DraftId, useComposerDraftStore } from "~/composerDraftStore";
 import appCss from "~/index.css?inline";
 import { buildMessageContext } from "~/lib/composerContextRecords";
+import { useChatPaneStore } from "~/chatPanes/store";
 import { useRightPanelStore } from "~/rightPanelStore";
 import { getRouter } from "~/router";
 import {
@@ -142,6 +144,8 @@ function acceptAttachmentUploads(): Disposable {
   };
 }
 
+const readComposerDraftPrompt = (threadRef: ScopedThreadRef) =>
+  useComposerDraftStore.getState().getComposerDraft(threadRef)?.prompt ?? "";
 const insertText = (text: string) => cdp().send("Input.insertText", { text });
 
 it("a new draft does not load its reserved thread before the server lists it", async () => {
@@ -1816,7 +1820,7 @@ it("offers Cite after a touch long press and follows selection handle changes", 
   reply.dispatchEvent(new PointerEvent("pointercancel", touch));
   // Android Chrome shows its Copy bar only when the page leaves this event alone.
   expect(menu.defaultPrevented).toBe(false);
-  const cite = page.getByRole("button", { name: "Cite selection in composer" });
+  const cite = page.getByRole("button", { name: "Quote", exact: true });
   await expect.element(cite).toBeVisible();
 
   // Chromium moves the selection handles without delivering mouseup.
@@ -1947,32 +1951,34 @@ it("the Cite shortcut quotes HTML preview text when the last input in the chat w
   await expect.element(page.getByPlaceholder("Add an optional comment...")).toBeVisible();
 });
 
-it("keeps an unused side chat with an unsent draft when closing its tab", async () => {
-  await page.viewport(1400, 900);
+it("keeps a side chat with an unsent draft when closing its pane", async () => {
+  await page.viewport(1800, 900);
   const parent = threadWithHistory("parent-draft", 1);
-  const sideChat = { ...threadWithHistory("side-draft", 0), sideChatOf: parent.id };
+  const sideChat = threadWithHistory("side-draft", 1);
   const parentRef = scopeThreadRef(ENVIRONMENT_ID, parent.id);
   const sideChatRef = scopeThreadRef(ENVIRONMENT_ID, sideChat.id);
   using _environment = installFakeEnvironment([parent, sideChat], { acceptCommands: true });
   await using _app = await openApp(`/${ENVIRONMENT_ID}/${parent.id}`);
   await expect.element(page.getByText(`Answer 0 for ${parent.id}.`)).toBeVisible();
-  act(() => useRightPanelStore.getState().openThread(parentRef, sideChat.id));
-  const pane = page.getByTestId("side-thread-pane");
-  await userEvent.click(pane.getByTestId("composer-editor"));
+  const workspace = { width: 1800, height: 900 };
+  const panes = useChatPaneStore.getState();
+  await act(() =>
+    panes.openSideChat(
+      {
+        parent: { kind: "server", threadRef: parentRef },
+        sideChat: { kind: "server", threadRef: sideChatRef },
+        open: "child",
+      },
+      workspace,
+    ),
+  );
+  const editor = page.getByRole("textbox", { name: `Message ${sideChat.title}`, exact: true });
+  await userEvent.click(editor);
   await insertText("unfinished notes");
   await vi.waitFor(() => expect(readComposerDraftPrompt(sideChatRef)).toBe("unfinished notes"));
-  await userEvent.click(page.getByRole("button", { name: `Close ${sideChat.title}`, exact: true }));
-  await expect.element(pane).not.toBeInTheDocument();
+  await act(() => panes.close(useChatPaneStore.getState().layout!.focusedPaneId));
+  await expect.element(editor).not.toBeInTheDocument();
   expect(dispatchedCommands().map((command) => command.type)).not.toContain("thread.delete");
-  await userEvent.keyboard("{ControlOrMeta>}{Shift>}t{/Shift}{/ControlOrMeta}");
-  // regression: #69750
-  await expect.element(pane.getByTestId("composer-editor")).toHaveTextContent("unfinished notes");
-
-  await userEvent.click(pane.getByTestId("composer-editor"));
-  await userEvent.keyboard("{ControlOrMeta>}a{/ControlOrMeta}{Backspace}");
-  await vi.waitFor(() => expect(readComposerDraftPrompt(sideChatRef)).toBe(""));
-  await userEvent.click(page.getByRole("button", { name: `Close ${sideChat.title}`, exact: true }));
-  await vi.waitFor(() =>
-    expect(dispatchedCommands().map((command) => command.type)).toContain("thread.delete"),
-  );
+  await act(() => panes.reopenClosed(workspace));
+  await expect.element(editor).toHaveTextContent("unfinished notes");
 });

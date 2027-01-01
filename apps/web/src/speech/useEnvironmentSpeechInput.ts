@@ -210,7 +210,9 @@ export function useVoiceTranscriptionDestination() {
           : environmentLabel,
     prepared: grant ? prepared : null,
     // Names the chosen environment while it is out of reach.
-    ...(disconnected && environmentLabel !== null ? { disconnectedLabel: environmentLabel } : {}),
+    ...(grant && !device && disconnected && environmentLabel !== null
+      ? { disconnectedLabel: environmentLabel }
+      : {}),
   };
 }
 
@@ -578,6 +580,27 @@ export function useEnvironmentSpeechInput(input: HookInput) {
   });
 
   const start = useStableCallback(async () => {
+    if (session && voiceInputBlocksSubmission(session.state)) return;
+    if (destination.disconnectedLabel !== undefined) {
+      // Never another machine: that would send audio somewhere the person did not choose.
+      // Shown even while disabled: a thread on that same machine disables its composer.
+      const notice = toastManager.add({
+        id: "voice-destination-disconnected",
+        type: "error",
+        title: m(msg`${{ environment: destination.disconnectedLabel }} is not connected.`),
+        description: m(
+          msg("Reconnect it, or choose another place to transcribe in Voice settings."),
+        ),
+        actionProps: {
+          children: m(msg("Voice settings")),
+          onClick: () => {
+            toastManager.close(notice);
+            void navigate({ to: "/settings/voice", hash: "voice-transcription-destination" });
+          },
+        },
+      });
+      return;
+    }
     if (latestRef.current.input.disabled) return;
     if (setup.downloading) {
       setSetup((current) => ({ ...current, open: true }));
@@ -660,9 +683,7 @@ export function useEnvironmentSpeechInput(input: HookInput) {
     transcriptionEnvironmentId: destination.environmentId,
     transcriptionEnvironmentLabel: destination.label,
     /** A press only explains that the chosen machine is not connected; it never records. */
-    ...(!rawAudio && destination.disconnectedLabel !== undefined
-      ? { destinationDisconnected: true }
-      : {}),
+    destinationDisconnected: destination.disconnectedLabel !== undefined,
     setup: {
       ...dialog,
       setOpen: (open: boolean) => {

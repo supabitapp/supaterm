@@ -153,6 +153,7 @@ export function ReadOnlyThreadTimeline(props: {
           runningRunId={runningRunId}
           turnDiffSummaries={NO_TURN_DIFFS}
           runs={projection.runs}
+          workflowAgents={deriveWorkflowAgentCounts(projection.subagents)}
           routeThreadKey={threadKey}
           supportsConversationRollback={false}
           onRevertToTurnCount={ignore}

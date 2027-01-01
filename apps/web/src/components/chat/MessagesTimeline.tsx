@@ -97,6 +97,7 @@ import { resolveWorkGroupScrollAnchor } from "@supaterm/client-runtime/work-log/
 import type { WorkflowOpening } from "@supaterm/client-runtime/state/subagentRuntime";
 import type { ThreadRunSummary } from "@supaterm/client-runtime/state/models";
 import { observeResize } from "~/lib/observeResize";
+import { useOwnerWindow } from "~/lib/ownerWindow";
 import { useTimelineResizePin } from "./useTimelineResizePin";
 import { preserveReadingPosition } from "~/lib/preserveReadingPosition";
 import { useStableCallback } from "~/hooks/useStableCallback";
@@ -153,7 +154,9 @@ import { resolveCitationPhase, type CitedHistory } from "./citationProcedure";
 import {
   type TimelineLatestRun,
   resolveTimelineIsAtEnd,
+  timelineRowSpanIndices,
   type MessagesTimelineRow,
+  type MessagesTimelineRowsInput,
   timelineTurnFoldRunIdsByEntryId,
   liveAnswerPreview,
   workGroupDetailsRowId,
@@ -634,16 +637,16 @@ const ConversationTimeline = memo(function ConversationTimeline({
   useEffect(() => {
     if (settlingListIdentity === null) return;
     let second: number | null = null;
-    const first = requestAnimationFrame(() => {
-      second = requestAnimationFrame(() => {
+    const first = ownerWindow.requestAnimationFrame(() => {
+      second = ownerWindow.requestAnimationFrame(() => {
         setSettlingListIdentity((current) => (current === settlingListIdentity ? null : current));
       });
     });
     return () => {
-      cancelAnimationFrame(first);
-      if (second !== null) cancelAnimationFrame(second);
+      ownerWindow.cancelAnimationFrame(first);
+      if (second !== null) ownerWindow.cancelAnimationFrame(second);
     };
-  }, [settlingListIdentity]);
+  }, [ownerWindow, settlingListIdentity]);
 
   const measureTimelineRow = (key: string) => {
     const state = listRef.current?.getState();
@@ -1116,9 +1119,9 @@ const ConversationTimeline = memo(function ConversationTimeline({
   };
   // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- schedules a frame that prefetches older thread history from LegendList's rendered state
   useEffect(() => {
-    const frame = requestAnimationFrame(handleHistoryPrefetch);
-    return () => cancelAnimationFrame(frame);
-  }, [handleHistoryPrefetch]);
+    const frame = ownerWindow.requestAnimationFrame(handleHistoryPrefetch);
+    return () => ownerWindow.cancelAnimationFrame(frame);
+  }, [handleHistoryPrefetch, ownerWindow]);
   const handleListLoad = () => {
     onCitationListLoad();
     setFindListReady(true);
@@ -1203,13 +1206,13 @@ const ConversationTimeline = memo(function ConversationTimeline({
   const contentOverflowFrameRef = useRef<number | null>(null);
   const cancelContentOverflowFrame = () => {
     if (contentOverflowFrameRef.current !== null) {
-      cancelAnimationFrame(contentOverflowFrameRef.current);
+      ownerWindow.cancelAnimationFrame(contentOverflowFrameRef.current);
       contentOverflowFrameRef.current = null;
     }
   };
   const reportContentOverflow = () => {
     if (!onContentOverflowChange || contentOverflowFrameRef.current !== null) return;
-    contentOverflowFrameRef.current = requestAnimationFrame(() => {
+    contentOverflowFrameRef.current = ownerWindow.requestAnimationFrame(() => {
       contentOverflowFrameRef.current = null;
       onContentOverflowChange(measureContentOverflow());
     });
@@ -1294,11 +1297,11 @@ const ConversationTimeline = memo(function ConversationTimeline({
   useEffect(
     () => () => {
       if (minimapRefreshFrameRef.current !== null) {
-        cancelAnimationFrame(minimapRefreshFrameRef.current);
+        ownerWindow.cancelAnimationFrame(minimapRefreshFrameRef.current);
         minimapRefreshFrameRef.current = null;
       }
     },
-    [],
+    [ownerWindow],
   );
 
   const savedLiveFollowEnabledRef = useRef(liveFollowEnabled);
@@ -1868,56 +1871,58 @@ const ConversationTimeline = memo(function ConversationTimeline({
                     : {})}
                 />
               ) : null}
-              <LegendList<MessagesTimelineRow>
-                ref={setTimelineList}
-                data={rows}
-                extraData={listExtraData}
-                keyExtractor={keyExtractor}
-                getItemType={getItemType}
-                renderItem={renderItem}
-                recycleItems={false}
-                estimatedItemSize={90}
-                initialScrollAtEnd={!findActive && citationRequest === null && !opensAwayFromEnd}
-                // Legend needs a data refresh to mount new pins without a scroll event.
-                dataVersion={`${readyCitationRequest?.key ?? listIdentityKey}:${alwaysRenderKeys.join(",")}`}
-                {...(alwaysRender ? { alwaysRender } : {})}
-                onLoad={handleListLoad}
-                {...(anchoredEndSpace ? { anchoredEndSpace } : {})}
-                contentInsetEndAdjustment={anchoredEndSpace ? contentInsetEndAdjustment : 0}
-                maintainScrollAtEnd={resizePin.maintainScrollAtEnd}
-                onLayout={resizePin.onViewportResize}
-                // A restore owns the scroll position until it lands. Anchoring would
-                // move it for the previous thread's header as the list swaps threads.
-                maintainVisibleContentPosition={
-                  findActive || citationPositioning || restoringThreadPosition
-                    ? false
-                    : maintainVisibleContentPosition
-                }
-                maintainScrollAtEndThreshold={1}
-                onScroll={handleScroll}
-                onStartReached={handleHistoryPrefetch}
-                onStartReachedThreshold={THREAD_HISTORY_PREFETCH_VIEWPORTS}
-                onItemSizeChanged={handleItemSizeChanged}
-                onMetricsChange={scheduleMinimapRefresh}
-                // Keyboard scrolling only moves the focused element; F6 and clicks land here.
-                tabIndex={-1}
-                data-workspace-focus-default
-                // LegendList defaults this to true and writes inline overflowX: "auto", overriding overflow-x-hidden.
-                showsHorizontalScrollIndicator={false}
-                style={{ scrollPaddingBlockEnd: contentInsetEndAdjustment }}
-                className={cn(
-                  "messages-timeline-scroll scrollbar-gutter-both h-full min-h-0 overflow-x-hidden overscroll-y-contain [overflow-anchor:none] scrollbar-corner-inset",
-                  topFadeEnabled && "topbar-scroll-fade",
-                  // Scrolling to an unmeasured row lands a frame late; don't paint the rows it passes.
-                  restoringThreadPosition &&
-                    anchorLastUserMessage &&
-                    restoreRowIndex >= 0 &&
-                    alignedThreadKey !== listIdentityKey &&
-                    "invisible",
-                )}
-                ListHeaderComponent={listHeader}
-                ListFooterComponent={timelineListFooter}
-              />
+              <SelectedTimelineRowIdsCtx value={selectedRowIds}>
+                <LegendList<MessagesTimelineRow>
+                  ref={setTimelineList}
+                  data={rows}
+                  extraData={listExtraData}
+                  keyExtractor={keyExtractor}
+                  getItemType={getItemType}
+                  renderItem={renderItem}
+                  recycleItems={false}
+                  estimatedItemSize={90}
+                  initialScrollAtEnd={!findActive && citationRequest === null && !opensAwayFromEnd}
+                  // Legend needs a data refresh to mount new pins without a scroll event.
+                  dataVersion={`${readyCitationRequest?.key ?? listIdentityKey}:${alwaysRenderKeys.join(",")}`}
+                  {...(alwaysRender ? { alwaysRender } : {})}
+                  onLoad={handleListLoad}
+                  {...(anchoredEndSpace ? { anchoredEndSpace } : {})}
+                  contentInsetEndAdjustment={anchoredEndSpace ? contentInsetEndAdjustment : 0}
+                  maintainScrollAtEnd={resizePin.maintainScrollAtEnd}
+                  onLayout={resizePin.onViewportResize}
+                  // A restore owns the scroll position until it lands. Anchoring would
+                  // move it for the previous thread's header as the list swaps threads.
+                  maintainVisibleContentPosition={
+                    findActive || citationPositioning || restoringThreadPosition
+                      ? false
+                      : maintainVisibleContentPosition
+                  }
+                  maintainScrollAtEndThreshold={1}
+                  onScroll={handleScroll}
+                  onStartReached={handleHistoryPrefetch}
+                  onStartReachedThreshold={THREAD_HISTORY_PREFETCH_VIEWPORTS}
+                  onItemSizeChanged={handleItemSizeChanged}
+                  onMetricsChange={scheduleMinimapRefresh}
+                  // Keyboard scrolling only moves the focused element; F6 and clicks land here.
+                  tabIndex={-1}
+                  data-workspace-focus-default
+                  // LegendList defaults this to true and writes inline overflowX: "auto", overriding overflow-x-hidden.
+                  showsHorizontalScrollIndicator={false}
+                  style={{ scrollPaddingBlockEnd: contentInsetEndAdjustment }}
+                  className={cn(
+                    "messages-timeline-scroll scrollbar-gutter-both h-full min-h-0 overflow-x-hidden overscroll-y-contain [overflow-anchor:none] scrollbar-corner-inset",
+                    topFadeEnabled && "topbar-scroll-fade",
+                    // Scrolling to an unmeasured row lands a frame late; don't paint the rows it passes.
+                    restoringThreadPosition &&
+                      anchorLastUserMessage &&
+                      restoreRowIndex >= 0 &&
+                      alignedThreadKey !== listIdentityKey &&
+                      "invisible",
+                  )}
+                  ListHeaderComponent={listHeader}
+                  ListFooterComponent={timelineListFooter}
+                />
+              </SelectedTimelineRowIdsCtx>
               {loadingTimeline ? (
                 <div className="absolute inset-0">
                   <ThreadTimelineLoading bottomInset={contentInsetEndAdjustment} />

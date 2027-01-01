@@ -257,7 +257,7 @@ const ComposerPendingUserInputCard = memo(function ComposerPendingUserInputCard(
     };
     ownerDocument.addEventListener("keydown", handler);
     return () => ownerDocument.removeEventListener("keydown", handler);
-  }, [activeQuestion, isPaneInputOwner, ownerDocument, shortcutOptionCount]);
+  }, [activeQuestion, isPaneInputOwner, ownerDocument, ownerWindow, shortcutOptionCount]);
 
   if (!activeQuestion) {
     return null;

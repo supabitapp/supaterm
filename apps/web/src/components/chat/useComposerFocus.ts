@@ -12,6 +12,7 @@ export function useComposerFocus(composerRef: ComposerHandleRef, isPaneInputOwne
     composerRef.current?.focusAtEnd();
   });
   const restoreComposerFocus = useStableCallback(() => {
+    if (!isPaneInputOwner()) return;
     composerRef.current?.focusWhereLeft();
   });
   const scheduleComposerFocus = useStableCallback(() => {

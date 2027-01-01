@@ -311,8 +311,6 @@ export function composerCommandKeyHandler(input: {
         (submissionIntent === "foreground" && !event.metaKey && !event.ctrlKey))
     ) {
       const currentItems = composerMenuItemsRef.current;
-      const selectedItem =
-        activeComposerMenuItemRef.current ?? (key === "Tab" ? currentItems[0] : null);
       if (
         (key === "ArrowDown" || key === "ArrowUp") &&
         currentItems.length > 0 &&
@@ -326,7 +324,8 @@ export function composerCommandKeyHandler(input: {
       if (key === "Enter" || key === "Tab") {
         const activeItemId = readActiveComposerMenuItemId();
         const selectedItem =
-          currentItems.find((item) => item.id === activeItemId) ?? currentItems[0];
+          currentItems.find((item) => item.id === activeItemId) ??
+          (key === "Tab" ? currentItems[0] : undefined);
         if (selectedItem) {
           onSelectComposerItem(selectedItem);
           return true;

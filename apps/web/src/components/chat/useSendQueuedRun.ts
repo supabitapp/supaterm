@@ -5,13 +5,17 @@ import { useContext } from "react";
 import { errorDisplayMessage } from "@supaterm/client-runtime/errors";
 import {
   isAtomCommandInterrupted,
+  isQueuedMessageAlreadyNext,
   squashAtomCommandFailure,
 } from "@supaterm/client-runtime/state/runtime";
 import { queuedSkillRestart } from "@supaterm/client-runtime/state/thread-execution";
-import type { ThreadQueueWorkflowState } from "@supaterm/client-runtime/state/thread-workflows";
+import {
+  QUEUED_MESSAGE_ALREADY_NEXT,
+  type ThreadQueueWorkflowState,
+} from "@supaterm/client-runtime/state/thread-workflows";
 import type { EnvironmentId, RunId, ThreadId } from "@supaterm/contracts/baseSchemas";
 import { msg, useMessages } from "gt-react";
-import { threadEnvironment } from "../../state/threads";
+import { environmentThreadDetails, threadEnvironment } from "../../state/threads";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { stackedThreadToast, toastManager } from "../ui/toast";
 import { queuedRunEdits } from "./queuedMessageEdit";
@@ -44,12 +48,22 @@ export function useSendQueuedRun() {
     if (result._tag !== "Failure" || isAtomCommandInterrupted(result)) return;
     const error = squashAtomCommandFailure(result);
     const restart = queuedSkillRestart(error, activeRun, m);
-    const showError = (cause: unknown) =>
+    const showError = (cause: unknown) => {
+      if (isQueuedMessageAlreadyNext(cause)) {
+        toastManager.add({
+          id: `queued-message-next:${queuedRunId}`,
+          type: "info",
+          title: m(QUEUED_MESSAGE_ALREADY_NEXT.title),
+          description: m(QUEUED_MESSAGE_ALREADY_NEXT.description),
+        });
+        return;
+      }
       toastManager.add({
         type: "error",
         title: m(msg("Could not send queued message")),
         description: errorDisplayMessage(cause, m) ?? m(msg("An error occurred.")),
       });
+    };
     if (!restart) {
       showError(error);
       return;
@@ -69,7 +83,11 @@ export function useSendQueuedRun() {
         actionProps: {
           children: restart.confirmText,
           onClick: async () => {
-            if (registry.get(busy) !== null || queuedRunEdits.get(key)?.runId === queuedRunId)
+            if (
+              registry.get(busy) !== null ||
+              registry.get(environmentThreadDetails.queueMovingAtom({ environmentId, threadId })) ||
+              queuedRunEdits.get(key)?.runId === queuedRunId
+            )
               return;
             toastManager.close(id);
             registry.set(busy, queuedRunId);

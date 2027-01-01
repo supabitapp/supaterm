@@ -321,6 +321,7 @@ function Probe(props: {
     projectName: props.projectName,
     cleanup: props.cleanup,
     canNavigateToSettings: props.canNavigateToSettings,
+    disabled: props.disabled,
     ownerKey: props.ownerKey ?? "draft",
     persistentDraft: props.persistent
       ? {

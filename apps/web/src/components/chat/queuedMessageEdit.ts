@@ -1,7 +1,10 @@
 import type { ReferenceContextRecord } from "../../lib/composerContextRecords";
-import { resolveQueuedEditExit } from "@supaterm/client-runtime/queued-run-edit";
+import {
+  makeQueuedRunEditStore,
+  resolveQueuedEditExit,
+} from "@supaterm/client-runtime/queued-run-edit";
 import * as Equal from "effect/Equal";
-import type { EnvironmentId, ThreadId } from "@supaterm/contracts/baseSchemas";
+import type { EnvironmentId, MessageId, RunId, ThreadId } from "@supaterm/contracts/baseSchemas";
 import type {
   ChatAttachment,
   ChatFileAttachment,
@@ -76,7 +79,8 @@ export interface EditingQueuedRun {
   readonly originalAttachments: ReadonlyArray<ChatAttachment>;
   readonly existingAttachments: ReadonlyArray<ChatAttachment>;
   readonly context?: OrchestrationMessageContext | undefined;
-  readonly originalReplyContextId?: ResponseContextRecord["contextId"] | undefined;
+  /** The reply the edit draft owns, so a cancelled or replaced one is not kept from `context`. */
+  readonly originalReply?: ResponseContextRecord | undefined;
   readonly originalContextRecords: ReadonlyArray<ComposerContextRecord>;
   readonly originalPreviewAnnotations: HydratedQueuedEditContext["originalPreviewAnnotations"];
   readonly lossyAnnotationIds: HydratedQueuedEditContext["lossyAnnotationIds"];

@@ -2827,6 +2827,13 @@ function ComposerPromptEditorTiptapInner(
                     aria-label={placeholderAction.label}
                     className="pointer-events-auto relative ms-2 inline-flex cursor-pointer align-middle pointer-coarse:after:absolute pointer-coarse:after:left-1/2 pointer-coarse:after:top-1/2 pointer-coarse:after:size-full pointer-coarse:after:min-h-11 pointer-coarse:after:min-w-11 pointer-coarse:after:-translate-x-1/2 pointer-coarse:after:-translate-y-1/2"
                     onPointerDown={(event) => event.preventDefault()}
+                    // Screen readers can focus this from browse mode. Focus moves before the browser
+                    // inserts the key, so the letter starts the draft. Space still presses the button.
+                    onKeyDown={(event) => {
+                      if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey)
+                        return;
+                      if (event.key !== " " && /^.$/u.test(event.key)) focusAt(0);
+                    }}
                     onClick={() => placeholderAction.onSelect()}
                   >
                     <span className="pointer-coarse:hidden">

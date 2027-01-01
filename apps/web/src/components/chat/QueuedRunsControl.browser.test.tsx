@@ -22,6 +22,7 @@ const state = vi.hoisted(() => ({
   workflow: null as unknown,
   commands: [] as Array<{ command: unknown; input: unknown }>,
   commandResult: undefined as unknown,
+  command: vi.fn<() => Promise<unknown>>(),
 }));
 
 vi.mock(import("@supaterm/client-runtime/state/thread-workflows"), async (importOriginal) => ({
@@ -89,7 +90,7 @@ vi.mock(import("../../state/use-atom-command"), async (importOriginal) => ({
         input as Parameters<typeof threadEnvironment.reorderQueuedRun.run>[1],
       );
     }
-    return state.commandResult;
+    return state.command();
   }) as never,
 }));
 
@@ -138,6 +139,7 @@ function setup() {
   state.workflow = null;
   state.commands = [];
   state.commandResult = undefined;
+  state.command.mockReset().mockImplementation(async () => state.commandResult);
 }
 
 const baseProps = {
@@ -641,9 +643,10 @@ it("keeps a blocked skill confirmation available and blocks edits during the sen
     .mockReturnValueOnce(removal.promise)
     .mockReturnValueOnce(retry.promise);
   const ref = createRef<QueuedRunsControlHandle>();
+  const onEditQueuedRun = vi.fn();
   await using _screen = await renderUi(
-    <ToastProvider position="bottom-left">
-      <QueuedRunsControl {...baseProps} ref={ref} />
+    <ToastProvider>
+      <QueuedRunsControl {...baseProps} ref={ref} onEditQueuedRun={onEditQueuedRun} />
     </ToastProvider>,
   );
   await act(async () => {
@@ -660,7 +663,8 @@ it("keeps a blocked skill confirmation available and blocks edits during the sen
   await expect.element(edit).toBeEnabled();
   await confirm.click();
   expect(state.command).toHaveBeenCalledTimes(3);
-  expect(ref.current?.editLatest(false)).toBe(false);
+  ref.current?.editLatest(false);
+  expect(onEditQueuedRun).not.toHaveBeenCalled();
   await expect.element(edit).toBeDisabled();
   await act(async () => {
     retry.resolve(AsyncResult.success(undefined));

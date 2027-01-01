@@ -409,7 +409,7 @@ export function DraftProjectPicker({
               }
               event.preventDefault();
               event.stopPropagation();
-              toggleProjectGroupPin(group);
+              if (!event.repeat) toggleProjectGroupPin(group);
             }}
           />
           <ComboboxEmpty>

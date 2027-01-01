@@ -2568,8 +2568,10 @@ describe("MessagesTimeline thread find", () => {
   }) {
     const [staticProps] = useState(baseProps);
     const listRef = useRef<LegendListRef | null>(null);
+    const composerRef = useRef<ChatComposerHandle | null>(null);
     const follow = useTimelineFollow({
       legendListRef: listRef,
+      composerRef,
       composerTimelineInset: 0,
       routeThreadKey,
       activeThreadKey: routeThreadKey,
@@ -2602,13 +2604,13 @@ describe("MessagesTimeline thread find", () => {
           onIsAtEndChange={follow.onIsAtEndChangeStable}
           onViewportAttach={follow.attachTimelineViewport}
         />
-        {follow.showScrollToBottom ? (
-          <ScrollToEndButton
-            summary={null}
-            bottom={4}
-            onScrollToEnd={() => follow.scrollToEnd(true)}
-          />
-        ) : null}
+        <ScrollToEndPill
+          show={follow.showScrollToBottom}
+          bottom={4}
+          summary={null}
+          composerOverlay={null}
+          onScrollToEnd={() => follow.scrollToEnd(true)}
+        />
       </div>
     );
   }
@@ -2717,7 +2719,9 @@ describe("MessagesTimeline thread find", () => {
     let shownOnTheWay = false;
     const observer = new MutationObserver(() => {
       shownOnTheWay ||=
-        distanceFromEnd(viewport) > 40 && screen.buttons("Scroll to end").length > 0;
+        distanceFromEnd(viewport) > 40 &&
+        // The pressed pill stays for its exit transition.
+        screen.buttons("Scroll to end").some((button) => !button.closest("[data-ending-style]"));
     });
     observer.observe(screen.container, { childList: true, subtree: true });
     using _observer = { [Symbol.dispose]: () => observer.disconnect() };
@@ -3402,8 +3406,10 @@ it("follows the end and pages in a thread pop-out while the main window draws no
   function FollowingTimeline({ entries }: { entries: Entry[] }) {
     const [staticProps] = useState(baseProps);
     const listRef = useRef<LegendListRef | null>(null);
+    const composerRef = useRef<ChatComposerHandle | null>(null);
     const follow = useTimelineFollow({
       legendListRef: listRef,
+      composerRef,
       composerTimelineInset: 0,
       routeThreadKey,
       activeThreadKey: routeThreadKey,

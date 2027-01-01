@@ -6,6 +6,8 @@ import {
 } from "@supaterm/shared/htmlRender";
 import { useRef, useState, type ComponentProps } from "react";
 
+import { useOwnerWindow } from "~/lib/ownerWindow";
+
 import { HtmlRenderDocument } from "../files/BrowserDocumentFrame";
 import { ExpandedPreviewDialog } from "./ExpandedPreviewDialog";
 

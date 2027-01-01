@@ -1,14 +1,12 @@
-import { RegistryContext, useAtomValue } from "@effect/atom-react";
+import { RegistryContext, useAtom, useAtomValue } from "@effect/atom-react";
 import { scopedThreadKey, scopeThreadRef } from "@supaterm/client-runtime/environment";
-import { errorDisplayMessage, thrownErrorMessage } from "@supaterm/client-runtime/errors";
+import { errorDisplayMessage } from "@supaterm/client-runtime/errors";
 import {
   isAtomCommandInterrupted,
-  isQueuedMessageAlreadyNext,
   squashAtomCommandFailure,
 } from "@supaterm/client-runtime/state/runtime";
 import {
   type QueuedThreadRun,
-  QUEUED_MESSAGE_ALREADY_NEXT,
   queuedRunMoves,
 } from "@supaterm/client-runtime/state/thread-workflows";
 import { composerSummary } from "@supaterm/shared/composerPreview";
@@ -32,15 +30,7 @@ import {
   XIcon,
 } from "@supaterm/icons";
 import * as DateTime from "effect/DateTime";
-import {
-  useContext,
-  useId,
-  useImperativeHandle,
-  useRef,
-  useState,
-  type ReactNode,
-  type Ref,
-} from "react";
+import { useContext, useId, useImperativeHandle, useState, type ReactNode, type Ref } from "react";
 
 import { useAssetUrls } from "../../assets/assetUrls";
 import { AnimatedHeight } from "../AnimatedHeight";
@@ -54,7 +44,6 @@ import { InlineConfirmButton } from "../InlineConfirm";
 import { formatShortcutKeyParts, formatShortcutLabel } from "../../keybindings";
 import { Button, InlineButton } from "../ui/button";
 import { Kbd, KbdGroup } from "../ui/kbd";
-import { useAtom } from "@effect/atom-react";
 import { queueBusyRunAtom, useSendQueuedRun } from "./useSendQueuedRun";
 import { toastManager } from "../ui/toast";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
@@ -107,7 +96,6 @@ export function QueuedRunsControl({
   readonly editingRunId: RunId | null;
   readonly isSavingEdit?: boolean;
   readonly workspaceMissing?: boolean;
-  /** Set while something else holds the composer, such as an open question. */
   /** Set while something else holds the composer, such as an open question or another edit. */
   readonly editBlockedReason: string | null;
   readonly onEditQueuedRun: (request: EditQueuedRunRequest) => void;
@@ -138,9 +126,8 @@ export function QueuedRunsControl({
   const reorder = useAtomCommand(threadEnvironment.reorderQueuedRun);
   const [showAll, setShowAll] = useState(false);
   const queueListId = useId();
-  const [busyRunId, setBusyRunId] = useState<RunId | null>(null);
+  const [busyRunId, setBusyRunId] = useAtom(queueBusyRunAtom(scopedThreadKey(target)));
   const busy = moving || busyRunId !== null;
-  const steerInFlightRef = useRef(false);
   const queuedImageAttachmentResources = queuedImageResources(queued);
   const queuedImageAttachmentUrls = useAssetUrls(
     props.environmentId,
@@ -178,47 +165,13 @@ export function QueuedRunsControl({
 
   const sendQueuedMessage = async (queuedRunId: RunId) => {
     const entry = queued.find(({ run }) => run.id === queuedRunId);
-    if (
-      !entry ||
-      !canSendRun(entry.startsOwnTurn, entry.stopBlocksPromotion) ||
-      steerInFlightRef.current
-    )
-      return;
-    steerInFlightRef.current = true;
-    setBusyRunId(queuedRunId);
-    const result = workflow?.canSendNow
-      ? await resume({
-          environmentId: props.environmentId,
-          input: { threadId: props.threadId, runId: queuedRunId },
-        })
-      : activeRun !== null
-        ? await promote({
-            environmentId: props.environmentId,
-            input: { threadId: props.threadId, queuedRunId, targetRunId: activeRun.id },
-          })
-        : null;
-    steerInFlightRef.current = false;
-    setBusyRunId(null);
-    if (result?._tag === "Failure" && !isAtomCommandInterrupted(result)) {
-      const error = squashAtomCommandFailure(result);
-      if (isQueuedMessageAlreadyNext(error)) {
-        toastManager.add({
-          id: `queued-message-next:${queuedRunId}`,
-          type: "info",
-          title: messages(QUEUED_MESSAGE_ALREADY_NEXT.title),
-          description: messages(QUEUED_MESSAGE_ALREADY_NEXT.description),
-        });
-        return;
-      }
-      toastManager.add({
-        type: "error",
-        title: messages(msg("Could not send queued message")),
-        description:
-          error instanceof Error
-            ? (thrownErrorMessage(error, messages) ?? error.message)
-            : messages(msg("An error occurred.")),
-      });
-    }
+    if (!entry || !canSendRun(entry.startsOwnTurn, entry.stopBlocksPromotion)) return;
+    await sendQueuedRun(
+      props.environmentId,
+      props.threadId,
+      queuedRunId,
+      workflow?.canSendNow ? null : activeRun,
+    );
   };
 
   const collapsible = items.length > QUEUE_VISIBLE_ROWS;

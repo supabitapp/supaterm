@@ -1088,10 +1088,8 @@ function ChatViewContent(props: ChatViewProps) {
   // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- window dragend listener that clears the workspace file drag state
   useEffect(() => {
     if (!isWorkspaceFileDragActive) return;
-    const clearWorkspaceFileDrag = () => setIsWorkspaceFileDragActive(false);
-    ownerWindow.addEventListener("dragend", clearWorkspaceFileDrag);
-    return () => ownerWindow.removeEventListener("dragend", clearWorkspaceFileDrag);
-  }, [isWorkspaceFileDragActive, ownerWindow]);
+    return onDragEndInAnyWindow(() => setIsWorkspaceFileDragActive(false));
+  }, [isWorkspaceFileDragActive]);
   const isMobileViewport = useMediaQuery("max-sm");
   // Focusing the composer without a tap raises the on-screen keyboard on touch devices.
   const isCoarsePointer = useMediaQuery({ pointer: "coarse" });
@@ -2357,8 +2355,11 @@ function ChatViewContent(props: ChatViewProps) {
     sendInFlightRef,
   });
 
-  const { focusComposer: focusComposerStable, scheduleComposerFocus: scheduleComposerFocusStable } =
-    useComposerFocus(composerRef, isPaneInputOwner);
+  const {
+    focusComposer: focusComposerStable,
+    restoreComposerFocus,
+    scheduleComposerFocus: scheduleComposerFocusStable,
+  } = useComposerFocus(composerRef, isPaneInputOwner);
   const canInterruptRunningThread =
     canOperateThread && deriveCanInterruptRunningThread(activeThread !== undefined, activeRuntime);
   const onInterrupt = async () => {
@@ -4624,7 +4625,7 @@ function ChatViewContent(props: ChatViewProps) {
               </span>
               <ScrollToEndPill
                 key={routeThreadKey}
-                show={showScrollToBottom && !isThreadFindActive}
+                show={showScrollToBottom}
                 bottom={scrollToEndClearance + 4}
                 summary={scrollToEndSummary}
                 composerOverlay={composerOverlayElement}
@@ -5002,7 +5003,7 @@ function ChatViewContent(props: ChatViewProps) {
                 onStartFromOriginChange={onStartFromOriginChange}
                 {...pullRequestCheckoutProps}
                 onComposerFocusRequest={scheduleComposerFocusStable}
-                {...(isGitRepo ? { onOpenChanges: openChangesFromThreadPanelStable } : {})}
+                onOpenChanges={openChangesFromThreadPanelStable}
                 onRunProjectScript={runProjectActionStable}
                 onAddProjectScript={saveProjectScriptStable}
                 onUpdateProjectScript={updateProjectScriptStable}

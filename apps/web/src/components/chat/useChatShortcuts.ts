@@ -193,6 +193,7 @@ export function useChatShortcuts(input: ChatShortcutsInput) {
         }
       }
     }
+    if (command === "chat.find" && event && view.document.querySelector(OPEN_LAYER)) return false;
     const fromComposer = composerShortcutCommands(
       input.composerRef,
       input.branchToolbarRef,

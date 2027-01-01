@@ -128,13 +128,20 @@ export const ComposerCommandMenu = memo(function ComposerCommandMenu(props: {
   emptyStateText?: string;
   highlight: ComposerMenuHighlight;
   searchKey: string | null;
+  /** Unset, the first item is active until the user moves the highlight. */
+  defaultToFirst?: boolean;
   onSelect: (item: ComposerCommandItem) => void;
   onDismiss: () => void;
 }) {
   const gt = useGT();
   const m = useMessages();
-  const { highlight, searchKey } = props;
-  const activeItemId = useComposerMenuActiveItemId(highlight, props.items, searchKey);
+  const { highlight, searchKey, defaultToFirst = true } = props;
+  const activeItemId = useComposerMenuActiveItemId(
+    highlight,
+    props.items,
+    searchKey,
+    defaultToFirst,
+  );
   const listRef = useRef<HTMLDivElement>(null);
   const [scrollElement, setScrollElement] = useState<HTMLElement | null>(null);
   const highlightScrollTopRef = useRef<number | null>(null);
@@ -235,6 +242,7 @@ export const ComposerCommandMenu = memo(function ComposerCommandMenu(props: {
       highlight={highlight}
       items={props.items}
       searchKey={searchKey}
+      defaultToFirst={defaultToFirst}
       index={index}
       itemCount={props.items.length}
       optionId={composerSuggestionOptionId(props.listId, item.id)}
@@ -342,19 +350,25 @@ function HighlightableMenuItem({
   highlight,
   items,
   searchKey,
+  defaultToFirst,
   ...row
 }: Omit<ComponentProps<typeof ComposerCommandMenuItem>, "isActive"> & {
   highlight: ComposerMenuHighlight;
   items: ReadonlyArray<ComposerCommandItem>;
   searchKey: string | null;
+  defaultToFirst: boolean;
 }) {
   const isActive = useStore(
     highlight,
     (state) =>
       // Only the picked row or the first can be active, so the others skip searching the list.
       (row.index === 0 || state.highlightedItemId === row.item.id) &&
-      resolveComposerMenuActiveItemId({ items, currentSearchKey: searchKey, ...state }) ===
-        row.item.id,
+      resolveComposerMenuActiveItemId({
+        items,
+        currentSearchKey: searchKey,
+        defaultToFirst,
+        ...state,
+      }) === row.item.id,
   );
   return <ComposerCommandMenuItem {...row} isActive={isActive} />;
 }
@@ -461,23 +475,7 @@ const ComposerCommandMenuItem = memo(function ComposerCommandMenuItem(props: {
             props.item.label
           )}
         </span>
-        <Tooltip open={descriptionTruncated && !props.descriptionDismissed}>
-          <TooltipTrigger
-            tabIndex={-1}
-            render={
-              <span
-                ref={descriptionRef}
-                dir={props.item.type === "path" ? "ltr" : "auto"}
-                className="min-w-0 flex-1 truncate text-left text-secondary-label text-sm"
-              />
-            }
-          >
-            {props.item.description}
-          </TooltipTrigger>
-          <TooltipPopup dir={props.item.type === "path" ? "ltr" : undefined}>
-            {props.item.description}
-          </TooltipPopup>
-        </Tooltip>
+        <ItemDescription item={props.item} isActive={props.isActive} />
         {skillSourceKind ? (
           <SkillSourceBadge
             kind={skillSourceKind}
@@ -514,7 +512,7 @@ function ItemDescription({ item, isActive }: { item: ComposerCommandItem; isActi
 
   const spanProps = {
     dir: item.type === "path" ? "ltr" : "auto",
-    className: "min-w-0 flex-1 truncate text-left text-secondary-label text-xs",
+    className: "min-w-0 flex-1 truncate text-left text-secondary-label text-sm",
   };
   if (!isActive && !popupMounted) return <span {...spanProps}>{item.description}</span>;
   return (

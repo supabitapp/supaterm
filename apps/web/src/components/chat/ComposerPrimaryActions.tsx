@@ -268,7 +268,19 @@ export function useComposerStop(input: {
     input.onInterrupt();
   };
   useImperativeHandle(input.stopRef, () => ({ requestStop: () => request(false) }));
-  return { phase: stop.phase, request: () => request(true) };
+  const sendPress = useRef<ComposerPress | null>(null);
+  return {
+    phase: stop.phase,
+    // Stop takes the clicked action's place, so the second half of a double click would land on it.
+    noteSendClick: (event: ReactMouseEvent) => {
+      sendPress.current = pointerPress(event);
+    },
+    clickStop: (event: ReactMouseEvent) => {
+      const press = pointerPress(event);
+      if (press && sendPress.current && stopPressRepeatsSend(sendPress.current, press)) return;
+      request(true);
+    },
+  };
 }
 
 export function ComposerStopButton(props: {
@@ -292,9 +304,9 @@ export function ComposerStopButton(props: {
           )}
           onPointerDown={props.preserveComposerFocusOnPointerDown ? preventPointerFocus : undefined}
           disabled={!canOperateThread || stopping}
-          onClick={() => {
+          onClick={(event) => {
             if (!canOperateThread || stopping) return;
-            props.onStop();
+            props.onStop(event);
           }}
           aria-label={stopping ? gt`Stopping` : gt`Stop generation`}
         />
@@ -423,7 +435,7 @@ export const ComposerPrimaryActions = memo(function ComposerPrimaryActions({
       stopping={stopping}
       insidePendingAction={insidePendingAction}
       preserveComposerFocusOnPointerDown={preserveComposerFocusOnPointerDown}
-      onStop={stop.request}
+      onStop={stop.clickStop}
     />
   );
 
@@ -510,7 +522,7 @@ export const ComposerPrimaryActions = memo(function ComposerPrimaryActions({
           event.preventDefault();
           return;
         }
-        noteSendClick(event);
+        stop.noteSendClick(event);
         if (showResume) onResume?.();
         else onSubmitMessage?.(event);
       }}
