@@ -134,6 +134,40 @@ describe("mergeUsage", () => {
     expect(merged.contributingEnvironments).toEqual(["env-a"]);
   });
 
+  it("counts a shared Cursor account once without reporting a shared directory", () => {
+    const homePath = "cursor-account:abc";
+    const account = {
+      provider: "cursor" as const,
+      hostId: "cursor.com",
+      homePath,
+      volumeId: "abc",
+    };
+    const usage = bucket({ provider: "cursor", sourcePath: homePath });
+    const merged = mergeUsage(
+      [
+        environment("env-a", summary([usage], [account])),
+        environment("env-b", summary([usage], [account])),
+      ],
+      USAGE_CONTRACT_VERSION,
+    );
+
+    expect(merged.costUsd).toBe(10);
+    expect(merged.sessions).toBe(1);
+    expect(merged.duplicateSources).toEqual([]);
+
+    // Until the account's first read finishes, servers on one machine report this placeholder.
+    const loading = { ...account, hostId: "mac", homePath: "cursor-account", volumeId: "" };
+    expect(
+      mergeUsage(
+        [
+          environment("env-a", summary([], [loading])),
+          environment("env-b", summary([], [loading])),
+        ],
+        USAGE_CONTRACT_VERSION,
+      ).duplicateSources,
+    ).toEqual([]);
+  });
+
   it("drops only the duplicated provider, keeping the environment's other one", () => {
     const sharedClaude = {
       provider: "claude" as const,
