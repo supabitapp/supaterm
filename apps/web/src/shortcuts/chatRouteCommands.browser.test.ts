@@ -63,9 +63,17 @@ const CHAT: Match[] = [
   { routeId: "/_chat", pathname: "/" },
 ];
 
-function pressEscape(): KeyboardEvent {
-  const event = new KeyboardEvent("keydown", { key: "Escape", cancelable: true, bubbles: true });
-  window.dispatchEvent(event);
+function pressEscape(
+  target: EventTarget = window,
+  modifiers?: Pick<KeyboardEventInit, "shiftKey">,
+): KeyboardEvent {
+  const event = new KeyboardEvent("keydown", {
+    key: "Escape",
+    cancelable: true,
+    bubbles: true,
+    ...modifiers,
+  });
+  target.dispatchEvent(event);
   return event;
 }
 
@@ -118,8 +126,16 @@ describe("chat route commands", () => {
     selectThread("env:thread-1");
     pressEscape();
     expect(useThreadSelectionStore.getState().selectedThreadKeys.size).toBe(0);
+    pressEscape(window, { shiftKey: true });
+    const modal = document.createElement("div");
+    modal.setAttribute("role", "dialog");
+    modal.setAttribute("aria-modal", "true");
+    document.body.append(modal);
+    stack.defer(() => modal.remove());
+    pressEscape(modal);
+    pressEscape();
     expect(routerNavigate).not.toHaveBeenCalled();
-
+    modal.remove();
     expect(pressEscape().defaultPrevented).toBe(true);
     expect(routerNavigate).toHaveBeenCalledWith({ to: "/" });
   });
