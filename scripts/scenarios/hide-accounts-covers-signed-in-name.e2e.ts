@@ -3,7 +3,7 @@ import { expect } from "e2e";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 
-import { SUPATERM_HOME } from "../e2e.config.ts";
+import { SCENARIO_HOME } from "../e2e.config.ts";
 import { runPromise, test, WEB } from "./supaterm.ts";
 
 const ACTIVE = "octo-work";
@@ -27,7 +27,7 @@ test(
     };
     try {
       writeFakeCli({
-        directory: `${SUPATERM_HOME}/bin`,
+        directory: `${SCENARIO_HOME}/bin`,
         name: "gh",
         source: `console.log(process.argv.includes("--version") ? "gh version 2.80.0" : JSON.stringify(${JSON.stringify(status)}));`,
       });
@@ -58,7 +58,7 @@ test(
         Effect.flatMap(FileSystem.FileSystem, (fs) =>
           Effect.forEach(
             ["gh", "gh-stub.mjs", "gh-env.json"],
-            (name) => fs.remove(`${SUPATERM_HOME}/bin/${name}`, { force: true }),
+            (name) => fs.remove(`${SCENARIO_HOME}/bin/${name}`, { force: true }),
             { discard: true },
           ),
         ),
