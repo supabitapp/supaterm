@@ -99,8 +99,9 @@ app. A build without it has no relay.
 - **A dial starts where the host was last.** The connected host reports its home relay and a client
   saves it with the route, so a dial need not wait for the lookup, even right after the app starts.
   The client watches the signed record while dialing and through retry delays, then closes the
-  watch when connected. If discovery is unreachable and there is no saved home, it probes the
-  listed relays separately so only the answering relay is added to the connection.
+  watch when connected. If discovery fails before it answers and no saved home has connected after a
+  head start, it probes the other listed relays separately so only the answering relay is added to the
+  connection.
 - **A record is a route hint, not proof of presence.** The host publishes when its relay connects,
   even if the URL stayed the same. That fresh signature can wake a waiting client. A watch starts
   with the latest record or an explicit miss, so a phone that slept through a publish catches up.

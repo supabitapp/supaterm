@@ -32,6 +32,9 @@ const CONNECT_TIMEOUT: Duration = Duration::from_secs(8);
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(2);
 const FAILURE_MEMORY: Duration = Duration::from_secs(2);
 const NEARBY_AFTER: Duration = Duration::from_secs(1);
+/// A dial takes about five round trips to the relay. A saved home 200 ms away connects in
+/// about a second, and the rest is margin before the other relays are probed.
+const ELSEWHERE_AFTER: Duration = Duration::from_millis(1250);
 const ONLINE_GRACE: Duration = Duration::from_secs(3);
 const UPGRADE_TIMEOUT: Duration = Duration::from_secs(15);
 const ACCEPT_RETRY: Duration = Duration::from_millis(100);
@@ -242,13 +245,16 @@ impl Shared {
             attempts.push(connect(current.clone()));
         }
         let mut probes = FuturesUnordered::new();
+        let probe_at = Instant::now() + ELSEWHERE_AFTER;
         let mut pending = false;
+        let mut unavailable = false;
         let mut received_snapshot = false;
         let wait = tokio::time::sleep(NEARBY_AFTER);
         tokio::pin!(wait);
         loop {
             if let Some(next) = record.take() {
                 pending = next == Record::Pending;
+                unavailable = next == Record::Unavailable;
                 match next {
                     Record::Home(url, _) => {
                         let addr = EndpointAddr::new(id).with_relay_url(url);
@@ -259,13 +265,14 @@ impl Shared {
                         received_snapshot = true;
                     }
                     Record::Missing => received_snapshot = true,
-                    Record::Unavailable if current.is_empty() => {
-                        if let Some(relays) = fallback_relays.take() {
-                            probes.push(discovery::find_relay(id, relays));
-                        }
-                    }
-                    _ => {}
+                    Record::Pending | Record::Unavailable => {}
                 }
+            }
+            if unavailable
+                && (attempts.is_empty() || Instant::now() >= probe_at)
+                && let Some(relays) = fallback_relays.take()
+            {
+                probes.push(discovery::find_relay(current.clone(), relays));
             }
             if attempts.is_empty() && probes.is_empty() && !pending {
                 attempts.push(connect(nearby.take()?));
@@ -277,6 +284,7 @@ impl Shared {
                 Some(found) = probes.next() => {
                     if let Some(addr) = found { attempts.push(connect(addr)); }
                 }
+                () = tokio::time::sleep_until(probe_at.into()), if unavailable && fallback_relays.is_some() => {}
                 () = &mut wait, if nearby.is_some() => attempts.push(connect(nearby.take()?)),
                 fresh = async {
                     let w = watch.as_mut()?;

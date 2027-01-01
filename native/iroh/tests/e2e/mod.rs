@@ -454,6 +454,7 @@ async fn an_unavailable_lookup_uses_only_listed_relays_with_or_without_a_saved_h
         ([23; 32], vec![&home], Some(&home), true),
         ([24; 32], vec![&elsewhere], Some(&home), false),
         ([95; 32], vec![&elsewhere, &home], None, true),
+        ([96; 32], vec![&elsewhere, &home], Some(&elsewhere), true),
     ] {
         let (_host, host_id) = host(&home, seed, &ingress).await;
         let (_client, _, origin) = lookup
