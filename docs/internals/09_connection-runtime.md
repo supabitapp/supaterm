@@ -18,9 +18,10 @@ session ownership here prevents competing reconnect loops.
   makes it safe to reconnect over the last working route first, whatever the saved order. The saved
   order leads again once the user changes it, and while an SSH route sits above the last one,
   because no check can find an SSH route to move back to.
-- Within one attempt, no route waits long on another. A route that has not connected after a few
-  seconds gets the next one started beside it, and routes that failed are checked again while others
-  are pending, because a VPN or host can come up in the meantime. SSH routes do not overlap others.
+- Within one attempt, a route that has not connected after a few seconds gets the next one started
+  beside it. Once every route has had its turn, those that failed are checked again while others are
+  pending, because a VPN or host can come up in the meantime. SSH is the exception: it waits for
+  earlier routes to finish, and later routes wait for it.
 - Foregrounding, network changes, explicit retries, offline reports and an unanswered request probe
   the session first. OS offline reports are often wrong, especially for loopback. Only a failed
   probe replaces the socket, with one exception: a socket that died during suspension can give no

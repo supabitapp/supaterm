@@ -242,7 +242,7 @@ const makeHarness = Effect.fn("TestConnectionHarness.make")(function* (options?:
     return yield* ConnectionDriver.connectOverRoutes(
       entry,
       (route) => options?.checkRoute?.(route) ?? Effect.succeed("unchecked"),
-      Effect.fnUntraced(function* (route) {
+      Effect.fnUntraced(function* (route, reportProgress) {
         yield* reportProgress({ stage: "preparing" });
         const prepared = { ...(yield* prepare(route.target)), target: route.target };
         yield* reportProgress({ stage: "opening", prepared });
@@ -1182,6 +1182,27 @@ describe("EnvironmentSupervisor", () => {
       const retrying = yield* awaitState(supervisor.state, (state) => state.phase === "backoff");
       expect(retrying.lastFailure).toMatchObject({ reason: "timeout" });
       expect(yield* Ref.get(harness.prepareCount)).toBe(3);
+    }).pipe(Effect.provide(TestClock.layer())),
+  );
+
+  it.effect("keeps a slow route's snapshot budget when the route started beside it fails", () =>
+    Effect.gen(function* () {
+      const harness = yield* makeHarness({
+        checkRoute: () => Effect.succeed("answered"),
+        prepare: (_attempt, target) =>
+          target === LAN_ROUTE.target
+            ? Effect.sleep("5 seconds").pipe(Effect.as(PREPARED_CONNECTION))
+            : Effect.fail(transient()),
+        ready: () => Effect.sleep("50 seconds"),
+      });
+      const supervisor = yield* EnvironmentSupervisor.make(
+        { ...LAN_ENTRY, alternateRoutes: [TAILNET_ROUTE] },
+        { initiallyDesired: true },
+      ).pipe(Effect.provide(harness.dependencies));
+      yield* TestClock.adjust("55 seconds");
+
+      expect((yield* SubscriptionRef.get(supervisor.state)).phase).toBe("connected");
+      expect(yield* Ref.get(harness.sessionCount)).toBe(1);
     }).pipe(Effect.provide(TestClock.layer())),
   );
 
