@@ -1,6 +1,6 @@
 # Upstream port policy
 
-Standing decisions for porting upstream t3code. Each entry is a rule, not a commit. Per-commit decisions belong in the port's ledger, attached to its PR. A Skip in a ledger cites an entry id here or states its own evidence.
+Standing decisions for porting upstream t3code. Each entry is a rule, not a commit. Per-commit decisions belong in the port's ledger, attached to its PR. A Skip in a ledger cites a decided Never entry here or states its own evidence.
 
 Sections:
 
@@ -10,7 +10,7 @@ Sections:
 
 `paths` are upstream path globs. `scripts/upstream.py range` names the entry whose globs cover every file a commit touches. Mixed commits are classified on their remaining files.
 
-Change an entry when the maintainer decides otherwise, and record the deciding PR. Delete an entry once nothing upstream touches it.
+Add or change an entry only from an answer the maintainer gave, and record the deciding PR or sweep in `decided:`. Keep the answer's scope: "not this time" is Deferred, not Never. A Never entry without `decided:` does not justify a Skip: list the change under **Left out**, then record the maintainer's answer here. Delete an entry once nothing upstream touches it.
 
 ## Never
 
@@ -18,18 +18,21 @@ Change an entry when the maintainer decides otherwise, and record the deciding P
 
 - paths: `**/wrapped/**`, `**/Wrapped*`, `**/wrapped*`
 - reason: The maintainer declined the 2026 recap, share cards and rankings in the sweep through `509e99572d`.
+- decided: sweep through 509e99572d
 - revisit: A new recap proposal.
 
 ### mobile-nitro
 
 - paths: `apps/mobile-nitro/**`
 - reason: Upstream's second mobile app. Supaterm ships the Expo app in `apps/mobile`. Nitro-only fixes often have an Expo twin worth checking.
-- revisit: Supaterm adopts Nitro.
+- decided: #851
+- revisit: Upstream replaces its React Native app with Nitro.
 
 ### evals
 
 - paths: `evals/**`
 - reason: Upstream's eval suite needs credentials and blocked a merge in #597. Supaterm has no evals.
+- decided: #1371
 - revisit: never
 
 ### hosted-services
@@ -42,6 +45,7 @@ Change an entry when the maintainer decides otherwise, and record the deciding P
 
 - paths: `docs/internals/08_product-analytics.md`
 - reason: Supaterm collects no product usage data; see `docs/user/telemetry.md`.
+- decided: #715
 - revisit: never
 
 ### read-aloud
@@ -50,12 +54,6 @@ Change an entry when the maintainer decides otherwise, and record the deciding P
 - reason: The maintainer declined chat Read Aloud. Keep shared cloud dictation changes, including ElevenLabs transcription and OpenRouter sign-in, when a playback change also touches them.
 - decided: #861
 - revisit: The maintainer asks for it.
-
-### desktop-custom-frontends
-
-- paths: `apps/desktop/src/**/DesktopCustomFrontend*`, `apps/desktop/src/**/FrontendServer*`, `apps/desktop/src/**/DesktopFrontendPicker*`, `apps/desktop/vite/desktopFrontend.ts`, `docs/user/custom-frontends.md`
-- reason: Desktop always loads the bundled web client.
-- revisit: never
 
 ### upstream-release-ops
 
@@ -101,6 +99,13 @@ Change an entry when the maintainer decides otherwise, and record the deciding P
 - revisit: A user hosts repositories there.
 
 ## Deferred
+
+### desktop-custom-frontends
+
+- paths: `apps/desktop/src/**/DesktopCustomFrontend*`, `apps/desktop/src/**/FrontendServer*`, `apps/desktop/src/**/DesktopFrontendPicker*`, `apps/desktop/vite/desktopFrontend.ts`, `docs/user/custom-frontends.md`
+- reason: Desktop always loads the bundled web client.
+- decided: #877
+- revisit: Upstream's design settles.
 
 ### client-background-and-shell-recovery
 
@@ -273,8 +278,8 @@ Change an entry when the maintainer decides otherwise, and record the deciding P
 
 ### markdown-pipeline
 
-- reason: Supaterm renders Markdown with remark and rehype. Upstream's Words renderer (`wordsHast`, `ChunkedMarkdown`) fixes have no target unless the bug reproduces on the fork pipeline. Find text for rendered Markdown lives in `FileMarkdownPreview.logic.ts`.
-- revisit: never
+- reason: Supaterm renders Markdown with remark and rehype. Upstream's Words renderer (`wordsHast`, `ChunkedMarkdown`) fixes have no target unless the bug reproduces on the fork pipeline. Find text for rendered Markdown lives in `FileMarkdownPreview.logic.ts`. #819 put Words off to its own PR.
+- revisit: The maintainer asks for Words.
 
 ### voice-composer
 

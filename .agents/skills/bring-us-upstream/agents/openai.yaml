@@ -1,4 +1,4 @@
 interface:
   display_name: "Bring Us Upstream"
   short_description: "Port the next upstream sweep"
-  default_prompt: "Use $bring-us-upstream to pin the next upstream sweep from sync.json, classify every commit, and propose it with at most five decisions."
+  default_prompt: "Use $bring-us-upstream to pin the next upstream sweep from sync.json, classify every commit, and propose it, naming everything left out."

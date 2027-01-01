@@ -24,8 +24,8 @@ Run `python3 -I -B .agents/skills/bring-us-upstream/scripts/upstream.py range`. 
 Fill every ledger row with `Bring`, `Adapt` or `Skip` and a note. Read each diff; do not rely on titles.
 
 - Default to upstream's implementation, names and wording. Keeping Supaterm's version needs a fork-design entry in `policy.md` or a reason the maintainer approves.
-- **Adapt** means upstream's behavior lands on a fork design. Say where the fork's equivalent lives.
-- **Skip** cites a policy id, or gives evidence for one of these: already present, fixes code Supaterm lacks, or reverted later upstream. Use it only when the whole commit stays out. When a skipped feature's commit also changes shared code you port, mark it **Adapt** and note which files stay out and why.
+- **Adapt** means upstream's behavior lands on a fork design. Say where the fork's equivalent lives and name any behavior left out.
+- **Skip** means the whole commit stays out. Its note gives one of these: a **Never** entry whose `decided:` answer covers it, the maintainer's answer in this sweep, or evidence that the change is already present, was reverted upstream, or only fixes code Supaterm lacks. Name the missing code. Deferred and fork-design entries do not justify a Skip. When a skipped feature's commit also changes shared code you port, mark it **Adapt** and note which files stay out and why.
 - If upstream fixed or reverted a commit later in the sweep, classify the pair together. `range` lists every upstream revert since the last sweep, including those past the target. Most don't name the commit they undo, so read each diff to find it. When a revert past the target undoes all of a commit in the sweep, skip that commit and note the revert for the next sweep.
 - Note commits that gate features behind Labs or flags, or remove such a gate.
 - Never link, comment on, or open issues or PRs against upstream without the maintainer's explicit approval.
@@ -42,14 +42,15 @@ Build the scope from upstream's commits before you propose it. A search for the 
 
 Send one self-contained message the maintainer can act on from a phone. Do not link local files.
 
-- Pinned commit range, commit count, what you propose to port or adapt, and what users get.
-- Skips grouped by reason.
-- At most five decisions, numbered. Each says in plain words what the user would see, the options, and your recommendation. Explain any project name the maintainer may not know.
+- Pinned commit range, commit count, and a numbered list of what you propose to port or adapt, by what users get. Group small fixes by area.
+- **Left out**, numbered: one line for each feature or fix upstream's users get that this sweep does not bring, whether its row is Skip or Adapt. Say what it does and why it stays out. Group commits that serve the same feature. Give only counts for decided Never entries, changes already present and reverts.
+- Every decision, numbered. Each says in plain words what the user would see, the options, and your recommendation. Explain any project name the maintainer may not know.
 - When screenshots would clarify a decision or headline change, attach upstream's result next to Supaterm's current UI so the maintainer can compare at a glance.
 
 Only these choices need a numbered decision.
 
 - Whether to bring an otherwise eligible commit blocked by a deferred policy entry.
+- A conflict with a `decided:` entry in `policy.md`.
 - A new divergence from upstream.
 - Removing or changing a Supaterm-only feature.
 - A persisted or wire shape that older clients or servers cannot read.
@@ -59,7 +60,7 @@ End by asking the maintainer to approve the whole proposal, including its recomm
 
 ## 4. Port the approved scope
 
-Port only what the maintainer approved in the pinned range. Treat partial approval as a selective port. Leave unresolved items pending and never advance `sync.json` past them. If the scope expands or a new decision arises, propose it and wait for approval before proceeding with the affected work.
+Port only what the maintainer approved in the pinned range. Treat partial approval as a selective port. Leave unresolved items pending and never advance `sync.json` past them. If the scope changes, something else is left out or a new decision arises, propose it and wait for approval before proceeding with the affected work.
 
 - Bring a full sweep in as one import commit. Its message ends with the block from `upstream.py attribution --ledger <ledger>`.
 - Put Supaterm repairs and adaptations in separate commits on top.
@@ -95,12 +96,13 @@ All of these hold before you report the port ready:
 - **Real clients.** One pass on desktop, iOS and Android with [test-supaterm-app](../test-supaterm-app/SKILL.md) and [test-supaterm-mobile](../test-supaterm-mobile/SKILL.md). Keep one checklist line per user-visible change and per fork feature its conflicts touched. Use remote devices before asking the maintainer to test. Testers touch seeded state and scratch repositories only, never real projects, accounts or PRs. A line you cannot exercise stays on the checklist as unverified, with the reason.
 - **Testers.** Once the port is committed, split the ledger by area and give each area to one agent that did not write its code. Use Opus 5.6 at medium effort unless the maintainer names a model. For its own rows, each tester applies **Upstream landed** and **Fork preserved** against the sweep's fork baseline, checks that Skip evidence is true, and proves findings with focused tests or throwaway probes. Testers report and never edit tracked files. Confirm each finding against the source, fix the real ones, and list the rows nobody could verify.
 - **Review.** One review by a different provider, covering files that differ from renamed upstream and any compatibility or security change. Run it alongside device testing, then recheck fixes.
+- **Everything approved landed.** Run this last, after every fix. Spawn fresh sub-agents that did not port, and split the approved proposal between them: every numbered port item, every decision and every **Left out** line. Give them the proposal and the maintainer's replies word for word, not your summary or the ledger's verdicts. For each item they return `landed` with the `path:line` or test that proves it, `partial` with what is missing, or `missing`. One of them goes the other way and lists every ledger row that leaves something out without an approved **Left out** line or a count that section allows. Port what is partial or missing and check it again. Only the maintainer can drop an item. Advance when every approved port and decision is `landed` or dropped by the maintainer and every **Left out** line matches the code, and put the table in the report.
 
 ## 6. Advance
 
 1. `upstream.py advance --ledger <ledger> --through <target>`, then commit `sync.json` with the port.
 2. `upstream.py attribution --ledger <ledger> --check <fork baseline>..HEAD` must credit every upstream author and find no AI trailers.
-3. Report the range, decisions, grouped skips, the checklist and unverified lines, and a numbered list of follow-ups. Each follow-up says what is left, why, and what you recommend. Never file GitHub issues for follow-ups; the maintainer decides what to track.
+3. Report the range, decisions, the final **Left out** list, the checklist and unverified lines, and a numbered list of follow-ups. Each follow-up says what is left, why, and what you recommend. Never file GitHub issues for follow-ups; the maintainer decides what to track.
 
 Open a PR only when the maintainer asks. If the port lands through a PR, merge it with a merge commit, not a squash, so the import commit keeps its trailers. Reverting the port reverts `sync.json` with it.
 
