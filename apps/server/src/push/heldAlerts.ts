@@ -81,15 +81,17 @@ export const makeHeldAlerts = Effect.fn("MobilePush.heldAlerts")(function* (
       .map((alert) => [alert.threadId, alert]),
   );
   let lastUserMessage: { readonly at: number; readonly fromPhone: boolean } | undefined;
+  let persisted = true;
 
   const replace = Effect.fnUntraced(function* (next: ReadonlyMap<ThreadId, HeldAlert>) {
     const unchanged =
       next.size === held.size && Array.from(next).every(([id, alert]) => held.get(id) === alert);
-    if (unchanged) return;
+    if (unchanged && persisted) return;
     held = next;
-    yield* encode([...next.values()]).pipe(
+    persisted = yield* encode([...next.values()]).pipe(
       Effect.flatMap((json) => secrets.set(name, new TextEncoder().encode(json))),
-      Effect.catch(() => Effect.logWarning("Cannot save held mobile alerts")),
+      Effect.tapError(() => Effect.logWarning("Cannot save held mobile alerts")),
+      Effect.isSuccess,
     );
   });
 

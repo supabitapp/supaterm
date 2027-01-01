@@ -177,9 +177,18 @@ it.effect(
 );
 
 // Alert bookkeeping writes secrets mid-pass, and the test clock does not wait for a real disk.
-const memorySecrets = Layer.sync(ServerSecretStore.ServerSecretStore, () => {
+function makeMemorySecrets(failFirstHold = false): ServerSecretStore.ServerSecretStore["Service"] {
   const stored = new Map<string, Uint8Array>();
-  const set = (name: string, value: Uint8Array) => Effect.sync(() => void stored.set(name, value));
+  const set = (name: string, value: Uint8Array) =>
+    Effect.suspend(() => {
+      if (failFirstHold && name === "mobile-push-held-v1") {
+        failFirstHold = false;
+        return Effect.fail(
+          new ServerSecretStore.SecretStorePersistError({ resource: name, cause: "disk busy" }),
+        );
+      }
+      return Effect.sync(() => void stored.set(name, value));
+    });
   return {
     get: (name) => Effect.sync(() => Option.fromUndefinedOr(stored.get(name))),
     set,
@@ -192,7 +201,9 @@ const memorySecrets = Layer.sync(ServerSecretStore.ServerSecretStore, () => {
       }),
     remove: (name) => Effect.sync(() => void stored.delete(name)),
   };
-});
+}
+
+const memorySecrets = Layer.sync(ServerSecretStore.ServerSecretStore, makeMemorySecrets);
 
 const seedWatchedRun = Effect.gen(function* () {
   const projects = yield* ProjectStore.ProjectStoreV2;
@@ -1224,11 +1235,21 @@ it.effect("keeps a held alert through a next turn, which cannot postpone it", ()
   }).pipe(Effect.provide(Layer.provideMerge(memorySecrets, dependencies))),
 );
 
+const failFirstHold = Layer.sync(ServerSecretStore.ServerSecretStore, () =>
+  makeMemorySecrets(true),
+);
+
 it.effect.each([
   { name: "sends a held alert a restart interrupted", read: false, elapsed: 60 },
+  {
+    name: "retries a failed hold save before restart",
+    read: false,
+    elapsed: 60,
+    store: failFirstHold,
+  },
   { name: "drops a held alert read before a restart finished", read: true, elapsed: 60 },
   { name: "keeps a held alert through a restart during confirmation", read: false, elapsed: 0.5 },
-] as const)("$name", ({ read, elapsed }) =>
+])("$name", ({ read, elapsed, store = memorySecrets }) =>
   Effect.gen(function* () {
     const desk = yield* atDesk;
     const { s, thread, alerts } = desk;
@@ -1247,5 +1268,5 @@ it.effect.each([
     assert.lengthOf(alerts(), read ? 0 : 1);
     yield* TestClock.adjust("10 minutes").pipe(Effect.provide(desk.push));
     assert.lengthOf(alerts(), read ? 0 : 1);
-  }).pipe(Effect.provide(Layer.provideMerge(memorySecrets, dependencies))),
+  }).pipe(Effect.provide(Layer.provideMerge(store, dependencies))),
 );
