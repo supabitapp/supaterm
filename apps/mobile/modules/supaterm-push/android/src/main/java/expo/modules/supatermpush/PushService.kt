@@ -15,6 +15,7 @@ import android.util.Base64
 import com.google.firebase.messaging.RemoteMessage
 import expo.modules.notifications.notifications.presentation.builders.ExpoNotificationBuilder
 import expo.modules.notifications.service.ExpoFirebaseMessagingService
+import org.json.JSONArray
 import org.json.JSONObject
 import java.security.Key
 import java.security.MessageDigest
@@ -27,15 +28,22 @@ internal fun threadAlertTag(environment: String, thread: String): String {
 }
 
 private const val EVENT_ID = "supaterm.eventId"
+private const val ALERT_BYTES = 2092
+private const val COMPLETION_BYTES = 508
+private const val MAX_MORE_COMPLETIONS = 4
 
 internal fun Context.dismissAlerts(environment: String, events: Set<String>) {
-  val manager = getSystemService(NotificationManager::class.java)
-  val group = "threads.$environment"
-  val (read, unread) = manager.activeNotifications
-    .filter { it.id == 0 && it.notification.group == group }
-    .partition { it.notification.extras.getString(EVENT_ID) in events }
-  read.forEach { manager.cancel(it.tag, it.id) }
-  if (unread.isEmpty()) manager.cancel(environment, 2)
+  synchronized(ActivityDismissed::class.java) {
+    markCleared(events)
+    val manager = getSystemService(NotificationManager::class.java)
+    val group = "threads.$environment"
+    val (read, unread) = manager.activeNotifications
+      .filter { it.id == 0 && it.notification.group == group }
+      .partition { it.notification.extras.getString(EVENT_ID) in events }
+    read.forEach { manager.cancel(it.tag, it.id) }
+    if (unread.isEmpty()) manager.cancel(environment, 2)
+    refreshCompletions()
+  }
 }
 
 internal fun openPush(
@@ -46,9 +54,54 @@ internal fun openPush(
 ): JSONObject {
   val cipher = Cipher.getInstance("AES/GCM/NoPadding")
   cipher.init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(128, raw, 16, 12))
-  val prefix = if (channel == null) "supaterm-push-v1:" else "supaterm-live-v1:$channel:"
+  val prefix = when {
+    channel != null -> "supaterm-live-v1:$channel:"
+    raw.size == COMPLETION_BYTES -> "supaterm-completion-v1:"
+    else -> "supaterm-push-v1:"
+  }
   cipher.updateAAD((prefix + eventId).toByteArray())
   return JSONObject(String(cipher.doFinal(raw, 28, raw.size - 28), Charsets.UTF_8))
+}
+
+private class Push(
+  val id: String,
+  val eventId: String,
+  val metadata: JSONObject,
+  val alert: JSONObject,
+  val completion: Boolean
+) {
+  val environment: String = metadata.getString("environmentId")
+  val kind: String = alert.getString("kind")
+  val thread: String = alert.optString("threadId")
+  val batch = kind == "batch"
+  val tag = when {
+    // A delayed completion must never replace a newer batch of approvals.
+    batch && completion -> eventId
+    batch -> "batch.$environment"
+    thread.isEmpty() -> eventId
+    else -> threadAlertTag(environment, thread)
+  }
+}
+
+private fun completionEnvelopes(json: String): List<Pair<String, String>> {
+  val entries = JSONArray(json)
+  return (0 until minOf(entries.length(), MAX_MORE_COMPLETIONS)).mapNotNull { index ->
+    entries.optJSONObject(index)?.let { it.optString("eventId") to it.optString("ciphertext") }
+  }
+}
+
+private fun isCompletion(alert: JSONObject): Boolean {
+  val items = alert.optJSONArray("items")
+  val finished = when (alert.getString("kind")) {
+    "completed" -> true
+    "batch" -> items != null && items.length() in 1..alert.getInt("count") &&
+      (0 until items.length()).all {
+        val item = items.getJSONArray(it)
+        item.getString(0) == "completed" && !item.isNull(2)
+      }
+    else -> false
+  }
+  return finished && alert.getString("threadId").isNotEmpty()
 }
 
 class PushService : ExpoFirebaseMessagingService() {
@@ -59,64 +112,96 @@ class PushService : ExpoFirebaseMessagingService() {
     }
     val eventId = remoteMessage.data["eventId"]
     val ciphertext = remoteMessage.data["ciphertext"]
-    if (eventId != null &&
-      ciphertext != null
-    ) {
-      runCatching { display(eventId, ciphertext, remoteMessage.data["channel"]) }
+    if (eventId != null && ciphertext != null) {
+      runCatching { receive(eventId, ciphertext, remoteMessage.data) }
     }
   }
 
-  private fun display(eventId: String, ciphertext: String, channel: String?) {
+  private fun receive(eventId: String, ciphertext: String, data: Map<String, String>) {
+    val channel = data["channel"]
+    if (channel != null) {
+      val push = open(eventId, ciphertext, channel)
+      recordActivity(push.id, channel, push.alert, eventId, ciphertext)
+      return
+    }
+    val more = data["moreCompletions"]
+      ?.let { runCatching { completionEnvelopes(it) }.getOrNull() }.orEmpty()
+    display(listOf(eventId to ciphertext) + more)
+  }
+
+  private fun display(envelopes: List<Pair<String, String>>) {
     val manager = getSystemService(NotificationManager::class.java)
-    require(manager.areNotificationsEnabled() || channel != null)
+    require(manager.areNotificationsEnabled())
+    val combined = envelopes.size > 1
+    synchronized(ActivityDismissed::class.java) {
+      val pushes = envelopes.mapNotNull { (eventId, ciphertext) ->
+        runCatching {
+          open(eventId, ciphertext).takeIf { (it.completion || !combined) && admit(it) }
+        }.getOrNull()
+      }
+      if (pushes.size > 1) {
+        showCompletions(manager, pushes)
+      } else {
+        pushes.firstOrNull()?.let { showAlert(manager, it) }
+      }
+    }
+  }
+
+  private fun open(eventId: String, ciphertext: String, channel: String? = null): Push {
     val raw = Base64.decode(ciphertext, ENCODING)
-    require(raw.size == 2092 && eventId.length == 43)
+    val completion = channel == null && raw.size == COMPLETION_BYTES
+    require((completion || raw.size == ALERT_BYTES) && eventId.length == 43)
     val id = Base64.encodeToString(raw, 0, 16, ENCODING)
     val prefs = pushPrefs()
     val metadata = JSONObject(requireNotNull(prefs.getString(id, null)))
     val key = requireNotNull(keyStore().getKey("push.$id", null))
     val alert = openPush(raw, eventId, key, channel)
     val now = System.currentTimeMillis() / 1000
-    val expiry = alert.getLong("expiresAt")
-    require(alert.getInt("version") == 1 && expiry > now)
-    require(!prefs.contains("seen.$eventId"))
-    val kind = alert.getString("kind")
-    if (channel != null) {
-      recordActivity(id, channel, alert, eventId, ciphertext)
-      return
-    }
-    if (kind == "clear") {
-      val events = alert.getJSONArray("events")
-      val environment = metadata.getString("environmentId")
-      dismissAlerts(environment, (0 until events.length()).map(events::getString).toSet())
-      return
-    }
-    require(kind in setOf("completed", "failed", "approval", "user_input", "test", "batch"))
-    showAlert(id, metadata, alert, eventId)
+    require(alert.getInt("version") == 1 && alert.getLong("expiresAt") > now)
+    require(!prefs.contains("seen.$eventId") && !wasCleared(eventId))
+    require(!completion || isCompletion(alert))
+    return Push(id, eventId, metadata, alert, completion)
   }
 
-  private fun showAlert(id: String, metadata: JSONObject, alert: JSONObject, eventId: String) {
-    val manager = getSystemService(NotificationManager::class.java)
-    val now = System.currentTimeMillis() / 1000
-    val environment = metadata.getString("environmentId")
-    val thread = alert.optString("threadId")
-    val batch = alert.getString("kind") == "batch"
-    val suppress = !batch && SupatermPushModule.foreground &&
-      SupatermPushModule.visibleThreads.containsKey(environment to thread)
-    val tag = when {
-      batch -> "batch.$environment"
-      thread.isEmpty() -> eventId
-      else -> threadAlertTag(environment, thread)
+  private fun admit(push: Push): Boolean {
+    if (push.kind == "clear") {
+      val events = push.alert.getJSONArray("events")
+      dismissAlerts(push.environment, (0 until events.length()).map(events::getString).toSet())
+      return false
     }
-    if (!claimAlert(tag, eventId, alert, now)) return
-    if (suppress) {
-      manager.cancel(tag, 0)
-    } else {
-      val notification = buildNotification(manager, metadata, alert, eventId)
-      manager.notify(tag, 0, notification)
-      if (coversCard(manager, alert, notification)) recordCoveredResult(id, alert)
+    require(push.kind in setOf("completed", "failed", "approval", "user_input", "test", "batch"))
+    val claimed = claimAlert(push.tag, push.eventId, push.alert, System.currentTimeMillis() / 1000)
+    val visible = !push.batch && SupatermPushModule.foreground &&
+      SupatermPushModule.visibleThreads.containsKey(push.environment to push.thread)
+    if (claimed && visible) {
+      removeThreadAlert(getSystemService(NotificationManager::class.java), push)
     }
-    if (thread.isNotEmpty()) updateSummary(manager, environment, metadata, tag, suppress)
+    return claimed && !visible
+  }
+
+  private fun removeThreadAlert(manager: NotificationManager, push: Push) {
+    manager.cancel(push.tag, 0)
+    updateSummary(manager, push.environment, push.metadata, push.tag, true)
+  }
+
+  private fun showAlert(manager: NotificationManager, push: Push) {
+    val notification = buildNotification(manager, push)
+    manager.notify(push.tag, 0, notification)
+    if (coversCard(manager, push.alert, notification)) recordCoveredResult(push.id, push.alert)
+    if (push.thread.isNotEmpty()) {
+      updateSummary(manager, push.environment, push.metadata, push.tag, false)
+    }
+  }
+
+  private fun showCompletions(manager: NotificationManager, pushes: List<Push>) {
+    pushes.filter { !it.batch }.forEach { removeThreadAlert(manager, it) }
+    val notification = notifyCompletions(
+      pushes.first().eventId,
+      pushes.first().metadata,
+      pushes.map { Completion(it.environment, it.eventId, it.alert) }
+    )
+    pushes.filter { coversCard(manager, it.alert, notification) }
+      .forEach { recordCoveredResult(it.id, it.alert) }
   }
 
   private fun coversCard(
@@ -141,49 +226,20 @@ class PushService : ExpoFirebaseMessagingService() {
     prefs.all.forEach { (name, value) ->
       if (value is Long) {
         if (name.startsWith("latest.") && value < (now - 300) * 1000) edit.remove(name)
-        if (name.startsWith("seen.") && value <= now) edit.remove(name)
+        if ((name.startsWith("seen.") || name.startsWith(CLEARED)) && value <= now) {
+          edit.remove(name)
+        }
       }
     }
     if (occurredAt > 0) edit.putLong("latest.$tag", occurredAt)
     return edit.putLong("seen.$eventId", alert.getLong("expiresAt")).commit()
   }
 
-  @Suppress("DEPRECATION")
-  private fun alertBuilder(
-    manager: NotificationManager,
-    metadata: JSONObject,
-    completed: Boolean
-  ): Notification.Builder {
-    val sound = if (completed) "glass_completion" else "glass_input"
-    val uri = Uri.parse("android.resource://$packageName/raw/$sound")
-    if (Build.VERSION.SDK_INT < 26) return Notification.Builder(this).setSound(uri)
-
-    // Keep using the original channel on upgrades, including its user-selected sound or mute.
-    val legacy = manager.getNotificationChannel("thread-updates")
-    val channel = if (completed) "thread-completed" else "thread-attention"
-    if (legacy == null) {
-      val label = if (completed) "completed" else "waiting"
-      val name = metadata.optString(label, metadata.getString("channel"))
-      val attributes =
-        AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_NOTIFICATION).build()
-      manager.createNotificationChannel(
-        NotificationChannel(channel, name, NotificationManager.IMPORTANCE_HIGH).apply {
-          setSound(uri, attributes)
-        }
-      )
-    }
-    return Notification.Builder(this, legacy?.id ?: channel)
-  }
-
-  private fun buildNotification(
-    manager: NotificationManager,
-    metadata: JSONObject,
-    alert: JSONObject,
-    eventId: String
-  ): Notification {
-    val kind = alert.getString("kind")
+  private fun buildNotification(manager: NotificationManager, push: Push): Notification {
+    val metadata = push.metadata
+    val alert = push.alert
+    val kind = push.kind
     val label = metadata.getString(kind)
-    val environment = metadata.getString("environmentId")
     val tap = tapIntent(metadata, alert)
     val items = alert.optJSONArray("items")
     val lines = items?.let { list ->
@@ -204,18 +260,18 @@ class PushService : ExpoFirebaseMessagingService() {
       alert.optString("thread", "Supaterm")
     }
 
-    val completed = kind == "completed" || kind == "test" ||
+    val completed = push.completion || kind == "completed" || kind == "test" ||
       (
         items != null && items.length() == alert.optInt("count") &&
           (0 until items.length()).all { items.getJSONArray(it).getString(0) == "completed" }
         )
     val builder = alertBuilder(manager, metadata, completed)
     if (alert.has("threadId")) {
-      builder.setGroup("threads.$environment")
+      builder.setGroup("threads.${push.environment}")
       if (items == null) builder.addThreadAction(metadata, kind, tap)
     }
     return builder
-      .addExtras(Bundle().apply { putString(EVENT_ID, eventId) })
+      .addExtras(Bundle().apply { putString(EVENT_ID, push.eventId) })
       .setStyle(Notification.BigTextStyle().bigText(body))
       .setSmallIcon(notificationIcon()).apply { notificationColor()?.let { setColor(it) } }
       .setContentTitle(title)
@@ -252,6 +308,33 @@ class PushService : ExpoFirebaseMessagingService() {
         .setVisibility(Notification.VISIBILITY_PRIVATE).build()
     )
   }
+}
+
+@Suppress("DEPRECATION")
+internal fun Context.alertBuilder(
+  manager: NotificationManager,
+  metadata: JSONObject,
+  completed: Boolean
+): Notification.Builder {
+  val sound = if (completed) "glass_completion" else "glass_input"
+  val uri = Uri.parse("android.resource://$packageName/raw/$sound")
+  if (Build.VERSION.SDK_INT < 26) return Notification.Builder(this).setSound(uri)
+
+  // Keep using the original channel on upgrades, including its user-selected sound or mute.
+  val legacy = manager.getNotificationChannel("thread-updates")
+  val channel = if (completed) "thread-completed" else "thread-attention"
+  if (legacy == null) {
+    val label = if (completed) "completed" else "waiting"
+    val name = metadata.optString(label, metadata.getString("channel"))
+    val attributes =
+      AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_NOTIFICATION).build()
+    manager.createNotificationChannel(
+      NotificationChannel(channel, name, NotificationManager.IMPORTANCE_HIGH).apply {
+        setSound(uri, attributes)
+      }
+    )
+  }
+  return Notification.Builder(this, legacy?.id ?: channel)
 }
 
 // The bolt and its channel's colour, which the notifications config plugin records in the manifest.

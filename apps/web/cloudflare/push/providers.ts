@@ -7,11 +7,11 @@ export type ActivityUpdate = { eventId: string; ciphertext: string };
 type Live = { phase: "update" | "end"; channel: string };
 type Payload =
   | { challenge: string }
-  | ActivityUpdate
+  | (ActivityUpdate & { moreCompletions?: string })
   | (Live & ActivityUpdate)
   | (Live & { updates: ActivityUpdate[]; more: boolean; staleAt: number });
 const apnsRetiredTokens = new Set(["BadDeviceToken", "DeviceTokenNotForTopic", "Unregistered"]);
-type Result = "accepted" | "unregistered" | "retry" | "invalid" | "unauthorized";
+export type Result = "accepted" | "unregistered" | "retry" | "invalid" | "unauthorized";
 export const deliveryStatus: Record<Result, number> = {
   accepted: 204,
   unregistered: 410,
@@ -261,7 +261,7 @@ export async function prepareDelivery(env: ProviderEnv, device: Device) {
   return async (
     data: Payload,
     expiresAt: number,
-    { urgent = false, silent = false } = {},
+    { urgent = false, silent = false, collapseId = "" } = {},
   ): Promise<Result> => {
     const ttl = expiresAt - Math.floor(Date.now() / 1000);
     if (ttl <= 0) return "invalid";
@@ -298,7 +298,7 @@ export async function prepareDelivery(env: ProviderEnv, device: Device) {
         body = JSON.stringify({ aps: { "content-available": 1 }, ...data });
       } else {
         headers.set("apns-push-type", "alert");
-        headers.set("apns-collapse-id", data.eventId);
+        headers.set("apns-collapse-id", collapseId || data.eventId);
         body = JSON.stringify({
           aps: {
             alert: { title: "Supaterm", body: "You have an update" },

@@ -7,6 +7,7 @@ import { WS_METHODS, type MobilePushInput } from "@supaterm/contracts/rpc";
 import native from "@supaterm/mobile-push";
 import {
   clearingPushRevision,
+  completionPushRevision,
   pushClientRevision,
   pushGateways,
   pushKeys,
@@ -39,8 +40,12 @@ import { activeAgents, agentsReady, needAttention, statusLabel } from "../../lib
 import { logDiagnostic } from "../../lib/diagnosticLog";
 import { appAtomRegistry } from "../../state/atom-registry";
 
-// An over-the-air update can run on a native build that cannot remove single alerts.
-const clientRevision = native?.dismissAlerts ? clearingPushRevision : pushClientRevision;
+// Over-the-air updates can run on older native notification handlers.
+const clientRevision = native?.supportsCompletionSummaries
+  ? completionPushRevision
+  : native?.dismissAlerts
+    ? clearingPushRevision
+    : pushClientRevision;
 
 const build = Constants.expoConfig?.extra;
 const variant = build?.appVariant;

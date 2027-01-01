@@ -109,6 +109,7 @@ internal fun Context.clearAlerts(environment: String) {
     manager.activeNotifications.filter { it.notification.group in groups }
       .forEach { manager.cancel(it.tag, it.id) }
     (keys + environment).forEach { manager.cancel(it, 2) }
+    refreshCompletions(removed = environment)
     val edit = prefs.edit()
     keys.forEach { edit.remove("covered.$it") }
     check(edit.commit())

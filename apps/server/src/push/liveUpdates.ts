@@ -16,6 +16,7 @@ import {
   activityResultRetentionMs,
   batchedPushRevision,
   clearingPushRevision,
+  completionPushRevision,
   pushKeys,
 } from "@supaterm/shared/mobilePush";
 import { turnItemUpdateCanEndBackgroundWork } from "@supaterm/shared/orchestrationV2PendingBackgroundWork";
@@ -39,6 +40,7 @@ import {
   makePostPush,
   sealActivity,
   sealAlert,
+  sealCompletion,
 } from "./delivery.ts";
 import { type AlertEntry, makeHeldAlerts } from "./heldAlerts.ts";
 import { type makeRegistrations, type Registration, sameActivity } from "./registrations.ts";
@@ -53,7 +55,7 @@ const routineSpacingMs = 5_000;
 const cosmeticSpacingMs = 15_000;
 const slowLaneMs = 5_000;
 const readRetentionMs = 600_000;
-const deliveryRetryMs = 60_000;
+const alertLifetimeMs = 180_000;
 const changes = new Set([
   "run.created",
   "run.updated",
@@ -358,6 +360,8 @@ export const makeActivityTracker = Effect.fn("MobilePush.activityTracker")(funct
   const queue = yield* Queue.sliding<void>(1);
   const completion = yield* Latch.make();
   const alertDeliveries = yield* Semaphore.make(4);
+  // The gateway holds completions open to group them, which must not delay other alerts.
+  const completionDeliveries = yield* Semaphore.make(4);
   let quick = false;
   let lastPass = 0;
   let due = Infinity;
@@ -410,27 +414,37 @@ export const makeActivityTracker = Effect.fn("MobilePush.activityTracker")(funct
   ) {
     const secret = yield* privateKey;
     const keys = pushKeys(secret, registration.publicKey, registration.installation);
-    const envelope = sealAlert(keys, alert, expiresAt);
+    const clientRevision = registration.clientRevision ?? 1;
+    const compact =
+      clientRevision >= completionPushRevision ? sealCompletion(keys, alert, expiresAt) : undefined;
+    const envelope = compact ?? sealAlert(keys, alert, expiresAt);
+    const deliveries = compact ? completionDeliveries : alertDeliveries;
     const threads = entries.map(alertThread);
     const stale = () =>
       threads.length > 0 && (threads.every(isRead) || !entries.every(({ id }) => present.has(id)));
-    if (stale()) return false;
-    // Recorded before sending: a phone can show an alert whose acknowledgement never arrives.
-    if (threads.length && (registration.clientRevision ?? 1) >= clearingPushRevision) {
-      yield* sentAlerts.record(registration.sessionId, envelope.eventId, threads);
-      yield* sentAlerts.settle(isRead);
-    }
-    for (const delay of [0, 2000, 10000, 30000]) {
-      if (delay) {
-        yield* Effect.sleep(delay);
-        if (stale()) return false;
-      }
-      if ((yield* Clock.currentTimeMillis) >= expiresAt * 1000) return false;
+    const attempt = Effect.fnUntraced(function* (first: boolean) {
+      if (stale() || (yield* Clock.currentTimeMillis) >= expiresAt * 1000) return null;
       if (!(yield* authorized(registration))) {
         yield* registrations.removeIfCurrent(registration);
-        return false;
+        return null;
       }
-      const { status } = yield* post("send", registration, keys.sender, envelope);
+      // Recorded before sending: a phone can show an alert whose acknowledgement never arrives.
+      if (first && threads.length && clientRevision >= clearingPushRevision) {
+        yield* sentAlerts.record(registration.sessionId, envelope.eventId, threads);
+        yield* sentAlerts.settle(isRead);
+      }
+      return yield* post(compact ? "completion" : "send", registration, keys.sender, envelope);
+    });
+    let retryAfter = 0;
+    for (const backoff of [0, 2000, 10000, 30000]) {
+      if (backoff) {
+        const delay = Math.max(backoff, retryAfter);
+        if ((yield* Clock.currentTimeMillis) + delay >= expiresAt * 1000) return false;
+        yield* Effect.sleep(delay);
+      }
+      const response = yield* deliveries.withPermits(1)(attempt(!backoff));
+      if (!response) return false;
+      const { status } = response;
       if (status === 204) return true;
       yield* Effect.logWarning("Push gateway refused delivery", {
         status,
@@ -439,6 +453,7 @@ export const makeActivityTracker = Effect.fn("MobilePush.activityTracker")(funct
       });
       if (status === 410 || status === 403) yield* registrations.removeIfCurrent(registration);
       if (![409, 429, 503].includes(status) || alert.kind === "test") break;
+      retryAfter = response.retryAfter ?? 0;
     }
     return false;
   });
@@ -520,17 +535,16 @@ export const makeActivityTracker = Effect.fn("MobilePush.activityTracker")(funct
             ? { kind: "batch", items: group.map(({ item }) => item) }
             : group[0]!.item;
         const occurredAt = Math.max(...group.map(({ item }) => item.occurredAt));
-        yield* alertDeliveries
-          .withPermits(1)(deliver(registration, alert, Math.floor(occurredAt / 1000) + 180, group))
-          .pipe(
-            Effect.catchCause(() =>
-              Effect.logWarning("Mobile push recipient failed", {
-                gateway: registration.gateway,
-                kind: alert.kind,
-              }),
-            ),
-            Effect.forkScoped,
-          );
+        const expiresAt = Math.floor((occurredAt + alertLifetimeMs) / 1000);
+        yield* deliver(registration, alert, expiresAt, group).pipe(
+          Effect.catchCause(() =>
+            Effect.logWarning("Mobile push recipient failed", {
+              gateway: registration.gateway,
+              kind: alert.kind,
+            }),
+          ),
+          Effect.forkScoped,
+        );
       }
     }
   });
@@ -557,7 +571,7 @@ export const makeActivityTracker = Effect.fn("MobilePush.activityTracker")(funct
       const thread = known.get(threadId);
       const project = thread && (yield* projectTitle(thread.projectId));
       if (!thread || project == null) continue;
-      hiddenAlerts.set(id, now + deliveryRetryMs);
+      hiddenAlerts.set(id, now + alertLifetimeMs);
       send.push({
         id,
         readFrom,

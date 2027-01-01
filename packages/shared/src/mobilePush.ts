@@ -19,6 +19,9 @@ export const pushClientRevision = 3;
 /** Phones at this revision remove the alerts a host names as read. */
 export const clearingPushRevision = 4;
 
+/** Phones at this revision can open independently encrypted completions from several hosts. */
+export const completionPushRevision = 5;
+
 const utf8 = new TextEncoder();
 
 export function pushTokenHash(token: string) {

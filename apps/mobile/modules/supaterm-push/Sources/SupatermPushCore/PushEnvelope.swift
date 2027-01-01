@@ -133,15 +133,19 @@ enum PushFailure: String, Error, Codable {
 }
 
 struct PushEnvelope {
+  let payload: Payload
   let alert: PushAlert
   let metadata: [String: String]
 
   enum Purpose {
     case display, tap, clear, activity(String)
 
-    var size: Int {
-      if case .activity = self { return 508 }
-      return 2092
+    fileprivate var sizes: [Int] {
+      switch self {
+      case .display, .tap: return [2092, Payload.completionSize]
+      case .clear: return [2092]
+      case .activity: return [508]
+      }
     }
 
     var prefix: String {
@@ -179,20 +183,29 @@ struct PushEnvelope {
       case .tap: return ["completed", "failed", "approval", "user_input", "test", "batch"].contains(alert.kind)
       }
     }
+
+    fileprivate func acceptsCompletion(_ alert: PushAlert) -> Bool {
+      guard alert.kind == "batch" else { return alert.kind == "completed" }
+      guard let items = alert.items, let count = alert.count, validCount(count) else { return false }
+      return !items.isEmpty && count >= items.count && items.allSatisfy { $0.kind == "completed" }
+    }
   }
 
   struct Payload {
+    fileprivate static let completionSize = 508
     let eventId: String
     let ciphertext: Data
+    let isCompletion: Bool
     var keyId: String { ciphertext.prefix(16).pushEncoded }
 
     init?(_ info: [AnyHashable: Any], purpose: Purpose) {
       guard let id = info["eventId"] as? String, id.utf8.count == 43,
             Data(pushEncoded: id)?.pushEncoded == id,
             let text = info["ciphertext"] as? String, let raw = Data(pushEncoded: text),
-            raw.count == purpose.size else { return nil }
+            purpose.sizes.contains(raw.count) else { return nil }
       eventId = id
       ciphertext = raw
+      if case .activity = purpose { isCompletion = false } else { isCompletion = raw.count == Self.completionSize }
     }
   }
 
@@ -203,6 +216,10 @@ struct PushEnvelope {
   init(opening info: [AnyHashable: Any], purpose: Purpose = .display,
        lookup: (String) throws -> PushRecipient = PushRecipient.lookup) throws {
     guard let payload = Payload(info, purpose: purpose) else { throw PushFailure.payload }
+    try self.init(opening: payload, purpose: purpose, lookup: lookup)
+  }
+
+  init(opening payload: Payload, purpose: Purpose, lookup: (String) throws -> PushRecipient) throws {
     let recipient: PushRecipient
     do {
       recipient = try lookup(payload.keyId)
@@ -217,16 +234,18 @@ struct PushEnvelope {
   }
 
   init(opening payload: Payload, purpose: Purpose, recipient: PushRecipient) throws {
+    let prefix = payload.isCompletion ? "supaterm-completion-v1:" : purpose.prefix
     guard let box = try? AES.GCM.SealedBox(combined: payload.ciphertext.dropFirst(16)),
           let data = try? AES.GCM.open(
-            box, using: SymmetricKey(data: recipient.key), authenticating: Data((purpose.prefix + payload.eventId).utf8)
+            box, using: SymmetricKey(data: recipient.key), authenticating: Data((prefix + payload.eventId).utf8)
           ) else { throw PushFailure.authentication }
     guard let decoded = purpose.decode(data) else { throw PushFailure.decode }
     guard decoded.version == 1 else { throw PushFailure.version }
-    guard purpose.accepts(decoded) else {
+    guard purpose.accepts(decoded), !payload.isCompletion || purpose.acceptsCompletion(decoded) else {
       if decoded.expiresAt <= Int(Date().timeIntervalSince1970) { throw PushFailure.expired }
       throw PushFailure.kind
     }
+    self.payload = payload
     alert = decoded
     metadata = recipient.metadata
   }
