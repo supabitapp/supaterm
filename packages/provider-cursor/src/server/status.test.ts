@@ -144,7 +144,7 @@ describe("checkCursorProviderStatus", () => {
         auth: {
           status: "authenticated",
           type: "api-key",
-          label: "Cursor API key (test-key)",
+          label: "Grok Build API key (test-key)",
           email: "cursor@example.com",
         },
         models: [
@@ -212,7 +212,7 @@ describe("checkCursorProviderStatus", () => {
       }),
       expected: {
         status: "ready",
-        auth: { status: "authenticated", type: "api-key", label: "Cursor API key" },
+        auth: { status: "authenticated", type: "api-key", label: "Grok Build API key" },
         models: [{ slug: "claude-opus-4-8", isCustom: false }],
       },
     },
@@ -226,7 +226,7 @@ describe("checkCursorProviderStatus", () => {
         status: "error",
         auth: { status: "unknown" },
         message:
-          "Cursor needs a paid plan to run in Supaterm. Upgrade the account that owns CURSOR_API_KEY or use a key from a paid account.",
+          "Grok Build needs a paid plan to run in Supaterm. Upgrade the account that owns CURSOR_API_KEY or use a key from a paid account.",
       },
     },
     {
@@ -307,7 +307,7 @@ describe("checkCursorProviderStatus", () => {
         installed: true,
         status: "error",
         auth: { status: "unauthenticated" },
-        message: "Sign in with Cursor or add CURSOR_API_KEY in provider settings.",
+        message: "Sign in with Grok Build or add CURSOR_API_KEY in provider settings.",
       });
     }),
   );

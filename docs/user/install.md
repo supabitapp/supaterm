@@ -115,8 +115,7 @@ Open **Settings → Providers**, select the environment, and enable the provider
 | ------------------ | --------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------- |
 | **Codex**          | **Set up** on the Welcome page installs [Codex CLI](https://developers.openai.com/codex/cli) and signs in, or run `codex login`.        | [Codex](./providers-codex.md)             |
 | **Claude**         | **Set up** on the Welcome page installs [Claude Code](https://claude.com/product/claude-code) and signs in, or run `claude auth login`. | [Claude](./providers-claude.md)           |
-| **Cursor**         | Install [Cursor CLI](https://cursor.com/cli) and run `agent login`.                                                                     | [Cursor](./cursor.md)                     |
-| **Grok**           | Install [Grok Build CLI](https://x.ai/cli) and run `grok login`.                                                                        | [Grok](./providers-grok.md)               |
+| **Grok Build**     | Enable Grok Build and sign in under **Settings → Providers**, or use an API key.                                                        | [Grok Build](./providers-grok.md)         |
 | **Antigravity**    | **Set up** on the Welcome page installs Google's CLI (or the managed runtime) and signs in with Google.                                 | [Antigravity](./providers-antigravity.md) |
 | **OpenCode**       | Install [OpenCode](https://opencode.ai) and run `opencode auth login`.                                                                  | [OpenCode](./providers-opencode.md)       |
 | **Kiro**           | Install [Kiro CLI](https://kiro.dev/docs/cli/) and run `kiro-cli login`.                                                                | [Kiro](./providers-kiro.md)               |
@@ -126,7 +125,7 @@ Open **Settings → Providers**, select the environment, and enable the provider
 | **GitHub Copilot** | Install the Copilot CLI with `npm install -g @github/copilot`, then enable it and sign in under **Settings → Providers**.               | [GitHub Copilot](./providers-copilot.md)  |
 | **ACP Registry**   | Add other agents in **Settings → Providers → Add provider → Browse the ACP Registry**.                                                  | [ACP](./providers-acp.md)                 |
 
-- **Command**: If a CLI isn't on the server's `PATH` (common with version managers), set **Command** in the provider's settings. Cursor's executable is `cursor-agent`, although it signs in with `agent login`.
+- **Command**: If a CLI isn't on the server's `PATH` (common with version managers), set **Command** in the provider's settings.
 - **Updates**: Select an outdated provider and click **Update**. It runs the installer that owns the CLI (Homebrew, mise `latest`, npm, pnpm, Yarn, Bun, Volta, or Vite+) or the CLI's own updater; update Nix, Chocolatey, or pinned mise installs yourself.
 - **Multiple instances**: Add extra provider instances for separate accounts, API keys, or custom endpoints (mark secret environment variables as sensitive).
 
@@ -142,8 +141,7 @@ SUPATERM_CODEX_PROBE_TIMEOUT_MS=60000 SUPATERM_CLAUDE_PROBE_TIMEOUT_MS=60000 sup
 | ------------ | ---------------------------------------- |
 | Codex        | `SUPATERM_CODEX_PROBE_TIMEOUT_MS`        |
 | Claude       | `SUPATERM_CLAUDE_PROBE_TIMEOUT_MS`       |
-| Cursor       | `SUPATERM_CURSOR_PROBE_TIMEOUT_MS`       |
-| Grok         | `SUPATERM_GROK_PROBE_TIMEOUT_MS`         |
+| Grok Build   | `SUPATERM_CURSOR_PROBE_TIMEOUT_MS`       |
 | Antigravity  | `SUPATERM_ANTIGRAVITY_PROBE_TIMEOUT_MS`  |
 | Kiro         | `SUPATERM_KIRO_PROBE_TIMEOUT_MS`         |
 | fx           | `SUPATERM_FX_PROBE_TIMEOUT_MS`           |

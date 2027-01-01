@@ -8,7 +8,6 @@ import { CodexDriver, type CodexDriverEnv } from "./Drivers/CodexDriver.ts";
 import { CopilotDriver, type CopilotDriverEnv } from "@supaterm/provider-copilot/server";
 import { CursorDriver, type CursorDriverEnv } from "@supaterm/provider-cursor/server";
 import { FxDriver, type FxDriverEnv } from "@supaterm/provider-fx/server";
-import { GrokDriver, type GrokDriverEnv } from "@supaterm/provider-grok/server";
 import type {
   AnyProviderDriver,
   ProviderUsageReaderEnv,
@@ -26,7 +25,6 @@ export type BuiltInDriversEnv =
   | CopilotDriverEnv
   | CursorDriverEnv
   | FxDriverEnv
-  | GrokDriverEnv
   | KiroDriverEnv
   | OpenCodeDriverEnv
   | PiDriverEnv
@@ -36,7 +34,6 @@ export const BUILT_IN_DRIVERS: ReadonlyArray<AnyProviderDriver<BuiltInDriversEnv
   CodexDriver,
   ClaudeDriver,
   CursorDriver,
-  GrokDriver,
   FxDriver,
   OpenCodeDriver,
   CopilotDriver,
@@ -50,7 +47,6 @@ export const BUILT_IN_DRIVERS: ReadonlyArray<AnyProviderDriver<BuiltInDriversEnv
 export type BuiltInUsageReadersEnv =
   | ProviderUsageReaderEnv<typeof ClaudeDriver>
   | ProviderUsageReaderEnv<typeof CodexDriver>
-  | ProviderUsageReaderEnv<typeof GrokDriver>
   | ProviderUsageReaderEnv<typeof OpenCodeDriver>
   | ProviderUsageReaderEnv<typeof AntigravityDriver>
   | ProviderUsageReaderEnv<typeof CursorDriver>
@@ -64,7 +60,6 @@ export const BUILT_IN_USAGE_DRIVERS: ReadonlyArray<
 > = [
   ClaudeDriver,
   CodexDriver,
-  GrokDriver,
   PiDriver,
   CopilotDriver,
   OpenCodeDriver,

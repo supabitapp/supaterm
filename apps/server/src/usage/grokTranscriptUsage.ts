@@ -1,18 +1,11 @@
 import type { UsageTokenTotals } from "@supaterm/contracts/usage";
-import * as Effect from "effect/Effect";
-import * as Path from "effect/Path";
 
-import { expandHomePath } from "@supaterm/provider-core/server/pathExpansion";
 import {
   tokenCount,
   totalTokens,
-  type ProviderUsageReader,
   type TranscriptUsageFormat,
   type UsageRecord,
 } from "@supaterm/provider-core/server/usage";
-
-import type { GrokSettings } from "../settings.ts";
-import * as HostProcess from "@supaterm/shared/HostProcess";
 
 export const GROK_COST_USD_TICKS_PER_DOLLAR = 10_000_000_000;
 
@@ -203,20 +196,4 @@ export const grokUsageFormat: TranscriptUsageFormat<void> = {
   usageMarkers: ['"turn_completed"'],
   parseLine: (line) => parseGrokLine(line),
   parseProjected: (projected) => parseGrokRecord(projected),
-};
-
-export const grokUsageReader: ProviderUsageReader<GrokSettings, Path.Path> = {
-  kind: "transcripts",
-  provider: "grok",
-  format: grokUsageFormat,
-  directories: Effect.fn("grokUsageReader.directories")(function* ({ environment }) {
-    const path = yield* Path.Path;
-    const homeDirectory = yield* HostProcess.HomeDirectory;
-    const home = expandHomePath(
-      environment.GROK_HOME?.trim() || path.join(homeDirectory, ".grok"),
-      homeDirectory,
-    );
-    // Only updates.jsonl carries usage; skip large chat_history and events logs.
-    return [{ dir: path.resolve(home, "sessions"), fileName: "updates.jsonl" }];
-  }),
 };

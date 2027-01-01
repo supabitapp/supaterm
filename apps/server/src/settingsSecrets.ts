@@ -20,7 +20,6 @@ import type { UsageLimitSourceId } from "@supaterm/contracts/usageLimitSourceId"
 import * as Predicate from "effect/Predicate";
 import { acpRegistryClient } from "@supaterm/provider-acp-registry/client";
 import { cursorClient } from "@supaterm/provider-cursor/client";
-import { grokClient } from "@supaterm/provider-grok/client";
 import { kiroClient } from "@supaterm/provider-kiro/client";
 import { museClient } from "@supaterm/provider-muse/client";
 import { openCodeClient } from "@supaterm/provider-opencode/client";
@@ -38,15 +37,7 @@ const providerSecretFields = new Map([
   ["codex", secretSettingsFields(CodexSettings)],
   ["claudeAgent", secretSettingsFields(ClaudeSettings)],
   ["antigravity", secretSettingsFields(AntigravitySettings)],
-  ...[
-    cursorClient,
-    grokClient,
-    kiroClient,
-    museClient,
-    openCodeClient,
-    piClient,
-    acpRegistryClient,
-  ].map(
+  ...[cursorClient, kiroClient, museClient, openCodeClient, piClient, acpRegistryClient].map(
     (definition) =>
       [definition.driverKind, secretSettingsFields(definition.settingsSchema)] as const,
   ),

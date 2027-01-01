@@ -1,3 +1,4 @@
+import { PROVIDER_DISPLAY_NAMES } from "@supaterm/contracts/model";
 import { ProviderDriverKind } from "@supaterm/contracts/providerInstance";
 import type { UsageProviderKind } from "@supaterm/contracts/usage";
 
@@ -24,12 +25,12 @@ export const PROVIDER_PRESENTATION = {
     driverKind: ProviderDriverKind.make("claudeAgent"),
   },
   grok: {
-    label: "Grok Build",
+    label: PROVIDER_DISPLAY_NAMES[ProviderDriverKind.make("grok")] ?? "Grok",
     color: agentColor("grok"),
     driverKind: ProviderDriverKind.make("grok"),
   },
   cursor: {
-    label: "Cursor",
+    label: PROVIDER_DISPLAY_NAMES[ProviderDriverKind.make("cursor")] ?? "Grok Build",
     color: agentColor("cursor"),
     driverKind: ProviderDriverKind.make("cursor"),
   },
