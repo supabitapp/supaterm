@@ -46,13 +46,21 @@ Removing a platform's credentials disables its sends. Before enabling clients, c
 - Each paired environment gets its own sender secret. The phone grants it by digest and hands it to that environment over the authenticated pairing channel. Encryption keys stay independent of both credentials.
 - Senders retry 409, 429 and 503 with the same event ID and deadline. A 410 retires the registration or live activity on the host. A 502 means the provider rejected the gateway's credentials, so check the gateway configuration before retrying. The phone still deduplicates events and rejects expired or unauthenticated content.
 
+## Completion summaries
+
+Deploy the Worker before releasing the hosts and native clients. Verify both gateway deployments before enabling the new route. Only clients with native summary support advertise revision 5. Older clients keep using `/v1/send`.
+
+The host sends eligible successful results to `/v1/completion`. This reveals that the alert contains only completions. The gateway can pack up to five separately encrypted previews for one installation into a single push within two seconds of the first arrival. Approvals, questions, failures and mixed alerts use `/v1/send` directly.
+
+Each event still counts toward the gateway limits. Phones check each entry’s expiry separately so an old retry cannot shorten delivery for a newer result. When a host clears an alert during the grouping window, the gateway sends that host’s clear after the summary.
+
 ## Clearing read alerts
 
-The host decides what was read and names the alerts to remove by event ID inside an encrypted `/v1/clear` message, because only the host knows every thread behind a combined alert. The gateway sends it as a background push and learns only that something was cleared. It must never travel over `/v1/send`, which always shows an alert on iOS.
+Each host decides when all threads behind one of its event IDs have been read. It sends those IDs inside an encrypted `/v1/clear` message. The phone matches the IDs across hosts and removes a summary once all its entries are read. The gateway sends clears as background pushes and learns only that something was cleared. A clear must never travel over `/v1/send`, which always shows an alert on iOS.
 
 Apple drops background pushes sent more than a few times an hour and keeps only the newest one for an offline phone. The host therefore spaces them out and repeats the recent list in each. The phone also asks for that list when it connects, which covers a force-quit app.
 
-To verify on a signed build, lock the phone, let two threads finish at once, and read them one at a time on another device. The combined alert must stay after the first and go after the second.
+To verify on a signed build, lock the phone, let threads on two paired computers finish at once, and read them one at a time on another device. The combined alert must stay after the first and go after the second.
 
 ## Verify ongoing activity
 

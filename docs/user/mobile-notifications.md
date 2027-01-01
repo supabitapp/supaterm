@@ -10,11 +10,13 @@ Get an alert on your phone when an agent finishes, fails, needs approval, or ask
 
 Set this up once per phone. Notifications apply to all compatible environments, including those you pair later.
 
-Turn on **Only when a thread needs you** to skip successful runs and keep approvals, questions, and failures. Each environment picks up changes when it connects. Supaterm skips banners for the thread you’re viewing on this phone. When several threads change at once, you get one notification that lists them.
+Turn on **Only when a thread needs you** to skip successful runs and keep approvals, questions, and failures. Each environment picks up changes when it connects. Supaterm skips banners for the thread you’re viewing on this phone.
 
-While you use Supaterm on a computer, an alert for a finished turn waits up to two minutes. Reading the thread on any device first skips it. Approvals, questions, and failures always alert right away. To get finished-turn alerts right away too, turn off **Hold phone alerts while you're at your computer** in **Settings → General** on a computer or **Settings → Notifications** on the phone.
+When runs finish successfully on several computers at once, Supaterm can group them into one notification. It waits up to two seconds to collect the results. Tap the summary to open the first thread. Approvals, questions, and failures skip this wait.
 
-Reading a thread on any device removes its notifications from your phone, including requests that still need an answer. iOS can delay this while Supaterm is in the background, and skips it if you force-quit the app.
+While you use Supaterm on a computer, an alert for a successful turn can wait up to two minutes before grouping. Reading the thread on any device first skips it. To skip the two-minute hold, turn off **Hold phone alerts while you're at your computer** in **Settings → General** on a computer or **Settings → Notifications** on the phone.
+
+Reading a thread on any device removes its notifications from your phone, including requests that still need an answer. A summary stays until you’ve read all its threads. iOS can delay this while Supaterm is in the background, and skips it if you force-quit the app.
 
 ## Live updates and widgets
 
@@ -43,6 +45,6 @@ Under **Paired environments**, check the status next to your environment.
 
 ## Privacy and turning off notifications
 
-Each environment encrypts thread names, projects, and models for your phone. Delivery services see routing and timing, including when live updates end. They also see when Supaterm removes notifications you’ve read, but not which threads. On iPhone, they also see which updates have high priority and whether an environment is waiting on you. Lock screen previews can reveal decrypted details. If decryption fails, iOS may show a generic alert.
+Each environment encrypts thread names, projects, and models for your phone. Delivery services see routing and timing, including which alerts qualify for completion summaries and when live updates end. They also see when Supaterm removes notifications you’ve read, but not which threads. On iPhone, they also see which updates have high priority and whether an environment is waiting on you. Lock screen previews can reveal decrypted details. If decryption fails, iOS may show a generic alert.
 
 Turn off **Device notifications** and live updates to stop delivery to this phone. If offline, reopen Supaterm when connected to finish turning off delivery. To disconnect your phone from one environment entirely, revoke its access under **Settings → Sharing & access → Authorized clients** on that computer.

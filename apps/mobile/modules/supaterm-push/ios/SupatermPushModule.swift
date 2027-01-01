@@ -2,20 +2,44 @@ import ExpoModulesCore
 import ActivityKit
 import UserNotifications
 
-private func removeDeliveredAlerts(where matches: (UNNotificationContent) -> Bool) async {
-  let center = UNUserNotificationCenter.current()
-  let ids = await center.deliveredNotifications().compactMap { notification in
-    matches(notification.request.content) ? notification.request.identifier : nil
-  }
-  guard !ids.isEmpty else { return }
-  center.removeDeliveredNotifications(withIdentifiers: ids)
-  // Removal is queued without a callback. Reading the list again keeps a background launch alive until it lands.
-  _ = await center.deliveredNotifications()
-}
+private actor DeliveredAlerts {
+  static let shared = DeliveredAlerts()
+  private static let key = "SupatermPush.readEvents"
+  private let center = UNUserNotificationCenter.current()
 
-private func removeDeliveredAlerts(_ events: [String]) async {
-  let read = Set(events)
-  await removeDeliveredAlerts { ($0.userInfo["eventId"] as? String).map(read.contains) == true }
+  func dismiss(_ events: [String]) async {
+    note(events)
+    await removeRead()
+  }
+
+  func clear(_ environment: String) async {
+    note(await center.deliveredNotifications().flatMap {
+      PushDelivery($0.request.content.userInfo).events(from: environment)
+    })
+    await removeRead { $0.threadIdentifier == environment || $0.threadIdentifier.hasPrefix(environment + "/") }
+  }
+
+  func clear(_ environment: String, thread: String) async {
+    await removeRead { $0.threadIdentifier == "\(environment)/\(thread)" }
+  }
+
+  private func note(_ events: [String]) {
+    var read = ReadEvents(saved: UserDefaults.standard.dictionary(forKey: Self.key))
+    read.note(events)
+    UserDefaults.standard.set(read.dates, forKey: Self.key)
+  }
+
+  private func removeRead(or matches: (UNNotificationContent) -> Bool = { _ in false }) async {
+    let delivered = await center.deliveredNotifications().map(\.request)
+    var read = ReadEvents(saved: UserDefaults.standard.dictionary(forKey: Self.key))
+    read.prune(keeping: delivered.map(\.content.userInfo))
+    UserDefaults.standard.set(read.dates, forKey: Self.key)
+    let ids = delivered.filter { matches($0.content) || read.covers($0.content.userInfo) }.map(\.identifier)
+    guard !ids.isEmpty else { return }
+    center.removeDeliveredNotifications(withIdentifiers: ids)
+    // Removal is queued without a callback. Reading the list again keeps a background launch alive until it lands.
+    _ = await center.deliveredNotifications()
+  }
 }
 
 public final class SupatermPushSubscriber: ExpoAppDelegateSubscriber {
@@ -28,6 +52,8 @@ public final class SupatermPushSubscriber: ExpoAppDelegateSubscriber {
 
   public func applicationDidBecomeActive(_ application: UIApplication) {
     Task { await PushActivities.shared.endStale() }
+    // A clear can arrive before the alert it names.
+    Task { await DeliveredAlerts.shared.dismiss([]) }
   }
 
   public func application(_ application: UIApplication, didReceiveRemoteNotification userInfo: [AnyHashable: Any],
@@ -38,7 +64,7 @@ public final class SupatermPushSubscriber: ExpoAppDelegateSubscriber {
     }
     guard let events = PushEnvelope(userInfo, purpose: .clear)?.alert.events else { return completion(.noData) }
     Task {
-      await removeDeliveredAlerts(events)
+      await DeliveredAlerts.shared.dismiss(events)
       completion(.newData)
     }
   }
@@ -48,6 +74,7 @@ public final class SupatermPushModule: Module {
   public func definition() -> ModuleDefinition {
     Name("SupatermPush")
     Events("onChallenge", "onActivityToken")
+    Constant("supportsCompletionSummaries") { true }
     AsyncFunction("configurePushDiagnostics") { (enabled: Bool) throws in
       try PushDiagnostics.configure(enabled)
     }
@@ -70,21 +97,19 @@ public final class SupatermPushModule: Module {
       await PushActivities.shared.markBound(channel)
     }
     AsyncFunction("alertRoute") { (info: [String: Any], recovered: [String: String]?) async -> [String: Any]? in
-      guard let payload = PushEnvelope.Payload(info, purpose: .tap) else { return nil }
-      let recipient: PushRecipient
+      var recipient: PushRecipient?
       if let recovered {
         guard let encoded = recovered["key"], let key = Data(pushEncoded: encoded), key.count == 32,
               let environment = recovered["environmentId"] else { return nil }
         recipient = PushRecipient(key: key, metadata: ["environmentId": environment])
-      } else {
-        guard let saved = try? PushRecipient.lookup(payload.keyId) else { return ["keyId": payload.keyId] }
-        recipient = saved
       }
-      guard let push = try? PushEnvelope(opening: payload, purpose: .tap, recipient: recipient),
-            let environment = push.metadata["environmentId"], let thread = push.alert.threadId else { return nil }
-      let shown = await MainActor.run { SupatermPushSubscriber.visibleThreads[[environment, thread]] != nil }
-      let visible = push.alert.kind != "batch" && shown
-      return ["environmentId": environment, "threadId": thread, "visible": visible]
+      switch PushDelivery(info).route(recovered: recipient) {
+      case .none: return nil
+      case let .missingKey(id): return ["keyId": id]
+      case let .thread(environment, thread, isSummary):
+        let shown = await MainActor.run { SupatermPushSubscriber.visibleThreads[[environment, thread]] != nil }
+        return ["environmentId": environment, "threadId": thread, "visible": !isSummary && shown]
+      }
     }
     OnCreate { SupatermPushSubscriber.module = self }
     OnDestroy {
@@ -101,7 +126,7 @@ public final class SupatermPushModule: Module {
         SupatermPushSubscriber.visibleThreads[key] = count > 0 ? count : nil
       }
       guard visible else { return }
-      Task { await removeDeliveredAlerts { $0.threadIdentifier == "\(environment)/\(thread)" } }
+      Task { await DeliveredAlerts.shared.clear(environment, thread: thread) }
     }
     AsyncFunction("activitiesAllowed") { ActivityAuthorizationInfo().areActivitiesEnabled }
     AsyncFunction("saveKey") { (id: String, encoded: String, metadata: String) async throws in
@@ -116,12 +141,10 @@ public final class SupatermPushModule: Module {
       await PushActivities.shared.end(id)
     }
     AsyncFunction("clearAlerts") { (environment: String) async in
-      await removeDeliveredAlerts {
-        $0.threadIdentifier == environment || $0.threadIdentifier.hasPrefix(environment + "/")
-      }
+      await DeliveredAlerts.shared.clear(environment)
     }
     AsyncFunction("dismissAlerts") { (_: String, events: [String]) async in
-      await removeDeliveredAlerts(events)
+      await DeliveredAlerts.shared.dismiss(events)
     }
   }
 }

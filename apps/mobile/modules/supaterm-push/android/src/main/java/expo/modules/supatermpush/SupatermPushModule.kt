@@ -30,6 +30,7 @@ class SupatermPushModule : Module() {
 
   override fun definition() = ModuleDefinition {
     Name("SupatermPush")
+    Constant("supportsCompletionSummaries") { true }
     Events("onChallenge")
     OnCreate { current = WeakReference(this@SupatermPushModule) }
 

@@ -7,6 +7,7 @@ type PushEvents = {
 type AlertRoute = { environmentId: string; threadId: string; visible: boolean };
 
 interface MobilePush extends NativeModule<PushEvents> {
+  readonly supportsCompletionSummaries?: boolean;
   addListener<K extends keyof PushEvents>(event: K, listener: PushEvents[K]): { remove(): void };
   configurePushDiagnostics?(enabled: boolean): Promise<void>;
   clearPushDiagnostics?(): Promise<void>;
