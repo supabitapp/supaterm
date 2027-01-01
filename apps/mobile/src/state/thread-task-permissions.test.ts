@@ -365,9 +365,10 @@ describe("mobile task permissions", () => {
     expect(state.clearDraft).toHaveBeenCalledTimes(1);
   });
 
-  it("queues typed text with its recording and where the transcript goes", async () => {
+  it("queues the whole draft with its recording and where the transcript goes", async () => {
     state.grantedEnvironments.add("secondary");
-    state.draft.text = "Fix this:";
+    const context = { version: 1, records: [] };
+    Object.assign(state.draft, { text: "Fix this:", context });
     const draft = { text: "Fix this:", selection: { start: 9, end: 9 } };
     expect(
       await useThreadComposerState().onSendVoiceMessage({
@@ -380,7 +381,7 @@ describe("mobile task permissions", () => {
     ).toBe("message");
     expect(state.enqueue).toHaveBeenCalledWith(
       "file:///note.m4a",
-      expect.objectContaining({ text: "Fix this:" }),
+      expect.objectContaining({ text: "Fix this:", context }),
       expect.objectContaining({ draft }),
     );
     expect(state.clearDraft).toHaveBeenCalledOnce();
