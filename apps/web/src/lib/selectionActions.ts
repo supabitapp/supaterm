@@ -85,7 +85,13 @@ export function observeSelectionActions({
    * interval. The action must then sit clear of the spot where a following click lands.
    */
   immediateMultiClick?: boolean;
-  onSelection: (releaseX: number | null) => void;
+  /** Only take over a touch context menu when this surface can act on the selection. */
+  canHandleTouchSelection?: (target: EventTarget | null) => boolean;
+  /**
+   * `releaseX` is where a single-click mouse or pen drag let go; null for every other selection.
+   * `touchClearance` is the space to leave below a touch selection; 0 for every other one.
+   */
+  onSelection: (releaseX: number | null, touchClearance: number) => void;
   onDismiss: (reason: "interaction" | "cancel") => void;
 }) {
   const document = element.ownerDocument;

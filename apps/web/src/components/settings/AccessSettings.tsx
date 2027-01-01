@@ -1,10 +1,15 @@
 import { SharedThreadsSettings } from "./SharedThreadsSettings";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useAccessEnvironment } from "./useAccessEnvironment";
-import { connectionStatusTitle, localEnvironmentMcpUrl } from "@supaterm/client-runtime/connection";
+import {
+  connectionStatusTitle,
+  localEnvironmentMcpUrl,
+  routeHttpBaseUrl,
+} from "@supaterm/client-runtime/connection";
 import { thrownErrorMessage } from "@supaterm/client-runtime/errors";
 import {
   type AccessClientSession,
+  connectedPairingEndpoints,
   createRelayPairingEndpoint,
   delegatableScopes,
   type DeviceInvitation,
@@ -41,6 +46,7 @@ import {
   squashAtomCommandFailure,
 } from "@supaterm/client-runtime/state/runtime";
 import * as Cause from "effect/Cause";
+import * as Option from "effect/Option";
 import { useUpdateEnvironmentSettings, useUpdatePrimarySettings } from "../../hooks/useSettings";
 import {
   isPublicRelayActive,
@@ -117,6 +123,7 @@ import {
   readEnvironmentScope,
   useEnvironmentScope,
   useEnvironmentSessionState,
+  usePreparedConnection,
 } from "~/state/session";
 import { useEnvironmentQuery } from "~/state/query";
 import {
@@ -465,6 +472,9 @@ function AccessSettingsContent({
   const setDefaultAdvertisedEndpointKey = useUiStateStore(
     (state) => state.setDefaultAdvertisedEndpointKey,
   );
+  const accessPreparedConnection = Option.getOrNull(
+    usePreparedConnection(isPrimaryAccess ? null : accessEnvironmentId),
+  );
   const updateAccessSettings = useUpdateEnvironmentSettings(accessEnvironmentId);
   const canListShares = useEnvironmentScope(accessEnvironmentId, AuthOrchestrationReadScope);
   const canWriteAccessSettings = useEnvironmentScope(accessEnvironmentId, AuthSettingsWriteScope);
@@ -767,21 +777,40 @@ function AccessSettingsContent({
   const relayEndpointUrl =
     relayStatus?.state === "registered" ? relayStatus.relayEndpoint : undefined;
   const relayEndpoint = relayEndpointUrl ? createRelayPairingEndpoint(relayEndpointUrl) : null;
-  const visibleDesktopAdvertisedEndpoints = [
+  // The desktop's addresses are only this machine's.
+  const connectedEndpoints =
+    isPrimaryAccess || !accessEnvironment
+      ? EMPTY_ADVERTISED_ENDPOINTS
+      : connectedPairingEndpoints(
+          {
+            entry: accessEnvironment.entry,
+            directEndpoints: accessServerConfig?.directEndpoints,
+            prepared: accessPreparedConnection,
+            hostOnlyHttpBaseUrl: isDesktopLocalConnectionTarget(accessEnvironment.entry.target)
+              ? routeHttpBaseUrl(accessEnvironment.entry)
+              : null,
+          },
+          m,
+        ).filter((endpoint) => endpoint.id !== relayEndpoint?.id);
+  const pairingEndpoints = [
     ...visibleDesktopNetworkAdvertisedEndpoints,
     ...(tailscaleHttpsEndpoint ? [tailscaleHttpsEndpoint] : []),
+    ...connectedEndpoints,
     ...(relayEndpoint ? [relayEndpoint] : []),
   ];
   const pairingHints = {
     environmentId: accessServerConfig?.environment.environmentId,
     irohRelayUrls: relayStatus?.irohRelayUrls,
     routes: [
-      ...visibleDesktopAdvertisedEndpoints.flatMap((endpoint) =>
+      ...pairingEndpoints.flatMap((endpoint) =>
         endpoint.status === "unavailable" || endpoint.id === "public-relay"
           ? []
           : [endpoint.httpBaseUrl],
       ),
-      ...(accessServerConfig?.directEndpoints ?? []).map((endpoint) => endpoint.httpBaseUrl),
+      // A connected environment's endpoints already list these, without addresses only this machine can open.
+      ...(isPrimaryAccess ? (accessServerConfig?.directEndpoints ?? []) : []).map(
+        (endpoint) => endpoint.httpBaseUrl,
+      ),
     ],
   };
   const defaultDesktopNetworkAdvertisedEndpoint = selectPairingEndpoint(
@@ -793,6 +822,7 @@ function AccessSettingsContent({
     selectPairingEndpoint(
       [
         ...(tailscaleHttpsEndpoint ? [tailscaleHttpsEndpoint] : []),
+        ...connectedEndpoints,
         ...(relayEndpoint ? [relayEndpoint] : []),
       ],
       defaultAdvertisedEndpointKey,
@@ -804,7 +834,7 @@ function AccessSettingsContent({
     invitation &&
     invitationDetails(invitation, authAccessChanges, ({ credential, relay }) => {
       const routes = resolvePairingLinkRoutes(
-        visibleDesktopAdvertisedEndpoints,
+        pairingEndpoints,
         pairingHints,
         relay,
         accessServerConfig?.settings,
@@ -1153,7 +1183,7 @@ function AccessSettingsContent({
         pairingHints={pairingHints}
         servedByEnvironment={isPrimaryAccess}
         endpointUrl={desktopServerExposureState?.endpointUrl}
-        endpoints={visibleDesktopAdvertisedEndpoints}
+        endpoints={pairingEndpoints}
         defaultEndpointKey={defaultDesktopAdvertisedEndpointKey}
         isLoading={isLoadingDesktopAccessManagement}
         mayBeUsed={

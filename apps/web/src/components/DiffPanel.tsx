@@ -1441,13 +1441,19 @@ export default function DiffPanel({
   const Icon = allDiffFilesCollapsed ? ChevronsUpDownIcon : ChevronsDownUpIcon;
   // The pickers leave no room for these in a narrow panel, where a split view cannot fit anyway.
   const narrowStatHidden = "@max-[32.5rem]/diff-header:hidden";
-  const narrowLayoutHidden =
-    repositorySections.length > 0
-      ? "@max-[30rem]/diff-header:hidden"
-      : "@max-[27.5rem]/diff-header:hidden";
+  const hasRepositoryPicker =
+    repositorySections.length > 0 || (isGitSelection && gitRepositories.length > 0);
+  const narrowLayoutHidden = hasRepositoryPicker
+    ? "@max-[30rem]/diff-header:hidden"
+    : "@max-[27.5rem]/diff-header:hidden";
   const headerRow = (
     <>
-      <div className="flex min-w-0 flex-1 items-center gap-3 [-webkit-app-region:no-drag]">
+      <div
+        className={cn(
+          "flex min-w-0 flex-1 items-center gap-3 [-webkit-app-region:no-drag]",
+          hasRepositoryPicker && (canSelectBranchBase ? "basis-64" : "basis-40"),
+        )}
+      >
         <DropdownMenu
           onOpenChange={(open) => {
             setScopeMenuOpen(open);
@@ -2200,7 +2206,7 @@ export default function DiffPanel({
                     }}
                   >
                     <AnnotatableCodeView
-                      key={collapseScopeKey ?? reviewSectionId}
+                      key={codeViewMountKey}
                       viewerRef={attachCodeView}
                       // Per thread, not per scope, so changing scope keeps folders collapsed.
                       onScroll={codeViewScroll.onScroll}
@@ -2209,8 +2215,8 @@ export default function DiffPanel({
                       files={codeViewFiles}
                       pendingFiles={pendingFiles}
                       renderCodeViewFooter={renderLoadingBoundary}
-                      sectionId={reviewSectionId}
-                      sectionTitle={reviewSectionTitle}
+                      sectionId={reviewSection.id}
+                      sectionTitle={reviewSection.title}
                       composerDraftTarget={composerDraftTarget}
                       renderHeaderFilenameSuffix={(fileDiff) => {
                         const path = resolveFileDiffPath(fileDiff);

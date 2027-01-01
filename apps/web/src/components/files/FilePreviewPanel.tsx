@@ -2444,7 +2444,8 @@ function FilePreviewPanelContent({
                 absolutePath={absolutePath}
                 workspaceRoot={cwd}
                 name={relativePath}
-                workspaceMutationId={withRefreshRevision(workspaceMutationId, fileRefreshRevision)}
+                workspaceMutationId={workspaceMutationId}
+                refreshRevision={fileRefreshRevision}
               />
             ) : relativePath && isAudio && absolutePath ? (
               <WorkspaceAudioPreview
@@ -2455,7 +2456,8 @@ function FilePreviewPanelContent({
                 absolutePath={absolutePath}
                 workspaceRoot={cwd}
                 name={relativePath}
-                workspaceMutationId={withRefreshRevision(workspaceMutationId, fileRefreshRevision)}
+                workspaceMutationId={workspaceMutationId}
+                refreshRevision={fileRefreshRevision}
               />
             ) : relativePath && isImage && absolutePath ? (
               <WorkspaceImagePreview

@@ -12,7 +12,10 @@ import { useId, useRef, useState, type KeyboardEvent, type RefObject } from "rea
 
 import { searchProviderSkills } from "../../providerSkillSearch";
 import type { ComposerCommandItem } from "../chat/ComposerCommandMenu";
-import { resolveComposerMenuActiveItemId } from "../chat/composerMenuHighlight";
+import {
+  createComposerMenuHighlight,
+  useComposerMenuActiveItemId,
+} from "../chat/composerMenuHighlight";
 import type { GuestConnection } from "./guestConnection";
 
 const decodeSkills = Schema.decodeUnknownSync(GuestSkills);
@@ -57,7 +60,7 @@ export function useGuestSkillMenu({
   const [skills, setSkills] = useState<ReadonlyArray<SkillItem["skill"]> | null>(null);
   const requested = useRef(false);
   const [caret, setCaret] = useState(0);
-  const [highlighted, setHighlighted] = useState<{ id: string; query: string } | null>(null);
+  const [highlight] = useState(createComposerMenuHighlight);
   const [dismissed, setDismissed] = useState<number | null>(null);
   const found = skillTrigger(text, caret);
   const trigger =
@@ -73,16 +76,9 @@ export function useGuestSkillMenu({
           label: formatProviderSkillDisplayName(skill),
           description: skill.description ?? "",
         }));
-  const activeId = resolveComposerMenuActiveItemId({
-    items,
-    highlightedItemId: highlighted?.id ?? null,
-    currentSearchKey: trigger?.query ?? null,
-    highlightedSearchKey: highlighted?.query ?? null,
-    defaultToFirst: true,
-  });
+  const searchKey = trigger?.query ?? null;
+  const activeId = useComposerMenuActiveItemId(highlight, items, searchKey, true);
   const active = items.find(({ id }) => id === activeId) ?? null;
-  const highlight = (id: string | null) =>
-    setHighlighted(id === null || trigger === null ? null : { id, query: trigger.query });
 
   const track = (value: string, next: number) => {
     setCaret(next);
@@ -118,7 +114,10 @@ export function useGuestSkillMenu({
       if (!picks || skills !== null) return false;
     } else if (event.key === "ArrowDown" || event.key === "ArrowUp") {
       const step = event.key === "ArrowDown" ? 1 : items.length - 1;
-      highlight(items[(items.indexOf(active) + step) % items.length]!.id);
+      highlight.setState({
+        highlightedItemId: items[(items.indexOf(active) + step) % items.length]!.id,
+        highlightedSearchKey: searchKey,
+      });
     } else if (picks) {
       pick(active);
     } else {
@@ -134,6 +133,7 @@ export function useGuestSkillMenu({
     items,
     activeId,
     highlight,
+    searchKey,
     dismiss: () => setDismissed(trigger?.rangeStart ?? null),
     track,
     pick,

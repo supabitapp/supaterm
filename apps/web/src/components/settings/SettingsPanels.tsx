@@ -836,6 +836,7 @@ export function GeneralSettingsPanel() {
             />
           }
         />
+        <PhoneAlertHoldSetting />
         <SettingsRow
           {...searchableSetting("in-app-notifications")}
           description={gt`Show toasts for other threads while Supaterm is focused.`}

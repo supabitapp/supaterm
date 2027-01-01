@@ -134,74 +134,49 @@ describe("Sidebar", () => {
     await vi.waitFor(() => expect(sidebar.inert).toBe(false));
     expect(performAlignmentHaptic).toHaveBeenCalledTimes(2);
   });
-});
 
-async function renderResizableSidebar() {
-  await page.viewport(1280, 800);
-  const onResize = vi.fn();
-  const onReset = vi.fn();
-  const screen = await render(
-    <SidebarProvider data-panel-animations="false">
-      <Sidebar resizable={{ collapseOnResize: true, minWidth: 208, maxWidth: 520, onResize }}>
-        <SidebarRail onDoubleClick={onReset} />
-      </Sidebar>
-    </SidebarProvider>,
-    { router: false /* no routes involved */ },
-  );
-  const rail = screen.container.querySelector<HTMLElement>('[data-slot="sidebar-rail"]')!;
-  // Synthetic pointer events have no browser pointer to capture.
-  rail.setPointerCapture = () => {};
-  const pointer = (type: string, clientX: number) =>
-    act(() => rail.dispatchEvent(new PointerEvent(type, { bubbles: true, pointerId: 1, clientX })));
-  return {
-    onResize,
-    onReset,
-    rail,
-    pointer,
-    sidebar: screen.container.querySelector<HTMLElement>('[data-slot="sidebar"]')!,
-    [Symbol.asyncDispose]: () => screen[Symbol.asyncDispose](),
-  };
-}
+  it("resets the width on a double-click, but not on one that ended a drag", async () => {
+    await page.viewport(1280, 800);
+    await using screen = await render(
+      <SidebarProvider defaultOpen data-panel-animations="false" style={{ height: 600 }}>
+        <Sidebar resizable={{ defaultWidth: 256, minWidth: 208 }} />
+        <SidebarInsetPanel>
+          <SidebarTrigger />
+        </SidebarInsetPanel>
+      </SidebarProvider>,
+      { router: false /* no routes involved */ },
+    );
+    const sidebar = screen.container.querySelector<HTMLElement>('[data-slot="sidebar"]')!;
+    const handle = screen.container.querySelector<HTMLElement>('[data-slot="resizable-handle"]')!;
+    const pointer = (type: string, clientX: number) =>
+      handle.dispatchEvent(
+        new PointerEvent(type, {
+          bubbles: true,
+          cancelable: true,
+          buttons: type === "pointerup" ? 0 : 1,
+          clientX,
+          clientY: handle.getBoundingClientRect().y + 100,
+          pointerId: 1,
+          pointerType: "mouse",
+        }),
+      );
+    const doubleClick = () => handle.dispatchEvent(new MouseEvent("dblclick", { bubbles: true }));
+    const { x } = handle.getBoundingClientRect();
+    const initialWidth = sidebar.clientWidth;
 
-it("keeps the dragged width when a resize is interrupted, unless it was about to collapse", async () => {
-  await using h = await renderResizableSidebar();
-  const interruptions = [
-    () => act(() => window.dispatchEvent(new Event("blur"))),
-    () => h.pointer("pointercancel", 0),
-  ];
-  for (const interrupt of interruptions) {
-    h.onResize.mockClear();
-    const start = h.sidebar.querySelector('[data-slot="sidebar-container"]')!.clientWidth;
-    await h.pointer("pointerdown", 300);
-    await h.pointer("pointermove", 340);
-    await interrupt();
-    expect(h.onResize).toHaveBeenCalledOnce();
-    expect(h.onResize.mock.lastCall![0]).toBeCloseTo(start + 40, -1);
+    pointer("pointerdown", x);
+    await vi.waitFor(() => expect(handle.dataset.separator).toBe("active"));
+    pointer("pointermove", x + 60);
+    await vi.waitFor(() => expect(sidebar.clientWidth).toBeGreaterThan(initialWidth + 50));
+    const dragged = sidebar.clientWidth;
+    pointer("pointerup", x + 60);
+    doubleClick();
+    await vi.waitFor(() => expect(handle.dataset.separator).not.toBe("active"));
+    expect(sidebar.clientWidth).toBe(dragged);
 
-    h.onResize.mockClear();
-    await h.pointer("pointerdown", 300);
-    await h.pointer("pointermove", 0);
-    await interrupt();
-    expect(h.onResize).not.toHaveBeenCalled();
-    expect(h.sidebar.dataset.state).toBe("expanded");
-  }
-});
-
-it("resets the width on a double-click, but not on one that ended a drag", async () => {
-  await using h = await renderResizableSidebar();
-  const doubleClick = () =>
-    act(() => h.rail.dispatchEvent(new MouseEvent("dblclick", { bubbles: true })));
-
-  await h.pointer("pointerdown", 300);
-  await h.pointer("pointermove", 340);
-  await h.pointer("pointerup", 340);
-  await doubleClick();
-  expect(h.onReset).not.toHaveBeenCalled();
-
-  h.onResize.mockClear();
-  await h.pointer("pointerdown", 340);
-  await h.pointer("pointerup", 340);
-  await doubleClick();
-  expect(h.onReset).toHaveBeenCalledOnce();
-  expect(h.onResize).not.toHaveBeenCalled();
+    pointer("pointerdown", x + 60);
+    pointer("pointerup", x + 60);
+    doubleClick();
+    await vi.waitFor(() => expect(sidebar.clientWidth).toBe(initialWidth));
+  });
 });

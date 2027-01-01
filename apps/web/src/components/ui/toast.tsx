@@ -1,7 +1,13 @@
 import { Spinner } from "~/components/ui/spinner";
 
 import { Toast } from "@base-ui/react/toast";
-import { useState, type CSSProperties, type ComponentPropsWithoutRef, type ReactNode } from "react";
+import {
+  useEffect,
+  useState,
+  type CSSProperties,
+  type ComponentPropsWithoutRef,
+  type ReactNode,
+} from "react";
 import type { ThreadId } from "@supaterm/contracts/baseSchemas";
 import type { ScopedThreadRef } from "@supaterm/contracts/environment";
 import {
@@ -96,7 +102,6 @@ function createBufferedToastManager(): BaseToastManager {
 const toastManager = createBufferedToastManager();
 const anchoredToastManager = createBufferedToastManager();
 type ToastId = ReturnType<typeof toastManager.add>;
-const TOAST_LIMIT = 3;
 
 const TOAST_ICONS = {
   error: CircleAlertIcon,
@@ -507,10 +512,7 @@ function Toasts() {
                 } as CSSProperties
               }
               swipeDirection={liveCount > 1 ? [] : ["up"]}
-              // Base UI counts its limit over every thread, not only the toasts shown here.
-              toast={
-                toast.limited && visibleIndex < TOAST_LIMIT ? { ...toast, limited: false } : toast
-              }
+              toast={toast}
             >
               <div
                 className={cn(

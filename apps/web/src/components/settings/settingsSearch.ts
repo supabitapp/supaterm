@@ -486,6 +486,15 @@ const SETTINGS_ROWS = [
     ],
   },
   {
+    id: "phone-alert-hold",
+    title: PHONE_ALERT_HOLD_TITLE,
+    to: "/settings/general",
+    phoneAlertHoldOnly: true,
+    // Searching "phone" is for pairing one.
+    secondary: true,
+    searchTerms: [msg("mobile push notification delay quiet mute read active desk away")],
+  },
+  {
     id: "in-app-notifications",
     title: msg("In-app notifications"),
     to: "/settings/general",

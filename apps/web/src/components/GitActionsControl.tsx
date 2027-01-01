@@ -1790,7 +1790,12 @@ function CheckoutGitActionsControl({
               size="sm"
               part="row"
               disabled={!onOpenChanges}
-              onClick={onOpenChanges}
+              onClick={() =>
+                onOpenChanges?.(
+                  repositoryPath ?? null,
+                  resolvedChangesTotals?.baseRef === null ? "unstaged" : "branch",
+                )
+              }
             />
           }
         >
@@ -1798,7 +1803,7 @@ function CheckoutGitActionsControl({
           <span className="shrink-0">
             <T>Changes</T>
           </span>
-          {changesBaseLabel ? (
+          {changesBaseLabel && (repositoryPath === undefined || resolvedChangesTotals?.baseRef) ? (
             <Tooltip>
               <TooltipTrigger
                 render={
@@ -1811,7 +1816,7 @@ function CheckoutGitActionsControl({
                 {changesBaseLabel}
               </TooltipTrigger>
               <TooltipPopup side="top" className="max-w-96 break-words">
-                <bdi dir="ltr">{changesBaseLabel}</bdi>
+                <bdi dir="ltr">{baseRef ? formatComparison(baseRef) : changesBaseLabel}</bdi>
               </TooltipPopup>
             </Tooltip>
           ) : null}

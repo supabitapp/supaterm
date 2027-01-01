@@ -262,6 +262,7 @@ it("tests the selected model after download and preserves its transcript across 
   });
   const transcript = "Keep this transcript.";
   const SILENT = { level: 0, preview: null };
+  let silent = false;
   using _scope = vi.mocked(useEnvironmentScope).mockReturnValue(true);
   await vi.mocked(useVoiceTranscriptionDestination).withImplementation(
     () => ({ environmentId: target.environmentId, label: target.label, grantId: "test", prepared }),
@@ -301,7 +302,7 @@ it("tests the selected model after download and preserves its transcript across 
             blocksSubmission: false,
             freezesEditor: false,
             start: async () => {
-              if (input.readDraft().text === transcript) {
+              if (silent) {
                 setState({
                   phase: "error",
                   error: "No speech was detected.",
@@ -341,11 +342,7 @@ it("tests the selected model after download and preserves its transcript across 
           const result = screen.getByRole("status", { name: "Test transcript" });
           await expect.element(result).toHaveTextContent(transcript);
           await userEvent.click(testModel);
-          await expect.element(screen.getByText("No speech heard", { exact: true })).toBeVisible();
-          expect(screen.getByRole("button", { name: "Record again" }).query()).toBeNull();
-          expect(
-            screen.getByRole("button", { name: "Dismiss voice input error" }).query(),
-          ).toBeNull();
+          await vi.waitFor(() => expect(result.element().textContent).toBe(transcript));
 
           const search = screen.getByRole("searchbox", { name: "Search transcription models" });
           await userEvent.fill(search, "no matching model");
@@ -391,6 +388,13 @@ it("tests the selected model after download and preserves its transcript across 
           await expect.element(result).not.toBeInTheDocument();
           await userEvent.click(testModel);
           await vi.waitFor(() => expect(result.element().textContent).toBe(transcript));
+          silent = true;
+          await userEvent.click(testModel);
+          await expect.element(screen.getByText("No speech heard", { exact: true })).toBeVisible();
+          expect(screen.getByRole("button", { name: "Record again" }).query()).toBeNull();
+          expect(
+            screen.getByRole("button", { name: "Dismiss voice input error" }).query(),
+          ).toBeNull();
         },
       );
     },

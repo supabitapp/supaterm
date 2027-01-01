@@ -466,15 +466,17 @@ export function BranchToolbarBranchSelector({
         : null;
   const [isBranchActionPending, startBranchActionTransition] = useTransition();
   const totalBranchCount = branchRefState.data?.totalCount ?? 0;
-  const branchStatusText = hasNextPage
-    ? gt`${plural(
-        { count: totalBranchCount },
-        {
-          one: part`Showing ${{ shown: refs.length.toLocaleString() }} of ${{ total: totalBranchCount.toLocaleString() }} refs`,
-          other: part`Showing ${{ shown: refs.length.toLocaleString() }} of ${{ total: totalBranchCount.toLocaleString() }} refs`,
-        },
-      )}`
-    : null;
+  const branchStatusText =
+    branchRefState.error ??
+    (hasNextPage
+      ? gt`${plural(
+          { count: totalBranchCount },
+          {
+            one: part`Showing ${{ shown: refs.length.toLocaleString() }} of ${{ total: totalBranchCount.toLocaleString() }} refs`,
+            other: part`Showing ${{ shown: refs.length.toLocaleString() }} of ${{ total: totalBranchCount.toLocaleString() }} refs`,
+          },
+        )}`
+      : null);
 
   const copyBranchName = (branchName: string) => {
     void writeTextToClipboard(branchName, {

@@ -699,9 +699,9 @@ export function PullRequestDetailPanel({
   const [handoff, setHandoff] = useState<string | null>(null);
   const turnRefresh = usePullRequestTurnRefresh(environmentId, reference);
   const handoffSummary = detail ?? sharedSummary;
-  const terminology = sourceControlClients.get(
-    handoffSummary?.provider ?? listEntry?.provider ?? repositoryIdentity?.provider,
-  ).changeRequest;
+  const changeRequestProvider =
+    handoffSummary?.provider ?? listEntry?.provider ?? repositoryIdentity?.provider;
+  const terminology = sourceControlClients.get(changeRequestProvider).changeRequest;
   const keybindings = useAtomValue(primaryServerKeybindingsAtom);
   const { copyToClipboard: copyReference } = useCopyToClipboard<string>({
     target: {

@@ -238,7 +238,7 @@ function itemState({
             <T>
               Connected as{" "}
               <Var>
-                <RedactedAccount account={authAccount} />
+                <RedactedAccount account={authAccount} reveal={accountReveal} />
               </Var>
             </T>
           ) : (
@@ -312,7 +312,7 @@ function DiscoveryItemRow({
   renderDetails,
 }: {
   readonly item: VcsDiscoveryItem | SourceControlProviderDiscoveryItem;
-  readonly renderDetails?: (accountReveal: RevealControl) => ReactNode;
+  readonly renderDetails?: ((accountReveal: RevealControl) => ReactNode) | undefined;
 }) {
   const searchableSetting = useSearchableSetting();
   const gt = useGT();
@@ -327,7 +327,8 @@ function DiscoveryItemRow({
     onRevealedChange: (revealed) => setRevealedAccount(revealed ? authAccount : null),
   };
   const [isExpanded, setIsExpanded] = useState(false);
-  const hasSettings = children !== undefined;
+  const details = renderDetails?.(accountReveal);
+  const hasSettings = details !== undefined;
   const hint = itemHint({ item, auth, hasSettings, resolve: messages });
   const hasDetails = hasSettings || hint !== null;
   const searchTargetId = useSettingsSearchTargetId();
@@ -350,7 +351,7 @@ function DiscoveryItemRow({
         label={item.label}
         icon={mark ? <mark.Icon className="size-4.5 text-foreground/80" /> : null}
         dotClassName={itemStatusDot(item)}
-        summary={itemState({ item, auth, authAccount })}
+        summary={itemState({ item, auth, authAccount, accountReveal })}
         toggleLabel={hasDetails ? gt`Toggle ${{ label: item.label }} details` : null}
       >
         {version ? (
@@ -363,7 +364,7 @@ function DiscoveryItemRow({
         <CollapsibleContent>
           <SettingsStatusPanel>
             {hint !== null && hasSettings ? <div className="pb-3">{hint}</div> : hint}
-            {children}
+            {details}
           </SettingsStatusPanel>
         </CollapsibleContent>
       ) : null}
@@ -582,6 +583,7 @@ export function SourceControlSettingsPanel() {
               definition={definition}
               credentials={credentials}
               auth={item.auth}
+              accountReveal={accountReveal}
               onSaved={handleScan}
             />
           </div>
@@ -667,9 +669,13 @@ export function SourceControlSettingsPanel() {
               headerAction={scanButton}
             >
               {versionControlSystems.map((item) => (
-                <DiscoveryItemRow key={`vcs:${item.kind}`} item={item}>
-                  {item.kind === "git" ? <GitFetchIntervalSettings /> : undefined}
-                </DiscoveryItemRow>
+                <DiscoveryItemRow
+                  key={`vcs:${item.kind}`}
+                  item={item}
+                  renderDetails={
+                    item.kind === "git" ? () => <GitFetchIntervalSettings /> : undefined
+                  }
+                />
               ))}
             </SettingsSection>
           ) : null}

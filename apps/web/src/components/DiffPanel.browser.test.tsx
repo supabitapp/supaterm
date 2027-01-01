@@ -346,7 +346,7 @@ it.each([
     </RegistryContext.Provider>,
   );
   await expect.element(screen.getByRole("button", { name: "Repository: api" })).toBeVisible();
-  await userEvent.click(screen.getByText(path, { exact: true }));
+  await userEvent.click(screen.getByRole("button", { name: `Open ${path}` }));
   const { activeSurfaceId } = selectThreadRightPanelState(
     useRightPanelStore.getState().byThreadKey,
     context.threadRef,
@@ -375,7 +375,7 @@ it("starts the file list below toolbar controls that wrap in a narrow right pane
   useDiffPanelStore.getState().selectGitScope(context.threadRef, "branch", "/project/api");
   await using screen = await render(
     <RegistryContext.Provider value={context.registry}>
-      <div data-preview-panel-mode="inline" style={{ width: 534 }}>
+      <div data-preview-panel-mode="inline" style={{ width: 360 }}>
         <div data-right-panel-surface-content style={{ height: 600 }}>
           <DiffPanel
             mode="embedded"
@@ -468,13 +468,11 @@ it.each([
       </div>
     </RegistryContext.Provider>,
   );
-  await userEvent.click(screen.getByRole("button", { name: `Open ${path}` }));
-  const { activeSurfaceId } = selectThreadRightPanelState(
-    useRightPanelStore.getState().byThreadKey,
-    context.threadRef,
-  );
-  expect(activeSurfaceId?.startsWith("file:") ? activeSurfaceId : null).toBe(surface);
-  expect(state.editorOpens).toEqual(surface === null ? [`${repository}/${path}`] : []);
+  await expect.element(screen.getByText(path, { exact: true })).toBeVisible();
+  const readsBeforeCommit = reads;
+  // The commit leaves nothing uncommitted, and status says so.
+  context.registry.set(status, dirty(0));
+  await vi.waitFor(() => expect(reads).toBeGreaterThan(readsBeforeCommit));
 });
 
 it.each([false])(

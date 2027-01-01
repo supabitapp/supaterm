@@ -1,3 +1,4 @@
+import { phoneAlertHoldTargets } from "@supaterm/client-runtime/phone-alert-hold";
 import { AuthEnvironmentMaintainScope } from "@supaterm/contracts/auth";
 
 import { isElectron } from "~/env";
@@ -47,6 +48,7 @@ export function useAvailableSettingsSearchItems() {
       environment.connection.phase === "connected" &&
       environment.serverConfig?.environment.capabilities.deleteOldToolCalls === true,
   );
+  const hasPhoneAlertHoldEnvironment = phoneAlertHoldTargets(environments, () => true).length > 0;
   const hasPeerLinkHost = usePeerLinkHosts().length > 0;
   const hasSecretProvidersEnvironment = useHasSecretProvidersEnvironment();
   const hasThreadAutoMarkDone =

@@ -356,7 +356,7 @@ export const disconnectDesktopSshEnvironment = Effect.fn(
       new ConnectionTransientError({
         reason: "remote-unavailable",
         ...translatableDetail(
-          msg`Could not disconnect the SSH environment: ${{ cause: String(cause) }}`,
+          msg`Could not disconnect the SSH environment: ${{ cause: ipcErrorMessage(cause) }}`,
         ),
       }),
   });

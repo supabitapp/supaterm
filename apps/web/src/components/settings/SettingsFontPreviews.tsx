@@ -10,7 +10,7 @@ import {
   type ComposerPromptEditorHandle,
 } from "../ComposerPromptEditorTiptap";
 import { EMPTY_COMPOSER_CONTEXT_RECORDS } from "../composerContextPresentation";
-import { observeTerminalTheme, terminalThemeFromApp } from "../../terminal/ghostty/theme";
+import { trackTerminalTheme } from "../../terminal/ghostty/theme";
 import { useRenderedAppearance } from "../../hooks/useTheme";
 import { COMPOSER_PLACEHOLDER } from "../../composerPlaceholder";
 import { useDiffThemeName, type DiffThemeName } from "../../lib/diffRendering";
@@ -193,9 +193,10 @@ export function TerminalFontPreview({ family, size }: { family: string; size: nu
       lineLength += printable.length;
     };
 
+    const trackedTheme = trackTerminalTheme(mount);
     void GhosttyTerminalSurface.create(mount, {
       host: webGhosttyHost,
-      theme: terminalThemeFromApp(mount),
+      theme: trackedTheme.theme,
       font: initialFont,
       onData: echo,
       onBinary: noop,
@@ -211,7 +212,7 @@ export function TerminalFontPreview({ family, size }: { family: string; size: nu
         return;
       }
       created = next;
-      stopObserving = observeTerminalTheme(mount, next);
+      stopObserving = trackedTheme.observe(next);
       next.write(TERMINAL_PREVIEW_TRANSCRIPT);
       setSurface(next);
     });
