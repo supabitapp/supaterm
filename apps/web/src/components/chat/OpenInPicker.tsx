@@ -153,14 +153,6 @@ export const OpenInPicker = memo(function OpenInPicker({
     return (await result)._tag === "Success";
   };
 
-  const openAndAnnounce = (editor: EditorId | null) => {
-    if (!editor) return;
-    const label = editorLabelForPlatform(editor, navigator.platform, messages);
-    void openInEditor(editor).then((opened) => {
-      if (opened) announce(gt`Opened in ${{ editor: label }}`);
-    });
-  };
-
   // Only the focused pane's picker answers the shortcut.
   const ownsPaneInput = useIsPaneInputOwner();
   const backgroundThread = use(BackgroundThreadContext);
@@ -169,6 +161,14 @@ export const OpenInPicker = memo(function OpenInPicker({
   const shiftHeld = useShiftHeld(
     (hovered || keyboardFocused || menuOpen) && effectiveEditors.includes("cursor"),
   );
+  const openAndAnnounce = (editor: EditorId | null) => {
+    if (!editor) return;
+    const label = editorLabelForPlatform(editor, navigator.platform, messages, shiftHeld);
+    void openInEditor(editor).then((opened) => {
+      if (opened) announce(gt`Opened in ${{ editor: label }}`);
+    });
+  };
+
   const options = resolveOpenInOptions(navigator.platform, effectiveEditors, messages, shiftHeld);
   const primaryOption = options.find(({ value }) => value === preferredEditor) ?? null;
   const openInLabel = primaryOption
