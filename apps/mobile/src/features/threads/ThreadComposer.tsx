@@ -121,6 +121,7 @@ import type { RemoteClientConnectionState } from "../../lib/connection";
 import { MOBILE_TYPOGRAPHY } from "../../lib/typography";
 import { resolveProviderOptionDescriptors } from "../../lib/providerOptions";
 import { ComposerSpeedToggle } from "../../components/ComposerSpeedToggle";
+import { isModalOverlayOpen } from "../../components/ui/OverlayPortal";
 import { ComposerModelControl } from "./ComposerModelControl";
 import { Menu } from "../../components/ui/Menu";
 import {
@@ -345,26 +346,28 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
   const inputRef = props.editorRef ?? fallbackInputRef;
   const acceptedSuggestionRef = useRef<string | null>(null);
   const [isFocused, setIsFocused] = useState(false);
+  const composerOwnerKey = scopedThreadKey(props.environmentId, props.selectedThread.id);
+  const composerDraftKey = props.draftKey ?? composerOwnerKey;
+  const settingsParams = props.isDraft
+    ? undefined
+    : ({
+        environmentId: props.environmentId,
+        threadId: props.selectedThread.id,
+        draftKey: composerDraftKey,
+      } satisfies ExistingThreadSettingsRouteParams);
   const settingsRoutePresentedRef = useRef(false);
   const settingsSheetPresentation = useThreadSettingsSheetPresentation({
     editorRef: inputRef,
     onPresent: (page) => {
       if (settingsRoutePresentedRef.current) return;
       settingsRoutePresentedRef.current = true;
-      const params = props.isDraft
-        ? undefined
-        : ({
-            environmentId: props.environmentId,
-            threadId: props.selectedThread.id,
-            draftKey: composerDraftKey,
-          } satisfies ExistingThreadSettingsRouteParams);
       const route =
         page === "reasoning"
           ? "ThreadReasoningSheet"
           : props.isDraft
             ? "NewTaskThreadSettings"
             : "ThreadSettingsSheet";
-      navigation.dispatch(StackActions.push(route, params));
+      navigation.dispatch(StackActions.push(route, settingsParams));
     },
   });
   const disposeSettingsSheetPresentation = useEffectEvent(settingsSheetPresentation.dispose);
@@ -374,8 +377,6 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
 
   const [previewFile, setPreviewFile] = useState<FilePreviewSource | null>(null);
   const [previewVideo, setPreviewVideo] = useState<VideoPreviewSource | null>(null);
-  const composerOwnerKey = scopedThreadKey(props.environmentId, props.selectedThread.id);
-  const composerDraftKey = props.draftKey ?? composerOwnerKey;
   const readResetGeneration = useComposerDraftResetGeneration(composerDraftKey);
   const {
     text: draftMessage,
@@ -802,7 +803,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
     onEditorFocusChange?.(false);
   };
   const handleSend = async (followUp?: ActiveTurnComposerAction) => {
-    if (isSubmissionLocked || sendBlockedReason !== null) return;
+    if (isSubmissionLocked || sendBlockedReason !== null || isModalOverlayOpen()) return;
     // Sending now would leave a still-converting pasted image out of the turn, so wait for it.
     if (nativePasteSubmit.deferSend(followUp)) return;
     if (usageLimitsOffered && isUsageLimitsCommand(draftMessage) && draftAttachments.length === 0) {
@@ -1459,6 +1460,8 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
                   />
                   <View className="min-w-0 shrink">
                     <ComposerModelControl
+                      key={composerDraftKey}
+                      settingsParams={settingsParams}
                       descriptors={providerOptionDescriptors}
                       selectedModel={currentModelSelection}
                       reportedModelSelection={props.reportedModelSelection}

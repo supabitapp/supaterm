@@ -447,23 +447,22 @@ function AppContent() {
             {/* native-stack forwards the navigation theme's `dark` as the nav bar's
                 overrideUserInterfaceStyle; without it every native header is forced light
                 even in system dark mode. */}
-            <GlobalVoiceInputControl>
-              <NativeLayoutMetricsProvider>
-                <Navigation
-                  ref={attachRootNavigation}
-                  linking={appLinking}
-                  onReady={handleNavigationReady}
-                  theme={navigationTheme}
-                  onStateChange={handleNavigationStateChange}
-                />
-                <Dialog.Host />
-                <ThreadArrangementHost />
-                <ProjectChipIconRasterizer />
-              </NativeLayoutMetricsProvider>
-            </GlobalVoiceInputControl>
-            {/* Anchored-menu overlays render here — in-window, so the
-                keyboard stays up while a dropdown is open. */}
-            <OverlayPortalHost />
+            <OverlayPortalHost>
+              <GlobalVoiceInputControl>
+                <NativeLayoutMetricsProvider>
+                  <Navigation
+                    ref={attachRootNavigation}
+                    linking={appLinking}
+                    onReady={handleNavigationReady}
+                    theme={navigationTheme}
+                    onStateChange={handleNavigationStateChange}
+                  />
+                  <Dialog.Host />
+                  <ThreadArrangementHost />
+                  <ProjectChipIconRasterizer />
+                </NativeLayoutMetricsProvider>
+              </GlobalVoiceInputControl>
+            </OverlayPortalHost>
           </SafeAreaProvider>
         </KeyboardProvider>
       </GestureHandlerRootView>

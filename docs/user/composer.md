@@ -57,7 +57,9 @@ Web, desktop, and mobile save sent messages locally until the environment accept
 
 ## Custom models and defaults
 
-On mobile, tap the model name to search or filter by provider. Star a model to keep it at the top. Tap the reasoning level beside the model to change it without switching models. For other provider options and permissions, tap the model name and choose **Options → Thread settings**.
+On mobile, tap the model name to pick another model from the same provider. Choose **Search models** to browse other providers or star a model to keep it at the top. Open **Options → Thread settings** there to change provider options and permissions.
+
+Tap the reasoning level beside the model to change it. When a slider appears, tap a dot or drag to a level. Tap the model above the slider to switch models, or **…** for more reasoning options. Tap outside the picker to return to your draft.
 
 - **New thread model**: New threads use the project's default model, or the environment's if the project has none or its provider is turned off. Set either in **Settings → Threads** on web or desktop. With no default set, web and desktop reuse the current thread's model or your last pick, and mobile reuses the last model you picked for a new thread. If there is nothing to reuse, Supaterm chooses a model automatically.
 - **Remembered options**: Supaterm remembers the options you last used with a model. Leaving reasoning level or service tier unset uses the provider's default.

@@ -59,6 +59,7 @@ import { useReducedMotionPreference } from "../../lib/useReducedMotionPreference
 import {
   buildModelOptions,
   groupByProvider,
+  resolveThreadModelSelection,
   serverConfigForCwd,
   type ModelOption,
   type ProviderGroup,
@@ -236,6 +237,7 @@ type NoModelChoice = {
   readonly onSelect: () => void;
 };
 type ThreadSettingsSessionProps = {
+  readonly effortOnly?: boolean;
   readonly textGeneration?: boolean;
   readonly offersProvider?: (provider: ServerProvider) => boolean;
   readonly noModel?: NoModelChoice;
@@ -384,7 +386,8 @@ function ThreadSettingsSessionProvider(
   const settings = config?.settings;
   const pendingHidden = useRef(new Set<string>());
   const [pendingHiddenKeys, setPendingHiddenKeys] = useState<ReadonlySet<string>>(() => new Set());
-  const modelFavorites = useAtomValue(serverEnvironment.modelFavoritesAtom(props.environmentId));
+  const environmentId = props.effortOnly ? null : props.environmentId;
+  const modelFavorites = useAtomValue(serverEnvironment.modelFavoritesAtom(environmentId));
   const favoritesLoaded = modelFavorites !== null;
   const toggle = useAtomCommand(serverEnvironment.toggleModelFavorite, "model favorites update");
   const saveSettings = useAtomCommand(serverEnvironment.updateSettings, "model favorites update");
@@ -444,9 +447,9 @@ function ThreadSettingsSessionProvider(
 
   // The sheet mounts when it opens, which asks again once the last answer is a few seconds old.
   const runtimeModeLimitsFor = (model: ModelOption | null) =>
-    props.environmentId && props.cwd && model
+    environmentId && props.cwd && model
       ? serverEnvironment.providerRuntimeModeLimits({
-          environmentId: props.environmentId,
+          environmentId,
           input: { instanceId: model.selection.instanceId, cwd: props.cwd },
         })
       : null;
@@ -504,7 +507,6 @@ function ThreadSettingsSessionProvider(
     props.onClose();
   };
 
-  const environmentId = props.environmentId;
   // Like the web picker's open tab: scanning every provider would spawn a probe per provider.
   const scannedInstanceId =
     providerFilter !== null ? ProviderInstanceId.make(providerFilter) : props.providerInstanceId;
@@ -575,7 +577,7 @@ function ProviderWorkspaceSnapshotScan(props: {
   return null;
 }
 
-function useThreadSettingsSession() {
+export function useThreadSettingsSession() {
   const value = use(ThreadSettingsSessionContext);
   if (!value) {
     throw new Error("useThreadSettingsSession must be used inside ThreadSettingsSessionProvider.");
@@ -1392,10 +1394,35 @@ export function ExistingThreadSettingsRouteScreen({
   return <ExistingThreadSettings params={route.params} screen={ThreadSettingsPickerScreen} />;
 }
 
-function ExistingThreadSettings(props: {
-  readonly params: ExistingThreadSettingsRouteParams;
-  readonly screen: ComponentType<ThreadSettingsSessionProps>;
+type SettingsPresentation = {
+  readonly effortOnly?: boolean;
+  readonly screen: ComponentType<ThreadSettingsSessionProps & { children: ReactNode }>;
+  readonly children?: ReactNode;
+  readonly onClose?: () => void;
+};
+
+export function ComposerPickerSession(props: {
+  readonly effortOnly: boolean;
+  readonly params: ExistingThreadSettingsRouteParams | undefined;
+  readonly onClose: () => void;
+  readonly children: ReactNode;
 }) {
+  return props.params ? (
+    <ExistingThreadSettings
+      {...props}
+      params={props.params}
+      screen={ThreadSettingsSessionProvider}
+    />
+  ) : (
+    <NewTaskThreadSettings {...props} screen={ThreadSettingsSessionProvider} />
+  );
+}
+
+function ExistingThreadSettings(
+  props: SettingsPresentation & {
+    readonly params: ExistingThreadSettingsRouteParams;
+  },
+) {
   const m = useMessages();
   const navigation = useNavigation<NativeStackNavigationProp<Record<string, object | undefined>>>();
   // Reads the same environmentId/threadId params as the Thread route beneath it.
@@ -1420,7 +1447,9 @@ function ExistingThreadSettings(props: {
     selectedEnvironmentRuntime?.serverConfig ?? null,
     selectedThreadCwd,
   );
-  const modelSelection = draftSettings.modelSelection ?? selectedThread.modelSelection;
+  const modelSelection =
+    draftSettings.modelSelection ??
+    resolveThreadModelSelection(selectedEnvironmentRuntime?.serverConfig, selectedThread);
   const lockedProviderInstanceId = threadAllowsProviderSwitch({
     thread: selectedThread,
     projection: structure?.projection,
@@ -1438,6 +1467,7 @@ function ExistingThreadSettings(props: {
 
   return (
     <props.screen
+      effortOnly={props.effortOnly === true}
       key={draftKey}
       environmentId={selectedThread.environmentId}
       projectId={selectedThread.projectId}
@@ -1462,8 +1492,10 @@ function ExistingThreadSettings(props: {
       }}
       runtimeMode={threadDraftSettings.runtimeMode ?? selectedThread.runtimeMode}
       onUpdateRuntimeMode={(runtimeMode) => updateComposerDraftSettings(threadKey, { runtimeMode })}
-      onClose={() => navigation.goBack()}
-    />
+      onClose={props.onClose ?? (() => navigation.goBack())}
+    >
+      {props.children}
+    </props.screen>
   );
 }
 
@@ -1471,13 +1503,12 @@ export function NewTaskThreadSettingsRouteScreen() {
   return <NewTaskThreadSettings screen={ThreadSettingsPickerScreen} />;
 }
 
-function NewTaskThreadSettings(props: {
-  readonly screen: ComponentType<ThreadSettingsSessionProps>;
-}) {
+function NewTaskThreadSettings(props: SettingsPresentation) {
   const flow = useServedNewTaskFlow();
   const navigation = useNavigation<NativeStackNavigationProp<Record<string, object | undefined>>>();
   return (
     <props.screen
+      effortOnly={props.effortOnly === true}
       environmentId={flow.selectedEnvironmentId}
       projectId={flow.selectedProject?.id ?? null}
       cwd={flow.workspaceCwd}
@@ -1491,7 +1522,9 @@ function NewTaskThreadSettings(props: {
       onUpdateOptionSelections={flow.setSelectedModelOptions}
       runtimeMode={flow.runtimeMode}
       onUpdateRuntimeMode={flow.setRuntimeMode}
-      onClose={() => navigation.goBack()}
-    />
+      onClose={props.onClose ?? (() => navigation.goBack())}
+    >
+      {props.children}
+    </props.screen>
   );
 }
