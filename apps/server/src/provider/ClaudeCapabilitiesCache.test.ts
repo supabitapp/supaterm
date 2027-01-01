@@ -138,6 +138,14 @@ it.effect("keeps remembered accounts isolated between Claude instances", () =>
     assert.deepEqual(yield* first.cache.get, withoutUsage);
     assert.deepEqual(yield* second.cache.get, secondAccount);
     assert.equal(yield* Ref.get(first.lookups), 2);
+
+    // Another credential took over, so the remembered account must not answer for it.
+    yield* Ref.set(first.response, Effect.succeed(authenticated));
+    yield* first.cache.invalidate;
+    yield* first.cache.get;
+    yield* Ref.set(first.response, Effect.fail(new Cause.TimeoutError()));
+    yield* first.cache.reset;
+    assert.isTrue(Result.isFailure(yield* first.cache.get.pipe(Effect.result)));
     assert.equal(yield* Ref.get(second.lookups), 1);
   }),
 );

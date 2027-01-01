@@ -1,6 +1,7 @@
 import { ProviderDriverKind } from "@supaterm/contracts/providerInstance";
 import type { ServerProvider } from "@supaterm/contracts/server";
 import { ClaudeSettings } from "@supaterm/contracts/settings";
+import * as Cache from "effect/Cache";
 import type * as Cause from "effect/Cause";
 import * as DateTime from "effect/DateTime";
 import * as Digest from "effect/crypto/Digest";
@@ -48,6 +49,7 @@ import {
   probeClaudeCapabilities,
   readClaudeLaunchArgProbeSettings,
   probeClaudeWorkspaceSnapshot,
+  type ClaudeCapabilitiesProbe,
   usesOauthToken,
 } from "../ClaudeProvider.ts";
 import { makeManagedServerProvider } from "@supaterm/provider-core/server/managedProvider";
@@ -83,7 +85,6 @@ import {
   readClaudeProjectOAuthToken,
   resolveClaudeHomePath,
 } from "./ClaudeHome.ts";
-import { readClaudeUserSettings } from "./ClaudeSkills.ts";
 import { makeClaudeAuth } from "../ClaudeAuth.ts";
 import * as HostProcess from "@supaterm/shared/HostProcess";
 import { makeClaudeMaintenanceResolution } from "./ClaudeMaintenance.ts";
@@ -92,7 +93,9 @@ import {
   claudeSettingSources,
   readClaudeLaunchArgSettings,
   readClaudeSettingsEnv,
+  readClaudeUserSettings,
 } from "./ClaudeSkills.ts";
+
 const decodeClaudeSettings = Schema.decodeSync(ClaudeSettings);
 
 const DRIVER_KIND = ProviderDriverKind.make("claudeAgent");
@@ -397,18 +400,25 @@ export const ClaudeDriver: ProviderDriver<ClaudeSettings, ClaudeDriverEnv, Path.
     const capabilitiesProbeCache = yield* makeClaudeCapabilitiesCache({
       key: capabilitiesCacheKey,
       validateFallback: (capabilities) =>
-        readOrganizationId.pipe(
+        readOrganizationId(capabilities).pipe(
           Effect.map((workspaceId) => workspaceId === capabilities.workspaceId),
           Effect.provideService(FileSystem.FileSystem, fileSystem),
           Effect.provideService(Path.Path, path),
         ),
       lookup: () =>
-        Effect.all([
-          probeClaudeCapabilities(effectiveConfig, processEnv, stateDir),
-          readOrganizationId,
-        ]).pipe(
-          Effect.map(([capabilities, workspaceId]) =>
-            capabilities && workspaceId ? { ...capabilities, workspaceId } : capabilities,
+        probeClaudeCapabilities(
+          effectiveConfig,
+          processEnv,
+          stateDir,
+          true,
+          credential.launch,
+        ).pipe(
+          Effect.flatMap((capabilities) =>
+            readOrganizationId(capabilities).pipe(
+              Effect.map((workspaceId) =>
+                workspaceId ? { ...capabilities, workspaceId } : capabilities,
+              ),
+            ),
           ),
           Effect.tap((capabilities) => modelRoutes.record(capabilities.models ?? [])),
           Effect.ensuring(modelRoutes.settle),
@@ -435,8 +445,7 @@ export const ClaudeDriver: ProviderDriver<ClaudeSettings, ClaudeDriverEnv, Path.
       Effect.tap(
         Effect.fnUntraced(function* (next) {
           if (next.key !== credential.key) {
-            yield* Ref.set(lastGoodCapabilities, undefined);
-            yield* Cache.invalidateAll(capabilitiesProbeCache);
+            yield* capabilitiesProbeCache.reset;
           }
           credential = next;
         }),

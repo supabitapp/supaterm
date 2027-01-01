@@ -1389,5 +1389,5 @@ it.effect("finishes its first check once the probe lists the agent's models", ()
       "multi-turn",
     ]);
     expect(yield* instance.snapshot.awaitFirstCheck!).toBe(false);
-  }).pipe(Effect.scoped, Effect.provide(driverLayer)),
+  }).pipe(Effect.scoped, Effect.provide(makeDriverLayer(false))),
 );

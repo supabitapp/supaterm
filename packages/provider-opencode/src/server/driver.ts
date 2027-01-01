@@ -214,7 +214,6 @@ export const OpenCodeDriver: ProviderDriver<
       accentColor,
       continuationGroupKey: continuationIdentity.continuationKey,
     });
-    const home = yield* HostProcess.HomeDirectory;
     const effectiveConfig = {
       ...config,
       enabled,
@@ -831,7 +830,7 @@ export const OpenCodeDriver: ProviderDriver<
         const exists = (file: string) =>
           fileSystem.exists(file).pipe(Effect.orElseSucceed(() => true));
         // Only OpenCode knows which project ID (and personal overlay) applies to a directory.
-        const configDir = OpenCode2Server.configDirectory(pathService, processEnv, home);
+        const configDir = OpenCode2Server.configDirectory(pathService, processEnv, homeDirectory);
         if (yield* exists(pathService.resolve(machine, configDir, "project"))) return true;
 
         // OpenCode reads config up to the filesystem root. Only folders not shared with the

@@ -1,6 +1,6 @@
 import type { ServerProviderSkill } from "@supaterm/contracts/server";
 import { userTextOfExpandedCitations } from "@supaterm/shared/assistantCitations";
-import { matchSkillMentions } from "@supaterm/shared/composerInlineTokens";
+import { matchSkillMentions, replaceSkillMentions } from "@supaterm/shared/composerInlineTokens";
 
 /**
  * Claude expands one skill per message only when `/name` starts the text block.
@@ -71,16 +71,7 @@ export function planClaudeSkillSteer(
   skills: ReadonlyMap<string, ClaudeSkillTarget>,
 ): string | undefined {
   const userText = userTextOfExpandedCitations(prompt);
-  if (
-    userText
-      .matchAll(SKILL_MENTION_PATTERN)
-      .some((match) => skills.get(match[2] ?? "")?.userInvocationOnly)
-  )
+  if (matchSkillMentions(userText).some(({ name }) => skills.get(name)?.userInvocationOnly))
     return undefined;
-  const text = prompt.replace(SKILL_MENTION_PATTERN, (mention, prefix: string, name: string) => {
-    const skill = skills.get(name);
-    if (!skill) return mention;
-    return `${prefix}/${name}`;
-  });
-  return text;
+  return replaceSkillMentions(prompt, (name) => (skills.has(name) ? `/${name}` : undefined));
 }

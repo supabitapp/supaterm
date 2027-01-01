@@ -202,12 +202,12 @@ export const makeAcpMcpOverAcpBridge = Effect.fn("AcpMcpOverAcpBridge.make")(
                   response.headers.get("mcp-session-id") ?? connection.sessionId;
               }
               if (!response.ok) {
-                yield* Effect.promise(
-                  () => response.body?.cancel().catch(() => undefined) ?? Promise.resolve(),
-                );
-                return yield* new AcpMcpOverAcpError({
-                  message: `Supaterm MCP endpoint responded with HTTP ${response.status}.`,
-                });
+                const errorEnvelope = yield* readJsonRpcErrorResponse(response);
+                return yield* errorEnvelope !== null
+                  ? rpcBridgeError(errorEnvelope.error, errorEnvelope)
+                  : new AcpMcpOverAcpError({
+                      message: `Supaterm MCP endpoint responded with HTTP ${response.status}.`,
+                    });
               }
               const payloads = [
                 ...(yield* Stream.runCollect(responsePayloads(response, bridgeError))),
@@ -326,7 +326,7 @@ export const makeAcpMcpOverAcpBridge = Effect.fn("AcpMcpOverAcpBridge.make")(
             });
           }
           if (envelope.error !== undefined) {
-            return yield* new AcpMcpOverAcpError({ message: errorMessage(envelope.error) });
+            return yield* rpcBridgeError(envelope.error, envelope);
           }
           return (envelope.result ?? null) as AcpSchema.MessageMcpResponse;
         }),

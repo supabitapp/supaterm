@@ -36,7 +36,7 @@ import { derive } from "./IdAllocator.ts";
 
 // App-owned delegations always have a nonempty task. Only provider events need an ordinal.
 export function subagentTitleDetail(prompt: string, title?: string | null): string {
-  const detail = title?.trim() || prompt.trim();
+  const detail = title?.trim() || composerPreviewText(prompt, "label").trim() || prompt.trim();
   return detail.length <= 72 ? detail : `${graphemePrefix(detail, 69)}...`;
 }
 
@@ -46,11 +46,10 @@ export function subagentThreadTitle(input: {
   readonly prompt: string;
   readonly ordinal: number;
 }): string {
-  const detail = trimmed(input.title) ?? trimmed(composerPreviewText(input.prompt, "label"));
-  if (detail === undefined) {
-    return `${input.parentTitle} subagent ${input.ordinal}`;
-  }
-  return detail.length <= 72 ? detail : `${graphemePrefix(detail, 69)}...`;
+  return (
+    subagentTitleDetail(input.prompt, input.title) ||
+    `${input.parentTitle} subagent ${input.ordinal}`
+  );
 }
 
 export function makeSubagentChildThread(input: {
@@ -472,7 +471,12 @@ export function delegatedTaskProgress(
   );
 
   const held = (run: OrchestrationV2Run) => run.status === "queued" && run.queueHeld === true;
-  const active = workRuns.some((run) => !isOrchestrationV2RunSettled(run.status) && !held(run));
+  const active = workRuns.some(
+    (run) =>
+      !isOrchestrationV2RunSettled(run.status) &&
+      !held(run) &&
+      options?.limitedRunIds?.has(run.id) !== true,
+  );
   // Held wakes wait on nobody, but a held message the user wrote is the child's next work.
   const userRunIds = new Set(
     projection.messages.flatMap((message) =>

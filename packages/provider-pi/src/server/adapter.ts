@@ -5842,12 +5842,6 @@ const rpivDecoded = (value: unknown, isShape: (parsed: unknown) => boolean) => {
   }
 };
 
-/**
- * @juicesharp/rpiv-ask-user-question asks a single-select question over RPC as a select of
- * "N. label — description" lines plus a trailing "Type something." entry. Rebuild the question
- * from the tool call's arguments; each option answers with its original line, which the extension
- * maps back to that option.
- */
 /** Whether a confirm dialog is the one the Supaterm extension opens for this call (`Allow <tool>?`). */
 function piConfirmIsForTool(approvalKey: string, toolName: string, args: unknown): boolean {
   const title = `Allow ${toolName}?`;
@@ -5864,6 +5858,12 @@ function piConfirmIsForTool(approvalKey: string, toolName: string, args: unknown
     : approvalKey.startsWith(`${key.slice(0, key.length - input.length + 4_000)}\n... `);
 }
 
+/**
+ * @juicesharp/rpiv-ask-user-question asks a single-select question over RPC as a select of
+ * "N. label — description" lines plus a trailing "Type something." entry. Rebuild the question
+ * from the tool call's arguments; each option answers with its original line, which the extension
+ * maps back to that option.
+ */
 function piAskUserSingleSelectQuestion(
   questionId: string,
   title: string,

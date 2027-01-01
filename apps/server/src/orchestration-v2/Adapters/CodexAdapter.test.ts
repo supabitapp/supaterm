@@ -9317,7 +9317,19 @@ describe.runIf(HostProcess.Platform.defaultValue() === "darwin")("Codex worker c
                   status: "inProgress",
                 });
               } else {
-                yield* emitFileChange(controller, "started", threadId, turnId, itemId, [updateB]);
+                yield* controller.emitItem({
+                  phase: "started",
+                  threadId,
+                  turnId,
+                  item: {
+                    type: "fileChange",
+                    id: itemId,
+                    status: "inProgress",
+                    changes: [
+                      { path: "/w/b.ts", kind: { type: "update", move_path: null }, diff: "+b" },
+                    ],
+                  },
+                });
               }
               yield* controller
                 .sendServerRequest(`item/${kind}/requestApproval`, {

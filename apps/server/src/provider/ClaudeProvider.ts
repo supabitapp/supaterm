@@ -836,6 +836,8 @@ export const makeClaudeCapabilitiesCache = Effect.fn("makeClaudeCapabilitiesCach
   return {
     get: Cache.get(cache, input.key),
     invalidate: Cache.invalidateAll(cache),
+    /** Also drops the one-probe fallback, which describes the previous login. */
+    reset: Ref.set(lastGood, undefined).pipe(Effect.andThen(Cache.invalidateAll(cache))),
   };
 });
 

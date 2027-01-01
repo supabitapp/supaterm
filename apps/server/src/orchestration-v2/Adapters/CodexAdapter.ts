@@ -2983,8 +2983,7 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
           });
         });
         const waitForMentionedPlugin = (text: string) =>
-          text.includes(":") &&
-          text.matchAll(SKILL_MENTION_PATTERN).some((match) => match[2]?.includes(":"))
+          text.includes(":") && matchSkillMentions(text).some(({ name }) => name.includes(":"))
             ? pluginSkillsReady
             : Effect.void;
         const now = yield* DateTime.now;

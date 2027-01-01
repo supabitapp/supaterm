@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { planClaudeSkillDispatch, type ClaudeSkillTarget } from "./ClaudeSkillDispatch.ts";
+import {
+  planClaudeSkillDispatch,
+  planClaudeSkillSteer,
+  type ClaudeSkillTarget,
+} from "./ClaudeSkillDispatch.ts";
 
 const skillPath = (name: string) => `/home/me/.claude/skills/${name}/SKILL.md`;
 
@@ -22,6 +26,9 @@ describe("planClaudeSkillDispatch", () => {
       leadingText: `${code}\n/implement a fix`,
       commandText: "/implement a fix",
     });
+    expect(planClaudeSkillSteer(`${code}\n$implement a fix`, SKILLS)).toBe(
+      `${code}\n/implement a fix`,
+    );
   });
 
   it("keeps the whole request ahead of a mid-prompt slash command", () => {

@@ -830,14 +830,6 @@ const withRetryResetAt = (
     ? { ...failure, resetAt: retryFailure.resetAt }
     : failure;
 
-const executionFailure = (error: EventOf<"session.execution.failed">["data"]["error"]) =>
-  makeProviderFailure({
-    message: readableProviderErrorMessage(error.message, error.status, error.response?.body),
-    code: error.type,
-    class: isUsageLimit(error) ? "usage_limit" : "provider_error",
-    resetAt: claudeUsageLimit(error.message)?.resetAt ?? usageLimitResetAt(error.response?.body),
-  });
-
 const INTERRUPT_TIMEOUT = 10_000;
 const INSTRUCTIONS_KEY = "supaterm";
 const RECONNECT_ATTEMPTS = 5;
@@ -1271,6 +1263,7 @@ export const make = Effect.fn("OpenCode2Adapter.make")(function* (instanceId: Pr
     const ownerOf = (sessionId: string) => childOwners.get(sessionId) ?? threads.get(sessionId);
     const markUnsettled = (state: ThreadState, stoppedEndAhead = false) => {
       state.unsettledRun = busy.has(state.sessionId) ? "started" : "notStarted";
+      state.stoppedEndAhead = stoppedEndAhead;
     };
 
     const newThreadState = (
@@ -1947,7 +1940,7 @@ export const make = Effect.fn("OpenCode2Adapter.make")(function* (instanceId: Pr
       const turnItem = openCodeToolTurnItem(
         {
           ...itemBase(state, turn, nativeId, done, startedAt, completedAt, updatedAt),
-          ...(settled === "interrupted" && turn.stoppedAwaitingApproval?.has(id)
+          ...(done === "interrupted" && turn.stoppedAwaitingApproval?.has(id)
             ? { toolNonExecutionKind: TOOL_STOPPED_AWAITING_APPROVAL }
             : {}),
           ...(result?.nativeTaskId === undefined
@@ -4184,6 +4177,9 @@ export const make = Effect.fn("OpenCode2Adapter.make")(function* (instanceId: Pr
           return yield* emitCompaction(state, turn, "completed", event.data.text);
         case "session.compaction.failed":
           return yield* emitCompaction(state, turn, "failed");
+        case "session.step.started":
+          turn.reportedModel = `${event.data.model.providerID}/${event.data.model.id}`;
+          return;
         case "session.step.ended":
         case "session.step.failed": {
           const tokens = event.data.tokens;
@@ -4649,7 +4645,7 @@ export const make = Effect.fn("OpenCode2Adapter.make")(function* (instanceId: Pr
               }
               // finishTurn interrupts the reconciliation it finds, which is this fiber.
               turn.steerReconciliation = undefined;
-              yield* finishTurn(state, { status: "interrupted" });
+              yield* finishTurn(state, turn, { status: "interrupted" });
               return { status: "unconfirmed" } as const;
             }).pipe(lock.withPermit);
           }),
@@ -5067,7 +5063,7 @@ export const make = Effect.fn("OpenCode2Adapter.make")(function* (instanceId: Pr
       const started =
         event.type === "session.execution.started" || event.type === "unreadable.execution.started";
       const stoppedSends = started
-        ? [...state.abortedSends].filter(([, queued]) => queued).map(([id]) => id)
+        ? [...state.abortedSends].flatMap(([id, queued]) => (queued ? [id] : []))
         : [];
       if (stoppedSends.length > 0) {
         for (const id of stoppedSends) state.abortedSends.delete(id);
@@ -5095,7 +5091,7 @@ export const make = Effect.fn("OpenCode2Adapter.make")(function* (instanceId: Pr
       }
       const turn = state.active;
       if (turn === undefined) {
-        if (started && state.unsettled && state.stoppedEndAhead) return;
+        if (started && state.unsettledRun !== "none" && state.stoppedEndAhead) return;
         if (started && state.subagent === undefined) return yield* onWake(state);
         return;
       }
@@ -5516,7 +5512,11 @@ export const make = Effect.fn("OpenCode2Adapter.make")(function* (instanceId: Pr
       const active = { ...(yield* client.session.active()) };
       for (const sessionId of busy) if (!(sessionId in active)) busy.delete(sessionId);
       for (const state of threads.values()) {
-        if (state.unsettledRun === "notStarted" && !(state.sessionId in active)) {
+        if (
+          state.unsettledRun === "notStarted" &&
+          !state.stoppedEndAhead &&
+          !(state.sessionId in active)
+        ) {
           state.unsettledRun = "started";
         }
       }
@@ -5590,7 +5590,10 @@ export const make = Effect.fn("OpenCode2Adapter.make")(function* (instanceId: Pr
                                 "OpenCode ended the turn with an error while Supaterm was reconnecting.",
                               class: "provider_error",
                             })
-                          : executionFailure(ended.error),
+                          : withRetryResetAt(
+                              providerErrorFailure(ended.error, null),
+                              turn.retry?.failure,
+                            ),
                     }
                   : { status: "interrupted" };
             if (
@@ -5833,7 +5836,7 @@ export const make = Effect.fn("OpenCode2Adapter.make")(function* (instanceId: Pr
       const snapshots = yield* lock.withPermit(
         Effect.sync(() =>
           [...shells].flatMap(([id, shell]) =>
-            shell.running
+            shell.running && shell.unplaced !== true
               ? [
                   {
                     id,

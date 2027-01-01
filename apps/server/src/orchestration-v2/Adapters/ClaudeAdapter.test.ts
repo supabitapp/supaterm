@@ -11790,6 +11790,7 @@ describe("ClaudeAdapter background tasks, wakes, ScheduleWakeup, Monitor, Stop &
           Effect.gen(function* () {
             let acknowledge: Effect.Effect<void> = Effect.void;
             const h = yield* makeClaudeHarness({
+              runtimePolicy: { runtimeMode: "approval-required" },
               query: {
                 onInterrupt: (ctrl) =>
                   Effect.suspend(() => {

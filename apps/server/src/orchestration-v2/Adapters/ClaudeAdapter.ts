@@ -14916,8 +14916,12 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
                 }
               }
               if (message.error === "authentication_failed") {
-                context.authenticationFailureMessage =
-                  "In Settings → Providers, sign in to Claude Code or check your API key. Then start a new thread.";
+                const usesOAuthToken = yield* (
+                  liveQuery.query.usesOAuthToken ?? Effect.succeed(false)
+                );
+                context.authenticationFailureMessage = usesOAuthToken
+                  ? "Claude could not authenticate with `CLAUDE_CODE_OAUTH_TOKEN`, and signing in won't replace it. Update or remove it where you set it (provider environment, `settings.json` or `--settings`), then start a new thread. For managed settings, contact your administrator."
+                  : "In Settings → Providers, sign in to Claude Code or check your API key. Then start a new thread.";
               }
             }
           }
@@ -18853,8 +18857,9 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
               Effect.provideService(Path.Path, path),
             );
             // Claude holds slash-prefixed prompts for a separate turn even at "next" priority.
-            // A leading skill, or a path (a second slash in the first word), is sent literally.
+            // A leading skill, a pasted path and a block comment are literal text, not slash commands.
             const steerMessage: SDKUserMessage =
+              promptText.startsWith("/*") ||
               (steerText !== turnInput.message.text && SLASH_COMMAND_PATTERN.test(promptText)) ||
               /^\/[^\s/]*\//u.test(promptText)
                 ? { ...prompt, client_composed: true }
@@ -20321,6 +20326,7 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
                       );
                       yield* tailClaudeTaskOutput({
                         root,
+                        projectDir: liveQuery.taskOutputProjectDir,
                         fallbackRoots: liveQuery.fallbackTaskOutputRoots,
                         sessionId: liveQuery.nativeThreadId,
                         taskId,
@@ -20741,6 +20747,7 @@ export const createClaudeAdapter = Effect.fn("ClaudeAdapterDriver.create")(
       ClaudeAdapterOptions,
       | "scopedLimitNames"
       | "onUsageLimits"
+      | "captureUsageLogin"
       | "onSessionInit"
       | "fastModeBlocked"
       | "promptSuggestionsEnabled"

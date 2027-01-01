@@ -91,12 +91,13 @@ const create = (
   config: Partial<OpenCodeSettings>,
   http: HttpClient.HttpClient,
   environment: ResolvedProviderInstanceEnvironment = [],
+  enabled = true,
 ) =>
   OpenCodeDriver.create({
     instanceId: ProviderInstanceId.make("opencode-test"),
     displayName: undefined,
     environment,
-    enabled: true,
+    enabled,
     usageAccess: Effect.succeed(enabled),
     config: { ...OpenCodeDriver.defaultConfig(), ...config },
   }).pipe(Effect.provideService(HttpClient.HttpClient, http));
@@ -185,7 +186,7 @@ const makeOpenCode2ProjectInstance = (
 it.layer(layer)("OpenCodeDriver", (it) => {
   it.effect("does not request usage access for a disabled instance", () =>
     Effect.gen(function* () {
-      const instance = yield* create({}, noHttp, false);
+      const instance = yield* create({}, noHttp, [], false);
       const snapshot = yield* instance.snapshot.refresh;
       assert.isUndefined(snapshot.usageLimits);
     }).pipe(Effect.scoped),
