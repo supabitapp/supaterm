@@ -13,6 +13,8 @@ import { getRenderablePatch, useDiffThemeName, resolveFileDiffPath } from "../..
 import { PREFERRED_HIGHLIGHTER } from "../../lib/syntaxHighlighting";
 import { CHAT_USER_MARKDOWN_REMARK_PLUGINS } from "@supaterm/shared/markdownPipeline";
 import ChatMarkdown from "../ChatMarkdown";
+import { OpenCommentedFile } from "../contextChipParts";
+import { useRightPanelStore } from "../../rightPanelStore";
 import { reviewCommentRangeText, reviewCommentSectionText } from "~/lib/composerContextRecords";
 import { formatWorkspaceRelativePath } from "../../filePathDisplay";
 import {
@@ -31,6 +33,7 @@ export default function UserMessageReviewCommentCard({
   const renderedAppearance = useRenderedAppearance();
   const diffThemeName = useDiffThemeName(renderedAppearance);
   const ctx = use(TimelineRowCtx);
+  const { threadRef } = ctx;
   const userAuthored = isUserAuthoredReviewComment(comment);
   const patch = buildReviewCommentRenderablePatch(comment);
   const renderablePatch = getRenderablePatch(patch, `review-comment:${comment.id}`, undefined, m);
@@ -38,14 +41,22 @@ export default function UserMessageReviewCommentCard({
 
   return (
     <div className="space-y-2 rounded-lg border border-border/70 bg-background/70 p-3 [--code-block-backdrop:color-mix(in_srgb,var(--background)_70%,var(--message-surface))]">
-      <div className="space-y-1">
-        <div className="text-xs font-medium text-foreground">
-          {formatWorkspaceRelativePath(comment.filePath, ctx.workspaceRoot)}
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0 space-y-1">
+          <div className="wrap-break-word text-xs font-medium text-foreground">
+            {formatWorkspaceRelativePath(comment.filePath, ctx.workspaceRoot)}
+          </div>
+          <div className="text-2xs text-muted-foreground">
+            {reviewCommentSectionText(sectionTitle, m)} ·{" "}
+            {reviewCommentRangeText(comment.rangeLabel, m)}
+          </div>
         </div>
-        <div className="text-2xs text-muted-foreground">
-          {reviewCommentSectionText(sectionTitle, m)} ·{" "}
-          {reviewCommentRangeText(comment.rangeLabel, m)}
-        </div>
+        {threadRef ? (
+          <OpenCommentedFile
+            comment={comment}
+            onOpen={(path, line) => useRightPanelStore.getState().openFile(threadRef, path, line)}
+          />
+        ) : null}
       </div>
       {comment.text.length > 0 && (
         <div className="wrap-break-word text-sm">

@@ -436,6 +436,21 @@ internal class ReviewDiffCanvasDrawing(context: Context) {
     }
   }
 
+  fun drawSelection(
+    canvas: Canvas,
+    top: Int,
+    bottom: Int,
+    width: Int,
+    changeBarWidth: Float
+  ) {
+    backgroundPaint.color = withAlpha(theme.hunkText, 20)
+    canvas.drawRect(0f, top.toFloat(), width.toFloat(), bottom.toFloat(), backgroundPaint)
+    // Source files hide the change bar (width 0); the selection marker still needs to show.
+    backgroundPaint.color = withAlpha(theme.hunkText, 242)
+    val barWidth = max(changeBarWidth, 4f * density)
+    canvas.drawRect(0f, top.toFloat(), barWidth, bottom.toFloat(), backgroundPaint)
+  }
+
   /** Highlights word diffs; [top]..[bottom] is the row's first visual line. */
   @Suppress("LongParameterList")
   fun drawWordDiffRanges(

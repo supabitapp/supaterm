@@ -228,6 +228,15 @@ function normalizeRouteLine(value: string | null): number | null {
   return Number.isInteger(parsed) && parsed > 0 ? parsed : null;
 }
 
+/** Files that open as a preview but are text, so a line number means their source. */
+function hasSourceLines(path: string): boolean {
+  return (
+    filePreviewDelimiter({ name: path }) !== null ||
+    isSvgImagePreviewFile(path) ||
+    (isWorkspaceBrowserPreviewPath(path) && filePreviewKind({ name: path }) !== "pdf")
+  );
+}
+
 function defaultViewMode(path: string | null): FileViewMode {
   return path !== null &&
     (isWorkspaceBrowserPreviewPath(path) ||
@@ -748,7 +757,7 @@ export function ThreadFileScreen(props: ThreadFileRouteScreenProps) {
   const activeMode =
     relativePath !== null && modeOverride?.path === relativePath
       ? modeOverride.mode
-      : targetLine !== null && filePreviewDelimiter({ name: relativePath ?? "" }) !== null
+      : targetLine !== null && relativePath !== null && hasSourceLines(relativePath)
         ? "source"
         : defaultViewMode(relativePath);
   const resolvedActiveMode =
@@ -1277,18 +1286,13 @@ export function ThreadFileScreen(props: ThreadFileRouteScreenProps) {
         source={fullScreenPreview}
         onRequestClose={() => setFullScreenPreview(null)}
       />
-      {commentSelection.showQuoteConfirmation || (Platform.OS === "ios" && mediaActions.saved) ? (
+      {commentSelection.confirmation || (Platform.OS === "ios" && mediaActions.saved) ? (
         <View
           pointerEvents="none"
           className="absolute inset-x-6 z-50"
           style={{ bottom: insets.bottom + 12 }}
         >
-          <Toast
-            message={
-              commentSelection.showQuoteConfirmation ? gt`Quoted in draft` : gt`Saved to Photos`
-            }
-            singleLine
-          />
+          <Toast message={commentSelection.confirmation ?? gt`Saved to Photos`} singleLine />
         </View>
       ) : null}
     </View>,

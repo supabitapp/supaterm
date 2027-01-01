@@ -22,7 +22,10 @@ import { composerPreviewWithCitations } from "@supaterm/shared/composerPreview";
 import { filePreviewKind } from "@supaterm/shared/filePreview";
 import { imageMimeType } from "@supaterm/shared/image";
 import { trimMessageText } from "@supaterm/shared/messageText";
-import { isFileQuoteReviewComment } from "@supaterm/shared/reviewCommentFormat";
+import {
+  isFileQuoteReviewComment,
+  isFileReviewSectionId,
+} from "@supaterm/shared/reviewCommentFormat";
 import { splitTriageMessage } from "@supaterm/shared/triagePrompt";
 import { videoMimeType } from "@supaterm/shared/video";
 import { linkPastedSecretReferences } from "./secretRequest.ts";
@@ -41,9 +44,24 @@ export function withLiteralBareMarkers(text: string): string {
   return BARE_MARKERS.test(text) ? text.replace(/[-+*>#.)]+/g, "\\$&") : text;
 }
 
-export function fileQuotePreview(record: ReviewCommentContextRecord) {
+export function fileCommentFirstLine(
+  record: Pick<ReviewCommentContextRecord, "rangeLabel" | "startIndex">,
+): number {
   // A selection within an excerpt can have a zero-based index relative to that excerpt.
-  const firstLine = Number(/^L(\d+)/u.exec(record.rangeLabel)?.[1]) || record.startIndex + 1;
+  return Number(/^L(\d+)/u.exec(record.rangeLabel)?.[1]) || record.startIndex + 1;
+}
+
+/** Where a comment on a file points, or null for a comment on a diff or pull request. */
+export function commentedFileTarget(
+  record: Pick<ReviewCommentContextRecord, "sectionId" | "filePath" | "rangeLabel" | "startIndex">,
+): { readonly path: string; readonly line: number } | null {
+  return isFileReviewSectionId(record.sectionId)
+    ? { path: record.filePath, line: fileCommentFirstLine(record) }
+    : null;
+}
+
+export function fileQuotePreview(record: ReviewCommentContextRecord) {
+  const firstLine = fileCommentFirstLine(record);
   const lines = record.diff.split(/\r?\n/, 2).map((text, offset) => ({
     number: firstLine + offset,
     text,

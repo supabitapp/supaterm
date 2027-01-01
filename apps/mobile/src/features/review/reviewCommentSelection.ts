@@ -80,6 +80,8 @@ export interface ReviewCommentSelection {
   readonly scope: ReviewCommentSelectionScope | null;
   readonly target: ReviewCommentTarget | null;
   readonly pending: PendingReviewCommentRange | null;
+  /** What the last selection became, until its confirmation has been shown. */
+  readonly added?: "quote" | "comment";
 }
 
 const EMPTY_SELECTION: ReviewCommentSelection = { scope: null, target: null, pending: null };
@@ -169,6 +171,10 @@ export function selectReviewCommentAnchor(
 
 export function clearReviewCommentTarget() {
   setSelection(EMPTY_SELECTION);
+}
+
+export function finishReviewCommentTarget(added: "quote" | "comment") {
+  setSelection({ ...EMPTY_SELECTION, scope: selection.scope, added });
 }
 
 /** A selection made in another sheet, thread or section, or over another diff, reads as empty. */

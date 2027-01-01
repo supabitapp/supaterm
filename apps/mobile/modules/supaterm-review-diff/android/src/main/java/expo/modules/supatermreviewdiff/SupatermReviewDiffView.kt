@@ -1344,17 +1344,8 @@ private class DiffCanvasView(context: Context) : View(context) {
         )
       }
     }
-    val selected = selectedRowIds.contains(row.id)
-    if (selected) {
-      // Source files hide the change bar (width 0); the selection marker still needs to show.
-      fill(
-        canvas,
-        withAlpha(theme.hunkText, 242),
-        0f,
-        top.toFloat(),
-        maxOf(style.changeBarWidthPx, 4f * density),
-        bottom.toFloat()
-      )
+    if (selectedRowIds.contains(row.id)) {
+      drawing.drawSelection(canvas, top, bottom, width, style.changeBarWidthPx)
     }
 
     // Wrapped rows keep the line number and first code line in the first row-height band.

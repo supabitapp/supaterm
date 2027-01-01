@@ -97,20 +97,17 @@ export function ReviewChangeBar(props: {
 export function DiffTokenText(props: {
   readonly tokens: ReadonlyArray<ReviewHighlightedToken> | null;
   readonly fallback: string;
-  readonly change?: ReviewRenderableLineRow["change"];
-  readonly className?: string;
-  readonly fontSize?: number;
-  readonly lineHeight?: number;
+  readonly change: ReviewRenderableLineRow["change"];
+  readonly fontSize: number;
+  readonly lineHeight: number;
 }) {
-  const fontSize = props.fontSize ?? MOBILE_CODE_SURFACE.fontSize;
-  const lineHeight = props.lineHeight ?? MOBILE_CODE_SURFACE.rowHeight;
+  const { fontSize, lineHeight } = props;
   const diffColors = useDiffColorOverrides();
   if (!props.tokens || props.tokens.length === 0) {
     return (
       <NativeText
-        numberOfLines={1}
         selectable
-        className={cn("font-mono font-normal text-foreground", props.className)}
+        className="font-mono font-normal text-foreground"
         style={{
           fontSize,
           lineHeight,
@@ -123,9 +120,8 @@ export function DiffTokenText(props: {
 
   return (
     <NativeText
-      numberOfLines={1}
       selectable
-      className={cn("font-mono font-normal text-foreground", props.className)}
+      className="font-mono font-normal text-foreground"
       style={{
         fontSize,
         lineHeight,
@@ -149,14 +145,17 @@ export function DiffTokenText(props: {
               color: token.color ?? undefined,
               fontWeight,
               fontStyle,
-              backgroundColor:
-                token.diffHighlight && props.change
-                  ? diffHighlightColor(props.change, diffColors)
-                  : undefined,
+              backgroundColor: token.diffHighlight
+                ? diffHighlightColor(props.change, diffColors)
+                : undefined,
               borderRadius: token.diffHighlight ? 4 : undefined,
             }}
           >
-            {token.content.length > 0 ? renderVisibleWhitespace(token.content) : " "}
+            {token.content.length === 0
+              ? " "
+              : start === 0
+                ? renderVisibleWhitespace(token.content)
+                : token.content.replace(/\t/g, "    ")}
           </NativeText>
         );
       })}

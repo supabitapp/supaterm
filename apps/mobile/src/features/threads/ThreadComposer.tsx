@@ -1205,19 +1205,23 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
                 hidden={props.hidden}
                 draftKey={composerDraftKey}
                 environmentId={props.environmentId}
-                onOpenMention={(path) => {
+                onOpenMention={(path, line) => {
                   Keyboard.dismiss();
+                  const file = {
+                    path: fileRoutePathSegments(path),
+                    ...(line === undefined ? {} : { line: String(line) }),
+                  };
                   if (props.isDraft) {
                     navigation.navigate("NewTaskFile", {
                       environmentId: String(props.environmentId),
                       cwd: props.projectCwd ?? undefined,
-                      path: fileRoutePathSegments(path),
+                      ...file,
                     });
                   } else {
                     navigation.navigate("ThreadFile", {
                       environmentId: String(props.environmentId),
                       threadId: String(props.selectedThread.id),
-                      path: fileRoutePathSegments(path),
+                      ...file,
                     });
                   }
                 }}

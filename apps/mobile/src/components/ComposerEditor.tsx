@@ -54,7 +54,7 @@ export type ComposerEditorProps = NativeComposerEditorProps & {
   readonly draftKey?: string | null;
   readonly hidden?: boolean;
   readonly environmentId?: EnvironmentId;
-  readonly onOpenMention?: (path: string) => void;
+  readonly onOpenMention?: (path: string, line?: number) => void;
   readonly onOpenAttachment?: (attachment: ComposerDocumentAttachment) => void;
   readonly chipsInert?: boolean;
   readonly onInertChipPress?: () => void;
@@ -324,6 +324,14 @@ export function ComposerEditor({
                 onOpenSkill: () => {
                   setSelected(null);
                   onOpenMention(selectedSkillPath);
+                },
+              }
+            : {})}
+          {...(onOpenMention
+            ? {
+                onOpenFile: (path, line) => {
+                  setSelected(null);
+                  onOpenMention(path, line);
                 },
               }
             : {})}

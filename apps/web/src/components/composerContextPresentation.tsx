@@ -67,6 +67,7 @@ import {
   ContextChipShell,
   FileChip,
   ImageChipButton,
+  OpenCommentedFile,
   PullRequestChip,
   UnresolvedChip,
 } from "./contextChipParts";
@@ -112,7 +113,7 @@ export interface ComposerContextActions {
   expandVideo: (fileId: string) => void;
   openFile: (fileId: string) => void;
   retryFileUpload?: (fileId: string) => void;
-  openMention: (path: string) => void;
+  openMention: (path: string, line?: number) => void;
   openPullRequest: (event: MouseEvent<HTMLElement>, url: string) => void;
 }
 
@@ -412,6 +413,7 @@ function previewAnnotationTooltip(
 function ComposerReviewCommentDetails({ comment }: { comment: ReviewCommentContext }) {
   const userAuthored = isUserAuthoredReviewComment(comment);
   const messages = useMessages();
+  const { openMention } = use(ComposerContextActionsContext);
   if (isLinkReference(comment))
     return <ChatMarkdown text={`<${comment.text}>`} cwd={undefined} parseRawHtml={false} />;
   const sectionTitle = resolveReviewCommentSectionTitle(comment);
@@ -421,14 +423,17 @@ function ComposerReviewCommentDetails({ comment }: { comment: ReviewCommentConte
       : "review.diff";
   return (
     <div className="space-y-2 overflow-hidden rounded-lg border border-border/70 bg-background/70 p-3">
-      <div className="space-y-1">
-        <div className="flex text-xs font-medium text-foreground">
-          <MiddleTruncate dir="ltr" value={comment.filePath} />
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0 flex-1 space-y-1">
+          <div className="flex text-xs font-medium text-foreground">
+            <MiddleTruncate dir="ltr" value={comment.filePath} />
+          </div>
+          <div className="text-secondary-label text-2xs">
+            {reviewCommentSectionText(sectionTitle, messages)} ·{" "}
+            {reviewCommentRangeText(comment.rangeLabel, messages)}
+          </div>
         </div>
-        <div className="text-secondary-label text-2xs">
-          {reviewCommentSectionText(sectionTitle, messages)} ·{" "}
-          {reviewCommentRangeText(comment.rangeLabel, messages)}
-        </div>
+        <OpenCommentedFile comment={comment} onOpen={openMention} />
       </div>
       {comment.text.trim() ? (
         <ChatMarkdown
