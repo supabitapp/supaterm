@@ -34,14 +34,24 @@ test(
       await supaterm.open("/settings/source-control");
       await screen.getByRole("button", "Rescan server environment").tap();
       // Another signed-in provider's row has a button with the same name.
-      const signedInAs = browser.locator(
-        'div:has(> div > [aria-label="Toggle GitHub details"]) [aria-label="Toggle source control account visibility"]',
-      );
+      const loginSelector =
+        'div:has(> div > [aria-label="Toggle GitHub details"]) [aria-label="Toggle source control account visibility"]';
+      const signedInAs = browser.locator(loginSelector);
+      const captureAccounts = async (label: string) => {
+        await browser.evaluate(async (selector) => {
+          const login = document.querySelector(selector);
+          if (!login) throw new Error("The signed-in account is missing");
+          login.scrollIntoView({ block: "center", behavior: "instant" });
+          await Promise.allSettled(login.getAnimations().map((animation) => animation.finished));
+          return null;
+        }, loginSelector);
+        await app.screenshot(label);
+      };
       await screen.getByRole("button", "Toggle GitHub details").tap();
 
       await screen.getByRole("button", "Reveal GitHub accounts").tap();
       await screen.getByRole("button", "Hide GitHub accounts").waitFor();
-      await app.screenshot("accounts-revealed");
+      await captureAccounts("accounts-revealed");
       await expect(signedInAs).toHaveText(ACTIVE);
 
       await screen.getByRole("button", "Hide GitHub accounts").tap();
@@ -51,7 +61,7 @@ test(
       await expect(screen.getByText(ACTIVE)).toHaveCount(1);
       await screen.getByRole("button", "Hide GitHub accounts").tap();
       await expect(screen.getByText(ACTIVE)).toHaveCount(0);
-      await app.screenshot("accounts-hidden");
+      await captureAccounts("accounts-hidden");
     } finally {
       // Every scenario shares this server and its PATH, so the fake gh must not outlive this one.
       await runPromise(
