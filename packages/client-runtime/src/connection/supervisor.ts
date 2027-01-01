@@ -76,7 +76,7 @@ interface ProbePlan {
   readonly checksHost: boolean;
   readonly racesUntil?: Duration.Input;
 }
-const RELAY_LONG_RESUME_PROBE = {
+const RELAY_RECOVERY_PROBE = {
   timeout: QUICK_PROBE.timeout,
   checksHost: false,
   racesUntil: STANDARD_PROBE.timeout,
@@ -1089,8 +1089,12 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
     routeKind === "relay" ? SOCKET_ONLY_PROBE : STANDARD_PROBE;
   // Only loopback and LAN answer within 3 seconds reliably. A tailnet
   // over DERP, a VPN, or the relay can spike past it on a live socket.
-  const networkChangePlan = (routeKind: ConnectionRouteKind | undefined) =>
-    answersQuickly(routeKind) ? QUICK_PROBE : sessionProbeFor(routeKind);
+  const networkChangePlan = (routeKind: ConnectionRouteKind | undefined): ProbePlan =>
+    routeKind === "relay"
+      ? RELAY_RECOVERY_PROBE
+      : answersQuickly(routeKind)
+        ? QUICK_PROBE
+        : STANDARD_PROBE;
   const probePlanFor = (
     next: ConnectedLeaseSignal,
     routeKind: ConnectionRouteKind | undefined,
@@ -1108,7 +1112,7 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
         // answer starts a reconnect as quickly as a missing one.
         // A socket from before a sleep is suspect in the same way.
         if (next.afterLongBackground === true) {
-          return routeKind === "relay" ? RELAY_LONG_RESUME_PROBE : QUICK_PROBE;
+          return routeKind === "relay" ? RELAY_RECOVERY_PROBE : QUICK_PROBE;
         }
         if (next.reason === "system-resumed") return QUICK_PROBE;
         if (next.reason !== "application-resumed" && next.reason !== "network-changed") {
@@ -1428,18 +1432,22 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
           // A retry or network signal wants a definite answer, even when its
           // own deadline lands after the foreground one.
           if (!isForegroundProbe(probeEvent.signal)) toleratesMiss = false;
+          const now = yield* Clock.monotonicTimeNanos;
           if (isLongResume(probeEvent.signal) && !longResume) {
             longResume = true;
-            longResumeStartedAt = yield* Clock.monotonicTimeNanos;
-            pendingRace = replacementRace(signalPlan, longResumeStartedAt);
+            longResumeStartedAt = now;
           }
           if (signalPlan.checksHost) {
             if (silentSocket === undefined) yield* startSilentSocketCheck();
             else recheck = true;
           }
-          const now = yield* Clock.monotonicTimeNanos;
           const signalDeadline = now + Duration.toNanosUnsafe(signalPlan.timeout);
-          if (signalDeadline < deadline) deadline = signalDeadline;
+          const race = replacementRace(signalPlan, now);
+          // Once a replacement is racing the socket, a signal that asks for a race has one.
+          if (race === undefined || replacementFiber === undefined) {
+            if (signalDeadline < deadline) deadline = signalDeadline;
+            pendingRace = race ?? pendingRace;
+          }
           diagnose?.({
             type: "escalation",
             trigger: probeTrigger(probeEvent.signal),
@@ -1824,6 +1832,15 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
     return outcome;
   }, Effect.ensuring(endLease));
 
+  // A new network can take a moment to carry traffic, so a failure on it retries soon instead of
+  // after the delay that grew on the old one.
+  const recoverySignal = (next: SupervisorSignal): ConnectionWakeups.ConnectionWakeup | null => {
+    if (next._tag === "NetworkChanged")
+      return next.network === "offline" ? null : "network-changed";
+    if (next._tag !== "Wakeup" || next.reason === "application-background") return null;
+    return next.reason;
+  };
+
   const waitForRetrySignal = Effect.fnUntraced(function* (delayMs: number) {
     // oxlint-disable-next-line effecttsgo/race-first-with-sleep-to-timeout -- The sleep is the retry delay, not a timeout around the signal loop.
     return yield* Effect.raceFirst(
@@ -1832,13 +1849,12 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
         for (;;) {
           const next = yield* Queue.take(signals);
           switch (next._tag) {
-            case "Wakeup":
-              return ConnectionWakeups.isForegroundWakeup(next.reason) ? next.reason : null;
             case "ConnectRequested":
             case "DisconnectRequested":
             case "RetryRequested":
+            case "Wakeup":
             case "NetworkChanged":
-              return null;
+              return recoverySignal(next);
             case "BetterRouteAvailable":
               break;
           }
@@ -1849,11 +1865,7 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
 
   const waitForSignal = Queue.take(signals).pipe(
     Effect.repeat({ while: (next) => next._tag === "BetterRouteAvailable" }),
-    Effect.map((next) =>
-      next._tag === "Wakeup" && ConnectionWakeups.isForegroundWakeup(next.reason)
-        ? next.reason
-        : null,
-    ),
+    Effect.map(recoverySignal),
   );
 
   const run = Effect.fnUntraced(function* () {
@@ -1899,9 +1911,9 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
           latestFailure = null;
           yield* setState(connectingState(currentIntent, generation, 1, null));
         }
-        const applicationActivated = yield* waitForSignal;
-        if (applicationActivated !== null) {
-          retryImmediately(applicationActivated === "application-resumed");
+        const recovered = yield* waitForSignal;
+        if (recovered !== null) {
+          retryImmediately(recovered === "application-resumed");
         }
         continue;
       }
@@ -1909,9 +1921,9 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
         yield* clearLease;
         yield* replacement.discard;
         yield* setState(offlineState(currentIntent, generation, failureCount + 1, latestFailure));
-        const applicationActivated = yield* waitForSignal;
-        if (applicationActivated !== null) {
-          retryImmediately(applicationActivated === "application-resumed");
+        const recovered = yield* waitForSignal;
+        if (recovered !== null) {
+          retryImmediately(recovered === "application-resumed");
         }
         continue;
       }
@@ -2014,9 +2026,9 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
           retryAt: null,
           refusedRouteIds: NO_REFUSED_ROUTES,
         });
-        const applicationActivated = yield* waitForSignal;
-        if (applicationActivated !== null) {
-          retryImmediately(applicationActivated === "application-resumed");
+        const recovered = yield* waitForSignal;
+        if (recovered !== null) {
+          retryImmediately(recovered === "application-resumed");
         }
         continue;
       }
@@ -2055,11 +2067,9 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
         refusedRouteIds: NO_REFUSED_ROUTES,
       });
       const retry = waitForRetrySignal(delayMs);
-      const applicationActivated = yield* records
-        ? Effect.raceFirst(retry, records.changed)
-        : retry;
-      if (applicationActivated !== null) {
-        retryImmediately(applicationActivated === "application-resumed");
+      const recovered = yield* records ? Effect.raceFirst(retry, records.changed) : retry;
+      if (recovered !== null) {
+        retryImmediately(recovered === "application-resumed");
       }
     }
   });
