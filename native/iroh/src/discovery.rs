@@ -174,9 +174,13 @@ impl Lookup {
     }
 }
 
-pub async fn find_relay(id: EndpointId, relays: Relays) -> Option<EndpointAddr> {
+pub async fn find_relay(dialed: EndpointAddr, relays: Relays) -> Option<EndpointAddr> {
+    let id = dialed.id;
     let mut probes = FuturesUnordered::new();
     for relay in relays.iter().cloned() {
+        if dialed.relay_urls().any(|url| url == &relay) {
+            continue;
+        }
         probes.push(async move {
             let probe = node::bind_relay_only(relay.clone()).await.ok()?;
             let addr = EndpointAddr::new(id).with_relay_url(relay);
