@@ -14,9 +14,11 @@ import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as Semaphore from "effect/Semaphore";
 import * as ServerConfig from "../config.ts";
+import * as ServerSettings from "../serverSettings.ts";
 import { writeFileStringAtomically } from "@supaterm/shared/atomicWrite";
 import * as ProviderInstanceRegistry from "./ProviderInstanceRegistry.ts";
 import * as ProviderRegistry from "./ProviderRegistry.ts";
+import { retiredGrokHome } from "./retiredGrokHome.ts";
 import {
   ORCHESTRATION_SKILLS,
   ORCHESTRATION_SKILL_REFERENCE,
@@ -58,6 +60,7 @@ const make = Effect.gen(function* () {
   const providers = yield* ProviderRegistry.ProviderRegistry;
   const lock = yield* Semaphore.make(1);
   const config = yield* ServerConfig.ServerConfig;
+  const serverSettings = yield* ServerSettings.ServerSettingsService;
   const platform = yield* HostProcess.Platform;
   // Native CLIs cannot read Electron's asar or a standalone executable's
   // embedded assets. Keep a stable on-disk target for links across upgrades.
@@ -193,6 +196,17 @@ const make = Effect.gen(function* () {
     yield* fs.remove(path.join(root, skill.name));
     return true;
   });
+  // Earlier versions linked skills for the Grok CLI, which no provider lists any more.
+  const retiredDirectories = Effect.gen(function* () {
+    const { providerInstances } = yield* serverSettings.getSettings;
+    return yield* Effect.forEach(
+      Object.values(providerInstances).filter((instance) => instance.driver === "grok"),
+      (instance) => retiredGrokHome(instance),
+    );
+  }).pipe(
+    Effect.map((homes) => [...new Set(homes)].map((home) => path.join(home, "skills"))),
+    Effect.provideService(Path.Path, path),
+  );
   const refreshProviders = Effect.gen(function* () {
     const snapshots = yield* providers.getProviders;
     for (const instance of yield* registry.listInstances) {
@@ -221,6 +235,11 @@ const make = Effect.gen(function* () {
           for (const target of current.targets) {
             for (const skill of ORCHESTRATION_SKILLS)
               changed = (yield* operation(target.directory, skill)) || changed;
+          }
+          if (operation === uninstallSkill) {
+            for (const directory of yield* retiredDirectories) {
+              for (const skill of ORCHESTRATION_SKILLS) yield* uninstallSkill(directory, skill);
+            }
           }
           if (changed) yield* refreshProviders;
           return yield* readStatus;

@@ -12,11 +12,7 @@ import { resolveOfficialAcpRegistryIconUrl } from "@supaterm/contracts/acpRegist
 import { useAppearancePreferences } from "../features/settings/appearance/AppearancePreferencesProvider";
 import { AppText as Text } from "./ui/AppText";
 import { cn } from "../lib/cn";
-import {
-  claudeIcon,
-  getProviderClient,
-  openAIIcon,
-} from "@supaterm/client-runtime/provider-clients";
+import { claudeIcon, getProviderIcon, openAIIcon } from "@supaterm/client-runtime/provider-clients";
 
 type ProviderIconProps = (
   | { readonly provider: string | null | undefined; readonly icon?: never }
@@ -97,8 +93,7 @@ export function ProviderIcon(props: ProviderIconProps) {
   }
 
   const packageIcon =
-    props.icon ??
-    (props.provider === "claudeAgent" ? claudeIcon : getProviderClient(props.provider)?.icon);
+    props.icon ?? (props.provider === "claudeAgent" ? claudeIcon : getProviderIcon(props.provider));
   if (packageIcon) {
     const tint = props.color;
     const paths =

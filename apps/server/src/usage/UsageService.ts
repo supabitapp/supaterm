@@ -46,9 +46,9 @@ import { formatMalformedUsageWarning } from "@supaterm/shared/usageFormat";
 import * as ServerConfig from "../config.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import { BUILT_IN_USAGE_DRIVERS, type BuiltInUsageReadersEnv } from "../provider/builtInDrivers.ts";
+import { retiredGrokHome } from "../provider/retiredGrokHome.ts";
 import type { ProviderDriver } from "@supaterm/provider-core/server/driver";
 import { mergeProviderInstanceEnvironment } from "@supaterm/provider-core/server/instanceEnvironment";
-import { expandHomePath } from "@supaterm/provider-core/server/pathExpansion";
 import type {
   ProviderUsageInstance,
   TranscriptUsageFormat,
@@ -861,20 +861,9 @@ export const make = Effect.gen(function* () {
           usageInstanceEnabled(instance),
       ),
       (instance) =>
-        Effect.gen(function* () {
-          const environment = yield* mergeProviderInstanceEnvironment(
-            instance.environment?.filter(({ name }) => name.toUpperCase() === "GROK_HOME"),
-            hostEnvironment,
-          );
-          const home = yield* HostProcess.HomeDirectory;
-          return {
-            dir: path.resolve(
-              expandHomePath(environment.GROK_HOME?.trim() || path.join(home, ".grok"), home),
-              "sessions",
-            ),
-            fileName: "updates.jsonl",
-          };
-        }),
+        retiredGrokHome(instance).pipe(
+          Effect.map((home) => ({ dir: path.join(home, "sessions"), fileName: "updates.jsonl" })),
+        ),
     );
     sources.push({ provider: "grok", format: grokUsageFormat, directories: grokDirectories });
     for (const { provider, format, directories } of sources) {

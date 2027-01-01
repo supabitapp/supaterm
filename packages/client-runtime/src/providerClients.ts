@@ -30,7 +30,7 @@ const openRouterIcon: ProviderIcon = {
 };
 
 // xAI's mark, used by its speech APIs.
-export const xaiIcon: ProviderIcon = {
+const xaiIcon: ProviderIcon = {
   viewBox: "0 0 24 24",
   fill: { light: "#0F0F0F", dark: "#F5F5F5" },
   paths: [
@@ -106,6 +106,11 @@ export const providerClients = makeProviderClientRegistry([
 
 export function getProviderClient(driver: string | null | undefined) {
   return isProviderDriverKind(driver) ? providerClients.get(driver) : undefined;
+}
+
+/** The retired Grok driver has no client, but its threads and usage still show its mark. */
+export function getProviderIcon(driver: string | null | undefined): ProviderIcon | undefined {
+  return driver === "grok" ? xaiIcon : getProviderClient(driver)?.icon;
 }
 
 export function resolveModelShortName(

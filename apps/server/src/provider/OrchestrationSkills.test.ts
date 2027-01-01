@@ -10,6 +10,7 @@ import type { ProviderInstance } from "@supaterm/provider-core/server/driver";
 import * as ProviderInstanceRegistry from "./ProviderInstanceRegistry.ts";
 import * as ProviderRegistry from "./ProviderRegistry.ts";
 import * as ServerConfig from "../config.ts";
+import * as ServerSettings from "../serverSettings.ts";
 import { symlinksSupported } from "@supaterm/shared/testing/symlinks";
 import * as OrchestrationSkills from "./OrchestrationSkills.ts";
 import {
@@ -54,6 +55,16 @@ const fixture = Effect.gen(function* () {
               return [];
             }),
         }),
+        ServerSettings.layerTest({
+          providerInstances: {
+            [ProviderInstanceId.make("grok")]: {
+              driver: ProviderDriverKind.make("grok"),
+              environment: [
+                { name: "GROK_HOME", value: path.join(home, ".grok"), sensitive: false },
+              ],
+            },
+          },
+        }),
       ),
     ),
     Layer.provideMerge(ServerConfig.layerTest(home, path.join(home, "app"))),
@@ -69,6 +80,7 @@ const fixture = Effect.gen(function* () {
     claudeHome,
     claude,
     codex,
+    grok: path.join(home, ".grok", "skills"),
     service: Context.get(context, OrchestrationSkills.OrchestrationSkills),
     refreshes: () => refreshes,
   };
@@ -138,7 +150,11 @@ it.layer(NodeServices.layer)("native orchestration skill installation", (it) => 
         yield* test.service.install;
         const link = test.path.join(test.claude, "supaterm-advisor");
         const target = yield* test.fs.readLink(link);
+        // An earlier version linked skills for the Grok CLI, whose provider is retired.
+        yield* test.fs.makeDirectory(test.path.join(test.grok, "mine"), { recursive: true });
+        yield* test.fs.symlink(target, test.path.join(test.grok, "supaterm-advisor"));
         const status = yield* test.service.uninstall;
+        assert.deepEqual(yield* test.fs.readDirectory(test.grok), ["mine"]);
         assert.isTrue(
           status.targets.every((target) =>
             target.skills.every((skill) => skill.state === "not-installed"),
