@@ -43,34 +43,21 @@ import { decrypt, openGroupedActivity } from "./testing/crypto.ts";
 import { layerFromEvents, MobilePush } from "./MobilePush.ts";
 import { makeRegistrations, type Registration } from "./registrations.ts";
 
-const nobodyAtComputer = Layer.mock(BackgroundPolicy.BackgroundPolicy)({
-  snapshot: Effect.map(DateTime.now, (updatedAt) => ({
-    hostPower: {
-      source: "unknown",
-      idle: "unknown",
-      idleSeconds: null,
-      locked: "unknown",
-      suspended: false,
-      onBattery: "unknown",
-      lowPowerMode: "unknown",
-      thermalState: "unknown",
-      stale: true,
-      updatedAt,
-    },
-    leases: [],
-    activeForegroundLeaseCount: 0,
-    activeScopeKeys: [],
-    shouldRunOpportunisticWork: false,
-    updatedAt,
-  })),
-});
+const makeBackground = BackgroundPolicy.make().pipe(
+  Effect.provideServiceEffect(HostPowerMonitor.HostPowerMonitor, HostPowerMonitor.make()),
+);
+
+// Start the lease sweep after the scene has advanced the clock from 1970.
+const pushWithoutActivity = (events: Stream.Stream<OrchestrationV2DomainEvent>) =>
+  layerFromEvents(events).pipe(
+    Layer.provide(Layer.effect(BackgroundPolicy.BackgroundPolicy, makeBackground)),
+  );
 
 const dependencies = Layer.mergeAll(
   MilestoneHub.layer,
   ProjectionStore.layer,
   ProjectStore.layer,
   SessionStore.layer,
-  nobodyAtComputer,
 ).pipe(
   Layer.provideMerge(ServerSettings.layerTest()),
   Layer.provideMerge(ServerSecretStore.layer),
@@ -180,7 +167,7 @@ it.effect(
         (yield* service.configure(replacement.sessionId, { action: "status" })).enabled,
       );
     }).pipe(
-      Effect.provide(layerFromEvents(Stream.empty).pipe(Layer.provideMerge(dependencies))),
+      Effect.provide(pushWithoutActivity(Stream.empty).pipe(Layer.provideMerge(dependencies))),
       Effect.provideService(FetchHttpClient.Fetch, async (url, init) => {
         sent.push(new Request(url, init));
         return new Response(null, { status: sent.length === 2 ? 503 : 204 });
@@ -473,7 +460,7 @@ it.effect.each([
         }
       }).pipe(
         Effect.provide(
-          layerFromEvents(Stream.fromPubSub(events)).pipe(Layer.provideMerge(dependencies)),
+          pushWithoutActivity(Stream.fromPubSub(events)).pipe(Layer.provideMerge(dependencies)),
         ),
         Effect.provideService(FetchHttpClient.Fetch, async (url, init) => {
           sent.push(new Request(url, init));
@@ -818,7 +805,7 @@ it.effect.each([
           assert.deepStrictEqual(kinds, expected);
         }),
       ),
-      Effect.provide(layerFromEvents(Stream.fromPubSub(events))),
+      Effect.provide(pushWithoutActivity(Stream.fromPubSub(events))),
       Effect.provideService(FetchHttpClient.Fetch, async (url, init) => {
         sent.push(new Request(url, init));
         return new Response(null, { status: 204 });
@@ -914,7 +901,7 @@ it.effect.each([
       });
       assert.isUndefined(legacy.clientRevision);
     }).pipe(
-      Effect.provide(layerFromEvents(Stream.fromPubSub(events))),
+      Effect.provide(pushWithoutActivity(Stream.fromPubSub(events))),
       Effect.provideService(FetchHttpClient.Fetch, async (url, init) => {
         sent.push(new Request(url, init));
         return new Response(null, {
@@ -943,7 +930,7 @@ it.effect("clears a phone's alerts once every thread they name is read", () =>
           payload: { lastVisitedAt: now },
         });
       });
-    const push = layerFromEvents(Stream.fromPubSub(events)).pipe(
+    const push = pushWithoutActivity(Stream.fromPubSub(events)).pipe(
       Layer.provide(
         Layer.succeed(FetchHttpClient.Fetch, async (url, init) => {
           sent.push(new Request(url, init));
@@ -1029,10 +1016,7 @@ const atDesk = Effect.gen(function* () {
   const { sessionId } = yield* (yield* SessionStore.SessionStore).issue({
     subject: "paired mobile",
   });
-  // Built after the scene sets the clock, or its sweep would run for every 15 seconds since 1970.
-  const background = yield* BackgroundPolicy.make().pipe(
-    Effect.provide(Layer.effect(HostPowerMonitor.HostPowerMonitor, HostPowerMonitor.make())),
-  );
+  const background = yield* makeBackground;
   const push = layerFromEvents(Stream.fromPubSub(events)).pipe(
     Layer.provide(Layer.succeed(BackgroundPolicy.BackgroundPolicy, background)),
     Layer.provide(
@@ -1043,16 +1027,21 @@ const atDesk = Effect.gen(function* () {
     ),
   );
   const report = (input: Partial<ClientActivityReportInput> = {}) =>
-    background.reportClientActivity(sessionId, RpcClientId.make(1), {
-      clientId: "client",
-      clientKind: "web",
-      visible: true,
-      focused: true,
-      recentlyInteracted: true,
-      scopes: [],
-      ttlMs: 120_000,
-      ...input,
-    });
+    DateTime.now.pipe(
+      Effect.flatMap((observedAt) =>
+        background.reportClientActivity(sessionId, RpcClientId.make(1), {
+          observedAt,
+          clientId: "client",
+          clientKind: "web",
+          visible: true,
+          focused: true,
+          recentlyInteracted: true,
+          scopes: [],
+          ttlMs: 120_000,
+          ...input,
+        }),
+      ),
+    );
   const enroll = Effect.gen(function* () {
     const service = yield* MobilePush;
     const { publicKey } = yield* service.configure(sessionId, {
