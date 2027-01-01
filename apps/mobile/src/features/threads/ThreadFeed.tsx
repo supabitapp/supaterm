@@ -4668,16 +4668,6 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
     worktreeSetup || props.preparingWorktree
       ? resolveWorktreeSetupAnchorIndex(presentedFeed, worktreeSetup?.card.snapshot ?? null)
       : -1;
-  const worktreeSetupCard = worktreeSetup ? (
-    <WorktreeSetupCard
-      key={`${props.threadId}:${worktreeSetup.generation}`}
-      {...worktreeSetup.card}
-      environmentId={props.environmentId}
-      exiting={worktreeSetup.exiting}
-    />
-  ) : null;
-  const setupAnchorContent =
-    worktreeSetupCard ?? (props.preparingWorktree ? <WorktreePreparingHeader /> : null);
   const [appendPendingTurn] = useState(createPendingTurnAppender);
   const slowMessageId = useDelayedStatus(
     props.dispatchingMessageId ?? "",
@@ -5206,6 +5196,30 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
     toggleWorkRow(rowId, groupId);
   };
 
+  const onToggleSetupRow = (rowId: string, expanded: boolean) => {
+    const anchorKey = groupedFeed[setupAnchorIndex]?.id;
+    if (anchorKey !== undefined) preserveDisclosurePosition(anchorKey, true, nowTimestampMs());
+    setInteractionState((current) => ({
+      ...current,
+      expandedWorkRows: { ...current.expandedWorkRows, [rowId]: expanded },
+    }));
+  };
+  const setupRowStyle = { iconSubtleColor, rowSizing: workRowSizing };
+  const setupAnchorContent = worktreeSetup ? (
+    <WorktreeSetupCard
+      key={`${props.threadId}:${worktreeSetup.generation}`}
+      {...worktreeSetup.card}
+      {...setupRowStyle}
+      environmentId={props.environmentId}
+      themeAppearance={themeAppearance}
+      exiting={worktreeSetup.exiting}
+      expandedRows={expandedWorkRows}
+      onToggleRow={onToggleSetupRow}
+    />
+  ) : props.preparingWorktree ? (
+    <WorktreePreparingHeader {...setupRowStyle} />
+  ) : null;
+
   const onToggleUserMessage = useStableCallback((rowId: string, anchorKey: string) => {
     const list = listRef.current;
     if (expandedWorkRows[rowId] && list) {
@@ -5303,6 +5317,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
   // estimatedItemSize tall, and scrolling up through unmeasured content
   // corrects each row's height as it mounts — the feed visibly jumps.
   const getFixedItemSize = (entry: ThreadFeedRow, index: number) => {
+    if (index === setupAnchorIndex) return undefined;
     if ("viewedImagePaths" in entry && entry.viewedImagePaths?.length) return undefined;
     if (entry.type === "work-toggle" && entry.pendingImagePaths?.length) return undefined;
     if (gapSeamsByRow.has(entry.id)) return undefined;
@@ -5335,15 +5350,13 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
         // The nested list can still be showing its expanded height during a collapse, so it is
         // measured. Until then, the list would guess a new group's height from earlier groups.
         if (entry.activities[0]?.groupedToolDetail) {
-          return index === setupAnchorIndex
-            ? undefined
-            : joinedWorkGroupHeight(
-                entry.activities,
-                expandedWorkRows,
-                expandedWorkRowHeights,
-                workRowSizing.estimatedRowHeight,
-                entry.continuesWorkLog,
-              );
+          return joinedWorkGroupHeight(
+            entry.activities,
+            expandedWorkRows,
+            expandedWorkRowHeights,
+            workRowSizing.estimatedRowHeight,
+            entry.continuesWorkLog,
+          );
         }
         // Once opened, keep details measured through their closing fade.
         // Unopened work rows retain their premeasured fast path.

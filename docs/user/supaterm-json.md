@@ -85,7 +85,7 @@ Supaterm runs them with `bash -c` (PowerShell on Windows), whichever shell you u
 
 With `async` set to `false`, the chat offers **Skip script** once setup has taken a while. It stops the script and starts the agent in the same worktree, so whatever the script had left to do is not done.
 
-Select **Worktree ready** in the conversation to review the setup steps, elapsed times, and the last few lines of available script output. You can reopen the summary after leaving the thread.
+While setup runs, and after it finishes, select a step to open its details, such as the branch and folder, or the setup command and its output. Select **Worktree ready** in the conversation to review the finished steps and how long each took. You can reopen the summary after leaving the thread.
 
 A setup action that fails doesn't stop the thread. The agent starts anyway, and the chat shows **Worktree ready, setup script failed** with the script’s output when you expand the row. Supaterm doesn't try again, so once you fix the cause, run the action yourself or ask the agent to.
 

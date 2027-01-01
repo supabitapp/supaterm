@@ -3,18 +3,24 @@ import { Button } from "../../components/ui/Button";
 import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
 import {
   WORKTREE_SETUP_STAGE_ORDER,
-  type WorktreeSetupSnapshot,
   type WorktreeSetupStage,
 } from "@supaterm/contracts/worktreeSetup";
 import { worktreeSetupStageLabel } from "@supaterm/client-runtime/contract-labels";
 import {
   worktreeSetupIsSummary,
+  worktreeSetupRowKey,
   worktreeSetupSkip,
   worktreeSetupSlowAt,
+  worktreeSetupStageAccessibleLabel,
+  worktreeSetupStageDetail,
+  worktreeSetupStageNote,
+  worktreeSetupStageStartsOpen,
+  worktreeSetupSummaryAccessibleLabel,
   worktreeSetupSummaryStatus,
+  type WorktreeSetupStageDetail,
 } from "@supaterm/client-runtime/worktree-setup";
-import { useEffect, useState } from "react";
-import { Pressable, View } from "react-native";
+import { useEffect, type ReactNode } from "react";
+import { View, type ColorValue } from "react-native";
 import Animated, {
   Easing,
   FadeIn,
@@ -22,15 +28,26 @@ import Animated, {
   useSharedValue,
   withTiming,
 } from "react-native-reanimated";
-import { DisclosureChevron } from "../../components/ui/DisclosureChevron";
+import { MotionPresence } from "../../components/ui/MotionPresence";
 import * as Haptics from "expo-haptics";
 import { useDeadlinePassed } from "../../lib/clock";
 import { useReduceMotion } from "../../lib/useReducedMotionPreference";
 import { AppActivityIndicator } from "../../components/ui/AppActivityIndicator";
 import { AppText as Text } from "../../components/ui/AppText";
-import { SymbolView, type AppSymbolName } from "../../components/ui/AppSymbol";
-import { WorkLogBlock, WorkLogRows, WorkLogLabel, WorkLogIconSlot } from "./work-log-layout";
-import { ShimmeringWorkContent } from "./thread-work-log";
+import type { AppSymbolName } from "../../components/ui/AppSymbol";
+import type { deriveThreadWorkLogSizing } from "../../lib/layout";
+import {
+  WorkLogBlock,
+  WorkLogDetailScroll,
+  WorkLogDisclosureSlot,
+  WorkLogIconSlot,
+  WorkLogLabel,
+  WorkLogPlainRow,
+  WorkLogPressable,
+  WorkLogRows,
+} from "./work-log-layout";
+import { ShimmeringWorkContent, WorkLogIcon } from "./thread-work-log";
+import { CommandCodeText } from "./thread-work-log-detail";
 import { useVisibleElapsedClock } from "./use-visible-second-clock";
 import { useGT, useMessages } from "gt-react-native";
 import { useFormattingLocale } from "../../i18n/formattingLocale";
@@ -59,7 +76,7 @@ function Elapsed({
   const duration = (running ? now : Date.parse(endedAt ?? "")) - start;
   if (!Number.isFinite(duration)) return null;
   return (
-    <Text className="text-2xs text-foreground-secondary" style={{ fontVariant: ["tabular-nums"] }}>
+    <Text className="text-2xs text-foreground-muted" style={{ fontVariant: ["tabular-nums"] }}>
       {running ? formatLiveDuration(duration, m, locale) : formatDuration(Math.max(0, duration), m)}
     </Text>
   );
@@ -74,16 +91,26 @@ const icons: Record<WorktreeSetupStage["status"], AppSymbolName> = {
   warning: "exclamationmark.triangle",
 };
 
+interface SetupRowProps {
+  readonly iconSubtleColor: ColorValue;
+  readonly rowSizing: ReturnType<typeof deriveThreadWorkLogSizing>;
+}
+
+interface SetupViewProps extends SetupRowProps {
+  readonly environmentId: EnvironmentId;
+  readonly themeAppearance: "light" | "dark";
+  /** Shared with the feed's tool rows, so a row stays open after it scrolls away. */
+  readonly expandedRows: Readonly<Record<string, boolean>>;
+  readonly onToggleRow: (rowId: string, expanded: boolean) => void;
+}
+
 export const WORKTREE_SETUP_EXIT_MS = 200;
 const EXIT_EASING = Easing.bezier(0.32, 0.72, 0, 1);
 
 export function WorktreeSetupCard({
   exiting,
   ...props
-}: WorktreeSetupCardProps & {
-  readonly environmentId: EnvironmentId;
-  readonly exiting: boolean;
-}) {
+}: WorktreeSetupCardProps & SetupViewProps & { readonly exiting: boolean }) {
   const reduceMotion = useReduceMotion();
   const height = useSharedValue(0);
   const progress = useSharedValue(1);
@@ -116,9 +143,7 @@ export function WorktreeSetupCard({
   );
 }
 
-function WorktreeSetupHeaderCard(
-  props: WorktreeSetupCardProps & { readonly environmentId: EnvironmentId },
-) {
+function WorktreeSetupHeaderCard(props: WorktreeSetupCardProps & SetupViewProps) {
   const gt = useGT();
   const { snapshot, turnStarted } = props;
   const skip = worktreeSetupSkip(snapshot);
@@ -149,7 +174,7 @@ function WorktreeSetupHeaderCard(
         />
       </View>
       <View className="pt-1 pb-2">
-        <SetupStages environmentId={props.environmentId} snapshot={snapshot} compact />
+        <SetupStages {...props} omitAgent />
         {slow && !turnStarted && onSkip ? (
           <Animated.View entering={FadeIn.duration(140)} className="ml-8 flex-row pt-2">
             <Button
@@ -169,46 +194,56 @@ function WorktreeSetupHeaderCard(
 }
 
 function SetupStages({
-  environmentId,
   snapshot,
-  compact = false,
-}: {
-  environmentId: EnvironmentId;
-  snapshot: WorktreeSetupSnapshot;
-  compact?: boolean;
-}) {
-  return snapshot.stages
-    .filter((stage) => !compact || stage.id !== "agent")
-    .map((stage) => (
-      <View key={stage.id}>
-        <StageRow
-          environmentId={environmentId}
-          stage={stage}
-          scriptName={snapshot.setupScript?.name ?? null}
-          setupEndedAt={snapshot.endedAt}
-          compact={compact}
-        />
-        {stage.status === "failed" && stage.detail ? (
-          <Text selectable className="ml-8 text-xs text-danger-foreground">
-            {stage.detail}
-          </Text>
-        ) : null}
-        {stage.id === "setup-script" &&
-        (stage.status === "running" ||
-          stage.status === "failed" ||
-          (!compact && stage.tail.length > 0)) ? (
-          <OutputTail lines={stage.tail} failed={stage.status === "failed"} />
-        ) : null}
-      </View>
-    ));
+  projectRoot,
+  omitAgent = false,
+  ...view
+}: SetupViewProps &
+  Pick<WorktreeSetupCardProps, "snapshot" | "projectRoot"> & { omitAgent?: boolean }) {
+  return (
+    <WorkLogRows>
+      {snapshot.stages
+        .filter((stage) => !omitAgent || stage.id !== "agent")
+        .map((stage) => {
+          const rowId = worktreeSetupRowKey(snapshot, stage.id);
+          const detail = worktreeSetupStageDetail(snapshot, stage, projectRoot);
+          const expanded = view.expandedRows[rowId] ?? worktreeSetupStageStartsOpen(stage);
+          return (
+            <View key={stage.id}>
+              <StageRow
+                environmentId={view.environmentId}
+                iconSubtleColor={view.iconSubtleColor}
+                rowSizing={view.rowSizing}
+                stage={stage}
+                scriptName={snapshot.setupScript?.name ?? null}
+                setupEndedAt={snapshot.endedAt}
+                expanded={detail ? expanded : null}
+                onToggle={() => view.onToggleRow(rowId, !expanded)}
+              />
+              {detail ? (
+                <MotionPresence visible={expanded}>
+                  {() => (
+                    <StageDetail
+                      detail={detail}
+                      status={stage.status}
+                      themeAppearance={view.themeAppearance}
+                    />
+                  )}
+                </MotionPresence>
+              ) : null}
+            </View>
+          );
+        })}
+    </WorkLogRows>
+  );
 }
 
-function WorktreeSetupSummaryRow(
-  props: WorktreeSetupCardProps & { readonly environmentId: EnvironmentId },
-) {
+function WorktreeSetupSummaryRow(props: WorktreeSetupCardProps & SetupViewProps) {
   const gt = useGT();
+  const m = useMessages();
   const { snapshot } = props;
-  const [expanded, setExpanded] = useState(false);
+  const rowId = worktreeSetupRowKey(snapshot, "summary");
+  const expanded = props.expandedRows[rowId] ?? false;
   const running = snapshot.phase === "running";
   const status = running ? "running" : worktreeSetupSummaryStatus(snapshot);
   const label = running
@@ -222,53 +257,37 @@ function WorktreeSetupSummaryRow(
           : gt`Worktree ready`;
   return (
     <WorkLogBlock>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={label}
-        accessibilityState={{ expanded }}
-        onPress={() => {
-          void Haptics.selectionAsync();
-          setExpanded(!expanded);
-        }}
-        className="min-h-[44px] flex-row items-center gap-1.5 rounded-md px-0.5 active:bg-subtle"
+      <SetupRow
+        label={label}
+        accessibilityLabel={worktreeSetupSummaryAccessibleLabel(snapshot, label, m)}
+        status={status}
+        iconSubtleColor={props.iconSubtleColor}
+        rowSizing={props.rowSizing}
+        expanded={expanded}
+        onToggle={() => props.onToggleRow(rowId, !expanded)}
       >
-        <WorkLogIconSlot>
-          {running ? (
-            <AppActivityIndicator size="small" colorClassName="accent-icon-muted" />
-          ) : (
-            <SymbolView name={icons[status]} size={14} tintColorClassName="accent-icon-subtle" />
-          )}
-        </WorkLogIconSlot>
-        <WorkLogLabel
-          tone={status === "failed" ? "danger" : status === "warning" ? "warning" : "default"}
-        >
-          {label}
-        </WorkLogLabel>
         <Elapsed
           environmentId={props.environmentId}
           startedAt={snapshot.startedAt}
           endedAt={snapshot.endedAt}
           live={running}
         />
-        <DisclosureChevron
-          expanded={expanded}
-          collapsedDirection="down"
-          size={11}
-          tintColorClassName="accent-icon-subtle"
-        />
-      </Pressable>
-      {expanded ? (
-        <View className="ml-4">
-          <WorkLogRows>
-            <SetupStages environmentId={props.environmentId} snapshot={snapshot} />
+      </SetupRow>
+      <MotionPresence visible={expanded}>
+        {() => (
+          <>
+            <SetupStages {...props} />
             {snapshot.phase === "failed" && snapshot.error ? (
-              <Text selectable className="ml-8 mt-2 text-xs text-danger-foreground">
+              <Text
+                selectable
+                className="pb-1 pt-0.5 font-mono text-2xs leading-normal text-danger-foreground"
+              >
                 {snapshot.error}
               </Text>
             ) : null}
-          </WorkLogRows>
-        </View>
-      ) : null}
+          </>
+        )}
+      </MotionPresence>
     </WorkLogBlock>
   );
 }
@@ -286,7 +305,7 @@ const PREPARING_STAGES: ReadonlyArray<WorktreeSetupStage> = WORKTREE_SETUP_STAGE
   tail: [],
 }));
 
-export function WorktreePreparingHeader() {
+export function WorktreePreparingHeader(props: SetupRowProps) {
   const gt = useGT();
   return (
     <View className="py-1">
@@ -294,16 +313,19 @@ export function WorktreePreparingHeader() {
         <HeaderLabel label={gt`Setting up worktree…`} active />
       </View>
       <View className="pt-1 pb-2">
-        {PREPARING_STAGES.map((stage) => (
-          <StageRow
-            key={stage.id}
-            environmentId={null}
-            stage={stage}
-            scriptName={null}
-            setupEndedAt={null}
-            compact
-          />
-        ))}
+        <WorkLogRows>
+          {PREPARING_STAGES.map((stage) => (
+            <StageRow
+              key={stage.id}
+              {...props}
+              environmentId={null}
+              stage={stage}
+              scriptName={null}
+              setupEndedAt={null}
+              expanded={null}
+            />
+          ))}
+        </WorkLogRows>
       </View>
     </View>
   );
@@ -340,82 +362,119 @@ function HeaderLabel({
   );
 }
 
+/** A tool call's row, with a status icon and trailing text. */
+function SetupRow({
+  label,
+  accessibilityLabel,
+  status,
+  iconSubtleColor,
+  rowSizing,
+  expanded,
+  onToggle,
+  children,
+}: SetupRowProps & {
+  label: string;
+  accessibilityLabel: string;
+  status: WorktreeSetupStage["status"];
+  /** Null for a row with nothing to open. */
+  expanded: boolean | null;
+  onToggle?: (() => void) | undefined;
+  children?: ReactNode;
+}) {
+  const tone = status === "failed" ? "danger" : status === "warning" ? "warning" : "default";
+  const content = (
+    <>
+      <View
+        className="min-w-0 flex-1 flex-row items-center gap-1.5"
+        style={status === "pending" ? { opacity: 0.4 } : undefined}
+      >
+        <WorkLogIconSlot>
+          {status === "running" ? (
+            <AppActivityIndicator
+              size="small"
+              colorClassName="accent-icon-muted"
+              style={{ transform: [{ scale: 0.75 }] }}
+            />
+          ) : (
+            <WorkLogIcon
+              icon={icons[status]}
+              color={iconSubtleColor}
+              colorClassName={
+                tone === "danger"
+                  ? "accent-adaptive-rose-600-400"
+                  : tone === "warning"
+                    ? "accent-warning-foreground"
+                    : undefined
+              }
+            />
+          )}
+        </WorkLogIconSlot>
+        {status === "running" ? (
+          <ShimmeringWorkContent
+            icon="clock"
+            iconSubtleColor="transparent"
+            label={label}
+            showIcon={false}
+          />
+        ) : (
+          <WorkLogLabel tone={tone}>{label}</WorkLogLabel>
+        )}
+      </View>
+      {children}
+      <WorkLogDisclosureSlot expanded={expanded} color={iconSubtleColor} />
+    </>
+  );
+  return expanded === null ? (
+    <WorkLogPlainRow rowSizing={rowSizing} accessibilityLabel={accessibilityLabel}>
+      {content}
+    </WorkLogPlainRow>
+  ) : (
+    <WorkLogPressable
+      rowSizing={rowSizing}
+      accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel}
+      accessibilityState={{ expanded }}
+      onPress={() => {
+        void Haptics.selectionAsync();
+        onToggle?.();
+      }}
+    >
+      {content}
+    </WorkLogPressable>
+  );
+}
+
 function StageRow({
   environmentId,
   stage,
   scriptName,
   setupEndedAt,
-  compact = false,
-}: {
+  ...row
+}: SetupRowProps & {
   /** Null on a placeholder row, whose stage has no start to time from. */
   environmentId: EnvironmentId | null;
   stage: WorktreeSetupStage;
   scriptName: string | null;
   setupEndedAt: string | null;
-  compact?: boolean;
+  expanded: boolean | null;
+  onToggle?: () => void;
 }) {
   const m = useMessages();
   const label =
     stage.id === "setup-script"
       ? (scriptName ?? worktreeSetupStageLabel(stage.id, m))
       : worktreeSetupStageLabel(stage.id, m);
-  const detail =
-    stage.status === "pending"
-      ? null
-      : stage.status === "skipped"
-        ? (stage.detail ?? "skipped")
-        : stage.id === "checkout" && stage.status === "running" && stage.percent !== null
-          ? `${stage.percent}%`
-          : stage.detail;
+  const note = worktreeSetupStageNote(stage, m);
   return (
-    <View
-      accessibilityLabel={`${label}, ${stage.status}`}
-      className={compact ? "min-h-8 flex-row items-center" : "min-h-11 flex-row items-center"}
-      style={{ columnGap: 8, opacity: stage.status === "pending" ? 0.4 : 1 }}
+    <SetupRow
+      {...row}
+      label={label}
+      accessibilityLabel={worktreeSetupStageAccessibleLabel({ stage, label, setupEndedAt }, m)}
+      status={stage.status}
     >
-      <View className="w-6 items-center">
-        {stage.status === "running" ? (
-          <AppActivityIndicator
-            size="small"
-            colorClassName="accent-icon-muted"
-            style={{ transform: [{ scale: 0.75 }] }}
-          />
-        ) : (
-          <SymbolView
-            name={icons[stage.status]}
-            size={14}
-            tintColorClassName={
-              stage.status === "failed"
-                ? "accent-danger-foreground"
-                : stage.status === "warning"
-                  ? "accent-warning-foreground"
-                  : "accent-icon-muted"
-            }
-          />
-        )}
-      </View>
-      {stage.status === "running" ? (
-        <ShimmeringWorkContent
-          icon="clock"
-          iconSubtleColor="transparent"
-          label={label}
-          showIcon={false}
-        />
-      ) : (
-        <Text
-          numberOfLines={1}
-          className={
-            stage.status === "failed"
-              ? "flex-1 text-sm text-danger-foreground"
-              : "flex-1 text-sm text-foreground-secondary"
-          }
-        >
-          {label}
-        </Text>
-      )}
-      {detail && stage.status !== "failed" ? (
-        <Text numberOfLines={1} className="max-w-[25%] shrink text-2xs text-foreground-secondary">
-          {detail}
+      {note ? (
+        <Text numberOfLines={1} className="max-w-[40%] shrink text-2xs text-foreground-muted">
+          {note}
         </Text>
       ) : null}
       {environmentId !== null && stage.status !== "pending" && stage.status !== "skipped" ? (
@@ -426,37 +485,73 @@ function StageRow({
           live={stage.status === "running"}
         />
       ) : null}
-    </View>
+    </SetupRow>
   );
 }
 
-const OUTPUT_TAIL_SLOTS = [0, 1, 2, 3] as const;
+const LIVE_OUTPUT_SLOTS = [0, 1, 2, 3] as const;
+const DETAIL_TEXT = "font-mono text-2xs leading-normal";
 
-function OutputTail({ lines, failed }: { lines: ReadonlyArray<string>; failed: boolean }) {
+function StageDetail({
+  detail,
+  status,
+  themeAppearance,
+}: {
+  detail: WorktreeSetupStageDetail;
+  status: WorktreeSetupStage["status"];
+  themeAppearance: "light" | "dark";
+}) {
   const gt = useGT();
+  const factLabels = {
+    project: gt`Project`,
+    branch: gt`Branch`,
+    base: gt({ context: "git base branch" })`Base`,
+    path: gt`Path`,
+  };
+  const { command, facts, message, output } = detail;
   return (
-    <View
-      accessibilityLabel={gt`Setup script output`}
-      className={
-        failed
-          ? "mb-2 ml-8 rounded-md border border-danger-border bg-danger px-3 py-2"
-          : "mb-2 ml-8 rounded-md border border-border bg-card-alt px-3 py-2"
-      }
-    >
-      {OUTPUT_TAIL_SLOTS.map((slot) => (
-        <Text
-          key={slot}
-          selectable={failed}
-          numberOfLines={failed ? undefined : 1}
-          className={
-            failed
-              ? "text-2xs leading-5 text-danger-foreground font-mono"
-              : "text-2xs leading-5 text-foreground-secondary font-mono"
-          }
-        >
-          {lines[lines.length - OUTPUT_TAIL_SLOTS.length + slot] || "\u00a0"}
-        </Text>
-      ))}
+    <View className="pb-1 pt-0.5">
+      <WorkLogDetailScroll>
+        {facts.map(({ kind, value }) => (
+          <Text key={kind} selectable className={`${DETAIL_TEXT} text-foreground`}>
+            <Text className={`${DETAIL_TEXT} text-foreground-muted`}>{factLabels[kind]}</Text>{" "}
+            {value}
+          </Text>
+        ))}
+        {command ? (
+          <View className={facts.length > 0 ? "mt-1.5" : undefined}>
+            <CommandCodeText command={command} theme={themeAppearance} />
+          </View>
+        ) : null}
+        {command !== null && status === "running" ? (
+          // A fixed height keeps the rows below still while the script prints.
+          <View accessibilityLabel={gt`Setup script output`} className="mt-1.5">
+            {LIVE_OUTPUT_SLOTS.map((slot) => (
+              <Text key={slot} numberOfLines={1} className={`${DETAIL_TEXT} text-foreground-muted`}>
+                {output.slice(-LIVE_OUTPUT_SLOTS.length)[slot] || "\u00a0"}
+              </Text>
+            ))}
+          </View>
+        ) : output.length > 0 ? (
+          <Text
+            selectable
+            accessibilityLabel={gt`Setup script output`}
+            className={`mt-1.5 ${DETAIL_TEXT} text-foreground-muted`}
+          >
+            {output.join("\n")}
+          </Text>
+        ) : null}
+        {message ? (
+          <Text
+            selectable
+            className={`${command !== null || facts.length > 0 ? "mt-1.5 " : ""}${DETAIL_TEXT} ${
+              status === "failed" ? "text-danger-foreground" : "text-foreground-muted"
+            }`}
+          >
+            {message}
+          </Text>
+        ) : null}
+      </WorkLogDetailScroll>
     </View>
   );
 }

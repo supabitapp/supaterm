@@ -1785,6 +1785,7 @@ function ThreadRouteContent(
           worktreeSetup
             ? {
                 snapshot: worktreeSetup,
+                projectRoot: selectedThreadProject?.workspaceRoot ?? null,
                 turnStarted: setupTurnStartedAt !== null,
                 onSkipWorktree:
                   skippablePrompt && selectedThreadProject ? handleSkipWorktree : null,

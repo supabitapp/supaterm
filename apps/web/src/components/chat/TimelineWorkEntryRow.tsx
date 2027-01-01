@@ -18,7 +18,7 @@ import {
 import { workEntryDisplay, workEntryReadOutput } from "./MessagesTimeline.logic";
 import { inspectorHasDetail, inspectorRepeatsLabel } from "./V2ItemInspector.logic";
 import { workEntryIconName } from "@supaterm/client-runtime/work-log/entry-icon";
-import { WorkLogDetails, WorkLogList, WorkLogRow } from "./WorkLog";
+import { WorkLogDetails, WorkLogDisclosureChevron, WorkLogList, WorkLogRow } from "./WorkLog";
 import type { EnvironmentId, ThreadId } from "@supaterm/contracts/baseSchemas";
 import {
   type OrchestrationV2ThreadReference,
@@ -84,7 +84,7 @@ import type { MessageResolver } from "~/i18n/messages";
 import { formatUpcomingTimestamp } from "../../timestampFormat";
 import { V2ItemInspector, FetchedToolOutput, TurnItemDetailStatus } from "./V2ItemInspector";
 import { Collapsible, CollapsiblePanel } from "../ui/collapsible";
-import { DisclosureChevron } from "../ui/disclosure-chevron";
+import { disclosureToggleProps } from "./timelineDisclosure";
 import { MiddleTruncate } from "../ui/middle-truncate";
 import { ThreadNameLink } from "./ThreadNameLink";
 import { SubagentNotificationLink } from "./V2LifecycleRow";
@@ -729,18 +729,7 @@ function WorkEntryLogRow(props: WorkEntryRowProps) {
     />
   );
   const rowToggleProps = canExpandProjectedItem
-    ? {
-        role: "button" as const,
-        tabIndex: 0 as const,
-        "aria-label": accessibleDisplayText,
-        "aria-expanded": expanded,
-        onKeyDown: (e: KeyboardEvent<HTMLDivElement>) => {
-          if (e.target === e.currentTarget && (e.key === "Enter" || e.key === " ")) {
-            e.preventDefault();
-            toggleExpanded();
-          }
-        },
-      }
+    ? disclosureToggleProps(accessibleDisplayText, expanded, () => toggleExpanded())
     : undefined;
   const details = canExpandProjectedItem ? (
     <WorkEntryLogDetails
@@ -948,16 +937,7 @@ function WorkEntryLogRow(props: WorkEntryRowProps) {
             <XIcon aria-hidden className={cn("size-3 shrink-0", failedToolIconClassName)} />
           ) : null}
           {canExpandProjectedItem ? (
-            <span
-              className={cn(
-                "flex size-4 shrink-0 items-center justify-center text-icon-muted opacity-70",
-                wrapLabel && "mt-1",
-                !expanded &&
-                  "opacity-0 transition-opacity group-hover/timeline-row:opacity-70 group-focus-within/timeline-row:opacity-70 pointer-coarse:opacity-70",
-              )}
-            >
-              <DisclosureChevron open={expanded} />
-            </span>
+            <WorkLogDisclosureChevron open={expanded} wrapLabel={wrapLabel} />
           ) : null}
         </>
       }
