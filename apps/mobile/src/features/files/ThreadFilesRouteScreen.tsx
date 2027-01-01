@@ -228,6 +228,15 @@ function normalizeRouteLine(value: string | null): number | null {
   return Number.isInteger(parsed) && parsed > 0 ? parsed : null;
 }
 
+/** Files that open as a preview but are text, so a line number means their source. */
+function hasSourceLines(path: string): boolean {
+  return (
+    filePreviewDelimiter({ name: path }) !== null ||
+    isSvgImagePreviewFile(path) ||
+    (isWorkspaceBrowserPreviewPath(path) && filePreviewKind({ name: path }) !== "pdf")
+  );
+}
+
 function defaultViewMode(path: string | null): FileViewMode {
   return path !== null &&
     (isWorkspaceBrowserPreviewPath(path) ||
@@ -748,7 +757,7 @@ export function ThreadFileScreen(props: ThreadFileRouteScreenProps) {
   const activeMode =
     relativePath !== null && modeOverride?.path === relativePath
       ? modeOverride.mode
-      : targetLine !== null && filePreviewDelimiter({ name: relativePath ?? "" }) !== null
+      : targetLine !== null && relativePath !== null && hasSourceLines(relativePath)
         ? "source"
         : defaultViewMode(relativePath);
   const resolvedActiveMode =

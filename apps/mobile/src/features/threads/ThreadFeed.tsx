@@ -3589,7 +3589,7 @@ function UserMessageContent(props: UserMessageContentProps) {
                   navigation.navigate("ThreadFile", {
                     environmentId: String(props.environmentId),
                     threadId: String(selectedThread.id),
-                    path: fileRoutePathSegments(projectPanelPath(path)),
+                    path: fileRoutePathSegments(path),
                     line: String(line),
                   });
                 },

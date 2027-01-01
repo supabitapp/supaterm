@@ -19,10 +19,8 @@ import { videoMimeType } from "@supaterm/shared/video";
 import { useState } from "react";
 import { Pressable, ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { fileCommentFirstLine } from "@supaterm/client-runtime/user-message";
-import { isFileReviewSectionId } from "@supaterm/shared/reviewCommentFormat";
+import { commentedFileTarget } from "@supaterm/client-runtime/user-message";
 import { ReviewCommentDetail } from "../features/review/ReviewCommentDetail";
-import { reviewCommentRangeText } from "../features/review/reviewCommentSelection";
 import {
   composerAttachmentInlineUri,
   isFileBackedComposerAttachment,
@@ -222,12 +220,8 @@ export function ComposerContextSheet(props: {
       sourceControlClients.get(undefined)
     ).changeRequest,
   );
-  const fileComment =
-    record?.kind === "review-comment" &&
-    "sectionId" in record &&
-    isFileReviewSectionId(record.sectionId)
-      ? record
-      : null;
+  const commentedFile =
+    record?.kind === "review-comment" && "sectionId" in record ? commentedFileTarget(record) : null;
   const terminal = record?.kind === "terminal" && !("payload" in record) ? record : null;
   return (
     <Sheet title={terminal?.terminalLabel ?? props.label} onClose={props.onClose}>
@@ -308,14 +302,7 @@ export function ComposerContextSheet(props: {
                 {link ? (
                   <ContextField label={gt`URL`} value={record.text} />
                 ) : !record.sectionId.startsWith("pull-request:") ? (
-                  <ReviewCommentDetail
-                    firstLine={fileCommentFirstLine(record)}
-                    comment={{
-                      ...record,
-                      id: record.contextId,
-                      rangeLabel: reviewCommentRangeText(record.rangeLabel, messages),
-                    }}
-                  />
+                  <ReviewCommentDetail comment={record} />
                 ) : null}
               </>
             ) : null}
@@ -539,7 +526,7 @@ export function ComposerContextSheet(props: {
             fullWidth
           />
         ) : null}
-        {(fileComment && props.onOpenFile) || props.onRemove ? (
+        {(commentedFile && props.onOpenFile) || props.onRemove ? (
           <View className="flex-row gap-3">
             {props.onRemove ? (
               <View className="flex-1">
@@ -551,14 +538,12 @@ export function ComposerContextSheet(props: {
                 />
               </View>
             ) : null}
-            {fileComment && props.onOpenFile ? (
+            {commentedFile && props.onOpenFile ? (
               <View className="flex-1">
                 <Button
                   label={gt`Open file`}
                   tone="secondary"
-                  onPress={() =>
-                    props.onOpenFile?.(fileComment.filePath, fileCommentFirstLine(fileComment))
-                  }
+                  onPress={() => props.onOpenFile?.(commentedFile.path, commentedFile.line)}
                   fullWidth
                 />
               </View>

@@ -1,85 +1,102 @@
+import { fileCommentFirstLine } from "@supaterm/client-runtime/user-message";
+import type { ReviewCommentContextRecord } from "@supaterm/contracts/composerContext";
 import {
   isFileReviewSectionId,
   isUserAuthoredReviewComment,
 } from "@supaterm/shared/reviewCommentFormat";
-import { useLocale, useMessages } from "gt-react-native";
-import { ScrollView, View } from "react-native";
+import { useMessages } from "gt-react-native";
+import { View } from "react-native";
 
 import { AppText as Text } from "../../components/ui/AppText";
 import type { MessageResolver } from "../../i18n/messages";
 import { SelectableMarkdownText } from "../../native/SelectableMarkdownText";
 import { useMarkdownPreviewStyles } from "../files/FileMarkdownPreview";
 import { parentDirectory } from "../files/filePath";
-import { useAppearancePreferences } from "../settings/appearance/AppearancePreferencesProvider";
-import { useAppearanceCodeSurface } from "../settings/appearance/useAppearanceCodeSurface";
-import { highlightReviewSnippet } from "./highlightReviewSelectedLines";
 import {
-  buildNativeReviewDiffData,
   buildNativeReviewSnippetRows,
   buildReviewCommentPatch,
+  reviewCommentDiffText,
 } from "./nativeReviewDiffAdapter";
-import { reviewCommentSectionText, type ReviewInlineComment } from "./reviewCommentSelection";
-import { buildReviewParsedDiff } from "./reviewModel";
+import { reviewCommentSectionText } from "./reviewCommentSelection";
+import { buildReviewParsedDiff, type ReviewRenderableLineRow } from "./reviewModel";
 import { ReviewSnippet } from "./ReviewSnippet";
 
-const SNIPPET_MAX_LINES = 6.5;
-
-function snippetLines(
-  comment: ReviewInlineComment,
-  firstLine: number,
-  locale: string,
-  messages: MessageResolver,
-) {
-  if (!comment.diff.trim()) return [];
-  const isFile = isFileReviewSectionId(comment.sectionId);
-  if (!isFile) {
-    const parsedDiff = buildReviewParsedDiff(
-      buildReviewCommentPatch(comment),
-      `review-comment-detail:${comment.id}`,
-      messages,
-    );
-    const { rows } = buildNativeReviewDiffData({ parsedDiff, locale, resolve: messages });
-    const diffRows = rows.filter((row) => row.kind === "line");
-    const lines = (diffRows.length > 0 ? diffRows : buildNativeReviewSnippetRows(comment)).map(
-      (row) => ({
-        id: row.id,
-        lineNumber: row.newLineNumber ?? row.oldLineNumber ?? null,
-        change: row.change ?? ("context" as const),
-        content: row.content ?? "",
-      }),
-    );
-    if (lines.length > 0) return lines;
-  }
-  return comment.diff.split("\n").map((content, index) => ({
-    id: `${comment.id}:${index}`,
-    lineNumber: isFile ? firstLine + index : null,
-    change: "context" as const,
+function plainRow(
+  id: string,
+  content: string,
+  lineNumber: number | null,
+  change: ReviewRenderableLineRow["change"] = "context",
+): ReviewRenderableLineRow {
+  return {
+    kind: "line",
+    id,
+    change,
     content,
-  }));
+    oldLineNumber: lineNumber,
+    newLineNumber: lineNumber,
+    oldPosition: lineNumber ?? 0,
+    newPosition: lineNumber ?? 0,
+    additionTokenIndex: null,
+    deletionTokenIndex: null,
+    comparison: null,
+  };
+}
+
+export function commentSnippet(comment: ReviewCommentContextRecord, messages: MessageResolver) {
+  const rows: ReviewRenderableLineRow[] = [];
+  const rowIdsAfterGap = new Set<string>();
+  if (!comment.diff.trim()) return { rows, rowIdsAfterGap };
+  if (isFileReviewSectionId(comment.sectionId)) {
+    const firstLine = fileCommentFirstLine(comment);
+    rows.push(
+      ...comment.diff
+        .split(/\r?\n/)
+        .map((content, index) => plainRow(String(index), content, firstLine + index)),
+    );
+    return { rows, rowIdsAfterGap };
+  }
+  const parsedDiff = buildReviewParsedDiff(
+    buildReviewCommentPatch({ ...comment, id: comment.contextId }),
+    `review-comment-detail:${comment.contextId}`,
+    messages,
+  );
+  if (parsedDiff.kind === "files") {
+    let afterGap = false;
+    for (const row of parsedDiff.files.flatMap((file) => file.rows)) {
+      if (row.kind === "hunk") {
+        afterGap = rows.length > 0;
+        continue;
+      }
+      if (afterGap) rowIdsAfterGap.add(row.id);
+      afterGap = false;
+      rows.push(row);
+    }
+  }
+  if (rows.length > 0) return { rows, rowIdsAfterGap };
+  const unnumbered = buildNativeReviewSnippetRows({ ...comment, id: comment.contextId });
+  rows.push(
+    ...(unnumbered.length > 0
+      ? unnumbered.map((row) => plainRow(row.id, row.content ?? "", null, row.change))
+      : reviewCommentDiffText(comment.diff)
+          .split(/\r?\n/)
+          .map((content, index) => plainRow(String(index), content, null))),
+  );
+  return { rows, rowIdsAfterGap };
 }
 
 /** A comment opened on its own. The sheet's title already names the file and its lines. */
-export function ReviewCommentDetail(props: {
-  readonly comment: ReviewInlineComment;
-  readonly firstLine: number;
-}) {
-  const { comment } = props;
+export function ReviewCommentDetail({ comment }: { readonly comment: ReviewCommentContextRecord }) {
   const messages = useMessages();
-  const locale = useLocale();
   const markdownStyles = useMarkdownPreviewStyles();
-  const { themeAppearance } = useAppearancePreferences();
-  const { codeSurface } = useAppearanceCodeSurface();
-  const lines = snippetLines(comment, props.firstLine, locale, messages);
-  const tokens = highlightReviewSnippet({
-    filePath: comment.filePath,
-    lines,
-    theme: themeAppearance,
-  });
-  const source = isFileReviewSectionId(comment.sectionId)
-    ? parentDirectory(comment.filePath)
-    : [reviewCommentSectionText(comment.sectionTitle, messages), parentDirectory(comment.filePath)]
-        .filter(Boolean)
-        .join(" · ");
+  const { rows, rowIdsAfterGap } = commentSnippet(comment, messages);
+  const source = [
+    isFileReviewSectionId(comment.sectionId)
+      ? ""
+      : reviewCommentSectionText(comment.sectionTitle, messages),
+    parentDirectory(comment.filePath),
+  ]
+    .filter(Boolean)
+    .join(" · ");
 
   return (
     <View className="gap-4">
@@ -90,7 +107,7 @@ export function ReviewCommentDetail(props: {
           textStyle={markdownStyles.nativeTextStyle}
         />
       ) : null}
-      {lines.length > 0 || source ? (
+      {rows.length > 0 || source ? (
         <View className="gap-2">
           {source ? (
             <Text
@@ -101,17 +118,13 @@ export function ReviewCommentDetail(props: {
               {source}
             </Text>
           ) : null}
-          {lines.length > 0 ? (
-            <ScrollView
-              nestedScrollEnabled
-              bounces={false}
-              className="grow-0 rounded-xl border-continuous bg-subtle"
-              style={{ maxHeight: codeSurface.rowHeight * SNIPPET_MAX_LINES + 8 }}
-            >
-              <ReviewSnippet
-                lines={lines.map((line) => ({ ...line, tokens: tokens[line.id] ?? null }))}
-              />
-            </ScrollView>
+          {rows.length > 0 ? (
+            <ReviewSnippet
+              filePath={comment.filePath}
+              rows={rows}
+              rowIdsAfterGap={rowIdsAfterGap}
+              maxLines={6.5}
+            />
           ) : null}
         </View>
       ) : null}

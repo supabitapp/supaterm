@@ -78,11 +78,9 @@ function applyWordAltDiffHighlightsToSelectedLines(input: {
   return nextTokenMap;
 }
 
-type SnippetLine = Pick<ReviewRenderableLineRow, "id" | "change" | "content">;
-
-export function highlightReviewSnippet(input: {
+export function highlightReviewSelectedLines(input: {
   readonly filePath: string;
-  readonly lines: ReadonlyArray<SnippetLine>;
+  readonly lines: ReadonlyArray<ReviewRenderableLineRow>;
   readonly theme: HighlightScheme;
 }): Record<string, ReadonlyArray<ReviewHighlightedToken>> {
   if (input.lines.length === 0) {
@@ -93,7 +91,7 @@ export function highlightReviewSnippet(input: {
   const language = resolveHighlightLanguage({ path: input.filePath });
   const deletionLines = input.lines.filter((line) => line.change === "delete");
   const additionLikeLines = input.lines.filter((line) => line.change !== "delete");
-  const highlightSide = (lines: ReadonlyArray<SnippetLine>) =>
+  const highlightSide = (lines: ReadonlyArray<ReviewRenderableLineRow>) =>
     highlightCode(lines.map((line) => line.content).join("\n"), language, input.theme);
   const deletionTokens = highlightSide(deletionLines);
   const additionTokens = highlightSide(additionLikeLines);
@@ -106,16 +104,8 @@ export function highlightReviewSnippet(input: {
     tokenMap[line.id] = additionTokens[index] ?? [];
   });
 
-  return tokenMap;
-}
-
-export function highlightReviewSelectedLines(input: {
-  readonly filePath: string;
-  readonly lines: ReadonlyArray<ReviewRenderableLineRow>;
-  readonly theme: HighlightScheme;
-}): Record<string, ReadonlyArray<ReviewHighlightedToken>> {
   return applyWordAltDiffHighlightsToSelectedLines({
     lines: input.lines,
-    tokenMap: highlightReviewSnippet(input),
+    tokenMap,
   });
 }

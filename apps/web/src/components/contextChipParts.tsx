@@ -1,8 +1,7 @@
 import { referenceActions } from "./chat/referenceDrag";
 import type { EnvironmentId, ProjectId } from "@supaterm/contracts/baseSchemas";
 import type { PullRequestContextMetadata } from "@supaterm/contracts/composerContext";
-import { fileCommentFirstLine } from "@supaterm/client-runtime/user-message";
-import { isFileReviewSectionId } from "@supaterm/shared/reviewCommentFormat";
+import { commentedFileTarget } from "@supaterm/client-runtime/user-message";
 import {
   CircleDashedIcon,
   FilmIcon,
@@ -98,21 +97,16 @@ export function ContextChipPopover(props: {
 
 /** Inside a comment's popover: shows the file at the line the comment starts on. */
 export function OpenCommentedFile(props: {
-  comment: {
-    readonly sectionId: string;
-    readonly filePath: string;
-    readonly rangeLabel: string;
-    readonly startIndex: number;
-  };
+  comment: Parameters<typeof commentedFileTarget>[0];
   onOpen: (path: string, line: number) => void;
 }) {
   const gt = useGT();
-  const { comment } = props;
-  if (!isFileReviewSectionId(comment.sectionId)) return null;
+  const file = commentedFileTarget(props.comment);
+  if (!file) return null;
   return (
     <PopoverClose
       render={<Button variant="outline" size="sm" />}
-      onClick={() => props.onOpen(comment.filePath, fileCommentFirstLine(comment))}
+      onClick={() => props.onOpen(file.path, file.line)}
     >
       {gt`Open file`}
     </PopoverClose>

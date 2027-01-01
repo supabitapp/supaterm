@@ -7,8 +7,8 @@ import {
 import { useNavigation, type StaticScreenProps } from "@react-navigation/native";
 import { TextInputWrapper } from "expo-paste-input";
 import type { EnvironmentId, ThreadId } from "@supaterm/contracts/baseSchemas";
-import { useEffect, useMemo, useRef, useState } from "react";
-import { ScrollView, View } from "react-native";
+import { useEffect, useRef, useState } from "react";
+import { View } from "react-native";
 import Animated, { FadeOut } from "react-native-reanimated";
 import * as Dialog from "../../components/ui/Dialog";
 import { FilePreviewModal, type FilePreviewSource } from "../../components/ui/FilePreviewModal";
@@ -32,22 +32,12 @@ import {
   formatReviewSelectedRangeLabel,
   reviewCommentComposerDraft,
   reviewCommentRangeText,
-  getReviewUnifiedLineNumber,
   getSelectedReviewCommentLines,
   useReviewCommentTarget,
 } from "./reviewCommentSelection";
-import { useAppearanceCodeSurface } from "../settings/appearance/useAppearanceCodeSurface";
-import { useAppearancePreferences } from "../settings/appearance/AppearancePreferencesProvider";
 import { basename, parentDirectory } from "../files/filePath";
 import { ReviewSnippet } from "./ReviewSnippet";
-import { highlightReviewSelectedLines } from "./highlightReviewSelectedLines";
-import type { ReviewRenderableLineRow } from "./reviewModel";
 import { T, useGT, useMessages } from "gt-react-native";
-
-/** The half line shows that the rest scrolls. */
-const SNIPPET_MAX_LINES = 4.5;
-const NO_LINES: ReadonlyArray<ReviewRenderableLineRow> = [];
-const NO_HIGHLIGHTS: ReturnType<typeof highlightReviewSelectedLines> = {};
 
 type ReviewCommentComposerSheetProps = StaticScreenProps<{
   readonly environmentId: EnvironmentId;
@@ -58,9 +48,7 @@ export function ReviewCommentComposerSheet(props: ReviewCommentComposerSheetProp
   const gt = useGT();
   const m = useMessages();
   const navigation = useNavigation();
-  const { themeAppearance: selectedTheme } = useAppearancePreferences();
   const target = useReviewCommentTarget();
-  const { codeSurface } = useAppearanceCodeSurface();
   const { environmentId, threadId } = props.route.params;
   const [commentText, setCommentText] = useState("");
   const [pickingImages, setPickingImages] = useState(false);
@@ -95,18 +83,6 @@ export function ReviewCommentComposerSheet(props: ReviewCommentComposerSheetProp
   }
   const [previewFile, setPreviewFile] = useState<FilePreviewSource | null>(null);
 
-  const { selectedLines, highlightedLinesById } = useMemo(() => {
-    if (!target) return { selectedLines: NO_LINES, highlightedLinesById: NO_HIGHLIGHTS };
-    const lines = getSelectedReviewCommentLines(target);
-    return {
-      selectedLines: lines,
-      highlightedLinesById: highlightReviewSelectedLines({
-        filePath: target.filePath,
-        lines,
-        theme: selectedTheme,
-      }),
-    };
-  }, [selectedTheme, target]);
   const canQuote = !pickingImages && target !== null && !!environmentId && !!threadId;
   const hasComment = commentText.trim().length > 0;
   const selectionLabel = target
@@ -230,22 +206,11 @@ export function ReviewCommentComposerSheet(props: ReviewCommentComposerSheetProp
           </View>
         ) : (
           <View className="min-h-0 flex-1 gap-4">
-            <ScrollView
-              bounces={false}
-              keyboardShouldPersistTaps="always"
-              className="shrink grow-0 rounded-xl border-continuous bg-subtle"
-              style={{ maxHeight: codeSurface.rowHeight * SNIPPET_MAX_LINES + 8 }}
-            >
-              <ReviewSnippet
-                lines={selectedLines.map((line) => ({
-                  id: line.id,
-                  lineNumber: getReviewUnifiedLineNumber(line),
-                  change: line.change,
-                  content: line.content,
-                  tokens: highlightedLinesById[line.id] ?? null,
-                }))}
-              />
-            </ScrollView>
+            <ReviewSnippet
+              filePath={target.filePath}
+              rows={getSelectedReviewCommentLines(target)}
+              maxLines={4.5}
+            />
 
             <View className="min-h-20 flex-1 px-1">
               <TextInputWrapper onPaste={handleNativePaste} style={{ flex: 1, minHeight: 0 }}>

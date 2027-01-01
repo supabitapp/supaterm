@@ -423,14 +423,17 @@ function ComposerReviewCommentDetails({ comment }: { comment: ReviewCommentConte
       : "review.diff";
   return (
     <div className="space-y-2 overflow-hidden rounded-lg border border-border/70 bg-background/70 p-3">
-      <div className="space-y-1">
-        <div className="flex text-xs font-medium text-foreground">
-          <MiddleTruncate dir="ltr" value={comment.filePath} />
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0 flex-1 space-y-1">
+          <div className="flex text-xs font-medium text-foreground">
+            <MiddleTruncate dir="ltr" value={comment.filePath} />
+          </div>
+          <div className="text-secondary-label text-2xs">
+            {reviewCommentSectionText(sectionTitle, messages)} ·{" "}
+            {reviewCommentRangeText(comment.rangeLabel, messages)}
+          </div>
         </div>
-        <div className="text-secondary-label text-2xs">
-          {reviewCommentSectionText(sectionTitle, messages)} ·{" "}
-          {reviewCommentRangeText(comment.rangeLabel, messages)}
-        </div>
+        <OpenCommentedFile comment={comment} onOpen={openMention} />
       </div>
       {comment.text.trim() ? (
         <ChatMarkdown
@@ -447,7 +450,6 @@ function ComposerReviewCommentDetails({ comment }: { comment: ReviewCommentConte
           <ReadOnlySourcePreview name={previewName} text={comment.diff} />
         </div>
       ) : null}
-      <OpenCommentedFile comment={comment} onOpen={openMention} />
     </div>
   );
 }
