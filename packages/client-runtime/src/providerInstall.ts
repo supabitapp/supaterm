@@ -2,7 +2,7 @@ import type { ProviderInstallState } from "@supaterm/contracts/providerSetup";
 import type { ServerProvider } from "@supaterm/contracts/server";
 import { type M, mSource, msg, type Msg } from "gt-i18n";
 
-import { providerClients } from "./providerClients.ts";
+import { providerLabel } from "./providerClients.ts";
 import { readCodexSetupMode } from "./providerInstanceSettings.ts";
 import { readProviderConfigString } from "./providerSettingsForm.ts";
 import { isProviderCheckPending } from "./state/providerInstanceDisplay.ts";
@@ -103,7 +103,7 @@ export function providerInstallStep(
   resolve: M = mSource,
 ): ProviderInstallStep | null {
   if (!providerNeedsInstall(provider)) return null;
-  const name = providerClients.get(provider.driver)?.label ?? String(provider.driver);
+  const name = providerLabel(provider.driver);
   const progress = providerInstallProgress(installation, name, format);
   if (installation !== null && progress !== null) {
     return {
@@ -310,7 +310,7 @@ export function providerProgram(
   resolve: M = mSource,
 ): ProviderProgram | null {
   if (!hasManagedProgram(provider, config)) return null;
-  const name = providerClients.get(provider.driver)?.label ?? String(provider.driver);
+  const name = providerLabel(provider.driver);
   const signInInstalls = providerNeedsInstall(provider);
   if (provider.driver === "codex") {
     if (!provider.installed) return null;

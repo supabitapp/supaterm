@@ -1572,11 +1572,6 @@ export const ORCHESTRATOR_REPLAY_FIXTURES: ReadonlyArray<OrchestratorReplayFixtu
     ],
   },
   {
-    name: "plan_questions",
-    buildInput: planQuestionsInput,
-    providers: [],
-  },
-  {
     name: "message_steering",
     buildInput: messageSteeringInput,
     providers: [

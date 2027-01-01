@@ -25,6 +25,7 @@ export const CONTEXT_CHIP_ICON_SOURCES = {
   "provider-cursor": require("../../assets/context-chip-icons/provider-cursor.png"),
   "provider-fx": require("../../assets/context-chip-icons/provider-fx.png"),
   "provider-githubCopilot": require("../../assets/context-chip-icons/provider-githubCopilot.png"),
+  "provider-grok": require("../../assets/context-chip-icons/provider-grok.png"),
   "provider-kiro": require("../../assets/context-chip-icons/provider-kiro.png"),
   "provider-muse": require("../../assets/context-chip-icons/provider-muse.png"),
   "provider-opencode": require("../../assets/context-chip-icons/provider-opencode.png"),

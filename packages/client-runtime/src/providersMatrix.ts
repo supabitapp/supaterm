@@ -361,6 +361,7 @@ export function buildProviderRows(
         instance,
         projectIds,
         true,
+        provider,
       );
       const key = providerKey(instance);
       const cells = byProvider.get(key) ?? [];

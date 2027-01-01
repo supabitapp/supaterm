@@ -8,7 +8,7 @@ import {
   type ProviderInstanceConfig,
 } from "@supaterm/contracts/providerInstance";
 import {
-  providerInstanceConfigEnabledFlag,
+  legacyGrokInstanceEnabled,
   resolveProviderInstanceEnabled,
   type ServerSettings as ServerSettingsValue,
 } from "@supaterm/contracts/settings";
@@ -224,22 +224,11 @@ const CachedSource = Schema.Struct({
 });
 
 // The retired Grok driver always resolves as disabled, so its usage follows the saved flags instead.
-function grokInstanceEnabled(
-  instance: Pick<ProviderInstanceConfig, "enabled" | "config">,
-): boolean {
-  const configEnabled = providerInstanceConfigEnabledFlag(instance.config);
-  return (
-    instance.enabled !== false &&
-    configEnabled !== false &&
-    (instance.enabled === true || configEnabled === true)
-  );
-}
-
 function usageInstanceEnabled(
   instance: Pick<ProviderInstanceConfig, "driver" | "enabled" | "config">,
 ): boolean {
   return instance.driver === "grok"
-    ? grokInstanceEnabled(instance)
+    ? legacyGrokInstanceEnabled(instance)
     : resolveProviderInstanceEnabled(instance);
 }
 

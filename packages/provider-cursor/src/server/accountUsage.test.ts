@@ -347,7 +347,7 @@ describe("readCursorAccountUsage", () => {
       );
       yield* TestClock.adjust("10 seconds");
       const result = yield* Fiber.join(read);
-      assert.strictEqual(result.error, "Cursor account usage could not be read.");
+      assert.strictEqual(result.error, "Grok Build account usage could not be read.");
     }).pipe(Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))),
   );
 

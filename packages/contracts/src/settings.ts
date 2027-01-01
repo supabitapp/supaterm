@@ -1966,6 +1966,25 @@ export const resolveProjectProviderInstanceEnabled = (
     : isUnconfiguredDefaultInstanceEnabled(instanceId);
 };
 
+/** The saved switch of a retired Grok CLI instance, which was off until someone turned it on. */
+export const legacyGrokInstanceEnabled = (
+  instance: Pick<ProviderInstanceConfig, "enabled" | "config"> | undefined,
+): boolean => {
+  const configEnabled = providerInstanceConfigEnabledFlag(instance?.config);
+  return (
+    instance?.enabled !== false &&
+    configEnabled !== false &&
+    (instance?.enabled === true || configEnabled === true)
+  );
+};
+
+/** An older server still ships the Grok CLI driver; a newer one reports it as unavailable. */
+export const serverRunsLegacyGrok = (
+  driver: string,
+  provider: Pick<ReportedProvider, "availability"> | undefined,
+): boolean =>
+  driver === "grok" && provider !== undefined && provider.availability !== "unavailable";
+
 /**
  * A provider snapshot the connected server is actually running.
  * `availability` is absent on snapshots from before that field existed.
@@ -1984,10 +2003,9 @@ export interface ReportedProvider {
  * signed in and ready. That snapshot outranks the retirement.
  */
 const reportedLegacyGrokStillRuns = (provider: ReportedProvider): boolean =>
-  provider.driver === "grok" &&
+  serverRunsLegacyGrok(provider.driver, provider) &&
   provider.enabled &&
   provider.installed &&
-  provider.availability !== "unavailable" &&
   // Older Grok drivers report "unknown" when the CLI authenticates through its own config.
   provider.auth.status !== "unauthenticated";
 
@@ -2006,11 +2024,11 @@ export const resolveReportedProviderEnabled = (
       : settings.projectSettingsOverrides[projectId]?.providerInstances?.[provider.instanceId]
           ?.enabled;
   if (override !== undefined) return override;
-  const instance = Object.hasOwn(settings.providerInstances, provider.instanceId)
-    ? settings.providerInstances[provider.instanceId]
-    : undefined;
-  return (
-    instance?.enabled !== false && providerInstanceConfigEnabledFlag(instance?.config) !== false
+  // The snapshot can be on for one project only, so the device's own switch decides elsewhere.
+  return legacyGrokInstanceEnabled(
+    Object.hasOwn(settings.providerInstances, provider.instanceId)
+      ? settings.providerInstances[provider.instanceId]
+      : undefined,
   );
 };
 

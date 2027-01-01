@@ -80,6 +80,7 @@ import * as Latch from "effect/Latch";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as Queue from "effect/Queue";
+import * as Redacted from "effect/Redacted";
 import * as Ref from "effect/Ref";
 import * as Schema from "effect/Schema";
 import * as Scope from "effect/Scope";
@@ -344,6 +345,7 @@ interface OpenAcpOptions {
   readonly ensureThread?: boolean;
   readonly initialTurnAllowsPromptSuggestions?: boolean;
   readonly promptSuggestions?: Effect.Effect<boolean>;
+  readonly environment?: ProviderAdapter.ProviderAdapterRuntimePolicy["environment"];
   readonly runtime?:
     | FakeAcpRuntimeOptions
     | ((index: number, input: FakeAcpRuntimeAttachment) => FakeAcpRuntimeOptions);
@@ -416,9 +418,16 @@ const openAcpHarness = Effect.fn("openAcpHarness")(function* (options: OpenAcpOp
     providerSessionId: ProviderSessionId.make(`provider-session-${threadId}`),
     modelSelection,
     runtimeMode: runtimePolicy.runtimeMode,
-    ...(options.maxRuntimeMode === undefined
+    ...(options.maxRuntimeMode === undefined && options.environment === undefined
       ? {}
-      : { runtimePolicy: { maxRuntimeMode: options.maxRuntimeMode } }),
+      : {
+          runtimePolicy: {
+            ...(options.maxRuntimeMode === undefined
+              ? {}
+              : { maxRuntimeMode: options.maxRuntimeMode }),
+            ...(options.environment === undefined ? {} : { environment: options.environment }),
+          },
+        }),
     ...(options.cwd === undefined ? {} : { cwd: options.cwd }),
     initialTurnAllowsPromptSuggestions: options.initialTurnAllowsPromptSuggestions === true,
     ...(options.promptSuggestions === undefined
@@ -2219,6 +2228,53 @@ describe("AcpAdapter", () => {
       );
       assert.equal(parentTools.length, 2);
       assert.equal(parentTools[0]?.title, "Parent tool finished");
+    }).pipe(Effect.provide(layerTest)),
+  );
+
+  it.effect("passes the workspace's variables to the agent process", () =>
+    Effect.gen(function* () {
+      const acp = yield* openAcpHarness({
+        environment: { GH_TOKEN: Redacted.make("workspace-login") },
+      });
+      assert.equal(acp.runtimeInputs[0]?.processEnvironment?.GH_TOKEN, "workspace-login");
+    }).pipe(Effect.provide(layerTest)),
+  );
+
+  it.effect("a completed turn ends its open tools but not a running subagent's", () =>
+    Effect.gen(function* () {
+      const acp = yield* openAcpHarness({
+        flavor: {
+          extractSubagentUpdate: (tool) =>
+            tool.toolCallId === "subagent-tool"
+              ? {
+                  nativeTaskId: tool.toolCallId,
+                  childSessionId: null,
+                  prompt: "Review the adapter",
+                  title: null,
+                  model: null,
+                  status: "running",
+                  result: null,
+                  suppressNormalTool: false,
+                }
+              : undefined,
+        },
+        runtime: {
+          onPrompt: (_p, _o, ctrl) =>
+            emit(
+              ctrl,
+              u.tc("subagent-tool", "Subagent", "other", "in_progress"),
+              u.tc("open-tool", "Open tool", "other", "in_progress"),
+            ).pipe(Effect.as(END_TURN)),
+        },
+      });
+      const { turn, terminal } = yield* acp.thread.turn("Delegate the review");
+      assert.equal(terminal.status, "completed");
+      const status = (title: string) =>
+        acp.harness
+          .turnItems(turn)
+          .findLast((item) => item.type === "dynamic_tool" && item.title === title)?.status;
+      assert.equal(status("Open tool"), "completed");
+      assert.equal(status("Subagent"), "running");
     }).pipe(Effect.provide(layerTest)),
   );
 

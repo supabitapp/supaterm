@@ -471,6 +471,38 @@ describe("serverSettings helpers", () => {
     expect(settings.sourceControlWriterModelSelection).toBe(sourceControlWriterModelSelection);
   });
 
+  it("keeps a writer on the legacy Grok only while the server still runs it", () => {
+    const instanceId = ProviderInstanceId.make("grok");
+    const driver = ProviderDriverKind.make("grok");
+    const writer = createModelSelection(instanceId, "grok-build");
+    const settings = {
+      ...DEFAULT_SERVER_SETTINGS,
+      providerInstances: { [instanceId]: { driver, enabled: true, config: {} } },
+      sourceControlWriterModelSelection: writer,
+      speechPostProcessingModelSelection: writer,
+    };
+    const live: ServerProvider = {
+      instanceId,
+      driver,
+      enabled: true,
+      installed: true,
+      version: null,
+      status: "ready",
+      auth: { status: "authenticated" },
+      checkedAt: "2026-12-30T00:00:00.000Z",
+      models: [],
+      slashCommands: [],
+      skills: [],
+    };
+    const retired: ServerProvider = { ...live, enabled: false, availability: "unavailable" };
+
+    expect(resolveSourceControlWriterModelSelection(settings, [live], null)).toBe(writer);
+    expect(resolveSpeechPostProcessingModelSelection(settings, [live])).toBe(writer);
+    expect(resolveSourceControlWriterModelSelection(settings, [retired], null)).toBe(
+      settings.textGenerationModelSelection,
+    );
+  });
+
   it("falls back from a writer provider a project turned off, keeping it for other projects", () => {
     const instanceId = ProviderInstanceId.make("codex_writer");
     const projectId = ProjectId.make("project-a");

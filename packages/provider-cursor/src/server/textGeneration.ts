@@ -333,6 +333,6 @@ export const makeCursorTextGeneration = Effect.fn("makeCursorTextGeneration")(fu
 
   return TextGenerationOperations.fromRunner(
     "CursorTextGeneration",
-    TextGenerationOperations.withoutInvestigation("Cursor", runCursorJson),
+    TextGenerationOperations.withoutInvestigation("Grok Build", runCursorJson),
   );
 });

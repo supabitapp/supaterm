@@ -24,7 +24,7 @@ Usage combines Codex, Claude Code, Grok Build, OpenCode, Antigravity, GitHub Cop
 - **Retention**: Servers keep scanned usage history for 92 days by default, which preserves Claude history after Claude Code deletes its own transcripts at 30 days. Set `usageHistoryRetentionDays` in `<Supaterm home>/userdata/settings.json` to a number of days such as `365`, or to `"unlimited"`. Older dates can be empty if the server no longer has the history. Lowering the value prunes history for good.
 - **Custom data directories**: Usage follows each account's home setting or its `CODEX_HOME`, `CLAUDE_CONFIG_DIR`, or `GROK_HOME`, plus `PI_CODING_AGENT_DIR` / `PI_CODING_AGENT_SESSION_DIR`, `OPENCODE_DATA_DIR`, `COPILOT_HOME`, `ANTIGRAVITY_DATA_DIR`, and `XDG_DATA_HOME` (Muse Code). Use absolute or `~/` paths. Accounts sharing a history directory count once.
 - **Grok Build**: Reads usage from your account, the one you signed in with or set as `CURSOR_API_KEY`, so the same account counts once across environments.
-- **Legacy Grok Build ACP**: History from the retired Grok CLI integration stays visible while its provider is still in your settings.
+- **Legacy Grok Build ACP**: History from the retired Grok CLI integration stays visible if you had turned that provider on, for as long as it stays in your settings.
 - **Host identity**: The server saves its usage identity in `<Supaterm home>/usage-host-id`, so a recreated container keeps it when Supaterm home is persisted. Set `SUPATERM_HOST_ID` to choose it explicitly.
 - **Exclusions**: Text generation (thread titles, branch names, commit messages, pull request text, and review guides) is not counted for Codex or Claude Code 2.0.63 and newer, because those runs save no session history.
 

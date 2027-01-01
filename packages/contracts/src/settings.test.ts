@@ -506,6 +506,18 @@ describe("resolveReportedProviderEnabled", () => {
       ),
     ).toBe(false);
   });
+
+  it("keeps a legacy Grok turned on for one project out of the others", () => {
+    const projectOnly: ServerSettings = {
+      ...settings,
+      providerInstances: {},
+      projectSettingsOverrides: {
+        [projectId]: { providerInstances: { [instanceId]: { enabled: true } } },
+      },
+    };
+    expect(resolveReportedProviderEnabled(projectOnly, projectId, live)).toBe(true);
+    expect(resolveReportedProviderEnabled(projectOnly, null, live)).toBe(false);
+  });
 });
 
 describe("resolveProjectProviderInstanceEnabled", () => {

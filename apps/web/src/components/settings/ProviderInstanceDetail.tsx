@@ -13,6 +13,7 @@ import {
 } from "@supaterm/client-runtime/provider-environment-variables";
 import {
   canManageProviderAccount,
+  isProviderInstanceOn,
   managedProviderEnableDenial,
   withGenericProviderEnvironment,
   withProviderAccentColor,
@@ -34,7 +35,6 @@ import {
   type ProviderInstanceId,
 } from "@supaterm/contracts/providerInstance";
 import type { ServerProvider } from "@supaterm/contracts/server";
-import { resolveProviderInstanceEnabled } from "@supaterm/contracts/settings";
 import type { ProviderClientDefinition } from "@supaterm/provider-core/client";
 import type { CustomModelDefinition } from "@supaterm/shared/model";
 import { T, useGT, useMessages, Var } from "gt-react";
@@ -426,6 +426,7 @@ export function ProviderInstanceDetail({
             <ProviderEnableControl
               environmentId={environmentId}
               instance={instance}
+              provider={provider}
               projectOverride={projectOverride}
               readOnly={readOnly}
               onUpdate={onUpdate}
@@ -444,7 +445,7 @@ export function ProviderInstanceDetail({
           ) : null}
           {codexCliSwitch.notice}
 
-          {projectOverride && accountRows && !resolveProviderInstanceEnabled(instance) ? (
+          {projectOverride && accountRows && !isProviderInstanceOn(instance, provider) ? (
             <Alert variant="info" role="note">
               <InfoIcon />
               <AlertDescription>

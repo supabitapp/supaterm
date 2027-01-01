@@ -179,7 +179,14 @@ export const layer: Layer.Layer<
     }) {
       // A leftover folder set aside for a new checkout, kept until the session opens: the
       // provider can still change (reconcile) until then, and any failure puts the folder back.
-      let setAside: { readonly worktreePath: string; readonly aside: string } | undefined;
+      let setAside:
+        | {
+            readonly cwd: string;
+            readonly worktreePath: string;
+            readonly branch: string;
+            readonly aside: string;
+          }
+        | undefined;
       const restoredHeads: Array<Parameters<typeof gitWorkflow.forgetWorktreeHead>[0]> = [];
       yield* Effect.addFinalizer(() => {
         if (setAside === undefined)
@@ -188,8 +195,15 @@ export const layer: Layer.Layer<
             (head) => gitWorkflow.forgetWorktreeHead(head).pipe(Effect.ignore({ log: true })),
             { discard: true },
           );
-        const { worktreePath, aside } = setAside;
+        const { cwd, worktreePath, branch, aside } = setAside;
         return fileSystem.remove(worktreePath, { recursive: true, force: true }).pipe(
+          // Git forgets a checkout only while its folder is gone, and would otherwise keep the
+          // branch checked out there.
+          Effect.andThen(
+            gitWorkflow
+              .pruneWorktrees({ cwd, path: worktreePath, branch })
+              .pipe(Effect.ignore({ log: true })),
+          ),
           Effect.andThen(fileSystem.rename(path.join(aside, "folder"), worktreePath)),
           Effect.andThen(fileSystem.remove(aside, { recursive: true, force: true })),
           Effect.catchCause((cause) =>
@@ -376,7 +390,7 @@ export const layer: Layer.Layer<
                     prefix: ".supaterm-replaced-",
                   });
                   yield* fileSystem.rename(worktreePath, path.join(aside, "folder"));
-                  setAside = { worktreePath, aside };
+                  setAside = { cwd: project.value.workspaceRoot, worktreePath, branch, aside };
                 }),
               );
               yield* recreate;
@@ -529,6 +543,7 @@ export const layer: Layer.Layer<
               cause,
             }),
           ),
+          Effect.uninterruptible,
         );
       }
 

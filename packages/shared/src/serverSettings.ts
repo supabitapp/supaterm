@@ -21,6 +21,7 @@ import {
 import {
   codexMcpToolApprovalKey,
   resolveProjectProviderInstanceEnabled,
+  resolveReportedProviderEnabled,
   ProjectSettingsOverrides,
   ServerSettings,
   ServerSettingsPatch,
@@ -52,6 +53,19 @@ export function isModelSelectionProviderEnabled(
   selection: ModelSelection,
 ): boolean {
   return resolveProjectProviderInstanceEnabled(settings, null, selection.instanceId);
+}
+
+/** What the server reports outranks this version's settings rules, when it reports the provider. */
+function isInstanceEnabled(
+  settings: ServerSettings,
+  providers: ReadonlyArray<ServerProvider> | undefined,
+  projectId: ProjectId | null,
+  instanceId: ProviderInstanceId,
+): boolean {
+  const provider = providers?.find((candidate) => candidate.instanceId === instanceId);
+  return provider
+    ? resolveReportedProviderEnabled(settings, projectId, provider)
+    : resolveProjectProviderInstanceEnabled(settings, projectId, instanceId);
 }
 
 const TEXT_GENERATION_FALLBACK_DRIVERS = [
@@ -131,7 +145,7 @@ export function resolveSourceControlWriterModelSelection(
 ): ModelSelection {
   const selection = settings.sourceControlWriterModelSelection;
   return selection &&
-    resolveProjectProviderInstanceEnabled(settings, projectId, selection.instanceId) &&
+    isInstanceEnabled(settings, providers, projectId, selection.instanceId) &&
     isTextGenerationTargetUsable(providers, selection.instanceId)
     ? selection
     : settings.textGenerationModelSelection;
@@ -148,10 +162,7 @@ export function resolveReviewGuideModelSelection(
     settings.textGenerationModelSelection,
   ];
   for (const selection of preferences) {
-    if (
-      !selection ||
-      !resolveProjectProviderInstanceEnabled(settings, projectId, selection.instanceId)
-    )
+    if (!selection || !isInstanceEnabled(settings, providers, projectId, selection.instanceId))
       continue;
     const provider = providers?.find((candidate) => candidate.instanceId === selection.instanceId);
     if (
@@ -162,7 +173,7 @@ export function resolveReviewGuideModelSelection(
   }
   const fallback = providers?.find(
     (provider) =>
-      resolveProjectProviderInstanceEnabled(settings, projectId, provider.instanceId) &&
+      resolveReportedProviderEnabled(settings, projectId, provider) &&
       isProviderAvailable(provider) &&
       isProviderReviewGuideCapable(provider) &&
       provider.models.length > 0,
@@ -181,7 +192,7 @@ export function resolveSpeechPostProcessingModelSelection(
 ): ModelSelection {
   const selection = settings.speechPostProcessingModelSelection;
   return selection &&
-    isModelSelectionProviderEnabled(settings, selection) &&
+    isInstanceEnabled(settings, providers, null, selection.instanceId) &&
     isTextGenerationTargetUsable(providers, selection.instanceId)
     ? selection
     : settings.textGenerationModelSelection;

@@ -2,7 +2,7 @@ import type { ProviderAuthState } from "@supaterm/contracts/providerSetup";
 import type { ServerProvider } from "@supaterm/contracts/server";
 import { type M, mSource, type Msg, msg } from "gt-i18n";
 
-import { getProviderClient } from "./providerClients.ts";
+import { providerLabel } from "./providerClients.ts";
 import {
   isProviderCheckPending,
   isProviderSnapshotHealthy,
@@ -26,7 +26,7 @@ export function providerNames(provider: Pick<ServerProvider, "driver" | "display
   readonly name: string;
   readonly program: string;
 } {
-  const label = getProviderClient(provider.driver)?.label ?? String(provider.driver);
+  const label = providerLabel(provider.driver);
   const name = provider.displayName ?? label;
   return { name, program: provider.driver === "acpRegistry" ? name : label };
 }

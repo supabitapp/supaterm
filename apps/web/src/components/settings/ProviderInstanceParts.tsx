@@ -1,5 +1,6 @@
 import { type MessageResolver } from "../../i18n/messages";
 import {
+  isProviderInstanceOn,
   isProviderSwitchFixed,
   managedProviderEnableDenial,
   providerInstanceName,
@@ -18,7 +19,6 @@ import {
 import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
 import type { ProviderInstanceConfig } from "@supaterm/contracts/providerInstance";
 import type { ServerProvider } from "@supaterm/contracts/server";
-import { resolveProviderInstanceEnabled } from "@supaterm/contracts/settings";
 import { T, useGT } from "gt-react";
 import { CheckIcon, DownloadIcon, LayersIcon } from "@supaterm/icons";
 
@@ -62,7 +62,7 @@ export function providerInstanceView(
   },
   resolve: MessageResolver,
 ) {
-  const switchedOn = projectOverride?.effectiveEnabled ?? resolveProviderInstanceEnabled(instance);
+  const switchedOn = projectOverride?.effectiveEnabled ?? isProviderInstanceOn(instance, provider);
   // On in some of a project's checkouts still runs there, so its status shows.
   const enabled = switchedOn || projectOverride?.mixed === true;
   return {
@@ -225,12 +225,14 @@ function ProjectOverrideInheritance({
 export function ProviderEnableControl({
   environmentId,
   instance,
+  provider,
   projectOverride,
   readOnly,
   onUpdate,
 }: {
   readonly environmentId: EnvironmentId;
   readonly instance: ProviderInstanceConfig;
+  readonly provider: ServerProvider | undefined;
   readonly projectOverride: ProjectOverrideControl | undefined;
   readonly readOnly: boolean;
   readonly onUpdate: (next: ProviderInstanceConfig) => Promise<boolean>;
@@ -238,7 +240,7 @@ export function ProviderEnableControl({
   const gt = useGT();
   const denial = managedProviderEnableDenial(useManagedPolicy(environmentId), instance.driver);
   const name = providerInstanceName(instance);
-  const deviceEnabled = resolveProviderInstanceEnabled(instance);
+  const deviceEnabled = isProviderInstanceOn(instance, provider);
   const switchedOn = projectOverride?.effectiveEnabled ?? deviceEnabled;
   const mixed = projectOverride?.mixed === true;
   return (
@@ -265,7 +267,7 @@ export function ProviderEnableControl({
           checked={switchedOn}
           mixed={mixed}
           disabled={
-            isProviderSwitchFixed(instance.driver) ||
+            isProviderSwitchFixed(instance.driver, provider) ||
             (projectOverride ? projectOverride.disabled : readOnly)
           }
           onCheckedChange={(checked) => {

@@ -29,7 +29,7 @@ import {
 } from "./environmentForm.ts";
 import { type EnvironmentWriteOutcome, writeToEnvironments } from "./environmentMatrix.ts";
 import type { ArgumentRow } from "./argumentRows.ts";
-import { providerClients } from "./providerClients.ts";
+import { providerClients, providerLabel } from "./providerClients.ts";
 import {
   applyProviderDraft,
   EMPTY_PROVIDER_DRAFT,
@@ -523,8 +523,7 @@ export function addProviderTo(
   });
 }
 
-const providerName = (driver: ProviderDriverKind) =>
-  providerClients.get(driver)?.label ?? String(driver);
+const providerName = (driver: ProviderDriverKind) => providerLabel(driver);
 
 /** Where the provider is known to be missing, and where nothing has looked yet. */
 function missingProviderPrograms(

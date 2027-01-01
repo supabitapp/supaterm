@@ -1,5 +1,5 @@
 import { ledgerSourceLabel } from "@supaterm/shared/usageLimitsCopy";
-import { providerClients } from "@supaterm/client-runtime/provider-clients";
+import { providerLabel } from "@supaterm/client-runtime/provider-clients";
 import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
 import type { UsageLimitsReport } from "@supaterm/contracts/providerUsageLimits";
 import { Pressable, ScrollView, View, Text } from "react-native";
@@ -43,7 +43,7 @@ export function ComposerUsageLimits({
           </View>
         ))}
         {report.accounts.map((account, index) => {
-          const driverLabel = providerClients.get(account.driver)?.label ?? account.driver;
+          const driverLabel = providerLabel(account.driver);
           return (
             <AccountLimits
               key={account.id}

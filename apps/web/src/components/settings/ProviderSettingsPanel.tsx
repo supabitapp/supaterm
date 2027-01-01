@@ -40,7 +40,6 @@ import {
   type ProviderInstanceId,
 } from "@supaterm/contracts/providerInstance";
 import { type ServerProvider, resolveEnvironmentMachineKind } from "@supaterm/contracts/server";
-import { resolveProviderInstanceEnabled } from "@supaterm/contracts/settings";
 import { useEnvironmentScope, readEnvironmentScope } from "../../state/session";
 import { RegistryContext, useAtomValue } from "@effect/atom-react";
 import { errorDisplayMessage, thrownErrorMessage } from "@supaterm/client-runtime/errors";
@@ -50,6 +49,7 @@ import {
   canWriteProviderOverride,
   classifyProviderEnvironmentAccess,
   deriveProviderInstanceRows,
+  isProviderInstanceOn,
   planProviderInstanceUpdate,
   type ProviderEnvironmentAccess,
   providerEnvironmentUnavailableText,
@@ -718,6 +718,7 @@ export function EnvironmentProviderSettings({
       row,
       projectIds.length > 0 ? projectIds : null,
       supportsProjectProviderOverrides,
+      serverProviders.find((candidate) => candidate.instanceId === row.instanceId),
     );
 
   const renderRow = (row: ProviderInstanceRowModel) => {
@@ -1167,7 +1168,7 @@ function ProviderInstanceEntry({
           }
         };
 
-  const enabled = resolveProviderInstanceEnabled(instance);
+  const enabled = isProviderInstanceOn(instance, liveProvider);
   const codexSetupMode = driver === "codex" ? readCodexSetupMode(instance.config) : null;
   const codexCliSwitch = useCodexCliSwitch({
     environmentId,

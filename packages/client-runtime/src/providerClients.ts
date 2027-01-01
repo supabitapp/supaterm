@@ -1,3 +1,4 @@
+import { PROVIDER_DISPLAY_NAMES } from "@supaterm/contracts/model";
 import { isProviderDriverKind, ProviderDriverKind } from "@supaterm/contracts/providerInstance";
 import { AntigravitySettings, ClaudeSettings, CodexSettings } from "@supaterm/contracts/settings";
 import type { CloudSpeechProvider } from "@supaterm/contracts/speech";
@@ -108,6 +109,10 @@ export function getProviderClient(driver: string | null | undefined) {
   return isProviderDriverKind(driver) ? providerClients.get(driver) : undefined;
 }
 
+/** The retired Grok driver has no client, but its settings and threads still name it. */
+export const providerLabel = (driver: ProviderDriverKind): string =>
+  providerClients.get(driver)?.label ?? PROVIDER_DISPLAY_NAMES[driver] ?? String(driver);
+
 /** The retired Grok driver has no client, but its threads and usage still show its mark. */
 export function getProviderIcon(driver: string | null | undefined): ProviderIcon | undefined {
   return driver === "grok" ? xaiIcon : getProviderClient(driver)?.icon;
@@ -124,5 +129,5 @@ export function resolveModelShortName(
 
 /** Names the agent whose limits these are. The Claude client itself is labeled "Claude". */
 export function limitProviderLabel(driver: ProviderDriverKind): string {
-  return driver === "claudeAgent" ? "Claude Code" : (providerClients.get(driver)?.label ?? driver);
+  return driver === "claudeAgent" ? "Claude Code" : providerLabel(driver);
 }

@@ -3,7 +3,7 @@ import { saveMobilePreferences, usageLimitsShowUsedAtom } from "../../state/pref
 import { useAtomValue } from "@effect/atom-react";
 import type { StaticScreenProps } from "@react-navigation/native";
 import { EnvironmentId } from "@supaterm/contracts/baseSchemas";
-import { limitProviderLabel, providerClients } from "@supaterm/client-runtime/provider-clients";
+import { limitProviderLabel, providerLabel } from "@supaterm/client-runtime/provider-clients";
 import { normalizeProviderAccentColor } from "@supaterm/client-runtime/state/provider-instance-display";
 import {
   collectHttpQuotaSources,
@@ -507,9 +507,7 @@ export function UsageLimitAccountScreen({ route }: AccountScreenProps) {
                   <ProviderIcon provider={account.driver} size={22} />
                 </View>
                 <Text className="flex-1 text-lg font-supaterm-bold text-foreground">
-                  {ledger.names.get(accountKey) ??
-                    providerClients.get(account.driver)?.label ??
-                    account.driver}
+                  {ledger.names.get(accountKey) ?? providerLabel(account.driver)}
                 </Text>
               </View>
               {account.email ? (

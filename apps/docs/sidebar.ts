@@ -52,6 +52,7 @@ export const SIDEBAR = [
     items: [
       "providers-codex",
       "providers-claude",
+      "cursor",
       "providers-grok",
       "providers-antigravity",
       "providers-opencode",

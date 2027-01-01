@@ -6,6 +6,7 @@ export const PROVIDER_CHIP_ICONS = {
   cursor: "provider-cursor",
   fx: "provider-fx",
   githubCopilot: "provider-githubCopilot",
+  grok: "provider-grok",
   kiro: "provider-kiro",
   muse: "provider-muse",
   opencode: "provider-opencode",
