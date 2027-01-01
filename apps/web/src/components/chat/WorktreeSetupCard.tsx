@@ -349,7 +349,7 @@ function StageDetails({
     // A formatting context keeps child margins inside the measured panel height.
     <div className="flow-root">
       <WorkLogDetails kind="panel">
-        <div className="space-y-1.5">
+        <div className={cn("space-y-1.5 text-xs", command !== null && "pt-1")}>
           {facts.length > 0 ? (
             <div className={cn("text-foreground/85", workLogMonoClassName)}>
               {facts.map(({ kind, value }) => (
