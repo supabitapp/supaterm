@@ -138,7 +138,7 @@ function setup() {
   publishThread();
   state.workflow = null;
   state.commands = [];
-  state.commandResult = undefined;
+  state.commandResult = AsyncResult.success(undefined);
   state.command.mockReset().mockImplementation(async () => state.commandResult);
 }
 

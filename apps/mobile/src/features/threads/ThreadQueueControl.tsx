@@ -217,10 +217,6 @@ export function ThreadQueueSheet({ route }: StaticScreenProps<QueueTarget>) {
     setBusyRunId(null);
     if (result?._tag === "Failure" && !isAtomCommandInterrupted(result)) {
       const error = squashAtomCommandFailure(result);
-      if (isQueuedMessageAlreadyNext(error)) {
-        setAlreadyNextRunId(runId);
-        return;
-      }
       const restart = queuedSkillRestart(error, workflow?.activeRun, m);
       if (restart) {
         Dialog.confirm({
@@ -251,6 +247,10 @@ export function ThreadQueueSheet({ route }: StaticScreenProps<QueueTarget>) {
             }
           },
         });
+        return;
+      }
+      if (isQueuedMessageAlreadyNext(error)) {
+        setAlreadyNextRunId(runId);
         return;
       }
       Dialog.alert(
