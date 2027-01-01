@@ -43,6 +43,27 @@ const ipv4 = (address: string, internal = false): NodeOS.NetworkInterfaceInfo =>
   cidr: `${address}/24`,
 });
 
+it("prefers reachable IPv6 to link-local IPv4 for a dual-stack listener", () => {
+  const interfaces = {
+    ethernet: [
+      ipv4("169.254.22.1"),
+      {
+        ...ipv4("fd00::1234"),
+        family: "IPv6" as const,
+        scopeid: 0,
+        netmask: "ffff:ffff:ffff:ffff::",
+        cidr: "fd00::1234/64",
+      },
+    ],
+  };
+  expect(resolveHeadlessConnectionString("::", 3773, { interfaces })).toBe(
+    "http://[fd00::1234]:3773",
+  );
+  expect(resolveHeadlessConnectionString("0.0.0.0", 3773, { interfaces })).toBe(
+    "http://169.254.22.1:3773",
+  );
+});
+
 const privateConnection = (
   interfaces: ReturnType<typeof NodeOS.networkInterfaces>,
   platform: NodeJS.Platform = "linux",

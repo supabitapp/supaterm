@@ -1513,7 +1513,17 @@ it.live.each([
           answers += RpcSerialization.json.makeUnsafe().decode(String(data)).length;
           if (answers === 40) resume(Effect.succeed(count));
         });
-        socket.send(JSON.stringify(Array.from({ length: 40 }, () => ({ _tag: "Ping" }))));
+        socket.send(
+          JSON.stringify(
+            Array.from({ length: 40 }, (_, index) => ({
+              _tag: "Request",
+              id: String(index),
+              tag: WS_METHODS.serverProbe,
+              payload: {},
+              headers: {},
+            })),
+          ),
+        );
       });
       if (extensions === "") assert.equal(frames, 40);
       else assert.isBelow(frames, 10);

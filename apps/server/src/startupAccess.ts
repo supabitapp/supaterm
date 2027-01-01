@@ -145,8 +145,10 @@ export const resolveHeadlessConnectionString = (
     ipv4.find(
       (entry) => !isBenchmarkingAddressHost(entry.address) && !isLinkLocalAddress(entry.address),
     ) ??
+    (normalizeHost(host) === "::"
+      ? ipv6.find((entry) => !isLinkLocalAddress(entry.address))
+      : undefined) ??
     ipv4[0] ??
-    ipv6.find((entry) => !isLinkLocalAddress(entry.address)) ??
     ipv6[0];
   return resolveLocalOrigin(external?.address ?? host, port);
 };

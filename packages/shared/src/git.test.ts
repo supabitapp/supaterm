@@ -32,7 +32,7 @@ describe("normalizeGitRemoteUrl", () => {
     expect(normalizeGitRemoteUrl("ssh://git@github.com/supabitapp/supaterm")).toBe(
       "github.com/supabitapp/supaterm",
     );
-    expect(normalizeGitRemoteUrl("ssh://git@github.com/SupatermTools%2FSupaterm.git")).toBe(
+    expect(normalizeGitRemoteUrl("ssh://git@github.com/SupabitApp%2FSupaterm.git")).toBe(
       "github.com/supabitapp/supaterm",
     );
     expect(normalizeGitRemoteUrl("https://github.com/SupabitApp/Supaterm.git?view=compact")).toBe(

@@ -56,7 +56,8 @@ class RpcFrameSocket extends NodeWS.WebSocket {
     const callbacks = onSent === undefined ? [] : [onSent];
     // The parts of a split message, its unmarked last one included, only make sense on their own.
     const isPart = isSocketFramePart(data);
-    if (isPart || this.inParts) {
+    // Installed clients time round trips by matching a standalone Pong.
+    if (isPart || this.inParts || data === '{"_tag":"Pong"}') {
       this.inParts = isPart;
       this.sendQueued();
       this.sendFrame(data, callbacks);

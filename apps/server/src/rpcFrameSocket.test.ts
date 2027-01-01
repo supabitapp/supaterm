@@ -68,9 +68,11 @@ const framesReceived = Effect.fnUntraced(function* (
 
 it.live("sends RPC messages that wait for compression together, in order and before closing", () =>
   Effect.gen(function* () {
+    const pong = JSON.stringify({ _tag: "Pong" });
     const ids = Arr.range(0, 60);
     const frames = yield* framesReceived((socket) => {
       for (const id of ids) {
+        if (id === 20) socket.send(pong);
         // One message in the middle is long enough to be split into parts.
         const text = "long ".repeat(id === 30 ? SOCKET_FRAME_PART_BYTES : 400);
         for (const part of splitSocketFrame(message(id, text))) socket.send(part);
@@ -92,6 +94,7 @@ it.live("sends RPC messages that wait for compression together, in order and bef
       received.filter(({ _tag }) => _tag === "Chunk").map(({ id }) => id),
       ids,
     );
+    assert.include(frames, pong);
     assert.isBelow(frames.length, 20);
     assert.isAtMost(Math.max(...frames.map((frame) => frame.length)), SOCKET_FRAME_PART_BYTES);
   }).pipe(Effect.scoped),

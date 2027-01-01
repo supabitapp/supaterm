@@ -592,9 +592,13 @@ describe("Spec: Environment Shell Synchronization", () => {
           Shell.synced(),
         ),
         Shell.expectLive(remote, { sequence: HTTP_SEQUENCE + 1 }),
-        Shell.releaseHttp(remote),
-        Story.advance("1 millis"),
-        Shell.expectCounts(remote, { httpCompleted: 0 }),
+        Shell.reconnect(remote, { minGeneration: 2 }),
+        Shell.acceptSub(remote, {
+          match: { afterSequence: HTTP_SEQUENCE + 1, httpSnapshotFallback: true },
+        }),
+        Shell.push(remote, Shell.synced()),
+        Shell.expectLive(remote, { sequence: HTTP_SEQUENCE + 1 }),
+        Shell.expectCounts(remote, { http: 0, httpCompleted: 0 }),
         Shell.expectSnapshot(remote, { sequence: HTTP_SEQUENCE + 1 }),
       );
     },
