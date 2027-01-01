@@ -219,6 +219,12 @@ private struct Summary: Equatable {
     }
   }
 
+  // The mark beside it already reads as "Supaterm" in VoiceOver.
+  var wordmark: some View {
+    Text("Supaterm").font(.system(size: 12, weight: .medium)).foregroundStyle(Color.secondary)
+      .lineLimit(1).accessibilityHidden(true)
+  }
+
   private func row(_ item: Item) -> some View {
     HStack(spacing: 8) {
       Text(item.row.thread).font(.system(size: 13, weight: .medium)).foregroundStyle(Color.primary)
@@ -245,16 +251,30 @@ private struct Summary: Equatable {
     }.padding(.vertical, -3).privacySensitive()
   }
 
-  var header: some View {
+  private func heading(spread: Bool) -> some View {
     HStack(spacing: 8) {
       mark
       Text(title)
       if headlines.count > 1 {
-        Spacer(minLength: 12)
+        if spread { Spacer(minLength: 12) }
         Text(text(headlines[1])).foregroundStyle(Color.secondary)
       }
     }.font(.system(size: 13, weight: .semibold)).monospacedDigit()
       .lineLimit(1).minimumScaleFactor(0.75).privacySensitive()
+  }
+
+  var header: some View { branded(heading(spread: false), otherwise: heading(spread: true)) }
+
+  /// Drops the wordmark before the content has to shrink.
+  func branded(_ content: some View, otherwise plain: some View) -> some View {
+    ViewThatFits(in: .horizontal) {
+      HStack(spacing: 0) {
+        content
+        Spacer(minLength: 12)
+        wordmark
+      }
+      plain
+    }
   }
 }
 
@@ -267,11 +287,12 @@ private struct ActivityBanner: View {
     let small = family == .small
     VStack(alignment: .leading, spacing: small ? 6 : 10) {
       if small {
-        HStack {
+        let heading = HStack {
           summary.mark
           Text(summary.title)
             .font(.caption.bold()).lineLimit(1).minimumScaleFactor(0.7)
         }.privacySensitive()
+        summary.branded(heading, otherwise: heading)
       } else {
         summary.header
       }
@@ -297,17 +318,21 @@ private struct ActivityWidget: Widget {
       let summary = Summary(context)
       return DynamicIsland {
         DynamicIslandExpandedRegion(.leading) {
-          summary.mark.padding(4)
+          HStack(spacing: 8) {
+            summary.mark
+            if !summary.headlines.isEmpty { summary.expanded }
+          }.padding(4)
         }
         DynamicIslandExpandedRegion(.trailing) {
-          if summary.headlines.isEmpty {
-            Text(summary.status).font(.caption).foregroundStyle(Color.secondary).padding(4)
-          } else {
-            summary.expanded.padding(4)
-          }
+          summary.wordmark.padding(4)
         }
         DynamicIslandExpandedRegion(.bottom) {
-          summary.rows(3).padding(.horizontal, 8).frame(maxWidth: .infinity, alignment: .leading)
+          VStack(alignment: .leading) {
+            if summary.headlines.isEmpty {
+              Text(summary.status).font(.system(size: 13)).foregroundStyle(Color.secondary)
+            }
+            summary.rows(3)
+          }.padding(.horizontal, 8).frame(maxWidth: .infinity, alignment: .leading)
         }
       } compactLeading: {
         summary.mark
