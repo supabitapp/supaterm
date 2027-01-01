@@ -320,7 +320,7 @@ describe("CLIProxyAPI built-in management API", () => {
     }),
   );
 
-  it.effect("reads an xAI account as Grok with Grok CLI headers", () =>
+  it.effect("reads an xAI account as Grok Build with Grok CLI headers", () =>
     Effect.gen(function* () {
       const test = fixture({
         accounts: [{ id: "xai.json", auth_index: "x", provider: "xai", email: "x@example.com" }],
@@ -337,7 +337,7 @@ describe("CLIProxyAPI built-in management API", () => {
       const {
         accounts: [account],
       } = yield* (yield* test.api).readAccounts(config);
-      expect(account).toMatchObject({ driver: "grok", email: "x@example.com" });
+      expect(account).toMatchObject({ driver: "cursor", email: "x@example.com" });
       expect(account?.usageLimits.windows).toMatchObject([
         { id: "subscription", kind: "weekly", usedPercent: 40 },
       ]);
