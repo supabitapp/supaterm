@@ -32,6 +32,11 @@ function createNativeRecorder(uri: string) {
     ]),
     setInput: vi.fn((_uid: string): void | Promise<void> => undefined),
     cancelInputSelection: vi.fn((): void => undefined),
+    getCurrentInput: vi.fn(async (): Promise<VoiceRecordingInput> => ({
+      uid: "built-in",
+      name: "iPhone Microphone",
+      type: "MicrophoneBuiltIn",
+    })),
     release: vi.fn(),
     emit: (status: Status) => listeners.forEach((listener) => listener(status)),
   };
@@ -48,6 +53,7 @@ describe("createLazyVoiceRecorder", () => {
       getDestination: () => destination,
       create: (mode) => (mode === "local" ? localRecorders.shift()! : encoded),
       onStatus: () => {},
+      readsLiveInput: true,
     });
     await recorder.prepareToRecordAsync();
     destination = "environment";
@@ -61,6 +67,23 @@ describe("createLazyVoiceRecorder", () => {
     await recorder.prepareToRecordAsync();
     expect(recorder.uri).toBe(nextLocal.prepared);
     expect(encoded.release).toHaveBeenCalledOnce();
+    recorder.release();
+  });
+
+  it("names the selected microphone on Android only while it stays connected", async () => {
+    const native = createNativeRecorder("file:///local.pcm");
+    const recorder = createLazyVoiceRecorder({
+      getDestination: () => "local",
+      create: () => native,
+      onStatus: () => {},
+      readsLiveInput: false,
+      selectInput: (inputs) => inputs[0] ?? null,
+    });
+    await recorder.prepareToRecordAsync();
+    expect((await recorder.readInput())?.uid).toBe("car");
+    native.getAvailableInputs.mockReturnValue([]);
+    expect(await recorder.readInput()).toBeNull();
+    expect(native.getCurrentInput).not.toHaveBeenCalled();
     recorder.release();
   });
 });

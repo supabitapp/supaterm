@@ -9,6 +9,7 @@ import {
 } from "@supaterm/client-runtime/voice-input";
 import type { VoiceTranscriptionDestination } from "@supaterm/contracts/settings";
 
+import type { VoiceRecordingInput } from "./lazyVoiceRecorder";
 import { normalizeVoiceInputDecibels, VOICE_WAVEFORM_SAMPLE_COUNT } from "./voiceInputMetering";
 
 const VOICE_METERING_INTERVAL_MS = 80;
@@ -31,6 +32,7 @@ export type VoiceInputSnapshot = {
   readonly ownerKey: string | null;
   readonly label: string | null;
   readonly elapsedSeconds: number;
+  readonly microphone: VoiceRecordingInput | null;
   readonly draftHadText: boolean;
   readonly focusedOwners: ReadonlySet<string>;
 };
@@ -53,6 +55,7 @@ export type VoiceInputSessionDependencies = Omit<
   readonly canStart: () => boolean;
   /** Reads the live recorder, or null when it is not capturing. */
   readonly sampleRecording: () => VoiceRecordingSample | null;
+  readonly readMicrophone: () => Promise<VoiceRecordingInput | null>;
   /** Levels change every metering tick, so they bypass React state. */
   readonly publishAudioLevels: (levels: ReadonlyArray<number>) => void;
   /** Holds the screen awake while recording; returns the release. */
@@ -94,6 +97,7 @@ export class VoiceInputSession {
     ownerKey: null,
     label: null,
     elapsedSeconds: 0,
+    microphone: null,
     draftHadText: false,
     focusedOwners: new Set(),
   };
@@ -209,12 +213,13 @@ export class VoiceInputSession {
       this.silenceTimer = undefined;
     }
     const previousPhase = this.snapshot.state.phase;
-    let elapsedSeconds = this.snapshot.elapsedSeconds;
+    let { elapsedSeconds, microphone } = this.snapshot;
     if (state.phase !== previousPhase) {
       if (previousPhase === "recording") this.stopRecordingActivity();
       if (capturesAudio(state.phase)) {
         if (this.audioLevels.some((level) => level !== 0)) this.setAudioLevels(SILENT_LEVELS);
         elapsedSeconds = 0;
+        microphone = null;
         this.recordedMillis = 0;
       }
     }
@@ -225,6 +230,7 @@ export class VoiceInputSession {
       label: this.label,
       draftHadText: Boolean(this.startText?.trim()),
       elapsedSeconds,
+      microphone,
     });
     if (state.phase === "recording" && previousPhase !== "recording") {
       this.startRecordingActivity();
@@ -235,6 +241,7 @@ export class VoiceInputSession {
     this.releaseKeepAwake = this.dependencies.keepAwake();
     this.sampleRecording();
     this.meteringInterval = setInterval(() => this.sampleRecording(), VOICE_METERING_INTERVAL_MS);
+    void this.refreshMicrophone();
   }
 
   private stopRecordingActivity(): void {
@@ -258,7 +265,19 @@ export class VoiceInputSession {
     const elapsedSeconds = Math.max(0, Math.floor(sample.durationMillis / 1_000));
     if (elapsedSeconds !== this.snapshot.elapsedSeconds) {
       this.publish({ ...this.snapshot, elapsedSeconds });
+      // Unplugging a headset moves the recording to another microphone without an event.
+      void this.refreshMicrophone();
     }
+  }
+
+  private async refreshMicrophone(): Promise<void> {
+    const recording = this.meteringInterval;
+    if (recording === null) return;
+    const microphone = await this.dependencies.readMicrophone();
+    if (this.meteringInterval !== recording) return;
+    const shown = this.snapshot.microphone;
+    if (shown?.uid === microphone?.uid && shown?.name === microphone?.name) return;
+    this.publish({ ...this.snapshot, microphone });
   }
 
   private setAudioLevels(levels: ReadonlyArray<number>): void {

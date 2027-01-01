@@ -1279,6 +1279,7 @@ export const DesktopPreviewAnnotationVoiceStateSchema = Schema.Struct({
   errorAction: Schema.NullOr(Schema.Literals(["retry", "settings"])),
   preview: Schema.NullOr(Schema.String),
   level: Schema.Number,
+  microphone: Schema.optional(Schema.NullOr(Schema.String)),
   shortcutLabel: Schema.NullOr(Schema.String),
   freezesEditor: Schema.Boolean,
   blocksSubmission: Schema.Boolean,

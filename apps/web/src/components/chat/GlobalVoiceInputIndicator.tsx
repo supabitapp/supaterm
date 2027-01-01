@@ -16,12 +16,12 @@ import { ComposerSpeechRecordingPill } from "./ComposerSpeechButton";
 export function GlobalVoiceInputIndicator({ hidden = false }: { hidden?: boolean }) {
   const gt = useGT();
   const session = useRetainedVoiceInputSession(useVoiceTranscriptionDestination());
-  const { state, target, recordingStartedAt } = useVoiceInputSessionSnapshot(session);
+  const { state, target, recordingStartedAt, microphone } = useVoiceInputSessionSnapshot(session);
   const presented = useVoiceOwnerPresented(target?.ownerKey ?? null);
   if (hidden || !session || !target || state.phase === "idle" || presented) return null;
 
   return (
-    <div className="pointer-events-none fixed inset-x-0 top-3 z-100 flex justify-center px-4">
+    <div className="@container/composer-surface pointer-events-none fixed inset-x-0 top-3 z-100 flex justify-center px-4">
       <div className="pointer-events-auto flex max-w-full items-center gap-1 rounded-full bg-popover p-0.5 shadow-lg/5 [-webkit-app-region:no-drag]">
         <Button
           type="button"
@@ -39,6 +39,7 @@ export function GlobalVoiceInputIndicator({ hidden = false }: { hidden?: boolean
           state={state}
           activity={session}
           recordingStartedAt={recordingStartedAt}
+          microphone={microphone}
           onStart={() => void session.start(target)}
           onStop={() => void session.stop()}
           onCancel={() => session.cancel()}

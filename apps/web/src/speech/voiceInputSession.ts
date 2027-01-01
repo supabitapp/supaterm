@@ -29,7 +29,7 @@ import { useEffect, useSyncExternalStore } from "react";
 import { toastManager } from "../components/ui/toast";
 import type { OutboxVoice } from "../state/threadOutboxSchema";
 import { setCapturePreload } from "./browserPcmCapture";
-import { chooseRecordingMicrophone } from "./browserMicrophones";
+import { chooseRecordingMicrophone, recordingMicrophoneName } from "./browserMicrophones";
 import {
   createAppleSpeechVoiceInputPlatform,
   createBrowserVoiceInputPlatform,
@@ -80,6 +80,7 @@ export type VoiceInputSessionSnapshot = {
   readonly target: VoiceInputTarget | null;
   /** Wall-clock start of the current recording, so every view shows the same elapsed time. */
   readonly recordingStartedAt: number | null;
+  readonly microphone: string | null;
   readonly sendPending: boolean;
 };
 
@@ -131,8 +132,10 @@ export class VoiceInputSession {
     state: IDLE_VOICE_STATE,
     target: null,
     recordingStartedAt: null,
+    microphone: null,
     sendPending: false,
   };
+  private microphoneStream: MediaStream | null = null;
   private activity = SILENT_ACTIVITY;
   private readonly listeners = new Set<() => void>();
   private readonly activityListeners = new Set<() => void>();
@@ -198,6 +201,7 @@ export class VoiceInputSession {
       },
       getMicrophoneId: chooseRecordingMicrophone,
       onLevel: (level: number) => this.publishActivity({ ...this.activity, level }),
+      onMicrophone: (stream: MediaStream) => void this.nameMicrophone(stream),
       onError: (failure: VoiceInputFailure) => {
         if (!this.disposed) void this.controller.interruptRecording(failure);
       },
@@ -297,6 +301,7 @@ export class VoiceInputSession {
           ...this.snapshot,
           state,
           recordingStartedAt,
+          microphone: state.phase === "preparing" ? null : this.snapshot.microphone,
           sendPending: voiceInputBlocksSubmission(state) && this.pendingSubmission !== null,
         });
         if (state.phase !== "recording" && state.phase !== "transcribing")
@@ -439,6 +444,13 @@ export class VoiceInputSession {
     this.activityListeners.clear();
   }
 
+  private async nameMicrophone(stream: MediaStream): Promise<void> {
+    this.microphoneStream = stream;
+    const microphone = await recordingMicrophoneName(stream);
+    if (this.disposed || this.microphoneStream !== stream) return;
+    this.publish({ ...this.snapshot, microphone });
+  }
+
   private publish(snapshot: VoiceInputSessionSnapshot): void {
     this.snapshot = snapshot;
     for (const listener of this.listeners) listener();
@@ -541,6 +553,7 @@ const IDLE_SNAPSHOT: VoiceInputSessionSnapshot = {
   state: IDLE_VOICE_STATE,
   target: null,
   recordingStartedAt: null,
+  microphone: null,
   sendPending: false,
 };
 const noSubscription = () => () => {};

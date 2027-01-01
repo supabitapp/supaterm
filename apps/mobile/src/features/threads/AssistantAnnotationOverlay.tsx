@@ -27,7 +27,7 @@ import {
   ComposerDictationButton,
   ComposerDictationError,
   ComposerDictationLevelPill,
-  VoiceWaveform,
+  DictationLevels,
 } from "../voice-input/ComposerDictationControl";
 import { useVoiceInputController } from "../voice-input/useVoiceInputController";
 import { resolveVoiceComposerPresentation } from "../voice-input/voiceInputPresentation";
@@ -163,7 +163,7 @@ export function AssistantAnnotationOverlay(props: AssistantAnnotationOverlayProp
             />
             {coversDraft ? (
               <View pointerEvents="none" className="absolute inset-0 flex-row items-center px-4">
-                <VoiceWaveform audioLevels={voice.audioLevels} height={24} />
+                <DictationLevels audioLevels={voice.audioLevels} height={24} />
               </View>
             ) : null}
           </View>

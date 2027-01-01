@@ -59,6 +59,7 @@ export function createBrowserPcmCapture(
   input: {
     readonly getMicrophoneId: () => string | Promise<string>;
     readonly onLevel: (level: number) => void;
+    readonly onMicrophone?: (stream: MediaStream) => void;
     readonly onError: (failure: VoiceInputFailure) => void;
   },
   prepare: (
@@ -148,6 +149,7 @@ export function createBrowserPcmCapture(
       }
       microphone = lease;
       const captured = lease.stream;
+      input.onMicrophone?.(captured);
       try {
         trackListeners = new AbortController();
         const listening = trackListeners.signal;

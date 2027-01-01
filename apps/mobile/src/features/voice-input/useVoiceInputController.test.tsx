@@ -95,6 +95,7 @@ function setup() {
     releaseRecording: async () => {},
     deleteRecording: () => {},
     sampleRecording: () => ({ durationMillis: 12_345, metering: undefined }),
+    readMicrophone: async () => null,
     publishAudioLevels: () => {},
     keepAwake: () => () => {},
   });

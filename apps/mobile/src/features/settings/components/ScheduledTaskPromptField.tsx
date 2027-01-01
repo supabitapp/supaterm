@@ -8,7 +8,7 @@ import {
   ComposerDictationButton,
   ComposerDictationError,
   ComposerDictationLevelPill,
-  VoiceWaveform,
+  DictationLevels,
 } from "../../voice-input/ComposerDictationControl";
 import type { useVoiceInputController } from "../../voice-input/useVoiceInputController";
 import { resolveVoiceComposerPresentation } from "../../voice-input/voiceInputPresentation";
@@ -72,10 +72,9 @@ export function ScheduledTaskPromptField(props: {
                 accessibilityElementsHidden
                 importantForAccessibility="no-hide-descendants"
                 pointerEvents="none"
-                className="absolute inset-x-0 top-0 flex-row items-center"
-                style={{ height: FIRST_LINE_HEIGHT }}
+                className="absolute inset-x-0 top-0 flex-row"
               >
-                <VoiceWaveform audioLevels={voice.audioLevels} height={FIRST_LINE_HEIGHT} />
+                <DictationLevels audioLevels={voice.audioLevels} height={FIRST_LINE_HEIGHT} />
               </View>
             ) : null}
           </View>

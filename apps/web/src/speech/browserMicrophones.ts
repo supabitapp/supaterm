@@ -6,6 +6,7 @@ import {
 import {
   type MicrophoneEntry,
   bluetoothStandIn,
+  microphoneName,
   microphoneOrder,
   recordingMicrophoneId,
   rememberMicrophones,
@@ -36,6 +37,11 @@ export async function listBrowserMicrophones(): Promise<BrowserMicrophone[]> {
     ...input,
     label: label || m(msg`Microphone ${{ number: index + 1 }}`),
   }));
+}
+
+export async function recordingMicrophoneName(stream: MediaStream): Promise<string | null> {
+  const label = stream.getAudioTracks()[0]?.label;
+  return label ? microphoneName(label, await listAudioInputs().catch(() => [])) : null;
 }
 
 /** Applies a change to the saved order. Skipped before hydration so defaults never replace a saved order. */

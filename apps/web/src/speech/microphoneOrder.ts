@@ -48,6 +48,28 @@ export function bluetoothStandIn(
   );
 }
 
+/**
+ * The device name to show for a recording track. Chromium labels the default input "Default - X" in
+ * the browser's language, so the longest listed device name that ends the label supplies it.
+ */
+export function microphoneName(
+  label: string,
+  devices: ReadonlyArray<BrowserMicrophone>,
+): string | null {
+  const listed = devices
+    .filter((device) => !isSystemDefaultDeviceId(device.deviceId) && label.endsWith(device.label))
+    .reduce(
+      (longest, device) => (device.label.length > longest.length ? device.label : longest),
+      "",
+    );
+  const name = (listed || label)
+    .replace(MAC_BLUETOOTH, "")
+    .replace(MAC_BUILT_IN, "")
+    .replace(MAC_USB, "")
+    .trim();
+  return name || null;
+}
+
 export function microphoneEntryKey(entry: MicrophoneEntry): string {
   return entry.kind === "default" ? "default" : `device:${entry.deviceId}`;
 }

@@ -29,7 +29,12 @@ function createSession(
   overrides?: Partial<
     Pick<
       VoiceInputSessionDependencies,
-      "canStart" | "configureRecording" | "deleteRecording" | "releaseRecording" | "sampleRecording"
+      | "canStart"
+      | "configureRecording"
+      | "deleteRecording"
+      | "readMicrophone"
+      | "releaseRecording"
+      | "sampleRecording"
     >
   >,
 ) {
@@ -56,6 +61,7 @@ function createSession(
     releaseRecording: vi.fn(async () => {}),
     deleteRecording: vi.fn(),
     sampleRecording: () => null,
+    readMicrophone: async () => null,
     publishAudioLevels,
     keepAwake,
     ...overrides,
@@ -65,6 +71,29 @@ function createSession(
 
 describe("global voice input", () => {
   beforeEach(() => resetVoiceInputGlobalsForTests());
+
+  it("names the microphone again when a headset disconnects mid-recording", async () => {
+    vi.useFakeTimers();
+    try {
+      let durationMillis = 0;
+      let microphone = { uid: "airpods", name: "AirPods Pro", type: "BluetoothHFP" };
+      const { session } = createSession({
+        readMicrophone: async () => microphone,
+        sampleRecording: () => ({ durationMillis, metering: undefined }),
+      });
+      await session.start(createVoiceInputTarget("first", () => "", vi.fn(), { start: 0, end: 0 }));
+      await vi.advanceTimersByTimeAsync(0);
+      expect(session.getSnapshot().microphone?.name).toBe("AirPods Pro");
+
+      microphone = { uid: "built-in", name: "iPhone Microphone", type: "MicrophoneBuiltIn" };
+      durationMillis = 1_000;
+      await vi.advanceTimersByTimeAsync(80);
+      expect(session.getSnapshot().microphone?.name).toBe("iPhone Microphone");
+      session.dispose();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 
   it("protects recording from inline playback and releases its session after complete", async () => {
     const pause = vi.fn();

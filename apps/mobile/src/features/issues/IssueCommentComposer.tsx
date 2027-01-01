@@ -18,7 +18,7 @@ import {
   ComposerDictationError,
   ComposerDictationButton,
   ComposerDictationLevelPill,
-  VoiceWaveform,
+  DictationLevels,
 } from "../voice-input/ComposerDictationControl";
 import { useVoiceInputController } from "../voice-input/useVoiceInputController";
 import { resolveVoiceComposerPresentation } from "../voice-input/voiceInputPresentation";
@@ -170,7 +170,7 @@ export function IssueCommentComposer(props: {
               />
               {coverDraft ? (
                 <View pointerEvents="none" className="absolute inset-0 flex-row items-center">
-                  <VoiceWaveform audioLevels={voice.audioLevels} />
+                  <DictationLevels audioLevels={voice.audioLevels} />
                 </View>
               ) : null}
             </View>

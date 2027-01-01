@@ -1328,6 +1328,7 @@ function TranscriptionTest(props: {
               state={speech.state}
               activity={speech.activity}
               recordingStartedAt={speech.recordingStartedAt}
+              microphone={speech.microphone}
               onStart={() => void speech.start()}
               onStop={() => void speech.stop()}
               onCancel={() => speech.cancel()}

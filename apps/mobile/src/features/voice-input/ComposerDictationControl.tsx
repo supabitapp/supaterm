@@ -3,7 +3,8 @@ import type {
   VoiceInputErrorCode,
   VoiceInputState,
 } from "@supaterm/client-runtime/voice-input";
-import { useGT } from "gt-react-native";
+import { microphoneInputKind } from "@supaterm/client-runtime/microphone-priority";
+import { msg, useGT, useMessages } from "gt-react-native";
 import { useAtomValue } from "@effect/atom-react";
 import { useNavigation } from "@react-navigation/native";
 import {
@@ -13,6 +14,7 @@ import {
   useEffectEvent,
   useRef,
   useState,
+  useSyncExternalStore,
   type ReactNode,
   type Ref,
 } from "react";
@@ -48,6 +50,7 @@ import { GlassSurface } from "../../components/ui/GlassSurface";
 import { SymbolView, type AppSymbolName } from "../../components/ui/AppSymbol";
 import { useAndroidControlSizing } from "../../components/ui/useAndroidControlSizing";
 import { cn } from "../../lib/cn";
+import type { VoiceRecordingInput } from "./lazyVoiceRecorder";
 import type { VoiceComposerPresentation } from "./voiceInputPresentation";
 import { VOICE_WAVEFORM_SAMPLE_COUNT } from "./voiceInputMetering";
 
@@ -286,7 +289,7 @@ export const CompactVoiceWaveform = memo(function CompactVoiceWaveform(props: {
   );
 });
 
-export const VoiceWaveform = memo(function VoiceWaveform(props: {
+const VoiceWaveform = memo(function VoiceWaveform(props: {
   readonly audioLevels: SharedValue<ReadonlyArray<number>>;
   readonly height?: number;
 }) {
@@ -327,8 +330,66 @@ export const VoiceWaveform = memo(function VoiceWaveform(props: {
   );
 });
 
+export function useMicrophoneLabel(microphone: VoiceRecordingInput | null): string | null {
+  const m = useMessages();
+  if (!microphone) return null;
+  // Android names the built-in microphone after the phone model.
+  return microphoneInputKind(microphone) === "builtIn"
+    ? m(msg("Built-in microphone"))
+    : microphone.name;
+}
+
+function useDictationMicrophoneName(): string | null {
+  const { session } = useAtomValue(voiceInputAtom);
+  return useMicrophoneLabel(
+    useSyncExternalStore(session.subscribe, () => session.getSnapshot().microphone),
+  );
+}
+
+/** Keeps its line while the name is unknown, so the waveform above it never moves. */
+export function DictationMicrophoneName(props: { readonly name: string | null }) {
+  return (
+    <View className="min-h-4 max-w-full flex-row items-center gap-1">
+      {props.name ? (
+        <>
+          <View className="pt-px">
+            <SymbolView
+              name="mic"
+              size={10}
+              tintColorClassName="accent-icon-muted"
+              type="monochrome"
+            />
+          </View>
+          <Text
+            className="min-w-0 shrink text-3xs text-foreground-muted"
+            maxFontSizeMultiplier={1.2}
+            numberOfLines={1}
+          >
+            {props.name}
+          </Text>
+        </>
+      ) : null}
+    </View>
+  );
+}
+
+export function DictationLevels(props: {
+  readonly audioLevels: SharedValue<ReadonlyArray<number>>;
+  readonly height?: number;
+}) {
+  const microphoneName = useDictationMicrophoneName();
+  return (
+    <View className="min-w-0 flex-1 gap-0.5">
+      <View className="flex-row">
+        <VoiceWaveform audioLevels={props.audioLevels} height={props.height} />
+      </View>
+      <DictationMicrophoneName name={microphoneName} />
+    </View>
+  );
+}
+
 const LEVEL_PILL_WIDTH = 160;
-const LEVEL_PILL_BAR_HEIGHT = 20;
+const LEVEL_PILL_BAR_HEIGHT = 16;
 
 export function ComposerDictationLevelPill(props: {
   readonly audioLevels: SharedValue<ReadonlyArray<number>>;
@@ -342,10 +403,10 @@ export function ComposerDictationLevelPill(props: {
     >
       <ComposerSurface
         animateLayout={false}
-        style={{ borderRadius: 18, borderCurve: "circular", paddingHorizontal: 12 }}
+        style={{ borderRadius: 24, borderCurve: "circular", paddingHorizontal: 16 }}
       >
-        <View className="h-9 flex-row items-center" style={{ width: LEVEL_PILL_WIDTH }}>
-          <VoiceWaveform audioLevels={props.audioLevels} height={LEVEL_PILL_BAR_HEIGHT} />
+        <View className="h-12 flex-row items-center" style={{ width: LEVEL_PILL_WIDTH }}>
+          <DictationLevels audioLevels={props.audioLevels} height={LEVEL_PILL_BAR_HEIGHT} />
         </View>
       </ComposerSurface>
     </View>
@@ -576,6 +637,7 @@ function ComposerDictationStatus(props: {
   readonly presentation: VoiceComposerPresentation;
 }) {
   const recording = props.phase === "recording";
+  const microphoneName = useDictationMicrophoneName();
   const waveformStyle = useAnimatedStyle(() => ({
     opacity: withTiming(recording ? 1 : 0, DICTATION_TIMING),
   }));
@@ -589,18 +651,22 @@ function ComposerDictationStatus(props: {
       <GlassSurface
         accessible
         accessibilityLabel={props.presentation.statusLabel}
+        accessibilityValue={recording && microphoneName ? { text: microphoneName } : undefined}
         accessibilityLiveRegion={props.phase === "recording" ? "none" : "polite"}
         style={SESSION_CAPSULE_STYLE}
       >
         <Animated.View
-          className="absolute inset-0 min-w-0 flex-row items-center gap-2 px-3"
+          className="absolute inset-0 min-w-0 justify-center px-4"
           style={waveformStyle}
         >
-          <DictationElapsedTime
-            className="text-base font-medium text-foreground"
-            seconds={props.elapsedSeconds}
-          />
-          <VoiceWaveform audioLevels={props.audioLevels} height={24} />
+          <View className="flex-row items-center gap-2">
+            <DictationElapsedTime
+              className="text-base font-medium text-foreground"
+              seconds={props.elapsedSeconds}
+            />
+            <VoiceWaveform audioLevels={props.audioLevels} height={20} />
+          </View>
+          <DictationMicrophoneName name={microphoneName} />
         </Animated.View>
         <Animated.View className="absolute inset-0 justify-center px-2" style={labelStyle}>
           <Text className="text-center text-sm text-foreground-muted" numberOfLines={1}>

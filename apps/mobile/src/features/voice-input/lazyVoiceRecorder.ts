@@ -28,11 +28,14 @@ export interface NativeVoiceRecorder<TStatus, TRecorderState> {
   getAvailableInputs(): ReadonlyArray<VoiceRecordingInput>;
   setInput(uid: string): void | Promise<void>;
   cancelInputSelection?(): void;
+  getCurrentInput?(): VoiceRecordingInput | Promise<VoiceRecordingInput>;
   release(): void;
 }
 
 export interface LazyVoiceRecorder<TRecorderState> extends VoiceRecorder {
   getStatus(): TRecorderState | null;
+  /** The microphone in use, or null when it can't be known. Without live input, the selected one while connected. */
+  readInput(): Promise<VoiceRecordingInput | null>;
   release(): void;
 }
 
@@ -43,6 +46,8 @@ export function createLazyVoiceRecorder<TStatus, TRecorderState>(input: {
     destination: RecordingDestination,
   ) => NativeVoiceRecorder<TStatus, TRecorderState>;
   readonly onStatus: (status: TStatus) => void;
+  /** False on Android, where asking for the current input can switch the recording to another one. */
+  readonly readsLiveInput: boolean;
   readonly selectInput?: (inputs: ReadonlyArray<VoiceRecordingInput>) => VoiceRecordingInput | null;
 }): LazyVoiceRecorder<TRecorderState> {
   let recorder: NativeVoiceRecorder<TStatus, TRecorderState> | null = null;
@@ -52,6 +57,7 @@ export function createLazyVoiceRecorder<TStatus, TRecorderState>(input: {
   let retiredUri: string | null = null;
   let pending: Promise<unknown> = Promise.resolve();
   let abandonInputSelection: (() => void) | null = null;
+  let selectedInput: VoiceRecordingInput | null = null;
 
   const track = <T>(promise: Promise<T>): Promise<T> => {
     pending = Promise.allSettled([pending, promise]).then(() => undefined);
@@ -63,6 +69,7 @@ export function createLazyVoiceRecorder<TStatus, TRecorderState>(input: {
     if (!released) return;
     abandonInputSelection?.();
     recorder = null;
+    selectedInput = null;
     subscription?.remove();
     subscription = null;
     retired = released;
@@ -89,6 +96,7 @@ export function createLazyVoiceRecorder<TStatus, TRecorderState>(input: {
         subscription = recorder.addListener("recordingStatusUpdate", input.onStatus);
       }
       const prepared = recorder;
+      selectedInput = null;
       return track(
         prepared.prepareToRecordAsync().then(async () => {
           if (signal) throwIfVoiceTranscriptionAborted(signal);
@@ -100,7 +108,7 @@ export function createLazyVoiceRecorder<TStatus, TRecorderState>(input: {
             return;
           }
           if (!selected) return;
-          const uid = selected.uid;
+          const candidate = selected;
           // Expo never settles a canceled coroutine function's promise, so stop waiting on abort.
           const abandoned = Promise.withResolvers<void>();
           const abandon = () => {
@@ -111,7 +119,12 @@ export function createLazyVoiceRecorder<TStatus, TRecorderState>(input: {
           abandonInputSelection = abandon;
           try {
             await Promise.race([
-              new Promise<void>((resolve) => resolve(prepared.setInput(uid))).catch(() => {}),
+              new Promise<void>((resolve) => resolve(prepared.setInput(candidate.uid))).then(
+                () => {
+                  if (recorder === prepared) selectedInput = candidate;
+                },
+                () => {},
+              ),
               abandoned.promise,
             ]);
             if (signal) throwIfVoiceTranscriptionAborted(signal);
@@ -131,6 +144,16 @@ export function createLazyVoiceRecorder<TStatus, TRecorderState>(input: {
     },
     getStatus() {
       return recorder ? recorder.getStatus() : null;
+    },
+    async readInput() {
+      if (!recorder) return null;
+      try {
+        if (input.readsLiveInput) return (await recorder.getCurrentInput?.()) ?? null;
+        const uid = selectedInput?.uid;
+        return recorder.getAvailableInputs().find((candidate) => candidate.uid === uid) ?? null;
+      } catch {
+        return null;
+      }
     },
     release,
   };

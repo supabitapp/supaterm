@@ -17,6 +17,7 @@ import { isElectron } from "~/env";
 import { useMediaQuery } from "~/hooks/useMediaQuery";
 import { type MessageResolver } from "~/i18n/messages";
 import { cn } from "~/lib/utils";
+import { textDirection } from "~/textDirection";
 import { formatVoiceDuration } from "~/speech/formatVoiceDuration";
 import type { SpeechActivity } from "~/speech/useEnvironmentSpeechInput";
 import { Button } from "../ui/button";
@@ -142,11 +143,11 @@ export function VoiceLevelMeter(props: {
       className={cn(
         "pointer-events-none flex items-center gap-0.5",
         props.size === "row"
-          ? "h-8 w-full justify-center"
+          ? "h-8 justify-center"
           : props.size === "compact"
             ? "h-5 min-w-6 flex-1 justify-center overflow-hidden"
             : props.size === "recording"
-              ? "h-5 sm:gap-0.75"
+              ? "h-5 sm:gap-0.75 @max-xl/composer-surface:h-4"
               : "h-4",
         props.live === false && "opacity-50",
       )}
@@ -158,6 +159,31 @@ export function VoiceLevelMeter(props: {
         />
       ))}
     </span>
+  );
+}
+
+export function MicrophoneName(props: {
+  readonly name: string | null;
+  readonly className?: string;
+}) {
+  if (!props.name) return null;
+  return (
+    <Tooltip>
+      <TooltipTrigger
+        render={
+          <span
+            dir={textDirection(props.name)}
+            className={cn(
+              "max-w-40 min-w-0 truncate text-xs text-muted-foreground",
+              props.className,
+            )}
+          />
+        }
+      >
+        {props.name}
+      </TooltipTrigger>
+      <TooltipPopup>{props.name}</TooltipPopup>
+    </Tooltip>
   );
 }
 
@@ -270,6 +296,7 @@ function VoicePill(props: {
   readonly state: VoiceInputState;
   readonly activity: SpeechActivity;
   readonly recordingStartedAt: number | null | undefined;
+  readonly microphone: string | null;
   readonly review?: boolean;
   readonly stopShortcutLabel: string | null | undefined;
   readonly onStop: () => void;
@@ -308,10 +335,17 @@ function VoicePill(props: {
       {phase === "recording" ? (
         <>
           <VoiceElapsed startedAt={props.recordingStartedAt ?? null} />
-          <VoiceLevelMeter
-            activity={props.activity}
-            size={props.review ? "recording" : undefined}
-          />
+          <span className="flex items-center gap-2 @max-xl/composer-surface:flex-col @max-xl/composer-surface:gap-0">
+            <VoiceLevelMeter
+              activity={props.activity}
+              size={props.review ? "recording" : undefined}
+            />
+            {/* Under the meter the name takes the meter's width instead of adding its own. */}
+            <MicrophoneName
+              name={props.microphone}
+              className="@max-xl/composer-surface:w-0 @max-xl/composer-surface:min-w-full @max-xl/composer-surface:text-center @max-xl/composer-surface:text-3xs @max-xl/composer-surface:leading-3"
+            />
+          </span>
           <VoicePillButton
             label={props.review ? gt`Stop and review` : gt`Stop and insert`}
             shortcut={props.stopShortcutLabel}
@@ -364,6 +398,7 @@ export function ComposerSpeechRecordingPill(props: {
   activity: SpeechActivity;
   finishShortcutLabel?: string | null;
   recordingStartedAt: number | null;
+  microphone: string | null;
   onStart(): void;
   disabled?: boolean;
   onStop(): void;
@@ -398,6 +433,7 @@ export function ComposerSpeechRecordingPill(props: {
       state={props.state}
       activity={props.activity}
       recordingStartedAt={props.recordingStartedAt}
+      microphone={props.microphone}
       stopShortcutLabel={props.finishShortcutLabel}
       onStop={props.onStop}
       onCancel={props.onCancel}
@@ -410,6 +446,7 @@ export function ComposerVoiceSession(props: {
   state: VoiceInputState;
   activity: SpeechActivity;
   recordingStartedAt: number | null;
+  microphone: string | null;
   shortcutLabel: string | null;
   /** Send queues the recording as a voice message instead of transcribing it into the draft. */
   sendsVoiceMessage: boolean;
@@ -428,6 +465,7 @@ export function ComposerVoiceSession(props: {
         state={props.state}
         activity={props.activity}
         recordingStartedAt={props.recordingStartedAt}
+        microphone={props.microphone}
         review
         stopShortcutLabel={props.shortcutLabel}
         onStop={props.onStop}

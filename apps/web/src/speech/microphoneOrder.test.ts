@@ -6,6 +6,7 @@ import {
   __setClientSettingsForTests,
 } from "../hooks/useSettings";
 import { chooseRecordingMicrophone } from "./browserMicrophones";
+import { microphoneName } from "./microphoneOrder";
 
 const input = (deviceId: string, label: string) => ({ kind: "audioinput", deviceId, label });
 const bluetoothDefault = input("default", "Default - AirPods Pro (Bluetooth)");
@@ -72,4 +73,19 @@ it("REGRESSION GUARD: a Bluetooth microphone someone ranked first is still used"
   ];
   const devices = [bluetoothDefault, airpods, builtIn];
   expect(await recordsFrom({ devices, order, lidOpen: true })).toBe("airpods");
+});
+
+it("names the microphone behind the system default in any browser language", () => {
+  const devices = [bluetoothDefault, airpods, builtIn, usb];
+  expect(microphoneName(builtIn.label, devices)).toBe("MacBook Pro Microphone");
+  expect(microphoneName("Standard - AirPods Pro (Bluetooth)", devices)).toBe("AirPods Pro");
+  expect(microphoneName("Default - Yeti Stereo Microphone (046d:0ab7)", devices)).toBe(
+    "Yeti Stereo Microphone",
+  );
+  expect(
+    microphoneName("Default - Sam’s AirPods Pro (Bluetooth)", [
+      airpods,
+      input("sam", "Sam’s AirPods Pro (Bluetooth)"),
+    ]),
+  ).toBe("Sam’s AirPods Pro");
 });

@@ -104,6 +104,7 @@ export function PreviewAnnotationSpeech({
     status: resolveSpeechPresentation(state, null, messages).status,
     preview: preview ? preview.committed + preview.tentative : null,
     level: activity.level,
+    microphone: speech.microphone,
     shortcutLabel,
     freezesEditor,
     blocksSubmission,

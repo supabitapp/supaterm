@@ -699,7 +699,11 @@ function startAnnotation(
     "pointer-events-none absolute inset-x-0 top-0 h-8 w-full text-muted-foreground";
   levelCanvas.setAttribute("aria-hidden", "true");
   levelCanvas.hidden = true;
-  commentField.append(comment, levelCanvas);
+  const voiceMicrophone = document.createElement("span");
+  voiceMicrophone.className = "pointer-events-none block truncate text-xs text-muted-foreground";
+  voiceMicrophone.dir = "auto";
+  voiceMicrophone.hidden = true;
+  commentField.append(comment, levelCanvas, voiceMicrophone);
   composerRow.appendChild(commentField);
 
   // Recording happens in the application renderer, which owns the microphone consent.
@@ -884,6 +888,8 @@ function startAnnotation(
     voiceProgress.textContent = active && !recording ? (state.status ?? "") : "";
     const wasCovered = !levelCanvas.hidden;
     levelCanvas.hidden = !covers;
+    voiceMicrophone.textContent = state.microphone ?? "";
+    voiceMicrophone.hidden = !recording || !state.microphone;
     comment.style.color = covers ? "transparent" : "";
     comment.style.caretColor = covers ? "transparent" : "";
     comment.placeholder = covers ? "" : "Describe the change…";

@@ -282,6 +282,7 @@ it("keeps Enter on Cancel when recording starts instead of sending the recording
           subscribeActivity: () => () => {},
         }}
         recordingStartedAt={null}
+        microphone={null}
         shortcutLabel={null}
         sendsVoiceMessage
         onStop={speech.stop}

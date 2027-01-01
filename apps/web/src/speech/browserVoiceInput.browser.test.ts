@@ -135,6 +135,7 @@ it("retains all PCM until stop, retries batch audio, and captures preferences be
     getTranscriptionOptions: () => options,
     getMicrophoneId: () => "",
     onLevel() {},
+    onMicrophone() {},
     onText() {},
     onError,
   });
@@ -291,6 +292,7 @@ it.each([
       }),
       getMicrophoneId: () => "",
       onLevel() {},
+      onMicrophone() {},
       onText() {},
       onError() {},
     });
