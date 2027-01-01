@@ -6,6 +6,7 @@ import {
 } from "../errors/translatable.ts";
 import * as Schema from "effect/Schema";
 import { replaceTextRange } from "@supaterm/shared/composerTrigger";
+import { trimMessageText } from "@supaterm/shared/messageText";
 
 import {
   VoiceTranscriptionError,
@@ -155,7 +156,6 @@ export type VoiceInputControllerDependencies = {
   readonly deleteRecording: (uri: string) => void;
   /** Keep a recording whose transcription failed so the next start retries it without recording again. */
   readonly retryFailedRecording?: boolean;
-  readonly retryFailedDelivery?: boolean;
   /**
    * Optional cleanup of the transcript before insertion. Returning null skips it for this
    * recording; a failure falls back to the raw transcript.
@@ -183,6 +183,8 @@ export type VoiceInputControllerDependencies = {
 export type VoiceRecordingHandOff = {
   readonly uri: string;
   readonly locale: string;
+  /** What the composer held when recording started. */
+  readonly draft: VoiceMessageDraft;
 };
 
 /**
@@ -347,6 +349,41 @@ export function resolveTranscriptCommit(
           ? selection
           : { start: result.cursor, end: result.cursor },
   };
+}
+
+/** Where the transcript of a queued recording goes in the text that was sent with it. */
+export const VoiceMessageDraft = Schema.Struct({
+  text: Schema.String,
+  selection: Schema.Struct({ start: Schema.Number, end: Schema.Number }),
+  /** The composer showed rich text, so the transcript must not break its Markdown. */
+  richText: Schema.optionalKey(Schema.Literal(true)),
+});
+export type VoiceMessageDraft = typeof VoiceMessageDraft.Type;
+
+/** Puts a queued recording's transcript where the caret was, as dictating into the draft would. */
+export function insertQueuedTranscript(input: {
+  readonly text: string;
+  readonly draft: VoiceMessageDraft | undefined;
+  readonly transcript: string;
+  readonly locale: string;
+  readonly appendBoundary?: VoiceDraftSnapshot["appendBoundary"];
+}): string {
+  const { draft, transcript, locale, appendBoundary } = input;
+  const captured = draft ?? { text: "", selection: { start: 0, end: 0 } };
+  // Sending trims the end, where the caret often is, and can put a reply or effort prefix first.
+  const text = input.text.trimEnd() + captured.text.slice(captured.text.trimEnd().length);
+  const prefix =
+    text.endsWith(captured.text) && captured.text ? text.length - captured.text.length : 0;
+  const body = text.slice(prefix);
+  const result = resolveTranscriptCommit(
+    { ownerKey: "", text: captured.text, selection: captured.selection, appendBoundary },
+    { ownerKey: "", text: body, selection: { start: body.length, end: body.length } },
+    transcript,
+    locale,
+  );
+  return result.kind === "commit"
+    ? trimMessageText(text.slice(0, prefix) + result.text)
+    : input.text;
 }
 
 type VoiceInputSession = {
@@ -744,15 +781,16 @@ export class VoiceInputController {
         const uri = this.recordingUri;
         try {
           if (!uri) throw new Error("The recording has no audio to save.");
-          await deliver({ uri, locale: this.transcription?.locale ?? "auto" });
+          if (!this.capturedDraft) throw new Error("The recording has no draft.");
+          const { text, selection, appendBoundary } = this.capturedDraft;
+          await deliver({
+            uri,
+            locale: this.transcription?.locale ?? "auto",
+            draft: { text, selection, ...(appendBoundary ? { richText: true } : {}) },
+          });
         } catch {
           if (!this.isCurrent(operationToken)) return;
-          if (
-            uri &&
-            this.dependencies.retryFailedDelivery &&
-            this.transcription &&
-            this.capturedDraft
-          ) {
+          if (uri && this.transcription && this.capturedDraft) {
             const { locale, transcribe } = this.transcription;
             this.retryRecording = {
               uri,

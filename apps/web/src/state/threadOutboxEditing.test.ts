@@ -282,6 +282,21 @@ describe("outbox editing in the composer", () => {
     expect(pending.payload.localAttachments).toHaveLength(1);
   });
 
+  it("edits the text sent with a recording, and drops a recording that could not be transcribed", () => {
+    const original = entry();
+    const voice = { durationMs: 1 } as NonNullable<typeof original.payload.voice>;
+    const waiting = { ...original, payload: { ...original.payload, voice } };
+    const edit = (pending: typeof waiting) =>
+      buildEditedThreadOutboxTurn({
+        entry: pending,
+        text: "Edited",
+        keptAttachmentIds: [],
+        addedAttachments: [],
+      });
+    expect(edit(waiting)).toMatchObject({ voice, input: { message: { text: "Edited" } } });
+    expect(edit({ ...waiting, status: "failed" }).voice).toBeUndefined();
+  });
+
   it("rejects an empty edit after all attachments are removed", () => {
     expect(() =>
       buildEditedThreadOutboxTurn({

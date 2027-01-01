@@ -865,15 +865,15 @@ function ChatViewContent(props: ChatViewProps) {
     ({ entry, attachments }): ChatMessage => {
       const message = pendingOutboxMessage(entry);
       const voice = entry.payload.voice;
+      const recording =
+        voice &&
+        (transcribing
+          ? `${messages(msg("Transcribing…"))} · ${formatVoiceDuration(voice.durationMs)}`
+          : gt`Voice message · ${{ duration: formatVoiceDuration(voice.durationMs) }}`);
       return {
         ...pendingThreadCreationMessage(message),
         pendingOutbox: entry.status !== "delivered",
-        text:
-          transcribing && voice
-            ? `${messages(msg("Transcribing…"))} · ${formatVoiceDuration(voice.durationMs)}`
-            : voice
-              ? gt`Voice message · ${{ duration: formatVoiceDuration(voice.durationMs) }}`
-              : message.text,
+        text: recording ? [message.text, recording].filter(Boolean).join("\n\n") : message.text,
         attachments: attachments.map(({ attachment, url }) => ({
           ...attachment,
           ...(url ? { previewUrl: url } : {}),

@@ -36,7 +36,11 @@ import {
 import type { ServerProvider, ServerProviderModel } from "@supaterm/contracts/server";
 import { VoiceTranscriptionDestination } from "@supaterm/contracts/settings";
 import * as Schema from "effect/Schema";
-import { VoiceTranscriptionError } from "@supaterm/client-runtime/voice-input";
+import {
+  insertQueuedTranscript,
+  VoiceMessageDraft,
+  VoiceTranscriptionError,
+} from "@supaterm/client-runtime/voice-input";
 import { normalizeQueuedCodexEffort } from "@supaterm/shared/model";
 import { msg, mSource, type M } from "gt-react-native";
 import { errorDisplayMessage } from "@supaterm/client-runtime/errors";
@@ -47,6 +51,8 @@ import type { ComposerDispatchMode } from "@supaterm/client-runtime/state/compos
 import type { DraftComposerAttachment } from "../lib/composerImages";
 
 const THREAD_OUTBOX_SCHEMA_VERSION = 5;
+// Builds that read only up to version 5 would replace this text with the transcript.
+const VOICE_WITH_TEXT_SCHEMA_VERSION = 6;
 
 const QueuedThreadCreationSchema = Schema.Struct({
   projectId: ProjectId,
@@ -68,10 +74,18 @@ const QueuedVoiceRecordingSchema = Schema.Struct({
   language: Schema.String,
   extension: Schema.optional(Schema.String),
   destination: Schema.optional(Schema.NullOr(VoiceTranscriptionDestination)),
+  draft: Schema.optional(VoiceMessageDraft),
 });
 
 const QueuedThreadMessageSchema = Schema.Struct({
-  schemaVersion: Schema.Literals([1, 2, 3, 4, THREAD_OUTBOX_SCHEMA_VERSION]),
+  schemaVersion: Schema.Literals([
+    1,
+    2,
+    3,
+    4,
+    THREAD_OUTBOX_SCHEMA_VERSION,
+    VOICE_WITH_TEXT_SCHEMA_VERSION,
+  ]),
   environmentId: EnvironmentId,
   threadId: ThreadId,
   messageId: MessageId,
@@ -114,7 +128,7 @@ export interface QueuedThreadCreation {
   readonly group?: ThreadGroup;
 }
 
-/** A recording sent as the message; delivery transcribes it into `text` before sending. */
+/** A recording sent with the message; delivery transcribes it into `text` before sending. */
 export interface QueuedVoiceRecording {
   readonly durationMs: number;
   /** BCP 47, or "auto"; captured when recorded. */
@@ -123,6 +137,8 @@ export interface QueuedVoiceRecording {
   readonly extension: string;
   /** Where Send was pressed to transcribe it: null on this device, absent on rows from before the port. */
   readonly destination?: VoiceTranscriptionDestination | null;
+  /** The text and caret the recording was made with; absent on rows from older builds. */
+  readonly draft?: VoiceMessageDraft;
 }
 
 export interface QueuedThreadMessage {
@@ -195,7 +211,8 @@ export function modelSelectionsEqual(left: ModelSelectionType, right: ModelSelec
 
 export function encodeQueuedThreadMessage(message: QueuedThreadMessage): unknown {
   return encodeStoredQueuedThreadMessage({
-    schemaVersion: THREAD_OUTBOX_SCHEMA_VERSION,
+    schemaVersion:
+      message.voice && message.text ? VOICE_WITH_TEXT_SCHEMA_VERSION : THREAD_OUTBOX_SCHEMA_VERSION,
     ...message,
   });
 }
@@ -203,7 +220,7 @@ export function encodeQueuedThreadMessage(message: QueuedThreadMessage): unknown
 export function decodeQueuedThreadMessage(value: unknown): QueuedThreadMessage {
   const { schemaVersion: _, voice, ...message } = decodeStoredQueuedThreadMessage(value);
   if (voice === undefined) return message;
-  const { durationMs, language, extension, destination } = voice;
+  const { durationMs, language, extension, destination, draft } = voice;
   const recording = { durationMs, language, extension: extension ?? ".wav" };
   if (destination === undefined) {
     return {
@@ -212,7 +229,7 @@ export function decodeQueuedThreadMessage(value: unknown): QueuedThreadMessage {
       voice: recording,
     };
   }
-  return { ...message, voice: { ...recording, destination } };
+  return { ...message, voice: { ...recording, destination, ...(draft ? { draft } : {}) } };
 }
 
 export const flattenQueuedThreadMessages = flattenThreadOutboxMessages<QueuedThreadMessage>;
@@ -288,8 +305,14 @@ export function resolveQueuedVoiceTranscription(
       error instanceof Error ? error.message : m(msg("The recording couldn't be transcribed.")),
     );
   }
-  const text = outcome.transcript.trim();
-  if (text.length === 0) return hold(m(msg("No speech was detected.")));
-  const { voice: _, failure: __, ...rest } = message;
+  const transcript = outcome.transcript.trim();
+  if (transcript.length === 0) return hold(m(msg("No speech was detected.")));
+  const { voice, failure: _, ...rest } = message;
+  const text = insertQueuedTranscript({
+    text: message.text,
+    draft: voice?.draft,
+    transcript,
+    locale: voice?.language ?? "auto",
+  });
   return { step: "transcribed", message: { ...rest, text } };
 }

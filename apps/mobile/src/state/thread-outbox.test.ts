@@ -251,7 +251,7 @@ describe("thread outbox", () => {
         environmentId: "environment-1",
       }),
     ).toThrow();
-    expect(() => decodeQueuedThreadMessage({ schemaVersion: 6, ...message })).toThrow();
+    expect(() => decodeQueuedThreadMessage({ schemaVersion: 7, ...message })).toThrow();
   });
 
   it("round-trips voice messages and held messages, including ones an older build queued", () => {
@@ -272,6 +272,15 @@ describe("thread outbox", () => {
     const roundTrip = (value: QueuedThreadMessage) =>
       decodeQueuedThreadMessage(JSON.parse(JSON.stringify(encodeQueuedThreadMessage(value))));
     expect(roundTrip(voiceMessage)).toEqual(voiceMessage);
+    const withText: QueuedThreadMessage = {
+      ...voiceMessage,
+      text: "Fix this:",
+      voice: {
+        ...voiceMessage.voice!,
+        draft: { text: "Fix this:", selection: { start: 9, end: 9 } },
+      },
+    };
+    expect(roundTrip(withText)).toEqual(withText);
     expect(roundTrip({ ...message, failure: "Not sent." })).toEqual({
       ...message,
       failure: "Not sent.",
@@ -292,13 +301,12 @@ describe("thread outbox", () => {
     });
   });
 
-  it("queues a recording with photos but keeps text, context and files in the dictation flow", () => {
-    const draft = { text: "  ", attachments: [{ type: "image" }], contextCount: 0 };
-    expect(canQueueVoiceMessage(draft)).toBe(true);
-    expect(canQueueVoiceMessage({ ...draft, attachments: [] })).toBe(true);
-    expect(canQueueVoiceMessage({ ...draft, text: "Describe this" })).toBe(false);
-    expect(canQueueVoiceMessage({ ...draft, contextCount: 1 })).toBe(false);
-    expect(canQueueVoiceMessage({ ...draft, attachments: [{ type: "file" }] })).toBe(false);
+  it("queues a recording with any draft but a command, which needs its spoken text first", () => {
+    const file = { type: "file" };
+    expect(canQueueVoiceMessage({ text: "", attachments: [] })).toBe(true);
+    expect(canQueueVoiceMessage({ text: "Describe this", attachments: [file] })).toBe(true);
+    expect(canQueueVoiceMessage({ text: " /side", attachments: [] })).toBe(false);
+    expect(canQueueVoiceMessage({ text: "", attachments: Array(101).fill("file") })).toBe(false);
   });
 
   it("resolves a queued recording's transcription into text, a hold, or a retry", () => {
@@ -314,6 +322,22 @@ describe("thread outbox", () => {
     expect(resolveQueuedVoiceTranscription(message, { transcript: "  ship it  " })).toEqual({
       step: "transcribed",
       message: { ...text, text: "ship it" },
+    });
+    expect(
+      resolveQueuedVoiceTranscription(
+        {
+          ...message,
+          text: "Fix this: then test it",
+          voice: {
+            ...message.voice!,
+            draft: { text: "Fix this: then test it", selection: { start: 9, end: 9 } },
+          },
+        },
+        { transcript: "the login bug" },
+      ),
+    ).toMatchObject({
+      step: "transcribed",
+      message: { text: "Fix this: the login bug then test it" },
     });
     expect(resolveQueuedVoiceTranscription(message, { transcript: " " })).toEqual(
       hold("No speech was detected."),

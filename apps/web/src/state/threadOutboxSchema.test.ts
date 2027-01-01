@@ -104,6 +104,17 @@ describe("stored thread outbox compatibility", () => {
       Schema.Struct({ ...StoredOutboxEntry.fields, schemaVersion: Schema.Literals([1, 2]) }),
     );
     expect(() => decodeOlderBuild(saved)).toThrow();
+    const { message } = saved.payload.input;
+    const { schemaVersion: _, ...unversioned } = saved;
+    const withText = encodeStoredOutboxEntry({
+      ...unversioned,
+      payload: {
+        ...saved.payload,
+        input: { ...saved.payload.input, message: { ...message, text: "Fix this:" } },
+      },
+    });
+    expect(withText.schemaVersion).toBeGreaterThan(4);
+    expect(decodeStored(withText).payload.input.message.text).toBe("Fix this:");
   });
 
   it("continues loading messages persisted by older clients", () => {

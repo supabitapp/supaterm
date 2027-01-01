@@ -637,8 +637,9 @@ export function useThreadComposerState(input: { readonly workspaceMissing?: bool
         threadId: thread.id,
         messageId,
         commandId: CommandId.make(metadata.commandId),
-        text: "",
+        text: draft.text,
         attachments: draft.attachments,
+        context: draft.context,
         modelSelection:
           draft.modelSelection ??
           resolveThreadModelSelection(selectedEnvironmentRuntime?.serverConfig, thread),
@@ -651,14 +652,19 @@ export function useThreadComposerState(input: { readonly workspaceMissing?: bool
         durationMs: recording.durationMs,
         language: recording.locale,
         destination: recording.destination,
+        draft: recording.draft,
       },
     ).then(
       () => {
         if (
-          draft.attachments.length > 0 &&
+          (draft.text || draft.context || draft.attachments.length > 0) &&
           sameComposerDraftContent(draft, getComposerDraftSnapshot(threadKey))
         ) {
           clearComposerDraftContent(threadKey);
+          // The outbox now holds the message; a kill before the debounced save would bring the draft back.
+          void flushComposerDrafts().catch((error) => {
+            console.warn("[composer-drafts] failed to persist a sent draft", error);
+          });
         }
         return messageId;
       },

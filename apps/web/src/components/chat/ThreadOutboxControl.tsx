@@ -181,11 +181,16 @@ export function ThreadOutboxControl({
                   ) : null}
                   <QueuedMessageText
                     text={
-                      entry.payload.voice
-                        ? gt`Voice message · ${{
-                            duration: formatVoiceDuration(entry.payload.voice.durationMs),
-                          }}`
-                        : queuedMessagePreview(entry.payload.input.message.text) || gt`Attachment`
+                      [
+                        queuedMessagePreview(entry.payload.input.message.text),
+                        entry.payload.voice
+                          ? gt`Voice message · ${{
+                              duration: formatVoiceDuration(entry.payload.voice.durationMs),
+                            }}`
+                          : "",
+                      ]
+                        .filter(Boolean)
+                        .join("\n") || gt`Attachment`
                     }
                   />
                   {attachmentNames ? (
@@ -253,7 +258,11 @@ export function ThreadOutboxControl({
                   <Button
                     size="icon-xs"
                     variant="ghost-muted"
-                    aria-label={gt`Edit pending message`}
+                    aria-label={
+                      entry.payload.voice && entry.status === "failed"
+                        ? gt`Edit text and remove recording`
+                        : gt`Edit pending message`
+                    }
                     disabled={busy || props.editingMessageId !== null}
                     onClick={() => {
                       void act(() => props.onEditMessage(entry));
@@ -262,7 +271,7 @@ export function ThreadOutboxControl({
                     <PencilIcon />
                   </Button>
                 ) : null}
-                {!isEditing && canCancelEntry(entry) ? (
+                {!isEditing && canChangeEntry(entry) ? (
                   <Button
                     size="icon-xs"
                     variant="ghost-muted"
@@ -309,15 +318,15 @@ export function ThreadOutboxControl({
 }
 
 function canChangeEntry(entry: PendingThreadTurn) {
-  return !entry.attempted || entry.status === "failed";
-}
-
-function canCancelEntry(entry: PendingThreadTurn) {
-  return canChangeEntry(entry) || entry.payload.voice !== undefined;
+  return !entry.attempted || entry.status === "failed" || entry.payload.voice !== undefined;
 }
 
 function canEditEntry(entry: PendingThreadTurn) {
+  const { voice, input } = entry.payload;
   return (
-    canChangeEntry(entry) && entry.issue !== "unconfirmed" && entry.payload.voice === undefined
+    canChangeEntry(entry) &&
+    entry.issue !== "unconfirmed" &&
+    // A recording sent on its own has no text to edit, and one being transcribed needs its text.
+    (voice === undefined || (input.message.text !== "" && !webThreadOutbox.isSending(entry.id)))
   );
 }

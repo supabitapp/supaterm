@@ -1,7 +1,12 @@
 import { deriveThreadTitleSeed } from "@supaterm/client-runtime/operations";
 import { shouldRetryVoiceTranscription } from "@supaterm/client-runtime/thread-outbox";
-import { VoiceTranscriptionError } from "@supaterm/client-runtime/voice-input";
+import { richTextAppendBoundary } from "@supaterm/client-runtime/composer-editor/rich-text-doc";
+import {
+  insertQueuedTranscript,
+  VoiceTranscriptionError,
+} from "@supaterm/client-runtime/voice-input";
 import { EnvironmentInternalError } from "@supaterm/contracts/environmentHttp";
+import { stripClaudePromptEffortPrefix } from "@supaterm/shared/model";
 import * as Schema from "effect/Schema";
 import { getMessages, msg, type M } from "gt-react";
 
@@ -62,22 +67,33 @@ export async function transcribeQueuedVoiceTurn(
       retryable: false,
     });
   const cleanup = transcriber.cleanUp(transcript, voice, payload.environmentId);
-  const text = cleanup
+  const spoken = cleanup
     ? await cleanup.then(
         (cleaned) => cleaned.trim() || transcript,
         () => transcript,
       )
     : transcript;
+  const text = insertQueuedTranscript({
+    text: turn.input.message.text,
+    draft: voice.draft,
+    transcript: spoken,
+    locale: voice.locale,
+    appendBoundary: voice.draft?.richText ? richTextAppendBoundary : undefined,
+  });
   const input = { ...turn.input, message: { ...turn.input.message, text } };
-  const bootstrap = input.bootstrap;
-  if (!bootstrap?.createThread) return { ...turn, input };
-  const title = deriveThreadTitleSeed({ text, attachments: input.message.attachments }, m);
+  const title = deriveThreadTitleSeed(
+    { text: stripClaudePromptEffortPrefix(text), attachments: input.message.attachments },
+    m,
+  );
+  const { bootstrap } = input;
   return {
     ...turn,
     input: {
       ...input,
       titleSeed: title,
-      bootstrap: { ...bootstrap, createThread: { ...bootstrap.createThread, title } },
+      ...(bootstrap?.createThread
+        ? { bootstrap: { ...bootstrap, createThread: { ...bootstrap.createThread, title } } }
+        : {}),
     },
   };
 }

@@ -2613,15 +2613,9 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     !isEditingQueuedMessage &&
     activePendingProgress === null &&
     pendingUserInputs.length === 0 &&
-    replyTo === null &&
     canQueueVoiceMessage({
       text: prompt,
       attachments: [...composerImages, ...composerFiles],
-      contextCount:
-        composerTerminalContexts.length +
-        composerPreviewAnnotations.length +
-        composerReviewComments.length +
-        composerReferenceContexts.length,
     });
   const micDisabled = dictationDisabled && !speechInput.destinationDisconnected;
   const dictationShortcutLabel = useDictationShortcut({
@@ -3015,6 +3009,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
         speechInput.state.phase === "recording" &&
         canSendVoiceMessage &&
         !hasPendingKeys(attachmentTargetKey) &&
+        !pendingDraftWork.has(attachmentTargetKey) &&
         readCanQueueComposerMessage(environmentId)
           ? onPrepareVoiceSend(
               dispatchMode ??
