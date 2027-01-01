@@ -4699,6 +4699,7 @@ it.effect(
       assert.deepEqual(decodedCompactBootstrap.config.sparseSettings, {
         linkedEnvironmentsEnabled: true,
         nextPromptSuggestionsEnabled: true,
+        providerDisplayNamesMigrated: true,
       });
 
       const expandedBootstrap = {
