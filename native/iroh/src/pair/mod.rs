@@ -260,7 +260,8 @@ async fn attempt(
 /// payload the host hands over once both sides have confirmed.
 pub async fn join(dialer: &Dialer, text: &str, lookup_url: &str) -> Result<String, JoinFailure> {
     let words: PairingWords = text.parse().map_err(|_| JoinFailure::InvalidWords)?;
-    let client = Client::new(lookup_url, &dialer.endpoint).map_err(|_| JoinFailure::Unreachable)?;
+    let client =
+        Client::new(lookup_url, &dialer.endpoint()).map_err(|_| JoinFailure::Unreachable)?;
     let deadline = Instant::now() + JOIN_DEADLINE;
     let bucket = code::bucket_at(now_seconds());
     let buckets = [Some(bucket), bucket.checked_sub(1), bucket.checked_add(1)];
@@ -289,7 +290,7 @@ pub async fn join(dialer: &Dialer, text: &str, lookup_url: &str) -> Result<Strin
         match found {
             Some((lookup, Record::Waiting { id, relays })) => {
                 let host = dialer.addr(id, &relays, &[]).await;
-                match attempt(&dialer.endpoint, &words, &lookup, host).await {
+                match attempt(&dialer.endpoint(), &words, &lookup, host).await {
                     Ok(payload) => return Ok(payload),
                     Err(Attempt::Busy) if Instant::now() < deadline => {
                         tokio::time::sleep(BUSY_RETRY).await;
