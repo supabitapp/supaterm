@@ -232,7 +232,10 @@ function claimSources(
         if (source.status !== status) continue;
         const key = sourceKey(source.fingerprint);
         if (ownerScanByFingerprint.has(key)) {
-          duplicates.push(`${environment.label}: ${source.fingerprint.resolvedHomePath}`);
+          // Cursor usage belongs to an account, so environments sharing it share no directory.
+          if (source.fingerprint.provider !== "cursor") {
+            duplicates.push(`${environment.label}: ${source.fingerprint.resolvedHomePath}`);
+          }
           continue;
         }
         ownerScanByFingerprint.set(key, { environment, source });
