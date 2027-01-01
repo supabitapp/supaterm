@@ -6,24 +6,26 @@ session ownership here prevents competing reconnect loops.
 
 ## One transport retry owner
 
-- Only the [supervisor](../../packages/client-runtime/src/connection/supervisor.ts) retries transport.
-  Endpoint resolution and opening an RPC session are single attempts. Transient failures back off
-  with jitter, and a short-lived connection does not reset the backoff. Offline and auth failures
-  wait for an explicit wakeup. No signal reports a host becoming reachable while the network
-  interface stays up, so the cap, which matches the host's relay reconnect cap, bounds how long a
-  client sits idle. Jitter keeps clients of a restarted server from reconnecting together.
+- Only the [supervisor](../../packages/client-runtime/src/connection/supervisor.ts) retries
+  transport. Endpoint resolution and opening an RPC session are single attempts. Transient
+  failures back off with jitter, and a short-lived connection does not reset the backoff. Offline
+  and auth failures wait for an explicit wakeup. A return to the app or a new network starts the
+  backoff over, because the first attempt can fail while a VPN is still coming up. No signal
+  reports a host becoming reachable while the network interface stays up, so the cap, which
+  matches the host's relay reconnect cap, bounds how long a client sits idle. Jitter keeps clients
+  of a restarted server from reconnecting together.
 - Connect a better route beside the live session, which ends only once the new one is ready. That
   makes it safe to reconnect over the last working route first, whatever the saved order. The saved
   order leads again once the user changes it, and while an SSH route sits above the last one,
   because no check can find an SSH route to move back to.
 - Foregrounding, network changes, explicit retries, offline reports and an unanswered request probe
-  the session first. OS offline reports are often wrong, especially for loopback. Only a failed probe
-  replaces the socket, with one exception: a socket that died during suspension can give no close
-  event. After a long mobile suspension, a direct route races a replacement against the probe. A
-  relay route races one only after the quick probe deadline, because its sockets close when iOS
-  suspends the native tunnel. An SSH route never does, because its tunnel costs too much to open on
-  speculation. Desktop takes system wake from Electron's power monitor, because the window can stay
-  visible across sleep.
+  the session first. OS offline reports are often wrong, especially for loopback. Only a failed
+  probe replaces the socket, with one exception: a socket that died during suspension can give no
+  close event. After a long mobile suspension, a direct route races a replacement against the
+  probe. After a mobile resume or a network change, a relay route starts one only at the quick
+  probe deadline, and the old socket can still win until the standard deadline, because a live relay
+  socket can answer that late. An SSH route never does, because its tunnel costs too much to open on speculation. Desktop takes system wake
+  from Electron's power monitor, because the window can stay visible across sleep.
 - On an [Encrypted Relay](./06_encrypted-relay.md) route, those probes wait for the WebSocket itself.
   The tunnel carries HTTP on separate streams, so it can answer HTTP while WebSocket replies are
   delayed.

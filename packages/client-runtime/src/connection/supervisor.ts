@@ -66,6 +66,7 @@ const SESSION_LOSS_RETRY_DELAY_MS = 250;
 // answer, and that is not a reason to drop a working connection.
 const CONNECTION_ESTABLISHMENT_TIMEOUT = "15 seconds";
 const synchronizationTimeout = Duration.millis(ConnectionDriver.ROUTE_SNAPSHOT_TIMEOUT_MS);
+const REPLACEMENT_RETRY_NANOS = Duration.toNanosUnsafe("1 second");
 const QUICK_PROBE = { timeout: "3 seconds", checksHost: true } as const;
 const STANDARD_PROBE = { timeout: "15 seconds", checksHost: true } as const;
 const SOCKET_ONLY_PROBE = { timeout: STANDARD_PROBE.timeout, checksHost: false } as const;
@@ -76,7 +77,7 @@ interface ProbePlan {
   readonly checksHost: boolean;
   readonly racesUntil?: Duration.Input;
 }
-const RELAY_LONG_RESUME_PROBE = {
+const RELAY_RECOVERY_PROBE = {
   timeout: QUICK_PROBE.timeout,
   checksHost: false,
   racesUntil: STANDARD_PROBE.timeout,
@@ -256,10 +257,10 @@ interface SilentRoute {
   readonly until: bigint;
 }
 
-function replacementRace(plan: ProbePlan, start: bigint) {
+function raceEndFor(plan: ProbePlan, start: bigint) {
   return plan.racesUntil === undefined
     ? undefined
-    : { plan, end: start + Duration.toNanosUnsafe(plan.racesUntil) };
+    : start + Duration.toNanosUnsafe(plan.racesUntil);
 }
 
 function backOffSilentRoute(previous: SilentRoute | undefined, now: bigint): SilentRoute {
@@ -1084,18 +1085,16 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
   const racesReplacementOnResume = (routeKind: ConnectionRouteKind | undefined) =>
     routeKind === "lan" || routeKind === "tailnet" || routeKind === "vpn" || routeKind === "public";
 
-  // Encrypted Relay carries HTTP and WebSocket replies on separate streams, even over direct Wi-Fi.
-  const sessionProbeFor = (routeKind: ConnectionRouteKind | undefined) =>
-    routeKind === "relay" ? SOCKET_ONLY_PROBE : STANDARD_PROBE;
   // Only loopback and LAN answer within 3 seconds reliably. A tailnet
   // over DERP, a VPN, or the relay can spike past it on a live socket.
-  const networkChangePlan = (routeKind: ConnectionRouteKind | undefined) =>
-    answersQuickly(routeKind) ? QUICK_PROBE : sessionProbeFor(routeKind);
+  const networkChangePlan = (routeKind: ConnectionRouteKind | undefined): ProbePlan => {
+    if (routeKind === "relay") return RELAY_RECOVERY_PROBE;
+    return answersQuickly(routeKind) ? QUICK_PROBE : STANDARD_PROBE;
+  };
   const probePlanFor = (
     next: ConnectedLeaseSignal,
     routeKind: ConnectionRouteKind | undefined,
   ): ProbePlan | undefined => {
-    const sessionProbe = sessionProbeFor(routeKind);
     switch (next._tag) {
       case "RetryRequested":
         return QUICK_PROBE;
@@ -1108,7 +1107,7 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
         // answer starts a reconnect as quickly as a missing one.
         // A socket from before a sleep is suspect in the same way.
         if (next.afterLongBackground === true) {
-          return routeKind === "relay" ? RELAY_LONG_RESUME_PROBE : QUICK_PROBE;
+          return routeKind === "relay" ? RELAY_RECOVERY_PROBE : QUICK_PROBE;
         }
         if (next.reason === "system-resumed") return QUICK_PROBE;
         if (next.reason !== "application-resumed" && next.reason !== "network-changed") {
@@ -1116,7 +1115,9 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
         }
         return networkChangePlan(routeKind);
       case "RequestUnanswered":
-        return sessionProbe;
+        // Encrypted Relay carries HTTP and WebSocket replies on separate streams, even over
+        // direct Wi-Fi.
+        return routeKind === "relay" ? SOCKET_ONLY_PROBE : STANDARD_PROBE;
       case "ConnectRequested":
       case "DisconnectRequested":
       case "BetterRouteAvailable":
@@ -1295,7 +1296,8 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
         Effect.andThen(stopSilentSocketCheck),
       );
       let longResumeStartedAt = yield* Clock.monotonicTimeNanos;
-      let pendingRace = replacementRace(plan, longResumeStartedAt);
+      // Only the end of an outage moves it, so signals and failed replacements cannot extend it.
+      let raceEnd = raceEndFor(plan, longResumeStartedAt);
       let deadline = longResumeStartedAt + Duration.toNanosUnsafe(plan.timeout);
       for (;;) {
         const remaining = deadline - (yield* Clock.monotonicTimeNanos);
@@ -1334,6 +1336,10 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
           }
           if (replacementFiber) yield* replacement.discardStarted(replacementFiber);
           replacementFiber = undefined;
+          if (raceEnd !== undefined) {
+            const retryAt = (yield* Clock.monotonicTimeNanos) + REPLACEMENT_RETRY_NANOS;
+            if (retryAt < deadline) deadline = retryAt;
+          }
           continue;
         }
         if (probeEvent._tag === "SocketAlive") {
@@ -1356,9 +1362,8 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
           return true;
         }
         if (probeEvent._tag === "TimedOut") {
-          if (pendingRace !== undefined) {
-            deadline = pendingRace.end;
-            pendingRace = undefined;
+          if (raceEnd !== undefined && deadline < raceEnd && replacementFiber === undefined) {
+            deadline = raceEnd;
             replacementFiber = yield* startReplacement(lease);
             continue;
           }
@@ -1415,9 +1420,11 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
         if (shouldCheckBetterRoutes(probeEvent.signal)) yield* requestBetterRouteCheck(lease);
         if (probeEvent.signal._tag === "NetworkChanged" && probeEvent.signal.wasOffline) {
           const now = yield* Clock.monotonicTimeNanos;
-          const back = pendingRace?.plan ?? networkChangePlan(routeKind);
+          const back = networkChangePlan(routeKind);
           deadline = now + Duration.toNanosUnsafe(back.timeout);
-          pendingRace = replacementRace(back, now);
+          raceEnd = raceEndFor(back, now);
+          // A replacement dialed before the outage may hang on the network that is gone.
+          if (raceEnd !== undefined) yield* cancelLosingReplacement;
           // A host check from before the outage has spent its silence allowance offline.
           yield* stopSilentSocketCheck;
           silentSocket = undefined;
@@ -1428,18 +1435,21 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
           // A retry or network signal wants a definite answer, even when its
           // own deadline lands after the foreground one.
           if (!isForegroundProbe(probeEvent.signal)) toleratesMiss = false;
+          const now = yield* Clock.monotonicTimeNanos;
           if (isLongResume(probeEvent.signal) && !longResume) {
             longResume = true;
-            longResumeStartedAt = yield* Clock.monotonicTimeNanos;
-            pendingRace = replacementRace(signalPlan, longResumeStartedAt);
+            longResumeStartedAt = now;
           }
           if (signalPlan.checksHost) {
             if (silentSocket === undefined) yield* startSilentSocketCheck();
             else recheck = true;
           }
-          const now = yield* Clock.monotonicTimeNanos;
           const signalDeadline = now + Duration.toNanosUnsafe(signalPlan.timeout);
-          if (signalDeadline < deadline) deadline = signalDeadline;
+          // A race already under way keeps its deadline, or the signal would cut it to 3 seconds.
+          if (signalPlan.racesUntil === undefined || replacementFiber === undefined) {
+            if (signalDeadline < deadline) deadline = signalDeadline;
+            raceEnd ??= raceEndFor(signalPlan, now);
+          }
           diagnose?.({
             type: "escalation",
             trigger: probeTrigger(probeEvent.signal),
@@ -1824,37 +1834,23 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
     return outcome;
   }, Effect.ensuring(endLease));
 
-  const waitForRetrySignal = Effect.fnUntraced(function* (delayMs: number) {
-    // oxlint-disable-next-line effecttsgo/race-first-with-sleep-to-timeout -- The sleep is the retry delay, not a timeout around the signal loop.
-    return yield* Effect.raceFirst(
-      Effect.sleep(delayMs).pipe(Effect.as(null)),
-      Effect.gen(function* () {
-        for (;;) {
-          const next = yield* Queue.take(signals);
-          switch (next._tag) {
-            case "Wakeup":
-              return ConnectionWakeups.isForegroundWakeup(next.reason) ? next.reason : null;
-            case "ConnectRequested":
-            case "DisconnectRequested":
-            case "RetryRequested":
-            case "NetworkChanged":
-              return null;
-            case "BetterRouteAvailable":
-              break;
-          }
-        }
-      }),
-    );
-  });
+  // A new network can take a moment to carry traffic, so a failure on it retries soon instead of
+  // after the delay that grew on the old one.
+  const recoverySignal = (next: SupervisorSignal): ConnectionWakeups.ConnectionWakeup | null => {
+    if (next._tag === "NetworkChanged")
+      return next.network === "offline" ? null : "network-changed";
+    if (next._tag !== "Wakeup" || next.reason === "application-background") return null;
+    return next.reason;
+  };
 
   const waitForSignal = Queue.take(signals).pipe(
     Effect.repeat({ while: (next) => next._tag === "BetterRouteAvailable" }),
-    Effect.map((next) =>
-      next._tag === "Wakeup" && ConnectionWakeups.isForegroundWakeup(next.reason)
-        ? next.reason
-        : null,
-    ),
+    Effect.map(recoverySignal),
   );
+
+  const waitForRetrySignal = (delayMs: number) =>
+    // oxlint-disable-next-line effecttsgo/race-first-with-sleep-to-timeout -- The sleep is the retry delay, not a timeout around the signal wait.
+    Effect.raceFirst(Effect.sleep(delayMs).pipe(Effect.as(null)), waitForSignal);
 
   const run = Effect.fnUntraced(function* () {
     let failureCount = 0;
@@ -1899,9 +1895,9 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
           latestFailure = null;
           yield* setState(connectingState(currentIntent, generation, 1, null));
         }
-        const applicationActivated = yield* waitForSignal;
-        if (applicationActivated !== null) {
-          retryImmediately(applicationActivated === "application-resumed");
+        const recovered = yield* waitForSignal;
+        if (recovered !== null) {
+          retryImmediately(recovered === "application-resumed");
         }
         continue;
       }
@@ -1909,9 +1905,9 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
         yield* clearLease;
         yield* replacement.discard;
         yield* setState(offlineState(currentIntent, generation, failureCount + 1, latestFailure));
-        const applicationActivated = yield* waitForSignal;
-        if (applicationActivated !== null) {
-          retryImmediately(applicationActivated === "application-resumed");
+        const recovered = yield* waitForSignal;
+        if (recovered !== null) {
+          retryImmediately(recovered === "application-resumed");
         }
         continue;
       }
@@ -2014,9 +2010,9 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
           retryAt: null,
           refusedRouteIds: NO_REFUSED_ROUTES,
         });
-        const applicationActivated = yield* waitForSignal;
-        if (applicationActivated !== null) {
-          retryImmediately(applicationActivated === "application-resumed");
+        const recovered = yield* waitForSignal;
+        if (recovered !== null) {
+          retryImmediately(recovered === "application-resumed");
         }
         continue;
       }
@@ -2055,11 +2051,9 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
         refusedRouteIds: NO_REFUSED_ROUTES,
       });
       const retry = waitForRetrySignal(delayMs);
-      const applicationActivated = yield* records
-        ? Effect.raceFirst(retry, records.changed)
-        : retry;
-      if (applicationActivated !== null) {
-        retryImmediately(applicationActivated === "application-resumed");
+      const recovered = yield* records ? Effect.raceFirst(retry, records.changed) : retry;
+      if (recovered !== null) {
+        retryImmediately(recovered === "application-resumed");
       }
     }
   });
