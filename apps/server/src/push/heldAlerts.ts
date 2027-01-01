@@ -36,6 +36,7 @@ type HeldAlert = typeof HeldAlert.Type;
 export interface AlertEntry {
   readonly id: string;
   readonly item: AlertItem;
+  readonly confirming?: boolean;
   readonly readFrom: number;
 }
 
@@ -150,11 +151,12 @@ export const makeHeldAlerts = Effect.fn("MobilePush.heldAlerts")(function* (
         const until = Math.min(carried, at + PHONE_ALERT_HOLD_MS);
         alert = { threadId, id: entry.id, run, at, readFrom: entry.readFrom, until };
       }
-      if (!alert) send.push(entry);
-      else if (isRead(alert, threads)) read.push(entry.id);
-      else if (now < alert.until) {
+      if (!alert) {
+        if (!entry.confirming) send.push(entry);
+      } else if (isRead(alert, threads)) read.push(entry.id);
+      else if (entry.confirming || now < alert.until) {
         next.set(threadId, alert);
-        due = Math.min(due, alert.until);
+        if (!entry.confirming) due = Math.min(due, alert.until);
       } else {
         // Android drops an alert older than the thread's last one, so a late one carries its send time.
         send.push({ ...entry, readFrom: alert.readFrom, item: { ...entry.item, occurredAt: now } });

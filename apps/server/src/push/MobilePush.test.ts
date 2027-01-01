@@ -1225,9 +1225,10 @@ it.effect("keeps a held alert through a next turn, which cannot postpone it", ()
 );
 
 it.effect.each([
-  { name: "sends a held alert a restart interrupted", read: false },
-  { name: "drops a held alert read before a restart finished", read: true },
-] as const)("$name", ({ read }) =>
+  { name: "sends a held alert a restart interrupted", read: false, elapsed: 60 },
+  { name: "drops a held alert read before a restart finished", read: true, elapsed: 60 },
+  { name: "keeps a held alert through a restart during confirmation", read: false, elapsed: 3 },
+] as const)("$name", ({ read, elapsed }) =>
   Effect.gen(function* () {
     const desk = yield* atDesk;
     const { s, thread, alerts } = desk;
@@ -1237,11 +1238,11 @@ it.effect.each([
       yield* TestClock.adjust("2 seconds");
       yield* desk.report();
       yield* s.run(thread, "held", "completed");
-      yield* TestClock.adjust("60 seconds");
+      yield* TestClock.adjust(elapsed * 1_000);
       assert.lengthOf(alerts(), 0);
     }).pipe(Effect.provide(desk.push));
     if (read) yield* desk.visit(thread);
-    yield* TestClock.adjust("90 seconds");
+    yield* TestClock.adjust((150 - elapsed) * 1_000);
     yield* TestClock.adjust("10 seconds").pipe(Effect.provide(desk.push));
     assert.lengthOf(alerts(), read ? 0 : 1);
     yield* TestClock.adjust("10 minutes").pipe(Effect.provide(desk.push));

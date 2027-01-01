@@ -217,7 +217,7 @@ const alertItem = (
   model: bounded(row.thread.modelSelection.model, 64),
 });
 
-/** Every wait and confirmed result on the rows, and which of them are fresh enough to alert. */
+/** Every wait and result on the rows, and which of them are fresh enough to alert. */
 function alertCandidates(
   rows: ReadonlyArray<ListedRow>,
   holds: Holds,
@@ -241,10 +241,13 @@ function alertCandidates(
     present.add(id);
     const held = isHeld(row.thread.id, id);
     if (times.effective < serviceStart && !held) continue;
-    if (now < times.confirmAt) due = Math.min(due, times.confirmAt);
-    else if (held || now - times.effective <= resultFreshnessMs + completionConfirmationMs)
+    // Record computer holds before confirmation so a restart during the wait cannot lose one.
+    const confirming = now < times.confirmAt;
+    if (confirming) due = Math.min(due, times.confirmAt);
+    if (held || now - times.effective <= resultFreshnessMs + completionConfirmationMs)
       fresh.push({
         id,
+        confirming,
         readFrom: times.readFrom,
         item: { ...alertItem(row, times.result.status, times.effective), run: times.result.runId },
       });
@@ -644,7 +647,8 @@ export const makeActivityTracker = Effect.fn("MobilePush.activityTracker")(funct
     else emptySince = undefined;
     const identitiesFor = (registration: Registration) =>
       new Set(
-        alerts.fresh.flatMap(({ id, item }) =>
+        alerts.fresh.flatMap(({ id, item, confirming }) =>
+          !confirming &&
           card.shown.has(item.threadId) &&
           (item.kind !== "completed" || !registration.onlyWhenNeeded)
             ? [id]
