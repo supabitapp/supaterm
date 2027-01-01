@@ -129,7 +129,9 @@ export const resolveHeadlessConnectionString = (
     const addresses = options.privateEndpoints.flatMap(({ httpBaseUrl }) =>
       httpBaseUrl.startsWith("http://") ? [new URL(httpBaseUrl).hostname] : [],
     );
-    const routable = addresses.filter((value) => !isBenchmarkingAddressHost(value));
+    const routable = addresses.filter(
+      (value) => !isBenchmarkingAddressHost(value) && !isLinkLocalAddress(normalizeHost(value)),
+    );
     const address =
       routable.find((value) => !isSharedAddressSpaceHost(value)) ?? routable[0] ?? addresses[0];
     return resolveLocalOrigin(address ?? host, port);
@@ -138,10 +140,14 @@ export const resolveHeadlessConnectionString = (
     (entry) => entry ?? [],
   );
   const ipv4 = entries.filter((entry) => !entry.internal && isIpv4Family(entry.family));
+  const ipv6 = entries.filter((entry) => !entry.internal && isIpv6Family(entry.family));
   const external =
-    ipv4.find((entry) => !isBenchmarkingAddressHost(entry.address)) ??
+    ipv4.find(
+      (entry) => !isBenchmarkingAddressHost(entry.address) && !isLinkLocalAddress(entry.address),
+    ) ??
     ipv4[0] ??
-    entries.find((entry) => !entry.internal && isIpv6Family(entry.family));
+    ipv6.find((entry) => !isLinkLocalAddress(entry.address)) ??
+    ipv6[0];
   return resolveLocalOrigin(external?.address ?? host, port);
 };
 

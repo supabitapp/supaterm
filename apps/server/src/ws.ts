@@ -2900,18 +2900,7 @@ export const layerServerLifecycleAndTelemetryWsRpc = (currentSessionId: AuthSess
       const rpcClientId = RpcClientId.make(yield* random.intBetween(0, Number.MAX_SAFE_INTEGER));
       const resourceTelemetry = yield* ResourceTelemetry.ResourceTelemetry;
       yield* Effect.addFinalizer(() =>
-        Ref.get(rpcClientIds).pipe(
-          Effect.flatMap((clientIds) =>
-            Effect.forEach(
-              clientIds,
-              (clientId) => backgroundPolicy.removeRpcClient(currentSessionId, clientId),
-              {
-                discard: true,
-              },
-            ),
-          ),
-          Effect.ignore,
-        ),
+        backgroundPolicy.removeRpcClient(currentSessionId, rpcClientId),
       );
       return ServerLifecycleAndTelemetryWsRpcGroup.of({
         [WS_METHODS.serverProbe]: (_input) =>

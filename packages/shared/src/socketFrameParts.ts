@@ -35,7 +35,8 @@ export const SOCKET_FRAME_PART_PREFIX = "\u001e";
 const LONG_ASCII_RUN = 16;
 
 /** Every part of a split message but its last. */
-export const isSocketFramePart = (frame: string): boolean => frame.startsWith(PART_PREFIX);
+export const isSocketFramePart = (frame: string): boolean =>
+  frame.startsWith(SOCKET_FRAME_PART_PREFIX);
 
 // The RPC client only counts frames that decode to messages as liveness, and
 // ignores pongs, so each held-back part reads to it as one.
@@ -128,7 +129,7 @@ export function joinSocketFrameParts(socket: Socket.Socket): Socket.Socket {
       let pending = "";
       const join = (frame: string | Uint8Array) => {
         if (typeof frame !== "string") return frame;
-        if (frame.startsWith(SOCKET_FRAME_PART_PREFIX)) {
+        if (isSocketFramePart(frame)) {
           pending += frame.slice(SOCKET_FRAME_PART_PREFIX.length);
           return PART_RECEIVED_FRAME;
         }

@@ -3129,33 +3129,7 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
         const hook = (yield* gitAtLeast(fetchCwd, 28)) ? yield* statusFetchHook : null;
         // Each refs invalidation republishes status and resets idle poll backoff, so a fetch that
         // moved nothing must not cause one.
-        const refsMoved = path.join(hooks, "refs-moved");
-        const quoted = (directory: string) =>
-          `'${(hostPlatform === "win32" ? directory.replaceAll("\\", "/") : directory).replaceAll("'", "'\\''")}'`;
-        const target = quoted(objectsPath);
-        const writeHook = Effect.gen(function* () {
-          yield* fileSystem.makeDirectory(hooks);
-          yield* fileSystem.writeFileString(
-            hook,
-            [
-              "#!/bin/sh",
-              'test "$1" = prepared || exit 0',
-              "read -r _ || exit 0",
-              "cat >/dev/null",
-              `: > ${quoted(refsMoved)} || exit 1`,
-              `cd ${quoted(privateObjects)} || exit 1`,
-              "for f in pack/pack-*.pack pack/pack-*.rev pack/pack-*.promisor [0-9a-f][0-9a-f]/* pack/pack-*.idx; do",
-              '  test -f "$f" || continue',
-              `  test -e ${target}/"$f" && continue`,
-              `  t=${target}/"\${f%/*}/tmp_supaterm_\${f##*/}"`,
-              `  mkdir -p ${target}/"\${f%/*}" || exit 1`,
-              `  ln "$f" ${target}/"$f" 2>/dev/null || { cp "$f" "$t" && mv "$t" ${target}/"$f"; } || exit 1`,
-              "done",
-              "",
-            ].join("\n"),
-          );
-          yield* fileSystem.chmod(hook, 0o755);
-        });
+        const refsMoved = path.join(privateObjects, "refs-moved");
         const hookStarts = (hook: string) =>
           hostPlatform === "win32"
             ? Effect.succeed(true)
@@ -3190,21 +3164,30 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
             ["-c", `core.hooksPath=${path.dirname(hook)}`, ...fetchArgs("--quiet")],
             options(privateObjects),
           ).pipe(
-            Effect.ensuring(
-              adoptPrivateObjects(privateObjects, objectsPath).pipe(
-                Effect.catchCause((cause) =>
-                  Effect.logWarning("Could not adopt a background Git fetch's objects", cause),
-                ),
-              ),
-            ),
-            // A fetch may have moved some refs before returning an error.
-            Effect.onExit((exit) =>
-              Exit.isFailure(exit)
-                ? invalidateRefs
-                : fileSystem.exists(refsMoved).pipe(
-                    Effect.orElseSucceed(() => true),
-                    Effect.flatMap((moved) => (moved ? invalidateRefs : Effect.void)),
-                  ),
+            Effect.onExit(
+              Effect.fnUntraced(function* (exit) {
+                // If the hook changed meanwhile, Git may have moved refs without running it.
+                const hookSkipped = (yield* hookState(hook)) !== hookBefore;
+                const refsMayHaveMoved =
+                  hookSkipped ||
+                  // A fetch may have moved some refs before returning an error.
+                  Exit.isFailure(exit) ||
+                  (yield* fileSystem.exists(refsMoved).pipe(Effect.orElseSucceed(() => true)));
+                // Keeps what a failed fetch finished downloading, so the next poll need not again.
+                yield* adoptPrivateObjects(privateObjects, objectsPath).pipe(
+                  Effect.tapCause((cause) => {
+                    // Moved refs may need these objects, and nothing else holds them.
+                    keepPrivateObjects = hookSkipped;
+                    return Effect.logWarning(
+                      "Could not adopt a background Git fetch's objects",
+                      { privateObjects, kept: hookSkipped },
+                      cause,
+                    );
+                  }),
+                  (adopt) => (hookSkipped ? adopt : Effect.ignoreCause(adopt)),
+                  Effect.ensuring(refsMayHaveMoved ? invalidateRefs : Effect.void),
+                );
+              }),
             ),
           );
           return sshEnv;

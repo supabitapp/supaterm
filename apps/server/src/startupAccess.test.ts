@@ -156,7 +156,7 @@ it("pairs over link-local addresses only when no other external address exists",
     scopeid: 0,
   });
   const pair = (host: string, interfaces: Record<string, NodeOS.NetworkInterfaceInfo[]>) =>
-    resolveHeadlessConnectionString(host, 3773, { interfaces, platform: "win32" });
+    resolveHeadlessConnectionString(host, 3773, { interfaces });
 
   expect(
     pair("0.0.0.0", { "Ethernet 2": [ipv4("169.254.83.10")], "Wi-Fi": [ipv4("192.168.1.5")] }),

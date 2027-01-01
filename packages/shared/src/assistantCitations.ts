@@ -169,8 +169,10 @@ export function neutralizeAssistantCitationSlashCommands(
 ): string {
   if (!prompt.includes("<assistant_citations>")) return prompt;
   const names = commandNames
+    .values()
     .filter((name) => name.trim() !== "")
     .map((name) => name.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&"))
+    .toArray()
     .join("|");
   if (names === "") return prompt;
   const commandName = String.raw`(?:${names})(?![\p{L}\p{N}/-]|[._][\p{L}\p{N}])`;

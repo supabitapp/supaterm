@@ -24,6 +24,7 @@ import {
   remarkKeepWindowsPathDestinations,
   UNFINISHED_DRIVE_PATH,
 } from "./markdownWindowsPaths.ts";
+import { SCRIPT_PUNCTUATION } from "./markdownLinks.ts";
 import { scanRawHtmlAnchors } from "./markdownRawHtmlAnchors.ts";
 import { PROMPT_LINK_ORIGIN, readThreadPath } from "./promptLinks.ts";
 import { parseUrl } from "./url.ts";

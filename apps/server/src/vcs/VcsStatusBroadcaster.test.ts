@@ -1238,7 +1238,7 @@ describe("VcsStatusBroadcaster", () => {
       assert.deepStrictEqual((yield* broadcaster.refreshStatus("/repo")).autoPullBlock, block);
       // Neither read fetches, so neither retries the pull.
       yield* broadcaster.refreshLocalStatus("/repo");
-      yield* broadcaster.refreshPullRequestStatus("/repo");
+      yield* broadcaster.refreshPullRequestStatus("/repo", baseLocalStatus.refName);
       assert.deepStrictEqual((yield* broadcaster.getStatus({ cwd: "/repo" })).autoPullBlock, block);
       blocked = false;
       assert.isUndefined((yield* broadcaster.refreshStatus("/repo")).autoPullBlock);

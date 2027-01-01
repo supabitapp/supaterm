@@ -73,8 +73,7 @@ const make = Effect.gen(function* () {
         case "run.updated": {
           const run = event.payload;
           if (run.completedAt === null || !isNew(run.completedAt)) return;
-          if (run.completedAt === null || !isNew(run.completedAt)) return;
-          if (run.startedAt === null && run.status !== "failed") return;
+          if (run.startedAt === null && run.status === "cancelled") return;
           if (
             run.status !== "completed" &&
             run.status !== "failed" &&
@@ -84,9 +83,6 @@ const make = Effect.gen(function* () {
             return;
           }
           const thread = yield* projections.getThread(event.threadId);
-          // Retrying a worktree setup ends the same run again, and the hub drops an id it has seen.
-          const settledId =
-            run.startedAt === null ? `${run.id}:${DateTime.formatIso(run.completedAt)}` : run.id;
           return yield* hub.publish({
             ...envelope(
               `thread.run_settled:${run.id}:${DateTime.toEpochMillis(run.completedAt)}`,
