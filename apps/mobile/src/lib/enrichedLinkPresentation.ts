@@ -15,7 +15,10 @@ import {
   parseComposerContextHref,
 } from "@supaterm/shared/composerContextReferences";
 import { hasThreadLinks, parseThreadLinkHref } from "@supaterm/shared/threadLinks";
-import { EXTENSIONLESS_FILE_NAMES } from "@supaterm/shared/markdownLinks";
+import {
+  EXTENSIONLESS_FILE_NAMES,
+  INLINE_FILE_POSITION_PATTERN,
+} from "@supaterm/shared/markdownLinks";
 
 export function enrichedContextLinkPresentation(
   href: string,
@@ -102,8 +105,6 @@ export function enrichedLinkVariantPattern(url: string) {
 const EXTENSIONLESS_FILE_NAME_PATTERN = [...EXTENSIONLESS_FILE_NAMES]
   .map((name) => name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"))
   .join("|");
-
-const INLINE_FILE_POSITION_PATTERN = String.raw`(?::\d+(?::\d+|-\d+)?|#[Ll]\d+(?:[Cc]\d+|-[Ll]?\d+)?)`;
 
 // Folder and file names take the shared parser's routing punctuation (`(group)/[id]/+page.svelte`).
 export const ENRICHED_INLINE_FILE_LINK_REGEX = new RegExp(

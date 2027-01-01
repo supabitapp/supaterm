@@ -4497,7 +4497,7 @@ const make = Effect.gen(function* () {
     void broadcastViewport(tab).catch(Function.constVoid);
     if (!streamPaused) {
       const generationBeforeStart = liveFrameGeneration;
-      yield* Effect.promise(() => startScreencast(null));
+      yield* Effect.promise(() => untilEnded(tab, startScreencast(null)));
       // An idle page does not repaint for a new screencast, so the viewer
       // starts from a still unless a live frame beat it.
       if (!viewerClosed && !streamPaused && liveFrameGeneration === generationBeforeStart) {

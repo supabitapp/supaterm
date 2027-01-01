@@ -480,13 +480,10 @@ export const make = Effect.gen(function* () {
     // A nested Vite root serves both public assets and source files at either URL spelling.
     const htmlDir = relativeSourceFile.endsWith(".html") ? path.dirname(relativeSourceFile) : ".";
     if (htmlDir !== ".") {
-      candidates.push(
-        path.join(
-          baseDir,
-          htmlDir,
-          href.trim().startsWith("/") ? path.join("public", clean) : clean,
-        ),
-      );
+      const asset = path.join(baseDir, htmlDir, "public", clean);
+      const source = path.join(baseDir, htmlDir, clean);
+      if (href.trim().startsWith("/")) candidates.push(asset, source);
+      else candidates.push(source, asset);
     }
     return candidates;
   };

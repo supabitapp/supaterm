@@ -45,7 +45,9 @@ export class HostResources extends Context.Service<
   {
     readonly read: Effect.Effect<HostResourcesSnapshot>;
     readonly pressure: Stream.Stream<HostPressure>;
-    readonly readPressure: Effect.Effect<HostPressure>;
+    readonly readPressure: Effect.Effect<
+      HostPressure & { readonly unmeasured: ReadonlyArray<HostPressureKind> }
+    >;
   }
 >()("supaterm/resourceTelemetry/HostResources") {}
 

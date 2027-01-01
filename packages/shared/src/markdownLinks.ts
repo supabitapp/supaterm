@@ -24,6 +24,8 @@ import {
   splitFilePathPosition,
 } from "./fileLinks.ts";
 
+export { decodeString as decodeMarkdownString };
+
 const RELATIVE_PATH_PREFIX_PATTERN = /^(~\/|\.{1,2}\/)/;
 // Escaped currency (`\$0.50`, `~\$235/mo`), not a rooted or home path.
 const ESCAPED_CURRENCY_PATTERN = /^~?\\\$\d/;
@@ -187,7 +189,7 @@ const EXTENSIONLESS_FILE_NAME_PATTERN = [...EXTENSIONLESS_FILE_NAMES]
   .map((name) => name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"))
   .join("|");
 
-const INLINE_FILE_POSITION_PATTERN = String.raw`(?::\d+(?::\d+|[-\u2013]\d+)?|#[Ll]\d+(?:[Cc]\d+)?(?:[-\u2013][Ll]?\d+(?:[Cc]\d+)?)?)`;
+export const INLINE_FILE_POSITION_PATTERN = String.raw`(?::\d+(?::\d+|[-\u2013]\d+)?|#[Ll]\d+(?:[Cc]\d+)?(?:[-\u2013][Ll]?\d+(?:[Cc]\d+)?)?)`;
 
 /**
  * An inline code span that is a file path, matched whole. Native renderers link such spans;
@@ -1138,7 +1140,7 @@ function markdownLinkTailScanner(markdown: string) {
 // link's opening parenthesis while that parenthesis counts toward this depth.
 const MAX_BARE_DESTINATION_PAREN_DEPTH = 32;
 
-export function bareMarkdownLinkDestinationEnd(markdown: string, start: number): number | null {
+function bareMarkdownLinkDestinationEnd(markdown: string, start: number): number | null {
   // Destinations end at ASCII spaces and controls but not NUL, which micromark reads as U+FFFD.
   const delimiter = /[\x01-\x20\x7f()\\]/g;
   delimiter.lastIndex = start;

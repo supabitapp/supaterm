@@ -101,7 +101,7 @@ function withCredentialScope<A>(
   project: SupportedProject,
   read: (fingerprint: string) => Effect.Effect<A, IssueTrackerError>,
 ) {
-  return project.api.withCredentialScope?.(project.host, project.scope, read) ?? read("");
+  return project.api.withCredentialScope?.(project.requestHost, project.scope, read) ?? read("");
 }
 
 function detailCacheKey(project: SupportedProject, key: string, brief: boolean) {
@@ -566,7 +566,7 @@ const make = Effect.gen(function* () {
         project.api
           .getViewer({
             cwd: project.project.workspaceRoot,
-            host: project.host,
+            host: project.requestHost,
             scope: project.scope,
           })
           .pipe(
