@@ -4,6 +4,7 @@ import type {
   PullRequestAction,
   PullRequestActor,
   PullRequestListedAction,
+  PullRequestReferenceSigil,
   PullRequestReviewVerdict,
 } from "@supaterm/contracts/pullRequest";
 import { secretSetting } from "@supaterm/contracts/settings";
@@ -340,6 +341,8 @@ export interface SourceControlDefinition {
     author: Pick<PullRequestActor, "login" | "isBot">,
     repositoryUrl: string,
   ) => string | null;
+  /** The sigil that references a change request by number in text. Absent means `#`. */
+  readonly changeRequestSigil?: PullRequestReferenceSigil;
   /**
    * The references this host's own renderer links in plain text, such as `#12` or a commit SHA,
    * resolved against `repositoryUrl`, in the order they appear. Absent for a host whose grammar

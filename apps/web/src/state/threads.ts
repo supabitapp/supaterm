@@ -1,5 +1,6 @@
 import { useAtomValue } from "@effect/atom-react";
 import type { EnvironmentThreadShell } from "@supaterm/client-runtime/state/shell";
+import { scopedThreadKey } from "@supaterm/client-runtime/environment";
 import {
   type EnvironmentCatalogState,
   enabledEnvironmentIds,
@@ -16,7 +17,7 @@ import {
   createOlderDoneThreadAtoms,
 } from "@supaterm/client-runtime/state/threads";
 import { isBranchPullRequestLinkedElsewhere } from "@supaterm/client-runtime/thread-pull-requests";
-import { runAtomCommand } from "@supaterm/client-runtime/state/runtime";
+import { type AtomCommand, runAtomCommand } from "@supaterm/client-runtime/state/runtime";
 import { withOptimisticThreadCreations } from "@supaterm/client-runtime/state/thread-creation";
 import { createChildThreadApprovalsAtom } from "@supaterm/client-runtime/state/thread-requests";
 import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
@@ -45,6 +46,7 @@ export const environmentThreadShells = createEnvironmentThreadShellAtoms({
   snapshotAtom: directThreadEnvironment.snapshotAtom,
   shellStateAtom: environmentShell.stateValueAtom,
   threadFamilyAtom: threadFamilies.familyAtom,
+  subagentsSourceAtom: environmentThreadDetails.subagentsSourceAtom,
   hiddenThreadTagsAtom: serverEnvironment.hiddenThreadTagsAtom,
   threadGroupsEnabledAtom: serverEnvironment.threadGroupsEnabledAtom,
 });

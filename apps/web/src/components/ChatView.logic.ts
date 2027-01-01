@@ -1138,9 +1138,9 @@ export function hasServerAcknowledgedLocalDispatch(input: {
 }
 
 // Window return puts the caret in the composer unless focus or a selection is deliberate. A focused button or a
-// clicked row yields, as does a click in the conversation's scrolling boxes or approval text, which keep focus only
-// when reached by keyboard. The selection menu counts as deliberate: Cite's shortcut moves focus there from an HTML
-// preview's frame until key-up.
+// clicked row yields, as do the composer banners' scrolling boxes and a click in those of the conversation or thread
+// details, or in approval text, which keep focus only when reached by keyboard. The selection menu counts as
+// deliberate: Cite's shortcut moves focus there from an HTML preview's frame until key-up.
 export function shouldRefocusComposerOnWindowFocus(
   activeElement: (Element & { isContentEditable?: boolean }) | null,
   selection: Pick<Selection, "isCollapsed"> | null,

@@ -735,9 +735,12 @@ export function connectedPairingEndpoints(
     readonly entry: ConnectionCatalogEntry;
     readonly directEndpoints: ReadonlyArray<ServerDirectEndpoint> | undefined;
     readonly prepared: Pick<PreparedConnection, "httpBaseUrl"> | null;
+    /** An address only this client's own machine can open, such as a WSL distro's NAT address. */
+    readonly hostOnlyHttpBaseUrl?: string | null;
   },
   resolve: M = mSource,
 ): ReadonlyArray<AdvertisedEndpoint> {
+  const hostOnlyOrigin = parseUrl(input.hostOnlyHttpBaseUrl ?? "")?.origin;
   const reported = input.directEndpoints ?? [];
   const candidates = [
     ...(input.prepared === null ? [] : [input.prepared.httpBaseUrl]),
@@ -756,6 +759,7 @@ export function connectedPairingEndpoints(
   for (const httpBaseUrl of candidates) {
     const url = parseUrl(httpBaseUrl);
     if (url === null || endpoints.has(url.origin) || !namesThisMachineElsewhere(url)) continue;
+    if (url.origin === hostOnlyOrigin) continue;
     if (parseRelayAddress(url.origin)) {
       endpoints.set(url.origin, createRelayPairingEndpoint(httpBaseUrl));
       continue;

@@ -70,6 +70,7 @@ import {
   memo,
   useRef,
   useState,
+  type FocusEvent as ReactFocusEvent,
   type KeyboardEvent as ReactKeyboardEvent,
   type MouseEvent as ReactMouseEvent,
   type PointerEvent as ReactPointerEvent,
@@ -323,6 +324,70 @@ function SidebarThreadTooltip({
 }) {
   const gt = useGT();
   const messages = useMessages();
+  // Keep a native tab stop in every row. A reverse Tab or direct focus can
+  // land on the button before the row has ever been hovered or focused.
+  const transferFocus = useRef(false);
+  const ready = props.prepare || open;
+  // Attach only to the prepared trigger so cold rows need no layout effect.
+  const restoreFocus = (button: HTMLButtonElement | null) => {
+    if (!button || !transferFocus.current) return;
+    transferFocus.current = false;
+    const doc = button.ownerDocument;
+    if (!doc.activeElement || doc.activeElement === doc.body) {
+      button.focus({ preventScroll: true });
+    }
+  };
+  const button = (
+    <button
+      type="button"
+      ref={ready ? restoreFocus : undefined}
+      {...(!ready && {
+        "aria-haspopup": "menu" as const,
+        "aria-expanded": false,
+        onFocus: (event: ReactFocusEvent<HTMLButtonElement>) => {
+          const node = event.currentTarget;
+          transferFocus.current = node.ownerDocument.activeElement === node;
+        },
+        onBlur: () => {
+          transferFocus.current = false;
+        },
+        // A press can arrive before pointerover commits. Keep touch taps on
+        // the native button through click, without opening on a scroll gesture.
+        onPointerDown: (event: ReactPointerEvent) => {
+          if (event.pointerType === "touch" || event.button !== 0 || !event.isPrimary) return;
+          // Replacing this button can retarget the compatibility mousedown to the
+          // row, which dismisses the menu we just opened.
+          event.preventDefault();
+          event.stopPropagation();
+          onOpenChange(true);
+        },
+        onMouseDown: (event: ReactMouseEvent) => event.preventDefault(),
+      })}
+      aria-label={onDismissWoke ? gt`Woke from snooze` : gt`Snooze thread`}
+      onClick={(event) => {
+        event.stopPropagation();
+        if (!ready) onOpenChange(true);
+      }}
+      onDoubleClick={(event) => event.stopPropagation()}
+      className={cn(
+        "inline-flex h-full cursor-pointer items-center gap-0.5 rounded-md bg-transparent px-1.5 text-xs",
+        onDismissWoke ? "text-info-foreground" : "text-muted-foreground hover:text-foreground",
+      )}
+    />
+  );
+  const trigger = (
+    <SharedTooltipTrigger
+      render={ready ? <MenuTrigger render={button} /> : button}
+      label={onDismissWoke ? gt`Woke from snooze` : <T>Snooze thread</T>}
+    >
+      {onDismissWoke ? (
+        <AlarmClockFilledIcon className="size-3" />
+      ) : (
+        <ClockIcon className="size-3" />
+      )}
+    </SharedTooltipTrigger>
+  );
+  if (!ready) return trigger;
   const driverKind = providerEntry?.driverKind ?? null;
   const models = providerEntry?.models ?? [];
   const effortLabel = formatModelSelectionEffort(thread.modelSelection, models);
@@ -972,6 +1037,16 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
   const handleKeyDown = (event: ReactKeyboardEvent) => {
     if (event.target !== event.currentTarget) return;
     if (
+      event.defaultPrevented ||
+      event.nativeEvent.isComposing ||
+      event.metaKey ||
+      event.ctrlKey ||
+      event.altKey ||
+      event.shiftKey
+    ) {
+      return;
+    }
+    if (
       event.key === "F2" &&
       !isRenaming &&
       readEnvironmentScope(threadRef.environmentId, AuthOrchestrationOperateScope)
@@ -1068,6 +1143,16 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
     canTriageThread && !isParked && snoozeSupported && canSnooze(thread, { now: snoozeGateNow });
   const [snoozeMenuOpenRaw, setSnoozeMenuOpen] = useState(false);
   const snoozeMenuOpen = snoozeMenuOpenRaw && showSnoozeButton;
+  const prepareSnooze =
+    showSnoozeButton && !snoozePrepared
+      ? (event: ReactPointerEvent | ReactFocusEvent) => {
+          if (!("pointerType" in event) || event.pointerType !== "touch") setSnoozePrepared(true);
+        }
+      : undefined;
+  const handleSnoozeOpenChange = (nextOpen: boolean) => {
+    if (nextOpen) setSnoozePrepared(true);
+    setSnoozeMenuOpen(nextOpen);
+  };
   // A newly blocked thread unmounts the menu without an onOpenChange callback.
   if (!showSnoozeButton && snoozeMenuOpenRaw) setSnoozeMenuOpen(false);
   const handlePrClick = (event: ReactMouseEvent<HTMLElement>, targetUrl?: string) => {
@@ -1615,6 +1700,8 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
             aria-busy={isPendingCreation || isRegeneratingTitle || undefined}
             className={cn(rowSurfaceClassName, skipOffscreenClassName)}
             onClick={handleClick}
+            onFocusCapture={prepareSnooze}
+            onPointerOverCapture={prepareSnooze}
             onPointerEnter={intentPrefetch.onPointerEnter}
             onPointerLeave={intentPrefetch.onPointerLeave}
             onPointerDown={intentPrefetch.onPointerDown}

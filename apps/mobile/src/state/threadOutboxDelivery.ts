@@ -59,6 +59,7 @@ import { appAtomRegistry } from "./atom-registry";
 import { isNewTaskDraftKey, restoredNewTaskDraftKey } from "./new-task-draft-key";
 import {
   clearPendingThreadCreationOutcome,
+  launchingCreationIds,
   pendingThreadCreationOutcomesAtom,
   recordPendingThreadCreationOutcome,
 } from "./pending-thread-creation";
@@ -224,6 +225,7 @@ function beginDispatchingQueuedMessage(queuedMessageId: MessageId): void {
 }
 
 function finishDispatchingQueuedMessage(queuedMessageId: MessageId): void {
+  launchingCreationIds.delete(queuedMessageId);
   const { [queuedMessageId]: _finished, ...others } = appAtomRegistry.get(
     dispatchingQueuedMessageIdsAtom,
   );
@@ -1416,6 +1418,7 @@ export function createThreadOutboxDelivery(): {
     }
     const launch = { revision: deliveryRevision, workspace };
     launchedCreations.set(persistedMessage.messageId, launch);
+    launchingCreationIds.add(persistedMessage.messageId);
     const deliveryResult = yield* deliveryCommand(threadEnvironment.startTurn, {
       environmentId: queuedMessage.environmentId,
       input: buildProjectThreadStartTurnInput(
@@ -1787,7 +1790,13 @@ export function createThreadOutboxDelivery(): {
               error,
             }).pipe(Effect.as(true as const)),
           ),
-          Effect.ensuring(Effect.sync(() => finishDispatchingQueuedMessage(step.messageId))),
+          Effect.ensuring(
+            Effect.sync(() => {
+              // An accepted message whose removal failed stays locked: editing it would send it twice.
+              if (acknowledgedExistingThreadMessageIds.has(step.messageId)) return;
+              finishDispatchingQueuedMessage(step.messageId);
+            }),
+          ),
           Effect.uninterruptible,
         );
         if (retry === null) clearRetry(step.messageId);
@@ -1847,7 +1856,9 @@ export function createThreadOutboxDelivery(): {
 
     const queuedMessageIds = new Set(queued.map((message) => message.messageId));
     for (const messageId of acknowledgedExistingThreadMessageIds) {
-      if (!queuedMessageIds.has(messageId)) acknowledgedExistingThreadMessageIds.delete(messageId);
+      if (queuedMessageIds.has(messageId)) continue;
+      acknowledgedExistingThreadMessageIds.delete(messageId);
+      finishDispatchingQueuedMessage(messageId);
     }
     for (const messageId of launchedCreations.keys()) {
       if (!queuedMessageIds.has(messageId)) launchedCreations.delete(messageId);

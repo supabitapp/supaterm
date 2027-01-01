@@ -67,6 +67,7 @@ export function startComposerDraftOperation(draftKey: string): {
     finish: () => {
       endAttachmentAddition(addition);
       removeOperation(operation);
+      if (operation.importsAttachments) publishAttachmentImportKeys();
     },
     addition,
     draftKey: () => operation.draftKey,
@@ -85,17 +86,20 @@ export function hasComposerAttachmentImports(draftKey: string): boolean {
 
 /** Sends attachments still being imported into `from` to `to`; other work stays with `from`. */
 export function moveComposerAttachmentImports(from: string, to: string): void {
+  if (!hasComposerAttachmentImports(from)) return;
   for (const operation of operationsByDraftKey.get(from) ?? []) {
     if (!operation.importsAttachments) continue;
     removeOperation(operation);
     operation.draftKey = to;
     addOperation(operation);
   }
+  publishAttachmentImportKeys();
 }
 
 export function abortComposerDraftOperations(draftKey: string): void {
   const operations = operationsByDraftKey.get(draftKey);
   if (!operations) return;
+  const importing = hasComposerAttachmentImports(draftKey);
   operationsByDraftKey.delete(draftKey);
   appAtomRegistry.refresh(composerAttachmentImportAtom(draftKey));
   for (const { controller } of operations) controller.abort();

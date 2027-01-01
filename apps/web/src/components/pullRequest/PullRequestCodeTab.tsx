@@ -2319,4 +2319,5 @@ function CommitScopeMenu({
   );
 }
 
-export default PullRequestCodeTab;
+// Memoized: the panel re-renders whenever its header folds, also while this tab is hidden.
+export default memo(PullRequestCodeTab);

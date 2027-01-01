@@ -363,7 +363,9 @@ export function linkRequestTarget(
     label: machine?.label ?? linkRequestTargetName(item, resolve),
     urls: machine?.urls ?? [],
     ...(machine?.irohRelayUrls === undefined ? {} : { irohRelayUrls: machine.irohRelayUrls }),
-    linked: machine?.linked ?? false,
+    // A card naming a machine exists because its link is gone or allows less than the agent
+    // asks, so it links again (which replaces the link) even if this app still lists the old one.
+    linked: item.environmentId === undefined && (machine?.linked ?? false),
   };
 }
 

@@ -453,7 +453,7 @@ describe("DesktopBackendConfiguration", () => {
             "env",
             "-u",
             "SHELL",
-            `PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:${resolvedPath}`,
+            `PATH=${resolvedPath}:/usr/local/sbin:/usr/local/bin:/usr/sbin:/sbin`,
             `SUPATERM_HOME=${supatermHome}`,
             `${linuxAppRoot}/supaterm`,
             "--bootstrap-fd",
@@ -522,6 +522,9 @@ describe("DesktopBackendConfiguration", () => {
 
   it.effect("resolveWsl falls back to the mounted runtime when archive staging fails", () => {
     const observedNodePtyRoots: string[] = [];
+    const nodePath = "/home/test/.nvm/versions/node/v24.0.0/bin/node";
+    const resolvedPath =
+      "/home/test/.local/bin:/home/test/.nvm/versions/node/v24.0.0/bin:/usr/bin:/bin";
     return withPackagedWslHarness(
       {
         archiveHash: "b".repeat(64),
@@ -531,8 +534,8 @@ describe("DesktopBackendConfiguration", () => {
             observedNodePtyRoots.push(root);
             return {
               ok: true,
-              nodePath: "/usr/bin/node",
-              resolvedPath: "/usr/bin:/bin",
+              nodePath,
+              resolvedPath,
               supatermHome: null,
             };
           },
@@ -545,7 +548,11 @@ describe("DesktopBackendConfiguration", () => {
 
           assert.deepEqual(observedNodePtyRoots, [mountedAppRoot]);
           assert.equal(config.entryPath, mountedEntryPath);
-          assert.include(config.args, "/usr/bin/node");
+          assert.include(
+            config.args,
+            `PATH=${resolvedPath}:/usr/local/sbin:/usr/local/bin:/usr/sbin:/sbin`,
+          );
+          assert.include(config.args, nodePath);
           assert.include(config.args, `${mountedAppRoot}/apps/server/dist/bin.mjs`);
           assert.isUndefined(config.wslRuntimeId);
           assert.isTrue(Option.isNone(config.preflightFailure));

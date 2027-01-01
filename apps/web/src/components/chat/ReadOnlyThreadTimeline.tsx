@@ -1,4 +1,5 @@
 import { SideThreadsOpenContext } from "../../hooks/useSideThreadTrigger";
+import { deriveWorkflowAgentCounts } from "@supaterm/shared/orchestrationV2PendingBackgroundWork";
 import type { LegendListRef } from "@legendapp/list/react";
 import { resolveThreadWorkingStartedAt } from "@supaterm/client-runtime/state/models";
 import {

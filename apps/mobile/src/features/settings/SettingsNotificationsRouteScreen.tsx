@@ -35,6 +35,36 @@ import { SettingsScreen } from "./components/SettingsScreen";
 import { SettingsSection } from "./components/SettingsSection";
 import { SettingsSwitchRow } from "./components/SettingsSwitchRow";
 
+function PhoneAlertHoldRow() {
+  const m = useMessages();
+  const { environments } = useEnvironments();
+  const writable = useEnvironmentsWithScope(environments, AuthSettingsWriteScope);
+  const updateSettings = useAtomCommand(serverEnvironment.updateSettings, { reportFailure: false });
+  const [saving, setSaving] = useState<boolean | null>(null);
+  const targets = phoneAlertHoldTargets(environments, (id) => writable.has(id));
+  if (targets.length === 0) return null;
+  const state = scopedSwitch(targets, m);
+  const save = async (on: boolean) => {
+    setSaving(on);
+    const outcome = await writeToEnvironments(state.writes(on), ({ environmentId }) =>
+      updateSettings({ environmentId, input: { patch: { holdPhoneAlertsAtComputer: on } } }),
+    );
+    setSaving(null);
+    const failure = environmentWriteFailure(outcome, m);
+    if (failure !== null) Dialog.alert(failure.title, failure.message);
+  };
+  return (
+    <SettingsSwitchRow
+      icon="desktopcomputer"
+      label={m(PHONE_ALERT_HOLD_TITLE)}
+      subtitle={[m(PHONE_ALERT_HOLD_DESCRIPTION), state.note].filter(Boolean).join("\n")}
+      disabled={state.disabled || saving !== null}
+      value={saving ?? (state.mixed ? null : state.value)}
+      onValueChange={(on) => void save(on)}
+    />
+  );
+}
+
 export function SettingsNotificationsRouteScreen() {
   const gt = useGT();
   const insets = useSafeAreaInsets();
@@ -159,6 +189,7 @@ export function SettingsNotificationsRouteScreen() {
           {supportsLiveActivity ? (
             <>
               <ListRowSeparator hasLeading />
+              <PhoneAlertHoldRow />
               <SettingsSwitchRow
                 icon="terminal"
                 label={liveLabel}

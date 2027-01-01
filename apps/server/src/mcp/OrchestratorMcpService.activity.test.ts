@@ -371,7 +371,7 @@ it.layer(layerBase)("OrchestratorMcpService activity", (it) => {
             providerInstanceId: parentInstanceId,
             childThreadId,
           },
-          { taskId: "legacy", kind: "command" },
+          { taskId: "legacy", kind: "command", description: "x\u007fy" },
           { taskId: "login", kind: "command", awaited: true, needsUserAction: true },
         ];
         const pullRequestLink = (
@@ -473,7 +473,7 @@ it.layer(layerBase)("OrchestratorMcpService activity", (it) => {
           const encoded = yield* encodeThreadRead(result);
           expect(encoded.thread.pendingBackgroundTasks).toEqual([
             { taskId: "task-subagent", runId: earlierRunId, kind: "subagent", childThreadId },
-            { taskId: "legacy", kind: "command" },
+            { taskId: "legacy", kind: "command", description: "x␡y" },
             { taskId: "login", kind: "command", awaited: true, needsUserAction: true },
           ]);
           // Every page read must not repeat each linked PR, and an open PR shows whether it is watched.
@@ -922,7 +922,8 @@ it.layer(layerBase)("OrchestratorMcpService activity", (it) => {
             runs: [makeRun({ id: activeRunId, ordinal: 1, status: "running" })],
           });
         const input = "echo building\nprintf '😀'";
-        const output = "😀a".repeat(30_000);
+        // regression: #43474 a raw DEL broke the Claude thread that read it.
+        const output = `\u007f${"😀a".repeat(30_000)}`;
         const rows = Array.from({ length: 60 }, (_, position) =>
           makeTimelineRow({
             position,
@@ -976,6 +977,7 @@ it.layer(layerBase)("OrchestratorMcpService activity", (it) => {
           }
           expect(positions).toEqual(rows.map((row) => row.position));
 
+          const shownOutput = output.replace("\u007f", "␡");
           const outsideScope = {
             ...makeScope(),
             thread: undefined,

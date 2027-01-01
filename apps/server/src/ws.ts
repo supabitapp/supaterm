@@ -286,6 +286,7 @@ import * as StorageCleanup from "./storageCleanup.ts";
 import * as TerminalManager from "./terminal/Manager.ts";
 import { makePrepareTerminalLaunch } from "./workspace/restoreMissingWorktree.ts";
 import { terminalOutputStream, withOutputWindow } from "./terminal/OutputProtocol.ts";
+import { batchRpcFrames } from "./rpcFrameSocket.ts";
 import { withSocketHeartbeat } from "./socketHeartbeat.ts";
 import * as ServerBrowser from "./preview/ServerBrowser.ts";
 import * as DeviceService from "./device/DeviceService.ts";
@@ -2894,7 +2895,9 @@ export const layerServerLifecycleAndTelemetryWsRpc = (currentSessionId: AuthSess
     Effect.gen(function* () {
       const lifecycleEvents = yield* ServerLifecycleEvents.ServerLifecycleEvents;
       const backgroundPolicy = yield* BackgroundPolicy.BackgroundPolicy;
-      const rpcClientIds = yield* Ref.make(new Set<RpcClientId>());
+      const random = yield* SecureRandom.SecureRandom;
+      // RPC client ids are only unique within one socket; leases are shared across sockets.
+      const rpcClientId = RpcClientId.make(yield* random.intBetween(0, Number.MAX_SAFE_INTEGER));
       const resourceTelemetry = yield* ResourceTelemetry.ResourceTelemetry;
       yield* Effect.addFinalizer(() =>
         Ref.get(rpcClientIds).pipe(
@@ -2913,20 +2916,8 @@ export const layerServerLifecycleAndTelemetryWsRpc = (currentSessionId: AuthSess
       return ServerLifecycleAndTelemetryWsRpcGroup.of({
         [WS_METHODS.serverProbe]: (_input) =>
           Effect.map(DateTime.now, (now) => ({ serverTime: DateTime.formatIso(now) })),
-        [WS_METHODS.serverReportClientActivity]: (input, metadata) =>
-          Ref.update(rpcClientIds, (clientIds) => {
-            const next = new Set(clientIds);
-            next.add(RpcClientId.make(metadata.client.id));
-            return next;
-          }).pipe(
-            Effect.andThen(
-              backgroundPolicy.reportClientActivity(
-                currentSessionId,
-                RpcClientId.make(metadata.client.id),
-                input,
-              ),
-            ),
-          ),
+        [WS_METHODS.serverReportClientActivity]: (input) =>
+          backgroundPolicy.reportClientActivity(currentSessionId, rpcClientId, input),
         [WS_METHODS.subscribeServerLifecycle]: (_input) =>
           Stream.unwrap(
             Effect.gen(function* () {
@@ -5078,9 +5069,11 @@ export const makeWsRoute = <E, R>(
           // wrapped through the request it reads.
           Object.create(request, {
             upgrade: {
-              value: Effect.map(request.upgrade, (socket) =>
-                withSocketHeartbeat(splitFrames ? splitLargeSocketFrames(socket) : socket),
-              ),
+              value: Effect.map(request.upgrade, (socket) => {
+                // Not before: a refused upgrade leaves the connection to requests for other routes.
+                batchRpcFrames(NodeHttpServerRequest.toIncomingMessage(request).socket);
+                return withSocketHeartbeat(splitFrames ? splitLargeSocketFrames(socket) : socket);
+              }),
             },
           }),
         ),

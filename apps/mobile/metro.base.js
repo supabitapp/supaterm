@@ -22,6 +22,7 @@ const escapedWorkspaceRoot = workspaceRoot.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"
 const generatedDeviceStreamRoot = path.join(__dirname, ".generated", "device-stream");
 const generatedMermaidWorkletRoot = path.join(__dirname, ".generated", "mermaid-worklet");
 const generatedPreviewStreamRoot = path.join(__dirname, ".generated", "preview-stream");
+const generatedBuildInfoRoot = path.join(__dirname, ".generated", "build-info");
 
 // Expo turns inline requires off. Our own sources opt back in so an import evaluates at its first
 // use, not at launch. Side-effect imports (`import "x"`) stay in place, and index.ts sits outside
@@ -94,6 +95,7 @@ config.resolver = {
     "@supaterm/mobile-device-stream": generatedDeviceStreamRoot,
     "@supaterm/mobile-mermaid-worklet": generatedMermaidWorkletRoot,
     "@supaterm/mobile-preview-stream": generatedPreviewStreamRoot,
+    "@supaterm/mobile-build-info": generatedBuildInfoRoot,
   },
   // Inlined requires resolve with the `require` condition, which some of our packages do not
   // export (`@supaterm/shared/themePalettes`), so our sources keep resolving as imports.

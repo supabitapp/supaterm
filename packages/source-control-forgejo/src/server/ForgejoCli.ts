@@ -18,6 +18,7 @@ import * as HttpClientError from "effect/http/HttpClientError";
 import * as HttpClientRequest from "effect/http/HttpClientRequest";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import { VcsProcessExitError } from "@supaterm/contracts/vcs";
+import { decodeGitRemotePathSeparators } from "@supaterm/shared/git";
 import { decodeJsonResult } from "@supaterm/shared/schemaJson";
 import { parseGitRemoteVerboseUrls } from "@supaterm/shared/git";
 import * as HostProcess from "@supaterm/shared/HostProcess";
@@ -255,7 +256,7 @@ export const gtAccountArgs = (repository: Pick<ForgejoRepository, "login" | "bas
 export function parseForgejoRemote(value: string) {
   if (/^(?:https?|ssh):\/\//i.test(value)) {
     try {
-      const url = new URL(value);
+      const url = new URL(decodeGitRemotePathSeparators(value));
       return {
         host: url.host.toLowerCase(),
         hostname: url.hostname.toLowerCase(),

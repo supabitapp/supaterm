@@ -1,6 +1,7 @@
 import type { ImageSourcePropType } from "react-native";
 
 export const CONTEXT_CHIP_ICON_SOURCES = {
+  "app-window": require("../../assets/context-chip-icons/app-window.png"),
   bot: require("../../assets/context-chip-icons/bot.png"),
   circle: require("../../assets/context-chip-icons/circle.png"),
   "circle-check": require("../../assets/context-chip-icons/circle-check.png"),

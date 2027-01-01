@@ -69,6 +69,7 @@ import * as EnvironmentRegistry from "../connection/registry.ts";
 import * as EnvironmentSupervisor from "../connection/supervisor.ts";
 import { safeErrorLogAttributes } from "../errors/safeLog.ts";
 import * as Persistence from "../platform/persistence.ts";
+import { groupUpdates, publishWaitingUpdates } from "./groupedUpdates.ts";
 import { persistQuery, type QueryPersistence } from "./queryPersistence.ts";
 import { createModelFavorites } from "./modelFavorites.ts";
 import { createScheduledTaskToggles } from "./scheduledTaskToggles.ts";
@@ -1086,10 +1087,12 @@ export function createServerEnvironmentAtoms<R, E>(
       subscription.omitKeybindings !== true && subscription.keybindingsOverridesOnly === true,
   );
   const configProjectionStreamFamily = Atom.family((environmentId: EnvironmentId) =>
-    runtime.atom(
-      Stream.unwrap(
-        Effect.map(EnvironmentServers.EnvironmentServers, (servers) =>
-          servers.projection(environmentId),
+    groupUpdates(
+      runtime.atom(
+        Stream.unwrap(
+          Effect.map(EnvironmentServers.EnvironmentServers, (servers) =>
+            servers.projection(environmentId),
+          ),
         ),
       ),
     ),
@@ -1211,11 +1214,21 @@ export function createServerEnvironmentAtoms<R, E>(
   const hiddenThreadTagsAtom = Atom.family((environmentId: EnvironmentId) =>
     Atom.make((get) => {
       const settings = get(settingsValueAtom(environmentId));
-      if (settings?.hideTaggedThreads !== true) return null;
+      // Only an unknown filter (undefined) may use a replacement cache. Null means hiding is off.
+      const previous = Option.getOrUndefined(get.self<ReadonlyArray<string> | null | undefined>());
+      if (settings === null) return previous;
+      if (previous !== undefined && get(options.initialConfigValueAtom(environmentId)) === null) {
+        const projection = get(configProjectionFamily(environmentId));
+        if (!AsyncResult.isSuccess(projection) || projection.value.source === "cache")
+          return previous;
+      }
+      if (!settings.hideTaggedThreads) return null;
       // Tags are trimmed on write; trim hand-edited entries so " private" still matches.
       const tags = settings.hiddenThreadTags.map((tag) => tag.trim()).filter((tag) => tag !== "");
       return tags.length > 0 ? tags : null;
     }).pipe(
+      Atom.setIdleTTL(0),
+      Atom.map((tags) => tags ?? null),
       // Trimming makes a new array on every settings push; keep equal lists stable.
       Atom.withEquality(
         (a: ReadonlyArray<string> | null, b: ReadonlyArray<string> | null) =>
@@ -2003,6 +2016,8 @@ export function createServerEnvironmentAtoms<R, E>(
       // Untraced: the RPC command wrapper and `EnvironmentServers.recordProviderRefresh` own the spans.
       execute: Effect.fnUntraced(function* (input, registry, environmentId) {
         const { instanceId, cwd } = input;
+        // A changed catalog can still wait for its group, and then its lists would not be asked for.
+        publishWaitingUpdates();
         const currentConfig: ServerConfig | null = registry.get(configValueAtom(environmentId));
         const provider =
           instanceId === undefined || cwd === undefined

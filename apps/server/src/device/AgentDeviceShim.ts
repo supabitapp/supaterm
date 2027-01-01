@@ -187,8 +187,6 @@ const launcherSource = (
       leased,
       valueFlags: VALUE_FLAGS,
       staleRuntime: STALE_RUNTIME,
-      node,
-      platform,
     }),
   );
 

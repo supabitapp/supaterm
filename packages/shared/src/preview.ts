@@ -93,6 +93,9 @@ const ADDRESS_HOST_PATTERN = new RegExp(
 const BARE_EMAIL_PATTERN = /^[^\s@:/?#\\]+@(?:[^\s@:/?#\\.]+\.)+\p{L}[^\s@:/?#\\.]*\.?$/u;
 const BARE_PACKAGE_VERSION_PATTERN =
   /^[a-z\d-][a-z\d._-]*@v?\d+\.\d+(?:\.\d+)?(?:[-+][a-z\d.+-]+)?$/i;
+// 3.14, 1.2.3 or 1.2.3-beta and nothing else: URL parsing would expand 1.2.3 to the IPv4 address 1.2.0.3.
+// A port, path, query or fragment makes it an address, whose contents must not reach a search engine.
+const BARE_VERSION_PATTERN = /^(?:\d+\.){1,2}\d[^\s@:/?#\\.]*\.?$/;
 const BARE_HOST_PORT_PATTERN = /^[^/?#:@]+:\d+(?:[/?#]|$)/;
 const URL_SCHEME_WITH_AUTHORITY_PATTERN = /^(?:[a-z][a-z\d+.-]*:\/\/|https?:\/)/i;
 const PROTOCOL_RELATIVE_AUTHORITY_PATTERN = /^\/\/[^/?#\\\s]/;
@@ -189,16 +192,17 @@ export function resolveAddressBarInput(
       // An unknown prefix such as "std::vector" or "re:invent" is text, not a scheme.
       return fillSearchUrlTemplate(searchUrlTemplate, trimmed);
     }
-    const packageVersion = BARE_PACKAGE_VERSION_PATTERN.test(address);
-    if (!protocolRelative && (packageVersion || BARE_EMAIL_PATTERN.test(address))) {
+    const version =
+      BARE_VERSION_PATTERN.test(address) || BARE_PACKAGE_VERSION_PATTERN.test(address);
+    if (!protocolRelative && (version || BARE_EMAIL_PATTERN.test(address))) {
       let opensDirectly = false;
       try {
         const { hostname } = new URL(`https://${address}`);
-        // alice@10.0.1 may be a private host, which must not reach a search engine. Nothing is
-        // reachable in 0.0.0.0/8 except the wildcard, so 0.x versions still search.
+        // 10.0.1 or alice@10.0.1 may be a private host, which must not reach a search engine.
+        // Nothing is reachable in 0.0.0.0/8 except the wildcard, so 0.x versions still search.
         opensDirectly =
           isLoopbackHostname(hostname) ||
-          (packageVersion && !hostname.startsWith("0.") && isPrivateNetworkHost(hostname));
+          (version && !hostname.startsWith("0.") && isPrivateNetworkHost(hostname));
       } catch {}
       if (!opensDirectly) return fillSearchUrlTemplate(searchUrlTemplate, trimmed);
     }

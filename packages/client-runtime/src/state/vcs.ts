@@ -8,6 +8,7 @@ import type {
 } from "@supaterm/contracts/git";
 import { WS_METHODS } from "@supaterm/contracts/rpc";
 import type { ServerConfig } from "@supaterm/contracts/server";
+import * as Cause from "effect/Cause";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
@@ -31,6 +32,7 @@ import {
   subscribe,
   subscribeVcsBranch,
   refreshVcsBranch,
+  type EnvironmentRpcFailure,
   type EnvironmentRpcInput,
 } from "../rpc/client.ts";
 import { type AtomCommand, followStreamInEnvironment, runAtomCommand } from "./runtime.ts";
@@ -140,6 +142,8 @@ export const commitVcsRefsRefresh = Effect.fn("CachedVcsRefsState.commitRefresh"
   );
 });
 
+type VcsListRefsFailure = EnvironmentRpcFailure<typeof WS_METHODS.vcsListRefs>;
+
 /**
  * Filtered or paginated lists intentionally stay live-only: treating a
  * partial result as a complete offline list would make branch selection
@@ -150,6 +154,7 @@ export const makeCachedVcsRefsChanges = Effect.fn("CachedVcsRefsState.makeChange
   expectedRevision?: number,
   registry?: AtomRegistry.AtomRegistry,
   persistedCacheReadable = true,
+  onRefreshFailure?: (error: VcsListRefsFailure) => Effect.Effect<void>,
 ) {
   const supervisor = yield* EnvironmentSupervisor.EnvironmentSupervisor;
   const cache = yield* Persistence.EnvironmentCacheStore;
@@ -236,6 +241,7 @@ export const makeCachedVcsRefsChanges = Effect.fn("CachedVcsRefsState.makeChange
                     cwd: input.cwd,
                     ...safeErrorLogAttributes(error),
                   }),
+                  Effect.andThen(onRefreshFailure?.(error) ?? Effect.void),
                 ),
               ),
             ),
@@ -259,6 +265,7 @@ function cachedVcsRefsChanges(
   input: VcsListRefsInput,
   expectedRevision: number,
   persistedCacheReadable: boolean,
+  onRefreshFailure?: (error: VcsListRefsFailure) => Effect.Effect<void>,
 ) {
   return followStreamInEnvironment(
     environmentId,
@@ -270,6 +277,7 @@ function cachedVcsRefsChanges(
           expectedRevision,
           registry,
           persistedCacheReadable,
+          onRefreshFailure,
         );
       }),
     ),
@@ -335,6 +343,16 @@ export function createVcsEnvironmentAtoms<R, E>(
           input,
           state.revision,
           state.persistedCacheReadable,
+          // Stream.retry catches typed errors forever, so surface each failure on the atom while retrying.
+          (error) =>
+            Effect.sync(() =>
+              get.setSelf(
+                AsyncResult.failureWithPrevious(Cause.fail(error), {
+                  previous:
+                    get.self<AsyncResult.AsyncResult<VcsListRefsResult, VcsListRefsFailure>>(),
+                }),
+              ),
+            ),
         );
       })
       .pipe(

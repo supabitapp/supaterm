@@ -235,6 +235,8 @@ export interface ClaudeAgentSdkQuerySession {
     readonly arguments: Record<string, unknown>;
   }) => Effect.Effect<unknown, ClaudeAgentSdkQueryRunnerError>;
   readonly autoCompactThreshold?: Effect.Effect<number | undefined, ClaudeAgentSdkQueryRunnerError>;
+  /** Whether Claude authenticates with `CLAUDE_CODE_OAUTH_TOKEN` rather than a login or API key. */
+  readonly usesOAuthToken?: Effect.Effect<boolean>;
   readonly claimBackgroundCompaction?: Effect.Effect<boolean>;
   readonly listPermissionRules: Effect.Effect<
     ReadonlyArray<ClaudePermissionRule>,

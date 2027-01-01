@@ -96,6 +96,7 @@ function createBufferedToastManager(): BaseToastManager {
 const toastManager = createBufferedToastManager();
 const anchoredToastManager = createBufferedToastManager();
 type ToastId = ReturnType<typeof toastManager.add>;
+const TOAST_LIMIT = 3;
 
 const TOAST_ICONS = {
   error: CircleAlertIcon,
@@ -426,6 +427,21 @@ function Toasts() {
   );
   const { items, liveCount, totalHeight, frontmostHeight } = buildVisibleToastLayout(visibleToasts);
 
+  // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- moves DOM focus off a closing toast when Base UI picked a toast of another thread, which is not on screen
+  useEffect(() => {
+    const closing = visibleToasts.findIndex(
+      (toast) =>
+        toast.transitionStatus === "ending" &&
+        toast.ref?.current?.matches(":focus-visible, :has(:focus-visible)"),
+    );
+    if (closing === -1) return;
+    const isOpen = (toast: (typeof visibleToasts)[number]) => toast.transitionStatus !== "ending";
+    const next =
+      visibleToasts.slice(closing + 1).find(isOpen) ??
+      visibleToasts.slice(0, closing).findLast(isOpen);
+    next?.ref?.current?.focus();
+  }, [visibleToasts]);
+
   return (
     <ToastWindowPortal data-slot="toast-portal" container={workingPopout?.popups}>
       <Toast.Viewport
@@ -491,7 +507,10 @@ function Toasts() {
                 } as CSSProperties
               }
               swipeDirection={liveCount > 1 ? [] : ["up"]}
-              toast={toast}
+              // Base UI counts its limit over every thread, not only the toasts shown here.
+              toast={
+                toast.limited && visibleIndex < TOAST_LIMIT ? { ...toast, limited: false } : toast
+              }
             >
               <div
                 className={cn(

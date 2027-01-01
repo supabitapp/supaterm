@@ -1,5 +1,6 @@
 import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
 import type { ServerConfig } from "@supaterm/contracts/server";
+import { resolveMarkedText } from "@supaterm/client-runtime/errors";
 import { clampFileAttachmentUploadBytes } from "@supaterm/client-runtime/state/attachments";
 import type { AttachmentUploadStatus } from "@supaterm/client-runtime/state/attachment-uploads";
 
@@ -90,7 +91,12 @@ export function composerAttachmentUploadBlockReason(
   for (const attachment of input.attachments) {
     if (!canUploadComposerAttachment(attachment, input.serverConfig)) continue;
     const state = input.states[composerAttachmentUploadKey(input.environmentId, attachment.id)];
-    if (state?.status === "failed") return resolve(msg("Retry or remove the failed attachment"));
+    if (state?.status === "failed") {
+      return resolveMarkedText(
+        state.i18nMessage ?? [msg("Retry or remove the failed attachment")],
+        resolve,
+      );
+    }
   }
   return null;
 }

@@ -50,6 +50,9 @@ function progress(animation: Animation) {
     : (animation.effect?.getComputedTiming().progress ?? 0);
 }
 
+const rowId = (row: HTMLElement) =>
+  row.querySelector<HTMLElement>("[data-sidebar-row]")?.dataset.sidebarRow;
+
 /** The list must be
  * positioned so every direct child's offsetTop has the same origin. */
 export function createSidebarListMotion(parent: HTMLUListElement) {
@@ -118,8 +121,10 @@ export function createSidebarListMotion(parent: HTMLUListElement) {
   };
   const clearFades = () => {
     for (const entry of entering.values()) entry.animation.cancel();
-    for (const animation of exiting.values()) animation.cancel();
-    for (const node of exiting.keys()) node.remove();
+    for (const [clone, exit] of exiting) {
+      exit.animation.cancel();
+      clone.remove();
+    }
     entering.clear();
     exiting.clear();
   };
@@ -174,7 +179,7 @@ export function createSidebarListMotion(parent: HTMLUListElement) {
       // The crossing only holds while this row and the one below share a curve.
       hiddenFrom === undefined ? exitTiming : motionTiming,
     );
-    exiting.set(clone, animation);
+    exiting.set(clone, { animation, from, id: rowId(node) });
     animation.addEventListener(
       "finish",
       () => {
@@ -183,6 +188,22 @@ export function createSidebarListMotion(parent: HTMLUListElement) {
       },
       { once: true },
     );
+  };
+
+  // Reopening a group mounts new rows while the clones of the old ones still fade. Each returning
+  // row replaces its clone and continues from the clone's opacity.
+  const takeOverExits = (arriving: readonly HTMLElement[]) => {
+    const opacities = new Map<HTMLElement, number>();
+    const rows = new Map(arriving.map((node) => [rowId(node), node]));
+    for (const [clone, exit] of exiting) {
+      const row = exit.id === undefined ? undefined : rows.get(exit.id);
+      if (row === undefined) continue;
+      opacities.set(row, exit.from * (1 - progress(exit.animation)));
+      exit.animation.cancel();
+      clone.remove();
+      exiting.delete(clone);
+    }
+    return opacities;
   };
 
   const cancel = (node: HTMLElement) => {
@@ -327,8 +348,15 @@ export function createSidebarListMotion(parent: HTMLUListElement) {
         const to = next.get(below)!.contentTop;
         return { from: to + slideOffset(below), to };
       };
+      let resumed: ReadonlyMap<HTMLElement, number> = new Map();
       if (!shouldAnimate) clearFades();
       else {
+        // Before this update adds its own clones: a row that changes place still fades out and in.
+        if (exiting.size > 0) {
+          resumed = takeOverExits(
+            nextOrder.filter((node) => !positions!.has(node) || crossed.has(node)),
+          );
+        }
         for (const [node, position] of next) {
           if (!kept(node)) continue;
           const shift = originDelta + positions!.get(node)!.contentTop - position.contentTop;
@@ -368,14 +396,16 @@ export function createSidebarListMotion(parent: HTMLUListElement) {
           if (!kept(node)) {
             if (position.height > 0 && (!shelfToggled || visible(position))) {
               const delta = ridingDelta(nextOrder, index);
-              const travel = delta === undefined ? -rowTravel(position.height) : delta;
+              const from = resumed.get(node) ?? 0;
+              const travel =
+                (delta === undefined ? -rowTravel(position.height) : delta) * (1 - from);
               const bottom = position.top + position.height;
               const visibleFrom =
                 floorCrossing(bottom + travel, bottom, floorBelow(nextOrder, index)) ?? 0;
               if (!passesViewport(position.top, travel, position.height)) continue;
               const animation = node.animate(
                 [
-                  { opacity: 0, transform: `translateY(${travel}px)` },
+                  { opacity: from, transform: `translateY(${travel}px)` },
                   ...(visibleFrom === 0 ? [] : [{ opacity: 0, offset: visibleFrom }]),
                   { opacity: 1, transform: "translateY(0px)" },
                 ],

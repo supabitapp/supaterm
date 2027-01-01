@@ -36,6 +36,7 @@ import { useProjects, useServerConfigs } from "../../state/entities";
 import { readNewThreadProject } from "../../state/new-thread-project";
 import { projectEnvironment } from "../../state/projects";
 import { useAtomCommand } from "../../state/use-atom-command";
+import { uuidv4 } from "../../lib/uuid";
 import { retargetSavedNewTaskDraft } from "../../state/use-composer-drafts";
 import { useRemoteConnectionStatus } from "../../state/use-remote-environment-registry";
 import { useWorkspaceState } from "../../state/workspace";
@@ -307,6 +308,8 @@ export function NewTaskRouteScreen({
           projectId: String(project.id),
           draftId,
           incomingShareId: incomingShare?.id,
+          // The open draft stays on the machine that saved its secret; the project gets its own.
+          requestId: onDraft ? uuidv4() : undefined,
         },
       },
     });

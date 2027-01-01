@@ -18,6 +18,7 @@ import {
   type WorkGroupViewState,
   type TimelineRowSharedState,
   type TimelineRowActivityState,
+  SelectedTimelineRowIdsCtx,
   TimelineRowCtx,
   TimelineRowActivityCtx,
   type TimelineRow,
@@ -334,6 +335,7 @@ interface MessagesTimelineProps {
   announceTurnStatus?: boolean;
   onOpenToolDiff?: (target: ToolCallDiffTarget) => void;
   subagentRequests?: TimelineRowSharedState["subagentRequests"];
+  workflowAgents?: MessagesTimelineRowsInput["workflowAgents"];
   onOpenThread?: (
     threadId: OrchestrationV2TurnItem["threadId"],
     environmentId?: EnvironmentId,
@@ -485,6 +487,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
   onOpenToolDiff,
   onOpenThread,
   subagentRequests,
+  workflowAgents,
   parentThreadLink = null,
   workflowOpening = null,
   onForkFromRun,
@@ -574,6 +577,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
   );
   const restoringThreadPosition = positionedThreadKey !== listIdentityKey;
   const [alignedThreadKey, setAlignedThreadKey] = useState<string | null>(null);
+  const ownerWindow = useOwnerWindow();
   const prefersReducedMotion = useMediaQuery("(prefers-reduced-motion: reduce)");
   const [settlingListIdentity, setSettlingListIdentity] = useState<string | null>(listIdentityKey);
   const [playingAudioRows, setPlayingAudioRows] = useState<ReadonlyMap<HTMLAudioElement, string>>(
@@ -840,6 +844,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
     runningRunId,
     expandedRunIds,
     subagentRequests,
+    workflowAgents,
     expandedAttemptIds: visibleExpandedAttemptIds,
     workGroupDisclosures,
     isWorking,
@@ -910,6 +915,21 @@ const ConversationTimeline = memo(function ConversationTimeline({
   const navigateTimeline = () => viewportRef.current?.navigate({ releasesFollow: true });
   const restoreReady = restoringThreadPosition && rows.length > 0;
   const reportLeftEnd = useStableCallback(() => onIsAtEndChange(false));
+  // A find jump is the reader's navigation only once it leaves the end: a match in the end
+  // band keeps following. The DOM is read because LegendList's scroll state lags a frame.
+  const releaseFollowAfterFindJump = () => {
+    const node = viewportRef.current?.scrollNode;
+    const leftEnd =
+      node !== undefined &&
+      resolveTimelineIsAtEnd({
+        contentLength: node.scrollHeight,
+        scroll: node.scrollTop,
+        scrollLength: node.clientHeight,
+      }) === false;
+    if (!leftEnd) return;
+    navigateTimeline();
+    reportLeftEnd();
+  };
   const [heldOpeningTarget, setHeldOpeningTarget] = useState<{
     readonly identity: string;
     readonly target: TimelineRowTarget;
@@ -995,7 +1015,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
   const scheduleMinimapRefresh = useStableCallback(() => {
     if (minimapRefreshFrameRef.current !== null) return;
     // LegendList recycles row containers before React commits their positions.
-    minimapRefreshFrameRef.current = requestAnimationFrame(() => {
+    minimapRefreshFrameRef.current = ownerWindow.requestAnimationFrame(() => {
       minimapRefreshFrameRef.current = null;
       refreshMinimap();
     });
@@ -1521,7 +1541,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
     let contentSizeFrame: number | null = null;
     const scheduleContentSizeChanged = () => {
       if (contentSizeFrame !== null) return;
-      contentSizeFrame = requestAnimationFrame(() => {
+      contentSizeFrame = ownerWindow.requestAnimationFrame(() => {
         contentSizeFrame = null;
         handleContentSizeChanged();
       });
@@ -1533,7 +1553,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
     return () => {
       stopListeningToContentSize?.();
       stopPreservingReadingPosition?.();
-      if (contentSizeFrame !== null) cancelAnimationFrame(contentSizeFrame);
+      if (contentSizeFrame !== null) ownerWindow.cancelAnimationFrame(contentSizeFrame);
       detachViewport?.();
       viewport?.dispose();
       if (viewportRef.current === viewport) viewportRef.current = null;
@@ -1630,6 +1650,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
     rowIndex: activeFindMatch ? rows.findIndex((row) => row.id === activeFindMatch.entryId) : -1,
     listRef,
     contentInsetEndAdjustment,
+    onJump: releaseFollowAfterFindJump,
   });
 
   // Each row carries its own provider: LegendList moves rows one commit late, so a provider around
@@ -2037,7 +2058,8 @@ function isMessageRow(row: MessagesTimelineRow) {
 }
 
 // LegendList recycles a row's container once it leaves the draw buffer, which
-// moves a native selection's ends onto other rows. Pin the selected rows.
+// moves a native selection's ends onto other rows. Pin the selected rows, and the selected
+// entries of an expanded tool group, which scrolls in a list of its own.
 function useSelectedTimelineRowIds(viewport: HTMLElement | null) {
   const [rowIds, setRowIds] = useState<ReadonlyArray<string>>([]);
   // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- subscribes to document selectionchange to track which timeline rows a native selection covers
@@ -2053,8 +2075,10 @@ function useSelectedTimelineRowIds(viewport: HTMLElement | null) {
           : null;
       const next: string[] = [];
       if (range?.intersectsNode(viewport)) {
-        for (const row of viewport.querySelectorAll<HTMLElement>("[data-timeline-row-id]")) {
-          const rowId = row.dataset.timelineRowId;
+        for (const row of viewport.querySelectorAll<HTMLElement>(
+          "[data-timeline-row-id], [data-work-entry-id]",
+        )) {
+          const rowId = row.dataset.timelineRowId ?? row.dataset.workEntryId;
           if (rowId && range.intersectsNode(row)) next.push(rowId);
         }
       }
@@ -2069,19 +2093,6 @@ function useSelectedTimelineRowIds(viewport: HTMLElement | null) {
     };
   }, [viewport]);
   return rowIds;
-}
-
-// Rows between the selected ones are covered too, even if not mounted right now.
-function timelineRowSpanIndices(
-  rows: ReadonlyArray<MessagesTimelineRow>,
-  rowIds: ReadonlyArray<string>,
-): number[] {
-  if (rowIds.length === 0) return [];
-  const selected = new Set(rowIds);
-  const first = rows.findIndex((row) => selected.has(row.id));
-  const last = rows.findLastIndex((row) => selected.has(row.id));
-  if (first < 0) return [];
-  return Array.from({ length: last - first + 1 }, (_, i) => first + i);
 }
 
 function createTimelineKeyExtractor() {

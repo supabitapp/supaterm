@@ -17,6 +17,8 @@ export function DraftEnvironmentControl(props: {
   readonly showsOffline: boolean;
   readonly machineKind: EnvironmentMachineKind;
   readonly disabled: boolean;
+  /** Shows the machine without offering another. */
+  readonly locked: boolean;
   /** Omitted when the draft cannot move to another environment. */
   readonly onChooseEnvironment?: () => void;
 }) {

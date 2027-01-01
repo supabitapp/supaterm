@@ -203,7 +203,7 @@ const make = Effect.gen(function* () {
       const applied = yield* git
         .apply({
           repoRoot: input.repoRoot,
-          worktreePath,
+          worktreePath: path.join(parent, path.basename(input.repoRoot), name),
           handoffId: input.handoffId,
           bundlePath,
           branch: input.bundle.branch,
@@ -223,7 +223,7 @@ const make = Effect.gen(function* () {
           ),
         );
       return {
-        worktreePath,
+        worktreePath: applied.worktreePath,
         branch: applied.branch,
         undo: applied.undo,
         commit: cleanupPendingUpload,

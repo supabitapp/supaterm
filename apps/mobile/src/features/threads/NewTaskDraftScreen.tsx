@@ -445,7 +445,13 @@ export function NewTaskDraftScreen(props: {
   const isImportingContext = flow.draftKey ? contextImports[flow.draftKey] === true : false;
   const isComposerBusy = isIncomingShareTransferPending || flow.submitting || isImportingContext;
   const isComposerInteractionLocked = isComposerBusy || flow.switchingToEnvironmentId !== null;
-  const { environments, selectedEnvironmentId, switchEnvironment, switchingToEnvironmentId } = flow;
+  const {
+    environments,
+    machineLocked,
+    selectedEnvironmentId,
+    switchEnvironment,
+    switchingToEnvironmentId,
+  } = flow;
   const cycleEnvironment = () => {
     if (isComposerBusy) return true;
     const next = nextEnvironmentId(environments, switchingToEnvironmentId ?? selectedEnvironmentId);
@@ -870,6 +876,7 @@ export function NewTaskDraftScreen(props: {
       label={selectedEnvironmentLabel}
       machineKind={resolveEnvironmentMachineKind(selectedEnvironmentServerConfig)}
       disabled={isComposerInteractionLocked}
+      locked={machineLocked}
       onChooseEnvironment={
         canPickEnvironment ? () => openContextPicker("NewTaskEnvironment") : undefined
       }

@@ -22,6 +22,7 @@ import {
   markedTextEnglish,
   type MarkedText,
 } from "@supaterm/client-runtime/errors";
+import { ipcErrorMessage } from "../lib/ipcError";
 
 const EMPTY_FORWARDS: ReadonlyArray<DesktopPortForward> = [];
 
@@ -173,7 +174,6 @@ export function forwardPort(environmentId: EnvironmentId, remotePort: number, m:
   if (!bridge)
     return Promise.reject(translatableError(msg("Port forwarding needs the desktop app.")));
   return bridge.forwardPort(environmentId, remotePort).catch((error: unknown) => {
-    // Electron flattens main-process errors into "Error invoking remote method '…': Tag: text".
     const raw = error instanceof Error ? error.message : String(error);
     if (raw.includes("LoopbackTunnelSameMachineError")) {
       throw new ForwardOnSameMachineError({ port: remotePort, cause: error });
@@ -181,7 +181,7 @@ export function forwardPort(environmentId: EnvironmentId, remotePort: number, m:
     throw new Error(
       raw.includes("LoopbackTunnelUnavailableError")
         ? m(msg("This environment can't be reached right now. Try again once it reconnects."))
-        : raw.replace(/^Error invoking remote method '[^']*':\s*(\w+Error:\s*)?/u, ""),
+        : ipcErrorMessage(error),
       { cause: error },
     );
   });

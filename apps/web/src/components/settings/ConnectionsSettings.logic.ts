@@ -1,6 +1,7 @@
 import { thrownErrorMessage } from "@supaterm/client-runtime/errors";
 import type { TimestampFormat } from "@supaterm/contracts/settings";
 
+import { ipcErrorMessage } from "../../lib/ipcError";
 import { formatDateTimeTimestamp } from "../../timestampFormat";
 import type { ServerAuthPolicy } from "@supaterm/contracts/auth";
 import type {
@@ -212,12 +213,7 @@ export function formatDesktopSshConnectionError(
   const fallback = resolve(msg("Failed to connect SSH host."));
   const rawMessage =
     error instanceof Error ? (thrownErrorMessage(error, resolve) ?? error.message) : fallback;
-  const withoutIpcPrefix = rawMessage.replace(
-    /^Error invoking remote method 'desktop:ensure-ssh-environment':\s*/u,
-    "",
-  );
-  const withoutTaggedErrorPrefix = withoutIpcPrefix.replace(/^Ssh[A-Za-z]+Error:\s*/u, "");
-  return withoutTaggedErrorPrefix.trim() || fallback;
+  return ipcErrorMessage(rawMessage).trim() || fallback;
 }
 
 /** A loopback server advertises a direct endpoint only once its Tailscale Serve URL answers. */

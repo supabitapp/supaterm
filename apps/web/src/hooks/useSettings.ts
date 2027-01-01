@@ -53,6 +53,11 @@ let clientSettingsHydrationStatus: ClientSettingsHydrationStatus = "pending";
 let clientSettingsHydrationPromise: Promise<void> | null = null;
 let clientSettingsHydrationGeneration = 0;
 let clientSettingsPersistenceQueue: Promise<void> = Promise.resolve();
+const queuedClientSettingsPatches: Array<{
+  patch: ClientSettingsPatch;
+  persist: typeof defaultClientSettingsPersistence;
+  saved: Promise<void>;
+}> = [];
 let deferredClientSettingsPatchCount = 0;
 let unsubscribeOtherTabClientSettings: (() => void) | null = null;
 
@@ -158,11 +163,18 @@ async function hydrateClientSettings(): Promise<void> {
   return clientSettingsHydrationPromise;
 }
 
+// A refresh or update may finish after the user has already edited the same settings.
+function publishPersistedClientSettings(settings: ClientSettings): void {
+  const next = queuedClientSettingsPatches.length === 0 ? settings : { ...settings };
+  for (const { patch } of queuedClientSettingsPatches) Object.assign(next, patch);
+  replaceClientSettingsSnapshot(next);
+}
+
 function refreshClientSettingsFromOtherTab(): void {
   void enqueueClientSettingsPersistence(async () => {
     const persistedSettings = await ensureLocalApi().persistence.getClientSettings();
     if (persistedSettings) {
-      replaceClientSettingsSnapshot({ ...DEFAULT_CLIENT_SETTINGS, ...persistedSettings });
+      publishPersistedClientSettings({ ...DEFAULT_CLIENT_SETTINGS, ...persistedSettings });
     }
   }).catch((error) => {
     console.error(`${CLIENT_SETTINGS_PERSISTENCE_ERROR_SCOPE} refresh failed`, {
@@ -197,11 +209,13 @@ export function persistClientSettingsPatch(
   // Patches queued before hydration must publish before newer optimistic patches.
   const deferPatch =
     clientSettingsHydrationStatus !== "ready" || deferredClientSettingsPatchCount > 0;
+  const last = queuedClientSettingsPatches.at(-1);
   if (deferPatch) {
     deferredClientSettingsPatchCount += 1;
+    return last.saved;
   }
   const optimisticPatch = deferPatch ? null : applyPatch();
-  return enqueueClientSettingsPersistence(async () => {
+  const saved = enqueueClientSettingsPersistence(async () => {
     if (deferPatch) {
       try {
         if (clientSettingsHydrationStatus !== "ready") {
@@ -228,6 +242,11 @@ export function persistClientSettingsPatch(
       ...safeErrorLogAttributes(error),
     });
   });
+  if (!deferPatch) {
+    queuedClientSettingsPatches.push({ patch, persist, saved: clientSettingsPersistenceQueue });
+    replaceClientSettingsSnapshot({ ...getClientSettingsSnapshot(), ...patch });
+  }
+  return saved;
 }
 
 /**
@@ -248,7 +267,7 @@ export async function persistClientSettingsUpdate(
       const next = update(current);
       await persist(next);
       if (getClientSettingsSnapshot() === current) {
-        replaceClientSettingsSnapshot(next);
+        publishPersistedClientSettings(next);
         return next;
       }
     }
@@ -538,6 +557,7 @@ export function __resetClientSettingsPersistenceForTests(): void {
   clientSettingsHydrationStatus = "pending";
   clientSettingsHydrationPromise = null;
   clientSettingsPersistenceQueue = Promise.resolve();
+  queuedClientSettingsPatches.length = 0;
   deferredClientSettingsPatchCount = 0;
   unsubscribeOtherTabClientSettings?.();
   unsubscribeOtherTabClientSettings = null;

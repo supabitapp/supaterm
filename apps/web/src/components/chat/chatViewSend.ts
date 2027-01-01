@@ -8,6 +8,7 @@ import {
   squashAtomCommandFailure,
   type AtomCommandResult,
 } from "@supaterm/client-runtime/state/runtime";
+import { attachmentUploadFailureText } from "../../lib/attachmentUploadState";
 import { findRevertCheckpoint } from "@supaterm/client-runtime/state/thread-checkpoints";
 import { toastManager } from "../ui/toast";
 import { type ChatMessage } from "../../types";

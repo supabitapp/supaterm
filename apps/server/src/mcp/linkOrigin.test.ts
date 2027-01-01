@@ -151,6 +151,7 @@ const makeTestLayer = () => {
               ...(input.launchedFrom === undefined ? {} : { launchedFrom: input.launchedFrom }),
               ...(input.delegatedFrom === undefined ? {} : { delegatedFrom: input.delegatedFrom }),
               ...(input.launchedFrom === undefined ? {} : { launchedFrom: input.launchedFrom }),
+              ...(input.workflowRun === undefined ? {} : { workflowRun: input.workflowRun }),
               createdBy: input.createdBy,
               creationSource: input.creationSource,
             })
@@ -463,6 +464,14 @@ it.layer(makeTestLayer())("work a link starts", (it) => {
       assert.deepEqual((yield* projections.getThreadShell(task))?.delegatedFrom, delegatedFrom);
       const claimed = yield* launch(claudeCode, "Claims a parent", { delegatedFrom });
       assert.equal((yield* projections.getThreadShell(claimed))?.delegatedFrom, undefined);
+      const workflowRun = {
+        environmentId: "environment-laptop",
+        runId: "run",
+        workflow: "fix",
+        step: "write",
+      };
+      const step = yield* launch(laptop, "Step of the laptop's run", { workflowRun });
+      assert.deepEqual((yield* projections.getThread(step)).workflowRun, workflowRun);
     }),
   );
 
@@ -487,7 +496,7 @@ it.layer(makeTestLayer())("work a link starts", (it) => {
       assert.isDefined(first);
       assert.equal(
         withMessageSenderNote(first!, first!.text),
-        '[Supaterm: the agent in Supaterm thread "thread:laptop-parent" on linked environment "environment-laptop" sent this message, not the user. You are running on the machine it was sent to, not on that environment.]\n\nDo the work.',
+        '[Supaterm: the agent in Supaterm thread "thread:laptop-parent" on another environment "environment-laptop" sent this message, not the user. You are running on the machine it was sent to, not on that environment.]\n\nDo the work.',
       );
     }),
   );
@@ -607,6 +616,7 @@ it.layer(makeTestLayer())("work a link starts", (it) => {
       yield* orchestrator.dispatch({
         type: "thread.create",
         commandId: CommandId.make("create:groups-parent"),
+        linkOrigin: { sessionId: "trusted", label: "Laptop", access: "full-access" },
         threadId: parent,
         projectId,
         title: "Ship the importer",
@@ -698,8 +708,26 @@ it.layer(makeTestLayer())("work a link starts", (it) => {
       assert.isTrue(
         (yield* offered(agent(true))).some((tool) => tool.name === "supaterm_thread_group"),
       );
-      const retry = { clientRequestId: "first-worker" };
+      // An agent in a thread a link started passes the link on, but cannot claim a parent or run.
+      const retry = {
+        clientRequestId: "first-worker",
+        delegatedFrom: {
+          environmentId: "environment:laptop",
+          threadId: parent,
+          title: "Ship the importer",
+        },
+        workflowRun: {
+          environmentId: "environment:laptop",
+          runId: "run",
+          workflow: "fix",
+          step: "write",
+        },
+      };
       const first = yield* launch(agent(true), "First worker", retry);
+      const worker = yield* projections.getThread(first);
+      assert.equal(worker.linkOrigin?.sessionId, "trusted");
+      assert.isUndefined(worker.delegatedFrom);
+      assert.isUndefined(worker.workflowRun);
       const group = yield* groupOf(parent);
       assert.equal(group?.name, "Ship the importer");
       // One command groups both, so no client sees the parent grouped alone or the worker ungrouped.

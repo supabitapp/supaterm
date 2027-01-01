@@ -915,6 +915,7 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
             <GestureDetector gesture={sidebarScrollGesture}>
               <AnimatedLegendList
                 ref={listRef}
+                onTouchStart={threadSearch.holdOrder}
                 renderScrollComponent={NativeScrollView}
                 itemLayoutAnimation={listMotion.layout}
                 initialScrollOffset={

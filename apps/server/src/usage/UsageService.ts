@@ -1,6 +1,7 @@
 // oxlint-disable-next-line effecttsgo/node-builtin-import -- A synchronous digest inside the pure usage summary builder.
 import * as NodeCrypto from "node:crypto";
 import { isManagedDriverAllowed } from "@supaterm/contracts/managedPolicy";
+import * as NodeBuffer from "node:buffer";
 import {
   defaultInstanceIdForDriver,
   isProviderUsageAllowed,
@@ -38,10 +39,14 @@ import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
 import * as Semaphore from "effect/Semaphore";
+import * as Stream from "effect/Stream";
 import * as HttpClient from "effect/http/HttpClient";
 import * as HttpClientResponse from "effect/http/HttpClientResponse";
 
-import { ATOMIC_WRITE_TEMP_PREFIX, writeFileStringAtomically } from "@supaterm/shared/atomicWrite";
+import {
+  sweepStaleAtomicWriteDirectories,
+  writeFileStringAtomically,
+} from "@supaterm/shared/atomicWrite";
 import { formatMalformedUsageWarning } from "@supaterm/shared/usageFormat";
 import * as ServerConfig from "../config.ts";
 import * as ServerSettings from "../serverSettings.ts";
@@ -87,6 +92,7 @@ import {
   ownRecords,
   LEGACY_SCAN_CACHE_FILE_NAMES,
   LEGACY_SCAN_CACHE_FILE_NAMES_WITH_CHANGES,
+  makeScanCacheReader,
   makeScanCacheWriter,
   readScanCacheDocument,
   scanCacheBase,
@@ -174,6 +180,7 @@ const encodePersistedSummaryCache = Schema.encodeEffect(
   Schema.fromJsonString(PersistedSummaryCacheFile),
 );
 
+const SCAN_CACHE_CHUNK_BYTES = 4 * 1024 * 1024;
 const makeRecordYield = () => {
   let walked = 0;
   return (records: number) =>
@@ -1634,7 +1641,7 @@ export const make = Effect.gen(function* () {
       listTranscriptFiles(
         presentRoots.map(({ root }) => root),
         windowStartMs,
-        fileName === undefined ? undefined : { fileName },
+        { signal, ...(fileName === undefined ? {} : { fileName }) },
       ),
     );
     const reading = { reads, signal, bufferPool: [], claude: new Map<string, UsageRecord>() };

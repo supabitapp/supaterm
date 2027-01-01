@@ -75,6 +75,13 @@ export const MODE_LIMIT_HEADER = "supaterm-mode-limit";
 export const LINK_EXPIRES_AT_HEADER = "supaterm-link-expires-at";
 
 /**
+ * `Supaterm-Keep-Link-Expiry: 1` marks a peer link's request that its server makes on its own, with
+ * no user behind it. The session is verified as usual but keeps its expiry. Older peers ignore
+ * it; one with the `delegationClaims` capability reads it.
+ */
+export const KEEP_LINK_EXPIRY_HEADER = "supaterm-keep-link-expiry";
+
+/**
  * `Supaterm-Sender-Thread: <environmentId>/<threadId>/<title>`, each URI-encoded: the
  * thread another environment makes a request for, so what it sends here can name
  * it. Read only from a linked client.

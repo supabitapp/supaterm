@@ -11,10 +11,13 @@ export function useComposerFocus(composerRef: ComposerHandleRef, isPaneInputOwne
     if (!isPaneInputOwner()) return;
     composerRef.current?.focusAtEnd();
   });
+  const restoreComposerFocus = useStableCallback(() => {
+    composerRef.current?.focusWhereLeft();
+  });
   const scheduleComposerFocus = useStableCallback(() => {
     view.requestAnimationFrame(() => {
       if (!composerRef.current?.isModelPickerOpen()) focusComposer();
     });
   });
-  return { focusComposer, scheduleComposerFocus };
+  return { focusComposer, restoreComposerFocus, scheduleComposerFocus };
 }

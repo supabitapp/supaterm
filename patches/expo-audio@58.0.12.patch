@@ -28,7 +28,7 @@ index 6c81fce3dd518d3b82e3280940a001c7be84dd0a..16125c679c870e2eae48f8db953dedd3
          checkRecordingPermission()
          if (recorder.isPrepared) {
 diff --git a/android/src/main/java/expo/modules/audio/AudioRecorder.kt b/android/src/main/java/expo/modules/audio/AudioRecorder.kt
-index 2ff4a474fdea3efa652436a8a3960c3669ad298b..836b5f1bb16a4ff6aaa062af24265c5ad0983495 100644
+index 2ff4a474fdea3efa652436a8a3960c3669ad298b..2012ab099267db33f0be541750585aed6460e07d 100644
 --- a/android/src/main/java/expo/modules/audio/AudioRecorder.kt
 +++ b/android/src/main/java/expo/modules/audio/AudioRecorder.kt
 @@ -19,6 +19,9 @@ import expo.modules.kotlin.exception.CodedException
@@ -70,9 +70,62 @@ index 2ff4a474fdea3efa652436a8a3960c3669ad298b..836b5f1bb16a4ff6aaa062af24265c5a
      val recordingOptions = options ?: this.options
      val mediaRecorder = createRecorder(recordingOptions)
      recorder = mediaRecorder
-@@ -245,10 +257,15 @@ class AudioRecorder(
+@@ -109,6 +121,10 @@ class AudioRecorder(
+     }
    }
  
++  // Supaterm stops the recorder from its AppState listener, on the module queue, while the lifecycle
++  // handlers pause and resume it on the main thread. MediaRecorder throws when those overlap, and
++  // the exception blanks the whole app, so every state change takes this object's lock.
++  @Synchronized
+   fun record() {
+     isPausedBySystem = false
+     if (useForegroundService) {
+@@ -133,6 +149,7 @@ class AudioRecorder(
+     scheduleRecordingStop()
+   }
+ 
++  @Synchronized
+   fun recordWithOptions(atTimeSeconds: Double? = null, forDurationSeconds: Double? = null) {
+     recordingTimerJob?.cancel()
+     recordingTimerJob = null
+@@ -158,6 +175,7 @@ class AudioRecorder(
+     recordWithOptions(atTimeSeconds = seconds)
+   }
+ 
++  @Synchronized
+   fun pauseRecording() {
+     isPausedBySystem = false
+     recordingTimerJob?.cancel()
+@@ -168,6 +186,7 @@ class AudioRecorder(
+     isPaused = true
+   }
+ 
++  @Synchronized
+   fun pauseForSystem() {
+     if (isRecording) {
+       pauseRecording()
+@@ -175,6 +194,7 @@ class AudioRecorder(
+     }
+   }
+ 
++  @Synchronized
+   fun resumeAfterSystemPause() {
+     if (isPausedBySystem && isPaused) {
+       record()
+@@ -193,6 +213,7 @@ class AudioRecorder(
+     }
+   }
+ 
++  @Synchronized
+   fun stopRecording(): Bundle {
+     val url = currentFileUrl()
+     var durationMillis: Long
+@@ -244,11 +265,17 @@ class AudioRecorder(
+     return status
+   }
+ 
++  @Synchronized
    private fun reset() {
 +    cancelInputSelection()
      recordingTimerJob?.cancel()
@@ -87,7 +140,15 @@ index 2ff4a474fdea3efa652436a8a3960c3669ad298b..836b5f1bb16a4ff6aaa062af24265c5a
      recorder = null
      isRecording = false
      isPaused = false
-@@ -468,55 +485,83 @@ class AudioRecorder(
+@@ -397,6 +424,7 @@ class AudioRecorder(
+     )
+   }
+ 
++  @Synchronized
+   override fun onInfo(mr: MediaRecorder?, what: Int, extra: Int) {
+     when (what) {
+       MEDIA_RECORDER_INFO_MAX_FILESIZE_REACHED -> {
+@@ -468,55 +496,83 @@ class AudioRecorder(
        throw DeviceInfoNotFoundException()
      }
  
@@ -418,7 +479,7 @@ index 0d63c9b949cfae7a101902fc3bb70fcf46094f68..a312b8fcdaf728220db3d6c04d92fd78
       * Replaces the current audio source with a new one.
       */
 diff --git a/ios/AudioModule.swift b/ios/AudioModule.swift
-index 6d26c72148005a36361168310dca6ebdeead8d85..ebc1003f45987414f4e42f7543e53f6ab10084aa 100644
+index 6d26c72148005a36361168310dca6ebdeead8d85..1d2d45e23e34cd1230de26eb01b5f468c9237fe7 100644
 --- a/ios/AudioModule.swift
 +++ b/ios/AudioModule.swift
 @@ -6,6 +6,7 @@ public class AudioModule: Module {

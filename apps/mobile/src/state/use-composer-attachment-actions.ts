@@ -1,6 +1,10 @@
 import * as Dialog from "../components/ui/Dialog";
 import { useRef } from "react";
-import { PROVIDER_SEND_TURN_MAX_ATTACHMENTS } from "@supaterm/contracts/chatAttachment";
+
+import {
+  PROVIDER_SEND_TURN_MAX_ATTACHMENTS,
+  PROVIDER_SEND_TURN_MAX_FILE_BYTES,
+} from "@supaterm/contracts/chatAttachment";
 import type { ServerConfig } from "@supaterm/contracts/server";
 import { errorDisplayMessage } from "@supaterm/client-runtime/errors";
 import { clampFileAttachmentUploadBytes } from "@supaterm/client-runtime/state/attachments";
@@ -29,6 +33,7 @@ import {
   getComposerDraftSnapshot,
   type ComposerDraftInsertion,
 } from "./use-composer-drafts";
+import { selectDraftServerAttachments } from "./composerAttachmentLimits";
 import { startComposerDraftOperation } from "./composerDraftOperations";
 import { getQueuedRunEdit, keptQueuedEditAttachments } from "./queued-run-edit";
 import { msg, useGT, useMessages } from "gt-react-native";
@@ -57,10 +62,16 @@ export function useComposerAttachmentActions(props: {
     const retained = getComposerDraftAfterSelection(key, insertion);
     return retained.attachments.length + keptQueuedEditAttachments(edit, retained.context).length;
   };
+  const removeFiles = (attachments: ReadonlyArray<DraftComposerAttachment>) =>
+    Promise.all(
+      attachments.flatMap((item) =>
+        item.fileUri ? [removePersistedComposerAttachmentFile(item.fileUri)] : [],
+      ),
+    );
   const append = async (
     key: string,
     operation: ComposerDraftOperationHandle,
-    attachments: ReadonlyArray<DraftComposerAttachment>,
+    prepared: ReadonlyArray<DraftComposerAttachment>,
     insertion: ComposerDraftInsertion,
   ): Promise<ComposerDraftAttachmentsAppend> => {
     if (operation.signal.aborted) {
@@ -72,10 +83,11 @@ export function useComposerAttachmentActions(props: {
       return { rejected: 0, duplicates: [] };
     }
     const target = operation.draftKey();
+    const { attachments, warnings } = selectDraftServerAttachments(target, prepared, m);
     const moved = target !== key;
     const edit = moved ? null : readEdit();
     const { text } = getComposerDraftSnapshot(target);
-    return appendComposerDraftAttachments(target, attachments, {
+    const rejected = appendComposerDraftAttachments(target, attachments, {
       appendReference: true,
       skipImageReferencesWithoutText: true,
       addition: operation.addition,
@@ -88,6 +100,8 @@ export function useComposerAttachmentActions(props: {
               PROVIDER_SEND_TURN_MAX_ATTACHMENTS -
               keptQueuedEditAttachments(edit, retained.context).length,
     });
+    await removeFiles(prepared.filter((attachment) => !attachments.includes(attachment)));
+    return { rejected, problems: warnings };
   };
   // A picker may finish after its draft was discarded or the composer moved off it.
   const withDraftOperation = async <T>(
@@ -109,6 +123,7 @@ export function useComposerAttachmentActions(props: {
     const skipped = skippedDuplicateAttachmentsMessage(duplicates, m);
     const problems = [
       ...(error ? [error] : []),
+      ...refused,
       ...(rejected
         ? [
             gt`You can attach up to ${{ max: PROVIDER_SEND_TURN_MAX_ATTACHMENTS }} attachments per message.`,
@@ -121,10 +136,12 @@ export function useComposerAttachmentActions(props: {
   const onPickDraftMedia = async (source: ComposerMediaSource) => {
     const key = props.draftKey;
     if (!key || props.locked) return;
+    const maxBytes = capabilities?.fileAttachments?.maxUploadBytes;
     const insertion = captureComposerDraftInsertion(key);
     await withDraftOperation(key, async (operation) => {
       const result = await pickComposerMedia({
         acceptSelection: importOnSelection(operation),
+        countAccepted: countAccepted(operation),
         existingCount: countAfterSelection(key, insertion),
         source,
         maxVideoBytes: maxUploadBytes,
@@ -151,6 +168,7 @@ export function useComposerAttachmentActions(props: {
     await withDraftOperation(key, async (operation) => {
       const result = await pickComposerFiles({
         acceptSelection: importOnSelection(operation),
+        countAccepted: countAccepted(operation),
         existingCount: countAfterSelection(key, insertion),
         maxBytes: maxUploadBytes,
         resizeImages: await loadResizeImageAttachments(),

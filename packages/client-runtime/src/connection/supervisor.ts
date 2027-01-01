@@ -906,6 +906,8 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
   });
 
   const stalledSshRouteIds = new Set<string>();
+  // The running attempt has a route that failed because no account was loaded yet.
+  let missedAccount = false;
   const establishConnection = Effect.fn("environment.connection.attempt")(function* (
     attempt: number,
     generation: number,
@@ -1019,6 +1021,8 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
             return true;
           }
           wokeDuringSetup = true;
+          // Otherwise it would wait out a silent address before it tried that route again.
+          if (next.reason === "credentials-loaded" && missedAccount) return true;
           break;
       }
     }
@@ -1334,6 +1338,7 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
           }
           if (replacementFiber) yield* replacement.discardStarted(replacementFiber);
           replacementFiber = undefined;
+          replacement = { fiber, ...reports };
           continue;
         }
         if (probeEvent._tag === "SocketAlive") {
@@ -1627,6 +1632,17 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
           resetRetry,
         })),
       ),
+      // Ends with the race, so a late update cannot overwrite what follows it.
+      adopting !== undefined && !seamless
+        ? SubscriptionRef.changes(adopting.progress).pipe(
+            Stream.runForEach((progress) =>
+              Option.isSome(progress)
+                ? reportProgress(attempt, nextGeneration, lastFailure, progress.value)
+                : Effect.void,
+            ),
+            Effect.andThen(Effect.never),
+          )
+        : Effect.never,
       // Every route gets a full setup timeout, after the driver has waited
       // for routes that were slow to answer their check. Each route that
       // reaches synchronizing adds its own snapshot budget, so a route that
@@ -1942,6 +1958,7 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
         .map(relayRouteIdentity)
         .filter((address) => address !== null);
       const records = relays.length > 0 ? gateway?.watchRecords?.(relays) : undefined;
+      missedAccount = false;
       const outcome: AttemptOutcome = yield* Effect.acquireUseRelease(
         Scope.make(),
         (scope) =>

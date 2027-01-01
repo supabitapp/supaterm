@@ -220,6 +220,7 @@ function PrimaryActionButton(props: {
 
 function ProjectPathInput(props: {
   readonly value: string;
+  readonly disabled?: boolean;
   readonly onChangeText: (value: string) => void;
   readonly onSubmit: () => void;
 }) {
@@ -229,6 +230,7 @@ function ProjectPathInput(props: {
       accessibilityLabel={gt`Folder path`}
       className="rounded-[24px] px-4 py-0 text-base leading-snug"
       value={props.value}
+      editable={!props.disabled}
       onChangeText={(text) => props.onChangeText(resolvePastedPath(props.value, text))}
       autoCapitalize="none"
       autoCorrect={false}
@@ -992,6 +994,7 @@ function FolderBrowser(props: {
   }) => Promise<boolean>;
   readonly pinnedDirectoryName?: string;
   readonly cloning?: boolean;
+  readonly disabled?: boolean;
 }) {
   const messages = useMessages();
   const gt = useGT();
@@ -1639,7 +1642,12 @@ export function AddProjectDestinationScreen(props: {
       {environment ? (
         <>
           <View className="gap-3">
-            <ProjectPathInput value={pathInput} onChangeText={setPathInput} onSubmit={submitPath} />
+            <ProjectPathInput
+              value={pathInput}
+              disabled={isSubmitting}
+              onChangeText={setPathInput}
+              onSubmit={submitPath}
+            />
             <PrimaryActionButton
               label={
                 clonedProject
@@ -1663,6 +1671,7 @@ export function AddProjectDestinationScreen(props: {
             setPathInput={setPathInput}
             pinnedDirectoryName={cloneDirectoryName}
             cloning={Boolean(remoteUrl)}
+            disabled={isSubmitting}
           />
         </>
       ) : (

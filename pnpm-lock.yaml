@@ -322,6 +322,7 @@ overrides:
   http-cache-semantics: 4.3.0
   '@react-navigation/core': 7.24.0
   '@react-native/metro-config': 0.88.2
+  '@generaltranslation/web>vite': '-'
   '@anthropic-ai/claude-agent-sdk>@anthropic-ai/claude-agent-sdk-darwin-arm64': '-'
   '@anthropic-ai/claude-agent-sdk>@anthropic-ai/claude-agent-sdk-darwin-x64': '-'
   '@anthropic-ai/claude-agent-sdk>@anthropic-ai/claude-agent-sdk-linux-arm64': '-'
@@ -374,11 +375,11 @@ patchedDependencies:
   '@base-ui/react@1.10.0': bd15b0bc0ff0a6fbef386376a3d1a57c7e76c01ca353c92bd7f3860a8ba8e31f
   '@cursor/sdk@1.7.0': 423daf2dcc5640434e5d5341b10e59af4a602ddc5bf88dbed55d29a72f4d652d
   '@e2e-dev/core@0.24.0': 1ae727a1515d4eac9f3ca0f36964d3255255215424d1d224eb59473d7f94065c
-  '@effect/platform-node-shared@4.2.2': 95fd646fc352cb31aaf9005e7d3bbd8599d9848ba6ba9cf016908ad1fc797ab8
+  '@effect/platform-node-shared@4.2.2': fcdeac011196c7a38263bbcaa4942747bf32097422f4f394f0bee80eab24622c
   '@electron-webauthn/macos@1.3.1': cfa83f4c518e00964bddb1e020b9b6bc439716b12695f2b922b814f38f70b56b
   '@exodus/bytes@1.15.1': ceab67463db8cb74dcb2ced48eff4cc8ae9de925ae4cd2173a59a0dfba667bd8
   '@ff-labs/fff-node@0.11.0': 8a1ff3d69daa64466383ee05cd54015ee4ee7613f132d270f4d560d710d9bb4b
-  '@legendapp/list@3.10.0': f9f5278154e1dcc843ea1421d780f9fe02090f53a80c1d5976f1f57dfc20185f
+  '@legendapp/list@3.10.0': e49cb1e71902bbe0092dfd2f695efeb51a1103135e711b04f29300735bf4ae3f
   '@microsoft/copilot-sdk@2.0.16': 574004af7bf5ac3f41b5f6fec93d45c670e6415c02dcbbb0e31fb6a80e8288bc
   '@pierre/diffs@1.7.3': 90c9fdd55fb4afe68ff7317fa78be8303d9503b8937e560ad7db58108a78f363
   '@pierre/trees@1.5.0': 1d91a66e40a62177c768b53e241eb4017006d7ee5785e4a869e1a4875e033ff3
@@ -390,7 +391,7 @@ patchedDependencies:
   app-builder-lib@26.17.0: eab5bfdc24b5694c45323f11a73ac909ac88d68819a2b778aa65466a7ad88238
   effect@4.2.2: 56284d6ab36bc45823fbb5f078926d462f6a3c6e566c5eeefc6b1808d67156cf
   electron-updater@6.8.9: cfc1bddd92eef86bb6feacd443f00dc667fdd8f86f19342ede504284a210e5cd
-  expo-audio@58.0.12: 2b8d368c5aec19c762b079343d0668741388bbd59b5a06b784fa821acfe88995
+  expo-audio@58.0.12: be36f436530b5c5d9cf873214efcefa0ccf7402e4db074324619c8d240c5f7ba
   expo-camera@58.0.15: 1764985677bc2215652889506d6505cfed4b3d83b706ce69456cf9865c261c1b
   expo-document-picker@58.0.5: b2fbdb3c261f81a1e292b9dbf514ba1d14c1bf223a51b3c27aee1cf94a211399
   expo-image-manipulator@58.0.16: f287251b6a1a6977d3caf5e65cfb48c4660637f812dbc0ecf2b5e44b46082b66
@@ -417,7 +418,7 @@ patchedDependencies:
   react-native-pdf-jsi@6.2.2: 2e980978f88618be428bd6a0db6d191b9105f18bf78815525012d6ad580dc22c
   react-native-reanimated@4.8.0: db905565fb5bd6f0fa7196d5bc417466556aba0abcd81487e84e8e1d1a2f68f7
   react-native-screens@5.0.0-supacode.64: 5cf23226cd46842640286d732be5d5c250e014ebc40eb25668b90a6a66a691a9
-  react-native-svg@15.16.1: b2ddbbe662115d4daf4f301473d8dcf1003a01f821c52a68d6ed227f14c15331
+  react-native-svg@15.16.1: 2ad9ef91978675f3c1c98573e757d30fb09a6989bf02e0585e920ea647708bdd
   react-native-ui-datepicker@3.3.0: 923503ef7836bc9ff9ee49d17bcc2eccc644ef09f45f47744f095a177e3fd759
   react-native-webview@14.0.1: b2f078f9448c2f001651972fcb81f46867620c246070787329a1e62c7087b16f
   ws@8.23.4: 976c3c879816146ca740869bcbb7221b94f89c126f90ae0580a06561edbf8f55
@@ -537,7 +538,7 @@ importers:
         version: 26.17.0(electron-builder-squirrel-windows@26.17.0)(supports-color@8.1.1)
       gt:
         specifier: 12.0.0
-        version: 12.0.0(@voidzero-dev/vite-plus-core@8.4.5000(@types/node@24.12.4)(@volar/typescript@2.4.28(typescript@6.0.3))(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(typescript@6.0.3)(yaml@2.9.0))(supports-color@8.1.1)(typescript@6.0.3)
+        version: 12.0.0(supports-color@8.1.1)(typescript@6.0.3)
       jsdom:
         specifier: ^30.0.1
         version: 30.1.0(@noble/hashes@1.8.0)
@@ -619,7 +620,7 @@ importers:
         version: 5.4.6
       '@legendapp/list':
         specifier: 3.10.0
-        version: 3.10.0(patch_hash=f9f5278154e1dcc843ea1421d780f9fe02090f53a80c1d5976f1f57dfc20185f)(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react-native@0.88.2(@babel/core@7.29.7(supports-color@8.1.1))(@react-native/metro-config@0.88.2(@babel/core@7.29.7(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.0)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0)
+        version: 3.10.0(patch_hash=e49cb1e71902bbe0092dfd2f695efeb51a1103135e711b04f29300735bf4ae3f)(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react-native@0.88.2(@babel/core@7.29.7(supports-color@8.1.1))(@react-native/metro-config@0.88.2(@babel/core@7.29.7(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.0)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0)
       '@material/material-color-utilities':
         specifier: 0.3.0
         version: 0.3.0
@@ -700,7 +701,7 @@ importers:
         version: 58.0.21(@types/react@19.3.0)(expo@58.1.5)(react-native@0.88.2(@babel/core@7.29.7(supports-color@8.1.1))(@react-native/metro-config@0.88.2(@babel/core@7.29.7(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.0)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0)(supports-color@8.1.1)(typescript@6.0.3)
       expo-audio:
         specifier: 58.0.12
-        version: 58.0.12(patch_hash=2b8d368c5aec19c762b079343d0668741388bbd59b5a06b784fa821acfe88995)(@types/react@19.3.0)(expo-asset@58.0.21(@types/react@19.3.0)(expo@58.1.5)(react-native@0.88.2(@babel/core@7.29.7(supports-color@8.1.1))(@react-native/metro-config@0.88.2(@babel/core@7.29.7(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.0)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0)(supports-color@8.1.1)(typescript@6.0.3))(expo@58.1.5)(react-native@0.88.2(@babel/core@7.29.7(supports-color@8.1.1))(@react-native/metro-config@0.88.2(@babel/core@7.29.7(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.0)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0)
+        version: 58.0.12(patch_hash=be36f436530b5c5d9cf873214efcefa0ccf7402e4db074324619c8d240c5f7ba)(@types/react@19.3.0)(expo-asset@58.0.21(@types/react@19.3.0)(expo@58.1.5)(react-native@0.88.2(@babel/core@7.29.7(supports-color@8.1.1))(@react-native/metro-config@0.88.2(@babel/core@7.29.7(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.0)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0)(supports-color@8.1.1)(typescript@6.0.3))(expo@58.1.5)(react-native@0.88.2(@babel/core@7.29.7(supports-color@8.1.1))(@react-native/metro-config@0.88.2(@babel/core@7.29.7(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.0)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0)
       expo-blur:
         specifier: 58.0.7
         version: 58.0.7(@types/react@19.3.0)(expo@58.1.5)(react-native@0.88.2(@babel/core@7.29.7(supports-color@8.1.1))(@react-native/metro-config@0.88.2(@babel/core@7.29.7(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.0)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0)
@@ -799,7 +800,7 @@ importers:
         version: 58.0.35(patch_hash=62f84514f29e0033ed64028a7ecdbe91dc1dfc5279ba75765ee9e4ded35106ab)(@babel/core@7.29.7(supports-color@8.1.1))(@types/react@19.3.0)(expo@58.1.5)(react-dom@19.3.0(react@19.3.0))(react-native-worklets@0.14.2(@babel/core@7.29.7(supports-color@8.1.1))(@react-native/metro-config@0.88.2(@babel/core@7.29.7(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.0)(react-native@0.88.2(@babel/core@7.29.7(supports-color@8.1.1))(@react-native/metro-config@0.88.2(@babel/core@7.29.7(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.0)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0)(supports-color@8.1.1))(react-native@0.88.2(@babel/core@7.29.7(supports-color@8.1.1))(@react-native/metro-config@0.88.2(@babel/core@7.29.7(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.0)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0)
       gt-react-native:
         specifier: 12.0.0
-        version: 12.0.0(@types/react@19.3.0)(@voidzero-dev/vite-plus-core@8.4.5000(@types/node@24.12.4)(@volar/typescript@2.4.28(typescript@6.0.3))(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(typescript@6.0.3)(yaml@2.9.0))(react-native@0.88.2(@babel/core@7.29.7(supports-color@8.1.1))(@react-native/metro-config@0.88.2(@babel/core@7.29.7(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.0)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0)(typescript@6.0.3)
+        version: 12.0.0(@types/react@19.3.0)(react-native@0.88.2(@babel/core@7.29.7(supports-color@8.1.1))(@react-native/metro-config@0.88.2(@babel/core@7.29.7(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.0)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0)(typescript@6.0.3)
       react:
         specifier: 'catalog:'
         version: 19.3.0
@@ -841,7 +842,7 @@ importers:
         version: file:apps/mobile/deps/react-native-screens-5.0.0-supacode.64.tgz(patch_hash=5cf23226cd46842640286d732be5d5c250e014ebc40eb25668b90a6a66a691a9)(@types/react@19.3.0)(react-native@0.88.2(@babel/core@7.29.7(supports-color@8.1.1))(@react-native/metro-config@0.88.2(@babel/core@7.29.7(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.0)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0)
       react-native-svg:
         specifier: 15.16.1
-        version: 15.16.1(patch_hash=b2ddbbe662115d4daf4f301473d8dcf1003a01f821c52a68d6ed227f14c15331)(@types/react@19.3.0)(react-native@0.88.2(@babel/core@7.29.7(supports-color@8.1.1))(@react-native/metro-config@0.88.2(@babel/core@7.29.7(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.0)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0)
+        version: 15.16.1(patch_hash=2ad9ef91978675f3c1c98573e757d30fb09a6989bf02e0585e920ea647708bdd)(@types/react@19.3.0)(react-native@0.88.2(@babel/core@7.29.7(supports-color@8.1.1))(@react-native/metro-config@0.88.2(@babel/core@7.29.7(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.0)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0)
       react-native-ui-datepicker:
         specifier: 3.3.0
         version: 3.3.0(patch_hash=923503ef7836bc9ff9ee49d17bcc2eccc644ef09f45f47744f095a177e3fd759)(@types/react-native@0.72.8(react-native@0.88.2(@babel/core@7.29.7(supports-color@8.1.1))(@react-native/metro-config@0.88.2(@babel/core@7.29.7(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.0)(react@19.3.0)(supports-color@8.1.1)))(@types/react@19.3.0)(react-native@0.88.2(@babel/core@7.29.7(supports-color@8.1.1))(@react-native/metro-config@0.88.2(@babel/core@7.29.7(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.0)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0)
@@ -878,7 +879,7 @@ importers:
         version: 4.2.0(effect@4.2.2(patch_hash=56284d6ab36bc45823fbb5f078926d462f6a3c6e566c5eeefc6b1808d67156cf))(vitest@5.1.2)
       '@generaltranslation/compiler':
         specifier: 12.0.0
-        version: 12.0.0(@voidzero-dev/vite-plus-core@8.4.5000(@types/node@24.12.4)(@volar/typescript@2.4.28(typescript@6.0.3))(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(typescript@6.0.3)(yaml@2.9.0))(supports-color@8.1.1)(typescript@6.0.3)
+        version: 12.0.0(supports-color@8.1.1)(typescript@6.0.3)
       '@pierre/trees':
         specifier: 1.5.0
         version: 1.5.0(patch_hash=1d91a66e40a62177c768b53e241eb4017006d7ee5785e4a869e1a4875e033ff3)(@pierre/theme@2.1.0)(@shikijs/themes@4.8.1)(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)(shiki@4.8.1)
@@ -896,7 +897,7 @@ importers:
         version: 58.0.32(@babel/core@7.29.7(supports-color@8.1.1))(@babel/runtime@7.29.7)(expo-widgets@58.0.35)(expo@58.1.5)(react-refresh@0.14.2)(supports-color@8.1.1)
       gt:
         specifier: 12.0.0
-        version: 12.0.0(@voidzero-dev/vite-plus-core@8.4.5000(@types/node@24.12.4)(@volar/typescript@2.4.28(typescript@6.0.3))(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(typescript@6.0.3)(yaml@2.9.0))(supports-color@8.1.1)(typescript@6.0.3)
+        version: 12.0.0(supports-color@8.1.1)(typescript@6.0.3)
       jsdom:
         specifier: ^30.0.1
         version: 30.1.0(@noble/hashes@1.8.0)
@@ -932,7 +933,7 @@ importers:
         version: 4.2.0(effect@4.2.2(patch_hash=56284d6ab36bc45823fbb5f078926d462f6a3c6e566c5eeefc6b1808d67156cf))(redis@6.2.1)
       '@effect/platform-node-shared':
         specifier: 4.2.2
-        version: 4.2.2(patch_hash=95fd646fc352cb31aaf9005e7d3bbd8599d9848ba6ba9cf016908ad1fc797ab8)(effect@4.2.2(patch_hash=56284d6ab36bc45823fbb5f078926d462f6a3c6e566c5eeefc6b1808d67156cf))
+        version: 4.2.2(patch_hash=fcdeac011196c7a38263bbcaa4942747bf32097422f4f394f0bee80eab24622c)(effect@4.2.2(patch_hash=56284d6ab36bc45823fbb5f078926d462f6a3c6e566c5eeefc6b1808d67156cf))
       '@ff-labs/fff-node':
         specifier: 0.11.0
         version: 0.11.0(patch_hash=8a1ff3d69daa64466383ee05cd54015ee4ee7613f132d270f4d560d710d9bb4b)
@@ -1185,7 +1186,7 @@ importers:
         version: 5.3.0
       '@legendapp/list':
         specifier: 3.10.0
-        version: 3.10.0(patch_hash=f9f5278154e1dcc843ea1421d780f9fe02090f53a80c1d5976f1f57dfc20185f)(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react-native@0.88.2(@babel/core@7.29.7(supports-color@8.1.1))(@react-native/metro-config@0.88.2(@babel/core@7.29.7(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.0)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0)
+        version: 3.10.0(patch_hash=e49cb1e71902bbe0092dfd2f695efeb51a1103135e711b04f29300735bf4ae3f)(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react-native@0.88.2(@babel/core@7.29.7(supports-color@8.1.1))(@react-native/metro-config@0.88.2(@babel/core@7.29.7(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.0)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0)
       '@noble/ciphers':
         specifier: 2.4.0
         version: 2.4.0
@@ -1405,7 +1406,7 @@ importers:
         version: 4.2.0(effect@4.2.2(patch_hash=56284d6ab36bc45823fbb5f078926d462f6a3c6e566c5eeefc6b1808d67156cf))(vitest@5.1.2)
       '@generaltranslation/compiler':
         specifier: 12.0.0
-        version: 12.0.0(@voidzero-dev/vite-plus-core@8.4.5000(@types/node@24.12.4)(@volar/typescript@2.4.28(typescript@6.0.3))(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(typescript@6.0.3)(yaml@2.9.0))(supports-color@8.1.1)(typescript@6.0.3)
+        version: 12.0.0(supports-color@8.1.1)(typescript@6.0.3)
       '@tailwindcss/vite':
         specifier: 4.3.3
         version: 4.3.3(@voidzero-dev/vite-plus-core@8.4.5000(@types/node@24.12.4)(@volar/typescript@2.4.28(typescript@6.0.3))(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(typescript@6.0.3)(yaml@2.9.0))
@@ -1432,7 +1433,7 @@ importers:
         version: 1.8.2(supports-color@8.1.1)
       gt:
         specifier: 12.0.0
-        version: 12.0.0(@voidzero-dev/vite-plus-core@8.4.5000(@types/node@24.12.4)(@volar/typescript@2.4.28(typescript@6.0.3))(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(typescript@6.0.3)(yaml@2.9.0))(supports-color@8.1.1)(typescript@6.0.3)
+        version: 12.0.0(supports-color@8.1.1)(typescript@6.0.3)
       micromark-util-types:
         specifier: 'catalog:'
         version: 2.0.2
@@ -2641,6 +2642,9 @@ importers:
       effect:
         specifier: 4.2.2
         version: 4.2.2(patch_hash=56284d6ab36bc45823fbb5f078926d462f6a3c6e566c5eeefc6b1808d67156cf)
+      yaml:
+        specifier: ^2.9.0
+        version: 2.9.0
     devDependencies:
       '@effect/platform-node':
         specifier: 4.2.0
@@ -4567,11 +4571,6 @@ packages:
 
   '@generaltranslation/web@12.0.0':
     resolution: {integrity: sha512-0qAq46atElK3CpfPBcKeqSBzzOaZdKpp4oaYzU/B3xY0zgt/V6YhlXI9hB6FieWRJKnM2WMwGZ0Rdt20n91Q7Q==}
-    peerDependencies:
-      vite: '>=6.0.0'
-    peerDependenciesMeta:
-      vite:
-        optional: true
 
   '@google/genai@3.6.1':
     resolution: {integrity: sha512-DQIkZkl+VoZc+RUSaJ41vRuywjQDpP0t/oUf5/ddQhNW6JsPjVULW2EgHmuJ1mrr6ACtrmUdPlqtNXF1yfKySg==}
@@ -15153,7 +15152,7 @@ snapshots:
     transitivePeerDependencies:
       - encoding
 
-  '@effect/platform-node-shared@4.2.2(patch_hash=95fd646fc352cb31aaf9005e7d3bbd8599d9848ba6ba9cf016908ad1fc797ab8)(effect@4.2.2(patch_hash=56284d6ab36bc45823fbb5f078926d462f6a3c6e566c5eeefc6b1808d67156cf))':
+  '@effect/platform-node-shared@4.2.2(patch_hash=fcdeac011196c7a38263bbcaa4942747bf32097422f4f394f0bee80eab24622c)(effect@4.2.2(patch_hash=56284d6ab36bc45823fbb5f078926d462f6a3c6e566c5eeefc6b1808d67156cf))':
     dependencies:
       '@types/ws': 8.18.2
       effect: 4.2.2(patch_hash=56284d6ab36bc45823fbb5f078926d462f6a3c6e566c5eeefc6b1808d67156cf)
@@ -15164,7 +15163,7 @@ snapshots:
 
   '@effect/platform-node@4.2.0(effect@4.2.2(patch_hash=56284d6ab36bc45823fbb5f078926d462f6a3c6e566c5eeefc6b1808d67156cf))(redis@6.2.1)':
     dependencies:
-      '@effect/platform-node-shared': 4.2.2(patch_hash=95fd646fc352cb31aaf9005e7d3bbd8599d9848ba6ba9cf016908ad1fc797ab8)(effect@4.2.2(patch_hash=56284d6ab36bc45823fbb5f078926d462f6a3c6e566c5eeefc6b1808d67156cf))
+      '@effect/platform-node-shared': 4.2.2(patch_hash=fcdeac011196c7a38263bbcaa4942747bf32097422f4f394f0bee80eab24622c)(effect@4.2.2(patch_hash=56284d6ab36bc45823fbb5f078926d462f6a3c6e566c5eeefc6b1808d67156cf))
       effect: 4.2.2(patch_hash=56284d6ab36bc45823fbb5f078926d462f6a3c6e566c5eeefc6b1808d67156cf)
       redis: 6.2.1
       undici: 8.14.1
@@ -16112,7 +16111,7 @@ snapshots:
     transitivePeerDependencies:
       - typescript
 
-  '@generaltranslation/compiler@12.0.0(@voidzero-dev/vite-plus-core@8.4.5000(@types/node@24.12.4)(@volar/typescript@2.4.28(typescript@6.0.3))(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(typescript@6.0.3)(yaml@2.9.0))(supports-color@8.1.1)(typescript@6.0.3)':
+  '@generaltranslation/compiler@12.0.0(supports-color@8.1.1)(typescript@6.0.3)':
     dependencies:
       '@babel/generator': 7.29.19
       '@babel/parser': 7.29.19
@@ -16120,7 +16119,7 @@ snapshots:
       '@babel/types': 7.29.18
       '@generaltranslation/format': 12.0.0
       '@generaltranslation/icu': 12.0.0
-      '@generaltranslation/web': 12.0.0(@voidzero-dev/vite-plus-core@8.4.5000(@types/node@24.12.4)(@volar/typescript@2.4.28(typescript@6.0.3))(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(typescript@6.0.3)(yaml@2.9.0))(typescript@6.0.3)
+      '@generaltranslation/web': 12.0.0(typescript@6.0.3)
       '@jridgewell/sourcemap-codec': 1.6.0
       generaltranslation: 12.0.0(typescript@6.0.3)
       magic-string: 0.30.21
@@ -16128,7 +16127,6 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
       - typescript
-      - vite
 
   '@generaltranslation/format@12.0.0':
     dependencies:
@@ -16143,10 +16141,10 @@ snapshots:
     transitivePeerDependencies:
       - typescript
 
-  '@generaltranslation/react-core@12.0.0(@types/react@19.3.0)(@voidzero-dev/vite-plus-core@8.4.5000(@types/node@24.12.4)(@volar/typescript@2.4.28(typescript@6.0.3))(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(typescript@6.0.3)(yaml@2.9.0))(react@19.3.0)(typescript@6.0.3)':
+  '@generaltranslation/react-core@12.0.0(@types/react@19.3.0)(react@19.3.0)(typescript@6.0.3)':
     dependencies:
       '@generaltranslation/format': 12.0.0
-      '@generaltranslation/web': 12.0.0(@voidzero-dev/vite-plus-core@8.4.5000(@types/node@24.12.4)(@volar/typescript@2.4.28(typescript@6.0.3))(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(typescript@6.0.3)(yaml@2.9.0))(typescript@6.0.3)
+      '@generaltranslation/web': 12.0.0(typescript@6.0.3)
       generaltranslation: 12.0.0(typescript@6.0.3)
       gt-i18n: 12.0.0(typescript@6.0.3)
       react: 19.3.0
@@ -16154,15 +16152,14 @@ snapshots:
       '@types/react': 19.3.0
     transitivePeerDependencies:
       - typescript
-      - vite
 
   '@generaltranslation/supported-locales@12.0.0':
     dependencies:
       '@generaltranslation/format': 12.0.0
 
-  '@generaltranslation/svelte-extractor@12.0.0(@voidzero-dev/vite-plus-core@8.4.5000(@types/node@24.12.4)(@volar/typescript@2.4.28(typescript@6.0.3))(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(typescript@6.0.3)(yaml@2.9.0))(supports-color@8.1.1)(typescript@6.0.3)':
+  '@generaltranslation/svelte-extractor@12.0.0(supports-color@8.1.1)(typescript@6.0.3)':
     dependencies:
-      '@generaltranslation/compiler': 12.0.0(@voidzero-dev/vite-plus-core@8.4.5000(@types/node@24.12.4)(@volar/typescript@2.4.28(typescript@6.0.3))(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(typescript@6.0.3)(yaml@2.9.0))(supports-color@8.1.1)(typescript@6.0.3)
+      '@generaltranslation/compiler': 12.0.0(supports-color@8.1.1)(typescript@6.0.3)
       '@generaltranslation/format': 12.0.0
       '@generaltranslation/icu': 12.0.0
       fast-glob: 3.3.3
@@ -16171,14 +16168,13 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
       - typescript
-      - vite
 
-  '@generaltranslation/vue-extractor@12.0.0(@voidzero-dev/vite-plus-core@8.4.5000(@types/node@24.12.4)(@volar/typescript@2.4.28(typescript@6.0.3))(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(typescript@6.0.3)(yaml@2.9.0))(supports-color@8.1.1)(typescript@6.0.3)':
+  '@generaltranslation/vue-extractor@12.0.0(supports-color@8.1.1)(typescript@6.0.3)':
     dependencies:
       '@babel/parser': 7.29.19
       '@babel/traverse': 7.29.18(supports-color@8.1.1)
       '@babel/types': 7.29.18
-      '@generaltranslation/compiler': 12.0.0(@voidzero-dev/vite-plus-core@8.4.5000(@types/node@24.12.4)(@volar/typescript@2.4.28(typescript@6.0.3))(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(typescript@6.0.3)(yaml@2.9.0))(supports-color@8.1.1)(typescript@6.0.3)
+      '@generaltranslation/compiler': 12.0.0(supports-color@8.1.1)(typescript@6.0.3)
       '@generaltranslation/format': 12.0.0
       '@generaltranslation/icu': 12.0.0
       '@types/semver': 7.8.0
@@ -16194,14 +16190,11 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
       - typescript
-      - vite
 
-  '@generaltranslation/web@12.0.0(@voidzero-dev/vite-plus-core@8.4.5000(@types/node@24.12.4)(@volar/typescript@2.4.28(typescript@6.0.3))(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(typescript@6.0.3)(yaml@2.9.0))(typescript@6.0.3)':
+  '@generaltranslation/web@12.0.0(typescript@6.0.3)':
     dependencies:
       generaltranslation: 12.0.0(typescript@6.0.3)
       gt-i18n: 12.0.0(typescript@6.0.3)
-    optionalDependencies:
-      vite: '@voidzero-dev/vite-plus-core@8.4.5000(@types/node@24.12.4)(@volar/typescript@2.4.28(typescript@6.0.3))(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(typescript@6.0.3)(yaml@2.9.0)'
     transitivePeerDependencies:
       - typescript
 
@@ -16506,7 +16499,7 @@ snapshots:
   '@koromix/koffi-win32-x64@3.3.8':
     optional: true
 
-  '@legendapp/list@3.10.0(patch_hash=f9f5278154e1dcc843ea1421d780f9fe02090f53a80c1d5976f1f57dfc20185f)(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react-native@0.88.2(@babel/core@7.29.7(supports-color@8.1.1))(@react-native/metro-config@0.88.2(@babel/core@7.29.7(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.0)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0)':
+  '@legendapp/list@3.10.0(patch_hash=e49cb1e71902bbe0092dfd2f695efeb51a1103135e711b04f29300735bf4ae3f)(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react-native@0.88.2(@babel/core@7.29.7(supports-color@8.1.1))(@react-native/metro-config@0.88.2(@babel/core@7.29.7(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.0)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0)':
     dependencies:
       '@types/react': 19.3.0
       react: 19.3.0
@@ -20521,7 +20514,7 @@ snapshots:
       - supports-color
       - typescript
 
-  expo-audio@58.0.12(patch_hash=2b8d368c5aec19c762b079343d0668741388bbd59b5a06b784fa821acfe88995)(@types/react@19.3.0)(expo-asset@58.0.21(@types/react@19.3.0)(expo@58.1.5)(react-native@0.88.2(@babel/core@7.29.7(supports-color@8.1.1))(@react-native/metro-config@0.88.2(@babel/core@7.29.7(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.0)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0)(supports-color@8.1.1)(typescript@6.0.3))(expo@58.1.5)(react-native@0.88.2(@babel/core@7.29.7(supports-color@8.1.1))(@react-native/metro-config@0.88.2(@babel/core@7.29.7(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.0)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0):
+  expo-audio@58.0.12(patch_hash=be36f436530b5c5d9cf873214efcefa0ccf7402e4db074324619c8d240c5f7ba)(@types/react@19.3.0)(expo-asset@58.0.21(@types/react@19.3.0)(expo@58.1.5)(react-native@0.88.2(@babel/core@7.29.7(supports-color@8.1.1))(@react-native/metro-config@0.88.2(@babel/core@7.29.7(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.0)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0)(supports-color@8.1.1)(typescript@6.0.3))(expo@58.1.5)(react-native@0.88.2(@babel/core@7.29.7(supports-color@8.1.1))(@react-native/metro-config@0.88.2(@babel/core@7.29.7(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.0)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0):
     dependencies:
       '@types/react': 19.3.0
       expo: 58.1.5(b86df3c1071bb0f017daf9d0cb1c4c7b)
@@ -21394,7 +21387,7 @@ snapshots:
     transitivePeerDependencies:
       - typescript
 
-  gt-react-native@12.0.0(@types/react@19.3.0)(@voidzero-dev/vite-plus-core@8.4.5000(@types/node@24.12.4)(@volar/typescript@2.4.28(typescript@6.0.3))(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(typescript@6.0.3)(yaml@2.9.0))(react-native@0.88.2(@babel/core@7.29.7(supports-color@8.1.1))(@react-native/metro-config@0.88.2(@babel/core@7.29.7(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.0)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0)(typescript@6.0.3):
+  gt-react-native@12.0.0(@types/react@19.3.0)(react-native@0.88.2(@babel/core@7.29.7(supports-color@8.1.1))(@react-native/metro-config@0.88.2(@babel/core@7.29.7(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.0)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0)(typescript@6.0.3):
     dependencies:
       '@formatjs/intl-datetimeformat': 6.18.2
       '@formatjs/intl-displaynames': 6.8.13
@@ -21404,7 +21397,7 @@ snapshots:
       '@formatjs/intl-numberformat': 8.15.6
       '@formatjs/intl-pluralrules': 5.4.6
       '@formatjs/intl-relativetimeformat': 11.4.13
-      '@generaltranslation/react-core': 12.0.0(@types/react@19.3.0)(@voidzero-dev/vite-plus-core@8.4.5000(@types/node@24.12.4)(@volar/typescript@2.4.28(typescript@6.0.3))(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(typescript@6.0.3)(yaml@2.9.0))(react@19.3.0)(typescript@6.0.3)
+      '@generaltranslation/react-core': 12.0.0(@types/react@19.3.0)(react@19.3.0)(typescript@6.0.3)
       '@generaltranslation/supported-locales': 12.0.0
       '@types/babel__core': 7.20.5
       generaltranslation: 12.0.0(typescript@6.0.3)
@@ -21415,13 +21408,12 @@ snapshots:
       '@types/react': 19.3.0
     transitivePeerDependencies:
       - typescript
-      - vite
 
   gt-react@12.0.0(@types/react@19.3.0)(@voidzero-dev/vite-plus-core@8.4.5000(@types/node@24.12.4)(@volar/typescript@2.4.28(typescript@6.0.3))(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(typescript@6.0.3)(yaml@2.9.0))(react@19.3.0)(typescript@6.0.3):
     dependencies:
       '@generaltranslation/format': 12.0.0
-      '@generaltranslation/react-core': 12.0.0(@types/react@19.3.0)(@voidzero-dev/vite-plus-core@8.4.5000(@types/node@24.12.4)(@volar/typescript@2.4.28(typescript@6.0.3))(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(typescript@6.0.3)(yaml@2.9.0))(react@19.3.0)(typescript@6.0.3)
-      '@generaltranslation/web': 12.0.0(@voidzero-dev/vite-plus-core@8.4.5000(@types/node@24.12.4)(@volar/typescript@2.4.28(typescript@6.0.3))(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(typescript@6.0.3)(yaml@2.9.0))(typescript@6.0.3)
+      '@generaltranslation/react-core': 12.0.0(@types/react@19.3.0)(react@19.3.0)(typescript@6.0.3)
+      '@generaltranslation/web': 12.0.0(typescript@6.0.3)
       generaltranslation: 12.0.0(typescript@6.0.3)
       gt-i18n: 12.0.0(typescript@6.0.3)
       react: 19.3.0
@@ -21447,7 +21439,7 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  gt@12.0.0(@voidzero-dev/vite-plus-core@8.4.5000(@types/node@24.12.4)(@volar/typescript@2.4.28(typescript@6.0.3))(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(typescript@6.0.3)(yaml@2.9.0))(supports-color@8.1.1)(typescript@6.0.3):
+  gt@12.0.0(supports-color@8.1.1)(typescript@6.0.3):
     dependencies:
       '@babel/generator': 7.29.19
       '@babel/parser': 7.29.19
@@ -21460,8 +21452,8 @@ snapshots:
       '@generaltranslation/icu': 12.0.0
       '@generaltranslation/python-extractor': 12.0.0(typescript@6.0.3)
       '@generaltranslation/supported-locales': 12.0.0
-      '@generaltranslation/svelte-extractor': 12.0.0(@voidzero-dev/vite-plus-core@8.4.5000(@types/node@24.12.4)(@volar/typescript@2.4.28(typescript@6.0.3))(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(typescript@6.0.3)(yaml@2.9.0))(supports-color@8.1.1)(typescript@6.0.3)
-      '@generaltranslation/vue-extractor': 12.0.0(@voidzero-dev/vite-plus-core@8.4.5000(@types/node@24.12.4)(@volar/typescript@2.4.28(typescript@6.0.3))(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(typescript@6.0.3)(yaml@2.9.0))(supports-color@8.1.1)(typescript@6.0.3)
+      '@generaltranslation/svelte-extractor': 12.0.0(supports-color@8.1.1)(typescript@6.0.3)
+      '@generaltranslation/vue-extractor': 12.0.0(supports-color@8.1.1)(typescript@6.0.3)
       '@types/micromatch': 4.0.10
       '@types/resolve': 1.20.6
       '@types/semver': 7.8.0
@@ -21502,7 +21494,6 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
       - svelte
-      - vite
 
   h3@1.15.11:
     dependencies:
@@ -24333,7 +24324,7 @@ snapshots:
       react-native: 0.88.2(@babel/core@7.29.7(supports-color@8.1.1))(@react-native/metro-config@0.88.2(@babel/core@7.29.7(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.0)(react@19.3.0)(supports-color@8.1.1)
       warn-once: 0.1.1
 
-  react-native-svg@15.16.1(patch_hash=b2ddbbe662115d4daf4f301473d8dcf1003a01f821c52a68d6ed227f14c15331)(@types/react@19.3.0)(react-native@0.88.2(@babel/core@7.29.7(supports-color@8.1.1))(@react-native/metro-config@0.88.2(@babel/core@7.29.7(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.0)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0):
+  react-native-svg@15.16.1(patch_hash=2ad9ef91978675f3c1c98573e757d30fb09a6989bf02e0585e920ea647708bdd)(@types/react@19.3.0)(react-native@0.88.2(@babel/core@7.29.7(supports-color@8.1.1))(@react-native/metro-config@0.88.2(@babel/core@7.29.7(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.0)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0):
     dependencies:
       '@types/css-tree': 1.0.7
       '@types/react': 19.3.0

@@ -1,7 +1,12 @@
 import { RegistryContext } from "@effect/atom-react";
 import type { ThreadQueueWorkflowState } from "@supaterm/client-runtime/state/thread-workflows";
 import type { EnvironmentThreadState } from "@supaterm/client-runtime/state/threads";
-import { RunId } from "@supaterm/contracts/baseSchemas";
+import { CommandId, RunId } from "@supaterm/contracts/baseSchemas";
+import {
+  SKILL_REQUIRES_NEW_TURN_CODE,
+  OrchestrationV2DispatchCommandError,
+} from "@supaterm/contracts/orchestrationV2";
+import * as Cause from "effect/Cause";
 import * as Option from "effect/Option";
 import * as Effect from "effect/Effect";
 import { runAtomCommand } from "@supaterm/client-runtime/state/runtime";
@@ -95,6 +100,7 @@ vi.mock(import("../../assets/assetUrls"), async (importOriginal) => ({
 }));
 
 import "~/index.css";
+import { ToastProvider } from "../ui/toast";
 import { EMPTY_ENVIRONMENT_THREAD_STATE } from "@supaterm/client-runtime/state/threads";
 
 import { act, fakeTimers, render as renderUi } from "../../../test/render";
@@ -597,6 +603,69 @@ it("shares the hover tooltip between Send now and Edit and keeps it when Edit is
   await act(() => vi.advanceTimersByTime(50));
   expect(page.getByText("Edit in the composer").element()).toBeVisible();
   expect(page.getByText("Send into the current turn").query()).toBeNull();
+});
+
+it("keeps a blocked skill confirmation available and blocks edits during the send", async () => {
+  setup();
+  state.workflow = {
+    activeRun: { id: "run:active", activeAttemptId: "attempt:active" },
+    canPromoteToSteer: true,
+    queuedRuns: [
+      {
+        run: { id: "run:queued", userMessageId: "message:queued" },
+        text: "$review",
+        attachments: [],
+      },
+      {
+        run: { id: "run:later", userMessageId: "message:later" },
+        text: "Later",
+        attachments: [],
+      },
+    ],
+  };
+  const removal = Promise.withResolvers<unknown>();
+  const retry = Promise.withResolvers<unknown>();
+  state.command
+    .mockResolvedValueOnce(
+      AsyncResult.failure(
+        Cause.fail(
+          new OrchestrationV2DispatchCommandError({
+            commandId: CommandId.make("cmd:steer"),
+            commandType: "queued-message.promote-to-steer",
+            message: "Skill requires a new turn",
+            code: SKILL_REQUIRES_NEW_TURN_CODE,
+          }),
+        ),
+      ),
+    )
+    .mockReturnValueOnce(removal.promise)
+    .mockReturnValueOnce(retry.promise);
+  const ref = createRef<QueuedRunsControlHandle>();
+  await using _screen = await renderUi(
+    <ToastProvider position="bottom-left">
+      <QueuedRunsControl {...baseProps} ref={ref} />
+    </ToastProvider>,
+  );
+  await act(async () => {
+    ref.current?.steerNext(false);
+  });
+  const confirm = page.getByRole("button", { name: "Stop turn and send" });
+  await page.getByRole("button", { name: "Remove queued message" }).nth(1).click();
+  await confirm.click();
+  expect(state.command).toHaveBeenCalledTimes(2);
+  await act(async () => {
+    removal.resolve(AsyncResult.success(undefined));
+  });
+  const edit = page.getByRole("button", { name: "Edit queued message" }).first();
+  await expect.element(edit).toBeEnabled();
+  await confirm.click();
+  expect(state.command).toHaveBeenCalledTimes(3);
+  expect(ref.current?.editLatest(false)).toBe(false);
+  await expect.element(edit).toBeDisabled();
+  await act(async () => {
+    retry.resolve(AsyncResult.success(undefined));
+  });
+  await expect.element(edit).toBeEnabled();
 });
 
 it("shows a queued code fragment with its first line's indentation", async () => {

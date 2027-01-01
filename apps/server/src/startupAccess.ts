@@ -100,6 +100,9 @@ export const loopbackUrlHostForAddress = (address: NetAddress.InetAddress): stri
 const normalizeHost = (host: string): string =>
   host.startsWith("[") && host.endsWith("]") ? host.slice(1, -1) : host;
 
+const isLinkLocalAddress = (address: string): boolean =>
+  address.startsWith("169.254.") || /^fe[89ab][\da-f]:/iu.test(address);
+
 const isIpv4Family = (family: string | number): boolean => family === "IPv4" || family === 4;
 
 const isIpv6Family = (family: string | number): boolean => family === "IPv6" || family === 6;

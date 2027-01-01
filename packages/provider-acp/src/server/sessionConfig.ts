@@ -72,7 +72,7 @@ export const ACP_SESSION_MODE_OPTION_ID = "_supaterm/session-mode";
 export const ACP_EMPTY_OPTION_VALUE = "_supaterm/empty";
 
 const MAX_OPTION_DESCRIPTORS = 16;
-const MAX_OPTION_CHOICES = 64;
+const MAX_OPTION_CHOICES = 256;
 const MAX_TEXT_LENGTH = 256;
 const MAX_DESCRIPTION_LENGTH = 1_024;
 

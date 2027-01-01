@@ -40,6 +40,21 @@ export class ConnectionWakeups extends Context.Service<
   }
 >()("@supaterm/client-runtime/connection/wakeups/ConnectionWakeups") {}
 
+/** Ends once the app is in the background, at once if it is there already. Never on web and desktop. */
+export const awaitAppClosed = (appState: AppStateSource | undefined): Effect.Effect<void> =>
+  appState === undefined
+    ? Effect.never
+    : Effect.callback<void>((resume) => {
+        const check = (current: string | null | undefined) => {
+          if (current !== "background") return;
+          stop();
+          resume(Effect.void);
+        };
+        const stop = appState.onChange(check);
+        check(appState.current());
+        return Effect.sync(stop);
+      });
+
 const make = (service: ConnectionWakeups["Service"]) => ConnectionWakeups.of(service);
 
 export const layer = (service: ConnectionWakeups["Service"]) =>

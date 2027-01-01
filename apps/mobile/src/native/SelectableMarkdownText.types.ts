@@ -1,5 +1,7 @@
 import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
 
+import type { AppLinkContext } from "@supaterm/client-runtime/app-links";
+
 export interface NativeMarkdownTextStyle {
   readonly selectionColor?: string;
   readonly selectionHandleColor?: string;
@@ -105,6 +107,7 @@ export interface SelectableMarkdownTextProps {
   readonly renderImage?: MarkdownImageRenderer;
   readonly fileEmbedLabel?: (href: string, standalone: boolean) => string | null;
   readonly localFileLinks?: boolean;
+  readonly appLinkContext?: AppLinkContext;
   /** The host's `windowsDrivePaths` capability; `false` leaves inline `C:\x` as code. */
   readonly windowsDrivePaths?: boolean;
   readonly resolveImageSource?: MarkdownImageSourceResolver;
@@ -121,5 +124,5 @@ export interface SelectableMarkdownTextProps {
   readonly marginTop?: number;
   readonly marginBottom?: number;
   readonly writingDirection?: "ltr" | "rtl";
-  readonly textAlign?: "left" | "right";
+  readonly textAlign?: "left" | "center" | "right";
 }

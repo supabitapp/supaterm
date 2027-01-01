@@ -128,6 +128,7 @@ import {
 } from "../appearanceFonts";
 import { msg, T, useMessages, useGT, mSource, type M } from "gt-react";
 import { isPressMove } from "~/lib/pressPointer";
+import { shallow } from "zustand/shallow";
 
 const MIN_DRAWER_HEIGHT = 180;
 const MAX_DRAWER_HEIGHT_RATIO = 0.75;
@@ -277,6 +278,27 @@ function runtimeEnvSignature(runtimeEnv: Record<string, string> | undefined): st
 function terminalFontOptions(family: string, size: number): { family?: string; size: number } {
   const trimmed = family.trim();
   return trimmed.length > 0 ? { family: trimmed, size } : { size };
+}
+
+export function terminalThemeFromApp(mountElement?: HTMLElement | null): GhosttyTheme {
+  return terminalThemeFromInputs(readTerminalThemeInputs(mountElement));
+}
+
+/**
+ * The mount's current theme, and a `sync` that re-themes a surface only when a color changed.
+ * Root class and style also change for scroll locks and the like, which leave the colors alone.
+ */
+export function trackTerminalTheme(mount: HTMLElement) {
+  let inputs = readTerminalThemeInputs(mount);
+  return {
+    theme: terminalThemeFromInputs(inputs),
+    sync: (surface: GhosttyTerminalSurface) => {
+      const nextInputs = readTerminalThemeInputs(mount);
+      if (shallow(inputs, nextInputs)) return;
+      inputs = nextInputs;
+      surface.setTheme(terminalThemeFromInputs(nextInputs));
+    },
+  };
 }
 
 /** Rows of a selection that hold text, from `rowsText` (one line per row): blank rows dragged over add only newlines. */
@@ -676,9 +698,10 @@ function TerminalSessionViewport({
 
     const setup = async (): Promise<(() => void) | null> => {
       const setupFont = terminalFontRef.current;
+      const trackedTheme = trackTerminalTheme(mount);
       const terminalOptions = withLiveVisibility(visibleRef, {
         host: webGhosttyHost,
-        theme: terminalThemeFromApp(mount),
+        theme: trackedTheme.theme,
         font: terminalFontOptions(setupFont.family, setupFont.size),
         scrollRequiresFocus: inline,
         onData: (data) => handleData(data),

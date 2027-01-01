@@ -71,6 +71,7 @@ const layerFixedPeerLink = (
       linkUnlessLinked: () => Effect.die("unused"),
       list: Effect.succeed([]),
       changes: Stream.empty,
+      summary: () => Effect.succeedNone,
       names: Effect.succeed([]),
       get: () => Effect.succeedSome(link),
       setAutomaticMoves: () => Effect.die("unused"),

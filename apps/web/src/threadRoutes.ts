@@ -63,6 +63,8 @@ export function resolveThreadRouteRenderState(input: {
   serverThreadExists: boolean;
   serverThreadDeleted: boolean;
   unlistedThreadDetail: EnvironmentThreadState;
+  previouslyOpen?: boolean;
+  removedAt?: number | undefined;
   draftThreadExists: boolean;
   pendingThreadExists?: boolean;
   outboxLoaded?: boolean;
@@ -73,11 +75,14 @@ export function resolveThreadRouteRenderState(input: {
   if (input.draftThreadExists || (input.serverThreadExists && !input.serverThreadDeleted)) {
     return "ready";
   }
+  const removed =
+    input.removedAt !== undefined && input.unlistedThreadDetail.sequence <= input.removedAt;
   // Lists leave some threads out, and only a live list proves one is gone. Until then a saved
   // conversation opens as a listed thread does.
   const saved = Option.getOrUndefined(input.unlistedThreadDetail.data)?.thread;
   if (
     !input.bootstrapComplete &&
+    !removed &&
     !input.serverThreadExists &&
     input.unlistedThreadDetail.status !== "deleted" &&
     saved?.deletedAt === null &&
@@ -96,6 +101,9 @@ export function resolveThreadRouteRenderState(input: {
     input.serverThreadExists ||
     input.unlistedThreadDetail.status === "deleted"
   ) {
+    return "missing";
+  }
+  if (removed) {
     return "missing";
   }
   // Shell membership can lag a new thread; its detail decides.

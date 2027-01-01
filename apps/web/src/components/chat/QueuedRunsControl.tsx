@@ -1,5 +1,5 @@
 import { RegistryContext, useAtomValue } from "@effect/atom-react";
-import { scopeThreadRef } from "@supaterm/client-runtime/environment";
+import { scopedThreadKey, scopeThreadRef } from "@supaterm/client-runtime/environment";
 import { errorDisplayMessage, thrownErrorMessage } from "@supaterm/client-runtime/errors";
 import {
   isAtomCommandInterrupted,
@@ -54,6 +54,8 @@ import { InlineConfirmButton } from "../InlineConfirm";
 import { formatShortcutKeyParts, formatShortcutLabel } from "../../keybindings";
 import { Button, InlineButton } from "../ui/button";
 import { Kbd, KbdGroup } from "../ui/kbd";
+import { useAtom } from "@effect/atom-react";
+import { queueBusyRunAtom, useSendQueuedRun } from "./useSendQueuedRun";
 import { toastManager } from "../ui/toast";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { TooltipShortcutLabel } from "../ui/tooltip";
@@ -106,6 +108,7 @@ export function QueuedRunsControl({
   readonly isSavingEdit?: boolean;
   readonly workspaceMissing?: boolean;
   /** Set while something else holds the composer, such as an open question. */
+  /** Set while something else holds the composer, such as an open question or another edit. */
   readonly editBlockedReason: string | null;
   readonly onEditQueuedRun: (request: EditQueuedRunRequest) => void;
   readonly onCancelEdit: () => void;
@@ -130,8 +133,7 @@ export function QueuedRunsControl({
   const movingAtom = environmentThreadDetails.queueMovingAtom(target);
   const moving = useAtomValue(movingAtom);
   const queued = workflow?.queuedRuns ?? [];
-  const promote = useAtomCommand(threadEnvironment.promoteQueuedRun);
-  const resume = useAtomCommand(threadEnvironment.resumeThreadQueue);
+  const sendQueuedRun = useSendQueuedRun();
   const cancel = useAtomCommand(threadEnvironment.cancelQueuedRun);
   const reorder = useAtomCommand(threadEnvironment.reorderQueuedRun);
   const [showAll, setShowAll] = useState(false);

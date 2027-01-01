@@ -48,6 +48,7 @@ import { requestSessionStateEffect } from "../environments/primary/auth";
 import { readDesktopPrimaryBearerToken } from "../environments/primary/desktopAuth";
 import * as PrimaryEnvironmentHttpLayer from "../environments/primary/httpLayer";
 import { subscribePageReturn } from "../lib/documentActivity";
+import { ipcErrorMessage } from "../lib/ipcError";
 import { primaryHttpLayer } from "../lib/runtime";
 import {
   readPrimaryEnvironmentTarget,
@@ -170,7 +171,7 @@ export function currentClientMetadata() {
 }
 
 function sshPreparationError(cause: unknown) {
-  const message = cause instanceof Error ? cause.message : String(cause);
+  const message = ipcErrorMessage(cause);
   if (message.toLowerCase().includes("cancel")) {
     return new ConnectionBlockedError({
       reason: "authentication",
@@ -434,7 +435,7 @@ export const resolveDesktopPrimaryBearerToken = Effect.fn(
       new ConnectionTransientError({
         reason: "remote-unavailable",
         ...translatableDetail(
-          msg`Could not load the desktop primary credential: ${{ cause: String(cause) }}`,
+          msg`Could not load the desktop primary credential: ${{ cause: ipcErrorMessage(cause) }}`,
         ),
       }),
   });

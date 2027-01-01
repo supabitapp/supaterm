@@ -46,6 +46,7 @@ import {
   cloudVoiceKeysAtom,
   dictationActiveAtom,
   localVoiceTranscriberAtom,
+  disconnectedVoiceDestinationAtom,
   voiceGrantAtom,
   voiceRouteAtom,
   voiceSpeechStatusAtom,
@@ -255,6 +256,7 @@ export function useVoicePrewarm(micVisible: boolean) {
 export function useGlobalVoiceInput() {
   const { session, audioLevels } = useAtomValue(voiceInputAtom);
   const isTranscriberAvailable = useAtomValue(voiceInputAvailableAtom);
+  const disconnectedDestination = useAtomValue(disconnectedVoiceDestinationAtom);
   const snapshot = useSyncExternalStore(session.subscribe, session.getSnapshot);
   const m = useMessages();
   return {
@@ -262,6 +264,7 @@ export function useGlobalVoiceInput() {
     state: resolveVoiceInputState(snapshot.state, m),
     ownerFocused: snapshot.ownerKey !== null && snapshot.focusedOwners.has(snapshot.ownerKey),
     isAvailable: isTranscriberAvailable,
+    disconnectedDestination,
     audioLevels,
     isBusy: voiceInputBlocksSubmission(snapshot.state),
     session,

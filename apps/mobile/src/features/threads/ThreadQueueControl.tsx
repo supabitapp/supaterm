@@ -10,6 +10,7 @@ import {
   isQueuedMessageAlreadyNext,
   squashAtomCommandFailure,
 } from "@supaterm/client-runtime/state/runtime";
+import { queuedSkillRestart } from "@supaterm/client-runtime/state/thread-execution";
 import {
   QUEUED_MESSAGE_ALREADY_NEXT,
   queuedRunMoves,
@@ -39,6 +40,7 @@ import { scopedThreadKey } from "../../lib/scopedEntities";
 import { useUniwindTheme } from "../../lib/useUniwindTheme";
 import { useEnvironmentServerConfig, useQuietThreadShell } from "../../state/entities";
 import { noteActivitySend } from "../push/subscriptions";
+import type { ThreadSwipeAccessibility } from "../home/thread-swipe-actions";
 import { useMissingWorkspace } from "./useThreadWorkspace";
 import { appAtomRegistry } from "../../state/atom-registry";
 import {
@@ -89,13 +91,18 @@ export function ThreadQueueSheet({ route }: StaticScreenProps<QueueTarget>) {
   const editing = useQueuedRunEdit(threadKey);
   const isSavingEdit = useQueuedRunEditSaving(threadKey);
   const pendingRequests = useAtomValue(environmentThreadDetails.pendingRequestsAtom(target));
+  const queuedRuns = workflow?.queuedRuns ?? [];
   const editBlockedReason = queuedRunEditBlockedReason(
     {
       openQuestionCount: pendingRequests?.userInputs.length ?? 0,
+      otherEditOpen: editing !== null && queuedRuns.some(({ run }) => run.id !== editing.runId),
     },
     m,
   );
-  const promote = useAtomCommand(threadEnvironment.promoteQueuedRun, "promote queued message");
+  const promote = useAtomCommand(threadEnvironment.promoteQueuedRun, {
+    label: "promote queued message",
+    reportFailure: false,
+  });
   const cancel = useAtomCommand(threadEnvironment.cancelQueuedRun, "remove queued message");
   const reorder = useAtomCommand(threadEnvironment.reorderQueuedRun, "reorder queued message");
   const resume = useAtomCommand(threadEnvironment.resumeThreadQueue, "resume queue");
@@ -108,7 +115,6 @@ export function ThreadQueueSheet({ route }: StaticScreenProps<QueueTarget>) {
   const [alreadyNextRunId, setAlreadyNextRunId] = useState<RunId | null>(null);
   const [previewFile, setPreviewFile] = useState<FilePreviewSource | null>(null);
   const busyRef = useRef(false);
-  const queuedRuns = workflow?.queuedRuns ?? [];
   const firstRun = queuedRuns[0]?.run;
   const movesFor = (index: number) => (canOperate ? queuedRunMoves(queuedRuns, index, m) : []);
   const canSendNow = !workspaceMissing && workflow?.canSendNow === true;
@@ -216,6 +222,33 @@ export function ThreadQueueSheet({ route }: StaticScreenProps<QueueTarget>) {
         setAlreadyNextRunId(runId);
         return;
       }
+      const restart = queuedSkillRestart(error, workflow?.activeRun, m);
+      if (restart) {
+        Dialog.confirm({
+          title: restart.title,
+          message: restart.message,
+          confirmText: restart.confirmText,
+          cancelText: restart.cancelText,
+          onConfirm: async () => {
+            if (busyRef.current) return;
+            busyRef.current = true;
+            setBusyRunId(runId);
+            const retry = await promote({
+              ...target,
+              input: { threadId: target.threadId, queuedRunId: runId, ...restart.input },
+            });
+            busyRef.current = false;
+            setBusyRunId(null);
+            if (retry._tag === "Failure" && !isAtomCommandInterrupted(retry)) {
+              Dialog.alert(
+                m(msg("Could not send queued message")),
+                errorDisplayMessage(squashAtomCommandFailure(retry), m) ?? m(msg("Try again.")),
+              );
+            }
+          },
+        });
+        return;
+      }
       Dialog.alert(
         action === "remove"
           ? m(msg("Could not remove the queued message"))
@@ -310,6 +343,15 @@ export function ThreadQueueSheet({ route }: StaticScreenProps<QueueTarget>) {
         const title =
           controls.displayText.trim() ||
           (attachments.length > 0 ? gt`Attachments` : gt`Queued message`);
+        // iOS exposes the menu around the row to VoiceOver, not the row, so both carry the action.
+        const removeAccessibility: ThreadSwipeAccessibility = {
+          accessibilityActions: controls.canDismiss
+            ? [{ name: "remove", label: m(REMOVE_QUEUED_MESSAGE_ACCESSIBILITY_LABEL) }]
+            : [],
+          onAccessibilityAction: ({ nativeEvent }) => {
+            if (nativeEvent.actionName === "remove") void act(run.id, "remove");
+          },
+        };
         return (
           <Reanimated.View
             key={run.id}
@@ -438,6 +480,7 @@ function QueueRowSwipeable(props: {
       failOffsetY={[-12, 12]}
       containerStyle={{ backgroundColor: props.background, flex: 1 }}
       childrenContainerStyle={{ backgroundColor: props.background }}
+      onSwipeableClose={() => setOpen(false)}
       onSwipeableOpen={() => setIsOpen(true)}
       onSwipeableClose={() => setIsOpen(false)}
       renderRightActions={() => (

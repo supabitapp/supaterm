@@ -34,6 +34,7 @@ import {
   formatSubagentDisplayTitle,
   subagentCardDetail,
 } from "@supaterm/client-runtime/state/subagent-display";
+import { selectLatestSubagentsByChildThread } from "@supaterm/client-runtime/state/thread-relationships";
 import type { ThreadId, EnvironmentId, NodeId } from "@supaterm/contracts/baseSchemas";
 import type { ScopedThreadRef } from "@supaterm/contracts/environment";
 import type {
@@ -97,6 +98,7 @@ export function V2LifecycleRow(props: {
   const gt = useGT();
   const { item, onOpenThread } = props;
   const m = useMessages();
+  const canOpenThreads = use(SideThreadsOpenContext);
   if (item.type === "run_interrupt_result") {
     const reason = runStopReasonLabel(item.message, m);
     return (
@@ -399,11 +401,23 @@ export function SubagentNotificationLink(props: {
   const agent = useAtomValue(
     environmentThreadDetails.threadOutlineAtom(props.parentRef),
     (thread) =>
+      // A resumed provider subagent has one record per run; the latest one started before this notice is meant.
+      (props.taskIds === undefined
+        ? selectLatestSubagentsByChildThread(
+            thread?.projection.subagents.filter(
+              (agent) =>
+                agent.origin === "provider_native" &&
+                agent.childThreadId === props.childThreadId &&
+                !subagentResumedSince(agent, props.createdAt),
+            ) ?? [],
+          ).get(props.childThreadId)
+        : undefined) ??
       thread?.projection.subagents.find((agent) =>
         props.taskIds === undefined
           ? agent.childThreadId === props.childThreadId
           : props.taskIds.includes(agent.id),
-      ) ?? null,
+      ) ??
+      null,
   );
   if (agent === null) return props.fallback;
 

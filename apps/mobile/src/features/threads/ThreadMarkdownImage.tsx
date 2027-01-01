@@ -43,6 +43,9 @@ export const viewedImageThumbnailStyle = { width: 26, height: 26, borderRadius: 
 
 /** Use known feed width immediately; later image measurement would move already-positioned rows. */
 export const MarkdownImageAvailableWidthContext = createContext(0);
+export const MarkdownImageAlignContext = createContext<"left" | "center" | "right" | undefined>(
+  undefined,
+);
 
 type ImageSize = { readonly width: number; readonly height: number };
 
@@ -136,6 +139,9 @@ export function ThreadMarkdownImageView(props: {
   const sourceIdentifier = useId();
   const mediaActions = useMediaActions(props.actionsSource);
   const contextWidth = useContext(MarkdownImageAvailableWidthContext);
+  const imageAlign = useContext(MarkdownImageAlignContext);
+  const alignSelf: ViewStyle["alignSelf"] =
+    imageAlign === "center" ? "center" : imageAlign === "right" ? "flex-end" : "flex-start";
   const [measuredWidth, setMeasuredWidth] = useState(0);
   const availableWidth =
     measuredWidth > 0 && contextWidth > 0
@@ -179,7 +185,7 @@ export function ThreadMarkdownImageView(props: {
       style={{ alignSelf: "stretch", gap: 6 }}
     >
       {props.uri === null || failed ? (
-        <MediaActionsMenu media={mediaActions}>
+        <MediaActionsMenu media={mediaActions} style={{ alignSelf }}>
           <Pressable
             accessibilityRole="imagebutton"
             accessibilityLabel={props.alt ?? gt`Markdown image`}
@@ -187,7 +193,7 @@ export function ThreadMarkdownImageView(props: {
               mediaActions.actions.length > 0 ? gt`Touch and hold for media actions` : undefined
             }
             className="items-center justify-center rounded-[10px] bg-md-code-bg"
-            style={frameStyle}
+            style={[frameStyle, { alignSelf }]}
           >
             {failed ? (
               <Text className="px-3 text-center text-xs text-foreground-muted">
@@ -201,8 +207,8 @@ export function ThreadMarkdownImageView(props: {
           </Pressable>
         </MediaActionsMenu>
       ) : (
-        <GalleryPresentationSource identifier={props.galleryIdentifier}>
-          <PresentationSource identifier={sourceIdentifier} style={{ alignSelf: "flex-start" }}>
+        <GalleryPresentationSource identifier={props.galleryIdentifier} alignSelf={alignSelf}>
+          <PresentationSource identifier={sourceIdentifier} style={{ alignSelf }}>
             <MediaActionsMenu media={mediaActions}>
               <ZoomableImagePressable
                 key={props.sourceKey}
@@ -228,7 +234,7 @@ export function ThreadMarkdownImageView(props: {
                   )
                 }
                 className="overflow-hidden rounded-[10px] bg-md-code-bg"
-                style={{ alignSelf: "flex-start", ...frameStyle }}
+                style={{ alignSelf, ...frameStyle }}
               >
                 {props.format === "svg" ? (
                   <ThreadMarkdownSvg ast={svgDocument?.ast ?? null} thumbnail={props.thumbnail} />
@@ -256,7 +262,11 @@ export function ThreadMarkdownImageView(props: {
         </GalleryPresentationSource>
       )}
       {props.showCaption !== false && props.alt ? (
-        <Text selectable className="text-xs text-foreground-muted">
+        <Text
+          selectable
+          className="text-xs text-foreground-muted"
+          style={imageAlign ? { textAlign: imageAlign } : undefined}
+        >
           {props.alt}
         </Text>
       ) : null}
@@ -268,12 +278,13 @@ export function ThreadMarkdownImageView(props: {
 // only gallery pages without a tapped copy resolve this shared one, to whichever copy is visible.
 function GalleryPresentationSource(props: {
   readonly identifier: string | undefined;
+  readonly alignSelf: ViewStyle["alignSelf"];
   readonly children: ReactElement;
 }) {
   return props.identifier === undefined ? (
     props.children
   ) : (
-    <PresentationSource identifier={props.identifier} style={{ alignSelf: "flex-start" }}>
+    <PresentationSource identifier={props.identifier} style={{ alignSelf: props.alignSelf }}>
       {props.children}
     </PresentationSource>
   );

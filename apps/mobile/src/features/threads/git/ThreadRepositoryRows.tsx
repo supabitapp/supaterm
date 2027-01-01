@@ -1,4 +1,3 @@
-import { formatDiffCount } from "@supaterm/client-runtime/diff-count";
 import { useAtomValue } from "@effect/atom-react";
 import {
   isAtomCommandInterrupted,
@@ -48,16 +47,7 @@ function repositoryRowDescription(
   if (summary === null) return error ?? resolve(msg("Checking status"));
   if (!summary.isRepository) return resolve(msg("Not a Git repository"));
   const branch = summary.branch ?? resolve(msg("Detached HEAD"));
-  if (summary.changedFiles === 0) return resolve(msg`${{ branch }} · Clean`);
-  return resolve(
-    msg`${{ branch }} · ${plural(
-      { count: summary.changedFiles },
-      {
-        one: part`${{ count: summary.changedFiles }} file`,
-        other: part`${{ count: summary.changedFiles }} files`,
-      },
-    )} · +${{ insertions: formatDiffCount(summary.insertions) }} −${{ deletions: formatDiffCount(summary.deletions) }}`,
-  );
+  return summary.changedFiles === 0 ? resolve(msg`${{ branch }} · Clean`) : branch;
 }
 
 const RepositoryRow = memo(function RepositoryRow(props: {

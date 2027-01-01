@@ -64,6 +64,8 @@ import {
   threadRuntimeBlocksDone,
   threadRuntimeCanArchive,
 } from "@supaterm/client-runtime/state/models";
+import { hasUnseenCompletion } from "@supaterm/client-runtime/state/thread-status";
+import { useUiStateStore } from "../uiStateStore";
 import { useCopyToClipboard } from "./useCopyToClipboard";
 import { type NewThreadHandler, useNewThreadHandler } from "./useHandleNewThread";
 import { useClientSettings } from "./useSettings";

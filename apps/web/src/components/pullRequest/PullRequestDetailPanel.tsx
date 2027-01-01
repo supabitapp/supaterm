@@ -80,6 +80,7 @@ import { pullRequestCompletionScope } from "./PullRequestMarkdownTextarea";
 import { PullRequestChangeBreakdownStat } from "./PullRequestChangeBreakdownStat";
 import {
   isPullRequestNotFound,
+  changeRequestSigil,
   pullRequestAuthenticationSettingsProvider,
   sourceControlClients,
 } from "@supaterm/client-runtime/source-control-clients";
@@ -734,7 +735,7 @@ export function PullRequestDetailPanel({
     event.stopPropagation();
     if (!event.repeat)
       copyReference(
-        `#${reference.number}`,
+        `${changeRequestSigil(changeRequestProvider)}${reference.number}`,
         resolve(
           msg`Failed to copy ${select(
             { term: changeRequestTermKind(terminology) },
@@ -1630,13 +1631,16 @@ export function PullRequestDetailPanel({
     />
   );
 
-  // The summary renders every comment; these change with every query state, and a new handler
-  // would re-render that whole tree. They are only called from events.
+  // The tabs render every comment and diff file; these change with every query state or header
+  // fold, and a new handler would re-render those whole trees. They are only called after commit.
   const settleRevealStable = useStableCallback(settleReveal);
   const startFixFindingStable = useStableCallback(startFixFinding);
   const addCommentToChatStable = useStableCallback(addCommentToChat);
   const refreshFromHostStable = useStableCallback(refreshFromHost);
   const openFileInCodeStable = useStableCallback(openFileInCode);
+  const openCommitStable = useStableCallback(openCommit);
+  const selectCodeCommitStable = useStableCallback(selectCodeCommit);
+  const addSelectionToAgentStable = useStableCallback(addSelectionToAgent);
 
   if (detailQuery.isPending && !detail) {
     return (
@@ -2196,10 +2200,12 @@ export function PullRequestDetailPanel({
           const top = scroller.scrollTop;
           // Decided here, not in a state updater, which React may run during render.
           const previous = condensedByTab[tab] ?? false;
+          // A condensed header only unfolds at the top, so measuring the fold can wait until there.
+          if (previous && top >= 4) return;
           const foldHeight = foldRef.current?.scrollHeight ?? 0;
           let next = previous;
           if (previous) {
-            if (top < 4 && foldHeight > 0) next = false;
+            if (foldHeight > 0) next = false;
           } else if (foldHeight > 0 && top > foldHeight + 32) {
             const chromeDelta = foldHeight - (condensedRowRef.current?.scrollHeight ?? 0);
             compensationRef.current = { tab, scroller, target: top - chromeDelta };
@@ -2344,14 +2350,14 @@ export function PullRequestDetailPanel({
                   <PullRequestTimelineTab
                     scrollerRef={scrollerRefs.timeline}
                     revealUrl={tab === "timeline" ? revealUrl : undefined}
-                    onRevealSettled={settleReveal}
+                    onRevealSettled={settleRevealStable}
                     detail={detail}
                     environmentId={environmentId}
                     threadRef={threadRef}
                     reference={reference}
                     order={timelineOrder}
-                    onOpenCommit={openCommit}
-                    {...(attachTarget === null ? {} : { onAddToChat: addCommentToChat })}
+                    onOpenCommit={openCommitStable}
+                    {...(attachTarget === null ? {} : { onAddToChat: addCommentToChatStable })}
                     onRefresh={refreshDetail}
                   />
                 )}
@@ -2378,23 +2384,23 @@ export function PullRequestDetailPanel({
                 >
                   <PullRequestCodeTab
                     scrollerRef={scrollerRefs.code}
-                    onAddToAgentSelection={addSelectionToAgent}
+                    onAddToAgentSelection={addSelectionToAgentStable}
                     environmentId={environmentId}
                     threadRef={threadRef}
                     reference={reference}
                     detail={detail}
                     selectedCommitOid={selectedCodeCommitOid}
-                    onSelectedCommitChange={selectCodeCommit}
+                    onSelectedCommitChange={selectCodeCommitStable}
                     pendingFinding={handoff}
                     fixFindingLabel={handoffLabels.fixFinding}
-                    {...(canFixFindings ? { onFixFinding: startFixFinding } : {})}
-                    {...(attachTarget === null ? {} : { onAddToChat: addCommentToChat })}
+                    {...(canFixFindings ? { onFixFinding: startFixFindingStable } : {})}
+                    {...(attachTarget === null ? {} : { onAddToChat: addCommentToChatStable })}
                     onRefresh={refreshDetail}
                     refreshToken={refreshToken}
                     backgroundRefreshToken={turnRefresh ?? 0}
                     revealRequest={codeRevealRequest}
                     revealUrl={tab === "code" ? revealUrl : undefined}
-                    onRevealSettled={settleReveal}
+                    onRevealSettled={settleRevealStable}
                   />
                 </Suspense>
               </div>

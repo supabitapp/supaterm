@@ -8,6 +8,7 @@ import type {
 import type { ProjectId, SecretRef, ThreadId } from "@supaterm/contracts/baseSchemas";
 import { isManagedSettingPath } from "@supaterm/contracts/managedPolicy";
 import { OrchestratorMcpFailure } from "@supaterm/contracts/orchestratorMcp";
+import type { HostPressureKind } from "@supaterm/contracts/resourceTelemetry";
 import type { ServerSettings } from "@supaterm/contracts/settings";
 import { mcpServerStartsEagerly } from "@supaterm/shared/agentTools";
 import * as Effect from "effect/Effect";
@@ -274,18 +275,25 @@ const requireProject = Effect.fn("EnvironmentToolkit.requireProject")(function* 
 const GB = 1e9;
 const gigabytes = (bytes: number) => Math.round((bytes / GB) * 10) / 10;
 
+const withUnknown = <Level extends string>(
+  pressure: Readonly<Record<HostPressureKind, Level>>,
+  unmeasured: ReadonlyArray<HostPressureKind>,
+) => {
+  const level = (kind: HostPressureKind) =>
+    unmeasured.includes(kind) ? ("unknown" as const) : pressure[kind];
+  return { memory: level("memory"), cpu: level("cpu"), io: level("io"), disk: level("disk") };
+};
+
 const machine = Effect.gen(function* () {
+  const { client } = yield* McpInvocationContext.McpInvocationContext;
+  const linked = client?.linked === true;
   const hostResources = yield* HostResources.HostResources;
   const [snapshot, pressure] = yield* Effect.all([hostResources.read, hostResources.readPressure], {
     concurrency: "unbounded",
   });
   return {
-    pressure: {
-      memory: pressure.memory,
-      cpu: pressure.cpu,
-      io: pressure.io,
-      disk: pressure.disk,
-    },
+    pressure: withUnknown(pressure, linked ? [] : pressure.unmeasured),
+    ...(linked ? { unmeasuredPressure: pressure.unmeasured } : {}),
     cpuCount: snapshot.cpuCount,
     cpuUsedPercent:
       snapshot.cpuUtilization === null ? null : Math.round(snapshot.cpuUtilization * 100),
@@ -310,19 +318,29 @@ const access = Effect.gen(function* () {
   return { ...context, descriptor, settings: yield* Settings.ServerSettingsService };
 });
 export const layer = McpToolAccess.toLayer(EnvironmentToolkit, {
-  supaterm_environment_read: McpToolAccess.reads(() =>
-    Effect.gen(function* () {
-      const { descriptor, settings } = yield* access;
-      const current = yield* settings.getSettings.pipe(Effect.mapError(unavailable));
-      return {
-        environmentId: descriptor.environmentId,
-        label: descriptor.label,
-        serverVersion: descriptor.serverVersion,
-        platform: descriptor.platform,
-        preferences: preferences(current),
-        machine: yield* machine,
-      };
-    }),
+  supaterm_environment_read: McpToolAccess.afterForwarding(
+    McpToolAccess.reads(() =>
+      Effect.gen(function* () {
+        const { descriptor, settings } = yield* access;
+        const current = yield* settings.getSettings.pipe(Effect.mapError(unavailable));
+        return {
+          environmentId: descriptor.environmentId,
+          label: descriptor.label,
+          serverVersion: descriptor.serverVersion,
+          platform: descriptor.platform,
+          preferences: preferences(current),
+          machine: yield* machine,
+        };
+      }),
+    ),
+    (_params, _environmentId, result) => {
+      if (result.machine === undefined) return Effect.succeed(result);
+      const { unmeasuredPressure = [], ...machine } = result.machine;
+      return Effect.succeed({
+        ...result,
+        machine: { ...machine, pressure: withUnknown(machine.pressure, unmeasuredPressure) },
+      });
+    },
   ),
   supaterm_environment_preferences_update: McpToolAccess.writesEnvironment((patch, check) =>
     Effect.gen(function* () {

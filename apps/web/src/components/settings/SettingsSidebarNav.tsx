@@ -43,6 +43,7 @@ import {
 import { resolveEventKeys } from "@supaterm/shared/keybindings";
 import { useLocation, useNavigate } from "@tanstack/react-router";
 
+import { isCommandPaletteOpen } from "../../commandPaletteBus";
 import { retainAccessEnvironment, settingsSearchNavigation } from "./settingsScopeNavigation";
 import { cn } from "../../lib/utils";
 import { useProject } from "../../state/entities";
@@ -56,6 +57,7 @@ import {
   MenuPopup,
   MenuTrigger,
 } from "../ui/menu";
+import { isLayerOpenAboveAppModal } from "../chat/composerFocusRedirect";
 import { Button } from "../ui/button";
 import { useSharedTooltip } from "../ui/shared-tooltip";
 import { Kbd } from "../ui/kbd";
@@ -199,13 +201,16 @@ export function SettingsSidebarNav({
         !event.altKey;
       if (!isFindShortcut && !isSlashShortcut) return;
 
+      if (isCommandPaletteOpen() || isLayerOpenAboveAppModal()) return;
+
       const target = event.target;
       if (
-        target instanceof HTMLElement &&
-        ((isSlashShortcut &&
+        (isSlashShortcut &&
+          target instanceof HTMLElement &&
           (target.tagName === "INPUT" ||
             target.tagName === "TEXTAREA" ||
             target.isContentEditable)) ||
+        (target instanceof Element &&
           target.closest(
             '[role="dialog"]:not([data-app-modal]), [aria-modal="true"]:not([data-app-modal]), [data-slot$="popup"]:not([data-app-modal]), [data-context-menu="true"], [data-keybinding-capture]',
           ) !== null)

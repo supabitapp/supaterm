@@ -7,6 +7,7 @@ import { msg, type Msg } from "gt-react";
 
 import { classicNotificationTheme } from "./classicNotificationTheme";
 import type { ThreadNotificationKind } from "./components/ThreadNotificationCoordinator.logic";
+import { isElectron } from "./env";
 
 type NotificationMode = ClientSettings["notificationMode"];
 export const NOTIFICATION_MODE_LABELS = {

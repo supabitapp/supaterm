@@ -2984,6 +2984,7 @@ it.effect("records a new thread and delegates work without reading the parent's 
     const started = yield* projections.getThreadRecords(parentThreadId, ["subagents", "turnItems"]);
     const task = started.subagents[0]!;
     const childThreadId = task.childThreadId!;
+    assert.equal((yield* orchestrator.getThreadShell(childThreadId))?.title, "Do the work");
     assert.equal(
       started.turnItems.find((item) => item.type === "subagent")?.providerTurnId,
       providerTurnId,
@@ -3025,7 +3026,11 @@ it.effect("records a new thread and delegates work without reading the parent's 
         },
       ],
     });
+    const beforeFinish = statements.length;
     yield* orchestrator.recoverDelegatedTasks.pipe(recordStatements);
+    const finishQueries = statements.slice(beforeFinish).map(([query]) => query);
+    assert.isNotEmpty(finishQueries);
+    assert.notMatch(finishQueries.join("\n"), /COUNT\(\*\).*orchestration_v2_projection_messages/);
     const finished = yield* projections.getThreadRecords(parentThreadId, [
       "subagents",
       "nodes",

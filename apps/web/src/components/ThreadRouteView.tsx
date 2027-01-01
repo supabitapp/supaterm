@@ -15,11 +15,13 @@ import { environmentTurnedOff } from "@supaterm/client-runtime/state/connections
 import { parseThreadKey, threadKey } from "@supaterm/client-runtime/state/entities";
 import {
   threadErrorText,
+  threadFamilyRead,
   threadRouteTagVisibility,
   visibilityParentKey,
   type ThreadSyncError,
 } from "@supaterm/client-runtime/state/threads";
 import * as Option from "effect/Option";
+import * as Atom from "effect/reactivity/Atom";
 
 import { environmentCatalog } from "~/connection/catalog";
 import ChatView from "./ChatView";
@@ -42,7 +44,8 @@ import { useThreadPopout } from "../threadPopoutStore";
 import { useAnyEnvironmentHiding, useQuietThreadShell } from "../state/entities";
 import { environmentUnreachableAtom } from "../state/presentation";
 import { appAtomRegistry } from "../rpc/atomRegistry";
-import { useEnvironmentShellStatus } from "../state/shell";
+import { serverEnvironment } from "../state/server";
+import { environmentShell, useEnvironmentShellStatus } from "../state/shell";
 import { environmentThreadShells, threadFamilies } from "../state/threads";
 import { usePendingThreadCreation, useThreadOutboxLoaded } from "../state/threadOutbox";
 import { useThreadState } from "../state/entities";
@@ -57,6 +60,8 @@ import {
 import { T, useMessages } from "gt-react";
 import { openExternalLink } from "../lib/openExternalLink";
 import { useRawLocationSearch } from "./promptLinks/useRawLocationSearch";
+
+const NO_THREAD = Atom.make(undefined);
 
 /**
  * Keeps the family of an open thread the shell leaves out (an older Done thread) in the shell
@@ -209,7 +214,41 @@ export function ThreadRouteView({
           : "pending",
     loadedParentKey: unlistedParentShell === null ? null : unlistedParentKey,
   });
+  const checkingVisibility = useAtomValue(
+    needsVisibilityCheck
+      ? threadFamilies.familyAtom(unlistedThreadRef.environmentId, unlistedThreadRef.threadId)
+      : NO_THREAD,
+    (family) => family !== undefined && threadFamilyRead(family) === "pending",
+  );
+  const removedAt = useAtomValue(
+    unlistedThreadRef === null
+      ? NO_THREAD
+      : environmentShell.stateValueAtom(unlistedThreadRef.environmentId),
+    (shell) => shell?.removedAt.get(unlistedThreadRef!.threadId),
+  );
+  // Only a continuously open route can keep its cached detail through a partial shell.
+  const key = serverThreadRef === null ? null : scopedThreadKey(serverThreadRef);
+  const [openKey, setOpenKey] = useState<string | null>(null);
+  const previouslyOpen = key !== null && openKey === key;
+  const hiddenTags = useAtomValue(
+    needsVisibilityCheck
+      ? serverEnvironment.hiddenThreadTagsAtom(unlistedThreadRef.environmentId)
+      : NO_THREAD,
+  );
+  // An already visible thread can stay mounted while its family loads, unless its parent is hidden
+  // or, for a root, its detail learned a hidden tag first.
+  const offShellBlocked =
+    needsVisibilityCheck &&
+    !(
+      previouslyOpen &&
+      checkingVisibility &&
+      (unlistedParentKey === null
+        ? !hiddenTags?.some((tag) => unlistedThread?.tags?.includes(tag))
+        : !hiddenKeys.has(unlistedParentKey))
+    );
   const renderState = resolveThreadRouteRenderState({
+    previouslyOpen,
+    removedAt,
     bootstrapComplete,
     serverThreadExists: serverThreadShell !== null,
     serverThreadDeleted: serverThreadShell?.deletedAt != null,
@@ -219,6 +258,14 @@ export function ThreadRouteView({
     outboxLoaded,
     environmentUnreachable,
   });
+  const nextOpenKey =
+    renderState === "ready" &&
+    !hiddenByTagFilter &&
+    !offShellBlocked &&
+    (bootstrapComplete || openKey === key)
+      ? key
+      : null;
+  if (nextOpenKey !== openKey) setOpenKey(nextOpenKey);
   const loadFailure = useThreadLoadFailure(
     unlistedThreadRef,
     renderState,

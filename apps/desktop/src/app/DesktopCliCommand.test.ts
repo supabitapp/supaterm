@@ -5,6 +5,7 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import { beforeEach, expect, it } from "@effect/vitest";
 import * as Deferred from "effect/Deferred";
 import * as HostProcess from "@supaterm/shared/HostProcess";
+import { WindowsPathRegistry, type WindowsPathReader } from "@supaterm/shared/shell";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
@@ -53,6 +54,7 @@ const commandIn = (
   },
   spawner?: ChildProcessSpawner.ChildProcessSpawner["Service"],
   userPathStore?: DesktopCliCommand.WindowsUserPathStoreService,
+  windowsPathReader?: WindowsPathReader,
 ) =>
   Effect.gen(function* () {
     const path = yield* Path.Path;
@@ -66,6 +68,7 @@ const commandIn = (
       ),
       Effect.provideService(HostProcess.Environment, input.env ?? shellEnv),
       Effect.provideService(DesktopCliCommand.WindowsUserPathStore, userPathStore),
+      Effect.provideService(WindowsPathRegistry, windowsPathReader),
       Effect.provide(
         Layer.mergeAll(
           DesktopAppSettings.layerTest({
@@ -381,6 +384,98 @@ it.layer(NodeServices.layer)("DesktopCliCommand", (it) => {
       expect((yield* Effect.flip(command.install)).message).toContain("Could not set up");
       yield* command.uninstall;
       expect(yield* fs.readFileString(launcher)).toBe("npm's supaterm\n");
+    }),
+  );
+
+  it.effect("warns about another supaterm first on Windows PATH without installing behind it", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const home = yield* fs.makeTempDirectoryScoped();
+      const other = path.join(home, "other-cli");
+      const foreign = path.join(other, "supaterm.cmd");
+      yield* fs.makeDirectory(other);
+      yield* fs.writeFileString(foreign, "@echo off\r\necho other supaterm\r\n");
+      const env = { PATH: other, PATHEXT: ".COM;.EXE;.BAT;.CMD" };
+      const { registry, spawner } = fakePowerShell(other);
+      const command = yield* commandIn(
+        { home, platform: "win32", env },
+        spawner,
+        undefined,
+        async () => [{ value: registry.path, expand: false }],
+      );
+
+      expect(yield* command.state).toMatchObject({
+        installedPath: null,
+        onPath: false,
+        shadowedBy: foreign,
+      });
+      expect((yield* Effect.flip(command.install)).message).toContain(foreign);
+      expect(registry).toMatchObject({ path: other, writes: 0 });
+      expect(yield* fs.readFileString(foreign)).toContain("other supaterm");
+
+      // Shell discovery can put a folder on the desktop's PATH that no new terminal has, so when the
+      // native read fails that PATH blocks nothing.
+      const offPath = fakePowerShell("");
+      const unread = yield* commandIn(
+        { home, platform: "win32", env },
+        offPath.spawner,
+        undefined,
+        () => Promise.reject(new Error("Access denied")),
+      );
+      expect((yield* unread.state).shadowedBy).toBeUndefined();
+      expect(yield* unread.install).toMatchObject({ onPath: true });
+      expect(offPath.registry.path).toBe(path.join(home, ".supaterm", "bin"));
+      const installed = yield* unread.state;
+      expect(installed).toMatchObject({ onPath: true });
+      expect(installed.shadowedBy).toBeUndefined();
+    }),
+  );
+
+  it.effect("reports a shadowed Windows launcher but removes only its own PATH entry", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const home = yield* fs.makeTempDirectoryScoped();
+      const other = path.join(home, "other-cli");
+      const foreign = path.join(other, "supaterm.cmd");
+      const env = { PATH: "", PATHEXT: ".COM;.EXE;.BAT;.CMD" };
+      const { registry, spawner } = fakePowerShell("");
+      let machinePath = "";
+      const readWindowsPath: WindowsPathReader = async () => [
+        { value: machinePath, expand: false },
+        { value: registry.path, expand: false },
+      ];
+      const command = yield* commandIn(
+        { home, platform: "win32", env },
+        spawner,
+        undefined,
+        readWindowsPath,
+      );
+      const installed = yield* command.install;
+      const launcher = installed.installedPath!;
+      expect(installed.onPath).toBe(true);
+      expect(launcher).toBe(path.join(home, ".supaterm", "bin", "supaterm.cmd"));
+      const launcherDir = path.dirname(launcher);
+      yield* fs.makeDirectory(other);
+      yield* fs.writeFileString(foreign, "@echo off\r\necho other supaterm\r\n");
+      // The desktop still holds its old PATH, but new terminals see the other CLI on machine PATH.
+      env.PATH = launcherDir;
+      machinePath = other;
+      expect(yield* command.state).toMatchObject({
+        installedPath: launcher,
+        onPath: false,
+        shadowedBy: foreign,
+      });
+      machinePath = "";
+      registry.path = `${launcherDir};${other}`;
+      expect(yield* command.state).toMatchObject({ installedPath: launcher, onPath: true });
+      expect((yield* command.state).shadowedBy).toBeUndefined();
+      machinePath = other;
+      expect(yield* command.state).toMatchObject({ onPath: false, shadowedBy: foreign });
+      yield* command.uninstall;
+      expect(registry.path).toBe(other);
+      expect(yield* fs.readFileString(foreign)).toContain("other supaterm");
     }),
   );
 

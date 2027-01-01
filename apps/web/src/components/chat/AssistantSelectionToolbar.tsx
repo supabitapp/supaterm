@@ -115,7 +115,7 @@ export function AssistantSelectionToolbar({
     citation: AssistantCitation;
     placement: Pick<
       Parameters<typeof resolveSelectionToolbarPosition>[0],
-      "bounds" | "selection" | "anchorLeft" | "releaseX"
+      "bounds" | "selection" | "anchorLeft" | "releaseX" | "touchClearance"
     >;
     source: SelectionSource;
   } | null>(null);
@@ -206,7 +206,7 @@ export function AssistantSelectionToolbar({
 
   // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- the working row can move the selection without a scroll or selectionchange
   useEffect(() => {
-    if (!isWorking && toolbarRef.current) actionsRef.current?.selectionChanged();
+    if (!isWorking && toolbarRef.current) actionsRef.current?.refresh();
   }, [isWorking]);
 
   // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- subscribes to document selectionchange and keydown to track text selections in the viewport
@@ -267,7 +267,7 @@ export function AssistantSelectionToolbar({
       });
       return true;
     };
-    const update = (releaseX: number | null) => {
+    const update = (releaseX: number | null, touchClearance: number) => {
       if (updateFromRender()) return;
       const nativeSelection = view.getSelection();
       const captured = captureAssistantTextSelection(viewport, nativeSelection);
@@ -337,6 +337,7 @@ export function AssistantSelectionToolbar({
           // The message's own edge, so selections without a release point share one column.
           anchorLeft: captured.source.getBoundingClientRect().left,
           releaseX,
+          touchClearance,
         },
       });
     };
@@ -345,6 +346,12 @@ export function AssistantSelectionToolbar({
       getActionElement: () => toolbarRef.current,
       restoreAfterScroll: true,
       immediateMultiClick: true,
+      canHandleTouchSelection: (target) =>
+        isElementOfAnyWindow(target) &&
+        !target.closest("a, button, img, [role=button]") &&
+        !isEditableFocused(target) &&
+        captureAssistantTextSelection(viewport, view.getSelection())?.source.contains(target) ===
+          true,
       onSelection: update,
       onDismiss: clear,
     });

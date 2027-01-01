@@ -176,6 +176,7 @@ interface VcsOpenOptions {
     readonly restartCwd?: string;
     readonly initialDigest?: string;
     readonly pullFails?: boolean;
+    readonly listRefsFailure?: string;
   };
   readonly stackedActions?: {
     readonly cwd: string;
@@ -395,6 +396,9 @@ export const Vcs = {
         if (options.refsServer?.initialDigest !== undefined) {
           ctx.refsDigest = options.refsServer.initialDigest;
         }
+        if (options.refsServer?.listRefsFailure !== undefined) {
+          ctx.listRefsFailure = options.refsServer.listRefsFailure;
+        }
         if (options.refsServer?.gateLive !== true) {
           yield* Deferred.succeed(ctx.liveRefsGate, undefined);
         }
@@ -469,6 +473,20 @@ export const Vcs = {
                   return;
                 }
                 socket.sendExitSuccess(request.id, encodeVcsListRefsResult(LIVE_REFS));
+                return;
+              }
+              if (ctx.listRefsFailure !== null) {
+                socket.sendExitFail(
+                  request.id,
+                  encodeGitCommandError(
+                    new GitCommandError({
+                      operation: "listRefs",
+                      command: "git for-each-ref",
+                      cwd: input.cwd,
+                      detail: ctx.listRefsFailure,
+                    }),
+                  ),
+                );
                 return;
               }
               yield* Effect.raceFirst(
@@ -879,7 +897,7 @@ export const Vcs = {
       ctx.registryUnmounts.push(requireRegistry(ctx, box).mount(atom));
     }),
 
-  awaitListRefsSuccess: (box: HostRef, name: string): StoryStep =>
+  awaitListRefsSuccess: (box: HostRef, name: string, expected?: VcsListRefsResultType): StoryStep =>
     doStep(`await listRefs '${name}' success`, (state) =>
       Effect.gen(function* () {
         const ctx = boxStore.require(state, box);
@@ -887,7 +905,38 @@ export const Vcs = {
           ctx.listRefsAtoms.get(name),
           `No listRefs atom '${name}' mounted on '${box.environmentId}'`,
         );
-        yield* awaitSuccess(requireRegistry(ctx, box), atom);
+        const value = yield* awaitSuccess(requireRegistry(ctx, box), atom);
+        if (expected !== undefined) expect(value).toEqual(expected);
+      }),
+    ),
+
+  awaitListRefsFailure: (
+    box: HostRef,
+    name: string,
+    options?: {
+      readonly detailContains?: string;
+      readonly previousRefs?: VcsListRefsResultType | null;
+    },
+  ): StoryStep =>
+    expectStep(`await listRefs '${name}' failure`, (state) =>
+      Effect.gen(function* () {
+        const ctx = boxStore.require(state, box);
+        const atom = requireEntry(
+          ctx.listRefsAtoms.get(name),
+          `No listRefs atom '${name}' mounted on '${box.environmentId}'`,
+        );
+        const result = yield* awaitAtom(requireRegistry(ctx, box), atom, AsyncResult.isFailure);
+        expect(result._tag).toBe("Failure");
+        if (result._tag !== "Failure") return;
+        expect(result.waiting).toBe(false);
+        if (options?.detailContains !== undefined) {
+          const error = Cause.squash(result.cause);
+          expect(error).toBeInstanceOf(Error);
+          expect((error as Error).message).toContain(options.detailContains);
+        }
+        if (options?.previousRefs !== undefined) {
+          expect(AsyncResult.getOrElse(result, () => null)).toEqual(options.previousRefs);
+        }
       }),
     ),
 
@@ -902,6 +951,7 @@ export const Vcs = {
     box: HostRef,
     update: {
       readonly digest?: string;
+      readonly listRefsFailure?: string | null;
       readonly refreshFails?: boolean;
       readonly cache?: { readonly cwd: string; readonly refs?: VcsListRefsResultType };
     },
@@ -909,6 +959,7 @@ export const Vcs = {
     doStep(`configure refs state on ${box.environmentId}`, (state) => {
       const ctx = boxStore.require(state, box);
       if (update.digest !== undefined) ctx.refsDigest = update.digest;
+      if (update.listRefsFailure !== undefined) ctx.listRefsFailure = update.listRefsFailure;
       if (update.refreshFails !== undefined) {
         ctx.refreshFails = update.refreshFails;
       }

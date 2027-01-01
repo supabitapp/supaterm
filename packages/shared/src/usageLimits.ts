@@ -1328,6 +1328,7 @@ export function hubRoutes(
   sources: UsageLimitSourceSnapshots,
   driver: ServerProvider["driver"],
   model: string | null,
+  options?: { readonly requireListedModel?: boolean },
 ): (account: UsageLimitSourceAccount) => boolean {
   const full = model?.replace(/\[1m\]$/i, "");
   const base = full?.replace(/\([^)]*\)$/, "");
@@ -1336,6 +1337,7 @@ export function hubRoutes(
   const slug = lists(base) ? base : full;
   const listed = (account: UsageLimitSourceAccount) =>
     slug !== undefined && account.models?.includes(slug) === true;
+  if (options?.requireListedModel) return listed;
   const serving = new Set(
     sources.flatMap((source) => source.accounts.filter(listed).map((account) => account.driver)),
   );

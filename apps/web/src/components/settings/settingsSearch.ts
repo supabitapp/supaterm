@@ -7,6 +7,7 @@ import {
   STATIC_KEYBINDING_COMMANDS,
   type KeybindingCommand,
 } from "@supaterm/contracts/keybindings";
+import { PHONE_ALERT_HOLD_TITLE } from "@supaterm/client-runtime/phone-alert-hold";
 import { languageSearchTerms } from "@supaterm/client-runtime/locales";
 import type { EnvironmentConnectionPhase } from "@supaterm/client-runtime/connection";
 import {
@@ -82,6 +83,7 @@ export interface SettingsSearchItem {
   readonly wslAvailableOnly?: boolean;
   readonly fastWorktreeCheckoutOnly?: boolean;
   readonly deleteOldToolCallsOnly?: boolean;
+  readonly phoneAlertHoldOnly?: boolean;
   readonly peerLinksOnly?: boolean;
   readonly requiresToolApprovals?: boolean;
   readonly requiresAgentMcpServerUpdates?: boolean;
@@ -100,6 +102,7 @@ export interface SettingsSearchAvailability {
   readonly hasThreadAutoMarkDone: boolean;
   readonly hasFastWorktreeCheckoutEnvironment?: boolean;
   readonly hasDeleteOldToolCallsEnvironment?: boolean;
+  readonly hasPhoneAlertHoldEnvironment?: boolean;
   readonly hasPeerLinkHost?: boolean;
   readonly hasToolApprovals?: boolean;
   readonly hasPrimaryEnvironment?: boolean;
@@ -1783,6 +1786,7 @@ const SETTINGS_SUBSECTIONS = {
       "thread-notifications",
       "notification-sound",
       "notifications-only-when-needed",
+      "phone-alert-hold",
       "in-app-notifications",
     ],
   },
@@ -2163,6 +2167,7 @@ export function filterAvailableSettingsSearchItems(
       (!item.requiresToolApprovals || availability.hasToolApprovals === true) &&
       (!item.peerLinksOnly || availability.hasPeerLinkHost === true) &&
       (!item.deleteOldToolCallsOnly || availability.hasDeleteOldToolCallsEnvironment === true) &&
+      (!item.phoneAlertHoldOnly || availability.hasPhoneAlertHoldEnvironment === true) &&
       (!item.requiresAgentMcpServerUpdates || availability.hasAgentMcpServerUpdates === true) &&
       (!item.secretProvidersOnly || availability.hasSecretProvidersEnvironment === true),
   );

@@ -71,6 +71,7 @@ export function useAvailableSettingsSearchItems() {
     hasThreadAutoMarkDone,
     hasFastWorktreeCheckoutEnvironment,
     hasDeleteOldToolCallsEnvironment,
+    hasPhoneAlertHoldEnvironment,
     hasPeerLinkHost,
     hasToolApprovals: environments.some(
       (environment) => environment.serverConfig?.settings.codexMcpToolApprovals.length,

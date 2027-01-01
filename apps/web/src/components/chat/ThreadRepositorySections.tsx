@@ -38,7 +38,6 @@ import { GitActionsControl } from "../GitActionsControl";
 import { Menu, MenuItem, MenuItemLabel, MenuPopup, MenuTrigger } from "../ui/menu";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { stackedThreadToast, toastManager } from "../ui/toast";
-import { useDiffTotalFormat } from "./DiffStatLabel";
 import { ThreadDetailsControl } from "./ThreadDetailsControl";
 import {
   THREAD_DETAILS_PANEL_ADDITION_CLASS,
@@ -67,6 +66,10 @@ interface ThreadRepositorySectionsProps {
   /** Says so when no repository is listed, instead of leaving the section blank. */
   explainsEmpty: boolean;
   showActions: boolean;
+  workspaceMutationId: string | null;
+  onOpenChanges:
+    | ((repositoryPath: string | null, scope: "branch" | "unstaged") => void)
+    | undefined;
 }
 
 const RepositorySection = memo(function RepositorySection(props: {
@@ -79,6 +82,8 @@ const RepositorySection = memo(function RepositorySection(props: {
   overflow: boolean;
   owner: { readonly threadId?: ThreadId; readonly projectId?: ProjectId };
   showActions: boolean;
+  workspaceMutationId: string | null;
+  onOpenChanges: ThreadRepositorySectionsProps["onOpenChanges"];
   onToggle: (key: string) => void;
   onRemove: (key: string) => void;
 }) {
@@ -92,11 +97,11 @@ const RepositorySection = memo(function RepositorySection(props: {
     }),
   );
   const summary = repositorySectionSummary(status.data);
-  const expandable = props.showActions || props.removable;
+  const showChanges = props.onOpenChanges !== undefined && summary?.isRepository === true;
+  const expandable = props.showActions || props.removable || showChanges;
   const expanded = props.expanded && expandable;
   const Chevron = expanded ? ChevronDownIcon : ChevronRightIcon;
   const bodyId = `thread-repository-${props.sectionKey}`;
-  const formatDiffTotal = useDiffTotalFormat();
   const detail =
     summary === null
       ? (status.error ?? "")
@@ -191,12 +196,16 @@ const RepositorySection = memo(function RepositorySection(props: {
       </SharedTooltipTrigger>
       {expanded ? (
         <div id={bodyId} className="flex flex-col ps-4">
-          {props.showActions ? (
+          {props.showActions || showChanges ? (
             <GitActionsControl
               target={{ key: props.sectionKey, cwd: props.cwd, name: props.name }}
               threadRef={props.threadRef}
               owner={props.owner}
-              showChanges={false}
+              repositoryPath={props.sectionKey}
+              workspaceMutationId={props.workspaceMutationId}
+              showActions={props.showActions}
+              showChanges={showChanges}
+              {...(props.onOpenChanges ? { onOpenChanges: props.onOpenChanges } : {})}
             />
           ) : null}
           {props.removable ? (
@@ -348,6 +357,8 @@ export function ThreadRepositorySections(props: ThreadRepositorySectionsProps) {
       overflow={index >= THREAD_REPOSITORY_SECTIONS_VISIBLE}
       owner={owner}
       showActions={props.showActions}
+      workspaceMutationId={props.workspaceMutationId}
+      onOpenChanges={props.onOpenChanges}
       onToggle={toggle}
       onRemove={remove}
     />

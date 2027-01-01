@@ -846,6 +846,7 @@ function PaletteContent(
                   contentMatchByKey,
                   query: search.query,
                 }}
+                onTouchStart={search.holdOrder}
                 keyboardShouldPersistTaps="handled"
                 keyExtractor={(item) => item.key}
                 getItemType={(item) => (item.heading ? "heading" : "row")}

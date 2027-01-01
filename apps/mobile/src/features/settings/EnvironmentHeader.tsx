@@ -6,9 +6,9 @@ import {
   iconPickerAtom,
   renamingAtom,
 } from "@supaterm/client-runtime/environment-editing";
+import { resolveEnvironmentNameEdit } from "@supaterm/client-runtime/environment-identity";
 import { environmentPageLine } from "@supaterm/client-runtime/environment-page";
 import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
-import { ENVIRONMENT_NAME_MAX_LENGTH } from "@supaterm/contracts/environment";
 import { resolveEnvironmentMachineKind } from "@supaterm/contracts/server";
 import { useGT, useMessages } from "gt-react-native";
 import { type RefObject, useRef } from "react";
@@ -129,17 +129,23 @@ function NameField(props: {
   readonly onSubmit: () => void;
 }) {
   const gt = useGT();
-  const [name, setName] = useAtom(environmentDraftAtom(props.environmentId, "name"));
+  const draft = environmentDraftAtom(props.environmentId, "name");
+  const [name, setName] = useAtom(draft);
   return (
     <AppTextInput
       autoFocus
       accessibilityLabel={gt`Name`}
       value={name ?? ""}
       placeholder={gt`Machine name`}
-      maxLength={ENVIRONMENT_NAME_MAX_LENGTH}
       editable={!props.saving}
       returnKeyType="done"
-      onChangeText={setName}
+      onChange={({ nativeEvent: { text: proposedText, selection } }) => {
+        // Edits can arrive faster than renders, so the text before this one is the atom's.
+        const text = appAtomRegistry.get(draft);
+        if (text === null) return;
+        const hint = selection && { afterCaret: proposedText.length - selection.end };
+        setName(resolveEnvironmentNameEdit({ text, proposedText, ...hint }));
+      }}
       onSubmitEditing={props.onSubmit}
       className={cn(
         NAME_CLASS_NAME,

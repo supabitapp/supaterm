@@ -9,6 +9,7 @@ import {
 } from "@supaterm/client-runtime/voice-input";
 
 import type { ComposerEditorSelection } from "../../components/ComposerEditor";
+import * as Dialog from "../../components/ui/Dialog";
 import { rootNavigationRef } from "../../lib/rootNavigation";
 import { isNewTaskDraftKey } from "../../state/new-task-draft-key";
 import { selectedIssueKeyOf } from "../issues/issueParams";
@@ -57,8 +58,11 @@ export function useVoiceInputController(input: {
   };
 }) {
   const global = useGlobalVoiceInput();
-  const { session } = global;
+  const { session, disconnectedDestination } = global;
   const route = useRoute();
+  const navigation = useNavigation();
+  const closeInspectorSheet = use(InspectorSheetContext);
+  const gt = useGT();
   const latestInput = useRef(input);
   // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- publishes the committed composer input to a ref read by async voice session callbacks
   useLayoutEffect(() => {
@@ -91,6 +95,22 @@ export function useVoiceInputController(input: {
     const captured = latestInput.current;
     const { ownerKey } = captured;
     if (!ownerKey || captured.disabled) return;
+    if (!captured.recordingHandler && disconnectedDestination !== null) {
+      // Never another machine or this device: the person chose where their audio goes.
+      const openVoice = () => navigation.navigate("SettingsVoice");
+      Dialog.alert(
+        gt`${{ environment: disconnectedDestination }} is not connected.`,
+        gt`Reconnect it, or choose another place to transcribe in Voice settings.`,
+        [
+          { text: gt`Cancel`, style: "cancel" },
+          {
+            text: gt`Voice settings`,
+            onPress: () => (closeInspectorSheet ? closeInspectorSheet(openVoice) : openVoice()),
+          },
+        ],
+      );
+      return;
+    }
     const ownsDraft = () => mounted.current && latestInput.current.ownerKey === ownerKey;
     stopIntent.current = null;
 

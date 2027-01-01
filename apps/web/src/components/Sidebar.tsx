@@ -89,6 +89,7 @@ import {
   threadRuntimeCanArchive,
   type EnvironmentThreadShell,
 } from "@supaterm/client-runtime/state/models";
+import { hasUnseenCompletion } from "@supaterm/client-runtime/state/thread-status";
 import {
   parseScopedThreadKey,
   scopeProjectRef,
@@ -249,6 +250,7 @@ import {
   savedOrderWithThreadGroups,
   resolveSidebarDropVerb,
   resolveSidebarReorderableThreadKeys,
+  resolveThreadLastVisitedAt,
   resolveSidebarThreadSection,
   type SidebarSweepAction,
   shouldNavigateAfterThreadPark,
@@ -497,6 +499,12 @@ function deriveSidebarReorderKeys(input: {
 
 function scrollSidebarToTop(content: HTMLElement | null) {
   content?.closest("[data-slot=scroll-area-viewport]")?.scrollTo({ top: 0 });
+}
+
+/** A selected thread can lose its row, as in a collapsed group. Bulk actions must leave it alone. */
+function selectedListedThreadKeys(listedThreadKeys: readonly string[]): string[] {
+  const { selectedThreadKeys } = useThreadSelectionStore.getState();
+  return [...availableSelectedKeys(selectedThreadKeys, new Set(listedThreadKeys))];
 }
 
 const NO_DRAGGED_ORDER: readonly string[] = [];
@@ -1905,7 +1913,18 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
       const onNextKey = (keyEvent: KeyboardEvent) => {
         disarm();
         const thread = threadByKeyRef.current.get(threadKey);
-        if (keyEvent.key !== "F2" || keyEvent.defaultPrevented || !thread) return;
+        if (
+          keyEvent.key !== "F2" ||
+          keyEvent.defaultPrevented ||
+          keyEvent.isComposing ||
+          keyEvent.metaKey ||
+          keyEvent.ctrlKey ||
+          keyEvent.altKey ||
+          keyEvent.shiftKey ||
+          !thread
+        ) {
+          return;
+        }
         // Focus may be back in a terminal, which must not also send F2 to its program.
         keyEvent.preventDefault();
         keyEvent.stopPropagation();
@@ -2143,8 +2162,11 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     if (members.length > 0) {
       return members.map((member) => scopeThreadRef(member.environmentId, member.id));
     }
-    const selected = useThreadSelectionStore.getState().selectedThreadKeys;
-    const keys = selected.has(key) ? [...selected] : [key];
+    const listed = orderedThreadKeysRef.current;
+    // A search result can be a selected thread the list hides; it then drags alone.
+    const dragsSelection =
+      useThreadSelectionStore.getState().selectedThreadKeys.has(key) && listed.includes(key);
+    const keys = dragsSelection ? selectedListedThreadKeys(listed) : [key];
     return keys.flatMap((candidate) => {
       if (!threadByKeyRef.current.has(candidate)) return [];
       const ref = parseScopedThreadKey(candidate);
@@ -3298,6 +3320,17 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                 projectRef.projectId === thread.projectId,
             ),
           ) ?? null;
+        const canOperate = readEnvironmentScope(
+          threadRef.environmentId,
+          AuthOrchestrationOperateScope,
+        );
+        const lastVisitedAt = resolveThreadLastVisitedAt(
+          thread.lastVisitedAt,
+          useUiStateStore.getState().threadLastVisitedAtById[threadKey],
+        );
+        const canToggleUnread =
+          !hasUnseenCompletion({ ...thread, lastVisitedAt }) &&
+          (thread.lastVisitedAt === undefined || canOperate);
         // The menu item the user reads decides the action, also when the pop-out closes meanwhile.
         const wasPoppedOut = isThreadPoppedOut(threadRef);
         const destination = messageDestination(document.body);
@@ -3337,6 +3370,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                   isRunning: !threadRuntimeCanArchive(thread.runtime),
                   runBlocksDone: threadRuntimeBlocksDone(thread.runtime),
                   hasCompletedRun: canMarkLatestRunUnread(thread.latestRun, thread.source),
+                  canToggleUnread,
                   canShareWithGuest: appAtomRegistry.get(
                     canShareWithGuestAtom(threadRef.environmentId),
                   ),
