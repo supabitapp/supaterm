@@ -225,7 +225,7 @@ Add or change an entry only from an answer the maintainer gave, and record the d
 ### mcp-management
 
 - reason: The Cursor configuration in `~/.cursor` belongs to Grok Build, as upstream. Keep managed tool locks, atomic sign-in dismissal and Threads approval controls. The gateway is always on unless a managed policy turns it off, and the Tools page always shows. Mobile uses upstream's matrix across environments. Neither client has a "Found in your agents" list, so changes that only serve importing or agent copies stay out.
-- decided: the Grok Build port (#PENDING)
+- decided: the Grok Build port (#1542)
 - revisit: Provider configuration sources or settings permissions change.
 
 ### sqlite-history
@@ -335,7 +335,7 @@ Add or change an entry only from an answer the maintainer gave, and record the d
 ### usage-by-account
 
 - reason: Keep the account ledger for native and CLI Proxy accounts. HTTP quotas stay separate. Hub xAI accounts report as Grok Build (driver `cursor`), so an account and its sign-in count once. History of the retired Grok CLI follows this fork's rule, read unless the person turned usage off, where upstream requires a grant.
-- decided: #993, external quota support and the Grok Build port (#PENDING)
+- decided: #993, external quota support and the Grok Build port (#1542)
 - revisit: Upstream restores the ledger.
 
 ### background-work-panel
