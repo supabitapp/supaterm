@@ -10,7 +10,7 @@ import {
 } from "@supaterm/contracts/baseSchemas";
 import { PROVIDER_SEND_TURN_MAX_ATTACHMENTS } from "@supaterm/contracts/chatAttachment";
 import type { ModelSelection } from "@supaterm/contracts/modelSelection";
-import { readEnvironmentScope } from "./session";
+import { readEnvironmentScope, readEnvironmentScopeDenied } from "./session";
 import { useAtomValue } from "@effect/atom-react";
 import { threadRuntimeIsUnsettled } from "@supaterm/client-runtime/state/shell";
 import {
@@ -618,7 +618,7 @@ export function useThreadComposerState(input: { readonly workspaceMissing?: bool
     const threadKey = scopedThreadKey(thread.environmentId, thread.id);
     if (
       selectedEnvironmentRuntime?.connectionState === "connected" &&
-      !readEnvironmentScope(thread.environmentId, AuthOrchestrationOperateScope)
+      readEnvironmentScopeDenied(thread.environmentId, AuthOrchestrationOperateScope)
     ) {
       setThreadComposerError(threadKey, resolve(msg("This connection cannot control this task.")));
       return null;

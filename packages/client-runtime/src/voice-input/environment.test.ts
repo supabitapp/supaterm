@@ -13,6 +13,7 @@ import * as HttpClientResponse from "effect/http/HttpClientResponse";
 import { BearerConnectionTarget, type PreparedConnection } from "../connection/model.ts";
 import { errorI18nMessage } from "../errors/translatable.ts";
 import * as RpcHttp from "../rpc/http.ts";
+import { shouldRetryVoiceTranscription } from "../threadOutboxPolicy.ts";
 import {
   finishOpenRouterSignIn,
   startOpenRouterSignIn,
@@ -267,6 +268,73 @@ describe("speechModelDownloadErrorDetail", () => {
         "The model download server answered with HTTP 503.",
       );
       expect(error.message).toBe("The model download server answered with HTTP 503.");
+    }),
+  );
+});
+
+describe("retrying a queued recording", () => {
+  const invalidRequest = (reason: string) =>
+    Response.json(
+      { _tag: "EnvironmentRequestInvalidError", code: "invalid_request", reason, traceId: "trace" },
+      { status: 400 },
+    );
+  it.effect.each([
+    {
+      name: "the relay reports the host offline",
+      answer: () =>
+        new Response(null, {
+          status: 503,
+          headers: { "x-supaterm-relay-error": "host-offline" },
+        }),
+      retries: true,
+    },
+    {
+      name: "the host drops the request to restart",
+      answer: () => new Response(null, { status: 503 }),
+      retries: true,
+    },
+    {
+      name: "the connection drops during the answer",
+      answer: () =>
+        new Response(
+          new ReadableStream({
+            start: (controller) => controller.error(new TypeError("Network request failed")),
+          }),
+        ),
+      retries: true,
+    },
+    {
+      name: "the host is still on the copy a dropped upload left behind",
+      answer: () => invalidRequest("speech_busy"),
+      retries: true,
+    },
+    {
+      name: "the host refuses the recording",
+      answer: () => invalidRequest("invalid_audio"),
+      retries: false,
+    },
+    {
+      name: "the answer is not JSON",
+      answer: () => new Response("<html>"),
+      retries: false,
+    },
+  ])("retries: $retries when $name", ({ answer, retries }) =>
+    Effect.gen(function* () {
+      const error = yield* transcribeEnvironmentPcm(
+        PREPARED,
+        new Uint8Array(4),
+        DEFAULT_SPEECH_TRANSCRIPTION_OPTIONS,
+        () => true,
+      ).pipe(
+        Effect.provideService(
+          HttpClient.HttpClient,
+          HttpClient.make((request) =>
+            Effect.succeed(HttpClientResponse.fromWeb(request, answer())),
+          ),
+        ),
+        Effect.flip,
+      );
+      expect(shouldRetryVoiceTranscription(error)).toBe(retries);
     }),
   );
 });

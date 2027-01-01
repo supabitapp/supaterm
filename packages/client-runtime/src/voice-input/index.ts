@@ -52,6 +52,7 @@ export {
   voiceDestinationDisconnected,
 } from "./destination.ts";
 export { openSpeechStream } from "./stream.ts";
+export { whileConnected } from "./whileConnected.ts";
 export {
   VoiceTranscriptionError,
   throwIfVoiceTranscriptionAborted,

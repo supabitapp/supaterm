@@ -30,6 +30,7 @@ export type VoiceTranscriber = {
 
 const VoiceTranscriptionErrorCode = Schema.Literals([
   "unavailable",
+  "disconnected",
   "unsupported-locale",
   "preparation-failed",
   "transcription-failed",

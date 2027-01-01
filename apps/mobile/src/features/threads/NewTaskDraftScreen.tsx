@@ -109,7 +109,11 @@ import { appAtomRegistry } from "../../state/atom-registry";
 import { vcsEnvironment } from "../../state/vcs";
 import { mobilePreferencesAtom } from "../../state/preferences";
 
-import { readEnvironmentScope, useEnvironmentScope } from "../../state/session";
+import {
+  readEnvironmentScope,
+  readEnvironmentScopeDenied,
+  useEnvironmentScope,
+} from "../../state/session";
 import { T, useGT, useMessages, Var } from "gt-react-native";
 
 const HEADING_PROJECT_SLOT = "\uE000";
@@ -693,7 +697,10 @@ export function NewTaskDraftScreen(props: {
     }
     if (
       environmentConnected &&
-      !readEnvironmentScope(selectedProject.environmentId, AuthOrchestrationOperateScope)
+      // A recording can wait in the outbox for the answer; typed text stays in the draft.
+      (recording
+        ? readEnvironmentScopeDenied(selectedProject.environmentId, AuthOrchestrationOperateScope)
+        : !readEnvironmentScope(selectedProject.environmentId, AuthOrchestrationOperateScope))
     ) {
       return null;
     }

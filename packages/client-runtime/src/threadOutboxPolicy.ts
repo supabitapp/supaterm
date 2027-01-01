@@ -96,13 +96,32 @@ export function canQueueVoiceMessage(draft: {
   );
 }
 
-/** Only an unreachable speech destination is worth retrying; anything it answered needs the user. */
+// What the relay or another proxy answers when the host behind it is down, and what the host
+// answers a request it drops to restart.
+const GATEWAY_STATUSES = new Set<unknown>([502, 503, 504]);
+
+/** An unreachable or busy speech destination is worth retrying; any other answer needs the user. */
 export function shouldRetryVoiceTranscription(error: unknown): boolean {
   if (Predicate.isTagged(error, "RemoteEnvironmentAuthTimeoutError")) return true;
-  if (Predicate.isTagged(error, "RemoteEnvironmentAuthFetchError")) {
-    const cause = "cause" in error ? error.cause : undefined;
+  if (Predicate.isTagged(error, "VoiceTranscriptionError"))
+    return "code" in error && error.code === "disconnected";
+  // The environment runs one transcription at a time, and may still be on the copy a lost
+  // connection left behind.
+  if (Predicate.isTagged(error, "EnvironmentRequestInvalidError"))
+    return "reason" in error && error.reason === "speech_busy";
+  if (Predicate.isTagged(error, "RemoteEnvironmentAuthUndeclaredStatusError"))
+    return "status" in error && GATEWAY_STATUSES.has(error.status);
+  const cause =
+    typeof error === "object" && error !== null && "cause" in error ? error.cause : undefined;
+  if (Predicate.isTagged(error, "RemoteEnvironmentAuthFetchError"))
     return HttpClientError.isHttpClientError(cause) && cause.reason._tag === "TransportError";
-  }
+  // A body cut off partway fails to read; one that arrived whole but malformed fails to parse.
+  if (Predicate.isTagged(error, "RemoteEnvironmentAuthInvalidJsonError"))
+    return (
+      HttpClientError.isHttpClientError(cause) &&
+      cause.reason._tag === "DecodeError" &&
+      !(cause.reason.cause instanceof SyntaxError)
+    );
   return shouldRetryThreadOutboxDelivery(error);
 }
 

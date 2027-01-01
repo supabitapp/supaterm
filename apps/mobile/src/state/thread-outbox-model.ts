@@ -279,15 +279,14 @@ export function resolveQueuedVoiceTranscription(
   });
   if ("error" in outcome) {
     const { error } = outcome;
+    if (shouldRetryVoiceTranscription(error)) return { step: "retry" };
     if (isVoiceTranscriptionError(error))
       return onDeviceSpeechBusy(error)
         ? { step: "retry" }
         : hold(errorDisplayMessage(error, m) ?? error.message);
-    return shouldRetryVoiceTranscription(error)
-      ? { step: "retry" }
-      : hold(
-          error instanceof Error ? error.message : m(msg("The recording couldn't be transcribed.")),
-        );
+    return hold(
+      error instanceof Error ? error.message : m(msg("The recording couldn't be transcribed.")),
+    );
   }
   const text = outcome.transcript.trim();
   if (text.length === 0) return hold(m(msg("No speech was detected.")));

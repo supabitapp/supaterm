@@ -23,6 +23,7 @@ import {
   VoiceTranscriptionError,
   type VoiceTranscriber,
   voiceDestinationDisconnected,
+  whileConnected,
 } from "@supaterm/client-runtime/voice-input";
 import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import type * as HttpClient from "effect/http/HttpClient";
@@ -169,22 +170,42 @@ export function prewarmVoiceDestination(prepared: PreparedConnection, canStart: 
 
 // The connection is read when used, so a recording can start offline and be sent as a voice message.
 function environmentTranscriber(
-  readConnection: () => PreparedConnection | null,
+  registry: AtomRegistry.AtomRegistry,
+  destination: VoiceTranscriptionDestination,
   canSend: () => boolean,
-  cloud?: CloudDestination,
 ) {
+  const cloud = destination.kind === "cloud" ? destination : undefined;
   const provider = cloud?.provider;
   const model = cloud?.provider === "openrouter" ? cloud.model : undefined;
+  const readConnection = () => registry.get(destinationConnectionAtom(destination));
+  const disconnected = () =>
+    new VoiceTranscriptionError({
+      code: "disconnected",
+      ...translatableMessage(msg("Reconnect to transcribe this recording.")),
+    });
+  const request = async <A, E>(
+    signal: AbortSignal,
+    effect: (prepared: PreparedConnection) => Effect.Effect<A, E, HttpClient.HttpClient>,
+  ) => {
+    const prepared = readConnection();
+    if (!prepared) throw disconnected();
+    return whileConnected({
+      registry,
+      sessionAtom: environmentSession.transportSessionAtom(destination.environmentId),
+      signal,
+      disconnected,
+      run: (signal) => runSpeech(effect(prepared), signal, canSend),
+    });
+  };
   return createEnvironmentTranscriber({
     canSend,
     prepare: async (signal) => {
-      const prepared = readConnection();
-      if (!prepared) return "auto";
+      if (!readConnection()) return "auto";
       if (provider) {
-        await runSpeech(requireCloudSpeechKey(prepared, provider), signal, canSend);
+        await request(signal, (prepared) => requireCloudSpeechKey(prepared, provider));
         return "auto";
       }
-      const status = await runSpeech(getEnvironmentSpeechStatus(prepared), signal, canSend);
+      const status = await request(signal, getEnvironmentSpeechStatus);
       if (!status.supported)
         throw new VoiceTranscriptionError({ code: "unavailable", message: status.reason });
       if (status.state === "missing-model")
@@ -220,15 +241,9 @@ function environmentTranscriber(
         });
       return native.decodeRecording(uri);
     },
-    upload: async (pcm, signal) => {
-      const prepared = readConnection();
-      if (!prepared)
-        throw new VoiceTranscriptionError({
-          code: "unavailable",
-          ...translatableMessage(msg("Reconnect to transcribe this recording.")),
-        });
-      return (
-        await runSpeech(
+    upload: async (pcm, signal) =>
+      (
+        await request(signal, (prepared) =>
           provider
             ? transcribeCloudPcm(
                 prepared,
@@ -244,11 +259,8 @@ function environmentTranscriber(
                 DEFAULT_SPEECH_TRANSCRIPTION_OPTIONS,
                 canSend,
               ),
-          signal,
-          canSend,
         )
-      ).text;
-    },
+      ).text,
   });
 }
 
@@ -325,15 +337,13 @@ export const disconnectedVoiceDestinationAtom = Atom.make((get) => {
 export const voiceRouteAtom = Atom.make((get) => {
   const grant = get(voiceGrantAtom);
   if (!grant) return null;
-  const cloud = grant.destination.kind === "cloud" ? grant.destination : undefined;
-  const connectionAtom = destinationConnectionAtom(grant.destination);
   const registry = get.registry;
   return {
     transcriber: hasEnvironmentVoiceCapture
       ? environmentTranscriber(
-          () => registry.get(connectionAtom),
+          registry,
+          grant.destination,
           () => registry.get(voiceGrantAtom) === grant,
-          cloud,
         )
       : null,
   };
