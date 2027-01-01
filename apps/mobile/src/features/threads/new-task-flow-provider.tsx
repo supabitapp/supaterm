@@ -1,5 +1,6 @@
 import { ActiveNewTaskContext } from "../../state/active-new-task";
 import { orderPinnedEnvironmentsFirst } from "@supaterm/client-runtime/state/presentation";
+import { pastedSecretReferenceFiles } from "@supaterm/client-runtime/secret-request";
 import { resolveNewThreadModelSelection } from "@supaterm/shared/usageLimits";
 import { normalizeSelectionOptions } from "@supaterm/shared/model";
 import { trimMessageText } from "@supaterm/shared/messageText";
@@ -55,6 +56,7 @@ import {
   removeComposerDraftAttachment,
   replaceComposerDraftAttachments,
   newWorktreeBase,
+  isDraftTiedToMachine,
   retargetNewTaskDraft,
   scheduleUnusedComposerAttachmentCleanup,
   setComposerDraftText,
@@ -225,8 +227,11 @@ type NewTaskFlowContextValue = {
   readonly flowKey: string;
   /** Whether the stack serves this flow's route: it is the topmost draft route. */
   readonly served: boolean;
-  /** `group` is the group a new draft's thread joins; an existing draft keeps its own. */
-  readonly setProject: (project: EnvironmentProject, group?: ThreadGroup) => void;
+  /**
+   * `group` is the group a new draft's thread joins; an existing draft keeps its own. Returns false
+   * if the project needs a draft of its own, because a secret ties this one to its machine.
+   */
+  readonly setProject: (project: EnvironmentProject, group?: ThreadGroup) => boolean;
   /** The flow's project, read when a continuation resumes after an await. */
   readonly getSelectedProjectKey: () => string | null;
   /**
@@ -242,6 +247,8 @@ type NewTaskFlowContextValue = {
   readonly switchingToEnvironmentId: EnvironmentId | null;
   /** An edited pending task with follow-ups queued behind it stays on its machine. */
   readonly environmentPinned: boolean;
+  /** The draft holds a saved secret, whose file only its current machine has. */
+  readonly machineLocked: boolean;
   readonly setSelectedModelKey: (
     key: string | null,
     options?: ReadonlyArray<ProviderOptionSelection>,
@@ -539,6 +546,7 @@ function useNewTaskFlowValue(
   }, [activeDraftKey, createsDraft, editingPendingTask, flowKey, selectedProject, routeDraftId]);
   const selectedProjectDraft = useComposerDraft(selectedProjectDraftKey);
   const prompt = selectedProjectDraft.text;
+  const machineLocked = pastedSecretReferenceFiles(prompt).length > 0;
   const attachments = selectedProjectDraft.attachments;
   const projectGitStatus = useEnvironmentQuery(
     instance.served && selectedProject !== null && selectedProject.workspaceRoot !== ""
@@ -685,6 +693,7 @@ function useNewTaskFlowValue(
       options ? { ...option.selection, options } : withRememberedModelOptions(option.selection),
       option.providerDriver,
       option.capabilities,
+      selectedModel,
     );
     rememberModelOptions(selection);
     updateComposerDraftSettings(selectedProjectDraftKey, { modelSelection: selection });
@@ -721,6 +730,17 @@ function useNewTaskFlowValue(
     removeComposerDraftAttachment(selectedProjectDraftKey, imageId);
   };
 
+  const isTiedToAnotherMachine = (environmentId: EnvironmentId): boolean => {
+    const flow = readFlow();
+    const editing = flow.editingPendingTask?.message;
+    const draftKey = editing ? pendingTaskDraftKey(editing.messageId) : flow.draftKey;
+    if (draftKey === null) return false;
+    const current = editing
+      ? flow.environmentId
+      : getComposerDraftSnapshot(draftKey).project?.environmentId;
+    return current != null && current !== environmentId && isDraftTiedToMachine(draftKey);
+  };
+
   // An edited pending task keeps its own draft; anything else gets a new-task draft.
   const carryDraftContentTo = (
     project: EnvironmentProject,
@@ -736,9 +756,10 @@ function useNewTaskFlowValue(
     return flow.editingPendingTask ? flow.draftKey : createNewTaskDraft(target, group);
   };
 
-  const setProject = (project: EnvironmentProject, group?: ThreadGroup) => {
+  const setProject = (project: EnvironmentProject, group?: ThreadGroup): boolean => {
     if (!canMoveEditedPendingTask(readEditingPendingTask(), project.environmentId, messages))
-      return;
+      return true;
+    if (isTiedToAnotherMachine(project.environmentId)) return false;
     setStickyNewTaskProject({ environmentId: project.environmentId, projectId: project.id });
     updateFlow({
       draftKey: carryDraftContentTo(project, undefined, group),
@@ -746,6 +767,7 @@ function useNewTaskFlowValue(
       projectKey: scopedProjectKey(project.environmentId, project.id),
       environmentSwitch: null,
     });
+    return true;
   };
 
   const selectEnvironment = (environmentId: EnvironmentId) => {
@@ -807,6 +829,7 @@ function useNewTaskFlowValue(
       cancelEnvironmentSwitch();
       return true;
     }
+    if (isTiedToAnotherMachine(environmentId)) return false;
     if (!isScratchDraft) {
       selectEnvironment(environmentId);
       return true;
@@ -830,6 +853,8 @@ function useNewTaskFlowValue(
     if (readFlow().environmentSwitch !== request) return false;
     cancelEnvironmentSwitch();
     if (result._tag === "Success") {
+      // A secret saved, or still saving, since this started keeps the draft where it is.
+      if (!setProject(result.value)) return false;
       if (triage?._tag === "Success" && draftKey !== null) {
         const current = getComposerDraftSnapshot(draftKey);
         const update = retargetTriageDraft(current.text, current.triagePrompt, triage.value.prompt);
@@ -837,7 +862,6 @@ function useNewTaskFlowValue(
           updateComposerDraftSettings(draftKey, { triagePrompt: update.triagePrompt });
         if (update?.text !== undefined) setComposerDraftText(draftKey, update.text);
       }
-      setProject(result.value);
       return true;
     }
     if (!isAtomCommandInterrupted(result)) {
@@ -1338,6 +1362,7 @@ function useNewTaskFlowValue(
     switchEnvironment,
     switchingToEnvironmentId,
     environmentPinned,
+    machineLocked,
     setSelectedModelKey,
     setWorkspaceMode,
     selectBranch,

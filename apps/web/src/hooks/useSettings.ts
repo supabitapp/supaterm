@@ -53,6 +53,15 @@ let clientSettingsHydrationStatus: ClientSettingsHydrationStatus = "pending";
 let clientSettingsHydrationPromise: Promise<void> | null = null;
 let clientSettingsHydrationGeneration = 0;
 let clientSettingsPersistenceQueue: Promise<void> = Promise.resolve();
+/** A function patch is computed from the settings it applies to, so nested objects merge safely. */
+type ClientSettingsPatchInput =
+  | ClientSettingsPatch
+  | ((settings: ClientSettings) => ClientSettingsPatch);
+const queuedClientSettingsPatches: Array<{
+  readonly patches: Array<ClientSettingsPatchInput>;
+  readonly persist: typeof defaultClientSettingsPersistence;
+  readonly saved: Promise<void>;
+}> = [];
 let deferredClientSettingsPatchCount = 0;
 let unsubscribeOtherTabClientSettings: (() => void) | null = null;
 
@@ -158,11 +167,27 @@ async function hydrateClientSettings(): Promise<void> {
   return clientSettingsHydrationPromise;
 }
 
+function applyClientSettingsPatch(
+  settings: ClientSettings,
+  patch: ClientSettingsPatchInput,
+): ClientSettings {
+  return { ...settings, ...(typeof patch === "function" ? patch(settings) : patch) };
+}
+
+// A refresh or update may finish after the user has already edited the same settings.
+function publishPersistedClientSettings(settings: ClientSettings): void {
+  replaceClientSettingsSnapshot(
+    queuedClientSettingsPatches
+      .flatMap(({ patches }) => patches)
+      .reduce(applyClientSettingsPatch, settings),
+  );
+}
+
 function refreshClientSettingsFromOtherTab(): void {
   void enqueueClientSettingsPersistence(async () => {
     const persistedSettings = await ensureLocalApi().persistence.getClientSettings();
     if (persistedSettings) {
-      replaceClientSettingsSnapshot({ ...DEFAULT_CLIENT_SETTINGS, ...persistedSettings });
+      publishPersistedClientSettings({ ...DEFAULT_CLIENT_SETTINGS, ...persistedSettings });
     }
   }).catch((error) => {
     console.error(`${CLIENT_SETTINGS_PERSISTENCE_ERROR_SCOPE} refresh failed`, {
@@ -184,24 +209,25 @@ function enqueueClientSettingsPersistence<A>(work: () => Promise<A>): Promise<A>
   return result;
 }
 
-/** A function patch is computed from the settings it applies to, so nested objects merge safely. */
 export function persistClientSettingsPatch(
-  patch: ClientSettingsPatch | ((settings: ClientSettings) => ClientSettingsPatch),
+  patch: ClientSettingsPatchInput,
   persist: (settings: ClientSettings) => Promise<void> = defaultClientSettingsPersistence,
 ): Promise<void> {
-  const applyPatch = (current = getClientSettingsSnapshot()) => {
-    const resolved = typeof patch === "function" ? patch(current) : patch;
-    replaceClientSettingsSnapshot({ ...current, ...resolved });
-    return resolved;
-  };
+  const showPatch = () =>
+    replaceClientSettingsSnapshot(applyClientSettingsPatch(getClientSettingsSnapshot(), patch));
   // Patches queued before hydration must publish before newer optimistic patches.
   const deferPatch =
     clientSettingsHydrationStatus !== "ready" || deferredClientSettingsPatchCount > 0;
+  const last = queuedClientSettingsPatches.at(-1);
   if (deferPatch) {
     deferredClientSettingsPatchCount += 1;
+  } else if (last?.saved === clientSettingsPersistenceQueue && last.persist === persist) {
+    // Combine only adjacent patches whose save hasn't started. Show every input immediately.
+    last.patches.push(patch);
+    showPatch();
+    return last.saved;
   }
-  const optimisticPatch = deferPatch ? null : applyPatch();
-  return enqueueClientSettingsPersistence(async () => {
+  const saved = enqueueClientSettingsPersistence(async () => {
     if (deferPatch) {
       try {
         if (clientSettingsHydrationStatus !== "ready") {
@@ -210,16 +236,9 @@ export function persistClientSettingsPatch(
       } finally {
         deferredClientSettingsPatchCount -= 1;
       }
-    }
-    // Also reapplies an optimistic patch that a refresh from another tab replaced.
-    const current = getClientSettingsSnapshot();
-    if (
-      optimisticPatch === null ||
-      !Object.entries(optimisticPatch).every(
-        ([key, value]) => current[key as keyof ClientSettings] === value,
-      )
-    ) {
-      applyPatch(current);
+      showPatch();
+    } else {
+      queuedClientSettingsPatches.shift();
     }
     await persist(getClientSettingsSnapshot());
   }).catch((error) => {
@@ -228,6 +247,15 @@ export function persistClientSettingsPatch(
       ...safeErrorLogAttributes(error),
     });
   });
+  if (!deferPatch) {
+    queuedClientSettingsPatches.push({
+      patches: [patch],
+      persist,
+      saved: clientSettingsPersistenceQueue,
+    });
+    showPatch();
+  }
+  return saved;
 }
 
 /**
@@ -248,7 +276,7 @@ export async function persistClientSettingsUpdate(
       const next = update(current);
       await persist(next);
       if (getClientSettingsSnapshot() === current) {
-        replaceClientSettingsSnapshot(next);
+        publishPersistedClientSettings(next);
         return next;
       }
     }
@@ -538,6 +566,7 @@ export function __resetClientSettingsPersistenceForTests(): void {
   clientSettingsHydrationStatus = "pending";
   clientSettingsHydrationPromise = null;
   clientSettingsPersistenceQueue = Promise.resolve();
+  queuedClientSettingsPatches.length = 0;
   deferredClientSettingsPatchCount = 0;
   unsubscribeOtherTabClientSettings?.();
   unsubscribeOtherTabClientSettings = null;

@@ -75,6 +75,7 @@ import {
   SCHEDULED_TASK_SEND_MODE_COPY,
   SCHEDULED_TASK_SEND_MODES,
 } from "@supaterm/client-runtime/scheduled-task-send-mode";
+import type { RebasedDraft } from "@supaterm/client-runtime/scheduled-task-draft-rebase";
 import { scheduledTaskDestinationRows } from "@supaterm/client-runtime/scheduled-task-destination";
 import type { EnvironmentThreadShell } from "@supaterm/client-runtime/state/shell";
 import { EMPTY_SERVER_PROVIDERS, serverEnvironment } from "../../state/server";
@@ -84,7 +85,7 @@ import { WorktreeBaseBranchPicker } from "../WorktreeBaseBranchPicker";
 import { EnvironmentMachineIcon } from "../EnvironmentMachineIcon";
 import { ProviderModelPicker } from "../chat/ProviderModelPicker";
 import { TraitsPicker } from "../chat/TraitsPicker";
-import { createModelSelection } from "@supaterm/shared/model";
+import { createModelSelection, pickModelSelection } from "@supaterm/shared/model";
 import { cn } from "../../lib/utils";
 import { markdownProseDirection, textDirection } from "../../textDirection";
 import { Button } from "../ui/button";
@@ -649,7 +650,9 @@ export function AutomationEditorDialog({
   const upsertTask = useAtomCommand(serverEnvironment.upsertScheduledTask, {
     label: "scheduled task upsert",
   });
-  const [session, setSession] = useState(() => {
+  const [session, setSession] = useState<
+    RebasedDraft<DraftState> & { readonly task: ScheduledTask | null }
+  >(() => {
     const opened: DraftState = task
       ? taskToDraft(task)
       : {
@@ -671,13 +674,14 @@ export function AutomationEditorDialog({
   if (updatedTask && updatedTask !== session.task) {
     setSession({ ...rebaseTaskDraft(session, updatedTask), task: updatedTask });
   }
-  // Pinned first. The chosen project stays listed after it is archived.
-  const projects = scopedProjects
+  // Pinned first. The chosen project stays listed after it is archived or leaves the scope.
+  const projects = allProjects
     .filter(
       (project) =>
-        project.archivedAt == null ||
-        project.id === draft.projectId ||
-        project.id === session.task?.projectId,
+        project.environmentId === environmentId &&
+        ((project.archivedAt == null && matchesAutomationScope(scope, environmentId, project.id)) ||
+          project.id === draft.projectId ||
+          project.id === session.task?.projectId),
     )
     .toSorted((left, right) => Number(right.pinnedAt != null) - Number(left.pinnedAt != null));
   const [advancedOpen, setAdvancedOpen] = useState(
@@ -710,12 +714,9 @@ export function AutomationEditorDialog({
     query: "",
   });
   const worktreeBaseRef = scheduledTaskWorktreeBaseRef(draft.baseRef, automaticBaseRefs.refs);
-  // Until the project's refs load, the automatic base would save as `main`. A failed lookup falls back to it.
+  // Until the project's refs load, the automatic base would save as `main`. A failed lookup is retried.
   const automaticBaseRefLoading =
-    automaticBaseRef &&
-    selectedProject !== undefined &&
-    automaticBaseRefs.data === null &&
-    automaticBaseRefs.error === null;
+    automaticBaseRef && selectedProject !== undefined && automaticBaseRefs.data === null;
   const instanceEntries = providerInstanceEntriesFor(
     providers,
     settings,
@@ -985,7 +986,12 @@ export function AutomationEditorDialog({
                         return;
                       setDraft((current) => ({
                         ...current,
-                        modelSelection: createModelSelection(instanceId, model),
+                        modelSelection: pickModelSelection(
+                          activeSelection,
+                          instanceId,
+                          model,
+                          instanceEntries,
+                        ),
                       }));
                     }}
                   />

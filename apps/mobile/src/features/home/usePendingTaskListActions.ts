@@ -1,21 +1,44 @@
+import { errorDisplayMessage } from "@supaterm/client-runtime/errors";
 import { voiceInputAtom } from "../voice-input/VoiceInputProvider";
 import * as Dialog from "../../components/ui/Dialog";
 import { useNavigation } from "@react-navigation/native";
 import * as Haptics from "expo-haptics";
 import { useCallback } from "react";
 
+import { scopedThreadKey } from "../../lib/scopedEntities";
+import {
+  launchingCreationIds,
+  pendingThreadCreationOutcomesAtom,
+} from "../../state/pending-thread-creation";
+import type { QueuedThreadMessage } from "../../state/thread-outbox-model";
 import { withThreadDismissal } from "./thread-dismissal";
 import { appAtomRegistry } from "../../state/atom-registry";
 import { removePendingThreadCreation } from "../../state/thread-outbox-removal";
+import { environmentThreadShells } from "../../state/threads";
 import { clearComposerDraftContent } from "../../state/use-composer-drafts";
 import type { PendingNewTask } from "../../state/use-pending-new-tasks";
 import {
-  dispatchingQueuedMessageIdsAtom,
   editingQueuedMessageIdsAtom,
   holdDeletingQueuedMessage,
   releaseDeletingQueuedMessage,
 } from "../../state/use-thread-outbox";
 import { msg, useMessages } from "gt-react-native";
+
+/**
+ * A thread the app knows, live or cached, means the task was sent, also when the reply was lost.
+ * Its row is then only a leftover.
+ */
+function pendingTaskDelivery(message: QueuedThreadMessage): "unsent" | "sending" | "sent" {
+  const { environmentId, threadId, messageId } = message;
+  if (launchingCreationIds.has(messageId)) return "sending";
+  const outcomes = appAtomRegistry.get(pendingThreadCreationOutcomesAtom);
+  if (outcomes[scopedThreadKey(environmentId, threadId)]?.kind === "delivered") return "sent";
+  return appAtomRegistry
+    .get(environmentThreadShells.threadShellsAtom)
+    .some((shell) => shell.environmentId === environmentId && shell.id === threadId)
+    ? "sent"
+    : "unsent";
+}
 
 export function usePendingTaskListActions(
   selectThreadRoute: (params: ReactNavigation.RootParamList["Thread"]) => void,
@@ -78,6 +101,10 @@ export function usePendingTaskListActions(
         return;
       }
       const messageId = pendingTask.message.messageId;
+      const alertSending = () =>
+        Dialog.alert(m(msg("Could not delete pending task")), m(msg("The task is being sent.")));
+      const delivery = pendingTaskDelivery(pendingTask.message);
+      if (delivery === "sending") return alertSending();
       if (!holdDeletingQueuedMessage(messageId)) {
         if (appAtomRegistry.get(editingQueuedMessageIdsAtom)[messageId] === "deleting") return;
         Dialog.alert(
@@ -86,6 +113,49 @@ export function usePendingTaskListActions(
         );
         return;
       }
+      const leaveDeletedTask = () => {
+        const route = navigation.getState()?.routes.at(-1);
+        if (
+          route?.name !== "Thread" ||
+          !route.params ||
+          !("environmentId" in route.params) ||
+          !("threadId" in route.params) ||
+          route.params.environmentId !== pendingTask.environmentId ||
+          route.params.threadId !== pendingTask.message.threadId
+        )
+          return;
+        if (navigation.canGoBack()) navigation.goBack();
+        else navigation.navigate("Home");
+      };
+      const deleteTask = () => {
+        const wasSent = pendingTaskDelivery(pendingTask.message) === "sent";
+        void withThreadDismissal(
+          pendingTask.key,
+          async () => {
+            const removed = await removePendingThreadCreation(
+              pendingTask.message,
+              () => pendingTaskDelivery(pendingTask.message) !== "sending",
+            );
+            // Read before the release; the thread can also show up behind the question.
+            const sent = wasSent || pendingTaskDelivery(pendingTask.message) === "sent";
+            releaseDeletingQueuedMessage(messageId, removed);
+            if (sent) Dialog.alert(pendingTask.title, m(msg("The task had already been sent.")));
+            else if (removed) leaveDeletedTask();
+            else alertSending();
+            return removed;
+          },
+          (removed) => removed,
+        ).catch((error) => {
+          releaseDeletingQueuedMessage(messageId, false);
+          Dialog.alert(
+            m(msg("Could not delete pending task")),
+            error instanceof Error
+              ? (errorDisplayMessage(error, m) ?? error.message)
+              : m(msg("The pending task could not be removed.")),
+          );
+        });
+      };
+      if (delivery === "sent") return deleteTask();
       Dialog.confirm({
         title: m(msg("Delete pending task?")),
         message: pendingTask.message.unconfirmed
@@ -102,39 +172,7 @@ export function usePendingTaskListActions(
         onCancel: () => releaseDeletingQueuedMessage(messageId, false),
         onConfirm: () => {
           void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-          void withThreadDismissal(
-            pendingTask.key,
-            async () => {
-              const removed = await removePendingThreadCreation(
-                pendingTask.message,
-                () => !appAtomRegistry.get(dispatchingQueuedMessageIdsAtom)[messageId],
-              );
-              releaseDeletingQueuedMessage(messageId, removed);
-              const route = navigation.getState()?.routes.at(-1);
-              if (
-                removed &&
-                route?.name === "Thread" &&
-                route.params &&
-                "environmentId" in route.params &&
-                "threadId" in route.params &&
-                route.params.environmentId === pendingTask.environmentId &&
-                route.params.threadId === pendingTask.message.threadId
-              ) {
-                if (navigation.canGoBack()) navigation.goBack();
-                else navigation.navigate("Home");
-              }
-              return removed;
-            },
-            (result) => result,
-          ).catch((error) => {
-            releaseDeletingQueuedMessage(messageId, false);
-            Dialog.alert(
-              m(msg("Could not delete pending task")),
-              error instanceof Error
-                ? error.message
-                : m(msg("The pending task could not be removed.")),
-            );
-          });
+          deleteTask();
         },
       });
     },

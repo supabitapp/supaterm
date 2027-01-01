@@ -1,6 +1,7 @@
 import { describe, expect, it } from "@effect/vitest";
 import * as HostProcess from "@supaterm/shared/HostProcess";
 import * as Effect from "effect/Effect";
+import * as FileSystem from "effect/FileSystem";
 import * as Sink from "effect/Sink";
 import * as Stream from "effect/Stream";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
@@ -53,6 +54,7 @@ const diagnose = (input: {
   ldd: string;
   version?: string;
   uid?: number;
+  profile?: boolean;
 }) => {
   const { spawner, commands } = hostReporting({
     ldd: input.ldd,
@@ -64,6 +66,14 @@ const diagnose = (input: {
     setupCommand: "sudo supaterm browser setup",
   }).pipe(
     Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, spawner),
+    Effect.provideService(
+      FileSystem.FileSystem,
+      FileSystem.makeNoop({
+        readFileString: () => Effect.succeed("1\n"),
+        exists: (path) =>
+          Effect.succeed(path === PreviewBrowserHost.APPARMOR_PROFILE_PATH && !!input.profile),
+      }),
+    ),
     Effect.provideService(HostProcess.Platform, input.platform),
     Effect.provideService(HostProcess.UserId, input.uid ?? 1000),
     Effect.map((error) => ({ error, commands })),
@@ -71,7 +81,7 @@ const diagnose = (input: {
 };
 
 describe("diagnoseLaunchFailure", () => {
-  it.effect("keeps host setup guidance for a nonroot sandbox failure", () =>
+  it.effect("offers setup when AppArmor restricts user namespaces and the profile is missing", () =>
     Effect.gen(function* () {
       const { error } = yield* diagnose({
         platform: "linux",
@@ -80,6 +90,23 @@ describe("diagnoseLaunchFailure", () => {
       });
       expect(error).toBeInstanceOf(PreviewBrowserHost.PreviewBrowserSandboxError);
       expect(error?.message).toContain("Run `sudo supaterm browser setup` on the host");
+    }),
+  );
+
+  it.effect("distinguishes host policy from a missing profile and running as root", () =>
+    Effect.gen(function* () {
+      const failure = {
+        platform: "linux",
+        output: PreviewBrowserHost.NO_SANDBOX_SIGNATURE,
+        profile: true,
+        ldd: "",
+      } as const;
+      const { error } = yield* diagnose(failure);
+      expect(error).toBeInstanceOf(PreviewBrowserHost.PreviewBrowserSandboxError);
+      expect(error?.message).toContain("container's host");
+      expect(error?.message).not.toContain("browser setup");
+      const root = yield* diagnose({ ...failure, uid: 0 });
+      expect(root.error).toBeInstanceOf(PreviewBrowserHost.PreviewBrowserRootError);
     }),
   );
 

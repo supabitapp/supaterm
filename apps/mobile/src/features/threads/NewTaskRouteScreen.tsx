@@ -36,6 +36,7 @@ import { useProjects, useServerConfigs } from "../../state/entities";
 import { readNewThreadProject } from "../../state/new-thread-project";
 import { projectEnvironment } from "../../state/projects";
 import { useAtomCommand } from "../../state/use-atom-command";
+import { uuidv4 } from "../../lib/uuid";
 import { retargetSavedNewTaskDraft } from "../../state/use-composer-drafts";
 import { useRemoteConnectionStatus } from "../../state/use-remote-environment-registry";
 import { useWorkspaceState } from "../../state/workspace";
@@ -275,8 +276,9 @@ export function NewTaskRouteScreen({
       if (signal?.aborted) return;
     }
     const requestId = route.params?.requestId;
-    if (sheet || (requestId === undefined && routeDraftId === undefined && hasDraftBelow())) {
-      setProject(project);
+    const onDraft =
+      sheet || (requestId === undefined && routeDraftId === undefined && hasDraftBelow());
+    if (onDraft && setProject(project)) {
       dismiss();
       return;
     }
@@ -302,7 +304,8 @@ export function NewTaskRouteScreen({
       name: "Thread",
       params: {
         draft: {
-          requestId,
+          // The open draft stays on the machine that saved its secret; the project gets its own.
+          requestId: onDraft ? uuidv4() : requestId,
           environmentId: String(project.environmentId),
           projectId: String(project.id),
           draftId,

@@ -4,11 +4,9 @@ The activity log shows what an agent does during a turn, such as shell commands,
 
 ## Inspect tool calls
 
-- Expand a summary group on web and desktop to inspect commands, tool inputs, status, and exit codes. Groups with many kinds of activity name up to two categories and count the rest.
+- Expand a summary group on web and desktop to inspect commands, tool inputs, status, and exit codes.
 - Expand an individual tool call to view its output. Running commands stream live, showing the most recent output for long logs.
 - Select **Open diff** on a file change to review the edit.
-
-Summaries of Supaterm's orchestration tools count what actually happened, such as **Sent 5 messages to 2 threads**. Failed calls don't count, and waiting on or interrupting a thread doesn't mean it finished or stopped.
 
 ## Hide tool calls
 
@@ -21,7 +19,7 @@ Configure **Settings → Chat → Tool calls in chat** (web and desktop) or **Se
 | **Hide all**           | Hides every tool call and shows **Thinking** while the agent works.                                                                                       |
 | **Zen**                | Also hides intermediate agent messages, showing only your prompt and the agent's final reply once the turn ends (plus any reply finished before a steer). |
 
-Approvals, questions, errors, and notices are always shown. On web and desktop, opening Find temporarily reveals hidden intermediate messages, and opening a pinned message or citation shows the message it points to.
+Approvals, questions, errors, and notices are always shown.
 
 ## Screen reader announcements
 

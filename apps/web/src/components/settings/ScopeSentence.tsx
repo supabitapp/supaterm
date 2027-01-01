@@ -311,7 +311,7 @@ function ScopeMenu({
               if (!option?.pin) return;
               event.preventDefault();
               event.stopPropagation();
-              option.pin.onToggle();
+              if (!event.repeat) option.pin.onToggle();
             }}
           />
           <ComboboxEmpty>

@@ -1,4 +1,4 @@
-import { StyleSheet, View } from "react-native";
+import { Platform, StyleSheet, View } from "react-native";
 import { GestureDetector, usePanGesture } from "react-native-gesture-handler";
 import Animated, {
   Easing,
@@ -12,6 +12,7 @@ import Animated, {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { MOBILE_MOTION } from "../../lib/designTokens";
 import { useReduceMotion } from "../../lib/useReducedMotionPreference";
+import { useNativeColumnLayoutMetrics } from "../../native/native-layout-metrics";
 import { useWorkspaceTabControls } from "../layout/workspace/WorkspaceTabsContext";
 import { FabTopContext } from "./FabScrollContext";
 
@@ -23,8 +24,14 @@ export function useNoticeBottom() {
   const insets = useSafeAreaInsets();
   const workspace = useWorkspaceTabControls();
   const fabTop = use(FabTopContext);
+  const columnMetrics = useNativeColumnLayoutMetrics();
   if (fabTop !== undefined) return fabTop + 12;
-  return workspace?.bottomClearance ?? Math.max(insets.bottom, 12) + 12;
+  const clearance = workspace?.bottomClearance ?? Math.max(insets.bottom, 12) + 12;
+  // Only the column's safe area includes UIKit's bottom tab bar. Beside a vertical rail it holds
+  // the search toolbar instead, which the workspace clearance already accounts for.
+  return Platform.OS === "ios" && (columnMetrics?.verticalBarEdge ?? "none") === "none"
+    ? Math.max(clearance, (columnMetrics?.safeArea.bottom ?? 0) + 8)
+    : clearance;
 }
 
 export function SwipeableNotice(props: {

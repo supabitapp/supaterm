@@ -7,6 +7,7 @@ import { msg, type Msg } from "gt-react";
 
 import { classicNotificationTheme } from "./classicNotificationTheme";
 import type { ThreadNotificationKind } from "./components/ThreadNotificationCoordinator.logic";
+import { isElectron } from "./env";
 
 type NotificationMode = ClientSettings["notificationMode"];
 export const NOTIFICATION_MODE_LABELS = {
@@ -92,7 +93,9 @@ const playing: Partial<Record<ThreadNotificationKind, Handle>> = {};
 let primed = false;
 
 export function unlockNotificationAudio() {
-  if (primed) return;
+  // Chromium's audio process starts with the first AudioContext and stays until the app quits, so
+  // desktop, which needs no gesture, waits for the first alert.
+  if (primed || isElectron) return;
   void unlock().then((ready) => {
     if (ready) primed = true;
   });
@@ -125,13 +128,18 @@ export async function playNotificationSound(
   readSettings: () => ClientSettings,
   source: "thread" | "guide" = "thread",
 ) {
-  if (!primed || !(await unlock())) return;
+  if (!primed && !isElectron) return;
   const sound = readSettings().notificationSound;
+  const shouldPlay = () => {
+    const settings = readSettings();
+    const mode =
+      source === "thread" ? threadNotificationMode(kind, settings) : settings.notificationMode;
+    return (
+      hasNotificationSound(mode) && sound === settings.notificationSound && !playing[kind]?.playing
+    );
+  };
+  if (!shouldPlay()) return;
   const options = await notificationOptions(sound);
-  const settings = readSettings();
-  const mode =
-    source === "thread" ? threadNotificationMode(kind, settings) : settings.notificationMode;
-  if (!hasNotificationSound(mode) || sound !== settings.notificationSound || playing[kind]?.playing)
-    return;
+  if (!shouldPlay() || !(await unlock()) || !shouldPlay()) return;
   playing[kind] = play(kind === "completion" ? "success" : "notify", options);
 }

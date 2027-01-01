@@ -350,8 +350,8 @@ export function readHtmlRenderContentHeight(data: unknown) {
 const GROWTH_PAUSE_MS = 300;
 
 /**
- * Holds the frame of a page that chases its height: for good once it keeps changing direction, or
- * until it shrinks or changes width once it keeps growing. A chasing page is quiet while the frame
+ * Holds the frame of a page that chases its height until its width changes: once it keeps changing
+ * direction, or until it shrinks once it keeps growing. A chasing page is quiet while the frame
  * pauses and grows right after; the second pause is longer, so steady growth cannot match both.
  * `apply` also hears whether the page is held.
  */
@@ -371,13 +371,22 @@ export function htmlRenderHeightFollower({ flipWindowMs = 1000 } = {}) {
     const paused = pause !== undefined;
     clearTimeout(pause);
     pause = undefined;
-    if (flipHeld) return apply(previous!, true);
     // Changes count as the frame shows them, so a page past the fit cap is never held.
     const height = clampHtmlRenderFitHeight(reported);
+    if (width !== previousWidth) {
+      previousWidth = width;
+      direction = 0;
+      flips = [];
+      flipHeld = false;
+      grows = [];
+      chases = 0;
+      resumedAt = -Infinity;
+      previous = height;
+      return apply(height, false);
+    }
+    if (flipHeld) return apply(previous!, true);
     const shown = previous ?? height;
     const next = Math.sign(height - shown);
-    const resized = width !== previousWidth;
-    previousWidth = width;
     if (next !== 0 && next === -direction) {
       flips = [...flips.filter((at) => now - at < flipWindowMs), now];
       flipHeld = flips.length >= 4;
@@ -388,7 +397,7 @@ export function htmlRenderHeightFollower({ flipWindowMs = 1000 } = {}) {
       previous = tallest;
       return apply(previous, true);
     }
-    if (resized || next < 0 || paused) {
+    if (next < 0 || paused) {
       grows = [];
       chases = 0;
     } else if (next > 0) {

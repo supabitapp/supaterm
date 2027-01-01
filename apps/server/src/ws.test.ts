@@ -112,6 +112,7 @@ import * as HttpRouter from "effect/http/HttpRouter";
 import * as HttpServer from "effect/http/HttpServer";
 import * as Context from "effect/Context";
 import * as FetchHttpClient from "effect/http/FetchHttpClient";
+import { RPC_WEBSOCKET_OPTIONS } from "./rpcFrameSocket.ts";
 import * as Ws from "./ws.ts";
 import type * as Rpc from "effect/rpc/Rpc";
 import * as RpcGroup from "effect/rpc/RpcGroup";
@@ -1466,7 +1467,7 @@ const serveWebSocketRoute = (subject: string) =>
           NodeHttpServer.layer(NodeHttp.createServer, {
             host: "127.0.0.1",
             port: 0,
-            websocket: { perMessageDeflate: true },
+            websocket: RPC_WEBSOCKET_OPTIONS,
           }),
         ),
         Layer.provide(services),
@@ -1503,6 +1504,29 @@ it.live.each([
           }),
       );
       assert.equal(socket.extensions, extensions);
+
+      const frames = yield* Effect.callback<number>((resume) => {
+        let count = 0;
+        let answers = 0;
+        socket.on("message", (data) => {
+          count += 1;
+          answers += RpcSerialization.json.makeUnsafe().decode(String(data)).length;
+          if (answers === 40) resume(Effect.succeed(count));
+        });
+        socket.send(
+          JSON.stringify(
+            Array.from({ length: 40 }, (_, index) => ({
+              _tag: "Request",
+              id: String(index),
+              tag: WS_METHODS.serverProbe,
+              payload: {},
+              headers: {},
+            })),
+          ),
+        );
+      });
+      if (extensions === "") assert.equal(frames, 40);
+      else assert.isBelow(frames, 10);
     }).pipe(Effect.scoped),
 );
 

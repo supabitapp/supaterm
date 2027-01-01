@@ -126,6 +126,7 @@ it.effect("tells each thread transition once, with its lineage", () =>
         payload: { ...run, status, startedAt, completedAt },
       }) satisfies OrchestrationV2DomainEvent;
     const retried = DateTime.add(now, { seconds: 5 });
+    const later = DateTime.add(now, { seconds: 1 });
     const request = (id: string, status: "pending" | "resolved") =>
       ({
         ...base(id, parentThreadId),
@@ -178,7 +179,8 @@ it.effect("tells each thread transition once, with its lineage", () =>
 
     for (const event of [
       ended("event:parent-setup-cancelled", parentRun, "cancelled", null),
-      ended("event:parent-setup-failed", parentRun, "failed", null),
+      ended("event:parent-setup-interrupted", parentRun, "interrupted", null),
+      ended("event:parent-setup-failed", parentRun, "failed", null, later),
       ended("event:parent-done", parentRun, "completed", now, retried),
       ended("event:parent-done-again", parentRun, "completed", now, retried),
       ended("event:child-failed", childRun, "failed"),
@@ -201,6 +203,7 @@ it.effect("tells each thread transition once, with its lineage", () =>
       ]),
       [
         [`thread.run_settled:${parentRun.id}:${at(now)}`, parentThreadId, null, false],
+        [`thread.run_settled:${parentRun.id}:${at(later)}`, parentThreadId, null, false],
         [`thread.run_settled:${parentRun.id}:${at(retried)}`, parentThreadId, null, false],
         [`thread.run_settled:${childRun.id}:${at(now)}`, childThreadId, parentThreadId, true],
         ["thread.needs_input:request:milestone", parentThreadId, null, false],
@@ -208,7 +211,8 @@ it.effect("tells each thread transition once, with its lineage", () =>
         ["pr.watch_wake:message:pr-wake", parentThreadId, null, false],
       ],
     );
-    const [setup, , child, asked, answered, woke] = events;
+    const [interrupted, setup, , child, asked, answered, woke] = events;
+    assert.deepInclude(interrupted, { outcome: "interrupted" });
     assert.deepInclude(setup, { outcome: "failed" });
     assert.deepInclude(child, { outcome: "failed", projectId: parent.projectId });
     assert.deepInclude(asked, { kind: "approval" });

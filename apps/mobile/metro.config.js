@@ -1,6 +1,8 @@
+const { execFile } = require("node:child_process");
 const fs = require("node:fs");
 const path = require("node:path");
 const { pathToFileURL } = require("node:url");
+const { promisify } = require("node:util");
 const config = require("./metro.base.js");
 
 const workspaceRoot = path.resolve(__dirname, "../..");
@@ -43,6 +45,24 @@ async function generateMobileThirdPartyLicenses() {
       '{"main":"index.js"}\n',
     ),
   ]);
+}
+
+// The commit this JavaScript comes from. Not in app.config.ts: the native fingerprint hashes that,
+// so every commit would need its own store build.
+async function generateBuildInfo() {
+  const directory = config.resolver.extraNodeModules["@supaterm/mobile-build-info"];
+  // EAS builds run in a copy of the project without its Git data.
+  const commit =
+    process.env.EAS_BUILD_GIT_COMMIT_HASH ||
+    (await promisify(execFile)("git", ["rev-parse", "HEAD"], { cwd: __dirname }).then(
+      ({ stdout }) => stdout.trim(),
+      () => "",
+    ));
+  await fs.promises.mkdir(directory, { recursive: true });
+  await writeFileIfChanged(
+    path.join(directory, "index.js"),
+    `module.exports = ${JSON.stringify({ commit: commit.slice(0, 9) })};\n`,
+  );
 }
 
 async function prepareStreamScripts() {
@@ -109,6 +129,7 @@ async function prepareMermaidWorklet() {
 
 module.exports = Promise.all([
   generateMobileThirdPartyLicenses(),
+  generateBuildInfo(),
   prepareStreamScripts(),
   prepareMermaidWorklet(),
 ]).then(() => config);

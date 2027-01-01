@@ -8,27 +8,27 @@ On web and desktop, open **Thread list options → Show environment** and unchec
 
 To show one project, use **Thread list options → Show project**. The active filter appears above the list; select its **×** to show every thread again.
 
-The app remembers your choices on this device. New environments appear by default. If you hide the last environment that contains your selected project, the filter switches to **All projects**. If you uncheck every environment, the app remembers the project and restores it when you select an environment that contains it.
+The app remembers your choices on this device, and new environments appear by default. Hiding every environment that contains your selected project switches the filter to **All projects**.
 
 ## Start a thread
 
-- **Web and desktop**: **New thread** starts in the current project, or in the one project the sidebar is filtered to. With no current project, it opens **New thread in...** so you can pick one.
+- **Web and desktop**: **New thread** starts in the current project, or in the one project the sidebar is filtered to. Otherwise you pick one.
 - **Mobile**: **New thread** uses the filtered or last-opened project. Turn off **Settings → General → Use last project** to pick every time.
-- **Defaults**: New threads inherit your last mode. See [how Supaterm chooses the model](composer.md#custom-models-and-defaults). Branch and workspace mode come from your configured defaults. Changing a draft's project resets its branch, workspace mode, and machine to that project's defaults; the prompt and a model you picked stay.
+- **Defaults**: New threads inherit your last mode. See [how Supaterm chooses the model](composer.md#custom-models-and-defaults). Changing a draft's project resets its branch, workspace mode, and machine to that project's defaults. The prompt and a model you picked stay.
 
 ### Start without a project
 
-Threads don't require a project. Pick **No project** (or press `mod+alt+n` on web/desktop) to start a scratch thread in `~/.supaterm/scratch/<date>-<slug>-<id>`.
+Pick **No project** (`mod+alt+n` on web and desktop) to start a scratch thread in `~/.supaterm/scratch/<date>-<slug>-<id>`. Git controls are hidden, and deleting the thread leaves its folder on disk. Scratch threads are unavailable if your Supaterm data directory is inside a Git repo.
 
-- Deleting a scratch thread leaves its folder on disk.
-- Git branch, worktree, and diff controls are hidden (and scratch threads are unavailable if your Supaterm data directory itself is inside a Git repo).
-- Choose **Turn into project** from the thread menu to make the folder a project in place. To start a repository, choose **Initialize Git** in [Git actions](./source-control.md#show-git-actions).
+Choose **Turn into project** from the thread menu to keep the folder in place as a project. For version control, choose **Initialize Git** in [Git actions](./source-control.md#show-git-actions).
 
 ### Start in the background and multi-model runs
 
-- **Background start** (web/desktop): Press `Cmd+Enter` (macOS) or `Ctrl+Enter` (Windows/Linux) in a new thread to submit it and immediately open another draft with the same workspace mode and base branch.
-- **Send and go to next** (web/desktop): Press the same shortcut in an existing idle thread to send and open the next thread in the list that is not Done. After the last thread, it opens a new thread. If your send shortcut already requires `Cmd/Ctrl+Enter`, add `Shift`.
-- **Same prompt, multiple models** (web/desktop, Git projects): `Shift`-click models in a new thread's model picker to select several. Sending starts a separate thread and worktree for each model. With [thread groups](#thread-groups-beta) on, those threads join one new group named after the prompt, or the draft's group when you started it from one.
+On web and desktop:
+
+- **Background start**: `Cmd+Enter` (macOS) or `Ctrl+Enter` (Windows/Linux) in a new thread submits it and opens another draft with the same workspace mode and base branch.
+- **Send and go to next**: The same shortcut in an idle thread sends and opens the next thread that is not Done, then a new thread after the last one. If your send shortcut already requires `Cmd/Ctrl+Enter`, add `Shift`.
+- **Same prompt, multiple models** (Git projects): `Shift`-click models in a new thread's model picker. Each model gets its own thread and worktree. With [thread groups](#thread-groups-beta) on, those threads join one group.
 
 ### Send feedback
 
@@ -38,16 +38,16 @@ If the app cannot open, run `supaterm triage` on the affected machine. It starts
 
 ## Move a thread on the same machine
 
-Choose **Move to project…** from an idle thread's menu or the command palette. The thread keeps its conversation and link. The next message runs in the destination project folder. Files stay in the folder where you left them.
+Choose **Move to project…** from an idle thread's menu or the command palette. The conversation, its side chats and [subagents](./subagents.md), and its link follow you. Files stay in the folder where you left them, and the next message runs in the destination project folder. A side chat or subagent that is still working, or a subagent with its own worktree, blocks the move. To transfer files too, [move the thread to another machine](./remote-access.md#continue-a-thread-on-another-machine).
 
-If a turn fails because its workspace folder is missing, Supaterm pauses sending and shows recovery options at the end of the conversation. If you restore the folder yourself, use **Check again** to re-enable sending.
+If a turn fails because its workspace folder is missing, restore the folder and choose **Check again**, or use one of these:
 
-- **Change project folder** opens the folder picker on the thread's machine. Threads that use the project folder pick up the new path. For a thread in a missing worktree, **Choose folder** changes that thread's workspace.
-- **Continue without project** moves only this thread to an empty folder managed by Supaterm. Use **Move to project…** when you want to attach it to a project again.
+- **Change project folder** applies to every thread that uses the project folder. For a missing worktree, **Choose folder** changes only that thread's workspace.
+- **Continue without project** moves only this thread to an empty folder managed by Supaterm. Use **Move to project…** to attach it to a project again.
 
 ## Sidebar layout and organization
 
-- **Drop files onto a thread** (web/desktop): Drag files from your computer onto any thread row to open it and attach them to its composer.
+- **Drop files onto a thread** (web/desktop): Drag files onto a thread row to attach them to its composer.
 - **Pin and reorder**: Pin a thread from its menu, or drag threads between **Pinned**, **Needs you**, and **Done**. Drag a thread from **Snoozed** to **Needs you** to wake it. On mobile, choose **Arrange threads** from a thread's menu. The pinned order syncs across devices. Pinned threads are never marked Done automatically.
 - **Undo** (web/desktop): Unpinning, marking Done, snoozing, archiving, or discarding a draft shows a 5-second **Undo** notice (`mod+z`; see [Keybindings](./keybindings.md)).
 - **Titles**: Choose **Regenerate title** from a thread's menu, or set **Thread title instructions** in **Settings → Threads → Text generation** (global or per project).
@@ -57,19 +57,19 @@ If a turn fails because its workspace folder is missing, Supaterm pauses sending
 
 The thread list sorts threads by what they want from you:
 
-- **Pinned**: Threads you keep at the top.
-- **Needs you**: Threads that stopped and wait for you to answer, read, or continue, and your unsent drafts. A green check marks a result you have not read.
-- **Working**: Threads that are running or waiting on subagents, watched PRs, or monitors. A thread stays here while any of its side chats is working. Threads in a [group](#thread-groups-beta) stay with their group instead. A dashed circle means the agent is running, and a clock means it is waiting. The time beside it counts from your message, or from when the wait began. Threads return to **Needs you** when they finish, fail, or need input. A dev server the agent left running does not keep a thread here.
-- **Snoozed**: Threads you put off, with the time left until they wake. It shows only while something is snoozed.
+- **Pinned**: Threads you keep at the top, even while they run.
+- **Needs you**: Threads waiting for you to answer, read, or continue, and your unsent drafts. A green check marks a result you have not read.
+- **Working**: Threads that are running (dashed circle) or waiting on subagents, side chats, watched PRs, or monitors (clock). The time counts from your message, or from when the wait began. Threads in a [group](#thread-groups-beta) stay with their group instead. A dev server the agent left running does not keep a thread here.
+- **Snoozed**: Threads you put off, with the time left until they wake.
 - **Done**: Threads you finished.
 
-Select a section's name to fold or open it. **Working**, **Snoozed**, and **Done** start folded. The open thread stays visible in a folded section. Pinned threads stay in **Pinned** while they run.
+Select a section's name to fold or open it. **Working**, **Snoozed**, and **Done** start folded. The open thread stays visible in a folded section.
 
 ### Group the thread list
 
 On web and desktop, **Settings → Appearance → Sidebar** brings together navigation visibility, thread and project grouping, project order, and row layout.
 
-Use **Thread list options → Group by** to choose how **Needs you** is split into collapsible groups. Pinned, Working, Snoozed, and Done stay shared, and [thread groups](#thread-groups-beta) stay whole above the split. Each group lists its most recent activity first, and a folded group shows what its threads want from you.
+Use **Thread list options → Group by** to split **Needs you** into collapsible groups. The other sections stay shared, and [thread groups](#thread-groups-beta) stay whole above the split.
 
 - **Project**: One group per project.
 - **Date**: **Today**, **Yesterday**, and **Older**, by when each thread was last active.
@@ -80,22 +80,21 @@ With **Project** on web and desktop, drag a project's header to reorder projects
 
 ### Thread groups (beta)
 
-Thread groups are off by default. Turn on **Settings → Labs → Thread groups** for each machine, or **Settings → General → Beta: Thread groups** on mobile. Web, desktop, and mobile all follow that machine's setting. A group keeps threads with a shared goal together in the sidebar, even across projects and machines.
+A group keeps threads with a shared goal together in the sidebar, even across projects and machines. Turn on **Settings → Labs → Thread groups** for each machine, or **Settings → General → Beta: Thread groups** on mobile. Every client follows that machine's setting.
 
-- **Add threads** (web/desktop): Choose **Add to group…** in the thread menu or its **Organize** submenu. Type to find a group, or choose **Create** to make one with that name. Select several threads first to add them together. **Move to group** and **Remove from group** change a grouped thread.
-- **Add threads on mobile** by long pressing a thread and opening **More** on iOS or **More → Organize** on Android. Pick a group or create one. Use the same menu to move the thread or remove it from the group.
-- **Add to group** and **Move to group** hide groups whose threads are all Done. Reopen a thread to list its group again. Typing a hidden group's name creates a separate group.
-- **Collapse a group** by tapping or clicking its heading. Snoozed and done groups start collapsed. Outside **Snoozed** and **Done**, a collapsed group shows its most urgent thread status beside its name or count. Working and waiting threads take priority over unread results. The group's name stands out when the status shown needs you. The open thread stays visible. Each device remembers which groups you opened or closed.
-- **Start a thread in a group**: Choose **New thread in group** in the group's **⋯** menu. It opens a draft that joins the group when you send it. When the group spans projects or machines, pick where the thread starts.
-- **Drag** (web/desktop): In **Pinned** and **Needs you**, drop a thread between a group's threads or on its collapsed heading to add it, or drag it out to remove it. Drag the heading to move the whole group. Groups appear above ungrouped threads in **Needs you**, and above the projects, dates, or environments when the list is split.
-- **While a group works**: A group stays in place, even when all its threads are running. The number beside **Needs you** leaves running threads out, so it can show 0. This is the same for every **Group by** option.
-- **Act on the group**: Right-click the heading or open its **⋯** menu (web/desktop), or long press the heading or tap its **⋯** (mobile). You can pin, mark Done, reopen, snooze, wake, or ungroup, or choose **Edit group** to change its name and icon. Pin, Done, reopen, snooze, and wake apply to the threads under that heading. A group with threads in several sections has a heading in each. **Unpin group** in **Pinned** unpins every pinned thread in the group, also those hidden by filters or snoozed. Edit and ungroup reach all of the group's loaded, unarchived threads. A group snoozes only when every thread under the heading can.
-- **Threads an agent starts**: A thread started by another thread joins its group; if the first thread has no group, both join a new group named after it. A fork joins the group of the thread you forked. Subagents, side chats, and delegated tasks do not join groups. A thread you take out of a group stays out.
-- **Ask an agent**: Agents can read each thread's group and add or remove threads, on this machine and on linked machines. Agents can also choose an icon for a group.
-- Grouped rows follow your thread row settings.
-- If all open threads in a group on this machine are snoozed, a thread you add inherits the latest wake time. Threads waiting for your input stay awake.
+- **Add threads** (web/desktop): Choose **Add to group…** in the thread menu or its **Organize** submenu. Pick a group or type a name and choose **Create**. Select several threads first to add them together. **Move to group** and **Remove from group** change a grouped thread.
+- **Add threads on mobile**: Long-press a thread and open **More** on iOS or **More → Organize** on Android.
+- **Find a finished group**: The group picker hides groups whose threads are all Done. Reopen a thread to list its group again. Typing a hidden group's name creates a separate group.
+- **Collapse a group** by selecting its heading. Outside **Snoozed** and **Done**, a collapsed group shows its most urgent thread status. Each device remembers which groups you opened or closed.
+- **Start a thread in a group**: Choose **New thread in group** in the group's **⋯** menu. When the group spans projects or machines, pick where the thread starts.
+- **Drag** (web/desktop): In **Pinned** and **Needs you**, drop a thread between a group's threads or on its collapsed heading to add it, or drag it out to remove it. Drag the heading to move the whole group.
+- **Act on the group**: Open its **⋯** menu, right-click the heading, or long-press it on mobile. Pin, Done, reopen, snooze, and wake apply to the threads under that heading. A group with threads in several sections has a heading in each. **Unpin group**, **Edit group**, and ungroup reach the whole group, including threads hidden by filters. A group snoozes only when every thread under the heading can.
+- **While a group works**: A group stays in place even when all its threads are running. The number beside **Needs you** leaves running threads out.
+- **Threads an agent starts**: A thread started by another thread joins its group, or both join a new group. A fork joins the group of the thread you forked. Subagents, side chats, and delegated tasks do not join groups. A thread you take out stays out.
+- **Ask an agent**: Agents can read each thread's group, add or remove threads on this machine and linked machines, and choose an icon.
+- **Snoozed groups**: If all open threads in a group on this machine are snoozed, a thread you add inherits the latest wake time. Threads waiting for your input stay awake.
 
-While the setting is off for a machine, its threads list as normal and its agents cannot see or change groups; the groups return when you turn it back on. Use web or desktop to start a thread in a group, drag threads, or add multiple threads at once. Threads on a machine with an older server cannot join a group until you update it.
+While the setting is off for a machine, its threads list as normal and its agents cannot see or change groups. The groups return when you turn it back on. Threads on a machine with an older server cannot join a group until you update it.
 
 ## Done, snooze, and archive
 
@@ -111,23 +110,23 @@ On web and desktop, `Cmd/Ctrl+Shift+D` marks the open thread Done, or reopens it
 
 ### Automatic completion
 
-- **Rules**: By default, environments mark threads Done after 7 days of inactivity or when [their PR](#link-a-pull-request) merges or closes, even while your apps are closed. Work in progress, pending questions or approvals, monitors, PR watches, and background work the agent is waiting on prevent it. Configure the rules in **Settings → Threads** (per environment or **All environments**), including **Keep threads with an open PR**. You can ask an agent to merge a PR and keep the thread open. With the built-in merge tool, that PR stays linked and its merge cannot mark the thread Done, even if the agent wakes later. The inactivity rule still applies.
+- **Rules**: By default, a thread is marked Done after 7 days of inactivity or when [its PR](#link-a-pull-request) merges or closes, even while your apps are closed. Active work, pending questions or approvals, monitors, and PR watches prevent it. Change the rules in **Settings → Threads**, including **Keep threads with an open PR**. You can also ask an agent to merge a PR and keep the thread open.
 - **Per-thread override**: Right-click the thread in the sidebar or select its title above the chat, then choose **Automatic completion → Never** to exempt a single thread. **Follow settings** returns it to the rules.
 - **Drag to mark Done** (web/desktop): Press and drag up or down from a thread's **Done**, **Reopen**, or **Wake** button to act on a contiguous range (`Esc` cancels).
-- **Offline**: Marking Done or snoozing while the environment is offline queues the change (**Pending**, or **Waiting to sync** on mobile) and sends it on reconnect. If the thread changed there in the meantime, the environment's state wins.
+- **Offline**: Marking Done or snoozing while the environment is offline queues the change (**Pending**, or **Waiting to sync** on mobile) and sends it on reconnect. If the thread changed there in the meantime, that change wins.
 - **Worktree cleanup**: Turn on **Run in the thread's worktree when the thread is marked Done** for a project action (or set `"runOnDone": true` in [`supaterm.json`](./supaterm-json.md#project-actions-scripts)), such as `cargo clean`, to reclaim disk space from worktree threads.
 
 ### Snooze options
 
-Customize presets in **Settings → Threads → Snooze options** (durations like `3 hours` or times like `9:00 PM tomorrow`), or pick **Snooze → Custom…** for an exact date/time or duration. **Snooze → Indefinitely** keeps a thread snoozed until you wake it (it still wakes early on approvals, questions, errors, or new messages). Choose **Wake thread** to bring a thread back early.
+Customize presets in **Settings → Threads → Snooze options** (durations like `3 hours` or times like `9:00 PM tomorrow`), or pick **Snooze → Custom…** for an exact date/time or duration. **Snooze → Indefinitely** has no wake time. Approvals, questions, errors, and new messages still wake the thread early, or choose **Wake thread**.
 
 ## Link a pull request
 
 The server automatically links the open PR for each thread's branch, even while your apps are closed. On web/desktop, right-click any PR link in a thread and choose **Link to thread** or **Unlink from thread** to override it.
 
-Merging or closing a PR can mark the thread Done if you opened it there, checked it out there, or linked it yourself. This also applies to other PRs in the same stack. If the agent links an unrelated PR, you can track its status without its merge or closure marking the thread Done. While any linked PR is open, merging or closing another PR cannot mark the thread Done.
+Merging or closing a PR can mark the thread Done if you opened it there, checked it out there, or linked it yourself, and for other PRs in the same stack. A PR the agent links for context does not. While any linked PR is open, merging or closing another PR cannot mark the thread Done. See [PR watching](./source-control.md#linked-pull-requests-and-watching).
 
-An agent can also designate a PR for review when it launches a dedicated thread. That PR can mark the review thread Done even in a separate worktree. A fork keeps the PR link but loses the review designation. Asking for a review in an existing thread or having the agent link a PR for context doesn’t give it that designation.
+When an agent launches a dedicated thread to review a PR, that PR can mark the review thread Done even in a separate worktree. A fork keeps the PR link but not this rule.
 
 ## Find and reference work
 
@@ -147,6 +146,8 @@ On mobile, long-press the copy button under your message or tap the pin under an
 ## Usage limits, subagents, and thread details
 
 - **Usage limits**: When a provider hits a rate or usage limit (**Limited**), press **Resume** in an empty composer after reset (or send a message). If the provider reports a reset time, choose **Resume at reset** or **Snooze until reset**, or turn on the defaults in **Settings → Threads** (**Resume after usage limits** / **Snooze until limits reset**). If the provider refuses a scheduled resume without giving a new reset time, Supaterm retries after 2, 5, and 15 minutes. Choose **Cancel auto-resume** or stop the thread to cancel the next retry.
+- **Limits in delegated work**: A delegated task can wait up to five minutes for a known reset. For longer waits, the parent receives the limit and reset time. Marking the parent Done or archiving it prevents automatic retries of its local subagents, but a **Resume at reset** choice on the child still applies. Cancel a task you've replaced so it stays stopped.
+- **Limits in workflow steps**: Steps follow the [workflow's](./workflows.md) retry policy. You can still choose **Resume at reset** on a specific step.
 - **Subagents**: Expand the work duration to follow delegated work. On mobile, tap the agent count to open **Agents**. Stopping a parent thread also stops its delegated subagents. See [Subagents and delegation](./subagents.md).
 - **Running dev servers** (web/desktop): The thread details card lists local servers started by the thread's terminals or Claude agent with their ports. Click one to open it in the browser panel, or **Stop** to end it (not on Windows).
 - **Customize thread details**: Right-click the thread details card or open **Settings → Appearance → Thread details** to show, hide, or reorder rows. [Git actions](./source-control.md#show-git-actions) is hidden by default on web and desktop. Turn on **Agent tasks** to see the agent's current step.
@@ -166,20 +167,19 @@ On web and desktop, show up to four threads at once.
 
 ### Use tools alongside chats
 
-The right panel follows the chat you click. Each thread remembers its own tabs and how you arranged them. Use the top-right panel button to hide or show tools for the whole window. If there isn’t room beside your chats, the panel opens over them.
+The right panel follows the chat you click, and each thread remembers its own tabs. Use the top-right panel button to hide or show it.
 
-To see two tools at once, open both with **+**. Drag a tab to an edge of the panel, or right-click the tab and choose **Split right** or **Split down**. Drag the divider to resize the groups. Maximize one group to fill the workspace, then restore it to return to your chats. To combine groups, drag a tab back to the other tab bar.
+To see two tools at once, open both with **+**. Drag a tab to an edge of the panel, or right-click the tab and choose **Split right** or **Split down**. To combine them again, drag a tab back to the other tab bar.
 
 You can keep a terminal in the right panel alongside a separate [terminal drawer](./terminal.md) below a chat.
 
 ## Pop a thread out into its own window (beta)
 
-In the desktop app, enable **Settings → Labs → Thread pop-out windows**. Then choose **Pop out into window** from the thread's title menu, its right-click menu in the sidebar, or the command palette. You can also bind a key to `thread.popout`. The thread opens in its own window, so you can keep it on another screen while you work in the main window.
+In the desktop app, enable **Settings → Labs → Thread pop-out windows**. Then choose **Pop out into window** from the thread's title menu, its right-click menu in the sidebar, or the command palette. You can also bind a key to `thread.popout`.
 
 - A pop-out shows one thread with its thread details, terminal, and right panel. Files, diffs, pull requests, and commands you open or run there stay in that window. It has no thread list.
 - To bring a thread back, choose **Return to main window** from the pop-out's title menu, or **Bring back here** in the main window. Closing the pop-out also returns the thread, and leaves the main window where it is. A running turn and open terminals continue.
-- When you follow a link to another thread from a pop-out, its own window comes forward if it has one. Otherwise, the thread opens in the main window. A quote takes you to the quoted text in the window that shows it.
-- New threads, Settings, and the command palette open in the main window. The pop-out stays open.
+- Links to other threads, new threads, Settings, and the command palette open in the main window, unless that thread has a pop-out of its own.
 - A browser tab that the desktop app hosts stays in the main window. Its tab in the pop-out offers **Return to main window to view browser**.
 - Pop-outs close with the main window.
 
@@ -188,8 +188,7 @@ In the desktop app, enable **Settings → Labs → Thread pop-out windows**. The
 Ask a quick side question about a thread without adding to its history. A side chat starts with the thread's context, folder, model, and permissions while the thread keeps working.
 
 - **Start**: Send `/side <question>` or `/btw <question>`, or choose **Start side chat** in the command palette. On web and desktop it opens in its own pane beside the thread and follows the thread when you switch away and back.
-- On web and desktop, new side chats open to the right of the others. With the default setting, click the title next to **Context from** in any side chat to bring a closed parent back on the left.
-- If there's only room for one side chat pane, opening another takes its place. You can reopen the previous chat from the parent. If the pane holds an unsent draft, widen the window or close a pane first.
+- If there's only room for one side chat pane, opening another takes its place unless the pane holds an unsent draft. Click the title next to **Context from** to bring back a closed parent.
 - **Ask about a passage** (web/desktop): Select text in an assistant message or an HTML preview in the chat and choose **Ask in side chat**. A new side chat opens with the selection quoted in its composer; nothing is sent until you send it.
 - **Find later**: Listed above the thread's composer, and under **Side chats** in thread details on web and desktop. Side chats are hidden from the sidebar and search.
 - To **reference a side chat**, choose **Add to chat** in its pane on web or desktop. On mobile, long-press the side chat above the main thread's composer and choose **Add to message**. You can also `@`-mention its title. External OpenCode servers cannot read thread references.

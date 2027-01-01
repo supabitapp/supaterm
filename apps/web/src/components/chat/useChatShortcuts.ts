@@ -20,7 +20,11 @@ import {
 } from "../../lib/terminalCloseShortcut";
 import { getTerminalFocusOwner, type TerminalFocusOwner } from "../../lib/terminalFocus";
 import type { ComposerHandleRef } from "../../composerHandleContext";
-import { type CommandInvocation, registerCommands } from "../../shortcuts/dispatcher";
+import {
+  type CommandInvocation,
+  OPEN_LAYER_EXCEPT_THREAD_DETAILS,
+  registerCommands,
+} from "../../shortcuts/dispatcher";
 import type { BranchToolbarHandle } from "../BranchToolbar";
 import {
   ESCAPE_LAYER_SELECTOR,
@@ -193,6 +197,12 @@ export function useChatShortcuts(input: ChatShortcutsInput) {
         }
       }
     }
+    if (
+      command === "chat.find" &&
+      event &&
+      view.document.querySelector(OPEN_LAYER_EXCEPT_THREAD_DETAILS)
+    )
+      return false;
     const fromComposer = composerShortcutCommands(
       input.composerRef,
       input.branchToolbarRef,

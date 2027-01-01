@@ -1,5 +1,3 @@
-import { hasPendingKeys } from "~/components/chat/pendingKeys";
-import { countPreparingComposerImages } from "~/components/chat/preparingComposerImages";
 import { pastedSecretReferenceFiles } from "@supaterm/client-runtime/secret-request";
 import { scopeProjectRef } from "@supaterm/client-runtime/environment";
 import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
@@ -12,21 +10,19 @@ import { flushSync } from "react-dom";
 import { create } from "zustand";
 
 import {
-  composerDraftHasUserContent,
-  composerTargetKey,
   type DraftId,
   type DraftSessionState,
   type DraftThreadEnvMode,
   useComposerDraftStore,
 } from "~/composerDraftStore";
 import { appAtomRegistry } from "~/rpc/atomRegistry";
-import { hasActiveVoiceInput } from "~/speech/voiceInputSession";
 import { readProject, readThreadShells } from "~/state/entities";
 import { readEnvironment } from "~/state/environments";
 import { readUnloadedThreadCount } from "~/state/olderDoneShelf";
 import { environmentSummaries } from "~/state/presentation";
 import type { Project } from "~/types";
 import { resolveNewDraftStartFromOrigin } from "./chatThreadActions";
+import { draftHasUnsentWork } from "./draftHasUnsentWork";
 import { seedDraftModelSelection } from "./seedDraftModelSelection";
 import { peekSupatermProjectFile, readSupatermProjectFile } from "./supatermProjectFileDefaults";
 
@@ -342,16 +338,6 @@ export function moveDraftToProject(input: {
   });
   seedDraftModelSelection(draftId, projectRef);
   return true;
-}
-
-export function draftHasUnsentWork(draftId: DraftId): boolean {
-  const key = composerTargetKey(draftId);
-  return (
-    composerDraftHasUserContent(useComposerDraftStore.getState().getComposerDraft(draftId)) ||
-    countPreparingComposerImages(key) > 0 ||
-    hasPendingKeys(key) ||
-    hasActiveVoiceInput(key)
-  );
 }
 
 /**

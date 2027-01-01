@@ -103,7 +103,10 @@ import {
 import { foldSearchText } from "@supaterm/shared/path";
 import { backgroundWorkHoldsCompletion } from "@supaterm/shared/orchestrationV2PendingBackgroundWork";
 import * as NodeSqliteClient from "@supaterm/shared/nodeSqliteClient";
-import { runRanAfter } from "@supaterm/shared/orchestrationV2ThreadError";
+import {
+  latestRootProviderFailure,
+  runRanAfter,
+} from "@supaterm/shared/orchestrationV2ThreadError";
 import { replaceHiddenModel } from "@supaterm/shared/listedModels";
 import { resolveProjectSettings } from "@supaterm/shared/projectSettings";
 import { resolveModelFavoriteSlug } from "@supaterm/shared/serverSettings";
@@ -131,6 +134,7 @@ import * as SqlClient from "effect/sql/SqlClient";
 import * as Stream from "effect/Stream";
 
 import * as ServerConfig from "../config.ts";
+import { withVisibleDel } from "../orchestration-v2/ContextHandoffDelivery.ts";
 import * as ContextHandoffService from "../orchestration-v2/ContextHandoffService.ts";
 import * as ProviderAdapterRegistry from "../orchestration-v2/ProviderAdapterRegistry.ts";
 import {
@@ -210,6 +214,10 @@ const SECRET_REQUEST_TIMEOUT_MS = 60 * 60 * 1_000;
 const TASK_WAKE_EVENTS = [
   { thread: "parent", eventType: "subagent.updated" },
   { thread: "child", eventType: "run.updated" },
+  { thread: "child", eventType: "run.created" },
+  { thread: "child", eventType: "thread.metadata-updated" },
+  { thread: "child", eventType: "thread.marked-done" },
+  { thread: "child", eventType: "thread.archived" },
   { thread: "child", eventType: "subagent.updated" },
   { thread: "child", eventType: "provider-thread.updated" },
   { thread: "child", eventType: "runtime-request.updated" },
@@ -846,10 +854,12 @@ function delegatedTaskWork(
     "runs" | "messages" | "contextTransfers" | "subagents" | "providerThreads"
   >,
   task: OrchestrationV2Subagent,
+  limitedRunIds: ReadonlySet<RunId>,
 ) {
   const childRun = delegatedTaskRun(child, task);
   const progress = delegatedTaskProgress(child, {
     unsettled: task.result === null && task.cancelledRunId === undefined,
+    limitedRunIds,
   });
   const followupRuns =
     childRun?.delegatedTaskId === task.id ? delegatedTaskRuns(child, task.id) : undefined;
@@ -859,6 +869,7 @@ function delegatedTaskWork(
       : delegatedTaskResultRun(
           followupRuns,
           task.cancelledRunId === undefined ? child.messages : [],
+          limitedRunIds,
         );
   return { childRun, progress, followupRuns, taskResultRun };
 }
@@ -878,11 +889,12 @@ function followupWakesParent(
 function hasPendingChildRuns(
   childProjection: Pick<OrchestrationV2ThreadProjection, "runs">,
   delegatedRun: OrchestrationV2Run | undefined,
+  limitedRunIds: ReadonlySet<RunId>,
 ): boolean {
   return childProjection.runs.some(
     (run) =>
       !isOrchestrationV2RunSettled(run.status) &&
-      !(run.status === "queued" && run.queueHeld === true) &&
+      !(run.status === "queued" && (run.queueHeld === true || limitedRunIds.has(run.id))) &&
       (delegatedRun === undefined || run.ordinal > delegatedRun.ordinal),
   );
 }
@@ -1213,7 +1225,7 @@ function threadBackgroundWork(
       kind: task.kind,
       ...(task.description === undefined
         ? {}
-        : { description: backgroundTaskDescription(task.description) }),
+        : { description: backgroundTaskDescription(withVisibleDel(task.description)) }),
       ...(task.awaited === undefined ? {} : { awaited: task.awaited }),
       ...(task.needsUserAction === undefined ? {} : { needsUserAction: task.needsUserAction }),
       ...(task.kind === "subagent" && task.childThreadId !== undefined
@@ -1283,7 +1295,7 @@ function listItemFromShell(
   return {
     threadId: shell.id,
     projectId: shell.projectId,
-    title: shell.title,
+    title: withVisibleDel(shell.title),
     link:
       scope.client?.webOrigin === undefined
         ? bareThreadLinkHref({ environmentId: scope.environmentId, threadId: shell.id })
@@ -1460,11 +1472,12 @@ function threadDetail(
   const pendingQuestionRequestIds = liveQuestionRequestIds(projection);
   const backgroundWork = threadBackgroundWork(shell);
   const pendingBackgroundTasks = backgroundWork.pendingBackgroundTasks ?? [];
+  const title = withVisibleDel(projection.thread.title);
   return {
     threadId: projection.thread.id,
     projectId: projection.thread.projectId,
-    title: projection.thread.title,
-    link: threadLinkFor(scope, projection.thread.id, projection.thread.title),
+    title,
+    link: threadLinkFor(scope, projection.thread.id, title),
     createdBy: projection.thread.createdBy,
     creationSource: projection.thread.creationSource,
     status: threadStatus(shell),
@@ -1726,11 +1739,13 @@ function prepareTimelineItem(input: {
   const { item } = input.row;
   const itemText = turnItemText(item);
   const text =
-    itemText === null ? null : withoutWebhookUrlToken(itemText + input.pastedTextSources);
+    itemText === null
+      ? null
+      : withVisibleDel(withoutWebhookUrlToken(itemText + input.pastedTextSources));
   const offset = textPageStart(text, input.textOffset ?? 0);
   const description =
     offset === 0 && item.type === "command_execution" && item.description !== undefined
-      ? withoutWebhookUrlToken(item.description)
+      ? withVisibleDel(withoutWebhookUrlToken(item.description))
       : undefined;
   const command =
     item.type === "command_execution"
@@ -1740,7 +1755,8 @@ function prepareTimelineItem(input: {
           hasOutput: item.output !== undefined,
         }
       : undefined;
-  return { input, text, offset, description, command };
+  const title = item.title === null ? null : withVisibleDel(item.title);
+  return { input, title, text, offset, description, command };
 }
 
 function timelineItem(
@@ -1777,7 +1793,7 @@ function timelineItem(
     type: input.row.item.type,
     ...(operation === undefined ? {} : { fileOperation: operation }),
     status: input.row.item.status,
-    title: input.row.item.title,
+    title: source.title,
     ...(description === undefined
       ? {}
       : { commandDescription: description.slice(0, descriptionEnd) }),
@@ -1821,7 +1837,7 @@ function timelineItemWithin(
     const chars = longestFitting(2, input.maxChars - 1, (n) => itemBytes(withText(n)) <= maxBytes);
     return withText(Math.max(chars, 1));
   };
-  const item = longestText(input.row.item.title);
+  const item = longestText(source.title);
   const title = item.title;
   if (title === null || itemBytes(item) <= maxBytes) return item;
   // Half the budget for the title keeps `textOffset` pages of the text useful.
@@ -2203,7 +2219,7 @@ const make = Effect.gen(function* () {
   const scanWorkspace = (
     instanceId: ServerProvider["instanceId"],
     cwd: string,
-    options?: { readonly fresh?: boolean; readonly modelsOnly?: boolean },
+    options?: { readonly fresh?: boolean; readonly modelLookup?: "list" | "recheck" },
   ) =>
     projects
       .workspaceScanDirectory(cwd)
@@ -2258,7 +2274,7 @@ const make = Effect.gen(function* () {
           (error) =>
             cwd === undefined
               ? Effect.fail(error)
-              : scanWorkspace(instanceId, cwd, { modelsOnly: true }).pipe(
+              : scanWorkspace(instanceId, cwd, { modelLookup: "recheck" }).pipe(
                   Effect.flatMap((providers) =>
                     resolveTarget({ ...input, providers: withWorkspaceModels(providers, cwd) }),
                   ),
@@ -2581,7 +2597,7 @@ const make = Effect.gen(function* () {
     if (task.childThreadId === null) {
       return yield* readRemoteTask(scope, task, waitTimedOut, source);
     }
-    const childControls = yield* threadManagement
+    const records = yield* threadManagement
       .getThreadRecords(
         task.childThreadId,
         [
@@ -2603,9 +2619,14 @@ const make = Effect.gen(function* () {
         },
       )
       .pipe(Effect.mapError(threadManagementFailure));
+    const { limitedRunIds, subagents } = yield* threadManagement
+      .delegatedWaitState(task.childThreadId, records)
+      .pipe(Effect.mapError(threadManagementFailure));
+    const childControls = { ...records, subagents };
     const { childRun, progress, followupRuns, taskResultRun } = delegatedTaskWork(
       childControls,
       task,
+      limitedRunIds,
     );
     const taskWorkState =
       followupRuns === undefined
@@ -2735,7 +2756,7 @@ const make = Effect.gen(function* () {
       childNodeId: task.id,
       status,
       workState,
-      hasPendingChildRuns: hasPendingChildRuns(childControls, childRun),
+      hasPendingChildRuns: hasPendingChildRuns(childControls, childRun, limitedRunIds),
       providerInstanceId: modelSelection.instanceId,
       model: modelSelection.model,
       executedModel: runExecutedModel(childControls, executionRun),
@@ -2976,7 +2997,7 @@ const make = Effect.gen(function* () {
 
   const resolveScheduledTaskBaseRef = Effect.fn(
     "OrchestratorMcpService.resolveScheduledTaskBaseRef",
-  )(function* (cwd: string) {
+  )(function* (cwd: string, startFromOrigin: boolean) {
     const remoteName = yield* gitDriver
       .resolvePrimaryRemoteName(cwd)
       .pipe(Effect.orElseSucceed(() => null));
@@ -2991,6 +3012,8 @@ const make = Effect.gen(function* () {
         : [remoteDefault, ...conventional]) {
         // Launch resolves a bare name through a local branch's upstream, or else assumes `origin`.
         if (yield* refExists(cwd, `refs/remotes/${remoteName}/${branch}`)) {
+          // Without a fetch, the remote-tracking branch can be older than the local one.
+          if (!startFromOrigin && (yield* refExists(cwd, `refs/heads/${branch}`))) return branch;
           return `${remoteName}/${branch}`;
         }
       }
@@ -3007,10 +3030,15 @@ const make = Effect.gen(function* () {
   )(function* (boundToThread: boolean, projectId: ProjectId) {
     if (boundToThread) return { type: "root" as const };
     const { workspaceRoot } = yield* requireProject(projectId);
+    const settings = yield* serverSettings.getSettings.pipe(
+      Effect.mapError(() => failure("orchestration_error", "Unable to read server settings.")),
+    );
+    const startFromOrigin = resolveProjectSettings(settings, projectId).settings
+      .newWorktreesStartFromOrigin;
     return {
       type: "worktree" as const,
-      baseRef: yield* resolveScheduledTaskBaseRef(workspaceRoot),
-      startFromOrigin: true,
+      baseRef: yield* resolveScheduledTaskBaseRef(workspaceRoot, startFromOrigin),
+      startFromOrigin,
     };
   });
 
@@ -3563,7 +3591,11 @@ const make = Effect.gen(function* () {
         yield* Effect.forEach(
           fresh === undefined ? toScan : toScan.slice(1),
           (provider) =>
-            scanWorkspace(provider.instanceId, cwd, { modelsOnly: fresh === undefined }),
+            scanWorkspace(
+              provider.instanceId,
+              cwd,
+              fresh === undefined ? { modelLookup: "list" } : undefined,
+            ),
           { concurrency: "unbounded", discard: true },
         );
       }
@@ -4797,6 +4829,18 @@ const make = Effect.gen(function* () {
         })
         .pipe(Effect.mapError(threadManagementFailure));
       const status = result.run === null ? "idle" : runOutcome(result.run);
+      const failureCode =
+        scope.client?.linked === true && result.run?.status === "failed"
+          ? latestRootProviderFailure(
+              result.run,
+              (yield* threadManagement
+                .getThreadRecords(input.threadId, ["turnItems"], {
+                  turnItemTypes: ["error"],
+                  turnItemRunIds: [result.run.id],
+                })
+                .pipe(Effect.mapError(threadManagementFailure))).turnItems,
+            )?.code
+          : undefined;
       // A task's first run carries no task id; the child's untagged runs continue that task
       // until it has a result.
       const taskId =
@@ -4858,7 +4902,10 @@ const make = Effect.gen(function* () {
             },
           )
           .pipe(Effect.mapError(threadManagementFailure));
-        const { taskResultRun } = delegatedTaskWork(child, ownedTask);
+        const { limitedRunIds } = yield* threadManagement
+          .delegatedWaitState(input.threadId, child)
+          .pipe(Effect.mapError(threadManagementFailure));
+        const { taskResultRun } = delegatedTaskWork(child, ownedTask, limitedRunIds);
         wakesCaller =
           taskResultRun === undefined ||
           !(yield* threadManagement
@@ -4880,6 +4927,7 @@ const make = Effect.gen(function* () {
               resultRun: { runId: result.resultRun.id, status: runOutcome(result.resultRun) },
             }),
         ...(result.run?.output === undefined ? {} : { output: result.run.output.value }),
+        ...(failureCode == null ? {} : { failureCode }),
       } satisfies OrchestratorMcpThreadWaitResult;
     }),
     interruptThread: Effect.fn("OrchestratorMcpService.interruptThread")(function* (scope, input) {

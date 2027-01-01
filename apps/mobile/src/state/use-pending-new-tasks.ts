@@ -1,3 +1,4 @@
+import { groupUpdates } from "@supaterm/client-runtime/state/grouped-updates";
 import { useAtomValue } from "@effect/atom-react";
 import { AuthOrchestrationOperateScope } from "@supaterm/contracts/auth";
 import * as Equal from "effect/Equal";
@@ -88,6 +89,7 @@ const threadOutboxSendGateAtom = Atom.make((get): ThreadOutboxSendGate => {
     heldMessageIds: get(editingQueuedMessageIdsAtom),
   };
 }).pipe(Atom.withLabel("mobile:pending-new-tasks:send-gate"));
+const shownSendGateAtom = groupUpdates(threadOutboxSendGateAtom);
 
 export function usePendingNewTasks(): ReadonlyArray<PendingNewTask> {
   const resolve = useMessages();
@@ -96,7 +98,7 @@ export function usePendingNewTasks(): ReadonlyArray<PendingNewTask> {
     ...task,
     title: deriveUnsentThreadTitle(task.draft, resolve),
   }));
-  const sendGate = useAtomValue(threadOutboxSendGateAtom);
+  const sendGate = useAtomValue(shownSendGateAtom);
   const hiddenKeys = useAtomValue(environmentThreadShells.hiddenThreadKeysAtom);
   const visibleMessages = visibleThreadRefs(
     flattenQueuedThreadMessages(queuedMessagesByThreadKey),
@@ -113,7 +115,7 @@ export function useLaunchingThreads(
   const queuedMessagesByThreadKey = useThreadOutboxMessages();
   const outcomes = useAtomValue(pendingThreadCreationOutcomesAtom);
   const hiddenThreadKeys = useAtomValue(environmentThreadShells.hiddenThreadKeysAtom);
-  const sendGate = useAtomValue(threadOutboxSendGateAtom);
+  const sendGate = useAtomValue(shownSendGateAtom);
   return useMemo(() => {
     const launches = [
       ...flattenQueuedThreadMessages(queuedMessagesByThreadKey).filter((message) =>

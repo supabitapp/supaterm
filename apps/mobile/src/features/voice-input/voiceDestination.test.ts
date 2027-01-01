@@ -1,11 +1,13 @@
 import { EnvironmentId } from "@supaterm/contracts/baseSchemas";
 import { decodeSpeechUpload } from "@supaterm/shared/speech";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Atom from "effect/reactivity/Atom";
 import { expect, it, vi } from "vite-plus/test";
 import { appAtomRegistry } from "../../state/atom-registry";
 import {
   chooseVoiceDestination,
   dictationActiveAtom,
+  disconnectedVoiceDestinationAtom,
   localVoiceTranscriberAtom,
   queuedVoiceTranscriptionInputsAtom,
   resolveQueuedVoiceTranscriber,
@@ -54,11 +56,15 @@ vi.mock("../../native/voiceTranscription", () => ({ getLocalVoiceTranscriber: as
 vi.mock("../../connection/runtime", async () => ({
   connectionAtomRuntime: Atom.runtime((await import("effect/http")).FetchHttpClient.layer),
 }));
+vi.mock("../../state/preferences", () => ({
+  mobilePreferencesAtom: Atom.make(AsyncResult.success({})),
+}));
 vi.mock("../../state/presentation", () => ({
   environmentPresentations: {
     presentationAtom: Atom.family((id: string) => {
       mocks.probe(id);
       return Atom.make({
+        entry: { target: { label: id } },
         connection: { phase: id === "offline" ? "offline" : "connected" },
         serverConfig: {
           environment: {
@@ -159,6 +165,9 @@ it("keeps local as the default and never reuses consent for a reselected host", 
       unreachable.transcribe("file:///voice.m4a", { signal: new AbortController().signal }),
     ).rejects.toThrow("Reconnect to transcribe this recording.");
     expect(mocks.fetch).not.toHaveBeenCalled();
+    // Its keys cannot be read while it is offline, which must not hide the mic.
+    chooseVoiceDestination(EnvironmentId.make("offline"), "openai");
+    expect(appAtomRegistry.get(disconnectedVoiceDestinationAtom)).toBe("offline");
     const host = EnvironmentId.make("my-server");
     chooseVoiceDestination(host);
     const first = appAtomRegistry.get(voiceRouteAtom)?.transcriber;

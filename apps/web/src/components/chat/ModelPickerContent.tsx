@@ -999,7 +999,15 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 onKeyDown={(e) => {
-                  if (isImeComposing(e)) {
+                  if (
+                    isImeComposing(e) ||
+                    ((e.key === "Enter" || e.key === "Escape") &&
+                      (e.repeat ||
+                        e.altKey ||
+                        e.ctrlKey ||
+                        e.metaKey ||
+                        (e.key === "Escape" && e.shiftKey)))
+                  ) {
                     (
                       e as typeof e & { preventBaseUIHandler?: () => void }
                     ).preventBaseUIHandler?.();

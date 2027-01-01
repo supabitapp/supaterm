@@ -477,17 +477,13 @@ export const make = Effect.gen(function* () {
     // A decoded NUL fails `stat` instead of missing.
     if (clean.includes("\0")) return [];
     const candidates = [path.join(baseDir, "public", clean), path.join(baseDir, clean)];
-    // HTML in a subfolder is a Vite `root` (e.g. "src", "web"): a relative href resolves against
-    // that folder, and an absolute one is served from the folder's own `public/`.
+    // A nested Vite root serves both public assets and source files at either URL spelling.
     const htmlDir = relativeSourceFile.endsWith(".html") ? path.dirname(relativeSourceFile) : ".";
     if (htmlDir !== ".") {
-      candidates.push(
-        path.join(
-          baseDir,
-          htmlDir,
-          href.trim().startsWith("/") ? path.join("public", clean) : clean,
-        ),
-      );
+      const asset = path.join(baseDir, htmlDir, "public", clean);
+      const source = path.join(baseDir, htmlDir, clean);
+      if (href.trim().startsWith("/")) candidates.push(asset, source);
+      else candidates.push(source, asset);
     }
     return candidates;
   };

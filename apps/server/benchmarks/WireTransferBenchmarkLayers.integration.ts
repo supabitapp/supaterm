@@ -347,7 +347,7 @@ export function makeWireBenchmarkServicesLayer(input: WireBenchmarkServicesInput
           diskTotalBytes: null,
         }),
         pressure: Stream.fromQueue(input.hostPressures),
-        readPressure: Effect.succeed(CALM_HOST_PRESSURE),
+        readPressure: Effect.succeed({ ...CALM_HOST_PRESSURE, unmeasured: [] }),
       }),
     ),
     Layer.succeed(

@@ -103,7 +103,7 @@ describe("resuming the shell on a new connection", () => {
     });
     // Each HTTP load returns a fresh authoritative snapshot at 10, 20, 30, ...
     const snapshotLoader = ShellSnapshotLoader.ShellSnapshotLoader.of({
-      load: (_prepared, loadOption = {}) =>
+      load: (_prepared, { onResponse: _onResponse, ...loadOption } = {}) =>
         Queue.offer(loadOptions, loadOption).pipe(
           Effect.andThen(options?.early?.holdLoads === true ? Queue.take(releases) : Effect.void),
           Effect.andThen(Ref.updateAndGet(loaderCalls, (count) => count + 1)),

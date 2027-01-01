@@ -88,7 +88,8 @@ const updateOutdatedHostAttempt = Effect.fn("clientRuntime.connection.updateOutd
     const webSocketConstructor = yield* Socket.WebSocketConstructor;
     const httpClient = yield* HttpClient.HttpClient;
     const { entry, prepared, descriptor } = yield* reachOutdatedHost(environmentId);
-    const clearBlock = registry.setCompatibility(environmentId, null);
+    // An attempt started during the update can still report the old version, so drop it too.
+    const clearBlock = registry.setCompatibility(environmentId, null, { restart: true });
 
     if (isCompatibleDescriptor(descriptor)) {
       yield* clearBlock;

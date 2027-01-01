@@ -1,7 +1,13 @@
 import { Spinner } from "~/components/ui/spinner";
 
 import { Toast } from "@base-ui/react/toast";
-import { useState, type CSSProperties, type ComponentPropsWithoutRef, type ReactNode } from "react";
+import {
+  useEffect,
+  useState,
+  type CSSProperties,
+  type ComponentPropsWithoutRef,
+  type ReactNode,
+} from "react";
 import type { ThreadId } from "@supaterm/contracts/baseSchemas";
 import type { ScopedThreadRef } from "@supaterm/contracts/environment";
 import {
@@ -425,6 +431,21 @@ function Toasts() {
     shouldRenderThreadScopedToast(toast.data, visibleThreadRefs),
   );
   const { items, liveCount, totalHeight, frontmostHeight } = buildVisibleToastLayout(visibleToasts);
+
+  // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- moves DOM focus off a closing toast when Base UI picked a toast of another thread, which is not on screen
+  useEffect(() => {
+    const closing = visibleToasts.findIndex(
+      (toast) =>
+        toast.transitionStatus === "ending" &&
+        toast.ref?.current?.matches(":focus-visible, :has(:focus-visible)"),
+    );
+    if (closing === -1) return;
+    const isOpen = (toast: (typeof visibleToasts)[number]) => toast.transitionStatus !== "ending";
+    const next =
+      visibleToasts.slice(closing + 1).find(isOpen) ??
+      visibleToasts.slice(0, closing).findLast(isOpen);
+    next?.ref?.current?.focus();
+  }, [visibleToasts]);
 
   return (
     <ToastWindowPortal data-slot="toast-portal" container={workingPopout?.popups}>

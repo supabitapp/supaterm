@@ -659,7 +659,7 @@ function CleanupModelRow() {
                   size="setting"
                   getModelDisabledReason={modelDisabledReason}
                   onInstanceModelChange={(instanceId, model) =>
-                    setModel(pickModelSelection(selection, instanceId, model))
+                    setModel(pickModelSelection(selection, instanceId, model, instanceEntries))
                   }
                 />
                 <TraitsPicker
@@ -1333,7 +1333,7 @@ function TranscriptionTest(props: {
               onCancel={() => speech.cancel()}
               onSkipPostProcessing={() => speech.skipPostProcessing()}
             />
-            {speech.available ? (
+            {speech.available && !speech.destinationDisconnected ? (
               speech.state.phase === "idle" ? (
                 <Button
                   size="sm"
@@ -1341,6 +1341,9 @@ function TranscriptionTest(props: {
                   onPointerEnter={speech.prewarm}
                   onFocus={speech.prewarm}
                   onClick={() => {
+                    // Dictation appends to the draft and reads it before the next render.
+                    draftRef.current = "";
+                    setTranscript(null);
                     setShowTranscript(true);
                     void speech.start();
                   }}

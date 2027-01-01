@@ -1,4 +1,5 @@
 import type { DesktopAppBranding } from "@supaterm/contracts/ipc";
+import { releaseChannelOf } from "@supaterm/shared/releaseResource";
 
 function readInjectedDesktopAppBranding(): DesktopAppBranding | null {
   if (typeof window === "undefined") {
@@ -41,6 +42,13 @@ export function resolveWindowTitle(input: {
   return input.desktop ? title : `${title} - ${input.appDisplayName}`;
 }
 export const APP_VERSION = import.meta.env.APP_VERSION || "0.0.0";
+// PR previews can't mark themselves in APP_VERSION without breaking the version-skew check against the server.
+export const RELEASE_CHANNEL =
+  import.meta.env.DEV || import.meta.env.VITE_RELEASE_CHANNEL === "dev"
+    ? "dev"
+    : import.meta.env.VITE_RELEASE_CHANNEL === "preview"
+      ? "preview"
+      : releaseChannelOf(APP_VERSION);
 export const WEBSITE_URL = "https://supaterm.com";
 export const SOURCE_CODE_URL = "https://github.com/supabitapp/supaterm";
 export const X_FOLLOW_URL = "https://x.com/intent/follow?screen_name=khoiracle";

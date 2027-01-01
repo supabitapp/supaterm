@@ -49,6 +49,8 @@ export function gitHubReferenceAutolinks(
       // a user or a team.
       if (text[end] === "/" || (mention.includes("/") && text[end] === "@")) continue;
       if (text[end] === "." && /\w/u.test(text[end + 1] ?? "")) continue;
+      // As on GitHub, a dash belongs to the name: `@mona-cat_octo`, a managed user, is not `@mona`.
+      if (text[end] === "-") continue;
       if (!mention.includes("/") && text.startsWith("[bot]", end)) continue;
       const [organization, team] = mention.split("/");
       links.push({

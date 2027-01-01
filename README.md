@@ -30,19 +30,7 @@ To try it once without installing, run npx supaterm@latest instead.
 
 ## Documentation
 
-The [documentation index](./docs/README.md) for all pages.
-
-- [Install and first run](./docs/user/install.md)
-- [Set up GitHub Copilot](./docs/user/providers-copilot.md)
-- [Permission modes](./docs/user/permission-modes.md)
-- [Keyboard shortcuts](./docs/user/keybindings.md)
-- [Project settings](./docs/user/project-settings.md)
-- [Appearance preferences](./docs/user/appearance.md)
-- [Remote access](./docs/user/remote-access.md)
-- [Connect Claude Code, Codex, ChatGPT and other agents over MCP](./docs/user/outside-agents.md)
-- [Keeping app and server in sync](./docs/user/updating.md)
-- [Source control integrations](./docs/user/source-control.md)
-- [Background service](./docs/user/background-service.md)
+[All docs](./docs/README.md) · [Install and first run](./docs/user/install.md) · [Permissions](./docs/user/permission-modes.md) · [Remote access](./docs/user/remote-access.md) · [Source control](./docs/user/source-control.md) · [Outside agents](./docs/user/outside-agents.md) · [Updating](./docs/user/updating.md) · [FAQ](./docs/user/faq.md) · [Contributor docs](./docs/README.md#working-on-supaterm)
 
 ## Attribution
 

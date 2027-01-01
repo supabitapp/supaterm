@@ -97,6 +97,7 @@ import { Button } from "../ui/button";
 import { DraftInput } from "../ui/draft-input";
 import { Select, SelectItem, SelectPopup } from "../ui/select";
 import { SettingsSwitch } from "./SettingsSwitch";
+import { PhoneAlertHoldSetting } from "./PhoneAlertHoldSetting";
 import { ScopedSwitch } from "./ScopedSwitch";
 import { stackedThreadToast, toastManager } from "../ui/toast";
 import {
@@ -835,6 +836,7 @@ export function GeneralSettingsPanel() {
             />
           }
         />
+        <PhoneAlertHoldSetting />
         <SettingsRow
           {...searchableSetting("in-app-notifications")}
           description={gt`Show toasts for other threads while Supaterm is focused.`}
@@ -1971,6 +1973,7 @@ export function ThreadsSettingsPanel() {
                             textGenerationModelSelection,
                             instanceId,
                             model,
+                            textGenerationModelInstanceEntries,
                           ),
                         },
                         textGenerationProviders,

@@ -14,7 +14,6 @@ import type { ServerConfig as SupatermServerConfig } from "@supaterm/contracts/s
 import { resolveReportedProviderEnabled } from "@supaterm/contracts/settings";
 import { disallowedProviderMessage } from "@supaterm/client-runtime/contract-labels";
 import { normalizeSelectionOptions } from "@supaterm/shared/model";
-import { withStoredModelOptions } from "@supaterm/client-runtime/model-option-memory";
 import { resolveModelShortName } from "@supaterm/client-runtime/provider-clients";
 import { resolveProvidersForCwd } from "@supaterm/client-runtime/providerSkills";
 import { resolveUnstartedThreadModelSelection } from "@supaterm/client-runtime/state/unstarted-thread-model";
@@ -308,18 +307,6 @@ export function resolveThreadModelSelection(
       stickySelection: null,
       modelOptions: buildModelOptions(config, null, undefined, thread.projectId),
     }),
-  );
-}
-
-// Rows built after a pick on another instance carry no options for the thread's own model.
-export function withStoredThreadModelOptions(
-  option: ModelOption,
-  stored: ModelSelection,
-): ModelSelection {
-  return normalizeSelectionOptions(
-    withStoredModelOptions(option.selection, stored),
-    option.providerDriver,
-    option.capabilities,
   );
 }
 

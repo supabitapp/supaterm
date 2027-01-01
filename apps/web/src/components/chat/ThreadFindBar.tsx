@@ -9,6 +9,7 @@ import {
 import { ChevronDownIcon, ChevronUpIcon, XIcon } from "@supaterm/icons";
 import { Button } from "../ui/button";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "../ui/input-group";
+import { findBarStepFromKey } from "~/keybindings";
 import { cn } from "~/lib/utils";
 import {
   formatThreadFindCount,
@@ -70,11 +71,13 @@ export function ThreadFindBar(props: ThreadFindBarProps) {
   const navigationDisabled =
     props.matchCount === 0 || props.status === "loading" || props.counting === true;
   const handleKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
-    if (event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return;
+    // useChatShortcuts handles Mod+G for the whole chat.
     if (event.key !== "Enter") return;
+    const step = findBarStepFromKey(event.nativeEvent, inputRef.current);
+    if (step === null) return;
     event.preventDefault();
     event.stopPropagation();
-    props.onStep(event.shiftKey ? -1 : 1);
+    props.onStep(step);
   };
 
   return (

@@ -882,8 +882,8 @@ function GuestComposer({
           resolvedTheme={resolvedTheme}
           isLoading={skillMenu.loading}
           triggerKind="skill"
-          activeItemId={skillMenu.activeId}
-          onHighlightedItemChange={skillMenu.highlight}
+          highlight={skillMenu.highlight}
+          searchKey={skillMenu.searchKey}
           onSelect={skillMenu.pick}
           onDismiss={skillMenu.dismiss}
         />

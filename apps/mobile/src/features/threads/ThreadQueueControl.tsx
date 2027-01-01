@@ -10,6 +10,7 @@ import {
   isQueuedMessageAlreadyNext,
   squashAtomCommandFailure,
 } from "@supaterm/client-runtime/state/runtime";
+import { queuedSkillRestart } from "@supaterm/client-runtime/state/thread-execution";
 import {
   QUEUED_MESSAGE_ALREADY_NEXT,
   queuedRunMoves,
@@ -89,13 +90,18 @@ export function ThreadQueueSheet({ route }: StaticScreenProps<QueueTarget>) {
   const editing = useQueuedRunEdit(threadKey);
   const isSavingEdit = useQueuedRunEditSaving(threadKey);
   const pendingRequests = useAtomValue(environmentThreadDetails.pendingRequestsAtom(target));
+  const queuedRuns = workflow?.queuedRuns ?? [];
   const editBlockedReason = queuedRunEditBlockedReason(
     {
       openQuestionCount: pendingRequests?.userInputs.length ?? 0,
+      otherEditOpen: editing !== null && queuedRuns.some(({ run }) => run.id !== editing.runId),
     },
     m,
   );
-  const promote = useAtomCommand(threadEnvironment.promoteQueuedRun, "promote queued message");
+  const promote = useAtomCommand(threadEnvironment.promoteQueuedRun, {
+    label: "promote queued message",
+    reportFailure: false,
+  });
   const cancel = useAtomCommand(threadEnvironment.cancelQueuedRun, "remove queued message");
   const reorder = useAtomCommand(threadEnvironment.reorderQueuedRun, "reorder queued message");
   const resume = useAtomCommand(threadEnvironment.resumeThreadQueue, "resume queue");
@@ -108,7 +114,6 @@ export function ThreadQueueSheet({ route }: StaticScreenProps<QueueTarget>) {
   const [alreadyNextRunId, setAlreadyNextRunId] = useState<RunId | null>(null);
   const [previewFile, setPreviewFile] = useState<FilePreviewSource | null>(null);
   const busyRef = useRef(false);
-  const queuedRuns = workflow?.queuedRuns ?? [];
   const firstRun = queuedRuns[0]?.run;
   const movesFor = (index: number) => (canOperate ? queuedRunMoves(queuedRuns, index, m) : []);
   const canSendNow = !workspaceMissing && workflow?.canSendNow === true;
@@ -212,6 +217,38 @@ export function ThreadQueueSheet({ route }: StaticScreenProps<QueueTarget>) {
     setBusyRunId(null);
     if (result?._tag === "Failure" && !isAtomCommandInterrupted(result)) {
       const error = squashAtomCommandFailure(result);
+      const restart = queuedSkillRestart(error, workflow?.activeRun, m);
+      if (restart) {
+        Dialog.confirm({
+          title: restart.title,
+          message: restart.message,
+          confirmText: restart.confirmText,
+          cancelText: restart.cancelText,
+          onConfirm: async () => {
+            if (
+              !readEnvironmentScope(target.environmentId, AuthOrchestrationOperateScope) ||
+              appAtomRegistry.get(movingAtom) ||
+              busyRef.current
+            )
+              return;
+            busyRef.current = true;
+            setBusyRunId(runId);
+            const retry = await promote({
+              ...target,
+              input: { threadId: target.threadId, queuedRunId: runId, ...restart.input },
+            });
+            busyRef.current = false;
+            setBusyRunId(null);
+            if (retry._tag === "Failure" && !isAtomCommandInterrupted(retry)) {
+              Dialog.alert(
+                m(msg("Could not send queued message")),
+                errorDisplayMessage(squashAtomCommandFailure(retry), m) ?? m(msg("Try again.")),
+              );
+            }
+          },
+        });
+        return;
+      }
       if (isQueuedMessageAlreadyNext(error)) {
         setAlreadyNextRunId(runId);
         return;

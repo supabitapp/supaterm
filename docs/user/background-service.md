@@ -4,11 +4,11 @@ Run Supaterm as a background user service on Linux, macOS, or Windows so your ho
 
 ## Set up remote access
 
-Run `supaterm up` to choose [remote access](./remote-access.md) and install or repair the service. Run `supaterm status` or `supaterm status --json` to inspect the configuration. This does not test connectivity. Use `supaterm service status` for service health and the log path, with `--json` for scripts.
+Run `supaterm up` to choose [remote access](./remote-access.md) and install or repair the service. Run `supaterm status` or `supaterm status --json` to inspect the configuration, which does not test connectivity. Use `supaterm service status` for service health and the log path, with `--json` for scripts.
 
-- `supaterm up --relay --no-lan` enables Encrypted Relay and disables the LAN listener. `supaterm up --lan --no-relay` chooses direct access on a trusted network. A flag changes only the route it names. Existing services keep their current network behavior on upgrade.
-- Changing LAN access restarts the service. Changing only Encrypted Relay applies live when the service is up to date. If setup also needs to update or repair the service, it asks before restarting. Clearing both choices leaves an installed service in place and skips installation on a new machine. Tailscale Serve and explicit host bindings are independent.
-- For scripts, use `--no-input` to skip prompts and stop if setup needs a decision. On first setup, enable at least one route or pass `--yes` (`-y`) to accept the defaults. For example, `up --yes --no-lan` installs a relay-only service on a new machine. Passing only `--no-lan` or `--no-relay` leaves the service uninstalled. If a change requires restarting a running service, unattended setup stops before saving changes unless you pass `--yes`. Restarting interrupts running turns.
+- `supaterm up --relay --no-lan` enables Encrypted Relay and disables the LAN listener. `supaterm up --lan --no-relay` chooses direct access on a trusted network. A flag changes only the route it names.
+- Changing LAN access restarts the service, which interrupts running turns. Changing only Encrypted Relay applies live when the service is up to date. Clearing both choices leaves an installed service in place. Tailscale Serve and explicit host bindings are independent.
+- For scripts, use `--no-input` to skip prompts and stop if setup needs a decision. On first setup, enable at least one route or pass `--yes` (`-y`) to accept the defaults: `up --yes --no-lan` installs a relay-only service on a new machine. Without `--yes`, unattended setup stops before any change that needs a restart.
 - For a custom home, pass the same `--base-dir <path>` to setup, status and pairing. If the system cannot run a background service, use the foreground command setup prints.
 
 ## Use the desktop app on the same computer
@@ -31,7 +31,7 @@ Install the `supaterm` CLI first ([Command line](./install.md#command-line)), th
 | Remove service, launcher, and downloads | `supaterm uninstall` (keeps `~/.supaterm/userdata` and `service.env`) |
 
 - Pairing codes are never written to logs. Run `supaterm pair` on the host to connect a device ([Remote access](./remote-access.md)).
-- `supaterm update` asks before restarting, because a restart interrupts running turns, terminals, and remote clients. Pass `--yes` in scripts. If you answer no, the service keeps the old version until `supaterm service restart`. A server you started by hand keeps running; restart it yourself.
+- `supaterm update` asks before restarting, because a restart interrupts running turns, terminals, and remote clients. Pass `--yes` in scripts. If you answer no, run `supaterm service restart` later. Restart a server you started by hand yourself.
 - Pin a version with `supaterm update 0.0.42`, switch tracks with `--channel nightly`, or downgrade with `--allow-downgrade`. `preview` is a maintainers' test track whose builds can be broken, so installing one asks for confirmation.
 
 ## Configure the service environment
@@ -87,23 +87,9 @@ supaterm service protect
 
 It previews the system changes, asks for confirmation and `sudo`, and optionally protects Tailscale and SSH too. Memory protection applies at once; run `supaterm service restart` for out-of-memory killer protection to take effect. `supaterm service status` reports whether protection is in place, and `supaterm service protect --undo` removes it.
 
-When the host is in trouble, the sidebar (or a pill at the bottom of the thread
-list on mobile) says so: **Low on memory** (this can happen before
-memory runs out), **Almost out of disk space** (where Supaterm keeps its data and
-worktrees), **Machine overloaded** (work waiting for a CPU), or **Disk I/O waits**
-(some tasks are waiting for disk reads or writes).
-A machine that is merely busy shows nothing. With several machines in trouble,
-one notice covers them all. On Linux the warning names the agents using the most
-memory or CPU, and you can force stop one there to free the machine for the
-rest. Their threads also show a warning icon in the thread list.
+When the host is in trouble, the sidebar (or a pill at the bottom of the mobile thread list) shows **Low on memory**, **Almost out of disk space**, **Machine overloaded**, or **Disk I/O waits**. On Linux the warning names the agents using the most memory or CPU, and you can force stop one there.
 
-You can hide the notice until the problem clears, for an hour, or until tomorrow
-(on mobile, swipe the pill away to hide it until the problem clears). Hiding
-lasts only on that device, and a different problem always shows. A notice hidden
-until the problem clears also shows again if the problem comes back later, or if
-no device was connected to that machine for a while. The thread warning icons
-stay. If the environment cannot report when a problem started, the notice offers
-only the timed choices and a swipe hides the pill for an hour.
+Hide the notice until the problem clears, for an hour, or until tomorrow. On mobile, swipe the pill away. Hiding lasts only on that device, and a different problem always shows.
 
 To see CPU, memory, and disk readings for a thread's environment on web or desktop, enable **Machine load** under **Settings → Appearance → Thread details**.
 
@@ -123,7 +109,7 @@ Without administrator access on Linux, run `supaterm serve` in a terminal and ke
 
 ## Reclaim database space
 
-Supaterm removes old internal history on its own while it runs; conversations, diffs, and checkpoints are kept. Once history has been removed, an older Supaterm cannot use the database, so do not downgrade past that point.
+Supaterm removes old internal history on its own and keeps conversations, diffs, and checkpoints. Once it has, an older Supaterm cannot use the database, so do not downgrade past that point.
 
 To keep a large database small, turn on **Settings → Labs → Delete old tool calls** on each machine. Once the database passes 1 GiB, Supaterm permanently deletes tool calls, their output, and reasoning that nobody has needed for a while:
 
@@ -135,9 +121,7 @@ Messages, answers, failed steps, checkpoints, rendered pages, side chats, and an
 
 With or without this setting, Supaterm shortens very long tool input and output when it saves them.
 
-Supaterm automatically rebuilds older databases once so they can return unused space to disk. This happens the next time the server starts. If the background service is testing an update, cleanup waits until the next regular start. Keep Supaterm open while it shows progress. Opening another window or reconnecting to a running server won’t interrupt your agents.
-
-If there isn’t enough free space, Supaterm skips the update and starts normally. If the database was rebuilt but search didn’t finish indexing, Supaterm retries indexing once at the next start. Use `supaterm doctor` to retry a failed repair.
+The first start of an older database rebuilds it once so it can return unused space. Keep Supaterm open while it shows progress. If there isn’t enough free space, Supaterm skips this and starts normally. Use `supaterm doctor` to retry a failed repair.
 
 Supaterm returns freed space to the disk in the background while you keep working. With 1 GiB or more to return, that takes minutes to a few hours. To get it back at once, use **Reclaim** in **Settings → Maintenance** on any client. It appears for a machine managed by the desktop app or background service. Supaterm on that machine goes offline for a few minutes, and running agents stop, so wait until your agents are idle.
 

@@ -10,6 +10,7 @@ import {
   resolveUserMessagePresentation,
   resolveUserMessageGrouping,
   resolveUserMessageDelivery,
+  withLiteralBareMarkers,
 } from "./userMessage.ts";
 
 describe("resolveUserMessageFileCards", () => {
@@ -179,4 +180,20 @@ it("ends a steer group at a history gap or a change of turn", () => {
         ).steerCount,
     ),
   ).toEqual([1, 0, 2, 1, 1, 1]);
+});
+
+describe("withLiteralBareMarkers", () => {
+  it.each([
+    ["1.", "1\\."],
+    ["-", "\\-"],
+    ["##", "\\##"],
+    [">", "\\>"],
+    ["1.\r\n\n2)", "1\\.\r\n\n2\\)"],
+  ])("keeps the typed marker of %j visible", (text, literal) => {
+    expect(withLiteralBareMarkers(text)).toBe(literal);
+  });
+
+  it.each(["1. a\n2.", "# Title", "---"])("leaves %j as Markdown", (text) => {
+    expect(withLiteralBareMarkers(text)).toBe(text);
+  });
 });

@@ -29,6 +29,7 @@ import { Sheet } from "../../components/ui/Sheet";
 import { serverEnvironment } from "../../state/server";
 import { useEnvironmentScope } from "../../state/session";
 import { useAtomCommand } from "../../state/use-atom-command";
+import { setComposerContextImporting } from "../../state/use-composer-drafts";
 
 const EXAMPLE_KEY_NAME = "API_KEY";
 const NO_SOURCES: ReadonlyArray<SecretRequestSource> = [];
@@ -38,6 +39,8 @@ const EMPTY_SECRET_PROVIDERS: ServerSettings["secretProviders"] = {};
 export function ComposerAddSecretSheet(props: {
   readonly environmentId: EnvironmentId;
   readonly threadId: ThreadId;
+  /** Set for a task that has not started, which can still move to another machine. */
+  readonly draftKey: string | null;
   readonly takenNames: readonly string[];
   readonly onAdded: (reference: string) => void;
   readonly onClose: () => void;
@@ -92,6 +95,9 @@ export function ComposerAddSecretSheet(props: {
     setError(null);
     // iOS offers to save a masked field that leaves the screen with text in it as a password.
     setValue("");
+    // Keeps the task on this machine until the reference is in.
+    const { draftKey } = props;
+    if (draftKey !== null) setComposerContextImporting(draftKey, true);
     const result = await storeKey({
       environmentId: props.environmentId,
       input:
@@ -99,12 +105,18 @@ export function ComposerAddSecretSheet(props: {
           ? // A pasted `NAME=value` line saves only the key.
             { threadId: props.threadId, value: detectPastedSecret(trimmed)?.value ?? trimmed }
           : { threadId: props.threadId, reference: parsed },
-    }).finally(() => {
-      inFlight.current = false;
-      setSaving(false);
-    });
+    })
+      .then((stored) => {
+        if (stored._tag === "Success")
+          props.onAdded(pastedSecretReference(name, stored.value.file));
+        return stored;
+      })
+      .finally(() => {
+        if (draftKey !== null) setComposerContextImporting(draftKey, false);
+        inFlight.current = false;
+        setSaving(false);
+      });
     if (result._tag === "Success") {
-      props.onAdded(pastedSecretReference(name, result.value.file));
       props.onClose();
       return;
     }

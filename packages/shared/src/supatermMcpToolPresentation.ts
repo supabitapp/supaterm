@@ -490,6 +490,10 @@ const SUPATERM_MCP_TOOL_DEFINITIONS = {
     ["Import", "Importing", "Imported", "a thread from another environment"],
     "thread-create",
   ),
+  supaterm_thread_delegation_claims: tool(
+    ["Update", "Updating", "Updated", "Supaterm thread metadata"],
+    "thread-update",
+  ),
   supaterm_project_list: tool(["List", "Listing", "Listed", "projects"], "project-list"),
   supaterm_project_read: tool(["Read", "Reading", "Read", "a project"], "project-read"),
   supaterm_project_create: tool(

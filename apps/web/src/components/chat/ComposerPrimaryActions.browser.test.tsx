@@ -1,5 +1,6 @@
+import "~/index.css";
 import { DEFAULT_RESOLVED_KEYBINDINGS } from "@supaterm/shared/keybindings";
-import { type ComponentProps, createRef } from "react";
+import { type ComponentProps, createRef, useState } from "react";
 import { act, fakeTimers, render as renderUi, type Screen } from "../../../test/render";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { userEvent } from "vite-plus/test/browser";
@@ -197,4 +198,63 @@ it("previews the action the held modifier selects after paste resets shortcut st
 
   await act(() => window.dispatchEvent(new KeyboardEvent("keyup", { key })));
   expect(send()).toHaveAccessibleName("Steer message");
+});
+
+function FollowUp({ onInterrupt }: { onInterrupt: () => void }) {
+  const [draft, setDraft] = useState(true);
+  return (
+    <div className="flex justify-end">
+      <ComposerPrimaryActions
+        {...baseProps}
+        isRunning
+        canInterrupt
+        hasSendableContent={draft}
+        onInterrupt={onInterrupt}
+        onSubmitMessage={() => setDraft(false)}
+      />
+    </div>
+  );
+}
+
+it("a double click on Steer keeps the turn running and a separate click on Stop ends it", async () => {
+  const onInterrupt = vi.fn();
+  await using view = await renderUi(<FollowUp onInterrupt={onInterrupt} />, { router: false });
+  await userEvent.dblClick(view.getByRole("button", { name: "Steer message" }));
+  const stop = view.getByRole("button", { name: "Stop generation" });
+  await expect.element(stop).toBeVisible();
+  expect(onInterrupt).not.toHaveBeenCalled();
+  // Still inside the guard's time limit, but aimed at Stop from elsewhere on the button.
+  await userEvent.click(stop, { position: { x: 3, y: 16 } });
+  expect(onInterrupt).toHaveBeenCalledTimes(1);
+});
+
+it("a pen or touch tap aimed at Stop right after a send stops the turn", async () => {
+  const onInterrupt = vi.fn();
+  await using view = await renderUi(<FollowUp onInterrupt={onInterrupt} />, { router: false });
+  // A thread pop-out's clicks come from its own window, whose PointerEvent is another constructor.
+  const frame = document.body.appendChild(document.createElement("iframe"));
+  const { PointerEvent } = frame.contentWindow as Window & typeof globalThis;
+  const tap = (name: string, pointerType: string, edge: "left" | "right") => {
+    const target = view.getByRole("button", { name }).element();
+    const { left, right, top, height } = target.getBoundingClientRect();
+    const init = {
+      bubbles: true,
+      cancelable: true,
+      detail: 1,
+      pointerType,
+      clientX: edge === "left" ? left + 4 : right - 4,
+      clientY: top + height / 2,
+    };
+    return act(() => target.dispatchEvent(new PointerEvent("click", init)));
+  };
+  await tap("Steer message", "pen", "left");
+  await tap("Stop generation", "pen", "left");
+  expect(onInterrupt).not.toHaveBeenCalled();
+  await tap("Stop generation", "touch", "left");
+  expect(onInterrupt).toHaveBeenCalledTimes(1);
+  await view.rerender(<FollowUp key="again" onInterrupt={onInterrupt} />);
+  await tap("Steer message", "pen", "left");
+  await tap("Stop generation", "pen", "right");
+  expect(onInterrupt).toHaveBeenCalledTimes(2);
+  frame.remove();
 });

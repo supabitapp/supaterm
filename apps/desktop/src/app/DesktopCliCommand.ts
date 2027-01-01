@@ -1,5 +1,4 @@
 import * as Path from "effect/Path";
-import { CommandResolutionCache, resolveCommandPath } from "@supaterm/shared/shell";
 import * as HostProcess from "@supaterm/shared/HostProcess";
 import type { DesktopCliCommandState } from "@supaterm/contracts/ipc";
 import * as Context from "effect/Context";
@@ -15,7 +14,15 @@ import * as Stream from "effect/Stream";
 import * as ChildProcess from "effect/process/ChildProcess";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 
-import { pathSetup, readUserLoginShell } from "@supaterm/shared/shell";
+import {
+  CommandResolutionCache,
+  pathSetup,
+  readUserLoginShell,
+  readWindowsRegistryPath,
+  resolveCommandPath,
+  resolveCommandPaths,
+  WindowsPathRegistry,
+} from "@supaterm/shared/shell";
 
 import * as DesktopAppSettings from "../settings/DesktopAppSettings.ts";
 import * as DesktopWslEnvironment from "../wsl/DesktopWslEnvironment.ts";
@@ -264,6 +271,7 @@ export const make = Effect.gen(function* () {
   const settings = yield* DesktopAppSettings.DesktopAppSettings;
   const wslEnvironment = yield* DesktopWslEnvironment.DesktopWslEnvironment;
   const userPathStore = yield* WindowsUserPathStore;
+  const windowsPathRegistry = yield* WindowsPathRegistry;
   const path = environment.path;
   const windows = environment.platform === "win32";
   // Read the live env: shell discovery patches PATH after startup.
@@ -305,7 +313,7 @@ export const make = Effect.gen(function* () {
     // Another Supaterm home's link is marked too, so compare where it leads, not the marker alone.
     function* (candidate: string) {
       const [resolved, ours] = yield* Effect.all([fs.realPath(candidate), fs.realPath(launcher)]);
-      if (resolved !== ours) return false;
+      if (windows ? !sameWindowsPath(resolved, ours) : resolved !== ours) return false;
       const info = yield* fs.stat(candidate);
       if (info.type !== "File" || Number(info.size) > 16_384) return false;
       return (yield* fs.readFileString(candidate)).includes(DesktopCliShim.MARKER);
@@ -357,23 +365,34 @@ export const make = Effect.gen(function* () {
       Effect.mapError(() => fail("Could not update your PATH.")),
     );
 
-  const firstOnPath = Effect.suspend(() =>
-    resolveCommandPath("supaterm", { env }).pipe(
-      Effect.provideService(HostProcess.Platform, environment.platform),
-      Effect.provideService(FileSystem.FileSystem, fs),
-      Effect.provideService(Path.Path, path),
-      Effect.provideService(CommandResolutionCache, new Map()),
-      Effect.map(Option.fromNullishOr),
+  const firstOnPath = Effect.gen(function* () {
+    if (windows) {
+      // A new terminal gets the machine and user PATH. The desktop's own PATH is no substitute when
+      // they cannot be read: it has folders that only shell discovery added.
+      const registryPath = yield* readWindowsRegistryPath({ ...env, PATH: "" }).pipe(
+        Effect.provideService(WindowsPathRegistry, windowsPathRegistry),
+      );
+      if (registryPath === undefined) return Option.none<string>();
+      const [first] = yield* resolveCommandPaths("supaterm", {
+        env: { ...env, PATH: registryPath },
+        until: () => true,
+      });
+      return Option.fromUndefinedOr(first);
+    }
+    return Option.fromNullishOr(yield* resolveCommandPath("supaterm", { env }));
+  }).pipe(
+    Effect.provideService(HostProcess.Platform, environment.platform),
+    Effect.provideService(FileSystem.FileSystem, fs),
+    Effect.provideService(Path.Path, path),
+    Effect.provideServiceEffect(
+      CommandResolutionCache,
+      Effect.sync(() => new Map()),
     ),
   );
 
   const foreignFirstOnPath = Effect.gen(function* () {
     const first = yield* firstOnPath;
-    if (Option.isNone(first)) return first;
-    const ours = windows
-      ? sameWindowsPath(first.value, launcher)
-      : yield* runsOurLauncher(first.value);
-    if (ours) return Option.none<string>();
+    if (Option.isNone(first) || (yield* runsOurLauncher(first.value))) return Option.none<string>();
     return first;
   });
 
@@ -508,14 +527,13 @@ export const make = Effect.gen(function* () {
       windows || (Option.isSome(found) && (yield* leadsHere(found.value)))
         ? found
         : Option.none<string>();
-    const shadowedBy = (yield* foreignFirstOnPath).pipe(
-      Option.filter((first) => first !== Option.getOrUndefined(found)),
-    );
-    const shadow = Option.isSome(shadowedBy) ? { shadowedBy: shadowedBy.value } : {};
     const first = yield* firstOnPath;
-    const onPath = windows
-      ? Option.isSome(installed)
-      : Option.isSome(first) && (yield* runsOurLauncher(first.value));
+    const runsOurs = Option.isSome(first) && (yield* runsOurLauncher(first.value));
+    const shadowedBy = runsOurs
+      ? Option.none<string>()
+      : first.pipe(Option.filter((candidate) => candidate !== Option.getOrUndefined(found)));
+    const shadow = Option.isSome(shadowedBy) ? { shadowedBy: shadowedBy.value } : {};
+    const onPath = windows ? Option.isSome(installed) && Option.isNone(shadowedBy) : runsOurs;
     // Only a folder missing from PATH, with no other supaterm first: with one, the added folder (last
     // on PATH) would still not run this supaterm.
     const setup =
@@ -607,6 +625,8 @@ export const make = Effect.gen(function* () {
             Effect.mapError(() => fail("Added supaterm to your PATH but could not record it.")),
           );
         yield* fs.remove(pendingPathMarker).pipe(Effect.ignore);
+        // All known by now, so PATH is not searched a second time.
+        return { supported: true, installedPath: launcher, onPath: true, launcherPath: launcher };
       }
       return yield* state;
     }

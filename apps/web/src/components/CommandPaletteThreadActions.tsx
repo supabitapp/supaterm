@@ -160,6 +160,7 @@ export function buildThreadPaletteItems(
   items: ReadonlyArray<ContextMenuItem<ThreadActionMenuId>>,
   run: (action: ThreadActionMenuId) => Promise<void>,
   resolve: MessageResolver = mSource,
+  canToggleUnread = true,
 ): Array<CommandPaletteActionItem | CommandPaletteSubmenuItem> {
   return items.flatMap((item): Array<CommandPaletteActionItem | CommandPaletteSubmenuItem> => {
     // A checked choice is the current setting; only the way to change it is a command.
@@ -169,8 +170,11 @@ export function buildThreadPaletteItems(
         ? null
         : THREAD_PALETTE_COMMANDS[item.id];
     if (command === null)
-      return item.children ? buildThreadPaletteItems(item.children, run, resolve) : [];
-    const shortcutCommand = THREAD_ACTION_SHORTCUTS[item.id];
+      return item.children
+        ? buildThreadPaletteItems(item.children, run, resolve, canToggleUnread)
+        : [];
+    const shortcutCommand =
+      item.id === "mark-unread" && !canToggleUnread ? undefined : THREAD_ACTION_SHORTCUTS[item.id];
     const Icon = item.icon === "square-arrow-down-left" ? PictureInPictureIcon : command.icon;
     const title = command.title === undefined ? item.label : resolve(command.title);
     const shared = {

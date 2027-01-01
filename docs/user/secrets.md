@@ -4,7 +4,7 @@ Keep credentials in 1Password instead of storing raw values in Supaterm, and let
 
 ## Connect 1Password
 
-Install and sign in to the [1Password CLI](https://developer.1password.com/docs/cli/) (`op`) on the machine that runs the Supaterm server. When you use Supaterm remotely, that is the remote machine, not the device in front of you. A desktop sign-in asks for approval on that machine, so on a headless or remote server use a [1Password service account](./secrets-1password-service-account.md) or [1Password Connect](./secrets-1password-connect.md) instead.
+Install and sign in to the [1Password CLI](https://developer.1password.com/docs/cli/) (`op`) on the machine that runs the Supaterm server. A desktop sign-in asks for approval on that machine, so on a headless or remote server use a [1Password service account](./secrets-1password-service-account.md) or [1Password Connect](./secrets-1password-connect.md) instead.
 
 1. On web or desktop, open **Settings → Secrets → Add provider**. Each environment keeps its own list.
 2. Enter a name and pick the 1Password account, or enter the shorthand, sign-in address, or ID that `op account list` shows.
@@ -18,7 +18,6 @@ Credential fields in Settings, such as provider environment variables, source co
 - Select the check button next to a reference to read it now.
 - Supaterm reads secrets when it needs them, for example when a provider starts, and waits up to 45 seconds. If 1Password is locked or signed out, the feature shows an error naming the secret provider. Unlock it on the server and select **Refresh** in **Settings → Providers**.
 - Removing a secret provider lists and clears the fields that read from it. The secrets in 1Password are not touched.
-- A Supaterm release from before secret providers treats references as unset, and saving settings there can remove them. Pick them again after you update.
 
 ## When an agent asks for a secret
 
@@ -40,10 +39,10 @@ Type `/secret` anywhere in the message, or choose **Secret…** (**Add Secret** 
 
 On mobile, pasting a recognized key takes it out of the draft and asks what to do. **Save privately** keeps it in a private file; **Paste as text** puts it back in the message. On Android, closing the question without choosing leaves the key out.
 
-On web and desktop, paste one key per line, on its own or as `NAME=value`. Recognized keys appear as chips. Other lines stay in the draft, so check them before sending. Detection covers common key formats, including OpenRouter, Anthropic, OpenAI and GitHub. It can miss unfamiliar formats and keys embedded in prose. Public variables such as `VITE_*` are skipped. Older servers paste everything as text.
+On web and desktop, paste one key per line, on its own or as `NAME=value`. Recognized keys appear as chips. Other lines stay in the draft, so check them before sending. Detection can miss unfamiliar formats and keys embedded in prose, and skips public variables such as `VITE_*`. Older servers paste everything as text.
 
 - Select a chip to check the value, rename it or remove it. If two keys have the same name, rename one or choose **Replace existing** on the duplicate.
-- Choose **Secure key** or **Secure all** to save each key in a private file on the server. The agent can read the files for about 24 hours. Review your message before sending. It includes the names and file references. To switch machines, remove those references from the draft and secure the keys again on the new machine.
+- Choose **Secure key** or **Secure all** to save each key in a private file on the server. The agent can read the files for about 24 hours. Secure them again when you switch machines.
 - **Paste as is** puts the full key in your draft after confirmation. **Ctrl+Shift+V** (**Cmd+Shift+V** on macOS) skips detection entirely.
 - If the agent is asking for a secret, pasting a single key fills an empty hidden field on that request. You still choose whether to save it.
 - If a question requires a minimum number of selections, pasted keys stay in your thread draft. Review them after you answer the question.

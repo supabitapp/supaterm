@@ -34,7 +34,7 @@ import { MissingWorkspaceCard } from "./ThreadWorkspaceSheet";
 import type { useMissingWorkspace } from "./useThreadWorkspace";
 import { UsageLimitRecoveryCard } from "./UsageLimitRecoveryCard";
 import { useFocusEffect, useIsFocused, useNavigation } from "@react-navigation/native";
-import { useAppActive } from "../../lib/appState";
+import { isAppActive, subscribeAppState, useAppActive } from "../../lib/appState";
 import {
   effectiveSnoozed,
   isThreadWokeUnseen,
@@ -97,7 +97,6 @@ import {
   presentProviderGoal,
   providerGoalControls,
 } from "@supaterm/client-runtime/state/thread-execution";
-import { resolveSubagentPillSegment } from "@supaterm/client-runtime/state/thread-subagents";
 import {
   formatModelSelectionEffort,
   type ProviderSubagentStatus,
@@ -184,6 +183,7 @@ import {
 import {
   environmentThreadDetails,
   environmentThreadShells,
+  threadActiveAgentCountAtom,
   threadEnvironment,
 } from "../../state/threads";
 import { acknowledgedThreadMessagesAtom } from "../../state/acknowledged-thread-messages";
@@ -258,7 +258,7 @@ import { useNextPromptSuggestion } from "./useNextPromptSuggestion";
 import { ThreadFeed, type ThreadFeedHistoryControls, type ThreadFeedPins } from "./ThreadFeed";
 import type { MessageJump, MessageJumpHandlers } from "@supaterm/client-runtime/message-jump";
 import { WorkspaceMutationIdProvider } from "./WorkspaceMutationIdProvider";
-import { useThreadHasSubagents, useThreadTurnSubagents } from "./ThreadAgentsSheet";
+import { useThreadHasSubagents } from "./ThreadAgentsSheet";
 import { ComposerQueuedEditBanner } from "./ComposerQueuedEdit";
 import { SideChatActionsRow } from "./SideChatActionsRow";
 import { ThreadGuestShareBar } from "./ThreadGuestShareBar";
@@ -443,7 +443,10 @@ const ComposerPanels = Platform.OS === "android" ? Animated.ScrollView : Animate
 
 // A child, so focus and app state changes do not re-render the thread body.
 // The native stack keeps covered screens mounted, so gate on focus too.
-function ThreadViewEffects(props: { readonly threadRef: ScopedThreadRef | null }) {
+function ThreadViewEffects(props: {
+  readonly threadRef: ScopedThreadRef | null;
+  readonly visitRef: ScopedThreadRef | null;
+}) {
   const screenIsFocused = useIsFocused();
   const appIsActive = useAppActive();
   const threadRef = screenIsFocused && appIsActive ? props.threadRef : null;
@@ -459,6 +462,10 @@ function ThreadViewEffects(props: { readonly threadRef: ScopedThreadRef | null }
     return () => module.setThreadVisible(environmentId, threadId, false);
   }, [environmentId, threadId]);
   useAtomMount(threadStreamHaptics(threadRef));
+  // The tracker follows focus and the app state itself, so returning is not a new open.
+  const navigation = useNavigation();
+  const [threadVisitTracker] = useState(() => createScreenVisitTracker(navigation));
+  useAtomMount(threadVisitTracker(props.visitRef));
   useAtomMount(
     previewEnvironment.htmlPreviewTheme(
       config?.environment.capabilities.htmlPreviewTheme === true ? threadRef : null,
@@ -512,15 +519,31 @@ const wakeAwareVisitShell = Atom.family((key: string) => {
   }).pipe(Atom.withLabel(`mobile-thread-visit-shell:${key}`));
 });
 
-const threadVisitTracker = createThreadVisitTracker({
-  threadOpens,
-  threadShellAtom: (ref) => wakeAwareVisitShell(threadKey(ref)),
-  sessionGenerationAtom: environmentCatalog.sessionGenerationAtom,
-  visit: threadEnvironment.visit,
-});
+// A result that lands in the background or under another screen is still unread, and its phone
+// alert must go out.
+function createScreenVisitTracker(screen: {
+  readonly isFocused: () => boolean;
+  readonly addListener: (type: "focus" | "blur", listener: () => void) => () => void;
+}) {
+  return createThreadVisitTracker({
+    threadOpens,
+    threadShellAtom: (ref) => wakeAwareVisitShell(threadKey(ref)),
+    sessionGenerationAtom: environmentCatalog.sessionGenerationAtom,
+    visit: threadEnvironment.visit,
+    viewingAtom: Atom.make((get) => {
+      const isViewed = () => screen.isFocused() && isAppActive();
+      const update = () => get.setSelf(isViewed());
+      get.addFinalizer(subscribeAppState(update));
+      get.addFinalizer(screen.addListener("focus", update));
+      get.addFinalizer(screen.addListener("blur", update));
+      return isViewed();
+    }).pipe(Atom.withLabel("mobile:thread-viewed")),
+  });
+}
 
 // Android's default long-press timeout, when a TextView starts its selection.
 const ANDROID_LONG_PRESS_MS = 400;
+const NO_WORKFLOW_AGENTS_ATOM = Atom.make(undefined);
 const NO_RUN_STOP_ATOM = Atom.make<RunStopPresentation | null>(null).pipe(
   Atom.withLabel("mobile-thread-run-stop:empty"),
 );
@@ -528,6 +551,9 @@ const NO_RUN_STOP_ATOM = Atom.make<RunStopPresentation | null>(null).pipe(
 // Past the composer's height animation.
 const COMPOSER_HEIGHT_SETTLE_MS = COMPOSER_TRANSITION_DURATION_MS + 40;
 
+const NOT_CATCHING_UP_ATOM = Atom.make(false).pipe(
+  Atom.withLabel("mobile-thread-catching-up:empty"),
+);
 const EMPTY_TIMELINE_SEQUENCE_ATOM = Atom.make(0).pipe(
   Atom.withLabel("mobile-thread-timeline-sequence:empty"),
 );
@@ -773,8 +799,12 @@ function ThreadDetailBody(
   const openAtLastUserMessage = useAtomValue(openThreadsAtLastUserMessageAtom);
   const hasSubagents = useThreadHasSubagents(selectedThreadDetailRef);
   const forkThread = useForkThread();
-  const turnSubagents = useThreadTurnSubagents(selectedThreadDetailRef);
-  const agentsSegment = hasSubagents ? resolveSubagentPillSegment(turnSubagents, messages) : null;
+  const activeAgentCount = useAtomValue(threadActiveAgentCountAtom(selectedThreadDetailRef));
+  const workflowAgents = useAtomValue(
+    selectedThreadDetailRef === null
+      ? NO_WORKFLOW_AGENTS_ATOM
+      : environmentThreadDetails.workflowAgentCountsAtom(selectedThreadDetailRef),
+  );
   const defaultComposerEditorRef = useRef<ComposerEditorHandle>(null);
   const composerEditorRef = props.draftMode?.editorRef ?? defaultComposerEditorRef;
   const isProviderSubagent = isProviderNativeSubagentThread(props.selectedThread.source);
@@ -1278,11 +1308,16 @@ function ThreadDetailBody(
     showWorkingControl ||
     reservesStatusRoom ||
     queuedCount > 0 ||
-    agentsSegment !== null ||
     devicePreviewCount > 0 ||
     browserTabCount > 0;
   const selectedThreadFeed = props.selectedThreadFeed;
   const rowsRef = selectedThreadFeed === undefined ? selectedThreadDetailRef : null;
+  // Read only for a jump, so a plain open does not render again when its sync answers.
+  const catchingUp = useAtomValue(
+    !props.messageJump || selectedThreadDetailRef === null
+      ? NOT_CATCHING_UP_ATOM
+      : environmentThreadDetails.catchingUpAtom(selectedThreadDetailRef),
+  );
   const rowsHaveUserMessage = useQuietVisibleTurnItemsValue(rowsRef, selectHasUserMessage);
   const hasUserMessage =
     selectedThreadFeed === undefined
@@ -1469,15 +1504,20 @@ function ThreadDetailBody(
     },
     [questionInFlow],
   );
+  // An in-flow question shares the room above it with the floating control.
+  const inFlowControlReserve =
+    questionInFlow && showFloatingStatus ? FLOATING_WORKING_CONTROL_COVERAGE : 0;
   const pendingUserInputMaxHeight = useDerivedValue(() =>
     derivePendingUserInputMaxHeight({
       windowHeight: screenAreaHeight,
       keyboardHeight: keyboardStickyEnabled ? -keyboardTranslation.value : 0,
       navigationHeaderHeight,
-      // An in-flow question shares the room above it with the floating control.
-      composerOverlapHeight:
-        composerBottomInset +
-        (questionInFlow && showFloatingStatus ? FLOATING_WORKING_CONTROL_COVERAGE : 0),
+      composerOverlapHeight: composerBottomInset + inFlowControlReserve,
+      // Reserved even while no control shows: resizing when scroll-to-end appears could loop.
+      growthReserve:
+        activeUserInputRequestId !== null
+          ? FLOATING_WORKING_CONTROL_COVERAGE - inFlowControlReserve + controlInsets.bottom
+          : null,
     }),
   );
   // A question pads itself clear of the bottom inset, below the card's own height limit.
@@ -1493,6 +1533,7 @@ function ThreadDetailBody(
       keyboardHeight: keyboardStickyEnabled ? -keyboardTranslation.value : 0,
       navigationHeaderHeight,
       composerOverlapHeight,
+      growthReserve: null,
     }),
     flexGrow: 0,
   }));
@@ -1633,14 +1674,6 @@ function ThreadDetailBody(
     }
   };
   const showContent = props.showContent ?? true;
-  // Showing the thread counts as viewing it, before its live shell arrives too.
-  useAtomMount(
-    threadVisitTracker(
-      showContent && !props.draftMode
-        ? { environmentId: props.environmentId, threadId: props.selectedThread.id }
-        : null,
-    ),
-  );
   const layoutVariant = props.layoutVariant ?? "compact";
   const isSplitLayout = layoutVariant !== "compact";
   const contentMaxWidth =
@@ -1979,7 +2012,15 @@ function ThreadDetailBody(
 
   return (
     <View className="flex-1" onLayout={handleScreenLayout}>
-      <ThreadViewEffects threadRef={selectedThreadDetailRef} />
+      <ThreadViewEffects
+        threadRef={selectedThreadDetailRef}
+        // Showing the thread counts as viewing it, before its live shell arrives too.
+        visitRef={
+          showContent && !props.draftMode
+            ? { environmentId: props.environmentId, threadId: props.selectedThread.id }
+            : null
+        }
+      />
       {!usesNativeWorkspaceColumns ? <NativeLayoutObserver onChange={setScreenMetrics} /> : null}
       {props.draftMode ? (
         props.draftMode.content(
@@ -2028,6 +2069,8 @@ function ThreadDetailBody(
                   repositoryIdentity={props.repositoryIdentity}
                   feed={props.selectedThreadFeed}
                   childThreadInputs={childThreadInputs}
+                  activeAgentCount={activeAgentCount}
+                  workflowAgents={workflowAgents}
                   onOpenAgents={
                     hasSubagents
                       ? () => {
@@ -2083,6 +2126,7 @@ function ThreadDetailBody(
                   historyControls={props.historyControls}
                   {...(props.pins ? { pins: props.pins } : {})}
                   messageJump={props.messageJump ?? null}
+                  catchingUp={catchingUp}
                   {...(props.onMessageJumpFailed
                     ? { onMessageJumpFailed: props.onMessageJumpFailed }
                     : {})}
@@ -2214,18 +2258,6 @@ function ThreadDetailBody(
                     }
                     showScrollToEnd={showScrollToEndButton}
                     onScrollToEnd={handleScrollToEnd}
-                    agents={agentsSegment}
-                    onOpenAgents={() => {
-                      Keyboard.dismiss();
-                      if (props.onOpenAgentsInspector) {
-                        props.onOpenAgentsInspector();
-                        return;
-                      }
-                      navigation.navigate("ThreadAgents", {
-                        environmentId: props.environmentId,
-                        threadId: props.selectedThread.id,
-                      });
-                    }}
                     queuedCount={queuedCount}
                     onOpenQueue={() => {
                       Keyboard.dismiss();

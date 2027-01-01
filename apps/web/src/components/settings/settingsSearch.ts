@@ -7,6 +7,7 @@ import {
   STATIC_KEYBINDING_COMMANDS,
   type KeybindingCommand,
 } from "@supaterm/contracts/keybindings";
+import { PHONE_ALERT_HOLD_TITLE } from "@supaterm/client-runtime/phone-alert-hold";
 import { languageSearchTerms } from "@supaterm/client-runtime/locales";
 import type { EnvironmentConnectionPhase } from "@supaterm/client-runtime/connection";
 import {
@@ -82,6 +83,7 @@ export interface SettingsSearchItem {
   readonly wslAvailableOnly?: boolean;
   readonly fastWorktreeCheckoutOnly?: boolean;
   readonly deleteOldToolCallsOnly?: boolean;
+  readonly phoneAlertHoldOnly?: boolean;
   readonly peerLinksOnly?: boolean;
   readonly requiresToolApprovals?: boolean;
   readonly requiresAgentMcpServerUpdates?: boolean;
@@ -100,6 +102,7 @@ export interface SettingsSearchAvailability {
   readonly hasThreadAutoMarkDone: boolean;
   readonly hasFastWorktreeCheckoutEnvironment?: boolean;
   readonly hasDeleteOldToolCallsEnvironment?: boolean;
+  readonly hasPhoneAlertHoldEnvironment?: boolean;
   readonly hasPeerLinkHost?: boolean;
   readonly hasToolApprovals?: boolean;
   readonly hasPrimaryEnvironment?: boolean;
@@ -481,6 +484,15 @@ const SETTINGS_ROWS = [
       msg("Notifications"),
       msg("notification sound quiet completion finished approval input failure"),
     ],
+  },
+  {
+    id: "phone-alert-hold",
+    title: PHONE_ALERT_HOLD_TITLE,
+    to: "/settings/general",
+    phoneAlertHoldOnly: true,
+    // Searching "phone" is for pairing one.
+    secondary: true,
+    searchTerms: [msg("mobile push notification delay quiet mute read active desk away")],
   },
   {
     id: "in-app-notifications",
@@ -1783,6 +1795,7 @@ const SETTINGS_SUBSECTIONS = {
       "thread-notifications",
       "notification-sound",
       "notifications-only-when-needed",
+      "phone-alert-hold",
       "in-app-notifications",
     ],
   },
@@ -2163,6 +2176,7 @@ export function filterAvailableSettingsSearchItems(
       (!item.requiresToolApprovals || availability.hasToolApprovals === true) &&
       (!item.peerLinksOnly || availability.hasPeerLinkHost === true) &&
       (!item.deleteOldToolCallsOnly || availability.hasDeleteOldToolCallsEnvironment === true) &&
+      (!item.phoneAlertHoldOnly || availability.hasPhoneAlertHoldEnvironment === true) &&
       (!item.requiresAgentMcpServerUpdates || availability.hasAgentMcpServerUpdates === true) &&
       (!item.secretProvidersOnly || availability.hasSecretProvidersEnvironment === true),
   );

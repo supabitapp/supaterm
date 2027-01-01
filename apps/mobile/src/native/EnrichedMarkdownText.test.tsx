@@ -34,6 +34,9 @@ vi.mock("react-native-enriched-markdown", () => ({ EnrichedMarkdownText: "Enrich
 vi.mock("../features/settings/appearance/AppearancePreferencesProvider", () => ({
   useAppearancePreferences: () => ({ themeAppearance: "light", mathRenderingEnabled: true }),
 }));
+vi.mock("../features/threads/ThreadMarkdownImage", async () => ({
+  MarkdownImageAlignContext: (await import("react")).createContext(undefined),
+}));
 vi.mock("../components/ui/Menu", () => ({ Menu: "Menu" }));
 vi.mock("../lib/copyTextWithHaptic", () => ({ copyTextWithHaptic: vi.fn() }));
 vi.mock("../lib/composerContextClipboard", () => ({ attachComposerContextClipboard: vi.fn() }));
@@ -86,4 +89,28 @@ it("gives the native renderer its selection menu and screen reader labels in the
 
   expect(response).toMatchObject(translated);
   expect(math).toMatchObject(translated);
+});
+
+it("aligns each HTML-wrapped section and keeps its checkboxes pointing at the document's tasks", async () => {
+  const onTaskListItemPress = vi.fn();
+  const root = await act(async () =>
+    create(
+      <MobileEnrichedMarkdownText
+        markdown={'- [ ] first\n\n<div align="center">\n\n# Title\n\n</div>\n\n- [ ] second'}
+        textStyle={textStyle}
+        onTaskListItemPress={onTaskListItemPress}
+      />,
+    ),
+  );
+  const sections = root.root
+    .findAllByType("EnrichedMarkdownText" as never)
+    .map((section) => section.props);
+
+  expect(sections.map((section) => section.markdownStyle.h1.textAlign)).toEqual([
+    undefined,
+    "center",
+    undefined,
+  ]);
+  sections[2]!.onTaskListItemPress({ index: 0, checked: true, text: "second" });
+  expect(onTaskListItemPress).toHaveBeenCalledWith({ index: 1, checked: true, text: "second" });
 });

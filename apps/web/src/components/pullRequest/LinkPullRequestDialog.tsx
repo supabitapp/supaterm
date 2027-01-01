@@ -8,7 +8,7 @@ import {
 import { scopedThreadKey } from "@supaterm/client-runtime/environment";
 import { useAtomValue } from "@effect/atom-react";
 import { settlePromise, squashAtomCommandFailure } from "@supaterm/client-runtime/state/runtime";
-import { useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
 
 import { usePullRequestPreviewTarget } from "~/lib/openPullRequestLink";
 import { cn } from "~/lib/utils";
@@ -147,6 +147,7 @@ function LinkPullRequestDialog({ open, threadRef, onOpenChange }: LinkPullReques
   const gt = useGT();
   const inputRef = useRef<HTMLInputElement>(null);
   const submittingRef = useRef(false);
+  const validationId = useId();
   const [reference, setReference] = useState("");
   const [dirty, setDirty] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
@@ -228,6 +229,8 @@ function LinkPullRequestDialog({ open, threadRef, onOpenChange }: LinkPullReques
               </InputGroupAddon>
               <InputGroupInput
                 ref={inputRef}
+                aria-invalid={validation !== null || undefined}
+                aria-describedby={validation !== null ? validationId : undefined}
                 font="mono"
                 placeholder={gt`Pull request URL or #42`}
                 value={reference}
@@ -252,6 +255,7 @@ function LinkPullRequestDialog({ open, threadRef, onOpenChange }: LinkPullReques
               />
             </InputGroup>
             <p
+              id={validationId}
               aria-live="polite"
               aria-atomic="true"
               className={validation === null ? "sr-only" : "mt-4 text-destructive text-xs"}

@@ -5,7 +5,8 @@ import {
   type ComposerPathSearchTarget,
 } from "@supaterm/client-runtime/state/threads";
 import {
-  mergeBranchRefPages,
+  appendBranchPageCursor,
+  summarizeBranchRefPages,
   type VcsRefTarget,
   vcsRefsCacheStateAtom,
   vcsRefsLiveRevisionAtom,
@@ -40,6 +41,8 @@ import { normalizeThreadSearchQuery } from "@supaterm/shared/String";
 import * as Cause from "effect/Cause";
 import * as Schema from "effect/Schema";
 import * as Effect from "effect/Effect";
+import * as Option from "effect/Option";
+import * as Stream from "effect/Stream";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Atom from "effect/reactivity/Atom";
 import * as AtomRegistry from "effect/reactivity/AtomRegistry";
@@ -138,6 +141,8 @@ export function useThreadSearch(
   readonly isPending: boolean;
   /** False until the final response (or settle window) has rendered once, so all timely environments rank fairly. */
   readonly isSettled: boolean;
+  /** Locks the order until the query or sort changes, for when the user touches the results. Undefined with nothing to lock. */
+  readonly holdOrder: (() => void) | undefined;
   /** No environment could run the search for the current query, so an empty result is not "no matches". */
   readonly failed: boolean;
 } {
@@ -195,6 +200,10 @@ export function useThreadSearch(
   if (settledKey !== null && settledKey !== shownKey) {
     setSettledKey(null);
   }
+  // Not the search key: that changes when another environment connects, and touched rows stay put.
+  const holdKey = JSON.stringify([visible.query, scope.newestFirst === true]);
+  const [heldKey, setHeldKey] = useState<string | null>(null);
+  if (heldKey !== null && heldKey !== holdKey) setHeldKey(null);
   // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- mounts the shown search results' rows into the thread family registry until newer results replace them
   useEffect(() => {
     if (shownKey === null) return;
@@ -232,12 +241,14 @@ export function useThreadSearch(
       window.clearTimeout(timer);
     };
   }, [settleDelayMs, shownKey]);
-  const isSettled = shownKey !== null && settledKey === shownKey;
+  const isHeld = heldKey === holdKey;
+  const isSettled = isHeld || (shownKey !== null && settledKey === shownKey);
   return {
     matches: visible.matches,
     query: visible.query,
     isPending,
     isSettled,
+    holdOrder: shownKey === null || isHeld ? undefined : () => setHeldKey(holdKey),
     failed,
   };
 }
@@ -259,22 +270,25 @@ function vcsRefPageAtom(targetKey: string, cursor: number | undefined) {
 export function readInitialBranchRefs(environmentId: EnvironmentId, cwd: string) {
   const page = vcsRefPageAtom(JSON.stringify([environmentId, cwd, ""]), undefined);
   return Effect.runPromise(
-    AtomRegistry.getResult(appAtomRegistry, page).pipe(
-      Effect.map((result) => result.refs),
+    AtomRegistry.toStream(appAtomRegistry, page).pipe(
+      Stream.map((result) => AsyncResult.getOrElse(result, () => null)),
+      Stream.filter((result): result is VcsListRefsResult => result !== null),
+      Stream.runHead,
+      Effect.map(Option.match({ onNone: () => EMPTY_REFS, onSome: (result) => result.refs })),
       Effect.timeout("5 seconds"),
-      Effect.orElseSucceed(() => []),
+      Effect.orElseSucceed(() => EMPTY_REFS),
     ),
   );
 }
 
-const EMPTY_VCS_REF_PAGES_ATOM = Atom.make<
-  ReadonlyArray<Atom.Type<ReturnType<typeof vcsRefPageAtom>>>
->([]).pipe(Atom.withLabel("web:vcs-ref-pages:empty"));
+const EMPTY_VCS_REF_PAGES_ATOM = Atom.make(summarizeBranchRefPages<unknown>([])).pipe(
+  Atom.withLabel("web:vcs-ref-pages:empty"),
+);
 
 const vcsRefPagesAtom = Atom.family((pagesKey: string) => {
   const [targetKey, cursors] = JSON.parse(pagesKey) as [string, Array<number | null>];
   const pageAtoms = cursors.map((cursor) => vcsRefPageAtom(targetKey, cursor ?? undefined));
-  return Atom.make((get) => pageAtoms.map((atom) => get(atom))).pipe(
+  return Atom.make((get) => summarizeBranchRefPages(pageAtoms.map((atom) => get(atom)))).pipe(
     Atom.withLabel(`web:vcs-ref-pages:${pagesKey}`),
   );
 });
@@ -296,7 +310,7 @@ export function usePaginatedBranches(target: VcsRefTarget, providedResolve?: Mes
     environmentId !== null && cwd !== null ? JSON.stringify([environmentId, cwd, query]) : null;
   const cursors = pagination.targetKey === targetKey ? pagination.cursors : INITIAL_BRANCH_CURSORS;
   const pagesKey = targetKey === null ? null : JSON.stringify([targetKey, cursors]);
-  const results = useAtomValue(
+  const { results, data, failed } = useAtomValue(
     pagesKey === null ? EMPTY_VCS_REF_PAGES_ATOM : vcsRefPagesAtom(pagesKey),
   );
   const refsCacheState = useAtomValue(
@@ -307,23 +321,6 @@ export function usePaginatedBranches(target: VcsRefTarget, providedResolve?: Mes
       ? EMPTY_VCS_REFS_LIVE_REVISION_ATOM
       : vcsRefsLiveRevisionAtom({ environmentId, cwd }),
   );
-  const values = results.flatMap((result) => {
-    const value = AsyncResult.getOrElse(result, () => null);
-    return value === null ? [] : [value];
-  });
-  const first = values[0] ?? null;
-  const last = values.at(-1) ?? null;
-  const data: VcsListRefsResult | null =
-    first === null || last === null
-      ? null
-      : {
-          refs: mergeBranchRefPages(values),
-          isRepo: first.isRepo,
-          hasPrimaryRemote: first.hasPrimaryRemote,
-          nextCursor: last.nextCursor,
-          totalCount: Math.max(...values.map((value) => value.totalCount)),
-        };
-  const failed = results.find((result) => result._tag === "Failure");
   const isPending = results.some((result) => result.waiting);
   const isLoadingFirstPage = data === null && isPending && failed === undefined;
   // A new search keeps showing the last refs from the same checkout until its first page arrives.
@@ -356,15 +353,18 @@ export function usePaginatedBranches(target: VcsRefTarget, providedResolve?: Mes
   };
   const nextCursor = data?.nextCursor;
   const loadNext = () => {
-    if (targetKey === null || nextCursor === null || nextCursor === undefined) {
+    if (
+      targetKey === null ||
+      isFetchingNextPage ||
+      nextCursor === null ||
+      nextCursor === undefined
+    ) {
       return;
     }
     setPagination((current) => {
       const currentCursors =
         current.targetKey === targetKey ? current.cursors : INITIAL_BRANCH_CURSORS;
-      return currentCursors.includes(nextCursor)
-        ? { targetKey, cursors: currentCursors }
-        : { targetKey, cursors: [...currentCursors, nextCursor] };
+      return { targetKey, cursors: appendBranchPageCursor(currentCursors, nextCursor) };
     });
   };
 

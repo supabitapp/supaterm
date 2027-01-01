@@ -1,7 +1,10 @@
 import type { ReferenceContextRecord } from "../../lib/composerContextRecords";
-import { resolveQueuedEditExit } from "@supaterm/client-runtime/queued-run-edit";
+import {
+  makeQueuedRunEditStore,
+  resolveQueuedEditExit,
+} from "@supaterm/client-runtime/queued-run-edit";
 import * as Equal from "effect/Equal";
-import type { EnvironmentId, ThreadId } from "@supaterm/contracts/baseSchemas";
+import type { EnvironmentId, MessageId, RunId, ThreadId } from "@supaterm/contracts/baseSchemas";
 import type {
   ChatAttachment,
   ChatFileAttachment,
@@ -38,6 +41,7 @@ import {
   type ComposerImageAttachment,
   type ComposerThreadTarget,
 } from "../../composerDraftStore";
+import { appAtomRegistry } from "../../rpc/atomRegistry";
 import { movePendingKeys } from "./pendingKeys";
 import {
   countPreparingComposerImages,
@@ -64,6 +68,29 @@ import { elementContextToPreviewAnnotation } from "../../lib/elementContext";
 import type { TerminalContextDraft } from "../../lib/terminalContext";
 import type { ReviewCommentContext } from "../../reviewCommentContext";
 import { msg, getMessages } from "gt-react";
+
+export interface EditingQueuedRun {
+  readonly threadId: ThreadId;
+  readonly runId: RunId;
+  readonly messageId: MessageId;
+  readonly originalText: string;
+  readonly originalModelSelection?: ModelSelection;
+  readonly followsThreadSelection: boolean;
+  readonly originalAttachments: ReadonlyArray<ChatAttachment>;
+  readonly existingAttachments: ReadonlyArray<ChatAttachment>;
+  readonly context?: OrchestrationMessageContext | undefined;
+  /** The reply the edit draft owns, so a cancelled or replaced one is not kept from `context`. */
+  readonly originalReply?: ResponseContextRecord | undefined;
+  readonly originalContextRecords: ReadonlyArray<ComposerContextRecord>;
+  readonly originalPreviewAnnotations: HydratedQueuedEditContext["originalPreviewAnnotations"];
+  readonly lossyAnnotationIds: HydratedQueuedEditContext["lossyAnnotationIds"];
+}
+
+// Keyed by the route thread, so an edit survives navigating away and back.
+export const queuedRunEdits = makeQueuedRunEditStore<EditingQueuedRun>({
+  registry: appAtomRegistry,
+  label: "web-queued-run-edits",
+});
 
 export function isQueuedImageAttachment(
   attachment: ChatAttachment,

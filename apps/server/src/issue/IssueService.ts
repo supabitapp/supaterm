@@ -101,11 +101,11 @@ function withCredentialScope<A>(
   project: SupportedProject,
   read: (fingerprint: string) => Effect.Effect<A, IssueTrackerError>,
 ) {
-  return project.api.withCredentialScope?.(project.host, project.scope, read) ?? read("");
+  return project.api.withCredentialScope?.(project.requestHost, project.scope, read) ?? read("");
 }
 
 function detailCacheKey(project: SupportedProject, key: string, brief: boolean) {
-  return [project.tracker, project.host, project.accountId ?? "", project.scope, key]
+  return [project.tracker, project.requestHost, project.accountId ?? "", project.scope, key]
     .map((part) => part.toLowerCase())
     .concat(brief ? "brief" : [])
     .join(" ");
@@ -130,6 +130,8 @@ export function trackerDetail(error: IssueTrackerError): string {
 interface ProjectTrackerBinding {
   readonly tracker: IssueTrackerKind;
   readonly host: string;
+  /** The host[:port] sent to the tracker driver; differs from `host` when an HTTP remote names a port. */
+  readonly requestHost: string;
   readonly scope: string;
   /** The standalone tracker account the scope is read with; null for git hosts and first accounts. */
   readonly accountId: IssueTrackerAccountId | null;
@@ -141,6 +143,14 @@ interface SupportedProject extends ProjectTrackerBinding {
   readonly api: IssueTrackerApi;
 }
 
+/** An HTTP remote or web URL names its server's web host, port included. */
+function httpRemoteHost(value: string | undefined): string | null {
+  const url = value === undefined ? null : parseUrl(value);
+  return url !== null && (url.protocol === "http:" || url.protocol === "https:")
+    ? url.host.toLowerCase()
+    : null;
+}
+
 /**
  * The git-host path of resolution: the tracker is the host's own, named like the remote's
  * provider kind. A fork reads its upstream and its own repository.
@@ -148,8 +158,13 @@ interface SupportedProject extends ProjectTrackerBinding {
 function resolveGitHostBindings(
   project: OrchestrationProjectShell,
 ): ReadonlyArray<ProjectTrackerBinding> {
+  const remoteHost =
+    httpRemoteHost(project.repositoryIdentity?.webUrl) ??
+    httpRemoteHost(project.repositoryIdentity?.locator.remoteUrl);
   return sourceControlDefinitions.issueBindings(project.repositoryIdentity).map((binding) => ({
     ...binding,
+    requestHost:
+      remoteHost !== null && remoteHost.startsWith(`${binding.host}:`) ? remoteHost : binding.host,
     tracker: IssueTrackerKind.make(binding.tracker),
     accountId: null,
   }));
@@ -165,16 +180,21 @@ function findStandaloneIssueUrl(trackers: ReadonlyArray<StandaloneIssueTrackerAp
   return null;
 }
 
+function bindingQualifier(project: ProjectTrackerBinding): ReadonlyArray<string> {
+  return [
+    ...(project.requestHost === project.host ? [] : [project.requestHost]),
+    ...(project.accountId === null ? [] : [project.accountId]),
+  ];
+}
+
 /** Lower case, so a scope keeps its cursor whichever project's spelling is read. Clients group by the leading host. */
 function listCursorKey(project: ProjectTrackerBinding): string {
-  const scope = project.scope.toLowerCase();
-  return project.accountId === null
-    ? `${project.host} ${scope}`
-    : `${project.host} ${project.accountId}/${scope}`;
+  return `${project.host} ${[...bindingQualifier(project), project.scope.toLowerCase()].join("/")}`;
 }
 
 function viewerKey(project: ProjectTrackerBinding): string {
-  return project.accountId === null ? project.host : `${project.host} ${project.accountId}`;
+  const qualifier = bindingQualifier(project).join("/");
+  return qualifier.length === 0 ? project.host : `${project.host} ${qualifier}`;
 }
 
 function isTrackerUnusable(error: IssueTrackerError): boolean {
@@ -313,6 +333,7 @@ const make = Effect.gen(function* () {
     return issueTrackerBindingScopes(binding).map((scope) => ({
       tracker: binding.tracker,
       host,
+      requestHost: host,
       scope,
       accountId,
     }));
@@ -450,6 +471,7 @@ const make = Effect.gen(function* () {
               accountId: null,
               tracker: ref.tracker,
               host: api.standalone.host,
+              requestHost: api.standalone.host,
               scope: ref.scope.trim(),
               writable: true,
             }),
@@ -477,7 +499,8 @@ const make = Effect.gen(function* () {
             return yield* requireStandaloneProject(ref, api);
           }
           const onHost = onTracker.filter(
-            (candidate) => host === undefined || candidate.host === host,
+            (candidate) =>
+              host === undefined || candidate.host === host || candidate.requestHost === host,
           );
           const scope = ref.scope.trim();
           const own = onHost.find(
@@ -543,7 +566,7 @@ const make = Effect.gen(function* () {
         project.api
           .getViewer({
             cwd: project.project.workspaceRoot,
-            host: project.host,
+            host: project.requestHost,
             scope: project.scope,
           })
           .pipe(
@@ -613,7 +636,7 @@ const make = Effect.gen(function* () {
                 project.api.listIssues({
                   ...filter,
                   cwd: project.project.workspaceRoot,
-                  host: project.host,
+                  host: project.requestHost,
                   scope: project.scope,
                   state: input.state,
                   limit,
@@ -734,10 +757,10 @@ const make = Effect.gen(function* () {
     const project = yield* requireProject(input);
     const read = project.api.getIssueSummaries;
     if (!read) return yield* unsupported("summaries", "reading linked issues together");
-    const { tracker, host, scope } = project;
+    const { tracker, host, requestHost, scope } = project;
     const items = yield* read({
       cwd: project.project.workspaceRoot,
-      host,
+      host: requestHost,
       scope,
       keys: input.keys,
     }).pipe(Effect.mapError(toIssueError("summaries")));
@@ -754,7 +777,7 @@ const make = Effect.gen(function* () {
               fingerprint,
               project.api.getIssue({
                 cwd: project.project.workspaceRoot,
-                host: project.host,
+                host: project.requestHost,
                 scope: project.scope,
                 key: input.key,
                 brief,
@@ -780,7 +803,7 @@ const make = Effect.gen(function* () {
         const read = project.api.getIssueLink ?? project.api.getIssue;
         return read({
           cwd: project.project.workspaceRoot,
-          host: project.host,
+          host: project.requestHost,
           scope: project.scope,
           key: input.key,
         }).pipe(
@@ -796,7 +819,7 @@ const make = Effect.gen(function* () {
         project.api
           .getComments({
             cwd: project.project.workspaceRoot,
-            host: project.host,
+            host: project.requestHost,
             scope: project.scope,
             key: input.key,
             cursor: input.cursor,
@@ -813,7 +836,7 @@ const make = Effect.gen(function* () {
           : project.api
               .listTemplates({
                 cwd: project.project.workspaceRoot,
-                host: project.host,
+                host: project.requestHost,
                 scope: project.scope,
               })
               .pipe(Effect.mapError(toIssueError("templates"))),
@@ -829,7 +852,7 @@ const make = Effect.gen(function* () {
           : project.api
               .listCandidates({
                 cwd: project.project.workspaceRoot,
-                host: project.host,
+                host: project.requestHost,
                 scope: project.scope,
                 ...(input.query?.trim() ? { query: input.query.trim() } : {}),
               })
@@ -845,7 +868,7 @@ const make = Effect.gen(function* () {
           : project.api
               .create({
                 cwd: project.project.workspaceRoot,
-                host: project.host,
+                host: project.requestHost,
                 scope: project.scope,
                 title: input.title,
                 body: input.body,
@@ -872,7 +895,7 @@ const make = Effect.gen(function* () {
           : project.api
               .comment({
                 cwd: project.project.workspaceRoot,
-                host: project.host,
+                host: project.requestHost,
                 scope: project.scope,
                 key: input.key,
                 body: input.body,
@@ -905,7 +928,7 @@ const make = Effect.gen(function* () {
         return project.api
           .update({
             cwd: project.project.workspaceRoot,
-            host: project.host,
+            host: project.requestHost,
             scope: project.scope,
             key: input.key,
             title: input.title,
@@ -928,7 +951,7 @@ const make = Effect.gen(function* () {
         return project.api
           .setState({
             cwd: project.project.workspaceRoot,
-            host: project.host,
+            host: project.requestHost,
             scope: project.scope,
             key: input.key,
             state: input.state,
@@ -948,7 +971,7 @@ const make = Effect.gen(function* () {
           : project.api
               .setReaction({
                 cwd: project.project.workspaceRoot,
-                host: project.host,
+                host: project.requestHost,
                 scope: project.scope,
                 key: input.key,
                 subjectId: input.subjectId,
@@ -1037,7 +1060,7 @@ const make = Effect.gen(function* () {
       const authority = new URL(url).host.toLowerCase();
       const { supported } = yield* listProjects({ host: link.host, authority });
       const onHost = supported.filter((project) => project.tracker === tracker);
-      const onAuthority = onHost.filter((project) => project.host === authority);
+      const onAuthority = onHost.filter((project) => project.requestHost === authority);
       const onTracker = onAuthority.length > 0 ? onAuthority : onHost;
       const preferFirst = (projects: ReadonlyArray<SupportedProject>) =>
         projects.find((project) => project.project.id === preferredProjectId) ?? projects[0];

@@ -1,4 +1,5 @@
 import { SideThreadsOpenContext } from "../../hooks/useSideThreadTrigger";
+import { deriveWorkflowAgentCounts } from "@supaterm/shared/orchestrationV2PendingBackgroundWork";
 import type { LegendListRef } from "@legendapp/list/react";
 import { resolveThreadWorkingStartedAt } from "@supaterm/client-runtime/state/models";
 import {
@@ -152,6 +153,7 @@ export function ReadOnlyThreadTimeline(props: {
           runningRunId={runningRunId}
           turnDiffSummaries={NO_TURN_DIFFS}
           runs={projection.runs}
+          workflowAgents={deriveWorkflowAgentCounts(projection.subagents)}
           routeThreadKey={threadKey}
           supportsConversationRollback={false}
           onRevertToTurnCount={ignore}

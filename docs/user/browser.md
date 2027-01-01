@@ -6,7 +6,7 @@ Supaterm includes a browser beside your conversation so you and your agents can 
 
 - Open the right panel in a thread and choose **Browser**, or click a running dev server in the thread's **Servers** list.
 - **Local vs. remote**: In the desktop app, tabs for your local environment run natively. Web and mobile stream tabs from the host's headless Chrome, which downloads on first use (see [Browser host setup](./remote-access.md#browser-host-setup)). In the desktop app, tabs you open for a remote environment load locally (see [Browser on a remote environment](./remote-access.md#browser-on-a-remote-environment)).
-- **Passkeys**: Streamed tabs can't use passkeys from the device you're viewing on. If nothing answers a passkey sign-in or registration you start, it fails after about 30 seconds. Use another sign-in method or your own browser.
+- **Passkeys**: Streamed tabs can't use passkeys from the device you're viewing on. Use another sign-in method or your own browser.
 - **Find on page**: Press `mod+f` inside a desktop browser tab, or choose **Find on page** from the tab's **⋮** menu if the page intercepts `mod+f`.
 - **Default browser (macOS)**: You can set the desktop app as your [default web browser](./default-browser.md).
 - **From the terminal**: On Linux hosts, pages that commands in a thread's terminal open, like sign-in links, can open as tabs here. On the desktop app this follows **Open links in** ([details](./terminal.md#links-that-open-a-browser)).
@@ -31,8 +31,6 @@ Configure defaults in **Settings → Browser**. Profiles, link handling, viewpor
 - **Screenshots and recordings**: Click the camera button to capture a screenshot, or Shift-click it to record. Set **Browser recording frame rate** and **Browser recording overlays** (key presses and mouse presses) in **Settings → Browser**. Key press overlays skip password fields.
 
 ## Agent browser access
-
-Agents can open tabs, navigate, click, type, read accessibility snapshots, and take screenshots and recordings with Supaterm's `preview_*` tools.
 
 - Toggle **Agent browser access** in **Settings → Browser** or, on mobile, **Settings → Threads → Preview browser**. Set it per environment or override it for a project. The change applies when the next agent session starts.
 - With access on, new Claude sessions can also connect to [Claude in Chrome](./providers-claude.md#claude-in-chrome) on the machine running Claude and use sites where you're signed in. Turning access off stops automatic connections. Explicit Claude settings such as `--chrome` still apply.

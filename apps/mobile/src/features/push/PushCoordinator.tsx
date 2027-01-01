@@ -19,6 +19,7 @@ import {
   noteActivitySend,
   pushPreferences,
 } from "./subscriptions";
+import { liveActivityEnvironmentAtom, liveActivityShows } from "./liveActivityEnvironment";
 import { environmentPresentations } from "../../state/presentation";
 import { liveActivityPreview } from "../../widgets/agentActivitySnapshot";
 import * as Option from "effect/Option";
@@ -297,6 +298,9 @@ function RefreshRegistration({ id }: { id: EnvironmentId }) {
   const locale = useLocale();
   const supported = useAtomValue(serverEnvironment.configValueAtom(id), supportsLiveUpdates);
   const keyId = useAtomValue(activePushHosts, (hosts) => hosts.get(id));
+  const onCard = useAtomValue(liveActivityEnvironmentAtom, (filter) =>
+    liveActivityShows(filter, id),
+  );
   // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- apply device preferences and labels to each newly connected host
   useEffect(() => {
     if (!preferences?.enabled || !locale) return;
@@ -311,7 +315,7 @@ function RefreshRegistration({ id }: { id: EnvironmentId }) {
       clearTimeout(timer);
     };
   }, [preferences, id, locale]);
-  return preferences?.enabled && preferences.live && supported && keyId ? (
+  return preferences?.enabled && preferences.live && supported && onCard && keyId ? (
     <LiveActivity key={keyId} id={id} keyId={keyId} />
   ) : null;
 }
@@ -332,7 +336,13 @@ export function PushCoordinator() {
         const current = appAtomRegistry.get(environmentCatalog.catalogValueAtom);
         return current.isReady ? current.entries : null;
       }).catch(() => logDiagnostic("push.revocation"));
-    if (network !== "offline" || !appAtomRegistry.get(pushPreferences)) retire();
+    const stopFilter = appAtomRegistry.subscribe(
+      liveActivityEnvironmentAtom,
+      () => {
+        if (network !== "offline" || !appAtomRegistry.get(pushPreferences)) retire();
+      },
+      { immediate: true },
+    );
     const refreshAll = () => {
       if (appAtomRegistry.get(pushPreferences)?.enabled)
         appAtomRegistry.get(eligiblePushHosts).forEach((env) => refresh(env.environmentId));
@@ -351,6 +361,7 @@ export function PushCoordinator() {
       app.remove();
       device.remove();
       sends();
+      stopFilter();
     };
   }, [catalog, network]);
   if (!gateway || !catalog.isReady) return null;

@@ -10,6 +10,7 @@ import {
 import type { RepositoryIdentity } from "@supaterm/contracts/environment";
 import {
   PullRequestOperationError,
+  type PullRequestReferenceSigil,
   PullRequestUnavailableError,
 } from "@supaterm/contracts/pullRequest";
 import type { ServerSettings } from "@supaterm/contracts/settings";
@@ -37,6 +38,11 @@ const isPullRequestOperationError = Schema.is(PullRequestOperationError);
 
 export function isPullRequestNotFound(failure: unknown): boolean {
   return isPullRequestOperationError(failure) && failure.reason === "not-found";
+}
+
+/** What a host writes before a change request's number, as GitLab's `!12`. */
+export function changeRequestSigil(kind: string | null | undefined): PullRequestReferenceSigil {
+  return sourceControlClients.get(kind).changeRequestSigil ?? "#";
 }
 
 /**

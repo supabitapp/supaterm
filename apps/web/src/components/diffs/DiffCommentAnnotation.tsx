@@ -80,6 +80,7 @@ export function DiffCommentAnnotation({
   const threadRef = useThreadRouteRef();
   const speechEnvironmentId = voiceEnvironmentId ?? threadRef?.environmentId;
   const changeText = onTextChange ?? setLocalDraftText;
+  const initializedTextarea = useRef<HTMLTextAreaElement | null>(null);
 
   // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- focuses the draft textarea on the next animation frame after mount
   useLayoutEffect(() => {
@@ -171,6 +172,8 @@ export function DiffCommentAnnotation({
           aria-label={gt`Comment on lines ${{ rangeLabel: reviewCommentRangeText(rangeLabel, messages) }}`}
           onValueChange={changeText}
           onFocus={(event) => {
+            if (initializedTextarea.current === event.currentTarget) return;
+            initializedTextarea.current = event.currentTarget;
             const end = event.currentTarget.value.length;
             event.currentTarget.setSelectionRange(end, end);
           }}

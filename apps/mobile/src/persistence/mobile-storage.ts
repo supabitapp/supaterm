@@ -1,10 +1,11 @@
 import * as Arr from "effect/Array";
 import * as Context from "effect/Context";
+import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
+import * as Exit from "effect/Exit";
 import * as Function from "effect/Function";
 import * as Layer from "effect/Layer";
 import * as Schema from "effect/Schema";
-import * as Semaphore from "effect/Semaphore";
 
 import * as MobileSecureStorage from "./mobile-secure-storage";
 
@@ -73,7 +74,6 @@ export class MobileStorage extends Context.Service<
 
 export const make = Effect.fn("MobileStorage.make")(function* () {
   const secureStorage = yield* MobileSecureStorage.MobileSecureStorage;
-  const deviceIdLock = yield* Semaphore.make(1);
 
   const parseJson = <A>(key: string, raw: string): A | null => {
     if (!raw.trim()) return null;
@@ -100,7 +100,9 @@ export const make = Effect.fn("MobileStorage.make")(function* () {
     yield* secureStorage.setItem(key, encoded);
   });
 
-  const loadOrCreateDeviceId = Effect.gen(function* () {
+  // Every registration needs it and it never changes, so it is read once. A failed read is tried
+  // again.
+  const loadOrCreateDeviceId = yield* Effect.gen(function* () {
     const existing = yield* secureStorage.getItem(DEVICE_ID_KEY);
     if (existing?.trim()) return existing;
     const deviceId = yield* Effect.tryPromise({
@@ -109,7 +111,9 @@ export const make = Effect.fn("MobileStorage.make")(function* () {
     });
     yield* secureStorage.setItem(DEVICE_ID_KEY, deviceId);
     return deviceId;
-  }).pipe(deviceIdLock.withPermits(1));
+  }).pipe(
+    Effect.cachedWithTTL((exit) => (Exit.isSuccess(exit) ? Duration.infinity : Duration.zero)),
+  );
 
   const loadRecentThreadShortcuts = readJson<{
     readonly threads?: ReadonlyArray<RecentThreadShortcut>;

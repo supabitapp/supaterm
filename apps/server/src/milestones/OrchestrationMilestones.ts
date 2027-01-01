@@ -73,7 +73,7 @@ const make = Effect.gen(function* () {
         case "run.updated": {
           const run = event.payload;
           if (run.completedAt === null || !isNew(run.completedAt)) return;
-          if (run.startedAt === null && run.status !== "failed") return;
+          if (run.startedAt === null && run.status === "cancelled") return;
           if (
             run.status !== "completed" &&
             run.status !== "failed" &&

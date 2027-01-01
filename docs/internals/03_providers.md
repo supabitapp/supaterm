@@ -4,119 +4,96 @@ Provider protocols, account ownership, permissions, and capabilities belong at t
 [adapter boundary](../../packages/provider-core/src/server/ProviderAdapter.ts). Orchestration and
 clients read declared capabilities, never provider names.
 
-## Identity and integration shape
-
-- **App IDs are primary; provider IDs are refs.** Never match native provider IDs globally without
-  provider/session/thread scope, and never let child provider turn completions close a parent run.
-- **Route by provider instance, not driver kind.** Session state, catalogs, and credentials belong
-  to a provider instance so two accounts on the same driver cannot share mutable state. Strip
-  ambient credentials the instance did not configure.
-- **Strict ACP compliance for non-first-party agents.** Generic
-  [ACP Registry](../user/providers-acp.md) and local ACP commands follow the ACP specification
-  strictly. Never deviate from the spec or add agent-id checks, vendor extensions, or
-  driver-specific workarounds in the shared ACP adapter for non-first-party agents. If an ACP agent
-  deviates from or lacks part of the spec, let orchestration degrade through capabilities rather
-  than special-casing it here. Dedicated ACP flavors (over `packages/provider-acp`) are reserved for
-  first-party drivers that need behavior outside the ACP spec; native `ProviderAdapter` adapters
-  are only for non-ACP protocols.
-- **Package boundaries.** Providers live in `packages/provider-<name>` (see
-  [Pi](../../packages/provider-pi) as reference). Server code imports only
-  `@supaterm/provider-core/server/*`, contracts, and shared, reaching host capabilities through
-  `ProviderHost` rather than `apps/server`. Client definitions (`./client`) must stay browser- and
-  React Native-safe.
-
 ## Choose the integration shape
 
-The generic ACP integration excludes per-agent branches, private vendor RPC or HTTP calls, and
-readers for a vendor CLI's credentials or history. A dedicated driver requires a maintainer's
-explicit decision to own that integration. Existing exceptions establish no precedent.
+- **Generic [ACP](../user/providers-acp.md) follows the spec.** No per-agent branches, private vendor
+  RPC or HTTP calls, and no readers for a vendor CLI's credentials or history. An agent that lacks
+  part of the spec degrades through capabilities. Decline workarounds for violations and ask the
+  author to report them to the agent's maintainer with a minimal protocol transcript and the spec
+  section. Missing portable capabilities belong in the ACP spec; vendor-neutral primitives, such as
+  shared ACP text generation, are welcome here.
+- **A dedicated driver needs a maintainer's explicit decision to own it.** Existing ones set no
+  precedent. ACP flavors over [`provider-acp`](../../packages/provider-acp) are for first-party
+  drivers that need behavior outside the spec. Native adapters are for non-ACP protocols.
+- **Package boundaries.** Providers live in `packages/provider-<name>`, with
+  [Pi](../../packages/provider-pi) as the reference. Server code imports only
+  `@supaterm/provider-core/server/*`, contracts and shared, and reaches host capabilities through
+  `ProviderHost`. Client definitions (`./client`) stay browser- and React Native-safe.
 
-Decline workarounds for agents that violate the ACP spec and ask the author to file an issue with
-the agent's maintainer, including a minimal protocol transcript and the relevant spec section.
-Missing portable capabilities belong in the ACP spec. Vendor-neutral primitives, such as shared ACP
-text generation, are welcome.
+## Identity
 
-A misleading permission guarantee in Supaterm is a Supaterm bug. Correct the shared behavior so the
-capability and permission claims match what the protocol can enforce.
+- App IDs are primary and provider IDs are refs. Never match a native ID without its provider,
+  session and thread scope. A child's turn completion never closes its parent's run.
+- Route by provider instance, not driver kind. Sessions, catalogs and credentials belong to an
+  instance, so two accounts on one driver share no mutable state. Strip ambient credentials the
+  instance did not configure.
 
 ## Honest capabilities and permissions
 
-- **Declare only what the provider actually supports.** Turn off fork, rollback, steering, or
-  subagent capabilities the provider lacks so orchestration degrades cleanly (for example, portable
-  context handoff for forks). A capability left enabled that fails at runtime is a bug.
-- **Never emulate missing permission modes.** Expose only modes the provider enforces natively; do
-  not fake a mode by auto-answering approvals in Supaterm. Unoffered stored modes fall back to
-  Supervised. Pass native approval and question option IDs through unchanged, and ensure every
-  request can be declined.
-- **Startup phases come from real signals.** An adapter reports the step a starting turn is on as
-  `startupPhase` on its provider session, and only when the protocol says so: a notification or an
-  awaited request with one meaning, never a timer. Clear it the moment the provider can be doing
-  something else. Clients show it until the run's first output. A session that serves several
-  threads names the one it describes with `startupPhaseThreadId`.
-  Before a turn opens, clients show "Starting" only when the session is not live or reports a
-  phase. A live session with no process reports `launch` while no turn is open; an open turn, even
-  one being stopped, would read it as starting.
-  Nothing an adapter emits during `openSession` is visible, because the session is not attached yet.
-  Turn start republishes `runtime.providerSession`, so a phase that spans it must be on that record.
-- **Reject conversation rollback before touching files** when the provider cannot roll back its
-  conversation (see [checkpoints](./01_architecture.md#turn-completion-and-checkpoints)).
+- **Declare only what the provider supports.** A capability left on that fails at runtime is a bug.
+  Turning off fork, rollback, steering or subagents lets orchestration degrade cleanly, for example
+  to a portable context handoff.
+- **Never emulate a permission mode.** Expose only modes the provider enforces natively and never
+  fake one by auto-answering approvals. A stored mode that is no longer offered falls back to
+  Supervised. Pass native approval and question option IDs through unchanged, and make every request
+  declinable. A misleading permission claim in Supaterm is a Supaterm bug: fix it in shared code.
+- **Startup phases come from real signals.** Report `startupPhase` only from a notification or an
+  awaited request with one meaning, never a timer, and clear it once the provider can be doing
+  something else. A session that serves several threads names the one it describes with
+  `startupPhaseThreadId`. A live session with no process reports `launch` only while no turn is open,
+  because an open turn, even one being stopped, would read as starting. Nothing emitted during
+  `openSession` is visible. Turn start republishes `runtime.providerSession`, so a phase that spans
+  it must be on that record.
+- **Reject conversation rollback before touching files** when the provider cannot roll back (see
+  [checkpoints](./01_architecture.md#turn-completion-and-checkpoints)).
 
 ## Process, setup, and security boundaries
 
-- **Health checks must stay passive.** Background status and model probes must never open a session
-  that starts MCP servers, runs hooks, or launches a login flow. Reserve heavier probes for explicit
-  refresh or setup.
-- **Keep thread data out of shared processes.** Antigravity threads on the same instance can share
-  an agent through [SharedAcpProcess](../../packages/provider-acp/src/server/SharedAcpProcess.ts).
-  Pass each thread’s MCP credential only to its session’s commands. Share an agent only when sessions
-  isolate MCP headers, working directories and cancellation, and closing a session ends its background
-  work. A thread that needs an MCP command launched by the agent gets a separate process because
-  the agent keeps those commands running until it exits.
-- **Updates run only through a provably owning installer.** Prove ownership from the resolved
-  executable path (or use a self-updater that checks its own install); leave ambiguous, pinned, or
-  read-only installs (such as Nix) manual-only.
-- **Attachments stay outside the project workspace.** Never copy uploads into the project tree to
-  bypass a provider's sandbox or approval rules.
-- **Supaterm MCP tools.** Inject the thread's authenticated MCP server so agents can reach Supaterm
-  tools, and keep turns working if that server is unreachable.
+- **Health checks stay passive.** A background status or model probe never starts MCP servers, runs
+  hooks or launches a login flow. Keep heavier probes for explicit refresh or setup.
+- **Share a process only when its sessions are isolated.** A
+  [shared process](../../packages/provider-acp/src/server/SharedAcpProcess.ts) must isolate MCP
+  headers, working directories and cancellation, and closing a session must end its background work.
+  Never put a thread's credential in the shared environment. Antigravity threads each get their own
+  process unless the instance opts in to sharing. A thread that needs an MCP command launched by the
+  agent gets its own process either way, because the agent keeps those commands until it exits.
+- **Update only a provably owned install.** Prove ownership from the resolved executable path, or use
+  a self-updater that checks its own install. Ambiguous, pinned and read-only installs (such as Nix)
+  stay manual.
+- **Attachments stay outside the project workspace**, even when a provider's sandbox makes that
+  inconvenient.
+- **Supaterm MCP tools.** Pass the thread's authenticated MCP server to the provider, and keep turns
+  working if it is unreachable.
 
 ## Model manifest
 
-The bundled [`model-manifest.json`](../../apps/server/src/provider/model-manifest.json) enables
-offline startup while remote fetches from `main` update metadata between releases. A bundled
-manifest outranks the cached remote copy by `updatedAt`, so **bump `updatedAt` on every edit**.
-Declare broken-version minimums in the manifest policy rather than as driver constants. Test catalog
-and adapter semantics with synthetic model names so adding a model never requires duplicating config
-in tests.
+The bundled [`model-manifest.json`](../../apps/server/src/provider/model-manifest.json) and the copy
+fetched from `main` are ranked by `updatedAt`, so **bump `updatedAt` on every edit**. Declare
+broken-version minimums in the manifest policy, not as driver constants. Test with synthetic model
+names so adding a model never means editing tests.
 
 ## Cross-provider traps and testing
 
-Prove adapter behavior with replay fixtures recorded from the real provider and replayed through the
-real orchestrator, adapter, and projections. Hand-written protocol frames guess at wire behavior; use
-unit tests for pure logic and failure paths a real provider cannot trigger on demand. Drive new
-adapter tests through `@supaterm/provider-testing/adapterHarness`, wire every `ProviderAdapter`
-into `@supaterm/provider-testing/adapterContract` for shared lifecycle and fault conformance, and
-reuse `@supaterm/provider-acp/testing` (`makeAcpContractDriver`, `AcpScript`) across ACP flavors
-instead of copying runtime stubs or JSON-RPC frame builders.
+Replay fixtures recorded from the real provider through the real orchestrator, adapter and
+projections. Hand-written frames only guess at wire behavior; keep unit tests for pure logic and
+failures a provider cannot produce on demand. Drive new adapters through
+`@supaterm/provider-testing/adapterHarness`, register each in
+`@supaterm/provider-testing/adapterContract`, and reuse `@supaterm/provider-acp/testing` across ACP
+flavors.
 
-Traps that have broken multiple adapters:
+These have broken more than one adapter:
 
-- **Lazy config advertisement.** Providers often advertise options only after a session opens or a
-  model runs. Wait for advertisement before applying settings, and skip unoffered stored options
-  rather than failing.
-- **`"Default"` is a sentinel, not a model ID.** Never send it to a provider; clear or reset the
-  session's model selection instead.
-- **Early Stop.** Cancelling before the provider registers the prompt can be ignored or strand a
-  session. Gate cancellation on the provider's turn-started signal.
-- **Work outliving a turn.** Background tasks, subagents, and provider-initiated continuations can
-  report after Supaterm's turn ends. Route subagent updates by subagent (not active run), request
-  continuations when needed, and report pending background work so idle cleanup does not kill the
-  session. A detached server the agent started, such as a dev server or a database, also ends with the
-  provider process. A shared process ends when its last thread closes. Providers do not report
-  detached servers, so check for listeners before replacing a process.
-- **Terminal settlement.** Every terminal path (completion, Stop, provider error, process exit) must
-  settle open tool calls, subagents, and pending requests.
-- **Usage limits.** Classify quota/rate-limit errors as `usage_limit` (with reset time when
-  available) rather than generic failures.
-- **Symlinked workspaces.** Test symlinked paths (such as macOS `/tmp`); providers that compare
-  canonical paths break if cwd handling disagrees.
+- **Lazy config.** Options are often advertised only after a session opens or a model runs. Wait for
+  them, and skip a stored option that is not offered.
+- **`"Default"` is a sentinel.** Never send it. Clear the session's model selection instead.
+- **Early Stop.** Cancelling before the provider registers the prompt can be ignored or strand the
+  session. Gate Stop on the provider's turn-start signal.
+- **Work outliving a turn.** Background tasks, subagents and continuations can report after the turn
+  ends. Route them by subagent, not by active run, and report pending work so idle cleanup does not
+  kill the session. Providers do not report detached servers, such as a dev server or a database,
+  so check for listeners before replacing a process. A shared process ends with its last thread.
+- **Terminal settlement.** Completion, Stop, provider error and process exit must all settle open tool
+  calls, subagents and pending requests.
+- **Usage limits.** Report quota and rate limits as `usage_limit`, with the reset time when known.
+- **Symlinked workspaces.** Test a symlinked path such as macOS `/tmp`. Providers that compare
+  canonical paths break when cwd handling disagrees.

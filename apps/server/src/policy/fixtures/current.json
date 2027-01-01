@@ -188,6 +188,10 @@
       "value": false,
       "locked": true
     },
+    "holdPhoneAlertsAtComputer": {
+      "value": false,
+      "locked": true
+    },
     "idleCompaction": {
       "value": "onReturn",
       "locked": true

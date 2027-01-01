@@ -67,7 +67,7 @@ import {
   useReopenedRemoteTasks,
   useHiddenThreadKeys,
   useAnyEnvironmentHiding,
-  useSubagentChildShellsComplete,
+  useExcludedSubagentIds,
 } from "../../state/entities";
 import {
   useEnvironmentConnected,
@@ -128,6 +128,7 @@ function ThreadLineageRowList(props: {
         ref={listRef}
         tabIndex={-1}
         aria-label={props.label ?? gt`Related threads`}
+        aria-keyshortcuts="Space Shift+Space"
         onScroll={
           props.loadOnScroll && props.hiddenCount > 0
             ? ({ currentTarget: list }) => {
@@ -558,7 +559,7 @@ export const ThreadRelationshipsPanel = memo(function ThreadRelationshipsPanel(p
   const providersByEnvironment = useEnvironmentProvidersIgnoringCheckedAt();
   const settings = useAtomValue(serverEnvironment.settingsValueAtom(props.environmentId));
   const relationshipShells = useThreadRelationshipShells(ref);
-  const childShellsComplete = useSubagentChildShellsComplete(ref);
+  const excludedChildIds = useExcludedSubagentIds(ref);
   const hiddenKeys = useHiddenThreadKeys();
   const hidingAnywhere = useAnyEnvironmentHiding();
   const allProjects = useProjects();
@@ -667,7 +668,7 @@ export const ThreadRelationshipsPanel = memo(function ThreadRelationshipsPanel(p
   // The parent keeps a record of an agent whose thread is gone; the title lookup below tells a
   // deleted thread from one archived since the archived snapshot was read.
   const isAgentWithoutThread = ({ threadId, edge }: ThreadRelationshipWalkRow) =>
-    childShellsComplete &&
+    excludedChildIds?.has(threadId) === true &&
     edge.kind === "subagent" &&
     !isParentThreadRelationship(edge, props.threadId) &&
     isFinishedAgentStatus(edge.status) &&

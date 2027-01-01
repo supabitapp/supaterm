@@ -381,6 +381,7 @@ export function SourceControlWritingSettingsSection() {
                         mixedWriterModel ? null : activeSelection,
                         instanceId,
                         model,
+                        instanceEntries,
                       ),
                     });
                   }}
@@ -510,6 +511,7 @@ export function SourceControlWritingSettingsSection() {
                             mixedReviewGuideModel ? null : reviewGuideSelection,
                             instanceId,
                             model,
+                            reviewGuideEntries,
                           ),
                         });
                       }}

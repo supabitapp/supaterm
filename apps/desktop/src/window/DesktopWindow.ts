@@ -50,6 +50,7 @@ import { linuxTrayHostAvailable } from "./LinuxTrayHost.ts";
 import { copyContextMenuImage } from "./ContextMenuImage.ts";
 import { installMainWindowRemoteRequestHeaderPolicy } from "./RemoteRequestHeaders.ts";
 import { resolveSpellCheckerLanguages } from "./SpellCheckerLanguages.ts";
+import { makeStrayMacMouseMoveCheck } from "./StrayMacMouseMove.ts";
 import { msg } from "gt-i18n";
 import { m } from "../i18n/messages.ts";
 import { holdBackgroundThrottlingOff } from "./backgroundThrottling.ts";
@@ -1116,6 +1117,14 @@ export const make = Effect.gen(function* () {
           event.preventDefault();
         }
       });
+      if (environment.platform === "darwin") {
+        const isStrayMove = makeStrayMacMouseMoveCheck(() =>
+          Electron.screen.getCursorScreenPoint(),
+        );
+        targetWindow.webContents.on("before-mouse-event", (event, input) => {
+          if (isStrayMove(input)) event.preventDefault();
+        });
+      }
       targetWindow.webContents.on("input-event", (_event, input) => {
         if (targetWindow.isDestroyed()) return;
         if (input.type === "mouseDown" || input.type === "mouseWheel") altMenuTap?.disarm();

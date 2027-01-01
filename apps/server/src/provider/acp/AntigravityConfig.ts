@@ -34,7 +34,9 @@ export const antigravityServesSupaterm = (version: string) => {
 };
 
 const SHARED_PROCESS_RELEASE = [1, 6, 1] as const;
-const SWITCHED_OFF = ["0", "false", "no", "off"];
+// Opt-in: agy keeps some state per process, such as workspaces and MCP server names, so
+// sessions that share one can affect each other.
+const SWITCHED_ON = ["1", "true", "yes", "on"];
 
 export const antigravitySharesProcess = (input: {
   readonly platform: NodeJS.Platform;
@@ -46,7 +48,7 @@ export const antigravitySharesProcess = (input: {
   const parsed = parseAntigravityVersion(input.version);
   const setting = input.environment.SUPATERM_ANTIGRAVITY_SHARED_PROCESS?.trim().toLowerCase();
   return (
-    !SWITCHED_OFF.includes(setting ?? "") &&
+    SWITCHED_ON.includes(setting ?? "") &&
     input.platform !== "win32" &&
     input.authMethod !== "agent-platform" &&
     !input.mcpServers.some((server) => "command" in server) &&

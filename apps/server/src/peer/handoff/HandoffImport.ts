@@ -194,16 +194,10 @@ const make = Effect.gen(function* () {
       const trimmed = (input.bundle.branch ?? "").replace(/[/\\]/g, "-").trim();
       const name =
         trimmed === "" || trimmed === "." || trimmed === ".." ? `handoff-${folderId}` : trimmed;
-      const preferred = path.join(parent, path.basename(input.repoRoot), name);
-      const worktreePath = (yield* fileSystem
-        .exists(preferred)
-        .pipe(Effect.orElseSucceed(() => true)))
-        ? `${preferred}-${folderId.slice(0, 8)}`
-        : preferred;
       const applied = yield* git
         .apply({
           repoRoot: input.repoRoot,
-          worktreePath,
+          worktreePath: path.join(parent, path.basename(input.repoRoot), name),
           handoffId: input.handoffId,
           bundlePath,
           branch: input.bundle.branch,
@@ -223,7 +217,7 @@ const make = Effect.gen(function* () {
           ),
         );
       return {
-        worktreePath,
+        worktreePath: applied.worktreePath,
         branch: applied.branch,
         undo: applied.undo,
         commit: cleanupPendingUpload,

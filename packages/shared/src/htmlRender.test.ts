@@ -1,10 +1,11 @@
 import { ASSISTANT_CITATION_MAX_TEXT_LENGTH } from "@supaterm/contracts/assistantCitations";
-import { describe, expect, it } from "vite-plus/test";
+import { describe, expect, it, vi } from "vite-plus/test";
 
 import {
   htmlRenderFrameHeight,
   htmlRenderTheme,
   htmlRenderFitHeight,
+  htmlRenderHeightFollower,
   injectHtmlRenderBootstrap,
   readHtmlRenderImageRequest,
   readHtmlRenderLinkRequest,
@@ -51,6 +52,25 @@ describe("htmlRenderFrameHeight", () => {
     } as const;
     expect(htmlRenderFrameHeight(render, 558, 2326)).toBe(2000);
     expect(htmlRenderFrameHeight({ ...render, height: 600 }, 558, 881.5)).toBe(600);
+  });
+});
+
+describe("htmlRenderHeightFollower", () => {
+  it("holds a height loop at one width and follows every width change", () => {
+    using _now = vi.spyOn(performance, "now").mockReturnValue(0);
+    const follow = htmlRenderHeightFollower();
+    const applied: number[] = [];
+    const report = (height: number, width: number) =>
+      follow(height, width, (next) => applied.push(next));
+
+    for (const height of [100, 200, 100, 200, 100, 200, 100]) report(height, 500);
+    expect(applied.splice(0)).toEqual([100, 200, 100, 200, 100, 200, 200]);
+
+    for (let resize = 0; resize < 4; resize++) {
+      report(120, 600);
+      report(100, 500);
+    }
+    expect(applied).toEqual([120, 100, 120, 100, 120, 100, 120, 100]);
   });
 });
 

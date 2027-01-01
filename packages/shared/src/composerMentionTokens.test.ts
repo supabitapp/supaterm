@@ -4,6 +4,12 @@ import { composerFileLinksToPlainText } from "./composerMentionTokens.ts";
 import { serializeComposerFileLink } from "./composerTrigger.ts";
 
 describe("composerFileLinksToPlainText", () => {
+  it("shows a file after an unfinished link", () => {
+    expect(composerFileLinksToPlainText("（[b.md](说明）[b.md](src/b.md)）")).toBe(
+      "（[b.md](说明）b.md）",
+    );
+  });
+
   it("shows file mentions by name and leaves other links as written", () => {
     const mentions = [
       "src/foo.ts",

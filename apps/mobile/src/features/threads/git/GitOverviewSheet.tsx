@@ -48,6 +48,7 @@ import { useSelectedThreadGitState } from "../../../state/use-selected-thread-gi
 import { useSelectedThreadWorktree } from "../../../state/use-selected-thread-worktree";
 import { vcsEnvironment } from "../../../state/vcs";
 import { menuItemIconName, statusSummary } from "./gitSheetComponents";
+import { setReviewSelectedSectionIdForThread } from "../../review/reviewState";
 import { ThreadRepositoryRows } from "./ThreadRepositoryRows";
 import {
   LinkedPullRequestRow,
@@ -119,6 +120,7 @@ function GitOverviewSheetContent(props: GitOverviewSheetProps) {
   const gitState = useSelectedThreadGitState(repository);
   const gitActions = useSelectedThreadGitActions(repository);
   const { canWriteSourceControl } = gitActions;
+  const canLinkPullRequest = repository === undefined && linkedPrActions.canLink;
 
   const gitStatus = useEnvironmentQuery(
     selectedThread !== null && selectedThreadCwd !== null
@@ -369,12 +371,27 @@ function GitOverviewSheetContent(props: GitOverviewSheetProps) {
   const behindCount = gitStatus.data?.behindCount ?? 0;
   const autoPullBlock = gitStatus.data?.autoPullBlock;
 
+  const openReview = () => {
+    const repositoryPath = repository?.key;
+    if (repositoryPath) {
+      setReviewSelectedSectionIdForThread(
+        threadRef,
+        gitStatus.data?.hasWorkingTreeChanges ? "git:working-tree" : "git:branch-range",
+      );
+    }
+    const params = { environmentId, threadId, ...(repositoryPath ? { repositoryPath } : {}) };
+    if (presentation === "sheet") {
+      navigation.dispatch(StackActions.replace("ThreadReview", params));
+    } else {
+      presentRoute(() => navigation.dispatch(CommonActions.navigate("ThreadReview", params)));
+    }
+  };
+
   const openRepository = (section: ThreadRepositorySection) => {
     const params = {
       environmentId: String(environmentId),
       threadId: String(threadId),
-      repositoryCwd: section.cwd,
-      repositoryName: section.name,
+      ...gitRepositoryRouteParams(section),
     };
     // A sheet swaps in place, so closing the repository or running an action lands on the thread.
     if (presentation === "sheet") {
@@ -481,9 +498,17 @@ function GitOverviewSheetContent(props: GitOverviewSheetProps) {
         />
       ) : null}
 
-      {repository !== undefined ? (
-        isPinnedRepository ? (
-          <ListSection>
+      {reviewsChanges || isPinnedRepository || canLinkPullRequest ? (
+        <ListSection separated separatorInset="text">
+          {reviewsChanges ? (
+            <ListRow
+              icon="text.bubble"
+              label={gt`Review changes`}
+              disabled={busy}
+              onPress={openReview}
+            />
+          ) : null}
+          {isPinnedRepository ? (
             <ListActionRow
               icon="pin.slash"
               label={gt`Remove from this thread`}
@@ -494,28 +519,8 @@ function GitOverviewSheetContent(props: GitOverviewSheetProps) {
                 navigation.goBack();
               }}
             />
-          </ListSection>
-        ) : null
-      ) : reviewsChanges || linkedPrActions.canLink ? (
-        <ListSection separated separatorInset="text">
-          {reviewsChanges ? (
-            <ListRow
-              icon="text.bubble"
-              label={gt`Review changes`}
-              disabled={busy}
-              onPress={() => {
-                const params = { environmentId, threadId };
-                if (presentation === "sheet") {
-                  navigation.dispatch(StackActions.replace("ThreadReview", params));
-                } else {
-                  presentRoute(() =>
-                    navigation.dispatch(CommonActions.navigate("ThreadReview", params)),
-                  );
-                }
-              }}
-            />
           ) : null}
-          {isRepo ? (
+          {repository === undefined && isRepo ? (
             <ListRow
               icon="point.topleft.down.curvedto.point.bottomright.up"
               label={gt`Branches & worktrees`}
@@ -530,7 +535,7 @@ function GitOverviewSheetContent(props: GitOverviewSheetProps) {
               }
             />
           ) : null}
-          {linkedPrActions.canLink ? (
+          {canLinkPullRequest ? (
             <ListActionRow
               icon="link"
               label={gt`${select(

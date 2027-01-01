@@ -11,15 +11,15 @@ The Welcome page opens on a new installation to help you set up an agent, import
 
 Claude Code, Codex, and Antigravity are always listed first. Other agents on the computer follow, then **Add more agents** for everything else.
 
-**Set up** opens one agent and walks you through numbered steps. Only one agent is open at a time.
+**Set up** walks you through numbered steps.
 
-1. **Install**: Installs the official CLI with the vendor's own installer, which keeps **Update** working. **Show command** shows what runs. Skipped when the CLI is already installed.
+1. **Install**: Installs the official CLI with the vendor's own installer, which keeps **Update** working. **Show command** shows what runs.
 2. **Sign in**: Press **Open** to open the vendor's sign-in page in a new tab. Nothing opens until you press it.
-3. **Paste the code**: When the page shows a code, paste it and press **Finish**. On the same computer the page finishes the sign-in by itself, so there is no third step.
+3. **Paste the code**: If the page shows a code, paste it and press **Finish**.
 
 Codex on another device shows a code instead: copy it, then enter it on the page that **Open** shows. **Other ways to sign in** lists other methods, such as an API key, and a terminal. **Cancel** stops the agent's install or sign-in.
 
-- **Set up all**: Installs every agent that is not ready at the same time, then opens them one by one. When one is ready, the next one opens.
+- **Set up all**: Installs every agent that is not ready at the same time, then opens them one by one.
 - **Turn on**: Enables an agent that is off on this computer, then checks whether it is installed and signed in.
 - **Older servers**: When the computer cannot install or sign in for you, the step opens a terminal with the command typed in.
 - **Outdated or other agents**: **Update** or selecting the agent opens its page in **Settings → Providers**. **Browse** opens the ACP Registry.

@@ -30,7 +30,7 @@ import {
 import * as HttpClient from "effect/http/HttpClient";
 import * as HttpClientRequest from "effect/http/HttpClientRequest";
 import * as HttpClientResponse from "effect/http/HttpClientResponse";
-import { sanitizeBranchFragment } from "@supaterm/shared/git";
+import { decodeGitRemotePathSeparators, sanitizeBranchFragment } from "@supaterm/shared/git";
 import { isSshRemoteUrl } from "@supaterm/shared/sourceControl";
 import { recognizeRemoteWith } from "@supaterm/source-control-core/shared/definition";
 import { definition } from "../shared/definition.ts";
@@ -476,7 +476,7 @@ function bitbucketQueryString(filters: ReadonlyArray<string>): string {
   return filters.join(" AND ");
 }
 
-function bitbucketStateFilter(states: ReadonlyArray<string>): string {
+export function bitbucketStateFilter(states: ReadonlyArray<string>): string {
   return states.length === 1
     ? `state = "${states[0]}"`
     : `(${states.map((state) => `state = "${state}"`).join(" OR ")})`;
@@ -502,7 +502,7 @@ function parseBitbucketRemoteUrl(remoteUrl: string): BitbucketRepositoryLocator 
   }
 
   try {
-    return parseBitbucketRepositorySlug(new URL(trimmed).pathname);
+    return parseBitbucketRepositorySlug(new URL(decodeGitRemotePathSeparators(trimmed)).pathname);
   } catch {
     return null;
   }

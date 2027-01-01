@@ -9,6 +9,7 @@ import * as EnvironmentRegistry from "../connection/registry.ts";
 import type { ConnectionCatalogEntry } from "../connection/catalog.ts";
 import { AVAILABLE_CONNECTION_STATE } from "../connection/model.ts";
 import * as EnvironmentSupervisor from "../connection/supervisor.ts";
+import { groupUpdates } from "./groupedUpdates.ts";
 import {
   createAtomCommandScheduler,
   createRuntimeCommand,
@@ -102,16 +103,18 @@ export function createEnvironmentCatalogAtoms<R, E>(
   ).pipe(Atom.withLabel("environment-network-status-value"));
 
   const stateAtom = Atom.family((environmentId: EnvironmentIdType) =>
-    runtime.atom(
-      followStreamInEnvironment(
-        environmentId,
-        Stream.unwrap(
-          EnvironmentSupervisor.EnvironmentSupervisor.pipe(
-            Effect.map((supervisor) => SubscriptionRef.changes(supervisor.state)),
+    groupUpdates(
+      runtime.atom(
+        followStreamInEnvironment(
+          environmentId,
+          Stream.unwrap(
+            EnvironmentSupervisor.EnvironmentSupervisor.pipe(
+              Effect.map((supervisor) => SubscriptionRef.changes(supervisor.state)),
+            ),
           ),
         ),
+        { initialValue: AVAILABLE_CONNECTION_STATE },
       ),
-      { initialValue: AVAILABLE_CONNECTION_STATE },
     ),
   );
 

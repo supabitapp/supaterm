@@ -1,3 +1,4 @@
+import type { AppLinkContext } from "@supaterm/client-runtime/app-links";
 import { useLinkedEnvironments } from "../../state/peerLinks";
 import { formatFilePathPosition } from "@supaterm/shared/fileLinks";
 import { addMessageReference } from "../../state/messageReference";
@@ -92,6 +93,7 @@ import {
   resolveUserMessageFileCards,
   resolveUserMessagePresentation,
   splitUserMessageFileQuotes,
+  withLiteralBareMarkers,
 } from "@supaterm/client-runtime/user-message";
 import { canForkProjectedAssistantItem } from "@supaterm/client-runtime/state/thread-workflows";
 import type { WorkflowOpening } from "@supaterm/client-runtime/state/subagentRuntime";
@@ -316,6 +318,7 @@ import {
   isLinkRequestActivityGroup,
   isHandoffRequestActivityGroup,
   isSecretRequestActivityGroup,
+  runFoldAgentsLink,
   type ThreadFeedDisplay,
   type ThreadFeedEntry,
   type ThreadFeedLatestRun,
@@ -359,6 +362,7 @@ import {
 } from "./thread-work-log";
 import { ViewedImageThumbnails, viewedImageSource } from "./ViewedImageThumbnails";
 import type { ViewedImageRenderer } from "./thread-work-log-detail";
+import { SubagentStatusDot } from "./SubagentStatusDot";
 import { ThreadSubagentGroup } from "./thread-subagent-group";
 import {
   appendPendingThreadMessages,
@@ -471,7 +475,7 @@ import {
   THREAD_FEED_MAINTAIN_VISIBLE_CONTENT_POSITION,
 } from "./threadFeedEndFollow";
 import { useMessageTimeFormatter } from "./useMessageTimeFormatter";
-import { T, useMessages, useGT, msg, part, plural, useLocale } from "gt-react-native";
+import { T, useMessages, useGT, msg, useLocale } from "gt-react-native";
 import { threadErrorText } from "@supaterm/client-runtime/state/threads";
 import { type MessageResolver } from "../../i18n/messages";
 
@@ -534,6 +538,8 @@ export interface ThreadFeedPins {
 export interface ThreadFeedProps {
   readonly detailRef: ScopedThreadRef | null;
   readonly childThreadInputs?: ThreadFeedDisplay["childThreadInputs"];
+  readonly activeAgentCount?: number;
+  readonly workflowAgents?: ThreadFeedDisplay["workflowAgents"];
   readonly onOpenAgents?: (() => void) | undefined;
   /** The cached messages can be out of date while the thread checks in; they dim until it is current. */
   readonly syncing?: boolean;
@@ -575,6 +581,8 @@ export interface ThreadFeedProps {
   readonly historyControls?: ThreadFeedHistoryControls;
   readonly pins?: ThreadFeedPins;
   readonly messageJump?: MessageJump | null;
+  /** The thread is syncing, so a jump's message can be newer than the saved copy on screen. */
+  readonly catchingUp?: boolean;
   readonly onMessageJumpFailed?: MessageJumpHandlers["fail"];
   readonly contentMaxWidth?: number;
   readonly contentSideInsets?: { readonly left: number; readonly right: number };
@@ -1575,6 +1583,7 @@ type MarkdownLinkReply = Pick<OrchestrationV2ProjectedTurnItem, "sourceThreadId"
 type WithGallery = ReturnType<typeof useFilePreviewGallery>;
 
 interface MarkdownLinkHandlers {
+  readonly appLinkContext?: AppLinkContext;
   readonly environmentId?: EnvironmentId;
   readonly onLinkPress: (
     href: string,
@@ -2512,19 +2521,7 @@ function renderFeedEntry(
   }
 
   if (entry.type === "run-fold") {
-    const active = !entry.expanded && entry.agents?.active;
-    const count = !entry.expanded && (active || entry.agents?.total);
-    const agentsLabel = entry.agentsOnly
-      ? entry.label
-      : !count
-        ? null
-        : active
-          ? props.resolve(
-              msg`${plural({ count }, { one: part`${{ count }} active agent`, other: part`${{ count }} active agents` })}`,
-            )
-          : props.resolve(
-              msg`${plural({ count }, { one: part`${{ count }} agent`, other: part`${{ count }} agents` })}`,
-            );
+    const agentsLink = runFoldAgentsLink(entry, props.resolve);
     return (
       <View className="mb-1 flex-row items-center border-b border-border-subtle px-2">
         {entry.agentsOnly ? null : entry.workingSince && !entry.agents ? (
@@ -2546,10 +2543,10 @@ function renderFeedEntry(
             iconColor={iconSubtleColor}
           />
         )}
-        {agentsLabel ? (
+        {agentsLink ? (
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel={props.resolve(msg`Open agents, ${{ agents: agentsLabel }}`)}
+            accessibilityLabel={props.resolve(msg`Open agents, ${{ agents: agentsLink.label }}`)}
             accessibilityHint={props.resolve(msg("Opens this turn's subagents"))}
             onPress={props.onOpenAgents}
             className={cn(
@@ -2557,11 +2554,15 @@ function renderFeedEntry(
               !entry.agentsOnly && "pl-2",
             )}
           >
+            {agentsLink.active ? <SubagentStatusDot tone="working" halo /> : null}
             <Text
               numberOfLines={1}
-              className="shrink font-supaterm-medium text-sm text-foreground-muted"
+              className={cn(
+                "shrink font-supaterm-medium text-sm",
+                agentsLink.active ? "text-foreground tabular-nums" : "text-foreground-muted",
+              )}
             >
-              {agentsLabel}
+              {agentsLink.label}
             </Text>
             <SymbolView name="chevron.right" size={12} tintColor={iconSubtleColor} />
           </Pressable>
@@ -2777,7 +2778,10 @@ function renderFeedEntry(
     // Android positions a content-sized bubble's children during the unclamped pass and never moves
     // them once `maxWidth` clamps, so a wider block overlaps its paragraphs. Pinning the width
     // removes that pass.
-    const hasWideBlock = hasWideMarkdownBlock(renderedText, WIDE_MARKDOWN_BLOCK_OPTIONS);
+    const hasWideBlock = hasWideMarkdownBlock(
+      withLiteralBareMarkers(renderedText),
+      WIDE_MARKDOWN_BLOCK_OPTIONS,
+    );
     const showAssistantMeta =
       entry.terminalAssistant &&
       !feedReplyIsInProgress(message, {
@@ -3601,7 +3605,7 @@ function UserMessageMarkdownContent(props: UserMessageContentProps) {
   if (!hasReviewComment) {
     return (
       <SelectableMarkdownText
-        markdown={text}
+        markdown={withLiteralBareMarkers(text)}
         userMessage
         contextClipboardFragment={contextClipboardFragment}
         skills={props.skills}
@@ -3634,7 +3638,7 @@ function UserMessageMarkdownContent(props: UserMessageContentProps) {
         return (
           <SelectableMarkdownText
             key={segment.id}
-            markdown={text}
+            markdown={withLiteralBareMarkers(text)}
             userMessage
             contextClipboardFragment={contextClipboardFragment}
             skills={props.skills}
@@ -3706,6 +3710,8 @@ function useThreadFeedPresentation(
       feedCache,
       {
         hasSubagents: props.onOpenAgents !== undefined,
+        activeAgentCount: props.activeAgentCount,
+        workflowAgents: props.workflowAgents,
         environmentId: props.environmentId,
         childThreadInputs: props.childThreadInputs,
         toolCallVisibility: props.toolCallVisibility ?? "showAll",
@@ -4268,6 +4274,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
     : [];
   const markdownLinkHandlers: MarkdownLinkHandlers = {
     environmentId: props.environmentId,
+    appLinkContext: { environmentId: props.environmentId, cwd: props.workspaceRoot ?? null },
     fileEmbedLabel: (href, standalone) =>
       markdownFileEmbedLabel(
         href,
@@ -5248,26 +5255,29 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
   };
 
   const [advanceMessageJump] = useState(createMessageJumpRunner);
-  const { messageJump = null, onMessageJumpFailed } = props;
+  const { catchingUp = false, messageJump = null, onMessageJumpFailed } = props;
   // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- drives the message jump on the native list: scrolls to it, unfolds its turn or loads history until it lands
   useEffect(() => {
     // A thread opened at a message waits for the list's own initial positioning.
     if (!messageJump || feedLoading) return;
     const isTarget = (entry: ThreadFeedEntry) =>
       threadFeedEntryMatchesSource(entry, messageJump.messageId);
+    const history = props.historyControls;
+    // A message the feed lacks is above its top, in a gap an earlier jump left, or inside a deferred turn.
+    const hasMoreHistory =
+      history !== undefined &&
+      (history.hasMoreHistory || history.gaps.length > 0 || history.hasDeferredTurnWork);
     advanceMessageJump(
       messageJump,
       {
         rowIndex: presentedFeed.findIndex(isTarget),
         loaded: props.feed.some(isTarget),
         cursor: props.feed[0]?.id ?? "first",
-        history: props.historyControls && {
-          ...props.historyControls,
-          // A message the feed lacks is above its top, in a gap an earlier jump left, or inside a deferred turn.
-          hasMoreHistory:
-            props.historyControls.hasMoreHistory ||
-            props.historyControls.gaps.length > 0 ||
-            props.historyControls.hasDeferredTurnWork,
+        history: {
+          error: history?.error ?? null,
+          hasMoreHistory,
+          // With nothing older to load, the jump waits for the thread to catch up instead.
+          loading: history?.loading === true || (!hasMoreHistory && catchingUp),
         },
       },
       {
@@ -5299,6 +5309,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
   }, [
     advanceMessageJump,
     anchorTopInset,
+    catchingUp,
     feedLoading,
     listRef,
     messageJump,
@@ -5339,7 +5350,14 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
     }
     switch (entry.type) {
       case "run-fold":
-        if (entry.agents || entry.agentsOnly || entry.deferredWorkItemIds?.length) return undefined;
+        if (
+          entry.agents ||
+          entry.agentsOnly ||
+          entry.threadActiveAgents ||
+          entry.deferredWorkItemIds?.length
+        ) {
+          return undefined;
+        }
         return resolveThreadFeedFixedItemSize(entry.type);
       case "work-toggle":
         return entry.thought || entry.streamingThoughtItemId ? undefined : WORK_GROUP_TOGGLE_HEIGHT;

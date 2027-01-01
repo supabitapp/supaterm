@@ -19,6 +19,7 @@ import * as ElectronApp from "../electron/ElectronApp.ts";
 import * as ElectronDialog from "../electron/ElectronDialog.ts";
 import * as ElectronShell from "../electron/ElectronShell.ts";
 import * as ElectronWindow from "../electron/ElectronWindow.ts";
+import * as DesktopConfig from "./DesktopConfig.ts";
 import * as DesktopWebLinks from "./DesktopWebLinks.ts";
 import * as DesktopState from "./DesktopState.ts";
 import * as DesktopOpenEvents from "./DesktopOpenEvents.ts";
@@ -100,6 +101,8 @@ const makeDesktopDeepLinksLayer = ({
         }),
         Layer.succeed(ElectronApp.ElectronApp, electronApp),
         Layer.succeed(ElectronShell.ElectronShell, shell),
+        Layer.succeed(HostProcess.HomeDirectory, "/dev/null"),
+        DesktopConfig.layerTest({ XDG_DATA_HOME: "/dev/null" }),
       ),
     ),
     Layer.provideMerge(Layer.succeed(DesktopEnvironment.DesktopEnvironment, environment)),

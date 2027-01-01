@@ -854,6 +854,10 @@ const WATCHING_CLOSING_PLURAL =
 export const PULL_REQUEST_ENDED_CLOSING =
   "A merged or closed PR can mark this thread Done when your turn ends. If you leave work unfinished or need the user's answer, first call supaterm_thread_organize with action reopen to keep it open. A later wake clears that, so call it again if that turn also leaves something open.";
 
+/** Sent only on an indefinite snooze: a timed one brings the thread back by itself. */
+export const SNOOZED_WAKE_NOTE =
+  "This thread is snoozed with no end time, and this wake does not end the snooze, so the user will not see your reply. If what they are waiting for happened, you changed something, or you need them, call supaterm_thread_organize with action unsnooze before you reply. Otherwise leave it snoozed, and do not snooze it again.";
+
 export interface PullRequestWatchWake {
   readonly text: string;
   readonly notification: OrchestrationV2Notification;

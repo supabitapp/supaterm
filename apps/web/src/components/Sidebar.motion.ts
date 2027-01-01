@@ -50,6 +50,9 @@ function progress(animation: Animation) {
     : (animation.effect?.getComputedTiming().progress ?? 0);
 }
 
+const rowId = (row: HTMLElement) =>
+  row.querySelector<HTMLElement>("[data-sidebar-row]")?.dataset.sidebarRow;
+
 /** The list must be
  * positioned so every direct child's offsetTop has the same origin. */
 export function createSidebarListMotion(parent: HTMLUListElement) {
@@ -61,9 +64,12 @@ export function createSidebarListMotion(parent: HTMLUListElement) {
   const running = new Map<HTMLElement, { animation: Animation; offset: number }>();
   const entering = new Map<
     HTMLElement,
-    { animation: Animation; travel: number; visibleFrom: number }
+    { animation: Animation; travel: number; from: number; visibleFrom: number }
   >();
-  const exiting = new Map<HTMLElement, Animation>();
+  const exiting = new Map<
+    HTMLElement,
+    { animation: Animation; from: number; hiddenFrom: number; id: string | undefined }
+  >();
   let released: {
     contentTops: Map<HTMLElement, number>;
     /** Where each row but the dragged one sits without its drag transform. */
@@ -105,7 +111,13 @@ export function createSidebarListMotion(parent: HTMLUListElement) {
   scroller?.addEventListener("scroll", trackScroll, { passive: true });
   const readViewport = () => {
     const bounds = scroller?.getBoundingClientRect();
-    return bounds ? { bounds, origin: parent.getBoundingClientRect().top } : null;
+    if (!bounds) return null;
+    const list = parent.getBoundingClientRect();
+    // Theme CSS can zoom the sidebar, which scales rects but not offsetTop. Offsets are rounded, so
+    // a ratio near 1 is only rounding.
+    const ratio = list.height / parent.offsetHeight;
+    const zoom = Math.abs(ratio - 1) > 0.01 && Number.isFinite(ratio) && ratio > 0 ? ratio : 1;
+    return { bounds, origin: list.top, zoom };
   };
   let preparedViewport: ReturnType<typeof readViewport> = null;
 
@@ -118,8 +130,10 @@ export function createSidebarListMotion(parent: HTMLUListElement) {
   };
   const clearFades = () => {
     for (const entry of entering.values()) entry.animation.cancel();
-    for (const animation of exiting.values()) animation.cancel();
-    for (const node of exiting.keys()) node.remove();
+    for (const [clone, exit] of exiting) {
+      exit.animation.cancel();
+      clone.remove();
+    }
     entering.clear();
     exiting.clear();
   };
@@ -160,21 +174,23 @@ export function createSidebarListMotion(parent: HTMLUListElement) {
     });
     parent.append(clone);
     const entry = entering.get(node);
-    const opacity = entry
-      ? Math.max(0, (progress(entry.animation) - entry.visibleFrom) / (1 - entry.visibleFrom))
+    const from = entry
+      ? entry.from +
+        (1 - entry.from) *
+          Math.max(0, (progress(entry.animation) - entry.visibleFrom) / (1 - entry.visibleFrom))
       : 1;
     const bottom = top + position.height;
     const hiddenFrom = floorCrossing(bottom, bottom + travel, floor);
     const animation = clone.animate(
       [
-        { opacity, transform: "translateY(0px)" },
+        { opacity: from, transform: "translateY(0px)" },
         ...(hiddenFrom === undefined ? [] : [{ opacity: 0, offset: hiddenFrom }]),
         { opacity: 0, transform: `translateY(${travel}px)` },
       ],
       // The crossing only holds while this row and the one below share a curve.
       hiddenFrom === undefined ? exitTiming : motionTiming,
     );
-    exiting.set(clone, animation);
+    exiting.set(clone, { animation, from, hiddenFrom: hiddenFrom ?? 1, id: rowId(node) });
     animation.addEventListener(
       "finish",
       () => {
@@ -183,6 +199,23 @@ export function createSidebarListMotion(parent: HTMLUListElement) {
       },
       { once: true },
     );
+  };
+
+  // Reopening a group mounts new rows while the clones of the old ones still fade. Each returning
+  // row replaces its clone and continues from the clone's opacity.
+  const takeOverExits = (arriving: readonly HTMLElement[]) => {
+    const opacities = new Map<HTMLElement, number>();
+    const rows = new Map(arriving.map((node) => [rowId(node), node]));
+    for (const [clone, exit] of exiting) {
+      const row = exit.id === undefined ? undefined : rows.get(exit.id);
+      if (row === undefined) continue;
+      const exited = progress(exit.animation);
+      opacities.set(row, exited < exit.hiddenFrom ? exit.from * (1 - exited / exit.hiddenFrom) : 0);
+      exit.animation.cancel();
+      clone.remove();
+      exiting.delete(clone);
+    }
+    return opacities;
   };
 
   const cancel = (node: HTMLElement) => {
@@ -231,8 +264,9 @@ export function createSidebarListMotion(parent: HTMLUListElement) {
         // A section the drag opened folds back. Hold the first row in view, or else the heading
         // above it. A drag that put the scroll back already has the offset for the folded list.
         if (shelfToggled && preparedViewport && released.scrollTop !== released.pickupScrollTop) {
-          const top = preparedViewport.bounds.top - preparedViewport.origin;
-          const bottom = preparedViewport.bounds.bottom - preparedViewport.origin;
+          const { bounds, origin, zoom } = preparedViewport;
+          const top = (bounds.top - origin) / zoom;
+          const bottom = (bounds.bottom - origin) / zoom;
           const kept = [...released.homes].filter(
             ([node]) => node.isConnected && node.offsetHeight > 0,
           );
@@ -327,8 +361,15 @@ export function createSidebarListMotion(parent: HTMLUListElement) {
         const to = next.get(below)!.contentTop;
         return { from: to + slideOffset(below), to };
       };
+      let resumed: ReadonlyMap<HTMLElement, number> = new Map();
       if (!shouldAnimate) clearFades();
       else {
+        // Before this update adds its own clones: a row that changes place still fades out and in.
+        if (exiting.size > 0) {
+          resumed = takeOverExits(
+            nextOrder.filter((node) => !positions!.has(node) || crossed.has(node)),
+          );
+        }
         for (const [node, position] of next) {
           if (!kept(node)) continue;
           const shift = originDelta + positions!.get(node)!.contentTop - position.contentTop;
@@ -368,20 +409,25 @@ export function createSidebarListMotion(parent: HTMLUListElement) {
           if (!kept(node)) {
             if (position.height > 0 && (!shelfToggled || visible(position))) {
               const delta = ridingDelta(nextOrder, index);
-              const travel = delta === undefined ? -rowTravel(position.height) : delta;
+              const from = resumed.get(node) ?? 0;
+              const travel =
+                (delta === undefined ? -rowTravel(position.height) : delta) * (1 - from);
               const bottom = position.top + position.height;
+              // A row whose clone still showed had not reached the heading below it.
               const visibleFrom =
-                floorCrossing(bottom + travel, bottom, floorBelow(nextOrder, index)) ?? 0;
+                from > 0
+                  ? 0
+                  : (floorCrossing(bottom + travel, bottom, floorBelow(nextOrder, index)) ?? 0);
               if (!passesViewport(position.top, travel, position.height)) continue;
               const animation = node.animate(
                 [
-                  { opacity: 0, transform: `translateY(${travel}px)` },
+                  { opacity: from, transform: `translateY(${travel}px)` },
                   ...(visibleFrom === 0 ? [] : [{ opacity: 0, offset: visibleFrom }]),
                   { opacity: 1, transform: "translateY(0px)" },
                 ],
                 motionTiming,
               );
-              entering.set(node, { animation, travel, visibleFrom });
+              entering.set(node, { animation, travel, from, visibleFrom });
               animation.addEventListener(
                 "finish",
                 () => {
@@ -418,16 +464,16 @@ export function createSidebarListMotion(parent: HTMLUListElement) {
     release(dragged?: Element | null, pickupScrollTop?: number) {
       suspend();
       preparedViewport = readViewport();
-      const origin = parent.getBoundingClientRect().top;
       const rows = Array.from(parent.children).filter(
         (node): node is HTMLElement => node instanceof HTMLElement && !exiting.has(node),
       );
       released = {
         contentTops: new Map(
-          rows.map((node) => [
-            node,
-            node.getBoundingClientRect().top - origin + contentInset(node),
-          ]),
+          // offsetTop units, as in update(): a zoomed sidebar scales rects.
+          rows.map((node) => {
+            const { m42 } = new DOMMatrixReadOnly(getComputedStyle(node).transform);
+            return [node, node.offsetTop + m42 + contentInset(node)];
+          }),
         ),
         homes: new Map(
           rows.filter((node) => node !== dragged).map((node) => [node, node.offsetTop]),

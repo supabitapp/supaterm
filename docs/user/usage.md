@@ -15,12 +15,11 @@ When you refresh, presets move with the current date and time. Custom dates stay
 
 Usage combines Codex, Claude Code, Grok Build, OpenCode, Antigravity, GitHub Copilot, Pi, and Muse Code history from your selected environments. Estimates use API-equivalent rates and are not your subscription bill. **Extra for speed** is what Fast and Ultrafast requests cost above standard rates, and **Other** is provider-reported cost that cannot be split. On web and desktop, select a model for its trend, cache hit rate, and cost per million tokens.
 
-- **Read one day or hour**: Every agent and model shares one timeline. On web and desktop, hover a bar to see what each one used. On mobile, touch and hold a chart, then slide. Faded bars cover an incomplete day or week.
-- For **ranges longer than 31 days**, bars group usage by week starting on Monday. The grid below them shows each day. Brighter days in the dark theme, or darker ones in the light theme, had more usage.
-- **Typical day and week**: Half of your active days came to more than the typical day, and half to less, so a few heavy days do not skew it. The typical week works the same way and needs at least four full weeks of history.
-- **Cache savings** compare the price of cached input with the full input price. A provider can report the total charge even when those rates are missing. Usage then shows **Unavailable** for savings. A partial amount covers only the cached input with known rates.
+- **Read one day or hour**: Hover a bar on web and desktop, or touch and hold a chart on mobile, to see what each agent and model used. Faded bars cover an incomplete day or week. Ranges longer than 31 days group usage by week, starting on Monday.
+- **Typical day and week** are medians, so a few heavy days do not skew them. The typical week needs at least four full weeks of history.
+- **Cache savings** compare the price of cached input with the full input price. **Unavailable** means those rates are missing. A partial amount covers only the cached input with known rates.
 - **Show in Usage**: Supaterm includes enabled agents by default. It reads local session history, including sessions outside Supaterm, and may use the agent's sign-in to check account limits or reset credits. To exclude an agent, turn off **Usage access** with **Show in Usage** in **Settings → Providers** on web or desktop. Each environment remembers its own choices.
-- **Environments**: On web and desktop, the environment dropdown filters costs and tokens. Results appear as each environment responds. Refresh to rescan history when recent work or a new model's cost is missing.
+- **Environments**: On web and desktop, the environment dropdown filters costs and tokens. Refresh to rescan history when recent work or a new model's cost is missing.
 - **Retention**: Servers keep scanned usage history for 92 days by default, which preserves Claude history after Claude Code deletes its own transcripts at 30 days. Set `usageHistoryRetentionDays` in `<Supaterm home>/userdata/settings.json` to a number of days such as `365`, or to `"unlimited"`. Older dates can be empty if the server no longer has the history. Lowering the value prunes history for good.
 - **Custom data directories**: Usage follows each account's home setting or its `CODEX_HOME`, `CLAUDE_CONFIG_DIR`, or `GROK_HOME`, plus `PI_CODING_AGENT_DIR` / `PI_CODING_AGENT_SESSION_DIR`, `OPENCODE_DATA_DIR`, `COPILOT_HOME`, `ANTIGRAVITY_DATA_DIR`, and `XDG_DATA_HOME` (Muse Code). Use absolute or `~/` paths. Accounts sharing a history directory count once.
 - **Grok Build**: Reads usage from your account, the one you signed in with or set as `CURSOR_API_KEY`, so the same account counts once across environments.
@@ -58,17 +57,17 @@ supaterm usage cost --since 2026-09-01 --until 2026-09-26
 
 ## Subscription limits
 
-**Usage → Limits** opens with the answer to "can I keep working?": which account runs out first, and when. Below it, every limit sits on a timeline for the next 5 hours, 7 days, or 30 days, with the most urgent at the top.
+**Usage → Limits** shows which account runs out first, and when. Every limit sits on a timeline for the next 5 hours, 7 days, or 30 days, with the most urgent at the top.
 
-- **Reading a timeline**: The filled shape is the quota you have left, falling at your average pace. The vertical line is the reset. A striped gap means the quota is used up, or is forecast to run out before it resets. On web and desktop, hover the timeline to see how much each account would have left at that time.
-- **Forecasts**: They assume you keep spending at your average pace since the window started, so one heavy hour can move them. Supaterm only warns about a run-out when you are clearly ahead of pace or nearly out.
+- **Reading a timeline**: The filled shape is the quota you have left, falling at your average pace. The vertical line is the reset. A striped gap means the quota is used up, or is forecast to run out before it resets.
+- **Forecasts**: They assume you keep spending at your average pace since the window started, so one heavy hour can move them.
 
-On web and desktop, Limits shows all connected environments together. The same account signed in on several machines counts once. Filters in **Cost** and **Tokens** do not affect this view. Opening Limits checks the environments at most every five minutes; refresh to check again.
+On web and desktop, Limits shows all connected environments together. Filters in **Cost** and **Tokens** do not affect this view. Opening Limits checks the environments at most every five minutes; refresh to check again.
 
-- **Several machines**: When several machines report the same account, Supaterm shows the latest reading once and names the machine that supplied it. Separate workspaces stay separate, even when they share an email.
+- **Several machines**: An account signed in on several machines counts once, with its latest reading. Separate workspaces stay separate, even when they share an email.
 - **Locked and stale balances**: A **locked** balance becomes usable when the account's other limit clears, and its own refill can happen at a different time. **Last reported** means the reset time has passed; refresh to get the current balance.
 - **Show usage consumed**: In **Usage → Limits**, turn on **Show usage consumed** to see how much quota you have used. On mobile, tap **Quota left** to switch to **Quota used**, or **Reset time** to switch to countdowns. Tap an account for its machines and reset credits.
-- **In chat**: Run `/usage-limits` in the composer to see the current model's limits without running the agent, or turn on **Usage limits** in **Settings → Appearance → Thread details** on web and desktop. Drag an item on the thread details card to move it.
+- **In chat**: Run `/usage-limits` in the composer to see the current model's limits without running the agent, or turn on **Usage limits** in **Settings → Appearance → Thread details** on web and desktop.
 - **Reset credits**: Codex and Claude accounts with banked reset credits offer **Use reset**; confirm to spend one. Claude resets are not available when the server runs on macOS, where Claude keeps its login in the Keychain.
 - **Provider notes**:
   - **OpenCode**: OpenCode 2 servers that report usage show the connected workspace's Go allowances and Console budgets, including external servers. A local OpenCode can also report Go usage from a Go API key, such as `OPENCODE_API_KEY` in the instance's **Environment variables**.

@@ -24,6 +24,7 @@ const { claudeIcon, getProviderIcon, openAIIcon, providerClients } = await impor
 );
 
 const chipIcons = [
+  "app-window",
   "bot",
   "circle",
   "circle-check",

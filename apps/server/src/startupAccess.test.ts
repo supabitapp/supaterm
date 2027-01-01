@@ -43,6 +43,27 @@ const ipv4 = (address: string, internal = false): NodeOS.NetworkInterfaceInfo =>
   cidr: `${address}/24`,
 });
 
+it("prefers reachable IPv6 to link-local IPv4 for a dual-stack listener", () => {
+  const interfaces = {
+    ethernet: [
+      ipv4("169.254.22.1"),
+      {
+        ...ipv4("fd00::1234"),
+        family: "IPv6" as const,
+        scopeid: 0,
+        netmask: "ffff:ffff:ffff:ffff::",
+        cidr: "fd00::1234/64",
+      },
+    ],
+  };
+  expect(resolveHeadlessConnectionString("::", 3773, { interfaces })).toBe(
+    "http://[fd00::1234]:3773",
+  );
+  expect(resolveHeadlessConnectionString("0.0.0.0", 3773, { interfaces })).toBe(
+    "http://169.254.22.1:3773",
+  );
+});
+
 const privateConnection = (
   interfaces: ReturnType<typeof NodeOS.networkInterfaces>,
   platform: NodeJS.Platform = "linux",
@@ -146,6 +167,27 @@ it("pairs over 198.18.0.0/15 TUN addresses only when no other external IPv4 exis
   ).toBe("http://198.18.0.1:3773");
   expect(resolveHeadlessConnectionString("198.18.0.1", 3773, { interfaces })).toBe(
     "http://198.18.0.1:3773",
+  );
+});
+
+it("pairs over link-local addresses only when no other external address exists", () => {
+  const ipv6 = (address: string): NodeOS.NetworkInterfaceInfo => ({
+    ...ipv4(address),
+    family: "IPv6",
+    scopeid: 0,
+  });
+  const pair = (host: string, interfaces: Record<string, NodeOS.NetworkInterfaceInfo[]>) =>
+    resolveHeadlessConnectionString(host, 3773, { interfaces });
+
+  expect(
+    pair("0.0.0.0", { "Ethernet 2": [ipv4("169.254.83.10")], "Wi-Fi": [ipv4("192.168.1.5")] }),
+  ).toBe("http://192.168.1.5:3773");
+  expect(pair("::", { eth0: [ipv6("fe80::1c2:3ff:fe04:506"), ipv6("2001:db8::5")] })).toBe(
+    "http://[2001:db8::5]:3773",
+  );
+  // An IPv4 listener cannot serve the IPv6 address, so the link-local IPv4 one still wins.
+  expect(pair("0.0.0.0", { eth0: [ipv4("169.254.83.10"), ipv6("2001:db8::5")] })).toBe(
+    "http://169.254.83.10:3773",
   );
 });
 

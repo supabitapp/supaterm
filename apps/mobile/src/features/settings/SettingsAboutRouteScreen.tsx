@@ -1,3 +1,4 @@
+import { appCommitUrl, COMMIT_TAP_COUNT } from "@supaterm/client-runtime/app-commit";
 import { storeReviewUrl } from "@supaterm/client-runtime/app-store";
 import * as Dialog from "../../components/ui/Dialog";
 import { useAtomValue } from "@effect/atom-react";
@@ -8,6 +9,7 @@ import * as Atom from "effect/reactivity/Atom";
 import * as Application from "expo-application";
 import Constants from "expo-constants";
 import { settlePromise } from "@supaterm/client-runtime/state/runtime";
+import { commit } from "@supaterm/mobile-build-info";
 import { useRef, useState } from "react";
 import { Pressable } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -19,7 +21,6 @@ import { useDeadlinePassed } from "../../lib/clock";
 import { openStorePage, storePlatform, storeUpdateAtom } from "../app-store/storeUpdate";
 import {
   type AppUpdateCheckState,
-  isAppUpdateCheckAvailable,
   registerHiddenUpdateTap,
   runAppUpdateCheck,
 } from "../updates/app-updates";
@@ -77,6 +78,7 @@ function AppSettingsSection() {
   const storeUpdate = useAtomValue(storeUpdateAtom);
   const updateInFlight = useRef(false);
   const hiddenUpdateTapCount = useRef(0);
+  const [commitShown, setCommitShown] = useState(false);
 
   const version = Constants.expoConfig?.version ?? "0.0.0";
   // Match app.config.ts's production fallback to avoid mislabeling builds as development.
@@ -86,7 +88,6 @@ function AppSettingsSection() {
   const build = Application.nativeBuildVersion;
   const versionWithBuild = build ? `${version} (${build})` : version;
   const versionLabel = variantLabel ? `${versionWithBuild} · ${variantLabel}` : versionWithBuild;
-  const updateCheckAvailable = isAppUpdateCheckAvailable();
   const busy =
     updateState === "checking" || updateState === "downloading" || updateState === "restarting";
 
@@ -110,9 +111,10 @@ function AppSettingsSection() {
   }
 
   function handleVersionPress() {
-    if (!updateCheckAvailable || updateInFlight.current) return;
+    if (updateInFlight.current) return;
     const tap = registerHiddenUpdateTap(hiddenUpdateTapCount.current);
     hiddenUpdateTapCount.current = tap.nextCount;
+    if (tap.nextCount === COMMIT_TAP_COUNT) setCommitShown(true);
     if (tap.shouldCheck) {
       void checkForUpdate();
     }
@@ -149,18 +151,25 @@ function AppSettingsSection() {
 
   return (
     <SettingsSection title={gt({ context: "settings section about this mobile app" })`App`}>
-      {updateCheckAvailable ? (
-        <Pressable
-          accessibilityLabel={gt`Version ${{ version: versionLabel }}`}
-          accessibilityRole="text"
-          disabled={busy}
-          onPress={handleVersionPress}
-        >
-          {versionRow}
-        </Pressable>
-      ) : (
-        versionRow
-      )}
+      <Pressable
+        accessibilityLabel={gt`Version ${{ version: versionLabel }}`}
+        accessibilityRole="text"
+        disabled={busy}
+        onPress={handleVersionPress}
+      >
+        {versionRow}
+      </Pressable>
+      {commitShown && commit ? (
+        <>
+          <ListRowSeparator hasLeading />
+          <SettingsRow
+            icon="git.commit"
+            label={gt({ context: "a git commit" })`Commit`}
+            value={commit}
+            onPress={() => void tryOpenExternalUrl(appCommitUrl(commit))}
+          />
+        </>
+      ) : null}
       {storeUpdate === null ? null : (
         <>
           <ListRowSeparator hasLeading />

@@ -1136,7 +1136,10 @@ export function HomeScreen(props: HomeScreenProps) {
                   settleLaunchSplashHomeRows();
                   activateVisibleRows(threadListItems);
                 }}
-                onTouchStart={(event) => trackListTouches(event, true)}
+                onTouchStart={(event) => {
+                  threadSearch.holdOrder?.();
+                  trackListTouches(event, true);
+                }}
                 onTouchEnd={(event) => trackListTouches(event, false)}
                 onTouchCancel={(event) => trackListTouches(event, false)}
                 renderScrollComponent={Platform.OS === "ios" ? renderHomeScrollView : undefined}

@@ -11,6 +11,7 @@ import {
 } from "@supaterm/contracts/auth";
 import {
   PREVIEW_STREAM_HOST_SETUP_CLOSE_CODE,
+  PREVIEW_STREAM_UNAVAILABLE_CLOSE_CODE,
   PreviewStreamHostSetup,
 } from "@supaterm/contracts/preview";
 import * as Clock from "effect/Clock";
@@ -650,6 +651,8 @@ it.effect("passes uploaded files to the page's open picker and needs operate sco
 const decodeHostSetup = Schema.decodeUnknownEffect(Schema.fromJsonString(PreviewStreamHostSetup));
 
 it.effect.each([
+  { error: new PreviewBrowserHost.PreviewBrowserSandboxError({}), need: "policy" },
+  { error: new PreviewBrowserHost.PreviewBrowserRootError(), need: "nonroot" },
   {
     error: new PreviewBrowserHost.PreviewBrowserSandboxError({
       setupCommand: "sudo supaterm browser setup",
@@ -672,7 +675,7 @@ it.effect.each([
     need: "libraries",
     command: "sudo npx supaterm browser setup",
   },
-])("tells viewers the command that sets up the host ($need)", ({ error, need, command }) =>
+])("gives viewers recovery guidance ($need)", ({ error, need, command }) =>
   Effect.gen(function* () {
     const browser = ServerBrowser.ServerBrowser.of({
       clearProfile: () => Effect.void,
@@ -711,13 +714,24 @@ it.effect.each([
       (socket) => Effect.sync(() => socket.close()),
     );
     const { code, reason } = yield* Effect.promise(() => closed.promise);
+    if (need === "policy" || need === "nonroot") {
+      expect(code).toBe(PREVIEW_STREAM_UNAVAILABLE_CLOSE_CODE);
+      expect(messages.map((message) => JSON.parse(message))).toEqual([
+        { type: "unavailable", message: error.message },
+      ]);
+      return;
+    }
     expect(code).toBe(PREVIEW_STREAM_HOST_SETUP_CLOSE_CODE);
     expect(yield* decodeHostSetup(reason)).toEqual({
       need,
       command: command ?? "sudo supaterm browser setup",
     });
     expect(messages.map((message) => JSON.parse(message))).toEqual([
-      { type: "hostSetup", need, command: error.setupCommand },
+      {
+        type: "hostSetup",
+        need,
+        command: "setupCommand" in error ? error.setupCommand : undefined,
+      },
     ]);
   }),
 );

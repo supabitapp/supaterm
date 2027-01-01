@@ -1,3 +1,4 @@
+import { mSource } from "gt-react-native";
 import {
   ContextHandoffId,
   EnvironmentId,
@@ -31,6 +32,7 @@ import { describe, expect, it, vi } from "vite-plus/test";
 import {
   isContextHandoffActivityGroup,
   buildThreadFeed,
+  runFoldAgentsLink,
   threadFeedEntryMatchesSource,
   createWorkRowCopyCoordinator,
   formatItemCopyText,
@@ -2579,6 +2581,70 @@ describe("buildThreadFeed", () => {
     expect(presented.find((entry) => entry.type === "run-fold")).toMatchObject({
       agents: { active: 1 },
     });
+  });
+
+  it("links the latest turn to every agent running in the thread", () => {
+    const startedAt = "2026-06-20T00:00:01.000Z";
+    const workflow: OrchestrationV2TurnItem = {
+      ...base("workflow", "2026-06-20T00:00:02.000Z", 2),
+      status: "running",
+      completedAt: null,
+      type: "subagent",
+      subagentId: NodeId.make("workflow"),
+      origin: "provider_native",
+      driver: ProviderDriverKind.make("claudeAgent"),
+      providerInstanceId: ProviderInstanceId.make("claudeAgent"),
+      childThreadId: null,
+      prompt: "Run the workflow",
+      result: null,
+    };
+    const feed = buildThreadFeed([projected(userMessage(), 0), projected(workflow, 1)]);
+    const cache = createThreadFeedCache();
+    const link = (live: number, activeAgentCount: number, expanded = false) => {
+      const fold = deriveThreadFeedPresentation(
+        feed,
+        { runId, status: "running", startedAt, completedAt: null },
+        new Set(expanded ? [runId] : []),
+        new Set(),
+        startedAt,
+        false,
+        cache,
+        {
+          hasSubagents: true,
+          activeAgentCount,
+          workflowAgents: new Map([["workflow", { live, total: 6 }]]),
+          toolCallVisibility: "showAll",
+          revealedMessageId: null,
+        },
+      ).find((entry) => entry.type === "run-fold");
+      return fold?.type === "run-fold" ? runFoldAgentsLink(fold, mSource) : undefined;
+    };
+
+    expect(link(3, 3)).toEqual({ label: "3 active agents", active: true });
+    expect(link(1, 2)).toEqual({ label: "2 active agents", active: true });
+    expect(link(1, 0)).toEqual({ label: "6 agents", active: false });
+    expect(link(2, 2, true)).toBeNull();
+    expect(link(2, 3, true)).toEqual({ label: "3 active agents", active: true });
+  });
+
+  it("does not say the user stopped a turn its provider cancelled", () => {
+    const fold = (status: "cancelled" | "interrupted") =>
+      deriveThreadFeedPresentation(
+        buildThreadFeed([
+          projected(userMessage(), 0),
+          projected(command(), 1),
+          projected(assistantMessage(), 2),
+        ]),
+        {
+          runId,
+          status,
+          startedAt: "2026-06-20T00:00:01.000Z",
+          completedAt: "2026-06-20T00:00:03.000Z",
+        },
+        new Set(),
+      ).find((entry) => entry.type === "run-fold");
+    expect(fold("cancelled")).toMatchObject({ label: "Worked for 2s" });
+    expect(fold("interrupted")).toMatchObject({ label: "You stopped after 2s" });
   });
 
   // regression: #40551 a finished status after the children is the parent parking, not new work

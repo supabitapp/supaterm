@@ -1,210 +1,162 @@
 # Environment authentication
 
-The environment issues its own sessions and enforces their capabilities. The
-[Encrypted Relay](./06_encrypted-relay.md) is a separate trust boundary: it carries encrypted bytes
-between a client and the environment and never issues, holds, or checks a session. A relay pairing
-link carries an ordinary pairing credential that the environment redeems itself. See
-[SECURITY.md](../../SECURITY.md) for the overall threat model.
+The environment issues its own sessions and authorizes every method itself. The
+[Encrypted Relay](./06_encrypted-relay.md) only carries encrypted bytes and never issues, holds or
+checks a session. A relay pairing link carries an ordinary pairing credential that the environment
+redeems. See [SECURITY.md](../../SECURITY.md) for the threat model.
 
 ## Scoped sessions and delegation
 
-- **Narrowing only.** Pairing delegates a set of scopes. Exchanging a bootstrap credential can
-  narrow a grant, never widen it. Client labels and device metadata have no authorization role.
+- **Narrowing only.** Exchanging a bootstrap credential can narrow a grant, never widen it. Client
+  labels and device metadata have no authorization role.
 - **`access:write` hands out what the session holds and revokes anything.** Every route that
-  returns a credential to the caller requires `access:write` and every scope that credential
-  carries: a pairing link, an MCP sign-in approval, and a link code from a linked environment.
-  Revoking is not capped by the caller's scopes.
+  returns a credential requires `access:write` and every scope that credential carries: a pairing
+  link, an MCP sign-in approval, and a link code from a linked environment. Revoking is not capped
+  by the caller's scopes.
 - **Why the default grant includes management scopes.** `terminal:operate` and
-  `orchestration:operate` already grant OS-user execution (which can invoke
-  `supaterm auth session issue`), so withholding access management from the default grant would not
-  be a real boundary. Narrower clients receive explicit scopes.
+  `orchestration:operate` already grant OS-user execution, which can run
+  `supaterm auth session issue`, so withholding access management would not be a real boundary.
 - **No recoverable secrets in read models.** Only the creation response returns a raw pairing
-  credential; access listings expose metadata only.
-- **Pairing-link sessions renew on use.** Browser cookies and bearer tokens share the scoped session
-  model. Bearer sessions paired from a plain pairing link, and [peer link](./05_remote.md#peer-links)
-  sessions, never get a new token: the session row alone holds the deadline, and use keeps moving it
-  out. An open WebSocket counts as use, so a live socket renews its session instead of
-  closing. An idle device still expires, and revocation permanently invalidates its token. CLI,
-  desktop, dev-token, and cookie sessions keep the fixed lifetime their token carries
-  ([`SessionStore.ts`](../../apps/server/src/auth/SessionStore.ts)). The desktop app holds its own
-  server's bootstrap secret and automatically replaces an expiring or revoked local session.
-  Paired remote clients need a new pairing link after revocation.
-- **WebSocket tickets and per-RPC authorization.** Bearer clients mint short-lived tickets over
-  authenticated HTTP so long-lived tokens never appear in socket URLs. A ticket names the route it
-  opens, the RPC socket or the media routes, so a media ticket handed to an `<img>` or to desktop
-  main cannot open the RPC socket. A successful handshake grants no extra authority: every RPC
-  declares and checks its required scope in
+  credential.
+- **Pairing-link sessions renew on use.** Bearer sessions from a plain pairing link, and
+  [peer link](./05_remote.md#peer-links) sessions, never get a new token: the session row alone
+  holds the deadline, and use, including an open WebSocket, moves it out. CLI, desktop, dev-token
+  and cookie sessions keep the fixed lifetime their token carries
+  ([`SessionStore.ts`](../../apps/server/src/auth/SessionStore.ts)). Revocation is permanent. The
+  desktop app replaces its own expired or revoked local session from its server's bootstrap secret;
+  paired remote clients need a new link.
+- **Handshakes grant nothing extra.** Bearer clients mint short-lived tickets over HTTP so long-lived
+  tokens never appear in socket URLs. A ticket names the route it opens, so a media ticket cannot
+  open the RPC socket. Every RPC declares and checks its scope in
   [`RpcAuthorization.ts`](../../apps/server/src/auth/RpcAuthorization.ts).
-- **Secret references need `providers:manage`.** A request that names a secret for the server to
-  read needs `providers:manage` on top of its method's scope, whether the reference is saved in
-  settings or used once, as in a secret request answered with a reference. Typed values need only
-  the method's scope. Clients hide the secret provider picker from sessions without it.
-- **Project scripts need `orchestration:operate`.** The host runs a saved project script itself,
-  on worktree creation and when a thread is marked done, so saving one needs
-  `orchestration:operate` on top of `settings:write`, whether it arrives in a settings patch or a
-  project update. A project's `supaterm.json` declares scripts the host runs the same way, so
-  writing a file of that name over RPC, or turning one of its scripts on or off, needs it too.
-  A scheduled task's gate script is the same kind of host command and rides on the
-  task's `orchestration:operate` save; agents cannot set one because MCP `schedule_task` omits it.
-- **`supaterm.json` scripts run by themselves only as a person approved them, from the project's
-  checkout.** The setup and done scripts it declares follow the rule for worktree layout commands
-  below and share its table: a client session holding `terminal:operate` approves the exact text for
-  that project, and [`ProjectActions.automatic`](../../apps/server/src/project/ProjectActions.ts)
-  checks it at every run. Unlike a layout command, a script nobody approved is skipped and the
-  thread still starts, since the worktree works without it. The checkout's file counts, never the
-  thread's worktree's, so a branch cannot even ask for another command. A script a person runs from
-  a menu, or saved in settings, is that person's choice. The approval covers the command and not the
-  files it runs: `node scripts/setup.ts` runs a pull request's version in its worktree.
-- **Backward-compatible scope evolution.** Token exchange intersects requested scopes with the
-  pairing grant, dropping retired/unknown names and failing before consuming a link if none remain.
-  Stored grants are never expanded when scopes split, and unknown stored scopes are dropped rather
-  than rejected, so clients and records from other versions keep working.
+- **Secret references need `providers:manage`** on top of the method's scope, whether saved in
+  settings or used once to answer a secret request. Typed values need only the method's scope.
+  Clients hide the secret picker from sessions without it.
+- **Project scripts need `orchestration:operate`** on top of `settings:write`, on every path,
+  because the host runs them itself. That covers a settings patch, a project update, writing a file
+  named `supaterm.json` over RPC, and turning one of its scripts on or off. A scheduled task's gate
+  script is the same kind of command; MCP `schedule_task` omits it so agents cannot set one.
+- **`supaterm.json` setup and done scripts run by themselves only as a person approved them, from
+  the project's checkout.** They share the approval rule and table of worktree layout commands
+  below, and [`ProjectActions.automatic`](../../apps/server/src/project/ProjectActions.ts) checks it
+  at every run. Unlike a layout command, an unapproved script is skipped and the thread still
+  starts. The checkout's file counts, never the worktree's, so a branch cannot even ask for another
+  command. A script a person runs from a menu or saved in settings is that person's choice. The
+  approval covers the command, not the files it runs: `node scripts/setup.ts` runs a pull request's
+  version in its worktree.
+- **Scopes evolve without breaking old records.** Token exchange intersects requested scopes with
+  the pairing grant, drops retired or unknown names, and fails before consuming a link if none
+  remain. Stored grants never expand when scopes split, and unknown stored scopes are dropped, not
+  rejected.
 
 ## Non-standard principals
 
 - **MCP clients (`mcp-client`) are a separate audience.** Outside agents authenticate on `/mcp` via
   PKCE OAuth ([McpOAuth](../../apps/server/src/auth/McpOAuth.ts)), with stateless client
   registration so unauthenticated callers cannot grow server state. Users grant read-only access or
-  a runtime-mode ceiling rather than raw scopes. Every non-`/mcp` HTTP and WebSocket route rejects
-  `mcp-client` sessions (except the read-only thread relay and client-pairing routes restricted to
-  [peer links](./05_remote.md#peer-links)). Every MCP tool must statically declare its access level in
-  [`McpToolAccess.ts`](../../apps/server/src/mcp/McpToolAccess.ts), and thread-only tools must still
-  refuse outside callers in handlers. Hiding a tool from listings is only discovery.
+  a runtime-mode ceiling, not raw scopes. Every other HTTP and WebSocket route rejects these
+  sessions, except the read-only thread relay and client-pairing routes for
+  [peer links](./05_remote.md#peer-links). Every tool declares its access level in
+  [`McpToolAccess.ts`](../../apps/server/src/mcp/McpToolAccess.ts), and thread-only tools still
+  refuse outside callers in their handlers. Hiding a tool from listings is only discovery.
 - **Local MCP commands belong to one provider session.** Only its current credential can use its
-  gateway routes. Worktrees of the same project share discovery replies on disk. Keep credentials,
+  gateway routes. Worktrees of a project share discovery replies on disk, so keep credentials,
   command arguments and environment settings out of those files.
-- **A project's worktree layout commands run only as a person approved them.** The commands come
-  from the project folder's `supaterm.json` and run as the server's OS user, so each runs only after
-  a client session holding `terminal:operate` approved its exact text for that project.
-  [`TaskFolders`](../../apps/server/src/workspace/TaskFolders.ts) is the only place they run and
-  checks the approval, managed policy, and who asked at every run. Recording an approval is a
-  client RPC only: `supaterm/no-layout-command-approval-writes` keeps the write side out of every
-  other module, MCP tools included. For an agent's own worktree request, a thread below Full access
-  gets neither these commands nor the project's setup script, approved or not. The asking thread's
-  modes are read when each is about to run, a thread recorded above the administrator's
-  `maxRuntimeMode` is not in Full access, and neither is an asking thread that can no longer be
-  read. A command that waited for another one's turn is checked again, who asked, file and
-  approval, before it starts; one refused then ran nothing, so the project's `remove` does not run
-  for it either.
-- **A repository's push hooks run for an agent below Full access only as a person approved
-  them.** `pull_request_create` pushes as the server's OS user, and Git would run the checkout's
-  `pre-push` and `reference-transaction` hooks, which the agent may have written. By the rule
-  above for who is in Full access, a thread below it gets every Git command of that call with
-  hooks off (`GitVcsDriver.RepositoryHooks`), except the push itself once a person approved the
-  hooks by a digest of their contents. Hooks are the files in the hooks directory and the ones
-  Git's configuration defines (`hook.<name>.command` with `hook.<name>.event`, which Git 2.54 and
-  later run, read from every configuration file Git reads and whatever those include). Off means
-  `-c core.hooksPath=/dev/null` on the command line, which every supported Git honors, and
-  `hook.<name>.enabled=false` for each configured hook. The driver reads the hooks again as its
-  last step before starting that push. If they are not the approved ones, nothing is pushed and
-  the person is asked about the hooks as they are now; if none is left to run, the push goes ahead
-  with hooks off and no request. A hook file or a setting that cannot be read (anything but a
-  missing file) fails the push: unknown never counts as no hook.
-  The approved push gets a hooks directory of its own for as long as it runs, made under
-  `push-hooks` in the server's state directory (outside every checkout, and not the system temp
-  directory), holding one launcher per approved hook that starts the hook by its own path (so
-  husky's `$0`-relative lookups still work); a file that appears among the repository's hooks
-  during the push is not run, and every configured hook but the approved ones is disabled. Git
-  skips a hook file it may not execute and pushes without it, so before Git starts the driver
-  writes one more script there the same way and runs it. Unless that script ran and exited 0
-  (the directory is on a `noexec` mount, the run was refused, or it did not end in time), nothing
-  is pushed and the tool says the hooks could not be started. That is checked for the launchers
-  only: a hook the launcher cannot start in turn fails the push in Git, as any failing hook does.
-  Windows has no such permission and is not checked. The digest covers what it names and no more:
-  each configured hook's name, command and the points of the push that start it, each hook file Git
-  starts and, where that file is the shim husky 9 and Vite+ install (`. "$(dirname "$0")/h"`), the
-  runner `h` beside it and the script of the hook's name one directory up, such as
-  `.husky/pre-push`. A named file edited after that last read and before Git starts it runs as
-  edited, as does a configured hook added in that time.
-  Only hooks are limited: other programs Git's configuration can name for a push, such as
-  `core.sshCommand`, a credential helper or a remote helper, run as configured.
-  The tool asks by MCP elicitation
-  ([`McpClientInput`](../../apps/server/src/mcp/McpClientInput.ts)): a sessionless client is
-  answered with the request and calls the tool again with the reply, so a handler that asks must
-  be safe to run from the start twice. It reads that reply before any push
-  (`McpClientInput.answered`): a decline pushes nothing, whatever the hooks are by then. A call
-  asks at most three times; the request's state carries the count, so it holds across a
-  sessionless client's calls. A client that cannot be asked gets the push with hooks off.
-  The Claude and Codex adapters never answer a request Supaterm's own tool made, whatever the
-  turn's runtime mode and whatever was allowed for the session: it always reaches the person.
-  In those threads the approval is the person's answer in the app, not the client's reply. The
-  request is kept with the thread's MCP session under an id of its own and the state it was
-  asked for; the adapter, which receives the person's pending-request response, leaves the
-  answer with the thread's requests that ask that message; and the tool pushes only when the
-  request the reply names (by the id in its state) holds an approval for that state. That reads
-  the request once and ends it. A reply of "accept" for a request the person did not approve,
-  or one that is gone because the server restarted or the thread's session was replaced, pushes
-  nothing: the tool fails saying Supaterm has no approval from the person, and the next call
-  asks again. A decline or cancel in the reply pushes nothing whatever the app recorded.
-  For a client Supaterm shows no request for (an outside MCP client that declared elicitation,
-  or a provider whose adapter does not pass on the person's answer), the client's reply is all
-  there is and is taken as the person's answer.
-  What those files go on to run, such as a package script or a file they source, is not part of
-  the digest, so an approval is for the named files and not for everything the push executes.
+- **Worktree layout commands run only as a person approved them.** They come from the project
+  folder's `supaterm.json` and run as the server's OS user, so a client session holding
+  `terminal:operate` must approve the exact text for that project.
+  [`TaskFolders`](../../apps/server/src/workspace/TaskFolders.ts) is the only place they run, and it
+  checks the approval, managed policy and caller at every run, again after waiting for another
+  command. A refused command ran nothing, so the project's `remove` does not run for it either.
+  Recording an approval is a client RPC only; `supaterm/no-layout-command-approval-writes` keeps it
+  out of every other module.
+- **Below Full access, an agent's own worktree request gets neither layout commands nor the setup
+  script**, approved or not. The asking thread's modes are read when each is about to run. A thread
+  recorded above the administrator's `maxRuntimeMode`, or one that can no longer be read, does not
+  count as Full access.
+- **Push hooks run for an agent below Full access only as a person approved them.**
+  `pull_request_create` pushes as the server's OS user, and the agent may have written the
+  checkout's `pre-push` and `reference-transaction` hooks. Every Git command of that call runs with
+  hooks off (`GitVcsDriver.RepositoryHooks`), except the push once a person approved a digest of the
+  hooks' contents.
+  - Cover hook files and hooks Git's configuration defines (`hook.<name>.command`, Git 2.54 and
+    later, from every file Git reads and its includes). Off means `core.hooksPath=/dev/null` and
+    `hook.<name>.enabled=false` on the command line.
+  - Read the hooks again as the last step before the push. Changed hooks push nothing and ask
+    again. If none are left, push with hooks off. A hook file or setting that cannot be read, other
+    than a missing file, fails the push.
+  - The approved push gets its own hooks directory in the server's state directory, never in a
+    checkout or the system temp directory, with one launcher per approved hook. Git skips a hook it
+    may not execute and pushes anyway, so the driver first proves a script there runs, and pushes
+    nothing if it does not. Windows has no such permission and is not checked.
+  - The digest covers each configured hook's name, command and events, each hook file and, for the
+    shim husky 9 and Vite+ install, its runner `h` and the script one directory up. It does not
+    cover what those files run, edits after the last read, or other programs Git's configuration
+    names, such as `core.sshCommand` or a credential helper.
+- **Asking by MCP elicitation** ([`McpClientInput`](../../apps/server/src/mcp/McpClientInput.ts))
+  can restart a tool: a sessionless client calls again with the reply, so the handler must be safe
+  to run twice and reads the reply before any side effect. A call asks at most three times, counted
+  in the request's state. A decline or cancel always stops the push. A client that cannot be asked
+  gets the push with hooks off.
+- **In Supaterm's own threads the approval is the person's answer in the app**, not the client's
+  reply. The Claude and Codex adapters never answer a request Supaterm's own tool made, whatever the
+  runtime mode. The tool pushes only when the exact request the reply names holds a recorded
+  approval for that state, and reading it uses it up. An "accept" without one, for example after a
+  restart, pushes nothing and the next call asks again. Where Supaterm shows no request (an outside
+  client that declared elicitation, or an adapter that does not pass the answer on), the client's
+  reply is taken as the person's answer.
 - **Peer-link client pairing.** Only a full-access peer link may mint a one-time client pairing on
-  the linked environment (since full-access agents can already run `supaterm auth pairing create`).
-  The linked side enforces this itself, and the operation stays a human-triggered RPC/HTTP route
-  rather than an MCP tool. The same route mints a code that links another environment at a chosen
-  access level, and the linking side's RPC requires the caller to hold that level's scopes.
+  the linked environment, because its agents can already run `supaterm auth pairing create`. The
+  linked side enforces this, and it stays a human-triggered route rather than an MCP tool. The same
+  route mints a code that links another environment at a chosen access level, and the linking side's
+  RPC requires the caller to hold that level's scopes.
 
 ### Share links are not sessions
 
-The code calls the people a share link lets in guests; the product never does.
+Product text says share link. The code calls the people it lets in guests.
 
-[GuestShareService](../../apps/server/src/guest/GuestShareService.ts) signs one token per share on
-the thread projection, and everyone with the link carries it. It is never a `SessionStore` row, so no
-RPC, WebSocket or MCP route accepts it. Nothing secret is stored: the token is derived from the share
-id with a server key, so closing, replacing or archiving the share revokes it for everyone. Creating
-a link returns a credential, so it needs `access:write` and what the link hands out:
-`orchestration:read`, plus `orchestration:operate` for a link that lets its guests send. Guests have
-no identity: the id that keeps one guest from using up the link's rate limit is whatever their
-connection claims, so nothing else may depend on it.
-
-The page ([GuestPage](../../apps/web/src/components/guest/GuestPage.tsx)) sends the token as a bearer
-header, never as a cookie, so another site cannot act for a guest. It reaches the host only through
-the relay, on an [endpoint of its own](./06_encrypted-relay.md#share-links-get-their-own-endpoint),
-and [guestFront](../../apps/server/src/guest/guestFront.ts) answers nothing that came another way.
-
-A link that lets its guests send does not get a second message path. The guest's message is the
-owner's `message.dispatch` command, and the fact that a guest sent it travels beside the command in
-[GuestDispatch](../../apps/server/src/orchestration-v2/GuestDispatch.ts), which no wire schema can
-set. The orchestrator checks the share again under the thread lock, so a link the owner ended a
-moment earlier cannot start a turn. Raising the thread's runtime mode ends such a link instead of
-widening it.
-
-`ThreadGuestShare` still encodes `guestName` and `messages`, always empty: clients from before
-share links fail to decode a whole thread without them.
-
-What a guest may answer is one function,
-[`guestRequestAction`](../../packages/contracts/src/guestStream.ts), used by the server to decide
-and by the guest page to show buttons. It allows accept and decline on a single action and answers
-to questions, only where the provider is known to treat a decline as refusing that one action (on
-others a decline can end the run), and never for a request a subagent raised. A provider adapter
-marks a request `ownerOnly` when it knows more than the request's node shows: a subagent asked
-before its tool call was known, or an accept grants more than the action shown, as a Codex
-permissions request does for the rest of the turn.
+- [GuestShareService](../../apps/server/src/guest/GuestShareService.ts) signs one token per share,
+  and everyone with the link carries it. It is never a `SessionStore` row, so no RPC, WebSocket or
+  MCP route accepts it. The token is derived from the share ID with a server key, so closing,
+  replacing or archiving the share revokes it for everyone.
+- Creating a link needs `access:write` and what the link hands out: `orchestration:read`, plus
+  `orchestration:operate` for a link that lets guests send.
+- Guests have no identity. The ID that keeps one guest from using up the rate limit is whatever
+  their connection claims, so nothing else may depend on it.
+- The page ([GuestPage](../../apps/web/src/components/guest/GuestPage.tsx)) sends the token as a
+  bearer header, never a cookie, so another site cannot act for a guest. It reaches the host only
+  through the relay, on an
+  [endpoint of its own](./06_encrypted-relay.md#share-links-get-their-own-endpoint), and
+  [guestFront](../../apps/server/src/guest/guestFront.ts) answers nothing that came another way.
+- There is no second message path. A guest's message is the owner's `message.dispatch` command, and
+  [GuestDispatch](../../apps/server/src/orchestration-v2/GuestDispatch.ts) carries who sent it beside
+  the command, where no wire schema can set it. The orchestrator checks the share again under the
+  thread lock. Raising the thread's runtime mode ends a sending link instead of widening it.
+- `ThreadGuestShare` still encodes `guestName` and `messages`, always empty: clients from before
+  share links fail to decode a whole thread without them.
+- [`guestRequestAction`](../../packages/contracts/src/guestStream.ts) alone decides what a guest may
+  answer, for the server and the page's buttons: accept or decline on a single action, and answers
+  to questions. It allows neither where a decline can end the run, nor for a request a subagent
+  raised. An adapter marks a request `ownerOnly` when it knows more than the request's node shows,
+  such as an accept that grants more than the action shown.
 
 ### Reusable dev credential
 
 Web development servers can accept a fixed `SUPATERM_DEV_AUTH_TOKEN` across worktrees and ports on
 one hostname (see the [development runbook](../operations/00_development.md#reusable-dev-credential)).
-It grants administrative access and is ignored by desktop and non-development servers.
-
-Each environment hashes the value into its own database record and keeps independent SQLite state,
-signing keys, and revocation state. Normal credentials always take precedence: a rejected normal
-credential never falls back to the reusable dev credential.
+It grants administrative access. Desktop and non-development servers ignore it. Each environment
+keeps its own database record, signing keys and revocation state. A rejected normal credential never
+falls back to it.
 
 ## The environment is the filesystem boundary
 
-Projects are organizational boundaries, not filesystem sandboxes. `filesystem:read` permits reading
-any file the server's OS user can read (for example, artifacts an agent writes in a temp directory,
-or a folder a worktree links in from outside it). Writes stay inside the workspace root, symlinks
-included; see [`WorkspaceFileSystem.ts`](../../apps/server/src/workspace/WorkspaceFileSystem.ts).
+Projects are not filesystem sandboxes. `filesystem:read` covers any file the server's OS user can
+read, such as an artifact an agent writes in a temp directory. Writes stay inside the workspace root,
+symlinks included; see
+[`WorkspaceFileSystem.ts`](../../apps/server/src/workspace/WorkspaceFileSystem.ts).
 
-Signed asset URLs are bearer credentials for a single canonical file, rechecked by device/inode
-identity on serve ([`AssetAccess.ts`](../../apps/server/src/assets/AssetAccess.ts)). They never
-grant access to sibling files, with one exception: the URL of an HTML page opened from a workspace
-also serves the files that page loads (styles, scripts, images, media, fonts and other pages) from
-the page's own folder and the folders below it. It serves no hidden file, and no file that a link
-in that folder points to outside it. Because `filesystem:read` is checked only at mint time, an
-issued URL remains valid until it expires even if the session or grant is revoked.
+Signed asset URLs are bearer credentials for one canonical file, rechecked by device and inode on
+serve ([`AssetAccess.ts`](../../apps/server/src/assets/AssetAccess.ts)). `filesystem:read` is checked
+only when they are minted, so a URL works until it expires even if the session is revoked. The URL of
+an HTML page opened from a workspace also serves the files that page loads from its own folder and
+below, but no hidden file and no file a link there points to outside the folder.

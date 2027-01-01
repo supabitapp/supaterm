@@ -4,17 +4,15 @@ Drive Supaterm from your phone, a browser, or another desktop app while your age
 
 ## Set up a host from the terminal
 
-Run `supaterm up` on the machine where your agents will run. Choose one or both connection methods, or clear both to turn off remote access. Encrypted Relay is enabled by default. Choose **Local network** only on networks you trust. Direct LAN connections use plain HTTP, so someone on the network could read a pairing code or session token.
+Run `supaterm up` on the machine where your agents will run. Encrypted Relay is on by default. Choose **Local network** only on networks you trust: direct LAN connections use plain HTTP, so someone on the network could read a pairing code or session token. Clear both to turn off remote access.
 
 Supaterm installs or updates the [background service](./background-service.md) and shows the pairing command for each route. Run `supaterm pair` for Encrypted Relay or `supaterm pair --no-relay` for a direct link. Run `supaterm status` to see the configured choices, or `supaterm up` again to change them. A restart interrupts running turns.
 
-On Windows and Linux, turn on **Settings → Labs → Keep running in tray** to keep the host available after you close the last window. Otherwise, closing it quits Supaterm. On Linux, the desktop also needs a system tray.
-
-While Supaterm is hidden in the tray, it can still notify you when a thread finishes or needs you. If notifications are off, choose **Turn on notifications** next to the setting.
+On Windows and Linux, turn on **Settings → Labs → Keep running in tray** to keep the host available after you close the last window. On Linux, the desktop also needs a system tray.
 
 ## Pair through the Encrypted Relay
 
-The Encrypted Relay is the recommended way to connect: it reaches your devices across networks without opening a port on the host, and it is on by default.
+The recommended way to connect. It reaches your devices across networks without opening a port on the host.
 
 - **Desktop host**: Open **Settings → Sharing & access → Pair a device**, choose permissions, and select **Create invitation**. Scan the QR code, copy the link, or enter the four words. All three share one invitation that works once and expires after five minutes. Quitting the desktop app stops its local server, so use the [background service](./background-service.md) for unattended access.
 - **CLI / headless host**: Run `supaterm pair`. It activates the relay and prints a QR code, a link, and four words when available. Use `--words` to show only the words or `--ttl 5m` to create an independent link and QR code without replacing an open word invitation. Pass `--no-relay` to pair directly or `--tailscale` to pair through [Tailscale HTTPS](#tailscale-https). Run the `supaterm` CLI from the same release as the server, and pass `--base-dir <path>` when the server uses a custom Supaterm home.
@@ -22,9 +20,9 @@ The Encrypted Relay is the recommended way to connect: it reaches your devices a
 - **Pairing words**: Creating new words replaces the previous word invitation, including its QR code and link. A failed word check also ends that invitation. If the host cannot publish words, use the QR code or paste the invitation into Supaterm.
 - **Browser**: Install the [Supaterm command line](./install.md) on the computer running the browser and run `supaterm relay-client`. Open the local URL it prints, paste the invitation from **Authorized clients → Copy for Supaterm** or from `supaterm pair` on the host, and keep the companion running while you work. It serves the browser client without starting agents on that computer.
 
-The host and client encrypt the connection end to end; the relay only forwards encrypted bytes. A relay pairing skips the relay and connects to the host directly, over the same encrypted connection, whenever the two devices can reach each other: on a shared network, on a tailnet both have joined, or across the internet when both networks allow it. **Network access** can stay off for this. A phone on the same Wi-Fi as the host connects directly only when Supaterm has the phone's local network permission; without it the connection stays on the slower relay. A relay pairing never uses plain HTTP.
+The connection is encrypted end to end; the relay only forwards encrypted bytes, and a relay pairing never uses plain HTTP. Whenever the two devices can reach each other, they connect directly over the same encrypted connection, even with **Network access** off. A phone on the host's Wi-Fi needs the local network permission for that.
 
-To connect directly, the host tells a connecting device its network addresses before that device signs in. Anyone with one of the host's relay pairing links, even a used one, can learn those addresses, but cannot sign in or read anything else. Turn **Encrypted Relay** off if the host's addresses must stay private.
+Anyone with one of the host's relay pairing links, even a used one, can learn the host's network addresses, but cannot sign in or read anything else. Turn **Encrypted Relay** off if those addresses must stay private.
 
 If the relay is off, turn it on in **Settings → Sharing & access** or run `supaterm settings set publicRelayEnabled true`. To use your own iroh relay instead of Supaterm's, run `supaterm settings set irohRelayUrls <relay-url>` with its `https://` address. List several separated by commas; paired devices find the host on any of them, so it stays reachable while one is down. A [managed policy](./managed-policy.md#clients-and-the-encrypted-relay) can lock these settings or turn the relay off. If **Sharing & access** reports that another host is using the relay identity, the same Supaterm data is running on a second machine; turn **Encrypted Relay** off and on to bring it back to this host.
 
@@ -77,9 +75,9 @@ Use a fresh one-time link for each new device. Copy the link before you leave **
 
 ### Reach one machine several ways
 
-After pairing through the Encrypted Relay, you don't need to add a route for each network. **Direct** means your devices are talking to each other directly. **Relayed** means a relay server is forwarding the encrypted traffic. Supaterm switches between the two automatically.
+After pairing through the Encrypted Relay, you don't need to add a route for each network. Supaterm switches between **Direct** and **Relayed** automatically.
 
-A machine can also have separate LAN, Tailscale, public URL, or SSH routes. When it reconnects, Supaterm usually tries the route that worked last, then moves to a route higher in your list once that one is connected, so your session stays up while it switches. After you reorder the routes, or when an SSH route is above the last one, it follows your order from the start. The Encrypted Relay comes last by default. To let other devices discover a separate LAN route, enable **Network access** on the host.
+A machine can also have separate LAN, Tailscale, public URL, or SSH routes. Supaterm reconnects over the route that worked last, then moves to one higher in your list once it is connected. The Encrypted Relay comes last by default. To let other devices discover a separate LAN route, enable **Network access** on the host.
 
 On web and desktop, open **Settings → Environments → Routes** on the machine to add, reorder, or remove routes. On mobile, open the machine under **Settings → Environments**. Hold a route to drag it, or tap it to see its address or remove it. A route your client will not use is marked **Not used** with the reason. If you see **Sign-in refused**, pair that address again with **Add route**. **Permissions** (**Your permissions** on mobile) shows what the route in use can do.
 
@@ -91,7 +89,7 @@ Supaterm can ask the Tailscale app on the host to serve it over HTTPS on your ta
 - **CLI host**: Start the server with `supaterm serve --tailscale-serve`, or run `supaterm pair --tailscale` for a server that is already running. The link uses an address such as `https://machine.tailnet.ts.net/`. The route `pair --tailscale` adds persists across restarts; remove it with `tailscale serve --https=443 --set-path=/ off`. If port 443 is taken, choose another with `--tailscale-serve-port`.
 - **Requirements**: Your tailnet needs [MagicDNS and HTTPS certificates](https://tailscale.com/docs/how-to/set-up-https-certificates). On Linux, a non-root user needs Tailscale's [operator permission](https://tailscale.com/docs/reference/troubleshooting/linux/linux-operator-permission). Without them, Supaterm still starts but cannot add the HTTPS route.
 
-Built-in Tailscale, which joined the tailnet without the Tailscale app, is gone. Use Tailscale HTTPS instead, and remove the old `supaterm-<machine>` device from the Machines page of the Tailscale admin console.
+If your tailnet still lists an old `supaterm-<machine>` device from built-in Tailscale, remove it in the Tailscale admin console.
 
 ### Balance new threads across machines
 
@@ -99,11 +97,9 @@ On web and desktop with two or more machines switched on, enable **Settings → 
 
 ### Machines that are often offline
 
-Each machine tracks how long its Supaterm server runs, even when no client is connected. If the server runs for less than 22 hours in two of the last three days, Supaterm treats the machine as often offline. New servers need at least two full days of history before that can happen.
+A machine counts as often offline when its Supaterm server runs for less than 22 hours in two of the last three days. Between two machines with spare capacity, **Auto balance** favors the one that stays online, even if you set the other to **Prefer**. You can always pick a connected machine yourself.
 
-**Auto balance** checks available capacity first. When two machines both have spare capacity, it favors the one that stays online even if you set the other to **Prefer**. It never picks a machine set to **Manual only**. You can always pick a connected machine yourself.
-
-When a laptop sleeps, mobile can finish loading and the Issues page can show results from other available machines. The laptop reconnects automatically when it wakes.
+When a laptop sleeps, threads and issues from your other machines still load. The laptop reconnects when it wakes.
 
 ## Desktop-managed SSH
 
@@ -117,12 +113,12 @@ In the desktop app, open **Settings → Environments → Connect an environment 
 
 ## Browser on a remote environment
 
-Browser tabs belong to the host environment, so you and your agents share them from any device, and agents keep using them while no device is connected.
+Browser tabs belong to the host, so you and your agents share them from any device.
 
 - **Streaming and local loading**: Web and mobile stream tabs from the host. In the desktop app, tabs you open for a remote environment load locally and route `localhost` to the host, so the element picker, screenshots, and annotations work as they do locally. These tabs ignore your system proxy settings.
 - **Port forwarding (desktop)**: Forward a host port to your computer's `localhost` with the forward button in the thread's **Servers** list or **Forwarded ports** in the command palette. ⌘-click (Ctrl-click on Windows and Linux) forwards and opens it in your browser. Forwards listen only on loopback, and anything on your computer can reach them.
 - **Open on this device (mobile)**: Choose **Open on this device** on a streamed `localhost` tab, or long-press a `localhost` link in chat, to open the page in the phone's own browser view.
-- In **Settings → Sharing & access**, select the environment you want to change and turn off **Preview tunnel** to disable port forwarding and **Open on this device**. The switch affects only the selected environment and requires permission to manage access. A [managed policy](./managed-policy.md) can also disable it. Streamed tabs keep working.
+- In **Settings → Sharing & access**, select the environment you want to change and turn off **Preview tunnel** to disable port forwarding and **Open on this device**. A [managed policy](./managed-policy.md) can also disable it. Streamed tabs keep working.
 - **Take control**: Choose **Take control** before typing into an agent's tab, and release it when you want the agent to continue. While you have control, clipboard, file pickers, dropdowns, and downloads work with your device.
 - **Local servers**: The browser lists ports held by processes your terminals and agents started, as `http://localhost:<port>`. Set a project script's **Preview URL** for HTTPS or a specific path. Set `SUPATERM_PORT_DISCOVERY=0` in the server's environment (for example [`service.env`](./background-service.md#configure-the-service-environment)) to stop listing ports.
 
@@ -144,7 +140,7 @@ Agents on your computer can start threads on the server and keep working after y
 
 If you connect over SSH, with limited access, or through `supaterm app connection add`, [link the machines manually](#link-machines-manually) to give agents access.
 
-On web and desktop, open **Settings → Environments → Linked environments** to see where your agents can work. To change or revoke access, open the destination's **Permissions**. On mobile, open the source machine under **Settings → Environments**, choose **Linked environments**, and tap the destination. Choose **Link again** to change access or **Forget** to revoke it. Reconnecting or adding a route keeps the same permissions.
+On web and desktop, open **Settings → Environments → Linked environments** to see where your agents can work. Links are one-way and don't chain. To change or revoke access, open the destination's **Permissions**. On mobile, open the source machine under **Settings → Environments**, choose **Linked environments**, and tap the destination. Choose **Link again** to change access or **Forget** to revoke it. Reconnecting or adding a route keeps the same permissions.
 
 ### Link machines manually
 
@@ -156,7 +152,7 @@ If you need a pairing code, get it from the destination. On older versions, turn
 
 ### What linked agents can do
 
-Agents can start and stop threads, send messages, wait for replies, answer questions, and manage queues, projects, and scheduled tasks. Both the link's access level and the agent's thread mode limit what it can do. Below full access, agents can change only threads they started through the link. They also skip project setup scripts. Look for **From** and the source computer's name on those threads.
+Both the link's access level and the agent's thread mode limit what it can do. Below full access, agents can change only threads they started through the link. They also skip project setup scripts. Look for **From** and the source computer's name on those threads.
 
 Agents can hand off work with `delegate_task` or ask you to link a computer in the thread. Marking the thread Done also marks the delegated thread Done unless someone is using it.
 
@@ -170,7 +166,7 @@ Open a delegated task or a thread link that points to a linked machine to follow
 
 ### Continue a thread on another machine
 
-Choose **Continue on another machine** from an idle thread's menu or the command palette (press and hold the thread on mobile), then pick the destination. On web and desktop, type part of a machine's name to find it: `bb2` finds `build-box-02`. If the project is missing there, choose **Add project and move** to clone it. An agent can also ask to move its thread. Pick the machine on the card and choose **Move** or **Not now**.
+Choose **Continue on another machine** from an idle thread's menu or the command palette (press and hold the thread on mobile), then pick the destination. If the project is missing there, choose **Add project and move** to clone it. An agent can also ask to move its thread. Pick the machine on the card and choose **Move** or **Not now**.
 
 On a full-access link, check **Always allow moves to** before choosing **Move** to let agents on the source machine move threads to that destination without asking again. Supaterm still asks when it needs you to choose a machine or project. The move waits for the current turn to finish. Send a message before it starts to keep the thread here.
 
@@ -178,7 +174,7 @@ To change this permission, open **Settings → Environments** and expand the des
 
 When both machines are up to date, review comments, terminal excerpts and page annotations move with the thread.
 
-A **No project** thread continues in its own new folder under **No project** on the other machine. Update Supaterm on both machines first. The folder can contain up to 10,000 files and folders and must fit in a 50 MiB transfer. Files excluded by `.gitignore`, `.env` files and their variants, and `node_modules` stay behind. The move stops if the folder contains links, special files, nested Git repositories, or names with colons or backslashes. If the other machine treats two names as the same file, the move also stops. In both cases the original thread stays active.
+A **No project** thread continues in its own new folder under **No project** on the other machine. Update Supaterm on both machines first. The folder can hold up to 10,000 files and folders and 50 MiB. Files excluded by `.gitignore`, `.env` files and their variants, and `node_modules` stay behind. Links, special files, nested Git repositories, and names the other machine cannot store stop the move, and the original thread stays active.
 
 A Git checkout continues in a new worktree with your unpushed commits, uncommitted edits, and new files. After either kind of move, the copy here becomes read-only and links to the destination thread.
 
@@ -203,7 +199,7 @@ Manage pairing links and client sessions in **Settings → Sharing & access → 
 
 ## Desktop app as a remote only
 
-Switch off **Settings → Environments → Local environment** in the desktop app to run with no local server, agents, terminals, WSL backend, or incoming connections while you keep driving paired environments and SSH hosts. Your projects, history, and saved connections are kept. If a [background service](./background-service.md) on this computer uses the same Supaterm home, **Open in** and file reveal still run here. Switch it back on to restart with your previous local settings.
+Switch off **Settings → Environments → Local environment** in the desktop app to run with no local server, agents, terminals, WSL backend, or incoming connections while you keep driving paired environments and SSH hosts. Your projects, history, and saved connections are kept. Switch it back on to restart with your previous local settings. If a [background service](./background-service.md) on this computer uses the same Supaterm home, **Open in** and file reveal still run here.
 
 ## Connect an outside agent
 

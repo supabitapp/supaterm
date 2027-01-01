@@ -32,6 +32,9 @@ describe("normalizeGitRemoteUrl", () => {
     expect(normalizeGitRemoteUrl("ssh://git@github.com/supabitapp/supaterm")).toBe(
       "github.com/supabitapp/supaterm",
     );
+    expect(normalizeGitRemoteUrl("ssh://git@github.com/SupabitApp%2FSupaterm.git")).toBe(
+      "github.com/supabitapp/supaterm",
+    );
     expect(normalizeGitRemoteUrl("https://github.com/SupabitApp/Supaterm.git?view=compact")).toBe(
       "github.com/supabitapp/supaterm",
     );
@@ -368,6 +371,7 @@ describe("applyGitStatusStreamEvent", () => {
         baseUrl: "https://github.com",
       },
       hasPrimaryRemote: true,
+      hasOnlyOriginRemote: true,
       isDefaultRef: false,
       refName: "feature/demo",
       hasWorkingTreeChanges: true,

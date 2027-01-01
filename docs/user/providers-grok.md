@@ -13,7 +13,7 @@ Each Grok Build instance keeps its own login separate from the desktop app and C
 
 Existing Cursor SDK threads, provider settings, and sign-in carry over. If you configure Supaterm with provider IDs, Grok Build still uses `cursor`. The SDK still uses `CURSOR_API_KEY` and the CLI still accepts `agent` commands.
 
-Threads from the retired Grok Build ACP integration remain readable in Supaterm. To continue work, choose Grok Build or another provider. Supaterm can carry conversation context forward, while the new provider starts its own session. Set up Grok Build sign-in if you previously used the Grok CLI or `XAI_API_KEY` with the ACP integration.
+Threads from the retired Grok Build ACP integration remain readable. To continue one, choose Grok Build or another provider, which starts a new session with the conversation context carried forward. Set up Grok Build sign-in if you previously used the Grok CLI or `XAI_API_KEY` with the ACP integration.
 
 ## Capabilities and limits
 

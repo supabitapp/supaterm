@@ -13,7 +13,8 @@
     "@supaterm/contracts": "workspace:*",
     "@supaterm/shared": "workspace:*",
     "@supaterm/source-control-core": "workspace:*",
-    "effect": "catalog:"
+    "effect": "catalog:",
+    "yaml": "catalog:"
   },
   "devDependencies": {
     "@effect/platform-node": "catalog:",

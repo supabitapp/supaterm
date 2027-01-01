@@ -1,6 +1,7 @@
-import type { AuthSessionId, ThreadId } from "@supaterm/contracts/baseSchemas";
+import type { AuthSessionId, ProjectId, ThreadId } from "@supaterm/contracts/baseSchemas";
 import {
   type OrchestrationV2DomainEvent,
+  type OrchestrationV2ThreadShell,
   isOrchestrationV2RunSettled,
 } from "@supaterm/contracts/orchestrationV2";
 import { MobilePushError } from "@supaterm/contracts/rpc";
@@ -23,6 +24,7 @@ import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Equal from "effect/Equal";
 import * as FetchHttpClient from "effect/http/FetchHttpClient";
+import * as Latch from "effect/Latch";
 import * as Option from "effect/Option";
 import * as Queue from "effect/Queue";
 import * as Semaphore from "effect/Semaphore";
@@ -38,6 +40,7 @@ import {
   sealActivity,
   sealAlert,
 } from "./delivery.ts";
+import { type AlertEntry, makeHeldAlerts } from "./heldAlerts.ts";
 import { type makeRegistrations, type Registration, sameActivity } from "./registrations.ts";
 import type { AlertThread, makeSentAlerts } from "./sentAlerts.ts";
 
@@ -50,6 +53,7 @@ const routineSpacingMs = 5_000;
 const cosmeticSpacingMs = 15_000;
 const slowLaneMs = 5_000;
 const readRetentionMs = 600_000;
+const deliveryRetryMs = 60_000;
 const changes = new Set([
   "run.created",
   "run.updated",
@@ -164,15 +168,23 @@ export function planLive(
 }
 
 type ListedRow = ActivityRow & { readonly project: string };
-type Identity = { readonly id: string; readonly item: AlertItem };
-/** Result ids whose completion background work held, with when it was released. */
-type Holds = ReadonlyMap<string, number | null>;
+/** A completion background work held: when it was released, and from when a visit has seen it. */
+interface Hold {
+  readonly updatedAt: number;
+  readonly released: { readonly at: number; readonly readFrom: number } | null;
+}
+type Holds = ReadonlyMap<string, Hold>;
 
 function trackHolds(holds: Holds, rows: ReadonlyArray<ActivityRow>, now: number) {
-  const next = new Map<string, number | null>();
-  for (const { held, result } of rows) {
-    if (held) next.set(held.id, holds.get(held.id) ?? null);
-    if (result && holds.has(result.id)) next.set(result.id, holds.get(result.id) ?? now);
+  const next = new Map<string, Hold>();
+  for (const { held, result, thread } of rows) {
+    const updatedAt = DateTime.toEpochMillis(thread.updatedAt);
+    if (held) next.set(held.id, { updatedAt, released: holds.get(held.id)?.released ?? null });
+    const hold = result && holds.get(result.id);
+    if (!hold) continue;
+    // Clients report a visit with the thread's update time, which precedes this pass.
+    const readFrom = updatedAt > hold.updatedAt ? Math.min(updatedAt, now) : now;
+    next.set(result.id, { ...hold, released: hold.released ?? { at: now, readFrom } });
   }
   return next;
 }
@@ -180,17 +192,24 @@ function trackHolds(holds: Holds, rows: ReadonlyArray<ActivityRow>, now: number)
 function resultTimes(row: ActivityRow, holds: Holds) {
   const { result } = row;
   if (!result) return null;
-  const effective = holds.get(result.id) ?? result.at;
+  const { at: effective, readFrom } = holds.get(result.id)?.released ?? {
+    at: result.at,
+    readFrom: result.at,
+  };
   const confirmAt = result.status === "failed" ? effective : effective + completionConfirmationMs;
-  return { result, effective, confirmAt, until: confirmAt + activityResultRetentionMs };
+  return { result, effective, readFrom, confirmAt, until: confirmAt + activityResultRetentionMs };
 }
 
-const alertThread = ({ item }: Identity): AlertThread => ({
+const alertThread = ({ item, readFrom }: AlertEntry): AlertThread => ({
   threadId: item.threadId,
-  at: item.occurredAt,
+  at: readFrom,
 });
 
-const alertItem = (row: ListedRow, kind: AlertItem["kind"], at: number) => ({
+const alertItem = (
+  row: Pick<ListedRow, "thread" | "project">,
+  kind: AlertItem["kind"],
+  at: number,
+) => ({
   kind,
   occurredAt: at,
   threadId: row.thread.id,
@@ -199,32 +218,38 @@ const alertItem = (row: ListedRow, kind: AlertItem["kind"], at: number) => ({
   model: bounded(row.thread.modelSelection.model, 64),
 });
 
-/** Every wait and confirmed result on the rows, and which of them are fresh enough to alert. */
+/** Every wait and result on the rows, and which of them are fresh enough to alert. */
 function alertCandidates(
   rows: ReadonlyArray<ListedRow>,
   holds: Holds,
+  isHeld: (threadId: ThreadId, id: string) => boolean,
   serviceStart: number,
   now: number,
 ) {
   const present = new Set<string>();
-  const fresh: Identity[] = [];
+  const fresh: AlertEntry[] = [];
   let due = Infinity;
   for (const row of rows) {
     for (const wait of row.waits) {
       const id = `wait|${wait.source}|${wait.id}`;
       present.add(id);
       if (wait.at >= serviceStart && now - wait.at <= waitFreshnessMs)
-        fresh.push({ id, item: alertItem(row, wait.status, wait.at) });
+        fresh.push({ id, item: alertItem(row, wait.status, wait.at), readFrom: wait.at });
     }
     const times = resultTimes(row, holds);
     if (!times || row.waits.length) continue;
     const id = `result|${row.thread.id}|${times.result.id}`;
     present.add(id);
-    if (times.effective < serviceStart) continue;
-    if (now < times.confirmAt) due = Math.min(due, times.confirmAt);
-    else if (now - times.effective <= resultFreshnessMs + completionConfirmationMs)
+    const held = isHeld(row.thread.id, id);
+    if (times.effective < serviceStart && !held) continue;
+    // Record computer holds before confirmation so a restart during the wait cannot lose one.
+    const confirming = now < times.confirmAt;
+    if (confirming) due = Math.min(due, times.confirmAt);
+    if (held || now - times.effective <= resultFreshnessMs + completionConfirmationMs)
       fresh.push({
         id,
+        confirming,
+        readFrom: times.readFrom,
         item: { ...alertItem(row, times.result.status, times.effective), run: times.result.runId },
       });
   }
@@ -331,6 +356,7 @@ export const makeActivityTracker = Effect.fn("MobilePush.activityTracker")(funct
   const clearAlerts = makeClearAlerts(registrations, sentAlerts, privateKey, authorized, post);
   const serviceStart = yield* Clock.currentTimeMillis;
   const queue = yield* Queue.sliding<void>(1);
+  const completion = yield* Latch.make();
   const alertDeliveries = yield* Semaphore.make(4);
   let quick = false;
   let lastPass = 0;
@@ -343,6 +369,9 @@ export const makeActivityTracker = Effect.fn("MobilePush.activityTracker")(funct
   /** How far each thread was read lately, for alerts not recorded as sent yet. */
   const reads = new Map<string, number>();
   const isRead = ({ threadId, at }: AlertThread) => (reads.get(threadId) ?? 0) >= at;
+  const heldAlerts = yield* makeHeldAlerts((threadId, at) => isRead({ threadId, at }));
+  /** Alerts for results their thread no longer shows, until delivery stops retrying them. */
+  const hiddenAlerts = new Map<string, number>();
   const live = new Map<AuthSessionId, { registration: Registration; delivery: LiveDelivery }>();
 
   const wake = (fast = true) =>
@@ -354,6 +383,10 @@ export const makeActivityTracker = Effect.fn("MobilePush.activityTracker")(funct
     Effect.suspend(() => {
       if (event.type === "run.updated" && isOrchestrationV2RunSettled(event.payload.status))
         recent.set(event.threadId, DateTime.toEpochMillis(event.occurredAt));
+      // A completion must persist its hold even if a restart interrupts the usual event debounce.
+      if (event.type === "run.updated" && event.payload.status === "completed")
+        completion.openUnsafe();
+      heldAlerts.noteMessage(event);
       const woken = wake(changesQuickly(event));
       if (event.type === "thread.marked-unread") reads.delete(event.threadId);
       if (event.type !== "thread.visit-recorded") return woken;
@@ -373,7 +406,7 @@ export const makeActivityTracker = Effect.fn("MobilePush.activityTracker")(funct
     registration: Registration,
     alert: Alert,
     expiresAt: number,
-    entries: ReadonlyArray<Identity> = [],
+    entries: ReadonlyArray<AlertEntry> = [],
   ) {
     const secret = yield* privateKey;
     const keys = pushKeys(secret, registration.publicKey, registration.installation);
@@ -419,7 +452,9 @@ export const makeActivityTracker = Effect.fn("MobilePush.activityTracker")(funct
       activityOnly: true,
     });
     const known = new Map(threads.map((thread) => [thread.id, thread]));
-    const missing = Array.from(recent.keys()).filter((id) => !known.has(id));
+    const missing = Array.from(new Set([...recent.keys(), ...heldAlerts.threadIds()])).filter(
+      (id) => !known.has(id),
+    );
     for (let depth = 0; missing.length && depth < 8; depth++) {
       const { threads: found } = yield* yield* projections.readShellSnapshot({
         threadIds: missing.splice(0),
@@ -440,20 +475,22 @@ export const makeActivityTracker = Effect.fn("MobilePush.activityTracker")(funct
     return known;
   });
 
+  const projectTitle = Effect.fnUntraced(function* (id: ProjectId) {
+    const project = yield* projects.get(id);
+    return Option.isNone(project) || project.value.archivedAt ? null : project.value.title;
+  });
+
   // Untraced: one lookup per listed row on every pass would flood traces with project reads.
-  const listedRows = Effect.fnUntraced(function* (now: number) {
-    const known = yield* readThreads(now);
-    const titles = new Map<string, string | null>();
+  const listedRows = Effect.fnUntraced(function* (
+    known: ReadonlyMap<ThreadId, OrchestrationV2ThreadShell>,
+    now: number,
+  ) {
+    const titles = new Map<ProjectId, string | null>();
     const rows: ListedRow[] = [];
     for (const row of activityRows(known.values(), (id) => known.get(id), now)) {
-      if (!titles.has(row.thread.projectId)) {
-        const project = yield* projects.get(row.thread.projectId);
-        titles.set(
-          row.thread.projectId,
-          Option.isNone(project) || project.value.archivedAt ? null : project.value.title,
-        );
-      }
-      const project = titles.get(row.thread.projectId);
+      const { projectId } = row.thread;
+      if (!titles.has(projectId)) titles.set(projectId, yield* projectTitle(projectId));
+      const project = titles.get(projectId);
       if (project != null) rows.push({ ...row, project });
     }
     return rows;
@@ -461,7 +498,7 @@ export const makeActivityTracker = Effect.fn("MobilePush.activityTracker")(funct
 
   const sendAlerts = Effect.fn("MobilePush.sendAlerts")(function* (
     recipients: Iterable<Registration>,
-    fresh: ReadonlyArray<Identity>,
+    fresh: ReadonlyArray<AlertEntry>,
   ) {
     for (const registration of recipients) {
       if (registration.alerts === false) continue;
@@ -496,6 +533,45 @@ export const makeActivityTracker = Effect.fn("MobilePush.activityTracker")(funct
           );
       }
     }
+  });
+
+  /** Sends what is new, apart from finished turns someone at a computer may still read. */
+  const announce = Effect.fn("MobilePush.announce")(function* (
+    recipients: Iterable<Registration>,
+    fresh: ReadonlyArray<AlertEntry>,
+    known: ReadonlyMap<ThreadId, OrchestrationV2ThreadShell>,
+    rows: ReadonlyArray<ListedRow>,
+    now: number,
+  ) {
+    const listed = new Set(rows.map((row) => row.thread.id));
+    const reviewed = yield* heldAlerts.review(
+      fresh.filter(({ id }) => !announced.has(id)),
+      known,
+      listed,
+      now,
+    );
+    for (const id of reviewed.read) announced.add(id);
+    const send = [...reviewed.send];
+    for (const { id } of send) announced.add(id);
+    for (const { id, threadId, run, readFrom } of reviewed.hidden) {
+      const thread = known.get(threadId);
+      const project = thread && (yield* projectTitle(thread.projectId));
+      if (!thread || project == null) continue;
+      hiddenAlerts.set(id, now + deliveryRetryMs);
+      send.push({
+        id,
+        readFrom,
+        item: { ...alertItem({ thread, project }, "completed", now), run },
+      });
+    }
+    for (const [id, until] of hiddenAlerts)
+      if (now < until) present.add(id);
+      else hiddenAlerts.delete(id);
+    yield* sendAlerts(
+      recipients,
+      send.filter((entry) => !isRead(alertThread(entry))),
+    );
+    return reviewed.due;
   });
 
   const sendCard = Effect.fn("MobilePush.sendCard")(function* (
@@ -550,28 +626,25 @@ export const makeActivityTracker = Effect.fn("MobilePush.activityTracker")(funct
     for (const [id, through] of reads) if (now - through > readRetentionMs) reads.delete(id);
     if (!recipients.size) {
       live.clear();
+      yield* heldAlerts.clear;
       due = Infinity;
       return;
     }
     for (const [id, sent] of live)
       if (!sameActivity(recipients.get(id), sent.registration)) live.delete(id);
-    const rows = yield* listedRows(now);
+    const known = yield* readThreads(now);
+    const rows = yield* listedRows(known, now);
     holds = trackHolds(holds, rows, now);
-    const alerts = alertCandidates(rows, holds, serviceStart, now);
+    const alerts = alertCandidates(rows, holds, heldAlerts.holds, serviceStart, now);
     present = alerts.present;
     for (const id of announced) if (!present.has(id)) announced.delete(id);
-    const fresh = alerts.fresh.filter(({ id }) => !announced.has(id));
-    for (const { id } of fresh) announced.add(id);
-    yield* sendAlerts(
-      recipients.values(),
-      fresh.filter((entry) => !isRead(alertThread(entry))),
-    );
+    const heldDue = yield* announce(recipients.values(), alerts.fresh, known, rows, now);
     const clearDue = yield* clearAlerts(recipients.values(), now);
     const bound = Array.from(recipients.values()).flatMap((row) =>
       row.channel ? [{ ...row, channel: row.channel }] : [],
     );
     if (!bound.length) {
-      due = Math.min(alerts.due, clearDue);
+      due = Math.min(alerts.due, heldDue, clearDue);
       return;
     }
     const card = cardSnapshot(rows, holds, serviceStart, now);
@@ -579,7 +652,8 @@ export const makeActivityTracker = Effect.fn("MobilePush.activityTracker")(funct
     else emptySince = undefined;
     const identitiesFor = (registration: Registration) =>
       new Set(
-        alerts.fresh.flatMap(({ id, item }) =>
+        alerts.fresh.flatMap(({ id, item, confirming }) =>
+          !confirming &&
           card.shown.has(item.threadId) &&
           (item.kind !== "completed" || !registration.onlyWhenNeeded)
             ? [id]
@@ -596,7 +670,7 @@ export const makeActivityTracker = Effect.fn("MobilePush.activityTracker")(funct
         ),
       { concurrency: 4 },
     );
-    due = Math.min(alerts.due, card.due, clearDue, ...waits);
+    due = Math.min(alerts.due, heldDue, card.due, clearDue, ...waits);
   });
 
   yield* wake();
@@ -612,7 +686,8 @@ export const makeActivityTracker = Effect.fn("MobilePush.activityTracker")(funct
       const fast = quick;
       quick = false;
       const settle = fast ? 1_000 : Math.max(1_000, lastPass + slowLaneMs - now);
-      yield* Effect.sleep(settle);
+      yield* completion.await.pipe(Effect.timeoutOption(settle));
+      yield* completion.close;
     }
     yield* pass().pipe(
       Effect.catchCause(() =>
@@ -622,5 +697,7 @@ export const makeActivityTracker = Effect.fn("MobilePush.activityTracker")(funct
       ),
     );
   }).pipe(Effect.forever, Effect.forkScoped);
-  return { wake, observe, deliver };
+  /** The phone dropped this host from its card, so binding the same card again must resend it. */
+  const forgetCard = (sessionId: AuthSessionId) => Effect.sync(() => void live.delete(sessionId));
+  return { wake, observe, deliver, forgetCard };
 });

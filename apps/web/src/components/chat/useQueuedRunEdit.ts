@@ -2,7 +2,6 @@ import { type ReferenceContextRecord } from "../../lib/composerContextRecords";
 import { trimMessageText } from "@supaterm/shared/messageText";
 import { useAtomValue } from "@effect/atom-react";
 import {
-  makeQueuedRunEditStore,
   makeQueuedRunsAtom,
   queuedRunEditBlockedReason,
   withoutRemovedScreenshots,
@@ -17,7 +16,6 @@ import {
 } from "@supaterm/contracts/chatAttachment";
 import type {
   ComposerContextRecord,
-  OrchestrationMessageContext,
   ResponseContextRecord,
 } from "@supaterm/contracts/composerContext";
 import type { ScopedThreadRef } from "@supaterm/contracts/environment";
@@ -67,6 +65,7 @@ import {
   threadEnvironment,
 } from "../../state/threads";
 import { useAtomCommand } from "../../state/use-atom-command";
+import { useSendQueuedRun } from "./useSendQueuedRun";
 import { stackedThreadToast, toastManager } from "../ui/toast";
 import type { ChatComposerHandle } from "./ChatComposer";
 import {
@@ -83,35 +82,13 @@ import {
   isQueuedFileAttachment,
   prepareQueuedEditAttachments,
   recoverQueuedMessageEdit,
-  type HydratedQueuedEditContext,
+  queuedRunEdits,
+  type EditingQueuedRun,
 } from "./queuedMessageEdit";
 import type { EditQueuedRunRequest } from "./QueuedRunsControl";
 import { usePaneInputOwner } from "../../chatPanes/paneScope";
 import { msg, useMessages, getMessages } from "gt-react";
 import type { QueuedMessageStashMove } from "./useComposerStash";
-
-interface EditingQueuedRun {
-  readonly threadId: ThreadId;
-  readonly runId: RunId;
-  readonly messageId: MessageId;
-  readonly originalText: string;
-  readonly originalModelSelection?: ModelSelection;
-  readonly followsThreadSelection: boolean;
-  readonly originalAttachments: ReadonlyArray<ChatAttachment>;
-  readonly existingAttachments: ReadonlyArray<ChatAttachment>;
-  readonly context?: OrchestrationMessageContext | undefined;
-  /** The reply the edit draft owns, so a cancelled or replaced one is not kept from `context`. */
-  readonly originalReply?: ResponseContextRecord | undefined;
-  readonly originalContextRecords: ReadonlyArray<ComposerContextRecord>;
-  readonly originalPreviewAnnotations: HydratedQueuedEditContext["originalPreviewAnnotations"];
-  readonly lossyAnnotationIds: HydratedQueuedEditContext["lossyAnnotationIds"];
-}
-
-// Keyed by the route thread, so an edit survives navigating away and back.
-const queuedRunEdits = makeQueuedRunEditStore<EditingQueuedRun>({
-  registry: appAtomRegistry,
-  label: "web-queued-run-edits",
-});
 
 export interface QueuedRunEditContent {
   readonly modelSelection: ModelSelection;
@@ -288,7 +265,7 @@ export function useQueuedRunEdit(input: {
     composerRef,
   } = input;
   const editQueuedRunCommand = useEditQueuedRunCommand();
-  const promoteQueuedRun = useAtomCommand(threadEnvironment.promoteQueuedRun);
+  const sendQueuedRun = useSendQueuedRun();
   const cancelQueuedRun = useAtomCommand(threadEnvironment.cancelQueuedRun);
   const editKey = scopedThreadKey(routeThreadRef);
   const storedEdit = useAtomValue(queuedRunEdits.atom)[editKey] ?? null;
@@ -381,7 +358,8 @@ export function useQueuedRunEdit(input: {
       (queuedRunEdits.get(editKey) !== null || !composerDraftHasUserContent(savedDraft))
     )
       return;
-    if (editing !== null && editing.runId !== request.runId) clearEditDraft(editing.runId);
+    // Only Save or Cancel ends an edit; opening another would drop what was typed.
+    if (editing !== null && editing.runId !== request.runId) return;
     const message = serverProjection?.messages.find((message) => message.id === request.messageId);
     const context = message?.context;
     const sentText = stripAttachmentOnlyBootstrapPrompt(request.text);
@@ -637,14 +615,7 @@ export function useQueuedRunEdit(input: {
     ) {
       return;
     }
-    await promoteQueuedRun({
-      environmentId,
-      input: {
-        threadId: edited.threadId,
-        queuedRunId: edited.runId,
-        targetRunId: workflow.activeRun.id,
-      },
-    });
+    await sendQueuedRun(environmentId, edited.threadId, edited.runId, workflow.activeRun);
   };
 
   const saveEdit = async (

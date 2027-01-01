@@ -25,7 +25,10 @@ import {
 import { LegendList } from "@legendapp/list/react";
 import { msg, useGT, useMessages, type Msg } from "gt-react";
 import {
+  type ComponentProps,
+  createContext,
   memo,
+  use,
   useEffect,
   useEffectEvent,
   useLayoutEffect,
@@ -33,9 +36,11 @@ import {
   useState,
   type RefObject,
 } from "react";
+import { useStore } from "zustand";
 
 import type { EnvironmentProject } from "@supaterm/client-runtime/state/models";
 import type { ComposerSlashCommand, ComposerTriggerKind } from "@supaterm/shared/composerTrigger";
+import { useStableCallback } from "~/hooks/useStableCallback";
 import { observeResize } from "~/lib/observeResize";
 import { cn } from "~/lib/utils";
 import { Badge } from "../ui/badge";
@@ -46,6 +51,11 @@ import { PierreEntryIcon } from "./PierreEntryIcon";
 import { ProviderInstanceIcon } from "./ProviderInstanceIcon";
 import { EnvironmentMachineIcon } from "../EnvironmentMachineIcon";
 import { ComposerBanner } from "./ComposerBanner";
+import {
+  type ComposerMenuHighlight,
+  resolveComposerMenuActiveItemId,
+  useComposerMenuActiveItemId,
+} from "./composerMenuHighlight";
 import { resolvePullRequestState } from "../pullRequest/pullRequestPresentation";
 
 export type ComposerCommandItem =
@@ -96,6 +106,9 @@ export type ComposerCommandItem =
 // Mounting every row only gets slow well past this; below it, plain rows cost less than a list.
 const MAX_PLAIN_ROWS = 50;
 
+/** Whether the highlighted row's description tooltip was closed. Only that row reads it. */
+const DescriptionDismissedContext = createContext(false);
+
 const HIDDEN_BY_MODAL = '[aria-hidden="true"], [inert]';
 
 function isOwnFocusTarget(list: HTMLElement, listId: string, node: EventTarget | null) {
@@ -113,30 +126,40 @@ export const ComposerCommandMenu = memo(function ComposerCommandMenu(props: {
   isLoading: boolean;
   triggerKind: ComposerTriggerKind | null;
   emptyStateText?: string;
-  activeItemId: string | null;
-  onHighlightedItemChange: (itemId: string | null) => void;
+  highlight: ComposerMenuHighlight;
+  searchKey: string | null;
+  /** Unset, the first item is active until the user moves the highlight. */
+  defaultToFirst?: boolean;
   onSelect: (item: ComposerCommandItem) => void;
   onDismiss: () => void;
 }) {
   const gt = useGT();
   const m = useMessages();
+  const { highlight, searchKey, defaultToFirst = true } = props;
+  const activeItemId = useComposerMenuActiveItemId(
+    highlight,
+    props.items,
+    searchKey,
+    defaultToFirst,
+  );
   const listRef = useRef<HTMLDivElement>(null);
   const [scrollElement, setScrollElement] = useState<HTMLElement | null>(null);
   const highlightScrollTopRef = useRef<number | null>(null);
   const pointerHighlightedItemIdRef = useRef<string | null>(null);
-  const previousActiveItemIdRef = useRef(props.activeItemId);
+  const previousActiveItemIdRef = useRef(activeItemId);
   const previousListIdRef = useRef<string | null>(null);
-  const [descriptionDismissed, setDescriptionDismissed] = useState(false);
-  const [highlightedItemId, setHighlightedItemId] = useState(props.activeItemId);
-  if (highlightedItemId !== props.activeItemId) {
-    setHighlightedItemId(props.activeItemId);
-    setDescriptionDismissed(false);
-  }
+  // A dismissal ends with its highlight, so coming back to the row opens the tooltip again.
+  const [dismissedItemId, setDismissedItemId] = useState<string | null>(null);
+  if (dismissedItemId !== null && dismissedItemId !== activeItemId) setDismissedItemId(null);
+  const setDescriptionDismissed = useStableCallback((dismissed: boolean) =>
+    setDismissedItemId(dismissed ? activeItemId : null),
+  );
 
-  const { onHighlightedItemChange } = props;
+  const setHighlightedItem = (itemId: string | null) =>
+    highlight.setState({ highlightedItemId: itemId, highlightedSearchKey: searchKey });
   const onPointerHighlight = (itemId: string) => {
     pointerHighlightedItemIdRef.current = itemId;
-    onHighlightedItemChange(itemId);
+    setHighlightedItem(itemId);
   };
 
   const onRowHighlighted = (itemId: string, row: HTMLElement) => {
@@ -153,13 +176,13 @@ export const ComposerCommandMenu = memo(function ComposerCommandMenu(props: {
     const list = listRef.current;
     const arrived =
       previousActiveItemIdRef.current === null || previousListIdRef.current !== props.listId;
-    previousActiveItemIdRef.current = props.activeItemId;
+    previousActiveItemIdRef.current = activeItemId;
     previousListIdRef.current = props.listId;
-    if (!arrived || !props.activeItemId || !list) return;
+    if (!arrived || !activeItemId || !list) return;
     if (!isOwnFocusTarget(list, props.listId, list.ownerDocument.activeElement)) {
       setDescriptionDismissed(true);
     }
-  }, [props.activeItemId, props.listId]);
+  }, [activeItemId, props.listId, setDescriptionDismissed]);
 
   const onOutsidePointerDown = useEffectEvent((event: PointerEvent) => {
     const path = event.composedPath();
@@ -200,7 +223,7 @@ export const ComposerCommandMenu = memo(function ComposerCommandMenu(props: {
       observer.disconnect();
       ac.abort();
     };
-  }, [props.listId]);
+  }, [props.listId, setDescriptionDismissed]);
 
   const labelKind = props.items[0]?.type === "slash-command" ? "slash-command" : props.triggerKind;
 
@@ -208,21 +231,24 @@ export const ComposerCommandMenu = memo(function ComposerCommandMenu(props: {
   const pinnedIndices = () =>
     [
       // aria-activedescendant names the highlighted row even when it is scrolled away.
-      props.items.findIndex((item) => item.id === props.activeItemId),
+      props.items.findIndex((item) => item.id === activeItemId),
       // Badges make skill rows taller. One measured skill row gives the list the height of the rest.
       props.items.findIndex((item) => item.type === "skill"),
     ].filter((index) => index >= 0);
+  // Rows subscribe to the highlight themselves: a list row re-renders whenever this changes.
   const renderRow = ({ item, index }: { item: ComposerCommandItem; index: number }) => (
-    <ComposerCommandMenuItem
+    <HighlightableMenuItem
       key={item.id}
+      highlight={highlight}
+      items={props.items}
+      searchKey={searchKey}
+      defaultToFirst={defaultToFirst}
       index={index}
       itemCount={props.items.length}
       optionId={composerSuggestionOptionId(props.listId, item.id)}
       item={item}
       triggerKind={props.triggerKind}
       resolvedTheme={props.resolvedTheme}
-      isActive={props.activeItemId === item.id}
-      descriptionDismissed={props.activeItemId === item.id && descriptionDismissed}
       onDescriptionDismissedChange={setDescriptionDismissed}
       onHighlighted={onRowHighlighted}
       onPointerHighlight={onPointerHighlight}
@@ -237,12 +263,12 @@ export const ComposerCommandMenu = memo(function ComposerCommandMenu(props: {
       virtualized
       onItemHighlighted={(highlightedValue, { reason }) => {
         const itemId = typeof highlightedValue === "string" ? highlightedValue : null;
-        if (reason === "pointer" && itemId !== null && itemId !== props.activeItemId) {
+        if (reason === "pointer" && itemId !== null && itemId !== activeItemId) {
           onPointerHighlight(itemId);
           return;
         }
         pointerHighlightedItemIdRef.current = null;
-        props.onHighlightedItemChange(itemId);
+        setHighlightedItem(itemId);
       }}
     >
       <ComposerBanner.Surface
@@ -277,20 +303,22 @@ export const ComposerCommandMenu = memo(function ComposerCommandMenu(props: {
                   : undefined
               }
             >
-              {virtualized ? (
-                <LegendList<ComposerCommandItem>
-                  scrollElement={scrollElement}
-                  data={props.items}
-                  keyExtractor={(item) => item.id}
-                  renderItem={renderRow}
-                  extraData={renderRow}
-                  getItemType={(item) => (item.type === "skill" ? "skill" : "other")}
-                  estimatedItemSize={28}
-                  alwaysRender={{ indices: pinnedIndices() }}
-                />
-              ) : (
-                props.items.map((item, index) => renderRow({ item, index }))
-              )}
+              <DescriptionDismissedContext value={dismissedItemId !== null}>
+                {virtualized ? (
+                  <LegendList<ComposerCommandItem>
+                    scrollElement={scrollElement}
+                    data={props.items}
+                    keyExtractor={(item) => item.id}
+                    renderItem={renderRow}
+                    extraData={renderRow}
+                    getItemType={(item) => (item.type === "skill" ? "skill" : "other")}
+                    estimatedItemSize={28}
+                    alwaysRender={{ indices: pinnedIndices() }}
+                  />
+                ) : (
+                  props.items.map((item, index) => renderRow({ item, index }))
+                )}
+              </DescriptionDismissedContext>
             </CommandGroup>
           </CommandList>
         ) : (
@@ -318,6 +346,33 @@ export const ComposerCommandMenu = memo(function ComposerCommandMenu(props: {
   );
 });
 
+function HighlightableMenuItem({
+  highlight,
+  items,
+  searchKey,
+  defaultToFirst,
+  ...row
+}: Omit<ComponentProps<typeof ComposerCommandMenuItem>, "isActive"> & {
+  highlight: ComposerMenuHighlight;
+  items: ReadonlyArray<ComposerCommandItem>;
+  searchKey: string | null;
+  defaultToFirst: boolean;
+}) {
+  const isActive = useStore(
+    highlight,
+    (state) =>
+      // Only the picked row or the first can be active, so the others skip searching the list.
+      (row.index === 0 || state.highlightedItemId === row.item.id) &&
+      resolveComposerMenuActiveItemId({
+        items,
+        currentSearchKey: searchKey,
+        defaultToFirst,
+        ...state,
+      }) === row.item.id,
+  );
+  return <ComposerCommandMenuItem {...row} isActive={isActive} />;
+}
+
 const ComposerCommandMenuItem = memo(function ComposerCommandMenuItem(props: {
   index: number;
   itemCount: number;
@@ -326,7 +381,6 @@ const ComposerCommandMenuItem = memo(function ComposerCommandMenuItem(props: {
   triggerKind: ComposerTriggerKind | null;
   resolvedTheme: "light" | "dark";
   isActive: boolean;
-  descriptionDismissed: boolean;
   onDescriptionDismissedChange: (dismissed: boolean) => void;
   onHighlighted: (itemId: string, row: HTMLElement) => void;
   onPointerHighlight: (itemId: string) => void;
@@ -349,21 +403,6 @@ const ComposerCommandMenuItem = memo(function ComposerCommandMenuItem(props: {
     const row = rowRef.current;
     if (props.isActive && row) queueMicrotask(() => onHighlighted(props.item.id, row));
   }, [props.isActive, props.item.id]);
-
-  const descriptionRef = useRef<HTMLSpanElement>(null);
-  const [descriptionTruncated, setDescriptionTruncated] = useState(false);
-  // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- measures the rendered description so only cut-off text gets a tooltip
-  useLayoutEffect(() => {
-    const description = descriptionRef.current;
-    if (!props.isActive || !description) {
-      setDescriptionTruncated(false);
-      return;
-    }
-    const measure = () =>
-      setDescriptionTruncated(description.scrollWidth > description.clientWidth);
-    measure();
-    return observeResize(description, measure);
-  }, [props.isActive]);
 
   return (
     <CommandItem
@@ -436,23 +475,7 @@ const ComposerCommandMenuItem = memo(function ComposerCommandMenuItem(props: {
             props.item.label
           )}
         </span>
-        <Tooltip open={descriptionTruncated && !props.descriptionDismissed}>
-          <TooltipTrigger
-            tabIndex={-1}
-            render={
-              <span
-                ref={descriptionRef}
-                dir={props.item.type === "path" ? "ltr" : "auto"}
-                className="min-w-0 flex-1 truncate text-left text-secondary-label text-sm"
-              />
-            }
-          >
-            {props.item.description}
-          </TooltipTrigger>
-          <TooltipPopup dir={props.item.type === "path" ? "ltr" : undefined}>
-            {props.item.description}
-          </TooltipPopup>
-        </Tooltip>
+        <ItemDescription item={props.item} isActive={props.isActive} />
         {skillSourceKind ? (
           <SkillSourceBadge
             kind={skillSourceKind}
@@ -463,6 +486,49 @@ const ComposerCommandMenuItem = memo(function ComposerCommandMenuItem(props: {
     </CommandItem>
   );
 });
+
+/** Only the highlighted row can open a tooltip, so the others mount none once theirs has faded out. */
+function ItemDescription({ item, isActive }: { item: ComposerCommandItem; isActive: boolean }) {
+  // Read conditionally: a dismissal must not re-render the other rows.
+  const dismissed = isActive && use(DescriptionDismissedContext);
+  const descriptionRef = useRef<HTMLSpanElement>(null);
+  const [truncated, setTruncated] = useState(false);
+  const [popupMounted, setPopupMounted] = useState(false);
+  // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- measures the rendered description so only cut-off text gets a tooltip
+  useLayoutEffect(() => {
+    const description = descriptionRef.current;
+    if (!isActive || !description) {
+      // A tooltip that mounts already open skips its fade and slides in from the window's corner.
+      setTruncated(false);
+      return;
+    }
+    const measure = () => setTruncated(description.scrollWidth > description.clientWidth);
+    measure();
+    return observeResize(description, measure);
+  }, [isActive]);
+
+  const open = isActive && truncated && !dismissed;
+  if (open && !popupMounted) setPopupMounted(true);
+
+  const spanProps = {
+    dir: item.type === "path" ? "ltr" : "auto",
+    className: "min-w-0 flex-1 truncate text-left text-secondary-label text-sm",
+  };
+  if (!isActive && !popupMounted) return <span {...spanProps}>{item.description}</span>;
+  return (
+    <Tooltip
+      open={open}
+      onOpenChangeComplete={(opened) => {
+        if (!opened) setPopupMounted(false);
+      }}
+    >
+      <TooltipTrigger tabIndex={-1} render={<span ref={descriptionRef} {...spanProps} />}>
+        {item.description}
+      </TooltipTrigger>
+      <TooltipPopup dir={item.type === "path" ? "ltr" : undefined}>{item.description}</TooltipPopup>
+    </Tooltip>
+  );
+}
 
 export function composerSuggestionOptionId(listId: string, itemId: string): string {
   // JSON escapes lone UTF-16 surrogates before URI encoding without losing identity.

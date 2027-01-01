@@ -5,7 +5,7 @@ import type * as Duration from "effect/Duration";
 import { setBackgroundUse } from "../src/connection/backgroundUse.ts";
 import * as Story from "../testkit/story/Story.ts";
 
-const { Auth, Connection } = Story;
+const { Auth, Connection, Shell } = Story;
 
 describe("Spec: Connection Lifecycle, Routing, Wakeups, and Registry", () => {
   it.effect(
@@ -749,6 +749,31 @@ describe("Spec: Connection Lifecycle, Routing, Wakeups, and Registry", () => {
       Story.advance("100 millis"),
       Story.Client.awaitConnected(box, { minGeneration: 7 }),
       Story.Client.awaitConnected(other, { minGeneration: 4 }),
+    );
+  });
+
+  it.effect("an adopted replacement syncs the shell before its initial config arrives", () => {
+    const box = Shell.familyBox("env-resume-adopted-shell");
+
+    return Story.make({ name: "adopted-replacement-shell-sync", hosts: [box] })(
+      Shell.open(box),
+      Shell.acceptSub(box),
+      Shell.push(box, Shell.snapshot(1), Shell.synced()),
+      Shell.expectLive(box, { sequence: 1 }),
+
+      Shell.holdConfig(box),
+      Story.Host.setProbeBehavior(box, { mode: "silent" }),
+      Story.Network.wakeup("application-background"),
+      Story.advance("2 minutes"),
+      Story.Network.wakeup("application-resumed"),
+      Story.advance("1600 millis"),
+      // The replacement reached synchronizing before adoption, so this needs the replay.
+      Shell.acceptSub(box),
+      Shell.push(box, Shell.snapshot(2), Shell.synced()),
+      Shell.releaseConfig(box),
+      Story.Host.setProbeBehavior(box, { mode: "ok" }),
+      Story.Client.awaitConnected(box, { minGeneration: 2 }),
+      Shell.expectLive(box, { sequence: 2 }),
     );
   });
 });

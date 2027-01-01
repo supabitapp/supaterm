@@ -1,3 +1,4 @@
+import { changesBaseRefLabel } from "@supaterm/client-runtime/state/vcs";
 import { thrownErrorMessage } from "@supaterm/client-runtime/errors";
 import { sourceControlInstallHintText } from "@supaterm/client-runtime/contract-labels";
 import { useDiffTotalFormat } from "./chat/DiffStatLabel";
@@ -112,6 +113,7 @@ import {
 } from "@supaterm/client-runtime/state/revisionedQuery";
 import {
   selectThreadBranchBaseRef,
+  selectThreadGitRepositoryPath,
   useDiffPanelSessionStore,
   useDiffPanelStore,
 } from "~/diffPanelStore";
@@ -162,7 +164,7 @@ interface GitActionsViewProps {
   compact?: boolean;
   showActions?: boolean;
   showChanges?: boolean;
-  onOpenChanges?: () => void;
+  onOpenChanges?: (repositoryPath: string | null, scope: "branch" | "unstaged") => void;
   workspaceMutationId?: string | null;
 }
 
@@ -176,8 +178,8 @@ interface GitActionsControlProps extends GitActionsViewProps {
   branchFollower?: GitActionsBranchFollower;
   /** Hides the action and changes rows until there is something to commit, push, or review. */
   quietUntilWork?: boolean;
-  /** The ref the Changes row compares against, when the viewer picked one. */
-  changesBaseRef?: string | null;
+  /** The tracked repository for the Changes row. Omitted for the thread folder. */
+  repositoryPath?: string;
 }
 
 interface ThreadGitActionsControlProps extends GitActionsViewProps {
@@ -856,8 +858,13 @@ function PublishRepositoryDialog(props: PublishRepositoryDialogProps) {
                   variant="outline"
                   size="sm"
                   className="w-full"
-                  onClick={() => {
-                    void openLink(publishResult.repository.url).catch(() => undefined);
+                  onClick={(event) => {
+                    void openLink(publishResult.repository.url, { event }).catch(() => undefined);
+                  }}
+                  onAuxClick={(event) => {
+                    if (event.button === 1) {
+                      void openLink(publishResult.repository.url, { event }).catch(() => undefined);
+                    }
                   }}
                 >
                   <T>
@@ -949,7 +956,7 @@ function CheckoutGitActionsControl({
   owner,
   branchFollower,
   quietUntilWork = false,
-  changesBaseRef = null,
+  repositoryPath,
   compact = false,
   showActions = true,
   showChanges = true,
@@ -999,7 +1006,7 @@ function CheckoutGitActionsControl({
     activeEnvironmentId !== null && gitCwd !== null
       ? vcsEnvironment.status({
           environmentId: activeEnvironmentId,
-          input: { cwd: gitCwd },
+          input: { cwd: gitCwd, includeRemote: showActions },
         })
       : null,
   );
@@ -1019,6 +1026,11 @@ function CheckoutGitActionsControl({
   const { canReadFiles } = useFilesystemReadAccess(activeEnvironmentId, messages);
   // Same input and workspace revision as the Diff panel's branch query, so both read one
   // cached result, under the same status detail.
+  const changesBaseRef = useDiffPanelStore((state) =>
+    selectThreadGitRepositoryPath(state, activeThreadRef) === (repositoryPath ?? null)
+      ? selectThreadBranchBaseRef(state, activeThreadRef)
+      : null,
+  );
   const changesStatusRevision = branchChangesStatusRevision(gitStatusForActions) ?? null;
   const changesPreview = useEnvironmentQuery(
     showChanges &&
@@ -1049,11 +1061,13 @@ function CheckoutGitActionsControl({
   );
   const changesTotals = resolvedChangesTotals ?? { insertions: 0, deletions: 0 };
   const changesBreakdown = resolvedChangesTotals?.breakdown ?? null;
-  const changesBaseLabel = resolvedChangesTotals
-    ? resolvedChangesTotals.baseRef === null
+  const baseRef = resolvedChangesTotals?.baseRef;
+  const formatComparison = (ref: string) => gt`vs ${{ ref }}`;
+  const changesBaseLabel = baseRef
+    ? formatComparison(changesBaseRefLabel(baseRef, gitStatus))
+    : resolvedChangesTotals
       ? gt`Uncommitted`
-      : gt`vs ${{ ref: resolvedChangesTotals.baseRef }}`
-    : null;
+      : null;
 
   const commitFilesStatusQuery = useEnvironmentQuery(
     isCommitDialogOpen && activeEnvironmentId !== null && gitCwd !== null
@@ -1776,7 +1790,12 @@ function CheckoutGitActionsControl({
               size="sm"
               part="row"
               disabled={!onOpenChanges}
-              onClick={onOpenChanges}
+              onClick={() =>
+                onOpenChanges?.(
+                  repositoryPath ?? null,
+                  resolvedChangesTotals?.baseRef === null ? "unstaged" : "branch",
+                )
+              }
             />
           }
         >
@@ -1784,7 +1803,7 @@ function CheckoutGitActionsControl({
           <span className="shrink-0">
             <T>Changes</T>
           </span>
-          {changesBaseLabel ? (
+          {changesBaseLabel && (repositoryPath === undefined || resolvedChangesTotals?.baseRef) ? (
             <Tooltip>
               <TooltipTrigger
                 render={
@@ -1797,7 +1816,7 @@ function CheckoutGitActionsControl({
                 {changesBaseLabel}
               </TooltipTrigger>
               <TooltipPopup side="top" className="max-w-96 break-words">
-                <bdi dir="ltr">{changesBaseLabel}</bdi>
+                <bdi dir="ltr">{baseRef ? formatComparison(baseRef) : changesBaseLabel}</bdi>
               </TooltipPopup>
             </Tooltip>
           ) : null}
@@ -2185,14 +2204,14 @@ export default function ThreadGitActionsControl({
   const activeServerThread =
     activeServerThreadShell ?? activeServerThreadProjection?.projection.thread ?? null;
   const isLocalDraftThread = activeDraftThread !== null && activeServerThread === null;
-  const changesBaseRef = useDiffPanelStore((state) =>
-    selectThreadBranchBaseRef(state, activeThreadRef),
-  );
   const sourceControlScope = { environmentId: activeEnvironmentId, cwd: gitCwd };
   // The same subscription the control below holds, so this adds no read of its own.
   const { data: gitStatus } = useEnvironmentQuery(
     activeEnvironmentId !== null && gitCwd !== null
-      ? vcsEnvironment.status({ environmentId: activeEnvironmentId, input: { cwd: gitCwd } })
+      ? vcsEnvironment.status({
+          environmentId: activeEnvironmentId,
+          input: { cwd: gitCwd, includeRemote: view.showActions !== false },
+        })
       : null,
   );
   const isGitActionRunning = useSourceControlActionRunning(
@@ -2307,7 +2326,6 @@ export default function ThreadGitActionsControl({
         follow: (branch) => persistThreadBranchSync(branch, true),
       }}
       quietUntilWork={draftId !== undefined || activeServerThreadShell?.latestRun === null}
-      changesBaseRef={changesBaseRef}
     />
   );
 }

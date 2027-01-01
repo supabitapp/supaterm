@@ -66,7 +66,7 @@ import {
 import { webGhosttyHost } from "~/terminal/ghostty/host";
 import { formatThreadFindCount } from "./chat/threadFind";
 import { FindBar } from "./FindBar";
-import { observeTerminalTheme, terminalThemeFromApp } from "~/terminal/ghostty/theme";
+import { trackTerminalTheme } from "~/terminal/ghostty/theme";
 import { registerTerminalScriptPasteSurface } from "~/terminal/scriptPaste";
 import { useOpenInPreferredEditor } from "../editorPreferences";
 import { isTerminalUrl, resolveTerminalLinkTarget } from "@supaterm/terminal-ghostty/links";
@@ -676,9 +676,10 @@ function TerminalSessionViewport({
 
     const setup = async (): Promise<(() => void) | null> => {
       const setupFont = terminalFontRef.current;
+      const trackedTheme = trackTerminalTheme(mount);
       const terminalOptions = withLiveVisibility(visibleRef, {
         host: webGhosttyHost,
-        theme: terminalThemeFromApp(mount),
+        theme: trackedTheme.theme,
         font: terminalFontOptions(setupFont.family, setupFont.size),
         scrollRequiresFocus: inline,
         onData: (data) => handleData(data),
@@ -706,7 +707,7 @@ function TerminalSessionViewport({
       }
       terminal.setVisible(visibleRef.current);
       setupTerminal = terminal;
-      setupCleanups.push(observeTerminalTheme(mount, terminal));
+      setupCleanups.push(trackedTheme.observe(terminal));
       terminalRef.current = terminal;
       if (!inline) terminal.input.setAttribute("data-workspace-focus-default", "");
       terminal.input.readOnly = !hasTerminalWriteAccess();

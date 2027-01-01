@@ -18,6 +18,7 @@ import {
   type WorkGroupViewState,
   type TimelineRowSharedState,
   type TimelineRowActivityState,
+  SelectedTimelineRowIdsCtx,
   TimelineRowCtx,
   TimelineRowActivityCtx,
   type TimelineRow,
@@ -96,6 +97,7 @@ import { resolveWorkGroupScrollAnchor } from "@supaterm/client-runtime/work-log/
 import type { WorkflowOpening } from "@supaterm/client-runtime/state/subagentRuntime";
 import type { ThreadRunSummary } from "@supaterm/client-runtime/state/models";
 import { observeResize } from "~/lib/observeResize";
+import { useOwnerWindow } from "~/lib/ownerWindow";
 import { useTimelineResizePin } from "./useTimelineResizePin";
 import { preserveReadingPosition } from "~/lib/preserveReadingPosition";
 import { useStableCallback } from "~/hooks/useStableCallback";
@@ -152,7 +154,9 @@ import { resolveCitationPhase, type CitedHistory } from "./citationProcedure";
 import {
   type TimelineLatestRun,
   resolveTimelineIsAtEnd,
+  timelineRowSpanIndices,
   type MessagesTimelineRow,
+  type MessagesTimelineRowsInput,
   timelineTurnFoldRunIdsByEntryId,
   liveAnswerPreview,
   workGroupDetailsRowId,
@@ -334,6 +338,7 @@ interface MessagesTimelineProps {
   announceTurnStatus?: boolean;
   onOpenToolDiff?: (target: ToolCallDiffTarget) => void;
   subagentRequests?: TimelineRowSharedState["subagentRequests"];
+  workflowAgents?: MessagesTimelineRowsInput["workflowAgents"];
   onOpenThread?: (
     threadId: OrchestrationV2TurnItem["threadId"],
     environmentId?: EnvironmentId,
@@ -485,6 +490,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
   onOpenToolDiff,
   onOpenThread,
   subagentRequests,
+  workflowAgents,
   parentThreadLink = null,
   workflowOpening = null,
   onForkFromRun,
@@ -574,6 +580,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
   );
   const restoringThreadPosition = positionedThreadKey !== listIdentityKey;
   const [alignedThreadKey, setAlignedThreadKey] = useState<string | null>(null);
+  const ownerWindow = useOwnerWindow();
   const prefersReducedMotion = useMediaQuery("(prefers-reduced-motion: reduce)");
   const [settlingListIdentity, setSettlingListIdentity] = useState<string | null>(listIdentityKey);
   const [playingAudioRows, setPlayingAudioRows] = useState<ReadonlyMap<HTMLAudioElement, string>>(
@@ -630,16 +637,16 @@ const ConversationTimeline = memo(function ConversationTimeline({
   useEffect(() => {
     if (settlingListIdentity === null) return;
     let second: number | null = null;
-    const first = requestAnimationFrame(() => {
-      second = requestAnimationFrame(() => {
+    const first = ownerWindow.requestAnimationFrame(() => {
+      second = ownerWindow.requestAnimationFrame(() => {
         setSettlingListIdentity((current) => (current === settlingListIdentity ? null : current));
       });
     });
     return () => {
-      cancelAnimationFrame(first);
-      if (second !== null) cancelAnimationFrame(second);
+      ownerWindow.cancelAnimationFrame(first);
+      if (second !== null) ownerWindow.cancelAnimationFrame(second);
     };
-  }, [settlingListIdentity]);
+  }, [ownerWindow, settlingListIdentity]);
 
   const measureTimelineRow = (key: string) => {
     const state = listRef.current?.getState();
@@ -840,6 +847,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
     runningRunId,
     expandedRunIds,
     subagentRequests,
+    workflowAgents,
     expandedAttemptIds: visibleExpandedAttemptIds,
     workGroupDisclosures,
     isWorking,
@@ -910,6 +918,21 @@ const ConversationTimeline = memo(function ConversationTimeline({
   const navigateTimeline = () => viewportRef.current?.navigate({ releasesFollow: true });
   const restoreReady = restoringThreadPosition && rows.length > 0;
   const reportLeftEnd = useStableCallback(() => onIsAtEndChange(false));
+  // A find jump is the reader's navigation only once it leaves the end: a match in the end
+  // band keeps following. The DOM is read because LegendList's scroll state lags a frame.
+  const releaseFollowAfterFindJump = () => {
+    const node = viewportRef.current?.scrollNode;
+    const leftEnd =
+      node !== undefined &&
+      resolveTimelineIsAtEnd({
+        contentLength: node.scrollHeight,
+        scroll: node.scrollTop,
+        scrollLength: node.clientHeight,
+      }) === false;
+    if (!leftEnd) return;
+    navigateTimeline();
+    reportLeftEnd();
+  };
   const [heldOpeningTarget, setHeldOpeningTarget] = useState<{
     readonly identity: string;
     readonly target: TimelineRowTarget;
@@ -995,7 +1018,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
   const scheduleMinimapRefresh = useStableCallback(() => {
     if (minimapRefreshFrameRef.current !== null) return;
     // LegendList recycles row containers before React commits their positions.
-    minimapRefreshFrameRef.current = requestAnimationFrame(() => {
+    minimapRefreshFrameRef.current = ownerWindow.requestAnimationFrame(() => {
       minimapRefreshFrameRef.current = null;
       refreshMinimap();
     });
@@ -1096,9 +1119,9 @@ const ConversationTimeline = memo(function ConversationTimeline({
   };
   // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- schedules a frame that prefetches older thread history from LegendList's rendered state
   useEffect(() => {
-    const frame = requestAnimationFrame(handleHistoryPrefetch);
-    return () => cancelAnimationFrame(frame);
-  }, [handleHistoryPrefetch]);
+    const frame = ownerWindow.requestAnimationFrame(handleHistoryPrefetch);
+    return () => ownerWindow.cancelAnimationFrame(frame);
+  }, [handleHistoryPrefetch, ownerWindow]);
   const handleListLoad = () => {
     onCitationListLoad();
     setFindListReady(true);
@@ -1183,13 +1206,13 @@ const ConversationTimeline = memo(function ConversationTimeline({
   const contentOverflowFrameRef = useRef<number | null>(null);
   const cancelContentOverflowFrame = () => {
     if (contentOverflowFrameRef.current !== null) {
-      cancelAnimationFrame(contentOverflowFrameRef.current);
+      ownerWindow.cancelAnimationFrame(contentOverflowFrameRef.current);
       contentOverflowFrameRef.current = null;
     }
   };
   const reportContentOverflow = () => {
     if (!onContentOverflowChange || contentOverflowFrameRef.current !== null) return;
-    contentOverflowFrameRef.current = requestAnimationFrame(() => {
+    contentOverflowFrameRef.current = ownerWindow.requestAnimationFrame(() => {
       contentOverflowFrameRef.current = null;
       onContentOverflowChange(measureContentOverflow());
     });
@@ -1274,11 +1297,11 @@ const ConversationTimeline = memo(function ConversationTimeline({
   useEffect(
     () => () => {
       if (minimapRefreshFrameRef.current !== null) {
-        cancelAnimationFrame(minimapRefreshFrameRef.current);
+        ownerWindow.cancelAnimationFrame(minimapRefreshFrameRef.current);
         minimapRefreshFrameRef.current = null;
       }
     },
-    [],
+    [ownerWindow],
   );
 
   const savedLiveFollowEnabledRef = useRef(liveFollowEnabled);
@@ -1521,7 +1544,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
     let contentSizeFrame: number | null = null;
     const scheduleContentSizeChanged = () => {
       if (contentSizeFrame !== null) return;
-      contentSizeFrame = requestAnimationFrame(() => {
+      contentSizeFrame = ownerWindow.requestAnimationFrame(() => {
         contentSizeFrame = null;
         handleContentSizeChanged();
       });
@@ -1533,7 +1556,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
     return () => {
       stopListeningToContentSize?.();
       stopPreservingReadingPosition?.();
-      if (contentSizeFrame !== null) cancelAnimationFrame(contentSizeFrame);
+      if (contentSizeFrame !== null) ownerWindow.cancelAnimationFrame(contentSizeFrame);
       detachViewport?.();
       viewport?.dispose();
       if (viewportRef.current === viewport) viewportRef.current = null;
@@ -1630,6 +1653,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
     rowIndex: activeFindMatch ? rows.findIndex((row) => row.id === activeFindMatch.entryId) : -1,
     listRef,
     contentInsetEndAdjustment,
+    onJump: releaseFollowAfterFindJump,
   });
 
   // Each row carries its own provider: LegendList moves rows one commit late, so a provider around
@@ -1847,56 +1871,58 @@ const ConversationTimeline = memo(function ConversationTimeline({
                     : {})}
                 />
               ) : null}
-              <LegendList<MessagesTimelineRow>
-                ref={setTimelineList}
-                data={rows}
-                extraData={listExtraData}
-                keyExtractor={keyExtractor}
-                getItemType={getItemType}
-                renderItem={renderItem}
-                recycleItems={false}
-                estimatedItemSize={90}
-                initialScrollAtEnd={!findActive && citationRequest === null && !opensAwayFromEnd}
-                // Legend needs a data refresh to mount new pins without a scroll event.
-                dataVersion={`${readyCitationRequest?.key ?? listIdentityKey}:${alwaysRenderKeys.join(",")}`}
-                {...(alwaysRender ? { alwaysRender } : {})}
-                onLoad={handleListLoad}
-                {...(anchoredEndSpace ? { anchoredEndSpace } : {})}
-                contentInsetEndAdjustment={anchoredEndSpace ? contentInsetEndAdjustment : 0}
-                maintainScrollAtEnd={resizePin.maintainScrollAtEnd}
-                onLayout={resizePin.onViewportResize}
-                // A restore owns the scroll position until it lands. Anchoring would
-                // move it for the previous thread's header as the list swaps threads.
-                maintainVisibleContentPosition={
-                  findActive || citationPositioning || restoringThreadPosition
-                    ? false
-                    : maintainVisibleContentPosition
-                }
-                maintainScrollAtEndThreshold={1}
-                onScroll={handleScroll}
-                onStartReached={handleHistoryPrefetch}
-                onStartReachedThreshold={THREAD_HISTORY_PREFETCH_VIEWPORTS}
-                onItemSizeChanged={handleItemSizeChanged}
-                onMetricsChange={scheduleMinimapRefresh}
-                // Keyboard scrolling only moves the focused element; F6 and clicks land here.
-                tabIndex={-1}
-                data-workspace-focus-default
-                // LegendList defaults this to true and writes inline overflowX: "auto", overriding overflow-x-hidden.
-                showsHorizontalScrollIndicator={false}
-                style={{ scrollPaddingBlockEnd: contentInsetEndAdjustment }}
-                className={cn(
-                  "messages-timeline-scroll scrollbar-gutter-both h-full min-h-0 overflow-x-hidden overscroll-y-contain [overflow-anchor:none] scrollbar-corner-inset",
-                  topFadeEnabled && "topbar-scroll-fade",
-                  // Scrolling to an unmeasured row lands a frame late; don't paint the rows it passes.
-                  restoringThreadPosition &&
-                    anchorLastUserMessage &&
-                    restoreRowIndex >= 0 &&
-                    alignedThreadKey !== listIdentityKey &&
-                    "invisible",
-                )}
-                ListHeaderComponent={listHeader}
-                ListFooterComponent={timelineListFooter}
-              />
+              <SelectedTimelineRowIdsCtx value={selectedRowIds}>
+                <LegendList<MessagesTimelineRow>
+                  ref={setTimelineList}
+                  data={rows}
+                  extraData={listExtraData}
+                  keyExtractor={keyExtractor}
+                  getItemType={getItemType}
+                  renderItem={renderItem}
+                  recycleItems={false}
+                  estimatedItemSize={90}
+                  initialScrollAtEnd={!findActive && citationRequest === null && !opensAwayFromEnd}
+                  // Legend needs a data refresh to mount new pins without a scroll event.
+                  dataVersion={`${readyCitationRequest?.key ?? listIdentityKey}:${alwaysRenderKeys.join(",")}`}
+                  {...(alwaysRender ? { alwaysRender } : {})}
+                  onLoad={handleListLoad}
+                  {...(anchoredEndSpace ? { anchoredEndSpace } : {})}
+                  contentInsetEndAdjustment={anchoredEndSpace ? contentInsetEndAdjustment : 0}
+                  maintainScrollAtEnd={resizePin.maintainScrollAtEnd}
+                  onLayout={resizePin.onViewportResize}
+                  // A restore owns the scroll position until it lands. Anchoring would
+                  // move it for the previous thread's header as the list swaps threads.
+                  maintainVisibleContentPosition={
+                    findActive || citationPositioning || restoringThreadPosition
+                      ? false
+                      : maintainVisibleContentPosition
+                  }
+                  maintainScrollAtEndThreshold={1}
+                  onScroll={handleScroll}
+                  onStartReached={handleHistoryPrefetch}
+                  onStartReachedThreshold={THREAD_HISTORY_PREFETCH_VIEWPORTS}
+                  onItemSizeChanged={handleItemSizeChanged}
+                  onMetricsChange={scheduleMinimapRefresh}
+                  // Keyboard scrolling only moves the focused element; F6 and clicks land here.
+                  tabIndex={-1}
+                  data-workspace-focus-default
+                  // LegendList defaults this to true and writes inline overflowX: "auto", overriding overflow-x-hidden.
+                  showsHorizontalScrollIndicator={false}
+                  style={{ scrollPaddingBlockEnd: contentInsetEndAdjustment }}
+                  className={cn(
+                    "messages-timeline-scroll scrollbar-gutter-both h-full min-h-0 overflow-x-hidden overscroll-y-contain [overflow-anchor:none] scrollbar-corner-inset",
+                    topFadeEnabled && "topbar-scroll-fade",
+                    // Scrolling to an unmeasured row lands a frame late; don't paint the rows it passes.
+                    restoringThreadPosition &&
+                      anchorLastUserMessage &&
+                      restoreRowIndex >= 0 &&
+                      alignedThreadKey !== listIdentityKey &&
+                      "invisible",
+                  )}
+                  ListHeaderComponent={listHeader}
+                  ListFooterComponent={timelineListFooter}
+                />
+              </SelectedTimelineRowIdsCtx>
               {loadingTimeline ? (
                 <div className="absolute inset-0">
                   <ThreadTimelineLoading bottomInset={contentInsetEndAdjustment} />
@@ -2037,7 +2063,8 @@ function isMessageRow(row: MessagesTimelineRow) {
 }
 
 // LegendList recycles a row's container once it leaves the draw buffer, which
-// moves a native selection's ends onto other rows. Pin the selected rows.
+// moves a native selection's ends onto other rows. Pin the selected rows, and the selected
+// entries of an expanded tool group, which scrolls in a list of its own.
 function useSelectedTimelineRowIds(viewport: HTMLElement | null) {
   const [rowIds, setRowIds] = useState<ReadonlyArray<string>>([]);
   // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- subscribes to document selectionchange to track which timeline rows a native selection covers
@@ -2053,8 +2080,10 @@ function useSelectedTimelineRowIds(viewport: HTMLElement | null) {
           : null;
       const next: string[] = [];
       if (range?.intersectsNode(viewport)) {
-        for (const row of viewport.querySelectorAll<HTMLElement>("[data-timeline-row-id]")) {
-          const rowId = row.dataset.timelineRowId;
+        for (const row of viewport.querySelectorAll<HTMLElement>(
+          "[data-timeline-row-id], [data-work-entry-id]",
+        )) {
+          const rowId = row.dataset.timelineRowId ?? row.dataset.workEntryId;
           if (rowId && range.intersectsNode(row)) next.push(rowId);
         }
       }
@@ -2069,19 +2098,6 @@ function useSelectedTimelineRowIds(viewport: HTMLElement | null) {
     };
   }, [viewport]);
   return rowIds;
-}
-
-// Rows between the selected ones are covered too, even if not mounted right now.
-function timelineRowSpanIndices(
-  rows: ReadonlyArray<MessagesTimelineRow>,
-  rowIds: ReadonlyArray<string>,
-): number[] {
-  if (rowIds.length === 0) return [];
-  const selected = new Set(rowIds);
-  const first = rows.findIndex((row) => selected.has(row.id));
-  const last = rows.findLastIndex((row) => selected.has(row.id));
-  if (first < 0) return [];
-  return Array.from({ length: last - first + 1 }, (_, i) => first + i);
 }
 
 function createTimelineKeyExtractor() {

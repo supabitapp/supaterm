@@ -19,7 +19,7 @@ import {
 import { stripAppImageRuntimeEnv } from "@supaterm/shared/appImageRuntimeEnv";
 import { resolveEditorCommand } from "@supaterm/shared/editor";
 import * as HostProcess from "@supaterm/shared/HostProcess";
-import { isCommandAvailable, resolveSpawnCommand } from "@supaterm/shared/shell";
+import { isCommandAvailable, resolveSpawnCommand, withPathScanIndex } from "@supaterm/shared/shell";
 import * as Config from "effect/Config";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
@@ -538,7 +538,7 @@ const readEditorEnv = Effect.fn("externalLauncher.readEditorEnv")(function* () {
 const resolveAvailableEditors = Effect.fn("externalLauncher.resolveAvailableEditors")(function* () {
   const platform = yield* HostProcess.Platform;
   const env = yield* readEditorEnv();
-  return yield* buildAvailableEditors(platform, env);
+  return yield* withPathScanIndex(buildAvailableEditors(platform, env), env);
 });
 
 const resolveFileManagerRevealKind = Effect.fn("externalLauncher.resolveFileManagerRevealKind")(

@@ -535,6 +535,47 @@ describe("automation permissions", () => {
     expect((buttonNamed("Save automation") as HTMLButtonElement).disabled).toBe(true);
   });
 
+  it("saves an automation another client moved out of the project in scope", async () => {
+    await using _test = await setupTest();
+    const movedProjectId = ProjectId.make("project-moved");
+    state.projects.push({
+      id: movedProjectId,
+      environmentId: primaryId,
+      title: "Moved project",
+      workspaceRoot: "/moved",
+    });
+    const existing = task(primaryProjectId);
+    state.tasks.set(primaryId, [existing]);
+    const dialog = () => (
+      <AutomationEditorDialog
+        initialEnvironmentId={primaryId}
+        task={existing}
+        scope={
+          {
+            ...scope,
+            kind: "project",
+            group: {
+              memberProjectRefs: [{ environmentId: primaryId, projectId: primaryProjectId }],
+            },
+            environmentIds: [primaryId],
+          } as unknown as ResolvedSettingsScope
+        }
+        connectedEnvironments={[state.environments[0] as unknown as EnvironmentPresentation]}
+        onClose={vi.fn()}
+      />
+    );
+    await screen.rerender(dialog());
+    state.tasks.set(primaryId, [{ ...existing, projectId: movedProjectId }]);
+    await screen.rerender(dialog());
+    await userEvent.fill(page.getByRole("textbox", { name: "Name" }), "New title");
+    await page.getByRole("button", { name: "Save automation" }).click();
+    expect(state.upsert).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        input: expect.objectContaining({ title: "New title", projectId: movedProjectId }),
+      }),
+    );
+  });
+
   it("rechecks permission before a retained edit action opens the editor", async () => {
     await using _test = await setupTest();
     state.tasks.set(remoteId, [task(remoteProjectId)]);

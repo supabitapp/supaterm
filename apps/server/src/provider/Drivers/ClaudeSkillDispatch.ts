@@ -1,6 +1,6 @@
 import type { ServerProviderSkill } from "@supaterm/contracts/server";
 import { userTextOfExpandedCitations } from "@supaterm/shared/assistantCitations";
-import { SKILL_MENTION_PATTERN } from "@supaterm/shared/composerInlineTokens";
+import { matchSkillMentions, replaceSkillMentions } from "@supaterm/shared/composerInlineTokens";
 
 /**
  * Claude expands one skill per message only when `/name` starts the text block.
@@ -9,7 +9,7 @@ import { SKILL_MENTION_PATTERN } from "@supaterm/shared/composerInlineTokens";
  */
 
 export function hasClaudeSkillMention(text: string): boolean {
-  return !text.matchAll(SKILL_MENTION_PATTERN).next().done;
+  return matchSkillMentions(text).length > 0;
 }
 
 export type ClaudeSkillTarget = Pick<ServerProviderSkill, "path" | "userInvocationOnly">;
@@ -26,13 +26,12 @@ export function planClaudeSkillDispatch(
   /** Mentions before this offset, such as inline handoff history, stay plain text. */
   mentionsFrom = 0,
 ): ClaudeSkillDispatch | undefined {
-  const mentions = [...prompt.matchAll(SKILL_MENTION_PATTERN)].flatMap((match) => {
-    const name = match[2] ?? "";
-    const skill = skills.get(name);
-    const start = (match.index ?? 0) + (match[1]?.length ?? 0);
-    if (!skill || start < mentionsFrom) return [];
-    return [{ name, skill, start, end: (match.index ?? 0) + match[0].length }];
-  });
+  const mentions = matchSkillMentions(prompt.slice(mentionsFrom)).flatMap(
+    ({ name, start, end }) => {
+      const skill = skills.get(name);
+      return skill ? [{ name, skill, start: start + mentionsFrom, end: end + mentionsFrom }] : [];
+    },
+  );
   const last = mentions.at(-1);
   if (!last) {
     return undefined;
@@ -72,16 +71,7 @@ export function planClaudeSkillSteer(
   skills: ReadonlyMap<string, ClaudeSkillTarget>,
 ): string | undefined {
   const userText = userTextOfExpandedCitations(prompt);
-  if (
-    userText
-      .matchAll(SKILL_MENTION_PATTERN)
-      .some((match) => skills.get(match[2] ?? "")?.userInvocationOnly)
-  )
+  if (matchSkillMentions(userText).some(({ name }) => skills.get(name)?.userInvocationOnly))
     return undefined;
-  const text = prompt.replace(SKILL_MENTION_PATTERN, (mention, prefix: string, name: string) => {
-    const skill = skills.get(name);
-    if (!skill) return mention;
-    return `${prefix}/${name}`;
-  });
-  return text;
+  return replaceSkillMentions(prompt, (name) => (skills.has(name) ? `/${name}` : undefined));
 }

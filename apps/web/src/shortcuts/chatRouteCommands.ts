@@ -12,6 +12,7 @@ import { useComposerDraftStore } from "../composerDraftStore";
 import { dispatchPreviewAction, type PreviewAction } from "../components/preview/previewActionBus";
 import { isAppModalPage } from "../components/sidebar/mainAppLocation";
 import { isImeComposing } from "../lib/imeComposition";
+import { isKeyForDialog } from "../lib/openModal";
 import { isBrowserSurfaceFocused, isPanelFindAvailable } from "../lib/previewFocus";
 import {
   createNewThreadHandler,
@@ -246,7 +247,10 @@ export function installChatRouteCommands(router: AnyRouter, m: M = mSource): () 
         return;
       }
       if (event.repeat) return false;
-      if (router.state.location.pathname !== "/pull-requests") return false;
+      if (event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return false;
+      if (router.state.location.pathname !== "/pull-requests" || isKeyForDialog(event)) {
+        return false;
+      }
       event.preventDefault();
       leavePullRequestsPage(router);
     },

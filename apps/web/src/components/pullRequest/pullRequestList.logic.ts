@@ -1,3 +1,4 @@
+import { matchesPullRequestReviewFilter } from "@supaterm/client-runtime/pull-request-query";
 import {
   UNDATED_PULL_REQUEST_UPDATED_AT,
   pullRequestAuthorPriority,
@@ -333,10 +334,7 @@ export function matchesPullRequestFilters(
   const holds = (label: string) => labels.has(label.trim().toLowerCase());
   return (
     (filters.draft === undefined || entry.isDraft === (filters.draft === "only")) &&
-    (filters.review === undefined ||
-      (filters.review === "none"
-        ? entry.reviewDecision === undefined
-        : entry.reviewDecision === filters.review)) &&
+    matchesPullRequestReviewFilter(entry, filters.review) &&
     (filters.checks === undefined ||
       entry.checksState === undefined ||
       entry.checksState === filters.checks) &&

@@ -25,7 +25,7 @@ export function DraftEnvironmentControl(props: {
   const pickable = props.onChooseEnvironment !== undefined;
   return (
     <Pressable
-      accessibilityRole={pickable ? "button" : undefined}
+      accessibilityRole={pickable ? "button" : "text"}
       accessibilityLabel={
         pickable
           ? disconnected

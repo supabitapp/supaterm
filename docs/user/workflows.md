@@ -1,6 +1,6 @@
 # Workflows
 
-Workflows (Labs) are durable TypeScript scripts that chain agents, code steps, schedules, webhooks, issue/PR triggers, and human approvals into multi-stage runs that survive server restarts. Each completed step is checkpointed so restarts resume where they left off.
+Workflows (Labs) run TypeScript on your server to chain agents, code steps, schedules, webhooks, issue and PR triggers, and human approvals. Completed steps survive restarts. Only install workflows you trust.
 
 Use an [automation](./automations.md) for a single prompt on a timer. Choose a **workflow** when you need several steps, such as triage → fix → approval → release.
 
@@ -48,11 +48,9 @@ export default workflow(
 
 ## Wait for delegated work
 
-If a later step needs the result of delegated work, give `Supaterm.agent` a `returns` schema. In the `brief`, tell the agent to end its turn while it waits and call `supaterm_submit_output` when the result arrives.
+Give `Supaterm.agent` a `returns` schema. In the `brief`, tell the agent to end its turn while it waits and call `supaterm_submit_output` when the result arrives. Without `returns`, the first turn's last message ends the step.
 
-Choose a `quiet` period longer than the expected wait. With `quiet: "20 minutes"`, the workflow can prompt the agent for a missing result after its thread has been idle for 20 minutes, even if a delegated task is still running. The `timeout: "45 minutes"` timer starts after the first turn launches and includes the wait for the result and any corrections.
-
-Without `quiet`, the workflow asks for a missing result as soon as the turn ends. Without `returns`, the step ignores `quiet` and returns the agent's last message when the first turn completes. If the agent sends no text, Supaterm supplies `Child task completed without an assistant result.` on the workflow server or an empty string in a linked environment.
+Set `quiet` longer than the expected wait, such as `"20 minutes"`, or the workflow asks for the missing result as soon as the turn ends. Include waiting and corrections in `timeout`.
 
 ## CLI commands
 
@@ -96,7 +94,7 @@ supaterm workflow store set <key> '<json>'
 
 ## Follow runs, agent threads, and failures
 
-On web and desktop, choose **Open workflows** in the command palette. On mobile, follow a workflow link in chat or open a run from its issue or pull request. **Needs you** lists the questions waiting on you and moves to the next one once you answer; **All runs** lists recent runs, along with any older ones that still need you. Either way, pick a run to answer its question right there (press a number, then Enter), open its linked issue or pull request with L, read its steps and agent threads, or resume or cancel it. J and K move through the list.
+On web and desktop, choose **Open workflows** in the command palette. On mobile, follow a workflow link in chat or open a run from its issue or pull request. **Needs you** lists the questions waiting on you, and **All runs** lists recent runs and any that still need you. Pick a run to answer its question (press a number, then Enter), open its linked issue or pull request with L, read its steps and agent threads, or resume or cancel it. J and K move through the list.
 
 - **Agent steps**: Each `agent` step runs in a regular thread (hidden from sidebar lists) that you can open live from the run. Supports custom `workspace`, `runtimeMode`, `title`, typed `returns`, and [linked environments](./remote-access.md#link-another-environment).
 - **Retries & pausing**: Failed code steps auto-retry after 5, 20, and 80 minutes (or immediately on **Resume**). Failed or timed-out agent steps pause for manual resume (offline-start failures auto-retry). Cancelling stops active agent turns and child runs permanently.

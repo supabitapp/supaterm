@@ -915,6 +915,7 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
             <GestureDetector gesture={sidebarScrollGesture}>
               <AnimatedLegendList
                 ref={listRef}
+                onTouchStart={threadSearch.holdOrder}
                 renderScrollComponent={NativeScrollView}
                 itemLayoutAnimation={listMotion.layout}
                 initialScrollOffset={
@@ -985,6 +986,7 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
               {/* oxlint-disable-next-line supaterm/require-registered-list-scroll -- The Android sidebar has no native header to register with. */}
               <AnimatedLegendList
                 ref={listRef}
+                onTouchStart={threadSearch.holdOrder}
                 itemLayoutAnimation={listMotion.layout}
                 initialScrollOffset={initialScrollOffset > 0 ? initialScrollOffset : undefined}
                 data={listItems}

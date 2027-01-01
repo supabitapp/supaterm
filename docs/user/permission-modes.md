@@ -13,7 +13,7 @@ Configure the default for new threads in **Settings → Threads → New threads 
 
 ## Approvals and questions
 
-- **Respond**: Approve or reject requests in the conversation. On web and desktop each request shows the full command or file list where the agent is waiting; on mobile it appears above the composer. Sending a message instead declines the waiting requests and redirects the agent.
+- **Respond**: Approve or reject requests in the conversation. Sending a message instead declines the waiting requests and redirects the agent.
 - **Questions**: Permission modes never stop an agent from asking clarifying questions. Choose **Skip** to close a Claude or Codex question without sending an answer. Typing or selecting an option stops automatic dismissal. Permission approvals keep waiting.
   - Claude waits by default. For scheduled tasks and turns started by an agent, set **Skip unanswered questions** in the Claude provider's settings to 5, 15, 30, or 60 minutes. Choose **Never** to turn the timeout off.
   - Codex waits when it requires an answer. Otherwise, live questions close after two minutes. [Async questions](./providers-codex.md) stay open while Codex works.
@@ -38,9 +38,8 @@ When an agent below **Full access** opens a PR using Supaterm's built-in pull re
 Providers enforce permissions differently, and some read-only actions proceed even in **Supervised**:
 
 - **Auto mode**: Supported by Codex, Claude, Grok Build, Antigravity, Muse Code, fx, and GitHub Copilot. Providers without an equivalent, including OpenCode, fall back to asking. On Antigravity and fx, actions their review does not approve come to you.
-- **Claude**: In **Auto**, asks about actions its review leaves open; Auto shows as unavailable where Claude's settings or the model turn it off. If a rule or an automatic review blocks an action, the thread shows why. When Claude stops there, the thread stays in **Needs you** until you open it. A delegated thread reports the block to its parent. In **Full access**, Supaterm approves every permission request Claude forwards, including its own safety checks and ask rules. While an approval is pending, typing a reply declines it with feedback directly to that agent or subagent.
-- **Codex**: In **Full access**, skips dangerous-command prompts, though managed network restrictions can still prompt unless commands were allowed for the session.
-  Codex offers only the modes your organization's `requirements.toml` or device management allows. If it rules out `danger-full-access`, **Full access** is unavailable and a thread already set to it runs in **Supervised**; if it also rules out `read-only`, pick a mode Codex offers. This covers sandbox requirements only, not approval-policy requirements, and when Codex can't report its requirements every mode stays offered.
+- **Claude**: In **Auto**, asks about actions its review leaves open; Auto shows as unavailable where Claude's settings or the model turn it off. Claude can block an action by rule or review, and the thread then shows why and stays in **Needs you** until you open it. A delegated thread reports the block to its parent. In **Full access**, Supaterm approves every permission request Claude forwards, including its own safety checks and ask rules. Typing a reply during an approval declines it with your feedback.
+- **Codex**: Offers only the modes your organization's sandbox requirements allow. If **Full access** becomes unavailable, a thread already set to it runs in **Supervised**. Managed network restrictions can still prompt in **Full access**.
 - **Grok Build**: Restricted modes enable the SDK sandbox where supported. See the [Windows permission limits](./providers-grok.md#capabilities-and-limits).
 - **fx**: No **Auto-accept edits**; **Full access** requires fx 0.0.14+ (otherwise falls back to Supervised).
 - **Muse Code**: No **Auto-accept edits** (falls back to Supervised).

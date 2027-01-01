@@ -1,4 +1,4 @@
-import { mSource, getMessages, msg, type Msg } from "gt-react";
+import { mSource, msg, type Msg } from "gt-react";
 import {
   AuthOrchestrationOperateScope,
   AuthOrchestrationReadScope,
@@ -9,10 +9,11 @@ import {
   type ChatAttachment,
 } from "@supaterm/contracts/chatAttachment";
 import { parseScopedThreadKey } from "@supaterm/client-runtime/environment";
-import { translatableError, errorDisplayMessage } from "@supaterm/client-runtime/errors";
+import { translatableError, errorI18nMessage } from "@supaterm/client-runtime/errors";
 import { resolveAssetUrl } from "@supaterm/client-runtime/state/assets";
 import {
   ATTACHMENT_UPLOADS_PER_ENVIRONMENT,
+  attachmentUploadAdvice,
   attachmentUploadError,
   createAttachmentUploadRegistry,
 } from "@supaterm/client-runtime/state/attachment-uploads";
@@ -170,12 +171,16 @@ function uploadBytes(input: {
       if (xhr.status >= 200 && xhr.status < 300) {
         resolve();
       } else {
-        reject(translatableError(msg`Upload rejected (${{ status: xhr.status }})`));
+        reject(
+          translatableError(
+            attachmentUploadAdvice(xhr.status) ?? msg`Upload rejected (${{ status: xhr.status }})`,
+          ),
+        );
       }
     });
     xhr.addEventListener("error", () => {
       input.onTransportFailure();
-      reject(translatableError(msg("Upload failed")));
+      reject(translatableError(msg("Check the connection and try again.")));
     });
     xhr.addEventListener("timeout", () => {
       input.onTransportFailure();
@@ -327,7 +332,6 @@ const uploadJob = Effect.fn("WebAttachmentUploads.upload")(function* (job: Uploa
     }
     return result.attachmentId;
   }
-  const m = yield* Effect.promise(() => getMessages());
   return yield* failUpload(
     job,
     result.step === "mint"
@@ -337,7 +341,7 @@ const uploadJob = Effect.fn("WebAttachmentUploads.upload")(function* (job: Uploa
           ? msg("Not connected")
           : msg("This connection cannot upload attachments.")
         : result.error instanceof Error
-          ? msg`${{ reason: errorDisplayMessage(result.error, m) ?? result.error.message }}`
+          ? (errorI18nMessage(result.error)?.[0] ?? msg`${{ reason: result.error.message }}`)
           : msg("Upload failed"),
     result.attachmentId ?? undefined,
   ).pipe(

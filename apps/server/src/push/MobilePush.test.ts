@@ -2,6 +2,7 @@ import { assert, it } from "@effect/vitest";
 import {
   EnvironmentId,
   AuthSessionId,
+  RpcClientId,
   EventId,
   MessageId,
   NodeId,
@@ -9,9 +10,11 @@ import {
   TurnItemId,
   ProjectId,
   RunId,
+  ScheduledTaskId,
   ThreadId,
 } from "@supaterm/contracts/baseSchemas";
 import { MilestoneId } from "@supaterm/contracts/milestones";
+import type { ClientActivityReportInput } from "@supaterm/contracts/background";
 import type { OrchestrationV2DomainEvent } from "@supaterm/contracts/orchestrationV2";
 import { ProviderInstanceId } from "@supaterm/contracts/providerInstance";
 import { pushKeys, pushPublicKey } from "@supaterm/shared/mobilePush";
@@ -28,6 +31,9 @@ import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
 import * as SessionStore from "../auth/SessionStore.ts";
+import * as BackgroundPolicy from "../background/BackgroundPolicy.ts";
+import * as HostPowerMonitor from "../background/HostPowerMonitor.ts";
+import * as ServerSettings from "../serverSettings.ts";
 import * as MilestoneHub from "../milestones/MilestoneHub.ts";
 import * as Stream from "effect/Stream";
 import * as TestClock from "effect/testing/TestClock";
@@ -37,12 +43,23 @@ import { decrypt, openGroupedActivity } from "./testing/crypto.ts";
 import { layerFromEvents, MobilePush } from "./MobilePush.ts";
 import { makeRegistrations, type Registration } from "./registrations.ts";
 
+const makeBackground = BackgroundPolicy.make().pipe(
+  Effect.provideServiceEffect(HostPowerMonitor.HostPowerMonitor, HostPowerMonitor.make()),
+);
+
+// Start the lease sweep after the scene has advanced the clock from 1970.
+const pushWithoutActivity = (events: Stream.Stream<OrchestrationV2DomainEvent>) =>
+  layerFromEvents(events).pipe(
+    Layer.provide(Layer.effect(BackgroundPolicy.BackgroundPolicy, makeBackground)),
+  );
+
 const dependencies = Layer.mergeAll(
   MilestoneHub.layer,
   ProjectionStore.layer,
   ProjectStore.layer,
   SessionStore.layer,
 ).pipe(
+  Layer.provideMerge(ServerSettings.layerTest()),
   Layer.provideMerge(ServerSecretStore.layer),
   Layer.provide(SqlitePersistence.layerMemory),
   Layer.provide(
@@ -127,6 +144,14 @@ it.effect(
       yield* bind;
       yield* TestClock.adjust("10 seconds");
       assert.strictEqual(sent.length, 3);
+      yield* service.configure(sessionId, {
+        action: "activity",
+        publicKey: pushPublicKey(phone),
+        channel: null,
+      });
+      yield* bind;
+      yield* TestClock.adjust("2 seconds");
+      assert.strictEqual(sent.length, 4);
       const replacement = yield* sessions.issue({ subject: "paired again" });
       yield* service.configure(replacement.sessionId, {
         action: "enable",
@@ -137,12 +162,12 @@ it.effect(
       assert.isFalse((yield* service.configure(sessionId, { action: "status" })).enabled);
       yield* sessions.revoke(replacement.sessionId);
       yield* service.configure(replacement.sessionId, { action: "test" }).pipe(Effect.flip);
-      assert.strictEqual(sent.length, 3);
+      assert.strictEqual(sent.length, 4);
       assert.isFalse(
         (yield* service.configure(replacement.sessionId, { action: "status" })).enabled,
       );
     }).pipe(
-      Effect.provide(layerFromEvents(Stream.empty).pipe(Layer.provideMerge(dependencies))),
+      Effect.provide(pushWithoutActivity(Stream.empty).pipe(Layer.provideMerge(dependencies))),
       Effect.provideService(FetchHttpClient.Fetch, async (url, init) => {
         sent.push(new Request(url, init));
         return new Response(null, { status: sent.length === 2 ? 503 : 204 });
@@ -152,9 +177,18 @@ it.effect(
 );
 
 // Alert bookkeeping writes secrets mid-pass, and the test clock does not wait for a real disk.
-const memorySecrets = Layer.sync(ServerSecretStore.ServerSecretStore, () => {
+function makeMemorySecrets(failFirstHold = false): ServerSecretStore.ServerSecretStore["Service"] {
   const stored = new Map<string, Uint8Array>();
-  const set = (name: string, value: Uint8Array) => Effect.sync(() => void stored.set(name, value));
+  const set = (name: string, value: Uint8Array) =>
+    Effect.suspend(() => {
+      if (failFirstHold && name === "mobile-push-held-v1") {
+        failFirstHold = false;
+        return Effect.fail(
+          new ServerSecretStore.SecretStorePersistError({ resource: name, cause: "disk busy" }),
+        );
+      }
+      return Effect.sync(() => void stored.set(name, value));
+    });
   return {
     get: (name) => Effect.sync(() => Option.fromUndefinedOr(stored.get(name))),
     set,
@@ -167,7 +201,9 @@ const memorySecrets = Layer.sync(ServerSecretStore.ServerSecretStore, () => {
       }),
     remove: (name) => Effect.sync(() => void stored.delete(name)),
   };
-});
+}
+
+const memorySecrets = Layer.sync(ServerSecretStore.ServerSecretStore, makeMemorySecrets);
 
 const seedWatchedRun = Effect.gen(function* () {
   const projects = yield* ProjectStore.ProjectStoreV2;
@@ -435,7 +471,7 @@ it.effect.each([
         }
       }).pipe(
         Effect.provide(
-          layerFromEvents(Stream.fromPubSub(events)).pipe(Layer.provideMerge(dependencies)),
+          pushWithoutActivity(Stream.fromPubSub(events)).pipe(Layer.provideMerge(dependencies)),
         ),
         Effect.provideService(FetchHttpClient.Fetch, async (url, init) => {
           sent.push(new Request(url, init));
@@ -530,6 +566,7 @@ type Scene = {
     key: string,
     status: "running" | "completed" | "failed",
     started?: boolean,
+    ordinal?: number,
   ) => Effect.Effect<void, ProjectionStore.ProjectionStoreV2Error>;
   readonly done: (
     threadId: ThreadId,
@@ -615,7 +652,7 @@ const scene = Effect.gen(function* () {
       });
       return threadId;
     });
-  const run: Scene["run"] = (threadId, key, status, started = true) =>
+  const run: Scene["run"] = (threadId, key, status, started = true, ordinal = 1) =>
     Effect.gen(function* () {
       const now = yield* DateTime.now;
       const runId = RunId.make(`run:${key}`);
@@ -628,7 +665,7 @@ const scene = Effect.gen(function* () {
         payload: {
           id: runId,
           threadId,
-          ordinal: 1,
+          ordinal,
           providerInstanceId,
           modelSelection,
           providerThreadId: null,
@@ -779,7 +816,7 @@ it.effect.each([
           assert.deepStrictEqual(kinds, expected);
         }),
       ),
-      Effect.provide(layerFromEvents(Stream.fromPubSub(events))),
+      Effect.provide(pushWithoutActivity(Stream.fromPubSub(events))),
       Effect.provideService(FetchHttpClient.Fetch, async (url, init) => {
         sent.push(new Request(url, init));
         return new Response(null, { status: 204 });
@@ -875,7 +912,7 @@ it.effect.each([
       });
       assert.isUndefined(legacy.clientRevision);
     }).pipe(
-      Effect.provide(layerFromEvents(Stream.fromPubSub(events))),
+      Effect.provide(pushWithoutActivity(Stream.fromPubSub(events))),
       Effect.provideService(FetchHttpClient.Fetch, async (url, init) => {
         sent.push(new Request(url, init));
         return new Response(null, {
@@ -904,7 +941,7 @@ it.effect("clears a phone's alerts once every thread they name is read", () =>
           payload: { lastVisitedAt: now },
         });
       });
-    const push = layerFromEvents(Stream.fromPubSub(events)).pipe(
+    const push = pushWithoutActivity(Stream.fromPubSub(events)).pipe(
       Layer.provide(
         Layer.succeed(FetchHttpClient.Fetch, async (url, init) => {
           sent.push(new Request(url, init));
@@ -979,4 +1016,257 @@ it.effect("clears a phone's alerts once every thread they name is read", () =>
       assert.lengthOf(requests("/clear"), 2);
     }).pipe(Effect.provide(push));
   }).pipe(Effect.provide(Layer.provideMerge(memorySecrets, dependencies))),
+);
+
+/** A paired phone, a thread at work, and someone at a computer. */
+const atDesk = Effect.gen(function* () {
+  const { events, scene: s } = yield* scene;
+  const sent: Request[] = [];
+  const phone = new Uint8Array(32).fill(7);
+  const installation = "de".repeat(32);
+  const { sessionId } = yield* (yield* SessionStore.SessionStore).issue({
+    subject: "paired mobile",
+  });
+  const background = yield* makeBackground;
+  const push = layerFromEvents(Stream.fromPubSub(events)).pipe(
+    Layer.provide(Layer.succeed(BackgroundPolicy.BackgroundPolicy, background)),
+    Layer.provide(
+      Layer.succeed(FetchHttpClient.Fetch, async (url, init) => {
+        sent.push(new Request(url, init));
+        return new Response(null, { status: 204 });
+      }),
+    ),
+  );
+  const report = (input: Partial<ClientActivityReportInput> = {}) =>
+    DateTime.now.pipe(
+      Effect.flatMap((observedAt) =>
+        background.reportClientActivity(sessionId, RpcClientId.make(1), {
+          observedAt,
+          clientId: "client",
+          clientKind: "web",
+          visible: true,
+          focused: true,
+          recentlyInteracted: true,
+          scopes: [],
+          ttlMs: 120_000,
+          ...input,
+        }),
+      ),
+    );
+  const enroll = Effect.gen(function* () {
+    const service = yield* MobilePush;
+    const { publicKey } = yield* service.configure(sessionId, {
+      action: "enable",
+      publicKey: pushPublicKey(phone),
+      gateway: "preview",
+      installation,
+      clientRevision: 4,
+    });
+    return pushKeys(phone, publicKey, installation);
+  });
+  const visit = (threadId: ThreadId) =>
+    Effect.gen(function* () {
+      const now = yield* DateTime.now;
+      yield* s.publish({
+        type: "thread.visit-recorded",
+        id: EventId.make(`visit:${threadId}:${DateTime.toEpochMillis(now)}`),
+        threadId,
+        occurredAt: now,
+        payload: { lastVisitedAt: now },
+      });
+    });
+  const thread = yield* s.thread("held");
+  return {
+    s,
+    push,
+    report,
+    enroll,
+    visit,
+    thread,
+    alerts: () => sent.filter((request) => request.url.endsWith("/send")),
+  };
+});
+
+it.effect.each([
+  { name: "waits two minutes for an unread finished turn", held: true },
+  { name: "skips a finished turn read while it waits", held: true },
+  { name: "does not wait when the setting is off", held: false },
+  { name: "does not wait while only a phone is in use", held: false },
+  { name: "does not wait at a computer with no recent input", held: false },
+  { name: "does not wait after a message from a phone", held: false },
+  { name: "does not wait for a failure", held: false },
+] as const)("$name", ({ name, held }) =>
+  Effect.gen(function* () {
+    const desk = yield* atDesk;
+    const { s, thread, alerts } = desk;
+    yield* Effect.gen(function* () {
+      const keys = yield* desk.enroll;
+      if (name === "does not wait when the setting is off")
+        yield* (yield* ServerSettings.ServerSettingsService).updateSettings({
+          holdPhoneAlertsAtComputer: false,
+        });
+      yield* s.run(thread, "held", "running");
+      yield* TestClock.adjust("2 seconds");
+      if (name === "does not wait after a message from a phone") {
+        const now = yield* DateTime.now;
+        yield* s.publish({
+          id: EventId.make("phone-message"),
+          type: "turn-item.updated",
+          threadId: thread,
+          occurredAt: now,
+          payload: {
+            id: TurnItemId.make("item:phone-message"),
+            threadId: thread,
+            runId: RunId.make("run:held"),
+            nodeId: null,
+            providerThreadId: null,
+            providerTurnId: null,
+            nativeItemRef: null,
+            parentItemId: null,
+            ordinal: 1,
+            status: "completed",
+            title: null,
+            startedAt: now,
+            completedAt: now,
+            updatedAt: now,
+            type: "user_message",
+            messageId: MessageId.make("message:phone"),
+            inputIntent: "turn_start",
+            text: "Go",
+            attachments: [],
+            createdBy: "user",
+            creationSource: "mobile",
+          },
+        });
+        yield* TestClock.adjust("75 seconds");
+      }
+      yield* desk.report({
+        ...(name === "does not wait while only a phone is in use" ? { clientKind: "mobile" } : {}),
+        ...(name === "does not wait at a computer with no recent input"
+          ? { recentlyInteracted: false }
+          : {}),
+      });
+      yield* s.run(thread, "held", name === "does not wait for a failure" ? "failed" : "completed");
+      yield* TestClock.adjust("20 seconds");
+      assert.lengthOf(alerts(), held ? 0 : 1);
+      if (!held) return;
+      if (name === "skips a finished turn read while it waits") {
+        yield* desk.visit(thread);
+        yield* TestClock.adjust("10 minutes");
+        assert.lengthOf(alerts(), 0);
+        return;
+      }
+      yield* TestClock.adjust("99 seconds");
+      assert.lengthOf(alerts(), 0);
+      yield* TestClock.adjust("2 seconds");
+      assert.lengthOf(alerts(), 1);
+      const body = yield* Effect.promise(() => alerts()[0]!.clone().json());
+      const alert = yield* Effect.promise(() => decrypt(keys, body));
+      assert.strictEqual(alert.kind, "completed");
+      const now = yield* DateTime.now;
+      assert.isAtLeast(body.expiresAt * 1000 - DateTime.toEpochMillis(now), 170_000);
+      yield* TestClock.adjust("10 minutes");
+      assert.lengthOf(alerts(), 1);
+    }).pipe(Effect.provide(desk.push));
+  }).pipe(Effect.provide(Layer.provideMerge(memorySecrets, dependencies))),
+);
+
+it.effect("keeps a held alert through a next turn, which cannot postpone it", () =>
+  Effect.gen(function* () {
+    const desk = yield* atDesk;
+    const { s, thread, alerts } = desk;
+    yield* Effect.gen(function* () {
+      const keys = yield* desk.enroll;
+      yield* s.run(thread, "first", "running");
+      yield* TestClock.adjust("2 seconds");
+      yield* desk.report();
+      yield* s.run(thread, "first", "completed");
+      yield* TestClock.adjust("60 seconds");
+      yield* s.run(thread, "second", "running", true, 2);
+      yield* TestClock.adjust("30 seconds");
+      yield* desk.report();
+      yield* s.run(thread, "second", "completed", true, 2);
+      yield* TestClock.adjust("29 seconds");
+      assert.lengthOf(alerts(), 0);
+      yield* TestClock.adjust("2 seconds");
+      assert.lengthOf(alerts(), 1);
+
+      yield* desk.report();
+      yield* s.run(thread, "third", "running", true, 3);
+      yield* TestClock.adjust("2 seconds");
+      yield* s.run(thread, "third", "completed", true, 3);
+      yield* TestClock.adjust("60 seconds");
+      const now = yield* DateTime.now;
+      yield* s.publish({
+        id: EventId.make("scheduled-prompt"),
+        type: "message.updated",
+        threadId: thread,
+        occurredAt: now,
+        payload: {
+          createdBy: "agent",
+          creationSource: "server",
+          id: MessageId.make("message:quiet"),
+          threadId: thread,
+          runId: RunId.make("run:quiet"),
+          nodeId: null,
+          role: "user",
+          text: "Check",
+          attachments: [],
+          streaming: false,
+          scheduledTaskId: ScheduledTaskId.make("task:check"),
+          createdAt: now,
+          updatedAt: now,
+        },
+      });
+      yield* s.run(thread, "quiet", "running", true, 4);
+      yield* TestClock.adjust("10 seconds");
+      yield* s.run(thread, "quiet", "completed", true, 4);
+      yield* TestClock.adjust("48 seconds");
+      assert.lengthOf(alerts(), 1);
+      yield* TestClock.adjust("3 seconds");
+      assert.lengthOf(alerts(), 2);
+      const runs = yield* Effect.forEach(alerts(), (request) =>
+        Effect.promise(async () => (await decrypt(keys, await request.clone().json())).run),
+      );
+      assert.deepStrictEqual(runs, ["run:second", "run:third"]);
+      yield* TestClock.adjust("10 minutes");
+      assert.lengthOf(alerts(), 2);
+    }).pipe(Effect.provide(desk.push));
+  }).pipe(Effect.provide(Layer.provideMerge(memorySecrets, dependencies))),
+);
+
+const failFirstHold = Layer.sync(ServerSecretStore.ServerSecretStore, () =>
+  makeMemorySecrets(true),
+);
+
+it.effect.each([
+  { name: "sends a held alert a restart interrupted", read: false, elapsed: 60 },
+  {
+    name: "retries a failed hold save before restart",
+    read: false,
+    elapsed: 60,
+    store: failFirstHold,
+  },
+  { name: "drops a held alert read before a restart finished", read: true, elapsed: 60 },
+  { name: "keeps a held alert through a restart during confirmation", read: false, elapsed: 0.5 },
+])("$name", ({ read, elapsed, store = memorySecrets }) =>
+  Effect.gen(function* () {
+    const desk = yield* atDesk;
+    const { s, thread, alerts } = desk;
+    yield* Effect.gen(function* () {
+      yield* desk.enroll;
+      yield* s.run(thread, "held", "running");
+      yield* TestClock.adjust("2 seconds");
+      yield* desk.report();
+      yield* s.run(thread, "held", "completed");
+      yield* TestClock.adjust(elapsed * 1_000);
+      assert.lengthOf(alerts(), 0);
+    }).pipe(Effect.provide(desk.push));
+    if (read) yield* desk.visit(thread);
+    yield* TestClock.adjust((150 - elapsed) * 1_000);
+    yield* TestClock.adjust("10 seconds").pipe(Effect.provide(desk.push));
+    assert.lengthOf(alerts(), read ? 0 : 1);
+    yield* TestClock.adjust("10 minutes").pipe(Effect.provide(desk.push));
+    assert.lengthOf(alerts(), read ? 0 : 1);
+  }).pipe(Effect.provide(Layer.provideMerge(store, dependencies))),
 );

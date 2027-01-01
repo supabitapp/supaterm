@@ -1,5 +1,9 @@
 import { acknowledgedThreadMessagesAtom } from "./acknowledged-thread-messages";
 import { PrimaryConnectionTarget } from "@supaterm/client-runtime/connection";
+import { scopedThreadKey } from "@supaterm/client-runtime/environment";
+import { subscribeMovedThreadDrafts } from "@supaterm/client-runtime/state/peerLinks";
+import type { EnvironmentThreadShell } from "@supaterm/client-runtime/state/models";
+import { pastedSecretReference } from "@supaterm/client-runtime/secret-request";
 import { createEnvironmentThreadShellAtoms } from "@supaterm/client-runtime/state/threads";
 import {
   applyShellStreamEvent,
@@ -159,6 +163,8 @@ vi.mock("../lib/composerImages", async (importOriginal) => ({
   removePersistedComposerAttachmentFile: composerAttachmentCleanupMocks.remove,
 }));
 
+const showDialog = vi.hoisted(() => vi.fn());
+vi.mock("../components/ui/Dialog", () => ({ alert: showDialog }));
 vi.mock("../lib/uuid", () => ({ uuidv4: () => "uuid" }));
 vi.mock("./assets", () => ({ assetEnvironment: {} }));
 vi.mock("./attachments", () => ({ attachmentEnvironment: {} }));
@@ -216,6 +222,8 @@ import {
   holdSavedComposerDraftText,
   mergeComposerDraftContent,
   mergeComposerDraftContentState,
+  moveComposerDraftContent,
+  unsentComposerDraftKeysAtom,
   modelOptionMemoryAtom,
   clearComposerDraftsEnvironment,
   releaseUnusedComposerAttachmentFiles,
@@ -223,6 +231,7 @@ import {
   replaceComposerDraftAttachments,
   resetComposerDraftsLoadState,
   retargetNewTaskDraft,
+  setComposerContextImporting,
   setComposerDraftText,
   cutComposerDraftImageIds,
   insertComposerDraftContext,
@@ -676,6 +685,37 @@ describe("mobile composer drafts", () => {
       ).toBeUndefined();
     },
   );
+
+  it("sends a first attachment still being copied to the machine its thread moved to", () => {
+    const from = { environmentId: EnvironmentId.make("left"), threadId: ThreadId.make("thread") };
+    const to = { environmentId: EnvironmentId.make("joined"), threadId: ThreadId.make("moved") };
+    const shellAtom = Atom.make<Pick<EnvironmentThreadShell, "handoff">>({ handoff: null }).pipe(
+      Atom.keepAlive,
+    );
+    onTestFinished(
+      subscribeMovedThreadDrafts({
+        registry: appAtomRegistry,
+        draftKeysAtom: unsentComposerDraftKeysAtom,
+        threadRefsAtom: Atom.make([from]),
+        threadShellAtom: () => shellAtom,
+        catalogValueAtom: Atom.make({ isReady: true, entries: new Map() }),
+        move: (source, target) =>
+          moveComposerDraftContent(scopedThreadKey(source), scopedThreadKey(target)),
+      }),
+    );
+    // A model picked for the thread leaves a draft with nothing written in it.
+    updateComposerDraftSettings(scopedThreadKey(from), { runtimeMode: "full-access" });
+    const pick = startComposerDraftOperation(scopedThreadKey(from));
+    onTestFinished(pick.finish);
+    pick.startAttachmentImport();
+
+    appAtomRegistry.set(shellAtom, {
+      handoff: { state: "departed", handoffId: "handoff", label: "Joined", ...to },
+    });
+
+    expect(pick.draftKey()).toBe(scopedThreadKey(to));
+    expect(pick.signal.aborted).toBe(false);
+  });
 
   it("keeps attachments in the order they were added when an earlier one is ready last", () => {
     const key = "environment:added-order";
@@ -1597,6 +1637,15 @@ describe("mobile composer drafts", () => {
     });
     retargetNewTaskDraft(key, to);
     expect(getComposerDraftSnapshot(key).workspaceSelection).toBeUndefined();
+
+    // Only the machine that saved a secret has its file, also while the save is still running.
+    setComposerContextImporting(key, true);
+    expect(retargetNewTaskDraft(key, from)).toBe(false);
+    setComposerContextImporting(key, false);
+    const secret = pastedSecretReference("API_KEY", `/state/secrets/files/${"a".repeat(32)}`);
+    setComposerDraftText(key, `use ${secret}`);
+    expect(retargetNewTaskDraft(key, from)).toBe(false);
+    expect(getComposerDraftSnapshot(key).project).toEqual({ ...to, createdAt });
   });
 
   it("hydrates the global sticky model selection", () => {
@@ -2167,6 +2216,22 @@ describe("mobile composer drafts", () => {
     expect(JSON.parse(composerDraftFileMocks.getDocument()).drafts).toEqual({
       [draftKey]: restored,
     });
+  });
+
+  // regression: #69749 text typed while storage was full was lost without a word
+  it("warns once while drafts cannot be saved", async () => {
+    composerDraftFileMocks.setWriteError(new Error("disk full"));
+    try {
+      setComposerDraftText("environment-1:thread-1", "typed while full");
+      await expect(flushComposerDrafts()).rejects.toThrow();
+      await expect(flushComposerDrafts()).rejects.toThrow();
+      await vi.waitFor(() => expect(showDialog).toHaveBeenCalledOnce());
+    } finally {
+      composerDraftFileMocks.setWriteError(null);
+    }
+    await flushComposerDrafts();
+    expect(composerDraftFileMocks.getDocument()).toContain("typed while full");
+    expect(showDialog).toHaveBeenCalledOnce();
   });
 
   it("restores the pre-merge snapshot when the draft is untouched since the merge", () => {

@@ -30,6 +30,7 @@ import type * as IdAllocator from "@supaterm/provider-core/server/IdAllocator";
 import type * as McpProviderSessions from "@supaterm/provider-core/server/McpProviderSessions";
 import { expandHomePath } from "@supaterm/provider-core/server/pathExpansion";
 import { AgentScope } from "@supaterm/shared/AgentScope";
+import { isSameOrInsideProjectPath } from "@supaterm/shared/path";
 import { compareSemverVersions } from "@supaterm/shared/semver";
 import * as ProviderAdapter from "@supaterm/provider-core/server/ProviderAdapter";
 import type { ProviderTextGeneration } from "@supaterm/provider-core/server/textGeneration";
@@ -819,7 +820,37 @@ export const OpenCodeDriver: ProviderDriver<
                     })),
                   ),
             ),
-      listsWorkspaceModels: true,
+      needsWorkspaceModelScan: Effect.fn("OpenCodeDriver.needsWorkspaceModelScan")(function* (
+        cwd: string,
+      ) {
+        const runtime = Option.getOrUndefined(yield* runtimeProbe.lastSuccess);
+        if (runtime?.generation !== "v2" || (yield* openCode2Server.isRunning)) return true;
+
+        const machine = host.paths.cwd;
+        const exists = (file: string) =>
+          fileSystem.exists(file).pipe(Effect.orElseSucceed(() => true));
+        // Only OpenCode knows which project ID (and personal overlay) applies to a directory.
+        const configDir = OpenCode2Server.configDirectory(pathService, processEnv, homeDirectory);
+        if (yield* exists(pathService.resolve(machine, configDir, "project"))) return true;
+
+        // OpenCode reads config up to the filesystem root. Only folders not shared with the
+        // machine catalog can change the models, including config unique to the host's cwd.
+        for (const [start, other] of [
+          [cwd, machine],
+          [machine, cwd],
+        ] as const) {
+          let directory = pathService.resolve(start);
+          while (!isSameOrInsideProjectPath(directory, other)) {
+            for (const name of ["opencode.json", "opencode.jsonc", ".opencode"]) {
+              if (yield* exists(pathService.join(directory, name))) return true;
+            }
+            const parent = pathService.dirname(directory);
+            if (parent === directory) break;
+            directory = parent;
+          }
+        }
+        return false;
+      }),
       workspaceRescans: Stream.merge(catalogWatch.rescans, Stream.fromQueue(skillRescans)),
       invalidateCaches: openCode2Server.forget,
       // On Windows a running server locks the executable the installer must replace.

@@ -1,10 +1,11 @@
+import DocumentPages from "./DocumentPages";
 import { isMacPlatform } from "~/lib/utils";
 import LargeTextViewer from "./LargeTextViewer";
 import { act, fakeTimers, render, stubGlobal, type Screen } from "../../../test/render";
 import { EnvironmentId, ThreadId } from "@supaterm/contracts/baseSchemas";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { pauseMediaRequest } from "../../../test/pauseMediaRequest";
-import { page, userEvent } from "vite-plus/test/browser";
+import { cdp, page, userEvent } from "vite-plus/test/browser";
 import "~/index.css";
 
 const { refresh, assetUrlState } = vi.hoisted(() => ({
@@ -1376,4 +1377,26 @@ it("copies selected CSV cells as rows and columns", async () => {
   await vi.waitFor(() => cell(128, 2));
   expect([cell(127, 1).textContent, cell(128, 1).textContent]).toEqual(["n127", ""]);
   expect(copy([cell(126, 1), 0], [cell(128, 2), 0])).toBeNull();
+});
+
+it("draws an ODT list item's own start value when its level has a suffix", async () => {
+  const item = (text: string, value = "") =>
+    `<li${value} data-odf-prefix="" data-odf-suffix=")" data-odf-format="1"><p>${text}</p></li>`;
+  await using _screen = await render(
+    <DocumentPages
+      html={`<ol start="4">${item("Restarted", ' value="1"')}${item("Next")}${item("Jumped", ' value="7"')}${item("After")}</ol>`}
+      name="Lists"
+      output
+    />,
+  );
+  // The DOM leaves out a marker's text, so read the text the browser laid out.
+  await vi.waitFor(async () => {
+    const { documents, strings } = await cdp().send("DOMSnapshot.captureSnapshot", {
+      computedStyles: [],
+    });
+    const drawn = documents
+      .flatMap(({ layout }) => layout.text.map((index) => strings[index] ?? ""))
+      .join("");
+    expect(drawn).toContain("1) Restarted2) Next7) Jumped8) After");
+  });
 });

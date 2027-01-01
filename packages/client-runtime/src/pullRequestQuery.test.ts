@@ -2,6 +2,7 @@ import { describe, expect, it } from "vite-plus/test";
 import {
   applyPullRequestDraftFilterChange,
   combinePullRequestFilters,
+  matchesPullRequestReviewFilter,
   parsePullRequestQuery,
   pullRequestMenuFilters,
   typedAuthorsConflict,
@@ -212,4 +213,15 @@ describe("combining the menu filters with a typed query", () => {
       ),
     ).toStrictEqual({});
   });
+});
+
+it("matches pull requests without a review decision only for no reviews", () => {
+  const matched = (review: Parameters<typeof matchesPullRequestReviewFilter>[1]) =>
+    [{}, { reviewDecision: "approved" as const }].map((entry) =>
+      matchesPullRequestReviewFilter(entry, review),
+    );
+  expect(matched(undefined)).toEqual([true, true]);
+  expect(matched("approved")).toEqual([false, true]);
+  expect(matched("changes-requested")).toEqual([false, false]);
+  expect(matched("none")).toEqual([true, false]);
 });

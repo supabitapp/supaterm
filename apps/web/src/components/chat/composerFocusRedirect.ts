@@ -1,3 +1,4 @@
+import { OPEN_MODAL_DIALOG_SELECTOR, OPEN_SHEET_SELECTOR } from "~/lib/openModal";
 import { eventDocument, isElementOfAnyWindow } from "~/lib/ownerWindow";
 import { splitTransferredFiles } from "./workspaceFileDrop";
 import { surfaceShortcutKey } from "~/lib/surfaceShortcutKey";
@@ -30,16 +31,6 @@ const TYPE_TO_FOCUS_INTERACTIVE_SELECTOR = [
 ].join(",");
 // Popups match only while open or closing: some stay mounted when closed,
 // such as the chat header actions menu.
-const OPEN_MODAL_DIALOG_SELECTOR = [
-  '[role="dialog"][aria-modal="true"]',
-  '[data-slot="alert-dialog-popup"]:is([data-open],[data-ending-style])',
-  '[data-slot="command-dialog-popup"]:is([data-open],[data-ending-style])',
-  '[data-slot="dialog-popup"]:is([data-open],[data-ending-style])',
-  '[data-slot="media-dialog-popup"]:is([data-open],[data-ending-style])',
-  '[data-slot="sidebar"][data-mobile="true"]:is([data-open],[data-ending-style])',
-].join(",");
-const OPEN_SHEET_SELECTOR = '[data-slot="sheet-popup"]:is([data-open],[data-ending-style])';
-
 export const TYPE_TO_FOCUS_FLOATING_LAYER_SELECTOR = [
   OPEN_MODAL_DIALOG_SELECTOR,
   OPEN_SHEET_SELECTOR,
@@ -50,6 +41,15 @@ export const TYPE_TO_FOCUS_FLOATING_LAYER_SELECTOR = [
   '[data-slot="autocomplete-popup"]:is([data-open],[data-ending-style])',
   '[data-context-menu="true"]',
 ].join(",");
+
+/** Whether a dialog, menu or other popup covers the Settings or Usage modal. Layers left open behind that modal are inert. */
+export function isLayerOpenAboveAppModal(): boolean {
+  return Array.from(
+    document.querySelectorAll(
+      `:is(${TYPE_TO_FOCUS_FLOATING_LAYER_SELECTOR}):not([data-app-modal])`,
+    ),
+  ).some((layer) => layer.closest("[inert], [data-base-ui-inert]") === null);
+}
 
 /** Whether a modal covers a chat's composer. The right panel's sheet can hold a side chat, so it covers only the main chat. */
 export function isComposerBehindModal(doc: Document, chat: { readonly embedded: boolean }) {

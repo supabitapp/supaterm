@@ -70,6 +70,7 @@ import {
   memo,
   useRef,
   useState,
+  type FocusEvent as ReactFocusEvent,
   type KeyboardEvent as ReactKeyboardEvent,
   type MouseEvent as ReactMouseEvent,
   type PointerEvent as ReactPointerEvent,
@@ -972,6 +973,16 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
   const handleKeyDown = (event: ReactKeyboardEvent) => {
     if (event.target !== event.currentTarget) return;
     if (
+      event.defaultPrevented ||
+      event.nativeEvent.isComposing ||
+      event.metaKey ||
+      event.ctrlKey ||
+      event.altKey ||
+      event.shiftKey
+    ) {
+      return;
+    }
+    if (
       event.key === "F2" &&
       !isRenaming &&
       readEnvironmentScope(threadRef.environmentId, AuthOrchestrationOperateScope)
@@ -1066,8 +1077,21 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
   }
   const showSnoozeButton =
     canTriageThread && !isParked && snoozeSupported && canSnooze(thread, { now: snoozeGateNow });
+  // Defer each menu root until the first interaction with its row. Keep it
+  // mounted from then on so the menu owns the original press and key events.
+  const [snoozePrepared, setSnoozePrepared] = useState(false);
   const [snoozeMenuOpenRaw, setSnoozeMenuOpen] = useState(false);
   const snoozeMenuOpen = snoozeMenuOpenRaw && showSnoozeButton;
+  const prepareSnooze =
+    showSnoozeButton && !snoozePrepared
+      ? (event: ReactPointerEvent | ReactFocusEvent) => {
+          if (!("pointerType" in event) || event.pointerType !== "touch") setSnoozePrepared(true);
+        }
+      : undefined;
+  const handleSnoozeOpenChange = (nextOpen: boolean) => {
+    if (nextOpen) setSnoozePrepared(true);
+    setSnoozeMenuOpen(nextOpen);
+  };
   // A newly blocked thread unmounts the menu without an onOpenChange callback.
   if (!showSnoozeButton && snoozeMenuOpenRaw) setSnoozeMenuOpen(false);
   const handlePrClick = (event: ReactMouseEvent<HTMLElement>, targetUrl?: string) => {
@@ -1397,8 +1421,9 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
           {pinButton}
           {showSnoozeButton ? (
             <SidebarSnoozeButton
+              prepare={snoozePrepared}
               open={snoozeMenuOpen}
-              onOpenChange={setSnoozeMenuOpen}
+              onOpenChange={handleSnoozeOpenChange}
               onSnooze={handleSnoozePreset}
               environmentId={thread.environmentId}
               onDismissWoke={isWoke ? handleDismissWoke : null}
@@ -1615,6 +1640,8 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
             aria-busy={isPendingCreation || isRegeneratingTitle || undefined}
             className={cn(rowSurfaceClassName, skipOffscreenClassName)}
             onClick={handleClick}
+            onFocusCapture={prepareSnooze}
+            onPointerOverCapture={prepareSnooze}
             onPointerEnter={intentPrefetch.onPointerEnter}
             onPointerLeave={intentPrefetch.onPointerLeave}
             onPointerDown={intentPrefetch.onPointerDown}

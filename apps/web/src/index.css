@@ -211,6 +211,11 @@ html[data-mobile-composer-route-transition="true"]::view-transition-new(supaterm
    the variables and Settings -> Appearance can override them at runtime. The
    default stacks are mirrored in `appearanceFonts.ts`. */
 @theme {
+  /* Tailwind's greys have a `none` hue, which Chromium 134 and older mixes in as blue or yellow. */
+  --color-zinc-50: oklch(98.5% 0 0);
+  --color-neutral-100: oklch(97% 0 0);
+  --color-neutral-400: oklch(70.8% 0 0);
+  --color-neutral-950: oklch(14.5% 0 0);
   --font-sans: "Allo", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
   --font-mono:
     "JetBrains Mono", "SF Mono", "SFMono-Regular", Menlo, Consolas, "Liberation Mono", monospace;
@@ -818,7 +823,8 @@ html[data-mobile-composer-route-transition="true"]::view-transition-new(supaterm
       transparent
     );
   }
-  body[data-citation-comment-highlights] ::highlight(supaterm-assistant-citation-comment) {
+  [data-citation-comment-highlights]::highlight(supaterm-assistant-citation-comment),
+  [data-citation-comment-highlights] ::highlight(supaterm-assistant-citation-comment) {
     background-color: color-mix(
       in oklab,
       var(--assistant-citation-highlight-color) var(--assistant-citation-highlight-peak),
@@ -906,7 +912,6 @@ html[data-mobile-composer-route-transition="true"]::view-transition-new(supaterm
   }
 
   [data-preview-panel-mode="inline"] [data-right-panel-surface-content] [data-surface-subheader] {
-    height: calc(var(--spacing) * 7);
     min-height: calc(var(--spacing) * 7);
     margin-bottom: calc(var(--spacing) * 3);
     border-bottom-color: transparent;
@@ -1616,7 +1621,7 @@ html[data-theme-id] [data-app-sidebar] {
   --contrast-placeholder: color-mix(
     in oklab,
     color-mix(in oklab, var(--placeholder) var(--appearance-contrast-base), var(--background)),
-    var(--appearance-contrast-target) var(--appearance-contrast-boost)
+    var(--appearance-contrast-target) var(--appearance-contrast-border-boost)
   );
   --contrast-secondary-label: color-mix(
     in oklab,

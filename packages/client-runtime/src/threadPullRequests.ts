@@ -1,10 +1,12 @@
 import type { PullRequestSummary } from "@supaterm/contracts/pullRequest";
 import type { ThreadPullRequestLink } from "@supaterm/contracts/threadPullRequest";
+import { msg, select } from "gt-i18n";
 import { graphemeCutIndex } from "@supaterm/shared/String";
 import {
   makeThreadPullRequests,
   pullRequestListLines,
   type PullRequestListLine,
+  type ThreadPullRequestBadge,
 } from "@supaterm/source-control-core/shared/threadPullRequests";
 
 import type { EnvironmentThreadShell } from "./state/models.ts";
@@ -48,6 +50,15 @@ export function canStartThreadPullRequestWatch(
     thread.doneOverride !== "done" &&
     thread.lineage.relationshipToParent !== "subagent"
   );
+}
+
+export function threadPullRequestCountLabel(
+  badge: ThreadPullRequestBadge,
+  term: "pr" | "mr" | "cr",
+) {
+  return badge.kind === "stack"
+    ? msg`${select({ term }, { mr: "Merge requests in stack", cr: "Change requests in stack", other: "Pull requests in stack" })}: ${{ count: badge.layers }}`
+    : msg`${select({ term }, { mr: "Merge requests", cr: "Change requests", other: "Pull requests" })}: ${{ count: badge.others + 1 }}`;
 }
 
 type ProjectThread = Parameters<typeof threadPullRequestsOf>[0] & { readonly projectId: string };

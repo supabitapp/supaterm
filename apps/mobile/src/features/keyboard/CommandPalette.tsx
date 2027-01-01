@@ -3,6 +3,10 @@ import type { ThreadListGroupHeaderListItem } from "../threads/threadList";
 import { useCanShareWithGuest } from "../threads/useCanShareWithGuest";
 import { useCanMoveThreads } from "../../state/threadHandoff";
 import { useCanMoveThreadWorkspace } from "../threads/useThreadWorkspace";
+import {
+  threadChipCopyTarget,
+  type ThreadReferenceCopyTarget,
+} from "@supaterm/client-runtime/thread-reference";
 import { hasMcpGateway } from "@supaterm/client-runtime/tools-settings";
 import {
   threadCanChangeProject,
@@ -102,6 +106,7 @@ const PALETTE_COMMANDS: ReadonlyArray<HardwareKeyboardCommand> = [
   "paletteDismiss",
   "paletteNext",
   "palettePrevious",
+  "paletteCopyThread",
   ...THREAD_JUMP_KEYBINDING_COMMANDS,
 ];
 /** Mounted only while open, so the app root does not subscribe to the full thread catalog. */
@@ -110,6 +115,7 @@ export function CommandPalette(props: {
   readonly pathname: string;
   readonly onClose: () => void;
   readonly onCommand: (command: HardwareKeyboardCommand) => void;
+  readonly onCopyThread: (target: ThreadReferenceCopyTarget) => void;
 }) {
   const active = useActiveNewTask();
   if (active === null) return <PaletteContent {...props} draftEnvironmentId={null} />;
@@ -247,6 +253,7 @@ function PaletteContent(
       return {
         key: scopedThreadKey(thread.environmentId, thread.id),
         kind: "thread",
+        threadRef: { environmentId: thread.environmentId, threadId: thread.id },
         title: thread.title || gt`Untitled thread`,
         // First-strong isolates keep right-to-left names from reordering across the dot.
         detail: [
@@ -733,6 +740,11 @@ function PaletteContent(
       setQuery("");
       setSelection(null);
       listRef.current?.scrollToOffset({ offset: 0, animated: false });
+    } else if (command === "paletteCopyThread") {
+      const item = results[selectedIndex];
+      if (closing.current || !item?.threadRef) return;
+      close();
+      props.onCopyThread(threadChipCopyTarget(item.threadRef, item.title, messages));
     } else if (command === "files") {
       close(() => runCommand("files"));
     } else if (command === "paletteNext" || command === "palettePrevious") {
@@ -846,6 +858,7 @@ function PaletteContent(
                   contentMatchByKey,
                   query: search.query,
                 }}
+                onTouchStart={search.holdOrder}
                 keyboardShouldPersistTaps="handled"
                 keyExtractor={(item) => item.key}
                 getItemType={(item) => (item.heading ? "heading" : "row")}

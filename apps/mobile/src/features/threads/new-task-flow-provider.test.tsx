@@ -1,4 +1,8 @@
 import { RegistryContext, useAtomValue } from "@effect/atom-react";
+import {
+  pastedSecretReference,
+  pastedSecretReferenceFiles,
+} from "@supaterm/client-runtime/secret-request";
 import type { EnvironmentProject } from "@supaterm/client-runtime/state/shell";
 import { AuthFilesystemReadScope } from "@supaterm/contracts/auth";
 import {
@@ -209,7 +213,11 @@ vi.mock("../../state/use-composer-drafts", async (importOriginal) => ({
   retargetNewTaskDraft: (
     key: string,
     project: { environmentId: EnvironmentId; projectId: ProjectId },
-  ) => updateDraft(key, { project: { ...project, createdAt: timestamp } }),
+  ) => {
+    updateDraft(key, { project: { ...project, createdAt: timestamp } });
+    return true;
+  },
+  isDraftTiedToMachine: (key: string) => pastedSecretReferenceFiles(readDraft(key).text).length > 0,
   newWorktreeBase: () => null,
   isNewTaskDraftKey: (key: string) => key.startsWith("new-task:"),
   isComposerDraftEmpty: (await importOriginal<typeof import("../../state/use-composer-drafts")>())
@@ -661,7 +669,7 @@ it.each(["new", "saved"])("blocks a %s draft after its project is removed", asyn
   const text = "Update the billing logic in this repository";
   await act(() => updateDraft(draftId, { text }));
   expect(flow.selectedProject).toEqual(firstProject);
-  await act(() => flow.setProject(repositoryProject));
+  await act(() => void flow.setProject(repositoryProject));
   expect(flow.selectedProject).toEqual(repositoryProject);
   expect(flow.buildPendingTaskMessage(metadata)?.creation?.projectId).toBe(repositoryProject.id);
 
@@ -684,7 +692,7 @@ it.each(["new", "saved"])("blocks a %s draft after its project is removed", asyn
     await flow.switchEnvironment(secondEnvironment!);
   });
   expect(flow.selectedProject).toBeNull();
-  await act(() => flow.setProject(firstProject));
+  await act(() => void flow.setProject(firstProject));
   expect(flow.draftKey).toBe(draftId);
   expect(flow.unopenableRouteDraft).toBeNull();
   expect(flow.buildPendingTaskMessage(metadata)).toMatchObject({
@@ -726,7 +734,7 @@ it("keeps the first line's indentation in a multiline first message", async () =
 });
 
 it("keeps a covered draft route on its own draft, project, and submission", async () => {
-  await act(() => flow.setProject(repositoryProject));
+  await act(() => void flow.setProject(repositoryProject));
   const coveredDraft = flow.draftKey;
   const statusRequests = () => transport.gitStatus.mock.calls.map(([query]) => query.input.cwd);
   transport.gitStatus.mockClear();
@@ -834,6 +842,29 @@ describe("new-task environment switching", () => {
       expect(flow.draftKey).toBe(selectedDraft);
       expect(readDraft(originalDraft).project?.environmentId).toBe(firstEnvironment);
       expect(flow.switchingToEnvironmentId).toBeNull();
+    },
+  );
+
+  it.each(["new draft", "edited pending task"])(
+    "keeps a secret saved during a switch with the machine of a %s",
+    async (kind) => {
+      if (kind === "edited pending task") {
+        appAtomRegistry.set(queueAtom, { queued: [pendingTask] });
+        await act(() => pushDraftRoute({ pendingTaskId: pendingTask.messageId }));
+        await act(() => void flow.setProject(firstProject));
+      }
+      const secret = pastedSecretReference("API_KEY", `/state/secrets/files/${"a".repeat(32)}`);
+      await act(async () => {
+        const pending = beginSwitch();
+        flow.setPrompt(`use ${secret}`);
+        pending.complete();
+        expect(await pending.switched).toBe(false);
+      });
+      expect(flow.machineLocked).toBe(true);
+      expect(flow.selectedEnvironmentId).toBe(firstEnvironment);
+      expect(flow.setProject(thirdProject)).toBe(false);
+      expect(await flow.switchEnvironment(thirdEnvironment!)).toBe(false);
+      expect(flow.selectedEnvironmentId).toBe(firstEnvironment);
     },
   );
 

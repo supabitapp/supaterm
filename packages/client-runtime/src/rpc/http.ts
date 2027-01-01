@@ -217,6 +217,7 @@ const REMOTE_REQUEST_HEDGE_DELAY = Duration.seconds(2);
 
 export const hedgeIdempotentRequest = <A, E, R>(
   request: Effect.Effect<A, E, R>,
+  hedge: Effect.Effect<A, E, R> = request,
 ): Effect.Effect<A, E, R> =>
   Effect.scopedWith((scope) =>
     Effect.forkIn(request, scope, { startImmediately: true }).pipe(
@@ -224,7 +225,7 @@ export const hedgeIdempotentRequest = <A, E, R>(
         Fiber.join(first).pipe(
           Effect.timeoutOrElse({
             duration: REMOTE_REQUEST_HEDGE_DELAY,
-            orElse: () => Effect.race(Fiber.join(first), request),
+            orElse: () => Effect.race(Fiber.join(first), hedge),
           }),
         ),
       ),

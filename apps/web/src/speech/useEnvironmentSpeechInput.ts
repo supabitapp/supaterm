@@ -9,6 +9,8 @@ import {
   prewarmEnvironmentSpeech,
   selectEnvironmentSpeechModel,
   speechModelDownloadErrorDetail,
+  type VoiceDraftSnapshot,
+  voiceDestinationDisconnected,
   voiceInputBlocksSubmission,
 } from "@supaterm/client-runtime/voice-input";
 import type {
@@ -106,10 +108,7 @@ export function useSpeechActivity(activity: SpeechActivity) {
   return useSyncExternalStore(activity.subscribeActivity, activity.getActivity);
 }
 
-type DraftInput = {
-  readonly text: string;
-  readonly selection: { readonly start: number; readonly end: number };
-};
+type DraftInput = Pick<VoiceDraftSnapshot, "text" | "selection">;
 
 export type VoiceInputPersistentDraft = {
   readonly readStoredText: () => string | null;
@@ -133,6 +132,7 @@ type HookInput = {
   readonly waitForDraft?: VoiceInputTarget["waitForDraft"];
   readonly waitForSubmission?: VoiceInputTarget["waitForSubmission"];
   readonly readDraft: () => DraftInput;
+  readonly appendBoundary?: VoiceDraftSnapshot["appendBoundary"];
   readonly commitDraft: (
     text: string,
     selection: { readonly start: number; readonly end: number },
@@ -170,6 +170,9 @@ export function useVoiceTranscriptionDestination() {
     environmentPresentationAtom,
     (presentation) => presentation?.entry.target.label ?? null,
   );
+  const disconnected = useAtomValue(environmentPresentationAtom, (presentation) =>
+    voiceDestinationDisconnected(presentation?.connection.phase),
+  );
   const connection = Option.getOrNull(usePreparedConnection(candidateId));
   const canDictate = useEnvironmentScope(candidateId, AuthOrchestrationOperateScope);
   const localDenied = useEnvironmentScopeDenied(localHost, AuthOrchestrationOperateScope);
@@ -206,6 +209,10 @@ export function useVoiceTranscriptionDestination() {
           ? gt`${{ provider: CLOUD_SPEECH_LABELS[provider] }} via ${{ environment: environmentLabel }}`
           : environmentLabel,
     prepared: grant ? prepared : null,
+    // Names the chosen environment while it is out of reach.
+    ...(grant && !device && disconnected && environmentLabel !== null
+      ? { disconnectedLabel: environmentLabel }
+      : {}),
   };
 }
 
@@ -377,6 +384,8 @@ export function useEnvironmentSpeechInput(input: HookInput) {
     // Once this editor shows another draft, its environment and cleanup must not see this one.
     const startContext = readContext();
     const persistent = latestRef.current.input.persistentDraft ?? null;
+    // Belongs to the editor, not its selection, so it holds after the caret moves or the draft goes off screen.
+    const appendBoundary = latestRef.current.input.appendBoundary;
     // While this editor shows the owner, the live editor is the draft; otherwise the stored one.
     const live = () => mountedRef.current && latestRef.current.input.ownerKey === owner;
     return {
@@ -388,9 +397,11 @@ export function useEnvironmentSpeechInput(input: HookInput) {
       waitForDraft: (signal) =>
         live() ? latestRef.current.input.waitForDraft?.(signal) : undefined,
       readDraft: () => {
-        if (live()) return latestRef.current.input.readDraft();
+        if (live()) return { ...latestRef.current.input.readDraft(), appendBoundary };
         const text = persistent?.readStoredText();
-        return text == null ? null : { text, selection: { start: text.length, end: text.length } };
+        return text == null
+          ? null
+          : { text, selection: { start: text.length, end: text.length }, appendBoundary };
       },
       commitDraft: (text, selection) => {
         if (!live()) {
@@ -569,6 +580,27 @@ export function useEnvironmentSpeechInput(input: HookInput) {
   });
 
   const start = useStableCallback(async () => {
+    if (session && voiceInputBlocksSubmission(session.state)) return;
+    if (destination.disconnectedLabel !== undefined) {
+      // Never another machine: that would send audio somewhere the person did not choose.
+      // Shown even while disabled: a thread on that same machine disables its composer.
+      const notice = toastManager.add({
+        id: "voice-destination-disconnected",
+        type: "error",
+        title: m(msg`${{ environment: destination.disconnectedLabel }} is not connected.`),
+        description: m(
+          msg("Reconnect it, or choose another place to transcribe in Voice settings."),
+        ),
+        actionProps: {
+          children: m(msg("Voice settings")),
+          onClick: () => {
+            toastManager.close(notice);
+            void navigate({ to: "/settings/voice", hash: "voice-transcription-destination" });
+          },
+        },
+      });
+      return;
+    }
     if (latestRef.current.input.disabled) return;
     if (setup.downloading) {
       setSetup((current) => ({ ...current, open: true }));
@@ -603,6 +635,7 @@ export function useEnvironmentSpeechInput(input: HookInput) {
     grantId === null
       ? firstRun?.kind === "local" || canOpenSettings
       : onDevice ||
+        destination.disconnectedLabel !== undefined ||
         (prepared !== null &&
           (cloudProvider !== undefined ||
             (status?.prepared === prepared && status.value?.supported !== false)));
@@ -649,6 +682,8 @@ export function useEnvironmentSpeechInput(input: HookInput) {
     status: currentStatus,
     transcriptionEnvironmentId: destination.environmentId,
     transcriptionEnvironmentLabel: destination.label,
+    /** A press only explains that the chosen machine is not connected; it never records. */
+    destinationDisconnected: destination.disconnectedLabel !== undefined,
     setup: {
       ...dialog,
       setOpen: (open: boolean) => {

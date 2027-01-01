@@ -4,7 +4,7 @@ import { GhosttyTerminalSurface } from "@supaterm/terminal-ghostty/surface";
 import { webGhosttyHost } from "../../terminal/ghostty/host";
 import { ensureLocalApi } from "../../localApi";
 import { useStableCallback } from "../../hooks/useStableCallback";
-import { observeTerminalTheme, terminalThemeFromApp } from "../../terminal/ghostty/theme";
+import { trackTerminalTheme } from "../../terminal/ghostty/theme";
 import { useGT } from "gt-react";
 
 export default function ProviderAuthTerminal({
@@ -35,9 +35,10 @@ export default function ProviderAuthTerminal({
     let disposed = false;
     let created: GhosttyTerminalSurface | null = null;
     let stopObserving: (() => void) | undefined;
+    const trackedTheme = trackTerminalTheme(element);
     void GhosttyTerminalSurface.create(element, {
       host: webGhosttyHost,
-      theme: terminalThemeFromApp(element),
+      theme: trackedTheme.theme,
       font: { size: 13 },
       onData: (data) => respond({ type: "terminal", data }),
       onBinary: (data) => respond({ type: "terminal", data, binary: true }),
@@ -58,7 +59,7 @@ export default function ProviderAuthTerminal({
           return;
         }
         created = terminal;
-        stopObserving = observeTerminalTheme(element, terminal);
+        stopObserving = trackedTheme.observe(terminal);
         written.current = 0;
         setSurface(terminal);
       })

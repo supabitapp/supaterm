@@ -65,6 +65,7 @@ const clientLaunchHarness = (input: {
   readonly linked?: boolean;
   readonly defaultRuntimeMode?: RuntimeMode;
   readonly defaultThreadEnvMode?: "local" | "worktree";
+  readonly newWorktreesStartFromOrigin?: boolean;
   readonly fallbackModel?: ModelSelection;
   readonly providers?: readonly ServerProvider[];
   readonly awaitFirstCheck?: Effect.Effect<Option.Option<ReadonlyArray<ServerProvider>>>;
@@ -127,6 +128,9 @@ const clientLaunchHarness = (input: {
       ...(input.defaultThreadEnvMode === undefined
         ? {}
         : { defaultThreadEnvMode: input.defaultThreadEnvMode }),
+      ...(input.newWorktreesStartFromOrigin === undefined
+        ? {}
+        : { newWorktreesStartFromOrigin: input.newWorktreesStartFromOrigin }),
       ...(input.overrideModel === undefined && input.overrideThreadEnvMode === undefined
         ? {}
         : {
@@ -1159,12 +1163,18 @@ it.effect("a launch that omits its workspace follows the new-threads-in-a-worktr
         runtimeModeCeiling: "auto",
         launched,
         workspaceRoot: repo,
-        ...(source === "setting" ? { defaultThreadEnvMode: "worktree" as const } : {}),
+        ...(source === "setting"
+          ? { defaultThreadEnvMode: "worktree" as const, newWorktreesStartFromOrigin: false }
+          : {}),
       });
       const git = yield* GitVcsDriver.GitVcsDriver.pipe(Effect.provideContext(built));
       for (const args of [
         ["init", "-b", branch],
         ["-c", "user.email=t@t", "-c", "user.name=t", "commit", "--allow-empty", "-m", "init"],
+        ["branch", "main"],
+        ["remote", "add", "origin", repo],
+        ["update-ref", "refs/remotes/origin/main", "main"],
+        ["symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/main"],
       ]) {
         yield* git.execute({ operation: "test.setupRepo", cwd: repo, args });
       }
@@ -1173,7 +1183,13 @@ it.effect("a launch that omits its workspace follows the new-threads-in-a-worktr
           `${repo}/supaterm.json`,
           JSON.stringify({ defaultThreadEnvMode: "worktree" }),
         );
-      for (const workspaceStrategy of [undefined, { type: "root" as const }]) {
+      for (const workspaceStrategy of [
+        undefined,
+        { type: "root" as const },
+        { type: "worktree" as const, startFromOrigin: true },
+        { type: "worktree" as const, startFromOrigin: false },
+        { type: "worktree" as const },
+      ]) {
         yield* call("supaterm_thread_launch", {
           title: "Fix",
           projectId,
@@ -1184,7 +1200,13 @@ it.effect("a launch that omits its workspace follows the new-threads-in-a-worktr
       expect(
         launched.map((launch) => launch.workspaceStrategy),
         source,
-      ).toMatchObject([{ type: "worktree", baseRef: branch }, { type: "root" }]);
+      ).toMatchObject([
+        { type: "worktree", baseRef: branch },
+        { type: "root" },
+        { type: "worktree", baseRef: "origin/main" },
+        { type: "worktree", baseRef: "main" },
+        { type: "worktree", baseRef: source === "setting" ? "main" : "origin/main" },
+      ]);
     }
   }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
 );

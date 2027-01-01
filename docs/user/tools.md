@@ -8,19 +8,15 @@ Servers you add here are shared across supported agents on that environment. If 
 an agent's own server from a sign-in or startup warning, you can turn it back on under
 **Disabled agent servers**. Supaterm leaves the agent's configuration files untouched.
 
-**Needs attention** and **Disabled agent servers** appear in **Settings → Tools**.
-If a sign-in there says the session has ended, choose **Open thread** and send a message to start a
+If a sign-in under **Needs attention** says the session has ended, choose **Open thread** and send a message to start a
 new one, then sign in again.
 
-The mobile app lists each server once for all your environments. Tap one to sign in, change it, or add
-it to more environments. A server's saved secrets stay on the environment that has them, so adding it
-to another one asks for them again.
+On mobile, tap a server to sign in, change it, or add it to more environments. Saved secrets stay on
+the environment that has them, so adding a server to another one asks for them again.
 
 You can also edit `<supaterm-home>/userdata/settings.json` (`~/.supaterm/userdata/settings.json`
-by default). Supaterm reads the file as soon as it's saved.
-
-If the file isn't valid JSON or holds a value Supaterm can't read, Supaterm runs on default settings
-until the file is fixed. The server log says what it couldn't read.
+by default). If the file isn't valid JSON, Supaterm runs on default settings until it is fixed, and the server log
+says what it couldn't read.
 
 ## MCP servers
 
@@ -46,17 +42,14 @@ macOS and Linux it also reads them from your login shell, so an `export` in your
 for the desktop app too. A server that names a variable that isn't set is left out of the session,
 and the server log says which variable.
 
-A key an agent saved shows in the file as an empty value with `"valueRedacted": true`. Leave that
-line as it is to keep the key. Keys are stored under the server's name, so after renaming a server,
-ask an agent to set its keys again. If a key does end up in the file, Supaterm moves OAuth client
-secrets, and values named like a credential (such as `Authorization` or `API_KEY`) that aren't variable
-references, to the secret store when the file loads. Don't rely on that.
+A saved key shows in the file as an empty value with `"valueRedacted": true`. Leave that line as it is to
+keep the key, and set the keys again after renaming a server. Supaterm moves OAuth client secrets and
+values named like a credential to the secret store when the file loads, but don't rely on that.
 
-Supaterm signs in to HTTP servers that use OAuth itself through its MCP gateway, and every agent
-that gets your servers reaches them through Supaterm, which keeps the sign-in out of the agent's
-config. If an agent was already signed in to a server you added here, sign in once more under
-**Settings → Tools**. To leave sign-in to an agent, keep the server in that agent's own config
-instead.
+Supaterm signs in to HTTP servers that use OAuth through its own MCP gateway, which keeps the sign-in out
+of the agent's config. If an agent was already signed in to a server you added here, sign in once
+more under **Settings → Tools**. To leave sign-in to an agent, keep the server in that agent's own
+config instead.
 
 If a server needs a client you registered yourself, edit it in Tools and choose **Manual**
 under **Client registration**. You can also supply the client ID and secret under `oauth`
@@ -79,32 +72,20 @@ in the file. Use a `${NAME}` variable for the secret.
 If an administrator turns the gateway off, only Claude and Codex use `oauth`. Other agents connect
 without it.
 
-The gateway also starts your Supaterm command servers on demand, for every agent that gets them. The
-first session starts the server and saves the tool list the agent receives. Later sessions in the same project,
-including other worktrees, see those tools immediately and start the server on first use.
-Changing the server or its environment can require a new list. Servers that return a list
-in multiple pages start with every session because the next page can depend on that process.
+The gateway starts your Supaterm command servers on demand, and each session has its own process. The first
+session in a project starts the server and saves its tool list, so later sessions see the tools
+immediately. Supaterm refreshes the list as it ages or when the server or its environment changes. If a server
+fails to start, choose **Restart agent session** in the command palette or start a new thread.
 
-After 15 minutes, or longer if the server requests it, the next session that uses the server
-refreshes the list in the background. If the tool list is empty, more than four hours old,
-or the server reported a change and never sent a new list, the next session starts the server
-to get a new list. Each session has its own process, so the server can ask for consent again
-when it starts. If a connected server exits, the next call starts a new process. If startup
-fails, open the command palette and select **Restart agent session**, or start a new thread.
-
-A server stops soon after the agent that used it disconnects, or after about ten minutes if Supaterm
-can't tell, and starts again on the next call. Changing or switching off a server stops it in open sessions too.
+A server stops soon after the agent that used it disconnects. Changing or switching off a server stops it in open sessions too.
 Codex picks up changes to servers in **Settings → Tools** on your next message in the same thread.
 If the thread has background work, Codex waits until the first new message after that work finishes.
 For other agents, select **Restart agent session** if the change hasn't taken effect.
 
-An OpenCode 2 server set by URL starts command servers itself, with every session, and Codex starts
-them itself when an administrator manages its settings.
-
-Servers an agent loads from its own config start as that agent starts them; add one to Supaterm to
-start it on demand. Claude also handles startup for Supaterm's servers if an administrator manages MCP servers,
-your settings allow or deny specific servers, your project sets `env` in Claude settings, or launch
-flags change which servers or settings Claude loads.
+Servers start with every session instead when they come from an agent's own config, when they return their tools in several
+pages, on an OpenCode 2 server set by URL, or when an administrator manages Codex or Claude
+settings. For Claude, this also applies if your settings allow or deny specific servers, your project sets `env` in
+Claude settings, or launch flags change which servers or settings Claude loads.
 
 If a server must start right away, such as to watch files or open a port, edit it in Settings → Tools
 and turn on **Start with every session**. A server only one project uses has its

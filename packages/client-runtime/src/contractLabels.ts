@@ -51,6 +51,7 @@ export function runStopReasonLabel(reason: string, resolve: M = mSource): string
   return label === undefined ? reason : resolve(label);
 }
 
+/** Notices that are neither known nor a stop reason show as written. */
 export function systemNoticeLabel(message: string, resolve: M = mSource): string {
   return message === CHECKPOINT_TOO_LARGE_NOTICE
     ? resolve(
@@ -58,7 +59,7 @@ export function systemNoticeLabel(message: string, resolve: M = mSource): string
           "Checkpoint skipped: over 256 MB of new data in a project folder. Its changes in this turn can't be shown as a diff, and a rewind may not restore it. To save checkpoints again, add large build or cache folders to .gitignore.",
         ),
       )
-    : assistantCitationsToPlainText(message);
+    : assistantCitationsToPlainText(runStopReasonLabel(message, resolve));
 }
 
 const PROJECT_CLONE_STAGE_LABELS: Record<ProjectCloneStage, string | Msg> = {

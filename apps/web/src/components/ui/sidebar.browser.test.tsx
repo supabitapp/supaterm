@@ -134,4 +134,49 @@ describe("Sidebar", () => {
     await vi.waitFor(() => expect(sidebar.inert).toBe(false));
     expect(performAlignmentHaptic).toHaveBeenCalledTimes(2);
   });
+
+  it("resets the width on a double-click, but not on one that ended a drag", async () => {
+    await page.viewport(1280, 800);
+    await using screen = await render(
+      <SidebarProvider defaultOpen data-panel-animations="false" style={{ height: 600 }}>
+        <Sidebar resizable={{ defaultWidth: 256, minWidth: 208 }} />
+        <SidebarInsetPanel>
+          <SidebarTrigger />
+        </SidebarInsetPanel>
+      </SidebarProvider>,
+      { router: false /* no routes involved */ },
+    );
+    const sidebar = screen.container.querySelector<HTMLElement>('[data-slot="sidebar"]')!;
+    const handle = screen.container.querySelector<HTMLElement>('[data-slot="resizable-handle"]')!;
+    const pointer = (type: string, clientX: number) =>
+      handle.dispatchEvent(
+        new PointerEvent(type, {
+          bubbles: true,
+          cancelable: true,
+          buttons: type === "pointerup" ? 0 : 1,
+          clientX,
+          clientY: handle.getBoundingClientRect().y + 100,
+          pointerId: 1,
+          pointerType: "mouse",
+        }),
+      );
+    const doubleClick = () => handle.dispatchEvent(new MouseEvent("dblclick", { bubbles: true }));
+    const { x } = handle.getBoundingClientRect();
+    const initialWidth = sidebar.clientWidth;
+
+    pointer("pointerdown", x);
+    await vi.waitFor(() => expect(handle.dataset.separator).toBe("active"));
+    pointer("pointermove", x + 60);
+    await vi.waitFor(() => expect(sidebar.clientWidth).toBeGreaterThan(initialWidth + 50));
+    const dragged = sidebar.clientWidth;
+    pointer("pointerup", x + 60);
+    doubleClick();
+    await vi.waitFor(() => expect(handle.dataset.separator).not.toBe("active"));
+    expect(sidebar.clientWidth).toBe(dragged);
+
+    pointer("pointerdown", x + 60);
+    pointer("pointerup", x + 60);
+    doubleClick();
+    await vi.waitFor(() => expect(sidebar.clientWidth).toBe(initialWidth));
+  });
 });

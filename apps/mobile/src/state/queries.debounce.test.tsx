@@ -311,15 +311,23 @@ it("keeps ordering unlocked through the final environment response and resets af
   };
   let latestSearch: ReturnType<typeof useThreadSearch> | null = null;
   let latestOrder: ShownOrder | null = null;
-  function Probe({ query }: { readonly query: string }) {
-    const search = useThreadSearch([envA, envB], query);
+  function Probe({
+    query,
+    newestFirst,
+  }: {
+    readonly query: string;
+    readonly newestFirst: boolean;
+  }) {
+    const search = useThreadSearch([envA, envB], query, { newestFirst });
     const [shownOrder, setShownOrder] = useState<ShownOrder | null>(null);
     // Rank envB ahead of envA to verify the final response can take slot 0 before locking.
     const ranked = [...search.matches]
       .sort((left, right) => right.environmentId.localeCompare(left.environmentId))
       .map((match) => `${match.environmentId}:${match.threadId}`);
     const order = nextShownOrder(shownOrder, search.query, ranked, 1, {
+      newestFirst,
       locked: search.isSettled,
+      canLead: () => true,
     });
     if (order !== shownOrder) setShownOrder(order);
     useLayoutEffect(() => {
@@ -328,11 +336,11 @@ it("keeps ordering unlocked through the final environment response and resets af
     });
     return null;
   }
-  const render = (query: string) =>
+  const render = (query: string, newestFirst = false) =>
     act(() =>
       root.render(
         <RegistryContext.Provider value={registry}>
-          <Probe query={query} />
+          <Probe query={query} newestFirst={newestFirst} />
         </RegistryContext.Provider>,
       ),
     );
@@ -344,9 +352,9 @@ it("keeps ordering unlocked through the final environment response and resets af
   expect(latestSearch!.isSettled).toBe(false);
   expect(latestOrder!.keys.slice(0, latestOrder!.shown)).toEqual(["env-a:a-weak"]);
 
-  // Env B answers 80ms later (inside the 250ms settle window, flipping isLoading -> false):
+  // Env B answers a second later (inside the 2s settle window, flipping isLoading -> false):
   // final render stays unlocked so Env B takes slot 0.
-  act(() => vi.advanceTimersByTime(80));
+  act(() => vi.advanceTimersByTime(1_000));
   act(() => {
     registry.set(
       atomB,
@@ -368,7 +376,7 @@ it("keeps ordering unlocked through the final environment response and resets af
   act(() => vi.advanceTimersByTime(0));
   expect(latestSearch!.isSettled).toBe(true);
 
-  // Clearing and retyping the exact same query starts unlocked again and locks after the 250ms settle window.
+  // Clearing and retyping the exact same query starts unlocked again and locks after the 2s settle window.
   act(() => {
     registry.set(atomB, AsyncResult.initial(true));
   });
@@ -376,6 +384,14 @@ it("keeps ordering unlocked through the final environment response and resets af
   render("redis");
   act(() => vi.advanceTimersByTime(180));
   expect(latestSearch!.isSettled).toBe(false);
-  act(() => vi.advanceTimersByTime(250));
+
+  // Touching the results locks them until the sort changes; switching back ranks and leads afresh.
+  act(() => latestSearch!.holdOrder!());
+  expect(latestSearch!.isSettled).toBe(true);
+  render("redis", true);
+  render("redis");
+  expect(latestSearch!.isSettled).toBe(false);
+  expect(latestOrder!.lead).toBe("env-a:a-weak");
+  act(() => vi.advanceTimersByTime(2_000));
   expect(latestSearch!.isSettled).toBe(true);
 });

@@ -11,6 +11,13 @@ import {
   type ReactNode,
 } from "react";
 import * as Haptics from "expo-haptics";
+import {
+  markdownReferenceDefinitions,
+  markdownTaskItemCount,
+  splitMarkdownAlignment,
+  withReferenceDefinitions,
+} from "../lib/markdownDocument";
+import { MarkdownImageAlignContext } from "../features/threads/ThreadMarkdownImage";
 import { Platform, Share, StyleSheet, useWindowDimensions, View } from "react-native";
 import {
   EnrichedMarkdownText,
@@ -49,6 +56,7 @@ function enrichedStyle(
   style: SelectableMarkdownTextProps["textStyle"],
   dark: boolean,
   fontScale: number,
+  textAlign?: SelectableMarkdownTextProps["textAlign"],
 ): MarkdownStyle {
   // Keep the radius modest: iOS clips square table-cell borders without stroking the corner arcs.
   const block = {
@@ -67,10 +75,12 @@ function enrichedStyle(
     marginTop: 0,
     marginBottom: 8,
   };
+  const aligned = textAlign ? { textAlign } : undefined;
   const heading = (level: number, leading: number, marginBottom: number) => {
     const fontSize = style.headingFontSizes?.[level - 1] ?? style.fontSize * (1.6 - level * 0.1);
     return {
       ...body,
+      ...aligned,
       color: level > 4 ? style.mutedColor : style.strongColor,
       fontFamily: style.headingFontFamily,
       fontWeight: "bold",
@@ -83,7 +93,7 @@ function enrichedStyle(
     };
   };
   return {
-    paragraph: body,
+    paragraph: aligned ? { ...body, ...aligned } : body,
     math: {
       fontSize: style.fontSize,
       color: style.color,
@@ -237,7 +247,59 @@ function sameStrings(left: ReadonlyArray<string>, right: ReadonlyArray<string>) 
   return left.length === right.length && left.every((value, index) => value === right[index]);
 }
 
+type AlignmentSegment = ReturnType<typeof splitMarkdownAlignment>[number];
+
+function segmentTaskOffsets(segments: ReadonlyArray<AlignmentSegment>): ReadonlyArray<number> {
+  const offsets: number[] = [];
+  let total = 0;
+  for (const segment of segments) {
+    offsets.push(total);
+    total += markdownTaskItemCount(segment.markdown);
+  }
+  return offsets;
+}
+
 export function MobileEnrichedMarkdownText(props: SelectableMarkdownTextProps) {
+  const segments = useMemo(() => splitMarkdownAlignment(props.markdown), [props.markdown]);
+  if (segments.length === 1) {
+    return <EnrichedMarkdownBlock {...props} textAlign={segments[0]!.align ?? props.textAlign} />;
+  }
+  return <SegmentedEnrichedMarkdownText {...props} segments={segments} />;
+}
+
+function SegmentedEnrichedMarkdownText(
+  props: SelectableMarkdownTextProps & { readonly segments: ReadonlyArray<AlignmentSegment> },
+) {
+  const { segments, onTaskListItemPress, marginTop, marginBottom, ...blockProps } = props;
+  const definitions = useMemo(() => markdownReferenceDefinitions(props.markdown), [props.markdown]);
+  const taskOffsets = useMemo(
+    () => (onTaskListItemPress ? segmentTaskOffsets(segments) : undefined),
+    [segments, onTaskListItemPress],
+  );
+  return (
+    <View style={{ flexShrink: 1, minWidth: 0, marginTop, marginBottom }}>
+      {segments.map((segment, index) => (
+        <EnrichedMarkdownBlock
+          key={segment.sourceOffset}
+          {...blockProps}
+          markdown={withReferenceDefinitions(segment.markdown, definitions)}
+          textAlign={segment.align ?? props.textAlign}
+          onTaskListItemPress={
+            onTaskListItemPress
+              ? (event) =>
+                  onTaskListItemPress({
+                    ...event,
+                    index: event.index + (taskOffsets?.[index] ?? 0),
+                  })
+              : undefined
+          }
+        />
+      ))}
+    </View>
+  );
+}
+
+function EnrichedMarkdownBlock(props: SelectableMarkdownTextProps) {
   const gt = useGT();
   const { renderImage, resolveImageSource, fileEmbedLabel } = props;
   const { themeAppearance, mathRenderingEnabled } = useAppearancePreferences();
@@ -386,15 +448,10 @@ export function MobileEnrichedMarkdownText(props: SelectableMarkdownTextProps) {
     [props.selectionMenuItems],
   );
   const { fontScale } = useWindowDimensions();
-  const baseMarkdownStyle = useMemo(() => {
-    const style = enrichedStyle(props.textStyle, themeAppearance === "dark", fontScale);
-    return {
-      ...style,
-      paragraph: props.textAlign
-        ? { ...style.paragraph, textAlign: props.textAlign }
-        : style.paragraph,
-    };
-  }, [props.textStyle, props.textAlign, themeAppearance, fontScale]);
+  const baseMarkdownStyle = useMemo(
+    () => enrichedStyle(props.textStyle, themeAppearance === "dark", fontScale, props.textAlign),
+    [props.textStyle, props.textAlign, themeAppearance, fontScale],
+  );
   // Link variants change as a message streams. The code renderer reads only the base style, so
   // it stays the same function and the library keeps its rendered blocks.
   const markdownStyle = useMemo(
@@ -471,7 +528,7 @@ export function MobileEnrichedMarkdownText(props: SelectableMarkdownTextProps) {
           }
         : undefined;
 
-    return (
+    const content = (
       <View
         style={{
           flexShrink: 1,
@@ -522,6 +579,11 @@ export function MobileEnrichedMarkdownText(props: SelectableMarkdownTextProps) {
           accessibilityLabels={accessibilityLabels}
         />
       </View>
+    );
+    return props.textAlign ? (
+      <MarkdownImageAlignContext value={props.textAlign}>{content}</MarkdownImageAlignContext>
+    ) : (
+      content
     );
   };
 

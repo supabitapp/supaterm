@@ -100,6 +100,9 @@ export const loopbackUrlHostForAddress = (address: NetAddress.InetAddress): stri
 const normalizeHost = (host: string): string =>
   host.startsWith("[") && host.endsWith("]") ? host.slice(1, -1) : host;
 
+const isLinkLocalAddress = (address: string): boolean =>
+  address.startsWith("169.254.") || /^fe[89ab][\da-f]:/iu.test(address);
+
 const isIpv4Family = (family: string | number): boolean => family === "IPv4" || family === 4;
 
 const isIpv6Family = (family: string | number): boolean => family === "IPv6" || family === 6;
@@ -126,7 +129,9 @@ export const resolveHeadlessConnectionString = (
     const addresses = options.privateEndpoints.flatMap(({ httpBaseUrl }) =>
       httpBaseUrl.startsWith("http://") ? [new URL(httpBaseUrl).hostname] : [],
     );
-    const routable = addresses.filter((value) => !isBenchmarkingAddressHost(value));
+    const routable = addresses.filter(
+      (value) => !isBenchmarkingAddressHost(value) && !isLinkLocalAddress(normalizeHost(value)),
+    );
     const address =
       routable.find((value) => !isSharedAddressSpaceHost(value)) ?? routable[0] ?? addresses[0];
     return resolveLocalOrigin(address ?? host, port);
@@ -135,10 +140,16 @@ export const resolveHeadlessConnectionString = (
     (entry) => entry ?? [],
   );
   const ipv4 = entries.filter((entry) => !entry.internal && isIpv4Family(entry.family));
+  const ipv6 = entries.filter((entry) => !entry.internal && isIpv6Family(entry.family));
   const external =
-    ipv4.find((entry) => !isBenchmarkingAddressHost(entry.address)) ??
+    ipv4.find(
+      (entry) => !isBenchmarkingAddressHost(entry.address) && !isLinkLocalAddress(entry.address),
+    ) ??
+    (normalizeHost(host) === "::"
+      ? ipv6.find((entry) => !isLinkLocalAddress(entry.address))
+      : undefined) ??
     ipv4[0] ??
-    entries.find((entry) => !entry.internal && isIpv6Family(entry.family));
+    ipv6[0];
   return resolveLocalOrigin(external?.address ?? host, port);
 };
 

@@ -5,6 +5,7 @@ import { MinusIcon, PlusIcon, XIcon } from "@supaterm/icons";
 import {
   createContext,
   type ReactNode,
+  type Ref,
   type RefObject,
   use,
   useEffect,
@@ -30,6 +31,7 @@ interface ContentFit {
 export function ExpandedPreviewDialog(props: {
   readonly title: string;
   readonly fit: ContentFit;
+  readonly ref?: Ref<HTMLDivElement>;
   readonly initialFocus?: RefObject<HTMLElement | null>;
   readonly onClose: () => void;
   readonly children: ReactNode;
@@ -56,12 +58,29 @@ export function ExpandedPreviewDialog(props: {
     return () => reportOpen?.(false);
   }, [reportOpen]);
   return (
-    <Dialog open onOpenChange={(open) => !open && props.onClose()}>
+    <Dialog
+      open
+      onOpenChange={(open, details) => {
+        if (open) return;
+        if (
+          details.reason === "escape-key" &&
+          (details.event.metaKey ||
+            details.event.ctrlKey ||
+            details.event.altKey ||
+            details.event.shiftKey)
+        ) {
+          details.cancel();
+          return;
+        }
+        props.onClose();
+      }}
+    >
       <DialogPopup
         variant="media"
         showCloseButton={false}
         bottomStickOnMobile={false}
         className="row-start-1"
+        {...(props.ref ? { ref: props.ref } : {})}
         initialFocus={props.initialFocus ?? closeButtonRef}
       >
         <DialogTitle className="sr-only">

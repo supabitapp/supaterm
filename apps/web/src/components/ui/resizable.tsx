@@ -224,11 +224,14 @@ function useCollapsiblePanel(options: ResizablePanelWidthOptions) {
     [],
   );
 
+  // A drag begun on the second press of a double-click still ends in a dblclick.
+  const draggedSincePress = React.useRef(false);
   const subscribe = React.use(ResizablePanelGroupContext)?.subscribe;
   // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- subscribes to the panel group's layout changes to persist the dragged width
   React.useEffect(
     () =>
       subscribe?.(() => {
+        draggedSincePress.current = true;
         const group = elementRef.current?.parentElement;
         const current = latest.current;
         if (!panel || !group || !current.open) return;
@@ -283,7 +286,12 @@ function useCollapsiblePanel(options: ResizablePanelWidthOptions) {
     } satisfies PanelProps,
     handleProps: {
       disabled: !open,
-      onDoubleClick: reset,
+      onPointerDown: () => {
+        draggedSincePress.current = false;
+      },
+      onDoubleClick: () => {
+        if (!draggedSincePress.current) reset();
+      },
     } satisfies SeparatorProps,
   };
 }

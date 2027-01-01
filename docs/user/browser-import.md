@@ -8,7 +8,7 @@ Import cookies from another browser into the desktop app's preview browser so yo
 2. Open **Settings → Browser → Browser profiles → Add profile** and choose a browser under **Import from**.
 3. Allow any operating-system keyring unlock prompt.
 
-This is a one-time copy. Later login changes stay separate, and some sites may still ask you to sign in again.
+This is a one-time copy, and some sites may still ask you to sign in again. Agents can use these sessions, so check [Agent browser access](./browser.md#agent-browser-access) first.
 
 ## Platform notes
 

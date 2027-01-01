@@ -408,6 +408,10 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
     if (suggestedPrompt === null) return;
     void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     props.onChangeDraftMessage(suggestedPrompt);
+  };
+  const pressSuggestedPrompt = () => {
+    if (suggestedPrompt === null) return;
+    applySuggestedPrompt();
     requestAnimationFrame(() => {
       inputRef.current?.focus();
       inputRef.current?.setSelection({
@@ -589,7 +593,9 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
       usageLimitsOffered && draftAttachments.length === 0 ? openUsageLimits : undefined,
     onOpenModelPicker: settingsSheetPresentation.openModels,
     ...(props.onFreshSession === undefined ? {} : { onFreshSession: props.onFreshSession }),
-    ...(props.onForkLatest === undefined ? {} : { onForkLatest: props.onForkLatest }),
+    onForkLatest:
+      props.onForkLatest &&
+      (async (consume) => props.onForkLatest?.(() => !nativePasteSubmit.isPending() && consume())),
     ...(canAddSecret ? { onAddSecret: openAddSecret } : {}),
   });
   const attachmentBlockReason = composerAttachmentUploadBlockReason(
@@ -976,7 +982,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
           disabled={isSubmissionLocked}
           icon="text.bubble"
           variant="primary"
-          onPress={applySuggestedPrompt}
+          onPress={pressSuggestedPrompt}
         />
       ) : hasContent || !voiceInput.isAvailable ? (
         <SendActionButton
@@ -1493,6 +1499,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
         <ComposerAddSecretSheet
           environmentId={props.environmentId}
           threadId={props.selectedThread.id}
+          draftKey={props.isDraft ? composerDraftKey : null}
           takenNames={addingSecret.takenNames}
           onAdded={insertSecretReference}
           onClose={() => setAddingSecret(null)}

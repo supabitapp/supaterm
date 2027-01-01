@@ -46,7 +46,7 @@ export function ComposerInlineControl(props: {
     <Pressable
       accessibilityLabel={props.accessibilityLabel ?? props.label}
       accessibilityHint={props.accessibilityHint}
-      accessibilityRole={props.static ? undefined : "button"}
+      accessibilityRole={props.static ? "text" : "button"}
       accessibilityState={
         props.static ? undefined : { disabled: props.disabled, selected: props.selected }
       }

@@ -319,8 +319,10 @@ export class VcsStatusBroadcaster extends Context.Service<
       cwd: string,
       options?: { readonly localOnly?: boolean },
     ) => Effect.Effect<VcsRefreshStatusResult, GitManagerServiceError>;
+    /** Skips a folder that has switched away from `refName`. */
     readonly refreshPullRequestStatus: (
       cwd: string,
+      refName: string | null,
     ) => Effect.Effect<VcsStatusRemoteResult | null, GitManagerServiceError>;
     readonly streamStatus: (
       input: VcsStatusSubscriptionInput,
@@ -1118,13 +1120,15 @@ export const make = Effect.gen(function* () {
   );
 
   const refreshPullRequestStatus: VcsStatusBroadcaster["Service"]["refreshPullRequestStatus"] =
-    Effect.fn("VcsStatusBroadcaster.refreshPullRequestStatus")(function* (rawCwd) {
+    Effect.fn("VcsStatusBroadcaster.refreshPullRequestStatus")(function* (rawCwd, refName) {
       const cwd = yield* withFileSystem(normalizeCwd(rawCwd));
       return yield* withRemoteWriteLock(
         cwd,
         Effect.gen(function* () {
           const cached = yield* getCachedStatus(cwd);
           if (!cached || cached.remote?.value === null) return null;
+          const branch = branches.get(cwd);
+          if (branch && branch.refName !== refName) return null;
           // Turn completion must update divergence even when background polling is paused.
           return yield* publishRemoteWithoutFetch(cwd, { refreshMissingPullRequest: true });
         }),
@@ -1437,8 +1441,13 @@ export const make = Effect.gen(function* () {
   const publishCheckedOutStatus = Effect.fn("VcsStatusBroadcaster.publishCheckedOutStatus")(
     function* (cwd: string, remoteReads: CheckedOutRemoteReads) {
       if (!detailedSubscribers.has(cwd)) return;
-      // Decided before the local read, which clears the remote of a branch that was left.
-      if ((yield* getCachedStatus(cwd))?.remote || remoteReads.finished !== remoteReads.requested) {
+      // Decided before the local read, which clears the remote of a branch that was left. A poller's
+      // first read drops its result when the branch moves under it, so it needs one more too.
+      if (
+        (yield* getCachedStatus(cwd))?.remote ||
+        (yield* SynchronizedRef.get(pollersRef)).has(cwd) ||
+        remoteReads.finished !== remoteReads.requested
+      ) {
         remoteReads.requested += 1;
         // A remote read starting now settles this request, so it must not reuse older details.
         upstreamReads.delete(cwd);

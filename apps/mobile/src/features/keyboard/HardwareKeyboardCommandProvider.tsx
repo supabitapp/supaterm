@@ -1,6 +1,9 @@
 import { StackActions, useNavigation } from "@react-navigation/native";
 import { Platform } from "react-native";
-import { resolveThreadReferenceCopyTarget } from "@supaterm/client-runtime/thread-reference";
+import {
+  resolveThreadReferenceCopyTarget,
+  type ThreadReferenceCopyTarget,
+} from "@supaterm/client-runtime/thread-reference";
 import { AuthOrchestrationOperateScope } from "@supaterm/contracts/auth";
 import {
   createContext,
@@ -17,6 +20,9 @@ import {
 
 import { copyThreadReference } from "../../lib/copyThreadReference";
 import { suppressKeyboardMotion } from "../../lib/motionInput";
+import { rootStackState } from "../../lib/root-stack-reset";
+
+import { workspaceTabRoutesOf } from "../layout/workspace-overlay-routes";
 import {
   firstWorkspaceDetailOpen,
   workspaceHasColumns,
@@ -117,6 +123,28 @@ export function HardwareKeyboardCommandProvider({
     },
     [],
   );
+  const copyReference = useCallback(
+    (target: ThreadReferenceCopyTarget) => {
+      const requestId = ++copyRequestIdRef.current;
+      void copyThreadReference(target).then((didCopy) => {
+        if (requestId !== copyRequestIdRef.current) return;
+        showCopyFeedback(
+          didCopy
+            ? {
+                phase: "success",
+                label: target.successTitle,
+                description: target.description,
+              }
+            : {
+                phase: "error",
+                label: target.failureTitle,
+                description: messages(msg("Try again.")),
+              },
+        );
+      });
+    },
+    [messages, showCopyFeedback],
+  );
   const registeredCommands = useSyncExternalStore(
     subscribeToHardwareKeyboardCommandRegistrations,
     getRegisteredHardwareKeyboardCommands,
@@ -164,6 +192,12 @@ export function HardwareKeyboardCommandProvider({
         setPalette(command);
         return;
       }
+      if (command === "focusSearch") {
+        // The list under a sheet or modal stays mounted with its search handler registered.
+        const state = rootStackState(navigation);
+        const routes = state?.routes.slice(0, state.index + 1) ?? [];
+        if (workspaceTabRoutesOf(routes).overlays.length > 0) return;
+      }
       if (dispatchHardwareKeyboardCommand(command)) return;
 
       if (command === "forkThread") {
@@ -174,23 +208,7 @@ export function HardwareKeyboardCommandProvider({
 
       if (command === "copyThreadReference") {
         if (copyTarget === null) return;
-        const requestId = ++copyRequestIdRef.current;
-        void copyThreadReference(copyTarget).then((didCopy) => {
-          if (requestId !== copyRequestIdRef.current) return;
-          showCopyFeedback(
-            didCopy
-              ? {
-                  phase: "success",
-                  label: copyTarget.successTitle,
-                  description: copyTarget.description,
-                }
-              : {
-                  phase: "error",
-                  label: copyTarget.failureTitle,
-                  description: messages(msg("Try again.")),
-                },
-          );
-        });
+        copyReference(copyTarget);
         return;
       }
 
@@ -236,12 +254,11 @@ export function HardwareKeyboardCommandProvider({
       activeThread,
       activeThreadRef,
       canFork,
+      copyReference,
       copyTarget,
       forkThread,
-      messages,
       navigation,
       pathname,
-      showCopyFeedback,
     ],
   );
 
@@ -253,9 +270,10 @@ export function HardwareKeyboardCommandProvider({
           pathname={pathname}
           onClose={closePalette}
           onCommand={onCommand}
+          onCopyThread={copyReference}
         />
       ) : null,
-    [closePalette, onCommand, palette, pathname],
+    [closePalette, copyReference, onCommand, palette, pathname],
   );
 
   return (

@@ -57,7 +57,7 @@ import { IssueTrackerSettings } from "./IssueTrackerSettings";
 import { SourceControlHostSettings } from "./SourceControlHostSettings";
 import { SourceControlAccountSettings } from "./SourceControlAccountSettings";
 import { SourceControlTokenSettings } from "./SourceControlTokenSettings";
-import { RedactedSensitiveText } from "./RedactedSensitiveText";
+import { RedactedSensitiveText, type RevealControl } from "./RedactedSensitiveText";
 import { SourceControlWritingSettingsSection } from "./SourceControlWritingSettings";
 import {
   PolicyTooltip,
@@ -136,7 +136,10 @@ function isProviderDiscoveryItem(
   return "auth" in item;
 }
 
-function RedactedAccount(props: { readonly account: string | null }) {
+function RedactedAccount(props: {
+  readonly account: string | null;
+  readonly reveal: RevealControl;
+}) {
   const gt = useGT();
   return (
     <RedactedSensitiveText
@@ -145,6 +148,7 @@ function RedactedAccount(props: { readonly account: string | null }) {
       ariaLabel={gt`Toggle source control account visibility`}
       revealTooltip={gt`Click to reveal account`}
       hideTooltip={gt`Click to hide account`}
+      control={props.reveal}
     />
   );
 }
@@ -204,10 +208,12 @@ function itemState({
   item,
   auth,
   authAccount,
+  accountReveal,
 }: {
   readonly item: VcsDiscoveryItem | SourceControlProviderDiscoveryItem;
   readonly auth: SourceControlProviderAuth | null;
   readonly authAccount: string | null;
+  readonly accountReveal: RevealControl;
 }) {
   if (item.status !== "available") {
     return (
@@ -232,7 +238,7 @@ function itemState({
             <T>
               Connected as{" "}
               <Var>
-                <RedactedAccount account={authAccount} />
+                <RedactedAccount account={authAccount} reveal={accountReveal} />
               </Var>
             </T>
           ) : (
@@ -303,10 +309,10 @@ function itemHint({
 
 function DiscoveryItemRow({
   item,
-  children,
+  renderDetails,
 }: {
   readonly item: VcsDiscoveryItem | SourceControlProviderDiscoveryItem;
-  readonly children?: ReactNode;
+  readonly renderDetails?: ((accountReveal: RevealControl) => ReactNode) | undefined;
 }) {
   const searchableSetting = useSearchableSetting();
   const gt = useGT();
@@ -314,8 +320,15 @@ function DiscoveryItemRow({
   const version = optionLabel(item.version);
   const auth = isProviderDiscoveryItem(item) ? item.auth : null;
   const authAccount = auth ? optionLabel(auth.account) : null;
+  // Kept as the account itself, so a different login starts hidden.
+  const [revealedAccount, setRevealedAccount] = useState<string | null>(null);
+  const accountReveal: RevealControl = {
+    revealed: authAccount !== null && revealedAccount === authAccount,
+    onRevealedChange: (revealed) => setRevealedAccount(revealed ? authAccount : null),
+  };
   const [isExpanded, setIsExpanded] = useState(false);
-  const hasSettings = children !== undefined;
+  const details = renderDetails?.(accountReveal);
+  const hasSettings = details !== undefined;
   const hint = itemHint({ item, auth, hasSettings, resolve: messages });
   const hasDetails = hasSettings || hint !== null;
   const searchTargetId = useSettingsSearchTargetId();
@@ -338,7 +351,7 @@ function DiscoveryItemRow({
         label={item.label}
         icon={mark ? <mark.Icon className="size-4.5 text-foreground/80" /> : null}
         dotClassName={itemStatusDot(item)}
-        summary={itemState({ item, auth, authAccount })}
+        summary={itemState({ item, auth, authAccount, accountReveal })}
         toggleLabel={hasDetails ? gt`Toggle ${{ label: item.label }} details` : null}
       >
         {version ? (
@@ -351,7 +364,7 @@ function DiscoveryItemRow({
         <CollapsibleContent>
           <SettingsStatusPanel>
             {hint !== null && hasSettings ? <div className="pb-3">{hint}</div> : hint}
-            {children}
+            {details}
           </SettingsStatusPanel>
         </CollapsibleContent>
       ) : null}
@@ -546,7 +559,10 @@ export function SourceControlSettingsPanel() {
       intervalMs: null,
     },
   );
-  const hostSettingsPanel = (item: SourceControlProviderDiscoveryItem) => {
+  const hostSettingsPanel = (
+    item: SourceControlProviderDiscoveryItem,
+    accountReveal: RevealControl,
+  ) => {
     const definition = sourceControlClients.find(item.kind);
     if (!definition?.settings || environmentId === null) return undefined;
     const { credentials } = definition;
@@ -567,6 +583,7 @@ export function SourceControlSettingsPanel() {
               definition={definition}
               credentials={credentials}
               auth={item.auth}
+              accountReveal={accountReveal}
               onSaved={handleScan}
             />
           </div>
@@ -652,9 +669,13 @@ export function SourceControlSettingsPanel() {
               headerAction={scanButton}
             >
               {versionControlSystems.map((item) => (
-                <DiscoveryItemRow key={`vcs:${item.kind}`} item={item}>
-                  {item.kind === "git" ? <GitFetchIntervalSettings /> : undefined}
-                </DiscoveryItemRow>
+                <DiscoveryItemRow
+                  key={`vcs:${item.kind}`}
+                  item={item}
+                  renderDetails={
+                    item.kind === "git" ? () => <GitFetchIntervalSettings /> : undefined
+                  }
+                />
               ))}
             </SettingsSection>
           ) : null}
@@ -675,9 +696,11 @@ export function SourceControlSettingsPanel() {
               headerAction={hasVersionControlSystems ? null : scanButton}
             >
               {result.sourceControlProviders.map((item) => (
-                <DiscoveryItemRow key={`provider:${item.kind}`} item={item}>
-                  {hostSettingsPanel(item)}
-                </DiscoveryItemRow>
+                <DiscoveryItemRow
+                  key={`provider:${item.kind}`}
+                  item={item}
+                  renderDetails={(accountReveal) => hostSettingsPanel(item, accountReveal)}
+                />
               ))}
             </SettingsSection>
           ) : null}

@@ -14,7 +14,7 @@ To set it up from Settings:
 
 - **Remote sign-in**: Paste the temporary code (or full URL) from Google's completion page into Supaterm's code field.
 - **Manual binary**: Supaterm prefers a compatible `agy` on `PATH` and falls back to the managed runtime. To pin a specific executable, install [Antigravity CLI](https://antigravity.google/docs/getting-started) and set **Command**.
-- **Updates**: Outdated standalone `PATH` installs (writable native `~/.local/bin/agy` or `%LOCALAPPDATA%\agy\bin\agy.exe`, updated via `agy update`) and managed runtimes update with your other providers from the sidebar **Update** button (see [Updating](./updating.md)) or provider settings; package-managed, wrapped, read-only, or custom-path installs must be updated manually. Supaterm requires Antigravity **1.5.1+** (1.5.22+ recommended); running managed threads finish on their original runtime.
+- **Updates**: Standalone `agy` installs and managed runtimes update with your other providers (see [Updating](./updating.md)). Update package-managed, wrapped, read-only, or custom-path installs yourself. Supaterm requires Antigravity **1.5.1+** (1.5.22+ recommended).
 
 ### Sign-in methods
 
@@ -36,7 +36,7 @@ API keys are stored outside `settings.json`, and ambient `GEMINI_API_KEY` / Goog
 - [Edit from here](./composer.md#edit-an-earlier-prompt) starts a fresh Antigravity session with the kept conversation history.
 - **Native goals**: Send `/goal <objective>` when supported by your runtime. Use **Stop** to interrupt, then tell Antigravity to stop pursuing it before starting new work (`pause`/`resume`/`clear` are not supported).
 - **Subagents**: Batched subagent activity is inspectable read-only via **Subagent work** (**Work** on mobile).
-- On macOS and Linux, threads of one Antigravity instance share a single process to save memory. This requires Antigravity **1.6.1+** without a custom **Command**. It excludes Agent Platform / Vertex AI and threads with a [command MCP server](./tools.md#mcp-servers) that starts with every session. Programs a thread leaves running in the background can keep running until the last open thread closes. To give each thread its own process again, add `SUPATERM_ANTIGRAVITY_SHARED_PROCESS=0` to the instance's **Environment variables**.
+- **Process per thread**: Each thread runs its own Antigravity process, which keeps workspaces and tools apart. To save memory on macOS or Linux, set `SUPATERM_ANTIGRAVITY_SHARED_PROCESS=1` in the instance's **Environment variables** so its threads share one. This requires Antigravity **1.6.1+** without a custom **Command**. Agent Platform / Vertex AI and threads with a [command MCP server](./tools.md#mcp-servers) that starts with every session keep their own process. In a shared process, threads can affect each other, and programs a thread leaves running can keep running until the last open thread closes.
 - Antigravity creates empty `.gemini/skills` and `.agents/skills` directories in workspaces on start (untracked by Git).
 
 ### Skills and attachments
@@ -44,8 +44,8 @@ API keys are stored outside `settings.json`, and ambient `GEMINI_API_KEY` / Goog
 - **Project skills**: Loaded in priority order from `.gemini/skills`, `.agents/skills`, then `.agent/skills`.
 - **Global skills**: Loaded from `~/.gemini/config/skills` or `~/.gemini/antigravity-cli/skills` (list `~/.agents/skills` in `~/.gemini/config/skills.json` or `.agents/skills.json` to include it).
 - **Global rules**: `~/.gemini/AGENTS.md`, `~/.gemini/GEMINI.md` and the rule files in `~/.gemini/config/rules` apply to every Antigravity thread.
-- **Global MCP servers**: Servers in `~/.gemini/config/mcp_config.json` are available in Antigravity threads. A new session gives them up to 10 seconds to finish starting before the first turn. While that file lists servers, Antigravity does not write titles or commit messages, so Supaterm uses another provider for them when one is ready.
-- **Attachments**: Images go directly to the model; PDFs and text files load as documents; videos and other files pass a saved file path. Audio goes directly when your Antigravity version accepts audio input and the file is AAC, FLAC, MP3, M4A or MP4 audio, OGG, WAV, or WebM. Each audio file can be up to 20 MiB, and images, audio, and documents in one message share a 50 MiB limit. Audio that does not meet these limits passes a saved file path.
+- **Global MCP servers**: Servers in `~/.gemini/config/mcp_config.json` are available in Antigravity threads. While that file lists servers, Supaterm uses another ready provider for titles and commit messages.
+- **Attachments**: Images go directly to the model; PDFs and text files load as documents; videos and other files pass a saved file path. Common audio formats go directly when your Antigravity version accepts them, up to 20 MiB per file. Images, audio, and documents in one message share a 50 MiB limit. Anything over these limits passes a saved file path.
 
 ## Multiple accounts and removal
 

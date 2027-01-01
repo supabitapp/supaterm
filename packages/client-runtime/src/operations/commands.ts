@@ -5,6 +5,7 @@ import {
   MessageId,
   type NodeId,
   type ProjectId,
+  type RunAttemptId,
   type RunId,
   type RuntimeRequestId,
   type ThreadId,
@@ -14,10 +15,12 @@ import {
 import type { ChatAttachment, UploadChatAttachment } from "@supaterm/contracts/chatAttachment";
 import type { ThreadEnvMode } from "@supaterm/contracts/environment";
 import type { ModelSelection } from "@supaterm/contracts/modelSelection";
+import { OrchestrationDispatchCommandError } from "@supaterm/contracts/orchestrationDispatch";
 import {
   ORCHESTRATION_V2_WS_METHODS,
   OrchestrationV2CheckpointUnavailableError,
   isOrchestrationV2RunInProgress,
+  OrchestrationV2DispatchCommandError,
   type OrchestrationV2Command,
   type OrchestrationV2CreationSource,
   type OrchestrationV2GetThreadProjectionInput,
@@ -43,6 +46,7 @@ import * as Context from "effect/Context";
 import * as Equal from "effect/Equal";
 import * as Exit from "effect/Exit";
 import * as Option from "effect/Option";
+import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 import * as SubscriptionRef from "effect/SubscriptionRef";
 
@@ -58,7 +62,7 @@ import {
 } from "../rpc/client.ts";
 import type { RpcSession } from "../rpc/session.ts";
 import { deriveThreadQueueWorkflowState } from "../state/threadWorkflows.ts";
-import { translatableMessage } from "../errors/translatable.ts";
+import { translatableMessage, withI18nMessage } from "../errors/translatable.ts";
 import { msg } from "gt-i18n";
 import { EnvironmentThreads } from "../state/environmentThreads.ts";
 import { findRevertCheckpoint } from "../state/threadCheckpoints.ts";
@@ -287,6 +291,7 @@ export interface ResumeThreadQueueInput extends ThreadCommandInput {
 }
 
 export interface PromoteQueuedRunInput extends ThreadCommandInput {
+  readonly restartForSkillAttemptId?: RunAttemptId;
   readonly queuedRunId: RunId;
   readonly targetRunId: RunId;
 }
@@ -673,10 +678,54 @@ export const unarchiveThread = Effect.fn("EnvironmentCommands.unarchiveThread")(
   return yield* simpleThreadCommand("thread.unarchive", input);
 });
 
+const isOrchestrationDispatchCommandError = Schema.is(OrchestrationDispatchCommandError);
+const isOrchestrationV2DispatchCommandError = Schema.is(OrchestrationV2DispatchCommandError);
+
+const MARK_DONE_BLOCKER_MESSAGES: ReadonlyArray<readonly [string, string]> = [
+  [
+    "is waiting on an approval or question. Answer it before marking it as Done.",
+    msg("This thread is waiting on an approval or question. Answer it before marking it as Done."),
+  ],
+  [
+    "is still running. Stop it before marking it as Done.",
+    msg("This thread is still running. Stop it before marking it as Done."),
+  ],
+  [
+    "has a queued message. Send it or remove it from the queue before marking it as Done.",
+    msg(
+      "This thread has a queued message. Send it or remove it from the queue before marking it as Done.",
+    ),
+  ],
+  [
+    "is still running background agents or commands, and marking it as Done would end them.",
+    msg(
+      "This thread is still running background agents or commands, and marking it as Done would end them. Wait for them to finish, open the thread to stop them, or snooze it instead.",
+    ),
+  ],
+];
+
+/** Localizes refused `thread.mark-done` errors, including older servers that prefix the thread id. */
+function localizeMarkDoneError<E>(error: E): E {
+  if (
+    !isOrchestrationV2DispatchCommandError(error) &&
+    !isOrchestrationDispatchCommandError(error)
+  ) {
+    return error;
+  }
+  for (const [needle, localized] of MARK_DONE_BLOCKER_MESSAGES) {
+    if (error.message.includes(needle)) {
+      return withI18nMessage(error, localized);
+    }
+  }
+  return error;
+}
+
 export const markThreadDone = Effect.fn("EnvironmentCommands.markThreadDone")(function* (
   input: MarkThreadDoneInput,
 ) {
-  return yield* simpleThreadCommand("thread.mark-done", input);
+  return yield* simpleThreadCommand("thread.mark-done", input).pipe(
+    Effect.mapError(localizeMarkDoneError),
+  );
 });
 
 export const pinThread = Effect.fn("EnvironmentCommands.pinThread")(function* (
@@ -1295,6 +1344,9 @@ export const promoteQueuedRun = Effect.fn("EnvironmentCommands.promoteQueuedRun"
       threadId: input.threadId,
       queuedRunId: input.queuedRunId,
       targetRunId: input.targetRunId,
+      ...(input.restartForSkillAttemptId === undefined
+        ? {}
+        : { restartForSkillAttemptId: input.restartForSkillAttemptId }),
     }),
   );
 });

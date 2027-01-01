@@ -32,6 +32,12 @@ public final class SupatermKeyboardCommandsView: ExpoView {
        input.markedTextRange != nil {
       return false
     }
+    // Refusing leaves Cmd+C to the text field's own copy.
+    if action == #selector(paletteCopyThread),
+       let input = window?.supatermFirstResponder as? UITextInput,
+       input.markedTextRange != nil || input.selectedTextRange?.isEmpty == false {
+      return false
+    }
     return super.canPerformAction(action, withSender: sender)
   }
 
@@ -50,6 +56,7 @@ public final class SupatermKeyboardCommandsView: ExpoView {
       enabledCommand("paletteNext", input: UIKeyCommand.inputDownArrow, modifiers: [], action: #selector(paletteNext), title: "Next Result"),
       enabledCommand("palettePrevious", input: UIKeyCommand.inputUpArrow, modifiers: [], action: #selector(palettePrevious), title: "Previous Result"),
       enabledCommand("paletteDismiss", input: UIKeyCommand.inputEscape, modifiers: [], action: #selector(paletteDismiss), title: "Close Command Palette"),
+      enabledCommand("paletteCopyThread", input: "c", modifiers: .command, action: #selector(paletteCopyThread), title: "Copy Thread"),
       enabledCommand("back", input: "[", modifiers: .command, action: #selector(goBack), title: "Back"),
       enabledCommand("files", input: "f", modifiers: [.command, .shift], action: #selector(openFiles), title: "Open Files"),
       enabledCommand("terminal", input: "t", modifiers: [.command, .shift], action: #selector(openTerminal), title: "Open Terminal"),
@@ -162,6 +169,7 @@ public final class SupatermKeyboardCommandsView: ExpoView {
   @objc private func paletteNext() { emit("paletteNext") }
   @objc private func palettePrevious() { emit("palettePrevious") }
   @objc private func paletteDismiss() { emit("paletteDismiss") }
+  @objc private func paletteCopyThread() { emit("paletteCopyThread") }
   @objc private func jumpToThread(_ sender: UIKeyCommand) {
     guard let input = sender.input else { return }
     emit("thread.jump.\(input)")

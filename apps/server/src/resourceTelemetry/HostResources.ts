@@ -6,6 +6,7 @@ import {
   type HostDiskSnapshot,
   type HostPressure,
   type HostPressureAgent,
+  type HostPressureKind,
   type HostPressureLevel,
   type HostPressureSevereSince,
   type HostResourcesSnapshot,
@@ -34,6 +35,7 @@ import * as ChildProcess from "effect/process/ChildProcess";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 
 import * as Config from "../config.ts";
+import { fileSystemBlockSize } from "../fileSystemBlockSize.ts";
 import { macAgentUsage } from "./Model.ts";
 import * as NativeTelemetryClient from "./NativeTelemetryClient.ts";
 import { readWindowsFixedDrivesNative, type WindowsFixedDrive } from "./windowsFixedDrives.ts";
@@ -43,7 +45,9 @@ export class HostResources extends Context.Service<
   {
     readonly read: Effect.Effect<HostResourcesSnapshot>;
     readonly pressure: Stream.Stream<HostPressure>;
-    readonly readPressure: Effect.Effect<HostPressure>;
+    readonly readPressure: Effect.Effect<
+      HostPressure & { readonly unmeasured: ReadonlyArray<HostPressureKind> }
+    >;
   }
 >()("supaterm/resourceTelemetry/HostResources") {}
 
@@ -60,6 +64,7 @@ interface HostCpuSample {
 interface HostStatfsSample {
   readonly blocks: number;
   readonly bsize: number;
+  readonly frsize?: number;
   readonly bavail: number;
 }
 
@@ -233,6 +238,9 @@ function grade(
 const cpuPsiLevel = (previous: HostPressureLevel, cpuSome: number) =>
   grade(previous, cpuSome, 25, 60);
 
+const cpuLoadLevel = (previous: HostPressureLevel, loadPerCpu: number) =>
+  grade(previous, loadPerCpu, 1.5, 3);
+
 function whileCpusBusy(
   previous: HostPressureLevel,
   level: HostPressureLevel,
@@ -284,11 +292,7 @@ export function nextPressureLevels(
         ? cpuPsiLevel(previous.cpu, sample.cpuSome)
         : whileCpusBusy(previous.cpu, cpuPsiLevel(previous.cpu, sample.cpuSome), sample.cpuIdle)
       : sample.loadPerCpu !== null && sample.cpuIdle !== null
-        ? whileCpusBusy(
-            previous.cpu,
-            grade(previous.cpu, sample.loadPerCpu, 1.5, 3),
-            sample.cpuIdle,
-          )
+        ? whileCpusBusy(previous.cpu, cpuLoadLevel(previous.cpu, sample.loadPerCpu), sample.cpuIdle)
         : previous.cpu;
   const io = sample.ioFull === null ? previous.io : grade(previous.io, sample.ioFull, 10, 30);
   const disk =
@@ -707,6 +711,7 @@ const make = Effect.fn("makeHostResources")(function* () {
   );
   const lastSampledAt = yield* Ref.make<number | null>(null);
   const unreadSamples = yield* Ref.make({ memory: 0, cpu: 0, io: 0, disk: 0 });
+  const unmeasured = yield* Ref.make<ReadonlyArray<HostPressureKind>>([]);
   const lastHostCpu = yield* Ref.make<CpuReading | null>(null);
   const lastSnapshotCpu = yield* Ref.make<CpuReading | null>(null);
   const lastAgentCpu = yield* Ref.make<{
@@ -777,11 +782,7 @@ const make = Effect.fn("makeHostResources")(function* () {
 
   // libuv cannot cancel started `statfs`/`realpath` calls; keep separate bounded budgets for primary
   // Supaterm storage (2) and optional discovery (1) so total probes stay below libuv's 4-worker default.
-  type StatfsResult = {
-    readonly blocks: number;
-    readonly bsize: number;
-    readonly bavail: number;
-  } | null;
+  type StatfsResult = HostStatfsSample | null;
   const pendingStatfs = new Map<
     string,
     { readonly promise: Promise<StatfsResult>; timedOut: boolean }
@@ -841,8 +842,9 @@ const make = Effect.fn("makeHostResources")(function* () {
     }).pipe(
       Effect.map((stats) => {
         if (stats === null) return null;
-        const total = Math.round(stats.blocks * stats.bsize);
-        const free = Math.min(total, Math.max(0, Math.round(stats.bavail * stats.bsize)));
+        const blockSize = fileSystemBlockSize(stats);
+        const total = Math.round(stats.blocks * blockSize);
+        const free = Math.min(total, Math.max(0, Math.round(stats.bavail * blockSize)));
         if (!Number.isSafeInteger(total) || !Number.isSafeInteger(free) || total < 0 || free < 0) {
           return null;
         }
@@ -1187,6 +1189,14 @@ const make = Effect.fn("makeHostResources")(function* () {
       disk: unread.disk >= MAX_UNREAD_PRESSURE_SAMPLES ? "none" : graded.disk,
     } satisfies PressureLevels;
     yield* Ref.set(levels, next);
+    // A low load is calm however busy the CPUs are, so it needs no second CPU reading.
+    const calmLoad = loadPerCpu !== null && cpuLoadLevel(previous.cpu, loadPerCpu) === "none";
+    yield* Ref.set(
+      unmeasured,
+      HOST_PRESSURE_KINDS.filter(
+        (kind) => next[kind] === "none" && unread[kind] > 0 && !(kind === "cpu" && calmLoad),
+      ),
+    );
     const now = yield* Clock.currentTimeMillis;
     const sampledBefore = yield* Ref.getAndSet(lastSampledAt, now);
     const unwatched = sampledBefore === null || now - sampledBefore > EPISODE_GAP_MS;
@@ -1399,6 +1409,9 @@ const make = Effect.fn("makeHostResources")(function* () {
   );
   const readPressure = Stream.runHead(pressure).pipe(
     Effect.map((latest) => (latest._tag === "Some" ? latest.value : CALM_HOST_PRESSURE)),
+    Effect.flatMap((latest) =>
+      Effect.map(Ref.get(unmeasured), (kinds) => ({ ...latest, unmeasured: kinds })),
+    ),
   );
   return HostResources.of({ read: Cache.get(cache, "host"), pressure, readPressure });
 });

@@ -13,6 +13,8 @@ import { AnchorIcon as AnchorSource } from "@phosphor-icons/react/dist/csr/Ancho
 export const AnchorIcon = /* @__PURE__ */ withIconDefaults(AnchorSource);
 import { PlugsConnectedIcon as ApiSource } from "@phosphor-icons/react/dist/csr/PlugsConnected";
 export const ApiIcon = /* @__PURE__ */ withIconDefaults(ApiSource);
+import { AppWindowIcon as AppWindowSource } from "@phosphor-icons/react/dist/csr/AppWindow";
+export const AppWindowIcon = /* @__PURE__ */ withIconDefaults(AppWindowSource);
 import { ArchiveIcon as ArchiveSource } from "@phosphor-icons/react/dist/csr/Archive";
 export const ArchiveIcon = /* @__PURE__ */ withIconDefaults(ArchiveSource);
 import { TrayArrowUpIcon as ArchiveXSource } from "@phosphor-icons/react/dist/csr/TrayArrowUp";
