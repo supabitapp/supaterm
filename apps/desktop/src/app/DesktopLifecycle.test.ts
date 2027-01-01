@@ -174,6 +174,7 @@ const runDesktopMain = Effect.fn("runDesktopMain")(function* (
       ),
     ),
     Layer.provideMerge(layerElectronTheme),
+    Layer.provideMerge(layerElectronPowerMonitor()),
     Layer.provideMerge(layerElectronWindow(record("destroy"))),
     Layer.provideMerge(layerDesktopWindow()),
     Layer.provideMerge(
@@ -490,7 +491,7 @@ describe("DesktopLifecycle", () => {
         platform: "darwin",
         isDevelopment: false,
       } as DesktopEnvironment.DesktopEnvironment["Service"]);
-      const layer = DesktopLifecycle.layer.pipe(
+      const layer = DesktopLifecycle.layer(() => {}).pipe(
         Layer.provideMerge(layerElectronApp(appListeners)),
         Layer.provideMerge(layerElectronTheme),
         Layer.provideMerge(layerElectronPowerMonitor(powerListeners)),

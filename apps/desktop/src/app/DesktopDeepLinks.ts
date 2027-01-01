@@ -1,4 +1,4 @@
-import { DesktopPreReadyElectronOptions } from "./DesktopPreReadyPlatform.ts";
+import * as DesktopPreReadyPlatform from "./DesktopPreReadyPlatform.ts";
 import * as NodeURL from "node:url";
 import { promptLinkAppPath } from "@supaterm/shared/promptLinks";
 import { readPairingAppLink } from "@supaterm/shared/remote";
@@ -92,11 +92,13 @@ export const make = Effect.gen(function* () {
   const { baseName, stageLabel } = environment.branding;
   const isPrimaryInstance = yield* electronApp.requestSingleInstanceLock({ stageLabel, execPath });
   if (isPrimaryInstance) {
+    // Linux registers the scheme for the current desktop name, so its entry must exist first.
+    yield* DesktopPreReadyPlatform.configureAfterSingleInstanceLock();
     yield* electronApp.setAsDefaultProtocolClient(
       ElectronProtocol.getDesktopScheme(environment.isDevelopment),
     );
   } else {
-    yield* (yield* DesktopPreReadyElectronOptions).completeForwardedLaunch;
+    yield* (yield* DesktopPreReadyPlatform.DesktopPreReadyElectronOptions).completeForwardedLaunch;
     yield* electronApp.quit;
     return yield* Effect.interrupt;
   }

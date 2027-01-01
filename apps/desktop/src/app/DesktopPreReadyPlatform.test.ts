@@ -231,16 +231,11 @@ describe("DesktopPreReadyPlatform", () => {
       return Effect.scoped(
         Effect.gen(function* () {
           yield* Layer.build(
-            DesktopPreReadyPlatform.layer.pipe(
-              Layer.provide(Layer.succeed(HostProcess.Platform, "linux")),
-              Layer.provide(
-                DesktopConfig.layerTest({
-                  XDG_DATA_HOME: "/xdg",
-                  APPIMAGE: "/Applications/supaterm-x86_64.AppImage",
-                  APPIMAGE_SILENT_INSTALL: relaunchedByUpdater,
-                }),
-              ),
-            ),
+            layerPrimaryLinuxStartup({
+              XDG_DATA_HOME: "/xdg",
+              APPIMAGE: "/Applications/supaterm-x86_64.AppImage",
+              APPIMAGE_SILENT_INSTALL: relaunchedByUpdater,
+            }),
           );
           assert.deepEqual(
             symlinkSyncMock.mock.calls,

@@ -100,7 +100,7 @@ interface StubbedDesktop {
   readonly registerLinuxUrlHandler: Effect.Effect<void>;
   readonly backends?: ReadonlyArray<{ readonly stop: () => Effect.Effect<void> }>;
   readonly tokenRequested?: Deferred.Deferred<void>;
-  readonly activationStarted?: Deferred.Deferred<void>;
+  readonly startActivation?: Effect.Effect<unknown>;
   readonly signalsTakenOver?: Deferred.Deferred<void>;
   readonly answerDialog?: (options: Electron.MessageBoxOptions) => number;
 }
@@ -218,9 +218,7 @@ const runStubbedDesktop = (stub: StubbedDesktop) =>
           reconcile: Effect.void,
         } as DesktopWslBackend.DesktopWslBackend["Service"]),
         Effect.provideService(DesktopAppActivation.DesktopAppActivation, {
-          start: stub.activationStarted
-            ? Deferred.succeed(stub.activationStarted, undefined)
-            : Effect.void,
+          start: stub.startActivation ?? Effect.void,
         } as unknown as DesktopAppActivation.DesktopAppActivation["Service"]),
       );
     return yield* runApp.pipe(
@@ -298,6 +296,7 @@ it.effect.each([false])(
       const releaseStops = yield* Deferred.make<void>();
       const tokenRequested = yield* Deferred.make<void>();
       const signalsTakenOver = yield* Deferred.make<void>();
+      const releaseActivation = yield* Deferred.make<void>();
       const events: string[] = [];
       const app = yield* runStubbedDesktop({
         localEnvironmentEnabled: true,
@@ -328,11 +327,14 @@ it.effect.each([false])(
           },
         ],
         tokenRequested,
+        signalsTakenOver,
+        startActivation: Deferred.await(releaseActivation),
       });
       yield* Deferred.await(registrationStarted);
       yield* Deferred.await(windowStarted);
       // Signal takeover waits until startup finishes so a blocked boot can still be interrupted.
       assert.isFalse(yield* Deferred.isDone(signalsTakenOver));
+      yield* Deferred.succeed(releaseActivation, undefined);
       yield* Deferred.await(tokenRequested);
       yield* Deferred.await(signalsTakenOver);
       // The backend spawns before menus, and its token is minted without waiting for the renderer.
@@ -387,7 +389,7 @@ it.effect(
 
       const app = yield* runStubbedDesktop({
         localEnvironmentEnabled: false,
-        activationStarted,
+        startActivation: Deferred.succeed(activationStarted, undefined),
         environment: {
           path,
           baseDir,

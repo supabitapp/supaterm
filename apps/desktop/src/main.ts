@@ -313,10 +313,7 @@ const layerDesktopApplicationRuntime = layerDesktopApplication.pipe(
 
 const layerDesktopRuntime = desktopDeepLinksLayer.pipe(
   Layer.flatMap((deepLinksContext) =>
-    layerDesktopApplicationRuntime.pipe(
-      Layer.provideMerge(Layer.succeedContext(deepLinksContext)),
-      Layer.provide(DesktopPreReadyPlatform.layerWaylandOutputWatch),
-    ),
+    layerDesktopApplicationRuntime.pipe(Layer.provideMerge(Layer.succeedContext(deepLinksContext))),
   ),
   Layer.provideMerge(DesktopPreReadyPlatform.layer),
 );

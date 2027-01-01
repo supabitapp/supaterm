@@ -50,6 +50,7 @@ import { linuxTrayHostAvailable } from "./LinuxTrayHost.ts";
 import { copyContextMenuImage } from "./ContextMenuImage.ts";
 import { installMainWindowRemoteRequestHeaderPolicy } from "./RemoteRequestHeaders.ts";
 import { resolveSpellCheckerLanguages } from "./SpellCheckerLanguages.ts";
+import { makeStrayMacMouseMoveCheck } from "./StrayMacMouseMove.ts";
 import { msg } from "gt-i18n";
 import { m } from "../i18n/messages.ts";
 import { holdBackgroundThrottlingOff } from "./backgroundThrottling.ts";

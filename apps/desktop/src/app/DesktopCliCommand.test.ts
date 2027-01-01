@@ -276,7 +276,9 @@ it.layer(NodeServices.layer)("DesktopCliCommand", (it) => {
         yield* fs.writeFileString(theirs, "existing supaterm\n", { mode: 0o755 });
         shellEnv.PATH = directory;
         const { registry, spawner } = fakePowerShell(directory);
-        const command = yield* commandIn({ home, platform }, spawner);
+        const command = yield* commandIn({ home, platform }, spawner, undefined, async () => [
+          { value: registry.path, expand: false },
+        ]);
 
         yield* command.installAutomatically;
         expect((yield* command.state).installedPath).toBeNull();
