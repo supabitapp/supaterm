@@ -501,6 +501,10 @@ const config: ExpoConfig = {
         mode: "production",
         icon: "./assets/android-notification-icon.png",
         color: variant.assets.notificationColor,
+        sounds: [
+          fromRepoRoot("assets/sounds/glass_completion.wav"),
+          fromRepoRoot("assets/sounds/glass_input.wav"),
+        ],
         enableRemoteNotifications: iosPush,
         enableBackgroundRemoteNotifications: iosPush,
       },

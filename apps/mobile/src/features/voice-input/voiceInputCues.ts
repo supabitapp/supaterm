@@ -10,10 +10,10 @@ import {
 } from "../../lib/audioSession";
 
 const CUE_SOURCES: Record<VoiceInputCue, number> = {
-  start: require("../../../assets/sounds/voice-input-start.wav"),
-  stop: require("../../../assets/sounds/voice-input-stop.wav"),
-  discard: require("../../../assets/sounds/voice-input-discard.wav"),
-  error: require("../../../assets/sounds/voice-input-error.wav"),
+  start: require("../../../../../assets/sounds/voice_input_start.wav"),
+  stop: require("../../../../../assets/sounds/voice_input_stop.wav"),
+  discard: require("../../../../../assets/sounds/voice_input_discard.wav"),
+  error: require("../../../../../assets/sounds/voice_input_error.wav"),
 };
 
 // A cue loads and plays in under half a second; this bounds a player that never reports its end.

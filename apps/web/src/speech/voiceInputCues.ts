@@ -1,14 +1,20 @@
-import { play, type BuiltinCue, type PlayOptions } from "@anaarsonist/ruido";
 import type { VoiceInputCue } from "@supaterm/client-runtime/voice-input";
 
-export const VOICE_INPUT_CUE_SOUNDS = {
-  start: ["open", { volume: 0.7, stretch: 0.65 }],
-  stop: ["close", { volume: 0.7, stretch: 0.75 }],
-  discard: ["close", { emphasis: "subtle", pitch: -5, volume: 0.7, stretch: 0.6 }],
-  error: ["error", { volume: 0.5, stretch: 0.6 }],
-} as const satisfies Record<VoiceInputCue, readonly [BuiltinCue, PlayOptions]>;
+import { playInterruptibleCues, prepareSoundCues } from "../soundCues";
 
-export function playVoiceInputCue(cue: VoiceInputCue) {
-  const [sound, options] = VOICE_INPUT_CUE_SOUNDS[cue];
-  play(sound, options);
+let stopCue: (() => void) | undefined;
+
+export function prepareVoiceInputCues() {
+  playVoiceInputCue(null);
+  void prepareSoundCues([
+    "voice_input_start",
+    "voice_input_stop",
+    "voice_input_discard",
+    "voice_input_error",
+  ]);
+}
+
+export function playVoiceInputCue(cue: VoiceInputCue | null) {
+  stopCue?.();
+  stopCue = cue ? playInterruptibleCues([`voice_input_${cue}`]) : undefined;
 }

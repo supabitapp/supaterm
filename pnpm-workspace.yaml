@@ -367,6 +367,3 @@ publicHoistPattern:
 # Expose undeclared @types dependencies beside packages outside the worktree.
 configDependencies:
   "@pnpm/plugin-types-fixer": 0.1.0
-
-minimumReleaseAgeExclude:
-  - "@anaarsonist/ruido@0.2.8"

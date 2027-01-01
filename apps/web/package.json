@@ -10,12 +10,10 @@
     "build:share": "node scripts/build-share-site.ts",
     "build": "MIMALLOC_ALLOW_THP=0 vp build",
     "preview": "vp preview",
-    "render:voice-cues": "node scripts/render-voice-input-cues.ts",
     "test": "vp test run --passWithNoTests --project unit --project browser",
     "i18n:generate": "gt generate"
   },
   "dependencies": {
-    "@anaarsonist/ruido": "0.2.8",
     "@base-ui/react": "1.10.0",
     "@betteroffice/docx": "0.8.0",
     "@betteroffice/fonts": "0.6.1",

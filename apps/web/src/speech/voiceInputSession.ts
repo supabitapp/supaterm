@@ -250,7 +250,7 @@ export class VoiceInputSession {
       configureRecording: async () => undefined,
       releaseRecording: async () => {
         platform.cancelRecording();
-        if (stopCuePending) playVoiceInputCue("stop");
+        if (stopCuePending && !this.disposed) playVoiceInputCue("stop");
         stopCuePending = false;
       },
       deleteRecording: platform.deleteRecording,
@@ -289,8 +289,10 @@ export class VoiceInputSession {
         if (this.disposed) return;
         const cue = voiceInputCue(this.snapshot.state.phase, state.phase);
         // The microphone still listens for a moment after Stop and would record the cue.
-        if (cue) stopCuePending = cue === "stop";
-        if (cue && !stopCuePending) playVoiceInputCue(cue);
+        if (cue) {
+          stopCuePending = cue === "stop";
+          playVoiceInputCue(stopCuePending ? null : cue);
+        }
         const recordingStartedAt =
           state.phase !== "recording" ? null : (this.snapshot.recordingStartedAt ?? Date.now());
         this.publish({
@@ -433,6 +435,7 @@ export class VoiceInputSession {
 
   dispose(): void {
     this.disposed = true;
+    if (this.state.phase === "recording") playVoiceInputCue(null);
     this.pendingSubmission = null;
     this.controller.dispose();
     this.listeners.clear();
