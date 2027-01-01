@@ -1,16 +1,16 @@
 # Upstream port policy
 
-Standing decisions for porting upstream t3code. Each entry is a rule, not a commit. Per-commit decisions belong in the port's ledger, attached to its PR. A Skip in a ledger cites a decided Never entry here or states its own evidence.
+Standing decisions for porting upstream t3code. Each entry is a rule, not a commit. Per-commit decisions belong in the port's ledger, attached to its PR.
 
 Sections:
 
-- **Never**: Supaterm does not want it. Skip commits in scope without asking.
+- **Never**: Supaterm does not want it. With `decided:`, skip commits in scope without asking. Without it, list them under **Left out** in the proposal.
 - **Deferred**: wanted later. When an entry blocks an otherwise eligible commit, raise it as one of the port's decisions.
 - **Fork designs**: Supaterm keeps its own design. Adapt upstream changes onto it, never replace it.
 
 `paths` are upstream path globs. `scripts/upstream.py range` names the entry whose globs cover every file a commit touches. Mixed commits are classified on their remaining files.
 
-Add or change an entry only from an answer the maintainer gave, and record the deciding PR or sweep in `decided:`. Keep the answer's scope: "not this time" is Deferred, not Never. A Never entry without `decided:` does not justify a Skip: list the change under **Left out**, then record the maintainer's answer here. Delete an entry once nothing upstream touches it.
+Add or change an entry only from an answer the maintainer gave, and record the deciding PR or sweep in `decided:`. Keep the answer's scope: "not this time" is Deferred, not Never. Approving a whole proposal leaves its **Left out** lines out of that sweep only. A Never entry needs an answer about that feature. Delete an entry once nothing upstream touches it.
 
 ## Never
 
@@ -74,12 +74,6 @@ Add or change an entry only from an answer the maintainer gave, and record the d
 - decided: #846
 - revisit: The maintainer asks for it.
 
-### feature-flags
-
-- reason: Supaterm has no hosted feature flags. Drop upstream's flag checks and keep the feature on, as with secret providers on mobile.
-- decided: sweep through 23835b7b6b
-- revisit: Supaterm gains feature flags.
-
 ### quit-hold
 
 - reason: Cmd+Q and Ctrl+Q quit on one press. Supaterm removed upstream's hold and double-press confirmation.
@@ -133,6 +127,12 @@ Add or change an entry only from an answer the maintainer gave, and record the d
 - revisit: The maintainer asks for them.
 
 ## Fork designs
+
+### feature-flags
+
+- reason: Supaterm has no hosted feature flags. Drop upstream's flag checks and keep the feature on, as with secret providers on mobile.
+- decided: sweep through 23835b7b6b
+- revisit: Supaterm gains feature flags.
 
 ### settings-discovery
 
@@ -224,7 +224,7 @@ Add or change an entry only from an answer the maintainer gave, and record the d
 
 ### mcp-management
 
-- reason: Supaterm has separate Cursor and Grok drivers. Discovery of the Cursor configuration belongs to Cursor. Keep managed tool locks, atomic sign-in dismissal and Threads approval controls. The gateway is always on unless a managed policy turns it off, and the Tools page always shows. Mobile uses upstream's matrix across environments. Neither client has a "Found in your agents" list, so skip changes that only serve importing or agent copies.
+- reason: Supaterm has separate Cursor and Grok drivers. Discovery of the Cursor configuration belongs to Cursor. Keep managed tool locks, atomic sign-in dismissal and Threads approval controls. The gateway is always on unless a managed policy turns it off, and the Tools page always shows. Mobile uses upstream's matrix across environments. Neither client has a "Found in your agents" list, so changes that only serve importing or agent copies stay out.
 - revisit: Provider configuration sources or settings permissions change.
 
 ### sqlite-history
@@ -278,7 +278,7 @@ Add or change an entry only from an answer the maintainer gave, and record the d
 
 ### markdown-pipeline
 
-- reason: Supaterm renders Markdown with remark and rehype. Upstream's Words renderer (`wordsHast`, `ChunkedMarkdown`) fixes have no target unless the bug reproduces on the fork pipeline. Find text for rendered Markdown lives in `FileMarkdownPreview.logic.ts`. #819 put Words off to its own PR.
+- reason: Supaterm renders Markdown with remark and rehype. Upstream's Words renderer (`wordsHast`, `ChunkedMarkdown`) fixes have no target unless the bug reproduces on the fork pipeline. Find text for rendered Markdown lives in `FileMarkdownPreview.logic.ts`. Words was left out of #819.
 - revisit: The maintainer asks for Words.
 
 ### voice-composer
