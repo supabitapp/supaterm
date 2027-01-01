@@ -29,34 +29,30 @@ export function createEnvironmentTranscriber(input: {
     async prepare({ signal }) {
       check(signal);
       let locale = "auto";
-      let unreachable = false;
-      const ask = (signal: AbortSignal) => {
-        unreachable = false;
-        const answer = input.prepare(signal).then((resolved) => {
+      const ask = (signal: AbortSignal) =>
+        input.prepare(signal).then((resolved) => {
           check(signal);
           locale = resolved;
         });
-        void answer.catch((error) => {
-          unreachable = shouldRetryVoiceTranscription(error);
-        });
-        return answer;
-      };
-      let ready = ask(signal);
+      let ready: Promise<void> | null = ask(signal);
+      void ready.catch(() => {});
       return {
         get locale() {
           return locale;
         },
         async start(_uri, { signal }) {
-          // A rejection discards the recording, and a lost connection is no reason to.
-          await ready.catch((error) => {
+          try {
+            await ready;
+          } catch (error) {
+            // A rejection discards the recording, and a lost connection is no reason to.
             if (!shouldRetryVoiceTranscription(error)) throw error;
-          });
+            ready = null;
+          }
           check(signal);
           return null;
         },
         async transcribe(uri, { signal }) {
-          if (unreachable) ready = ask(signal);
-          await ready;
+          await (ready ?? ask(signal));
           check(signal);
           const m4a = uri.endsWith(".m4a") ? input.readM4a : undefined;
           const decoded = await (m4a ?? input.decode)(uri);

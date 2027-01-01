@@ -289,6 +289,11 @@ describe("retrying a queued recording", () => {
       retries: true,
     },
     {
+      name: "the host drops the request to restart",
+      answer: () => new Response(null, { status: 503 }),
+      retries: true,
+    },
+    {
       name: "the connection drops during the answer",
       answer: () =>
         new Response(

@@ -96,6 +96,10 @@ export function canQueueVoiceMessage(draft: {
   );
 }
 
+// What the relay or another proxy answers when the host behind it is down, and what the host
+// answers a request it drops to restart.
+const GATEWAY_STATUSES = new Set<unknown>([502, 503, 504]);
+
 /** An unreachable or busy speech destination is worth retrying; any other answer needs the user. */
 export function shouldRetryVoiceTranscription(error: unknown): boolean {
   if (Predicate.isTagged(error, "RemoteEnvironmentAuthTimeoutError")) return true;
@@ -106,7 +110,7 @@ export function shouldRetryVoiceTranscription(error: unknown): boolean {
   if (Predicate.isTagged(error, "EnvironmentRequestInvalidError"))
     return "reason" in error && error.reason === "speech_busy";
   if (Predicate.isTagged(error, "RemoteEnvironmentAuthUndeclaredStatusError"))
-    return "relayFailure" in error && error.relayFailure !== undefined;
+    return "status" in error && GATEWAY_STATUSES.has(error.status);
   const cause =
     typeof error === "object" && error !== null && "cause" in error ? error.cause : undefined;
   if (Predicate.isTagged(error, "RemoteEnvironmentAuthFetchError"))
