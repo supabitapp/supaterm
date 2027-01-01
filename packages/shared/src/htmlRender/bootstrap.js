@@ -1,4 +1,5 @@
 import { listenForImages } from "./openImage.js";
+import { reportSize } from "./reportSize.js";
 import { containedScrollIntoView } from "./scrollIntoView.js";
 import { listenForSelection } from "./selection.js";
 import { listenForShortcuts } from "./shortcuts.js";
@@ -7,7 +8,6 @@ import {
   HOST_CONTEXT_CHANGED_METHOD,
   INERT_LINKS_FRAGMENT_KEY,
   OPEN_LINK_METHOD,
-  SIZE_CHANGED_METHOD,
   THEME_FRAGMENT_KEY,
 } from "./protocol.ts";
 
@@ -85,40 +85,6 @@ function listenForLinks(inertLinks) {
   );
 }
 
-function reportSize() {
-  let lastWidth;
-  let lastHeight;
-  function measure() {
-    const width = window.innerWidth;
-    const root = document.documentElement;
-    const boxHeight = root.getBoundingClientRect().height;
-    // scrollHeight is rounded, so alone it can leave the frame a fraction short. Chromium then
-    // gives trackpad swipes to the frame instead of the thread.
-    const height = Math.ceil(
-      root.scrollHeight > root.clientHeight ? Math.max(root.scrollHeight, boxHeight) : boxHeight,
-    );
-    if (width === lastWidth && height === lastHeight) return;
-    lastWidth = width;
-    lastHeight = height;
-    window.parent.postMessage(
-      { jsonrpc: "2.0", method: SIZE_CHANGED_METHOD, params: { height, width } },
-      "*",
-    );
-  }
-
-  const observer = window.ResizeObserver && new ResizeObserver(measure);
-  observer?.observe(document.documentElement);
-  document.addEventListener("DOMContentLoaded", () => {
-    if (document.body) observer?.observe(document.body);
-    measure();
-  });
-  window.addEventListener("load", measure);
-  // A fixed-width document can keep both observed boxes unchanged as its frame resizes.
-  window.addEventListener("resize", () => {
-    if (window.innerWidth !== lastWidth) measure();
-  });
-}
-
 const sheet = document.getElementById("supaterm-theme");
 if (sheet) {
   const containScroll = new RegExp(`[#&]${CONTAIN_SCROLL_FRAGMENT_KEY}(?:&|$)`).test(location.hash);
@@ -144,7 +110,7 @@ if (sheet) {
   );
   if (window.parent !== window) {
     if (containScroll) Element.prototype.scrollIntoView = containedScrollIntoView;
-    reportSize();
+    reportSize((message) => window.parent.postMessage(message, "*"));
     listenForImages((message) => window.parent.postMessage(message, "*"));
     listenForShortcuts();
     listenForSelection();

@@ -29,6 +29,7 @@ import {
   bootstrap,
   escape,
   nativeOpenImage,
+  nativeReportSize,
   filePreviewScroll,
 } from "./htmlRender/assets.generated.ts";
 import { graphemeCutIndex } from "./String.ts";
@@ -108,16 +109,22 @@ export function htmlRenderReferencesEqual(left: HtmlRenderReference, right: Html
   );
 }
 
-// Use the taller neighboring measurement because breakpoints can select either height.
 function measuredHeight(heights: NonNullable<HtmlRenderReference["heights"]>, width: number) {
-  const above = heights.findIndex(([measuredWidth]) => measuredWidth >= width);
-  if (above === -1) return heights[heights.length - 1]![1];
-  const low = heights[above]![0] === width ? above : Math.max(0, above - 1);
-  return Math.max(heights[low]![1], heights[above]![1]);
+  return heights.reduce((best, sample) =>
+    Math.abs(sample[0] - width) < Math.abs(best[0] - width) ? sample : best,
+  )[1];
 }
 
-/** Mobile frames scroll internally and retain the smaller height limit. */
-export function htmlRenderFrameHeight(reference: HtmlRenderReference, width: number) {
+/**
+ * Mobile frames scroll internally and retain the smaller height limit. The measurement at the
+ * closest width stands in until the page reports its actual height. A page published without
+ * measurements keeps its given height, since a layout that fills its frame has none of its own.
+ */
+export function htmlRenderFrameHeight(
+  reference: HtmlRenderReference,
+  width: number,
+  contentHeight?: number,
+) {
   const heights = reference.heights;
   if (heights === undefined || heights.length === 0) {
     return clampHtmlRenderHeight(reference.height);
@@ -126,7 +133,9 @@ export function htmlRenderFrameHeight(reference: HtmlRenderReference, width: num
     measuredHeight(heights, HTML_RENDER_COLUMN_WIDTH) > reference.height
       ? reference.height
       : HTML_RENDER_MAX_HEIGHT;
-  return clampHtmlRenderHeight(Math.min(cap, measuredHeight(heights, width)));
+  return clampHtmlRenderHeight(
+    Math.min(cap, Math.ceil(contentHeight ?? measuredHeight(heights, width))),
+  );
 }
 
 export const clampHtmlRenderFitHeight = (contentHeight: number) =>
@@ -143,10 +152,7 @@ export function htmlRenderFitHeight(
   if (!heights?.length || width < heights[0]![0] || width > heights[heights.length - 1]![0]) {
     return htmlRenderFrameHeight(reference, width);
   }
-  const nearest = heights.reduce((best, sample) =>
-    Math.abs(sample[0] - width) < Math.abs(best[0] - width) ? sample : best,
-  );
-  return clampHtmlRenderFitHeight(nearest[1]);
+  return clampHtmlRenderFitHeight(measuredHeight(heights, width));
 }
 
 export function htmlRenderFileName(title: string) {
@@ -315,17 +321,25 @@ export const HTML_RENDER_FULLSCREEN_PARAM = "supaterm-fullscreen";
 // Served with the fullscreen document so previously published pages get the bridge too.
 export const HTML_RENDER_ESCAPE_SCRIPT = `<script>${escape}</script>`;
 
-export function readHtmlRenderContentSize(data: unknown) {
+export interface HtmlRenderContentSize {
+  readonly height: number;
+  readonly width: number | undefined;
+  /** The reader clicked or typed just before, so the page is not resizing by itself. */
+  readonly byReader: boolean;
+}
+
+export function readHtmlRenderContentSize(data: unknown): HtmlRenderContentSize | undefined {
   if (typeof data !== "object" || data === null) return undefined;
   const { jsonrpc, method, params } = data as Record<string, unknown>;
   if (jsonrpc !== "2.0" || method !== SIZE_CHANGED_METHOD) return undefined;
   if (typeof params !== "object" || params === null) return undefined;
-  const { height, width } = params as Record<string, unknown>;
+  const { height, width, byReader } = params as Record<string, unknown>;
   if (typeof height !== "number" || !Number.isFinite(height) || height <= 0) return undefined;
   return {
     height,
     width:
       typeof width === "number" && Number.isSafeInteger(width) && width > 0 ? width : undefined,
+    byReader: byReader === true,
   };
 }
 
@@ -339,23 +353,25 @@ const GROWTH_PAUSE_MS = 300;
  * Holds the frame of a page that chases its height: for good once it keeps changing direction, or
  * until it shrinks or changes width once it keeps growing. A chasing page is quiet while the frame
  * pauses and grows right after; the second pause is longer, so steady growth cannot match both.
+ * `apply` also hears whether the page is held.
  */
-export function htmlRenderHeightFollower() {
+export function htmlRenderHeightFollower({ flipWindowMs = 1000 } = {}) {
   let previous: number | undefined;
   let previousWidth: number | undefined;
   let direction = 0;
   let flips: number[] = [];
   let flipHeld = false;
+  let tallest = 0;
   let grows: number[] = [];
   let chases = 0;
   let resumedAt = -Infinity;
   let pause: ReturnType<typeof setTimeout> | undefined;
-  return (reported: number, width: number, apply: (height: number) => void) => {
+  return (reported: number, width: number, apply: (height: number, held: boolean) => void) => {
     const now = performance.now();
     const paused = pause !== undefined;
     clearTimeout(pause);
     pause = undefined;
-    if (flipHeld) return apply(previous!);
+    if (flipHeld) return apply(previous!, true);
     // Changes count as the frame shows them, so a page past the fit cap is never held.
     const height = clampHtmlRenderFitHeight(reported);
     const shown = previous ?? height;
@@ -363,19 +379,20 @@ export function htmlRenderHeightFollower() {
     const resized = width !== previousWidth;
     previousWidth = width;
     if (next !== 0 && next === -direction) {
-      flips = [...flips.filter((at) => now - at < 1000), now];
+      flips = [...flips.filter((at) => now - at < flipWindowMs), now];
       flipHeld = flips.length >= 4;
     }
     if (next !== 0) direction = next;
+    tallest = Math.max(flips.length === 0 ? 0 : tallest, height, shown);
     if (flipHeld) {
-      previous = Math.max(height, shown);
-      return apply(previous);
+      previous = tallest;
+      return apply(previous, true);
     }
     if (resized || next < 0 || paused) {
       grows = [];
       chases = 0;
     } else if (next > 0) {
-      if (chases === 2) return apply(shown);
+      if (chases === 2) return apply(shown, true);
       grows = [...grows.filter((at) => now - at < 2000), now];
       chases = now - resumedAt <= GROWTH_PAUSE_MS ? chases + 1 : 0;
       if (chases > 0 || grows.length >= 8) {
@@ -387,16 +404,16 @@ export function htmlRenderHeightFollower() {
               grows = [];
               resumedAt = performance.now();
               previous = height;
-              apply(height);
+              apply(height, false);
             },
             GROWTH_PAUSE_MS * (chases + 1),
           );
         }
-        return apply(shown);
+        return apply(shown, chases === 2);
       }
     }
     previous = height;
-    apply(height);
+    apply(height, false);
   };
 }
 
@@ -633,6 +650,9 @@ function rootRule(theme: HtmlRenderTheme): string {
  * Inject this there and read its messages with `readHtmlRenderImageRequest`.
  */
 export const HTML_RENDER_NATIVE_OPEN_IMAGE_SCRIPT = `${nativeOpenImage}true;`;
+
+/** Inject this too where the WebView fits the page, and read it with `readHtmlRenderContentSize`. */
+export const HTML_RENDER_NATIVE_REPORT_SIZE_SCRIPT = `${nativeReportSize}true;`;
 
 // The tag patterns below stop at the next `<` outside a quoted value, so matching stays linear in
 // the length of the document.
