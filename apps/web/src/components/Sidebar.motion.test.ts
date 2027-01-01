@@ -47,6 +47,9 @@ class TestRow {
   removeAttribute(name: string) {
     this.attributes = this.attributes.filter((attribute) => attribute.name !== name);
   }
+  querySelector(_selector: string): TestRow | null {
+    return null;
+  }
   querySelectorAll(_selector: string): TestRow[] {
     return this.children.flatMap((child) => [child, ...child.querySelectorAll("*")]);
   }
@@ -120,7 +123,16 @@ function expectMove(row: TestRow, offset: number) {
   );
 }
 
-beforeEach(() => vi.stubGlobal("HTMLElement", TestRow));
+beforeEach(() => {
+  vi.stubGlobal("HTMLElement", TestRow);
+  vi.stubGlobal("getComputedStyle", (row: TestRow) => ({ transform: row.dragTranslate }));
+  vi.stubGlobal(
+    "DOMMatrixReadOnly",
+    class {
+      constructor(readonly m42: number) {}
+    },
+  );
+});
 afterEach(() => vi.unstubAllGlobals());
 
 describe("sidebar list motion", () => {

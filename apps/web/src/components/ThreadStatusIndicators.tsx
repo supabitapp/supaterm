@@ -1414,7 +1414,7 @@ export function ThreadRowTrailingStatus({ thread }: { thread: SidebarThreadSumma
   );
 }
 
-function donePrHoverColorClass(state: ThreadPullRequestBadge["state"]): string {
+function donePrHoverColorClass(state: PullRequestBadgeState): string {
   switch (state) {
     case "draft":
       return "group-hover/sidebar-row:text-zinc-500 dark:group-hover/sidebar-row:text-zinc-400/80";

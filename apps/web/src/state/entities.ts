@@ -914,7 +914,11 @@ export function useExcludedSubagentIds(ref: ScopedThreadRef | null) {
       ? NO_FAMILY_MOUNT_ATOM
       : threadFamilies.mountAtom(ref.environmentId, ref.threadId, "subagents"),
   );
-  return useAtomValue(key === null ? NO_SUBAGENTS_ATOM : threadSubagentFamilyDoneAtomFamily(key));
+  return useAtomValue(
+    ref === null || !needsFamily
+      ? NO_EXCLUDED_CHILDREN
+      : environmentThreadShells.excludedSubagentIdsAtom(ref),
+  );
 }
 
 const threadHasSubagentsAtomFamily = Atom.family((key: string) => {

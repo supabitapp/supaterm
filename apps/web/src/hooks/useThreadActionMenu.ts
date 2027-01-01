@@ -64,8 +64,7 @@ import {
   threadRuntimeBlocksDone,
   threadRuntimeCanArchive,
 } from "@supaterm/client-runtime/state/models";
-import { hasUnseenCompletion } from "@supaterm/client-runtime/state/thread-status";
-import { useUiStateStore } from "../uiStateStore";
+import { hasUnseenCompletion } from "@supaterm/client-runtime/state/thread-row-status";
 import { useCopyToClipboard } from "./useCopyToClipboard";
 import { type NewThreadHandler, useNewThreadHandler } from "./useHandleNewThread";
 import { useClientSettings } from "./useSettings";
@@ -405,10 +404,13 @@ export function useThreadActionMenu(input: {
     const groups = joinableGroups([thread]);
     const threadRef = scopeThreadRef(thread.environmentId, thread.id);
     const poppedOut = isThreadPoppedOut(threadRef);
+    const canOperate = readEnvironmentScope(thread.environmentId, AuthOrchestrationOperateScope);
+    const canToggleUnread = canOperate && !hasUnseenCompletion(thread);
     return {
+      canToggleUnread,
       items: buildThreadActionMenuItems(
         {
-          canOperate: readEnvironmentScope(thread.environmentId, AuthOrchestrationOperateScope),
+          canOperate,
           canTriage: threadTriagePermitted(thread.environmentId),
           canFind: onFind !== undefined,
           ...(shortcutLabel ? { shortcutLabel } : {}),
@@ -426,6 +428,7 @@ export function useThreadActionMenu(input: {
           isRunning: !threadRuntimeCanArchive(thread.runtime),
           runBlocksDone: threadRuntimeBlocksDone(thread.runtime),
           hasCompletedRun: canMarkLatestRunUnread(thread.latestRun, thread.source),
+          canToggleUnread,
           snoozePresets,
           canShareWithGuest,
           canMoveWorkspace: canMoveThreadWorkspace(thread),

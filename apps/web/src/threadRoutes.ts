@@ -93,17 +93,15 @@ export function resolveThreadRouteRenderState(input: {
   if (input.environmentUnreachable) {
     return "unreachable";
   }
-  if (!input.bootstrapComplete || input.outboxLoaded === false) {
+  if ((!input.bootstrapComplete && !input.previouslyOpen) || input.outboxLoaded === false) {
     return "loading";
   }
   if (
     input.serverThreadDeleted ||
     input.serverThreadExists ||
-    input.unlistedThreadDetail.status === "deleted"
+    input.unlistedThreadDetail.status === "deleted" ||
+    removed
   ) {
-    return "missing";
-  }
-  if (removed) {
     return "missing";
   }
   // Shell membership can lag a new thread; its detail decides.

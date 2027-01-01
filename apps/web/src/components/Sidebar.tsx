@@ -62,7 +62,10 @@ import {
 import { SortableContext } from "@dnd-kit/sortable";
 import { restrictToFirstScrollableAncestor, restrictToVerticalAxis } from "@dnd-kit/modifiers";
 import { canSnooze, threadWokeAt } from "@supaterm/client-runtime/state/thread-snooze";
-import { planThreadAdvance } from "@supaterm/client-runtime/state/thread-selection";
+import {
+  availableSelectedKeys,
+  planThreadAdvance,
+} from "@supaterm/client-runtime/state/thread-selection";
 import {
   asLaunchingThread,
   createInboxReturnTracker,
@@ -89,7 +92,7 @@ import {
   threadRuntimeCanArchive,
   type EnvironmentThreadShell,
 } from "@supaterm/client-runtime/state/models";
-import { hasUnseenCompletion } from "@supaterm/client-runtime/state/thread-status";
+import { hasUnseenCompletion } from "@supaterm/client-runtime/state/thread-row-status";
 import {
   parseScopedThreadKey,
   scopeProjectRef,
@@ -200,7 +203,12 @@ import { usePagePanelRef } from "../state/pagePanel";
 import { environmentPresentations } from "../state/presentation";
 import { primaryServerKeybindingsAtom } from "../state/server";
 import { environmentProjects, projectIconFallbacksByKeyAtom } from "../state/projects";
-import { environmentThreadShells, threadEnvironment } from "../state/threads";
+import {
+  beginTriage,
+  environmentThreadShells,
+  isLatestPendingTriage,
+  threadEnvironment,
+} from "../state/threads";
 import { useOlderDoneShelf, useOlderDoneShelfGrowth } from "../state/olderDoneShelf";
 import { threadTriagePermitted, useOrchestrationCommand } from "../state/use-orchestration-command";
 import {
@@ -250,7 +258,6 @@ import {
   savedOrderWithThreadGroups,
   resolveSidebarDropVerb,
   resolveSidebarReorderableThreadKeys,
-  resolveThreadLastVisitedAt,
   resolveSidebarThreadSection,
   type SidebarSweepAction,
   shouldNavigateAfterThreadPark,
@@ -1341,11 +1348,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   const [renamingTitle, setRenamingTitle] = useState("");
   const projectGroupsRef = useRef(projectGroups);
   const renamingOriginalTitleRef = useRef("");
-  // One mark-done per thread at a time: double clicks and repeated menu picks
-  // must not dispatch a second mark-done that fails and toasts a false error.
-  const markingDoneThreadKeysRef = useRef(new Set<string>());
-  // One snooze per thread at a time — same double-dispatch guard as marking done.
-  const snoozingThreadKeysRef = useRef(new Set<string>());
+
   const threadListRef = useRef<HTMLUListElement | null>(null);
   const sidebarContentRef = useRef<HTMLDivElement | null>(null);
   const dragLabelOffsetRef = useRef(0);
@@ -1977,12 +1980,9 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     coParkingKeys?: ReadonlySet<string>,
   ) => {
     const threadKey = scopedThreadKey(threadRef);
-    const inFlight =
-      action.kind === "mark-done"
-        ? markingDoneThreadKeysRef.current
-        : snoozingThreadKeysRef.current;
-    if (inFlight.has(threadKey)) return null;
-    inFlight.add(threadKey);
+    // A double click must not send the action twice, but one pressed again after an undo must go out.
+    if (isLatestPendingTriage(threadRef, action.kind)) return null;
+    const finishPress = beginTriage(threadRef, action.kind);
     const location = router.latestLocation;
     const navigate =
       location.pathname === router.state.location.pathname
@@ -2016,7 +2016,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
         : snoozeThread(threadRef, action.snoozedUntil)
     ).finally(() => {
       unsubscribe?.();
-      inFlight.delete(threadKey);
+      finishPress();
     });
     if (navigate && !advanced) {
       if (result._tag === "Success") advance(readThreadShell(threadRef));
@@ -2941,12 +2941,12 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
       // thread deletion elsewhere) and the menu labels must count only what
       // the actions will touch.
       const selectedThreadKeys = [...useThreadSelectionStore.getState().selectedThreadKeys];
-      const threadKeys = selectedThreadKeys.filter((threadKey) => {
-        const ref = parseScopedThreadKey(threadKey);
-        return (
-          ref !== null && readThreadShell(ref) !== null && threadByKeyRef.current.has(threadKey)
-        );
-      });
+      const threadKeys = selectedListedThreadKeys(orderedThreadKeysRef.current).filter(
+        (threadKey) => {
+          const ref = parseScopedThreadKey(threadKey);
+          return ref !== null && readThreadShell(ref) !== null;
+        },
+      );
       if (threadKeys.length === 0) return;
       const count = threadKeys.length;
       const selectionNow = new Date();
@@ -3324,13 +3324,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
           threadRef.environmentId,
           AuthOrchestrationOperateScope,
         );
-        const lastVisitedAt = resolveThreadLastVisitedAt(
-          thread.lastVisitedAt,
-          useUiStateStore.getState().threadLastVisitedAtById[threadKey],
-        );
-        const canToggleUnread =
-          !hasUnseenCompletion({ ...thread, lastVisitedAt }) &&
-          (thread.lastVisitedAt === undefined || canOperate);
+        const canToggleUnread = canOperate && !hasUnseenCompletion(thread);
         // The menu item the user reads decides the action, also when the pop-out closes meanwhile.
         const wasPoppedOut = isThreadPoppedOut(threadRef);
         const destination = messageDestination(document.body);
@@ -3340,10 +3334,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
               ...(destination ? [destination.menuItem(gt`Add to message`)] : []),
               ...buildSidebarThreadMenuItems(
                 {
-                  canOperate: readEnvironmentScope(
-                    threadRef.environmentId,
-                    AuthOrchestrationOperateScope,
-                  ),
+                  canOperate,
                   canTriage: threadTriagePermitted(threadRef.environmentId),
                   ...(readEnvironmentThreadGroupsEnabled(thread.environmentId)
                     ? { grouped: !!thread.group }

@@ -108,13 +108,10 @@ vi.mock("../sidebarProjectGrouping", () => ({
   buildPhysicalToLogicalProjectKeyMap: () => new Map(),
 }));
 vi.mock("../uiStateStore", () => ({
-  useUiStateStore: Object.assign(
-    (select: (store: unknown) => unknown) =>
-      select({
-        markThreadUnread: () => recordEffect("mark-unread"),
-      }),
-    { getState: () => ({ threadLastVisitedAtById: {} }) },
-  ),
+  useUiStateStore: (select: (store: unknown) => unknown) =>
+    select({
+      markThreadUnread: () => recordEffect("mark-unread"),
+    }),
 }));
 vi.mock("../components/ui/toast", () => ({
   stackedThreadToast: (toast: unknown) => toast,

@@ -322,7 +322,9 @@ import { canShareWithGuestAtom } from "./chat/guestShareAvailability";
 import { openGuestShareDialog } from "./chat/guestShareDialogState";
 import { ProjectContentSearchDialog } from "./search/ProjectContentSearchDialog";
 import { CommandShortcut } from "./ui/command";
+import { matchesKeybindingShortcut } from "@supaterm/shared/keybindings";
 import {
+  COPY_SHORTCUT,
   resolveShortcutCommand,
   shortcutLabelForCommand,
   threadJumpIndexFromCommand,
@@ -532,6 +534,10 @@ function OpenCommandPaletteDialog(props: {
   const isActionsOnly = !threadsOnly && deferredQuery.startsWith(">");
   const [highlight] = useState(createPaletteHighlight);
   const [hasSelectedText, setHasSelectedText] = useState(false);
+  const [heldSearch, setHeldSearch] = useState<{
+    query: string;
+    phraseValues: ReadonlySet<string>;
+  } | null>(null);
   const setHighlightedItemValue = (value: string | null) => highlight.setState({ value });
   function highlightItem(value: string | null): void {
     setHighlightedItemValue(value);
@@ -641,7 +647,7 @@ function OpenCommandPaletteDialog(props: {
         void updateSettings({ environmentId, input: { patch: { threadSearchSort } } });
       }
     }
-    setInteractedSearchQuery(null);
+    setHeldSearch(null);
     highlightItem(null);
     resultListRef.current?.scrollToOffset({ offset: 0, animated: false });
   }
@@ -715,10 +721,6 @@ function OpenCommandPaletteDialog(props: {
   });
   const currentView = viewStack.at(-1)?.view ?? null;
   const threadSearchQuery = currentView === null && !isActionsOnly ? deferredQuery : "";
-  const [heldSearch, setHeldSearch] = useState<{
-    query: string;
-    phraseValues: ReadonlySet<string>;
-  } | null>(null);
   if (heldSearch !== null && heldSearch.query !== threadSearchQuery) setHeldSearch(null);
   const [browseGeneration, setBrowseGeneration] = useState(0);
   const [browseNavigation] = useState(createBrowseNavigationCoordinator);
@@ -2128,9 +2130,9 @@ function OpenCommandPaletteDialog(props: {
   }
 
   if (activeThread !== null) {
-    const { items, run } = threadActions(activeThread);
+    const { items, run, canToggleUnread } = threadActions(activeThread);
     actionItems.push(
-      ...buildThreadPaletteItems(items, run, messages).filter(
+      ...buildThreadPaletteItems(items, run, messages, canToggleUnread).filter(
         // Without a pull request, the copy-reference command above already copies the thread ID.
         (item) =>
           item.value !== "action:thread:copy-thread-id" ||
@@ -3545,7 +3547,6 @@ function OpenCommandPaletteDialog(props: {
           threadChipCopyTarget(
             item.threadRef,
             typeof item.title === "string" ? item.title : (item.searchTitle ?? ""),
-            configuredHostedAppUrl(),
             messages,
           ),
           { notifySuccess: true },

@@ -18,7 +18,6 @@ import {
 } from "../hooks/showThreadUndoNotice";
 import { isRichTextBoldShortcut } from "../keybindings";
 import { isEditableFocused } from "../lib/editableFocus";
-import { isKeyForDialog } from "../lib/openModal";
 import { isTerminalFocused } from "../lib/terminalFocus";
 import { isModelPickerOpen } from "../modelPickerVisibility";
 import { isRightPanelOpen, selectActiveRightPanel, useRightPanelStore } from "../rightPanelStore";

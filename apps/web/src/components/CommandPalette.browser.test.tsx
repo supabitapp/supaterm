@@ -416,7 +416,7 @@ describe("CommandPalette open intents", () => {
       const others = makeSearchableThreads(2);
       const picked = { ...entities.threads[0]!, title: "alpha linked" };
       entities.threads = [...others, picked];
-      entities.activeThread = others[0];
+      entities.activeThread = others[0]!;
       using write = vi.spyOn(navigator.clipboard, "write").mockResolvedValue();
       await using _screen = await render(<CommandPalette>{null}</CommandPalette>);
 
@@ -447,7 +447,7 @@ describe("CommandPalette open intents", () => {
       await userEvent.keyboard(`{${modifier}>}c{/${modifier}}`);
       await vi.waitFor(() => expect(write).toHaveBeenCalledOnce());
       const copied = await write.mock.calls[0]![0][0]!.getType("text/plain");
-      expect(await copied.text()).toContain(`/local/${picked.id}`);
+      expect(await copied.text()).toContain(picked.id);
       expect(useCommandPaletteStore.getState().open).toBe(false);
     },
   );

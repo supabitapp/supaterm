@@ -20,7 +20,9 @@ import { isBranchPullRequestLinkedElsewhere } from "@supaterm/client-runtime/thr
 import { type AtomCommand, runAtomCommand } from "@supaterm/client-runtime/state/runtime";
 import { withOptimisticThreadCreations } from "@supaterm/client-runtime/state/thread-creation";
 import { createChildThreadApprovalsAtom } from "@supaterm/client-runtime/state/thread-requests";
-import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import type { EnvironmentId, ThreadId } from "@supaterm/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@supaterm/contracts/environment";
+import * as Effect from "effect/Effect";
 import * as Atom from "effect/reactivity/Atom";
 
 import { environmentCatalog } from "../connection/catalog";
@@ -46,7 +48,8 @@ export const environmentThreadShells = createEnvironmentThreadShellAtoms({
   snapshotAtom: directThreadEnvironment.snapshotAtom,
   shellStateAtom: environmentShell.stateValueAtom,
   threadFamilyAtom: threadFamilies.familyAtom,
-  subagentsSourceAtom: environmentThreadDetails.subagentsSourceAtom,
+  // Deferred because thread details are built from these shells below.
+  subagentsSourceAtom: (ref) => environmentThreadDetails.subagentsSourceAtom(ref),
   hiddenThreadTagsAtom: serverEnvironment.hiddenThreadTagsAtom,
   threadGroupsEnabledAtom: serverEnvironment.threadGroupsEnabledAtom,
 });
@@ -59,8 +62,39 @@ const environmentThreads = createEnvironmentThreadStateAtoms(
 export const environmentThreadStateAtom = environmentThreads.stateAtom;
 const messagePins = createOptimisticMessagePins(environmentThreads.stateAtom);
 export const environmentThreadDetails = createEnvironmentThreadDetailAtoms(messagePins.stateAtom);
+type Triage = "mark-done" | "reopen" | "snooze" | "unsnooze" | "pin";
+/** The last one pressed in each thread, until its reply. */
+const pendingTriages = new Map<string, { readonly action: Triage }>();
+/** False once another press came in between: mark done, reopen or pin, mark done must all be sent. */
+export const isLatestPendingTriage = (thread: ScopedThreadRef, action: Triage) =>
+  pendingTriages.get(scopedThreadKey(thread))?.action === action;
+/** Records a press before its command is sent. Call the result once the press is over. */
+export const beginTriage = (thread: ScopedThreadRef, action: Triage) => {
+  const key = scopedThreadKey(thread);
+  const press = { action };
+  pendingTriages.set(key, press);
+  return () => {
+    if (pendingTriages.get(key) === press) pendingTriages.delete(key);
+  };
+};
+const triage = <Input extends { readonly threadId: ThreadId }, A, E>(
+  action: Triage,
+  command: AtomCommand<{ readonly environmentId: EnvironmentId; readonly input: Input }, A, E>,
+): typeof command => ({
+  ...command,
+  run: (registry, target) => {
+    const finish = beginTriage({ ...target, threadId: target.input.threadId }, action);
+    return command.run(registry, target).pipe(Effect.ensuring(Effect.sync(finish)));
+  },
+});
 export const threadEnvironment = {
   ...directThreadEnvironment,
+  markDone: triage("mark-done", directThreadEnvironment.markDone),
+  reopen: triage("reopen", directThreadEnvironment.reopen),
+  snooze: triage("snooze", directThreadEnvironment.snooze),
+  unsnooze: triage("unsnooze", directThreadEnvironment.unsnooze),
+  // Pinning reopens and wakes the thread.
+  pin: triage("pin", directThreadEnvironment.pin),
   reorderQueuedRun: withOptimisticQueueMove(
     directThreadEnvironment.reorderQueuedRun,
     environmentThreadDetails.stateAtom,

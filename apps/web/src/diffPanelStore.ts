@@ -149,7 +149,8 @@ export const useDiffPanelStore = create<DiffPanelStoreState>()(
         const state = get();
         const selection = state.byThreadKey[scopedThreadKey(ref)];
         if (
-          repositoryPath !== undefined ||
+          (repositoryPath !== undefined &&
+            repositoryPath !== selectThreadGitRepositoryPath(state, ref)) ||
           selection?.kind === "tool-call" ||
           selection?.kind === "turn" ||
           selection?.kind === "commit"

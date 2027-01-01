@@ -257,6 +257,7 @@ describe("root reopen shortcut", () => {
       f6("workspace.focusPrevious", true, true),
       f6("workspace.focusPrevious", false, true),
       expect.objectContaining({ command: "sidebar.toggle" }),
+      expect.objectContaining({ command: "terminal.toggle" }),
       expect.objectContaining({ command: "rightPanel.toggle" }),
       expect.objectContaining({ command: "rightPanel.toggleMaximized" }),
       expect.objectContaining({ command: "rightPanel.new" }),

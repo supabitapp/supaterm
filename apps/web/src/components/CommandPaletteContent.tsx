@@ -4,7 +4,7 @@ import { type ComponentProps, type ReactNode, type RefObject, useRef } from "rea
 import { COPY_SHORTCUT, formatShortcutLabel } from "../keybindings";
 import { Command, CommandFooter, CommandInput, CommandPanel } from "./ui/command";
 import { Kbd, KbdGroup } from "./ui/kbd";
-import { T } from "gt-react";
+import { T, useGT } from "gt-react";
 
 /**
  * Keeps typing out of the composer behind the modal: a view that replaces another

@@ -53,10 +53,14 @@ let clientSettingsHydrationStatus: ClientSettingsHydrationStatus = "pending";
 let clientSettingsHydrationPromise: Promise<void> | null = null;
 let clientSettingsHydrationGeneration = 0;
 let clientSettingsPersistenceQueue: Promise<void> = Promise.resolve();
+/** A function patch is computed from the settings it applies to, so nested objects merge safely. */
+type ClientSettingsPatchInput =
+  | ClientSettingsPatch
+  | ((settings: ClientSettings) => ClientSettingsPatch);
 const queuedClientSettingsPatches: Array<{
-  patch: ClientSettingsPatch;
-  persist: typeof defaultClientSettingsPersistence;
-  saved: Promise<void>;
+  readonly patches: Array<ClientSettingsPatchInput>;
+  readonly persist: typeof defaultClientSettingsPersistence;
+  readonly saved: Promise<void>;
 }> = [];
 let deferredClientSettingsPatchCount = 0;
 let unsubscribeOtherTabClientSettings: (() => void) | null = null;
@@ -163,11 +167,20 @@ async function hydrateClientSettings(): Promise<void> {
   return clientSettingsHydrationPromise;
 }
 
+function applyClientSettingsPatch(
+  settings: ClientSettings,
+  patch: ClientSettingsPatchInput,
+): ClientSettings {
+  return { ...settings, ...(typeof patch === "function" ? patch(settings) : patch) };
+}
+
 // A refresh or update may finish after the user has already edited the same settings.
 function publishPersistedClientSettings(settings: ClientSettings): void {
-  const next = queuedClientSettingsPatches.length === 0 ? settings : { ...settings };
-  for (const { patch } of queuedClientSettingsPatches) Object.assign(next, patch);
-  replaceClientSettingsSnapshot(next);
+  replaceClientSettingsSnapshot(
+    queuedClientSettingsPatches
+      .flatMap(({ patches }) => patches)
+      .reduce(applyClientSettingsPatch, settings),
+  );
 }
 
 function refreshClientSettingsFromOtherTab(): void {
@@ -196,25 +209,24 @@ function enqueueClientSettingsPersistence<A>(work: () => Promise<A>): Promise<A>
   return result;
 }
 
-/** A function patch is computed from the settings it applies to, so nested objects merge safely. */
 export function persistClientSettingsPatch(
-  patch: ClientSettingsPatch | ((settings: ClientSettings) => ClientSettingsPatch),
+  patch: ClientSettingsPatchInput,
   persist: (settings: ClientSettings) => Promise<void> = defaultClientSettingsPersistence,
 ): Promise<void> {
-  const applyPatch = (current = getClientSettingsSnapshot()) => {
-    const resolved = typeof patch === "function" ? patch(current) : patch;
-    replaceClientSettingsSnapshot({ ...current, ...resolved });
-    return resolved;
-  };
+  const showPatch = () =>
+    replaceClientSettingsSnapshot(applyClientSettingsPatch(getClientSettingsSnapshot(), patch));
   // Patches queued before hydration must publish before newer optimistic patches.
   const deferPatch =
     clientSettingsHydrationStatus !== "ready" || deferredClientSettingsPatchCount > 0;
   const last = queuedClientSettingsPatches.at(-1);
   if (deferPatch) {
     deferredClientSettingsPatchCount += 1;
+  } else if (last?.saved === clientSettingsPersistenceQueue && last.persist === persist) {
+    // Combine only adjacent patches whose save hasn't started. Show every input immediately.
+    last.patches.push(patch);
+    showPatch();
     return last.saved;
   }
-  const optimisticPatch = deferPatch ? null : applyPatch();
   const saved = enqueueClientSettingsPersistence(async () => {
     if (deferPatch) {
       try {
@@ -224,16 +236,9 @@ export function persistClientSettingsPatch(
       } finally {
         deferredClientSettingsPatchCount -= 1;
       }
-    }
-    // Also reapplies an optimistic patch that a refresh from another tab replaced.
-    const current = getClientSettingsSnapshot();
-    if (
-      optimisticPatch === null ||
-      !Object.entries(optimisticPatch).every(
-        ([key, value]) => current[key as keyof ClientSettings] === value,
-      )
-    ) {
-      applyPatch(current);
+      showPatch();
+    } else {
+      queuedClientSettingsPatches.shift();
     }
     await persist(getClientSettingsSnapshot());
   }).catch((error) => {
@@ -243,8 +248,12 @@ export function persistClientSettingsPatch(
     });
   });
   if (!deferPatch) {
-    queuedClientSettingsPatches.push({ patch, persist, saved: clientSettingsPersistenceQueue });
-    replaceClientSettingsSnapshot({ ...getClientSettingsSnapshot(), ...patch });
+    queuedClientSettingsPatches.push({
+      patches: [patch],
+      persist,
+      saved: clientSettingsPersistenceQueue,
+    });
+    showPatch();
   }
   return saved;
 }

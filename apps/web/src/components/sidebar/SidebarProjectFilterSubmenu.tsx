@@ -75,7 +75,7 @@ export function SidebarProjectFilterSubmenu<TItem extends ProjectFilterItem>({
     }
     event.preventDefault();
     event.stopPropagation();
-    pin.toggle(project);
+    if (!event.repeat) pin.toggle(project);
     return true;
   };
   const pinShortcutLabel = shortcutLabelForCommand(pin.keybindings, "thread.pin");

@@ -202,18 +202,15 @@ export function ThreadRouteView({
   );
   const hidingAnywhere = useAnyEnvironmentHiding();
   const draftRedirectShell = useQuietThreadShell(draftRedirect ?? null);
-  const visibility = threadRouteTagVisibility({
-    ref: serverThreadRef,
-    hiddenKeys,
-    hidingAnywhere,
-    membership:
-      unlistedThreadRef === null
-        ? "listed"
-        : bootstrapComplete && unlistedThread !== null
-          ? "unlisted"
-          : "pending",
-    loadedParentKey: unlistedParentShell === null ? null : unlistedParentKey,
-  });
+  // A new visit cannot rely on cached detail to decide whether a root is visible.
+  const needsVisibilityCheck =
+    hidingAnywhere &&
+    unlistedThreadRef !== null &&
+    !(
+      unlistedParentKey !== null &&
+      unlistedParentShell !== null &&
+      !hiddenKeys.has(unlistedParentKey)
+    );
   const checkingVisibility = useAtomValue(
     needsVisibilityCheck
       ? threadFamilies.familyAtom(unlistedThreadRef.environmentId, unlistedThreadRef.threadId)
@@ -237,15 +234,25 @@ export function ThreadRouteView({
   );
   // An already visible thread can stay mounted while its family loads, unless its parent is hidden
   // or, for a root, its detail learned a hidden tag first.
-  const offShellBlocked =
-    needsVisibilityCheck &&
-    !(
-      previouslyOpen &&
-      checkingVisibility &&
-      (unlistedParentKey === null
-        ? !hiddenTags?.some((tag) => unlistedThread?.tags?.includes(tag))
-        : !hiddenKeys.has(unlistedParentKey))
-    );
+  const staysOpen =
+    previouslyOpen &&
+    checkingVisibility &&
+    (unlistedParentKey === null
+      ? !hiddenTags?.some((tag) => unlistedThread?.tags?.includes(tag))
+      : !hiddenKeys.has(unlistedParentKey));
+  const visibility = threadRouteTagVisibility({
+    ref: serverThreadRef,
+    hiddenKeys,
+    hidingAnywhere,
+    membership:
+      unlistedThreadRef === null || staysOpen
+        ? "listed"
+        : // A fresh shell can omit a visible Done root until its family arrives.
+          bootstrapComplete && unlistedThread !== null && !checkingVisibility
+          ? "unlisted"
+          : "pending",
+    loadedParentKey: unlistedParentShell === null ? null : unlistedParentKey,
+  });
   const renderState = resolveThreadRouteRenderState({
     previouslyOpen,
     removedAt,
@@ -259,10 +266,7 @@ export function ThreadRouteView({
     environmentUnreachable,
   });
   const nextOpenKey =
-    renderState === "ready" &&
-    !hiddenByTagFilter &&
-    !offShellBlocked &&
-    (bootstrapComplete || openKey === key)
+    renderState === "ready" && visibility === "visible" && (bootstrapComplete || openKey === key)
       ? key
       : null;
   if (nextOpenKey !== openKey) setOpenKey(nextOpenKey);

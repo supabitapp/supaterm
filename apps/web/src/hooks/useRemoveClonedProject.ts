@@ -5,7 +5,7 @@ import type { ScopedProjectRef } from "@supaterm/contracts/environment";
 import { DraftId, useComposerDraftStore } from "../composerDraftStore";
 import { resolveThreadRouteTarget } from "../threadRoutes";
 import { releaseComposerDraftUploads } from "../lib/composerDraftUploads";
-import { draftHasUnsentWork } from "../lib/newDraftWorkspace";
+import { draftHasUnsentWork } from "../lib/draftHasUnsentWork";
 import { waitForProjectRemoval } from "../state/entities";
 import { projectEnvironment } from "../state/projects";
 import { useAtomCommand } from "../state/use-atom-command";

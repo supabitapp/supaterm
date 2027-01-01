@@ -34,11 +34,18 @@ interface ProjectContentSearchDialogProps {
   readonly onOpenChange: (open: boolean) => void;
 }
 
-/**
- * Result rows are syntax highlighted, so mounting all 500 possible rows at once
- * stalls the UI.
- */
-const VISIBLE_MATCH_WINDOW = 100;
+// Result rows are syntax highlighted, so mounting all 500 possible rows at once stalls the UI.
+// Sizes in --spacing units, matching the h-8 header, h-7 row and pb-2 group classes below.
+const LIST_PADDING = 2;
+const GROUP_HEADER_HEIGHT = 8;
+const GROUP_PADDING = 2;
+const ROW_HEIGHT = 7;
+/** Rendered rows follow the scroll position in these steps, with at least one step spare each way. */
+const WINDOW_STEP = 4 * ROW_HEIGHT;
+/** What the h-105 palette leaves for the list, until it is measured before the first paint. */
+const INITIAL_VIEWPORT_HEIGHT = 73;
+
+const spacing = (units: number) => `calc(var(--spacing) * ${units})`;
 
 function SearchOptionButton(props: {
   readonly active: boolean;
@@ -353,24 +360,6 @@ function OpenContentSearchDialog(props: {
     setResults(createSearchResults(matches));
   }
   const { selection } = results;
-  const visibleMatches = matches.slice(0, visibleCount);
-  const groups = groupContentMatches(visibleMatches);
-  const lineNumberWidth = `max(2.5rem, ${Math.max(0, ...visibleMatches.map((match) => String(match.lineNumber).length))}ch)`;
-  const matchCounts = new Map<string, number>();
-  for (const { path } of matches) {
-    matchCounts.set(path, (matchCounts.get(path) ?? 0) + 1);
-  }
-
-  const observeLoadMoreSentinel = (sentinel: HTMLElement | null) => {
-    if (!sentinel) return;
-    const observer = new IntersectionObserver((entries) => {
-      if (entries.some((entry) => entry.isIntersecting)) {
-        setVisibleCount((current) => current + VISIBLE_MATCH_WINDOW);
-      }
-    });
-    observer.observe(sentinel);
-    return () => observer.disconnect();
-  };
 
   const openMatch = (match: ProjectContentMatch) => {
     if (!canOpenMatches || !readEnvironmentScope(target.environmentId, AuthFilesystemReadScope)) {
