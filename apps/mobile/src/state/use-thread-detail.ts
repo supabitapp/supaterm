@@ -95,7 +95,7 @@ export function useThreadHasForkSource(ref: ScopedThreadRef | null): boolean {
 }
 
 /** The structure without rows and nodes, held through tool starts and finishes; see ThreadOutline. */
-export function useThreadOutline(ref: ScopedThreadRef | null): EnvironmentThreadOutline | null {
+function useThreadOutline(ref: ScopedThreadRef | null): EnvironmentThreadOutline | null {
   return useAtomValue(
     ref === null ? EMPTY_THREAD_OUTLINE_ATOM : environmentThreadDetails.threadOutlineAtom(ref),
   );

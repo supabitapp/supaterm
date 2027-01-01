@@ -4,7 +4,7 @@ Apps and servers can run on different machines and must be on compatible version
 
 ## Update everything at once
 
-Machines that are always on download updates for their current track in advance, unless the connection is metered. Other machines, such as laptops and new installs, download when you choose to update. Installing restarts the app and server, which can interrupt work, so you choose when.
+On machines that are always on, the desktop app and background service download updates in advance. The desktop app waits if the connection is metered. Other machines, such as laptops and new installs, download when you choose to update. Installing restarts the app and server, which can interrupt work, so you choose when.
 
 Click the update button at the bottom of the sidebar (web or desktop) to update outdated providers, behind servers, and the desktop app in one step. On Nightly, the number on the button is how many desktop releases you are behind; a `+` means there may be more.
 

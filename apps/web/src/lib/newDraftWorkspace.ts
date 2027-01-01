@@ -26,8 +26,6 @@ import { draftHasUnsentWork } from "./draftHasUnsentWork";
 import { seedDraftModelSelection } from "./seedDraftModelSelection";
 import { peekSupatermProjectFile, readSupatermProjectFile } from "./supatermProjectFileDefaults";
 
-export { draftHasUnsentWork };
-
 export interface NewDraftWorkspace {
   readonly envMode: DraftThreadEnvMode;
   readonly startFromOrigin: boolean;

@@ -16,7 +16,7 @@ export interface AppLinkContext {
   readonly cwd: string | null;
 }
 
-export function mayContainNativeAppLink(text: string) {
+function mayContainNativeAppLink(text: string) {
   // The extension itself can be percent-encoded. Only decode individual destinations.
   return /\.app\b|%[\da-f]{2}/i.test(text);
 }
