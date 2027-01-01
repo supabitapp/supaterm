@@ -2,13 +2,6 @@
 
 Supaterm is a minimal GUI for coding agents. A Node WebSocket server wraps provider CLIs and agents (Codex, Claude Code, Grok Build, OpenCode, Antigravity, Kiro, Pi, Muse Code, fx, GitHub Copilot) and serves web, desktop, and mobile clients.
 
-## Design constraints
-
-- **Open.** Share code, roadmap and rationale. Many users run forks.
-- **Performance.** Check every change for excess WebSocket traffic, GPU-heavy CSS animations and slow list rendering.
-- **Remote.** Support Encrypted Relay, LAN, Tailscale and SSH.
-- **Clients.** Support local and remote browsers where practical. Most users start with the Electron desktop app. It bundles the server and accepts web and mobile connections. The React Native app connects iOS and Android to any Supaterm server.
-
 ## Terminology
 
 - **you** = the agent reading this file. **we / us / maintainers** = the people maintaining Supaterm. **user** = person driving coding agents in Supaterm. **agent** = coding agent running inside Supaterm.
@@ -33,7 +26,7 @@ Supaterm is a minimal GUI for coding agents. A Node WebSocket server wraps provi
 
 ## Hit every surface
 
-Before calling a change done, check each surface and fill in the PR’s **Surfaces** section.
+Before calling a change done, check each surface. If there is a PR, fill in the **Surfaces** section of its [template](.github/pull_request_template.md).
 
 - Ship user-visible changes together on web, desktop (Electron shell and IPC) and React Native (`apps/mobile`). [Client parity](docs/internals/18_client-parity.md) permits only platform-bound work or a client missing an existing feature. Never defer a client or skip one for a new feature. Core shortcuts include iPad hardware keyboards.
 - Check chat, Settings, command palette and keybindings. Every way in needs a way out and a way to see it (snooze, find snoozed threads, unsnooze). Check local, remote/direct, Encrypted Relay and SSH across devices and environments.
@@ -59,16 +52,6 @@ See [dev setup, ports and auth](docs/operations/00_development.md) and [reusable
 - Prove every fix. [Keep tests](docs/internals/15_testing.md#what-to-test) only for realistic, consequential gaps. Extend one layer or add none. Cover orchestration, persistence, auth, git safety and provider protocols. Drain async work without sleeps or polling. [Browser tests](docs/internals/15_testing.md#web-browser-tests) use `await using screen = await render(...)`. Prove [scenarios](docs/internals/15_testing.md#scenarios) with `vp run scenarios:prove`.
 - New packages share Test. Web scenarios join numbered shards. Weigh file times against ~30s setup before [splitting](docs/operations/00_development.md#ci-timings).
 - For user-visible frontend changes, the primary agent walks the integrated flow in a real client, inspects layout, hierarchy and ergonomics, and fixes rough edges before handoff. Use `test-supaterm-app` for web and `test-supaterm-mobile` for mobile. Subagents never launch dev servers. Run `vp run mobile:install <ios|android> [device-id]` before Metro. Use free Replay (dev) unless behavior requires a real provider, then pick its cheapest suitable model (Haiku or Luna).
-
-## Pull requests
-
-- Only open a PR on explicit request. Use the [PR template](.github/pull_request_template.md).
-- Conventional commit titles, plain language: `fix(web): new threads no longer spike CPU`.
-- Body: the problem in a sentence or two, then how you fixed it. In Verification, list your proof (including ephemeral repro output or captures); `Tests kept: none` is normal when a fix does not clear the keep bar. End with the model and harness that did the work.
-- End commit messages with all `Co-authored-by` lines together: no blank line between them, nothing after them. GitHub drops the credit of any line outside the last paragraph.
-- UI changes need before/after images; motion or timing needs a short video. Upload PR evidence to GitHub—never commit PR-only screenshots or assets.
-- One request is one PR. Split only when asked. Outside contributions follow [CONTRIBUTING.md](CONTRIBUTING.md#one-problem).
-- When babysitting: call `watch_pull_request` and end your turn. Do not poll or sleep. Verify each bot finding against the source, fix real ones, dismiss false positives with a written reason. Stay quiet when nothing is new; stop when bots are green on the latest commit.
 
 ## Documentation
 
