@@ -42,7 +42,7 @@ function plainRow(
   };
 }
 
-export function commentSnippet(comment: ReviewCommentContextRecord, messages: MessageResolver) {
+function commentSnippet(comment: ReviewCommentContextRecord, messages: MessageResolver) {
   const rows: ReviewRenderableLineRow[] = [];
   const rowIdsAfterGap = new Set<string>();
   if (!comment.diff.trim()) return { rows, rowIdsAfterGap };

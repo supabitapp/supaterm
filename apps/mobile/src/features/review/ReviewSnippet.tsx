@@ -22,7 +22,7 @@ const CHANGE_TONES = {
 const CHANGE_SIGNS = { add: "+", delete: "−", context: "" } as const;
 
 /** Every row is mounted and wraps, so a minified file must not reach layout whole. */
-export function boundSnippetRows(rows: ReadonlyArray<ReviewRenderableLineRow>) {
+function boundSnippetRows(rows: ReadonlyArray<ReviewRenderableLineRow>) {
   const bounded: ReviewRenderableLineRow[] = [];
   let remaining = MAX_CHARACTERS;
   for (const row of rows) {
