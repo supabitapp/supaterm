@@ -24,6 +24,7 @@ import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Equal from "effect/Equal";
 import * as FetchHttpClient from "effect/http/FetchHttpClient";
+import * as Latch from "effect/Latch";
 import * as Option from "effect/Option";
 import * as Queue from "effect/Queue";
 import * as Semaphore from "effect/Semaphore";
@@ -355,6 +356,7 @@ export const makeActivityTracker = Effect.fn("MobilePush.activityTracker")(funct
   const clearAlerts = makeClearAlerts(registrations, sentAlerts, privateKey, authorized, post);
   const serviceStart = yield* Clock.currentTimeMillis;
   const queue = yield* Queue.sliding<void>(1);
+  const completion = yield* Latch.make();
   const alertDeliveries = yield* Semaphore.make(4);
   let quick = false;
   let lastPass = 0;
@@ -381,6 +383,9 @@ export const makeActivityTracker = Effect.fn("MobilePush.activityTracker")(funct
     Effect.suspend(() => {
       if (event.type === "run.updated" && isOrchestrationV2RunSettled(event.payload.status))
         recent.set(event.threadId, DateTime.toEpochMillis(event.occurredAt));
+      // A completion must persist its hold even if a restart interrupts the usual event debounce.
+      if (event.type === "run.updated" && event.payload.status === "completed")
+        completion.openUnsafe();
       heldAlerts.noteMessage(event);
       const woken = wake(changesQuickly(event));
       if (event.type === "thread.marked-unread") reads.delete(event.threadId);
@@ -681,7 +686,8 @@ export const makeActivityTracker = Effect.fn("MobilePush.activityTracker")(funct
       const fast = quick;
       quick = false;
       const settle = fast ? 1_000 : Math.max(1_000, lastPass + slowLaneMs - now);
-      yield* Effect.sleep(settle);
+      yield* completion.await.pipe(Effect.timeoutOption(settle));
+      yield* completion.close;
     }
     yield* pass().pipe(
       Effect.catchCause(() =>

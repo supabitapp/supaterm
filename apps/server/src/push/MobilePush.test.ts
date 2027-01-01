@@ -1227,7 +1227,7 @@ it.effect("keeps a held alert through a next turn, which cannot postpone it", ()
 it.effect.each([
   { name: "sends a held alert a restart interrupted", read: false, elapsed: 60 },
   { name: "drops a held alert read before a restart finished", read: true, elapsed: 60 },
-  { name: "keeps a held alert through a restart during confirmation", read: false, elapsed: 3 },
+  { name: "keeps a held alert through a restart during confirmation", read: false, elapsed: 0.5 },
 ] as const)("$name", ({ read, elapsed }) =>
   Effect.gen(function* () {
     const desk = yield* atDesk;
