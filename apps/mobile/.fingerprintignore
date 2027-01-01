@@ -29,3 +29,8 @@ modules/supaterm-iroh/.build/
 modules/supaterm-iroh/.swiftpm/
 modules/supaterm-iroh/android/build/
 modules/supaterm-iroh/Vendor/
+
+# Notification tests
+modules/supaterm-push/.build/
+modules/supaterm-push/Tests/
+modules/supaterm-push/scripts/

@@ -2,6 +2,35 @@ import { assert, it } from "@effect/vitest";
 import { pushKeys, pushPublicKey } from "@supaterm/shared/mobilePush";
 import { type AlertItem, sealActivity, sealCompletion } from "./delivery.ts";
 import { decrypt, openCompletion, openGroupedActivity } from "./testing/crypto.ts";
+import { channel, keys, messages, readSamples } from "./testing/messages.ts";
+
+const openers = {
+  alert: (message) => decrypt(keys, message),
+  clear: (message) => decrypt(keys, message),
+  completion: (message) => openCompletion(keys, message),
+  iosCard: (message) => openGroupedActivity(keys, channel, message),
+  androidCard: (message) => decrypt(keys, message, channel),
+} satisfies Record<
+  (typeof messages)[number]["opens"],
+  (message: { eventId: string; ciphertext: string }) => Promise<unknown>
+>;
+
+// The Swift and Kotlin tests open the same samples, so a host that drifts from them breaks phones.
+it("still seals every message that released phones read", async () => {
+  const samples = readSamples();
+  assert.strictEqual(samples.key, Buffer.from(keys.key).toString("base64url"));
+  assert.strictEqual(samples.channel, channel);
+  assert.deepStrictEqual(
+    samples.messages.map(({ name, opens }) => [name, opens]),
+    messages.map(({ name, opens }) => [name, opens]),
+  );
+  for (const [index, { name, opens, seal }] of messages.entries()) {
+    const sent = seal();
+    const sample = samples.messages[index]!;
+    assert.strictEqual(sent.ciphertext.length, sample.ciphertext.length, name);
+    assert.deepStrictEqual(await openers[opens](sent), await openers[opens](sample), name);
+  }
+});
 
 it("bounds multi-thread activity without truncating the primary request or expiring active work early", async () => {
   const keys = pushKeys(

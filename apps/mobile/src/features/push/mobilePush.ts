@@ -250,6 +250,7 @@ function pushMetadata(id: EnvironmentId, m: M) {
     approval: m(msg("Approval needed")),
     user_input: m(msg("Question waiting")),
     test: m(msg("Notifications are working")),
+    update: m(msg("You have an update")),
   });
 }
 

@@ -1,0 +1,42 @@
+name: Mobile Push
+
+# Hosts and phones update separately. These jobs open the messages hosts send with the
+# decoders in the app, and the server tests check that hosts can still seal them.
+on:
+  pull_request:
+    paths: &inputs
+      - apps/mobile/modules/supaterm-push/**
+      - apps/server/src/push/testing/messages.json
+      - .github/workflows/mobile-push.yml
+  push:
+    branches: [main]
+    paths: *inputs
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mobile-push-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ios:
+    name: Open host messages on iOS
+    runs-on: xcode-27
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: swift test --package-path apps/mobile/modules/supaterm-push
+
+  android:
+    name: Open host messages on Android
+    # This image includes the Kotlin compiler.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: apps/mobile/modules/supaterm-push/scripts/test-android.sh

@@ -17,10 +17,7 @@ import expo.modules.notifications.notifications.presentation.builders.ExpoNotifi
 import expo.modules.notifications.service.ExpoFirebaseMessagingService
 import org.json.JSONArray
 import org.json.JSONObject
-import java.security.Key
 import java.security.MessageDigest
-import javax.crypto.Cipher
-import javax.crypto.spec.GCMParameterSpec
 
 internal fun threadAlertTag(environment: String, thread: String): String {
   val target = "${environment.length}:$environment$thread".toByteArray()
@@ -28,9 +25,10 @@ internal fun threadAlertTag(environment: String, thread: String): String {
 }
 
 private const val EVENT_ID = "supaterm.eventId"
-private const val ALERT_BYTES = 2092
-private const val COMPLETION_BYTES = 508
 private const val MAX_MORE_COMPLETIONS = 4
+
+// Longer than the gateway can still repeat an alert.
+private const val UNREADABLE_SECONDS = 600L
 
 internal fun Context.dismissAlerts(environment: String, events: Set<String>) {
   synchronized(ActivityDismissed::class.java) {
@@ -44,23 +42,6 @@ internal fun Context.dismissAlerts(environment: String, events: Set<String>) {
     if (unread.isEmpty()) manager.cancel(environment, 2)
     refreshCompletions()
   }
-}
-
-internal fun openPush(
-  raw: ByteArray,
-  eventId: String,
-  key: Key,
-  channel: String? = null
-): JSONObject {
-  val cipher = Cipher.getInstance("AES/GCM/NoPadding")
-  cipher.init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(128, raw, 16, 12))
-  val prefix = when {
-    channel != null -> "supaterm-live-v1:$channel:"
-    raw.size == COMPLETION_BYTES -> "supaterm-completion-v1:"
-    else -> "supaterm-push-v1:"
-  }
-  cipher.updateAAD((prefix + eventId).toByteArray())
-  return JSONObject(String(cipher.doFinal(raw, 28, raw.size - 28), Charsets.UTF_8))
 }
 
 private class Push(
@@ -90,20 +71,6 @@ private fun completionEnvelopes(json: String): List<Pair<String, String>> {
   }
 }
 
-private fun isCompletion(alert: JSONObject): Boolean {
-  val items = alert.optJSONArray("items")
-  val finished = when (alert.getString("kind")) {
-    "completed" -> true
-    "batch" -> items != null && items.length() in 1..alert.getInt("count") &&
-      (0 until items.length()).all {
-        val item = items.getJSONArray(it)
-        item.getString(0) == "completed" && !item.isNull(2)
-      }
-    else -> false
-  }
-  return finished && alert.getString("threadId").isNotEmpty()
-}
-
 class PushService : ExpoFirebaseMessagingService() {
   override fun onMessageReceived(remoteMessage: RemoteMessage) {
     remoteMessage.data["challenge"]?.let {
@@ -113,54 +80,78 @@ class PushService : ExpoFirebaseMessagingService() {
     val eventId = remoteMessage.data["eventId"]
     val ciphertext = remoteMessage.data["ciphertext"]
     if (eventId != null && ciphertext != null) {
-      runCatching { receive(eventId, ciphertext, remoteMessage.data) }
+      // The gateway sends alerts at high priority and everything silent at normal priority.
+      val silent = remoteMessage.originalPriority != RemoteMessage.PRIORITY_HIGH
+      runCatching { receive(eventId, ciphertext, remoteMessage.data, silent) }
     }
   }
 
-  private fun receive(eventId: String, ciphertext: String, data: Map<String, String>) {
+  private fun receive(
+    eventId: String,
+    ciphertext: String,
+    data: Map<String, String>,
+    silent: Boolean
+  ) {
     val channel = data["channel"]
     if (channel != null) {
-      val push = open(eventId, ciphertext, channel)
+      val push = open(eventId, ciphertext, channel) ?: return
       recordActivity(push.id, channel, push.alert, eventId, ciphertext)
       return
     }
     val more = data["moreCompletions"]
       ?.let { runCatching { completionEnvelopes(it) }.getOrNull() }.orEmpty()
-    display(listOf(eventId to ciphertext) + more)
+    display(listOf(eventId to ciphertext) + more, silent)
   }
 
-  private fun display(envelopes: List<Pair<String, String>>) {
+  private fun display(envelopes: List<Pair<String, String>>, silent: Boolean) {
     val manager = getSystemService(NotificationManager::class.java)
     require(manager.areNotificationsEnabled())
     val combined = envelopes.size > 1
     synchronized(ActivityDismissed::class.java) {
-      val pushes = envelopes.mapNotNull { (eventId, ciphertext) ->
+      val unreadable = mutableListOf<Pair<String, String>>()
+      val pushes = envelopes.filterNot { wasHandled(it.first) }.mapNotNull { envelope ->
         runCatching {
-          open(eventId, ciphertext).takeIf { (it.completion || !combined) && admit(it) }
-        }.getOrNull()
+          open(envelope.first, envelope.second)
+            ?.takeIf { (it.completion || !combined) && admit(it) }
+        }.onFailure { unreadable += envelope }.getOrNull()
       }
       if (pushes.size > 1) {
         showCompletions(manager, pushes)
       } else {
-        pushes.firstOrNull()?.let { showAlert(manager, it) }
+        val fallback = unreadable.takeUnless { silent }?.firstOrNull()
+        (pushes.firstOrNull() ?: fallback?.let(::unreadableAlert))?.let { showAlert(manager, it) }
       }
     }
   }
 
-  private fun open(eventId: String, ciphertext: String, channel: String? = null): Push {
+  private fun wasHandled(eventId: String) =
+    pushPrefs().contains("seen.$eventId") || wasCleared(eventId)
+
+  /** Matches the fallback iOS shows, for alerts only a newer app can read. */
+  private fun unreadableAlert(envelope: Pair<String, String>): Push? {
+    val (eventId, ciphertext) = envelope
+    val id = Base64.encodeToString(Base64.decode(ciphertext, ENCODING), 0, 16, ENCODING)
+    val metadata = JSONObject(pushPrefs().getString(id, null) ?: return null)
+    val now = System.currentTimeMillis() / 1000
+    val alert = JSONObject().put("kind", "update").put("expiresAt", now + UNREADABLE_SECONDS)
+    return Push(id, eventId, metadata, alert, false)
+      .takeIf { claimAlert(it.tag, eventId, alert, now) }
+  }
+
+  /** Null when nothing is left to show. Throws when this build cannot read the message. */
+  private fun open(eventId: String, ciphertext: String, channel: String? = null): Push? {
     val raw = Base64.decode(ciphertext, ENCODING)
     val completion = channel == null && raw.size == COMPLETION_BYTES
     require((completion || raw.size == ALERT_BYTES) && eventId.length == 43)
     val id = Base64.encodeToString(raw, 0, 16, ENCODING)
     val prefs = pushPrefs()
-    val metadata = JSONObject(requireNotNull(prefs.getString(id, null)))
+    val metadata = JSONObject(prefs.getString(id, null) ?: return null)
     val key = requireNotNull(keyStore().getKey("push.$id", null))
     val alert = openPush(raw, eventId, key, channel)
     val now = System.currentTimeMillis() / 1000
-    require(alert.getInt("version") == 1 && alert.getLong("expiresAt") > now)
-    require(!prefs.contains("seen.$eventId") && !wasCleared(eventId))
-    require(!completion || isCompletion(alert))
-    return Push(id, eventId, metadata, alert, completion)
+    val expired = alert.getLong("expiresAt") <= now
+    if (!expired) require(alert.getInt("version") == 1 && (!completion || isCompletion(alert)))
+    return if (expired) null else Push(id, eventId, metadata, alert, completion)
   }
 
   private fun admit(push: Push): Boolean {
@@ -169,7 +160,7 @@ class PushService : ExpoFirebaseMessagingService() {
       dismissAlerts(push.environment, (0 until events.length()).map(events::getString).toSet())
       return false
     }
-    require(push.kind in setOf("completed", "failed", "approval", "user_input", "test", "batch"))
+    require(push.kind in ALERT_KINDS)
     val claimed = claimAlert(push.tag, push.eventId, push.alert, System.currentTimeMillis() / 1000)
     val visible = !push.batch && SupatermPushModule.foreground &&
       SupatermPushModule.visibleThreads.containsKey(push.environment to push.thread)
@@ -188,9 +179,7 @@ class PushService : ExpoFirebaseMessagingService() {
     val notification = buildNotification(manager, push)
     manager.notify(push.tag, 0, notification)
     if (coversCard(manager, push.alert, notification)) recordCoveredResult(push.id, push.alert)
-    if (push.thread.isNotEmpty()) {
-      updateSummary(manager, push.environment, push.metadata, push.tag, false)
-    }
+    updateSummary(manager, push.environment, push.metadata, push.tag, false)
   }
 
   private fun showCompletions(manager: NotificationManager, pushes: List<Push>) {
@@ -239,7 +228,8 @@ class PushService : ExpoFirebaseMessagingService() {
     val metadata = push.metadata
     val alert = push.alert
     val kind = push.kind
-    val label = metadata.getString(kind)
+    // Labels saved by an older app have no "update".
+    val label = metadata.optString(kind, "You have an update")
     val tap = tapIntent(metadata, alert)
     val items = alert.optJSONArray("items")
     val lines = items?.let { list ->
@@ -266,11 +256,8 @@ class PushService : ExpoFirebaseMessagingService() {
           (0 until items.length()).all { items.getJSONArray(it).getString(0) == "completed" }
         )
     val builder = alertBuilder(manager, metadata, completed)
-    if (alert.has("threadId")) {
-      builder.setGroup("threads.${push.environment}")
-      if (items == null) builder.addThreadAction(metadata, kind, tap)
-    }
-    return builder
+    if (alert.has("threadId") && items == null) builder.addThreadAction(metadata, kind, tap)
+    return builder.setGroup("threads.${push.environment}")
       .addExtras(Bundle().apply { putString(EVENT_ID, push.eventId) })
       .setStyle(Notification.BigTextStyle().bigText(body))
       .setSmallIcon(notificationIcon()).apply { notificationColor()?.let { setColor(it) } }
