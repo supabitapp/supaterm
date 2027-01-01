@@ -21,7 +21,6 @@ export function AppUpdateToast(props: {
   return (
     <SwipeableNotice
       label={message}
-      wide
       swipeDirection="horizontal"
       onDismiss={() => setAppUpdateOffered(false)}
     >

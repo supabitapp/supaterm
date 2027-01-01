@@ -528,6 +528,14 @@ describe("thread action undo", () => {
     expect(readThreadUndoNotices().map(({ title }) => title)).toEqual(["Second"]);
   });
 
+  it("drops a Snoozed undo once the same thread is unpinned", async () => {
+    const actions = useThreadListActions();
+    const thread = makeThread({ pinnedAt: "2026-09-02T00:00:00.000Z", pinOrderKey: "m" });
+    await actions.snoozeThread(thread, "2099-01-01T09:00:00.000Z");
+    await actions.unpinThread(thread);
+    expect(readThreadUndoNotices().map(({ action }) => action)).toEqual(["Unpinned"]);
+  });
+
   it("expires undo after five seconds", async () => {
     vi.useFakeTimers();
     await useThreadListActions().unpinThread(makeThread());

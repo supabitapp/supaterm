@@ -6,7 +6,7 @@ export interface ThreadUndoClaim {
   readonly finish: () => void;
 }
 
-type UndoOffer = {
+type UndoNotice = {
   readonly action: "Done" | "Snoozed" | "Unpinned";
   /** Names the affected threads, so stacked notices can be told apart. */
   readonly title: string;
@@ -19,16 +19,16 @@ type UndoOffer = {
 const UNDO_WINDOW_MS = 5_000;
 
 /** Oldest first, by when the action started. */
-let notices: ReadonlyArray<UndoOffer> = [];
-const expiries = new Map<UndoOffer, ReturnType<typeof setTimeout>>();
+let notices: ReadonlyArray<UndoNotice> = [];
+const expiries = new Map<UndoNotice, ReturnType<typeof setTimeout>>();
 const listeners = new Set<() => void>();
 
-function publish(next: ReadonlyArray<UndoOffer>) {
+function publish(next: ReadonlyArray<UndoNotice>) {
   notices = next;
   for (const listener of listeners) listener();
 }
 
-function scheduleExpiry(notice: UndoOffer) {
+function scheduleExpiry(notice: UndoNotice) {
   clearTimeout(expiries.get(notice));
   expiries.set(
     notice,
@@ -40,7 +40,7 @@ export function readThreadUndoNotices() {
   return notices;
 }
 
-export function dismissThreadUndoNotice(notice: UndoOffer) {
+export function dismissThreadUndoNotice(notice: UndoNotice) {
   if (!notices.includes(notice)) return;
   clearTimeout(expiries.get(notice));
   expiries.delete(notice);
@@ -59,12 +59,12 @@ ThreadUndo.subscribe(() => {
   }
 });
 
-export function showThreadUndoNotice(offer: UndoOffer) {
+export function showThreadUndoNotice(offer: UndoNotice) {
   if (!offer.claim.isCurrent()) {
     offer.claim.finish();
     return;
   }
-  const notice: UndoOffer = {
+  const notice: UndoNotice = {
     ...offer,
     undo: async () => {
       if (!notices.includes(notice) || !offer.claim.isCurrent()) return;

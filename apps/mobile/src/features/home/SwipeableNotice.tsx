@@ -1,4 +1,4 @@
-import { Platform, Pressable, StyleSheet, View } from "react-native";
+import { Platform, StyleSheet, View } from "react-native";
 import { GestureDetector, usePanGesture } from "react-native-gesture-handler";
 import Animated, {
   cubicBezier,
@@ -44,22 +44,24 @@ export interface NoticeStackPlace {
   readonly lift: number;
   /** How many notices are in front of this one in a collapsed stack. */
   readonly depth: number;
+  readonly spread: boolean;
   /** Opens or closes the stack. Absent when there is nothing to open. */
   readonly onToggle?: () => void;
 }
 
 export function SwipeableNotice(props: {
   readonly label: string;
-  readonly wide?: boolean;
   readonly swipeDirection?: "down" | "horizontal";
   readonly onDismiss: () => void;
   readonly stack?: NoticeStackPlace;
+  /** The notice's full height, including any open details. */
+  readonly onHeightChange?: (height: number) => void;
   readonly children: ReactNode;
 }) {
   const gt = useGT();
   const reduceMotion = useReduceMotion();
   const motionReduced = useReducedMotionPreference();
-  const { lift = 0, depth = 0, onToggle } = props.stack ?? {};
+  const { lift = 0, depth = 0, spread = false, onToggle } = props.stack ?? {};
   const exitTiming = {
     duration: MOBILE_MOTION.exit,
     easing: Easing.in(Easing.cubic),
@@ -138,11 +140,12 @@ export function SwipeableNotice(props: {
         <GestureDetector gesture={gesture}>
           <Animated.View
             collapsable={false}
-            className={props.wide ? "w-full" : "max-w-full self-center"}
+            className="w-full"
             style={animatedStyle}
             onLayout={(event) => {
               const { width, height } = event.nativeEvent.layout;
               extent.set(horizontal ? width : height);
+              props.onHeightChange?.(height);
             }}
             onAccessibilityEscape={props.onDismiss}
           >
@@ -152,7 +155,9 @@ export function SwipeableNotice(props: {
               accessibilityLabel={props.label}
               accessibilityActions={[
                 { name: "dismiss", label: gt`Dismiss` },
-                ...(onToggle ? [{ name: "toggle", label: gt`Show all` }] : []),
+                ...(onToggle
+                  ? [{ name: "toggle", label: spread ? gt`Show less` : gt`Show all` }]
+                  : []),
               ]}
               onAccessibilityAction={(event) =>
                 event.nativeEvent.actionName === "toggle" ? onToggle?.() : props.onDismiss()
@@ -160,13 +165,7 @@ export function SwipeableNotice(props: {
               pointerEvents="none"
               style={StyleSheet.absoluteFill}
             />
-            {onToggle ? (
-              <Pressable accessible={false} onPress={onToggle}>
-                {props.children}
-              </Pressable>
-            ) : (
-              props.children
-            )}
+            {props.children}
           </Animated.View>
         </GestureDetector>
       </Animated.View>

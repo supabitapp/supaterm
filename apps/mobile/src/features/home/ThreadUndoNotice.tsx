@@ -9,7 +9,7 @@ import { environmentPresentations } from "../../state/presentation";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { SwipeableNotice, useNoticeBottom, type NoticeStackPlace } from "./SwipeableNotice";
 import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from "react";
-import { View } from "react-native";
+import { Pressable, View } from "react-native";
 import type { AppSymbolName } from "../../components/ui/AppSymbol";
 import { Button } from "../../components/ui/Button";
 import { Toast } from "../../components/ui/Toast";
@@ -74,7 +74,7 @@ export function ThreadUndoNotice(props: {
         pointerEvents="box-none"
         onLayout={(event) => {
           const { height } = event.nativeEvent.layout;
-          props.onClearanceChange(height > 0 ? bottom + height + 8 : 0);
+          props.onClearanceChange(height > 0 ? bottom + height + NOTICE_GAP : 0);
         }}
       >
         {props.selectionBar}
@@ -91,6 +91,7 @@ export function ThreadUndoNotice(props: {
       <HostPressurePill
         onOpenThread={props.onOpenThread}
         onCollapsedHeightChange={reportPillHeight}
+        onHeightChange={(height) => setUndoLift(height + NOTICE_GAP)}
         fallback={<ServiceNotice onCollapsedHeightChange={reportPillHeight} />}
       />
       <UndoNoticeStack lift={undoLift} />
@@ -105,6 +106,7 @@ function UndoNoticeStack(props: { readonly lift: number }) {
   const [height, setHeight] = useState(0);
   const stacked = notices.length > 1;
   if (spread && !stacked) setSpread(false);
+  if (height > 0 && notices.length === 0) setHeight(0);
   const toggle = () => {
     if (!spread) extendThreadUndoNotices();
     setSpread(!spread);
@@ -118,9 +120,10 @@ function UndoNoticeStack(props: { readonly lift: number }) {
         stack={{
           lift: props.lift + behind * (spread ? height + NOTICE_GAP : NOTICE_GAP),
           depth: spread ? 0 : behind,
+          spread,
           onToggle: stacked ? toggle : undefined,
         }}
-        onHeightChange={setHeight}
+        onHeightChange={(next) => setHeight((tallest) => Math.max(tallest, next))}
       />
     );
   });
@@ -159,7 +162,6 @@ function ServiceNotice(props: {
     <SwipeableNotice
       key={notice.environmentId}
       label={`${title}. ${description}`}
-      wide
       onDismiss={dismiss}
     >
       <Toast
@@ -222,19 +224,20 @@ function SwipeableUndoNotice(props: {
   return (
     <SwipeableNotice
       label={`${message}. ${notice.title}`}
-      wide
       stack={props.stack}
       onDismiss={() => dismissThreadUndoNotice(notice)}
     >
-      <Toast
-        variant="capsule"
-        message={message}
-        description={notice.title}
-        recessed={props.stack.depth > 0}
-        onCollapsedHeightChange={props.onHeightChange}
-        icon={content.icon}
-        action={<Button label={gt`Undo`} onPress={() => void notice.undo()} />}
-      />
+      <Pressable accessible={false} disabled={!props.stack.onToggle} onPress={props.stack.onToggle}>
+        <Toast
+          variant="capsule"
+          message={message}
+          description={notice.title}
+          recessed={props.stack.depth > 0}
+          onCollapsedHeightChange={props.onHeightChange}
+          icon={content.icon}
+          action={<Button label={gt`Undo`} onPress={() => void notice.undo()} />}
+        />
+      </Pressable>
     </SwipeableNotice>
   );
 }
