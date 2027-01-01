@@ -17,8 +17,6 @@ export function DraftEnvironmentControl(props: {
   readonly showsOffline: boolean;
   readonly machineKind: EnvironmentMachineKind;
   readonly disabled: boolean;
-  /** Shows the machine without offering another. */
-  readonly locked: boolean;
   /** Omitted when the draft cannot move to another environment. */
   readonly onChooseEnvironment?: () => void;
 }) {
@@ -27,7 +25,7 @@ export function DraftEnvironmentControl(props: {
   const pickable = props.onChooseEnvironment !== undefined;
   return (
     <Pressable
-      accessibilityRole={pickable ? "button" : undefined}
+      accessibilityRole={pickable ? "button" : "text"}
       accessibilityLabel={
         pickable
           ? disconnected

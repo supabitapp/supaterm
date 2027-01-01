@@ -55,16 +55,6 @@ export const shownConnectionPhaseAtom = createShownConnectionPhaseAtom({
   connectionPhaseAtom: environmentPresentations.connectionPhaseAtom,
   appReturningAtom,
 });
-export const environmentThreadShells = createEnvironmentThreadShellAtoms({
-  hiddenThreadTagsAtom: serverEnvironment.hiddenThreadTagsAtom,
-  catalogValueAtom: environmentCatalog.catalogValueAtom,
-  connectionPhaseAtom: shownConnectionPhaseAtom,
-  snapshotAtom: directThreadEnvironment.snapshotAtom,
-  shellStateAtom: environmentShell.stateValueAtom,
-  threadFamilyAtom: threadFamilies.familyAtom,
-  subagentsSourceAtom: environmentThreadDetails.subagentsSourceAtom,
-  threadGroupsEnabledAtom: serverEnvironment.threadGroupsEnabledAtom,
-});
 
 const threadDetailReadyAtom = createThreadDetailReadiness({
   outcomesAtom: pendingThreadCreationOutcomesAtom,
@@ -80,6 +70,17 @@ export const environmentThreads = { stateAtom: messagePins.stateAtom };
 export const environmentThreadDetails = createEnvironmentThreadDetailAtoms(
   environmentThreads.stateAtom,
 );
+export const environmentThreadShells = createEnvironmentThreadShellAtoms({
+  hiddenThreadTagsAtom: serverEnvironment.hiddenThreadTagsAtom,
+  catalogValueAtom: environmentCatalog.catalogValueAtom,
+  connectionPhaseAtom: shownConnectionPhaseAtom,
+  snapshotAtom: directThreadEnvironment.snapshotAtom,
+  shellStateAtom: environmentShell.stateValueAtom,
+  threadFamilyAtom: threadFamilies.familyAtom,
+  subagentsSourceAtom: environmentThreadDetails.subagentsSourceAtom,
+  threadGroupsEnabledAtom: serverEnvironment.threadGroupsEnabledAtom,
+});
+
 export const threadEnvironment = {
   ...directThreadEnvironment,
   reorderQueuedRun: withOptimisticQueueMove(

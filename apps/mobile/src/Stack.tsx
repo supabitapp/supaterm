@@ -420,7 +420,10 @@ const SETTINGS_SCREENS = {
   }),
   SettingsThreads: createNativeStackScreen({
     screen: SettingsThreadsRouteScreen,
-    linking: { path: "settings/thread-preferences", alias: ["settings/threads"] },
+    linking: {
+      path: "settings/thread-preferences",
+      alias: ["settings/threads", "settings/labs", "settings/beta"],
+    },
     options: settingsPage(),
   }),
   SettingsAbout: createNativeStackScreen({

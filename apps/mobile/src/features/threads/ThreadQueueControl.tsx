@@ -40,7 +40,6 @@ import { scopedThreadKey } from "../../lib/scopedEntities";
 import { useUniwindTheme } from "../../lib/useUniwindTheme";
 import { useEnvironmentServerConfig, useQuietThreadShell } from "../../state/entities";
 import { noteActivitySend } from "../push/subscriptions";
-import type { ThreadSwipeAccessibility } from "../home/thread-swipe-actions";
 import { useMissingWorkspace } from "./useThreadWorkspace";
 import { appAtomRegistry } from "../../state/atom-registry";
 import {
@@ -230,7 +229,12 @@ export function ThreadQueueSheet({ route }: StaticScreenProps<QueueTarget>) {
           confirmText: restart.confirmText,
           cancelText: restart.cancelText,
           onConfirm: async () => {
-            if (busyRef.current) return;
+            if (
+              !readEnvironmentScope(target.environmentId, AuthOrchestrationOperateScope) ||
+              appAtomRegistry.get(movingAtom) ||
+              busyRef.current
+            )
+              return;
             busyRef.current = true;
             setBusyRunId(runId);
             const retry = await promote({
@@ -343,15 +347,6 @@ export function ThreadQueueSheet({ route }: StaticScreenProps<QueueTarget>) {
         const title =
           controls.displayText.trim() ||
           (attachments.length > 0 ? gt`Attachments` : gt`Queued message`);
-        // iOS exposes the menu around the row to VoiceOver, not the row, so both carry the action.
-        const removeAccessibility: ThreadSwipeAccessibility = {
-          accessibilityActions: controls.canDismiss
-            ? [{ name: "remove", label: m(REMOVE_QUEUED_MESSAGE_ACCESSIBILITY_LABEL) }]
-            : [],
-          onAccessibilityAction: ({ nativeEvent }) => {
-            if (nativeEvent.actionName === "remove") void act(run.id, "remove");
-          },
-        };
         return (
           <Reanimated.View
             key={run.id}
@@ -480,7 +475,6 @@ function QueueRowSwipeable(props: {
       failOffsetY={[-12, 12]}
       containerStyle={{ backgroundColor: props.background, flex: 1 }}
       childrenContainerStyle={{ backgroundColor: props.background }}
-      onSwipeableClose={() => setOpen(false)}
       onSwipeableOpen={() => setIsOpen(true)}
       onSwipeableClose={() => setIsOpen(false)}
       renderRightActions={() => (

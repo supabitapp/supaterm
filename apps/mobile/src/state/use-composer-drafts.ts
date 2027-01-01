@@ -11,6 +11,7 @@ import {
   insertInAddedOrder,
 } from "@supaterm/client-runtime/state/attachments";
 import { useAtomValue } from "@effect/atom-react";
+import { getMessages, msg } from "gt-react-native";
 import {
   EnvironmentId as EnvironmentIdSchema,
   ForwardCompatibleArray,
@@ -742,6 +743,7 @@ function cancelPersistDebounce(): void {
   clearTimeout(persistTimer);
   persistTimer = null;
 }
+
 const reportDraftSave = createDraftSaveReporter(() => {
   void Promise.all([getMessages(), import("../components/ui/Dialog")]).then(([m, Dialog]) =>
     Dialog.alert(
@@ -1024,14 +1026,20 @@ async function writePersistedComposerState(
 function persistDirtyComposerState(): Promise<void> {
   cancelPersistDebounce();
   return persistenceQueue.run(async () => {
-    await waitForComposerDraftsLoaded();
-    const generation = dirtyGeneration;
-    if (generation === persistedGeneration) return;
-    await writePersistedComposerState(
-      savableComposerDrafts(),
-      appAtomRegistry.get(stickyComposerModelSelectionAtom),
-    );
-    persistedGeneration = generation;
+    try {
+      await waitForComposerDraftsLoaded();
+      const generation = dirtyGeneration;
+      if (generation === persistedGeneration) return;
+      await writePersistedComposerState(
+        savableComposerDrafts(),
+        appAtomRegistry.get(stickyComposerModelSelectionAtom),
+      );
+      persistedGeneration = generation;
+      reportDraftSave(true);
+    } catch (error) {
+      reportDraftSave(false);
+      throw error;
+    }
   });
 }
 

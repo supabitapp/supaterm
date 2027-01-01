@@ -35,7 +35,7 @@ import {
 import { useAtomCommand } from "../../../state/use-atom-command";
 import { useQuietThreadStructure } from "../../../state/use-thread-detail";
 import { vcsEnvironment } from "../../../state/vcs";
-import { T, useGT, msg, useMessages, plural, part } from "gt-react-native";
+import { T, useGT, msg, useMessages } from "gt-react-native";
 
 import type { MessageResolver } from "../../../i18n/messages";
 

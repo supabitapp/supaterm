@@ -18,7 +18,7 @@ import { RegistryContext, useAtomMount, useAtomValue } from "@effect/atom-react"
 import { AnimatedLegendList } from "@legendapp/list/reanimated";
 import { DisclosureChevron } from "../../components/ui/DisclosureChevron";
 import { useThreadListMotion } from "./use-thread-list-motion";
-import { getProviderOptionCurrentLabel } from "@supaterm/shared/model";
+import { getProviderOptionCurrentLabel, normalizeSelectionOptions } from "@supaterm/shared/model";
 import {
   useNavigation,
   useRoute,

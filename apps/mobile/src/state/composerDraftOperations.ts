@@ -15,16 +15,26 @@ interface ComposerDraftOperation {
 
 const operationsByDraftKey = new Map<string, Set<ComposerDraftOperation>>();
 
-export const composerAttachmentImportAtom = Atom.family((draftKey: string) =>
-  Atom.make(() => hasComposerAttachmentImports(draftKey)),
+/** Drafts with files still being imported, which hold nothing yet but follow a moved thread. */
+export const composerAttachmentImportKeysAtom = Atom.make<ReadonlyArray<string>>([]).pipe(
+  Atom.keepAlive,
 );
+
+export const composerAttachmentImportAtom = Atom.family((draftKey: string) =>
+  Atom.make((get) => get(composerAttachmentImportKeysAtom).includes(draftKey)),
+);
+
+function publishAttachmentImportKeys(): void {
+  appAtomRegistry.set(
+    composerAttachmentImportKeysAtom,
+    [...operationsByDraftKey.keys()].filter(hasComposerAttachmentImports),
+  );
+}
 
 function addOperation(operation: ComposerDraftOperation): void {
   const operations = operationsByDraftKey.get(operation.draftKey) ?? new Set();
   operations.add(operation);
   operationsByDraftKey.set(operation.draftKey, operations);
-  if (operation.importsAttachments)
-    appAtomRegistry.refresh(composerAttachmentImportAtom(operation.draftKey));
 }
 
 function removeOperation(operation: ComposerDraftOperation): void {
@@ -32,8 +42,6 @@ function removeOperation(operation: ComposerDraftOperation): void {
   if (operations?.delete(operation) && operations.size === 0) {
     operationsByDraftKey.delete(operation.draftKey);
   }
-  if (operation.importsAttachments)
-    appAtomRegistry.refresh(composerAttachmentImportAtom(operation.draftKey));
 }
 
 export function hasComposerDraftOperations(draftKey: string): boolean {
@@ -73,7 +81,7 @@ export function startComposerDraftOperation(draftKey: string): {
     draftKey: () => operation.draftKey,
     startAttachmentImport: () => {
       operation.importsAttachments = true;
-      appAtomRegistry.refresh(composerAttachmentImportAtom(operation.draftKey));
+      publishAttachmentImportKeys();
     },
   };
 }
@@ -101,7 +109,7 @@ export function abortComposerDraftOperations(draftKey: string): void {
   if (!operations) return;
   const importing = hasComposerAttachmentImports(draftKey);
   operationsByDraftKey.delete(draftKey);
-  appAtomRegistry.refresh(composerAttachmentImportAtom(draftKey));
+  if (importing) publishAttachmentImportKeys();
   for (const { controller } of operations) controller.abort();
 }
 

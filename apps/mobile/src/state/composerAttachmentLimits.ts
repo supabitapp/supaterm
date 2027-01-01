@@ -6,6 +6,7 @@ import { composerDraftEnvironmentId } from "../lib/composerAttachmentUploadQueue
 import type { DraftComposerAttachment } from "../lib/composerImages";
 import { appAtomRegistry } from "./atom-registry";
 import { environmentServerConfigsAtom } from "./server";
+import { threadOutboxManager } from "./thread-outbox";
 import { getComposerDraftSnapshot } from "./use-composer-drafts";
 
 /**
@@ -21,7 +22,7 @@ export function selectDraftServerAttachments(
   const environmentId = composerDraftEnvironmentId(
     draftKey,
     configs.keys(),
-    [],
+    Object.values(appAtomRegistry.get(threadOutboxManager.queuedMessagesByThreadKeyAtom)).flat(),
     getComposerDraftSnapshot(draftKey),
   );
   const config = environmentId === null ? null : configs.get(environmentId);

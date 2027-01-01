@@ -29,7 +29,7 @@ import { Sheet } from "../../components/ui/Sheet";
 import { serverEnvironment } from "../../state/server";
 import { useEnvironmentScope } from "../../state/session";
 import { useAtomCommand } from "../../state/use-atom-command";
-import { isNewTaskDraftKey, setComposerContextImporting } from "../../state/use-composer-drafts";
+import { setComposerContextImporting } from "../../state/use-composer-drafts";
 
 const EXAMPLE_KEY_NAME = "API_KEY";
 const NO_SOURCES: ReadonlyArray<SecretRequestSource> = [];
@@ -39,7 +39,8 @@ const EMPTY_SECRET_PROVIDERS: ServerSettings["secretProviders"] = {};
 export function ComposerAddSecretSheet(props: {
   readonly environmentId: EnvironmentId;
   readonly threadId: ThreadId;
-  readonly draftKey: string;
+  /** Set for a task that has not started, which can still move to another machine. */
+  readonly draftKey: string | null;
   readonly takenNames: readonly string[];
   readonly onAdded: (reference: string) => void;
   readonly onClose: () => void;
@@ -94,10 +95,9 @@ export function ComposerAddSecretSheet(props: {
     setError(null);
     // iOS offers to save a masked field that leaves the screen with text in it as a password.
     setValue("");
-    // Keeps a new task on this machine until the reference is in. A thread never moves, and a
-    // paste still importing there owns the same flag.
-    const holdsDraft = isNewTaskDraftKey(props.draftKey);
-    if (holdsDraft) setComposerContextImporting(props.draftKey, true);
+    // Keeps the task on this machine until the reference is in.
+    const { draftKey } = props;
+    if (draftKey !== null) setComposerContextImporting(draftKey, true);
     const result = await storeKey({
       environmentId: props.environmentId,
       input:
@@ -108,16 +108,15 @@ export function ComposerAddSecretSheet(props: {
     })
       .then((stored) => {
         if (stored._tag === "Success")
-          props.onAdded(pastedSecretReference(trimmedName, stored.value.file));
+          props.onAdded(pastedSecretReference(name, stored.value.file));
         return stored;
       })
       .finally(() => {
-        if (holdsDraft) setComposerContextImporting(props.draftKey, false);
+        if (draftKey !== null) setComposerContextImporting(draftKey, false);
         inFlight.current = false;
         setSaving(false);
       });
     if (result._tag === "Success") {
-      props.onAdded(pastedSecretReference(name, result.value.file));
       props.onClose();
       return;
     }

@@ -120,6 +120,7 @@ function GitOverviewSheetContent(props: GitOverviewSheetProps) {
   const gitState = useSelectedThreadGitState(repository);
   const gitActions = useSelectedThreadGitActions(repository);
   const { canWriteSourceControl } = gitActions;
+  const canLinkPullRequest = repository === undefined && linkedPrActions.canLink;
 
   const gitStatus = useEnvironmentQuery(
     selectedThread !== null && selectedThreadCwd !== null
@@ -497,9 +498,17 @@ function GitOverviewSheetContent(props: GitOverviewSheetProps) {
         />
       ) : null}
 
-      {repository !== undefined ? (
-        isPinnedRepository ? (
-          <ListSection>
+      {reviewsChanges || isPinnedRepository || canLinkPullRequest ? (
+        <ListSection separated separatorInset="text">
+          {reviewsChanges ? (
+            <ListRow
+              icon="text.bubble"
+              label={gt`Review changes`}
+              disabled={busy}
+              onPress={openReview}
+            />
+          ) : null}
+          {isPinnedRepository ? (
             <ListActionRow
               icon="pin.slash"
               label={gt`Remove from this thread`}
@@ -510,28 +519,8 @@ function GitOverviewSheetContent(props: GitOverviewSheetProps) {
                 navigation.goBack();
               }}
             />
-          </ListSection>
-        ) : null
-      ) : reviewsChanges || linkedPrActions.canLink ? (
-        <ListSection separated separatorInset="text">
-          {reviewsChanges ? (
-            <ListRow
-              icon="text.bubble"
-              label={gt`Review changes`}
-              disabled={busy}
-              onPress={() => {
-                const params = { environmentId, threadId };
-                if (presentation === "sheet") {
-                  navigation.dispatch(StackActions.replace("ThreadReview", params));
-                } else {
-                  presentRoute(() =>
-                    navigation.dispatch(CommonActions.navigate("ThreadReview", params)),
-                  );
-                }
-              }}
-            />
           ) : null}
-          {isRepo ? (
+          {repository === undefined && isRepo ? (
             <ListRow
               icon="point.topleft.down.curvedto.point.bottomright.up"
               label={gt`Branches & worktrees`}
@@ -546,7 +535,7 @@ function GitOverviewSheetContent(props: GitOverviewSheetProps) {
               }
             />
           ) : null}
-          {linkedPrActions.canLink ? (
+          {canLinkPullRequest ? (
             <ListActionRow
               icon="link"
               label={gt`${select(

@@ -476,7 +476,7 @@ import {
   THREAD_FEED_MAINTAIN_VISIBLE_CONTENT_POSITION,
 } from "./threadFeedEndFollow";
 import { useMessageTimeFormatter } from "./useMessageTimeFormatter";
-import { T, useMessages, useGT, msg, part, plural, useLocale } from "gt-react-native";
+import { T, useMessages, useGT, msg, useLocale } from "gt-react-native";
 import { threadErrorText } from "@supaterm/client-runtime/state/threads";
 import { type MessageResolver } from "../../i18n/messages";
 
@@ -582,6 +582,8 @@ export interface ThreadFeedProps {
   readonly historyControls?: ThreadFeedHistoryControls;
   readonly pins?: ThreadFeedPins;
   readonly messageJump?: MessageJump | null;
+  /** The thread is syncing, so a jump's message can be newer than the saved copy on screen. */
+  readonly catchingUp?: boolean;
   readonly onMessageJumpFailed?: MessageJumpHandlers["fail"];
   readonly contentMaxWidth?: number;
   readonly contentSideInsets?: { readonly left: number; readonly right: number };
@@ -2520,19 +2522,7 @@ function renderFeedEntry(
   }
 
   if (entry.type === "run-fold") {
-    const active = !entry.expanded && entry.agents?.active;
-    const count = !entry.expanded && (active || entry.agents?.total);
-    const agentsLabel = entry.agentsOnly
-      ? entry.label
-      : !count
-        ? null
-        : active
-          ? props.resolve(
-              msg`${plural({ count }, { one: part`${{ count }} active agent`, other: part`${{ count }} active agents` })}`,
-            )
-          : props.resolve(
-              msg`${plural({ count }, { one: part`${{ count }} agent`, other: part`${{ count }} agents` })}`,
-            );
+    const agentsLink = runFoldAgentsLink(entry, props.resolve);
     return (
       <View className="mb-1 flex-row items-center border-b border-border-subtle px-2">
         {entry.agentsOnly ? null : entry.workingSince && !entry.agents ? (
@@ -2557,7 +2547,7 @@ function renderFeedEntry(
         {agentsLink ? (
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel={props.resolve(msg`Open agents, ${{ agents: agentsLabel }}`)}
+            accessibilityLabel={props.resolve(msg`Open agents, ${{ agents: agentsLink.label }}`)}
             accessibilityHint={props.resolve(msg("Opens this turn's subagents"))}
             onPress={props.onOpenAgents}
             className={cn(
@@ -2565,11 +2555,15 @@ function renderFeedEntry(
               !entry.agentsOnly && "pl-2",
             )}
           >
+            {agentsLink.active ? <SubagentStatusDot tone="working" halo /> : null}
             <Text
               numberOfLines={1}
-              className="shrink font-supaterm-medium text-sm text-foreground-muted"
+              className={cn(
+                "shrink font-supaterm-medium text-sm",
+                agentsLink.active ? "text-foreground tabular-nums" : "text-foreground-muted",
+              )}
             >
-              {agentsLabel}
+              {agentsLink.label}
             </Text>
             <SymbolView name="chevron.right" size={12} tintColor={iconSubtleColor} />
           </Pressable>
@@ -5256,26 +5250,29 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
   };
 
   const [advanceMessageJump] = useState(createMessageJumpRunner);
-  const { messageJump = null, onMessageJumpFailed } = props;
+  const { catchingUp = false, messageJump = null, onMessageJumpFailed } = props;
   // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- drives the message jump on the native list: scrolls to it, unfolds its turn or loads history until it lands
   useEffect(() => {
     // A thread opened at a message waits for the list's own initial positioning.
     if (!messageJump || feedLoading) return;
     const isTarget = (entry: ThreadFeedEntry) =>
       threadFeedEntryMatchesSource(entry, messageJump.messageId);
+    const history = props.historyControls;
+    // A message the feed lacks is above its top, in a gap an earlier jump left, or inside a deferred turn.
+    const hasMoreHistory =
+      history !== undefined &&
+      (history.hasMoreHistory || history.gaps.length > 0 || history.hasDeferredTurnWork);
     advanceMessageJump(
       messageJump,
       {
         rowIndex: presentedFeed.findIndex(isTarget),
         loaded: props.feed.some(isTarget),
         cursor: props.feed[0]?.id ?? "first",
-        history: props.historyControls && {
-          ...props.historyControls,
-          // A message the feed lacks is above its top, in a gap an earlier jump left, or inside a deferred turn.
-          hasMoreHistory:
-            props.historyControls.hasMoreHistory ||
-            props.historyControls.gaps.length > 0 ||
-            props.historyControls.hasDeferredTurnWork,
+        history: {
+          error: history?.error ?? null,
+          hasMoreHistory,
+          // With nothing older to load, the jump waits for the thread to catch up instead.
+          loading: history?.loading === true || (!hasMoreHistory && catchingUp),
         },
       },
       {
@@ -5307,6 +5304,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
   }, [
     advanceMessageJump,
     anchorTopInset,
+    catchingUp,
     feedLoading,
     listRef,
     messageJump,
@@ -5840,36 +5838,6 @@ function ThreadFeedLoadEarlierControl(props: ThreadFeedHistoryControls) {
   );
 }
 
-/** The thumbnail and its gallery page share this source, so a tap finds its own page. */
-function viewedImageSource(
-  path: string,
-  context: {
-    readonly environmentId: EnvironmentId;
-    readonly threadId: ThreadId;
-    readonly workspaceRoot?: string | null | undefined;
-  },
-) {
-  const { environmentId, threadId, workspaceRoot } = context;
-  const asset = resolveViewedImageAsset(path, { threadId, workspaceRoot });
-  if (!asset) return null;
-  const { resource, alt: name, srcFragment } = asset;
-  const actionsSource = resolveMarkdownMediaPreview(viewedImageMarkdownSource(path), {
-    environmentId,
-    threadId,
-    workspaceRoot,
-    imageEmbed: true,
-  })?.source.actionsSource;
-  return {
-    kind: "image" as const,
-    name,
-    environmentId,
-    resource,
-    srcFragment,
-    actionsSource:
-      actionsSource && "resource" in actionsSource ? { ...actionsSource, resource } : undefined,
-  };
-}
-
 function MessageImageGalleryScope(props: {
   entry: ThreadFeedRow;
   windowsDrivePaths: boolean | undefined;
@@ -5890,12 +5858,6 @@ function MessageImageGalleryScope(props: {
           }),
           ...composerImageGallery(entry.pendingMessage?.attachments ?? [], environmentId),
         ]
-      : entry.type === "viewed-images"
-        ? entry.images.flatMap(({ path, pending }) =>
-            pending
-              ? []
-              : (viewedImageSource(path, { environmentId, threadId, workspaceRoot }) ?? []),
-          )
-        : [];
+      : [];
   return <FilePreviewGallery value={images}>{props.children}</FilePreviewGallery>;
 }

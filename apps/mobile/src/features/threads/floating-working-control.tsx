@@ -173,12 +173,6 @@ export function FloatingWorkingControl(props: {
   const previewCompact =
     hasStatus || hasQueue || (props.devicePreview !== null && props.browserPreview !== null);
   const companionActions = [
-    agents !== null
-      ? {
-          onPress: props.onOpenAgents,
-          accessibilityLabel: gt`Open agents, ${{ agents: agents.accessibilityLabel }}`,
-        }
-      : null,
     hasQueue
       ? {
           onPress: props.onOpenQueue,

@@ -799,8 +799,12 @@ function ThreadDetailBody(
   const openAtLastUserMessage = useAtomValue(openThreadsAtLastUserMessageAtom);
   const hasSubagents = useThreadHasSubagents(selectedThreadDetailRef);
   const forkThread = useForkThread();
-  const turnSubagents = useThreadTurnSubagents(selectedThreadDetailRef);
-  const agentsSegment = hasSubagents ? resolveSubagentPillSegment(turnSubagents, messages) : null;
+  const activeAgentCount = useAtomValue(threadActiveAgentCountAtom(selectedThreadDetailRef));
+  const workflowAgents = useAtomValue(
+    selectedThreadDetailRef === null
+      ? NO_WORKFLOW_AGENTS_ATOM
+      : environmentThreadDetails.workflowAgentCountsAtom(selectedThreadDetailRef),
+  );
   const defaultComposerEditorRef = useRef<ComposerEditorHandle>(null);
   const composerEditorRef = props.draftMode?.editorRef ?? defaultComposerEditorRef;
   const isProviderSubagent = isProviderNativeSubagentThread(props.selectedThread.source);
@@ -1304,11 +1308,16 @@ function ThreadDetailBody(
     showWorkingControl ||
     reservesStatusRoom ||
     queuedCount > 0 ||
-    agentsSegment !== null ||
     devicePreviewCount > 0 ||
     browserTabCount > 0;
   const selectedThreadFeed = props.selectedThreadFeed;
   const rowsRef = selectedThreadFeed === undefined ? selectedThreadDetailRef : null;
+  // Read only for a jump, so a plain open does not render again when its sync answers.
+  const catchingUp = useAtomValue(
+    !props.messageJump || selectedThreadDetailRef === null
+      ? NOT_CATCHING_UP_ATOM
+      : environmentThreadDetails.catchingUpAtom(selectedThreadDetailRef),
+  );
   const rowsHaveUserMessage = useQuietVisibleTurnItemsValue(rowsRef, selectHasUserMessage);
   const hasUserMessage =
     selectedThreadFeed === undefined
@@ -2003,7 +2012,15 @@ function ThreadDetailBody(
 
   return (
     <View className="flex-1" onLayout={handleScreenLayout}>
-      <ThreadViewEffects threadRef={selectedThreadDetailRef} />
+      <ThreadViewEffects
+        threadRef={selectedThreadDetailRef}
+        // Showing the thread counts as viewing it, before its live shell arrives too.
+        visitRef={
+          showContent && !props.draftMode
+            ? { environmentId: props.environmentId, threadId: props.selectedThread.id }
+            : null
+        }
+      />
       {!usesNativeWorkspaceColumns ? <NativeLayoutObserver onChange={setScreenMetrics} /> : null}
       {props.draftMode ? (
         props.draftMode.content(
@@ -2052,6 +2069,8 @@ function ThreadDetailBody(
                   repositoryIdentity={props.repositoryIdentity}
                   feed={props.selectedThreadFeed}
                   childThreadInputs={childThreadInputs}
+                  activeAgentCount={activeAgentCount}
+                  workflowAgents={workflowAgents}
                   onOpenAgents={
                     hasSubagents
                       ? () => {
@@ -2107,6 +2126,7 @@ function ThreadDetailBody(
                   historyControls={props.historyControls}
                   {...(props.pins ? { pins: props.pins } : {})}
                   messageJump={props.messageJump ?? null}
+                  catchingUp={catchingUp}
                   {...(props.onMessageJumpFailed
                     ? { onMessageJumpFailed: props.onMessageJumpFailed }
                     : {})}

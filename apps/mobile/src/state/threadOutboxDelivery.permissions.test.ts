@@ -27,6 +27,7 @@ const state = vi.hoisted(() => ({
   runtime: vi.fn(),
   prepare: vi.fn(),
   checkout: vi.fn(),
+  removeStoredMessage: vi.fn(async () => {}),
   // Delivery runs commands as Effects; tests steer them with the settled results the mocks return.
   command: (Effect: typeof import("effect/Effect"), settle: (input: unknown) => unknown) => ({
     label: "command",
@@ -155,7 +156,7 @@ vi.mock("./thread-outbox", async () => {
     storage: {
       load: async () => ({ messages: [], errors: [] }),
       write: async () => {},
-      remove: async () => {},
+      remove: state.removeStoredMessage,
     },
   });
   return {

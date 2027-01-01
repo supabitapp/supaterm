@@ -460,7 +460,7 @@ export function NewTaskDraftScreen(props: {
   };
   // Covered draft routes stay mounted; only the served one takes the shortcut.
   const cycleEnvironmentCommands =
-    flow.served && environments.length > 1 ? (["cycleHost"] as const) : [];
+    flow.served && environments.length > 1 && !machineLocked ? (["cycleHost"] as const) : [];
   useHardwareKeyboardCommand(cycleEnvironmentCommands, cycleEnvironment);
   const preventRemove =
     (isIncomingShareHoldingRoute && !isProjectPickerReturnActive) || flow.submitting;
@@ -868,7 +868,7 @@ export function NewTaskDraftScreen(props: {
     navigation.navigate(routeName);
   };
 
-  const canPickEnvironment = flow.environments.length > 1 && !flow.environmentPinned;
+  const canPickEnvironment = environments.length > 1 && !flow.environmentPinned && !machineLocked;
   const environmentControl = (
     <DraftEnvironmentControl
       connectionState={connectionState}
@@ -876,7 +876,6 @@ export function NewTaskDraftScreen(props: {
       label={selectedEnvironmentLabel}
       machineKind={resolveEnvironmentMachineKind(selectedEnvironmentServerConfig)}
       disabled={isComposerInteractionLocked}
-      locked={machineLocked}
       onChooseEnvironment={
         canPickEnvironment ? () => openContextPicker("NewTaskEnvironment") : undefined
       }

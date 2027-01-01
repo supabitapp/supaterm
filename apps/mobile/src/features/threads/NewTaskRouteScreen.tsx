@@ -276,8 +276,9 @@ export function NewTaskRouteScreen({
       if (signal?.aborted) return;
     }
     const requestId = route.params?.requestId;
-    if (sheet || (requestId === undefined && routeDraftId === undefined && hasDraftBelow())) {
-      setProject(project);
+    const onDraft =
+      sheet || (requestId === undefined && routeDraftId === undefined && hasDraftBelow());
+    if (onDraft && setProject(project)) {
       dismiss();
       return;
     }
@@ -303,13 +304,12 @@ export function NewTaskRouteScreen({
       name: "Thread",
       params: {
         draft: {
-          requestId,
+          // The open draft stays on the machine that saved its secret; the project gets its own.
+          requestId: onDraft ? uuidv4() : requestId,
           environmentId: String(project.environmentId),
           projectId: String(project.id),
           draftId,
           incomingShareId: incomingShare?.id,
-          // The open draft stays on the machine that saved its secret; the project gets its own.
-          requestId: onDraft ? uuidv4() : undefined,
         },
       },
     });

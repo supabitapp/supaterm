@@ -28,7 +28,7 @@ const regular = project("app", "/repo/app");
 const scratch = project("scratch", "/scratch");
 
 const harness = vi.hoisted(() => ({
-  setProject: vi.fn(),
+  setProject: vi.fn(() => true),
   openScratch: vi.fn(),
   selectDetail: vi.fn(),
   navigation: {
@@ -102,6 +102,7 @@ vi.mock("../../state/entities", () => ({
 vi.mock("../../state/new-thread-project", () => ({
   readNewThreadProject: (project: unknown) => project,
 }));
+vi.mock("../../lib/uuid", () => ({ uuidv4: () => "own-draft" }));
 vi.mock("../../state/projects", () => ({ projectEnvironment: { openScratch: {} } }));
 vi.mock("../../state/use-atom-command", () => ({ useAtomCommand: () => harness.openScratch }));
 vi.mock("../../state/use-composer-drafts", () => ({ retargetSavedNewTaskDraft: vi.fn() }));
@@ -231,6 +232,25 @@ it("cancels the No project draft retarget when another project is picked", async
   await act(async () => screen.retargeting.resolve(true));
 
   expect(harness.selectDetail.mock.calls).toEqual(appDraftSelection);
+});
+
+it("opens the project in its own draft when a secret ties the draft beneath to its machine", async () => {
+  (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+  harness.setProject.mockReturnValueOnce(false);
+  harness.navigation.goBack.mockClear();
+  harness.selectDetail.mockClear();
+  const container = document.createElement("div");
+  const root = createRoot(container);
+  using _root = { [Symbol.dispose]: () => act(() => root.unmount()) };
+  act(() => root.render(<NewTaskRouteScreen route={{ params: {} } as never} />));
+
+  await act(async () => container.querySelector<HTMLElement>('[aria-label="app"]')!.click());
+
+  expect(harness.navigation.goBack).not.toHaveBeenCalled();
+  expect(harness.selectDetail).toHaveBeenCalledExactlyOnceWith({
+    name: "Thread",
+    params: { draft: { requestId: "own-draft", environmentId, projectId: regular.id } },
+  });
 });
 
 it("starts a fresh draft from compose instead of retargeting the draft beneath", async () => {
