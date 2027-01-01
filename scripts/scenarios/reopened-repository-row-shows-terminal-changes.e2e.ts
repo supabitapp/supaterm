@@ -110,7 +110,7 @@ test(
         }),
       );
       await details.tap();
-      await row.getByText("main", { exact: true }).waitFor();
+      await row.getByRole("button", { name: "library main", expanded: false }).tap();
       await app.screenshot("repository-row-after-reopening");
       await expect(row.getByText("+2", { exact: true })).toBeVisible();
     } finally {
