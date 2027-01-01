@@ -1,6 +1,8 @@
 import { referenceActions } from "./chat/referenceDrag";
 import type { EnvironmentId, ProjectId } from "@supaterm/contracts/baseSchemas";
 import type { PullRequestContextMetadata } from "@supaterm/contracts/composerContext";
+import { fileCommentFirstLine } from "@supaterm/client-runtime/user-message";
+import { isFileReviewSectionId } from "@supaterm/shared/reviewCommentFormat";
 import {
   CircleDashedIcon,
   FilmIcon,
@@ -16,7 +18,8 @@ import { pullRequestContextKindLabel } from "~/lib/composerContextRecords";
 import { middleTruncateAttachmentName } from "./composerInlineChip";
 import { PullRequestContextDetails } from "./PullRequestContextDetails";
 import { ContextChip, ContextChipLabel, type ContextChipKind } from "./ContextChip";
-import { Popover, PopoverPopup, PopoverTitle, PopoverTrigger } from "./ui/popover";
+import { Button } from "./ui/button";
+import { Popover, PopoverClose, PopoverPopup, PopoverTitle, PopoverTrigger } from "./ui/popover";
 import { PullRequestLinkPreview } from "./pullRequest/PullRequestLinkPreview";
 import { usePullRequestPreviewTarget } from "~/lib/openPullRequestLink";
 import { useGT, useMessages } from "gt-react";
@@ -90,6 +93,29 @@ export function ContextChipPopover(props: {
         {props.children}
       </PopoverPopup>
     </Popover>
+  );
+}
+
+/** Inside a comment's popover: shows the file at the line the comment starts on. */
+export function OpenCommentedFile(props: {
+  comment: {
+    readonly sectionId: string;
+    readonly filePath: string;
+    readonly rangeLabel: string;
+    readonly startIndex: number;
+  };
+  onOpen: (path: string, line: number) => void;
+}) {
+  const gt = useGT();
+  const { comment } = props;
+  if (!isFileReviewSectionId(comment.sectionId)) return null;
+  return (
+    <PopoverClose
+      render={<Button variant="outline" size="sm" />}
+      onClick={() => props.onOpen(comment.filePath, fileCommentFirstLine(comment))}
+    >
+      {gt`Open file`}
+    </PopoverClose>
   );
 }
 

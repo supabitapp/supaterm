@@ -13,6 +13,8 @@ import { getRenderablePatch, useDiffThemeName, resolveFileDiffPath } from "../..
 import { PREFERRED_HIGHLIGHTER } from "../../lib/syntaxHighlighting";
 import { CHAT_USER_MARKDOWN_REMARK_PLUGINS } from "@supaterm/shared/markdownPipeline";
 import ChatMarkdown from "../ChatMarkdown";
+import { OpenCommentedFile } from "../contextChipParts";
+import { useRightPanelStore } from "../../rightPanelStore";
 import { reviewCommentRangeText, reviewCommentSectionText } from "~/lib/composerContextRecords";
 import { formatWorkspaceRelativePath } from "../../filePathDisplay";
 import {
@@ -31,6 +33,7 @@ export default function UserMessageReviewCommentCard({
   const renderedAppearance = useRenderedAppearance();
   const diffThemeName = useDiffThemeName(renderedAppearance);
   const ctx = use(TimelineRowCtx);
+  const { threadRef } = ctx;
   const userAuthored = isUserAuthoredReviewComment(comment);
   const patch = buildReviewCommentRenderablePatch(comment);
   const renderablePatch = getRenderablePatch(patch, `review-comment:${comment.id}`, undefined, m);
@@ -93,6 +96,12 @@ export default function UserMessageReviewCommentCard({
           {renderablePatch.text}
         </pre>
       )}
+      {threadRef ? (
+        <OpenCommentedFile
+          comment={comment}
+          onOpen={(path, line) => useRightPanelStore.getState().openFile(threadRef, path, line)}
+        />
+      ) : null}
     </div>
   );
 }

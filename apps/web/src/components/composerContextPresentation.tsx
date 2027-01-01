@@ -67,6 +67,7 @@ import {
   ContextChipShell,
   FileChip,
   ImageChipButton,
+  OpenCommentedFile,
   PullRequestChip,
   UnresolvedChip,
 } from "./contextChipParts";
@@ -112,7 +113,7 @@ export interface ComposerContextActions {
   expandVideo: (fileId: string) => void;
   openFile: (fileId: string) => void;
   retryFileUpload?: (fileId: string) => void;
-  openMention: (path: string) => void;
+  openMention: (path: string, line?: number) => void;
   openPullRequest: (event: MouseEvent<HTMLElement>, url: string) => void;
 }
 
@@ -412,6 +413,7 @@ function previewAnnotationTooltip(
 function ComposerReviewCommentDetails({ comment }: { comment: ReviewCommentContext }) {
   const userAuthored = isUserAuthoredReviewComment(comment);
   const messages = useMessages();
+  const { openMention } = use(ComposerContextActionsContext);
   if (isLinkReference(comment))
     return <ChatMarkdown text={`<${comment.text}>`} cwd={undefined} parseRawHtml={false} />;
   const sectionTitle = resolveReviewCommentSectionTitle(comment);
@@ -445,6 +447,7 @@ function ComposerReviewCommentDetails({ comment }: { comment: ReviewCommentConte
           <ReadOnlySourcePreview name={previewName} text={comment.diff} />
         </div>
       ) : null}
+      <OpenCommentedFile comment={comment} onOpen={openMention} />
     </div>
   );
 }
