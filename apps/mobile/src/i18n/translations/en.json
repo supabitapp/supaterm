@@ -1327,7 +1327,6 @@
   "33bc2aeaf6694cf8": "Stack",
   "33be20f36a2d2d7d": "List Supaterm threads",
   "33c02c55555d380f": "This installation is missing files it needs to start. Reinstall it to fix it.",
-  "33ceaf55cd028504": "A new version has been downloaded and installs automatically the next time you leave the app. Install it now instead?",
   "33d20d9ca15c2e17": ["No files match “", ["query"], "”"],
   "33daf35a0a576a16": "Attachment limit reached",
   "33e408bae9e1a5dc": "mark as done",
@@ -4207,6 +4206,8 @@
   "96dc28272eccf6df": "View devices",
   "96e261ec462ae465": "Finished",
   "96e3b0357ff09b65": ["Type ", ["command"], " instead."],
+  "2e94acf239f9443d": "OTA updates installed",
+  "69cb80e41f69901b": "Restart",
   "96e7eff0afd7ffac": "Refresh current diff",
   "96e93f6b3214eaaf": "Source",
   "97041f24cb34b781": "Could not use the reset credit.",
@@ -6578,7 +6579,6 @@
     { "t": "Text", "i": 3, "c": " started a discussion" }
   ],
   "e8218ab1e3f848fe": [["count"], "m ago"],
-  "e821adbeb7085e2f": "Later",
   "e829707b333ba513": ["Show ", ["item"], " as"],
   "e855a298a345f695": "Waiting for the server to report installation and authentication details.",
   "e85e3bb3fc18125d": "Other limits",
@@ -6951,7 +6951,6 @@
       { "generic": "Add an \"origin\" remote before pushing or creating a change request.", "mr": "Add an \"origin\" remote before pushing or creating an MR.", "other": ["Add an \"origin\" remote before pushing or creating ", ["changeRequest"], "."], "pr": "Add an \"origin\" remote before pushing or creating a PR." }
     ]
   ],
-  "f6b7dae49b652100": "Install Now",
   "f6c74e8a09b35ab9": "Changes",
   "f6cda4f7a8ff1ba6": "Hide test files",
   "f6ee86dff72ea9ff": "Provider",

@@ -1414,7 +1414,6 @@
   "33bc2aeaf6694cf8": "Pila",
   "33be20f36a2d2d7d": "Listar hilos de Supaterm",
   "33c02c55555d380f": "A esta instalación le faltan archivos necesarios para iniciarse. Reinstálala para solucionar el problema.",
-  "33ceaf55cd028504": "Se ha descargado una versión nueva que se instala automáticamente la próxima vez que salgas de la app. ¿Instalarla ahora?",
   "33d20d9ca15c2e17": ["Ningún archivo coincide con «", ["query"], "»"],
   "33daf35a0a576a16": "Se alcanzó el límite de adjuntos",
   "33e408bae9e1a5dc": "marcar como terminado",
@@ -4426,6 +4425,8 @@
   "96dc28272eccf6df": "Ver dispositivos",
   "96e261ec462ae465": "Finalizada",
   "96e3b0357ff09b65": ["Escribe ", ["command"], " en su lugar."],
+  "2e94acf239f9443d": "Actualizaciones OTA instaladas",
+  "69cb80e41f69901b": "Reiniciar",
   "96e7eff0afd7ffac": "Actualizar diff actual",
   "96e93f6b3214eaaf": "Origen",
   "97041f24cb34b781": "No se pudo usar el crédito de restablecimiento.",
@@ -6953,7 +6954,6 @@
     { "t": "Text", "i": 3, "c": " inició una conversación" }
   ],
   "e8218ab1e3f848fe": ["hace ", ["count"], " min"],
-  "e821adbeb7085e2f": "Más tarde",
   "e829707b333ba513": ["Mostrar ", ["item"], " como"],
   "e855a298a345f695": "Esperando a que el servidor informe de los detalles de instalación y autenticación.",
   "e85e3bb3fc18125d": "Otros límites",
@@ -7379,7 +7379,6 @@
       }
     ]
   ],
-  "f6b7dae49b652100": "Instalar ahora",
   "f6c74e8a09b35ab9": "Cambios",
   "f6cda4f7a8ff1ba6": "Ocultar archivos de prueba",
   "f6ee86dff72ea9ff": "Proveedor",
