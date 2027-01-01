@@ -1,5 +1,6 @@
 import { type MessageResolver } from "../../i18n/messages";
 import {
+  isProviderSwitchFixed,
   managedProviderEnableDenial,
   providerInstanceName,
   readProviderConfigText,
@@ -263,7 +264,10 @@ export function ProviderEnableControl({
         <Switch
           checked={switchedOn}
           mixed={mixed}
-          disabled={projectOverride ? projectOverride.disabled : readOnly}
+          disabled={
+            isProviderSwitchFixed(instance.driver) ||
+            (projectOverride ? projectOverride.disabled : readOnly)
+          }
           onCheckedChange={(checked) => {
             const next = checked && denial === undefined;
             if (projectOverride) projectOverride.onChange(next);

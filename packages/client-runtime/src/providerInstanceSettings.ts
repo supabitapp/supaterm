@@ -400,6 +400,9 @@ export function withProviderEnabled(
   };
 }
 
+/** A leftover `grok` instance always resolves as off, so its switch cannot turn it on. */
+export const isProviderSwitchFixed = (driver: string): boolean => driver === "grok";
+
 export function withProviderDisplayName(
   instance: ProviderInstanceConfig,
   value: string,
