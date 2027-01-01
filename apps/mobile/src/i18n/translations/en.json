@@ -1955,6 +1955,8 @@
   "46d17a7af9b7dd41": [["count", "plural", { "one": ["This ", ["count"], " thread will be permanently deleted, including its terminal history."], "other": ["These ", ["count"], " threads will be permanently deleted, including their terminal history."] }]],
   "46db66aa80b96c4f": [["count", "plural", { "one": ["Updated ", ["count"], " thread"], "other": ["Updated ", ["count"], " threads"] }]],
   "46f608cd8fa95054": "Worktree ready, setup script failed",
+  "34833af61791166e": "Base",
+  "5e4172ced7f6928f": "Path",
   "470973131e369710": "That extension package expands beyond the safe import limit.",
   "470e06009bb38fb8": "Unavailable · tap play to retry",
   "47108fe98735eb17": [["attachments", "plural", { "one": ["Sent ", ["attachments"], " attachment"], "other": ["Sent ", ["attachments"], " attachments"] }]],

@@ -108,7 +108,7 @@ export function WorktreeSetupTerminal({ terminal }: { terminal: SetupTerminal })
   return (
     <div
       data-terminal-owner="inline"
-      className="mb-1 ml-8 h-50 overflow-hidden rounded-md border border-border bg-(--terminal-background) py-1 ps-1.5 has-focus-visible:outline-2 has-focus-visible:-outline-offset-2 has-focus-visible:outline-ring"
+      className="mb-1 h-50 overflow-hidden rounded-md border border-border bg-(--terminal-background) py-1 ps-1.5 has-focus-visible:outline-2 has-focus-visible:-outline-offset-2 has-focus-visible:outline-ring"
     >
       <TerminalViewport
         inline

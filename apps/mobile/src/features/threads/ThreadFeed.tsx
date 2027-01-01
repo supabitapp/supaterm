@@ -4668,16 +4668,6 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
     worktreeSetup || props.preparingWorktree
       ? resolveWorktreeSetupAnchorIndex(presentedFeed, worktreeSetup?.card.snapshot ?? null)
       : -1;
-  const worktreeSetupCard = worktreeSetup ? (
-    <WorktreeSetupCard
-      key={`${props.threadId}:${worktreeSetup.generation}`}
-      {...worktreeSetup.card}
-      environmentId={props.environmentId}
-      exiting={worktreeSetup.exiting}
-    />
-  ) : null;
-  const setupAnchorContent =
-    worktreeSetupCard ?? (props.preparingWorktree ? <WorktreePreparingHeader /> : null);
   const [appendPendingTurn] = useState(createPendingTurnAppender);
   const slowMessageId = useDelayedStatus(
     props.dispatchingMessageId ?? "",
@@ -5205,6 +5195,30 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
     preserveDisclosurePosition(anchorKey, true, nowTimestampMs());
     toggleWorkRow(rowId, groupId);
   };
+
+  const onToggleSetupRow = (rowId: string, expanded: boolean) => {
+    const anchorKey = groupedFeed[setupAnchorIndex]?.id;
+    if (anchorKey !== undefined) preserveDisclosurePosition(anchorKey, true, nowTimestampMs());
+    setInteractionState((current) => ({
+      ...current,
+      expandedWorkRows: { ...current.expandedWorkRows, [rowId]: expanded },
+    }));
+  };
+  const setupRowStyle = { iconSubtleColor, rowSizing: workRowSizing };
+  const setupAnchorContent = worktreeSetup ? (
+    <WorktreeSetupCard
+      key={`${props.threadId}:${worktreeSetup.generation}`}
+      {...worktreeSetup.card}
+      {...setupRowStyle}
+      environmentId={props.environmentId}
+      themeAppearance={themeAppearance}
+      exiting={worktreeSetup.exiting}
+      expandedRows={expandedWorkRows}
+      onToggleRow={onToggleSetupRow}
+    />
+  ) : props.preparingWorktree ? (
+    <WorktreePreparingHeader {...setupRowStyle} />
+  ) : null;
 
   const onToggleUserMessage = useStableCallback((rowId: string, anchorKey: string) => {
     const list = listRef.current;

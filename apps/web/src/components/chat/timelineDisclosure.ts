@@ -1,4 +1,4 @@
-import { createContext, use, useState } from "react";
+import { createContext, use, useState, type KeyboardEvent } from "react";
 
 /**
  * Reports a disclosure toggle inside a messages-timeline row so the list holds
@@ -22,6 +22,26 @@ export function useTimelineDisclosure(initialOpen = false) {
     setOpen(!open);
   };
   return [open, toggle, setOpen] as const;
+}
+
+/** Props for a work log row's `toggle`, whose header line acts as the button. */
+export function disclosureToggleProps(
+  label: string,
+  expanded: boolean,
+  onToggle: (event: KeyboardEvent<HTMLDivElement>) => void,
+) {
+  return {
+    role: "button" as const,
+    tabIndex: 0 as const,
+    "aria-label": label,
+    "aria-expanded": expanded,
+    onKeyDown: (event: KeyboardEvent<HTMLDivElement>) => {
+      if (event.target === event.currentTarget && (event.key === "Enter" || event.key === " ")) {
+        event.preventDefault();
+        onToggle(event);
+      }
+    },
+  };
 }
 
 // Base UI starts a panel's height transition a frame after the toggle commits.

@@ -2104,6 +2104,8 @@
   "46d17a7af9b7dd41": [["count", "plural", { "one": ["Dieser ", ["count"], " Thread wird dauerhaft gelöscht, einschließlich des Terminalverlaufs."], "other": ["Diese ", ["count"], " Threads werden dauerhaft gelöscht, einschließlich ihres Terminalverlaufs."] }]],
   "46db66aa80b96c4f": [["count", "plural", { "one": [["count"], " Thread aktualisiert"], "other": [["count"], " Threads aktualisiert"] }]],
   "46f608cd8fa95054": "Worktree bereit, Setup-Skript fehlgeschlagen",
+  "34833af61791166e": "Basis",
+  "5e4172ced7f6928f": "Pfad",
   "470973131e369710": "Dieses Erweiterungspaket überschreitet entpackt das sichere Importlimit.",
   "470e06009bb38fb8": "Nicht verfügbar · tippe auf Abspielen, um es erneut zu versuchen",
   "47108fe98735eb17": [["attachments", "plural", { "one": [["attachments"], " Anhang gesendet"], "other": [["attachments"], " Anhänge gesendet"] }]],

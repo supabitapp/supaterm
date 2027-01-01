@@ -4,7 +4,7 @@ import {
   type OrchestrationV2ConversationMessage,
   type OrchestrationV2Run,
 } from "@supaterm/contracts/orchestrationV2";
-import type { WorktreeSetupSnapshot } from "@supaterm/contracts/worktreeSetup";
+import type { WorktreeSetupSnapshot, WorktreeSetupStage } from "@supaterm/contracts/worktreeSetup";
 import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
 import * as DateTime from "effect/DateTime";
 import { toServerClock } from "./clock.ts";
@@ -101,6 +101,54 @@ export function worktreeSetupSummaryStatus(snapshot: WorktreeSetupSnapshot) {
 
 export function worktreeSetupAgentStarted(snapshot: WorktreeSetupSnapshot): boolean {
   return snapshot.stages.some((stage) => stage.id === "agent" && stage.status === "done");
+}
+
+export interface WorktreeSetupStageDetail {
+  readonly facts: ReadonlyArray<{
+    readonly kind: "branch" | "base" | "path";
+    readonly value: string;
+  }>;
+  readonly command: string | null;
+  readonly message: string | null;
+  readonly output: ReadonlyArray<string>;
+}
+
+/** What a setup step shows when opened, or null for a step with nothing behind its row. */
+export function worktreeSetupStageDetail(
+  snapshot: WorktreeSetupSnapshot,
+  stage: WorktreeSetupStage,
+): WorktreeSetupStageDetail | null {
+  const skipped = stage.status === "skipped";
+  // A skipped checkout reused a worktree, whose branch and path are still worth showing.
+  if (stage.status === "pending" || (skipped && stage.id !== "checkout")) return null;
+  // Like a tool call, a script that succeeded does not report its exit code.
+  const succeeded = stage.id === "setup-script" && stage.status === "done";
+  const message = skipped || succeeded ? null : stage.detail;
+  const facts = (
+    stage.id === "fetch"
+      ? [{ kind: "base" as const, value: snapshot.baseRef }]
+      : stage.id === "checkout"
+        ? [
+            { kind: "branch" as const, value: snapshot.branch },
+            { kind: "base" as const, value: snapshot.baseRef },
+            { kind: "path" as const, value: snapshot.worktreePath },
+          ]
+        : []
+  ).flatMap(({ kind, value }) => (value === null ? [] : [{ kind, value }]));
+  const command = stage.id === "setup-script" ? (snapshot.setupScript?.command ?? null) : null;
+  const firstLine = stage.tail.findIndex((line) => line.trim() !== "");
+  const output =
+    firstLine < 0
+      ? []
+      : stage.tail.slice(firstLine, stage.tail.findLastIndex((line) => line.trim() !== "") + 1);
+  return facts.length > 0 || command !== null || message !== null || output.length > 0
+    ? { facts, command, message, output }
+    : null;
+}
+
+/** Failures and a running script's output show without a tap; finished steps start closed. */
+export function worktreeSetupStageStartsOpen(stage: WorktreeSetupStage): boolean {
+  return stage.status === "failed" || (stage.id === "setup-script" && stage.status === "running");
 }
 
 /**

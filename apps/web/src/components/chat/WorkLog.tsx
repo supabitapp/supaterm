@@ -8,6 +8,7 @@ import {
   type ReactNode,
 } from "react";
 import { cn } from "../../lib/utils";
+import { DisclosureChevron } from "../ui/disclosure-chevron";
 import {
   WORK_GROUP_CLOSE_MS,
   WORK_GROUP_OPEN_MS,
@@ -97,6 +98,9 @@ const focusRingClassName =
   "rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/70";
 
 export const workLogButtonClassName = cn("group/work-action", focusRingClassName);
+
+export const workLogMonoClassName =
+  "font-mono text-(length:--font-size-code,var(--text-2xs)) leading-relaxed whitespace-pre-wrap break-words select-text";
 
 type LineProps = Omit<ComponentProps<"div">, "className" | "style" | "children">;
 
@@ -211,6 +215,28 @@ export function WorkLogRow({
       />
       {toggle ? <div id={detailsId}>{children}</div> : children}
     </div>
+  );
+}
+
+/** Shows on hover or focus while closed, and always on touch. Null keeps the space without one. */
+export function WorkLogDisclosureChevron({
+  open,
+  wrapLabel = false,
+}: {
+  open: boolean | null;
+  wrapLabel?: boolean;
+}) {
+  return (
+    <span
+      className={cn(
+        "flex size-4 shrink-0 items-center justify-center text-icon-muted opacity-70",
+        wrapLabel && "mt-1",
+        !open &&
+          "opacity-0 transition-opacity group-hover/timeline-row:opacity-70 group-focus-within/timeline-row:opacity-70 pointer-coarse:opacity-70",
+      )}
+    >
+      {open === null ? null : <DisclosureChevron open={open} />}
+    </span>
   );
 }
 

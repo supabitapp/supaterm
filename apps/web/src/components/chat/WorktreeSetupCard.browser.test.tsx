@@ -49,9 +49,17 @@ it.each(["done", "failed"] as const)(
     await expect.element(summary).toHaveAttribute("aria-expanded", "false");
     await summary.click();
     await expect.element(screen.getByText("Check out files")).toBeVisible();
-    await expect
-      .element(screen.getByText(status === "failed" ? failure : "Installed 42 packages"))
-      .toBeVisible();
+    const output = screen.getByText(status === "failed" ? failure : "Installed 42 packages");
+    const script = screen.getByRole("button", { name: "Install dependencies" });
+    await expect.element(script).toHaveAttribute("aria-expanded", String(status === "failed"));
+    if (status === "done") {
+      await expect.element(output).not.toBeInTheDocument();
+      await script.click();
+    }
+    await expect.element(output).toBeVisible();
+    await script.click();
+    await expect.element(script).toHaveAttribute("aria-expanded", "false");
+    await expect.element(output).not.toBeInTheDocument();
     await summary.click();
     await expect.element(summary).toHaveAttribute("aria-expanded", "false");
   },

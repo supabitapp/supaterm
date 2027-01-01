@@ -4,7 +4,10 @@ import { worktreeSetupStageLabel } from "@supaterm/client-runtime/contract-label
 import {
   worktreeSetupSkip,
   worktreeSetupSlowAt,
+  worktreeSetupStageDetail,
+  worktreeSetupStageStartsOpen,
   worktreeSetupSummaryStatus,
+  type WorktreeSetupStageDetail,
 } from "@supaterm/client-runtime/worktree-setup";
 import type { ScopedThreadRef } from "@supaterm/contracts/environment";
 import type { WorktreeSetupSnapshot, WorktreeSetupStage } from "@supaterm/contracts/worktreeSetup";
@@ -21,7 +24,7 @@ import {
   ChevronRightIcon,
 } from "@supaterm/icons";
 
-import { type ReactNode } from "react";
+import { use, useState, type ReactNode } from "react";
 
 import { Button } from "~/components/ui/button";
 import { Spinner } from "~/components/ui/spinner";
@@ -32,9 +35,21 @@ import { useDeadlinePassed } from "~/hooks/useDeadline";
 import { useFormattingLocale } from "~/i18n/I18nProvider";
 import { tickLiveDuration } from "~/lib/tickTextContent";
 import { Collapsible, CollapsiblePanel } from "../ui/collapsible";
-import { WorkLogButton, WorkLogRow, WorkLogList } from "./WorkLog";
+import { ShellCommandBlock } from "./ShellCommandBlock";
+import {
+  WorkLogButton,
+  WorkLogDetails,
+  WorkLogDisclosureChevron,
+  WorkLogList,
+  WorkLogRow,
+  workLogMonoClassName,
+} from "./WorkLog";
 import { useWorktreeSetupTerminal, WorktreeSetupTerminal } from "./WorktreeSetupTerminal";
-import { useTimelineDisclosure } from "./timelineDisclosure";
+import {
+  disclosureToggleProps,
+  TimelineDisclosureContext,
+  useTimelineDisclosure,
+} from "./timelineDisclosure";
 import { T, useGT, useMessages, msg } from "gt-react";
 import type { MessageResolver } from "~/i18n/messages";
 
@@ -185,12 +200,22 @@ function StageRow({
   setupRunning,
   setupEndedAt,
   scriptName,
+  disclosure,
 }: {
   environmentId: EnvironmentId;
   stage: WorktreeSetupStage;
   setupRunning: boolean;
   setupEndedAt: string | null;
   scriptName: string | null;
+  /** Set on a finished card's step, which opens like a tool call; null if it has nothing to open. */
+  disclosure?:
+    | {
+        open: boolean;
+        onToggle: (target: EventTarget | null) => void;
+        details: ReactNode;
+      }
+    | null
+    | undefined;
 }) {
   const gt = useGT();
   const m = useMessages();
@@ -204,11 +229,21 @@ function StageRow({
         ? (stage.detail ?? gt({ context: "worktree setup stage status" })`skipped`)
         : stage.id === "checkout" && running && stage.percent !== null
           ? `${stage.percent}%`
-          : stage.detail;
+          : disclosure && stage.status === "done"
+            ? null
+            : stage.detail;
   return (
     <WorkLogRow
       data-worktree-setup-stage={stage.id}
       data-worktree-setup-status={stage.status}
+      onClick={disclosure ? (event) => disclosure.onToggle(event.target) : undefined}
+      toggle={
+        disclosure
+          ? disclosureToggleProps(label, disclosure.open, (event) =>
+              disclosure.onToggle(event.target),
+            )
+          : undefined
+      }
       icon={
         <span className={cn("text-icon-muted", stage.status === "pending" && "opacity-40")}>
           <StageIcon status={stage.status} />
@@ -244,9 +279,63 @@ function StageRow({
               />
             </span>
           ) : null}
+          {disclosure === undefined ? null : (
+            <WorkLogDisclosureChevron open={disclosure?.open ?? null} />
+          )}
         </>
       }
-    />
+    >
+      {disclosure ? (
+        <Collapsible open={disclosure.open}>
+          <CollapsiblePanel>{disclosure.details}</CollapsiblePanel>
+        </Collapsible>
+      ) : null}
+    </WorkLogRow>
+  );
+}
+
+function StageDetails({
+  detail,
+  failed,
+  terminal,
+}: {
+  detail: WorktreeSetupStageDetail;
+  failed: boolean;
+  terminal: ReactNode;
+}) {
+  const gt = useGT();
+  const factLabels = {
+    branch: gt`Branch`,
+    base: gt({ context: "git base branch" })`Base`,
+    path: gt`Path`,
+  };
+  const { command, facts, message, output } = detail;
+  return (
+    <WorkLogDetails kind="panel">
+      <div className={cn("space-y-1.5", workLogMonoClassName)}>
+        {facts.length > 0 ? (
+          <div className="text-foreground/85">
+            {facts.map(({ kind, value }) => (
+              <div key={kind}>
+                <span className="text-muted-foreground">{factLabels[kind]} </span>
+                {value}
+              </div>
+            ))}
+          </div>
+        ) : null}
+        {command !== null || output.length > 0 ? (
+          <ShellCommandBlock command={command ?? undefined}>
+            {terminal ? null : output.join("\n")}
+          </ShellCommandBlock>
+        ) : null}
+        {terminal}
+        {message ? (
+          <div className={failed ? "text-destructive-foreground" : "text-muted-foreground"}>
+            {message}
+          </div>
+        ) : null}
+      </div>
+    </WorkLogDetails>
   );
 }
 
@@ -362,14 +451,17 @@ function CollapsedSummaryRow({
       }
       label={<span className={cn("block truncate", stageRowClassName(status))}>{label}</span>}
       trailing={
-        <span className="shrink-0 text-xs text-muted-foreground tabular-nums empty:hidden">
-          <Elapsed
-            environmentId={environmentId}
-            startedAt={snapshot.startedAt}
-            endedAt={snapshot.endedAt}
-            live={snapshot.phase === "running"}
-          />
-        </span>
+        <>
+          <span className="shrink-0 text-xs text-muted-foreground tabular-nums empty:hidden">
+            <Elapsed
+              environmentId={environmentId}
+              startedAt={snapshot.startedAt}
+              endedAt={snapshot.endedAt}
+              live={snapshot.phase === "running"}
+            />
+          </span>
+          <WorkLogDisclosureChevron open={open} />
+        </>
       }
     />
   );
@@ -406,35 +498,62 @@ export function WorktreeSetupCard({
   const showHeader = !embedded && !running && snapshot.phase !== "done";
   const setupFailed = setupStage?.status === "failed";
   const setupTerminal = useWorktreeSetupTerminal(onOpenTerminal ? threadRef : null, snapshot);
-  const setupOutput =
+  const terminalView =
     setupTerminal && (setupFailed || running) ? (
       <WorktreeSetupTerminal terminal={setupTerminal} />
-    ) : setupStage && setupStage.tail.length > 0 ? (
-      <OutputTail lines={setupStage.tail} failed={setupFailed} />
     ) : null;
+  const setupOutput = terminalView ? (
+    <div className="ml-8">{terminalView}</div>
+  ) : setupStage && setupStage.tail.length > 0 ? (
+    <OutputTail lines={setupStage.tail} failed={setupFailed} />
+  ) : null;
 
-  const stages = (
+  const reportToggle = use(TimelineDisclosureContext);
+  const [stepsOpen, setStepsOpen] = useState<Partial<Record<WorktreeSetupStage["id"], boolean>>>(
+    {},
+  );
+  const stageDisclosure = (stage: WorktreeSetupStage) => {
+    const detail = worktreeSetupStageDetail(snapshot, stage);
+    if (!detail) return null;
+    const open = stepsOpen[stage.id] ?? worktreeSetupStageStartsOpen(stage);
+    return {
+      open,
+      onToggle: (target: EventTarget | null) => {
+        reportToggle(target, open);
+        setStepsOpen((current) => ({ ...current, [stage.id]: !open }));
+      },
+      details: (
+        <StageDetails
+          detail={detail}
+          failed={stage.status === "failed"}
+          terminal={stage.id === "setup-script" ? terminalView : null}
+        />
+      ),
+    };
+  };
+  const stageRow = (stage: WorktreeSetupStage, disclosure?: ReturnType<typeof stageDisclosure>) => (
+    <StageRow
+      key={stage.id}
+      environmentId={environmentId}
+      stage={stage}
+      setupRunning={running}
+      setupEndedAt={snapshot.endedAt}
+      scriptName={snapshot.setupScript?.name ?? null}
+      disclosure={disclosure}
+    />
+  );
+  const liveStages = () => (
     <div className={showHeader ? "pt-1.5" : undefined}>
       {snapshot.stages.map((stage) => (
         <div key={stage.id}>
-          <StageRow
-            environmentId={environmentId}
-            stage={stage}
-            setupRunning={running}
-            setupEndedAt={snapshot.endedAt}
-            scriptName={snapshot.setupScript?.name ?? null}
-          />
+          {stageRow(stage)}
           {stage.status === "failed" && stage.detail ? (
             <p className="mb-1 ml-8 wrap-anywhere text-xs text-destructive-foreground">
               {stage.detail}
             </p>
           ) : null}
           {stage.id === "setup-script" ? (
-            <Collapsible
-              open={
-                setupOutput !== null && (stage.status === "running" || setupFailed || collapsed)
-              }
-            >
+            <Collapsible open={setupOutput !== null && (stage.status === "running" || setupFailed)}>
               <CollapsiblePanel>{setupOutput}</CollapsiblePanel>
             </Collapsible>
           ) : null}
@@ -454,7 +573,7 @@ export function WorktreeSetupCard({
           onToggle={toggleDetails}
         />
       ) : (
-        stages
+        liveStages()
       )}
 
       {snapshot.phase === "failed" && snapshot.error ? (
@@ -463,11 +582,16 @@ export function WorktreeSetupCard({
 
       <Collapsible open={detailsOpen}>
         <CollapsiblePanel>
-          {collapsed ? <WorkLogList>{stages}</WorkLogList> : null}
-          <SetupDetails
-            snapshot={snapshot}
-            projectRoot={checkingProject ? projectRoot : undefined}
-          />
+          {collapsed ? (
+            <WorkLogList>
+              {snapshot.stages.map((stage) => stageRow(stage, stageDisclosure(stage)))}
+            </WorkLogList>
+          ) : (
+            <SetupDetails
+              snapshot={snapshot}
+              projectRoot={checkingProject ? projectRoot : undefined}
+            />
+          )}
         </CollapsiblePanel>
       </Collapsible>
 

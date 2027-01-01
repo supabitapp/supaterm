@@ -1,5 +1,5 @@
 import { useMemo, type ReactNode } from "react";
-import { ScrollView, Text as RNText, View } from "react-native";
+import { Text as RNText, View } from "react-native";
 import type { AssetImageDimensions } from "@supaterm/contracts/assets";
 import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
 import { withOccurrenceKeys } from "@supaterm/shared/occurrenceKeys";
@@ -36,6 +36,7 @@ import {
   useCommandOutputStreaming,
 } from "./thread-command-output";
 import { ThreadMarkdownImage } from "./ThreadMarkdownImage";
+import { WorkLogDetailScroll } from "./work-log-layout";
 import { useGT } from "gt-react-native";
 
 function ToolCodeText({
@@ -210,13 +211,7 @@ export function ThreadWorkLogDetail(props: {
           />
         </View>
       ))}
-      <ScrollView
-        nestedScrollEnabled
-        directionalLockEnabled
-        showsVerticalScrollIndicator
-        className="max-h-60"
-        contentContainerStyle={{ paddingRight: 8 }}
-      >
+      <WorkLogDetailScroll>
         {reasoningText !== null ? (
           <>
             {reasoningText ? props.renderReasoning(reasoningText) : null}
@@ -302,7 +297,7 @@ export function ThreadWorkLogDetail(props: {
           </Text>
         ) : null}
         {streamsOutput ? null : exitLine}
-      </ScrollView>
+      </WorkLogDetailScroll>
       {!streamsOutput &&
       shownItem.type === "command_execution" &&
       shownItem.savedOutputPath !== undefined ? (

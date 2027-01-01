@@ -2067,6 +2067,8 @@
   "46d17a7af9b7dd41": [["count", "plural", { "one": ["Este ", ["count"], " hilo se eliminará permanentemente, incluido su historial de terminal."], "other": ["Estos ", ["count"], " hilos se eliminarán permanentemente, incluido su historial de terminal."] }]],
   "46db66aa80b96c4f": [["count", "plural", { "one": ["Actualizó ", ["count"], " hilo"], "other": ["Actualizó ", ["count"], " hilos"] }]],
   "46f608cd8fa95054": "Worktree listo, falló el script de configuración",
+  "34833af61791166e": "Base",
+  "5e4172ced7f6928f": "Ruta",
   "470973131e369710": "Ese paquete de extensión supera el límite seguro de importación al descomprimirse.",
   "470e06009bb38fb8": "No disponible · toca reproducir para reintentar",
   "47108fe98735eb17": [["attachments", "plural", { "one": ["Envió ", ["attachments"], " adjunto"], "other": ["Envió ", ["attachments"], " adjuntos"] }]],

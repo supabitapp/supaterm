@@ -48,6 +48,7 @@ import { resolveExternalWebLinkHref } from "./externalLinkContextMenu";
 import type { ExpandedImagePreview } from "./ExpandedImagePreview";
 import { PLAN_STEP_STATUS_ICON, PLAN_STEP_STATUS_LABEL } from "./planStepStatus";
 import { ShellCommandBlock } from "./ShellCommandBlock";
+import { workLogMonoClassName } from "./WorkLog";
 import type { TurnItemSource } from "./timelineRowContext";
 import {
   fileChangeInspectorPaths,
@@ -105,9 +106,6 @@ function SyntaxTokens({
   ]);
 }
 
-const monoClassName =
-  "font-mono text-(length:--font-size-code,var(--text-2xs)) leading-relaxed whitespace-pre-wrap break-words select-text";
-
 function StructuredValue({
   value,
   highlightJson = false,
@@ -128,7 +126,9 @@ function StructuredValue({
     <Tag
       aria-keyshortcuts={inline ? undefined : "Space Shift+Space"}
       className={
-        inline ? undefined : cn("max-h-80 overflow-auto text-muted-foreground", monoClassName)
+        inline
+          ? undefined
+          : cn("max-h-80 overflow-auto text-muted-foreground", workLogMonoClassName)
       }
     >
       {syntax ? (
@@ -321,14 +321,16 @@ export function FetchedToolOutput(props: {
 
   const missingFile = props.fileRead ? fileReadNotFoundText(item, output.output, props.cwd) : null;
   if (missingFile && output.images.length === 0) {
-    return <p className={cn(monoClassName, "wrap-anywhere text-destructive")}>{missingFile}</p>;
+    return (
+      <p className={cn(workLogMonoClassName, "wrap-anywhere text-destructive")}>{missingFile}</p>
+    );
   }
 
   const showFallback = !(props.fileRead && item.status === "failed" && output.pending);
   return (
     <>
       {showFallback ? props.fallbackBody : null}
-      <div className={cn("mt-1.5 space-y-1.5", monoClassName)}>
+      <div className={cn("mt-1.5 space-y-1.5", workLogMonoClassName)}>
         <ToolOutputImages {...output} onImageExpand={props.onImageExpand} />
         <ToolOutput
           {...output}
@@ -384,7 +386,7 @@ function ToolCallBody(
 ) {
   const call = toolCallLines({ args: props.tool.input });
   return (
-    <div className={cn("space-y-1.5", monoClassName)}>
+    <div className={cn("space-y-1.5", workLogMonoClassName)}>
       <ToolOutputImages {...props} />
       {call.args ? (
         <div className="text-foreground/85">
@@ -542,7 +544,7 @@ export const V2ItemInspector = memo(function V2ItemInspector(props: V2ItemInspec
       {item.type === "file_change" && filePaths ? (
         <div className="space-y-1">
           {filePaths.lines.length > 0 ? (
-            <ul className={cn("space-y-1 text-foreground", monoClassName)}>
+            <ul className={cn("space-y-1 text-foreground", workLogMonoClassName)}>
               {filePaths.lines.map(({ key, text }) => (
                 <li key={key}>{text}</li>
               ))}
@@ -551,7 +553,7 @@ export const V2ItemInspector = memo(function V2ItemInspector(props: V2ItemInspec
           {filePaths.filePath &&
           props.onOpenToolDiff &&
           !(rowNamesFile && (showFileChangeCounts || props.onOpenToolDiff)) ? (
-            <div className={cn("wrap-anywhere text-foreground", monoClassName)}>
+            <div className={cn("wrap-anywhere text-foreground", workLogMonoClassName)}>
               {filePaths.filePath}
             </div>
           ) : null}
@@ -602,17 +604,19 @@ export const V2ItemInspector = memo(function V2ItemInspector(props: V2ItemInspec
       ) : null}
 
       {item.type === "file_search" && fileSearchInspectorShowsPattern(item) ? (
-        <div className={cn("text-foreground/85", monoClassName)}>{item.pattern}</div>
+        <div className={cn("text-foreground/85", workLogMonoClassName)}>{item.pattern}</div>
       ) : null}
 
       {item.type === "web_search" && item.patterns?.length ? (
-        <div className={cn("text-foreground/85", monoClassName)}>{item.patterns.join("\n")}</div>
+        <div className={cn("text-foreground/85", workLogMonoClassName)}>
+          {item.patterns.join("\n")}
+        </div>
       ) : null}
 
       {fileSearchFailure ? (
         <pre
           aria-keyshortcuts="Space Shift+Space"
-          className={cn("max-h-80 overflow-auto text-destructive", monoClassName)}
+          className={cn("max-h-80 overflow-auto text-destructive", workLogMonoClassName)}
         >
           {fileSearchFailure}
         </pre>

@@ -12,6 +12,7 @@ import { threadWorkRowNeedsMeasurement } from "./thread-feed-item-size";
 import {
   WorkLogLabel,
   WorkLogBlock,
+  WorkLogDisclosureSlot,
   WorkLogRows,
   WorkLogIconSlot,
   WorkLogPressable,
@@ -124,7 +125,7 @@ type WorkContentIcon =
   | "supaterm"
   | "pull-request";
 
-function WorkLogIcon(props: {
+export function WorkLogIcon(props: {
   readonly icon: WorkContentIcon;
   readonly color: ColorValue;
   readonly colorClassName?: string;
@@ -1551,16 +1552,10 @@ const ThreadWorkLogRow = function ThreadWorkLogRow(
               />
             </View>
           ) : null}
-          <View className="h-4 w-4 items-center justify-center">
-            {canExpand ? (
-              <ThreadDisclosureChevron
-                expanded={expanded}
-                collapsedDirection="down"
-                size={11}
-                tintColor={props.iconSubtleColor}
-              />
-            ) : null}
-          </View>
+          <WorkLogDisclosureSlot
+            expanded={canExpand ? expanded : null}
+            color={props.iconSubtleColor}
+          />
         </View>
       </WorkLogPressable>
       {mcpSignInOpen && mcpSignInTarget !== null ? (
