@@ -43,7 +43,14 @@ import {
 } from "@supaterm/shared/usageLimits";
 import { isForkComposerCommand, parseCaptainCommand } from "@supaterm/shared/composerTrigger";
 import { StackActions, useFocusEffect, useNavigation } from "@react-navigation/native";
-import { useEffect, useEffectEvent, useRef, useState, type RefObject } from "react";
+import {
+  useEffect,
+  useEffectEvent,
+  useRef,
+  useState,
+  type ComponentProps,
+  type RefObject,
+} from "react";
 import * as Haptics from "expo-haptics";
 import { Keyboard, Platform, View } from "react-native";
 import { composerImageGallery } from "../../lib/composerImageGallery";
@@ -195,6 +202,9 @@ export interface ThreadComposerProps {
   readonly placeholder: string;
   /** The predicted next prompt. */
   readonly suggestedPrompt?: OrchestrationV2PromptSuggestion;
+  /** Stays mounted without a suggestion, so its measured height falls to 0. */
+  readonly suggestionSlot: ComponentProps<typeof Animated.View>;
+  readonly backdropStyle: ComponentProps<typeof Animated.View>["style"];
   readonly contentMaxWidth?: number;
   readonly commandMenuMaxHeight: DerivedValue<number>;
   readonly commandMenuRoom: number;
@@ -1066,29 +1076,39 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
   return (
     <Animated.View
       onLayout={(event) => props.onHeightChange?.(event.nativeEvent.layout.height)}
+      // The backdrop takes the touches instead, so they pass through wherever it does not reach.
+      pointerEvents="box-none"
       className="px-[12px]"
       style={{
         paddingTop: isExpanded ? 8 : 6,
         paddingBottom: (props.bottomInset ?? 0) + (isExpanded ? 8 : THREAD_COMPOSER_BOTTOM_GUTTER),
-        backgroundColor:
-          Platform.OS === "android" ? themeColorWithAlpha(composerPanel, 1) : undefined,
       }}
     >
       {/* The backdrop gradient lives on a plain View: Reanimated's Animated.View
           silently drops experimental_backgroundImage on Android, which left this
           strip fully transparent and the feed text legible through the composer. */}
-      <View
-        className={
-          Platform.OS === "android"
-            ? "hidden"
-            : isCommandMenuOpen
-              ? "absolute inset-0 bg-screen"
-              : "absolute inset-0 bg-linear-to-b from-screen/0 via-screen/60 to-screen/90"
-        }
-        pointerEvents="none"
-      />
-      {showSuggestionChip ? (
-        <View className="w-full self-center" style={{ maxWidth: props.contentMaxWidth }}>
+      <Animated.View className="absolute inset-x-0 bottom-0" style={props.backdropStyle}>
+        <View
+          className={
+            Platform.OS === "android"
+              ? "flex-1"
+              : isCommandMenuOpen
+                ? "flex-1 bg-screen"
+                : "flex-1 bg-linear-to-b from-screen/0 via-screen/60 to-screen/90"
+          }
+          style={
+            Platform.OS === "android"
+              ? { backgroundColor: themeColorWithAlpha(composerPanel, 1) }
+              : undefined
+          }
+        />
+      </Animated.View>
+      <Animated.View
+        {...props.suggestionSlot}
+        className="w-full self-center"
+        style={[{ maxWidth: props.contentMaxWidth }, props.suggestionSlot.style]}
+      >
+        {showSuggestionChip ? (
           <ComposerSuggestionChip
             suggestion={suggestedPrompt}
             sendLabel={sendLabel}
@@ -1104,8 +1124,8 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
               void handleSend(undefined, suggestedPrompt);
             }}
           />
-        </View>
-      ) : null}
+        ) : null}
+      </Animated.View>
       {/* The dock animates its top as the chip comes and goes. The same transition here cancels
           that out; without it Send jumps up under a finger still on the chip. */}
       <Animated.View

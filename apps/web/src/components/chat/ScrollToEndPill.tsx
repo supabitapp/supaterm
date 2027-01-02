@@ -10,17 +10,20 @@ import { Button } from "../ui/button";
 export function ScrollToEndPill({
   show,
   bottom,
+  loweredBy = 0,
   summary,
   composerOverlay,
   onScrollToEnd,
 }: {
   show: boolean;
   bottom: number;
+  /** Height of what has faded out between the pill and the composer. */
+  loweredBy?: number;
   summary: string | null;
   composerOverlay: HTMLElement | null;
   onScrollToEnd: () => void;
 }) {
-  const presence = usePresence(show ? true : null);
+  const presence = usePresence(show ? loweredBy : null);
   const elementRef = useRef<HTMLDivElement | null>(null);
   const followRef = useRef<{ bottom: number; animation: Animation | null }>({
     bottom,
@@ -53,7 +56,7 @@ export function ScrollToEndPill({
       follow.animation = animation;
     });
   }, [bottom, composerOverlay]);
-  if (!presence.value) return null;
+  if (presence.value === null) return null;
   return (
     <div
       {...presence.props}
@@ -63,7 +66,10 @@ export function ScrollToEndPill({
       }}
       inert={presence.exiting}
       className="chat-scroll-to-bottom pointer-events-none select-none absolute z-30 flex justify-center py-1.5 transition-[translate,scale,opacity] duration-200 ease-drawer data-enter:starting:translate-y-1 data-enter:starting:scale-95 data-enter:starting:opacity-0 data-ending-style:translate-y-1 data-ending-style:scale-95 data-ending-style:opacity-0 data-ending-style:duration-150 data-ending-style:ease-in motion-reduce:transition-none"
-      style={{ bottom }}
+      style={{
+        bottom,
+        ...(presence.value > 0 ? { translate: `0 ${presence.value}px` } : {}),
+      }}
     >
       {/* The outline fill is translucent in dark. */}
       <span className="pointer-events-auto flex rounded-full bg-background">

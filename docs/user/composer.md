@@ -2,6 +2,8 @@
 
 Use the composer to send prompts, attach files, reference threads or pull requests, invoke skills, and steer or queue follow-ups.
 
+In the mobile app, the side chats, notices, suggested prompt, and tabs around the composer step aside once you scroll back a little through a conversation. In a phone-width browser window, the side chats do. The composer stays, and nothing hides while a side chat or subagent waits for you. Tap the conversation or return to the bottom to bring everything back.
+
 ## Limits and large pastes
 
 - **Message length**: Up to 120,000 characters.
