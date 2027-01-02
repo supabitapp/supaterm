@@ -590,7 +590,7 @@ jobs:
           cargo fmt --manifest-path native/iroh-guest/Cargo.toml -- --check
 
       - name: Cache Rust test builds
-        uses: jdx/mr-boxington-action@3f106fb3da31d787c9c05b5b3fdb3f9b4ffca0b6 # v1.10.0
+        uses: jdx/mr-boxington-action@fa2438baea736deb5fc7c78eb80d1d1625f34bed # v1.10.2
         env:
           CACHE_PREFIX: rust-tests-${{ runner.os }}-${{ runner.arch }}-${{ env.MBX_VERSION }}-${{ env.RUSTUP_TOOLCHAIN }}
         with:
