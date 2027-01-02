@@ -41,7 +41,9 @@ session ownership here prevents competing reconnect loops.
   [`setBackgroundUse`](../../packages/client-runtime/src/connection/backgroundUse.ts).
 - React Native's timers stop on Android in the background, and on iOS once it suspends the app. Send
   anything that must reach a host as the app backgrounds from the AppState event, not behind a timer.
-  For the same reason, leaving the app ends every wait between the routes of an attempt.
+  For the same reason, leaving the app on Android ends the waits between the routes of an attempt
+  under way. An attempt that starts in a closed app tries one route at a time in saved order, or the
+  fastest route would win over a preferred one.
 - The [registry](../../packages/client-runtime/src/connection/registry.ts) keeps the registration and
   cached projections through an involuntary disconnect. Explicit removal clears credentials, caches
   and drafts.

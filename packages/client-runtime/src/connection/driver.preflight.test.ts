@@ -2,6 +2,7 @@ import { EnvironmentId } from "@supaterm/contracts/baseSchemas";
 import { ORCHESTRATION_PROTOCOL_VERSION } from "@supaterm/contracts/environment";
 import { describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
+import * as Fiber from "effect/Fiber";
 import * as Option from "effect/Option";
 import * as Ref from "effect/Ref";
 import * as Stream from "effect/Stream";
@@ -19,6 +20,7 @@ import * as ConnectionResolver from "./resolver.ts";
 import { BearerConnectionTarget, type PreparedConnection } from "./model.ts";
 import { connectionRouteId } from "./routes.ts";
 import * as RpcSession from "../rpc/session.ts";
+import * as ConnectionWakeups from "./wakeups.ts";
 
 const target = new BearerConnectionTarget({
   environmentId: EnvironmentId.make("preflight-test"),
@@ -35,7 +37,10 @@ const profile = new BearerConnectionProfile({
 const route: ConnectionRoute = { target, profile: Option.some(profile) };
 const entry: ConnectionCatalogEntry = { ...route, enabled: true };
 
-const makeHarness = Effect.fnUntraced(function* () {
+const makeHarness = Effect.fnUntraced(function* (options?: {
+  readonly wakeups?: Partial<ConnectionWakeups.ConnectionWakeups["Service"]>;
+  readonly checkDelayMs?: (url: string) => number;
+}) {
   const prepares = yield* Ref.make(0);
   const prepared = yield* Ref.make<ReadonlyArray<string>>([]);
   const checks = yield* Ref.make(0);
@@ -79,6 +84,7 @@ const makeHarness = Effect.fnUntraced(function* () {
   const client = HttpClient.make((request) =>
     Ref.update(checks, (count) => count + 1).pipe(
       Effect.andThen(Ref.update(requested, (urls) => [...urls, request.url])),
+      Effect.andThen(Effect.sleep(options?.checkDelayMs?.(request.url) ?? 0)),
       Effect.as(
         HttpClientResponse.fromWeb(
           request,
@@ -98,6 +104,10 @@ const makeHarness = Effect.fnUntraced(function* () {
     Effect.provideService(ConnectionResolver.ConnectionResolver, resolver),
     Effect.provideService(RpcSession.RpcSessionFactory, factory),
     Effect.provideService(HttpClient.HttpClient, client),
+    Effect.provideService(ConnectionWakeups.ConnectionWakeups, {
+      changes: Stream.never,
+      ...options?.wakeups,
+    }),
   );
   return { driver, prepares, prepared, checks, requested, connections };
 });
@@ -186,6 +196,56 @@ describe("route preflight preparation", () => {
         ),
       ).toBe(true);
     }),
+  );
+
+  it.effect.each([
+    { os: "iOS", closes: "before", checkMs: 1_000, winner: "saved-first" },
+    { os: "Android", closes: "before", checkMs: 1_000, winner: "saved-first" },
+    { os: "iOS", closes: "during", checkMs: 200, winner: "saved-first" },
+    { os: "Android", closes: "during", checkMs: 200, winner: "lan" },
+  ])(
+    "connects over $winner when $os closes the app $closes the attempt",
+    ({ os, closes, checkMs, winner }) =>
+      Effect.gen(function* () {
+        let state = closes === "before" ? "background" : "active";
+        const listeners = new Set<(state: string) => void>();
+        const savedFirst = "https://saved-first.example/";
+        const harness = yield* makeHarness({
+          checkDelayMs: (url) => (url.startsWith(savedFirst) ? checkMs : 20),
+          wakeups: {
+            timersStopWhenClosed: os === "Android",
+            appState: {
+              current: () => state,
+              onChange: (listener) => {
+                listeners.add(listener);
+                return () => listeners.delete(listener);
+              },
+            },
+          },
+        });
+        const first: ConnectionRoute = {
+          target: new BearerConnectionTarget({ ...target, connectionId: "saved-first" }),
+          profile: Option.some(
+            new BearerConnectionProfile({
+              ...profile,
+              connectionId: "saved-first",
+              httpBaseUrl: savedFirst,
+              wsBaseUrl: savedFirst.replace("https:", "wss:"),
+            }),
+          ),
+        };
+        const fiber = yield* harness.driver
+          .connect({ ...first, enabled: true, alternateRoutes: [route] }, () => Effect.void)
+          .pipe(Effect.forkChild({ startImmediately: true }));
+        yield* TestClock.adjust("50 millis");
+        if (closes === "during") {
+          state = "background";
+          for (const listener of listeners) listener(state);
+        }
+        yield* TestClock.adjust("2 seconds");
+        yield* Fiber.join(fiber);
+        expect(yield* Ref.get(harness.prepared)).toEqual([winner]);
+      }).pipe(Effect.scoped),
   );
 
   it.effect("sends a relay-paired token to no plain HTTP route it learned", () =>

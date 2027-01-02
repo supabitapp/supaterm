@@ -8,7 +8,7 @@ import * as Queue from "effect/Queue";
 import * as Stream from "effect/Stream";
 import Constants from "expo-constants";
 import * as Network from "expo-network";
-import { AppState } from "react-native";
+import { AppState, Platform } from "react-native";
 
 import { authClientMetadata } from "../lib/authClientMetadata";
 import * as Runtime from "../lib/runtime";
@@ -31,6 +31,7 @@ const networkPathChanges = mobileNetworkState.networkPathChanges;
 const layerWakeups = Wakeups.layer({
   isBackgrounded: Effect.sync(() => AppState.currentState === "background"),
   appState,
+  timersStopWhenClosed: Platform.OS === "android",
   changes: Stream.mergeAll(
     [
       Stream.callback<Wakeups.ConnectionWakeup>((queue) =>

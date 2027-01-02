@@ -107,6 +107,17 @@ export type RouteCheck = "answered" | "silent" | "unchecked";
  */
 export type RoutePreflight = PreparedRoute | "refused" | "unprepared" | "silent" | "unchecked";
 
+/** How the app being closed changes the waits between the routes of one attempt. */
+export interface RouteWaits {
+  /** Ends every wait, for an app whose timers stop once it closes. */
+  readonly appClosed?: Effect.Effect<void>;
+  /**
+   * Set when the attempt starts in a closed app. Until it ends, each route in saved order gets its
+   * whole check and attempt before the next one.
+   */
+  readonly appOpened?: Effect.Effect<void> | undefined;
+}
+
 /** How long a route has to answer before it counts as unreachable from here. */
 export const ROUTE_CHECK_TIMEOUT_MS = 2_500;
 /** How long a connection attempt keeps listening for a route that missed the first check. */
@@ -197,7 +208,7 @@ export const connectOverRoutes = Effect.fn("ConnectionDriver.connectOverRoutes")
   connectRoute: ConnectRoute<R>,
   reportProgress: ReportProgress = ignoreProgress,
   options?: ConnectOptions,
-  appClosed: Effect.Effect<void> = Effect.never,
+  waits: RouteWaits = {},
 ) {
   // Checks, and the relay tunnels they lease, end with route selection.
   // Connecting over a relay resolves its origin, which retains its tunnel.
@@ -209,8 +220,7 @@ export const connectOverRoutes = Effect.fn("ConnectionDriver.connectOverRoutes")
     connectRoute,
     reportProgress,
     options,
-    // Android stops the timers of a closed app, so closing it ends every wait for a route.
-    (ms) => appClosed.pipe(Effect.timeoutOption(ms), Effect.asVoid),
+    waits,
   ).pipe(Effect.scoped);
 });
 
@@ -237,8 +247,20 @@ const selectAndConnect = Effect.fnUntraced(function* <R>(
   connectRoute: ConnectRoute<R>,
   reportProgress: ReportProgress,
   options: ConnectOptions | undefined,
-  pause: (ms: number) => Effect.Effect<void>,
+  { appClosed = Effect.never, appOpened }: RouteWaits,
 ) {
+  let inSavedOrder = appOpened !== undefined;
+  const opened = (appOpened ?? Effect.void).pipe(
+    Effect.andThen(
+      Effect.sync(() => {
+        inSavedOrder = false;
+      }),
+    ),
+  );
+  const pause = (ms: number) => {
+    const wait = appClosed.pipe(Effect.timeoutOption(ms), Effect.asVoid);
+    return inSavedOrder ? Effect.andThen(opened, wait) : wait;
+  };
   const allRoutes = usableRoutes(entry).filter(
     (route) =>
       options?.onlyRouteId === undefined || connectionRouteId(route.target) === options.onlyRouteId,
@@ -333,6 +355,10 @@ const selectAndConnect = Effect.fnUntraced(function* <R>(
     // once another one wins, so SSH neither overlaps an attempt nor is overlapped.
     const overlaps = connectionRouteKind(route) !== "ssh";
     if (!overlaps) yield* attemptsSettled;
+    // A recheck can want its turn while another route is connecting.
+    while (inSavedOrder && running.some((fiber) => fiber.pollUnsafe() === undefined))
+      yield* Effect.raceFirst(attemptsSettled, opened);
+    if (Deferred.isDoneUnsafe(winner)) return yield* Effect.never;
     failedForNow.delete(route);
     silentRoutes.delete(route);
     const fiber = yield* runAttempt(route, silent).pipe(
@@ -389,7 +415,7 @@ const selectAndConnect = Effect.fnUntraced(function* <R>(
       const kind = connectionRouteKind(routes[start]!);
       const prioritized = options?.prioritizedRouteId === connectionRouteId(routes[start]!.target);
       const pending = [start++];
-      if (!prioritized) {
+      if (!prioritized && !inSavedOrder) {
         while (start < routes.length && connectionRouteKind(routes[start]!) === kind) {
           pending.push(start++);
         }
@@ -509,8 +535,16 @@ export const make = Effect.gen(function* () {
   const resolver = yield* ConnectionResolver.ConnectionResolver;
   const sessions = yield* RpcSession.RpcSessionFactory;
   const httpClient = yield* HttpClient.HttpClient;
-  const wakeups = yield* Effect.serviceOption(ConnectionWakeups.ConnectionWakeups);
-  const appClosed = ConnectionWakeups.awaitAppClosed(Option.getOrUndefined(wakeups)?.appState);
+  const { appState, timersStopWhenClosed } = Option.getOrElse(
+    yield* Effect.serviceOption(ConnectionWakeups.ConnectionWakeups),
+    () => ({ appState: undefined, timersStopWhenClosed: false }),
+  );
+  const routeWaits = (): RouteWaits => ({
+    ...(timersStopWhenClosed ? { appClosed: ConnectionWakeups.awaitAppClosed(appState) } : {}),
+    ...(ConnectionWakeups.isAppClosed(appState?.current())
+      ? { appOpened: ConnectionWakeups.awaitAppOpened(appState) }
+      : {}),
+  });
   const remote = yield* Effect.serviceOption(
     RemoteEnvironmentAuthorization.RemoteEnvironmentAuthorization,
   );
@@ -681,7 +715,7 @@ export const make = Effect.gen(function* () {
       }),
       reportProgress,
       options,
-      appClosed,
+      routeWaits(),
     );
   });
 
