@@ -32,6 +32,7 @@ import {
   sendsTokenInClear,
   usableRoutes,
 } from "./routes.ts";
+import { FleetAttempt } from "../fleet/client.ts";
 import { issueRemoteWebSocketTicket } from "../authorization/remote.ts";
 import * as RemoteEnvironmentAuthorization from "../authorization/service.ts";
 import * as RpcSession from "../rpc/session.ts";
@@ -674,7 +675,7 @@ export const make = Effect.gen(function* () {
       }),
       reportProgress,
       options,
-    );
+    ).pipe(Effect.provideService(FleetAttempt, new Map()));
   });
 
   const preflight = (entry: ConnectionCatalogEntry, route: ConnectionRoute) =>

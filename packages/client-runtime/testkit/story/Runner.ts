@@ -47,6 +47,8 @@ import * as EnvironmentRegistry from "../../src/connection/registry.ts";
 import * as ConnectionResolver from "../../src/connection/resolver.ts";
 import * as EnvironmentSupervisor from "../../src/connection/supervisor.ts";
 import * as ConnectionWakeups from "../../src/connection/wakeups.ts";
+import type { FleetClient } from "../../src/fleet/client.ts";
+import type { FleetRecords } from "../../src/fleet/records.ts";
 import * as Persistence from "../../src/platform/persistence.ts";
 import * as RelayGateway from "../../src/relay/gateway.ts";
 import * as RpcHttp from "../../src/rpc/http.ts";
@@ -95,6 +97,8 @@ export type StoryRuntimeServices =
   | ConnectionOnboarding.ConnectionOnboarding
   | RemoteEnvironmentAuthorization.RemoteEnvironmentAuthorization
   | ConnectionResolver.ConnectionResolver
+  | FleetClient
+  | FleetRecords
   | HttpClient.HttpClient
   | Persistence.EnvironmentCacheStore
   | ConnectionProfileStore.ConnectionProfileStore

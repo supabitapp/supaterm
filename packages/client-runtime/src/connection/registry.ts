@@ -2,6 +2,7 @@ import { routineSpan } from "@supaterm/shared/routineSpan";
 import { RelayGateway, releaseRelayOrigin } from "../relay/gateway.ts";
 import { canonicalRelayAddress } from "@supaterm/shared/relay/protocol";
 import { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import type { FleetEnrollmentId } from "@supaterm/contracts/fleet";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Equal from "effect/Equal";
@@ -42,6 +43,12 @@ import * as EnvironmentSupervisor from "./supervisor.ts";
 import * as ConnectionDriver from "./driver.ts";
 import * as ConnectionWakeups from "./wakeups.ts";
 import type * as RpcSession from "../rpc/session.ts";
+import { FleetRecords } from "../fleet/records.ts";
+import {
+  type FleetComputerPlacement,
+  fleetComputerRoutes,
+  fleetRoutesHidden,
+} from "./fleetRoutes.ts";
 import {
   connectionRouteId,
   credentialConnectionId,
@@ -50,7 +57,9 @@ import {
   entryWithLabel,
   entryWithRoutes,
   findRouteToSameAddress,
+  fleetRouteDetails,
   hasSavedBearerRoute,
+  isFleetRoute,
   mergeLearnedRoutes,
   routeHttpBaseUrl,
   routesAfterRemoving,
@@ -59,7 +68,7 @@ import {
   upsertRoute,
 } from "./routes.ts";
 import { msg } from "gt-i18n";
-import { translatableDetail } from "../errors/translatable.ts";
+import { translatableDetail, translatableMessage } from "../errors/translatable.ts";
 
 const isSshConnectionProfile = Schema.is(SshConnectionProfile);
 
@@ -102,6 +111,15 @@ export class EnvironmentRegistry extends Context.Service<
     readonly entries: SubscriptionRef.SubscriptionRef<
       ReadonlyMap<EnvironmentId, ConnectionCatalogEntry>
     >;
+    /**
+     * Saved fleet computers that are not active members now. They have no connection, and no
+     * screen shows them, but their routes, caches and drafts are kept.
+     */
+    readonly hiddenEntries: SubscriptionRef.SubscriptionRef<
+      ReadonlyMap<EnvironmentId, ConnectionCatalogEntry>
+    >;
+    /** What the platform manages, or null until it first said. */
+    readonly platformEnvironments: SubscriptionRef.SubscriptionRef<ReadonlySet<EnvironmentId> | null>;
     readonly networkStatus: SubscriptionRef.SubscriptionRef<NetworkStatus>;
     readonly start: Effect.Effect<void>;
     /**
@@ -127,6 +145,22 @@ export class EnvironmentRegistry extends Context.Service<
     readonly reconcilePlatform: (
       registrations: ReadonlyArray<PlatformConnectionRegistration>,
     ) => Effect.Effect<void>;
+    /**
+     * Saves a fleet computer, or updates where a saved one answers without closing its connection.
+     * A new one starts switched off. Does nothing for a machine the platform manages or the user
+     * paired by hand.
+     */
+    readonly placeFleetComputer: (
+      placement: FleetComputerPlacement,
+    ) => Effect.Effect<void, Persistence.ConnectionPersistenceError>;
+    /** Closes a fleet computer's connection and moves it to `hiddenEntries`. */
+    readonly hideFleetComputer: (environmentId: EnvironmentId) => Effect.Effect<void>;
+    /** Deletes what is saved for one enrollment. An entry under any other is left alone. */
+    readonly clearFleetComputer: (
+      environmentId: EnvironmentId,
+      enrollmentId: FleetEnrollmentId,
+    ) => Effect.Effect<void, Persistence.ConnectionPersistenceError>;
+    /** The user's own removal, which also keeps a fleet from listing the computer again. */
     readonly remove: (
       environmentId: EnvironmentId,
     ) => Effect.Effect<
@@ -244,6 +278,9 @@ export const make = Effect.gen(function* () {
   const ssh = yield* ClientCapabilities.SshEnvironmentGateway;
   const relay = yield* Effect.serviceOption(RelayGateway);
   const allowRelay = Option.isSome(relay) && relay.value.available;
+  const allowInsecure =
+    typeof globalThis.location === "undefined" || globalThis.location.protocol !== "https:";
+  const fleetRecords = Option.getOrUndefined(yield* Effect.serviceOption(FleetRecords));
   const releaseRouteTransports = Effect.fn("EnvironmentRegistry.releaseRouteTransports")(function* (
     route: ConnectionRoute,
     environmentId: EnvironmentId,
@@ -301,7 +338,7 @@ export const make = Effect.gen(function* () {
     routes.push(target);
     persistedRoutesByEnvironment.set(target.environmentId, routes);
   }
-  const initialEntries = new Map(
+  const savedEntries = new Map(
     yield* Effect.forEach(
       persistedRoutesByEnvironment,
       Effect.fn("EnvironmentRegistry.loadCatalogEntry")(function* ([environmentId, targets]) {
@@ -331,8 +368,21 @@ export const make = Effect.gen(function* () {
       { concurrency: "unbounded" },
     ),
   );
-  const entries =
-    yield* SubscriptionRef.make<ReadonlyMap<EnvironmentId, ConnectionCatalogEntry>>(initialEntries);
+  const isHidden = (entry: ConnectionCatalogEntry) =>
+    fleetRouteDetails(connectionRoutes(entry))?.hidden === true;
+  const entries = yield* SubscriptionRef.make<ReadonlyMap<EnvironmentId, ConnectionCatalogEntry>>(
+    new Map([...savedEntries].filter(([, entry]) => !isHidden(entry))),
+  );
+  const hiddenEntries = yield* SubscriptionRef.make<
+    ReadonlyMap<EnvironmentId, ConnectionCatalogEntry>
+  >(new Map([...savedEntries].filter(([, entry]) => isHidden(entry))));
+  const unhide = (environmentId: EnvironmentId) =>
+    SubscriptionRef.updateSome(hiddenEntries, (current) => {
+      if (!current.has(environmentId)) return Option.none();
+      const next = new Map(current);
+      next.delete(environmentId);
+      return Option.some(next);
+    });
   const networkStatus = yield* SubscriptionRef.make(yield* connectivity.status);
   const serviceScopes = yield* SubscriptionRef.make<
     ReadonlyMap<EnvironmentId, EnvironmentServiceScope>
@@ -701,8 +751,12 @@ export const make = Effect.gen(function* () {
         const previous = (yield* SubscriptionRef.get(entries)).get(environmentId);
         const pinned = (yield* Ref.get(pinnedEnvironmentIds)).has(environmentId);
         let entry: ConnectionCatalogEntry = pinned ? { ...registered, pinned: true } : registered;
+        // A machine paired by hand is reached as it was paired, not through a fleet.
+        const existing =
+          previous === undefined
+            ? []
+            : connectionRoutes(previous).filter((route) => !isFleetRoute(route));
         if (previous !== undefined) {
-          const existing = connectionRoutes(previous);
           const sameAddress = findRouteToSameAddress(existing, incoming);
           const routes =
             sameAddress !== undefined &&
@@ -721,6 +775,11 @@ export const make = Effect.gen(function* () {
           new Set(current).add(environmentId),
         );
         yield* forgetLastConnectedRoute(environmentId);
+        const hidden = (yield* SubscriptionRef.get(hiddenEntries)).get(environmentId);
+        if (hidden !== undefined) {
+          entry = { ...entry, enabled: hidden.enabled };
+          yield* unhide(environmentId);
+        }
         yield* installEntryLocked(entry);
         return true;
       }),
@@ -851,6 +910,7 @@ export const make = Effect.gen(function* () {
             applied &&= written;
           }
 
+          yield* unhide(target.environmentId);
           yield* installEntryLocked(entry, { retainEquivalentRuntime: true });
 
           if (bearerReplaced && registration._tag === "BearerConnectionRegistration") {
@@ -954,6 +1014,7 @@ export const make = Effect.gen(function* () {
     return installed.every(Boolean);
   });
 
+  const platformEnvironments = yield* SubscriptionRef.make<ReadonlySet<EnvironmentId> | null>(null);
   const reconcileLock = yield* Semaphore.make(1);
   let appliedPlatformRegistrations: ReadonlyArray<PlatformConnectionRegistration> | undefined;
   // Untraced: platforms repeat unchanged registrations every few seconds, and a
@@ -966,6 +1027,7 @@ export const make = Effect.gen(function* () {
     if (yield* applyPlatformRegistrations(platformRegistrations)) {
       appliedPlatformRegistrations = platformRegistrations;
     }
+    yield* SubscriptionRef.set(platformEnvironments, yield* Ref.get(platformEnvironmentIds));
   }, reconcileLock.withPermits(1));
 
   const removeLocked = Effect.fn("EnvironmentRegistry.removeLocked")(function* (
@@ -976,7 +1038,9 @@ export const make = Effect.gen(function* () {
         environmentId,
       });
     }
-    const entry = yield* getEntry(environmentId);
+    const entry =
+      (yield* SubscriptionRef.get(hiddenEntries)).get(environmentId) ??
+      (yield* getEntry(environmentId));
     yield* registrations.remove(entry.target);
     yield* Ref.update(persistedEnvironmentIds, (current) => {
       const next = new Set(current);
@@ -990,6 +1054,7 @@ export const make = Effect.gen(function* () {
       return next;
     });
     yield* forgetLastConnectedRoute(environmentId);
+    yield* unhide(environmentId);
     yield* SubscriptionRef.update(entries, (current) => {
       const next = new Map(current);
       next.delete(environmentId);
@@ -1016,7 +1081,165 @@ export const make = Effect.gen(function* () {
   });
 
   const remove = Effect.fn("EnvironmentRegistry.remove")(function* (environmentId: EnvironmentId) {
-    return yield* withLeaseLock(environmentId, removeLocked(environmentId));
+    return yield* withLeaseLock(
+      environmentId,
+      Effect.gen(function* () {
+        if (
+          fleetRecords !== undefined &&
+          !(yield* Ref.get(platformEnvironmentIds)).has(environmentId)
+        ) {
+          yield* fleetRecords.setForgotten(environmentId, true).pipe(
+            Effect.mapError(
+              () =>
+                new Persistence.ConnectionPersistenceError({
+                  operation: "remove-connection",
+                  ...translatableMessage(msg("This app could not save the removal. Try again.")),
+                }),
+            ),
+          );
+        }
+        yield* removeLocked(environmentId);
+      }),
+    );
+  });
+
+  const savedFleetRoutes = (entry: ConnectionCatalogEntry) => {
+    const routes = connectionRoutes(entry);
+    return routes.every(isFleetRoute) ? routes : null;
+  };
+
+  const activeRouteOf = Effect.fnUntraced(function* (environmentId: EnvironmentId) {
+    const lease = (yield* SubscriptionRef.get(serviceScopes)).get(environmentId);
+    if (lease === undefined) return undefined;
+    const session = yield* SubscriptionRef.get(lease.supervisor.session);
+    const prepared = yield* SubscriptionRef.get(lease.supervisor.prepared);
+    return Option.isSome(session) && Option.isSome(prepared)
+      ? connectionRouteId(prepared.value.target)
+      : undefined;
+  });
+
+  const placeFleetComputer = Effect.fn("EnvironmentRegistry.placeFleetComputer")(function* (
+    placement: FleetComputerPlacement,
+  ) {
+    const { environmentId, enrollmentId } = placement;
+    yield* withLeaseLock(
+      environmentId,
+      Effect.gen(function* () {
+        if ((yield* Ref.get(platformEnvironmentIds)).has(environmentId)) return;
+        const shown = (yield* SubscriptionRef.get(entries)).get(environmentId);
+        const previous = shown ?? (yield* SubscriptionRef.get(hiddenEntries)).get(environmentId);
+        const existing = previous === undefined ? [] : savedFleetRoutes(previous);
+        if (existing === null) return;
+        const activeRouteId = yield* activeRouteOf(environmentId);
+        const routes = fleetComputerRoutes({
+          placement,
+          existing,
+          activeRouteId,
+          allowRelay,
+          allowInsecure,
+        });
+        if (routes === null || (shown !== undefined && Equal.equals(existing, routes))) return;
+        yield* registrations.setRoutes(
+          environmentId,
+          routes.map((route) => route.target as PersistedConnectionTarget),
+          routes.flatMap((route) => Option.toArray(route.profile)),
+        );
+        yield* Ref.update(persistedEnvironmentIds, (current) =>
+          new Set(current).add(environmentId),
+        );
+        const addressOf = (route: ConnectionRoute | undefined) =>
+          route === undefined ? undefined : routeHttpBaseUrl(route);
+        const routeIn = (candidates: ReadonlyArray<ConnectionRoute>) =>
+          candidates.find((route) => connectionRouteId(route.target) === activeRouteId);
+        const keepsConnection =
+          fleetRouteDetails(existing)?.enrollmentId === enrollmentId &&
+          (activeRouteId === undefined ||
+            addressOf(routeIn(existing)) === addressOf(routeIn(routes)));
+        const lease = (yield* SubscriptionRef.get(serviceScopes)).get(environmentId);
+        if (shown !== undefined && lease !== undefined && keepsConnection) {
+          const next = withRoutes(shown, routes);
+          yield* Ref.set(lease.entry, next);
+          yield* SubscriptionRef.update(entries, (current) =>
+            new Map(current).set(environmentId, next),
+          );
+          yield* releaseRemovedRouteTransports(existing, routes, environmentId);
+          return;
+        }
+        const first = routes[0]!;
+        const entry = withRoutes(
+          previous ?? {
+            ...first,
+            enabled: !(yield* storage.listDisabled).includes(environmentId),
+            ...((yield* Ref.get(pinnedEnvironmentIds)).has(environmentId) ? { pinned: true } : {}),
+          },
+          routes,
+        );
+        yield* unhide(environmentId);
+        yield* installEntryLocked(entry);
+      }).pipe(Effect.uninterruptible),
+    );
+  });
+
+  const hideFleetComputer = Effect.fn("EnvironmentRegistry.hideFleetComputer")(function* (
+    environmentId: EnvironmentId,
+  ) {
+    yield* withLeaseLock(
+      environmentId,
+      Effect.gen(function* () {
+        const entry = (yield* SubscriptionRef.get(entries)).get(environmentId);
+        if (entry === undefined || (yield* Ref.get(platformEnvironmentIds)).has(environmentId))
+          return;
+        const routes = savedFleetRoutes(entry);
+        if (routes === null) return;
+        const hidden = entryWithRoutes(entry, fleetRoutesHidden(routes, true));
+        yield* SubscriptionRef.update(hiddenEntries, (current) =>
+          new Map(current).set(environmentId, hidden),
+        );
+        yield* SubscriptionRef.update(entries, (current) => {
+          const next = new Map(current);
+          next.delete(environmentId);
+          return next;
+        });
+        yield* closeServiceScope(environmentId);
+        yield* registrations
+          .setRoutes(
+            environmentId,
+            persistedRoutes(hidden),
+            connectionRoutes(hidden).flatMap((route) => Option.toArray(route.profile)),
+          )
+          .pipe(
+            Effect.catch((error) =>
+              Effect.logWarning("Could not save that a fleet computer is hidden.", {
+                environmentId,
+                error,
+              }),
+            ),
+          );
+        for (const route of routes) yield* releaseRouteTransports(route, environmentId);
+      }).pipe(Effect.uninterruptible),
+    );
+  });
+
+  const clearFleetComputer = Effect.fn("EnvironmentRegistry.clearFleetComputer")(function* (
+    environmentId: EnvironmentId,
+    enrollmentId: FleetEnrollmentId,
+  ) {
+    yield* withLeaseLock(
+      environmentId,
+      Effect.gen(function* () {
+        const entry =
+          (yield* SubscriptionRef.get(hiddenEntries)).get(environmentId) ??
+          (yield* SubscriptionRef.get(entries)).get(environmentId);
+        const routes = entry === undefined ? null : savedFleetRoutes(entry);
+        if (routes === null || fleetRouteDetails(routes)?.enrollmentId !== enrollmentId) return;
+        yield* removeLocked(environmentId).pipe(
+          Effect.catchTags({
+            EnvironmentNotRegisteredError: () => Effect.void,
+            PlatformEnvironmentRemovalError: () => Effect.void,
+          }),
+        );
+      }),
+    );
   });
 
   const learnRoutes = Effect.fn("EnvironmentRegistry.learnRoutes")(function* (
@@ -1060,8 +1283,7 @@ export const make = Effect.gen(function* () {
           relayAdvertisement: input.relayAdvertisement,
           irohEndpoints: input.irohEndpoints,
           allowRelay,
-          allowInsecure:
-            typeof globalThis.location === "undefined" || globalThis.location.protocol !== "https:",
+          allowInsecure,
         });
         if (routes === null) return Option.some(entry);
         const next = entryWithRoutes(entry, routes);
@@ -1343,11 +1565,16 @@ export const make = Effect.gen(function* () {
 
   return EnvironmentRegistry.of({
     entries,
+    hiddenEntries,
+    platformEnvironments,
     networkStatus,
     start,
     register,
     assertKnownAddress,
     reconcilePlatform,
+    placeFleetComputer,
+    hideFleetComputer,
+    clearFleetComputer,
     remove,
     removeRoute,
     reorderRoutes,

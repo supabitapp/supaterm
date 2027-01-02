@@ -43,7 +43,10 @@ session ownership here prevents competing reconnect loops.
   anything that must reach a host as the app backgrounds from the AppState event, not behind a timer.
 - The [registry](../../packages/client-runtime/src/connection/registry.ts) keeps the registration and
   cached projections through an involuntary disconnect. Explicit removal clears credentials, caches
-  and drafts.
+  and drafts. A [fleet](./19_fleet.md#deciding-who-is-in) computer that loses access leaves the list
+  at once with everything saved kept aside, because a later record can bring it back.
+- A fleet route gets its token on demand, by proving the app's key to the host, and replaces one the
+  host refuses once per attempt. A warm connect asks for nothing extra.
 
 ## Protocol version gate
 

@@ -1,7 +1,9 @@
 import * as Layer from "effect/Layer";
 
+import * as FleetApps from "../fleet/apps.ts";
 import * as AssetUrlMinter from "./assetUrlMinter.ts";
 import * as EnvironmentServers from "./environmentServers.ts";
+import * as EnvironmentSessions from "./environmentSessions.ts";
 import * as EnvironmentShells from "./environmentShells.ts";
 import * as EnvironmentThreads from "./environmentThreads.ts";
 import * as ProjectFaviconUrls from "./projectFaviconUrls.ts";
@@ -17,6 +19,7 @@ export const layer = (subscription?: EnvironmentServers.ServerConfigSubscription
       Layer.provideMerge(EnvironmentThreads.layer),
     ),
     EnvironmentServers.layer(subscription),
+    FleetApps.layer.pipe(Layer.provide(EnvironmentSessions.layer)),
     VcsStatuses.layer,
     PullRequestRefreshes.layer,
     ProjectFaviconUrls.layer.pipe(Layer.provideMerge(AssetUrlMinter.layer)),
