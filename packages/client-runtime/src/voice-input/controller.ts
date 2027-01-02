@@ -229,6 +229,27 @@ function mapPosition(before: string, text: string, position: number, suffixFirst
   return text.length - suffix;
 }
 
+/** How much a single edit would have to replace to turn one text into the other. */
+function editSpan(from: string, to: string) {
+  const shared = Math.min(from.length, to.length);
+  let prefix = 0;
+  while (prefix < shared && from[prefix] === to[prefix]) prefix += 1;
+  let suffix = 0;
+  while (suffix < shared - prefix && from.at(-1 - suffix) === to.at(-1 - suffix)) suffix += 1;
+  return Math.max(from.length, to.length) - prefix - suffix;
+}
+
+/**
+ * Whether `text` was typed in a field that did not show the transcript yet, which turned `before`
+ * into `after`. Taking it would erase the transcript.
+ */
+export function missesTranscript(
+  text: string,
+  landed: { readonly before: string; readonly after: string },
+): boolean {
+  return editSpan(landed.before, text) < editSpan(landed.after, text);
+}
+
 export function resolveTranscriptCommit(
   captured: VoiceDraftSnapshot,
   current: VoiceDraftSnapshot | null,
