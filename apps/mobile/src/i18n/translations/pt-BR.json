@@ -3787,6 +3787,8 @@
   "918b2e85c483785d": "Este app o alcançava pela frota, então essa conexão foi encerrada.",
   "ed8c7149b5354a91": [["computer"], " parou de responder"],
   "1428fd21b16f2f6b": "Ele pode já ter saído. Verifique novamente quando estiver conectado.",
+  "27920fa8f8bc0111": "Você saiu da frota neste app",
+  "e7bd8debbd1871f2": [["computer"], " não confirmou. Verifique em outro app se este não aparece mais em Frota."],
   "69851928176bbd56": "Não foi possível esquecer a frota",
   "60153f614544be08": "Não foi possível parear este app",
   "e816e1dbda7e19ab": ["Este app não está mais conectado a ", ["computer"], "."],

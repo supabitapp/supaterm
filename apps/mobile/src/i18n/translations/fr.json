@@ -3831,6 +3831,8 @@
   "918b2e85c483785d": "Cette app le joignait via la flotte : cette connexion est donc terminée.",
   "ed8c7149b5354a91": [["computer"], " ne répond plus"],
   "1428fd21b16f2f6b": "Il a peut-être déjà quitté la flotte. Vérifiez de nouveau quand il sera connecté.",
+  "27920fa8f8bc0111": "Déconnecté de la flotte",
+  "e7bd8debbd1871f2": [["computer"], " ne l’a pas confirmé. Vérifiez dans une autre app que celle-ci n’apparaît plus dans Flotte."],
   "69851928176bbd56": "Impossible d’oublier la flotte",
   "60153f614544be08": "Impossible d’associer cette app",
   "e816e1dbda7e19ab": ["Cette app n’est plus connectée à ", ["computer"], "."],

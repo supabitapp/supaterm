@@ -1,10 +1,10 @@
-import type { AtomCommandResult } from "@supaterm/client-runtime/state/runtime";
+import type { AtomCommandResult } from "./runtime.ts";
 import { FleetError } from "@supaterm/contracts/fleet";
 import * as Cause from "effect/Cause";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { expect, it } from "vite-plus/test";
 
-import { signOutOfFleet } from "./fleetSignOut";
+import { signOutOfFleet } from "./fleetExit.ts";
 
 type Answer = AtomCommandResult<unknown, unknown>;
 
@@ -16,7 +16,7 @@ const refused = AsyncResult.failure(
 
 async function signOut(isThisApp: boolean, answer: Answer | null) {
   const steps: Array<string> = [];
-  const result = await signOutOfFleet({
+  const { result, unconfirmed } = await signOutOfFleet({
     isThisApp,
     remove:
       answer === null
@@ -30,6 +30,7 @@ async function signOut(isThisApp: boolean, answer: Answer | null) {
       return done;
     },
   });
+  expect(unconfirmed).toBe(isThisApp && answer === dropped);
   return { steps, failed: result?._tag === "Failure" };
 }
 

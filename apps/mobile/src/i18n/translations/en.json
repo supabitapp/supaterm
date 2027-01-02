@@ -3607,6 +3607,8 @@
   "918b2e85c483785d": "This app reached it through the fleet, so that connection has ended.",
   "ed8c7149b5354a91": [["computer"], " stopped answering"],
   "1428fd21b16f2f6b": "It may have left already. Check again once it is connected.",
+  "27920fa8f8bc0111": "Signed out of the fleet",
+  "e7bd8debbd1871f2": [["computer"], " did not confirm it. Check in another app that this one is gone from Fleet."],
   "69851928176bbd56": "Could not forget the fleet",
   "60153f614544be08": "Could not pair this app",
   "e816e1dbda7e19ab": ["This app is no longer connected to ", ["computer"], "."],

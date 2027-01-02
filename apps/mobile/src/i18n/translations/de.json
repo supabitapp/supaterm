@@ -3861,6 +3861,8 @@
   "918b2e85c483785d": "Diese App hat ihn über die Flotte erreicht, daher ist die Verbindung beendet.",
   "ed8c7149b5354a91": [["computer"], " antwortet nicht mehr"],
   "1428fd21b16f2f6b": "Er hat die Flotte vielleicht schon verlassen. Sieh noch einmal nach, sobald er verbunden ist.",
+  "27920fa8f8bc0111": "Von der Flotte abgemeldet",
+  "e7bd8debbd1871f2": [["computer"], " hat das nicht bestätigt. Prüfe in einer anderen App, ob diese hier aus der Flotte verschwunden ist."],
   "69851928176bbd56": "Die Flotte konnte nicht vergessen werden",
   "60153f614544be08": "Diese App konnte nicht gekoppelt werden",
   "e816e1dbda7e19ab": ["Diese App ist nicht mehr mit ", ["computer"], " verbunden."],

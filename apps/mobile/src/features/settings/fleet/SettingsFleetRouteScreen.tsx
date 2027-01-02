@@ -221,7 +221,7 @@ function FleetMembers(props: {
   const { environmentId } = host;
   const capabilities = useEnvironmentServerConfig(environmentId)?.environment.capabilities;
   const symbolOf = useComputerSymbols();
-  const actions = useFleetActions(environmentId);
+  const actions = useFleetActions(environmentId, host.label);
   const thisApp = usePairThisApp(environmentId, host.label);
   const [showFormer, setShowFormer] = useState(false);
   const active = fleet.selfStatus === "active" && !locked;

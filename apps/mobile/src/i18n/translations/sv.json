@@ -3705,6 +3705,8 @@
   "918b2e85c483785d": "Appen nådde den via flottan, så den anslutningen har avslutats.",
   "ed8c7149b5354a91": [["computer"], " slutade svara"],
   "1428fd21b16f2f6b": "Den kan redan ha lämnat flottan. Kontrollera igen när den är ansluten.",
+  "27920fa8f8bc0111": "Utloggad från flottan",
+  "e7bd8debbd1871f2": [["computer"], " bekräftade det inte. Kontrollera i en annan app att den här inte längre finns under Flotta."],
   "69851928176bbd56": "Det gick inte att glömma flottan",
   "60153f614544be08": "Det gick inte att parkoppla appen",
   "e816e1dbda7e19ab": ["Appen är inte längre ansluten till ", ["computer"], "."],

@@ -3794,6 +3794,8 @@
   "918b2e85c483785d": "Esta app llegaba a él a través de la flota, así que esa conexión ha terminado.",
   "ed8c7149b5354a91": [["computer"], " dejó de responder"],
   "1428fd21b16f2f6b": "Puede que ya haya salido. Compruébalo de nuevo cuando esté conectado.",
+  "27920fa8f8bc0111": "Sesión cerrada en la flota",
+  "e7bd8debbd1871f2": [["computer"], " no lo confirmó. Comprueba en otra app que esta ya no aparece en Flota."],
   "69851928176bbd56": "No se pudo olvidar la flota",
   "60153f614544be08": "No se pudo vincular esta app",
   "e816e1dbda7e19ab": ["Esta app ya no está conectada a ", ["computer"], "."],

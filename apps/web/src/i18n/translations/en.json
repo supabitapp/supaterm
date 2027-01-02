@@ -9532,6 +9532,8 @@
   "1428fd21b16f2f6b": "It may have left already. Check again once it is connected.",
   "21e3a6af0a73f579": [["computer"], " left the fleet"],
   "ef607508d67bbf00": "The other computers still list it. That ends once one of them is reachable.",
+  "a4b225ccb4654259": [["computer"], " is leaving the fleet"],
+  "918b2e85c483785d": "This app reached it through the fleet, so that connection has ended.",
   "a96c4184a422da16": ["Removed ", ["member"], " from the fleet"],
   "12dc4ca2101c6634": ["Blocked on ", ["computer"]],
   "25a29fb328de6e45": ["Could not turn off ", ["computer"]],

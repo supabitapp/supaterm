@@ -10333,6 +10333,8 @@
   "1428fd21b16f2f6b": "Möglicherweise hat er die Flotte schon verlassen. Prüfe es erneut, sobald er verbunden ist.",
   "21e3a6af0a73f579": [["computer"], " hat die Flotte verlassen"],
   "ef607508d67bbf00": "Die anderen Computer führen ihn noch auf. Das endet, sobald einer von ihnen erreichbar ist.",
+  "a4b225ccb4654259": [["computer"], " verlässt die Flotte"],
+  "918b2e85c483785d": "Diese App hat ihn über die Flotte erreicht, daher ist die Verbindung beendet.",
   "a96c4184a422da16": [["member"], " aus der Flotte entfernt"],
   "12dc4ca2101c6634": ["Auf ", ["computer"], " blockiert"],
   "25a29fb328de6e45": [["computer"], " konnte nicht ausgeschaltet werden"],

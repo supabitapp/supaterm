@@ -3,6 +3,9 @@ import {
   fleetExitText,
   type FleetMemberAction,
   isFleetEntry,
+  fleetLeaveNotice,
+  fleetSignOutNotice,
+  signOutOfFleet,
 } from "@supaterm/client-runtime/state/fleet";
 import {
   type AtomCommandResult,
@@ -19,7 +22,6 @@ import { environmentCatalog } from "../../../connection/catalog";
 import { appAtomRegistry } from "../../../state/atom-registry";
 import { appFleets, fleetEnvironment } from "../../../state/fleet";
 import { useAtomCommand } from "../../../state/use-atom-command";
-import { endedTheConnection, signOutOfFleet } from "./fleetSignOut";
 
 /** A member, or a computer this app lists, as an action's subject. */
 export interface FleetActionSubject {
@@ -99,7 +101,7 @@ function exitOf(
 }
 
 /** What people can do with members. `hostId` is the computer that answers, when one is connected. */
-export function useFleetActions(hostId: EnvironmentId | null) {
+export function useFleetActions(hostId: EnvironmentId | null, hostLabel?: string) {
   const gt = useGT();
   const m = useMessages();
   const { running, run } = useFleetTask();
@@ -132,32 +134,14 @@ export function useFleetActions(hostId: EnvironmentId | null) {
       .entries.get(environmentId);
     const reachedThroughFleet = entry !== undefined && isFleetEntry(entry);
     const result = await leave({ environmentId, input: {} });
-    if (result._tag === "Success") {
-      if (!result.value.delivered && hasPeers === true) {
-        Dialog.alert(
-          gt`${{ computer: label }} left the fleet`,
-          gt`The other computers still list it. That ends once one of them is reachable.`,
-        );
-      }
-      return null;
-    }
-    if (!endedTheConnection(result)) return result;
-    if (reachedThroughFleet) {
-      Dialog.alert(
-        gt`${{ computer: label }} is leaving the fleet`,
-        gt`This app reached it through the fleet, so that connection has ended.`,
-      );
-    } else {
-      Dialog.alert(
-        gt`${{ computer: label }} stopped answering`,
-        gt`It may have left already. Check again once it is connected.`,
-      );
-    }
+    const notice = fleetLeaveNotice(result, label, reachedThroughFleet, hasPeers === true, m);
+    if (notice === null) return result;
+    if (notice.description !== undefined) Dialog.alert(notice.title, notice.description);
     return null;
   };
 
-  const signOutApp = ({ enrollmentId, fleetId, isGone, isThisApp }: FleetActionSubject) =>
-    signOutOfFleet({
+  const signOutApp = async ({ enrollmentId, fleetId, isGone, isThisApp }: FleetActionSubject) => {
+    const { result, unconfirmed } = await signOutOfFleet({
       isThisApp: isThisApp === true,
       remove:
         hostId === null || isGone === true
@@ -165,6 +149,12 @@ export function useFleetActions(hostId: EnvironmentId | null) {
           : () => remove({ environmentId: hostId, input: { enrollmentId } }),
       clearDevice: () => signOut(fleetId),
     });
+    if (unconfirmed && result?._tag === "Success" && hostLabel !== undefined) {
+      const notice = fleetSignOutNotice(hostLabel, m);
+      Dialog.alert(notice.title, notice.description);
+    }
+    return result;
+  };
 
   const perform = async (
     action: FleetMemberAction,

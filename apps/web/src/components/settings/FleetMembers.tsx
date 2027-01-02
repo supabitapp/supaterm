@@ -7,12 +7,15 @@ import {
   fleetMemberStatusText,
   type FleetExit,
   fleetMemberActions,
+  isFleetEntry,
+  fleetLeaveNotice,
+  fleetSignOutNotice,
+  signOutOfFleet,
 } from "@supaterm/client-runtime/state/fleet";
 import {
   atomCommandFailureMessage,
   type AtomCommandResult,
   isAtomCommandInterrupted,
-  isAtomCommandOutcomeUnknown,
 } from "@supaterm/client-runtime/state/runtime";
 import { errorDisplayMessage } from "@supaterm/client-runtime/errors";
 import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
@@ -24,6 +27,7 @@ import * as Result from "effect/Result";
 import { T, useGT, useMessages } from "gt-react";
 import { type ReactNode, useState } from "react";
 
+import { appAtomRegistry } from "~/rpc/atomRegistry";
 import { environmentCatalog } from "~/connection/catalog";
 import { type EnvironmentPresentation, useClientHostEnvironmentId } from "~/state/environments";
 import {
@@ -52,10 +56,6 @@ export interface FleetAuthority {
 }
 
 const quiet = { reportFailure: false } as const;
-
-/** A membership change can close the very connection it was sent over, and still have been made. */
-const unanswered = (result: AtomCommandResult<unknown, unknown>) =>
-  isAtomCommandOutcomeUnknown(result) || isAtomCommandInterrupted(result);
 
 export function FleetGroupHeading({ children }: { readonly children: ReactNode }) {
   return (
@@ -191,26 +191,21 @@ export function FleetComputerRow({
 
   const leaveFleet = async () => {
     if (environmentId === undefined) return null;
+    const entry = appAtomRegistry
+      .get(environmentCatalog.catalogValueAtom)
+      .entries.get(environmentId);
     const result = await leave({ environmentId, input: {} });
-    if (unanswered(result)) {
-      toastManager.add({
-        type: "warning",
-        title: gt`${{ computer: label }} stopped answering`,
-        description: gt`It may have left already. Check again once it is connected.`,
-      });
-      return null;
-    }
-    if (result._tag === "Failure") return atomCommandFailureMessage(result, m);
-    toastManager.add({
-      type: "success",
-      title: gt`${{ computer: label }} left the fleet`,
-      ...(result.value.delivered || !othersRemain
-        ? {}
-        : {
-            description: gt`The other computers still list it. That ends once one of them is reachable.`,
-          }),
-    });
-    return null;
+    const notice = fleetLeaveNotice(
+      result,
+      label,
+      entry !== undefined && isFleetEntry(entry),
+      othersRemain,
+      m,
+    );
+    if (notice !== null) toastManager.add(notice);
+    return notice === null && result._tag === "Failure"
+      ? atomCommandFailureMessage(result, m)
+      : null;
   };
   const removeFromFleet = async () => {
     if (authority === null) return null;
@@ -389,23 +384,20 @@ export function FleetAppRow({
     return null;
   };
   const signOutThisApp = async (fleet: AppFleet) => {
-    const removed =
-      authority === null || gone
-        ? null
-        : await remove({ environmentId: authority.environmentId, input: { enrollmentId } });
-    const unknown = removed !== null && unanswered(removed);
-    if (removed?._tag === "Failure" && !unknown) return atomCommandFailureMessage(removed, m);
-    const result = await signOutHere(fleet.fleetId);
-    if (result._tag === "Failure") return atomCommandFailureMessage(result, m);
-    toastManager.add({
-      type: unknown ? "warning" : "success",
-      title: gt`Signed out of the fleet`,
-      ...(unknown && authority !== null
-        ? {
-            description: gt`${{ computer: authority.label }} did not confirm it. Check in another app that this one is gone from Fleet.`,
-          }
-        : {}),
+    const { result, unconfirmed } = await signOutOfFleet({
+      isThisApp: true,
+      remove:
+        authority === null || gone
+          ? null
+          : () => remove({ environmentId: authority.environmentId, input: { enrollmentId } }),
+      clearDevice: () => signOutHere(fleet.fleetId),
     });
+    if (result?._tag === "Failure") return atomCommandFailureMessage(result, m);
+    toastManager.add(
+      unconfirmed && authority !== null
+        ? { type: "warning", ...fleetSignOutNotice(authority.label, m) }
+        : { type: "success", title: gt`Signed out of the fleet` },
+    );
     return null;
   };
 

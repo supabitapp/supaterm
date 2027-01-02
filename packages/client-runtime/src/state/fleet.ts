@@ -41,6 +41,7 @@ import {
   createRuntimeCommand,
 } from "./runtime.ts";
 
+export { fleetLeaveNotice, fleetSignOutNotice, signOutOfFleet } from "./fleetExit.ts";
 export type { PairingFleetOutcome, PairingOutcome } from "../connection/onboarding.ts";
 
 /** One computer's own view of its fleet, and what a person can ask of it. */

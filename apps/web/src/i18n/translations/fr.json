@@ -10111,6 +10111,8 @@
   "1428fd21b16f2f6b": "Il a peut-être déjà quitté la flotte. Vérifiez à nouveau une fois qu’il sera connecté.",
   "21e3a6af0a73f579": [["computer"], " a quitté la flotte"],
   "ef607508d67bbf00": "Les autres ordinateurs l’affichent encore. Cela cessera dès que l’un d’eux sera joignable.",
+  "a4b225ccb4654259": [["computer"], " quitte la flotte"],
+  "918b2e85c483785d": "Cette app le joignait via la flotte : cette connexion est donc terminée.",
   "a96c4184a422da16": [["member"], " a été retiré de la flotte"],
   "12dc4ca2101c6634": ["Bloqué sur ", ["computer"]],
   "25a29fb328de6e45": ["Impossible de désactiver ", ["computer"]],

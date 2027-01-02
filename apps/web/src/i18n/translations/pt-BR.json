@@ -10047,6 +10047,8 @@
   "1428fd21b16f2f6b": "Ele pode já ter saído. Verifique novamente quando ele estiver conectado.",
   "21e3a6af0a73f579": [["computer"], " saiu da frota"],
   "ef607508d67bbf00": "Os outros computadores ainda o listam. Isso acaba quando um deles puder ser acessado.",
+  "a4b225ccb4654259": [["computer"], " está saindo da frota"],
+  "918b2e85c483785d": "Este app o alcançava pela frota, então essa conexão foi encerrada.",
   "a96c4184a422da16": [["member"], " foi removido da frota"],
   "12dc4ca2101c6634": ["Bloqueado em ", ["computer"]],
   "25a29fb328de6e45": ["Não foi possível desligar ", ["computer"]],

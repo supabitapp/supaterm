@@ -10076,6 +10076,8 @@
   "1428fd21b16f2f6b": "Puede que ya haya salido. Compruébalo de nuevo cuando esté conectado.",
   "21e3a6af0a73f579": [["computer"], " salió de la flota"],
   "ef607508d67bbf00": "Los demás ordenadores aún lo muestran. Dejará de aparecer cuando se pueda acceder a uno de ellos.",
+  "a4b225ccb4654259": [["computer"], " está saliendo de la flota"],
+  "918b2e85c483785d": "Esta app llegaba a él a través de la flota, así que esa conexión ha terminado.",
   "a96c4184a422da16": ["Se quitó ", ["member"], " de la flota"],
   "12dc4ca2101c6634": ["Bloqueado en ", ["computer"]],
   "25a29fb328de6e45": ["No se pudo apagar ", ["computer"]],

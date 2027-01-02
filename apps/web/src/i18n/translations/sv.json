@@ -9811,6 +9811,8 @@
   "1428fd21b16f2f6b": "Den kan redan ha lämnat flottan. Kontrollera igen när den är ansluten.",
   "21e3a6af0a73f579": [["computer"], " har lämnat flottan"],
   "ef607508d67bbf00": "De andra datorerna visar den fortfarande. Det upphör när en av dem går att nå.",
+  "a4b225ccb4654259": [["computer"], " lämnar flottan"],
+  "918b2e85c483785d": "Appen nådde den via flottan, så den anslutningen har avslutats.",
   "a96c4184a422da16": [["member"], " har tagits bort från flottan"],
   "12dc4ca2101c6634": ["Blockerad på ", ["computer"]],
   "25a29fb328de6e45": ["Det gick inte att stänga av ", ["computer"]],
