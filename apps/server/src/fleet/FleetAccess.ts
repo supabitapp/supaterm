@@ -297,20 +297,18 @@ const make = Effect.gen(function* () {
     }
     yield* checkProof(proof, "join", subject);
     if (link.consumedAt === null) {
-      yield* store
-        .transaction(
-          grants
-            .consume(
-              credential,
-              target.kind === "computer" ? { allowedSubject: fleetInvitationSubject(target) } : {},
-            )
-            .pipe(
-              Effect.mapError(() => INVITATION_INVALID),
-              Effect.andThen(store.redeem(link.id, subject.enrollmentId)),
-              Effect.andThen(membership.approve(subject, profile)),
-            ),
+      const redeem = grants
+        .consume(
+          credential,
+          target.kind === "computer" ? { allowedSubject: fleetInvitationSubject(target) } : {},
         )
-        .pipe(Effect.catchTags({ SqlError: failInternal, PersistenceSqlError: failInternal }));
+        .pipe(
+          Effect.mapError(() => INVITATION_INVALID),
+          Effect.andThen(
+            store.redeem(link.id, subject.enrollmentId).pipe(Effect.catch(failInternal)),
+          ),
+        );
+      yield* membership.approve(subject, profile, redeem);
     } else {
       const redeemedBy = yield* store.redeemedBy(link.id).pipe(Effect.catch(failInternal));
       if (redeemedBy !== subject.enrollmentId) return yield* INVITATION_INVALID;
@@ -358,7 +356,11 @@ const make = Effect.gen(function* () {
     yield* membership.apply(evidence, { source: proof.enrollmentId, keepWaiting: false });
     return yield* membership.whileUnchanged(
       Effect.gen(function* () {
-        const current = (yield* requireFleet(proof.fleetId)).enrollments.get(proof.enrollmentId);
+        // The evidence just accepted can remove this computer too.
+        const after = yield* requireFleet(proof.fleetId);
+        if (after.selfStatus !== "active")
+          return yield* error("not-in-fleet", "This computer is no longer active in this fleet.");
+        const current = after.enrollments.get(proof.enrollmentId);
         if (current === undefined) return yield* MISSING_EVIDENCE;
         if (current.status !== "active") return yield* MEMBER_REFUSALS[current.status];
         return yield* openSession(kind, proof.enrollmentId, client);

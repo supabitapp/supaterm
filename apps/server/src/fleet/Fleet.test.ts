@@ -197,6 +197,30 @@ it.live(
     }).pipe(Effect.scoped),
 );
 
+it.live("pairing the same installation again replaces its previous fleet access", () =>
+  Effect.gen(function* () {
+    const mac = yield* startComputer("mac");
+    yield* mac.commands.create;
+    const phone = installApp("phone");
+    const original = phone.newSubject();
+    const first = yield* phone.enroll(mac, credentialOf(yield* mac.invitation("app")), original);
+    const replacement = phone.newSubject();
+    yield* phone.enroll(mac, credentialOf(yield* mac.invitation("app")), replacement);
+    expect((yield* mac.membership.view)?.enrollments.get(original.enrollmentId)?.status).toBe(
+      "removed",
+    );
+    yield* mac.commands.remove(replacement.enrollmentId);
+    expect(
+      (yield* mac.client.auth.session({
+        headers: { authorization: `Bearer ${first.session!.accessToken}` },
+      })).authenticated,
+    ).toBe(false);
+    expect(yield* reasonOf(phone.signIn(mac, first.fleetId, original.enrollmentId))).toBe(
+      "removed",
+    );
+  }).pipe(Effect.scoped),
+);
+
 it.live("revoking an app on one computer outlasts its next sign-in until it is allowed again", () =>
   Effect.gen(function* () {
     const mac = yield* startComputer("mac");

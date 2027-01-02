@@ -117,6 +117,7 @@ export class FleetMembership extends Context.Service<
     readonly approve: (
       subject: FleetSubject,
       profile: FleetItem,
+      redeem: Effect.Effect<void, FleetError>,
     ) => Effect.Effect<void, FleetError>;
     readonly remove: (enrollmentId: FleetEnrollmentId) => Effect.Effect<void, FleetError>;
     readonly leave: Effect.Effect<FleetView, FleetError>;
@@ -262,8 +263,8 @@ const make = Effect.gen(function* () {
     const previous = yield* Ref.get(current);
     const membership = yield* store.current;
     const view = membership === null ? null : yield* load(membership, previous);
-    yield* sessions.revokeFleet((enrollmentId) => !isWelcome(view, enrollmentId));
     yield* Ref.set(current, view);
+    yield* sessions.revokeFleet((enrollmentId) => !isWelcome(view, enrollmentId));
     const added =
       view === null ? [] : [...view.items.keys()].filter((id) => previous?.items.has(id) !== true);
     yield* PubSub.publish(changes, { view, added, source });
@@ -347,18 +348,25 @@ const make = Effect.gen(function* () {
     return admission.records.length > 0 || profiles.size > 0;
   }, Effect.catch(toFleetError));
 
+  // Revoking the caller closes its socket. Finish the commit, session cleanup and publication
+  // together even if the request has already gone away.
   const applyLocked = Effect.fnUntraced(function* (
     items: ReadonlyArray<FleetItem>,
     options: {
       readonly source?: FleetEnrollmentId | undefined;
       readonly keepWaiting?: boolean;
+      readonly redeem?: Effect.Effect<void, FleetError>;
     } = {},
   ) {
     const view = yield* requireView;
-    if (yield* admit(view.fleetId, view, items, options.keepWaiting !== false)) {
-      yield* refresh(options.source);
-    }
-  });
+    const save = admit(view.fleetId, view, items, options.keepWaiting !== false);
+    const changed = yield* options.redeem === undefined
+      ? save
+      : store
+          .transaction(options.redeem.pipe(Effect.andThen(save)))
+          .pipe(Effect.catch(toFleetError));
+    if (changed) yield* refresh(options.source);
+  }, Effect.uninterruptible);
 
   const memberOf = (
     view: FleetView,
@@ -418,7 +426,7 @@ const make = Effect.gen(function* () {
       )
       .pipe(Effect.catch(toFleetError));
     yield* refresh();
-  });
+  }, Effect.uninterruptible);
 
   const requireNoFleet = Ref.get(current).pipe(
     Effect.flatMap((view) =>
@@ -480,10 +488,10 @@ const make = Effect.gen(function* () {
   }, lock.withPermits(1));
 
   const approve: FleetMembership["Service"]["approve"] = Effect.fn("FleetMembership.approve")(
-    function* (subject, profile) {
+    function* (subject, profile, redeem) {
       const { view, support, signer } = yield* requireAuthority;
       const known = view.enrollments.get(subject.enrollmentId);
-      if (known?.status === "active") return yield* applyLocked([profile]);
+      if (known?.status === "active") return yield* applyLocked([profile], { redeem });
       if (known?.status === "removed" || known?.status === "departed") {
         return yield* error("removed", "That pairing was already ended. Ask for a new invitation.");
       }
@@ -501,30 +509,35 @@ const make = Effect.gen(function* () {
         support,
         issuedAt,
       };
-      yield* applyLocked([
-        signItem(signer, { ...act, type: "approval", subject }),
-        profile,
-        // A computer that lost its key comes back as a new member, which retires the old one.
-        ...replacedBy(view, subject).map((enrollmentId) =>
-          signItem(signer, removalBody(view, act, enrollmentId)),
-        ),
-      ]);
+      yield* applyLocked(
+        [
+          signItem(signer, { ...act, type: "approval", subject }),
+          profile,
+          // A new pairing replaces the same installation, including the sessions it opened.
+          ...replacedBy(view, subject).map((enrollmentId) =>
+            signItem(signer, removalBody(view, act, enrollmentId)),
+          ),
+        ],
+        { redeem },
+      );
     },
   );
 
   const replacedBy = (view: FleetView, subject: FleetSubject) =>
-    subject.kind === "app"
-      ? []
-      : [...view.enrollments].flatMap(([enrollmentId, member]) =>
-          member.subject.kind === "computer" &&
-          member.subject.environmentId === subject.environmentId &&
-          enrollmentId !== subject.enrollmentId &&
-          enrollmentId !== view.self &&
-          member.status !== "removed" &&
-          member.status !== "departed"
-            ? [enrollmentId]
-            : [],
-        );
+    [...view.enrollments].flatMap(([enrollmentId, member]) => {
+      const previous = member.subject;
+      const sameDevice =
+        subject.kind === "app"
+          ? previous.kind === "app" && previous.publicKey === subject.publicKey
+          : previous.kind === "computer" && previous.environmentId === subject.environmentId;
+      return sameDevice &&
+        enrollmentId !== subject.enrollmentId &&
+        enrollmentId !== view.self &&
+        member.status !== "removed" &&
+        member.status !== "departed"
+        ? [enrollmentId]
+        : [];
+    });
 
   const removalBody = (
     view: FleetView,
@@ -606,7 +619,7 @@ const make = Effect.gen(function* () {
     });
     yield* refresh();
     return after;
-  }).pipe(lock.withPermits(1), Effect.withSpan("FleetMembership.leave"));
+  }).pipe(Effect.uninterruptible, lock.withPermits(1), Effect.withSpan("FleetMembership.leave"));
 
   const left: FleetMembership["Service"]["left"] = (membership) =>
     load(membership, null).pipe(Effect.catch(toFleetError));
@@ -615,7 +628,7 @@ const make = Effect.gen(function* () {
     const view = yield* requireView;
     yield* store.leave(view.fleetId, false).pipe(Effect.catch(toFleetError));
     yield* refresh();
-  }).pipe(lock.withPermits(1), Effect.withSpan("FleetMembership.forget"));
+  }).pipe(Effect.uninterruptible, lock.withPermits(1), Effect.withSpan("FleetMembership.forget"));
 
   const updateProfile: FleetMembership["Service"]["updateProfile"] = Effect.fn(
     "FleetMembership.updateProfile",

@@ -18,6 +18,7 @@ import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
+import * as Fiber from "effect/Fiber";
 import * as Layer from "effect/Layer";
 import type * as Stream from "effect/Stream";
 
@@ -77,6 +78,7 @@ const WORDS_FAILURES = {
 } as const satisfies Record<ReturnType<typeof irohJoinFailureOf>, string>;
 
 const make = Effect.gen(function* () {
+  const scope = yield* Effect.scope;
   const membership = yield* FleetMembership.FleetMembership;
   const sync = yield* FleetSync.FleetSync;
   const transport = yield* FleetTransport.FleetTransport;
@@ -296,7 +298,12 @@ const make = Effect.gen(function* () {
           Effect.orElseSucceed(() => false),
         );
       return { delivered };
-    }).pipe(Effect.withSpan("FleetCommands.leave")),
+    }).pipe(
+      // The session that requested the departure can be the first one it ends.
+      Effect.forkIn(scope),
+      Effect.flatMap(Fiber.join),
+      Effect.withSpan("FleetCommands.leave"),
+    ),
     forget: membership.forget.pipe(Effect.andThen(membership.snapshot)),
     remove: Effect.fn("FleetCommands.remove")((enrollmentId) =>
       membership.remove(enrollmentId).pipe(Effect.andThen(membership.snapshot)),
