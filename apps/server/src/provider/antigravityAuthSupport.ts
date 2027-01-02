@@ -71,6 +71,7 @@ const removedEnvironmentKeys = new Set([
   "AGY_ACP_FORCE_FILE_STORAGE",
   "AGY_CLI_FORCE_FILE_TOKEN_STORAGE",
   "AGY_CLI_DISABLE_AUTO_UPDATE",
+  "ANTIGRAVITY_SERVER_CSRF_TOKEN",
   "BROWSER",
   "PYTHONUNBUFFERED",
   "ELECTRON_RUN_AS_NODE",
@@ -92,6 +93,7 @@ export interface AntigravityAuthConfig {
   readonly apiKey: string;
   readonly gcpProject: string;
   readonly gcpLocation: string;
+  readonly googleApplicationCredentials?: string | undefined;
 }
 
 const ANTIGRAVITY_PERSONAL_AUTH: AntigravityAuthConfig = {
@@ -223,7 +225,9 @@ function antigravityEnvironment(
       ? { GEMINI_API_KEY: auth.apiKey }
       : auth.authMethod === "agent-platform" && auth.apiKey
         ? { GOOGLE_API_KEY: auth.apiKey }
-        : {};
+        : auth.authMethod === "agent-platform" && auth.googleApplicationCredentials
+          ? { GOOGLE_APPLICATION_CREDENTIALS: auth.googleApplicationCredentials }
+          : {};
   return {
     ...environment,
     ...credential,

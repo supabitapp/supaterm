@@ -6,6 +6,7 @@ import {
   localEnvironmentMcpUrl,
   routeHttpBaseUrl,
 } from "@supaterm/client-runtime/connection";
+import { toAsciiDigits } from "@supaterm/client-runtime/ascii-digits";
 import { thrownErrorMessage } from "@supaterm/client-runtime/errors";
 import {
   type AccessClientSession,
@@ -26,7 +27,7 @@ import {
   summarizeAuthorizedClients,
 } from "@supaterm/client-runtime/environment-access";
 import { SessionPermissions } from "./SessionPermissions";
-import { CircleAlertIcon, EllipsisIcon, PencilIcon, PinIcon, PinOffIcon } from "@supaterm/icons";
+import { CircleAlertIcon } from "@supaterm/icons";
 import { useAtomValue } from "@effect/atom-react";
 import { type ReactNode, useRef, useState } from "react";
 import {
@@ -47,6 +48,7 @@ import {
 } from "@supaterm/client-runtime/state/runtime";
 import * as Cause from "effect/Cause";
 import * as Option from "effect/Option";
+import { useLiveRefresh } from "../../hooks/useLiveRefresh";
 import { useUpdateEnvironmentSettings, useUpdatePrimarySettings } from "../../hooks/useSettings";
 import {
   isPublicRelayActive,
@@ -54,7 +56,6 @@ import {
   usePublicRelayStatus,
 } from "./PublicRelaySettings";
 import { SettingsDisclosure } from "./SettingsDisclosure";
-import { useSetEnvironmentPinned } from "../../hooks/useEnvironmentPin";
 import { isLocalEnvironmentDisabled } from "../../localEnvironment";
 import { PairingLinkCreatedDialog } from "./PairingLinkCreatedDialog";
 import {
@@ -75,8 +76,6 @@ import {
 import { ManagedByOrganization } from "../ManagedPolicy";
 import { managedSettingDenial } from "@supaterm/client-runtime/managed-policy";
 import { useSearchableSetting } from "./settingsSearch";
-import { EnvironmentIconMenu } from "./EnvironmentIconPicker";
-import { RenameEnvironmentDialog } from "./RenameEnvironmentDialog";
 import { UseInAnotherAppDialog } from "../mcp/UseInAnotherAppDialog";
 import { textDirection } from "~/textDirection";
 import { cn } from "../../lib/utils";
@@ -104,7 +103,6 @@ import {
 } from "../ui/alert-dialog";
 import { Spinner } from "../ui/spinner";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
-import { Menu, MenuItem, MenuPopup, MenuTrigger } from "../ui/menu";
 import { SettingsSwitch } from "./SettingsSwitch";
 import { stackedThreadToast, toastManager } from "../ui/toast";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
@@ -154,7 +152,7 @@ import {
   PairingClientsList,
 } from "./AuthorizedClientsSettings";
 import { ITEM_ROW_CLASSNAME } from "./itemRows";
-import { LocalEnvironmentMcpUrlRow } from "./SavedEnvironmentRows";
+import { LocalEnvironmentMcpUrlRow, EnvironmentActionsMenu } from "./SavedEnvironmentRows";
 import { T, useGT, useMessages, Var } from "gt-react";
 
 const DEFAULT_TAILSCALE_SERVE_PORT = 443;
@@ -314,9 +312,7 @@ function AccessMachineHeader({
 }) {
   const gt = useGT();
   const m = useMessages();
-  const setPinned = useSetEnvironmentPinned();
-  const [renaming, setRenaming] = useState(false);
-  const { environmentId, label, connection, serverConfig, pinned } = environment;
+  const { label, connection, serverConfig } = environment;
   const connected = connection.phase === "connected";
   return (
     <SettingsSearchTarget id="add-device" className="@container/machine px-3 py-3.5 sm:px-4">
@@ -347,32 +343,7 @@ function AccessMachineHeader({
             </p>
           </div>
         </div>
-        <Menu>
-          <MenuTrigger
-            render={
-              <Button
-                variant="ghost-muted"
-                size="icon-sm"
-                aria-label={gt`More actions for this machine`}
-              />
-            }
-          >
-            <EllipsisIcon aria-hidden className="size-4" />
-          </MenuTrigger>
-          <MenuPopup align="end">
-            <MenuItem onClick={() => setRenaming(true)}>
-              <PencilIcon />
-              <T>Rename…</T>
-            </MenuItem>
-            <MenuItem onClick={() => setPinned(environmentId, !pinned)}>
-              {pinned ? <PinOffIcon /> : <PinIcon />}
-              {pinned
-                ? gt({ context: "verb, unpin an environment" })`Unpin`
-                : gt({ context: "verb, pin an environment" })`Pin`}
-            </MenuItem>
-            <EnvironmentIconMenu environmentId={environmentId} serverConfig={serverConfig} />
-          </MenuPopup>
-        </Menu>
+        <EnvironmentActionsMenu environment={environment} size="icon-sm" />
         {children ? (
           <div className="col-span-full flex @max-[26rem]/machine:*:flex-1">{children}</div>
         ) : null}
@@ -382,11 +353,6 @@ function AccessMachineHeader({
           {accessPending ? gt`Loading…` : gt`This connection cannot grant access to other devices.`}
         </p>
       ) : null}
-      <RenameEnvironmentDialog
-        open={renaming}
-        onOpenChange={setRenaming}
-        target={{ environmentId, label, serverConfig: connected ? serverConfig : null }}
-      />
     </SettingsSearchTarget>
   );
 }
@@ -534,7 +500,7 @@ function AccessSettingsContent({
   const networkStatusKnown = desktopBridge
     ? desktopServerExposureState !== null
     : currentAuthPolicy === "loopback-browser" || currentAuthPolicy === "remote-reachable";
-  const trimmedTailscaleServePortInput = tailscaleServePortInput.trim();
+  const trimmedTailscaleServePortInput = toAsciiDigits(tailscaleServePortInput.trim());
   const parsedTailscaleServePort = Number(trimmedTailscaleServePortInput);
   const isTailscaleServePortValid =
     /^\d+$/u.test(trimmedTailscaleServePortInput) &&
@@ -1132,8 +1098,11 @@ function AccessSettingsContent({
     );
   };
 
+  const serveEnabled = desktopServerExposureState?.tailscaleServeEnabled === true;
+  // Tailscale can switch to another tailnet at any time, and nothing reports it. Reading it can
+  // prompt on macOS, so only while Tailscale HTTPS is on, when the server runs it anyway.
+  useLiveRefresh(refreshDesktopNetworkAccessState, { enabled: serveEnabled, intervalMs: 30_000 });
   const renderTailscaleRow = () => {
-    const serveEnabled = desktopServerExposureState?.tailscaleServeEnabled === true;
     const row = resolveTailscaleHttpsRow(
       {
         endpoint: tailscaleHttpsEndpoint,

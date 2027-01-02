@@ -17,7 +17,7 @@ function setup() {
   });
   const registry = AtomRegistry.make();
   const onChange = vi.fn();
-  const atom = family(environmentId)(mine);
+  const atom = family({ environmentId, projectId: mine });
   // Immediate, as useAtomValue reads the value when it subscribes.
   const unsubscribe = registry.subscribe(atom, onChange, { immediate: true });
   onChange.mockClear();

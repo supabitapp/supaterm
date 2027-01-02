@@ -39,6 +39,7 @@ import { useAtomValue } from "@effect/atom-react";
 import { useRef, useState } from "react";
 import { Pressable, ScrollView, useWindowDimensions, View } from "react-native";
 import { cn } from "../../lib/cn";
+import { tryCopyTextWithHaptic } from "../../lib/copyTextWithHaptic";
 import { tryOpenExternalUrl } from "../../lib/openExternalUrl";
 import { AppActivityIndicator } from "../../components/ui/AppActivityIndicator";
 import { SymbolView } from "../../components/ui/AppSymbol";
@@ -147,6 +148,7 @@ export function ProviderAccount({
   const [choosingMethod, setChoosingMethod] = useState(false);
   const pendingRef = useRef(false);
   const [error, setError] = useState<string | null>(null);
+  const [copiedLink, setCopiedLink] = useState<string | null>(null);
   // The account chosen here, so the status can name it while OpenAI waits for it.
   const [requestedMethod, setRequestedMethod] = useState<string | null>(null);
   const [draft, setDraft] = useState({
@@ -173,6 +175,8 @@ export function ProviderAccount({
     interaction?.type === "browser" || interaction?.type === "deviceCode"
       ? interaction.url
       : state?.authorizationUrl;
+  const linkId = `${state?.flowId ?? ""}:${url ?? ""}`;
+  const copied = copiedLink === linkId;
   const disabled = pending || auth.error !== null || isDiscovering;
   const availability = providerAvailability(provider);
   const unavailable = availability !== "ready";
@@ -379,21 +383,18 @@ export function ProviderAccount({
       },
     ]);
   }
-  function openSignInPage() {
-    if (!url) return;
-    void (async () => {
-      if (
-        interaction?.type === "browser" &&
-        interaction.requiresConsent &&
-        !(await send({
-          type: "browser",
-          action: "accept",
-        }))
-      )
-        return;
-      if (!(await tryOpenExternalUrl(url, "provider-auth")))
-        setError(gt`Could not open the sign-in page.`);
-    })().catch(() => setError(gt`Could not open the sign-in page.`));
+  async function withSignInUrl(act: (link: string) => Promise<boolean>, failure: string) {
+    if (!url) return false;
+    setError(null);
+    if (
+      interaction?.type === "browser" &&
+      interaction.requiresConsent &&
+      !(await send({ type: "browser", action: "accept" }))
+    )
+      return false;
+    const done = await act(url).catch(() => false);
+    if (!done) setError(failure);
+    return done;
   }
   const entry = accountEntry();
   const namesProvider = name !== providerName && provider.driver !== "acpRegistry";
@@ -728,7 +729,25 @@ export function ProviderAccount({
                   label={gt`Open sign-in page`}
                   accessibilityLabel={gt`Open ${{ provider: name }} sign-in page`}
                   disabled={disabled}
-                  onPress={openSignInPage}
+                  onPress={() => {
+                    void withSignInUrl(
+                      (link) => tryOpenExternalUrl(link, "provider-auth"),
+                      gt`Could not open the sign-in page.`,
+                    );
+                  }}
+                />
+              ) : null}
+              {url ? (
+                <Button
+                  size="compact"
+                  icon={copied ? "checkmark" : "doc.on.doc"}
+                  label={copied ? gt`Copied` : gt`Copy link`}
+                  disabled={disabled}
+                  onPress={() => {
+                    void withSignInUrl(tryCopyTextWithHaptic, gt`Could not copy`).then((done) => {
+                      if (done) setCopiedLink(linkId);
+                    });
+                  }}
                 />
               ) : null}
               {showsCallback ? (

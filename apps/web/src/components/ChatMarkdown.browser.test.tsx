@@ -265,7 +265,7 @@ it("treats a thread link on the app's own origin as a thread, not a web page", a
     <ChatMarkdown
       cwd={undefined}
       text={[
-        `- [Short](${origin}/env-1/thread-1)`,
+        `- [Short](${origin}/0b9f6c1e-3d52-4c7a-9e18-5f2a7d40c6b3/thread-1)`,
         `- [Elsewhere](${otherPort.origin}/env-1/thread-1)`,
       ].join("\n")}
     />,
@@ -275,6 +275,31 @@ it("treats a thread link on the app's own origin as a thread, not a web page", a
     (anchor) => anchor.textContent,
   );
   expect(webLinks).toEqual(["Elsewhere"]);
+});
+
+it("keeps a same-origin file link a web link when its first segment names no environment", async () => {
+  setup();
+  const origin = window.location.origin;
+  await using screen = await render(
+    <ChatMarkdown
+      cwd={undefined}
+      environmentId={EnvironmentId.make("env-1")}
+      text={[
+        `- [Download APK](${origin}/build-shelf/Reader-a1b2.apk)`,
+        `- [Manual](${origin}/build-shelf/manual)`,
+        "- [Elsewhere](https://files.example.test/build-shelf/manual)",
+      ].join("\n")}
+    />,
+  );
+  await expect.element(screen.getByText("Elsewhere")).toBeVisible();
+  const webLinks = [...screen.container.querySelectorAll("a[target=_blank]")].map((anchor) =>
+    anchor.getAttribute("href"),
+  );
+  expect(webLinks).toEqual([
+    `${origin}/build-shelf/Reader-a1b2.apk`,
+    `${origin}/build-shelf/manual`,
+    "https://files.example.test/build-shelf/manual",
+  ]);
 });
 
 it("reuses the parse of a remounted message that has stable extra plugins", async () => {
@@ -372,6 +397,30 @@ describe("ChatMarkdown code block language", () => {
           ).size,
       )
       .toBeGreaterThan(1);
+  });
+
+  it("shows the first block of a language without hiding its text once the highlighter is loaded", async () => {
+    setup();
+    await getSyntaxHighlighterPromise("text");
+    const container = document.createElement("div");
+    let hidTheCode = false;
+    const observer = new MutationObserver(() => {
+      hidTheCode ||= container.querySelector("pre.invisible") !== null;
+    });
+    observer.observe(container, { childList: true, subtree: true });
+    onTestFinished(() => observer.disconnect());
+
+    await using screen = await render(
+      <ChatMarkdown cwd="/tmp/project" text={"```elixir\nIO.puts(1)\n```"} />,
+      { container },
+    );
+
+    await vi.waitFor(() =>
+      expect(screen.container.querySelector(".chat-markdown-shiki")?.textContent).toContain(
+        "IO.puts(1)",
+      ),
+    );
+    expect(hidTheCode).toBe(false);
   });
 });
 

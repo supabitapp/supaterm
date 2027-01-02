@@ -9,6 +9,7 @@ import {
   type TurnItemId,
   MessageId,
 } from "@supaterm/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@supaterm/contracts/environment";
 import { StackActions } from "@react-navigation/native";
 import { withAssistantCitationComment } from "@supaterm/shared/assistantCitations";
 import { getMessages, msg, mSource, type M } from "gt-react-native";
@@ -34,6 +35,8 @@ export type AssistantAnnotation =
       readonly draftKey: string;
       readonly citation: AssistantCitation;
       readonly token: { readonly source: string; readonly start: number; readonly end: number };
+      /** The thread the draft is for; null for a new one. */
+      readonly threadRef: ScopedThreadRef | null;
     };
 
 export function openAssistantAnnotation(annotation: AssistantAnnotation): void {

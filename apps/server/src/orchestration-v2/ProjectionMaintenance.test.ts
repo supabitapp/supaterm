@@ -597,6 +597,18 @@ it.effect("steps of idle threads go and everything a person reads stays", () =>
     });
     yield* start("main");
     yield* start("child", { lineage: lineage(false) });
+    // The user's own thread, which a captain runs for now.
+    yield* start("taken", {
+      lineage: lineage(false),
+      takenOver: {
+        at: DateTime.formatIso(now),
+        lineage: {
+          parentThreadId: null,
+          rootThreadId: ThreadId.make("thread:taken"),
+          relationshipToParent: null,
+        },
+      },
+    });
     yield* start("side", { lineage: lineage(true) });
     yield* start("working", { lineage: lineage(false) });
     yield* start("forked");
@@ -634,7 +646,7 @@ it.effect("steps of idle threads go and everything a person reads stays", () =>
     const all = ["read", "unnamed", "failed", "page", "recording", "answer"];
     const kept = all.slice(2);
     const remaining = Effect.forEach(
-      ["child", "main", "side", "working", "forked", "native"],
+      ["child", "main", "taken", "side", "working", "forked", "native"],
       (id) =>
         Effect.map(itemIds(ThreadId.make(`thread:${id}`)), (ids) =>
           ids.map((itemId) => itemId.slice(id.length + 1)),
@@ -643,15 +655,15 @@ it.effect("steps of idle threads go and everything a person reads stays", () =>
 
     yield* TestClock.adjust("47 hours");
     yield* pruneSteps;
-    assert.deepEqual(yield* remaining, [all, all, all, all, all, all]);
+    assert.deepEqual(yield* remaining, [all, all, all, all, all, all, all]);
     yield* TestClock.adjust("1 hour");
     assert.equal((yield* pruneSteps).deletedStepCount, 2);
-    assert.deepEqual(yield* remaining, [kept, all, all, all, all, all]);
+    assert.deepEqual(yield* remaining, [kept, all, all, all, all, all, all]);
     yield* TestClock.adjust("28 days");
     yield* pruneSteps;
     // A file restore reads a side chat's steps, a running thread is not idle, and a live fork of a
     // deleted fork still shows the first thread's steps.
-    assert.deepEqual(yield* remaining, [kept, kept, all, all, all, all]);
+    assert.deepEqual(yield* remaining, [kept, kept, kept, all, all, all, all]);
   }).pipe(Effect.provide(layerTest)),
 );
 

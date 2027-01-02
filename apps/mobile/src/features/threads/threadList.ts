@@ -44,12 +44,14 @@ import {
   type ThreadSearchSubject,
 } from "@supaterm/shared/paletteSearch";
 import {
+  captainsFirst,
   createInboxReturnTracker,
   isThreadWorking,
   sortInboxThreadsByReturn,
   sortWorkingThreadsBySend,
 } from "@supaterm/client-runtime/state/thread-inbox";
 import {
+  countsInNeedsYou,
   hasUnseenCompletion,
   resolveThreadRowShownStatus,
   threadsAttention,
@@ -107,17 +109,16 @@ export function resolveThreadListSnoozePresetsByEnvironment(
   // Keep the memo keyed to the catalog even if its resolver retains its identity.
   _locale: string,
 ): ReadonlyMap<EnvironmentId, ReadonlyArray<SnoozePreset>> {
-  const bySettings = new Map<
-    ReadonlyArray<SnoozePresetSetting> | undefined,
-    ReadonlyArray<SnoozePreset>
-  >();
+  // By content: each machine decodes its own copy of settings that are mostly the same.
+  const bySettings = new Map<string, ReadonlyArray<SnoozePreset>>();
   const date = new Date(now);
   return new Map(
     Array.from(presetsByEnvironment, ([environmentId, settings]) => {
-      let presets = bySettings.get(settings);
+      const key = JSON.stringify(settings ?? null);
+      let presets = bySettings.get(key);
       if (!presets) {
         presets = resolveSnoozePresets(date, { ...presetOptions(settings), resolve });
-        bySettings.set(settings, presets);
+        bySettings.set(key, presets);
       }
       return [environmentId, presets];
     }),
@@ -1129,6 +1130,12 @@ interface ThreadListItemsInput {
   readonly resolve?: MessageResolver;
 }
 
+/** A captain is always at work, and its row is where the user finds everything it runs. */
+const runsInWorking = (
+  thread: EnvironmentThreadShell,
+  { isWorking = isThreadWorking }: Pick<ThreadListItemsInput, "isWorking">,
+) => !thread.captain && isWorking(thread);
+
 function resolveThreadListShelf(
   thread: EnvironmentThreadShell,
   input: Pick<ThreadListItemsInput, "now" | "isWorking" | "queuedThreadKeys">,
@@ -1143,7 +1150,7 @@ function resolveThreadListShelf(
     return "done";
   }
   if (thread.pinnedAt != null) return "pinned";
-  return (input.isWorking ?? isThreadWorking)(thread) ? "working" : "active";
+  return runsInWorking(thread, input) ? "working" : "active";
 }
 
 function threadListItem(
@@ -1332,7 +1339,7 @@ function groupNeedsYou(
     input.grouping,
     input.resolve ?? mSource,
   ).map(({ threads: rows, ...group }) => {
-    const threads = rows.flatMap((row) => ("task" in row ? [] : [row]));
+    const threads = captainsFirst(rows.flatMap((row) => ("task" in row ? [] : [row])));
     const collapsed = collapsedKeys.has(group.key);
     return {
       ...group,
@@ -1367,7 +1374,7 @@ function buildThreadListShelfLayout(
   const grouping = input.grouping ?? null;
   const isWorking = input.isWorking ?? isThreadWorking;
   placePinnedGroups(pinned, active);
-  placeWorkingThreads(active, working, isWorking);
+  placeWorkingThreads(active, working, (thread) => runsInWorking(thread, input));
   const pending =
     input.pendingOrder == null
       ? null
@@ -1394,9 +1401,11 @@ function buildThreadListShelfLayout(
           active: active.filter((thread) => !thread.group),
           isSelected,
         });
-  const returnedInbox = adjacentGroupMembers(
-    sortInboxThreadsByReturn(active, input.inboxReturnAt, listedThreads),
-    true,
+  const returnedInbox = captainsFirst(
+    adjacentGroupMembers(
+      sortInboxThreadsByReturn(active, input.inboxReturnAt, listedThreads),
+      true,
+    ),
   );
   const orderedWorking = adjacentGroupMembers(sortWorkingThreadsBySend(working), true);
   const orderedSnoozed = adjacentGroupMembers(sortSnoozedThreads(snoozed), true);
@@ -1502,7 +1511,7 @@ function buildThreadListShelfLayout(
     groupHeadings,
     pinnedRowCount,
     pinnedCount: pinned.length,
-    activeCount: active.filter((thread) => !isWorking(thread)).length,
+    activeCount: active.filter((thread) => countsInNeedsYou(thread, isWorking)).length,
     listedActiveCount: active.length,
     hiddenDoneCount: Math.max(0, doneTotal - pagedDone.length),
     listedDoneThreads: listedDone,

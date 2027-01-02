@@ -12,7 +12,7 @@ If you forward localhost to another computer through a tunnel, that computer rec
   - **On this Mac** (Apple Speech, macOS 26+ desktop): Transcribes locally on your Mac (silence filtering and filler removal unavailable; dictionary applies only with cleanup enabled).
   - **On an environment**: Sends audio over your authenticated connection to transcribe locally on that host and discards the audio. Never silently fails over to another host.
   - **Cloud providers (OpenAI, Grok Voice Transcribe, ElevenLabs, OpenRouter)**: Configure an API key (or [secret reference](./secrets.md)) on an environment to forward recordings to that provider. ElevenLabs uses Scribe v3 and [charges extra for vocabulary hints](https://elevenlabs.io/docs/api-reference/speech-to-text/convert). OpenRouter lets each user pick a model from its live speech-to-text catalog and requests zero data retention.
-- **Mobile (iOS and Android)**: Transcribes on-device by default (iOS 26+ or Android 12+ with compatible Google speech services; first use may download a speech model, then works offline). To transcribe on a paired environment or cloud provider instead, configure **Settings → Voice → Transcribe on**. Keep Supaterm open while dictating on Android.
+- **Mobile (iOS and Android)**: Transcribes on-device by default (iOS 26+ or Android 12+ with compatible Google speech services; first use may download a speech model, then works offline). To transcribe on a paired environment or cloud provider instead, configure **Settings → Voice → Transcribe on**. If you leave the app while dictating, Supaterm stops recording and transcribes what you said.
 
 To transcribe an M4A recording on an environment, the host needs FFmpeg on its `PATH`.
 
@@ -33,8 +33,9 @@ In **Settings → Voice → Transcription**, filter models by language, download
 - **Stop and review**, or `ctrl+m` again, puts the transcript in your draft where your cursor was, without sending.
 - **Send**, or your send shortcut, sends the recording as your next message:
   - In a new or existing thread, it joins the [queue](./composer.md#queue-messages-offline) right away, together with any text, files and context in the draft, so you can write your next message. Supaterm transcribes it, puts the transcript where your cursor was, and sends it like a typed message, following your [follow-up behavior](./composer.md#send-while-the-agent-is-working). If you are offline or the connection drops partway, it waits and tries again once the destination is reachable.
-  - When the draft starts with a slash command, or you are answering an approval or a question, Send transcribes the recording into the draft first.
+  - When the draft starts with a slash command, or you are answering an approval or a question, Send transcribes the recording into the draft first. If another approval arrives before the text is sent, it stays in the draft so you can answer that approval.
   - A voice message that can't be sent, because no speech was heard or its destination is unavailable, stays in the queue as **Not sent** so you can retry or discard it. To get back what you typed with it, edit the message on web and desktop, which removes the recording, or discard it on mobile, which returns the draft to the composer.
+- If a recording can't be transcribed, select **Retry** to send the same recording again. On web and desktop, recording continues when the connection to the machine drops, and you can retry once you reconnect.
 - In comment and annotation fields, Save, Comment, Submit, or Send while recording transcribes into the field and submits.
 - Configure tap vs. hold behavior in **Settings → Voice → Dictation shortcut** (**Tap or hold**, **Hold to talk**, or **Tap to toggle**), or remap the chord in [Keybindings](./keybindings.md). On a [Codex Micro](./codex-micro.md), the microphone key starts and finishes dictation.
 

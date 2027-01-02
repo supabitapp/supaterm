@@ -27,6 +27,7 @@ const ALL_MCP_CAPABILITIES = [
   "pull-requests",
   "issues",
   "background-wait",
+  "captain",
 ] as const;
 export type McpCapability = (typeof ALL_MCP_CAPABILITIES)[number];
 
@@ -90,6 +91,8 @@ export const SENDER_THREAD_HEADER = "supaterm-sender-thread";
 
 /** A header because older peers reject unknown tool arguments. */
 export const QUESTION_CURSOR_HEADER = "supaterm-question-cursor";
+/** On a linked captain's stop: the takeover it stops under. A thread under another is left alone. */
+export const CAPTAIN_CLAIM_HEADER = "supaterm-captain-claim";
 
 /**
  * `Supaterm-Link-Label: <URI-encoded name>`: a linked environment's current name. The
@@ -160,6 +163,8 @@ export const withRuntimeModeCeiling = (
 export interface McpInvocationScope {
   readonly afterResponseSent?: (work: Effect.Effect<void>) => Effect.Effect<void>;
   readonly questionCursor?: string | undefined;
+  /** See `CAPTAIN_CLAIM_HEADER`. */
+  readonly captainClaimId?: string | undefined;
   readonly environmentId: EnvironmentId;
   readonly capabilities: ReadonlySet<McpCapability>;
   readonly issuedAt: number;
@@ -246,6 +251,13 @@ export const hiddenFromThreads = (): boolean => {
   const fiber = Fiber.getCurrent();
   const scope = fiber && Context.getOrUndefined(fiber.context, McpInvocationContext);
   return scope?.thread === undefined;
+};
+
+/** `McpSchema.EnabledWhen` for the one way a captain speaks to the user. */
+export const captainsOnly = (): boolean => {
+  const fiber = Fiber.getCurrent();
+  const scope = fiber && Context.getOrUndefined(fiber.context, McpInvocationContext);
+  return scope === undefined || scope.capabilities.has("captain");
 };
 
 /** `hiddenFromOutsideClients`, and hidden from a thread whose provider cannot hold for background work. */

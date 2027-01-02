@@ -75,7 +75,8 @@ export function useThreadFindPositionReader({
           for (const row of rows.slice(Math.max(0, rowIndex))) {
             if (row.kind !== "turn-fold" && row.kind !== "attempt-fold") {
               const entry = entryById.get(row.id);
-              if (entry?.kind === "message") return earlier(folded, entry).id;
+              if (entry?.kind === "message" || entry?.kind === "sent-message")
+                return earlier(folded, entry).id;
               continue;
             }
             const entry = timelineEntries.find((entry) => {

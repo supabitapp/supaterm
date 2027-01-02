@@ -2,6 +2,15 @@ import type { NavigationState, PartialState } from "@react-navigation/native";
 import { promptLinkAppPath, promptLinkDeepLink } from "@supaterm/shared/promptLinks";
 
 /**
+ * The URL prefixes of app links, besides the one this build's own scheme gives. A link on
+ * app.supaterm.com goes through `appSchemeURL` first.
+ */
+export const APP_LINK_PREFIXES = ["supaterm://", "supaterm-dev://", "supaterm-preview://"];
+
+/** The path of a link to the thread screen. */
+export const THREAD_LINK_PATH = "threads/:environmentId?/:threadId?";
+
+/**
  * The Expo dev client launches the app via
  * <scheme>://expo-development-client/?url=<packager> — that URL addresses
  * the launcher, not app navigation. Without this filter it falls through

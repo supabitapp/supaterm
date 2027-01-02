@@ -5,6 +5,7 @@ import type { ThreadPinnedMessage } from "@supaterm/contracts/orchestrationV2";
 import { useState } from "react";
 import { useIsFocused } from "@react-navigation/native";
 import { useHardwareKeyboardCommand } from "../keyboard/hardwareKeyboardCommands";
+import { scopedThreadKey } from "../../lib/scopedEntities";
 import { useStableCallback } from "../../lib/useStableCallback";
 import { View } from "react-native";
 import * as Dialog from "../../components/ui/Dialog";
@@ -12,6 +13,7 @@ import { useNowAfter } from "../../lib/clock";
 import { useEnvironmentServerConfig } from "../../state/entities";
 import { useEnvironmentScopeDenied } from "../../state/session";
 import { useThreadListActions } from "../home/useThreadListActions";
+import { setCaptainActivityShown, useCaptainActivityShown } from "./captainActivity";
 import { CustomSnoozeSheet } from "./CustomSnoozeSheet";
 import { threadTitleActions, threadTitleDeadline, threadTitleSnoozes } from "./threadTitleActions";
 import { useThreadArtifactsMenu } from "./useThreadArtifactsMenu";
@@ -79,6 +81,10 @@ export function ThreadHeader(props: {
   useHardwareKeyboardCommand(focused && menu ? "toggleThreadPin" : [], togglePin);
   const snoozeKey = thread && menu?.snooze ? `${environmentId}:${thread.id}` : null;
   if (customFor !== null && customFor !== snoozeKey) setCustomFor(null);
+  const captainKey = props.thread?.captain
+    ? scopedThreadKey(props.thread.environmentId, props.thread.id)
+    : null;
+  const captainActivityShown = useCaptainActivityShown(captainKey);
   const titleMenu: AppBarMenuItem[] = [];
   let quickAction: AppBarAction | undefined;
   const quickMenus: AppBarMenu[] = [];
@@ -147,6 +153,14 @@ export function ThreadHeader(props: {
       separateBackground: false,
       onPress,
     };
+  }
+  if (captainKey !== null) {
+    titleMenu.push({
+      id: "captain-activity",
+      title: captainActivityShown ? gt`Hide captain activity` : gt`Show captain activity`,
+      icon: captainActivityShown ? "eye.slash" : "eye",
+      onPress: () => setCaptainActivityShown(captainKey, !captainActivityShown),
+    });
   }
   const filesVisible = props.inspectorMode === "files" && panes.auxiliaryPaneVisible;
   const actions: AppBarAction[] = [];

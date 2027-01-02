@@ -32,6 +32,8 @@ export function useTextFieldSpeech(input: {
   readonly textareaRef: RefObject<HTMLTextAreaElement | null>;
   readonly onTextChange: (text: string) => void;
   readonly disabled?: boolean | undefined;
+  /** `disabled` may only mean the connection is down, which must not end a recording. */
+  readonly disconnected?: boolean | undefined;
 }) {
   const latest = useRef(input);
   // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- publishes committed field callbacks to the asynchronous recording controller
@@ -46,6 +48,7 @@ export function useTextFieldSpeech(input: {
     label: input.label,
     persistentDraft: input.persistentDraft,
     disabled: input.disabled,
+    disconnected: input.disconnected,
     canNavigateToSettings: false,
     partialText: false,
     readDraft: () => {

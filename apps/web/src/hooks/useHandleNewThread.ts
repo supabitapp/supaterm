@@ -130,6 +130,8 @@ export function createNewThreadHandler(router: AnyRouter) {
        * never the project's ordinary draft, and an ordinary call never opens or changes it.
        */
       group?: ThreadGroup;
+      /** The draft starts as a captain when sent. An ordinary call opens an ordinary draft. */
+      captain?: boolean;
     },
   ): Promise<{ draftId: DraftId; threadId: ThreadId } | null> => {
     const projects = readProjects();
@@ -160,6 +162,10 @@ export function createNewThreadHandler(router: AnyRouter) {
       if (hasContent(draftId)) return;
       if (options.triagePrompt) setTriagePrompt(draftId, options.triagePrompt);
       else if (options.prompt !== undefined) setPrompt(draftId, options.prompt);
+    };
+    const seedCaptain = (draftId: DraftId, alreadyOpen: boolean) => {
+      if (alreadyOpen && options?.captain === undefined) return;
+      setDraftThreadContext(draftId, { captain: options?.captain === true });
     };
     const currentRouteTarget = getCurrentRouteTarget();
     const carrySourceShell =
@@ -320,6 +326,7 @@ export function createNewThreadHandler(router: AnyRouter) {
           threadId: emptyStoredDraftThread.threadId,
         };
         seedPrompt(emptyStoredDraftThread.draftId);
+        seedCaptain(emptyStoredDraftThread.draftId, isDraftAlreadyOpen);
         applyProjectFile?.(emptyStoredDraftThread.draftId);
         const routeTargetAfterWrites = getCurrentRouteTarget();
         if (
@@ -362,6 +369,7 @@ export function createNewThreadHandler(router: AnyRouter) {
         ...pickExplicitWorkspaceOptions(options),
       });
       seedPrompt(currentRouteTarget.draftId);
+      seedCaptain(currentRouteTarget.draftId, true);
       return Promise.resolve({
         draftId: currentRouteTarget.draftId,
         threadId: latestActiveDraftThread.threadId,
@@ -400,6 +408,7 @@ export function createNewThreadHandler(router: AnyRouter) {
         setModelSelection(draftId, modelSelectionOverride, { replaceOptions: true });
       }
       seedPrompt(draftId);
+      seedCaptain(draftId, false);
       defaultWorkspace?.applyProjectFile(draftId);
       await router.navigate({
         to: "/draft/$draftId",

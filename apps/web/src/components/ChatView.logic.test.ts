@@ -508,6 +508,14 @@ describe("waitForRevertedMessage", () => {
       mimeType: "image/png",
       sizeBytes: 3,
     };
+    const pasted = {
+      type: "file" as const,
+      id: ChatAttachmentId.make("pasted"),
+      name: "paste.txt",
+      mimeType: "text/plain",
+      sizeBytes: 3,
+      source: { _tag: "pasted-text" as const },
+    };
     const reply = responseContextRecord({
       citation: {
         version: 1,
@@ -523,7 +531,9 @@ describe("waitForRevertedMessage", () => {
       itemId: TurnItemId.make("item:sent-reply"),
       subagents: [],
     });
-    vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(new Uint8Array([1, 2, 3])));
+    vi.spyOn(globalThis, "fetch").mockImplementation(
+      async () => new Response(new Uint8Array([1, 2, 3])),
+    );
     useComposerDraftStore.getState().addReferenceContexts(threadRef, [drafted]);
     const draftPrompt = useComposerDraftStore.getState().getComposerDraft(threadRef)!.prompt;
     const sentPrompt = ensureInlineContextReferences("Review", [
@@ -543,7 +553,7 @@ describe("waitForRevertedMessage", () => {
         createdAt: "2026-03-29T00:00:10.000Z",
         updatedAt: "2026-03-29T00:00:10.000Z",
         text: `${formatInlineContextReference(responseContextReference(reply))} ${sentPrompt}`,
-        attachments: [screenshot],
+        attachments: [screenshot, pasted],
         context: {
           version: 1,
           records: [
@@ -598,6 +608,7 @@ describe("waitForRevertedMessage", () => {
       previewAnnotations: [{ id: "button", comment: "Make this button blue" }],
       // The annotation finds its screenshot by this shared id.
       images: [{ id: "button", name: "preview-annotation-button.png" }],
+      files: [{ name: pasted.name, source: pasted.source }],
       replyTo: reply,
     });
   });
@@ -897,6 +908,16 @@ describe("deriveAvailableRevertTurnCounts", () => {
       projection({ providerSessionId: ProviderSessionId.make("session") }),
     );
     expect([...available.values()].toSorted()).toEqual([0, 1, 3]);
+  });
+
+  it("leaves out runs a provider rewound itself, whose missing checkpoints never turn stale", () => {
+    const state = projection({ providerSessionId: ProviderSessionId.make("session") });
+    const available = deriveAvailableRevertTurnCounts({
+      ...state,
+      runs: state.runs.map((run) => (run.ordinal === 3 ? { ...run, status: "rolled_back" } : run)),
+      checkpoints: state.checkpoints.map((checkpoint) => ({ ...checkpoint, status: "missing" })),
+    });
+    expect([...available.values()].toSorted()).toEqual([0, 1]);
   });
 });
 

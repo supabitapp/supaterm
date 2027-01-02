@@ -86,6 +86,11 @@ function shell(
 }
 
 it("ranks thread mentions like the palette and leaves out subagent, remote-delegate, and departed threads", () => {
+  const delegatedFrom = {
+    environmentId: EnvironmentId.make("env-parent"),
+    threadId: ThreadId.make("parent"),
+    title: "Model task",
+  };
   const { active: items } = matchComposerThreadItems({
     projects: [],
     threadOpens: makeThreadOpenLedger(),
@@ -101,12 +106,12 @@ it("ranks thread mentions like the palette and leaves out subagent, remote-deleg
           relationshipToParent: "subagent",
         },
       }),
-      shell("remote-delegate", "Model task", {
-        delegatedFrom: {
-          environmentId: EnvironmentId.make("env-parent"),
-          threadId: ThreadId.make("parent"),
-          title: "Model task",
-        },
+      shell("remote-delegate", "Model task", { delegatedFrom }),
+      shell("left-by-parent", "Remodel the kitchen", { delegatedFrom, parentMoved: true }),
+      shell("done-left-by-parent", "Model kitchen", {
+        delegatedFrom,
+        parentMoved: true,
+        doneOverride: "done",
       }),
       shell("departed", "Model handoff", {
         handoff: {
@@ -125,7 +130,11 @@ it("ranks thread mentions like the palette and leaves out subagent, remote-deleg
     query: "model",
     now: Date.parse("2026-10-23T00:00:00.000Z"),
   });
-  expect(items.map((item) => item.record.threadId)).toEqual(["word", "newer-mid-word"]);
+  expect(items.map((item) => item.record.threadId)).toEqual([
+    "word",
+    "newer-mid-word",
+    "left-by-parent",
+  ]);
 });
 
 it("also offers threads on linked machines, naming the machine, but no other machine's", () => {

@@ -23,7 +23,9 @@ export function ThreadContextDragGhost() {
           {ghost.title}
         </span>
         {ghost.verb ? (
-          <span className="truncate text-xs text-secondary-label">{ghost.verb}</span>
+          <span className="truncate text-xs text-secondary-label" dir={textDirection(ghost.verb)}>
+            {ghost.verb}
+          </span>
         ) : null}
       </span>
       {ghost.count > 1 ? (

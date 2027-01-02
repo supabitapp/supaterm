@@ -1,5 +1,5 @@
 import { useNativeFileDrag } from "../useNativeFileDrag";
-import { resolvePathLinkTarget } from "@supaterm/shared/fileLinks";
+import { resolveLiteralFilePath } from "@supaterm/shared/fileLinks";
 import { documentChipKindForFileName } from "~/pierre-icons";
 import {
   isProviderSkillUserInvocable,
@@ -7,6 +7,7 @@ import {
 } from "@supaterm/client-runtime/providerSkills";
 import { formatProviderSkillDisplayName } from "@supaterm/shared/inlineSkills";
 import {
+  commands,
   Extension,
   findChildren,
   InputRule,
@@ -445,8 +446,10 @@ function ComposerMentionNodeView({ node }: NodeViewProps) {
   const gt = useGT();
   const actions = use(ComposerContextActionsContext);
   const path = (node.attrs.path as string) ?? "";
-  const nativeDrag = useNativeFileDrag(actions.environmentId, () =>
-    resolvePathLinkTarget(path, actions.cwd ?? ""),
+  const nativeDrag = useNativeFileDrag(
+    actions.environmentId,
+    () => resolveLiteralFilePath(path, actions.cwd ?? ""),
+    { mayEndInPosition: true },
   );
   const chip = (
     <ContextChip
@@ -596,6 +599,7 @@ const ComposerCitationExtension = Node.create({
 
 function ComposerCitationNodeView({ node, editor, getPos }: NodeViewProps) {
   const commentContext = use(ComposerCitationCommentContext);
+  const { threadRef } = use(ComposerContextActionsContext);
   const citation = node.attrs.citation as AssistantCitation;
   const citeKey = node.attrs.citeKey as string;
   const commentTarget =
@@ -731,6 +735,7 @@ function ComposerCitationNodeView({ node, editor, getPos }: NodeViewProps) {
     >
       <AssistantCitationChip
         citation={citation}
+        threadRef={threadRef}
         composer
         commentEditor={{
           open: commentTarget !== null,
@@ -1236,6 +1241,19 @@ const ComposerUndoGroupingExtension = Extension.create<
   },
 });
 
+const ComposerForwardDelete = Extension.create({
+  name: "composer-forward-delete",
+  addCommands() {
+    return {
+      // Tiptap removes the empty block itself, even when there is nothing after the caret.
+      deleteCurrentNode: () => (props) => {
+        const { doc, selection } = props.tr;
+        return !selection.eq(Selection.atEnd(doc)) && commands.deleteCurrentNode()(props);
+      },
+    };
+  },
+});
+
 // Module-level because Tiptap's extension hooks read their config from `this`,
 // and so the editor options keep one extensions identity across renders.
 function createComposerExtensions(richText: boolean) {
@@ -1263,6 +1281,7 @@ function createComposerExtensions(richText: boolean) {
     }),
     // Ctrl/Cmd+click would node-select and outline the whole line.
     Paragraph.extend({ selectable: false }),
+    ComposerForwardDelete,
     ComposerUndoGroupingExtension,
     ComposerTextDirectionExtension,
     ComposerMentionExtension,

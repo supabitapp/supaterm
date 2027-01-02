@@ -286,14 +286,15 @@ export const make = Effect.gen(function* () {
       scheme,
       ...(environment.isPackaged ? { iconPath } : {}),
     });
-    // Pre-ready setup normally wrote this already. Avoid truncating a valid
-    // entry while the portal may be reading it during startup.
+    // Keep the live entry intact while the portal may be reading it.
     const existing = yield* fileSystem
       .readFileString(desktopEntryPath)
       .pipe(Effect.orElseSucceed(() => null));
     if (existing === content) return;
     yield* fileSystem.makeDirectory(environment.linuxApplicationsDir, { recursive: true });
-    yield* fileSystem.writeFileString(desktopEntryPath, content);
+    const staging = `${desktopEntryPath}.${process.pid}.tmp`;
+    yield* fileSystem.writeFileString(staging, content);
+    yield* fileSystem.rename(staging, desktopEntryPath);
   }).pipe(
     Effect.mapError(
       (cause) =>

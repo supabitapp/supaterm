@@ -4,6 +4,7 @@ import type { ThreadMoveDestination } from "../threads/threadOrder";
 import type { EnvironmentThreadShell } from "@supaterm/client-runtime/state/shell";
 import { scopeThreadRef } from "@supaterm/client-runtime/environment";
 import * as ThreadUndo from "@supaterm/client-runtime/state/thread-undo";
+import { captainDeletionNote } from "../threads/captainDeletion";
 import { showThreadUndoNotice } from "./thread-undo-notice";
 import { canSnooze, effectiveSnoozed } from "@supaterm/client-runtime/state/thread-snooze";
 import { threadRuntimeBlocksDone } from "@supaterm/client-runtime/state/models";
@@ -20,6 +21,7 @@ import { refreshArchivedThreadsForEnvironment } from "../archive/useArchivedThre
 import { pinOrderKeyBetween } from "@supaterm/client-runtime/state/thread-sort";
 import { appAtomRegistry } from "../../state/atom-registry";
 import { environmentServerConfigsAtom } from "../../state/server";
+import { startupListSettingsAtom } from "../../state/startup-shells";
 import { connectedEnvironmentIdsAtom } from "../../state/presentation";
 import { readEnvironmentScope, readEnvironmentScopeDenied } from "../../state/session";
 import { clearComposerDraft } from "../../state/use-composer-drafts";
@@ -51,6 +53,18 @@ import { useStableCallback } from "../../lib/useStableCallback";
 
 function environmentConfigLoaded(environmentId: EnvironmentThreadShell["environmentId"]) {
   return appAtomRegistry.get(environmentServerConfigsAtom).has(environmentId);
+}
+
+/**
+ * Every environment whose config was ever read marks threads Done and snoozes them. A launch has
+ * the rows and their swipes before the config (`threadListSnoozePresetsAtom`), so what the last one
+ * stored counts too.
+ */
+function environmentSupportsTriage(environmentId: EnvironmentThreadShell["environmentId"]) {
+  return (
+    environmentConfigLoaded(environmentId) ||
+    appAtomRegistry.get(startupListSettingsAtom).has(environmentId)
+  );
 }
 
 function environmentSupportsAutoMarkDoneOptOut(
@@ -180,7 +194,7 @@ function useThreadActionExecutor(
     const run = async () => {
       if (
         (action === "mark-done" || action === "reopen") &&
-        !environmentConfigLoaded(thread.environmentId)
+        !environmentSupportsTriage(thread.environmentId)
       ) {
         Dialog.alert(
           actionFailureTitle(m, action),
@@ -263,21 +277,43 @@ function deleteThreadMessage(m: M, thread: EnvironmentThreadShell): string {
       );
 }
 
+/** Calls `confirm` with what deleting `threads` takes along: at once, unless one is a captain. */
+function withCaptainDeletionNote(
+  threads: ReadonlyArray<EnvironmentThreadShell>,
+  m: M,
+  confirm: (note: string) => void,
+): void {
+  const captains = threads.filter((thread) => thread.captain != null).length;
+  if (captains === 0) {
+    confirm("");
+    return;
+  }
+  void captainDeletionNote(
+    {
+      threads: threads.map((thread) => scopeThreadRef(thread.environmentId, thread.id)),
+      captains,
+    },
+    m,
+  ).then((note) => confirm(note === null ? "" : `\n\n${note}`));
+}
+
 function createDeleteThreadConfirmation(
   m: M,
   executeAction: (action: ThreadListAction, thread: EnvironmentThreadShell) => Promise<boolean>,
 ) {
   return (thread: EnvironmentThreadShell) => {
     if (!checkThreadOperationPermission(m, thread, actionFailureTitle(m, "delete"))) return;
-    Dialog.confirm({
-      title: m(msg("Delete thread?")),
-      message: deleteThreadMessage(m, thread),
-      confirmText: m(msg({ context: "verb, confirms deleting a thread" })`Delete`),
-      destructive: true,
-      onConfirm: () => {
-        void executeAction("delete", thread);
-      },
-    });
+    withCaptainDeletionNote([thread], m, (note) =>
+      Dialog.confirm({
+        title: m(msg("Delete thread?")),
+        message: deleteThreadMessage(m, thread) + note,
+        confirmText: m(msg({ context: "verb, confirms deleting a thread" })`Delete`),
+        destructive: true,
+        onConfirm: () => {
+          void executeAction("delete", thread);
+        },
+      }),
+    );
   };
 }
 
@@ -382,7 +418,7 @@ export function useThreadListActions(): {
           case "unsnooze":
             return unsnoozeThread(thread);
           case "pin":
-            return pinThread(thread, step.orderKey);
+            return pinThread(thread, step.orderKey, true);
           case "reorderActive": {
             const result = await reorderActiveMutation({
               environmentId: thread.environmentId,
@@ -583,7 +619,7 @@ export function useThreadListActions(): {
     }
     snoozeInFlightThreadKeys.current.add(key);
     const run = async () => {
-      if (!environmentConfigLoaded(thread.environmentId)) {
+      if (!environmentSupportsTriage(thread.environmentId)) {
         Dialog.alert(
           m(msg("Could not snooze thread")),
           m(
@@ -646,7 +682,7 @@ export function useThreadListActions(): {
     }
     snoozeInFlightThreadKeys.current.add(key);
     const run = async () => {
-      if (!environmentConfigLoaded(thread.environmentId)) {
+      if (!environmentSupportsTriage(thread.environmentId)) {
         Dialog.alert(
           m(msg("Could not wake thread")),
           m(
@@ -690,9 +726,16 @@ export function useThreadListActions(): {
     restoreReopenedAt?: string | null,
     onSucceeded?: (value: unknown) => void,
   ) => (await executeAction("reopen", thread, undefined, restoreReopenedAt, onSucceeded)) === true;
-  const pinThread = async (thread: EnvironmentThreadShell, restoreOrderKey?: string | null) => {
-    if (!checkThreadOperationPermission(m, thread, m(msg("Could not pin thread")))) return false;
-    if (!environmentConfigLoaded(thread.environmentId)) {
+  const pinThread = async (
+    thread: EnvironmentThreadShell,
+    restoreOrderKey?: string | null,
+    /** A launch can mark a pinned thread as Done before it has read the config, or this session. */
+    isUndo = false,
+  ) => {
+    if (!checkThreadOperationPermission(m, thread, m(msg("Could not pin thread")), isUndo)) {
+      return false;
+    }
+    if (!(isUndo ? environmentSupportsTriage : environmentConfigLoaded)(thread.environmentId)) {
       Dialog.alert(
         m(msg("Could not pin thread")),
         m(
@@ -1063,7 +1106,7 @@ export function useThreadListActions(): {
         failures.push(m(msg("This connection cannot change threads.")));
         continue;
       }
-      if (!environmentConfigLoaded(thread.environmentId)) {
+      if (!environmentSupportsTriage(thread.environmentId)) {
         failures.push(
           m(msg("This environment is still connecting. Try again once it is connected.")),
         );
@@ -1130,7 +1173,7 @@ export function useThreadListActions(): {
         failures.push(m(msg("This connection cannot change threads.")));
         continue;
       }
-      if (!environmentConfigLoaded(thread.environmentId)) {
+      if (!environmentSupportsTriage(thread.environmentId)) {
         failures.push(
           m(msg("This environment is still connecting. Try again once it is connected.")),
         );
@@ -1191,7 +1234,7 @@ export function useThreadListActions(): {
         failures.push(m(msg("This connection cannot change threads.")));
         continue;
       }
-      if (!environmentConfigLoaded(thread.environmentId)) {
+      if (!environmentSupportsTriage(thread.environmentId)) {
         failures.push(
           m(
             msg(
@@ -1273,7 +1316,7 @@ export function useThreadListActions(): {
         failures.push(m(msg("This connection cannot change threads.")));
         continue;
       }
-      if (!environmentConfigLoaded(thread.environmentId)) {
+      if (!environmentSupportsTriage(thread.environmentId)) {
         failures.push(
           m(
             msg(
@@ -1693,102 +1736,105 @@ export function useThreadListActions(): {
     let confirmRunning = false;
     const count = targets.length;
     const only = count === 1 ? targets[0]! : null;
-    Dialog.confirm({
-      title:
-        only !== null
-          ? m(msg("Delete thread?"))
-          : m(
-              msg`${plural(
-                { count },
-                {
-                  one: part`Delete ${{ count }} thread?`,
-                  other: part`Delete ${{ count }} threads?`,
-                },
-              )}`,
-            ),
-      message:
-        only !== null
-          ? deleteThreadMessage(m, only)
-          : m(
-              msg`${plural(
-                { count },
-                {
-                  one: part`This ${{ count }} thread will be permanently deleted, including its terminal history.`,
-                  other: part`These ${{ count }} threads will be permanently deleted, including their terminal history.`,
-                },
-              )}`,
-            ),
-      confirmText: m(msg({ context: "verb, confirms deleting a thread" })`Delete`),
-      destructive: true,
-      onCancel: () => {
-        bulkDeleteInFlight.current = false;
-        onFinished?.(new Set());
-      },
-      onConfirm: () => {
-        if (confirmRunning) return;
-        confirmRunning = true;
-        bulkDeleteInFlight.current = true;
-        const deletedKeys = new Set<string>();
-        void (async () => {
-          const liveTargets = deduplicateLiveThreads(targets);
-          const failures: string[] = [];
-          const permitted: EnvironmentThreadShell[] = [];
-          for (const thread of liveTargets) {
-            if (!hasThreadOperationPermission(thread)) {
-              failures.push(m(msg("This connection cannot change threads.")));
-              continue;
-            }
-            permitted.push(thread);
-          }
-          if (permitted.length > 0) selectionHaptic();
-          const refreshedEnvironments = new Set<EnvironmentThreadShell["environmentId"]>();
-          if (permitted.length > 0) {
-            await Promise.all(
-              permitted.map(async (thread) => {
-                const key = scopedThreadKey(thread.environmentId, thread.id);
-                const result = await deleteMutation({
-                  environmentId: thread.environmentId,
-                  input: { threadId: thread.id },
-                });
-                if (result._tag === "Failure") {
-                  failures.push(causeErrorText(result.cause, m(ACTION_FAILURES.delete), m));
-                  return;
-                }
-                for (const kind of ["mark-done", "snooze", "pin"]) ThreadUndo.invalidate(kind, key);
-                clearComposerDraft(key);
-                refreshedEnvironments.add(thread.environmentId);
-                deletedKeys.add(key);
-              }),
-            );
-          }
-          for (const environmentId of refreshedEnvironments) {
-            refreshArchivedThreadsForEnvironment(environmentId);
-          }
-          if (failures.length > 0) {
-            const failureCount = failures.length;
-            Dialog.alert(
-              failureCount === 1
-                ? actionFailureTitle(m, "delete")
-                : m(
-                    msg`${plural(
-                      { count: failureCount },
-                      {
-                        one: part`Could not delete ${{ count: failureCount }} thread`,
-                        other: part`Could not delete ${{ count: failureCount }} threads`,
-                      },
-                    )}`,
-                  ),
-              failures[0]!,
-            );
-          }
-          if (deletedKeys.size > 0) onDeleted?.(deletedKeys);
-        })().finally(() => {
-          confirmRunning = false;
+    withCaptainDeletionNote(targets, m, (note) =>
+      Dialog.confirm({
+        title:
+          only !== null
+            ? m(msg("Delete thread?"))
+            : m(
+                msg`${plural(
+                  { count },
+                  {
+                    one: part`Delete ${{ count }} thread?`,
+                    other: part`Delete ${{ count }} threads?`,
+                  },
+                )}`,
+              ),
+        message:
+          (only !== null
+            ? deleteThreadMessage(m, only)
+            : m(
+                msg`${plural(
+                  { count },
+                  {
+                    one: part`This ${{ count }} thread will be permanently deleted, including its terminal history.`,
+                    other: part`These ${{ count }} threads will be permanently deleted, including their terminal history.`,
+                  },
+                )}`,
+              )) + note,
+        confirmText: m(msg({ context: "verb, confirms deleting a thread" })`Delete`),
+        destructive: true,
+        onCancel: () => {
           bulkDeleteInFlight.current = false;
-          onFinished?.(deletedKeys);
-        });
-      },
-    });
+          onFinished?.(new Set());
+        },
+        onConfirm: () => {
+          if (confirmRunning) return;
+          confirmRunning = true;
+          bulkDeleteInFlight.current = true;
+          const deletedKeys = new Set<string>();
+          void (async () => {
+            const liveTargets = deduplicateLiveThreads(targets);
+            const failures: string[] = [];
+            const permitted: EnvironmentThreadShell[] = [];
+            for (const thread of liveTargets) {
+              if (!hasThreadOperationPermission(thread)) {
+                failures.push(m(msg("This connection cannot change threads.")));
+                continue;
+              }
+              permitted.push(thread);
+            }
+            if (permitted.length > 0) selectionHaptic();
+            const refreshedEnvironments = new Set<EnvironmentThreadShell["environmentId"]>();
+            if (permitted.length > 0) {
+              await Promise.all(
+                permitted.map(async (thread) => {
+                  const key = scopedThreadKey(thread.environmentId, thread.id);
+                  const result = await deleteMutation({
+                    environmentId: thread.environmentId,
+                    input: { threadId: thread.id },
+                  });
+                  if (result._tag === "Failure") {
+                    failures.push(causeErrorText(result.cause, m(ACTION_FAILURES.delete), m));
+                    return;
+                  }
+                  for (const kind of ["mark-done", "snooze", "pin"])
+                    ThreadUndo.invalidate(kind, key);
+                  clearComposerDraft(key);
+                  refreshedEnvironments.add(thread.environmentId);
+                  deletedKeys.add(key);
+                }),
+              );
+            }
+            for (const environmentId of refreshedEnvironments) {
+              refreshArchivedThreadsForEnvironment(environmentId);
+            }
+            if (failures.length > 0) {
+              const failureCount = failures.length;
+              Dialog.alert(
+                failureCount === 1
+                  ? actionFailureTitle(m, "delete")
+                  : m(
+                      msg`${plural(
+                        { count: failureCount },
+                        {
+                          one: part`Could not delete ${{ count: failureCount }} thread`,
+                          other: part`Could not delete ${{ count: failureCount }} threads`,
+                        },
+                      )}`,
+                    ),
+                failures[0]!,
+              );
+            }
+            if (deletedKeys.size > 0) onDeleted?.(deletedKeys);
+          })().finally(() => {
+            confirmRunning = false;
+            bulkDeleteInFlight.current = false;
+            onFinished?.(deletedKeys);
+          });
+        },
+      }),
+    );
   };
 
   // Stable, so a list that re-renders does not re-render every row these reach.

@@ -418,6 +418,103 @@ it.effect("force-deletes a project without reading its threads' finished-run his
   }).pipe(Effect.provide(layerDatabase)),
 );
 
+it.effect("counts the threads that go with a project's captains before it deletes them", () =>
+  Effect.gen(function* () {
+    const projectId = ProjectId.make("project:captains");
+    const elsewhere = ProjectId.make("project:elsewhere");
+    yield* seedProject(projectId);
+    yield* seedProject(elsewhere);
+    yield* TestClock.setTime(Date.parse("2026-09-04T12:00:00.000Z"));
+
+    yield* Effect.gen(function* () {
+      const eventSink = yield* EventSink.EventSinkV2;
+      const projections = yield* ProjectionStore.ProjectionStoreV2;
+      const service = yield* ProjectService.make;
+      const at = DateTime.makeUnsafe("2026-01-02T00:00:00.000Z");
+      const captain = ThreadId.make("thread:captain");
+      const thread = (
+        id: string,
+        fields: Partial<ReturnType<typeof nativeThreadCreated>["payload"]>,
+      ) => {
+        const event = nativeThreadCreated(elsewhere, ThreadId.make(id));
+        return { ...event, payload: { ...event.payload, ...fields } };
+      };
+      const under = (parentThreadId: ThreadId, sideChat?: true) => ({
+        lineage: {
+          rootThreadId: captain,
+          parentThreadId,
+          relationshipToParent: sideChat ? ("fork" as const) : ("subagent" as const),
+          ...(sideChat ? { sideChat } : {}),
+        },
+      });
+      yield* eventSink.write({
+        events: [
+          thread(captain, {
+            projectId,
+            archivedAt: at,
+            captain: { promotedAt: DateTime.formatIso(at) },
+          }),
+          thread("thread:taken-over", {
+            ...under(captain),
+            takenOver: {
+              at: DateTime.formatIso(at),
+              lineage: {
+                rootThreadId: ThreadId.make("thread:taken-over"),
+                parentThreadId: null,
+                relationshipToParent: null,
+              },
+            },
+          }),
+          thread("thread:archived-worker", { ...under(captain), projectId, archivedAt: at }),
+          thread("thread:helper", under(ThreadId.make("thread:taken-over"))),
+          thread("thread:native", { ...under(captain), creationSource: "provider" }),
+          thread("thread:side-chat", under(captain, true)),
+          thread("thread:taken-side-chat", under(ThreadId.make("thread:taken-over"), true)),
+          thread("thread:ordinary", {}),
+        ],
+      });
+      const counted = yield* projections.getCaptainDeletion({
+        threadIds: [],
+        projectIds: [projectId],
+      });
+      assert.deepEqual(counted, { threads: 3 });
+      // Deleted alone it also takes its threads' side chats, less what the question names itself.
+      assert.deepEqual(
+        yield* projections.getCaptainDeletion({
+          threadIds: [captain, ThreadId.make("thread:helper")],
+          projectIds: [],
+        }),
+        { threads: 3 },
+      );
+      assert.deepEqual(
+        yield* projections.getCaptainDeletion({ threadIds: [], projectIds: [elsewhere] }),
+        { threads: 2 },
+        "the threads here that a captain in another project runs",
+      );
+
+      yield* service.delete({
+        commandId: CommandId.make("command:captains-project"),
+        projectId,
+        force: true,
+      });
+      const deleted = (id: string) =>
+        projections.getThread(ThreadId.make(id)).pipe(Effect.map((row) => row.deletedAt !== null));
+      for (const id of [
+        captain,
+        "thread:taken-over",
+        "thread:archived-worker",
+        "thread:helper",
+        "thread:native",
+      ]) {
+        assert.isTrue(yield* deleted(id), id);
+      }
+      assert.isFalse(yield* deleted("thread:ordinary"));
+      assert.isFalse(yield* deleted("thread:side-chat"));
+      assert.isFalse(yield* deleted("thread:taken-side-chat"));
+    }).pipe(Effect.provide(layerServicesTest));
+  }).pipe(Effect.provide(layerDatabase)),
+);
+
 it.effect("force-delete refuses threads that changed after the confirm's snapshot", () =>
   Effect.gen(function* () {
     const projectId = ProjectId.make("project:expected-threads");

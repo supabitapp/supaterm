@@ -251,7 +251,27 @@ describe("thread outbox", () => {
         environmentId: "environment-1",
       }),
     ).toThrow();
-    expect(() => decodeQueuedThreadMessage({ schemaVersion: 7, ...message })).toThrow();
+    expect(() => decodeQueuedThreadMessage({ schemaVersion: 8, ...message })).toThrow();
+  });
+
+  it("keeps a queued captain away from builds that would start an ordinary thread", () => {
+    const message = queuedMessage({
+      messageId: "message-captain",
+      createdAt: "2027-01-02T10:00:00.000Z",
+    });
+    const creation = {
+      projectId: ProjectId.make("project-1"),
+      workspaceMode: "local" as const,
+      branch: null,
+      worktreePath: null,
+    };
+    const ordinary = encodeQueuedThreadMessage({ ...message, creation });
+    expect(ordinary).toMatchObject({ schemaVersion: 5 });
+    const captain = { ...message, creation: { ...creation, captain: true } };
+    const stored = encodeQueuedThreadMessage(captain);
+    // Released builds read up to version 6.
+    expect((stored as { schemaVersion: number }).schemaVersion).toBeGreaterThan(6);
+    expect(decodeQueuedThreadMessage(stored)).toEqual(captain);
   });
 
   it("round-trips voice messages and held messages, including ones an older build queued", () => {

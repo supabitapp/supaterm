@@ -1,7 +1,5 @@
 import { useAtomValue } from "@effect/atom-react";
-import { connectionStatusTitle } from "@supaterm/client-runtime/connection";
 import { AuthMcpClientAccess } from "@supaterm/contracts/auth";
-import { resolveEnvironmentMachineKind } from "@supaterm/contracts/server";
 import * as DateTime from "effect/DateTime";
 import { useGT, useMessages, plural, part, n } from "gt-react";
 import { ArrowRightIcon, PlusIcon } from "@supaterm/icons";
@@ -19,7 +17,6 @@ import { accessConfig } from "../auth/ConnectAgentSurface";
 import { Button } from "../ui/button";
 import { Input } from "../ui/input";
 import { formatDateTimeTimestamp } from "../../timestampFormat";
-import { EnvironmentRow, EnvironmentTransportLabel } from "./EnvironmentRow";
 import {
   type FleetEnvironmentNode,
   type FleetFocus,
@@ -38,7 +35,7 @@ import {
 import { peerLinkAddresses, peerLinkHealthText } from "@supaterm/client-runtime/state/peerLinks";
 import { HealthGlyph, healthLabel, healthTone } from "./PeerLinkStatus";
 import { useForgetPeerLink } from "./LinkedEnvironmentsSettings";
-import { savedBackendStatus } from "./SavedEnvironmentRows";
+import { LocalEnvironmentRow, savedBackendStatus } from "./SavedEnvironmentRows";
 
 type GT = ReturnType<typeof useGT>;
 
@@ -617,7 +614,6 @@ function NodeDetails({
   readonly onSelect: (focus: FleetFocus) => void;
 }) {
   const gt = useGT();
-  const m = useMessages();
   const labelOf = (id: string) => graph.nodes.find((entry) => entry.id === id)?.label ?? "";
   if (node.kind === "client") {
     const hosts = graph.nodes.filter((entry) => entry.kind === "environment");
@@ -695,27 +691,7 @@ function NodeDetails({
   const loaded = node.outgoing === "loaded";
   return (
     <>
-      {saved ??
-        (environment ? (
-          <EnvironmentRow
-            kind={resolveEnvironmentMachineKind(environment.serverConfig)}
-            label={environment.label}
-            subtitle={
-              <>
-                <EnvironmentTransportLabel environment={environment} />
-                {" · "}
-                {connectionStatusTitle(environment.connection, m)}
-                {environment.serverConfig
-                  ? ` · ${
-                      environment.connection.phase === "connected"
-                        ? environment.serverConfig.environment.serverVersion
-                        : gt`Last known host version ${{ version: environment.serverConfig.environment.serverVersion }}`
-                    }`
-                  : ""}
-              </>
-            }
-          />
-        ) : null)}
+      {saved ?? (environment ? <LocalEnvironmentRow environment={environment} /> : null)}
       <div className={cn(SECTION, "space-y-3 border-t border-border/60")}>
         {environment && saved !== null ? <Reconnect environment={environment} /> : null}
         {note ? <p className="max-w-2xl text-muted-foreground">{note}</p> : null}

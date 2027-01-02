@@ -2157,6 +2157,36 @@ describe("Working section", () => {
   const ids = (layout: ReturnType<typeof buildThreadListItems>) =>
     layout.items.map((item) => item.thread.id);
 
+  it("keeps captains first in Needs you while they work, with their group", () => {
+    const captain = (id: string, input: Partial<EnvironmentThreadShell> = {}) =>
+      makeThread({
+        id: ThreadId.make(id),
+        title: id,
+        createdAt: "2026-05-01T00:00:00.000Z",
+        runtime: running,
+        captain: { promotedAt: "2026-05-01T00:00:00.000Z" },
+        ...input,
+      });
+    const late = finishedAt("finished-late", "2026-06-01T03:00:00.000Z");
+    const group = { id: "g", name: "Group" };
+    const layout = build({ threads: [late, captain("captain")] });
+    expect(ids(layout)).toEqual(["captain", "finished-late"]);
+    expect([layout.activeCount, layout.workingCount]).toEqual([1, 0]);
+    // The number counts a captain once one of its threads wants the user.
+    const idle = captain("idle", { runtime: null });
+    const asking = captain("asking", { hasPendingApprovals: true });
+    expect(build({ threads: [late, idle] }).activeCount).toBe(1);
+    expect(build({ threads: [late, idle, asking] }).activeCount).toBe(2);
+    const grouped = build({
+      threads: [late, captain("captain", { group }), { ...threads[0]!, group }],
+    });
+    expect(ids(grouped).at(-1)).toBe("finished-late");
+    expect(grouped.items.map((item) => item.grouped === true)).toEqual([true, true, false]);
+    // Snoozed and Done captains leave the top.
+    const done = captain("captain", { runtime: null, doneOverride: "done" });
+    expect(ids(build({ threads: [late, done] }))).toEqual(["finished-late", "captain"]);
+  });
+
   it("keeps a group in Needs you while its members work", () => {
     const group = { id: "g", name: "Group" };
     const modelSelection = makeRawThreadShell({}).modelSelection;

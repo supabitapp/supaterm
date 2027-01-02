@@ -1,5 +1,8 @@
 import { derivePhase } from "../session-logic";
-import { isProviderCheckPending } from "@supaterm/client-runtime/state/provider-instance-display";
+import {
+  isProviderCheckPending,
+  resolveProviderInstanceDisplayName,
+} from "@supaterm/client-runtime/state/provider-instance-display";
 import { deriveThreadTitleSeed } from "@supaterm/client-runtime/operations";
 import { replaceComposerContextReferences } from "@supaterm/shared/composerContextReferences";
 import type { AssetCreateUrlInput, AssetCreateUrlResult } from "@supaterm/contracts/assets";
@@ -1342,13 +1345,17 @@ export function makeThreadErrorSetter(input: {
   };
 }
 
-/** Why the model picker should disable a model, or null when it can be chosen. */
+/**
+ * Why the model picker should disable a model, or null when it can be chosen. An empty model asks
+ * about the whole provider, which has a reason here only while it waits for the worktree.
+ */
 export function makeModelDisabledReason(
   context: Omit<
     Parameters<typeof getStartedThreadModelChangeBlockReason>[0],
     "nextModelSelection"
   > | null,
   resolve: MessageResolver = mSource,
+  awaitingWorktree: ReadonlyArray<ServerProvider> = [],
 ) {
   return (instanceId: ProviderInstanceId, model: string): string | null => {
     if (!context) return null;
@@ -1356,7 +1363,12 @@ export function makeModelDisabledReason(
       { ...context, nextModelSelection: { instanceId, model } },
       resolve,
     );
-    return reason
+    const waiting = awaitingWorktree.find((provider) => provider.instanceId === instanceId);
+    if (reason && waiting) {
+      const provider = resolveProviderInstanceDisplayName(waiting);
+      return resolve(msg`${{ provider }} is available once the thread's worktree is set up.`);
+    }
+    return reason && model
       ? resolve(msg`${{ reason: reason.description }} Start a new thread to use this model.`)
       : null;
   };
@@ -1491,6 +1503,8 @@ export function deriveAvailableRevertTurnCounts(projection: ThreadOutline | null
     ) {
       available.set(run.id, run.ordinal);
     }
+    // A provider that rewinds its own thread leaves checkpoints without a snapshot as they are.
+    if (run.status === "rolled_back") continue;
     if (run.activeAttemptId === null || !captured.has(run.id)) continue;
     const attempt = attemptsById.get(run.activeAttemptId);
     const providerTurn =

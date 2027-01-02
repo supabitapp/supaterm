@@ -132,6 +132,11 @@ Product text says share link. The code calls the people it lets in guests.
   [GuestDispatch](../../apps/server/src/orchestration-v2/GuestDispatch.ts) carries who sent it beside
   the command, where no wire schema can set it. The orchestrator checks the share again under the
   thread lock. Raising the thread's runtime mode ends a sending link instead of widening it.
+- A captain's guests see what its chat shows its owner, because its hidden work names other threads
+  and quotes them. Guests who can send also get its requests.
+  [`isShownToGuest`](../../apps/server/src/guest/guestItems.ts) and `isShownByCaptain` in
+  [`captain.ts`](../../packages/client-runtime/src/state/captain.ts) hold the same rule, so change
+  them together.
 - `ThreadGuestShare` still encodes `guestName` and `messages`, always empty: clients from before
   share links fail to decode a whole thread without them.
 - [`guestRequestAction`](../../packages/contracts/src/guestStream.ts) alone decides what a guest may

@@ -81,19 +81,14 @@ import {
 import type { PendingUserInput } from "../../lib/threadActivity";
 import { T, useGT, plural, part } from "gt-react-native";
 
-export interface PendingUserInputCardProps {
+interface PendingUserInputBodyProps {
   readonly environmentId: EnvironmentId;
   readonly threadId: ThreadId;
   readonly workspaceRoot: string | null;
   readonly canOperateThread: boolean;
   readonly pendingUserInput: PendingUserInput;
+  /** The most room the card around the questions may take. */
   readonly maxHeight: DerivedValue<number>;
-  readonly collapsed: boolean;
-  readonly onToggleCollapsed: () => void;
-  readonly onStopThread?: () => void;
-  readonly cardProgress: SharedValue<number>;
-  readonly cardCoverage: SharedValue<number>;
-  readonly onLayout?: (event: LayoutChangeEvent) => void;
   readonly onInputFocusChange?: (focused: boolean) => void;
   readonly drafts: Record<string, PendingUserInputDraftAnswer>;
   readonly answers: Record<string, string | ReadonlyArray<string>> | null;
@@ -110,8 +105,20 @@ export interface PendingUserInputCardProps {
   ) => void;
   readonly onPauseTimer: (requestId: RuntimeRequestId) => void;
   readonly onSubmit: () => Promise<unknown>;
-  readonly onDismiss: () => Promise<unknown>;
   readonly supportsQuestionAutoDismiss?: boolean;
+  /** What to do about a question nobody can answer any more. */
+  readonly staleNote?: string;
+  /** Absent where a header above the questions already offers it. */
+  readonly onDismiss?: () => Promise<unknown>;
+}
+
+interface PendingUserInputCardProps extends PendingUserInputBodyProps {
+  readonly collapsed: boolean;
+  readonly onToggleCollapsed: () => void;
+  readonly onStopThread?: () => void;
+  readonly cardProgress: SharedValue<number>;
+  readonly cardCoverage: SharedValue<number>;
+  readonly onLayout?: (event: LayoutChangeEvent) => void;
 }
 
 /** Long enough to see the picked option highlight before the next question replaces it. */
@@ -221,14 +228,14 @@ function OptionIndicator({ selected, multiple }: { selected: boolean; multiple: 
   );
 }
 
-function QuestionText(props: {
+export function QuestionText(props: {
   readonly markdown: string;
   readonly environmentId: EnvironmentId;
   readonly threadId: ThreadId;
   readonly workspaceRoot: string | null;
   readonly setDirection: TextDirection | undefined;
   readonly preserveSoftBreaks?: boolean;
-  readonly editingAnswer: boolean;
+  readonly editingAnswer?: boolean;
 }) {
   const styles = useMarkdownPreviewStyles();
   const markdown = useLiveThreadLinkLabels(props.markdown, props.environmentId);
@@ -313,9 +320,16 @@ function QuestionLayout(props: {
   );
 }
 
-export function PendingUserInputCard(props: PendingUserInputCardProps) {
+/** The questions with their options and answer boxes, and the buttons that send or dismiss them. */
+export function PendingUserInputBody(
+  props: PendingUserInputBodyProps & {
+    /** Absent where a header above the questions says whose they are and folds them. */
+    readonly onToggleCollapsed?: () => void;
+    readonly footerLeading?: ReactNode;
+  },
+) {
   const gt = useGT();
-  const { colorScheme } = useControlTheme();
+  const { maxHeight } = props;
   const { requestId, questions } = props.pendingUserInput;
   const questionCount = questions.length;
   const canRespond = props.pendingUserInput.responseCapability !== "not_resumable";
@@ -407,93 +421,10 @@ export function PendingUserInputCard(props: PendingUserInputCardProps) {
     }, SINGLE_SELECT_ADVANCE_DELAY_MS);
   };
 
-  const { cardCoverage, cardProgress, maxHeight } = props;
-  const barHeightRef = useRef(0);
-  const cardHeightRef = useRef(0);
-  const cardHeight = useSharedValue(0);
-  const notifyCoverage = () => {
-    // The card resizes with the keyboard every frame, so easing each sample would leave the
-    // feed inset and floating controls trailing it.
-    cardCoverage.set(Math.max(0, cardHeightRef.current - barHeightRef.current));
-  };
-  const handleBarLayout = (event: LayoutChangeEvent) => {
-    barHeightRef.current = event.nativeEvent.layout.height;
-    notifyCoverage();
-  };
-  const handleCardLayout = (event: LayoutChangeEvent) => {
-    cardHeightRef.current = event.nativeEvent.layout.height;
-    cardHeight.set(event.nativeEvent.layout.height);
-    notifyCoverage();
-  };
-  const cardAnimatedStyle = useAnimatedStyle(() => {
-    const progress = cardProgress.value;
-    const travel = Platform.OS === "android" ? cardCoverage.value : cardHeight.value;
-    return {
-      maxHeight: maxHeight.value,
-      opacity:
-        Platform.OS === "android"
-          ? Math.min(1, (progress * cardHeight.value) / Math.max(1, cardHeight.value - travel))
-          : 1,
-      transform: [{ translateY: (1 - progress) * travel }],
-    };
-  });
-  // Android hit-tests inside the parent; its height is also the space the card takes below the feed.
-  const androidBoundsStyle = useAnimatedStyle(() => ({
-    paddingTop: cardCoverage.value * cardProgress.value,
-  }));
-  const overlayHeightStyle = useAnimatedStyle(() => ({ height: maxHeight.value }));
-
   const autoDismissAt = props.supportsQuestionAutoDismiss
     ? (props.pendingUserInput.autoDismissAt ?? null)
     : null;
-  const stopButton = props.onStopThread ? (
-    <ControlPill
-      accessibilityLabel={gt({ context: "verb, stops the thread" })`Stop`}
-      icon="stop.fill"
-      variant="danger"
-      iconNode={
-        props.collapsed ? (
-          <SymbolView name="stop.fill" size={13} tintColorClassName="accent-danger-foreground" />
-        ) : undefined
-      }
-      className={props.collapsed ? "bg-transparent" : undefined}
-      disabled={!props.canOperateThread}
-      onPress={() => {
-        void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-        props.onStopThread?.();
-      }}
-    />
-  ) : null;
   const questionCountLabel = gt`${plural({ count: questionCount }, { one: part`${{ count: questionCount }} question`, other: part`${{ count: questionCount }} questions` })}`;
-  const bar = (
-    <View
-      onLayout={handleBarLayout}
-      pointerEvents={props.collapsed ? "auto" : "none"}
-      accessibilityElementsHidden={!props.collapsed}
-      importantForAccessibility={props.collapsed ? "auto" : "no-hide-descendants"}
-      className="flex-row items-center justify-center gap-2"
-    >
-      <QuestionAutoDismissToggle
-        deadline={props.collapsed ? autoDismissAt : null}
-        accessibilityLabel={gt`${plural({ count: questionCount }, { one: part`Expand user input, ${{ count: questionCount }} question`, other: part`Expand user input, ${{ count: questionCount }} questions` })}`}
-        onPress={props.onToggleCollapsed}
-        className="min-h-[44px] shrink flex-row items-center gap-2 active:opacity-70"
-      >
-        {(timer) => (
-          <>
-            <Chip
-              glass
-              colorScheme={colorScheme}
-              label={questionCountLabel}
-              trailingIcon="chevron.up"
-            />
-            {timer}
-          </>
-        )}
-      </QuestionAutoDismissToggle>
-      {props.collapsed ? stopButton : null}
-    </View>
-  );
   const header = question?.header.trim();
   const questionScroll = useRef<ScrollViewInstance>(null);
   const footerHeight = useSharedValue(0);
@@ -517,15 +448,8 @@ export function PendingUserInputCard(props: PendingUserInputCardProps) {
   const answerStyle = useAnimatedStyle(() => ({
     maxHeight: maxHeight.value * 0.4,
   }));
-  const card = (
-    <Animated.View
-      onLayout={handleCardLayout}
-      pointerEvents={props.collapsed ? "none" : "auto"}
-      accessibilityElementsHidden={props.collapsed}
-      importantForAccessibility={props.collapsed ? "no-hide-descendants" : "auto"}
-      className="overflow-hidden gap-2 rounded-[20px] border border-border bg-card-alt px-3 pb-3"
-      style={cardAnimatedStyle}
-    >
+  return (
+    <>
       {/* Remounting per question also starts each page scrolled to its top. */}
       <QuestionPage
         questionId={question?.id}
@@ -543,64 +467,72 @@ export function PendingUserInputCard(props: PendingUserInputCardProps) {
           showsVerticalScrollIndicator
           style={{ flexShrink: 1 }}
         >
-          <View className="-mb-2 flex-row items-center gap-2">
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={describeQuestion(questionIndex)}
-              accessibilityHint={gt`Collapses user input`}
-              onPress={props.onToggleCollapsed}
-              className="min-h-[44px] flex-1 flex-row items-center gap-2 px-1 active:opacity-70"
-            >
-              <SymbolView name="chevron.down" size={14} tintColorClassName="accent-icon-muted" />
-              <Text
-                textRole="label"
-                numberOfLines={1}
-                className="shrink font-supaterm-medium text-foreground-secondary"
-                style={proseDirectionStyle(header ?? "", setDirection)}
-              >
-                {header && header !== question?.question.trim() ? header : questionCountLabel}
-              </Text>
-            </Pressable>
-            {showOptionsButton ? (
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={gt`Options`}
-                className="min-h-[44px] flex-row items-center gap-1.5 px-2 active:opacity-70"
-                onPress={Keyboard.dismiss}
-              >
-                <Text textRole="label" className="font-supaterm-medium text-primary-text">
-                  {gt`Options`}
-                </Text>
-                <SymbolView
-                  name="chevron.down"
-                  size={12}
-                  tintColorClassName="accent-primary-text"
-                />
-              </Pressable>
-            ) : null}
-            {questionCount > 1 ? (
-              <View className="flex-row items-center pr-1">
-                {questionIndex > 0 ? (
-                  <ControlPill
-                    icon="chevron.left"
-                    accessibilityLabel={gt`Back`}
-                    disabled={attachmentsPreparing || isResponding}
-                    className="bg-transparent"
-                    onPress={() => goToQuestion(questionIndex - 1)}
+          {props.onToggleCollapsed || showOptionsButton || questionCount > 1 ? (
+            <View className="-mb-2 flex-row items-center gap-2">
+              {props.onToggleCollapsed ? (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={describeQuestion(questionIndex)}
+                  accessibilityHint={gt`Collapses user input`}
+                  onPress={props.onToggleCollapsed}
+                  className="min-h-[44px] flex-1 flex-row items-center gap-2 px-1 active:opacity-70"
+                >
+                  <SymbolView
+                    name="chevron.down"
+                    size={14}
+                    tintColorClassName="accent-icon-muted"
                   />
-                ) : null}
-                <Text textRole="label" className="tabular-nums text-foreground-muted">
-                  {gt`${{ index: questionIndex + 1 }} of ${{ count: questionCount }}`}
-                </Text>
-              </View>
-            ) : null}
-          </View>
+                  <Text
+                    textRole="label"
+                    numberOfLines={1}
+                    className="shrink font-supaterm-medium text-foreground-secondary"
+                    style={proseDirectionStyle(header ?? "", setDirection)}
+                  >
+                    {header && header !== question?.question.trim() ? header : questionCountLabel}
+                  </Text>
+                </Pressable>
+              ) : (
+                <View className="min-h-[44px] flex-1" />
+              )}
+              {showOptionsButton ? (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={gt`Options`}
+                  className="min-h-[44px] flex-row items-center gap-1.5 px-2 active:opacity-70"
+                  onPress={Keyboard.dismiss}
+                >
+                  <Text textRole="label" className="font-supaterm-medium text-primary-text">
+                    {gt`Options`}
+                  </Text>
+                  <SymbolView
+                    name="chevron.down"
+                    size={12}
+                    tintColorClassName="accent-primary-text"
+                  />
+                </Pressable>
+              ) : null}
+              {questionCount > 1 ? (
+                <View className="flex-row items-center pr-1">
+                  {questionIndex > 0 ? (
+                    <ControlPill
+                      icon="chevron.left"
+                      accessibilityLabel={gt`Back`}
+                      disabled={attachmentsPreparing || isResponding}
+                      className="bg-transparent"
+                      onPress={() => goToQuestion(questionIndex - 1)}
+                    />
+                  ) : null}
+                  <Text textRole="label" className="tabular-nums text-foreground-muted">
+                    {gt`${{ index: questionIndex + 1 }} of ${{ count: questionCount }}`}
+                  </Text>
+                </View>
+              ) : null}
+            </View>
+          ) : null}
           {!canRespond ? (
             <Text className="font-sans text-sm leading-5 text-foreground-muted">
-              <T>
-                The provider process for this request is no longer available. Interrupt or restart
-                the run to continue.
-              </T>
+              {props.staleNote ??
+                gt`The provider process for this request is no longer available. Interrupt or restart the run to continue.`}
             </Text>
           ) : null}
           {question ? (
@@ -730,13 +662,13 @@ export function PendingUserInputCard(props: PendingUserInputCardProps) {
         onLayout={(event) => footerHeight.set(event.nativeEvent.layout.height)}
         className="flex-row items-center gap-2"
       >
-        {props.collapsed ? null : stopButton}
-        {autoDismissAt && !props.collapsed ? (
+        {props.footerLeading}
+        {autoDismissAt ? (
           <QuestionAutoDismissCountdown deadline={autoDismissAt} />
         ) : (
           <View className="flex-1" />
         )}
-        {props.pendingUserInput.dismissible ? (
+        {props.pendingUserInput.dismissible && props.onDismiss ? (
           <Button
             label={gt`Skip`}
             tone="text"
@@ -744,7 +676,7 @@ export function PendingUserInputCard(props: PendingUserInputCardProps) {
             onPress={() => {
               cancelAutoAdvance();
               playDecisionHaptic(false);
-              void props.onDismiss();
+              void props.onDismiss?.();
             }}
           />
         ) : null}
@@ -775,6 +707,116 @@ export function PendingUserInputCard(props: PendingUserInputCardProps) {
           <T>This connection cannot submit answers.</T>
         </Text>
       ) : null}
+    </>
+  );
+}
+
+export function PendingUserInputCard(props: PendingUserInputCardProps) {
+  const gt = useGT();
+  const { colorScheme } = useControlTheme();
+  const { cardCoverage, cardProgress, maxHeight } = props;
+  const barHeightRef = useRef(0);
+  const cardHeightRef = useRef(0);
+  const cardHeight = useSharedValue(0);
+  const notifyCoverage = () => {
+    // The card resizes with the keyboard every frame, so easing each sample would leave the
+    // feed inset and floating controls trailing it.
+    cardCoverage.set(Math.max(0, cardHeightRef.current - barHeightRef.current));
+  };
+  const handleBarLayout = (event: LayoutChangeEvent) => {
+    barHeightRef.current = event.nativeEvent.layout.height;
+    notifyCoverage();
+  };
+  const handleCardLayout = (event: LayoutChangeEvent) => {
+    cardHeightRef.current = event.nativeEvent.layout.height;
+    cardHeight.set(event.nativeEvent.layout.height);
+    notifyCoverage();
+  };
+  const cardAnimatedStyle = useAnimatedStyle(() => {
+    const progress = cardProgress.value;
+    const travel = Platform.OS === "android" ? cardCoverage.value : cardHeight.value;
+    return {
+      maxHeight: maxHeight.value,
+      opacity:
+        Platform.OS === "android"
+          ? Math.min(1, (progress * cardHeight.value) / Math.max(1, cardHeight.value - travel))
+          : 1,
+      transform: [{ translateY: (1 - progress) * travel }],
+    };
+  });
+  // Android hit-tests inside the parent; its height is also the space the card takes below the feed.
+  const androidBoundsStyle = useAnimatedStyle(() => ({
+    paddingTop: cardCoverage.value * cardProgress.value,
+  }));
+  const overlayHeightStyle = useAnimatedStyle(() => ({ height: maxHeight.value }));
+
+  const autoDismissAt = props.supportsQuestionAutoDismiss
+    ? (props.pendingUserInput.autoDismissAt ?? null)
+    : null;
+  const stopButton = props.onStopThread ? (
+    <ControlPill
+      accessibilityLabel={gt({ context: "verb, stops the thread" })`Stop`}
+      icon="stop.fill"
+      variant="danger"
+      iconNode={
+        props.collapsed ? (
+          <SymbolView name="stop.fill" size={13} tintColorClassName="accent-danger-foreground" />
+        ) : undefined
+      }
+      className={props.collapsed ? "bg-transparent" : undefined}
+      disabled={!props.canOperateThread}
+      onPress={() => {
+        void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+        props.onStopThread?.();
+      }}
+    />
+  ) : null;
+  const questionCount = props.pendingUserInput.questions.length;
+  const questionCountLabel = gt`${plural({ count: questionCount }, { one: part`${{ count: questionCount }} question`, other: part`${{ count: questionCount }} questions` })}`;
+  const bar = (
+    <View
+      onLayout={handleBarLayout}
+      pointerEvents={props.collapsed ? "auto" : "none"}
+      accessibilityElementsHidden={!props.collapsed}
+      importantForAccessibility={props.collapsed ? "auto" : "no-hide-descendants"}
+      className="flex-row items-center justify-center gap-2"
+    >
+      <QuestionAutoDismissToggle
+        deadline={props.collapsed ? autoDismissAt : null}
+        accessibilityLabel={gt`${plural({ count: questionCount }, { one: part`Expand user input, ${{ count: questionCount }} question`, other: part`Expand user input, ${{ count: questionCount }} questions` })}`}
+        onPress={props.onToggleCollapsed}
+        className="min-h-[44px] shrink flex-row items-center gap-2 active:opacity-70"
+      >
+        {(timer) => (
+          <>
+            <Chip
+              glass
+              colorScheme={colorScheme}
+              label={questionCountLabel}
+              trailingIcon="chevron.up"
+            />
+            {timer}
+          </>
+        )}
+      </QuestionAutoDismissToggle>
+      {props.collapsed ? stopButton : null}
+    </View>
+  );
+  const card = (
+    <Animated.View
+      onLayout={handleCardLayout}
+      pointerEvents={props.collapsed ? "none" : "auto"}
+      accessibilityElementsHidden={props.collapsed}
+      importantForAccessibility={props.collapsed ? "no-hide-descendants" : "auto"}
+      className="overflow-hidden gap-2 rounded-[20px] border border-border bg-card-alt px-3 pb-3"
+      style={cardAnimatedStyle}
+    >
+      <PendingUserInputBody
+        {...props}
+        // The collapsed bar shows these instead.
+        footerLeading={props.collapsed ? null : stopButton}
+        supportsQuestionAutoDismiss={props.supportsQuestionAutoDismiss === true && !props.collapsed}
+      />
     </Animated.View>
   );
   return (

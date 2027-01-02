@@ -35,7 +35,8 @@ import {
   shouldShowArm64IntelBuildWarning,
 } from "../desktopUpdate.logic";
 import { showDesktopUpdateDownloadedToast } from "../desktopUpdate.toast";
-import { useCheckProviderUpdates } from "../ProviderUpdatesAction";
+import { useAtomValue } from "@effect/atom-react";
+import { providerUpdateCheckFailedAtom, useCheckProviderUpdates } from "../ProviderUpdatesAction";
 import { Alert, AlertDescription, AlertTitle } from "../ui/alert";
 import { Button } from "../ui/button";
 import {
@@ -302,7 +303,9 @@ function SidebarUpdateControl() {
   if (liveState?.status !== "checking" && liveState !== state) setState(liveState);
   const isChecking = liveState?.status === "checking";
   const [isActionPending, setIsActionPending] = useState(false);
-  const [isCheckingProviders, setIsCheckingProviders] = useState(false);
+  const providerCheckFailed = useAtomValue(providerUpdateCheckFailedAtom);
+  // Reopening the dialog can start a check while an earlier one still runs.
+  const [runningDialogChecks, setRunningDialogChecks] = useState(0);
   const [isConfirmingEverything, setIsConfirmingEverything] = useState(false);
   const [releaseNotesPopoverHandle] = useState(() => PopoverCreateHandle());
   const suppressReleaseNotesFocusOpen = useRef(false);
@@ -390,14 +393,14 @@ function SidebarUpdateControl() {
       setReleaseNotesOpen(false);
       setIsConfirmingEverything(true);
       // Machines that still cache an older latest version add their rows while the dialog is open.
-      setIsCheckingProviders(true);
+      setRunningDialogChecks((count) => count + 1);
       // With no app update on offer, a newer build found now adds this app's row too.
       const appCheck =
         bridge && action === "none" && canCheckForUpdate(state)
           ? bridge.checkForUpdate()
           : undefined;
       void Promise.allSettled([appCheck, checkProviderUpdates({ quiet: true })]).then(() =>
-        setIsCheckingProviders(false),
+        setRunningDialogChecks((count) => count - 1),
       );
       return;
     }
@@ -475,7 +478,12 @@ function SidebarUpdateControl() {
         ) : null
       }
       restarts={everything.restarts}
-      checking={isCheckingProviders}
+      checking={runningDialogChecks > 0}
+      checkFailed={
+        state?.status === "error" ||
+        providerCheckFailed === "versions" ||
+        everything.uncheckedProvidersNote !== null
+      }
       onConfirm={() => void runEverything()}
     />
   );

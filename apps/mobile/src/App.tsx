@@ -10,8 +10,12 @@ import {
 import * as Linking from "expo-linking";
 import * as SplashScreen from "expo-splash-screen";
 import { requireNativeModule } from "expo";
-import { installPushTaps, PushCoordinator } from "./features/push/PushCoordinator";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import {
+  installActivitySends,
+  installPushTaps,
+  PushCoordinator,
+} from "./features/push/PushCoordinator";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { AppState, Platform, processColor, StatusBar } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { KeyboardProvider } from "react-native-keyboard-controller";
@@ -69,6 +73,7 @@ import {
 import { environmentShell, shellCachesReadAtom } from "./state/shell";
 import { OverlayPortalHost } from "./components/ui/OverlayPortal";
 import {
+  APP_LINK_PREFIXES,
   appSchemeURL,
   consumeInitialAppURL,
   restoreDraftLinkState,
@@ -102,6 +107,7 @@ import { UsageSpendingCoordinator } from "./widgets/UsageSpendingCoordinator";
 import { GlobalVoiceInputControl } from "./features/voice-input/GlobalVoiceInputControl";
 import {
   launchSplashHomeRowsPending,
+  coverLaunchSplashHome,
   settleLaunchSplashHomeRows,
   splashCanHide,
   useLaunchSplashHomeRowsPending,
@@ -112,6 +118,7 @@ import {
 } from "./features/settings/settings-navigation";
 import {
   hydrateWorkspaceSelections,
+  launchOpensOnList,
   launchWorkspaceURL,
   markWorkspaceThreadReopened,
   recordWorkspaceSelections,
@@ -140,7 +147,10 @@ import { pruneNewTaskFlowStates } from "./features/threads/new-task-flow-state";
 import { pruneNewTaskBranchCheckouts } from "./features/threads/NewTaskDraftRouteScreen";
 import { installAppUpdateChecks } from "./features/updates/app-updates";
 import { installStoreUpdateChecks } from "./features/app-store/storeUpdate";
-import { markLaunchSettled } from "./lib/launchSettled";
+import { enableIdleFrames } from "./lib/idleFrames";
+import { openLaunchPaintGate } from "./lib/launchPaintGate";
+import { knownLaunchURL } from "./lib/launchURL";
+import { markLaunchSettled, whenLaunchQuiet, whenLaunchSettled } from "./lib/launchSettled";
 
 import "../global.css";
 
@@ -168,8 +178,22 @@ function getAppStateFromPath(path: string, options: Parameters<typeof getStateFr
   );
 }
 
+const launchOpensHome = (url: string | null) =>
+  url === null ? launchOpensOnList() : !shouldHandleAppLink(url);
+
+async function readInitialURL(): Promise<string | null> {
+  const url = await consumeInitialAppURL({
+    getInitialURL: () => Linking.getInitialURL(),
+    clearInitialURL: () => Linking.clearInitialURL(),
+    consumeNativeLaunchIntent: (launchURL) =>
+      Platform.OS === "ios" ? consumeIosLaunchURL(launchURL) : consumeAndroidLaunchIntent("url"),
+    isAndroid: Platform.OS === "android",
+  });
+  return url === null ? await launchWorkspaceURL() : appSchemeURL(url);
+}
+
 const appLinking = {
-  prefixes: [Linking.createURL("/"), "supaterm://", "supaterm-dev://", "supaterm-preview://"],
+  prefixes: [Linking.createURL("/"), ...APP_LINK_PREFIXES],
   config: { initialRouteName: "Home" },
   filter: shouldHandleAppLink,
   subscribe(listener: (url: string) => void) {
@@ -181,15 +205,15 @@ const appLinking = {
     });
     return () => subscription.remove();
   },
-  getInitialURL: async () => {
-    const url = await consumeInitialAppURL({
-      getInitialURL: () => Linking.getInitialURL(),
-      clearInitialURL: () => Linking.clearInitialURL(),
-      consumeNativeLaunchIntent: (url) =>
-        Platform.OS === "ios" ? consumeIosLaunchURL(url) : consumeAndroidLaunchIntent("url"),
-      isAndroid: Platform.OS === "android",
-    });
-    return url === null ? await launchWorkspaceURL() : appSchemeURL(url);
+  // Not async: React Navigation renders nothing until a promise resolves.
+  getInitialURL: () => {
+    const launch = knownLaunchURL();
+    // A link that came after the launch URL was read shows up in the second one.
+    return launch !== undefined &&
+      launch.url === Linking.getLinkingURL() &&
+      launchOpensHome(launch.url)
+      ? launch.url
+      : readInitialURL();
   },
   getActionFromState: (
     state: Parameters<typeof getActionFromState>[0],
@@ -229,7 +253,10 @@ function handleNavigationStateChange(state: NavigationState | undefined): void {
   resolvePendingThreadPromptLink(state);
   if (!state) return;
   // A launch that opens another route has no Home rows for the splash to wait for.
-  if (state.routes[state.index]?.name !== "Home") settleLaunchSplashHomeRows();
+  if (state.routes[state.index]?.name !== "Home") {
+    coverLaunchSplashHome();
+    openLaunchPaintGate();
+  }
   recordAppShortcutNavigationState(state);
   pruneNewTaskFlowStates(state);
   pruneNewTaskBranchCheckouts(state);
@@ -296,12 +323,19 @@ const appServiceDisposers = [
   startIncomingShareInbox(),
   installAppShortcuts(linkToAppPath),
   installPushTaps(linkToAppPath),
+  installActivitySends(),
   installAppUpdateChecks(),
   installStoreUpdateChecks(),
   installShowcaseCapture(rootPathnameFromState),
 ];
 disposeOnFoundationReplace(typeof module === "undefined" ? undefined : module.hot, () => {
   for (const dispose of appServiceDisposers) dispose();
+});
+
+// The Markdown parser behind thread links is the one slow module that only an open thread uses. Load
+// it once Home is at rest, or the first thread to open waits for it.
+void whenLaunchSettled().then(() => {
+  setTimeout(() => void require("@supaterm/shared/threadLinks"), 1_000);
 });
 
 // Cached shells are local reads that end in a fraction of this time; the limit keeps a failed
@@ -343,6 +377,7 @@ function SplashScreenCoordinator() {
     if (!noSavedEnvironments()) return;
     // Held from this commit: the splash would otherwise hide before navigation is ready.
     holdLaunchSplashForWelcome();
+    openLaunchPaintGate();
     // Welcome opens over the splash, so its first frame must already hold the decoded art.
     const preloaded = Promise.race([
       preloadWelcomeArt().catch(() => {}),
@@ -378,10 +413,23 @@ function SplashScreenCoordinator() {
     void SplashScreen.hide();
     markLaunchSplashHidden();
     // hide() lets Android draw. Give the first frame a chance to paint before other startup work.
-    requestAnimationFrame(() => requestAnimationFrame(markLaunchSettled));
+    requestAnimationFrame(() =>
+      requestAnimationFrame(() => {
+        markLaunchSettled();
+        enableIdleFrames();
+      }),
+    );
   }, [isReady, navigationReady, shellCachesRead, homeRowsPending, waitEnded, splashPhase]);
 
   return null;
+}
+
+/** For what draws nothing and follows every machine: it mounts once they had time to connect. */
+function AfterLaunch(props: { readonly children: ReactNode }) {
+  const [ready, setReady] = useState(false);
+  // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- the launch ends outside React, with the native splash and a timer
+  useEffect(() => void whenLaunchQuiet().then(() => setReady(true)), []);
+  return ready ? props.children : null;
 }
 
 export default function App() {
@@ -423,10 +471,12 @@ function AppContent() {
   return (
     <>
       <SplashScreenCoordinator />
-      <PushCoordinator />
-      <SubscriptionUsageCoordinator />
-      <UsageSpendingCoordinator />
-      <AgentActivityCoordinator />
+      <AfterLaunch>
+        <PushCoordinator />
+        <SubscriptionUsageCoordinator />
+        <UsageSpendingCoordinator />
+        <AgentActivityCoordinator />
+      </AfterLaunch>
       <GestureHandlerRootView
         className="flex-1"
         onTouchStart={disarmInlineConfirmsOnTouch}

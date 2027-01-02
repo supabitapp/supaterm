@@ -40,30 +40,36 @@ export function createEnvironmentThreadStateAtoms<R, E>(
   runtime: Atom.AtomRuntime<EnvironmentThreads.EnvironmentThreads | R, E>,
   canLoadAtom?: (environmentId: EnvironmentIdType, threadId: ThreadIdType) => Atom.Atom<boolean>,
 ) {
-  const family = Atom.family((key: string) => {
-    const ref = parseThreadKey(key);
-    return runtime
-      .atom(
-        (get) =>
-          canLoadAtom !== undefined && !get(canLoadAtom(ref.environmentId, ref.threadId))
-            ? Stream.fromEffect(
-                Effect.flatMap(EnvironmentThreads.EnvironmentThreads, (threads) =>
-                  threads.forgetResume(ref),
-                ).pipe(Effect.as(EMPTY_ENVIRONMENT_THREAD_STATE)),
-              )
-            : Stream.unwrap(
-                Effect.map(EnvironmentThreads.EnvironmentThreads, (threads) =>
-                  threads.changes(ref),
+  const makeFamily = (label: string, options?: { readonly background: boolean }) =>
+    Atom.family((key: string) => {
+      const ref = parseThreadKey(key);
+      return runtime
+        .atom(
+          (get) =>
+            canLoadAtom !== undefined && !get(canLoadAtom(ref.environmentId, ref.threadId))
+              ? Stream.fromEffect(
+                  Effect.flatMap(EnvironmentThreads.EnvironmentThreads, (threads) =>
+                    threads.forgetResume(ref),
+                  ).pipe(Effect.as(EMPTY_ENVIRONMENT_THREAD_STATE)),
+                )
+              : Stream.unwrap(
+                  Effect.map(EnvironmentThreads.EnvironmentThreads, (threads) =>
+                    threads.changes(ref, options),
+                  ),
                 ),
-              ),
-        { initialValue: EMPTY_ENVIRONMENT_THREAD_STATE },
-      )
-      .pipe(Atom.setIdleTTL(0), Atom.withLabel(`environment-thread-state:${key}`));
-  });
+          { initialValue: EMPTY_ENVIRONMENT_THREAD_STATE },
+        )
+        .pipe(Atom.setIdleTTL(0), Atom.withLabel(`${label}:${key}`));
+    });
+  const family = makeFamily("environment-thread-state");
+  const backgroundFamily = makeFamily("environment-thread-background-state", { background: true });
 
   return {
     stateAtom: (environmentId: EnvironmentIdType, threadId: ThreadIdType) =>
       family(threadKey({ environmentId, threadId })),
+    /** The same state for a reader that shows it to nobody, such as a keep-alive. */
+    backgroundStateAtom: (environmentId: EnvironmentIdType, threadId: ThreadIdType) =>
+      backgroundFamily(threadKey({ environmentId, threadId })),
   };
 }
 
@@ -85,6 +91,7 @@ export * from "./threadFeedback.ts";
 export * from "./threadDetail.ts";
 export * from "./threadKeepAlive.ts";
 export * from "./threadFamilies.ts";
+export * from "./captainDeletion.ts";
 export * from "./olderDoneThreads.ts";
 export * from "./threadShell.ts";
 export * from "./threadState.ts";

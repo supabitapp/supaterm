@@ -1,4 +1,5 @@
 import { useAtomValue } from "@effect/atom-react";
+import { citationFromViewedThread } from "@supaterm/client-runtime/citation-source";
 import { scopeThreadRef } from "@supaterm/client-runtime/environment";
 import { parseThreadKey, threadKey } from "@supaterm/client-runtime/state/entities";
 import * as Function from "effect/Function";
@@ -31,6 +32,7 @@ import {
   revealThreadPopout,
   showThreadPopoutCitation,
 } from "../threadPopoutStore";
+import { readThreadShell, readThreadTurnItems } from "~/state/entities";
 import { environmentThreadShells } from "~/state/threads";
 import { randomUUID } from "./utils";
 
@@ -146,15 +148,22 @@ export function assistantCitationNavigation(
 
 export function openAssistantCitation(
   navigate: ReturnType<typeof useNavigate>,
-  citation: AssistantCitation,
-  parentThreadId: ThreadId | null,
+  quote: AssistantCitation,
+  viewedThreadRef: ScopedThreadRef | null,
 ) {
+  const citation = citationFromViewedThread(
+    quote,
+    viewedThreadRef,
+    viewedThreadRef ? readThreadTurnItems(viewedThreadRef) : [],
+  );
   const threadRef = scopeThreadRef(citation.environmentId, citation.threadId);
   if (revealThreadPopout(threadRef)) {
     showThreadPopoutCitation(threadRef, { citation, activation: randomUUID() });
     return;
   }
-  void navigate(assistantCitationNavigation(citation, parentThreadId));
+  void navigate(
+    assistantCitationNavigation(citation, sideChatParentId(readThreadShell(threadRef))),
+  );
 }
 
 /**

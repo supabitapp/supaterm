@@ -1,4 +1,8 @@
-import { scopedThreadKey, scopeThreadRef } from "@supaterm/client-runtime/environment";
+import {
+  scopedThreadKey,
+  scopeProjectRef,
+  scopeThreadRef,
+} from "@supaterm/client-runtime/environment";
 import {
   EnvironmentId,
   ProjectId,
@@ -12,8 +16,9 @@ import { useLayoutEffect } from "react";
 import { describe, expect, it, vi } from "vite-plus/test";
 
 import { act, render } from "../../../test/render";
-import { composerTargetKey } from "../../composerDraftStore";
+import { composerTargetKey, useComposerDraftStore } from "../../composerDraftStore";
 import { DraftId } from "../../draftId";
+import { trackPendingWorkspaceDefault } from "../../lib/newDraftWorkspace";
 import { setWorktreeBaseBranch } from "../../worktreeRepositoryChoiceStore";
 import type { ChatComposerHandle } from "./ChatComposer";
 import { disarmFreshSession, readFreshSessionArm } from "./freshSessionArms";
@@ -155,6 +160,7 @@ function sendInput(
     panelAnimationsActive: false,
     panelAnimationDurationMs: 0,
     freshSessionAvailable: false,
+    onBecomeCaptain: undefined,
     onForkLatest: undefined,
     usageLimitsKey: null,
     usageLimitsOffered: false,
@@ -463,6 +469,60 @@ describe("useComposerSend in a plain folder that tracks repositories", () => {
         },
       ]);
       expect(send.enqueued[0]).not.toHaveProperty("pendingWorktree");
+    },
+  );
+});
+
+describe("useComposerSend before the machine connects", () => {
+  it.each([false, true])(
+    "marks the workspace as provisional unless the user picked it: picked=%s",
+    async (picked) => {
+      send.enqueued = [];
+      const draftId = DraftId.make(`provisional-draft-${picked}`);
+      const project = {
+        id: ProjectId.make("starting-project"),
+        environmentId,
+        workspaceRoot: "/repo",
+      };
+      const projectRef = scopeProjectRef(environmentId, project.id);
+      const workspace = { envMode: "local" as const, startFromOrigin: false };
+      const store = useComposerDraftStore.getState();
+      store.setProjectDraftThreadId(projectRef, draftId, { threadId, ...workspace });
+      trackPendingWorkspaceDefault(
+        draftId,
+        projectRef,
+        workspace,
+        new Promise(() => {}),
+        () => true,
+      );
+      if (picked)
+        store.setDraftThreadContext(draftId, { envMode: "local", workspaceExplicit: true });
+      let onSend: ReturnType<typeof useComposerSend>["onSend"] | undefined;
+      function Probe() {
+        const current = useComposerSend({
+          ...sendInput(async () => AsyncResult.success({ sequence: 1 })),
+          draftId,
+          activeProject: project as never,
+          isServerThread: false,
+          isLocalDraftThread: true,
+          activeEnvironmentUnavailable: true,
+          phase: "ready",
+          pendingApprovals: [],
+          promptRef: { current: prompt },
+        });
+        useLayoutEffect(() => {
+          onSend = current.onSend;
+        });
+        return null;
+      }
+      await using _screen = await render(<Probe />);
+      await act(async () => {
+        await onSend?.();
+      });
+
+      expect(send.enqueued).toMatchObject([{ input: { message: { text: prompt } } }]);
+      const turn = send.enqueued[0] as { provisionalWorkspace?: unknown };
+      expect(turn.provisionalWorkspace).toEqual(picked ? undefined : { projectCwd: "/repo" });
     },
   );
 });

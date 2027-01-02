@@ -1,5 +1,9 @@
 import { useAtomCommand } from "../../state/use-atom-command";
-import { saveMobilePreferences, usageLimitsShowUsedAtom } from "../../state/preferences";
+import {
+  saveMobilePreferences,
+  usageLimitsShowOtherModelsAtom,
+  usageLimitsShowUsedAtom,
+} from "../../state/preferences";
 import { useAtomValue } from "@effect/atom-react";
 import type { StaticScreenProps } from "@react-navigation/native";
 import { EnvironmentId } from "@supaterm/contracts/baseSchemas";
@@ -10,6 +14,7 @@ import {
   collectLimitAccounts,
   collectLimitPools,
   hasLimitBalances,
+  limitPageWindows,
   remainingPercent,
   usageLimitDisplayPercent,
   type LimitPool,
@@ -136,18 +141,26 @@ function PoolSummary({
   now,
   used,
   reveal,
+  showOtherModels,
 }: {
   readonly pool: LimitPool;
   readonly now: number;
   readonly used: boolean;
   readonly reveal: boolean;
+  readonly showOtherModels: boolean;
 }) {
   const gt = useGT();
   const m = useMessages();
   const [schedule, setSchedule] = useState(false);
   const [windowId, setWindowId] = useState<string | null>(null);
   const [expanded, setExpanded] = useState(false);
-  const { rows, fields, scheduled, names, next, summary } = ledgerDisplay(pool, now, reveal, m);
+  const { rows, fields, scheduled, names, next, summary } = ledgerDisplay(
+    pool,
+    now,
+    reveal,
+    m,
+    showOtherModels,
+  );
   const selected = scheduled.find((s) => s.window.id === windowId) ?? next;
   const provider = limitProviderLabel(pool.driver);
   const count = rows.length;
@@ -276,6 +289,7 @@ export function UsageLimitsSection({
 }) {
   const usagePreference = useAtomValue(usageLimitsShowUsedAtom);
   const showUsed = usagePreference === true;
+  const showOtherModels = useAtomValue(usageLimitsShowOtherModelsAtom);
   const savePreferences = useAtomCommand(saveMobilePreferences);
   const [reveal, setReveal] = useState(false);
   const [clock, setClock] = useState(true);
@@ -314,6 +328,7 @@ export function UsageLimitsSection({
           used={showUsed}
           clock={clock}
           reveal={reveal}
+          showOtherModels={showOtherModels}
           wide={wide}
           environmentIds={selectedEnvironmentIds === null ? null : [...selectedEnvironmentIds]}
         />
@@ -374,12 +389,36 @@ export function UsageLimitsSection({
               </Text>
             </Pressable>
           )}
+          {pools.some((pool) => limitPageWindows(pool, showOtherModels).hasOtherModels) && (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={gt`Other models`}
+              accessibilityState={{ selected: showOtherModels }}
+              onPress={() => void savePreferences({ usageLimitsShowOtherModels: !showOtherModels })}
+              className="min-h-[46px] flex-row items-center gap-1 active:opacity-60"
+            >
+              <SymbolView
+                accessibilityLabel=""
+                name={showOtherModels ? "checkmark.circle.fill" : "circle"}
+                size={13}
+                tintColorClassName="accent-foreground-muted"
+              />
+              <Text className="text-xs text-foreground-muted">{gt`Other models`}</Text>
+            </Pressable>
+          )}
         </View>
       )}
       {pools
         .filter((pool) => pool.accounts.length > 1)
         .map((pool) => (
-          <PoolSummary key={pool.driver} pool={pool} now={now} used={showUsed} reveal={reveal} />
+          <PoolSummary
+            key={pool.driver}
+            pool={pool}
+            now={now}
+            used={showUsed}
+            reveal={reveal}
+            showOtherModels={showOtherModels}
+          />
         ))}
       {quotaSources.map((source) => (
         <View key={source.key} className="gap-3 rounded-2xl bg-grouped-card p-4">

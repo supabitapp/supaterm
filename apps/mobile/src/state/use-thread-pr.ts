@@ -12,6 +12,7 @@ import { use, useMemo } from "react";
 
 import { connectionAtomRuntime } from "../connection/runtime";
 import { appAtomRegistry } from "./atom-registry";
+import { useLaunchFresh } from "./launch-fresh";
 import {
   observePullRequestSummaries,
   useReconciledThreadPullRequests,
@@ -103,8 +104,9 @@ export function useThreadPr(thread: EnvironmentThreadShell): ThreadPrPresentatio
   const snapshot = useAtomValue(pullRequestSnapshotsAtom, (current) =>
     key === null ? undefined : current.get(key),
   );
+  const fresh = useLaunchFresh(pullRequestRef !== null);
   const pullRequestSummary = useEnvironmentQuery(
-    pullRequestRef === null || !demand
+    pullRequestRef === null || !demand || !fresh
       ? null
       : pullRequestSummaryAtom({
           environmentId: thread.environmentId,

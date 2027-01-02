@@ -303,7 +303,6 @@ export function createBrowserPcmCapture(
         let destination: PreparedBrowserTranscription | undefined;
         const pending = prepare(options, canStream, recording.promise)
           .then((prepared) => {
-            options.signal.throwIfAborted();
             destination = prepared;
             if (canStream() && prepared.streaming) {
               streaming = prepared.streaming;

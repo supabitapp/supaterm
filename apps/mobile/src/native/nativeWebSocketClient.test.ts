@@ -1,15 +1,10 @@
 import { describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as Socket from "effect/socket/Socket";
-import { createLogger } from "react-native-nitro-loggerkit";
-import { createMemoryTransport } from "react-native-nitro-loggerkit/memory";
-import { observeSocket } from "../connection/diagnostics";
-import { configureDiagnosticLog } from "../lib/diagnosticLog";
 import { vi } from "vite-plus/test";
 
-vi.mock("expo", () => ({ requireOptionalNativeModule: () => null }));
-
-import * as NativeWebSocket from "./nativeWebSocket.ios";
+import { openLaunchPaintGate, shutLaunchPaintGate } from "../lib/launchPaintGate";
+import * as NativeWebSocket from "./nativeWebSocketClient";
 
 function setup() {
   const listeners = new Map<string, (event: never) => void>();
@@ -36,61 +31,6 @@ function setup() {
 }
 
 describe("NativeWebSocket", () => {
-  it("exports one bounded probe summary without frame, host or close text", async () => {
-    const transport = createMemoryTransport();
-    const logger = createLogger({ level: "trace", transports: [{ transport }] });
-    const { socket, emit, id } = setup();
-    const observe = observeSocket("private environment", socket);
-    const clock = vi.spyOn(Date, "now").mockReturnValue(1000);
-    try {
-      configureDiagnosticLog(logger, "info");
-      emit("open", { id });
-      observe({
-        type: "probe",
-        generation: 4,
-        routeKind: "relay",
-        route: "direct",
-        trigger: "short-resume",
-        budgetMs: 15000,
-        checksHost: false,
-      });
-      observe({ type: "probe-sent" });
-      emit("message", { id, text: "private message", receivedAtMs: 500 });
-      emit("message", { id, data: new Uint8Array([42]), receivedAtMs: 1000 });
-      observe({ type: "finished", outcome: "answered" });
-      emit("close", { id, code: 1000, reason: "private reason", wasClean: true });
-      await logger.flush();
-      const records = transport
-        .getRecords()
-        .map(({ message, attributes }) => [message, attributes]);
-      expect(records).toEqual([
-        [
-          "probe.finished",
-          {
-            environment: 1,
-            socket: expect.any(Number),
-            generation: 4,
-            routeKind: "relay",
-            route: "direct",
-            trigger: "short-resume",
-            outcome: "answered",
-            hostCheck: "skipped",
-            budgetMs: 15000,
-            sentMs: expect.any(Number),
-            durationMs: expect.any(Number),
-            frames: 2,
-            maxDispatchMs: 500,
-          },
-        ],
-        ["socket.close", { environment: 1, socket: expect.any(Number), code: 1000 }],
-      ]);
-    } finally {
-      clock.mockRestore();
-      configureDiagnosticLog(undefined, "info");
-      await logger.close();
-    }
-  });
-
   it("opens, then delivers text and binary frames as string and ArrayBuffer", () => {
     const { native, emit, socket, events, id } = setup();
     expect(native.connect).toHaveBeenCalledWith("ws://host/ws", ["supaterm"]);
@@ -126,6 +66,72 @@ describe("NativeWebSocket", () => {
     expect(events.slice(1)).toEqual([
       { type: "close", code: 1001, reason: "going away", wasClean: true },
     ]);
+  });
+
+  it("holds messages for a launch, but not the open, sends or close", () => {
+    const { native, emit, socket, events, id } = setup();
+    shutLaunchPaintGate();
+    try {
+      emit("open", { id });
+      socket.send("request");
+      emit("message", { id, text: "first" });
+      emit("message", { id, text: "second" });
+      expect(native.sendText).toHaveBeenCalledWith(id, "request");
+      expect(events).toEqual([{ type: "open" }]);
+      emit("close", { id, code: 1000, reason: "", wasClean: true });
+      expect(events.slice(1)).toEqual([
+        { type: "message", data: "first" },
+        { type: "message", data: "second" },
+        { type: "close", code: 1000, reason: "", wasClean: true },
+      ]);
+    } finally {
+      openLaunchPaintGate();
+    }
+  });
+
+  it("gives up held messages before the client closes the socket", () => {
+    const { native, emit, socket, events, id } = setup();
+    shutLaunchPaintGate();
+    try {
+      emit("open", { id });
+      emit("message", { id, text: "last" });
+      socket.close();
+      expect(events).toEqual([{ type: "open" }, { type: "message", data: "last" }]);
+      expect(native.close).toHaveBeenCalledOnce();
+      emit("message", { id, text: "late" });
+      openLaunchPaintGate();
+      expect(events).toHaveLength(2);
+    } finally {
+      openLaunchPaintGate();
+    }
+  });
+
+  it("delivers every held message when a listener throws or closes the socket", () => {
+    const { emit, socket, events, id } = setup();
+    const seen: Array<unknown> = [];
+    vi.useFakeTimers();
+    shutLaunchPaintGate();
+    try {
+      // Ahead of the listener that sees what is left.
+      for (const type of ["first", "second"]) {
+        socket.addEventListener("message", (event) => {
+          if (event.data !== type) return;
+          if (type === "second") throw new Error("unreadable");
+          socket.close();
+        });
+      }
+      socket.addEventListener("message", (event) => seen.push(event.data));
+      emit("open", { id });
+      for (const text of ["first", "second", "third"]) emit("message", { id, text });
+      openLaunchPaintGate();
+      emit("message", { id, text: "late" });
+      expect(seen).toEqual(["first", "second", "third"]);
+      expect(events.slice(1).map(({ data }) => data)).toEqual(seen);
+      expect(() => vi.runAllTimers()).toThrow("unreadable");
+    } finally {
+      openLaunchPaintGate();
+      vi.useRealTimers();
+    }
   });
 
   it("closes open sockets and stops listening when disposed", () => {

@@ -5,6 +5,7 @@ import { shellSnapshotSequence } from "@supaterm/client-runtime/state/shell";
 import { useGT, useMessages } from "gt-react";
 
 import { useComposerDraftStore } from "../composerDraftStore";
+import { captainDeletionNote } from "../lib/threadDeleteConfirmation";
 import { releaseProjectDraftUploads } from "../lib/composerDraftUploads";
 import { readLocalApi } from "../localApi";
 import { appAtomRegistry } from "../rpc/atomRegistry";
@@ -59,9 +60,20 @@ export function useRemoveProjectMembers() {
         },
         resolveMessage,
       );
-    const confirmed = await settlePromise(() =>
-      api.dialogs.confirm(confirmationMessage, { variant: "destructive" }),
-    );
+    const confirmed = await settlePromise(async () => {
+      // The question counts listed threads, and a captain's threads are not in the list.
+      const captainNote = await captainDeletionNote(
+        {
+          projects: members.map((member) => scopeProjectRef(member.environmentId, member.id)),
+          captains: projectThreads.filter((thread) => thread.captain != null).length,
+        },
+        resolveMessage,
+      );
+      return api.dialogs.confirm(
+        [confirmationMessage, ...(captainNote === null ? [] : [captainNote])].join("\n"),
+        { variant: "destructive" },
+      );
+    });
     if (confirmed._tag === "Failure" || !confirmed.value) return false;
     if (checkProjectAccess(members, gt`Failed to remove project`, resolveMessage)) return false;
     if (checkProjectConnection(members, gt`Failed to remove project`, resolveMessage)) return false;

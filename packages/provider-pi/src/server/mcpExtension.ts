@@ -686,7 +686,9 @@ export default async function supatermMcpExtension(pi: ExtensionAPI) {
   // bridge as the credential owner: mcp.json overrides native registrations.
   const supportsExposure = "registerMcpServer" in pi && typeof pi.registerMcpServer === "function";
   const directTools = new Set(["orchestrator_capabilities", "delegate_task", "task_status"]);
-  let deferOptionalTools = supportsExposure;
+  // A captain has few tools and must speak through one of them, so all of them load up front.
+  const canDefer = env(piMcpConfig.CAPTAIN_ENV) !== "1";
+  let deferOptionalTools = supportsExposure && canDefer;
   let catalog: ReadonlyArray<McpTool> = [];
 
   const client = createMcpClient(endpoint, token);
@@ -757,7 +759,7 @@ export default async function supatermMcpExtension(pi: ExtensionAPI) {
   const reconcileDiscovery = (ctx?: Pick<ExtensionContext, "model">) => {
     if (!supportsExposure) return;
     // A disabled or replaced search builtin cannot discover deferred tools.
-    const hasToolSearch = hasBuiltinToolSearch();
+    const hasToolSearch = canDefer && hasBuiltinToolSearch();
     const exposureChanged = deferOptionalTools !== hasToolSearch;
     deferOptionalTools = hasToolSearch;
     if (exposureChanged) registerTools();
@@ -794,6 +796,7 @@ export default async function supatermMcpExtension(pi: ExtensionAPI) {
   // Keep guidance in the system prompt so leading slash commands still expand.
   pi.on("before_agent_start", (event, ctx) => {
     reconcileDiscovery(ctx);
+    if (env(piMcpConfig.CAPTAIN_ENV) === "1") return undefined;
     const orchestration = pi.getActiveTools().includes("subagent")
       ? piMcpConfig.ORCHESTRATION_INSTRUCTIONS
       : piMcpConfig.DELEGATE_ONLY_INSTRUCTIONS;

@@ -55,11 +55,9 @@ export function SettingsModelPickerRouteScreen({
   const selection = picked?.selection ?? saved;
 
   const offersProvider = (provider: ServerProvider) => providerFitsModelSetting(setting, provider);
+  const textConfig = config && textGenerationConfig(config);
   const models = buildModelOptions(
-    config && {
-      ...config,
-      providers: textGenerationConfig(config).providers.filter(offersProvider),
-    },
+    textConfig && { ...textConfig, providers: textConfig.providers.filter(offersProvider) },
     selection,
     undefined,
     target.projectId,
@@ -87,6 +85,7 @@ export function SettingsModelPickerRouteScreen({
       cwd={null}
       providerGroups={groupByProvider(models)}
       offersProvider={offersProvider}
+      textGeneration
       selectedModel={selection}
       prompt=""
       onPromptChange={() => {}}

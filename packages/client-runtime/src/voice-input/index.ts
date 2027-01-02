@@ -4,6 +4,7 @@ export {
   insertQueuedTranscript,
   missesTranscript,
   resolveVoiceInputState,
+  retriesKeptDictation,
   MICROPHONE_PERMISSION_ERROR,
   voiceInputBlocksSubmission,
   voiceLevelDisplay,
@@ -58,6 +59,8 @@ export { openSpeechStream } from "./stream.ts";
 export { whileConnected } from "./whileConnected.ts";
 export {
   VoiceTranscriptionError,
+  keepUnlessRefused,
+  voiceConnectionLost,
   throwIfVoiceTranscriptionAborted,
   type PreparedVoiceTranscription,
   type VoiceStreamingSession,

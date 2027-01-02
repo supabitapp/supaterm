@@ -210,6 +210,7 @@ const AssetClaimsSchema = Schema.Union([
     url: Schema.String,
     cwd: Schema.String,
     repository: Schema.optionalKey(Schema.String),
+    host: Schema.optionalKey(Schema.String),
     expiresAt: Schema.Number,
   }),
 ]);
@@ -240,6 +241,7 @@ export type ResolvedAsset =
       readonly url: string;
       readonly cwd: string;
       readonly repository?: string;
+      readonly host?: string;
       readonly expiresAt: number;
     };
 
@@ -884,15 +886,37 @@ export const issueAssetUrl = Effect.fn("AssetAccess.issueAssetUrl")(function* (i
     }
     case "project-favicon": {
       const { resource } = input;
-      const workspaceRoot = yield* workspacePaths.normalizeWorkspaceRoot(resource.cwd).pipe(
-        Effect.mapError(
-          (cause) =>
-            new AssetWorkspaceRootNormalizationError({
+      const absoluteOverride =
+        input.projectCheckout !== "pending" &&
+        input.projectFaviconPath !== undefined &&
+        path.isAbsolute(input.projectFaviconPath)
+          ? input.projectFaviconPath
+          : null;
+      const existingRoot = yield* workspacePaths.normalizeWorkspaceRoot(resource.cwd).pipe(
+        Effect.catch((cause) =>
+          Effect.gen(function* () {
+            // An icon outside the project stays valid after the project folder moves.
+            const overrideFile =
+              absoluteOverride === null
+                ? null
+                : yield* resolveCanonicalFile(absoluteOverride).pipe(
+                    Effect.mapError(
+                      (inspectionCause) =>
+                        new AssetProjectFaviconInspectionError({
+                          resource,
+                          cause: inspectionCause,
+                        }),
+                    ),
+                  );
+            if (overrideFile !== null) return null;
+            return yield* new AssetWorkspaceRootNormalizationError({
               resource,
               cause,
-            }),
+            });
+          }),
         ),
       );
+      const workspaceRoot = existingRoot ?? resource.cwd;
       const faviconResolver = yield* ProjectFaviconResolver.ProjectFaviconResolver;
       // A lookup in a half-cloned checkout would cache a miss that outlives the clone.
       // Once it lands, a miss cached before (by enrichment) is stale too.
@@ -900,17 +924,21 @@ export const issueAssetUrl = Effect.fn("AssetAccess.issueAssetUrl")(function* (i
       const icon =
         input.projectCheckout === "pending"
           ? null
-          : yield* faviconResolver
-              .resolveIcon(workspaceRoot, input.projectFaviconPath ?? undefined)
-              .pipe(
-                Effect.mapError(
-                  (cause) =>
-                    new AssetProjectFaviconResolutionError({
-                      resource,
-                      cause,
-                    }),
-                ),
-              );
+          : existingRoot === null
+            ? absoluteOverride === null
+              ? null
+              : { path: absoluteOverride }
+            : yield* faviconResolver
+                .resolveIcon(workspaceRoot, input.projectFaviconPath ?? undefined)
+                .pipe(
+                  Effect.mapError(
+                    (cause) =>
+                      new AssetProjectFaviconResolutionError({
+                        resource,
+                        cause,
+                      }),
+                  ),
+                );
       const faviconPath = icon?.path ?? null;
       const isExternalOverride =
         faviconPath !== null &&
@@ -1030,7 +1058,7 @@ export const issueAssetUrl = Effect.fn("AssetAccess.issueAssetUrl")(function* (i
       break;
     }
     case SOURCE_CONTROL_MEDIA_ASSET: {
-      const media = sourceControlDefinitions.mediaUrl(input.resource.url);
+      const media = sourceControlDefinitions.mediaUrl(input.resource.url, input.resource.host);
       const drivers = yield* BuiltInDrivers.SourceControlDrivers;
       // A host whose driver is off cannot serve the signed URL; failing here lets clients load
       // the original URL directly.

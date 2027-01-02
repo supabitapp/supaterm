@@ -2,6 +2,7 @@ import { useState } from "react";
 import * as Option from "effect/Option";
 import type { SshDeviceHostConfig } from "@supaterm/contracts/device";
 import { CheckIcon, ChevronDownIcon, MonitorIcon, XIcon } from "@supaterm/icons";
+import { insertLocalizedDigits } from "~/lib/localizedDigits";
 import { Button, InlineButton } from "../ui/button";
 import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "../ui/collapsible";
 import { DisclosureChevron } from "../ui/disclosure-chevron";
@@ -208,6 +209,7 @@ function DeviceHostEditorForm({
                   max={65535}
                   value={draft.port ?? ""}
                   disabled={busy}
+                  onBeforeInput={insertLocalizedDigits}
                   onChange={(event) => {
                     const port = event.target.value;
                     setDraft((current) => {

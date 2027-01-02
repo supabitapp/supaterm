@@ -3,6 +3,8 @@ import { sha256 } from "@noble/hashes/sha2.js";
 import { bytesToHex, hexToBytes } from "@noble/hashes/utils.js";
 import * as Schema from "effect/Schema";
 
+import { readPlainHttpUrl } from "../url.ts";
+
 export const RELAY_COMPANION_META_NAME = "supaterm-relay-companion";
 export const RELAY_COMPANION_REQUEST_LIMIT = 64;
 export const RELAY_ERROR_HEADER = "x-supaterm-relay-error";
@@ -29,6 +31,7 @@ export const relayHttpBaseUrl = (publicKey: Uint8Array) => {
   return `https://${hex.slice(0, 32)}.${hex.slice(32)}${suffix}/`;
 };
 export const parseRelayAddress = (input: string): Uint8Array | null => {
+  if (readPlainHttpUrl(input)?.hostname.endsWith(suffix) === false) return null;
   let url: URL;
   try {
     url = new URL(input);

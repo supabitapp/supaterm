@@ -281,6 +281,8 @@ export function resolveSidebarThreadStatus(
 export function ThreadTopStatusLabel(props: {
   topStatus: ShownThreadStatus;
   thread: SidebarThreadSummary;
+  /** Set for a captain, whose threads can have started before its own turn. */
+  workingSince?: string | null;
 }) {
   const { topStatus, thread } = props;
   return (
@@ -291,7 +293,7 @@ export function ThreadTopStatusLabel(props: {
         <span aria-hidden>
           <WorkingDuration
             environmentId={thread.environmentId}
-            startedAt={resolveSidebarV2DurationStartedAt(thread)}
+            startedAt={props.workingSince ?? resolveSidebarV2DurationStartedAt(thread)}
           />
         </span>
       ) : null}

@@ -13,6 +13,7 @@ Shared vocabulary across Supaterm. Architecture and lifecycle constraints belong
 | Workspace root     | The project's base filesystem directory on the environment.                                                                   |
 | Worktree           | A separate Git checkout a thread can use instead of the project's main checkout.                                              |
 | Thread             | The durable conversation and work history for a project. Survives provider process exits.                                     |
+| Captain            | A thread that only coordinates. The threads it starts or takes over are its subagents. Its chat hides its own work.           |
 | Turn               | One user-to-agent cycle (a run). Provider work can end before checkpoint and diff work settles.                               |
 | Supaterm home      | The base data directory. Runtime state normally lives under its `userdata` directory.                                         |
 | Linked environment | Another environment this one signed in to as an outside agent, so its agents can work there. Code calls the link a peer link. |

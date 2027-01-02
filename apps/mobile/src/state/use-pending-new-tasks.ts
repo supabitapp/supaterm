@@ -21,6 +21,7 @@ import {
 import { pendingThreadCreationOutcomesAtom, withLaunchingThreads } from "./pending-thread-creation";
 import { visibleThreadRefs } from "@supaterm/client-runtime/state/threads";
 import { flattenQueuedThreadMessages } from "./thread-outbox-model";
+import { environmentsGranting } from "./launch-fresh";
 import { environmentThreadShells } from "./threads";
 import { newTaskComposerDraftsAtom } from "./use-composer-drafts";
 import {
@@ -29,7 +30,6 @@ import {
   threadOutboxShellStatusesAtom,
   useThreadOutboxMessages,
 } from "./use-thread-outbox";
-import { environmentSession, sessionHasScope } from "./session";
 import { workspaceConnections } from "./workspace";
 
 export type {
@@ -71,20 +71,19 @@ const pendingDraftTasksAtom = Atom.make((get) =>
 );
 
 const threadOutboxSendGateAtom = Atom.make((get): ThreadOutboxSendGate => {
+  const shellStatuses = get(threadOutboxShellStatusesAtom);
   const connected = get(workspaceConnections.environmentsAtom).flatMap((environment) =>
     environment.connectionState === "connected" ? [environment.environmentId] : [],
   );
   return {
     connectedEnvironmentIds: new Set(connected),
-    operableEnvironmentIds: new Set(
-      connected.filter((environmentId) =>
-        sessionHasScope(
-          get(environmentSession.sessionStateAtom(environmentId)),
-          AuthOrchestrationOperateScope,
-        ),
-      ),
+    operableEnvironmentIds: environmentsGranting(
+      get,
+      AuthOrchestrationOperateScope,
+      connected,
+      shellStatuses,
     ),
-    shellStatuses: get(threadOutboxShellStatusesAtom),
+    shellStatuses,
     retryingMessageIds: get(retryingQueuedMessageIdsAtom),
     heldMessageIds: get(editingQueuedMessageIdsAtom),
   };

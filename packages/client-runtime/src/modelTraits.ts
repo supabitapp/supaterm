@@ -5,6 +5,7 @@ import {
   getProviderOptionCurrentLabel,
   getProviderOptionCurrentValue,
   isClaudeUltrathinkPrompt,
+  settleProviderOptionConflicts,
 } from "@supaterm/shared/model";
 import type { SpeedToggle } from "./providerSpeedToggle.ts";
 import { REASONING_EFFORT_OPTION_IDS } from "./state/threadExecution.ts";
@@ -32,18 +33,21 @@ export function replaceDescriptorCurrentValue(
   descriptorId: string,
   currentValue: string | boolean | undefined,
 ): ReadonlyArray<ProviderOptionDescriptor> {
-  return descriptors.map((descriptor) =>
-    descriptor.id !== descriptorId
-      ? descriptor
-      : descriptor.type === "boolean"
-        ? {
-            ...descriptor,
-            ...(typeof currentValue === "boolean" ? { currentValue } : {}),
-          }
-        : {
-            ...descriptor,
-            ...(typeof currentValue === "string" ? { currentValue } : {}),
-          },
+  return settleProviderOptionConflicts(
+    descriptors.map((descriptor) =>
+      descriptor.id !== descriptorId
+        ? descriptor
+        : descriptor.type === "boolean"
+          ? {
+              ...descriptor,
+              ...(typeof currentValue === "boolean" ? { currentValue } : {}),
+            }
+          : {
+              ...descriptor,
+              ...(typeof currentValue === "string" ? { currentValue } : {}),
+            },
+    ),
+    [{ id: descriptorId }],
   );
 }
 

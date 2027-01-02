@@ -63,8 +63,10 @@ import * as CommandOutputHub from "../orchestration-v2/CommandOutputHub.ts";
 import { GuestDispatch } from "../orchestration-v2/GuestDispatch.ts";
 import { GUEST_FAILURE } from "../orchestration-v2/GuestShareDecider.ts";
 import * as Orchestrator from "../orchestration-v2/Orchestrator.ts";
+import * as ThreadViewers from "../orchestration-v2/ThreadViewers.ts";
 import {
   buildBoundedThreadProjection,
+  computeLatestLocalTurnOrdinal,
   THREAD_HISTORY_PAGE_POLICY,
   THREAD_HISTORY_SNAPSHOT_ROW_LIMIT,
 } from "../orchestration-v2/threadHistoryPaging.ts";
@@ -86,7 +88,14 @@ import * as DocumentText from "../provider/DocumentText.ts";
 import * as ProviderRegistry from "../provider/ProviderRegistry.ts";
 import { makeGuestActions } from "./guestActions.ts";
 import { GuestRelay, type GuestRelayReach } from "./GuestRelay.ts";
-import { guestEvent, guestHistoryPage, guestItem, guestProjection } from "./guestItems.ts";
+import { makeGuestCursors } from "./guestCursor.ts";
+import {
+  guestEvent,
+  guestHistoryPage,
+  guestItem,
+  guestProjection,
+  isShownToGuest,
+} from "./guestItems.ts";
 import * as ServerEnvironment from "../environment/ServerEnvironment.ts";
 import * as ProjectStore from "../orchestration-v2/ProjectStore.ts";
 import { guestShareView, guestThreadModel } from "./guestView.ts";
@@ -256,6 +265,7 @@ const HOST_ADDRESS = /\d+(?:[.-]\d+){3}|\S\.[a-z]{2,}/i;
 const make = Effect.gen(function* () {
   const observe = yield* HistoryReads.HistoryReads;
   const orchestrator = yield* Orchestrator.OrchestratorV2;
+  const viewers = yield* ThreadViewers.ThreadViewers;
   const commandOutputs = yield* CommandOutputHub.CommandOutputHub;
   const providerRegistry = yield* ProviderRegistry.ProviderRegistry;
   const projects = yield* ProjectStore.ProjectStoreV2;
@@ -266,6 +276,7 @@ const make = Effect.gen(function* () {
   const random = yield* SecureRandom.SecureRandom;
   const documents = yield* DocumentText.DocumentText;
   const signer = yield* PayloadSigner.make(SIGNING_SECRET_NAME);
+  const cursors = makeGuestCursors(signer);
   /** A truncated HMAC keeps links short. 128 bits is still far beyond guessing range. */
   const signature = (shareId: string) =>
     signer.sign(`guest-link:${shareId}`).pipe(
@@ -606,6 +617,7 @@ const make = Effect.gen(function* () {
 
     const ended: GuestStreamEvent = { type: "ended" };
     const endsShare = endsShareFor(share.id);
+    let current = snapshot.projection.thread;
     const liveThreadItems: Stream.Stream<OrchestrationV2ThreadStreamItem> = orchestrator
       .streamStoredEventsFrom({ threadId: thread.id, afterSequence: snapshot.snapshotSequence })
       .pipe(
@@ -617,10 +629,13 @@ const make = Effect.gen(function* () {
           (item): item is Extract<OrchestrationV2ThreadStreamItem, { readonly kind: "event" }> =>
             item.kind === "event",
         ),
-        Stream.map((item) => {
+        Stream.map((item): OrchestrationV2ThreadStreamItem | null => {
           if (endsShare(item.event)) return item;
-          return { ...item, event: guestEvent(item.event, access) };
+          current = threadOf(item.event) ?? current;
+          const event = guestEvent(item.event, access, current);
+          return event === null ? null : { ...item, event };
         }),
+        Stream.filter((item) => item !== null),
         // A failed read closes the response without `ended`: the browser reconnects, and
         // `authorize` decides whether the link still works.
         Stream.catchCause(() => Stream.empty),
@@ -628,11 +643,23 @@ const make = Effect.gen(function* () {
     const untilExpiry = Effect.sleep(
       Math.max(0, Date.parse(share.expiresAt) - DateTime.toEpochMillis(yield* DateTime.now)),
     );
-    const bounded = buildBoundedThreadProjection({
+    // Bounded before the guest's rows are picked, so the cursor stays where the window ends even
+    // when none of its rows are shown.
+    const window = buildBoundedThreadProjection({
       snapshotSequence: snapshot.snapshotSequence,
-      projection: projectThreadProjectionForWire(guestProjection(snapshot.projection, access)),
+      projection: projectThreadProjectionForWire(snapshot.projection),
       pruneOffWindowMessages: true,
     });
+    const projection = guestProjection(window.projection, access);
+    const bounded = {
+      projection,
+      historyCursor:
+        window.historyCursor === null
+          ? null
+          : yield* cursors.seal(share.id, window.historyCursor).pipe(Effect.orDie),
+      hasMoreHistory: window.hasMoreHistory,
+      latestLocalTurnOrdinal: computeLatestLocalTurnOrdinal(projection.turnItems),
+    };
     const openingSnapshot: OrchestrationV2ThreadStreamItem = {
       kind: "snapshot",
       snapshotSequence: snapshot.snapshotSequence,
@@ -676,7 +703,7 @@ const make = Effect.gen(function* () {
       { type: "view", view: initialView },
       { type: "thread", item: openingSnapshot },
     ];
-    return Stream.fromIterable(opening).pipe(
+    const events = Stream.fromIterable(opening).pipe(
       Stream.concat(
         Stream.merge(live, Stream.fromEffect(Effect.as(untilExpiry, ended)), {
           haltStrategy: "either",
@@ -694,6 +721,8 @@ const make = Effect.gen(function* () {
         ),
       ),
     );
+    // Counted when the stream runs, so a response whose body never runs (HEAD) is no viewer.
+    return Stream.unwrap(Effect.as(viewers.view(thread.id), events));
   });
 
   const unavailable = new GuestShareAccessError({ reason: "unavailable" });
@@ -708,7 +737,9 @@ const make = Effect.gen(function* () {
       .getTimelinePage(thread.id, { itemId: TurnItemId.make(itemId), limit: 1 })
       .pipe(Effect.mapError(() => unavailable));
     const item = page.items[0]?.item;
-    return item === undefined ? yield* unavailable : { thread, share, item };
+    return item === undefined || !isShownToGuest(item, guestShareAccess(share), thread)
+      ? yield* unavailable
+      : { thread, share, item };
   });
 
   const render = Effect.fn("GuestShareService.render")(function* (token: string, itemId: string) {
@@ -734,11 +765,20 @@ const make = Effect.gen(function* () {
 
   const history = Effect.fn("GuestShareService.history")(function* (token: string, cursor: string) {
     const { thread, share } = yield* authorize(token);
+    const position = yield* cursors.open(share.id, cursor).pipe(Effect.orDie);
+    if (Option.isNone(position)) return yield* unavailable;
     const page = yield* orchestrator
-      .getThreadHistoryPage(thread.id, cursor)
+      .getThreadHistoryPage(thread.id, position.value)
       .pipe(Effect.mapError(() => unavailable));
     observe?.("guestHistory", page.items);
-    return compactHistoryPageForWire(guestHistoryPage(page, guestShareAccess(share)));
+    const nextCursor =
+      page.nextCursor === null
+        ? null
+        : yield* cursors.seal(share.id, page.nextCursor).pipe(Effect.orDie);
+    return compactHistoryPageForWire({
+      ...guestHistoryPage(page, guestShareAccess(share), thread),
+      nextCursor,
+    });
   });
 
   const commandOutput = Effect.fn("GuestShareService.commandOutput")(function* (
@@ -778,14 +818,16 @@ const make = Effect.gen(function* () {
   ) {
     const { thread } = yield* authorize(token);
     const found =
-      (yield* orchestrator.getThreadRecords(thread.id, ["messages"]).pipe(
-        Effect.map(({ messages }) =>
-          messages
-            .flatMap((message) => message.attachments ?? [])
-            .find((candidate) => candidate.id === attachmentId),
-        ),
-        Effect.mapError(() => unavailable),
-      )) ??
+      (yield* orchestrator
+        .getThreadRecords(thread.id, ["messages"], { messageAttachmentId: attachmentId })
+        .pipe(
+          Effect.map(({ messages }) =>
+            messages
+              .flatMap((message) => message.attachments ?? [])
+              .find((candidate) => candidate.id === attachmentId),
+          ),
+          Effect.mapError(() => unavailable),
+        )) ??
       // A fork shows its source's earlier messages, which stay in the source thread.
       (thread.forkedFrom === null
         ? undefined
@@ -847,4 +889,4 @@ const make = Effect.gen(function* () {
   });
 });
 
-export const layer = Layer.effect(GuestShareService, make);
+export const layer = Layer.effect(GuestShareService, make).pipe(Layer.provide(ThreadViewers.layer));

@@ -71,7 +71,8 @@ import { fetchVcsRefs } from "./vcs";
 import { uploadComposerAttachmentShared } from "./composer-attachment-uploads";
 import { recordQueuedAttachmentUploads } from "./queued-attachment-uploads";
 import { gitEnvironment } from "./git";
-import { environmentSession, readEnvironmentScope, sessionHasScope } from "./session";
+import { environmentsGranting } from "./launch-fresh";
+import { readEnvironmentScope } from "./session";
 import {
   confirmThreadOutboxMessageQueued,
   threadOutboxManager,
@@ -590,6 +591,7 @@ export const restoreRejectedQueuedMessage = Effect.fn("ThreadOutbox.restoreRejec
           ...(queuedMessage.modelSelection ? { modelSelection: queuedMessage.modelSelection } : {}),
           ...(queuedMessage.runtimeMode ? { runtimeMode: queuedMessage.runtimeMode } : {}),
           ...(queuedMessage.freshContext ? { freshContext: true } : {}),
+          ...(queuedMessage.creation?.captain ? { captain: true } : {}),
           ...(queuedMessage.creation
             ? {
                 workspaceSelection: {
@@ -855,17 +857,6 @@ function waitsForUser(
 // here so a granted or revoked operate scope wakes delivery.
 const deliveryInputsAtom = Atom.make((get) => {
   const connectedEnvironments = get(workspaceConnections.environmentsAtom);
-  const operableEnvironments = new Set<EnvironmentId>();
-  for (const { environmentId } of connectedEnvironments) {
-    if (
-      sessionHasScope(
-        get(environmentSession.sessionStateAtom(environmentId)),
-        AuthOrchestrationOperateScope,
-      )
-    ) {
-      operableEnvironments.add(environmentId);
-    }
-  }
   const queuedMessagesByThreadKey = get(threadOutboxManager.queuedMessagesByThreadKeyAtom);
   const confirmed = new Set<MessageId>();
   for (const [head] of Object.values(queuedMessagesByThreadKey)) {
@@ -873,18 +864,24 @@ const deliveryInputsAtom = Atom.make((get) => {
     const messages = get(environmentThreadDetails.threadAtom(head))?.projection.messages;
     if (messages?.some((message) => message.id === head.messageId)) confirmed.add(head.messageId);
   }
+  const shellStatuses = get(threadOutboxShellStatusesAtom);
   return {
     confirmed,
     editingQueuedMessageIds: get(editingQueuedMessageIdsAtom),
     queuedMessagesByThreadKey,
     voiceTranscription: get(queuedVoiceTranscriptionInputsAtom),
-    shellStatuses: get(threadOutboxShellStatusesAtom),
+    shellStatuses,
     threads: get(environmentThreadShells.threadShellsAtom),
     projects: get(environmentProjects.projectsAtom),
     serverConfigs: get(environmentServerConfigsAtom),
     creationOutcomes: get(pendingThreadCreationOutcomesAtom),
     connectedEnvironments,
-    operableEnvironments,
+    operableEnvironments: environmentsGranting(
+      get,
+      AuthOrchestrationOperateScope,
+      connectedEnvironments.map(({ environmentId }) => environmentId),
+      shellStatuses,
+    ),
   };
 }).pipe(Atom.withLabel("mobile:thread-outbox:delivery-inputs"));
 
@@ -1449,6 +1446,7 @@ export function createThreadOutboxDelivery(): {
           ...(workspace.repositories === undefined
             ? {}
             : { worktreeRepositories: workspace.repositories }),
+          ...(creation.captain ? { captain: true } : {}),
           ...(creation.group &&
           appAtomRegistry.get(
             serverEnvironment.threadGroupsEnabledAtom(queuedMessage.environmentId),

@@ -2,8 +2,8 @@ import type { FilesystemEntryMetadata } from "@supaterm/contracts/filesystem";
 import { filePreviewDelimiter } from "@supaterm/shared/delimitedPreview";
 import {
   joinPath,
+  resolveLiteralFilePath,
   resolveMarkdownLinkPath,
-  resolvePathLinkTarget,
 } from "@supaterm/shared/fileLinks";
 import {
   isWorkspaceAudioPreviewPath,
@@ -66,7 +66,7 @@ export function resolveFileLinkPath(
 ): string | null {
   if (targetPath.startsWith("~/") || targetPath.startsWith("~\\")) {
     if (!workspaceRoot) return null;
-    const expanded = resolvePathLinkTarget(targetPath, workspaceRoot, homeDirectory);
+    const expanded = resolveLiteralFilePath(targetPath, workspaceRoot, homeDirectory);
     return isAbsolutePath(expanded) ? expanded : null;
   }
   if (isAbsolutePath(targetPath)) return targetPath;

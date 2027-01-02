@@ -19,6 +19,7 @@ import { useSideChat } from "./useSideChat";
 import type { ComposerTextPaste } from "../../native/SupatermComposerEditor.types";
 import { useAppearancePreferences } from "../settings/appearance/AppearancePreferencesProvider";
 import type { EnvironmentThreadShell } from "@supaterm/client-runtime/state/shell";
+import type { ThreadPendingApproval } from "@supaterm/client-runtime/state/thread-requests";
 import { skillReloadRefresh } from "@supaterm/client-runtime/providerSkills";
 import { serverEnvironment } from "../../state/server";
 import { useAtomCommand } from "../../state/use-atom-command";
@@ -40,7 +41,7 @@ import {
   hasProviderUsageLimits,
   isUsageLimitsCommand,
 } from "@supaterm/shared/usageLimits";
-import { isForkComposerCommand } from "@supaterm/shared/composerTrigger";
+import { isForkComposerCommand, parseCaptainCommand } from "@supaterm/shared/composerTrigger";
 import { StackActions, useFocusEffect, useNavigation } from "@react-navigation/native";
 import { useEffect, useEffectEvent, useRef, useState, type RefObject } from "react";
 import * as Haptics from "expo-haptics";
@@ -90,7 +91,7 @@ import { useProject, useProjects, useVisibleThreadShells } from "../../state/ent
 import { useMentionableEnvironments } from "../../state/environments";
 import { useLinkedEnvironments } from "../../state/peerLinks";
 import { useEnvironmentScopeDenied } from "../../state/session";
-import { scopeProjectRef } from "@supaterm/client-runtime/environment";
+import { scopeProjectRef, scopeThreadRef } from "@supaterm/client-runtime/environment";
 
 import { SymbolView } from "../../components/ui/AppSymbol";
 import { AppText as Text } from "../../components/ui/AppText";
@@ -209,9 +210,13 @@ export interface ThreadComposerProps {
   /** Forks the thread; absent where `/fork` is unavailable. */
   readonly onForkLatest?: ForkLatest;
   readonly handlesFork?: boolean;
+  /** Makes this thread or draft a captain; absent where `/captain` is unavailable. */
+  readonly onBecomeCaptain?: (() => void) | undefined;
   readonly serverConfig: SupatermServerConfig | null;
   readonly queueCount: number;
   readonly activeThreadBusy: boolean;
+  /** Sending declines these approvals and redirects the agent. */
+  readonly approvalsToDecline?: ReadonlyArray<Pick<ThreadPendingApproval, "requestId">> | undefined;
   readonly canStopThread: boolean;
   readonly environmentId: EnvironmentId;
   readonly projectCwd: string | null;
@@ -494,6 +499,9 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
       selectedProviderStatus.instanceId,
       currentModelSelection.model,
     );
+  // Saving a queued edit declines nothing.
+  const approvalsToDecline = (queuedEdit === null ? props.approvalsToDecline : undefined) ?? [];
+  const sendAfterDictation = useRef<(() => void) | null>(null);
   const handlesFork = queuedEdit === null && props.handlesFork === true;
   const draftRunsLocally = composerRunsDraftLocally({
     text: draftMessage,
@@ -504,6 +512,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
     codexFeedback: selectedProviderStatus?.driver === "codex",
     freshSession: props.onFreshSession !== undefined && draftContext === undefined,
     fork: handlesFork && draftContext === undefined,
+    captain: props.onBecomeCaptain !== undefined && draftContext === undefined,
   });
   const sendPresentation = resolveComposerSendPresentation(
     {
@@ -597,6 +606,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
       usageLimitsOffered && draftAttachments.length === 0 ? openUsageLimits : undefined,
     onOpenModelPicker: settingsSheetPresentation.openModels,
     ...(props.onFreshSession === undefined ? {} : { onFreshSession: props.onFreshSession }),
+    onBecomeCaptain: props.onBecomeCaptain,
     onForkLatest:
       props.onForkLatest &&
       (async (consume) => props.onForkLatest?.(() => !nativePasteSubmit.isPending() && consume())),
@@ -625,9 +635,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
     hidden: props.hidden,
     onChangeDraftMessage: (text) => setComposerDraftText(composerDraftKey, text),
     onChangeSelection: composerMenu.onSelectionChange,
-    onSubmit: () => {
-      if (canSend) void handleSend();
-    },
+    onSubmit: () => sendAfterDictation.current?.(),
     onReviewTranscript: () => focusComposerEditor(inputRef),
     ...(onSendVoiceMessage && queuedEdit === null
       ? {
@@ -640,6 +648,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
                 props.interactionLocked !== true &&
                 pendingNativeImageCount === 0 &&
                 !hasComposerAttachmentImports(composerDraftKey) &&
+                (props.onBecomeCaptain === undefined || parseCaptainCommand(draft.text) === null) &&
                 canQueueVoiceMessage({
                   text: draft.text,
                   attachments: draft.attachments,
@@ -658,6 +667,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
     draftKey: composerDraftKey,
     readResetGeneration,
     blocked: isSubmissionLocked,
+    approvals: approvalsToDecline,
     onPasteImages: props.onNativePasteImages,
     onSubmit: (followUp) => {
       if (canSend) void handleSend(followUp);
@@ -768,6 +778,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
         floating={!isCommandMenuOpen}
         error={voiceInput.state.error}
         code={voiceInput.state.errorCode}
+        onRetry={voiceInput.retry}
         onDismiss={voiceInput.cancel}
       />
     ) : null;
@@ -831,7 +842,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
     const message = suggestion ?? draftMessage;
     if (isSubmissionLocked || sendBlockedReason !== null) return;
     // Sending now would leave a still-converting pasted image out of the turn, so wait for it.
-    if (nativePasteSubmit.deferSend(followUp)) return;
+    if (nativePasteSubmit.deferSend(followUp, approvalsToDecline)) return;
     if (usageLimitsOffered && isUsageLimitsCommand(message) && draftAttachments.length === 0) {
       if (openUsageLimits()) onChangeDraftMessage("");
       return;
@@ -1286,6 +1297,11 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
                 hidden={props.hidden}
                 draftKey={composerDraftKey}
                 environmentId={props.environmentId}
+                threadRef={
+                  props.isDraft
+                    ? null
+                    : scopeThreadRef(props.environmentId, props.selectedThread.id)
+                }
                 onOpenMention={(path, line) => {
                   Keyboard.dismiss();
                   const file = {
@@ -1530,7 +1546,13 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
                   voice={voiceInput}
                   sendsVoiceMessage={sendsVoiceMessage}
                   disabled={!canSubmitDraft && !sendsVoiceMessage}
-                  onSubmit={voiceInput.stopAndSubmit}
+                  onSubmit={() => {
+                    sendAfterDictation.current = nativePasteSubmit.afterDictation(
+                      undefined,
+                      approvalsToDecline,
+                    );
+                    voiceInput.stopAndSubmit();
+                  }}
                 />
               ) : (
                 <ComposerToolbarRow

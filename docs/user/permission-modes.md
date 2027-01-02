@@ -37,10 +37,10 @@ When an agent below **Full access** opens a PR using Supaterm's built-in pull re
 
 Providers enforce permissions differently, and some read-only actions proceed even in **Supervised**:
 
-- **Auto mode**: Supported by Codex, Claude, Grok Build, Antigravity, Muse Code, fx, and GitHub Copilot. Providers without an equivalent, including OpenCode, fall back to asking. On Antigravity and fx, actions their review does not approve come to you.
+- **Auto mode**: Supported by Codex, Claude, Grok Build, Antigravity, Muse Code, fx, and GitHub Copilot. Providers without an equivalent, including OpenCode, fall back to asking. On Antigravity, fx, and Grok Build, actions their review does not approve come to you.
 - **Claude**: In **Auto**, asks about actions its review leaves open; Auto shows as unavailable where Claude's settings or the model turn it off. Claude can block an action by rule or review, and the thread then shows why and stays in **Needs you** until you open it. A delegated thread reports the block to its parent. In **Full access**, Supaterm approves every permission request Claude forwards, including its own safety checks and ask rules. Typing a reply during an approval declines it with your feedback.
 - **Codex**: Offers only the modes your organization's sandbox requirements allow. If **Full access** becomes unavailable, a thread already set to it runs in **Supervised**. Managed network restrictions can still prompt in **Full access**.
-- **Grok Build**: Restricted modes enable the SDK sandbox where supported. See the [Windows permission limits](./providers-grok.md#capabilities-and-limits).
+- **Grok Build**: **Supervised** works like **Auto**: both use Auto-review and the SDK sandbox. Below **Full access**, workspace edits and sandboxed commands run without asking. Typing a reply during an approval declines it with your feedback. See [Grok Build permission modes](./providers-grok.md#permission-modes) for details and Windows limits.
 - **fx**: No **Auto-accept edits**; **Full access** requires fx 0.0.14+ (otherwise falls back to Supervised).
 - **Muse Code**: No **Auto-accept edits** (falls back to Supervised).
 - **Kiro**: Only **Supervised** and **Full access** (other modes fall back to Supervised). In Supervised, Kiro also asks you to review turn file changes; see [Kiro](./providers-kiro.md#permission-modes).

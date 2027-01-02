@@ -26,6 +26,17 @@ export function listenForSelection(send = (message) => window.parent.postMessage
   let settleTimer = 0;
   const post = (params) => send({ jsonrpc: "2.0", method: SELECTION_CHANGED_METHOD, params });
   let shown = false;
+  // Escape can come before the event that reports the selection it closed.
+  let dismissed = null;
+  const ends = () => {
+    const selection = getSelection();
+    return [
+      selection?.anchorNode,
+      selection?.anchorOffset,
+      selection?.focusNode,
+      selection?.focusOffset,
+    ];
+  };
   const clearReported = (scrolled = false) => {
     actionOffered = false;
     if (!reported && !(scrolled && shown)) return;
@@ -36,6 +47,9 @@ export function listenForSelection(send = (message) => window.parent.postMessage
   const report = () => {
     settleTimer = 0;
     if (dragging) return;
+    const current = ends();
+    if (dismissed?.every((end, index) => end === current[index])) return;
+    dismissed = null;
     const selection = getSelection();
     const focused = document.activeElement;
     const text = selection?.rangeCount ? selection.toString().trim() : "";
@@ -75,6 +89,7 @@ export function listenForSelection(send = (message) => window.parent.postMessage
   window.addEventListener(
     "pointerdown",
     (event) => {
+      dismissed = null;
       if (event.isPrimary && event.button === 0) dragging = true;
     },
     true,
@@ -110,7 +125,12 @@ export function listenForSelection(send = (message) => window.parent.postMessage
       actionOffered = reported && data.params?.offered === true;
   });
   window.addEventListener("keydown", (event) => {
+    // Firefox reports Select All again when everything is already selected. A non-Latin layout
+    // sends another letter with the same code.
+    const selectAll = event.key.toLowerCase() === "a" || event.code === "KeyA";
+    if ((event.ctrlKey || event.metaKey) && selectAll && !event.isComposing) dismissed = null;
     if (event.key === "Escape" && !event.isComposing) {
+      dismissed = ends();
       clearTimeout(settleTimer);
       clearReported();
       return;

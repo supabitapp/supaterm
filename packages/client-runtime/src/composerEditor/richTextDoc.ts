@@ -46,7 +46,7 @@ export function codeBlockSource(
   }
 
   if (!close && followed) close = `\n${fence}`;
-  return { open: `${fence}${language}${content ? "\n" : ""}`, content, close };
+  return { open: `${fence}${language}${content || attrs.hasBodyLine ? "\n" : ""}`, content, close };
 }
 
 function randomNodeKey(): string {
@@ -490,7 +490,7 @@ export function buildTiptapContent(
     entries.push({
       code: {
         type: "codeBlock",
-        attrs: { language, fence: opening.fence, close },
+        attrs: { language, fence: opening.fence, close, hasBodyLine: body.length > 0 },
         ...(content ? { content: [{ type: "text", text: content }] } : {}),
       },
     });

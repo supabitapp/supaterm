@@ -3,9 +3,11 @@ import { parseScopedProjectKey, scopedProjectKey } from "@supaterm/client-runtim
 import type { EnvironmentId, ProjectId } from "@supaterm/contracts/baseSchemas";
 import type { ScopedProjectRef } from "@supaterm/contracts/environment";
 import type { ProjectCloneSnapshot } from "@supaterm/contracts/projectClone";
+import * as Effect from "effect/Effect";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Atom from "effect/reactivity/Atom";
 
+import { whenLaunchQuietOnScreen } from "../lib/launchSettled";
 import { appAtomRegistry } from "./atom-registry";
 import { serverEnvironment } from "./server";
 import { sourceControlEnvironment } from "./sourceControl";
@@ -29,8 +31,12 @@ const environmentProjectClonesAtom = Atom.family((environmentId: EnvironmentId) 
   }).pipe(Atom.withLabel(`mobile-project-clones:${environmentId}`)),
 );
 
+const launchQuietAtom = Atom.make(Effect.promise(whenLaunchQuietOnScreen)).pipe(Atom.keepAlive);
+
+/** For project icons, which Home shows. A launch does not ask every machine for its clones first. */
 export const environmentProjectCloneListAtom = Atom.family((environmentId: EnvironmentId) =>
   Atom.make((get): ReadonlyArray<ProjectCloneSnapshot> => {
+    if (!AsyncResult.isSuccess(get(launchQuietAtom))) return EMPTY_CLONES;
     const clones = get(environmentProjectClonesAtom(environmentId));
     return clones === "pending" ? EMPTY_CLONES : clones;
   }).pipe(Atom.withLabel(`mobile-project-clone-list:${environmentId}`)),

@@ -61,6 +61,8 @@ export class BackgroundCompactions extends Context.Service<
     readonly ready: (providerThreadId: ProviderThreadId) => Effect.Effect<Copy | undefined>;
     readonly take: (compaction: PreparedBackgroundCompaction) => Effect.Effect<boolean>;
     readonly release: (compaction: PreparedBackgroundCompaction) => Effect.Effect<boolean>;
+    /** Puts a taken one back for a later turn; false when the watcher dropped it meanwhile. */
+    readonly restore: (compaction: PreparedBackgroundCompaction) => Effect.Effect<boolean>;
     readonly reserve: (start: BackgroundCompactionStart) => Effect.Effect<boolean>;
     readonly begin: (
       start: BackgroundCompactionStart,
@@ -120,6 +122,14 @@ export const layer = Layer.sync(BackgroundCompactions, () => {
           entry.prepared === copy.prepared &&
           entries.delete(copy.providerThreadId)
         );
+      }),
+    ),
+    restore: Effect.fn("BackgroundCompactions.restore")((copy) =>
+      Effect.sync(() => {
+        const entry = entries.get(copy.providerThreadId);
+        if (entry?.state !== "applying" || entry.prepared !== copy.prepared) return false;
+        entries.set(copy.providerThreadId, { ...entry, state: "ready" });
+        return true;
       }),
     ),
     reserve: Effect.fn("BackgroundCompactions.reserve")((source) =>

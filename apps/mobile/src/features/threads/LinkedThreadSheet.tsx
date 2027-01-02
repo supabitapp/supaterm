@@ -334,7 +334,7 @@ export function LinkedThreadView(props: {
   const showHistoryError =
     view !== null && view.thread.historyCursor !== null && view.history.failed;
   const lastLayoutHadHistoryError = useRef(false);
-  const working = projection !== null && isLinkedThreadWorking(projection);
+  const working = isLinkedThreadWorking(projection, failure);
   const connection = useConnectLinkedEnvironment(target);
   const connectState = connection.state;
   const openThread = useOpenLinkedThread();

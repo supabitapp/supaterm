@@ -3,7 +3,7 @@ import { EnvironmentLinkPermissions } from "./EnvironmentLinkPermissions";
 import { SessionPermissions } from "./SessionPermissions";
 import { ChevronRightIcon, EllipsisIcon, PencilIcon, PinIcon, PinOffIcon } from "@supaterm/icons";
 import { useAtomValue } from "@effect/atom-react";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
 import { resolveEnvironmentMachineKind } from "@supaterm/contracts/server";
 import {
@@ -16,6 +16,7 @@ import {
   hasSavedBearerRoute,
   connectionErrorText,
   connectionStatusText,
+  connectionStatusTitle,
   environmentMcpUrl,
 } from "@supaterm/client-runtime/connection";
 import { useCopyToClipboard } from "../../hooks/useCopyToClipboard";
@@ -30,7 +31,12 @@ import {
   ConnectionDetailsToggle,
   useConnectionDiagnosis,
 } from "./ConnectionDiagnosisDetails";
-import { EnvironmentRow, environmentTransportLabel } from "./EnvironmentRow";
+import { useSetEnvironmentPinned } from "../../hooks/useEnvironmentPin";
+import {
+  EnvironmentRow,
+  EnvironmentTransportLabel,
+  environmentTransportLabel,
+} from "./EnvironmentRow";
 import { Popover, PopoverCreateHandle, PopoverPopup, PopoverTrigger } from "../ui/popover";
 import { Menu, MenuItem, MenuPopup, MenuSeparator, MenuTrigger } from "../ui/menu";
 import { SettingsSwitch } from "./SettingsSwitch";
@@ -61,7 +67,6 @@ type SavedBackendListRowProps = {
   displayLabel: string;
   removingEnvironmentId: EnvironmentId | null;
   onSetEnabled: (environmentId: EnvironmentId, enabled: boolean) => void;
-  onSetPinned: (environmentId: EnvironmentId, pinned: boolean) => void;
   onRemove: (environment: EnvironmentPresentation) => void;
   onAddRoute: (environment: EnvironmentPresentation) => void;
 };
@@ -145,14 +150,13 @@ export function SavedBackendListRow({
   displayLabel,
   removingEnvironmentId,
   onSetEnabled,
-  onSetPinned,
   onRemove,
   onAddRoute,
 }: SavedBackendListRowProps) {
   const messages = useMessages();
   const gt = useGT();
   const [statusPopover] = useState(PopoverCreateHandle);
-  const [renameOpen, setRenameOpen] = useState(false);
+  const pin = useEnvironmentPinAction(environment);
   const [routesOpen, setRoutesOpen] = useState(false);
   const [permissionsOpen, setPermissionsOpen] = useState(false);
   const [diagnosisOpen, setDiagnosisOpen] = useState(false);
@@ -306,17 +310,6 @@ export function SavedBackendListRow({
       }
       detail={
         <>
-          {renameOpen && (
-            <RenameEnvironmentDialog
-              open
-              onOpenChange={setRenameOpen}
-              target={{
-                environmentId,
-                label: environment.label,
-                serverConfig: isConnected ? environment.serverConfig : null,
-              }}
-            />
-          )}
           {diagnosis && diagnosisOpen ? (
             <ConnectionDiagnosisPanel
               hostLabel={environment.label}
@@ -410,14 +403,10 @@ export function SavedBackendListRow({
                       ? gt`Unpin ${{ label: displayLabel }}`
                       : gt`Pin ${{ label: displayLabel }}`
                   }
-                  onClick={() => onSetPinned(environmentId, !environment.pinned)}
+                  onClick={pin.toggle}
                 />
               }
-              label={
-                environment.pinned
-                  ? gt({ context: "verb, unpin an environment" })`Unpin`
-                  : gt({ context: "verb, pin an environment" })`Pin`
-              }
+              label={pin.label}
             >
               {environment.pinned ? (
                 <>
@@ -444,53 +433,132 @@ export function SavedBackendListRow({
             }
             label={blocked ? gt`Client not supported` : enabled ? gt`Switch off` : gt`Switch on`}
           />
-          <Menu>
-            <MenuTrigger
-              render={
-                <Button
-                  type="button"
-                  variant="ghost-muted"
-                  size="icon-lg"
-                  disabled={isRemoving}
-                  aria-label={gt`More actions for ${{ label: displayLabel }}`}
-                />
-              }
-            >
-              <EllipsisIcon className="size-4" />
-            </MenuTrigger>
-            <MenuPopup align="end">
-              <MenuItem onClick={() => setRenameOpen(true)}>
-                <PencilIcon />
-                <T>Rename…</T>
+          <EnvironmentActionsMenu
+            environment={environment}
+            size="icon-lg"
+            disabled={isRemoving}
+            ariaLabel={gt`More actions for ${{ label: displayLabel }}`}
+          >
+            {mcpUrl ? (
+              <MenuItem onClick={() => copyMcpUrl(mcpUrl, { url: mcpUrl })}>
+                <T>Copy MCP URL</T>
               </MenuItem>
-              <MenuItem onClick={() => onSetPinned(environmentId, !environment.pinned)}>
-                {environment.pinned ? <PinOffIcon /> : <PinIcon />}
-                {environment.pinned
-                  ? gt({ context: "verb, unpin an environment" })`Unpin`
-                  : gt({ context: "verb, pin an environment" })`Pin`}
+            ) : null}
+            {errorTraceId ? (
+              <MenuItem onClick={() => copyTraceId(errorTraceId)}>
+                <T>Copy trace ID</T>
               </MenuItem>
-              <EnvironmentIconMenu
-                environmentId={environmentId}
-                serverConfig={environment.serverConfig}
-              />
-              {mcpUrl ? (
-                <MenuItem onClick={() => copyMcpUrl(mcpUrl, { url: mcpUrl })}>
-                  <T>Copy MCP URL</T>
-                </MenuItem>
-              ) : null}
-              {errorTraceId ? (
-                <MenuItem onClick={() => copyTraceId(errorTraceId)}>
-                  <T>Copy trace ID</T>
-                </MenuItem>
-              ) : null}
-              <MenuSeparator />
-              <MenuItem variant="destructive" onClick={() => onRemove(environment)}>
-                {isRemoving ? gt`Removing…` : gt`Remove from this device…`}
-              </MenuItem>
-            </MenuPopup>
-          </Menu>
+            ) : null}
+            <MenuSeparator />
+            <MenuItem variant="destructive" onClick={() => onRemove(environment)}>
+              {isRemoving ? gt`Removing…` : gt`Remove from this device…`}
+            </MenuItem>
+          </EnvironmentActionsMenu>
         </div>
       </div>
+    </EnvironmentRow>
+  );
+}
+
+function useEnvironmentPinAction({ environmentId, pinned }: EnvironmentPresentation) {
+  const gt = useGT();
+  const setPinned = useSetEnvironmentPinned();
+  return {
+    toggle: () => setPinned(environmentId, !pinned),
+    label: pinned
+      ? gt({ context: "verb, unpin an environment" })`Unpin`
+      : gt({ context: "verb, pin an environment" })`Pin`,
+  };
+}
+
+export function EnvironmentActionsMenu({
+  environment,
+  size,
+  disabled = false,
+  ariaLabel,
+  children,
+}: {
+  readonly environment: EnvironmentPresentation;
+  readonly size: "icon-sm" | "icon-lg";
+  readonly disabled?: boolean;
+  readonly ariaLabel?: string;
+  readonly children?: ReactNode;
+}) {
+  const gt = useGT();
+  const pin = useEnvironmentPinAction(environment);
+  const [renameOpen, setRenameOpen] = useState(false);
+  const { connection, environmentId, label, pinned, serverConfig } = environment;
+  return (
+    <>
+      <Menu>
+        <MenuTrigger
+          render={
+            <Button
+              type="button"
+              variant="ghost-muted"
+              size={size}
+              disabled={disabled}
+              aria-label={ariaLabel ?? gt`More actions for this machine`}
+            />
+          }
+        >
+          <EllipsisIcon aria-hidden className="size-4" />
+        </MenuTrigger>
+        <MenuPopup align="end">
+          <MenuItem onClick={() => setRenameOpen(true)}>
+            <PencilIcon />
+            <T>Rename…</T>
+          </MenuItem>
+          <MenuItem onClick={pin.toggle}>
+            {pinned ? <PinOffIcon /> : <PinIcon />}
+            {pin.label}
+          </MenuItem>
+          <EnvironmentIconMenu environmentId={environmentId} serverConfig={serverConfig} />
+          {children}
+        </MenuPopup>
+      </Menu>
+      <RenameEnvironmentDialog
+        open={renameOpen}
+        onOpenChange={setRenameOpen}
+        target={{
+          environmentId,
+          label,
+          serverConfig: connection.phase === "connected" ? serverConfig : null,
+        }}
+      />
+    </>
+  );
+}
+
+export function LocalEnvironmentRow({
+  environment,
+}: {
+  readonly environment: EnvironmentPresentation;
+}) {
+  const gt = useGT();
+  const m = useMessages();
+  return (
+    <EnvironmentRow
+      kind={resolveEnvironmentMachineKind(environment.serverConfig)}
+      label={environment.label}
+      subtitle={
+        <>
+          <EnvironmentTransportLabel environment={environment} />
+          {" · "}
+          {connectionStatusTitle(environment.connection, m)}
+          {environment.serverConfig
+            ? ` · ${
+                environment.connection.phase === "connected"
+                  ? environment.serverConfig.environment.serverVersion
+                  : gt`Last known host version ${{ version: environment.serverConfig.environment.serverVersion }}`
+              }`
+            : ""}
+        </>
+      }
+    >
+      {environment.entry.target._tag === "PrimaryConnectionTarget" ? (
+        <EnvironmentActionsMenu environment={environment} size="icon-lg" />
+      ) : null}
     </EnvironmentRow>
   );
 }

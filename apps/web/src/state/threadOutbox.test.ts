@@ -28,6 +28,7 @@ const harness = vi.hoisted(() => ({
   existingThread: false,
   archivedThread: false,
   resolvesPlainBase: false,
+  resolveWorkspace: vi.fn(),
 }));
 
 vi.mock("../rpc/atomRegistry", async () => {
@@ -117,6 +118,9 @@ vi.mock("./session", () => ({
 }));
 vi.mock("../speech/queuedVoiceTranscriber", () => ({
   queuedVoiceTranscriber: { transcribe: harness.transcribe, cleanUp: () => null },
+}));
+vi.mock("../lib/newDraftWorkspace", () => ({
+  resolveProvisionalWorkspace: harness.resolveWorkspace,
 }));
 vi.mock("../lib/utils", () => ({
   randomUUID: () => "generated-command",
@@ -327,6 +331,93 @@ describe("web thread outbox delivery", () => {
       });
     },
   );
+
+  const provisionalTarget = (branch: string | null) => {
+    const { pendingWorktree: _, ...original } = worktreeTarget();
+    const { createThread } = original.input.bootstrap;
+    return {
+      ...original,
+      input: { ...original.input, bootstrap: { createThread: { ...createThread, branch } } },
+      provisionalWorkspace: { projectCwd: "/project" },
+    };
+  };
+  const answerRefs = (isRepo: boolean) =>
+    harness.run.mockImplementation(async (_registry, operation) =>
+      AsyncResult.success(
+        operation.label === "refs"
+          ? {
+              isRepo,
+              refs: isRepo
+                ? [{ name: "main", isDefault: true, current: true, isRemote: false }]
+                : [],
+            }
+          : { sequence: 1 },
+      ),
+    );
+  const sentBootstrap = () =>
+    harness.run.mock.calls.find((call) => call[1].label === "send")![2].input.bootstrap;
+
+  it.each([
+    { mode: "worktree", branch: null, isRepo: true, baseBranch: "main" },
+    { mode: "worktree", branch: "feature", isRepo: true, baseBranch: "feature" },
+    { mode: "worktree", branch: null, isRepo: false, baseBranch: undefined },
+    { mode: "local", branch: null, isRepo: true, baseBranch: undefined },
+  ])(
+    "starts a message sent before its project was read in the $mode it asks for: branch=$branch, isRepo=$isRepo",
+    async ({ mode, branch, isRepo, baseBranch }) => {
+      const { enqueueThreadOutboxTurn, webThreadOutbox } = await import("./threadOutbox");
+      await enqueueThreadOutboxTurn(provisionalTarget(branch));
+      harness.online = true;
+      harness.resolveWorkspace
+        .mockRejectedValueOnce({ _tag: "RpcClientError" })
+        .mockResolvedValue({ envMode: mode, startFromOrigin: false, tracksFolders: false });
+      answerRefs(isRepo);
+
+      await webThreadOutbox.drain();
+      const saved = harness.records.get("message")!;
+      expect(saved).toMatchObject({
+        status: "pending",
+        payload: { provisionalWorkspace: { projectCwd: "/project" } },
+      });
+      expect(harness.run).not.toHaveBeenCalled();
+
+      harness.records.set("message", { ...saved, retryAt: 0 });
+      await webThreadOutbox.drain();
+      expect(harness.resolveWorkspace.mock.calls[1]![0]).toEqual({
+        environmentId: "environment",
+        projectId: "project",
+      });
+      if (baseBranch === undefined) expect(sentBootstrap()).not.toHaveProperty("prepareWorktree");
+      else
+        expect(sentBootstrap()).toMatchObject({
+          createThread: { branch: baseBranch },
+          prepareWorktree: { projectCwd: "/project", baseBranch },
+          runSetupScript: true,
+        });
+    },
+  );
+
+  it("lets the user cancel a message whose project file cannot be read", async () => {
+    const { enqueueThreadOutboxTurn, webThreadOutbox } = await import("./threadOutbox");
+    await enqueueThreadOutboxTurn(provisionalTarget(null));
+    harness.online = true;
+    harness.resolveWorkspace.mockRejectedValue({ _tag: "RpcClientError" });
+    await webThreadOutbox.drain();
+    expect(harness.records.get("message")).toMatchObject({ status: "pending", attempted: true });
+    expect(await webThreadOutbox.cancel("message")).toBe(true);
+    expect(harness.records.has("message")).toBe(false);
+  });
+
+  it("keeps the workspace of a message that does not say it was provisional", async () => {
+    const { enqueueThreadOutboxTurn, webThreadOutbox } = await import("./threadOutbox");
+    const { provisionalWorkspace: _, ...chosen } = provisionalTarget(null);
+    await enqueueThreadOutboxTurn(chosen);
+    harness.online = true;
+    answerRefs(true);
+    await webThreadOutbox.drain();
+    expect(harness.resolveWorkspace).not.toHaveBeenCalled();
+    expect(sentBootstrap()).not.toHaveProperty("prepareWorktree");
+  });
 
   it("keeps an explicit worktree base branch without querying refs", async () => {
     const { enqueueThreadOutboxTurn, webThreadOutbox } = await import("./threadOutbox");

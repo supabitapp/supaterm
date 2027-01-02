@@ -225,7 +225,7 @@ function WorkflowMemberRow(props: {
   const { detail, error } = workflowMemberDetail(member);
   const metadata = workflowMemberMetadata(member, props.provider.provider);
   const labels = [metadata.model, metadata.effort].filter((value) => value !== null);
-  const providerName = props.provider.instance?.displayName ?? null;
+  const providerName = props.provider.provider?.displayName ?? null;
   const cached = member.cached ? workflowMemberCachedLabel(m) : null;
   return (
     <ThreadReferenceMenu

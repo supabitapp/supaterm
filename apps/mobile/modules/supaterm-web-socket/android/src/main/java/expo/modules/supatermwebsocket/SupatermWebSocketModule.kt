@@ -1,44 +1,27 @@
 package expo.modules.supatermwebsocket
 
-import com.facebook.react.modules.websocket.WebSocketModule
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
-import java.io.IOException
-import java.util.concurrent.ConcurrentHashMap
-import java.util.concurrent.TimeUnit
-import okhttp3.Dispatcher
 
-private const val HANDSHAKE_TIMEOUT_SECONDS = 20L
-
+/**
+ * A WebSocket client with the interface of the iOS module. React Native's own reads the cookies of
+ * every address it dials, which loads WebView first, and cannot cancel a socket that is connecting.
+ */
 class SupatermWebSocketModule : Module() {
-  private val dispatcher = Dispatcher()
-  private val cancelled = ConcurrentHashMap.newKeySet<Any>()
+  private val sockets = Sockets { event, body -> sendEvent(event, body) }
 
   override fun definition() = ModuleDefinition {
     Name("SupatermWebSocket")
+    Events("open", "message", "close", "error")
 
-    OnCreate {
-      WebSocketModule.setCustomClientBuilder { builder ->
-        builder
-          .dispatcher(dispatcher)
-          .callTimeout(HANDSHAKE_TIMEOUT_SECONDS, TimeUnit.SECONDS)
-          .addInterceptor { chain ->
-            val request = chain.request()
-            if (request.tag()?.let(cancelled::remove) == true) throw IOException("Canceled")
-            chain.proceed(request)
-          }
-      }
-    }
+    OnDestroy { sockets.destroy() }
 
-    OnDestroy { dispatcher.cancelAll() }
+    Function("connect") { url: String, protocols: List<String> -> sockets.connect(url, protocols) }
 
-    Function("cancelConnecting") { socketId: Int ->
-      cancelled.add(socketId)
-      for (call in dispatcher.queuedCalls() + dispatcher.runningCalls()) {
-        if (call.request().tag() != socketId) continue
-        call.cancel()
-        cancelled.remove(socketId)
-      }
-    }
+    Function("sendText") { id: Int, text: String -> sockets.send(id, text) }
+
+    Function("sendBinary") { id: Int, bytes: ByteArray -> sockets.send(id, bytes) }
+
+    Function("close") { id: Int, code: Int, reason: String -> sockets.close(id, code, reason) }
   }
 }

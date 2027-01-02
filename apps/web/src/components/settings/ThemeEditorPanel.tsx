@@ -42,6 +42,7 @@ import {
   type ThemeDefinition,
 } from "../../themePalette";
 import { useViewportSize } from "../../hooks/useViewportSize";
+import { isPressMove } from "../../lib/pressPointer";
 import { cn } from "../../lib/utils";
 import { Button } from "../ui/button";
 import { Input } from "../ui/input";
@@ -108,6 +109,8 @@ function clampPanelPosition(
 }
 
 const readWindowViewport = () => ({ width: window.innerWidth, height: window.innerHeight });
+
+type DragOffset = { pointerId: number; pointerType: string; dx: number; dy: number; width: number };
 
 // Kept out of the component: the compiler cannot lower a throw inside try/catch.
 function retireMergedTheme(retired: ThemeDefinition, mergeTarget: ThemeDefinition) {
@@ -185,8 +188,10 @@ export function ThemeEditorPanel({
     editedAppearances: Record<ThemeAppearance, boolean>;
     shouldRegenerateGuidedColors: boolean;
   } | null>(null);
-  const dragOffsetRef = useRef<{ dx: number; dy: number; width: number } | null>(null);
+  const dragOffsetRef = useRef<DragOffset | null>(null);
   const resizeStartRef = useRef<{
+    pointerId: number;
+    pointerType: string;
     pointerX: number;
     pointerY: number;
     left: number;
@@ -980,6 +985,8 @@ export function ThemeEditorPanel({
     const rect = panelRef.current?.getBoundingClientRect();
     if (!rect) return;
     dragOffsetRef.current = {
+      pointerId: event.pointerId,
+      pointerType: event.pointerType,
       dx: event.clientX - rect.x,
       dy: event.clientY - rect.y,
       width: rect.width,
@@ -989,7 +996,7 @@ export function ThemeEditorPanel({
 
   const handleDragPointerMove = (event: ReactPointerEvent<HTMLDivElement>) => {
     const offset = dragOffsetRef.current;
-    if (!offset) return;
+    if (!offset || !isPressMove(offset, event)) return;
     const next = clampPanelPosition(
       readWindowViewport(),
       event.clientX - offset.dx,
@@ -999,8 +1006,8 @@ export function ThemeEditorPanel({
     setPosition({ ...next, width: offset.width });
   };
 
-  const endDrag = () => {
-    dragOffsetRef.current = null;
+  const endDrag = (event: ReactPointerEvent<HTMLDivElement>) => {
+    if (dragOffsetRef.current?.pointerId === event.pointerId) dragOffsetRef.current = null;
   };
 
   const handleResizePointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
@@ -1013,6 +1020,8 @@ export function ThemeEditorPanel({
     const next = clampPanelPosition(readWindowViewport(), rect.x, rect.y, rect.width);
     setPosition({ ...next, width: rect.width });
     resizeStartRef.current = {
+      pointerId: event.pointerId,
+      pointerType: event.pointerType,
       pointerX: event.clientX,
       pointerY: event.clientY,
       left: rect.x,
@@ -1025,7 +1034,7 @@ export function ThemeEditorPanel({
 
   const handleResizePointerMove = (event: ReactPointerEvent<HTMLDivElement>) => {
     const start = resizeStartRef.current;
-    if (!start) return;
+    if (!start || !isPressMove(start, event)) return;
     const maxWidth = Math.max(PANEL_MIN_WIDTH, window.innerWidth - PANEL_MARGIN - start.left);
     const maxHeight = Math.max(PANEL_MIN_HEIGHT, window.innerHeight - PANEL_MARGIN - start.top);
     setSize({
@@ -1040,8 +1049,8 @@ export function ThemeEditorPanel({
     });
   };
 
-  const endResize = () => {
-    resizeStartRef.current = null;
+  const endResize = (event: ReactPointerEvent<HTMLDivElement>) => {
+    if (resizeStartRef.current?.pointerId === event.pointerId) resizeStartRef.current = null;
   };
 
   const Icon = isMinimized ? ChevronUpIcon : ChevronDownIcon;
@@ -1075,6 +1084,7 @@ export function ThemeEditorPanel({
     >
       <div
         className="flex cursor-grab touch-none select-none items-center gap-1 border-b border-border/70 px-3 py-2 active:cursor-grabbing"
+        onLostPointerCapture={endDrag}
         onPointerCancel={endDrag}
         onPointerDown={handleDragPointerDown}
         onPointerMove={handleDragPointerMove}
@@ -1213,6 +1223,7 @@ export function ThemeEditorPanel({
           <div
             aria-hidden
             className="absolute bottom-0 right-0 z-10 flex size-5 cursor-se-resize touch-none select-none items-end justify-end p-1 text-muted-foreground/70"
+            onLostPointerCapture={endResize}
             onPointerCancel={endResize}
             onPointerDown={handleResizePointerDown}
             onPointerMove={handleResizePointerMove}

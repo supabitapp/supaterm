@@ -58,6 +58,11 @@ const replies = {
     "See /Users/me/x.ts[docs](https://x.dev/a).",
     "And /tmp/b.ts too.",
   ].join("\n\n"),
+  "links the app cannot open": [
+    "Open [Notes](obsidian://open), [# Empty]() and [docs](https://example.com/a).",
+    "- [Ready!](notion://page)[Read](README.md)\n- [/tmp/notes.md]()",
+    "$[0,1]()$ and [https://example.com/b]() end.",
+  ].join("\n\n"),
   "CRLF line endings": "One `src/a.ts`\r\n\r\ntwo https://example.com\r\n",
 };
 
@@ -79,6 +84,12 @@ describe("nativeMarkdown", () => {
       expect(streamed.markdown).toBe(whole.markdown);
       expect([...streamed.fileHrefs]).toEqual([...whole.fileHrefs]);
     }
+  });
+
+  it("keeps a link to a thread, which the app opens itself", () => {
+    const reply = "Started [Fix login](supaterm-thread://v2/env-1/thread-1).";
+    const options = { fileLink, math: false, fileEmbedLabel: undefined };
+    expect(wholeNativeMarkdown(reply, options).markdown).toBe(reply);
   });
 
   it("prepares a finished block once while the reply grows", () => {

@@ -1,5 +1,5 @@
 import type { ApplicationStoredEvent } from "@supaterm/contracts/applicationEvent";
-import { type ProjectId, ThreadId } from "@supaterm/contracts/baseSchemas";
+import { type EnvironmentId, type ProjectId, ThreadId } from "@supaterm/contracts/baseSchemas";
 import {
   type OrchestrationProjectShell,
   OrchestrationProjectShell as ProjectShellSchema,
@@ -16,6 +16,7 @@ import {
   isListedThreadLineage,
   isLiveSubagentShell,
   isMovedThreadId,
+  isOlderDoneDelegatedShell,
   isOlderDoneThreadShell,
 } from "@supaterm/contracts/orchestrationV2";
 import * as NodeSqliteClient from "@supaterm/shared/nodeSqliteClient";
@@ -177,7 +178,7 @@ function buildActiveShellSnapshot(input: {
 
 type ShellTrimRow = Pick<
   OrchestrationV2ThreadShell,
-  "id" | "projectId" | "lineage" | "doneOverride" | "doneAt"
+  "id" | "projectId" | "lineage" | "delegatedFrom" | "doneOverride" | "doneAt"
 > & { readonly hasRemoteTasks?: boolean };
 
 /**
@@ -196,7 +197,20 @@ interface ShellTrimFacts {
   /** Undefined when no thread is done, so none is older. */
   readonly olderDoneBeforeMs: number | undefined;
   readonly olderDoneCounts: ReadonlyArray<OrchestrationV2OlderDoneCount>;
+  /**
+   * Set when older delegated tasks are left out too. Their parent's own task records still list
+   * them, and `getThreadFamily` reads one back.
+   */
+  readonly olderDelegatedCounts: OrchestrationV2OlderDoneThreads["delegatedCounts"];
 }
+
+const isTrimmedDoneShell = (
+  row: ShellTrimRow,
+  beforeMs: number,
+  facts: Pick<ShellTrimFacts, "olderDelegatedCounts">,
+) =>
+  isOlderDoneThreadShell(row, beforeMs) ||
+  (facts.olderDelegatedCounts !== undefined && isOlderDoneDelegatedShell(row, beforeMs));
 
 const NEWEST_DONE_KEPT = 25;
 
@@ -212,7 +226,10 @@ function newestDoneCutMs(rows: ReadonlyArray<ShellTrimRow>): number | undefined 
   return doneTimes[NEWEST_DONE_KEPT - 1] ?? doneTimes.at(-1);
 }
 
-function shellTrimFacts(rows: ReadonlyArray<ShellTrimRow>): ShellTrimFacts {
+function shellTrimFacts(
+  rows: ReadonlyArray<ShellTrimRow>,
+  omitOlderDelegatedTasks = false,
+): ShellTrimFacts {
   const subagentParentIds = new Set<string>();
   const subagentThreadIds = new Set<string>();
   const remoteTaskParentIds = new Set<string>();
@@ -225,10 +242,27 @@ function shellTrimFacts(rows: ReadonlyArray<ShellTrimRow>): ShellTrimFacts {
   }
   const olderDoneBeforeMs = newestDoneCutMs(rows);
   const counts = new Map<ProjectId, number>();
+  const delegatedCounts = new Map<
+    string,
+    { environmentId: EnvironmentId; projectId: ProjectId; count: number }
+  >();
   const nestedSubagentAncestorIds = new Set<string>();
   for (const row of rows) {
     if (olderDoneBeforeMs !== undefined && isOlderDoneThreadShell(row, olderDoneBeforeMs)) {
       counts.set(row.projectId, (counts.get(row.projectId) ?? 0) + 1);
+    }
+    if (
+      omitOlderDelegatedTasks &&
+      olderDoneBeforeMs !== undefined &&
+      row.delegatedFrom != null &&
+      isOlderDoneDelegatedShell(row, olderDoneBeforeMs)
+    ) {
+      const { environmentId } = row.delegatedFrom;
+      const key = JSON.stringify([environmentId, row.projectId]);
+      const entry = delegatedCounts.get(key);
+      if (entry === undefined) {
+        delegatedCounts.set(key, { environmentId, projectId: row.projectId, count: 1 });
+      } else entry.count += 1;
     }
     if (row.lineage.relationshipToParent === "subagent" && subagentParentIds.has(row.id)) {
       if (row.lineage.parentThreadId) nestedSubagentAncestorIds.add(row.lineage.parentThreadId);
@@ -241,6 +275,7 @@ function shellTrimFacts(rows: ReadonlyArray<ShellTrimRow>): ShellTrimFacts {
     nestedSubagentAncestorIds,
     olderDoneBeforeMs,
     olderDoneCounts: Array.from(counts, ([projectId, count]) => ({ projectId, count })),
+    olderDelegatedCounts: omitOlderDelegatedTasks ? [...delegatedCounts.values()] : undefined,
   };
 }
 
@@ -300,7 +335,11 @@ function omitOlderDoneShellsWith(
   },
   facts: Pick<
     ShellTrimFacts,
-    "olderDoneBeforeMs" | "olderDoneCounts" | "remoteTaskParentIds" | "nestedSubagentAncestorIds"
+    | "olderDoneBeforeMs"
+    | "olderDoneCounts"
+    | "olderDelegatedCounts"
+    | "remoteTaskParentIds"
+    | "nestedSubagentAncestorIds"
   >,
 ): {
   readonly threads: ReadonlyArray<OrchestrationV2ThreadShell>;
@@ -311,7 +350,7 @@ function omitOlderDoneShellsWith(
   const ancestorIds = hiddenChildAncestorIds(input.threads);
   const threads = input.threads.filter(
     (thread) =>
-      !isOlderDoneThreadShell(thread, beforeMs) ||
+      !isTrimmedDoneShell(thread, beforeMs, facts) ||
       thread.pinnedAt != null ||
       // Clients hide the copy a move left in the linked environment only while they hold this row.
       isMovedThreadId(thread.id) ||
@@ -327,6 +366,9 @@ function omitOlderDoneShellsWith(
       before: DateTime.formatIso(DateTime.makeUnsafe(beforeMs)),
       asOfSequence: input.snapshotSequence,
       counts: facts.olderDoneCounts,
+      ...(facts.olderDelegatedCounts === undefined || facts.olderDelegatedCounts.length === 0
+        ? {}
+        : { delegatedCounts: facts.olderDelegatedCounts }),
     },
   };
 }
@@ -362,6 +404,7 @@ export function omitOlderDoneShells(input: {
 interface ShellSubscriberOptions {
   readonly omitIdleSubagents: boolean;
   readonly omitOlderDone: boolean;
+  readonly omitOlderDelegatedTasks?: boolean;
 }
 
 function trimShellSnapshot(
@@ -384,7 +427,10 @@ function selectSubscriberThreads(
   index: ReadonlyArray<ActiveShellIndexEntry>,
   options: ShellSubscriberOptions,
 ) {
-  const facts = shellTrimFacts(index);
+  const facts = shellTrimFacts(
+    index,
+    options.omitOlderDone && options.omitOlderDelegatedTasks === true,
+  );
   const keptSubagentIds = subagentChainIds(
     index,
     (entry) => !options.omitIdleSubagents || entry.mayBeLive || entry.hasRemoteTasks,
@@ -402,7 +448,7 @@ function selectSubscriberThreads(
   const stepBeforeMs = newestDoneCutMs(index.map(asListed));
   const isOlderDone = (entry: ActiveShellIndexEntry) => {
     const cutMs = entry.lineage.workflowStep === true ? stepBeforeMs : beforeMs;
-    return cutMs !== undefined && isOlderDoneThreadShell(asListed(entry), cutMs);
+    return cutMs !== undefined && isTrimmedDoneShell(asListed(entry), cutMs, facts);
   };
   const ids = index.flatMap((entry) =>
     entry.lineage.relationshipToParent === "subagent"
@@ -627,9 +673,12 @@ export function shouldPublishShellApplicationEvent(
 ): boolean {
   if ("aggregateKind" in stored) return true;
   const { event } = stored;
-  if (event.type === "thread.created") {
+  if (event.type === "thread.created" || event.type === "thread.metadata-updated") {
+    // A captain can take over a thread, or give one back.
     if (event.payload.lineage.relationshipToParent === "subagent") {
       subagentThreadIds.add(event.threadId);
+    } else {
+      subagentThreadIds.delete(event.threadId);
     }
     return true;
   }

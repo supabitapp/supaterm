@@ -35,7 +35,7 @@ import {
   watchComposerSendEdits,
 } from "./preparingComposerImages";
 import { type ComposerSubmissionIntent } from "../../composer-logic";
-import { readPendingWorkspaceDefault } from "../../lib/newDraftWorkspace";
+import { hasProvisionalWorkspace, readPendingWorkspaceDefault } from "../../lib/newDraftWorkspace";
 import { resolveSideChatCommand } from "@supaterm/client-runtime/state/side-chats";
 import { sendSideChatDraftMessage, type SideChatComposerContent } from "./useSideChat";
 import { type MultipleModelTarget, resolveMultipleModelTargets } from "./chatViewSend";
@@ -73,6 +73,7 @@ import { skillReloadRefresh } from "@supaterm/client-runtime/providerSkills";
 import {
   isClearComposerCommand,
   isForkComposerCommand,
+  parseCaptainCommand,
   parseSideChatCommand,
 } from "@supaterm/shared/composerTrigger";
 import { armFreshSession, disarmFreshSession, readFreshSessionArm } from "./freshSessionArms";
@@ -117,6 +118,7 @@ import {
   multipleModelSendBlock,
   referencedThreadContexts,
 } from "./composerSend.logic";
+import { readEnvironmentCaptainsEnabled } from "../../state/entities";
 import { threadEnvironment } from "../../state/threads";
 import { serverEnvironment } from "../../state/server";
 import { vcsEnvironment } from "../../state/vcs";
@@ -193,6 +195,8 @@ interface ComposerSendInput {
   readonly panelAnimationDurationMs: number;
   /** `/clear` can arm a fresh session on this thread. */
   readonly freshSessionAvailable: boolean;
+  /** What `/captain` does here; undefined where it is unavailable. Resolves false if refused. */
+  readonly onBecomeCaptain: (() => Promise<boolean>) | undefined;
   /** Forks the thread; absent where `/fork` is unavailable. */
   readonly onForkLatest: ForkLatest | undefined;
   readonly usageLimitsKey: string | null;
@@ -271,6 +275,7 @@ export function useComposerSend(input: ComposerSendInput) {
     panelAnimationsActive,
     panelAnimationDurationMs,
     freshSessionAvailable,
+    onBecomeCaptain,
     onForkLatest,
     usageLimitsKey,
     usageLimitsOffered,
@@ -356,12 +361,14 @@ export function useComposerSend(input: ComposerSendInput) {
   };
   // After a wait the composer can show another draft: another thread's, a question's answer, or a
   // queued message opened for an edit. Then only the store takes the prompt.
-  const clearEditor = () => {
+  const writeToEditor = (prompt: string) => {
     const composer = composerRef.current;
-    if (composer?.getAttachmentTargetKey() !== composerTargetKey(composerDraftTarget)) return;
-    promptRef.current = "";
-    composer.resetCursorState();
+    if (composer?.getAttachmentTargetKey() !== composerTargetKey(composerDraftTarget)) return false;
+    promptRef.current = prompt;
+    composer.resetCursorState({ prompt });
+    return true;
   };
+  const clearEditor = () => void writeToEditor("");
   const waitBeforeSend = async <T>(pending: Promise<T>) => {
     const finishWatching = watchComposerSendEdits(composerDraftTarget);
     const fanoutSelectionsAtom = draftFanoutSelectionsAtom(routeThreadKey);
@@ -403,6 +410,8 @@ export function useComposerSend(input: ComposerSendInput) {
     // redirect must not go out for a draft that changed meanwhile.
     let promptAtSend = promptRef.current;
     const voice = recording?.voice;
+    // Read with the workspace this send was rendered with: the default can land while it prepares.
+    const workspaceIsProvisional = draftId !== null && hasProvisionalWorkspace(draftId);
     if (
       recording &&
       (recording.draftId !== draftId ||
@@ -461,6 +470,22 @@ export function useComposerSend(input: ComposerSendInput) {
         composerRef.current?.resetCursorState();
       }
       return;
+    }
+
+    const captainCommand =
+      onBecomeCaptain && !voice && !directAnnotation ? parseCaptainCommand(promptAtSend) : null;
+    if (captainCommand && onBecomeCaptain) {
+      if (sendInFlightRef.current) return;
+      sendInFlightRef.current = true;
+      const became = await onBecomeCaptain().finally(() => {
+        sendInFlightRef.current = false;
+      });
+      if (!became || promptRef.current !== promptAtSend) return;
+      // The role is set, so only the words after the command are left to send, now or on a retry.
+      promptAtSend = captainCommand.prompt;
+      setComposerDraftPrompt(composerDraftTarget, promptAtSend);
+      if (!writeToEditor(promptAtSend)) return;
+      if (promptAtSend === "" && !draftHasNonPromptContent(composerDraftTarget)) return;
     }
 
     // Read before any wait; the composer on screen may belong to another thread after it.
@@ -1222,6 +1247,11 @@ export function useComposerSend(input: ComposerSendInput) {
               multipleTargets.length > 1 ? title : null,
             )
           : undefined;
+      // Read live: a `/captain` in this same send set it after the last render.
+      const startsAsCaptain =
+        draftId !== null &&
+        useComposerDraftStore.getState().getDraftSession(draftId)?.captain === true &&
+        readEnvironmentCaptainsEnabled(environmentId);
       const targets =
         multipleModelSelections === null
           ? [
@@ -1267,6 +1297,7 @@ export function useComposerSend(input: ComposerSendInput) {
                       multipleModelSelections === null ? activeThread.worktreePath : null,
                     createdAt: activeThread.createdAt,
                     ...(sendGroup ? { group: sendGroup } : {}),
+                    ...(startsAsCaptain ? { captain: true } : {}),
                   },
                   ...(worktree && worktreeBaseBranch
                     ? {
@@ -1277,6 +1308,17 @@ export function useComposerSend(input: ComposerSendInput) {
                         runSetupScript: true,
                       }
                     : {}),
+                }
+              : undefined;
+          const provisionalWorkspace =
+            workspaceIsProvisional &&
+            bootstrap &&
+            multipleModelSelections === null &&
+            !activeProjectIsScratch
+              ? {
+                  projectCwd: activeProject.workspaceRoot,
+                  ...(worktreeRepositories ? { repositories: worktreeRepositories } : {}),
+                  ...(plainProjectBaseBranch ? { plainProjectBaseBranch } : {}),
                 }
               : undefined;
           return {
@@ -1302,6 +1344,7 @@ export function useComposerSend(input: ComposerSendInput) {
             ...(savedDraft?.triagePrompt ? { triagePrompt: savedDraft.triagePrompt } : {}),
             ...(voice ? { voice } : {}),
             ...(pendingWorktree ? { pendingWorktree } : {}),
+            ...(provisionalWorkspace ? { provisionalWorkspace } : {}),
             ...(localCheckoutBranchMismatch
               ? { branch: localCheckoutBranchMismatch.currentBranch }
               : {}),
@@ -1356,8 +1399,12 @@ export function useComposerSend(input: ComposerSendInput) {
       });
       if (cleared) clearEditor();
       setThreadError(threadIdForSend, null);
-      if (isLocalDraftThread && multipleModelSelections === null)
-        markPromotedDraftThreadByRef(scopeThreadRef(environmentId, threadIdForSend));
+      if (isLocalDraftThread) {
+        // An earlier send of this draft can report itself not sent while this one prepares.
+        toastManager.close(notSentToastId);
+        if (multipleModelSelections === null)
+          markPromotedDraftThreadByRef(scopeThreadRef(environmentId, threadIdForSend));
+      }
       if (freshArm !== undefined) disarmFreshSession(routeThreadKey, freshArm);
       clearUsageLimitsFor(routeThreadKey);
       if (submissionIntent === "background") handleNewThreadInActiveProject();

@@ -1,3 +1,4 @@
+import { composerQuestions } from "@supaterm/client-runtime/state/captain";
 import type { ThreadStructure } from "@supaterm/client-runtime/state/shell";
 import { AuthOrchestrationOperateScope } from "@supaterm/contracts/auth";
 import type { EnvironmentId, RuntimeRequestId, ThreadId } from "@supaterm/contracts/baseSchemas";
@@ -291,6 +292,14 @@ function makePendingCustomAnswerSetter(input: {
   };
 }
 
+/** The model the user chose for the thread's next message, which an answer that starts a turn uses. */
+export function pickedModel(threadRef: ScopedThreadRef) {
+  const draft = useComposerDraftStore.getState().getComposerDraft(threadRef);
+  return draft?.modelSelectionExplicit && draft.activeProvider
+    ? draft.modelSelectionByProvider[draft.activeProvider]
+    : undefined;
+}
+
 export function usePendingThreadRequests(input: {
   readonly environmentId: EnvironmentId;
   readonly activeThreadId: ThreadId | null;
@@ -359,10 +368,11 @@ export function usePendingThreadRequests(input: {
     pendingRequests.approvals.length === 0
       ? NO_PENDING_APPROVALS
       : derivePendingApprovals(pendingRequests.approvals);
+  const openQuestions = serverProjection?.thread.captain
+    ? composerQuestions(pendingRequests.userInputs)
+    : pendingRequests.userInputs;
   const pendingUserInputs =
-    pendingRequests.userInputs.length === 0
-      ? NO_PENDING_USER_INPUTS
-      : derivePendingUserInputs(pendingRequests.userInputs);
+    openQuestions.length === 0 ? NO_PENDING_USER_INPUTS : derivePendingUserInputs(openQuestions);
   const activePendingUserInput = pendingUserInputs[0] ?? null;
   const activePendingRequestKey = userInputDraftKey(
     environmentId,
@@ -439,11 +449,7 @@ export function usePendingThreadRequests(input: {
       const providerAnswers = { ...answers };
       const threadDraft = useComposerDraftStore.getState().getComposerDraft(composerDraftTarget);
       const pick =
-        typeof composerDraftTarget !== "string" &&
-        threadDraft?.modelSelectionExplicit &&
-        threadDraft.activeProvider
-          ? threadDraft.modelSelectionByProvider[threadDraft.activeProvider]
-          : undefined;
+        typeof composerDraftTarget === "string" ? undefined : pickedModel(composerDraftTarget);
       const questionDrafts = pendingInput.questions.map((question) => {
         const target = questionAttachmentDraftId(
           environmentId,

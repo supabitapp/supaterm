@@ -98,6 +98,7 @@ const dictationEnabledAtom = Atom.make((get) => {
   if (destination.kind === "cloud") {
     const keysAtom = cloudVoiceKeysAtom(destination.environmentId);
     const keys = get(keysAtom);
+    // Null while disconnected, when the keys cannot be read.
     if (!AsyncResult.isSuccess(keys) || !keys.value || keys.value[destination.provider])
       return true;
     if (!keys.waiting) get.addFinalizer(subscribeAppActive(() => get.refresh(keysAtom)));

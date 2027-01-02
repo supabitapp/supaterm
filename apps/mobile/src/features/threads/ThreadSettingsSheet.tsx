@@ -91,6 +91,7 @@ import { selectThreadModel } from "../../state/thread-model-selection";
 import { useThreadSelection } from "../../state/use-thread-selection";
 import { useSelectedThreadWorktree } from "../../state/use-selected-thread-worktree";
 import { providerWorkspaceSnapshotRefresh } from "../../state/provider-workspace-snapshot-refresh";
+import { threadProviderSwitchAwaitsWorktree } from "@supaterm/client-runtime/state/thread-workflows";
 import { threadAllowsProviderSwitch } from "../../state/thread-provider-switching";
 import { useEnvironmentQuery } from "../../state/query";
 import { environmentServerConfigsAtom, serverEnvironment } from "../../state/server";
@@ -123,7 +124,7 @@ import {
   visibleCatalogModels,
 } from "./thread-settings-sheet-state";
 import { formatProviderUpdateRequiredNotice } from "@supaterm/client-runtime/providerUpdateRequiredModels";
-import { useGT, useMessages, plural, part } from "gt-react-native";
+import { msg, useGT, useMessages, plural, part } from "gt-react-native";
 import type { MessageResolver } from "../../i18n/messages";
 
 const PRIMARY_PROVIDER_DRIVERS: ReadonlySet<string> = new Set([
@@ -244,6 +245,7 @@ type ThreadSettingsSessionProps = {
   readonly cwd: string | null;
   readonly providerInstanceId?: ProviderInstanceId;
   readonly lockedProviderInstanceId?: ProviderInstanceId;
+  readonly providerSwitchAwaitsWorktree?: boolean;
   readonly providerGroups: ReadonlyArray<ProviderGroup>;
   readonly selectedModel: ModelSelection | null;
   readonly prompt: string;
@@ -268,6 +270,7 @@ type ThreadSettingsSessionValue = {
   readonly noModel: NoModelChoice | undefined;
   readonly environmentId: EnvironmentId | null;
   readonly providerInstanceId?: ProviderInstanceId;
+  readonly providerSwitchAwaitsWorktree: boolean;
   readonly providerGroups: ReadonlyArray<ProviderGroup>;
   readonly favoriteKeys: ReadonlySet<string>;
   readonly favoritesLoaded: boolean;
@@ -522,6 +525,7 @@ function ThreadSettingsSessionProvider(
   const value = {
     environmentId,
     providerInstanceId: props.providerInstanceId,
+    providerSwitchAwaitsWorktree: props.providerSwitchAwaitsWorktree === true,
     providerGroups,
     manageHidden,
     setManageHidden,
@@ -601,6 +605,8 @@ type ThreadSettingsProviderCatalog = {
   readonly modelCount: number;
   readonly models: ReadonlyArray<ModelOption>;
 };
+
+const PROVIDER_SWITCH_NOTICE_KEY = "notice:provider-switch";
 
 type ThreadSettingsCatalogItem =
   | {
@@ -837,7 +843,7 @@ function buildThreadSettingsCatalogItems(
             : modelItems(favoriteModels, { keyPrefix: "favorite-model", showProvider: true })),
         ];
 
-  return [
+  const items: ThreadSettingsCatalogItem[] = [
     ...favoritesItems,
     ...session.providerGroups.flatMap((group) => {
       if (session.providerFilter !== null && group.providerKey !== session.providerFilter) {
@@ -897,6 +903,17 @@ function buildThreadSettingsCatalogItems(
       ];
     }),
   ];
+  if (session.providerSwitchAwaitsWorktree) {
+    const heading = items.findIndex(
+      (item) => item.kind === "provider" && item.provider.key === session.providerInstanceId,
+    );
+    items.splice(heading + 1, 0, {
+      kind: "notice",
+      key: PROVIDER_SWITCH_NOTICE_KEY,
+      text: resolve(msg("Switch providers once the worktree is set up.")),
+    });
+  }
+  return items;
 }
 
 function ThreadSettingsOptionsScreen() {
@@ -1090,8 +1107,11 @@ function ThreadSettingsMainContent() {
   const searching = session.searchQuery.trim().length > 0;
   const filtered = searching || session.providerFilter !== null;
   const catalogItems = buildThreadSettingsCatalogItems(session, m);
-  const listItems: ReadonlyArray<ThreadSettingsCatalogItem> =
-    catalogItems.length === 0 ? [{ kind: "empty", key: "empty" }] : catalogItems;
+  const listItems: ReadonlyArray<ThreadSettingsCatalogItem> = catalogItems.every(
+    (item) => item.key === PROVIDER_SWITCH_NOTICE_KEY,
+  )
+    ? [...catalogItems, { kind: "empty", key: "empty" }]
+    : catalogItems;
   const catalogMotion = useThreadListMotion({
     items: listItems,
     scope: `${session.environmentId}:${session.providerFilter ?? "all"}:${session.searchQuery}`,
@@ -1119,7 +1139,11 @@ function ThreadSettingsMainContent() {
         />
       );
     } else if (item.kind === "notice") {
-      content = <Text className="mx-8 mt-2 text-xs text-foreground-muted">{item.text}</Text>;
+      // Under a heading it sits close to the models below; after a list it belongs to what is above.
+      const spacing = item.key === PROVIDER_SWITCH_NOTICE_KEY ? "mb-2" : "mt-2";
+      content = (
+        <Text className={cn("mx-8 text-xs text-foreground-muted", spacing)}>{item.text}</Text>
+      );
     } else {
       content = (
         <View className="items-center px-8 py-14">
@@ -1452,6 +1476,11 @@ function ExistingThreadSettings(props: {
       cwd={selectedThreadCwd}
       providerInstanceId={modelSelection.instanceId}
       {...(lockedProviderInstanceId ? { lockedProviderInstanceId } : {})}
+      providerSwitchAwaitsWorktree={
+        threadProviderSwitchAwaitsWorktree(structure?.projection) &&
+        buildModelOptions(serverConfig, modelSelection, undefined, selectedThread.projectId)
+          .length > modelOptions.length
+      }
       providerGroups={groupByProvider(modelOptions)}
       selectedModel={modelSelection}
       prompt={prompt}

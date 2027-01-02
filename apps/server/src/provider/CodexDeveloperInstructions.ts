@@ -13,6 +13,8 @@ export interface SupatermToolAvailability {
   readonly browser: boolean;
   readonly device: boolean;
   readonly nativeSubagents?: boolean;
+  /** Its brief comes with its messages, so it gets none of the general sections. */
+  readonly captain?: boolean;
 }
 
 const normalizeAvailability = (
@@ -50,20 +52,26 @@ export function buildCodexAdditionalContext(
   toolsAvailable: boolean | SupatermToolAvailability = true,
 ): Record<string, V2AdditionalContextEntry> {
   const availability = normalizeAvailability(toolsAvailable);
-  const tools = toolInstructions(availability);
+  const captain = availability.captain === true;
+  const tools = captain ? "" : toolInstructions(availability);
 
   return {
     ...Object.fromEntries(
-      supatermOrchestrationSections(availability.nativeSubagents, { themeRouting: true }).map(
-        (section, index) => [
-          `supaterm_orchestration_${String(index + 1).padStart(2, "0")}`,
-          { kind: "application" as const, value: section },
-        ],
-      ),
+      (captain
+        ? []
+        : supatermOrchestrationSections(availability.nativeSubagents, { themeRouting: true })
+      ).map((section, index) => [
+        `supaterm_orchestration_${String(index + 1).padStart(2, "0")}`,
+        { kind: "application" as const, value: section },
+      ]),
     ),
     supaterm_runtime: {
       kind: "application",
-      value: buildRuntimeInstructions({ harness: "Codex", ...runtime }),
+      value: buildRuntimeInstructions({
+        harness: "Codex",
+        ...runtime,
+        pullRequestLinking: !captain,
+      }),
     },
     ...(tools ? { supaterm_tools: { kind: "application", value: tools } } : {}),
   };

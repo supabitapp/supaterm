@@ -395,6 +395,7 @@ import {
   type ForkLatest,
 } from "@supaterm/client-runtime/state/composer-dispatch";
 import type { AttachmentAddition } from "@supaterm/client-runtime/state/attachments";
+import { hasNewApproval } from "@supaterm/client-runtime/state/thread-requests";
 import { parseCodexFeedbackCommand } from "@supaterm/client-runtime/state/threads";
 import {
   providerSkillHasFile,
@@ -424,9 +425,11 @@ import {
 import { useStableCallback } from "../../hooks/useStableCallback";
 import type { TimelineScrollKey } from "./pageScrollController";
 import { usePanelAnimationSettings } from "../../panelAnimations";
+import { earlyStart } from "../../environments/primary/auth";
 import { readHostEnvironmentId } from "../../state/primaryEnvironment";
 import {
   readEnvironmentScope,
+  readEnvironmentScopeDenied,
   readPreparedConnection,
   useEnvironmentScope,
   usePreparedConnection,
@@ -601,6 +604,8 @@ export interface ChatComposerProps {
   onFreshSession?: (() => void) | undefined;
   /** Forks the thread; absent where `/fork` is unavailable. */
   onForkLatest?: ForkLatest | undefined;
+  /** Makes this thread or draft a captain; absent where `/captain` is unavailable. */
+  onBecomeCaptain?: (() => unknown) | undefined;
   environmentUnavailable: {
     readonly label: string;
     readonly connection: EnvironmentConnectionPresentation;
@@ -1088,6 +1093,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
   };
   const composerContextActionsBase = {
     environmentId,
+    threadRef: routeThreadRef,
     cwd: gitCwd ?? undefined,
     projectId: activeProjectId ?? undefined,
     openFile: (fileId: string) => {
@@ -1659,6 +1665,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     compactSlashCommandAvailable,
     sideChatAvailable: props.sideChatAvailable === true,
     freshSessionAvailable: props.onFreshSession !== undefined,
+    captainAvailable: props.onBecomeCaptain !== undefined,
     forkAvailable: props.onForkLatest !== undefined,
     secretAvailable:
       canStorePastedSecrets &&
@@ -1818,6 +1825,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     codexFeedback: codexFeedbackOffered,
     freshSession: props.onFreshSession !== undefined,
     fork: props.onForkLatest !== undefined,
+    captain: props.onBecomeCaptain !== undefined,
   });
   // `/feedback` runs with a pending reply too, which then stays in the bar.
   const feedbackRunsLocally =
@@ -1893,11 +1901,15 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
 
   const addComposerFilesToDraft = (
     files: ComposerFileAttachment[],
-    options?: { readonly allowDuplicates?: boolean; readonly addition?: AttachmentAddition },
+    options?: {
+      readonly allowDuplicates?: boolean;
+      readonly addition?: AttachmentAddition;
+      readonly appendReference?: boolean;
+    },
   ) =>
     addComposerDraftFiles(attachmentDraftTarget, files, {
       ...options,
-      appendReference: questionAttachmentTarget === null,
+      appendReference: options?.appendReference ?? questionAttachmentTarget === null,
     });
 
   const removeComposerImageFromDraft = (imageId: string) => {
@@ -2504,7 +2516,6 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     !canOperateThread ||
     environmentUnavailable !== null ||
     projectSelectionRequired ||
-    isComposerApprovalState ||
     activePendingIsResponding ||
     activePendingProgress?.activeQuestion?.allowCustomAnswer === false;
   const openDraftRoute = () =>
@@ -2540,6 +2551,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     projectId: activeProjectId,
     ownerKey: questionAttachmentTarget ?? composerDraftTargetKey,
     disabled: dictationDisabled,
+    disconnected: environmentUnavailable !== null || !canOperateThread,
     label: activeThread?.title ?? null,
     partialText: false,
     persistentDraft: questionAttachmentTarget
@@ -2668,7 +2680,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     };
   };
 
-  const { onUsageLimitsCommand, onFreshSession, onForkLatest } = props;
+  const { onUsageLimitsCommand, onFreshSession, onForkLatest, onBecomeCaptain } = props;
   const skillTextSessionKey = `${environmentId}:${gitCwd}:${draftId ?? ""}:${activeThreadId ?? ""}:${isLiteralPendingAnswer}`;
   const insertSkillText = useStableCallback(
     (input: {
@@ -2765,7 +2777,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
         }
         return;
       }
-      if (item.command === "clear" || item.command === "fork") {
+      if (item.command === "clear" || item.command === "fork" || item.command === "captain") {
         const clearCommand = () => {
           if (readComposerSnapshot().value !== snapshot.value) return false;
           // Sending /fork refuses a draft with attachments or context; the menu matches it.
@@ -2784,7 +2796,10 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
           return applied;
         };
         if (item.command === "fork") void onForkLatest?.(clearCommand);
-        else if (clearCommand()) onFreshSession?.();
+        else if (clearCommand()) {
+          if (item.command === "captain") void onBecomeCaptain?.();
+          else onFreshSession?.();
+        }
         return;
       }
       if (item.command === "side" || item.command === "btw") {
@@ -2963,7 +2978,11 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     (
       dispatchMode?: ComposerDispatchMode,
       submissionIntent?: ComposerSubmissionIntent,
-      options?: { readonly afterDictation?: boolean; readonly fromShortcut?: boolean },
+      options?: {
+        readonly afterDictation?: boolean;
+        readonly approvalsAtSend?: ReadonlyArray<PendingApproval>;
+        readonly fromShortcut?: boolean;
+      },
     ) => void
   >(() => {});
   const turnActive = phase === "running" || phase === "connecting";
@@ -2996,6 +3015,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     submissionIntent?: ComposerSubmissionIntent,
     options?: {
       readonly afterDictation?: boolean;
+      readonly approvalsAtSend?: ReadonlyArray<PendingApproval>;
       readonly fromShortcut?: boolean;
       readonly ctrlEnter?: boolean;
       readonly sendsQueuedMessage?: boolean;
@@ -3029,10 +3049,17 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       if (speechInput.freezesEditor) return null;
       const queuedOwnerKey = attachmentTargetKey;
       const cancelGeneration = composerAttachmentCancelGeneration(queuedOwnerKey);
+      // The typing guard may still hide an approval, which the user has not seen.
+      const approvalsAtSend = pendingApprovals.filter(
+        (approval) => !heldRequestIds.has(approval.requestId),
+      );
       submitAfterDictation(() => {
         if (composerAttachmentCancelGeneration(queuedOwnerKey) !== cancelGeneration) return;
         if (composerMountedRef.current && attachmentTargetKeyRef.current === queuedOwnerKey) {
-          submitComposerRef.current(dispatchMode, sendIntent, { afterDictation: true });
+          submitComposerRef.current(dispatchMode, sendIntent, {
+            afterDictation: true,
+            approvalsAtSend,
+          });
         }
       });
       return null;
@@ -3051,6 +3078,16 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     }
     if (composerSendHeld) {
       event?.preventDefault();
+      return null;
+    }
+    if (
+      options?.approvalsAtSend &&
+      !activePendingProgress &&
+      !isEditingQueuedMessage &&
+      hasNewApproval(options.approvalsAtSend, pendingApprovals)
+    ) {
+      // Show the approval that held the draft, even if the typing guard still hides it.
+      onTypingGuardSend();
       return null;
     }
     // Sending now would leave a still-compressing image out of the answer, so wait for it.
@@ -3429,7 +3466,9 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
           title: replyTo.subagents
             ? gt`Replying to ${{ titles: replyTo.subagents.map((subagent) => subagent.title).join(", ") }}`
             : gt({ context: "banner title; the message being replied to follows" })`Replying to`,
-          description: <ResponseReplyBarLink citation={replyTo.citation} />,
+          description: (
+            <ResponseReplyBarLink citation={replyTo.citation} threadRef={routeThreadRef} />
+          ),
           dismissLabel: gt`Cancel reply`,
           onDismiss: () => setComposerDraftReplyTo(composerDraftTarget, null),
         },
@@ -3728,7 +3767,11 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
   );
   const voiceBannerItem = composerVoiceBannerItem(
     speechInput.state,
-    { onRetry: () => void speechInput.start(), onDismiss: speechInput.cancel },
+    {
+      onRetry: () => void speechInput.start(),
+      onDismiss: speechInput.cancel,
+      retryDisabled: micDisabled,
+    },
     m,
   );
   const bannerStackItems = voiceBannerItem ? [voiceBannerItem, ...bannerItems] : bannerItems;
@@ -4236,7 +4279,15 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     ) {
       return true;
     }
-    if (!canStorePastedSecrets) return false;
+    // While the desktop's own server starts, the key waits to be secured.
+    if (
+      !canStorePastedSecrets &&
+      (earlyStart.environmentId !== environmentId ||
+        !supportsPastedSecretFiles ||
+        readEnvironmentScopeDenied(environmentId, AuthOrchestrationOperateScope))
+    ) {
+      return false;
+    }
     const moveToDraft = requiresSelections || isChoiceOnlyPendingQuestion;
     setPendingKeys(
       (current) => appendPendingKeys(current, paste.secrets),
@@ -4256,7 +4307,16 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       return true;
     }
     const remaining = importPastedComposerText(
-      { text: paste.text, context: clipboard.context },
+      {
+        // A removed key line can take a file's chip with it, and only question answers keep files without one.
+        text: questionAttachmentTarget
+          ? paste.text
+          : ensureInlineContextReferences(
+              paste.text,
+              clipboard.context?.records.filter((record) => record.kind === "file") ?? [],
+            ),
+        context: clipboard.context,
+      },
       importContextFragment,
     );
     if (selection && (remaining || selection.start !== selection.end)) {

@@ -28,6 +28,9 @@ import {
   McpAppUpdateModelContextInput,
 } from "./mcpApps.ts";
 import {
+  CaptainLinkedThreadError,
+  CaptainLinkedThreadInput,
+  CaptainLinkedThreadResult,
   PeerLink,
   PeerLinkClientPairingInput,
   PeerLinkLinkPairingInput,
@@ -352,6 +355,8 @@ import {
   OrchestrationV2WorktreeThreadIds,
   OrchestrationV2GetNativeChildWorkInput,
   OrchestrationV2GetNativeChildWorkResult,
+  OrchestrationV2CaptainDeletion,
+  OrchestrationV2GetCaptainDeletionInput,
   OrchestrationV2GetThreadTitlesInput,
   OrchestrationV2ThreadLinkMetadata,
   OrchestrationV2ThreadTitles,
@@ -689,6 +694,7 @@ export const WS_METHODS = {
   threadHandoffStart: "threadHandoff.start",
   threadHandoffCancel: "threadHandoff.cancel",
   threadHandoffAdopt: "threadHandoff.adopt",
+  captainsMoveLinkedThread: "captains.moveLinkedThread",
   peerLinksLink: "peerLinks.link",
   peerLinksSetAutomaticMoves: "peerLinks.setAutomaticMoves",
   peerLinksUnlink: "peerLinks.unlink",
@@ -1199,6 +1205,12 @@ const WsThreadHandoffAdoptRpc = Rpc.make(WS_METHODS.threadHandoffAdopt, {
   payload: Schema.Struct({ threadId: ThreadId }),
   success: Schema.Struct({}),
   error: Schema.Union([ThreadHandoffError, EnvironmentAuthorizationError]),
+});
+
+const WsCaptainsMoveLinkedThreadRpc = Rpc.make(WS_METHODS.captainsMoveLinkedThread, {
+  payload: CaptainLinkedThreadInput,
+  success: CaptainLinkedThreadResult,
+  error: Schema.Union([CaptainLinkedThreadError, EnvironmentAuthorizationError]),
 });
 
 const WsServerReclaimDatabaseSpaceRpc = Rpc.make(WS_METHODS.serverReclaimDatabaseSpace, {
@@ -2474,6 +2486,15 @@ const WsOrchestrationV2GetThreadTitlesRpc = Rpc.make(ORCHESTRATION_V2_WS_METHODS
   error: Schema.Union([OrchestrationV2GetShellSnapshotError, EnvironmentAuthorizationError]),
 });
 
+const WsOrchestrationV2GetCaptainDeletionRpc = Rpc.make(
+  ORCHESTRATION_V2_WS_METHODS.getCaptainDeletion,
+  {
+    payload: OrchestrationV2GetCaptainDeletionInput,
+    success: OrchestrationV2CaptainDeletion,
+    error: Schema.Union([OrchestrationV2GetShellSnapshotError, EnvironmentAuthorizationError]),
+  },
+);
+
 const WsOrchestrationV2GetThreadLinkMetadataRpc = Rpc.make(
   ORCHESTRATION_V2_WS_METHODS.getThreadLinkMetadata,
   {
@@ -2643,7 +2664,8 @@ export const WsSubscribeServerConfigRpc = Rpc.make(WS_METHODS.subscribeServerCon
     /** Send checkedAt-only provider and usage-limit polls as `checkStampsUpdated`; older clients reject the event type. */
     checkStampDeltas: Schema.optional(Schema.Boolean),
     /**
-     * Digest from `serverConfigSnapshotDigest` of the `ServerConfig` this client already holds.
+     * Digest from `serverConfigSnapshotDigest` of the `ServerConfig` this client already holds,
+     * or the `configDigest` that came with it.
      * When it matches, the server replies with `snapshotUnchanged` instead of resending the
      * snapshot; older servers ignore it and send the full snapshot.
      */
@@ -2889,6 +2911,7 @@ export const WsRpcGroup = RpcGroup.make(
   WsPeerLinksSubscribeChangesRpc,
   WsThreadHandoffOptionsRpc,
   WsThreadHandoffStartRpc,
+  WsCaptainsMoveLinkedThreadRpc,
   WsThreadHandoffCancelRpc,
   WsThreadHandoffAdoptRpc,
   WsPeerLinksLinkRpc,
@@ -3099,6 +3122,7 @@ export const WsRpcGroup = RpcGroup.make(
   WsOrchestrationV2GetArchivedShellSnapshotRpc,
   WsOrchestrationV2GetThreadFamilyRpc,
   WsOrchestrationV2GetThreadTitlesRpc,
+  WsOrchestrationV2GetCaptainDeletionRpc,
   WsOrchestrationV2GetThreadLinkMetadataRpc,
   WsOrchestrationV2GetWorktreeThreadIdsRpc,
   WsOrchestrationV2GetOlderDoneThreadsRpc,

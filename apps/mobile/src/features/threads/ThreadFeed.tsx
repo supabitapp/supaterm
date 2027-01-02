@@ -359,7 +359,9 @@ import {
   ThreadWorkLog,
   type RenderReasoning,
   WORK_GROUP_TOGGLE_HEIGHT,
+  workRowWraps,
 } from "./thread-work-log";
+import { viewedCitation } from "./viewedCitation";
 import { viewedImageSource } from "./viewedImageSource";
 import type { ViewedImageRenderer } from "./thread-work-log-detail";
 import { SubagentStatusDot } from "./SubagentStatusDot";
@@ -1583,6 +1585,7 @@ type MarkdownLinkReply = Pick<OrchestrationV2ProjectedTurnItem, "sourceThreadId"
 type WithGallery = ReturnType<typeof useFilePreviewGallery>;
 
 interface MarkdownLinkHandlers {
+  readonly threadRef: ScopedThreadRef | null;
   readonly appLinkContext?: AppLinkContext;
   readonly environmentId?: EnvironmentId;
   readonly onLinkPress: (
@@ -3403,7 +3406,6 @@ function UserMessageContent(props: UserMessageContentProps) {
     if (reference?.kind === "citation") {
       const citation = citations[Number(reference.contextId)]?.citation;
       if (!citation) return;
-      const { environmentId, threadId, messageId } = citation;
       Dialog.alert(
         gt({ context: "verb, quotes selected code into the prompt" })`Quote`,
         citation.text,
@@ -3412,8 +3414,10 @@ function UserMessageContent(props: UserMessageContentProps) {
           {
             text: gt`Go to message`,
             onPress: () => {
+              const { threadRef } = props.linkHandlers;
+              const { environmentId, threadId, messageId } = viewedCitation(citation, threadRef);
               requestThreadMessageJump(scopedThreadKey(environmentId, threadId), messageId);
-              if (selectedThread?.id !== threadId || props.environmentId !== environmentId)
+              if (threadRef?.threadId !== threadId || threadRef.environmentId !== environmentId)
                 openThreadLink(scopeThreadRef(environmentId, threadId));
             },
           },
@@ -4270,6 +4274,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
     ? [{ id: "add-to-message", title: gt`Add to message` }]
     : [];
   const markdownLinkHandlers: MarkdownLinkHandlers = {
+    threadRef: detailRef,
     environmentId: props.environmentId,
     appLinkContext: { environmentId: props.environmentId, cwd: props.workspaceRoot ?? null },
     fileEmbedLabel: (href, standalone) =>
@@ -5375,7 +5380,9 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
         // Unopened work rows retain their premeasured fast path.
         return entry.activities.some(
           (activity) =>
-            activity.prominent || threadWorkRowNeedsMeasurement(activity.id, expandedWorkRows),
+            activity.prominent ||
+            threadWorkRowNeedsMeasurement(activity.id, expandedWorkRows) ||
+            workRowWraps(activity),
         )
           ? undefined
           : collapsedWorkLogHeight(entry.activities, entry.continuesWorkLog);

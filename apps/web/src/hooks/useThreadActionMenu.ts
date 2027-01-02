@@ -46,7 +46,7 @@ import { openThreadHandoffDialog, readCanMoveThreads } from "../state/threadHand
 import { threadEnvironment } from "../state/threads";
 import { threadTriagePermitted, useOrchestrationCommand } from "../state/use-orchestration-command";
 import { readEnvironmentScope } from "../state/session";
-import { readThreadShell, readProjects } from "../state/entities";
+import { readEnvironmentCaptainsEnabled, readProjects, readThreadShell } from "../state/entities";
 import { usePrimaryEnvironmentId } from "../state/environments";
 import { readLocalApi } from "../localApi";
 import { markDoneAndAdvance, snoozeAndAdvance } from "../markDoneAndAdvance";
@@ -67,6 +67,14 @@ import {
 import { hasUnseenCompletion } from "@supaterm/client-runtime/state/thread-row-status";
 import { useCopyToClipboard } from "./useCopyToClipboard";
 import { type NewThreadHandler, useNewThreadHandler } from "./useHandleNewThread";
+import {
+  canRemoveFromCaptain,
+  captainMenuState,
+  captainOfMenu,
+  linkedCaptainOf,
+} from "@supaterm/client-runtime/state/captain";
+import { captainRefOf, readCaptainsFor, useMoveToCaptain } from "./useMoveToCaptain";
+import { useSetThreadCaptain } from "./useSetThreadCaptain";
 import { useClientSettings } from "./useSettings";
 import { canTurnThreadIntoProject, useThreadActions } from "./useThreadActions";
 import { msg, type M, useMessages } from "gt-react";
@@ -79,6 +87,17 @@ function failureToast(title: string, error: unknown, m: M) {
       description: thrownErrorMessage(error, m) ?? m(msg("An error occurred.")),
     }),
   );
+}
+
+/** The captain that runs the thread and can give it back. */
+function readCaptainRunning(thread: EnvironmentThreadShell): ScopedThreadRef | null {
+  const linked = linkedCaptainOf(thread);
+  const { parentThreadId } = thread.lineage;
+  if (linked !== null || parentThreadId == null) return linked;
+  const parentRef = scopeThreadRef(thread.environmentId, parentThreadId);
+  return canRemoveFromCaptain(thread.source, parentThreadId) && readThreadShell(parentRef)?.captain
+    ? parentRef
+    : null;
 }
 
 export async function newThreadOnBranch(
@@ -128,6 +147,8 @@ export function useThreadActionMenu(input: {
     turnThreadIntoProject,
   } = useThreadActions();
   const setThreadGroups = useSetThreadGroups();
+  const setThreadCaptain = useSetThreadCaptain();
+  const moveToCaptain = useMoveToCaptain();
   const regenerateThreadTitle = useOrchestrationCommand(threadEnvironment.regenerateTitle, {
     reportFailure: false,
   });
@@ -203,6 +224,11 @@ export function useThreadActionMenu(input: {
       if (group) void setThreadGroups([{ thread, group }]);
       return;
     }
+    if (action.startsWith("captain:")) {
+      const captain = captainOfMenu(action, readCaptainsFor([thread]));
+      if (captain) void moveToCaptain([threadRef], { to: captainRefOf(captain) });
+      return;
+    }
     const reportFailure = async (
       title: string,
       run: () => Promise<AtomCommandResult<unknown, unknown>>,
@@ -219,6 +245,15 @@ export function useThreadActionMenu(input: {
       case "ungroup":
         void setThreadGroups(ungrouped([thread]));
         return;
+      case "make-captain":
+      case "end-captain":
+        void setThreadCaptain(threadRef, action === "make-captain");
+        return;
+      case "leave-captain": {
+        const captain = readCaptainRunning(thread);
+        if (captain !== null) void moveToCaptain([threadRef], { from: captain });
+        return;
+      }
       case "find":
         onFind?.(threadRef);
         return;
@@ -368,9 +403,9 @@ export function useThreadActionMenu(input: {
       }
       case "delete": {
         if (confirmThreadDelete) {
-          const confirmed = await settlePromise(() =>
+          const confirmed = await settlePromise(async () =>
             api.dialogs.confirm(
-              threadDeleteConfirmation({ title: thread.title, threadRefs: [threadRef] }, m),
+              await threadDeleteConfirmation({ title: thread.title, threadRefs: [threadRef] }, m),
               { variant: "destructive" },
             ),
           );
@@ -417,6 +452,9 @@ export function useThreadActionMenu(input: {
           canPopout: threadPopoutsSupported && (threadPopoutWindowsEnabled || poppedOut),
           isPoppedOut: poppedOut,
           ...(groups ? { grouped: !!thread.group, groups } : {}),
+          captain: captainMenuState(thread, readEnvironmentCaptainsEnabled(thread.environmentId)),
+          captains: readCaptainsFor([thread]),
+          canLeaveCaptain: readCaptainRunning(thread) !== null,
           branch: thread.branch ?? null,
           projectFilter: null,
           isPinned: thread.pinnedAt != null,

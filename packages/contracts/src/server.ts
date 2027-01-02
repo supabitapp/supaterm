@@ -1206,6 +1206,8 @@ export const ServerConfig = Schema.Struct({
    */
   shellThreadFamilies: Schema.optionalKey(Schema.Boolean),
   threadLinkMetadata: Schema.optionalKey(Schema.Boolean),
+  /** The server answers `getCaptainDeletion`. Older servers have no captains. */
+  captainDeletion: Schema.optionalKey(Schema.Boolean),
   /**
    * The shell can leave older done threads out of snapshots (`omitOlderDone`), and
    * `getOlderDoneThreads` serves them. Only servers that also advertise `shellThreadFamilies`.
@@ -1234,7 +1236,10 @@ export const ServerConfig = Schema.Struct({
   /** `secrets.storePasted` may read the key through a secret provider reference. */
   pastedSecretReferences: Schema.optionalKey(Schema.Boolean),
   scratchWorkspaceRoot: Schema.optionalKey(TrimmedNonEmptyString),
+  /** Supaterm's own projects folder. Older clients take any project directly inside it as a new one. */
   newProjectsRoot: Schema.optionalKey(TrimmedNonEmptyString),
+  /** Where New project creates folders. Older servers omit it and use `newProjectsRoot`. */
+  newProjectDestination: Schema.optionalKey(TrimmedNonEmptyString),
   /**
    * The latest stall long enough to notice, sent only for a few minutes after
    * it. A client that reconnects reads it to say why the host stopped
@@ -1378,10 +1383,19 @@ export const ServerConfigSettingsUpdatedPayload = Schema.Struct({
 });
 export type ServerConfigSettingsUpdatedPayload = typeof ServerConfigSettingsUpdatedPayload.Type;
 
+const SnapshotDigest = {
+  /**
+   * The server's `serverConfigSnapshotDigest` of `config`. A client of another version decodes
+   * other defaults and drops unknown fields, so only this value matches as its `knownConfigDigest`.
+   */
+  configDigest: Schema.optionalKey(TrimmedNonEmptyString),
+};
+
 export const ServerConfigStreamSnapshotEvent = Schema.Struct({
   version: Schema.Literal(1),
   type: Schema.Literal("snapshot"),
   config: ServerConfig,
+  ...SnapshotDigest,
 });
 export type ServerConfigStreamSnapshotEvent = typeof ServerConfigStreamSnapshotEvent.Type;
 
@@ -1389,6 +1403,7 @@ export const ServerConfigStreamCompactSnapshotEvent = Schema.Struct({
   version: Schema.Literal(1),
   type: Schema.Literal("compactSnapshot"),
   config: CompactServerConfig,
+  ...SnapshotDigest,
 });
 export type ServerConfigStreamCompactSnapshotEvent =
   typeof ServerConfigStreamCompactSnapshotEvent.Type;
@@ -1428,9 +1443,10 @@ const encodeServerSettingsJson = Schema.encodeSync(Schema.toCodecJson(ServerSett
 /**
  * Deterministic digest of a `ServerConfig` snapshot, excluding per-connect transient fields,
  * stream-only fields, provider `checkedAt` stamps, and client-loaded machine catalogs when
- * `catalogDigest` stands for them.
+ * `catalogDigest` stands for them. `sentSettings` is the settings JSON as a server of another
+ * version sent it, which gives that server's digest.
  */
-export function serverConfigSnapshotDigest(config: ServerConfig): string {
+export function serverConfigSnapshotDigest(config: ServerConfig, sentSettings?: unknown): string {
   const {
     serverTime: _serverTime,
     lastEventLoopStall: _lastEventLoopStall,
@@ -1443,7 +1459,7 @@ export function serverConfigSnapshotDigest(config: ServerConfig): string {
   } = config;
   return canonicalJsonDigest({
     ...rest,
-    settings: encodeServerSettingsJson(settings),
+    settings: sentSettings ?? encodeServerSettingsJson(settings),
     providers: providers.map(normalizeProviderForSnapshotDigest),
   });
 }

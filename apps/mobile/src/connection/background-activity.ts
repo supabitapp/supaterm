@@ -18,6 +18,7 @@ import * as Stream from "effect/Stream";
 import * as SubscriptionRef from "effect/SubscriptionRef";
 import { AppState } from "react-native";
 
+import { whenLaunchQuietOnScreen } from "../lib/launchSettled";
 import * as MobileStorage from "../persistence/mobile-storage";
 import {
   observeMobileBackgroundActivitySubscription,
@@ -62,7 +63,7 @@ export const layerObserver = Layer.succeed(
   }),
 );
 
-export const layerReporter = Layer.effectDiscard(
+const layerReports = Layer.effectDiscard(
   Effect.gen(function* () {
     const registry = yield* EnvironmentRegistry.EnvironmentRegistry;
     const storage = yield* MobileStorage.MobileStorage;
@@ -199,4 +200,13 @@ export const layerReporter = Layer.effectDiscard(
       Effect.forkScoped({ startImmediately: true }),
     );
   }),
+);
+
+// Its first report goes to every machine at once. It asks hosts to keep work going for an app on
+// screen, so one that is left before that has nothing to report.
+export const layerReporter = Layer.effectDiscard(
+  Effect.promise(whenLaunchQuietOnScreen).pipe(
+    Effect.andThen(Layer.build(layerReports)),
+    Effect.forkScoped,
+  ),
 );

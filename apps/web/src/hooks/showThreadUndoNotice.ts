@@ -20,7 +20,14 @@ type UndoResult =
   | { readonly _tag: "Refused"; readonly message: string };
 
 type UndoOptions = {
-  action: "Done" | "Snoozed" | "Unpinned" | "Archived" | "Discarded";
+  action:
+    | "Done"
+    | "Snoozed"
+    | "Unpinned"
+    | "Archived"
+    | "Discarded"
+    | "MovedToCaptain"
+    | "RemovedFromCaptain";
   undo: () => Promise<UndoResult | undefined>;
   failureTitle: string;
   claim: ReturnType<typeof ThreadUndo.begin>;
@@ -44,6 +51,10 @@ const SUMMARY = {
     msg`Unpinned ${plural({ count }, { one: part`${{ count }} thread`, other: part`${{ count }} threads` })}`,
   Archived: ({ count }: { count: number }) =>
     msg`Archived ${plural({ count }, { one: part`${{ count }} thread`, other: part`${{ count }} threads` })}`,
+  MovedToCaptain: ({ count }: { count: number }) =>
+    msg`Moved ${plural({ count }, { one: part`${{ count }} thread`, other: part`${{ count }} threads` })} to the captain`,
+  RemovedFromCaptain: ({ count }: { count: number }) =>
+    msg`Removed ${plural({ count }, { one: part`${{ count }} thread`, other: part`${{ count }} threads` })} from the captain`,
   Discarded: ({ count }: { count: number }) =>
     msg`Discarded ${plural({ count }, { one: part`${{ count }} draft`, other: part`${{ count }} drafts` })}`,
 } satisfies Record<UndoOptions["action"], (values: { count: number }) => string | Msg>;
@@ -57,6 +68,9 @@ const UNDONE = {
     msg`Undid unpin of ${plural({ count }, { one: part`${{ count }} thread`, other: part`${{ count }} threads` })}`,
   Archived: ({ count }: { count: number }) =>
     msg`Undid archive of ${plural({ count }, { one: part`${{ count }} thread`, other: part`${{ count }} threads` })}`,
+  // Moving back is a move of its own.
+  MovedToCaptain: SUMMARY.RemovedFromCaptain,
+  RemovedFromCaptain: SUMMARY.MovedToCaptain,
   Discarded: ({ count }: { count: number }) =>
     msg`Undid discard of ${plural({ count }, { one: part`${{ count }} draft`, other: part`${{ count }} drafts` })}`,
 } satisfies Record<UndoOptions["action"], (values: { count: number }) => string | Msg>;

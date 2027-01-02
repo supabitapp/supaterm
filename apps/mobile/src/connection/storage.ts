@@ -23,6 +23,7 @@ import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 
 import { mobileThreadTriageOutboxStore } from "../state/thread-triage-outbox-storage";
+import { appState } from "./background-activity";
 import * as CatalogStore from "./catalog-store";
 
 function targetPersistenceError(
@@ -45,7 +46,7 @@ function targetPersistenceError(
 
 export const layer = Layer.effectContext(
   Effect.gen(function* () {
-    const catalog = yield* CatalogStore.make();
+    const catalog = yield* CatalogStore.make(appState);
 
     const targetStore = Persistence.ConnectionTargetStore.of({
       list: catalog.read.pipe(
@@ -115,7 +116,9 @@ export const layer = Layer.effectContext(
         "Persistence.ConnectionRegistrationStore.setLastConnectedRoute",
       )((environmentId, routeId) =>
         catalog
-          .update((document) => setLastConnectedRouteInCatalog(document, environmentId, routeId))
+          .updateSoon((document) =>
+            setLastConnectedRouteInCatalog(document, environmentId, routeId),
+          )
           .pipe(Effect.mapError((error) => targetPersistenceError("set-connection-routes", error))),
       ),
     });

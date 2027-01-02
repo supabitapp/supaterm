@@ -207,6 +207,11 @@ export function PaletteRow(props: {
         </View>
         {detail ? <View className={props.threadsOnly ? "ps-8" : "ps-10"}>{detail}</View> : null}
       </View>
+      {props.item.offline ? (
+        <Text className={cn("shrink-0 text-sm", mutedForegroundClassName)}>
+          {gt({ context: "connection status" })`Offline`}
+        </Text>
+      ) : null}
       {props.threadsOnly ? (
         <View className="w-3.5 shrink-0">
           {status ? <ThreadStatusGlyph status={status} selected={props.selected} /> : null}

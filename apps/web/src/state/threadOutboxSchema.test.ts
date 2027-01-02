@@ -1,4 +1,11 @@
-import { CommandId, EnvironmentId, MessageId, ThreadId } from "@supaterm/contracts/baseSchemas";
+import {
+  CommandId,
+  EnvironmentId,
+  MessageId,
+  ProjectId,
+  ThreadId,
+} from "@supaterm/contracts/baseSchemas";
+import { ProviderInstanceId } from "@supaterm/contracts/providerInstance";
 import * as Schema from "effect/Schema";
 import { describe, expect, it } from "vite-plus/test";
 
@@ -66,6 +73,50 @@ describe("stored thread outbox compatibility", () => {
       startFromOrigin: true,
     });
     expect(await restored.payload.localAttachments[0]?.bytes?.text()).toBe("notes");
+  });
+
+  it("starts a queued captain as a captain", () => {
+    const entry = queuedWorktree();
+    const createThread = {
+      projectId: ProjectId.make("project"),
+      title: "Run the release",
+      modelSelection: { instanceId: ProviderInstanceId.make("claudeAgent"), model: "haiku" },
+      runtimeMode: "full-access" as const,
+      branch: null,
+      worktreePath: null,
+      createdAt: "2026-10-09T00:00:00Z",
+      captain: true,
+    };
+    const saved = encodeStoredOutboxEntry({
+      ...entry,
+      payload: {
+        ...entry.payload,
+        input: { ...entry.payload.input, bootstrap: { createThread } },
+      },
+    });
+    expect(decodeStored(saved).payload.input.bootstrap?.createThread).toEqual(createThread);
+    // An older tab would send the prompt to an ordinary thread.
+    const decodeOlderBuild = Schema.decodeUnknownSync(
+      Schema.Struct({ ...StoredOutboxEntry.fields, schemaVersion: Schema.Literals([1, 2, 4, 5]) }),
+    );
+    expect(() => decodeOlderBuild(saved)).toThrow();
+  });
+
+  it("keeps a provisional workspace away from tabs that would send it as it is", () => {
+    const { pendingWorktree: _, ...payload } = queuedWorktree().payload;
+    const provisionalWorkspace = { projectCwd: "/project" };
+    const saved = encodeStoredOutboxEntry({
+      ...queuedWorktree(),
+      payload: { ...payload, provisionalWorkspace },
+    });
+    expect(decodeStored(saved).payload.provisionalWorkspace).toEqual(provisionalWorkspace);
+    const decodeOlderBuild = Schema.decodeUnknownSync(
+      Schema.Struct({
+        ...StoredOutboxEntry.fields,
+        schemaVersion: Schema.Literals([1, 2, 4, 5, 6]),
+      }),
+    );
+    expect(() => decodeOlderBuild(saved)).toThrow();
   });
 
   it("prevents older tabs from reading a worktree request without its workspace intent", () => {

@@ -137,7 +137,9 @@ const SETTINGS_SEARCH_TERMS = {
     msg("Unarchive project"),
   ],
   SettingsOrganization: [
+    msg("Labs"),
     msg("Fold background updates"),
+    msg("Captains"),
     msg({ context: "settings search keyword" })`language`,
     msg({ context: "settings search keyword" })`locale`,
     msg({ context: "settings search keyword" })`translation`,
@@ -165,7 +167,7 @@ const SETTINGS_SEARCH_TERMS = {
     msg({ context: "settings search keyword" })`fallback model`,
     msg({ context: "settings search keyword" })`thread titles`,
     msg({ context: "settings search keyword" })`new projects`,
-    msg("Base folder"),
+    msg("Projects folder"),
     msg({ context: "settings search keyword" })`default workspace`,
     msg({ context: "settings search keyword" })`default permissions`,
     msg({ context: "settings search keyword" })`access`,

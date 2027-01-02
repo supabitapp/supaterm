@@ -15,7 +15,7 @@ export const OpenCode2ProviderCapabilities = {
     canForkThread: true,
     canForkFromTurn: true,
     canForkFromSubagentThread: false,
-    forkWhileSourceActive: "none",
+    forkWhileSourceActive: "stable",
     exposesNativeThreadId: true,
   },
   turns: {

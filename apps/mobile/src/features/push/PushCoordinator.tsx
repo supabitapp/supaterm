@@ -188,6 +188,12 @@ export function installPushTaps(navigate: (href: string) => void) {
   };
 }
 
+/** Keeps a thread's Live Activity wanted after a send, also before `PushCoordinator` mounts. */
+export const installActivitySends = () =>
+  gateway
+    ? onThreadOutboxEnqueue((message) => noteActivitySend(message.environmentId, message.threadId))
+    : () => {};
+
 export const eligiblePushHosts = Atom.make((get) =>
   get(workspaceConnections.environmentsAtom).filter(
     (env) =>
@@ -354,13 +360,9 @@ export function PushCoordinator() {
       }
     });
     const device = listenForTokenRotation(refreshAll);
-    const sends = onThreadOutboxEnqueue((message) =>
-      noteActivitySend(message.environmentId, message.threadId),
-    );
     return () => {
       app.remove();
       device.remove();
-      sends();
       stopFilter();
     };
   }, [catalog, network]);

@@ -36,6 +36,7 @@ import * as HostProcess from "@supaterm/shared/HostProcess";
 import packageJson from "../../package.json" with { type: "json" };
 import * as ProcessRunner from "../processRunner.ts";
 import { windowsPowerShellPath } from "@supaterm/shared/windowsSystem";
+import { rebuildReleaseTar, releasePatchSource } from "./releasePatch.ts";
 import {
   compareExactServiceVersions,
   isExactServiceVersion,
@@ -472,8 +473,74 @@ const fetchNamedReleaseAsset = Effect.fn("cloud.pinned_runtime.fetch_named_relea
   },
 );
 
+const skipPatch = (cause: Cause.Cause<unknown>) =>
+  Effect.logWarning("Could not patch the installed Supaterm; downloading the full release.", {
+    cause,
+  }).pipe(Effect.as(undefined));
+
+/** A rebuilt tar did not unpack, for example on a nearly full disk. */
+class PatchedUnpackError extends Schema.TaggedError<PatchedUnpackError>()("PatchedUnpackError", {
+  cause: PinnedRuntimeInstallError,
+}) {}
+
+/**
+ * Rebuilds the tar inside `archiveName` from the newest installed release that the checksums list
+ * a patch for. Returns the path of the verified tar, or undefined when no patch applies or
+ * anything fails, which leaves the full archive to download.
+ */
+const rebuildFromPatch = Effect.fn("cloud.pinned_runtime.rebuild_from_patch")(function* (
+  input: PinnedRuntimeInstallInput,
+  platformKey: CliArchivePlatformKey,
+  archiveName: string,
+  checksums: ReadonlyMap<string, string>,
+  releaseAssets: ReadonlyMap<string, string> | undefined,
+) {
+  const patches = Array.from(checksums, ([name, patchSha256]) => ({
+    name,
+    patchSha256,
+    version: releasePatchSource(archiveName, name) ?? "",
+  }))
+    .filter(({ version }) => isExactServiceVersion(version))
+    .toSorted((left, right) => compareExactServiceVersions(right.version, left.version));
+  for (const { name, patchSha256, version } of patches) {
+    const installed = pinnedRuntimePaths(input.path, input.baseDir, version, input.platform);
+    const sentinel = yield* input.fs.readFileString(installed.sentinelPath).pipe(Effect.option);
+    if (Option.isNone(sentinel) || sentinel.value.trim() !== version) continue;
+    const patch = yield* fetchNamedReleaseAsset(
+      input,
+      name,
+      "downloading the Supaterm release patch",
+      releaseAssets,
+      { expected: patchSha256, platformKey },
+    );
+    input.onProgress?.({ stage: "verify" });
+    // Acquiring cannot be interrupted, which suits a rebuild that cannot stop midway.
+    return yield* Effect.acquireRelease(
+      Effect.tryPromise({
+        try: () =>
+          rebuildReleaseTar({
+            patch,
+            patchSha256,
+            installedDir: installed.versionDir,
+            // A prune removes what a crash leaves under this prefix.
+            outputPrefix: input.path.join(
+              pinnedRuntimeVersionsDir(input.path, input.baseDir),
+              PINNED_RUNTIME_STAGING_PREFIX,
+            ),
+          }),
+        catch: (cause) =>
+          new PinnedRuntimeInstallError({ step: "applying the Supaterm release patch", cause }),
+      }),
+      (tarPath) => input.fs.remove(tarPath, { force: true }).pipe(Effect.ignore),
+    );
+  }
+  return undefined;
+}, Effect.catchCause(skipPatch));
+
+/** The verified archive's bytes, or the path of its verified tar rebuilt from a patch. */
 const downloadArchive = Effect.fn("cloud.pinned_runtime.download_archive")(function* (
   input: PinnedRuntimeInstallInput,
+  allowPatch: boolean,
 ) {
   const platformKey = cliArchivePlatformKey(input.platform, input.arch);
   if (platformKey === undefined) {
@@ -482,7 +549,14 @@ const downloadArchive = Effect.fn("cloud.pinned_runtime.download_archive")(funct
     });
   }
   input.onProgress?.({ stage: "download", received: 0, total: undefined });
-  const { fileName, expected, releaseAssets } = yield* publishedArchive(input, platformKey);
+  const { fileName, expected, releaseAssets, checksums } = yield* publishedArchive(
+    input,
+    platformKey,
+  );
+  const rebuilt = allowPatch
+    ? yield* rebuildFromPatch(input, platformKey, fileName, checksums, releaseAssets)
+    : undefined;
+  if (rebuilt !== undefined) return rebuilt;
   const archive = yield* fetchNamedReleaseAsset(
     input,
     fileName,
@@ -507,18 +581,20 @@ const downloadArchive = Effect.fn("cloud.pinned_runtime.download_archive")(funct
 const installFromArchive = Effect.fn("cloud.pinned_runtime.install_archive")(function* (
   input: PinnedRuntimeInstallInput,
   stagingDir: string,
-  archive: Uint8Array,
+  archive: Uint8Array | string,
 ) {
   const { fs, path } = input;
   const archivePath = path.join(stagingDir, PINNED_RUNTIME_ARCHIVE_FILE);
-  yield* fs
-    .writeFile(archivePath, archive)
-    .pipe(
-      Effect.mapError(
-        (cause) =>
-          new PinnedRuntimeInstallError({ step: "writing the Supaterm release archive", cause }),
-      ),
-    );
+  yield* (
+    typeof archive === "string"
+      ? fs.rename(archive, archivePath)
+      : fs.writeFile(archivePath, archive)
+  ).pipe(
+    Effect.mapError(
+      (cause) =>
+        new PinnedRuntimeInstallError({ step: "writing the Supaterm release archive", cause }),
+    ),
+  );
   input.onProgress?.({ stage: "extract" });
   const extractStep = "extracting the Supaterm release archive";
   // The archive wraps everything in one directory named after its stem;
@@ -588,7 +664,7 @@ const publishedArchive = Effect.fn("cloud.pinned_runtime.published_archive")(fun
       step: `finding ${fileName} in the Supaterm release checksums`,
     });
   }
-  return { fileName, expected, releaseAssets };
+  return { fileName, expected, releaseAssets, checksums };
 });
 
 const isPinnedRuntimeInstallError = Schema.is(PinnedRuntimeInstallError);
@@ -601,6 +677,7 @@ export const isUnpublishedRelease = (error: unknown): error is PinnedRuntimeInst
 
 const installPinnedRuntime = Effect.fn("cloud.pinned_runtime.ensure_installed")(function* (
   input: PinnedRuntimeInstallInput,
+  allowPatch: boolean,
 ) {
   const { fs } = input;
   const paths = pinnedRuntimePaths(input.path, input.baseDir, input.version, input.platform);
@@ -663,7 +740,7 @@ const installPinnedRuntime = Effect.fn("cloud.pinned_runtime.ensure_installed")(
   );
   // Downloads are buffered in memory and can take hours; staging only once they finish keeps a
   // staging directory's age a sign of abandonment for prunes in other processes.
-  const archive = yield* downloadArchive(input);
+  const archive = yield* downloadArchive(input, allowPatch);
   const stagingDir = yield* fs
     .makeTempDirectory({
       directory: versionsDir,
@@ -685,7 +762,11 @@ const installPinnedRuntime = Effect.fn("cloud.pinned_runtime.ensure_installed")(
   };
 
   return yield* Effect.gen(function* () {
-    yield* installFromArchive(input, stagingDir, archive);
+    yield* installFromArchive(input, stagingDir, archive).pipe(
+      Effect.mapError((cause) =>
+        typeof archive === "string" ? new PatchedUnpackError({ cause }) : cause,
+      ),
+    );
 
     input.onProgress?.({ stage: "validate" });
     yield* input.validate(stagingPaths);
@@ -734,7 +815,21 @@ const installPinnedRuntime = Effect.fn("cloud.pinned_runtime.ensure_installed")(
 });
 
 export const ensurePinnedRuntimeInstalled = (input: PinnedRuntimeInstallInput) =>
-  pinnedRuntimeInstallLock.withPermit(installPinnedRuntime(input));
+  pinnedRuntimeInstallLock.withPermit(
+    // The scope and staging directory are cleaned up before the full archive is tried.
+    Effect.scoped(installPinnedRuntime(input, true)).pipe(
+      Effect.catchTags({
+        PatchedUnpackError: ({ cause }) =>
+          skipPatch(Cause.fail(cause)).pipe(
+            Effect.andThen(
+              Effect.scoped(installPinnedRuntime(input, false)).pipe(
+                Effect.catchTags({ PatchedUnpackError: (error) => Effect.fail(error.cause) }),
+              ),
+            ),
+          ),
+      }),
+    ),
+  );
 
 const PINNED_RUNTIME_STAGING_PREFIX = ".staging-";
 const PINNED_RUNTIME_PRUNED_PREFIX = ".pruned-";

@@ -282,8 +282,14 @@ export function ledgerWindowCopy(window: LimitPoolWindow, pool: LimitPool, resol
   };
 }
 
-export function ledgerDisplay(pool: LimitPool, now: number, reveal: boolean, resolve: M = mSource) {
-  const { columns, rows, next, ready } = usageLimitLedger(pool, now);
+export function ledgerDisplay(
+  pool: LimitPool,
+  now: number,
+  reveal: boolean,
+  resolve: M = mSource,
+  showOtherModels = true,
+) {
+  const { columns, rows, next, ready } = usageLimitLedger(pool, now, showOtherModels);
   const fields = columns.map((column) => ({
     ...column,
     ...ledgerWindowCopy(column.window, pool, resolve),

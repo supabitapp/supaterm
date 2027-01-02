@@ -7,7 +7,7 @@ The setting belongs to each environment, and a project can override it; see [Set
 ## Override it for specific tasks
 
 - **Source control**: **Settings → Source control & issues → Source control writer model** writes branch names, commit messages, and pull request text. Off uses the text generation model.
-- **Review guides**: **Settings → Source control & issues → Review guide model** reads the whole change over many steps, so a stronger model helps. It needs a coding agent that can read the checkout, such as Codex or Claude.
+- **Review guides**: **Settings → Source control & issues → Review guide model** reads the whole change over many steps, so a stronger model helps. It needs a coding agent that can read the checkout, such as Codex, Claude, or Grok Build.
 - **Voice**: **Settings → Voice → Cleanup model** cleans up transcripts with a cheaper or faster model. Off uses the text generation model; see [Voice input](./voice-input.md).
 - **Thread titles**: **Settings → Threads → Thread title instructions** are added to the prompt for new and regenerated titles, such as "Keep titles to a few words."
 

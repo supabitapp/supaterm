@@ -18,6 +18,7 @@ import type {
   ModelContextRecord,
   ThreadContextRecord,
 } from "@supaterm/contracts/composerContext";
+import type { ScopedThreadRef } from "@supaterm/contracts/environment";
 import type { PreviewAnnotationPayload } from "@supaterm/contracts/ipc";
 import { formatAttachmentSize } from "@supaterm/client-runtime/state/attachments";
 import { useFormattingLocale } from "~/i18n/I18nProvider";
@@ -107,6 +108,8 @@ export type ComposerDraftContextRecord =
 
 export interface ComposerContextActions {
   environmentId: EnvironmentId | null;
+  /** The thread the composer writes to. */
+  threadRef: ScopedThreadRef | null;
   cwd?: string | undefined;
   projectId?: ProjectId | undefined;
   expandImage: (imageId: string) => void;
@@ -119,6 +122,7 @@ export interface ComposerContextActions {
 
 export const ComposerContextActionsContext = createContext<ComposerContextActions>({
   environmentId: null,
+  threadRef: null,
   expandImage: () => {},
   expandVideo: () => {},
   openFile: () => {},

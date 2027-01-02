@@ -67,6 +67,9 @@ const SESSION_LOSS_RETRY_DELAY_MS = 250;
 const CONNECTION_ESTABLISHMENT_TIMEOUT = "15 seconds";
 const synchronizationTimeout = Duration.millis(ConnectionDriver.ROUTE_SNAPSHOT_TIMEOUT_MS);
 const REPLACEMENT_RETRY_NANOS = Duration.toNanosUnsafe("1 second");
+// A replacement can fail while the new network still comes up. It is tried again, each time after
+// twice as long, for as long as the old socket's probe is unanswered.
+const REDIAL_RETRY_NANOS = Duration.toNanosUnsafe("250 millis");
 const QUICK_PROBE = { timeout: "3 seconds", checksHost: true } as const;
 const STANDARD_PROBE = { timeout: "15 seconds", checksHost: true } as const;
 const SOCKET_ONLY_PROBE = { timeout: STANDARD_PROBE.timeout, checksHost: false } as const;
@@ -1077,12 +1080,17 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
   const isLongResume = (signal: ConnectedLeaseSignal) =>
     signal._tag === "Wakeup" && signal.afterLongBackground === true;
 
+  const entersNetwork = (signal: ConnectedLeaseSignal) =>
+    signal._tag === "NetworkChanged"
+      ? signal.wasOffline
+      : signal._tag === "Wakeup" && signal.reason === "network-changed";
+
   const answersQuickly = (routeKind: ConnectionRouteKind | undefined) =>
     routeKind === "loopback" || routeKind === "lan";
 
   // Relay sockets close when iOS suspends the tunnel, and an SSH tunnel costs
   // too much to open on speculation, so only direct routes race a replacement at once.
-  const racesReplacementOnResume = (routeKind: ConnectionRouteKind | undefined) =>
+  const racesReplacementAtOnce = (routeKind: ConnectionRouteKind | undefined) =>
     routeKind === "lan" || routeKind === "tailnet" || routeKind === "vpn" || routeKind === "public";
 
   // Only loopback and LAN answer within 3 seconds reliably. A tailnet
@@ -1265,7 +1273,7 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
       let replacementFiber =
         next._tag === "Wakeup" &&
         next.afterLongBackground === true &&
-        racesReplacementOnResume(routeKind)
+        racesReplacementAtOnce(routeKind)
           ? yield* startReplacement(lease)
           : undefined;
       const cancelLosingReplacement = Effect.gen(function* () {
@@ -1276,6 +1284,22 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
           .discardStarted(losing)
           .pipe(Effect.forkScoped({ startImmediately: true, uninterruptible: true }));
       }).pipe(Effect.uninterruptible);
+      // Counts the replacements that failed on the network the device just entered.
+      let failedRedials: number | undefined;
+      let redialAt: bigint | undefined;
+      const redial = Effect.gen(function* () {
+        redialAt = undefined;
+        replacementFiber = yield* startReplacement(lease);
+      });
+      // A direct socket most likely went with its network, so its answer is not worth a wait. Nor
+      // is a replacement that was dialed on the old one.
+      const redialOnNewNetwork = Effect.fnUntraced(function* (signal: ConnectedLeaseSignal) {
+        if (!entersNetwork(signal) || !racesReplacementAtOnce(routeKind)) return;
+        failedRedials = 0;
+        yield* cancelLosingReplacement;
+        yield* redial;
+      });
+      yield* redialOnNewNetwork(next);
       let silentSocket: Fiber.Fiber<"silent" | "alive"> | undefined;
       // A signal during a running check, such as a network change that kills
       // the socket, needs a fresh check only if the running one sees a frame.
@@ -1300,7 +1324,8 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
       let raceEnd = raceEndFor(plan, longResumeStartedAt);
       let deadline = longResumeStartedAt + Duration.toNanosUnsafe(plan.timeout);
       for (;;) {
-        const remaining = deadline - (yield* Clock.monotonicTimeNanos);
+        const now = yield* Clock.monotonicTimeNanos;
+        const remaining = deadline - now;
         // A socket cannot answer while the device reports offline, so the probe waits it out.
         const parked = (yield* Ref.get(intent)).network === "offline";
         yield* holdOffline(parked);
@@ -1321,14 +1346,19 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
             ),
           ),
           (replacementFiber ? Fiber.await(replacementFiber) : Effect.never).pipe(
-            Effect.map((exit) => ({
-              _tag: "ReplacementSettled" as const,
-              connected: Exit.isSuccess(exit),
-            })),
+            Effect.map((exit) => ({ _tag: "ReplacementSettled" as const, exit })),
           ),
+          (redialAt === undefined || parked
+            ? Effect.never
+            : Effect.sleep(Duration.nanos(redialAt > now ? redialAt - now : 0n))
+          ).pipe(Effect.as({ _tag: "RedialDue" as const })),
         ]);
+        if (probeEvent._tag === "RedialDue") {
+          yield* redial;
+          continue;
+        }
         if (probeEvent._tag === "ReplacementSettled") {
-          if (probeEvent.connected) {
+          if (Exit.isSuccess(probeEvent.exit)) {
             diagnose?.({ type: "finished", outcome: "replaced" });
             yield* stopSilentSocketCheck;
             handingOver = lease.session;
@@ -1336,6 +1366,11 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
           }
           if (replacementFiber) yield* replacement.discardStarted(replacementFiber);
           replacementFiber = undefined;
+          const failure = probeEvent.exit.cause.reasons.find(Cause.isFailReason)?.error;
+          if (failedRedials !== undefined && failure?._tag === "ConnectionTransientError") {
+            const delay = REDIAL_RETRY_NANOS * 2n ** BigInt(failedRedials++);
+            redialAt = (yield* Clock.monotonicTimeNanos) + delay;
+          }
           if (raceEnd !== undefined) {
             const retryAt = (yield* Clock.monotonicTimeNanos) + REPLACEMENT_RETRY_NANOS;
             if (retryAt < deadline) deadline = retryAt;
@@ -1344,6 +1379,7 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
         }
         if (probeEvent._tag === "SocketAlive") {
           silentSocket = undefined;
+          failedRedials = redialAt = undefined;
           yield* cancelLosingReplacement;
           // A frame shows the socket still works, so its probe gets the usual resume time.
           if (longResume) {
@@ -1430,6 +1466,7 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
           silentSocket = undefined;
           if (back.checksHost) yield* startSilentSocketCheck();
         }
+        yield* redialOnNewNetwork(probeEvent.signal);
         const signalPlan = probePlanFor(probeEvent.signal, routeKind);
         if (signalPlan !== undefined) {
           // A retry or network signal wants a definite answer, even when its

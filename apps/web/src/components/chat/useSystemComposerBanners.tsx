@@ -32,6 +32,8 @@ import type { ComposerBannerStackItem } from "./ComposerBannerStack";
 import { ENVIRONMENT_RECONNECT_WARNING_GRACE_MS } from "../ChatView.logic";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { Button } from "../ui/button";
+import { Spinner } from "../ui/spinner";
+import { isElectron } from "../../env";
 import {
   refusedUpdateReason,
   serverUpdateFailureText,
@@ -222,7 +224,26 @@ export function useSystemComposerBanners(input: SystemComposerBannersInput) {
         unavailableConnection.phase === "reconnecting");
     const suppressUnavailableBanner =
       environmentReconnecting && (updateRunning || !reconnectWarningGraceElapsed);
-    if (activeEnvironmentUnavailableState && unavailableConnection && !suppressUnavailableBanner) {
+    if (
+      activeEnvironmentUnavailableState &&
+      !suppressUnavailableBanner &&
+      isElectron &&
+      unavailableConnection?.phase === "connecting" &&
+      activeEnvironment?.entry.target._tag === "PrimaryConnectionTarget"
+    ) {
+      // The desktop's own server on its first connect is still starting.
+      items.push({
+        id: `environment-unavailable:${activeEnvironmentUnavailableState.environmentId}`,
+        variant: "default",
+        group: "environment",
+        icon: <Spinner size="sm" />,
+        title: gt`Connecting to ${{ label: activeEnvironmentUnavailableState.label }}…`,
+      });
+    } else if (
+      activeEnvironmentUnavailableState &&
+      unavailableConnection &&
+      !suppressUnavailableBanner
+    ) {
       const unsupported = unavailableConnection.phase === "unsupported";
       items.push({
         id: `environment-unavailable:${activeEnvironmentUnavailableState.environmentId}`,

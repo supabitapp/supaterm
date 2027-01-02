@@ -144,16 +144,17 @@ Type `:skill-name` to use the same skill picker as a text expander on web, deskt
 - Skills also appear in the `/` menu unless you turn off **Settings → Chat → Show skills in slash menu**.
 - `/compact` reduces context usage when the provider supports it. Web and desktop also offer compaction from the context meter. To prepare a shorter context while the agent works, turn on **Background compaction** in **Settings → Labs** for the environment. Claude and Pi may use extra tokens. Codex requires remote compaction v2. For automatic idle compaction on Claude, see [compact long conversations](./providers-claude.md#compact-long-conversations).
 - `/clear` starts a fresh provider session in the same thread. Earlier messages and diffs stay visible above a **New session** divider.
+- `/captain` makes the thread a [captain](./subagents.md#captains-beta), which runs other threads for you, once you turn on **Captains**. Text after the command is sent as your first request.
 - `/fork` forks the thread from its latest finished turn and opens the fork, like **Fork thread** in the thread details or command palette.
 - Codex picks up [MCP server changes](./tools.md#mcp-servers) from **Settings → Tools** on your next message once background work finishes. If a change to skills, plugins, or MCP servers hasn’t taken effect, run **Restart agent session** from the command palette.
 - `/supaterm-commitee` and `/supaterm-advisor` ask other agents for a plan or a second opinion once you turn on [Committee and advisor](./subagents.md#committee-and-advisor).
 
 ## Goals
 
-With Codex, Claude, and OpenCode 2.2.5+, send `/goal <criteria>` (for example, `/goal all tests in packages/api pass`) so the agent keeps working across turns until the goal is met.
+With Codex, Claude, Grok Build, and OpenCode 2.2.5+, send `/goal <criteria>` (for example, `/goal all tests in packages/api pass`) so the agent keeps working across turns until the goal is met.
 
 - `/goal` shows the current goal; `/goal clear` removes it.
-- Codex and OpenCode support `/goal pause` and `/goal resume` (stopping pauses the goal).
+- Codex, Grok Build, and OpenCode support `/goal pause` and `/goal resume` (stopping pauses the goal).
 - On Claude, stopping ends the current turn but keeps the goal active for your next message.
 - Sending a new goal or `/goal resume` while working interrupts the current turn unless queued; `/goal clear` and `/goal pause` interrupt only when the agent is actively working on the goal.
 

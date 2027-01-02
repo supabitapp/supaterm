@@ -1,3 +1,7 @@
+import {
+  createCaptainRequestAtoms,
+  createRunningCaptainAtom,
+} from "@supaterm/client-runtime/state/captain";
 import { useAtomValue } from "@effect/atom-react";
 import type { EnvironmentThreadShell } from "@supaterm/client-runtime/state/shell";
 import { scopedThreadKey } from "@supaterm/client-runtime/environment";
@@ -41,6 +45,10 @@ export { threadFamilies };
 export const olderDoneThreads = createOlderDoneThreadAtoms(
   connectionAtomRuntime,
   environmentShell.stateAtom,
+  {
+    catalogValueAtom: environmentCatalog.catalogValueAtom,
+    hiddenThreadTagsAtom: serverEnvironment.hiddenThreadTagsAtom,
+  },
 );
 export const environmentThreadShells = createEnvironmentThreadShellAtoms({
   catalogValueAtom: environmentCatalog.catalogValueAtom,
@@ -107,6 +115,19 @@ export const childThreadApprovalsAtom = createChildThreadApprovalsAtom({
   childThreadInputsAtom: environmentThreadShells.childThreadInputsAtom,
   pendingRequestsAtom: environmentThreadDetails.pendingRequestsAtom,
 });
+
+export const { captainRequestThreadsAtom, captainRequestsAtom, shownCaptainRequestAtom } =
+  createCaptainRequestAtoms({
+    captainThreadInputsAtom: environmentThreadShells.captainThreadInputsAtom,
+    threadShellAtom: environmentThreadShells.threadShellAtom,
+    pendingRequestsAtom: environmentThreadDetails.pendingRequestsAtom,
+    quietThreadAtom: environmentThreadDetails.quietThreadAtom,
+    assistantMessageTextAtom: environmentThreadDetails.assistantMessageTextAtom,
+  });
+export const runningCaptainAtom = createRunningCaptainAtom({
+  threadShellAtom: environmentThreadShells.quietThreadShellAtom,
+});
+
 // A send waits on local storage before startTurn runs; its outbox entry shows the thread meanwhile.
 const sidebarSnapshotAtom = Atom.family((environmentId: EnvironmentId) =>
   Atom.make((get) =>
@@ -182,7 +203,7 @@ export function createLocalKeepAliveEnvironmentIdsAtom(
 export const runningThreadKeepAliveAtom = createRunningThreadKeepAliveAtom({
   environmentIdsAtom: createLocalKeepAliveEnvironmentIdsAtom(environmentCatalog.catalogValueAtom),
   threadsAtom: environmentThreadShells.environmentThreadsAtom,
-  stateAtom: environmentThreads.stateAtom,
+  stateAtom: environmentThreads.backgroundStateAtom,
 });
 
 /** Saves each listed thread's latest page as it stops working, whatever screen shows. */

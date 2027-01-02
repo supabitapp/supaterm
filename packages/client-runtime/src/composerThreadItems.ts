@@ -20,6 +20,7 @@ import { fileBasename } from "@supaterm/shared/path";
 import type { EnvironmentProject, EnvironmentThreadShell } from "./state/models.ts";
 import {
   filterWithoutMovedCopies,
+  isFoundUnderParent,
   type ThreadOpenLedger,
   type ThreadSearchShell,
 } from "./state/threadSearch.ts";
@@ -67,7 +68,15 @@ export function matchComposerProjectItems<Project extends ComposerProjectCandida
 export type ComposerThreadCandidate = ThreadSearchShell &
   Pick<EnvironmentThreadShell, "archivedAt" | "lineage"> &
   Partial<
-    Pick<EnvironmentThreadShell, "delegatedFrom" | "handoff" | "movedFrom" | "keptAfterHandoff">
+    Pick<
+      EnvironmentThreadShell,
+      | "delegatedFrom"
+      | "handoff"
+      | "movedFrom"
+      | "keptAfterHandoff"
+      | "parentMoved"
+      | "doneOverride"
+    >
   >;
 
 export interface ComposerThreadItem {
@@ -119,7 +128,7 @@ export function matchComposerThreadItems(
       canReferenceThread(input, shell.environmentId) &&
       !(shell.environmentId === input.environmentId && shell.id === input.excludeThreadId) &&
       shell.archivedAt === null &&
-      shell.delegatedFrom == null &&
+      !isFoundUnderParent(shell) &&
       (isListedThreadLineage(shell.lineage) || isOwnSideChat(shell)),
   );
   const score = (shell: ComposerThreadCandidate, options: { readonly typos: boolean }) =>

@@ -408,7 +408,11 @@ function closeThreadTerminal(
     return normalized;
   }
 
-  const remainingTerminalIds = normalized.terminalIds.filter((id) => id !== terminalId);
+  const ordered = terminalGroupsInDisplayOrder(
+    normalized.terminalGroups,
+    normalized.terminalIds,
+  ).flatMap((group) => group.terminalIds);
+  const remainingTerminalIds = ordered.filter((id) => id !== terminalId);
   if (remainingTerminalIds.length === 0) {
     return {
       ...createDefaultThreadTerminalUiState(),
@@ -416,7 +420,7 @@ function closeThreadTerminal(
     };
   }
 
-  const closedTerminalIndex = normalized.terminalIds.indexOf(terminalId);
+  const closedTerminalIndex = ordered.indexOf(terminalId);
   const groupTerminalIds =
     normalized.terminalGroups.find((group) => group.terminalIds.includes(terminalId))
       ?.terminalIds ?? [];

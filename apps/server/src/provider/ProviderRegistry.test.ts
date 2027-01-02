@@ -1543,6 +1543,32 @@ it.layer(
         message: "Pi is available, but Supaterm could not refresh its models and commands.",
       } satisfies ServerProvider;
 
+      it("clears default options after a completed Pi refresh but not a failed one", () => {
+        const thinking = createModelCapabilities({
+          optionDescriptors: [
+            selectDescriptor("thinking", "Thinking", [{ id: "high", label: "High" }]),
+          ],
+        });
+        const plain = createModelCapabilities({ optionDescriptors: [] });
+        const previous = {
+          ...cachedProvider,
+          models: [{ ...defaultModel, capabilities: thinking }],
+        } satisfies ServerProvider;
+        const completed = {
+          ...cachedProvider,
+          models: [{ ...defaultModel, capabilities: plain }],
+        } satisfies ServerProvider;
+
+        assert.deepStrictEqual(
+          ProviderRegistry.mergeProviderSnapshot(previous, failedProvider).models[0]?.capabilities,
+          thinking,
+        );
+        assert.deepStrictEqual(
+          ProviderRegistry.mergeProviderSnapshot(previous, completed).models,
+          completed.models,
+        );
+      });
+
       it("retains Pi inventories during incomplete probes without restoring removed custom models", () => {
         const incompleteProviders = [
           pendingProvider,
@@ -1998,6 +2024,7 @@ it.layer(
             },
             orchestrationAdapter: {} as ProviderInstance["orchestrationAdapter"],
             textGeneration: {} as ProviderInstance["textGeneration"],
+            investigatesCheckout: true,
           } satisfies ProviderInstance;
           const layerInstanceRegistry = Layer.succeed(
             ProviderInstanceRegistry.ProviderInstanceRegistry,
@@ -2028,6 +2055,8 @@ it.layer(
               (yield* registry.getProviders)[0]?.models,
               refreshedProvider.models,
             );
+            // Clients offer the provider for review guides only when its snapshot says so.
+            assert.isTrue((yield* registry.getProviders)[0]?.supportsReviewGuides);
           }).pipe(
             Effect.provide(
               ProviderRegistry.layer.pipe(

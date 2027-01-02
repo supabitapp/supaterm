@@ -1343,10 +1343,12 @@ it.layer(layerBase)("OrchestratorMcpService activity", (it) => {
     "requestSecret returns the unsaved note for a declined, cancelled or timed-out card",
     () =>
       Effect.gen(function* () {
-        const outcomes = ["declined", "cancelled", "pending"] as const;
+        const outcomes = ["declined", "cancelled", "pending", "declined, then steered"] as const;
         const results = yield* Effect.forEach(outcomes, (outcome) => {
           const dispatched: Array<OrchestrationV2ServerCommand> = [];
           const shell = makeShell({ threadId: parentThreadId, title: "Parent" });
+          const thenSteered = outcome === "declined, then steered";
+          let answered = !thenSteered;
           const projection = () => {
             const card = dispatched.find((command) => command.type === "secret_request.record");
             return makeProjection(shell, {
@@ -1361,7 +1363,7 @@ it.layer(layerBase)("OrchestratorMcpService activity", (it) => {
                         id: card.turnItemId,
                         threadId: parentThreadId,
                         runId: activeRunId,
-                        secretStatus: outcome,
+                        secretStatus: !answered ? "pending" : thenSteered ? "declined" : outcome,
                       }),
                     ],
             });
@@ -1377,6 +1379,13 @@ it.layer(layerBase)("OrchestratorMcpService activity", (it) => {
                 dispatched.push(command);
                 return emptyDispatchResult;
               }),
+            // The user answers the card, then sends a message before its next read.
+            awaitUserSteer: () =>
+              thenSteered
+                ? Effect.sleep("100 millis").pipe(
+                    Effect.tap(() => Effect.sync(() => (answered = true))),
+                  )
+                : Effect.never,
             awaitActiveSteerDelivery: () =>
               Effect.sync(() => {
                 steerWaits += 1;
@@ -1415,6 +1424,12 @@ it.layer(layerBase)("OrchestratorMcpService activity", (it) => {
           },
           {
             result: { status: "timed_out", note: SECRET_REQUEST_UNSAVED_NOTE.timed_out },
+            recorded: ["pending", "cancelled"],
+            steerWaits: 0,
+          },
+          // The steer tries to close the card, which keeps the answer it already has.
+          {
+            result: { status: "declined", note: SECRET_REQUEST_UNSAVED_NOTE.declined },
             recorded: ["pending", "cancelled"],
             steerWaits: 0,
           },

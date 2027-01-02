@@ -44,6 +44,7 @@ import {
   COMPOSER_CONTEXT_CLIPBOARD_MIME,
   decodeComposerContextFragment,
 } from "@supaterm/shared/composerContextClipboard";
+import { serializeAssistantCitation } from "@supaterm/shared/assistantCitations";
 import { injectHtmlRenderBootstrap } from "@supaterm/shared/htmlRender";
 import { DEFAULT_RESOLVED_KEYBINDINGS } from "@supaterm/shared/keybindings";
 import {
@@ -185,25 +186,26 @@ function hostClockAhead(aheadMs: number): Disposable {
   };
 }
 
+const pendingCommandApproval = (id: RuntimeRequestId, createdAt: string) => ({
+  id,
+  nodeId: NodeId.make("approvals-node"),
+  providerTurnId: null,
+  nativeRequestRef: null,
+  kind: "command" as const,
+  status: "pending" as const,
+  responseCapability: {
+    type: "live" as const,
+    providerSessionId: ProviderSessionId.make("approvals-session"),
+  },
+  createdAt: DateTime.makeUnsafe(createdAt),
+  resolvedAt: null,
+});
+
 it("the approve shortcut answers the approval the timeline shows first", async () => {
   const history = threadWithHistory("approvals", 1);
   const runId = history.runs[0]!.id;
   const olderRequest = RuntimeRequestId.make("older-approval");
   const newerRequest = RuntimeRequestId.make("newer-approval");
-  const pendingRequest = (id: RuntimeRequestId, createdAt: string) => ({
-    id,
-    nodeId: NodeId.make("approvals-node"),
-    providerTurnId: null,
-    nativeRequestRef: null,
-    kind: "command" as const,
-    status: "pending" as const,
-    responseCapability: {
-      type: "live" as const,
-      providerSessionId: ProviderSessionId.make("approvals-session"),
-    },
-    createdAt: DateTime.makeUnsafe(createdAt),
-    resolvedAt: null,
-  });
   // The older request's item is paged out of the loaded history, so it shows below the newer one.
   const thread = {
     ...history,
@@ -212,8 +214,8 @@ it("the approve shortcut answers the approval the timeline shows first", async (
       approvalRequestItem(history.id, runId, "newer-approval-item", 2, newerRequest, "pnpm test"),
     ],
     runtimeRequests: [
-      pendingRequest(olderRequest, "2026-03-17T19:12:29.000Z"),
-      pendingRequest(newerRequest, "2026-03-17T19:12:30.000Z"),
+      pendingCommandApproval(olderRequest, "2026-03-17T19:12:29.000Z"),
+      pendingCommandApproval(newerRequest, "2026-03-17T19:12:30.000Z"),
     ],
   };
   using _environment = installFakeEnvironment([thread], {
@@ -1981,4 +1983,137 @@ it("keeps a side chat with an unsent draft when closing its pane", async () => {
   expect(dispatchedCommands().map((command) => command.type)).not.toContain("thread.delete");
   await act(() => panes.reopenClosed(workspace));
   await expect.element(editor).toHaveTextContent("unfinished notes");
+});
+
+it("a quote a fork inherited from a side chat opens on the reply in the fork", async () => {
+  await page.viewport(1400, 900);
+  const parent = threadWithHistory("parent-quoted", 1);
+  const history = threadWithHistory("side-quoted", 2);
+  const quote = serializeAssistantCitation({
+    version: 1,
+    environmentId: ENVIRONMENT_ID,
+    threadId: history.id,
+    messageId: MessageId.make("side-quoted-assistant-0"),
+    text: "Answer 0",
+    start: 0,
+    end: 8,
+    prefix: "",
+    suffix: " for side-quoted.",
+  });
+  const sideChat = {
+    ...history,
+    sideChatOf: parent.id,
+    items: history.items.map((item) =>
+      item.id === "side-quoted-user-1" && item.type === "user_message"
+        ? { ...item, text: `${quote} Explain this part` }
+        : item,
+    ),
+  };
+  const fork = { ...threadWithHistory("fork-quoted", 0), items: sideChat.items };
+  using _environment = installFakeEnvironment([parent, sideChat, fork]);
+  await using app = await openApp(`/${ENVIRONMENT_ID}/${fork.id}`);
+
+  await userEvent.click(page.getByRole("link", { name: "View cited assistant text: Answer 0" }));
+
+  await vi.waitFor(() => expect(app.router.state.location.hash).toContain("assistant-citation="));
+  expect(app.router.state.location.pathname).toBe(`/${ENVIRONMENT_ID}/${fork.id}`);
+  await vi.waitFor(() =>
+    expect(document.querySelector("[data-citation-highlighted]")?.textContent).toContain(
+      "Answer 0 for side-quoted.",
+    ),
+  );
+});
+
+it("a captain's chat hides its work, takes its threads' approvals and opens them beside it", async () => {
+  await page.viewport(1800, 900);
+  const history = threadWithHistory("captain-main", 1);
+  const [prompt, reply] = history.items;
+  const captain = {
+    ...history,
+    shell: { captain: { promotedAt: "2026-03-01T00:00:00.000Z" } },
+    items: [
+      prompt!,
+      reply!,
+      {
+        id: TurnItemId.make("captain-main-message"),
+        threadId: history.id,
+        runId: reply!.runId,
+        nodeId: null,
+        providerThreadId: null,
+        providerTurnId: null,
+        nativeItemRef: null,
+        parentItemId: null,
+        ordinal: 2,
+        status: "completed" as const,
+        title: null,
+        startedAt: reply!.startedAt,
+        completedAt: reply!.completedAt,
+        updatedAt: reply!.updatedAt,
+        type: "dynamic_tool" as const,
+        toolName: "mcp__supaterm__message_user",
+        input: {},
+        output: { sentMessage: "Both fixes are merged." },
+      },
+    ],
+  };
+  const approvalId = RuntimeRequestId.make("captain-worker-approval");
+  const approval = pendingCommandApproval(approvalId, "2026-03-17T19:12:29.000Z");
+  const worker = {
+    ...threadWithHistory("captain-worker", 1),
+    runtimeRequests: [approval],
+    shell: {
+      status: "waiting" as const,
+      activityRunStatus: "waiting" as const,
+      pendingRuntimeRequest: {
+        id: approvalId,
+        kind: "command" as const,
+        createdAt: approval.createdAt,
+      },
+      lineage: {
+        rootThreadId: captain.id,
+        parentThreadId: captain.id,
+        relationshipToParent: "subagent" as const,
+      },
+    },
+  };
+  const captainRef = scopeThreadRef(ENVIRONMENT_ID, captain.id);
+  using _environment = installFakeEnvironment([captain, worker], { acceptCommands: true });
+  await using app = await openApp(`/${ENVIRONMENT_ID}/${captain.id}`);
+  const sent = page.getByText("Both fixes are merged.");
+  const work = page.getByText(`Answer 0 for ${captain.id}.`);
+  await expect.element(sent).toBeVisible();
+  await expect.element(work).not.toBeInTheDocument();
+
+  const request = page.getByRole("region", { name: `${worker.title} needs you` });
+  await userEvent.click(request.getByRole("button", { name: "Approve", exact: true }));
+  await vi.waitFor(() =>
+    expect(dispatchedCommands()).toContainEqual(
+      expect.objectContaining({
+        type: "runtime-request.respond",
+        threadId: worker.id,
+        requestId: approvalId,
+        decision: "accept",
+      }),
+    ),
+  );
+
+  await userEvent.click(page.getByRole("button", { name: "Toggle thread details panel" }));
+  await userEvent.click(page.getByRole("button", { name: "Show captain activity" }));
+  await expect.element(work).toBeVisible();
+  await userEvent.click(page.getByRole("button", { name: "Hide captain activity" }));
+  await expect.element(work).not.toBeInTheDocument();
+
+  await userEvent.click(request.getByRole("button", { name: worker.title }));
+  await expect.element(page.getByText(`Answer 0 for ${worker.id}.`)).toBeVisible();
+  await expect.element(sent).toBeVisible();
+  expect(app.router.state.location.pathname).toBe(`/${ENVIRONMENT_ID}/${worker.id}`);
+
+  await userEvent.click(page.getByRole("button", { name: "Ask the captain" }));
+  await vi.waitFor(() =>
+    expect(app.router.state.location.pathname).toBe(`/${ENVIRONMENT_ID}/${captain.id}`),
+  );
+  expect(
+    useComposerDraftStore.getState().getComposerDraft(captainRef)?.referenceContexts,
+  ).toMatchObject([{ kind: "thread", threadId: worker.id }]);
+  await expect.element(page.getByText(`Answer 0 for ${worker.id}.`)).toBeVisible();
 });

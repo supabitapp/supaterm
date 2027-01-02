@@ -641,6 +641,19 @@ export const Rpc = {
     );
   },
 
+  advanceUntilConnected(box: HostRef, options: { readonly maxSeconds: number }): StoryStep {
+    return doStep(`advance clock until ${box.environmentId} connects`, (state) =>
+      Effect.gen(function* () {
+        yield* state.host(box).awaitSocket(0);
+        for (let i = 0; i < options.maxSeconds; i += 1) {
+          yield* TestClock.adjust("1 second");
+          if ((yield* state.currentState(box.environmentId))?.phase === "connected") break;
+        }
+        expect((yield* state.currentState(box.environmentId))?.phase).toBe("connected");
+      }),
+    );
+  },
+
   sendConfig(box: HostRef, action: ConfigFrameAction, requestIndex = 0): StoryStep {
     return doStep(`send config frame on ${box.environmentId}`, (state) => {
       const host = state.host(box);

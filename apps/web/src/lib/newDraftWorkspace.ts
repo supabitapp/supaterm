@@ -24,7 +24,11 @@ import type { Project } from "~/types";
 import { resolveNewDraftStartFromOrigin } from "./chatThreadActions";
 import { draftHasUnsentWork } from "./draftHasUnsentWork";
 import { seedDraftModelSelection } from "./seedDraftModelSelection";
-import { peekSupatermProjectFile, readSupatermProjectFile } from "./supatermProjectFileDefaults";
+import {
+  peekSupatermProjectFile,
+  readSupatermProjectFile,
+  readSupatermProjectFileForDelivery,
+} from "./supatermProjectFileDefaults";
 
 export interface NewDraftWorkspace {
   readonly envMode: DraftThreadEnvMode;
@@ -43,6 +47,7 @@ function draftWorkspaceSource(projectRef: ScopedProjectRef, serverConfig: DraftS
       : null;
   const workspaceFor = (projectFile: SupatermProjectFile | null): NewDraftWorkspace => {
     const envMode = resolveNewThreadEnvMode({
+      projectId: project?.id ?? null,
       projectSettings: resolveProjectSettings(
         serverSettings,
         project?.id ?? null,
@@ -81,6 +86,19 @@ function isConnected(environmentId: EnvironmentId) {
     .includes(environmentId);
 }
 
+function whenEnvironmentConnects(environmentId: EnvironmentId) {
+  return new Promise<void>((resolve) => {
+    const stop = appAtomRegistry.subscribe(
+      environmentSummaries.connectedEnvironmentIdsAtom,
+      (connected) => {
+        if (!connected.includes(environmentId)) return;
+        stop();
+        resolve();
+      },
+    );
+  });
+}
+
 /** The workspace a new thread in the project starts with. */
 export async function resolveNewDraftWorkspace(
   projectRef: ScopedProjectRef,
@@ -95,6 +113,25 @@ export async function resolveNewDraftWorkspace(
           projectFileSource.workspaceRoot,
         ),
   );
+}
+
+/** The workspace for a queued message that was sent before its project's default was known. */
+export async function resolveProvisionalWorkspace(
+  projectRef: ScopedProjectRef,
+  serverConfig: DraftServerConfig,
+): Promise<NewDraftWorkspace & { readonly tracksFolders: boolean }> {
+  const { projectFileSource, workspaceFor } = draftWorkspaceSource(projectRef, serverConfig);
+  const projectFile =
+    projectFileSource === null
+      ? null
+      : await readSupatermProjectFileForDelivery(
+          projectFileSource.environmentId,
+          projectFileSource.workspaceRoot,
+        );
+  return {
+    ...workspaceFor(projectFile),
+    tracksFolders: (readProject(projectRef)?.trackedFolders?.length ?? 0) > 0,
+  };
 }
 
 async function destinationWorkspace(
@@ -147,6 +184,7 @@ interface PendingWorkspaceDefault {
   // A reused draft keeps an earlier "manual" marker; only a switch to manual after opening is a choice.
   readonly openedManual: boolean;
   readonly settled: Promise<void>;
+  readonly awaitsConnection: (() => boolean) | undefined;
 }
 
 const pendingWorkspaceDefaults = new Map<DraftId, PendingWorkspaceDefault>();
@@ -170,6 +208,7 @@ export function trackPendingWorkspaceDefault(
   projectRef: ScopedProjectRef,
   workspace: NewDraftWorkspace,
   resolution: Promise<NewDraftWorkspace>,
+  awaitsConnection?: () => boolean,
 ) {
   const { getDraftSession, setDraftThreadContext } = useComposerDraftStore.getState();
   const settled = resolution
@@ -202,6 +241,7 @@ export function trackPendingWorkspaceDefault(
     workspace,
     openedManual: getDraftSession(draftId)?.environmentSelection === "manual",
     settled,
+    awaitsConnection,
   };
   pendingWorkspaceDefaults.set(draftId, pending);
 }
@@ -270,9 +310,19 @@ export function readPendingWorkspaceDefault(
   const checkout = usePendingCheckouts.getState().get(draftId);
   if (checkout) return checkout.settled;
   const pending = pendingWorkspaceDefaults.get(draftId);
-  if (pending === undefined) return null;
+  // A send before the connection goes to the outbox at once.
+  if (pending === undefined || pending.awaitsConnection?.()) return null;
   const draft = useComposerDraftStore.getState().getDraftSession(draftId);
   return acceptsWorkspaceDefault(draft, pending) ? pending.settled : null;
+}
+
+/** Whether a send that did not wait for the connection carries a workspace nobody chose. */
+export function hasProvisionalWorkspace(draftId: DraftId): boolean {
+  const pending = pendingWorkspaceDefaults.get(draftId);
+  return (
+    pending?.awaitsConnection !== undefined &&
+    acceptsWorkspaceDefault(useComposerDraftStore.getState().getDraftSession(draftId), pending)
+  );
 }
 
 /**
@@ -288,12 +338,20 @@ export function openNewDraftWorkspace(
   readonly applyProjectFile: (draftId: DraftId) => void;
 } {
   const { projectFileSource, workspaceFor } = draftWorkspaceSource(projectRef, serverConfig);
-  if (projectFileSource === null || !isConnected(projectFileSource.environmentId)) {
+  if (projectFileSource === null) {
     return { workspace: workspaceFor(null), applyProjectFile: () => {} };
   }
   const { environmentId, workspaceRoot } = projectFileSource;
-  const projectFileRead = readSupatermProjectFile(environmentId, workspaceRoot);
-  const cachedProjectFile = peekSupatermProjectFile(environmentId, workspaceRoot);
+  const readProjectFile = () => readSupatermProjectFile(environmentId, workspaceRoot);
+  // The home page opens its draft while the server still connects. An environment query
+  // can fail then, so the read waits for the connection.
+  const connected = isConnected(environmentId);
+  const projectFileRead = connected
+    ? readProjectFile()
+    : whenEnvironmentConnects(environmentId).then(readProjectFile);
+  const cachedProjectFile = connected
+    ? peekSupatermProjectFile(environmentId, workspaceRoot)
+    : undefined;
   if (cachedProjectFile !== undefined) {
     return { workspace: workspaceFor(cachedProjectFile), applyProjectFile: () => {} };
   }
@@ -304,6 +362,7 @@ export function openNewDraftWorkspace(
       projectRef,
       workspace,
       projectFileRead.then(workspaceFor),
+      connected ? undefined : () => !isConnected(environmentId),
     );
   return { workspace, applyProjectFile };
 }

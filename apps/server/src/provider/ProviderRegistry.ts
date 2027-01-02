@@ -398,9 +398,10 @@ const mergeProviderModels = (
   }
 
   const previousBySlug = new Map(previousModels.map((model) => [model.slug, model] as const));
-  // Copilot loads models and their options together, so a ready model without options has none.
+  // A complete Pi or Copilot inventory reports all options, including none on a new default.
   const optionsAreComplete =
-    provider.driver === ProviderDriverKind.make("githubCopilot") && provider.status === "ready";
+    (provider.driver === ProviderDriverKind.make("githubCopilot") && provider.status === "ready") ||
+    (provider.driver === ProviderDriverKind.make("pi") && !shouldRetainMissingModels);
   const preserveDefault =
     nextModels.length > 0 && !nextModels.some((model) => model.isDefault === true);
   const mergedModels = nextModels.map((model) => {
@@ -594,7 +595,7 @@ const snapshotInstanceKey = (provider: ServerProvider): ProviderInstanceId => {
 // `ProviderInstanceRegistry` rebuilds an instance (e.g. because its settings
 // changed), a fresh source rides the new PubSub instead of a closed one.
 const buildSnapshotSource = (instance: ProviderInstance): ProviderSnapshotSource => ({
-  supportsReviewGuides: instance.textGeneration.supportsReviewGuides === true,
+  supportsReviewGuides: instance.investigatesCheckout === true,
   instanceId: instance.instanceId,
   driverKind: instance.driverKind,
   getSnapshot: instance.snapshot.getSnapshot,

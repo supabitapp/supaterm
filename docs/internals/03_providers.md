@@ -37,6 +37,10 @@ clients read declared capabilities, never provider names.
   fake one by auto-answering approvals. A stored mode that is no longer offered falls back to
   Supervised. Pass native approval and question option IDs through unchanged, and make every request
   declinable. A misleading permission claim in Supaterm is a Supaterm bug: fix it in shared code.
+- **A captain only talks and coordinates.** Leave out Supaterm's general instructions, because its
+  brief comes with its messages, and remove the agent's own tools where the provider allows it. Its
+  calls to Supaterm's tools ask for approval as in any thread of its mode. Limits set for the
+  captain's own session must never narrow the modes of the threads it runs.
 - **Startup phases come from real signals.** Report `startupPhase` only from a notification or an
   awaited request with one meaning, never a timer, and clear it once the provider can be doing
   something else. A session that serves several threads names the one it describes with
@@ -94,6 +98,8 @@ These have broken more than one adapter:
   so check for listeners before replacing a process. A shared process ends with its last thread.
 - **Terminal settlement.** Completion, Stop, provider error and process exit must all settle open tool
   calls, subagents and pending requests.
-- **Usage limits.** Report quota and rate limits as `usage_limit`, with the reset time when known.
+- **Usage limits.** Report quota limits as `usage_limit`, with the reset time when known. When the
+  provider tells a short rate limit apart, keep the ordinary failure class and set `rateLimited` on
+  the event.
 - **Symlinked workspaces.** Test a symlinked path such as macOS `/tmp`. Providers that compare
   canonical paths break when cwd handling disagrees.

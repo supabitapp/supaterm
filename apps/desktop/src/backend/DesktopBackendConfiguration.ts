@@ -9,6 +9,7 @@ import {
 } from "@supaterm/shared/desktopReadinessProof";
 import * as HostProcess from "@supaterm/shared/HostProcess";
 import { mergePathValues } from "@supaterm/shared/shell";
+import { makeTailscaleServeTailnetStore } from "@supaterm/tailscale";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
 import * as SecureRandom from "effect/crypto/SecureRandom";
@@ -18,6 +19,7 @@ import * as Hex from "effect/encoding/Hex";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
+import * as Path from "effect/Path";
 import * as PlatformError from "effect/PlatformError";
 import * as Ref from "effect/Ref";
 import * as Result from "effect/Result";
@@ -879,6 +881,10 @@ export const make = Effect.gen(function* () {
       hostTailscaleServe: {
         tailscaleServeEnabled: backendExposure.tailscaleServeEnabled,
         tailscaleServePort: backendExposure.tailscaleServePort,
+        tailnetStore: yield* makeTailscaleServeTailnetStore(environment.stateDir).pipe(
+          Effect.provideService(FileSystem.FileSystem, fileSystem),
+          Effect.provideService(Path.Path, environment.path),
+        ),
       },
     }).pipe(
       Effect.provideService(DesktopEnvironment.DesktopEnvironment, environment),

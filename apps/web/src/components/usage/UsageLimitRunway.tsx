@@ -318,11 +318,13 @@ export function UsageLimitRunway({
   pools,
   now,
   showMachine,
+  showOtherModels,
   aside,
 }: {
   readonly pools: readonly LimitPool[];
   readonly now: number;
   readonly showMachine: boolean;
+  readonly showOtherModels: boolean;
   readonly aside: ReactNode;
 }) {
   const m = useMessages();
@@ -334,6 +336,7 @@ export function UsageLimitRunway({
     {
       reveal: false,
       showUsed,
+      showOtherModels,
       times: { clock: true, hour12 },
       providerLabel: limitProviderLabel,
     },

@@ -7,6 +7,7 @@ import {
   type OrchestrationV2Run,
   type OrchestrationV2RunStatus,
   type OrchestrationV2ThreadLinkMetadata,
+  type OrchestrationV2GetCaptainDeletionInput,
   type OrchestrationV2GetTurnItemInput,
 } from "@supaterm/contracts/orchestrationV2";
 import { latestExecutedRun } from "@supaterm/shared/orchestrationV2ThreadError";
@@ -187,6 +188,22 @@ export function createOrchestrationEnvironmentAtoms<R, E>(
       idleTtlMs: 0,
       refreshTrigger: refreshThreadLookup,
       execute: lookUpThreads,
+    }),
+    // Read for a delete confirmation, which must not wait for a machine that does not answer.
+    captainDeletion: createEnvironmentCommand(runtime, {
+      label: "environment-data:orchestration:captain-deletion",
+      execute: Effect.fn("orchestration.captainDeletion")(function* (
+        input: OrchestrationV2GetCaptainDeletionInput,
+      ) {
+        const session = yield* currentSession();
+        const config = yield* session.initialConfig;
+        if (config.captainDeletion !== true) return { threads: 0 };
+        return yield* requestInSession(
+          session,
+          ORCHESTRATION_V2_WS_METHODS.getCaptainDeletion,
+          input,
+        );
+      }, Effect.timeout("5 seconds")),
     }),
     threadTranscript: createEnvironmentCommand(runtime, {
       label: "environment-data:orchestration:thread-transcript",

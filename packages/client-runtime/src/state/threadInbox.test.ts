@@ -3,6 +3,7 @@ import { ProviderInstanceId } from "@supaterm/contracts/providerInstance";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 import {
+  captainsFirst,
   createInboxReturnTracker,
   isThreadWorking,
   sortInboxThreadsByReturn,
@@ -209,5 +210,35 @@ describe("sortInboxThreadsByReturn", () => {
     ]);
     const idle = { ...origin, id: ThreadId.make("idle"), latestRun: null, activeOrderKey: null };
     expect(order([idle, other, child])).toEqual(["other", "idle", "child"]);
+  });
+
+  it("keeps captains in place while their threads wake them", () => {
+    const captain = { promotedAt: at(1) };
+    const older = { ...thread("older", false), createdAt: at(9), captain };
+    const newer = { ...thread("newer", false), createdAt: at(10), captain };
+    const order = (threads: Parameters<typeof sortInboxThreadsByReturn>[0], returnedAt?: number) =>
+      sortInboxThreadsByReturn(threads, (entry) =>
+        entry.id === "older" ? returnedAt : undefined,
+      ).map((entry) => entry.id);
+    const woken = { ...older, latestRun: ran(12) };
+    expect(order([woken, newer], Date.parse(at(13)))).toEqual(["newer", "older"]);
+    expect(order([{ ...woken, group }, newer])).toEqual(["newer", "older"]);
+    // A place the user gave it holds through later runs too.
+    const moved = { ...woken, activeOrderKey: "0n", activeOrderAt: at(11) };
+    expect(order([newer, moved], Date.parse(at(13)))).toEqual(["older", "newer"]);
+  });
+
+  it("lists captains first, with the whole group of one that is in a group", () => {
+    const captain = { promotedAt: at(1) };
+    const entries = [
+      { ...thread("other", false), captain: null },
+      { ...thread("member", false), group },
+      { ...thread("lead", false), group, captain },
+      { ...thread("alone", false), captain },
+    ];
+    const order = (showsGroups: boolean) =>
+      captainsFirst(entries, showsGroups).map((entry) => entry.id);
+    expect(order(true)).toEqual(["member", "lead", "alone", "other"]);
+    expect(order(false)).toEqual(["lead", "alone", "other", "member"]);
   });
 });

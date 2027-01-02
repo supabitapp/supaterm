@@ -6,6 +6,7 @@ import type { KeyboardEvent, MouseEvent } from "react";
 import { shortcutLabelForCommand } from "~/keybindings";
 import type { SidebarProjectSnapshot } from "~/sidebarProjectGrouping";
 import { ProjectFavicon } from "../ProjectFavicon";
+import { ProjectOfflineLabel } from "../ProjectOfflineLabel";
 import { isProjectPinShortcut, ProjectPinButton } from "../ProjectPinButton";
 import { Button } from "../ui/button";
 import { Kbd } from "../ui/kbd";
@@ -136,6 +137,7 @@ export function SidebarProjectFilterSubmenu<TItem extends ProjectFilterItem>({
                       onToggle={() => pin.toggle(project)}
                     />
                   ) : null}
+                  {project?.offline ? <ProjectOfflineLabel /> : null}
                   {shortcut ? (
                     <Kbd variant="plain" aria-hidden>
                       {shortcut}

@@ -531,6 +531,9 @@ describe("composer rich text document model", () => {
   });
 
   it.each([
+    "```ts\n```\nafter",
+    "```ts\n\n```",
+    "```ts\n",
     "```ts\nconst a = 1;\n```",
     "before\n```ts\nconst a = 1;\n```\nafter",
     "```ts\n  indented\n    deeper\n```",
@@ -564,13 +567,6 @@ describe("composer rich text document model", () => {
   it("still places the end of an inline mark after its markers", () => {
     const map = roundTrip("a **bold** c");
     expect(flatToMarkdown(map, 6)).toBe(10);
-  });
-
-  it.each([
-    ["```\n\n```", "```\n```"],
-    ["```\n", "```"],
-  ])("canonicalizes the empty fence %s", (value, expected) => {
-    expect(roundTrip(value).value).toBe(expected);
   });
 
   it("keeps chips in a fence's info string and body each in their own place", () => {
@@ -839,6 +835,31 @@ describe("inline code entry", () => {
       if (!handled) editor.view.dispatch(insert());
     }
   }
+
+  it("keeps a longer backtick run inside single-backtick code", () => {
+    expect(roundTrip("`a``b` tail").value).toBe("`a``b` tail");
+  });
+
+  const mention = {
+    type: "composer-mention",
+    attrs: { path: "README.md", source: "@README.md" },
+  };
+  it.each([
+    ["inside", [{ type: "text", text: "foo`bar" }], "``foo`bar``"],
+    ["at the edges", [{ type: "text", text: "`users`" }], "`` `users` ``"],
+    [
+      "after a chip",
+      [{ type: "text", text: "see " }, mention, { type: "text", text: " a`b" }],
+      "``see @README.md a`b``",
+    ],
+  ])("preserves literal backticks %s when toggling code", (_, content, expected) => {
+    const editor = editorFor();
+    editor.chain().insertContent(content).selectAll().toggleCode().run();
+    const { doc, selection } = editor.state;
+    expect(serializeEditorDoc(doc).value).toBe(expected);
+    expect(serializeSelection(doc, selection.from, selection.to)).toBe(expected);
+    expect(roundTrip(expected).value).toBe(expected);
+  });
 
   it.each(["prefix "])(
     "formats a filled pair after %j, leaves following text plain, and keeps the normal input rule",

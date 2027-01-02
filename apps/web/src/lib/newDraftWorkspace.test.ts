@@ -26,7 +26,10 @@ vi.mock("../state/presentation", () => ({
   environmentSummaries: { connectedEnvironmentIdsAtom: "connected-environment-ids" },
 }));
 vi.mock("../rpc/atomRegistry", () => ({
-  appAtomRegistry: { get: () => testState.connectedEnvironmentIds },
+  appAtomRegistry: {
+    get: () => testState.connectedEnvironmentIds,
+    subscribe: () => () => {},
+  },
 }));
 vi.mock("../state/environments", () => ({
   readEnvironment: () => null,
@@ -41,6 +44,7 @@ vi.mock("./supatermProjectFileDefaults", () => ({
     testState.projectFileReads += 1;
     return testState.heldProjectFile ?? testState.projectFile;
   },
+  readSupatermProjectFileForDelivery: async () => testState.projectFile,
   peekSupatermProjectFile: () => undefined,
 }));
 
@@ -50,11 +54,13 @@ import {
 } from "../components/chat/preparingComposerImages";
 import { composerTargetKey, DraftId, useComposerDraftStore } from "../composerDraftStore";
 import {
+  hasProvisionalWorkspace,
   moveDraftToProject,
   moveWrittenDraftToProject,
   openNewDraftWorkspace,
   readPendingWorkspaceDefault,
   resolveNewDraftWorkspace,
+  resolveProvisionalWorkspace,
 } from "./newDraftWorkspace";
 
 const environmentId = EnvironmentId.make("environment-local");
@@ -134,6 +140,38 @@ describe("resolveNewDraftWorkspace", () => {
       ),
     ).resolves.toEqual({ envMode: "local", startFromOrigin: false });
     expect(testState.projectFileReads).toBe(0);
+  });
+});
+
+describe("a draft sent before its machine connects", () => {
+  const project = makeProject("starting-repo");
+  const projectRef = scopeProjectRef(environmentId, project.id);
+  const undecided = serverConfigWith({ defaultThreadEnvMode: null });
+
+  it("has a provisional workspace until the user picks one", () => {
+    testState.projects = [project];
+    testState.connectedEnvironmentIds = [];
+    const opened = openNewDraftWorkspace(projectRef, undecided);
+    const store = useComposerDraftStore.getState();
+    store.setLogicalProjectDraftThreadId("starting-repo", projectRef, draftId, {
+      threadId: ThreadId.make("thread-start"),
+      ...opened.workspace,
+    });
+    opened.applyProjectFile(draftId);
+    expect(readPendingWorkspaceDefault(draftId)).toBeNull();
+    expect(hasProvisionalWorkspace(draftId)).toBe(true);
+
+    store.setDraftThreadContext(draftId, { envMode: "local", workspaceExplicit: true });
+    expect(hasProvisionalWorkspace(draftId)).toBe(false);
+  });
+
+  it("is delivered with the mode from supaterm.json", async () => {
+    testState.projects = [project];
+    testState.projectFile = { defaultThreadEnvMode: "worktree" };
+    await expect(resolveProvisionalWorkspace(projectRef, undecided)).resolves.toMatchObject({
+      envMode: "worktree",
+      tracksFolders: false,
+    });
   });
 });
 

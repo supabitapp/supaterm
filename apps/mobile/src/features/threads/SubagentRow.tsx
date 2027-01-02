@@ -1,6 +1,10 @@
 import { scopeProjectRef, scopeThreadRef } from "@supaterm/client-runtime/environment";
 import { resolveSubagentMetadata } from "@supaterm/client-runtime/state/subagent-display";
 import { formatSubagentEffort } from "@supaterm/client-runtime/state/thread-execution";
+import {
+  type BadgedServerProvider,
+  resolveBadgedServerProviders,
+} from "./thread-provider-instance";
 import type { EnvironmentId, ProjectId } from "@supaterm/contracts/baseSchemas";
 import type { OrchestrationProjectShell } from "@supaterm/contracts/orchestrationProject";
 import type {
@@ -18,7 +22,6 @@ import { ProviderIcon, ProviderInstanceIcon } from "../../components/ProviderIco
 import { cn } from "../../lib/cn";
 import { useEnvironmentServerConfig, useProject, useQuietThreadShell } from "../../state/entities";
 import { SUBAGENT_TONE_TEXT_CLASS, SubagentStatusDot } from "./SubagentStatusDot";
-import { describeProviderInstance } from "./thread-provider-instance";
 import {
   resolveSubagentRowPresentation,
   type SubagentRowPresentation,
@@ -125,40 +128,25 @@ function SubagentMetadata(props: {
   );
 }
 
-interface SubagentProviderEntry {
-  readonly provider: ServerConfig["providers"][number];
-  readonly instance: ReturnType<typeof describeProviderInstance>;
-}
+export type SubagentProviderLookup = ReadonlyMap<ProviderInstanceId, BadgedServerProvider>;
 
-export interface SubagentProviderLookup {
-  readonly byInstanceId: ReadonlyMap<ProviderInstanceId, SubagentProviderEntry>;
-}
-
-/** Precomputes provider instance descriptions once per server config. */
+/** Precomputes normalized provider entries and their badges once per server config. */
 export function buildSubagentProviderLookup(
   config: ServerConfig | null | undefined,
 ): SubagentProviderLookup {
-  const providers = config?.providers ?? [];
-  const byInstanceId = new Map<ProviderInstanceId, SubagentProviderEntry>();
-  for (const provider of providers) {
-    byInstanceId.set(provider.instanceId, {
-      provider,
-      instance: describeProviderInstance(provider, providers),
-    });
-  }
-  return { byInstanceId };
+  return new Map(
+    resolveBadgedServerProviders(config).map((provider) => [provider.instanceId, provider]),
+  );
 }
 
 function resolveSubagentProviderFromLookup(
   lookup: SubagentProviderLookup,
   subagent: Pick<SubagentRowSubagent, "providerInstanceId" | "remoteChild" | "driver">,
 ) {
-  const entry = lookup.byInstanceId.get(subagent.providerInstanceId);
+  const provider = lookup.get(subagent.providerInstanceId);
   return {
-    provider: entry?.provider,
-    instance: entry?.instance ?? null,
-    driver:
-      entry?.provider.driver ?? (subagent.remoteChild === undefined ? subagent.driver : undefined),
+    provider,
+    driver: provider?.driver ?? (subagent.remoteChild === undefined ? subagent.driver : undefined),
   };
 }
 
@@ -170,15 +158,13 @@ export function useSubagentProvider(
   environmentId: EnvironmentId,
   subagent: Pick<SubagentRowSubagent, "providerInstanceId" | "remoteChild" | "driver">,
 ) {
-  const providers =
-    useEnvironmentServerConfig(subagent.remoteChild?.environmentId ?? environmentId)?.providers ??
-    [];
+  const config = useEnvironmentServerConfig(subagent.remoteChild?.environmentId ?? environmentId);
+  const providers = resolveBadgedServerProviders(config);
   const provider = providers.find(
     (candidate) => candidate.instanceId === subagent.providerInstanceId,
   );
   return {
     provider,
-    instance: provider ? describeProviderInstance(provider, providers) : null,
     driver: provider?.driver ?? (subagent.remoteChild === undefined ? subagent.driver : undefined),
   };
 }
@@ -190,14 +176,15 @@ export function SubagentProviderMark(props: {
   readonly size: number;
   readonly color?: ColorValue;
 }) {
-  const { provider, instance, driver } = props.provider;
-  return instance?.showBadge && provider ? (
+  const { provider, driver } = props.provider;
+  return provider?.showBadge ? (
     <ProviderInstanceIcon
       provider={provider.driver}
       iconUrl={provider.iconUrl}
       size={props.size}
-      displayName={instance.displayName}
+      displayName={provider.displayName}
       accentColor={provider.accentColor}
+      badgeText={provider.initials}
       showBadge
       color={props.color}
     />
@@ -217,18 +204,18 @@ export function SubagentProviderSegment(props: {
   readonly provider: SubagentProvider;
   readonly labels: ReadonlyArray<string>;
 }) {
-  const { instance } = props.provider;
+  const { provider } = props.provider;
   const text = props.labels.join(" · ");
   return (
     <View className="min-w-0 shrink flex-row items-center gap-1.5">
       <SubagentProviderMark provider={props.provider} size={12} />
       <Text
         // The provider icon is unlabeled, so spoken output always names the instance.
-        accessibilityLabel={instance ? `${text}, ${instance.displayName}` : text}
+        accessibilityLabel={provider ? `${text}, ${provider.displayName}` : text}
         className="min-w-0 shrink text-xs text-foreground-muted"
         numberOfLines={1}
       >
-        {instance?.showBadge ? `${text} · ${instance.displayName}` : text}
+        {provider?.showBadge ? `${text} · ${provider.displayName}` : text}
       </Text>
     </View>
   );
@@ -239,6 +226,8 @@ export interface HoistedSubagentMetadataContext {
   readonly parentShell: OrchestrationV2ThreadShell | null;
   readonly childShell: OrchestrationV2ThreadShell | null;
   readonly projectsById: ReadonlyMap<ProjectId, OrchestrationProjectShell>;
+  /** The screen names the model once, for all its rows. The segments then bring their separator. */
+  readonly modelNamedOnce?: boolean;
 }
 
 /** Provider, model and workspace, as segments of a metadata line the caller lays out. */
@@ -258,6 +247,7 @@ export function SubagentMetadataSegments(props: {
     childProject: hoisted.childShell
       ? (hoisted.projectsById.get(hoisted.childShell.projectId) ?? null)
       : null,
+    modelNamedOnce: hoisted.modelNamedOnce === true,
   };
   // A linked environment's task runs a provider of that environment, outside the screen's lookup.
   return subagent.remoteChild === undefined ? (
@@ -322,6 +312,7 @@ function ResolvedSubagentMetadataSegments(props: {
   readonly child: OrchestrationV2ThreadShell | undefined;
   readonly parentProject: OrchestrationProjectShell | null;
   readonly childProject: OrchestrationProjectShell | null;
+  readonly modelNamedOnce?: boolean;
 }) {
   const { subagent, subagentProvider, parent, child, parentProject, childProject } = props;
   const messages = useMessages();
@@ -343,10 +334,21 @@ function ResolvedSubagentMetadataSegments(props: {
   const effort = formatSubagentEffort({ modelSlug, modelSelection: selection, provider });
   return (
     <>
-      <SubagentProviderSegment
-        provider={subagentProvider}
-        labels={[modelLabel, ...(effort ? [effort] : [])]}
-      />
+      {props.modelNamedOnce ? (
+        effort ? (
+          <>
+            <Text className="text-xs text-foreground-muted">·</Text>
+            <Text className="min-w-0 shrink text-xs text-foreground-muted" numberOfLines={1}>
+              {effort}
+            </Text>
+          </>
+        ) : null
+      ) : (
+        <SubagentProviderSegment
+          provider={subagentProvider}
+          labels={[modelLabel, ...(effort ? [effort] : [])]}
+        />
+      )}
       {workspace.map(({ label, value }) => (
         // Preserve the label against flattening without making it a separate accessibility stop.
         <View

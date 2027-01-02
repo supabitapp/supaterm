@@ -399,7 +399,10 @@ export const make = Effect.gen(function* () {
   /** A link to this home's launcher; another home's link is marked too. */
   const leadsHere = (link: string) =>
     fs.readLink(link).pipe(
-      Effect.map((target) => target === launcher),
+      // A relative SUPATERM_HOME leaves the launcher, and so the link's target, relative.
+      Effect.map(
+        (target) => target === launcher || path.resolve(path.dirname(link), target) === launcher,
+      ),
       Effect.orElseSucceed(() => false),
     );
 
@@ -416,6 +419,20 @@ export const make = Effect.gen(function* () {
       if (yield* isOurLink(link)) return Option.some(link);
     }
     return Option.none<string>();
+  });
+
+  /** Prefers this home's link, and looks past the first link only when another home owns it. */
+  const findLink = Effect.gen(function* () {
+    const found = yield* installedAt;
+    if (windows || Option.isNone(found)) return { found, here: false };
+    if (yield* leadsHere(found.value)) return { found, here: true };
+    for (const directory of knownLocations(environment.homeDirectory, environment.platform)) {
+      const link = path.join(directory, "supaterm");
+      if (link !== found.value && (yield* leadsHere(link)) && (yield* isOurLink(link))) {
+        return { found: Option.some(link), here: true };
+      }
+    }
+    return { found, here: false };
   });
 
   const startupLine = (installedPath: string) => {
@@ -521,12 +538,9 @@ export const make = Effect.gen(function* () {
         })),
       );
     }
-    const found = yield* installedAt;
+    const { found, here } = yield* findLink;
     // Our link into another Supaterm home is not this app's command; Install updates it in place.
-    const installed =
-      windows || (Option.isSome(found) && (yield* leadsHere(found.value)))
-        ? found
-        : Option.none<string>();
+    const installed = windows || here ? found : Option.none<string>();
     const first = yield* firstOnPath;
     const runsOurs = Option.isSome(first) && (yield* runsOurLauncher(first.value));
     const shadowedBy = runsOurs
@@ -631,11 +645,9 @@ export const make = Effect.gen(function* () {
       return yield* state;
     }
     const candidates = userCandidates(environment.homeDirectory);
-    const replaced = Option.getOrUndefined(yield* installedAt);
-    if (replaced !== undefined) {
-      const target = yield* fs.readLink(replaced).pipe(Effect.option);
-      if (Option.getOrUndefined(target) === launcher) return yield* state;
-    }
+    const { found, here } = yield* findLink;
+    if (here) return yield* state;
+    const replaced = Option.getOrUndefined(found);
     const shadowedBy = yield* foreignFirstOnPath;
     // Our own link into another Supaterm home runs first too; it is the one this install updates.
     if (Option.isSome(shadowedBy) && shadowedBy.value !== replaced) {
@@ -758,7 +770,7 @@ export const make = Effect.gen(function* () {
     }
     for (const directory of knownLocations(environment.homeDirectory, environment.platform)) {
       const link = path.join(directory, "supaterm");
-      if (yield* isOurLink(link)) {
+      if ((yield* isOurLink(link)) && (yield* leadsHere(link))) {
         yield* fs.remove(link).pipe(Effect.mapError(() => fail(`Could not remove ${link}.`)));
       }
     }
@@ -766,8 +778,8 @@ export const make = Effect.gen(function* () {
   }).pipe(Effect.withSpan("desktop.cliCommand.uninstall"));
 
   const addToPath: DesktopCliCommand["Service"]["addToPath"] = Effect.gen(function* () {
-    const installed = yield* installedAt;
-    if (Option.isNone(installed) || !(yield* leadsHere(installed.value))) {
+    const { found: installed, here } = yield* findLink;
+    if (Option.isNone(installed) || !here) {
       return yield* fail("Install the supaterm command first.");
     }
     const setup = startupLine(installed.value);

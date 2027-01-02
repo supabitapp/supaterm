@@ -333,6 +333,7 @@ describe("global voice input", () => {
     const transcribe = vi
       .fn<PreparedVoiceTranscription["transcribe"]>()
       .mockRejectedValueOnce(new Error("Voice transcription failed."))
+      .mockRejectedValueOnce(new Error("Voice transcription failed."))
       .mockResolvedValue("spoken text");
     // The environment transcriber's start resolves null: the whole file is sent after Stop.
     prepare.mockResolvedValue({ locale: "en-US", start: async () => null, transcribe });
@@ -343,8 +344,10 @@ describe("global voice input", () => {
     expect(deleteRecording).not.toHaveBeenCalled();
 
     await session.retry();
+    expect(deleteRecording).not.toHaveBeenCalled();
+    await session.retry();
     expect(recorder.record).toHaveBeenCalledOnce();
-    expect(transcribe).toHaveBeenCalledTimes(2);
+    expect(transcribe).toHaveBeenCalledTimes(3);
     expect(commit).toHaveBeenCalledOnce();
   });
 });

@@ -1,6 +1,7 @@
 import { msg, T, useGT, useMessages, plural, part } from "gt-react";
 import { useAtomValue } from "@effect/atom-react";
 import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@supaterm/contracts/environment";
 import { CircleAlertIcon, Clock3Icon, PencilIcon, RotateCwIcon, XIcon } from "@supaterm/icons";
 import { type ReactNode, type Ref, useImperativeHandle, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
@@ -68,6 +69,7 @@ export function ThreadOutboxControl({
 }: {
   readonly ref?: Ref<ThreadOutboxControlHandle>;
   readonly environmentId: EnvironmentId;
+  readonly threadRef: ScopedThreadRef;
   readonly scope: string;
   readonly committedIds: ReadonlySet<string>;
   readonly transcribingId: string | undefined;
@@ -180,6 +182,7 @@ export function ThreadOutboxControl({
                     </span>
                   ) : null}
                   <QueuedMessageText
+                    threadRef={props.threadRef}
                     text={
                       [
                         queuedMessagePreview(entry.payload.input.message.text),
@@ -318,15 +321,23 @@ export function ThreadOutboxControl({
 }
 
 function canChangeEntry(entry: PendingThreadTurn) {
-  return !entry.attempted || entry.status === "failed" || entry.payload.voice !== undefined;
+  const { voice, provisionalWorkspace } = entry.payload;
+  return (
+    !entry.attempted ||
+    entry.status === "failed" ||
+    voice !== undefined ||
+    provisionalWorkspace !== undefined
+  );
 }
 
 function canEditEntry(entry: PendingThreadTurn) {
-  const { voice, input } = entry.payload;
+  const { voice, provisionalWorkspace, input } = entry.payload;
   return (
     canChangeEntry(entry) &&
     entry.issue !== "unconfirmed" &&
     // A recording sent on its own has no text to edit, and one being transcribed needs its text.
-    (voice === undefined || (input.message.text !== "" && !webThreadOutbox.isSending(entry.id)))
+    (voice === undefined || input.message.text !== "") &&
+    ((voice === undefined && provisionalWorkspace === undefined) ||
+      !webThreadOutbox.isSending(entry.id))
   );
 }

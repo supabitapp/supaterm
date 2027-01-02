@@ -1,6 +1,8 @@
 import type { EnvironmentId, ProjectId, ThreadId } from "@supaterm/contracts/baseSchemas";
+import type { ScopedProjectRef } from "@supaterm/contracts/environment";
 import {
   isListedThreadLineage,
+  isOlderDoneDelegatedShell,
   isOlderDoneThreadShell,
   ORCHESTRATION_V2_WS_METHODS,
   type OrchestrationV2OlderDoneCursor,
@@ -18,6 +20,8 @@ import type * as AtomRegistry from "effect/reactivity/AtomRegistry";
 
 import type * as EnvironmentRegistry from "../connection/registry.ts";
 import { request } from "../rpc/client.ts";
+import { type EnvironmentCatalogState, enabledEnvironmentIds } from "./connections.ts";
+import { arrayElementsEqual } from "./entities.ts";
 import { createEnvironmentQueryAtomFamily, selectEnvironmentQueryData } from "./runtime.ts";
 import type { EnvironmentShellState } from "./shell.ts";
 import { getShellArrayReplacementIndex } from "./shellReducer.ts";
@@ -33,6 +37,8 @@ export interface OlderDone {
   readonly before: string;
   readonly beforeMs: number;
   readonly counts: ReadonlyMap<ProjectId, number>;
+  /** Environments whose delegated tasks `counts` include. */
+  readonly delegatedFrom?: ReadonlyArray<EnvironmentId>;
 }
 
 /** The scope's projects in one environment, or null for all of them. */
@@ -199,7 +205,10 @@ export function unloadedOlderDoneCount(input: {
       if (
         thread.environmentId === scope.environmentId &&
         (scope.projectIds === null || scope.projectIds.includes(thread.source.projectId)) &&
-        isOlderDoneThreadShell(thread.source, older.beforeMs)
+        (isOlderDoneThreadShell(thread.source, older.beforeMs) ||
+          (thread.source.delegatedFrom != null &&
+            older.delegatedFrom?.includes(thread.source.delegatedFrom.environmentId) === true &&
+            isOlderDoneDelegatedShell(thread.source, older.beforeMs)))
       ) {
         unloaded -= 1;
       }
@@ -237,6 +246,8 @@ export function wantedOlderDonePages(input: {
   return next ?? input.requested;
 }
 
+const NO_DELEGATORS: ReadonlyArray<EnvironmentId> = [];
+
 /**
  * Shells that omit older done threads (`omitOlderDone`) name the cut and count what they left
  * out. These atoms keep those counts current and read older threads in pages for the Done shelf.
@@ -246,9 +257,19 @@ export function createOlderDoneThreadAtoms<R, ER, E>(
   shellStateAtom: (
     environmentId: EnvironmentId,
   ) => Atom.Atom<AsyncResult.AsyncResult<EnvironmentShellState, E>>,
+  /** What decides which delegated tasks thread lists show. Without it none are counted. */
+  lists?: {
+    readonly catalogValueAtom: Atom.Atom<EnvironmentCatalogState>;
+    readonly hiddenThreadTagsAtom: (
+      environmentId: EnvironmentId,
+    ) => Atom.Atom<ReadonlyArray<string> | null>;
+    readonly hiddenThreadTagsUnreadAtom?: (environmentId: EnvironmentId) => Atom.Atom<boolean>;
+  },
 ) {
   const shellStateValue = (state: AsyncResult.AsyncResult<EnvironmentShellState, E>) =>
     AsyncResult.getOrElse(state, () => null);
+  const delegatedInput = (delegators: ReadonlyArray<EnvironmentId>) =>
+    delegators.length === 0 ? {} : { delegatedFromEnvironmentIds: delegators };
 
   const countReadAtom = createEnvironmentQueryAtomFamily(runtime, {
     label: "environment-data:orchestration:older-done-counts",
@@ -278,10 +299,12 @@ export function createOlderDoneThreadAtoms<R, ER, E>(
       readonly generation: number;
       readonly projectIds: ReadonlyArray<ProjectId> | null;
       readonly before: OrchestrationV2OlderDoneCursor;
+      readonly delegators: ReadonlyArray<EnvironmentId>;
     }) {
       return yield* request(ORCHESTRATION_V2_WS_METHODS.getOlderDoneThreads, {
         before: input.before,
         ...(input.projectIds === null ? {} : { projectIds: input.projectIds }),
+        ...delegatedInput(input.delegators),
         limit: OLDER_DONE_PAGE_SIZE,
         compactShell: true,
         compactIds: true,
@@ -292,7 +315,7 @@ export function createOlderDoneThreadAtoms<R, ER, E>(
   const countsOf = (source: { readonly counts: OrchestrationV2OlderDoneThreadsPage["counts"] }) =>
     new Map(source.counts.map(({ projectId, count }) => [projectId, count] as const));
 
-  const olderDoneAtom = Atom.family((environmentId: EnvironmentId) => {
+  const baseOlderDoneAtom = Atom.family((environmentId: EnvironmentId) => {
     let generation = -1;
     // The key of the first state seen this generation, when that state is the snapshot itself.
     let snapshotKey: string | null = null;
@@ -355,6 +378,72 @@ export function createOlderDoneThreadAtoms<R, ER, E>(
     }).pipe(Atom.withLabel(`environment-older-done:${environmentId}`));
   });
 
+  const snapshotOf = (get: Atom.AtomContext, environmentId: EnvironmentId) => {
+    const state = shellStateValue(get(shellStateAtom(environmentId)));
+    return state === null ? null : Option.getOrNull(state.snapshot);
+  };
+
+  /**
+   * Delegating environments whose tasks thread lists show on their own: the ones this client
+   * does not have. None while any environment hides tags, which hides every such task.
+   */
+  const listedDelegatorsAtom = Atom.family((environmentId: EnvironmentId) =>
+    Atom.make((get): ReadonlyArray<EnvironmentId> => {
+      const delegated = snapshotOf(get, environmentId)?.olderDone?.delegatedCounts;
+      if (lists === undefined || delegated === undefined) return NO_DELEGATORS;
+      const catalog = get(lists.catalogValueAtom);
+      if (!catalog.isReady) return NO_DELEGATORS;
+      const enabled = new Set(enabledEnvironmentIds(catalog));
+      const unlisted = new Set(
+        delegated.flatMap((entry) =>
+          enabled.has(entry.environmentId) ? [] : [entry.environmentId],
+        ),
+      );
+      if (unlisted.size === 0) return NO_DELEGATORS;
+      for (const id of enabled) {
+        if (get(lists.hiddenThreadTagsAtom(id)) !== null) return NO_DELEGATORS;
+        if (lists.hiddenThreadTagsUnreadAtom && get(lists.hiddenThreadTagsUnreadAtom(id))) {
+          return NO_DELEGATORS;
+        }
+      }
+      return [...unlisted].sort();
+    }).pipe(
+      Atom.withEquality(arrayElementsEqual<EnvironmentId>),
+      Atom.withLabel(`environment-listed-delegators:${environmentId}`),
+    ),
+  );
+
+  // Delegated counts stay as the snapshot gave them, so they cost no count reads.
+  const countedAtom = (label: string, all: boolean) =>
+    Atom.family((environmentId: EnvironmentId) => {
+      let last: {
+        readonly older: OlderDone;
+        readonly delegators: ReadonlyArray<EnvironmentId>;
+        readonly value: OlderDone;
+      } | null = null;
+      return Atom.make((get): OlderDone | null => {
+        const older = get(baseOlderDoneAtom(environmentId));
+        const delegated = snapshotOf(get, environmentId)?.olderDone?.delegatedCounts;
+        if (older === null || delegated === undefined) return older;
+        const delegators = all
+          ? [...new Set(delegated.map((entry) => entry.environmentId))]
+          : get(listedDelegatorsAtom(environmentId));
+        if (delegators.length === 0) return older;
+        if (last?.older === older && arrayElementsEqual(last.delegators, delegators)) {
+          return last.value;
+        }
+        const counts = new Map(older.counts);
+        for (const entry of delegated) {
+          if (delegators.includes(entry.environmentId)) {
+            counts.set(entry.projectId, (counts.get(entry.projectId) ?? 0) + entry.count);
+          }
+        }
+        last = { older, delegators, value: { ...older, counts, delegatedFrom: delegators } };
+        return last.value;
+      }).pipe(Atom.withLabel(`${label}:${environmentId}`));
+    });
+  const olderDoneAtom = countedAtom("environment-older-done-listed", false);
+
   const pagesKey = (scope: OlderDoneScope, pages: number) =>
     JSON.stringify([
       scope.environmentId,
@@ -392,12 +481,13 @@ export function createOlderDoneThreadAtoms<R, ER, E>(
       }
       let frontier: OrchestrationV2OlderDoneCursor = { doneAt: cut.before };
       if (pages === 0) return keep({ reads: [], frontier, status: "ready" });
+      const delegators = get(listedDelegatorsAtom(environmentId));
       const reads: OrchestrationV2ThreadFamily[] = [];
       for (let index = 0; index < pages; index += 1) {
         const result = get(
           pageReadAtom({
             environmentId,
-            input: { generation: state.generation, projectIds, before: frontier },
+            input: { generation: state.generation, projectIds, before: frontier, delegators },
           }),
         );
         const page = selectEnvironmentQueryData(result);
@@ -501,6 +591,7 @@ export function createOlderDoneThreadAtoms<R, ER, E>(
           generation: state.generation,
           projectIds: scope.projectIds === null ? null : [...scope.projectIds].sort(),
           before: result.frontier,
+          delegators: registry.get(listedDelegatorsAtom(scope.environmentId)),
         },
       }),
     );
@@ -509,6 +600,11 @@ export function createOlderDoneThreadAtoms<R, ER, E>(
   return {
     /** The environment's cut and current counts, or null when its shell keeps every done thread. */
     olderDoneAtom,
+    /**
+     * The same, counting every delegated task the shell left out too. For what a project holds,
+     * such as a removal confirm.
+     */
+    withAllDelegatedAtom: countedAtom("environment-older-done-all", true),
     /** Each scope's cut, counts and first `pages` pages. */
     shelfAtom: (
       scopes: ReadonlyArray<{ readonly scope: OlderDoneScope; readonly pages: number }>,
@@ -531,7 +627,7 @@ export function createOlderDoneThreadAtoms<R, ER, E>(
 }
 
 /**
- * Whether a project has any thread, loaded or only counted as older settled.
+ * Whether a project has any thread, loaded or only counted as older done.
  * A per-project boolean, so readers update when it flips, not on every
  * thread-shell change (which is frequent while agents work).
  */
@@ -543,13 +639,11 @@ export function createProjectHasThreadsAtom(sources: {
     environmentId: EnvironmentId,
   ) => Atom.Atom<{ readonly counts: ReadonlyMap<ProjectId, number> } | null>;
 }) {
-  return Atom.family((environmentId: EnvironmentId) =>
-    Atom.family((projectId: ProjectId) =>
-      Atom.make(
-        (get) =>
-          (get(sources.olderDone(environmentId))?.counts.get(projectId) ?? 0) > 0 ||
-          (get(sources.threadRefsByProject(environmentId)).get(projectId)?.length ?? 0) > 0,
-      ).pipe(Atom.withLabel(`project-has-threads:${environmentId}:${projectId}`)),
-    ),
+  return Atom.family(({ environmentId, projectId }: ScopedProjectRef) =>
+    Atom.make(
+      (get) =>
+        (get(sources.olderDone(environmentId))?.counts.get(projectId) ?? 0) > 0 ||
+        (get(sources.threadRefsByProject(environmentId)).get(projectId)?.length ?? 0) > 0,
+    ).pipe(Atom.withLabel(`project-has-threads:${environmentId}:${projectId}`)),
   );
 }

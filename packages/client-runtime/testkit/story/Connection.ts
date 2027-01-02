@@ -107,6 +107,7 @@ export const Connection = {
       readonly failSocketOpen?: boolean;
       readonly suppressPong?: boolean;
       readonly httpSilent?: boolean;
+      readonly httpNetworkError?: boolean;
       readonly socketSilent?: boolean;
     },
   ): StoryStep {

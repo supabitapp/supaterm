@@ -46,6 +46,9 @@ const state = vi.hoisted(() => ({
   modelUnavailable: vi.fn(() => false),
   familyMount: vi.fn(() => () => {}),
   detail: null as unknown as Atom.Writable<unknown>,
+  launchFresh: Promise.withResolvers<void>(),
+  askedSessions: new Set<string>(),
+  primaryAsked: Promise.withResolvers<void>(),
   threadShells: null as unknown as Atom.Writable<ReadonlyArray<unknown>>,
   manager: null as unknown as ReturnType<
     typeof import("./thread-outbox-manager").createThreadOutboxManager
@@ -67,15 +70,23 @@ const state = vi.hoisted(() => ({
   },
 }));
 vi.mock("react-native", () => ({ Alert: { alert: vi.fn() } }));
+// Only the last test ends the launch: a queued message never waits for that.
+vi.mock("../lib/launchSettled", () => ({ whenLaunchFresh: () => state.launchFresh.promise }));
+vi.mock("./shell", () => ({ environmentShell: {} }));
 vi.mock("./session", async () => {
   const { Atom } = await import("effect/reactivity");
   const { appAtomRegistry } = await import("./atom-registry");
   // A session's state is reduced to whether it grants the operate scope.
   const sessionStateAtom = Atom.family((_id: string) => Atom.make(false).pipe(Atom.keepAlive));
+  const askForSession = (id: string) => {
+    state.askedSessions.add(id);
+    if (id === "primary") state.primaryAsked.resolve();
+    return sessionStateAtom(id);
+  };
   const sessionHasScope = (granted: boolean, scope: string) =>
     granted && scope === AuthOrchestrationOperateScope;
   return {
-    environmentSession: { sessionStateAtom },
+    environmentSession: { sessionStateAtom: askForSession },
     sessionHasScope,
     readEnvironmentScope: (environmentId: string, scope: string) =>
       sessionHasScope(appAtomRegistry.get(sessionStateAtom(environmentId)), scope),
@@ -242,6 +253,10 @@ function setOperateGrant(environmentId: string, granted: boolean): void {
   const sessionAtom = environmentSession.sessionStateAtom(EnvironmentId.make(environmentId));
   appAtomRegistry.set(sessionAtom as unknown as Atom.Writable<boolean>, granted);
 }
+
+const environments = workspaceConnections.environmentsAtom as unknown as Atom.Writable<
+  ReadonlyArray<{ environmentId: string; connectionState: string }>
+>;
 
 function runDrain() {
   const settled = Promise.withResolvers<void>();
@@ -720,9 +735,6 @@ describe("queued delivery timing", () => {
     setOperateGrant("secondary", true);
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
     state.cleanups.push(() => vi.useRealTimers());
-    const environments = workspaceConnections.environmentsAtom as unknown as Atom.Writable<
-      ReadonlyArray<{ environmentId: string; connectionState: string }>
-    >;
     const connected = [{ environmentId: "secondary", connectionState: "connected" }];
     state.cleanups.push(() => appAtomRegistry.set(environments, connected));
     await state.manager.enqueue(message());
@@ -767,4 +779,27 @@ describe("queued messages above the managed runtime ceiling", () => {
       },
     ]);
   });
+});
+
+it("asks a machine without queued messages for its session only once the launch is over", async () => {
+  startDelivery();
+  appAtomRegistry.set(environments, [
+    { environmentId: "secondary", connectionState: "connected" },
+    { environmentId: "primary", connectionState: "connected" },
+  ]);
+  state.cleanups.push(() =>
+    appAtomRegistry.set(environments, [
+      { environmentId: "secondary", connectionState: "connected" },
+    ]),
+  );
+  setOperateGrant("secondary", true);
+  state.askedSessions.clear();
+  await state.manager.enqueue(message());
+  await runDrain();
+  expect(state.start).toHaveBeenCalledOnce();
+  expect([...state.askedSessions]).toEqual(["secondary"]);
+
+  state.launchFresh.resolve();
+  await state.primaryAsked.promise;
+  expect([...state.askedSessions]).toEqual(["secondary", "primary"]);
 });

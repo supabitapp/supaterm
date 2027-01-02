@@ -1,7 +1,11 @@
+import * as NodeV8 from "node:v8";
+import * as NodeVM from "node:vm";
+
 import { ProjectId } from "@supaterm/contracts/baseSchemas";
 import { IssueTrackerKind } from "@supaterm/contracts/issue";
 import { PullRequestOperationError, type PullRequestRef } from "@supaterm/contracts/pullRequest";
 import { describe, it } from "@effect/vitest";
+import * as Effect from "effect/Effect";
 
 import * as Story from "../testkit/story/Story.ts";
 
@@ -240,6 +244,33 @@ describe("Spec: Pull Requests Mutations, Optimistic State, Persistence, and Scop
           PullRequests.expectHostStats(ORIGIN_HOST, { readLog: ["list:merged"] }),
         );
       },
+    );
+
+    it.effect(
+      "keeps the last settled description read until the refresh answers, even across GC",
+      () =>
+        Story.make({ name: "pr-description-read-version", hosts: [ORIGIN_HOST] })(
+          ...connectOrigin({ refreshStream: "silent", gateDetailOnRead: 2 }),
+          PullRequests.openClient(),
+          PullRequests.mount(
+            ORIGIN_HOST,
+            [{ kind: "detail", as: "detail", input: ACTION_REFERENCE }],
+            { load: "getResultSuspend" },
+          ),
+          PullRequests.expectDetailReadVersion(ORIGIN_HOST, ACTION_REFERENCE, 1),
+          PullRequests.refreshAtom("detail"),
+          PullRequests.awaitHostGate(ORIGIN_HOST, "detail"),
+          Story.do("collect between renders", () => {
+            NodeV8.setFlagsFromString("--expose-gc");
+            const collect = NodeVM.runInNewContext("gc") as NodeJS.GCFunction;
+            // WeakRef targets stay alive until the end of the current job.
+            return Effect.promise(() => collect({ type: "major", execution: "async" }));
+          }),
+          PullRequests.expectDetailReadVersion(ORIGIN_HOST, ACTION_REFERENCE, 1),
+          PullRequests.releaseHostGate(ORIGIN_HOST, "detail"),
+          PullRequests.awaitAtom("detail", "resultSuspend"),
+          PullRequests.expectDetailReadVersion(ORIGIN_HOST, ACTION_REFERENCE, 2),
+        ),
     );
 
     it.effect("keeps action reply state when a pre-mutation detail refresh settles late", () =>

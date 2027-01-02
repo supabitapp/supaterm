@@ -111,4 +111,5 @@ Open a PR only when the maintainer asks. If the port lands through a PR, merge i
 - Use the Node version pinned in `mise.toml`. Some APIs exist only on Node 26 and pass locally but fail in CI.
 - Dev seeding skips databases over 500 MiB. Run `vp run migrate-dev-db` or use a fixture.
 - The pre-commit hook rejects files over 2 MB, which drops large dependency patches. Flag them in the proposal.
+- `rename_rules.py` breaks the Cursor SDK patch, because minified context lines contain `t3`. Copy upstream's patch and replace only `__t3` with `__supaterm`.
 - Background commands stop after two hours. Restart long-lived dev servers and Metro rather than waiting on them.

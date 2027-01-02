@@ -1,16 +1,29 @@
+import { createCaptainDeletionNote } from "@supaterm/client-runtime/state/threads";
 import type { ScopedThreadRef } from "@supaterm/contracts/environment";
 
-import { readSideChats } from "../state/entities";
+import { appAtomRegistry } from "../rpc/atomRegistry";
+import { readSideChats, readThreadShell } from "../state/entities";
+import { orchestrationEnvironment } from "../state/orchestration";
+import { readArchivedThreadShell } from "./archivedThreadsState";
 import { mSource, msg, plural, part, type M } from "gt-react";
 
-/** Deleting a thread deletes its side chats too, so the confirmation counts them. */
-export function threadDeleteConfirmation(
+/** What removing these captains takes along, for a confirmation. Null when that is nothing. */
+export const captainDeletionNote = createCaptainDeletionNote({
+  registry: appAtomRegistry,
+  captainDeletion: orchestrationEnvironment.captainDeletion,
+});
+
+/**
+ * Deleting a thread deletes its side chats too, and deleting a captain the threads it runs, so the
+ * confirmation counts them.
+ */
+export async function threadDeleteConfirmation(
   input: {
     readonly title: string | null;
     readonly threadRefs: ReadonlyArray<ScopedThreadRef>;
   },
   m: M = mSource,
-): string {
+): Promise<string> {
   const sideChats = input.threadRefs.reduce((total, ref) => total + readSideChats(ref).length, 0);
   const count = input.threadRefs.length;
   const question =
@@ -31,8 +44,18 @@ export function threadDeleteConfirmation(
           : m(
               msg`${plural({ sideChats }, { one: part`Delete thread "${{ title: input.title }}" and ${{ sideChats }} side chat?`, other: part`Delete thread "${{ title: input.title }}" and ${{ sideChats }} side chats?` })}`,
             );
+  const captainNote = await captainDeletionNote(
+    {
+      threads: input.threadRefs,
+      captains: input.threadRefs.filter(
+        (ref) => (readThreadShell(ref) ?? readArchivedThreadShell(ref))?.captain != null,
+      ).length,
+    },
+    m,
+  );
   return [
     question,
+    ...(captainNote === null ? [] : [captainNote]),
     count === 1
       ? m(msg("This permanently clears conversation history for this thread."))
       : m(msg("This permanently clears conversation history for these threads.")),

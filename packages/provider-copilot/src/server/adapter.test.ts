@@ -1,11 +1,12 @@
 import { CopilotClient } from "@microsoft/copilot-sdk";
 import { assert, describe, it, vi } from "@effect/vitest";
-import { ThreadId } from "@supaterm/contracts/baseSchemas";
+import { EnvironmentId, ThreadId } from "@supaterm/contracts/baseSchemas";
 import type { ModelSelection } from "@supaterm/contracts/modelSelection";
 import { TOOL_STOPPED_AWAITING_APPROVAL } from "@supaterm/contracts/orchestrationV2";
 import { ProviderInstanceId } from "@supaterm/contracts/providerInstance";
 import type { RuntimeMode } from "@supaterm/contracts/providerPolicy";
 import { makeProviderFailure } from "@supaterm/provider-core/server/failure";
+import * as McpProviderSessions from "@supaterm/provider-core/server/McpProviderSessions";
 import { ProviderContinuationRequests } from "@supaterm/provider-core/server/ProviderContinuationRequests";
 import * as HostProcess from "@supaterm/shared/HostProcess";
 import * as AdapterHarness from "@supaterm/provider-testing/adapterHarness";
@@ -861,6 +862,30 @@ describe("CopilotAdapter", () => {
             );
           }),
         ),
+    );
+
+    it.effect("gives a captain Supaterm's tools and none of Copilot's own", () =>
+      Effect.scoped(
+        Effect.gen(function* () {
+          const { copilot, harness, thread } = yield* open({ runtimeMode: "full-access" });
+          yield* (yield* McpProviderSessions.McpProviderSessions).set({
+            environmentId: EnvironmentId.make("environment-copilot-captain"),
+            threadId: harness.defaultThreadId,
+            providerSessionId: "provider-session-captain",
+            providerInstanceId: MODEL.instanceId,
+            endpoint: "http://127.0.0.1:43123/mcp",
+            authorizationHeader: "Bearer test",
+            browserToolsAvailable: false,
+            capabilities: new Set(["captain"]),
+          });
+          yield* thread.turn("Ship it");
+          const { options } = copilot.session;
+          assert.deepEqual(options.tools?.availableTools, ["mcp:*"]);
+          assert.isFalse(options.enableConfigDiscovery);
+          assert.isFalse(options.skills?.enabled);
+          assert.notInclude(JSON.stringify(options.systemMessage), "delegate_task");
+        }),
+      ),
     );
 
     it.effect.each([

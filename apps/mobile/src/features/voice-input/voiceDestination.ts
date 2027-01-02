@@ -1,4 +1,3 @@
-import { Platform } from "react-native";
 import { whenLaunchSettled } from "../../lib/launchSettled";
 import { translatableMessage } from "@supaterm/client-runtime/errors";
 import { msg } from "gt-react-native";
@@ -41,8 +40,10 @@ import { fetch as expoFetch } from "expo/fetch";
 
 import { appAtomRegistry } from "../../state/atom-registry";
 import { mobilePreferencesAtom } from "../../state/preferences";
+import { launchFreshAtom } from "../../state/launch-fresh";
 import { environmentPresentations } from "../../state/presentation";
 import { environmentSession, sessionHasScope } from "../../state/session";
+import { threadOutboxManager } from "../../state/thread-outbox";
 import { connectionAtomRuntime } from "../../connection/runtime";
 import { uuidv4 } from "../../lib/uuid";
 import { getLocalVoiceTranscriber } from "../../native/voiceTranscription";
@@ -107,6 +108,31 @@ const native = requireOptionalNativeModule<{
 }>("SupatermVoiceTranscription");
 export const hasEnvironmentVoiceCapture = typeof native?.decodeRecording === "function";
 
+// Queued messages never wait for a launch: one in the background may not end until the person
+// returns. Stays true once set, so delivery does not lose the connection it is using.
+const recordingQueuedAtom = Atom.make(
+  (get): boolean =>
+    Option.getOrElse(get.self<boolean>(), () => false) ||
+    Object.values(get(threadOutboxManager.queuedMessagesByThreadKeyAtom)).some((queue) =>
+      queue.some((message) => message.voice !== undefined),
+    ),
+).pipe(Atom.keepAlive, Atom.withLabel("mobile:voice-input:recording-queued"));
+
+async function whenLaunchSettledOrRecordingQueued() {
+  let stop = () => {};
+  const recordingQueued = new Promise<void>((resolve) => {
+    stop = appAtomRegistry.subscribe(
+      recordingQueuedAtom,
+      (queued) => {
+        if (queued) resolve();
+      },
+      { immediate: true },
+    );
+  });
+  await Promise.race([whenLaunchSettled(), recordingQueued]);
+  stop();
+}
+
 const voiceConnections = (capability: "voiceTranscription" | "cloudVoiceTranscription") =>
   Atom.family((id: EnvironmentId) =>
     Atom.make((get) => {
@@ -115,6 +141,7 @@ const voiceConnections = (capability: "voiceTranscription" | "cloudVoiceTranscri
         !hasEnvironmentVoiceCapture ||
         environment?.connection.phase !== "connected" ||
         !environment.serverConfig?.environment.capabilities[capability] ||
+        !(get(recordingQueuedAtom) || get(launchFreshAtom)) ||
         !sessionHasScope(
           get(environmentSession.sessionStateAtom(id)),
           AuthOrchestrationOperateScope,
@@ -349,14 +376,17 @@ export const voiceRouteAtom = Atom.make((get) => {
   };
 });
 
-/** "checking" until the first availability probe settles; re-probed on foreground. */
+/**
+ * "checking" until the first availability probe settles; re-probed on foreground. The probe asks
+ * the system's speech service, so it waits until the launch splash is gone or a recording needs it.
+ */
 export const localVoiceTranscriberAtom = makePermissionStatusAtom<
   VoiceTranscriber | null | "checking"
 >({
   label: "mobile:voice-input:transcriber",
   initial: "checking",
   read: async () => {
-    if (Platform.OS === "android") await whenLaunchSettled();
+    await whenLaunchSettledOrRecordingQueued();
     return getLocalVoiceTranscriber().catch(() => null);
   },
 }).pipe(Atom.keepAlive);

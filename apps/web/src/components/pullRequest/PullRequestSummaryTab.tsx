@@ -36,6 +36,7 @@ import {
   type ReactNode,
 } from "react";
 import { withOccurrenceKeys } from "@supaterm/shared/occurrenceKeys";
+import { createStore, useStore, type StoreApi } from "zustand";
 import { useFormattingLocale } from "~/i18n/I18nProvider";
 
 import { pullRequestEnvironment } from "~/state/pullRequests";
@@ -246,6 +247,11 @@ function reviewStateLabel(state: string, resolve: MessageResolver): string {
   return words.charAt(0).toUpperCase() + words.slice(1);
 }
 
+interface CommentDraft {
+  readonly target: string;
+  readonly body: string;
+}
+
 interface CommentEditing {
   readonly viewKey: string;
   readonly cwd: string;
@@ -253,7 +259,9 @@ interface CommentEditing {
   readonly completionScope: PullRequestCompletionScope | null;
   readonly threadRef: ScopedThreadRef | null;
   readonly canEdit: (comment: PullRequestComment) => boolean;
+  readonly target: (comment: PullRequestComment) => string;
   readonly view: (comment: PullRequestComment) => PullRequestEditorView;
+  readonly draft: StoreApi<CommentDraft | null>;
   readonly onEdit: (comment: PullRequestComment) => void;
   readonly onCancel: (comment: PullRequestComment) => void;
   readonly onSave: (comment: PullRequestComment, body: string) => void;
@@ -270,11 +278,18 @@ function CommentBody({
 }) {
   const gt = useGT();
   const view = editing.view(comment);
+  const target = editing.target(comment);
+  const draft = useStore(editing.draft, (current) =>
+    current?.target === target ? current.body : null,
+  );
   if (view === "editing" || view === "saving") {
     return (
       <PullRequestMarkdownEditor
         className={className}
-        value={comment.body}
+        value={draft ?? comment.body}
+        onDraftChange={(body) =>
+          editing.draft.setState(body === comment.body ? null : { target, body }, true)
+        }
         cwd={editing.cwd}
         environmentId={editing.environmentId}
         completionScope={editing.completionScope}
@@ -519,7 +534,7 @@ export function PullRequestSection({
     >
       <div
         ref={headingRef}
-        className="sticky top-0 z-10 flex w-full items-center bg-background pr-4"
+        className="group sticky top-0 z-10 flex w-full items-center bg-background pr-4"
       >
         <CollapsibleTrigger className="flex min-w-0 flex-1 items-center gap-1.5 px-4 py-3 text-left text-xs font-medium text-muted-foreground hover:text-foreground">
           <span>{title}</span>
@@ -729,6 +744,8 @@ export const PullRequestSummaryTab = memo(function PullRequestSummaryTab({
   const descriptionSavesRunning = useRef(0);
   const resolvingComments = useResolvingCommentIds(environmentId, reference, detail);
   const [commentEdit, dispatchCommentEdit] = useReducer(stepPullRequestEdit, { kind: "viewing" });
+  // Paging unmounts the editor. Keep its draft here without rendering the whole list on each key.
+  const [commentDraft] = useState(() => createStore<CommentDraft | null>(() => null));
   // Hosts can reuse comment ids across pull requests.
   const commentTarget = (comment: Pick<PullRequestComment, "id">) => `${detail.url}:${comment.id}`;
 
@@ -852,9 +869,17 @@ export const PullRequestSummaryTab = memo(function PullRequestSummaryTab({
     threadRef,
     canEdit: (comment) =>
       !resolvingComments.has(comment.id) && canEditPullRequestComment(detail, comment),
+    target: commentTarget,
     view: (comment) => pullRequestEditorView(commentEdit, commentTarget(comment)),
-    onEdit: (comment) => dispatchCommentEdit({ kind: "open", target: commentTarget(comment) }),
-    onCancel: (comment) => dispatchCommentEdit({ kind: "cancel", target: commentTarget(comment) }),
+    draft: commentDraft,
+    onEdit: (comment) => {
+      commentDraft.setState(null, true);
+      dispatchCommentEdit({ kind: "open", target: commentTarget(comment) });
+    },
+    onCancel: (comment) => {
+      commentDraft.setState(null, true);
+      dispatchCommentEdit({ kind: "cancel", target: commentTarget(comment) });
+    },
     onSave: async (comment, body) => {
       const target = commentTarget(comment);
       if (pullRequestEditorView(commentEdit, target) !== "editing" || comment.kind === "review")
@@ -869,6 +894,7 @@ export const PullRequestSummaryTab = memo(function PullRequestSummaryTab({
         toastManager.add({ type: "error", title: messages(msg("Could not save the comment")) });
         return;
       }
+      commentDraft.setState((current) => (current?.target === target ? null : current), true);
       dispatchCommentEdit({ kind: "saved", target });
       onRefresh();
     },

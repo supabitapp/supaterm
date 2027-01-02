@@ -210,10 +210,19 @@ export function createProjectFaviconCache(input: {
     source: ProjectFaviconSource | null,
     signal: AbortSignal,
   ): Promise<ProjectFaviconImage | null> => {
-    await clearing;
+    // From before the wait: another clear can come during it, and holds for this icon too.
     const startGeneration = generation;
     const startRevision = environmentRevisions.get(target.environmentId) ?? 0;
+    const isCleared = () =>
+      startGeneration !== generation ||
+      startRevision !== (environmentRevisions.get(target.environmentId) ?? 0);
+    while (clearing) await clearing;
     await hydrate();
+    if (isCleared()) {
+      // The clear waits for the same read, and only then removes what it brought.
+      while (clearing) await clearing;
+      return peek(target);
+    }
     if (signal.aborted || source === null) return peek(target);
     const { appearance } = target;
     const { url, tileIn, isThemed } = source;
@@ -250,13 +259,7 @@ export function createProjectFaviconCache(input: {
     }
     try {
       const dataUrl = await input.load(url, signal);
-      if (
-        signal.aborted ||
-        startGeneration !== generation ||
-        startRevision !== (environmentRevisions.get(target.environmentId) ?? 0)
-      ) {
-        return peek(target);
-      }
+      if (signal.aborted || isCleared()) return peek(target);
       if (isImageDataUrl(dataUrl)) {
         save(dataUrl);
         trim();

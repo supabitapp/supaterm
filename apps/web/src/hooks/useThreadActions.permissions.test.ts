@@ -214,6 +214,7 @@ vi.mock("../lib/archivedThreadsState", () => ({
   readArchivedProjects: (environmentId: EnvironmentId) =>
     state.archivedProjects.filter((project) => project.environmentId === environmentId),
 }));
+vi.mock("../lib/threadDeleteConfirmation", () => ({ threadDeleteConfirmation: vi.fn() }));
 vi.mock("../lib/composerDraftUploads", () => ({
   releaseComposerDraftUploads: (ref: ScopedThreadRef) =>
     state.localEffects.push(`release-uploads:${ref.threadId}`),

@@ -2,10 +2,10 @@
 import * as NodeCrypto from "node:crypto";
 
 import { ConnectionCatalogDocument as RuntimeConnectionCatalogDocument } from "@supaterm/client-runtime/platform";
+import { writeFileStringAtomically } from "@supaterm/shared/atomicWrite";
 import { fromLenientJson } from "@supaterm/shared/schemaJson";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
-import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Effect from "effect/Effect";
 import * as Base64 from "effect/encoding/Base64";
 import * as FileSystem from "effect/FileSystem";
@@ -45,10 +45,7 @@ const decodeRuntimeConnectionCatalogDocumentJson = Schema.decodeEffect(
 );
 
 const DesktopConnectionCatalogStoreWriteOperation = Schema.Literals([
-  "create-temporary-file-name",
   "encode-document",
-  "create-directory",
-  "write-temporary-file",
   "replace-catalog-file",
   "back-up-catalog",
   "keep-unreadable-catalog",
@@ -97,7 +94,7 @@ export class DesktopConnectionCatalogStoreReadError extends Schema.TaggedError<D
   }
 }
 
-export class DesktopConnectionCatalogStoreDocumentDecodeError extends Schema.TaggedError<DesktopConnectionCatalogStoreDocumentDecodeError>()(
+class DesktopConnectionCatalogStoreDocumentDecodeError extends Schema.TaggedError<DesktopConnectionCatalogStoreDocumentDecodeError>()(
   "DesktopConnectionCatalogStoreDocumentDecodeError",
   {
     catalogPath: Schema.String,
@@ -128,7 +125,6 @@ export class DesktopConnectionCatalogStore extends Context.Service<
     readonly get: Effect.Effect<
       Option.Option<string>,
       | DesktopConnectionCatalogStoreReadError
-      | DesktopConnectionCatalogStoreDocumentDecodeError
       | DesktopConnectionCatalogStoreDecodeError
       | DesktopConnectionCatalogStoreProtectionError
       | DesktopConnectionCatalogStoreWriteError
@@ -187,56 +183,24 @@ const readDocument = (fileSystem: FileSystem.FileSystem, catalogPath: string) =>
     ),
   );
 
+// Flushes the new contents to disk before the rename. Without that, power lost soon after a
+// save can leave the catalog zero-filled or empty.
 const writeDocument = Effect.fn("desktop.connectionCatalogStore.writeDocument")(function* (input: {
   readonly fileSystem: FileSystem.FileSystem;
   readonly path: Path.Path;
   readonly catalogPath: string;
   readonly contents: string;
-  readonly suffix: string;
 }): Effect.fn.Return<void, DesktopConnectionCatalogStoreWriteError> {
-  const directory = input.path.dirname(input.catalogPath);
-  const tempPath = `${input.catalogPath}.${process.pid}.${input.suffix}.tmp`;
-  yield* input.fileSystem.makeDirectory(directory, { recursive: true }).pipe(
+  yield* writeFileStringAtomically({ filePath: input.catalogPath, contents: input.contents }).pipe(
+    Effect.provideService(FileSystem.FileSystem, input.fileSystem),
+    Effect.provideService(Path.Path, input.path),
     Effect.mapError(
       (cause) =>
         new DesktopConnectionCatalogStoreWriteError({
-          operation: "create-directory",
-          path: directory,
+          operation: "replace-catalog-file",
+          path: input.catalogPath,
           cause,
         }),
-    ),
-  );
-  yield* Effect.gen(function* () {
-    yield* input.fileSystem.writeFileString(tempPath, input.contents).pipe(
-      Effect.mapError(
-        (cause) =>
-          new DesktopConnectionCatalogStoreWriteError({
-            operation: "write-temporary-file",
-            path: tempPath,
-            cause,
-          }),
-      ),
-    );
-    yield* input.fileSystem.rename(tempPath, input.catalogPath).pipe(
-      Effect.mapError(
-        (cause) =>
-          new DesktopConnectionCatalogStoreWriteError({
-            operation: "replace-catalog-file",
-            path: input.catalogPath,
-            cause,
-          }),
-      ),
-    );
-  }).pipe(
-    Effect.ensuring(
-      input.fileSystem.remove(tempPath, { force: true }).pipe(
-        Effect.catch((error) =>
-          Effect.logWarning("Could not remove a temporary connection catalog file.", {
-            tempPath,
-            error,
-          }),
-        ),
-      ),
     ),
   );
 });
@@ -248,7 +212,6 @@ export const make = Effect.gen(function* () {
   const path = yield* Path.Path;
   const safeStorage = yield* ElectronSafeStorage.ElectronSafeStorage;
   const sharedKey = yield* MacSharedKey.MacSharedKey;
-  const random = yield* SecureRandom.SecureRandom;
   const access = yield* Semaphore.make(1);
   // The file contents the interface has seen in full. Its next save builds on those, so a save
   // that would replace anything else keeps a copy first.
@@ -313,9 +276,8 @@ export const make = Effect.gen(function* () {
           }),
       ),
     );
-    const suffix = (yield* random.uuidV4()).replace(/-/g, "");
     const contents = `${encoded}\n`;
-    yield* writeDocument({ fileSystem, path, catalogPath, contents, suffix });
+    yield* writeDocument({ fileSystem, path, catalogPath, contents });
     return contents;
   });
 
@@ -332,8 +294,7 @@ export const make = Effect.gen(function* () {
         cause,
       });
     if (yield* fileSystem.exists(backupPath).pipe(Effect.mapError(backupError))) return;
-    const suffix = (yield* random.uuidV4()).replace(/-/g, "");
-    yield* writeDocument({ fileSystem, path, catalogPath: backupPath, contents, suffix }).pipe(
+    yield* writeDocument({ fileSystem, path, catalogPath: backupPath, contents }).pipe(
       Effect.mapError(backupError),
     );
     yield* Effect.logWarning("Backed up a desktop connection catalog this build could not show.", {
@@ -428,7 +389,18 @@ export const make = Effect.gen(function* () {
       );
       if (understood) yield* Ref.set(seen, contents);
       return catalog;
-    }).pipe(access.withPermits(1), Effect.withSpan("desktop.connectionCatalogStore.get")),
+    }).pipe(
+      // A save cut short by power loss can leave NULs or an empty file. Read it as empty so local
+      // projects still load. `seen` stays null, so the next save keeps a copy before replacing it.
+      Effect.catchTags({
+        DesktopConnectionCatalogStoreDocumentDecodeError: () =>
+          Effect.logWarning("The desktop connection catalog is unreadable; starting a new one.", {
+            catalogPath,
+          }).pipe(Effect.as(Option.none<string>())),
+      }),
+      access.withPermits(1),
+      Effect.withSpan("desktop.connectionCatalogStore.get"),
+    ),
     set: Effect.fn("desktop.connectionCatalogStore.set")(function* (catalog) {
       const shared = yield* sharedKey.encryptString(catalog);
       const electron = Option.isNone(shared)

@@ -42,6 +42,7 @@ import { buildSidebarProjectPickerEntries } from "~/sidebarProjectGrouping";
 import { useProjects } from "~/state/entities";
 import { useEnvironments, usePrimaryEnvironmentId } from "~/state/environments";
 import { ProjectFavicon } from "../ProjectFavicon";
+import { ProjectOfflineLabel } from "../ProjectOfflineLabel";
 import { isProjectPinShortcut, ProjectPinButton } from "../ProjectPinButton";
 import { useSortedProjectGroups } from "../CommandPaletteLookups";
 import { useVirtualizedCombobox, VirtualizedComboboxList } from "../VirtualizedComboboxList";
@@ -418,7 +419,7 @@ export function DraftProjectPicker({
           <VirtualizedComboboxList
             items={filteredPickerValues}
             controller={combobox}
-            extraData={{ projectJumpLabels, pinShortcutLabel }}
+            extraData={{ projectJumpLabels, pinShortcutLabel, projectEntryByKey }}
             initialSelectedIndex={selectedPickerIndex}
             searchQuery={projectQuery}
             renderItem={(value, index) => {
@@ -465,6 +466,7 @@ export function DraftProjectPicker({
                       onToggle={() => toggleProjectGroupPin(entry.group)}
                     />
                   ) : null}
+                  {entry?.group.offline ? <ProjectOfflineLabel /> : null}
                   {projectJumpLabels.has(item) ? (
                     <Kbd variant="plain" aria-hidden>
                       {projectJumpLabels.get(item)}

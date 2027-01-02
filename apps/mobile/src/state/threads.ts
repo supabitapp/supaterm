@@ -1,6 +1,11 @@
+import {
+  createCaptainRequestAtoms,
+  createRunningCaptainAtom,
+} from "@supaterm/client-runtime/state/captain";
 import { createChildThreadApprovalsAtom } from "@supaterm/client-runtime/state/thread-requests";
 import { useAtomMount } from "@effect/atom-react";
 import {
+  EnvironmentThreads,
   createEnvironmentThreadDetailAtoms,
   createEnvironmentThreadShellAtoms,
   createEnvironmentThreadStateAtoms,
@@ -19,6 +24,7 @@ import {
   createSteadyShellAtoms,
 } from "@supaterm/client-runtime/state/shell";
 import type { EnvironmentId, ThreadId } from "@supaterm/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@supaterm/contracts/environment";
 import * as Atom from "effect/reactivity/Atom";
 
 import { environmentCatalog } from "../connection/catalog";
@@ -39,6 +45,11 @@ export const threadFamilies = createThreadFamilyAtoms(
 export const olderDoneThreads = createOlderDoneThreadAtoms(
   connectionAtomRuntime,
   environmentShell.stateAtom,
+  {
+    catalogValueAtom: environmentCatalog.catalogValueAtom,
+    hiddenThreadTagsAtom: serverEnvironment.hiddenThreadTagsAtom,
+    hiddenThreadTagsUnreadAtom: serverEnvironment.hiddenThreadTagsUnreadAtom,
+  },
 );
 const directThreadEnvironment = createThreadEnvironmentAtoms(
   connectionAtomRuntime,
@@ -78,6 +89,7 @@ export const environmentThreadShells = createEnvironmentThreadShellAtoms({
   shellStateAtom: environmentShell.stateValueAtom,
   threadFamilyAtom: threadFamilies.familyAtom,
   subagentsSourceAtom: environmentThreadDetails.subagentsSourceAtom,
+  hiddenThreadTagsUnreadAtom: serverEnvironment.hiddenThreadTagsUnreadAtom,
   threadGroupsEnabledAtom: serverEnvironment.threadGroupsEnabledAtom,
 });
 
@@ -174,11 +186,23 @@ const steadyNavigationShells = createEnvironmentThreadShellAtoms({
   snapshotAtom: steadyShells.snapshotAtom,
   shellStateAtom: environmentShell.stateValueAtom,
   threadFamilyAtom: threadFamilies.familyAtom,
+  hiddenThreadTagsUnreadAtom: serverEnvironment.hiddenThreadTagsUnreadAtom,
   threadGroupsEnabledAtom: serverEnvironment.threadGroupsEnabledAtom,
 });
 export const steadyNavigationThreadShellsAtom = steadyNavigationShells.navigationThreadShellsAtom;
 /** Search lists read the live rows, so a match that arrives while searching shows. */
 export const searchThreadShellsAtom = environmentThreadShells.liveNavigationThreadShellsAtom;
+export const { captainRequestThreadsAtom, captainRequestsAtom, shownCaptainRequestAtom } =
+  createCaptainRequestAtoms({
+    captainThreadInputsAtom: environmentThreadShells.captainThreadInputsAtom,
+    threadShellAtom: environmentThreadShells.threadShellAtom,
+    pendingRequestsAtom: environmentThreadDetails.pendingRequestsAtom,
+    quietThreadAtom: environmentThreadDetails.quietThreadAtom,
+    assistantMessageTextAtom: environmentThreadDetails.assistantMessageTextAtom,
+  });
+export const runningCaptainAtom = createRunningCaptainAtom({
+  threadShellAtom: environmentThreadShells.quietThreadShellAtom,
+});
 export const childThreadApprovalsAtom = createChildThreadApprovalsAtom({
   childThreadInputsAtom: environmentThreadShells.childThreadInputsAtom,
   pendingRequestsAtom: environmentThreadDetails.pendingRequestsAtom,
@@ -199,6 +223,27 @@ const OPENING_THREAD_HOLD_MS = 3_000;
 export function startOpeningEnvironmentThread(environmentId: EnvironmentId, threadId: ThreadId) {
   const release = appAtomRegistry.mount(environmentThreads.stateAtom(environmentId, threadId));
   setTimeout(release, OPENING_THREAD_HOLD_MS);
+}
+
+/**
+ * `startOpeningEnvironmentThread` for the thread a launch opens, ahead of the other machines' work.
+ * Its screen can take longer than the usual hold to mount, so the hold counts from `screenCanOpen`.
+ */
+export async function startOpeningLaunchThread(
+  ref: ScopedThreadRef,
+  screenCanOpen: Promise<void>,
+): Promise<void> {
+  // Queued creations are still on disk this early. The opened screen loads such a thread once its
+  // creation is delivered.
+  await threadOutboxManager.load();
+  if (!appAtomRegistry.get(threadDetailReadyAtom(ref))) return;
+  EnvironmentThreads.syncThreadFirst(ref);
+  const release = appAtomRegistry.mount(
+    environmentThreads.stateAtom(ref.environmentId, ref.threadId),
+  );
+  await screenCanOpen;
+  await new Promise((resolve) => setTimeout(resolve, OPENING_THREAD_HOLD_MS));
+  release();
 }
 
 /** Saves each listed thread's latest page as it stops working, whatever screen shows. */

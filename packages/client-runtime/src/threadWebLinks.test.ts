@@ -31,18 +31,20 @@ function entry(environment: string, httpBaseUrl: string, alternate?: string) {
   return [environmentId, saved] as const;
 }
 
+const BOX = "0b9f6c1e-3d52-4c7a-9e18-5f2a7d40c6b3";
+
 it("opens a web address as a thread only on a saved route of the environment it names", () => {
   const entries = [
-    entry("env-box", "https://box.test:4433/", "http://192.168.1.20:3773"),
+    entry(BOX, "https://box.test:4433/", "http://192.168.1.20:3773"),
     entry("env-other", "https://other.test"),
   ];
-  const box = { environmentId: "env-box", threadId: ThreadId.make("mcp:1") };
-  expect(savedThreadWebLinkRef("https://box.test:4433/env-box/mcp%3A1", entries)).toEqual(box);
-  expect(savedThreadWebLinkRef("http://192.168.1.20:3773/env-box/mcp%3A1", entries)).toEqual(box);
+  const box = { environmentId: BOX, threadId: ThreadId.make("mcp:1") };
+  expect(savedThreadWebLinkRef(`https://box.test:4433/${BOX}/mcp%3A1`, entries)).toEqual(box);
+  expect(savedThreadWebLinkRef(`http://192.168.1.20:3773/${BOX}/mcp%3A1`, entries)).toEqual(box);
   for (const elsewhere of [
-    "https://other.test/env-box/mcp%3A1",
-    "https://evil.test/env-box/mcp%3A1",
-    "https://box.test/env-box/mcp%3A1",
+    `https://other.test/${BOX}/mcp%3A1`,
+    `https://evil.test/${BOX}/mcp%3A1`,
+    `https://box.test/${BOX}/mcp%3A1`,
   ]) {
     expect(savedThreadWebLinkRef(elsewhere, entries)).toBeNull();
   }

@@ -7,7 +7,7 @@ export interface ThreadUndoClaim {
 }
 
 type UndoNotice = {
-  readonly action: "Done" | "Snoozed" | "Unpinned";
+  readonly action: "Done" | "Snoozed" | "Unpinned" | "MovedToCaptain" | "RemovedFromCaptain";
   /** Names the affected threads, so stacked notices can be told apart. */
   readonly title: string;
   readonly count?: number;
@@ -23,9 +23,13 @@ let notices: ReadonlyArray<UndoNotice> = [];
 const expiries = new Map<UndoNotice, ReturnType<typeof setTimeout>>();
 const listeners = new Set<() => void>();
 
+function notify() {
+  for (const listener of listeners) listener();
+}
+
 function publish(next: ReadonlyArray<UndoNotice>) {
   notices = next;
-  for (const listener of listeners) listener();
+  notify();
 }
 
 function scheduleExpiry(notice: UndoNotice) {
@@ -77,11 +81,30 @@ export function showThreadUndoNotice(offer: UndoNotice) {
   scheduleExpiry(notice);
 }
 
+function subscribe(listener: () => void) {
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
+}
+
 export function useThreadUndoNotices() {
-  return useSyncExternalStore((listener) => {
-    listeners.add(listener);
-    return () => {
-      listeners.delete(listener);
-    };
-  }, readThreadUndoNotices);
+  return useSyncExternalStore(subscribe, readThreadUndoNotices);
+}
+
+let visibleLists = 0;
+
+/** Counts a thread list that shows the notices itself. Returns its removal. */
+export function registerUndoNoticeList() {
+  visibleLists += 1;
+  notify();
+  return () => {
+    visibleLists -= 1;
+    notify();
+  };
+}
+
+/** Whether a thread list on screen shows the notices, so nothing beside it has to. */
+export function useUndoNoticeInList() {
+  return useSyncExternalStore(subscribe, () => visibleLists > 0);
 }

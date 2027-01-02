@@ -1,7 +1,10 @@
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Socket from "effect/socket/Socket";
-import { requireOptionalNativeModule } from "expo";
+
+import { runEach } from "@supaterm/client-runtime/platform";
+
+import { holdMessagesForLaunch } from "../lib/launchPaintGate";
 
 type EventType = "open" | "message" | "error" | "close";
 
@@ -51,6 +54,14 @@ export class Connection implements Socket.WebSocketLike {
   readonly #id: number;
   readonly #sockets: Sockets;
   readonly #listeners = new Map<EventType, Array<Listener>>();
+  readonly #messages = holdMessagesForLaunch((event: NativeEvents["message"]) => {
+    if (this.readyState === Connection.CLOSED) return;
+    this.#dispatch("message", {
+      type: "message",
+      data: event.text ?? event.data,
+      receivedAtMs: event.receivedAtMs,
+    });
+  });
 
   constructor(sockets: Sockets, url: string, protocols?: string | ReadonlyArray<string>) {
     this.url = url;
@@ -97,6 +108,9 @@ export class Connection implements Socket.WebSocketLike {
 
   close(code = 1000, reason = ""): void {
     if (this.readyState >= Connection.CLOSING) return;
+    // They came while it was open. Handling one can close it, too.
+    this.#messages.flush();
+    if (this.readyState >= Connection.CLOSING) return;
     this.readyState = Connection.CLOSING;
     this.#sockets.native.close(this.#id, code, reason);
   }
@@ -108,21 +122,20 @@ export class Connection implements Socket.WebSocketLike {
   }
 
   handleMessage(event: NativeEvents["message"]): void {
+    // Checked as it arrives: one that was held since before a local close is still delivered.
     if (this.readyState !== Connection.OPEN) return;
-    this.#dispatch("message", {
-      type: "message",
-      data: event.text ?? event.data,
-      receivedAtMs: event.receivedAtMs,
-    });
+    this.#messages.receive(event);
   }
 
   handleError(event: NativeEvents["error"]): void {
     if (this.readyState === Connection.CLOSED) return;
+    this.#messages.flush();
     this.#dispatch("error", { type: "error", message: event.message });
   }
 
   handleClose(event: NativeEvents["close"]): void {
     if (this.readyState === Connection.CLOSED) return;
+    this.#messages.flush();
     this.readyState = Connection.CLOSED;
     this.#sockets.unregister(this.#id);
     this.#dispatch("close", {
@@ -140,7 +153,7 @@ export class Connection implements Socket.WebSocketLike {
       type,
       entries.filter((entry) => !entry.once),
     );
-    for (const entry of entries) entry.listener(event);
+    runEach(entries, (entry) => entry.listener(event));
   }
 }
 
@@ -177,7 +190,7 @@ export class Sockets {
   }
 }
 
-function layerFromModule(native: NativeModule): Layer.Layer<Socket.WebSocketConstructor> {
+export function layerFromModule(native: NativeModule): Layer.Layer<Socket.WebSocketConstructor> {
   return Layer.effect(
     Socket.WebSocketConstructor,
     Effect.map(
@@ -194,9 +207,3 @@ function layerFromModule(native: NativeModule): Layer.Layer<Socket.WebSocketCons
     ),
   );
 }
-
-const native = requireOptionalNativeModule<NativeModule>("SupatermWebSocket");
-
-// A dev client built before this module shipped still has SocketRocket.
-export const layer: Layer.Layer<Socket.WebSocketConstructor> =
-  native === null ? Socket.layerWebSocketConstructorGlobal : layerFromModule(native);

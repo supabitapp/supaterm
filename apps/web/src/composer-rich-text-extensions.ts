@@ -417,6 +417,8 @@ export const ComposerCodeBlockExtension = CodeBlock.extend({
       language: { default: "" },
       fence: { default: "```" },
       close: { default: "\n```" },
+      // Adjacent fences and a single blank body line both have empty textContent.
+      hasBodyLine: { default: true, rendered: false },
     };
   },
   addKeyboardShortcuts() {

@@ -16,6 +16,8 @@ import {
   voiceGrantAtom,
   voiceRouteAtom,
 } from "./voiceDestination";
+import { launchFreshAtom } from "../../state/launch-fresh";
+import { threadOutboxManager } from "../../state/thread-outbox";
 import { readVoiceGrant } from "./voiceGrantStorage";
 
 const mocks = vi.hoisted(() => ({
@@ -27,7 +29,16 @@ const mocks = vi.hoisted(() => ({
   fetch: vi.fn<typeof fetch>(),
   voiceM4a: undefined as "decode" | "passthrough" | undefined,
 }));
-vi.mock("react-native", () => ({ Platform: { OS: "ios" } }));
+// null takes a host offline; each number is one established connection to it.
+const link = await vi.hoisted(async () => {
+  const { Atom } = await import("effect/reactivity");
+  return Atom.family((_id: string) => Atom.make<number | null>(0));
+});
+const launch = vi.hoisted(() => ({ settled: Promise.resolve() }));
+vi.mock("../../lib/launchSettled", () => ({ whenLaunchSettled: () => launch.settled }));
+vi.mock("../../state/thread-outbox", () => ({
+  threadOutboxManager: { queuedMessagesByThreadKeyAtom: Atom.make({}).pipe(Atom.keepAlive) },
+}));
 vi.mock("expo", () => ({
   requireOptionalNativeModule: () => ({ decodeRecording: async () => new Uint8Array([0, 0]) }),
 }));
@@ -52,6 +63,7 @@ vi.mock("../../lib/uuid", () => {
   let nextGrant = 0;
   return { uuidv4: () => `test-grant-${++nextGrant}` };
 });
+vi.mock("../../state/launch-fresh", () => ({ launchFreshAtom: Atom.make(true) }));
 vi.mock("../../lib/protectedData", () => ({ whenProtectedDataAvailable: async () => {} }));
 vi.mock("../../lib/appState", () => ({ subscribeAppActive: () => () => {} }));
 vi.mock("../../native/voiceTranscription", () => ({ getLocalVoiceTranscriber: async () => null }));
@@ -65,15 +77,15 @@ vi.mock("../../state/presentation", () => ({
   environmentPresentations: {
     presentationAtom: Atom.family((id: string) => {
       mocks.probe(id);
-      return Atom.make({
+      return Atom.make((get) => ({
         entry: { target: { label: id } },
-        connection: { phase: id === "offline" ? "offline" : "connected" },
+        connection: { phase: id === "offline" || get(link(id)) === null ? "offline" : "connected" },
         serverConfig: {
           environment: {
             capabilities: { voiceTranscription: true, cloudVoiceTranscription: true },
           },
         },
-      });
+      }));
     }),
   },
 }));
@@ -82,20 +94,23 @@ vi.mock("../../state/session", async () => {
   return {
     environmentSession: {
       preparedConnectionValueAtom: Atom.family((environmentId: string) =>
-        Atom.make(
-          Option.some({
-            environmentId,
-            httpBaseUrl: `https://${environmentId}.test`,
-            httpAuthorization: { _tag: "Bearer", token: "fixture" },
-            descriptor: {
-              capabilities: {
-                get voiceM4a() {
-                  return mocks.voiceM4a;
+        Atom.make((get) => {
+          const connection = get(link(environmentId));
+          return connection === null
+            ? Option.none()
+            : Option.some({
+                environmentId,
+                httpBaseUrl: `https://${environmentId}.test`,
+                httpAuthorization: { _tag: "Bearer", token: `fixture-${connection}` },
+                descriptor: {
+                  capabilities: {
+                    get voiceM4a() {
+                      return mocks.voiceM4a;
+                    },
+                  },
                 },
-              },
-            },
-          }),
-        ),
+              });
+        }),
       ),
       sessionStateAtom: Atom.family((_id: string) => Atom.make(true)),
       transportSessionAtom: Atom.family((id: string) =>
@@ -105,6 +120,21 @@ vi.mock("../../state/session", async () => {
     sessionHasScope: (granted: boolean) => granted,
   };
 });
+
+const readyStatus = () =>
+  Response.json({
+    supported: true,
+    state: "ready",
+    modelId: "fixture",
+    model: "Fixture",
+    size: 1,
+    supportsStreaming: false,
+    supportsTranslation: false,
+    acceleration: "cpu",
+    modelUnloadTimeout: "never",
+    gpuDevices: [],
+    benchmarkTier: "cpu",
+  });
 
 it.each(["secure store", "marker"])(
   "revokes across restarts when writing the %s fails",
@@ -186,21 +216,7 @@ it("keeps local as the default and never reuses consent for a reselected host", 
     );
     expect(mocks.fetch).not.toHaveBeenCalled();
     mocks.fetch
-      .mockResolvedValueOnce(
-        Response.json({
-          supported: true,
-          state: "ready",
-          modelId: "fixture",
-          model: "Fixture",
-          size: 1,
-          supportsStreaming: false,
-          supportsTranslation: false,
-          acceleration: "cpu",
-          modelUnloadTimeout: "never",
-          gpuDevices: [],
-          benchmarkTier: "cpu",
-        }),
-      )
+      .mockResolvedValueOnce(readyStatus())
       .mockResolvedValueOnce(Response.json({ text: "hello" }));
     const options = { signal: new AbortController().signal };
     const recording = await current!.prepare(options);
@@ -282,23 +298,7 @@ it("uploads M4A only when the server connected at transcription time can read it
   const uploaded = async (provider: "xai" | undefined, mode: typeof mocks.voiceM4a) => {
     chooseVoiceDestination(host, provider);
     mocks.fetch.mockResolvedValueOnce(
-      Response.json(
-        provider
-          ? { openai: false, xai: true }
-          : {
-              supported: true,
-              state: "ready",
-              modelId: "fixture",
-              model: "Fixture",
-              size: 1,
-              supportsStreaming: false,
-              supportsTranslation: false,
-              acceleration: "cpu",
-              modelUnloadTimeout: "never",
-              gpuDevices: [],
-              benchmarkTier: "cpu",
-            },
-      ),
+      provider ? Response.json({ openai: false, xai: true }) : readyStatus(),
     );
     mocks.voiceM4a = undefined;
     const recording = await appAtomRegistry.get(voiceRouteAtom)!.transcriber!.prepare(options);
@@ -338,6 +338,34 @@ it("waits for the saved transcription choice before holding a queued recording",
     await settled;
     expect(resolveQueuedVoiceTranscriber(sentTo)).toMatchObject({ status: "unavailable" });
   } finally {
+    appAtomRegistry.reset();
+  }
+});
+
+it("transcribes a queued recording during a launch that does not end", async () => {
+  const host = EnvironmentId.make("my-server");
+  const queue = threadOutboxManager.queuedMessagesByThreadKeyAtom as unknown as Atom.Writable<
+    Record<string, ReadonlyArray<{ readonly voice?: object }>>
+  >;
+  appAtomRegistry.reset();
+  launch.settled = new Promise(() => {});
+  const stop = appAtomRegistry.mount(queuedVoiceTranscriptionInputsAtom);
+  try {
+    appAtomRegistry.set(launchFreshAtom as unknown as Atom.Writable<boolean>, false);
+    chooseVoiceDestination(host);
+    appAtomRegistry.set(queue, { thread: [{}] });
+    await Promise.resolve();
+    expect(resolveQueuedVoiceTranscriber(undefined)).toEqual({ status: "wait" });
+    expect(resolveQueuedVoiceTranscriber(null)).toEqual({ status: "wait" });
+
+    appAtomRegistry.set(queue, { thread: [{}, { voice: {} }] });
+    expect(resolveQueuedVoiceTranscriber(undefined)).toMatchObject({ status: "ready" });
+    await vi.waitFor(() =>
+      expect(resolveQueuedVoiceTranscriber(null)).toMatchObject({ status: "unavailable" }),
+    );
+  } finally {
+    stop();
+    launch.settled = Promise.resolve();
     appAtomRegistry.reset();
   }
 });
@@ -427,3 +455,35 @@ it("ends a stalled upload when the connection drops, not when a permission reche
     appAtomRegistry.reset();
   }
 });
+
+it.each(["before", "after"])(
+  "sends a recording whose connection dropped %s the host was checked on the next one",
+  async (when) => {
+    const unmount = appAtomRegistry.mount(voiceRouteAtom);
+    const host = EnvironmentId.make(`flaky-host-${when}`);
+    const options = { signal: new AbortController().signal };
+    mocks.fetch.mockReset();
+    try {
+      appAtomRegistry.set(link(host), 1);
+      chooseVoiceDestination(host);
+      if (when === "before") mocks.fetch.mockRejectedValueOnce(new Error("network lost"));
+      else mocks.fetch.mockResolvedValueOnce(readyStatus());
+      const recording = await appAtomRegistry.get(voiceRouteAtom)!.transcriber!.prepare(options);
+      await expect(recording.start!("file:///voice.m4a", options)).resolves.toBeNull();
+      appAtomRegistry.set(link(host), null);
+      await expect(recording.transcribe("file:///voice.m4a", options)).rejects.toMatchObject({
+        code: "disconnected",
+      });
+      appAtomRegistry.set(link(host), 2);
+      if (when === "before") mocks.fetch.mockResolvedValueOnce(readyStatus());
+      mocks.fetch.mockResolvedValueOnce(Response.json({ text: "kept" }));
+      await expect(recording.transcribe("file:///voice.m4a", options)).resolves.toBe("kept");
+      expect(new Headers(mocks.fetch.mock.lastCall![1]?.headers).get("authorization")).toBe(
+        "Bearer fixture-2",
+      );
+    } finally {
+      unmount();
+      appAtomRegistry.reset();
+    }
+  },
+);

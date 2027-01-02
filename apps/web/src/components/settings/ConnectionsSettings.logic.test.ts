@@ -4,6 +4,7 @@ import { describe, expect, it } from "vite-plus/test";
 import {
   isServerNetworkAccessible,
   isWslSettingsRowVisible,
+  parseManualDesktopSshTarget,
   resolveLocalVersionStatusLabel,
   resolveTailscaleHttpsRow,
 } from "./ConnectionsSettings.logic";
@@ -78,6 +79,22 @@ describe("resolveTailscaleHttpsRow", () => {
     ).toBeNull();
   });
 
+  it("says which tailnet turns a paused row back on, and is not an error", () => {
+    expect(
+      resolveTailscaleHttpsRow({
+        endpoint: {
+          ...endpoint,
+          id: "tailscale-magicdns:paused:example.ts.net",
+          status: "unavailable",
+        },
+        serveEnabled: true,
+      }),
+    ).toEqual({
+      description: "Paused. Turns back on when Tailscale is on example.ts.net.",
+      status: null,
+    });
+  });
+
   it("shows the URL and flags it when this machine cannot reach it", () => {
     expect(
       resolveTailscaleHttpsRow({
@@ -100,6 +117,12 @@ describe("isServerNetworkAccessible", () => {
     { authPolicy: "loopback-browser", directEndpoints: served, expected: true },
   ] as const)("$authPolicy with $directEndpoints.length endpoints", (row) => {
     expect(isServerNetworkAccessible(row)).toBe(row.expected);
+  });
+});
+
+describe("parseManualDesktopSshTarget", () => {
+  it.each(["22", "۲۲", "٢٢"])("reads port %s as 22", (port) => {
+    expect(parseManualDesktopSshTarget({ host: "example.com", username: "", port }).port).toBe(22);
   });
 });
 

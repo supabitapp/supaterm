@@ -1,3 +1,5 @@
+import { toAsciiDigits } from "@supaterm/client-runtime/ascii-digits";
+import { pausedTailscaleHttpsTailnet } from "@supaterm/client-runtime/environment-access";
 import { thrownErrorMessage } from "@supaterm/client-runtime/errors";
 import type { TimestampFormat } from "@supaterm/contracts/settings";
 
@@ -35,6 +37,15 @@ export function resolveTailscaleHttpsRow(
   resolve: MessageResolver = mSource,
 ) {
   const { endpoint, serveEnabled, error } = input;
+  const pausedFor = serveEnabled ? pausedTailscaleHttpsTailnet(endpoint) : null;
+  if (pausedFor !== null) {
+    return {
+      description: resolve(
+        msg`Paused. Turns back on when Tailscale is on ${{ tailnet: pausedFor }}.`,
+      ),
+      status: null,
+    };
+  }
   return {
     description:
       serveEnabled && endpoint
@@ -171,6 +182,7 @@ export function parseManualDesktopSshTarget(input: {
     }
   }
 
+  hostname = hostname.replace(/:[\d\u0660-\u0669\u06f0-\u06f9]+$/u, toAsciiDigits);
   const bracketedHostMatch = /^\[([^\]]+)\](?::(\d+))?$/u.exec(hostname);
   if (bracketedHostMatch) {
     hostname = bracketedHostMatch[1]!.trim();
@@ -185,7 +197,7 @@ export function parseManualDesktopSshTarget(input: {
     }
   }
 
-  const rawPort = input.port.trim();
+  const rawPort = toAsciiDigits(input.port.trim());
   if (rawPort.length > 0) {
     port = /^\d+$/u.test(rawPort) ? Number.parseInt(rawPort, 10) : Number.NaN;
   }

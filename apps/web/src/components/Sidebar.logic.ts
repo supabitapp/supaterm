@@ -252,6 +252,7 @@ export type SidebarListItem =
       readonly threadGroup?: string;
       /** A member of a collapsed thread group. It keeps its place in the order and draws no row. */
       readonly hidden?: true;
+      readonly captain?: true;
     }
   | {
       /** A thread group's heading. Its members follow it. */
@@ -321,8 +322,8 @@ type SidebarDropTarget = {
   readonly threadGroup: string | null;
   /**
    * The threads whose order keys bound the dropped rows. Set when the target section lists a
-   * thread group: a group takes the place of its first member, so the rows next to the drop are
-   * not always the bounds.
+   * thread group or a captain: a group takes the place of its first member, and captains list
+   * first whatever their keys, so the rows next to the drop are not always the bounds.
    */
   readonly bounds?: { readonly before: string | null; readonly after: string | null };
   /** The member that becomes first in the dragged thread's group once the thread moves. */
@@ -421,7 +422,8 @@ export function resolveSidebarDropTarget(
   const activeOrder: string[] = [];
   const pinnedRows: string[] = [];
   const activeRows: string[] = [];
-  let listsGroup = active.kind === "thread-group" || active.threadGroup !== undefined;
+  const captainGroups = new Set<string>();
+  let needsBounds = active.kind === "thread-group" || active.threadGroup !== undefined;
   let currentSection: SidebarSection = "pinned";
   for (const item of moved) {
     if (item.kind === "marker") {
@@ -438,7 +440,11 @@ export function resolveSidebarDropTarget(
     (currentSection === "pinned" ? pinnedRows : activeRows).push(item.key);
     if (item.kind === "thread") {
       (currentSection === "pinned" ? pinnedOrder : activeOrder).push(item.key);
-    } else if (currentSection === section) listsGroup = true;
+      if (item.captain && currentSection === "active") {
+        if (section === "active") needsBounds = true;
+        if (item.threadGroup !== undefined) captainGroups.add(item.threadGroup);
+      }
+    } else if (currentSection === section) needsBounds = true;
   }
   const before = moved[at - 1];
   const after = moved[at + block.length];
@@ -463,11 +469,25 @@ export function resolveSidebarDropTarget(
         : item.kind === "thread" ||
           (item.kind === "thread-group" && inThreadGroup(rest[index + 1], item.threadGroup)),
     );
-  // Active lists groups before ungrouped threads, so a row cannot land on the other side of that line.
-  const crosses =
+  // Captains and their groups list first in Active, whatever their keys.
+  const leads = (item: SidebarListItem | undefined) =>
+    item?.kind === "thread-group" || (item?.kind === "thread" && item.threadGroup !== undefined)
+      ? captainGroups.has(item.threadGroup!)
+      : item?.kind === "thread" && item.captain === true;
+  const dropLeads =
     threadGroup === null
-      ? below?.kind === "thread-group" || (below?.kind === "thread" && !loose(below))
-      : loose(before) || moved.slice(0, at).some((item) => item.kind === "group");
+      ? active.kind === "thread" && active.captain === true
+      : captainGroups.has(threadGroup);
+  const isRow = before?.kind === "thread" || before?.kind === "thread-group";
+  // A row cannot land on the other side of the line between captains and the other rows, nor of
+  // the line between the groups and the ungrouped threads on its own side of that one.
+  const crosses =
+    (dropLeads ? isRow && !leads(before) : leads(below)) ||
+    (threadGroup === null
+      ? leads(below) === dropLeads &&
+        (below?.kind === "thread-group" || (below?.kind === "thread" && !loose(below)))
+      : (loose(before) && leads(before) === dropLeads) ||
+        moved.slice(0, at).some((item) => item.kind === "group"));
   if (section === "active" && crosses) return null;
   // The first member of a row's unit: the row itself, or the first member of its group.
   const lead = (index: number, step: 1 | -1): string | null => {
@@ -481,7 +501,11 @@ export function resolveSidebarDropTarget(
         : null;
     }
     if (item.kind === "group" || item.kind === "draft") return lead(index + step, step);
-    if (section === "active" && loose(item) === (threadGroup !== null))
+    // In Active, a unit is bounded only by units of its own kind.
+    if (
+      section === "active" &&
+      (loose(item) === (threadGroup !== null) || leads(item) !== dropLeads)
+    )
       return lead(index + step, step);
     if (item.kind === "thread" && item.threadGroup === undefined) return item.key;
     const group = item.threadGroup!;
@@ -513,7 +537,7 @@ export function resolveSidebarDropTarget(
     activeOrder,
     rows: section === "pinned" ? pinnedRows : section === "active" ? activeRows : [],
     threadGroup,
-    ...(listsGroup && section !== "done"
+    ...(needsBounds && section !== "done"
       ? {
           bounds: {
             before:

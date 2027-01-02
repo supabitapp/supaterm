@@ -1,6 +1,11 @@
 import interfaceFontUrl from "allo-font/fonts/webfonts/AlloVariableFriendly.woff2?url";
 import { showBootError } from "./lib/bootError";
-import { chunkLoadState, handleChunkLoadErrors, preloadChunk } from "./lib/chunkReloadGuard";
+import {
+  chunkLoadState,
+  handleChunkLoadErrors,
+  preloadChunk,
+  trackRequiredChunkLoad,
+} from "./lib/chunkReloadGuard";
 
 handleChunkLoadErrors();
 
@@ -42,7 +47,7 @@ if (window.desktopBridge?.getDatabaseMigrationProgress) {
 }
 
 // Shared dev chunks need the React refresh preamble first. Catch failures before React mounts.
-export const boot = import("./main")
+export const boot = trackRequiredChunkLoad(() => import("./main"))
   .then(({ startup }) => startup)
   .catch((error: unknown) => {
     if (!chunkLoadState.reloadScheduled) showBootError(error);

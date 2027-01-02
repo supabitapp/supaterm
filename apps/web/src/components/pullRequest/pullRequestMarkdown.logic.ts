@@ -88,8 +88,9 @@ const FOOTNOTE_PREFIX_MAX_ADDED_LENGTH = 256 * 1024;
 export function splitPullRequestBody(
   body: string,
   resolveUrl?: (url: string) => string,
+  mediaHost?: string,
 ): ReadonlyArray<PullRequestBodySegment> {
-  const segments = splitBody(body, resolveUrl);
+  const segments = splitBody(body, resolveUrl, mediaHost);
   if ((segments.length < 2 && segments[0]?.kind !== "table") || !body.includes("[^"))
     return segments;
   const labels = footnoteLabels(body);

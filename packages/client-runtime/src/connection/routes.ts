@@ -7,7 +7,7 @@ import {
 } from "@supaterm/shared/hostClassification";
 import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
 import type { ExecutionEnvironmentDescriptor } from "@supaterm/contracts/environment";
-import { parseUrl } from "@supaterm/shared/url";
+import { parseUrl, readPlainHttpUrl } from "@supaterm/shared/url";
 import type { DesktopSshEnvironmentTarget } from "@supaterm/contracts/ipc";
 import {
   MAX_IROH_DIRECT_ADDRS,
@@ -125,6 +125,9 @@ export function routeHttpBaseUrl(route: ConnectionRoute): string | null {
   return profile?._tag === "BearerConnectionProfile" ? profile.httpBaseUrl : null;
 }
 
+const hostnameOf = (httpBaseUrl: string): string =>
+  readPlainHttpUrl(httpBaseUrl)?.hostname ?? new URL(httpBaseUrl).hostname;
+
 function routeUrl(route: ConnectionRoute): URL | null {
   const httpBaseUrl = routeHttpBaseUrl(route);
   if (httpBaseUrl === null) return null;
@@ -219,14 +222,14 @@ export function connectionRouteKind(route: ConnectionRoute): ConnectionRouteKind
       return "ssh";
     case "PrimaryConnectionTarget":
     case "BearerConnectionTarget": {
-      const url = routeUrl(route);
-      if (url === null) return "public";
+      const httpBaseUrl = routeHttpBaseUrl(route);
+      if (httpBaseUrl === null) return "public";
       try {
-        if (canonicalRelayAddress(url.href) !== null) return "relay";
+        if (canonicalRelayAddress(httpBaseUrl) !== null) return "relay";
+        return directAddressKind(hostnameOf(httpBaseUrl), labelledTailscale(route));
       } catch {
         return "public";
       }
-      return directAddressKind(url.hostname, labelledTailscale(route));
     }
   }
 }
@@ -257,9 +260,9 @@ export function isDirectUploadConnection(
   // A relay connection dials a loopback gateway; only the host can tell whether it runs direct.
   if (connection!.connectionMethod === "relay") return tailscalePeer;
   try {
-    const url = new URL(connection!.httpBaseUrl);
-    if (canonicalRelayAddress(url.href) !== null) return false;
-    const kind = directAddressKind(url.hostname);
+    const { httpBaseUrl } = connection!;
+    if (canonicalRelayAddress(httpBaseUrl) !== null) return false;
+    const kind = directAddressKind(hostnameOf(httpBaseUrl));
     return (
       tailscalePeer || kind === "loopback" || kind === "lan" || kind === "tailnet" || kind === "vpn"
     );
@@ -284,7 +287,7 @@ export function indirectUploadRoute(
 /** A loopback or LAN host answers within a few seconds or is not there. */
 export function isNearbyAddress(httpBaseUrl: string): boolean {
   try {
-    const kind = directAddressKind(new URL(httpBaseUrl).hostname);
+    const kind = directAddressKind(hostnameOf(httpBaseUrl));
     return kind === "loopback" || kind === "lan";
   } catch {
     return false;
@@ -657,7 +660,7 @@ export function sendsTokenInClear(
 
 function isTailnetUrl(httpBaseUrl: string): boolean {
   try {
-    return isTailnetAddress(new URL(httpBaseUrl).hostname);
+    return isTailnetAddress(hostnameOf(httpBaseUrl));
   } catch {
     return false;
   }

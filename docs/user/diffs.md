@@ -26,7 +26,7 @@ Open a file from an agent's file link, the file picker, or the Diff pane to read
 On web and desktop, a file link in the chat opens in a dialog, so the side panel keeps what it was showing. **Open in panel** moves the file beside the conversation, and folder links always open there. To open files in the panel every time, change **Settings → Chat → Open file links in**.
 
 - Select lines in a source file and choose **Quote** to include that excerpt and its location in your next message.
-- Code and JSON use syntax highlighting. Markdown, HTML, CSV, and TSV offer rendered and raw views. PDFs render as pages, and ZIP files open as a folder list.
+- Code and JSON use syntax highlighting. Markdown, HTML, CSV, and TSV offer rendered and raw views. PDFs render as pages, and ZIP files open as a folder list. On web and desktop, a font file shows its characters and sample text in several sizes, and you can type your own sample.
 - When a file is larger than the preview limit, select **Load anyway** to load it in full.
 - Files outside the workspace open read-only.
 - Edits save on their own. If an agent changes the same file while you edit it, Supaterm keeps both texts and asks which one to use.

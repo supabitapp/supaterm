@@ -89,14 +89,22 @@ function changesPendingCustomAnswer(input: {
   return input.value !== (input.activePendingDraftAnswers[input.questionId]?.customAnswer ?? "");
 }
 
-/**
- * Pending thread requests whose question countdown pauses on the user's first
- * answer, so a question the user is answering is not dismissed under them.
- */
-export function usePendingThreadRequestsWithTimerPause(input: PendingThreadRequestsInput) {
-  const requests = usePendingThreadRequests(input);
-  const { environmentId, activeThreadId, setThreadError, supportsQuestionAttachments } = input;
-  const { activePendingUserInput } = requests;
+/** Whether questions on this environment close by themselves. */
+export function useSupportsQuestionAutoDismiss(environmentId: EnvironmentId): boolean {
+  return useAtomValue(
+    serverEnvironment.configValueAtom(environmentId),
+    (config) => config != null && config.settings.autoDismissQuestions !== false,
+  );
+}
+
+/** Pauses an open question's countdown once the user starts to answer it. */
+export function useQuestionTimerPause(input: {
+  readonly environmentId: EnvironmentId;
+  readonly activeThreadId: ThreadId | null;
+  readonly activePendingUserInput: PendingUserInput | null;
+  readonly setThreadError: PendingThreadRequestsInput["setThreadError"];
+}) {
+  const { environmentId } = input;
   const pauseUserInputAutoDismiss = useAtomCommand(threadEnvironment.pauseUserInputAutoDismiss, {
     reportFailure: false,
   });
@@ -105,19 +113,32 @@ export function usePendingThreadRequestsWithTimerPause(input: PendingThreadReque
       type: "thread.user-input.auto-dismiss.pause",
     }),
   );
-  const questionTimerConfig = useAtomValue(serverEnvironment.configValueAtom(environmentId));
-  const supportsQuestionAutoDismiss =
-    questionTimerConfig?.settings.autoDismissQuestions !== false && questionTimerConfig != null;
+  const supportsQuestionAutoDismiss = useSupportsQuestionAutoDismiss(environmentId);
   const [pauseOnInteraction] = useState(createUserInputAutoDismissPause);
-  const pauseActiveQuestionTimer = makeQuestionTimerPause({
-    environmentId,
-    activeThreadId,
-    activePendingUserInput,
-    canPauseUserInputAutoDismiss: questionTimerPermission && supportsQuestionAutoDismiss,
-    pauseOnInteraction,
-    pauseUserInputAutoDismiss,
-    setThreadError,
-  });
+  const canPause = questionTimerPermission && supportsQuestionAutoDismiss;
+  return {
+    canPause,
+    supportsQuestionAutoDismiss,
+    pauseActiveQuestionTimer: makeQuestionTimerPause({
+      ...input,
+      canPauseUserInputAutoDismiss: canPause,
+      pauseOnInteraction,
+      pauseUserInputAutoDismiss,
+    }),
+  };
+}
+
+/**
+ * Pending thread requests whose question countdown pauses on the user's first
+ * answer, so a question the user is answering is not dismissed under them.
+ */
+export function usePendingThreadRequestsWithTimerPause(input: PendingThreadRequestsInput) {
+  const requests = usePendingThreadRequests(input);
+  const { environmentId, activeThreadId, setThreadError, supportsQuestionAttachments } = input;
+  const { activePendingUserInput } = requests;
+  const { canPause, supportsQuestionAutoDismiss, pauseActiveQuestionTimer } = useQuestionTimerPause(
+    { environmentId, activeThreadId, activePendingUserInput, setThreadError },
+  );
 
   const pauseOnAttachment = useStableCallback(pauseActiveQuestionTimer);
   const onSelectActivePendingUserInputOption = useStableCallback(
@@ -147,11 +168,7 @@ export function usePendingThreadRequestsWithTimerPause(input: PendingThreadReque
   return {
     ...requests,
     onQuestionAttachment:
-      questionTimerPermission &&
-      supportsQuestionAutoDismiss &&
-      activePendingUserInput?.pausesOnInteraction
-        ? pauseOnAttachment
-        : undefined,
+      canPause && activePendingUserInput?.pausesOnInteraction ? pauseOnAttachment : undefined,
     supportsQuestionAutoDismiss,
     onSelectActivePendingUserInputOption,
     onChangeActivePendingUserInputCustomAnswer,

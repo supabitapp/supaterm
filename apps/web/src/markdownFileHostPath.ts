@@ -1,4 +1,4 @@
-import { formatFilePathPosition, resolvePathLinkTarget } from "@supaterm/shared/fileLinks";
+import { formatFilePathPosition, resolveLiteralFilePath } from "@supaterm/shared/fileLinks";
 
 import { workspaceRelativeFilePath } from "@supaterm/shared/path";
 import type { MarkdownFileLinkMeta } from "./markdown-links";
@@ -19,7 +19,7 @@ export async function resolveMarkdownFileHostPath(input: {
       ? await input.findWorkspaceMatch(meta.workspaceLookupPath)
       : null;
   return match && cwd
-    ? { absolutePath: resolvePathLinkTarget(match, cwd), matched: true }
+    ? { absolutePath: resolveLiteralFilePath(match, cwd), matched: true }
     : { absolutePath: meta.filePath, matched: false };
 }
 

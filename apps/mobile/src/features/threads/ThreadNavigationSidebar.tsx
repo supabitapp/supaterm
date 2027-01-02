@@ -53,7 +53,7 @@ import {
 import { useThreadListShelfPreferences } from "./use-thread-list-shelf-preferences";
 import { useThreadListNow } from "./use-thread-list-now";
 import { usePendingThreadOrder } from "../../state/thread-order";
-import { threadListEnvironmentsAtom } from "../../state/presentation";
+import { threadListEnvironmentsAtom, threadListSnoozePresetsAtom } from "../../state/presentation";
 import { threadRowPermissionsAtom } from "../../state/thread-row-permissions-atom";
 import { DEFAULT_THREAD_ROW_PERMISSIONS } from "../../state/thread-row-permissions";
 import {
@@ -73,6 +73,7 @@ import {
   buildHomeListFilterMenuItems,
   homeListFilterEnvironments,
 } from "../home/home-list-filter-menu";
+import { settleLaunchSplashHomeRows, useLaunchSplashHold } from "../home/home-launch-splash";
 import { WorkspaceListHeader } from "../layout/workspace/WorkspaceListHeader";
 import { WorkspaceSidebarColumn } from "../layout/workspace/WorkspaceSidebarColumn";
 import {
@@ -270,6 +271,7 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
   ).map((scope) => ({
     key: scope.key,
     label: scope.title,
+    offline: scope.offline,
   }));
   const projectIconFallbacksByKey = useMemo(
     () => homeProjectIconFallbacksByKey(projectScopes),
@@ -349,12 +351,9 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
   const [readListedThreadGroups] = useState(createListedThreadGroupsCache);
   const listedThreadGroups = readListedThreadGroups(launchingThreads);
   const now = useThreadListNow(threads);
-  const {
-    providersByEnvironmentId,
-    machineByEnvironmentId,
-    loadedEnvironmentIds,
-    snoozePresetsByEnvironmentId,
-  } = listEnvironments;
+  const { providersByEnvironmentId, machineByEnvironmentId, loadedEnvironmentIds } =
+    listEnvironments;
+  const snoozePresetsByEnvironmentId = useAtomValue(threadListSnoozePresetsAtom);
   const rowPermissionsByEnvironmentId = useAtomValue(threadRowPermissionsAtom);
   const [readGroupDestinations] = useState(createThreadGroupDestinationsCache);
   const groupDestinationsOf = readGroupDestinations({
@@ -655,9 +654,10 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
             triageOnly={rowPermissions.triageOnly}
             canShareWithGuest={rowPermissions.canShareWithGuest}
             canMoveThreads={rowPermissions.canMoveThreads}
-            markDoneSupported={loadedEnvironmentIds.has(thread.environmentId)}
+            captainsEnabled={rowPermissions.captainsEnabled}
+            markDoneSupported={snoozePresetsByEnvironmentId.has(thread.environmentId)}
             onMarkThreadDone={markThreadDone}
-            snoozeSupported={loadedEnvironmentIds.has(thread.environmentId)}
+            snoozeSupported={snoozePresetsByEnvironmentId.has(thread.environmentId)}
             snoozePresets={snoozePresetsByEnvironmentId.get(thread.environmentId)}
             pinningSupported={loadedEnvironmentIds.has(thread.environmentId)}
             autoMarkDoneOptOutSupported={loadedEnvironmentIds.has(thread.environmentId)}
@@ -893,9 +893,11 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
             ? FLOATING_TABS.bottom + FLOATING_TABS.edge + fabSize
             : Math.max(insets.bottom, 16) + fabClearance - insets.bottom,
         );
+  useLaunchSplashHold(props.visible && listItems.length > 0, "sidebar");
   const recentSearchesOverlay = (
     <RecentSearchList
-      active={searchActive && !searching}
+      active={searchActive}
+      hasQuery={searching}
       onSelect={props.onSearchQueryChange}
       surface="drawer"
       contentInsetAdjustmentBehavior={Platform.OS === "ios" ? "automatic" : "never"}
@@ -915,6 +917,7 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
             <GestureDetector gesture={sidebarScrollGesture}>
               <AnimatedLegendList
                 ref={listRef}
+                onLoad={settleLaunchSplashHomeRows}
                 onTouchStart={threadSearch.holdOrder}
                 renderScrollComponent={NativeScrollView}
                 itemLayoutAnimation={listMotion.layout}
@@ -986,6 +989,7 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
               {/* oxlint-disable-next-line supaterm/require-registered-list-scroll -- The Android sidebar has no native header to register with. */}
               <AnimatedLegendList
                 ref={listRef}
+                onLoad={settleLaunchSplashHomeRows}
                 onTouchStart={threadSearch.holdOrder}
                 itemLayoutAnimation={listMotion.layout}
                 initialScrollOffset={initialScrollOffset > 0 ? initialScrollOffset : undefined}

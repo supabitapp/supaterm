@@ -107,7 +107,7 @@ export function presentThreadPr(
   };
 }
 
-function presentThreadLinkedPullRequests(
+export function presentThreadLinkedPullRequests(
   links: ReadonlyArray<ThreadPullRequestLink>,
   resolve: MessageResolver = mSource,
 ): ThreadPrPresentation | null {

@@ -198,6 +198,7 @@ export interface Preferences {
   readonly diffColorScheme?: DiffColorScheme;
   readonly threadSearchSort?: ThreadSearchSort;
   readonly usageLimitsShowUsed?: boolean;
+  readonly usageLimitsShowOtherModels?: boolean;
   readonly mathRenderingEnabled?: boolean;
   readonly collapsedProjectGroups?: readonly string[];
   /** The store release whose update notice was swiped away. */
@@ -353,6 +354,7 @@ function sanitizePreferences(
     diffColorScheme?: DiffColorScheme;
     threadSearchSort?: ThreadSearchSort;
     usageLimitsShowUsed?: boolean;
+    usageLimitsShowOtherModels?: boolean;
     mathRenderingEnabled?: boolean;
     collapsedProjectGroups?: readonly string[];
     hostPressureDismissals?: HostPressureDismissals;
@@ -477,6 +479,8 @@ function sanitizePreferences(
     preferences.threadSearchSort = parsed.threadSearchSort;
   if (typeof parsed.usageLimitsShowUsed === "boolean")
     preferences.usageLimitsShowUsed = parsed.usageLimitsShowUsed;
+  if (typeof parsed.usageLimitsShowOtherModels === "boolean")
+    preferences.usageLimitsShowOtherModels = parsed.usageLimitsShowOtherModels;
   if (typeof parsed.mathRenderingEnabled === "boolean")
     preferences.mathRenderingEnabled = parsed.mathRenderingEnabled;
   if (Array.isArray(parsed.collapsedProjectGroups)) {

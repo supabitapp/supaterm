@@ -1,10 +1,12 @@
 import type { GuestShareAccess } from "@supaterm/contracts/guestShare";
+import { CAPTAIN_ROLE_ITEM_PREFIX, sentMessageFromToolItem } from "@supaterm/shared/toolOutput";
 import type {
   OrchestrationV2AppThread,
   OrchestrationV2CheckpointScope,
   OrchestrationV2ConversationMessage,
   OrchestrationV2DomainEvent,
   OrchestrationV2Notification,
+  OrchestrationV2ProjectedTurnItem,
   OrchestrationV2ProviderSession,
   OrchestrationV2Run,
   OrchestrationV2Subagent,
@@ -12,7 +14,60 @@ import type {
   OrchestrationV2ThreadProjection,
   OrchestrationV2TurnItem,
 } from "@supaterm/contracts/orchestrationV2";
+import * as DateTime from "effect/DateTime";
 import * as Struct from "effect/Struct";
+
+type CaptainRole = Pick<OrchestrationV2AppThread, "captain" | "captainEndedAt">;
+
+const isCaptainWork = ({ captain }: CaptainRole, at: DateTime.Utc | null): boolean =>
+  captain != null && (at === null || DateTime.toEpochMillis(at) >= Date.parse(captain.promotedAt));
+
+/** A former captain's task for a thread it took over, which holds that thread's title as its prompt. */
+const isTakeoverTask = (
+  { captainEndedAt }: CaptainRole,
+  task: { readonly title: string | null; readonly prompt: string },
+): boolean => captainEndedAt != null && task.prompt === task.title;
+
+/**
+ * Whether a guest sees this item. A captain's work is its other threads: their names, what it
+ * wrote to them and what they answered. Its owner's chat hides that work too, so guests get what
+ * it shows, plus the requests a guest who can send may answer.
+ */
+export function isShownToGuest(
+  item: OrchestrationV2TurnItem,
+  access: GuestShareAccess,
+  role: CaptainRole,
+): boolean {
+  if (!isCaptainWork(role, item.startedAt ?? item.updatedAt)) {
+    return item.type !== "subagent" || !isTakeoverTask(role, item);
+  }
+  switch (item.type) {
+    case "user_message":
+      return item.createdBy === "user";
+    case "dynamic_tool":
+      return item.status === "completed" && sentMessageFromToolItem(item) !== undefined;
+    case "system_notice":
+      return item.id.startsWith(CAPTAIN_ROLE_ITEM_PREFIX) && item.status !== "cancelled";
+    case "approval_request":
+    case "user_input_request":
+      return access === "send";
+    case "error":
+    case "handoff_request":
+    case "link_request":
+    case "run_interrupt_request":
+    case "secret_request":
+      return true;
+    default:
+      return false;
+  }
+}
+
+const isShownMessage = (message: OrchestrationV2ConversationMessage, role: CaptainRole) =>
+  (message.role === "user" && message.createdBy === "user") ||
+  !isCaptainWork(role, message.createdAt);
+
+const isShownSubagent = (subagent: OrchestrationV2Subagent, role: CaptainRole) =>
+  !isCaptainWork(role, subagent.startedAt) && !isTakeoverTask(role, subagent);
 
 /** A notice without the threads and the linked machine it is about. */
 function guestNotification<Notice extends OrchestrationV2Notification>(notice: Notice) {
@@ -69,6 +124,10 @@ const THREAD_FIELDS = {
   historyOrigin: "show",
   linkOrigin: "hide",
   delegatedFrom: "hide",
+  captain: "hide",
+  captainEndedAt: "hide",
+  takenOver: "hide",
+  linkedThreads: "hide",
   launchedFrom: "hide",
   workflowRun: "hide",
   handoff: "hide",
@@ -208,17 +267,28 @@ const guestProviderSession = (
   session: OrchestrationV2ProviderSession,
 ): OrchestrationV2ProviderSession => ({ ...session, cwd: "workspace" });
 
+/** The event as a guest may read it, or null when it is about a captain's hidden work. */
 export function guestEvent(
   event: OrchestrationV2DomainEvent,
   access: GuestShareAccess,
-): OrchestrationV2DomainEvent {
+  role: CaptainRole,
+): OrchestrationV2DomainEvent | null {
   switch (event.type) {
     case "turn-item.updated":
-      return { ...event, payload: guestItem(event.payload, access) };
+      return isShownToGuest(event.payload, access, role)
+        ? { ...event, payload: guestItem(event.payload, access) }
+        : null;
     case "message.updated":
-      return { ...event, payload: guestMessage(event.payload) };
+      return isShownMessage(event.payload, role)
+        ? { ...event, payload: guestMessage(event.payload) }
+        : null;
     case "subagent.updated":
-      return { ...event, payload: guestSubagent(event.payload) };
+      return isShownSubagent(event.payload, role)
+        ? { ...event, payload: guestSubagent(event.payload) }
+        : null;
+    case "plan.updated":
+    case "context-handoff.updated":
+      return role.captain == null ? event : null;
     case "checkpoint-scope.created":
       return { ...event, payload: guestCheckpointScope(event.payload) };
     case "run.created":
@@ -269,49 +339,79 @@ export function guestEvent(
     case "provider-thread.updated":
     case "provider-turn.updated":
     case "runtime-request.updated":
-    case "plan.updated":
     case "checkpoint.captured":
     case "checkpoint.rollback-requested":
-    case "context-handoff.updated":
     case "context-transfer.created":
     case "context-transfer.updated":
       return event;
   }
 }
 
-const guestRow =
-  (access: GuestShareAccess) =>
-  <Row extends { readonly item: OrchestrationV2TurnItem }>(row: Row): Row => ({
-    ...row,
-    item: guestItem(row.item, access),
-  });
+/** The shown rows, numbered anew because clients append only to positions without gaps. */
+const guestRows = (
+  rows: ReadonlyArray<OrchestrationV2ProjectedTurnItem>,
+  access: GuestShareAccess,
+  role: CaptainRole,
+  toItem = (item: OrchestrationV2TurnItem) => guestItem(item, access),
+): Array<OrchestrationV2ProjectedTurnItem> =>
+  rows
+    .values()
+    .filter((row) => isShownToGuest(row.item, access, role))
+    .map((row, position) => ({ ...row, position, item: toItem(row.item) }))
+    .toArray();
+
+const guestMessages = (
+  messages: ReadonlyArray<OrchestrationV2ConversationMessage>,
+  role: CaptainRole,
+) => messages.flatMap((message) => (isShownMessage(message, role) ? [guestMessage(message)] : []));
+
+const guestSubagents = (subagents: ReadonlyArray<OrchestrationV2Subagent>, role: CaptainRole) =>
+  subagents.flatMap((subagent) =>
+    isShownSubagent(subagent, role) ? [guestSubagent(subagent)] : [],
+  );
 
 export function guestProjection(
   projection: OrchestrationV2ThreadProjection,
   access: GuestShareAccess,
 ): OrchestrationV2ThreadProjection {
+  const { thread } = projection;
+  // The snapshot's wire form leaves out a turn item that is the same object as its row's.
+  const items = new Map<OrchestrationV2TurnItem, OrchestrationV2TurnItem>();
+  const toItem = (item: OrchestrationV2TurnItem) => {
+    const shown = items.get(item) ?? guestItem(item, access);
+    items.set(item, shown);
+    return shown;
+  };
   return {
     ...projection,
-    thread: guestThread(projection.thread),
+    thread: guestThread(thread),
     runs: projection.runs.map(guestRun),
     providerSessions: projection.providerSessions.map(guestProviderSession),
-    messages: projection.messages.map(guestMessage),
-    subagents: projection.subagents.map(guestSubagent),
+    messages: guestMessages(projection.messages, thread),
+    subagents: guestSubagents(projection.subagents, thread),
+    plans: thread.captain == null ? projection.plans : [],
+    contextHandoffs: thread.captain == null ? projection.contextHandoffs : [],
     checkpointScopes: projection.checkpointScopes.map(guestCheckpointScope),
-    turnItems: projection.turnItems.map((item) => guestItem(item, access)),
-    visibleTurnItems: projection.visibleTurnItems.map(guestRow(access)),
+    turnItems: projection.turnItems.flatMap((item) =>
+      isShownToGuest(item, access, thread) ? [toItem(item)] : [],
+    ),
+    visibleTurnItems: guestRows(projection.visibleTurnItems, access, thread, toItem),
   };
 }
 
 export function guestHistoryPage(
   page: OrchestrationV2ThreadHistoryPage,
   access: GuestShareAccess,
+  role: CaptainRole,
 ): OrchestrationV2ThreadHistoryPage {
+  const { hasEarlierUserMessage, ...shown } = page;
   return {
-    ...page,
-    items: page.items.map(guestRow(access)),
-    ...(page.messages ? { messages: page.messages.map(guestMessage) } : {}),
-    ...(page.subagents ? { subagents: page.subagents.map(guestSubagent) } : {}),
+    ...shown,
+    // It can be about a message that a captain's guest does not see.
+    ...(hasEarlierUserMessage && role.captain == null ? { hasEarlierUserMessage } : {}),
+    items: guestRows(page.items, access, role),
+    ...(page.messages ? { messages: guestMessages(page.messages, role) } : {}),
+    ...(page.subagents ? { subagents: guestSubagents(page.subagents, role) } : {}),
   };
 }
 
@@ -365,7 +465,25 @@ export function guestItem(
     case "approval_request": {
       if (access === "send") return item;
       const { proposedDiff: _proposed, ...shown } = item;
-      return shown;
+      if (shown.requestKind !== "file-change" || shown.prompt === undefined) return shown;
+      // Agents list the files first. Grok Build puts the edit below a blank line, and Pi sends its
+      // whole tool input as JSON, which names no file on its own.
+      const { prompt, ...request } = shown;
+      return prompt.trimStart().startsWith("{")
+        ? request
+        : { ...request, prompt: prompt.split(/\n\s*\n/, 1)[0] };
+    }
+    case "system_notice": {
+      // A captain's marker, whose text holds the other thread's title.
+      const { captainThread, ...shown } = item;
+      if (captainThread === undefined) return shown;
+      const message =
+        captainThread.said !== undefined
+          ? "Wrote to another thread"
+          : captainThread.taken
+            ? "Took over another thread"
+            : "Gave back another thread";
+      return { ...shown, message };
     }
     case "command_execution":
       // Null keeps the notice that the output was cut without naming a file on the host.
@@ -395,7 +513,6 @@ export function guestItem(
     case "web_search":
     case "checkpoint":
     case "run_interrupt_result":
-    case "system_notice":
     case "error":
     case "compaction":
     case "dynamic_tool":

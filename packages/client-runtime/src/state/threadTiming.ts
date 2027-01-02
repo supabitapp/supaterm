@@ -33,6 +33,7 @@ export function formatRowDuration(elapsedMs: number, resolve: M = mSource): stri
  * wait counts from the run before it. */
 export function resolveThreadListDurationStartedAt(
   thread: Pick<EnvironmentThreadShell, "latestRun" | "runtime"> & {
+    readonly goal?: EnvironmentThreadShell["goal"] | undefined;
     readonly source?:
       | Pick<EnvironmentThreadShell["source"], "latestExecutedRunCompletedAt">
       | undefined;
@@ -47,7 +48,8 @@ export function resolveThreadListDurationStartedAt(
 }
 
 /** The row's timer counts a wait for the agent, not work. A wake or steer keeps
- * the start of the work it continues, so its timer starts apart from its request. */
+ * the start of the work it continues, so its timer starts apart from its request.
+ * A goal's start says nothing about this run, so it stays out. */
 export function isThreadStarting(
   thread: Pick<EnvironmentThreadShell, "latestRun" | "runtime">,
 ): boolean {
@@ -56,7 +58,7 @@ export function isThreadStarting(
   // A message queued behind the starting run is the latest run, and hides that run's request.
   return (
     latestRun?.runId !== runtime.activeRunId ||
-    resolveThreadWorkingStartedAt(thread) === latestRun.requestedAt
+    resolveThreadWorkingStartedAt({ latestRun, runtime }) === latestRun.requestedAt
   );
 }
 
@@ -68,7 +70,10 @@ export function resolveThreadTotalWorkMs(
   // Ended sessions count from execution start; before it, the working start is the request time.
   const hasStarted =
     thread.runtime?.status !== "preparing" && thread.runtime?.status !== "starting";
-  const workingStartedAt = hasStarted ? resolveThreadWorkingStartedAt(thread) : null;
+  // `completedWorkMs` already holds a goal's earlier runs, so only the run at work is added.
+  const workingStartedAt = hasStarted
+    ? resolveThreadWorkingStartedAt({ latestRun: thread.latestRun, runtime: thread.runtime })
+    : null;
   return workingStartedAt === null
     ? thread.completedWorkMs
     : thread.completedWorkMs + Math.max(0, nowMs - Date.parse(workingStartedAt));

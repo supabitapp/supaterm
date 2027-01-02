@@ -1,5 +1,5 @@
 import { scopeThreadRef } from "@supaterm/client-runtime/environment";
-import { EnvironmentId, ThreadId } from "@supaterm/contracts/baseSchemas";
+import { EnvironmentId, RuntimeRequestId, ThreadId } from "@supaterm/contracts/baseSchemas";
 import { ProviderDriverKind, ProviderInstanceId } from "@supaterm/contracts/providerInstance";
 import type { ServerProvider } from "@supaterm/contracts/server";
 import { DEFAULT_UNIFIED_SETTINGS } from "@supaterm/contracts/settings";
@@ -18,6 +18,34 @@ vi.mock("./ComposerCommandMenuLayer", () => ({
   ComposerCommandMenuLayer: ({ children }: { children: ReactNode }) => children,
   DeferredComposerCommandMenuLayer: ({ open, children }: { open: boolean; children: ReactNode }) =>
     open ? children : null,
+}));
+
+const voice = vi.hoisted(() => ({
+  recording: false,
+  submit: undefined as (() => void) | undefined,
+}));
+vi.mock(import("../../speech/useEnvironmentSpeechInput"), async (importOriginal) => {
+  const original = await importOriginal();
+  return {
+    ...original,
+    useEnvironmentSpeechInput: (input) => {
+      const idle = original.useEnvironmentSpeechInput(input);
+      if (!voice.recording) return idle;
+      return {
+        ...idle,
+        available: true,
+        state: { ...idle.state, phase: "recording" },
+        blocksSubmission: true,
+        submitAfterDictation: (submit) => {
+          voice.submit = () => submit("");
+        },
+      };
+    },
+  };
+});
+vi.mock(import("../../state/composerQueue"), async (importOriginal) => ({
+  ...(await importOriginal()),
+  readCanQueueComposerMessage: () => true,
 }));
 
 const ENVIRONMENT_ID = EnvironmentId.make("environment-local");
@@ -323,6 +351,66 @@ describe("ChatComposer handle", () => {
       { instanceId: claude, model: fable.slug, options: high },
       { instanceId: codex, model: "gpt-6.3-astra" },
     ]);
+  });
+});
+
+describe("ChatComposer dictation", () => {
+  const approval = (id: string) => ({
+    requestId: RuntimeRequestId.make(id),
+    requestKind: "command" as const,
+    createdAt: "2026-11-01T00:00:00.000Z",
+    detail: "rm -rf build",
+    responseCapability: "live" as const,
+  });
+
+  // `onSend` declines the approvals on screen, so a send that reaches it declines this one.
+  it.each([
+    { arrives: "during dictation", sends: 0 },
+    { arrives: "before Send", sends: 1 },
+  ])("sends $sends times when an approval arrives $arrives", async ({ arrives, sends }) => {
+    const threadRef = scopeThreadRef(ENVIRONMENT_ID, ThreadId.make(`dictation-${sends}`));
+    const pending = approval("approval");
+    const onSend = vi.fn(async () => {});
+    const composer = (approvals: ReadonlyArray<typeof pending>) => (
+      <ChatComposer
+        {...props}
+        phase="running"
+        pendingApprovals={[...approvals]}
+        activePendingApproval={approvals[0] ?? null}
+      />
+    );
+    const props = {
+      ...composerProps(createRef<ChatComposerHandle | null>()),
+      composerDraftTarget: threadRef,
+      routeThreadRef: threadRef,
+      activeThreadId: threadRef.threadId,
+      promptRef: { current: "" },
+      providerStatuses: [
+        readyProvider("codex", "codex", { slug: "gpt-6.3-astra", name: "GPT-6.3-Astra" }),
+      ],
+      onSend,
+    };
+    voice.recording = true;
+    voice.submit = undefined;
+    try {
+      await using screen = await render(composer(arrives === "before Send" ? [pending] : []));
+      await userEvent.click(screen.getByRole("button", { name: /send/i }).first());
+      expect(voice.submit).toBeDefined();
+
+      voice.recording = false;
+      await act(async () =>
+        useComposerDraftStore.getState().setPrompt(threadRef, "Use the other approach"),
+      );
+      await screen.rerender(composer([pending]));
+      await act(async () => voice.submit?.());
+
+      expect(onSend).toHaveBeenCalledTimes(sends);
+      expect(useComposerDraftStore.getState().getComposerDraft(threadRef)?.prompt).toBe(
+        "Use the other approach",
+      );
+    } finally {
+      voice.recording = false;
+    }
   });
 });
 

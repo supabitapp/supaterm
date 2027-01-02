@@ -59,6 +59,10 @@ export function ReadOnlyThreadTimeline(props: {
   /** Keys the list. It holds no ":" so the timeline finds no environment thread behind it. */
   readonly threadKey: string;
   readonly projection: OrchestrationV2ThreadProjection;
+  /** The projection is a kept copy that a stream still has to bring up to date. */
+  readonly syncing?: boolean;
+  /** The last read failed, so activity the projection still shows may be over. */
+  readonly stale?: boolean;
   readonly historyControls: MessagesTimelineHistoryControls | undefined;
   /** The folder file paths are shown relative to. Unset, they show in full. */
   readonly workspaceRoot?: string | undefined;
@@ -108,11 +112,13 @@ export function ReadOnlyThreadTimeline(props: {
   const activityRun = deriveThreadActivityRun(projection);
   const runtime = deriveThreadStructureRuntime(projection);
   const runlessWorkStartedAt = deriveRunlessWorkStartedAt(projection);
-  const isWorking = deriveTimelineWorking({
-    phase: derivePhase(runtime),
-    isCompacting: false,
-    runlessWorkStartedAt,
-  });
+  const isWorking =
+    !props.stale &&
+    deriveTimelineWorking({
+      phase: derivePhase(runtime),
+      isCompacting: false,
+      runlessWorkStartedAt,
+    });
   const workStartedAt =
     resolveThreadWorkingStartedAt({ latestRun: activityRun, runtime }) ?? runlessWorkStartedAt;
   const runningRunId = runtime?.activeRunId ?? null;
@@ -148,6 +154,8 @@ export function ReadOnlyThreadTimeline(props: {
           listRef={listRef}
           timelineEntries={entries}
           isWorking={isWorking}
+          syncing={props.syncing === true}
+          stale={props.stale === true}
           activeTurnStartedAt={workStartedAt}
           latestRun={activityRun}
           runningRunId={runningRunId}

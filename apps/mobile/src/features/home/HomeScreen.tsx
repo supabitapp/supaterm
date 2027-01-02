@@ -3,10 +3,7 @@ import {
   createThreadGroupDestinationsCache,
 } from "@supaterm/client-runtime/state/thread-groups";
 import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
-import type {
-  SidebarThreadGrouping,
-  SidebarProjectGroupingMode,
-} from "@supaterm/contracts/settings";
+import type { SidebarThreadGrouping } from "@supaterm/contracts/settings";
 import { useWorkspaceThreadList } from "../threads/useWorkspaceThreadList";
 import { useThreadListSnoozePresets } from "../threads/useThreadList";
 import { useSidebarRowThreadKey } from "../threads/useSidebarRowThreadKey";
@@ -31,15 +28,7 @@ import type { ThreadSelectionState } from "@supaterm/client-runtime/state/thread
 import type { ScopedProjectRef } from "@supaterm/contracts/environment";
 import type { ThreadGroup } from "@supaterm/contracts/orchestrationV2";
 import { useAtomValue } from "@effect/atom-react";
-import {
-  use,
-  useEffect,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useState,
-  type ComponentProps,
-} from "react";
+import { use, useEffect, useMemo, useRef, useState, type ComponentProps } from "react";
 import {
   Platform,
   ScrollView,
@@ -62,6 +51,7 @@ import {
 import { EmptyState } from "../../components/ui/EmptyState";
 import { FloatingActionButton } from "../../components/ui/FloatingActionButton";
 import type { WorkspaceEnvironment, WorkspaceState } from "../../state/workspaceModel";
+import { launchIsSettled, whenLaunchSettled } from "../../lib/launchSettled";
 import { scopedProjectKey, scopedThreadKey } from "../../lib/scopedEntities";
 import {
   NativePrimaryColumnContext,
@@ -80,7 +70,7 @@ import { useSearchScrollRestoration } from "../layout/workspace/useSearchScrollR
 import { ThreadJumpHintBadge } from "../keyboard/ThreadJumpHintBadge";
 import { useThreadJumpShortcuts } from "../keyboard/threadKeyboardShortcuts";
 import { usePendingThreadOrder } from "../../state/thread-order";
-import { threadListEnvironmentsAtom } from "../../state/presentation";
+import { threadListEnvironmentsAtom, threadListSnoozePresetsAtom } from "../../state/presentation";
 import { threadRowPermissionsAtom } from "../../state/thread-row-permissions-atom";
 import { useSavedEnvironmentLabels } from "../../state/use-remote-environment-registry";
 import { DEFAULT_THREAD_ROW_PERMISSIONS } from "../../state/thread-row-permissions";
@@ -115,16 +105,16 @@ import { useThreadListScrollAnchor } from "../threads/thread-list-scroll-anchor"
 import { useThreadListShelfPreferences } from "../threads/use-thread-list-shelf-preferences";
 import type { HomeListFilterMenuEnvironment } from "./home-list-filter-menu";
 import {
-  buildHomeProjectScopes,
   homeProjectDisplayLookups,
   findHomeProjectScope,
   homeProjectIconFallbacksByKey,
+  type HomeProjectScope,
   type HomeProjectSortOrder,
 } from "./homeThreadList";
 import { createSwipeRowActivation } from "./swipe-row-activation";
 import { SwipeableScrollGateProvider, useSwipeableScrollGate } from "./thread-swipe-actions";
 import { useFabScroll } from "./FabScrollContext";
-import { holdLaunchSplashForHomeRows, settleLaunchSplashHomeRows } from "./home-launch-splash";
+import { settleLaunchSplashHomeRows, useLaunchSplashHold } from "./home-launch-splash";
 import { perfProbe } from "../development/perf-probe-hooks";
 import {
   useWorkspaceTabControls,
@@ -149,6 +139,8 @@ interface HomeScreenProps {
   readonly bulkActions: BulkThreadListHandlers;
   readonly onOpenThread: OpenThread;
   readonly projects: ReadonlyArray<EnvironmentProject>;
+  /** Of `projects`, for the selected environment and grouping. */
+  readonly projectScopes: ReadonlyArray<HomeProjectScope>;
   readonly threads: ReadonlyArray<EnvironmentThreadShell>;
   readonly pendingTasks: ReadonlyArray<PendingNewTask>;
   readonly catalogState: WorkspaceState;
@@ -160,7 +152,6 @@ interface HomeScreenProps {
   readonly selectedEnvironmentId: EnvironmentId | null;
   readonly selectedProjectKey: string | null;
   readonly projectSortOrder: HomeProjectSortOrder;
-  readonly projectGroupingMode: SidebarProjectGroupingMode;
   readonly threadGrouping: SidebarThreadGrouping;
   readonly hideOfflineEnvironments: boolean;
   readonly onSearchQueryChange: (query: string) => void;
@@ -202,6 +193,34 @@ const ESTIMATED_THREAD_LIST_ROW_HEIGHT = 44;
 // swipe-row-activation), so render further ahead: a fast fling then reaches
 // rows that are already built instead of rows still being rebuilt.
 const THREAD_LIST_DRAW_DISTANCE = 1_000;
+// At launch the rows ahead would hold back the first frame, and then the first touches: they come
+// after it, about six at a time.
+const LAUNCH_DRAW_DISTANCE_STEP = 250;
+const LAUNCH_DRAW_DISTANCE_STEP_MS = 100;
+
+function useLaunchDrawDistance(): number {
+  const [distance, setDistance] = useState(() =>
+    launchIsSettled() ? THREAD_LIST_DRAW_DISTANCE : 0,
+  );
+  // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- grows the list's buffer on a timer once the native splash, outside React, is gone
+  useEffect(() => {
+    if (distance >= THREAD_LIST_DRAW_DISTANCE) return;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let active = true;
+    void whenLaunchSettled().then(() => {
+      if (!active) return;
+      timer = setTimeout(
+        () => setDistance((current) => current + LAUNCH_DRAW_DISTANCE_STEP),
+        distance === 0 ? 0 : LAUNCH_DRAW_DISTANCE_STEP_MS,
+      );
+    });
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
+  }, [distance]);
+  return distance;
+}
 
 interface ListScrollTarget {
   readonly index: number;
@@ -256,7 +275,6 @@ function renderHomeScrollView(props: ScrollViewProps) {
 export function HomeScreen(props: HomeScreenProps) {
   const rowLayout = useThreadRowLayout();
   const threadSwipes = useThreadSwipes();
-  const m = useMessages();
   const gt = useGT();
   const messages = useMessages();
   const tabActivity = use(NativeWorkspaceTabActivityContext);
@@ -343,6 +361,7 @@ export function HomeScreen(props: HomeScreenProps) {
   };
   const onFabScroll = useFabScroll();
   const listRef = useRef<LegendListRef>(null);
+  const drawDistance = useLaunchDrawDistance();
   const searchMode = threadsTab?.searchMode;
   const restoredOffset = threadsTab?.scrollOffset;
   useSearchScrollRestoration(searchMode, () => {
@@ -394,30 +413,18 @@ export function HomeScreen(props: HomeScreenProps) {
     onScrollBeginDrag: handleScrollBeginDrag,
   });
 
-  const { projects, selectedEnvironmentId, projectGroupingMode } = props;
-  const projectScopes = useMemo(
-    () =>
-      buildHomeProjectScopes(
-        {
-          projects,
-          environmentId: selectedEnvironmentId,
-          projectGroupingMode,
-        },
-        m,
-      ),
-    [projects, selectedEnvironmentId, projectGroupingMode, m],
-  );
+  const { projects, projectScopes } = props;
   const projectIconFallbacksByKey = useMemo(
     () => homeProjectIconFallbacksByKey(projectScopes),
     [projectScopes],
   );
-  const projectByKey = (() => {
-    const map = new Map<string, EnvironmentProject>();
-    for (const project of props.projects) {
-      map.set(scopedProjectKey(project.environmentId, project.id), project);
-    }
-    return map;
-  })();
+  const projectByKey = useMemo(
+    () =>
+      new Map(
+        projects.map((project) => [scopedProjectKey(project.environmentId, project.id), project]),
+      ),
+    [projects],
+  );
 
   const projectScopeKey = props.selectedProjectKey;
   // An archived project's filter reads as all projects, matching the filter menu.
@@ -513,12 +520,9 @@ export function HomeScreen(props: HomeScreenProps) {
   const listedThreadGroups = readListedThreadGroups(props.threads);
   const now = useThreadListNow(props.threads);
   const listEnvironments = useAtomValue(threadListEnvironmentsAtom);
-  const {
-    providersByEnvironmentId,
-    machineByEnvironmentId,
-    loadedEnvironmentIds,
-    snoozePresetsByEnvironmentId,
-  } = listEnvironments;
+  const { providersByEnvironmentId, machineByEnvironmentId, loadedEnvironmentIds } =
+    listEnvironments;
+  const snoozePresetsByEnvironmentId = useAtomValue(threadListSnoozePresetsAtom);
   const rowPermissionsByEnvironmentId = useAtomValue(threadRowPermissionsAtom);
   const [readGroupDestinations] = useState(createThreadGroupDestinationsCache);
   const groupDestinationsOf = readGroupDestinations({
@@ -837,6 +841,7 @@ export function HomeScreen(props: HomeScreenProps) {
         groupEnd={item.item.groupEnd}
         groupActive={item.item.groupActive}
         canGroupThreads={rowPermissions.canGroupThreads}
+        captainsEnabled={rowPermissions.captainsEnabled}
         threadGroups={listedThreadGroups}
         hasQueuedMessages={item.hasQueuedMessages}
         snoozed={item.item.snoozed}
@@ -874,9 +879,9 @@ export function HomeScreen(props: HomeScreenProps) {
         onRenameThread={handleRenameThread}
         onRegenerateThreadTitle={handleRegenerateThreadTitle}
         titleRegenerationSupported={loadedEnvironmentIds.has(thread.environmentId)}
-        markDoneSupported={loadedEnvironmentIds.has(thread.environmentId)}
+        markDoneSupported={snoozePresetsByEnvironmentId.has(thread.environmentId)}
         onMarkThreadDone={handleMarkThreadDone}
-        snoozeSupported={loadedEnvironmentIds.has(thread.environmentId)}
+        snoozeSupported={snoozePresetsByEnvironmentId.has(thread.environmentId)}
         snoozePresets={snoozePresetsByEnvironmentId.get(thread.environmentId)}
         pinningSupported={loadedEnvironmentIds.has(thread.environmentId)}
         autoMarkDoneOptOutSupported={loadedEnvironmentIds.has(thread.environmentId)}
@@ -962,10 +967,7 @@ export function HomeScreen(props: HomeScreenProps) {
   }
   // A hidden list gets no layout, so it never reports its rows as laid out.
   const hasRowsToLayOut = props.visible && hasAnyThreads && threadListItems.length > 0;
-  // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- holds the native launch splash, which is outside React, until the rows are gone or this list unmounts; a layout effect runs before the splash hides in this commit
-  useLayoutEffect(() => {
-    return hasRowsToLayOut ? holdLaunchSplashForHomeRows() : undefined;
-  }, [hasRowsToLayOut]);
+  useLaunchSplashHold(hasRowsToLayOut);
   const selectedEnvironmentLabel =
     props.selectedEnvironmentId === null
       ? null
@@ -996,7 +998,8 @@ export function HomeScreen(props: HomeScreenProps) {
   );
   const recentSearchesOverlay = (
     <RecentSearchList
-      active={Boolean(props.searchActive) && !hasSearchQuery}
+      active={Boolean(props.searchActive)}
+      hasQuery={hasSearchQuery}
       onSelect={props.onSearchQueryChange}
       surface={sidebarSurface ? "drawer" : "screen"}
       contentInsetAdjustmentBehavior="never"
@@ -1134,7 +1137,9 @@ export function HomeScreen(props: HomeScreenProps) {
                 onLoad={() => {
                   perfProbe?.startup("home-rows");
                   settleLaunchSplashHomeRows();
-                  activateVisibleRows(threadListItems);
+                  // After the render that hides the splash, which settling the rows queued. A touch
+                  // does not reach a gesture enabled after it began, so this cannot wait for one.
+                  queueMicrotask(() => activateVisibleRows(threadListItems));
                 }}
                 onTouchStart={(event) => {
                   threadSearch.holdOrder?.();
@@ -1149,7 +1154,9 @@ export function HomeScreen(props: HomeScreenProps) {
                 getItemType={(item) => item.type}
                 itemsAreEqual={threadListRowsAreEqual}
                 estimatedItemSize={ESTIMATED_THREAD_LIST_ROW_HEIGHT}
-                drawDistance={THREAD_LIST_DRAW_DISTANCE}
+                drawDistance={drawDistance}
+                // The list reads a new distance at the next scroll or data change; do it now.
+                dataVersion={drawDistance}
                 maintainVisibleContentPosition={maintainVisibleContentPosition}
                 recycleItems
                 itemLayoutAnimation={listMotion.layout}

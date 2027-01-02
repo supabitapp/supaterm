@@ -6,6 +6,7 @@ import * as AsyncResult from "effect/reactivity/AsyncResult";
 import type { ReactNode } from "react";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
+import type { Alert } from "react-native";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 import type { WorktreeTexts } from "./useWorktreeTexts";
@@ -21,7 +22,7 @@ const { Children, mocks } = vi.hoisted(() => ({
     },
     selects: new Map<string, (id: string) => void>(),
     updateSettings: vi.fn(),
-    alert: vi.fn(),
+    alert: vi.fn<typeof Alert.alert>(),
     targets: [] as ReturnType<typeof environment>[],
     readOnly: new Set<string>(),
     projectSelected: false,
@@ -82,6 +83,9 @@ vi.mock("../../state/server", () => ({
     updateSettings: {},
     settingsValueAtom: () => Atom.make(DEFAULT_SERVER_SETTINGS),
   },
+}));
+vi.mock("../../state/environments", () => ({
+  useEnvironments: () => ({ environments: mocks.targets }),
 }));
 vi.mock("../../state/use-atom-command", () => ({
   useAtomCommand: () => mocks.updateSettings,
@@ -251,6 +255,7 @@ import {
   SettingsThreadsRouteScreen,
   SettingsWorktreesRouteScreen,
 } from "./SettingsServerControlsRouteScreen";
+import { NewThreadSettingsSection } from "./ThreadSettingsSections";
 
 function environment(environmentId: string, label: string) {
   return {
@@ -264,7 +269,7 @@ function environment(environmentId: string, label: string) {
         sidebarAutoMarkDoneOnMerge: false,
       },
       environment: {
-        capabilities: {},
+        capabilities: {} as { captainClaims?: boolean },
       },
       observability: {},
     },
@@ -291,6 +296,38 @@ afterEach(() => {
 });
 
 describe("SettingsServerControlsRouteScreen", () => {
+  it("shows one alert at a time when two machines silently drop a Labs change", async () => {
+    mocks.targets = [environment("local", "Local"), environment("remote", "Remote")];
+    mocks.updateSettings.mockResolvedValue(AsyncResult.success(DEFAULT_SERVER_SETTINGS));
+    const captainSwitches = () =>
+      [...container.querySelectorAll<HTMLButtonElement>('[role="switch"]')].filter(
+        (button) => button.textContent === "Captains",
+      );
+    act(() => root.render(<NewThreadSettingsSection />));
+    expect(captainSwitches()).toHaveLength(0);
+
+    for (const target of mocks.targets) {
+      target.serverConfig.environment.capabilities.captainClaims = true;
+    }
+    act(() => root.render(<NewThreadSettingsSection key="supported" />));
+    await act(async () => {
+      for (const [index, { environmentId }] of mocks.targets.entries()) {
+        captainSwitches()[index]!.click();
+        expect(mocks.updateSettings).toHaveBeenLastCalledWith({
+          environmentId,
+          input: { patch: { captainsEnabled: true } },
+        });
+      }
+    });
+
+    for (const [index, { label }] of mocks.targets.entries()) {
+      expect(mocks.alert).toHaveBeenCalledTimes(index + 1);
+      const [, message, buttons] = mocks.alert.mock.lastCall!;
+      expect(message).toContain(`${label}: This environment does not support`);
+      await act(async () => buttons?.[0]?.onPress?.());
+    }
+  });
+
   it("sends text saved during a pending write once that write settles", async () => {
     const pending = Promise.withResolvers<AsyncResult.Success<void>>();
     mocks.updateSettings.mockReturnValueOnce(pending.promise);

@@ -92,6 +92,7 @@ export type SupatermMcpToolSummaryAction =
   | "html-preview"
   | "html-render"
   | "send-to-user"
+  | "status-update"
   | "tool-search";
 
 export interface SupatermMcpToolDefinition {
@@ -433,6 +434,14 @@ const SUPATERM_MCP_TOOL_DEFINITIONS = {
     ["Organize", "Organizing", "Organized", "a thread"],
     "thread-organize",
   ),
+  supaterm_captain_thread: tool(
+    ["Take over", "Taking over", "Took over", "a thread"],
+    "thread-organize",
+  ),
+  supaterm_captain_thread_give_back: tool(
+    ["Give back", "Giving back", "Gave back", "a thread"],
+    "thread-organize",
+  ),
   supaterm_thread_group: tool(
     ["Organize", "Organizing", "Organized", "a thread"],
     "thread-organize",
@@ -494,6 +503,10 @@ const SUPATERM_MCP_TOOL_DEFINITIONS = {
     ["Update", "Updating", "Updated", "Supaterm thread metadata"],
     "thread-update",
   ),
+  supaterm_thread_captain_claim: tool(
+    ["Update", "Updating", "Updated", "Supaterm thread metadata"],
+    "thread-update",
+  ),
   supaterm_project_list: tool(["List", "Listing", "Listed", "projects"], "project-list"),
   supaterm_project_read: tool(["Read", "Reading", "Read", "a project"], "project-read"),
   supaterm_project_create: tool(
@@ -518,6 +531,8 @@ const SUPATERM_MCP_TOOL_DEFINITIONS = {
   html_preview: tool(["Preview", "Previewing", "Previewed", "an HTML page"], "html-preview"),
   html_render: tool(["Render", "Rendering", "Rendered", "an HTML page"], "html-render"),
   send_to_user: tool(["Send", "Sending", "Sent", "a message"], "send-to-user"),
+  message_user: tool(["Send", "Sending", "Sent", "a message"], "send-to-user"),
+  user_status_update: tool(["Update", "Updating", "Updated", "its status"], "status-update"),
   tool_search: tool(["Search", "Searching", "Searched", "Supaterm tools"], "tool-search"),
 } satisfies Record<string, SupatermMcpToolDefinition>;
 
@@ -611,6 +626,7 @@ const toolCallInput = (input: unknown): SummaryInput | undefined => {
 /** Action tools present each call as the single-purpose tool its action replaced. */
 const ACTION_TOOLS: Readonly<Record<string, (action: string) => string | undefined>> = {
   preview_act: (action) => `preview_${action}`,
+  supaterm_captain_thread: (action) => `supaterm_captain_thread_${action}`,
   supaterm_queue: (action) => `supaterm_queue_${action}`,
   supaterm_pending_request: (action) => `supaterm_pending_request_${action}`,
   supaterm_thread_transfer: (action) =>

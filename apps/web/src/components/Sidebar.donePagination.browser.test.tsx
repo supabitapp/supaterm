@@ -1,9 +1,12 @@
 import { createMemoryHistory } from "@tanstack/react-router";
 import { ProjectId } from "@supaterm/contracts/baseSchemas";
+import { ThreadGroup } from "@supaterm/contracts/orchestrationV2";
 import { DEFAULT_CLIENT_SETTINGS } from "@supaterm/contracts/settings";
 import type * as Context from "effect/Context";
 import { expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
+
+import "~/index.css";
 
 import { AppRoot } from "~/AppRoot";
 // The thread route loads ChatView lazily; its first transform would eat the test's timeout.
@@ -12,10 +15,12 @@ import { __setClientSettingsForTests } from "~/hooks/useSettings";
 import { getRouter } from "~/router";
 import * as shelfHooks from "~/state/olderDoneShelf";
 import {
+  dispatchedCommands,
   ENVIRONMENT_ID,
   installFakeEnvironment,
   threadWithHistory,
   type FakeDriver,
+  type FakeThread,
 } from "../../test/fakeEnvironment";
 import { act, render } from "../../test/render";
 
@@ -158,4 +163,62 @@ it("hides the project icon on a Done row when the layout hides it", async () => 
   await expect.element(doneRow).toBeInTheDocument();
 
   expect(doneRow.element().querySelector('[data-slot="project-monogram"]')).toBeNull();
+});
+
+it("drops a thread onto a captain, which lists first and says how its work stands", async () => {
+  const promotedAt = "2026-03-17T19:12:28.000Z";
+  const named = (
+    name: string,
+    title: string,
+    shell: NonNullable<FakeThread["shell"]> = {},
+  ): FakeThread => ({ ...threadWithHistory(name, 1), title, shell });
+  const captain = named("captain", "Ship the release", {
+    captain: { promotedAt, status: "Two checks left before the tag" },
+    runningSubagentCount: 3,
+  });
+  const quiet = named("quiet", "Triage new issues", { captain: { promotedAt } });
+  const group = ThreadGroup.make({ id: "group-1", name: "Docs" });
+  const grouped = named("grouped", "Rewrite the setup page", { group });
+  const moved = named("moved", "Fix the flaky deploy check");
+  const open = named("open", "Review the onboarding copy");
+  using _environment = installFakeEnvironment([moved, open, grouped, quiet, captain], {
+    acceptCommands: true,
+    settings: { captainsEnabled: true, threadGroupsEnabled: true },
+  });
+  __setClientSettingsForTests({
+    ...DEFAULT_CLIENT_SETTINGS,
+    onboardingCompletedAt: "2026-01-01T00:00:00.000Z",
+  });
+  await page.viewport(1400, 900);
+  const router = getRouter(
+    createMemoryHistory({ initialEntries: [`/${ENVIRONMENT_ID}/${open.id}`] }),
+  );
+  await router.load();
+  await using _app = await render(<AppRoot router={router} />, { router: false });
+
+  const row = (title: string) => page.getByTestId("sidebar-row").filter({ hasText: title });
+  await expect.element(row(captain.title)).toBeVisible();
+  await expect
+    .element(row(captain.title).getByText("Two checks left before the tag"))
+    .toBeVisible();
+  const texts = page
+    .getByTestId("sidebar-row")
+    .elements()
+    .map((element) => element.textContent ?? "");
+  expect(
+    [captain, quiet, grouped, moved, open].map(({ title }) =>
+      texts.findIndex((text) => text.includes(title)),
+    ),
+  ).toEqual([0, 1, 2, 3, 4]);
+
+  await row(moved.title).dropTo(row(captain.title));
+  await expect
+    .poll(() => dispatchedCommands().filter((command) => command.type !== "thread.visit"))
+    .toEqual([
+      expect.objectContaining({
+        type: "thread.captain.assign",
+        threadId: moved.id,
+        captainThreadId: captain.id,
+      }),
+    ]);
 });

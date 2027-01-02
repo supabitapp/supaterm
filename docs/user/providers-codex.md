@@ -6,8 +6,9 @@ Supaterm runs OpenAI's Codex CLI on your environment and uses the CLI's own sign
 
 Click **Set up** next to Codex on the Welcome page, or select Codex in **Settings → Providers** and choose **Sign in**. For a remote machine, select that environment first. Supaterm installs the Codex CLI if it is missing, then opens OpenAI's sign-in page.
 
-- **Another device**: Open the link, enter the code Supaterm shows, and sign in. The first time, turn on device code sign-in in your ChatGPT security settings.
-- **API key**: Choose **Use API key** instead of **Sign in** and paste your key.
+- **Another device**: Choose **Sign in → ChatGPT account**. Open the link, enter the code Supaterm shows, and sign in. The first time, turn on device code sign-in in your ChatGPT security settings.
+- **Browser sign-in**: If ChatGPT refuses the code, choose **Sign in → Browser sign-in** and sign in from your own browser. Copy the full address of the last page, even if it doesn't load, and paste it into Supaterm.
+- **API key**: Choose **Sign in → API key** and paste your key.
 - **Your own login**: You can also run `codex login` on the environment's machine. To use a custom binary or `CODEX_HOME`, set **Command** or **Config folder** in a Codex provider's settings. See [provider setup](./install.md#providers).
 
 If status checks time out on a slower machine, see [Provider check timeouts](./install.md#provider-check-timeouts).

@@ -17,6 +17,7 @@ import { registerThreadOverlay } from "./threadOverlayRetention";
 
 export interface ThreadFindLocalSelection {
   readonly theme: ThemeAppearance;
+  readonly skipCaptainWork: boolean;
   readonly base: OrchestrationV2SearchThreadResult;
   readonly baseNavigationId: number;
   readonly activeIndex: number;

@@ -43,6 +43,8 @@ export interface ThreadContextDragLabel {
   readonly title: string;
   readonly count: number;
   readonly view?: Document;
+  /** What a drop here does, when that is not adding the threads to a message. */
+  readonly action?: string;
 }
 export interface ThreadContextDragGhost extends ThreadContextDragLabel {
   readonly x: number;
@@ -70,8 +72,9 @@ export function useThreadContextDragGhost(): ThreadContextDragGhost | null {
     () => ghost,
     () => null,
   );
-  if (current === null || current.verb === null) return current;
-  return { ...current, verb: m(current.verb) };
+  if (current === null) return null;
+  const verb = current.action ?? (current.verb === null ? null : m(current.verb));
+  return { ...current, verb };
 }
 
 let overTarget: HTMLElement | null = null;
@@ -116,7 +119,7 @@ export function overThreadContextTarget(
 
 export function moveThreadContextDrag(
   point: { x: number; y: number },
-  label: { title: string; count: number },
+  label: ThreadContextDragLabel,
   payload: PaneDragPayload,
 ) {
   const { target, pane: paneTarget } = resolveDrop(point, payload);

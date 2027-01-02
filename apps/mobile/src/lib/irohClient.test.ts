@@ -1,8 +1,13 @@
 import { DEFAULT_IROH_LOOKUP_URL } from "@supaterm/contracts/relay";
+import { createLogger } from "react-native-nitro-loggerkit";
+import { createMemoryTransport } from "react-native-nitro-loggerkit/memory";
 import { describe, expect, it, vi } from "vite-plus/test";
 
 vi.mock("expo", () => ({ requireOptionalNativeModule: () => null }));
 
+import { observeSocket } from "../connection/diagnostics";
+import { Connection, Sockets } from "../native/nativeWebSocketClient";
+import { configureDiagnosticLog } from "./diagnosticLog";
 import { beginIrohDownload, sharedIrohClient, type IrohNativeModule } from "./irohClient";
 
 const relayUrls = ["https://relay.example/"];
@@ -48,6 +53,77 @@ function setup() {
     listening: () => [...listeners.values()].reduce((count, set) => count + set.size, 0),
   };
 }
+
+// Before any transport session, which every later probe would name.
+describe("socket diagnostics over the native socket", () => {
+  it("exports one bounded probe summary without frame, host or close text", async () => {
+    const transport = createMemoryTransport();
+    const logger = createLogger({ level: "trace", transports: [{ transport }] });
+    const listeners = new Map<string, (event: never) => void>();
+    const id = 7;
+    const sockets = new Sockets({
+      connect: () => id,
+      sendText: () => {},
+      sendBinary: () => {},
+      close: () => {},
+      addListener: (event, listener) => {
+        listeners.set(event, listener);
+        return { remove: () => listeners.delete(event) };
+      },
+    });
+    const emit = (event: string, payload: object) => listeners.get(event)?.(payload as never);
+    const socket = new Connection(sockets, "ws://host/ws");
+    const observe = observeSocket("private environment", socket);
+    const clock = vi.spyOn(Date, "now").mockReturnValue(1000);
+    try {
+      configureDiagnosticLog(logger, "info");
+      emit("open", { id });
+      observe({
+        type: "probe",
+        generation: 4,
+        routeKind: "relay",
+        route: "direct",
+        trigger: "short-resume",
+        budgetMs: 15000,
+        checksHost: false,
+      });
+      observe({ type: "probe-sent" });
+      emit("message", { id, text: "private message", receivedAtMs: 500 });
+      emit("message", { id, data: new Uint8Array([42]), receivedAtMs: 1000 });
+      observe({ type: "finished", outcome: "answered" });
+      emit("close", { id, code: 1000, reason: "private reason", wasClean: true });
+      await logger.flush();
+      const records = transport
+        .getRecords()
+        .map(({ message, attributes }) => [message, attributes]);
+      expect(records).toEqual([
+        [
+          "probe.finished",
+          {
+            environment: 1,
+            socket: expect.any(Number),
+            generation: 4,
+            routeKind: "relay",
+            route: "direct",
+            trigger: "short-resume",
+            outcome: "answered",
+            hostCheck: "skipped",
+            budgetMs: 15000,
+            sentMs: expect.any(Number),
+            durationMs: expect.any(Number),
+            frames: 2,
+            maxDispatchMs: 500,
+          },
+        ],
+        ["socket.close", { environment: 1, socket: expect.any(Number), code: 1000 }],
+      ]);
+    } finally {
+      clock.mockRestore();
+      configureDiagnosticLog(undefined, "info");
+      await logger.close();
+    }
+  });
+});
 
 describe("sharedIrohClient", () => {
   it("holds the transport only for saves through an open relay doorway", async () => {

@@ -105,6 +105,10 @@ export interface ThreadLink {
   readonly threadId: ThreadId;
 }
 
+// An app origin can serve other two-segment paths, such as files behind the same proxy. Servers
+// name their environment with a UUID, which tells `/$env/$thread` from those without a lookup.
+const ENVIRONMENT_UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+
 // A link on app.supaterm.com keeps its thread's web address in the fragment; one with a query
 // fills a draft, so it is a prompt link and not a mention of the thread.
 function parseAppThreadLink(href: string, appOrigins: ReadonlyArray<string>): ThreadLink | null {
@@ -114,6 +118,7 @@ function parseAppThreadLink(href: string, appOrigins: ReadonlyArray<string>): Th
   if (!appOrigins.some((origin) => parseUrl(origin)?.origin === url.origin)) return null;
   const path = readThreadPath(url.pathname);
   if (!path) return null;
+  if (url.origin !== PROMPT_LINK_ORIGIN && !ENVIRONMENT_UUID.test(path.environmentId)) return null;
   const environmentId = Option.getOrNull(decodeEnvironmentId(path.environmentId));
   const threadId = Option.getOrNull(decodeThreadId(path.threadId));
   return environmentId === null || threadId === null ? null : { environmentId, threadId };

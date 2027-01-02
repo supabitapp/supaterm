@@ -236,7 +236,7 @@ Add or change an entry only from an answer the maintainer gave, and record the d
 ### auto-pull-local-changes
 
 - location: `apps/server/src/git/GitWorkflowService.ts`, `apps/server/src/vcs/VcsStatusBroadcaster.ts`
-- reason: Automatic pull is on by default here, so a skipped checkout goes stale unnoticed. It pulls past local changes the upstream commits do not touch, never stashes, and reports the files that block it. Upstream skips every checkout with local changes. Keep `autoPullBlock` when porting pull or status changes.
+- reason: Automatic pull is on by default here, so a skipped checkout goes stale unnoticed. It pulls past local changes the upstream commits do not touch, never stashes, and reports the files that block it. Upstream skips every checkout with local changes. Keep `autoPullBlock` and `keepLocalChanges` in both the fetch and the fast-forward when porting pull or status changes.
 - decided: #1306
 - revisit: Upstream pulls past local changes that do not overlap.
 
@@ -271,6 +271,13 @@ Add or change an entry only from an answer the maintainer gave, and record the d
 
 - reason: Supaterm's own sidebar list model. It has no client-runtime `threadList`, `threadListV2`, `threadOrder` or `workspace` state modules.
 - revisit: never
+
+### direct-redial
+
+- location: `networkChangePlan` in `packages/client-runtime/src/connection/supervisor.ts`
+- reason: A network change dials a second connection at once on direct routes only. Encrypted Relay, SSH and route choice keep the design of #1561 to #1563. Upstream's rewrite assumes its hosted relay, and its shortcut that reuses a recent host check before sending the sign-in token stays out.
+- decided: sweep through 0389597052
+- revisit: Upstream's reconnect logic covers relays it does not host.
 
 ### machine-availability
 
@@ -353,7 +360,7 @@ Add or change an entry only from an answer the maintainer gave, and record the d
 
 ### guest-links
 
-- reason: Share links reach the host through the Encrypted Relay, not the hosted tunnel, and open a static page on `share.supaterm.com`. One link works for everyone who has it, with no names, redeeming, session cookie or suggested messages. It lets people view, or send: messages run at once, and they can stop the run and answer one-time approvals and questions. Product text says share link, never guest. Hosted feature analytics are left out. A share link never names other threads, linked machines or host paths: `guestItems.ts` strips who sent, launched, stopped or answered something and where a command's full output was saved. Upstream sends these. Strip any new field of that kind.
+- reason: Share links reach the host through the Encrypted Relay, not the hosted tunnel, and open a static page on `share.supaterm.com`. One link works for everyone who has it, with no names, redeeming, session cookie or suggested messages. It lets people view, or send: messages run at once, and they can stop the run and answer one-time approvals and questions. Product text says share link, never guest. Hosted feature analytics are left out. A share link never names other threads, linked machines or host paths: `guestItems.ts` strips who sent, launched, stopped or answered something and where a command's full output was saved. Upstream sends these. Strip any new field of that kind. A captain's link shows only what its owner's chat shows. A View only link keeps the file names in an approval and cuts the edit, which Grok Build writes into the prompt.
 - decided: selective port at d1fdac1c23, brought to 62ee54c88f. Migration 152 (the guest share lookup index) stays the empty entry the sweep registered, so the lookup reads every thread row.
 - revisit: never
 
@@ -396,6 +403,19 @@ Add or change an entry only from an answer the maintainer gave, and record the d
 - reason: Over a link without full access, a move skips a submodule marked `update = none` only after its URL passes the same check as any other submodule. Upstream skips it before the URL check, so a later update or move can fetch from a URL the sender chose.
 - decided: sweep through a18bb574b5
 - revisit: Upstream checks the URL first.
+
+### captains
+
+- reason: Captains follow upstream behind one Labs switch per machine, with these differences.
+  - The switch shows openly in Labs on web and mobile, and the phone can show a captain's hidden work. Upstream hides the section behind a search phrase (see `settings-discovery`) and has neither on the phone.
+  - Deleting a captain or its project says how many threads go with it.
+  - A Codex captain asks for what any thread in its mode would. Upstream approves every Supaterm tool for it.
+  - Taking over a thread on a linked machine needs the captain's own permission mode and Captains on for both machines.
+  - Questions a captain leaves open reach the phone through `packages/shared/src/mobileActivity.ts`.
+  - Captain workers open as panes, and captain order lives in the fork's sidebar and phone lists.
+  - The credit line in upstream's setting stays out, because it names another product.
+- decided: sweep through 0389597052
+- revisit: Upstream takes captains out of Labs.
 
 ### mcp-tool-surface
 

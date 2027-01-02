@@ -101,9 +101,6 @@ import {
 } from "@supaterm/client-runtime/state/runtime";
 import { EnvironmentProject } from "@supaterm/client-runtime/state/shell";
 import { readRefExists, type VcsRef } from "@supaterm/client-runtime/state/vcs";
-import { buildHomeProjectScopes, type HomeProjectScope } from "../home/homeThreadList";
-import { useProjectsInSidebarOrder } from "../home/projects-in-sidebar-order";
-import { useMobileProjectGroupingSettings } from "../../state/project-grouping";
 import {
   resolveNewTaskBranchWorktreePath,
   resolveNewTaskDraftWorkspace,
@@ -183,7 +180,6 @@ function canMoveEditedPendingTask(
 }
 
 type NewTaskFlowContextValue = {
-  readonly projectScopes: ReadonlyArray<HomeProjectScope>;
   readonly selectedEnvironmentId: EnvironmentId | null;
   readonly selectedProjectKey: string | null;
   readonly workspaceMode: WorkspaceMode;
@@ -351,18 +347,7 @@ function useNewTaskFlowValue(
   const gt = useGT();
   const messages = useMessages();
   const projects = useProjects();
-  const sidebarOrderedProjects = useProjectsInSidebarOrder(projects);
   const { savedConnectionsById } = useSavedRemoteConnections();
-  const groupingSettings = useMobileProjectGroupingSettings();
-
-  const projectScopes = buildHomeProjectScopes(
-    {
-      projects: sidebarOrderedProjects,
-      environmentId: null,
-      projectGroupingMode: groupingSettings.sidebarProjectGroupingMode,
-    },
-    messages,
-  );
 
   const flowKey = route?.flowKey ?? INACTIVE_FLOW_KEY;
   const routePendingTaskId = route?.pendingTaskId;
@@ -982,6 +967,7 @@ function useNewTaskFlowValue(
         triagePrompt: message.triagePrompt,
         modelSelection: message.modelSelection,
         runtimeMode: message.runtimeMode,
+        captain: message.creation.captain,
         workspaceSelection: {
           mode: message.creation.workspaceMode,
           branch: message.creation.branch,
@@ -1114,6 +1100,9 @@ function useNewTaskFlowValue(
           ? { startFromOrigin: true }
           : {}),
         ...(mode === "worktree" ? worktreeCreation(workspaceSelection.repositories) : {}),
+        ...(draft.captain && selectedEnvironmentServerConfig?.settings.captainsEnabled
+          ? { captain: true }
+          : {}),
         ...(draft.group ? { group: draft.group } : {}),
       },
       ...(isNewTaskDraftKey(selectedProjectDraftKey)
@@ -1312,7 +1301,6 @@ function useNewTaskFlowValue(
   }, [awaitsRepositoryChoice]);
 
   return {
-    projectScopes,
     selectedEnvironmentId,
     selectedProjectKey,
     workspaceMode,

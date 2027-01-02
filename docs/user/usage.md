@@ -73,7 +73,7 @@ On web and desktop, Limits shows all connected environments together. Filters in
   - **OpenCode**: OpenCode 2 servers that report usage show the connected workspace's Go allowances and Console budgets, including external servers. A local OpenCode can also report Go usage from a Go API key, such as `OPENCODE_API_KEY` in the instance's **Environment variables**.
   - **GitHub Copilot** shows the monthly premium request and chat allowances included with your plan.
   - **Grok Build**: Reports its monthly allowance, with separate Auto and API usage, for `CURSOR_AUTH_TOKEN` when set, otherwise for your sign-in or `CURSOR_API_KEY` on Cursor's default endpoint.
-  - **Antigravity**: Google sign-ins report five-hour and weekly limits through `agy usage`, which needs Antigravity 1.5.22 or newer. Gemini has its own limits, and Claude and GPT share a separate allowance. Supaterm matches the account across machines when each reports the same email. Without an email, the account can appear once per machine.
+  - **Antigravity**: Google sign-ins report five-hour and weekly limits through `agy usage`, which needs Antigravity 1.5.22 or newer. Gemini has its own limits, and Claude and GPT share a separate allowance that stays hidden until you use some of it. To always see it, turn on **Other models** in **Usage → Limits**. Supaterm matches the account across machines when each reports the same email. Without an email, the account can appear once per machine.
   - **Muse Code**: Reports session and weekly limits once it has run in a thread. Readings are not kept across a server restart.
   - API-key accounts, including Claude through a proxy with `ANTHROPIC_AUTH_TOKEN`, generally do not report subscription limits.
 

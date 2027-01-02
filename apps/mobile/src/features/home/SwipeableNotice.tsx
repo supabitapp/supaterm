@@ -53,7 +53,9 @@ export function SwipeableNotice(props: {
   readonly label: string;
   readonly swipeDirection?: "down" | "horizontal";
   readonly onDismiss: () => void;
-  readonly stack?: NoticeStackPlace;
+  readonly stack?: NoticeStackPlace | undefined;
+  /** Above the screen's bottom edge, outside the notice slot of a thread list. */
+  readonly bottom?: number | undefined;
   /** The notice's full height, including any open details. */
   readonly onHeightChange?: (height: number) => void;
   readonly children: ReactNode;
@@ -72,7 +74,8 @@ export function SwipeableNotice(props: {
     easing: Easing.out(Easing.cubic),
     reduceMotion,
   };
-  const bottom = useNoticeBottom();
+  const slotBottom = useNoticeBottom();
+  const bottom = props.bottom ?? slotBottom;
   const translation = useSharedValue(0);
   const horizontal = props.swipeDirection === "horizontal";
   const extent = useSharedValue(0);

@@ -66,6 +66,8 @@ import {
   dismissThreadUserInput,
   revertThreadCheckpoint,
   setThreadRuntimeMode,
+  assignThreadCaptain,
+  setThreadCaptain,
   setThreadGroup,
   setThreadToolOverrides,
   pinThread,
@@ -397,6 +399,8 @@ export function createThreadEnvironmentAtoms<R, E>(
     linkIssue: threadCommand("link-issue", linkThreadIssue),
     unlinkIssue: threadCommand("unlink-issue", unlinkThreadIssue),
     setGroup: threadCommand("set-group", setThreadGroup),
+    setCaptain: threadCommand("set-captain", setThreadCaptain),
+    assignCaptain: threadCommand("assign-captain", assignThreadCaptain),
     setRuntimeMode: threadCommand("set-runtime-mode", setThreadRuntimeMode),
     setToolOverrides: threadCommand("set-tool-overrides", setThreadToolOverrides),
     startTurn: threadCommand("start-turn", startTurn),
@@ -449,6 +453,11 @@ export function createThreadEnvironmentAtoms<R, E>(
       }),
       (input) => input.threadId,
     ),
+    /** On the captain's machine, for a thread on another one. */
+    moveLinkedToCaptain: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:commands:move-linked-to-captain",
+      tag: WS_METHODS.captainsMoveLinkedThread,
+    }),
     // Outside the thread's queue: finishing can wait on the agent, and messages must not.
     mcpSignInStart: createEnvironmentRpcCommand(runtime, {
       label: "environment-data:commands:thread:mcp-sign-in-start",

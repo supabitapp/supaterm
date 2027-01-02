@@ -38,6 +38,7 @@ import {
 import { useVoiceInputController } from "../voice-input/useVoiceInputController";
 import { resolveVoiceComposerPresentation } from "../voice-input/voiceInputPresentation";
 import { saveAssistantAnnotation, type AssistantAnnotation } from "./annotateAssistantText";
+import { viewedCitation } from "./viewedCitation";
 
 type AssistantAnnotationOverlayProps = StaticScreenProps<AssistantAnnotation>;
 
@@ -169,7 +170,10 @@ export function AssistantAnnotationOverlay(props: AssistantAnnotationOverlayProp
     }
     if (annotation.kind === "add") void Haptics.selectionAsync();
     if (intent === "source") {
-      const { environmentId, threadId, messageId } = annotation.citation;
+      const { environmentId, threadId, messageId } = viewedCitation(
+        annotation.citation,
+        annotation.kind === "edit" ? annotation.threadRef : null,
+      );
       const target = { environmentId, threadId };
       requestThreadMessageJump(scopedThreadKey(environmentId, threadId), messageId);
       const state = navigation.getState();
@@ -275,6 +279,7 @@ export function AssistantAnnotationOverlay(props: AssistantAnnotationOverlayProp
             <ComposerDictationError
               error={voice.state.phase === "error" ? voice.state.error : null}
               code={voice.state.errorCode}
+              onRetry={voice.retry}
               onDismiss={voice.cancel}
             />
             {rejection ? (

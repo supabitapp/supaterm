@@ -79,6 +79,7 @@ import { PullRequestStackMenu } from "./PullRequestStackMenu";
 import { pullRequestCompletionScope } from "./PullRequestMarkdownTextarea";
 import { PullRequestChangeBreakdownStat } from "./PullRequestChangeBreakdownStat";
 import {
+  changeRequestMediaHost,
   isPullRequestNotFound,
   changeRequestSigil,
   pullRequestAuthenticationSettingsProvider,
@@ -379,6 +380,7 @@ function pullRequestMarkdownContext(
     lineBreaks: sourceControlClients.find(provider ?? "")?.hardLineBreaks ?? false,
     threadRef,
     repository,
+    host: changeRequestMediaHost(changeRequest),
     page: changeRequest,
     projectId,
   };

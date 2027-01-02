@@ -153,6 +153,7 @@ const makeHandler = Effect.fnUntraced(function* (browser: ServerBrowser.ServerBr
           canOperate,
           motionLevel: () => (encode && pace.keepsPageSize() ? null : window.motionLevel()),
           relayed: () => tunnelTransportOfSocket(transport) === "relay",
+          sessionId: session.sessionId,
           maxWidth: intParam(params, "maxWidth", 1280, MAX_FRAME_WIDTH),
           maxHeight: intParam(params, "maxHeight", 800, MAX_FRAME_HEIGHT),
           quality: intParam(params, "quality", DEFAULT_QUALITY, 100),

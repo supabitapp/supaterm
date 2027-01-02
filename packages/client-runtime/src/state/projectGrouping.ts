@@ -517,6 +517,8 @@ export interface ProjectGroup<TProject extends EnvironmentProject = EnvironmentP
   /** Clients write every member together. When members still disagree, the project stays visible. */
   readonly pinned: boolean;
   readonly archived: boolean;
+  /** No checkout the group can open is on a machine that can be reached. */
+  readonly offline: boolean;
 }
 
 /** What finds a project besides its label, for `rankByName`: every checkout's own name and folder. */
@@ -720,6 +722,7 @@ export function buildProjectGroups<TProject extends EnvironmentProject>(
       memberProjectRefs: projectRefsByLogicalKey.get(key) ?? [],
       pinned: members.some((member) => member.project.pinnedAt != null),
       archived: pickableProjects.length === 0,
+      offline: candidates.every((project) => project.offline),
     };
   });
 }

@@ -104,7 +104,12 @@ const makeTestLayer = () => {
   const layerOrchestrator = ProviderReplayHarness.layerWithRegistry(
     { name: "link-origin" },
     ProviderAdapterRegistry.layerFromAdapters([adapter]),
-    { databaseLayer: layerDatabase, runEffectWorker: false, threadGroupsEnabled: true },
+    {
+      databaseLayer: layerDatabase,
+      runEffectWorker: false,
+      threadGroupsEnabled: true,
+      settings: { captainsEnabled: true },
+    },
   );
   const layerOrchestration = ThreadManagement.layer.pipe(
     Layer.provideMerge(CommandReceiptStore.layer.pipe(Layer.provide(layerDatabase))),
@@ -150,18 +155,17 @@ const makeTestLayer = () => {
               ...(input.linkOrigin === undefined ? {} : { linkOrigin: input.linkOrigin }),
               ...(input.launchedFrom === undefined ? {} : { launchedFrom: input.launchedFrom }),
               ...(input.delegatedFrom === undefined ? {} : { delegatedFrom: input.delegatedFrom }),
-              ...(input.launchedFrom === undefined ? {} : { launchedFrom: input.launchedFrom }),
               ...(input.workflowRun === undefined ? {} : { workflowRun: input.workflowRun }),
               createdBy: input.createdBy,
               creationSource: input.creationSource,
             })
             .pipe(
-              Effect.tap(
+              Effect.flatMap(
                 Effect.fn("test.finishLaunch")(function* () {
                   const initial = input.initialMessage;
-                  if (initial?.messageId === undefined) return;
+                  if (initial?.messageId === undefined) return false;
                   const threadId = input.threadId!;
-                  yield* threads.dispatch({
+                  const sent = yield* threads.dispatch({
                     type: "message.dispatch",
                     commandId: CommandId.make(`message:${input.commandId}`),
                     threadId,
@@ -184,14 +188,25 @@ const makeTestLayer = () => {
                     occurredAt: now,
                     payload: { ...runs[0]!, status: "completed", completedAt: now },
                   });
+                  return (
+                    sent.replayed === true &&
+                    !sent.storedEvents.some(
+                      ({ event }) =>
+                        event.type === "message.updated" && event.payload.text === initial.text,
+                    )
+                  );
                 }),
               ),
-              Effect.flatMap(() => threads.getThreadProjection(input.threadId!)),
-              Effect.map((projection) => ({
-                threadId: input.threadId!,
-                projection,
-                resumed: false,
-              })),
+              Effect.flatMap((replayedDifferentMessage) =>
+                threads.getThreadProjection(input.threadId!).pipe(
+                  Effect.map((projection) => ({
+                    threadId: input.threadId!,
+                    projection,
+                    resumed: false,
+                    replayedDifferentMessage,
+                  })),
+                ),
+              ),
               Effect.orDie,
             ),
       });
@@ -391,6 +406,22 @@ it.layer(makeTestLayer())("work a link starts", (it) => {
       // Handoff sources of every version match this exact text to release a move that never landed.
       const imported = "thread:import:0123456789abcdef0123456789abcdef";
       assert.equal(yield* missing(imported), `Thread ${imported} is no longer available.`);
+    }),
+  );
+
+  it.effect("rejects a different launch message under an accepted clientRequestId", () =>
+    Effect.gen(function* () {
+      const request = { clientRequestId: "review", message: "Review the importer." };
+      const id = yield* launch(laptop, "Review", request);
+      assert.equal(yield* launch(laptop, "Review", request), id);
+      const changed = yield* call(laptop, "supaterm_thread_launch", {
+        projectId,
+        title: "Review",
+        ...request,
+        message: "Review the exporter.",
+      });
+      assert.equal(failureOf(changed)?.code, "invalid_request");
+      assert.include(failureOf(changed)?.message ?? "", "different message");
     }),
   );
 
@@ -606,6 +637,57 @@ it.layer(makeTestLayer())("work a link starts", (it) => {
           ["queued", "queued"],
         );
       }),
+  );
+
+  it.effect("keeps its captain off this environment's own links", () =>
+    Effect.gen(function* () {
+      const orchestrator = yield* Orchestrator.OrchestratorV2;
+      const captain = ThreadId.make("thread:link-captain");
+      yield* orchestrator.dispatch({
+        type: "thread.create",
+        commandId: CommandId.make("create:link-captain"),
+        linkOrigin: { sessionId: "laptop", label: "Laptop", access: "auto" },
+        captain: true,
+        threadId: captain,
+        projectId,
+        title: "Captain",
+        modelSelection: { instanceId, model: "gpt-5" },
+        runtimeMode: "auto",
+        branch: null,
+        worktreePath: null,
+        createdBy: "user",
+        creationSource: "web",
+      });
+      yield* orchestrator.dispatch({
+        type: "message.dispatch",
+        createdBy: "user",
+        creationSource: "web",
+        commandId: CommandId.make("start:link-captain"),
+        threadId: captain,
+        messageId: MessageId.make("message:link-captain"),
+        text: "Take over the login thread.",
+        attachments: [],
+        dispatchMode: { type: "start_immediately" },
+      });
+      const result = yield* call(
+        {
+          environmentId: boxEnvironmentId,
+          requestNamespace: "session:link-captain",
+          thread: {
+            threadId: captain,
+            providerSessionId: "session",
+            providerInstanceId: instanceId,
+          },
+          client: undefined,
+          capabilities: new Set(["orchestration", "captain"]),
+          issuedAt: 0,
+        },
+        "supaterm_captain_thread",
+        { action: "take_over", environmentId: "environment:attic", threadId: "thread:login" },
+      );
+      assert.equal(failureCode(result), "capability_denied");
+      assert.include(failureOf(result)?.message, "use this environment's links");
+    }),
   );
 
   it.effect("thread groups reach agents only while the Labs setting is on", () =>
@@ -900,6 +982,32 @@ it.layer(makeTestLayer())("work a link starts", (it) => {
       yield* Fiber.join(lateClaim);
       assert.isDefined(joinedGroup);
       assert.deepEqual(yield* groupOf(parent), joinedGroup);
+      // So does a thread that the user adds after the undo has read the group's members.
+      yield* setGroup(parent, null);
+      let addedTo: ThreadGroup | undefined;
+      const joinedAfterRead: typeof threads = {
+        ...threads,
+        getShellSnapshot: (input) =>
+          threads.getShellSnapshot(input).pipe(
+            Effect.tap(() =>
+              Effect.gen(function* () {
+                if (addedTo !== undefined) return;
+                addedTo = (yield* groupOf(parent)) ?? undefined;
+                yield* setGroup(beside, addedTo ?? null);
+              }).pipe(Effect.orDie),
+            ),
+          ),
+      };
+      yield* SpawnGroup.groupSpawnedThread(
+        agent(true),
+        joinedAfterRead,
+        parent,
+        () => Effect.fail("unsupported"),
+        "environment:laptop:thread:joined-after-read",
+      );
+      assert.isDefined(addedTo);
+      assert.deepEqual(yield* groupOf(beside), addedTo);
+      assert.deepEqual(yield* groupOf(parent), addedTo);
       yield* setGroup(parent, shared);
 
       // Off again: the threads keep their group, and no result shows it.

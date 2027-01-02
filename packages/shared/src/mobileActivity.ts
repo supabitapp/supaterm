@@ -26,6 +26,8 @@ export interface ActivityWait {
   readonly source: ThreadId;
   readonly status: "approval" | "user_input";
   readonly at: number;
+  /** A captain may still answer it. `activityRows` keeps it only once the user was told of it. */
+  readonly withCaptain?: true;
 }
 
 export interface ActivityResult {
@@ -145,7 +147,30 @@ export function requestOutlivesRun(
   );
 }
 
-function childActivity(child: OrchestrationV2ThreadShell): ThreadActivity | null {
+/** What a subagent asks its coordinator. A question it doesn't wait for outlives the run. */
+function subagentQuestion(thread: OrchestrationV2ThreadShell) {
+  const request = thread.pendingRuntimeRequest;
+  return thread.lineage.relationshipToParent === "subagent" &&
+    request?.kind === "user_input" &&
+    (thread.activityRunStatus != null || request.blocking === false)
+    ? request
+    : null;
+}
+
+/**
+ * Whether a captain can still answer what its thread asked at `askedAt`. It is told to leave open
+ * what only the user can decide, so the end of a turn after the question makes it the user's.
+ */
+const captainMayAnswer = (captain: OrchestrationV2ThreadShell, askedAt: DateTime.Utc): boolean =>
+  captain.activityRunStatus != null ||
+  captain.status === "queued" ||
+  captain.latestRunCompletedAt == null ||
+  DateTime.isLessThan(captain.latestRunCompletedAt, askedAt);
+
+function childActivity(
+  child: OrchestrationV2ThreadShell,
+  parent: OrchestrationV2ThreadShell | undefined,
+): ThreadActivity | null {
   if (isProviderNativeSubagentThread(child)) return null;
   const activity = threadActivity(child);
   const sideChat = child.lineage.sideChat === true;
@@ -153,6 +178,17 @@ function childActivity(child: OrchestrationV2ThreadShell): ThreadActivity | null
   if (activity?.kind !== "wait" || sideChat) return activity;
   const request = child.pendingRuntimeRequest;
   if (!request || requestOutlivesRun(child)) return activity;
+  const question = parent?.captain ? subagentQuestion(child) : null;
+  if (parent && question) {
+    const { wait } = activity;
+    return {
+      kind: "wait",
+      wait: captainMayAnswer(parent, question.createdAt)
+        ? { ...wait, withCaptain: true }
+        : // It became the user's when the captain's turn ended, which can be long after it was asked.
+          { ...wait, at: Math.max(wait.at, millis(parent.latestRunCompletedAt)) },
+    };
+  }
   if (request.kind === "user_input" || child.activityRunStatus == null) return null;
   return activity;
 }
@@ -208,12 +244,14 @@ export function isActivityResult(status: ActivityStatus) {
 /**
  * One ranked row per listed thread with something to show. Subagents and side chats fold into
  * the listed thread that owns them; `lookup` must resolve those ancestors. A finished side chat
- * also gets a row of its own for its result.
+ * also gets a row of its own for its result. A captain's next turn must not take back a question
+ * the user was already told of, which `wasAnnounced` knows.
  */
 export function activityRows(
   threads: Iterable<OrchestrationV2ThreadShell>,
   lookup: (id: ThreadId) => OrchestrationV2ThreadShell | undefined,
   now: number,
+  wasAnnounced: (wait: ActivityWait) => boolean = () => false,
 ): ActivityRow[] {
   const roots = new Map<
     ThreadId,
@@ -243,7 +281,14 @@ export function activityRows(
     roots.set(root.id, entry);
     if (source.id === root.id) entry.own = threadActivity(root);
     else {
-      const activity = childActivity(source);
+      const { parentThreadId } = source.lineage;
+      const activity = childActivity(
+        source,
+        parentThreadId === null ? undefined : lookup(parentThreadId),
+      );
+      if (activity?.kind === "wait" && activity.wait.withCaptain && !wasAnnounced(activity.wait)) {
+        continue;
+      }
       if (activity?.kind !== "result") {
         if (activity) entry.children.push(activity);
       } else if (!isSnoozed(root, now)) {
@@ -274,7 +319,9 @@ export function activityRows(
       activity?.kind === "active" ? [activity] : [],
     );
     const held = own?.kind === "held" ? own.result : null;
-    const result = own?.kind === "result" && thread.delegatedFrom === undefined ? own.result : null;
+    // A captain on another machine that took this thread over hears only of the turns it starts.
+    const reportsAway = thread.delegatedFrom != null && thread.delegatedFrom.claimId === undefined;
+    const result = own?.kind === "result" && !reportsAway ? own.result : null;
     const shown: Pick<ActivityRow, "status" | "at"> | null = newest
       ? newest
       : active.length

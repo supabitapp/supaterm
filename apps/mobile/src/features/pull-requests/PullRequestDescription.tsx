@@ -9,17 +9,13 @@ import { PullRequestSectionHeading } from "./PullRequestSectionHeading";
 import { useContext, useMemo, useState, type ComponentProps, type ReactNode } from "react";
 import { Platform, ScrollView, View } from "react-native";
 import { PullRequestBodyToggle } from "./PullRequestBodyToggle";
-import { pullRequestImageSource } from "./pullRequestMediaSource";
+import { pullRequestImageSource, resolvePullRequestMediaUrl } from "./pullRequestMediaSource";
 import { parseMarkdownDocument } from "../../lib/markdownDocument";
 import { AppText as Text } from "../../components/ui/AppText";
 import { useAppearancePreferences } from "../settings/appearance/AppearancePreferencesProvider";
 import type { FilePreviewItem } from "../../components/ui/FilePreviewModal";
 import { isBotBadgeImage } from "./botBadgeImages";
-import {
-  ChangeRequestContext,
-  PullRequestMarkdown,
-  resolvePullRequestMediaUrl,
-} from "./PullRequestMarkdown";
+import { ChangeRequestContext, PullRequestMarkdown } from "./PullRequestMarkdown";
 import { pullRequestDescriptionContent } from "./pullRequestDescriptionContent";
 import { T, useGT, useMessages } from "gt-react-native";
 
@@ -50,7 +46,7 @@ export function PullRequestDescription(props: {
     const resolveUrl = (url: string) => resolvePullRequestMediaUrl(url, changeRequest);
     const content = pullRequestDescriptionContent(
       document,
-      splitPullRequestBody(props.markdown, resolveUrl),
+      splitPullRequestBody(props.markdown, resolveUrl, mediaContext?.host),
       messages,
       resolveUrl,
     );
@@ -58,7 +54,7 @@ export function PullRequestDescription(props: {
       ...content,
       attachments: content.attachments.filter((attachment) => !isBotBadgeImage(attachment.uri)),
     };
-  }, [props.markdown, messages, changeRequest]);
+  }, [props.markdown, messages, changeRequest, mediaContext?.host]);
   const gallery: FilePreviewItem[] = content.attachments
     .filter((attachment) => attachment.kind === "image")
     .map((attachment) => {

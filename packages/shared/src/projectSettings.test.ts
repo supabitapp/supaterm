@@ -12,6 +12,7 @@ import { createModelSelection } from "./model.ts";
 import {
   clearProjectSettingsOverrides,
   hasProjectSettingsOverrides,
+  namedProjectId,
   projectSettingsOverridesForWrite,
   resolveNewThreadEnvMode,
   resolveProjectSettings,
@@ -250,6 +251,7 @@ describe("resolveNewThreadEnvMode", () => {
     null,
   );
   const newProject = {
+    projectId,
     projectSettings: worktreeEnvironment,
     workspaceRoot: "/data/projects/pinball-stats",
     newProjectsRoot: "/data/projects/",
@@ -263,6 +265,13 @@ describe("resolveNewThreadEnvMode", () => {
         ...newProject,
         workspaceRoot: "C:\\Data\\Projects\\Pinball-Stats",
         newProjectsRoot: "c:/data/projects",
+      }),
+    ).toBe("local");
+    expect(
+      resolveNewThreadEnvMode({
+        ...newProject,
+        projectId: namedProjectId("1"),
+        workspaceRoot: "/home/me/code/pinball-stats",
       }),
     ).toBe("local");
   });

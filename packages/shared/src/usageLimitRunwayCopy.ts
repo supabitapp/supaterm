@@ -7,7 +7,7 @@ import {
   type RunwayKind,
   type RunwayLane,
 } from "./usageLimitRunway.ts";
-import { displayLimitWindows, type LimitPool } from "./usageLimits.ts";
+import { limitPageWindows, type LimitPool } from "./usageLimits.ts";
 import {
   formatDuration,
   ledgerAccountNames,
@@ -177,14 +177,15 @@ export function runwayDisplay(
   options: {
     readonly reveal: boolean;
     readonly showUsed: boolean;
+    readonly showOtherModels?: boolean;
     readonly times: RunwayTimes;
     readonly providerLabel: (driver: LimitPool["driver"]) => string;
   },
   resolve: M = mSource,
 ) {
-  const { reveal, showUsed, providerLabel } = options;
+  const { reveal, showUsed, showOtherModels = true, providerLabel } = options;
   const time = runwayTimes(now, options.times, resolve);
-  const { lanes, lead, ready, total } = usageRunway(pools, now);
+  const { lanes, lead, ready, total } = usageRunway(pools, now, showOtherModels);
   const names = new Map(
     pools.flatMap((pool) => [...ledgerAccountNames(pool.accounts, reveal, resolve)]),
   );
@@ -232,7 +233,7 @@ export function runwayDisplay(
     .filter((part) => part !== null)
     .join(" ");
   const descriptions = pools.flatMap((pool) =>
-    displayLimitWindows(pool).flatMap((window) => {
+    limitPageWindows(pool, showOtherModels).windows.flatMap((window) => {
       const { label, description } = ledgerWindowCopy(window, pool, resolve);
       return description
         ? [{ title: `${providerLabel(pool.driver)} · ${label}`, description }]

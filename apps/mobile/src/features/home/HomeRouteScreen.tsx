@@ -115,12 +115,19 @@ export function HomeRouteScreen() {
   const pendingTasks = usePendingNewTasks();
   const { openPendingTask, confirmDeletePendingTask } =
     usePendingTaskListActions(selectThreadRoute);
-  const { threads, listOptions, projects, environments, selectedProjectKey, filter } =
-    useThreadListFilter(
-      visible,
-      searching,
-      selection.active ? undefined : () => setSelection(enterThreadSelection()),
-    );
+  const {
+    threads,
+    listOptions,
+    projects,
+    projectScopes,
+    environments,
+    selectedProjectKey,
+    filter,
+  } = useThreadListFilter(
+    visible,
+    searching,
+    selection.active ? undefined : () => setSelection(enterThreadSelection()),
+  );
   const selectedEnvironmentId = listOptions.selectedEnvironmentId;
   const selectionResetKey = `${selectedEnvironmentId ?? "all"}:${selectedProjectKey ?? "all"}:${searchQuery.trim()}`;
   const [lastSelectionResetKey, setLastSelectionResetKey] = useState(selectionResetKey);
@@ -207,10 +214,10 @@ export function HomeRouteScreen() {
         onSelectionChange={setSelection}
         onStartNewTask={startNewTask}
         pendingTasks={pendingTasks}
-        projectGroupingMode={listOptions.projectGroupingMode}
         threadGrouping={listOptions.threadGrouping}
         hideOfflineEnvironments={listOptions.hideOfflineEnvironments}
         projects={projects}
+        projectScopes={projectScopes}
         projectSortOrder={listOptions.projectSortOrder}
         searchActive={searchActive}
         searchQuery={searchQuery}

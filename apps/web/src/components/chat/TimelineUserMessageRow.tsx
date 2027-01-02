@@ -3,6 +3,7 @@ import { MonitorIcon } from "@supaterm/icons";
 import { TimelineSystemDivider } from "./TimelineSystemDivider";
 import { TimelineRowCtx, type TimelineRow, TimelineRowActivityCtx } from "./timelineRowContext";
 import {
+  CaptainTimelineContext,
   MessageAuthorHeading,
   MESSAGE_HEADING_LEVEL,
   OwnerMessageAuthorContext,
@@ -583,7 +584,9 @@ function AutomationMessageRow({
             <div
               ref={revealRef}
               hidden={!expanded}
-              className={cn("px-3 pb-3", !ctx.findActive && "max-h-96 overflow-auto")}
+              aria-keyshortcuts="Space Shift+Space"
+              className="max-h-96 overflow-auto px-3 pb-3"
+              data-thread-find-scroll=""
               data-thread-find-text="true"
             >
               <UserMessageBody text={text} skills={ctx.skills} markdownCwd={ctx.markdownCwd} />
@@ -958,6 +961,7 @@ function UserTimelineRow({
     return (
       <span data-thread-find-ignore>
         <UserMessageContextReferenceChip
+          threadRef={ctx.threadRef}
           reference={reference}
           record={record}
           annotationImage={annotationImage}
@@ -1203,10 +1207,9 @@ function UserTimelineRow({
               ref={folded ? revealFoldRef : undefined}
               hidden={folded && !expanded}
               dir={markdownProseDirection(resolvedContext.text)}
-              className={cn(
-                folded && "px-3 pb-3",
-                folded && !ctx.findActive && "max-h-96 overflow-auto",
-              )}
+              aria-keyshortcuts={folded ? "Space Shift+Space" : undefined}
+              className={cn(folded && "max-h-96 overflow-auto px-3 pb-3")}
+              data-thread-find-scroll={folded ? "" : undefined}
             >
               {!mediaAboveText && mediaBlock}
               {userAudio.length > 0 ? (
@@ -1425,7 +1428,10 @@ function useUserMessageDeliveryMarker(row: Extract<TimelineRow, { kind: "message
     row.steerCount ?? 1,
     useMessages(),
   );
+  const isCaptain = use(CaptainTimelineContext);
   if (!delivery) return null;
+  // A captain takes every message at once, so how one reached it is not worth a label.
+  if (isCaptain && delivery.state !== "failed" && delivery.state !== "cancelled") return null;
   const Icon = {
     unread: ClockIcon,
     steer: RedoIcon,
