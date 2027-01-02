@@ -18,6 +18,8 @@ import * as Stream from "effect/Stream";
 
 import * as DirectEndpoints from "../environment/DirectEndpoints.ts";
 import * as ServerEnvironment from "../environment/ServerEnvironment.ts";
+import * as RelayAccess from "../relay/RelayAccess.ts";
+import { forkParked } from "../serverActivation.ts";
 import * as FleetMembership from "./FleetMembership.ts";
 import * as FleetStore from "./FleetStore.ts";
 import * as FleetTransport from "./FleetTransport.ts";
@@ -53,10 +55,13 @@ const make = Effect.gen(function* () {
   const transport = yield* FleetTransport.FleetTransport;
   const environment = yield* ServerEnvironment.ServerEnvironment;
   const endpoints = yield* DirectEndpoints.DirectEndpoints;
+  const relay = yield* RelayAccess.RelayAccess;
   const cursors = new Map<FleetEnrollmentId, FleetCursor>();
   const answeredAt = new Map<FleetEnrollmentId, string>();
 
   const profile = Effect.gen(function* () {
+    // A fresh computer has no address until its first invitation or fleet enrollment.
+    if (membership.disabled === undefined) yield* relay.activate.pipe(Effect.ignore({ log: true }));
     const { label, platform, relayEndpoint, irohRelayUrls } = yield* environment.getDescriptor;
     const direct = (yield* endpoints.resolveAvailable()).map((endpoint) => endpoint.httpBaseUrl);
     return {
@@ -198,7 +203,8 @@ const make = Effect.gen(function* () {
     yield* Effect.forEach(left, (entry) => quietly(deliverDeparture(entry)), { discard: true });
     const view = yield* membership.view;
     if (view === null) return;
-    yield* quietly(Effect.flatMap(profile, membership.updateProfile));
+    if (view.selfStatus === "active")
+      yield* quietly(Effect.flatMap(profile, membership.updateProfile));
     const peers = FleetMembership.activeComputers(view);
     // One that answers is enough: it has heard from the others, or will.
     for (let tried = 0; tried < peers.length; tried += 1) {
@@ -211,17 +217,28 @@ const make = Effect.gen(function* () {
     }
   }).pipe(Effect.withSpan("FleetSync.reconcile"));
 
+  yield* relay.status.pipe(
+    Stream.drop(1),
+    Stream.runForEach(() =>
+      Effect.gen(function* () {
+        if ((yield* membership.view)?.selfStatus === "active") {
+          yield* quietly(Effect.flatMap(profile, membership.updateProfile));
+        }
+      }),
+    ),
+    forkParked,
+  );
   yield* membership.changes.pipe(
     Stream.filter((change) => change.added.length > 0),
     // Later changes of a burst carry the earlier ones, since each exchange compares everything.
     Stream.debounce(SETTLE),
     Stream.runForEach(({ source }) => push(source)),
-    Effect.forkScoped,
+    forkParked,
   );
   yield* reconcile.pipe(
     Effect.repeat(Schedule.spaced(RECONCILE_INTERVAL)),
     Effect.delay(STARTUP_DELAY),
-    Effect.forkScoped,
+    forkParked,
   );
 
   return FleetSync.of({ profile, syncWith, deliverDeparture });

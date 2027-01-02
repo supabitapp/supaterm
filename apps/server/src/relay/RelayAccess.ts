@@ -113,6 +113,8 @@ export class RelayAccess extends Context.Service<
   RelayAccess,
   {
     readonly start: Effect.Effect<void, never, Scope.Scope>;
+    /** Starts an allowed host without waiting for the network to register its address. */
+    readonly activate: Effect.Effect<void, RelayPreparationError>;
     /** Turns the relay on if it is allowed, and waits until this host is connected to it. */
     readonly prepare: Effect.Effect<
       RelayConnectionInfo & { readonly irohRelayUrls: IrohRelayUrls },
@@ -268,6 +270,7 @@ const make = Effect.gen(function* () {
 
   return RelayAccess.of({
     start,
+    activate: reconcile(true),
     prepare: prepare(),
     status: changesOf(statusOf),
     advertisements: changesOf(advertisementOf),

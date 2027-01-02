@@ -27,6 +27,7 @@ import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Ref from "effect/Ref";
 import * as Scope from "effect/Scope";
+import * as Stream from "effect/Stream";
 import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import * as HttpRouter from "effect/http/HttpRouter";
 import * as HttpServer from "effect/http/HttpServer";
@@ -60,6 +61,7 @@ import * as PeerClientPairing from "../peer/PeerClientPairing.ts";
 import * as Sqlite from "../persistence/Sqlite.ts";
 import * as ManagedPolicy from "../policy/ManagedPolicy.ts";
 import * as PairingWords from "../relay/PairingWords.ts";
+import * as RelayAccess from "../relay/RelayAccess.ts";
 import * as RelayCompanion from "../relay/RelayCompanion.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import * as FleetAccess from "./FleetAccess.ts";
@@ -124,15 +126,14 @@ export const startComputer = Effect.fn("Fleet.testkit.startComputer")(function* 
   if (address._tag === "UnixPathAddress") return yield* Effect.die("expected a TCP address");
   const url = `http://127.0.0.1:${address.port}`;
   const environmentId = EnvironmentId.make(`env-${name}`);
+  let activated = false;
   const descriptor = {
     environmentId,
     label: name,
     platform: { os: "linux", arch: "x64" },
     serverVersion: "0.0.0-test",
     orchestrationProtocolVersion: 2,
-    ...(options.relay === undefined
-      ? {}
-      : { relayEndpoint: options.relay, irohRelayUrls: OWN_RELAYS }),
+
     capabilities: {
       fleetComputers: true,
       fleetApps: true,
@@ -144,7 +145,11 @@ export const startComputer = Effect.fn("Fleet.testkit.startComputer")(function* 
   const layerEnvironment = Layer.mergeAll(
     Layer.succeed(ServerEnvironment.ServerEnvironment, {
       getEnvironmentId: Effect.succeed(environmentId),
-      getDescriptor: Effect.succeed(descriptor),
+      getDescriptor: Effect.sync(() =>
+        activated && options.relay !== undefined
+          ? { ...descriptor, relayEndpoint: options.relay, irohRelayUrls: OWN_RELAYS }
+          : descriptor,
+      ),
     }),
     Layer.succeed(ServerEnvironment.ServerEnvironmentIdentity, {
       getEnvironmentId: Effect.succeed(environmentId),
@@ -178,6 +183,20 @@ export const startComputer = Effect.fn("Fleet.testkit.startComputer")(function* 
             options.relay === undefined ? [{ kind: "lan" as const, httpBaseUrl: url }] : [],
           ),
         resolve: () => Effect.succeed([{ kind: "lan", httpBaseUrl: url }]),
+      }),
+    ),
+    Layer.provide(
+      Layer.succeed(RelayAccess.RelayAccess, {
+        start: Effect.void,
+        prepare: Effect.die("unused"),
+        advertisement: Effect.succeed({}),
+        advertisements: Stream.empty,
+        irohEndpoint: Effect.succeed(null),
+        irohEndpoints: Stream.empty,
+        activate: Effect.sync(() => {
+          activated = true;
+        }),
+        status: Stream.empty,
       }),
     ),
     Layer.provide(RelayCompanion.layer),

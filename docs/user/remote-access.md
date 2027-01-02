@@ -63,7 +63,7 @@ supaterm fleet invite
 supaterm fleet join "violin garden tiger lamp"
 ```
 
-Any computer in the fleet can invite the next one. An invitation works once and expires after five minutes. Supaterm must be running on both computers, and they must reach each other over Encrypted Relay, Tailscale, or HTTPS. Computers don't join over a plain HTTP address on your local network.
+Creating or joining a fleet starts Encrypted Relay if it is enabled. Any computer in the fleet can invite the next one. An invitation works once and expires after five minutes. Supaterm must be running on both computers, and they must reach each other over Encrypted Relay, Tailscale, or HTTPS. Computers don't join over a plain HTTP address on your local network.
 
 Run `supaterm fleet list` to see the computers and apps and whether each one has access. Add `--json` for scripts.
 
