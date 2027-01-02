@@ -36,7 +36,7 @@ function setup(answers: Record<string, OrchestrationV2CaptainDeletion>) {
 }
 
 it("says how many threads the server deletes with these captains", async () => {
-  const one = setup({ desk: { captains: 1, threads: 2 } });
+  const one = setup({ desk: { threads: 2 } });
   const threads = [thread(desk, "release"), thread(desk, "notes")];
   expect(await one.note({ threads, captains: 1 }, mSource)).toBe(
     "2 threads that this captain runs are deleted with it.",
@@ -46,21 +46,24 @@ it("says how many threads the server deletes with these captains", async () => {
     { environmentId: desk, input: { threadIds: ["release", "notes"], projectIds: [] } },
   ]);
 
-  const both = setup({ desk: { captains: 1, threads: 1 }, box: { captains: 1, threads: 2 } });
+  const both = setup({ desk: { threads: 1 }, box: { threads: 2 } });
   const captains = [thread(desk, "release"), thread(box, "docs")];
   expect(await both.note({ threads: captains, captains: 2 }, mSource)).toBe(
     "3 threads that these captains run are deleted with them.",
   );
-  const idle = setup({ desk: { captains: 1, threads: 0 } });
+  const idle = setup({ desk: { threads: 0 } });
   expect(await idle.note({ threads, captains: 1 }, mSource)).toBeNull();
 });
 
 it("asks about a project whose captains this client does not know", async () => {
-  const { note, asked } = setup({ desk: { captains: 1, threads: 1 } });
-  expect(await note({ projects: [project(desk)] }, mSource)).toBe(
-    "1 thread that this captain runs is deleted with it.",
+  const { note, asked } = setup({ desk: { threads: 1 }, box: { threads: 1 } });
+  expect(await note({ projects: [project(desk)], captains: 0 }, mSource)).toBe(
+    "1 thread that a captain runs is deleted too.",
   );
   expect(asked).toEqual([{ environmentId: desk, input: { threadIds: [], projectIds: ["app"] } }]);
+  expect(await note({ projects: [project(desk), project(box)], captains: 1 }, mSource)).toBe(
+    "2 threads that captains run are deleted too.",
+  );
 });
 
 it("gives no number when a machine does not answer, and asks nothing without a captain", async () => {
@@ -70,7 +73,8 @@ it("gives no number when a machine does not answer, and asks nothing without a c
   expect(await note({ threads: [thread(desk, "release")], captains: 1 }, mSource)).toBe(
     "Every thread that this captain runs is deleted with it.",
   );
-  expect(await note({ projects: [project(desk)] }, mSource)).toBe(
+  expect(await note({ projects: [project(desk)], captains: 2 }, mSource)).toBe(
     "Every thread that these captains run is deleted with them.",
   );
+  expect(await note({ projects: [project(desk)], captains: 0 }, mSource)).toBeNull();
 });

@@ -197,7 +197,7 @@ export function createOrchestrationEnvironmentAtoms<R, E>(
       ) {
         const session = yield* currentSession();
         const config = yield* session.initialConfig;
-        if (config.captainDeletion !== true) return { captains: 0, threads: 0 };
+        if (config.captainDeletion !== true) return { threads: 0 };
         return yield* requestInSession(
           session,
           ORCHESTRATION_V2_WS_METHODS.getCaptainDeletion,

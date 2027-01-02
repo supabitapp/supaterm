@@ -5293,11 +5293,11 @@ export type OrchestrationV2GetCaptainDeletionInput =
   typeof OrchestrationV2GetCaptainDeletionInput.Type;
 
 /**
- * The captains among them, archived ones included, and how many threads that they run are deleted
- * with them, in any project. `threads` leaves out the requested `threadIds`.
+ * How many threads that captains run are deleted with them, archived ones included: those of the
+ * captains among them in any project, and those in these projects that a captain elsewhere runs.
+ * Leaves out the requested `threadIds`.
  */
 export const OrchestrationV2CaptainDeletion = Schema.Struct({
-  captains: NonNegativeInt,
   threads: NonNegativeInt,
 });
 export type OrchestrationV2CaptainDeletion = typeof OrchestrationV2CaptainDeletion.Type;

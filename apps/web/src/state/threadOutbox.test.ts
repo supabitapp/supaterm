@@ -397,6 +397,17 @@ describe("web thread outbox delivery", () => {
     },
   );
 
+  it("lets the user cancel a message whose project file cannot be read", async () => {
+    const { enqueueThreadOutboxTurn, webThreadOutbox } = await import("./threadOutbox");
+    await enqueueThreadOutboxTurn(provisionalTarget(null));
+    harness.online = true;
+    harness.resolveWorkspace.mockRejectedValue({ _tag: "RpcClientError" });
+    await webThreadOutbox.drain();
+    expect(harness.records.get("message")).toMatchObject({ status: "pending", attempted: true });
+    expect(await webThreadOutbox.cancel("message")).toBe(true);
+    expect(harness.records.has("message")).toBe(false);
+  });
+
   it("keeps the workspace of a message that does not say it was provisional", async () => {
     const { enqueueThreadOutboxTurn, webThreadOutbox } = await import("./threadOutbox");
     const { provisionalWorkspace: _, ...chosen } = provisionalTarget(null);

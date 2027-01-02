@@ -960,6 +960,7 @@
   "0a6db18e8078b3ff": [["count", "plural", { "one": [["count"], " tråd arbetar"], "other": [["count"], " trådar arbetar"] }]],
   "f5f0f38ed475ee79": "Alla trådar som den här kaptenen styr tas bort tillsammans med den.",
   "3ff5c5a59b6b22db": "Alla trådar som de här kaptenerna styr tas bort tillsammans med dem.",
+  "2a02540bc66b13f6": [["count", "plural", { "one": [["count"], " tråd som en kapten styr tas också bort."], "other": [["count"], " trådar som kaptener styr tas också bort."] }]],
   "525519244858327a": [["count", "plural", { "one": [["count"], " tråd som den här kaptenen styr tas bort tillsammans med den."], "other": [["count"], " trådar som den här kaptenen styr tas bort tillsammans med den."] }]],
   "ae86d2357ae2e1da": [["count", "plural", { "one": [["count"], " tråd som de här kaptenerna styr tas bort tillsammans med dem."], "other": [["count"], " trådar som de här kaptenerna styr tas bort tillsammans med dem."] }]],
   "ff51aeec265dfb4d": ["Länka ", ["source"], " till ", ["target"], "?"],

@@ -955,6 +955,7 @@
   "0a6db18e8078b3ff": [["count", "plural", { "one": [["count"], " thread em andamento"], "other": [["count"], " threads em andamento"] }]],
   "f5f0f38ed475ee79": "Todas as threads que este capitão comanda são excluídas com ele.",
   "3ff5c5a59b6b22db": "Todas as threads que estes capitães comandam são excluídas com eles.",
+  "2a02540bc66b13f6": [["count", "plural", { "one": [["count"], " thread que um capitão comanda também é excluída."], "other": [["count"], " threads que capitães comandam também são excluídas."] }]],
   "525519244858327a": [["count", "plural", { "one": [["count"], " thread que este capitão comanda é excluída com ele."], "other": [["count"], " threads que este capitão comanda são excluídas com ele."] }]],
   "ae86d2357ae2e1da": [["count", "plural", { "one": [["count"], " thread que estes capitães comandam é excluída com eles."], "other": [["count"], " threads que estes capitães comandam são excluídas com eles."] }]],
   "ff51aeec265dfb4d": ["Vincular ", ["source"], " a ", ["target"], "?"],

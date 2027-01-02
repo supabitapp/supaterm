@@ -3514,6 +3514,7 @@
   "0a6db18e8078b3ff": [["count", "plural", { "one": [["count"], " fil en cours"], "other": [["count"], " fils en cours"] }]],
   "f5f0f38ed475ee79": "Tous les fils que dirige ce capitaine sont supprimés avec lui.",
   "3ff5c5a59b6b22db": "Tous les fils que dirigent ces capitaines sont supprimés avec eux.",
+  "2a02540bc66b13f6": [["count", "plural", { "one": [["count"], " fil que dirige un capitaine est aussi supprimé."], "other": [["count"], " fils que dirigent des capitaines sont aussi supprimés."] }]],
   "525519244858327a": [["count", "plural", { "one": [["count"], " fil que dirige ce capitaine est supprimé avec lui."], "other": [["count"], " fils que dirige ce capitaine sont supprimés avec lui."] }]],
   "ae86d2357ae2e1da": [["count", "plural", { "one": [["count"], " fil que dirigent ces capitaines est supprimé avec eux."], "other": [["count"], " fils que dirigent ces capitaines sont supprimés avec eux."] }]],
   "ff51aeec265dfb4d": ["Associer ", ["source"], " à ", ["target"], " ?"],

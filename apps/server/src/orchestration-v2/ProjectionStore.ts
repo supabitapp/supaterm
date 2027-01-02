@@ -985,7 +985,7 @@ export interface ProjectionStoreV2Shape {
     }>,
     ProjectionStoreV2Error
   >;
-  /** Counts what `listLiveNestedThreads` takes along with each captain that is deleted. */
+  /** Counts the threads captains run that go with these threads or projects. */
   readonly getCaptainDeletion: (
     input: OrchestrationV2GetCaptainDeletionInput,
   ) => Effect.Effect<OrchestrationV2CaptainDeletion, ProjectionStoreV2Error>;
@@ -11230,34 +11230,47 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
       threadIds,
       projectIds,
     }: OrchestrationV2GetCaptainDeletionInput) {
-      const captains = yield* sql<{ readonly thread_id: string }>`
-        SELECT thread_id FROM orchestration_v2_projection_threads
-        WHERE deleted_at IS NULL
-          AND (thread_id IN (SELECT value FROM json_each(${encodeIdList(threadIds)}))
-            OR project_id IN (SELECT value FROM json_each(${encodeIdList(projectIds)})))
-          AND CASE WHEN json_valid(payload_json)
-            THEN json_type(payload_json, '$.captain') = 'object' END`.pipe(
-        Effect.map((rows) => rows.map((row) => ThreadId.make(row.thread_id))),
+      const requested = new Set<ThreadId>(threadIds);
+      // The captains, and the threads in these projects that a captain elsewhere runs.
+      const roots = yield* sql<{ readonly thread_id: string; readonly run: number }>`
+        SELECT thread.thread_id,
+          CASE WHEN json_valid(thread.payload_json)
+            THEN json_type(thread.payload_json, '$.captain') IS NOT 'object' END AS run
+        FROM orchestration_v2_projection_threads AS thread
+        LEFT JOIN orchestration_v2_projection_threads AS parent
+          ON parent.thread_id = CASE WHEN json_valid(thread.payload_json)
+            AND json_extract(thread.payload_json, '$.lineage.relationshipToParent') = 'subagent'
+            THEN json_extract(thread.payload_json, '$.lineage.parentThreadId') END
+        WHERE thread.deleted_at IS NULL
+          AND (thread.thread_id IN (SELECT value FROM json_each(${encodeIdList(threadIds)}))
+            OR thread.project_id IN (SELECT value FROM json_each(${encodeIdList(projectIds)})))
+          AND CASE WHEN json_valid(thread.payload_json) THEN
+            json_type(thread.payload_json, '$.captain') = 'object'
+            OR (thread.project_id IN (SELECT value FROM json_each(${encodeIdList(projectIds)}))
+              AND json_extract(thread.payload_json, '$.creationSource') IS NOT 'provider'
+              AND CASE WHEN json_valid(parent.payload_json)
+                THEN json_type(parent.payload_json, '$.captain') = 'object' END)
+            END`.pipe(
+        Effect.map((rows) =>
+          rows.map((row) => ({ id: ThreadId.make(row.thread_id), run: row.run === 1 })),
+        ),
         Effect.mapError(shellSnapshotReadError),
       );
-      const requested = new Set<ThreadId>(threadIds);
-      const visited = new Set<ThreadId>(captains);
-      const workers = new Set<ThreadId>();
-      for (const captain of captains) {
-        const nested = yield* listLiveNestedThreads(captain);
-        const queue = [captain];
-        for (const parentId of queue) {
-          for (const child of nested) {
-            // A captain's side chats are the user's own, as for any other thread.
-            if (child.parentThreadId !== parentId || child.sideChat) continue;
-            if (visited.has(child.threadId)) continue;
-            visited.add(child.threadId);
-            queue.push(child.threadId);
-            if (!child.native && !requested.has(child.threadId)) workers.add(child.threadId);
-          }
+      const nested = (yield* Effect.forEach(roots, (root) =>
+        listLiveNestedThreads(root.id),
+      )).flat();
+      const deleted = new Set(roots.map((root) => root.id));
+      let threads = roots.filter((root) => root.run).length;
+      for (const parentId of deleted) {
+        for (const child of nested) {
+          if (child.parentThreadId !== parentId || deleted.has(child.threadId)) continue;
+          // A project leaves side chats elsewhere, and the question for a thread counts its own.
+          if (child.sideChat && (projectIds.length > 0 || requested.has(parentId))) continue;
+          deleted.add(child.threadId);
+          if (!child.native && !requested.has(child.threadId)) threads += 1;
         }
       }
-      return { captains: captains.length, threads: workers.size };
+      return { threads };
     });
     const hasPendingDelegatedCompletion: ProjectionStoreV2Shape["hasPendingDelegatedCompletion"] =
       Effect.fn("ProjectionStore.hasPendingDelegatedCompletion")((childThreadId) =>

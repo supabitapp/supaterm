@@ -3479,6 +3479,7 @@
   "0a6db18e8078b3ff": [["count", "plural", { "one": [["count"], " hilo en curso"], "other": [["count"], " hilos en curso"] }]],
   "f5f0f38ed475ee79": "Todos los hilos que dirige este capitán se eliminan con él.",
   "3ff5c5a59b6b22db": "Todos los hilos que dirigen estos capitanes se eliminan con ellos.",
+  "2a02540bc66b13f6": [["count", "plural", { "one": [["count"], " hilo que dirige un capitán también se elimina."], "other": [["count"], " hilos que dirigen capitanes también se eliminan."] }]],
   "525519244858327a": [["count", "plural", { "one": [["count"], " hilo que dirige este capitán se elimina con él."], "other": [["count"], " hilos que dirige este capitán se eliminan con él."] }]],
   "ae86d2357ae2e1da": [["count", "plural", { "one": [["count"], " hilo que dirigen estos capitanes se elimina con ellos."], "other": [["count"], " hilos que dirigen estos capitanes se eliminan con ellos."] }]],
   "ff51aeec265dfb4d": ["¿Vincular ", ["source"], " con ", ["target"], "?"],

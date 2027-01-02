@@ -960,6 +960,7 @@
   "0a6db18e8078b3ff": [["count", "plural", { "one": [["count"], " Thread in Arbeit"], "other": [["count"], " Threads in Arbeit"] }]],
   "f5f0f38ed475ee79": "Alle Threads, die dieser Captain steuert, werden mit ihm gelöscht.",
   "3ff5c5a59b6b22db": "Alle Threads, die diese Captains steuern, werden mit ihnen gelöscht.",
+  "2a02540bc66b13f6": [["count", "plural", { "one": [["count"], " Thread, den ein Captain steuert, wird ebenfalls gelöscht."], "other": [["count"], " Threads, die von Captains gesteuert werden, werden ebenfalls gelöscht."] }]],
   "525519244858327a": [["count", "plural", { "one": [["count"], " Thread, den dieser Captain steuert, wird mit ihm gelöscht."], "other": [["count"], " Threads, die dieser Captain steuert, werden mit ihm gelöscht."] }]],
   "ae86d2357ae2e1da": [["count", "plural", { "one": [["count"], " Thread, den diese Captains steuern, wird mit ihnen gelöscht."], "other": [["count"], " Threads, die diese Captains steuern, werden mit ihnen gelöscht."] }]],
   "ff51aeec265dfb4d": [["source"], " mit ", ["target"], " verknüpfen?"],

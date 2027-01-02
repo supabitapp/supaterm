@@ -347,7 +347,7 @@ export function guestEvent(
   }
 }
 
-/** The shown rows, numbered anew so that no gap counts the hidden ones. */
+/** The shown rows, numbered anew because clients append only to positions without gaps. */
 const guestRows = (
   rows: ReadonlyArray<OrchestrationV2ProjectedTurnItem>,
   access: GuestShareAccess,

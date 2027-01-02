@@ -3308,6 +3308,7 @@
   "0a6db18e8078b3ff": [["count", "plural", { "one": [["count"], " thread working"], "other": [["count"], " threads working"] }]],
   "f5f0f38ed475ee79": "Every thread that this captain runs is deleted with it.",
   "3ff5c5a59b6b22db": "Every thread that these captains run is deleted with them.",
+  "2a02540bc66b13f6": [["count", "plural", { "one": [["count"], " thread that a captain runs is deleted too."], "other": [["count"], " threads that captains run are deleted too."] }]],
   "525519244858327a": [["count", "plural", { "one": [["count"], " thread that this captain runs is deleted with it."], "other": [["count"], " threads that this captain runs are deleted with it."] }]],
   "ae86d2357ae2e1da": [["count", "plural", { "one": [["count"], " thread that these captains run is deleted with them."], "other": [["count"], " threads that these captains run are deleted with them."] }]],
   "ff51aeec265dfb4d": ["Link ", ["source"], " to ", ["target"], "?"],

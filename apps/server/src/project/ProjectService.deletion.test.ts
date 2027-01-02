@@ -469,6 +469,7 @@ it.effect("counts the threads that go with a project's captains before it delete
           thread("thread:helper", under(ThreadId.make("thread:taken-over"))),
           thread("thread:native", { ...under(captain), creationSource: "provider" }),
           thread("thread:side-chat", under(captain, true)),
+          thread("thread:taken-side-chat", under(ThreadId.make("thread:taken-over"), true)),
           thread("thread:ordinary", {}),
         ],
       });
@@ -476,18 +477,19 @@ it.effect("counts the threads that go with a project's captains before it delete
         threadIds: [],
         projectIds: [projectId],
       });
-      assert.deepEqual(counted, { captains: 1, threads: 3 });
-      // The same when the captain is deleted alone, less what the question names itself.
+      assert.deepEqual(counted, { threads: 3 });
+      // Deleted alone it also takes its threads' side chats, less what the question names itself.
       assert.deepEqual(
         yield* projections.getCaptainDeletion({
           threadIds: [captain, ThreadId.make("thread:helper")],
           projectIds: [],
         }),
-        { captains: 1, threads: 2 },
+        { threads: 3 },
       );
       assert.deepEqual(
         yield* projections.getCaptainDeletion({ threadIds: [], projectIds: [elsewhere] }),
-        { captains: 0, threads: 0 },
+        { threads: 2 },
+        "the threads here that a captain in another project runs",
       );
 
       yield* service.delete({
@@ -508,6 +510,7 @@ it.effect("counts the threads that go with a project's captains before it delete
       }
       assert.isFalse(yield* deleted("thread:ordinary"));
       assert.isFalse(yield* deleted("thread:side-chat"));
+      assert.isFalse(yield* deleted("thread:taken-side-chat"));
     }).pipe(Effect.provide(layerServicesTest));
   }).pipe(Effect.provide(layerDatabase)),
 );

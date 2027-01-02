@@ -10,10 +10,14 @@ import { msg, part, plural, type M } from "gt-i18n";
 
 import { runAtomCommand, type AtomCommand } from "./runtime.ts";
 
-/** Every thread a confirmation deletes and how many captains are among them, or its projects. */
-type CaptainDeletionTarget =
-  | { readonly threads: ReadonlyArray<ScopedThreadRef>; readonly captains: number }
-  | { readonly projects: ReadonlyArray<ScopedProjectRef> };
+/**
+ * Every thread a confirmation deletes, or its projects, and how many captains this client knows
+ * among them.
+ */
+type CaptainDeletionTarget = { readonly captains: number } & (
+  | { readonly threads: ReadonlyArray<ScopedThreadRef> }
+  | { readonly projects: ReadonlyArray<ScopedProjectRef> }
+);
 
 /**
  * What a delete confirmation adds for the captains it deletes: how many threads go with them. Those
@@ -31,10 +35,8 @@ export function createCaptainDeletionNote<E>(input: {
     E
   >;
 }) {
-  /** Null when a machine did not answer. */
-  const read = async (
-    target: CaptainDeletionTarget,
-  ): Promise<OrchestrationV2CaptainDeletion | null> => {
+  /** How many threads go along, or null when a machine did not answer. */
+  const read = async (target: CaptainDeletionTarget): Promise<number | null> => {
     const byEnvironment = new Map<
       EnvironmentId,
       { readonly threadIds: Array<ThreadId>; readonly projectIds: Array<ProjectId> }
@@ -61,27 +63,40 @@ export function createCaptainDeletionNote<E>(input: {
         ),
       ),
     );
-    let captains = 0;
     let threads = 0;
     for (const result of results) {
       if (!AsyncResult.isSuccess(result)) return null;
-      captains += result.value.captains;
       threads += result.value.threads;
     }
-    return { captains, threads };
+    return threads;
   };
 
   return async (target: CaptainDeletionTarget, resolve: M): Promise<string | null> => {
-    if (!("projects" in target) && target.captains === 0) return null;
-    const deletion = await read(target);
-    if (deletion === null) {
-      return !("projects" in target) && target.captains === 1
+    const { captains } = target;
+    const inProjects = "projects" in target;
+    if (!inProjects && captains === 0) return null;
+    const count = await read(target);
+    if (count === null) {
+      // An unreachable machine with no known captain has nothing to warn about.
+      if (captains === 0) return null;
+      return captains === 1
         ? resolve(msg("Every thread that this captain runs is deleted with it."))
         : resolve(msg("Every thread that these captains run is deleted with them."));
     }
-    const count = deletion.threads;
     if (count === 0) return null;
-    return deletion.captains === 1
+    // The captains can be in other projects, so this names none.
+    if (inProjects) {
+      return resolve(
+        msg`${plural(
+          { count },
+          {
+            one: part`${{ count }} thread that a captain runs is deleted too.`,
+            other: part`${{ count }} threads that captains run are deleted too.`,
+          },
+        )}`,
+      );
+    }
+    return captains === 1
       ? resolve(
           msg`${plural(
             { count },

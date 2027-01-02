@@ -29,9 +29,8 @@ const state = vi.hoisted(() => ({
     environmentId: string;
     input: { threadId: string; orderKey?: string; snoozedUntil?: string; reason?: string };
   }[],
-  /** The threads each captain runs, and whether all of them could be read. */
   /** What the server counts; null when it does not answer. */
-  captainDeletion: null as { captains: number; threads: number } | null,
+  captainDeletion: null as { threads: number } | null,
   captainDeletionInputs: [] as unknown[],
   dialogs: [] as { message: string; onConfirm: () => void; onCancel?: () => void }[],
   alerts: [] as {
@@ -369,7 +368,7 @@ describe("deleting a captain", () => {
   };
 
   it("says how many threads go with it", async () => {
-    state.captainDeletion = { captains: 1, threads: 2 };
+    state.captainDeletion = { threads: 2 };
     useThreadListActions().confirmDeleteThread(captain);
     expect(await message()).toContain("2 threads that this captain runs are deleted with it.");
   });
@@ -380,7 +379,7 @@ describe("deleting a captain", () => {
   });
 
   it("names every selected thread, so the server counts none of them twice", async () => {
-    state.captainDeletion = { captains: 1, threads: 1 };
+    state.captainDeletion = { threads: 1 };
     useThreadListActions().confirmDeleteThreads([captain, makeThread()]);
     const shown = await message();
     expect(shown).toContain("These 2 threads will be permanently deleted");

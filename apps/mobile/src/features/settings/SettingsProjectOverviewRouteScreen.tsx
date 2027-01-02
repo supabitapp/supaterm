@@ -402,7 +402,10 @@ function ProjectOverviewContent(props: {
     );
     // The question counts listed threads, and a captain's threads are not in the list.
     const captainNote = await captainDeletionNote(
-      { projects: members.map(({ environmentId, id }) => ({ environmentId, projectId: id })) },
+      {
+        projects: members.map(({ environmentId, id }) => ({ environmentId, projectId: id })),
+        captains: plan.projectThreads.filter((thread) => thread.captain != null).length,
+      },
       messages,
     );
     Dialog.confirm({
