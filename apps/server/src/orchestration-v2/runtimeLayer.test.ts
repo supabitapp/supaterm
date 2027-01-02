@@ -1010,7 +1010,6 @@ it.layer(layerProjectDeletionTest)("project deletion during thread commands", (i
           title: threadId,
           modelSelection,
           runtimeMode: "full-access",
-          interactionMode: "default",
           branch: "feature/parent",
           worktreePath: "/work/parent-worktree",
           createdBy: "user",
@@ -1063,7 +1062,6 @@ it.layer(layerProjectDeletionTest)("project deletion during thread commands", (i
           task: "Work there.",
           modelSelection,
           runtimeMode: "full-access",
-          interactionMode: "default",
           createdBy: "agent",
           creationSource: "mcp",
         });
@@ -5045,7 +5043,6 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
           task: "Research the sources.",
           modelSelection,
           runtimeMode: "full-access",
-          interactionMode: "default",
           completionWake: "always",
         });
         const childThreadId = (yield* orchestrator.getThreadProjection(threadId)).subagents[0]!
@@ -5271,7 +5268,6 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
         creationSource: "web",
         modelSelection,
         runtimeMode: "full-access",
-        interactionMode: "default",
         branch: null,
         worktreePath: null,
         initialMessage: {
@@ -9752,15 +9748,18 @@ const layerWorkflowAgentThreads = WorkflowAgentThreads.layer.pipe(
   ),
 );
 it.layer(layerSharedApplicationDataPlaneTest)("workflow agent steps", (it) => {
-  it.effect("starts a step without a model on a visible one when the default is hidden", () =>
+  it.effect.each([
+    { name: "hidden", savedDefault: "hidden" },
+    { name: "missing", savedDefault: undefined },
+  ])("starts a step without a model on a visible one when the default is $name", (scenario) =>
     Effect.gen(function* () {
       const projects = yield* ProjectService.ProjectService;
       const orchestrator = yield* Orchestrator.OrchestratorV2;
-      const projectId = ProjectId.make("workflow-hidden-default");
+      const projectId = ProjectId.make(`workflow-${scenario.name}-default`);
       yield* projects.create({
         commandId: CommandId.make(`${projectId}:project`),
         projectId,
-        title: "Workflow hidden default",
+        title: `Workflow ${scenario.name} default`,
         workspaceRoot: `/tmp/${projectId}`,
       });
       const { instanceId } = modelSelection;
@@ -9785,8 +9784,8 @@ it.layer(layerSharedApplicationDataPlaneTest)("workflow agent steps", (it) => {
       const turn = yield* Effect.gen(function* () {
         const agents = yield* WorkflowAgents;
         return yield* agents.start({
-          key: "workflow-hidden-default/step/0",
-          origin: { runId: "workflow-hidden-default", workflow: "hidden", step: "step" },
+          key: `workflow-${scenario.name}-default/step/0`,
+          origin: { runId: `workflow-${scenario.name}-default`, workflow: "hidden", step: "step" },
           title: "Step",
           prompt: "Do the step.",
           outputSchema: undefined,
@@ -9810,7 +9809,9 @@ it.layer(layerSharedApplicationDataPlaneTest)("workflow agent steps", (it) => {
                   })),
                 ).pipe(Layer.provide(ProviderRegistry.layerEmpty)),
                 ServerSettings.layerTest({
-                  defaultModelSelection: { instanceId, model: "hidden" },
+                  ...(scenario.savedDefault === undefined
+                    ? {}
+                    : { defaultModelSelection: { instanceId, model: scenario.savedDefault } }),
                   providerModelPreferences: {
                     [instanceId]: { hiddenModels: ["hidden"], modelOrder: [] },
                   },
@@ -10040,6 +10041,21 @@ it.layer(layerSharedApplicationDataPlaneTest)("workflow agent steps", (it) => {
             ),
             Stream.runHead,
           );
+        }
+        if (kind === "new") {
+          // A steering restart keeps the run and puts the steering message in its place.
+          yield* eventSink.write({
+            events: [
+              {
+                id: EventId.make(`${threadId}:steering-restart`),
+                type: "run.updated",
+                threadId,
+                runId: RunId.make(turn.turnId),
+                occurredAt: yield* DateTime.now,
+                payload: { ...(yield* stepRun), userMessageId: MessageId.make("message:steering") },
+              },
+            ],
+          });
         }
         assert.deepEqual(yield* agents.start(step), turn);
       }).pipe(

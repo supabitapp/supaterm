@@ -1703,7 +1703,7 @@ const layerBase: Layer.Layer<
         input.events.some((event) => event.type === "provider-thread.updated");
       if (
         input.commandType !== "thread.fork" &&
-        input.commandType !== "thread.background-work.settle" &&
+        !keepsStoredGoal &&
         input.updateDelegatedCompletionOnlyRunId === undefined &&
         input.runFieldUpdates === undefined &&
         input.unlessGroupShared === undefined &&
@@ -1823,22 +1823,7 @@ const layerBase: Layer.Layer<
                 source.length === 0 &&
                 !(yield* projectionStore.isRunShownByLiveFork(sourceId, forkRunId))
               ) {
-                const receipt: CommandReceiptStore.CommandReceiptV2 = {
-                  commandId: input.commandId,
-                  threadId: input.threadId,
-                  commandType: input.commandType,
-                  acceptedAt: input.acceptedAt,
-                  resultSequence: yield* eventStore.latestSequence({ threadId: input.threadId }),
-                  status: "rejected",
-                  error: "Cannot fork a missing or deleted thread.",
-                };
-                yield* commandReceipts.upsert(receipt);
-                return {
-                  receipt,
-                  storedEvents: [],
-                  committed: false as const,
-                  cancelledEffectIds: [],
-                };
+                return yield* reject("Cannot fork a missing or deleted thread.");
               }
             }
           }

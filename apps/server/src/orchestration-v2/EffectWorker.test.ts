@@ -1243,30 +1243,28 @@ it.effect("a delegate rereads an old confirmed limit before it is refused", () =
       );
     let used = 100;
     let reads = 0;
-    const layer = DelegateLaunches.layer.pipe(
+    const registry = yield* makeLaunchRegistry([instanceId]);
+    const layer = registry.layer.pipe(
       Layer.provide(
-        Layer.merge(
-          ProviderInstanceRegistry.layerEmpty,
-          Layer.effect(
-            ProviderRegistry.ProviderRegistry,
-            Effect.map(ProviderRegistry.ProviderRegistry, (empty) =>
-              ProviderRegistry.ProviderRegistry.of({
-                ...empty,
-                getProviders: Effect.map(Ref.get(current), (provider) => [provider]),
-                streamChanges: Stream.fromPubSub(changes),
-                refreshUsageLimits: () =>
-                  Effect.suspend(() => {
-                    reads++;
-                    return Effect.flatMap(snapshot(used), (provider) =>
-                      Ref.set(current, provider).pipe(
-                        Effect.andThen(PubSub.publish(changes, [provider])),
-                      ),
-                    );
-                  }),
-              }),
-            ),
-          ).pipe(Layer.provide(ProviderRegistry.layerEmpty)),
-        ),
+        Layer.effect(
+          ProviderRegistry.ProviderRegistry,
+          Effect.map(ProviderRegistry.ProviderRegistry, (empty) =>
+            ProviderRegistry.ProviderRegistry.of({
+              ...empty,
+              getProviders: Effect.map(Ref.get(current), (provider) => [provider]),
+              streamChanges: Stream.fromPubSub(changes),
+              refreshUsageLimits: () =>
+                Effect.suspend(() => {
+                  reads++;
+                  return Effect.flatMap(snapshot(used), (provider) =>
+                    Ref.set(current, provider).pipe(
+                      Effect.andThen(PubSub.publish(changes, [provider])),
+                    ),
+                  );
+                }),
+            }),
+          ),
+        ).pipe(Layer.provide(ProviderRegistry.layerEmpty)),
       ),
     );
     yield* Effect.gen(function* () {

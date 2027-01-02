@@ -202,7 +202,6 @@ const agentCallTypes: ReadonlySet<OrchestrationV2TurnItem["type"]> = new Set([
   "approval_request",
   "user_input_request",
   "todo_list",
-  "proposed_plan",
 ]);
 
 type WorktreeHandoffTool = {
@@ -1479,6 +1478,9 @@ export const layer: Layer.Layer<
                   },
                 }
               : {}),
+            // An older run can store the end of its background work after this run read the roster.
+            loadedFromBackgroundTasks:
+              input.loadedFromBackgroundTasks ?? input.providerThread.pendingBackgroundTasks ?? [],
           });
           if (!result.committed) {
             if (restoredHandoffEvents.length > 0) {
@@ -3001,6 +3003,58 @@ export const layer: Layer.Layer<
                     droppedPrompt && input.loadDroppedInlineHandoffs !== undefined
                       ? yield* input.loadDroppedInlineHandoffs()
                       : undefined;
+                  // After a failed write, the interrupt above ends the open turn's tool calls unrecorded.
+                  // A turn that had already ended keeps its background work for the next run to track.
+                  // A session Supaterm released takes that interrupt too, and its releaser only ends the tool
+                  // calls of a process-bound runtime.
+                  const releasedWithOpenToolCalls =
+                    streamError?.raisedBySupaterm === true &&
+                    openRootTurnId !== null &&
+                    openRootToolCalls.size > 0 &&
+                    input.session.backgroundTasksEndWithProcess !== true;
+                  // A process Supaterm owns takes all of that work with it. Its kill can trail the release,
+                  // and a refused interrupt is the first sign of it.
+                  const processExited =
+                    releasedWithOpenToolCalls && input.session.processExit !== undefined
+                      ? yield* input.session.processExit.pipe(
+                          Effect.as(true),
+                          Effect.raceFirst(
+                            interruptUnconfirmed
+                              ? Effect.sleep(RELEASED_PROCESS_EXIT_WAIT).pipe(Effect.as(false))
+                              : Effect.succeed(false),
+                          ),
+                        )
+                      : false;
+                  // An interrupt ends the turn, not the native tasks the provider still reports running.
+                  const survivesRelease =
+                    releasedWithOpenToolCalls &&
+                    !processExited &&
+                    input.session.backgroundTaskProbeAfterStop !== undefined
+                      ? yield* (
+                          input.session
+                            .backgroundTaskProbeAfterStop(providerThread)
+                            // A failed probe cannot confirm that the work ended.
+                            .pipe(Effect.catchCause(() => Effect.succeed(() => true)))
+                        )
+                      : undefined;
+                  const rosteredTaskIds = new Set(
+                    (providerThread.pendingBackgroundTasks ?? []).map((task) => task.taskId),
+                  );
+                  // A process that may go on keeps the work of a turn it never confirmed stopping.
+                  // The provider stops its listed tasks apart from the turn, so one it no longer
+                  // reports has ended either way.
+                  const endedWithRelease = (item: OrchestrationV2TurnItem) => {
+                    if (processExited) return true;
+                    const nativeId = item.nativeItemRef?.nativeId;
+                    if (!interruptUnconfirmed) {
+                      return nativeId == null || survivesRelease?.(nativeId) !== true;
+                    }
+                    return (
+                      nativeId != null &&
+                      rosteredTaskIds.has(nativeId) &&
+                      survivesRelease?.(nativeId) === false
+                    );
+                  };
                   const toolCallsLost =
                     runtimeLost ||
                     (streamError === undefined && openRootTurnId !== null) ||
@@ -3073,6 +3127,9 @@ export const layer: Layer.Layer<
                       run: input.run,
                       rootNode: input.rootNode,
                       checkpointScope: input.checkpointScope,
+                      // Work the provider never confirmed stopping stays listed, so Stop can reach it
+                      // again. Unlike the ended items, the provider's next roster replaces the list.
+                      // A released session reports no roster again, so its ended work leaves the list.
                       providerThread:
                         lostToolCalls.length === 0
                           ? providerThread

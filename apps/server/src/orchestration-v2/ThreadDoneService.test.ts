@@ -193,7 +193,7 @@ describe("isAutoMarkDoneCandidate", () => {
         shell({ status: "queued", pullRequests: [{ ...watched, source: "stack-dismissed" }] }),
         NOW_MS,
       ),
-    ).toBe(false);
+    ).toBe(true);
     expect(
       ThreadDoneService.isAutoMarkDoneCandidate(
         shell({
@@ -813,6 +813,8 @@ interface HarnessOptions {
   ) => Effect.Effect<void>;
   /** A worktree that a thread with a damaged row may still use. */
   readonly damagedWorktreePath?: string;
+  /** Who works in a worktree, by its path. */
+  readonly worktreeThreads?: ReadonlyMap<string, ReadonlyArray<OrchestrationV2ThreadShell>>;
   readonly onScriptRunnerReturn?: (
     input: ProjectSetupScriptRunner.ProjectSetupScriptRunnerInput,
   ) => Effect.Effect<void>;
@@ -995,7 +997,12 @@ const makeHarness = Effect.fn("makeThreadDoneHarness")(function* (options: Harne
         ),
       getWorktreeUse: (_projectId, worktreePath) =>
         Effect.succeed({
-          worktree: { schemaVersion: 1, snapshotSequence: 0, threads: [], archivedThreads: [] },
+          worktree: {
+            schemaVersion: 1,
+            snapshotSequence: 0,
+            threads: options.worktreeThreads?.get(worktreePath) ?? [],
+            archivedThreads: [],
+          },
           unknownThreadIds:
             worktreePath === options.damagedWorktreePath ? [ThreadId.make("damaged-thread")] : [],
         }),
@@ -3122,6 +3129,41 @@ describe("ThreadDoneServiceV2 terminals", () => {
         yield* Deferred.await(runnerReturned);
         assert.deepStrictEqual(yield* Ref.get(order), ["user-run-admitted"]);
         assert.strictEqual(currentThreads[0]?.doneOverride, "active");
+      }).pipe(Effect.provide(fixture.layer));
+    }),
+  );
+
+  it.effect("holds a done script whose worktree another thread took up while it waited", () =>
+    Effect.gen(function* () {
+      const held = appThread("held-thread", "done", "/worktrees/held");
+      const marker = appThread("marker-thread", "done", "/worktrees/marker");
+      const leaver = appThread("leaving-thread", "done");
+      const worktreeThreads = new Map<string, ReadonlyArray<OrchestrationV2ThreadShell>>();
+      const started = yield* Queue.unbounded<string>();
+      const fixture = yield* makeHarness({
+        snapshot: makeSnapshot([]),
+        currentThreads: [held, marker, leaver],
+        existingWorktreePaths: ["/worktrees/held", "/worktrees/marker"],
+        worktreeThreads,
+        // The worktree was free when the script was asked to run.
+        onScriptRun: ({ threadId, worktreePath }) =>
+          Effect.sync(() => {
+            if (threadId !== held.id || worktreeThreads.has(worktreePath)) return;
+            worktreeThreads.set(worktreePath, [shell({ id: ThreadId.make("arriving-thread") })]);
+          }),
+        onCommandStart: ({ threadId }) => Queue.offer(started, threadId),
+      });
+
+      yield* Effect.gen(function* () {
+        const service = yield* ThreadDoneService.make;
+        yield* startHarness(service, fixture.activation, fixture.snapshotReads);
+        yield* fixture.publishEvent(doneEvent(held));
+        yield* fixture.publishEvent(doneEvent(marker));
+        assert.strictEqual(yield* Queue.take(started), marker.id);
+
+        worktreeThreads.set("/worktrees/held", []);
+        yield* fixture.publishEvent(doneEvent(leaver));
+        assert.strictEqual(yield* Queue.take(started), held.id);
       }).pipe(Effect.provide(fixture.layer));
     }),
   );

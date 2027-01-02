@@ -96,6 +96,7 @@ const createRun = Effect.fn(function* (
   threadId: ThreadId,
   status: OrchestrationV2Run["status"] = "completed",
   ordinal = 1,
+  overrides: Partial<OrchestrationV2Run> = {},
 ) {
   const store = yield* ProjectionStore.ProjectionStoreV2;
   const runId = RunId.make(`run:${threadId}:${ordinal}`);
@@ -120,6 +121,7 @@ const createRun = Effect.fn(function* (
       completedAt: ["completed", "rolled_back", "failed"].includes(status) ? old : null,
       checkpointId: null,
       contextHandoffId: null,
+      ...overrides,
     },
   });
   return runId;
@@ -860,17 +862,6 @@ it.effect(
       assert.isTrue(
         plan.some((row) => row.detail.includes("turn_items_shell_pending_idx (thread_id=?)")),
       );
-      const countsPlan = yield* sql<{ readonly detail: string }>`EXPLAIN QUERY PLAN
-      SELECT thread_id, run_id, COUNT(*) FROM orchestration_v2_projection_turn_items
-      WHERE thread_id = ${threadId} AND run_id IS NOT NULL GROUP BY thread_id, run_id`;
-      assert.isTrue(
-        countsPlan.some((row) =>
-          row.detail.includes(
-            "COVERING INDEX orchestration_v2_projection_turn_items_thread_run_idx",
-          ),
-        ),
-      );
-      assert.isFalse(countsPlan.some((row) => row.detail.includes("TEMP B-TREE")));
       const messagePlan = yield* sql<{ readonly detail: string }>`EXPLAIN QUERY PLAN
       SELECT updated_at FROM orchestration_v2_projection_messages
       WHERE thread_id = ${threadId} AND role = 'user' ORDER BY updated_at DESC, message_id DESC LIMIT 1`;
@@ -1125,4 +1116,81 @@ it.effect("sql: auto-mark-done candidate sweep walks active shell index without 
       [newer],
     );
   }).pipe(Effect.provide(layerSql)),
+);
+
+it.effect("sql: a captain is told apart from other candidates", () =>
+  Effect.gen(function* () {
+    const store = yield* ProjectionStore.ProjectionStoreV2;
+    const captain = yield* createThread("captain", {
+      captain: { promotedAt: DateTime.formatIso(old) },
+    });
+    yield* createRun(captain);
+    // The sweep skips captains, so it has to be able to tell.
+    const candidates = yield* store.getAutoMarkDoneCandidates();
+    assert.isDefined(candidates.find((thread) => thread.id === captain)?.captain);
+  }).pipe(Effect.provide(layerSql)),
+);
+
+it.effect("auto-mark-done keeps a watched pull request and its held wake", () =>
+  Effect.gen(function* () {
+    // Set before the layer builds, or its periodic work replays every tick up to now.
+    yield* TestClock.setTime(DateTime.toEpochMillis(now));
+    yield* Effect.gen(function* () {
+      const store = yield* ProjectionStore.ProjectionStoreV2;
+      const orchestrator = yield* Orchestrator.OrchestratorV2;
+      const watch = {
+        startedAt: DateTime.formatIso(old),
+        headSha: "abc123",
+        failedChecks: [],
+        passed: false,
+        passedChecks: [],
+        remarksThrough: DateTime.formatIso(old),
+        remarkIds: [],
+        conflicting: false,
+        wakes: 0,
+      };
+      const threadId = yield* createThread("auto-mark-done-watched", {
+        pullRequests: [{ ...pullRequestLink(42), watch }],
+      });
+      yield* createRun(threadId, "completed", 1);
+      const wakeRunId = yield* createRun(threadId, "queued", 2, { queueHeld: true });
+      yield* store.apply({
+        id: EventId.make(`event:message:${wakeRunId}`),
+        type: "message.updated",
+        threadId,
+        occurredAt: old,
+        payload: {
+          createdBy: "agent",
+          creationSource: "server",
+          id: MessageId.make(`message:${wakeRunId}`),
+          threadId,
+          runId: wakeRunId,
+          nodeId: null,
+          role: "user",
+          text: "Automatic wake",
+          attachments: [],
+          streaming: false,
+          scheduledTaskId: ScheduledTaskId.make("task:watched"),
+          createdAt: old,
+          updatedAt: old,
+        },
+      });
+
+      const rejected = yield* orchestrator
+        .dispatch({
+          type: "thread.auto-mark-done",
+          commandId: CommandId.make("auto-mark-done:watched"),
+          threadId,
+          snapshotAt: (yield* store.getThread(threadId)).updatedAt,
+          doneAt: old,
+        })
+        .pipe(Effect.flip);
+      assert.instanceOf(rejected, Orchestrator.OrchestratorDispatchError);
+
+      const projection = yield* store.getThreadProjection(threadId);
+      assert.isNull(projection.thread.doneOverride);
+      assert.isDefined(projection.thread.pullRequests?.[0]?.watch);
+      assert.equal(projection.runs.find((run) => run.id === wakeRunId)?.status, "queued");
+    }).pipe(Effect.provide(makeMcpTestBaseLayer()));
+  }),
 );

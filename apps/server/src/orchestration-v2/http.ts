@@ -151,7 +151,7 @@ export const layer = HttpApiBuilder.group(
     });
 
     const loadThreadSnapshot = Effect.fn("http.orchestration.loadThreadSnapshot")(function* (
-      threadId: Parameters<typeof threadManagement.getThreadSnapshot>[0],
+      threadId: ThreadId,
     ) {
       const snapshot = yield* threadManagement.getThreadSnapshot(threadId).pipe(
         Effect.catch(
@@ -251,19 +251,7 @@ export const layer = HttpApiBuilder.group(
         Effect.fn("environment.orchestration.threadSnapshot")(function* (args) {
           yield* annotateEnvironmentRequest(args.endpoint.identifier);
           yield* requireEnvironmentScope(AuthOrchestrationReadScope);
-          const body = yield* loadThreadSnapshot(args.params.threadId).pipe(
-            Effect.flatMap((snapshot) =>
-              encodeThreadSnapshotBody({
-                snapshotSequence: snapshot.snapshotSequence,
-                projection: snapshot.projection,
-              }).pipe(
-                // The same defect, and the same empty 500, as a failed response encoding.
-                Effect.catch((cause) =>
-                  Effect.die(new HttpApiError.HttpApiSchemaError({ kind: "Body", cause })),
-                ),
-              ),
-            ),
-          );
+          const body = yield* sharedThreadSnapshotBody(args.params.threadId);
           return HttpServerResponse.stream(body, { contentType: "application/json" });
         }),
       )

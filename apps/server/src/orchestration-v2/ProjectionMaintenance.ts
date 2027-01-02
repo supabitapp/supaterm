@@ -806,14 +806,14 @@ export const layer: Layer.Layer<ProjectionMaintenanceV2, never, SqlClient.SqlCli
           yield* writeMetadata(EVENT_LOG_PRUNED_THROUGH, schedule.throughSequence, now);
         }
         deletedEventCount += offline
-          ? yield* pruneEventsOffline(schedule.throughSequence, head)
+          ? yield* repairIndexesOnce(pruneEventsOffline(schedule.throughSequence, head))
           : yield* pruneEvents(schedule.throughSequence, head, betweenPages);
       }
       if (schedule._tag !== "Waiting") yield* writeMetadata(EVENT_LOG_PRUNE_MARK, head, now);
 
       // Catches threads deleted before purging existed, and any purge a crash interrupted.
       const purgedRowCount = offline
-        ? yield* purgeThreadsOffline()
+        ? yield* repairIndexesOnce(purgeThreadsOffline())
         : yield* purgeThreads(undefined, betweenPages);
 
       const freelistRows = yield* sql<{ readonly freelist_count: number }>`PRAGMA freelist_count`;

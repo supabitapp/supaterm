@@ -1,6 +1,7 @@
 import { assert, describe, it } from "@effect/vitest";
 import { ScheduledTaskId } from "@supaterm/contracts/baseSchemas";
 import { ProviderDriverKind, ProviderInstanceId } from "@supaterm/contracts/providerInstance";
+import * as Effect from "effect/Effect";
 
 import { Provider, Story, Thread } from "../testkit/story/Story.ts";
 
@@ -296,7 +297,7 @@ describe("Spec: Captains", () => {
   it.effect("starts no captain while the lab is off", () =>
     Story.make({ name: "captain-off" })(
       Story.when(Thread.create(captain, { captain: true })),
-      Story.rejected("OrchestratorDispatchError", /Supaterm Captains is off/),
+      Story.rejected("OrchestratorDispatchError", /Captains is off/),
     ),
   );
 
@@ -315,6 +316,47 @@ describe("Spec: Captains", () => {
       Story.turnStarts(worker, /fix the login crash$/),
       Story.shell(worker, (shell) => {
         assert.isNull(shell?.captain ?? null);
+      }),
+    );
+  });
+
+  it.effect("does not replace the session while its background work runs", () => {
+    let devServer = true;
+    const refused = Story.rejected(
+      "OrchestratorDispatchError",
+      /still running background agents or commands/,
+    );
+    return Story.make({
+      name: "captain-background-work",
+      settings: { captainsEnabled: true },
+      providers: {
+        codex: {
+          driver: "codex",
+          capabilities: { sessions: { supportsMultipleProviderThreadsPerSession: false } },
+          hasPendingBackgroundWork: Effect.sync(() => devServer),
+        },
+      },
+    })(
+      Story.runningTurn(captain, "start the dev server"),
+      Story.emit(Provider.turnCompleted(captain)),
+      Story.advance("1 minute"),
+      Story.when(Thread.captain(captain, true)),
+      refused,
+      Story.projection(captain, () => {
+        devServer = false;
+      }),
+      Story.when(Thread.captain(captain, true)),
+      Story.when(Thread.send(captain, "run the tests")),
+      Story.turnStarts(captain, /^run the tests/),
+      Story.emit(Provider.turnCompleted(captain)),
+      Story.advance("1 minute"),
+      Story.projection(captain, () => {
+        devServer = true;
+      }),
+      Story.when(Thread.captain(captain, false)),
+      refused,
+      Story.shell(captain, (shell) => {
+        assert.isNotNull(shell?.captain ?? null);
       }),
     );
   });
@@ -741,19 +783,19 @@ describe("Spec: Captains", () => {
       );
     });
 
-    it.effect("a settled captain reopens only when it, or its thread, needs the user", () => {
+    it.effect("a Done captain reopens only when it, or its thread, needs the user", () => {
       const worker = Thread.ref("captain-worker");
       // The reactor works beside the story, which a look at the clock lets catch up.
-      const settled = (expected: boolean) => [
+      const done = (expected: boolean) => [
         Story.advance("0 seconds"),
         Story.advance("0 seconds"),
         Story.projection(captain, (projection) => {
           assert.strictEqual(projection.thread.doneOverride === "done", expected);
         }),
       ];
-      const settle = [
+      const markDone = [
         Story.advance("1 minute"),
-        Story.when(Thread.settle(captain)),
+        Story.when(Thread.markDone(captain)),
         Story.call(Provider.unloadThread, { threadId: captain }),
         Story.succeed(Provider.unloadThread),
         Story.advance("1 minute"),
@@ -772,7 +814,7 @@ describe("Spec: Captains", () => {
           senderThreadId: captain,
         });
       return Story.make({
-        name: "captain-settled",
+        name: "captain-done",
         settings: { captainsEnabled: true },
         captainReactor: true,
         providers: { codex: { driver: "codex", reportsSteerAcceptance: true } },
@@ -784,7 +826,7 @@ describe("Spec: Captains", () => {
         Story.turnStarts(worker),
         Story.emit(sent("started", "On it.")),
         Story.emit(Provider.turnCompleted(captain)),
-        ...settle,
+        ...markDone,
 
         // It hears its thread, follows up and keeps its status without coming back.
         Story.emit(Provider.assistantMessage(worker, "Fixed locally.")),
@@ -795,44 +837,44 @@ describe("Spec: Captains", () => {
         Story.turnStarts(worker, /test it/),
         Story.emit(Provider.turnCompleted(captain)),
         Story.advance("10 seconds"),
-        ...settled(true),
+        ...done(true),
         Story.emit(Provider.assistantMessage(worker, "It passes.")),
         Story.emit(Provider.turnCompleted(worker)),
         Story.turnStarts(captain, /It passes/),
-        ...settled(true),
+        ...done(true),
         Story.emit(sent("done", "The login crash is fixed.")),
-        ...settled(false),
+        ...done(false),
         Story.when(followUp("clean up")),
         Story.turnStarts(worker, /clean up/),
         Story.emit(Provider.turnCompleted(captain)),
-        ...settle,
+        ...markDone,
 
         // Only the captain's chat shows what its thread asks.
         Story.emit(
           Provider.userInputRequest(worker, { id: "which-branch", responseMode: "message" }),
         ),
-        ...settled(false),
+        ...done(false),
         Story.advance("1 minute"),
-        Story.when(Thread.settle(captain)),
+        Story.when(Thread.markDone(captain)),
 
         // A sign-in only the user can finish has a card too. Hearing of it again is not news.
         Story.advance("1 minute"),
         Story.emit(Provider.backgroundTasks(worker, [signIn])),
-        ...settled(false),
+        ...done(false),
         Story.advance("1 minute"),
-        Story.when(Thread.settle(captain)),
+        Story.when(Thread.markDone(captain)),
         Story.emit(Provider.backgroundTasks(worker, [signIn])),
-        ...settled(true),
+        ...done(true),
 
         Story.when(Thread.send(captain, "what is left?")),
         Story.turnStarts(captain, /what is left/),
-        ...settled(false),
+        ...done(false),
       );
     });
 
     for (const [name, leave] of [
       ["archived", Thread.archive],
-      ["settled", Thread.settle],
+      ["marked Done", Thread.markDone],
     ] as const) {
       it.effect(
         `the threads of a captain that is ${name} stop watching their pull requests`,
@@ -860,7 +902,7 @@ describe("Spec: Captains", () => {
             // Nothing wakes the captain about the watch that ended.
             Story.runs(captain, ["completed", "completed"]),
             Story.when(Thread.watchPr(worker, 7)),
-            Story.rejected("OrchestratorDispatchError", /settled or archived/),
+            Story.rejected("OrchestratorDispatchError", /Done or archived/),
           );
         },
       );

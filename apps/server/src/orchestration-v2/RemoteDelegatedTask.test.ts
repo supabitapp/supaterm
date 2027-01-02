@@ -32,6 +32,7 @@ import * as ProjectionStore from "./ProjectionStore.ts";
 import * as ProviderAdapterRegistry from "./ProviderAdapterRegistry.ts";
 import * as ProviderContinuationRequests from "@supaterm/provider-core/server/ProviderContinuationRequests";
 import * as ProviderReplayHarness from "../../testkit/ProviderReplayHarness.ts";
+import { remoteQuestionMessagePrefix } from "../peer/remoteQuestion.ts";
 import {
   type CapturedTurn,
   makeCapturingCodexAdapter,
@@ -415,7 +416,7 @@ it.layer(layerTest)("a delegated task in a linked environment", (it) => {
         task: "Run the suite there.",
         driver: ProviderDriverKind.make("remote"),
         modelSelection,
-        remoteChild,
+        remote: { remoteChild },
         completionWake: "always",
       });
       const taskId = (yield* orchestrator.getThreadProjection(parent.threadId)).subagents[0]!.id;

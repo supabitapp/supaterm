@@ -18,7 +18,7 @@ export const CAPTAIN_TOOLS: ReadonlySet<string> = new Set<SupatermMcpToolId>([
   "supaterm_thread_interrupt",
   "supaterm_captain_thread",
   "supaterm_pending_request",
-  // Its threads may not watch: Supaterm has the parent do it, and the captain passes the news on.
+  // For a pull request that none of its threads works on.
   "watch_pull_request",
   "unwatch_pull_request",
   "supaterm_project_list",

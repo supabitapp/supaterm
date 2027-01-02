@@ -86,10 +86,11 @@ export function queuedRunsInDeliveryOrder(
   queued.sort(byQueuePosition);
   const laneOf = (run: OrchestrationV2Run) => laneByMessageId.get(run.userMessageId) ?? "message";
   if (queued.every((run) => laneOf(run) === "message")) return queued;
-  const lanes = LANES.filter((lane) => lane !== "pullRequest").map((lane) => ({
-    runs: queued.filter((run) => laneOf(run) === lane),
-    index: 0,
-  }));
+  const lanes = LANES.flatMap((lane) =>
+    lane === "pullRequest"
+      ? []
+      : [{ runs: queued.filter((run) => laneOf(run) === lane), index: 0 }],
+  );
   // Each lane keeps its queue order and the lanes interleave by request time, so no kind can
   // hold another back while more of it keeps arriving.
   const ordered: Array<OrchestrationV2Run> = [];

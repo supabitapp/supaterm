@@ -8,6 +8,8 @@ import * as Cause from "effect/Cause";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
+import * as Deferred from "effect/Deferred";
+import * as Fiber from "effect/Fiber";
 import * as FiberSet from "effect/FiberSet";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
@@ -140,6 +142,16 @@ const run = Effect.fn("Story.runSteps")(function* (
   const sessions = Context.get(runtime, ProviderSessionManager.ProviderSessionManagerV2);
   const sql = Context.get(runtime, SqlClient.SqlClient);
   const previewActivity = Context.get(runtime, PreviewAgentActivity.PreviewAgentActivity);
+
+  if (captainReactor) {
+    const reactor = yield* Layer.build(
+      CaptainReplyReactor.layer.pipe(
+        Layer.provide(ProjectionStore.layer),
+        Layer.provide(Layer.merge(Layer.succeedContext(runtime), NodeCrypto.layer)),
+      ),
+    ).pipe(Effect.orDie);
+    yield* Context.get(reactor, CaptainReplyReactor.CaptainReplyReactor).start();
+  }
 
   if (seedEvents !== undefined) yield* eventSink.write({ events: seedEvents }).pipe(Effect.orDie);
 

@@ -87,6 +87,7 @@ import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 import * as Semaphore from "effect/Semaphore";
 import * as Stream from "effect/Stream";
+import { holdsClaim, isRunBy } from "./captain.ts";
 import * as CommandOutputHub from "./CommandOutputHub.ts";
 import * as CommandReceiptStore from "./CommandReceiptStore.ts";
 import { isDirectUserMessage, providerTurnCapabilities } from "./CommandPolicy.ts";
@@ -594,6 +595,19 @@ export interface ThreadManagementServiceShape {
     boolean,
     Orchestrator.OrchestratorV2Error | ThreadManagementProviderInstanceDisabledError
   >;
+  /** Asks a captain's user something its turn does not wait for. */
+  readonly askCaptainUser: (input: {
+    readonly threadId: ThreadId;
+    readonly commandId: CommandId;
+    readonly question: string;
+    readonly choices: ReadonlyArray<string>;
+  }) => Effect.Effect<void, Orchestrator.OrchestratorV2Error>;
+  /** Shows the user where a captain's work stands, on its card in the thread lists. */
+  readonly setCaptainStatus: (input: {
+    readonly threadId: ThreadId;
+    readonly commandId: CommandId;
+    readonly status: string;
+  }) => Effect.Effect<void, Orchestrator.OrchestratorV2Error>;
   readonly submitRunOutput: (input: {
     readonly threadId: ThreadId;
     readonly commandId: CommandId;
@@ -2814,44 +2828,9 @@ const make = Effect.gen(function* () {
         ? yield* orchestrator.listIdleAppOwnedChildThreadIds(input.threadId)
         : [],
     );
-    const stoppedChildThreadIds = new Set<ThreadId>();
-    for (const task of subagents) {
-      if (task.origin !== "app_owned") continue;
-      if (task.childThreadId === null) {
-        // A task in a linked environment ends here; its follower then stops it there.
-        // One with its result keeps it, but its thread there may run follow-up work.
-        if (!isRemoteTask(task)) continue;
-        // One still being launched ends here too; with a result already, it has no thread to owe a stop.
-        if (task.remoteChild === undefined && task.result !== null) continue;
-        if (task.result !== null) {
-          walk.finishedRemoteTasks.push({ ...input, taskId: task.id });
-          continue;
-        }
-        yield* (input.remoteDispatch ?? dispatch)({
-          type: "delegated_task.remote.complete",
-          commandId: CommandId.make(`${input.commandId}:stop:${task.id}`),
-          parentThreadId: input.threadId,
-          taskId: task.id,
-          status: "interrupted",
-          result:
-            input.reason === undefined
-              ? "Stopped with its parent."
-              : `Stopped with its parent: ${input.reason}`,
-        }).pipe(
-          Effect.catch((error) =>
-            Effect.logWarning("Unable to stop a delegated task", {
-              parentThreadId: input.threadId,
-              taskId: task.id,
-              error,
-            }).pipe(Effect.andThen(Effect.sync(() => failures.push(error)))),
-          ),
-        );
-        continue;
-      }
-      const threadId = task.childThreadId;
-      // Follow-up tasks reuse a child thread; walk its subtree only once.
-      if (stoppedChildThreadIds.has(threadId)) continue;
-      stoppedChildThreadIds.add(threadId);
+    // Those that work for it now. Its records also name threads the user took back, and none that
+    // was idle when a captain took it over.
+    for (const threadId of yield* orchestrator.listAppOwnedChildThreadIds(input.threadId)) {
       if (idleChildThreadIds.has(threadId) && !activeChildThreadIds.has(threadId)) continue;
       yield* Effect.gen(function* () {
         const { thread } = yield* orchestrator.getThreadRecords(threadId, []);
@@ -2926,9 +2905,11 @@ const make = Effect.gen(function* () {
       if (task.origin !== "app_owned" || task.childThreadId !== null) continue;
       // A task in a linked environment ends here; its follower then stops it there.
       // One with its result keeps it, but its thread there may run follow-up work.
-      if (task.remoteChild === undefined) continue;
-      const { claimId } = task.remoteChild;
+      if (!isRemoteTask(task)) continue;
+      const claimId = task.remoteChild?.claimId;
       if (claimId !== undefined && !holdsClaim(thread, claimId)) continue;
+      // One still being launched ends here too; with a result already, it has no thread to owe a stop.
+      if (task.remoteChild === undefined && task.result !== null) continue;
       if (task.result !== null) {
         walk.finishedRemoteTasks.push({ ...input, taskId: task.id });
         continue;

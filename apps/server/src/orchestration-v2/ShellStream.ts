@@ -1,5 +1,5 @@
 import type { ApplicationStoredEvent } from "@supaterm/contracts/applicationEvent";
-import { type ProjectId, ThreadId } from "@supaterm/contracts/baseSchemas";
+import { type EnvironmentId, type ProjectId, ThreadId } from "@supaterm/contracts/baseSchemas";
 import {
   type OrchestrationProjectShell,
   OrchestrationProjectShell as ProjectShellSchema,
@@ -204,6 +204,14 @@ interface ShellTrimFacts {
   readonly olderDelegatedCounts: OrchestrationV2OlderDoneThreads["delegatedCounts"];
 }
 
+const isTrimmedDoneShell = (
+  row: ShellTrimRow,
+  beforeMs: number,
+  facts: Pick<ShellTrimFacts, "olderDelegatedCounts">,
+) =>
+  isOlderDoneThreadShell(row, beforeMs) ||
+  (facts.olderDelegatedCounts !== undefined && isOlderDoneDelegatedShell(row, beforeMs));
+
 const NEWEST_DONE_KEPT = 25;
 
 /** With fewer than 25 done, the oldest one is the cut, so nothing is older. */
@@ -342,7 +350,7 @@ function omitOlderDoneShellsWith(
   const ancestorIds = hiddenChildAncestorIds(input.threads);
   const threads = input.threads.filter(
     (thread) =>
-      !isTrimmedSettledShell(thread, beforeMs, facts) ||
+      !isTrimmedDoneShell(thread, beforeMs, facts) ||
       thread.pinnedAt != null ||
       // Clients hide the copy a move left in the linked environment only while they hold this row.
       isMovedThreadId(thread.id) ||
@@ -440,7 +448,7 @@ function selectSubscriberThreads(
   const stepBeforeMs = newestDoneCutMs(index.map(asListed));
   const isOlderDone = (entry: ActiveShellIndexEntry) => {
     const cutMs = entry.lineage.workflowStep === true ? stepBeforeMs : beforeMs;
-    return cutMs !== undefined && isTrimmedSettledShell(asListed(entry), cutMs, facts);
+    return cutMs !== undefined && isTrimmedDoneShell(asListed(entry), cutMs, facts);
   };
   const ids = index.flatMap((entry) =>
     entry.lineage.relationshipToParent === "subagent"

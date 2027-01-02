@@ -68,37 +68,6 @@ function closedByCommand(input: string): AgentEnd | undefined {
   return (key) => named === "any" || named.has(key.number);
 }
 
-export const mergedByTool = (
-  toolName: string | null,
-  input: unknown,
-  output?: unknown,
-): AgentEnd | undefined => {
-  if (resolveSupatermMcpToolId(toolName) !== "pull_request_merge") return undefined;
-  const fields = Predicate.isObject(input)
-    ? Predicate.isObject(input.args)
-      ? input.args
-      : input
-    : undefined;
-  if (fields?.auto === true || fields?.environmentId !== undefined) return undefined;
-  const result = compactDynamicToolOutput(output, toolName);
-  if (
-    result?.host === undefined ||
-    result.repository === undefined ||
-    result.number === undefined
-  ) {
-    return () => false;
-  }
-  const { host, repository, number } = result;
-  const targets = new Set([threadPullRequestKeyOf({ host, repository, number })]);
-  if (fields?.stack === true) {
-    for (const layer of result.stackNumbers ?? []) {
-      targets.add(threadPullRequestKeyOf({ host, repository, number: layer }));
-    }
-  }
-  return (key, state) =>
-    (state === undefined || state === "merged") && targets.has(threadPullRequestKeyOf(key));
-};
-
 /** Full sweeps spend the account's shared host quota on reviews as well as CI. */
 const SWEEP_MINUTES = 2;
 const CHECKS_INTERVAL = "30 seconds";
@@ -201,6 +170,7 @@ type WatchEndReason =
   | "comment-limit"
   | "done"
   | "moved"
+  | "unlisted"
   | "stopped";
 
 interface WatchLife {
@@ -409,7 +379,7 @@ export const makeWithSource = Effect.fn("PullRequestWatchReactor.makeWithSource"
   // A pass reads watches and records new ones, so passes must not overlap.
   const passes = Semaphore.makeUnsafe(1);
   const lastReads = new Map<string, LastRead>();
-  const { byThread: agentEnds } = yield* AgentPullRequestEnds.AgentPullRequestEnds;
+  const { byThread: agentEnds, endedMerges } = yield* AgentPullRequestEnds.AgentPullRequestEnds;
   const agentEndsOf = (target: WatchTarget, state: PullRequestDetail["state"]) =>
     [...(agentEnds.get(target.thread.id)?.values() ?? [])].filter(({ matches }) =>
       matches(target.link, state),
@@ -702,8 +672,10 @@ export const makeWithSource = Effect.fn("PullRequestWatchReactor.makeWithSource"
       ? "moved"
       : thread.doneOverride === "done" || thread.doneAt !== null
         ? "done"
-        : !isListedThreadLineage(thread.lineage)
-          ? "subagent"
+        : // A subagent keeps its watch: only one a captain runs could start it.
+          thread.lineage.relationshipToParent !== "subagent" &&
+            !isListedThreadLineage(thread.lineage)
+          ? "unlisted"
           : undefined;
 
   const eachTarget = <E>(
@@ -1215,13 +1187,9 @@ export const makeWithSource = Effect.fn("PullRequestWatchReactor.makeWithSource"
         if (event.type !== "turn-item.updated") return Effect.void;
         const item = event.payload;
         if (finished.has(item.id)) return Effect.void;
-        const closes =
-          item.type === "command_execution"
-            ? closedByCommand(item.input)
-            : item.type === "dynamic_tool"
-              ? mergedByTool(item.toolName, item.input, item.output)
-              : undefined;
+        const closes = item.type === "command_execution" ? closedByCommand(item.input) : undefined;
         if (closes === undefined) {
+          // An update can reveal another command than an earlier one counted.
           const commands = agentEnds.get(event.threadId);
           if (commands?.delete(item.id) === true && commands.size === 0) {
             agentEnds.delete(event.threadId);
@@ -1233,7 +1201,8 @@ export const makeWithSource = Effect.fn("PullRequestWatchReactor.makeWithSource"
         // Some providers report a command that failed as completed.
         const succeeded =
           item.status === "completed" &&
-          !(item.type === "command_execution" && commandIndicatesFailure(item));
+          item.type === "command_execution" &&
+          !commandIndicatesFailure(item);
         commands.set(item.id, { matches: closes, succeeded });
         if (isOrchestrationV2WorkActive(item.status)) return Effect.void;
         finished.add(item.id);

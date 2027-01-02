@@ -11,6 +11,7 @@ import {
   type OrchestrationV2GoalCommand,
   type OrchestrationV2ProviderGoalStatus,
   type OrchestrationV2Run,
+  isNativeMaintenanceCommand,
 } from "@supaterm/contracts/orchestrationV2";
 import { ProviderInstanceId } from "@supaterm/contracts/providerInstance";
 import { isSlashCommand } from "@supaterm/shared/composerTrigger";

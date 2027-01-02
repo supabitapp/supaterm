@@ -119,6 +119,7 @@ export const layer: Layer.Layer<ThreadForkServiceV2> = Layer.succeed(
       const targetThread: OrchestrationV2AppThread = {
         ...withoutInheritedWatches(inherited),
         ...(input.group === undefined ? {} : { group: input.group }),
+        ...(captain ? { captainEndedAt: DateTime.formatIso(input.createdAt) } : {}),
         createdBy: input.createdBy,
         creationSource: input.creationSource,
         id: input.targetThreadId,

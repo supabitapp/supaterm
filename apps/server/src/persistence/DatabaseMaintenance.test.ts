@@ -15,6 +15,7 @@ import * as Path from "effect/Path";
 import * as Ref from "effect/Ref";
 import * as SqlClient from "effect/sql/SqlClient";
 import * as Statement from "effect/sql/Statement";
+import * as NodeSqlite from "node:sqlite";
 
 import * as ProjectionMaintenance from "../orchestration-v2/ProjectionMaintenance.ts";
 import * as DatabaseMaintenance from "./DatabaseMaintenance.ts";
@@ -456,10 +457,10 @@ it.layer(DatabaseMaintenance.layer.pipe(Layer.provideMerge(NodeServices.layer)))
           `;
             yield* sql`
             INSERT INTO orchestration_v2_projection_threads (
-              thread_id, project_id, title, default_provider, runtime_mode, interaction_mode,
+              thread_id, project_id, title, default_provider, runtime_mode,
               created_at, updated_at, deleted_at, payload_json
             ) VALUES (
-              'deleted-thread', 'project-1', 'Old title', 'codex', 'full-access', 'default',
+              'deleted-thread', 'project-1', 'Old title', 'codex', 'full-access',
               '1960-01-01T00:00:00.000Z', '1960-01-01T00:00:00.000Z', '1960-01-01T00:00:00.000Z', '{}'
             )
           `;
@@ -526,7 +527,8 @@ it.layer(DatabaseMaintenance.layer.pipe(Layer.provideMerge(NodeServices.layer)))
             WHERE projection_name = 'event-log-prune-mark'
           `;
           }).pipe(Effect.provide(open));
-          const repaired = yield* maintenance.compact(dbPath, yield* maintenance.inspect(dbPath));
+          const target = { _tag: "Doctor" as const, ...(yield* maintenance.inspect(dbPath)) };
+          const repaired = yield* maintenance.compact(dbPath, target);
           assert.equal(repaired.deletedEventCount, 2);
           assert.deepEqual(yield* readState, {
             events: ["event-120", "event-180"],

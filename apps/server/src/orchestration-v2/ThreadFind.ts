@@ -85,7 +85,7 @@ interface RenderedSnapshot {
 }
 class TextKey extends Data.Class<{
   text: string;
-  role: "user" | "assistant";
+  role: "user" | "assistant" | "sent";
   streaming: boolean;
   hasContext: boolean;
   cwd: string | undefined;
@@ -128,10 +128,11 @@ function parseText(
   return (
     threadFindText.searchableMessageSegments(
       {
-        role: key.role,
+        role: key.role === "sent" ? "assistant" : key.role,
         text: key.text,
         streaming: key.streaming,
         context: key.hasContext ? { version: 1, records: [] } : undefined,
+        sent: key.role === "sent",
       },
       key.cwd,
       key.skills,
@@ -572,15 +573,17 @@ export const makeThreadFind = Effect.fn("makeThreadFind")(function* (
                 SELECT turn_item_id AS id
                 FROM orchestration_v2_projection_turn_items
                 WHERE thread_id = ${threadId}
-                  AND type IN ('user_message', 'assistant_message', 'proposed_plan', 'user_input_request')
+                  AND type IN ('user_message', 'assistant_message', 'user_input_request')
                   AND COALESCE(json_extract(payload_json, '$.startedAt'), json_extract(payload_json, '$.updatedAt')) >= ${hiddenFrom}
                   AND (type <> 'user_message' OR json_extract(payload_json, '$.createdBy') IS NOT 'user')
               `).map(({ id }) => id),
             );
       const candidates = index
         .map((row, position) => ({ ...row, position }))
-        .filter((row) =>
-          ["user_message", "assistant_message", "user_input_request"].includes(row.item.type),
+        .filter(
+          (row) =>
+            ["user_message", "assistant_message", "user_input_request"].includes(row.item.type) &&
+            !hiddenIds?.has(row.sourceItemId),
         );
       const payloads = yield* loadAll(threadId, candidates);
       const emptyReplyRunIds = new Set<OrchestrationV2TurnItem["runId"]>();

@@ -5,7 +5,7 @@ export default Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
 
   // Reuse 139's covering indexes with their existing predicate. Rebuilding them as full
-  // indexes would read every tool payload during an upgrade. 073 covers all active rows.
+  // indexes would read every tool payload during an upgrade. 003 covers all active rows.
   yield* sql`DROP INDEX IF EXISTS orchestration_v2_projection_turn_items_thread_ordinal_idx`;
   yield* sql`DROP INDEX IF EXISTS orchestration_v2_projection_turn_items_run_ordinal_idx`;
   yield* sql`DROP INDEX IF EXISTS orchestration_v2_projection_turn_items_thread_run_idx`;

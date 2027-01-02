@@ -37,7 +37,6 @@ const isUntoldMove = (
 /** Cards that wait for the user. A captain's chat also shows the ones of the threads it runs. */
 const ASKS_USER: ReadonlySet<OrchestrationV2TurnItem["type"]> = new Set([
   "approval_request",
-  "feedback_request",
   "handoff_request",
   "link_request",
   "secret_request",
@@ -72,7 +71,7 @@ export class CaptainReplyReactor extends Context.Service<
     readonly handle: (event: OrchestrationV2DomainEvent) => Effect.Effect<void>;
     /** Wakes a captain that was given a thread, so the user hears what becomes of it. */
     readonly handleMove: (event: OrchestrationV2DomainEvent) => Effect.Effect<void>;
-    /** Reopens a settled captain once it, or a thread it runs, has something for the user. */
+    /** Reopens a Done captain once it, or a thread it runs, has something for the user. */
     readonly handleNews: (event: OrchestrationV2DomainEvent) => Effect.Effect<void>;
   }
 >()("supaterm/orchestration-v2/CaptainReplyReactor") {}
@@ -207,7 +206,7 @@ const make = Effect.gen(function* () {
       }
       if (thread.captain == null || thread.doneOverride !== "done") return;
       if (thread.archivedAt !== null || thread.deletedAt !== null) return;
-      // What the user had seen when they settled it does not bring it back.
+      // What the user had seen when they marked it Done does not bring it back.
       let at = event.occurredAt;
       if (event.type === "turn-item.updated") {
         at = event.payload.completedAt ?? event.payload.startedAt ?? at;
@@ -228,7 +227,7 @@ const make = Effect.gen(function* () {
       }
       if (thread.doneAt !== null && DateTime.isLessThan(at, thread.doneAt)) return;
       yield* engine.dispatch({
-        type: "thread.unsettle",
+        type: "thread.reopen",
         commandId: CommandId.make(`server:captain-news:${event.id}`),
         threadId: thread.id,
         reason: "user",
@@ -237,7 +236,7 @@ const make = Effect.gen(function* () {
     (effect, event) =>
       effect.pipe(
         Effect.catchCause((cause) =>
-          Effect.logWarning("reopening a settled captain failed", {
+          Effect.logWarning("reopening a Done captain failed", {
             threadId: event.threadId,
             cause,
           }),

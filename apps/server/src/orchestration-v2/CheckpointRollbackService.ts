@@ -150,6 +150,29 @@ export const layer: Layer.Layer<
     const threadCommands = yield* ThreadCommandExecutor.ThreadCommandExecutor;
     const isManagedWorktreePath = yield* makeIsManagedWorktreePath;
 
+    const attemptsInLostSessions = Effect.fn(
+      "orchestrationV2.checkpointRollback.attemptsInLostSessions",
+    )(function* (threadId: ThreadId, providerThread: OrchestrationV2ProviderThread) {
+      const { contextHandoffs } = yield* projections.getThreadRecords(threadId, [
+        "contextHandoffs",
+      ]);
+      const summaries = contextHandoffs.filter(isRecoverySummary);
+      if (summaries.length === 0) return new Set<RunAttemptId>();
+      const { runs, attempts } = yield* projections.getThreadRecords(threadId, [
+        "runs",
+        "attempts",
+      ]);
+      const ordinals = new Map(runs.map((run) => [run.id, run.ordinal]));
+      const nativeId = providerThread.nativeThreadRef?.nativeId;
+      return new Set(
+        attempts
+          .filter((attempt) =>
+            ranInLostSession(attempt, ordinals.get(attempt.runId) ?? 0, nativeId, summaries),
+          )
+          .map((attempt) => attempt.id),
+      );
+    });
+
     const moveMissingEntries = Effect.fn("orchestrationV2.checkpointRollback.moveMissingEntries")(
       function* (from: string, to: string) {
         const pending = [{ from, to }];

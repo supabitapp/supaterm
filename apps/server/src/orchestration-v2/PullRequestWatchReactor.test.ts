@@ -30,6 +30,7 @@ import * as Stream from "effect/Stream";
 import * as TestClock from "effect/testing/TestClock";
 
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
+import { threadPullRequestKeyOf } from "../sourceControl/threadPullRequests.ts";
 import * as VcsProcess from "../vcs/VcsProcess.ts";
 import { CodexProviderCapabilities } from "./Adapters/CodexAdapterSupport.ts";
 import * as AgentPullRequestEnds from "./AgentPullRequestEnds.ts";
@@ -200,37 +201,39 @@ const seedProject = (input: {
     }),
   );
 
-it("suppresses only resolved merge targets, including the open stack layers below them", () => {
-  const merge = PullRequestWatchReactor.mergedByTool;
-  const tool = "mcp__supaterm_direct__pull_request_merge";
-  const target = { host: "github.com", repository: "acme/app", number: 19 };
-  const result = { ...target, repository: "Acme/App", state: "merged" };
-  const single = merge(tool, {}, result);
-  assert.isTrue(single?.(target, "merged"));
-  assert.isFalse(single?.({ ...target, repository: "acme/other" }, "merged"));
-  assert.isFalse(single?.({ ...target, host: "another.host" }, "merged"));
-  assert.isFalse(single?.(target, "closed"));
-  const stack = merge(
-    tool,
-    { args: { stack: true } },
-    { structuredContent: { ...result, stackNumbers: [18, 19] } },
-  );
-  const lower = { ...target, number: 18 };
-  assert.isTrue(stack?.(lower, "merged"));
-  assert.isFalse(stack?.({ ...target, number: 20 }, "merged"));
-  assert.isFalse(stack?.({ ...lower, repository: "acme/other" }, "merged"));
-  assert.isFalse(merge(tool, { stack: true }, result)?.(lower, "merged"));
-  for (const output of [
-    undefined,
-    { number: 19, state: "merged" },
-    { ...result, state: "open" },
-    { isError: true, structuredContent: result },
-  ]) {
-    assert.isFalse(merge(tool, { number: 19 }, output)?.(target, "merged"));
-  }
-  assert.isUndefined(merge(tool, { number: 19, auto: true }, result));
-  assert.isUndefined(merge(tool, { args: { environmentId: "other" } }, result));
-});
+it.effect("a tool merge covers only the pull requests it names, once they merge", () =>
+  Effect.gen(function* () {
+    const { byThread, endedMerges, trackMerge } = yield* AgentPullRequestEnds.AgentPullRequestEnds;
+    const threadId = ThreadId.make("tool-merge-targets");
+    const target = { host: "github.com", repository: "acme/app", number: 19 };
+    const lower = { ...target, number: 18 };
+    const ends = () => [...(byThread.get(threadId)?.values() ?? [])];
+    yield* trackMerge(
+      threadId,
+      new Set([threadPullRequestKeyOf(target), threadPullRequestKeyOf(lower)]),
+      Effect.sync(() =>
+        assert.deepEqual(
+          ends().map((end) => end.succeeded),
+          [false],
+        ),
+      ),
+    );
+    const [end] = ends();
+    assert.isTrue(end?.succeeded);
+    assert.isTrue(end?.matches({ ...target, repository: "Acme/App" }, "merged"));
+    assert.isTrue(end?.matches(lower, "merged"));
+    assert.isFalse(end?.matches(target, "closed"));
+    assert.isFalse(end?.matches({ ...target, number: 20 }, "merged"));
+    assert.isFalse(end?.matches({ ...target, repository: "acme/other" }, "merged"));
+    assert.isFalse(end?.matches({ ...target, host: "another.host" }, "merged"));
+    yield* trackMerge(threadId, new Set(), Effect.fail("refused")).pipe(Effect.ignore);
+    assert.deepEqual(
+      ends().map(({ succeeded }) => succeeded),
+      [true, false],
+    );
+    assert.equal(yield* Queue.size(endedMerges), 2);
+  }).pipe(Effect.provide(AgentPullRequestEnds.layer)),
+);
 
 it.layer(layerTest)("PullRequestWatchReactor", (it) => {
   it.effect("links an issue, syncs its snapshot, and unlinks it", () =>
@@ -2157,91 +2160,96 @@ it.layer(layerTest)("PullRequestWatchReactor", (it) => {
     }),
   );
 
-  it.effect("keeps an agent's own merge known until the read that ends its watch silently", () =>
-    Effect.gen(function* () {
-      const orchestrator = yield* Orchestrator.OrchestratorV2;
-      const eventSink = yield* EventSink.EventSinkV2;
-      const { byThread } = yield* AgentPullRequestEnds.AgentPullRequestEnds;
-      const { threadId, key } = yield* createWatchedThread("agent-merge");
-      const baselineRead = yield* Deferred.make<void>();
-      const mergeRead = yield* Deferred.make<void>();
-      const hostAnswers = yield* Deferred.make<void>();
-      let merged = false;
-      const reactor = yield* PullRequestWatchReactor.makeFromSource.pipe(
-        Effect.provide(
-          Layer.mergeAll(
-            NodeServices.layer,
-            NodeCrypto.layer,
-            layerWatchSource({
-              detail: () =>
-                Effect.gen(function* () {
-                  const detail = watchedPullRequestDetail({
-                    projectId: ProjectId.make(`${threadId}-project`),
-                    number: key.number,
-                    at: "2026-10-02T12:00:00.000Z",
-                  });
-                  if (!merged) return detail;
-                  yield* Deferred.succeed(mergeRead, undefined);
-                  yield* Deferred.await(hostAnswers);
-                  return { ...detail, state: "merged" as const };
-                }),
-              changes: () =>
-                Deferred.succeed(baselineRead, undefined).pipe(Effect.as(Stream.never)),
-            }),
+  it.effect.each(["command", "tool"] as const)(
+    "keeps an agent's own merge by %s known until the read that ends its watch silently",
+    (by) =>
+      Effect.gen(function* () {
+        const orchestrator = yield* Orchestrator.OrchestratorV2;
+        const eventSink = yield* EventSink.EventSinkV2;
+        const { byThread, trackMerge } = yield* AgentPullRequestEnds.AgentPullRequestEnds;
+        const { threadId, key } = yield* createWatchedThread(`agent-merge-${by}`);
+        const baselineRead = yield* Deferred.make<void>();
+        const mergeRead = yield* Deferred.make<void>();
+        const hostAnswers = yield* Deferred.make<void>();
+        let merged = false;
+        const reactor = yield* PullRequestWatchReactor.makeFromSource.pipe(
+          Effect.provide(
+            Layer.mergeAll(
+              NodeServices.layer,
+              NodeCrypto.layer,
+              layerWatchSource({
+                detail: () =>
+                  Effect.gen(function* () {
+                    const detail = watchedPullRequestDetail({
+                      projectId: ProjectId.make(`${threadId}-project`),
+                      number: key.number,
+                      at: "2026-10-02T12:00:00.000Z",
+                    });
+                    if (!merged) return detail;
+                    yield* Deferred.succeed(mergeRead, undefined);
+                    yield* Deferred.await(hostAnswers);
+                    return { ...detail, state: "merged" as const };
+                  }),
+                changes: () =>
+                  Deferred.succeed(baselineRead, undefined).pipe(Effect.as(Stream.never)),
+              }),
+            ),
           ),
-        ),
-      );
-      yield* reactor.start();
-      yield* Deferred.await(baselineRead);
-      merged = true;
-      const now = yield* DateTime.now;
-      yield* eventSink.write({
-        events: [
-          {
-            id: EventId.make("agent-merge-command"),
-            type: "turn-item.updated",
-            threadId,
-            driver,
-            occurredAt: now,
-            payload: {
-              id: TurnItemId.make("agent-merge-command"),
-              threadId,
-              runId: null,
-              nodeId: null,
-              providerThreadId: null,
-              providerTurnId: null,
-              nativeItemRef: null,
-              parentItemId: null,
-              ordinal: 1,
-              status: "completed",
-              title: null,
-              startedAt: now,
-              completedAt: now,
-              updatedAt: now,
-              type: "command_execution",
-              input: `gh pr merge ${key.number} --squash`,
-              output: "",
-              exitCode: 0,
-            },
-          },
-        ],
-      });
-      yield* Deferred.await(mergeRead);
-      const watchOf = Effect.map(
-        orchestrator.getThreadShell(threadId),
-        (thread) => thread?.pullRequests?.[0]?.watch,
-      );
-      assert.isDefined(yield* watchOf);
-      const ends = [...(byThread.get(threadId)?.values() ?? [])];
-      assert.isTrue(ends.some((end) => end.matches(key)));
+        );
+        yield* reactor.start();
+        yield* Deferred.await(baselineRead);
+        merged = true;
+        const now = yield* DateTime.now;
+        if (by === "tool")
+          yield* trackMerge(threadId, new Set([threadPullRequestKeyOf(key)]), Effect.void);
+        else
+          yield* eventSink.write({
+            events: [
+              {
+                id: EventId.make("agent-merge-command"),
+                type: "turn-item.updated",
+                threadId,
+                driver,
+                occurredAt: now,
+                payload: {
+                  id: TurnItemId.make("agent-merge-command"),
+                  threadId,
+                  runId: null,
+                  nodeId: null,
+                  providerThreadId: null,
+                  providerTurnId: null,
+                  nativeItemRef: null,
+                  parentItemId: null,
+                  ordinal: 1,
+                  status: "completed",
+                  title: null,
+                  startedAt: now,
+                  completedAt: now,
+                  updatedAt: now,
+                  type: "command_execution",
+                  input: `gh pr merge ${key.number} --squash`,
+                  output: "",
+                  exitCode: 0,
+                },
+              },
+            ],
+          });
+        yield* Deferred.await(mergeRead);
+        const watchOf = Effect.map(
+          orchestrator.getThreadShell(threadId),
+          (thread) => thread?.pullRequests?.[0]?.watch,
+        );
+        assert.isDefined(yield* watchOf);
+        const ends = [...(byThread.get(threadId)?.values() ?? [])];
+        assert.isTrue(ends.some((end) => end.matches(key)));
 
-      yield* Deferred.succeed(hostAnswers, undefined);
-      // Waits for the read in flight.
-      yield* reactor.sweep;
-      assert.isUndefined(yield* watchOf);
-      const { messages } = yield* orchestrator.getThreadRecords(threadId, ["messages"]);
-      assert.deepEqual(messages, []);
-    }),
+        yield* Deferred.succeed(hostAnswers, undefined);
+        // Waits for the read in flight.
+        yield* reactor.sweep;
+        assert.isUndefined(yield* watchOf);
+        const { messages } = yield* orchestrator.getThreadRecords(threadId, ["messages"]);
+        assert.deepEqual(messages, []);
+      }),
   );
 
   // regression: #70810 hosts stamp remarks to the second, which dated them before the watch

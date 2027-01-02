@@ -284,6 +284,9 @@ export function isAutoMarkDoneCandidate(
   if (backgroundWorkHoldsCompletion(pendingTasks)) return false;
   // Marking done ends watches and detaches the session, which kills monitors the agent relies on.
   if (pendingTasks.some((task) => task.kind === "monitor")) return false;
+  // Read the links as well: pending tasks leave watches out while a run is queued.
+  if (visibleThreadPullRequests(thread.pullRequests ?? []).some((link) => link.watch !== undefined))
+    return false;
   return !threadHasQueuedTurnStart(thread, nowMs);
 }
 
@@ -487,7 +490,8 @@ export const make = Effect.gen(function* () {
     const completedRunId = threadId === undefined ? undefined : completedRunIds.get(threadId);
     if (threadId !== undefined) completedRunIds.delete(threadId);
     const doneWithoutTimer = (thread: ProjectionStore.ProjectionDoneCandidate) =>
-      isDelegatedAppThread(thread) ||
+      // One a captain took over is still the user's thread, and is marked Done like it.
+      (isDelegatedAppThread(thread) && thread.takenOver == null) ||
       (thread.latestRunQuiet === true && thread.latestRunId === completedRunId);
     // A thread that is not a candidate now (still running) must not keep a merged PR's quiet entry.
     if (mergedPullRequest !== null) yield* pauseQuietReads();
@@ -506,6 +510,8 @@ export const make = Effect.gen(function* () {
     // sweep on a possibly stale cached answer.
     const candidates = threads.filter(
       (thread) =>
+        // A captain is where the user finds its threads, however long it has nothing to say.
+        thread.captain == null &&
         (automaticMarkDoneEnabled || doneWithoutTimer(thread)) &&
         isAutoMarkDoneCandidate(thread, nowMs),
     );
@@ -1048,8 +1054,16 @@ export const make = Effect.gen(function* () {
         worktreePath,
         trigger: "done",
         observeCompletion: {},
-        // The script can wait for the worktree, and the thread can resume or be done again meanwhile.
-        canStart: Effect.suspend(() => projections.getThread(threadId)).pipe(
+        // The script can wait for the worktree: the thread may be reopened, moved or deleted by then,
+        // or another thread may work here again. A move drops the queued row, also when the thread
+        // moves back. Read it first, so a newer Done mark's row meets a newer snapshot.
+        canStart: Effect.suspend(() =>
+          Effect.all([
+            pendingDoneScripts.isPersisted(threadId),
+            projections.getThread(threadId),
+            projections.getWorktreeUse(thread.projectId, worktreePath, isUsed),
+          ]),
+        ).pipe(
           Effect.mapError(
             (cause) =>
               new ProjectSetupScriptRunner.ProjectSetupScriptOperationError({
@@ -1061,16 +1075,25 @@ export const make = Effect.gen(function* () {
               }),
           ),
           Effect.map(
-            (current) =>
+            ([persisted, current, use]) =>
+              persisted &&
+              current.deletedAt === null &&
               current.doneOverride === "done" &&
               toMillis(current.doneAt) === doneAtMs &&
               current.projectId === thread.projectId &&
               current.worktreePath === worktreePath &&
+              use.unknownThreadIds.length === 0 &&
+              !isUsed(use.worktree) &&
               pendingDoneScripts.isQueued(threadId, doneAt),
           ),
         ),
       });
-      if (run.status === "refused") return;
+      if (run.status === "refused") {
+        // The next check drops a script whose thread moved on, and holds one whose worktree is in use.
+        const checkAgain = (): Effect.Effect<void> =>
+          runDoneScript(threadId, queuedAt).pipe(FiberSet.run(doneScriptRuns), Effect.asVoid);
+        return yield* checkAgain();
+      }
       doneActions.set(threadId, doneAtMs);
       // A link can be barred from running a script that another thread may run.
       if (run.status !== "started") return yield* pendingDoneScripts.clear(threadId, doneAt);

@@ -189,6 +189,12 @@ export const reconcile = (
   abortInFlightCalls: options.abortInFlightCalls === true,
 });
 
+/** Another transaction holds the database while `events` arrive and the server shuts down; then it starts again. */
+export const restartWhileLocked = (...events: ReadonlyArray<ProviderEventBuilder>): Step => ({
+  _tag: "RestartWhileLocked",
+  events,
+});
+
 export const turnStarts = (
   threadId: ThreadId,
   text?: string | RegExp,

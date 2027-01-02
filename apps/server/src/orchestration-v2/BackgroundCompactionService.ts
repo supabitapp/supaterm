@@ -61,6 +61,8 @@ export class BackgroundCompactions extends Context.Service<
     readonly ready: (providerThreadId: ProviderThreadId) => Effect.Effect<Copy | undefined>;
     readonly take: (compaction: PreparedBackgroundCompaction) => Effect.Effect<boolean>;
     readonly release: (compaction: PreparedBackgroundCompaction) => Effect.Effect<boolean>;
+    /** Puts a taken one back for a later turn; false when the watcher dropped it meanwhile. */
+    readonly restore: (compaction: PreparedBackgroundCompaction) => Effect.Effect<boolean>;
     readonly reserve: (start: BackgroundCompactionStart) => Effect.Effect<boolean>;
     readonly begin: (
       start: BackgroundCompactionStart,
