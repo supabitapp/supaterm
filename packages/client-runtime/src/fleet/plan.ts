@@ -28,7 +28,7 @@ interface ComputerUse {
   readonly joinedAt: number;
 }
 
-export const isAppActive = (fleet: HeldFleet) =>
+const isAppActive = (fleet: HeldFleet) =>
   fleet.members.get(fleet.app.enrollmentId)?.status === "active";
 
 export function fleetComputers(fleet: HeldFleet): ReadonlyArray<ComputerUse> {

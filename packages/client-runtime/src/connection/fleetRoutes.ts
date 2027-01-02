@@ -203,7 +203,7 @@ export function fleetComputerRoutes(
     );
 }
 
-export const withFleetRouteDetails = (
+const withFleetRouteDetails = (
   routes: ReadonlyArray<ConnectionRoute>,
   update: (details: FleetRouteDetails) => FleetRouteDetails,
 ): ReadonlyArray<ConnectionRoute> =>

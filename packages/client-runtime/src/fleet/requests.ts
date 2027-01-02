@@ -100,7 +100,7 @@ export const fleetKeyLostError = (host: string) =>
     msg`This app lost the key it joined your fleet with, so ${{ host }} can't recognize it. Pair this app with the fleet again.`,
   );
 
-export function fleetRefusal(reason: FleetErrorReason, host: string): ConnectionAttemptError {
+function fleetRefusal(reason: FleetErrorReason, host: string): ConnectionAttemptError {
   switch (reason) {
     case "missing-evidence":
       return pending(msg`${{ host }} has not heard yet that this app joined your fleet.`);

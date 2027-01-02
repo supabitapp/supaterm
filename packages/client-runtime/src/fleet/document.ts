@@ -97,7 +97,7 @@ export const withPairingAttempt = (
 });
 
 /** A profile's own counter orders them. Every holder breaks a tie alike, so digests agree. */
-export const isNewerFleetProfile = (
+const isNewerFleetProfile = (
   next: Pick<FleetProfileFact, "id" | "body">,
   current: Pick<FleetProfileFact, "id" | "body"> | undefined,
 ) =>

@@ -162,7 +162,7 @@ const ACCESS_ORDER: Record<AppFleetComputerAccess, number> = {
 };
 
 /** Computers in use first, then the ones switched off, then the ones out of sight. By name within each. */
-export const sortAppFleetComputers = (
+const sortAppFleetComputers = (
   computers: ReadonlyArray<AppFleetComputer>,
 ): ReadonlyArray<AppFleetComputer> =>
   [...computers].sort(
@@ -588,19 +588,7 @@ export const isFleetEntry = (entry: ConnectionCatalogEntry): boolean =>
 
 /** A fleet computer that is listed but switched off, which opening it by name switches on. */
 export const turnsOnWhenOpened = (entry: ConnectionCatalogEntry | undefined): boolean =>
-  entry !== undefined &&
-  !entry.enabled &&
-  entry.unsupportedReason === undefined &&
-  isFleetEntry(entry);
-
-/** Shown wherever a computer is added. */
-export const FLEET_COMPUTER_CONSENT = msg(
-  "Computers in a fleet have full access to each other. Agents on any of them can work on the others, and every app paired with the fleet can use this computer.",
-);
-/** Shown wherever an app is paired with a whole fleet. */
-export const FLEET_APP_CONSENT = msg(
-  "This app gets full access to every computer in the fleet, including ones added later.",
-);
+  entry?.enabled === false && entry.unsupportedReason === undefined && isFleetEntry(entry);
 
 /** A connected computer that answers for its own fleet. */
 export interface FleetHost {
@@ -618,38 +606,13 @@ export interface FleetHost {
 export function fleetHostChoices<Host extends FleetHost>(
   hosts: ReadonlyArray<Host>,
 ): ReadonlyArray<Host> {
-  const answered = new Set<FleetId>();
-  const active: Array<Host> = [];
-  const inactive: Array<Host> = [];
-  for (const host of hosts) {
-    const fleet = host.snapshot?.fleet;
-    if (fleet == null) continue;
-    if (fleet.selfStatus !== "active") inactive.push(host);
-    else if (!answered.has(fleet.fleetId)) {
-      answered.add(fleet.fleetId);
-      active.push(host);
-    }
-  }
-  return active.length + inactive.length === 0 ? hosts : [...active, ...inactive];
-}
-
-/**
- * The link that carries `invitation` from `inviter` to another device, or null when this app knows
- * no address of `inviter` that another device could use.
- */
-export function fleetInvitationLink(
-  invitation: FleetInvitation,
-  inviter: Pick<LinkableMachine, "environmentId" | "urls" | "irohRelayUrls">,
-): string | null {
-  if (invitation.relay?.pairingUrl !== undefined) return invitation.relay.pairingUrl;
-  const [url, ...routes] = inviter.urls;
-  if (url === undefined) return null;
-  return buildPairingUrl(url, invitation.credential, {
-    environmentId: inviter.environmentId,
-    routes,
-    irohRelayUrls: inviter.irohRelayUrls,
-    fleet: { kind: invitation.kind, fleetId: invitation.fleetId },
+  const answering = fleetAnswering(hosts);
+  if (answering.length === 0) return hosts;
+  const out = hosts.filter(({ snapshot }) => {
+    const status = snapshot?.fleet?.selfStatus;
+    return status !== undefined && status !== "active";
   });
+  return [...new Set([...answering, ...out])];
 }
 
 /** What a person can do with one member from this app. */
@@ -689,11 +652,12 @@ export function fleetMemberActions(
     readonly canLeave: boolean;
     /** The computer that answers may take others out. */
     readonly canRemove: boolean;
+    readonly isThisApp?: boolean;
   },
 ): ReadonlyArray<FleetMemberAction> {
   const local = input.access === undefined ? [] : appFleetComputerActions(input.access);
   if (member.status === "removed" || member.status === "departed") {
-    return local.filter((action) => action === "forget");
+    return input.isThisApp === true ? ["sign-out"] : local.filter((action) => action === "forget");
   }
   return [
     ...(member.deniedHere === true ? (["allow"] as const) : []),
@@ -707,111 +671,3 @@ export function fleetMemberActions(
           : (["sign-out"] as const)),
   ];
 }
-
-export interface FleetConfirmation {
-  readonly title: string;
-  readonly message: string;
-  readonly confirm: string;
-}
-
-const COMPUTER_REMOVAL_KEEPS = msg(
-  "Its projects and threads stay on it, and separate links and pairings keep working. A sleeping computer applies this when it wakes.",
-);
-
-/** What to ask before an action that takes something away, or null for one that needs no asking. */
-export function fleetActionConfirmation(
-  action: FleetMemberAction,
-  member: {
-    readonly label: string;
-    readonly isThisApp?: boolean;
-    /** No computer is connected to tell, so only this device changes. */
-    readonly isOffline?: boolean;
-  },
-  resolve: M = mSource,
-): FleetConfirmation | null {
-  const { label } = member;
-  switch (action) {
-    case "allow":
-    case "turn-on":
-    case "turn-off":
-    case "restore":
-      return null;
-    case "forget":
-      return {
-        title: resolve(msg`Remove ${{ computer: label }} from this device?`),
-        message: resolve(
-          msg(
-            "This deletes what this app saved for it, drafts included. It stays in the fleet, and you can show it here again.",
-          ),
-        ),
-        confirm: resolve(msg("Remove from this device")),
-      };
-    case "leave":
-      return {
-        title: resolve(msg`Take ${{ computer: label }} out of the fleet?`),
-        message: resolve(COMPUTER_REMOVAL_KEEPS),
-        confirm: resolve(msg("Leave fleet")),
-      };
-    case "remove":
-      return {
-        title: resolve(msg`Remove ${{ computer: label }} from the fleet?`),
-        message: resolve(COMPUTER_REMOVAL_KEEPS),
-        confirm: resolve(msg("Remove from fleet")),
-      };
-    case "sign-out":
-      return {
-        title:
-          member.isThisApp === true
-            ? resolve(msg("Sign out this app?"))
-            : resolve(msg`Sign out ${{ app: label }}?`),
-        message:
-          member.isThisApp === true
-            ? resolve(
-                member.isOffline === true
-                  ? msg(
-                      "This app loses access to every computer in the fleet and deletes what it saved for them. No computer is connected, so the fleet lists this app until someone signs it out there.",
-                    )
-                  : msg(
-                      "This app loses access to every computer in the fleet and deletes what it saved for them. Projects and threads stay on the computers, and separate pairings keep working. A sleeping computer applies this when it wakes.",
-                    ),
-              )
-            : resolve(
-                msg(
-                  "It loses access to every computer in the fleet. Projects and threads stay on the computers, and separate pairings keep working. A sleeping computer applies this when it wakes.",
-                ),
-              ),
-        confirm: resolve(msg("Sign out")),
-      };
-  }
-}
-
-/** The one step that gets a computer out of a membership it cannot use, or null while none helps. */
-export const fleetSelfNextStep = (status: FleetSelfStatus): "leave" | "forget" | null =>
-  (
-    {
-      active: null,
-      suspended: null,
-      unapproved: "leave",
-      removed: "forget",
-      departed: "forget",
-      "identity-lost": "forget",
-    } as const
-  )[status];
-
-/** Asked before a computer drops a membership it can no longer use. */
-export const fleetForgetConfirmation = (
-  label: string,
-  resolve: M = mSource,
-): FleetConfirmation => ({
-  title: resolve(msg`Forget the fleet on ${{ computer: label }}?`),
-  message: resolve(
-    msg("Its projects and threads stay on it. Afterwards it can join a fleet again."),
-  ),
-  confirm: resolve(msg("Forget fleet")),
-});
-
-/** What revoking a fleet session in one computer's access settings does, and what it leaves. */
-export const fleetSessionRevokeConsequence = (computer: string, resolve: M = mSource): string =>
-  resolve(
-    msg`This ends its fleet access to ${{ computer }} only. To end it on every computer, sign it out in Fleet.`,
-  );

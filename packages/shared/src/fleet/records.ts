@@ -40,8 +40,7 @@ const decodeBody = Schema.decodeUnknownOption(BodyText);
 export const fleetPublicKey = (secret: Uint8Array) =>
   FleetPublicKey.make(encodeBase64(ed25519.getPublicKey(secret)));
 
-export const fleetSignature = (signature: Uint8Array) =>
-  FleetSignature.make(encodeBase64(signature));
+const fleetSignature = (signature: Uint8Array) => FleetSignature.make(encodeBase64(signature));
 
 export const signFleetBytes = (secret: Uint8Array, bytes: Uint8Array) =>
   fleetSignature(ed25519.sign(bytes, secret));
