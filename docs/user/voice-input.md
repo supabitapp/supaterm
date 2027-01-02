@@ -35,7 +35,7 @@ In **Settings → Voice → Transcription**, filter models by language, download
   - In a new or existing thread, it joins the [queue](./composer.md#queue-messages-offline) right away, together with any text, files and context in the draft, so you can write your next message. Supaterm transcribes it, puts the transcript where your cursor was, and sends it like a typed message, following your [follow-up behavior](./composer.md#send-while-the-agent-is-working). If you are offline or the connection drops partway, it waits and tries again once the destination is reachable.
   - When the draft starts with a slash command, or you are answering an approval or a question, Send transcribes the recording into the draft first.
   - A voice message that can't be sent, because no speech was heard or its destination is unavailable, stays in the queue as **Not sent** so you can retry or discard it. To get back what you typed with it, edit the message on web and desktop, which removes the recording, or discard it on mobile, which returns the draft to the composer.
-- In comment and annotation fields, Save, Comment, or Submit while recording transcribes into the field and submits.
+- In comment and annotation fields, Save, Comment, Submit, or Send while recording transcribes into the field and submits.
 - Configure tap vs. hold behavior in **Settings → Voice → Dictation shortcut** (**Tap or hold**, **Hold to talk**, or **Tap to toggle**), or remap the chord in [Keybindings](./keybindings.md). On a [Codex Micro](./codex-micro.md), the microphone key starts and finishes dictation.
 
 ## Improve recognition and cleanup

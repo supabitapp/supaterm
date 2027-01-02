@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 import {
   resetVoiceInputGlobalsForTests,
+  missesTranscript,
   resolveTranscriptCommit,
   insertQueuedTranscript,
   resolveVoiceInputState,
@@ -215,6 +216,17 @@ describe("environment voice input", () => {
     ]);
     expect(onPostProcessingError).toHaveBeenCalledOnce();
   });
+});
+
+it("tells a key pressed before the field showed a transcript from an edit to that transcript", () => {
+  const landed = { before: "See foo bar", after: "See foo and this too bar" };
+  expect(missesTranscript("See fooz bar", landed)).toBe(true);
+  expect(missesTranscript("See foo ba", landed)).toBe(true);
+  expect(missesTranscript("zz", { before: "", after: "Spoken comment." })).toBe(true);
+
+  expect(missesTranscript("See foo and this tooz bar", landed)).toBe(false);
+  expect(missesTranscript("See foo and this to bar", landed)).toBe(false);
+  expect(missesTranscript("Spoken comment", { before: "", after: "Spoken comment." })).toBe(false);
 });
 
 describe("resolveTranscriptCommit", () => {
