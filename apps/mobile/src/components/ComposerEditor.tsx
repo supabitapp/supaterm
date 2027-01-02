@@ -55,6 +55,8 @@ export type ComposerEditorProps = NativeComposerEditorProps & {
   readonly draftKey?: string | null;
   readonly hidden?: boolean;
   readonly environmentId?: EnvironmentId;
+  /** The thread the draft is for; unset for a new one. */
+  readonly threadRef?: ScopedThreadRef | null;
   readonly onOpenMention?: (path: string, line?: number) => void;
   readonly onOpenAttachment?: (attachment: ComposerDocumentAttachment) => void;
   readonly chipsInert?: boolean;
@@ -275,6 +277,7 @@ export function ComposerEditor({
               draftKey,
               citation,
               token: { source: selection.source, start: selection.start, end: selection.end },
+              threadRef,
             });
             return;
           }

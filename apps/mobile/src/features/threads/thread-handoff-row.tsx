@@ -8,10 +8,6 @@ import {
 } from "@supaterm/client-runtime/handoff";
 import { resolveModelShortName } from "@supaterm/client-runtime/provider-clients";
 import { resolveProviderInstanceDisplayName } from "@supaterm/client-runtime/state/provider-instance-display";
-import {
-  type BadgedServerProvider,
-  resolveBadgedServerProviders,
-} from "@supaterm/client-runtime/state/thread-provider-instance";
 import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
 import type {
   OrchestrationV2ModelSwitch,
@@ -30,6 +26,10 @@ import { EnvironmentMachineSymbol } from "../../components/EnvironmentMachineSym
 import { useEnvironments } from "../../state/environments";
 import { serverEnvironment } from "../../state/server";
 import { ThreadContextDivider } from "./thread-context-divider";
+import {
+  type BadgedServerProvider,
+  resolveBadgedServerProviders,
+} from "./thread-provider-instance";
 import { useGT } from "gt-react-native";
 
 function handoffEndpointsAtom(

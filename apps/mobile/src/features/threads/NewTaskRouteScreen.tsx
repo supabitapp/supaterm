@@ -44,6 +44,7 @@ import { useWorkspaceState } from "../../state/workspace";
 import { resolveNewTaskProjectEmptyState } from "../home/workspace-empty-state";
 import { useIncomingShare } from "../sharing/IncomingShareProvider";
 import { useServedNewTaskFlow } from "./new-task-flow-provider";
+import { useNewTaskProjectScopes } from "./use-new-task-project-scopes";
 import {
   draftProjectScope,
   filterProjectScopes,
@@ -115,17 +116,20 @@ export function DraftProjectSheet({
 function ProjectPickerRow(props: {
   readonly title: string;
   readonly subtitle: string;
+  readonly offline?: boolean | undefined;
   readonly leading: ReactNode;
   readonly disabled: boolean;
   readonly accessory: "chevron" | "check" | "none";
   readonly onPress: () => void;
 }) {
+  const gt = useGT();
   const row = {
     leading: props.leading,
     label: props.title,
     description: props.subtitle,
     descriptionLines: 1,
     descriptionEllipsizeMode: "head",
+    detail: props.offline ? gt({ context: "connection status" })`Offline` : undefined,
     disabled: props.disabled,
     onPress: props.onPress,
   } as const;
@@ -144,8 +148,9 @@ export function NewTaskRouteScreen({
   const gt = useGT();
   const projects = useProjects();
   const [searchText, setSearchText] = useState("");
-  const { projectScopes, selectedEnvironmentId, selectedProject, isScratchDraft, setProject } =
+  const { selectedEnvironmentId, selectedProject, isScratchDraft, setProject } =
     useServedNewTaskFlow();
+  const projectScopes = useNewTaskProjectScopes();
   const selectedProjectScope =
     sheet && selectedProject ? draftProjectScope(projectScopes, selectedProject) : null;
   const { state: catalogState } = useWorkspaceState();
@@ -516,6 +521,7 @@ export function NewTaskRouteScreen({
                           )}`
                         : selectionTarget.workspaceRoot
                     }
+                    offline={scope.offline}
                     {...rowActions(scope === selectedProjectScope, selectionTarget)}
                     leading={
                       <ProjectFavicon

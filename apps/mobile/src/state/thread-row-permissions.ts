@@ -18,7 +18,7 @@ export interface ThreadRowPermissions {
   readonly canShareWithGuest: boolean;
   readonly canMoveThreads: boolean;
   readonly canGroupThreads: boolean;
-  /** The machine has Supaterm Captains on, so its threads can become captains. */
+  /** The machine has Captains on, so its threads can become captains. */
   readonly captainsEnabled: boolean;
 }
 
@@ -73,7 +73,7 @@ export function createThreadRowPermissionsAtom(input: {
       const triageOnly =
         !sessionDeniesScope(session, AuthOrchestrationOperateScope) && !canOperateThread;
       const config = configs.get(environmentId);
-      const computed: ThreadRowPermissions = {
+      return {
         canOperateThread,
         triageOnly,
         canShareWithGuest: canShareWithGuest(
@@ -86,6 +86,7 @@ export function createThreadRowPermissionsAtom(input: {
           canOperateThread &&
           config?.environment.capabilities.threadGroups === true &&
           config.settings.threadGroupsEnabled,
+        captainsEnabled: config?.settings.captainsEnabled === true,
       };
     };
     const next = new Map<EnvironmentId, ThreadRowPermissions>();

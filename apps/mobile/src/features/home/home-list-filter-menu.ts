@@ -196,6 +196,9 @@ export function buildHomeListFilterMenu(
           type: "action" as const,
           id: `project:${project.key}`,
           title: project.label,
+          ...(project.offline
+            ? { subtitle: resolve(msg({ context: "connection status" })`Offline`) }
+            : {}),
           state: props.selectedProjectKey === project.key ? ("on" as const) : ("off" as const),
           onPress: () => props.onProjectChange(project.key),
         })),

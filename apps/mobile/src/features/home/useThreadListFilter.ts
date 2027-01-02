@@ -56,12 +56,15 @@ export function useThreadListFilter(
   const selectedEnvironmentId = listOptions.selectedEnvironmentId;
   const projectScopes = useMemo(
     () =>
-      buildHomeProjectScopes({
-        projects,
-        environmentId: selectedEnvironmentId,
-        projectGroupingMode: listOptions.projectGroupingMode,
-      }),
-    [listOptions.projectGroupingMode, projects, selectedEnvironmentId],
+      buildHomeProjectScopes(
+        {
+          projects,
+          environmentId: selectedEnvironmentId,
+          projectGroupingMode: listOptions.projectGroupingMode,
+        },
+        messages,
+      ),
+    [listOptions.projectGroupingMode, messages, projects, selectedEnvironmentId],
   );
   const projectFilterOptions = useMemo(
     () =>
@@ -75,6 +78,7 @@ export function useThreadListFilter(
       ).map((scope) => ({
         key: scope.key,
         label: scope.title,
+        offline: scope.offline,
       })),
     [projectScopes, threads],
   );
@@ -106,5 +110,13 @@ export function useThreadListFilter(
       messages,
     ),
   };
-  return { threads, listOptions, projects, environments, selectedProjectKey, filter };
+  return {
+    threads,
+    listOptions,
+    projects,
+    projectScopes,
+    environments,
+    selectedProjectKey,
+    filter,
+  };
 }

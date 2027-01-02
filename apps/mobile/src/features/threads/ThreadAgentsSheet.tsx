@@ -1,5 +1,4 @@
 import { scopedThreadKey } from "../../lib/scopedEntities";
-import { ThreadReferenceMenu } from "./ThreadReferenceMenu";
 import { formatDuration, formatLiveDuration } from "@supaterm/shared/orchestrationTimingCopy";
 import { useAtomMount, useAtomValue } from "@effect/atom-react";
 import { useFormattingLocale } from "../../i18n/formattingLocale";
@@ -43,7 +42,7 @@ import * as Atom from "effect/reactivity/Atom";
 import * as Haptics from "expo-haptics";
 import { part, plural, T, useGT, useMessages, Var } from "gt-react-native";
 import { use, useState } from "react";
-import { View } from "react-native";
+import { Pressable, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { AppBar } from "../../components/ui/AppBar";
@@ -62,6 +61,8 @@ import {
 import { NativeScrollView } from "../../native/NativeScrollViewMarker";
 import { useEnvironmentServerConfig, useProjects, useQuietThreadShell } from "../../state/entities";
 import { appAtomRegistry } from "../../state/atom-registry";
+import { addMessageReference } from "../../state/messageReference";
+import { useEnvironmentScope } from "../../state/session";
 import {
   captainRequestsAtom,
   captainRequestThreadsAtom,
@@ -71,6 +72,7 @@ import {
 } from "../../state/threads";
 import { useThreadListActions } from "../home/useThreadListActions";
 import { InspectorSheetContext } from "../layout/workspace-inspector-sheet";
+import { CaptainUndoToast } from "./CaptainUndoToast";
 import {
   buildSubagentProviderLookup,
   SubagentMetadataSegments,
@@ -82,6 +84,7 @@ import {
   subagentThreadTarget,
   type SubagentThreadTarget,
 } from "./threadAgentsPresentation";
+import { moveThreadToCaptain } from "./threadCaptainActions";
 import { useVisibleElapsedClock } from "./use-visible-second-clock";
 import { useSubagentStop } from "./useSubagentStop";
 import { MetaSeparator, ThreadWorkflowGroup } from "./ThreadWorkflowGroup";
@@ -304,6 +307,7 @@ export function useThreadHasSubagents(target: AgentsTarget | null): boolean {
 
 export function ThreadAgentsSheet(props: ThreadAgentsSheetProps) {
   const gt = useGT();
+  const messages = useMessages();
   const target = props.route.params;
   const isInspector = props.presentation === "inspector";
   const navigation = useNavigation();
@@ -712,97 +716,174 @@ function AgentRowBody(props: {
         ? { environmentId: tree.environmentId, threadId: row.childThreadId }
         : null;
   const remoteChild = row.subagent?.remoteChild;
-  const presentation = resolveSubagentRowPresentation(displaySubagent, target !== null, messages);
+  const captainRef = tree.parentShell?.captain
+    ? { environmentId: tree.environmentId, threadId: tree.parentShell.id }
+    : null;
+  const removable =
+    tree.canMoveThreads && captainRef !== null ? captainRowRemoval(row, captainRef) : null;
+  const request = tree.requestByThread.get(captainRowThreadKey(row, tree.environmentId) ?? "");
+  const pr =
+    captainRef === null
+      ? null
+      : presentThreadLinkedPullRequests(childShell?.pullRequests ?? [], messages);
+  const own = resolveSubagentRowPresentation(displaySubagent, target !== null, messages);
+  const presentation =
+    request === undefined
+      ? captainRef !== null && own.tone !== "failed"
+        ? // The user follows a captain's threads by their state; the captain reads their words.
+          { ...own, detail: null }
+        : own
+      : {
+          ...own,
+          tone: "needsYou" as const,
+          statusLabel: gt({ context: "agent status" })`Needs you`,
+          detail: captainRequestText(request, messages),
+        };
+  const referable =
+    target !== null &&
+    (target.environmentId === tree.environmentId || tree.reach.isLinked?.(target.environmentId))
+      ? { environmentId: target.environmentId, threadId: target.threadId }
+      : null;
 
   return (
-    <ThreadReferenceMenu
-      draftKey={tree.draftKey}
-      target={
-        target &&
-        (target.environmentId === tree.environmentId || tree.reach.isLinked?.(target.environmentId))
-          ? target
-          : null
-      }
+    <TreeRow
+      level={props.level}
+      branch={props.branch}
+      stem={props.stem}
+      trunkLines={props.trunkLines}
+      leading={<SubagentStatusDot tone={presentation.tone} placement="sheet" halo />}
       title={presentation.title}
-    >
-      <TreeRow
-        level={props.level}
-        branch={props.branch}
-        stem={props.stem}
-        trunkLines={props.trunkLines}
-        leading={<SubagentStatusDot tone={presentation.tone} placement="sheet" halo />}
-        title={presentation.title}
-        meta={
+      meta={
+        <>
+          <Text
+            textRole="label"
+            className={cn("shrink-0", SUBAGENT_TONE_TEXT_CLASS[presentation.tone])}
+          >
+            {presentation.statusLabel}
+          </Text>
+          <AgentElapsed
+            environmentId={tree.environmentId}
+            row={row}
+            tickSeconds={tree.tickSeconds}
+          />
+          {presentation.runsOn !== null ? (
+            <>
+              <MetaSeparator />
+              <Text textRole="label" numberOfLines={1} className="shrink text-foreground-muted">
+                <T>
+                  on <Var>{presentation.runsOn}</Var>
+                </T>
+              </Text>
+            </>
+          ) : null}
+          {tree.modelNamedOnce ? null : <MetaSeparator />}
+          <SubagentMetadataSegments
+            environmentId={tree.environmentId}
+            subagent={displaySubagent}
+            hoisted={{
+              providerLookup: tree.providerLookup,
+              parentShell: tree.shellsById.get(row.parentThreadId) ?? tree.parentShell,
+              childShell: row.childShell,
+              projectsById: tree.projectsById,
+              modelNamedOnce: tree.modelNamedOnce,
+            }}
+          />
+        </>
+      }
+      footer={
+        presentation.detail || pr !== null ? (
           <>
-            <Text
-              textRole="label"
-              className={cn("shrink-0", SUBAGENT_TONE_TEXT_CLASS[presentation.tone])}
-            >
-              {presentation.statusLabel}
-            </Text>
-            <AgentElapsed
-              environmentId={tree.environmentId}
-              row={row}
-              tickSeconds={tree.tickSeconds}
-            />
-            {presentation.runsOn !== null ? (
-              <>
-                <MetaSeparator />
-                <Text textRole="label" numberOfLines={1} className="shrink text-foreground-muted">
-                  <T>
-                    on <Var>{presentation.runsOn}</Var>
-                  </T>
-                </Text>
-              </>
+            {presentation.detail ? (
+              <Text
+                textRole="label"
+                numberOfLines={2}
+                className={cn(
+                  "text-foreground-muted",
+                  presentation.tone === "failed" && SUBAGENT_TONE_TEXT_CLASS.failed,
+                )}
+              >
+                {presentation.detail}
+              </Text>
             ) : null}
-            <MetaSeparator />
-            <SubagentMetadataSegments
-              environmentId={tree.environmentId}
-              subagent={displaySubagent}
-              hoisted={{
-                providerLookup: tree.providerLookup,
-                parentShell: tree.shellsById.get(row.parentThreadId) ?? tree.parentShell,
-                childShell: row.childShell,
-                projectsById: tree.projectsById,
-              }}
-            />
+            {pr === null || childShell === null ? null : (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={resolveThreadPrBadgeAction(pr, messages).accessibilityLabel}
+                hitSlop={8}
+                className="mt-1 self-start active:opacity-60"
+                onPress={() => tree.onOpenPullRequest(pr.url, childShell.projectId)}
+              >
+                <Text textRole="label" className={cn("font-mono", pr.textClassName)}>
+                  #{pr.number}
+                </Text>
+              </Pressable>
+            )}
           </>
-        }
-        footer={
-          presentation.detail ? (
-            <Text
-              textRole="label"
-              numberOfLines={2}
-              className={cn(
-                "text-foreground-muted",
-                presentation.tone === "failed" && SUBAGENT_TONE_TEXT_CLASS.failed,
-              )}
-            >
-              {presentation.detail}
-            </Text>
-          ) : null
-        }
-        onPress={target === null ? undefined : () => tree.onOpen(target, displaySubagent.title)}
-        accessibilityHint={
-          target === null
+        ) : null
+      }
+      onPress={
+        request !== undefined
+          ? () => tree.onShowRequest(request)
+          : target === null
+            ? undefined
+            : () => tree.onOpen(target, displaySubagent.title)
+      }
+      accessibilityHint={
+        request !== undefined
+          ? gt`Shows its request in the captain's chat`
+          : target === null
             ? remoteChild === undefined
               ? gt`Provider-managed agent. Its work appears in the transcript.`
               : gt`Runs on ${{ label: remoteChild.label }}. Connect to it to open its thread.`
             : target.linked === undefined
               ? gt`Opens this agent's thread`
               : gt`Opens a read-only view of this agent's thread on ${{ label: target.linked.label }}`
-        }
-        stop={props.stop}
-        onDelete={
-          childShell === null || row.subtreeActive
-            ? null
-            : {
+      }
+      stop={props.stop}
+      menuActions={[
+        ...(referable !== null
+          ? [
+              {
+                id: "add-to-message",
+                label: gt`Add to message`,
+                image: "plus.bubble",
+                onPress: () =>
+                  addMessageReference(tree.draftKey, {
+                    type: "thread",
+                    ref: referable,
+                    title: presentation.title,
+                  }),
+              },
+            ]
+          : []),
+        ...(removable !== null && captainRef !== null
+          ? [
+              {
+                id: "remove-from-captain",
+                label: gt`Remove from captain`,
+                image: "square.stack.3d.up",
+                onPress: () =>
+                  void moveThreadToCaptain(
+                    { environmentId: removable.environmentId, id: removable.threadId },
+                    { from: captainRef },
+                    messages,
+                  ),
+              },
+            ]
+          : []),
+        ...(childShell === null || row.subtreeActive
+          ? []
+          : [
+              {
+                id: "delete",
                 label: gt({ context: "verb, thread action" })`Delete`,
+                image: "trash",
+                destructive: true,
                 onPress: () => tree.onDelete(childShell),
-              }
-        }
-      />
-    </ThreadReferenceMenu>
+              },
+            ]),
+      ]}
+    />
   );
 }
 

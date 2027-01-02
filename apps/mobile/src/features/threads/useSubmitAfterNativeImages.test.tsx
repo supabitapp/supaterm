@@ -147,3 +147,20 @@ it("keeps a dictated draft unsent when another approval arrived after Send", () 
   act(state.queue.afterDictation("steer", state.setApprovals(["b"])));
   expect(state.onSubmit).toHaveBeenCalledExactlyOnceWith("steer");
 });
+
+it("keeps a send that waited for a pasted image unsent when another approval arrived", async () => {
+  using state = setup();
+  const first = state.queue.pasteImages(["image"]);
+  expect(state.queue.deferSend("steer", state.setApprovals(["a"]))).toBe(true);
+  state.setApprovals(["a", "b"]);
+  await state.finish(true);
+  await first;
+  expect(state.onSubmit).not.toHaveBeenCalled();
+
+  const second = state.queue.pasteImages(["image"]);
+  expect(state.queue.deferSend("steer", state.setApprovals(["a", "b"]))).toBe(true);
+  state.setApprovals(["b"]);
+  await state.finish(true);
+  await second;
+  expect(state.onSubmit).toHaveBeenCalledExactlyOnceWith("steer");
+});

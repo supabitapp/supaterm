@@ -1,4 +1,9 @@
 import type { MenuAction } from "@react-native-menu/menu";
+import {
+  captainMoveMenu,
+  captainOfMenu,
+  type ListedCaptain,
+} from "@supaterm/client-runtime/state/captain";
 import type { EnvironmentThreadShell } from "@supaterm/client-runtime/state/shell";
 import {
   resolveSnoozePresets,
@@ -49,6 +54,7 @@ import {
   type HardwareKeyboardCommand,
 } from "../keyboard/hardwareKeyboardCommands";
 import { CustomSnoozeSheet } from "./CustomSnoozeSheet";
+import { moveSelectionToCaptain, useSelectionCaptains } from "./threadCaptainActions";
 import { resolveThreadListSnoozeMenuSelection } from "./threadList";
 
 export interface BulkThreadListHandlers {
@@ -146,6 +152,15 @@ export function useThreadListSelection(input: {
     },
     queuedThreadKeys: input.queuedThreadKeys,
   });
+
+  const captains = useSelectionCaptains(
+    selectedThreads.every(
+      ({ environmentId }) =>
+        input.rowPermissionsByEnvironmentId.get(environmentId)?.canOperateThread === true,
+    )
+      ? selectedThreads
+      : EMPTY_THREADS,
+  );
 
   const cancelSelection = useStableCallback(() => {
     if (deleting) return;
@@ -253,6 +268,11 @@ export function useThreadListSelection(input: {
     cancelSelection();
     void input.actions.markThreadsUnread(plan.markUnread);
   };
+  const handleMoveToCaptain = (captain: ListedCaptain) => {
+    if (deleting) return;
+    cancelSelection();
+    moveSelectionToCaptain(selectedThreads, captain, m);
+  };
   const handleArchive = () => {
     if (deleting || plan.archive.length === 0) return;
     cancelSelection();
@@ -274,6 +294,8 @@ export function useThreadListSelection(input: {
       busy={deleting}
       snoozePresets={snoozePresets}
       snoozePresetSettings={snoozePresetSettings}
+      captains={captains}
+      onMoveToCaptain={handleMoveToCaptain}
       onCancel={cancelSelection}
       onToggleSelectAll={toggleSelectAll}
       onMarkDone={handleMarkDone}
@@ -317,6 +339,9 @@ function ThreadListSelectionBar(props: {
   readonly busy: boolean;
   readonly snoozePresets: ReadonlyArray<SnoozePreset>;
   readonly snoozePresetSettings: ReadonlyArray<SnoozePresetSetting> | undefined;
+  /** The captains that can take over the selected threads. */
+  readonly captains: ReadonlyArray<ListedCaptain>;
+  readonly onMoveToCaptain: (captain: ListedCaptain) => void;
   readonly onCancel: () => void;
   readonly onToggleSelectAll: () => void;
   readonly onMarkDone: () => void;
@@ -436,6 +461,8 @@ function ThreadListSelectionBar(props: {
   const snoozeEnabled = !busy && plan.snooze.length > 0;
   const secondaryLabel = secondaryIsWake ? wakeLabel : snoozeLabel;
 
+  const captainMove = captainMoveMenu(props.captains, m);
+
   const moreMenuActions: MenuAction[] = [
     ...(plan.primaryAction !== "reopen" && plan.reopen.length > 0
       ? [{ id: "reopen", title: reopenLabel, image: "arrow.uturn.backward" }]
@@ -461,6 +488,16 @@ function ThreadListSelectionBar(props: {
     ...(plan.markUnread.length > 0
       ? [{ id: "mark-unread", title: markUnreadLabel, image: "envelope.badge" }]
       : []),
+    ...(captainMove === null
+      ? []
+      : [
+          {
+            id: captainMove.id,
+            title: captainMove.title,
+            image: "square.stack.3d.up",
+            ...(captainMove.choices.length === 0 ? {} : { subactions: [...captainMove.choices] }),
+          },
+        ]),
     ...(plan.primaryAction !== "archive" && plan.archive.length > 0
       ? [{ id: "archive", title: archiveLabel, image: "archivebox" }]
       : []),
@@ -482,7 +519,9 @@ function ThreadListSelectionBar(props: {
     readonly nativeEvent: { readonly event: string };
   }) => {
     const event = nativeEvent.event;
-    if (event === "reopen") props.onReopen();
+    const captain = captainOfMenu(event, props.captains);
+    if (captain) props.onMoveToCaptain(captain);
+    else if (event === "reopen") props.onReopen();
     else if (event === "unsnooze") props.onUnsnooze();
     else if (event === "pin") props.onPin();
     else if (event === "unpin") props.onUnpin();

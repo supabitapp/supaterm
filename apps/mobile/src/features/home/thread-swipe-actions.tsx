@@ -299,7 +299,7 @@ const closeDormant = () => {};
 const COLLAPSED_ROW_STYLE = { height: 0, overflow: "hidden" } as const;
 
 export function ThreadSwipeable(props: ThreadSwipeableProps) {
-  if (props.dormant) {
+  if (useSwipeRowDormant(props.activationKey)) {
     return (
       <View
         style={[
@@ -441,29 +441,20 @@ function ThreadSwipeableRow(props: ThreadSwipeableProps) {
       // reaches it in late jumps. Collapse through React and let its transition move rows.
       if (listAnimatesLayout) {
         translation.set(
-          withTiming(Math.min(translation.value, -rowWidth.value), timing, (finished) => {
+          withTiming(Math.min(translation.value, -row.width), timing, (finished) => {
             if (finished) runOnJS(collapseInList)(id);
           }),
         );
         return;
       }
-      translation.set(withTiming(Math.min(translation.value, -rowWidth.value), timing));
-      collapse.set(
-        withTiming(1, timing, (finished) => {
+      translation.set(withTiming(Math.min(translation.value, -row.width), timing));
+      dismissHeight.set(
+        withTiming(0, timing, (finished) => {
           if (finished) runOnJS(finishDismiss)(id);
         }),
       );
     },
-    [
-      actionOpacity,
-      collapse,
-      collapseInList,
-      dismissing,
-      finishDismiss,
-      listAnimatesLayout,
-      reduceMotion,
-      rowWidth,
-    ],
+    [actionOpacity, collapseInList, dismissHeight, finishDismiss, listAnimatesLayout, reduceMotion],
   );
   // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- registers this row's animated dismissal in the module-level thread dismissal registry
   useLayoutEffect(
@@ -518,7 +509,7 @@ function ThreadSwipeableRow(props: ThreadSwipeableProps) {
   const handleRelease = useCallback(
     (translation: SharedValue<number>, canceled: boolean) => {
       "worklet";
-      if (dismissing.get()) return true;
+      if (dismissHeight.get() !== null) return true;
       if (fullSwipeAction !== "none" && !canceled && -translation.value >= fullSwipeThreshold) {
         runOnJS(commitFullSwipe)();
         return true;
@@ -622,12 +613,6 @@ function ThreadSwipeableRow(props: ThreadSwipeableProps) {
       </View>
     );
   };
-  const { children } = props;
-  const rowContent = useMemo(
-    // oxlint-disable-next-line react/refs -- The render callback receives a close/open handler; only invoking that handler accesses the ref.
-    () => children(close, swipeAccessibility),
-    [children, close, swipeAccessibility],
-  );
   const childrenContainerStyle = useMemo(() => ({ backgroundColor }), [backgroundColor]);
   const swipeableContainerStyle = useMemo(
     () => [{ backgroundColor }, containerStyle],

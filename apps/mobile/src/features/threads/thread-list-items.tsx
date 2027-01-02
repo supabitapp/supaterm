@@ -1,3 +1,4 @@
+import * as Atom from "effect/reactivity/Atom";
 import { scopedProjectKey } from "@supaterm/client-runtime/environment";
 import { addMessageReference } from "../../state/messageReference";
 import { deliveryNotice } from "@supaterm/client-runtime/thread-outbox";
@@ -131,7 +132,6 @@ import { useLaunchFresh } from "../../state/launch-fresh";
 import { useThreadPr } from "../../state/use-thread-pr";
 import { useThreadHasUnsentDraft } from "../../state/use-thread-has-unsent-draft";
 import { scopedThreadKey } from "../../lib/scopedEntities";
-import { useSwipeRowDormant } from "../home/swipe-row-activation";
 import { ThreadSwipeable, type ThreadSwipeAccessibility } from "../home/thread-swipe-actions";
 import { buildThreadTitleRegenerationMenuItems } from "./thread-title-regeneration-menu";
 import { useCanMoveThreadWorkspace } from "./useThreadWorkspace";
@@ -146,6 +146,26 @@ import {
   type ThreadGroupHeadingChoice,
 } from "./threadGroupActions";
 import { resolveThreadPreviousProviders } from "@supaterm/client-runtime/state/models";
+import {
+  captainMenuState,
+  captainMoveMenu,
+  captainOfMenu,
+  captainRowLine,
+  captainRowStatus,
+  captainsFor,
+  captainWork,
+  type CaptainWorker,
+  linkedCaptainOf,
+  withCaptainRequests,
+} from "@supaterm/client-runtime/state/captain";
+import {
+  availableCaptainsAtom,
+  captainClaimEnvironmentsAtom,
+  moveGroupToCaptain,
+  moveThreadToCaptain,
+  setThreadCaptain,
+  useGroupCaptains,
+} from "./threadCaptainActions";
 import { threadCanArchive } from "../home/threadArchive";
 import {
   type ThreadListGroupHeading,
@@ -185,6 +205,9 @@ import { msg, useGT, useMessages, plural, part, type Msg } from "gt-react-native
 
 /** A row whose environment is checking in, so its content can be out of date. */
 const SYNC_DIMMED_STYLE = { opacity: 0.76 } as const;
+
+const NO_REQUEST_THREADS_ATOM = Atom.make<ReadonlyArray<EnvironmentThreadShell>>([]);
+const NO_CAPTAIN_WORKERS_ATOM = Atom.make<ReadonlyArray<CaptainWorker>>([]);
 
 type UnresolvedMenuAction = Omit<MenuAction, "title"> & { readonly title: string | Msg };
 
@@ -649,6 +672,8 @@ export const ThreadListThreadGroupHeader = memo(function ThreadListThreadGroupHe
   const pinned = heading.section === "pinned";
   const destinations = props.newThreadDestinations;
   const newThreadTitle = gt`New thread in group`;
+  const captains = useGroupCaptains(heading.threadKeys);
+  const captainMove = props.canEdit ? captainMoveMenu(captains, m) : null;
   const menuActions: MenuAction[] = [
     destinations.length > 1
       ? {
@@ -710,6 +735,16 @@ export const ThreadListThreadGroupHeader = memo(function ThreadListThreadGroupHe
             },
           ],
         },
+    ...(captainMove === null
+      ? []
+      : [
+          {
+            id: captainMove.id,
+            title: captainMove.title,
+            image: "square.stack.3d.up",
+            ...(captainMove.choices.length === 0 ? {} : { subactions: [...captainMove.choices] }),
+          } satisfies MenuAction,
+        ]),
     {
       id: GROUP_MENU_ACTION_IDS.edit,
       title: gt`Edit group`,
@@ -732,6 +767,11 @@ export const ThreadListThreadGroupHeader = memo(function ThreadListThreadGroupHe
       const key = event.slice(GROUP_MENU_ACTION_IDS.newThread.length + 1);
       const destination = destinations.find((entry) => scopedProjectKey(entry.projectRef) === key);
       if (destination) props.onNewThreadInGroup(heading.group, destination.projectRef);
+      return;
+    }
+    const captain = captainOfMenu(event, captains);
+    if (captain && props.canEdit) {
+      moveGroupToCaptain(heading.threadKeys, captain, m);
       return;
     }
     if (event === GROUP_MENU_ACTION_IDS.edit && props.canEdit)
@@ -1080,7 +1120,6 @@ export const ThreadListPendingRow = memo(function ThreadListPendingRow(props: {
   const { width: windowWidth } = useWindowDimensions();
   const metrics = useThreadRowMetrics();
   const theme = useUniwindTheme();
-  const dormant = useSwipeRowDormant(props.activationKey);
   const sidebarPane = props.pane === "sidebar";
   const selected = props.selected ?? false;
   const rowAppearance = getThreadListRowAppearance(theme, sidebarPane, selected);
@@ -1260,7 +1299,7 @@ export const ThreadListPendingRow = memo(function ThreadListPendingRow(props: {
   return (
     <View key={pendingTask.key}>
       <ThreadSwipeable
-        dormant={dormant}
+        activationKey={props.activationKey}
         threadKey={pendingTask.key}
         backgroundColor={theme[sidebarPane ? "--color-drawer" : "--color-screen"]}
         containerStyle={
@@ -1364,6 +1403,7 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
   readonly canShareWithGuest: boolean;
   readonly canMoveThreads: boolean;
   readonly canGroupThreads?: boolean;
+  readonly captainsEnabled?: boolean;
   readonly threadGroups?: ReadonlyArray<ThreadGroup>;
   /** Server supports the Arrange threads sheet (pin reordering). */
   readonly arrangeSupported?: boolean;
@@ -1413,7 +1453,6 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
   );
   const selectionMode = props.selectionMode === true;
   const multiSelected = selectionMode && props.multiSelected === true;
-  const dormant = useSwipeRowDormant(props.activationKey);
 
   const providerIconUrl = useMemo(
     () =>
@@ -1454,7 +1493,25 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
   const hasUnsentDraft = useThreadHasUnsentDraft(threadKey) && !selected;
   const isRegeneratingTitle = thread.titleRegeneration != null;
 
-  const status = resolveThreadRowShownStatus(thread);
+  const captainNeeds = useAtomValue(
+    thread.captain
+      ? captainRequestThreadsAtom({ environmentId: thread.environmentId, threadId: thread.id })
+      : NO_REQUEST_THREADS_ATOM,
+  );
+  const captainWorkers = useAtomValue(
+    thread.captain
+      ? environmentThreadShells.captainWorkersAtom({
+          environmentId: thread.environmentId,
+          threadId: thread.id,
+        })
+      : NO_CAPTAIN_WORKERS_ATOM,
+  );
+  const ownStatus = resolveThreadRowShownStatus(withCaptainRequests(thread, captainNeeds));
+  const { status, workingSince } = thread.captain
+    ? captainRowStatus(ownStatus, thread, captainWork(captainWorkers, captainNeeds))
+    : { status: ownStatus, workingSince: null };
+  // Done and snoozed rows always take one line.
+  const captainLine = variant === "card" ? captainRowLine(thread, captainNeeds, m) : null;
   const showsConnection = isThreadRowConnectionStatus(status);
   const isUnread = status === "ready" && hasUnseenCompletion(thread);
   const showsWoke = status === "ready" && props.wokeAt !== null;
@@ -1465,7 +1522,10 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
   const showsUnread = isUnread && !syncing;
   const running = status === "working" || status === "waiting";
   const standsOut =
-    variant === "card" && threadRowStandsOut({ status, isUnread: showsUnread, isWoke: showsWoke });
+    variant === "card" &&
+    // A captain's line is there to be read while its threads work.
+    (thread.captain != null ||
+      threadRowStandsOut({ status, isUnread: showsUnread, isWoke: showsWoke }));
   const pendingSync = useAtomValue(
     threadEnvironment.pendingSyncAtom(thread.environmentId),
     (threads) => threads.has(thread.id),
@@ -1719,7 +1779,7 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
     ];
   }, [gt, props.canGroupThreads, props.threadGroups, thread.group]);
   const captain = captainMenuState(thread, props.captainsEnabled === true);
-  const listedCaptains = useAtomValue(environmentThreadShells.listedCaptainsAtom);
+  const listedCaptains = useAtomValue(availableCaptainsAtom);
   const captainClaims = useAtomValue(captainClaimEnvironmentsAtom);
   const linkedCaptain = linkedCaptainOf(thread);
   const captainMove = useMemo(
@@ -1983,6 +2043,24 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
           environmentId: thread.environmentId,
           threadId: thread.id,
         });
+      }
+      if (nativeEvent.event === "make-captain" || nativeEvent.event === "end-captain") {
+        void setThreadCaptain(thread, nativeEvent.event === "make-captain", m);
+        return;
+      }
+      const target = captainOfMenu(nativeEvent.event, appAtomRegistry.get(availableCaptainsAtom));
+      if (target) {
+        void moveThreadToCaptain(
+          thread,
+          { to: { environmentId: target.environmentId, threadId: target.id } },
+          m,
+        );
+        return;
+      }
+      if (nativeEvent.event === "leave-captain") {
+        const from = linkedCaptainOf(thread);
+        if (from) void moveThreadToCaptain(thread, { from }, m);
+        return;
       }
       if (nativeEvent.event === "mark-unread") {
         void markThreadUnread({
@@ -2349,7 +2427,9 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
             value={{
               kind: "status",
               status: shownStatus,
-              timerStartedAt: running ? resolveThreadListDurationStartedAt(thread) : null,
+              timerStartedAt: running
+                ? (workingSince ?? resolveThreadListDurationStartedAt(thread))
+                : null,
             }}
           />
         ) : snoozedRow && !pendingSync ? (
@@ -2505,7 +2585,7 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
         <View style={swipeContainerStyle}>{withMenu(() => {})}</View>
       ) : (
         <ThreadSwipeable
-          dormant={dormant}
+          activationKey={props.activationKey}
           threadKey={threadKey}
           backgroundColor={rowAppearance.swipeBackgroundColor}
           compactActions={variant === "slim"}

@@ -26,7 +26,7 @@ import type { MessageResolver } from "../../i18n/messages";
 
 const PROMPT_TITLE_LIMIT = 80;
 
-export type SubagentRowTone = "working" | "completed" | "failed" | "stopped";
+export type SubagentRowTone = "needsYou" | "working" | "completed" | "failed" | "stopped";
 
 export interface SubagentRowPresentation {
   readonly title: string;

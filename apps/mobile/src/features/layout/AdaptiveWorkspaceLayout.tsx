@@ -597,6 +597,14 @@ function AdaptiveWorkspaceLayoutContent(
     Platform.OS === "android" && androidSettingsOpen && !layout.usesSplitView;
   const showFloatingWorkspaceTabs =
     floatingTabsEnabled && (compactAndroidSettings || (layout.usesSplitView && workspacePage));
+  // Memoized for the same reason as the derivations above: screens read these insets.
+  const contentInsets = useMemo(
+    () =>
+      compactAndroidSettings && !floatingTabsEnabled
+        ? { ...safeAreaInsets, bottom: 0 }
+        : safeAreaInsets,
+    [compactAndroidSettings, floatingTabsEnabled, safeAreaInsets],
+  );
   const handleStartNewTask = () => {
     const requestId = uuidv4();
     void readStartNewTaskDestination(requestId).then((destination) => {

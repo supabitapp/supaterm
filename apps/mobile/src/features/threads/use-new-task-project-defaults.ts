@@ -12,11 +12,11 @@ import { useSupatermProjectFile } from "../../state/use-supaterm-project-file";
  * new-task flow and the home pending-drafts list both read the default workspace mode here, so a
  * draft that never picked one shows what it sends. Without `load`, nothing is requested yet.
  */
-export function useNewTaskProjectDefaults(project: EnvironmentProject | null) {
+export function useNewTaskProjectDefaults(project: EnvironmentProject | null, load = true) {
   const serverConfig = useEnvironmentServerConfig(project?.environmentId ?? null);
   const isScratch =
     project !== null && isScratchProject(project, serverConfig?.scratchWorkspaceRoot);
-  const projectFile = useSupatermProjectFile(project);
+  const projectFile = useSupatermProjectFile(load ? project : null);
   const projectSettings = resolveProjectSettings(
     serverConfig?.settings ?? DEFAULT_SERVER_SETTINGS,
     project?.id ?? null,
@@ -36,7 +36,8 @@ export function useNewTaskProjectDefaults(project: EnvironmentProject | null) {
       });
   // While supaterm.json loads, the environment default is provisional; supaterm.json may replace it.
   const defaultWorkspaceModeSettled =
-    projectSettings.sources.defaultThreadEnvMode !== "environment" || !projectFile.isPending;
+    projectSettings.sources.defaultThreadEnvMode !== "environment" ||
+    (load && !projectFile.isPending);
   return {
     serverConfig,
     isScratch,

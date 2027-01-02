@@ -6,8 +6,9 @@ type LaunchList = "home" | "sidebar";
  * Whether the launch splash still waits for a thread list. A list holds the splash while it
  * has cached rows to lay out, so the first frame after the splash shows them.
  */
-function createLaunchSplashHomeRows() {
-  let holds = 0;
+export function createLaunchSplashHomeRows() {
+  const holds = { home: 0, sidebar: 0 };
+  let homeCovered = false;
   let settled = false;
   const listeners = new Set<() => void>();
   const pending = () => !settled && (holds.sidebar > 0 || (!homeCovered && holds.home > 0));
@@ -44,7 +45,7 @@ function createLaunchSplashHomeRows() {
      * The rows are laid out, or the splash is gone. It is final: lists that mount after the
      * launch must not hold anything.
      */
-    markDone: () =>
+    settle: () =>
       change(() => {
         settled = true;
       }),
@@ -60,7 +61,8 @@ function createLaunchSplashHomeRows() {
 const homeRows = createLaunchSplashHomeRows();
 
 export const holdLaunchSplashForHomeRows = homeRows.hold;
-export const settleLaunchSplashHomeRows = homeRows.markDone;
+export const settleLaunchSplashHomeRows = homeRows.settle;
+export const coverLaunchSplashHome = homeRows.coverHome;
 export const launchSplashHomeRowsPending = homeRows.pending;
 
 /**

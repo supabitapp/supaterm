@@ -142,9 +142,9 @@ import {
 } from "@supaterm/client-runtime/state/shell";
 import { workspacePreparationRetryRunIds } from "@supaterm/client-runtime/state/turn-item-presentation";
 import { useAtomValue } from "@effect/atom-react";
+import { useThreadRouteVisibility } from "./useThreadRouteVisibility";
 import {
   threadErrorText,
-  threadRouteTagVisibility,
   visibilityParentKey,
   type ThreadSyncError,
 } from "@supaterm/client-runtime/state/threads";
@@ -668,8 +668,9 @@ function LiveThreadRouteController(props: ThreadRouteScreenProps) {
     detailHasError,
   });
 
-  const visibility = threadRouteTagVisibility({
+  const { visibility, family } = useThreadRouteVisibility({
     ref: routeRef,
+    shell: selectedThreadShell,
     hiddenKeys: hiddenThreadKeys,
     hidingAnywhere,
     membership:
@@ -698,7 +699,7 @@ function LiveThreadRouteController(props: ThreadRouteScreenProps) {
   if (
     environmentId === null ||
     threadIdRaw === null ||
-    (visibility !== "visible" && stillHydrating)
+    (visibility !== "visible" && family !== "expired" && (stillHydrating || family === "waiting"))
   ) {
     return withInspectorHeader(<OpeningThreadLoadingScreen />);
   }
@@ -745,7 +746,11 @@ function LiveThreadRouteController(props: ThreadRouteScreenProps) {
   }
 
   // Once an attempt has failed, later attempts show on the wait screen instead of the loading screen.
-  if (connectionWait === "unreachable" || (connectionWait === "connecting" && waitedBefore)) {
+  if (
+    family === "expired" ||
+    connectionWait === "unreachable" ||
+    (connectionWait === "connecting" && waitedBefore)
+  ) {
     return withInspectorHeader(
       <ThreadConnectionWaitScreen
         environment={routeEnvironmentPresentation?.entry.target.label ?? environmentId}
@@ -1601,6 +1606,7 @@ function ThreadRouteContent(
           worktreePath: null,
           startFromOrigin: false,
           ...(selectedThread.group ? { group: selectedThread.group } : {}),
+          ...(selectedThread.captain ? { captain: true } : {}),
         },
         m,
       ),

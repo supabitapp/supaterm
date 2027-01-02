@@ -914,6 +914,7 @@ function ThreadWorkGroupList(props: {
   }, [handleMetricsChange]);
   const getFixedItemSize = (row: ThreadFeedActivity, index: number) =>
     threadWorkRowNeedsMeasurement(row.id, props.expandedRows) ||
+    workRowWraps(row) ||
     props.rowSizing.fixedRowHeight === undefined
       ? heightsFixed
         ? initialHeights.get(row.id)

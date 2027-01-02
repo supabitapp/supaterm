@@ -44,6 +44,7 @@ import {
   type ThreadSearchSubject,
 } from "@supaterm/shared/paletteSearch";
 import {
+  captainsFirst,
   createInboxReturnTracker,
   isThreadWorking,
   sortInboxThreadsByReturn,
@@ -116,7 +117,7 @@ export function resolveThreadListSnoozePresetsByEnvironment(
       let presets = bySettings.get(key);
       if (!presets) {
         presets = resolveSnoozePresets(date, { ...presetOptions(settings), resolve });
-        bySettings.set(settings, presets);
+        bySettings.set(key, presets);
       }
       return [environmentId, presets];
     }),
@@ -1128,6 +1129,12 @@ interface ThreadListItemsInput {
   readonly resolve?: MessageResolver;
 }
 
+/** A captain is always at work, and its row is where the user finds everything it runs. */
+const runsInWorking = (
+  thread: EnvironmentThreadShell,
+  { isWorking = isThreadWorking }: Pick<ThreadListItemsInput, "isWorking">,
+) => !thread.captain && isWorking(thread);
+
 function resolveThreadListShelf(
   thread: EnvironmentThreadShell,
   input: Pick<ThreadListItemsInput, "now" | "isWorking" | "queuedThreadKeys">,
@@ -1142,7 +1149,7 @@ function resolveThreadListShelf(
     return "done";
   }
   if (thread.pinnedAt != null) return "pinned";
-  return (input.isWorking ?? isThreadWorking)(thread) ? "working" : "active";
+  return runsInWorking(thread, input) ? "working" : "active";
 }
 
 function threadListItem(
@@ -1331,7 +1338,7 @@ function groupNeedsYou(
     input.grouping,
     input.resolve ?? mSource,
   ).map(({ threads: rows, ...group }) => {
-    const threads = rows.flatMap((row) => ("task" in row ? [] : [row]));
+    const threads = captainsFirst(rows.flatMap((row) => ("task" in row ? [] : [row])));
     const collapsed = collapsedKeys.has(group.key);
     return {
       ...group,
@@ -1366,7 +1373,7 @@ function buildThreadListShelfLayout(
   const grouping = input.grouping ?? null;
   const isWorking = input.isWorking ?? isThreadWorking;
   placePinnedGroups(pinned, active);
-  placeWorkingThreads(active, working, isWorking);
+  placeWorkingThreads(active, working, (thread) => runsInWorking(thread, input));
   const pending =
     input.pendingOrder == null
       ? null
@@ -1393,9 +1400,11 @@ function buildThreadListShelfLayout(
           active: active.filter((thread) => !thread.group),
           isSelected,
         });
-  const returnedInbox = adjacentGroupMembers(
-    sortInboxThreadsByReturn(active, input.inboxReturnAt, listedThreads),
-    true,
+  const returnedInbox = captainsFirst(
+    adjacentGroupMembers(
+      sortInboxThreadsByReturn(active, input.inboxReturnAt, listedThreads),
+      true,
+    ),
   );
   const orderedWorking = adjacentGroupMembers(sortWorkingThreadsBySend(working), true);
   const orderedSnoozed = adjacentGroupMembers(sortSnoozedThreads(snoozed), true);

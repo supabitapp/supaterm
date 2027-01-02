@@ -19,6 +19,7 @@ import { HostPressurePill, type OpenThread } from "./HostPressurePill";
 import {
   dismissThreadUndoNotice,
   extendThreadUndoNotices,
+  registerUndoNoticeList,
   useThreadUndoNotices,
 } from "./thread-undo-notice";
 import { msg, part, plural, useGT, useMessages, type Msg } from "gt-react-native";
@@ -37,6 +38,8 @@ const NOTICE_CONTENT = {
     message: msg({ context: "notice, the thread was unpinned" })`Unpinned`,
     icon: "pin.slash",
   },
+  MovedToCaptain: { message: msg("Moved to captain"), icon: "square.stack.3d.up" },
+  RemovedFromCaptain: { message: msg("Removed from captain"), icon: "square.stack.3d.up" },
 } satisfies Record<Notice["action"], { message: string | Msg; icon: AppSymbolName }>;
 
 /**
@@ -65,6 +68,9 @@ export function ThreadUndoNotice(props: {
   useEffect(() => {
     if (!hasSelectionBar) slotMoved(bottom);
   }, [bottom, hasSelectionBar]);
+  const showsNotices = props.visible && !hasSelectionBar;
+  // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- tells screens beside the list that the module-level notices already show here
+  useEffect(() => (showsNotices ? registerUndoNoticeList() : undefined), [showsNotices]);
   if (!props.visible) return null;
   if (hasSelectionBar) {
     return (
@@ -185,10 +191,11 @@ function ServiceNotice(props: {
   );
 }
 
-function SwipeableUndoNotice(props: {
+export function SwipeableUndoNotice(props: {
   readonly notice: Notice;
-  readonly stack: NoticeStackPlace;
-  readonly onHeightChange: (height: number) => void;
+  readonly stack?: NoticeStackPlace;
+  readonly bottom?: number;
+  readonly onHeightChange?: (height: number) => void;
 }) {
   const gt = useGT();
   const m = useMessages();
@@ -196,7 +203,7 @@ function SwipeableUndoNotice(props: {
   const content = NOTICE_CONTENT[notice.action];
   const count = notice.count ?? 1;
   const message =
-    count <= 1
+    count <= 1 || notice.action === "MovedToCaptain" || notice.action === "RemovedFromCaptain"
       ? m(content.message)
       : notice.action === "Done"
         ? gt`${plural(
@@ -225,14 +232,19 @@ function SwipeableUndoNotice(props: {
     <SwipeableNotice
       label={`${message}. ${notice.title}`}
       stack={props.stack}
+      bottom={props.bottom}
       onDismiss={() => dismissThreadUndoNotice(notice)}
     >
-      <Pressable accessible={false} disabled={!props.stack.onToggle} onPress={props.stack.onToggle}>
+      <Pressable
+        accessible={false}
+        disabled={!props.stack?.onToggle}
+        onPress={props.stack?.onToggle}
+      >
         <Toast
           variant="capsule"
           message={message}
           description={notice.title}
-          recessed={props.stack.depth > 0}
+          recessed={(props.stack?.depth ?? 0) > 0}
           onCollapsedHeightChange={props.onHeightChange}
           icon={content.icon}
           action={<Button label={gt`Undo`} onPress={() => void notice.undo()} />}

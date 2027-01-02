@@ -19,6 +19,15 @@ import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Atom from "effect/reactivity/Atom";
 import * as Dialog from "../../components/ui/Dialog";
 import { pendingThreadCreationLabel } from "@supaterm/client-runtime/pending-thread-creation";
+import {
+  captainCounts,
+  type CaptainCounts,
+  captainMenuState,
+  canRemoveFromCaptain,
+  captainStatus,
+  captainStatusText,
+  selectCaptainConversation,
+} from "@supaterm/client-runtime/state/captain";
 import { errorDisplayMessage } from "@supaterm/client-runtime/errors";
 import { useSelectedThreadComposerMetadata } from "../../state/use-thread-detail";
 import { useAtomMount, useAtomValue } from "@effect/atom-react";
@@ -156,7 +165,12 @@ import { useAppearancePreferences } from "../settings/appearance/AppearancePrefe
 import { collectProviderUsageLimits } from "@supaterm/shared/usageLimits";
 import type { ComposerEditorHandle } from "../../components/ComposerEditor";
 import type { StatusTone } from "../connection/connectionTone";
-import { getComposerDraftSnapshot, setFreshSessionPending } from "../../state/use-composer-drafts";
+import {
+  getComposerDraftSnapshot,
+  setFreshSessionPending,
+  updateComposerDraftSettings,
+  useComposerDraftSettings,
+} from "../../state/use-composer-drafts";
 import type { MarkdownTextSelection } from "../../native/SelectableMarkdownText";
 import { annotateAssistantText } from "./annotateAssistantText";
 import type { AttachPreviewFile } from "../../lib/mediaActionsSource";
@@ -220,9 +234,15 @@ import {
 import { PendingApprovalCard } from "./PendingApprovalCard";
 import { ComposerErrorNotice } from "./ComposerErrorNotice";
 import { ManagedRuntimeModeNotice } from "./ManagedRuntimeModeNotice";
+import { setCaptainActivityShown, useCaptainActivityShown } from "./captainActivity";
+import { CaptainDraftNotice } from "./CaptainDraftNotice";
+import { CaptainRequests } from "./CaptainRequests";
+import { CaptainUndoToast } from "./CaptainUndoToast";
+import { CaptainWorkerBar } from "./CaptainWorkerBar";
 import { CodexCliNotice } from "./CodexCliNotice";
 import { FreshSessionNotice } from "./FreshSessionNotice";
 import { useForkThread } from "./useForkThread";
+import { moveThreadToCaptain, setThreadCaptain } from "./threadCaptainActions";
 import { ComposerFeedback } from "./ComposerFeedback";
 import { ComposerUsageLimits } from "./ComposerUsageLimits";
 import { PendingUserInputCard } from "./PendingUserInputCard";
@@ -546,6 +566,8 @@ function createScreenVisitTracker(screen: {
 // Android's default long-press timeout, when a TextView starts its selection.
 const ANDROID_LONG_PRESS_MS = 400;
 const NO_WORKFLOW_AGENTS_ATOM = Atom.make(undefined);
+const NO_RUNNING_CAPTAIN_ATOM = Atom.make<EnvironmentThreadShell | null>(null);
+const NO_REQUEST_THREADS_ATOM = Atom.make<ReadonlyArray<EnvironmentThreadShell>>([]);
 const NO_RUN_STOP_ATOM = Atom.make<RunStopPresentation | null>(null).pipe(
   Atom.withLabel("mobile-thread-run-stop:empty"),
 );
@@ -585,6 +607,7 @@ function ThreadTimelineFeed(
   },
 ) {
   const { pendingCreationMessage, captainWorking, captainCounts: counts, ...feedProps } = props;
+  const gt = useGT();
   const resolve = useMessages();
   const locale = useLocale();
   const timelineVisibleTurnItems = useTimelineVisibleTurnItems(
@@ -603,6 +626,7 @@ function ThreadTimelineFeed(
       : environmentThreadDetails.sequenceAtom(feedProps.detailRef),
   );
   const [feedCache] = useState(createThreadFeedCache);
+  const activityShown = useCaptainActivityShown(threadKey);
   if (props.feed !== undefined)
     return (
       <McpServerIconsProvider environmentId={feedProps.environmentId}>
@@ -615,7 +639,7 @@ function ThreadTimelineFeed(
     !projectedMessages?.some((message) => message.id === pendingCreationMessage.messageId)
       ? [pendingThreadCreationMessage(pendingCreationMessage)]
       : [];
-  const captain = structure?.projection.thread.captain ?? null;
+  const captain = activityShown ? null : (structure?.projection.thread.captain ?? null);
   const shownTurnItems = selectCaptainConversation(timelineVisibleTurnItems, captain);
   const baseFeed = buildThreadFeed(shownTurnItems, {
     anchoredMessages: pendingCreation,
@@ -642,10 +666,62 @@ function ThreadTimelineFeed(
     pendingAcknowledgments,
     pendingCreation.length > 0 ? pendingCreationMessage : null,
   );
+  const status =
+    captain === null
+      ? null
+      : captainStatus(
+          {
+            rows: timelineVisibleTurnItems,
+            shown: shownTurnItems,
+            sending: pendingAcknowledgments.length > 0 && captainWorking,
+            working: captainWorking,
+            counts,
+          },
+          resolve,
+        );
+  const needsYou = status?.kind === "threads" && status.needsYou;
   return (
     <McpServerIconsProvider environmentId={feedProps.environmentId}>
       <ThreadFeed
         {...feedProps}
+        {...(captain === null
+          ? {}
+          : {
+              // Its turns are hidden, so the line below stands in for the feed's own working row.
+              activeWorkStartedAt: null,
+              runlessWorkActive: false,
+              onOpenAgents: undefined,
+            })}
+        {...(status === null
+          ? {}
+          : {
+              statusLines: [
+                {
+                  key: "captain",
+                  icon:
+                    status.kind === "unanswered"
+                      ? ("exclamationmark.circle" as const)
+                      : needsYou
+                        ? ("questionmark.circle.fill" as const)
+                        : ("circle.dashed" as const),
+                  label: captainStatusText(status, resolve),
+                  active: status.kind === "working",
+                  attention: needsYou,
+                  ...(feedProps.onOpenAgents ? { onOpen: feedProps.onOpenAgents } : {}),
+                  ...(status.kind === "unanswered"
+                    ? {
+                        action: {
+                          label: gt`Show its activity`,
+                          accessibilityLabel: gt`Show captain activity`,
+                          disabled: false,
+                          onPress: () => setCaptainActivityShown(threadKey, true),
+                        },
+                      }
+                    : {}),
+                },
+                ...(feedProps.statusLines ?? []),
+              ],
+            })}
         feed={feed}
         cutOffRun={cutOffRun(
           feedProps.historyControls?.hasMoreHistory ? timelineVisibleTurnItems[0]?.item : undefined,
@@ -814,6 +890,17 @@ function ThreadDetailBody(
   const defaultComposerEditorRef = useRef<ComposerEditorHandle>(null);
   const composerEditorRef = props.draftMode?.editorRef ?? defaultComposerEditorRef;
   const isProviderSubagent = isProviderNativeSubagentThread(props.selectedThread.source);
+  const runningCaptain = useAtomValue(
+    selectedThreadDetailRef === null
+      ? NO_RUNNING_CAPTAIN_ATOM
+      : runningCaptainAtom(selectedThreadDetailRef),
+  );
+  const isCaptain = props.selectedThread.captain != null;
+  const captainRequestThreads = useAtomValue(
+    isCaptain && selectedThreadDetailRef !== null
+      ? captainRequestThreadsAtom(selectedThreadDetailRef)
+      : NO_REQUEST_THREADS_ATOM,
+  );
   const nextPromptSuggestion = useNextPromptSuggestion({
     environmentId: props.environmentId,
     threadId: props.draftMode ? null : props.selectedThread.id,
@@ -1251,7 +1338,8 @@ function ThreadDetailBody(
     }
     if (!ready) return null;
     const childInput = childThreadInputs[0];
-    if (childInput) {
+    // A captain's card above the composer already shows what its threads ask.
+    if (childInput && !isCaptain) {
       return {
         kind: "child-input",
         label: childThreadInputsTitle(childThreadInputs, messages),
@@ -1337,6 +1425,21 @@ function ThreadDetailBody(
     props.queuedRunEdit === null &&
     props.activePendingApproval === null &&
     props.activePendingUserInput === null;
+  const captainsEnabled = props.serverConfig?.settings.captainsEnabled === true;
+  const captainDraftKey =
+    props.draftMode && captainsEnabled ? (props.composerDraftKey ?? null) : null;
+  const startsAsCaptain = useComposerDraftSettings(captainDraftKey).captain === true;
+  const becomeCaptain =
+    captainDraftKey !== null
+      ? startsAsCaptain
+        ? undefined
+        : () => updateComposerDraftSettings(captainDraftKey, { captain: true })
+      : composerTakesCommands &&
+          !props.draftMode &&
+          props.creationState === null &&
+          captainMenuState(props.selectedThread, captainsEnabled) === false
+        ? () => void setThreadCaptain(props.selectedThread, true, messages)
+        : undefined;
   const freshSessionAvailable =
     !props.draftMode &&
     composerTakesCommands &&
@@ -2156,6 +2259,8 @@ function ThreadDetailBody(
                     annotationDraftKey === null ? undefined : handleAnnotateAssistantText
                   }
                   annotationDraftKey={annotationDraftKey ?? undefined}
+                  captainWorking={props.activeThreadBusy || props.activeWorkStartedAt !== null}
+                  captainCounts={captainCounts(props.selectedThread, captainRequestThreads)}
                 />
               </ColumnWidth>
             </WorkspaceMutationIdProvider>
@@ -2308,10 +2413,20 @@ function ThreadDetailBody(
                       thread={props.selectedThread}
                       environmentId={props.environmentId}
                     />
-                    <ChildThreadApprovals
-                      threadRef={selectedThreadDetailRef}
-                      maxHeight={pendingUserInputMaxHeight}
-                    />
+                    {!isCaptain ? (
+                      <ChildThreadApprovals
+                        threadRef={selectedThreadDetailRef}
+                        maxHeight={pendingUserInputMaxHeight}
+                      />
+                    ) : selectedThreadDetailRef !== null &&
+                      props.activePendingUserInput === null ? (
+                      // The captain's own question takes the composer's place, so its threads' wait.
+                      <CaptainRequests
+                        threadRef={selectedThreadDetailRef}
+                        maxHeight={pendingUserInputMaxHeight}
+                        onInputFocusChange={handleOwnedInputFocusChange}
+                      />
+                    ) : null}
                     <ThreadGuestShareBar
                       threadRef={selectedThreadDetailRef}
                       canOperateThread={props.canOperateThread}
@@ -2350,6 +2465,9 @@ function ThreadDetailBody(
                     ) : null}
                     {freshSessionAvailable ? (
                       <FreshSessionNotice threadKey={selectedThreadKey} />
+                    ) : null}
+                    {captainDraftKey !== null && startsAsCaptain ? (
+                      <CaptainDraftNotice draftKey={captainDraftKey} />
                     ) : null}
                     {props.canOperateThread && !props.draftMode ? (
                       <ManagedRuntimeModeNotice
@@ -2508,6 +2626,38 @@ function ThreadDetailBody(
                     </View>
                   ) : (
                     <>
+                      {runningCaptain !== null ? (
+                        <View
+                          className="self-center"
+                          style={{ width: "100%", maxWidth: contentMaxWidth }}
+                        >
+                          <CaptainWorkerBar
+                            captainTitle={runningCaptain.title}
+                            onRemove={
+                              props.canOperateThread &&
+                              canRemoveFromCaptain(props.selectedThread.source, runningCaptain.id)
+                                ? () =>
+                                    void moveThreadToCaptain(
+                                      props.selectedThread,
+                                      {
+                                        from: {
+                                          environmentId: runningCaptain.environmentId,
+                                          threadId: runningCaptain.id,
+                                        },
+                                      },
+                                      messages,
+                                    )
+                                : undefined
+                            }
+                            onOpenCaptain={() =>
+                              openLinkedThread({
+                                environmentId: String(runningCaptain.environmentId),
+                                threadId: String(runningCaptain.id),
+                              })
+                            }
+                          />
+                        </View>
+                      ) : null}
                       {props.draftMode?.controls(draftViewportHeight)}
                       <ThreadComposer
                         commandMenuMaxHeight={commandMenuMaxHeight}
@@ -2546,9 +2696,15 @@ function ThreadDetailBody(
                                   consume: consumeCommand,
                                 }),
                             })}
+                        onBecomeCaptain={becomeCaptain}
                         serverConfig={props.serverConfig}
                         queueCount={props.selectedThreadQueueCount}
                         activeThreadBusy={props.activeThreadBusy}
+                        approvalsToDecline={
+                          props.activePendingUserInput === null
+                            ? props.activePendingApprovals
+                            : undefined
+                        }
                         canStopThread={props.canStopThread}
                         environmentId={props.environmentId}
                         projectCwd={props.threadCwd ?? props.projectWorkspaceRoot}

@@ -9,7 +9,7 @@ import {
 type Approvals = ReadonlyArray<Pick<ThreadPendingApproval, "requestId">>;
 type HeldSend = {
   readonly followUp?: ActiveTurnComposerAction;
-  /** The approvals shown when Send was tapped during dictation. */
+  /** The approvals shown when Send was tapped. */
   readonly approvals?: Approvals | undefined;
 };
 const NO_APPROVALS: Approvals = [];
@@ -87,9 +87,9 @@ function createPasteQueue() {
         missingImages += delta;
       } else if (delta < 0) finish(-delta, true);
     },
-    deferSend: (followUp?: ActiveTurnComposerAction) => {
+    deferSend: (followUp?: ActiveTurnComposerAction, approvals?: Approvals) => {
       if (!pending) return false;
-      held = { followUp };
+      held = { followUp, approvals };
       return true;
     },
     take: (send: HeldSend) => {

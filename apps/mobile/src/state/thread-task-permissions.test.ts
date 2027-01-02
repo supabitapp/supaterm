@@ -18,6 +18,7 @@ import {
   v2Projection,
 } from "../../../../packages/client-runtime/src/state/orchestrationV2TestFixtures";
 import type { DraftComposerImageAttachment } from "../lib/composerImages";
+import { beginQueuedRunEdit, endQueuedRunEdit } from "./queued-run-edit";
 import type { PendingThreadRequests } from "@supaterm/client-runtime/state/thread-requests";
 import { sendApprovalFeedback } from "@supaterm/client-runtime/state/thread-requests";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
@@ -91,18 +92,13 @@ vi.mock("gt-react-native", async (importOriginal) => {
   };
 });
 vi.mock("expo-crypto", () => ({ randomUUID: () => "uuid" }));
-vi.mock("../lib/attachmentUpload", () => ({ prepareTurnAttachments: vi.fn() }));
+vi.mock("../lib/attachmentUpload", async () => {
+  const { Effect } = await import("effect");
+  return {
+    prepareTurnAttachments: vi.fn(() => Effect.succeed({ status: "ready", attachments: [] })),
+  };
+});
 vi.mock("../lib/uuid", () => ({ uuidv4: () => "uuid" }));
-vi.mock("./queued-run-edit", async () => ({
-  ...(await import("./queued-edit-draft-key")),
-  useQueuedRunEdit: () => null,
-  useQueuedRunEditSaving: () => false,
-  getQueuedRunEdit: () => null,
-  visibleComposerDraftKey: (threadKey: string) => threadKey,
-  keptQueuedEditAttachments: () => [],
-  startQueuedRunEditSave: () => () => true,
-  resolveQueuedEditPayload: () => ({ attachments: [] }),
-}));
 vi.mock("./preferences", async () => {
   const { Atom, AsyncResult } = await import("effect/reactivity");
   return { mobilePreferencesAtom: Atom.make(AsyncResult.success({})) };
@@ -292,18 +288,18 @@ describe("mobile task permissions", () => {
       started.resolve();
       return response.promise;
     });
-    const composer = useThreadComposerState(NO_SIDE_CHATS);
+    const composer = useThreadComposerState();
     composer.onChangeDraftMessage("Edited");
     state.clearDraft.mockClear();
     const saving = composer.onSendMessage();
     await started.promise;
     state.thread.id = "other";
-    const other = useThreadComposerState(NO_SIDE_CHATS);
+    const other = useThreadComposerState();
     state.thread.id = "thread";
-    const reopened = useThreadComposerState(NO_SIDE_CHATS);
+    const reopened = useThreadComposerState();
     response.resolve(AsyncResult.fail("rejected"));
     await saving;
-    const retry = useThreadComposerState(NO_SIDE_CHATS);
+    const retry = useThreadComposerState();
 
     expect(state.clearDraft).not.toHaveBeenCalled();
     expect(other.isSavingQueuedEdit).toBe(false);

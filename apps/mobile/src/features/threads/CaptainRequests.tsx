@@ -10,7 +10,7 @@ import { AuthOrchestrationOperateScope } from "@supaterm/contracts/auth";
 import type { ScopedThreadRef } from "@supaterm/contracts/environment";
 import { useGT, useMessages } from "gt-react-native";
 import { useState } from "react";
-import { Pressable, ScrollView, View, type ColorValue } from "react-native";
+import { Pressable, ScrollView, View } from "react-native";
 import Animated, {
   useAnimatedStyle,
   useDerivedValue,
@@ -19,7 +19,9 @@ import Animated, {
 
 import { SymbolView, type AppSymbolName } from "../../components/ui/AppSymbol";
 import { AppText as Text } from "../../components/ui/AppText";
+import { useControlTheme } from "../../components/ui/useControlTheme";
 import { appAtomRegistry } from "../../state/atom-registry";
+import { useEnvironmentServerConfig } from "../../state/entities";
 import { useEnvironmentScope } from "../../state/session";
 import {
   captainRequestsAtom,
@@ -44,6 +46,7 @@ function QuestionBody(props: {
 }) {
   const { thread, question } = props.request;
   const canOperate = useEnvironmentScope(thread.environmentId, AuthOrchestrationOperateScope);
+  const config = useEnvironmentServerConfig(thread.environmentId);
   const requests = useThreadRequests(thread, { approvals: [], userInputs: [question] });
   return (
     <View className="shrink gap-2.5 rounded-[20px] border border-border bg-card-alt p-4">
@@ -54,7 +57,6 @@ function QuestionBody(props: {
         canOperateThread={canOperate}
         pendingUserInput={question}
         maxHeight={props.maxHeight}
-        showHeaders={false}
         staleNote={props.staleNote}
         onInputFocusChange={props.onInputFocusChange}
         drafts={requests.activePendingUserInputDrafts}
@@ -62,6 +64,8 @@ function QuestionBody(props: {
         respondingUserInputId={requests.respondingUserInputId}
         onSelectOption={requests.onSelectUserInputOption}
         onChangeCustomAnswer={requests.onChangeUserInputCustomAnswer}
+        onPauseTimer={requests.onPauseUserInputTimer}
+        supportsQuestionAutoDismiss={config?.settings.autoDismissQuestions !== false}
         onSubmit={requests.onSubmitUserInput}
       />
     </View>
@@ -71,12 +75,11 @@ function QuestionBody(props: {
 function RequestBody(props: {
   readonly request: CaptainRequest;
   readonly maxHeight: DerivedValue<number>;
-  readonly iconColor: ColorValue;
   readonly onInputFocusChange: InputFocusChange;
 }) {
   const gt = useGT();
   const m = useMessages();
-  const { iconColor } = props;
+  const iconColor = useControlTheme().colors["--color-icon-subtle"];
   const staleNote = gt`Its session ended before you answered. Ask the captain to pick it up again.`;
   const { request } = props;
   const { environmentId, id: threadId } = request.thread;
@@ -185,7 +188,6 @@ function DismissQuestion({
 export function CaptainRequests(props: {
   readonly threadRef: ScopedThreadRef;
   readonly maxHeight: DerivedValue<number>;
-  readonly iconColor: ColorValue;
   readonly onInputFocusChange: InputFocusChange;
 }) {
   const gt = useGT();
@@ -263,7 +265,6 @@ export function CaptainRequests(props: {
             key={request.key}
             request={request}
             maxHeight={cardMaxHeight}
-            iconColor={props.iconColor}
             onInputFocusChange={props.onInputFocusChange}
           />
         </Animated.View>

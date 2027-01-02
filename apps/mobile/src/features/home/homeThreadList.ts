@@ -37,6 +37,7 @@ export interface HomeProjectScope {
   readonly projectRefs: ReadonlyArray<ScopedProjectRef>;
   readonly pinned: boolean;
   readonly archived: boolean;
+  readonly offline?: boolean;
 }
 
 function getProjectSortTimestamp(
@@ -80,6 +81,7 @@ export function buildHomeProjectScopes(
       projectRefs: group.memberProjectRefs,
       pinned: group.pinned,
       archived: group.archived,
+      offline: group.offline,
     };
   });
 }

@@ -50,7 +50,7 @@ import { useGT, useMessages } from "gt-react-native";
 const LOCK_SYMBOL: AppSymbolName = { ios: "lock", android: "lock" };
 const PRIVATE_SYMBOL: AppSymbolName = { ios: "checkmark.shield", android: "lock" };
 const EXPIRED_SYMBOL: AppSymbolName = "clock";
-type FillSecret = (value: string) => boolean;
+type FillSecret = (value: string, consume: () => boolean) => boolean;
 const pendingRequests = new Map<string, Set<FillSecret>>();
 
 /** Web's paste fill: the newest pending card in the thread with an empty secret field takes the key. */
@@ -72,7 +72,8 @@ export function SecretRequestCard(props: {
   readonly environmentId: EnvironmentId;
   readonly projectedItem: OrchestrationV2ProjectedTurnItem;
   readonly iconColor: ColorValue;
-  readonly holdPosition: () => (() => void) | undefined;
+  /** Keeps the chat still while text in the card is selected. Absent outside the chat. */
+  readonly holdPosition?: (() => (() => void) | undefined) | undefined;
   readonly continuesWorkLog?: boolean | undefined;
 }) {
   const messages = useMessages();
@@ -125,7 +126,7 @@ function PendingSecretRequestForm(props: {
   readonly environmentId: EnvironmentId;
   readonly item: SecretRequestItem;
   readonly iconColor: ColorValue;
-  readonly holdPosition: () => (() => void) | undefined;
+  readonly holdPosition?: (() => (() => void) | undefined) | undefined;
 }) {
   const messages = useMessages();
   const gt = useGT();
@@ -160,7 +161,13 @@ function PendingSecretRequestForm(props: {
   const [sourceId, setSourceId] = useState<SecretProviderId | null>(null);
   const source = sources.find((candidate) => candidate.id === sourceId) ?? null;
   const [reference, setReference] = useState("");
-  const [values, setValues] = useState<Readonly<Record<string, string>>>({});
+  const [values, renderValues] = useState<Readonly<Record<string, string>>>({});
+  // Two pastes, or typing and a paste, can share a frame; the later one must see the earlier one.
+  const latestValues = useRef(values);
+  const setValues = (next: typeof values) => {
+    latestValues.current = next;
+    renderValues(next);
+  };
   const [submitting, setSubmitting] = useState(false);
   const locked = submitting || !canAnswer;
   const [error, setError] = useState<string | null>(null);
@@ -171,10 +178,11 @@ function PendingSecretRequestForm(props: {
     releasePosition.current?.();
     releasePosition.current = undefined;
   };
-  const fill = useEffectEvent((value: string) => {
+  const fill = useEffectEvent((value: string, consume: () => boolean) => {
     if (inFlight.current || !canAnswer || source !== null) return false;
     const input = inputs.find(
-      (candidate) => candidate.masked && !secretRequestValue(values, candidate.key).trim(),
+      (candidate) =>
+        candidate.masked && !secretRequestValue(latestValues.current, candidate.key).trim(),
     );
     if (!input) return false;
     if (consume()) {
@@ -241,7 +249,7 @@ function PendingSecretRequestForm(props: {
       className="mb-3 gap-3 rounded-[20px] border border-border bg-card-alt p-4"
       onTouchStart={(event) => {
         if (Platform.OS === "ios" && event.target === TextInput.State.currentlyFocusedInput()) {
-          releasePosition.current = props.holdPosition();
+          releasePosition.current = props.holdPosition?.();
         }
       }}
       onBlur={endSelection}
@@ -331,7 +339,7 @@ function PendingSecretRequestForm(props: {
       {(source === null ? inputs : []).map((input) => {
         const value = secretRequestValue(values, input.key);
         const onChangeText = (next: string) =>
-          setValues((current) => ({ ...current, [input.key]: next }));
+          setValues({ ...latestValues.current, [input.key]: next });
         // The field's own text, so a submit never uses a stale render of it.
         const onSubmit = (next: string) => save({ ...values, [input.key]: next });
         return (

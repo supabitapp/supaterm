@@ -582,6 +582,7 @@ export type ComposerDraftSettingsUpdate = Pick<
   | "modelSelection"
   | "runtimeMode"
   | "freshContext"
+  | "captain"
   | "triagePrompt"
   | "workspaceSelection"
   | "project"
@@ -2020,6 +2021,7 @@ export function undoComposerDraftMergeState(
       | "modelSelection"
       | "runtimeMode"
       | "freshContext"
+      | "captain"
       | "triagePrompt"
       | "workspaceSelection",
   >(
@@ -2041,6 +2043,7 @@ export function undoComposerDraftMergeState(
     modelSelection: undoSetting("modelSelection"),
     runtimeMode: undoSetting("runtimeMode"),
     freshContext: undoSetting("freshContext"),
+    captain: undoSetting("captain"),
     triagePrompt: undoSetting("triagePrompt"),
     workspaceSelection: undoSetting("workspaceSelection"),
   };
@@ -2331,7 +2334,10 @@ export const composerDraftUploadSourcesAtom = Atom.make((get): ComposerDraftUplo
   }),
 );
 
-type ComposerDraftSettings = Pick<ComposerDraft, "modelSelection" | "runtimeMode" | "freshContext">;
+type ComposerDraftSettings = Pick<
+  ComposerDraft,
+  "modelSelection" | "runtimeMode" | "freshContext" | "captain"
+>;
 const EMPTY_DRAFT_SETTINGS: ComposerDraftSettings = {};
 
 const composerDraftSettingsAtom = Atom.family((draftKey: string) =>
@@ -2348,7 +2354,8 @@ const composerDraftSettingsAtom = Atom.family((draftKey: string) =>
       (a: ComposerDraftSettings, b: ComposerDraftSettings) =>
         a.modelSelection === b.modelSelection &&
         a.runtimeMode === b.runtimeMode &&
-        a.freshContext === b.freshContext,
+        a.freshContext === b.freshContext &&
+        a.captain === b.captain,
     ),
   ),
 );

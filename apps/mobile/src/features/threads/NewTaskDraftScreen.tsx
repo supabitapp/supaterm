@@ -15,6 +15,7 @@ import { ThreadId } from "@supaterm/contracts/baseSchemas";
 import { PROVIDER_SEND_TURN_MAX_ATTACHMENTS } from "@supaterm/contracts/chatAttachment";
 import type { ThreadGroup } from "@supaterm/contracts/orchestrationV2";
 import { resolveEnvironmentMachineKind } from "@supaterm/contracts/server";
+import { parseCaptainCommand } from "@supaterm/shared/composerTrigger";
 
 import * as Dialog from "../../components/ui/Dialog";
 import { useAtomValue } from "@effect/atom-react";
@@ -42,6 +43,7 @@ import { composerContextImportsAtom } from "../../state/use-composer-drafts";
 import {
   clearComposerDraftContent,
   getComposerDraftSnapshot,
+  setComposerDraftText,
   setStickyNewTaskProject,
   stickyNewTaskProjectAtom,
   updateComposerDraftSettings,
@@ -224,7 +226,8 @@ export function NewTaskDraftScreen(props: {
   );
   const currentRoute = useRoute();
   const { getShare, isLoading: isIncomingShareInboxLoading } = useIncomingShare();
-  const { flowKey, projectScopes, selectedProject, selectedProjectKey, setProject } = flow;
+  const { flowKey, selectedProject, selectedProjectKey, setProject } = flow;
+  const projectScopes = useNewTaskProjectScopes();
   // selectedProject falls back to the environment's first project; only a chosen one counts.
   const hasExplicitProject =
     selectedProject !== null &&
@@ -841,6 +844,7 @@ export function NewTaskDraftScreen(props: {
         clearWorkspaceSelection: true,
         deferAttachmentCleanup: true,
       });
+      updateComposerDraftSettings(draftKey, { captain: undefined });
     }
     // The outbox already holds the task; a kill before the debounced save would bring the draft back.
     void flushComposerDrafts().catch((error) => {

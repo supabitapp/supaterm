@@ -4,15 +4,50 @@ import type { EnvironmentThreadShell } from "@supaterm/client-runtime/state/shel
 import {
   normalizeProviderAccentColor,
   resolveProviderInstanceDisplayName,
+  resolveProviderInstanceInitials,
   shouldShowInstanceBadge,
 } from "@supaterm/client-runtime/state/provider-instance-display";
 import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
 import type { ProviderDriverKind } from "@supaterm/contracts/providerInstance";
+import type { ServerConfig } from "@supaterm/contracts/server";
 
-import type { ThreadListProvider } from "../../state/thread-list-environments";
+import {
+  acpRegistryAgentIdFor,
+  type ThreadListProvider,
+} from "../../state/thread-list-environments";
+
+function withInstanceBadges<Provider extends ThreadListProvider>(
+  providers: ReadonlyArray<Provider>,
+) {
+  const entries = providers.map((provider) => ({
+    ...provider,
+    driverKind: provider.driver,
+    displayName: resolveProviderInstanceDisplayName(provider),
+    accentColor: normalizeProviderAccentColor(provider.accentColor),
+  }));
+  return entries.map((entry) => {
+    const showBadge = shouldShowInstanceBadge(entry, entries);
+    const initials = showBadge ? resolveProviderInstanceInitials(entry, entries) : undefined;
+    return { ...entry, initials, showBadge };
+  });
+}
+
+export type BadgedServerProvider = ReturnType<typeof resolveBadgedServerProviders>[number];
+
+/** A server's providers with the name, accent and badge their account icon shows. */
+export function resolveBadgedServerProviders(config: ServerConfig | null | undefined) {
+  return withInstanceBadges(
+    config?.providers.map((provider) => ({
+      ...provider,
+      acpRegistryAgentId: acpRegistryAgentIdFor(config, provider),
+    })) ?? [],
+  );
+}
+
 export interface ThreadRowProviderInstance {
   readonly driverKind: ProviderDriverKind;
   readonly displayName: string;
+  readonly initials?: string | undefined;
   readonly accentColor?: string | undefined;
   readonly showBadge: boolean;
 }
@@ -24,30 +59,12 @@ function resolveThreadProviderInstance(
 ): ThreadRowProviderInstance | null {
   if (providers === undefined) return null;
   const instanceId = thread.runtime?.providerInstanceId ?? thread.modelSelection.instanceId;
-  const snapshot = providers.find((provider) => provider.instanceId === instanceId);
-  return snapshot ? describeProviderInstance(snapshot, providers) : null;
-}
-
-export function describeProviderInstance(
-  snapshot: ThreadListProvider,
-  providers: ReadonlyArray<ThreadListProvider>,
-): ThreadRowProviderInstance {
-  const entry = {
-    driverKind: snapshot.driver,
-    displayName: resolveProviderInstanceDisplayName(snapshot),
-    accentColor: normalizeProviderAccentColor(snapshot.accentColor),
-  };
-  return {
-    ...entry,
-    showBadge: shouldShowInstanceBadge(
-      { ...entry, enabled: snapshot.enabled, acpRegistryAgentId: snapshot.acpRegistryAgentId },
-      providers.map((provider) => ({
-        driverKind: provider.driver,
-        enabled: provider.enabled,
-        acpRegistryAgentId: provider.acpRegistryAgentId,
-      })),
-    ),
-  };
+  const entry = withInstanceBadges(providers).find(
+    (provider) => provider.instanceId === instanceId,
+  );
+  if (!entry) return null;
+  const { driverKind, displayName, initials, accentColor, showBadge } = entry;
+  return { driverKind, displayName, initials, accentColor, showBadge };
 }
 
 /** Cache per provider-list generation so fresh resolver objects cannot invalidate every memoized row. */

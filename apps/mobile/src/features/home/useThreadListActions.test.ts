@@ -29,7 +29,10 @@ const state = vi.hoisted(() => ({
     environmentId: string;
     input: { threadId: string; orderKey?: string; snoozedUntil?: string; reason?: string };
   }[],
-  dialogs: [] as { onConfirm: () => void; onCancel?: () => void }[],
+  /** The threads each captain runs, and whether all of them could be read. */
+  workers: {} as Record<string, string[]>,
+  workersRead: true,
+  dialogs: [] as { message: string; onConfirm: () => void; onCancel?: () => void }[],
   alerts: [] as {
     title: string;
     buttons?: { text: string; onPress?: () => void }[];
@@ -63,7 +66,7 @@ vi.mock("expo-haptics", () => ({
 vi.mock("../../components/ui/Dialog", () => ({
   alert: (title: string, _message: string, buttons?: { text: string; onPress?: () => void }[]) =>
     state.alerts.push({ title, buttons }),
-  confirm: (dialog: { onConfirm: () => void; onCancel?: () => void }) => state.dialogs.push(dialog),
+  confirm: (dialog: (typeof state.dialogs)[number]) => state.dialogs.push(dialog),
 }));
 vi.mock("../archive/useArchivedThreadSnapshots", () => ({
   refreshArchivedThreadsForEnvironment: (environmentId: string) => {
@@ -104,20 +107,33 @@ vi.mock("../../state/atom-registry", async () => {
               ? new Set(state.holdingEnvironmentIds)
               : atom === "thread-shells"
                 ? state.shells
-                : atom === "side-chats"
-                  ? []
-                  : atom === "queued-thread-keys" || atom === "pending-sync"
-                    ? new Set<string>()
-                    : new Map(
-                        [...state.scopes.keys()].map((environmentId) => [
-                          environmentId,
-                          {
-                            environment: {
-                              capabilities: {},
-                            },
-                          },
-                        ]),
-                      ),
+                : atom.startsWith("workers:")
+                  ? (state.workers[atom.slice("workers:".length)] ?? []).map((id) => ({
+                      id,
+                      source: {},
+                      lineage: {},
+                    }))
+                  : atom === "thread-family"
+                    ? state.workersRead
+                      ? AsyncResult.success({})
+                      : AsyncResult.initial(true)
+                    : atom === "side-chats"
+                      ? []
+                      : atom === "queued-thread-keys" || atom === "pending-sync"
+                        ? new Set<string>()
+                        : new Map(
+                            (atom === "startup-list-settings"
+                              ? [...state.configUnread]
+                              : [...state.scopes.keys()].filter((id) => !state.configUnread.has(id))
+                            ).map((environmentId) => [
+                              environmentId,
+                              {
+                                environment: {
+                                  capabilities: {},
+                                },
+                              },
+                            ]),
+                          ),
   };
   // Real atoms such as composerDraftsAtom go to a real registry; strings are stubbed state.
   return {
@@ -154,7 +170,20 @@ vi.mock("../../state/thread-order", () => ({
   },
 }));
 vi.mock("../../state/threads", () => ({
-  environmentThreadShells: { threadShellsAtom: "thread-shells", sideChatsAtom: () => "side-chats" },
+  environmentThreadShells: {
+    threadShellsAtom: "thread-shells",
+    sideChatsAtom: () => "side-chats",
+    descendantSubagentsAtom: ({ threadId }: { threadId: string }) => `workers:${threadId}`,
+  },
+  threadFamilies: {
+    familyAtom: () => "thread-family",
+    readWithFamily: async (
+      _registry: unknown,
+      _environment: string,
+      _id: string,
+      read: () => unknown,
+    ) => read(),
+  },
   showLatestThreadRows: () => {
     state.holdingEnvironmentIds = state.heldReplay;
   },
@@ -258,6 +287,8 @@ beforeEach(() => {
   state.configUnread = new Set();
   state.requests = [];
   state.shells = [];
+  state.workers = {};
+  state.workersRead = true;
   state.dialogs = [];
   state.alerts = [];
   state.afterRequest = undefined;
@@ -330,23 +361,60 @@ describe("thread list operation permissions", () => {
   });
 });
 
+describe("deleting a captain", () => {
+  const captain = makeThread({
+    id: ThreadId.make("captain"),
+    captain: { promotedAt: "2026-09-02T00:00:00.000Z" } as never,
+  });
+  const message = async () => {
+    await vi.waitFor(() => expect(state.dialogs).toHaveLength(1));
+    return state.dialogs[0]!.message;
+  };
+
+  it("says how many threads go with it", async () => {
+    state.workers = { captain: ["a", "b"] };
+    useThreadListActions().confirmDeleteThread(captain);
+    expect(await message()).toContain("2 threads that this captain runs are deleted with it.");
+  });
+
+  it("does not guess when its threads could not be read", async () => {
+    state.workersRead = false;
+    useThreadListActions().confirmDeleteThread(captain);
+    expect(await message()).toContain("Every thread that this captain runs is deleted with it.");
+  });
+
+  it("does not count a selected thread twice", async () => {
+    state.workers = { captain: ["a", "thread"] };
+    useThreadListActions().confirmDeleteThreads([captain, makeThread()]);
+    const shown = await message();
+    expect(shown).toContain("These 2 threads will be permanently deleted");
+    expect(shown).toContain("1 thread that this captain runs is deleted with it.");
+  });
+
+  it("asks at once for a thread that is no captain", () => {
+    useThreadListActions().confirmDeleteThread(makeThread());
+    expect(state.dialogs).toHaveLength(1);
+    expect(state.dialogs[0]!.message).not.toContain("captain");
+  });
+});
+
 describe("thread actions before a launch has read the config", () => {
   const until = "2099-01-01T00:00:00.000Z";
   const actionsSent = () => state.requests.map(({ action }) => action);
 
-  it("settles, snoozes and undoes both by what the last launch stored", async () => {
+  it("marks Done, snoozes and undoes both by what the last launch stored", async () => {
     state.configUnread.add(primaryEnvironmentId);
     const actions = useThreadListActions();
     const thread = makeThread();
-    expect(await actions.markDone(thread)).toBe(true);
+    expect(await actions.markThreadDone(thread)).toBe(true);
     expect(await actions.reopenThread(thread)).toBe(true);
     expect(await actions.snoozeThread(thread, until)).toBe(true);
     expect(await actions.unsnoozeThread(thread)).toBe(true);
-    expect(await actions.settleThreads([thread])).toBe(1);
+    expect(await actions.markThreadsDone([thread])).toBe(1);
     expect(await actions.reopenThreads([thread])).toBe(1);
     expect(await actions.snoozeThreads([thread], until)).toBe(1);
     expect(await actions.unsnoozeThreads([thread])).toBe(1);
-    const triage = ["settle", "unsettle", "snooze", "unsnooze"];
+    const triage = ["markDone", "reopen", "snooze", "unsnooze"];
     expect(actionsSent()).toEqual([...triage, ...triage]);
     expect(state.alerts).toEqual([]);
 
@@ -362,7 +430,7 @@ describe("thread actions before a launch has read the config", () => {
     state.scopes.delete(primaryEnvironmentId);
     vi.spyOn(state.scopes, "get").mockReturnValue(new Set([AuthOrchestrationOperateScope]));
     const actions = useThreadListActions();
-    expect(await actions.markDone(makeThread())).toBe(false);
+    expect(await actions.markThreadDone(makeThread())).toBe(false);
     expect(await actions.snoozeThread(makeThread(), until)).toBe(false);
     expect(state.requests).toEqual([]);
     expect(state.alerts).toHaveLength(2);
@@ -475,13 +543,20 @@ describe("thread action undo", () => {
     expect(state.archivedRefreshes).toEqual([primaryEnvironmentId]);
   });
 
-  it("restores pin placement and snooze after marking Done, only once", async () => {
+  it.each([
+    ["markThreadDone", "after the launch"],
+    ["markThreadDone", "before the config is read"],
+    ["markThreadsDone", "before the config is read"],
+  ] as const)("restores pin placement and snooze after %s, only once, %s", async (mark, when) => {
+    if (when !== "after the launch") state.configUnread.add(primaryEnvironmentId);
     const thread = makeThread({
       pinnedAt: "2026-09-02T00:00:00.000Z",
       pinOrderKey: "m",
       snoozedUntil: "2099-01-01T09:00:00.000Z",
     });
-    expect(await useThreadListActions().markThreadDone(thread)).toBe(true);
+    const actions = useThreadListActions();
+    if (mark === "markThreadDone") expect(await actions.markThreadDone(thread)).toBe(true);
+    else expect(await actions.markThreadsDone([thread])).toBe(1);
     const undo = readThreadUndoNotice()!.undo;
     expect(readThreadUndoNotice()?.action).toBe("Done");
     await undo();

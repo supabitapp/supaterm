@@ -1,22 +1,17 @@
 import { useMessages } from "gt-react-native";
 
-import { useProjects, useThreadShells } from "../../state/entities";
+import { useProjects } from "../../state/entities";
 import { useMobileProjectGroupingSettings } from "../../state/project-grouping";
-import { buildHomeProjectScopes, sortHomeProjectScopes } from "../home/homeThreadList";
+import { buildHomeProjectScopes } from "../home/homeThreadList";
+import { useProjectsInSidebarOrder } from "../home/projects-in-sidebar-order";
 
-/** The projects a new task can start in, the last used first. */
+/** The projects a new task can start in, in the order of the thread list. */
 export function useNewTaskProjectScopes() {
-  const projects = useProjects();
-  const threads = useThreadShells();
+  const projects = useProjectsInSidebarOrder(useProjects());
   const messages = useMessages();
   const { sidebarProjectGroupingMode } = useMobileProjectGroupingSettings();
-  return sortHomeProjectScopes({
-    scopes: buildHomeProjectScopes(
-      { projects, environmentId: null, projectGroupingMode: sidebarProjectGroupingMode },
-      messages,
-    ),
-    threads,
-    pendingTasks: [],
-    projectSortOrder: "updated_at",
-  });
+  return buildHomeProjectScopes(
+    { projects, environmentId: null, projectGroupingMode: sidebarProjectGroupingMode },
+    messages,
+  );
 }

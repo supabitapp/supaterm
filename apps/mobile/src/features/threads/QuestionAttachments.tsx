@@ -325,6 +325,13 @@ export function QuestionAttachments(
       <ComposerDictationError
         error={voice.state.phase === "error" ? voice.state.error : null}
         code={voice.state.errorCode}
+        onRetry={
+          voice.retry &&
+          (() => {
+            props.onStartAnswer();
+            voice.retry?.();
+          })
+        }
         onDismiss={voice.cancel}
       />
       {showsDictation ? (

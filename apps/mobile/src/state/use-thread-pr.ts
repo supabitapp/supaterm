@@ -106,7 +106,7 @@ export function useThreadPr(thread: EnvironmentThreadShell): ThreadPrPresentatio
   );
   const fresh = useLaunchFresh(pullRequestRef !== null);
   const pullRequestSummary = useEnvironmentQuery(
-    pullRequestRef === null || !demand
+    pullRequestRef === null || !demand || !fresh
       ? null
       : pullRequestSummaryAtom({
           environmentId: thread.environmentId,

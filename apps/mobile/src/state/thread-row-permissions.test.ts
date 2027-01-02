@@ -148,7 +148,11 @@ describe("createThreadRowPermissionsAtom", () => {
     const permissionsAtom = createThreadRowPermissionsAtom({
       launchFreshAtom,
       environmentIdsAtom: Atom.make([ENV_A, ENV_B]),
-      configsAtom: Atom.make(new Map([[ENV_A, serverConfig({ guestSharingEnabled: true })]])),
+      configsAtom: Atom.make(
+        new Map([
+          [ENV_A, serverConfig({ guestSharingEnabled: true, linkedEnvironmentsEnabled: true })],
+        ]),
+      ),
       sessionStateAtom: reading(
         "session",
         AsyncResult.success(sessionState([AuthOrchestrationOperateScope])),

@@ -171,6 +171,7 @@ export function buildComposerSlashCommandItems(
     readonly offersSecret?: boolean;
     /** Supaterm's `/clear` replaces the provider's, which would clear a session Supaterm still treats as live. */
     readonly offersFreshSession?: boolean;
+    readonly offersCaptain?: boolean;
     /** Supaterm's `/fork` replaces the provider's, which would fork a session Supaterm does not track. */
     readonly offersFork?: boolean;
     readonly selectedProviderStatus: Pick<ServerProvider, "driver" | "slashCommands"> | null;
@@ -215,6 +216,15 @@ export function buildComposerSlashCommandItems(
       command: "clear",
       label: "/clear",
       description: resolve(msg("Start a fresh session")),
+    });
+  }
+  if (input.offersCaptain && "captain".includes(query)) {
+    items.push({
+      id: "cmd:captain",
+      type: "slash-command",
+      command: "captain",
+      label: "/captain",
+      description: resolve(msg("Make this thread a captain that runs other threads")),
     });
   }
   if (input.offersFork && "fork".includes(query)) {
@@ -359,6 +369,8 @@ export function useComposerCommandMenu({
   readonly onOpenModelPicker: () => void;
   /** Arms a fresh session for the next message; absent where `/clear` is unavailable. */
   readonly onFreshSession?: () => void;
+  /** Makes this thread or draft a captain; absent where `/captain` is unavailable. */
+  readonly onBecomeCaptain?: (() => void) | undefined;
   /** Forks the thread; absent where `/fork` is unavailable. */
   readonly onForkLatest?: ForkLatest;
   /** `/secret` opens the add-secret sheet, which inserts where the command was typed. */
@@ -507,6 +519,7 @@ export function useComposerCommandMenu({
           offersUsageLimits,
           offersSideChat,
           offersFreshSession: onFreshSession !== undefined,
+          offersCaptain: onBecomeCaptain !== undefined,
           offersFork: onForkLatest !== undefined,
           offersSecret: onAddSecret !== undefined,
           selectedProviderStatus: selectedProviderStatus
@@ -895,6 +908,10 @@ export function useComposerCommandMenu({
     }
     if (item.type === "slash-command" && item.command === "clear" && onFreshSession) {
       clearTriggerThen(onFreshSession);
+      return;
+    }
+    if (item.type === "slash-command" && item.command === "captain" && onBecomeCaptain) {
+      clearTriggerThen(onBecomeCaptain);
       return;
     }
     if (item.type === "slash-command" && item.command === "fork" && onForkLatest) {

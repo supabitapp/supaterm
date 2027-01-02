@@ -120,19 +120,21 @@ vi.mock("../sharing/IncomingShareProvider", () => ({
 vi.mock("../layout/workspace/useSelectWorkspaceDetail", () => ({
   useSelectWorkspaceDetail: () => harness.selectDetail,
 }));
+vi.mock("./use-new-task-project-scopes", () => ({
+  useNewTaskProjectScopes: () => [
+    {
+      key: "app",
+      title: "app",
+      representative: regular,
+      projects: [regular],
+      projectRefs: [{ environmentId, projectId: regular.id }],
+      pinned: false,
+      archived: false,
+    },
+  ],
+}));
 vi.mock("./new-task-flow-provider", () => ({
   useServedNewTaskFlow: () => ({
-    projectScopes: [
-      {
-        key: "app",
-        title: "app",
-        representative: regular,
-        projects: [regular],
-        projectRefs: [{ environmentId, projectId: regular.id }],
-        pinned: false,
-        archived: false,
-      },
-    ],
     selectedEnvironmentId: environmentId,
     selectedProject: regular,
     setProject: harness.setProject,
