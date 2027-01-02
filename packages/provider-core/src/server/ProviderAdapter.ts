@@ -42,6 +42,7 @@ import {
   RuntimeMode,
 } from "@supaterm/contracts/providerPolicy";
 import type { ServerProviderAuth } from "@supaterm/contracts/server";
+import type { ResponseStreamingMode } from "@supaterm/contracts/settings";
 import * as Context from "effect/Context";
 import * as Redacted from "effect/Redacted";
 import * as Schema from "effect/Schema";
@@ -654,6 +655,7 @@ export interface ProviderAdapterEnsureThreadInput {
 }
 
 export interface ProviderAdapterTurnInput {
+  readonly responseStreamingMode?: ResponseStreamingMode;
   readonly appThread: OrchestrationV2AppThread;
   readonly threadId: ThreadId;
   readonly runId: RunId;
@@ -781,8 +783,6 @@ export interface ProviderAdapterRollbackThreadInput {
 }
 
 export interface ProviderAdapterForkThreadInput {
-  /** A later run is active, possibly in a different provider session. */
-  readonly sourceBusy?: boolean;
   /** Recheck after copying an unbounded history outside the source's startup lease. */
   readonly sourceAdvanced?: Effect.Effect<boolean>;
   readonly sourceProviderThread: OrchestrationV2ProviderThread;
@@ -1055,6 +1055,12 @@ export interface ProviderAdapterSessionRuntime {
   readonly preparedCompactionBlocked?: (
     providerThread: OrchestrationV2ProviderThread,
   ) => Effect.Effect<boolean>;
+  /**
+   * Called only while no turn runs on the provider thread. Adds what the source session gained
+   * after the cut to the copy and returns the same provider thread on the copy, or null when the
+   * source moved on (its cut is gone) and the caller compacts as before. A thread still on the
+   * source means it owns work a switch would end; the caller keeps the unchanged copy.
+   */
   readonly applyPreparedCompaction?: (input: {
     readonly providerThread: OrchestrationV2ProviderThread;
     readonly prepared: ProviderAdapterPreparedCompaction;

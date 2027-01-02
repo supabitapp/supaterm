@@ -1254,6 +1254,34 @@ describe("ClaudeAdapter query policy, launch args, MCP config & redaction", () =
     assert.notInclude(withoutMcp, "## Supaterm browser");
   });
 
+  it("leaves a captain only Supaterm's tools, whatever its launch arguments add", () => {
+    const options = ClaudeAdapter.makeClaudeQueryOptions({
+      modelSelection: CLAUDE_TEST_MODEL_SELECTION,
+      nativeThreadId: "native-captain",
+      resume: false,
+      cwd: "/workspace",
+      captain: true,
+      mcpServers: { supaterm: { type: "http", url: "http://127.0.0.1/mcp" } },
+      toolSearchOverride: "true",
+      environment: { HOME: "/home/user" },
+      settings: {
+        ...AUTO_COMPACT_CLAUDE_SETTINGS,
+        launchArgs: "--tools Bash --mcp-config ./mcp.json --plugin-dir ./a --verbose",
+      },
+    });
+    assert.deepEqual(options.tools, []);
+    assert.isTrue(options.strictMcpConfig);
+    assert.isUndefined(options.plugins);
+    for (const flag of ["tools", "mcp-config", "plugin-dir"])
+      assert.notProperty(options.extraArgs, flag);
+    assert.property(options.extraArgs, "verbose");
+    assert.deepEqual(options.env, { HOME: "/home/user", ENABLE_CLAUDEAI_MCP_SERVERS: "false" });
+    assert.nestedPropertyVal(options.settings, "env.ENABLE_TOOL_SEARCH", "false");
+    const { append = "" } = options.systemPrompt as { readonly append?: string };
+    assert.notInclude(append, "<pull_request_linking>");
+    assert.notInclude(append, "delegate_task");
+  });
+
   it("dates cache expiry from the request start", () => {
     const requestedAt = DateTime.makeUnsafe("2026-08-29T00:00:00.000Z");
     for (const [hourTokens, fiveMinuteTokens, expiry] of [

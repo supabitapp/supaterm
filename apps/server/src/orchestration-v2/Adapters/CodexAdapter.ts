@@ -902,6 +902,17 @@ const isProviderAdapterRuntimeRequestResponseError = Schema.is(
   ProviderAdapter.ProviderAdapterRuntimeRequestResponseError,
 );
 
+/** Lets MCP prompts through and refuses every other one, so nothing leaves the sandbox. */
+const CODEX_MCP_PROMPTS_ONLY = {
+  granular: {
+    mcp_elicitations: true,
+    request_permissions: false,
+    rules: false,
+    sandbox_approval: false,
+    skill_approval: false,
+  },
+} satisfies CodexSchema.V2AskForApproval;
+
 function codexRuntimeModeTurnDefaults(runtimeMode: RuntimeMode): {
   readonly approvalPolicy: CodexSchema.V2AskForApproval;
   readonly approvalsReviewer: CodexSchema.V2ApprovalsReviewer;
@@ -935,15 +946,7 @@ function codexRuntimeModeTurnDefaults(runtimeMode: RuntimeMode): {
     case "full-access":
       return {
         // `never` also rejects browser and app access prompts before the client sees them.
-        approvalPolicy: {
-          granular: {
-            mcp_elicitations: true,
-            request_permissions: false,
-            rules: false,
-            sandbox_approval: false,
-            skill_approval: false,
-          },
-        },
+        approvalPolicy: CODEX_MCP_PROMPTS_ONLY,
         approvalsReviewer: "user",
         sandboxPolicy: {
           type: "dangerFullAccess",
@@ -956,15 +959,16 @@ const codexTurnPermissions = Effect.fnUntraced(function* (
   runtimePolicy: ProviderAdapter.ProviderAdapterRuntimePolicy,
   captain = false,
 ) {
-  // Codex always offers `apply_patch`; only the sandbox keeps a captain from editing.
+  const runtimeModeDefaults = codexRuntimeModeTurnDefaults(runtimePolicy.runtimeMode);
+  // Codex always offers `apply_patch`; only the sandbox keeps a captain from editing. Supaterm's
+  // tools still ask for approval as they do for any other thread in this mode.
   if (captain) {
     return {
-      approvalPolicy: "never" as const,
-      approvalsReviewer: "user" as const,
+      approvalPolicy: CODEX_MCP_PROMPTS_ONLY,
+      approvalsReviewer: runtimeModeDefaults.approvalsReviewer,
       sandboxPolicy: { type: "readOnly" as const },
     };
   }
-  const runtimeModeDefaults = codexRuntimeModeTurnDefaults(runtimePolicy.runtimeMode);
   const approvalPolicy =
     runtimePolicy.approvalPolicy === undefined
       ? runtimeModeDefaults.approvalPolicy
@@ -1026,7 +1030,6 @@ function codexCyberAccess(
   return descriptor?.type === "select" ? { defaultProgram: descriptor.currentValue } : undefined;
 }
 
-// Without an explicit effort Codex falls back to config.toml, which may name one the model rejects.
 /** What an option nobody picked shows as: the user's Codex config, else the catalog default. */
 function codexOptionDefault(
   models: ReadonlyArray<ServerProviderModel>,
@@ -1039,6 +1042,7 @@ function codexOptionDefault(
   return descriptor?.type === "select" ? descriptor.currentValue : undefined;
 }
 
+// Without an explicit effort Codex falls back to config.toml, which may name one the model rejects.
 function codexReasoningEffort(
   models: ReadonlyArray<ServerProviderModel>,
   modelSelection: ModelSelection,
@@ -1077,6 +1081,7 @@ export const buildCodexTurnStartParams = Effect.fn("CodexAdapter.buildCodexTurnS
     readonly modelSelection: ModelSelection;
     readonly models?: ReadonlyArray<ServerProviderModel>;
     readonly hasSupatermMcp?: boolean;
+    readonly captain?: boolean;
     readonly browserToolsAvailable?: boolean;
     readonly deviceToolsAvailable?: boolean;
     readonly subscriptionSharing?: boolean;
@@ -1120,6 +1125,7 @@ export const buildCodexTurnStartParams = Effect.fn("CodexAdapter.buildCodexTurnS
               browser: input.browserToolsAvailable ?? true,
               device: input.deviceToolsAvailable ?? false,
               nativeSubagents: input.subscriptionSharing !== true,
+              captain: input.captain === true,
             },
           )
         : undefined;
@@ -1907,6 +1913,19 @@ type CodexSubAgentActivityItem = Extract<
   { readonly type: "subAgentActivity" }
 >;
 
+/** Codex still offers `apply_patch` and its subagents, which run without a shell and read-only. */
+const CODEX_CAPTAIN_CONFIG = {
+  "features.shell_tool": false,
+  "features.unified_exec": false,
+  "features.view_image": false,
+  "features.image_generation": false,
+  "features.multi_agent": false,
+  "features.multi_agent_v2": false,
+  "features.apps": false,
+  "features.plugins": false,
+  web_search: "disabled",
+} as const;
+
 /**
  * Codex waits this long for MCP servers before the first model request and
  *   leaves out any server still starting (default 1 s, too short for cold
@@ -2063,8 +2082,6 @@ function codexThreadRuntimeParams(input: {
           url: mcpSession.endpoint,
           tool_timeout_sec: CODEX_SUPATERM_MCP_TOOL_TIMEOUT_SEC,
           http_headers: { Authorization: mcpSession.authorizationHeader },
-          // Nothing else can approve a captain's calls: its turns never ask.
-          ...(captain ? { default_tools_approval_mode: "approve" } : {}),
         };
   const tools = mcpSession?.tools ?? McpProviderSession.EMPTY_MCP_PROVIDER_SESSION_TOOLS;
   const mcpServerConfig: Record<string, Schema.Json> =
@@ -2748,6 +2765,8 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
   yield* mcpSessions.showsApprovalRequests(adapterOptions.instanceId);
   const { clientFactory, digest, fileSystem, idAllocator, serverConfig } = adapterOptions;
   const continuationRequests = adapterOptions.continuationRequests;
+  // A frozen app-server holds its threads' writer locks until it is force killed.
+  const closingAppServers = new Set<Deferred.Deferred<void>>();
   return ProviderAdapter.ProviderAdapter.of({
     instanceId: adapterOptions.instanceId,
     driver: CODEX_PROVIDER,
@@ -7768,6 +7787,7 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
                 context,
                 nativeItemId: nativeRequestId,
                 nativeRequestId,
+                responseMode: "blocking",
                 questions: [],
               });
               const answers = yield* awaitUserInputAnswers({
@@ -9699,6 +9719,7 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
               runtimePolicy: turnInput.runtimePolicy,
               modelSelection: turnInput.modelSelection,
               hasSupatermMcp: mcpSession !== undefined,
+              captain: McpProviderSession.isCaptainSession(mcpSession),
               browserToolsAvailable: mcpSession?.browserToolsAvailable ?? true,
               deviceToolsAvailable: mcpSession?.capabilities?.has("device") ?? false,
               subscriptionSharing: adapterOptions.resolveRuntime !== undefined,
@@ -10539,31 +10560,63 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
           compactThread: Effect.fn("CodexAdapter.compactThread")(
             function* (turnInput) {
               const threadId = yield* getNativeThreadId(turnInput.providerThread);
-              // Codex compacts on the thread's committed model; a picker change since the last turn
-              // only reaches it through turn/start, which compaction skips.
-              const effort = codexReasoningEffort(
-                adapterOptions.models === undefined ? [] : yield* adapterOptions.models,
-                turnInput.modelSelection,
-              );
+              const { modelSelection } = turnInput;
+              const models =
+                adapterOptions.models === undefined ? [] : yield* adapterOptions.models;
+              const effort = codexReasoningEffort(models, modelSelection);
+              // ChatGPT subscription sharing rejects service tiers. Codex keeps the thread's last
+              // speed when none is sent, and null would also drop the one in the user's config.
+              const serviceTier =
+                adapterOptions.resolveRuntime === undefined
+                  ? (getCodexServiceTierOptionValue(modelSelection) ??
+                    codexOptionDefault(models, modelSelection.model, "serviceTier"))
+                  : undefined;
+              // thread/compact/start takes no model: Codex would compact with the last turn's, which
+              // may be one the user switched away from. A Codex without this request still does.
               yield* client
                 .request("thread/settings/update", {
                   threadId,
-                  model: turnInput.modelSelection.model,
+                  model: modelSelection.model,
                   ...(effort === undefined ? {} : { effort }),
+                  ...(serviceTier === undefined ? {} : { serviceTier }),
                 })
-                .pipe(withAppServerDeadline("thread/settings/update"));
+                .pipe(
+                  Effect.catchIf(isCodexUnknownMethodError, (cause) =>
+                    Effect.logWarning("orchestration-v2.codex-compaction-model-update-failed", {
+                      cause,
+                    }),
+                  ),
+                  withAppServerDeadline("thread/settings/update"),
+                );
               yield* Ref.update(pendingRootTurns, (current) =>
                 new Map(current).set(threadId, { turnInput }),
               );
-              // Cleared on interrupt too, as startTurn does: an interrupted start
-              // must not adopt the native turn that a late turn/started reports.
-              yield* client.request("thread/compact/start", { threadId }).pipe(
-                Effect.onError(() =>
-                  Ref.update(pendingRootTurns, (current) => {
-                    const next = new Map(current);
-                    next.delete(threadId);
-                    return next;
-                  }),
+              const compact = client.request("thread/compact/start", { threadId });
+              let request: Fiber.Fiber<unknown, unknown> | undefined;
+              // Codex still runs a compaction stopped before its answer. Until that turn ends it is
+              // an orphan, so the next message neither adopts it nor starts beside it.
+              yield* awaitOrphanTurn(threadId).pipe(
+                Effect.andThen(compact.pipe(Effect.forkIn(scope, { startImmediately: true }))),
+                Effect.tap((fiber) => Effect.sync(() => (request = fiber))),
+                Effect.flatMap(Fiber.join),
+                Effect.onError((cause) =>
+                  Effect.gen(function* () {
+                    const pending = yield* Ref.get(pendingRootTurns);
+                    if (pending.get(threadId)?.turnInput !== turnInput) return;
+                    yield* Ref.update(pendingRootTurns, (current) => {
+                      const next = new Map(current);
+                      next.delete(threadId);
+                      return next;
+                    });
+                    if (request === undefined || !Cause.hasInterruptsOnly(cause)) return;
+                    orphanTurns.set(threadId, { ended: yield* Deferred.make<void>() });
+                    yield* Fiber.await(request).pipe(
+                      Effect.flatMap((exit) =>
+                        Exit.isFailure(exit) ? endOrphanTurn(threadId) : Effect.void,
+                      ),
+                      Effect.forkIn(scope),
+                    );
+                  }).pipe(turnTerminalizationPermit.withPermits(1)),
                 ),
               );
             },

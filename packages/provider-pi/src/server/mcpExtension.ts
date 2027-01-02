@@ -686,7 +686,9 @@ export default async function supatermMcpExtension(pi: ExtensionAPI) {
   // bridge as the credential owner: mcp.json overrides native registrations.
   const supportsExposure = "registerMcpServer" in pi && typeof pi.registerMcpServer === "function";
   const directTools = new Set(["orchestrator_capabilities", "delegate_task", "task_status"]);
-  let deferOptionalTools = supportsExposure;
+  // A captain has few tools and must speak through one of them, so all of them load up front.
+  const canDefer = env(piMcpConfig.CAPTAIN_ENV) !== "1";
+  let deferOptionalTools = supportsExposure && canDefer;
   let catalog: ReadonlyArray<McpTool> = [];
 
   const client = createMcpClient(endpoint, token);

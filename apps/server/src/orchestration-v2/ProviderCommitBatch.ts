@@ -397,7 +397,9 @@ export const make = Effect.fn("ProviderCommitBatch.make")(function* (
   yield* Effect.forever(
     Effect.gen(function* () {
       const batch = nextBatch(yield* Clock.currentTimeMillis);
-      if (batch === undefined) return yield* Queue.take(wake);
+      if (batch === Infinity) return yield* Queue.take(wake);
+      if (typeof batch === "number")
+        return yield* Queue.take(wake).pipe(Effect.timeoutOption(batch));
       const taken = yield* commitPrefix(batch.units, batch.reason);
       let released = batch.dequeued;
       if (taken < batch.units.length) {
@@ -543,7 +545,10 @@ export const make = Effect.fn("ProviderCommitBatch.make")(function* (
               false,
             );
           } else {
-            if (stream.reopened > 0) stream.finishing = true;
+            if (stream.reopened > 0) {
+              stream.finishing = true;
+              Queue.offerUnsafe(wake, undefined);
+            }
             if (signal._tag === "End") reply = Effect.succeed(true);
             else if (signal._tag === "Failure") reply = Effect.failCause(signal.cause);
             else {
@@ -592,6 +597,6 @@ export const make = Effect.fn("ProviderCommitBatch.make")(function* (
     draining = true;
     return barrier(Effect.void);
   });
-  if (enabled) yield* Effect.addFinalizer(() => drain);
+  yield* Effect.addFinalizer(() => drain);
   return { barrier, consume, pendingTurnReports, wakeWorker, drain };
 });

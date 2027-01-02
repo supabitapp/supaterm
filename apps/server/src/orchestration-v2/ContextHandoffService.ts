@@ -148,7 +148,7 @@ export function visibleDeltaRunOrdinals(
 }
 
 /** Drops rolled-back runs and cancelled queued messages, which are not part of the conversation. */
-function visibleConversationItems(
+export function visibleConversationItems(
   projection: Pick<OrchestrationV2ThreadProjection, "runs" | "attempts">,
   items: ReadonlyArray<OrchestrationV2TurnItem>,
 ): ReadonlyArray<OrchestrationV2TurnItem> {
@@ -282,7 +282,7 @@ const SIDE_CHAT_CONTEXT_MAX_CHARS = 8_000;
 
 const SIDE_CHAT_DIGEST_PAGE_SIZE = 32;
 
-/** The item types `summarizeSideChatItem` renders. */
+/** The item types `summarizeSideChatItem` renders, and the wakes `readAgentReports` does. */
 const SIDE_CHAT_DIGEST_TYPES = [
   "user_message",
   "assistant_message",
@@ -351,34 +351,26 @@ export const readSideChatDigest = Effect.fn("orchestrationV2.contextHandoff.read
     const lines: Array<SideChatDigestLine> = [];
     const reported = new Set<string | null>();
     let size = 0;
-    let before: Pick<OrchestrationV2TurnItem, "ordinal" | "id"> | undefined;
-    while (true) {
-      const page = yield* projectionStore.getTurnItemTail(source.thread.id, {
-        runIds,
-        types: SIDE_CHAT_DIGEST_TYPES,
-        limit: SIDE_CHAT_DIGEST_PAGE_SIZE,
-        before,
-      });
-      for (const item of visibleConversationItems(source, page)) {
-        const line = summarizeSideChatItem(item);
-        if (line === null) continue;
-        // A truncated line is a V8 slice that keeps the item's whole text alive. The copy lets the
-        // page go, so large messages do not pile up across pages.
-        lines.push({
-          runId: item.runId,
-          line: detachString(line),
+    const forkWake = summarizedForkRunId === undefined ? [] : [summarizedForkRunId];
+    for (const selection of [
+      { runIds, types: SIDE_CHAT_DIGEST_TYPES },
+      { runIds: forkWake, types: ["notification"] as const },
+    ]) {
+      let before: Pick<OrchestrationV2TurnItem, "ordinal" | "id"> | undefined;
+      while (true) {
+        const page = yield* projectionStore.getTurnItemTail(source.thread.id, {
+          ...selection,
+          limit: SIDE_CHAT_DIGEST_PAGE_SIZE,
+          before,
         });
         for (const item of visibleConversationItems(source, page)) {
           for (const line of item.type === "notification"
             ? yield* readAgentReports(projectionStore, source.thread.id, item, reported)
-            : [summarizeDeltaItem(item)]) {
+            : [summarizeSideChatItem(item)]) {
             if (line === null) continue;
             // A truncated line is a V8 slice that keeps the item's whole text alive. The copy lets
             // the page go, so large messages do not pile up across pages.
-            lines.push({
-              runId: item.runId,
-              line: Buffer.from(line, "utf16le").toString("utf16le"),
-            });
+            lines.push({ runId: item.runId, line: detachString(line) });
             size += line.length + 1;
             // The line that crosses the cap stays in, so the formatter still reports the truncation.
             if (size >= SIDE_CHAT_CONTEXT_MAX_CHARS) return lines.reverse();
@@ -471,6 +463,27 @@ export function sideChatTurnNote(input: {
     "Answer here; do not continue or redo the main thread's task.",
   ].join("\n");
 }
+
+/** The summary that moves a thread to a fresh session of the same provider after its own was lost. */
+export const isRecoverySummary = (handoff: OrchestrationV2ContextHandoff): boolean =>
+  handoff.strategy === "full_thread_summary" &&
+  handoff.fromProviderThreadIds.includes(handoff.toProviderThreadId);
+
+/** Whether the session a turn ran in was lost since, so the current one never held it natively. */
+export const ranInLostSession = (
+  attempt: Pick<OrchestrationV2RunAttempt, "providerThreadId" | "nativeThreadId">,
+  runOrdinal: number,
+  currentNativeThreadId: string | null | undefined,
+  handoffs: ReadonlyArray<OrchestrationV2ContextHandoff>,
+): boolean =>
+  (attempt.nativeThreadId === undefined || attempt.nativeThreadId !== currentNativeThreadId) &&
+  handoffs.some(
+    (handoff) =>
+      handoff.toProviderThreadId === attempt.providerThreadId &&
+      isRecoverySummary(handoff) &&
+      handoff.coveredRunOrdinals.from <= runOrdinal &&
+      handoff.coveredRunOrdinals.to >= runOrdinal,
+  );
 
 /** Side chat context is prepended to the provider prompt, never replayed as budgeted history. */
 export const isSideChatContextHandoff = (handoff: OrchestrationV2ContextHandoff): boolean =>

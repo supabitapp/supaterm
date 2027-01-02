@@ -861,6 +861,7 @@ export const AntigravityDriver: ProviderDriver<
           : { ANTIGRAVITY_SERVER_CSRF_TOKEN: profileMcpCsrfToken };
       const { makeAntigravityAcpRuntime, spawnAcpAgent } = yield* loadAcpSupport;
       let sharedLogFile: string | undefined;
+      let sharedCsrfToken: string | undefined;
       const sessionServers = (servers: ReadonlyArray<McpServer> = []) =>
         servers.filter((server) => !profileMcpNames.includes(String(server.name)));
       const httpServers = sessionServers(runtimeInput.httpMcpServers);
@@ -897,7 +898,11 @@ export const AntigravityDriver: ProviderDriver<
                   key: sharedProcessKey(executable, shared, mcpServers),
                   start: startSharedProcess(
                     spawnAcpAgent,
-                    { ...spawn, cwd: profileDirectory, env: shared.process },
+                    {
+                      ...spawn,
+                      cwd: profileDirectory,
+                      env: { ...shared.process, ...csrfEnvironment },
+                    },
                     profileMcpLogFile,
                     profileMcpCsrfToken,
                   ),

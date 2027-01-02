@@ -564,6 +564,11 @@ interface PromptBaseline {
 
 const promptBaselines = new WeakMap<object, PromptBaseline>();
 
+// The error step of each session log whose latest prompt lost its stream before an answer, so
+// the next prompt knows without reading the log. Losing an entry costs one more failed prompt.
+const lostStreams = new Map<string, number>();
+const MAX_LOST_STREAMS = 256;
+
 const sameSessionLog = Effect.fnUntraced(function* ({
   root,
   sessionId,

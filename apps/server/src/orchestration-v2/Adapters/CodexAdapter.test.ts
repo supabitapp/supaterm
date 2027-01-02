@@ -1217,6 +1217,80 @@ describe("CodexAdapter model, approvals, MCP & steering", () => {
       }).pipe(Effect.scoped, Effect.provide(layerAdapterTest)),
   );
 
+  it.effect.each([
+    { runtimeMode: "approval-required" as const, reviewer: "user", asks: true },
+    { runtimeMode: "auto" as const, reviewer: "auto_review", asks: true },
+    { runtimeMode: "full-access" as const, reviewer: "user", asks: false },
+  ])(
+    "gives a captain in $runtimeMode only Supaterm's tools, approved as in any other thread",
+    ({ runtimeMode, reviewer, asks }) =>
+      Effect.gen(function* () {
+        const scenario = `captain-${runtimeMode}`;
+        let response: unknown;
+        yield* (yield* McpProviderSessions.McpProviderSessions).set({
+          environmentId: EnvironmentId.make("environment-codex-captain"),
+          threadId: ThreadId.make(`thread-${scenario}`),
+          providerSessionId: `provider-session-${scenario}`,
+          providerInstanceId: CODEX_DEFAULT_INSTANCE_ID,
+          endpoint: "http://127.0.0.1:43123/mcp",
+          authorizationHeader: "Bearer test",
+          browserToolsAvailable: false,
+          capabilities: new Set(["captain"]),
+        });
+        const { controller, thread } = yield* openCodexHarness({
+          scenario,
+          client: {
+            onRequest: (method, _params, _ctrl, fallback) =>
+              method === "config/read"
+                ? Effect.succeed({
+                    config: { mcp_servers: { notes: { command: "node" } } },
+                    origins: {},
+                  })
+                : fallback(),
+            onTurnStart: ({ threadId, turnId, controller }) =>
+              Effect.gen(function* () {
+                response = yield* controller.sendServerRequest("mcpServer/elicitation/request", {
+                  threadId,
+                  turnId,
+                  serverName: "supaterm-direct",
+                  mode: "form",
+                  message: 'Allow the supaterm-direct MCP server to run tool "delegate_task"?',
+                  requestedSchema: { type: "object", properties: {} },
+                });
+                yield* controller.completeTurn({ threadId, turnId, status: "completed" });
+              }),
+          },
+        });
+        const turn = yield* thread.startTurn("Ship it.", { runtimePolicy: { runtimeMode } });
+        if (asks) {
+          const request = yield* turn.awaitRequest();
+          assert.isUndefined(response);
+          yield* turn.respond({ requestId: request.id, decision: "decline" });
+        }
+        yield* turn.awaitTerminal();
+        assert.propertyVal(response, "action", asks ? "decline" : "accept");
+
+        const paramsOf = (method: string) =>
+          controller.requests().find((request) => request.method === method)?.params as Record<
+            string,
+            unknown
+          >;
+        const config = paramsOf("thread/start")["config"] as Record<string, unknown>;
+        assert.equal(config["features.shell_tool"], false);
+        assert.equal(config["mcp_servers.notes.enabled"], false);
+        for (const server of ["supaterm", "supaterm-direct"])
+          assert.notProperty(config[`mcp_servers.${server}`], "default_tools_approval_mode");
+        const started = paramsOf("turn/start");
+        assert.deepEqual(started["sandboxPolicy"], { type: "readOnly" });
+        assert.equal(started["approvalsReviewer"], reviewer);
+        assert.deepNestedInclude(started, {
+          "approvalPolicy.granular.mcp_elicitations": true,
+          "approvalPolicy.granular.sandbox_approval": false,
+        });
+        assert.deepEqual(Object.keys(started["additionalContext"] as object), ["supaterm_runtime"]);
+      }).pipe(Effect.scoped, Effect.provide(layerAdapterTest)),
+  );
+
   it.effect("remembers a built-in tool across Codex sessions and asks again after revocation", () =>
     Effect.gen(function* () {
       const serverSettings = yield* ServerSettings.ServerSettingsService;
@@ -3183,24 +3257,21 @@ describe("CodexAdapter compaction, hooks, audio, effort & thread resume", () => 
       const turn = yield* thread.compact("/compact", {
         modelSelection: {
           ...CODEX_TEST_MODEL_SELECTION,
-          model: "gpt-6-luna",
+          model: "gpt-switched-to",
           options: [{ id: "reasoningEffort", value: "high" }],
         },
       });
       assert.equal((yield* turn.awaitTerminal()).status, "completed");
-      const requests = controller.requests();
-      const settingsUpdate = requests.findIndex(
-        (request) => request.method === "thread/settings/update",
-      );
-      assert.deepEqual(requests[settingsUpdate]?.params, {
+      // The compact request names no model, so the switched one has to reach the thread first.
+      const [settings, compact] = controller.requests().slice(-2);
+      assert.equal(settings?.method, "thread/settings/update");
+      assert.deepEqual(settings?.params, {
         threadId: nativeThreadId(),
-        model: "gpt-6-luna",
+        model: "gpt-switched-to",
         effort: "high",
+        serviceTier: "default",
       });
-      assert.isBelow(
-        settingsUpdate,
-        requests.findIndex((request) => request.method === "thread/compact/start"),
-      );
+      assert.equal(compact?.method, "thread/compact/start");
       const items = harness
         .eventsOf("turn_item.updated")
         .flatMap((event) => (event.turnItem.type === "compaction" ? [event.turnItem] : []));

@@ -328,6 +328,16 @@ export const OpenCodeDriver: ProviderDriver<
           },
         };
       }),
+      // Restart recovery asks this unprompted, so it must not let mise install OpenCode.
+      readSteers: (steers) =>
+        runtimeProbe.get.pipe(
+          Effect.flatMap((probed) =>
+            isOpenCode1(probed)
+              ? Effect.succeed([])
+              : (openCode2Adapter.readSteers?.(steers) ?? Effect.succeed([])),
+          ),
+          Effect.orElseSucceed(() => []),
+        ),
       openSession: (session) =>
         Effect.flatMap(detectsOpenCode1, (unsupported) =>
           unsupported

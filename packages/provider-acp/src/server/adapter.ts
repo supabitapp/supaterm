@@ -47,7 +47,7 @@ import { AgentScope, AgentScopeThreadId } from "@supaterm/shared/AgentScope";
 import { parseGrepOutput } from "@supaterm/shared/grepOutput";
 import * as HostProcess from "@supaterm/shared/HostProcess";
 import { HTML_RENDER_TOOL_NAME } from "@supaterm/shared/htmlRender";
-import { modelSelectionsEqual } from "@supaterm/shared/model";
+import { getModelSelectionStringOptionValue, modelSelectionsEqual } from "@supaterm/shared/model";
 import { SLASH_COMMAND_PATTERN, trimMessageText } from "@supaterm/shared/messageText";
 import { looksLikeInterimNarration } from "@supaterm/shared/orchestrationV2Timeline";
 import { isSubstantiveReply } from "@supaterm/shared/turnFoldReplies";
@@ -2464,7 +2464,7 @@ function acpCompletedTurnShouldTerminalizeTool(
   flavor: Pick<AcpAdapterFlavor, "extractBackgroundTaskId" | "extractSubagentUpdate">,
 ): boolean {
   const status = toolStatus(tool.status);
-  if (status !== "pending" && status !== "running") return false;
+  if (status !== "pending" && status !== "running" && status !== "waiting") return false;
   // Progress output replaces the start ACK, so the registered task id outlives it.
   if (tool.backgroundCommandTaskId !== undefined) return false;
   if (flavor.extractBackgroundTaskId?.(tool) !== undefined) return false;
@@ -13264,7 +13264,7 @@ export const makeAcpAdapter = Effect.fn("makeAcpAdapter")(function* (options: Ac
           const toolExposure = mcpToolExposureMode(flavor.deferMcpTools);
           const captain = McpProviderSession.isCaptainSession(mcpSession);
           const instructionState = {
-            hasSupatermMcp: mcpSession !== undefined,
+            hasSupatermMcp: mcpSession !== undefined && !captain,
             hasDeviceTools: mcpSession?.capabilities?.has("device") === true,
             hasBrowserTools: mcpSession?.capabilities?.has("preview") === true,
             ...(toolExposure === undefined ? {} : { toolExposure }),

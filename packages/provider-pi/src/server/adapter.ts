@@ -4292,25 +4292,39 @@ export const makePiAdapter = Effect.fn("makePiAdapter")(function* (options: PiAd
         }
       });
 
+      // Returns Pi's command list when it was read, for the rest of this turn only: Pi can reload.
       const syncBackgroundCompaction = Effect.fn("PiAdapter.syncBackgroundCompaction")(function* (
         continuation: boolean,
       ) {
-        if (yield* backgroundCompactionEnabled) {
-          if (continuation) return;
-          yield* request({
-            type: "prompt",
-            message: `/${PI_SUPATERM_COMPACTION_POINT}`,
-          }).pipe(
-            Effect.tap(() => Effect.sync(() => (compactionPointReporting = true))),
-            Effect.ignore,
-          );
-          return;
+        const enabled = yield* backgroundCompactionEnabled;
+        if (enabled) {
+          if (continuation) return undefined;
+        } else {
+          yield* clearPreparedCompaction;
+          if (!compactionPointReporting) return undefined;
         }
-        yield* clearPreparedCompaction;
-        if (!compactionPointReporting) return;
+        const listed = yield* request({ type: "get_commands" }).pipe(
+          Effect.orElseSucceed(() => undefined),
+        );
+        const commands = recordField(listed, "commands");
+        if (!Array.isArray(commands)) {
+          compactionPoint = null;
+          return undefined;
+        }
+        if (
+          !commands.some(
+            (command) =>
+              recordString(command, "name") === PI_SUPATERM_COMPACTION_POINT &&
+              recordString(command, "source") === "extension",
+          )
+        ) {
+          compactionPointReporting = false;
+          compactionPoint = null;
+          return listed;
+        }
         yield* request({
           type: "prompt",
-          message: `/${PI_SUPATERM_COMPACTION_POINT} off`,
+          message: `/${PI_SUPATERM_COMPACTION_POINT}${enabled ? "" : " off"}`,
         }).pipe(
           Effect.tap((result) =>
             Effect.sync(() => {

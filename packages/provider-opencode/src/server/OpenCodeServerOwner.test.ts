@@ -269,6 +269,7 @@ it.effect("an interrupted borrow never keeps an idle server running", () =>
         const owner = yield* OpenCodeServerOwner.make({
           binaryPath: "opencode",
           directory: "/project",
+          verify,
         });
         yield* owner.withServer(() => Effect.void);
 
@@ -299,6 +300,7 @@ it.effect("an interrupted borrow never cancels the idle TTL", () =>
         const owner = yield* OpenCodeServerOwner.make({
           binaryPath: "opencode",
           directory: "/project",
+          verify,
         });
         for (let yieldBudget = 1; yieldBudget <= 128; yieldBudget += 1) {
           yield* owner.withServer(() => Effect.void);

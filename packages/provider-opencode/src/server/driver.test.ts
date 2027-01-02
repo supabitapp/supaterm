@@ -190,6 +190,41 @@ const makeOpenCode2ProjectInstance = (
       });
   });
 
+const readCutSteers = Effect.fn("readCutSteers")(function* (
+  instance: Effect.Success<ReturnType<typeof create>>,
+  messageIds: ReadonlyArray<MessageId>,
+) {
+  const now = yield* DateTime.now;
+  return yield* instance.orchestrationAdapter.readSteers!({
+    cwd: null,
+    providerThread: {
+      id: ProviderThreadId.make("provider-thread:cut"),
+      driver: OpenCodeDriver.driverKind,
+      providerInstanceId: instance.instanceId,
+      providerSessionId: null,
+      appThreadId: ThreadId.make("thread:cut"),
+      ownerNodeId: null,
+      nativeThreadRef: {
+        driver: OpenCodeDriver.driverKind,
+        nativeId: "ses_cut",
+        strength: "strong",
+      },
+      nativeConversationHeadRef: null,
+      status: "idle",
+      firstRunOrdinal: null,
+      lastRunOrdinal: null,
+      handoffIds: [],
+      forkedFrom: null,
+      createdAt: now,
+      updatedAt: now,
+    },
+    steers: messageIds.map((messageId) => ({
+      providerTurnId: ProviderTurnId.make("turn:cut"),
+      messageId,
+    })),
+  });
+});
+
 it.layer(layer)("OpenCodeDriver", (it) => {
   it.effect("does not request usage access for a disabled instance", () =>
     Effect.gen(function* () {

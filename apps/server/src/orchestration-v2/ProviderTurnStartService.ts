@@ -2493,7 +2493,7 @@ export const layer: Layer.Layer<
         manualResume,
         session,
       }).pipe(Effect.provideService(ProjectionStore.ProjectionStoreV2, projectionStore));
-      const request =
+      const askedText =
         run.outputSchema === undefined || slashCommand
           ? promptText
           : `${promptText}\n\n${outputInstructions(run.outputSchema)}`;
@@ -2507,17 +2507,17 @@ export const layer: Layer.Layer<
           ? `${askedText}\n\n${SNOOZED_WAKE_NOTE}`
           : askedText;
       const untoldMoves =
-        projection.thread.captain == null || plainText
+        projection.thread.captain == null || slashCommand
           ? []
           : yield* readUntoldMoves(projectionStore, threadId);
       const captainInstructions =
         projection.thread.captain == null ? null : yield* readCaptainInstructions();
       const notedText =
-        projection.thread.captain == null || plainText
+        projection.thread.captain == null || slashCommand
           ? wokenText
           : withUntoldMoves(
               withCaptainNote(
-                manualResume && wokenText === "" ? RESUME_PROMPT : wokenText,
+                manualResume && wokenText === "" ? MANUAL_RESUME_PROMPT : wokenText,
                 providerMessage,
                 captainInstructions,
               ),
@@ -3361,7 +3361,6 @@ export const layer: Layer.Layer<
                 runOrdinal: run.ordinal,
               },
               session.forkThread({
-                sourceBusy,
                 sourceAdvanced:
                   sourceProjection.thread.projectId === projection.thread.projectId &&
                   sourceProjection.thread.worktreePath === projection.thread.worktreePath
@@ -3375,7 +3374,7 @@ export const layer: Layer.Layer<
                                 later.ordinal > sourceRun.ordinal &&
                                 later.providerThreadId === sourceProviderThread.id &&
                                 later.status !== "rolled_back" &&
-                                (later.startedAt !== null || isActiveRun(later)),
+                                (later.startedAt !== null || isRunInProgress(later)),
                             ),
                           ),
                           Effect.orElseSucceed(() => true),
@@ -3570,6 +3569,12 @@ export const layer: Layer.Layer<
           return loaded;
         }
         if (providerThread.nativeThreadRef === null) {
+          const rewoundPastLostSession =
+            canRewindNatively &&
+            nativeSessionMissesKeptTurns(projection, providerThread, run, {
+              canRewindNatively,
+              allowPendingFreshSession: true,
+            });
           // Hand the run's provider thread to the adapter so it adopts this
           // row's identity when attaching native state. An adapter that mints
           // its own row instead leaves two live rows per app thread, and
@@ -4018,6 +4023,11 @@ export const layer: Layer.Layer<
             (hasFullSummary || isForkHistoryOfRewoundRun(handoff)) && !deliveredToTarget(handoff),
         );
       };
+      // A native resume sends no text, so it cannot tell a captain what it has yet to hear.
+      const resumesUntold =
+        manualResume &&
+        projection.thread.captain != null &&
+        (untoldMoves.length > 0 || brief !== "");
       const { rollbackKeptBackgroundWork: _superseded, ...currentProviderThread } =
         loadedProviderThread;
       const runningProviderThread: OrchestrationV2ProviderThread = {
@@ -4376,7 +4386,9 @@ export const layer: Layer.Layer<
           ];
           const sideChatNote =
             sideChatHandoff !== undefined || compact || slashCommand ? "" : sideChatTurnNote;
-          const context = [delivery.context, sideChatContext, sideChatNote, turnContext]
+          // A session replaced on the way here has not heard the brief that the lost one had.
+          const lostBrief = compact || brief !== "" ? "" : briefFor(targetThread);
+          const context = [delivery.context, sideChatContext, sideChatNote, turnContext, lostBrief]
             .filter((part) => part !== "")
             .join("\n\n");
           const { restartContinuationOfRunId: _resumedRunId, ...promptedInput } = turnInput;
@@ -4395,7 +4407,7 @@ export const layer: Layer.Layer<
                     !turnInput.message.attachments.some((current) => current.id === missed.id),
                 );
           // Like pending history, pending images need a prompt; native resume carries none.
-          const prompted = context !== "" || missedAttachments.length > 0;
+          const prompted = resumesUntold || context !== "" || missedAttachments.length > 0;
           let ranBareCommand = false;
           // A command may ignore its arguments, so anything added to the user's words (a file, a
           // joined steer, context) needs the full prompt.
@@ -4664,6 +4676,7 @@ export const layer: Layer.Layer<
         ),
       );
       const deliverySession =
+        !resumesUntold &&
         effectiveHandoffs.length === 0 &&
         retryHandoff.handoffs.length === 0 &&
         pendingAttachments(retryHandoff).length === 0 &&
@@ -4673,6 +4686,14 @@ export const layer: Layer.Layer<
         !noteContinuation
           ? session
           : makeDeliverySession(session, startWithHandoffs);
+      const recordTold = markMovesTold(projectionStore, providerMessage, untoldMoves).pipe(
+        Effect.flatMap((events) =>
+          events.length === 0 ? Effect.void : eventSink.write({ events }),
+        ),
+        Effect.catchCause((cause) =>
+          Effect.logWarning("Could not record what a captain was told", { threadId, cause }),
+        ),
+      );
       // Read last, so a steer edited or cancelled during startup is not sent as it was.
       const alone = { steers: [], promptText: userText, attachments: promptAttachments };
       const prompt =

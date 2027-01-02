@@ -646,7 +646,7 @@ const makeProviderAdapter = Effect.fn("ProviderSessionManagerTest.makeProviderAd
           interruptTurn: (input) =>
             Ref.update(state, (current) => ({
               ...current,
-              interruptCount: current.interruptCount + 1,
+              interrupts: [...current.interrupts, input],
             })),
           unloadThread: ({ providerThread, archive }) =>
             (options.beforeUnload ?? Effect.void).pipe(
@@ -1361,7 +1361,10 @@ it.effect("a late resume from a released runtime does not mark its replacement l
       yield* manager.close(providerSessionId);
       const replacement = yield* manager.open(input);
       yield* Deferred.succeed(resumeRelease, undefined);
-      yield* Fiber.join(oldResume);
+      assert.match(
+        String(yield* Fiber.join(oldResume).pipe(Effect.flip)),
+        /provider session is stopped/,
+      );
       yield* replacement.resumeThread({ providerThread });
       assert.equal(yield* Ref.get(resumeCalls), 2);
     }).pipe(Effect.provide(layerTest({ state, runtime: { resumeThread: resume } })));

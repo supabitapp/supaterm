@@ -56,6 +56,7 @@ export const SUPATERM_ORCHESTRATION_INSTRUCTIONS = `
 
 ${supatermOrchestrationSections().join("\n\n")}
 `;
+const SUPATERM_DELEGATE_ONLY_INSTRUCTIONS = supatermOrchestrationSections(false).join("\n\n");
 
 export const SUPATERM_BROWSER_TOOL_INSTRUCTIONS = `
 
