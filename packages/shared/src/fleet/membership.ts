@@ -47,6 +47,19 @@ export function linkFleetFacts<Fact extends FleetFact>(
   return { linked, waiting: [...waiting] };
 }
 
+/** The records from the fleet's creation to `id`: all another computer needs to check that one. */
+export function fleetSupportChain<Fact extends FleetFact>(
+  facts: ReadonlyMap<FleetItemId, Fact>,
+  id: FleetItemId,
+): ReadonlyArray<Fact> {
+  const chain: Array<Fact> = [];
+  for (let next = facts.get(id); next !== undefined;) {
+    chain.push(next);
+    next = next.body.type === "creation" ? undefined : facts.get(next.body.support);
+  }
+  return chain.reverse();
+}
+
 const supportsIssuer = (support: FleetRecordBody, body: FleetRecordBody) =>
   body.type !== "creation" &&
   support.type !== "removal" &&

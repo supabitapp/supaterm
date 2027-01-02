@@ -17,6 +17,7 @@ import {
   type FleetSubject,
 } from "@supaterm/contracts/fleet";
 import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 
@@ -149,6 +150,39 @@ export function admitFleetItems(
   held: ReadonlyMap<FleetItemId, FleetFact>,
   items: Iterable<FleetItem>,
 ): FleetAdmission {
+  const steps = admissionSteps(fleetId, held, items);
+  for (;;) {
+    const step = steps.next();
+    if (step.done === true) return step.value;
+  }
+}
+
+// A signature takes about 1 ms in Node and tens of them in Hermes.
+const ADMISSION_TURN_MS = 8;
+
+/** `admitFleetItems` that lets the host run between signatures, for pages from elsewhere. */
+export const admitFleetItemsInTurns = Effect.fn("fleet.admitItems")(function* (
+  fleetId: FleetId,
+  held: ReadonlyMap<FleetItemId, FleetFact>,
+  items: Iterable<FleetItem>,
+  yieldToHost: Effect.Effect<void>,
+) {
+  const steps = admissionSteps(fleetId, held, items);
+  let turn = performance.now();
+  for (;;) {
+    const step = steps.next();
+    if (step.done === true) return step.value;
+    if (performance.now() - turn < ADMISSION_TURN_MS) continue;
+    yield* yieldToHost;
+    turn = performance.now();
+  }
+});
+
+function* admissionSteps(
+  fleetId: FleetId,
+  held: ReadonlyMap<FleetItemId, FleetFact>,
+  items: Iterable<FleetItem>,
+): Generator<void, FleetAdmission> {
   // An ID covers the body alone, so a copy with a bad signature must not stand in for a good one.
   const copies = new Map<FleetItemId, Map<FleetSignature, FleetItem>>();
   const records = new Map<FleetItemId, FleetFact>();
@@ -182,6 +216,7 @@ export function admitFleetItems(
     if (held.has(id)) continue;
     const signer = signerOf(known, body);
     const item = signer === undefined ? undefined : copySignedBy(id, signer);
+    yield;
     // What rests on a forged record finds no signer either, so it is dropped with it.
     if (item === undefined) continue;
     const fact = { id, item, body };
@@ -202,6 +237,7 @@ export function admitFleetItems(
       continue;
     }
     const item = copySignedBy(id, publicKey);
+    yield;
     if (item !== undefined) admittedProfiles.push({ id, item, body });
   }
   return {

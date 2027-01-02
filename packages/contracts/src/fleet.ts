@@ -187,6 +187,8 @@ export const FleetMember = Schema.Struct({
   os: Schema.optionalKey(ExecutionEnvironmentPlatformOs),
   environmentId: Schema.optionalKey(EnvironmentId),
   joinedAt: Schema.Number,
+  /** Someone revoked its access to this computer alone. It is still in the fleet. */
+  deniedHere: Schema.optionalKey(Schema.Literal(true)),
 });
 export type FleetMember = typeof FleetMember.Type;
 
@@ -354,8 +356,8 @@ export const FleetJoinInput = Schema.Struct({
 });
 export type FleetJoinInput = typeof FleetJoinInput.Type;
 
-export const FleetRemoveInput = Schema.Struct({ enrollmentId: FleetEnrollmentId });
-export type FleetRemoveInput = typeof FleetRemoveInput.Type;
+export const FleetMemberInput = Schema.Struct({ enrollmentId: FleetEnrollmentId });
+export type FleetMemberInput = typeof FleetMemberInput.Type;
 
 export const FleetLeaveResult = Schema.Struct({
   /** Whether another computer already has the departure. Otherwise it is delivered later. */
@@ -379,7 +381,8 @@ export const FleetCommand = Schema.Union([
   Schema.Struct({ type: Schema.Literal("join"), ...FleetJoinInput.fields }),
   Schema.Struct({ type: Schema.Literal("leave") }),
   Schema.Struct({ type: Schema.Literal("forget") }),
-  Schema.Struct({ type: Schema.Literal("remove"), ...FleetRemoveInput.fields }),
+  Schema.Struct({ type: Schema.Literal("remove"), ...FleetMemberInput.fields }),
+  Schema.Struct({ type: Schema.Literal("allow"), ...FleetMemberInput.fields }),
 ]);
 export type FleetCommand = typeof FleetCommand.Type;
 

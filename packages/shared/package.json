@@ -183,6 +183,7 @@
     "./mcpResponsePayloads": "./src/mcpResponsePayloads.ts",
     "./PtyAdapter": "./src/PtyAdapter.ts",
     "./fleet/records": "./src/fleet/records.ts",
+    "./fleet/exchange": "./src/fleet/exchange.ts",
     "./fleet/membership": "./src/fleet/membership.ts",
     "./relay/protocol": "./src/relay/protocol.ts",
     "./relay/timer": "./src/relay/timer.ts",
