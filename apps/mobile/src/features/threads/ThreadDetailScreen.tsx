@@ -6,9 +6,11 @@ import { ThreadHandoffCard } from "./ThreadHandoffCard";
 
 import { leadingBoundary } from "@supaterm/client-runtime/composer-editor/inline-context-references";
 import { ChildThreadApprovals } from "./ChildThreadApprovals";
+import { useScreenReaderEnabled } from "../../lib/useScreenReaderEnabled";
 import { useOpenThreadInspector } from "./thread-inspector-navigation";
 import { useSidebarWorkspaceTabs } from "../layout/workspace/useSystemWorkspaceTabBar";
 import { useWorkspaceTabs } from "../layout/workspace/WorkspaceTabsContext";
+import { useSuppressWorkspaceTabBar } from "../layout/workspace/tabBarSuppression";
 import { useSelectWorkspaceDetail } from "../layout/workspace/useSelectWorkspaceDetail";
 import {
   isAtomCommandInterrupted,
@@ -468,8 +470,10 @@ const ComposerPanels = Platform.OS === "android" ? Animated.ScrollView : Animate
 function ThreadViewEffects(props: {
   readonly threadRef: ScopedThreadRef | null;
   readonly visitRef: ScopedThreadRef | null;
+  readonly hidesTabBar: boolean;
 }) {
   const screenIsFocused = useIsFocused();
+  useSuppressWorkspaceTabBar(screenIsFocused && props.hidesTabBar);
   const appIsActive = useAppActive();
   const threadRef = screenIsFocused && appIsActive ? props.threadRef : null;
   const config = useEnvironmentServerConfig(threadRef?.environmentId ?? null);
@@ -513,6 +517,12 @@ const USAGE_LIMITS_PANEL_GAP = 12;
 const COMMAND_MENU_HEADER_GAP = 2;
 const FEED_END_GAP = 12;
 const USAGE_LIMITS_PANEL_MIN_HEIGHT = 44;
+
+const READING_TIMING = {
+  duration: 220,
+  easing: Easing.bezier(0.32, 0.72, 0, 1),
+  reduceMotion: ReduceMotion.System,
+};
 
 const USER_INPUT_TOGGLE_TIMING = {
   duration: USER_INPUT_TOGGLE_DURATION_MS,
@@ -901,6 +911,7 @@ function ThreadDetailBody(
       ? captainRequestThreadsAtom(selectedThreadDetailRef)
       : NO_REQUEST_THREADS_ATOM,
   );
+  const selectedCaptainCounts = captainCounts(props.selectedThread, captainRequestThreads);
   const nextPromptSuggestion = useNextPromptSuggestion({
     environmentId: props.environmentId,
     threadId: props.draftMode ? null : props.selectedThread.id,
@@ -935,6 +946,11 @@ function ThreadDetailBody(
   const [sendingWithKeyboard, setSendingWithKeyboard] = useState(false);
   if (sendingWithKeyboard && !isKeyboardVisible) setSendingWithKeyboard(false);
   const [isAtEnd, setIsAtEnd] = useState(true);
+  const [userScrolled, setUserScrolled] = useState(false);
+  const handleIsAtEndChange = (isAtEnd: boolean) => {
+    setIsAtEnd(isAtEnd);
+    if (isAtEnd) setUserScrolled(false);
+  };
   const liveComposerHeight = useSharedValue(0);
   const [composerHeight, setComposerHeight] = useState<number | null>(null);
   // The composer animates its height and reports a layout every frame. The feed follows those
@@ -1672,6 +1688,40 @@ function ThreadDetailBody(
   // whatever room they leave below the header. Measured only while it is open
   // so typing in the composer does not re-render the screen.
   const usageLimitsOpen = usageLimitsReport !== null && activeUserInputRequestId === null;
+  const showScrollToEndButton = !props.draftMode && contentPresentationKind === "ready" && !isAtEnd;
+  const screenReaderEnabled = useScreenReaderEnabled();
+  const reading =
+    userScrolled &&
+    !screenReaderEnabled &&
+    showScrollToEndButton &&
+    !composerExpanded &&
+    composerMenu === null &&
+    !isKeyboardVisible &&
+    !composerSlotHidden &&
+    props.activePendingApproval === null &&
+    (isCaptain
+      ? !selectedCaptainCounts.asks && selectedCaptainCounts.needsYou === 0
+      : childThreadInputs.length === 0) &&
+    props.queuedRunEdit === null &&
+    composerError === null &&
+    !usageLimitsOpen &&
+    props.creationState == null &&
+    runStop?.state !== "unresponsive";
+  const readingProgress = useDerivedValue<number>(
+    () => withTiming(reading ? 1 : 0, READING_TIMING),
+    [reading],
+  );
+  const composerPanelsHeight = useSharedValue(0);
+  const suggestionHeight = useSharedValue(0);
+  const readingFadeStyle = useAnimatedStyle(() => ({ opacity: 1 - readingProgress.value }));
+  const composerBackdropStyle = useAnimatedStyle(() => ({
+    top: readingProgress.value * suggestionHeight.value,
+  }));
+  const readingAccess = {
+    pointerEvents: reading ? "none" : "auto",
+    accessibilityElementsHidden: reading,
+    importantForAccessibility: reading ? "no-hide-descendants" : "auto",
+  } as const;
   const [usageLimitsLayout, setUsageLimitsLayout] = useState({ overlay: 0, panel: 0 });
   const handleComposerOverlayLayout = (event: LayoutChangeEvent) => {
     if (!questionInFlow) scheduleOnUI(measureComposerOverlay);
@@ -1783,7 +1833,8 @@ function ThreadDetailBody(
               userInputCardTop.value
           : 0,
         composerPopoverLift.value,
-      ),
+      ) -
+      readingProgress.value * (composerPanelsHeight.value + suggestionHeight.value),
     [userInputCoverageApplies],
   );
   // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- arms a fresh thread scope when shown, then aborts it and clears its timers when the screen hides or unmounts
@@ -2074,7 +2125,6 @@ function ThreadDetailBody(
     });
   };
 
-  const showScrollToEndButton = !props.draftMode && contentPresentationKind === "ready" && !isAtEnd;
   const { themeAppearance } = useAppearancePreferences();
   const isDarkMode = themeAppearance === "dark";
 
@@ -2134,6 +2184,7 @@ function ThreadDetailBody(
     clearFeedLongPress();
     if (start) {
       collapseComposer();
+      setUserScrolled(false);
     }
     feedTouchStartRef.current = null;
   };
@@ -2160,6 +2211,7 @@ function ThreadDetailBody(
             ? { environmentId: props.environmentId, threadId: props.selectedThread.id }
             : null
         }
+        hidesTabBar={reading && !layout.usesSplitView}
       />
       {!usesNativeWorkspaceColumns ? <NativeLayoutObserver onChange={setScreenMetrics} /> : null}
       {props.draftMode ? (
@@ -2274,7 +2326,8 @@ function ThreadDetailBody(
                   layoutVariant={layoutVariant}
                   usesAutomaticContentInsets={props.usesAutomaticContentInsets}
                   onHeaderMaterialVisibilityChange={props.onHeaderMaterialVisibilityChange}
-                  onIsAtEndChange={setIsAtEnd}
+                  onIsAtEndChange={handleIsAtEndChange}
+                  onUserScrollChange={setUserScrolled}
                   skills={selectedProviderSkills}
                   onAttachPreviewFile={
                     props.canOperateThread &&
@@ -2291,7 +2344,7 @@ function ThreadDetailBody(
                   }
                   annotationDraftKey={annotationDraftKey ?? undefined}
                   captainWorking={props.activeThreadBusy || props.activeWorkStartedAt !== null}
-                  captainCounts={captainCounts(props.selectedThread, captainRequestThreads)}
+                  captainCounts={selectedCaptainCounts}
                 />
               </ColumnWidth>
             </WorkspaceMutationIdProvider>
@@ -2377,14 +2430,21 @@ function ThreadDetailBody(
               <Animated.View
                 ref={composerOverlayRef}
                 onLayout={handleComposerOverlayLayout}
+                pointerEvents="box-none"
                 className="w-full"
               >
-                <View className="w-full self-center" style={{ maxWidth: contentMaxWidth }}>
+                <View
+                  pointerEvents="box-none"
+                  className="w-full self-center"
+                  style={{ maxWidth: contentMaxWidth }}
+                >
                   <FloatingWorkingControl
                     colorScheme={isDarkMode ? "dark" : "light"}
-                    status={floatingStatus}
+                    status={
+                      reading && floatingStatus?.kind !== "connection" ? null : floatingStatus
+                    }
                     extensionStatus={
-                      floatingStatus !== null && floatingStatus.kind === "goal"
+                      !reading && floatingStatus !== null && floatingStatus.kind === "goal"
                         ? extensionStatus
                         : null
                     }
@@ -2392,18 +2452,18 @@ function ThreadDetailBody(
                     // Composer menus open over the pill's slot.
                     hidden={composerMenu !== null}
                     devicePreview={
-                      devicePreviewCount > 0
+                      !reading && devicePreviewCount > 0
                         ? { count: devicePreviewCount, onPress: openDevicePreview }
                         : null
                     }
                     browserPreview={
-                      browserTabCount > 0
+                      !reading && browserTabCount > 0
                         ? { count: browserTabCount, onPress: () => openBrowserPreview() }
                         : null
                     }
                     showScrollToEnd={showScrollToEndButton}
                     onScrollToEnd={handleScrollToEnd}
-                    queuedCount={queuedCount}
+                    queuedCount={reading ? 0 : queuedCount}
                     onOpenQueue={() => {
                       Keyboard.dismiss();
                       navigation.navigate("ThreadQueue", {
@@ -2413,8 +2473,13 @@ function ThreadDetailBody(
                     }}
                   />
                   <ComposerPanels
+                    {...readingAccess}
                     className="w-full"
-                    style={Platform.OS === "android" ? composerPanelsHeightStyle : undefined}
+                    style={[
+                      Platform.OS === "android" ? composerPanelsHeightStyle : undefined,
+                      readingFadeStyle,
+                    ]}
+                    onLayout={(event) => composerPanelsHeight.set(event.nativeEvent.layout.height)}
                     keyboardShouldPersistTaps="always"
                     nestedScrollEnabled
                   >
@@ -2613,10 +2678,40 @@ function ThreadDetailBody(
                         ) : null}
                       </Animated.View>
                     ) : null}
+                    {runningCaptain !== null && !isProviderSubagent && !composerSlotHidden ? (
+                      <CaptainWorkerBar
+                        captainTitle={runningCaptain.title}
+                        onRemove={
+                          props.canOperateThread &&
+                          canRemoveFromCaptain(props.selectedThread.source, runningCaptain.id)
+                            ? () =>
+                                void moveThreadToCaptain(
+                                  props.selectedThread,
+                                  {
+                                    from: {
+                                      environmentId: runningCaptain.environmentId,
+                                      threadId: runningCaptain.id,
+                                    },
+                                  },
+                                  messages,
+                                )
+                            : undefined
+                        }
+                        onOpenCaptain={() =>
+                          openLinkedThread({
+                            environmentId: String(runningCaptain.environmentId),
+                            threadId: String(runningCaptain.id),
+                          })
+                        }
+                      />
+                    ) : null}
                   </ComposerPanels>
                 </View>
 
-                <View style={composerSlotHidden ? { display: "none" } : undefined}>
+                <View
+                  pointerEvents="box-none"
+                  style={composerSlotHidden ? { display: "none" } : undefined}
+                >
                   {isProviderSubagent ? (
                     <View
                       className="self-center px-3 pt-1.5"
@@ -2660,38 +2755,6 @@ function ThreadDetailBody(
                     </View>
                   ) : (
                     <>
-                      {runningCaptain !== null ? (
-                        <View
-                          className="self-center"
-                          style={{ width: "100%", maxWidth: contentMaxWidth }}
-                        >
-                          <CaptainWorkerBar
-                            captainTitle={runningCaptain.title}
-                            onRemove={
-                              props.canOperateThread &&
-                              canRemoveFromCaptain(props.selectedThread.source, runningCaptain.id)
-                                ? () =>
-                                    void moveThreadToCaptain(
-                                      props.selectedThread,
-                                      {
-                                        from: {
-                                          environmentId: runningCaptain.environmentId,
-                                          threadId: runningCaptain.id,
-                                        },
-                                      },
-                                      messages,
-                                    )
-                                : undefined
-                            }
-                            onOpenCaptain={() =>
-                              openLinkedThread({
-                                environmentId: String(runningCaptain.environmentId),
-                                threadId: String(runningCaptain.id),
-                              })
-                            }
-                          />
-                        </View>
-                      ) : null}
                       {props.draftMode ? (
                         <View
                           onLayout={(event) =>
@@ -2717,6 +2780,13 @@ function ThreadDetailBody(
                             : (suggestedPrompt?.text ?? gt`Ask anything`)
                         }
                         suggestedPrompt={suggestedPrompt}
+                        suggestionSlot={{
+                          ...readingAccess,
+                          style: readingFadeStyle,
+                          onLayout: (event) =>
+                            suggestionHeight.set(event.nativeEvent.layout.height),
+                        }}
+                        backdropStyle={composerBackdropStyle}
                         contentMaxWidth={contentMaxWidth}
                         connectionState={props.connectionStateLabel}
                         environmentLabel={props.environmentLabel}

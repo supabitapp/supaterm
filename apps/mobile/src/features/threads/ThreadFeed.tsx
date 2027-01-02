@@ -492,6 +492,8 @@ const deliveryIcons = {
 // composer, so a drag toward older messages dismisses it explicitly.
 const KEYBOARD_DISMISS_DRAG_DISTANCE = 16;
 
+const READING_SCROLL_DISTANCE = 40;
+
 const WIDE_MARKDOWN_BLOCK_OPTIONS = {
   // Native iOS blockquotes and adjacent selectable text are separate layout
   // chunks. Giving their shrink-to-fit bubble a definite width keeps both
@@ -592,6 +594,8 @@ export interface ThreadFeedProps {
   readonly usesAutomaticContentInsets?: boolean;
   readonly onHeaderMaterialVisibilityChange?: (visible: boolean) => void;
   readonly onIsAtEndChange?: (isAtEnd: boolean) => void;
+  /** True once a drag and its fling carry the feed away from the end, false on a message jump. */
+  readonly onUserScrollChange?: (userScrolled: boolean) => void;
   readonly skills?: ReadonlyArray<SelectableMarkdownSkill>;
   readonly onUseArtifactTemplate?: (template: CodexArtifactTemplate) => void;
   readonly onAnnotateAssistantText?:
@@ -3755,7 +3759,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
   const locale = useLocale();
   const formattingLocale = useFormattingLocale();
   const formatMessageTime = useMessageTimeFormatter();
-  const { listRef, onIsAtEndChange, onHeaderMaterialVisibilityChange } = props;
+  const { listRef, onIsAtEndChange, onUserScrollChange, onHeaderMaterialVisibilityChange } = props;
   const workflowOpening = useWorkflowOpening(props.environmentId, props.threadId);
   const deviceType = useDeviceType();
   const duoColumns = useNativeWorkspaceColumnsSupported() && isDuoDevice(deviceType);
@@ -4648,8 +4652,11 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
   };
   const keyboardDismissDragOriginRef = useRef<number | null>(null);
   const isDraggingRef = useRef(false);
+  const isAtEndRef = useRef(true);
+  const readingDragOriginRef = useRef<number | null>(null);
   const handleScrollBeginDrag = (event: NativeSyntheticEvent<NativeScrollEvent>) => {
     isDraggingRef.current = true;
+    readingDragOriginRef.current = event.nativeEvent.contentOffset.y;
     reflowAnchorRef.current = null;
     keyboardDismissDragOriginRef.current =
       Platform.OS === "ios" && KeyboardController.isVisible()
@@ -4781,7 +4788,8 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
     }
     // Offset 0 before the first positioning, and the gaps while rows measure in, are not the
     // user leaving the end; only a scroll away stops end following.
-    onIsAtEndChange?.(feedLoading || state.isAtEnd || state.isFollowingEnd);
+    isAtEndRef.current = feedLoading || state.isAtEnd || state.isFollowingEnd;
+    onIsAtEndChange?.(isAtEndRef.current);
   };
   const handleMetricsChange = () => reportMetrics(listLoaded);
   const feedOpacity = useSharedValue(feedLoading ? 0 : 1);
@@ -4941,6 +4949,15 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
     ) {
       keyboardDismissDragOriginRef.current = null;
       void KeyboardController.dismiss();
+    }
+    const readingOrigin = readingDragOriginRef.current;
+    if (
+      readingOrigin !== null &&
+      !isAtEndRef.current &&
+      Math.abs(nativeEvent.contentOffset.y - readingOrigin) >= READING_SCROLL_DISTANCE
+    ) {
+      readingDragOriginRef.current = null;
+      onUserScrollChange?.(true);
     }
     const target = reflowAnchorRef.current?.targetOffset;
     if (target !== undefined && Math.abs(nativeEvent.contentOffset.y - target) <= 1) {
@@ -5278,7 +5295,11 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
         },
       },
       {
-        start: () => listRef.current?.cancelScroll(),
+        start: () => {
+          readingDragOriginRef.current = null;
+          onUserScrollChange?.(false);
+          listRef.current?.cancelScroll();
+        },
         scroll: (index) => {
           void listRef.current?.scrollToIndex({
             index,
@@ -5311,6 +5332,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
     listRef,
     messageJump,
     onMessageJumpFailed,
+    onUserScrollChange,
     presentedFeed,
     props.foldBackgroundUpdates,
     props.onOpenAgents,
@@ -5688,9 +5710,18 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
               }
             }}
             onScrollBeginDrag={handleScrollBeginDrag}
-            onScrollEndDrag={() => {
+            onScrollEndDrag={({
+              nativeEvent: { contentOffset, targetContentOffset, velocity },
+            }) => {
               isDraggingRef.current = false;
               keyboardDismissDragOriginRef.current = null;
+              // iOS sends no momentum end for a release that does not fling.
+              if (!velocity?.y || targetContentOffset?.y === contentOffset.y) {
+                readingDragOriginRef.current = null;
+              }
+            }}
+            onMomentumScrollEnd={() => {
+              readingDragOriginRef.current = null;
             }}
             scrollEventThrottle={16}
             ListHeaderComponent={
