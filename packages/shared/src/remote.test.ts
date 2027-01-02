@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 import { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import { FleetId } from "@supaterm/contracts/fleet";
 import { DEFAULT_IROH_RELAY_URLS } from "@supaterm/contracts/relay";
 
 import {
@@ -39,6 +40,37 @@ describe("remote", () => {
       routes: ["https://machine.ts.net/", "http://100.64.1.2:3773/"],
     });
     expect(stripPairingTokenFromUrl(new URL(`${pairingUrl}&keep=yes`)).hash).toBe("#keep=yes");
+  });
+
+  it.each(["app", "computer"] as const)("carries a fleet invitation for an %s", (kind) => {
+    const fleet = { kind, fleetId: FleetId.make("F".repeat(42) + "-") };
+    const pairingUrl = buildPairingUrl("http://192.168.1.10:3773", "code", {
+      environmentId,
+      fleet,
+      routes: Array.from({ length: 6 }, (_, index) => `https://machine-${index}.tailnet.ts.net/`),
+    });
+    expect(new TextEncoder().encode(pairingUrl).length).toBeLessThanOrEqual(287);
+    const target = resolveRemotePairingTarget({ pairingUrl });
+    expect(target).toMatchObject({ credential: "code", environmentId, fleet });
+    expect(target.routes?.length).toBeLessThan(6);
+    expect(stripPairingTokenFromUrl(new URL(`${pairingUrl}&keep=yes`)).hash).toBe("#keep=yes");
+    expect(
+      resolveRemotePairingTarget({
+        pairingUrl: buildPairingUrl("https://host.test", "code", { fleet }),
+      }).fleet,
+    ).toEqual(fleet);
+  });
+
+  it.each([
+    "fleet=",
+    "fleet=app",
+    "fleet=app.short",
+    `fleet=phone.${"F".repeat(43)}`,
+    `fleet=app.${"F".repeat(43)}&fleet=app.${"G".repeat(43)}`,
+  ])("refuses a malformed fleet hint %s", (fragment) => {
+    expect(() =>
+      resolveRemotePairingTarget({ pairingUrl: `https://host.test/pair#token=code&${fragment}` }),
+    ).toThrow(RemotePairingUrlInvalidError);
   });
 
   it.each(["", "env=", "env=%20", "env=one&env=two"])(

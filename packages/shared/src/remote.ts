@@ -1,5 +1,6 @@
 import * as Schema from "effect/Schema";
 import { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import { FleetId, type FleetMemberKind } from "@supaterm/contracts/fleet";
 import { type IrohRelayUrls, normalizeIrohRelayUrls } from "@supaterm/contracts/relay";
 import { deriveWsBaseUrl, normalizeHttpBaseUrl } from "./advertisedEndpoint.ts";
 import { parseRelayAddress } from "./relay/protocol.ts";
@@ -10,10 +11,12 @@ const PAIRING_TOKEN_PARAM = "token";
 const PAIRING_ENV_PARAM = "env";
 const PAIRING_ROUTES_PARAM = "routes";
 const PAIRING_IROH_PARAM = "iroh";
+const PAIRING_FLEET_PARAM = "fleet";
 const MAX_PAIRING_ROUTES = 6;
 const PAIRING_QR_BYTE_BUDGET = 287;
 const MULTI_RELAY_QR_BYTE_BUDGET = 362;
 const decodeEnvironmentId = Schema.decodeUnknownOption(EnvironmentId);
+const decodeFleetId = Schema.decodeUnknownOption(FleetId);
 const HOSTED_PAIRING_HOST_PARAM = "host";
 const HOSTED_PAIRING_LABEL_PARAM = "label";
 const PAIRING_APP_LINK_PARAM = "pairingUrl";
@@ -124,11 +127,19 @@ export interface ResolvedRemotePairingTarget extends PairingRouteHints {
   readonly wsBaseUrl: string;
 }
 
+/** What a fleet invitation adds to its fleet, and which fleet that is. */
+export interface PairingFleetHint {
+  readonly kind: FleetMemberKind;
+  readonly fleetId: FleetId;
+}
+
 export interface PairingRouteHints {
   readonly environmentId?: EnvironmentId | undefined;
   readonly routes?: ReadonlyArray<string> | undefined;
   /** The relays the host is reached through. */
   readonly irohRelayUrls?: IrohRelayUrls | undefined;
+  /** Set on a fleet invitation. Readers that predate fleets skip it and pair with one computer. */
+  readonly fleet?: PairingFleetHint | undefined;
 }
 
 export const readPairingEnvironmentId = (url: URL): EnvironmentId | undefined => {
@@ -174,10 +185,24 @@ const readPairingIrohRelayUrls = (url: URL): IrohRelayUrls | undefined => {
   return irohRelayUrls;
 };
 
+const readPairingFleetHint = (url: URL): PairingFleetHint | undefined => {
+  const values = readHashParams(url).getAll(PAIRING_FLEET_PARAM);
+  if (values.length === 0) return undefined;
+  const [kind, id] = values[0]!.split(/\.(.*)/su);
+  const fleetId = decodeFleetId(id);
+  if (values.length !== 1 || (kind !== "app" && kind !== "computer") || fleetId._tag === "None")
+    throw new RemotePairingUrlInvalidError({});
+  return { kind, fleetId: fleetId.value };
+};
+
 const readPairingRouteHints = (url: URL): PairingRouteHints => {
-  const irohRelayUrls = readPairingIrohRelayUrls(url);
+  const fleet = readPairingFleetHint(url);
+  const hints = {
+    irohRelayUrls: readPairingIrohRelayUrls(url),
+    ...(fleet === undefined ? {} : { fleet }),
+  };
   const environmentId = readPairingEnvironmentId(url);
-  if (environmentId === undefined) return { irohRelayUrls };
+  if (environmentId === undefined) return hints;
   const raw = readHashParams(url).get(PAIRING_ROUTES_PARAM) ?? "";
   const routes = [
     ...new Set(
@@ -187,7 +212,7 @@ const readPairingRouteHints = (url: URL): PairingRouteHints => {
       }),
     ),
   ];
-  return { environmentId, routes, irohRelayUrls };
+  return { environmentId, routes, ...hints };
 };
 
 const pairingRoutePriority = (origin: string): number => {
@@ -214,6 +239,7 @@ export const stripPairingTokenFromUrl = (url: URL): URL => {
     PAIRING_ENV_PARAM,
     PAIRING_ROUTES_PARAM,
     PAIRING_IROH_PARAM,
+    PAIRING_FLEET_PARAM,
   ];
   if (pairingParams.some((key) => hashParams.has(key))) {
     for (const key of pairingParams) hashParams.delete(key);
@@ -238,6 +264,8 @@ export const setPairingTokenOnUrl = (
     for (const value of short ? [""] : hints.irohRelayUrls)
       next.hash += `&${PAIRING_IROH_PARAM}=${encodeURIComponent(value)}`;
   }
+  if (hints.fleet !== undefined)
+    next.hash += `&${PAIRING_FLEET_PARAM}=${hints.fleet.kind}.${hints.fleet.fleetId}`;
   if (hints.environmentId !== undefined) {
     next.hash += `&env=${encodeURIComponent(hints.environmentId)}`;
     const origins = [

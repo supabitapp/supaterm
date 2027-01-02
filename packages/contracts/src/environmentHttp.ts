@@ -47,6 +47,22 @@ import {
   TrimmedNonEmptyString,
 } from "./baseSchemas.ts";
 import {
+  FleetChallenge,
+  FleetChallengeRequest,
+  FleetCommand,
+  FleetCommandResult,
+  FleetEnrollRequest,
+  FleetEnrollResult,
+  FleetError,
+  FleetInvitationPreview,
+  FleetInvitationRequest,
+  FleetPeerGrant,
+  FleetSession,
+  FleetSessionRequest,
+  FleetSyncRequest,
+  FleetSyncResponse,
+} from "./fleet.ts";
+import {
   CloudSpeechApiKey,
   CloudSpeechError,
   CloudSpeechKeys,
@@ -920,6 +936,62 @@ class EnvironmentRelayHttpApi extends HttpApiGroup.make("relay")
     }).middleware(EnvironmentAuthenticatedAuth),
   ) {}
 
+/**
+ * How computers and apps of one fleet reach each other. Apart from `manage`, a caller proves its
+ * enrollment with its own key, so no session of this environment is needed or accepted.
+ */
+class EnvironmentFleetHttpApi extends HttpApiGroup.make("fleet")
+  .add(
+    HttpApiEndpoint.post("challenge", "/api/fleet/challenge", {
+      payload: FleetChallengeRequest,
+      success: FleetChallenge,
+      error: [FleetError, EnvironmentInternalError],
+    }),
+  )
+  .add(
+    HttpApiEndpoint.post("invitation", "/api/fleet/invitation", {
+      payload: FleetInvitationRequest,
+      success: FleetInvitationPreview,
+      error: [FleetError, EnvironmentInternalError],
+    }),
+  )
+  .add(
+    HttpApiEndpoint.post("enroll", "/api/fleet/enroll", {
+      payload: FleetEnrollRequest,
+      success: FleetEnrollResult,
+      error: [FleetError, EnvironmentInternalError],
+    }),
+  )
+  .add(
+    HttpApiEndpoint.post("session", "/api/fleet/session", {
+      payload: FleetSessionRequest,
+      success: FleetSession,
+      error: [FleetError, EnvironmentInternalError],
+    }),
+  )
+  .add(
+    HttpApiEndpoint.post("peer", "/api/fleet/peer", {
+      payload: FleetSessionRequest,
+      success: FleetPeerGrant,
+      error: [FleetError, EnvironmentInternalError],
+    }),
+  )
+  .add(
+    HttpApiEndpoint.post("sync", "/api/fleet/sync", {
+      payload: FleetSyncRequest,
+      success: FleetSyncResponse,
+      error: [FleetError, EnvironmentInternalError],
+    }),
+  )
+  .add(
+    HttpApiEndpoint.post("manage", "/api/fleet/manage", {
+      headers: OptionalBearerHeaders,
+      payload: FleetCommand,
+      success: FleetCommandResult,
+      error: [FleetError, EnvironmentScopeRequiredError, EnvironmentInternalError],
+    }).middleware(EnvironmentAuthenticatedAuth),
+  ) {}
+
 const WebhookParams = Schema.Struct({
   hookId: TrimmedNonEmptyString,
   token: TrimmedNonEmptyString,
@@ -952,4 +1024,5 @@ export class EnvironmentHttpApi extends HttpApi.make("environment")
   .add(EnvironmentProjectsHttpApi)
   .add(EnvironmentVoiceHttpApi)
   .add(EnvironmentWebhooksHttpApi)
-  .add(EnvironmentPeerLinkHttpApi) {}
+  .add(EnvironmentPeerLinkHttpApi)
+  .add(EnvironmentFleetHttpApi) {}

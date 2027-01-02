@@ -293,6 +293,16 @@ const RPC_AGGREGATES = {
   [WS_METHODS.subscribeAuthAccess]: "auth",
   [WS_METHODS.subscribeRelayStatus]: "server",
   [WS_METHODS.prepareRelay]: "server",
+  [WS_METHODS.fleetSubscribe]: "fleet",
+  [WS_METHODS.fleetExchange]: "fleet",
+  [WS_METHODS.fleetCreate]: "fleet",
+  [WS_METHODS.fleetInvite]: "fleet",
+  [WS_METHODS.fleetPreviewInvitation]: "fleet",
+  [WS_METHODS.fleetJoin]: "fleet",
+  [WS_METHODS.fleetLeave]: "fleet",
+  [WS_METHODS.fleetForget]: "fleet",
+  [WS_METHODS.fleetRemove]: "fleet",
+  [WS_METHODS.fleetAllow]: "fleet",
 } as const satisfies Readonly<Record<WsRpcMethod, string>>;
 
 const RPC_SPAN_PREFIX = "ws.rpc";

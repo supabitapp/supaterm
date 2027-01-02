@@ -101,6 +101,13 @@ import * as ProjectSettingsOverrideSweep from "./provider/ProjectSettingsOverrid
 import * as TerminalManager from "./terminal/Manager.ts";
 import * as LaunchNotices from "./mcp/LaunchNotices.ts";
 import * as McpHttpServer from "./mcp/McpHttpServer.ts";
+import * as FleetAccess from "./fleet/FleetAccess.ts";
+import * as FleetCommands from "./fleet/FleetCommands.ts";
+import * as FleetHttp from "./fleet/http.ts";
+import * as FleetMembership from "./fleet/FleetMembership.ts";
+import * as FleetStore from "./fleet/FleetStore.ts";
+import * as FleetSync from "./fleet/FleetSync.ts";
+import * as FleetTransport from "./fleet/FleetTransport.ts";
 import * as PeerForwarding from "./peer/PeerForwarding.ts";
 import * as PeerClientPairing from "./peer/PeerClientPairing.ts";
 import * as PeerClientPairingHttp from "./peer/http.ts";
@@ -643,6 +650,26 @@ const layerTaskFolders = TaskFolders.layer.pipe(
 );
 
 const layerRelayCompanion = RelayCompanion.layer;
+const layerFleetMembership = FleetMembership.layer.pipe(
+  Layer.provide(ManagedPolicy.layer),
+  Layer.provide(layerServerEnvironment),
+  Layer.provide(layerAuth),
+  Layer.provide(ServerSecretStore.layer),
+);
+const layerFleetTransport = FleetTransport.layer.pipe(
+  Layer.provide(layerRelayCompanion),
+  Layer.provide(ManagedPolicy.layer),
+);
+// One membership for clients (HTTP and WebSocket) and for the computers that sync with this one.
+const layerFleet = Layer.merge(
+  FleetAccess.layer,
+  FleetCommands.layer.pipe(Layer.provide(PairingWords.layer)),
+).pipe(
+  Layer.provide(FleetSync.layer),
+  Layer.provide(FleetStore.layer),
+  Layer.provide(layerFleetTransport),
+  Layer.provide(layerFleetMembership),
+);
 const layerOrchestrationV2Runtime = RuntimeLayer.layerProduction.pipe(
   Layer.provide(layerRelayCompanion),
   Layer.provide(ManagedPolicy.layer),
@@ -938,6 +965,7 @@ const layerMakeRoutes = Layer.mergeAll(
       Layer.provide(RelayHttp.layer.pipe(Layer.provide(PairingWords.layer))),
       Layer.provide(McpOAuthHttp.layer.pipe(Layer.provide(McpOAuth.layer))),
       Layer.provide(PeerClientPairingHttp.layer.pipe(Layer.provide(PeerClientPairing.layerIssuer))),
+      Layer.provide(FleetHttp.layer),
       Layer.provide(OrchestrationHttp.layer),
       Layer.provide(PullRequestHttp.layer),
       Layer.provide(PreviewHttp.layer.pipe(Layer.provide(ThreadBrowser.layer))),
@@ -1034,7 +1062,7 @@ const layerMakeRoutes = Layer.mergeAll(
     ),
   ),
   Layer.provide(layerSpeech),
-  Layer.provide(OpenRouterSignIn.layer),
+  Layer.provide(Layer.merge(OpenRouterSignIn.layer, layerFleet)),
   Layer.provide(CloudSpeech.layer.pipe(Layer.provide(SecretResolver.layer))),
   Layer.provide(PreviewAutomationBroker.layer),
   Layer.provide(

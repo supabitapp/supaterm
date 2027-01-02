@@ -20,6 +20,7 @@ import * as EnvironmentAuth from "../auth/EnvironmentAuth.ts";
 import * as PairingGrantStore from "../auth/PairingGrantStore.ts";
 import * as DirectEndpoints from "../environment/DirectEndpoints.ts";
 import * as ServerEnvironment from "../environment/ServerEnvironment.ts";
+import { type FleetInvitationTarget, fleetInvitationSubject } from "../fleet/invitationSubject.ts";
 import * as IrohHost from "../iroh/IrohHost.ts";
 import type * as ManagedLimits from "../policy/managedLimits.ts";
 import * as ServerSettings from "../serverSettings.ts";
@@ -41,6 +42,7 @@ export class PairingWords extends Context.Service<
       input: AuthCreatePairingCredentialInput,
       callerSessionId: AuthSessionId,
       supportsCustomLookup: boolean,
+      fleet?: FleetInvitationTarget,
     ) => Effect.Effect<
       RelayPairingWords,
       | RelayPreparationError
@@ -63,7 +65,7 @@ const make = Effect.gen(function* () {
   const runFork = Effect.runForkWith(yield* Effect.context<never>());
 
   const create: PairingWords["Service"]["create"] = Effect.fn("PairingWords.create")(
-    function* (input, callerSessionId, supportsCustomLookup) {
+    function* (input, callerSessionId, supportsCustomLookup, fleet) {
       const prepared = yield* relay.prepare;
       const { irohLookupUrl } = yield* settings.getSettings.pipe(
         Effect.mapError((cause) => new PairingWordsOfferError({ cause })),
@@ -73,13 +75,20 @@ const make = Effect.gen(function* () {
         return yield* new PairingWordsOfferError({ cause: "Unsupported pairing lookup URL" });
       const environmentId = yield* environment.getEnvironmentId;
       const routes = yield* endpoints.resolveAvailable();
-      const issued = yield* auth.issuePairingCredential(input, callerSessionId);
+      const issued = yield* fleet === undefined
+        ? auth.issuePairingCredential(input, callerSessionId)
+        : auth.createPairingLink({
+            callerSessionId,
+            subject: fleetInvitationSubject(fleet),
+            ...(input.label ? { label: input.label } : {}),
+          });
       const revoke = auth.revokePairingLink(issued.id).pipe(Effect.ignore);
       const now = yield* DateTime.now;
       const pairingUrl = buildPairingUrl(prepared.relayEndpoint, issued.credential, {
         environmentId,
         routes: routes.map((route) => route.httpBaseUrl),
         irohRelayUrls: prepared.irohRelayUrls,
+        ...(fleet === undefined ? {} : { fleet }),
       });
       const offer = yield* host
         .offerPairing({
