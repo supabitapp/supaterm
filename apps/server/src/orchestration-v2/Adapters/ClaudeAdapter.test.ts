@@ -15668,3 +15668,13 @@ describe("claudeProposedDiff", () => {
     }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
   );
 });
+
+it("names the notebook in an approval, never the cell's new source", () => {
+  assert.equal(
+    ClaudeAdapter.summarizeClaudeToolRequest("NotebookEdit", {
+      type: "record",
+      value: { notebook_path: "/work/plot.ipynb", new_source: "token = 1" },
+    }),
+    "NotebookEdit: /work/plot.ipynb",
+  );
+});
