@@ -43,7 +43,7 @@ vi.mock(import("../state/entities"), async (original) => ({
 }));
 vi.mock("./ChatView", () => ({ default: () => <SourceChat /> }));
 vi.mock(import("../state/linkedThreadView"), () => ({
-  useLinkedThreadView: () => ({ view: null, error: null, retry: () => {} }),
+  useLinkedThreadView: () => ({ view: null, syncing: false, error: null, retry: () => {} }),
   useConnectLinkedEnvironment: () => ({
     state: { phase: "idle" },
     connect,

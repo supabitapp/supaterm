@@ -14,7 +14,7 @@ import {
   COMPOSER_CONTEXT_CLIPBOARD_MIME,
   encodeComposerContextFragment,
 } from "@supaterm/shared/composerContextClipboard";
-import { resolvePathLinkTarget } from "@supaterm/shared/fileLinks";
+import { resolveLiteralFilePath } from "@supaterm/shared/fileLinks";
 import { mSource, getMessages, msg, select } from "gt-react";
 
 import { changeRequestTermKind } from "../components/pullRequest/changeRequestTerm";
@@ -168,7 +168,7 @@ function filePathCopyTarget(
 ): ActiveReferenceCopyTarget {
   const value = formatFilePathForClipboard(
     relativePath,
-    resolvePathLinkTarget(relativePath, workspaceRoot ?? ""),
+    resolveLiteralFilePath(relativePath, workspaceRoot ?? ""),
   );
   return {
     kind: "file",

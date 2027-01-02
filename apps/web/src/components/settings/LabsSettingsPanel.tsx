@@ -44,7 +44,9 @@ export function LabsSettingsPanel() {
   const { connectedEnvironments } = useSettingsScope();
   const settings = useScopedSettings();
   const updateSettings = useUpdateScopedSettings();
-  const supported = (feature: "workflows" | "threadGroups" | "backgroundCompaction") =>
+  const supported = (
+    feature: "workflows" | "threadGroups" | "captainClaims" | "backgroundCompaction",
+  ) =>
     connectedEnvironments.length > 0 &&
     connectedEnvironments.every(
       (environment) => environment.serverConfig?.environment.capabilities[feature] === true,
@@ -81,6 +83,7 @@ export function LabsSettingsPanel() {
             }
           />
         ) : null}
+        {supported("captainClaims") ? <CaptainsRow /> : null}
         <SettingsRow
           {...searchableSetting("broadcast-mode")}
           devicePreference
@@ -226,6 +229,29 @@ function WorkflowSkippedRunsRow() {
             </NumberFieldGroup>
           </NumberField>
         </div>
+      }
+    />
+  );
+}
+
+function CaptainsRow() {
+  const searchableSetting = useSearchableSetting();
+  const settings = useScopedSettings();
+  const updateSettings = useUpdateScopedSettings();
+  const gt = useGT();
+  return (
+    <SettingsRow
+      serverScoped
+      {...searchableSetting("captains")}
+      settingKeys={["captainsEnabled"]}
+      description={gt`Let one thread run your other threads for you.`}
+      control={
+        <ScopedSwitch
+          settingKeys={["captainsEnabled"]}
+          checked={settings.captainsEnabled}
+          onCheckedChange={(checked) => updateSettings({ captainsEnabled: Boolean(checked) })}
+          aria-label={gt`Captains`}
+        />
       }
     />
   );

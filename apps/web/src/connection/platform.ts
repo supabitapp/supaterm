@@ -22,7 +22,7 @@ import { bootstrapRemoteBearerSession } from "@supaterm/client-runtime/authoriza
 import { fetchRemoteEnvironmentDescriptor } from "@supaterm/client-runtime/environment";
 import { clearIssueCommentDraftsEnvironment } from "@supaterm/client-runtime/state/issues";
 import { AuthStandardClientScopes, sessionHasFullAccess } from "@supaterm/contracts/auth";
-import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import { EnvironmentId } from "@supaterm/contracts/baseSchemas";
 import {
   type DesktopBridge,
   type DesktopEnvironmentBootstrap,
@@ -44,7 +44,7 @@ import * as FetchHttpClient from "effect/http/FetchHttpClient";
 
 import { appAtomRegistry } from "../rpc/atomRegistry";
 import { APP_VERSION } from "../branding";
-import { requestSessionStateEffect } from "../environments/primary/auth";
+import { earlyStart, mayStartEarly, requestSessionStateEffect } from "../environments/primary/auth";
 import { readDesktopPrimaryBearerToken } from "../environments/primary/desktopAuth";
 import * as PrimaryEnvironmentHttpLayer from "../environments/primary/httpLayer";
 import { subscribePageReturn } from "../lib/documentActivity";

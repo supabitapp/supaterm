@@ -5,11 +5,14 @@ import {
   collectLimitAccounts,
   collectLimitPools,
   hasLimitBalances,
+  limitPageWindows,
 } from "@supaterm/shared/usageLimits";
 import { collectExternalUsageLinks, collectLimitNotices } from "@supaterm/shared/usageLimitsCopy";
 import { ExternalLinkIcon, GaugeIcon, TriangleAlertIcon } from "@supaterm/icons";
 import { T, useGT, useMessages } from "gt-react";
 import type { ReactNode } from "react";
+import * as Schema from "effect/Schema";
+import { useLocalStorage, writeLocalStorageValue } from "../../hooks/useLocalStorage";
 import { useNowMinuteMs } from "../../hooks/useNowMinute";
 import { updateClientSettings, useClientSettings } from "../../hooks/useSettings";
 import { environmentPresentations } from "../../state/presentation";
@@ -24,6 +27,14 @@ import { UsageAccessQuestion } from "./UsageAccessDialog";
 import type { UsageAccessPrompt } from "@supaterm/client-runtime/state/usage-access";
 import { HttpQuotaLedger } from "./HttpQuotaLedger";
 import { UsageLimitRunway } from "./UsageLimitRunway";
+
+const SHOW_OTHER_MODELS_KEY = "supaterm:usage-limits:show-other-models";
+
+// A choice storage rejects still applies for this session.
+const saveShowOtherModels = (show: boolean) =>
+  writeLocalStorageValue(SHOW_OTHER_MODELS_KEY, show, false, Schema.Boolean, {
+    keepRejected: true,
+  });
 
 type ExternalUsageLink = ReturnType<typeof collectExternalUsageLinks>[number];
 
@@ -63,6 +74,7 @@ export function UsageLimitsSection({
 }) {
   const now = Math.max(refreshedAt, useNowMinuteMs());
   const showUsed = useClientSettings((settings) => settings.usageLimitsShowUsed);
+  const [showOtherModels] = useLocalStorage(SHOW_OTHER_MODELS_KEY, false, Schema.Boolean);
   const presentations = useAtomValue(environmentPresentations.presentationsWithProvidersAtom);
   const gt = useGT();
   const m = useMessages();
@@ -94,7 +106,25 @@ export function UsageLimitsSection({
           pools={pools}
           now={now}
           showMachine={presentations.size > 1}
-          aside={consumedSwitch}
+          showOtherModels={showOtherModels}
+          aside={
+            pools.some((pool) => limitPageWindows(pool, showOtherModels).hasOtherModels) ? (
+              <div className="flex flex-wrap items-center justify-end gap-x-4 gap-y-2">
+                <Label>
+                  {gt`Other models`}
+                  <Switch
+                    size="sm"
+                    hitArea="comfortable"
+                    checked={showOtherModels}
+                    onCheckedChange={saveShowOtherModels}
+                  />
+                </Label>
+                {consumedSwitch}
+              </div>
+            ) : (
+              consumedSwitch
+            )
+          }
         />
       ) : null}
       {quotaSources.map((source) => (

@@ -209,6 +209,7 @@ function DeviceHostEditorForm({
                   max={65535}
                   value={draft.port ?? ""}
                   disabled={busy}
+                  onBeforeInput={insertLocalizedDigits}
                   onChange={(event) => {
                     const port = event.target.value;
                     setDraft((current) => {

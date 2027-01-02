@@ -1,4 +1,3 @@
-import { thrownErrorMessage } from "@supaterm/client-runtime/errors";
 import { useState } from "react";
 
 import { ipcErrorMessage } from "~/lib/ipcError";

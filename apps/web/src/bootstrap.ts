@@ -1,6 +1,11 @@
 import interfaceFontUrl from "allo-font/fonts/webfonts/AlloVariableFriendly.woff2?url";
 import { showBootError } from "./lib/bootError";
-import { chunkLoadState, handleChunkLoadErrors, preloadChunk } from "./lib/chunkReloadGuard";
+import {
+  chunkLoadState,
+  handleChunkLoadErrors,
+  preloadChunk,
+  trackRequiredChunkLoad,
+} from "./lib/chunkReloadGuard";
 
 handleChunkLoadErrors();
 
@@ -42,23 +47,8 @@ if (window.desktopBridge?.getDatabaseMigrationProgress) {
 }
 
 // Shared dev chunks need the React refresh preamble first. Catch failures before React mounts.
-const main = trackRequiredChunkLoad(() => import("./main"));
-export const boot = main
+export const boot = trackRequiredChunkLoad(() => import("./main"))
   .then(({ startup }) => startup)
   .catch((error: unknown) => {
     if (!chunkLoadState.reloadScheduled) showBootError(error);
   });
-
-// The hosted page connects to a different origin. Start its normal runtime while the UI loads.
-// Leave links with sign-in or pairing data for the app to process first.
-if (
-  import.meta.env.VITE_HOSTED_APP_CHANNEL &&
-  !window.location.hash &&
-  !window.location.search &&
-  !isGuestPage()
-) {
-  preloadChunk(async () => {
-    const { startHostedConnection } = await import("./connection/startHostedConnection");
-    startHostedConnection(main);
-  });
-}

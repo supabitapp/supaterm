@@ -1074,7 +1074,8 @@ export function createTimelineEntriesProjector() {
   };
 }
 
-// Run ordinals keep increasing after a rewind; only visible local runs define predecessors.
+// Run ordinals keep increasing after a rewind. A predecessor is a local run that is still in the
+// thread, also one that a captain's chat leaves out.
 export function deriveRevertTurnCountByUserMessageId(input: {
   readonly timelineEntries: ReadonlyArray<TimelineEntry>;
   readonly checkpoints: ReadonlyArray<ThreadCheckpointSummary>;

@@ -1,4 +1,5 @@
 import { toAsciiDigits } from "@supaterm/client-runtime/ascii-digits";
+import { pausedTailscaleHttpsTailnet } from "@supaterm/client-runtime/environment-access";
 import { thrownErrorMessage } from "@supaterm/client-runtime/errors";
 import type { TimestampFormat } from "@supaterm/contracts/settings";
 
@@ -36,6 +37,15 @@ export function resolveTailscaleHttpsRow(
   resolve: MessageResolver = mSource,
 ) {
   const { endpoint, serveEnabled, error } = input;
+  const pausedFor = serveEnabled ? pausedTailscaleHttpsTailnet(endpoint) : null;
+  if (pausedFor !== null) {
+    return {
+      description: resolve(
+        msg`Paused. Turns back on when Tailscale is on ${{ tailnet: pausedFor }}.`,
+      ),
+      status: null,
+    };
+  }
   return {
     description:
       serveEnabled && endpoint

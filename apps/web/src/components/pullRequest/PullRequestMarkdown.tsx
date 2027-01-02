@@ -37,6 +37,8 @@ export const PullRequestMarkdownContext = createContext<{
   repository: string | null;
   /** The change request or issue, whose forge the body's root-relative links belong to. */
   page: { readonly provider: string; readonly url: string } | null;
+  /** The change request's host, which names a self-hosted forge's media hosts. */
+  host?: string | undefined;
   projectId?: ProjectId | undefined;
 } | null>(null);
 
@@ -306,6 +308,7 @@ export function PullRequestMarkdown({
   const segments = splitPullRequestBody(
     text,
     page ? (url) => resolveChangeRequestMediaUrl(url, page) : undefined,
+    context?.host,
   );
   const resolvedThreadRef = threadRef ?? context?.threadRef ?? undefined;
   const plugins: PluggableList | undefined = artifactUrl

@@ -8,7 +8,7 @@ import type { SidebarProjectGroupingMode } from "@supaterm/contracts/settings";
 import { useEnvironmentsWithScope } from "../../state/session";
 import { useProjectGroupUpdate, type ProjectGroupUpdate } from "../../hooks/useProjectGroupUpdate";
 import { useRemoveProjectMembers } from "../../hooks/useRemoveProjectMembers";
-import { Navigate, useLocation, useNavigate, useRouter } from "@tanstack/react-router";
+import { Link, Navigate, useLocation, useNavigate, useRouter } from "@tanstack/react-router";
 import { TrashIcon } from "@supaterm/icons";
 import { lazy, Suspense, useRef, useState, type ReactNode } from "react";
 
@@ -54,7 +54,8 @@ import { useSettingsProjectGroups } from "./useSettingsProjectGroups";
 import { ProjectCheckoutPath, ProjectCheckoutTitle } from "./ProjectCheckoutLabel";
 import { SettingsSelectTrigger } from "./SettingsSelectTrigger";
 import { isImeComposing } from "~/lib/imeComposition";
-import { T, useGT, useMessages, plural, part } from "gt-react";
+import { T, Var, useGT, useMessages, plural, part } from "gt-react";
+import { textDirection } from "../../textDirection";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 
 const ProjectIconPickerDialog = lazy(() =>
@@ -436,7 +437,18 @@ function ProjectDetail({
             </T>
           }
         >
-          {!canEditGroup ? (
+          {offlineMember ? (
+            <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 sm:px-4">
+              <p className="text-sm text-muted-foreground">
+                <T>
+                  <Var>{offlineName}</Var> is not connected.
+                </T>
+              </p>
+              <Button size="xs" variant="outline" render={<Link to="/settings/connections" />}>
+                <T>Open Environments</T>
+              </Button>
+            </div>
+          ) : !canEditGroup ? (
             <p className="px-3 py-2 text-sm text-muted-foreground sm:px-4">
               {group.memberProjects.length > 1
                 ? gt`Shared settings require permission to change every checkout in this group.`

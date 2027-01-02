@@ -399,15 +399,6 @@ function setThreadActiveTerminal(
   };
 }
 
-export function drawerTerminalOrder(drawerState: ThreadTerminalUiState): string[] {
-  const terminalOrder = new Map(drawerState.terminalIds.map((id, index) => [id, index]));
-  const groupRank = (ids: readonly string[]) =>
-    Math.min(...ids.map((id) => terminalOrder.get(id) ?? Number.POSITIVE_INFINITY));
-  return drawerState.terminalGroups
-    .toSorted((left, right) => groupRank(left.terminalIds) - groupRank(right.terminalIds))
-    .flatMap((group) => group.terminalIds);
-}
-
 function closeThreadTerminal(
   state: ThreadTerminalUiState,
   terminalId: string,
@@ -417,7 +408,10 @@ function closeThreadTerminal(
     return normalized;
   }
 
-  const ordered = drawerTerminalOrder(normalized);
+  const ordered = terminalGroupsInDisplayOrder(
+    normalized.terminalGroups,
+    normalized.terminalIds,
+  ).flatMap((group) => group.terminalIds);
   const remainingTerminalIds = ordered.filter((id) => id !== terminalId);
   if (remainingTerminalIds.length === 0) {
     return {

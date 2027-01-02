@@ -33,6 +33,7 @@ import {
   connectionRouteLatencyLabel,
   type ConnectionRouteLatency,
 } from "@supaterm/client-runtime/connection";
+import { sameRowOrder } from "@supaterm/client-runtime/grouped-row-drag";
 import { GripVerticalIcon, LockIcon, PlusIcon, RefreshCwIcon, XIcon } from "@supaterm/icons";
 import { useContext, useState } from "react";
 

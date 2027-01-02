@@ -96,6 +96,7 @@ import {
   MonitorIcon,
   PinIcon,
   PinOffIcon,
+  ShipWheelIcon,
   SmartphoneIcon,
   SquarePenIcon,
   TextSearchIcon,
@@ -299,6 +300,7 @@ import {
   remoteProjectSourceIcon,
   sourceControlHostIcon,
 } from "./CommandPaletteAddProject";
+import { THREAD_ACTION_SHORTCUTS } from "./threadActionMenu.logic";
 import {
   CommandPaletteThreadQueryContext,
   useCommandPaletteThreadItems,
@@ -315,7 +317,7 @@ import {
   scrollCommandPaletteRowIntoView,
 } from "./CommandPaletteResults";
 import { EnvironmentMachineIcon } from "./EnvironmentMachineIcon";
-import { ProjectOfflineLabel } from "./ProjectEnvironmentBadge";
+import { ProjectOfflineLabel } from "./ProjectOfflineLabel";
 import { Checkbox } from "./ui/checkbox";
 import { ProjectFilePicker } from "./files/ProjectFilePicker";
 import { openLinkPullRequestDialog } from "./pullRequest/LinkPullRequestDialog";
@@ -368,6 +370,7 @@ import { SharedTooltipTrigger } from "./ui/shared-tooltip";
 const EMPTY_BROWSE_ENTRIES: FilesystemBrowseResult["entries"] = [];
 const ADD_PROJECT_ENTRY_GROUP = "add-project";
 const NEW_THREAD_IN_GROUP = "projects";
+const THREAD_ACTION_COMMANDS = new Set(Object.values(THREAD_ACTION_SHORTCUTS));
 const latestDraftProjectOpen = new Map<DraftId, symbol>();
 
 /** The submenu an open intent starts in; its groups resolve while rendering. */
@@ -1695,10 +1698,12 @@ function OpenCommandPaletteDialog(props: {
   const newThreadActions: Array<CommandPaletteActionItem | CommandPaletteSubmenuItem> = [];
 
   if (projects.length > 0) {
-    const activeProjectTitle = hasEnvironmentFilter
-      ? scopedNewThreadProjectRef && newThreadPickerEntries[0]?.group.displayName
-      : (projectPickerEntries.find((entry) => entry.isPreferred)?.group.displayName ??
-        currentProject?.title);
+    const preferredEntry = hasEnvironmentFilter
+      ? scopedNewThreadProjectRef && newThreadPickerEntries[0]
+      : projectPickerEntries.find((entry) => entry.isPreferred);
+    const preferredProject =
+      preferredEntry?.targetProject ?? (hasEnvironmentFilter ? null : currentProject);
+    const activeProjectTitle = preferredEntry?.group.displayName ?? preferredProject?.title;
 
     if (activeProjectTitle) {
       newThreadActions.push({
@@ -1714,9 +1719,7 @@ function OpenCommandPaletteDialog(props: {
           </T>
         ),
         searchTitle: gt`New thread in ${{ project: activeProjectTitle }}`,
-        titleTrailingContent: (preferredEntry?.targetProject ?? currentProject)?.offline ? (
-          <ProjectOfflineLabel />
-        ) : null,
+        titleTrailingContent: preferredProject?.offline ? <ProjectOfflineLabel /> : null,
         icon: <SquarePenIcon className={ITEM_ICON_CLASS} />,
         shortcutCommand: "chat.newLocal",
         run: async () => {
@@ -1730,6 +1733,35 @@ function OpenCommandPaletteDialog(props: {
             defaultProjectRef,
             handleNewThread: (ref) => handleNewThread(readNewThreadProjectRef(ref)),
           });
+        },
+      });
+    }
+
+    const captainProjectRef = scopedNewThreadProjectRef ?? contextualProjectRef;
+    if (
+      activeProjectTitle &&
+      captainProjectRef !== null &&
+      serverConfigs.get(captainProjectRef.environmentId)?.settings.captainsEnabled
+    ) {
+      newThreadActions.push({
+        kind: "action",
+        value: "action:new-captain",
+        searchTerms: ["new captain", "orchestrate", "delegate", "agents", "threads"],
+        title: (
+          <T>
+            New captain in{" "}
+            <bdi className="font-semibold">
+              <Var>{activeProjectTitle}</Var>
+            </bdi>
+          </T>
+        ),
+        searchTitle: gt`New captain in ${{ project: activeProjectTitle }}`,
+        icon: <ShipWheelIcon className={ITEM_ICON_CLASS} />,
+        run: async () => {
+          await handleNewThread(
+            scopedNewThreadProjectRef ?? readNewThreadProjectRef(captainProjectRef),
+            { captain: true },
+          );
         },
       });
     }

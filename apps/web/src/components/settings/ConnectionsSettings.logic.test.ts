@@ -4,6 +4,7 @@ import { describe, expect, it } from "vite-plus/test";
 import {
   isServerNetworkAccessible,
   isWslSettingsRowVisible,
+  parseManualDesktopSshTarget,
   resolveLocalVersionStatusLabel,
   resolveTailscaleHttpsRow,
 } from "./ConnectionsSettings.logic";
@@ -76,6 +77,22 @@ describe("resolveTailscaleHttpsRow", () => {
     expect(
       resolveTailscaleHttpsRow({ endpoint: null, serveEnabled: false, error }).status,
     ).toBeNull();
+  });
+
+  it("says which tailnet turns a paused row back on, and is not an error", () => {
+    expect(
+      resolveTailscaleHttpsRow({
+        endpoint: {
+          ...endpoint,
+          id: "tailscale-magicdns:paused:example.ts.net",
+          status: "unavailable",
+        },
+        serveEnabled: true,
+      }),
+    ).toEqual({
+      description: "Paused. Turns back on when Tailscale is on example.ts.net.",
+      status: null,
+    });
   });
 
   it("shows the URL and flags it when this machine cannot reach it", () => {

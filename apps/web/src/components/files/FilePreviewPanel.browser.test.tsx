@@ -1934,8 +1934,9 @@ it("saves every file selected in the explorer and carries on past one that fails
   using _settings = setup();
   localStorage.setItem("supaterm.fileExplorerOpen", "true");
   state.draftFileDownloads = true;
-  state.file = { relativePath: "a.txt", contents: "a\n", byteLength: 2, truncated: false };
-  await using screen = await render(filePreview("a.txt", null, null));
+  const relativePath = "report:12-15";
+  state.file = { relativePath, contents: "a\n", byteLength: 2, truncated: false };
+  await using screen = await render(filePreview(relativePath));
   const realFetch = globalThis.fetch;
   using _fetch = vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
     const url = String(input);

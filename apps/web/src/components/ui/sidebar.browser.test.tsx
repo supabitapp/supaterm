@@ -1,8 +1,18 @@
 import { page, userEvent } from "vite-plus/test/browser";
 import { describe, expect, it, vi } from "vite-plus/test";
 
+import "~/index.css";
+
 import { render, stubGlobal } from "../../../test/render";
-import { Sidebar, SidebarInsetPanel, SidebarProvider, SidebarTrigger, useSidebar } from "./sidebar";
+import { SharedTooltipProvider, SharedTooltipTrigger } from "./shared-tooltip";
+import {
+  Sidebar,
+  SidebarContent,
+  SidebarInsetPanel,
+  SidebarProvider,
+  SidebarTrigger,
+  useSidebar,
+} from "./sidebar";
 
 function SidebarLayoutProbe() {
   return <p>{useSidebar().isMobile ? "Narrow layout" : "Wide layout"}</p>;
@@ -193,6 +203,7 @@ it("closes a sidebar row's tooltip as soon as the sidebar scrolls", async () => 
         </SidebarContent>
       </div>
     </SharedTooltipProvider>,
+    { router: false /* no routes involved */ },
   );
   const row = screen.getByRole("button", { name: "Thread" });
   await userEvent.hover(row);

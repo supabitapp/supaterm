@@ -39,6 +39,7 @@ import {
 import { ProviderInstanceId } from "@supaterm/contracts/providerInstance";
 import { WS_METHODS, WsRpcGroup } from "@supaterm/contracts/rpc";
 import { ServerConfig, type ServerConfigStreamEvent } from "@supaterm/contracts/server";
+import type { ServerSettingsPatch } from "@supaterm/contracts/settings";
 import type { TerminalMetadataStreamEvent } from "@supaterm/contracts/terminal";
 import type {
   ConnectionAttemptError,
@@ -79,6 +80,8 @@ const descriptor = {
     worktreeLaunchWithoutBaseRef: true,
     fileAttachments: { maxUploadBytes: 10_000_000 },
     threadStop: true,
+    threadGroups: true,
+    captainClaims: true,
   },
 };
 const auth = {
@@ -119,6 +122,7 @@ const makeServerConfig = (
   providers: ReadonlyArray<unknown>,
   supportsIssues = false,
   scratchWorkspaceRoot?: string,
+  settings: ServerSettingsPatch = {},
 ): ServerConfig => ({
   ...decodeServerConfig({
     environment: {
@@ -139,7 +143,7 @@ const makeServerConfig = (
       otlpTracesEnabled: false,
       otlpMetricsEnabled: false,
     },
-    settings: {},
+    settings,
     threadSnapshotPagination: true,
     threadResumeCompletionMarker: true,
     shellResumeCompletionMarker: true,
@@ -148,6 +152,7 @@ const makeServerConfig = (
 });
 const DEFAULT_PROVIDERS: ReadonlyArray<unknown> = [CODEX_PROVIDER];
 let configuredProviders = DEFAULT_PROVIDERS;
+let configuredSettings: ServerSettingsPatch | undefined;
 let baseServerConfig = makeServerConfig(configuredProviders);
 // A server only leaves threads out of the shell when it serves their families.
 const serverConfig = (): ServerConfig => ({
@@ -283,6 +288,8 @@ export interface FakeThread {
   /** Makes this a thread a linked environment's agent started, delegated from that thread. */
   readonly linkOrigin?: OrchestrationV2ThreadShell["linkOrigin"];
   readonly delegatedFrom?: OrchestrationV2ThreadShell["delegatedFrom"];
+  /** Anything else the shell says of the thread. */
+  readonly shell?: Partial<OrchestrationV2ThreadShell>;
   readonly runs: ReadonlyArray<OrchestrationV2Run>;
   /** An item of another thread shows as inherited, as in a fork of that thread. */
   readonly items: ReadonlyArray<OrchestrationV2TurnItem>;
@@ -363,6 +370,7 @@ function shellOf(thread: FakeThread): OrchestrationV2ThreadShell {
     doneAt: thread.olderDone ? AT : null,
     lastVisitedAt: AT,
     deletedAt: null,
+    ...thread.shell,
   };
 }
 
@@ -472,6 +480,7 @@ function configure(input: {
   readonly supportsIssues: boolean;
   readonly keybindings: ResolvedKeybindingsConfig;
   readonly scratchWorkspaceRoot?: string | undefined;
+  readonly settings?: ServerSettingsPatch | undefined;
 }): void {
   const events: ServerConfigStreamEvent[] = [];
   const providersChanged =
@@ -483,7 +492,10 @@ function configure(input: {
     input.providers,
     input.supportsIssues,
     input.scratchWorkspaceRoot,
+    input.settings,
   );
+  const settingsChanged = input.settings !== configuredSettings;
+  configuredSettings = input.settings;
   configuredProviders = input.providers;
   if (providersChanged) {
     events.push({
@@ -500,7 +512,7 @@ function configure(input: {
       payload: { keybindings: input.keybindings, issues: [] },
     });
   }
-  if (scratchWorkspaceRootChanged) {
+  if (scratchWorkspaceRootChanged || settingsChanged) {
     events.push({ version: 1, type: "snapshot", config: serverConfig() });
   }
   for (const queue of serverConfigSubscribers) Effect.runSync(Queue.offerAll(queue, events));
@@ -696,6 +708,7 @@ export function installFakeEnvironment(
     readonly holdCommand?: (command: OrchestrationV2Command) => boolean;
     readonly providers?: ReadonlyArray<unknown>;
     readonly scratchWorkspaceRoot?: string;
+    readonly settings?: ServerSettingsPatch;
     /** Groups the project with its copy on another machine. */
     readonly repositoryIdentity?: OrchestrationProjectShell["repositoryIdentity"];
   },
@@ -706,6 +719,7 @@ export function installFakeEnvironment(
     supportsIssues: fixtures.some((thread) => (thread.issues?.length ?? 0) > 0),
     keybindings: options?.keybindings ?? DEFAULT_RESOLVED_KEYBINDINGS,
     scratchWorkspaceRoot: options?.scratchWorkspaceRoot,
+    settings: options?.settings,
   });
   dispatched = [];
   acceptCommands = options?.acceptCommands === true;

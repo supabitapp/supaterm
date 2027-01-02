@@ -11,7 +11,7 @@ import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
 } from "@supaterm/client-runtime/state/runtime";
-import { isPinnedSectionBoundary, useSetEnvironmentPinned } from "../../hooks/useEnvironmentPin";
+import { isPinnedSectionBoundary } from "../../hooks/useEnvironmentPin";
 import { SettingsEmptyRow, SettingsPageContainer, SettingsSection } from "./settingsLayout";
 import { LocalEnvironmentSetting } from "./LocalEnvironmentSetting";
 import { useSearchableSetting } from "./settingsSearch";
@@ -36,7 +36,7 @@ import { useAtomCommand } from "../../state/use-atom-command";
 import { environmentIdsKey } from "~/state/environmentAtomList";
 import { environmentUpdateStatesAtom } from "~/state/server";
 import { ServerUpdatesAction, type ServerUpdateTarget } from "../ServerUpdateAction";
-import { SavedBackendListRow } from "./SavedEnvironmentRows";
+import { LocalEnvironmentRow, SavedBackendListRow } from "./SavedEnvironmentRows";
 import { AddEnvironmentDialog } from "./AddEnvironmentDialog";
 import { T, useGT, useMessages } from "gt-react";
 
@@ -46,7 +46,6 @@ export function EnvironmentsSettings() {
   const searchableSetting = useSearchableSetting();
   const { environments } = useEnvironments();
   const primaryEnvironment = usePrimaryEnvironment();
-  const handleSetEnvironmentPinned = useSetEnvironmentPinned();
   const removeEnvironment = useAtomCommand(environmentCatalog.remove, { reportFailure: false });
   const setEnvironmentEnabled = useAtomCommand(environmentCatalog.setEnabled, {
     reportFailure: false,
@@ -55,7 +54,7 @@ export function EnvironmentsSettings() {
     (environment) => environment.entry.target._tag !== "PrimaryConnectionTarget",
   );
   const relayLabels = distinctRelayLabels(savedEnvironments.map((item) => item.entry));
-  const listedEnvironments = savedEnvironments.filter(
+  const listedEnvironments = environments.filter(
     (environment) => !isDesktopLocalConnectionTarget(environment.entry.target),
   );
   const hasPinnedListedEnvironments = listedEnvironments.some((environment) => environment.pinned);
@@ -120,7 +119,7 @@ export function EnvironmentsSettings() {
   const [pickedEnvironmentsView, setPickedEnvironmentsView] = useState<"map" | "list">("list");
   const environmentsView = roomForMap ? pickedEnvironmentsView : "list";
   const environmentsEmpty = environmentsView === "list" && listedEnvironments.length === 0;
-  const environmentsDescription = gt`Remote hosts running Supaterm, such as a server or another computer.`;
+  const environmentsDescription = gt`This machine and the others running Supaterm, such as a server or another computer.`;
   // A machine the map knows only through a link is paired as that machine, at its address.
   const openAddEnvironment = (target: AddEnvironmentPrefill) => {
     setRouteTarget(null);
@@ -183,22 +182,27 @@ This forgets its pairing, credentials, and cached threads here. Switch it off in
     if (confirmed === true) await removeSavedBackend(environment);
   };
 
-  const renderSavedEnvironment = (environment: EnvironmentPresentation) => (
-    <SavedBackendListRow
-      key={environment.environmentId}
-      environment={environment}
-      displayLabel={relayLabels.get(environment.environmentId) ?? environment.label}
-      removingEnvironmentId={removingSavedEnvironmentId}
-      onSetEnabled={handleSetSavedBackendEnabled}
-      onSetPinned={handleSetEnvironmentPinned}
-      onRemove={handleRemoveSavedBackend}
-      onAddRoute={(target) => {
-        setRouteTarget(target);
-        setSavedBackendError(null);
-        setAddBackendDialogOpen(true);
-      }}
-    />
-  );
+  const renderSavedEnvironment = (environment: EnvironmentPresentation) => {
+    const { target } = environment.entry;
+    if (target._tag === "PrimaryConnectionTarget" || isDesktopLocalConnectionTarget(target)) {
+      return null;
+    }
+    return (
+      <SavedBackendListRow
+        key={environment.environmentId}
+        environment={environment}
+        displayLabel={relayLabels.get(environment.environmentId) ?? environment.label}
+        removingEnvironmentId={removingSavedEnvironmentId}
+        onSetEnabled={handleSetSavedBackendEnabled}
+        onRemove={handleRemoveSavedBackend}
+        onAddRoute={(target) => {
+          setRouteTarget(target);
+          setSavedBackendError(null);
+          setAddBackendDialogOpen(true);
+        }}
+      />
+    );
+  };
   return (
     <SettingsPageContainer>
       <SettingsSection
@@ -244,13 +248,7 @@ This forgets its pairing, credentials, and cached threads here. Switch it off in
           <EnvironmentsMap
             footerId={searchableSetting("linked-environments").id}
             onAddEnvironment={openAddEnvironment}
-            renderSavedEnvironment={(environment) =>
-              listedEnvironments.some(
-                (listed) => listed.environmentId === environment.environmentId,
-              )
-                ? renderSavedEnvironment(environment)
-                : null
-            }
+            renderSavedEnvironment={renderSavedEnvironment}
           />
         ) : environmentsEmpty ? (
           <SettingsEmptyRow
@@ -276,7 +274,9 @@ This forgets its pairing, credentials, and cached threads here. Switch it off in
                       <T context="section heading for unpinned environments">Other environments</T>
                     </div>
                   ) : null}
-                  {renderSavedEnvironment(environment)}
+                  {renderSavedEnvironment(environment) ?? (
+                    <LocalEnvironmentRow environment={environment} />
+                  )}
                 </Fragment>
               );
             })}

@@ -441,6 +441,7 @@ describe("resolveInitialServerAuthGateState", () => {
     const testApi = await installAuthApi({ session: () => session });
     const auth = await import("./environments/primary/auth");
     const stored = new Map<string, string>();
+    let databaseProgress: unknown = null;
     const startEarly = async () => {
       auth.__resetServerAuthBootstrapForTests();
       const answer = createSignal();
@@ -461,6 +462,7 @@ describe("resolveInitialServerAuthGateState", () => {
         getHostEnvironmentId: async () => "local",
         getLocalEnvironmentBearerToken: async () => "token",
         getLocalEnvironmentBootstraps: () => [],
+        getDatabaseMigrationProgress: async () => databaseProgress,
       } as unknown as DesktopBridge;
       const gate = () => auth.resolveServerAuthGateState(async () => true);
       const run = { released: false, reloaded: reloaded.promise, answer: answer.resolve, gate };
@@ -483,6 +485,15 @@ describe("resolveInitialServerAuthGateState", () => {
     await refused.reloaded;
     expect(refused.released).toBe(false);
     // The reloaded page waits for the server again.
+    expect(auth.mayStartEarly()).toBe(false);
+
+    // Database work that starts behind the early page belongs on the boot screen.
+    stored.clear();
+    session = authenticatedSession(DESKTOP_AUTH);
+    const migrating = await startEarly();
+    databaseProgress = { stage: "cleanup" };
+    await migrating.reloaded;
+    expect(migrating.released).toBe(false);
     expect(auth.mayStartEarly()).toBe(false);
   });
 });

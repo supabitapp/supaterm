@@ -232,7 +232,7 @@ export function NewThreadLinkView({ link }: { readonly link: NewThreadLink }) {
         destinationPath: getCloneDestinationPath(
           settings.ghqCloneLayout
             ? getAddProjectInitialQuery(settings.addProjectBaseDirectory)
-            : newProjectsRoot,
+            : (serverConfig.newProjectDestination ?? newProjectsRoot),
           getCloneDirectoryPath(remoteUrl, settings.ghqCloneLayout === true),
         ),
       },

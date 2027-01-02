@@ -9,7 +9,7 @@ import type { SidebarProjectSnapshot } from "../../sidebarProjectGrouping";
 import { useEnvironments, type EnvironmentPresentation } from "../../state/environments";
 import { textDirection } from "../../textDirection";
 import { EnvironmentMachineIcon } from "../EnvironmentMachineIcon";
-import { ProjectOfflineLabel } from "../ProjectEnvironmentBadge";
+import { ProjectOfflineLabel } from "../ProjectOfflineLabel";
 import { ProjectFavicon } from "../ProjectFavicon";
 import { ITEM_ROW_CLASSNAME } from "./itemRows";
 import { SettingsGroup } from "./SettingsGroup";
@@ -175,6 +175,7 @@ export function SettingsScopeNotice({
               </SharedTooltipTrigger>
             ) : null}
           </span>
+          {choice.offline ? <ProjectOfflineLabel /> : null}
           <ChevronRightIcon aria-hidden className="size-4 shrink-0 text-muted-foreground" />
         </button>
       );

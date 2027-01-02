@@ -30,6 +30,7 @@ import { readLocalApi } from "../../localApi";
 import { useArchivedThreadSnapshots } from "../../lib/archivedThreadsState";
 import { RelativeTime } from "../RelativeTime";
 import { deleteSelectedThreadEntries } from "../../lib/threadBatchDelete";
+import { threadDeleteConfirmation } from "../../lib/threadDeleteConfirmation";
 import { Button } from "../ui/button";
 import { Checkbox } from "../ui/checkbox";
 import { SearchField } from "../ui/search-field";
@@ -247,14 +248,15 @@ export function ArchivedThreadsPanel() {
   const deleteRows = async (targets: readonly ArchivedThreadRow[]) => {
     const api = readLocalApi();
     if (confirmThreadDelete && api) {
-      const confirmed = await settlePromise(() =>
+      const confirmed = await settlePromise(async () =>
         api.dialogs.confirm(
-          [
-            targets.length === 1
-              ? gt`Delete thread "${{ title: targets[0]?.title }}"?`
-              : gt`${plural({ count: targets.length }, { one: part`Delete ${{ formatted: targets.length.toLocaleString() }} thread?`, other: part`Delete ${{ formatted: targets.length.toLocaleString() }} threads?` })}`,
-            gt`This permanently clears conversation history.`,
-          ].join("\n"),
+          await threadDeleteConfirmation(
+            {
+              title: targets.length === 1 ? targets[0]!.title : null,
+              threadRefs: targets.map((row) => row.ref),
+            },
+            m,
+          ),
           { variant: "destructive" },
         ),
       );

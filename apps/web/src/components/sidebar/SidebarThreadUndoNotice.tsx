@@ -22,6 +22,10 @@ const SHORT_SUMMARY = {
     msg`${plural({ count }, { "=1": "Unpinned,", other: part`Unpinned ${{ count }},` })}`,
   Archived: ({ count }: { count: number }) =>
     msg`${plural({ count }, { "=1": "Archived,", other: part`Archived ${{ count }},` })}`,
+  MovedToCaptain: ({ count }: { count: number }) =>
+    msg`${plural({ count }, { "=1": "Moved,", other: part`Moved ${{ count }},` })}`,
+  RemovedFromCaptain: ({ count }: { count: number }) =>
+    msg`${plural({ count }, { "=1": "Removed,", other: part`Removed ${{ count }},` })}`,
   Discarded: ({ count }: { count: number }) =>
     msg`${plural({ count }, { "=1": "Discarded,", other: part`Discarded ${{ count }},` })}`,
 };

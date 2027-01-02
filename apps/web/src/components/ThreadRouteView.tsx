@@ -17,8 +17,8 @@ import {
   threadErrorText,
   threadFamilyRead,
   threadRouteTagVisibility,
+  ThreadSyncError,
   visibilityParentKey,
-  type ThreadSyncError,
 } from "@supaterm/client-runtime/state/threads";
 import * as Option from "effect/Option";
 import * as Atom from "effect/reactivity/Atom";
@@ -67,7 +67,8 @@ const PARENT_WAIT_MS = 5_000;
 
 /**
  * Keeps the family of an open thread the shell leaves out (an older Done thread) in the shell
- * rows until the route leaves it, so every reader of its shell row finds it.
+ * rows until the route leaves it, so every reader of its shell row finds it. Returns whether the
+ * shell rows include what the family read has brought so far.
  */
 export function useOpenThreadFamily(threadRef: ScopedThreadRef | null, missing: boolean) {
   const key = threadRef === null ? null : scopedThreadKey(threadRef);
@@ -200,7 +201,6 @@ export function ThreadRouteView({
       ? target.threadRef
       : null;
   const unlistedThreadDetail = useThreadState(unlistedThreadRef);
-  useOpenThreadFamily(serverThreadRef, bootstrapComplete && unlistedThreadRef !== null);
   const hiddenKeys = useAtomValue(environmentThreadShells.hiddenThreadKeysAtom);
   const unlistedThread = Option.getOrNull(Option.map(unlistedThreadDetail.data, (p) => p.thread));
   const unlistedParentKey =
@@ -212,6 +212,24 @@ export function ThreadRouteView({
   );
   const hidingAnywhere = useAnyEnvironmentHiding();
   const draftRedirectShell = useQuietThreadShell(draftRedirect ?? null);
+  const hiddenByTagFilter = serverThreadRef !== null && hiddenKeys.has(threadKey(serverThreadRef));
+  // A saved shell can list a subagent without its older Done parent, which hides the subagent
+  // until its family brings the parent in.
+  const listedParentKey =
+    hiddenByTagFilter && serverThreadShell !== null
+      ? visibilityParentKey(serverThreadRef.environmentId, {
+          lineage: serverThreadShell.lineage,
+          delegatedFrom: serverThreadShell.delegatedFrom ?? undefined,
+        })
+      : null;
+  const listedParentShell = useQuietThreadShell(
+    listedParentKey === null ? null : parseThreadKey(listedParentKey),
+  );
+  const listedParentMissing = listedParentKey !== null && listedParentShell === null;
+  const familyMerged = useOpenThreadFamily(
+    serverThreadRef,
+    bootstrapComplete && (unlistedThreadRef !== null || listedParentMissing),
+  );
   // A new visit cannot rely on cached detail to decide whether a root is visible.
   const needsVisibilityCheck =
     hidingAnywhere &&
@@ -239,7 +257,6 @@ export function ThreadRouteView({
   const key = serverThreadRef === null ? null : scopedThreadKey(serverThreadRef);
   const [openKey, setOpenKey] = useState<string | null>(null);
   const previouslyOpen = key !== null && openKey === key;
-  const blockedByTagFilter = hiddenByTagFilter && !(previouslyOpen && awaitingParent);
   const hiddenTags = useAtomValue(
     needsVisibilityCheck
       ? serverEnvironment.hiddenThreadTagsAtom(unlistedThreadRef.environmentId)
@@ -253,7 +270,7 @@ export function ThreadRouteView({
     (unlistedParentKey === null
       ? !hiddenTags?.some((tag) => unlistedThread?.tags?.includes(tag))
       : !hiddenKeys.has(unlistedParentKey));
-  const visibility = threadRouteTagVisibility({
+  const tagVisibility = threadRouteTagVisibility({
     ref: serverThreadRef,
     hiddenKeys,
     hidingAnywhere,
@@ -261,11 +278,20 @@ export function ThreadRouteView({
       unlistedThreadRef === null || staysOpen
         ? "listed"
         : // A fresh shell can omit a visible Done root until its family arrives.
-          bootstrapComplete && unlistedThread !== null && !checkingVisibility
+          bootstrapComplete && unlistedThread !== null && familyMerged && !checkingVisibility
           ? "unlisted"
           : "pending",
     loadedParentKey: unlistedParentShell === null ? null : unlistedParentKey,
   });
+  const visibility =
+    hiddenByTagFilter && awaitingParent ? (previouslyOpen ? "visible" : "pending") : tagVisibility;
+  // An offline or silent server may never answer. The chat still opens if a late answer allows it.
+  const parentWaitExpired =
+    useDelayedStatus(
+      key ?? "",
+      visibility === "pending" && (awaitingParent || unlistedThread !== null) ? true : null,
+      PARENT_WAIT_MS,
+    ) !== null;
   const renderState = resolveThreadRouteRenderState({
     previouslyOpen,
     removedAt,
@@ -385,6 +411,14 @@ export function ThreadRouteView({
       <>
         <ChatPanePageHeader splitOnly />
         <UnreachableEnvironmentState threadRef={serverThreadRef} />
+      </>
+    );
+  }
+  if (parentWaitExpired) {
+    return (
+      <>
+        <ChatPanePageHeader splitOnly />
+        <ThreadLoadFailedState error={new ThreadSyncError()} />
       </>
     );
   }

@@ -1,4 +1,5 @@
 import { runAtomCommand } from "@supaterm/client-runtime/state/runtime";
+import { waitForAtomValue } from "@supaterm/client-runtime/state/wait-for-atom-value";
 import * as Option from "effect/Option";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Atom from "effect/reactivity/Atom";
@@ -14,7 +15,6 @@ import { appAtomRegistry } from "./rpc/atomRegistry";
 import { primaryEnvironmentIdAtom } from "./state/primaryEnvironment";
 import { environmentServerConfigsAtom } from "./state/server";
 import { environmentShell } from "./state/shell";
-import { waitForAtomValue } from "./state/waitForAtomValue";
 
 // The home page opens a draft from the saved projects and settings, so it needs both before it
 // mounts. They load separately.

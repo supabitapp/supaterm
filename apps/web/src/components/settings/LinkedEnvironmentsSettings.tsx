@@ -504,11 +504,14 @@ export function LinkEnvironmentDialog({
   environmentId,
   open,
   onOpenChange,
+  onLinked,
   prefill,
 }: {
   readonly environmentId: EnvironmentId;
   readonly open: boolean;
   readonly onOpenChange: (open: boolean) => void;
+  /** Runs once a link is made, before the dialog closes. */
+  readonly onLinked?: () => void;
   readonly prefill?: LinkEnvironmentPrefill;
 }) {
   const gt = useGT();

@@ -17,8 +17,9 @@ export function getSyntaxHighlighterPromise(language: string): Promise<DiffsHigh
   const cached = highlighterPromiseCache.get(language);
   if (cached) return cached;
 
+  const themes = { dark: resolveDiffThemeName("dark"), light: resolveDiffThemeName("light") };
   const loaded = getHighlighterIfLoaded({
-    theme: DIFF_THEME_NAMES,
+    theme: themes,
     langs: [language as SupportedLanguages],
   });
   if (loaded) {
@@ -33,7 +34,7 @@ export function getSyntaxHighlighterPromise(language: string): Promise<DiffsHigh
   }
 
   const promise = getSharedHighlighter({
-    themes: [resolveDiffThemeName("dark"), resolveDiffThemeName("light")],
+    themes: Object.values(themes),
     langs: [language as SupportedLanguages],
     preferredHighlighter: PREFERRED_HIGHLIGHTER,
   }).catch((error) => {

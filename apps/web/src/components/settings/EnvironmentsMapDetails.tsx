@@ -1,7 +1,5 @@
 import { useAtomValue } from "@effect/atom-react";
-import { connectionStatusTitle } from "@supaterm/client-runtime/connection";
 import { AuthMcpClientAccess } from "@supaterm/contracts/auth";
-import { resolveEnvironmentMachineKind } from "@supaterm/contracts/server";
 import * as DateTime from "effect/DateTime";
 import { useGT, useMessages, plural, part, n } from "gt-react";
 import { ArrowRightIcon, PlusIcon } from "@supaterm/icons";
@@ -19,7 +17,6 @@ import { accessConfig } from "../auth/ConnectAgentSurface";
 import { Button } from "../ui/button";
 import { Input } from "../ui/input";
 import { formatDateTimeTimestamp } from "../../timestampFormat";
-import { EnvironmentRow, EnvironmentTransportLabel } from "./EnvironmentRow";
 import {
   type FleetEnvironmentNode,
   type FleetFocus,

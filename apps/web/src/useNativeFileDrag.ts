@@ -14,8 +14,13 @@ import { msg, useMessages } from "gt-react";
 export function useNativeFileDrag(
   environmentId: EnvironmentId | null | undefined,
   resolvePath: () => string | Promise<string>,
-  referencePath?: string,
+  options?: {
+    /** Lets the file be dropped as a reference inside the app. */
+    readonly referencePath?: string;
+    readonly mayEndInPosition?: boolean;
+  },
 ) {
+  const referencePath = options?.referencePath;
   const m = useMessages();
   const hostEnvironmentId = useAtomValue(hostEnvironmentIdAtom);
   const canOperate = useEnvironmentScope(environmentId ?? null, AuthOrchestrationOperateScope);
@@ -44,9 +49,20 @@ export function useNativeFileDrag(
         view.addEventListener("pointerup", markReleased, { once: true });
         view.addEventListener("pointercancel", markReleased, { once: true });
         void (async () => {
-          const { path } = splitFilePathPosition(await resolvePath());
+          const path = await resolvePath();
           if (released) return;
-          const started = await window.desktopBridge?.startFileDrag({ environmentId, path });
+          let started = await window.desktopBridge?.startFileDrag({ environmentId, path });
+          if (!started && options?.mayEndInPosition) {
+            // `@file.ts:12` can name a line or a file, so the position goes only when no such file exists.
+            const filePath = splitFilePathPosition(path).path;
+            if (released) return;
+            if (filePath !== path) {
+              started = await window.desktopBridge?.startFileDrag({
+                environmentId,
+                path: filePath,
+              });
+            }
+          }
           if (!started) throw new Error(m(msg("The file is unavailable on this computer.")));
         })()
           .catch((error: unknown) => {

@@ -4,7 +4,7 @@ import { projectPanelPath } from "@supaterm/client-runtime/project-entry-path";
 import type { ProviderMentionSkill } from "@supaterm/client-runtime/providerSkills";
 import { thrownErrorMessage } from "@supaterm/client-runtime/errors";
 import { codexArtifactTemplatePresentationLabel } from "@supaterm/shared/codexArtifactTemplatesCopy";
-import { resolvePathLinkTarget } from "@supaterm/shared/fileLinks";
+import { resolveLiteralFilePath } from "@supaterm/shared/fileLinks";
 import { clientHostEnvironmentAtom } from "../state/clientHostEnvironment";
 import { buildFileLinkParentSuffixByPath, fileLinkLabel } from "@supaterm/shared/fileLinks";
 import {
@@ -807,6 +807,7 @@ function useChatMarkdownState(
     headingLevelOffset = 0,
     sourceControlContent = false,
     sourceControlMediaRepository,
+    sourceControlMediaHost,
     math = true,
   }: ChatMarkdownProps,
   streamingBlocks: MarkdownStreamBlocks | null | undefined,
@@ -866,38 +867,24 @@ function useChatMarkdownState(
   const openFileLink = use(FileLinkOpenerContext);
   const pullRequestLinking = usePullRequestLinking(threadRef?.environmentId);
   const environmentId = threadRef?.environmentId ?? explicitEnvironmentId ?? null;
-  const expandMedia = (preview: ExpandedImagePreview) => {
-    if (!sourceControlContent) {
-      showExpandedMedia(preview);
-      return;
-    }
-    const requestId = ++mediaRequestId.current;
-    void resolveMarkdownImageGallery(preview, {
-      cwd,
-      threadRef,
-      environmentId: environmentId ?? undefined,
-      sourceControlMedia: sourceControlContent,
-      sourceControlMediaRepository,
-      sourceControlMediaHost,
-      httpBaseUrl:
-        environmentId === null ? undefined : readPreparedConnection(environmentId)?.httpBaseUrl,
-      createAssetUrl,
-    }).then(
-      (resolved) => {
-        if (mediaRequestId.current === requestId) showExpandedMedia(resolved);
-      },
-      () => {
-        if (mediaRequestId.current === requestId)
-          toastManager.add(
-            stackedThreadToast({
-              type: "error",
-              title: gt`Media unavailable`,
-              description: gt`Reconnect to this environment and open the media again.`,
-            }),
-          );
-      },
+  const expandMedia = (preview: ExpandedImagePreview) =>
+    showExpandedMedia(
+      sourceControlContent
+        ? resolveMarkdownImageGallery(preview, {
+            cwd,
+            threadRef,
+            environmentId: environmentId ?? undefined,
+            sourceControlMedia: sourceControlContent,
+            sourceControlMediaRepository,
+            sourceControlMediaHost,
+            httpBaseUrl:
+              environmentId === null
+                ? undefined
+                : readPreparedConnection(environmentId)?.httpBaseUrl,
+            createAssetUrl,
+          })
+        : preview,
     );
-  };
   const canOperateHost = useEnvironmentScope(environmentId, AuthOrchestrationOperateScope);
   const canOperatePreview = useEnvironmentScope(environmentId, AuthPreviewOperateScope);
   const isClientHost = useAtomValue(clientHostEnvironmentAtom(environmentId));
@@ -913,6 +900,10 @@ function useChatMarkdownState(
       resolvedFilePath: await resolveFilePath?.(),
       cwd,
       threadRef,
+      environmentId: environmentId ?? undefined,
+      sourceControlMedia: sourceControlContent,
+      sourceControlMediaRepository,
+      sourceControlMediaHost,
       // Read at click time: a reconnect replaces the prepared connection, and
       // subscribing would hand every rendered markdown element a new context.
       httpBaseUrl:
@@ -1726,7 +1717,8 @@ const CHAT_MARKDOWN_COMPONENTS = {
     } = use(ChatMarkdownRendererContext);
     if (windowsDrivePaths === false && "data-bare-drive-path" in props) return children;
     const citation = href ? parseAssistantCitationHref(href) : null;
-    if (citation) return <AssistantCitationChip citation={citation} />;
+    if (citation)
+      return <AssistantCitationChip citation={citation} threadRef={threadRef ?? null} />;
 
     const threadLink = href ? parseChatThreadLinkHref(href, environmentId) : null;
     if (threadLink) {

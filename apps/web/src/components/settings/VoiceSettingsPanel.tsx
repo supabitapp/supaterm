@@ -1343,7 +1343,7 @@ function TranscriptionTest(props: {
     speech.state.phase === "recording" || speech.state.phase === "transcribing"
       ? activity.preview
       : null;
-  const transcriptVisible = showTranscript && (preview !== null || transcript !== null);
+  const transcriptVisible = props.open && (preview !== null || transcript !== null);
   return (
     <SettingsSearchTarget {...setting("transcription-test")} hidden={props.hidden}>
       <ModelCard
@@ -1469,7 +1469,10 @@ export function VoiceSettingsPanel() {
   const { environments } = useEnvironments();
   const [microphones, setMicrophones] = useState<BrowserMicrophone[]>([]);
   const prepared = destination.cloudProvider ? null : destination.prepared;
-  const catalog = useVoiceModels(prepared);
+  const catalog = useVoiceModels(
+    prepared,
+    destination.cloudProvider ? null : destination.environmentId,
+  );
 
   const microphoneRefreshId = useRef(0);
   const refreshMicrophones = useStableCallback(async () => {
@@ -1562,16 +1565,18 @@ export function VoiceSettingsPanel() {
   return (
     <SettingsPageContainer
       searchTargetFallbacks={{
-        "speech-language": languageAvailable ? undefined : "voice-transcription-destination",
+        "speech-language":
+          catalog.loading || languageAvailable ? undefined : "voice-transcription-destination",
         "speech-translate-to-english":
           prepared && (catalog.loading || model?.supportsTranslation)
             ? undefined
             : "voice-transcription-destination",
         "speech-models": prepared ? undefined : "voice-transcription-destination",
-        "speech-hardware": prepared && model ? undefined : "voice-transcription-destination",
+        "speech-hardware":
+          prepared && (catalog.loading || model) ? undefined : "voice-transcription-destination",
         "speech-streaming":
-          prepared && model
-            ? model.supportsStreaming
+          prepared && (catalog.loading || model)
+            ? catalog.loading || model?.supportsStreaming
               ? undefined
               : "speech-hardware"
             : "voice-transcription-destination",
@@ -1850,13 +1855,13 @@ export function VoiceSettingsPanel() {
             }
           />
         )}
-        {prepared ? (
+        {catalog.connection ? (
           <SpeechModelBrowser
-            key={prepared.environmentId}
-            prepared={prepared}
+            key={catalog.connection.environmentId}
+            prepared={catalog.connection}
             catalog={catalog}
             testEnvironmentId={
-              project?.environmentId ?? target?.environmentId ?? prepared.environmentId
+              project?.environmentId ?? target?.environmentId ?? catalog.connection.environmentId
             }
             projectId={project?.id ?? null}
             projectName={project?.title ?? null}

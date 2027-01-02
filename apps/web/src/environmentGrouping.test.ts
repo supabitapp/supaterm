@@ -337,7 +337,7 @@ describe("environment grouping", () => {
     );
   });
 
-  it("keeps saved scope order while showing pinned projects first and resolving scratch aliases", () => {
+  it("keeps saved scope order while resolving scratch aliases and dropping archived projects", () => {
     const groups = buildSidebarProjectSnapshots({
       projects: [
         makeProject(),
@@ -366,12 +366,13 @@ describe("environment grouping", () => {
       "env-primary:/pin",
       scratch.projectKey,
     ];
-    const scope = resolveSidebarProjectScope({ groups, keys });
-    expect(scope.projectScopeKeys).toEqual(["missing", scratch.projectKey, "env-primary:/pin"]);
-    expect(scope.projectGroups.map((group) => group.id)).toEqual(["pin", "scratch"]);
-    expect(
-      resolveSidebarProjectScope({ groups, keys, canClearMissingScope: true }).projectScopeKeys,
-    ).toEqual([scratch.projectKey, "env-primary:/pin"]);
+    const scope = resolveSidebarScope({ groups, keys });
+    expect(scope.keys).toEqual(["missing", scratch.projectKey, "env-primary:/pin"]);
+    expect(scope.groups.map((group) => group.id)).toEqual(["scratch", "pin"]);
+    expect(resolveSidebarScope({ groups, keys, canClearMissingScope: true }).keys).toEqual([
+      scratch.projectKey,
+      "env-primary:/pin",
+    ]);
   });
 
   it("dedupes stale project rows before logical grouping", () => {

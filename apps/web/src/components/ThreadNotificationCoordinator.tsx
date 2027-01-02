@@ -73,6 +73,8 @@ import { allEnvironmentProjectSnapshotsReadyAtom, knownEnvironmentsAtom } from "
 
 interface NotificationState extends ThreadNotificationObservation {
   readonly raw: OrchestrationV2ThreadShell;
+  /** A captain or parent that answers its requests. */
+  readonly underParent: boolean;
   readonly subagentRequest: PendingSubagentRequest | null;
   readonly thread: EnvironmentThreadShell;
   readonly status: SidebarThreadStatus;
@@ -298,7 +300,8 @@ export function startThreadNotifications(
   // macOS can focus Supaterm before Notification Center finishes delivery. Withdrawing then
   // leaves an empty banner with no click target. Let the user open or dismiss it.
   const clearOnFocus = macDesktop ? clearBadge : clearPending;
-  const openNotification = (
+  /** Resolves once the thread is on screen. */
+  const openNotification = async (
     { environmentId, threadId }: Omit<DesktopThreadNotificationTarget, "id">,
     focusBrowser: boolean,
   ) => {
@@ -306,10 +309,11 @@ export function startThreadNotifications(
     if (revealThreadPopout(threadRef)) return;
     if (focusBrowser) window.focus();
     void window.desktopBridge?.revealWindow().catch(() => undefined);
-    void router.navigate({
+    await router.navigate({
       to: "/$environmentId/$threadId",
       params: threadRef,
     });
+    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
   };
   const presentBrowserNotification = (input: Omit<DesktopThreadNotification, "id">) => {
     if (typeof Notification === "undefined" || Notification.permission !== "granted") return;
@@ -328,7 +332,7 @@ export function startThreadNotifications(
       notification.addEventListener("click", () => {
         notification.close();
         forgetNotification(tag, notification);
-        openNotification(input, true);
+        void openNotification(input, true);
       });
     } catch {}
   };
@@ -371,7 +375,8 @@ export function startThreadNotifications(
     const tag = threadNotificationTag(environmentId, threadId);
     const entry = pending.get(tag);
     if (entry?.notification.nativeId === id) forgetNotification(tag, entry.notification);
-    openNotification(event.target, false);
+    // Until it is closed, the desktop app opens the thread again if this renderer crashes.
+    void openNotification(event.target, false).then(nativeHandle(id).close);
   });
 
   // Completions fire from a timer, so read settings, focus and route when presenting.
@@ -511,16 +516,15 @@ export function startThreadNotifications(
     let restingCount = 0;
     for (const rawThread of threads) {
       const sideChat = rawThread.lineage.sideChat === true;
-      if (
+      const underParent =
         !sideChat &&
         isShownUnderParent(
           { environmentId, threadId: rawThread.id },
           rawThread.lineage,
           delegatedUnderParent,
-        )
-      ) {
-        continue;
-      }
+        );
+      // A captain on another machine does not hear of turns it did not start, such as a schedule's.
+      if (underParent && rawThread.delegatedFrom?.claimId === undefined) continue;
       const prior = previous.get(rawThread.id);
       let newResult = false;
       if (sideChat && prior === undefined) {
@@ -537,6 +541,7 @@ export function startThreadNotifications(
       if (
         !entry.reconnecting &&
         prior?.raw === rawThread &&
+        prior.underParent === underParent &&
         prior.subagentRequest === subagentRequest
       ) {
         next.set(rawThread.id, prior);
@@ -545,11 +550,13 @@ export function startThreadNotifications(
       const thread = presentThreadShell(environmentId, rawThread, subagentRequest);
       let status = resolveSidebarThreadStatus(thread);
       if (status === "ready" && thread.latestRun?.status === "failed") status = "failed";
-      // A side chat's requests notify through its parent.
+      // Requests of a side chat, and of a captain's thread, notify through its parent.
       const needsAttention =
         status === "failed" ||
         status === "limited" ||
-        (!sideChat && (status === "input" || status === "action" || status === "approval"));
+        (!sideChat &&
+          !underParent &&
+          (status === "input" || status === "action" || status === "approval"));
       const requestId = needsAttention ? resolveBackgroundThreadRequest(thread).requestId : null;
       // Queued messages become the latest run while a request stays pending, so a request
       // with an id is keyed by that id alone and announces once.
@@ -565,6 +572,7 @@ export function startThreadNotifications(
         (hasUnseenPermissionDenial(thread) || !monitorHoldsWakeCompletion(rawThread));
       const state = {
         raw: rawThread,
+        underParent,
         subagentRequest,
         thread,
         status,

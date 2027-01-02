@@ -18,7 +18,7 @@ import {
   newThreadNoProjectIndex,
 } from "./CommandPalette.logic";
 import { EnvironmentMachineIcon } from "./EnvironmentMachineIcon";
-import { ProjectOfflineLabel } from "./ProjectEnvironmentBadge";
+import { ProjectOfflineLabel } from "./ProjectOfflineLabel";
 import { ProjectFavicon } from "./ProjectFavicon";
 import { MiddleTruncate } from "./ui/middle-truncate";
 import { COMMAND_PALETTE_META_ICON_CLASS, CommandPaletteMetaDot } from "./ThreadCommandSubtitle";

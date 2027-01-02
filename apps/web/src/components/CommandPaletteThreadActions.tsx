@@ -18,6 +18,7 @@ import {
   PinIcon,
   PinOffIcon,
   RefreshCwIcon,
+  ShipWheelIcon,
   TimerIcon,
   TrashIcon,
   UnlinkIcon,
@@ -42,18 +43,21 @@ interface ThreadPaletteCommand {
 
 type SnoozePresetAction = Extract<ThreadActionMenuId, `snooze:${string}`>;
 type GroupJoinAction = Extract<ThreadActionMenuId, `group:${string}`>;
+type CaptainMoveAction = Extract<ThreadActionMenuId, `captain:${string}`>;
 
 const isSnoozePresetAction = (id: ThreadActionMenuId): id is SnoozePresetAction =>
   id.startsWith("snooze:");
 const isGroupJoinAction = (id: ThreadActionMenuId): id is GroupJoinAction =>
   id.startsWith("group:");
+const isCaptainMoveAction = (id: ThreadActionMenuId): id is CaptainMoveAction =>
+  id.startsWith("captain:");
 
 // Keyed by every thread menu action so a new one cannot skip the palette by
 // accident. null leaves an action out: the palette already offers it in its own
 // form, it has no meaning for the thread being viewed, or it only groups
 // choices that are listed on their own.
 const THREAD_PALETTE_COMMANDS: Record<
-  Exclude<ThreadActionMenuId, SnoozePresetAction | GroupJoinAction>,
+  Exclude<ThreadActionMenuId, SnoozePresetAction | GroupJoinAction | CaptainMoveAction>,
   ThreadPaletteCommand | null
 > = {
   organize: null,
@@ -121,6 +125,16 @@ const THREAD_PALETTE_COMMANDS: Record<
     searchTerms: ["group", "thread group", "new group", "add to group"],
   },
   ungroup: { icon: UnlinkIcon, searchTerms: ["ungroup", "remove from group", "thread group"] },
+  captains: {
+    icon: ShipWheelIcon,
+    searchTerms: ["captain", "move to captain", "hand over", "delegate"],
+  },
+  "leave-captain": { icon: ShipWheelIcon, searchTerms: ["captain", "remove", "take back"] },
+  "make-captain": {
+    icon: ShipWheelIcon,
+    searchTerms: ["captain", "orchestrate", "delegate", "agents"],
+  },
+  "end-captain": { icon: ShipWheelIcon, searchTerms: ["captain", "stop", "end"] },
   rename: { icon: PencilIcon, searchTerms: ["rename", "title", "name", "thread"] },
   "regenerate-title": {
     icon: RefreshCwIcon,
@@ -166,7 +180,7 @@ export function buildThreadPaletteItems(
     // A checked choice is the current setting; only the way to change it is a command.
     if (item.checked) return [];
     const command =
-      isSnoozePresetAction(item.id) || isGroupJoinAction(item.id)
+      isSnoozePresetAction(item.id) || isGroupJoinAction(item.id) || isCaptainMoveAction(item.id)
         ? null
         : THREAD_PALETTE_COMMANDS[item.id];
     if (command === null)

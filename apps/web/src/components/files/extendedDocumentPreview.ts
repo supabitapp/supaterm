@@ -1200,8 +1200,9 @@ export function openRtf(bytes: ArrayBuffer): OfficeWorkerResult {
     if (state.underline) span = `<u>${span}</u>`;
     if (state.strike) span = `<s>${span}</s>`;
     // CSS capitals keep the author's letters in the text, and entities such as &amp; intact.
-    if (state.caps) span = `<span data-rtf-caps>${span}</span>`;
-    if (state.smallCaps && !symbolNamedFonts.has(state.font))
+    if (state.caps && marked !== undefined) span = `<span data-rtf-caps>${span}</span>`;
+    // Small caps would turn a Symbol font's μ into a capital Μ.
+    if (state.smallCaps && !symbolNamedFonts.has(state.font) && marked !== undefined)
       span = `<span data-rtf-small-caps>${span}</span>`;
     if (state.script) span = `<${state.script}>${span}</${state.script}>`;
     html += span;
@@ -1401,8 +1402,8 @@ export function openRtf(bytes: ArrayBuffer): OfficeWorkerResult {
           shownChoice = formFieldChoice(i);
           const glyph = typeof shownChoice === "string" ? shownChoice : rtfSymbolField(source, i);
           if (glyph) {
-            if (typeof shownChoice !== "string") state.smallCaps = false;
-            emit(glyph, false);
+            // A SYMBOL field's glyph is in the Symbol font, whatever font surrounds the field.
+            emit(glyph, false, typeof shownChoice !== "string");
           } else if (RTF_EMPTY_EQ_FIELD.test(source.slice(i, i + 4096))) {
             startParagraph();
             state.equationStart = html.length;

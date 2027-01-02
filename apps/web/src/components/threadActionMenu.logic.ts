@@ -124,6 +124,12 @@ export interface ThreadActionMenuState {
   readonly canPopout?: boolean;
   readonly isPoppedOut?: boolean;
   readonly grouped?: boolean;
+  /** Whether the thread is a captain. Omitted where it can neither become nor stop being one. */
+  readonly captain?: boolean | undefined;
+  /** The captains this thread can move to. */
+  readonly captains?: ReadonlyArray<ListedCaptain>;
+  /** A captain runs this thread and can give it back. */
+  readonly canLeaveCaptain?: boolean;
   /** The thread groups this thread can join. */
   readonly groups?: ReadonlyArray<ThreadGroup>;
   readonly branch: string | null;
@@ -657,6 +663,7 @@ export function buildThreadActionMenuItems(
     ...(state.grouped !== undefined
       ? buildGroupMenuItems({ grouped: state.grouped, groups: state.groups ?? [] }, resolve)
       : []),
+    ...captainMenuItems(state, resolve),
     { id: "rename", label: resolve(msg("Rename thread")), icon: "pencil", separatorBefore: true },
     {
       id: "regenerate-title",

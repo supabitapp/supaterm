@@ -2,6 +2,7 @@ import { useState } from "react";
 
 import { MermaidDiagram } from "../chat/MermaidDiagram";
 import { ExpandedImageDialog } from "../chat/ExpandedImageDialog";
+import { selectRenderedContentOnSelectAll } from "./fileSurfaceChrome";
 import { useGT } from "gt-react";
 
 export default function MermaidViewer(props: { readonly text: string }) {

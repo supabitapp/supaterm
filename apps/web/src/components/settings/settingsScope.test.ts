@@ -56,6 +56,7 @@ function group(
     remoteEnvironmentLabels: [],
     pinned: false,
     archived: false,
+    offline: false,
   };
 }
 

@@ -24,6 +24,7 @@ import { AddProjectToMachineDialogHost } from "../components/AddProjectToMachine
 import { ThreadGroupDialogHost } from "../components/ThreadGroupDialog";
 import { ThreadPopoutHost } from "../components/ThreadPopoutHost";
 import { GuestShareDialogHost } from "../components/chat/GuestShareControls";
+import { CaptainLinkDialogHost } from "../components/CaptainLinkDialog";
 import { ConfirmDialogHost } from "../components/ConfirmDialogHost";
 import { WorktreeLayoutApprovalDialogHost } from "../components/WorktreeLayoutApprovalDialogHost";
 import { DevReplayHost } from "../components/DevReplayHost";
@@ -50,7 +51,7 @@ import { AnchoredToastProvider, ToastProvider } from "../components/ui/toast";
 import { isElectron } from "../env";
 import { cn } from "../lib/utils";
 import { configureClientTracing } from "../observability/clientTracing";
-import { resolveInitialServerAuthGateState } from "../environments/primary";
+import { resolveRootAuthGateState } from "../earlyDesktopStart";
 import { hasHostedPairingRequest } from "../hostedPairing";
 import { isRelayCompanion } from "../lib/relayCompanion";
 import { isLocalEnvironmentDisabled } from "../localEnvironment";
@@ -201,6 +202,7 @@ function RootRouteBranch() {
       <ProjectCloneToastCoordinator />
       <ThreadHandoffDialogHost />
       <ThreadWorkspaceDialogHost />
+      <CaptainLinkDialogHost />
       <AddProjectToMachineDialogHost />
       {import.meta.env.DEV && primaryEnvironmentAuthenticated ? <DevReplayHost /> : null}
     </>

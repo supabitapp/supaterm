@@ -827,12 +827,12 @@ describe("Working shelf", () => {
     it("moves only the dragged row beside captains, which list first whatever their keys", () => {
       const captain = (key: string) => ({ ...row(key, "active"), captain: true as const });
       const list = [
-        marker("pinned-divider"),
+        marker("active-header"),
         captain("one"),
         captain("two"),
         row("offline", "active"),
         row("a", "active"),
-        marker("settled-header"),
+        marker("done-header"),
       ];
       const keysById = new Map([
         ["one", "t"],
@@ -857,6 +857,24 @@ describe("Working shelf", () => {
       expect(drop("one", "two")[0]!.orderKey > "v").toBe(true);
       expect(drop("a", "offline")).toEqual([{ id: "a", orderKey: expect.any(String) }]);
       expect(drop("a", "offline")[0]!.orderKey < "h").toBe(true);
+    });
+
+    it("keeps captains and the other Active rows on their own side", () => {
+      const captain = (key: string) => ({ ...row(key, "active"), captain: true as const });
+      const list = [
+        marker("active-header"),
+        captain("one"),
+        captain("two"),
+        { kind: "thread-group", key: "group", section: "active", threadGroup: "g" } as const,
+        { ...row("member", "active"), threadGroup: "g" },
+        row("a", "active"),
+        marker("done-header"),
+      ];
+      const target = (drag: string, over: string) => resolveSidebarDropTarget(list, drag, over);
+      expect(target("one", "two")?.activeOrder.slice(0, 2)).toEqual(["two", "one"]);
+      expect(target("one", "a")).toBeNull();
+      expect(target("a", "one")).toBeNull();
+      expect(target("group", "two")).toBeNull();
     });
 
     describe("thread groups", () => {

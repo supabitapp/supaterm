@@ -1,7 +1,22 @@
-import { useEffect, useState, useEffectEvent } from "react";
-import template from "./fontViewer.html?raw";
-import css from "./fontViewer.css?inline";
-import { previewHtml } from "./previewHtml";
+import { thrownErrorMessage } from "@supaterm/client-runtime/errors";
+import {
+  fontSample,
+  readFontDetails,
+  splitByCoverage,
+  type FontDetails,
+} from "@supaterm/client-runtime/font-details";
+import { formatAttachmentSize } from "@supaterm/client-runtime/state/attachments";
+import { getMessages, useMessages, msg, T, useGT } from "gt-react";
+import {
+  useEffect,
+  useEffectEvent,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type RefObject,
+} from "react";
 
 import { ANCHORED_COPY_TOAST_TIMEOUT_MS } from "~/components/ui/anchoredCopyToast";
 import { Input } from "~/components/ui/input";
@@ -13,7 +28,6 @@ import { useFormattingLocale } from "~/i18n/I18nProvider";
 import { textDirection } from "~/textDirection";
 
 import { FileSurfaceLoading } from "./fileSurfaceChrome";
-import { msg, T, useGT, getMessages, useMessages } from "gt-react";
 
 const MAX_FONT_BYTES = 10 * 1024 * 1024;
 const CODE_SAMPLE = "0O 1lI| => != === </>";
@@ -253,7 +267,7 @@ function FontSpecimen(props: LoadedFont & { readonly name: string }) {
                     setAxisValues((values) => ({ ...values, [axis.tag]: next }));
                   }}
                 />
-                <output className="min-w-[3ch] text-foreground">{value}</output>
+                <span className="min-w-[3ch] text-foreground">{value}</span>
               </label>
             );
           })}
@@ -355,9 +369,8 @@ export default function FontViewer(props: {
       .catch((cause: unknown) => {
         if (!controller.signal.aborted)
           setError(
-            cause instanceof Error
-              ? cause.message
-              : readMessages()(msg("The font is damaged or unsupported.")),
+            thrownErrorMessage(cause, readMessages()) ??
+              readMessages()(msg("The font is damaged or unsupported.")),
           );
       })
       .finally(() => clearTimeout(timeout));
@@ -380,18 +393,6 @@ export default function FontViewer(props: {
         </p>
       </div>
     );
-  if (!data) return <FileSurfaceLoading />;
-  const srcDoc = previewHtml(template, {
-    css,
-    font: data,
-    theme: resolvedTheme,
-    background,
-    foreground,
-    // oxlint-disable-next-line supaterm/no-untranslated-copy -- The previewed font draws this text and may only cover Latin.
-    heading: "Font preview",
-    sample: "The quick brown fox jumps over the lazy dog.",
-  });
-  return (
-    <iframe title={props.name} srcDoc={srcDoc} sandbox="" className="min-h-0 flex-1 border-0" />
-  );
+  if (!font) return <FileSurfaceLoading />;
+  return <FontSpecimen {...font} name={props.name} />;
 }

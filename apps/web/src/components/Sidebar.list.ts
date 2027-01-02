@@ -10,6 +10,7 @@ import {
   threadGroupCollapseKey,
 } from "@supaterm/client-runtime/state/thread-groups";
 import {
+  captainsFirst,
   isThreadWorking,
   sortInboxThreadsByReturn,
   sortWorkingThreadsBySend,
@@ -29,7 +30,7 @@ import { mSource } from "gt-react";
 import type { MessageResolver } from "~/i18n/messages";
 
 type ThreadIdentity = Pick<EnvironmentThreadShell, "environmentId" | "id">;
-type ListedThread = ThreadIdentity & Pick<EnvironmentThreadShell, "group">;
+type ListedThread = ThreadIdentity & Pick<EnvironmentThreadShell, "captain" | "group">;
 
 export function threadShellKey(thread: ThreadIdentity) {
   return scopedThreadKey(scopeThreadRef(thread.environmentId, thread.id));
@@ -44,13 +45,20 @@ export interface SidebarThreadGroupLayout {
   readonly routeThreadKey: string | null;
 }
 
+const captainRow = (thread: ListedThread) => (thread.captain ? { captain: true as const } : {});
+
 function rowsOf(
   threads: readonly ListedThread[],
   section: SidebarSection,
   layout: SidebarThreadGroupLayout,
 ): SidebarListItem[] {
   if (!layout.sections.has(section)) {
-    return threads.map((thread) => ({ kind: "thread", key: threadShellKey(thread), section }));
+    return threads.map((thread) => ({
+      kind: "thread",
+      key: threadShellKey(thread),
+      section,
+      ...captainRow(thread),
+    }));
   }
   const rows: SidebarListItem[] = [];
   let current: string | undefined;
@@ -68,7 +76,7 @@ function rowsOf(
     current = threadGroup;
     rows.push(
       threadGroup === undefined
-        ? { kind: "thread", key, section }
+        ? { kind: "thread", key, section, ...captainRow(thread) }
         : {
             kind: "thread",
             key,
@@ -78,6 +86,7 @@ function rowsOf(
             layout.collapsed.has(threadGroupCollapseKey(section, threadGroup))
               ? { hidden: true as const }
               : {}),
+            ...captainRow(thread),
           },
     );
   }
@@ -173,15 +182,16 @@ export function buildSidebarInboxItems(
   return [
     ...(input.grouping === null
       ? [...input.drafts.map(draftItem), ...rowsOf(input.active, "active", input.threadGroupLayout)]
-      : // Someone made a thread group, so it stays whole above the automatic groups.
+      : // Someone made a thread group, so it stays whole above the automatic groups, and so does a
+        // captain.
         [
           ...rowsOf(
-            input.active.filter((thread) => thread.group),
+            input.active.filter((thread) => thread.group || thread.captain),
             "active",
             input.threadGroupLayout,
           ),
           ...groupedInboxItems(
-            { ...input, active: input.active.filter((thread) => !thread.group) },
+            { ...input, active: input.active.filter((thread) => !thread.group && !thread.captain) },
             input.grouping,
             resolve,
           ),
@@ -233,7 +243,7 @@ export function sidebarListLayoutKey(items: readonly SidebarListItem[]): string 
     items.map((item) => [
       sidebarListItemId(item),
       item.kind === "thread"
-        ? [item.section, item.threadGroup ?? null, item.hidden ?? false]
+        ? [item.section, item.threadGroup ?? null, item.hidden ?? false, item.captain ?? false]
         : item.kind === "thread-group"
           ? item.section
           : item.kind === "group"
@@ -272,7 +282,7 @@ export function previewDraggedInbox(
     activeSection === "pinned" || activeSection === "active"
       ? { ...returned, group: null }
       : returned;
-  const returningIsWorking = isThreadWorking(returning);
+  const returningIsWorking = !returning.captain && isThreadWorking(returning);
   return {
     // Ungrouped, an idle thread lands among the Active rows where it is dropped.
     active:
@@ -283,7 +293,10 @@ export function previewDraggedInbox(
               ...input,
               active: returningIsWorking
                 ? active
-                : sortInboxThreadsByReturn([...active, returning], input.inboxReturnAt),
+                : captainsFirst(
+                    sortInboxThreadsByReturn([...active, returning], input.inboxReturnAt),
+                    true,
+                  ),
               working: returningIsWorking
                 ? sortWorkingThreadsBySend([...working, returning])
                 : working,

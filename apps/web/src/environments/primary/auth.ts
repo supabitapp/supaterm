@@ -143,6 +143,7 @@ const AUTH_SESSION_ESTABLISH_TIMEOUT_MS = 2_000;
 const AUTH_SESSION_ESTABLISH_STEP_MS = 100;
 
 const EARLY_START_ABANDONED_KEY = "supaterm:early-start-abandoned";
+const DATABASE_CHECK_INTERVAL_MS = 500;
 const noEarlyStart = () => ({
   /** The local server, registered before it answered. */
   environmentId: null as EnvironmentId | null,
@@ -486,6 +487,26 @@ export function abandonEarlyStart(): void {
   window.location.reload();
 }
 
+// Only the boot screen shows a migration or cleanup, which the server starts before it answers.
+async function isDatabaseBusy(): Promise<boolean> {
+  return (await window.desktopBridge?.getDatabaseMigrationProgress?.().catch(() => null)) != null;
+}
+
+/** Goes back to the boot screen when database work starts behind the early page. */
+function watchDatabase(): void {
+  let accepted = false;
+  void earlyStart.accepted.promise.then(() => {
+    accepted = true;
+  });
+  const check = async () => {
+    const busy = await isDatabaseBusy();
+    if (accepted) return;
+    if (busy) abandonEarlyStart();
+    else setTimeout(check, DATABASE_CHECK_INTERVAL_MS);
+  };
+  void check();
+}
+
 /**
  * The root route's auth gate. On an early start it answers "authenticated" once
  * `savedWorkspaceReady` resolves true. The check goes on behind it and releases the connection,
@@ -501,10 +522,10 @@ export async function resolveServerAuthGateState(
     () => false,
     () => false,
   );
-  if (!(await Promise.race([answered, savedWorkspaceReady().catch(() => false)]))) {
-    return check;
-  }
+  const ready = await Promise.race([answered, savedWorkspaceReady().catch(() => false)]);
+  if (!ready || (await isDatabaseBusy())) return check;
   earlyStart.opened = true;
+  watchDatabase();
   check.then((state) => {
     if (state.status !== "authenticated") abandonEarlyStart();
   }, abandonEarlyStart);

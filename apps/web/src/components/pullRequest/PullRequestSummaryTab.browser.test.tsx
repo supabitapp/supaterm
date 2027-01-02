@@ -233,6 +233,33 @@ it("keeps a comment draft through a failed save when another comment's edit is c
   await expect.element(editor).toHaveValue("Unsaved comment");
 });
 
+it("keeps an unsaved comment when paging to recent conversations and back", async () => {
+  setup();
+  const comments = Array.from({ length: 11 }, (_, index) => ({
+    ...comment(String(index), `Comment ${index}`),
+    createdAt: new Date(Date.UTC(2026, 8, 1, 0, index)).toISOString(),
+    canEdit: index === 0,
+  }));
+  await using screen = await render({ ...detail, comments, commentCount: comments.length });
+  const showOlder = () =>
+    userEvent.click(screen.getByRole("button", { name: /older conversation/ }));
+  const edit = () => userEvent.click(screen.getByRole("button", { name: "Edit comment" }));
+  const editor = screen.getByRole("textbox", { name: "Edit comment" });
+
+  await showOlder();
+  await edit();
+  await userEvent.fill(editor, "Unsaved revision");
+  await userEvent.click(screen.getByRole("button", { name: /Show only 10 recent/ }));
+  await expect.element(editor).not.toBeInTheDocument();
+  await showOlder();
+  await expect.element(editor).toHaveValue("Unsaved revision");
+
+  await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
+  await edit();
+  await expect.element(editor).toHaveValue("Comment 0");
+  expect(state.update).not.toHaveBeenCalled();
+});
+
 it("allows editing another comment once the pending save finishes", async () => {
   setup();
   const saved = Promise.withResolvers<AsyncResult.AsyncResult<void, string>>();

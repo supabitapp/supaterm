@@ -94,15 +94,7 @@ it.each(["- [x] **Parent**\n  - Child\n- Next", "- [x] Parent\n\n  - Child\n- Ne
   "copies the parent task marker of %j only with its label",
   (source) => {
     const root = document.createElement("div");
-    root.innerHTML = toHtml(
-      wordsHast(source, {
-        math: false,
-        breaks: false,
-        escapeHtml: false,
-        insights: false,
-        extensions: {},
-      }),
-    );
+    root.innerHTML = toHtml(markdownProcessor.runSync(markdownProcessor.parse(source)));
     document.body.append(root);
     try {
       const texts = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
