@@ -64,6 +64,9 @@ export function createEnvironmentThreadStateAtoms<R, E>(
   return {
     stateAtom: (environmentId: EnvironmentIdType, threadId: ThreadIdType) =>
       family(threadKey({ environmentId, threadId })),
+    /** The same state for a reader that shows it to nobody, such as a keep-alive. */
+    backgroundStateAtom: (environmentId: EnvironmentIdType, threadId: ThreadIdType) =>
+      backgroundFamily(threadKey({ environmentId, threadId })),
   };
 }
 

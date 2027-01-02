@@ -20,7 +20,7 @@ import { useResolveClassNames } from "uniwind";
 import { AppText as Text } from "./components/ui/AppText";
 import { Button } from "./components/ui/Button";
 import { androidWorkspaceDestinationAnimation } from "./lib/android-workspace-navigation";
-import { FILE_PATH_LINK_PARAM } from "./lib/appLinking";
+import { FILE_PATH_LINK_PARAM, THREAD_LINK_PATH } from "./lib/appLinking";
 import { getCompactBrandHeaderOptions } from "./features/layout/workspace/brand-header-options";
 import { WorkspaceRootScreen } from "./features/layout/workspace/WorkspaceRootScreen";
 import {

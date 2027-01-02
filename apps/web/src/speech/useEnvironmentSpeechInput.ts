@@ -6,6 +6,7 @@ import {
   getEnvironmentSpeechStatus,
   getSpeechModelDownloadOutcome,
   prewarmEnvironmentSpeech,
+  retriesKeptDictation,
   selectEnvironmentSpeechModel,
   speechModelDownloadErrorDetail,
   type VoiceDraftSnapshot,
@@ -344,16 +345,17 @@ export function useEnvironmentSpeechInput(input: HookInput) {
     };
   }, [prepared, setup.downloading, setup.open, setupModelId]);
 
+  const ended = input.disabled && !input.disconnected;
   const previousOwnerRef = useRef(input.ownerKey);
   // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- abandons a recording that cannot outlive its editor when the draft's owner changes
   useEffect(() => {
     const previous = previousOwnerRef.current;
-    if (previous === input.ownerKey && !input.disabled) return;
+    if (previous === input.ownerKey && !ended) return;
     previousOwnerRef.current = input.ownerKey;
     startRequestRef.current += 1;
     if (previous !== input.ownerKey) session?.ownerChanged(previous);
     else if (session?.ownerKey === input.ownerKey) session.cancel();
-  }, [input.ownerKey, input.disabled, session]);
+  }, [input.ownerKey, ended, session]);
 
   const submitAfterDictation = useStableCallback((submit: (text: string) => void) => {
     if (latestRef.current.input.disabled || state.phase === "preparing") return;
@@ -408,7 +410,7 @@ export function useEnvironmentSpeechInput(input: HookInput) {
           persistent?.commitStoredText(text);
           return;
         }
-        if (latestRef.current.input.disabled) return;
+        if (latestRef.current.input.disabled && !latestRef.current.input.disconnected) return;
         latestRef.current.input.commitDraft(text, selection);
       },
       readContext: () => (live() ? readContext() : startContext),

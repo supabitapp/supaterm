@@ -102,6 +102,7 @@ import { UsageSpendingCoordinator } from "./widgets/UsageSpendingCoordinator";
 import { GlobalVoiceInputControl } from "./features/voice-input/GlobalVoiceInputControl";
 import {
   launchSplashHomeRowsPending,
+  coverLaunchSplashHome,
   settleLaunchSplashHomeRows,
   splashCanHide,
   useLaunchSplashHomeRowsPending,
@@ -112,6 +113,7 @@ import {
 } from "./features/settings/settings-navigation";
 import {
   hydrateWorkspaceSelections,
+  launchOpensOnList,
   launchWorkspaceURL,
   markWorkspaceThreadReopened,
   recordWorkspaceSelections,
@@ -142,6 +144,9 @@ import { installAppUpdateChecks } from "./features/updates/app-updates";
 import { installStoreUpdateChecks } from "./features/app-store/storeUpdate";
 import { markLaunchSettled } from "./lib/launchSettled";
 
+// Bare, so that it loads now: it returns unsent answers to the draft when a request resolves, which
+// can happen before a thread opens.
+import "./state/use-selected-thread-requests";
 import "../global.css";
 
 if (process.env.EXPO_PUBLIC_SHOWCASE === "1") {
@@ -166,6 +171,21 @@ function getAppStateFromPath(path: string, options: Parameters<typeof getStateFr
     startDevAutoConnect,
     takeScheduledTaskNewLink,
   );
+}
+
+const launchOpensHome = (url: string | null) =>
+  url === null ? launchOpensOnList() : !shouldHandleAppLink(url, hasCloudPublicConfig());
+
+async function readInitialURL(): Promise<string | null> {
+  const url = await consumeInitialAppURL({
+    getInitialURL: () => Linking.getInitialURL(),
+    clearInitialURL: () => Linking.clearInitialURL(),
+    consumeNativeLaunchIntent: (launchURL) =>
+      Platform.OS === "ios" ? consumeIosLaunchURL(launchURL) : consumeAndroidLaunchIntent("url"),
+    cloudConfigured: hasCloudPublicConfig(),
+    isAndroid: Platform.OS === "android",
+  });
+  return url ?? (await launchWorkspaceURL());
 }
 
 const appLinking = {
@@ -302,6 +322,12 @@ const appServiceDisposers = [
 ];
 disposeOnFoundationReplace(typeof module === "undefined" ? undefined : module.hot, () => {
   for (const dispose of appServiceDisposers) dispose();
+});
+
+// The Markdown parser behind thread links is the one slow module that only an open thread uses. Load
+// it once Home is at rest, or the first thread to open waits for it.
+void whenLaunchSettled().then(() => {
+  setTimeout(() => void require("@supaterm/shared/threadLinks"), 1_000);
 });
 
 // Cached shells are local reads that end in a fraction of this time; the limit keeps a failed

@@ -21,6 +21,8 @@ const state = vi.hoisted(() => ({
   archivedRefreshes: [] as string[],
   onArchivedRefresh: undefined as (() => void) | undefined,
   scopes: new Map<string, Set<string>>(),
+  /** Environments of which a launch has only what the last one stored. */
+  configUnread: new Set<string>(),
   shells: [] as EnvironmentThreadShell[],
   requests: [] as {
     action: string;
@@ -70,8 +72,9 @@ vi.mock("../archive/useArchivedThreadSnapshots", () => ({
   },
 }));
 vi.mock("../../state/session", () => ({
+  // A session is read later still than the config.
   readEnvironmentScope: (environmentId: string, scope: string) =>
-    state.scopes.get(environmentId)?.has(scope) === true,
+    !state.configUnread.has(environmentId) && state.scopes.get(environmentId)?.has(scope) === true,
   readEnvironmentScopeDenied: (environmentId: string, scope: string) =>
     state.scopes.get(environmentId)?.has(scope) !== true,
 }));
@@ -80,6 +83,9 @@ vi.mock("../../state/presentation", () => ({
 }));
 vi.mock("../../state/server", () => ({
   environmentServerConfigsAtom: "server-configs",
+}));
+vi.mock("../../state/startup-shells", () => ({
+  startupListSettingsAtom: "startup-list-settings",
 }));
 vi.mock("../../state/atom-registry", async () => {
   const registry = (await import("effect/reactivity")).AtomRegistry.make();
@@ -249,6 +255,7 @@ beforeEach(() => {
     [primaryEnvironmentId, new Set([AuthOrchestrationOperateScope])],
     [otherEnvironmentId, new Set<string>()],
   ]);
+  state.configUnread = new Set();
   state.requests = [];
   state.shells = [];
   state.dialogs = [];
@@ -320,6 +327,45 @@ describe("thread list operation permissions", () => {
 
     expect(state.requests).toEqual([expect.objectContaining({ action: "delete" })]);
     expect(Object.keys(appAtomRegistry.get(composerDraftsAtom))).toEqual(["primary:other"]);
+  });
+});
+
+describe("thread actions before a launch has read the config", () => {
+  const until = "2099-01-01T00:00:00.000Z";
+  const actionsSent = () => state.requests.map(({ action }) => action);
+
+  it("settles, snoozes and undoes both by what the last launch stored", async () => {
+    state.configUnread.add(primaryEnvironmentId);
+    const actions = useThreadListActions();
+    const thread = makeThread();
+    expect(await actions.markDone(thread)).toBe(true);
+    expect(await actions.reopenThread(thread)).toBe(true);
+    expect(await actions.snoozeThread(thread, until)).toBe(true);
+    expect(await actions.unsnoozeThread(thread)).toBe(true);
+    expect(await actions.settleThreads([thread])).toBe(1);
+    expect(await actions.reopenThreads([thread])).toBe(1);
+    expect(await actions.snoozeThreads([thread], until)).toBe(1);
+    expect(await actions.unsnoozeThreads([thread])).toBe(1);
+    const triage = ["settle", "unsettle", "snooze", "unsnooze"];
+    expect(actionsSent()).toEqual([...triage, ...triage]);
+    expect(state.alerts).toEqual([]);
+
+    // The others can need more of the server than that.
+    expect(await actions.pinThread(thread)).toBe(false);
+    expect(await actions.setThreadAutoMarkDone(thread, false)).toBe(false);
+    expect(await actions.regenerateThreadTitle(thread)).toBe(false);
+    expect(actionsSent()).toHaveLength(8);
+    expect(state.alerts).toHaveLength(3);
+  });
+
+  it("refuses both for an environment that nothing is known about", async () => {
+    state.scopes.delete(primaryEnvironmentId);
+    vi.spyOn(state.scopes, "get").mockReturnValue(new Set([AuthOrchestrationOperateScope]));
+    const actions = useThreadListActions();
+    expect(await actions.markDone(makeThread())).toBe(false);
+    expect(await actions.snoozeThread(makeThread(), until)).toBe(false);
+    expect(state.requests).toEqual([]);
+    expect(state.alerts).toHaveLength(2);
   });
 });
 

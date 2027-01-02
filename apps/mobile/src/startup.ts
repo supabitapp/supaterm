@@ -1,7 +1,16 @@
-import { pauseUpdateGroups } from "@supaterm/client-runtime/state/grouped-updates";
+import { letFibersGoFirst, runWhenFibersWait } from "@supaterm/client-runtime/platform";
+import { enabledEnvironmentIds } from "@supaterm/client-runtime/state/connections";
+import {
+  holdUpdateGroupsForLaunch,
+  pauseUpdateGroups,
+} from "@supaterm/client-runtime/state/grouped-updates";
+import { createFirstListReadAtom } from "@supaterm/client-runtime/state/shell";
 import type { EnvironmentId, ThreadId } from "@supaterm/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@supaterm/contracts/environment";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
+import { Observe } from "expo-observe";
 import * as SplashScreen from "expo-splash-screen";
+import { setLocale } from "gt-react-native";
 import { AppState, Dimensions, Platform } from "react-native";
 
 import { installDiagnosticLogging } from "./features/diagnostics/diagnosticLogging";
@@ -13,7 +22,9 @@ import {
 import { prepareCredentialKeychain } from "./persistence/secureStore";
 import { appAtomRegistry } from "./state/atom-registry";
 import { mobilePreferencesAtom } from "./state/preferences";
-import { shellCachesReadAtom } from "./state/shell";
+import { serverEnvironment } from "./state/server";
+import { environmentShell, shellCachesReadAtom } from "./state/shell";
+import { showStartupShells } from "./state/startup-shells";
 
 declare const module: { readonly hot?: FoundationHotModule } | undefined;
 
@@ -87,15 +98,39 @@ function pauseUpdateGroupsInBackground(): () => void {
   return () => subscription.remove();
 }
 
+shutLaunchPaintGate();
+// Before the mount below, which loads the caches that the home shells stand in for.
+const provideHomeShells = expectHomeShells();
+
 const startupDisposers = [
   pauseUpdateGroupsInBackground(),
+  openLaunchPaintGateInBackground(appState),
   // Mounts the connection catalog and fans out to each enabled environment's cached shell
   // and opening-session sync before App's UI module graph evaluates.
   appAtomRegistry.mount(shellCachesReadAtom),
   appAtomRegistry.mount(mobilePreferencesAtom),
   installDiagnosticLogging(),
   startRememberedThreadPreopen(),
+  startLinkedThreadPreopen(),
 ];
+
+const releaseUpdateGroups = holdUpdateGroupsForLaunch(
+  appAtomRegistry,
+  createFirstListReadAtom({
+    catalogValueAtom: environmentCatalog.catalogValueAtom,
+    cachedRowsAtom: environmentShell.cachedRowsAtom,
+    configCacheReadAtom: serverEnvironment.configCacheReadAtom,
+  }),
+);
+whenLaunchSplashHidden(() => {
+  letFibersGoFirst();
+  // In a turn of its own, so that the first frame is not behind the redraw. What the hosts sent
+  // meanwhile goes first, and the one redraw then shows it.
+  setTimeout(() => {
+    openLaunchPaintGate();
+    runWhenFibersWait(releaseUpdateGroups);
+  }, 0);
+});
 
 disposeOnFoundationReplace(typeof module === "undefined" ? undefined : module.hot, () => {
   for (const dispose of startupDisposers) dispose();
@@ -110,49 +145,48 @@ let earlyStartupReady: Promise<void> | null = null;
  */
 export function waitForEarlyStartup(): Promise<void> {
   earlyStartupReady ??= new Promise<void>((resolve) => {
-    let settled = false;
     let unsubCatalog: (() => void) | null = null;
     let capTimer: ReturnType<typeof setTimeout> | null = null;
-    let yieldTimer: ReturnType<typeof setTimeout> | null = null;
-
-    const cleanup = () => {
-      unsubCatalog?.();
-      unsubCatalog = null;
-      if (capTimer !== null) {
-        clearTimeout(capTimer);
-        capTimer = null;
-      }
-      if (yieldTimer !== null) {
-        clearTimeout(yieldTimer);
-        yieldTimer = null;
-      }
-    };
 
     const done = () => {
-      if (settled) return;
-      settled = true;
-      cleanup();
+      if (capTimer !== null) clearTimeout(capTimer);
+      capTimer = null;
       resolve();
     };
 
+    // Outlives the cap: a catalog that loads after it still gets its rows on screen early.
     const onCatalog = () => {
-      if (settled) return;
       const catalog = appAtomRegistry.get(environmentCatalog.catalogValueAtom);
       if (!catalog.isReady) return;
       unsubCatalog?.();
       unsubCatalog = null;
-      let hasEnabled = false;
-      for (const entry of catalog.entries.values()) {
-        if (entry.enabled) {
-          hasEnabled = true;
-          break;
-        }
-      }
-      if (!hasEnabled) {
+      const environmentIds = [...enabledEnvironmentIds(catalog)];
+      if (environmentIds.length === 0) {
+        provideHomeShells(new Map());
         done();
         return;
       }
-      yieldTimer = setTimeout(done, CONNECTION_KICKOFF_YIELD_MS);
+      // `runWhenFibersWait` has the limit from here. With many machines the kickoff can outlast
+      // the cap, and one that has not started its reads by now waits for all of App to load.
+      if (capTimer !== null) clearTimeout(capTimer);
+      capTimer = null;
+      setTimeout(
+        () =>
+          runWhenFibersWait(() => {
+            // Blocks the JS thread, so it runs once the connections have had their turn to send
+            // their first requests, and before App's UI graph holds the thread.
+            const shells = readHomeShells(environmentIds);
+            provideHomeShells(shells);
+            try {
+              showStartupShells(shells);
+            } catch (error) {
+              // The limit has ended, so only `done` loads App. Its own reads bring the rows.
+              Observe.reportError(error);
+            }
+            done();
+          }),
+        CONNECTION_KICKOFF_YIELD_MS,
+      );
     };
 
     capTimer = setTimeout(done, EARLY_STARTUP_CAP_MS);

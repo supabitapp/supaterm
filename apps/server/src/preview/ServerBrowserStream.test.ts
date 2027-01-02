@@ -827,6 +827,7 @@ it.effect("pauses, resumes and resizes frame streaming over the wire for read-on
         motionLevel: expect.any(Function),
         relayed: expect.any(Function),
         paused: true,
+        sessionId: expect.any(String),
       },
     ]);
 

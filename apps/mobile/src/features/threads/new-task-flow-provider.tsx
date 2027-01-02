@@ -129,6 +129,7 @@ import {
   type RouteDraftResolution,
   updateNewTaskFlowState,
 } from "./new-task-flow-state";
+import { useLaunchFresh } from "../../state/launch-fresh";
 import { usePrepareTriage } from "../triage/usePrepareTriage";
 import { useEnvironmentProjectsLoading } from "./use-environment-projects-loading";
 import { useWorktreeRepositoryChoices } from "../../state/use-worktree-repository-choices";
@@ -1114,6 +1115,9 @@ function useNewTaskFlowValue(
           ? { startFromOrigin: true }
           : {}),
         ...(mode === "worktree" ? worktreeCreation(workspaceSelection.repositories) : {}),
+        ...(draft.captain && selectedEnvironmentServerConfig?.settings.captainsEnabled
+          ? { captain: true }
+          : {}),
         ...(draft.group ? { group: draft.group } : {}),
       },
       ...(isNewTaskDraftKey(selectedProjectDraftKey)

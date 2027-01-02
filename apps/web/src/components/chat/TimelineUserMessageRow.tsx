@@ -583,7 +583,9 @@ function AutomationMessageRow({
             <div
               ref={revealRef}
               hidden={!expanded}
-              className={cn("px-3 pb-3", !ctx.findActive && "max-h-96 overflow-auto")}
+              aria-keyshortcuts="Space Shift+Space"
+              className="max-h-96 overflow-auto px-3 pb-3"
+              data-thread-find-scroll=""
               data-thread-find-text="true"
             >
               <UserMessageBody text={text} skills={ctx.skills} markdownCwd={ctx.markdownCwd} />
@@ -958,6 +960,7 @@ function UserTimelineRow({
     return (
       <span data-thread-find-ignore>
         <UserMessageContextReferenceChip
+          threadRef={ctx.threadRef}
           reference={reference}
           record={record}
           annotationImage={annotationImage}
@@ -1203,10 +1206,9 @@ function UserTimelineRow({
               ref={folded ? revealFoldRef : undefined}
               hidden={folded && !expanded}
               dir={markdownProseDirection(resolvedContext.text)}
-              className={cn(
-                folded && "px-3 pb-3",
-                folded && !ctx.findActive && "max-h-96 overflow-auto",
-              )}
+              aria-keyshortcuts={folded ? "Space Shift+Space" : undefined}
+              className={cn(folded && "max-h-96 overflow-auto px-3 pb-3")}
+              data-thread-find-scroll={folded ? "" : undefined}
             >
               {!mediaAboveText && mediaBlock}
               {userAudio.length > 0 ? (

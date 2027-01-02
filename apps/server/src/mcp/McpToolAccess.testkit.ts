@@ -1,5 +1,6 @@
-import { ProjectId, RunId, type ThreadId } from "@supaterm/contracts/baseSchemas";
+import { type MessageId, ProjectId, RunId, type ThreadId } from "@supaterm/contracts/baseSchemas";
 import type {
+  OrchestrationV2ConversationMessage,
   OrchestrationV2ThreadProjection,
   OrchestrationV2ThreadShell,
 } from "@supaterm/contracts/orchestrationV2";
@@ -62,6 +63,26 @@ export const liveThreadShell = (
     deletedAt: null,
   };
 };
+
+/** The message a launch records for the run it starts. */
+export const launchedMessage = (
+  threadId: ThreadId,
+  runId: RunId,
+  initialMessage: { readonly messageId?: MessageId; readonly text: string },
+): OrchestrationV2ConversationMessage => ({
+  id: initialMessage.messageId!,
+  threadId,
+  runId,
+  nodeId: null,
+  role: "user",
+  text: initialMessage.text,
+  attachments: [],
+  streaming: false,
+  createdBy: "agent",
+  creationSource: "mcp",
+  createdAt: EPOCH,
+  updatedAt: EPOCH,
+});
 
 export const liveThreadsLayer = Layer.effect(
   ThreadManagement.ThreadManagementService,

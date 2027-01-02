@@ -141,7 +141,7 @@ import type { UsageLimitSourceSnapshots } from "@supaterm/contracts/providerUsag
 import type { ServerProvider } from "@supaterm/contracts/server";
 import type { SourceControlProviderKind } from "@supaterm/contracts/sourceControl";
 import { feedbackBannerItem } from "./chat/ComposerFeedback";
-import { freshSessionBannerItem } from "./chat/ComposerFreshSession";
+import { captainDraftBannerItem, freshSessionBannerItem } from "./chat/ComposerFreshSession";
 import { heldComposerSendBannerItem } from "./chat/ComposerHeldSendBanner";
 import { armFreshSession, disarmFreshSession, useFreshSessionArmed } from "./chat/freshSessionArms";
 import {
@@ -183,6 +183,7 @@ import {
 import {
   getUserQueuedThreadRuns,
   threadCanSteer,
+  threadProviderSwitchAwaitsWorktree,
   threadSupportsProviderHandoff,
 } from "@supaterm/client-runtime/state/thread-workflows";
 import { canContinueConversation } from "@supaterm/client-runtime/handoff";
@@ -234,6 +235,7 @@ import {
   type AtomCommandResult,
 } from "@supaterm/client-runtime/state/runtime";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
 import { isElectron } from "../env";
 import { useActiveThreadRef } from "../hooks/useActiveThreadRef";
 import { composerShortcutContext, formatAssistantCitationForComposer } from "../composer-logic";
@@ -368,7 +370,12 @@ import {
 import { holdBrowserTraceUploads } from "../state/browserTraceUpload";
 import { hostEnvironmentIdAtom } from "../state/primaryEnvironment";
 import { FORK_UNAVAILABLE } from "@supaterm/client-runtime/state/composer-dispatch";
-import { environmentThreadDetails, threadEnvironment } from "../state/threads";
+import {
+  captainRequestThreadsAtom,
+  environmentThreadDetails,
+  runningCaptainAtom,
+  threadEnvironment,
+} from "../state/threads";
 import {
   resolveProviderMentionSkillsForCwd,
   resolveProvidersForCwd,
@@ -418,6 +425,8 @@ import type { PinnableProjectedItem } from "./chat/PinnedMessages";
 import type { MessageJump, MessageJumpFailure } from "@supaterm/client-runtime/message-jump";
 import { ThreadTimeline } from "./chat/ThreadTimeline";
 import { NativeChildWorkDialog } from "./chat/NativeChildWorkDialog";
+import { CaptainRequests } from "./chat/CaptainRequests";
+import { CaptainWorkerBar } from "./chat/CaptainWorkerBar";
 import { ProviderSubagentBar } from "./chat/ProviderSubagentBar";
 import { getTriggerDisplayModelName } from "./chat/providerIconUtils";
 import {
@@ -431,6 +440,19 @@ import { shouldShowOpenInPicker } from "./chat/OpenInPicker.logic";
 import { useOpenFavoriteEditorShortcut } from "./chat/OpenInPickerShortcut";
 import { PanelLayoutControls, type PanelLayoutControlsProps } from "./chat/PanelLayoutControls";
 import type { ExpandedImagePreview } from "./chat/ExpandedImagePreview";
+import { CaptainThreadsPanel } from "./chat/CaptainThreadsPanel";
+import { ThreadDetailsCard } from "./chat/ThreadDetailsCard";
+import { useCaptainActivityStore } from "../captainActivityStore";
+import { threadContextRecord } from "@supaterm/shared/composerContextReferences";
+import {
+  canRemoveFromCaptain,
+  captainCounts,
+  captainMenuState,
+  composerQuestions,
+  type CaptainCounts,
+} from "@supaterm/client-runtime/state/captain";
+import { useMoveToCaptain } from "../hooks/useMoveToCaptain";
+import { useSetThreadCaptain } from "../hooks/useSetThreadCaptain";
 import { NoActiveThreadState } from "./NoActiveThreadState";
 import {
   offersWorkspaceModes,
@@ -534,6 +556,9 @@ const PANE_NAVIGATION_COMMANDS = {
   "pane.focus.4": () => focusPaneIndexFromKeyboard(3),
 };
 
+const NO_REQUEST_THREADS_ATOM = Atom.make<ReadonlyArray<EnvironmentThreadShell>>([]);
+const NO_RUNNING_CAPTAIN_ATOM = Atom.make<EnvironmentThreadShell | null>(null);
+const NO_CAPTAIN_COUNTS: CaptainCounts = { asks: false, needsYou: 0, working: 0 };
 const EMPTY_PROVIDERS: ServerProvider[] = [];
 const EMPTY_PROVIDER_MODELS: ServerProvider["models"] = [];
 const EMPTY_USAGE_LIMIT_SOURCES: UsageLimitSourceSnapshots = [];
@@ -831,7 +856,9 @@ function ChatViewContent(props: ChatViewProps) {
     threadDraftTarget: baseComposerDraftTarget,
     activeThreadId: serverThread !== null || draftThread !== null ? threadId : null,
     serverProjection,
-    openQuestionCount: serverPendingRequests?.userInputs.length ?? 0,
+    openQuestionCount: serverThread?.captain
+      ? composerQuestions(serverPendingRequests?.userInputs ?? []).length
+      : (serverPendingRequests?.userInputs.length ?? 0),
     promptRef,
     composerRef,
   });
@@ -1408,6 +1435,15 @@ function ChatViewContent(props: ChatViewProps) {
   );
   const browserAvailable = isPreviewSupportedInRuntime() || activeEnvironmentServerBrowser;
   const activeThreadShell = serverThread;
+  const captainRequestThreads = useAtomValue(
+    activeCaptain !== null && activeThreadRef !== null
+      ? captainRequestThreadsAtom(activeThreadRef)
+      : NO_REQUEST_THREADS_ATOM,
+  );
+  const activeCaptainCounts =
+    activeThreadShell === null
+      ? NO_CAPTAIN_COUNTS
+      : captainCounts(activeThreadShell, captainRequestThreads);
   const limitRecoveryRun =
     serverRuntime?.status === "failed" && serverRuntime.lastErrorClass === "usage_limit"
       ? (activeThreadShell?.latestRun ?? null)
@@ -3429,6 +3465,14 @@ function ChatViewContent(props: ChatViewProps) {
       freshSessionAvailable && freshSessionArmed && activePendingApproval === null
         ? [freshSessionBannerItem(() => disarmFreshSession(routeThreadKey), messages)]
         : [];
+    const captainDraftItems = startsAsCaptain
+      ? [
+          captainDraftBannerItem(
+            () => setDraftThreadContext(composerDraftTarget, { captain: false }),
+            messages,
+          ),
+        ]
+      : [];
     const heldSendItems = composerSendHeld
       ? [
           heldComposerSendBannerItem(
@@ -3447,6 +3491,7 @@ function ChatViewContent(props: ChatViewProps) {
         ...usageLimitsItems,
         ...projectCloneItems,
         ...freshSessionItems,
+        ...captainDraftItems,
         ...heldSendItems,
         ...systemComposerBannerItems,
         ...handoffItems,
@@ -3461,6 +3506,7 @@ function ChatViewContent(props: ChatViewProps) {
       ...usageLimitsItems,
       ...projectCloneItems,
       ...freshSessionItems,
+      ...captainDraftItems,
       ...heldSendItems,
       ...systemComposerBannerItems,
       ...handoffItems,
@@ -3833,6 +3879,7 @@ function ChatViewContent(props: ChatViewProps) {
     panelAnimationsActive,
     panelAnimationDurationMs,
     freshSessionAvailable: freshSessionCommandAvailable,
+    onBecomeCaptain: captainCommandAvailable ? becomeCaptainStable : undefined,
     onForkLatest,
     usageLimitsKey,
     usageLimitsOffered,
@@ -4431,6 +4478,7 @@ function ChatViewContent(props: ChatViewProps) {
               providerInstanceId: activeProviderInstanceId,
               thread: activeThreadRef,
               enabled: threadFindEnabled,
+              skipCaptainWork: captainView !== null,
             }}
             store={chatCanvasStore}
             rightPanelOpen={rightPanelOpen}
@@ -4495,6 +4543,10 @@ function ChatViewContent(props: ChatViewProps) {
                   activeThreadKey={activeThreadKey}
                   syncing={threadSyncPhase !== null}
                   detailLoading={threadDetailLoading}
+                  captain={captainView}
+                  captainWorking={isWorking}
+                  captainCounts={activeCaptainCounts}
+                  onShowCaptainActivity={showCaptainActivityStable}
                   citationRequest={citationRequest}
                   citationHistory={citationHistory}
                   onCiteAssistantText={citeAssistantTextStable}

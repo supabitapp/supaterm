@@ -13,6 +13,7 @@ const {
   setDesktopNameMock,
   mkdirSyncMock,
   writeFileSyncMock,
+  renameSyncMock,
   copyFileSyncMock,
   execFileSyncMock,
   readFileSyncMock,
@@ -27,6 +28,7 @@ const {
   setDesktopNameMock: vi.fn(),
   mkdirSyncMock: vi.fn(),
   writeFileSyncMock: vi.fn(),
+  renameSyncMock: vi.fn(),
   copyFileSyncMock: vi.fn(),
   execFileSyncMock: vi.fn(),
   readFileSyncMock: vi.fn(),
@@ -59,6 +61,7 @@ vi.mock("node:fs", () => ({
   readFileSync: readFileSyncMock,
   mkdirSync: mkdirSyncMock,
   writeFileSync: writeFileSyncMock,
+  renameSync: renameSyncMock,
   copyFileSync: copyFileSyncMock,
   symlinkSync: symlinkSyncMock,
   readlinkSync: readlinkSyncMock,
@@ -89,6 +92,7 @@ describe("DesktopPreReadyPlatform", () => {
     setDesktopNameMock.mockReset();
     mkdirSyncMock.mockReset();
     writeFileSyncMock.mockReset();
+    renameSyncMock.mockReset();
     copyFileSyncMock.mockReset();
     execFileSyncMock.mockReset();
     readFileSyncMock.mockReset().mockReturnValue("{}");
@@ -157,6 +161,7 @@ describe("DesktopPreReadyPlatform", () => {
     getSwitchValueMock.mockReturnValue("");
     let desktopName = "supaterm.desktop";
     let desktopEntry = previousEntry;
+    let stagedEntry: string | undefined;
     let iconInstalled = false;
     let handler: string | undefined;
     const iconSource =
@@ -175,6 +180,9 @@ describe("DesktopPreReadyPlatform", () => {
         desktopEntry = String(contents);
       if (path === "/xdg/com.supaterm.desktop/open-url") handler = String(contents);
       if (path === iconPath) iconInstalled = Buffer.compare(Buffer.from(contents), iconBytes) === 0;
+    });
+    renameSyncMock.mockImplementation((_from: string, to: string) => {
+      if (to === "/xdg/applications/com.supaterm.Supaterm.desktop") desktopEntry = stagedEntry;
     });
 
     return Effect.scoped(
@@ -282,9 +290,6 @@ describe("DesktopPreReadyPlatform", () => {
     return Effect.scoped(
       Effect.gen(function* () {
         yield* Layer.build(layerPrimaryLinuxStartup({ XDG_DATA_HOME: "data" }));
-        const entryPath = writeFileSyncMock.mock.calls.find(([path]) =>
-          path.endsWith(".desktop"),
-        )?.[0];
         assert.equal(
           entryPath,
           "/home/alice/.local/share/applications/com.supaterm.desktop.desktop",

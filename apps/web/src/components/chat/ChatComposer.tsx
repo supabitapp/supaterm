@@ -395,6 +395,7 @@ import {
   type ForkLatest,
 } from "@supaterm/client-runtime/state/composer-dispatch";
 import type { AttachmentAddition } from "@supaterm/client-runtime/state/attachments";
+import { hasNewApproval } from "@supaterm/client-runtime/state/thread-requests";
 import { parseCodexFeedbackCommand } from "@supaterm/client-runtime/state/threads";
 import {
   providerSkillHasFile,
@@ -424,9 +425,11 @@ import {
 import { useStableCallback } from "../../hooks/useStableCallback";
 import type { TimelineScrollKey } from "./pageScrollController";
 import { usePanelAnimationSettings } from "../../panelAnimations";
+import { earlyStart } from "../../environments/primary/auth";
 import { readHostEnvironmentId } from "../../state/primaryEnvironment";
 import {
   readEnvironmentScope,
+  readEnvironmentScopeDenied,
   readPreparedConnection,
   useEnvironmentScope,
   usePreparedConnection,
@@ -1088,6 +1091,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
   };
   const composerContextActionsBase = {
     environmentId,
+    threadRef: routeThreadRef,
     cwd: gitCwd ?? undefined,
     projectId: activeProjectId ?? undefined,
     openFile: (fileId: string) => {
@@ -1893,11 +1897,15 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
 
   const addComposerFilesToDraft = (
     files: ComposerFileAttachment[],
-    options?: { readonly allowDuplicates?: boolean; readonly addition?: AttachmentAddition },
+    options?: {
+      readonly allowDuplicates?: boolean;
+      readonly addition?: AttachmentAddition;
+      readonly appendReference?: boolean;
+    },
   ) =>
     addComposerDraftFiles(attachmentDraftTarget, files, {
       ...options,
-      appendReference: questionAttachmentTarget === null,
+      appendReference: options?.appendReference ?? questionAttachmentTarget === null,
     });
 
   const removeComposerImageFromDraft = (imageId: string) => {
@@ -2765,7 +2773,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
         }
         return;
       }
-      if (item.command === "clear" || item.command === "fork") {
+      if (item.command === "clear" || item.command === "fork" || item.command === "captain") {
         const clearCommand = () => {
           if (readComposerSnapshot().value !== snapshot.value) return false;
           // Sending /fork refuses a draft with attachments or context; the menu matches it.
@@ -2996,6 +3004,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     submissionIntent?: ComposerSubmissionIntent,
     options?: {
       readonly afterDictation?: boolean;
+      readonly approvalsAtSend?: ReadonlyArray<PendingApproval>;
       readonly fromShortcut?: boolean;
       readonly ctrlEnter?: boolean;
       readonly sendsQueuedMessage?: boolean;
@@ -3052,6 +3061,16 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     if (composerSendHeld) {
       event?.preventDefault();
       return null;
+    }
+    if (
+      options?.approvalsAtSend &&
+      !activePendingProgress &&
+      !isEditingQueuedMessage &&
+      hasNewApproval(options.approvalsAtSend, pendingApprovals)
+    ) {
+      // Show the approval that held the draft, even if the typing guard still hides it.
+      onTypingGuardSend();
+      return false;
     }
     // Sending now would leave a still-compressing image out of the answer, so wait for it.
     if (

@@ -508,6 +508,7 @@ export function ComposerDictationError(props: {
   readonly error: string | null;
   readonly code?: VoiceInputErrorCode | undefined;
   readonly floating?: boolean;
+  readonly onRetry?: (() => void) | undefined;
   readonly onDismiss: () => void;
 }) {
   const gt = useGT();
@@ -538,6 +539,11 @@ export function ComposerDictationError(props: {
       >
         {props.error}
       </Text>
+      {props.onRetry ? (
+        <View>
+          <Button label={gt`Retry`} size="compact" onPress={props.onRetry} />
+        </View>
+      ) : null}
       {heardNothing ? null : (
         <Pressable
           accessibilityLabel={gt`Dismiss voice input error`}

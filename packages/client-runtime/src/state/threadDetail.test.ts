@@ -1111,6 +1111,24 @@ describe("derived thread state through a streamed message", () => {
     payload: message,
   });
 
+  it("keeps worker reports out of a captain's queue and count", () => {
+    const messages = [
+      { ...queuedMessage, createdBy: "agent" as const, creationSource: "mcp" as const },
+    ];
+    const state = (captain: { promotedAt: string } | null) => ({
+      ...EMPTY_ENVIRONMENT_THREAD_STATE,
+      data: Option.some({ ...initial, thread: { ...initial.thread, captain }, messages }),
+    });
+    const queue = makeQueueWorkflowSelector();
+    const count = makeQueuedCountSelector();
+    const normal = state(null);
+    const promoted = state({ promotedAt: DateTime.formatIso(v2Now) });
+    expect(count(normal)).toBe(1);
+    expect(queue(normal, null)?.queuedRuns).toHaveLength(1);
+    expect(count(promoted)).toBe(0);
+    expect(queue(promoted, null)?.queuedRuns).toEqual([]);
+  });
+
   it("keeps the queue workflow through streamed text and follows a queued message edit", () => {
     using thread = setup();
     const first = thread.queue();

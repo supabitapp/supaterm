@@ -19,6 +19,7 @@ import {
 import { stripAppImageRuntimeEnv } from "@supaterm/shared/appImageRuntimeEnv";
 import { resolveEditorCommand } from "@supaterm/shared/editor";
 import * as HostProcess from "@supaterm/shared/HostProcess";
+import { gitBashPathToWindows } from "@supaterm/shared/path";
 import { isCommandAvailable, resolveSpawnCommand, withPathScanIndex } from "@supaterm/shared/shell";
 import * as Config from "effect/Config";
 import * as Context from "effect/Context";
@@ -1171,12 +1172,13 @@ const launchEditor = Effect.fn("externalLauncher.launchEditor")(function* (
 ) {
   // Clients send `~/` host paths as written, and launches run without a shell to expand them.
   const home = yield* HostProcess.HomeDirectory;
-  const cwd = expandHomePath(input.cwd, home);
-  const projectRoot =
-    input.projectRoot === undefined ? undefined : expandHomePath(input.projectRoot, home);
+  const platform = yield* HostProcess.Platform;
+  const editorPath = (path: string) =>
+    expandHomePath(platform === "win32" ? gitBashPathToWindows(path) : path, home);
+  const cwd = editorPath(input.cwd);
+  const projectRoot = input.projectRoot === undefined ? undefined : editorPath(input.projectRoot);
   const launch = yield* resolveEditorLaunch({ ...input, cwd, projectRoot });
   if (input.editor === "file-manager" && input.reveal === true) {
-    const platform = yield* HostProcess.Platform;
     if (
       platform === "linux" &&
       launch.command === "xdg-open" &&

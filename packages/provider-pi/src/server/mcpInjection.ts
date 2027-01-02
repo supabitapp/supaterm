@@ -3,11 +3,15 @@ import { tokenizeCliArgs } from "@supaterm/shared/cliArgs";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 
-import type { McpProviderSessionConfig } from "@supaterm/provider-core/server/mcpSession";
+import {
+  isCaptainSession,
+  type McpProviderSessionConfig,
+} from "@supaterm/provider-core/server/mcpSession";
 import {
   PI_SUPATERM_MCP_EXTENSION_FILENAME,
   PI_SUPATERM_MCP_EXTENSION_SOURCE,
   SUPATERM_MCP_BEARER_ENV,
+  SUPATERM_CAPTAIN_ENV,
   SUPATERM_MCP_BROWSER_TOOLS_ENV,
   SUPATERM_MCP_URL_ENV,
   SUPATERM_PI_RUNTIME_MODE_ENV,
@@ -306,6 +310,7 @@ export function buildPiRpcLaunch(input: {
   delete environment[SUPATERM_MCP_URL_ENV];
   delete environment[SUPATERM_MCP_BEARER_ENV];
   delete environment[SUPATERM_MCP_BROWSER_TOOLS_ENV];
+  delete environment[SUPATERM_CAPTAIN_ENV];
   delete environment[SUPATERM_PI_MCP_EXTENSION_PATH_ENV];
   delete environment[SUPATERM_PI_WORKSPACE_INSTRUCTIONS_ENV];
 
@@ -330,6 +335,7 @@ export function buildPiRpcLaunch(input: {
             [SUPATERM_MCP_URL_ENV]: input.mcpSession.endpoint,
             [SUPATERM_MCP_BROWSER_TOOLS_ENV]:
               input.mcpSession.capabilities?.has("preview") === true ? "1" : "0",
+            ...(isCaptainSession(input.mcpSession) ? { [SUPATERM_CAPTAIN_ENV]: "1" } : {}),
             [SUPATERM_MCP_BEARER_ENV]: bearerTokenFromAuthorizationHeader(
               input.mcpSession.authorizationHeader,
             ),

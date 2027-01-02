@@ -422,6 +422,7 @@ export function ComposerSpeechRecordingPill(props: {
         error={props.state.error}
         errorAction={props.state.errorAction}
         errorCode={props.state.errorCode}
+        hasRetainedRetry={props.state.hasRetainedRetry}
         disabled={props.disabled ?? false}
         onRetry={props.onStart}
         onDismiss={props.onCancel}

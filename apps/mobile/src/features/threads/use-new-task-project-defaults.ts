@@ -8,10 +8,9 @@ import { useProjectHasThreads } from "../../state/project-has-threads";
 import { useSupatermProjectFile } from "../../state/use-supaterm-project-file";
 
 /**
- * A project's new-task defaults: server settings merged with its supaterm.json. The
- * new-task flow and the home pending-drafts list both read the default
- * workspace mode here, so a draft that never picked one shows what it sends.
- * Every read is a shared per-environment or per-project atom.
+ * A project's new-task defaults: server settings merged with its supaterm.json, from shared atoms. The
+ * new-task flow and the home pending-drafts list both read the default workspace mode here, so a
+ * draft that never picked one shows what it sends. Without `load`, nothing is requested yet.
  */
 export function useNewTaskProjectDefaults(project: EnvironmentProject | null) {
   const serverConfig = useEnvironmentServerConfig(project?.environmentId ?? null);
@@ -29,6 +28,7 @@ export function useNewTaskProjectDefaults(project: EnvironmentProject | null) {
   const defaultWorkspaceMode = isScratch
     ? "local"
     : resolveNewThreadEnvMode({
+        projectId: project?.id ?? null,
         projectSettings,
         workspaceRoot: project?.workspaceRoot ?? null,
         newProjectsRoot: serverConfig?.newProjectsRoot,

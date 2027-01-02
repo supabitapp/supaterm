@@ -1,3 +1,4 @@
+import { nextTerminalId } from "@supaterm/shared/terminalLabels";
 import { scopeThreadRef } from "@supaterm/client-runtime/environment";
 import { EnvironmentId, RunId, ThreadId } from "@supaterm/contracts/baseSchemas";
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";

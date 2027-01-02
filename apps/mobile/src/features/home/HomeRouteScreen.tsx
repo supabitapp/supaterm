@@ -211,6 +211,7 @@ export function HomeRouteScreen() {
         threadGrouping={listOptions.threadGrouping}
         hideOfflineEnvironments={listOptions.hideOfflineEnvironments}
         projects={projects}
+        projectScopes={projectScopes}
         projectSortOrder={listOptions.projectSortOrder}
         searchActive={searchActive}
         searchQuery={searchQuery}

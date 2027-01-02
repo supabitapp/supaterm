@@ -20,6 +20,7 @@ import { fileBasename } from "@supaterm/shared/path";
 import type { EnvironmentProject, EnvironmentThreadShell } from "./state/models.ts";
 import {
   filterWithoutMovedCopies,
+  isFoundUnderParent,
   type ThreadOpenLedger,
   type ThreadSearchShell,
 } from "./state/threadSearch.ts";
@@ -119,7 +120,7 @@ export function matchComposerThreadItems(
       canReferenceThread(input, shell.environmentId) &&
       !(shell.environmentId === input.environmentId && shell.id === input.excludeThreadId) &&
       shell.archivedAt === null &&
-      shell.delegatedFrom == null &&
+      !isFoundUnderParent(shell) &&
       (isListedThreadLineage(shell.lineage) || isOwnSideChat(shell)),
   );
   const score = (shell: ComposerThreadCandidate, options: { readonly typos: boolean }) =>

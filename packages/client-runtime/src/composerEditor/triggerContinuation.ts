@@ -1,6 +1,7 @@
 import {
   detectComposerTrigger,
   isLineReferenceQuery,
+  SEPARATED_MENTION_PATTERN,
   type ComposerTrigger,
 } from "@supaterm/shared/composerTrigger";
 import { foldSearchText } from "@supaterm/shared/path";
@@ -97,6 +98,7 @@ export function continueComposerTrigger(input: {
   if (
     PATH_CONTINUATION_BOUNDARY.test(query) ||
     isLineReferenceQuery(query) ||
+    SEPARATED_MENTION_PATTERN.test(query) ||
     (input.text[active.rangeStart - 1] === "(" && query.split(")").length > query.split("(").length)
   ) {
     return null;

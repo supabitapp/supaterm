@@ -157,6 +157,8 @@ function commandThreadIds(command: OrchestrationV2Command): ReadonlyArray<Thread
     case "thread.message.pin":
     case "thread.message.unpin":
     case "thread.group.set":
+    case "thread.captain.set":
+    case "thread.captain.assign":
     case "thread.tool-overrides.set":
     case "thread.tag.set":
     case "thread.visit":
@@ -224,8 +226,19 @@ function scenarioCommands(scenario: OrchestratorV2Scenario): ReadonlyArray<Orche
   );
 }
 
-const findPendingRuntimeRequest = (projection: OrchestrationV2ThreadProjection) =>
-  projection.runtimeRequests.find((request) => request.status === "pending");
+const findPendingRuntimeRequest = (projection: OrchestrationV2ThreadProjection) => {
+  const pending = projection.runtimeRequests.find((request) => request.status === "pending");
+  // Providers can publish the request before its questions. Filtering shared fixture
+  // answers by question id is only possible after the corresponding item commits.
+  if (
+    pending?.kind === "user_input" &&
+    !projection.turnItems.some(
+      (item) => item.type === "user_input_request" && item.requestId === pending.id,
+    )
+  )
+    return undefined;
+  return pending;
+};
 
 // A run completes before its turn-end checkpoint capture; the scenario settles after both.
 const hasUnsettledRun = (projection: OrchestrationV2ThreadProjection) =>

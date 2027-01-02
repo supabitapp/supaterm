@@ -195,6 +195,7 @@ const makeHarness = Effect.fn("TestEnvironmentThreads.makeHarness")(function* (o
       readonly requestCompletionMarker?: true;
       readonly acceptBoundedSnapshot?: true;
       readonly acceptCompactTurnItems?: true;
+      readonly background?: true;
     }) =>
       Stream.unwrap(
         // The count moves last, so a test that wakes on it sees this subscription's inputs.
@@ -203,6 +204,7 @@ const makeHarness = Effect.fn("TestEnvironmentThreads.makeHarness")(function* (o
           Ref.set(lastRequestCompletionMarker, input.requestCompletionMarker === true),
           Ref.set(lastAcceptBoundedSnapshot, input.acceptBoundedSnapshot),
           Ref.set(lastAcceptCompactTurnItems, input.acceptCompactTurnItems),
+          Ref.set(lastBackground, input.background),
         ]).pipe(
           Effect.andThen(SubscriptionRef.updateAndGet(subscriptionCount, (count) => count + 1)),
           Effect.map(
@@ -400,6 +402,7 @@ const makeHarness = Effect.fn("TestEnvironmentThreads.makeHarness")(function* (o
     lastRequestCompletionMarker,
     lastAcceptBoundedSnapshot,
     lastAcceptCompactTurnItems,
+    lastBackground,
     supervisorState,
     supervisorSession,
     savedThreads,

@@ -5,7 +5,6 @@ import { ConnectionCatalogDocument as RuntimeConnectionCatalogDocument } from "@
 import { fromLenientJson } from "@supaterm/shared/schemaJson";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
-import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Effect from "effect/Effect";
 import * as Base64 from "effect/encoding/Base64";
 import * as FileSystem from "effect/FileSystem";
@@ -45,10 +44,7 @@ const decodeRuntimeConnectionCatalogDocumentJson = Schema.decodeEffect(
 );
 
 const DesktopConnectionCatalogStoreWriteOperation = Schema.Literals([
-  "create-temporary-file-name",
   "encode-document",
-  "create-directory",
-  "write-temporary-file",
   "replace-catalog-file",
   "back-up-catalog",
   "keep-unreadable-catalog",
@@ -97,7 +93,7 @@ export class DesktopConnectionCatalogStoreReadError extends Schema.TaggedError<D
   }
 }
 
-export class DesktopConnectionCatalogStoreDocumentDecodeError extends Schema.TaggedError<DesktopConnectionCatalogStoreDocumentDecodeError>()(
+class DesktopConnectionCatalogStoreDocumentDecodeError extends Schema.TaggedError<DesktopConnectionCatalogStoreDocumentDecodeError>()(
   "DesktopConnectionCatalogStoreDocumentDecodeError",
   {
     catalogPath: Schema.String,
@@ -128,7 +124,6 @@ export class DesktopConnectionCatalogStore extends Context.Service<
     readonly get: Effect.Effect<
       Option.Option<string>,
       | DesktopConnectionCatalogStoreReadError
-      | DesktopConnectionCatalogStoreDocumentDecodeError
       | DesktopConnectionCatalogStoreDecodeError
       | DesktopConnectionCatalogStoreProtectionError
       | DesktopConnectionCatalogStoreWriteError
@@ -187,56 +182,24 @@ const readDocument = (fileSystem: FileSystem.FileSystem, catalogPath: string) =>
     ),
   );
 
+// Flushes the new contents to disk before the rename. Without that, power lost soon after a
+// save can leave the catalog zero-filled or empty.
 const writeDocument = Effect.fn("desktop.connectionCatalogStore.writeDocument")(function* (input: {
   readonly fileSystem: FileSystem.FileSystem;
   readonly path: Path.Path;
   readonly catalogPath: string;
   readonly contents: string;
-  readonly suffix: string;
 }): Effect.fn.Return<void, DesktopConnectionCatalogStoreWriteError> {
-  const directory = input.path.dirname(input.catalogPath);
-  const tempPath = `${input.catalogPath}.${process.pid}.${input.suffix}.tmp`;
-  yield* input.fileSystem.makeDirectory(directory, { recursive: true }).pipe(
+  yield* writeFileStringAtomically({ filePath: input.catalogPath, contents: input.contents }).pipe(
+    Effect.provideService(FileSystem.FileSystem, input.fileSystem),
+    Effect.provideService(Path.Path, input.path),
     Effect.mapError(
       (cause) =>
         new DesktopConnectionCatalogStoreWriteError({
-          operation: "create-directory",
-          path: directory,
+          operation: "replace-catalog-file",
+          path: input.catalogPath,
           cause,
         }),
-    ),
-  );
-  yield* Effect.gen(function* () {
-    yield* input.fileSystem.writeFileString(tempPath, input.contents).pipe(
-      Effect.mapError(
-        (cause) =>
-          new DesktopConnectionCatalogStoreWriteError({
-            operation: "write-temporary-file",
-            path: tempPath,
-            cause,
-          }),
-      ),
-    );
-    yield* input.fileSystem.rename(tempPath, input.catalogPath).pipe(
-      Effect.mapError(
-        (cause) =>
-          new DesktopConnectionCatalogStoreWriteError({
-            operation: "replace-catalog-file",
-            path: input.catalogPath,
-            cause,
-          }),
-      ),
-    );
-  }).pipe(
-    Effect.ensuring(
-      input.fileSystem.remove(tempPath, { force: true }).pipe(
-        Effect.catch((error) =>
-          Effect.logWarning("Could not remove a temporary connection catalog file.", {
-            tempPath,
-            error,
-          }),
-        ),
-      ),
     ),
   );
 });

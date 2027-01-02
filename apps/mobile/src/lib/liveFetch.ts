@@ -1,6 +1,6 @@
 import { requireOptionalNativeModule } from "expo";
 
-const IDLE_LIMIT_MS = 20_000;
+import { makeLiveFetch } from "./makeLiveFetch";
 
 const native = requireOptionalNativeModule<{
   dropIdleFetchConnections?(): void;

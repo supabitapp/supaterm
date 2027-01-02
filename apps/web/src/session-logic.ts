@@ -1090,6 +1090,16 @@ export function deriveRevertTurnCountByUserMessageId(input: {
         .filter(isRewindableCheckpoint)
         .map((checkpoint) => [checkpoint.runId, checkpoint.checkpointTurnCount]),
     );
+  // A captain's chat leaves out the turns its threads started, and an edit must not undo them.
+  // A settled run has a checkpoint even when its turn never started.
+  const turnCountBefore = new Map<RunId, number>();
+  let before = 0;
+  for (const { runId } of input.checkpoints.toSorted(
+    (a, b) => a.checkpointTurnCount - b.checkpointTurnCount,
+  )) {
+    turnCountBefore.set(runId, before);
+    before = turnCountByRunId.get(runId) ?? before;
+  }
   const targetByRunId = new Map<RunId, number | undefined>();
   const byUserMessageId = new Map<ChatMessage["id"], number>();
   const historyGaps = input.historyGaps ?? [];
@@ -1136,7 +1146,8 @@ export function deriveRevertTurnCountByUserMessageId(input: {
     if (message.role !== "user" || message.runId === input.unsettledRunId) continue;
     if (message.inputIntent !== "turn_start" && message.inputIntent !== "queued_turn") continue;
     const target = targetByRunId.get(runId);
-    if (target !== undefined) byUserMessageId.set(message.id, target);
+    if (target === undefined) continue;
+    byUserMessageId.set(message.id, Math.max(target, turnCountBefore.get(runId) ?? 0));
   }
   return byUserMessageId;
 }

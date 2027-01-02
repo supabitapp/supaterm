@@ -6,6 +6,7 @@ import * as Atom from "effect/reactivity/Atom";
 import { environmentCatalog } from "../connection/catalog";
 import { isAppActive, subscribeAppState } from "../lib/appState";
 import { appAtomRegistry } from "../state/atom-registry";
+import { launchFreshAtom } from "../state/launch-fresh";
 import { environmentPresentations } from "../state/presentation";
 import { serverEnvironment } from "../state/server";
 import { environmentShell } from "../state/shell";
@@ -22,7 +23,8 @@ const shellDoneAtom = Atom.family((environmentId: EnvironmentId) =>
 
 /**
  * Connected environments whose thread list has loaded. A refresh re-probes every provider on
- * the host, so on a cold start it waits until it cannot compete with the thread list.
+ * the host and first asks it for this client's session, so on a cold start it waits until it cannot
+ * compete with the thread lists of any environment.
  */
 /** Every connected environment has loaded its thread list, so a usage scan cannot compete with it. */
 export const environmentsSettledAtom = Atom.make((get) => {

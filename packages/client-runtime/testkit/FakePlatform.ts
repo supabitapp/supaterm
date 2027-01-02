@@ -96,6 +96,9 @@ export interface InMemoryStorage {
   beforeLoadThread?:
     | ((environmentId: EnvironmentId, threadId: ThreadId) => Effect.Effect<void>)
     | undefined;
+  beforeLoadQuery?:
+    | ((environmentId: EnvironmentId, key: string) => Effect.Effect<void>)
+    | undefined;
   beforeSaveShell?:
     | ((
         environmentId: EnvironmentId,
@@ -373,6 +376,10 @@ export const makeInMemoryStorage = (): InMemoryStorage => {
             }),
           loadServerConfig: (environmentId) =>
             Effect.sync(() => Option.fromNullishOr(serverConfigCache.get(environmentId))),
+          knownServerConfig: (environmentId) =>
+            storage.serverConfigs?.knownServerConfig?.(environmentId) ?? Effect.undefined,
+          keepServerConfigs: (environmentId) =>
+            storage.serverConfigs?.keepServerConfigs?.(environmentId) ?? (() => {}),
           saveServerConfig: (environmentId, config) =>
             Effect.sync(() => {
               counters.serverConfigSaves += 1;
@@ -417,7 +424,11 @@ export const makeInMemoryStorage = (): InMemoryStorage => {
 
       const queryStore = Layer.succeed(EnvironmentQueryStore, {
         load: (environmentId, key) =>
-          Effect.sync(() => Option.fromNullishOr(queryCache.get(queryKey(environmentId, key)))),
+          (storage.beforeLoadQuery?.(environmentId, key) ?? Effect.void).pipe(
+            Effect.andThen(
+              Effect.sync(() => Option.fromNullishOr(queryCache.get(queryKey(environmentId, key)))),
+            ),
+          ),
         save: (environmentId, key, payload) =>
           Effect.sync(() => {
             queryCache.set(queryKey(environmentId, key), payload);

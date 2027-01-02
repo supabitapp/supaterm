@@ -71,7 +71,8 @@ import { fetchVcsRefs } from "./vcs";
 import { uploadComposerAttachmentShared } from "./composer-attachment-uploads";
 import { recordQueuedAttachmentUploads } from "./queued-attachment-uploads";
 import { gitEnvironment } from "./git";
-import { environmentSession, readEnvironmentScope, sessionHasScope } from "./session";
+import { environmentsGranting } from "./launch-fresh";
+import { readEnvironmentScope } from "./session";
 import {
   confirmThreadOutboxMessageQueued,
   threadOutboxManager,
@@ -884,7 +885,12 @@ const deliveryInputsAtom = Atom.make((get) => {
     serverConfigs: get(environmentServerConfigsAtom),
     creationOutcomes: get(pendingThreadCreationOutcomesAtom),
     connectedEnvironments,
-    operableEnvironments,
+    operableEnvironments: environmentsGranting(
+      get,
+      AuthOrchestrationOperateScope,
+      connectedEnvironments.map(({ environmentId }) => environmentId),
+      shellStatuses,
+    ),
   };
 }).pipe(Atom.withLabel("mobile:thread-outbox:delivery-inputs"));
 
@@ -1449,6 +1455,7 @@ export function createThreadOutboxDelivery(): {
           ...(workspace.repositories === undefined
             ? {}
             : { worktreeRepositories: workspace.repositories }),
+          ...(creation.captain ? { captain: true } : {}),
           ...(creation.group &&
           appAtomRegistry.get(
             serverEnvironment.threadGroupsEnabledAtom(queuedMessage.environmentId),

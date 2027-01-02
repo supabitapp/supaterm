@@ -100,6 +100,8 @@ const BETTER_ROUTE_CHECK_INTERVAL_MS = 60_000;
 // that keeps failing is checked half as often each time, until the network
 // changes and it may answer again.
 const SILENT_ROUTE_BACKOFF_MAX_MS = 1_800_000;
+// A better route that is ready waits this long for one saved above it, which spares a second move.
+const BETTER_ROUTE_HEAD_START = "500 millis";
 // A better route that answered the check but then failed to connect is not
 // tried again for this long.
 const BETTER_ROUTE_COOLDOWN_MS = 300_000;
@@ -981,6 +983,9 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
     let deviceOffline = (yield* connectivity.status) === "offline";
     for (;;) {
       const next = yield* Queue.take(signals);
+      if (upgradable !== undefined && mayOpenBetterRoute(next)) {
+        yield* restartBetterRouteCheck(upgradable);
+      }
       switch (next._tag) {
         case "DisconnectRequested":
           return false;
@@ -990,6 +995,9 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
           if (yield* Ref.get(resetRetryState)) {
             return false;
           }
+          break;
+        case "BetterRouteAvailable":
+          if (yield* upgradeTakesOver(next.routeId)) return true;
           break;
         case "NetworkChanged":
           if (target._tag !== "PrimaryConnectionTarget") {
@@ -1003,7 +1011,6 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
           }
           break;
         case "ConnectRequested":
-        case "BetterRouteAvailable":
           break;
         case "Wakeup":
           if (next.reason === "application-background") {
@@ -1032,7 +1039,6 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
     next: ConnectedLeaseSignal,
     lease: ConnectedLease,
   ) {
-    // A lease that ends on request drops its replacement, which would carry its credential.
     if (next._tag === "DisconnectRequested") {
       yield* replacement.discard;
       return "end" as const;
@@ -1076,6 +1082,13 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
 
   const isLongResume = (signal: ConnectedLeaseSignal) =>
     signal._tag === "Wakeup" && signal.afterLongBackground === true;
+
+  const isNetworkChange = (signal: ConnectedLeaseSignal) =>
+    signal._tag === "Wakeup" && signal.reason === "network-changed";
+
+  const mayOpenBetterRoute = (signal: ConnectedLeaseSignal) =>
+    (signal._tag === "NetworkChanged" && signal.network !== "offline") ||
+    (signal._tag === "Wakeup" && ConnectionWakeups.resetsRetryBackoff(signal.reason));
 
   const answersQuickly = (routeKind: ConnectionRouteKind | undefined) =>
     routeKind === "loopback" || routeKind === "lan";
@@ -1912,8 +1925,7 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
         continue;
       }
 
-      // The system can cut a closed app's sockets whenever it suspends it, so a new one may not
-      // last and serves nobody. The return is a wakeup, which connects at once. Retries wait too:
+      // The return to a closed app is a wakeup, which connects at once. Retries wait too:
       // nobody can ask for one in a closed app, so they are automatic. A move to a better route
       // goes on, since its live session waits for the replacement.
       if (
@@ -1925,6 +1937,7 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
         attemptWhileOffline = false;
         if (currentIntent.network === "offline") continue;
         resetRetryLadder();
+        yield* withdrawReplacement;
         yield* clearLease;
         yield* setState(connectingState(currentIntent, generation, 1, latestFailure));
         yield* waitForSignal;

@@ -1,6 +1,8 @@
 // Must stay first: the render counter wraps the DevTools hook before any React commit.
 import "./src/features/development/render-counter-entry";
 import "./src/features/development/behavior-probe-entry";
+// The keychain, the key for requests and the database take as long to answer as all of the below.
+import "./src/launch-reads-entry";
 // Crash reporting loads preferences, which can load GT and capture Hermes's Intl constructors.
 import "./src/i18n/intl-polyfills";
 import "./src/features/files/text-decoder-polyfill";
@@ -34,7 +36,14 @@ function loadApp(): ComponentType {
 }
 
 function startAppLoad(): Promise<ComponentType> {
-  loadAppPromise ??= waitForEarlyStartup().then(loadApp);
+  loadAppPromise ??= waitForEarlyStartup().then(async () => {
+    const App = loadApp();
+    // The first render is one long task. Reads that were ready while App loaded start before it,
+    // so they finish during it.
+    await new Promise<void>(runWhenFibersWait);
+    loadedApp = App;
+    return App;
+  });
   return loadAppPromise;
 }
 

@@ -440,6 +440,7 @@ function PaletteContent(
       actions.unshift({
         key: "newThread",
         kind: "action",
+        offline: activeProject.offline,
         title: gt`New thread in ${{ project: activeProject.title }}`,
         searchTerms: ["new task", "chat", "create"],
         run: () => {
@@ -540,6 +541,7 @@ function PaletteContent(
           key: `project:${scopedProjectKey(project.environmentId, project.id)}`,
           kind: "project",
           project,
+          offline: project.offline,
           title: project.title,
           detail: gt`New thread · ${{ environment: savedConnectionsById[project.environmentId]?.environmentLabel ?? project.environmentId }}`,
           searchTerms: [...(pathTerm ? [pathTerm] : []), "new thread", "project"],

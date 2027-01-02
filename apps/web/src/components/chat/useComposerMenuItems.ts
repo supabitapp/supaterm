@@ -110,6 +110,7 @@ export function useComposerMenuItems({
   compactSlashCommandAvailable,
   sideChatAvailable,
   freshSessionAvailable,
+  captainAvailable,
   forkAvailable,
   secretAvailable,
   selectedProvider,
@@ -131,6 +132,7 @@ export function useComposerMenuItems({
   readonly compactSlashCommandAvailable: boolean;
   readonly sideChatAvailable: boolean;
   readonly freshSessionAvailable: boolean;
+  readonly captainAvailable: boolean;
   readonly forkAvailable: boolean;
   readonly secretAvailable: boolean;
   readonly selectedProvider: ProviderDriverKind;

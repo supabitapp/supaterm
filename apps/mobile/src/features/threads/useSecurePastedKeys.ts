@@ -3,6 +3,7 @@ import {
   pastedSecretReference,
   pastedSecretReferenceFiles,
   pastedSecretsInEdit,
+  removePastedSecrets,
   uniquePastedSecretName,
 } from "@supaterm/client-runtime/secret-request";
 import type { EnvironmentId, ThreadId } from "@supaterm/contracts/baseSchemas";
@@ -16,7 +17,9 @@ import {
   getComposerDraftSnapshot,
   holdSavedComposerDraftText,
   insertComposerDraftText,
+  rememberComposerDraftSelection,
   setComposerContextImporting,
+  setComposerDraftText,
 } from "../../state/use-composer-drafts";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { fillPendingSecretRequest } from "./SecretRequestCard";
@@ -134,7 +137,12 @@ export function useSecurePastedKeys(input: {
       only !== undefined &&
       paste.secrets.length === 1 &&
       paste.text === "" &&
-      fillPendingSecretRequest(input.environmentId, input.threadId, only.value)
+      fillPendingSecretRequest(
+        input.environmentId,
+        input.threadId,
+        only.value,
+        () => takeOut(paste, next) !== null,
+      )
     ) {
       takeOut(paste, previous, next, noop, noop);
       return;

@@ -184,11 +184,18 @@ describe("summarizeSupatermToolCalls", () => {
       completed({ threadId: "failed" }, [
         { type: "text", text: JSON.stringify({ _tag: "OrchestratorMcpFailure" }) },
       ]),
+      completed(
+        { threadId: "failed" },
+        {
+          structuredContent: {},
+          content: [{ type: "text", text: JSON.stringify({ _tag: "OrchestratorMcpFailure" }) }],
+        },
+      ),
       { input: { threadId: "cancelled" }, output: undefined, outcome: "unfinished" },
     ];
     expect(summarizeSupatermToolCalls("thread-send", calls)).toEqual({
       label: "Sent 1 message to 1 thread",
-      failedCount: 2,
+      failedCount: 3,
     });
     expect(summarizeSupatermToolCalls("thread-send", [calls[1]!])).toEqual({
       label: "Tried to send 1 message to 1 thread",

@@ -12,6 +12,7 @@ export default function MermaidViewer(props: { readonly text: string }) {
       tabIndex={-1}
       aria-keyshortcuts="Space Shift+Space"
       className="scrollbar-gutter-both min-h-0 flex-1 overflow-auto p-6 outline-none [&_*]:animate-none!"
+      onKeyDown={selectRenderedContentOnSelectAll}
     >
       <MermaidDiagram source={props.text} onExpand={setExpanded} />
       {expanded ? (

@@ -8,6 +8,7 @@ import { UsageDay, type UsageSummary } from "@supaterm/contracts/usage";
 import { describe, expect, it } from "@effect/vitest";
 import * as Cause from "effect/Cause";
 import * as DateTime from "effect/DateTime";
+import * as Deferred from "effect/Deferred";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
@@ -15,6 +16,7 @@ import * as Fiber from "effect/Fiber";
 import * as Option from "effect/Option";
 import * as Queue from "effect/Queue";
 import * as Ref from "effect/Ref";
+import * as Scope from "effect/Scope";
 import * as Stream from "effect/Stream";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Atom from "effect/reactivity/Atom";
@@ -26,6 +28,7 @@ import { createModelFavorites } from "./modelFavorites.ts";
 import { v2ThreadShell } from "./orchestrationV2TestFixtures.ts";
 import { createScheduledTaskToggles } from "./scheduledTaskToggles.ts";
 import {
+  createServerEnvironmentAtoms,
   diagnosticsHistorySinceTimestamp,
   hydrateUsageSummary,
   isLegacyUpdateHandoffLoss,
@@ -35,6 +38,7 @@ import {
   resolveServerUpdateProgressResult,
   serverUpdateStateAtom,
   splitMoreInfoLink,
+  type ThreadListSettings,
   validateServerUpdateReadyEvent,
   waitForDesktopUpdateTarget,
 } from "./server.ts";
@@ -43,6 +47,9 @@ import {
   resolveServerConfigValue,
   withFetchedWorkspaceSnapshots,
 } from "./environmentServers.ts";
+import * as EnvironmentServers from "./environmentServers.ts";
+import { EnvironmentQueryStore } from "./queryPersistence.ts";
+import type { ServerConfigProjection } from "./serverConfigProjection.ts";
 
 const CONFIG = {
   availableEditors: [],

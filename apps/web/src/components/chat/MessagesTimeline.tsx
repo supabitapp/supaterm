@@ -298,6 +298,8 @@ interface MessagesTimelineProps {
   isWorking: boolean;
   /** The thread is catching up from a cached copy, whose working state may be stale. */
   syncing?: boolean;
+  /** The last read failed, so activity the projection still shows may be over. */
+  stale?: boolean;
   runlessWorkActive?: boolean;
   activeTurnStartedAt?: string | null;
   /** Replaces "Thinking" while the active run's provider has not started a turn. */
@@ -428,12 +430,43 @@ export interface TimelineShortcuts {
 export function MessagesTimeline(props: MessagesTimelineProps) {
   const find = useContext(ThreadFindTimelineContext);
   const findOpen = find?.findOpen ?? props.findOpen;
+  const liveFollowEnabled = !findOpen && props.liveFollowEnabled;
+  // Entries that replace a syncing copy as the sync ends are its catch-up, not live growth: a
+  // followed end follows them instantly, as it does while syncing, until the list has laid them
+  // out. Tracked here so a sync re-renders the timeline only for such a catch-up.
+  const ownerWindow = useOwnerWindow();
+  const syncing = props.syncing === true || awaitingSync;
+  const listKey = props.displayThreadKey ?? props.routeThreadKey;
+  const entries = props.timelineEntries;
+  const [syncingCopy, setSyncingCopy] = useState(() => (syncing ? { listKey, entries } : null));
+  const [catchingUp, setCatchingUp] = useState(false);
+  if (
+    syncing
+      ? syncingCopy?.listKey !== listKey || syncingCopy.entries !== entries
+      : syncingCopy !== null
+  ) {
+    setSyncingCopy(syncing ? { listKey, entries } : null);
+    const caughtUp =
+      !syncing &&
+      syncingCopy?.listKey === listKey &&
+      syncingCopy.entries !== entries &&
+      props.isWorking &&
+      liveFollowEnabled;
+    if (caughtUp !== catchingUp) setCatchingUp(caughtUp);
+  }
+  // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- LegendList lays the catch-up rows out in its layout effects and reports nothing when their total size is unchanged; the next frame sees them laid out
+  useLayoutEffect(() => {
+    if (!catchingUp) return;
+    const frame = ownerWindow.requestAnimationFrame(() => setCatchingUp(false));
+    return () => ownerWindow.cancelAnimationFrame(frame);
+  }, [catchingUp, ownerWindow]);
   return (
     <McpServerIconsProvider environmentId={props.activeThreadEnvironmentId}>
       <ConversationTimeline
         {...props}
         {...find}
-        liveFollowEnabled={!findOpen && props.liveFollowEnabled}
+        liveFollowEnabled={liveFollowEnabled}
+        catchingUp={catchingUp}
       />
     </McpServerIconsProvider>
   );
@@ -453,6 +486,8 @@ const ConversationTimeline = memo(function ConversationTimeline({
   onReplyToResponse,
   isWorking,
   syncing = false,
+  stale = false,
+  catchingUp = false,
   runlessWorkActive = false,
   activeTurnStartedAt = null,
   providerStartingLabel = null,
@@ -850,6 +885,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
     expandedAttemptIds: visibleExpandedAttemptIds,
     workGroupDisclosures,
     isWorking,
+    stale,
     runlessWorkActive,
     activeTurnStartedAt,
     turnDiffSummaries,
@@ -1370,6 +1406,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
       .map((approval) => [approval.requestId, approval]),
   );
   const sharedState: TimelineRowSharedState = {
+    stale,
     pendingApprovals: pendingApprovalsByRequestId,
     respondingRequestIds,
     approvalAnswers,
@@ -2370,7 +2407,7 @@ function TurnFoldTimelineRow({ row }: { row: Extract<TimelineRow, { kind: "turn-
           expanded={row.expanded}
           loading={loading}
           onToggle={toggle}
-          agents={row.agents}
+          agents={ctx.stale ? undefined : row.agents}
           label={error ? `${row.label} · ${error}` : row.label}
         />
         <TimelineRowTimestamp

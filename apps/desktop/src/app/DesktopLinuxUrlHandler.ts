@@ -293,7 +293,9 @@ export const make = Effect.gen(function* () {
       .pipe(Effect.orElseSucceed(() => null));
     if (existing === content) return;
     yield* fileSystem.makeDirectory(environment.linuxApplicationsDir, { recursive: true });
-    yield* fileSystem.writeFileString(desktopEntryPath, content);
+    const staging = `${desktopEntryPath}.${process.pid}.tmp`;
+    yield* fileSystem.writeFileString(staging, content);
+    yield* fileSystem.rename(staging, desktopEntryPath);
   }).pipe(
     Effect.mapError(
       (cause) =>

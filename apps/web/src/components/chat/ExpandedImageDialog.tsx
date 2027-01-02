@@ -37,7 +37,7 @@ import { composerFloatingLayerProps } from "./composerEventScope";
 import { useAtomValue } from "@effect/atom-react";
 import * as Atom from "effect/reactivity/Atom";
 import { appAtomRegistry } from "~/rpc/atomRegistry";
-import { expandedImageKey } from "./ExpandedImagePreview";
+import { expandedImageKey, renewExpandedImageSrc } from "./ExpandedImagePreview";
 import { registerChatOverlay } from "./threadOverlayRetention";
 import { mediaReferenceFileName } from "@supaterm/client-runtime/media-reference";
 import { withOccurrenceKeys } from "@supaterm/shared/occurrenceKeys";
@@ -224,6 +224,7 @@ export const ExpandedImageDialog = memo(function ExpandedImageDialog({
     saving: false,
   });
   const [editedImages, setEditedImages] = useState<Readonly<Record<number, EditedImage>>>({});
+  const [renewedSrcs, setRenewedSrcs] = useState<Readonly<Record<number, string>>>({});
   const editButtonRef = useRef<HTMLButtonElement>(null);
   const view = useOwnerWindow();
   const [returnFocus] = useState(() => {
@@ -280,6 +281,20 @@ export const ExpandedImageDialog = memo(function ExpandedImageDialog({
         },
       }
     : source;
+
+  const onImageError = async (failedSrc: string) => {
+    setEditing(false);
+    setEditStatus({ dirty: false, saving: false });
+    // A gallery signs every image when it opens, so one reached later may have expired.
+    if (originalItem && !editedImage && !renewedSrc) {
+      const src = await renewExpandedImageSrc(originalItem, refreshAssetUrl);
+      if (src) {
+        setRenewedSrcs((current) => ({ ...current, [index]: src }));
+        return;
+      }
+    }
+    setFailedImageSrc(failedSrc);
+  };
 
   const exitEdit = () => {
     // Commit the exit before focusing so the hidden header and its draw button show again.
@@ -518,9 +533,7 @@ export const ExpandedImageDialog = memo(function ExpandedImageDialog({
                 name={item.name}
                 mimeType={itemMimeType(item)}
                 onError={() => {
-                  setFailedImageSrc(item.src);
-                  setEditing(false);
-                  setEditStatus({ dirty: false, saving: false });
+                  if (item.src !== null) void onImageError(item.src);
                 }}
                 overlay={
                   editTarget ? (

@@ -96,6 +96,7 @@ const RPC_AGGREGATES = {
   [WS_METHODS.peerLinksPairClient]: "peerLinks",
   [WS_METHODS.peerLinksPairLink]: "peerLinks",
   [WS_METHODS.threadHandoffOptions]: "threadHandoff",
+  [WS_METHODS.captainsMoveLinkedThread]: "captains",
   [WS_METHODS.threadHandoffStart]: "threadHandoff",
   [WS_METHODS.threadHandoffCancel]: "threadHandoff",
   [WS_METHODS.threadHandoffAdopt]: "threadHandoff",

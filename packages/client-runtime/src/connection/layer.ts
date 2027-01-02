@@ -13,6 +13,9 @@ import * as RpcSession from "../rpc/session.ts";
 export type ConnectionLayerOptions = RpcSession.RpcSessionOptions &
   RemoteEnvironmentAuthorization.RemoteEnvironmentAuthorizationOptions;
 
+// Then a machine that is still connecting is checked beside its attempt.
+const CONNECT_SETTLE_TIMEOUT = "3 seconds";
+
 export function layerWithOptions(options: ConnectionLayerOptions) {
   const layerDriver = ConnectionDriver.layer.pipe(
     Layer.provide(Layer.mergeAll(ConnectionResolver.layer, RpcSession.layer(options))),

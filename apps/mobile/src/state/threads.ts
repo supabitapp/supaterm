@@ -1,6 +1,11 @@
+import {
+  createCaptainRequestAtoms,
+  createRunningCaptainAtom,
+} from "@supaterm/client-runtime/state/captain";
 import { createChildThreadApprovalsAtom } from "@supaterm/client-runtime/state/thread-requests";
 import { useAtomMount } from "@effect/atom-react";
 import {
+  EnvironmentThreads,
   createEnvironmentThreadDetailAtoms,
   createEnvironmentThreadShellAtoms,
   createEnvironmentThreadStateAtoms,
@@ -19,6 +24,7 @@ import {
   createSteadyShellAtoms,
 } from "@supaterm/client-runtime/state/shell";
 import type { EnvironmentId, ThreadId } from "@supaterm/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@supaterm/contracts/environment";
 import * as Atom from "effect/reactivity/Atom";
 
 import { environmentCatalog } from "../connection/catalog";
@@ -39,6 +45,11 @@ export const threadFamilies = createThreadFamilyAtoms(
 export const olderDoneThreads = createOlderDoneThreadAtoms(
   connectionAtomRuntime,
   environmentShell.stateAtom,
+  {
+    catalogValueAtom: environmentCatalog.catalogValueAtom,
+    hiddenThreadTagsAtom: serverEnvironment.hiddenThreadTagsAtom,
+    hiddenThreadTagsUnreadAtom: serverEnvironment.hiddenThreadTagsUnreadAtom,
+  },
 );
 const directThreadEnvironment = createThreadEnvironmentAtoms(
   connectionAtomRuntime,
@@ -179,6 +190,17 @@ const steadyNavigationShells = createEnvironmentThreadShellAtoms({
 export const steadyNavigationThreadShellsAtom = steadyNavigationShells.navigationThreadShellsAtom;
 /** Search lists read the live rows, so a match that arrives while searching shows. */
 export const searchThreadShellsAtom = environmentThreadShells.liveNavigationThreadShellsAtom;
+export const { captainRequestThreadsAtom, captainRequestsAtom, shownCaptainRequestAtom } =
+  createCaptainRequestAtoms({
+    captainThreadInputsAtom: environmentThreadShells.captainThreadInputsAtom,
+    threadShellAtom: environmentThreadShells.threadShellAtom,
+    pendingRequestsAtom: environmentThreadDetails.pendingRequestsAtom,
+    quietThreadAtom: environmentThreadDetails.quietThreadAtom,
+    assistantMessageTextAtom: environmentThreadDetails.assistantMessageTextAtom,
+  });
+export const runningCaptainAtom = createRunningCaptainAtom({
+  threadShellAtom: environmentThreadShells.quietThreadShellAtom,
+});
 export const childThreadApprovalsAtom = createChildThreadApprovalsAtom({
   childThreadInputsAtom: environmentThreadShells.childThreadInputsAtom,
   pendingRequestsAtom: environmentThreadDetails.pendingRequestsAtom,

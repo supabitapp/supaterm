@@ -5,6 +5,7 @@ T3_RULES = [
     (rb"pingdotgg/t3code", b"supabitapp/supaterm"),
     (rb"t3tools/t3code", b"supabitapp/supaterm"),
     (rb"T3 Code", b"Supaterm"),
+    (rb"T3_CODEX_LOGIN_", b"SUPATERM_CODEX_LOGIN_"),
     (rb"T3Code", b"Supaterm"),
     (rb"T3_CODE", b"SUPATERM"),
     (rb"T3CODE", b"SUPATERM"),
@@ -20,6 +21,9 @@ T3_RULES = [
     (rb"(?<![A-Za-z0-9])T3(?![A-Za-z0-9])", b"Supaterm"),
     (rb"(?<=[a-z])T3(?![A-Za-z0-9])", b"Supaterm"),
     (rb"(?<![A-Za-z0-9])t3(?=[A-Z][a-z])", b"supaterm"),
+    # Names the Cursor SDK patch and its adapter share, such as __t3in. Only one side renamed still compiles.
+    (rb"(?<=__)t3(?=[a-z])", b"supaterm"),
+    (rb"turn_items_stop_request_idx", b"turn_items_run_interrupt_idx"),
     (rb"(?<![A-Za-z0-9])(?<!(?<!\\)\\)t3(?![A-Za-z0-9])", b"supaterm"),
     (
         rb"(?<![A-Za-z0-9])t3(?=(?:terminal|highlights|reviewdiff|composereditor|nativecontrols|sourcetext|voicetranscription|websocket|previewtunnel|widgetexpiry|relaytunnel)(?![a-z]))",
@@ -110,6 +114,9 @@ SELF_TEST = [
     (rename_content, b"T3_CODE_HOME", b"SUPATERM_HOME"),
     (rename_content, b"T3_FOO=1", b"SUPATERM_FOO=1"),
     (rename_content, b"import { x } from '@t3tools/contracts'", b"import { x } from '@supaterm/contracts'"),
+    (rename_content, b"T3_CODEX_LOGIN_LOG", b"SUPATERM_CODEX_LOGIN_LOG"),
+    (rename_content, b"options.__t3in && options.__t3McpLease", b"options.__supatermin && options.__supatermMcpLease"),
+    (rename_content, b"projection_turn_items_stop_request_idx", b"projection_turn_items_run_interrupt_idx"),
     (rename_content, b"Open T3 Code", b"Open Supaterm"),
     (rename_content, b"T3Logo", b"SupatermLogo"),
     (rename_content, b"{74}T3BlbkFJ[A-Za", b"{74}T3BlbkFJ[A-Za"),

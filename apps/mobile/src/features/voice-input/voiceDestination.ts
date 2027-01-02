@@ -41,6 +41,7 @@ import { fetch as expoFetch } from "expo/fetch";
 
 import { appAtomRegistry } from "../../state/atom-registry";
 import { mobilePreferencesAtom } from "../../state/preferences";
+import { launchFreshAtom } from "../../state/launch-fresh";
 import { environmentPresentations } from "../../state/presentation";
 import { environmentSession, sessionHasScope } from "../../state/session";
 import { connectionAtomRuntime } from "../../connection/runtime";
@@ -115,6 +116,7 @@ const voiceConnections = (capability: "voiceTranscription" | "cloudVoiceTranscri
         !hasEnvironmentVoiceCapture ||
         environment?.connection.phase !== "connected" ||
         !environment.serverConfig?.environment.capabilities[capability] ||
+        !get(launchFreshAtom) ||
         !sessionHasScope(
           get(environmentSession.sessionStateAtom(id)),
           AuthOrchestrationOperateScope,
@@ -246,7 +248,7 @@ function environmentTranscriber(
         await request(signal, (prepared) =>
           provider
             ? transcribeCloudPcm(
-                prepared,
+                connection(),
                 provider,
                 pcm,
                 DEFAULT_SPEECH_TRANSCRIPTION_OPTIONS,
@@ -254,7 +256,7 @@ function environmentTranscriber(
                 model,
               )
             : transcribeEnvironmentPcm(
-                prepared,
+                connection(),
                 pcm,
                 DEFAULT_SPEECH_TRANSCRIPTION_OPTIONS,
                 canSend,

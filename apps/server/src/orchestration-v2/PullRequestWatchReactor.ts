@@ -15,8 +15,7 @@ import type {
   ThreadPullRequestLink,
   ThreadPullRequestWatch,
 } from "@supaterm/contracts/threadPullRequest";
-import { resolveSupatermMcpToolId } from "@supaterm/shared/supatermMcpToolPresentation";
-import { commandIndicatesFailure, compactDynamicToolOutput } from "@supaterm/shared/toolOutput";
+import { commandIndicatesFailure } from "@supaterm/shared/toolOutput";
 import {
   changeRequestsClosedBy,
   isChangeRequestCloseCommand,
@@ -35,7 +34,6 @@ import * as Exit from "effect/Exit";
 import * as FiberMap from "effect/FiberMap";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
-import * as Predicate from "effect/Predicate";
 import * as Schedule from "effect/Schedule";
 import * as Schema from "effect/Schema";
 import * as Semaphore from "effect/Semaphore";
@@ -203,7 +201,6 @@ type WatchEndReason =
   | "comment-limit"
   | "done"
   | "moved"
-  | "subagent"
   | "stopped";
 
 interface WatchLife {
@@ -237,6 +234,9 @@ const snapshotFingerprint = ({ link }: WatchTarget) => {
         snapshot.isDraft,
       ].join(" ");
 };
+
+const savedAsEnded = ({ snapshot }: ThreadPullRequestLink) =>
+  snapshot !== null && snapshot.state !== "open";
 
 const checksFingerprint = (checks: PullRequestDetail["checks"]) =>
   checks
@@ -1012,7 +1012,9 @@ export const makeWithSource = Effect.fn("PullRequestWatchReactor.makeWithSource"
     passes.withPermit(inBackgroundVcs(effect));
 
   // Each trigger names its own span.
-  const pass = Effect.fnUntraced(function* (trigger: "sweep" | "checks" | { pullRequest: string }) {
+  const pass = Effect.fnUntraced(function* (
+    trigger: "sweep" | "checks" | "ended" | { pullRequest: string },
+  ) {
     if (
       trigger === "checks" &&
       !lastReads.values().some((read) => read.pendingChecks !== undefined)
@@ -1026,6 +1028,7 @@ export const makeWithSource = Effect.fn("PullRequestWatchReactor.makeWithSource"
     const targets = threads.flatMap((thread) =>
       visibleThreadPullRequests(thread.pullRequests ?? []).flatMap((link) =>
         link.watch === undefined ||
+        (trigger === "ended" && !savedAsEnded(link)) ||
         (typeof trigger === "object" && threadPullRequestKeyOf(link) !== trigger.pullRequest)
           ? []
           : [{ thread, link, watch: link.watch }],
@@ -1179,6 +1182,22 @@ export const makeWithSource = Effect.fn("PullRequestWatchReactor.makeWithSource"
     // Reading a thread's watches as its agent's merge or close ends lets them end at once.
     const agentReads = yield* FiberMap.make<string>();
     const finished = new Set<string>();
+    const readAtEnd = (threadId: ThreadId, id: string) => {
+      const ends = agentEnds.get(threadId);
+      const done = Effect.sync(() => {
+        ends?.delete(id);
+        if (ends?.size === 0 && agentEnds.get(threadId) === ends) agentEnds.delete(threadId);
+      });
+      return Effect.andThen(
+        ends?.get(id)?.succeeded === true ? Effect.void : done,
+        FiberMap.run(agentReads, id)(readThreadWatches(threadId).pipe(Effect.ensuring(done))),
+      );
+    };
+    yield* forkParked(
+      Stream.runForEach(Stream.fromQueue(endedMerges), ({ threadId, id }) =>
+        readAtEnd(threadId, id),
+      ),
+    );
     yield* forkParked(
       Stream.runForEach(engine.streamReactorEvents("withTurnItems"), (event) => {
         if (event.type === "run.updated") {
@@ -1187,7 +1206,9 @@ export const makeWithSource = Effect.fn("PullRequestWatchReactor.makeWithSource"
           if (commands === undefined || !isOrchestrationV2RunSettled(event.payload.status)) {
             return Effect.void;
           }
-          for (const id of commands.keys()) if (!finished.has(id)) commands.delete(id);
+          for (const [id, { viaTool }] of commands) {
+            if (!viaTool && !finished.has(id)) commands.delete(id);
+          }
           if (commands.size === 0) agentEnds.delete(event.threadId);
           return Effect.void;
         }
@@ -1216,19 +1237,7 @@ export const makeWithSource = Effect.fn("PullRequestWatchReactor.makeWithSource"
         commands.set(item.id, { matches: closes, succeeded });
         if (isOrchestrationV2WorkActive(item.status)) return Effect.void;
         finished.add(item.id);
-        const done = Effect.sync(() => {
-          commands.delete(item.id);
-          if (commands.size === 0 && agentEnds.get(event.threadId) === commands) {
-            agentEnds.delete(event.threadId);
-          }
-        });
-        return Effect.andThen(
-          succeeded ? Effect.void : done,
-          FiberMap.run(
-            agentReads,
-            item.id,
-          )(readThreadWatches(event.threadId).pipe(Effect.ensuring(done))),
-        );
+        return readAtEnd(event.threadId, item.id);
       }).pipe(Effect.catchCause(logFailure("pull request watch command stream failed", {}))),
     );
     // One feed per pull request: the host keeps one subscription per pull request and account.
@@ -1274,6 +1283,28 @@ export const makeWithSource = Effect.fn("PullRequestWatchReactor.makeWithSource"
         );
         return Effect.forEach(new Set(unread), readOnChange, { discard: true });
       }).pipe(Effect.catchCause(logFailure("pull request watch event stream failed", {}))),
+    );
+    // The sidebar shows a merge or close once the sync saves it, so its wake must not wait for a
+    // sweep. The layers of a merged stack are saved moments apart and share one wake.
+    yield* forkParked(
+      engine.streamReactorEvents("lifecycle").pipe(
+        Stream.filter(
+          (event) =>
+            event.type === "thread.pull-request-link-updated" &&
+            event.payload.watch !== undefined &&
+            savedAsEnded(event.payload),
+        ),
+        Stream.debounce("1 second"),
+        Stream.runForEach(() =>
+          pullRequests
+            .withSharedProjectReads(pass("ended"))
+            .pipe(
+              Effect.catchCause(logFailure("pull request watch ended pass failed", {})),
+              Effect.withSpan("PullRequestWatchReactor.ended"),
+            ),
+        ),
+        Effect.catchCause(logFailure("pull request watch ended stream failed", {})),
+      ),
     );
     yield* forkParked(
       pullRequests

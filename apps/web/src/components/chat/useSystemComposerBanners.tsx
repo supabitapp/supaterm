@@ -32,6 +32,8 @@ import type { ComposerBannerStackItem } from "./ComposerBannerStack";
 import { ENVIRONMENT_RECONNECT_WARNING_GRACE_MS } from "../ChatView.logic";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { Button } from "../ui/button";
+import { Spinner } from "../ui/spinner";
+import { isElectron } from "../../env";
 import {
   refusedUpdateReason,
   serverUpdateFailureText,

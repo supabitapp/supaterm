@@ -325,6 +325,7 @@ describe("citation comment discard confirmation", () => {
 describe("citation comment voice persistence across thread switches", () => {
   const composerActions = {
     environmentId: EnvironmentId.make("environment"),
+    threadRef: null,
     expandImage: () => {},
     expandVideo: () => {},
     openFile: () => {},

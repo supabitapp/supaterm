@@ -373,6 +373,30 @@ describe("ChatMarkdown code block language", () => {
       )
       .toBeGreaterThan(1);
   });
+
+  it("shows the first block of a language without hiding its text once the highlighter is loaded", async () => {
+    setup();
+    await getSyntaxHighlighterPromise("text");
+    const container = document.createElement("div");
+    let hidTheCode = false;
+    const observer = new MutationObserver(() => {
+      hidTheCode ||= container.querySelector("pre.invisible") !== null;
+    });
+    observer.observe(container, { childList: true, subtree: true });
+    onTestFinished(() => observer.disconnect());
+
+    await using screen = await render(
+      <ChatMarkdown cwd="/tmp/project" text={"```elixir\nIO.puts(1)\n```"} />,
+      { container },
+    );
+
+    await vi.waitFor(() =>
+      expect(screen.container.querySelector(".chat-markdown-shiki")?.textContent).toContain(
+        "IO.puts(1)",
+      ),
+    );
+    expect(hidTheCode).toBe(false);
+  });
 });
 
 describe("ChatMarkdown raw HTML code block", () => {

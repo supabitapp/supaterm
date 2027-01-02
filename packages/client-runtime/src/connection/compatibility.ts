@@ -7,6 +7,7 @@ import {
   SETTINGS_SECRET_REFERENCES_CAPABILITY,
   type ExecutionEnvironmentDescriptor,
 } from "@supaterm/contracts/environment";
+import { withSearchParams } from "@supaterm/shared/url";
 
 import { msg } from "gt-i18n";
 import { translatableDetail } from "../errors/translatable.ts";

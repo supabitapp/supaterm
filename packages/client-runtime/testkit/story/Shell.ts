@@ -65,8 +65,16 @@ const CURRENT_ORIGIN = {
 } as const;
 
 const RECENT_ORIGIN: Persistence.ShellCacheOrigin = { ...CURRENT_ORIGIN, snapshotAt: NOW - HOUR };
-const FAMILY_FLAGS = { omitIdleSubagents: true, omitOlderDone: true } as const;
-const FAMILY_ORIGIN: Persistence.ShellCacheOrigin = { ...RECENT_ORIGIN, ...FAMILY_FLAGS };
+const FAMILY_ORIGIN: Persistence.ShellCacheOrigin = {
+  ...RECENT_ORIGIN,
+  omitIdleSubagents: true,
+  omitOlderDone: true,
+};
+const FAMILY_FLAGS = {
+  omitIdleSubagents: true,
+  omitOlderDone: true,
+  omitOlderDelegatedTasks: true,
+} as const;
 const FAMILY_CAPABILITIES = {
   shellThreadFamilies: true,
   shellOlderDone: true,
@@ -89,6 +97,7 @@ type RecordedShellSub = RecordedRpcSubscription<OrchestrationV2ShellStreamItemTy
 interface RecordedHttpShellQuery {
   readonly omitIdleSubagents: boolean;
   readonly omitOlderDone: boolean;
+  readonly omitOlderDelegatedTasks?: true;
   readonly resumeFrom: number | undefined;
 }
 
@@ -219,6 +228,9 @@ const requireSub = (state: ClientStoryState, box: HostRef, name?: string): Recor
 const parseHttpShellQuery = (url: URL): RecordedHttpShellQuery => ({
   omitIdleSubagents: url.searchParams.get("omitIdleSubagents") === "1",
   omitOlderDone: url.searchParams.get("omitOlderDone") === "1",
+  ...(url.searchParams.get("omitOlderDelegatedTasks") === "1"
+    ? { omitOlderDelegatedTasks: true as const }
+    : {}),
   resumeFrom: url.searchParams.has("resumeFrom")
     ? Number(url.searchParams.get("resumeFrom"))
     : undefined,

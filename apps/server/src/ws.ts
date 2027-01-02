@@ -151,6 +151,7 @@ import * as PeerLinkRequests from "./peer/PeerLinkRequests.ts";
 import * as PeerLinks from "./peer/PeerLinks.ts";
 import * as ShellSyncGeneration from "./orchestration-v2/ShellSyncGeneration.ts";
 import * as PeerThreadRelay from "./peer/PeerThreadRelay.ts";
+import * as CaptainClaims from "./peer/CaptainClaims.ts";
 import * as ThreadHandoff from "./peer/handoff/ThreadHandoff.ts";
 
 import * as DateTime from "effect/DateTime";
@@ -196,6 +197,7 @@ import * as McpProviderSessions from "@supaterm/provider-core/server/McpProvider
 import * as AgentMcpServers from "./mcp/AgentMcpServers.ts";
 import * as McpSignIn from "./mcpApps/McpSignIn.ts";
 import * as ProviderSessionManager from "./orchestration-v2/ProviderSessionManager.ts";
+import * as RuntimePolicy from "./orchestration-v2/RuntimePolicy.ts";
 import * as ThreadLaunchService from "./orchestration-v2/ThreadLaunchService.ts";
 import * as ThreadMessageIntake from "./orchestration-v2/ThreadMessageIntake.ts";
 import * as DocumentText from "./provider/DocumentText.ts";
@@ -628,6 +630,7 @@ export const withLateConfig = <E, R>(
             // Clients read the environment's label from snapshots, so a rename resends one.
             const next = {
               ...updated,
+              ...(newProjectDestination === undefined ? {} : { newProjectDestination }),
               environment: { ...current.environment, label: event.label },
             };
             return [next, [{ version: 1, type: "snapshot", config: next }]];
@@ -939,7 +942,7 @@ const withCompactServerConfigStream = (options: {
               ? {}
               : { modelCapabilityProfiles: compactedProviders.modelCapabilityProfiles }),
           };
-          return [nextSettings, [{ version: 1, type: "compactSnapshot", config: compactConfig }]];
+          return [nextSettings, [{ ...event, type: "compactSnapshot", config: compactConfig }]];
         }
         case "keybindingsUpdated": {
           if (!options.keybindingsOverridesOnly) return [lastSentSettings, [event]];
@@ -1800,6 +1803,7 @@ export const subscribeOrchestrationV2Shell = Effect.fn("ws.orchestrationV2.subsc
     readonly requestCompletionMarker?: boolean;
     readonly omitIdleSubagents?: boolean;
     readonly omitOlderDone?: boolean;
+    readonly omitOlderDelegatedTasks?: boolean;
     readonly compactShell?: boolean;
     readonly compactIds?: boolean;
     readonly acceptShellDeltas?: boolean;
@@ -1865,6 +1869,7 @@ export const subscribeOrchestrationV2Shell = Effect.fn("ws.orchestrationV2.subsc
         options: {
           omitIdleSubagents: input.omitIdleSubagents === true,
           omitOlderDone: input.omitOlderDone === true,
+          omitOlderDelegatedTasks: input.omitOlderDelegatedTasks === true,
         },
       });
       subagentThreadIds = forSubscriber.subagentThreadIds;
@@ -2483,6 +2488,7 @@ export const layerServerConfigWsRpc = (connection: {
             onSome: (root) => ({ scratchWorkspaceRoot: root }),
           }),
           newProjectsRoot: managedFolders.namedProjectsRoot,
+          newProjectDestination: newProjectDestination(currentSettings),
           ...(lastEventLoopStall === undefined ? {} : { lastEventLoopStall }),
           serverTime: DateTime.formatIso(yield* DateTime.now),
         };
@@ -3164,7 +3170,7 @@ export const layerOrchestrationReadWsRpc = OrchestrationReadWsRpcGroup.toLayer(
       [ORCHESTRATION_V2_WS_METHODS.subscribeThread]: (input) =>
         Stream.unwrap(
           Effect.annotateCurrentSpan({ "orchestration_v2.thread_id": input.threadId }).pipe(
-            Effect.andThen(threadViewers.view(input.threadId)),
+            Effect.andThen(input.background ? Effect.void : threadViewers.view(input.threadId)),
             Effect.andThen(subscribeOrchestrationV2Thread(input, providers.preloadAdapter)),
           ),
         ),
@@ -3382,6 +3388,7 @@ export const layerWsRpc = (
         const promptSuggestions = yield* PromptSuggestionHub.PromptSuggestionHub;
 
         const providerSessionsV2 = yield* ProviderSessionManager.ProviderSessionManagerV2;
+        const runtimePolicy = yield* RuntimePolicy.RuntimePolicyV2;
         const mcpAppRequests = yield* McpAppRequests.McpAppRequests;
         const mcpSignIn = yield* McpSignIn.McpSignIn;
         const agentMcpServers = yield* AgentMcpServers.AgentMcpServers;
@@ -3464,6 +3471,7 @@ export const layerWsRpc = (
         const peerThreadRelay = yield* PeerThreadRelay.PeerThreadRelay;
         const peerClientPairing = yield* PeerClientPairing.PeerClientPairing;
         const threadHandoff = yield* ThreadHandoff.ThreadHandoff;
+        const captainClaims = yield* CaptainClaims.CaptainClaims;
         const startup = yield* ServerRuntimeStartup.ServerRuntimeStartup;
         const workspaceEntries = yield* WorkspaceEntries.WorkspaceEntries;
         const workspaceFolders = yield* WorkspaceFolders.WorkspaceFolders;
@@ -3847,6 +3855,7 @@ export const layerWsRpc = (
                         runtimeMode: input.runtimeMode,
                         workspaceStrategy,
                         ...(input.group === undefined ? {} : { group: input.group }),
+                        ...(input.captain === true ? { captain: true } : {}),
                         ...(input.initialMessage === undefined
                           ? {}
                           : {
@@ -4217,17 +4226,29 @@ export const layerWsRpc = (
                     cause: "No provider session has run in this thread yet.",
                   });
                 }
-                const runtime = Option.getOrNull(yield* providerSessionsV2.get(providerSessionId));
-                if (runtime === null) {
+                // The thread may have switched accounts since its last turn.
+                const modelSelection = {
+                  ...projection.thread.modelSelection,
+                  instanceId: providerThread.providerInstanceId,
+                };
+                // Idle release and restarts end the process; Codex can upload without a new turn.
+                const runtime =
+                  providerThread.driver === ProviderDriverKind.make("codex")
+                    ? yield* providerSessionsV2.getOrReopen({
+                        threadId: input.threadId,
+                        providerSessionId,
+                        modelSelection,
+                        runtimePolicy: runtimePolicy.resolve({
+                          thread: projection.thread,
+                          modelSelection,
+                        }),
+                        expectedDriver: providerThread.driver,
+                      })
+                    : null;
+                if (runtime?.uploadFeedback === undefined) {
                   return yield* new ProviderUploadFeedbackError({
                     threadId: input.threadId,
-                    cause: "The provider session is no longer running. Send a message first.",
-                  });
-                }
-                if (runtime.uploadFeedback === undefined) {
-                  return yield* new ProviderUploadFeedbackError({
-                    threadId: input.threadId,
-                    cause: `Provider '${runtime.driver}' does not support feedback uploads.`,
+                    cause: `Provider '${providerThread.driver}' does not support feedback uploads.`,
                   });
                 }
                 return yield* runtime.uploadFeedback({
@@ -4237,6 +4258,7 @@ export const layerWsRpc = (
               },
               (effect, input) =>
                 effect.pipe(
+                  Effect.scoped,
                   Effect.mapError((cause) =>
                     isProviderUploadFeedbackError(cause)
                       ? cause
@@ -5116,6 +5138,7 @@ export const layer = Layer.unwrap(
     const peerThreadRelay = yield* PeerThreadRelay.PeerThreadRelay;
     const peerClientPairing = yield* PeerClientPairing.PeerClientPairing;
     const threadHandoff = yield* ThreadHandoff.ThreadHandoff;
+    const captainClaims = yield* CaptainClaims.CaptainClaims;
     const sql = yield* SqlClient.SqlClient;
     return makeWsRoute((connection) =>
       RpcServer.make(ServerWsRpcGroup, WS_RPC_SERVER_OPTIONS).pipe(

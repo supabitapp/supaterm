@@ -181,8 +181,10 @@ import {
   threadComposerErrorsAtom,
 } from "../../state/thread-composer-error";
 import {
+  captainRequestThreadsAtom,
   environmentThreadDetails,
   environmentThreadShells,
+  runningCaptainAtom,
   threadActiveAgentCountAtom,
   threadEnvironment,
 } from "../../state/threads";
@@ -578,9 +580,11 @@ function ThreadTimelineFeed(
   props: Omit<ComponentProps<typeof ThreadFeed>, "feed"> & {
     readonly feed: ReadonlyArray<ThreadFeedEntry> | undefined;
     readonly pendingCreationMessage: QueuedThreadMessage | null;
+    readonly captainWorking: boolean;
+    readonly captainCounts: CaptainCounts;
   },
 ) {
-  const { pendingCreationMessage, ...feedProps } = props;
+  const { pendingCreationMessage, captainWorking, captainCounts: counts, ...feedProps } = props;
   const resolve = useMessages();
   const locale = useLocale();
   const timelineVisibleTurnItems = useTimelineVisibleTurnItems(
@@ -611,7 +615,9 @@ function ThreadTimelineFeed(
     !projectedMessages?.some((message) => message.id === pendingCreationMessage.messageId)
       ? [pendingThreadCreationMessage(pendingCreationMessage)]
       : [];
-  const baseFeed = buildThreadFeed(timelineVisibleTurnItems, {
+  const captain = structure?.projection.thread.captain ?? null;
+  const shownTurnItems = selectCaptainConversation(timelineVisibleTurnItems, captain);
+  const baseFeed = buildThreadFeed(shownTurnItems, {
     anchoredMessages: pendingCreation,
     attempts: structure?.projection.attempts,
     nodes: structure?.projection.nodes,
@@ -2609,6 +2615,7 @@ function ThreadDetailBody(
           {...(canClearGoal ? { onClear: () => void runGoalCommand("/goal clear") } : {})}
         />
       ) : null}
+      <CaptainUndoToast bottom={composerOverlapHeight + 12} besideList={isSplitLayout} />
     </View>
   );
 }

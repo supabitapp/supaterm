@@ -72,10 +72,15 @@ vi.mock("./session", async () => {
   const { appAtomRegistry } = await import("./atom-registry");
   // A session's state is reduced to whether it grants the operate scope.
   const sessionStateAtom = Atom.family((_id: string) => Atom.make(false).pipe(Atom.keepAlive));
+  const askForSession = (id: string) => {
+    state.askedSessions.add(id);
+    if (id === "primary") state.primaryAsked.resolve();
+    return sessionStateAtom(id);
+  };
   const sessionHasScope = (granted: boolean, scope: string) =>
     granted && scope === AuthOrchestrationOperateScope;
   return {
-    environmentSession: { sessionStateAtom },
+    environmentSession: { sessionStateAtom: askForSession },
     sessionHasScope,
     readEnvironmentScope: (environmentId: string, scope: string) =>
       sessionHasScope(appAtomRegistry.get(sessionStateAtom(environmentId)), scope),

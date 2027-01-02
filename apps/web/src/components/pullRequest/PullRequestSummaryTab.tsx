@@ -246,6 +246,12 @@ function reviewStateLabel(state: string, resolve: MessageResolver): string {
   return words.charAt(0).toUpperCase() + words.slice(1);
 }
 
+interface CommentEdit {
+  readonly viewKey: string;
+  readonly commentId: string;
+  readonly draft: string | null;
+}
+
 interface CommentEditing {
   readonly viewKey: string;
   readonly cwd: string;
@@ -274,7 +280,10 @@ function CommentBody({
     return (
       <PullRequestMarkdownEditor
         className={className}
-        value={comment.body}
+        value={edit.draft ?? comment.body}
+        onDraftChange={(draft) =>
+          editing.edit.setState({ ...edit, draft: draft === comment.body ? null : draft })
+        }
         cwd={editing.cwd}
         environmentId={editing.environmentId}
         completionScope={editing.completionScope}
@@ -519,7 +528,7 @@ export function PullRequestSection({
     >
       <div
         ref={headingRef}
-        className="sticky top-0 z-10 flex w-full items-center bg-background pr-4"
+        className="group sticky top-0 z-10 flex w-full items-center bg-background pr-4"
       >
         <CollapsibleTrigger className="flex min-w-0 flex-1 items-center gap-1.5 px-4 py-3 text-left text-xs font-medium text-muted-foreground hover:text-foreground">
           <span>{title}</span>

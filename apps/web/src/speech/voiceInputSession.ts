@@ -1,6 +1,7 @@
 import {
   postProcessEnvironmentTranscript,
   VoiceInputController,
+  voiceConnectionLost,
   resolveVoiceInputState,
   voiceInputBlocksSubmission,
   voiceInputCue,
@@ -133,7 +134,7 @@ export class VoiceInputSession {
       | {
           readonly cleanup: SpeechPostProcessingOptions | null;
           readonly cleanupGrant: string | null;
-          readonly cleanupPrepared: PreparedConnection | null;
+          readonly cleanupEnvironmentId: EnvironmentId | null;
         }
       | undefined;
     const platformInput = {
@@ -157,7 +158,7 @@ export class VoiceInputSession {
         });
         recordingPreferences = {
           cleanupGrant,
-          cleanupPrepared: context.cleanupPrepared,
+          cleanupEnvironmentId: context.cleanupPrepared?.environmentId ?? null,
           cleanup: cleanupEnabled
             ? {
                 speechCustomWords,
@@ -189,10 +190,13 @@ export class VoiceInputSession {
         if (!this.disposed) void this.controller.interruptRecording(failure);
       },
     };
-    const platform = key.prepared
+    const platform = key.environmentId
       ? createBrowserVoiceInputPlatform({
           ...platformInput,
-          prepared: key.prepared,
+          getPrepared: () => {
+            if (!this.prepared) throw voiceConnectionLost();
+            return this.prepared;
+          },
           cloudProvider: key.cloudProvider,
           cloudModel: key.cloudModel,
           onText: (preview) => {
@@ -212,13 +216,17 @@ export class VoiceInputSession {
         this.target?.ownerKey !== options.draft.ownerKey
       )
         return null;
-      if (!preferences.cleanupPrepared)
+      // A reconnect since the recording started has replaced the connection.
+      const cleanupPrepared =
+        preferences.cleanupEnvironmentId &&
+        readPreparedConnection(preferences.cleanupEnvironmentId);
+      if (!cleanupPrepared)
         return Promise.reject(
           translatableError(msg("The draft's environment is unavailable for transcript cleanup.")),
         );
       return runEnvironmentSpeech(
         postProcessEnvironmentTranscript(
-          preferences.cleanupPrepared,
+          cleanupPrepared,
           transcript,
           cleanupContext(options.draft),
           preferences.cleanup,
@@ -475,7 +483,7 @@ export function hasActiveVoiceInputMatching(predicate: (ownerKey: string) => boo
 
 function sameKey(session: VoiceInputSession, key: SessionKey): boolean {
   return (
-    session.key.prepared === key.prepared &&
+    session.key.environmentId === key.environmentId &&
     session.key.grantId === key.grantId &&
     session.key.cloudProvider === key.cloudProvider &&
     session.key.cloudModel === key.cloudModel
@@ -516,6 +524,7 @@ function subscribeRegistry(listener: () => void): () => void {
 
 /** Holds the destination's shared session while mounted; null until it is retained. */
 export function useRetainedVoiceInputSession(input: {
+  readonly environmentId: EnvironmentId | null;
   readonly prepared: PreparedConnection | null;
   readonly grantId: string | null;
   readonly onDevice?: boolean | undefined;

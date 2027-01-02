@@ -5,6 +5,7 @@ import {
   setConnectionEnabledInCatalog,
   setConnectionLabelInCatalog,
   setConnectionPinnedInCatalog,
+  setHeaderAddressInCatalog,
   setLastConnectedRouteInCatalog,
   setRoutesInCatalog,
   removeCatalogValue,
@@ -15,6 +16,7 @@ import {
 import {
   ConnectionTransientError,
   CredentialStore,
+  HeaderAddressStore,
   ProfileStore,
 } from "@supaterm/client-runtime/connection";
 import * as Context from "effect/Context";
@@ -23,6 +25,7 @@ import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 
 import { mobileThreadTriageOutboxStore } from "../state/thread-triage-outbox-storage";
+import { appState } from "./background-activity";
 import * as CatalogStore from "./catalog-store";
 
 function targetPersistenceError(
@@ -115,7 +118,9 @@ export const layer = Layer.effectContext(
         "Persistence.ConnectionRegistrationStore.setLastConnectedRoute",
       )((environmentId, routeId) =>
         catalog
-          .update((document) => setLastConnectedRouteInCatalog(document, environmentId, routeId))
+          .updateSoon((document) =>
+            setLastConnectedRouteInCatalog(document, environmentId, routeId),
+          )
           .pipe(Effect.mapError((error) => targetPersistenceError("set-connection-routes", error))),
       ),
     });
@@ -152,8 +157,9 @@ export const layer = Layer.effectContext(
             ),
           ),
         ),
+      // Only renewals: a host still renews the token this one replaces.
       put: (connectionId, credential) =>
-        catalog.update((document) => ({
+        catalog.updateSoon((document) => ({
           ...document,
           credentials: replaceCatalogValue(document.credentials, (value) => value.connectionId, {
             connectionId,

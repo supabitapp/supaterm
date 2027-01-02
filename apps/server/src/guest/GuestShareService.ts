@@ -63,6 +63,7 @@ import * as CommandOutputHub from "../orchestration-v2/CommandOutputHub.ts";
 import { GuestDispatch } from "../orchestration-v2/GuestDispatch.ts";
 import { GUEST_FAILURE } from "../orchestration-v2/GuestShareDecider.ts";
 import * as Orchestrator from "../orchestration-v2/Orchestrator.ts";
+import * as ThreadViewers from "../orchestration-v2/ThreadViewers.ts";
 import {
   buildBoundedThreadProjection,
   THREAD_HISTORY_PAGE_POLICY,
@@ -256,6 +257,7 @@ const HOST_ADDRESS = /\d+(?:[.-]\d+){3}|\S\.[a-z]{2,}/i;
 const make = Effect.gen(function* () {
   const observe = yield* HistoryReads.HistoryReads;
   const orchestrator = yield* Orchestrator.OrchestratorV2;
+  const viewers = yield* ThreadViewers.ThreadViewers;
   const commandOutputs = yield* CommandOutputHub.CommandOutputHub;
   const providerRegistry = yield* ProviderRegistry.ProviderRegistry;
   const projects = yield* ProjectStore.ProjectStoreV2;
@@ -847,4 +849,4 @@ const make = Effect.gen(function* () {
   });
 });
 
-export const layer = Layer.effect(GuestShareService, make);
+export const layer = Layer.effect(GuestShareService, make).pipe(Layer.provide(ThreadViewers.layer));

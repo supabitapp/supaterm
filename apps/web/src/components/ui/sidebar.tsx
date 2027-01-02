@@ -519,6 +519,7 @@ function SidebarContent({
         // Base UI's viewport out of the tab order lets its presentational role
         // flatten in WebKit instead of becoming a VoiceOver interaction group.
         viewportTabIndex={-1}
+        render={<TooltipScrollDismissArea />}
         className="h-auto min-h-0 flex-1 [&>[data-slot=scroll-area-viewport]]:[--fade-size:0.75rem]"
       >
         {/* overflow-x-clip: touch hit areas (Button's 44px ::after) at the right edge must not give the list a sideways scroll. */}

@@ -72,13 +72,15 @@ export type Step =
       readonly expected: boolean;
     }
   | { readonly _tag: "ResumeQueuedRuns" }
+  | { readonly _tag: "CloseSession"; readonly threadId: ThreadId }
   | { readonly _tag: "FailWrites"; readonly failing: boolean | "refused" }
   | { readonly _tag: "Advance"; readonly by: Duration.Input }
   | {
       readonly _tag: "Reconcile";
       readonly trigger: "startup" | "shutdown";
       readonly abortInFlightCalls: boolean;
-    };
+    }
+  | { readonly _tag: "RestartWhileLocked"; readonly events: ReadonlyArray<ProviderEventBuilder> };
 
 export type Steps = Step | ReadonlyArray<Step>;
 
@@ -169,6 +171,9 @@ export const browserFocus = (threadId: ThreadId, expected: boolean): Step => ({
 });
 
 export const resumeQueuedRuns = (): Step => ({ _tag: "ResumeQueuedRuns" });
+
+/** Supaterm closes the thread's provider session, as a sign-out or an instance replacement does. */
+export const closeSession = (threadId: ThreadId): Step => ({ _tag: "CloseSession", threadId });
 
 /** While `failing`, every event write fails with SQLITE_FULL, or with a constraint when "refused". */
 export const failWrites = (failing: boolean | "refused"): Step => ({ _tag: "FailWrites", failing });

@@ -47,6 +47,7 @@ import * as Schedule from "effect/Schedule";
 import * as Scope from "effect/Scope";
 import * as Stream from "effect/Stream";
 import * as Tool from "effect/ai/Tool";
+import * as IdAllocator from "@supaterm/provider-core/server/IdAllocator";
 import { withExecutedModelNote } from "@supaterm/provider-core/server/subagentProjection";
 import * as KeyedLock from "@supaterm/shared/KeyedLock";
 import { projectsWithRepository } from "@supaterm/shared/repositoryProjects";
@@ -59,6 +60,7 @@ import {
   providerOptionDescriptors,
   resolveRuntimeMode,
   taskPrompt,
+  taskReplayConflict,
   withoutAgentModePicks,
 } from "../mcp/delegatedTaskModes.ts";
 import { followUpOwnerRun, isRunInProgress } from "../orchestration-v2/CommandPolicy.ts";
@@ -72,6 +74,8 @@ import * as ProjectService from "../project/ProjectService.ts";
 import * as ProviderRegistry from "../provider/ProviderRegistry.ts";
 import * as RepositoryIdentityResolver from "../project/RepositoryIdentityResolver.ts";
 import { forkParked } from "../serverActivation.ts";
+import { holdsClaim } from "../orchestration-v2/captain.ts";
+import * as CaptainClaims from "./CaptainClaims.ts";
 import * as PeerForwarding from "./PeerForwarding.ts";
 import {
   REMOTE_QUESTION_MESSAGE_PREFIX,
@@ -238,6 +242,7 @@ const make = Effect.gen(function* () {
   const projects = yield* ProjectService.ProjectService;
   const repositoryIdentities = yield* RepositoryIdentityResolver.RepositoryIdentityResolver;
   const random = yield* SecureRandom.SecureRandom;
+  const captainClaims = yield* CaptainClaims.CaptainClaims;
   const hereId = yield* ServerEnvironment.ServerEnvironment.pipe(
     Effect.flatMap((environment) => environment.getEnvironmentId),
   );
@@ -245,6 +250,7 @@ const make = Effect.gen(function* () {
   // Followers live as long as this service, so shutting down stops them.
   const followers = yield* Scope.Scope;
   const resultLocks = yield* KeyedLock.make<string>();
+  const delegateLocks = yield* KeyedLock.make<string>();
 
   // One follower runs per open task and holds what it read across a wait of
   // up to FOLLOW_WAIT_MS, so it reads its own task, never the parent's whole
@@ -663,6 +669,14 @@ const make = Effect.gen(function* () {
       // leave a recorded launch with no one to send it.
       return yield* recordAndLaunch.pipe(Effect.forkIn(followers), Effect.flatMap(Fiber.join));
     },
+    // Overlapping calls with one key would all pass the replay check before any task is recorded.
+    (effect, scope, input) =>
+      input.clientRequestId === undefined
+        ? effect
+        : delegateLocks.withLock(
+            canonicalJsonDigest([scope.requestNamespace, input.clientRequestId]),
+            effect,
+          ),
   );
 
   const trackRun: RemoteDelegation["Service"]["followUp"] = Effect.fn("RemoteDelegation.trackRun")(
@@ -694,9 +708,24 @@ const make = Effect.gen(function* () {
             answeredRequestId === undefined ? Effect.undefined : unrecorded(cause),
           ),
         );
+      const claim = parent?.thread.linkedThreads?.find(
+        (candidate) =>
+          candidate.environmentId === environmentId && candidate.threadId === sent.threadId,
+      );
+      if (
+        claim !== undefined &&
+        sent.captainClaimId !== undefined &&
+        sent.captainClaimId !== claim.claimId
+      ) {
+        // The user took it back there.
+        yield* captainClaims.lost(parentThreadId, claim.claimId);
+        return sent;
+      }
+      // A task from a takeover that ended says nothing about the thread now.
       const isThere = (task: OrchestrationV2Subagent) =>
         task.remoteChild?.environmentId === environmentId &&
-        task.remoteChild.threadId === sent.threadId;
+        task.remoteChild.threadId === sent.threadId &&
+        task.remoteChild.claimId === claim?.claimId;
       const there = parent?.subagents.filter(isThere) ?? [];
       // A restart joins a task's run too, unless the agent there runs it as its next turn.
       const joined = there.find((task) => task.remoteChild?.runId === sent.runId);
@@ -722,7 +751,16 @@ const make = Effect.gen(function* () {
         }
       }
       // An open task waits only for its own run there, so another run needs a task of its own.
-      const known = there[0];
+      const known =
+        claim === undefined
+          ? there[0]
+          : {
+              title: claim.title,
+              driver: ProviderDriverKind.make("remote"),
+              providerInstanceId: claim.modelSelection.instanceId,
+              model: claim.modelSelection.model,
+              remoteChild: { label: claim.label },
+            };
       // Bound as a follow-up here is: a background caller's foreground run may have ended.
       const parentRun = parent === undefined ? null : followUpOwnerRun(parent.runs);
       if (
@@ -937,6 +975,12 @@ const make = Effect.gen(function* () {
     Effect.ignoreCause({ log: true }),
   );
 
+  /** A stop refused because the user took the thread back there ends the takeover here too. */
+  const afterStop = (scope: ThreadScope, remote: OrchestrationV2RemoteTaskChild, status: string) =>
+    status === "claim_released" && remote.claimId !== undefined
+      ? captainClaims.lost(scope.thread.threadId, remote.claimId)
+      : Effect.void;
+
   /**
    * Stops the task's own thread there as its Stop button does: its running turn, queued
    * messages, pull request watches and delegated tasks. `key` names the stop (the follower
@@ -949,13 +993,18 @@ const make = Effect.gen(function* () {
     reason?: string,
   ) =>
     forwarding
-      .interruptThread(scope, remote.environmentId, {
-        threadId: remote.threadId,
-        stop: true,
-        ...(reason === undefined ? {} : { reason }),
-        clientRequestId: `${key}:${remote.threadId}`,
-      })
-      .pipe(Effect.asVoid);
+      .interruptThread(
+        scope,
+        remote.environmentId,
+        {
+          threadId: remote.threadId,
+          stop: true,
+          ...(reason === undefined ? {} : { reason }),
+          clientRequestId: `${key}:${remote.threadId}`,
+        },
+        remote.claimId,
+      )
+      .pipe(Effect.flatMap(({ status }) => afterStop(scope, remote, status)));
 
   const stopTaskThere = (
     scope: ThreadScope,
@@ -981,13 +1030,18 @@ const make = Effect.gen(function* () {
         Effect.flatMap((runScoped) =>
           runScoped
             ? forwarding
-                .interruptThread(scope, remote.environmentId, {
-                  threadId: remote.threadId,
-                  runId,
-                  ...(reason === undefined ? {} : { reason }),
-                  clientRequestId: `${key}:${remote.threadId}`,
-                })
-                .pipe(Effect.asVoid)
+                .interruptThread(
+                  scope,
+                  remote.environmentId,
+                  {
+                    threadId: remote.threadId,
+                    runId,
+                    ...(reason === undefined ? {} : { reason }),
+                    clientRequestId: `${key}:${remote.threadId}`,
+                  },
+                  remote.claimId,
+                )
+                .pipe(Effect.flatMap(({ status }) => afterStop(scope, remote, status)))
             : stopThere(scope, remote, key, reason),
         ),
       );
@@ -1159,7 +1213,17 @@ const make = Effect.gen(function* () {
         runLimit: 1,
       });
       const part = rest.items[0];
-      if (part === undefined) break;
+      // A rewind can hide the item between reads. Retry the wait before committing a partial reply.
+      if (
+        part?.itemId !== reply.itemId ||
+        part.runId !== reply.runId ||
+        part.updatedAt !== reply.updatedAt
+      ) {
+        return yield* new OrchestratorMcpFailure({
+          code: "orchestration_error",
+          message: "The delegated reply changed while it was being read.",
+        });
+      }
       text += part.text ?? "";
       textOffset = part.textTruncated ? (part.nextTextOffset ?? null) : null;
     }
@@ -1363,6 +1427,8 @@ const make = Effect.gen(function* () {
       );
     }
     const remote = task.remoteChild;
+    // The user has the thread back. Its work goes on, and is no longer this thread's to stop.
+    if (remote.claimId !== undefined && !holdsClaim(thread, remote.claimId)) return true;
     const scope = followScope(
       { threadId: parentThreadId, providerInstanceId: thread.providerInstanceId },
       remote,
@@ -2035,4 +2101,7 @@ const isTerminal = (status: string) =>
 const terminalStatus = (status: string): "completed" | "failed" | "cancelled" | "interrupted" =>
   status === "completed" || status === "failed" || status === "interrupted" ? status : "cancelled";
 
-export const layer = Layer.effect(RemoteDelegation, make);
+/** With `CaptainClaims`: a follower that finds a takeover gone ends it here. */
+export const layer = Layer.effect(RemoteDelegation, make).pipe(
+  Layer.provideMerge(CaptainClaims.layer),
+);

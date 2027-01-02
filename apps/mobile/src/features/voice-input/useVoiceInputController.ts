@@ -4,6 +4,7 @@ import { useGT } from "gt-react-native";
 import { use, useCallback, useEffect, useLayoutEffect, useRef } from "react";
 
 import {
+  retriesKeptDictation,
   voiceInputBlocksSubmission,
   voiceLevelDisplay,
   type VoiceInputState,

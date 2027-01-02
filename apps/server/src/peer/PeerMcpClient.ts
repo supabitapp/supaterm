@@ -357,6 +357,9 @@ const make = Effect.gen(function* () {
             ...(input.questionCursor === undefined
               ? {}
               : { [McpInvocationContext.QUESTION_CURSOR_HEADER]: input.questionCursor }),
+            ...(input.captainClaimId === undefined
+              ? {}
+              : { [McpInvocationContext.CAPTAIN_CLAIM_HEADER]: input.captainClaimId }),
             ...labelHeader,
             "mcp-session-id": sessionId,
             "mcp-protocol-version": PROTOCOL_VERSION,

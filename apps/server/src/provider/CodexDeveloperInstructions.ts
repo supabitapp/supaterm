@@ -63,7 +63,11 @@ export function buildCodexAdditionalContext(
     ),
     supaterm_runtime: {
       kind: "application",
-      value: buildRuntimeInstructions({ harness: "Codex", ...runtime }),
+      value: buildRuntimeInstructions({
+        harness: "Codex",
+        ...runtime,
+        pullRequestLinking: !captain,
+      }),
     },
     ...(tools ? { supaterm_tools: { kind: "application", value: tools } } : {}),
   };

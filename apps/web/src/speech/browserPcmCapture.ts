@@ -86,6 +86,11 @@ export function createBrowserPcmCapture(
     | { readonly resolve: () => void; readonly reject: (error: Error) => void }
     | undefined;
 
+  const saveRecording = (recorded: Float32Array<ArrayBuffer>[]) => {
+    if (!recorded.length) return;
+    recordingUri = URL.createObjectURL(new Blob(recorded, { type: "application/octet-stream" }));
+  };
+
   const cleanupCapture = () => {
     clearTimeout(muteTimeout);
     muteTimeout = undefined;
@@ -303,10 +308,19 @@ export function createBrowserPcmCapture(
         let destination: PreparedBrowserTranscription | undefined;
         const pending = prepare(options, canStream, recording.promise)
           .then((prepared) => {
-            options.signal.throwIfAborted();
             destination = prepared;
             if (canStream() && prepared.streaming) {
-              streaming = prepared.streaming;
+              const recorded = chunks;
+              const { finish } = prepared.streaming;
+              streaming = {
+                ...prepared.streaming,
+                // Copying the whole recording would delay every Stop, so only a failure does it.
+                finish: (finishOptions) =>
+                  finish(finishOptions).catch((error: unknown) => {
+                    if (!finishOptions.signal.aborted) saveRecording(recorded);
+                    throw error;
+                  }),
+              };
               feed = prepared.streaming.feed;
               for (const chunk of chunks) feed(chunk);
             }

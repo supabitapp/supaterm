@@ -549,7 +549,7 @@ export function useSettingsRestore(onRestored?: () => void) {
       ? [gt`New worktrees start from remote`]
       : []),
     ...(settings.addProjectBaseDirectory !== DEFAULT_UNIFIED_SETTINGS.addProjectBaseDirectory
-      ? [gt`Add project base directory`]
+      ? [gt`Projects folder`]
       : []),
     ...(settings.ghqCloneLayout !== DEFAULT_UNIFIED_SETTINGS.ghqCloneLayout
       ? [gt`Clone into host folders`]
@@ -1711,9 +1711,9 @@ export function ThreadsSettingsPanel() {
               value={mixedAddProjectBaseDirectory ? "" : settings.addProjectBaseDirectory}
               onCommit={(next) => updateSettings({ addProjectBaseDirectory: next })}
               normalizeDraft={resolvePastedPath}
-              placeholder={mixedAddProjectBaseDirectory ? gt`Mixed` : "~/"}
+              placeholder={mixedAddProjectBaseDirectory ? gt`Mixed` : gt`Default`}
               spellCheck={false}
-              aria-label={gt`Add project base directory`}
+              aria-label={gt`Projects folder`}
             />
           }
         />

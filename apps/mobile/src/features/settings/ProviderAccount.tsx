@@ -147,6 +147,7 @@ export function ProviderAccount({
   const [choosingMethod, setChoosingMethod] = useState(false);
   const pendingRef = useRef(false);
   const [error, setError] = useState<string | null>(null);
+  const [copiedLink, setCopiedLink] = useState<string | null>(null);
   // The account chosen here, so the status can name it while OpenAI waits for it.
   const [requestedMethod, setRequestedMethod] = useState<string | null>(null);
   const [draft, setDraft] = useState({
@@ -173,6 +174,8 @@ export function ProviderAccount({
     interaction?.type === "browser" || interaction?.type === "deviceCode"
       ? interaction.url
       : state?.authorizationUrl;
+  const linkId = `${state?.flowId ?? ""}:${url ?? ""}`;
+  const copied = copiedLink === linkId;
   const disabled = pending || auth.error !== null || isDiscovering;
   const availability = providerAvailability(provider);
   const unavailable = availability !== "ready";

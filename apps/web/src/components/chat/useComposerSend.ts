@@ -271,6 +271,7 @@ export function useComposerSend(input: ComposerSendInput) {
     panelAnimationsActive,
     panelAnimationDurationMs,
     freshSessionAvailable,
+    onBecomeCaptain,
     onForkLatest,
     usageLimitsKey,
     usageLimitsOffered,
@@ -461,6 +462,24 @@ export function useComposerSend(input: ComposerSendInput) {
         composerRef.current?.resetCursorState();
       }
       return;
+    }
+
+    const captainCommand =
+      onBecomeCaptain && !detachedOverride && !directAnnotation
+        ? parseCaptainCommand(promptAtSend)
+        : null;
+    if (captainCommand && onBecomeCaptain) {
+      if (sendInFlightRef.current) return;
+      sendInFlightRef.current = true;
+      const became = await onBecomeCaptain().finally(() => {
+        sendInFlightRef.current = false;
+      });
+      if (!became || promptRef.current !== promptAtSend) return;
+      // The role is set, so only the words after the command are left to send, now or on a retry.
+      promptAtSend = captainCommand.prompt;
+      setComposerDraftPrompt(composerDraftTarget, promptAtSend);
+      if (!writeToEditor(promptAtSend)) return;
+      if (promptAtSend === "" && !draftHasNonPromptContent(composerDraftTarget)) return;
     }
 
     // Read before any wait; the composer on screen may belong to another thread after it.

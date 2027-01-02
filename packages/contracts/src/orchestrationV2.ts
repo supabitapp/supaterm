@@ -141,6 +141,8 @@ export const OrchestrationV2DelegatedFrom = Schema.Struct({
   environmentId: EnvironmentId,
   threadId: ThreadId,
   title: Schema.String,
+  /** Set when a captain there took over a thread that was the user's. Names that one takeover. */
+  claimId: Schema.optional(TrimmedNonEmptyString),
 });
 export type OrchestrationV2DelegatedFrom = typeof OrchestrationV2DelegatedFrom.Type;
 
@@ -259,6 +261,8 @@ export const OrchestrationV2AppThreadLineage = Schema.Struct({
   sideChatContextThreadId: Schema.optional(ThreadId),
   /** An agent step of a workflow run, which the thread's `workflowRun` names. */
   workflowStep: Schema.optional(Schema.Boolean),
+  /** A subagent delegated into a project chosen for it, where it stays when its parent moves. */
+  ownProject: Schema.optional(Schema.Boolean),
 });
 export type OrchestrationV2AppThreadLineage = typeof OrchestrationV2AppThreadLineage.Type;
 
@@ -631,6 +635,35 @@ export const sameThreadGroup = (
   b: ThreadGroup | null | undefined,
 ) => a?.id === b?.id && a?.name === b?.name && iconKey(a?.icon) === iconKey(b?.icon);
 
+/**
+ * Labs "Supaterm Captains": this thread delegates its work and speaks to the user only through
+ * `message_user`. Clients hide what it writes and does from `promotedAt` on.
+ */
+export const ThreadCaptain = Schema.Struct({
+  promotedAt: IsoDateTime,
+  /** Where its work stands, in its own words, for its card in the thread lists. */
+  status: Schema.optional(TrimmedNonEmptyString),
+});
+export type ThreadCaptain = typeof ThreadCaptain.Type;
+
+/** When a captain took a thread over, and the lineage it goes back to. */
+export const ThreadTakenOver = Schema.Struct({
+  at: IsoDateTime,
+  lineage: OrchestrationV2AppThreadLineage,
+});
+export type ThreadTakenOver = typeof ThreadTakenOver.Type;
+
+/** A thread in a linked environment that this captain took over. It stays and runs there. */
+export const OrchestrationV2LinkedThreadClaim = Schema.Struct({
+  claimId: TrimmedNonEmptyString,
+  environmentId: EnvironmentId,
+  threadId: ThreadId,
+  label: Schema.String,
+  title: TrimmedNonEmptyString,
+  modelSelection: ModelSelection,
+});
+export type OrchestrationV2LinkedThreadClaim = typeof OrchestrationV2LinkedThreadClaim.Type;
+
 export const OrchestrationV2AppThread = Schema.Struct({
   ...OrchestrationV2CreationFields,
   id: ThreadId,
@@ -852,15 +885,23 @@ export type OrchestrationV2GoalCommand =
   | { readonly type: "resume" }
   | { readonly type: "set"; readonly objective: string };
 
-/** Reads a `/goal` control message. Messages with attachments are ordinary prompts. */
-export function parseGoalCommand(message: {
-  readonly text: string;
-  readonly attachments?: ReadonlyArray<unknown> | undefined;
-}): OrchestrationV2GoalCommand | null {
+/**
+ * Reads a `/goal` control message. Messages with attachments are ordinary prompts.
+ * Pass `driver` to also read that provider's own spellings.
+ */
+export function parseGoalCommand(
+  message: {
+    readonly text: string;
+    readonly attachments?: ReadonlyArray<unknown> | undefined;
+  },
+  driver?: string,
+): OrchestrationV2GoalCommand | null {
   if ((message.attachments?.length ?? 0) > 0) return null;
   const match = /^\/goal(?:\s+([\s\S]*))?$/u.exec(message.text.trim());
   if (match === null) return null;
   const argument = (match[1] ?? "").trim();
+  // Grok Build documents `/goal status` as another way to show the goal.
+  if (driver === "cursor" && argument.toLowerCase() === "status") return { type: "show" };
   switch (argument.toLowerCase()) {
     case "":
     case "edit":
@@ -1287,6 +1328,8 @@ export const OrchestrationV2RemoteTaskChild = Schema.Struct({
   title: Schema.optional(Schema.String),
   /** The run there that carries the task; absent on tasks recorded before it was kept. */
   runId: Schema.optional(RunId),
+  /** The takeover this task belongs to. Once the captain no longer holds it, the task is inert. */
+  claimId: Schema.optional(TrimmedNonEmptyString),
   /**
    * Nothing is left to stop there: a stop reached it, was refused for good, or the thread
    * or link is gone. A run ending there by itself sets it too, unless the task here was
@@ -2595,6 +2638,20 @@ function turnItemSchema<T extends Schema.DateTimeUtc | Schema.DateTimeUtcFromStr
       message: Schema.String,
       level: Schema.optional(OrchestrationV2SystemNoticeLevel),
       mcpSignIn: Schema.optional(OrchestrationV2McpSignIn),
+      /** On a captain's marker: the thread it took over, or gave back when `taken` is false. */
+      captainThread: Schema.optional(
+        Schema.Struct({
+          threadId: ThreadId,
+          /** Set for a thread in a linked environment. */
+          environmentId: Schema.optional(EnvironmentId),
+          title: TrimmedNonEmptyString,
+          taken: Schema.Boolean,
+          /** The captain's agent knows: it did this itself, or a message told it. */
+          told: Schema.Boolean,
+          /** The marker is no move: it holds what the user wrote straight to the thread. */
+          said: Schema.optional(Schema.String),
+        }),
+      ),
     }),
     Schema.Struct({
       ...base,
@@ -3183,6 +3240,7 @@ export const OrchestrationV2ThreadShellPatch = Schema.Struct({
   activeOrderAt: OrchestrationV2ThreadShell.fields.activeOrderAt,
   tags: OrchestrationV2ThreadShell.fields.tags,
   group: OrchestrationV2ThreadShell.fields.group,
+  captain: OrchestrationV2ThreadShell.fields.captain,
   toolOverrides: OrchestrationV2ThreadShell.fields.toolOverrides,
   lastResultAt: OrchestrationV2ThreadShell.fields.lastResultAt,
   lastVisitedAt: OrchestrationV2ThreadShell.fields.lastVisitedAt,
@@ -3214,21 +3272,31 @@ export function isLiveSubagentShell(
   );
 }
 
+type OlderDoneCandidate = Pick<
+  OrchestrationV2ThreadShell,
+  "lineage" | "delegatedFrom" | "doneOverride" | "doneAt"
+>;
+
+const settledBefore = (thread: OlderDoneCandidate, beforeMs: number): boolean =>
+  isListedThreadLineage(thread.lineage) &&
+  thread.doneOverride === "done" &&
+  thread.doneAt !== null &&
+  DateTime.toEpochMillis(thread.doneAt) < beforeMs;
+
 /**
  * A done top-level thread marked done before `beforeMs`. Shells that omit older done threads
  * count every such thread, so the server and clients share this one rule.
  */
-export function isOlderDoneThreadShell(
-  thread: Pick<OrchestrationV2ThreadShell, "lineage" | "delegatedFrom" | "doneOverride" | "doneAt">,
-  beforeMs: number,
-): boolean {
-  return (
-    isListedThreadLineage(thread.lineage) &&
-    thread.delegatedFrom == null &&
-    thread.doneOverride === "done" &&
-    thread.doneAt !== null &&
-    DateTime.toEpochMillis(thread.doneAt) < beforeMs
-  );
+export function isOlderDoneThreadShell(thread: OlderDoneCandidate, beforeMs: number): boolean {
+  return thread.delegatedFrom == null && settledBefore(thread, beforeMs);
+}
+
+/**
+ * A task delegated from a linked environment, settled before `beforeMs`. Shells with
+ * `omitOlderDelegatedTasks` leave these out and count them apart, in `delegatedCounts`.
+ */
+export function isOlderDoneDelegatedShell(thread: OlderDoneCandidate, beforeMs: number): boolean {
+  return thread.delegatedFrom != null && settledBefore(thread, beforeMs);
 }
 
 export const OrchestrationV2OlderDoneCount = Schema.Struct({
@@ -3246,6 +3314,16 @@ export const OrchestrationV2OlderDoneThreads = Schema.Struct({
   before: IsoDateTime,
   asOfSequence: NonNegativeInt,
   counts: Schema.Array(OrchestrationV2OlderDoneCount),
+  /**
+   * Every task `isOlderDoneDelegatedShell` matches, sent or not, by the environment that
+   * delegated it. Present only when the snapshot trims such tasks and has some, so the server
+   * also takes `delegatedFromEnvironmentIds`.
+   */
+  delegatedCounts: Schema.optionalKey(
+    Schema.Array(
+      Schema.Struct({ environmentId: EnvironmentId, ...OrchestrationV2OlderDoneCount.fields }),
+    ),
+  ),
 });
 export type OrchestrationV2OlderDoneThreads = typeof OrchestrationV2OlderDoneThreads.Type;
 
@@ -3889,6 +3967,8 @@ export const OrchestrationV2Command = Schema.Union([
      * do under their caller's dispatch limit. Otherwise Stop also stops every task under the thread.
      */
     stopDelegatedTasks: Schema.optional(Schema.Boolean),
+    /** Refuses the Stop once this thread no longer runs the one to stop. */
+    expectedParentThreadId: Schema.optional(ThreadId),
   }),
   Schema.Struct({
     type: Schema.Literal("thread.create"),
@@ -3912,6 +3992,8 @@ export const OrchestrationV2Command = Schema.Union([
     ),
     /** The group the new thread starts in. Ignored while Thread groups is off. */
     group: Schema.optional(ThreadGroup),
+    /** Starts the thread as a captain. Refused while Supaterm Captains is off. */
+    captain: Schema.optional(Schema.Boolean),
     /** Only the server sets this; a client's thread.create never carries one. */
     linkOrigin: Schema.optional(OrchestrationV2LinkOrigin),
     /** Only the server sets this, with `linkOrigin`, for a linked environment's delegated task. */
@@ -4346,6 +4428,8 @@ export const OrchestrationV2Command = Schema.Union([
     commandId: CommandId,
     threadId: ThreadId,
     runId: RunId,
+    /** Refuses once this thread no longer runs the one the message waits in. */
+    expectedParentThreadId: Schema.optional(ThreadId),
   }),
   Schema.Struct({
     type: Schema.Literal("queued-run.edit"),
@@ -4411,6 +4495,8 @@ export const OrchestrationV2Command = Schema.Union([
     ...OrchestrationV2CreationFields,
     commandId: CommandId,
     parentThreadId: ThreadId,
+    /** Set when the task runs in another project than its parent. */
+    projectId: Schema.optional(ProjectId),
     parentRunId: RunId,
     parentNodeId: NodeId,
     task: TrimmedNonEmptyString,
@@ -4939,6 +5025,8 @@ export const OrchestrationV2ThreadLaunchInput = Schema.Struct({
   ]),
   /** The group a new thread starts in. Ignored for an existing thread or while Thread groups is off. */
   group: Schema.optional(ThreadGroup),
+  /** Starts a new thread as a captain. Refused while Supaterm Captains is off. */
+  captain: Schema.optional(Schema.Boolean),
   initialMessage: Schema.optional(
     Schema.Struct({
       messageId: Schema.optional(MessageId),
@@ -5019,6 +5107,11 @@ export const OrchestrationV2SubscribeShellInput = Schema.Struct({
    * `getOlderDoneThreads`. Send only to servers that advertise `shellOlderDone`.
    */
   omitOlderDone: Schema.optionalKey(Schema.Boolean),
+  /**
+   * With `omitOlderDone`, snapshots also leave out delegated tasks settled before the same cut
+   * and count them in `olderDone.delegatedCounts`. Older servers ignore it.
+   */
+  omitOlderDelegatedTasks: Schema.optionalKey(Schema.Boolean),
   /** Encodes shell rows without default/derived fields on snapshots and thread/project updates. */
   compactShell: Schema.optionalKey(Schema.Boolean),
   /** Interns repeated shell IDs, paths, and model identifiers in snapshot responses. */
@@ -5136,6 +5229,11 @@ export const OrchestrationV2GetOlderDoneThreadsInput = Schema.Struct({
   before: OrchestrationV2OlderDoneCursor,
   /** Every project when absent. */
   projectIds: Schema.optionalKey(Schema.Array(ProjectId)),
+  /**
+   * Also lists and counts tasks these environments delegated here. Send only after a snapshot
+   * with `olderDone.delegatedCounts`.
+   */
+  delegatedFromEnvironmentIds: Schema.optionalKey(Schema.Array(EnvironmentId)),
   /** 0 reads only the counts. */
   limit: Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 50 })),
   compactShell: Schema.optionalKey(Schema.Boolean),
@@ -5191,6 +5289,8 @@ export const OrchestrationV2SubscribeThreadInput = Schema.Struct({
   acceptPrunedOffWindowMessages: Schema.optionalKey(Schema.Boolean),
   /** The client draws history gaps, so a bounded snapshot may carry `historyGapCursor`. */
   acceptHistoryGap: Schema.optionalKey(Schema.Boolean),
+  /** The client keeps the thread warm with nobody reading it, so its progress may be saved less often. */
+  background: Schema.optionalKey(Schema.Boolean),
 });
 export type OrchestrationV2SubscribeThreadInput = typeof OrchestrationV2SubscribeThreadInput.Type;
 
@@ -5658,6 +5758,10 @@ export const OrchestrationV2SearchThreadInput = Schema.Struct({
   query: TrimmedNonEmptyString.check(Schema.isMaxLength(200)),
   /** The client's translation of an answered card's "None selected" label; English when omitted. */
   noneSelectedLabel: Schema.optionalKey(Schema.String.check(Schema.isMaxLength(200))),
+  /** Enables sent-message results only for clients that render and locate those rows. */
+  findSentMessages: Schema.optionalKey(Schema.Boolean),
+  /** Skips the work a captain's chat hides. Clients leave it out while they show that work. */
+  skipCaptainWork: Schema.optionalKey(Schema.Boolean),
   index: Schema.optionalKey(NonNegativeInt),
 
   offset: Schema.optionalKey(Schema.Int),

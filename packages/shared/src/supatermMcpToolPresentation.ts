@@ -433,6 +433,14 @@ const SUPATERM_MCP_TOOL_DEFINITIONS = {
     ["Organize", "Organizing", "Organized", "a thread"],
     "thread-organize",
   ),
+  supaterm_captain_thread: tool(
+    ["Take over", "Taking over", "Took over", "a thread"],
+    "thread-organize",
+  ),
+  supaterm_captain_thread_give_back: tool(
+    ["Give back", "Giving back", "Gave back", "a thread"],
+    "thread-organize",
+  ),
   supaterm_thread_group: tool(
     ["Organize", "Organizing", "Organized", "a thread"],
     "thread-organize",
@@ -491,6 +499,10 @@ const SUPATERM_MCP_TOOL_DEFINITIONS = {
     "thread-create",
   ),
   supaterm_thread_delegation_claims: tool(
+    ["Update", "Updating", "Updated", "Supaterm thread metadata"],
+    "thread-update",
+  ),
+  supaterm_thread_captain_claim: tool(
     ["Update", "Updating", "Updated", "Supaterm thread metadata"],
     "thread-update",
   ),
@@ -611,6 +623,7 @@ const toolCallInput = (input: unknown): SummaryInput | undefined => {
 /** Action tools present each call as the single-purpose tool its action replaced. */
 const ACTION_TOOLS: Readonly<Record<string, (action: string) => string | undefined>> = {
   preview_act: (action) => `preview_${action}`,
+  supaterm_captain_thread: (action) => `supaterm_captain_thread_${action}`,
   supaterm_queue: (action) => `supaterm_queue_${action}`,
   supaterm_pending_request: (action) => `supaterm_pending_request_${action}`,
   supaterm_thread_transfer: (action) =>

@@ -4,7 +4,7 @@ import { IssueGlyph } from "../issue/issuePresentation";
 import { TimelineRowCtx } from "./timelineRowContext";
 import { getFiletypeFromFileName } from "@pierre/diffs/utils/getFiletypeFromFileName";
 import { useNativeFileDrag } from "../../useNativeFileDrag";
-import { resolvePathLinkTarget } from "@supaterm/shared/fileLinks";
+import { resolveLiteralFilePath } from "@supaterm/shared/fileLinks";
 import { documentChipKindForFileName } from "~/pierre-icons";
 import { PullRequestGlyph } from "../pullRequest/pullRequestIcons";
 import {
@@ -380,6 +380,7 @@ function UserMessageElementDetails({
 }
 
 interface UserMessageContextRenderContext {
+  threadRef: ScopedThreadRef | null;
   reference: ChatMarkdownContextReference;
   annotationImage: ChatImageAttachment | null;
   attachment: ChatImageAttachment | ChatFileAttachment | null;
@@ -669,6 +670,8 @@ const userMessageContextPresentationRegistry = createContextPresentationRegistry
 });
 
 export function UserMessageContextReferenceChip(props: {
+  /** The thread the message shows in. */
+  threadRef: ScopedThreadRef | null;
   reference: ChatMarkdownContextReference;
   record: KnownComposerContextRecord | undefined;
   annotationImage: ChatImageAttachment | null;
@@ -685,6 +688,7 @@ export function UserMessageContextReferenceChip(props: {
     label: props.reference.label,
   });
   return userMessageContextPresentationRegistry.render(props.reference.kind, props.record, {
+    threadRef: props.threadRef,
     reference: props.reference,
     annotationImage: props.annotationImage,
     attachment: props.attachment,

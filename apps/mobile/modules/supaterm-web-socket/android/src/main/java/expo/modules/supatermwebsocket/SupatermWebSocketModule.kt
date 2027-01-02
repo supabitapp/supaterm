@@ -1,6 +1,5 @@
 package expo.modules.supatermwebsocket
 
-import com.facebook.react.modules.websocket.WebSocketModule
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
 import java.io.IOException
@@ -16,6 +15,7 @@ class SupatermWebSocketModule : Module() {
 
   override fun definition() = ModuleDefinition {
     Name("SupatermWebSocket")
+    Events("open", "message", "close", "error")
 
     OnCreate {
       WebSocketModule.setCustomClientBuilder { builder ->
@@ -30,7 +30,7 @@ class SupatermWebSocketModule : Module() {
       }
     }
 
-    OnDestroy { dispatcher.cancelAll() }
+    Function("connectWithHeaders", sockets::connect)
 
     Function("cancelConnecting") { socketId: Int ->
       cancelled.add(socketId)

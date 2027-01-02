@@ -304,6 +304,7 @@ export const OpenCodeDriver: ProviderDriver<
       driver: DRIVER_KIND,
       getCapabilities: () => Effect.succeed(OpenCode2ProviderCapabilities),
       planSelectionTransition: () => Effect.succeed(turnScopedSelectionTransition()),
+      hasReadSteers: true,
       loadModule: () => import("./v2/adapter.ts"),
       create: ({ make }) =>
         make(instanceId).pipe(

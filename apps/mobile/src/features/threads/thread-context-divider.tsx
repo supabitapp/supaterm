@@ -54,6 +54,10 @@ export interface ThreadStatusLineModel {
   readonly key: string;
   readonly icon: AppSymbolName;
   readonly label: string;
+  /** The state is live, so its label shimmers like running work. */
+  readonly active?: boolean;
+  /** The state waits for the user, so its icon stands out. */
+  readonly attention?: boolean;
   readonly accessibilityLabel?: string;
   /** Tapping the label opens the state's detail. */
   readonly onOpen?: () => void;
@@ -77,10 +81,32 @@ export function ThreadStatusLine(props: {
   const { action } = line;
   const body = (
     <>
-      <SymbolView name={line.icon} size={13} tintColor={props.iconColor} type="monochrome" />
-      <Text className="shrink font-supaterm-medium text-xs text-foreground-muted" numberOfLines={1}>
-        {line.label}
-      </Text>
+      <SymbolView
+        name={line.icon}
+        size={13}
+        type="monochrome"
+        {...(line.attention
+          ? { tintColorClassName: "accent-warning-foreground" }
+          : { tintColor: props.iconColor })}
+      />
+      {line.active ? (
+        <ShimmeringWorkContent
+          className="flex-none"
+          textClassName="font-supaterm-medium"
+          compact
+          icon="brain"
+          iconSubtleColor={props.iconColor}
+          label={line.label}
+          showIcon={false}
+        />
+      ) : (
+        <Text
+          className="shrink font-supaterm-medium text-xs text-foreground-muted"
+          numberOfLines={1}
+        >
+          {line.label}
+        </Text>
+      )}
     </>
   );
   return (

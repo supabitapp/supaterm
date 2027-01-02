@@ -328,6 +328,7 @@ export function useComposerCommandMenu({
   onUsageLimits,
   onOpenModelPicker,
   onFreshSession,
+  onBecomeCaptain,
   onForkLatest,
   onAddSecret,
 }: {

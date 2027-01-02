@@ -13,6 +13,7 @@ import {
   linkOriginIsFenced,
   ORCHESTRATION_V2_HANDOFF_BLOCKING_RUN_STATUSES,
   type OrchestrationV2AppThread,
+  type OrchestrationV2Subagent,
   type OrchestrationV2ThreadHandoff,
   type OrchestrationV2TurnItem,
 } from "@supaterm/contracts/orchestrationV2";
@@ -22,6 +23,8 @@ import {
   type OrchestratorMcpImportedMessage,
   type OrchestratorMcpImportedSender,
   type OrchestratorMcpThreadImportInput,
+  OrchestratorMcpThreadSendInput,
+  OrchestratorMcpThreadSendResult,
 } from "@supaterm/contracts/orchestratorMcp";
 import { ThreadHandoffError } from "@supaterm/contracts/peerLink";
 import type { RuntimeMode } from "@supaterm/contracts/providerPolicy";
@@ -32,19 +35,30 @@ import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as DateTime from "effect/DateTime";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
+import * as Exit from "effect/Exit";
 import * as Fiber from "effect/Fiber";
+import * as FiberMap from "effect/FiberMap";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import * as Path from "effect/Path";
+import * as Schedule from "effect/Schedule";
 import * as Scope from "effect/Scope";
+import * as Semaphore from "effect/Semaphore";
 import * as Stream from "effect/Stream";
+import * as Tool from "effect/ai/Tool";
 import * as HttpBody from "effect/http/HttpBody";
 import * as HttpClient from "effect/http/HttpClient";
 import * as HttpClientRequest from "effect/http/HttpClientRequest";
 import { projectsWithRepository } from "@supaterm/shared/repositoryProjects";
+import { sentMessageFromToolItem } from "@supaterm/shared/toolOutput";
 import { trimToCodeUnits } from "@supaterm/shared/String";
+
+import {
+  assistantCitationsToPlainText,
+  splitsSurrogatePair,
+} from "@supaterm/shared/assistantCitations";
 
 import { runtimeModeRank } from "../../mcp/delegatedTaskModes.ts";
 import type * as McpInvocationContext from "../../mcp/McpInvocationContext.ts";
@@ -85,6 +99,22 @@ const LFS_DOWNLOAD_GUIDANCE =
   "Tell the user the files are still pointers. Download only from an LFS endpoint already trusted on this machine. If the endpoint is unverified, ask the user to approve it first. A moved .lfsconfig is not a trusted source.";
 
 type HandoffState = OrchestrationV2ThreadHandoff["state"];
+
+/** `supaterm_thread_send` there. Its toolkit imports this module, so it is described here. */
+const ThreadSendTool = Tool.make("supaterm_thread_send", {
+  parameters: OrchestratorMcpThreadSendInput,
+  success: OrchestratorMcpThreadSendResult,
+  failure: OrchestratorMcpFailure,
+  failureMode: "return",
+});
+
+const resultMessage = (task: OrchestrationV2Subagent) => {
+  // The other side expands quotes, which could push a long result over its 120,000 limit.
+  const result = assistantCitationsToPlainText(task.result ?? "").trim() || "It reported nothing.";
+  const text = `Delegated task "${task.title ?? "Untitled"}" [${task.status}] ended on the machine this thread moved from. Files it changed after the move are still there.\n\n${result}`;
+  const end = splitsSurrogatePair(text, 119_900) ? 119_899 : 119_900;
+  return text.length > end ? `${text.slice(0, end)}\n\n[Cut here.]` : text;
+};
 
 /**
  * Moves a thread to a linked environment with its conversation and files. One copy stays
@@ -451,9 +481,16 @@ const make = Effect.gen(function* () {
 
   /** The thread's subagents, newest last, each with the thread it ran in. */
   const subagentsOf = Effect.fn("ThreadHandoff.subagentsOf")(function* (threadId: ThreadId) {
-    const { subagents } = yield* threads
-      .getThreadRecords(threadId, ["subagents"])
-      .pipe(Effect.orElseSucceed(() => ({ subagents: [] })));
+    const { subagents } = yield* threads.getThreadRecords(threadId, ["subagents"]).pipe(
+      Effect.mapError(
+        (cause) =>
+          new ThreadHandoffError({
+            reason: "failed",
+            message: "The thread's subagents could not be read.",
+            cause,
+          }),
+      ),
+    );
     const listed = yield* Effect.forEach(
       subagents.slice(-MAX_SUBAGENTS_CARRIED),
       (subagent) =>
@@ -499,11 +536,15 @@ const make = Effect.gen(function* () {
     // Newest first: when there are too many to carry in full, the older ones keep one line.
     for (const { subagent, child, last } of listed.toReversed()) {
       const moved = child?.worktreePath == null ? undefined : work.get(child.worktreePath);
-      const heading = `${(subagent.title ?? child?.title ?? "Subagent").slice(0, 200)} (${subagent.status})`;
+      const owed = isOwed(subagent);
+      const heading = `${(subagent.title ?? child?.title ?? "Subagent").slice(0, 200)} (${owed ? "running" : subagent.status})`;
       const where = checkoutReport(moved);
       const task = subagent.prompt.trim();
       const said =
-        subagent.result?.trim() || last || subagent.progress?.trim() || "It reported nothing.";
+        (!owed && subagent.result?.trim()) ||
+        last ||
+        subagent.progress?.trim() ||
+        "It reported nothing.";
       const section =
         budget > 0
           ? [
@@ -583,19 +624,38 @@ const make = Effect.gen(function* () {
 
   /** The conversation the thread shows: with what a fork inherits, without what was rewound. */
   const shownMessages = Effect.fn("ThreadHandoff.shownMessages")(function* (
-    threadId: ThreadId,
+    { id: threadId, captain, captainEndedAt }: OrchestrationV2AppThread,
     destination: MoveDestination,
   ) {
     const newestFirst: Array<OrchestratorMcpImportedMessage> = [];
     const titles = new Map<ThreadId, string>();
+    const promotedAtMs = captain == null ? Infinity : Date.parse(captain.promotedAt);
     let beforePosition = Number.POSITIVE_INFINITY;
     while (newestFirst.length < 2_000) {
       const page = yield* threads.getTimelinePage(threadId, {
-        view: "messages",
+        // What a captain told the user sits in its tool calls.
+        view: captain == null && captainEndedAt == null ? "messages" : "activity",
         beforePosition,
         limit: 2_000,
       });
       for (const { item } of page.items.toReversed()) {
+        const startedAt = item.startedAt ?? item.updatedAt;
+        if (item.type === "dynamic_tool" && item.status === "completed") {
+          const text = sentMessageFromToolItem(item);
+          if (text !== undefined)
+            newestFirst.push({
+              role: "assistant",
+              text,
+              createdAt: DateTime.formatIso(startedAt),
+            });
+          continue;
+        }
+        // The user never saw a captain's own text, nor what woke it.
+        if (
+          DateTime.toEpochMillis(startedAt) >= promotedAtMs &&
+          !(item.type === "user_message" && item.createdBy === "user")
+        )
+          continue;
         if (
           (item.type !== "user_message" && item.type !== "assistant_message") ||
           (item.type === "assistant_message" && item.streaming) ||
@@ -608,7 +668,7 @@ const make = Effect.gen(function* () {
         newestFirst.push({
           role: item.type === "user_message" ? ("user" as const) : ("assistant" as const),
           text: item.text.slice(0, 200_000),
-          createdAt: DateTime.formatIso(item.startedAt ?? item.updatedAt),
+          createdAt: DateTime.formatIso(startedAt),
           ...(context ? { context } : {}),
           ...(sender ? { sender } : {}),
         });
@@ -621,11 +681,11 @@ const make = Effect.gen(function* () {
 
   /** Picks the messages a move carries. Without context, its room goes to older messages. */
   const conversation = (
-    threadId: ThreadId,
+    thread: OrchestrationV2AppThread,
     destination: MoveDestination,
     reports: ReadonlyArray<string>,
   ) =>
-    shownMessages(threadId, destination).pipe(
+    shownMessages(thread, destination).pipe(
       Effect.zipWith(DateTime.now, (items, now) => (withContext: boolean) => {
         const chunks: Array<OrchestratorMcpImportedMessage> = reports.map((text) => ({
           role: "assistant",
@@ -1024,7 +1084,7 @@ const make = Effect.gen(function* () {
       const promptWith = (notice: string) =>
         continuation.slice(0, 120_000 - notice.length) + notice;
       const messagesToMove = yield* conversation(
-        threadId,
+        thread,
         handoff,
         subagentReports(subagents, extras),
       );
@@ -1266,6 +1326,7 @@ const make = Effect.gen(function* () {
     };
     yield* setHandoff(threadId, "departing", departed, "departed");
     stopRecovering();
+    yield* sendResults(threadId);
     // Either upload may have landed before a reply was lost. Only now can we discard the other.
     const original = handoff.sentBundle?.attachmentId;
     const rebuilt = recovery.upload?.bundle.attachmentId;
@@ -1865,6 +1926,7 @@ const make = Effect.gen(function* () {
     function* (threadId: ThreadId) {
       const shell = yield* threads.getThreadRecords(threadId, []);
       if (shell.thread.handoff === undefined) return;
+      if (shell.thread.handoff.state === "departed") return yield* sendResults(threadId);
       if (shell.thread.handoff.state === "pending") {
         const records = yield* threads.getThreadRecords(threadId, ["runs", "messages"], {
           messageRoles: ["user"],
@@ -1925,6 +1987,14 @@ const make = Effect.gen(function* () {
           (threadId) => settle(threadId).pipe(Effect.forkIn(handoffs)),
           { discard: true },
         );
+        yield* projections
+          .getRecoveryThreadIds("delegated-completions")
+          .pipe(
+            Effect.flatMap(Effect.forEach(sendResults, { discard: true })),
+            Effect.retry({ schedule: resendBackoff, times: 10 }),
+            Effect.ignoreCause({ log: true }),
+            Effect.forkIn(handoffs),
+          );
         // Turns that ended from the snapshot on, during that sweep included, still settle.
         const ended = Option.match(snapshot, {
           onNone: () => threads.streamReactorEvents("lifecycle"),

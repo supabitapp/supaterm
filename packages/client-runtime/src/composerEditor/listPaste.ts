@@ -11,7 +11,7 @@ import {
   renumberFollowingItems,
 } from "./richTextDoc.ts";
 
-type ListPaste = JSONContent & { wholeTasks?: boolean };
+type ListPaste = JSONContent & { wholeTasks?: JSONContent[] };
 
 /**
  * Several lines pasted at the start of a list item continue its list: a pasted list of the same
@@ -44,10 +44,21 @@ export function listToPaste(
       ...lines.map((line, index) => lineItem(line, index + 1)),
     ];
     if (list.type.name === "taskList" && lines.length > 0) {
-      return { type: list.type.name, content: items, wholeTasks: true };
+      return { type: list.type.name, content: items, wholeTasks: items.slice(0, -1) };
     }
   } else if (blocks.every((block) => block.type === "paragraph")) {
     items = blocks.map(lineItem);
+    // Plain lines fill an empty task, which keeps its own checkmark.
+    const fillsTask = !item.firstChild?.content.size;
+    if (
+      list.type.name === "taskList" &&
+      !fillsTask &&
+      blocks.length > 1 &&
+      !blocks.at(-1)?.content?.length
+    ) {
+      const wholeTasks = blocks.slice(0, -1).map((line, index) => lineItem(line, index + 1));
+      return { type: list.type.name, content: items, wholeTasks };
+    }
   } else {
     return undefined;
   }

@@ -5,7 +5,6 @@ import {
   isNetworkPath,
   isPosixAbsolutePath,
   isWindowsAbsolutePath,
-  stripSlashPrefixedWindowsDrive,
 } from "./path.ts";
 
 // Agents also write a range with an en dash (`:42–64`), the way `fileLinkLabel` shows it.
@@ -40,7 +39,10 @@ export function parseFileUrlHref(
       ? `\\\\${uncHostname}${parsed.pathname.replaceAll("/", "\\")}`
       : parsed.pathname;
     if (path.length === 0) return null;
-    return { path: stripSlashPrefixedWindowsDrive(quoteStrayPercents(path)), hash: parsed.hash };
+    return {
+      path: quoteStrayPercents(path).replace(URL_WINDOWS_DRIVE_SLASH_PATTERN, ""),
+      hash: parsed.hash,
+    };
   } catch {
     return null;
   }
@@ -143,24 +145,26 @@ function stripLeadingCurrentDir(path: string, isWindows: boolean): string {
   );
 }
 
+/** A file selected by name can end in a literal `:12-15` or `:05:00`. */
+export function resolveLiteralFilePath(path: string, cwd: string, homeDirectory?: string): string {
+  if (isAbsolutePath(path)) return path;
+  const isWindows = isWindowsAbsolutePath(cwd);
+  if (path.startsWith("~/") || (isWindows && path.startsWith("~\\"))) {
+    return expandHomePath(path, cwd, homeDirectory) ?? path;
+  }
+  return joinPath(cwd, stripLeadingCurrentDir(path, isWindows), isWindows ? "\\" : "/");
+}
+
 export function resolvePathLinkTarget(
   rawPath: string,
   cwd: string,
   homeDirectory?: string,
 ): string {
   const position = splitFilePathPosition(rawPath);
-  const { path } = position;
-
-  let resolvedPath = path;
-  if (path.startsWith("~/") || (isWindowsAbsolutePath(cwd) && path.startsWith("~\\"))) {
-    resolvedPath = expandHomePath(path, cwd, homeDirectory) ?? path;
-  } else if (!isAbsolutePath(path)) {
-    const isWindows = isWindowsAbsolutePath(cwd);
-    const separator: "/" | "\\" = isWindows ? "\\" : "/";
-    resolvedPath = joinPath(cwd, stripLeadingCurrentDir(path, isWindows), separator);
-  }
-
-  return formatFilePathPosition({ ...position, path: resolvedPath });
+  return formatFilePathPosition({
+    ...position,
+    path: resolveLiteralFilePath(position.path, cwd, homeDirectory),
+  });
 }
 
 // A UNC or device share, a drive, or `/`: the part of a folder `..` cannot climb out of.

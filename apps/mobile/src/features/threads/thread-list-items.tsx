@@ -29,7 +29,12 @@ import { RowPressable } from "../../components/ui/RowPressable";
 import { CustomSnoozeSheet } from "./CustomSnoozeSheet";
 import { appAtomRegistry } from "../../state/atom-registry";
 import { threadArrangementOpenAtom } from "../../state/thread-order";
-import { staleThreadRowEnvironmentIdsAtom, threadEnvironment } from "../../state/threads";
+import {
+  captainRequestThreadsAtom,
+  environmentThreadShells,
+  staleThreadRowEnvironmentIdsAtom,
+  threadEnvironment,
+} from "../../state/threads";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { useAtomValue } from "@effect/atom-react";
 import { isEnvironmentConnected } from "@supaterm/client-runtime/connection";
@@ -122,6 +127,7 @@ import {
   resolveThreadPrBadgeAction,
   type ThreadPrPresentation,
 } from "../../state/thread-pr-presentation";
+import { useLaunchFresh } from "../../state/launch-fresh";
 import { useThreadPr } from "../../state/use-thread-pr";
 import { useThreadHasUnsentDraft } from "../../state/use-thread-has-unsent-draft";
 import { scopedThreadKey } from "../../lib/scopedEntities";
@@ -1081,7 +1087,8 @@ export const ThreadListPendingRow = memo(function ThreadListPendingRow(props: {
   const isDraft = pendingTask.kind === "draft";
   const projectCwd = props.project?.workspaceRoot || null;
   // Drafts only; the reads are shared per-project atoms, and queued rows skip them.
-  const projectDefaults = useNewTaskProjectDefaults(isDraft ? props.project : null);
+  const fresh = useLaunchFresh(isDraft);
+  const projectDefaults = useNewTaskProjectDefaults(isDraft ? props.project : null, fresh);
   const draftDefaults = {
     canChooseWorkspace: !projectDefaults.isScratch,
     defaultMode: projectDefaults.defaultWorkspaceMode,
@@ -1090,7 +1097,9 @@ export const ThreadListPendingRow = memo(function ThreadListPendingRow(props: {
   const draftBranchRefs = useBranches({
     environmentId: pendingTask.environmentId,
     cwd:
-      isDraft && pendingDraftBranchNeedsRefs(pendingTask.draft, draftDefaults) ? projectCwd : null,
+      isDraft && fresh && pendingDraftBranchNeedsRefs(pendingTask.draft, draftDefaults)
+        ? projectCwd
+        : null,
   });
   const branch = isDraft
     ? resolvePendingDraftBranch({
@@ -1501,10 +1510,9 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
     },
     m,
   );
-  const rowAccessibilityLabel =
-    hostPressure === null
-      ? baseAccessibilityLabel
-      : `${baseAccessibilityLabel}, ${hostPressure.title}`;
+  const rowAccessibilityLabel = [baseAccessibilityLabel, captainLine?.text, hostPressure?.title]
+    .filter(Boolean)
+    .join(", ");
 
   const visitThread = useAtomCommand(threadEnvironment.visit, { reportFailure: false });
   const markThreadUnread = useAtomCommand(threadEnvironment.markUnread, { reportFailure: false });
@@ -1710,6 +1718,17 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
       ...(hasGroup ? [remove] : []),
     ];
   }, [gt, props.canGroupThreads, props.threadGroups, thread.group]);
+  const captain = captainMenuState(thread, props.captainsEnabled === true);
+  const listedCaptains = useAtomValue(environmentThreadShells.listedCaptainsAtom);
+  const captainClaims = useAtomValue(captainClaimEnvironmentsAtom);
+  const linkedCaptain = linkedCaptainOf(thread);
+  const captainMove = useMemo(
+    () =>
+      props.captainsEnabled === true
+        ? captainMoveMenu(captainsFor([thread], listedCaptains, captainClaims), m)
+        : null,
+    [captainClaims, listedCaptains, m, props.captainsEnabled, thread],
+  );
   const canMarkUnread = canMarkThreadUnread(thread);
   const secondaryMetaItems = useMemo<MenuAction[]>(
     () => [
@@ -1723,8 +1742,40 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
         },
         m,
       ),
+      ...(captainMove === null
+        ? []
+        : [
+            {
+              id: captainMove.id,
+              title: captainMove.title,
+              image: "square.stack.3d.up",
+              ...(captainMove.choices.length === 0 ? {} : { subactions: [...captainMove.choices] }),
+            },
+          ]),
+      // Listed here only when its captain on another machine is gone.
+      ...(linkedCaptain === null
+        ? []
+        : [{ id: "leave-captain", title: gt`Remove from captain`, image: "square.stack.3d.up" }]),
+      ...(captain === undefined
+        ? []
+        : [
+            {
+              id: captain ? "end-captain" : "make-captain",
+              title: captain ? gt`Stop being captain` : gt`Make captain`,
+              image: "square.stack.3d.up",
+            },
+          ]),
     ],
-    [canMarkUnread, gt, m, props.titleRegenerationSupported, isRegeneratingTitle],
+    [
+      canMarkUnread,
+      captain,
+      captainMove,
+      linkedCaptain,
+      gt,
+      m,
+      props.titleRegenerationSupported,
+      isRegeneratingTitle,
+    ],
   );
   const menuActions = useMemo<MenuAction[]>(() => {
     const localized = (action: UnresolvedMenuAction): MenuAction => ({
@@ -2177,7 +2228,8 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
           handoffCount: resolveThreadPreviousProviders(thread).length,
         }
       : null,
-    subagents: thread.runningSubagentCount ?? 0,
+    // A captain's own line counts its threads.
+    subagents: thread.captain ? 0 : (thread.runningSubagentCount ?? 0),
     timeLabel,
     metrics,
     tone: {
@@ -2317,6 +2369,23 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
             query={props.searchQuery ?? ""}
             selected={selected}
           />
+        ) : captainLine ? (
+          <View className="flex-row items-center gap-2">
+            <Text
+              className={cn("min-w-0 flex-1 text-xs", rowItemContent.tone.time)}
+              numberOfLines={1}
+            >
+              {captainLine.text}
+            </Text>
+            {captainLine.working > 0 ? (
+              <View className="flex-row items-center gap-1">
+                <SymbolView name="robot" size={12} tintColorClassName={rowItemContent.tone.icon} />
+                <Text className={cn("text-xs tabular-nums", rowItemContent.tone.text)}>
+                  {captainLine.working}
+                </Text>
+              </View>
+            ) : null}
+          </View>
         ) : null
       }
     />
@@ -2687,6 +2756,7 @@ export function threadRowItemNode(
             size={14}
             displayName={agents.instance.displayName}
             accentColor={agents.instance.accentColor}
+            badgeText={agents.instance.initials}
             showBadge={agents.instance.showBadge}
             surfaceColor={tone.providerSurfaceColor}
             handoffCount={agents.handoffCount}

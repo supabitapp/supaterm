@@ -427,7 +427,10 @@ export function createProjectFaviconUrlAtomFamily<R, E>(input: {
     const { environmentId, cwd } = target;
     const sources = runtime.atom(
       Stream.unwrap(
-        Effect.map(ProjectFaviconUrls.ProjectFaviconUrls, (urls) => urls.changes(target)),
+        (input.beforeMint ?? Effect.void).pipe(
+          Effect.andThen(ProjectFaviconUrls.ProjectFaviconUrls),
+          Effect.map((urls) => urls.changes(target)),
+        ),
       ),
       { initialValue: null },
     );

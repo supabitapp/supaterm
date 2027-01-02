@@ -7,6 +7,8 @@ export const ProviderOptionChoice = Schema.Struct({
   label: TrimmedNonEmptyString,
   description: Schema.optional(TrimmedNonEmptyString),
   isDefault: Schema.optional(Schema.Boolean),
+  /** Values of the model's other options that cannot run with this choice. One side names the pair. */
+  conflictsWith: Schema.optional(Schema.Array(ProviderOptionSelection)),
 });
 export type ProviderOptionChoice = typeof ProviderOptionChoice.Type;
 

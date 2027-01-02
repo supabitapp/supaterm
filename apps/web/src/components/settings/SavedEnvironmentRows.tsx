@@ -16,6 +16,7 @@ import {
   hasSavedBearerRoute,
   connectionErrorText,
   connectionStatusText,
+  connectionStatusTitle,
   environmentMcpUrl,
 } from "@supaterm/client-runtime/connection";
 import { useCopyToClipboard } from "../../hooks/useCopyToClipboard";
@@ -61,7 +62,6 @@ type SavedBackendListRowProps = {
   displayLabel: string;
   removingEnvironmentId: EnvironmentId | null;
   onSetEnabled: (environmentId: EnvironmentId, enabled: boolean) => void;
-  onSetPinned: (environmentId: EnvironmentId, pinned: boolean) => void;
   onRemove: (environment: EnvironmentPresentation) => void;
   onAddRoute: (environment: EnvironmentPresentation) => void;
 };
@@ -145,7 +145,6 @@ export function SavedBackendListRow({
   displayLabel,
   removingEnvironmentId,
   onSetEnabled,
-  onSetPinned,
   onRemove,
   onAddRoute,
 }: SavedBackendListRowProps) {

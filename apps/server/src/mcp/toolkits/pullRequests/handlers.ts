@@ -37,6 +37,7 @@ import { PullRequestProviderError } from "@supaterm/source-control-core/server/P
 import * as ServerConfig from "../../../config.ts";
 import * as GitManager from "../../../git/GitManager.ts";
 import * as Orchestrator from "../../../orchestration-v2/Orchestrator.ts";
+import * as AgentPullRequestEnds from "../../../orchestration-v2/AgentPullRequestEnds.ts";
 import * as PullRequestSyncReactor from "../../../orchestration-v2/PullRequestSyncReactor.ts";
 import { PULL_REQUEST_ENDED_CLOSING } from "../../../orchestration-v2/pullRequestWatch.ts";
 import * as ProjectService from "../../../project/ProjectService.ts";
@@ -407,6 +408,7 @@ const make = Effect.gen(function* () {
   const engine = yield* Orchestrator.OrchestratorV2;
   const reviewGuides = yield* PullRequestReviewGuideService.PullRequestReviewGuideService;
   const watches = yield* PullRequestWatchService.PullRequestWatchService;
+  const agentEnds = yield* AgentPullRequestEnds.AgentPullRequestEnds;
   const pullRequests = yield* PullRequestService.PullRequestService;
   const pullRequestSync = yield* PullRequestSyncReactor.PullRequestSyncReactor;
   const git = yield* GitManager.GitManager;
@@ -1378,6 +1380,8 @@ const make = Effect.gen(function* () {
             : [
                 `query was not applied on ${unsearchedHosts.join(", ")}, which cannot search PRs. PRs from there may not match: check each one${nextCursor === null ? "" : ", and follow nextCursor for more"}.`,
               ]),
+          ...listed.errors.map((error) => error.message),
+          ...(failure === undefined ? [] : ["PRs may be missing from this list."]),
           ...(listed.ended ?? []).map(({ host, repository }) =>
             endedNote({
               name: repository,
@@ -1714,7 +1718,7 @@ const make = Effect.gen(function* () {
             ];
           }
         }
-        const summary = yield* pullRequests
+        const merge = pullRequests
           .runAction({
             replyWithSummary: true,
             ...ref,

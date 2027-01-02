@@ -20,6 +20,7 @@ import { refreshArchivedThreadsForEnvironment } from "../archive/useArchivedThre
 import { pinOrderKeyBetween } from "@supaterm/client-runtime/state/thread-sort";
 import { appAtomRegistry } from "../../state/atom-registry";
 import { environmentServerConfigsAtom } from "../../state/server";
+import { startupListSettingsAtom } from "../../state/startup-shells";
 import { connectedEnvironmentIdsAtom } from "../../state/presentation";
 import { readEnvironmentScope, readEnvironmentScopeDenied } from "../../state/session";
 import { clearComposerDraft } from "../../state/use-composer-drafts";
@@ -51,6 +52,17 @@ import { useStableCallback } from "../../lib/useStableCallback";
 
 function environmentConfigLoaded(environmentId: EnvironmentThreadShell["environmentId"]) {
   return appAtomRegistry.get(environmentServerConfigsAtom).has(environmentId);
+}
+
+/**
+ * Every environment whose config was ever read settles and snoozes. A launch has the rows and their
+ * swipes before the config (`threadListSnoozePresetsAtom`), so what the last one stored counts too.
+ */
+function environmentSupportsTriage(environmentId: EnvironmentThreadShell["environmentId"]) {
+  return (
+    environmentConfigLoaded(environmentId) ||
+    appAtomRegistry.get(startupListSettingsAtom).has(environmentId)
+  );
 }
 
 function environmentSupportsAutoMarkDoneOptOut(
@@ -382,7 +394,7 @@ export function useThreadListActions(): {
           case "unsnooze":
             return unsnoozeThread(thread);
           case "pin":
-            return pinThread(thread, step.orderKey);
+            return pinThread(thread, step.orderKey, true);
           case "reorderActive": {
             const result = await reorderActiveMutation({
               environmentId: thread.environmentId,
@@ -1063,7 +1075,7 @@ export function useThreadListActions(): {
         failures.push(m(msg("This connection cannot change threads.")));
         continue;
       }
-      if (!environmentConfigLoaded(thread.environmentId)) {
+      if (!environmentSupportsTriage(thread.environmentId)) {
         failures.push(
           m(msg("This environment is still connecting. Try again once it is connected.")),
         );
@@ -1130,7 +1142,7 @@ export function useThreadListActions(): {
         failures.push(m(msg("This connection cannot change threads.")));
         continue;
       }
-      if (!environmentConfigLoaded(thread.environmentId)) {
+      if (!environmentSupportsTriage(thread.environmentId)) {
         failures.push(
           m(msg("This environment is still connecting. Try again once it is connected.")),
         );
@@ -1191,7 +1203,7 @@ export function useThreadListActions(): {
         failures.push(m(msg("This connection cannot change threads.")));
         continue;
       }
-      if (!environmentConfigLoaded(thread.environmentId)) {
+      if (!environmentSupportsTriage(thread.environmentId)) {
         failures.push(
           m(
             msg(
@@ -1273,7 +1285,7 @@ export function useThreadListActions(): {
         failures.push(m(msg("This connection cannot change threads.")));
         continue;
       }
-      if (!environmentConfigLoaded(thread.environmentId)) {
+      if (!environmentSupportsTriage(thread.environmentId)) {
         failures.push(
           m(
             msg(

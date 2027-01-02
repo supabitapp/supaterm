@@ -1,6 +1,7 @@
 import { thrownErrorMessage } from "@supaterm/client-runtime/errors";
 import { useState } from "react";
 
+import { ipcErrorMessage } from "~/lib/ipcError";
 import {
   desktopCliCommandStateAtom,
   getDesktopCliCommandBridge,
@@ -37,9 +38,7 @@ export function useDesktopCliCommand() {
             type: "error",
             title: m(FAILURE_TITLES[action]),
             description:
-              error instanceof Error
-                ? (thrownErrorMessage(error, m) ?? error.message)
-                : m(msg("Something went wrong.")),
+              error instanceof Error ? ipcErrorMessage(error) : m(msg("Something went wrong.")),
           }),
         );
       })

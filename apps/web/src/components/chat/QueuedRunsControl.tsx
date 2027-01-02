@@ -12,6 +12,7 @@ import {
 import { composerSummary } from "@supaterm/shared/composerPreview";
 import { isSlashCommand } from "@supaterm/shared/composerTrigger";
 import type { EnvironmentId, MessageId, RunId, ThreadId } from "@supaterm/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@supaterm/contracts/environment";
 import type { ChatAttachment as ContractChatAttachment } from "@supaterm/contracts/chatAttachment";
 import type { KeybindingShortcut } from "@supaterm/contracts/keybindings";
 import { parseGoalCommand } from "@supaterm/contracts/orchestrationV2";
@@ -490,6 +491,7 @@ type QueuedRunMessage = NonNullable<QueuedThreadRun["message"]>;
 /** A queued turn wears its sent form's attribution; only the dashed edge and controls differ. */
 function QueuedMessage(props: {
   readonly environmentId: EnvironmentId;
+  readonly threadRef: ScopedThreadRef;
   readonly message: QueuedRunMessage | undefined;
   readonly previewText: string;
   readonly thumbnails: ReadonlyArray<ChatImageAttachment>;
@@ -567,6 +569,7 @@ function QueuedMessage(props: {
         ) : null}
         {bodyVisible ? (
           <div
+            aria-keyshortcuts={fold !== null ? "Space Shift+Space" : undefined}
             className={cn(
               "flex flex-col gap-2",
               fold !== null && "max-h-96 overflow-auto px-3 pb-2",

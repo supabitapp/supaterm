@@ -32,6 +32,7 @@ import {
 import type { VcsError } from "@supaterm/contracts/vcs";
 
 import * as GitManager from "./GitManager.ts";
+import { gitBool } from "../vcs/checkpointCaptureIndex.ts";
 import * as GitVcsDriver from "../vcs/GitVcsDriver.ts";
 import * as VcsDriverRegistry from "../vcs/VcsDriverRegistry.ts";
 import { withGitActionLease, withGitCheckoutLease } from "../workspace/workspaceLease.ts";
@@ -42,6 +43,12 @@ const AUTO_PULL_BLOCK_MAX_PATHS = 3;
 export interface GitWorkflowCheckoutOptions {
   /** Runs inside the checkout lease before changing HEAD. */
   readonly beforeCheckout?: Effect.Effect<void, GitCommandError>;
+}
+
+interface BlockingBranch {
+  readonly name: string;
+  /** `same`: it has the requested name. `nested`: one of the two names is a parent path of the other. */
+  readonly relation: "same" | "nested";
 }
 
 export class GitWorkflowService extends Context.Service<
@@ -85,6 +92,8 @@ export class GitWorkflowService extends Context.Service<
     readonly invalidateStatus: (cwd: string) => Effect.Effect<void, never>;
     /** The checkout's own HEAD file, inside a linked worktree's admin directory when there is one. */
     readonly headPath: (cwd: string) => Effect.Effect<string | null, never>;
+    /** Where the branch's remote-tracking ref is, or will be after its first push. */
+    readonly trackingRefPath: (cwd: string) => Effect.Effect<string | null, never>;
     readonly pullCurrentBranch: (cwd: string) => Effect.Effect<VcsPullResult, GitCommandError>;
     readonly autoPullDefaultBranch: (
       cwd: string,
@@ -159,6 +168,8 @@ export class GitWorkflowService extends Context.Service<
     readonly pruneWorktrees: GitVcsDriver.GitVcsDriver["Service"]["pruneWorktrees"];
     readonly removeKeepingHead: GitVcsDriver.GitVcsDriver["Service"]["removeKeepingHead"];
     readonly findSavedWorktreeHead: GitVcsDriver.GitVcsDriver["Service"]["findSavedWorktreeHead"];
+    readonly holdsDeletedWorktreeHead: GitVcsDriver.GitVcsDriver["Service"]["holdsDeletedWorktreeHead"];
+    readonly restoreDeletedWorktree: GitVcsDriver.GitVcsDriver["Service"]["restoreDeletedWorktree"];
     readonly forgetWorktreeHead: GitVcsDriver.GitVcsDriver["Service"]["forgetWorktreeHead"];
     readonly deleteLocalBranch: (
       input: GitVcsDriver.GitDeleteLocalBranchInput,
@@ -179,6 +190,21 @@ export class GitWorkflowService extends Context.Service<
     }) => Effect.Effect<{ readonly branch: string }, GitManagerServiceError>;
   }
 >()("supaterm/git/GitWorkflowService") {}
+
+function blockingBranch(
+  branch: string,
+  names: ReadonlyArray<string>,
+  key: (name: string) => string,
+): BlockingBranch | undefined {
+  const wanted = key(branch);
+  const same = names.find((name) => key(name) === wanted);
+  if (same !== undefined) return { name: same, relation: "same" };
+  const nested = names.find((name) => {
+    const existing = key(name);
+    return existing.startsWith(`${wanted}/`) || wanted.startsWith(`${existing}/`);
+  });
+  return nested === undefined ? undefined : { name: nested, relation: "nested" };
+}
 
 function nonRepositoryLocalStatus(): VcsStatusLocalResult {
   return {
@@ -522,6 +548,46 @@ const makeWithGitManager = Effect.fn("GitWorkflowService.makeWithGitManager")(fu
           Effect.orElseSucceed(() => null),
         );
     }),
+    trackingRefPath: Effect.fn("GitWorkflowService.trackingRefPath")(function* (cwd) {
+      return yield* git
+        .execute({
+          operation: "GitWorkflowService.trackingRefPath",
+          cwd,
+          args: [
+            "rev-parse",
+            "--path-format=absolute",
+            "--git-path",
+            "refs/remotes",
+            "--symbolic-full-name",
+            "HEAD",
+            "@{upstream}",
+          ],
+          allowNonZeroExit: true,
+        })
+        .pipe(
+          Effect.flatMap(({ stdout }) => {
+            // Without an upstream Git fails on the last argument, after printing the others.
+            const match = /^([^]+)\nrefs\/heads\/(.+)\n(?:refs\/remotes\/(.+))?/.exec(stdout);
+            // Git echoes that argument when the upstream is configured but its ref is missing.
+            if (match && stdout.endsWith("\n@{upstream}\n")) {
+              return git
+                .execute({
+                  operation: "GitWorkflowService.trackingRefPath",
+                  cwd,
+                  args: ["for-each-ref", "--format=%(upstream)", `refs/heads/${match[2]}`],
+                })
+                .pipe(
+                  Effect.map((upstream) => {
+                    const remoteRef = /^refs\/remotes\/(.+)/.exec(upstream.stdout)?.[1];
+                    return `${match[1]}/${remoteRef ?? `origin/${match[2]}`}`;
+                  }),
+                );
+            }
+            return Effect.succeed(match && `${match[1]}/${match[3] ?? `origin/${match[2]}`}`);
+          }),
+          Effect.orElseSucceed(() => null),
+        );
+    }),
     pullCurrentBranch: Effect.fn("GitWorkflowService.pullCurrentBranch")(function (cwd) {
       return withPullCheckoutLease(
         "GitWorkflowService.pullCurrentBranch",
@@ -681,6 +747,8 @@ const makeWithGitManager = Effect.fn("GitWorkflowService.makeWithGitManager")(fu
         Effect.andThen(git.findSavedWorktreeHead(input)),
       );
     }),
+    holdsDeletedWorktreeHead: git.holdsDeletedWorktreeHead,
+    restoreDeletedWorktree: git.restoreDeletedWorktree,
     forgetWorktreeHead: Effect.fn("GitWorkflowService.forgetWorktreeHead")(function (input) {
       return ensureGitCommand("GitWorkflowService.forgetWorktreeHead", input.cwd).pipe(
         Effect.andThen(git.forgetWorktreeHead(input)),

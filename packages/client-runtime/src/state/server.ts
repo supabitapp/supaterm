@@ -1057,6 +1057,12 @@ export function createServerEnvironmentAtoms<R, E>(
     ) => Atom.Atom<ServerConfig | null>;
     /** Machine refresh replies carry no providers; the config stream already delivers them. */
     readonly omitRefreshedProviders?: boolean;
+    /**
+     * For a host that shows thread rows before it reads any config: what it knows of these settings
+     * by then. Used only while an environment's config is not read, so hidden threads never show.
+     * Each config that is read replaces its entry, so a list that opens later starts from that.
+     */
+    readonly startupListSettingsAtom?: Atom.Atom<Map<EnvironmentId, ThreadListSettings>>;
   },
 ) {
   const configScheduler = createAtomCommandScheduler();
@@ -1086,16 +1092,21 @@ export function createServerEnvironmentAtoms<R, E>(
     (subscription) =>
       subscription.omitKeybindings !== true && subscription.keybindingsOverridesOnly === true,
   );
-  const configProjectionStreamFamily = Atom.family((environmentId: EnvironmentId) =>
-    groupUpdates(
-      runtime.atom(
-        Stream.unwrap(
-          Effect.map(EnvironmentServers.EnvironmentServers, (servers) =>
-            servers.projection(environmentId),
-          ),
+  const configProjectionSourceFamily = Atom.family((environmentId: EnvironmentId) =>
+    runtime.atom(
+      Stream.unwrap(
+        Effect.map(EnvironmentServers.EnvironmentServers, (servers) =>
+          servers.projection(environmentId),
         ),
       ),
     ),
+  );
+  /** True once the cached config is read, also when none was saved. */
+  const configCacheReadAtom = Atom.family((environmentId: EnvironmentId) =>
+    Atom.make((get) => !AsyncResult.isInitial(get(configProjectionSourceFamily(environmentId)))),
+  );
+  const configProjectionStreamFamily = Atom.family((environmentId: EnvironmentId) =>
+    groupUpdates(configProjectionSourceFamily(environmentId)),
   );
   const configProjectionFamily = Atom.family((environmentId: EnvironmentId) =>
     Atom.make((get) => {
@@ -1211,24 +1222,38 @@ export function createServerEnvironmentAtoms<R, E>(
       Atom.withLabel(`environment-data:server:settings:${environmentId}`),
     ),
   );
+  const listSettings = (
+    get: Atom.AtomContext,
+    environmentId: EnvironmentId,
+  ): { readonly settings: ThreadListSettings | null; readonly fromConfig: boolean } => {
+    const settings = get(settingsValueAtom(environmentId));
+    const lastKnown =
+      options.startupListSettingsAtom === undefined
+        ? undefined
+        : get(options.startupListSettingsAtom);
+    if (settings === null) {
+      return { settings: lastKnown?.get(environmentId) ?? null, fromConfig: false };
+    }
+    lastKnown?.set(environmentId, settings);
+    return { settings, fromConfig: true };
+  };
   const hiddenThreadTagsAtom = Atom.family((environmentId: EnvironmentId) =>
     Atom.make((get) => {
-      const settings = get(settingsValueAtom(environmentId));
-      // Only an unknown filter (undefined) may use a replacement cache. Null means hiding is off.
-      const previous = Option.getOrUndefined(get.self<ReadonlyArray<string> | null | undefined>());
-      if (settings === null) return previous;
-      if (previous !== undefined && get(options.initialConfigValueAtom(environmentId)) === null) {
+      const { settings, fromConfig } = listSettings(get, environmentId);
+      const next = { tags: settings === null ? null : hiddenTagsOf(settings), fromConfig };
+      // Only a filter that no config has confirmed yet may use a replacement cache.
+      const previous = Option.getOrUndefined(get.self<typeof next>());
+      if (previous?.fromConfig !== true) return next;
+      if (!fromConfig) return previous;
+      if (get(options.initialConfigValueAtom(environmentId)) === null) {
         const projection = get(configProjectionFamily(environmentId));
         if (!AsyncResult.isSuccess(projection) || projection.value.source === "cache")
           return previous;
       }
-      if (!settings.hideTaggedThreads) return null;
-      // Tags are trimmed on write; trim hand-edited entries so " private" still matches.
-      const tags = settings.hiddenThreadTags.map((tag) => tag.trim()).filter((tag) => tag !== "");
-      return tags.length > 0 ? tags : null;
+      return next;
     }).pipe(
       Atom.setIdleTTL(0),
-      Atom.map((tags) => tags ?? null),
+      Atom.map(({ tags }) => tags),
       // Trimming makes a new array on every settings push; keep equal lists stable.
       Atom.withEquality(
         (a: ReadonlyArray<string> | null, b: ReadonlyArray<string> | null) =>
@@ -1649,6 +1674,7 @@ export function createServerEnvironmentAtoms<R, E>(
       updateSettings,
     ),
     hiddenThreadTagsAtom,
+    hiddenThreadTagsUnreadAtom,
     threadGroupsEnabledAtom,
     canDisableAgentMcpServersAtom,
     mcpSignInDismissalsAtom,

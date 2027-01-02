@@ -103,6 +103,12 @@ describe("isServerNetworkAccessible", () => {
   });
 });
 
+describe("parseManualDesktopSshTarget", () => {
+  it.each(["22", "۲۲", "٢٢"])("reads port %s as 22", (port) => {
+    expect(parseManualDesktopSshTarget({ host: "example.com", username: "", port }).port).toBe(22);
+  });
+});
+
 describe("resolveLocalVersionStatusLabel", () => {
   const baseState: DesktopUpdateState = {
     enabled: true,

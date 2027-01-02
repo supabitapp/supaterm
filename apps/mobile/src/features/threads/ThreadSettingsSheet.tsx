@@ -91,6 +91,7 @@ import { selectThreadModel } from "../../state/thread-model-selection";
 import { useThreadSelection } from "../../state/use-thread-selection";
 import { useSelectedThreadWorktree } from "../../state/use-selected-thread-worktree";
 import { providerWorkspaceSnapshotRefresh } from "../../state/provider-workspace-snapshot-refresh";
+import { threadProviderSwitchAwaitsWorktree } from "@supaterm/client-runtime/state/thread-workflows";
 import { threadAllowsProviderSwitch } from "../../state/thread-provider-switching";
 import { useEnvironmentQuery } from "../../state/query";
 import { environmentServerConfigsAtom, serverEnvironment } from "../../state/server";
@@ -244,6 +245,7 @@ type ThreadSettingsSessionProps = {
   readonly cwd: string | null;
   readonly providerInstanceId?: ProviderInstanceId;
   readonly lockedProviderInstanceId?: ProviderInstanceId;
+  readonly providerSwitchAwaitsWorktree?: boolean;
   readonly providerGroups: ReadonlyArray<ProviderGroup>;
   readonly selectedModel: ModelSelection | null;
   readonly prompt: string;
@@ -268,6 +270,7 @@ type ThreadSettingsSessionValue = {
   readonly noModel: NoModelChoice | undefined;
   readonly environmentId: EnvironmentId | null;
   readonly providerInstanceId?: ProviderInstanceId;
+  readonly providerSwitchAwaitsWorktree: boolean;
   readonly providerGroups: ReadonlyArray<ProviderGroup>;
   readonly favoriteKeys: ReadonlySet<string>;
   readonly favoritesLoaded: boolean;
@@ -1452,6 +1455,11 @@ function ExistingThreadSettings(props: {
       cwd={selectedThreadCwd}
       providerInstanceId={modelSelection.instanceId}
       {...(lockedProviderInstanceId ? { lockedProviderInstanceId } : {})}
+      providerSwitchAwaitsWorktree={
+        threadProviderSwitchAwaitsWorktree(structure?.projection) &&
+        buildModelOptions(serverConfig, modelSelection, undefined, selectedThread.projectId)
+          .length > modelOptions.length
+      }
       providerGroups={groupByProvider(modelOptions)}
       selectedModel={modelSelection}
       prompt={prompt}

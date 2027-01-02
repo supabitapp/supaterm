@@ -1,3 +1,4 @@
+import { EnvironmentId } from "@supaterm/contracts/baseSchemas";
 import { ORCHESTRATION_PROTOCOL_VERSION } from "@supaterm/contracts/environment";
 import { describe, expect, it } from "@effect/vitest";
 import type * as Duration from "effect/Duration";

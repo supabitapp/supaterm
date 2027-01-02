@@ -32,6 +32,7 @@ import * as EnvironmentRegistry from "../connection/registry.ts";
 import * as EnvironmentSupervisor from "../connection/supervisor.ts";
 import type { WsRpcProtocolClient } from "../rpc/protocol.ts";
 import type * as RpcSession from "../rpc/session.ts";
+import type { EnvironmentCatalogState } from "./connections.ts";
 import { EMPTY_SHELL_STATE, type EnvironmentShellState } from "./shell.ts";
 import { applyShellStreamEvent, type ShellStreamEvent } from "./shellReducer.ts";
 import {
@@ -331,6 +332,11 @@ const makeAtoms = Effect.fn(function* () {
     _environmentId,
     stream,
   ) => Stream.provideService(stream, EnvironmentSupervisor.EnvironmentSupervisor, supervisor);
+  const hiddenTags = Atom.make<ReadonlyArray<string> | null>(null);
+  const catalog = Atom.make<EnvironmentCatalogState>({
+    isReady: true,
+    entries: new Map([[environmentId, { target: TARGET, profile: Option.none(), enabled: true }]]),
+  });
   const runtime = Atom.runtime(
     Layer.mergeAll(
       Layer.succeed(
@@ -354,7 +360,11 @@ const makeAtoms = Effect.fn(function* () {
     replies,
     requests,
     requestLog,
-    atoms: createOlderDoneThreadAtoms(runtime, () => shellState),
+    atoms: createOlderDoneThreadAtoms(runtime, () => shellState, {
+      catalogValueAtom: catalog,
+      hiddenThreadTagsAtom: () => hiddenTags,
+    }),
+    hiddenTags,
     registry,
     setShell: (state: Partial<EnvironmentShellState>) =>
       registry.set(shellState, AsyncResult.success({ ...EMPTY_SHELL_STATE, ...state })),

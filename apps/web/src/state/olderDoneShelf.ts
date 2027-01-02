@@ -112,7 +112,7 @@ export function readUnloadedThreadCount(
 ): number {
   return unloadedOlderDoneCount({
     olderDone: (environmentId) =>
-      appAtomRegistry.get(olderDoneThreads.olderDoneAtom(environmentId)),
+      appAtomRegistry.get(olderDoneThreads.withAllDelegatedAtom(environmentId)),
     scopes: [...new Set(members.map((member) => member.environmentId))].map((environmentId) => ({
       environmentId,
       projectIds: members.flatMap((member) =>

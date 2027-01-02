@@ -65,11 +65,12 @@ export class PeerForwarding extends Context.Service<
       environmentId: EnvironmentId,
       input: OrchestratorMcpThreadReadInput,
     ) => Effect.Effect<OrchestratorMcpThreadReadResult, OrchestratorMcpFailure>;
-    /** `supaterm_thread_interrupt` there. */
+    /** `supaterm_thread_interrupt` there, only while the thread is under `captainClaimId` if given. */
     readonly interruptThread: (
       scope: Scope,
       environmentId: EnvironmentId,
       input: OrchestratorMcpThreadInterruptInput,
+      captainClaimId?: string,
     ) => Effect.Effect<OrchestratorMcpThreadInterruptResult, OrchestratorMcpFailure>;
     /**
      * Marks a thread there Done, or reopens it, as `supaterm_thread_organize` does. A refusal
@@ -276,6 +277,7 @@ const make = Effect.gen(function* () {
     scope,
     environmentId,
     input,
+    captainClaimId,
   ) =>
     forward<OrchestratorMcpThreadInterruptResult>(
       scope,
@@ -284,6 +286,7 @@ const make = Effect.gen(function* () {
       OrchestratorMcpThreadInterruptResult,
       environmentId,
       input,
+      captainClaimId === undefined ? undefined : { captainClaimId },
     );
 
   const setThreadDone: PeerForwarding["Service"]["setThreadDone"] = Effect.fn(
@@ -351,12 +354,23 @@ const make = Effect.gen(function* () {
       OrchestratorMcpFailure
     > = tool.name === "supaterm_thread_wait"
       ? (validateThreadWaitTimeoutMs((params as OrchestratorMcpThreadWaitInput).timeoutMs).pipe(
-          Effect.flatMap((timeoutMs) =>
-            waitForThread(scope, environmentId, {
-              ...(params as OrchestratorMcpThreadWaitInput),
-              timeoutMs,
-            }),
-          ),
+          Effect.flatMap((timeoutMs) => {
+            const wait = (timeoutMs: number) =>
+              waitForThread(scope, environmentId, {
+                ...(params as OrchestratorMcpThreadWaitInput),
+                timeoutMs,
+              });
+            if (scope.thread === undefined) return wait(timeoutMs);
+            // The peer cannot see a steer sent here, so end its wait by asking where things stand.
+            const steered = threads.awaitUserSteer(scope.thread.threadId);
+            return wait(timeoutMs).pipe(
+              Effect.asSome,
+              Effect.raceFirst(Effect.as(steered, Option.none<OrchestratorMcpThreadWaitResult>())),
+              Effect.flatMap(Option.match({ onNone: () => wait(1), onSome: Effect.succeed })),
+            );
+          }),
+          // For this server's own followers, which wait without an agent.
+          Effect.map(({ captainClaimId: _, ...answer }) => answer),
         ) as Effect.Effect<Tool.Success<typeof tool>, OrchestratorMcpFailure>)
       : newest === undefined
         ? forwardTool(params)

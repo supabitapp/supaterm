@@ -7,7 +7,7 @@ import {
 import { resolveServerBackgroundActivitySettings } from "@supaterm/shared/backgroundActivitySettings";
 import { applyServerSettingsPatch } from "@supaterm/shared/serverSettings";
 import * as Equal from "effect/Equal";
-import { msg } from "gt-i18n";
+import { type M, msg } from "gt-i18n";
 
 import {
   type EnvironmentWriteOutcome,
@@ -15,6 +15,7 @@ import {
   writeToEnvironments,
 } from "./environmentMatrix.ts";
 import { replanScopedWrite } from "./scopedSettings.ts";
+import { atomCommandFailureMessage, isAtomCommandInterrupted } from "./state/runtime.ts";
 import type { AtomCommandResult } from "./state/runtime.ts";
 
 const OWN_ECHO_LIMIT = 8;
@@ -162,6 +163,28 @@ export function droppedSettingKeys(
   });
 }
 
+const UNSUPPORTED_SETTING = msg(
+  "This environment does not support this setting. Update Supaterm on it.",
+);
+
+/** Saves run independently, but a second alert must not replace one still on screen. */
+export function createSettingsSaveReporter(show: (message: string, m: M) => Promise<unknown>) {
+  let pending: Promise<unknown> = Promise.resolve();
+  return (
+    write: Readonly<{ label: string; previous: ServerSettings; patch: ServerSettingsPatch }>,
+    result: AtomCommandResult<ServerSettings, unknown>,
+    m: M,
+  ) => {
+    if (isAtomCommandInterrupted(result)) return;
+    if (result._tag === "Success" && droppedSettingKeys(write, result.value).length === 0) return;
+    const error =
+      result._tag === "Failure" ? atomCommandFailureMessage(result, m) : m(UNSUPPORTED_SETTING);
+    const message = m(msg`${{ environment: write.label }}: ${{ error }}`);
+    const present = () => show(message, m);
+    pending = pending.then(present, present);
+  };
+}
+
 /** Saves what `plan` makes of the targets, planned again from the newest settings when its turn comes. */
 export function saveScopedWrites<
   Target extends {
@@ -202,7 +225,7 @@ export function saveScopedWrites<
     return result._tag === "Success" &&
       sent !== null &&
       droppedSettingKeys(sent, result.value).length > 0
-      ? { refused: msg("This environment does not support this setting. Update Supaterm on it.") }
+      ? { refused: UNSUPPORTED_SETTING }
       : result;
   });
 }

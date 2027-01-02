@@ -7,6 +7,7 @@ import {
 } from "@supaterm/client-runtime/secret-request";
 import * as Dialog from "./ui/Dialog";
 import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@supaterm/contracts/environment";
 import { ComposerContextId } from "@supaterm/contracts/composerContext";
 import { useAtomValue } from "@effect/atom-react";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
@@ -65,6 +66,7 @@ export function ComposerEditor({
   draftKey,
   hidden,
   environmentId,
+  threadRef = null,
   onOpenMention,
   onOpenAttachment,
   chipsInert,

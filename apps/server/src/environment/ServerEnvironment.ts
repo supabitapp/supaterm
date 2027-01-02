@@ -316,6 +316,7 @@ const make = Effect.fn("ServerEnvironment.make")(function* <R>(
       scratchHandoffGzip: true,
       runScopedThreadWait: true,
       delegationClaims: true,
+      captainClaims: true,
       mcpApprovalCodes: true,
       peerLinkPairingCodes: true,
       peerLinkCreateOnly: true,

@@ -58,9 +58,11 @@ export function fillPendingSecretRequest(
   environmentId: EnvironmentId,
   threadId: string,
   value: string,
+  /** Takes the key out of the draft; false leaves the field empty. */
+  consume: () => boolean,
 ) {
   const requests = pendingRequests.get(`${environmentId}\u0000${threadId}`);
-  return requests ? [...requests].reverse().some((fill) => fill(value)) : false;
+  return requests ? [...requests].reverse().some((fill) => fill(value, consume)) : false;
 }
 
 const NO_SOURCES: ReadonlyArray<SecretRequestSource> = [];
@@ -175,15 +177,17 @@ function PendingSecretRequestForm(props: {
       (candidate) => candidate.masked && !secretRequestValue(values, candidate.key).trim(),
     );
     if (!input) return false;
-    setError(null);
-    setValues((current) => ({ ...current, [input.key]: value }));
+    if (consume()) {
+      setError(null);
+      setValues({ ...latestValues.current, [input.key]: value });
+    }
     return true;
   });
   const requestKey = `${props.environmentId}\u0000${item.threadId}`;
   // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- register the mounted request as a paste target for this thread
   useEffect(() => {
     const requests = pendingRequests.get(requestKey) ?? new Set<FillSecret>();
-    const take = (value: string) => fill(value);
+    const take: FillSecret = (value, consume) => fill(value, consume);
     pendingRequests.set(requestKey, requests.add(take));
     return () => {
       requests.delete(take);

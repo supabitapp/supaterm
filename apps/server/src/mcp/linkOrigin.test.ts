@@ -104,7 +104,12 @@ const makeTestLayer = () => {
   const layerOrchestrator = ProviderReplayHarness.layerWithRegistry(
     { name: "link-origin" },
     ProviderAdapterRegistry.layerFromAdapters([adapter]),
-    { databaseLayer: layerDatabase, runEffectWorker: false, threadGroupsEnabled: true },
+    {
+      databaseLayer: layerDatabase,
+      runEffectWorker: false,
+      threadGroupsEnabled: true,
+      settings: { captainsEnabled: true },
+    },
   );
   const layerOrchestration = ThreadManagement.layer.pipe(
     Layer.provideMerge(CommandReceiptStore.layer.pipe(Layer.provide(layerDatabase))),
@@ -391,6 +396,22 @@ it.layer(makeTestLayer())("work a link starts", (it) => {
       // Handoff sources of every version match this exact text to release a move that never landed.
       const imported = "thread:import:0123456789abcdef0123456789abcdef";
       assert.equal(yield* missing(imported), `Thread ${imported} is no longer available.`);
+    }),
+  );
+
+  it.effect("rejects a different launch message under an accepted clientRequestId", () =>
+    Effect.gen(function* () {
+      const request = { clientRequestId: "review", message: "Review the importer." };
+      const id = yield* launch(laptop, "Review", request);
+      assert.equal(yield* launch(laptop, "Review", request), id);
+      const changed = yield* call(laptop, "supaterm_thread_launch", {
+        projectId,
+        title: "Review",
+        ...request,
+        message: "Review the exporter.",
+      });
+      assert.equal(failureOf(changed)?.code, "invalid_request");
+      assert.include(failureOf(changed)?.message ?? "", "different message");
     }),
   );
 
@@ -900,6 +921,32 @@ it.layer(makeTestLayer())("work a link starts", (it) => {
       yield* Fiber.join(lateClaim);
       assert.isDefined(joinedGroup);
       assert.deepEqual(yield* groupOf(parent), joinedGroup);
+      // So does a thread that the user adds after the undo has read the group's members.
+      yield* setGroup(parent, null);
+      let addedTo: ThreadGroup | undefined;
+      const joinedAfterRead: typeof threads = {
+        ...threads,
+        getShellSnapshot: (input) =>
+          threads.getShellSnapshot(input).pipe(
+            Effect.tap(() =>
+              Effect.gen(function* () {
+                if (addedTo !== undefined) return;
+                addedTo = (yield* groupOf(parent)) ?? undefined;
+                yield* setGroup(beside, addedTo ?? null);
+              }).pipe(Effect.orDie),
+            ),
+          ),
+      };
+      yield* SpawnGroup.groupSpawnedThread(
+        agent(true),
+        joinedAfterRead,
+        parent,
+        () => Effect.fail("unsupported"),
+        "environment:laptop:thread:joined-after-read",
+      );
+      assert.isDefined(addedTo);
+      assert.deepEqual(yield* groupOf(beside), addedTo);
+      assert.deepEqual(yield* groupOf(parent), addedTo);
       yield* setGroup(parent, shared);
 
       // Off again: the threads keep their group, and no result shows it.

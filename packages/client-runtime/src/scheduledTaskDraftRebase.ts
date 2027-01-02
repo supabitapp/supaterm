@@ -46,7 +46,6 @@ function takeRemote<T extends object>(
 /**
  * A group follows the server until the user changes one of its fields. Its base stays behind from
  * then on, so a later server value that happens to match the user's does not release the group.
- * A kept group's `saved*` field still follows the server: it decides what the save sends.
  * `movedElsewhere` tells whether the server changed a field the user edited: that field is kept.
  */
 function rebaseFields<T extends object>(
@@ -63,8 +62,10 @@ function rebaseFields<T extends object>(
       ? []
       : keys.filter((key) => !sameValue(session.base[key], session.draft[key]));
     if (kept || edited.length > 0) {
+      // A webhook's `saved*` field decides what the save sends, so it still follows the server.
+      // `savedRunAt` holds the edited time's UTC offset for an hour that repeats, so it stays.
       const baseline = keys.find((key) => String(key).startsWith("saved"));
-      if (baseline !== undefined) {
+      if (baseline !== undefined && baseline !== "savedRunAt") {
         rebased = {
           base: rebased.base,
           draft: { ...rebased.draft, [baseline]: remote[baseline] },
@@ -109,6 +110,21 @@ export function rebaseScheduledTaskFields<T extends { readonly projectId: unknow
   );
 }
 
+function belongsToScheduleType(key: PropertyKey, type: unknown) {
+  switch (key) {
+    case "timeOfDay":
+    case "weekdays":
+      return type === "fixed" || type === "fixed_time";
+    case "runAt":
+    case "savedRunAt":
+      return type === "once";
+    case "intervalMinutes":
+      return type === "interval";
+    default:
+      return type === "webhook";
+  }
+}
+
 /** `rebaseScheduledTaskFields` for the schedule, whose fields only combine within one type. */
 export function rebaseScheduledTaskSchedule<
   T extends {
@@ -149,14 +165,7 @@ export function rebaseScheduledTaskSchedule<
     return takeRemote(session, keys, remote);
   }
   // A type changed elsewhere contests the whole edited schedule, whichever field was edited.
-  const contested =
-    base[mode] === remote[mode]
-      ? keys.filter(
-          (key) =>
-            !unused.includes(key) && movedElsewhere(key) && !sameValue(base[key], draft[key]),
-        )
-      : [mode];
-  return contested.length > 0 ? keep(session, contested) : session;
+  return keep(session, [mode]);
 }
 
 type MobileScheduleDraft = WebhookDedupeDraft & {

@@ -52,6 +52,7 @@ vi.mock("../../lib/uuid", () => {
   let nextGrant = 0;
   return { uuidv4: () => `test-grant-${++nextGrant}` };
 });
+vi.mock("../../state/launch-fresh", () => ({ launchFreshAtom: Atom.make(true) }));
 vi.mock("../../lib/protectedData", () => ({ whenProtectedDataAvailable: async () => {} }));
 vi.mock("../../lib/appState", () => ({ subscribeAppActive: () => () => {} }));
 vi.mock("../../native/voiceTranscription", () => ({ getLocalVoiceTranscriber: async () => null }));
@@ -65,15 +66,15 @@ vi.mock("../../state/presentation", () => ({
   environmentPresentations: {
     presentationAtom: Atom.family((id: string) => {
       mocks.probe(id);
-      return Atom.make({
+      return Atom.make((get) => ({
         entry: { target: { label: id } },
-        connection: { phase: id === "offline" ? "offline" : "connected" },
+        connection: { phase: id === "offline" || get(link(id)) === null ? "offline" : "connected" },
         serverConfig: {
           environment: {
             capabilities: { voiceTranscription: true, cloudVoiceTranscription: true },
           },
         },
-      });
+      }));
     }),
   },
 }));
@@ -105,6 +106,21 @@ vi.mock("../../state/session", async () => {
     sessionHasScope: (granted: boolean) => granted,
   };
 });
+
+const readyStatus = () =>
+  Response.json({
+    supported: true,
+    state: "ready",
+    modelId: "fixture",
+    model: "Fixture",
+    size: 1,
+    supportsStreaming: false,
+    supportsTranslation: false,
+    acceleration: "cpu",
+    modelUnloadTimeout: "never",
+    gpuDevices: [],
+    benchmarkTier: "cpu",
+  });
 
 it.each(["secure store", "marker"])(
   "revokes across restarts when writing the %s fails",
@@ -186,21 +202,7 @@ it("keeps local as the default and never reuses consent for a reselected host", 
     );
     expect(mocks.fetch).not.toHaveBeenCalled();
     mocks.fetch
-      .mockResolvedValueOnce(
-        Response.json({
-          supported: true,
-          state: "ready",
-          modelId: "fixture",
-          model: "Fixture",
-          size: 1,
-          supportsStreaming: false,
-          supportsTranslation: false,
-          acceleration: "cpu",
-          modelUnloadTimeout: "never",
-          gpuDevices: [],
-          benchmarkTier: "cpu",
-        }),
-      )
+      .mockResolvedValueOnce(readyStatus())
       .mockResolvedValueOnce(Response.json({ text: "hello" }));
     const options = { signal: new AbortController().signal };
     const recording = await current!.prepare(options);

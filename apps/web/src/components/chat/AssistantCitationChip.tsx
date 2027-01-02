@@ -1,6 +1,7 @@
 import { scopedThreadKey, scopeThreadRef } from "@supaterm/client-runtime/environment";
 import type { AssistantCitation } from "@supaterm/contracts/assistantCitations";
 import type { ResponseContextRecord } from "@supaterm/contracts/composerContext";
+import type { ScopedThreadRef } from "@supaterm/contracts/environment";
 import {
   assistantCitationExcerpt,
   assistantCitationLabel,
@@ -42,7 +43,10 @@ import { composerFloatingLayerProps } from "./composerEventScope";
 import { textDirection } from "~/textDirection";
 import { useGT } from "gt-react";
 
-function useCitationSourceLinkProps(citation: AssistantCitation) {
+function useCitationSourceLinkProps(
+  citation: AssistantCitation,
+  threadRef: ScopedThreadRef | null,
+) {
   const navigate = useNavigate();
   const parentThreadId = useSideChatParentId(
     scopeThreadRef(citation.environmentId, citation.threadId),
@@ -55,7 +59,7 @@ function useCitationSourceLinkProps(citation: AssistantCitation) {
         return;
       }
       event.preventDefault();
-      openAssistantCitation(navigate, citation, parentThreadId);
+      openAssistantCitation(navigate, citation, threadRef);
     },
   };
 }
@@ -111,9 +115,12 @@ export function ResponseReplyBarLink({ citation }: { citation: AssistantCitation
 
 export function ResponseReplyQuote({
   record,
+  threadRef,
   copyMarkdown,
 }: {
   record: ResponseContextRecord;
+  /** The thread the reply shows in. */
+  threadRef: ScopedThreadRef | null;
   copyMarkdown: string;
 }) {
   const gt = useGT();
@@ -163,7 +170,7 @@ export function AssistantCitationChip({
 }) {
   const gt = useGT();
   const view = useOwnerWindow();
-  const sourceLinkProps = useCitationSourceLinkProps(citation);
+  const sourceLinkProps = useCitationSourceLinkProps(citation, threadRef);
   const commentInputRef = useRef<HTMLTextAreaElement>(null);
   const commentPopupRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);

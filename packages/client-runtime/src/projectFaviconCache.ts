@@ -213,6 +213,10 @@ export function createProjectFaviconCache(input: {
     await clearing;
     const startGeneration = generation;
     const startRevision = environmentRevisions.get(target.environmentId) ?? 0;
+    const isCleared = () =>
+      startGeneration !== generation ||
+      startRevision !== (environmentRevisions.get(target.environmentId) ?? 0);
+    while (clearing) await clearing;
     await hydrate();
     if (signal.aborted || source === null) return peek(target);
     const { appearance } = target;
@@ -250,13 +254,7 @@ export function createProjectFaviconCache(input: {
     }
     try {
       const dataUrl = await input.load(url, signal);
-      if (
-        signal.aborted ||
-        startGeneration !== generation ||
-        startRevision !== (environmentRevisions.get(target.environmentId) ?? 0)
-      ) {
-        return peek(target);
-      }
+      if (signal.aborted || isCleared()) return peek(target);
       if (isImageDataUrl(dataUrl)) {
         save(dataUrl);
         trim();

@@ -1,5 +1,6 @@
 import {
   VoiceInputController,
+  retriesKeptDictation,
   voiceInputBlocksSubmission,
   type VoiceDraftSnapshot,
   type VoiceInputControllerDependencies,

@@ -122,6 +122,14 @@ export const layer = Layer.sync(BackgroundCompactions, () => {
         );
       }),
     ),
+    restore: Effect.fn("BackgroundCompactions.restore")((copy) =>
+      Effect.sync(() => {
+        const entry = entries.get(copy.providerThreadId);
+        if (entry?.state !== "applying" || entry.prepared !== copy.prepared) return false;
+        entries.set(copy.providerThreadId, { ...entry, state: "ready" });
+        return true;
+      }),
+    ),
     reserve: Effect.fn("BackgroundCompactions.reserve")((source) =>
       Effect.sync(() => {
         if (current(source.providerThreadId) !== undefined) return false;

@@ -88,6 +88,7 @@ import {
   useRemoteEnvironmentRuntime,
 } from "../../state/use-remote-environment-registry";
 import { useNewTaskFlow } from "./new-task-flow-provider";
+import { useNewTaskProjectScopes } from "./use-new-task-project-scopes";
 import {
   nextEnvironmentId,
   useHardwareKeyboardCommand,
@@ -704,8 +705,15 @@ export function NewTaskDraftScreen(props: {
     ) {
       return null;
     }
-    const draft = getComposerDraftSnapshot(draftKey);
     if (appAtomRegistry.get(composerContextImportsAtom)[draftKey]) return null;
+    const captainCommand = selectedEnvironmentServerConfig?.settings.captainsEnabled
+      ? parseCaptainCommand(getComposerDraftSnapshot(draftKey).text)
+      : null;
+    if (captainCommand) {
+      updateComposerDraftSettings(draftKey, { captain: true });
+      setComposerDraftText(draftKey, captainCommand.prompt);
+    }
+    const draft = getComposerDraftSnapshot(draftKey);
     const modelSelection =
       resolveSelectableModelSelection(
         selectedEnvironmentServerConfig,

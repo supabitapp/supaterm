@@ -284,7 +284,7 @@ export function indirectUploadRoute(
 /** A loopback or LAN host answers within a few seconds or is not there. */
 export function isNearbyAddress(httpBaseUrl: string): boolean {
   try {
-    const kind = directAddressKind(new URL(httpBaseUrl).hostname);
+    const kind = directAddressKind(hostnameOf(httpBaseUrl));
     return kind === "loopback" || kind === "lan";
   } catch {
     return false;

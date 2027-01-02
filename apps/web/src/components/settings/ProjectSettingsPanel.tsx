@@ -267,10 +267,16 @@ function ProjectDetail({
   const environmentById = new Map(
     environments.map((environment) => [environment.environmentId, environment]),
   );
-  const editableIds = useEnvironmentsWithScope(allMembers, AuthOrchestrationOperateScope);
+  const editableIds = useEnvironmentsWithScope(
+    allMembers.filter((member) => !member.offline),
+    AuthOrchestrationOperateScope,
+  );
   const canEditGroup = group.memberProjects.every((member) =>
     editableIds.has(member.environmentId),
   );
+  const offlineMember = group.memberProjects.find((member) => member.offline);
+  const offlineLabel = offlineMember?.environmentLabel ?? gt`Environment`;
+  const offlineName = <bdi dir={textDirection(offlineLabel)}>{offlineLabel}</bdi>;
   // `group` is also its preferred checkout; its members can start with another machine.
   const filePickerProject =
     [group, ...group.memberProjects].find((checkout) => {

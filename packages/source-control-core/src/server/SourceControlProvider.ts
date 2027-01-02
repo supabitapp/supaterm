@@ -126,10 +126,15 @@ export function repositoryPathFromRemoteUrl(url: string | null): string | null {
     return null;
   }
 
-  const match =
-    /^(?:[^@/:\s]+@[^:/\s]+:\/?|[^@:/\\\s]{2,}:(?!:)\/?|(?:ssh|https?|git):\/\/[^/\s]+\/)((?:[^/\s]+(?: +[^/\s]+)*\/)+[^/\s]+?(?: +[^/\s]+?)*)(?:\.git)?\/?$/iu.exec(
+  // Split the host first so a short path cannot backtrack into an IPv6 address.
+  const prefix =
+    /^(?:(?:ssh|https?|git):\/\/[^/\s]+\/|(?:[^/:\s]+@)?\[[^/\s[\]]+\]:\/?|[^@/:\s]+@[^:/\s]+:\/?|[^@:/\\\s]{2,}:(?!:)\/?)/iu.exec(
       trimmed,
     );
+  if (!prefix) return null;
+  const match = /^((?:[^/\s]+(?: +[^/\s]+)*\/)+[^/\s]+?(?: +[^/\s]+?)*)(?:\.git)?\/?$/iu.exec(
+    trimmed.slice(prefix[0].length),
+  );
   const path = match?.[1]?.trim() ?? "";
   return path.length > 0 ? path : null;
 }
@@ -190,13 +195,14 @@ export class SourceControlProvider extends Context.Service<
     /**
      * Whether `createChangeRequest` from `cwd` targets `repository`, the `owner/name` of the
      * context's remote, for a host whose tools let configuration outside the remotes name another
-     * repository. Absent means it does.
+     * repository. Absent means it does. Null when the target could not be read, which says
+     * nothing about `repository`.
      */
     readonly createsChangeRequestsIn?: (input: {
       readonly cwd: string;
       readonly context: SourceControlProviderContext;
       readonly repository: string | null;
-    }) => Effect.Effect<boolean>;
+    }) => Effect.Effect<boolean | null>;
     /**
      * Whether `repository` is one of `others` under a former name, or a fork related to one of
      * them. All are `owner/name` on `host`. Absent when the host cannot tell.

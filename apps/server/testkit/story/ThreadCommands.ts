@@ -5,6 +5,7 @@ import {
   type RunId,
   type RunAttemptId,
   type ScheduledTaskId,
+  EnvironmentId,
   IsoDateTime,
   RuntimeRequestId,
   ThreadId,
@@ -165,6 +166,7 @@ export const Thread = {
       readonly runtimeMode?: RuntimeMode;
       readonly branch?: string;
       readonly worktreePath?: string;
+      readonly captain?: boolean;
       readonly importedNativeThread?: Extract<
         OrchestrationV2Command,
         { type: "thread.create" }
@@ -185,6 +187,7 @@ export const Thread = {
         runtimeMode: options.runtimeMode ?? "full-access",
         branch: options.branch ?? null,
         worktreePath: options.worktreePath ?? null,
+        ...(options.captain === undefined ? {} : { captain: options.captain }),
         ...(options.importedNativeThread === undefined
           ? {}
           : { importedNativeThread: options.importedNativeThread }),
@@ -791,6 +794,44 @@ export const Thread = {
       }),
   }),
 
+  /** What the pull request watch reactor records after it read the host. */
+  prNews: (
+    threadId: ThreadId,
+    number: number,
+    text: string,
+    options: { readonly outcome: "failed" | "updated"; readonly checksPending: boolean },
+  ): CommandBuilder => ({
+    _tag: "CommandBuilder",
+    label: `prNews (#${number}: ${text})`,
+    threadId,
+    build: (ctx, tid) =>
+      projectionOf(ctx.orchestrator, tid).pipe(
+        Effect.flatMap(({ thread }) => {
+          const watch = thread.pullRequests?.find((link) => link.number === number)?.watch;
+          return orFail(watch, `prNews: #${number} is not watched on ${tid}`);
+        }),
+        Effect.map((watch) => ({
+          type: "thread.pull-request-watch.sync" as const,
+          commandId: ctx.nextCommandId("pr-news"),
+          threadId: tid,
+          host: "github.com",
+          repository: "supabitapp/supaterm",
+          number,
+          startedAt: watch.startedAt,
+          watch: { ...watch, checksPending: options.checksPending },
+          wake: {
+            messageId: ctx.nextMessageId("pr-news"),
+            text,
+            notification: {
+              source: { kind: "monitor" as const },
+              outcome: options.outcome,
+              summary: text,
+            },
+          },
+        })),
+      ),
+  }),
+
   unwatchPr: (threadId: ThreadId, number: number): CommandBuilder => ({
     _tag: "CommandBuilder",
     label: `unwatchPr (#${number})`,
@@ -833,6 +874,27 @@ export const Thread = {
         type: "thread.mark-unread",
         commandId: ctx.nextCommandId("mark-unread"),
         threadId: tid,
+      }),
+  }),
+
+  /** The thread's move to another machine is done, and it goes on there. */
+  movedAway: (threadId: ThreadId): CommandBuilder => ({
+    _tag: "CommandBuilder",
+    label: "thread.handoff.update (departed)",
+    threadId,
+    build: (ctx, tid) =>
+      Effect.succeed({
+        type: "thread.handoff.update",
+        commandId: ctx.nextCommandId("moved-away"),
+        threadId: tid,
+        expected: null,
+        handoff: {
+          state: "departed",
+          handoffId: "move",
+          environmentId: EnvironmentId.make("box"),
+          label: "Box",
+          threadId: tid,
+        },
       }),
   }),
 

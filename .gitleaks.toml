@@ -6,11 +6,11 @@ description = "Self-signed localhost key that a test server presents so linking 
 paths = ['''apps/server/src/peer/fixtures/localhost-key\.pem''']
 
 [[allowlists]]
-description = "The Cursor SDK patch's minified bundle assigns vR8.MemoPrefix, which reads as a generic API key"
+description = "The Cursor SDK patch's minified bundle assigns lMn.MemoPrefix, which reads as a generic API key"
 targetRules = ["generic-api-key"]
 condition = "AND"
-paths = ['''patches/@cursor__sdk@1\.5\.4\.patch''']
-regexes = ['''^vR8\.MemoPrefix=void$''']
+paths = ['''patches/@cursor__sdk@1\.7\.0\.patch''']
+regexes = ['''^lMn\.MemoPrefix=void$''']
 
 [[allowlists]]
 description = "Translation catalogs are keyed by 16-hex-digit hashes, which read as generic API keys after a value"

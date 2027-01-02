@@ -972,7 +972,9 @@ export const make = Effect.gen(function* () {
           hostHint: host ?? undefined,
           defaultHost: host ?? "github.com",
         });
-        return locator === null || `${locator.owner}/${locator.name}`.toLowerCase() === target;
+        return locator === null
+          ? null
+          : `${locator.owner}/${locator.name}`.toLowerCase() === target;
       },
     ),
     sharesRepositoryNetwork: Effect.fn("GitHubSourceControlProvider.sharesRepositoryNetwork")(

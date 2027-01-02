@@ -359,6 +359,7 @@ import {
   ThreadWorkLog,
   type RenderReasoning,
   WORK_GROUP_TOGGLE_HEIGHT,
+  workRowWraps,
 } from "./thread-work-log";
 import { viewedImageSource } from "./viewedImageSource";
 import type { ViewedImageRenderer } from "./thread-work-log-detail";
@@ -1583,6 +1584,7 @@ type MarkdownLinkReply = Pick<OrchestrationV2ProjectedTurnItem, "sourceThreadId"
 type WithGallery = ReturnType<typeof useFilePreviewGallery>;
 
 interface MarkdownLinkHandlers {
+  readonly threadRef: ScopedThreadRef | null;
   readonly appLinkContext?: AppLinkContext;
   readonly environmentId?: EnvironmentId;
   readonly onLinkPress: (

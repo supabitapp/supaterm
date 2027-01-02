@@ -81,19 +81,14 @@ import {
 import type { PendingUserInput } from "../../lib/threadActivity";
 import { T, useGT, plural, part } from "gt-react-native";
 
-export interface PendingUserInputCardProps {
+interface PendingUserInputBodyProps {
   readonly environmentId: EnvironmentId;
   readonly threadId: ThreadId;
   readonly workspaceRoot: string | null;
   readonly canOperateThread: boolean;
   readonly pendingUserInput: PendingUserInput;
+  /** The most room the card around the questions may take. */
   readonly maxHeight: DerivedValue<number>;
-  readonly collapsed: boolean;
-  readonly onToggleCollapsed: () => void;
-  readonly onStopThread?: () => void;
-  readonly cardProgress: SharedValue<number>;
-  readonly cardCoverage: SharedValue<number>;
-  readonly onLayout?: (event: LayoutChangeEvent) => void;
   readonly onInputFocusChange?: (focused: boolean) => void;
   readonly drafts: Record<string, PendingUserInputDraftAnswer>;
   readonly answers: Record<string, string | ReadonlyArray<string>> | null;
@@ -313,7 +308,13 @@ function QuestionLayout(props: {
   );
 }
 
-export function PendingUserInputCard(props: PendingUserInputCardProps) {
+/** The questions with their options and answer boxes, and the buttons that send or dismiss them. */
+export function PendingUserInputBody(
+  props: PendingUserInputBodyProps & {
+    readonly leading?: ReactNode;
+    readonly trailing?: ReactNode;
+  },
+) {
   const gt = useGT();
   const { colorScheme } = useControlTheme();
   const { requestId, questions } = props.pendingUserInput;

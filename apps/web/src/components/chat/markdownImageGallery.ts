@@ -9,6 +9,34 @@ import { resolveProtocolRelativeMediaUrl } from "../media/mediaContent";
 
 export const markdownImageItems = new WeakMap<Element, ExpandedImageItem>();
 
+export async function resolveMarkdownImageGallery(
+  gallery: ExpandedImagePreview,
+  input: Omit<Parameters<typeof resolveMarkdownMediaPreview>[0], "source">,
+): Promise<ExpandedImagePreview> {
+  const images = await Promise.all(
+    gallery.images.map(async (item) => {
+      if (item.actionsSource?.asset || !item.originalUrl || !input.sourceControlMedia || !input.cwd)
+        return item;
+      if (
+        !pullRequestMediaResource(
+          item.originalUrl,
+          input.cwd,
+          input.sourceControlMediaRepository,
+          input.sourceControlMediaHost,
+        )
+      )
+        return item;
+      try {
+        const resolved = await resolveMarkdownMediaPreview({ ...input, source: item.originalUrl });
+        return resolved?.images[0] ?? item;
+      } catch {
+        return item;
+      }
+    }),
+  );
+  return { ...gallery, images };
+}
+
 export function markdownImageGallery(
   element: Element,
   selected: ExpandedImageItem,

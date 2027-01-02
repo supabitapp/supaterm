@@ -39,6 +39,7 @@ import {
   useComposerDraftStore,
 } from "../composerDraftStore";
 import { isElectron } from "../env";
+import { useDelayedStatus } from "../hooks/useDelayedStatus";
 import { useSidebarPendingFileDropStore } from "../sidebarPendingFileDropStore";
 import { useThreadPopout } from "../threadPopoutStore";
 import { useAnyEnvironmentHiding, useQuietThreadShell } from "../state/entities";
@@ -62,6 +63,7 @@ import { openExternalLink } from "../lib/openExternalLink";
 import { useRawLocationSearch } from "./promptLinks/useRawLocationSearch";
 
 const NO_THREAD = Atom.make(undefined);
+const PARENT_WAIT_MS = 5_000;
 
 /**
  * Keeps the family of an open thread the shell leaves out (an older Done thread) in the shell
@@ -73,12 +75,20 @@ export function useOpenThreadFamily(threadRef: ScopedThreadRef | null, missing: 
   const [mountedKey, setMountedKey] = useState<string | null>(null);
   const nextKey = missing || mountedKey === key ? key : null;
   if (nextKey !== mountedKey) setMountedKey(nextKey);
+  const [mergedKey, setMergedKey] = useState<string | null>(null);
   // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- holds the open thread's family in the thread family registry until the route leaves it
   useEffect(() => {
     const ref = mountedKey === null ? null : parseScopedThreadKey(mountedKey);
     if (ref === null) return;
-    return threadFamilies.mount(appAtomRegistry, ref.environmentId, ref.threadId);
+    const release = threadFamilies.mount(appAtomRegistry, ref.environmentId, ref.threadId);
+    // oxlint-disable-next-line react/set-state-in-effect -- Records that the family reached the registry, which the effect just did.
+    setMergedKey(mountedKey);
+    return () => {
+      release();
+      setMergedKey(null);
+    };
   }, [mountedKey]);
+  return key !== null && mergedKey === key;
 }
 
 /**
@@ -212,11 +222,13 @@ export function ThreadRouteView({
       !hiddenKeys.has(unlistedParentKey)
     );
   const checkingVisibility = useAtomValue(
-    needsVisibilityCheck
-      ? threadFamilies.familyAtom(unlistedThreadRef.environmentId, unlistedThreadRef.threadId)
+    serverThreadRef !== null && (needsVisibilityCheck || listedParentMissing)
+      ? threadFamilies.familyAtom(serverThreadRef.environmentId, serverThreadRef.threadId)
       : NO_THREAD,
     (family) => family !== undefined && threadFamilyRead(family) === "pending",
   );
+  // An answer read before the shell is live, or kept from an earlier visit, is not in the rows yet.
+  const awaitingParent = listedParentMissing && (!familyMerged || checkingVisibility);
   const removedAt = useAtomValue(
     unlistedThreadRef === null
       ? NO_THREAD
@@ -227,6 +239,7 @@ export function ThreadRouteView({
   const key = serverThreadRef === null ? null : scopedThreadKey(serverThreadRef);
   const [openKey, setOpenKey] = useState<string | null>(null);
   const previouslyOpen = key !== null && openKey === key;
+  const blockedByTagFilter = hiddenByTagFilter && !(previouslyOpen && awaitingParent);
   const hiddenTags = useAtomValue(
     needsVisibilityCheck
       ? serverEnvironment.hiddenThreadTagsAtom(unlistedThreadRef.environmentId)

@@ -15,8 +15,16 @@ import {
 import {
   CONNECTION_ROUTE_ICONS,
   connectionRouteStatus,
+  isReachedPastTunnel,
 } from "@supaterm/client-runtime/environment-page";
-import { dropIndex, gapShift, type RowPlace } from "@supaterm/client-runtime/grouped-row-drag";
+import {
+  dropIndex,
+  gapShift,
+  type RowPlace,
+  sameRowOrder,
+} from "@supaterm/client-runtime/grouped-row-drag";
+import { Discovery } from "@supaterm/client-runtime/relay";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
 import * as Haptics from "expo-haptics";
 import * as Atom from "effect/reactivity/Atom";
 import { useGT, useMessages } from "gt-react-native";
@@ -69,6 +77,9 @@ export function EnvironmentRoutesSection(props: {
     null,
   );
   if (drag !== null && !order.includes(drag.place.row.id)) setDrag(null);
+  else if (drag !== null && drag.order !== null && !sameRowOrder(drag.order, order)) {
+    setDrag({ ...drag, order: null });
+  }
   const to = drag === null ? 0 : dropIndex(drag.place, drag.translation, rowHeight);
 
   const drop = (place: Place, translation: number, cancelled: boolean) => {
@@ -76,7 +87,7 @@ export function EnvironmentRoutesSection(props: {
     setDrag(null);
     props.onDragging(null);
     const target = dropIndex(place, translation, rowHeight);
-    if (cancelled || target === place.index) return;
+    if (cancelled || drag.order === null || target === place.index) return;
     const next = order.filter((id) => id !== place.row.id);
     next.splice(target, 0, place.row.id);
     setPending(next);
@@ -124,10 +135,12 @@ export function EnvironmentRoutesSection(props: {
             raised={lifted}
             onStart={(_view, translation) => {
               void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-              setDrag({ place, translation });
+              setDrag({ place, translation, order });
               props.onDragging(id);
             }}
-            onMove={(translation) => setDrag({ place, translation })}
+            onMove={(translation) =>
+              setDrag((current) => current && { ...current, place, translation })
+            }
             onEnd={(translation, cancelled) => drop(place, translation, cancelled)}
           >
             <View className={cn("flex-1 justify-center bg-grouped-card", lifted && "shadow-md")}>

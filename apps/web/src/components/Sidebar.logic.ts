@@ -252,6 +252,7 @@ export type SidebarListItem =
       readonly threadGroup?: string;
       /** A member of a collapsed thread group. It keeps its place in the order and draws no row. */
       readonly hidden?: true;
+      readonly captain?: true;
     }
   | {
       /** A thread group's heading. Its members follow it. */
@@ -469,6 +470,12 @@ export function resolveSidebarDropTarget(
       ? below?.kind === "thread-group" || (below?.kind === "thread" && !loose(below))
       : loose(before) || moved.slice(0, at).some((item) => item.kind === "group");
   if (section === "active" && crosses) return null;
+  const leads = (item: Exclude<SidebarListItem, { kind: "marker" }>) =>
+    item.group === undefined
+      ? item.kind === "thread" && item.captain === true
+      : captainGroups.has(item.group);
+  const dropLeads =
+    group === null ? active.kind === "thread" && active.captain === true : captainGroups.has(group);
   // The first member of a row's unit: the row itself, or the first member of its group.
   const lead = (index: number, step: 1 | -1): string | null => {
     const item = moved[index];

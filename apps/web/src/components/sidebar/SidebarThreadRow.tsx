@@ -164,6 +164,7 @@ export type SidebarProviderEntry = Pick<
   | "driverKind"
   | "enabled"
   | "displayName"
+  | "initials"
   | "accentColor"
   | "acpRegistryAgentId"
   | "acpRegistryIconUrl"
@@ -729,11 +730,11 @@ function ThreadRenameInput(props: {
     if (isImeComposing(event)) return;
     if (event.key === "Enter") {
       event.preventDefault();
-      settledRef.current = true;
+      settle(event.currentTarget);
       props.onCommit();
     } else if (event.key === "Escape") {
       event.preventDefault();
-      settledRef.current = true;
+      settle(event.currentTarget);
       props.onCancel();
     }
   };
@@ -761,6 +762,24 @@ const NO_INTENT_PREFETCH = {
   onPointerLeave: undefined,
   onPointerDown: undefined,
 } as const;
+
+const rowToken = (id: SidebarRowItemId): SidebarRowToken => ({ id, form: null, key: id });
+
+/** A captain's card names it and says how its threads are doing, whatever rows show. */
+const CAPTAIN_CARD_LAYOUT: SidebarRowLayout = {
+  top: [rowToken("title")],
+  middle: [],
+  bottom: [
+    rowToken("projectIcon"),
+    rowToken("projectName"),
+    rowToken("spacer"),
+    rowToken("subagents"),
+    rowToken("pullRequest"),
+    rowToken("time"),
+  ],
+  hidden: [],
+  keepLines: ["bottom"],
+};
 
 export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThreadRowProps) {
   const messages = useMessages();
@@ -993,7 +1012,8 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
     }
     if (event.key !== "Enter" && event.key !== " ") return;
     event.preventDefault();
-    onThreadActivate(threadRef);
+    // Enter held to save a rename keeps repeating on the row, which takes focus back.
+    if (!event.repeat) onThreadActivate(threadRef);
   };
   const handleDoubleClick = (event: ReactMouseEvent) => {
     if (
@@ -1116,6 +1136,15 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
           : SIDEBAR_RESTING_ROW_CLASS_NAME,
     isFileDragOver && "ring-1 ring-inset ring-primary/70",
     isFileDragOver && !props.isActive && !isSelected && "bg-sidebar-row-hover",
+    thread.captain &&
+      "data-thread-move-over:ring-2 data-thread-move-over:ring-inset data-thread-move-over:ring-primary/70",
+    isCaptainCard &&
+      "rounded-lg bg-sidebar bg-linear-to-b ring-1 ring-inset ring-sidebar-foreground/10 hover:bg-sidebar",
+    // Opaque, or the cards under it show through: row colors are translucent, so they tint this one.
+    isCaptainCard &&
+      (props.isActive || isSelected
+        ? "from-sidebar-row-active to-sidebar-row-active"
+        : "from-sidebar-row-hover/70 to-sidebar-row-hover/70 hover:from-sidebar-row-hover hover:to-sidebar-row-hover"),
     props.sortable?.isDragging &&
       "bg-sidebar bg-linear-to-b from-sidebar-row-active to-sidebar-row-active text-sidebar-foreground shadow-lg",
   );

@@ -8,6 +8,8 @@ import {
   projectScriptRuntimeEnv,
 } from "@supaterm/shared/projectScripts";
 
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- A synchronous digest of one short script.
+import * as NodeCrypto from "node:crypto";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
 import * as SecureRandom from "effect/crypto/SecureRandom";

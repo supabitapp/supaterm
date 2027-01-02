@@ -27,6 +27,13 @@ export const StoredLastConnectedRoute = Schema.Struct({
 });
 export type StoredLastConnectedRoute = typeof StoredLastConnectedRoute.Type;
 
+const StoredHeaderAddress = Schema.Struct({
+  environmentId: EnvironmentId,
+  httpBaseUrl: Schema.String,
+});
+// Leases and hotspots give a machine new addresses. The older ones only cost a ticket request.
+const MAX_HEADER_ADDRESSES_PER_ENVIRONMENT = 8;
+
 export const ConnectionCatalogDocument = Schema.Struct({
   schemaVersion: Schema.Literal(1),
   targets: ForwardCompatibleArray(PersistedConnectionTarget),
@@ -39,6 +46,8 @@ export const ConnectionCatalogDocument = Schema.Struct({
     Schema.withDecodingDefaultKey(Effect.succeed([])),
   ),
   lastConnectedRoutes: Schema.optionalKey(Schema.Array(StoredLastConnectedRoute)),
+  /** What `HeaderAddressStore` keeps. */
+  headerAddresses: Schema.optionalKey(Schema.Array(StoredHeaderAddress)),
 });
 export type ConnectionCatalogDocument = typeof ConnectionCatalogDocument.Type;
 
@@ -136,6 +145,13 @@ export function setRoutesInCatalog(
     ),
     targets: [...others.slice(0, insertAt), ...routes, ...others.slice(insertAt)],
     ...(lastConnectedRoutes === undefined ? {} : { lastConnectedRoutes }),
+    ...(document.headerAddresses === undefined || routes.length > 0
+      ? {}
+      : {
+          headerAddresses: document.headerAddresses.filter(
+            (entry) => entry.environmentId !== environmentId,
+          ),
+        }),
   };
   return preferredRouteId === undefined
     ? next

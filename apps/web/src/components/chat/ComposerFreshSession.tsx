@@ -19,3 +19,19 @@ export function freshSessionBannerItem(
     onDismiss: onUndo,
   };
 }
+
+/** Shown while a draft will start as a captain; dismissing it starts an ordinary thread. */
+export function captainDraftBannerItem(
+  onUndo: () => void,
+  resolve: MessageResolver = mSource,
+): ComposerBannerStackItem {
+  return {
+    id: "captain-draft",
+    variant: "info",
+    icon: <ShipWheelIcon />,
+    title: resolve(msg("This thread starts as a captain")),
+    description: resolve(msg("It runs other threads for you and messages you when it matters.")),
+    dismissLabel: resolve(msg("Start an ordinary thread")),
+    onDismiss: onUndo,
+  };
+}

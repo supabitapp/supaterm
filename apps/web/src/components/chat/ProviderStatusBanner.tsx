@@ -16,7 +16,7 @@ import { usePresence } from "~/hooks/usePresence";
 import { appAtomRegistry } from "../../rpc/atomRegistry";
 import { useEnvironments } from "../../state/environments";
 import { serverEnvironment } from "../../state/server";
-import { useEnvironmentScope } from "../../state/session";
+import { environmentSession, useEnvironmentScope } from "../../state/session";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { RefreshIcon } from "../ui/refresh-icon";
 import { T, useGT, msg, useMessages, mSource } from "gt-react";
@@ -174,6 +174,10 @@ export const ProviderStatusBanner = memo(function ProviderStatusBanner({
   const canRefresh = useAtomValue(serverEnvironment.refreshProviders.permissionAtom(environmentId));
   // Welcome refuses Set up without this, so the banner offers it only with it.
   const canManageProviders = useEnvironmentScope(environmentId, AuthProvidersManageScope);
+  const sessionUnknown = useAtomValue(
+    environmentSession.sessionStateAtom(environmentId),
+    (session) => session._tag === "Initial",
+  );
   const refreshProviders = useAtomCommand(serverEnvironment.refreshProviders, {
     label: gt`Refresh provider status`,
   });

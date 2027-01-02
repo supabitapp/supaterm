@@ -21,8 +21,8 @@ import type { DraftComposerImageAttachment } from "../lib/composerImages";
 import type { PendingThreadRequests } from "@supaterm/client-runtime/state/thread-requests";
 import { sendApprovalFeedback } from "@supaterm/client-runtime/state/thread-requests";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
-import type * as Atom from "effect/reactivity/Atom";
-import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import * as Atom from "effect/reactivity/Atom";
+import { beforeEach, describe, expect, it, onTestFinished, vi } from "vite-plus/test";
 
 const state = vi.hoisted(() => ({
   grantedEnvironments: new Set<string>(),
@@ -69,6 +69,7 @@ const state = vi.hoisted(() => ({
   },
 }));
 
+vi.mock("../features/threads/threadCaptainActions", () => ({ setThreadCaptain: vi.fn() }));
 vi.mock("react", () => ({
   useCallback: <A>(callback: A) => callback,
   useEffect: () => {},
@@ -194,6 +195,7 @@ vi.mock("./use-composer-drafts", async (importOriginal) => {
     clearComposerDraftContent: state.clearDraft,
     clearComposerDraft: state.clearDraft,
     flushComposerDrafts: async () => {},
+    setComposerDraftContext: vi.fn(),
     setComposerDraftText: (_key: string, text: string) => {
       state.draft.text = text;
     },
@@ -269,6 +271,48 @@ beforeEach(() => {
 });
 
 describe("mobile task permissions", () => {
+  it("locks only the saving queued edit across composer remounts and unlocks it on failure", async () => {
+    state.grantedEnvironments.add("secondary");
+    const runId = RunId.make("queued");
+    const key = "secondary:thread";
+    beginQueuedRunEdit(
+      key,
+      {
+        runId,
+        messageId: MessageId.make("message"),
+        originalText: "Original",
+        existingAttachments: [],
+      },
+      Atom.make([{ id: runId, status: "queued" }]),
+    );
+    onTestFinished(() => endQueuedRunEdit(key));
+    const started = Promise.withResolvers<void>();
+    const response = Promise.withResolvers<unknown>();
+    state.editQueuedRun.mockImplementationOnce(() => {
+      started.resolve();
+      return response.promise;
+    });
+    const composer = useThreadComposerState(NO_SIDE_CHATS);
+    composer.onChangeDraftMessage("Edited");
+    state.clearDraft.mockClear();
+    const saving = composer.onSendMessage();
+    await started.promise;
+    state.thread.id = "other";
+    const other = useThreadComposerState(NO_SIDE_CHATS);
+    state.thread.id = "thread";
+    const reopened = useThreadComposerState(NO_SIDE_CHATS);
+    response.resolve(AsyncResult.fail("rejected"));
+    await saving;
+    const retry = useThreadComposerState(NO_SIDE_CHATS);
+
+    expect(state.clearDraft).not.toHaveBeenCalled();
+    expect(other.isSavingQueuedEdit).toBe(false);
+    expect(reopened.isSavingQueuedEdit).toBe(true);
+    expect(retry.isSavingQueuedEdit).toBe(false);
+    expect(retry.queuedRunEdit?.runId).toBe(runId);
+    expect(state.draft.text).toBe("Edited");
+  });
+
   it("consumes an approval reply without queueing a parent message", async () => {
     state.grantedEnvironments.add("secondary");
     const composer = useThreadComposerState();

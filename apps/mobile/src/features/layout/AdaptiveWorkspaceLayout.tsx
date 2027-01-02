@@ -1045,13 +1045,7 @@ function AdaptiveWorkspaceLayoutContent(
               value={Platform.OS === "android" && layout.usesSplitView ? contentTargetWidth : null}
             >
               {/* Compact Settings keeps the bottom navigation under all of its pages. */}
-              <SafeAreaInsetsContext
-                value={
-                  compactAndroidSettings && !floatingTabsEnabled
-                    ? { ...safeAreaInsets, bottom: 0 }
-                    : safeAreaInsets
-                }
-              >
+              <SafeAreaInsetsContext value={contentInsets}>
                 <AndroidHomeFabLayout
                   disabled={!showFloatingWorkspaceTabs}
                   sidebar={layout.usesSplitView}

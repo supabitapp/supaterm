@@ -5,6 +5,7 @@ import {
 } from "@pierre/trees";
 
 import { SUPATERM_FILE_ICON_SPRITE, SUPATERM_PIERRE_ICONS } from "@supaterm/shared/fileTreeIcons";
+import { INLINE_CODE_POSITION_PATTERN } from "@supaterm/shared/markdownLinks";
 import { fileIconPathForMimeType } from "@supaterm/shared/mediaPreview";
 import { fileBasename } from "@supaterm/shared/path";
 
@@ -76,7 +77,10 @@ export function resolvePierreIconForEntry(
 function resolveFileIcon(pathValue: string) {
   // @pierre/trees only splits paths on `/` and reads extensions from plain objects
   // (so `.constructor` resolves to Object.prototype).
-  const icon = completeIconResolver.resolveIcon("file-tree-icon-file", fileBasename(pathValue));
+  const icon = completeIconResolver.resolveIcon(
+    "file-tree-icon-file",
+    fileBasename(pathValue).replace(INLINE_CODE_POSITION_PATTERN, ""),
+  );
   const token: unknown = icon?.token;
   return token === undefined || typeof token === "string"
     ? icon

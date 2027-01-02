@@ -50,6 +50,7 @@ export function homeListFilterEnvironments(
 export interface HomeListFilterMenuProject {
   readonly key: string;
   readonly label: string;
+  readonly offline?: boolean | undefined;
 }
 
 type HomeListFilterMenuAction = {

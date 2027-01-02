@@ -6,6 +6,7 @@ import type { ScopedThreadRef } from "@supaterm/contracts/environment";
 import { imageMimeType } from "@supaterm/shared/image";
 import { videoMimeType } from "@supaterm/shared/video";
 import { resolveMediaSource } from "@supaterm/client-runtime/media-source";
+import { pullRequestMediaResource } from "@supaterm/client-runtime/pull-request-markdown";
 import { resolveAssetUrl } from "@supaterm/client-runtime/state/assets";
 import {
   squashAtomCommandFailure,
@@ -17,6 +18,8 @@ import { resolveProtocolRelativeMediaUrl } from "../media/mediaContent";
 import { msg, getMessages } from "gt-react";
 import { isHeicImageFile } from "../../lib/imageCompression";
 import type { EditedImage, ImageAnnotationTarget } from "./ImageAnnotationOverlay";
+
+const isUnsupportedMediaHost = Schema.is(AssetSourceControlMediaUrlValidationError);
 
 export interface ExpandedImageItem {
   src: string | null;
@@ -38,11 +41,26 @@ export interface ExpandedImagePreview {
   index: number;
 }
 
+/** The item's URL signed again after `item.src` failed to load, or null when that cannot help. */
+export async function renewExpandedImageSrc(
+  item: ExpandedImageItem,
+  refresh: () => Promise<string | null>,
+): Promise<string | null> {
+  if (!item.actionsSource?.asset) return null;
+  const url = await refresh().catch(() => null);
+  const src = url && url + (item.srcFragment ?? "");
+  return src === item.src ? null : src;
+}
+
 export async function resolveMarkdownMediaPreview(input: {
   source: string;
   resolvedFilePath?: string | undefined;
   cwd?: string | undefined;
   threadRef?: ScopedThreadRef | undefined;
+  environmentId?: EnvironmentId | undefined;
+  sourceControlMedia?: boolean | undefined;
+  sourceControlMediaRepository?: string | undefined;
+  sourceControlMediaHost?: string | undefined;
   httpBaseUrl?: string | undefined;
   onOpenFile?: ((relativePath: string) => void) | undefined;
   createAssetUrl: (input: {
@@ -62,13 +80,25 @@ export async function resolveMarkdownMediaPreview(input: {
 
   let src: string;
   let asset: MediaActionSource["asset"];
-  if (media.access === "direct") {
+  const resource =
+    media.access === "environment"
+      ? media.resource
+      : media.access === "direct" && input.sourceControlMedia && input.cwd
+        ? pullRequestMediaResource(
+            media.uri,
+            input.cwd,
+            input.sourceControlMediaRepository,
+            input.sourceControlMediaHost,
+          )
+        : null;
+  const environmentId = input.threadRef?.environmentId ?? input.environmentId;
+  if (media.access === "direct" && resource === null) {
     src = resolveProtocolRelativeMediaUrl(media.uri);
   } else {
-    if (media.access === "unavailable" || !input.threadRef || !input.httpBaseUrl) {
+    if (resource === null || environmentId === undefined || !input.httpBaseUrl) {
       throw new Error(m(msg("Reconnect to this environment and open the media again.")));
     }
-    asset = { environmentId: input.threadRef.environmentId, resource: media.resource };
+    asset = { environmentId, resource };
     const result = await input.createAssetUrl({
       environmentId: asset.environmentId,
       input: { resource: asset.resource },
