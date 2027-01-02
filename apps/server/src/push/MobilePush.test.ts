@@ -702,6 +702,7 @@ it.effect.each([
   { name: "a workspace setup failure", alerts: ["failed"] },
   { name: "a coordinator-answerable subagent question", alerts: [] },
   { name: "a question a captain leaves to the user over two turns", alerts: ["user_input"] },
+  { name: "an approval in a thread that a working captain runs", alerts: ["approval"] },
   { name: "a subagent failure", alerts: [] },
   { name: "Done set while a completion is confirming", alerts: ["completed"] },
   { name: "two failures at once on a current phone", alerts: ["batch"] },
@@ -757,9 +758,11 @@ it.effect.each([
       }
       if (name === "a workspace setup failure") yield* s.run(parent, "parent", "failed", false);
       const leftByCaptain = name === "a question a captain leaves to the user over two turns";
-      if (leftByCaptain || name === "a coordinator-answerable subagent question") {
-        const asked = leftByCaptain ? yield* s.thread("captain", undefined, true) : parent;
-        if (leftByCaptain) yield* s.run(asked, "captain", "running");
+      const approval = name === "an approval in a thread that a working captain runs";
+      if (leftByCaptain || approval || name === "a coordinator-answerable subagent question") {
+        const captain = leftByCaptain || approval;
+        const asked = captain ? yield* s.thread("captain", undefined, true) : parent;
+        if (captain) yield* s.run(asked, "captain", "running");
         const child = yield* s.thread("child", { parent: asked, creationSource: "mcp" });
         yield* s.run(child, "child", "running");
         const now = yield* DateTime.now;
@@ -775,7 +778,7 @@ it.effect.each([
             nodeId,
             providerTurnId: null,
             nativeRequestRef: null,
-            kind: "user_input",
+            kind: approval ? "command" : "user_input",
             status: "pending",
             responseCapability: { type: "message" },
             createdAt: now,
@@ -825,6 +828,7 @@ it.effect.each([
             "a workspace setup failure": ["failed"],
             "a coordinator-answerable subagent question": [],
             "a question a captain leaves to the user over two turns": ["user_input"],
+            "an approval in a thread that a working captain runs": ["approval"],
             "a subagent failure": [],
             "Done set while a completion is confirming": ["completed"],
             "two failures at once on a current phone": ["batch"],
