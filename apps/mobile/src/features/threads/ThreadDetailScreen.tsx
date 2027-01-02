@@ -837,7 +837,7 @@ function ThreadDetailBody(
   // effects when shown, so each show arms a fresh scope.
   const threadScope = useRef(new AbortController());
   const [composerExpanded, setComposerExpanded] = useState(false);
-  const [composerMenuOpen, setComposerMenuOpen] = useState(false);
+  const [composerMenu, setComposerMenu] = useState<"command" | "effort" | null>(null);
   const [anchorMessageId, setAnchorMessageId] = useState<MessageId | null>(null);
   const [sendingWithKeyboard, setSendingWithKeyboard] = useState(false);
   if (sendingWithKeyboard && !isKeyboardVisible) setSendingWithKeyboard(false);
@@ -1481,7 +1481,8 @@ function ThreadDetailBody(
   const draftKeyboardHeight = settingsKeyboard?.height ?? liveKeyboardHeight;
   const draftViewportHeight = screenAreaHeight - navigationHeaderHeight - draftKeyboardHeight;
   const composerLift =
-    keyboardStickyEnabled && isKeyboardVisible ? liveKeyboardHeight - composerKeyboardOffset : 0;
+    settingsKeyboard?.lift ??
+    (keyboardStickyEnabled && isKeyboardVisible ? liveKeyboardHeight - composerKeyboardOffset : 0);
   const commandMenuViewportHeight =
     screenAreaHeight -
     navigationHeaderHeight -
@@ -1493,9 +1494,11 @@ function ThreadDetailBody(
   const [draftControlsHeight, setDraftControlsHeight] = useState(0);
   const draftRoom = props.draftMode ? commandMenuRoom - draftControlsHeight : null;
   const commandMenuMaxHeight = useDerivedValue(() => {
-    const keyboardOffset = keyboardStickyEnabled
-      ? keyboardTranslation.value + keyboardProgress.value * composerKeyboardOffset
-      : 0;
+    const keyboardOffset = settingsKeyboard
+      ? -settingsKeyboard.lift
+      : keyboardStickyEnabled
+        ? keyboardTranslation.value + keyboardProgress.value * composerKeyboardOffset
+        : 0;
     return Math.max(
       0,
       screenAreaHeight +
@@ -2032,7 +2035,14 @@ function ThreadDetailBody(
   };
 
   return (
-    <View className="flex-1" onLayout={handleScreenLayout}>
+    <View
+      className="flex-1"
+      onLayout={handleScreenLayout}
+      // Keep the editor mounted when the overlay hides this subtree from screen readers.
+      collapsable={false}
+      accessibilityElementsHidden={composerMenu === "effort"}
+      importantForAccessibility={composerMenu === "effort" ? "no-hide-descendants" : "auto"}
+    >
       <ThreadViewEffects
         threadRef={selectedThreadDetailRef}
         // Showing the thread counts as viewing it, before its live shell arrives too.
@@ -2268,8 +2278,8 @@ function ThreadDetailBody(
                         : null
                     }
                     lift={floatingControlLift}
-                    // The command popover opens over the pill's slot.
-                    hidden={composerMenuOpen}
+                    // Composer menus open over the pill's slot.
+                    hidden={composerMenu !== null}
                     devicePreview={
                       devicePreviewCount > 0
                         ? { count: devicePreviewCount, onPress: openDevicePreview }
@@ -2624,7 +2634,7 @@ function ThreadDetailBody(
                         onSettingsKeyboardHold={handleSettingsKeyboardHold}
                         onHeightChange={handleComposerHeightChange}
                         onEditorFocusChange={handleOwnedInputFocusChange}
-                        onCommandMenuOpenChange={setComposerMenuOpen}
+                        onComposerMenuChange={setComposerMenu}
                       />
                     </>
                   )}
