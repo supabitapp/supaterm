@@ -3,13 +3,10 @@ import * as SecureStore from "expo-secure-store";
 
 import { isAppActive, subscribeAppActive } from "../lib/appState";
 import { whenProtectedDataAvailable } from "../lib/protectedData";
+import { type CredentialRoutes, credentialRoute } from "./credentialRoutes";
 
 export { WHEN_UNLOCKED_THIS_DEVICE_ONLY } from "expo-secure-store";
 
-type CredentialRoutes = Record<
-  string,
-  { readonly groups: readonly string[]; readonly pending: boolean } | undefined
->;
 type StoreOptions = SecureStore.SecureStoreOptions;
 
 const native = requireOptionalNativeModule<{
@@ -106,8 +103,8 @@ async function withGroups<T>(
 ): Promise<T> {
   if (!credentialKeychain) return operation(undefined);
   if (!routes) await prepare(credentialKeychain);
-  while (preparation && routes?.[key]?.pending) await preparation;
-  const route = routes?.[key];
+  while (preparation && credentialRoute(routes, key)?.pending !== false) await preparation;
+  const route = credentialRoute(routes, key);
   if (!route?.pending) return operation(route?.groups);
   const result = operation(route.groups);
   pendingOperations.add(result);

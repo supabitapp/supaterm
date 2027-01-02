@@ -12,6 +12,15 @@ import type {
 import { AuthAccessTokenResult, AuthSessionState } from "./auth.ts";
 import { AdvertisedEndpoint } from "./remoteAccess.ts";
 import { ExecutionEnvironmentDescriptor } from "./environment.ts";
+import {
+  FleetEnrollmentId,
+  FleetId,
+  type FleetItem,
+  type FleetProfileBody,
+  FleetProofPurpose,
+  type FleetPublicKey,
+  type FleetSignature,
+} from "./fleet.ts";
 import { IrohJoinFailure, type IrohRoute } from "./relay.ts";
 import type { ClientSettings } from "./settings.ts";
 import type { EditorId } from "./editor.ts";
@@ -1031,6 +1040,33 @@ export const DesktopPairingWordsResult = Schema.Union([
 ]);
 export type DesktopPairingWordsResult = typeof DesktopPairingWordsResult.Type;
 
+export const DesktopAppProofInput = Schema.Struct({
+  purpose: FleetProofPurpose,
+  fleetId: FleetId,
+  enrollmentId: FleetEnrollmentId,
+  audience: EnvironmentId,
+  challenge: Schema.String.check(Schema.isMaxLength(512)),
+});
+export type DesktopAppProofInput = typeof DesktopAppProofInput.Type;
+
+export const DesktopAppIdentityFailed = Schema.TaggedStruct("Failed", {
+  reason: Schema.Literals(["unavailable", "missing", "failed"]),
+});
+export type DesktopAppIdentityResult<A> =
+  | { readonly _tag: "Done"; readonly value: A }
+  | typeof DesktopAppIdentityFailed.Type;
+
+/** This app's fleet key. The private half never leaves the main process, which builds what it signs. */
+export interface DesktopAppIdentityBridge {
+  readonly existing: () => Promise<DesktopAppIdentityResult<FleetPublicKey | null>>;
+  readonly getOrCreate: () => Promise<DesktopAppIdentityResult<FleetPublicKey>>;
+  readonly signProfile: (body: FleetProfileBody) => Promise<DesktopAppIdentityResult<FleetItem>>;
+  readonly prove: (
+    input: DesktopAppProofInput,
+  ) => Promise<DesktopAppIdentityResult<FleetSignature>>;
+  readonly reset: () => Promise<DesktopAppIdentityResult<void>>;
+}
+
 const agentCount = Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 2_147_483_647 }));
 const activityLabel = Schema.String.check(Schema.isMaxLength(128));
 export const MissionControlActivitySchema = Schema.Struct({
@@ -1104,6 +1140,7 @@ export interface DesktopBridge {
   setClientSettings: (settings: ClientSettings) => Promise<void>;
   getConnectionCatalog: () => Promise<string | null>;
   setConnectionCatalog: (catalog: string, sshTunnelClaim?: string) => Promise<boolean>;
+  appIdentity?: DesktopAppIdentityBridge;
   startRelay: (address: string, iroh?: IrohRoute) => Promise<string>;
   onRelayViaChanged: (listener: (change: DesktopRelayViaChange) => void) => () => void;
   stopRelay: (address: string) => Promise<void>;

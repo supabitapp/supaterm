@@ -12,6 +12,8 @@ import { AppState } from "react-native";
 
 import { authClientMetadata } from "../lib/authClientMetadata";
 import * as Runtime from "../lib/runtime";
+import * as SecureStore from "../persistence/secureStore";
+import * as AppIdentityStorage from "./app-identity";
 import { mobileApplicationStateWakeup } from "./app-state-wakeups";
 import { appState } from "./background-activity";
 import * as EnvironmentOwnedDataCleanup from "./environment-owned-data-cleanup";
@@ -103,7 +105,13 @@ const layerPlatformConnectionSource = Layer.succeed(
 
 const layerProvidedConnectionStorage = ConnectionStorage.layer.pipe(Layer.provide(Runtime.layer));
 
+const layerProvidedAppIdentity = AppIdentityStorage.layer(
+  SecureStore,
+  AppIdentityStorage.fleetFile,
+).pipe(Layer.provide(Runtime.layer));
+
 type ConnectionPlatformLayerSource =
+  | typeof layerProvidedAppIdentity
   | typeof layerProvidedConnectionStorage
   | typeof Runtime.layer
   | typeof layerConnectivity
@@ -117,6 +125,7 @@ export const layer: Layer.Layer<
   Layer.Error<ConnectionPlatformLayerSource>,
   Layer.Services<ConnectionPlatformLayerSource>
 > = Layer.mergeAll(
+  layerProvidedAppIdentity,
   layerProvidedConnectionStorage,
   Runtime.layer,
   layerConnectivity,

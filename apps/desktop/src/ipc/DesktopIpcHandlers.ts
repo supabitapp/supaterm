@@ -15,6 +15,13 @@ import { installNotificationBadge } from "./methods/notificationBadge.ts";
 import * as ThreadNotificationsIpc from "./methods/threadNotifications.ts";
 import * as DesktopThreadNotifications from "../app/DesktopThreadNotifications.ts";
 import { getClientSettings, setClientSettings } from "./methods/clientSettings.ts";
+import {
+  getAppKey,
+  getOrCreateAppKey,
+  proveAppKey,
+  resetAppKey,
+  signAppProfile,
+} from "./methods/appIdentity.ts";
 import { getConnectionCatalog, setConnectionCatalog } from "./methods/connectionCatalog.ts";
 import {
   getHostEnvironmentId,
@@ -125,6 +132,11 @@ export const installDesktopIpcHandlers = Effect.fn("desktop.ipc.installHandlers"
   yield* ipc.handle(setClientSettings);
   yield* ipc.handle(getConnectionCatalog);
   yield* ipc.handle(setConnectionCatalog);
+  yield* ipc.handle(getAppKey);
+  yield* ipc.handle(getOrCreateAppKey);
+  yield* ipc.handle(signAppProfile);
+  yield* ipc.handle(proveAppKey);
+  yield* ipc.handle(resetAppKey);
 
   yield* ipc.handle(startRelay);
   yield* ipc.handle(stopRelay);
